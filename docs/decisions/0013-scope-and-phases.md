@@ -1,7 +1,8 @@
 # 0013: Scope of 1.0, later versions and the phase plan
 
 - Date: 2026-12-13
-- Status: proposed (partly decided 2026-12-13: 1.0 scope incl. Lua and videos, hotseat only, menu languages; product name still open)
+- Status: proposed (partly decided 2026-12-13: 1.0 scope incl. Lua and videos, hotseat only, menu languages; product
+  name **OpenMOO2**, repository `open-moo2`)
 - Research: [`../design/remake-planning.md`](../design/remake-planning.md) section 8
 
 ## Context

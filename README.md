@@ -1,4 +1,4 @@
-# open-moo2
+# OpenMOO2
 
 <p align="center">
 <a href="https://github.com/sponsors/kejoat"><img src="https://img.shields.io/badge/Sponsor-GitHub-EA4AAA?logo=githubsponsors&logoColor=white" alt="Sponsor on GitHub"></a>
