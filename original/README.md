@@ -112,6 +112,13 @@ extracts to 352 `.LBX` files (English only: no `H?STRNGS.LBX`, no `INSTALL.LBX`)
   Sound: `SOUND.LBX` entry 0 is a name list, entries 1-68 are WAV; all 96 WAV entries are 8-bit PCM (21.4 minutes).
   **Music is streamed WAV** from `STREAM.LBX` / `STREAMHD.LBX` (main menu played STREAM 2); the `.MDI`/`.DIG` files
   are sound-card drivers, there is no MIDI. Big rule tables are in the EXE; the LBX rule data is small.
+- **Record details** (#56, `lbx-text.md`): the leader file is the template of the 67 leader records copied into the
+  game state (kind, start experience, two skill masks, three tech gifts, portrait, hire value, assignment, status,
+  owner); the EXE holds a 54-entry skill table (27 skills x 2 levels). Help records chain up to 9 pages and name a
+  picture; the paragraph printer wraps at spaces and soft hyphens (0x08) with four alignments. The diplomacy
+  placeholders 0x80-0x95 are tabled; leader and race of the addressed empire and the speaker's leader are *verified
+  live* (substituted text read from memory on a forced audience). The fire-point records give 49 point groups per
+  ship sprite; one record table (`NDATA`) is unused.
 - **Saves** (spec: [`docs/re/formats/save.md`](../docs/re/formats/save.md); *verified 2026-12-13 against real 1.31
   saves with the turn harness `tools/turncmp/`, #36*): `SAVE<n>.GAM` is 208,000 bytes; colonies 250 x 0x169 from
   0x25D, planets 360 x 0x11 from 0x162E9 (u16 count at 0x162E7), stars 72 x 0x71 from 0x17AD3 (u16 count at
