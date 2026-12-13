@@ -80,9 +80,9 @@ class RuleTablesTest(unittest.TestCase):
 
     def test_event_and_ai_tables_are_catalogued(self):
         by = {c.name: c for c in rt.CONSTS}
-        self.assertEqual(by["event_good_array"].count, 29)
+        self.assertEqual(by["event_type_good"].count, 29)
         self.assertEqual(by["ai_race_roll"].count, 140)
-        self.assertEqual(rt.read_const(by["event_good_array"], bytes([1, 1, 0, 0, 0, 1, 1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 1] + [0] * 9 + [1]),
+        self.assertEqual(rt.read_const(by["event_type_good"], bytes([1, 1, 0, 0, 0, 1, 1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 1] + [0] * 9 + [1]),
                                        0)[28], 1)
 
     def test_find_const_requires_a_unique_pattern(self):

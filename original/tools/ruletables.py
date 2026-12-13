@@ -131,7 +131,7 @@ CONSTS = [
           "four u8 x5 arrays indexed by planet size tiny..huge; the last (+15..+19) is the max population base"),
     Const("climate_food", "data", bytes([0, 0, 0, 1, 1, 2, 2, 1, 2, 3, 0x40]), 0, 10, "<B",
           "food per farmer by planet type 0..9 (static; the ratios equal the community half-food values)"),
-    Const("event_good_array", "data", bytes([1, 1, 0, 0, 0, 1, 1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1]), 0, 29, "<B",
+    Const("event_type_good", "data", bytes([1, 1, 0, 0, 0, 1, 1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1]), 0, 29, "<B",
           "per random-event type 0..28: 1 = good event (the only kind that occurs at the Tutor setting); live check = file"),
     Const("ai_race_roll", "data", bytes([3, 4, 4, 4, 4, 4, 4, 4, 5, 5, 1, 2, 2, 2, 2, 2, 2, 2, 3, 3, 1, 1, 0, 2, 2, 2, 2, 2, 2, 2]), 0, 140, "<B",
           "14 rows x 10 by race index (13 stock races + custom): the AI player byte +0x27 is the entry picked by a roll of 0..9 minus the difficulty"),

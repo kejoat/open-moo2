@@ -192,9 +192,9 @@ rolls use the ranges 512, 29 and 1000 (below). `turn` = stardate - 35000 (the st
 
 - **Gate:** no event before turn 50 (lucky races excepted); after an event the next 5 evaluations count as 0 turns.
 - **Chance per turn:** `T` = turns since the last event, scaled by the difficulty byte (data 0x191cb0 = 0 Tutor, 1 Easy, 2 Average,
-  3 Hard, 4 Impossible; read 2 for Average, 0 for Tutor): T x 1/2, 2/3, 3/4, 4/5, 5/6; an event happens when `Random(512) <= T`.
-- **Which event:** `Random(29) - 1` (0..28, uniform), up to 5 tries. A try is dropped when the type is already running; at
-  Tutor when the type is not "good" (`event_good_array`: types 0, 1, 5, 6, 12, 17, 18, 28 are good; file = live); when no valid
+  3 Hard, 4 Impossible; read 2 for Average, 0 for Tutor): T x 1/2, 2/3, 3/4, 4/5, 5/6; an event happens when `rnd(512) <= T`.
+- **Which event:** `rnd(29) - 1` (0..28, uniform), up to 5 tries. A try is dropped when the type is already running; at
+  Tutor when the type is not "good" (`event_type_good`: types 0, 1, 5, 6, 12, 17, 18, 28 are good; file = live); when no valid
   victim exists (a colony, star, ship or player in contact, depending on the type); or by the conditions below. A lucky-race
   victim only gets good types.
 - **Type table (own names; role guessed from the routines, hypothesis):** 0 ancient derelict (needs a derelict application),
@@ -202,7 +202,7 @@ rolls use the ranges 512, 29 and 1000 (below). `turn` = stardate - 35000 (the st
   victim stat >= 10, 4 and 5 two events with another player in contact (relation level <= 3), 6 event with the amount
   `(turn / 20) x 100 + 100`, 7 colony event, 8 ship event, 9 hyperspace flux, 10 industrial accident (needs a colony),
   11 mineral depletion, 12 mineral deposit, 13 ship event, 14 pirate activity (needs 4+ colonies), 15 treasury theft (reserve
-  >= 100 BC; amount = reserve x (29 + Random(21)) / 100), 16 plague on a colony (research loss), 17 population boom (colony
+  >= 100 BC; amount = reserve x (29 + rnd(21)) / 100), 16 plague on a colony (research loss), 17 population boom (colony
   below its maximum), 18 -, 19 Amoeba, 20 Crystal, 21 Dragon, 22 Eel, 23 Hydra (types 19..23 = monster owner 10..14), 24 star event
   with a research sum, 25 space anomaly at a star, 26 warp beast, 27 ship event, 28 wormhole.
 - **Turn gates of the monster events:** Amoeba (19) from turn 100, Eel (22) 150, Crystal (20) 200, Hydra (23) 250, Dragon (21)
@@ -211,11 +211,11 @@ rolls use the ranges 512, 29 and 1000 (below). `turn` = stardate - 35000 (the st
 - **Pirate strength** (0x2448f): the sum of the owner stat (player +0x3c) of the players present at the star, scaled by the
   difficulty: x 1/5, 2/5, 3/5, 5/5 (Hard), 4/5 (Impossible; the order looks odd but is what the code does); below 5 the
   event is cancelled.
-- **Lucky races** (the Lucky pick, player byte +0x8b9): a counter (player +0xe73) rises every turn; `Random(1000) <= counter / D`
+- **Lucky races** (the Lucky pick, player byte +0x8b9): a counter (player +0xe73) rises every turn; `rnd(1000) <= counter / D`
   triggers an event for that player (counter reset, victim fixed, only good types): D = 6 with random events on, 8 with events
   on and the option byte at data 0x191caf set, 10 / 12 with events off; lucky events also ignore the 50-turn gate.
-- **Status messages:** `Random(40) == 1` (after turn 50, no council running) posts a general status message variant
-  `Random(4) - 1`; a separate check warns when a player holds a growing share of the stars (levels 0..2).
+- **Status messages:** `rnd(40) == 1` (after turn 50, no council running) posts a general status message variant
+  `rnd(4) - 1`; a separate check warns when a player holds a growing share of the stars (levels 0..2).
 
 ### 2.1g Difficulty and AI personality (issue #41)
 
@@ -231,7 +231,7 @@ rolls use the ranges 512, 29 and 1000 (below). `turn` = stardate - 35000 (the st
   +3 / +10 / +100 / +1000 to single weights (a pick can force a choice); Hard adds +3 and Impossible +10 to weights 2, 3, 4 of
   the objective roll. Names of the values: hypothesis (the classic order).
 - `ai_race_roll` (data 0x9090, 14 rows x 10 u8, catalogued in `ruletables.py`): per race index the AI value (+0x27) is
-  `row[clamp(Random(10) + 1 - difficulty, 0, 9)]`; rows hold 0..5 (Alkari 3,4,4,4,4,4,4,4,5,5; Bulrathi 1,2,2,2,2,2,2,2,3,3;
+  `row[clamp(rnd(10) + 1 - difficulty, 0, 9)]`; rows hold 0..5 (Alkari 3,4,4,4,4,4,4,4,5,5; Bulrathi 1,2,2,2,2,2,2,2,3,3;
   Humans row 5 = Alkari's; row 13 all 0). Use of the value: open. Verified live: Human (row 5) rolled 4, Bulrathi 2.
 - Tutor mode is **not** what disables the DESIGN button (section 2.1e); Tutor only changes the event rules above.
 
@@ -265,7 +265,7 @@ when picks are left (4 picks are added first when player byte +0x155 = 3).
 ### 2.3 Not located
 
 Spy/diplomacy constants, AI use of the `ai_race_roll` value, the open hull stat columns (2.1), the armour +14 and shield +58
-columns, the Antaran attack parameters (`ANTARANS.C` routines), and the many rule numbers that Watcom compiled into code as
+columns, the Antaran attack parameters (the Antaran attack routines), and the many rule numbers that Watcom compiled into code as
 immediates (for example the research clamp, combat order). Monsters, events, difficulty and the pick screen are covered
 in sections 2.1d to 2.1h. The data object holds more numeric tables than the ones above (the numeric area is 0x4d00 to
 0x12c00; unnamed record blocks are around 0x7200 and 0x8740); every **difference** in them between builds is listed in
