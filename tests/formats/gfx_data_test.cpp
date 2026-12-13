@@ -64,6 +64,9 @@ Digests load_reference(const std::string& path) {
     std::ifstream in(path);
     std::string line;
     while (std::getline(in, line)) {
+        while (!line.empty() && (line.back() == '\r' || line.back() == ' ')) {
+            line.pop_back();  // the reference may have been written with Windows line endings
+        }
         if (line.size() < 12) {
             continue;
         }

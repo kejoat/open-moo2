@@ -17,7 +17,6 @@ constexpr std::size_t kHspaceTable = 1340;
 constexpr std::size_t kVspaceTable = 1356;
 constexpr std::size_t kWidthTable = 1372;
 constexpr std::size_t kOffsetTable = 2908;
-constexpr std::size_t kTableSlots = 8;  // height and spacing tables have 8 slots, only 6 fonts
 
 const std::vector<std::pair<int, int>> kLowerRight{{1, 1}, {0, 1}, {1, 0}};
 const std::vector<std::pair<int, int>> kUpperLeft{{-1, 0}, {-1, -1}, {0, -1}};
