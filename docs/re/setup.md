@@ -137,11 +137,24 @@ Boot check (headless DOSBox Staging, instance 41, 2026-12-13): main menu ("Versi
 (Tutor / Medium / Organic Rich / 5 Players / Average) with the exact English install; screenshots in
 `original/capture/headless-41/exact-en-*.png`. Two runs of the tool (`--force`) gave byte-identical manifests.
 
-**German:** `--german-data <folder>` is accepted but no German 1.31 source is known yet, so no hash list exists
-(`EXACT_SOURCES['de']` is empty) and `--language de` stays the **interim** patch (`manifest-1.31-de-interim.sha256`) with
-a warning. Procedure once a German source (e.g. a German GOG installer) is there: `--compare-source` lists the files that
-differ from the CD with hashes; the German EXE is the CD EXE with the language byte 1 (the German-box 1.30 build uses 1,
-the hash of a German 1.31 EXE must be checked), then fill `EXACT_SOURCES['de']` and the EXE hash check.
+### Exact German 1.31 install (issue #22, *verified* 2026-12-13)
+
+The German store installation holds a separately compiled
+official German 1.31 `Orion2.exe` (2612010 B, SHA-256 e38efc27...a764a829, "Version 1.31"; the store labels it 1.40b).
+Same LE objects as the CD EXE (code 1410709 B, data 384208 B), entry EIP 1048316 vs 1048344, 1.6 MB of 2.6 MB bytes
+differ (code shifted by 5/16/28 bytes in blocks, plus real changes), default language byte 1 at offset 615156; the
+CD's second `mov [lang],2` is not present. Its size table (E 13521, G 15617, ...) is the CD EXE's, and its `HGSTRNGS.LBX`
+has exactly 15617 B: this is the 1.31 German table that no CD of the owner holds. File comparison: of its 453 DOS
+install files 408 equal the 1.31 CD, the others are the German 1.31 `HGSTRNGS`/`GER_HELP`/`HESTRNGS`/`HELP`/`HERODATA`
+etc. and the 1.30-box F/I/S text sets (equal to the 1.30 German box); the 7 LBX that differ in the English GOG data (`ANWINFIN`, `CMBTSHP`, `COUNCIL`, `DIPLOMAT`, `LOSERFIN`, `STREAMHD`,
+`TANM_114`) are the CD versions in the installed English 1.31 game (`preinstalled-a`), in the 1.31 CD and in the German
+store data; only the English GOG/Steam data (the 1.40b23 build) differs, so they are **1.40b-era revisions**, not
+English-edition files. The 1.30 box agrees with the CD too. **Decision:** use the
+source's own EXE (a), because it is the real build, needs no patch and no string-table size hack (b would need the
+size patch again). `install_moo2.py --german-data <dir>` builds `install/1.31-de` (457 files incl. 4 generated, own
+manifest `manifest-1.31-de.sha256`); `--language de` alone stays as interim `1.31-de-interim`. There is no official
+hash list for 1.31 German, so "exact" rests on the evidence above (version, sizes, matching table). Verified boot
+to "Version 1.31" and New Game in German, two runs byte-identical screenshots.
 - No Polish files exist on the CD (the `ESTRPOLI.LBX` sets are not a language of the game proper), so no `pl`.
 - With all files present the game starts without `LANGUAGE.INI`; with the French fonts missing it asks for
   `FONTSF.LBX` (*verified*: the font set follows the language).
@@ -206,7 +219,7 @@ the hash of a German 1.31 EXE must be checked), then fill `EXACT_SOURCES['de']` 
    the rest is the CD's. A GOG/Steam install is a valid English data source for exactly those 13 files, but NOT for 8
    others (`ANWINFIN`, `CMBTSHP`, `COUNCIL`, `DIPLOMAT`, `LOSERFIN`, `STREAMHD`, `TANM_114`, `RKERNEL.COM`: 1.40b-era
    revisions; the English 1.31 game and the CD agree), so the "1.40b data = 1.31 data" statement of the edition table
-   holds for texts, not byte for byte. `preinstalled-a` keeps the disc-1.1 `GENWINFN`/`WININFIN` (the 1.31 patch does not
+   holds for texts, not byte for byte (equal except 7 LBX in the English digital data). `preinstalled-a` keeps the disc-1.1 `GENWINFN`/`WININFIN` (the 1.31 patch does not
    replace them), CD and GOG have newer ones. `FILEDATA.LBX` differs between builds only in padding (uninitialised
    memory). Tool: `--english-data DIR` (exact, 412 files, `manifest-1.31-en.sha256`), without it the interim patch
    with a warning (`manifest-1.31-en-interim.sha256`; de/es/it manifests are `-interim` too). Skill `dos-game-re`: when two

@@ -27,6 +27,7 @@ folder names under `original/editions/`; proposed neutral ids in the last column
 | `digital-v1.40b` | en-US | 1.40b | installer EXE (Inno Setup 5.6.2, unicode; size 200693032, SHA-256 f1c55e93c6292f8246b96beb8ec9849d8e7e5146ce0c1486ad926fca02f1647d), contents not inspected | (inside installer) | | | extras zips: manual PDF, 26-track soundtrack MP3, wallpaper JPG (all intact). `en-digital-v1.40b` |
 | `digital-a-installed` | en-US | 1.40b ("Ver 1.40b23" in EXE; README text is the 1.31 one) | installed folder, DOSBox 0.74-2 bundled | `Orion2.exe` | 2644842 | 7ae2ac2e5904ca330009af2827279d889906b0b9b7a8854c38eb707a56e955b5 | install of the same build as `digital-v1.40b` (matching build id); `en-installed-v1.40b` |
 | `digital-b-installed` | en-US | 1.40b (same EXE as a) | installed folder, DOSBox 0.74 bundled, + OST/wallpaper | `Orion2.exe` | 2644842 | 7ae2ac2e5904ca330009af2827279d889906b0b9b7a8854c38eb707a56e955b5 | all 373 LBX identical to a; differs only in DOSBox, configs, extras. `en-installed-v1.40b-b` |
+| `digital-a-de-installed` | de | official German 1.31 (the store calls it "1.40b"; `Orion2.exe` says "Version 1.31", is the size of the 1.31 EXE and has no fan-patch code) | installed folder (store language set to German; the store offers 1.31 and 1.40b and German), 491 files, DOSBox 0.74-2 bundled | `Orion2.exe` | 2612010 | e38efc2765caf45670f1574cab000c3700577d3f3fa5f73781563163a764a829 | own copy. Separately compiled German build, not the CD EXE with a language byte (1.6 MB differ, code shifted by 5/16/28 bytes plus real changes; LE entry EIP 0xffefc vs 0xfff18, same objects, language byte 1 at 615156). Data: 453 of the 457 DOS files; 408 equal the 1.31 CD, the rest are the German 1.31 string table `HGSTRNGS.LBX` (15617 B, matching the EXE), `GER_HELP`, `HESTRNGS`, `HELP` and the 1.30-box text sets for F/I/S. Source of the exact German install (`--german-data`). |
 | `preinstalled-a` | en | disc content 1.1 (label "V1.0"), installed 1.31 + unofficial 1.50 patch (Alex and Rocco) | CD image (raw MODE1/2352 img/cue/ccd/sub) + installed game with DOSBox config | installed `ORION2.EXE` | 2612010 | 4e11be14217b4aafa1839f333bf5eba037f98b0c44e9e4752c96c464c260419f | differs from `v1.31-fr` EXE in 2 bytes; also `ORION150.EXE` 3323540 B 248eeb01b438cb17a68477dacbe1fa42d9285647efad90674b459aca76f0ad50; disc `ORION2.EXE` 2593723 B 88015c27...0f64f; disc STREAM.LBX has 3 damaged sectors. `en-installed-v1.31p150` (+ `en-cd-v1.1` image) |
 | `v1.1` | en | 1.1 | partial install (RAR) | `ORION2.EXE` | 2593723 | 88015c2757b90546017051438bda6723168d51ad446eb30dc1013c230310f64f | COUNCIL.LBX 1 byte, SR_R4_SC.LBX 0 bytes, no videos/installer/Win95 EXE (incomplete copy). EXE = the 1.1 disc EXE. `en-installed-v1.1` |
 | `v1.2` | en | 1.2 | reduced install (RAR) | `ORION2.EXE` | 2096845 | 2c37b7705d36c588ba971c59cf743c0e49bcda9c946923c5cdf8b061a0e85da9 | ~255 LBX shrunk (graphics cut), no STREAM/videos; EXE 496878 B smaller than 1.1 (tail missing, odd end). `en-installed-v1.2` |
@@ -38,7 +39,7 @@ Executables (all DOS EXEs): MZ with the DOS/4G Rational stub (62580 B) + "BW" ke
 0xf6bc0, 1.2 0xf7894, 1.30 0xff660, 1.31 and 1.40b 0xfff18). Win95 `ORION95.EXE`: PE32 i386, MSVC (linker 4.20), DirectDraw;
 v1.1 disc 1521152 B (ba45a873...), 1.30 / 1.31 variants as in the table (a 1.31 build with hash 6e19afdc... is in
 `preinstalled-a` and both digital installs). **One base build:** the LBX data are identical or text-variants across all
-editions (67 of 418 LBX identical in all sets; 1.30 vs 1.31 differ in 54 text/variant files; 1.40b data = 1.31 data).
+editions (67 of 418 LBX identical in all sets; 1.30 vs 1.31 differ in 54 text/variant files; equal except 7 LBX in the English digital data (1.40b-era revisions, see the Setup section)).
 Full per-file hashes: local report only (`local/tmp/editions-inventory/`, git-ignored).
 **Reference edition (owner decision 2026-12-13, ADR 0001):** `v1.31-fr` (last official DOS build 1.31, complete and
 intact, all text languages, English default), copied unchanged to `cd/`. Comparison builds: 1.40b23 from the digital
@@ -123,9 +124,17 @@ Details: [`docs/re/setup.md`](../docs/re/setup.md). *Verified 2026-12-13 (headle
   English install), keeps the CD's files elsewhere and sets only the two language bytes: the EXE equals the English
   1.31 EXE (SHA-256 `4e11be14...`), 407 of 411 game files are byte-identical to an installed English 1.31 game (the
   rest: a generated INI, padding noise, two older 1.1 files there). Note: the digital versions' data is *not* fully
-  1.31: 7 LBX (`ANWINFIN`, `CMBTSHP`, `COUNCIL`, `DIPLOMAT`, `LOSERFIN`, `STREAMHD`, `TANM_114`) are later revisions.
-  Without a source, and for German until German 1.31 data exists, the tool uses an interim size-check patch.
+  1.31: 7 LBX (`ANWINFIN`, `CMBTSHP`, `COUNCIL`, `DIPLOMAT`, `LOSERFIN`, `STREAMHD`, `TANM_114`) are 1.40b-era revisions
+  (the installed English 1.31 game, the 1.31 CD and the German store data all have the CD versions; only the English
+  GOG/Steam data, the 1.40b23 build, differs).
+  Without a source (en) or `--german-data` (de), the tool uses an interim size-check patch (`1.31-<lang>` for en/es/it, `1.31-de-interim`).
   Comparison table: [`docs/re/setup.md`](../docs/re/setup.md).
+- **Exact German 1.31** (*verified 2026-12-13*, issue #22): `install_moo2.py --german-data <German store install folder>`
+  builds `install/1.31-de/` (457 files) from that folder alone (no CD): its own `Orion2.exe` (official German 1.31
+  build, unmodified, so no `ORION2.EXE.orig`) plus its 452 DOS data files, config files generated as for every
+  install (`LANGUAGE.INI` = `1`+NUL as in the source). Without the source `--language de` gives the interim variant
+  `install/1.31-de-interim/` (CD EXE patched). Boot shows "Version 1.31", New Game in German; two runs gave
+  byte-identical screenshots. The store's own 1.40b/1.31 labels do not match the files: the German folder has the 1.31 EXE.
 - Open: the configs' cycle values are chosen, not measured.
 
 ## Code (Ghidra)

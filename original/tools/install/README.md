@@ -6,7 +6,7 @@
 ```
 py -3 -I original\tools\install\install_moo2.py [--language en|de|fr|it|es] [-v|-vv] [--force] [--write-manifest] [--target DIR]
 ```
-[`--english-data DIR`: exact English install, see the end of this file.] `--language` defaults to **en**. The runner picks the install with `MOO2_INSTALL=1.31-de` (default `1.31-en`),
+[`--english-data DIR`: exact English install, `--german-data DIR`: exact German install; see the sections below.] `--language` defaults to **en**. The runner picks the install with `MOO2_INSTALL=1.31-de` (default `1.31-en`),
 `play.ps1 -Language de` for the owner.
 
 | Step | What |
@@ -47,6 +47,20 @@ checks the old byte values before patching and aborts on any other EXE. Every la
 texts, 2026-12-13); two runs of en and de gave byte-identical screenshots. Open (hypothesis): minor text shifts from
 the older string tables. There is no Polish set on the CD, so no `pl`.
 
+## Exact German 1.31 (`--german-data`)
+
+```
+py -3 -I original\tools\install\install_moo2.py --german-data <German store install folder>
+```
+The folder (read only, never modified) holds a separately compiled official German 1.31 `Orion2.exe` (SHA-256
+`e38efc27...a764a829`, checked), so the exact German install uses it **unpatched** and needs no CD: 453 DOS-install
+files of that folder (store parts, DOSBox, launcher files and its DIG/MDI/ORIONCD/LANGUAGE INI are dropped) plus 4
+generated files (`LANGUAGE.INI` = `1`+NUL as in the source) = 457 files in `original/install/1.31-de/`, manifest
+`manifest-1.31-de.sha256`. No `ORION2.EXE.orig`, no size patch. Without `--german-data`, `--language de` is the
+interim CD-patched variant in `1.31-de-interim/` (manifest `manifest-1.31-de-interim.sha256`). Evidence for choosing
+the source's own EXE: `docs/re/setup.md`. Verified 2026-12-13: `MOO2_INSTALL=1.31-de` boots to "Version 1.31" and the
+German New Game screen, two runs byte-identical.
+
 Never patches anything else. The game's own writes (saves, `MOX.SET`) must not go into the install: the runners mount
 `original/install/saves-1.31/` (play) or `local/headless/N/save/` (headless) as a DOSBox overlay drive.
 Needs: 7-Zip (`C:\Program Files\7-Zip\7z.exe` or on PATH), Python 3. The tool finds the main repo folder by walking
@@ -68,13 +82,9 @@ to 3 folder levels), a wrong hash stops with the expected and the found value. T
 `docs/re/setup.md`.
 
 Without `--english-data` the tool builds the **interim** install (language bytes + a patched string-table size + the CD's
-1.30 string table) and prints a warning; its manifests are `manifest-1.31-<lang>-interim.sha256` (en, de, es, it).
+1.30 string table) and prints a warning; its manifests are `manifest-1.31-<lang>-interim.sha256` (en, de, es, it); the interim German install goes to
+`1.31-de-interim/`.
 `fr` is the CD's own language and unchanged (`manifest-1.31-fr.sha256`).
-
-**German:** `--german-data <folder>` is reserved for a German 1.31 source; no hash list is recorded yet
-(`EXACT_SOURCES['de']` in the tool), so `--language de` stays interim. When a source exists run
-`--language de --german-data <folder> --compare-source` (lists the files that differ from the CD with SHA-256, installs
-nothing), then fill `EXACT_SOURCES['de']` and add the German EXE hash check.
 
 Verified 2026-12-13: install vs the English 1.31 installed game (comparison only): 407 of 411 game files identical; the
 rest is `ORIONCD.INI` (generated), `FILEDATA.LBX` (padding noise), `GENWINFN`/`WININFIN.LBX` (that game keeps the disc 1.1
