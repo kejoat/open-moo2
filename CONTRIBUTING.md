@@ -7,7 +7,9 @@ This is a personal project. Contributions are welcome, but issues and pull reque
 Never submit files from the original game or anything extracted or derived from it (images, sprites, sounds, music,
 fonts, texts, saves, EXE dumps, disassembly or decompiler listings, memory dumps). Small hex excerpts, offsets and
 formats described in your own words are fine. Never mention where a copy of the game came from; "own copy" plus
-version and file hashes is enough.
+version and file hashes is enough. Screenshots of the running game (cropped or scaled DOSBox captures) may appear in
+the documentation under `docs/screenshots/`, with the credit line "Screenshot: Master of Orion II: Battle at Antares
+(c) 1996 Simtex / MicroProse".
 
 ## Third-party work
 

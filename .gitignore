@@ -72,7 +72,7 @@ assets-extracted/
 # machine-local, never committed: tool installs, Ghidra projects (game code), temp files, worktrees
 local/
 
-# AI/dev-workflow files stay local (rule carried over from the a4 project; owner to confirm for this repo)
+# AI/dev-workflow files stay local and out of the public repo (owner, 2026-12-13, as in the a4 project)
 CLAUDE.md
 STATUS.md
 .claude/

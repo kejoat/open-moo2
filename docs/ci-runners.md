@@ -1,37 +1,91 @@
 # CI runners
 
-This repo has no CI yet. This page records the owner's existing runner setup so a later CI design can reuse what
-worked. **The self-hosted runners below are registered to the a4 repository (OpenA4) only. Using them for this repo is
-an owner decision** (it needs its own registration token, repo variables and a workflow written for it).
+The owner's self-hosted runner VMs (set up for the a4 project, OpenA4) **may be reused for this repo** (owner,
+2026-12-13): as extra runner instances that register with `kejoat/open-moo2`, switched on by repository variables.
+Until a variable is set, every job runs on GitHub-hosted runners (free for public repositories).
 
-Source of truth for the kit: `C:\Repository\game-a4networks\ci\runner\README.md` (Linux) and
-`ci\runner\windows\README.md` (Windows), plus a4's `docs/building.md`, section "Continuous integration".
+Source of truth for the kit: `ci/runner/README.md` (Linux) and `ci/runner/windows/README.md` (Windows) in the a4
+repository (<https://github.com/kejoat/open-atrain4>), installed on the VMs under `/opt/open-atrain4/ci/runner` and
+`C:\opena4-ci`.
 
-## What exists (a4 project, as of 2026-12-13)
+## What exists
 
 | VM (on the owner's TrueNAS) | OS | Runs |
 |---|---|---|
-| Linux runner VM | Ubuntu Server LTS, 16 vCPU, 32 GB | Linux jobs; ephemeral runners in fresh Docker containers |
+| Linux runner VM | Ubuntu Server LTS, 16 vCPU, 32 GB | Linux jobs; ephemeral runners in fresh Docker containers (image has Python 3) |
 | Windows runner VM | Windows Server (evaluation), 12 vCPU, 24 GB | Windows jobs; fresh runner folder per job, standard users |
 
-- **Switched on per OS** by repository variables (a4: `USE_SELF_HOSTED` for Linux, `USE_SELF_HOSTED_WINDOWS` for
-  Windows). Without the variable every job runs on GitHub-hosted runners. To switch a VM off, delete the variable
-  **first**, otherwise new runs wait for a runner that is not there.
-- **Hybrid split:** only the slowest jobs (the sanitizer builds, about 40-50 min on the VMs vs 55-85 min hosted) run
-  self-hosted; debug builds, packaging and the small jobs (guard, format, website) stay on GitHub-hosted runners and
-  run in parallel. The slowest job sets the run time.
 - **Never for pull requests** (also not from forks): only pushes to `main`, nightly and manual runs of the repository
   itself. Fork PR workflows additionally need the owner's approval.
 - **Safety design:** one job per runner (ephemeral, just-in-time registration); jobs run unprivileged; the
   registration token stays on the VM (readable only by root/SYSTEM), never in a repo, a secret store, a chat or a job;
-  a firewall blocks the home network except router and DNS; caches (compiler, package manager) are the remaining
-  risk and can be cleared.
-- **Maintenance:** daily unattended updates with a drain (no new jobs, running jobs finish) and a reboot in the early
-  morning.
-- **The VMs stay until the owner says otherwise.** Agents never remove or reconfigure them on their own.
+  a firewall blocks the home network except router and DNS.
+- **Maintenance:** daily unattended updates with a drain and a reboot in the early morning; on Linux the drain covers
+  every `opena4-runner@*` instance, including the ones added for this repo.
+- **The VMs stay until the owner says otherwise.** Agents never remove or reconfigure them; the owner does the VM steps.
 
-## If this repo gets CI
+## Reuse for open-moo2: steps for the owner
 
-Carry over the a4 lessons (skill `dos-game-re`, `references/agent-workflow.md`): a `changes` job that lets docs-only
-change sets skip the heavy jobs, a single required **gate** job as the merge verdict, integration batches with one CI
-run each, one merger at a time, reruns of failed jobs only, and a guard job that rejects known game files.
+Prerequisite: this repo has a CI workflow whose jobs run on `[self-hosted, linux, x64, openmoo2]` when the repository
+variable `USE_SELF_HOSTED` is `true` and on `ubuntu-latest` otherwise, and never on `pull_request` events (tracked as
+an issue; written by an agent).
+
+### 1. GitHub settings (once, in the browser)
+
+1. `open-moo2` → **Settings** → **Actions** → **General** → *Approval for running fork pull request workflows from
+   contributors* → **Require approval for all external contributors** → Save.
+2. Give the existing Linux runner token access to this repo as well: your account → **Settings** → **Developer
+   settings** → **Personal access tokens** → **Fine-grained tokens** → `opena4linux runner` → **Edit** → *Repository
+   access* → add **`open-moo2`** → **Update**. Permissions stay *Administration: Read and write*. The token value does
+   not change, so nothing has to be re-entered on the VM. (If GitHub asks you to regenerate it instead, store the new
+   value on the VM exactly as in step 8 of the a4 Linux README; the a4 instances use the same file.)
+
+### 2. Linux VM (SSH, as your admin user)
+
+1. Add a third runner instance that serves this repo with a small memory share (the two a4 instances keep 14 GB each):
+
+   ```bash
+   sudo systemctl edit opena4-runner@3
+   ```
+
+   In the editor, in the empty part at the top, write:
+
+   ```ini
+   [Service]
+   Environment=OPENA4_REPO=kejoat/open-moo2
+   Environment=OPENA4_LABELS=self-hosted,linux,x64,openmoo2
+   Environment=OPENA4_MEMORY=3g
+   Environment=OPENA4_JOBS=4
+   ```
+
+   Save and close.
+2. Start it and make it start at every boot:
+
+   ```bash
+   sudo systemctl enable --now opena4-runner@3
+   journalctl -u opena4-runner@3 -n 20 --no-pager
+   ```
+
+   The log should end with `registered <host>-3-... waiting for a job`.
+3. Check in GitHub: `open-moo2` → **Settings** → **Actions** → **Runners** shows one runner `<host>-3-…` as **Idle**.
+
+### 3. Switch it on
+
+`open-moo2` → **Settings** → **Secrets and variables** → **Actions** → tab **Variables** → **New repository
+variable**: name `USE_SELF_HOSTED`, value `true`. Do this only when the runner shows *Idle* and the CI workflow exists.
+
+**To switch off:** delete the variable `USE_SELF_HOSTED` **first** (otherwise new runs wait for a runner that is not
+there), then `sudo systemctl disable --now opena4-runner@3`.
+
+### Windows VM: later
+
+The Windows kit (`setup.ps1`) creates every instance for `kejoat/open-atrain4`; `runner-loop.ps1` already has a
+`-Repo` parameter, but `setup.ps1` cannot yet assign another repository per instance. That small kit change belongs
+to the a4 project. It is only needed once this repo has Windows jobs (e.g. a Windows build of the remake); until then
+Windows jobs run on GitHub-hosted runners.
+
+## CI design to carry over from a4
+
+A `changes` job that lets docs-only change sets skip the heavy jobs, a single required **gate** job as the merge
+verdict, integration batches with one CI run each, one merger at a time, reruns of failed jobs only, and a guard job
+that rejects known game files.
