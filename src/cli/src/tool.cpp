@@ -29,8 +29,13 @@ std::string top_help(const std::vector<Command>& commands) {
         "  --version  print the version\n"
         "  --help     print this text; also works after an area or an action\n\n"
         "Commands:\n";
+    // align the summaries in one column, whatever the length of "<area> <action>"
+    std::size_t width = 0;
     for (const Command& c : commands) {
-        text += std::format("  {} {:<10} {}\n", c.area, c.action, c.summary);
+        width = std::max(width, c.area.size() + 1 + c.action.size());
+    }
+    for (const Command& c : commands) {
+        text += std::format("  {:<{}}  {}\n", c.area + " " + c.action, width, c.summary);
     }
     text +=
         "\nExit codes: 0 ok, 1 the command failed, 2 invalid command line, 3 a required resource is missing,\n"
