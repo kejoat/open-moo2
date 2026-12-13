@@ -1,5 +1,5 @@
 // libFuzzer target: arbitrary bytes as a disc image (layout detection, ISO 9660 listing, reading the files) and as a
-// cue sheet must never crash or hit undefined behaviour; errors are values.
+// cue sheet and as an Alcohol MDS descriptor must never crash or hit undefined behaviour; errors are values.
 // Build: cmake -DOPENMOO2_BUILD_FUZZERS=ON with clang (preset linux-clang-sanitize); run: fuzz_disc <corpus dir>
 #include <algorithm>
 #include <cstddef>
@@ -14,6 +14,7 @@
 extern "C" int LLVMFuzzerTestOneInput(const std::uint8_t* data, std::size_t size) {
     using namespace openmoo2::formats;
     (void)parse_cue(std::string_view(reinterpret_cast<const char*>(data), size), "fuzz.cue");
+    (void)parse_mds(std::span<const std::uint8_t>(data, size), "fuzz.mds");
 
     auto image =
         sniff_disc_image(std::make_shared<MemorySource>("fuzz.bin", std::span<const std::uint8_t>(data, size)));

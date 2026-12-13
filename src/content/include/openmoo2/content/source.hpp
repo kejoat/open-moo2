@@ -13,7 +13,7 @@ namespace openmoo2::content {
 inline constexpr std::string_view kGogProductId = "1207661633";
 inline constexpr std::string_view kSteamAppId = "410980";
 
-enum class SourceKind { gog, steam, folder, disc_image };
+enum class SourceKind { gog, steam, folder, disc_image, patch_archive };
 [[nodiscard]] std::string_view to_string(SourceKind kind) noexcept;
 
 struct Candidate {
@@ -84,6 +84,8 @@ struct SteamAppManifest {
 
 // True for the file extensions of disc images (.iso .bin .cue .img .ccd .mdf .mds), any letter case.
 [[nodiscard]] bool is_disc_image_path(const std::filesystem::path& path);
+// True for the file extension of an official patch archive (.zip, issue #63), any letter case.
+[[nodiscard]] bool is_patch_archive_path(const std::filesystem::path& path);
 
 // The folder that directly holds the data files, found from what the user gave: the folder itself, or the shallowest
 // sub folder (up to 3 levels) with at least 20 *.LBX files, else the one with the most. Throws ImportError:

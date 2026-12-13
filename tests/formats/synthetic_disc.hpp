@@ -145,6 +145,46 @@ inline std::vector<std::uint8_t> to_raw(const std::vector<std::uint8_t>& iso, in
     return out;
 }
 
+// One track block of a synthetic MDS descriptor.
+struct MdsBlock {
+    std::uint8_t mode;  // 0xA9 audio, 0xAA mode 1, 0xAB mode 2
+    std::uint8_t point;
+    std::uint16_t sector_size;
+    std::uint64_t start_offset;
+    std::uint32_t length;
+};
+
+// An Alcohol 120% descriptor (version 1.x, one session) with the given track blocks: header 0x58, session block at
+// 0x58, track blocks of 80 bytes, then the extra blocks (pregap, length).
+inline std::vector<std::uint8_t> build_mds(const std::vector<MdsBlock>& blocks) {
+    const std::size_t tracks_at = 0x58 + 24;
+    const std::size_t extra_at = tracks_at + blocks.size() * 80;
+    std::vector<std::uint8_t> d(extra_at + blocks.size() * 8, 0);
+    const std::string sig = "MEDIA DESCRIPTOR";
+    std::copy(sig.begin(), sig.end(), d.begin());
+    d[0x10] = 1;
+    d[0x11] = 3;
+    d[0x14] = 1;
+    const auto put = [&](std::size_t at, std::uint64_t v, int n) {
+        for (int i = 0; i < n; ++i) {
+            d[at + static_cast<std::size_t>(i)] = static_cast<std::uint8_t>(v >> (8 * i));
+        }
+    };
+    put(0x50, 0x58, 4);
+    d[0x58 + 10] = static_cast<std::uint8_t>(blocks.size());
+    put(0x58 + 20, tracks_at, 4);
+    for (std::size_t i = 0; i < blocks.size(); ++i) {
+        const std::size_t o = tracks_at + i * 80;
+        d[o] = blocks[i].mode;
+        d[o + 4] = blocks[i].point;
+        put(o + 12, extra_at + i * 8, 4);
+        put(o + 16, blocks[i].sector_size, 2);
+        put(o + 40, blocks[i].start_offset, 8);
+        put(extra_at + i * 8 + 4, blocks[i].length, 4);
+    }
+    return d;
+}
+
 inline void write_bytes(const std::filesystem::path& p, const std::vector<std::uint8_t>& data) {
     std::filesystem::create_directories(p.parent_path());
     std::ofstream out(p, std::ios::binary | std::ios::trunc);

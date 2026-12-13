@@ -35,6 +35,10 @@ inline constexpr std::string_view kEnglishInstallProfile = "installed-1.31-en"; 
 // when the main source has older ones (issue #34). The six files that share their name with the French, German
 // and Spanish texts (DIPLOMSF/G/S, EVENTMSF/G/S) are never replaced: they hold the box language.
 [[nodiscard]] std::span<const std::string_view> english_text_files() noexcept;
+// The two German text files (HGSTRNGS, GER_HELP) that differ between 1.30 and 1.31: a German box CD has the 1.30
+// ones, the German digital data and the official German 1.31 patch the 1.31 ones (issue #63). They are replaced only
+// if the main source has them.
+[[nodiscard]] std::span<const std::string_view> german_text_files() noexcept;
 
 // One known data file in one variant (name, size, hash); `mask` has a bit per EditionProfile (index) that holds it.
 struct KnownFile {
@@ -109,6 +113,11 @@ using ProgressFn = std::function<void(std::string_view stage, std::size_t done, 
 
 // True when `sha256` is the hash of `name` in an edition whose English texts are the official 1.31 ones.
 [[nodiscard]] bool is_english_131_text(const EditionTable& table, std::string_view name, std::string_view sha256);
+
+// Same for the German text files (the hash occurs in the German digital data or the German 1.31 patch).
+[[nodiscard]] bool is_german_131_text(const EditionTable& table, std::string_view name, std::string_view sha256);
+// is_english_131_text or is_german_131_text.
+[[nodiscard]] bool is_official_131_text(const EditionTable& table, std::string_view name, std::string_view sha256);
 
 // SHA-256 (lower-case hex) of a file, streamed. Throws ImportError("io-error").
 [[nodiscard]] std::string hash_file(const std::filesystem::path& path);

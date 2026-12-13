@@ -41,6 +41,11 @@ constexpr std::array<std::pair<std::string_view, std::string_view>, 5> kLanguage
 constexpr std::array<std::string_view, 6> kEnglishTextFiles{"HESTRNGS.LBX", "HELP.LBX",    "IFONTS.LBX",
                                                             "WARNING.LBX",  "INSTALL.LBX", "FILEDATA.LBX"};
 
+// German text files whose contents differ between 1.30 and 1.31, and the profiles that hold the official 1.31 ones
+// (the German digital data and the German 1.31 patch, issue #63).
+constexpr std::array<std::string_view, 2> kGermanTextFiles{"HGSTRNGS.LBX", "GER_HELP.LBX"};
+constexpr std::array<std::string_view, 2> kGerman131Profiles{"digital-1.31-de", "patch-1.31-de"};
+
 constexpr double kCloseFraction = 0.9;
 
 }  // namespace
@@ -76,6 +81,29 @@ bool is_english_131_text(const EditionTable& table, std::string_view name, std::
         }
     }
     return false;
+}
+
+std::span<const std::string_view> german_text_files() noexcept {
+    return kGermanTextFiles;
+}
+
+bool is_german_131_text(const EditionTable& table, std::string_view name, std::string_view sha256) {
+    for (const KnownFile& f : table.files) {
+        if (f.name != name || f.sha256 != sha256) {
+            continue;
+        }
+        for (std::size_t p = 0; p < table.profiles.size() && p < 32; ++p) {
+            if (((f.mask >> p) & 1U) != 0 &&
+                std::ranges::find(kGerman131Profiles, table.profiles[p].id) != kGerman131Profiles.end()) {
+                return true;
+            }
+        }
+    }
+    return false;
+}
+
+bool is_official_131_text(const EditionTable& table, std::string_view name, std::string_view sha256) {
+    return is_english_131_text(table, name, sha256) || is_german_131_text(table, name, sha256);
 }
 
 std::string_view to_string(Match match) noexcept {

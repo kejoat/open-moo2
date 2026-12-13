@@ -5,6 +5,7 @@
 #include <format>
 #include <fstream>
 #include <random>
+#include <set>
 #include <span>
 
 #include "openmoo2/content/error.hpp"
@@ -12,6 +13,7 @@
 #include "openmoo2/content/source.hpp"
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/formats/disc.hpp"
+#include "openmoo2/formats/zip.hpp"
 
 namespace openmoo2::content {
 namespace fs = std::filesystem;
@@ -22,6 +24,13 @@ namespace {
     const char* code = e.code == f::DiscErrorCode::unsupported_format ? "disc-image-unsupported"
                        : e.code == f::DiscErrorCode::io               ? "io-error"
                                                                       : "disc-image-invalid";
+    throw ImportError(code, std::format("{} [{}]", e.message, f::to_string(e.code)));
+}
+
+[[noreturn]] void raise_archive(const f::DiscError& e) {
+    const char* code = e.code == f::DiscErrorCode::unsupported_format ? "archive-unsupported"
+                       : e.code == f::DiscErrorCode::io               ? "io-error"
+                                                                      : "archive-invalid";
     throw ImportError(code, std::format("{} [{}]", e.message, f::to_string(e.code)));
 }
 
@@ -45,12 +54,87 @@ std::string unique_suffix() {
     return std::format("{:08x}{:x}", rd(), counter.fetch_add(1));
 }
 
+// Extracts the *.LBX entries of the archive into a new scratch folder and returns it (removed again on errors).
+fs::path extract_archive(const fs::path& given, const PrepareOptions& options) {
+    f::DiscStatus open_error;
+    auto file = std::make_shared<f::FileSource>(given, &open_error);
+    if (open_error) {
+        raise_archive(*open_error);
+    }
+    auto zip = f::ZipArchive::open(file);
+    if (!zip) {
+        raise_archive(zip.error());
+    }
+    // Only *.LBX entries are used, by base name (a patch may keep its files in a folder); anything else is ignored.
+    std::vector<const f::ZipEntry*> wanted;
+    std::set<std::string> seen;
+    for (const f::ZipEntry& e : zip->entries()) {
+        if (e.is_directory()) {
+            continue;
+        }
+        const std::size_t slash = e.name.find_last_of("/\\");
+        const std::string name = to_upper_ascii(slash == std::string::npos ? e.name : e.name.substr(slash + 1));
+        if (!name.ends_with(".LBX") || (options.keep && !options.keep(name))) {
+            continue;
+        }
+        if (!safe_component(name) || !seen.insert(name).second) {
+            throw ImportError(
+                "archive-invalid",
+                std::format("'{}': the entry '{}' has an unsafe or duplicate file name", to_utf8(given), e.name));
+        }
+        wanted.push_back(&e);
+    }
+    if (wanted.empty()) {
+        throw ImportError("no-game-data", std::format("no *.LBX game data files in the archive '{}' ({} entries)",
+                                                      to_utf8(given), zip->entries().size()));
+    }
+    const fs::path base = options.scratch_dir.empty() ? default_scratch_dir() : options.scratch_dir;
+    const fs::path staging = base / ("openmoo2-patch-" + unique_suffix());
+    std::error_code ec;
+    fs::create_directories(staging, ec);
+    if (ec) {
+        throw ImportError("io-error",
+                          std::format("cannot create the scratch folder '{}': {}", to_utf8(staging), ec.message()));
+    }
+    struct Cleanup {
+        fs::path path;
+        ~Cleanup() {
+            if (!path.empty()) {
+                std::error_code e;
+                fs::remove_all(path, e);
+            }
+        }
+    } guard{staging};
+    std::size_t done = 0;
+    for (const f::ZipEntry* e : wanted) {
+        auto bytes = zip->read(*e);
+        if (!bytes) {
+            raise_archive(bytes.error());
+        }
+        const std::size_t slash = e->name.find_last_of("/\\");
+        const fs::path target =
+            staging / to_upper_ascii(slash == std::string::npos ? e->name : e->name.substr(slash + 1));
+        std::ofstream dest(target, std::ios::binary | std::ios::trunc);
+        dest.write(reinterpret_cast<const char*>(bytes->data()), static_cast<std::streamsize>(bytes->size()));
+        dest.flush();
+        if (!dest) {
+            throw ImportError("io-error", std::format("write error in '{}' (disk full?)", to_utf8(target)));
+        }
+        if (options.progress) {
+            options.progress("extract", ++done, wanted.size());
+        }
+    }
+    guard.path.clear();
+    return staging;
+}
+
 }  // namespace
 
 PreparedSource::PreparedSource(PreparedSource&& other) noexcept
     : root(std::move(other.root)),
       label(std::move(other.label)),
       from_disc_image(other.from_disc_image),
+      from_archive(other.from_archive),
       staging_(std::move(other.staging_)) {
     other.staging_.clear();
 }
@@ -64,6 +148,7 @@ PreparedSource& PreparedSource::operator=(PreparedSource&& other) noexcept {
         root = std::move(other.root);
         label = std::move(other.label);
         from_disc_image = other.from_disc_image;
+        from_archive = other.from_archive;
         staging_ = std::move(other.staging_);
         other.staging_.clear();
     }
@@ -92,9 +177,17 @@ PreparedSource prepare_source(const fs::path& given, const PrepareOptions& optio
     OPENMOO2_LOG_SCOPE("content::prepare_source", "given={}", to_utf8(given));
     PreparedSource out;
     std::error_code ec;
-    if (!(fs::is_regular_file(given, ec) && is_disc_image_path(given))) {
+    if (!(fs::is_regular_file(given, ec) && (is_disc_image_path(given) || is_patch_archive_path(given)))) {
         out.root = find_data_root(given);
         out.label = to_utf8(out.root);
+        return out;
+    }
+
+    if (is_patch_archive_path(given)) {
+        out.staging_ = extract_archive(given, options);
+        out.root = out.staging_;
+        out.label = std::format("{} (patch archive)", to_utf8(given));
+        out.from_archive = true;
         return out;
     }
 

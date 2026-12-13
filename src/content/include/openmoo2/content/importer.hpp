@@ -12,7 +12,9 @@
 // files that exist under one name only (HESTRNGS, HELP, IFONTS, WARNING, INSTALL, FILEDATA): a French or German box
 // CD carries the 1.30 versions, an English install or the GOG/Steam data the official 1.31 ones (issue #34). A file
 // is taken from another source only if its SHA-256 is that of an official 1.31 English text file in the edition
-// table; the result says which English text level the data has.
+// table; the result says which English text level the data has. An official 1.31 patch archive (.zip, or its
+// extracted folder; issue #63) is such a source too: the English patch holds the English 1.31 texts, the German patch
+// the German ones (HGSTRNGS, GER_HELP), which replace the 1.30 ones of a German box CD. A patch alone is no game.
 // The source is only read. Re-running an import skips files that are already present and correct; interrupted runs
 // leave only *.part files that the next run replaces.
 #include <cstdint>
@@ -73,6 +75,15 @@ struct ImportResult {
     std::vector<std::string> text_files_replaced{};
     std::string text_source{};
     std::string english_texts_note{};
+    // Where each text set came from (issue #63): the source label (folder, disc image, patch archive) of the English
+    // text files, and of the German ones if the data has them ("" = none); the level of the German ones is
+    // "1.31", "1.30" (older, no 1.31 source given) or "" (no German texts).
+    std::string english_texts_source{};
+    std::string german_texts{};
+    std::string german_texts_source{};
+    // True when the English texts are not the official 1.31 ones: the Classic mode is built for 1.31 and shows a
+    // one-time warning (warnings.hpp, issue #63).
+    bool classic_texts_warning = false;
     // Other things the user should know, e.g. data older than 1.31 or a source that could not be used (issue #39).
     std::vector<std::string> notes{};
 };

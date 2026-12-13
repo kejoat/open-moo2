@@ -4,6 +4,7 @@
 #include <array>
 #include <format>
 #include <fstream>
+#include <map>
 #include <set>
 #include <sstream>
 
@@ -173,6 +174,14 @@ std::string copy_file_hashed(const fs::path& from, const fs::path& to) {
     return to_hex(h.finish());
 }
 
+std::string join_names(const std::set<std::string>& names) {
+    std::string out;
+    for (const std::string& n : names) {
+        out += (out.empty() ? "" : ", ") + n;
+    }
+    return out;
+}
+
 bool file_is(const fs::path& p, std::uint64_t size, const std::string& sha) {
     std::error_code ec;
     if (!fs::is_regular_file(p, ec) || fs::file_size(p, ec) != size) {
@@ -259,6 +268,7 @@ ImportResult import_data(const ImportOptions& options, const EditionTable& table
     prepare.scratch_dir = options.scratch_dir;
     prepare.progress = options.progress;
     const PreparedSource primary = prepare_source(options.source, prepare);
+    OPENMOO2_LOG_DEBUG("content", "main source: {}", primary.label);
     const fs::path root = primary.root;
     r.source_label = primary.label;
     r.detection = detect(root, table, options.progress);
@@ -271,6 +281,12 @@ ImportResult import_data(const ImportOptions& options, const EditionTable& table
             std::format("'{}' is not a recognised edition (closest: {}, {} files match, {} differ, {} missing, "
                         "{} extra; verdict {}); use --allow-unknown to import it anyway",
                         primary.label, best, s.matching, s.different, s.missing, s.extra, to_string(d.match)));
+    }
+    if (d.edition_id.starts_with("patch-")) {
+        throw ImportError("patch-only-source",
+                          std::format("'{}' is {}: a patch holds only some of the files and is no game; give the game "
+                                      "(a disc, an install, GOG or Steam) first and the patch as a further --source",
+                                      primary.label, d.edition_label));
     }
     if (inside(r.data_dir, root) || inside(root, r.data_dir)) {
         throw ImportError("target-inside-source", std::format("the data folder '{}' and the source '{}' must not "
@@ -295,14 +311,36 @@ ImportResult import_data(const ImportOptions& options, const EditionTable& table
     };
     const auto verified = [&](std::string_view name) {
         const auto it = find_planned(name);
-        return it != plan.end() && is_english_131_text(table, name, it->sha256);
+        return it != plan.end() && is_official_131_text(table, name, it->sha256);
     };
 
-    std::set<std::string> lacking;  // English text files that are not the official 1.31 ones yet
+    // Text files that are not the official 1.31 ones yet. The six English ones are always wanted; the German ones
+    // only if the main source has them (an English game has none).
+    std::set<std::string> lacking;
+    std::set<std::string> lacking_english;
     for (const std::string_view name : english_text_files()) {
         if (!verified(name)) {
             lacking.insert(std::string(name));
+            lacking_english.insert(std::string(name));
         }
+    }
+    std::set<std::string> german_present;
+    std::set<std::string> lacking_german;
+    for (const std::string_view name : german_text_files()) {
+        if (find_planned(name) != plan.end()) {
+            german_present.insert(std::string(name));
+            if (!verified(name)) {
+                lacking.insert(std::string(name));
+                lacking_german.insert(std::string(name));
+            }
+        }
+    }
+    std::map<std::string, std::string> origin;  // text file -> label of the source it comes from
+    for (const std::string_view name : english_text_files()) {
+        origin[std::string(name)] = primary.label;
+    }
+    for (const std::string& name : german_present) {
+        origin[name] = primary.label;
     }
     std::vector<PreparedSource> donors;  // keep their scratch folders until everything is copied
     for (const fs::path& other : options.text_sources) {
@@ -327,7 +365,7 @@ ImportResult import_data(const ImportOptions& options, const EditionTable& table
                     continue;
                 }
                 const std::string sha = hash_file(it->path());
-                if (!is_english_131_text(table, name, sha)) {
+                if (!is_official_131_text(table, name, sha)) {
                     continue;
                 }
                 Planned item{name, it->path(), static_cast<std::uint64_t>(it->file_size(e2)), sha, true};
@@ -340,6 +378,9 @@ ImportResult import_data(const ImportOptions& options, const EditionTable& table
             }
             for (const std::string& n : taken) {
                 lacking.erase(n);
+                lacking_english.erase(n);
+                lacking_german.erase(n);
+                origin[n] = donor.label;
                 r.text_files_replaced.push_back(n);
             }
             if (!taken.empty()) {
@@ -353,23 +394,43 @@ ImportResult import_data(const ImportOptions& options, const EditionTable& table
     }
     std::ranges::sort(r.text_files_replaced);
     std::ranges::sort(plan, [](const Planned& a, const Planned& b) { return a.name < b.name; });
-    r.english_texts = lacking.empty() ? "1.31" : (d.english_texts.empty() ? "unknown" : d.english_texts);
-    if (lacking.empty() && r.text_files_replaced.empty()) {
+    r.english_texts = lacking_english.empty() ? "1.31" : (d.english_texts.empty() ? "unknown" : d.english_texts);
+    r.classic_texts_warning = r.english_texts != "1.31";
+    const auto origins = [&](auto names_begin, auto names_end) {
+        std::string joined;
+        std::set<std::string> seen;
+        for (auto it = names_begin; it != names_end; ++it) {
+            const std::string& label = origin[std::string(*it)];
+            if (seen.insert(label).second) {
+                joined += (joined.empty() ? "" : "; ") + label;
+            }
+        }
+        return joined;
+    };
+    r.english_texts_source = origins(english_text_files().begin(), english_text_files().end());
+    if (!german_present.empty()) {
+        r.german_texts = lacking_german.empty() ? "1.31" : "1.30";
+        r.german_texts_source = origins(german_present.begin(), german_present.end());
+        if (!lacking_german.empty()) {
+            r.notes.push_back(
+                std::format("the German texts are older than the official 1.31 ones ({}); add the "
+                            "official German 1.31 patch as another --source to get the exact 1.31 texts",
+                            join_names(lacking_german)));
+        }
+    }
+    if (lacking_english.empty() && r.text_files_replaced.empty()) {
         r.english_texts_note = "the English texts are the official 1.31 ones";
-    } else if (lacking.empty()) {
+    } else if (lacking_english.empty()) {
         r.english_texts_note = std::format(
             "the English texts are the official 1.31 ones; {} file(s) were taken from {} "
             "because the main source has older ones",
             r.text_files_replaced.size(), r.text_source);
     } else {
-        std::string names;
-        for (const std::string& n : lacking) {
-            names += (names.empty() ? "" : ", ") + n;
-        }
         r.english_texts_note = std::format(
             "the English texts are the {} ones, not the official 1.31 ones ({}); add an English 1.31 source "
-            "(GOG, Steam or an English install) with another --source to get the exact 1.31 texts",
-            r.english_texts, names);
+            "(GOG, Steam, an English install or the official English 1.31 patch) with another --source to get the "
+            "exact 1.31 texts",
+            r.english_texts, join_names(lacking_english));
     }
     if (d.pre_131) {
         std::string differ;
