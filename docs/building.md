@@ -77,6 +77,9 @@ Catch2 3 (`tests/<module>/*_test.cpp`, picked up automatically, one executable `
 `layer_check` and `smoke_openmoo2_*` (the real programs, headless, a few frames). Tests never play sound or open a
 visible window: `SDL_VIDEO_DRIVER=offscreen`, `SDL_AUDIO_DRIVER=dummy` are set per test.
 
+Data-gated tests skip without the player's data: `MOO2_LBX_DIR` (LBX round trip) and `OPENMOO2_RNG_RECORDING` (RNG
+parity: a recording made with `original/tools/rng_record.py`, see [`re/rng.md`](re/rng.md)). Never on CI runners.
+
 ## Logging and crash reports
 
 [ADR 0011](decisions/0011-logging-and-crash-reports.md): `openmoo2/core/log.hpp` (levels, per-module levels via

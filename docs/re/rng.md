@@ -66,6 +66,23 @@ precedes it (the instruction is `imul eax,[state],0x41C64E6D`).
 4. Not covered: `n` above 2^31 and the n = 0 path in the game (tested in unit tests from the code reading only: *static*),
    load game, the fixed seed option.
 
+## C++ port and parity (issue #35, 2026-12-13)
+
+- **Port:** `src/sim/include/openmoo2/sim/rng.hpp` (`openmoo2::sim::Rng`: step with explicit 32-bit wrapping, `rnd(n)`
+  with the rejection rule and the n = 0 rule, `seed()` / `set_seed()`, draw counters `calls()` / `steps()` for parity
+  runs (ADR 0005), `begin_galaxy()` / `restore_galaxy()` for the galaxy seed). Header only, pure integer.
+- **Unit tests:** `tests/sim/rng_test.cpp` against vectors generated from `original/tools/moo2rng.py`
+  (`py -3 -I original/tools/gen_rng_vectors.py > tests/sim/rng_vectors.hpp`; 7 seeds x 18 values of n incl. 0, 1, powers
+  of two, n > 2^31 with many rejections).
+- **Parity (verified 2026-12-13, headless DOSBox 0.83.1, `1.31-en`):** `original/tools/rng_record.py` installs the
+  hook (jumps over the end of `rng_rnd` and over the store in `rng_srand`, stubs at 0x60000, ring at 0x61000) and dumps
+  every `rnd` call (n, result, state after) and every `srand` call. A new game up to the home star name prompt gave
+  12000 events (3 `srand` calls, all with the same seed = the galaxy seed, 11997 `rnd` calls, mostly `rnd(829)` for the
+  galaxy). `tests/sim/rng_parity_test.cpp` (data-gated, `OPENMOO2_RNG_RECORDING=<file>`; the recording stays in
+  `local/tmp/rng-parity/`, git-ignored) replays them: **11996 of 11997 draws reproduced exactly** (result and state; the
+  first call only syncs the start state), `srand` calls applied from the recording. No rejection occurred in this
+  recording (steps = calls), so rejection and n = 0 stay covered by the unit tests only.
+
 ## Findings for README / skill (to be merged by the main thread)
 
 - `original/README.md` and skill `moo2` (memory map / code addresses): RNG = 32-bit LCG `S = S*0x41C64E6D + 0x3039`,
