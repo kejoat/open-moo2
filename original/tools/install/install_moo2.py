@@ -1,15 +1,17 @@
 #!/usr/bin/env python3
 r"""Build the reference install of Master of Orion II 1.31 from the own CD content (original/cd/*.rar).
 
-  py -3 -I original\tools\install\install_moo2.py [--verbose] [--force] [--write-manifest] [--target DIR]
+  py -3 -I original\tools\install\install_moo2.py [--language en|de|fr|it|es] [--verbose] [--force] [--write-manifest] [--target DIR]
 
 What it does (details: original/tools/install/README.md, docs/re/setup.md):
   1. extracts the RAR with 7-Zip into a staging folder (never touches original/cd),
-  2. selects the files of the DOS "complete install" (rules below) and generates ORIONCD.INI, LANGUAGE.INI, DIG.INI, MDI.INI,
-  3. hashes everything (SHA-256) and compares with the committed manifest-1.31.sha256,
-  4. writes original/install/1.31/ (default) and original/install/1.31.manifest.sha256.
+  2. selects the files of the DOS "complete install" (rules below) and generates ORIONCD.INI, DIG.INI, MDI.INI (+ LANGUAGE.INI for fr),
+  3. sets the text language: the language is a 1-byte default compiled into ORION2.EXE (2 places) and a string table size check, see the comment at LANGUAGES;
+     for every language but the CD's own (fr) the EXE is patched (2 language bytes + the expected size of the string table) and the unmodified CD EXE is kept as ORION2.EXE.orig,
+  4. hashes everything (SHA-256) and compares with the committed manifest-1.31-<language>.sha256,
+  5. writes original/install/1.31-<language>/ (default) and original/install/1.31-<language>.manifest.sha256.
 Running it again verifies the existing install (no rewrite) unless --force; extra files such as saves are kept
-and ignored by the check. Nothing is patched; no DOS program is run (the archive content is untrusted).
+and ignored by the check. No DOS program is run (the archive content is untrusted).
 """
 import argparse
 import hashlib
@@ -18,6 +20,7 @@ import re
 import os
 import shutil
 import stat
+import struct
 import subprocess
 import sys
 import time
@@ -41,16 +44,68 @@ EXCLUDE_FILES = re.compile(
 # DOSBox: SB16 auto-detection gives IRQ/DMA -1 = "take them from the BLASTER variable", music = SB16 FM via SBPRO2.MDI).
 # ORIONCD.INI: the CD path; the installer writes "D:\" padded with NULs to 50 bytes, here the install folder itself
 # (".\", as the digital release does) so no CD is needed (verified: game boots to the main menu).
-# LANGUAGE.INI: a digit and a NUL, the installer wrote "2" for its French version; 0 = English (hypothesis, tested).
+# LANGUAGE.INI: a digit and a NUL; the French-box installer wrote "2". It has NO effect on the text language (verified
+# 2026-12-13, docs/re/setup.md) and an English install from the same build family has none, so it is written for fr only.
 ORIONCD_INI = b'.\\'
-LANGUAGE_INI = b'0\x00'
+LANGUAGE_INI_FR = b'2\x00'
 DIG_INI = (';\r\n;Miles Design Audio Interface Library V3.02 of 18-Jan-95\r\n;\r\n\r\n'
            'DEVICE      Creative Labs Sound Blaster 16 or AWE32\r\nDRIVER      SB16.DIG\r\nIO_ADDR     220h\r\n'
            'IRQ         -1\r\nDMA_8_BIT   -1\r\nDMA_16_BIT  -1\r\n').encode('ascii')
 MDI_INI = (';\r\n;Miles Design Audio Interface Library V3.02 of 18-Jan-95\r\n;\r\n\r\n'
            'DEVICE      Creative Labs Sound Blaster(TM) 16\r\nDRIVER      SBPRO2.MDI\r\nIO_ADDR     220h\r\n'
            'IRQ         -1\r\nDMA_8_BIT   -1\r\nDMA_16_BIT  -1\r\n').encode('ascii')
-GENERATED = {'ORIONCD.INI': ORIONCD_INI, 'LANGUAGE.INI': LANGUAGE_INI, 'DIG.INI': DIG_INI, 'MDI.INI': MDI_INI}
+
+# Text language (verified 2026-12-13, docs/re/setup.md). ORION2.EXE selects it with a byte (global at DS:0x21cae) whose
+# default is set by `mov byte [..], N` at two places; the CD (French box) ships N=2. The English 1.31 EXE of an English
+# install differs from the CD EXE in exactly these two bytes (value 0); the German-box 1.30 EXE has 1 at its analogue.
+# Index order = order of the font names / string-table table in the EXE: en, de, fr, es, it (1.30 table order checked
+# against that build's own files). There are no Polish files on the CD, so no 'pl'.
+# Second place that matters: right after reading the language the EXE copies a per-language record (file name, expected
+# record size of the string table H?STRNGS.LBX, a count) and stops with "H?STRNGS.LBX [entry 0] has an incorrect record
+# size" if the file differs. The French-box CD ships French strings that match its EXE, but its E/G/S/I tables are the
+# older 1.30 ones (other sizes), so for these languages the expected size is set to the size of the CD's own table.
+LANGUAGES = {'en': 0, 'de': 1, 'fr': 2, 'es': 3, 'it': 4}
+CD_LANGUAGE = 'fr'
+STRINGS_LETTER = {'en': 'E', 'de': 'G', 'fr': 'F', 'es': 'S', 'it': 'I'}
+LANG_PATCH_OFFSETS = (615156, 1048607)      # file offsets of the language byte immediates (CD value 2)
+SIZE_TABLE_OFFSET = 1048252                 # u32 expected record size of language 0; one 24-byte entry per language
+SIZE_TABLE_STRIDE = 24
+CD_EXPECTED_SIZES = {'en': 13521, 'de': 15617, 'fr': 16525, 'es': 15592, 'it': 14031}   # constants in the CD EXE
+
+
+def generated_files(lang: str) -> dict[str, bytes]:
+    g = {'ORIONCD.INI': ORIONCD_INI, 'DIG.INI': DIG_INI, 'MDI.INI': MDI_INI}
+    if lang == CD_LANGUAGE:
+        g['LANGUAGE.INI'] = LANGUAGE_INI_FR
+    return g
+
+
+def strings_record_size(stage: Path, lang: str) -> int:
+    """Record size of the single entry of the CD's H?STRNGS.LBX (LBX: u16 count, u16 magic, u32 flags, offsets; entry =
+    u16 records, u16 record size, data)."""
+    f = next((p for p in stage.iterdir() if p.name.upper() == f'H{STRINGS_LETTER[lang]}STRNGS.LBX'), None)
+    if f is None:
+        sys.exit(f'H{STRINGS_LETTER[lang]}STRNGS.LBX not found in {stage}: not the expected CD content')
+    d = f.read_bytes()
+    first = struct.unpack_from('<I', d, 8)[0]
+    return struct.unpack_from('<H', d, first + 2)[0]
+
+
+def patch_language(exe: bytes, lang: str, record_size: int) -> bytes:
+    """The CD EXE with the language byte at both places and the string table size of that language adapted; stops
+    if the CD EXE is not the expected one."""
+    out = bytearray(exe)
+    for off in LANG_PATCH_OFFSETS:
+        if out[off] != LANGUAGES[CD_LANGUAGE]:
+            sys.exit(f'ORION2.EXE byte at offset {off} is {out[off]}, expected {LANGUAGES[CD_LANGUAGE]}: not the 1.31 CD EXE')
+        out[off] = LANGUAGES[lang]
+    for l, idx in LANGUAGES.items():
+        off = SIZE_TABLE_OFFSET + SIZE_TABLE_STRIDE * idx
+        if struct.unpack_from('<I', out, off)[0] != CD_EXPECTED_SIZES[l]:
+            sys.exit(f'ORION2.EXE string table size for {l} at offset {off} is {struct.unpack_from("<I", out, off)[0]}, '
+                     f'expected {CD_EXPECTED_SIZES[l]}: not the 1.31 CD EXE')
+    struct.pack_into('<I', out, SIZE_TABLE_OFFSET + SIZE_TABLE_STRIDE * LANGUAGES[lang], record_size)
+    return bytes(out)
 
 
 def find_root() -> Path:
@@ -110,8 +165,8 @@ def read_manifest(path: Path) -> dict[str, str]:
     return m
 
 
-def write_manifest(path: Path, m: dict[str, str]):
-    lines = [f'# SHA-256 of the files of the {VERSION} reference install (sha256sum format, names relative to the install)']
+def write_manifest(path: Path, m: dict[str, str], lang: str):
+    lines = [f'# SHA-256 of the files of the {VERSION} reference install, language {lang} (sha256sum format, names relative to the install)']
     lines += [f'{h}  {n}' for n, h in sorted(m.items(), key=lambda kv: kv[0].upper())]
     path.write_text('\n'.join(lines) + '\n', encoding='ascii', newline='\n')
 
@@ -130,14 +185,16 @@ def main():
     ap.add_argument('--force', action='store_true', help='rewrite the install files even if they already match')
     ap.add_argument('--write-manifest', action='store_true',
                     help='(re)write the committed manifest from this CD (only when the file set rules changed)')
-    ap.add_argument('--target', type=Path, help='install folder (default <repo>/original/install/1.31)')
+    ap.add_argument('-l', '--language', choices=sorted(LANGUAGES), default='en', help='text language (default en)')
+    ap.add_argument('--target', type=Path, help='install folder (default <repo>/original/install/1.31-<language>)')
     a = ap.parse_args()
     logging.basicConfig(level=[logging.WARNING, logging.INFO, logging.DEBUG][min(a.verbose, 2)],
                         format='%(levelname)s: %(message)s')
     root = find_root()
     here = Path(__file__).resolve().parent
-    committed = here / f'manifest-{VERSION}.sha256'
-    target = (a.target or root / 'original' / 'install' / VERSION).resolve()
+    lang = a.language
+    committed = here / f'manifest-{VERSION}-{lang}.sha256'
+    target = (a.target or root / 'original' / 'install' / f'{VERSION}-{lang}').resolve()
     stage = root / 'local' / 'tmp' / 'install-stage'
     rars = sorted((root / 'original' / 'cd').glob('*.rar'))
     if len(rars) != 1:
@@ -155,14 +212,23 @@ def main():
     if not any(p.name.upper() == 'ORION2.EXE' for p in files):
         sys.exit(f'ORION2.EXE not found in {stage}: not the expected CD content')
     got = {p.name: sha256(p) for p in files}
-    for name, data in GENERATED.items():
-        got[name] = hashlib.sha256(data).hexdigest()
     if got['ORION2.EXE'] != EXPECTED_EXE_SHA256:
         sys.exit(f'ORION2.EXE SHA-256 {got["ORION2.EXE"]} differs from the 1.31 reference {EXPECTED_EXE_SHA256}')
-    log.info('%d files selected (%d from the CD + %d generated)', len(got), len(files), len(GENERATED))
+    generated = generated_files(lang)       # name -> bytes, written as is
+    if lang != CD_LANGUAGE:
+        # patched EXE replaces the CD one; the unmodified CD EXE stays next to it (patch rule of CLAUDE.md)
+        exe_path = next(p for p in files if p.name.upper() == 'ORION2.EXE')
+        cd_exe = exe_path.read_bytes()
+        generated['ORION2.EXE.orig'] = cd_exe
+        generated['ORION2.EXE'] = patch_language(cd_exe, lang, strings_record_size(stage, lang))
+        files = [p for p in files if p is not exe_path]
+        del got['ORION2.EXE']
+    for name, data in generated.items():
+        got[name] = hashlib.sha256(data).hexdigest()
+    log.info('language %s: %d files (%d from the CD + %d generated)', lang, len(got), len(files), len(generated))
 
     if a.write_manifest:
-        write_manifest(committed, got)
+        write_manifest(committed, got, lang)
         print(f'wrote {committed} ({len(got)} files)')
     if not committed.exists():
         sys.exit(f'{committed} missing: run once with --write-manifest to create it')
@@ -187,14 +253,16 @@ def main():
                 os.chmod(dest, stat.S_IWRITE)
             shutil.copy2(p, dest)                   # keeps the archive's file times
             os.chmod(dest, stat.S_IWRITE | stat.S_IREAD)    # the RAR marks files read-only
-        for name, data in GENERATED.items():
+        for name, data in generated.items():
+            if (target / name).exists():
+                os.chmod(target / name, stat.S_IWRITE)
             (target / name).write_bytes(data)
     # verify what is on disk now, independent of how it got there
     final = {n: sha256(target / n) for n in got if (target / n).is_file()}
     errs = compare(got, final, f'install {target}')
     if errs:
         sys.exit('verification failed:\n  ' + '\n  '.join(errs[:20]))
-    write_manifest(target.parent / f'{VERSION}.manifest.sha256', final)
+    write_manifest(target.parent / f'{VERSION}-{lang}.manifest.sha256', final, lang)
     rmtree(stage)
     print(f'OK: {target} ({len(final)} files, manifest verified, {time.monotonic() - t0:.0f} s)')
 

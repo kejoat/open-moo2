@@ -20,10 +20,10 @@
 
 - **Needs:** WSL Ubuntu with `xvfb xdotool libsdl2-2.0-0` (present, 2026-12-13); DOSBox Staging 0.83.1 Linux in
   `local/tools/dosbox-staging-linux/` (copied from the a4 project's identical download, not downloaded again; the
-  Windows build is the same version, 0.83.1); the reference install (`../install`).
+  Windows build is the same version, 0.83.1); the reference install (`../install`; `MOO2_INSTALL=1.31-<lang>` chooses the language install, default `1.31-en`).
 - **Per instance** `local/headless/N/`: state, `headless.conf` overlay on `../dosbox/moo2-<config>.conf`, `dosbox.log`,
   `save/` (overlay drive: saves, `MOX.SET`, settings). `start --fresh` clears `save/`. The install is shared and
-  read-only in practice; `ORION2.EXE` is never patched and its hash is printed on every `run`.
+  read-only in practice; its `ORION2.EXE` hash is printed on every `run` (language installs carry a patched EXE next to `ORION2.EXE.orig`, see `../install/README.md`).
 - **Screenshots** are DOSBox raw captures (Ctrl+F5, exact 640x480 game picture) in `original/capture/headless-N/`
   (git-ignored). Verified: two cold boots to the main menu gave byte-identical PNGs.
 - **Mouse:** the game sees relative motion only; the tool homes the pointer into the corner, then moves in mickeys.

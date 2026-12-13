@@ -22,8 +22,8 @@
 $ErrorActionPreference = 'Stop'
 $Distro = if ($env:MOO2_WSL_DISTRO) { $env:MOO2_WSL_DISTRO } else { 'Ubuntu' }
 
-# Pass the process tag (see local/run PID files) into WSL
-if ($env:MOO2_AGENT) { $env:WSLENV = if ($env:WSLENV) { "$env:WSLENV`:MOO2_AGENT" } else { 'MOO2_AGENT' } }
+# Pass the process tag (see local/run PID files) and the install choice (MOO2_INSTALL) into WSL
+foreach ($v in 'MOO2_AGENT', 'MOO2_INSTALL') { if (Get-Item "env:$v" -ErrorAction SilentlyContinue) { $env:WSLENV = if ($env:WSLENV) { "$env:WSLENV`:$v" } else { $v } } }
 $script = Join-Path $PSScriptRoot 'moo2headless.py'
 # C:\x\y -> /mnt/c/x/y (WSL's default automount)
 $wslPath = '/mnt/' + $script.Substring(0, 1).ToLower() + ($script.Substring(2) -replace '\\', '/')

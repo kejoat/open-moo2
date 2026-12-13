@@ -55,15 +55,15 @@ def find_repo() -> Path:
     """The main repo folder = first parent holding original/install/1.31/ORION2.EXE. Walks up, so the tool also
     works from a worktree under .claude/worktrees/ (game data never lives in a worktree)."""
     for p in Path(__file__).resolve().parents:
-        if (p / 'original' / 'install' / '1.31' / 'ORION2.EXE').is_file():
+        if (p / 'original' / 'install').is_dir() and (p / 'original' / 'cd').is_dir():
             return p
-    sys.exit('original/install/1.31/ORION2.EXE not found above this script: run '
-             'py -3 -I original/tools/install/install_moo2.py first')
+    sys.exit('original/install/ not found above this script: run py -3 -I original/tools/install/install_moo2.py first')
 
 
 REPO = find_repo()
 DOSBOX = REPO / 'local' / 'tools' / 'dosbox-staging-linux' / 'dosbox'
-INSTALL = REPO / 'original' / 'install' / '1.31'
+# Which install: env MOO2_INSTALL = folder name under original/install (1.31-en, 1.31-de, ...), default English.
+INSTALL = REPO / 'original' / 'install' / os.environ.get('MOO2_INSTALL', '1.31-en')
 CONF_DIR = Path(__file__).resolve().parents[1] / 'dosbox'
 CAPTURE = REPO / 'original' / 'capture'
 ROOT = REPO / 'local' / 'headless'
@@ -392,9 +392,11 @@ def cmd_start(a):
 
 def exe_state() -> str:
     """SHA-256 of the install's ORION2.EXE (printed on every run: patched EXEs give wrong evidence)."""
+    if not (INSTALL / 'ORION2.EXE').is_file():
+        sys.exit(f'{INSTALL}/ORION2.EXE missing: run install_moo2.py --language <xx> (or set MOO2_INSTALL)')
     h = hashlib.sha256((INSTALL / 'ORION2.EXE').read_bytes()).hexdigest()
     orig = INSTALL / 'ORION2.EXE.orig'
-    return f'ORION2.EXE sha256 {h[:16]}...' + (' (a .orig exists: patched install?)' if orig.exists() else '')
+    return f'{INSTALL.name} ORION2.EXE sha256 {h[:16]}...' + (' (a .orig exists: language-patched install)' if orig.exists() else '')
 
 
 def cmd_run(a):
