@@ -44,3 +44,18 @@ Requires `uv` and Windows 10+ (`tar.exe`). Installed 2026-12-13 (issue #3).
 | [`original/tools/ghidra/import.ps1`](../original/tools/ghidra/import.ps1) | builds the local Ghidra project `moo2_v131` (LX loader, fixup repair, analysis, function seeding); `run.ps1` runs helper GhidraScripts headless; `build-lx-loader.ps1` installs the loader | `powershell -File original\tools\ghidra\import.ps1` |
 | [`original/tools/lbx.py`](../original/tools/lbx.py) | LBX archive reader/writer (Python 3 stdlib): `list`, `survey` (entry-type guess per file), `roundtrip` (parse, rewrite, byte-compare), `extract` (only into a git-ignored `local/` folder), `--verbose`. Video LBX (Smacker) are identified, not parsed. Format: [`docs/re/formats/lbx.md`](re/formats/lbx.md) | `py -3 -I original/tools/lbx.py roundtrip <dir>` |
 | [`original/tools/tests/test_lbx.py`](../original/tools/tests/test_lbx.py) | unit tests with synthetic archives only (no game data); optional real-data round-trip via env `MOO2_LBX_DIR` | `py -3 -I -m unittest discover original/tools/tests` |
+
+## Desktop shortcuts for playing (owner)
+
+`powershell -ExecutionPolicy Bypass -File scripts\create-desktop-shortcuts.ps1` creates three desktop shortcuts that
+run [`scripts/launch.ps1`](../scripts/launch.ps1) without a console window:
+
+| Shortcut | Starts |
+|---|---|
+| OpenMOO2 (Remake) | the newest `openmoo2.exe` under `local/build/` (sanitizer builds skipped) |
+| OpenMOO2 Classic | the same build with `--classic` |
+| Master of Orion II (Original 1.31) | the exact English 1.31 install in DOSBox Staging (`original/tools/dosbox/play.ps1`) |
+
+They never need updating: every click takes the newest build. Without a build a message box says so. Run the script
+again only to refresh the icons once a build exists. `launch.ps1 -Mode <remake|classic|original> -DryRun` prints what
+would start (no window).
