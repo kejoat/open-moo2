@@ -238,9 +238,18 @@ record is identified. Planet rules are constant arrays, partly in the **code** o
 population = (min(100, climate % + 25 x bonus) x size base + 50) / 100 with size base 5/10/15/20/25 and climate %
 25 (six hostile types), 40, 60, 80, 100; industry per worker by mineral class 1/2/3/5/8; food per farmer by type 0-3.
 Monsters and events have no tables (numbers are code immediates; monster rating routine 0x58387). Versions: only
-1.1 -> 1.30 changes two special effect values and one setting byte; 1.30 to 1.40b23 change no component table. Open:
-meaning of some armour/shield/drive/ground-unit columns (design screen not reached by automation), monster and event
-parameters, pick-screen costs.
+1.1 -> 1.30 changes two special effect values and one setting byte; 1.30 to 1.40b23 change no component table.
+
+**Ship design, monsters, events, difficulty** (#41, `rule-tables.md` 2.1d-2.1h): the DESIGN/REFIT buttons exist
+only when **Tactical Combat is switched on** in the New Game dialog (data byte 0x191CB4 = 0; default off). Design
+columns *verified on screen for five hull classes*: hull table (re-based to data 0x801E) cost, space, hit points,
+class defence; computer cost per hull class and attack %; shield space and cost per class and level; drives cost no
+BC and no space (combat speed full/empty hull per class, parsecs per turn); armour hit-point bonus %; ground unit
+cost. Monster designs come from six code routines (guard and roaming variants), hit points by type 400/750 ...
+500/1500 (*live-verified* for two). Events: one per-turn routine (from turn 50, a roll against 512 scaled by
+difficulty, 29 types, monster gates at turns 100-300). Difficulty byte at data 0x191CB0 (0 Tutor .. 4 Impossible);
+the `setting_table` is a flat production bonus for AI colonies only. All 38 race pick costs match the custom race
+screen. Open: a few armour/shield/ground-unit columns, Antaran routines, AI objective names.
 
 **Differences between versions:** only the step **1.1 -> 1.30** changes rule tables: the Creative pick costs 8
 instead of 6, the Psilon stock race gets a large home world instead of an artifacts world, four weapons change (space,
