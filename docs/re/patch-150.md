@@ -93,3 +93,47 @@ a 1.50 save reader needs its own variant.
 3. Compare the 24 main-folder LBX with 1.31 (record level; text, stat and picture changes) and the `PARAMETERS.CFG`
    defaults against the 1.31 rule tables (small to medium).
 4. Save format change (1.50.25) and the `ORION2.CFG`/`ENABLE.CFG` mod mechanism (small).
+
+## 8. First results of issue #66 (work in progress, 2026-12-13)
+
+Static tool results (own parsers on the files; nothing run in the game yet, so every behaviour statement is *hypothesis*).
+
+### 8.1 Format of the appended extension (verified: tool result)
+
+The tail after the kept debug block (file offset 2,644,842, 753,691 B) is:
+
+| Offset in the tail | Size | What |
+|---|---|---|
+| 0 | u32 | size of everything after this 12-byte header (753,679) |
+| 4 | u32 | length of the header text (77) |
+| 8 | u32 | start of the image, counted from offset 12 (271,623) |
+| 12 | text | three zero-terminated strings (version, product, "loaded on startup" note) |
+| 12 + text | 24,686 x 11 B | relocation records `u8 type, u8 site space, u8 target space, u32 site offset, u32 target offset` |
+| 12 + image start | 482,056 B | the extension image (i386 code and data of a GCC 10 build with Lua 5.3.2) |
+
+Type 0 = absolute 32-bit address (the site holds the addend), type 1 = 32-bit PC-relative (the site holds -4). Spaces:
+0 = extension image (offset from its load address), 1 = EXE data object (offset from 0x178000), 2 = EXE code object
+(offset from 0x10000). Record counts by (type, site space, target space):
+
+| Records | Meaning |
+|---|---|
+| 18,302 (0,0,0) | extension-internal absolute addresses |
+| 1,357 (0,0,1) | extension reads/writes game globals (absolute data addresses) |
+| 2,513 (0,0,2) | absolute code addresses used by the extension (among them byte stores into game code: run-time patching of instruction operands) |
+| 1,168 (1,0,2) | calls from the extension into game routines |
+| **1,277 (1,2,0)** | **game call sites redirected into the extension**: in the EXE these hold `call` with displacement -4 (a placeholder) until the loader fills them in |
+| 46 (0,2,0) | absolute extension addresses stored in game code |
+| 22 (0,2,1) | game code operands moved to other data-object addresses |
+| 1 (0,1,1) | one data-object pointer to another data-object address |
+
+`main` (0x10018) now starts with a call into the 1.40 cave (0x16971d, hypothesis: the loader). Of the 1,841 code diff
+ranges against 1.40b23, about 950 are 1-4 byte call displacements (most of them the -4 placeholders above), 313 new
+5-byte calls and 129 new jumps; the rest (about 440) are in-place edits still to classify.
+
+### 8.2 Rule tables in the data object (verified: `ruletables.py diff 1.40b23 1.50`)
+
+Unlike 1.40b23, the 1.50 file changes rule-table values: tech tier cost records 75-82 (15,000 -> 25,000), 5 tech flags,
+36 weapon fields (mostly the two per-size bytes +24/+25; ids 31 and 37 get other damage values), the space of the three
+starbase hulls (300/600/1,200 -> 400/800/1,600) and the exclusion groups of three cloak specials. Whether the
+extension overwrites these at start from the configuration (the 1,357 data references above) is open: a live check
+(`ruletables.py live`) against both the 1.50 and the 1.40b23 file values is the next step.
