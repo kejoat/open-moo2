@@ -1,0 +1,26 @@
+# Reference composition "race selection" (new game, Elerians highlighted; verified against a DOSBox capture, issue
+# #45 / #55). The two description text lines (font 2, shadowed) are not drawn here: their strings are game text, so
+# their rectangle is excluded from the comparison.
+# Run: openmoo2-viewer --data <data folder> --compose race-selection.txt --compare <capture.png>
+size 640 480
+palette 9
+layer RACEOPT.LBX:0
+layer RACESEL.LBX:18@54,63
+layer RACESEL.LBX:0@48,58
+layer RACESEL.LBX:33@366,52
+layer RACESEL.LBX:1:0@351,90
+layer RACESEL.LBX:2:0@351,138
+layer RACESEL.LBX:3:0@351,186
+layer RACESEL.LBX:4:1@351,234
+layer RACESEL.LBX:5:0@351,282
+layer RACESEL.LBX:6:0@351,330
+layer RACESEL.LBX:7:0@351,378
+layer RACESEL.LBX:8:0@477,90
+layer RACESEL.LBX:9:0@477,138
+layer RACESEL.LBX:10:0@477,186
+layer RACESEL.LBX:11:0@477,234
+layer RACESEL.LBX:12:0@477,282
+layer RACESEL.LBX:13:0@477,330
+layer RACESEL.LBX:14:0@477,378
+cursor 0 @476,397
+ignore 50,388,290,32

@@ -23,6 +23,7 @@ struct WindowOptions {
     bool resizable = true;
     bool fullscreen = false;  // borderless desktop fullscreen
     bool vsync = true;
+    bool key_repeat = false;  // true: held keys produce repeated key_down events (menus, the asset viewer)
 };
 // NOLINTEND(readability-redundant-member-init)
 

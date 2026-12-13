@@ -1,0 +1,312 @@
+#include "openmoo2/viewer/model.hpp"
+
+#include <algorithm>
+#include <filesystem>
+#include <format>
+
+#include "openmoo2/core/log.hpp"
+#include "openmoo2/formats/picture.hpp"
+#include "openmoo2/viewer/mini_font.hpp"
+#include "views.hpp"
+
+namespace openmoo2::viewer {
+namespace {
+
+constexpr std::size_t kListTop = 18;
+
+std::size_t rows_in(std::int32_t height) {
+    return static_cast<std::size_t>(std::max(1, (height - static_cast<std::int32_t>(kListTop)) / kRowHeight));
+}
+
+// The tail of a long path, so the title fits the line.
+std::string short_path(const std::filesystem::path& p) {
+    const std::string s = p.generic_string();
+    return s.size() <= 40 ? s : "..." + s.substr(s.size() - 37);
+}
+
+std::string kib(std::uint64_t n) {
+    return n >= 10 * 1024 ? std::format("{} KB", n / 1024) : std::format("{} B", n);
+}
+
+}  // namespace
+
+ViewerModel::ViewerModel(Catalog& catalog) : catalog_(catalog), providers_(builtin_providers()) {
+    providers_.push_back(hex_provider());
+}
+
+void ViewerModel::register_provider(EntryViewProvider provider) {
+    providers_.insert(providers_.begin(), std::move(provider));
+}
+
+void ViewerModel::move_cursor(std::size_t& cursor, std::size_t count, KeyPress key, std::size_t page) {
+    if (count == 0) {
+        return;
+    }
+    switch (key.key) {
+        case Key::up:
+            cursor = cursor > 0 ? cursor - 1 : count - 1;
+            break;
+        case Key::down:
+            cursor = cursor + 1 < count ? cursor + 1 : 0;
+            break;
+        case Key::page_up:
+            cursor = cursor > page ? cursor - page : 0;
+            break;
+        case Key::page_down:
+            cursor = std::min(count - 1, cursor + page);
+            break;
+        case Key::home:
+            cursor = 0;
+            break;
+        case Key::end:
+            cursor = count - 1;
+            break;
+        default:
+            break;
+    }
+}
+
+bool ViewerModel::open(std::string_view archive, std::optional<std::size_t> entry) {
+    message_.clear();
+    const auto index = catalog_.find(archive);
+    if (!index) {
+        message_ = std::format("no archive '{}' in the data folder", archive);
+        return false;
+    }
+    archive_cursor_ = *index;
+    enter_archive();
+    if (level_ != Level::entries) {
+        return false;
+    }
+    if (entry) {
+        if (*entry >= archive_->file.archive.count()) {
+            message_ =
+                std::format("{} has {} entries, not entry {}", archive_->name, archive_->file.archive.count(), *entry);
+            return false;
+        }
+        entry_cursor_ = *entry;
+        enter_entry(*entry);
+    }
+    return message_.empty();
+}
+
+void ViewerModel::enter_archive() {
+    if (archive_cursor_ >= catalog_.archives().size()) {
+        return;
+    }
+    auto a = catalog_.open(catalog_.archives()[archive_cursor_].name);
+    if (!a) {
+        message_ = a.error();
+        return;
+    }
+    if ((*a)->file.kind != formats::LbxFileKind::archive) {
+        const auto& v = (*a)->file.video;
+        message_ = std::format("{} is a {} video ({}x{}, {} frames), not an archive", (*a)->name, v.signature, v.width,
+                               v.height, v.frames);
+        return;
+    }
+    archive_ = *a;
+    entry_cursor_ = 0;
+    level_ = Level::entries;
+}
+
+void ViewerModel::enter_entry(std::size_t index) {
+    if (!archive_ || index >= archive_->file.archive.count()) {
+        return;
+    }
+    const auto& bytes = archive_->file.archive.entries[index];
+    EntryContext ctx{catalog_, archive_, index, bytes, formats::guess_entry_type(bytes)};
+    for (const EntryViewProvider& p : providers_) {
+        if (p.accepts(ctx)) {
+            view_ = p.create(ctx);
+            entry_cursor_ = index;
+            level_ = Level::entry;
+            OPENMOO2_LOG_DEBUG("viewer", "{}:{} shown by the {} view", archive_->name, index, p.name);
+            return;
+        }
+    }
+}
+
+bool ViewerModel::on_key(KeyPress key) {
+    message_.clear();
+    if (key.key == Key::none) {
+        return !quit_;
+    }
+    if (key.key == Key::f1) {
+        show_help_ = !show_help_;
+        return true;
+    }
+    if (show_help_) {
+        show_help_ = false;  // any key closes the help
+        return true;
+    }
+    if (key.key == Key::character && key.ch == 'q') {
+        quit_ = true;
+        return false;
+    }
+    if (key.key == Key::character && key.ch == 'h') {
+        hide_ui_ = !hide_ui_;
+        return true;
+    }
+    const bool back = key.key == Key::backspace || key.key == Key::escape;
+    if (level_ == Level::entry) {
+        if (view_ && view_->on_key(key)) {
+            return true;
+        }
+        if (back) {
+            view_.reset();
+            level_ = Level::entries;
+        } else if (key.key == Key::character && (key.ch == '[' || key.ch == ']')) {
+            const std::size_t n = archive_->file.archive.count();
+            const std::size_t next = key.ch == ']' ? (entry_cursor_ + 1) % n : (entry_cursor_ + n - 1) % n;
+            enter_entry(next);
+        }
+        return true;
+    }
+    const std::size_t page = rows_in(kCanvasSize.h - kStatusHeight) - 1;
+    if (level_ == Level::entries) {
+        if (back) {
+            level_ = Level::archives;
+            archive_.reset();
+        } else if (key.key == Key::enter) {
+            enter_entry(entry_cursor_);
+        } else {
+            move_cursor(entry_cursor_, archive_->file.archive.count(), key, page);
+        }
+        return true;
+    }
+    if (key.key == Key::escape) {
+        quit_ = true;
+        return false;
+    }
+    if (key.key == Key::enter) {
+        enter_archive();
+    } else {
+        move_cursor(archive_cursor_, catalog_.archives().size(), key, page);
+    }
+    return true;
+}
+
+void ViewerModel::tick(std::uint32_t elapsed_ms) {
+    if (view_) {
+        view_->tick(elapsed_ms);
+    }
+}
+
+std::string ViewerModel::entry_line(std::size_t i) {
+    const auto& bytes = archive_->file.archive.entries[i];
+    const formats::EntryType type = formats::guess_entry_type(bytes);
+    std::string info;
+    if (type == formats::EntryType::image || type == formats::EntryType::image_anim) {
+        if (auto pic = formats::parse_picture(bytes)) {
+            info = std::format("{}x{} {} {}", pic->width, pic->height, pic->frame_count,
+                               pic->frame_count == 1 ? "frame" : "frames");
+            if (pic->palette) {
+                info += " +palette";
+            }
+        }
+    } else if (bytes.size() == formats::kPaletteEntrySize) {
+        info = "palette + 20 cursors";
+    }
+    return std::format("{:4}  {:<11} {:>9}  {}", i, formats::to_string(type), kib(bytes.size()), info);
+}
+
+void ViewerModel::draw_list(ViewCanvas& t) {
+    t.palette = ui_palette();
+    t.canvas.fill(0);
+    const bool at_archives = level_ == Level::archives;
+    const std::size_t count = at_archives ? catalog_.archives().size() : archive_->file.archive.count();
+    const std::size_t cursor = at_archives ? archive_cursor_ : entry_cursor_;
+    const std::string title =
+        at_archives ? std::format("OPENMOO2 ASSET VIEWER  -  {} ARCHIVES IN {}", count, short_path(catalog_.dir()))
+                    : std::format("{}  -  {} ENTRIES", archive_->name, count);
+    draw_text(t.canvas, 8, 4, title.substr(0, 78), 4);
+    if (count == 0) {
+        draw_text(t.canvas, 8, 24, catalog_.error().empty() ? "NOTHING TO SHOW" : catalog_.error().substr(0, 78), 5);
+        return;
+    }
+    const std::size_t rows = rows_in(t.height);
+    const std::size_t first = std::min(cursor > rows / 2 ? cursor - rows / 2 : 0, count > rows ? count - rows : 0);
+    for (std::size_t r = 0; r < rows && first + r < count; ++r) {
+        const std::size_t i = first + r;
+        const std::int32_t y = static_cast<std::int32_t>(kListTop + r * kRowHeight);
+        std::string line;
+        if (at_archives) {
+            const ArchiveInfo& a = catalog_.archives()[i];
+            line = std::format("{:<16}{:>10}  {}", a.name, kib(a.size), catalog_.summary(i));
+        } else {
+            line = entry_line(i);
+        }
+        const bool sel = i == cursor;
+        if (sel) {
+            t.canvas.fill_rect({4, y - 1, 632, kRowHeight}, 1);
+        }
+        draw_text(t.canvas, 8, y, line.substr(0, 78), sel ? 0 : 2);
+    }
+}
+
+void ViewerModel::draw_help(ViewCanvas& t) {
+    std::vector<std::string> lines = {"KEYS",
+                                      "",
+                                      "Up Down PgUp PgDn Home End  move / scroll      Enter  open",
+                                      "Backspace or Esc  back (Esc at the top quits)  Q  quit",
+                                      "[ ]  previous / next entry                     F11  fullscreen",
+                                      "H  hide the status line and this overlay       F1  this help",
+                                      ""};
+    if (view_) {
+        for (const std::string& l : view_->help()) {
+            lines.push_back(l);
+        }
+    }
+    const UiColours ui = UiColours::nearest_in(t.palette);
+    const std::int32_t h = static_cast<std::int32_t>(lines.size()) * kRowHeight + 12;
+    t.canvas.fill_rect({16, 16, 608, h}, ui.black);
+    t.canvas.fill_rect({16, 16, 608, 1}, ui.white);
+    t.canvas.fill_rect({16, 16 + h - 1, 608, 1}, ui.white);
+    for (std::size_t i = 0; i < lines.size(); ++i) {
+        draw_text(t.canvas, 24, 22 + static_cast<std::int32_t>(i) * kRowHeight, lines[i].substr(0, 74),
+                  i == 0 ? ui.accent : ui.white);
+    }
+}
+
+std::string ViewerModel::status_line() const {
+    if (!message_.empty()) {
+        return message_;
+    }
+    switch (level_) {
+        case Level::archives:
+            return std::format("archive {}/{}  Enter open  F1 help  Esc quit", archive_cursor_ + 1,
+                               catalog_.archives().size());
+        case Level::entries:
+            return std::format("{}  entry {}/{}  Enter open  Backspace back  F1 help", archive_->name, entry_cursor_,
+                               archive_->file.archive.count());
+        case Level::entry:
+            return std::format("{}:{}  {}", archive_->name, entry_cursor_, view_->status());
+    }
+    return {};
+}
+
+void ViewerModel::draw(render::Framebuffer8& canvas, formats::Palette& palette) {
+    if (canvas.size() != kCanvasSize) {
+        canvas.resize(kCanvasSize);
+    }
+    ViewCanvas t{canvas, palette, hide_ui_ ? kCanvasSize.h : kCanvasSize.h - kStatusHeight};
+    if (level_ == Level::entry && view_) {
+        view_->draw(t);
+    } else if (level_ == Level::entries || (level_ == Level::archives)) {
+        draw_list(t);
+    }
+    if (hide_ui_) {
+        return;
+    }
+    const UiColours ui = UiColours::nearest_in(palette);
+    if (show_help_) {
+        draw_help(t);
+    }
+    canvas.fill_rect({0, kCanvasSize.h - kStatusHeight, kCanvasSize.w, kStatusHeight}, ui.black);
+    canvas.fill_rect({0, kCanvasSize.h - kStatusHeight, kCanvasSize.w, 1}, ui.dark);
+    draw_text(canvas, 4, kCanvasSize.h - kStatusHeight + 2, status_line().substr(0, 79),
+              message_.empty() ? ui.white : ui.accent);
+}
+
+}  // namespace openmoo2::viewer

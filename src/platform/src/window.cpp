@@ -45,6 +45,7 @@ struct Window::Impl {
     render::Rgba32Image rgba;
     std::string renderer_name;
     bool fullscreen = false;
+    bool key_repeat = false;
 };
 
 Window::Window(const WindowOptions& options) : impl_(std::make_unique<Impl>()) {
@@ -64,6 +65,7 @@ Window::Window(const WindowOptions& options) : impl_(std::make_unique<Impl>()) {
                                                                 size.w, size.h, static_cast<std::uint64_t>(flags)));
     }
     impl_->fullscreen = options.fullscreen;
+    impl_->key_repeat = options.key_repeat;
     // SDL_HINT_RENDER_DRIVER (set by a headless Platform) picks the driver; otherwise SDL's default order.
     impl_->renderer.reset(SDL_CreateRenderer(impl_->window.get(), nullptr));
     if (!impl_->renderer) {
@@ -99,7 +101,7 @@ std::vector<Event> Window::poll_events() {
                 events.push_back({EventType::quit, 0});
                 break;
             case SDL_EVENT_KEY_DOWN:
-                if (!e.key.repeat) {
+                if (!e.key.repeat || impl_->key_repeat) {
                     events.push_back({EventType::key_down, e.key.key});
                 }
                 break;

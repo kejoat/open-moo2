@@ -1,6 +1,6 @@
 # Unit tests (Catch2), one executable for all modules: every tests/<module>/*_test.cpp is picked up automatically, so
 # modules can add tests without editing this file. Tests that need the player's own game data are skipped unless
-# their environment variable is set (MOO2_LBX_DIR, OPENMOO2_RNG_RECORDING).
+# their environment variable is set (MOO2_LBX_DIR, OPENMOO2_RNG_RECORDING, OPENMOO2_CAPTURE_MAINMENU / OPENMOO2_CAPTURE_RACESEL).
 find_package(Catch2 3 CONFIG REQUIRED)
 include(Catch)
 
@@ -10,6 +10,8 @@ add_executable(openmoo2_tests ${OPENMOO2_TEST_SOURCES})
 get_property(OPENMOO2_MODULES GLOBAL PROPERTY OPENMOO2_MODULE_TARGETS)
 target_link_libraries(openmoo2_tests PRIVATE ${OPENMOO2_MODULES} Catch2::Catch2WithMain)
 openmoo2_configure_target(openmoo2_tests)
+# The data-gated viewer test reads the reference compositions from docs/.
+target_compile_definitions(openmoo2_tests PRIVATE OPENMOO2_SOURCE_DIR="${PROJECT_SOURCE_DIR}")
 # Catch2 cases are registered at test time, so the silent environment (no sound, no window) is given here.
 catch_discover_tests(openmoo2_tests PROPERTIES ENVIRONMENT_MODIFICATION
                      "SDL_AUDIO_DRIVER=set:dummy;SDL_AUDIODRIVER=set:dummy;OPENMOO2_MUTE=set:1;SDL_VIDEO_DRIVER=set:offscreen;LSAN_OPTIONS=set:suppressions=${CMAKE_CURRENT_SOURCE_DIR}/lsan.supp:print_suppressions=0")
@@ -29,6 +31,8 @@ foreach(mode classic modern)
              COMMAND openmoo2 --headless --frames 5 --${mode} --window 1280x960 --log warn)
     set_tests_properties(smoke_openmoo2_${mode} PROPERTIES TIMEOUT 60)
 endforeach()
+add_test(NAME smoke_openmoo2_viewer_help COMMAND openmoo2-viewer --help)
+set_tests_properties(smoke_openmoo2_viewer_help PROPERTIES PASS_REGULAR_EXPRESSION "--compose")
 add_test(NAME smoke_openmoo2_tool COMMAND openmoo2-tool --json version show)
 set_tests_properties(smoke_openmoo2_tool PROPERTIES PASS_REGULAR_EXPRESSION "\"ok\": true")
 
