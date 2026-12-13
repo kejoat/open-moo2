@@ -105,3 +105,7 @@ snapshots (`digital-a-installed`, `digital-a-v131label-installed`, `digital-b-in
 later as redundant) give the identical install.
 **Comparison build only**: Classic mode follows 1.31; the behaviour differences are listed in
 [`docs/re/fixes-140b23.md`](../../../docs/re/fixes-140b23.md).
+
+## Community 1.50/1.51 patch (`build_patch150.py`)
+
+Builds `original/install/1.50-en` = 1.31-en plus the patch add-on (file copy, nothing is run); details, hashes and the EXE analysis: [`docs/re/patch-150.md`](../../../docs/re/patch-150.md).
