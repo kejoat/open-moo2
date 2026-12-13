@@ -98,7 +98,7 @@ Names and addresses: [`labels.csv`](labels.csv).
 ## Open items
 
 - Own prototypes / a Watcom-register calling convention for the decompiler (the `gcc` spec is wrong).
-- Check the other editions (1.1, 1.30, 1.40b23) load the same way (LE offset and EIP differ per build, see `original/README.md`).
+- 1.40b23 loads the same way (same LE offset and EIP; project `moo2_v140b23`, program `Orion2.exe`, see [`exe-diff-131-140b23.md`](exe-diff-131-140b23.md); `import.ps1`/`run.ps1` hard-code `ORION2.EXE`, pass `-Program Orion2.exe`). Still to check: 1.1, 1.30.
 - Wire up GhidraMCP headless (`.mcp.json`, see `docs/tooling.md`) now that a project exists; parallel agents use text exports.
 - Report the fixup-size bug upstream (owner decision).
 
