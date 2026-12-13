@@ -11,6 +11,7 @@
 #include <cstdint>
 #include <filesystem>
 #include <functional>
+#include <span>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -21,7 +22,19 @@ struct EditionProfile {
     std::string id{};             // e.g. "cd-1.31"
     std::string label{};          // human readable
     std::string language_hint{};  // language the box or store sets by default (the text set is chosen by the exe)
+    std::string english_texts{};  // patch level of the English text files ("1.1", "1.2", "1.30", "1.31"); "" = unknown
+    bool pre_131 = false;         // data older than the official 1.31 (the remake's Classic mode needs 1.31 data)
 };
+
+// Profile ids the importer refers to.
+inline constexpr std::string_view kReferenceProfile = "cd-1.31";                 // official 1.31 (ADR 0001)
+inline constexpr std::string_view kEnglishInstallProfile = "installed-1.31-en";  // the file set an English game needs
+
+// The English text files that exist under one name only (an English 1.31 install and a French or German box CD
+// carry the same names but the CD has the 1.30 contents). They are the ones the importer takes from another source
+// when the main source has older ones (issue #34). The six files that share their name with the French, German
+// and Spanish texts (DIPLOMSF/G/S, EVENTMSF/G/S) are never replaced: they hold the box language.
+[[nodiscard]] std::span<const std::string_view> english_text_files() noexcept;
 
 // One known data file in one variant (name, size, hash); `mask` has a bit per EditionProfile (index) that holds it.
 struct KnownFile {
@@ -76,6 +89,12 @@ struct Detection {
     std::vector<std::string> languages{};  // text sets present, e.g. {"en", "de"}
     std::string community_patch{};         // "1.50" if ORION150.EXE sits next to the data, else ""
     std::uint64_t total_bytes = 0;
+    // Data older than 1.31 (issue #39): files that differ from the official 1.31 data (cd-1.31) and files an English
+    // 1.31 game has that this source lacks. Only filled when the edition is a pre-1.31 one.
+    bool pre_131 = false;
+    std::vector<std::string> differs_from_131{};
+    std::vector<std::string> missing_for_131{};
+    std::string english_texts{};  // patch level of the English texts of the best edition ("" if unknown)
 
     // Worth importing without --allow-unknown.
     [[nodiscard]] bool importable() const noexcept { return match == Match::exact || match == Match::close; }
@@ -87,6 +106,9 @@ using ProgressFn = std::function<void(std::string_view stage, std::size_t done, 
 // Identifies the folder `data_root` (the one that directly holds the *.LBX files). Throws ImportError.
 [[nodiscard]] Detection detect(const std::filesystem::path& data_root, const EditionTable& table,
                                const ProgressFn& progress = {});
+
+// True when `sha256` is the hash of `name` in an edition whose English texts are the official 1.31 ones.
+[[nodiscard]] bool is_english_131_text(const EditionTable& table, std::string_view name, std::string_view sha256);
 
 // SHA-256 (lower-case hex) of a file, streamed. Throws ImportError("io-error").
 [[nodiscard]] std::string hash_file(const std::filesystem::path& path);

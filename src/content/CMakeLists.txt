@@ -5,9 +5,10 @@ openmoo2_add_module(content
     SOURCES
         src/edition.cpp
         src/importer.cpp
+        src/prepared.cpp
         src/paths.cpp
         src/source.cpp
-    DEPS openmoo2::core)
+    DEPS openmoo2::formats openmoo2::core)
 if(WIN32)
     target_link_libraries(openmoo2_content PUBLIC advapi32)   # registry (GOG install path, Steam path)
 endif()

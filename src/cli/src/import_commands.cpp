@@ -9,6 +9,7 @@
 #include "openmoo2/content/error.hpp"
 #include "openmoo2/content/importer.hpp"
 #include "openmoo2/content/paths.hpp"
+#include "openmoo2/content/prepared.hpp"
 #include "openmoo2/content/source.hpp"
 #include "openmoo2/core/log.hpp"
 
@@ -21,6 +22,7 @@ struct Options {
     std::optional<std::filesystem::path> data_dir;
     bool dry_run = false;
     bool allow_unknown = false;
+    std::optional<std::filesystem::path> scratch_dir;
 };
 
 // Flags per command; returns an error text (usage error) or empty.
@@ -56,6 +58,12 @@ std::string parse_options(const CommandContext& ctx, Options& o, bool allow_sour
                 return "--data-dir needs a folder";
             }
             o.data_dir = std::filesystem::path(std::string(*v));
+        } else if (a == "--scratch-dir" && allow_source) {
+            const auto v = value();
+            if (!v || v->empty()) {
+                return "--scratch-dir needs a folder";
+            }
+            o.scratch_dir = std::filesystem::path(std::string(*v));
         } else if (a == "--dry-run" && allow_run_flags) {
             o.dry_run = true;
         } else if (a == "--allow-unknown" && allow_run_flags) {
@@ -65,6 +73,18 @@ std::string parse_options(const CommandContext& ctx, Options& o, bool allow_sour
         }
     }
     return {};
+}
+
+c::Candidate given_candidate(const std::filesystem::path& p) {
+    return {c::is_disc_image_path(p) ? c::SourceKind::disc_image : c::SourceKind::folder, p,
+            "given on the command line"};
+}
+
+c::PrepareOptions prepare_options(const Options& o, const c::ProgressFn& progress) {
+    c::PrepareOptions po;
+    po.scratch_dir = o.scratch_dir.value_or(std::filesystem::path{});
+    po.progress = progress;
+    return po;
 }
 
 CommandResult usage_error(std::string message) {
@@ -109,6 +129,12 @@ void add_detection(Fields& f, const std::string& prefix, const c::Detection& d, 
     f.emplace_back(prefix + "files", std::to_string(d.files.size()));
     f.emplace_back(prefix + "known_files", std::to_string(known));
     f.emplace_back(prefix + "bytes", std::to_string(d.total_bytes));
+    f.emplace_back(prefix + "edition_english_texts", d.english_texts);
+    f.emplace_back(prefix + "pre_1_31", d.pre_131 ? "yes" : "no");
+    if (d.pre_131) {
+        f.emplace_back(prefix + "differs_from_1_31", std::to_string(d.differs_from_131.size()));
+        f.emplace_back(prefix + "missing_for_1_31", std::to_string(d.missing_for_131.size()));
+    }
     if (!d.scores.empty()) {
         const c::ProfileScore& s = d.scores.front();
         f.emplace_back(prefix + "closest",
@@ -134,7 +160,7 @@ CommandResult detect_command(const CommandContext& ctx) {
             }
         } else {
             for (const auto& s : o.sources) {
-                candidates.push_back({c::SourceKind::folder, s, "given on the command line"});
+                candidates.push_back(given_candidate(s));
             }
         }
         const c::EditionTable& table = c::builtin_edition_table();
@@ -147,9 +173,10 @@ CommandResult detect_command(const CommandContext& ctx) {
             f.emplace_back(prefix + "path", c::to_utf8(cand.root));
             f.emplace_back(prefix + "origin", cand.note);
             try {
-                const std::filesystem::path root = c::find_data_root(cand.root);
-                f.emplace_back(prefix + "data_root", c::to_utf8(root));
-                add_detection(f, prefix, c::detect(root, table, progress_printer(ctx)), table);
+                const c::PreparedSource prepared =
+                    c::prepare_source(cand.root, prepare_options(o, progress_printer(ctx)));
+                f.emplace_back(prefix + "data_root", prepared.label);
+                add_detection(f, prefix, c::detect(prepared.root, table, progress_printer(ctx)), table);
             } catch (const c::ImportError& e) {
                 if (!o.sources.empty()) {
                     throw;  // an explicit source that cannot be read is the command's failure
@@ -177,10 +204,11 @@ CommandResult run_command(const CommandContext& ctx) {
                                      "no installed Master of Orion II found (GOG registry entry, Steam library); "
                                      "give the game folder with --source <folder>");
             }
-        } else if (o.sources.size() > 1) {
-            return usage_error("import run takes one --source");
         } else {
-            candidates.push_back({c::SourceKind::folder, o.sources.front(), "given on the command line"});
+            // The first source is the main one; the others may supply the English 1.31 text files (issue #34).
+            for (const auto& s : o.sources) {
+                candidates.push_back(given_candidate(s));
+            }
         }
         const c::EditionTable& table = c::builtin_edition_table();
         std::optional<c::ImportError> last_error;
@@ -191,10 +219,16 @@ CommandResult run_command(const CommandContext& ctx) {
             io.dry_run = o.dry_run;
             io.allow_unknown = o.allow_unknown;
             io.progress = progress_printer(ctx);
+            io.scratch_dir = o.scratch_dir.value_or(std::filesystem::path{});
+            for (const c::Candidate& other : candidates) {
+                if (&other != &cand) {
+                    io.text_sources.push_back(other.root);
+                }
+            }
             try {
                 const c::ImportResult r = c::import_data(io, table);
                 Fields f;
-                f.emplace_back("source", c::to_utf8(r.detection.data_root));
+                f.emplace_back("source", r.source_label);
                 f.emplace_back("source_kind", std::string(c::to_string(cand.kind)));
                 add_detection(f, "", r.detection, table);
                 f.emplace_back("data_dir", c::to_utf8(r.data_dir));
@@ -204,6 +238,15 @@ CommandResult run_command(const CommandContext& ctx) {
                 f.emplace_back("removed", std::to_string(r.removed));
                 f.emplace_back("bytes_copied", std::to_string(r.bytes_copied));
                 f.emplace_back("manifest", r.dry_run ? "" : c::to_utf8(r.manifest_path));
+                f.emplace_back("english_texts", r.english_texts);
+                f.emplace_back("english_texts_note", r.english_texts_note);
+                f.emplace_back("text_files_replaced", join(r.text_files_replaced));
+                f.emplace_back("text_source", r.text_source);
+                std::string notes;
+                for (const std::string& n : r.notes) {
+                    notes += (notes.empty() ? "" : " | ") + n;
+                }
+                f.emplace_back("notes", notes);
                 return {.data = std::move(f)};
             } catch (const c::ImportError& e) {
                 // Automatic discovery: try the next installation when this one is not usable.
@@ -262,27 +305,38 @@ CommandResult verify_command(const CommandContext& ctx) {
 }  // namespace
 
 void register_import_commands(Tool& tool) {
-    tool.add({.area = "import",
-              .action = "detect",
-              .summary = "find your Master of Orion II (GOG, Steam or a folder) and recognise its edition",
-              .usage = "[--source <folder>]...",
-              .examples = "  openmoo2-tool import detect\n"
-                          "  openmoo2-tool import detect --source \"D:\\Games\\Master of Orion 2\"\n"
-                          "  openmoo2-tool --json import detect --source ~/moo2\n"
-                          "\nWithout --source the GOG registry entry and the Steam libraries are searched. Nothing is\n"
-                          "copied or changed. --source can be given several times.\n",
-              .run = detect_command});
+    tool.add(
+        {.area = "import",
+         .action = "detect",
+         .summary = "find your Master of Orion II (GOG, Steam, a folder or a disc image) and recognise its edition",
+         .usage = "[--source <folder|image>]... [--scratch-dir <folder>]",
+         .examples = "  openmoo2-tool import detect\n"
+                     "  openmoo2-tool import detect --source \"D:\\Games\\Master of Orion 2\"\n"
+                     "  openmoo2-tool --json import detect --source ~/moo2\n"
+                     "  openmoo2-tool import detect --source D:\\moo2.cue\n"
+                     "\nWithout --source the GOG (registry, Heroic, Lutris, Wine prefixes) and Steam installs are\n"
+                     "searched. --source is a game folder or a disc image (.iso, .cue/.bin, .img/.ccd); the files of\n"
+                     "an image are extracted to a scratch folder first (--scratch-dir, $OPENMOO2_SCRATCH_DIR, else\n"
+                     "the temp folder; about 330 MB for the retail CD). Nothing is copied or changed. --source can\n"
+                     "be given several times.\n",
+         .run = detect_command});
     tool.add({.area = "import",
               .action = "run",
               .summary = "copy the data files into the OpenMOO2 data folder and verify them",
-              .usage = "[--source <folder>]... [--data-dir <folder>] [--dry-run] [--allow-unknown]",
-              .examples = "  openmoo2-tool import run\n"
-                          "  openmoo2-tool import run --source \"D:\\Games\\Master of Orion 2\" --dry-run\n"
-                          "  openmoo2-tool --json import run --data-dir ~/moo2-data\n"
-                          "\n--data-dir default: %APPDATA%\\OpenMOO2\\data or\n"
-                          "~/.local/share/OpenMOO2/data ($OPENMOO2_DATA_DIR overrides). --dry-run only plans,\n"
-                          "--allow-unknown imports an unrecognised or incomplete edition too. Only *.LBX files are\n"
-                          "copied; the source is never changed; running it again skips what is already correct.\n",
+              .usage = "[--source <folder|image>]... [--data-dir <folder>] [--scratch-dir <folder>] [--dry-run] "
+                       "[--allow-unknown]",
+              .examples =
+                  "  openmoo2-tool import run\n"
+                  "  openmoo2-tool import run --source \"D:\\Games\\Master of Orion 2\" --dry-run\n"
+                  "  openmoo2-tool --json import run --data-dir ~/moo2-data\n"
+                  "\n--data-dir default: %APPDATA%\\OpenMOO2\\data or\n"
+                  "~/.local/share/OpenMOO2/data ($OPENMOO2_DATA_DIR overrides). --dry-run only plans,\n"
+                  "--allow-unknown imports an unrecognised or incomplete edition too. Only *.LBX files are\n"
+                  "copied; the source is never changed; running it again skips what is already correct.\n"
+                  "\nSeveral --source: the first is the main source; the others only supply the English 1.31\n"
+                  "text files when the main one (e.g. a French or German box CD) has the 1.30 ones. Without\n"
+                  "--source all found installs are used that way. The result says which English text level the\n"
+                  "data has (english_texts, english_texts_note).\n",
               .run = run_command});
     tool.add({.area = "import",
               .action = "verify",

@@ -202,6 +202,93 @@ std::optional<std::string> registry_string(HKEY root, const wchar_t* key, const 
 }
 #endif
 
+// Sub folders of `dir` (one level), sorted for a stable order.
+std::vector<fs::path> sub_dirs(const fs::path& dir) {
+    std::vector<fs::path> out;
+    std::error_code ec;
+    for (fs::directory_iterator it(dir, fs::directory_options::skip_permission_denied, ec), end; !ec && it != end;
+         it.increment(ec)) {
+        std::error_code e2;
+        if (it->is_directory(e2)) {
+            out.push_back(it->path());
+        }
+    }
+    std::ranges::sort(out);
+    return out;
+}
+
+bool is_gog_moo2_folder(const fs::path& dir) {
+    std::error_code ec;
+    return fs::exists(dir / std::format("goggame-{}.info", kGogProductId), ec) ||
+           looks_like_moo2(to_utf8(dir.filename()));
+}
+
+// Heroic, Lutris, Wine prefixes and unpack folders (issue #33): all only read.
+void discover_unix_gog(const Locations& where, std::vector<Candidate>& out) {
+    for (const fs::path& file : where.heroic_installed_files) {
+        for (fs::path& p : parse_heroic_installed(read_text_file(file), kGogProductId)) {
+            add_candidate(out, {SourceKind::gog, std::move(p), std::format("Heroic ({})", to_utf8(file))});
+        }
+    }
+    for (const fs::path& dir : where.lutris_game_dirs) {
+        std::error_code ec;
+        std::vector<fs::path> files;
+        for (fs::directory_iterator it(dir, fs::directory_options::skip_permission_denied, ec), end; !ec && it != end;
+             it.increment(ec)) {
+            std::error_code e2;
+            if (it->is_regular_file(e2) && to_upper_ascii(to_utf8(it->path().extension())) == ".YML") {
+                files.push_back(it->path());
+            }
+        }
+        std::ranges::sort(files);
+        for (const fs::path& file : files) {
+            const LutrisGame game = parse_lutris_game(read_text_file(file));
+            if (!game.is_moo2) {
+                continue;
+            }
+            for (const fs::path& p : game.paths) {
+                // The game folder is the file's folder or one of its parents (".../GOG
+                // Games/<game>/DOSBOX/dosbox.exe").
+                fs::path cur = p;
+                for (int up = 0; up < 4 && !cur.empty() && cur != cur.root_path(); ++up) {
+                    add_candidate(out, {SourceKind::gog, cur, std::format("Lutris ({})", to_utf8(file))});
+                    cur = cur.parent_path();
+                }
+            }
+        }
+    }
+    std::vector<fs::path> prefixes = where.wine_prefixes;
+    for (const fs::path& parent : where.wine_prefix_parents) {
+        for (const fs::path& a : sub_dirs(parent)) {
+            prefixes.push_back(a);
+            for (const fs::path& b : sub_dirs(a)) {
+                prefixes.push_back(b);
+            }
+        }
+    }
+    for (const fs::path& prefix : prefixes) {
+        std::error_code ec;
+        if (!fs::is_directory(prefix / "drive_c", ec)) {
+            continue;
+        }
+        for (const char* base :
+             {"GOG Games", "Program Files (x86)/GOG Galaxy/Games", "Program Files/GOG Galaxy/Games"}) {
+            for (const fs::path& game : sub_dirs(prefix / "drive_c" / base)) {
+                if (is_gog_moo2_folder(game)) {
+                    add_candidate(out, {SourceKind::gog, game, std::format("Wine prefix '{}'", to_utf8(prefix))});
+                }
+            }
+        }
+    }
+    for (const fs::path& parent : where.game_parents) {
+        for (const fs::path& game : sub_dirs(parent)) {
+            if (is_gog_moo2_folder(game)) {
+                add_candidate(out, {SourceKind::gog, game, std::format("game folder '{}'", to_utf8(parent))});
+            }
+        }
+    }
+}
+
 }  // namespace
 
 std::string_view to_string(SourceKind kind) noexcept {
@@ -212,6 +299,8 @@ std::string_view to_string(SourceKind kind) noexcept {
             return "steam";
         case SourceKind::folder:
             return "folder";
+        case SourceKind::disc_image:
+            return "disc-image";
     }
     return "folder";
 }
@@ -263,6 +352,144 @@ std::optional<SteamAppManifest> parse_app_manifest(std::string_view acf) {
     return m;
 }
 
+Locations unix_locations(const fs::path& home, const UnixEnvironment& env, bool macos) {
+    Locations where;
+    const fs::path config = env.xdg_config_home.empty() ? home / ".config" : from_utf8(env.xdg_config_home);
+    const fs::path data = env.xdg_data_home.empty() ? home / ".local" / "share" : from_utf8(env.xdg_data_home);
+
+    where.steam_roots.push_back(home / ".steam" / "steam");
+    where.steam_roots.push_back(data / "Steam");
+    where.steam_roots.push_back(home / ".var" / "app" / "com.valvesoftware.Steam" / ".local" / "share" / "Steam");
+
+    where.heroic_installed_files.push_back(config / "heroic" / "gog_store" / "installed.json");
+    where.heroic_installed_files.push_back(home / ".var" / "app" / "com.heroicgameslauncher.hgl" / "config" / "heroic" /
+                                           "gog_store" / "installed.json");
+    where.lutris_game_dirs.push_back(config / "lutris" / "games");
+    where.lutris_game_dirs.push_back(home / ".var" / "app" / "net.lutris.Lutris" / "config" / "lutris" / "games");
+
+    if (!env.wineprefix.empty()) {
+        where.wine_prefixes.push_back(from_utf8(env.wineprefix));
+    }
+    where.wine_prefixes.push_back(home / ".wine");
+    where.wine_prefix_parents.push_back(home / "Games");  // Lutris: ~/Games/<runner>/<game>
+    where.wine_prefix_parents.push_back(data / "wineprefixes");
+    where.wine_prefix_parents.push_back(data / "bottles" / "bottles");
+    where.wine_prefix_parents.push_back(home / ".var" / "app" / "com.usebottles.bottles" / "data" / "bottles" /
+                                        "bottles");
+    where.game_parents.push_back(home / "GOG Games");  // innoextract / lgogdownloader style unpack folders
+    where.game_parents.push_back(home / "Games");
+    where.game_parents.push_back(home / "Games" / "Heroic");  // Heroic's default install folder
+    where.game_parents.push_back(home / "Games" / "GOG Games");
+
+    if (macos) {
+        const fs::path support = home / "Library" / "Application Support";
+        where.steam_roots.push_back(support / "Steam");
+        where.heroic_installed_files.push_back(support / "heroic" / "gog_store" / "installed.json");
+        where.wine_prefix_parents.push_back(support / "CrossOver" / "Bottles");
+        where.wine_prefix_parents.push_back(home / "Library" / "Containers" / "com.isaacmarovitz.Whisky" / "Bottles");
+        where.game_parents.push_back(fs::path("/Applications") / "GOG Games");
+    }
+    return where;
+}
+
+bool looks_like_moo2(std::string_view name) {
+    std::string n;
+    for (const char c : name) {
+        if (c != ' ' && c != '-' && c != '_' && c != '.') {
+            n += (c >= 'A' && c <= 'Z') ? static_cast<char>(c - 'A' + 'a') : c;
+        }
+    }
+    const auto has = [&](std::string_view part) { return n.find(part) != std::string::npos; };
+    return has("masteroforion2") || has("masteroforionii") || has("orion2") || has("moo2");
+}
+
+std::vector<fs::path> parse_heroic_installed(std::string_view json, std::string_view app_id) {
+    const auto string_after = [&](std::string_view from, std::string_view key) -> std::optional<std::string> {
+        const std::size_t k = from.find(std::format("\"{}\"", key));
+        if (k == std::string_view::npos) {
+            return std::nullopt;
+        }
+        std::size_t i = from.find(':', k);
+        if (i == std::string_view::npos) {
+            return std::nullopt;
+        }
+        i = from.find('"', i);
+        if (i == std::string_view::npos) {
+            return std::nullopt;
+        }
+        std::string out;
+        for (++i; i < from.size() && from[i] != '"'; ++i) {
+            if (from[i] == '\\' && i + 1 < from.size()) {
+                ++i;  // \\ and \/ and \"
+            }
+            out += from[i];
+        }
+        return out;
+    };
+    std::vector<fs::path> out;
+    const std::string marker = "\"appName\"";
+    std::size_t at = json.find(marker);
+    while (at != std::string_view::npos) {
+        const std::size_t next = json.find(marker, at + marker.size());
+        const std::string_view entry = json.substr(at, next == std::string_view::npos ? next : next - at);
+        const auto name = string_after(entry, "appName");
+        // "install_path" may stand before "appName" in the same object: look back to the previous '{' too.
+        const std::size_t open = json.rfind('{', at);
+        const std::string_view whole = json.substr(
+            open == std::string_view::npos ? at : open,
+            (next == std::string_view::npos ? json.size() : next) - (open == std::string_view::npos ? at : open));
+        if (name && *name == app_id) {
+            if (const auto path = string_after(whole, "install_path"); path && !path->empty()) {
+                out.push_back(from_utf8(*path));
+            }
+        }
+        at = next;
+    }
+    return out;
+}
+
+LutrisGame parse_lutris_game(std::string_view yml) {
+    LutrisGame g;
+    std::size_t pos = 0;
+    while (pos < yml.size()) {
+        std::size_t end = yml.find('\n', pos);
+        if (end == std::string_view::npos) {
+            end = yml.size();
+        }
+        std::string_view line = yml.substr(pos, end - pos);
+        pos = end + 1;
+        while (!line.empty() && (line.front() == ' ' || line.front() == '\t')) {
+            line.remove_prefix(1);
+        }
+        while (!line.empty() && (line.back() == '\r' || line.back() == ' ')) {
+            line.remove_suffix(1);
+        }
+        const std::size_t colon = line.find(':');
+        if (colon == std::string_view::npos) {
+            continue;
+        }
+        const std::string_view key = line.substr(0, colon);
+        std::string_view value = line.substr(colon + 1);
+        while (!value.empty() && value.front() == ' ') {
+            value.remove_prefix(1);
+        }
+        if (value.size() >= 2 && (value.front() == '\'' || value.front() == '"') && value.back() == value.front()) {
+            value = value.substr(1, value.size() - 2);
+        }
+        if (value.empty()) {
+            continue;
+        }
+        if (key == "slug" || key == "name") {
+            g.is_moo2 = g.is_moo2 || looks_like_moo2(value);
+        } else if (key == "service_id") {
+            g.is_moo2 = g.is_moo2 || value == kGogProductId;
+        } else if (key == "exe" || key == "main_file" || key == "working_dir" || key == "prefix") {
+            g.paths.push_back(from_utf8(value));
+        }
+    }
+    return g;
+}
+
 Locations system_locations() {
     Locations where;
 #if defined(_WIN32)
@@ -281,12 +508,14 @@ Locations system_locations() {
 #else
     const std::string home_text = environment_variable("HOME");
     if (!home_text.empty()) {
-        const fs::path home(home_text);
-        where.steam_roots.push_back(home / ".steam" / "steam");
-        where.steam_roots.push_back(home / ".local" / "share" / "Steam");
-        where.steam_roots.push_back(home / ".var" / "app" / "com.valvesoftware.Steam" / ".local" / "share" / "Steam");
+        UnixEnvironment env;
+        env.xdg_config_home = environment_variable("XDG_CONFIG_HOME");
+        env.xdg_data_home = environment_variable("XDG_DATA_HOME");
+        env.wineprefix = environment_variable("WINEPREFIX");
 #if defined(__APPLE__)
-        where.steam_roots.push_back(home / "Library" / "Application Support" / "Steam");
+        where = unix_locations(fs::path(home_text), env, true);
+#else
+        where = unix_locations(fs::path(home_text), env, false);
 #endif
     }
 #endif
@@ -300,6 +529,7 @@ std::vector<Candidate> discover_sources(const Locations& where) {
     for (const fs::path& dir : where.gog_game_dirs) {
         add_candidate(out, {SourceKind::gog, dir, "GOG registry entry"});
     }
+    discover_unix_gog(where, out);
     for (const fs::path& steam : where.steam_roots) {
         std::vector<fs::path> libraries{steam};
         for (fs::path& lib : parse_library_folders(read_text_file(steam / "steamapps" / "libraryfolders.vdf"))) {
@@ -318,18 +548,17 @@ std::vector<Candidate> discover_sources(const Locations& where) {
     return out;
 }
 
+bool is_disc_image_path(const fs::path& path) {
+    const std::string ext = to_upper_ascii(to_utf8(path.extension()));
+    return ext == ".ISO" || ext == ".BIN" || ext == ".CUE" || ext == ".IMG" || ext == ".CCD" || ext == ".MDF" ||
+           ext == ".MDS";
+}
+
 fs::path find_data_root(const fs::path& given) {
     std::error_code ec;
     if (fs::is_regular_file(given, ec)) {
-        const std::string ext = to_upper_ascii(to_utf8(given.extension()));
-        if (ext == ".ISO" || ext == ".BIN" || ext == ".CUE" || ext == ".IMG" || ext == ".CCD" || ext == ".MDF") {
-            throw ImportError("disc-image-unsupported",
-                              std::format("'{}' is a disc image; importing from disc images is not supported yet: "
-                                          "copy the files of the disc into a folder and give that folder",
-                                          to_utf8(given)));
-        }
         throw ImportError("source-not-found", std::format("'{}' is a file; give the game folder (the one with the "
-                                                          "*.LBX files)",
+                                                          "*.LBX files) or a disc image (ISO, BIN/CUE, IMG/CCD)",
                                                           to_utf8(given)));
     }
     if (!fs::is_directory(given, ec)) {

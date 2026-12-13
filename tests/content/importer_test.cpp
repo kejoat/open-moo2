@@ -177,7 +177,7 @@ TEST_CASE("find_data_root: folder, nested folder, disc image, nothing", "[conten
         (void)c::find_data_root(root / "iso" / "game.iso");
         FAIL("expected an error");
     } catch (const c::ImportError& e) {
-        CHECK(e.code() == "disc-image-unsupported");
+        CHECK(e.code() == "source-not-found");  // images go through prepare_source
     }
 
     write_file(root / "empty" / "readme.txt", "x");

@@ -7,6 +7,12 @@
 //
 // What is copied: the *.LBX files of the source folder (graphics, animation, sound, music, video, fonts and texts all
 // live in LBX archives). Never executables, never rule tables from an executable (ADR 0001 amendment).
+// Sources: an installed game folder, a folder with the content of a disc, or a disc image (ISO, BIN/CUE, IMG/CCD,
+// issue #32; its LBX files are extracted to a scratch folder first). Further sources may supply the six English text
+// files that exist under one name only (HESTRNGS, HELP, IFONTS, WARNING, INSTALL, FILEDATA): a French or German box
+// CD carries the 1.30 versions, an English install or the GOG/Steam data the official 1.31 ones (issue #34). A file
+// is taken from another source only if its SHA-256 is that of an official 1.31 English text file in the edition
+// table; the result says which English text level the data has.
 // The source is only read. Re-running an import skips files that are already present and correct; interrupted runs
 // leave only *.part files that the next run replaces.
 #include <cstdint>
@@ -21,11 +27,13 @@ namespace openmoo2::content {
 inline constexpr std::string_view kManifestName = "import-manifest.json";
 
 struct ImportOptions {
-    std::filesystem::path source{};    // game folder (or a folder above it, see find_data_root)
-    std::filesystem::path data_dir{};  // target; default_data_dir() if empty
-    bool dry_run = false;              // identify and plan only, change nothing
-    bool allow_unknown = false;        // import even if the edition is unknown or incomplete
-    ProgressFn progress{};             // stages "hash" and "copy"
+    std::filesystem::path source{};                     // game folder (or a folder above it, see find_data_root)
+    std::filesystem::path data_dir{};                   // target; default_data_dir() if empty
+    bool dry_run = false;                               // identify and plan only, change nothing
+    bool allow_unknown = false;                         // import even if the edition is unknown or incomplete
+    ProgressFn progress{};                              // stages "extract" (disc image), "hash" and "copy"
+    std::vector<std::filesystem::path> text_sources{};  // further sources for the English 1.31 text files
+    std::filesystem::path scratch_dir{};                // disc images are extracted here (default_scratch_dir())
 };
 
 struct ManifestFile {
@@ -42,6 +50,8 @@ struct Manifest {
     std::string match{};
     std::string community_patch{};
     std::vector<std::string> languages{};
+    std::string english_texts{};  // patch level of the English text files in the data ("1.31", "1.30", ...)
+    std::string text_source{};    // where the English 1.31 text files came from if not from `source`, else ""
     std::vector<ManifestFile> files{};
 };
 
@@ -56,6 +66,15 @@ struct ImportResult {
     std::size_t removed = 0;  // files of an earlier import that the source no longer has
     std::uint64_t bytes_total = 0;
     std::uint64_t bytes_copied = 0;
+    std::string source_label{};  // the folder, or the disc image with its volume name
+    // English text files (issue #34): the patch level of what the data now holds, the files taken from another source
+    // and where from, and a sentence for the user.
+    std::string english_texts{};
+    std::vector<std::string> text_files_replaced{};
+    std::string text_source{};
+    std::string english_texts_note{};
+    // Other things the user should know, e.g. data older than 1.31 or a source that could not be used (issue #39).
+    std::vector<std::string> notes{};
 };
 
 // Throws ImportError (codes in error.hpp).

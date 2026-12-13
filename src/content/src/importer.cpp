@@ -9,6 +9,7 @@
 
 #include "openmoo2/content/error.hpp"
 #include "openmoo2/content/paths.hpp"
+#include "openmoo2/content/prepared.hpp"
 #include "openmoo2/content/source.hpp"
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/core/sha256.hpp"
@@ -83,6 +84,8 @@ std::string manifest_text(const Manifest& m) {
     t += std::format("  \"edition_label\": {},\n", jstr(m.edition_label));
     t += std::format("  \"match\": {},\n", jstr(m.match));
     t += std::format("  \"community_patch\": {},\n", jstr(m.community_patch));
+    t += std::format("  \"english_texts\": {},\n", jstr(m.english_texts));
+    t += std::format("  \"text_source\": {},\n", jstr(m.text_source));
     std::string langs;
     for (const std::string& l : m.languages) {
         langs += (langs.empty() ? "" : ", ") + jstr(l);
@@ -222,6 +225,10 @@ Manifest read_manifest(const fs::path& data_dir) {
             m.match = field(line, "match");
         } else if (line.find("\"community_patch\"") != std::string::npos) {
             m.community_patch = field(line, "community_patch");
+        } else if (line.find("\"english_texts\"") != std::string::npos) {
+            m.english_texts = field(line, "english_texts");
+        } else if (line.find("\"text_source\"") != std::string::npos) {
+            m.text_source = field(line, "text_source");
         } else if (line.find("\"languages\"") != std::string::npos) {
             std::istringstream ss(line.substr(line.find('[') + 1));
             std::string tok;
@@ -248,7 +255,12 @@ ImportResult import_data(const ImportOptions& options, const EditionTable& table
     r.data_dir = options.data_dir.empty() ? default_data_dir() : options.data_dir;
     r.manifest_path = r.data_dir / std::string(kManifestName);
 
-    const fs::path root = find_data_root(options.source);
+    PrepareOptions prepare;
+    prepare.scratch_dir = options.scratch_dir;
+    prepare.progress = options.progress;
+    const PreparedSource primary = prepare_source(options.source, prepare);
+    const fs::path root = primary.root;
+    r.source_label = primary.label;
     r.detection = detect(root, table, options.progress);
     const Detection& d = r.detection;
     if (!d.importable() && !options.allow_unknown) {
@@ -258,7 +270,7 @@ ImportResult import_data(const ImportOptions& options, const EditionTable& table
             "unknown-edition",
             std::format("'{}' is not a recognised edition (closest: {}, {} files match, {} differ, {} missing, "
                         "{} extra; verdict {}); use --allow-unknown to import it anyway",
-                        to_utf8(root), best, s.matching, s.different, s.missing, s.extra, to_string(d.match)));
+                        primary.label, best, s.matching, s.different, s.missing, s.extra, to_string(d.match)));
     }
     if (inside(r.data_dir, root) || inside(root, r.data_dir)) {
         throw ImportError("target-inside-source", std::format("the data folder '{}' and the source '{}' must not "
@@ -266,13 +278,121 @@ ImportResult import_data(const ImportOptions& options, const EditionTable& table
                                                               to_utf8(r.data_dir), to_utf8(root)));
     }
 
+    // The plan: every file of the main source; the English text files may come from another source.
+    struct Planned {
+        std::string name{};
+        fs::path path{};
+        std::uint64_t size = 0;
+        std::string sha256{};
+        bool known = false;
+    };
+    std::vector<Planned> plan;
+    for (const SourceFile& f : d.files) {
+        plan.push_back({f.name, f.path, f.size, f.sha256.empty() ? hash_file(f.path) : f.sha256, f.known});
+    }
+    const auto find_planned = [&](std::string_view name) {
+        return std::ranges::find_if(plan, [&](const Planned& p) { return p.name == name; });
+    };
+    const auto verified = [&](std::string_view name) {
+        const auto it = find_planned(name);
+        return it != plan.end() && is_english_131_text(table, name, it->sha256);
+    };
+
+    std::set<std::string> lacking;  // English text files that are not the official 1.31 ones yet
+    for (const std::string_view name : english_text_files()) {
+        if (!verified(name)) {
+            lacking.insert(std::string(name));
+        }
+    }
+    std::vector<PreparedSource> donors;  // keep their scratch folders until everything is copied
+    for (const fs::path& other : options.text_sources) {
+        if (lacking.empty()) {
+            break;
+        }
+        std::error_code ec;
+        if (fs::weakly_canonical(other, ec) == fs::weakly_canonical(options.source, ec)) {
+            continue;
+        }
+        PrepareOptions po;
+        po.scratch_dir = options.scratch_dir;
+        po.progress = options.progress;
+        po.keep = [&](std::string_view n) { return lacking.contains(std::string(n)); };
+        try {
+            PreparedSource donor = prepare_source(other, po);
+            std::vector<std::string> taken;
+            for (fs::directory_iterator it(donor.root, ec), end; !ec && it != end; it.increment(ec)) {
+                const std::string name = to_upper_ascii(to_utf8(it->path().filename()));
+                std::error_code e2;
+                if (!lacking.contains(name) || !it->is_regular_file(e2)) {
+                    continue;
+                }
+                const std::string sha = hash_file(it->path());
+                if (!is_english_131_text(table, name, sha)) {
+                    continue;
+                }
+                Planned item{name, it->path(), static_cast<std::uint64_t>(it->file_size(e2)), sha, true};
+                if (const auto at = find_planned(name); at != plan.end()) {
+                    *at = std::move(item);
+                } else {
+                    plan.push_back(std::move(item));
+                }
+                taken.push_back(name);
+            }
+            for (const std::string& n : taken) {
+                lacking.erase(n);
+                r.text_files_replaced.push_back(n);
+            }
+            if (!taken.empty()) {
+                r.text_source += (r.text_source.empty() ? "" : "; ") + donor.label;
+                donors.push_back(std::move(donor));
+            }
+        } catch (const ImportError& e) {
+            r.notes.push_back(std::format("could not use '{}' for the English texts: {}", to_utf8(other), e.what()));
+            OPENMOO2_LOG_WARN("content", "text source '{}' skipped: {}", to_utf8(other), e.what());
+        }
+    }
+    std::ranges::sort(r.text_files_replaced);
+    std::ranges::sort(plan, [](const Planned& a, const Planned& b) { return a.name < b.name; });
+    r.english_texts = lacking.empty() ? "1.31" : (d.english_texts.empty() ? "unknown" : d.english_texts);
+    if (lacking.empty() && r.text_files_replaced.empty()) {
+        r.english_texts_note = "the English texts are the official 1.31 ones";
+    } else if (lacking.empty()) {
+        r.english_texts_note = std::format(
+            "the English texts are the official 1.31 ones; {} file(s) were taken from {} "
+            "because the main source has older ones",
+            r.text_files_replaced.size(), r.text_source);
+    } else {
+        std::string names;
+        for (const std::string& n : lacking) {
+            names += (names.empty() ? "" : ", ") + n;
+        }
+        r.english_texts_note = std::format(
+            "the English texts are the {} ones, not the official 1.31 ones ({}); add an English 1.31 source "
+            "(GOG, Steam or an English install) with another --source to get the exact 1.31 texts",
+            r.english_texts, names);
+    }
+    if (d.pre_131) {
+        std::string differ;
+        for (std::size_t i = 0; i < d.differs_from_131.size() && i < 8; ++i) {
+            differ += (differ.empty() ? "" : ", ") + d.differs_from_131[i];
+        }
+        r.notes.push_back(std::format(
+            "this is {} data, older than the official 1.31: {} files differ from 1.31{}{}, and {} files of an English "
+            "1.31 game are missing; the remake's Classic mode is built for 1.31 data, so import it only if you have "
+            "no newer source",
+            d.edition_id, d.differs_from_131.size(), differ.empty() ? "" : " (e.g. ",
+            differ.empty() ? "" : differ + ")", d.missing_for_131.size()));
+    }
+
     Manifest m;
-    m.source = to_utf8(root);
+    m.source = primary.label;
     m.edition_id = d.edition_id;
     m.edition_label = d.edition_label;
     m.match = std::string(to_string(d.match));
     m.community_patch = d.community_patch;
     m.languages = d.languages;
+    m.english_texts = r.english_texts;
+    m.text_source = r.text_source;
 
     std::error_code ec;
     if (!options.dry_run) {
@@ -283,9 +403,9 @@ ImportResult import_data(const ImportOptions& options, const EditionTable& table
         }
     }
     std::size_t done = 0;
-    for (const SourceFile& f : d.files) {
+    for (const Planned& f : plan) {
         const fs::path dest = r.data_dir / f.name;
-        const std::string sha = f.sha256.empty() ? hash_file(f.path) : f.sha256;
+        const std::string& sha = f.sha256;
         ++r.files;
         r.bytes_total += f.size;
         if (file_is(dest, f.size, sha)) {
@@ -312,7 +432,7 @@ ImportResult import_data(const ImportOptions& options, const EditionTable& table
         }
         m.files.push_back({f.name, f.size, sha, f.known});
         if (options.progress) {
-            options.progress("copy", ++done, d.files.size());
+            options.progress("copy", ++done, plan.size());
         }
     }
 

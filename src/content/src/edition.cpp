@@ -5,6 +5,8 @@
 #include <format>
 #include <fstream>
 #include <map>
+#include <optional>
+#include <set>
 #include <unordered_map>
 
 #include "openmoo2/content/error.hpp"
@@ -16,7 +18,8 @@ namespace openmoo2::content {
 namespace {
 
 struct ProfileRow {
-    std::string_view id, label, language;
+    std::string_view id, label, language, english_texts;
+    bool pre_131;
 };
 struct FileRow {
     std::string_view name;
@@ -35,6 +38,9 @@ constexpr std::array<std::pair<std::string_view, std::string_view>, 5> kLanguage
     {"HSSTRNGS.LBX", "es"},
 }};
 
+constexpr std::array<std::string_view, 6> kEnglishTextFiles{"HESTRNGS.LBX", "HELP.LBX",    "IFONTS.LBX",
+                                                            "WARNING.LBX",  "INSTALL.LBX", "FILEDATA.LBX"};
+
 constexpr double kCloseFraction = 0.9;
 
 }  // namespace
@@ -43,7 +49,8 @@ const EditionTable& builtin_edition_table() {
     static const EditionTable table = [] {
         EditionTable t;
         for (const ProfileRow& p : kProfileRows) {
-            t.profiles.push_back({std::string(p.id), std::string(p.label), std::string(p.language)});
+            t.profiles.push_back({std::string(p.id), std::string(p.label), std::string(p.language),
+                                  std::string(p.english_texts), p.pre_131});
         }
         for (const FileRow& f : kFileRows) {
             t.files.push_back({std::string(f.name), f.size, std::string(f.sha256), f.mask});
@@ -51,6 +58,24 @@ const EditionTable& builtin_edition_table() {
         return t;
     }();
     return table;
+}
+
+std::span<const std::string_view> english_text_files() noexcept {
+    return kEnglishTextFiles;
+}
+
+bool is_english_131_text(const EditionTable& table, std::string_view name, std::string_view sha256) {
+    for (const KnownFile& f : table.files) {
+        if (f.name != name || f.sha256 != sha256) {
+            continue;
+        }
+        for (std::size_t p = 0; p < table.profiles.size() && p < 32; ++p) {
+            if (((f.mask >> p) & 1U) != 0 && table.profiles[p].english_texts == "1.31") {
+                return true;
+            }
+        }
+    }
+    return false;
 }
 
 std::string_view to_string(Match match) noexcept {
@@ -87,6 +112,51 @@ std::string hash_file(const std::filesystem::path& path) {
     }
     return to_hex(h.finish());
 }
+
+namespace {
+
+std::optional<std::size_t> profile_index(const EditionTable& table, std::string_view id) {
+    for (std::size_t i = 0; i < table.profiles.size(); ++i) {
+        if (table.profiles[i].id == id) {
+            return i;
+        }
+    }
+    return std::nullopt;
+}
+
+// Older data (issue #39): which of its files differ from the official 1.31 data, and which files an English 1.31 game
+// has that it lacks. The hashes of files whose size matches no known variant are empty and count as different.
+void report_against_131(const EditionTable& table, Detection& d,
+                        const std::unordered_map<std::string, std::uint32_t>& name_mask) {
+    const auto ref = profile_index(table, kReferenceProfile);
+    const auto english = profile_index(table, kEnglishInstallProfile);
+    if (!ref || !english) {
+        return;  // a test table without those profiles
+    }
+    std::set<std::string> have;
+    for (const SourceFile& f : d.files) {
+        have.insert(f.name);
+        bool equal = false;
+        bool in_reference = false;
+        for (const KnownFile& k : table.files) {
+            if (k.name == f.name && ((k.mask >> *ref) & 1U) != 0) {
+                in_reference = true;
+                equal = equal || k.sha256 == f.sha256;
+            }
+        }
+        if (in_reference && !equal) {
+            d.differs_from_131.push_back(f.name);
+        }
+    }
+    for (const auto& [name, mask] : name_mask) {
+        if (((mask >> *english) & 1U) != 0 && !have.contains(name)) {
+            d.missing_for_131.push_back(name);
+        }
+    }
+    std::ranges::sort(d.missing_for_131);
+}
+
+}  // namespace
 
 Detection detect(const std::filesystem::path& data_root, const EditionTable& table, const ProgressFn& progress) {
     OPENMOO2_LOG_SCOPE("content::detect", "root={}", to_utf8(data_root));
@@ -207,7 +277,13 @@ Detection detect(const std::filesystem::path& data_root, const EditionTable& tab
             d.edition_id = table.profiles[best.profile].id;
             d.edition_label = table.profiles[best.profile].label;
             d.language_hint = table.profiles[best.profile].language_hint;
+            d.english_texts = table.profiles[best.profile].english_texts;
+            d.pre_131 = table.profiles[best.profile].pre_131;
         }
+    }
+
+    if (d.pre_131) {
+        report_against_131(table, d, name_mask);
     }
 
     for (const auto& [table_name, lang] : kLanguageTables) {

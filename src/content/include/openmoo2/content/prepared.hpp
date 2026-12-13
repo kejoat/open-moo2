@@ -1,0 +1,47 @@
+#pragma once
+// A source made ready for identification and copying (issue #32): a folder is used as it is; a disc image (ISO,
+// BIN/CUE, IMG/CCD) has its *.LBX files extracted into a scratch folder, which is removed again when the object goes
+// away. The image is only read. The scratch folder needs about as much space as the LBX files (the retail CD: ~330
+// MB); it lives in $OPENMOO2_SCRATCH_DIR or the system temp folder unless the caller names one.
+#include <filesystem>
+#include <functional>
+#include <string>
+#include <string_view>
+
+#include "openmoo2/content/edition.hpp"
+
+namespace openmoo2::content {
+
+struct PrepareOptions {
+    std::filesystem::path scratch_dir{};  // base folder for the extraction; default_scratch_dir() if empty
+    // Only extract files whose upper-case name satisfies this (all LBX files if empty); folders are never filtered.
+    std::function<bool(std::string_view)> keep{};
+    ProgressFn progress{};  // stage "extract"
+};
+
+class PreparedSource {
+public:
+    PreparedSource() = default;
+    PreparedSource(const PreparedSource&) = delete;
+    PreparedSource& operator=(const PreparedSource&) = delete;
+    PreparedSource(PreparedSource&& other) noexcept;
+    PreparedSource& operator=(PreparedSource&& other) noexcept;
+    ~PreparedSource();
+
+    std::filesystem::path root{};  // the folder that directly holds the *.LBX files
+    std::string label{};           // what to show: the folder, or "<image> (disc image, volume 'ID')"
+    bool from_disc_image = false;
+
+private:
+    friend PreparedSource prepare_source(const std::filesystem::path&, const PrepareOptions&);
+    std::filesystem::path staging_{};  // removed by the destructor
+};
+
+// $OPENMOO2_SCRATCH_DIR, else the system temp folder.
+[[nodiscard]] std::filesystem::path default_scratch_dir();
+
+// Throws ImportError: source-not-found, no-game-data, disc-image-unsupported (MDF/MDS and other types),
+// disc-image-invalid (damaged or not an ISO 9660 disc), io-error.
+[[nodiscard]] PreparedSource prepare_source(const std::filesystem::path& given, const PrepareOptions& options = {});
+
+}  // namespace openmoo2::content

@@ -81,6 +81,11 @@ design change, suggested remake default) and 21 RE hypotheses from their documen
 generator switches, Lua data model and install requirements: [`docs/re/community-tools.md`](../docs/re/community-tools.md)
 (the community's EXE size rule, 1.2 = 2,598,945 bytes, suggests our short 1.2 EXE is a truncated copy; *hypothesis*).
 
+**Importer profile for 1.2 (#39, 2026-12-13, *verified* by `openmoo2-tool import detect`):** the `v1.2` archive
+extracts to 352 `.LBX` files (English only: no `H?STRNGS.LBX`, no `INSTALL.LBX`); the importer knows them as
+`installed-1.2-en`. Against the 1.31 CD data 284 of them differ and 21 files of an English 1.31 game are missing
+(1.30 CD: 54 differ, none missing; 1.1 CD content: 32 differ, 8 missing). See `docs/tools/import.md`.
+
 ## File formats
 
 - **LBX** (spec: [`docs/re/formats/lbx.md`](../docs/re/formats/lbx.md), tool `tools/lbx.py`). *Verified 2026-12-13

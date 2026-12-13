@@ -37,6 +37,14 @@ Both ship `Manual.PDF` in the game folder and the DOSBox configs `dosboxMOO2.con
   `<SteamPath>\steamapps\libraryfolders.vdf`; per library `steamapps\appmanifest_410980.acf` (`installdir` =
   `Master of Orion 2`, `buildid`); game folder `<library>\steamapps\common\Master of Orion 2`.
 
+- **Linux and macOS (#33, static knowledge, not run on a real Linux/Mac install):** GOG installs live in a Wine prefix
+  (`drive_c/GOG Games/<game>` or `drive_c/Program Files (x86)/GOG Galaxy/Games/<game>`), managed by **Heroic**
+  (`~/.config/heroic/gog_store/installed.json` with `appName` and `install_path`; Flatpak config under
+  `~/.var/app/com.heroicgameslauncher.hgl`) or **Lutris** (`~/.config/lutris/games/*.yml` with `exe`, `prefix`, and for
+  GOG library games `service_id`; Flatpak under `~/.var/app/net.lutris.Lutris`). macOS: Steam under
+  `~/Library/Application Support/Steam`, Heroic under `~/Library/Application Support/heroic` (hypothesis), CrossOver
+  and Whisky bottles. Details and the list of searched folders: [`../tools/import.md`](../tools/import.md).
+
 ## Consequences for the importer
 
 - Identify the version by the hashes of the data files, not by the store: both stores give the same data set (1.31

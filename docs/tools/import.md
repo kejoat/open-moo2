@@ -8,8 +8,8 @@ No game data is shipped; the tool only reads your installation. General rules of
 `--help` of each command prints exactly this one usage line (`--source` can be repeated):
 
 ```
-usage: openmoo2-tool [--json] import detect [--source <folder>]...
-usage: openmoo2-tool [--json] import run [--source <folder>]... [--data-dir <folder>] [--dry-run] [--allow-unknown]
+usage: openmoo2-tool [--json] import detect [--source <folder|image>]... [--scratch-dir <folder>]
+usage: openmoo2-tool [--json] import run [--source <folder|image>]... [--data-dir <folder>] [--scratch-dir <folder>] [--dry-run] [--allow-unknown]
 usage: openmoo2-tool [--json] import verify [--data-dir <folder>]
 ```
 
@@ -30,10 +30,42 @@ copies and `import-manifest.json`. The data folder must not contain the source o
 
 | Source | How |
 |---|---|
-| GOG | Windows registry `HKLM\SOFTWARE\WOW6432Node\GOG.com\Games\1207661633`, value `path` |
-| Steam | Windows: `HKCU\Software\Valve\Steam` `SteamPath` (also the machine-wide key); Linux: `~/.steam/steam`, `~/.local/share/Steam`, the Flatpak Steam folder. In each: `steamapps/libraryfolders.vdf` (all libraries, new and old format) and `steamapps/appmanifest_410980.acf` (`installdir`) |
+| GOG, Windows | registry `HKLM\SOFTWARE\WOW6432Node\GOG.com\Games\1207661633`, value `path` |
+| GOG, Linux and macOS (#33) | **Heroic**: `gog_store/installed.json` (entry with `appName` 1207661633, `install_path`) in `$XDG_CONFIG_HOME/heroic` (default `~/.config/heroic`), the Flatpak config `~/.var/app/com.heroicgameslauncher.hgl/config/heroic`, on macOS `~/Library/Application Support/heroic`. **Lutris**: game configs `*.yml` in `~/.config/lutris/games` (and the Flatpak `~/.var/app/net.lutris.Lutris/config/lutris/games`) whose slug or name is Master of Orion II or whose `service_id` is 1207661633; the folder of `exe`, `main_file`, `working_dir` or `prefix` or up to three levels above it that holds the LBX files. **Wine prefixes**: `$WINEPREFIX`, `~/.wine`, and the sub folders (two levels) of `~/Games`, `~/.local/share/wineprefixes`, Bottles, and on macOS CrossOver and Whisky bottles; in each `drive_c/GOG Games/*` and `drive_c/Program Files (x86)/GOG Galaxy/Games/*` (only folders named like Master of Orion II or with `goggame-1207661633.info`; Master of Orion 1 is skipped). **Unpack folders**: `~/GOG Games/*`, `~/Games/*`, `~/Games/Heroic/*` (same name test) |
+| Steam | Windows: `HKCU\Software\Valve\Steam` `SteamPath` (also the machine-wide key); Linux: `~/.steam/steam`, `$XDG_DATA_HOME/Steam` (`~/.local/share/Steam`), the Flatpak Steam folder; macOS: `~/Library/Application Support/Steam`. In each: `steamapps/libraryfolders.vdf` (all libraries, new and old format) and `steamapps/appmanifest_410980.acf` (`installdir`) |
 | a folder | `--source`: the retail CD content copied to a folder, an installed retail game, an install with the 1.50 patch. The data folder is searched up to 3 levels below the given one (e.g. `MPS/ORION2`) |
-| disc image | ISO, BIN/CUE, IMG, CCD, MDF: **not supported yet**, the error says to copy the disc's files into a folder (follow-up issue) |
+| a disc image (#32) | `--source` with `.iso`, `.cue` or `.bin` (raw MODE1/2352 or MODE2/2352, with or without cue sheet), `.img` or `.ccd` (CloneCD). ISO 9660 only (no Joliet or Rock Ridge; the game disc's plain names hold everything), first data track, audio tracks are ignored. The `*.LBX` files are extracted to a scratch folder first (`--scratch-dir`, else `$OPENMOO2_SCRATCH_DIR`, else the temp folder; about 330 MB for the retail CD) and removed when the command ends. MDF/MDS, NRG, CHD and the like: error `disc-image-unsupported`, convert to ISO or BIN/CUE |
+
+The Linux and macOS locations are only read (never written); the paths are tested with synthetic folder trees
+(`tests/content/sources_test.cpp`); the macOS ones follow the usual Electron/CrossOver/Whisky conventions and have not
+been checked on a Mac (ADR 0010: macOS is only built in CI).
+
+## Several sources and the English 1.31 texts (#34)
+
+A French or German box CD of version 1.31 still carries the **1.30** English texts; the official English 1.31 texts
+exist on English installs and in the GOG and Steam data. `import run` therefore takes several `--source` (or, without
+`--source`, all installs it finds): **the first is the main source**, all files come from it. Only if some of the six
+English text files that exist under one name only (`HESTRNGS`, `HELP`, `IFONTS`, `WARNING`, `INSTALL`, `FILEDATA`,
+all `.LBX`) are not the official 1.31 ones, the other sources are searched for them; a file is taken **only if its
+SHA-256 is that of an official 1.31 English text file in the edition table** (profiles whose `english_texts` is 1.31).
+Never replaced: `DIPLOMSF/G/S` and `EVENTMSF/G/S`, because those names also carry the French, German and Spanish texts
+of the box (an English install holds the English texts under them), and `README.TXT` (not an LBX, never imported).
+
+The result says what the data holds: `english_texts` (`1.31`, or the older level `1.30`/`1.1`/`1.2`/`unknown`),
+`english_texts_note` (a sentence), `text_files_replaced`, `text_source`; the manifest records `english_texts` and
+`text_source`. Without an English 1.31 source the CD's files are imported and the note says that the English texts are
+the 1.30 ones and how to get the exact ones. An unusable extra source is a note (`notes`), not an error. Order matters:
+give the English install first if you want it to be the main source.
+
+## Older data (1.1, 1.2, 1.30) (#39)
+
+All official versions are recognised (ADR 0001). Data older than 1.31 (`cd-1.1`, `cd-1.30`, `installed-1.2-en`) is
+**imported, with a warning**: `detect` shows `pre_1_31: yes`, `differs_from_1_31` (files whose hash differs from the
+official 1.31 CD data) and `missing_for_1_31` (files an English 1.31 game has that the source lacks); `run` repeats it
+in `notes` (with the first differing names). The remake's Classic mode is built for 1.31 data, so such an import is a
+fallback until the player has a newer source; nothing is blocked (it is the player's own data).
+Measured on the owner's copies (2026-12-13): 1.2 (352 LBX, English only, no multilingual string tables): 284 files
+differ, 21 missing; 1.30 CD: 54 differ, none missing; 1.1 CD content: 32 differ, 8 missing.
 
 ## Editions
 
@@ -50,9 +82,10 @@ generated by `scripts/gen_edition_table.py` from the owner's copies). The editio
 
 | Edition id | What |
 |---|---|
-| `cd-1.1` | retail CD content 1.1 |
-| `cd-1.30` | retail CD content 1.30 (all text sets) |
-| `cd-1.31` | retail CD content 1.31 (all text sets) |
+| `cd-1.1` | retail CD content 1.1 (older than 1.31) |
+| `installed-1.2-en` | English 1.2 install (352 LBX; older than 1.31) |
+| `cd-1.30` | retail CD content 1.30 (all text sets; older than 1.31) |
+| `cd-1.31` | retail CD content 1.31 (all text sets, English texts still 1.30) |
 | `installed-1.31-en` | English 1.31 install, also with the community 1.50 patch (same LBX data) |
 | `digital-1.40b-en` | GOG and Steam, English (1.31 data with seven 1.40b-era LBX revisions) |
 | `digital-1.31-de` | GOG and Steam, German (official 1.31) |
@@ -82,11 +115,11 @@ Success: `{"ok": true, "data": {...}}`, all values strings. Failure: `{"ok": fal
 `detect`: `sources` (count) and per source `N` (from 1): `source.N.kind` (`gog`, `steam`, `folder`), `.path`, `.origin`,
 `.data_root`, `.edition` (id or `unknown`), `.edition_label`, `.match`, `.languages` (comma separated),
 `.language_hint`, `.community_patch`, `.files`, `.known_files`, `.bytes`, `.closest` (best edition with counts),
-`.importable` (`yes`/`no`); `.error` instead when an automatically found source cannot be read.
+`.importable` (`yes`/`no`), `.edition_english_texts`, `.pre_1_31` (`yes`/`no`), and for older data `.differs_from_1_31` and `.missing_for_1_31` (counts); `.error` instead when an automatically found source cannot be read.
 
-`run`: `source`, `source_kind`, the edition fields as above (no prefix), `data_dir`, `dry_run`, `copied` (with
+`run`: `source` (folder, or the image with its volume name), `source_kind` (`folder`, `disc-image`, `gog`, `steam`), the edition fields as above (no prefix; the edition's English text level is `edition_english_texts`), `data_dir`, `dry_run`, `copied` (with
 `--dry-run`: would be copied), `skipped` (already correct), `removed` (files of an earlier import the source no longer
-has), `bytes_copied`, `manifest` (path, empty for a dry run). Without `--source` the discovered installations are tried
+has), `bytes_copied`, `manifest` (path, empty for a dry run), `english_texts`, `english_texts_note`, `text_files_replaced`, `text_source`, `notes` (` | ` separated). Without `--source` the discovered installations are tried
 in order (GOG, Steam) until one imports.
 
 `verify`: `data_dir`, `edition`, `edition_label`, `languages`, `files`, `ok`, `missing`, `different`. Fails with
@@ -101,16 +134,16 @@ It is written one file per line; `verify` reads that layout.
 
 ### Error codes
 
-`source-not-found`, `disc-image-unsupported`, `no-game-data`, `no-source-found` (exit 3), `unknown-edition`,
+`source-not-found`, `disc-image-unsupported` (MDF/MDS and other types), `disc-image-invalid` (damaged image, not ISO 9660, raw sector without sync), `no-game-data`, `no-source-found` (exit 3), `unknown-edition`,
 `io-error`, `verify-failed`, `target-inside-source`, `no-manifest` (exit 3), `bad-manifest`, `usage` (exit 2).
 
 ## How it is built
 
 Library: `src/content` (layer `content`, [ADR 0005](../decisions/0005-architecture-and-determinism.md); it needs only
-`core`): `source.hpp` (discovery, VDF/ACF parsers), `edition.hpp` (table, `detect`), `importer.hpp` (`import_data`,
+`core`): `source.hpp` (discovery incl. Heroic/Lutris/Wine, VDF/ACF parsers), `prepared.hpp` (disc image extraction to a scratch folder), `edition.hpp` (table, `detect`), `importer.hpp` (`import_data`,
 `verify_data`, manifest), `paths.hpp` (data folder). Command line: `src/cli/src/import_commands.cpp`. Each file is hashed
 while it is copied and read back from the target afterwards; copies are written to `NAME.LBX.part` and renamed, so an
 interrupted run leaves only `.part` files. Tests: `tests/content/importer_test.cpp` (synthetic folders and a fake edition
-table). With `MOO2_IMPORT_SOURCES` set (entries `folder|edition-id|languages` separated by `;`, optional
+table); the disc readers live in `src/formats` (`disc.hpp`: ISO 9660, cue sheets, raw sectors; errors are values, bounded reads; tests `tests/formats/disc_test.cpp` build synthetic images, libFuzzer target `fuzz_disc` with seeds from `tests/fuzz/make_disc_seeds.py`); disc, text and location tests: `tests/content/sources_test.cpp`. With `MOO2_IMPORT_SOURCES` set (entries `folder|edition-id|languages` separated by `;`, optional
 `MOO2_IMPORT_WORK` for the scratch folder) the test also imports your real folders and checks edition, language,
 verified copy and idempotence.

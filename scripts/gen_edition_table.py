@@ -2,7 +2,8 @@
 
 Only names and hashes go into the repo (CLAUDE.md rule 1). The sources are the owner's own copies and are read only:
     py -3 -I scripts/gen_edition_table.py --out src/content/src/edition_table.inc \
-        cd-1.1=<dir> cd-1.30=<dir> cd-1.31=<dir> installed-1.31-en=<dir> digital-1.40b-en=<dir> digital-1.31-de=<dir>
+        cd-1.1=<dir> cd-1.30=<dir> cd-1.31=<dir> installed-1.31-en=<dir> digital-1.40b-en=<dir> digital-1.31-de=<dir> \\
+        installed-1.2-en=<dir>
 The profile ids and their labels are fixed here; the order defines the bit of each profile in the mask.
 """
 import argparse
@@ -13,14 +14,17 @@ from pathlib import Path
 
 log = logging.getLogger("gen_edition_table")
 
-# id, label, language the box or store sets by default (a hint only: the text set is chosen by the executable).
+# id, label, language the box or store sets by default (a hint only: the text set is chosen by the executable),
+# patch level of the English text files (the 1.31 CD still carries the 1.30 English string tables, issue #34), and
+# whether the data is older than the official 1.31 (issue #39). New profiles go to the end: the order is the bit.
 PROFILES = [
-    ("cd-1.1", "Retail CD content 1.1", "en"),
-    ("cd-1.30", "Retail CD content 1.30 (German box, all text sets)", "de"),
-    ("cd-1.31", "Retail CD content 1.31 (French box, all text sets)", "fr"),
-    ("installed-1.31-en", "English 1.31 install (also with the community 1.50 patch)", "en"),
-    ("digital-1.40b-en", "GOG/Steam digital, English (1.31 data with 1.40b-era revisions)", "en"),
-    ("digital-1.31-de", "GOG/Steam digital, German (official 1.31)", "de"),
+    ("cd-1.1", "Retail CD content 1.1", "en", "1.1", True),
+    ("cd-1.30", "Retail CD content 1.30 (German box, all text sets)", "de", "1.30", True),
+    ("cd-1.31", "Retail CD content 1.31 (French box, all text sets)", "fr", "1.30", False),
+    ("installed-1.31-en", "English 1.31 install (also with the community 1.50 patch)", "en", "1.31", False),
+    ("digital-1.40b-en", "GOG/Steam digital, English (1.31 data with 1.40b-era revisions)", "en", "1.31", False),
+    ("digital-1.31-de", "GOG/Steam digital, German (official 1.31)", "de", "1.30", False),
+    ("installed-1.2-en", "English 1.2 install (single-language, before the multilingual 1.3x data)", "en", "1.2", True),
 ]
 
 
@@ -44,7 +48,7 @@ def main() -> int:
         log.error("unknown profile ids %s; known: %s", sorted(unknown), [p[0] for p in PROFILES])
         return 2
     table: dict[tuple[str, int, str], int] = {}
-    for bit, (pid, _, _) in enumerate(PROFILES):
+    for bit, (pid, *_) in enumerate(PROFILES):
         if pid not in given:
             log.error("no source folder given for profile %s", pid)
             return 2
@@ -59,10 +63,11 @@ def main() -> int:
         "// (no game data). {name, size, sha256, mask of the profiles in which the file occurs (bit = profile index)}.",
         "// Profiles:",
     ]
-    lines += [f"//   bit {i}: {pid}: {label}" for i, (pid, label, _) in enumerate(PROFILES)]
+    lines += [f"//   bit {i}: {pid}: {label}" for i, (pid, label, *_) in enumerate(PROFILES)]
     lines.append("// Included inside a namespace of edition.cpp.")
     lines.append("constexpr ProfileRow kProfileRows[] = {")
-    lines += [f'    {{"{pid}", "{label}", "{lang}"}},' for pid, label, lang in PROFILES]
+    lines += [f'    {{"{pid}", "{label}", "{lang}", "{texts}", {"true" if pre else "false"}}},'
+              for pid, label, lang, texts, pre in PROFILES]
     lines += ["};", "constexpr FileRow kFileRows[] = {"]
     for (name, size, digest), mask in sorted(table.items()):
         lines.append(f'    {{"{name}", {size}u, "{digest}", 0x{mask:x}u}},')

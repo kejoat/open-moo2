@@ -45,3 +45,17 @@ or differ only in text variants. Only the executables differ.
 Rule values are not imported at all: the remake ships its own published rule tables (Classic = official 1.31
 values), so every player gets the same game whatever the installer. The import covers graphics, sounds, music and
 texts from the player's data files only.
+
+## Amendment (issue #34, #39, 2026-12-13): several sources, English 1.31 texts, older data
+
+- **Disc images** (ISO, BIN/CUE, IMG/CCD) and installed folders are read directly (#32); the import may use several
+  sources at once.
+- **English texts:** a box CD of 1.31 carries the 1.30 English string tables. The importer takes all files from the
+  *main* source (the first) and replaces only the six English-only text files (`HESTRNGS`, `HELP`, `IFONTS`,
+  `WARNING`, `INSTALL`, `FILEDATA`) by files of another source whose SHA-256 is an official 1.31 English text file
+  (English install, GOG, Steam). The six files that share their name with the French, German and Spanish texts
+  (`DIPLOMSF/G/S`, `EVENTMSF/G/S`) are never replaced, so a box language is never overwritten. Without an English
+  1.31 source the CD's files are imported and the result says so (`english_texts` = `1.30`). Classic mode needs the
+  exact 1.31 texts; whether the remake then refuses, warns or falls back is decided with the Classic mode work.
+- **Older data** (1.1, 1.2, 1.30) is recognised and imported with a warning that lists how far it is from 1.31 (files
+  that differ, files missing against an English 1.31 game); it is never refused, since it is the player's own copy.

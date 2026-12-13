@@ -1,0 +1,181 @@
+#include "openmoo2/content/prepared.hpp"
+
+#include <algorithm>
+#include <atomic>
+#include <format>
+#include <fstream>
+#include <random>
+#include <span>
+
+#include "openmoo2/content/error.hpp"
+#include "openmoo2/content/paths.hpp"
+#include "openmoo2/content/source.hpp"
+#include "openmoo2/core/log.hpp"
+#include "openmoo2/formats/disc.hpp"
+
+namespace openmoo2::content {
+namespace fs = std::filesystem;
+namespace f = openmoo2::formats;
+namespace {
+
+[[noreturn]] void raise(const f::DiscError& e) {
+    const char* code = e.code == f::DiscErrorCode::unsupported_format ? "disc-image-unsupported"
+                       : e.code == f::DiscErrorCode::io               ? "io-error"
+                                                                      : "disc-image-invalid";
+    throw ImportError(code, std::format("{} [{}]", e.message, f::to_string(e.code)));
+}
+
+// A name inside the image that is safe to create below the scratch folder.
+bool safe_component(std::string_view c) {
+    if (c.empty() || c == "." || c == "..") {
+        return false;
+    }
+    for (const char ch : c) {
+        const auto u = static_cast<unsigned char>(ch);
+        if (u < 0x20 || u >= 0x7F || std::string_view("\\/:*?\"<>|").find(ch) != std::string_view::npos) {
+            return false;
+        }
+    }
+    return true;
+}
+
+std::string unique_suffix() {
+    static std::atomic<unsigned> counter{0};
+    std::random_device rd;
+    return std::format("{:08x}{:x}", rd(), counter.fetch_add(1));
+}
+
+}  // namespace
+
+PreparedSource::PreparedSource(PreparedSource&& other) noexcept
+    : root(std::move(other.root)),
+      label(std::move(other.label)),
+      from_disc_image(other.from_disc_image),
+      staging_(std::move(other.staging_)) {
+    other.staging_.clear();
+}
+
+PreparedSource& PreparedSource::operator=(PreparedSource&& other) noexcept {
+    if (this != &other) {
+        if (!staging_.empty()) {
+            std::error_code ec;
+            fs::remove_all(staging_, ec);
+        }
+        root = std::move(other.root);
+        label = std::move(other.label);
+        from_disc_image = other.from_disc_image;
+        staging_ = std::move(other.staging_);
+        other.staging_.clear();
+    }
+    return *this;
+}
+
+PreparedSource::~PreparedSource() {
+    if (!staging_.empty()) {
+        std::error_code ec;
+        fs::remove_all(staging_, ec);
+        if (ec) {
+            OPENMOO2_LOG_WARN("content", "cannot remove the scratch folder '{}': {}", to_utf8(staging_), ec.message());
+        }
+    }
+}
+
+fs::path default_scratch_dir() {
+    if (const std::string over = environment_variable("OPENMOO2_SCRATCH_DIR"); !over.empty()) {
+        return fs::path(over);
+    }
+    std::error_code ec;
+    return fs::temp_directory_path(ec);
+}
+
+PreparedSource prepare_source(const fs::path& given, const PrepareOptions& options) {
+    OPENMOO2_LOG_SCOPE("content::prepare_source", "given={}", to_utf8(given));
+    PreparedSource out;
+    std::error_code ec;
+    if (!(fs::is_regular_file(given, ec) && is_disc_image_path(given))) {
+        out.root = find_data_root(given);
+        out.label = to_utf8(out.root);
+        return out;
+    }
+
+    auto image = f::open_disc_image(given);
+    if (!image) {
+        raise(image.error());
+    }
+    auto iso = f::Iso9660::open(*image);
+    if (!iso) {
+        raise(iso.error());
+    }
+    auto files = iso->list_files();
+    if (!files) {
+        raise(files.error());
+    }
+    std::vector<const f::IsoFile*> wanted;
+    for (const f::IsoFile& file : *files) {
+        const std::size_t slash = file.path.rfind('/');
+        const std::string name = to_upper_ascii(slash == std::string::npos ? file.path : file.path.substr(slash + 1));
+        if (name.ends_with(".LBX") && (!options.keep || options.keep(name))) {
+            wanted.push_back(&file);
+        }
+    }
+    if (wanted.empty()) {
+        throw ImportError("no-game-data", std::format("no *.LBX game data files on the disc image '{}' (volume '{}', "
+                                                      "{} files)",
+                                                      to_utf8(given), iso->volume_id(), files->size()));
+    }
+
+    const fs::path base = options.scratch_dir.empty() ? default_scratch_dir() : options.scratch_dir;
+    const fs::path staging = base / ("openmoo2-disc-" + unique_suffix());
+    fs::create_directories(staging, ec);
+    if (ec) {
+        throw ImportError("io-error",
+                          std::format("cannot create the scratch folder '{}': {}", to_utf8(staging), ec.message()));
+    }
+    out.staging_ = staging;  // from here on the destructor cleans up, also when an error is thrown
+    OPENMOO2_LOG_INFO("content", "extracting {} LBX files of '{}' to '{}'", wanted.size(), to_utf8(given),
+                      to_utf8(staging));
+
+    constexpr std::size_t kChunk = 1U << 20;
+    std::vector<std::uint8_t> buffer(kChunk);
+    std::size_t done = 0;
+    for (const f::IsoFile* file : wanted) {
+        fs::path target = staging;
+        std::string rest = file->path;
+        while (!rest.empty()) {
+            const std::size_t slash = rest.find('/');
+            const std::string part = rest.substr(0, slash);
+            if (!safe_component(part)) {
+                throw ImportError("disc-image-invalid",
+                                  std::format("'{}': the name '{}' of a file on the disc is not a safe file name",
+                                              to_utf8(given), file->path));
+            }
+            target /= part;
+            rest = slash == std::string::npos ? std::string{} : rest.substr(slash + 1);
+        }
+        fs::create_directories(target.parent_path(), ec);
+        std::ofstream dest(target, std::ios::binary | std::ios::trunc);
+        if (!dest) {
+            throw ImportError("io-error", std::format("cannot create '{}'", to_utf8(target)));
+        }
+        for (std::uint64_t at = 0; at < file->size; at += kChunk) {
+            const auto take = static_cast<std::size_t>(std::min<std::uint64_t>(kChunk, file->size - at));
+            if (auto err = iso->read_file(*file, at, std::span<std::uint8_t>(buffer.data(), take))) {
+                raise(*err);
+            }
+            dest.write(reinterpret_cast<const char*>(buffer.data()), static_cast<std::streamsize>(take));
+        }
+        dest.flush();
+        if (!dest) {
+            throw ImportError("io-error", std::format("write error in '{}' (disk full?)", to_utf8(target)));
+        }
+        if (options.progress) {
+            options.progress("extract", ++done, wanted.size());
+        }
+    }
+    out.root = find_data_root(staging);
+    out.label = std::format("{} (disc image, volume '{}')", to_utf8(given), iso->volume_id());
+    out.from_disc_image = true;
+    return out;
+}
+
+}  // namespace openmoo2::content
