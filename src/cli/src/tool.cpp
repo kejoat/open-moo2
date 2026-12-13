@@ -11,6 +11,7 @@
 #include "openmoo2/cli/lbx_commands.hpp"
 #include "openmoo2/cli/save_commands.hpp"
 #include "openmoo2/cli/text_commands.hpp"
+#include "openmoo2/cli/video_commands.hpp"
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/core/version.hpp"
 
@@ -141,6 +142,7 @@ Tool::Tool() {
     register_lbx_commands(*this);
     register_gfx_commands(*this);
     register_text_commands(*this);
+    register_video_commands(*this);
     register_import_commands(*this);
     register_save_commands(*this);
 }
