@@ -195,10 +195,19 @@ TEST_CASE("lbx: random mutations never crash and accepted input round-trips", "[
         const int edits = 1 + static_cast<int>(rng() % 4);
         for (int k = 0; k < edits; ++k) {
             switch (rng() % 4) {
-                case 0: data[rng() % data.size()] = static_cast<std::uint8_t>(rng()); break;
-                case 1: data.resize(rng() % (data.size() + 1)); break;
-                case 2: data[rng() % std::min<std::size_t>(data.size(), 40)] ^= static_cast<std::uint8_t>(1u << (rng() % 8)); break;
-                default: data.push_back(static_cast<std::uint8_t>(rng())); break;
+                case 0:
+                    data[rng() % data.size()] = static_cast<std::uint8_t>(rng());
+                    break;
+                case 1:
+                    data.resize(rng() % (data.size() + 1));
+                    break;
+                case 2:
+                    data[rng() % std::min<std::size_t>(data.size(), 40)] ^=
+                        static_cast<std::uint8_t>(1u << (rng() % 8));
+                    break;
+                default:
+                    data.push_back(static_cast<std::uint8_t>(rng()));
+                    break;
             }
             if (data.empty()) {
                 data.push_back(0);

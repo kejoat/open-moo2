@@ -24,8 +24,12 @@ std::uint32_t read_le(Span data, std::size_t offset, std::size_t width) noexcept
     }
     return v;
 }
-std::uint16_t u16_at(Span d, std::size_t o) noexcept { return static_cast<std::uint16_t>(read_le(d, o, 2)); }
-std::uint32_t u32_at(Span d, std::size_t o) noexcept { return read_le(d, o, 4); }
+std::uint16_t u16_at(Span d, std::size_t o) noexcept {
+    return static_cast<std::uint16_t>(read_le(d, o, 2));
+}
+std::uint32_t u32_at(Span d, std::size_t o) noexcept {
+    return read_le(d, o, 4);
+}
 
 void put_le(Bytes& out, std::uint64_t v, std::size_t width) {
     for (std::size_t i = 0; i < width; ++i) {
@@ -46,54 +50,86 @@ bool starts_with(Span data, std::string_view tag, std::size_t at = 0) noexcept {
                       [](char c, std::uint8_t b) { return static_cast<std::uint8_t>(c) == b; });
 }
 
-bool is_smacker(Span data) noexcept { return starts_with(data, "SMK2") || starts_with(data, "SMK4"); }
+bool is_smacker(Span data) noexcept {
+    return starts_with(data, "SMK2") || starts_with(data, "SMK4");
+}
 
-bool printable_or_nul(std::uint8_t c) noexcept { return c == 0 || (c >= 32 && c < 127); }
+bool printable_or_nul(std::uint8_t c) noexcept {
+    return c == 0 || (c >= 32 && c < 127);
+}
 
 }  // namespace
 
 std::string_view to_string(LbxErrorCode code) noexcept {
     switch (code) {
-        case LbxErrorCode::too_short: return "too-short";
-        case LbxErrorCode::bad_magic: return "bad-magic";
-        case LbxErrorCode::video: return "video";
-        case LbxErrorCode::truncated_video: return "truncated-video";
-        case LbxErrorCode::table_truncated: return "table-truncated";
-        case LbxErrorCode::first_offset_in_table: return "first-offset-in-table";
-        case LbxErrorCode::offsets_out_of_order: return "offsets-out-of-order";
-        case LbxErrorCode::offset_beyond_file: return "offset-beyond-file";
-        case LbxErrorCode::too_large: return "too-large";
-        case LbxErrorCode::io: return "io";
+        case LbxErrorCode::too_short:
+            return "too-short";
+        case LbxErrorCode::bad_magic:
+            return "bad-magic";
+        case LbxErrorCode::video:
+            return "video";
+        case LbxErrorCode::truncated_video:
+            return "truncated-video";
+        case LbxErrorCode::table_truncated:
+            return "table-truncated";
+        case LbxErrorCode::first_offset_in_table:
+            return "first-offset-in-table";
+        case LbxErrorCode::offsets_out_of_order:
+            return "offsets-out-of-order";
+        case LbxErrorCode::offset_beyond_file:
+            return "offset-beyond-file";
+        case LbxErrorCode::too_large:
+            return "too-large";
+        case LbxErrorCode::io:
+            return "io";
     }
     return "unknown";
 }
 
 std::string_view to_string(EntryType type) noexcept {
     switch (type) {
-        case EntryType::empty: return "empty";
-        case EntryType::wav: return "wav";
-        case EntryType::xmidi: return "xmidi";
-        case EntryType::midi: return "midi";
-        case EntryType::eleblst2: return "eleblst2";
-        case EntryType::voc: return "voc";
-        case EntryType::image: return "image";
-        case EntryType::image_anim: return "image-anim";
-        case EntryType::text_table: return "text-table";
-        case EntryType::record_table: return "record-table";
-        case EntryType::palette: return "palette?";
-        case EntryType::font_glyphs: return "font-glyphs?";
-        case EntryType::text: return "text";
-        case EntryType::other: return "other";
+        case EntryType::empty:
+            return "empty";
+        case EntryType::wav:
+            return "wav";
+        case EntryType::xmidi:
+            return "xmidi";
+        case EntryType::midi:
+            return "midi";
+        case EntryType::eleblst2:
+            return "eleblst2";
+        case EntryType::voc:
+            return "voc";
+        case EntryType::image:
+            return "image";
+        case EntryType::image_anim:
+            return "image-anim";
+        case EntryType::text_table:
+            return "text-table";
+        case EntryType::record_table:
+            return "record-table";
+        case EntryType::palette:
+            return "palette?";
+        case EntryType::font_glyphs:
+            return "font-glyphs?";
+        case EntryType::text:
+            return "text";
+        case EntryType::other:
+            return "other";
     }
     return "other";
 }
 
 std::string_view file_extension(EntryType type) noexcept {
     switch (type) {
-        case EntryType::wav: return "wav";
-        case EntryType::xmidi: return "xmi";
-        case EntryType::midi: return "mid";
-        default: return "bin";
+        case EntryType::wav:
+            return "wav";
+        case EntryType::xmidi:
+            return "xmi";
+        case EntryType::midi:
+            return "mid";
+        default:
+            return "bin";
     }
 }
 
@@ -229,25 +265,24 @@ Expected<LbxFile, LbxError> parse_lbx_file(Span data, std::string_view name) {
     }
     const std::uint64_t table_end = kLbxHeaderSize + 4 * (static_cast<std::uint64_t>(count) + 1);
     if (table_end > size) {
-        return Unexpected{make_error(LbxErrorCode::table_truncated, name, kLbxHeaderSize,
-                                     std::format("offset table of {} entries ends at {}, file has {} bytes", count,
-                                                 table_end, size))};
+        return Unexpected{make_error(
+            LbxErrorCode::table_truncated, name, kLbxHeaderSize,
+            std::format("offset table of {} entries ends at {}, file has {} bytes", count, table_end, size))};
     }
     std::vector<std::uint32_t> offsets(count + 1);
     for (std::size_t i = 0; i <= count; ++i) {
         offsets[i] = u32_at(data, kLbxHeaderSize + 4 * i);
     }
     if (offsets[0] < table_end) {
-        return Unexpected{make_error(LbxErrorCode::first_offset_in_table, name, kLbxHeaderSize,
-                                     std::format("first offset {} lies inside the offset table (ends at {})",
-                                                 offsets[0], table_end))};
+        return Unexpected{make_error(
+            LbxErrorCode::first_offset_in_table, name, kLbxHeaderSize,
+            std::format("first offset {} lies inside the offset table (ends at {})", offsets[0], table_end))};
     }
     for (std::size_t i = 0; i < count; ++i) {
         if (offsets[i + 1] < offsets[i]) {
-            return Unexpected{make_error(
-                LbxErrorCode::offsets_out_of_order, name, kLbxHeaderSize + 4 * (i + 1),
-                std::format("offset table entry {} is {}, less than the previous {}", i + 1, offsets[i + 1],
-                            offsets[i]))};
+            return Unexpected{make_error(LbxErrorCode::offsets_out_of_order, name, kLbxHeaderSize + 4 * (i + 1),
+                                         std::format("offset table entry {} is {}, less than the previous {}", i + 1,
+                                                     offsets[i + 1], offsets[i]))};
         }
     }
     if (offsets[count] > size) {
@@ -277,9 +312,9 @@ Expected<LbxArchive, LbxError> parse_lbx_archive(Span data, std::string_view nam
         return Unexpected{file.error()};
     }
     if (file->kind == LbxFileKind::video) {
-        return Unexpected{make_error(LbxErrorCode::video, name, 0,
-                                     std::format("starts with {}: a Smacker video, not an archive",
-                                                 file->video.signature))};
+        return Unexpected{
+            make_error(LbxErrorCode::video, name, 0,
+                       std::format("starts with {}: a Smacker video, not an archive", file->video.signature))};
     }
     return std::move(file->archive);
 }

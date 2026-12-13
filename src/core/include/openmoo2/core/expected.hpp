@@ -22,17 +22,30 @@ Unexpected(E) -> Unexpected<E>;
 template <class T, class E>
 class [[nodiscard]] Expected {
 public:
-    Expected(T value) : v_(std::in_place_index<0>, std::move(value)) {}                       // NOLINT(google-explicit-constructor)
-    Expected(Unexpected<E> e) : v_(std::in_place_index<1>, std::move(e.error)) {}               // NOLINT(google-explicit-constructor)
+    Expected(T value) : v_(std::in_place_index<0>, std::move(value)) {}  // NOLINT(google-explicit-constructor)
+    Expected(Unexpected<E> e)
+        : v_(std::in_place_index<1>, std::move(e.error)) {}  // NOLINT(google-explicit-constructor)
 
     [[nodiscard]] bool has_value() const noexcept { return v_.index() == 0; }
     explicit operator bool() const noexcept { return has_value(); }
 
     // Accessing the wrong alternative is a bug in the caller: terminate instead of undefined behaviour.
-    [[nodiscard]] T& value() & { check(true); return *std::get_if<0>(&v_); }
-    [[nodiscard]] const T& value() const& { check(true); return *std::get_if<0>(&v_); }
-    [[nodiscard]] T&& value() && { check(true); return std::move(*std::get_if<0>(&v_)); }
-    [[nodiscard]] const E& error() const& { check(false); return *std::get_if<1>(&v_); }
+    [[nodiscard]] T& value() & {
+        check(true);
+        return *std::get_if<0>(&v_);
+    }
+    [[nodiscard]] const T& value() const& {
+        check(true);
+        return *std::get_if<0>(&v_);
+    }
+    [[nodiscard]] T&& value() && {
+        check(true);
+        return std::move(*std::get_if<0>(&v_));
+    }
+    [[nodiscard]] const E& error() const& {
+        check(false);
+        return *std::get_if<1>(&v_);
+    }
     [[nodiscard]] T& operator*() & { return value(); }
     [[nodiscard]] const T& operator*() const& { return value(); }
     [[nodiscard]] T&& operator*() && { return std::move(*this).value(); }

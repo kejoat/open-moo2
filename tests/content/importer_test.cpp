@@ -1,6 +1,8 @@
 // Tests of source discovery, edition recognition and the importer (issue #30). All fixtures are synthetic: fake
 // folders with dummy files and a test-only edition table with fake hashes. The data-gated test at the end runs only
 // when MOO2_IMPORT_SOURCES lists real game folders.
+#include "openmoo2/content/importer.hpp"
+
 #include <array>
 #include <catch2/catch_test_macros.hpp>
 #include <cstdlib>
@@ -12,7 +14,6 @@
 #include "openmoo2/cli/tool.hpp"
 #include "openmoo2/content/edition.hpp"
 #include "openmoo2/content/error.hpp"
-#include "openmoo2/content/importer.hpp"
 #include "openmoo2/content/paths.hpp"
 #include "openmoo2/content/source.hpp"
 #include "openmoo2/core/sha256.hpp"
@@ -106,7 +107,8 @@ TEST_CASE("steam: libraryfolders.vdf, new and old format", "[content][import]") 
     CHECK(c::to_utf8(libs[0]) == "C:\\Program Files (x86)\\Steam");
     CHECK(c::to_utf8(libs[1]) == "D:\\SteamLibrary");
 
-    const std::string old_format = "\"LibraryFolders\"\n{\n\t\"TimeNextStatsReport\"\t\"1\"\n\t\"1\"\t\"E:\\\\Games\"\n}\n";
+    const std::string old_format =
+        "\"LibraryFolders\"\n{\n\t\"TimeNextStatsReport\"\t\"1\"\n\t\"1\"\t\"E:\\\\Games\"\n}\n";
     const auto old_libs = c::parse_library_folders(old_format);
     REQUIRE(old_libs.size() == 1);
     CHECK(c::to_utf8(old_libs[0]) == "E:\\Games");
@@ -461,8 +463,8 @@ TEST_CASE("tool: import detect, run and verify", "[cli][import]") {
     CHECK(refused.out.find("\"code\": \"unknown-edition\"") != std::string::npos);
     CHECK_FALSE(fs::exists(root / "data"));
 
-    const Run dry = run_tool({"--json", "import", "run", "--source", src, "--data-dir", data, "--allow-unknown",
-                              "--dry-run"});
+    const Run dry =
+        run_tool({"--json", "import", "run", "--source", src, "--data-dir", data, "--allow-unknown", "--dry-run"});
     CHECK(dry.code == 0);
     CHECK(dry.out.find("\"dry_run\": \"yes\"") != std::string::npos);
     CHECK_FALSE(fs::exists(root / "data"));
@@ -491,7 +493,8 @@ TEST_CASE("import: real game folders (data-gated)", "[content][import][realdata]
         SKIP("MOO2_IMPORT_SOURCES is not set");
     }
     const std::string work_env = c::environment_variable("MOO2_IMPORT_WORK");
-    const fs::path work = openmoo2::test::unique_root("moo2-import", work_env.empty() ? fs::path{} : fs::path(work_env));
+    const fs::path work =
+        openmoo2::test::unique_root("moo2-import", work_env.empty() ? fs::path{} : fs::path(work_env));
     fs::remove_all(work);
 
     std::stringstream entries{list};

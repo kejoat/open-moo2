@@ -111,9 +111,9 @@ void add_detection(Fields& f, const std::string& prefix, const c::Detection& d, 
     f.emplace_back(prefix + "bytes", std::to_string(d.total_bytes));
     if (!d.scores.empty()) {
         const c::ProfileScore& s = d.scores.front();
-        f.emplace_back(prefix + "closest", std::format("{}: {} match, {} differ, {} missing, {} extra",
-                                                       table.profiles[s.profile].id, s.matching, s.different,
-                                                       s.missing, s.extra));
+        f.emplace_back(prefix + "closest",
+                       std::format("{}: {} match, {} differ, {} missing, {} extra", table.profiles[s.profile].id,
+                                   s.matching, s.different, s.missing, s.extra));
     }
     f.emplace_back(prefix + "importable", d.importable() ? "yes" : "no");
 }
@@ -207,8 +207,8 @@ CommandResult run_command(const CommandContext& ctx) {
                 return {.data = std::move(f)};
             } catch (const c::ImportError& e) {
                 // Automatic discovery: try the next installation when this one is not usable.
-                const bool unusable = e.code() == "unknown-edition" || e.code() == "no-game-data" ||
-                                      e.code() == "source-not-found";
+                const bool unusable =
+                    e.code() == "unknown-edition" || e.code() == "no-game-data" || e.code() == "source-not-found";
                 if (!o.sources.empty() || !unusable) {
                     throw;
                 }

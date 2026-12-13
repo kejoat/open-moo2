@@ -114,14 +114,13 @@ Detection detect(const std::filesystem::path& data_root, const EditionTable& tab
         }
         const auto size = static_cast<std::uint64_t>(entry.file_size(e2));
         if (e2) {
-            throw ImportError("io-error", std::format("cannot get the size of '{}': {}", to_utf8(entry.path()),
-                                                      e2.message()));
+            throw ImportError("io-error",
+                              std::format("cannot get the size of '{}': {}", to_utf8(entry.path()), e2.message()));
         }
         const auto [pos, inserted] = by_name.try_emplace(name, SourceFile{name, entry.path(), size, "", false});
         if (!inserted) {
-            throw ImportError("no-game-data",
-                              std::format("two files differ only in letter case: '{}' and '{}'",
-                                          to_utf8(pos->second.path), to_utf8(entry.path())));
+            throw ImportError("no-game-data", std::format("two files differ only in letter case: '{}' and '{}'",
+                                                          to_utf8(pos->second.path), to_utf8(entry.path())));
         }
         d.total_bytes += size;
     }
@@ -142,8 +141,8 @@ Detection detect(const std::filesystem::path& data_root, const EditionTable& tab
     for (auto& [name, file] : by_name) {
         std::uint32_t mask = 0;
         if (const auto rows = rows_by_name.find(name); rows != rows_by_name.end()) {
-            const bool size_known = std::ranges::any_of(
-                rows->second, [&](std::size_t r) { return table.files[r].size == file.size; });
+            const bool size_known =
+                std::ranges::any_of(rows->second, [&](std::size_t r) { return table.files[r].size == file.size; });
             if (size_known) {  // hash only files whose size can match: cheap rejection of modded files
                 file.sha256 = hash_file(file.path);
                 for (const std::size_t r : rows->second) {

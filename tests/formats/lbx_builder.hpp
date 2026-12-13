@@ -14,7 +14,9 @@ inline void put(formats::Bytes& b, std::uint64_t v, int width) {
     }
 }
 
-inline formats::Bytes bytes_of(std::string_view s) { return {s.begin(), s.end()}; }
+inline formats::Bytes bytes_of(std::string_view s) {
+    return {s.begin(), s.end()};
+}
 
 // Archive with `entries`, header region padded to `data_start` bytes with `pad_byte` (default as in the real files:
 // 2048), plus `tail` after the last entry.
@@ -38,7 +40,8 @@ inline formats::Bytes make_lbx(const std::vector<formats::Bytes>& entries, std::
     return b;
 }
 
-// Image entry in the layout of the survey: w, h, 0, frames, ?, flags, offsets[frames + 1], one byte of pixels per frame.
+// Image entry in the layout of the survey: w, h, 0, frames, ?, flags, offsets[frames + 1], one byte of pixels per
+// frame.
 inline formats::Bytes make_image_entry(std::uint16_t w, std::uint16_t h, std::uint16_t frames) {
     formats::Bytes e;
     put(e, w, 2);

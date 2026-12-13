@@ -26,8 +26,8 @@ Run run(std::initializer_list<std::string_view> args) {
 
 fs::path write_file(const fs::path& path, const formats::Bytes& bytes) {
     fs::create_directories(path.parent_path());
-    std::ofstream(path, std::ios::binary).write(reinterpret_cast<const char*>(bytes.data()),
-                                                static_cast<std::streamsize>(bytes.size()));
+    std::ofstream(path, std::ios::binary)
+        .write(reinterpret_cast<const char*>(bytes.data()), static_cast<std::streamsize>(bytes.size()));
     return path;
 }
 
@@ -62,11 +62,12 @@ TEST_CASE("tool lbx: list and info of an archive", "[cli][lbx]") {
 
     const Run json = run({"--json", "lbx", "list", path});
     CHECK(json.code == 0);
-    CHECK(json.out ==
-          "{\"ok\": true, \"data\": {\"file\": \"T.LBX\", \"kind\": \"archive\", \"size_bytes\": 90, \"entry_count\": 3, "
-          "\"data_start\": 64, \"entries\": [{\"index\": 0, \"offset\": 64, \"size\": 10, \"type\": \"text\"}, "
-          "{\"index\": 1, \"offset\": 74, \"size\": 0, \"type\": \"empty\"}, "
-          "{\"index\": 2, \"offset\": 74, \"size\": 16, \"type\": \"wav\"}]}}\n");
+    CHECK(
+        json.out ==
+        "{\"ok\": true, \"data\": {\"file\": \"T.LBX\", \"kind\": \"archive\", \"size_bytes\": 90, \"entry_count\": 3, "
+        "\"data_start\": 64, \"entries\": [{\"index\": 0, \"offset\": 64, \"size\": 10, \"type\": \"text\"}, "
+        "{\"index\": 1, \"offset\": 74, \"size\": 0, \"type\": \"empty\"}, "
+        "{\"index\": 2, \"offset\": 74, \"size\": 16, \"type\": \"wav\"}]}}\n");
 
     const Run info = run({"lbx", "info", path, "--json"});
     CHECK(info.code == 0);
@@ -93,8 +94,7 @@ TEST_CASE("tool lbx: a video is reported, not an error", "[cli][lbx]") {
     CHECK_FALSE(fs::exists(dir / "o"));
 }
 
-TEST_CASE("tool lbx: extract writes the entries, never changes the input, --dry-run writes nothing",
-          "[cli][lbx]") {
+TEST_CASE("tool lbx: extract writes the entries, never changes the input, --dry-run writes nothing", "[cli][lbx]") {
     const fs::path dir = test::unique_root("lbx-tool-extract");
     const formats::Bytes original = test::make_lbx(entries(), 0x33, 64);
     const std::string path = write_file(dir / "T.LBX", original).generic_string();

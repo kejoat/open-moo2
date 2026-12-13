@@ -67,10 +67,10 @@ struct ProfileScore {
 
 struct Detection {
     std::filesystem::path data_root{};
-    std::vector<SourceFile> files{};      // all *.LBX files of the folder, sorted by name
-    std::vector<ProfileScore> scores{};   // all profiles, best first
+    std::vector<SourceFile> files{};     // all *.LBX files of the folder, sorted by name
+    std::vector<ProfileScore> scores{};  // all profiles, best first
     Match match = Match::unknown;
-    std::string edition_id{};             // best profile ("" if unknown)
+    std::string edition_id{};  // best profile ("" if unknown)
     std::string edition_label{};
     std::string language_hint{};
     std::vector<std::string> languages{};  // text sets present, e.g. {"en", "de"}

@@ -85,9 +85,13 @@ Expected<LbxFile, CommandResult> load(const std::string& path) {
     return std::move(file).value();
 }
 
-const char* kind_name(LbxFileKind k) { return k == LbxFileKind::video ? "video" : "archive"; }
+const char* kind_name(LbxFileKind k) {
+    return k == LbxFileKind::video ? "video" : "archive";
+}
 
-std::string json_bool(bool b) { return b ? "true" : "false"; }
+std::string json_bool(bool b) {
+    return b ? "true" : "false";
+}
 
 std::string json_video(const LbxFile& f) {
     return std::format("{{\"signature\": {}, \"width\": {}, \"height\": {}, \"frames\": {}}}",
@@ -229,7 +233,8 @@ CommandResult run_extract(const CommandContext& ctx) {
             std::error_code ec;
             if (fs::exists(it.path, ec)) {
                 return failure("output-exists", std::format("{} already exists; use --force to overwrite or choose "
-                                                            "another --out folder", it.path.generic_string()));
+                                                            "another --out folder",
+                                                            it.path.generic_string()));
             }
         }
     }
@@ -242,12 +247,13 @@ CommandResult run_extract(const CommandContext& ctx) {
         for (std::size_t i = 0; i < items.size(); ++i) {
             std::ofstream out(items[i].path, std::ios::binary | std::ios::trunc);
             const auto& bytes = a.entries[i];
-            out.write(reinterpret_cast<const char*>(bytes.data()),  // NOLINT(cppcoreguidelines-pro-type-reinterpret-cast)
-                      static_cast<std::streamsize>(bytes.size()));
+            out.write(
+                reinterpret_cast<const char*>(bytes.data()),  // NOLINT(cppcoreguidelines-pro-type-reinterpret-cast)
+                static_cast<std::streamsize>(bytes.size()));
             out.close();
             if (!out) {
-                return failure("io", std::format("cannot write {} ({} bytes)", items[i].path.generic_string(),
-                                                 items[i].size));
+                return failure(
+                    "io", std::format("cannot write {} ({} bytes)", items[i].path.generic_string(), items[i].size));
             }
             OPENMOO2_LOG_DEBUG("cli", "wrote {} ({} bytes)", items[i].path.generic_string(), items[i].size);
         }
@@ -267,10 +273,11 @@ CommandResult run_extract(const CommandContext& ctx) {
               {"dry_run", json_bool(args.dry_run)},
               {"entries", std::to_string(items.size())},
               {"bytes", std::to_string(total)}};
-    r.json_data = std::format("{{\"file\": {}, \"out\": {}, \"dry_run\": {}, \"entries\": {}, \"bytes\": {}, "
-                              "\"files\": [{}]}}",
-                              json_quote(file_name(path)), json_quote(out_dir.generic_string()),
-                              json_bool(args.dry_run), items.size(), total, files_json);
+    r.json_data = std::format(
+        "{{\"file\": {}, \"out\": {}, \"dry_run\": {}, \"entries\": {}, \"bytes\": {}, "
+        "\"files\": [{}]}}",
+        json_quote(file_name(path)), json_quote(out_dir.generic_string()), json_bool(args.dry_run), items.size(), total,
+        files_json);
     return r;
 }
 

@@ -43,14 +43,26 @@ enum class LbxErrorCode : std::uint8_t {
 
 struct LbxError {
     LbxErrorCode code = LbxErrorCode::io;
-    std::string file{};          // name as given by the caller
-    std::uint64_t offset = 0;    // byte offset in the file where the problem was found
-    std::string message{};       // complete text: file, offset and the values involved
+    std::string file{};        // name as given by the caller
+    std::uint64_t offset = 0;  // byte offset in the file where the problem was found
+    std::string message{};     // complete text: file, offset and the values involved
 };
 
 // What guess_entry_type() recognises (hypothesis from headers and sizes only, nothing is decoded).
 enum class EntryType : std::uint8_t {
-    empty, wav, xmidi, midi, eleblst2, voc, image, image_anim, text_table, record_table, palette, font_glyphs, text,
+    empty,
+    wav,
+    xmidi,
+    midi,
+    eleblst2,
+    voc,
+    image,
+    image_anim,
+    text_table,
+    record_table,
+    palette,
+    font_glyphs,
+    text,
     other
 };
 // "empty", "wav", "xmidi", "midi", "eleblst2", "voc", "image", "image-anim", "text-table", "record-table",
@@ -62,10 +74,10 @@ enum class EntryType : std::uint8_t {
 
 class LbxArchive {
 public:
-    std::uint16_t version = 0;           // u16 at offset 6 (0 in all known files)
-    Bytes padding{};                     // bytes between the offset table and the first entry
+    std::uint16_t version = 0;  // u16 at offset 6 (0 in all known files)
+    Bytes padding{};            // bytes between the offset table and the first entry
     std::vector<Bytes> entries{};
-    Bytes tail{};                        // bytes after offsets[count] (empty in all known files)
+    Bytes tail{};  // bytes after offsets[count] (empty in all known files)
 
     [[nodiscard]] std::size_t count() const noexcept { return entries.size(); }
     // Offset of the first entry (= end of the padding).

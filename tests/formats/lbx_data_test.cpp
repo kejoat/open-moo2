@@ -1,8 +1,8 @@
 // Data-gated test: runs only when MOO2_LBX_DIR points to a folder with the player's own LBX files (no game data is
 // part of the repository). Parses and round-trips every .LBX there; videos must be identified as such.
 #include <algorithm>
-#include <cctype>
 #include <catch2/catch_test_macros.hpp>
+#include <cctype>
 #include <cstdlib>
 #include <filesystem>
 #include <fstream>

@@ -235,8 +235,8 @@ Manifest read_manifest(const fs::path& data_dir) {
         }
     }
     if (!saw_format) {
-        throw ImportError("bad-manifest", std::format("'{}' is not an OpenMOO2 import manifest (format 1)",
-                                                      to_utf8(path)));
+        throw ImportError("bad-manifest",
+                          std::format("'{}' is not an OpenMOO2 import manifest (format 1)", to_utf8(path)));
     }
     return m;
 }
