@@ -72,11 +72,14 @@ TABLES = [
            ("b25", 25, "<B"), ("flags", 26, "<B"), ("b27", 27, "<B")], (8, 20), {"1.1": (8, -4, 24)}),
     # hull record i starts at 0x801e + 36 i (issue #41; before that the table was based 24 bytes later and its
     # stat block read as the next hull): +0 cost, +2 total space, +6/+8 hit points (equal copies), +24 class defence
-    # modifier, +28..+35 two pointer slots (1.1: 15 byte name inline instead)
+    # modifier, +28..+35 two pointer slots (1.1: 15 byte name inline instead). Column names of issue #48 (own names,
+    # roles read from the routines, see docs/re/rule-tables.md 2.1i): combat_scale, hit_zones, drive_zone,
+    # armor_zone, strat_*, auto_hits
     Table("hulls", 0x801e, 36, 9,
-          [("cost", 0, "<h"), ("space", 2, "<H"), ("w4", 4, "<h"), ("hits_a", 6, "<h"), ("hits_b", 8, "<h")]
-          + [("w%d" % (10 + 2 * k), 10 + 2 * k, "<h") for k in range(7)]
-          + [("defence", 24, "<h"), ("w26", 26, "<H")],
+          [("cost", 0, "<h"), ("space", 2, "<H"), ("combat_scale", 4, "<h"), ("hits_a", 6, "<h"), ("hits_b", 8, "<h"),
+           ("hit_zones", 10, "<h"), ("drive_zone", 12, "<h"), ("armor_zone", 14, "<h"), ("strat_beams", 16, "<h"),
+           ("strat_missiles", 18, "<h"), ("strat_specials", 20, "<h"), ("strat_bombs", 22, "<h"),
+           ("defence", 24, "<h"), ("auto_hits", 26, "<H")],
           (0, 24), {"1.1": (28, 7, 43)}),
     Table("ai_ship_design", 0x92b0, 24, 48, [("c%d" % k, 2 * k, "<h") for k in range(12)], (0, 96)),
     # ship components (issue #27); record order of each table = name order in TECHNAME.LBX (record 0 = "none")
@@ -86,10 +89,10 @@ TABLES = [
           + [("effect_kind", 44, "<B"), ("effect_value", 45, "<B")], (4, 43)),
     Table("armor", 0x7638, 15, 7,
           [("id", 4, "<H"), ("tech", 6, "<H"), ("tier", 8, "<B"), ("rating", 9, "<B"), ("hits_pct", 10, "<h"),
-           ("cost_pct", 12, "<h"), ("f14", 14, "<B")], (4, 11)),
+           ("cost_pct", 12, "<h"), ("unused14", 14, "<B")], (4, 11)),
     Table("shields", 0x76a1, 59, 6,
           [("id", 4, "<H"), ("tech", 6, "<H")] + [("space%d" % k, 8 + 2 * k, "<h") for k in range(6)]
-          + [("cost%d" % k, 20 + 2 * k, "<h") for k in range(6)] + [("level", 32, "<H"), ("f58", 58, "<B")], (4, 55)),
+          + [("cost%d" % k, 20 + 2 * k, "<h") for k in range(6)] + [("level", 32, "<H"), ("unused58", 58, "<B")], (4, 55)),
     Table("weapon_mods", 0x7d13, 15, 15,
           [("id", 0, "<B"), ("group", 1, "<B"), ("pct_a", 2, "<h"), ("pct_b", 4, "<h"), ("f6", 6, "<B")], (0, 15)),
     Table("computers", 0x7dec, 22, 6,
@@ -98,7 +101,7 @@ TABLES = [
     Table("engines", 0x7e70, 46, 7,
           [("id", 4, "<H"), ("tech", 6, "<H")] + [("speed_full%d" % k, 32 + k, "<B") for k in range(6)]
           + [("speed_empty%d" % k, 38 + k, "<B") for k in range(6)] + [("parsecs", 44, "<B")], (4, 42)),
-    Table("ground_units", 0x7fb2, 12, 4, [("id", 4, "<H"), ("cost", 6, "<H"), ("f8", 8, "<H"), ("f10", 10, "<H")], (4, 8)),
+    Table("ground_units", 0x7fb2, 12, 4, [("id", 4, "<H"), ("cost", 6, "<H"), ("unused8", 8, "<H"), ("unused10", 10, "<H")], (4, 8)),
     Table("fuel_cells", 0x7fe2, 10, 6, [("id", 4, "<H"), ("tech", 6, "<H"), ("range", 8, "<H")], (4, 6)),
 ]
 
@@ -135,6 +138,27 @@ CONSTS = [
           "per random-event type 0..28: 1 = good event (the only kind that occurs at the Tutor setting); live check = file"),
     Const("ai_race_roll", "data", bytes([3, 4, 4, 4, 4, 4, 4, 4, 5, 5, 1, 2, 2, 2, 2, 2, 2, 2, 3, 3, 1, 1, 0, 2, 2, 2, 2, 2, 2, 2]), 0, 140, "<B",
           "14 rows x 10 by race index (13 stock races + custom): the AI player byte +0x27 is the entry picked by a roll of 0..9 minus the difficulty"),
+    Const("antaran_fleet", "data", bytes([2, 5, 12, 30, 75, 0, 0, 0, 0]), 0, 27, "<B",
+          "Antaran fleet tables, 3 x 9 u8 by ship size slot 0..8 (small..titan used): ship cost in resource points, "
+          "maximum offensive ships, maximum defensive ships (issue #48; 1.1 had 6 instead of 4 as the first offensive maximum)"),
+    Const("temper_relation", "data", struct.pack("<8h", -50, -20, -20, 0, 20, 30, -70, 0), 0, 8, "<h",
+          "AI personality value (player byte +0x27) -> relation bias added in the AI diplomacy attitude sums (issue #48)"),
+    Const("temper_threat", "data", struct.pack("<10h", 40, 30, 20, 5, 0, -10, 50, 0, 0, 0), 0, 10, "<h",
+          "by AI personality value: threat bias (issue #48)"),
+    Const("temper_threat_cap", "data", struct.pack("<10h", 1, 2, 3, 3, 4, 5, 2, 0, 0, 0), 0, 10, "<h",
+          "by AI personality value: maximum number of tracked threats (issue #48)"),
+    Const("temper_sneak_bias", "data", struct.pack("<10h", -10, -50, -30, -20, 0, 20, 0, 0, 0, 0), 0, 10, "<h",
+          "by AI personality value: sneak attack bias (issue #48)"),
+    Const("temper_demand_bias", "data", struct.pack("<10h", 10, 50, 30, 0, -50, -20, -40, 0, 0, 0), 0, 10, "<h",
+          "by AI personality value: demand bias (issue #48)"),
+    Const("temper_expand_pct", "data", struct.pack("<10h", 80, 100, 80, 70, 90, 30, 90, 0, 0, 0), 0, 10, "<h",
+          "by AI personality value: chance percent for the expansion decision (issue #48)"),
+    Const("temper_losing_pct", "data", struct.pack("<10h", 60, 100, 70, 50, 30, 0, 100, 0, 0, 0), 0, 10, "<h",
+          "by AI personality value: chance percent for the losing-ground decision (issue #48)"),
+    Const("temper_peace_turns", "data", struct.pack("<10h", 5, 10, 20, 5, 50, 40, 5, 0, 0, 0), 0, 10, "<h",
+          "by AI personality value: how long a peace treaty is honoured, in turns (issue #48)"),
+    Const("temper_break_peace_pct", "data", struct.pack("<8h", 7, 10, 1, 1, 0, 0, 5, 0), 0, 8, "<h",
+          "by AI personality value: chance percent per check to break a peace treaty (issue #48)"),
     Const("galaxy_gen_weights", "data", bytes([64, 5, 3, 2, 3, 2, 9, 4, 3, 0, 5, 0]), 0, 12, "<B",
           "12 weights of the galaxy generator (equal to the community list of generator weights)"),
 ]
