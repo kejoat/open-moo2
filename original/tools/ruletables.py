@@ -40,6 +40,8 @@ BUILDS = {
     "1.31en": ("original/install/1.31-en/ORION2.EXE", "original/install/1.31-en"),
     "1.31de": ("original/editions/digital-a-de-installed/Orion2.exe", "original/editions/digital-a-de-installed"),
     "1.40b23": ("original/editions/digital-a-installed/Orion2.exe", "original/editions/digital-a-installed"),
+    # community 1.50/1.51 add-on (build_patch150.py): its EXE next to the untouched 1.31 LBX files (docs/re/patch-150.md)
+    "1.50": ("original/install/1.50-en/ORION150.EXE", "original/install/1.50-en"),
 }
 CHAIN = [("1.1", "1.30"), ("1.30", "1.31fr"), ("1.31fr", "1.31en"), ("1.31fr", "1.31de"), ("1.31fr", "1.40b23")]
 REF = "1.31fr"  # all table offsets below are data object offsets in this build
