@@ -266,3 +266,37 @@ host in multiplayer or make them deterministic.
 - Steam and GOG = 1.40b23 EXE, no 1.31 patch needed; 1.50 needs the complete game folder and a writable `sound.lbx`.
 - Gaps: install-detection internals, generator algorithms and counts are not published on the loaded pages; read
   `manual/MANUAL_150.html` and `doc/150/parameters.html` next, then verify by experiment in 1.31.
+
+## 5. Third-party LBX and savegame tools (research 2026-12-13, refs #17)
+
+Read as references for [`formats/lbx.md`](formats/lbx.md) and [`formats/save.md`](formats/save.md). Everything they
+claim is a hypothesis. Sources were read on GitHub and on the editor's site; nothing was cloned into the repo, built,
+run or downloaded as a binary. Rule: **reading as a reference is fine; copying or translating code never; running only
+after owner approval** (CLAUDE.md rule 4). "fmoo2-tool" and an LBX graphics viewer named in the task were not found
+under the author MarcoKull (only the two LBX repos below exist) and nowhere else by GitHub search.
+
+| Tool | URL | Author | Licence | Language | What it does | Last activity |
+|---|---|---|---|---|---|---|
+| liblbx | https://github.com/MarcoKull/liblbx | Marco Kull | GPL-3.0 | C++ | read/write LBX containers; format notes (PDF/TeX) incl. "unknown" areas | 2018-12 |
+| lbx-tool | https://github.com/MarcoKull/lbx-tool | Marco Kull | GPL-3.0 | C++ (Qt GUI + CLI) | list, extract, add, replace, delete entries; edit the two unknown areas | 2019-01 |
+| LbxExtractor | https://github.com/LouisIngenthron/LbxExtractor | Louis Ingenthron | GPL-3.0 | C# (.NET) | extracts entries of MOO2 LBX archives | 2022-12 |
+| lbxplode | https://github.com/nickshanks/lbxplode | Tyler Montbriand (2003), fork by nickshanks | none stated | C | dumps entries, names WAV entries by type | 2025-08 |
+| MoO2 savegame script | https://github.com/TomFinley-scratch/MoO2 | Thomas Finley (GitHub user TomFinley-scratch) | none stated (all rights reserved by default) | Python 2 | reads/edits planets, stars, players of `SAVEn.GAM`; notes file with offsets | 2015-01 |
+| MoO2 savegame editor | https://www.sohryuasuka.de/editor.html | Dennis [Merediana] Preuss | unknown, closed-source binaries | Windows (Win32) | edits star systems, colonies, ships, diplomacy; versions 0.01 (1999) to 0.68 (2026-01) | 2026-01 |
+
+Findings: the four LBX tools handle only the container (same layout as ours; the notes in liblbx confirm 2048-byte data
+start and unknown padding for MOO2); none decodes images, palettes, fonts or text. Save layout: only the Python script
+and its notes give offsets (see `formats/save.md`); the editor page documents nothing. The editor's version list hints
+that the 1.50.25 line changed the save format.
+
+How we may use them:
+
+- Reference only: facts (layouts, offsets) are re-derived and verified by our own code and tests; prose is our own.
+- GPL-3 sources (liblbx, lbx-tool, LbxExtractor): our implementation stays independent, no code, comments, names or
+  structure copied. Unlicensed sources (lbxplode, the save script, the editor): no licence means no right to copy;
+  facts only.
+- Running anything (including the editor binaries) needs the owner's approval first; saves are never uploaded.
+
+Credit line we would use (docs, not in code): "Container notes cross-checked against liblbx by Marco Kull; savegame
+offsets first described by Thomas Finley's MoO2 scripts and Dennis Preuss' savegame editor; all re-verified by our own
+tools."

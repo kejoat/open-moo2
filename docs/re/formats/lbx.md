@@ -119,3 +119,49 @@ type=count).
 - Tool: `original/tools/lbx.py` (`list`, `survey`, `roundtrip`, `extract`), tests in `original/tools/tests/`.
 - Generic technique for `dos-game-re`: prove a container parser by rewriting it with recomputed offsets and
   byte-comparing over the whole data set; hidden header padding must be stored.
+
+## Entry contents according to third-party tools (research 2026-12-13, refs #17)
+
+Everything in this section is a **third-party claim, hypothesis**; nothing was run or verified. Sources and licences:
+[`community-tools.md`](../community-tools.md) section 5.
+
+**Result of the source search (important):** none of the public tools we could find decodes the *inside* of an
+entry. The three LBX repositories of the author MarcoKull (`liblbx`, `lbx-tool`; the "fmoo2-tool" and the "LBX
+graphics viewer" named in the task do **not** exist under that account, which has only these two LBX repos and an
+unrelated IoT project) only read and write the container and treat every entry as an opaque byte blob. The same holds
+for the other two LBX extractors found by searching GitHub (`LbxExtractor`, `lbxplode`). The savegame-editor page of
+sohryuasuka.de offers closed-source binaries only and documents nothing. So for the points below the third-party
+sources give **no claim at all**; they are listed so nobody searches for them again.
+
+| Topic | What the sources say | Our own state (header survey above) | Verification plan |
+|---|---|---|---|
+| Image/animation header fields | nothing (entries are blobs) | header guess: w, h, 0, frames, ?, flags, `f+1` offsets | decode with own code; hypotheses H-I1..3 below |
+| Pixel coding, RLE, transparency, frame deltas | nothing | not analysed | find the draw routine in the EXE (Ghidra) or analyse a small known image: pixel-compare own decoder output with a DOSBox screenshot of the same image |
+| Palettes (location, format, selection) | nothing | flag 0x1000 only a guess (embedded palette) | check whether the byte count between the offset table and the first frame fits `n * 3` (VGA 6-bit RGB triples would be hypothesis); find palette-load calls in the EXE; compare with the screen palette read through the DOSBox API |
+| Fonts | nothing | 13 blocks of 12544 bytes per font file (guess) | decode with own code, render a string, compare with a screenshot |
+| Text and record tables | nothing | `u16 count, u16 size, count*size` bytes fits exactly (strong) | find the text loader in the EXE (Ghidra), then compare table strings with the in-game texts |
+| Other entry types | liblbx describes only the container; says some `.LBX` files in the games are not containers | we found exactly this: 11 `SMK2` videos | already verified for MOO2 |
+| Per-file contents | nothing | per-file table above | stays a header-based guess until decoded |
+
+**Container claims that match our survey** (third-party claim, cross-checked by us on 770 archives, so effectively
+verified by our own tool): count u16, signature 0xFEAD as u32 (the liblbx notes call it 65197), u16 unknown (always 0
+in MOO2, other Simtex games reportedly use other values, suggested "version" but unproven), `n+1` u32 offsets, last
+offset = file size, data start at 2048 in MOO2 and the bytes between the offset table and the data have no meaning.
+liblbx adds that for the *other* Simtex games (Master of Magic, Master of Orion 1, 1830) the data start is usually
+`32n + 512` and the padding may carry information; that is outside MOO2 and not used by us.
+liblbx's reference tool treats the padding as one opaque area that can be extracted and re-inserted, the same
+conclusion as ours (keep it for byte-identical output).
+
+**Hypotheses to test with our own decoder (own proposals, not third-party):**
+
+- H-I1 The 12-byte image header (w, h, 0, f, ?, flags) is followed by `f+1` offsets; each frame starts at its offset
+  (we can check the monotonic offsets for all 6537 image entries: already consistent).
+- H-I2 A frame is run-length coded with transparent runs (most sprites have a transparent background). Test:
+  decode three small sprites by trial against their on-screen look.
+- H-I3 Later frames of an animation may store only differences to the previous frame. Test: compare decoded frame 1
+  with frame 0 for a `TANM` file.
+- H-I4 The palette is not in every image: a screen palette is installed by the program. Test: capture the VGA palette
+  via DOSBox and render the decoded image with it.
+
+Own decoders must be written independently from the game's own code and our own tests; the GPL-3 sources above must
+not be used as code.
