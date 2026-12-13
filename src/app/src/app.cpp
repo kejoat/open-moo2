@@ -1,17 +1,21 @@
 #include "openmoo2/app/app.hpp"
 
 #include <algorithm>
+#include <atomic>
 #include <chrono>
 #include <cstdio>
+#include <cstdlib>
 #include <filesystem>
 #include <format>
 #include <fstream>
 #include <iostream>
+#include <memory>
 #include <optional>
 #include <thread>
 #include <vector>
 
 #include "openmoo2/content/data_files.hpp"
+#include "openmoo2/content/edition.hpp"
 #include "openmoo2/content/error.hpp"
 #include "openmoo2/content/paths.hpp"
 #include "openmoo2/core/crash.hpp"
@@ -89,14 +93,117 @@ bool write_snapshot(const ui::Surface& surface, const std::string& path) {
     out.write(reinterpret_cast<const char*>(png.data()),  // NOLINT(cppcoreguidelines-pro-type-reinterpret-cast)
               static_cast<std::streamsize>(png.size()));
     if (!out) {
-        OPENMOO2_LOG_ERROR("app", "cannot write the screenshot '{}'", path);
         return false;
     }
     OPENMOO2_LOG_INFO("app", "screenshot written: {} ({}x{})", path, fb.width(), fb.height());
     return true;
 }
 
+// True while the console log shows errors: then a failure is printed by the log line alone (once).
+bool g_console_shows_errors = false;
+
+// An error the user must see exactly once: the log line (console and file) when the console shows errors, else stderr.
+void report_error(const std::string& text) {
+    OPENMOO2_LOG_ERROR("app", "{}", text);
+    if (!g_console_shows_errors) {
+        std::cerr << "openmoo2: " << text << '\n';
+    }
+}
+
+bool env_is_set(const char* name) {
+#if defined(_WIN32)
+    char* value = nullptr;
+    std::size_t size = 0;
+    if (_dupenv_s(&value, &size, name) != 0 || value == nullptr) {
+        return false;
+    }
+    const std::unique_ptr<char, decltype(&std::free)> owner{value, &std::free};
+    return value[0] != '\0';
+#else
+    const char* value = std::getenv(name);  // NOLINT(concurrency-mt-unsafe): read once at start
+    return value != nullptr && value[0] != '\0';
+#endif
+}
+
 }  // namespace
+
+std::vector<std::string> edition_notes(const content::Detection& d) {
+    std::vector<std::string> notes;
+    const std::string closest = d.edition_id.empty() ? "none" : d.edition_id;
+    if (d.match != content::Match::exact && d.match != content::Match::close) {
+        notes.push_back(
+            std::format("the data folder '{}' does not match a known edition ({}, closest: {}); 1.31 saves "
+                        "expect the official 1.31 data, pictures may differ",
+                        log::path_str(d.data_root), content::to_string(d.match), closest));
+        return notes;
+    }
+    if (d.pre_131) {
+        notes.push_back(
+            std::format("the data is edition '{}', older than the official 1.31 that 1.31 saves expect", d.edition_id));
+    } else if (d.edition_id == "digital-1.40b-en") {
+        notes.push_back(
+            "the data is the digital 1.40b-era English edition (1.31 data with later revisions), not the "
+            "official 1.31 that 1.31 saves expect");
+    }
+    if (!d.language_hint.empty() && d.language_hint != "en") {
+        notes.push_back(
+            std::format("the data's default language is '{}', not English; texts and some pictures differ "
+                        "from an English 1.31 game",
+                        d.language_hint));
+    }
+    return notes;
+}
+
+namespace {
+struct EditionCheckCancelled {};
+}  // namespace
+
+void check_data_edition(const std::filesystem::path& dir, const std::atomic<bool>* cancel) {
+    try {
+        const content::ProgressFn progress = [cancel](std::string_view, std::size_t, std::size_t) {
+            if (cancel != nullptr && cancel->load()) {
+                throw EditionCheckCancelled{};
+            }
+        };
+        const content::Detection d = content::detect(dir, content::builtin_edition_table(), progress);
+        OPENMOO2_LOG_INFO("app", "data folder '{}': edition {} ({})", log::path_str(dir),
+                          d.edition_id.empty() ? "unknown" : d.edition_id, content::to_string(d.match));
+        for (const std::string& note : edition_notes(d)) {
+            OPENMOO2_LOG_WARN("app", "{}", note);
+        }
+    } catch (const EditionCheckCancelled&) {
+        OPENMOO2_LOG_DEBUG("app", "edition check of '{}' cancelled", log::path_str(dir));
+    } catch (const content::ImportError& e) {
+        OPENMOO2_LOG_WARN("app", "cannot tell the edition of the data folder '{}': {}", log::path_str(dir), e.what());
+    }
+}
+
+// Hashing the data folder takes seconds, so the check runs beside the program and may be cancelled.
+struct Session::EditionCheck {
+    std::atomic<bool> cancel{false};
+    std::thread worker;
+    explicit EditionCheck(std::filesystem::path dir)
+        : worker([this, d = std::move(dir)] { check_data_edition(d, &cancel); }) {}
+    EditionCheck(const EditionCheck&) = delete;
+    EditionCheck& operator=(const EditionCheck&) = delete;
+    ~EditionCheck() {
+        cancel = true;
+        if (worker.joinable()) {
+            worker.join();
+        }
+    }
+};
+
+void Session::start_edition_check(const std::filesystem::path& dir) {
+    edition_check = std::make_unique<EditionCheck>(dir);
+}
+
+void Session::finish_edition_check(bool wait) {
+    if (edition_check && wait && edition_check->worker.joinable()) {
+        edition_check->worker.join();
+    }
+    edition_check.reset();  // cancels and joins a check still running
+}
 
 Session::Session() = default;
 Session::Session(Session&&) noexcept = default;
@@ -207,12 +314,6 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_galaxy_map(const Options
         return Unexpected<std::string>{block.error().message};
     }
     const std::uint16_t scale = block->whole_galaxy_scale;
-    if ((scale != 10 && scale != 15 && scale != 20 && scale != 30) || block->zoom_cap < 0 || block->zoom_cap > 3) {
-        return Unexpected<std::string>{
-            std::format("{}: galaxy map scale {} / zoom cap {} are not values of the "
-                        "original (10, 15, 20, 30 / 0..3): not a 1.31 save?",
-                        options.load, scale, block->zoom_cap)};
-    }
     std::filesystem::path dir;
     if (!options.data_dir.empty()) {
         dir = content::from_utf8(options.data_dir);
@@ -227,6 +328,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_galaxy_map(const Options
     if (!session.files->error().empty()) {
         return Unexpected<std::string>{session.files->error()};
     }
+    session.start_edition_check(dir);
     session.assets = std::make_unique<ui::Assets>(*session.files);
     sim::GalaxyView view = sim::galaxy_view(*state, state->current_player);
     auto art = ui::load_galaxy_map_art(*session.assets, view);
@@ -253,8 +355,7 @@ int run(const Options& options) {
     } else {
         auto screen = open_galaxy_map(options, session);
         if (!screen) {
-            OPENMOO2_LOG_ERROR("app", "{}", screen.error());
-            std::cerr << "openmoo2: " << screen.error() << '\n';
+            report_error(screen.error());
             return 1;
         }
         stack.push(std::move(*screen));
@@ -338,8 +439,10 @@ int run(const Options& options) {
         }
     }
     OPENMOO2_LOG_INFO("app", "left the main loop after {} frames", frame);
+    // Scripted runs wait for the edition note; an interactive run that ends early does not wait for the hashing.
+    session.finish_edition_check(options.headless || options.frames > 0);
     if (!options.snap.empty() && !write_snapshot(surface, options.snap)) {
-        std::cerr << "openmoo2: cannot write the screenshot '" << options.snap << "'\n";
+        report_error(std::format("cannot write the screenshot '{}'", options.snap));
         return 1;
     }
     return 0;
@@ -363,6 +466,11 @@ int main_entry(std::span<const std::string_view> args) {
     log::Config log_config;
     log_config.levels = o.log_levels;
     log_config.console = true;
+    // Quiet by default: warnings and errors only on the console; the file keeps the ADR 0011 levels. --log or
+    // OPENMOO2_LOG ask for more.
+    if (o.log_levels.empty() && !env_is_set("OPENMOO2_LOG")) {
+        log_config.console_level = log::Level::warn;
+    }
     if (!o.log_file.empty()) {
         log_config.file = o.log_file;
     }
@@ -370,6 +478,7 @@ int main_entry(std::span<const std::string_view> args) {
     if (!log::init(log_config, &error)) {
         std::cerr << "openmoo2: logging: " << error << '\n';
     }
+    g_console_shows_errors = log_config.console_level <= log::Level::error && log::level("app") <= log::Level::error;
     crash::Options crash_options;
     // Headless runs (tests) never write into the working directory.
     crash_options.report_dir = !o.log_file.empty() ? std::filesystem::path{o.log_file}.parent_path() / "crash"
@@ -389,7 +498,9 @@ int main_entry(std::span<const std::string_view> args) {
         code = run(o);
     } catch (const std::exception& e) {
         OPENMOO2_LOG_FATAL("app", "unhandled error: {}", e.what());
-        std::cerr << "openmoo2: " << e.what() << '\n';
+        if (!g_console_shows_errors) {
+            std::cerr << "openmoo2: unhandled error: " << e.what() << '\n';
+        }
         code = 1;
     }
     log::shutdown();

@@ -85,7 +85,9 @@ ParseResult parse_options(std::span<const std::string_view> args) {
 std::string_view usage_text() noexcept {
     return "usage: openmoo2 [options]\n"
            "  --load SAVE.GAM  show the galaxy map of this save (read-only; 1.31 saves)\n"
-           "  --data DIR       imported game data (default: the folder of 'openmoo2-tool import run')\n"
+           "  --data DIR       folder with the game's *.LBX files: an imported data folder (default: the folder of\n"
+           "                   'openmoo2-tool import run') or an installed game folder; 1.31 data fits 1.31 saves,\n"
+           "                   another edition or language only gives a warning\n"
            "  --snap PATH      write the 640x480 screen as PNG when the program ends\n"
            "  --classic        Classic presentation: exactly 640x480, whole-number scaling, no extras\n"
            "  --modern         Modern presentation (the default)\n"
@@ -94,7 +96,8 @@ std::string_view usage_text() noexcept {
            "  --no-vsync       do not wait for the display refresh\n"
            "  --headless       dummy video driver, no sound, software renderer (tests)\n"
            "  --frames N       exit after N frames (smoke tests)\n"
-           "  --log SPEC       log levels, e.g. info,platform=debug (also env OPENMOO2_LOG)\n"
+           "  --log SPEC       log levels, e.g. info,platform=debug (also env OPENMOO2_LOG); the console shows\n"
+           "                   warnings and errors only unless this or OPENMOO2_LOG is given\n"
            "  --log-file PATH  write a rotating log file\n"
            "  --version        print the version and exit\n"
            "  --help           print this text and exit\n";

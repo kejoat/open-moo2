@@ -49,8 +49,10 @@ struct Config {
     std::string levels{};          // level spec, applied after OPENMOO2_LOG (so it wins)
     std::filesystem::path file{};  // rotating log file; empty = no file
     std::size_t max_file_bytes = std::size_t{5} * 1024 * 1024;
-    std::size_t max_files = 3;          // rotated files kept besides the current one
-    bool console = false;               // colored output on stderr
+    std::size_t max_files = 3;  // rotated files kept besides the current one
+    bool console = false;       // colored output on stderr
+    Level console_level =
+        Level::trace;  // the console shows this level and above, besides the module levels (file unaffected)
     std::size_t recent_capacity = 256;  // in-memory ring of the last N lines (for crash reports)
     Level recent_level = Level::debug;  // ring records from this level, regardless of module levels
     bool read_env = true;               // apply the OPENMOO2_LOG environment variable

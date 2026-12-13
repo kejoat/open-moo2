@@ -7,6 +7,7 @@
 #include "../save/synthetic_save.hpp"
 #include "../ui/galaxy_fixture.hpp"
 #include "openmoo2/app/app.hpp"
+#include "openmoo2/core/log.hpp"
 #include "openmoo2/formats/png.hpp"
 #include "openmoo2/ui/surface.hpp"
 
@@ -84,4 +85,17 @@ TEST_CASE("program: a broken save ends with exit code 1 before any window opens"
     o.frames = 1;
     o.load += ".missing";
     CHECK(app::run(o) == 1);
+}
+
+TEST_CASE("session: data of no known edition opens with a warning, not a refusal", "[app][galaxy][edition]") {
+    const app::Options o = galaxy_options("openmoo2-session-edition");
+    app::Session session;
+    REQUIRE(app::open_galaxy_map(o, session));
+    session.finish_edition_check(true);
+    bool warned = false;
+    for (const std::string& line : log::recent_lines()) {
+        warned = warned || line.find("does not match a known edition") != std::string::npos ||
+                 line.find("cannot tell the edition") != std::string::npos;
+    }
+    CHECK(warned);
 }

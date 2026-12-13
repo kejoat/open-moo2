@@ -2,6 +2,8 @@
 
 #include <format>
 
+#include "openmoo2/core/log.hpp"
+
 namespace openmoo2::save {
 namespace {
 
@@ -19,6 +21,32 @@ std::uint8_t u8_at(const SaveFile& s, std::size_t file_offset) {
 std::uint16_t u16_at(const SaveFile& s, std::size_t file_offset) {
     return static_cast<std::uint16_t>(u8_at(s, file_offset) | (u8_at(s, file_offset + 1) << 8));
 }
+
+// Largest galaxy of the original (72 stars): 1518 x 1200 galaxy units.
+constexpr std::uint16_t kMaxGalaxyWidth = 1518;
+constexpr std::uint16_t kMaxGalaxyHeight = 1200;
+
+// "value V outside A..B" text for a range error.
+std::string outside(std::int64_t value, std::int64_t lo, std::int64_t hi) {
+    return std::format("value {} outside {}..{}", value, lo, hi);
+}
+
+// Counts references that do not fit and keeps the first one, so a damaged save gives one warning per kind.
+struct Dangling {
+    std::size_t count = 0;
+    std::string first{};
+    void add(std::string text) {
+        if (count++ == 0) {
+            first = std::move(text);
+        }
+    }
+    void report(std::string_view file, std::string_view what) const {
+        if (count > 0) {
+            OPENMOO2_LOG_WARN("save", "{}: {} {} time(s), first: {}; the galaxy map does not use them", file, what,
+                              count, first);
+        }
+    }
+};
 
 }  // namespace
 
@@ -42,10 +70,28 @@ Expected<GalaxyBlock, SaveError> read_galaxy_block(const SaveFile& save, std::st
     b.view_scale = u16_at(save, kViewScaleOffset);
     b.view_x = static_cast<std::int16_t>(u16_at(save, kViewScaleOffset + 2));
     b.view_y = static_cast<std::int16_t>(u16_at(save, kViewScaleOffset + 4));
+    const std::uint16_t scale = b.whole_galaxy_scale;
+    if (scale != 10 && scale != 15 && scale != 20 && scale != 30) {
+        return Unexpected{error(SaveErrorCode::count_out_of_range, name, kWholeGalaxyScaleOffset,
+                                std::format("galaxy map scale value {} is not one of 10, 15, 20, 30 (the original's "
+                                            "sizes; a 1.31 save?)",
+                                            scale))};
+    }
+    if (b.zoom_cap < 0 || b.zoom_cap > 3) {
+        return Unexpected{error(SaveErrorCode::count_out_of_range, name, kZoomCapOffset,
+                                std::format("zoom cap {}", outside(b.zoom_cap, 0, 3)))};
+    }
+    if (b.galaxy_width < 1 || b.galaxy_width > kMaxGalaxyWidth) {
+        return Unexpected{error(SaveErrorCode::count_out_of_range, name, kGalaxyWidthOffset,
+                                std::format("galaxy width {}", outside(b.galaxy_width, 1, kMaxGalaxyWidth)))};
+    }
+    if (b.galaxy_height < 1 || b.galaxy_height > kMaxGalaxyHeight) {
+        return Unexpected{error(SaveErrorCode::count_out_of_range, name, kGalaxyHeightOffset,
+                                std::format("galaxy height {}", outside(b.galaxy_height, 1, kMaxGalaxyHeight)))};
+    }
     if (b.nebula_count > sim::kMaxNebulae) {
-        return Unexpected{
-            error(SaveErrorCode::count_out_of_range, name, kNebulaCountOffset,
-                  std::format("nebula count {} is larger than the {} slots", b.nebula_count, sim::kMaxNebulae))};
+        return Unexpected{error(SaveErrorCode::count_out_of_range, name, kNebulaCountOffset,
+                                std::format("nebula count {}", outside(b.nebula_count, 0, sim::kMaxNebulae)))};
     }
     return b;
 }
@@ -54,6 +100,15 @@ Expected<sim::GameState, SaveError> to_game_state(const SaveFile& save, std::str
     auto block = read_galaxy_block(save, name);
     if (!block) {
         return Unexpected{block.error()};
+    }
+    if (save.header.colony_slot_high_water > kColonySlots) {
+        OPENMOO2_LOG_WARN("save", "{}: colony slot high-water mark {} is above the {} slots; ignored", name,
+                          save.header.colony_slot_high_water, kColonySlots);
+    }
+    if (save.player_count > 0 && block->current_player >= save.player_count) {
+        return Unexpected{
+            error(SaveErrorCode::count_out_of_range, name, kCurrentPlayerOffset,
+                  std::format("current player {}", outside(block->current_player, 0, save.player_count - 1)))};
     }
     sim::GameState g;
     g.stardate_x10 = save.header.stardate_x10;
@@ -64,15 +119,20 @@ Expected<sim::GameState, SaveError> to_game_state(const SaveFile& save, std::str
     for (std::size_t i = 0; i < stars; ++i) {
         const Star& s = save.stars[i];
         const std::size_t at = kStarOffset + i * kStarSize;
+        if (s.x > block->galaxy_width || s.y > block->galaxy_height) {
+            return Unexpected{error(SaveErrorCode::count_out_of_range, name, at + 15,
+                                    std::format("star {} ('{}'): position ({}, {}) outside the {}x{} galaxy", i, s.name,
+                                                s.x, s.y, block->galaxy_width, block->galaxy_height))};
+        }
         if (s.size >= sim::kStarSizes) {
             return Unexpected{
                 error(SaveErrorCode::count_out_of_range, name, at + 0x13,
-                      std::format("star {} ('{}'): size {} (0..{} allowed)", i, s.name, s.size, sim::kStarSizes - 1))};
+                      std::format("star {} ('{}'): size {}", i, s.name, outside(s.size, 0, sim::kStarSizes - 1)))};
         }
         if (s.color >= sim::kStarClasses) {
             return Unexpected{error(SaveErrorCode::count_out_of_range, name, at + 0x16,
-                                    std::format("star {} ('{}'): spectral class {} (0..{} allowed)", i, s.name, s.color,
-                                                sim::kStarClasses - 1))};
+                                    std::format("star {} ('{}'): spectral class {}", i, s.name,
+                                                outside(s.color, 0, sim::kStarClasses - 1)))};
         }
         g.galaxy.stars.push_back(
             {.name = s.name, .x = s.x, .y = s.y, .size = s.size, .spectral = static_cast<sim::StarClass>(s.color)});
@@ -80,12 +140,44 @@ Expected<sim::GameState, SaveError> to_game_state(const SaveFile& save, std::str
     for (std::size_t i = 0; i < block->nebula_count; ++i) {
         const NebulaRecord& n = block->nebulae[i];
         if (n.kind >= sim::kNebulaKinds) {
-            return Unexpected{
-                error(SaveErrorCode::count_out_of_range, name, kNebulaOffset + i * kNebulaRecordSize + 4,
-                      std::format("nebula {}: kind {} (0..{} allowed)", i, n.kind, sim::kNebulaKinds - 1))};
+            return Unexpected{error(SaveErrorCode::count_out_of_range, name, kNebulaOffset + i * kNebulaRecordSize + 4,
+                                    std::format("nebula {}: kind {}", i, outside(n.kind, 0, sim::kNebulaKinds - 1)))};
+        }
+        if (n.x > block->galaxy_width || n.y > block->galaxy_height) {
+            OPENMOO2_LOG_WARN("save", "{}: nebula {} at ({}, {}) lies outside the {}x{} galaxy", name, i, n.x, n.y,
+                              block->galaxy_width, block->galaxy_height);
         }
         g.galaxy.nebulae.push_back({.x = n.x, .y = n.y, .kind = n.kind});
     }
+    // Links the galaxy map does not read (star -> planet -> colony): damage there is only a warning.
+    Dangling bad_orbit;
+    Dangling bad_planet_star;
+    Dangling bad_colony;
+    for (std::size_t i = 0; i < stars; ++i) {
+        for (const std::uint16_t number : save.stars[i].orbit) {
+            if (number == 0xFFFF) {
+                continue;
+            }
+            if (number >= save.planet_count) {
+                bad_orbit.add(std::format("star {} lists planet {} ({})", i, number,
+                                          outside(number, 0, static_cast<std::int64_t>(save.planet_count) - 1)));
+            } else if (save.planets[number].star != i) {
+                bad_planet_star.add(std::format("star {} lists planet {}, which belongs to star {}", i, number,
+                                                save.planets[number].star));
+            }
+        }
+    }
+    for (std::size_t i = 0; i < save.planet_count && i < save.planets.size(); ++i) {
+        const std::uint16_t colony = save.planets[i].colony;
+        if (colony != 0xFFFF && (colony >= kColonySlots || !save.colonies[colony].used())) {
+            bad_colony.add(std::format(
+                "planet {} points to colony {} ({})", i, colony,
+                colony >= kColonySlots ? outside(colony, 0, kColonySlots - 1) : std::string{"slot not in use"}));
+        }
+    }
+    bad_orbit.report(name, "star orbit entries point past the planet table");
+    bad_planet_star.report(name, "planets listed by a star belong to another star");
+    bad_colony.report(name, "planets point to a missing colony");
     return g;
 }
 

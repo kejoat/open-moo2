@@ -1,9 +1,12 @@
 #pragma once
+#include <atomic>
 #include <cstdint>
+#include <filesystem>
 #include <memory>
 #include <span>
 #include <string>
 #include <string_view>
+#include <vector>
 
 #include "openmoo2/app/options.hpp"
 #include "openmoo2/core/expected.hpp"
@@ -16,7 +19,8 @@
 
 namespace openmoo2::content {
 class DataFiles;
-}
+struct Detection;
+}  // namespace openmoo2::content
 namespace openmoo2::ui {
 class Assets;
 }
@@ -40,10 +44,24 @@ void draw_scene(render::Framebuffer8& canvas);
 // Platform key (SDL keycode + kMod* bits) to a screen key; unnamed keys give Key::other.
 [[nodiscard]] ui::InputEvent key_event(std::uint32_t keycode, std::uint8_t modifiers) noexcept;
 
+// What differs between the data folder's edition and the one a 1.31 save expects (official 1.31 data): one sentence per
+// difference, empty when the data fits. Only notes, never a refusal.
+[[nodiscard]] std::vector<std::string> edition_notes(const content::Detection& detection);
+
+// Identifies the folder with the importer's edition detection and logs each note of edition_notes() as a warning.
+// `cancel` (optional) stops the hashing early. Slow (hashes the *.LBX files): the session runs it on a thread.
+void check_data_edition(const std::filesystem::path& dir, const std::atomic<bool>* cancel = nullptr);
+
 // The game's data while a save is open: the data folder and the decoded pictures, kept for the whole session.
 struct Session {
     std::unique_ptr<content::DataFiles> files;
     std::unique_ptr<ui::Assets> assets;
+    struct EditionCheck;
+    std::unique_ptr<EditionCheck> edition_check;
+    // Starts the edition check of the data folder on its own thread (warnings arrive in the log when it is done).
+    void start_edition_check(const std::filesystem::path& dir);
+    // Waits for the check (`wait`) or cancels it, then drops it. The destructor cancels.
+    void finish_edition_check(bool wait);
     Session();
     Session(Session&&) noexcept;
     Session& operator=(Session&&) noexcept;

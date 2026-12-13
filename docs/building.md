@@ -81,11 +81,19 @@ rule. A new layer goes into both tables.
 ## Programs
 
 - `openmoo2`: the game program. `--load SAVEn.GAM` shows the galaxy map of a 1.31 save read-only (milestone M3,
-  #61; pictures from the imported data, `--data DIR` or the importer's default folder; Escape quits); without
+  #61; pictures from `--data DIR` or the importer's default folder; Escape quits); without
   `--load` it shows the 640x480 test picture. `--classic` = exactly 640x480 at a whole-number factor (ADR 0004);
   default Modern = the canvas follows the window at a whole-number zoom, the 640x480 screen centred with filled bars.
   `--headless` (dummy video and audio drivers, software renderer) with `--frames N` for tests; `--snap PATH` writes
   the 640x480 screen as PNG at the end (game data: never commit it); `--help` lists the rest.
+  `--data DIR` is any folder that directly holds the game's `*.LBX` files: the importer's output folder (the default)
+  or an installed game folder (read only, nothing is written there). The program identifies the folder with the
+  importer's edition detection and logs a warning (it never refuses) when the data is not the official 1.31 that 1.31
+  saves expect: an older edition (1.1, 1.2), the digital 1.40b-era English data, a folder no known edition matches, or
+  another default language. Without `--log`/`OPENMOO2_LOG` the console shows warnings and errors only (each error
+  once); the log file (`--log-file`) keeps the ADR 0011 levels. A save whose fields the map uses are out of range is
+  refused with the offset and value (`SAVE1.GAM: at offset 0x31BE4: ... value 7 ...`); damage in links the map does
+  not read gives a warning (see [`design/ui-screens.md`](design/ui-screens.md), "Save sanity checks").
 - `openmoo2-tool`: the fan and modding tool (`<area> <action>`, `--json`, `--help` with examples on every command,
   documented exit codes, no prompts): see [`tools/README.md`](tools/README.md).
 

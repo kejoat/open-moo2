@@ -3,6 +3,7 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include "openmoo2/core/log.hpp"
 #include "synthetic_save.hpp"
 
 using namespace openmoo2;
@@ -54,7 +55,7 @@ TEST_CASE("save: values the original could not draw are errors with the record a
     auto g = save::to_game_state(parsed(bad_class), "bad.GAM");
     REQUIRE_FALSE(g);
     CHECK(g.error().message.find("star 3") != std::string::npos);
-    CHECK(g.error().message.find("spectral class 9") != std::string::npos);
+    CHECK(g.error().message.find("spectral class value 9") != std::string::npos);
 
     save::Bytes bad_size = test::synthetic_galaxy_save_bytes();
     bad_size[save::kStarOffset + 0x13] = 3;
@@ -64,7 +65,7 @@ TEST_CASE("save: values the original could not draw are errors with the record a
     bad_kind[0x31BF3] = 12;
     auto k = save::to_game_state(parsed(bad_kind), "bad.GAM");
     REQUIRE_FALSE(k);
-    CHECK(k.error().message.find("kind 12") != std::string::npos);
+    CHECK(k.error().message.find("kind value 12") != std::string::npos);
 
     save::Bytes many = test::synthetic_galaxy_save_bytes();
     many[0x31C03] = 5;
@@ -80,4 +81,87 @@ TEST_CASE("save: a file that ends before the galaxy block is too short", "[save]
     REQUIRE_FALSE(r);
     CHECK(r.error().code == save::SaveErrorCode::too_short);
     CHECK(r.error().message.find("short.GAM") != std::string::npos);
+}
+
+namespace {
+std::string error_of(const save::Bytes& bytes) {
+    auto g = save::to_game_state(parsed(bytes), "bad.GAM");
+    REQUIRE_FALSE(g);
+    return g.error().message;
+}
+void put16(save::Bytes& b, std::size_t at, std::uint16_t v) {
+    b[at] = static_cast<std::uint8_t>(v & 0xFF);
+    b[at + 1] = static_cast<std::uint8_t>(v >> 8);
+}
+bool logged(std::string_view needle) {
+    for (const std::string& line : log::recent_lines()) {
+        if (line.find(needle) != std::string::npos) {
+            return true;
+        }
+    }
+    return false;
+}
+}  // namespace
+
+TEST_CASE("save: corrupted map fields are refused with offset and value", "[save][galaxy][sanity]") {
+    save::Bytes scale = test::synthetic_galaxy_save_bytes();
+    put16(scale, save::kWholeGalaxyScaleOffset, 7);
+    const std::string e1 = error_of(scale);
+    CHECK(e1.find("bad.GAM") != std::string::npos);
+    CHECK(e1.find("0x31BE4") != std::string::npos);
+    CHECK(e1.find("value 7") != std::string::npos);
+
+    save::Bytes zoom = test::synthetic_galaxy_save_bytes();
+    put16(zoom, save::kZoomCapOffset, 0xFFFF);
+    CHECK(error_of(zoom).find("value -1 outside 0..3") != std::string::npos);
+
+    save::Bytes width = test::synthetic_galaxy_save_bytes();
+    put16(width, save::kGalaxyWidthOffset, 0xFFFF);
+    CHECK(error_of(width).find("value 65535 outside 1..1518") != std::string::npos);
+    save::Bytes height = test::synthetic_galaxy_save_bytes();
+    put16(height, save::kGalaxyHeightOffset, 0);
+    CHECK(error_of(height).find("galaxy height value 0 outside 1..1200") != std::string::npos);
+
+    save::Bytes star = test::synthetic_galaxy_save_bytes();
+    put16(star, save::kStarOffset + 5 * save::kStarSize + 15, 0xFFFF);
+    const std::string e2 = error_of(star);
+    CHECK(e2.find("star 5") != std::string::npos);
+    CHECK(e2.find("outside the 759x600 galaxy") != std::string::npos);
+
+    save::Bytes player = test::synthetic_galaxy_save_bytes();
+    put16(player, save::kCurrentPlayerOffset, 0xFFFF);
+    CHECK(error_of(player).find("current player value 65535 outside 0..4") != std::string::npos);
+
+    save::Bytes kind = test::synthetic_galaxy_save_bytes();
+    kind[save::kNebulaOffset + 4] = 0xFF;
+    CHECK(error_of(kind).find("value 255 outside 0..11") != std::string::npos);
+}
+
+TEST_CASE("save: eight 0xFF bytes anywhere never crash and either load or name a value", "[save][galaxy][sanity]") {
+    const save::Bytes base = test::synthetic_galaxy_save_bytes();
+    for (std::size_t at = 0; at + 8 <= base.size(); at += 1021) {
+        save::Bytes b = base;
+        for (std::size_t i = 0; i < 8; ++i) {
+            b[at + i] = 0xFF;
+        }
+        auto s = save::parse_save(b, "ff.GAM");
+        if (!s) {
+            continue;  // a table count is out of range: refused by the parser
+        }
+        auto g = save::to_game_state(*s, "ff.GAM");
+        if (!g) {
+            CHECK(g.error().message.find("ff.GAM") != std::string::npos);
+            CHECK(g.error().message.find("offset 0x") != std::string::npos);
+        }
+    }
+}
+
+TEST_CASE("save: damaged links the map does not read only warn", "[save][galaxy][sanity]") {
+    save::Bytes b = test::synthetic_galaxy_save_bytes();
+    put16(b, save::kStarOffset + 2 * save::kStarSize + 0x4A,
+          4000);  // star 2, first orbit slot: planet 4000 of 90 (planet_count)
+    auto g = save::to_game_state(parsed(b), "warn.GAM");
+    REQUIRE(g);
+    CHECK(logged("warn.GAM"));
+    CHECK(logged("point past the planet table"));
 }

@@ -48,13 +48,17 @@ struct GalaxyBlock {
     std::int16_t view_y = 0;
 };
 
-// Fails (too_short) when the file ends before the block, (count_out_of_range) for a nebula count above 4.
+// Fails (too_short) when the file ends before the block, (count_out_of_range, "value V outside A..B" with the offset)
+// for a map scale other than 10/15/20/30, a zoom cap outside 0..3, a galaxy size outside 1..1518 x 1..1200, a nebula
+// count above 4.
 [[nodiscard]] Expected<GalaxyBlock, SaveError> read_galaxy_block(const SaveFile& save,
                                                                  std::string_view name = "<save>");
 
 // The simulation records the read-only game needs (stars, nebulae, galaxy size, stardate, current player). Values the
-// original could not draw are errors that name the record and value: star size above 2, spectral class above 6,
-// nebula kind above 11.
+// original could not draw are errors that name the record, offset and value: a star outside the galaxy, star size
+// above 2, spectral class above 6, nebula kind above 11, a current player past the player table. Links the map does
+// not read (star -> planet -> colony, nebula position, colony high-water mark) only log one WARN per kind (module
+// "save"), so a save with damage there still opens.
 [[nodiscard]] Expected<sim::GameState, SaveError> to_game_state(const SaveFile& save, std::string_view name = "<save>");
 
 }  // namespace openmoo2::save

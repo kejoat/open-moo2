@@ -398,6 +398,7 @@ bool init(const Config& config, std::string* error) {
     if (config.console) {
         auto console = std::make_shared<spdlog::sinks::stderr_color_sink_mt>();
         console->set_pattern("%^%v%$");
+        console->set_level(to_spdlog(config.console_level));
         sinks.push_back(std::move(console));
     }
     std::filesystem::path file;

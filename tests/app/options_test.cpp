@@ -4,6 +4,7 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include "openmoo2/app/app.hpp"
+#include "openmoo2/content/edition.hpp"
 #include "openmoo2/platform/window.hpp"
 #include "openmoo2/render/test_pattern.hpp"
 
@@ -111,4 +112,40 @@ TEST_CASE("scene: exact picture in Classic, centred picture with filled bars in 
             REQUIRE(wide.at({160 + x, 30 + y}) == classic.at({x, y}));
         }
     }
+}
+
+TEST_CASE("--help says what --data may be and that the console is quiet by default", "[app][options]") {
+    const std::string_view usage = app::usage_text();
+    CHECK(usage.find("installed game folder") != std::string_view::npos);
+    CHECK(usage.find("warnings and errors only") != std::string_view::npos);
+}
+
+TEST_CASE("edition notes: 1.31 data is quiet, other editions and languages give notes", "[app][edition]") {
+    content::Detection d;
+    d.match = content::Match::exact;
+    d.edition_id = "installed-1.31-en";
+    d.language_hint = "en";
+    CHECK(app::edition_notes(d).empty());
+
+    d.edition_id = "installed-1.2-en";
+    d.pre_131 = true;
+    const auto old = app::edition_notes(d);
+    REQUIRE(old.size() == 1);
+    CHECK(old[0].find("installed-1.2-en") != std::string::npos);
+
+    d.pre_131 = false;
+    d.edition_id = "digital-1.40b-en";
+    CHECK(app::edition_notes(d).size() == 1);
+
+    d.edition_id = "digital-1.31-de";
+    d.language_hint = "de";
+    const auto de = app::edition_notes(d);
+    REQUIRE(de.size() == 1);
+    CHECK(de[0].find("'de'") != std::string::npos);
+
+    d.match = content::Match::unknown;
+    d.edition_id.clear();
+    const auto unknown = app::edition_notes(d);
+    REQUIRE(unknown.size() == 1);
+    CHECK(unknown[0].find("does not match a known edition") != std::string::npos);
 }

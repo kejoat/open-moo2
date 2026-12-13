@@ -16,7 +16,7 @@ render   Framebuffer8 (indexed canvas), Sprite + draw_sprite (the original's dra
 platform SDL3 only: window, events (window pixels), presentation of the canvas
 sim      state records and player views (ui reads views; later ui sends commands)
 save     original save -> sim records (+ presentation fields such as the galaxy-map scale)
-content  DataFiles: the imported *.LBX files, read-only
+content  DataFiles: a folder of *.LBX files (imported or an installed game), read-only; edition detection
 formats  picture/palette/font/LBX decoders, RLE runs, PNG
 ```
 
@@ -76,3 +76,20 @@ The stack always draws one 640x480 screen. The app puts it into the presentation
   of the original (cursor pictures of the palette entry) instead of the system pointer in Classic.
 - Animations need the original's timing (main-screen frame rate): black holes, star twinkling, palette cycling.
 - Modern presentation level 2 for the galaxy map.
+
+## Data folder, logging and save sanity checks (#65)
+
+- **`--data DIR`** is any folder that directly holds the game's `*.LBX` files: the importer's output (default) or an
+  installed game folder. It is only read. `content::detect` (the importer's edition detection) identifies it when a save
+  opens, and `app::edition_notes` turns the result into warnings (never a refusal): data older than 1.31, the digital
+  1.40b-era English data, an unrecognised folder, a default language other than English.
+- **Console log:** without `--log` or `OPENMOO2_LOG` only warnings and errors reach the console (`Config::console_level`);
+  the log file and the in-memory ring keep their ADR 0011 levels. A failure is printed once: by its log line when the
+  console shows errors, else as a plain `openmoo2:` line on stderr.
+- **Save sanity checks** (`save::read_galaxy_block`, `save::to_game_state`): the fields the map uses are range-checked
+  and a violation *refuses* the save with the file, offset and value: map scale (10, 15, 20, 30), zoom cap (0..3),
+  galaxy size (1..1518 x 1..1200), nebula count (0..4) and kind (0..11), star position inside the galaxy, star size
+  (0..2) and class (0..6), current player below the player count. Links the map does not read only *warn* (one line per
+  kind, with the first example): star orbit -> planet number, planet -> star, planet -> colony, a nebula placed
+  outside the galaxy, the colony high-water mark. The format has no checksum, so damage in fields nobody reads cannot
+  be found.
