@@ -54,9 +54,9 @@ development and seeing that the proven classic-game remakes are written in C++).
 - a4's game-independent modules are **copied and adapted** (option (a) of the a4-sharing question: a note of the a4
   commit, renamed and adapted freely; no shared library for now). `THIRD_PARTY_NOTICES.md` is set up in the same step;
   fixes found in copied modules are reported to the other project as an issue (manual back-port).
-- **The 30-year build plan** of the comparison (section 5) applies: pinned compilers and CMake, all dependency
-  sources vendored or kept in the vcpkg asset cache, a build kit (container/VM image) archived with every release, an
-  offline rebuild drill.
+- Builds are kept reproducible the a4 way (pinned vcpkg baseline, CMake presets, CI images); the 30-year build plan
+  of the comparison was only a criterion for choosing the language and is **not** a project requirement (owner,
+  2026-12-13).
 - Python 3 (stdlib) stays the language of the RE tools in `original/tools/`.
 
 ## Reasons
