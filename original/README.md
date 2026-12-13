@@ -185,8 +185,19 @@ Details: [`docs/re/rule-tables.md`](../docs/re/rule-tables.md), tool `tools/rule
 *Located statically in every build and read live from the running 1.31 on 2026-12-13 (field meanings partly
 hypothesis):* six tables in the EXE data object (technology research-cost tiers 83 records, technology flags 212,
 buildings 49, weapons 46, hulls 9, AI ship design weights 8 x 6), plus rule data in LBX files (race pick costs and
-the 13 stock races in `RACESTUF`, 67 leaders in `HERODATA`). Not yet located: planets, monsters, events, the other
-ship components.
+the 13 stock races in `RACESTUF`, 67 leaders in `HERODATA`).
+
+**Ship components and planet constants** (#27, *live-verified 2026-12-13*: memory equals file; planet values also on
+the planet info windows): eight more tables follow the weapons in the data object (specials 40 x 47, armour 7 x 15,
+shields 6 x 59, weapon modifiers 15 x 15, computers 6 x 22, drives 7 x 46, ground units 4 x 12, fuel cells 6 x 10).
+Record order = the name order in `TECHNAME.LBX` (record 0 = none) and every `tech` field = name index - 83, so each
+record is identified. Planet rules are constant arrays, partly in the **code** object between functions: max
+population = (min(100, climate % + 25 x bonus) x size base + 50) / 100 with size base 5/10/15/20/25 and climate %
+25 (six hostile types), 40, 60, 80, 100; industry per worker by mineral class 1/2/3/5/8; food per farmer by type 0-3.
+Monsters and events have no tables (numbers are code immediates; monster rating routine 0x58387). Versions: only
+1.1 -> 1.30 changes two special effect values and one setting byte; 1.30 to 1.40b23 change no component table. Open:
+meaning of some armour/shield/drive/ground-unit columns (design screen not reached by automation), monster and event
+parameters, pick-screen costs.
 
 **Differences between versions:** only the step **1.1 -> 1.30** changes rule tables: the Creative pick costs 8
 instead of 6, the Psilon stock race gets a large home world instead of an artifacts world, four weapons change (space,
