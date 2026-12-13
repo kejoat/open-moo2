@@ -97,6 +97,15 @@ generator switches, Lua data model and install requirements: [`docs/re/community
   hypothesis). Header: u16 stardate x 10 at 0x29, description at +4, a copy of `MOX.SET` from 0x2D, last slot at
   0x43; **the RNG state is saved as u32 at 0x257 and restored on load**. Treasury = u32 at player +0x31. Slot 10 is
   the autosave (not written every turn). A free colony slot has owner 0xFF and planet 0xFFFF.
+- **Named save fields** (*verified 2026-12-13* by one-action experiments with the same RNG state, #40, details in
+  `save.md`): colony: population +0x0A, one 4-byte job entry per inhabitant from +0x0C (farmer/worker/scientist and
+  race), growth accumulator and growth per turn per race (+0xB4/+0xC8), age +0xDC, production sums food/industry/
+  research/gross BC +0xE7..+0xED, production queue 8 x i16 at +0x115 (special values for Trade Goods, Housing, ship
+  items). Player: treasury +0x31, population total +0xA5, empire sums +0xA7..+0xB3, research collected +0x1EA,
+  research target +0x320, food-deficit counter +0x7EB. **Ship table: 500 x 0x81 bytes from 0x21F57** (ships incl.
+  queued ones and monsters, not designs; owner +0x5E, mode +0x65, position +0x68/+0x6A, trip turns +0x6D/+0x6E).
+  u16 at 0x25B = highest used colony slot + 1 (not a count). A fleet move changes the turn's random draws (AI
+  decisions differ); population, production and research changes do not. Open: ship designs, tax, leaders, relations.
 - **Determinism** (*verified 2026-12-13*): the same save + the same RNG state gives byte-identical saves after 1 and
   after 6 turns in two fresh DOSBox processes: a turn is a pure function of (save, RNG state). UI click positions for
   load/save/turn are in `tools/turncmp/turncmp.py`.
