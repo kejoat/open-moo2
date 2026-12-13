@@ -20,7 +20,7 @@ struct DiscFile {
 namespace disc_detail {
 
 inline void put_both32(std::vector<std::uint8_t>& v, std::size_t at, std::uint32_t x) {
-    for (int i = 0; i < 4; ++i) {
+    for (std::size_t i = 0; i < 4; ++i) {
         v[at + i] = static_cast<std::uint8_t>(x >> (8 * i));
         v[at + 4 + i] = static_cast<std::uint8_t>(x >> (8 * (3 - i)));
     }
