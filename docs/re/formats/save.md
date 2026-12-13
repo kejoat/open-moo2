@@ -28,13 +28,15 @@ comparison harness ([`original/tools/turncmp`](../../../original/tools/turncmp/R
 | Planet table | 0x162E9 | 0x11 | 360 | 0x17AD1 | 360 = 5 orbit slots x 72 stars |
 | Star table | 0x17AD3 | 0x71 | 72 | 0x19A9B | a star exists if its first byte (name) is non-zero |
 | Unknown | 0x19A9B | | | 0x1AA0C | 3953 bytes, not described |
-| Player count | 0x1AA0C | 1 byte | | | |
-| Player table | 0x1AA0F | 0xEA9 | up to 8 | 0x21F57 | |
+| Player count | 0x1AA0C | u16 | | 0x1AA0E | *corrected 2026-12-13 (#44):* the claim says 1 byte and a table at 0x1AA0F; a u16 count precedes every table |
+| Player table | 0x1AA0E | 0xEA9 | up to 8 | 0x21F56 | the claimed start 0x1AA0F is **refuted by one byte** (memory comparison, #26) |
+| Ship count | 0x21F56 | u16 | | 0x21F58 | not in the claim |
+| Ship table | 0x21F58 | 0x81 | 500 | 0x31B4C | not in the claim, see "Ship table" below |
 
 Consistency check by us: 0x25D + 250 x 0x169 = 0x162E7, 2 bytes before the planet table; 0x162E9 + 360 x 0x11 =
-0x17AD1, 2 bytes before the star table. Both gaps are 2 bytes, which supports **250 colonies** (the notes' number)
+0x17AD1, 2 bytes before the star table. Both gaps are 2 bytes (u16 counts, verified below), which supports **250 colonies** (the notes' number)
 over the script's constant of 360 and suggests a 2-byte separator or count between the tables (hypothesis). The
-minimum file size for 8 players would be 0x21F57 = 139,095 bytes; the real size and anything after the player table
+minimum file size for 8 players would be 0x21F56 = 139,094 bytes (the claim said 0x21F57); the real size and anything after the player table
 (ships, leaders, tech state, diplomacy) are not described.
 
 Fields (offsets inside the element):
@@ -90,14 +92,14 @@ names are the tool's own). All offsets from the file start.
 **Verified**
 
 - **File size is 208,000 bytes (0x32C80)** for every 1.31 save seen (all 36-star, 5-empire games); the 0x21F57 of the
-  claim is only the end of the player table, followed by about 70 KB of further tables (ships, designs, other state;
+  claim is only (about) the end of the player table, followed by about 70 KB of further tables (ships, designs, other state;
   see "Tail" below).
 - **Colony table: 250 slots of 0x169 bytes from 0x25D, planet table: 360 slots of 0x11 from 0x162E9, star table:
-  72 slots of 0x71 from 0x17AD3, player count at 0x1AA0C (value 5), player table 8 slots of 0xEA9 from 0x1AA0F**:
+  72 slots of 0x71 from 0x17AD3, u16 player count at 0x1AA0C (value 5), player table 8 slots of 0xEA9 from 0x1AA0E (not 0x1AA0F, see below)**:
   all five colonies, all 90 planets, all 36 stars and all 5 empires decode consistently; every cross-reference holds
   (star orbit slot -> planet -> star number and orbit index, planet colony index <-> colony planet number and owner).
 - **The 2-byte "gaps" are counts:** `u16` at 0x162E7 = number of planets (90 = 36 stars' orbit slots actually in use,
-  matches the distinct planets referenced by the stars), `u16` at 0x17AD1 = number of stars (36). In a 36-star galaxy
+  matches the distinct planets referenced by the stars), `u16` at 0x17AD1 = number of stars (36); likewise `u16` at 0x1AA0C = number of players and `u16` at 0x21F56 = number of ship records (see the correction below). In a 36-star galaxy
   only the first 90 planet slots and the first 36 star slots are used; unused planet slots are all zero.
 - **Colony element:** owner at +0 (0..4 = empire index, 0xFF = free slot), planet number `u16` at +2. A free slot has
   owner 0xFF and planet 0xFFFF; the "six 0xFF bytes" of the claim is **refuted** (byte +1 is 0xFF in used slots and a
@@ -109,7 +111,8 @@ names are the tool's own). All offsets from the file start.
 - **Star element:** name at +0 (NUL-terminated), x `u16` at +15 (47..702 here), y `u16` at +17 (34..559), size at +19
   (0..2), colour at +22 (0..5), five orbit `u16` slots from +0x4A (0xFFFF empty). Coordinates are plausible; not
   checked against the galaxy screen.
-- **Player element:** leader name at +0 and race name at +0x14, both NUL-terminated in 20-byte fields (leader
+- **Table bases corrected by one byte (2026-12-13, #44):** the in-memory tables (players_ptr / ships_ptr in `labels.csv`) were compared byte for byte with the save (#26): **player records start at 0x1AA0E** (u16 count at 0x1AA0C; the claim's 0x1AA0F was one too high) and **ship records at 0x21F58** (u16 count at 0x21F56 = 0x1AA0E + 8 x 0xEA9; 500 x 0x81 end at 0x31B4C). Absolute file offsets of all fields are unchanged; **player field offsets below are therefore +1 and ship field offsets -1 compared with the earlier text** (e.g. treasury +0x31 -> +0x32, which matches memory). Every table in a 1.31 save is preceded by a u16 count.
+- **Player element:** leader name at +1 and race name at +0x15, both NUL-terminated in 20-byte fields (leader
   and race of the human player and of four AI empires). Hypothesis on the width: confirmed as 20 bytes.
 - **Header:** `u16` at 0x29 = stardate x 10 (35000 = 3500.0, +1 per turn); the 30 bytes at +4 hold the save's
   description text ("<leader>, <race>, <n> colony"); **the RNG state (`rng_state`, [`rng.md`](../rng.md)) is stored
@@ -119,7 +122,7 @@ names are the tool's own). All offsets from the file start.
   there (compare with `--ignore 0x43`).
 - **Autosave:** the game writes `SAVE10.GAM` itself (with an auto-save description) around a turn end in some
   situations; the harness does not rely on it (a turn from a loaded 3500.1 save wrote none).
-- **Turn effects seen in the save:** stardate +1; the human treasury (`u32` at player element +0x31, read as BC: 50, 62,
+- **Turn effects seen in the save:** stardate +1; the human treasury (`u32` at player element +0x32, read as BC: 50, 62,
   74, ..., 134 after 6 turns at +12 per turn, equal to the screen) changes; per-colony and per-player counters at the
   same element offsets in every colony / player (+0xDC of a colony 0 -> 1 -> 2 ...); new colonies appear in the colony
   and planet tables (AI empires colonise from the second turn on).
@@ -130,9 +133,9 @@ A different RNG state changes the saved RNG state after one turn and, after six 
 the table after the stars and the tail (an AI empire builds a different ship design). So the original's turn is a
 pure function of (save, RNG state); nothing else (time, host) leaks in.
 
-**Hypotheses from the first diffs** (0x25B, the 0x81-stride records, +0x1EA, the table after the stars) were tested
+**Hypotheses from the first diffs** (0x25B, the 0x81-stride records, +0x1EB, the table after the stars) were tested
 in the next section; the one still open there: the table after the stars (0x19A9B..0x1AA0C, 3953 bytes) holds a few
-bytes that change when empires expand (+0x19C, +0x285 in the first six-turn run) and +0x5A0..+0x640 of the player
+bytes that change when empires expand (+0x19C, +0x285 in the first six-turn run) and +0x5A1..+0x641 of the player
 element is a table of small records that changes per turn (research or relations).
 
 ## Named 2026-12-13 by one-action experiments (issue #40)
@@ -169,34 +172,34 @@ Not stored: the farmer/worker/scientist counts as numbers (they follow from `pop
 
 | Offset | Size | Name | Status |
 |---|---|---|---|
-| +0x31 | u32 | `treasury_bc` (62 -> 74 at +12; -3 after a production change that lowers income) | verified |
-| +0xA5 | u16 | `population_total` (8; 7 after a starving turn) | verified |
-| +0xA7 / +0xA9 / +0xAB / +0xAD | u16 each | empire sums `food_produced`, `industry_total`, `research_total`, `bc_gross` (same values as the colony fields, one colony) | verified |
-| +0xAF | i16 | `food_net` (0 at the start, -2 with 3 farmers, -4 with 2; Food readout of the colony list) | verified |
-| +0xB1 | u16 | `bc_net` = bc_gross - upkeep (the "+12 BC" readout; +13 after one pop moved to industry) | verified (width of the field is a guess) |
-| +0xB3 | u16 | `bc_upkeep` (3) | hypothesis |
-| +0x1EA | u32 | `research_accumulated`: research points collected for the current target; 0 at 3500.1, 9 after one turn at 9 RP, 18 after the next, 18 after one turn with 4 scientists, 14 in a starving turn | verified for the first turns (a 6-turn run showed 36, i.e. less than 6 x 9: unexplained, perhaps the target changed) |
-| +0x320 | 2 bytes | `research_target` (hypothesis: tech id + a second code): `04 0d` at the start, `1f 46` after choosing a physics tech, `12 3d` after a biology tech; choosing the already selected target changes nothing; `00 00` before the first choice | verified that it follows the choice; meaning of the two bytes open |
-| +0x7EB | u8 | `food_deficit_turns`: 0 -> 1 after a turn with food net below zero (human, two experiments), AI 1 -> 2 while its food net was -1 | verified for the first deficit turn, hypothesis as a counter |
-| +0x514 .. +0x57F | ~0x6C | scratch of the production dialog: the text of a design name and a design-like block change whenever the production screen is opened, with no effect on the game | verified (no game effect), ignore it in diffs |
+| +0x32 | u32 | `treasury_bc` (62 -> 74 at +12; -3 after a production change that lowers income) | verified |
+| +0xA6 | u16 | `population_total` (8; 7 after a starving turn) | verified |
+| +0xA8 / +0xAA / +0xAC / +0xAE | u16 each | empire sums `food_produced`, `industry_total`, `research_total`, `bc_gross` (same values as the colony fields, one colony) | verified |
+| +0xB0 | i16 | `food_net` (0 at the start, -2 with 3 farmers, -4 with 2; Food readout of the colony list) | verified |
+| +0xB2 | u16 | `bc_net` = bc_gross - upkeep (the "+12 BC" readout; +13 after one pop moved to industry) | verified (width of the field is a guess) |
+| +0xB4 | u16 | `bc_upkeep` (3) | hypothesis |
+| +0x1EB | u32 | `research_accumulated`: research points collected for the current target; 0 at 3500.1, 9 after one turn at 9 RP, 18 after the next, 18 after one turn with 4 scientists, 14 in a starving turn | verified for the first turns (a 6-turn run showed 36, i.e. less than 6 x 9: unexplained, perhaps the target changed) |
+| +0x321 | 2 bytes | `research_target` (hypothesis: tech id + a second code): `04 0d` at the start, `1f 46` after choosing a physics tech, `12 3d` after a biology tech; choosing the already selected target changes nothing; `00 00` before the first choice | verified that it follows the choice; meaning of the two bytes open |
+| +0x7EC | u8 | `food_deficit_turns`: 0 -> 1 after a turn with food net below zero (human, two experiments), AI 1 -> 2 while its food net was -1 | verified for the first deficit turn, hypothesis as a counter |
+| +0x515 .. +0x580 | ~0x6C | scratch of the production dialog: the text of a design name and a design-like block change whenever the production screen is opened, with no effect on the game | verified (no game effect), ignore it in diffs |
 
-**Ship table (the former "tail from 0x22B70" hypothesis, now verified)**: **500 slots of 0x81 bytes from 0x21F57 to
-0x31B4B**; they are **ships (also queued ones), not designs**. Evidence: every empire starts with three records (two
+**Ship table (the former "tail from 0x22B70" hypothesis, now verified)**: **500 slots of 0x81 bytes from 0x21F58 to
+0x31B4C** (u16 count at 0x21F56); they are **ships (also queued ones), not designs**. Evidence: every empire starts with three records (two
 frigates, one colony ship; the human's are slots 6-8, owner 0), a monster record follows (slot 15), a ship added to a
 production queue takes a free slot at once, and a colony ship that founded a colony turns into a free slot.
 
 | Offset | Size | Name | Status |
 |---|---|---|---|
-| +0x01 | text, ~21 | `name`: design name plus a running digit | verified |
-| +0x5E (also +0x64) | u8 | `owner` empire index | verified (0 for the human's ships, others as the colony owners) |
-| +0x65 | u8 | `mode`: 0 in orbit at a star, 1 in transit, 2 move ordered (before the turn), 5 free slot, 6 queued / under construction | verified (G: 0 -> 2 -> 1; 5 on every unused slot; 6 for a queued Frigate) |
-| +0x66 | u16 | `star_or_trip`: star number while in orbit (7 = home star); in transit a counter that fell from 0x3F0 (ordered) to 0x1FC after one turn, meaning open | star number verified, rest hypothesis |
-| +0x68 / +0x6A | u16 | `x`, `y` in the star table's coordinate units (334, 124 = the home star; after one turn of a 78-unit trip 326, 184) | verified |
-| +0x6D / +0x6E | u8 | `trip_turns`, `trip_turns_left` (2 / 2 when ordered, 2 / 1 after one turn) | verified pattern |
-| +0x62 | u16 | 35000 on all starting ships: probably the build date (stardate x 10) | hypothesis |
-| +0x1D | u16 | colony ship only: 0 -> 0xFFFF when it was sent (target planet, none) | hypothesis |
+| +0x00 | text, ~21 | `name`: design name plus a running digit | verified |
+| +0x5D (also +0x63) | u8 | `owner` empire index | verified (0 for the human's ships, others as the colony owners) |
+| +0x64 | u8 | `mode`: 0 in orbit at a star, 1 in transit, 2 move ordered (before the turn), 5 free slot, 6 queued / under construction | verified (G: 0 -> 2 -> 1; 5 on every unused slot; 6 for a queued Frigate) |
+| +0x65 | u16 | `star_or_trip`: star number while in orbit (7 = home star); in transit a counter that fell from 0x3F0 (ordered) to 0x1FC after one turn, meaning open | star number verified, rest hypothesis |
+| +0x67 / +0x69 | u16 | `x`, `y` in the star table's coordinate units (334, 124 = the home star; after one turn of a 78-unit trip 326, 184) | verified |
+| +0x6C / +0x6D | u8 | `trip_turns`, `trip_turns_left` (2 / 2 when ordered, 2 / 1 after one turn) | verified pattern |
+| +0x61 | u16 | 35000 on all starting ships: probably the build date (stardate x 10) | hypothesis |
+| +0x1C | u16 | colony ship only: 0 -> 0xFFFF when it was sent (target planet, none) | hypothesis |
 
-Bytes 0x31B4B..end hold more tables. Seen so far: **a per-empire block of 0x38 bytes from 0x31B50 holding the
+Bytes 0x31B4C..end hold more tables. Seen so far: **a per-empire block of 0x38 bytes from 0x31B50 holding the
 galaxy-map view** (the human's changed from 480 / 640 to 273 / 347 after the map was scrolled, hypothesis: view x, y)
 and some bytes that change with selections; per-turn event records near 0x32120 (one with planet number 0x58 and a
 food-shortage amount of 2, then 4: `58 04 02` / `58 04 04`, hypothesis: turn message "food shortage").
@@ -208,7 +211,7 @@ food-shortage amount of 2, then 4: `58 04 02` / `58 04 04`, hypothesis: turn mes
   and in the 3500.2 -> 3500.3 turn it went 7 -> 8 when slots 5 and 7 were filled although slot 6 already was. So it
   is not the number of colonies.
 - The 0x81-stride records are **ships** (above), not designs. The ship **designs** are somewhere else (the player
-  element holds a design-like block near +0x325, a design name follows two flag bytes there); not named yet.
+  element holds a design-like block near +0x326, a design name follows two flag bytes there); not named yet.
 
 ## Open from the verification plan
 

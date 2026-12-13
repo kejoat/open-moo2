@@ -56,8 +56,8 @@ class DiffTest(unittest.TestCase):
 
     def test_player_leader_name(self):
         a, b = blank(), blank()
-        a[PLAYER.start:PLAYER.start + 5] = b'Ann\0\0'
-        b[PLAYER.start:PLAYER.start + 5] = b'Bob\0\0'
+        a[PLAYER.start + 1:PLAYER.start + 6] = b'Ann\0\0'
+        b[PLAYER.start + 1:PLAYER.start + 6] = b'Bob\0\0'
         r = diff_saves(bytes(a), bytes(b))
         self.assertEqual(r['regions'][0]['elements'][0]['fields'][0]['after'], 'Bob')
 
@@ -124,9 +124,9 @@ class DiffTest(unittest.TestCase):
     def test_ship_record_fields(self):
         a, b = blank(), blank()
         base = savecmp.SHIP.start + 7 * savecmp.SHIP.elem_size
-        b[base + 1:base + 10] = b'Frigate 1'
-        b[base + 0x65] = 2
-        b[base + 0x68:base + 0x6C] = (334).to_bytes(2, 'little') + (124).to_bytes(2, 'little')
+        b[base:base + 9] = b'Frigate 1'
+        b[base + 0x64] = 2
+        b[base + 0x67:base + 0x6B] = (334).to_bytes(2, 'little') + (124).to_bytes(2, 'little')
         r = diff_saves(bytes(a), bytes(b))
         reg = r['regions'][0]
         self.assertEqual((reg['name'], reg['elements'][0]['index']), ('ship', 7))
@@ -137,9 +137,9 @@ class DiffTest(unittest.TestCase):
     def test_player_fields(self):
         a, b = blank(), blank()
         base = PLAYER.start
-        b[base + 0x31:base + 0x35] = (74).to_bytes(4, 'little')
-        b[base + 0xAF:base + 0xB1] = (-2).to_bytes(2, 'little', signed=True)
-        b[base + 0x320:base + 0x322] = b'\x1f\x46'
+        b[base + 0x32:base + 0x36] = (74).to_bytes(4, 'little')
+        b[base + 0xB0:base + 0xB2] = (-2).to_bytes(2, 'little', signed=True)
+        b[base + 0x321:base + 0x323] = b'\x1f\x46'
         got = {f['field']: f['after'] for f in diff_saves(bytes(a), bytes(b))['regions'][0]['elements'][0]['fields']}
         self.assertEqual(got, {'treasury_bc': 74, 'food_net': -2, 'research_target': 0x461F})
 
@@ -148,7 +148,8 @@ class DiffTest(unittest.TestCase):
         for reg in savecmp.REGIONS:
             self.assertGreaterEqual(reg.start, end, reg.name)
             end = reg.end
-        self.assertEqual(savecmp.TAIL_START, 0x21F57)
+        self.assertEqual(savecmp.TAIL_START, 0x21F56)
+        self.assertEqual((savecmp.PLAYER.start, savecmp.SHIP.start, savecmp.SHIP.end), (0x1AA0E, 0x21F58, 0x31B4C))
 
 
 if __name__ == '__main__':

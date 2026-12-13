@@ -74,19 +74,22 @@ STAR = Region('star', 0x17AD3, 0x71, 72, (
     Field('name', 0, 15, 's'), Field('x', 15, 2), Field('y', 17, 2), Field('size', 19, 1), Field('unk20', 20, 1),
     Field('color', 22, 1)) + tuple(Field(f'orbit{k}', 0x4A + 2 * k, 2) for k in range(5)))
 STAR_TAIL = Region('unknown_after_stars', 0x19A9B, 0x1AA0C - 0x19A9B, 1)
-PLAYER_COUNT = Region('player_count', 0x1AA0C, 1, 1, (Field('player_count', 0, 1),))
-PLAYER = Region('player', 0x1AA0F, 0xEA9, 8, (
-    Field('leader', 0, 20, 's'), Field('race', 0x14, 20, 's'), Field('treasury_bc', 0x31, 4),
-    Field('population_total', 0xA5, 2), Field('food_produced', 0xA7, 2), Field('industry_total', 0xA9, 2),
-    Field('research_total', 0xAB, 2), Field('bc_gross', 0xAD, 2), Field('food_net', 0xAF, 2, 'i'),
-    Field('bc_net', 0xB1, 2), Field('bc_upkeep', 0xB3, 2), Field('research_accumulated', 0x1EA, 4),
-    Field('research_target', 0x320, 2), Field('food_deficit_turns', 0x7EB, 1)))
+# Every table is preceded by a u16 count (verified 2026-12-13 against the in-memory tables, #26/#44): player records
+# start at 0x1AA0E (count at 0x1AA0C), ship records at 0x21F58 (count at 0x21F56 = end of the player table).
+PLAYER_COUNT = Region('player_count', 0x1AA0C, 2, 1, (Field('player_count', 0, 2),))
+PLAYER = Region('player', 0x1AA0E, 0xEA9, 8, (
+    Field('leader', 1, 20, 's'), Field('race', 0x15, 20, 's'), Field('treasury_bc', 0x32, 4),
+    Field('population_total', 0xA6, 2), Field('food_produced', 0xA8, 2), Field('industry_total', 0xAA, 2),
+    Field('research_total', 0xAC, 2), Field('bc_gross', 0xAE, 2), Field('food_net', 0xB0, 2, 'i'),
+    Field('bc_net', 0xB2, 2), Field('bc_upkeep', 0xB4, 2), Field('research_accumulated', 0x1EB, 4),
+    Field('research_target', 0x321, 2), Field('food_deficit_turns', 0x7EC, 1)))
+SHIP_COUNT = Region('ship_count', 0x21F56, 2, 1, (Field('ship_count', 0, 2),))
 # Ship table: 500 slots of 0x81 bytes (verified 2026-12-13: free slots all read mode 5 up to the last one).
-SHIP = Region('ship', 0x21F57, 0x81, 500, (
-    Field('name', 1, 21, 's'), Field('owner', 0x5E, 1), Field('mode', 0x65, 1), Field('star_or_trip', 0x66, 2),
-    Field('x', 0x68, 2), Field('y', 0x6A, 2), Field('trip_turns', 0x6D, 1), Field('trip_turns_left', 0x6E, 1)))
-TAIL_START = PLAYER.end         # 0x21F57 (= SHIP.start; the ship table ends at 0x31B4B)
-REGIONS = (HEADER, COLONY, PLANET_COUNT, PLANET, STAR_COUNT, STAR, STAR_TAIL, PLAYER_COUNT, PLAYER, SHIP)
+SHIP = Region('ship', 0x21F58, 0x81, 500, (
+    Field('name', 0, 21, 's'), Field('owner', 0x5D, 1), Field('mode', 0x64, 1), Field('star_or_trip', 0x65, 2),
+    Field('x', 0x67, 2), Field('y', 0x69, 2), Field('trip_turns', 0x6C, 1), Field('trip_turns_left', 0x6D, 1)))
+TAIL_START = PLAYER.end         # 0x21F56 (u16 ship count, then the ship table to 0x31B4C)
+REGIONS = (HEADER, COLONY, PLANET_COUNT, PLANET, STAR_COUNT, STAR, STAR_TAIL, PLAYER_COUNT, PLAYER, SHIP_COUNT, SHIP)
 
 
 def _value(buf: bytes, base: int, f: Field):
