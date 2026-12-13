@@ -26,9 +26,9 @@ repository (<https://github.com/kejoat/open-atrain4>), installed on the VMs unde
 
 ## Reuse for open-moo2: steps for the owner
 
-Prerequisite: this repo has a CI workflow whose jobs run on `[self-hosted, linux, x64, openmoo2]` when the repository
-variable `USE_SELF_HOSTED` is `true` and on `ubuntu-latest` otherwise, and never on `pull_request` events (tracked as
-an issue; written by an agent).
+Prerequisite (done, issue #19): `.github/workflows/ci.yml` runs its `guard` and `tests` jobs on
+`[self-hosted, linux, x64, openmoo2]` when the repository variable `USE_SELF_HOSTED` is `true` and on `ubuntu-latest`
+otherwise; it has no `pull_request` trigger.
 
 ### 1. GitHub settings (once, in the browser)
 
@@ -83,6 +83,22 @@ The Windows kit (`setup.ps1`) creates every instance for `kejoat/open-atrain4`; 
 `-Repo` parameter, but `setup.ps1` cannot yet assign another repository per instance. That small kit change belongs
 to the a4 project. It is only needed once this repo has Windows jobs (e.g. a Windows build of the remake); until then
 Windows jobs run on GitHub-hosted runners.
+
+## The CI workflow
+
+`.github/workflows/ci.yml` runs on pushes to `main` and manual runs only (feature branches are verified locally).
+Superseded runs on the same ref are cancelled. Jobs:
+
+| Job | What |
+|---|---|
+| `changes` | docs-only change set (`*.md`, `docs/**`)? Then `tests` is skipped. Manual runs always count as code. |
+| `guard (no game data)` | `scripts/ci/check_no_game_data.py` over the tracked files: game file extensions, `original/cd|editions|install|image|capture/`, `local/`, AI files (`CLAUDE.md`, `STATUS.md`, `.claude/`, `.mcp.json`), provenance words. Always runs. |
+| `tests (python)` | `py_compile` of all `.py` files, then `unittest discover original/tools/tests` (Python 3.12). |
+| `gate (required jobs)` | the **single required check**: green only if every other job succeeded or was skipped (docs-only `tests`). Failed or cancelled jobs are listed in the step summary. |
+
+Read a run from the gate: its log lists `job=result` per job and the summary says `FAILED: guard` etc.; then open that
+job. Actions are pinned to commit SHAs with the version in a comment. Run the guard locally with
+`py -3 -I scripts/ci/check_no_game_data.py --verbose` (it checks what git tracks).
 
 ## CI design to carry over from a4
 

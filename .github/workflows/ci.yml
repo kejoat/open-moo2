@@ -1,0 +1,80 @@
+# CI for open-moo2 (issue #19). Model: the a4 workflow. Pushes to main and manual runs only: no pull_request trigger
+# (no outside contributors; self-hosted runners must never run PR code). Feature branches are verified locally.
+# The single required check is the job "gate (required jobs)". Runner switch: docs/ci-runners.md.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+jobs:
+  changes:
+    name: changes (docs only?)
+    runs-on: ubuntu-latest
+    outputs:
+      code: ${{ steps.diff.outputs.code }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - id: diff
+        env:
+          EVENT: ${{ github.event_name }}
+          BEFORE: ${{ github.event.before }}
+        run: |
+          # Manual runs and unknown base commits (new branch, force push) always count as code.
+          code=true
+          if [ "$EVENT" = push ] && [ -n "$BEFORE" ] && git cat-file -e "$BEFORE^{commit}" 2>/dev/null; then
+            other="$(git diff --name-only "$BEFORE" "$GITHUB_SHA" | grep -v -E '(\.md$|^docs/)' || true)"
+            [ -z "$other" ] && code=false
+          fi
+          echo "code changed: $code"
+          echo "code=$code" >> "$GITHUB_OUTPUT"
+
+  guard:
+    name: guard (no game data)
+    runs-on: ${{ vars.USE_SELF_HOSTED == 'true' && fromJSON('["self-hosted","linux","x64","openmoo2"]') || 'ubuntu-latest' }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - run: python3 -I scripts/ci/check_no_game_data.py --verbose
+
+  tests:
+    name: tests (python)
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
+    runs-on: ${{ vars.USE_SELF_HOSTED == 'true' && fromJSON('["self-hosted","linux","x64","openmoo2"]') || 'ubuntu-latest' }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - name: Byte-compile all Python files
+        run: git ls-files -z '*.py' | xargs -0 python3 -I -m py_compile
+      - name: Unit tests (synthetic data only)
+        run: python3 -I -m unittest discover original/tools/tests
+
+  gate:
+    name: gate (required jobs)
+    if: always()
+    needs: [changes, guard, tests]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Verdict
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+        run: |
+          echo "$NEEDS" | jq -r 'to_entries[] | "\(.key)=\(.value.result)"'
+          # success and skipped (docs-only: tests) pass; failure and cancelled do not
+          bad="$(echo "$NEEDS" | jq -r '[to_entries[] | select(.value.result != "success" and .value.result != "skipped") | .key] | join(" ")')"
+          { echo "### CI verdict"; echo "- required jobs: $([ -z "$bad" ] && echo OK || echo "FAILED: $bad")"; } >> "$GITHUB_STEP_SUMMARY"
+          [ -z "$bad" ]
