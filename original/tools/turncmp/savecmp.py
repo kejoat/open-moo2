@@ -26,7 +26,7 @@ class Field:
     name: str
     off: int
     size: int
-    kind: str = 'u'             # u = unsigned LE integer, s = NUL-terminated text (latin-1)
+    kind: str = 'u'             # u = unsigned LE integer, i = signed LE integer, s = NUL-terminated text (latin-1)
 
 
 @dataclass(frozen=True)
@@ -50,9 +50,19 @@ HEADER = Region('header', 0, 0x25D, 1, (
     Field('stardate_x10', 0x29, 2),
     Field('save_counter', 0x43, 1),
     Field('rng_seed', 0x257, 4),
-    Field('u16_25b', 0x25B, 2),
+    Field('colony_slot_high_water', 0x25B, 2),
 ))
-COLONY = Region('colony', 0x25D, 0x169, 250, (Field('owner', 0, 1), Field('planet', 2, 2)))
+# Colony fields marked "verified" in save.md were checked with one-action experiments (2026-12-13); the arrays are
+# indexed by empire (race) number, so an AI colony shows its entries at other offsets than the human's.
+COLONY = Region('colony', 0x25D, 0x169, 250, (
+    Field('owner', 0, 1), Field('planet', 2, 2), Field('population', 0x0A, 1),
+    *(Field(f'pop_job{k}', 0x0C + 4 * k, 4) for k in range(16)),
+    *(Field(f'growth_acc_race{k}', 0xB4 + 2 * k, 2) for k in range(8)),
+    *(Field(f'growth_race{k}', 0xC8 + 2 * k, 2, 'i') for k in range(8)),
+    Field('age_turns', 0xDC, 1),
+    Field('food', 0xE7, 2), Field('industry', 0xE9, 2), Field('research', 0xEB, 2), Field('bc_gross', 0xED, 2),
+    Field('bc_net_negated', 0xF9, 2, 'i'),
+    *(Field(f'queue{k}', 0x115 + 2 * k, 2, 'i') for k in range(8))))
 PLANET_COUNT = Region('planet_count', 0x162E7, 2, 1, (Field('planet_count', 0, 2),))
 PLANET = Region('planet', 0x162E9, 0x11, 360, (
     Field('colony', 0, 2), Field('star', 2, 1), Field('orbit', 3, 1), Field('kind', 4, 1), Field('size', 5, 1),
@@ -65,16 +75,25 @@ STAR = Region('star', 0x17AD3, 0x71, 72, (
     Field('color', 22, 1)) + tuple(Field(f'orbit{k}', 0x4A + 2 * k, 2) for k in range(5)))
 STAR_TAIL = Region('unknown_after_stars', 0x19A9B, 0x1AA0C - 0x19A9B, 1)
 PLAYER_COUNT = Region('player_count', 0x1AA0C, 1, 1, (Field('player_count', 0, 1),))
-PLAYER = Region('player', 0x1AA0F, 0xEA9, 8, (Field('leader', 0, 20, 's'), Field('race', 0x14, 20, 's')))
-TAIL_START = PLAYER.end         # 0x21F57
-REGIONS = (HEADER, COLONY, PLANET_COUNT, PLANET, STAR_COUNT, STAR, STAR_TAIL, PLAYER_COUNT, PLAYER)
+PLAYER = Region('player', 0x1AA0F, 0xEA9, 8, (
+    Field('leader', 0, 20, 's'), Field('race', 0x14, 20, 's'), Field('treasury_bc', 0x31, 4),
+    Field('population_total', 0xA5, 2), Field('food_produced', 0xA7, 2), Field('industry_total', 0xA9, 2),
+    Field('research_total', 0xAB, 2), Field('bc_gross', 0xAD, 2), Field('food_net', 0xAF, 2, 'i'),
+    Field('bc_net', 0xB1, 2), Field('bc_upkeep', 0xB3, 2), Field('research_accumulated', 0x1EA, 4),
+    Field('research_target', 0x320, 2), Field('food_deficit_turns', 0x7EB, 1)))
+# Ship table: 500 slots of 0x81 bytes (verified 2026-12-13: free slots all read mode 5 up to the last one).
+SHIP = Region('ship', 0x21F57, 0x81, 500, (
+    Field('name', 1, 21, 's'), Field('owner', 0x5E, 1), Field('mode', 0x65, 1), Field('star_or_trip', 0x66, 2),
+    Field('x', 0x68, 2), Field('y', 0x6A, 2), Field('trip_turns', 0x6D, 1), Field('trip_turns_left', 0x6E, 1)))
+TAIL_START = PLAYER.end         # 0x21F57 (= SHIP.start; the ship table ends at 0x31B4B)
+REGIONS = (HEADER, COLONY, PLANET_COUNT, PLANET, STAR_COUNT, STAR, STAR_TAIL, PLAYER_COUNT, PLAYER, SHIP)
 
 
 def _value(buf: bytes, base: int, f: Field):
     raw = buf[base + f.off: base + f.off + f.size]
     if f.kind == 's':
         return raw.split(b'\0', 1)[0].decode('latin-1')
-    return int.from_bytes(raw, 'little')
+    return int.from_bytes(raw, 'little', signed=f.kind == 'i')
 
 
 def _ranges(offsets: list[int], gap: int = 4) -> list[tuple[int, int]]:

@@ -35,12 +35,12 @@ class DiffTest(unittest.TestCase):
         base = COLONY.start + 3 * COLONY.elem_size
         b[base] = 2                                   # owner
         b[base + 2:base + 4] = (88).to_bytes(2, 'little')
-        b[base + 0xB6] = 0x49                         # unknown byte
+        b[base + 0x60] = 0x49                         # unknown byte
         r = diff_saves(bytes(a), bytes(b))
         el = r['regions'][0]['elements'][0]
         self.assertEqual((r['regions'][0]['name'], el['index'], el['offset']), ('colony', 3, base))
         self.assertEqual([(f['field'], f['after']) for f in el['fields']], [('owner', 2), ('planet', 88)])
-        self.assertEqual(el['unknown'], [{'offset': 0xB6, 'length': 1, 'before': '00', 'after': '49'}])
+        self.assertEqual(el['unknown'], [{'offset': 0x60, 'length': 1, 'before': '00', 'after': '49'}])
 
     def test_planet_and_star_text(self):
         a, b = blank(), blank()
@@ -63,10 +63,10 @@ class DiffTest(unittest.TestCase):
 
     def test_raw_tail_ranges_merge(self):
         a, b = blank(), blank()
-        for o in (0x30000, 0x30002, 0x30040):
+        for o in (0x32000, 0x32002, 0x32040):
             b[o] = 1
         r = diff_saves(bytes(a), bytes(b))
-        self.assertEqual([(x['start'], x['end']) for x in r['raw_ranges']], [(0x30000, 0x30002), (0x30040, 0x30040)])
+        self.assertEqual([(x['start'], x['end']) for x in r['raw_ranges']], [(0x32000, 0x32002), (0x32040, 0x32040)])
         self.assertEqual(r['raw_ranges'][0]['region'], 'tail')
         self.assertEqual(r['raw_ranges'][0]['before'], '000000')
         self.assertEqual(r['raw_ranges'][0]['after'], '010001')
@@ -97,7 +97,7 @@ class DiffTest(unittest.TestCase):
     def test_json_serialisable(self):
         a, b = blank(), blank()
         b[COLONY.start + 1] = 9
-        b[0x30000] = 1
+        b[0x32000] = 1
         json.dumps(diff_saves(bytes(a), bytes(b)))
 
     def test_parse_ignore(self):
@@ -106,6 +106,42 @@ class DiffTest(unittest.TestCase):
             parse_ignore(['0x12-0x10'])
         with self.assertRaises(ValueError):
             parse_ignore(['zz'])
+
+    def test_colony_named_fields_and_signed_growth(self):
+        a, b = blank(), blank()
+        base = COLONY.start + 2 * COLONY.elem_size
+        b[base + 0xA] = 7                                          # population
+        b[base + 0xC8:base + 0xCA] = (-27).to_bytes(2, 'little', signed=True)
+        b[base + 0xCA] = 0x10                                      # race 1 entry of the same array
+        b[base + 0x18] = 0x80                                      # fourth pop job entry: worker flag
+        b[base + 0x115:base + 0x117] = b'\xfd\xff'                  # queue slot 0
+        el = diff_saves(bytes(a), bytes(b))['regions'][0]['elements'][0]
+        got = {f['field']: f['after'] for f in el['fields']}
+        self.assertEqual(got, {'population': 7, 'growth_race0': -27, 'growth_race1': 16, 'pop_job3': 0x80,
+                               'queue0': -3})
+        self.assertEqual(el['unknown'], [])
+
+    def test_ship_record_fields(self):
+        a, b = blank(), blank()
+        base = savecmp.SHIP.start + 7 * savecmp.SHIP.elem_size
+        b[base + 1:base + 10] = b'Frigate 1'
+        b[base + 0x65] = 2
+        b[base + 0x68:base + 0x6C] = (334).to_bytes(2, 'little') + (124).to_bytes(2, 'little')
+        r = diff_saves(bytes(a), bytes(b))
+        reg = r['regions'][0]
+        self.assertEqual((reg['name'], reg['elements'][0]['index']), ('ship', 7))
+        got = {f['field']: f['after'] for f in reg['elements'][0]['fields']}
+        self.assertEqual(got, {'name': 'Frigate 1', 'mode': 2, 'x': 334, 'y': 124})
+        self.assertEqual(r['raw_ranges'], [])
+
+    def test_player_fields(self):
+        a, b = blank(), blank()
+        base = PLAYER.start
+        b[base + 0x31:base + 0x35] = (74).to_bytes(4, 'little')
+        b[base + 0xAF:base + 0xB1] = (-2).to_bytes(2, 'little', signed=True)
+        b[base + 0x320:base + 0x322] = b'\x1f\x46'
+        got = {f['field']: f['after'] for f in diff_saves(bytes(a), bytes(b))['regions'][0]['elements'][0]['fields']}
+        self.assertEqual(got, {'treasury_bc': 74, 'food_net': -2, 'research_target': 0x461F})
 
     def test_regions_do_not_overlap(self):
         end = 0

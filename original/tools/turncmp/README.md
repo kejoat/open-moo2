@@ -33,13 +33,21 @@ start of a game still asks for the home star name, and the first turn asks for a
 hand once and save (the sample used for the first results was taken at stardate 3500.1). If a dialog appears the run
 fails with exit code 3 and names the screenshot (`original/capture/headless-N/turncmp-<run>-turn.png`).
 
+## session.py: one-action experiments (issue #40)
+
+`session.py` keeps an instance running between calls (`load`, `click`, `move`, `snap`, `fin`, `exp`, `stop`; see its
+docstring), so a change can be made through the game's screens, saved as the "before" state, and one turn ended with a
+pinned RNG state. The experiments and the fields they named are in
+[`docs/re/formats/save.md`](../../../docs/re/formats/save.md) ("Named 2026-12-13 ..."). Start saves are local only
+(`local/tmp/savefields/saves/`).
+
 ## savecmp: what the diff reports
 
 `savecmp.diff_saves(a, b, ignore)` returns (and `--json` prints):
 
 ```
 { "size_a", "size_b", "size_equal", "changed_bytes", "ignored_offsets", "identical",
-  "regions": [ { "name": "header|colony|planet|star|player|planet_count|star_count|player_count|unknown_after_stars",
+  "regions": [ { "name": "header|colony|planet|star|player|ship|planet_count|star_count|player_count|unknown_after_stars",
                  "start", "end", "changed_bytes",
                  "elements": [ { "index", "offset",
                                  "fields":  [ { "field", "offset", "before", "after" } ],     # named fields
@@ -49,7 +57,7 @@ fails with exit code 3 and names the screenshot (`original/capture/headless-N/tu
 
 Region and field names follow [`docs/re/formats/save.md`](../../../docs/re/formats/save.md); each element lists its
 named fields that changed and every other changed byte as an unknown range relative to the element, so nothing is
-hidden. Bytes after the player table (0x21F57 to the end of the file) come as `raw_ranges`.
+hidden. The ship table (500 x 0x81 from 0x21F57) is a named region; bytes after it (0x31B4B to the end) come as `raw_ranges`.
 `--ignore 0x43` (repeatable, `a-b` ranges) removes offsets before comparing: the byte at 0x43 holds the slot of the last
 save (settings copy), so a before and an after save always differ there.
 

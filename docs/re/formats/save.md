@@ -130,19 +130,90 @@ A different RNG state changes the saved RNG state after one turn and, after six 
 the table after the stars and the tail (an AI empire builds a different ship design). So the original's turn is a
 pure function of (save, RNG state); nothing else (time, host) leaks in.
 
-**Still hypothesis (new, from the diffs)**
+**Hypotheses from the first diffs** (0x25B, the 0x81-stride records, +0x1EA, the table after the stars) were tested
+in the next section; the one still open there: the table after the stars (0x19A9B..0x1AA0C, 3953 bytes) holds a few
+bytes that change when empires expand (+0x19C, +0x285 in the first six-turn run) and +0x5A0..+0x640 of the player
+element is a table of small records that changes per turn (research or relations).
 
-- `u16` at 0x25B = high-water mark of used colony slots (5 at the start, 7 after a colony in slot 6, 10 after slot 9
-  at 3500.7): matches three observations, not tested further.
-- Tail from 0x22B70: records of 0x81 (129) bytes, with a 36-byte text field first (a ship design name) and numbers
-  after it: ship design or ship records. Periodic changes with stride 0x81 start near 0x22D74;
-  a second table with stride 0x81 changes from 0x23D76. Only the stride is known.
-- Player element: +0x31 treasury as above; +0x1EA small counter that rose with turns; +0x5A0..+0x640 a table of small
-  records that changes per turn (research or relations); the table after the stars (0x19A9B..0x1AA0C, 3953 bytes) holds
-  at least a few bytes that change when empires expand (+0x19C, +0x285).
+## Named 2026-12-13 by one-action experiments (issue #40)
+
+Conditions: as above; start save = a new game at stardate 3500.1 (human + 4 AI empires, 36 stars), RNG state pinned to
+0x12345678 in every run. Method: from the same start save change exactly one thing in the running game (through the
+screens, driver `original/tools/turncmp/session.py`), save immediately ("before" = pure effect of the action) and again
+after one turn, and diff against the untouched run with the same RNG state. All names are ours; offsets are from the
+element start unless noted. *Verified* = the value moved as stated and matched the screen (or two independent
+experiments agree); *hypothesis* = only a pattern.
+
+Baseline: a run without any action reproduces the start save byte for byte in the "before" state (except 0x43), and
+the after state is identical between runs (determinism, see above). The RNG state after the turn was the same
+(0x16add3da) in every experiment that did not change a colony's food balance below zero.
+
+**Colony element (0x169)**
+
+| Offset | Size | Name | Status |
+|---|---|---|---|
+| +0x0A | u8 | `population` (8 at the start, 7 after a turn with a food deficit of 4) | verified |
+| +0x0C + 4k | 4 x 16 | `pop_job[k]`: one entry per inhabitant, in order; byte 0 = race nibbles (0x11 x empire number) with bit 7 set for an industry worker, byte 1 = 2 for farmer or worker, 3 for scientist; bytes 2-3 zero | verified for farmer/worker/scientist moves (the human colony `00 02` farmer, `80 02` worker, `00 03` scientist; AI colonies `11 02`, `91 02`, `11 03` ...); entries 8..15 only guessed from the field size |
+| +0x08, +0x0B | u8 each | changed to 2 when the player moved a pop to industry (+0x08) or science (+0x0B), 0 / 0xFF otherwise | hypothesis (marker of a manual assignment) |
+| +0xB4 + 2r | u16 x 8 | `growth_acc_race[r]`: population growth accumulator in thousands, one entry per race/empire `r` (the human colony uses entry 0, an AI colony of empire 1 entry 1 ...); +1 turn adds the growth value; passing 1000 gives one more inhabitant; a starving turn wraps it by 1000 (73 - 127 + 1000 = 946) | verified (human: 73 -> 146 -> 219, with Housing 73 + 94 = 167, starving 946; AI entries by owner) |
+| +0xC8 + 2r | i16 x 8 | `growth_race[r]`: growth per turn in thousands, the "(+73k)" of the colony screen; negative when food is short ("-27k" with 3 farmers, "-127k" with 2) | verified against the screen |
+| +0xDC | u8 | `age_turns`: 0 on the founding turn, +1 every turn | verified (all colonies, new colony 0 -> 1) |
+| +0xE7 / +0xE9 / +0xEB / +0xED | u16 each | `food`, `industry`, `research`, `bc_gross`: the colony's production sums as the colony list shows them (4 farmers 8, 2 workers 6, 2 scientists 9, 15 BC). A farmer moved to industry: 8/6/9/15 -> 6/7/9/16; two workers to science: industry 0, research 18, BC 12 | verified |
+| +0xF9 | i16 | `bc_net_negated` = -(bc_gross - upkeep): -12 at the start (income +12, upkeep 3 = "20% buildings" on the Info screen), -13 / -9 after the changes above; a new colony has -2 | verified by three experiments |
+| +0x115 + 2s | i16 x 8 | `queue[s]`: production queue, slot 0 first. 0xFFFF empty, **0xFFFE Trade Goods, 0xFFFD Housing** (slot 0 changed fe->fd when Housing replaced Trade Goods); a building id >= 0 on a new AI colony (0x16); ship items 0xFF80 + n (a Frigate added to slot 1 wrote 0xFF8A, an AI queue holds 0xFF80): the exact meaning of n is open | verified for slots 0-1 and the two special values, rest hypothesis |
+| +0x12E | u8 | per-turn counter (AI colonies +30 per turn, the human colony from 0 to 0x78 after the first completed Trade Goods turn) | unknown |
+
+Not stored: the farmer/worker/scientist counts as numbers (they follow from `pop_job`).
+
+**Player element (0xEA9)** (the human is player 0)
+
+| Offset | Size | Name | Status |
+|---|---|---|---|
+| +0x31 | u32 | `treasury_bc` (62 -> 74 at +12; -3 after a production change that lowers income) | verified |
+| +0xA5 | u16 | `population_total` (8; 7 after a starving turn) | verified |
+| +0xA7 / +0xA9 / +0xAB / +0xAD | u16 each | empire sums `food_produced`, `industry_total`, `research_total`, `bc_gross` (same values as the colony fields, one colony) | verified |
+| +0xAF | i16 | `food_net` (0 at the start, -2 with 3 farmers, -4 with 2; Food readout of the colony list) | verified |
+| +0xB1 | u16 | `bc_net` = bc_gross - upkeep (the "+12 BC" readout; +13 after one pop moved to industry) | verified (width of the field is a guess) |
+| +0xB3 | u16 | `bc_upkeep` (3) | hypothesis |
+| +0x1EA | u32 | `research_accumulated`: research points collected for the current target; 0 at 3500.1, 9 after one turn at 9 RP, 18 after the next, 18 after one turn with 4 scientists, 14 in a starving turn | verified for the first turns (a 6-turn run showed 36, i.e. less than 6 x 9: unexplained, perhaps the target changed) |
+| +0x320 | 2 bytes | `research_target` (hypothesis: tech id + a second code): `04 0d` at the start, `1f 46` after choosing a physics tech, `12 3d` after a biology tech; choosing the already selected target changes nothing; `00 00` before the first choice | verified that it follows the choice; meaning of the two bytes open |
+| +0x7EB | u8 | `food_deficit_turns`: 0 -> 1 after a turn with food net below zero (human, two experiments), AI 1 -> 2 while its food net was -1 | verified for the first deficit turn, hypothesis as a counter |
+| +0x514 .. +0x57F | ~0x6C | scratch of the production dialog: the text of a design name and a design-like block change whenever the production screen is opened, with no effect on the game | verified (no game effect), ignore it in diffs |
+
+**Ship table (the former "tail from 0x22B70" hypothesis, now verified)**: **500 slots of 0x81 bytes from 0x21F57 to
+0x31B4B**; they are **ships (also queued ones), not designs**. Evidence: every empire starts with three records (two
+frigates, one colony ship; the human's are slots 6-8, owner 0), a monster record follows (slot 15), a ship added to a
+production queue takes a free slot at once, and a colony ship that founded a colony turns into a free slot.
+
+| Offset | Size | Name | Status |
+|---|---|---|---|
+| +0x01 | text, ~21 | `name`: design name plus a running digit | verified |
+| +0x5E (also +0x64) | u8 | `owner` empire index | verified (0 for the human's ships, others as the colony owners) |
+| +0x65 | u8 | `mode`: 0 in orbit at a star, 1 in transit, 2 move ordered (before the turn), 5 free slot, 6 queued / under construction | verified (G: 0 -> 2 -> 1; 5 on every unused slot; 6 for a queued Frigate) |
+| +0x66 | u16 | `star_or_trip`: star number while in orbit (7 = home star); in transit a counter that fell from 0x3F0 (ordered) to 0x1FC after one turn, meaning open | star number verified, rest hypothesis |
+| +0x68 / +0x6A | u16 | `x`, `y` in the star table's coordinate units (334, 124 = the home star; after one turn of a 78-unit trip 326, 184) | verified |
+| +0x6D / +0x6E | u8 | `trip_turns`, `trip_turns_left` (2 / 2 when ordered, 2 / 1 after one turn) | verified pattern |
+| +0x62 | u16 | 35000 on all starting ships: probably the build date (stardate x 10) | hypothesis |
+| +0x1D | u16 | colony ship only: 0 -> 0xFFFF when it was sent (target planet, none) | hypothesis |
+
+Bytes 0x31B4B..end hold more tables. Seen so far: **a per-empire block of 0x38 bytes from 0x31B50 holding the
+galaxy-map view** (the human's changed from 480 / 640 to 273 / 347 after the map was scrolled, hypothesis: view x, y)
+and some bytes that change with selections; per-turn event records near 0x32120 (one with planet number 0x58 and a
+food-shortage amount of 2, then 4: `58 04 02` / `58 04 04`, hypothesis: turn message "food shortage").
+
+**Hypotheses checked**
+
+- `u16` at 0x25B (now `colony_slot_high_water`): **supported, refuted as a count.** Values 5, 7, 8, 10 matched "highest
+  used colony slot + 1" in every observation; in the 6-turn run nine colonies existed with slot 8 free and the value 10,
+  and in the 3500.2 -> 3500.3 turn it went 7 -> 8 when slots 5 and 7 were filled although slot 6 already was. So it
+  is not the number of colonies.
+- The 0x81-stride records are **ships** (above), not designs. The ship **designs** are somewhere else (the player
+  element holds a design-like block near +0x325, a design name follows two flag bytes there); not named yet.
 
 ## Open from the verification plan
 
-Steps 1, 2 and 4 are done (reader/diff tool, region arithmetic, saves one turn apart); step 3 only for
-cross-references, not against screens; step 5 (1.50 line) not started. Naming the unknown fields of colony, player and
-tail is the next job, with controlled one-action experiments through the same harness.
+Done: steps 1, 2 and 4 for colony, player and the ship table (above). Open: where the ship designs and the fleet list
+live (a ship design experiment needs the DESIGN screen, which stayed disabled in the production dialog), tax and
+other empire settings (no tax rate exists as a screen in this build; the Info screen shows only a Reference page), BUY,
+leaders, relations, the research tech-level arrays, the table after the stars (0x19A9B..0x1AA0C), the per-turn
+counters at colony +0x12E and the tail after the ship table, and step 5 (1.50 line).
