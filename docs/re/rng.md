@@ -1,0 +1,85 @@
+# The random number generator of MOO2 1.31 (issue #24)
+
+Found 2026-12-13 in the 1.31 `ORION2.EXE` (addresses = Ghidra addresses of the project `moo2_v131`; same code in the
+English install, hash `4e11be14...`, and the French copy used for Ghidra, `f9006a4e...`: the constant sits at the same
+address in both). Code is described in own words; no listings. Names and addresses: [`labels.csv`](labels.csv) (`rng_*`).
+
+## Algorithm (verified)
+
+- **One generator, one state:** a 32-bit unsigned integer `S` in the global `rng_state` (data 0x1b1e34). The multiplier
+  constant appears once in the whole EXE (and no other LCG constants), so the whole game (map, combat, AI, events) draws
+  from this one stream.
+- **Step:** `S = S * 0x41C64E6D + 0x3039 (mod 2^32)` (the classic ANSI-C/glibc-style constants 1103515245 and 12345).
+  The full 32-bit state is used (no `>> 16`).
+- **`rnd(n)`** (`rng_rnd` 0x1247a0, Watcom register convention: `n` in EAX, result in EAX): returns an integer in
+  **1..n**.
+  1. `n` is an unsigned 32-bit number. If `n == 0` the result is 1 and **the state is not advanced**.
+  2. `q = 0xFFFFFFFF div n`, `limit = q * n`.
+  3. Step the generator; if the new state is `>= limit` (the biased tail), step again (rejection sampling).
+  4. Result `= S div q + 1`.
+  - `n == 1` always gives 1 but still consumes one step (a state of 0xFFFFFFFF is rejected and steps again).
+  - For `n` below 2^16 rejections are very rare; for `n > 0x80000000` about half of the draws are rejected.
+  - It is a **division**, not a modulo and not a shift: the high bits decide the result, so the weak low bits of the LCG
+    do not show.
+- **Other helpers:** `rng_srand` (0x124820, `S = EAX`), `rng_get_seed` (0x12484c, returns `S`). Nested uses save the
+  state with `get_seed` and restore it with `srand` (pairs inside the same function, e.g. 0x9d816, 0xbc30b, 0xb4041),
+  which makes sub-sequences reproducible without disturbing the main stream. No separate "dice" or "0..n-1" helper was
+  found: callers adjust the 1..n result themselves (`rnd(n) - 1`), the 528 call sites in 191 functions all call 0x1247a0.
+- The step is **not** the Watcom C `rand()`; it is own code.
+
+## Seeding
+
+- **Program start:** `rng_seed_startup` (0x107ca, reached from the init code) calls `rng_srand` with a fixed-seed
+  option value (`[0x18b27c]`, normally 0) or else `rng_srand_time` = `srand(time(NULL))` (Unix time stamp: the state
+  seen at the main menu was a time stamp of the start day, verified). Hypothesis: `[0x18b27c]` is a command line or
+  settings option (not tested).
+- **New game:** after the ruler name is chosen the game stores the **current state** in the galaxy seed variable
+  (`[0x191cb6]`), which is again a time stamp, and reseeds with it (`rng_reseed_galaxy` 0x62c70, after the galaxy
+  generation buffers are allocated) so the galaxy can be rebuilt from this one number. Verified: three re-seeds in the
+  first 2000 draws of a new game all produced the state `step(0x191cb6)`.
+- Load game: not tested (hypothesis: the saved seed is restored through `rng_srand`; 34 `srand` call sites).
+
+## Where it lives (DOSBox Staging 0.83.1, this install, 2026-12-13)
+
+| | Ghidra | DOSBox linear (flat, REST `memory/`) |
+|---|---|---|
+| code `rng_rnd` | 0x1247a0 | 0x3487a0 (code delta +0x224000) |
+| `rng_state` | 0x1b1e34 | **0x3cfe34** (data delta +0x21e000) |
+| `rng_galaxy_seed` | 0x191cb6 | 0x3b2cb6 |
+
+DOS/4G places the objects at a load-dependent base; re-derive it by searching for the bytes `6d 4e c6 41 05 39 30`
+(the multiply/add of the step), then the state address is in the 4 bytes before the constant in the `imul` that
+precedes it (the instruction is `imul eax,[state],0x41C64E6D`).
+
+## Verification (2026-12-13, headless DOSBox 0.83.1, `MOO2_INSTALL=1.31-en`, test config, no sound, no window)
+
+1. Booted to the main menu; the state was constant at `0x6b1ed3f1` (a Unix time of the start, read three times).
+2. Installed a tiny recording hook in guest memory (jump from the end of `rng_rnd` to a stub in free low memory that
+   stores `n`, result and new state of every call in a ring; written through the REST memory PUT; hook code is not kept
+   in the repo, it only needs ~60 bytes of x86).
+3. Started a new game and went through race, ruler name and banner (stops at the galaxy generation). The hook recorded
+   the first **2000 calls**: 1997 reproduced exactly (`n`, result and state after) by `moo2rng.py` chained from the
+   previous recorded state, starting from `0x6b1ed3f1`; the first call was `rnd(8) = 1` (ruler name pick). The 3
+   exceptions are exactly the re-seeds: each time the state after the call was `step(srand-seed)` with
+   `0x6b1ed453` = the value in `[0x191cb6]`. Most of the draws were `rnd(829)` (1658 calls, galaxy generation), then
+   `rnd(3)`, `rnd(2)`, `rnd(252)`, `rnd(200)`...
+4. Not covered: `n` above 2^31 and the n = 0 path in the game (tested in unit tests from the code reading only: *static*),
+   load game, the fixed seed option.
+
+## Findings for README / skill (to be merged by the main thread)
+
+- `original/README.md` and skill `moo2` (memory map / code addresses): RNG = 32-bit LCG `S = S*0x41C64E6D + 0x3039`,
+  `rnd(n)` 1..n by rejection (limit `0xFFFFFFFF//n*n`) and `S // (0xFFFFFFFF//n) + 1`, n=0 gives 1 without a step;
+  state at data 0x1b1e34 (DOSBox 0x3cfe34 here), galaxy seed 0x191cb6; startup `srand(time)`, new game reseeds from the
+  stored galaxy seed; 528 call sites; tool `original/tools/moo2rng.py`. The community hypothesis (multiplier 1103515245
+  plus rejection sampling) is **confirmed** (incl. increment 12345 and the use of all 32 bits).
+- Skill `dos-game-re`: (1) find the RNG by searching the raw EXE for LCG constants (here the multiplier occurred once);
+  (2) a flat-model extender (DOS/4G) shifts code and data by object-specific deltas, derive them from one known
+  instruction; (3) **a hook through REST memory PUT works**: write a stub into free conventional memory (checked
+  zero, here 0x60000+; the text page 0xB8000 is NOT safe, the game uses it) and a 5-byte `jmp` over two instructions,
+  to record call arguments and results of a routine in a ring (no breakpoints needed); (4) verify an LCG by chaining
+  recorded (n, result, state-after) tuples: mismatches mark re-seeds.
+- Gameplay notes (player view): the galaxy of a new game depends only on the stored galaxy seed (time of the new-game
+  start, in seconds); starting two games in the same second with the same choices should give the same galaxy
+  (hypothesis, not tested). Combat and events use the same stream, so save-scumming changes outcomes only if the state
+  at load differs (hypothesis).

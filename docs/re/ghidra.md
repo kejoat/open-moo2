@@ -21,7 +21,7 @@ powershell -File original\tools\ghidra\run.ps1 -Script Survey.java              
 - `build-lx-loader.ps1` also downloads Gradle 8.14.3 (SHA-256 pinned) into `local\tools\`; Gradle cache in `local\cache\gradle`.
 - Helper scripts (own code, `original/tools/ghidra/`): `import.ps1`, `run.ps1`, `build-lx-loader.ps1`;
   GhidraScripts `ReapplyFixups`, `ClearNoReturn`, `SeedFunctions` (part of the import pipeline) and the inspection
-  helpers `Survey`, `Identify`, `Coverage`, `Gaps`, `Disasm`, `Bytes`, `Callers`, `DataAt`, `NoReturn`, `FixupCheck`,
+  helpers `Survey`, `Identify`, `Coverage`, `Gaps`, `Disasm`, `Bytes`, `Callers`, `RefsTo`, `DataAt`, `NoReturn`, `FixupCheck`,
   `ListLoaders`, `ListOptions`. Their output goes to the console / `local\tmp\ghidra\`; do not paste whole listings into the repo.
 
 ## The loader (third party, approved by the owner for issue #3)
