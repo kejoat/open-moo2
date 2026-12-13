@@ -61,6 +61,8 @@ copies (what most players own), the 1.1 EXE as the oldest baseline.
   English 1.31), plus the official 1.31 Win95 EXE (statically confirmed for both own digital copies: same
   `Orion2.exe` hash, string "Ver 1.40b23"). 1.40b changes behaviour against 1.31 (bug fixes, a post-warp tech age,
   cloak changes, extra command-line switches), so it is not a vanilla reference, but it is what most players have.
+  The two current store versions carry identical game files and differ only in their DOSBox wrapper (DOSBox
+  version, sound IRQ, save location, store metadata): [`docs/re/install-layouts.md`](../docs/re/install-layouts.md).
 - **Community 1.50 series** (moo2mod.com, separate `ORION150.EXE`): "1.50 Standard" fixes bugs without balance
   changes, "1.51 improved" is a balance mod; today's multiplayer standard. Useful as a list of known rule bugs.
 - **Community RE references** (read only, never copy code; mind the licences): ModdingWiki "LBX Format" page,
@@ -85,7 +87,11 @@ generator switches, Lua data model and install requirements: [`docs/re/community
   `0xFEAD`, u16 0, u32 offset table of count+1 entries (last = file size), padding up to 0x800 that is not always zero
   (must be kept), entries back to back. 11 files with the `.LBX` extension are Smacker videos (`SMK2`), not archives.
   *Hypothesis (header survey):* ~6.5k image/animation entries (width, height, frame count, flags, frame offset
-  table), ~4.3k text/record tables (u16 count, u16 record size), 96 WAV sounds, fonts in 12,544-byte blocks.
+  table), ~4.3k text/record tables (u16 count, u16 record size), 96 WAV sounds, fonts in 12,544-byte blocks. No
+  public third-party tool decodes the entry contents; image and palette coding is our own RE task.
+- **Saves** (spec: [`docs/re/formats/save.md`](../docs/re/formats/save.md)). *Third-party claims, hypothesis:*
+  `SAVE<n>.GAM`, fixed tables for colonies (0x169-byte records from 0x25D), planets (0x11-byte records from
+  0x162E9), stars (0x71-byte records from 0x17AD3) and up to 8 players (0xEA9-byte records from 0x1AA0F).
 
 ## Known facts
 
