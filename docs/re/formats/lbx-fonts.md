@@ -4,6 +4,8 @@ Status 2026-12-13 (issue #45). Tool: [`original/tools/lbxgfx.py`](../../../origi
 `decode_glyph()`, `render_text()`), tests `original/tools/tests/test_lbxgfx.py` (synthetic font). Marks as in
 [`lbx-images.md`](lbx-images.md). No game data here.
 
+C++ port (issue #49): `src/formats/src/font.cpp`, tool commands in [`docs/tools/font.md`](../../tools/font.md); the data-gated test compares every decoded frame, palette and glyph with `lbxgfx.py digest`.
+
 The font archives (`FONTS.LBX`, language sets `FONTS?.LBX`, `IFONTS.LBX`) hold the fonts in entry 0 and palettes in
 the other entries ([`lbx-palettes.md`](lbx-palettes.md)). The old guess "13 glyph blocks of 12,544 bytes" of
 [`lbx.md`](lbx.md) was wrong: those are the palettes.

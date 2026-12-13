@@ -4,6 +4,8 @@ Status 2026-12-13 (issue #45). Tool: [`original/tools/lbxgfx.py`](../../../origi
 `survey`), tests `original/tools/tests/test_lbxgfx.py` (synthetic entries only). Container: [`lbx.md`](lbx.md); palettes:
 [`lbx-palettes.md`](lbx-palettes.md); fonts: [`lbx-fonts.md`](lbx-fonts.md). Own wording; no game data here.
 
+C++ port (issue #49): `src/formats/src/picture.cpp`, tool commands in [`docs/tools/image.md`](../../tools/image.md); the data-gated test compares every decoded frame, palette and glyph with `lbxgfx.py digest`.
+
 Marks: **verified** = observed in the running original (headless DOSBox Staging 0.83.1, 1.31 English install, test
 config, 2026-12-13): the decoded pictures, composed with the decoded palettes, reproduce DOSBox screenshots pixel for
 pixel (section "Verification"). **Static** = read from the 1.31 EXE in Ghidra (draw routines of the support library),

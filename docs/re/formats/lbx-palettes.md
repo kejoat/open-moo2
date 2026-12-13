@@ -4,6 +4,8 @@ Status 2026-12-13 (issue #45). Tool: [`original/tools/lbxgfx.py`](../../../origi
 `png --palette`), tests `original/tools/tests/test_lbxgfx.py`. Marks as in [`lbx-images.md`](lbx-images.md)
 (verified = reproduced DOSBox screenshots pixel for pixel; static = read from the 1.31 EXE). No game data here.
 
+C++ port (issue #49): `src/formats/src/palette_entry.cpp`, tool commands in [`docs/tools/palette.md`](../../tools/palette.md); the data-gated test compares every decoded frame, palette and glyph with `lbxgfx.py digest`.
+
 ## Where the game takes its colours (verified)
 
 The 256-colour VGA palette on screen is built from two sources:

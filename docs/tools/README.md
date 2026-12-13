@@ -1,7 +1,7 @@
 # openmoo2-tool
 
 The command-line tool for fans and modders, shipped with the releases (issue #31). Built from the `cli` layer; it needs
-no window and no game data for the commands below. The `lbx` commands read LBX files of your own game copy (see [`lbx.md`](lbx.md)).
+no window and no game data for the commands below. The `lbx`, `image`, `palette` and `font` commands read LBX files of your own game copy (see [`lbx.md`](lbx.md)); what they export is game data and is never committed or published.
 
 ```
 openmoo2-tool [--json] <area> <action> [arguments]
@@ -41,6 +41,9 @@ openmoo2-tool <area> <action> --help # description, one usage line, examples
 | `lbx list FILE` | entries of an LBX archive: index, offset, size, guessed type ([`lbx.md`](lbx.md)) |
 | `lbx info FILE` | header facts: entry count, padding, video yes/no |
 | `lbx extract FILE --out DIR` | write the entries as files (`--dry-run`, `--force`) |
+| `image info FILE [ENTRY]`, `image export FILE ENTRY --out DIR` | picture headers; frames as PNG ([`image.md`](image.md)) |
+| `palette export FONTFILE --out DIR` | palettes and mouse cursors of a font archive as PNG ([`palette.md`](palette.md)) |
+| `font info FONTFILE`, `font render FONTFILE --font N ...` | the six fonts; text or glyph sheet as PNG ([`font.md`](font.md)) |
 
 New commands are added with `Tool::add()` (`src/cli/include/openmoo2/cli/tool.hpp`): area, action, one-line summary,
 examples text and a function returning a `CommandResult` (`data` for key/value results, `text` for a table in plain

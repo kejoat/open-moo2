@@ -239,6 +239,21 @@ class PngTest(unittest.TestCase):
                 G._require_local(d)
 
 
+class DigestTest(unittest.TestCase):
+    def test_digest_lines_of_a_synthetic_archive(self):
+        pic = picture(2, 1, [rle_frame(0, [(0, [(0, [3, 4])])])], palette=(10, [(1, 2, 3)]))
+        e = [pic, b"zzzz"]
+        data = struct.pack("<HIH", 2, lbx.MAGIC, 0) + struct.pack("<3I", 0x800, 0x800 + len(pic), 0x800 + len(pic) + 4)
+        data += b"\0" * (0x800 - len(data)) + b"".join(e)
+        with tempfile.TemporaryDirectory() as d:
+            p = Path(d) / "T.LBX"
+            p.write_bytes(data)
+            lines = list(G.digest_file(p))
+        self.assertEqual([ln.split()[:4] for ln in lines], [["Q", "T.LBX", "0", "0"], ["P", "T.LBX", "0", "0"]])
+        self.assertEqual(lines[1].split()[4], f"{zlib.crc32(bytes([3, 4]) + bytes([1, 1])) & 0xFFFFFFFF:08x}")
+        self.assertEqual(lbx.guess_entry_type(b"\0" * 12544), "palette")
+
+
 @unittest.skipUnless(os.environ.get("MOO2_LBX_DIR"), "set MOO2_LBX_DIR to check real files")
 class RealDataTest(unittest.TestCase):
     def test_every_graphics_entry_decodes(self):

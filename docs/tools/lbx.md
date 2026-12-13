@@ -20,7 +20,7 @@ usage: openmoo2-tool [--json] lbx extract FILE --out DIR [--dry-run] [--force]
 
 - **list**: every entry with index, offset, size and a guessed type (`image`, `image-anim`, `text-table`,
   `record-table`, `wav`, `empty`, ... the same guesses as `original/tools/lbx.py`; a guess from headers and sizes only,
-  nothing is decoded). A Smacker video `.LBX` (`INTRO`, `*FIN`, `SIMTEX`) is reported as a video, not as an error.
+  nothing is decoded; the 12,544-byte entries of the font archives are labelled `palette`, decoded by the [`palette`](palette.md) and [`font`](font.md) commands, pictures by [`image`](image.md)). A Smacker video `.LBX` (`INTRO`, `*FIN`, `SIMTEX`) is reported as a video, not as an error.
 - **info**: file kind, size, entry count, version field, start of the entry data, padding size and whether it is all
   zero, trailing bytes after the last entry, number of empty entries, entry count per guessed type; for a video the
   Smacker signature, size and frame count.
