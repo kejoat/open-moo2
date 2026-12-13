@@ -203,6 +203,14 @@ Setup and details: [`docs/re/ghidra.md`](../docs/re/ghidra.md); names: [`docs/re
   CSV (`import.ps1 -Symbols`) it seeds the real entries. Rebuilt shared projects: routine bodies within 10 % of the
   debug size 730 of 816 (before: 33), 5,566 functions, 93.3 % code coverage in 1.31; without the CSV 4,861 functions,
   91.1 %. `-Types` applies 633 register prototypes and 73 structs of the support library (1.31 project, local only).
+- **Switch tables and gap filling** (#47): Watcom compiles about 1,344 `switch` statements to jump tables inside the
+  function (Ghidra leaves their case blocks undisassembled), and data dwords that look like code addresses made
+  Ghidra refuse about 2,400 real instructions; `SwitchTables.java` and `FillFallThroughGaps.java` fix both. Now 805 of
+  810 routine bodies match the debug sizes (the rest include inline tables) and 97.5 % of the code is covered, in
+  both shared projects (1.40b23 got the same prototypes; data +0x8000). **Own struct types** `colony_rec`,
+  `planet_rec`, `star_rec`, `player_rec`, `ship_rec` are generated from the verified save layout
+  (`tools/ghidra/gen_game_types.py` -> `game-types.json`) and applied to the table pointers; the 30 most-called game
+  routines have own names and register prototypes (`game-routines.json`, also in `labels.csv`).
 
 ## Community 1.40b23 EXE vs. official 1.31
 
