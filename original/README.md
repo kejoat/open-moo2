@@ -274,7 +274,16 @@ cost. Monster designs come from six code routines (guard and roaming variants), 
 500/1500 (*live-verified* for two). Events: one per-turn routine (from turn 50, a roll against 512 scaled by
 difficulty, 29 types, monster gates at turns 100-300). Difficulty byte at data 0x191CB0 (0 Tutor .. 4 Impossible);
 the `setting_table` is a flat production bonus for AI colonies only. All 38 race pick costs match the custom race
-screen. Open: a few armour/shield/ground-unit columns, Antaran routines, AI objective names.
+screen.
+
+**Antarans, AI, New Game options** (#48, `rule-tables.md` 2.1i-2.1j, model `tools/antarans.py`): the Antaran attack
+rules (start delay by civilization level 200/100/0 turns, counter steps every 25 turns, buying order, attack test
+against the counter with a 4x force ratio, up to 6 ships deployed at the galaxy edge) were *verified live* by poking
+the stardate and the counters; targets and the five fleet designs are static. The AI's per-race value is its
+diplomacy personality (ten tables), the objective byte selects spies / transports / colony ships / research-industry
+split. New Game option bytes at data 0x191CAF..0x191CB5 and 0x191BDE (difficulty, opponents, galaxy size and age,
+tactical combat, civilization level, random events, Antaran attacks). The hull table's remaining columns are named;
+the comet event needs another event slot running (checked in the disassembly).
 
 **Differences between versions:** only the step **1.1 -> 1.30** changes rule tables: the Creative pick costs 8
 instead of 6, the Psilon stock race gets a large home world instead of an artifacts world, four weapons change (space,
