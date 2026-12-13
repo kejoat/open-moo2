@@ -117,13 +117,53 @@ Sources (the authors' own pages):
 - Implication: **tests of our RE must name the build**: official 1.31 baseline versus 1.40b23 (what the digital
   installs run). Hash the EXEs.
 
+## 3a. Official patch history (1.1 to 1.31)
+
+Source: the official-version changelog `CHANGELOG_131.TXT` of the MOO2 1.50 Project [S2], read completely 2026-12-13; it
+compiles the original readmes (the authors of the compilation are the project team). **Community-documented, hypothesis**:
+we have not compared the versions in the running game. Own words; "(unlisted)" = the changelog says the readme omitted
+it. Relevance: our builds are 1.1, 1.30 and 1.31, so rule differences below are candidates for RE tests and for the
+remake's version fidelity (Classic = 1.31).
+
+| Version | Rules | AI and diplomacy | UI | Bugs and crashes |
+|---|---|---|---|---|
+| **1.1** (North American release, 1996-11-22) | Custom race: food penalty -1 becomes -0.5 and costs -3; ship-defence bonuses +20/+40 become +25/+50 at the same price; new "Poor home world" pick (-1, mineral-poor home) | - | Star renaming after first colonisation (15 chars); Z in tactical combat vs the computer = super-fast mode; Alt-C resets the Hall of Fame | - |
+| **1.2** (patch 1996-11-25, EU CD Dec 1996) | Evolutionary Mutation gives exactly 4 points (was random), cannot turn Creative into Uncreative (unlisted), can pick Warlord (unlisted) | Demand-a-system sends the right message; gifts no longer hurt relations | Shield strength shown right in Ship Design (incl. Multi-Phased, unlisted); F9 distance between stars (unlisted); better destination lines and planetary shield graphics; greyscale leader portraits in combat info (unlisted); readable leader names in Colony screen (unlisted); Hall of Fame records scores and longer names | Crashes: opening menus, long home-system name, Antaran ship capture in combat, long emperor name on leader victory; null-modem play more reliable; music cut-off in hot-seat tech trade; black hand icon before combat; black bombing explosions |
+| **1.3** (English 1997-03-03, German CD Mar 1997) | Tutor easier; Custom Race on all difficulties; **Creative costs 8 picks** (so base Psilon loses Artifacts home world, gains Large home world); **attacker moves first in combat** (Antarans, Guardian, monsters always first); no system special if a monster survives combat; tie vs Guardian also awards Loknar's special; Loknar grants 2 extra random techs (none if owned, unlisted); human players in single player get fixed ship slots; Gyro-Destabilizer 75 space, 50 BC, 1-4 damage per size class; Ion Pulse Cannon 30 space, 2-10 damage, no Heavy mount; Plasma Cannon 25 space; fighters 50% to survive self-destruct/warp-core explosions; assault shuttles one-shot (marines land, no return); yellowed/reddened tractor slot disables on the opponent's next turn (unlisted); Wide Area Jammer no longer stacks with jammer evasion (unlisted); Damper Field blocks marine casualties of Neutron Blaster and Death Ray; Time Warp Facilitator extra turns after the opponent's turn; Missile Base ECCM at once without space (unlisted); satellite missiles ECCM, ARM and FAST at level 1 without space (unlisted), satellites get Warp Dissipator (unlisted); Guardian 2 Spatial Compressors; Antaran Raider carries a Neutronium Bomb, Intruder 2 Compressors, jammers on higher difficulties (unlisted); colony base upkeep 5 BC becomes 0 (unlisted) | AI mounts Stellar Converters on Doom Stars (unlisted); Antaran/Guardian loadouts as left | "Last Race" button; custom race naming; rename single ships; refit offers an existing design of the same size; T ends turn in combat; click marines for ground stats; queue lists planet names; < > skip outposts; relocation hotkey F5, Alt-F5 cancels; Trade Goods/Housing highlighted (unlisted); asteroid icon; Grogg renamed; German language | Modem sync and battle-result sync; Tiny planetary shield crash; animated tractors removed (crash); lockup with all ships in stasis; stasis ships immune to explosions; Elite crews reachable; negative tribute income gives 0; Freighters window crash (unlisted); **research and income above 32,767 clamp instead of overflow**; stolen/captured current target reassigns research; high shield tech no longer grants lower ones (unlisted); humans can trade Antaran tech; leaders start at their level threshold 60/150/300 (unlisted); special leaders hireable and give their tech even later; Galactic Lore works; Assassin kills a reported spy; 5-turn ETA bypass via leader pool closed; captured officer ships not refittable from popup; scrapping captured ships can teach improved fuel cells |
+| **1.31** (EN/DE/FR/ES 1997-04-11) | **Optional tactical ship initiative** (Game/Settings): order by beam attack / 10 plus combat speed, small ships tend to go first; demanding "leave system" removes all of that race's ships in the fleet, not only armed ones | Fewer "too powerful" messages; less erratic AI diplomacy (e.g. war for expansion) | Same-system planet labels coloured as in the Windows 95 build; colony colours changed (toxic gold, radiated red; tiny-planet colour bug not fully fixed); Alt-CRUNCH cheat warning in multiplayer; Hall of Fame records scores | Ships caught in a Black Hole Generator die after two turns with initiative (before: stayed immobile) |
+| 1.31 ES+IT (CD, 1997-05) / multilingual / BP | language selection in Game Settings (Italian, five languages, Brazilian Portuguese redraw) | - | wording when printf templates are missing | colony-ship count in System window; scrollbar in officers fleet grid (BP) |
+
+Counts: roughly 70 distinct items over 1.1 to 1.31 (3 + 22 + ~55 + 8 + 4).
+
+Notes for RE and remake fidelity (all hypothesis):
+
+- The big rule jump is **1.2 to 1.3** (creative cost 8, attacker first, weapon numbers, shuttles, 16-bit clamp). Tests on a
+  1.1 build will differ from 1.30 in weapon space/damage values and in custom-race prices; tests on 1.30 vs 1.31 differ
+  only where ship initiative or the BHG rule apply (initiative defaults to off, so most 1.30 and 1.31 combat should match).
+- The research/income **clamp at 32,767** exists since 1.3, so the later "16-bit research clamp" lines (A6, B26) concern
+  other counters.
+- 1.40 and 1.50 apply to 1.31 only; they inherit all the changes above.
+
 ## 4. Change catalogue for the remake
 
 Legend: type **bug** = clearly unintended behaviour, **design** = deliberate change. Default suggestion: **Modern** =
 on in Modern mode, **opt** = off, optional, **n/a** = not applicable (tooling, platform, DOS-specific). In Classic mode
 nothing is on unless stated. Sources: [S2] changelogs unless stated; 1.40 items marked (1.40). Everything is a community claim.
 
-### A. Crash and stability fixes (10 entries, grouped)
+Mapping of the complete 1.40 changelog (`CHANGELOG_140.TXT`, read completely 2026-12-13; it lists builds b23 to b25f,
+nothing for b19 to b22 and no AI items). Items marked **(1.40)** below came with 1.40b23 and are therefore in the
+1.40b23 build that the GOG and Steam DOS versions ship; the 1.40 executable adds about 28K code and 4K data. Item to
+entry: Post-Warp age D1; Cluster galaxy D2 (single player only; F3 is the 1.50 multiplayer extension); improved home
+systems D3; `/nonebula /nowh /nobh /noorion /nosplint` D7; `/minstart ... /goodstart` D8 (the four switches modify the
+same planet and stack); `/picks` D4; `/planets` D3 (2 to 5, default 2); `/droids` D6; `/nohousing` D5; `/noreport` and
+`/noscan` D41 (new; the 's' hotkey still allows detailed scans, a known bug); Last Race / modem / TEN buttons F7;
+VESA message A10; redraw fixes A1; ESC on Custom Race E23 (new); leaders crash A2; credit cheat and its side effects
+B1, B7; repeat-item cancel B1; artifact LAN B5; colony/outpost consumption B2; Stealth/Cloak/Phasing scan B3, B20;
+phasing revert B3; tractor move crash A3; BHG with initiative B4; RKERNEL.COM patch A11 (new). b24 changes nothing
+functional (fixed patcher, A10). b25: faster fades E3, tactical combat default E5, missile rack default E24 (new), Menlo
+30,000 RP E11; b25f: v-sync off E3, queue warnings E7/E24.
+
+### A. Crash and stability fixes (11 entries, grouped)
 
 | # | Change | Type | Default |
 |---|---|---|---|
@@ -136,7 +176,8 @@ nothing is on unless stated. Sources: [S2] changelogs unless stated; 1.40 items 
 | A7 | Memory corruption on new game; autosave before combat (single player autosaves each turn) | bug / QoL | Modern |
 | A8 | Hang with tractored ship at combat end; stall on stasis ships; Z-mode explosion stall | bug | n/a |
 | A9 | Localisation crashes (Italian text file, German treaty request) | bug | n/a |
-| A10 | Startup problems in pure DOS or particular DOSBox settings; VESA false message (1.40) | bug | n/a |
+| A10 | Startup problems in pure DOS or particular DOSBox settings; VESA false message (1.40); b24 patcher fixed to run under DOSBox | bug | n/a |
+| A11 | LAN lockups/crashes on Windows XP through the network driver file `RKERNEL.COM` (a two-spot byte patch, needless in DOSBox) (1.40) | bug | n/a |
 
 ### B. Rule bug fixes (55 entries)
 
@@ -217,7 +258,7 @@ nothing is on unless stated. Sources: [S2] changelogs unless stated; 1.40 items 
 | C13 | AI boarding illegal targets, extra boarding with initiative 2.0, AI/AUTO colony scoring, Absorber damage estimate | bug | Modern |
 | C14 | AI strength estimates for modded satellites, missile bases, fighter garrisons (bomber bays count) and hard shields; AI vs BHG ships | bug | Modern |
 
-### D. Balance, design and parameter groups (40 entries)
+### D. Balance, design and parameter groups (41 entries)
 
 | # | Change | Type | Default |
 |---|---|---|---|
@@ -260,9 +301,10 @@ nothing is on unless stated. Sources: [S2] changelogs unless stated; 1.40 items 
 | D37 | Monsters: `monsters_stay_chance`, `monsters_stay`, `eel_spawn_frequency`, `max_eels`, `crystal_keep`, `monster_hit_points`, `monster_drive`, `amoeba_regeneration`; target search range +10% | design | opt |
 | D38 | Antarans: `antaran_fleet` table, `antaran_attack_chance_lucky_divisor`, `impossible_human_attack_chance_multiplier`, `lab_and_lore_against_antarans`, `ion_affects_antarans`, `antaran_star_fortress_space`; Warp Interdictor range back to 3 parsecs | design | opt |
 | D39 | Ship systems: `fuel_cells`, `drive`, `ship_communication_range`, `scan_bonus`, `scout_lab_research_bonus`, `jump_gate_speed_bonus`, `artemis_system_net`, `starbase_special` | design | opt |
+| D41 | `/noreport` (diplomacy report button off, tech demands and trades greyed) and `/noscan` (combat scan button off, quick scans stay) (1.40) | design | opt |
 | D40 | Improved-mod deltas (README_150i, [S3]): tractors per size 1,2,4,6,8,10; race pick prices (e.g. Feudal -6, Democracy 7, Unification 8, Telepathic 8); outpost ship 200; missile x2 12 space; ECCM +50%; Phase Shifter enabled; Iridium range 8; Wide Area Jammer fleet +50; computer prices; Scout Lab 2,5,10,20,50,100; jump gate +4; eel cap 6 | design | opt (mod preset) |
 
-### E. Interface and quality of life (22 entries)
+### E. Interface and quality of life (24 entries)
 
 | # | Change | Type | Default |
 |---|---|---|---|
@@ -288,6 +330,8 @@ nothing is on unless stated. Sources: [S2] changelogs unless stated; 1.40 items 
 | E20 | Start-of-turn report order, GNN news fixes, popup timeouts (about 1 hour), "nooo" shout rules (`leader_dies_with_no`) | QoL | Modern |
 | E21 | Language support: five languages, label templates, custom LBX paths per language | n/a | n/a (remake localisation concept) |
 | E22 | Sound: sound off in super-fast combat, separate SFX volume | QoL | Modern |
+| E23 | Escape on the Custom Race screen no longer leaves "Last Race" shown instead of "Custom" in race selection (1.40) | bug | n/a |
+| E24 | Design dock missile default is the x2 rack instead of x5 (1.40b25); build-queue warnings for housing/trade goods/repeat above a product are off when auto-delete is off (b25f) | QoL | Modern |
 
 ### F. Multiplayer (10 entries)
 
@@ -325,7 +369,7 @@ nothing is on unless stated. Sources: [S2] changelogs unless stated; 1.40 items 
 | G15 | Cheat codes of 1.40 FAQ (research all, add 1000 BC, finish research or production, show score, unlock buildings, omni picks); `menlo_research_points`; cheats disabled in multiplayer | design | opt |
 | G16 | Mods and maps released as separate bundles: ICE versions 16 to 35, VDC series, Melee, Version 1.2, GoodMap sets, mirror and spiral maps, Randomize Tech mod, PICKS.CFG | design | opt |
 
-Counts (second pass, 2026-12-13): A 10, B 55, C 14, D 40, E 22, F 10, G 16 (total 167; before: A 10, B 32, C 8, D 16, E 15, F 7, G 12 = 100). Each entry groups several changelog lines. In group D every entry that names `parameters` is a switch family; the remake offers these as options on top of 1.31 rules. Switch names for older entries: B7 `keep_research_on_breakthrough`; B9 `max_pop_freighted`, `zero_colony_lost`; B10/G7 `n_spies_bonus` and related spy keys (D28); B14 `lightning_field_mode`, `plasma_web_dissipation_step`; B18/B21 `recloak_next_turn`, `non_ics_tractor_and_bhg`; B23 `capitol_can_be_bombed`; B25 `simplified_beam_formula`; B26 `keep_research_on_finds`; B4 `continuous_bhg`; B17 `board_in_black_hole`, `kill_excess_marines_after_capture`; C3 `combat_ships_without_ammo_stay`, `human_player_fleet_auto_retreat`; C6 `ai_surrender_delay`; C7 `alternate_diplomacy`; D1 `postwarp_tech_*`; D4 `number_of_race_picks`; D5/D6/D7 `/nohousing /droids /noorion /nowh /nobh /nonebula /nosplint`; D8 `/minstart /hugestart /richstart /goodstart`; D9 `ship_initiative`, `defensive_fire`; D12 `ground_commando_*`; D13 `fixed_research_cost`; D15 `terraform_toxic_building`; D16 `double_ship_scrap_value`, `alternative_refit`, `freighters_cash_bonus`; E5 `ship_initiative`; E11 `menlo_research_points`; G5 random AI count (new-game option); G9 events (D36); G10 monsters (D37); G11 `no_starting_ships`, `starting_outpost_ship`, `starting_condition`.
+Counts (third pass, 2026-12-13): A 11, B 55, C 14, D 41, E 24, F 10, G 16 (total 171; second pass: 167; first pass: A 10, B 32, C 8, D 16, E 15, F 7, G 12 = 100). Each entry groups several changelog lines. In group D every entry that names `parameters` is a switch family; the remake offers these as options on top of 1.31 rules. Switch names for older entries: B7 `keep_research_on_breakthrough`; B9 `max_pop_freighted`, `zero_colony_lost`; B10/G7 `n_spies_bonus` and related spy keys (D28); B14 `lightning_field_mode`, `plasma_web_dissipation_step`; B18/B21 `recloak_next_turn`, `non_ics_tractor_and_bhg`; B23 `capitol_can_be_bombed`; B25 `simplified_beam_formula`; B26 `keep_research_on_finds`; B4 `continuous_bhg`; B17 `board_in_black_hole`, `kill_excess_marines_after_capture`; C3 `combat_ships_without_ammo_stay`, `human_player_fleet_auto_retreat`; C6 `ai_surrender_delay`; C7 `alternate_diplomacy`; D1 `postwarp_tech_*`; D4 `number_of_race_picks`; D5/D6/D7 `/nohousing /droids /noorion /nowh /nobh /nonebula /nosplint`; D8 `/minstart /hugestart /richstart /goodstart`; D9 `ship_initiative`, `defensive_fire`; D12 `ground_commando_*`; D13 `fixed_research_cost`; D15 `terraform_toxic_building`; D16 `double_ship_scrap_value`, `alternative_refit`, `freighters_cash_bonus`; E5 `ship_initiative`; E11 `menlo_research_points`; G5 random AI count (new-game option); G9 events (D36); G10 monsters (D37); G11 `no_starting_ships`, `starting_outpost_ship`, `starting_condition`.
 
 ## 5. RE hypotheses from the manual and changelogs (to verify in the running 1.31)
 
@@ -388,7 +432,7 @@ combat or a fixed seed). Where the manual mentions that 1.50 changes a rule, the
 |---|---|---|---|
 | H34 | Raiding: both sides' ground bonus plus Random(100); attacker minus defender: >= +20 gives 50 damage to up to two internal systems (marines each); >= +50 also kills a defender; a defender winning by 50 kills an attacker; defender count irrelevant | boarding | staged raid |
 | H35 | Orbital bombardment simulation: remaining ships fire 10 times (ammo for 10 turns), at most 320 bomb hits, beams/torpedoes halved, planet evasion 7%; planet hits: each building 1, stored production 1, each full pop 1, each 100k fraction 1, marine 1, tank 2; bombs 10 attacks (classic 5), fighters 1 (classic 0); a +1 hit for buildings was an undocumented classic bonus; planet sizes 3-4-6-7-8 in the bomb area | bombard code | many bombardments |
-| H36 | Troop bonuses in the data: tank +10, militia -10, rebel -20, low-G -10, Subterranean +10, Security Stations +20, Grav Harness +10, Personal Shield +20, Powered Armor +10, Battleoids +10; rifles 0/5/10/20/30; commando bonus 2.5 times for the commando side (attacker classic x5 vs defender x2 per the switch descriptions; unclear) | ground combat | staged invasion |
+| H36 | Troop bonuses in the data: tank +10, militia -10, rebel -20, low-G -10, Subterranean +10, Security Stations +20, Grav Harness +10, Personal Shield +20, Powered Armor +10, Battleoids +10; rifles 0/5/10/20/30; commando bonus: resolved in the third pass from the manual: **classic gives attacking commandos 2.5 times their bonus; a defending commando gets plain 1x; 1.50 optionally gives defenders 2.5x as well** (`ground_commando_*` switches; the earlier "x5/x2" reading from switch names is dropped). Manual also says the AI troop bonus is now included in the displayed invasion sum | ground combat | staged invasion |
 | H37 | Hard limits: 99 ships per player in tactical combat (smallest class barred), 500 ships total (not counted: starbases, planet defenses, freighters, defensive Antarans), 63 spies/agents per opponent | ship arrays | fill the arrays |
 | H38 | Engine explosion at ship death, planetary shields: radiation 134/0/5, flux 130/0/10, barrier 129/0/20 table (three columns); tech field combat tech affects damage | planetary shields | read table in code |
 
@@ -409,6 +453,7 @@ combat or a fixed seed). Where the manual mentions that 1.50 changes a rule, the
 | H49 | Galaxy: stars 20/36/54/71 by size (cluster bug gave 54 instead of 71 in classic); map pixel sizes small 506x400 ... huge 1518x1200; one star table weight list for star class, satellites, orbits, minerals, gravity, climate, specials (64/5/3/2/3/2/9/4/3/0/5/0) | map generator | read tables in memory |
 | H50 | Crew levels: experience 0/50/150/500/1000 for Green..Ultra Elite; ships gain 1 XP per global turn (classic); strategic combat does not use crew bonus classically | combat | |
 | H51 | Bug-level hypotheses kept from the first pass: trade-goods double use, breakthrough after combat, cloak revert for player 0 only, 43rd android, Optronics not tradable, "Last Race" crashes, annihilation leaves zero-pop planets, Lightning Field skew, Plasma Web -5 on all webs, Absorber overflow, Time Warp re-cloak, BHG vs ship initiative | various | each has a staged test in the changelog entry |
+| H53 | Third-pass manual details (pages 100k-200k of the manual read; the economy and diplomacy chapters are not formula-rich): farming trait values -1/2/4 mean -1/2, +1, +2 food; Fungi +1 half-unit; government food/production/research/money values are x5 percent (Unification +10 = +50%, Galactic Unification +20 = +100%, Democracy research 10 = +50%, Federation 15 = +75%, Feudal -10 = -50%, Confederation -5 = -25%); classic freighter cost 0-3 BC (0.5 BC each, rounded down) plus a fixed 5 BC refund, 1.50 default refund 0; classic auto-scrap scrapped one ship too many; Food Replicator classic could give negative production; at least one food world within 6 parsecs for non-Lithovores (1.50 rule); AI objective thresholds classic SD+25, SD+50, SA+20; Diplomatic Blunder and Marriage events had no effect in classic. No numeric diplomacy formulas (treaty acceptance, tribute, war declaration) exist in the manual, only `alternate_diplomacy` (separate patience counters); those must come from our own RE | manual | |
 | H52 | Miscellaneous numbers: timer tick = 1/18 s; 30 map units = 1 parsec; Menlo cheat 9,999 RP (1.31); Warlord +2 command points per colony; Trans-Dimensional +2 FTL and +4 combat speed; Mind Control needs a Cruiser-class ship | misc | |
 
 
@@ -459,6 +504,8 @@ authors' parameter names; wording is ours.
 | Technology | `starting_techfield prewarp_techfield tech_field tech hyper_advanced_tech_field_cost_increment_value ai_hypertech_threshold ai_tech_prio postwarp_tech_* tech_mini` miniaturization | tech tree | hyper advanced step 10000, miniaturization 100/75/55/40/30/25 |
 | AI | `ai_ship_design* ai_productivity_bonus ai_income_bonus ai_builds_colony_bases_prewarp ai_planet_value alternate_diplomacy building_score` and AI food/production/research/BC tables | AI tuning | productivity -10..40, income 0..3, design chances 3 (75%) |
 | Map generation | `map_generation stars_in_galaxy star_class_chance class_to_num_satellites satellite_orbit_chance orbit_to_satellite_type planet_size_chance class_to_mineral planet_size_to_gravity orbit_to_climate_group climate_chance_* star_special_chance planet_special_chance mapgen` | universe generator | stars 20/36/54/71; map size 506x400 .. 1518x1200 |
+| AI ship design tables (defaults, third pass) | `ai_ship_design_*` | 8 design tables (beam+missile x2, hybrid beam/carrier, hybrid beam/missile x5, missile x10, carrier, special device, special weapon 1 and 2), each with 6 hull rows (Frigate to Doom Star) and 12 allocation columns (theme/beam/missile/defence special, special weapon, special device, fighters, missiles, heavy beams, beams, point defence, bombs; -1 = unused; units not stated). Emphasis: beam design beams 85 on Frigates down to 20 on Titan/Doom Star with missiles from Cruiser up; carrier fighters 45/85 on Frigates, 30/40 on Doom Stars; missile x10 missiles 85 to 40; device and weapon designs 50-20 and 60-30. Defence special 15 on Frigates, 0 on Cruisers, 15 on Doom Stars. `ai_ship_design_bhg_chance` and `..._stellar_chance` default 3 on a 0-4 scale (0/25/50/75/100%): with the tech a Titan/Doom Star (BHG) or Doom Star (Stellar) design may switch to special weapon 1; theme and special lists in tables 1a-1g, 2-6 | scale 0-4, default 3 |
+| Antaran ship designs (defaults, third pass) | `antaran_*`, `elite_offensive_ants` | Defensive and offensive version of Frigate, Destroyer, Cruiser, Battleship, Titan: hull 0-4, drive 5, armor 6, shield 0, computer 5; defensive ones have ammo -1, offensive 0; weapon slots Frigate 2+1, Cruiser 5, Battleship 6, Titan 8 with stacks 2-30, two heavy-mount slots and one point-defence slot; the last special slot has average/hard/impossible variants (e.g. 9/21/38 on Cruiser and Battleship). Offensive crews veteran by default, elite with `elite_offensive_ants` 1 (defensive always elite). Star Fortress weapon space 1500 (classic 1200 x 1.25, offsets a corrected arc cost), 6 slots, arc 15 mostly, 8 specials. Orion's Guardian: hull 4, no drive, armor 6, shield 3, computer 5, 5 weapon slots (2 heavy), 8 specials. Loknar's Avenger: hull 3, armor 6, no shield, 6 weapon slots (one with 10 ammo/15 units), 3 specials. Numeric weapon/special codes are not explained on the page; the last ~20k characters of the page (after the Avenger) were not readable | defaults as listed |
 | Antarans and monsters data | `antaran_* guardian avenger event_/system_ amoeba eel crystal hydra dragon monster_hit_points monster_drive amoeba_regeneration antaran_star_fortress_space system_and_event_amoeba_special` | designs of non-player ships | monster HP 300..2500, drive 2/4/6, fortress space 1500 |
 
 Note: the page documents these as defaults of the classic ruleset; the improved mod (1.50 improved) overrides a subset
