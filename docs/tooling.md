@@ -9,22 +9,24 @@ PATH/JAVA_HOME changes, nothing in AppData):
 powershell -ExecutionPolicy Bypass -File scripts\setup-re-tools.ps1 -Verbose
 ```
 
-Requires `uv` and Windows 10+ (`tar.exe`). Not installed yet (2026-12-13).
+Requires `uv` and Windows 10+ (`tar.exe`). Installed 2026-12-13 (issue #3).
 
 | Tool | Version | Location |
 |---|---|---|
 | Eclipse Temurin JDK | 21.0.13.1+2 | `local/tools/jdk` |
 | Ghidra | 12.1.4 | `local/tools/ghidra` (settings/cache in `local/ghidra/`) |
 | GhidraMCP (plugin + MCP server) | 2.0 | `local/tools/ghidra/Ghidra/Extensions/GhidraMCP`, `local/tools/ghidramcp` (venv) |
+| LX/LE loader (third party, approved) | ghidra-lx-loader 4bfa9ccb (built for 12.1.4) | `local/tools/ghidra/Ghidra/Extensions/LX` via `original/tools/ghidra/build-lx-loader.ps1` |
+| Gradle (only to build the loader) | 8.14.3 | `local/tools/gradle-8.14.3` |
 | Python | 3.13 | `local/tools/python` (headless GhidraMCP needs <= 3.13) |
 | DOSBox Staging | system-wide | `%LOCALAPPDATA%\Programs\DOSBox Staging` (REST API for memory access) |
 
 ## Open points for this game
 
-- **Executable format** (*hypothesis*): MOO2's main EXE is expected to be 32-bit protected mode (MZ stub + LE,
-  Watcom, DOS/4GW). Ghidra's default loaders handle MZ/NE/PE, not LE/LX: check first, then choose an LE/LX loader
-  extension. Third-party extensions need the owner's approval and a security check before installation (CLAUDE.md).
-  The extension must match the Ghidra version.
+- **Executable format** (*verified* 2026-12-13): `ORION2.EXE` is MZ + DOS/4G stub + bound LE (32-bit, Watcom). Ghidra
+  12.1.4 has no LE/LX loader and opens the file as 16-bit MZ; the approved third-party LX loader (security-checked,
+  built from a pinned source commit) loads it. Setup, loader bugs and workarounds, identification results:
+  [`docs/re/ghidra.md`](re/ghidra.md). Own scripts: [`original/tools/ghidra/`](../original/tools/ghidra/).
 - **MCP server:** add a `.mcp.json` (git-ignored) with the `ghidra` server once the EXE path is known; model: a4's
   `.mcp.json` (headless, `--binary original/install/<EXE>.orig`, `--project local/ghidra/projects/moo2`).
 - **Parallel agents:** a Ghidra project opens only once; give parallel agents a text export under `local/` (a4:
@@ -39,5 +41,6 @@ Requires `uv` and Windows 10+ (`tar.exe`). Not installed yet (2026-12-13).
 
 | Tool | Purpose | Run |
 |---|---|---|
+| [`original/tools/ghidra/import.ps1`](../original/tools/ghidra/import.ps1) | builds the local Ghidra project `moo2_v131` (LX loader, fixup repair, analysis, function seeding); `run.ps1` runs helper GhidraScripts headless; `build-lx-loader.ps1` installs the loader | `powershell -File original\tools\ghidra\import.ps1` |
 | [`original/tools/lbx.py`](../original/tools/lbx.py) | LBX archive reader/writer (Python 3 stdlib): `list`, `survey` (entry-type guess per file), `roundtrip` (parse, rewrite, byte-compare), `extract` (only into a git-ignored `local/` folder), `--verbose`. Video LBX (Smacker) are identified, not parsed. Format: [`docs/re/formats/lbx.md`](re/formats/lbx.md) | `py -3 -I original/tools/lbx.py roundtrip <dir>` |
 | [`original/tools/tests/test_lbx.py`](../original/tools/tests/test_lbx.py) | unit tests with synthetic archives only (no game data); optional real-data round-trip via env `MOO2_LBX_DIR` | `py -3 -I -m unittest discover original/tools/tests` |
