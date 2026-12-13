@@ -1,0 +1,215 @@
+#!/usr/bin/env python3
+"""Field-level and raw byte-range diff of two Master of Orion II 1.31 save files (SAVEn.GAM).
+
+The layout is the one of docs/re/formats/save.md (header, colony / planet / star / player tables, the rest as raw
+ranges). Known fields are named; every other byte that differs is reported as an unknown byte range inside its
+element, so nothing is lost. Python 3 stdlib only; no game data is stored here, only offsets and own names.
+
+  py -3 -I original/tools/turncmp/savecmp.py BEFORE.GAM AFTER.GAM [--json] [--ignore 0x43] [--limit 40]
+
+Exit codes: 0 = no difference (after --ignore), 1 = differences found, 2 = usage / file error.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import struct
+import sys
+from dataclasses import dataclass, field
+from pathlib import Path
+
+EXPECTED_SIZE = 208000          # all 1.31 saves seen so far (verified 2026-12-13); other sizes only warn
+
+
+@dataclass(frozen=True)
+class Field:
+    name: str
+    off: int
+    size: int
+    kind: str = 'u'             # u = unsigned LE integer, s = NUL-terminated text (latin-1)
+
+
+@dataclass(frozen=True)
+class Region:
+    name: str
+    start: int
+    elem_size: int
+    count: int
+    fields: tuple[Field, ...] = ()
+    note: str = ''
+
+    @property
+    def end(self) -> int:
+        return self.start + self.elem_size * self.count
+
+
+# Names of fields follow save.md; fields marked (hypothesis) there are still named after the claim.
+HEADER = Region('header', 0, 0x25D, 1, (
+    Field('header_u32_0', 0x00, 4),
+    Field('description', 0x04, 30, 's'),
+    Field('stardate_x10', 0x29, 2),
+    Field('save_counter', 0x43, 1),
+    Field('rng_seed', 0x257, 4),
+    Field('u16_25b', 0x25B, 2),
+))
+COLONY = Region('colony', 0x25D, 0x169, 250, (Field('owner', 0, 1), Field('planet', 2, 2)))
+PLANET_COUNT = Region('planet_count', 0x162E7, 2, 1, (Field('planet_count', 0, 2),))
+PLANET = Region('planet', 0x162E9, 0x11, 360, (
+    Field('colony', 0, 2), Field('star', 2, 1), Field('orbit', 3, 1), Field('kind', 4, 1), Field('size', 5, 1),
+    Field('gravity', 6, 1), Field('unk7', 7, 1), Field('type', 8, 1), Field('scenery', 9, 1),
+    Field('richness', 10, 1), Field('base_food', 11, 1), Field('terraform', 12, 1), Field('size_value', 13, 1),
+    Field('constructed', 14, 1), Field('special', 15, 1), Field('unk16', 16, 1)))
+STAR_COUNT = Region('star_count', 0x17AD1, 2, 1, (Field('star_count', 0, 2),))
+STAR = Region('star', 0x17AD3, 0x71, 72, (
+    Field('name', 0, 15, 's'), Field('x', 15, 2), Field('y', 17, 2), Field('size', 19, 1), Field('unk20', 20, 1),
+    Field('color', 22, 1)) + tuple(Field(f'orbit{k}', 0x4A + 2 * k, 2) for k in range(5)))
+STAR_TAIL = Region('unknown_after_stars', 0x19A9B, 0x1AA0C - 0x19A9B, 1)
+PLAYER_COUNT = Region('player_count', 0x1AA0C, 1, 1, (Field('player_count', 0, 1),))
+PLAYER = Region('player', 0x1AA0F, 0xEA9, 8, (Field('leader', 0, 20, 's'), Field('race', 0x14, 20, 's')))
+TAIL_START = PLAYER.end         # 0x21F57
+REGIONS = (HEADER, COLONY, PLANET_COUNT, PLANET, STAR_COUNT, STAR, STAR_TAIL, PLAYER_COUNT, PLAYER)
+
+
+def _value(buf: bytes, base: int, f: Field):
+    raw = buf[base + f.off: base + f.off + f.size]
+    if f.kind == 's':
+        return raw.split(b'\0', 1)[0].decode('latin-1')
+    return int.from_bytes(raw, 'little')
+
+
+def _ranges(offsets: list[int], gap: int = 4) -> list[tuple[int, int]]:
+    """Sorted byte offsets -> inclusive ranges, merging neighbours at most `gap` apart."""
+    out: list[list[int]] = []
+    for o in offsets:
+        if out and o - out[-1][1] <= gap:
+            out[-1][1] = o
+        else:
+            out.append([o, o])
+    return [(a, b) for a, b in out]
+
+
+def parse_ignore(specs: list[str]) -> set[int]:
+    """'0x43' or '0x10-0x1f' (inclusive) -> set of absolute offsets to ignore."""
+    out: set[int] = set()
+    for s in specs:
+        lo, _, hi = s.partition('-')
+        try:
+            a = int(lo, 0)
+            b = int(hi, 0) if hi else a
+        except ValueError as e:
+            raise ValueError(f'bad --ignore value {s!r} (use 0x43 or 0x10-0x1f)') from e
+        if b < a:
+            raise ValueError(f'bad --ignore range {s!r}: end before start')
+        out.update(range(a, b + 1))
+    return out
+
+
+def diff_saves(a: bytes, b: bytes, ignore: set[int] | frozenset[int] = frozenset()) -> dict:
+    """Compare two saves. Returns a JSON-ready dict (schema in README.md)."""
+    n = min(len(a), len(b))
+    changed = [i for i in range(n) if a[i] != b[i] and i not in ignore]
+    changed_set = set(changed)
+    result: dict = {'size_a': len(a), 'size_b': len(b), 'size_equal': len(a) == len(b),
+                    'changed_bytes': len(changed), 'ignored_offsets': len(ignore), 'regions': [], 'raw_ranges': []}
+    claimed: set[int] = set()
+    for reg in REGIONS:
+        elements = []
+        reg_changed = 0
+        for idx in range(reg.count):
+            base = reg.start + idx * reg.elem_size
+            offs = [o for o in range(base, min(base + reg.elem_size, n)) if o in changed_set]
+            if not offs:
+                continue
+            reg_changed += len(offs)
+            known: set[int] = set()
+            fields = []
+            for f in reg.fields:
+                span = range(base + f.off, base + f.off + f.size)
+                if any(o in changed_set for o in span):
+                    known.update(span)
+                    fields.append({'field': f.name, 'offset': f.off, 'before': _value(a, base, f),
+                                   'after': _value(b, base, f)})
+            unknown = [o for o in offs if o not in known]
+            elements.append({
+                'index': idx, 'offset': base, 'fields': fields,
+                'unknown': [{'offset': lo - base, 'length': hi - lo + 1, 'before': a[lo:hi + 1].hex(),
+                             'after': b[lo:hi + 1].hex()} for lo, hi in _ranges(unknown)]})
+        claimed.update(range(reg.start, reg.end))
+        if elements:
+            result['regions'].append({'name': reg.name, 'start': reg.start, 'end': reg.end,
+                                      'changed_bytes': reg_changed, 'elements': elements})
+    rest = [o for o in changed if o not in claimed]
+    for lo, hi in _ranges(rest, gap=8):
+        result['raw_ranges'].append({'start': lo, 'end': hi, 'length': hi - lo + 1,
+                                     'before': a[lo:hi + 1].hex(), 'after': b[lo:hi + 1].hex(),
+                                     'region': 'tail' if lo >= TAIL_START else 'other'})
+    if len(a) != len(b):
+        result['size_note'] = f'sizes differ: {len(a)} vs {len(b)}; only the first {n} bytes were compared'
+    result['identical'] = not changed and len(a) == len(b)
+    return result
+
+
+def summary(res: dict, limit: int = 40) -> str:
+    """Short text summary of a diff_saves() result."""
+    lines = []
+    if res['identical']:
+        lines.append(f"identical ({res['size_a']} bytes" +
+                     (f", {res['ignored_offsets']} offsets ignored" if res['ignored_offsets'] else '') + ')')
+        return '\n'.join(lines)
+    lines.append(f"{res['changed_bytes']} bytes differ (sizes {res['size_a']} / {res['size_b']})")
+    if 'size_note' in res:
+        lines.append(res['size_note'])
+    for reg in res['regions']:
+        lines.append(f"- {reg['name']}: {reg['changed_bytes']} bytes in {len(reg['elements'])} element(s)")
+        for el in reg['elements'][:limit]:
+            parts = [f"{f['field']} {f['before']!r}->{f['after']!r}" for f in el['fields']]
+            parts += [f"+0x{u['offset']:x}[{u['length']}] {u['before']}->{u['after']}" for u in el['unknown'][:6]]
+            more = len(el['unknown']) - 6
+            lines.append(f"    #{el['index']} @0x{el['offset']:x}: " + '; '.join(parts) +
+                         (f'; ... {more} more range(s)' if more > 0 else ''))
+        if len(reg['elements']) > limit:
+            lines.append(f"    ... {len(reg['elements']) - limit} more element(s)")
+    raw = res['raw_ranges']
+    if raw:
+        total = sum(r['length'] for r in raw)
+        lines.append(f'- raw ranges outside the described tables: {len(raw)} range(s), {total} bytes')
+        for r in raw[:limit]:
+            lines.append(f"    0x{r['start']:x}-0x{r['end']:x} ({r['length']}, {r['region']}): "
+                         f"{r['before'][:24]} -> {r['after'][:24]}" + ('...' if r['length'] > 12 else ''))
+        if len(raw) > limit:
+            lines.append(f'    ... {len(raw) - limit} more range(s)')
+    return '\n'.join(lines)
+
+
+def load_save(path: str) -> bytes:
+    p = Path(path)
+    try:
+        data = p.read_bytes()
+    except OSError as e:
+        raise SystemExit(f'savecmp: cannot read {p}: {e}') from e
+    if len(data) != EXPECTED_SIZE:
+        print(f'savecmp: warning: {p} has {len(data)} bytes, expected {EXPECTED_SIZE} (1.31 save)', file=sys.stderr)
+    return data
+
+
+def main(argv=None) -> int:
+    ap = argparse.ArgumentParser(description=__doc__.split('\n\n')[0])
+    ap.add_argument('before')
+    ap.add_argument('after')
+    ap.add_argument('--json', action='store_true', help='print the full diff as JSON instead of the text summary')
+    ap.add_argument('--ignore', action='append', default=[], metavar='OFF[-OFF]',
+                    help='ignore these absolute offsets, e.g. 0x43 (repeatable)')
+    ap.add_argument('--limit', type=int, default=40, help='elements / ranges shown per section in the text summary')
+    a = ap.parse_args(argv)
+    try:
+        ignore = parse_ignore(a.ignore)
+    except ValueError as e:
+        print(f'savecmp: {e}', file=sys.stderr)
+        return 2
+    res = diff_saves(load_save(a.before), load_save(a.after), ignore)
+    print(json.dumps(res, indent=1) if a.json else summary(res, a.limit))
+    return 0 if res['identical'] else 1
+
+
+if __name__ == '__main__':
+    sys.exit(main())
