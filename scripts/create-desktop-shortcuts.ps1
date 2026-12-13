@@ -4,7 +4,8 @@
     (Original 1.31).
 .DESCRIPTION
     Each shortcut runs scripts\launch.ps1 without a console window. Remake and Classic always start the newest local
-    build, so the shortcuts never need updating; run this script again only to refresh the icons once a build exists.
+    build, so the shortcuts never need updating. All three use the original game's icon (from ORION95.EXE of the
+    owner's own copy).
 #>
 [CmdletBinding()]
 param([string]$Desktop = [Environment]::GetFolderPath('Desktop'))
@@ -14,11 +15,19 @@ $launcher = Join-Path $PSScriptRoot 'launch.ps1'
 $ps = Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
 $dosbox = "$env:LOCALAPPDATA\Programs\DOSBox Staging\dosbox.exe"
 
-# icon of the newest build if there is one, else a generic Windows icon
+# Owner's choice (2026-12-13): all three shortcuts show the original game's icon. It lives in the Windows 95 build
+# ORION95.EXE of the owner's own copy (referenced in place, never copied into the repo). Fallbacks: the newest build's
+# icon, DOSBox Staging, a generic Windows icon.
+$original = @(
+    (Join-Path $repo 'original\editions\digital-a-installed\ORION95.EXE'),
+    (Join-Path $repo 'local\editions\v1.31-fr\ORION95.EXE')
+) | Where-Object { Test-Path -LiteralPath $_ } | Select-Object -First 1
 $built = Get-ChildItem -LiteralPath (Join-Path $repo 'local\build') -Recurse -Filter 'openmoo2.exe' -File -ErrorAction SilentlyContinue |
     Sort-Object LastWriteTime -Descending | Select-Object -First 1
-$gameIcon = if ($built) { "$($built.FullName),0" } else { "$env:SystemRoot\System32\shell32.dll,13" }
-$origIcon = if (Test-Path $dosbox) { "$dosbox,0" } else { "$env:SystemRoot\System32\shell32.dll,13" }
+$generic = "$env:SystemRoot\System32\shell32.dll,13"
+$gameIcon = if ($original) { "$original,0" } elseif ($built) { "$($built.FullName),0" } else { $generic }
+$origIcon = if ($original) { "$original,0" } elseif (Test-Path $dosbox) { "$dosbox,0" } else { $generic }
+Write-Verbose "icons: game $gameIcon, original $origIcon"
 
 $shortcuts = @(
     @{ Name = 'OpenMOO2 (Remake)';                Mode = 'remake';   Icon = $gameIcon; Tip = 'Starts the newest local OpenMOO2 build' }

@@ -56,6 +56,6 @@ run [`scripts/launch.ps1`](../scripts/launch.ps1) without a console window:
 | OpenMOO2 Classic | the same build with `--classic` |
 | Master of Orion II (Original 1.31) | the exact English 1.31 install in DOSBox Staging (`original/tools/dosbox/play.ps1`) |
 
-They never need updating: every click takes the newest build. Without a build a message box says so. Run the script
-again only to refresh the icons once a build exists. `launch.ps1 -Mode <remake|classic|original> -DryRun` prints what
+They never need updating: every click takes the newest build. Without a build a message box says so. All three show
+the original game's icon, read in place from `ORION95.EXE` of the owner's own copy (never copied into the repo). `launch.ps1 -Mode <remake|classic|original> -DryRun` prints what
 would start (no window).
