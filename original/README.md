@@ -150,6 +150,19 @@ Setup and details: [`docs/re/ghidra.md`](../docs/re/ghidra.md); names: [`docs/re
 - Startup chain `crt_entry` -> `crt_start` -> `crt_cmain` -> `main` (0x10018). LBX loader `lbx_load` 0x126CEB
   (checks the 0xFEAD magic) with wrappers for three modes (mode 2: 460 call sites); 155 string constants name LBX files.
 
+## Random numbers
+
+Spec: [`docs/re/rng.md`](../docs/re/rng.md), own reimplementation `tools/moo2rng.py`. *Verified 2026-12-13 in the
+running game (headless DOSBox, exact English 1.31 install): the first 2000 calls of a new game matched the
+reimplementation; the only 3 differences were the game's own reseeds.*
+
+- One 32-bit linear congruential generator: state = state * 0x41C64E6D + 0x3039 (mod 2^32).
+- `rnd(n)` returns 1..n with rejection sampling: it steps again while the state falls into the incomplete top bucket,
+  then divides; `n = 0` returns 1 without stepping. 528 call sites in 191 functions.
+- Seeding: at program start from the clock (unless a start option at data 0x18B27C is set); a new game stores the state
+  as the galaxy seed (data 0x191CB6) and reseeds from it later. State at data 0x1B1E34 (DOSBox linear 0x3CFE34).
+  Not yet checked: load game, the start option, very large `n`.
+
 ## Launch chain, rules, memory map
 
 Empty until the next RE sessions. Generic method: skill `dos-game-re`.
