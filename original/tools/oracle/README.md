@@ -1,0 +1,46 @@
+# Routine oracle (M1, #46)
+
+Runs single routines of the original 1.31 `ORION2.EXE` (32-bit LE, Watcom register convention) in the Unicorn CPU
+emulator with chosen inputs, so that our ports can be compared with the original's results. The EXE is only read; it
+is never copied or written, and no game bytes leave the process (results are numbers). Local RE tool, never shipped.
+
+Setup (once; third-party: Unicorn 2.1.4 from PyPI, verified wheel hash; everything inside the repo folder):
+
+    $env:UV_CACHE_DIR = "$PWD\local\cache\uv"
+    uv venv local\tools\oracle-venv
+    uv pip install --python local\tools\oracle-venv\Scripts\python.exe --require-hashes -r original\tools\oracle\requirements.txt
+
+Run the first check (`rnd` against `moo2rng.py` and the C++ vectors; exit 0 = all match):
+
+    local\tools\oracle-venv\Scripts\python.exe -I original\tools\oracle\check_rnd.py [--exe PATH] [-n 20000] [--seed 1]
+
+The EXE defaults to `original/install/1.31-en/ORION2.EXE` of this checkout or a parent checkout (worktrees).
+
+## Parts
+
+- `le.py`: own LE reader (pure Python). Objects at their linear addresses from the EXE's own object table
+  (code 0x10000, data 0x170000), page stream cut per object, bss zero filled, all 51,363 fixups applied (source types
+  32-bit offset, 16-bit offset, self-relative; selector fixups need nothing in a flat model).
+- `emu.py`: `Oracle`. Flat 32-bit Unicorn, objects mapped, a 64 KB stack, a sentinel return address.
+
+      o = Oracle.from_exe(exe)           # or Oracle() + o.map(base, bytes) for hand-assembled code
+      o.w32(0x1B1E34, state)             # poke data (linear addresses = Ghidra addresses)
+      r = o.call(0x1247A0, eax=100)      # eax, edx, ebx, ecx = Watcom register args; stack=(w1, w2, ...) for the rest
+      r.eax, r.edx, ..., o.r32(addr), o.read(addr, n)
+
+  Memory persists between calls (set up what the routine reads, read back what it writes); registers are reset on
+  every call. A divide error, any interrupt, an access outside the mapped objects or no return within `max_insn`
+  instructions raises `OracleError` with the address. The code is fully mapped, so routines may call others; calls
+  to hardware, DOS or the video are not emulated: pick pure computation routines.
+- `check_rnd.py`: the template for a routine check (below).
+
+## Adding a routine check
+
+1. Find the routine in `docs/re/labels.csv` (address, registers in/out, globals it touches) and write down which
+   globals it reads and writes; a routine that calls the stack check is fine (the check passes with the fresh stack).
+2. Copy `check_rnd.py`: poke the inputs (globals and arguments), `call` it, compare result and written globals with
+   the port's (Python reference or a C++ vector file generated from it). Feed edge values and random values with a
+   fixed seed; print counts of compared and mismatching cases; exit 1 on any mismatch.
+3. Anything surprising the oracle shows (faults, extra state touched) is a finding: document it in `docs/re/` and the
+   moo2 skill the same session (see `docs/re/rng.md`: `rnd(0)` faults).
+4. Unit tests with synthetic code only: `original/tools/tests/test_oracle.py` (skip without the venv or the EXE).

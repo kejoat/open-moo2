@@ -13,7 +13,9 @@ address in both). Code is described in own words; no listings. Names and address
   The full 32-bit state is used (no `>> 16`).
 - **`rnd(n)`** (`rng_rnd` 0x1247a0, Watcom register convention: `n` in EAX, result in EAX): returns an integer in
   **1..n**.
-  1. `n` is an unsigned 32-bit number. If `n == 0` the result is 1 and **the state is not advanced**.
+  1. `n` is an unsigned 32-bit number. **`n == 0` is not handled the way earlier notes said:** the routine divides
+     `0xFFFFFFFF` by `n` first and only then tests `n`, so `rnd(0)` raises a divide error (*verified in the routine
+     oracle 2026-12-13, #46*, state untouched). Our ports return 1 without stepping as a safe choice.
   2. `q = 0xFFFFFFFF div n`, `limit = q * n`.
   3. Step the generator; if the new state is `>= limit` (the biased tail), step again (rejection sampling).
   4. Result `= S div q + 1`.

@@ -338,7 +338,7 @@ reimplementation; the only 3 differences were the game's own reseeds.*
 
 - One 32-bit linear congruential generator: state = state * 0x41C64E6D + 0x3039 (mod 2^32).
 - `rnd(n)` returns 1..n with rejection sampling: it steps again while the state falls into the incomplete top bucket,
-  then divides; `n = 0` returns 1 without stepping. 528 call sites in 191 functions.
+  then divides; `n = 0` faults in the original (divide error before the test; our ports return 1 instead, *verified in the routine oracle 2026-12-13*, #46). 528 call sites in 191 functions.
 - Seeding: at program start from the clock (unless a start option at data 0x18B27C is set); a new game stores the state
   as the galaxy seed (data 0x191CB6) and reseeds from it later. State at data 0x1B1E34 (DOSBox linear 0x3CFE34).
   Not yet checked: load game, the start option, very large `n`.
