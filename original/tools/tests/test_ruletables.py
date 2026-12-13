@@ -33,6 +33,48 @@ class RuleTablesTest(unittest.TestCase):
         data = struct.pack("<HhHh", 1, -2, 3, -4)
         self.assertEqual(rt.read(t, "1.31fr", data, 0), [{"a": 1, "b": -2}, {"a": 3, "b": -4}])
 
+    def test_component_tables_have_consistent_layouts(self):
+        names = [t.name for t in rt.TABLES]
+        for n in ("ship_specials", "armor", "shields", "weapon_mods", "computers", "engines", "ground_units", "fuel_cells"):
+            self.assertIn(n, names)
+        for t in rt.TABLES:
+            for fname, off, code in t.fields:
+                self.assertLessEqual(off + struct.calcsize(code), t.stride, "%s.%s leaves the record" % (t.name, fname))
+            a_off, a_len = t.anchor
+            if t.name not in ("hulls", "ai_ship_design") and t.name not in ("weapons",):
+                self.assertLessEqual(a_off + a_len, t.stride, "%s anchor leaves the record" % t.name)
+
+    def test_read_specials_layout(self):
+        t = next(t for t in rt.TABLES if t.name == "ship_specials")
+        rec = bytearray(47)
+        struct.pack_into("<HH", rec, 4, 3, 23)
+        struct.pack_into("<6h", rec, 8, -12, -30, -60, -125, -250, -600)
+        struct.pack_into("<6h", rec, 20, 20, 60, 175, 400, 800, 2500)
+        rec[44], rec[45] = 4, 50
+        r = rt.read(t, "1.31fr", bytes(rec) * 40, 0)[0]
+        self.assertEqual((r["id"], r["tech"], r["space0"], r["cost5"], r["effect_kind"], r["effect_value"]),
+                         (3, 23, -12, 2500, 4, 50))
+
+    def test_find_const_requires_a_unique_pattern(self):
+        c = rt.Const("x", "code", bytes([1, 2, 3]), 1, 2, "<B", "")
+        self.assertEqual(rt.find_const(c, "t", bytes([9, 8, 1, 2, 3, 7])), 1)  # pre = 1 byte before the pattern
+        self.assertIsNone(rt.find_const(c, "t", bytes([1, 2, 3, 0, 1, 2, 3])))  # twice
+        self.assertIsNone(rt.find_const(c, "t", bytes([5, 5])))  # missing
+        self.assertEqual(rt.read_const(c, bytes([9, 8, 1, 2, 3, 7]), 1), [8, 1])
+
+    def test_diff_const_reports_value_changes(self):
+        c = rt.Const("x", "code", b"\0", 0, 2, "<b", "")
+        self.assertEqual(rt.diff_const(c, [1, 2], [1, 3]), ["  value 1: 2 -> 3"])
+        self.assertEqual(rt.diff_const(c, None, None), [])
+        self.assertEqual(rt.diff_const(c, [1, 2], None), ["  (block not located)"])
+
+    def test_const_patterns_are_not_empty_and_fit(self):
+        for c in rt.CONSTS:
+            self.assertTrue(c.pattern)
+            self.assertIn(c.where, ("code", "data"))
+            self.assertGreaterEqual(c.pre, 0)
+            self.assertLessEqual(c.count * struct.calcsize(c.code) - c.pre, len(c.pattern) + 10 ** 3)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -4,7 +4,11 @@
 CLI (run as `py -3 -I original/tools/ruletables.py ...`, game files are read from <root>/local and <root>/original):
     locate            address of every catalogued table in every build (data object offsets)
     diff [A B]        per table, the records/fields that differ (old -> new); default: the build chain
+    dump NAME         records of one table / values of one constant block (--build B, --json)
     live PORT         compare the tables in a running DOSBox instance (REST port) with the file (non-pointer fields)
+
+`--json` (locate, diff, dump) prints one JSON document on stdout instead of text; exit code 0 = ok, 1 = a live
+comparison differs or a table was not found, 2 = unknown table or build name.
 
 Tables live in the data object of ORION2.EXE (found per build by an anchor pattern, since layouts and addresses move)
 and in a few .LBX files. Only differing entries are printed; nothing is written. See docs/re/rule-tables.md.
@@ -13,6 +17,7 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import json
 import logging
 import os
 import struct
@@ -69,6 +74,60 @@ TABLES = [
           [("defence", 0, "<h"), ("f2", 2, "<H")] + [("r%d" % k, 12 + 2 * k, "<h") for k in range(12)],
           (12, 24), {"1.1": (12, 7, 43)}),
     Table("ai_ship_design", 0x92b0, 24, 48, [("c%d" % k, 2 * k, "<h") for k in range(12)], (0, 96)),
+    # ship components (issue #27); record order of each table = name order in TECHNAME.LBX (record 0 = "none")
+    Table("ship_specials", 0x6ee0, 47, 40,
+          [("id", 4, "<H"), ("tech", 6, "<H")] + [("space%d" % k, 8 + 2 * k, "<h") for k in range(6)]
+          + [("cost%d" % k, 20 + 2 * k, "<h") for k in range(6)] + [("group%d" % k, 32 + 2 * k, "<H") for k in range(5)]
+          + [("effect_kind", 44, "<B"), ("effect_value", 45, "<B")], (4, 43)),
+    Table("armor", 0x7638, 15, 7,
+          [("id", 4, "<H"), ("tech", 6, "<H"), ("tier", 8, "<B"), ("rating", 9, "<B"), ("f10", 10, "<h"),
+           ("f12", 12, "<h"), ("f14", 14, "<B")], (4, 11)),
+    Table("shields", 0x76a1, 59, 6,
+          [("id", 4, "<H"), ("tech", 6, "<H")] + [("a%d" % k, 8 + 2 * k, "<h") for k in range(6)]
+          + [("b%d" % k, 20 + 2 * k, "<h") for k in range(6)] + [("level", 32, "<H"), ("f58", 58, "<B")], (4, 55)),
+    Table("weapon_mods", 0x7d13, 15, 15,
+          [("id", 0, "<B"), ("group", 1, "<B"), ("pct_a", 2, "<h"), ("pct_b", 4, "<h"), ("f6", 6, "<B")], (0, 15)),
+    Table("computers", 0x7dec, 22, 6,
+          [("id", 4, "<H"), ("tech", 6, "<H")] + [("c%d" % k, 8 + 2 * k, "<h") for k in range(6)] + [("bonus", 20, "<H")],
+          (4, 18)),
+    Table("engines", 0x7e70, 46, 7,
+          [("id", 4, "<H"), ("tech", 6, "<H")] + [("a%d" % k, 32 + k, "<B") for k in range(6)]
+          + [("b%d" % k, 38 + k, "<B") for k in range(6)] + [("speed", 44, "<B")], (4, 42)),
+    Table("ground_units", 0x7fb2, 12, 4, [("id", 4, "<H"), ("f6", 6, "<H"), ("f8", 8, "<H"), ("f10", 10, "<H")], (4, 8)),
+    Table("fuel_cells", 0x7fe2, 10, 6, [("id", 4, "<H"), ("tech", 6, "<H"), ("range", 8, "<H")], (4, 6)),
+]
+
+
+@dataclass
+class Const:
+    """A small numeric block that is not an array of records: found by a unique byte pattern in the code object
+    (Watcom puts constant tables between functions) or in the data object; fixup sites are zero in both."""
+    name: str
+    where: str      # "code" or "data"
+    pattern: bytes  # unique bytes in that object
+    pre: int        # the values start `pre` bytes before the pattern
+    count: int
+    code: str       # struct code of one value
+    note: str
+
+
+CONSTS = [
+    Const("mineral_output", "code", bytes([1, 2, 3, 5, 8, 0x32, 0x19, 0, 0x19]), 0, 5, "<B",
+          "output per worker by planet mineral class 0..4 (indexed with the class byte at planet record +0xa)"),
+    Const("climate_pop_percent", "code", bytes([25] * 6 + [40, 60, 80, 100]), 0, 10, "<B",
+          "max population percent by planet type 0..9 (toxic..gaia), read by the max-pop routine 0xe0a18"),
+    Const("subterranean_pop", "code", bytes([2, 4, 6, 8, 10, 0, 0, 1, 2, 3, 25]), 0, 5, "<B",
+          "hypothesis: extra max population by planet size with the Subterranean pick (equals the community number)"),
+    Const("setting_table", "code", bytes([0, 10, 20, 40, 5, 8, 10, 15, 20, 2, 4, 6, 8, 10]), 1, 15, "<b",
+          "15 s8 values; the first five are indexed by a global setting byte (data 0x21cb0, probably difficulty); 1.1: -5 first"),
+    Const("climate_table_old", "code", bytes([10, 10, 10, 20, 40, 80, 80, 90, 100, 100]), 0, 10, "<B",
+          "10 values by planet type, present in the code of 1.1 and 1.30 only (removed in 1.31: 'not located' there is expected)"),
+    Const("planet_size_arrays", "data", bytes([1, 3, 7, 9, 10, 2, 4, 5, 7, 10, 2, 4, 6, 9, 12, 5, 10, 15, 20, 25]), 0, 20, "<B",
+          "four u8 x5 arrays indexed by planet size tiny..huge; the last (+15..+19) is the max population base"),
+    Const("climate_food", "data", bytes([0, 0, 0, 1, 1, 2, 2, 1, 2, 3, 0x40]), 0, 10, "<B",
+          "food per farmer by planet type 0..9 (static; the ratios equal the community half-food values)"),
+    Const("galaxy_gen_weights", "data", bytes([64, 5, 3, 2, 3, 2, 9, 4, 3, 0, 5, 0]), 0, 12, "<B",
+          "12 weights of the galaxy generator (equal to the community list of generator weights)"),
 ]
 
 
@@ -119,6 +178,28 @@ def read(t: Table, build: str, data: bytes, base: int):
     return out
 
 
+def load_code(root: Path, build: str) -> bytes:
+    """Code object of a build (fixup sites zeroed); constant tables of the compiler sit between the functions."""
+    return bytes(exediff.load(str(root / BUILDS[build][0]))["img"][0])
+
+
+def find_const(c: Const, build: str, obj: bytes) -> int | None:
+    """Object offset of the first value of constant block `c`, or None when the pattern is missing/not unique."""
+    hits, p = [], obj.find(c.pattern)
+    while p >= 0:
+        hits.append(p)
+        p = obj.find(c.pattern, p + 1)
+    if len(hits) != 1:
+        log.warning("%s in %s: pattern found %d times", c.name, build, len(hits))
+        return None
+    return hits[0] - c.pre
+
+
+def read_const(c: Const, obj: bytes, off: int) -> list:
+    size = struct.calcsize(c.code)
+    return [struct.unpack_from(c.code, obj, off + k * size)[0] for k in range(c.count)]
+
+
 def tables_for(root: Path, builds):
     ref = load_data(root, REF)
     res = {}
@@ -131,14 +212,39 @@ def tables_for(root: Path, builds):
     return res
 
 
+def consts_for(root: Path, builds):
+    """build -> const name -> (object offset, values) ; the code object offset + 0x10000 is the VA."""
+    res = {}
+    for b in builds:
+        objs = {"code": load_code(root, b), "data": load_data(root, b)}
+        res[b] = {}
+        for c in CONSTS:
+            off = find_const(c, b, objs[c.where])
+            res[b][c.name] = (off, read_const(c, objs[c.where], off) if off is not None else None)
+    return res
+
+
 def cmd_locate(a):
     root = Path(a.root)
     res = tables_for(root, list(BUILDS))
-    print("table".ljust(16) + "".join(b.rjust(10) for b in BUILDS))
+    cres = consts_for(root, list(BUILDS))
+    if a.json:
+        out = {"tables": {t.name: {"stride": t.stride, "count": t.count,
+                                   "offset": {b: res[b][t.name][0] for b in BUILDS}} for t in TABLES},
+               "constants": {c.name: {"where": c.where, "count": c.count, "note": c.note,
+                                      "offset": {b: cres[b][c.name][0] for b in BUILDS}} for c in CONSTS}}
+        print(json.dumps(out, indent=1))
+        return 0
+    print("table".ljust(20) + "".join(b.rjust(10) for b in BUILDS))
     for t in TABLES:
-        print(t.name.ljust(16) + "".join(
+        print(t.name.ljust(20) + "".join(
             (hex(res[b][t.name][0]) if res[b][t.name][0] is not None else "-").rjust(10) for b in BUILDS))
-    print("(data object offsets; VA = data object base + offset; base 0x160000 in 1.1, 0x170000 in 1.30/1.31, 0x178000 in 1.40b23)")
+    for c in CONSTS:
+        print((c.name + " (" + c.where + ")").ljust(20) + "".join(
+            (hex(cres[b][c.name][0]) if cres[b][c.name][0] is not None else "-").rjust(10) for b in BUILDS))
+    print("(data object offsets; VA = data object base + offset; base 0x160000 in 1.1, 0x170000 in 1.30/1.31, 0x178000 in 1.40b23;")
+    print(" code object offsets: VA = 0x10000 + offset)")
+    return 0
 
 
 def diff_pair(t: Table, ra, rb):
@@ -150,21 +256,88 @@ def diff_pair(t: Table, ra, rb):
     return lines
 
 
+def diff_const(c: Const, va, vb):
+    if va is None and vb is None:
+        return []
+    if va is None or vb is None:
+        return ["  (block not located)"]
+    return ["  value %d: %s -> %s" % (k, x, y) for k, (x, y) in enumerate(zip(va, vb)) if x != y]
+
+
 def cmd_diff(a):
     root = Path(a.root)
     pairs = [(a.a, a.b)] if a.a else CHAIN
+    for b in {b for p in pairs for b in p}:
+        if b not in BUILDS:
+            print("unknown build %r; known: %s" % (b, ", ".join(BUILDS)), file=sys.stderr)
+            return 2
     res = tables_for(root, sorted({b for p in pairs for b in p}))
+    cres = consts_for(root, sorted({b for p in pairs for b in p}))
+    js = []
     for x, y in pairs:
-        print("== %s -> %s (EXE data object)" % (x, y))
+        if not a.json:
+            print("== %s -> %s (EXE data object)" % (x, y))
+        entry = {"from": x, "to": y, "tables": {}, "constants": {}}
         for t in TABLES:
             ra, rb = res[x][t.name][1], res[y][t.name][1]
             lines = diff_pair(t, ra, rb) if ra and rb else ["  (table not located)"]
-            print(" %s: %s" % (t.name, "no difference" if not lines else "%d field(s) differ" % len(lines)))
-            for ln in lines[: a.limit]:
-                print(ln)
-        print("== %s -> %s (LBX tables)" % (x, y))
-        for line in lbx_diff(root, x, y):
-            print(line)
+            entry["tables"][t.name] = [ln.strip() for ln in lines]
+            if not a.json:
+                print(" %s: %s" % (t.name, "no difference" if not lines else "%d field(s) differ" % len(lines)))
+                for ln in lines[: a.limit]:
+                    print(ln)
+        for c in CONSTS:
+            lines = diff_const(c, cres[x][c.name][1], cres[y][c.name][1])
+            entry["constants"][c.name] = [ln.strip() for ln in lines]
+            if not a.json:
+                print(" %s (%s block): %s" % (c.name, c.where, "no difference" if not lines else "%d value(s) differ" % len(lines)))
+                for ln in lines[: a.limit]:
+                    print(ln)
+        entry["lbx"] = [ln.strip() for ln in lbx_diff(root, x, y)]
+        if not a.json:
+            print("== %s -> %s (LBX tables)" % (x, y))
+            for line in lbx_diff(root, x, y):
+                print(line)
+        js.append(entry)
+    if a.json:
+        print(json.dumps(js, indent=1))
+    return 0
+
+
+def cmd_dump(a):
+    root = Path(a.root)
+    if a.build not in BUILDS:
+        print("unknown build %r; known: %s" % (a.build, ", ".join(BUILDS)), file=sys.stderr)
+        return 2
+    t = next((t for t in TABLES if t.name == a.name), None)
+    c = next((c for c in CONSTS if c.name == a.name), None)
+    if t is None and c is None:
+        print("unknown table %r; known: %s" % (a.name, ", ".join([t.name for t in TABLES] + [c.name for c in CONSTS])),
+              file=sys.stderr)
+        return 2
+    if t is not None:
+        base, recs = tables_for(root, [a.build])[a.build][t.name]
+        if base is None:
+            print("table %s not found in build %s" % (t.name, a.build), file=sys.stderr)
+            return 1
+        if a.json:
+            print(json.dumps({"table": t.name, "build": a.build, "offset": base, "stride": t.stride, "count": t.count,
+                              "records": recs}, indent=1))
+        else:
+            print("%s in %s: data offset %#x, %d records x %d bytes" % (t.name, a.build, base, t.count, t.stride))
+            for i, r in enumerate(recs):
+                print(i, " ".join("%s=%s" % kv for kv in r.items()))
+    else:
+        off, vals = consts_for(root, [a.build])[a.build][c.name]
+        if off is None:
+            print("block %s not found in build %s" % (c.name, a.build), file=sys.stderr)
+            return 1
+        if a.json:
+            print(json.dumps({"constant": c.name, "build": a.build, "object": c.where, "offset": off, "values": vals,
+                              "note": c.note}, indent=1))
+        else:
+            print("%s in %s: %s object offset %#x: %s\n  %s" % (c.name, a.build, c.where, off, vals, c.note))
+    return 0
 
 
 # ---- LBX tables ---------------------------------------------------------------------------------------------
@@ -227,6 +400,7 @@ def lbx_diff(root: Path, x: str, y: str):
 
 # ---- live comparison ----------------------------------------------------------------------------------------
 LINEAR_DELTA = 0x21e000  # data VA -> DOSBox linear address with this install (docs/re/rng.md)
+CODE_LINEAR_DELTA = 0x224000  # code VA -> linear address (measured 2026-12-13: code object sits 0x6000 higher)
 DATA_VA = 0x170000
 
 
@@ -253,6 +427,22 @@ def cmd_live(a):
         bad += bool(diffs)
         for i in diffs[:6]:
             print("   +%#x file %02x live %02x" % (i, ref[base + i], live[i]))
+    cres = consts_for(root, [build])[build]
+    for c in CONSTS:
+        off, vals = cres[c.name]
+        if off is None:
+            continue
+        va = (0x10000 if c.where == "code" else DATA_VA) + off
+        delta = CODE_LINEAR_DELTA if c.where == "code" else LINEAR_DELTA
+        n = c.count * struct.calcsize(c.code)
+        url = "http://127.0.0.1:%d/api/v1/memory/%#x/%d" % (a.port, va + delta, n)
+        live = urllib.request.urlopen(url, timeout=20).read()
+        if len(live) != n:
+            live = bytes.fromhex("".join(w for ln in live.decode().splitlines() for w in ln.split()[1:17]
+                                         if len(w) == 2 and all(ch in "0123456789abcdef" for ch in w)))
+        same = read_const(c, live, 0) == vals
+        print("%s (%s block): %s" % (c.name, c.where, "identical in memory" if same else "DIFFERS %s vs %s" % (read_const(c, live, 0), vals)))
+        bad += not same
     return 1 if bad else 0
 
 
@@ -262,12 +452,20 @@ def main(argv=None):
                     help="folder that holds local/ and original/ (default: MOO2_REPO_ROOT or this checkout)")
     ap.add_argument("-v", "--verbose", action="store_true")
     sub = ap.add_subparsers(dest="cmd", required=True)
-    sub.add_parser("locate").set_defaults(fn=cmd_locate)
+    p = sub.add_parser("locate")
+    p.add_argument("--json", action="store_true")
+    p.set_defaults(fn=cmd_locate)
     p = sub.add_parser("diff")
     p.add_argument("a", nargs="?")
     p.add_argument("b", nargs="?")
     p.add_argument("--limit", type=int, default=200)
+    p.add_argument("--json", action="store_true")
     p.set_defaults(fn=cmd_diff)
+    p = sub.add_parser("dump", help="records of one table or values of one constant block")
+    p.add_argument("name")
+    p.add_argument("--build", default="1.31en")
+    p.add_argument("--json", action="store_true")
+    p.set_defaults(fn=cmd_dump)
     p = sub.add_parser("live")
     p.add_argument("port", type=int)
     p.add_argument("--build", default="1.31en")
