@@ -1,8 +1,9 @@
 #pragma once
 // A source made ready for identification and copying (issue #32): a folder is used as it is; a disc image (ISO,
-// BIN/CUE, IMG/CCD) has its *.LBX files extracted into a scratch folder, which is removed again when the object goes
-// away. The image is only read. The scratch folder needs about as much space as the LBX files (the retail CD: ~330
-// MB); it lives in $OPENMOO2_SCRATCH_DIR or the system temp folder unless the caller names one.
+// BIN/CUE, IMG/CCD, MDS/MDF) or an official patch archive (.zip, issue #63) has its *.LBX files extracted into a
+// scratch folder, which is removed again when the object goes away. Executables in an archive are never extracted. The
+// image is only read. The scratch folder needs about as much space as the LBX files (the retail CD: ~330 MB); it lives
+// in $OPENMOO2_SCRATCH_DIR or the system temp folder unless the caller names one.
 #include <filesystem>
 #include <functional>
 #include <string>
@@ -31,6 +32,7 @@ public:
     std::filesystem::path root{};  // the folder that directly holds the *.LBX files
     std::string label{};           // what to show: the folder, or "<image> (disc image, volume 'ID')"
     bool from_disc_image = false;
+    bool from_archive = false;  // an official patch archive (.zip)
 
 private:
     friend PreparedSource prepare_source(const std::filesystem::path&, const PrepareOptions&);
@@ -40,8 +42,8 @@ private:
 // $OPENMOO2_SCRATCH_DIR, else the system temp folder.
 [[nodiscard]] std::filesystem::path default_scratch_dir();
 
-// Throws ImportError: source-not-found, no-game-data, disc-image-unsupported (MDF/MDS and other types),
-// disc-image-invalid (damaged or not an ISO 9660 disc), io-error.
+// Throws ImportError: source-not-found, no-game-data, disc-image-unsupported (NRG, CHD and other types),
+// disc-image-invalid (damaged or not an ISO 9660 disc), archive-invalid / archive-unsupported (zip), io-error.
 [[nodiscard]] PreparedSource prepare_source(const std::filesystem::path& given, const PrepareOptions& options = {});
 
 }  // namespace openmoo2::content

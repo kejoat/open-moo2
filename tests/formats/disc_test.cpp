@@ -118,6 +118,74 @@ TEST_CASE("disc: CloneCD IMG and CCD", "[formats][disc]") {
     CHECK(err.error().code == DiscErrorCode::io);
 }
 
+TEST_CASE("disc: Alcohol MDS and MDF (issue #63)", "[formats][disc][mds]") {
+    const fs::path dir = unique_root("moo2-disc-mds");
+    const auto iso = build_iso(sample_files());
+    const auto sectors = static_cast<std::uint32_t>(iso.size() / 2048);
+    SECTION("MODE1/2352") {
+        write_bytes(dir / "a.mdf", to_raw(iso, 1));
+        write_bytes(dir / "a.mds", build_mds({{0xAA, 1, 2352, 0, sectors}}));
+        CHECK(check_sample(dir / "a.mds", SectorMode::mode1_raw) == 4);
+        CHECK(check_sample(dir / "a.mdf", SectorMode::mode1_raw) == 4);  // finds the descriptor next to it
+    }
+    SECTION("MODE2/2352 and extension in upper case") {
+        write_bytes(dir / "b.MDF", to_raw(iso, 2));
+        write_bytes(dir / "b.MDS", build_mds({{0xAB, 1, 2352, 0, sectors}}));
+        CHECK(check_sample(dir / "b.MDS", SectorMode::mode2_raw) == 4);
+    }
+    SECTION("2448-byte sectors and a plain 2048 data file") {
+        write_bytes(dir / "c.mdf", to_raw(iso, 1, 0, 2448));
+        write_bytes(dir / "c.mds", build_mds({{0xAA, 1, 2448, 0, sectors}}));
+        CHECK(check_sample(dir / "c.mds", SectorMode::mode1_raw) == 4);
+        write_bytes(dir / "d.mdf", iso);
+        write_bytes(dir / "d.mds", build_mds({{0xAA, 1, 2048, 0, sectors}}));
+        CHECK(check_sample(dir / "d.mds", SectorMode::cooked) == 4);
+    }
+    SECTION("an audio track first, the data track second with a start offset") {
+        auto raw = to_raw(iso, 1);
+        std::vector<std::uint8_t> file(2352ULL * 10, 0x11);  // ten audio sectors
+        file.insert(file.end(), raw.begin(), raw.end());
+        write_bytes(dir / "e.mdf", file);
+        write_bytes(dir / "e.mds", build_mds({{0xA9, 1, 2352, 0, 10}, {0xAA, 2, 2352, 2352ULL * 10, sectors}}));
+        CHECK(check_sample(dir / "e.mds", SectorMode::mode1_raw) == 4);
+    }
+    SECTION("a data file without descriptor is sniffed") {
+        write_bytes(dir / "f.mdf", to_raw(iso, 1));
+        CHECK(check_sample(dir / "f.mdf", SectorMode::mode1_raw) == 4);
+    }
+    SECTION("a descriptor with a wrong start offset falls back to the layout of the data file") {
+        write_bytes(dir / "g.mdf", to_raw(iso, 1));
+        write_bytes(dir / "g.mds", build_mds({{0xAA, 1, 2352, 999, sectors}}));
+        CHECK(check_sample(dir / "g.mds", SectorMode::mode1_raw) == 4);
+    }
+    SECTION("parse_mds rejects what it cannot read, with the offset") {
+        CHECK_FALSE(parse_mds({}, "t.mds").has_value());
+        auto bad_sig = build_mds({{0xAA, 1, 2352, 0, 100}});
+        bad_sig[0] = 'X';
+        CHECK(parse_mds(bad_sig, "t.mds").error().message.find("signature") != std::string::npos);
+        auto two_sessions = build_mds({{0xAA, 1, 2352, 0, 100}});
+        two_sessions[0x14] = 2;
+        CHECK(parse_mds(two_sessions, "t.mds").error().message.find("2 sessions") != std::string::npos);
+        auto v2 = build_mds({{0xAA, 1, 2352, 0, 100}});
+        v2[0x10] = 2;
+        CHECK(parse_mds(v2, "t.mds").error().message.find("2.") != std::string::npos);
+        CHECK(parse_mds(build_mds({{0xA9, 1, 2352, 0, 100}}), "t.mds").error().message.find("no data track") !=
+              std::string::npos);
+        CHECK(parse_mds(build_mds({{0xAA, 1, 2336, 0, 100}}), "t.mds").error().message.find("2336") !=
+              std::string::npos);
+        auto cut = build_mds({{0xAA, 1, 2352, 0, 100}});
+        cut.resize(cut.size() - 30);
+        CHECK_FALSE(parse_mds(cut, "t.mds").has_value());
+        const auto ok = parse_mds(build_mds({{0xAA, 1, 2352, 7, 100}}), "t.mds");
+        REQUIRE(ok.has_value());
+        CHECK(ok->file_offset == 7);
+        CHECK(ok->sectors == 100);
+        for (std::size_t n = 0; n < cut.size(); ++n) {  // every truncation: an error or a track, never a crash
+            (void)parse_mds(std::span<const std::uint8_t>(cut.data(), n), "t.mds");
+        }
+    }
+}
+
 TEST_CASE("disc: cue sheet parser", "[formats][disc]") {
     const auto ok = parse_cue(
         "REM comment\nPERFORMER \"x\"\nFILE \"a b.bin\" BINARY\nTRACK 01 MODE1/2352\nINDEX 00 00:00:00\nINDEX 01 "
@@ -163,11 +231,27 @@ TEST_CASE("disc: errors name the values", "[formats][disc]") {
     const auto iso = build_iso(sample_files());
 
     SECTION("unsupported image types") {
+        write_bytes(dir / "a.nrg", {1, 2, 3});
+        const auto r = open_disc_image(dir / "a.nrg");
+        REQUIRE_FALSE(r.has_value());
+        CHECK(r.error().code == DiscErrorCode::unsupported_format);
+        CHECK(r.error().message.find(".nrg") != std::string::npos);
+    }
+    SECTION("a damaged MDS descriptor names the file and the offset") {
+        write_bytes(dir / "a.mdf", to_raw(iso, 1));
         write_bytes(dir / "a.mds", {1, 2, 3});
         const auto r = open_disc_image(dir / "a.mds");
         REQUIRE_FALSE(r.has_value());
         CHECK(r.error().code == DiscErrorCode::unsupported_format);
-        CHECK(r.error().message.find(".mds") != std::string::npos);
+        CHECK(r.error().message.find("a.mds") != std::string::npos);
+        CHECK(r.error().message.find("3 bytes") != std::string::npos);
+    }
+    SECTION("an MDS without its data file") {
+        write_bytes(dir / "b.mds", build_mds({{0xAA, 1, 2352, 0, 100}}));
+        const auto r = open_disc_image(dir / "b.mds");
+        REQUIRE_FALSE(r.has_value());
+        CHECK(r.error().code == DiscErrorCode::io);
+        CHECK(r.error().message.find(".mdf") != std::string::npos);
     }
     SECTION("not a disc image") {
         write_bytes(dir / "junk.iso", std::vector<std::uint8_t>(40000, 0x42));

@@ -301,6 +301,8 @@ std::string_view to_string(SourceKind kind) noexcept {
             return "folder";
         case SourceKind::disc_image:
             return "disc-image";
+        case SourceKind::patch_archive:
+            return "patch-archive";
     }
     return "folder";
 }
@@ -552,6 +554,10 @@ bool is_disc_image_path(const fs::path& path) {
     const std::string ext = to_upper_ascii(to_utf8(path.extension()));
     return ext == ".ISO" || ext == ".BIN" || ext == ".CUE" || ext == ".IMG" || ext == ".CCD" || ext == ".MDF" ||
            ext == ".MDS";
+}
+
+bool is_patch_archive_path(const fs::path& path) {
+    return to_upper_ascii(to_utf8(path.extension())) == ".ZIP";
 }
 
 fs::path find_data_root(const fs::path& given) {

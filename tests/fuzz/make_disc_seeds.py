@@ -61,6 +61,25 @@ def raw(iso: bytes, mode: int) -> bytes:
     return bytes(out)
 
 
+def mds(mode: int, stride: int, start: int, length: int) -> bytes:
+    """An Alcohol 120% descriptor with one data track (header 0x58, session block, one 80-byte track block, extra)."""
+    tracks_at = 0x58 + 24
+    extra_at = tracks_at + 80
+    d = bytearray(extra_at + 8)
+    d[0:16] = b"MEDIA DESCRIPTOR"
+    d[0x10], d[0x11], d[0x14] = 1, 3, 1
+    d[0x50:0x54] = (0x58).to_bytes(4, "little")
+    d[0x58 + 10] = 1
+    d[0x58 + 20:0x58 + 24] = tracks_at.to_bytes(4, "little")
+    d[tracks_at] = mode
+    d[tracks_at + 4] = 1
+    d[tracks_at + 12:tracks_at + 16] = extra_at.to_bytes(4, "little")
+    d[tracks_at + 16:tracks_at + 18] = stride.to_bytes(2, "little")
+    d[tracks_at + 40:tracks_at + 48] = start.to_bytes(8, "little")
+    d[extra_at + 4:extra_at + 8] = length.to_bytes(4, "little")
+    return bytes(d)
+
+
 def main() -> None:
     out = Path(__file__).parent / "disc-seeds"
     out.mkdir(exist_ok=True)
@@ -68,6 +87,8 @@ def main() -> None:
     (out / "plain.seed").write_bytes(iso)
     (out / "mode1.seed").write_bytes(raw(iso, 1))
     (out / "mode2.seed").write_bytes(raw(iso, 2))
+    (out / "mds1.seed").write_bytes(mds(0xAA, 2352, 0, 21))
+    (out / "mds2.seed").write_bytes(mds(0xAB, 2448, 2352 * 3, 18))
     (out / "cue1.seed").write_bytes(b'FILE "a b.bin" BINARY\r\n  TRACK 01 MODE1/2352\r\n    INDEX 00 00:00:00\r\n    INDEX 01 00:02:00\r\n')
     (out / "cue2.seed").write_bytes(b"REM x\nFILE a.bin BINARY\nTRACK 01 AUDIO\nINDEX 01 00:00:00\nTRACK 02 MODE2/2352\nINDEX 01 03:10:20\n")
 

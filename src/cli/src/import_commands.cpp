@@ -11,6 +11,7 @@
 #include "openmoo2/content/paths.hpp"
 #include "openmoo2/content/prepared.hpp"
 #include "openmoo2/content/source.hpp"
+#include "openmoo2/content/warnings.hpp"
 #include "openmoo2/core/log.hpp"
 
 namespace openmoo2::cli {
@@ -76,8 +77,10 @@ std::string parse_options(const CommandContext& ctx, Options& o, bool allow_sour
 }
 
 c::Candidate given_candidate(const std::filesystem::path& p) {
-    return {c::is_disc_image_path(p) ? c::SourceKind::disc_image : c::SourceKind::folder, p,
-            "given on the command line"};
+    const c::SourceKind kind = c::is_disc_image_path(p)      ? c::SourceKind::disc_image
+                               : c::is_patch_archive_path(p) ? c::SourceKind::patch_archive
+                                                             : c::SourceKind::folder;
+    return {kind, p, "given on the command line"};
 }
 
 c::PrepareOptions prepare_options(const Options& o, const c::ProgressFn& progress) {
@@ -242,6 +245,18 @@ CommandResult run_command(const CommandContext& ctx) {
                 f.emplace_back("english_texts_note", r.english_texts_note);
                 f.emplace_back("text_files_replaced", join(r.text_files_replaced));
                 f.emplace_back("text_source", r.text_source);
+                f.emplace_back("english_texts_source", r.english_texts_source);
+                f.emplace_back("german_texts", r.german_texts);
+                f.emplace_back("german_texts_source", r.german_texts_source);
+                f.emplace_back("classic_texts_warning", r.classic_texts_warning ? "yes" : "no");
+                // The one-time message: shown by the first real import that leaves 1.30 English texts (dry runs
+                // only report the state), then remembered in the data folder.
+                std::string warning;
+                if (!r.dry_run) {
+                    warning = c::take_classic_texts_warning(r.data_dir, c::ui_language_from_environment())
+                                  .value_or(std::string{});
+                }
+                f.emplace_back("classic_warning", warning);
                 std::string notes;
                 for (const std::string& n : r.notes) {
                     notes += (notes.empty() ? "" : " | ") + n;
@@ -309,35 +324,41 @@ void register_import_commands(Tool& tool) {
         {.area = "import",
          .action = "detect",
          .summary = "find your Master of Orion II (GOG, Steam, a folder or a disc image) and recognise its edition",
-         .usage = "[--source <folder|image>]... [--scratch-dir <folder>]",
+         .usage = "[--source <folder|image|patch.zip>]... [--scratch-dir <folder>]",
          .examples = "  openmoo2-tool import detect\n"
                      "  openmoo2-tool import detect --source \"D:\\Games\\Master of Orion 2\"\n"
                      "  openmoo2-tool --json import detect --source ~/moo2\n"
                      "  openmoo2-tool import detect --source D:\\moo2.cue\n"
                      "\nWithout --source the GOG (registry, Heroic, Lutris, Wine prefixes) and Steam installs are\n"
-                     "searched. --source is a game folder or a disc image (.iso, .cue/.bin, .img/.ccd); the files of\n"
+                     "searched. --source is a game folder, a disc image (.iso, .cue/.bin, .img/.ccd, .mds/.mdf) or an\n"
+                     "official 1.31 patch archive (.zip); the files of\n"
                      "an image are extracted to a scratch folder first (--scratch-dir, $OPENMOO2_SCRATCH_DIR, else\n"
                      "the temp folder; about 330 MB for the retail CD). Nothing is copied or changed. --source can\n"
                      "be given several times.\n",
          .run = detect_command});
-    tool.add({.area = "import",
-              .action = "run",
-              .summary = "copy the data files into the OpenMOO2 data folder and verify them",
-              .usage = "[--source <folder|image>]... [--data-dir <folder>] [--scratch-dir <folder>] [--dry-run] "
-                       "[--allow-unknown]",
-              .examples =
-                  "  openmoo2-tool import run\n"
-                  "  openmoo2-tool import run --source \"D:\\Games\\Master of Orion 2\" --dry-run\n"
-                  "  openmoo2-tool --json import run --data-dir ~/moo2-data\n"
-                  "\n--data-dir default: %APPDATA%\\OpenMOO2\\data or\n"
-                  "~/.local/share/OpenMOO2/data ($OPENMOO2_DATA_DIR overrides). --dry-run only plans,\n"
-                  "--allow-unknown imports an unrecognised or incomplete edition too. Only *.LBX files are\n"
-                  "copied; the source is never changed; running it again skips what is already correct.\n"
-                  "\nSeveral --source: the first is the main source; the others only supply the English 1.31\n"
-                  "text files when the main one (e.g. a French or German box CD) has the 1.30 ones. Without\n"
-                  "--source all found installs are used that way. The result says which English text level the\n"
-                  "data has (english_texts, english_texts_note).\n",
-              .run = run_command});
+    tool.add(
+        {.area = "import",
+         .action = "run",
+         .summary = "copy the data files into the OpenMOO2 data folder and verify them",
+         .usage = "[--source <folder|image|patch.zip>]... [--data-dir <folder>] [--scratch-dir <folder>] [--dry-run] "
+                  "[--allow-unknown]",
+         .examples = "  openmoo2-tool import run\n"
+                     "  openmoo2-tool import run --source \"D:\\Games\\Master of Orion 2\" --dry-run\n"
+                     "  openmoo2-tool --json import run --data-dir ~/moo2-data\n"
+                     "\n--data-dir default: %APPDATA%\\OpenMOO2\\data or\n"
+                     "~/.local/share/OpenMOO2/data ($OPENMOO2_DATA_DIR overrides). --dry-run only plans,\n"
+                     "--allow-unknown imports an unrecognised or incomplete edition too. Only *.LBX files are\n"
+                     "copied; the source is never changed; running it again skips what is already correct.\n"
+                     "\nSeveral --source: the first is the main source; the others only supply the English 1.31\n"
+                     "text files when the main one (e.g. a French or German box CD) has the 1.30 ones. Without\n"
+                     "--source all found installs are used that way. An official 1.31 patch archive (.zip as\n"
+                     "distributed, or its extracted folder) works as such a further source (English patch: English\n"
+                     "texts, German patch: the German HGSTRNGS and GER_HELP); it is never the main source. The\n"
+                     "result says which English text level the data has and where each text set came from\n"
+                     "(english_texts, english_texts_source, german_texts, classic_texts_warning). While the\n"
+                     "English texts are not 1.31, the first import prints a one-time Classic mode notice\n"
+                     "(classic_warning).\n",
+         .run = run_command});
     tool.add({.area = "import",
               .action = "verify",
               .summary = "re-check the imported files against the import manifest",

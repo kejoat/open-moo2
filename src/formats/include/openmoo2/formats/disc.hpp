@@ -1,9 +1,9 @@
 #pragma once
 // Disc images as sources of the player's own game data (issue #32, ADR 0001): plain ISO (2048-byte sectors), raw
-// MODE1/2352 and MODE2/2352 (XA form 1) BIN files with a cue sheet or without, CloneCD IMG (2352) with its CCD, and
-// the ISO 9660 file system on the first data track. Adapted from the OpenA4 disc readers, reduced to what the
-// importer needs: one data track, read only, no audio, no Joliet or Rock Ridge (the plain ISO names of the game
-// disc hold every name the game uses).
+// MODE1/2352 and MODE2/2352 (XA form 1) BIN files with a cue sheet or without, CloneCD IMG (2352) with its CCD, Alcohol
+// MDS/MDF (issue #63), and the ISO 9660 file system on the first data track. Adapted from the OpenA4 disc readers,
+// reduced to what the importer needs: one data track, read only, no audio, no Joliet or Rock Ridge (the plain ISO names
+// of the game disc hold every name the game uses).
 //
 // No game rules and no I/O beyond ByteSource. All reads are bounds checked and all errors are values (DiscError
 // with the file, the sector or offset and the values involved), never exceptions or undefined behaviour, so the
@@ -32,7 +32,8 @@ inline constexpr std::uint32_t kSubchannelSize = 96;    // appended by some tool
 // Stable identifiers (to_string); the tool prints them in its JSON error output.
 enum class DiscErrorCode : std::uint8_t {
     io,                  // the file could not be opened or read
-    unsupported_format,  // not a disc image type we read (MDS/MDF, NRG, CHD, ...), MODE2 Form 2, FILE type ...
+    unsupported_format,  // not a disc image type we read (NRG, CHD, a multi-session MDS, ...), MODE2 Form 2, FILE type
+                         // ...
     bad_cue,             // cue sheet unreadable or without a usable data track
     not_a_volume,        // no ISO 9660 primary volume descriptor where one must be
     bad_sector,          // raw sector without sync pattern or with the wrong mode byte
@@ -140,9 +141,21 @@ struct CueTrack {
 // REM, TITLE, PERFORMER, FLAGS, CATALOG, ISRC, PREGAP are ignored. `where` names the sheet in errors.
 [[nodiscard]] DiscResult<CueTrack> parse_cue(std::string_view text, std::string_view where);
 
+// The first data track of an Alcohol 120% media descriptor (.mds, version 1.x, one session; the data is in the .mdf).
+struct MdsTrack {
+    SectorMode mode = SectorMode::cooked;
+    std::uint32_t sector_size = kUserSectorSize;  // 2048, 2352 or 2448 as stored in the .mdf
+    std::uint64_t file_offset = 0;                // offset of the track's first sector in the .mdf
+    std::uint32_t sectors = 0;                    // track length as the descriptor states it
+};
+// Bytes of a .mds file; audio tracks and lead-in entries are skipped. `where` names the file in errors. All reads
+// are bounds checked (fuzzed in tests/fuzz/disc_fuzz.cpp).
+[[nodiscard]] DiscResult<MdsTrack> parse_mds(std::span<const std::uint8_t> bytes, std::string_view where);
+
 // Dispatches on the extension (case-insensitive): .iso; .cue; .bin (sibling .cue with the same stem if there is one,
-// else the layout is sniffed); .img or .ccd (CloneCD: the 2352-byte .img, sniffed). Anything else (.mds, .mdf, .nrg
-// ...) is unsupported_format.
+// else the layout is sniffed); .img or .ccd (CloneCD: the 2352-byte .img, sniffed); .mds or .mdf (Alcohol 120%: the
+// .mds describes the track, the sibling .mdf holds it; an .mdf without a descriptor is sniffed). Anything else (.nrg,
+// .chd ...) is unsupported_format.
 [[nodiscard]] DiscResult<DiscImage> open_disc_image(const std::filesystem::path& path);
 
 // ---- ISO 9660 ---------------------------------------------------------------------------------------------------

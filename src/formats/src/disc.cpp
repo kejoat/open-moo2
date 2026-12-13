@@ -4,7 +4,9 @@
 #include <cctype>
 #include <charconv>
 #include <format>
+#include <fstream>
 #include <limits>
+#include <optional>
 
 namespace openmoo2::formats {
 namespace {
@@ -13,6 +15,7 @@ constexpr std::array<std::uint8_t, 12> kSync = {0x00, 0xFF, 0xFF, 0xFF, 0xFF, 0x
 constexpr std::uint32_t kPvdSector = 16;
 constexpr std::uint64_t kFramesPerSecond = 75;
 constexpr std::uintmax_t kMaxCueBytes = 1U << 20;
+constexpr std::uintmax_t kMaxMdsBytes = 1U << 24;
 
 Unexpected<DiscError> fail(DiscErrorCode code, std::string message) {
     return Unexpected<DiscError>{DiscError{code, std::move(message)}};
@@ -422,6 +425,115 @@ DiscResult<CueTrack> parse_cue(std::string_view text, std::string_view where) {
     return found;
 }
 
+// ---- MDS (Alcohol 120%) -----------------------------------------------------------------------------------------
+
+namespace {
+
+// Bounds-checked little-endian field reads. The first read outside the file records the error (with the field name)
+// and every later read returns 0, so the caller checks once.
+class MdsBytes {
+public:
+    MdsBytes(std::span<const std::uint8_t> bytes, std::string_view where) : d_(bytes), where_(where) {}
+
+    template <class T>
+    T get(std::uint64_t off, const char* field) {
+        if (off > d_.size() || sizeof(T) > d_.size() - off) {
+            if (!error_) {
+                error_ = make_error(DiscErrorCode::unsupported_format,
+                                    std::format("{}: field '{}' at offset {:#x} lies outside the file ({} bytes)",
+                                                where_, field, off, d_.size()));
+            }
+            return 0;
+        }
+        std::uint64_t v = 0;
+        for (std::size_t i = 0; i < sizeof(T); ++i) {
+            v |= static_cast<std::uint64_t>(d_[static_cast<std::size_t>(off) + i]) << (8 * i);
+        }
+        return static_cast<T>(v);
+    }
+    [[nodiscard]] const DiscStatus& error() const noexcept { return error_; }
+
+private:
+    std::span<const std::uint8_t> d_;
+    std::string_view where_;
+    DiscStatus error_{};
+};
+
+}  // namespace
+
+DiscResult<MdsTrack> parse_mds(std::span<const std::uint8_t> bytes, std::string_view where) {
+    static constexpr std::string_view kSignature = "MEDIA DESCRIPTOR";
+    constexpr std::size_t kHeader = 0x58;
+    if (bytes.size() < kHeader) {
+        return fail(DiscErrorCode::unsupported_format,
+                    std::format("{}: only {} bytes, too short for an MDS descriptor (header is {:#x})", where,
+                                bytes.size(), kHeader));
+    }
+    if (!std::equal(kSignature.begin(), kSignature.end(), bytes.begin())) {
+        return fail(DiscErrorCode::unsupported_format,
+                    std::format("{}: offset 0: the signature is not 'MEDIA DESCRIPTOR'", where));
+    }
+    MdsBytes r(bytes, where);
+    const unsigned major = r.get<std::uint8_t>(0x10, "version major");
+    const unsigned minor = r.get<std::uint8_t>(0x11, "version minor");
+    if (major != 1) {
+        return fail(DiscErrorCode::unsupported_format,
+                    std::format("{}: offset 0x10: MDS version {}.{} is not supported (1.x is)", where, major, minor));
+    }
+    const unsigned sessions = r.get<std::uint16_t>(0x14, "session count");
+    if (sessions != 1) {
+        return fail(
+            DiscErrorCode::unsupported_format,
+            std::format("{}: offset 0x14: {} sessions, only single-session images are supported", where, sessions));
+    }
+    const std::uint64_t session = r.get<std::uint32_t>(0x50, "session block offset");
+    const unsigned blocks = r.get<std::uint8_t>(session + 10, "track block count");
+    const std::uint64_t tracks = r.get<std::uint32_t>(session + 20, "track blocks offset");
+    if (r.error()) {
+        return Unexpected<DiscError>{*r.error()};
+    }
+    for (unsigned i = 0; i < blocks; ++i) {
+        const std::uint64_t o = tracks + i * 80ULL;
+        const unsigned mode = r.get<std::uint8_t>(o, "track mode");
+        const unsigned point = r.get<std::uint8_t>(o + 4, "track point");
+        if (r.error()) {
+            return Unexpected<DiscError>{*r.error()};
+        }
+        if (point == 0 || point > 99 || mode == 0xA9) {
+            continue;  // lead-in entries (0xA0..0xA2) and audio tracks
+        }
+        if (mode < 0xAA || mode > 0xAD) {
+            return fail(DiscErrorCode::unsupported_format,
+                        std::format("{}: offset {:#x}: track {} has the unknown mode {:#04x} (0xA9 audio, 0xAA "
+                                    "mode 1, 0xAB-0xAD mode 2)",
+                                    where, o, point, mode));
+        }
+        const std::uint64_t extra = r.get<std::uint32_t>(o + 12, "extra block offset");
+        const unsigned stride = r.get<std::uint16_t>(o + 16, "sector size");
+        MdsTrack t;
+        t.file_offset = r.get<std::uint64_t>(o + 40, "start offset");
+        t.sectors = r.get<std::uint32_t>(extra + 4, "track length");
+        if (r.error()) {
+            return Unexpected<DiscError>{*r.error()};
+        }
+        t.sector_size = stride;
+        if (stride == kUserSectorSize) {
+            t.mode = SectorMode::cooked;
+        } else if (stride == kRawSectorSize || stride == kRawSectorSize + kSubchannelSize) {
+            t.mode = mode == 0xAA ? SectorMode::mode1_raw : SectorMode::mode2_raw;
+        } else {
+            return fail(DiscErrorCode::unsupported_format,
+                        std::format("{}: offset {:#x}: track {} has the sector size {} (2048, 2352 and 2448 are "
+                                    "supported)",
+                                    where, o + 16, point, stride));
+        }
+        return t;
+    }
+    return fail(
+        DiscErrorCode::unsupported_format,
+        std::format("{}: no data track in the descriptor ({} track blocks at offset {:#x})", where, blocks, tracks));
+}
+
 // ---- opening ----------------------------------------------------------------------------------------------------
 
 DiscResult<DiscImage> open_disc_image(const std::filesystem::path& path) {
@@ -473,6 +585,53 @@ DiscResult<DiscImage> open_disc_image(const std::filesystem::path& path) {
         }
         return DiscImage(std::move(*source), t);
     }
+    if (ext == ".mds" || ext == ".mdf") {
+        const auto mdf_path = ext == ".mdf" ? std::optional(path) : sibling(path, ".mdf");
+        const auto mds_path = ext == ".mds" ? std::optional(path) : sibling(path, ".mds");
+        if (!mdf_path) {
+            return fail(DiscErrorCode::io,
+                        std::format("{}: the Alcohol descriptor has no .mdf data file next to it", shown));
+        }
+        auto source = open_file(*mdf_path);
+        if (!source) {
+            return Unexpected<DiscError>{source.error()};
+        }
+        if (!mds_path) {
+            return sniff_disc_image(std::move(*source));  // data file alone: the layout is found by its descriptor
+        }
+        std::error_code ec;
+        const auto size = std::filesystem::file_size(*mds_path, ec);
+        if (ec) {
+            return fail(DiscErrorCode::io,
+                        std::format("{}: cannot get the file size: {}", path_text(*mds_path), ec.message()));
+        }
+        if (size > kMaxMdsBytes) {
+            return fail(DiscErrorCode::unsupported_format,
+                        std::format("{}: {} bytes is too large for an MDS descriptor (limit {})", path_text(*mds_path),
+                                    size, kMaxMdsBytes));
+        }
+        std::vector<std::uint8_t> bytes(static_cast<std::size_t>(size));
+        std::ifstream in(*mds_path, std::ios::binary);
+        if (!in || !in.read(reinterpret_cast<char*>(bytes.data()), static_cast<std::streamsize>(bytes.size()))) {
+            return fail(DiscErrorCode::io, std::format("{}: cannot read the descriptor", path_text(*mds_path)));
+        }
+        const auto track = parse_mds(bytes, path_text(*mds_path));
+        if (!track) {
+            return Unexpected<DiscError>{track.error()};
+        }
+        const DataTrack t{track->mode, track->sector_size, track->file_offset,
+                          sectors_in((*source)->size(), track->file_offset, track->sector_size)};
+        if (t.sectors > kPvdSector) {
+            DiscImage image(*source, t);
+            std::array<std::uint8_t, kUserSectorSize> pvd{};
+            if (!image.read_sector(kPvdSector, pvd) && is_pvd(pvd)) {
+                return image;
+            }
+        }
+        // The descriptor's offset does not lead to a volume (a layout variant of the tool that wrote it): look at
+        // the data file itself; the error then lists what was tried.
+        return sniff_disc_image(std::move(*source));
+    }
     if (ext == ".iso" || ext == ".bin" || ext == ".img" || ext == ".ccd") {
         std::filesystem::path file = path;
         if (ext == ".ccd") {
@@ -493,10 +652,11 @@ DiscResult<DiscImage> open_disc_image(const std::filesystem::path& path) {
         }
         return sniff_disc_image(std::move(*source));
     }
-    return fail(DiscErrorCode::unsupported_format,
-                std::format("{}: disc image type '{}' is not supported (ISO, BIN/CUE, IMG/CCD are); convert it or "
-                            "copy the files of the disc into a folder",
-                            shown, ext.empty() ? std::string("no extension") : ext));
+    return fail(
+        DiscErrorCode::unsupported_format,
+        std::format("{}: disc image type '{}' is not supported (ISO, BIN/CUE, IMG/CCD, MDS/MDF are); convert it or "
+                    "copy the files of the disc into a folder",
+                    shown, ext.empty() ? std::string("no extension") : ext));
 }
 
 }  // namespace openmoo2::formats
