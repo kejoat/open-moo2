@@ -1,7 +1,7 @@
 # 0005: Architecture: layered modules, a pure deterministic simulation, commands, player views
 
 - Date: 2026-12-13
-- Status: proposed (partly decided 2026-12-13: Classic = official 1.31 only; the rest waits for ADR 0003)
+- Status: accepted (owner, 2026-12-13)
 - Research: [`../design/remake-planning.md`](../design/remake-planning.md) section 4
 
 ## Context
@@ -21,7 +21,7 @@ seeded from the clock at a new game.
 - Computer players: (a) the original AI ported into the simulation, at its place in the turn, bit-exact; (b) a new
   AI from the start. Only (a) is faithful (the AI is part of the rules and draws random numbers).
 
-## Proposed decision
+## Decision
 
 - **Layers** (names as in a4): `core` < `formats` < `sim` < `content`, `save`, `mods`, `scripting` < `render`, `ui`,
   `audio` < `app`, `cli`, `viewer`; `platform` alone talks to SDL3; a later `net` next to `app`. Lower layers never
