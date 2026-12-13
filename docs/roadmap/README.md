@@ -5,7 +5,7 @@ dependency map (`dependencies.md`) is added when work runs in parallel.
 
 | Phase | Goal | Exit check | State |
 |---|---|---|---|
-| 0 Setup | own copy installed reproducibly, DOSBox play + test configs, hashes recorded | same install twice gives identical files | in progress: editions inventoried, reference chosen (ADR 0001) |
+| 0 Setup | own copy installed reproducibly, DOSBox play + test configs, hashes recorded | same install twice gives identical files | done: editions inventoried, reference 1.31 (ADR 0001), reproducible install incl. exact English 1.31 (#1, #18, #21), headless runner (#2) |
 | 1 Identify | EXE format, compiler, extender, launch chain, data area | entry point and data area known, strings located | in progress: EXE layout known statically (MZ + DOS/4G + LE) |
 | 2 Live memory | key variables via DOSBox REST scans, first trainer | changing a value changes the game | open |
 | 3 Static map | Ghidra project, names in `docs/re/labels.csv`, main loop and turn processing | every main-loop step named | open |

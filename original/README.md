@@ -116,9 +116,16 @@ Details: [`docs/re/setup.md`](../docs/re/setup.md). *Verified 2026-12-13 (headle
   store, file offsets 615156 and 1048607: 0 English, 1 German, 2 French, 3 Spanish, 4 Italian); `LANGUAGE.INI` has no
   effect. Each box shipped its own EXE: the French-box CD EXE has 2; setting both bytes to 0 gives exactly the
   English 1.31 EXE (same SHA-256 as an English install). The EXE also checks the record size of the language's
-  string table (`H?STRNGS.LBX`); the French-box CD carries only the French 1.31 table (the others are 1.30), so the
-  install tool currently also adjusts that expected size (interim, not original; issue #21 replaces it with the
-  official 1.31 tables). `install_moo2.py --language en|de|fr|es|it` (default `en`, keeps `ORION2.EXE.orig`).
+  string table (`H?STRNGS.LBX`); the French-box CD carries only the French 1.31 table (the others are 1.30).
+- **Exact English 1.31 install** (*verified 2026-12-13*, #21): `install_moo2.py --language en --english-data <GOG or
+  Steam folder>` takes 13 English 1.31 files from that source (each checked by SHA-256: `HESTRNGS`, `HELP`, `IFONTS`,
+  `WARNING`, `INSTALL`, `FILEDATA`, `README.TXT`, `DIPLOMS?`/`EVENTMS?` for F/G/S, which hold English text in an
+  English install), keeps the CD's files elsewhere and sets only the two language bytes: the EXE equals the English
+  1.31 EXE (SHA-256 `4e11be14...`), 407 of 411 game files are byte-identical to an installed English 1.31 game (the
+  rest: a generated INI, padding noise, two older 1.1 files there). Note: the digital versions' data is *not* fully
+  1.31: 7 LBX (`ANWINFIN`, `CMBTSHP`, `COUNCIL`, `DIPLOMAT`, `LOSERFIN`, `STREAMHD`, `TANM_114`) are later revisions.
+  Without a source, and for German until German 1.31 data exists, the tool uses an interim size-check patch.
+  Comparison table: [`docs/re/setup.md`](../docs/re/setup.md).
 - Open: the configs' cycle values are chosen, not measured.
 
 ## Launch chain, rules, memory map, code addresses
