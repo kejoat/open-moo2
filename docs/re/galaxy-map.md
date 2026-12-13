@@ -51,8 +51,9 @@ on top of it every pass.
    the nebula's converted coordinates; clip = map window. Then the star names and the panel readouts (texts, not
    reproduced yet).
 6. **Black holes** (stars of spectral class 6): `BUFFER0.LBX` 184 + step, centred on the star (see below); clip = map
-   window; animated: 16 frames, a per-hole counter advances every pass and the frame is counter / 2 (static; the
-   remake draws frame 0 for now). They are drawn whatever the position (the clip cuts them).
+   window; animated: 16 frames, a counter advances every pass and the frame is counter / 2 (static; two black
+   holes of one capture showed frames 2 and 3, so the holes are not in step; the remake draws frame 0 for now).
+   They are drawn whatever the position (the clip cuts them).
 7. Gate icons, fleets, the movement line of the selected fleet, the highlighted star name (not reproduced yet).
 8. **Stars** (classes 0..5) in star-table order: `BUFFER0.LBX` 148 + 6 * class + size + step (six sprites per class,
    sizes 33, 29, 25, 23, 21 and 17 pixels square; star size 0 = large .. 2 = small), frame 0, centred; only stars
@@ -83,9 +84,12 @@ DOSBox captures of the original showing the same save. A 36-star game (one nebul
 | save loaded (stardate 3500.1) | whole galaxy, scale 15 | 304,917 / 307,200 pixels equal; all others are things not drawn yet: panel readouts (stardate, money, food, ...), the TURN button edge, the star name of the home system, a fleet marker, the mouse pointer |
 | a save made while zoomed in, loaded | whole galaxy (the saved view is ignored) | identical to the row above |
 | live after zooming in | scale 10, view (264, 199), starfield offsets 22 | 305,111 / 307,200 equal; every pixel of the map window equal (stars and the nebula cut by the window border included); the rest are the panel readouts and the pointer |
+| three test variants of the save: whole-galaxy scale 20 / 30 / 10 with zoom cap 2 / 3 / 0, four nebulae of other kinds (some crossing the window border, one at galaxy 0,0), two stars turned into black holes | whole galaxy at scale 20 / 30 / 10 (sprite steps 2 / 3 / 0) | every pixel equal outside the texts, the fleet marker, the pointer and the two black holes; the black holes match one animation frame exactly at the computed place (frames 2 and 3 of the 16 in the same capture), the remake draws frame 0 |
 
-Not yet covered by captures: galaxies of 20, 54 and 72 stars (steps 0, 2, 3 on the whole-galaxy view), black holes,
-twinkling and the black-hole animation, scrolling (starfield offsets other than 0 and 22).
+The variants show that the original takes the map scale after a load from the whole-galaxy scale field of the save
+and the sprite step from the zoom cap, and they cover raw nebula pictures (step 3) and clipped nebulae on all four
+borders. Not yet covered by captures: real galaxies of 20, 54 and 72 stars (the variants keep the 36-star layout),
+twinkling and the black-hole animation timing, scrolling (starfield offsets other than 0 and 22).
 
 ## Code labels (own names, `labels.csv`)
 
