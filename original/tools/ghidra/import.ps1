@@ -22,6 +22,7 @@ param(
     [string]$FixupMode = '',         # 'data-only': leave fixups to code targets raw (experiment)
     [string]$ProjectDir = '',        # folder for the project (default local\ghidra\projects; relative = to the repo root)
     [string]$Symbols = '',           # optional local symbol CSV (watcomdbg.py --csv): seeds function starts, no names stored
+    [string]$Types = '',             # optional export of watcomtypes.py: applies struct types and register prototypes
     [switch]$Names,                  # with -Symbols: also apply the names (private local projects only)
     [string]$LogDir = '',            # folder for the logs (default local\tmp\ghidra)
     [switch]$KeepNoReturnDiscovery   # leave Ghidra's non-returning discovery on (old behaviour, for comparisons)
@@ -66,4 +67,8 @@ foreach ($round in 1..2) {
 }
 & $run @common -Script ClearNoReturn.java | Where-Object { $_ -match 'CLEARNORETURN' }
 & $run @common -Script RemoveSplitStarts.java | Where-Object { $_ -match 'SPLIT' }
+if ($Types) {
+    if (-not [IO.Path]::IsPathRooted($Types)) { $Types = Join-Path $Repo $Types }
+    & $run @common -Script ApplyWatcomPrototypes.java -ScriptArgs $Types | Where-Object { $_ -match 'PROTO' }
+}
 & $run @common -Script Coverage.java | Where-Object { $_ -match 'COVER' }

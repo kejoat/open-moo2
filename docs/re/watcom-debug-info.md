@@ -210,7 +210,7 @@ Results on a copy of `moo2_v131` (1.31, 5,402 functions):
   named functions. Effect: routines whose Ghidra body matches the debug size within 10 %: 33 of 816 before, 730 after;
   share of the address span between consecutive code symbols covered by the named function's body: 54 % -> 84 %.
   Cause in the pipeline: *hypothesis* (an analyzer sets the overrides while the wrong non-returning flags are still
-  set; `ClearNoReturn.java` clears the flags but not the overrides). The shared projects still have both problems.
+  set; `ClearNoReturn.java` clears the flags but not the overrides). Both are fixed in the import pipeline since #42 (see [`ghidra.md`](ghidra.md)); `merge` stays for old copies.
 - `labels.csv` (35 rows that apply to 1.31): 29 addresses sit exactly on a symbol, 27 of them with a matching role;
   6 lie inside a symbol (1 intended interior label, 2 wrapper entries placed after the stack-check prologue, 1 field of
   a larger structure, 2 table starts inside a larger data symbol). The per-row list stays local.
@@ -218,8 +218,7 @@ Results on a copy of `moo2_v131` (1.31, 5,402 functions):
 ## Open points
 
 - Owner decision: may original names (symbols, module names) appear in public files (`labels.csv`, docs, remake code)?
-- Fix the import pipeline for the shared projects (clear the CALL_RETURN overrides, do not seed behind prologues, or
-  seed from the symbol list), then re-run the coverage numbers of [`ghidra.md`](ghidra.md).
-- Use the routine records (register parameters, types) and the 131 struct types for Ghidra prototypes and data types
-  of the support library; the game modules need own prototypes.
-- Not parsed into Ghidra yet: local variables, struct types, line numbers (available in the JSON output).
+- Done (#42): pipeline fixed, shared projects rebuilt, coverage numbers re-run ([`ghidra.md`](ghidra.md)); routine
+  prototypes (register parameters, return location) and 73 named struct types applied to 1.31 with
+  `original/tools/watcomtypes.py` (export, local) + `ApplyWatcomPrototypes.java`. The game modules need own prototypes.
+- Not parsed into Ghidra yet: local variables, enums, line numbers (available in the JSON output).
