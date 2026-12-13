@@ -135,6 +135,10 @@ Details: [`docs/re/setup.md`](../docs/re/setup.md). *Verified 2026-12-13 (headle
   install (`LANGUAGE.INI` = `1`+NUL as in the source). Without the source `--language de` gives the interim variant
   `install/1.31-de-interim/` (CD EXE patched). Boot shows "Version 1.31", New Game in German; two runs gave
   byte-identical screenshots. The store's own 1.40b/1.31 labels do not match the files: the German folder has the 1.31 EXE.
+- **GOG's version choice "1.31"** (*static 2026-12-13*): in English and in German it has the same game files as the
+  "1.40b" choice of the same language (English: the 1.40b23 EXE; German: the German 1.31 EXE; all `.LBX` identical);
+  only the GOG wrapper is older (DOSBox 0.74, Steam-like configs and shortcuts). Snapshots
+  `editions/digital-a-v131label-installed/` and `editions/digital-a-de-v131label-installed/`.
 - Open: the configs' cycle values are chosen, not measured.
 
 ## Code (Ghidra)

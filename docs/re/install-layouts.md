@@ -11,7 +11,9 @@ stores define them, not as found on any particular machine.
 - **GOG's version choice "1.31" is not an unpatched 1.31** (checked 2026-12-13): GOG Galaxy offers "1.40b" and "1.31";
   the "1.31" build has the same game files, including the community 1.40b23 `Orion2.exe`, and differs only in its
   older wrapper (DOSBox 0.74 and the same configs and shortcuts as the Steam version). The German GOG version is
-  different: it carries the official German 1.31 EXE (the community patch exists only for English).
+  different: it carries the official German 1.31 EXE (the community patch exists only for English). Its "1.31"
+  choice again has the same game files as its "1.40b" choice (same German 1.31 EXE, all `.LBX` identical) and the
+  same older wrapper. So for the import, the GOG version label makes no difference; only the language does.
 - Both run the DOS game in a bundled DOSBox and differ only in that wrapper:
 
 | | GOG | Steam |
