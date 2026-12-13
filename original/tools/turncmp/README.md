@@ -1,0 +1,69 @@
+# turncmp: one-turn comparison harness for the original 1.31 (issue #36, milestone M1)
+
+Runs the original game headless from a save, ends **one turn** with a fixed RNG state and saves before and after
+states, so two runs (or later the remake's simulation) can be compared field by field. Data-gated: it needs the
+owner's own installed game (`original/install/1.31-en`) and saves; it runs on the owner's PC only (ADR 0012), never in CI.
+Saves and screenshots stay in git-ignored folders (`local/tmp/turncmp/runs/`, `original/capture/`).
+
+Needs: the headless runner ([`../headless/README.md`](../headless/README.md): WSL Ubuntu, Xvfb, DOSBox Staging
+Linux) and Python 3 on Windows. No visible window, no sound. The tool uses the instance ids **3, 4 and 5 only**
+(`--id`), so it does not collide with other runner users; it stops its instance when it ends.
+
+```
+py -3 -I original/tools/turncmp/turncmp.py run --save SAVE.GAM --seed 0x12345678 --run mytest --id 3 -v
+py -3 -I original/tools/turncmp/turncmp.py compare mytest other [--before] [--json] [--ignore 0x43] [--limit 40]
+py -3 -I original/tools/turncmp/turncmp.py verify --save SAVE.GAM --seed 0x12345678 [--other-seed 0x9ABCDEF1]
+py -3 -I original/tools/turncmp/savecmp.py BEFORE.GAM AFTER.GAM [--json] [--ignore 0x43] [--limit 40]
+```
+
+## What `run` does
+
+1. `start --fresh`, copies the save to slot 1 of the instance's overlay drive, boots to the main menu (~25 s).
+2. **Load Game** through the load screen with mouse clicks; the load is complete when the RNG state read over the
+   REST API equals the seed stored in the save (the game restores it on load, verified).
+3. Writes `--seed` (4 bytes, little endian) to the RNG state (`rng_state`, DOSBox linear 0x3CFE34, see
+   [`docs/re/rng.md`](../../../docs/re/rng.md)) and reads it back. Without `--seed` the saved state is kept.
+4. Saves to slot 4 (the **before** state), checks the RNG state did not move, clicks **TURN**.
+5. Waits until the galaxy map shows a changed stardate readout (screenshot comparison, 1.5 s stability check).
+6. Saves to slot 5 (the **after** state) and copies `before.GAM`, `after.GAM`, `source.GAM`, `run.json` (parameters,
+   hashes, seeds, timings, EXE hash) and `run.log` to `local/tmp/turncmp/runs/<run>/`.
+
+The save must be loadable straight to the galaxy map **and end a turn with the TURN click alone**. A save at the very
+start of a game still asks for the home star name, and the first turn asks for a research choice; end such a turn by
+hand once and save (the sample used for the first results was taken at stardate 3500.1). If a dialog appears the run
+fails with exit code 3 and names the screenshot (`original/capture/headless-N/turncmp-<run>-turn.png`).
+
+## savecmp: what the diff reports
+
+`savecmp.diff_saves(a, b, ignore)` returns (and `--json` prints):
+
+```
+{ "size_a", "size_b", "size_equal", "changed_bytes", "ignored_offsets", "identical",
+  "regions": [ { "name": "header|colony|planet|star|player|planet_count|star_count|player_count|unknown_after_stars",
+                 "start", "end", "changed_bytes",
+                 "elements": [ { "index", "offset",
+                                 "fields":  [ { "field", "offset", "before", "after" } ],     # named fields
+                                 "unknown": [ { "offset", "length", "before", "after" } ] } ] } ],   # hex, inside the element
+  "raw_ranges": [ { "start", "end", "length", "before", "after", "region": "tail|other" } ] }   # outside all tables
+```
+
+Region and field names follow [`docs/re/formats/save.md`](../../../docs/re/formats/save.md); each element lists its
+named fields that changed and every other changed byte as an unknown range relative to the element, so nothing is
+hidden. Bytes after the player table (0x21F57 to the end of the file) come as `raw_ranges`.
+`--ignore 0x43` (repeatable, `a-b` ranges) removes offsets before comparing: the byte at 0x43 holds the slot of the last
+save (settings copy), so a before and an after save always differ there.
+
+## Exit codes
+
+| code | meaning |
+|---|---|
+| 0 | ok; `compare` / `savecmp`: the saves are identical (after `--ignore`) |
+| 1 | the saves differ (`verify`: an unexpected result) |
+| 2 | usage or setup error (bad id, save of wrong size, runner missing) |
+| 3 | the game did not behave as expected (dialog on screen, RNG not restored); message names the screenshot |
+| 4 | timeout or REST / process error |
+
+## Tests
+
+`py -3 -I -m unittest discover original/tools/tests` runs `test_savecmp.py` (synthetic bytes, no game data).
+Typical timing: one run about 70 s; `verify` runs three instances in parallel.

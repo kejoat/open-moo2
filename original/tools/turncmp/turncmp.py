@@ -182,8 +182,8 @@ def wait_until(cond, timeout: float, what: str, step=0.5):
     raise HarnessError(f'timeout after {timeout:.0f} s waiting for {what}', 4)
 
 
-def run_turn(save: Path, seed: int | None, run: str, inst_id: int, load_slot: int = 1, keep_running=False,
-             verbose=False) -> dict:
+def run_turn(save: Path, seed: int | None, run: str, inst_id: int, load_slot: int = 1, turns: int = 1,
+             keep_running=False, verbose=False) -> dict:
     """One full run: boot, load `save`, pin the seed, end one turn, save, copy the files. Returns run.json."""
     t0 = time.monotonic()
     out = RUNS / run
@@ -202,7 +202,7 @@ def run_turn(save: Path, seed: int | None, run: str, inst_id: int, load_slot: in
     inst = Instance(inst_id, log)
     out.mkdir(parents=True, exist_ok=True)
     info: dict = {'run': run, 'instance': inst_id, 'source_save': str(save), 'source_sha256':
-                  hashlib.sha256(src).hexdigest(), 'seed_requested': seed, 'seed_in_save': saved_seed,
+                  hashlib.sha256(src).hexdigest(), 'seed_requested': seed, 'seed_in_save': saved_seed, 'turns': turns,
                   'stardate_before': int.from_bytes(src[STARDATE_OFFSET:STARDATE_OFFSET + 2], 'little') / 10}
     try:
         inst.stop()
@@ -238,25 +238,28 @@ def run_turn(save: Path, seed: int | None, run: str, inst_id: int, load_slot: in
         if inst.rng() != info['rng_before_turn']:
             raise HarnessError(f'saving moved the RNG state: 0x{info["rng_before_turn"]:08x} -> 0x{inst.rng():08x}', 3)
         t_turn = time.monotonic()
-        inst.click(TURN_BUTTON, 0.5)
-        inst.hl('mouse', '--id', inst.id, 300, 440, 'move')        # park the pointer away from the readouts
-        seen: list[str] = []
+        for k in range(turns):
+            inst.click(TURN_BUTTON, 0.5)
+            inst.hl('mouse', '--id', inst.id, 300, 440, 'move')        # park the pointer away from the readouts
+            seen: list[str] = []
 
-        def turn_done():
-            w, rgb = inst.snap(f'turncmp-{run}-turn')
-            title, date = crop_hash(rgb, w, TITLE_BOX), crop_hash(rgb, w, STARDATE_BOX)
-            seen.append(f'{title[:6]}/{date[:6]}')
-            if title == title0 and date != date0:
-                # stable for one more look (the readout may still be animating)
-                time.sleep(1.5)
-                w2, rgb2 = inst.snap(f'turncmp-{run}-turn')
-                return crop_hash(rgb2, w2, STARDATE_BOX) == date
-            return False
-        try:
-            wait_until(turn_done, 90, 'the turn to finish (stardate readout changed on the galaxy map)', 1.0)
-        except HarnessError as e:
-            raise HarnessError(f'{e}; the game shows something else, probably a dialog (see '
-                               f'{inst.capture}/turncmp-{run}-turn.png); seen {seen[-4:]}', 3) from e
+            def turn_done():
+                w, rgb = inst.snap(f'turncmp-{run}-turn')
+                title, date = crop_hash(rgb, w, TITLE_BOX), crop_hash(rgb, w, STARDATE_BOX)
+                seen.append(f'{title[:6]}/{date[:6]}')
+                if title == title0 and date != date0:
+                    # stable for one more look (the readout may still be animating)
+                    time.sleep(1.5)
+                    w2, rgb2 = inst.snap(f'turncmp-{run}-turn')
+                    return crop_hash(rgb2, w2, STARDATE_BOX) == date and date
+                return False
+            try:
+                date0 = wait_until(turn_done, 90, 'the turn to finish (stardate readout changed on the galaxy map)', 1.0)
+            except HarnessError as e:
+                raise HarnessError(f'{e}; the game shows something else, probably a dialog (see '
+                                   f'{inst.capture}/turncmp-{run}-turn.png); seen {seen[-4:]}; turn {k + 1} of {turns}',
+                                   3) from e
+            log(f'turn {k + 1} of {turns} finished, RNG state 0x{inst.rng():08x}')
         info['turn_seconds'] = round(time.monotonic() - t_turn, 1)
         info['rng_after_turn'] = inst.rng()
         log(f'turn finished after {info["turn_seconds"]} s, RNG state 0x{info["rng_after_turn"]:08x}')
@@ -331,7 +334,7 @@ def cmd_verify(a) -> int:
     def job(j):
         name, seed, iid = j
         try:
-            return run_turn(save, seed, name, iid, verbose=True)
+            return run_turn(save, seed, name, iid, turns=a.turns, verbose=True)
         except HarnessError as e:
             errors.append(f'{name}: {e}')
     with ThreadPoolExecutor(max_workers=3) as ex:
@@ -369,6 +372,7 @@ def main(argv=None) -> int:
     r.add_argument('--seed', type=seed_arg, help='RNG state (32 bit) to write before the turn; default: keep the saved one')
     r.add_argument('--run', required=True, help='run name: files go to local/tmp/turncmp/runs/<run>/')
     r.add_argument('--id', type=int, default=3, help=f'headless instance id, one of {ALLOWED_IDS}')
+    r.add_argument('--turns', type=int, default=1, help='end this many turns in a row before the after-save (1)')
     r.add_argument('--keep-running', action='store_true', help='do not stop the DOSBox instance at the end')
     r.add_argument('-v', '--verbose', action='store_true')
     c = sub.add_parser('compare', help='diff the after-saves (or --before) of two runs with savecmp')
@@ -382,13 +386,14 @@ def main(argv=None) -> int:
     v.add_argument('--save', required=True)
     v.add_argument('--seed', type=seed_arg, required=True)
     v.add_argument('--other-seed', type=seed_arg)
+    v.add_argument('--turns', type=int, default=1)
     v.add_argument('--prefix', default='verify')
     v.add_argument('--ignore', action='append', default=[])
     v.add_argument('--limit', type=int, default=25)
     a = ap.parse_args(argv)
     try:
         if a.cmd == 'run':
-            info = run_turn(Path(a.save), a.seed, a.run, a.id, keep_running=a.keep_running, verbose=True)
+            info = run_turn(Path(a.save), a.seed, a.run, a.id, turns=a.turns, keep_running=a.keep_running, verbose=True)
             print(json.dumps(info, indent=1))
             return 0
         if a.cmd == 'compare':

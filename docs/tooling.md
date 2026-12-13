@@ -43,6 +43,7 @@ Requires `uv` and Windows 10+ (`tar.exe`). Installed 2026-12-13 (issue #3).
 |---|---|---|
 | [`original/tools/ghidra/import.ps1`](../original/tools/ghidra/import.ps1) | builds the local Ghidra project `moo2_v131` (LX loader, fixup repair, analysis, function seeding); `run.ps1` runs helper GhidraScripts headless; `build-lx-loader.ps1` installs the loader | `powershell -File original\tools\ghidra\import.ps1` |
 | [`original/tools/lbx.py`](../original/tools/lbx.py) | LBX archive reader/writer (Python 3 stdlib): `list`, `survey` (entry-type guess per file), `roundtrip` (parse, rewrite, byte-compare), `extract` (only into a git-ignored `local/` folder), `--verbose`. Video LBX (Smacker) are identified, not parsed. Format: [`docs/re/formats/lbx.md`](re/formats/lbx.md) | `py -3 -I original/tools/lbx.py roundtrip <dir>` |
+| [`original/tools/turncmp/`](../original/tools/turncmp/README.md) | turn comparison harness (#36): headless original loads a save, pins the RNG state, ends one turn, saves before/after; `savecmp.py` = field-level + raw-range diff of two saves (JSON + text). Data-gated, owner's PC only | `py -3 -I original/tools/turncmp/turncmp.py run --save S.GAM --seed 0x1234 --run x --id 3` |
 | [`original/tools/tests/test_lbx.py`](../original/tools/tests/test_lbx.py) | unit tests with synthetic archives only (no game data); optional real-data round-trip via env `MOO2_LBX_DIR` | `py -3 -I -m unittest discover original/tools/tests` |
 
 ## Desktop shortcuts for playing (owner)
