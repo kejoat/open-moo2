@@ -112,7 +112,14 @@ Details: [`docs/re/setup.md`](../docs/re/setup.md). *Verified 2026-12-13 (headle
 - Headless runner `tools/headless/headless.ps1` (WSL + Xvfb, REST API): boot to the main menu ("Version 1.31") in
   ~29 s, byte-identical screenshots across cold boots; saves and settings go to a DOSBox overlay drive so the install
   stays hash-stable. Configs: `tools/dosbox/` (deterministic test config, play config).
-- Open: the plain extraction shows French text (issue #18); the configs' cycle values are chosen, not measured.
+- **Text language** (*verified 2026-12-13*, issue #18): a byte compiled into `ORION2.EXE` (two immediates of the same
+  store, file offsets 615156 and 1048607: 0 English, 1 German, 2 French, 3 Spanish, 4 Italian); `LANGUAGE.INI` has no
+  effect. Each box shipped its own EXE: the French-box CD EXE has 2; setting both bytes to 0 gives exactly the
+  English 1.31 EXE (same SHA-256 as an English install). The EXE also checks the record size of the language's
+  string table (`H?STRNGS.LBX`); the French-box CD carries only the French 1.31 table (the others are 1.30), so the
+  install tool currently also adjusts that expected size (interim, not original; issue #21 replaces it with the
+  official 1.31 tables). `install_moo2.py --language en|de|fr|es|it` (default `en`, keeps `ORION2.EXE.orig`).
+- Open: the configs' cycle values are chosen, not measured.
 
 ## Launch chain, rules, memory map, code addresses
 
