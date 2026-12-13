@@ -44,6 +44,8 @@ openmoo2-tool <area> <action> --help # description, one usage line, examples
 | `image info FILE [ENTRY]`, `image export FILE ENTRY --out DIR` | picture headers; frames as PNG ([`image.md`](image.md)) |
 | `palette export FONTFILE --out DIR` | palettes and mouse cursors of a font archive as PNG ([`palette.md`](palette.md)) |
 | `font info FONTFILE`, `font render FONTFILE --font N ...` | the six fonts; text or glyph sheet as PNG ([`font.md`](font.md)) |
+| `save info FILE` | summary of a 1.31 save: date, empires, counts ([`save.md`](save.md)) |
+| `save dump FILE` | all named fields of the records (`--region`, `--all`) |
 
 New commands are added with `Tool::add()` (`src/cli/include/openmoo2/cli/tool.hpp`): area, action, one-line summary,
 examples text and a function returning a `CommandResult` (`data` for key/value results, `text` for a table in plain

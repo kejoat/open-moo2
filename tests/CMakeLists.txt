@@ -45,6 +45,7 @@ if(OPENMOO2_BUILD_FUZZERS)
     if(OPENMOO2_HAVE_LIBFUZZER)
         # Coverage instrumentation in the parsers too, else libFuzzer only sees the target's own file.
         target_compile_options(openmoo2_formats PRIVATE -fsanitize=fuzzer-no-link)
+        target_compile_options(openmoo2_save PRIVATE -fsanitize=fuzzer-no-link)
         function(openmoo2_add_fuzzer name source)
             cmake_parse_arguments(PARSE_ARGV 2 arg "" "" "LIBS;SEEDS")
             add_executable(${name} ${source})
@@ -68,7 +69,18 @@ if(OPENMOO2_BUILD_FUZZERS)
         openmoo2_add_fuzzer(fuzz_lbx fuzz/lbx_fuzz.cpp LIBS openmoo2::formats SEEDS tests/fuzz/lbx-seeds)
         openmoo2_add_fuzzer(fuzz_disc fuzz/disc_fuzz.cpp LIBS openmoo2::formats SEEDS tests/fuzz/disc-seeds)
         openmoo2_add_fuzzer(fuzz_gfx fuzz/gfx_fuzz.cpp LIBS openmoo2::formats SEEDS tests/fuzz/gfx-seeds)
+        openmoo2_add_fuzzer(fuzz_save fuzz/save_fuzz.cpp LIBS openmoo2::save SEEDS tests/fuzz/save-seeds)
     else()
         message(WARNING "OPENMOO2_BUILD_FUZZERS is ON but the compiler does not support -fsanitize=fuzzer; skipping")
     endif()
+endif()
+
+# Parity of the C++ save reader with the Python reference (savecmp.py), data-gated: registered only when MOO2_SAVE_DIR
+# is set at configure time (the player's own saves; they are never copied into the repository).
+if(Python3_FOUND AND DEFINED ENV{MOO2_SAVE_DIR})
+    add_test(NAME save_parity_python
+             COMMAND "${Python3_EXECUTABLE}" -I "${CMAKE_CURRENT_SOURCE_DIR}/save/parity_check.py"
+                     $<TARGET_FILE:openmoo2-tool> "${PROJECT_SOURCE_DIR}/original/tools/turncmp/savecmp.py"
+                     "$ENV{MOO2_SAVE_DIR}")
+    set_tests_properties(save_parity_python PROPERTIES TIMEOUT 300 LABELS data)
 endif()

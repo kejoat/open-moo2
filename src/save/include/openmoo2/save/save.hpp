@@ -1,5 +1,207 @@
 #pragma once
-// Reading and writing the original save format and the remake's sidecar.
-// Empty layer of the skeleton (ADR 0005); it gets its first types with its work package.
+// Reader and writer of the original save format (1.31 `SAVEn.GAM`, 208,000 bytes; spec: docs/re/formats/save.md).
+//
+// Layout (all little-endian, offsets from the file start):
+//   header 0x25D | colonies 250 x 0x169 | u16 planet count | planets 360 x 0x11 | u16 star count | stars 72 x 0x71 |
+//   unknown gap | u16 player count | players 8 x 0xEA9 | u16 ship count | ships 500 x 0x81 | tail (rest of the file)
+//
+// Every record has named fields (own names) and keeps all of its bytes in `raw`; serialize() starts from `raw` and
+// writes the named fields over it, so everything not named yet (and a file read and written unchanged) is reproduced
+// byte for byte. A string field is only rewritten when its value changed.
+//
+// No I/O in the parser (works on a byte span); read_save_file()/write_save_file() are the thin file helpers. All reads
+// are bounds checked; errors are values (Expected), never exceptions or undefined behaviour.
+#include <array>
+#include <cstddef>
+#include <cstdint>
+#include <filesystem>
+#include <span>
+#include <string>
+#include <string_view>
+#include <vector>
 
-namespace openmoo2::save {}
+#include "openmoo2/core/expected.hpp"
+
+namespace openmoo2::save {
+
+using Bytes = std::vector<std::uint8_t>;
+
+inline constexpr std::size_t kColonySlots = 250;
+inline constexpr std::size_t kPlanetSlots = 360;
+inline constexpr std::size_t kStarSlots = 72;
+inline constexpr std::size_t kPlayerSlots = 8;
+inline constexpr std::size_t kShipSlots = 500;
+
+inline constexpr std::size_t kHeaderSize = 0x25D;
+inline constexpr std::size_t kColonySize = 0x169;
+inline constexpr std::size_t kPlanetSize = 0x11;
+inline constexpr std::size_t kStarSize = 0x71;
+inline constexpr std::size_t kPlayerSize = 0xEA9;
+inline constexpr std::size_t kShipSize = 0x81;
+
+inline constexpr std::size_t kColonyOffset = 0x25D;
+inline constexpr std::size_t kPlanetCountOffset = 0x162E7;
+inline constexpr std::size_t kPlanetOffset = 0x162E9;
+inline constexpr std::size_t kStarCountOffset = 0x17AD1;
+inline constexpr std::size_t kStarOffset = 0x17AD3;
+inline constexpr std::size_t kStarGapOffset = 0x19A9B;
+inline constexpr std::size_t kPlayerCountOffset = 0x1AA0C;
+inline constexpr std::size_t kPlayerOffset = 0x1AA0E;
+inline constexpr std::size_t kShipCountOffset = 0x21F56;
+inline constexpr std::size_t kShipOffset = 0x21F58;
+inline constexpr std::size_t kTailOffset = 0x31B4C;   // end of the ship table = the smallest valid file
+inline constexpr std::size_t kStandardSize = 208000;  // every 1.31 save seen so far
+
+inline constexpr std::uint8_t kColonyFreeOwner = 0xFF;
+inline constexpr std::uint8_t kShipFreeMode = 5;
+
+// Stable identifiers (to_string); they appear in the JSON output of openmoo2-tool.
+enum class SaveErrorCode : std::uint8_t {
+    too_short,           // fewer bytes than the end of the ship table
+    count_out_of_range,  // a table count is larger than the table
+    bad_table_size,      // serialising: a table does not have its fixed number of slots
+    io,                  // the file could not be read or written
+};
+[[nodiscard]] std::string_view to_string(SaveErrorCode code) noexcept;
+
+struct SaveError {
+    SaveErrorCode code = SaveErrorCode::io;
+    std::string file{};        // name as given by the caller
+    std::uint64_t offset = 0;  // byte offset in the file where the problem was found
+    std::string message{};     // complete text: file, offset and the values involved
+};
+
+// Text fields hold the bytes as they are in the file (Latin-1), up to the first NUL.
+struct SaveHeader {
+    std::uint32_t header_u32_0 = 0;
+    std::string description{};       // 30 bytes at +4: "<leader>, <race>, <n> colony"
+    std::uint16_t stardate_x10 = 0;  // 35000 = stardate 3500.0
+    std::uint8_t save_counter = 0;   // slot index of the last save
+    std::uint32_t rng_seed = 0;      // the generator state, restored by the game on load
+    std::uint16_t colony_slot_high_water = 0;
+    std::array<std::uint8_t, kHeaderSize> raw{};
+};
+
+struct Colony {
+    std::uint8_t owner = kColonyFreeOwner;
+    std::uint16_t planet = 0;
+    std::uint8_t population = 0;
+    std::array<std::uint32_t, 16> pop_job{};
+    std::array<std::uint16_t, 8> growth_acc_race{};
+    std::array<std::int16_t, 8> growth_race{};
+    std::uint8_t age_turns = 0;
+    std::uint16_t food = 0;
+    std::uint16_t industry = 0;
+    std::uint16_t research = 0;
+    std::uint16_t bc_gross = 0;
+    std::int16_t bc_net_negated = 0;
+    std::array<std::int16_t, 8> queue{};
+    std::array<std::uint8_t, kColonySize> raw{};
+    [[nodiscard]] bool used() const noexcept { return owner != kColonyFreeOwner; }
+};
+
+struct Planet {
+    std::uint16_t colony = 0;  // colony index, 0xFFFF none
+    std::uint8_t star = 0;
+    std::uint8_t orbit = 0;
+    std::uint8_t kind = 0;
+    std::uint8_t size = 0;
+    std::uint8_t gravity = 0;
+    std::uint8_t unk7 = 0;
+    std::uint8_t type = 0;
+    std::uint8_t scenery = 0;
+    std::uint8_t richness = 0;
+    std::uint8_t base_food = 0;
+    std::uint8_t terraform = 0;
+    std::uint8_t size_value = 0;
+    std::uint8_t constructed = 0;
+    std::uint8_t special = 0;
+    std::uint8_t unk16 = 0;
+    std::array<std::uint8_t, kPlanetSize> raw{};
+};
+
+struct Star {
+    std::string name{};
+    std::uint16_t x = 0;
+    std::uint16_t y = 0;
+    std::uint8_t size = 0;
+    std::uint8_t unk20 = 0;
+    std::uint8_t color = 0;
+    std::array<std::uint16_t, 5> orbit{};  // planet numbers, 0xFFFF empty
+    std::array<std::uint8_t, kStarSize> raw{};
+};
+
+struct Player {
+    std::string leader{};
+    std::string race{};
+    std::uint32_t treasury_bc = 0;
+    std::uint16_t population_total = 0;
+    std::uint16_t food_produced = 0;
+    std::uint16_t industry_total = 0;
+    std::uint16_t research_total = 0;
+    std::uint16_t bc_gross = 0;
+    std::int16_t food_net = 0;
+    std::uint16_t bc_net = 0;
+    std::uint16_t bc_upkeep = 0;
+    std::uint32_t research_accumulated = 0;
+    std::uint16_t research_target = 0;
+    std::uint8_t food_deficit_turns = 0;
+    std::array<std::uint8_t, kPlayerSize> raw{};
+};
+
+struct Ship {
+    std::string name{};
+    std::uint8_t owner = 0;
+    std::uint8_t mode = kShipFreeMode;  // 0 orbit, 1 transit, 2 move ordered, 5 free slot, 6 queued
+    std::uint16_t star_or_trip = 0;
+    std::uint16_t x = 0;
+    std::uint16_t y = 0;
+    std::uint8_t trip_turns = 0;
+    std::uint8_t trip_turns_left = 0;
+    std::array<std::uint8_t, kShipSize> raw{};
+    [[nodiscard]] bool used() const noexcept { return mode != kShipFreeMode; }
+};
+
+struct SaveFile {
+    SaveHeader header{};
+    std::vector<Colony> colonies{};  // kColonySlots
+    std::uint16_t planet_count = 0;
+    std::vector<Planet> planets{};  // kPlanetSlots
+    std::uint16_t star_count = 0;
+    std::vector<Star> stars{};  // kStarSlots
+    Bytes star_gap{};           // 0x19A9B..0x1AA0C, not described yet
+    std::uint16_t player_count = 0;
+    std::vector<Player> players{};  // kPlayerSlots
+    std::uint16_t ship_count = 0;
+    std::vector<Ship> ships{};  // kShipSlots
+    Bytes tail{};               // everything after the ship table, not described yet
+
+    [[nodiscard]] std::uint64_t file_size() const noexcept { return kTailOffset + tail.size(); }
+};
+
+// One named field of a record, for dumps: a number (all integers, signed ones as such) or a text.
+struct FieldValue {
+    std::string name{};  // array elements get their index appended: "queue3"
+    std::int64_t number = 0;
+    std::string text{};  // Latin-1 bytes; valid when is_text
+    bool is_text = false;
+};
+[[nodiscard]] std::vector<FieldValue> describe(const SaveHeader& r);
+[[nodiscard]] std::vector<FieldValue> describe(const Colony& r);
+[[nodiscard]] std::vector<FieldValue> describe(const Planet& r);
+[[nodiscard]] std::vector<FieldValue> describe(const Star& r);
+[[nodiscard]] std::vector<FieldValue> describe(const Player& r);
+[[nodiscard]] std::vector<FieldValue> describe(const Ship& r);
+
+// `name` appears in the error messages. Any file of at least kTailOffset bytes is accepted; the rest is `tail`.
+[[nodiscard]] Expected<SaveFile, SaveError> parse_save(std::span<const std::uint8_t> data,
+                                                       std::string_view name = "<memory>");
+// Writes the file back; byte-identical for an unmodified result of parse_save().
+[[nodiscard]] Expected<Bytes, SaveError> serialize_save(const SaveFile& save, std::string_view name = "<memory>");
+
+[[nodiscard]] Expected<SaveFile, SaveError> read_save_file(const std::filesystem::path& path);
+// Writes `path` completely; the input folder's files are never touched by the reader.
+[[nodiscard]] Expected<std::uint64_t, SaveError> write_save_file(const std::filesystem::path& path,
+                                                                 const SaveFile& save);
+
+}  // namespace openmoo2::save

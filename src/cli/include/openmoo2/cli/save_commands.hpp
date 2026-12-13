@@ -1,0 +1,9 @@
+#pragma once
+// `openmoo2-tool save info|dump` (issue #50; documented in docs/tools/save.md).
+#include "openmoo2/cli/tool.hpp"
+
+namespace openmoo2::cli {
+
+void register_save_commands(Tool& tool);
+
+}  // namespace openmoo2::cli

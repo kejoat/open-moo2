@@ -1,0 +1,42 @@
+"""Writes the synthetic seed files of the save fuzz target into tests/fuzz/save-seeds (no game data): patch lists
+(5-byte records: u32 LE offset, u8 value) on an all-zero 208,000-byte save, see save_fuzz.cpp.
+Run: py -3 -I tests/fuzz/make_save_seeds.py"""
+from pathlib import Path
+
+
+def patches(items):
+    out = bytearray()
+    for off, value in items:
+        out += off.to_bytes(4, "little") + bytes([value])
+    return bytes(out)
+
+
+def text(off, s):
+    return [(off + i, b) for i, b in enumerate(s.encode("latin-1"))]
+
+
+SEEDS = {
+    # counts of a 36-star, 5-empire game, one colony, one ship
+    "counts.seed": patches([(0x162E7, 90), (0x17AD1, 36), (0x1AA0C, 5), (0x21F56, 1)]),
+    # names, a colony owner and a ship mode, a negative growth value
+    "records.seed": patches(
+        [(0x162E7, 90), (0x17AD1, 36), (0x1AA0C, 5), (0x21F56, 1)]
+        + text(0x04, "Leader, Race, 1 colony") + text(0x17AD3, "Star") + text(0x1AA0F, "Leader")
+        + text(0x1AA0E + 0x15, "Race") + text(0x21F58, "Frigate 1")
+        + [(0x25D, 1), (0x25D + 0xC8, 0x85), (0x25D + 0xC9, 0xFF), (0x21F58 + 0x64, 6), (0x257, 0x11)]),
+    # one byte more than the largest valid count: must be rejected, not crash
+    "bad-count.seed": patches([(0x1AA0C, 9)]),
+    "empty.seed": b"",
+}
+
+
+def main():
+    out = Path(__file__).resolve().parent / "save-seeds"
+    out.mkdir(exist_ok=True)
+    for name, data in SEEDS.items():
+        (out / name).write_bytes(data)
+        print(f"{name}: {len(data)} bytes")
+
+
+if __name__ == "__main__":
+    main()
