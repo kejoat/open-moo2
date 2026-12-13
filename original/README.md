@@ -190,6 +190,11 @@ Setup and details: [`docs/re/ghidra.md`](../docs/re/ghidra.md); names: [`docs/re
   call-return overrides that cut function bodies after the stack check, about 730 false starts behind that prologue).
   The names themselves stay in git-ignored local files (`local/re/watcom-symbols/`) until the owner decides about
   original names in public files; six `labels.csv` rows were corrected with them (own names).
+- **Import pipeline fixed** (#42, 2026-12-13): the pipeline clears the call-return overrides after every analysis
+  round and removes false starts behind the stack-check prologue (`RemoveSplitStarts.java`); with the local symbol
+  CSV (`import.ps1 -Symbols`) it seeds the real entries. Rebuilt shared projects: routine bodies within 10 % of the
+  debug size 730 of 816 (before: 33), 5,566 functions, 93.3 % code coverage in 1.31; without the CSV 4,861 functions,
+  91.1 %. `-Types` applies 633 register prototypes and 73 structs of the support library (1.31 project, local only).
 
 ## Community 1.40b23 EXE vs. official 1.31
 
