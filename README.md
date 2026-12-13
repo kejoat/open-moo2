@@ -1,5 +1,12 @@
 # open-moo2
 
+<p align="center">
+<a href="https://github.com/sponsors/kejoat"><img src="https://img.shields.io/badge/Sponsor-GitHub-EA4AAA?logo=githubsponsors&logoColor=white" alt="Sponsor on GitHub"></a>
+<a href="https://ko-fi.com/kejoat"><img src="https://img.shields.io/badge/Support%20on-Ko--fi-FF5E5B?logo=ko-fi&logoColor=white" alt="Support on Ko-fi"></a>
+<a href="https://paypal.me/kejoat"><img src="https://img.shields.io/badge/Donate-PayPal-00457C?logo=paypal&logoColor=white" alt="Donate via PayPal"></a>
+</p>
+<p align="center"><sub>Donations (GitHub Sponsors, Ko-fi, PayPal) are voluntary and support development. The project stays free.</sub></p>
+
 Reverse engineering of **Master of Orion II: Battle at Antares** (Simtex/MicroProse, 1996), the DOS space strategy
 game, and later an open-source remake that runs on current systems.
 
