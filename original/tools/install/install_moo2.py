@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 r"""Build the reference install of Master of Orion II 1.31 from the own CD content (original/cd/*.rar).
 
-  py -3 -I original\tools\install\install_moo2.py [--language en|de|fr|it|es] [--english-data DIR|--german-data DIR] [--compare-source] [--verbose] [--force] [--write-manifest] [--target DIR]
+  py -3 -I original\tools\install\install_moo2.py [--language en|de|fr|it|es] [--english-data DIR|--german-data DIR|--v140-data DIR] [--compare-source] [--verbose] [--force] [--write-manifest] [--target DIR]
 
 What it does (details: original/tools/install/README.md, docs/re/setup.md):
   1. extracts the RAR with 7-Zip into a staging folder (never touches original/cd),
@@ -14,6 +14,9 @@ What it does (details: original/tools/install/README.md, docs/re/setup.md):
 With --german-data DIR (a German GOG installation folder, read only) the exact German 1.31 install is built from that
 folder instead (no CD needed, no patch: its Orion2.exe is the official German 1.31 build, see docs/re/setup.md).
 Without it `--language de` builds the interim variant "de-interim" (CD EXE patched), which is not an exact install.
+With --v140-data DIR (an English GOG/Steam installation folder, read only) the community 1.40b23 build as those stores
+ship it is installed into original/install/1.40b23-en/ (comparison build for issue #26, never a reference: see
+docs/re/fixes-140b23.md): the folder's DOS game files unchanged, config files generated as for 1.31.
 Running it again verifies the existing install (no rewrite) unless --force; extra files such as saves are kept
 and ignored by the check. No DOS program is run (the archive content is untrusted).
 """
@@ -109,12 +112,18 @@ EXACT_SOURCES = {'en': ENGLISH_SOURCE_FILES}      # language -> known files of i
 # layout as the CD EXE, language byte 1 at 615156, matching 1.31 German string table of 15617 bytes).
 GERMAN_EXE_SHA256 = 'e38efc2765caf45670f1574cab000c3700577d3f3fa5f73781563163a764a829'
 LANGUAGE_INI_DE = b'1\x00'                  # as in the German source
-# Store/launcher parts of the German GOG folder (on top of EXCLUDE_FILES). The small config files are generated like
+# Store/launcher parts of a GOG/Steam folder (on top of EXCLUDE_FILES). The small config files are generated like
 # for every other install (the store's DIG/MDI select MT-32 music).
-GERMAN_EXCLUDE = re.compile(
+STORE_EXCLUDE = re.compile(
     r'(?i)^(goggame.*|goglog\.ini|gog\.ico|support\.ico|unins000.*|connect\.bat|dosboxmoo2.*\.conf|manual\.pdf|'
-    r'launch master of orion 2\.lnk|dig\.ini|mdi\.ini|orioncd\.ini|language\.ini)$')
+    r'gameuxinstallhelper\.dll|webcache\.zip|'
+    r'.*\.lnk|dig\.ini|mdi\.ini|orioncd\.ini|language\.ini)$')
 CD_EXPECTED_SIZES = {'en': 13521, 'de': 15617, 'fr': 16525, 'es': 15592, 'it': 14031}   # constants in the CD EXE
+
+# Community build 1.40b23 (issue #26): the English digital releases ship this EXE ("Ver 1.40b23"); installed only as a
+# comparison build next to the 1.31 references. Same file selection as the German store folder, nothing patched.
+V140_VERSION = '1.40b23'
+V140_EXE_SHA256 = '7ae2ac2e5904ca330009af2827279d889906b0b9b7a8854c38eb707a56e955b5'
 
 
 def generated_files(lang: str, exact_de: bool) -> dict[str, bytes]:
@@ -248,13 +257,13 @@ def select(stage: Path) -> list[Path]:
     return out
 
 
-def select_german(src: Path) -> dict[str, Path]:
-    """Files of the DOS install from the German GOG folder: root files without store parts, names upper-cased."""
+def select_store_folder(src: Path) -> dict[str, Path]:
+    """Files of the DOS install from a GOG/Steam folder: root files without store parts, names upper-cased."""
     out = {}
     for p in sorted(src.iterdir(), key=lambda q: q.name.upper()):
         if not p.is_file():
             continue            # DOSBOX, __support, cloud_saves: store parts
-        if EXCLUDE_FILES.match(p.name) or GERMAN_EXCLUDE.match(p.name):
+        if EXCLUDE_FILES.match(p.name) or STORE_EXCLUDE.match(p.name):
             log.debug('skip (store/windows part): %s', p.name)
         else:
             out[p.name.upper()] = p
@@ -273,8 +282,8 @@ def read_manifest(path: Path) -> dict[str, str]:
     return m
 
 
-def write_manifest(path: Path, m: dict[str, str], lang: str, variant: str):
-    lines = [f'# SHA-256 of the files of the {VERSION} install, language {lang}, {variant} (sha256sum format, names relative to the install)']
+def write_manifest(path: Path, m: dict[str, str], lang: str, variant: str, version: str = VERSION):
+    lines = [f'# SHA-256 of the files of the {version} install, language {lang}, {variant} (sha256sum format, names relative to the install)']
     lines += [f'{h}  {n}' for n, h in sorted(m.items(), key=lambda kv: kv[0].upper())]
     path.write_text('\n'.join(lines) + '\n', encoding='ascii', newline='\n')
 
@@ -300,6 +309,9 @@ def main():
     ap.add_argument('-l', '--language', choices=sorted(LANGUAGES), default='en', help='text language (default en)')
     ap.add_argument('--german-data', type=Path, metavar='DIR',
                     help='German GOG installation folder (read only): builds the exact German 1.31 install from it (implies -l de)')
+    ap.add_argument('--v140-data', type=Path, metavar='DIR',
+                    help='English GOG/Steam installation folder (read only): installs its community 1.40b23 build into '
+                         'original/install/1.40b23-en (comparison build, implies -l en)')
     ap.add_argument('--target', type=Path, help='install folder (default <repo>/original/install/1.31-<language>)')
     a = ap.parse_args()
     logging.basicConfig(level=[logging.WARNING, logging.INFO, logging.DEBUG][min(a.verbose, 2)],
@@ -307,38 +319,44 @@ def main():
     root = find_root()
     here = Path(__file__).resolve().parent
     exact_de = bool(a.german_data)
-    if exact_de and a.english_data:
-        sys.exit('--german-data and --english-data cannot be combined')
+    v140 = bool(a.v140_data)
+    if sum(map(bool, (a.german_data, a.english_data, a.v140_data))) > 1:
+        sys.exit('--german-data, --english-data and --v140-data cannot be combined')
+    if v140 and a.language != 'en':
+        sys.exit(f'--v140-data installs the English 1.40b23 build only (got --language {a.language})')
     lang = 'de' if exact_de else a.language
     if a.english_data and lang != 'en' and not a.compare_source:
         sys.exit(f'--english-data is only used with --language en (got {lang})')
     source_dir = a.english_data if lang == 'en' else None
-    exact = exact_de or (bool(source_dir) and not a.compare_source)
-    variant = 'official' if lang == CD_LANGUAGE else 'exact' if exact else 'interim'
+    exact = exact_de or v140 or (bool(source_dir) and not a.compare_source)
+    variant = 'community build as shipped' if v140 else 'official' if lang == CD_LANGUAGE else 'exact' if exact else 'interim'
+    version = V140_VERSION if v140 else VERSION
     if not exact and lang != CD_LANGUAGE and not a.compare_source:
         log.warning('INTERIM install, language %s: ORION2.EXE gets the language bytes AND a patched string-table size, and '
                     'the H%sSTRNGS.LBX table is the CD\'s older 1.30 one. This is NOT the original %s install%s',
                     lang, STRINGS_LETTER[lang], lang,
                     ' (pass --english-data <GOG/Steam folder> for the exact one)' if lang == 'en' else
                     ' (pass --german-data <German GOG folder> for the exact one)' if lang == 'de' else '')
-    committed = here / f'manifest-{VERSION}-{lang}{"" if exact or lang == CD_LANGUAGE else "-interim"}.sha256'
+    committed = here / f'manifest-{version}-{lang}{"" if exact or lang == CD_LANGUAGE else "-interim"}.sha256'
     # the interim CD-patched German install must not share the exact one's folder
-    folder = f'{VERSION}-{lang}' + ('-interim' if lang == 'de' and variant == 'interim' else '')
+    folder = f'{version}-{lang}' + ('-interim' if lang == 'de' and variant == 'interim' else '')
     target = (a.target or root / 'original' / 'install' / folder).resolve()
     stage = root / 'local' / 'tmp' / 'install-stage'
     t0 = time.monotonic()
-    if exact_de:
-        gdir = a.german_data.resolve()
+    if exact_de or v140:
+        gdir = (a.german_data or a.v140_data).resolve()
+        opt, want, what = (('--german-data', GERMAN_EXE_SHA256, 'the German 1.31 reference') if exact_de else
+                           ('--v140-data', V140_EXE_SHA256, 'the 1.40b23 build of the English digital releases'))
         if not gdir.is_dir():
-            sys.exit(f'--german-data {gdir} is not a folder')
-        src = select_german(gdir)
+            sys.exit(f'{opt} {gdir} is not a folder')
+        src = select_store_folder(gdir)
         if 'ORION2.EXE' not in src:
-            sys.exit(f'Orion2.exe not found in {gdir}: not a German GOG installation')
+            sys.exit(f'Orion2.exe not found in {gdir}: not a GOG/Steam installation folder of the game')
         files = list(src.items())
         got = {n: sha256(p) for n, p in files}
-        if got['ORION2.EXE'] != GERMAN_EXE_SHA256:
-            sys.exit(f'Orion2.exe SHA-256 {got["ORION2.EXE"]} differs from the German 1.31 reference {GERMAN_EXE_SHA256}')
-        generated = generated_files(lang, True)
+        if got['ORION2.EXE'] != want:
+            sys.exit(f'Orion2.exe SHA-256 {got["ORION2.EXE"]} differs from {what} {want}')
+        generated = generated_files(lang, exact_de)
     else:
         rars = sorted((root / 'original' / 'cd').glob('*.rar'))
         if len(rars) != 1:
@@ -389,7 +407,7 @@ def main():
     log.info('variant %s: %d files (%d from the source + %d generated)', variant, len(got), len(files), len(generated))
 
     if a.write_manifest:
-        write_manifest(committed, got, lang, variant)
+        write_manifest(committed, got, lang, variant, version)
         print(f'wrote {committed} ({len(got)} files)')
     if not committed.exists():
         sys.exit(f'{committed} missing: run once with --write-manifest to create it')
@@ -423,7 +441,7 @@ def main():
     errs = compare(got, final, f'install {target}')
     if errs:
         sys.exit('verification failed:\n  ' + '\n  '.join(errs[:20]))
-    write_manifest(target.parent / f'{folder}.manifest.sha256', final, lang, variant)
+    write_manifest(target.parent / f'{folder}.manifest.sha256', final, lang, variant, version)
     if stage.exists():
         rmtree(stage)
     print(f'OK: {target} ({len(final)} files, manifest verified, {time.monotonic() - t0:.0f} s)')

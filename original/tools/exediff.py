@@ -1,6 +1,6 @@
 """Compare two builds of the MOO2 DOS EXE (LE behind the DOS/4G stub) object by object.
 
-Usage: py -3 -I original/tools/exediff.py <old.exe> <new.exe> [--gap N] [--verbose]
+Usage: py -3 -I original/tools/exediff.py <old.exe> <new.exe> [--gap N] [--verbose] [--list-fixups]
 
 Own LE parser (header, object table, fixup tables). Both images are cut into objects; every site that carries a
 fixup is zeroed, so a moved data base does not show up as a change; the fixup targets (object, offset) are compared
@@ -86,6 +86,8 @@ def main():
     ap.add_argument("new")
     ap.add_argument("--gap", type=int, default=2)
     ap.add_argument("--verbose", action="store_true")
+    ap.add_argument("--list-fixups", action="store_true",
+                    help="list every fixup site that exists in one build only or points to another target")
     a = ap.parse_args()
     logging.basicConfig(level=logging.DEBUG if a.verbose else logging.INFO, format="%(message)s")
     A, B = load(a.old), load(a.new)
@@ -108,6 +110,13 @@ def main():
         log.info("  fixups only old %d, only new %d (inside old image %d), changed target %d",
                  sum(1 for x in fa if x not in fb), sum(1 for x in fb if x not in fa),
                  sum(1 for x in fb if x not in fa and x < len(ia)), sum(1 for x in fa if x in fb and fa[x] != fb[x]))
+        if a.list_fixups:
+            # target = (object index, offset); printed as object number + offset, comparable across builds
+            base = A["objs"][k]["base"]
+            for x in sorted(set(fa) | set(fb)):
+                if fa.get(x) != fb.get(x):
+                    t = lambda v: "-" if v is None else f"obj{v[0] + 1}+{v[1]:#x}"
+                    log.info("    site VA %#x: old %s, new %s", base + x, t(fa.get(x)), t(fb.get(x)))
 
 
 if __name__ == "__main__":

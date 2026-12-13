@@ -1,4 +1,4 @@
-# install: reference installs of Master of Orion II 1.31 (en, de, fr, it, es)
+# install: reference installs of Master of Orion II 1.31 (en, de, fr, it, es) and the 1.40b23 comparison install
 
 `install_moo2.py` builds the **reference install** (official 1.31 DOS build, the owner's own CD content from
 `original/cd/`) into `original/install/1.31-<language>/` (git-ignored, never commit), one folder per language.
@@ -89,3 +89,18 @@ Without `--english-data` the tool builds the **interim** install (language bytes
 Verified 2026-12-13: install vs the English 1.31 installed game (comparison only): 407 of 411 game files identical; the
 rest is `ORIONCD.INI` (generated), `FILEDATA.LBX` (padding noise), `GENWINFN`/`WININFIN.LBX` (that game keeps the disc 1.1
 versions); two runs gave identical manifests; headless boot to the main menu and the New Game screen.
+
+## Community 1.40b23 comparison install (`--v140-data`, issue #26)
+
+```
+py -3 -I original\tools\install\install_moo2.py --v140-data "<English GOG or Steam install folder>"
+MOO2_INSTALL=1.40b23-en                     # headless runner: pick this install
+```
+Builds `original/install/1.40b23-en/` (411 files): the DOS game files of the folder **as shipped** (its `Orion2.exe` is the
+community build 1.40b23, SHA-256 `7ae2ac2e...6e955b5`, checked, never patched; `RKERNEL.COM` and 7 LBX are the 1.40b-era
+revisions) plus the generated `ORIONCD.INI`, `DIG.INI`, `MDI.INI` (same bytes as for 1.31; no `LANGUAGE.INI`). Store and
+launcher parts (`goggame*`, uninstaller, `*.lnk`, DOSBox configs, manual, `CONNECT.BAT`, `ORION95.EXE`, ...) are dropped.
+Committed manifest: `manifest-1.40b23-en.sha256` (names + SHA-256). Verified 2026-12-13: the three English store
+snapshots (`digital-a-installed`, `digital-a-v131label-installed`, `digital-b-installed`) give the identical install.
+**Comparison build only**: Classic mode follows 1.31; the behaviour differences are listed in
+[`docs/re/fixes-140b23.md`](../../../docs/re/fixes-140b23.md).
