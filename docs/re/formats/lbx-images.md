@@ -88,13 +88,15 @@ then records of two u16 (count, value), until the current row reaches the height
   animation is an 8-byte frame (draws nothing) and the screen shows the composition of frames 0..49 exactly. The
   static routine that turns a picture frame into a flat bitmap composes the same way, starting at the key frame.
 - **Complete frames (flag 0x04):** each frame is complete and is drawn alone over the background (static: the button code
-  draws frame 1 directly when the flag is set, and draws frame 0 then frame 1 when it is not). 969 + 487 + ...
-  pictures carry the flag (mostly two-frame buttons: normal and pressed); in 620 of them a frame drawn alone differs
-  from the composition, so the flag matters.
-- **Frame advance** (static): after drawing, the current frame counts up. Without flag 0x20: at the frame count it
-  goes back to the loop frame (byte 8). With flag 0x20: frames past the loop frame play once; after the last frame it
-  stays on the last frame (one routine) or returns to the loop frame (the streamed variant); a loop frame of `n - 1`
-  restarts at 0. The exact 0x20 rule differs between the two draw paths and is a *hypothesis* until seen.
+  draws frame 1 directly when the flag is set, and draws frame 0 then frame 1 when it is not). 1,695 pictures carry
+  the flag, 1,237 of them RLE with more than one frame (mostly buttons: normal and pressed); in 620 of these a frame
+  drawn alone differs from the composition, so the flag matters (tool).
+- **Frame advance** (static): after drawing, the frame counter (header +4 in memory) counts up. Pictures in memory:
+  without flag 0x20 the counter returns to the loop frame (byte 8) when it reaches the frame count; with flag 0x20
+  frames 0..loop frame repeat, and frames after the loop frame (reached only when the code sets the counter) play
+  once and stay on the last frame. Streamed animations (next point) differ: without 0x20 they stop on the last
+  frame; with 0x20 they return to the loop frame (to 0 when the loop frame is the last frame). *Hypothesis* until
+  seen on screen.
 - Large animations (640x480, for example the race intros `SR_*`) are streamed from the file frame by frame by a
   second player that uses the same header and the same draw routines (static).
 
