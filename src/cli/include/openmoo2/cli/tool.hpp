@@ -52,6 +52,7 @@ struct Command {
     std::string area;
     std::string action;
     std::string summary;   // one line
+    std::string usage;     // arguments and options after "<area> <action>", e.g. "FILE --out DIR [--force]"
     std::string examples;  // lines of example invocations, printed under "Examples:"
     std::function<CommandResult(const CommandContext&)> run;
 };

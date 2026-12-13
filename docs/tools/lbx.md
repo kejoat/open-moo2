@@ -10,10 +10,12 @@ share them.
 
 ## Commands
 
+`--help` of each command prints exactly this one usage line:
+
 ```
-openmoo2-tool [--json] lbx list FILE
-openmoo2-tool [--json] lbx info FILE
-openmoo2-tool [--json] lbx extract FILE --out DIR [--dry-run] [--force]
+usage: openmoo2-tool [--json] lbx list FILE
+usage: openmoo2-tool [--json] lbx info FILE
+usage: openmoo2-tool [--json] lbx extract FILE --out DIR [--dry-run] [--force]
 ```
 
 - **list**: every entry with index, offset, size and a guessed type (`image`, `image-anim`, `text-table`,

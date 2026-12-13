@@ -265,26 +265,29 @@ void register_import_commands(Tool& tool) {
     tool.add({.area = "import",
               .action = "detect",
               .summary = "find your Master of Orion II (GOG, Steam or a folder) and recognise its edition",
+              .usage = "[--source <folder>]...",
               .examples = "  openmoo2-tool import detect\n"
                           "  openmoo2-tool import detect --source \"D:\\Games\\Master of Orion 2\"\n"
                           "  openmoo2-tool --json import detect --source ~/moo2\n"
                           "\nWithout --source the GOG registry entry and the Steam libraries are searched. Nothing is\n"
-                          "copied or changed. Options: --source <folder> (repeatable).\n",
+                          "copied or changed. --source can be given several times.\n",
               .run = detect_command});
     tool.add({.area = "import",
               .action = "run",
               .summary = "copy the data files into the OpenMOO2 data folder and verify them",
+              .usage = "[--source <folder>]... [--data-dir <folder>] [--dry-run] [--allow-unknown]",
               .examples = "  openmoo2-tool import run\n"
                           "  openmoo2-tool import run --source \"D:\\Games\\Master of Orion 2\" --dry-run\n"
                           "  openmoo2-tool --json import run --data-dir ~/moo2-data\n"
-                          "\nOptions: --source <folder>, --data-dir <folder> (default %APPDATA%\\OpenMOO2\\data or\n"
-                          "~/.local/share/OpenMOO2/data; $OPENMOO2_DATA_DIR overrides), --dry-run (plan only),\n"
-                          "--allow-unknown (import an unrecognised or incomplete edition too). Only *.LBX files are\n"
+                          "\n--data-dir default: %APPDATA%\\OpenMOO2\\data or\n"
+                          "~/.local/share/OpenMOO2/data; $OPENMOO2_DATA_DIR overrides). --dry-run only plans,\n"
+                          "--allow-unknown imports an unrecognised or incomplete edition too. Only *.LBX files are\n"
                           "copied; the source is never changed; running it again skips what is already correct.\n",
               .run = run_command});
     tool.add({.area = "import",
               .action = "verify",
               .summary = "re-check the imported files against the import manifest",
+              .usage = "[--data-dir <folder>]",
               .examples = "  openmoo2-tool import verify\n  openmoo2-tool --json import verify --data-dir ~/moo2-data\n"
                           "\nExit 3 if there is no import yet, exit 1 if a file is missing or differs.\n",
               .run = verify_command});

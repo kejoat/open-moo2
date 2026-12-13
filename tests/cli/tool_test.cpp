@@ -36,6 +36,31 @@ TEST_CASE("tool: every command has --help with examples", "[cli]") {
     }
 }
 
+TEST_CASE("tool: every command prints exactly one usage line with its arguments", "[cli]") {
+    const std::vector<std::pair<std::vector<std::string_view>, std::string>> expected = {
+        {{"version", "show"}, "usage: openmoo2-tool [--json] version show\n"},
+        {{"about", "show"}, "usage: openmoo2-tool [--json] about show\n"},
+        {{"lbx", "list"}, "usage: openmoo2-tool [--json] lbx list FILE\n"},
+        {{"lbx", "info"}, "usage: openmoo2-tool [--json] lbx info FILE\n"},
+        {{"lbx", "extract"}, "usage: openmoo2-tool [--json] lbx extract FILE --out DIR [--dry-run] [--force]\n"},
+        {{"import", "detect"}, "usage: openmoo2-tool [--json] import detect [--source <folder>]...\n"},
+        {{"import", "run"},
+         "usage: openmoo2-tool [--json] import run [--source <folder>]... [--data-dir <folder>] [--dry-run] "
+         "[--allow-unknown]\n"},
+        {{"import", "verify"}, "usage: openmoo2-tool [--json] import verify [--data-dir <folder>]\n"},
+    };
+    for (const auto& [command, line] : expected) {
+        const Run r = run({command[0], command[1], "--help"});
+        CHECK(r.code == 0);
+        CHECK(r.out.find(line) != std::string::npos);
+        std::size_t count = 0;
+        for (std::size_t pos = 0; (pos = r.out.find("sage:", pos)) != std::string::npos; ++pos) {
+            ++count;
+        }
+        CHECK(count == 1);
+    }
+}
+
 TEST_CASE("tool: plain and JSON output", "[cli]") {
     const Run plain = run({"version", "show"});
     CHECK(plain.code == 0);

@@ -5,10 +5,12 @@ data folder and verifies every copy (issue #30, [ADR 0001](../decisions/0001-ref
 No game data is shipped; the tool only reads your installation. General rules of the tool (JSON shape, exit codes):
 [`README.md`](README.md) (moved there from `docs/tool.md`).
 
+`--help` of each command prints exactly this one usage line (`--source` can be repeated):
+
 ```
-openmoo2-tool import detect [--source <folder>]...
-openmoo2-tool import run    [--source <folder>] [--data-dir <folder>] [--dry-run] [--allow-unknown]
-openmoo2-tool import verify [--data-dir <folder>]
+usage: openmoo2-tool [--json] import detect [--source <folder>]...
+usage: openmoo2-tool [--json] import run [--source <folder>]... [--data-dir <folder>] [--dry-run] [--allow-unknown]
+usage: openmoo2-tool [--json] import verify [--data-dir <folder>]
 ```
 
 ## What is copied, what is not

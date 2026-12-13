@@ -7,7 +7,7 @@ no window and no game data for the commands below. The `lbx` commands read LBX f
 openmoo2-tool [--json] <area> <action> [arguments]
 openmoo2-tool --help | --version
 openmoo2-tool <area> --help          # list the actions of an area
-openmoo2-tool <area> <action> --help # description and examples
+openmoo2-tool <area> <action> --help # description, one usage line, examples
 ```
 
 ## Conventions (every command follows them)

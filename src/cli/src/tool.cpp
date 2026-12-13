@@ -45,8 +45,8 @@ std::string top_help(const std::vector<Command>& commands) {
 }
 
 std::string command_help(const Command& c) {
-    std::string text = std::format("openmoo2-tool {} {}: {}\n\nusage: openmoo2-tool [--json] {} {}\n", c.area, c.action,
-                                   c.summary, c.area, c.action);
+    std::string text = std::format("openmoo2-tool {} {}: {}\n\nusage: openmoo2-tool [--json] {} {}{}{}\n", c.area,
+                                   c.action, c.summary, c.area, c.action, c.usage.empty() ? "" : " ", c.usage);
     text += "\nExamples:\n" + c.examples;
     return text;
 }

@@ -287,22 +287,23 @@ void register_lbx_commands(Tool& tool) {
     tool.add({.area = "lbx",
               .action = "list",
               .summary = "list the entries of an LBX archive (offset, size, guessed type)",
+              .usage = "FILE",
               .examples = "  openmoo2-tool lbx list SHIPS.LBX\n  openmoo2-tool --json lbx list INTRO.LBX\n"
-                          "Usage: openmoo2-tool [--json] lbx list FILE\n"
                           "A video .LBX (Smacker) is reported as a video, not as an error.\n",
               .run = run_list});
     tool.add({.area = "lbx",
               .action = "info",
               .summary = "header facts of an LBX file (entry count, padding, video yes/no)",
+              .usage = "FILE",
               .examples = "  openmoo2-tool lbx info SHIPS.LBX\n  openmoo2-tool --json lbx info SHIPS.LBX\n"
-                          "Usage: openmoo2-tool [--json] lbx info FILE\n",
+                          "",
               .run = run_info});
     tool.add({.area = "lbx",
               .action = "extract",
               .summary = "write the entries of an LBX archive as files <NAME>_<index>.<ext>",
+              .usage = "FILE --out DIR [--dry-run] [--force]",
               .examples = "  openmoo2-tool lbx extract SHIPS.LBX --out out/ships\n"
                           "  openmoo2-tool lbx extract SHIPS.LBX --out out/ships --dry-run\n"
-                          "Usage: openmoo2-tool [--json] lbx extract FILE --out DIR [--dry-run] [--force]\n"
                           "The input is never modified. Existing output files are an error unless --force.\n"
                           "The extracted files are game data: never commit or publish them.\n",
               .run = run_extract});
