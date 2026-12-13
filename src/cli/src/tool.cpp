@@ -117,6 +117,7 @@ Tool::Tool() {
     add({.area = "version",
          .action = "show",
          .summary = "print the version of this build",
+         .usage = "",
          .examples = "  openmoo2-tool version show\n  openmoo2-tool --json version show\n",
          .run = [](const CommandContext&) {
              const Version v = version();
@@ -126,6 +127,7 @@ Tool::Tool() {
     add({.area = "about",
          .action = "show",
          .summary = "name, licence and project address",
+         .usage = "",
          .examples = "  openmoo2-tool about show\n",
          .run = [](const CommandContext&) {
              return CommandResult{.data = {{"name", "OpenMOO2"},
