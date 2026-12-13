@@ -12,7 +12,7 @@ param([switch]$Setup, [string]$DosBox = "$env:LOCALAPPDATA\Programs\DOSBox Stagi
 $ErrorActionPreference = 'Stop'
 $root = $PSScriptRoot
 while ($root -and -not (Test-Path (Join-Path $root 'original\install\1.31\ORION2.EXE'))) { $root = Split-Path $root -Parent }
-if (-not $root) { throw "original\install\1.31\ORION2.EXE not found above $PSScriptRoot: run original\tools\install\install_moo2.py first" }
+if (-not $root) { throw "original\install\1.31\ORION2.EXE not found above ${PSScriptRoot}: run original\tools\install\install_moo2.py first" }
 if (-not (Test-Path $DosBox)) { throw "DOSBox Staging not found at $DosBox (use -DosBox <path>)" }
 $install = Join-Path $root 'original\install\1.31'
 $saves = Join-Path $root 'original\install\saves-1.31'
