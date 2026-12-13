@@ -7,6 +7,8 @@ game texts in this page, only layouts, counts and a few control-code bytes. Mark
 1.31 English install (headless DOSBox, 2026-12-13) or checked over all five 1.31 language installs with the tool;
 *static* = read from the EXE (Ghidra) and the files, not observed running; everything else *hypothesis*.
 
+C++ port (issue #54): `src/formats/src/text.cpp`, `sound.cpp`, tool commands in [`docs/tools/text.md`](../../tools/text.md) and [`docs/tools/sound.md`](../../tools/sound.md); the data-gated test compares every entry with `lbxtext.py digest`.
+
 ## Table entry (verified)
 
 An entry of a text or record archive is

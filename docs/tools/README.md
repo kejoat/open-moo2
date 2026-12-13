@@ -1,7 +1,7 @@
 # openmoo2-tool
 
 The command-line tool for fans and modders, shipped with the releases (issue #31). Built from the `cli` layer; it needs
-no window and no game data for the commands below. The `lbx`, `image`, `palette` and `font` commands read LBX files of your own game copy (see [`lbx.md`](lbx.md)); what they export is game data and is never committed or published.
+no window and no game data for the commands below. The `lbx`, `image`, `palette`, `font`, `text` and `sound` commands read LBX files of your own game copy (see [`lbx.md`](lbx.md)); what they export is game data and is never committed or published.
 
 ```
 openmoo2-tool [--json] <area> <action> [arguments]
@@ -43,6 +43,8 @@ openmoo2-tool <area> <action> --help # description, one usage line, examples
 | `lbx extract FILE --out DIR` | write the entries as files (`--dry-run`, `--force`) |
 | `image info FILE [ENTRY]`, `image export FILE ENTRY --out DIR` | picture headers; frames as PNG ([`image.md`](image.md)) |
 | `palette export FONTFILE --out DIR` | palettes and mouse cursors of a font archive as PNG ([`palette.md`](palette.md)) |
+| `text list FILE`, `text dump FILE [ENTRY]` | text and record tables; strings by number ([`text.md`](text.md)) |
+| `sound list FILE`, `sound export FILE`, `sound track N` | WAV sounds and music tracks ([`sound.md`](sound.md)) |
 | `font info FONTFILE`, `font render FONTFILE --font N ...` | the six fonts; text or glyph sheet as PNG ([`font.md`](font.md)) |
 | `save info FILE` | summary of a 1.31 save: date, empires, counts ([`save.md`](save.md)) |
 | `save dump FILE` | all named fields of the records (`--region`, `--all`) |

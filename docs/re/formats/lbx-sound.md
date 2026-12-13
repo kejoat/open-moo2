@@ -4,6 +4,8 @@ Status 2026-12-13 (issue #51). Tool: [`original/tools/lbxtext.py`](../../../orig
 `sound-extract`), tests `original/tools/tests/test_lbxtext.py` (synthetic WAVs). Container: [`lbx.md`](lbx.md). Own
 wording, no sound data here. Marks as in [`lbx-text.md`](lbx-text.md).
 
+C++ port (issue #54): `src/formats/src/text.cpp`, `sound.cpp`, tool commands in [`docs/tools/text.md`](../../tools/text.md) and [`docs/tools/sound.md`](../../tools/sound.md); the data-gated test compares every entry with `lbxtext.py digest`.
+
 ## What is where (verified)
 
 | Archive | Entries | Content |
