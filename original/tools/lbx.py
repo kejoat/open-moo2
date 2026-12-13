@@ -231,8 +231,8 @@ def cmd_roundtrip(args) -> int:
 def cmd_extract(args) -> int:
     out = Path(args.outdir).resolve()
     # the commit safety net: game data may only land in a git-ignored local/ tree of a repo checkout
-    # (the main checkout or one of its worktrees, recognised by CLAUDE.md next to local/)
-    if not any(p.name == "local" and (p.parent / "CLAUDE.md").exists() for p in [out, *out.parents]):
+    # (the main checkout or one of its worktrees, recognised by .git next to local/; CLAUDE.md is not in public clones)
+    if not any(p.name == "local" and (p.parent / ".git").exists() for p in [out, *out.parents]):
         print(f"refusing to extract to {out}: must be inside <repo>/local/", file=sys.stderr)
         return 2
     f = Path(args.file)
