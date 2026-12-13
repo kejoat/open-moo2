@@ -4,6 +4,7 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include "openmoo2/app/app.hpp"
+#include "openmoo2/platform/window.hpp"
 #include "openmoo2/render/test_pattern.hpp"
 
 using namespace openmoo2;
@@ -28,6 +29,47 @@ TEST_CASE("options with values", "[app][options]") {
     CHECK(r.options.frames == 7);
     CHECK(r.options.window_size == render::Size{800, 600});
     CHECK(r.options.log_levels == "info,sim=trace");
+}
+
+TEST_CASE("save, data folder and screenshot options", "[app][options]") {
+    const auto r = parse({"--load", "SAVE1.GAM", "--data", "d", "--snap", "out.png"});
+    REQUIRE(r.error.empty());
+    CHECK(r.options.load == "SAVE1.GAM");
+    CHECK(r.options.data_dir == "d");
+    CHECK(r.options.snap == "out.png");
+    CHECK(parse({"--load"}).error.find("--load") != std::string::npos);
+    CHECK(app::usage_text().find("--load") != std::string_view::npos);
+}
+
+TEST_CASE("platform keys become screen keys", "[app][input]") {
+    CHECK(app::key_event(0x1B, 0).key == ui::Key::escape);
+    CHECK(app::key_event(0x0D, 0).key == ui::Key::enter);
+    const auto f3 = app::key_event(0x4000003C, 0);
+    CHECK(f3.key == ui::Key::function);
+    CHECK(f3.number == 3);
+    const auto a = app::key_event('a', platform::kModShift | platform::kModCtrl);
+    CHECK(a.key == ui::Key::character);
+    CHECK(a.character == 'a');
+    CHECK(a.shift);
+    CHECK(a.ctrl);
+    CHECK_FALSE(a.alt);
+    CHECK(app::key_event(0x40000052, 0).key == ui::Key::up);
+    CHECK(app::key_event(0x4000007F, 0).key == ui::Key::other);
+}
+
+TEST_CASE("the 640x480 screen in the canvas: same picture in Classic, centred with bars in Modern", "[app][scene]") {
+    render::Framebuffer8 screen(render::kClassicSize, 7);
+    render::Framebuffer8 classic(render::kClassicSize);
+    app::place_screen(screen, classic, 3);
+    CHECK(classic.at({0, 0}) == 7);
+    CHECK(app::screen_origin(render::kClassicSize) == render::Point{0, 0});
+    render::Framebuffer8 wide({961, 541});
+    app::place_screen(screen, wide, 3);
+    CHECK(app::screen_origin(wide.size()) == render::Point{160, 30});
+    CHECK(wide.at({0, 0}) == 3);
+    CHECK(wide.at({160, 30}) == 7);
+    CHECK(wide.at({799, 509}) == 7);
+    CHECK(wide.at({800, 510}) == 3);
 }
 
 TEST_CASE("invalid command lines name the argument and the value", "[app][options]") {

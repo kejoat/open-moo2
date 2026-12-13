@@ -1,0 +1,143 @@
+// Data-gated comparison of the galaxy map with DOSBox captures of the original (needs the player's own data and saves,
+// owner's PC only; docs/re/galaxy-map.md "Verification"). Runs when MOO2_LBX_DIR names the data folder and
+// OPENMOO2_GALAXY_CASES a local text file with one case per line:
+//
+//   <save.GAM> <capture.png> [view=scale,x,y] [parallax=x0,y0,x1,y1,x2,y2] [ignore=x,y,w,h]...
+//
+// view/parallax: the map state the capture shows (default: what the original shows after loading the save). ignore:
+// rectangles with things the remake does not draw yet that depend on the save (star names, fleets, the mouse pointer).
+// Every other pixel of the 640x480 screen must be equal, except the panel readouts and buttons listed below.
+#include <catch2/catch_test_macros.hpp>
+#include <fstream>
+#include <iterator>
+#include <sstream>
+#include <string>
+#include <vector>
+
+#include "openmoo2/content/data_files.hpp"
+#include "openmoo2/content/paths.hpp"
+#include "openmoo2/formats/png.hpp"
+#include "openmoo2/save/game_state.hpp"
+#include "openmoo2/sim/player_view.hpp"
+#include "openmoo2/ui/galaxy_map.hpp"
+
+using namespace openmoo2;
+
+namespace {
+
+// Drawn by later work on every save: the readouts of the right panel (stardate, money, ...) and the TURN button.
+const std::vector<render::Rect> kNotDrawnYet = {{545, 25, 75, 17},  {545, 90, 75, 30},  {545, 175, 75, 20},
+                                                {545, 250, 75, 20}, {545, 325, 75, 20}, {545, 385, 75, 32},
+                                                {540, 438, 85, 35}};
+
+std::vector<int> numbers(const std::string& text) {
+    std::vector<int> out;
+    std::stringstream ss(text);
+    std::string part;
+    while (std::getline(ss, part, ',')) {
+        out.push_back(std::stoi(part));
+    }
+    return out;
+}
+
+bool inside(const std::vector<render::Rect>& rects, render::Point p) {
+    for (const render::Rect& r : rects) {
+        if (r.contains(p)) {
+            return true;
+        }
+    }
+    return false;
+}
+
+}  // namespace
+
+TEST_CASE("galaxy map: the static layers equal DOSBox captures of the original (needs MOO2_LBX_DIR)",
+          "[ui][galaxy][data]") {
+    const std::string dir = content::environment_variable("MOO2_LBX_DIR");
+    const std::string cases_file = content::environment_variable("OPENMOO2_GALAXY_CASES");
+    if (dir.empty() || cases_file.empty()) {
+        SKIP("MOO2_LBX_DIR or OPENMOO2_GALAXY_CASES is not set");
+    }
+    std::ifstream cases(content::from_utf8(cases_file));
+    REQUIRE(cases);
+    content::DataFiles files{content::from_utf8(dir)};
+    ui::Assets assets(files);
+    std::string line;
+    int checked = 0;
+    while (std::getline(cases, line)) {
+        if (line.empty() || line[0] == '#') {
+            continue;
+        }
+        std::stringstream words(line);
+        std::string save_path;
+        std::string capture_path;
+        words >> save_path >> capture_path;
+        auto save = save::read_save_file(content::from_utf8(save_path));
+        REQUIRE(save);
+        auto state = save::to_game_state(*save, save_path);
+        REQUIRE(state);
+        auto block = save::read_galaxy_block(*save, save_path);
+        REQUIRE(block);
+        ui::MapViewport viewport = ui::MapViewport::whole_galaxy(block->whole_galaxy_scale, block->zoom_cap);
+        ui::Parallax parallax{};
+        std::vector<render::Rect> ignore = kNotDrawnYet;
+        std::string word;
+        while (words >> word) {
+            const auto eq = word.find('=');
+            REQUIRE(eq != std::string::npos);
+            const std::vector<int> v = numbers(word.substr(eq + 1));
+            const std::string key = word.substr(0, eq);
+            if (key == "view" && v.size() == 3) {
+                viewport.scale = static_cast<std::uint16_t>(v[0]);
+                viewport.x = static_cast<std::int16_t>(v[1]);
+                viewport.y = static_cast<std::int16_t>(v[2]);
+            } else if (key == "parallax" && v.size() == 6) {
+                for (std::size_t k = 0; k < 3; ++k) {
+                    parallax[k] = {v[2 * k], v[2 * k + 1]};
+                }
+            } else if (key == "ignore" && v.size() == 4) {
+                ignore.push_back({v[0], v[1], v[2], v[3]});
+            } else {
+                FAIL("bad option '" << word << "' in " << cases_file);
+            }
+        }
+        const sim::GalaxyView view = sim::galaxy_view(*state, state->current_player);
+        auto art = ui::load_galaxy_map_art(assets, view);
+        REQUIRE(art);
+        ui::Surface surface;
+        ui::draw_galaxy_map(surface, **art, view, viewport, parallax);
+        std::ifstream cap(content::from_utf8(capture_path), std::ios::binary);
+        const std::vector<std::uint8_t> bytes{std::istreambuf_iterator<char>(cap), {}};
+        auto png = formats::decode_png(bytes);
+        REQUIRE(png);
+        REQUIRE(png->width == 640);
+        REQUIRE(png->height == 480);
+        const formats::Palette pal = surface.rgb_palette();
+        int equal = 0;
+        int ignored = 0;
+        int differ = 0;
+        render::Point first{-1, -1};
+        for (std::int32_t y = 0; y < 480; ++y) {
+            for (std::int32_t x = 0; x < 640; ++x) {
+                const formats::Rgb c = pal.colors[surface.pixels().at({x, y})];
+                const std::size_t at = (static_cast<std::size_t>(y) * 640 + static_cast<std::size_t>(x)) * 3;
+                if (png->rgb[at] == c.r && png->rgb[at + 1] == c.g && png->rgb[at + 2] == c.b) {
+                    ++equal;
+                } else if (inside(ignore, {x, y})) {
+                    ++ignored;
+                } else {
+                    if (differ == 0) {
+                        first = {x, y};
+                    }
+                    ++differ;
+                }
+            }
+        }
+        INFO(save_path << " vs " << capture_path << ": " << equal << " equal, " << ignored << " ignored, " << differ
+                       << " differ (first at " << first.x << "," << first.y << ")");
+        CHECK(differ == 0);
+        WARN(capture_path << ": " << equal << " of 307200 pixels equal, " << ignored << " in ignored rectangles");
+        ++checked;
+    }
+    CHECK(checked > 0);
+}

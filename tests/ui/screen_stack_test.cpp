@@ -1,0 +1,137 @@
+// The screen framework every M3+ screen uses (docs/design/ui-screens.md): routing, transitions, drawing order.
+#include "openmoo2/ui/screen_stack.hpp"
+
+#include <catch2/catch_test_macros.hpp>
+#include <memory>
+#include <string>
+#include <vector>
+
+using namespace openmoo2;
+
+namespace {
+
+struct Log {
+    std::vector<std::string> lines;
+};
+
+// Records what happens to it; answers key 'p' with a push, escape with pop, 'r' with replace, 'q' with quit.
+class FakeScreen final : public ui::Screen {
+public:
+    FakeScreen(std::string name, Log& log, bool opaque, std::uint8_t colour)
+        : name_(std::move(name)), log_(&log), opaque_(opaque), colour_(colour) {}
+    ~FakeScreen() override { log_->lines.push_back(name_ + " destroyed"); }
+    [[nodiscard]] std::string_view name() const noexcept override { return name_; }
+    [[nodiscard]] bool opaque() const noexcept override { return opaque_; }
+    ui::Transition handle(const ui::InputEvent& e) override {
+        log_->lines.push_back(name_ + " got input");
+        if (e.key == ui::Key::escape) {
+            return ui::Transition::pop();
+        }
+        if (e.key == ui::Key::character && e.character == 'p') {
+            return ui::Transition::push(std::make_unique<FakeScreen>(name_ + "+popup", *log_, false, 77));
+        }
+        if (e.key == ui::Key::character && e.character == 'r') {
+            return ui::Transition::replace(std::make_unique<FakeScreen>("replacement", *log_, true, 55));
+        }
+        if (e.key == ui::Key::character && e.character == 'q') {
+            return ui::Transition::quit();
+        }
+        return ui::Transition::stay();
+    }
+    void tick() override { log_->lines.push_back(name_ + " tick"); }
+    void draw(ui::Surface& s) override {
+        log_->lines.push_back(name_ + " drawn");
+        if (opaque_) {
+            s.fill(colour_);
+        } else {
+            s.pixels().put({1, 1}, colour_);
+        }
+    }
+
+private:
+    std::string name_;
+    Log* log_;
+    bool opaque_;
+    std::uint8_t colour_;
+};
+
+ui::InputEvent key(ui::Key k, char c = 0) {
+    ui::InputEvent e;
+    e.key = k;
+    e.character = c;
+    return e;
+}
+
+}  // namespace
+
+TEST_CASE("screen stack: input and ticks go to the top screen only", "[ui][screens]") {
+    Log log;
+    ui::ScreenStack stack;
+    stack.push(std::make_unique<FakeScreen>("map", log, true, 5));
+    stack.handle(key(ui::Key::character, 'p'));
+    REQUIRE(stack.size() == 2);
+    log.lines.clear();
+    stack.handle(key(ui::Key::space));
+    stack.tick();
+    CHECK(log.lines == std::vector<std::string>{"map+popup got input", "map+popup tick"});
+}
+
+TEST_CASE("screen stack: drawing starts at the highest opaque screen", "[ui][screens]") {
+    Log log;
+    ui::ScreenStack stack;
+    stack.push(std::make_unique<FakeScreen>("under", log, true, 4));
+    stack.push(std::make_unique<FakeScreen>("map", log, true, 5));
+    stack.push(std::make_unique<FakeScreen>("popup", log, false, 77));
+    ui::Surface surface;
+    log.lines.clear();
+    stack.draw(surface);
+    CHECK(log.lines == std::vector<std::string>{"map drawn", "popup drawn"});
+    CHECK(surface.pixels().at({0, 0}) == 5);
+    CHECK(surface.pixels().at({1, 1}) == 77);
+}
+
+TEST_CASE("screen stack: pop, replace and quit are applied after the handler returns", "[ui][screens]") {
+    Log log;
+    ui::ScreenStack stack;
+    stack.push(std::make_unique<FakeScreen>("map", log, true, 5));
+    stack.handle(key(ui::Key::character, 'r'));
+    REQUIRE(stack.size() == 1);
+    CHECK(stack.top()->name() == "replacement");
+    CHECK(log.lines == std::vector<std::string>{"map got input", "map destroyed"});
+    CHECK_FALSE(stack.finished());
+    stack.handle(key(ui::Key::character, 'q'));
+    CHECK(stack.finished());
+    CHECK(stack.size() == 1);  // quitting keeps the screens; the app ends the loop
+}
+
+TEST_CASE("screen stack: closing the last screen finishes, an empty stack draws black", "[ui][screens]") {
+    Log log;
+    ui::ScreenStack stack;
+    CHECK(stack.finished());
+    stack.push(std::make_unique<FakeScreen>("map", log, true, 5));
+    CHECK_FALSE(stack.finished());
+    stack.handle(key(ui::Key::escape));
+    CHECK(stack.empty());
+    CHECK(stack.finished());
+    ui::Surface surface;
+    surface.fill(9);
+    stack.draw(surface);
+    CHECK(surface.pixels().at({3, 3}) == 0);
+    stack.handle(key(ui::Key::escape));  // no screen: ignored
+}
+
+TEST_CASE("surface: clip limited to the screen, palette parts replace colours", "[ui][surface]") {
+    ui::Surface s;
+    s.set_clip({-5, -1, 700, 500});
+    REQUIRE(s.clip());
+    CHECK(*s.clip() == render::ClipRect{0, 0, 639, 479});
+    s.clear_clip();
+    CHECK_FALSE(s.clip());
+    formats::PalettePart part;
+    part.start = 254;
+    part.colours = {{63, 0, 0}, {0, 63, 0}, {0, 0, 63}};  // the third one lies past colour 255: ignored
+    s.apply(part);
+    CHECK(s.palette()[254] == formats::Vga6{63, 0, 0});
+    CHECK(s.palette()[255] == formats::Vga6{0, 63, 0});
+    CHECK(s.rgb_palette().colors[255] == formats::Rgb{0, 255, 0});
+}

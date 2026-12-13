@@ -26,3 +26,43 @@ inline save::Bytes synthetic_save_bytes(std::uint32_t seed = 1, std::size_t size
 }
 
 }  // namespace openmoo2::test
+
+namespace openmoo2::test {
+
+// A synthetic save whose galaxy is drawable (#61): 36 stars spread over a 759 x 600 galaxy with valid sizes (0..2) and
+// spectral classes (star i: class i % 7, so stars 6, 13, ... are black holes), one nebula of kind 6 at (99, 132), the
+// galaxy block of a 36-star game (whole-galaxy scale 15, zoom cap 1).
+inline save::Bytes synthetic_galaxy_save_bytes(std::uint32_t seed = 7) {
+    save::Bytes b = synthetic_save_bytes(seed);
+    const auto put16 = [&](std::size_t off, std::uint16_t v) {
+        b[off] = static_cast<std::uint8_t>(v & 0xFF);
+        b[off + 1] = static_cast<std::uint8_t>(v >> 8);
+    };
+    for (std::size_t i = 0; i < 36; ++i) {
+        const std::size_t at = save::kStarOffset + i * save::kStarSize;
+        b[at] = static_cast<std::uint8_t>('A' + (i % 26));
+        b[at + 1] = 0;
+        put16(at + 15, static_cast<std::uint16_t>(40 + (i % 6) * 120));
+        put16(at + 17, static_cast<std::uint16_t>(30 + (i / 6) * 95));
+        b[at + 0x13] = static_cast<std::uint8_t>(i % 3);
+        b[at + 0x16] = static_cast<std::uint8_t>(i % 7);
+    }
+    put16(0x31BE2, 0);    // current player
+    put16(0x31BE4, 15);   // whole-galaxy scale
+    put16(0x31BE6, 1);    // zoom cap
+    put16(0x31BE9, 759);  // galaxy width
+    put16(0x31BEB, 600);  // galaxy height
+    for (std::size_t i = 0; i < 20; ++i) {
+        b[0x31BEF + i] = 0;
+    }
+    put16(0x31BEF, 99);
+    put16(0x31BF1, 132);
+    b[0x31BF3] = 6;
+    b[0x31C03] = 1;      // nebula count
+    put16(0x32892, 10);  // the saved view (ignored when loading)
+    put16(0x32894, 264);
+    put16(0x32896, 199);
+    return b;
+}
+
+}  // namespace openmoo2::test
