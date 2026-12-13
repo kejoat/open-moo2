@@ -26,7 +26,8 @@ Settled (recorded in the ADRs named):
 7. **Tests that need the original game data run on the owner's PC** (headless DOSBox or Windows Sandbox), never on
    the self-hosted runner VMs; CI runs only tests without game data (0012).
 
-Still open (ADRs stay *proposed*): **ADR 0003** (C++20 vs. Rust) and whether the importer may read rule tables from
+Still open (ADRs stay *proposed*): **ADR 0003** (C++20 vs. Rust; the fact-checked comparison
+[`language-comparison.md`](language-comparison.md) weighs the owner's priorities and recommends Rust) and whether the importer may read rule tables from
 the player's executable (ADR 0006, a possible ADR 0001 amendment). Also open: product and binary name (0013).
 The recommendations and questions below are the original proposal; where they differ from the list above, the list
 wins.
@@ -35,7 +36,7 @@ wins.
 
 | # | Topic | Recommendation (proposed) | Main reason | ADR |
 |---|---|---|---|---|
-| 1 | Language, build | **C++20, CMake + vcpkg, the a4 toolchain and safety net**; copy a4's game-independent modules (about 25-30k lines) instead of sharing a library for now | proven end to end by a4 1.0 with the same owner, licence and agent workflow; biggest head start | 0003 |
+| 1 | Language, build | superseded by [`language-comparison.md`](language-comparison.md) (**Rust** recommended under the owner's priorities); originally: **C++20, CMake + vcpkg, the a4 toolchain and safety net**; copy a4's game-independent modules (about 25-30k lines) instead of sharing a library for now | proven end to end by a4 1.0 with the same owner, licence and agent workflow; biggest head start | 0003 |
 | 2 | Engine, rendering | **No engine: SDL3 + own 640x480 8-bit indexed canvas** (a4's presentation code); Classic mode pixel-exact, Modern mode = integer zoom + widescreen only where it changes no rule | pixel and palette fidelity are easiest when we draw like the original | 0004 |
 | 3 | Architecture | strictly layered; a **pure, integer-only, command-driven simulation** whose state mirrors the original's save records; the original RNG ported bit-exact; a per-player *view* layer from day one | parity tests, saves, replays, hotseat and later network play all fall out of it | 0005 |
 | 3b | Rules and options | every number in a **rule set** read from the player's own files; community fixes as named **options**, off by default; amend ADR 0001 so an official EXE found in the source may be read | vanilla by default, fixes switchable, no game data shipped | 0006 |
@@ -49,8 +50,8 @@ wins.
 
 **Questions for the owner** (each ADR lists its own):
 
-1. Stack: C++20 + SDL3 with a4 code copied (recommended), or a fresh start in another language (Rust is the
-   runner-up)?
+1. Stack: Rust (recommended by [`language-comparison.md`](language-comparison.md) under the owner's priorities) or
+   C++20 + SDL3 with a4 code copied?
 2. Rule values: may the importer read rule tables from an official executable it finds in the player's source (DOS
    1.31/1.40b or the Win95 1.31 build present in the digital versions)? This needs a small amendment of ADR 0001.
 3. Scope of 1.0: hotseat only (network after 1.0)? Lua scripting in 1.0 or 1.1? Intro and ending videos in 1.0?
@@ -116,6 +117,10 @@ remakes.
 
 ## 2. Programming language and build tooling
 
+This section is the original proposal. The owner then set the priorities for the language choice (longevity, no
+player prerequisites, speed, AI agents, a4 reuse only a small bonus); the fact-checked comparison
+[`language-comparison.md`](language-comparison.md) replaces this section for the decision and recommends Rust.
+
 ### 2.1 Criteria
 
 Fidelity (exact integer widths and wrap-around), reuse of a4, safety of AI-written code, how well coding agents work
@@ -168,8 +173,9 @@ Recommendation: **(a) now**; extract a shared core (b) later only for modules th
 for some months (candidates: `core`, `platform`, `mods`, `scripting`). Same owner and same licence, so copying is
 legally simple; third-party code inside the modules (Lua overlay patches, etc.) keeps its notices.
 
-**Recommendation: C++20 + CMake + vcpkg with the a4 safety net, a4 code copied (ADR 0003).** If the owner prefers a
-fresh start, Rust is the strongest alternative.
+Original recommendation: C++20 + CMake + vcpkg with the a4 safety net, a4 code copied, with Rust as the strongest
+alternative. Under the owner's priorities the comparison now recommends **Rust**
+([`language-comparison.md`](language-comparison.md), ADR 0003).
 
 ## 3. Engine, framework and rendering
 

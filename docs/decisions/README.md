@@ -18,7 +18,7 @@ stays with its status updated.
 |---|---|---|
 | [0001](0001-reference-edition-and-import-sources.md) | Reference edition 1.31; versions the import must support; community changes only as options | accepted (owner) |
 | [0002](0002-license-agpl-dual.md) | License AGPL-3.0-only + commercial licenses, simple CLA | accepted (owner) |
-| [0003](0003-language-and-build.md) | Language and build: C++20, CMake + vcpkg, a4 code copied | proposed |
+| [0003](0003-language-and-build.md) | Language and build: Rust recommended by the fact-checked comparison, or C++20 with a4 code copied | proposed |
 | [0004](0004-engine-and-presentation.md) | No engine: SDL3 + own 640x480 indexed canvas; Classic and Modern presentation | proposed (partly decided: Modern default, `--classic`) |
 | [0005](0005-architecture-and-determinism.md) | Layered modules, pure deterministic simulation, commands, player views, classic AI in the simulation | proposed (partly decided: Classic = 1.31 only) |
 | [0006](0006-rule-set-and-options.md) | Rule set from the player's files (amends 0001: an official EXE may be read), community changes as named options | proposed (partly decided: Classic = 1.31 only, patch changes optional in Modern; EXE-read question open) |
