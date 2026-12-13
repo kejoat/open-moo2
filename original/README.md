@@ -90,9 +90,16 @@ generator switches, Lua data model and install requirements: [`docs/re/community
   *Hypothesis (header survey):* ~6.5k image/animation entries (width, height, frame count, flags, frame offset
   table), ~4.3k text/record tables (u16 count, u16 record size), 96 WAV sounds, fonts in 12,544-byte blocks. No
   public third-party tool decodes the entry contents; image and palette coding is our own RE task.
-- **Saves** (spec: [`docs/re/formats/save.md`](../docs/re/formats/save.md)). *Third-party claims, hypothesis:*
-  `SAVE<n>.GAM`, fixed tables for colonies (0x169-byte records from 0x25D), planets (0x11-byte records from
-  0x162E9), stars (0x71-byte records from 0x17AD3) and up to 8 players (0xEA9-byte records from 0x1AA0F).
+- **Saves** (spec: [`docs/re/formats/save.md`](../docs/re/formats/save.md); *verified 2026-12-13 against real 1.31
+  saves with the turn harness `tools/turncmp/`, #36*): `SAVE<n>.GAM` is 208,000 bytes; colonies 250 x 0x169 from
+  0x25D, planets 360 x 0x11 from 0x162E9 (u16 count at 0x162E7), stars 72 x 0x71 from 0x17AD3 (u16 count at
+  0x17AD1), player count 0x1AA0C, 8 players x 0xEA9 from 0x1AA0F, then ~70 KB of further tables (ship designs etc.,
+  hypothesis). Header: u16 stardate x 10 at 0x29, description at +4, a copy of `MOX.SET` from 0x2D, last slot at
+  0x43; **the RNG state is saved as u32 at 0x257 and restored on load**. Treasury = u32 at player +0x31. Slot 10 is
+  the autosave (not written every turn). A free colony slot has owner 0xFF and planet 0xFFFF.
+- **Determinism** (*verified 2026-12-13*): the same save + the same RNG state gives byte-identical saves after 1 and
+  after 6 turns in two fresh DOSBox processes: a turn is a pure function of (save, RNG state). UI click positions for
+  load/save/turn are in `tools/turncmp/turncmp.py`.
 
 ## Known facts
 

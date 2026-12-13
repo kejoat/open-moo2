@@ -110,14 +110,14 @@ names are the tool's own). All offsets from the file start.
   (0..2), colour at +22 (0..5), five orbit `u16` slots from +0x4A (0xFFFF empty). Coordinates are plausible; not
   checked against the galaxy screen.
 - **Player element:** leader name at +0 and race name at +0x14, both NUL-terminated in 20-byte fields (leader
-  "Durash IV" / race "Human" and four AI empires). Hypothesis on the width: confirmed as 20 bytes.
+  and race of the human player and of four AI empires). Hypothesis on the width: confirmed as 20 bytes.
 - **Header:** `u16` at 0x29 = stardate x 10 (35000 = 3500.0, +1 per turn); the 30 bytes at +4 hold the save's
   description text ("<leader>, <race>, <n> colony"); **the RNG state (`rng_state`, [`rng.md`](../rng.md)) is stored
   as `u32` at 0x257** and the game restores it on load (verified: writing 0x44332211 to the state, saving, searching
   the file found it at 0x257; loading a save put its value back into the state). Bytes 0x2D.. repeat the settings file
   `MOX.SET` from its start; the byte at 0x43 is the slot index (0-based) of the last save, so before/after saves differ
   there (compare with `--ignore 0x43`).
-- **Autosave:** the game writes `SAVE10.GAM` itself (description "(Auto Save)") around a turn end in some
+- **Autosave:** the game writes `SAVE10.GAM` itself (with an auto-save description) around a turn end in some
   situations; the harness does not rely on it (a turn from a loaded 3500.1 save wrote none).
 - **Turn effects seen in the save:** stardate +1; the human treasury (`u32` at player element +0x31, read as BC: 50, 62,
   74, ..., 134 after 6 turns at +12 per turn, equal to the screen) changes; per-colony and per-player counters at the
@@ -134,8 +134,8 @@ pure function of (save, RNG state); nothing else (time, host) leaks in.
 
 - `u16` at 0x25B = high-water mark of used colony slots (5 at the start, 7 after a colony in slot 6, 10 after slot 9
   at 3500.7): matches three observations, not tested further.
-- Tail from 0x22B70: records of 0x81 (129) bytes, with a 36-byte text field first (a ship design name such as
-  "Destroyer") and numbers after it: ship design or ship records. Periodic changes with stride 0x81 start near 0x22D74;
+- Tail from 0x22B70: records of 0x81 (129) bytes, with a 36-byte text field first (a ship design name) and numbers
+  after it: ship design or ship records. Periodic changes with stride 0x81 start near 0x22D74;
   a second table with stride 0x81 changes from 0x23D76. Only the stride is known.
 - Player element: +0x31 treasury as above; +0x1EA small counter that rose with turns; +0x5A0..+0x640 a table of small
   records that changes per turn (research or relations); the table after the stars (0x19A9B..0x1AA0C, 3953 bytes) holds
