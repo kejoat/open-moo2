@@ -153,6 +153,13 @@ Setup and details: [`docs/re/ghidra.md`](../docs/re/ghidra.md); names: [`docs/re
   functions call the stack check). Ghidra: 5,402 functions, 91 % of the code covered after our fixup repair.
 - Startup chain `crt_entry` -> `crt_start` -> `crt_cmain` -> `main` (0x10018). LBX loader `lbx_load` 0x126CEB
   (checks the 0xFEAD magic) with wrappers for three modes (mode 2: 460 call sites); 155 string constants name LBX files.
+- **Watcom debug information is appended to every DOS build** (*static 2026-12-13, exact*, #8, #38): after the last
+  LE page (LE offsets count from file offset 0x26654) follows a block that ends in a Watcom master debug header
+  (last 14 bytes, signature 0x8386, format 3.0) whose size field equals the block size: 1.1 501,998 B, 1.30 German
+  509,515 B, 1.31 (EN/DE/FR) and 1.40b23 509,029 B. Readable symbol names in it. The own 1.2 copy ends exactly at its
+  last LE page: only this block is missing (the complete 1.2 EXE is 502,100 B longer). `ORION95.EXE` (MSVC) has none.
+  Reading it and applying it in Ghidra: #38 (symbol names stay in git-ignored local files until the owner decides
+  about original names in public files).
 
 ## Community 1.40b23 EXE vs. official 1.31
 
@@ -195,6 +202,10 @@ reimplementation; the only 3 differences were the game's own reseeds.*
 - Seeding: at program start from the clock (unless a start option at data 0x18B27C is set); a new game stores the state
   as the galaxy seed (data 0x191CB6) and reseeds from it later. State at data 0x1B1E34 (DOSBox linear 0x3CFE34).
   Not yet checked: load game, the start option, very large `n`.
+- **C++ port** (#35): `src/sim/include/openmoo2/sim/rng.hpp`; recorder `tools/rng_record.py` (hooks `rnd` and
+  `srand`). *Verified 2026-12-13:* a new game up to the home-star name prompt made 11,997 `rnd` calls (mostly
+  `rnd(829)` for the galaxy) and 3 `srand` calls with the galaxy seed; the port reproduced 11,996 of 11,997 (the first
+  only syncs the start state). No rejection occurred in that run (rejection and n = 0: unit tests only).
 
 ## Launch chain, rules, memory map
 
