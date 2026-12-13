@@ -14,6 +14,7 @@
 #include "openmoo2/platform/platform.hpp"
 #include "openmoo2/platform/window.hpp"
 #include "openmoo2/render/scaling.hpp"
+#include "openmoo2/viewer/animation.hpp"
 #include "openmoo2/viewer/catalog.hpp"
 #include "openmoo2/viewer/compose.hpp"
 #include "openmoo2/viewer/model.hpp"
@@ -207,7 +208,8 @@ std::string_view viewer_usage() noexcept {
            "  --headless       dummy video driver, no sound, software renderer (tests; no window appears)\n"
            "  --keys LIST      scripted key presses, e.g. enter,enter,right,p (names: up down left right pgup pgdn\n"
            "                   home end enter backspace esc space tab f1 f11, letters, digits, plus, minus)\n"
-           "  --frames N       exit after N frames (default with --headless: 3)\n"
+           "  --frames N       exit after N frames (default with --headless: 3; there each frame plays 100 ms of "
+           "animation)\n"
            "  --snap PNG       write the final canvas as PNG (game data! never commit it); never into the data folder\n"
            "  --log SPEC       log levels, e.g. info,viewer=debug\n"
            "  --version, --help\n"
@@ -249,14 +251,17 @@ int run_window(const ViewerOptions& o) {
     scaling.fixed_size = kCanvasSize;
     scaling.min_logical = kCanvasSize;
 
+    render::Framebuffer8 canvas(kCanvasSize);
+    formats::Palette palette;
+    // Each scripted key is applied to what is on screen; drawing first keeps the last visible canvas for --snap when
+    // a key (Esc, Q) ends the program.
     for (const KeyPress& k : o.keys) {
+        model.draw(canvas, palette);
         if (!model.on_key(k)) {
             break;
         }
     }
     const std::int64_t frames = o.frames > 0 ? o.frames : (o.headless ? 3 : 0);
-    render::Framebuffer8 canvas(kCanvasSize);
-    formats::Palette palette;
     auto last = std::chrono::steady_clock::now();
     std::int64_t frame = 0;
     while (!model.quit_requested() && (frames == 0 || frame < frames)) {
@@ -275,8 +280,11 @@ int run_window(const ViewerOptions& o) {
             }
         }
         const auto now = std::chrono::steady_clock::now();
-        model.tick(
-            static_cast<std::uint32_t>(std::chrono::duration_cast<std::chrono::milliseconds>(now - last).count()));
+        // Headless runs are not time-driven: every rendered frame is one animation step (kFrameMs), so scripted
+        // `space` plays reproducibly whatever the machine speed.
+        model.tick(o.headless ? kFrameMs
+                              : static_cast<std::uint32_t>(
+                                    std::chrono::duration_cast<std::chrono::milliseconds>(now - last).count()));
         last = now;
         model.draw(canvas, palette);
         window.present(canvas, palette, window.layout(scaling));

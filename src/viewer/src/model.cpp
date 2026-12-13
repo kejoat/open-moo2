@@ -7,6 +7,7 @@
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/formats/picture.hpp"
 #include "openmoo2/viewer/mini_font.hpp"
+#include "openmoo2/viewer/wrap.hpp"
 #include "views.hpp"
 
 namespace openmoo2::viewer {
@@ -22,6 +23,11 @@ std::size_t rows_in(std::int32_t height) {
 std::string short_path(const std::filesystem::path& p) {
     const std::string s = p.generic_string();
     return s.size() <= 40 ? s : "..." + s.substr(s.size() - 37);
+}
+
+// Section titles of the help ("PICTURE", "FONT FILE"): non-empty and without a lower-case letter.
+bool is_heading(const std::string& line) {
+    return !line.empty() && std::ranges::none_of(line, [](char c) { return c >= 'a' && c <= 'z'; });
 }
 
 std::string kib(std::uint64_t n) {
@@ -70,7 +76,8 @@ bool ViewerModel::open(std::string_view archive, std::optional<std::size_t> entr
     message_.clear();
     const auto index = catalog_.find(archive);
     if (!index) {
-        message_ = std::format("no archive '{}' in the data folder", archive);
+        message_ = std::format("no archive '{}' in '{}'", archive, catalog_.dir().string());
+        message_ += did_you_mean(catalog_.similar_names(archive, 3));
         return false;
     }
     archive_cursor_ = *index;
@@ -245,19 +252,30 @@ void ViewerModel::draw_list(ViewCanvas& t) {
     }
 }
 
-void ViewerModel::draw_help(ViewCanvas& t) {
+std::vector<std::string> ViewerModel::help_lines() const {
     std::vector<std::string> lines = {"KEYS",
                                       "",
                                       "Up Down PgUp PgDn Home End  move / scroll      Enter  open",
                                       "Backspace or Esc  back (Esc at the top quits)  Q  quit",
                                       "[ ]  previous / next entry                     F11  fullscreen",
                                       "H  hide the status line and this overlay       F1  this help",
+                                      "(--keys names: plus minus space tab esc pgup pgdn, letters, digits)",
                                       ""};
-    if (view_) {
+    if (view_ && level_ == Level::entry) {
         for (const std::string& l : view_->help()) {
             lines.push_back(l);
         }
+    } else if (level_ == Level::archives) {
+        lines.insert(lines.end(), {"ARCHIVE LIST", "Up Down PgUp PgDn Home End  select    Enter  open the archive"});
+    } else {
+        lines.insert(lines.end(), {"ENTRY LIST", "Up Down PgUp PgDn Home End  select    Enter  show the entry",
+                                   "Backspace  back to the archives"});
     }
+    return lines;
+}
+
+void ViewerModel::draw_help(ViewCanvas& t) {
+    const std::vector<std::string> lines = help_lines();
     const UiColours ui = UiColours::nearest_in(t.palette);
     const std::int32_t h = static_cast<std::int32_t>(lines.size()) * kRowHeight + 12;
     t.canvas.fill_rect({16, 16, 608, h}, ui.black);
@@ -265,7 +283,7 @@ void ViewerModel::draw_help(ViewCanvas& t) {
     t.canvas.fill_rect({16, 16 + h - 1, 608, 1}, ui.white);
     for (std::size_t i = 0; i < lines.size(); ++i) {
         draw_text(t.canvas, 24, 22 + static_cast<std::int32_t>(i) * kRowHeight, lines[i].substr(0, 74),
-                  i == 0 ? ui.accent : ui.white);
+                  is_heading(lines[i]) ? ui.accent : ui.white);
     }
 }
 
@@ -286,11 +304,28 @@ std::string ViewerModel::status_line() const {
     return {};
 }
 
+std::vector<std::string> ViewerModel::status_lines() const {
+    std::vector<std::string> lines = wrap_chars(status_line(), kStatusLineChars);
+    if (lines.size() > kStatusMaxLines) {
+        lines.resize(kStatusMaxLines);
+    }
+    if (lines.empty()) {
+        lines.emplace_back();
+    }
+    return lines;
+}
+
+std::int32_t ViewerModel::status_height() const {
+    return 2 + kStatusLineHeight * static_cast<std::int32_t>(status_lines().size());
+}
+
 void ViewerModel::draw(render::Framebuffer8& canvas, formats::Palette& palette) {
     if (canvas.size() != kCanvasSize) {
         canvas.resize(kCanvasSize);
     }
-    ViewCanvas t{canvas, palette, hide_ui_ ? kCanvasSize.h : kCanvasSize.h - kStatusHeight};
+    const std::vector<std::string> status = hide_ui_ ? std::vector<std::string>{} : status_lines();
+    const std::int32_t bar = hide_ui_ ? 0 : status_height();
+    ViewCanvas t{canvas, palette, kCanvasSize.h - bar};
     if (level_ == Level::entry && view_) {
         view_->draw(t);
     } else if (level_ == Level::entries || (level_ == Level::archives)) {
@@ -303,10 +338,12 @@ void ViewerModel::draw(render::Framebuffer8& canvas, formats::Palette& palette) 
     if (show_help_) {
         draw_help(t);
     }
-    canvas.fill_rect({0, kCanvasSize.h - kStatusHeight, kCanvasSize.w, kStatusHeight}, ui.black);
-    canvas.fill_rect({0, kCanvasSize.h - kStatusHeight, kCanvasSize.w, 1}, ui.dark);
-    draw_text(canvas, 4, kCanvasSize.h - kStatusHeight + 2, status_line().substr(0, 79),
-              message_.empty() ? ui.white : ui.accent);
+    canvas.fill_rect({0, kCanvasSize.h - bar, kCanvasSize.w, bar}, ui.black);
+    canvas.fill_rect({0, kCanvasSize.h - bar, kCanvasSize.w, 1}, ui.dark);
+    for (std::size_t i = 0; i < status.size(); ++i) {
+        draw_text(canvas, 4, kCanvasSize.h - bar + 2 + static_cast<std::int32_t>(i) * kStatusLineHeight, status[i],
+                  message_.empty() ? ui.white : ui.accent);
+    }
 }
 
 }  // namespace openmoo2::viewer

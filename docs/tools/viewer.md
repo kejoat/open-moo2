@@ -28,7 +28,13 @@ a folder with `*.LBX` files (an installed game works too) is enough. The window 
 whole-number factor that fits, centred with black bars (the Classic rule of ADR 0004; F11 toggles fullscreen). `--headless` uses
 the dummy video driver and the software renderer (nothing appears, no sound; use it for scripts and tests).
 
-## Keys (F1 shows them in the program)
+Scripted runs: `--keys` takes a comma-separated list of key names (`up down left right pgup pgdn home end enter backspace esc
+space tab f1 f11`, one letter or digit, and `plus` / `minus` for the zoom keys `=` / `-`). Headless runs show **3 frames** by
+default (`--frames N` changes it); `--snap` writes the canvas after the last frame, or the last picture drawn before a key
+(`esc`, `q`) ended the program. Headless runs are not time-driven: **every rendered frame is one animation step** (100 ms),
+so `--keys space --frames 30` plays 30 frames of an animation, whatever the speed of the machine.
+
+## Keys (F1 shows the general keys and those of the current view)
 
 | Key | Does |
 |---|---|
@@ -43,12 +49,14 @@ Per view:
 
 | View | Keys |
 |---|---|
-| Picture (image, animation) | Left Right frame; Home End first/last; Space play/pause; `0`-`9` font palette n; P O next/previous palette; G grey ramp; E embedded palette part on/off; A frame alone / composed; T checker or black backdrop; `=` `-` zoom 1-8; Z auto zoom; L loop rule (memory / stream) |
+| Picture (image, animation) | Left Right frame; Home End first/last; Space play/pause; `0`-`9` font palette n; P O next/previous palette; G grey ramp; E embedded palette part on/off; A frame alone / composed; T checker or black backdrop; `=` (`plus`) / `-` (`minus`) zoom 1-8; Z auto zoom; L loop rule (memory / stream) |
 | Palette entry (12,544 bytes: colours + 20 cursors) | arrows select a colour (6-bit and 8-bit values in the status line); C next cursor |
 | Font file (entry 0 of `FONTS.LBX`) | PgUp PgDn font 0-5; Tab glyph sheet / sample text; sheet: arrows select a character; sample: Up Down outline style 0-5 |
 | anything else | hex dump (Up Down PgUp PgDn Home End) |
 
-The status line shows archive, entry, size, frame, palette, zoom and the loop rule. Notes on what is exact:
+The status line shows archive, entry, size, frame, palette, zoom and the loop rule; a long state wraps onto a second or third
+line (the bar grows, nothing is cut off). An unknown archive name (`--open`) lists the nearest archive names, as in
+`no archive 'PIC.LBX' in '...'; did you mean PICS.LBX?`. Font sample texts wrap at the window edge. Notes on what is exact:
 
 - Pictures use the screen palette of the game: pick the base palette (font palette n of `FONTS.LBX`, for example 5 for the
   main menu, 9 for new game) and the embedded palette part of the picture is laid over it (`E` toggles it). The viewer cannot

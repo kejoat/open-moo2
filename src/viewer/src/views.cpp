@@ -9,6 +9,7 @@
 #include "openmoo2/formats/picture.hpp"
 #include "openmoo2/viewer/animation.hpp"
 #include "openmoo2/viewer/mini_font.hpp"
+#include "openmoo2/viewer/wrap.hpp"
 
 namespace openmoo2::viewer {
 
@@ -246,8 +247,8 @@ public:
                 "Left Right  frame      Home End  first/last   Space  play/pause",
                 "0-9  font palette n    P O  next/previous palette    G  grey ramp",
                 "E  embedded palette part on/off    A  frame alone / composed",
-                "T  checker/black backdrop    = -  zoom    Z  auto zoom",
-                "L  loop rule: memory / stream (hypotheses, see docs)"};
+                "T  checker/black backdrop    Z  auto zoom    L  loop rule (hypotheses)",
+                "= (plus)  zoom in    - (minus)  zoom out    1x to 8x"};
     }
 
     [[nodiscard]] std::size_t frame() const noexcept { return frame_index_; }
@@ -405,7 +406,8 @@ public:
         return std::format("palette + 20 cursors; colour {} cursor {}", sel_, cursor_);
     }
     [[nodiscard]] std::vector<std::string> help() const override {
-        return {"PALETTE ENTRY", "Arrows  select colour    Home End  first/last    C  next cursor"};
+        return {"PALETTE ENTRY", "Arrows  select a colour (6-bit and 8-bit values in the status line)",
+                "Home End  first / last colour    C  next of the 20 mouse cursors"};
     }
 
 private:
@@ -481,7 +483,8 @@ public:
     }
     [[nodiscard]] std::vector<std::string> help() const override {
         return {"FONT FILE", "PgUp PgDn  font 0..5    Tab  glyph sheet / sample text",
-                "sheet: arrows select a character    sample: Up Down outline style 0..5"};
+                "sheet: Left Right Up Down  select a character",
+                "sample: Up Down  outline style 0..5 (long lines wrap)"};
     }
 
 private:
@@ -508,24 +511,32 @@ private:
         static constexpr std::array<std::string_view, 3> lines = {
             "The quick brown fox jumps over the lazy dog 0123456789", "THE QUICK BROWN FOX JUMPS OVER THE LAZY DOG",
             "Master of Orion II: Battle at Antares !?.,;:+-*/()"};
+        constexpr std::size_t kMaxWidth = kViewW - 12 - 12 - 4;  // left margin, right margin, outline passes
         int y = 8;
         for (std::size_t f = 0; f < formats::kFontCount; ++f) {
             const formats::Font& fd = ff_.fonts[f];
+            const auto measure = [&](std::string_view text) -> std::size_t {
+                const std::span<const std::uint8_t> chars(reinterpret_cast<const std::uint8_t*>(text.data()),
+                                                          text.size());
+                auto rt = formats::render_text(ff_, f, chars, colours);
+                return rt ? rt->advance : 0;
+            };
             for (std::size_t l = 0; l < lines.size(); ++l) {
                 if (f != font_ && l != 0) {
                     continue;
                 }
-                const std::string_view line = lines[l];
-                const std::span<const std::uint8_t> chars(reinterpret_cast<const std::uint8_t*>(line.data()),
-                                                          line.size());
-                auto rt = style_ == 0 ? formats::render_text(ff_, f, chars, colours)
-                                      : formats::render_styled(ff_, f, chars, colours, style_, 3);
-                if (rt) {
-                    for (const formats::TextPixel& p : rt->pixels) {
-                        t.canvas.put({12 + p.x, y + p.y}, p.colour);
+                for (const std::string& part : wrap_words(lines[l], kMaxWidth, measure)) {
+                    const std::span<const std::uint8_t> chars(reinterpret_cast<const std::uint8_t*>(part.data()),
+                                                              part.size());
+                    auto rt = style_ == 0 ? formats::render_text(ff_, f, chars, colours)
+                                          : formats::render_styled(ff_, f, chars, colours, style_, 3);
+                    if (rt) {
+                        for (const formats::TextPixel& p : rt->pixels) {
+                            t.canvas.put({12 + p.x, y + p.y}, p.colour);
+                        }
                     }
+                    y += fd.height + fd.vspace + 4;
                 }
-                y += fd.height + fd.vspace + 4;
             }
         }
     }
@@ -602,7 +613,7 @@ public:
         return std::format("hex dump, {} bytes, line {}", bytes_.size(), first_);
     }
     [[nodiscard]] std::vector<std::string> help() const override {
-        return {"HEX DUMP", "Up Down PgUp PgDn Home End  scroll"};
+        return {"HEX DUMP", "Up Down  one line    PgUp PgDn  one page    Home End  start / end"};
     }
 
 private:

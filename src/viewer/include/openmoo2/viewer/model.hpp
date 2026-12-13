@@ -32,7 +32,10 @@
 namespace openmoo2::viewer {
 
 inline constexpr render::Size kCanvasSize{640, 480};
-inline constexpr std::int32_t kStatusHeight = 12;
+inline constexpr std::int32_t kStatusHeight = 12;  // one line; long states wrap onto up to kStatusMaxLines lines
+inline constexpr std::int32_t kStatusLineHeight = 10;
+inline constexpr std::size_t kStatusMaxLines = 3;
+inline constexpr std::size_t kStatusLineChars = 78;
 inline constexpr std::int32_t kRowHeight = 12;
 
 // Palette indices of the viewer's own colours in the current palette (nearest match), so the menus stay readable on
@@ -109,6 +112,12 @@ public:
     [[nodiscard]] bool ui_hidden() const noexcept { return hide_ui_; }
     [[nodiscard]] bool help_shown() const noexcept { return show_help_; }
     [[nodiscard]] std::string status_line() const;
+    // The status line wrapped to the canvas width (at most kStatusMaxLines lines, never cut mid-line) and the height
+    // of the bar that holds it.
+    [[nodiscard]] std::vector<std::string> status_lines() const;
+    [[nodiscard]] std::int32_t status_height() const;
+    // What F1 shows: the general keys, the keys of the list level or of the current view.
+    [[nodiscard]] std::vector<std::string> help_lines() const;
     [[nodiscard]] const EntryView* view() const noexcept { return view_.get(); }
 
 private:

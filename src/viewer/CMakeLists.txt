@@ -13,6 +13,7 @@ openmoo2_add_module(viewer
         src/png.cpp
         src/run.cpp
         src/views.cpp
+        src/wrap.cpp
     DEPS openmoo2::core openmoo2::formats openmoo2::content openmoo2::render openmoo2::platform)
 
 add_executable(openmoo2-viewer main.cpp)

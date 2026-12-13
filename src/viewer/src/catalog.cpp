@@ -4,6 +4,8 @@
 #include <array>
 #include <format>
 #include <fstream>
+#include <utility>
+#include <vector>
 
 #include "openmoo2/core/log.hpp"
 
@@ -11,7 +13,38 @@ namespace openmoo2::viewer {
 namespace {
 namespace fs = std::filesystem;
 constexpr std::size_t kCacheSize = 4;
+
+std::string stem_of(std::string_view upper) {
+    return std::string(upper.ends_with(".LBX") ? upper.substr(0, upper.size() - 4) : upper);
+}
+
+std::size_t edit_distance(std::string_view a, std::string_view b) {
+    std::vector<std::size_t> row(b.size() + 1);
+    for (std::size_t j = 0; j <= b.size(); ++j) {
+        row[j] = j;
+    }
+    for (std::size_t i = 1; i <= a.size(); ++i) {
+        std::size_t diag = row[0];
+        row[0] = i;
+        for (std::size_t j = 1; j <= b.size(); ++j) {
+            const std::size_t up = row[j];
+            row[j] = std::min({row[j] + 1, row[j - 1] + 1, diag + (a[i - 1] == b[j - 1] ? 0 : 1)});
+            diag = up;
+        }
+    }
+    return row[b.size()];
+}
+
 }  // namespace
+
+std::string did_you_mean(const std::vector<std::string>& names) {
+    std::string out;
+    for (std::size_t i = 0; i < names.size(); ++i) {
+        out += i == 0 ? "; did you mean " : (i + 1 == names.size() ? " or " : ", ");
+        out += names[i];
+    }
+    return names.empty() ? out : out + "?";
+}
 
 std::string upper_ascii(std::string_view text) {
     std::string out(text);
@@ -37,7 +70,7 @@ Catalog::Catalog(fs::path dir) : dir_(std::move(dir)) {
     }
     if (ec) {
         error_ = std::format("cannot read the data folder '{}': {}", dir_.string(), ec.message());
-        OPENMOO2_LOG_WARN("viewer", "{}", error_);
+        OPENMOO2_LOG_DEBUG("viewer", "{}", error_);  // the caller prints error() once
     } else if (archives_.empty()) {
         error_ = std::format("no *.LBX files in '{}' (import your game first: openmoo2-tool import)", dir_.string());
     }
@@ -54,6 +87,29 @@ std::optional<std::size_t> Catalog::find(std::string_view name) const {
     return static_cast<std::size_t>(it - archives_.begin());
 }
 
+std::vector<std::string> Catalog::similar_names(std::string_view name, std::size_t max) const {
+    const std::string want = stem_of(upper_ascii(name));
+    if (want.empty()) {
+        return {};
+    }
+    const std::size_t limit = std::max<std::size_t>(2, want.size() / 3);
+    std::vector<std::pair<std::size_t, std::string>> scored;
+    for (const ArchiveInfo& a : archives_) {
+        const std::string have = stem_of(a.name);
+        const bool prefix = want.size() >= 2 && (have.starts_with(want) || want.starts_with(have));
+        const std::size_t d = edit_distance(want, have);
+        if (prefix || d <= limit) {
+            scored.emplace_back(prefix ? std::min<std::size_t>(d, 1) : d + 1, a.name);
+        }
+    }
+    std::ranges::sort(scored);
+    std::vector<std::string> out;
+    for (std::size_t i = 0; i < scored.size() && i < max; ++i) {
+        out.push_back(scored[i].second);
+    }
+    return out;
+}
+
 Expected<ArchiveHandle, std::string> Catalog::open(std::string_view name) {
     const std::string up = upper_ascii(name);
     for (auto it = cache_.begin(); it != cache_.end(); ++it) {
@@ -64,7 +120,8 @@ Expected<ArchiveHandle, std::string> Catalog::open(std::string_view name) {
     }
     const auto index = find(up);
     if (!index) {
-        return Unexpected<std::string>{std::format("archive '{}' is not in '{}'", up, dir_.string())};
+        return Unexpected<std::string>{
+            std::format("archive '{}' is not in '{}'{}", up, dir_.string(), did_you_mean(similar_names(up, 3)))};
     }
     const fs::path path = archives_[*index].path;
     auto file = formats::read_lbx_file(path);

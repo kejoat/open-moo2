@@ -40,6 +40,9 @@ public:
     [[nodiscard]] const std::vector<ArchiveInfo>& archives() const noexcept { return archives_; }
     [[nodiscard]] const std::string& error() const noexcept { return error_; }
     [[nodiscard]] std::optional<std::size_t> find(std::string_view name) const;
+    // Up to `max` archive names that look like `name` (same prefix or a small edit distance on the part before
+    // ".LBX"), best first; empty if nothing is close.
+    [[nodiscard]] std::vector<std::string> similar_names(std::string_view name, std::size_t max) const;
 
     // Reads (or takes from the cache) one archive; the message names the file and the problem. Video LBX files give
     // an OpenArchive whose file.kind is video.
@@ -64,5 +67,7 @@ private:
 };
 
 [[nodiscard]] std::string upper_ascii(std::string_view text);
+// "; did you mean A, B or C?" for a message, empty for no names.
+[[nodiscard]] std::string did_you_mean(const std::vector<std::string>& names);
 
 }  // namespace openmoo2::viewer
