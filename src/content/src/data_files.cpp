@@ -1,0 +1,74 @@
+#include "openmoo2/content/data_files.hpp"
+
+#include <format>
+#include <system_error>
+
+#include "openmoo2/content/paths.hpp"
+#include "openmoo2/core/log.hpp"
+
+namespace openmoo2::content {
+
+namespace fs = std::filesystem;
+
+DataFiles::DataFiles(fs::path dir) : dir_(std::move(dir)) {
+    std::error_code ec;
+    for (fs::directory_iterator it(dir_, ec), end; !ec && it != end; it.increment(ec)) {
+        std::error_code ec2;
+        if (!it->is_regular_file(ec2)) {
+            continue;
+        }
+        std::string name = to_upper_ascii(to_utf8(it->path().filename()));
+        if (name.size() > 4 && name.ends_with(".LBX")) {
+            paths_.emplace(std::move(name), it->path());
+        }
+    }
+    if (ec) {
+        error_ = std::format("cannot read the data folder '{}': {}", to_utf8(dir_), ec.message());
+    } else if (paths_.empty()) {
+        error_ =
+            std::format("no *.LBX files in '{}' (import your game first: openmoo2-tool import run)", to_utf8(dir_));
+    }
+    if (!error_.empty()) {
+        OPENMOO2_LOG_WARN("content", "{}", error_);
+    } else {
+        OPENMOO2_LOG_INFO("content", "data folder '{}': {} archives", to_utf8(dir_), paths_.size());
+    }
+}
+
+Expected<std::shared_ptr<const formats::LbxArchive>, std::string> DataFiles::archive(std::string_view name) {
+    const std::string up = to_upper_ascii(name);
+    if (auto it = open_.find(up); it != open_.end()) {
+        return it->second;
+    }
+    const auto path = paths_.find(up);
+    if (path == paths_.end()) {
+        return Unexpected<std::string>{
+            error_.empty() ? std::format("archive '{}' is not in the data folder '{}'", up, to_utf8(dir_)) : error_};
+    }
+    auto file = formats::read_lbx_file(path->second);
+    if (!file) {
+        return Unexpected<std::string>{file.error().message};
+    }
+    if (file->kind != formats::LbxFileKind::archive) {
+        return Unexpected<std::string>{std::format("'{}' is a video, not an archive", to_utf8(path->second))};
+    }
+    auto shared = std::make_shared<const formats::LbxArchive>(std::move(file->archive));
+    OPENMOO2_LOG_DEBUG("content", "opened {} ({} entries)", up, shared->count());
+    open_.emplace(up, shared);
+    return shared;
+}
+
+Expected<std::span<const std::uint8_t>, std::string> DataFiles::entry(std::string_view archive_name,
+                                                                      std::size_t index) {
+    auto a = archive(archive_name);
+    if (!a) {
+        return Unexpected<std::string>{a.error()};
+    }
+    if (index >= (*a)->count()) {
+        return Unexpected<std::string>{std::format("{} has {} entries, entry {} was requested",
+                                                   to_upper_ascii(archive_name), (*a)->count(), index)};
+    }
+    return std::span<const std::uint8_t>{(*a)->entries[index]};
+}
+
+}  // namespace openmoo2::content

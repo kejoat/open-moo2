@@ -20,11 +20,13 @@ GfxError err(GfxErrorCode code, std::string_view name, std::uint64_t offset, con
     return make_gfx_error(code, name, offset, detail);
 }
 
-// Draws RLE frame `index` onto pixels/mask; returns the bytes consumed. Layout: u16 (ignored), u16 first row, then
-// records (u16 count, u16 value): count 0 = go down `value` rows (back to column 0), otherwise skip `value` pixels,
-// copy `count` pixel bytes and align to an even offset.
-Expected<std::size_t, GfxError> draw_rle(Span e, const Picture& pic, std::size_t index, std::vector<std::uint8_t>& px,
-                                         std::vector<std::uint8_t>& mask, std::string_view name) {
+// Walks the records of RLE frame `index` and calls visit(run) for every pixel run; returns the bytes consumed. Layout:
+// u16 (ignored), u16 first row, then records (u16 count, u16 value): count 0 = go down `value` rows (back to column 0),
+// otherwise skip `value` pixels, copy `count` pixel bytes and align to an even offset. Every run is checked against the
+// frame end and the picture width before it is visited.
+template <typename Visit>
+Expected<std::size_t, GfxError> walk_rle(Span e, const Picture& pic, std::size_t index, std::string_view name,
+                                         Visit&& visit) {
     const std::size_t w = pic.width;
     const std::size_t h = pic.height;
     const std::size_t start = pic.frame_starts[index];
@@ -50,6 +52,7 @@ Expected<std::size_t, GfxError> draw_rle(Span e, const Picture& pic, std::size_t
             x = 0;
             continue;
         }
+        const std::size_t before_skip = x;
         x += value;
         if (p + count > end) {
             return Unexpected{err(GfxErrorCode::frame_truncated, name, p,
@@ -61,13 +64,23 @@ Expected<std::size_t, GfxError> draw_rle(Span e, const Picture& pic, std::size_t
                 err(GfxErrorCode::run_past_width, name, p,
                     std::format("frame {}: run x={} count={} passes the width {} in row {}", index, x, count, w, y))};
         }
-        const std::size_t row = y * w + x;
-        std::copy_n(e.begin() + static_cast<std::ptrdiff_t>(p), count, px.begin() + static_cast<std::ptrdiff_t>(row));
-        std::fill_n(mask.begin() + static_cast<std::ptrdiff_t>(row), count, std::uint8_t{1});
+        visit(RleRun{.row = y, .skip_from = before_skip, .column = x, .pixels = e.subspan(p, count)});
         x += count;
         p += count + (count & 1U);
     }
     return p - start;
+}
+
+// Draws RLE frame `index` onto pixels/mask (pixel bytes are copied as they are, 0 included); returns the bytes
+// consumed.
+Expected<std::size_t, GfxError> draw_rle(Span e, const Picture& pic, std::size_t index, std::vector<std::uint8_t>& px,
+                                         std::vector<std::uint8_t>& mask, std::string_view name) {
+    const std::size_t w = pic.width;
+    return walk_rle(e, pic, index, name, [&](const RleRun& run) {
+        const auto at = static_cast<std::ptrdiff_t>(run.row * w + run.column);
+        std::ranges::copy(run.pixels, px.begin() + at);
+        std::fill_n(mask.begin() + at, run.pixels.size(), std::uint8_t{1});
+    });
 }
 
 // Raw bitmap: width * height bytes, row-major; value 0 is transparent.
@@ -276,6 +289,20 @@ Expected<std::size_t, GfxError> for_each_frame(Span e, const Picture& pic,
         visit(i, f);
     }
     return std::size_t{pic.frame_count};
+}
+
+Expected<std::size_t, GfxError> for_each_rle_run(Span e, const Picture& pic, std::size_t index,
+                                                 const std::function<void(const RleRun&)>& visit,
+                                                 std::string_view name) {
+    if (auto bad = check_index(pic, index, name)) {
+        return Unexpected{*bad};
+    }
+    if (pic.coding() != FrameCoding::rle) {
+        return Unexpected{err(GfxErrorCode::unsupported_coding, name, 11,
+                              std::format("frame coding {} (flags 0x{:02X}) has no runs; only RLE pictures do",
+                                          to_string(pic.coding()), pic.flags))};
+    }
+    return walk_rle(e, pic, index, name, visit);
 }
 
 Expected<std::vector<Frame>, GfxError> decode_frames(Span e, const Picture& pic, std::string_view name) {

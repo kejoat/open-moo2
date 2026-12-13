@@ -1,32 +1,14 @@
 #pragma once
-// PNG for the viewer's comparison mode: a reader for the captures (8-bit grey, RGB, palette and RGBA, no interlacing;
-// own inflate, no third-party library) and a writer (stored deflate blocks, valid but large). Errors are values.
-#include <cstddef>
-#include <cstdint>
-#include <span>
-#include <string>
-#include <vector>
-
-#include "openmoo2/core/expected.hpp"
+// PNG for the viewer's comparison mode: the codec lives in formats (formats/png.hpp, shared with the game since #61);
+// these names keep the viewer's code and tests unchanged.
+#include "openmoo2/formats/png.hpp"
 
 namespace openmoo2::viewer {
 
-struct RgbImage {
-    std::uint32_t width = 0;
-    std::uint32_t height = 0;
-    std::vector<std::uint8_t> rgb{};  // width * height * 3, row-major
-};
-
-// Largest accepted side (a hostile header must not ask for gigabytes).
-inline constexpr std::uint32_t kMaxPngSide = 8192;
-
-[[nodiscard]] Expected<RgbImage, std::string> decode_png(std::span<const std::uint8_t> data);
-// rgb holds width * height * 3 bytes; a mismatch gives an empty result.
-[[nodiscard]] std::vector<std::uint8_t> encode_png_rgb(std::uint32_t width, std::uint32_t height,
-                                                       std::span<const std::uint8_t> rgb);
-
-// Raw zlib stream (RFC 1950/1951) to bytes; `max_size` bounds the output.
-[[nodiscard]] Expected<std::vector<std::uint8_t>, std::string> inflate_zlib(std::span<const std::uint8_t> data,
-                                                                            std::size_t max_size);
+using formats::decode_png;
+using formats::encode_png_rgb;
+using formats::inflate_zlib;
+using formats::kMaxPngSide;
+using formats::RgbImage;
 
 }  // namespace openmoo2::viewer

@@ -1,0 +1,41 @@
+#pragma once
+// Read-only access to the imported data folder for the game (#61): a flat folder of *.LBX files (ADR 0001 import
+// layout; an installed game folder works too). Names are matched case-insensitively; archives are read on first use
+// and kept, since a screen draws from the same few archives all the time. Never writes into the folder.
+#include <cstddef>
+#include <cstdint>
+#include <filesystem>
+#include <map>
+#include <memory>
+#include <span>
+#include <string>
+#include <string_view>
+
+#include "openmoo2/core/expected.hpp"
+#include "openmoo2/formats/lbx.hpp"
+
+namespace openmoo2::content {
+
+class DataFiles {
+public:
+    // Lists `dir`. A folder that cannot be read or holds no archive gives error() (and every lookup fails with it).
+    explicit DataFiles(std::filesystem::path dir);
+
+    [[nodiscard]] const std::filesystem::path& dir() const noexcept { return dir_; }
+    [[nodiscard]] const std::string& error() const noexcept { return error_; }
+    [[nodiscard]] std::size_t archive_count() const noexcept { return paths_.size(); }
+
+    // The archive "NAME.LBX" (any letter case). Videos and broken files are errors; the message names the file.
+    [[nodiscard]] Expected<std::shared_ptr<const formats::LbxArchive>, std::string> archive(std::string_view name);
+    // Bytes of one entry; valid as long as this object lives.
+    [[nodiscard]] Expected<std::span<const std::uint8_t>, std::string> entry(std::string_view archive,
+                                                                             std::size_t index);
+
+private:
+    std::filesystem::path dir_;
+    std::string error_;
+    std::map<std::string, std::filesystem::path, std::less<>> paths_;  // upper-case name -> file
+    std::map<std::string, std::shared_ptr<const formats::LbxArchive>, std::less<>> open_;
+};
+
+}  // namespace openmoo2::content

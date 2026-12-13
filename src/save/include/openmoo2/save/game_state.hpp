@@ -1,0 +1,60 @@
+#pragma once
+// From a parsed save to the simulation records (ADR 0005, 0007), plus the named fields of the galaxy block after the
+// ship table (spec: docs/re/formats/save.md, section "Galaxy block after the ship table", read statically from the
+// original's load routine and checked against real saves, #61). Only reads: SaveFile keeps every byte, so writing a
+// save back stays byte-identical.
+#include <array>
+#include <cstddef>
+#include <cstdint>
+
+#include "openmoo2/core/expected.hpp"
+#include "openmoo2/save/save.hpp"
+#include "openmoo2/sim/galaxy.hpp"
+
+namespace openmoo2::save {
+
+// File offsets of the galaxy block (inside SaveFile::tail, which starts at kTailOffset).
+inline constexpr std::size_t kCurrentPlayerOffset = 0x31BE2;     // u16
+inline constexpr std::size_t kWholeGalaxyScaleOffset = 0x31BE4;  // u16
+inline constexpr std::size_t kZoomCapOffset = 0x31BE6;           // s16
+inline constexpr std::size_t kGalaxyWidthOffset = 0x31BE9;       // u16
+inline constexpr std::size_t kGalaxyHeightOffset = 0x31BEB;      // u16
+inline constexpr std::size_t kNebulaOffset = 0x31BEF;            // 4 records of 5 bytes: u16 x, u16 y, u8 kind
+inline constexpr std::size_t kNebulaRecordSize = 5;
+inline constexpr std::size_t kNebulaCountOffset = 0x31C03;  // u8
+inline constexpr std::size_t kViewScaleOffset = 0x32892;    // u16, then s16 x, s16 y of the last map view
+inline constexpr std::size_t kGalaxyBlockEnd = 0x32898;     // a save must reach this offset
+
+struct NebulaRecord {
+    std::uint16_t x = 0;
+    std::uint16_t y = 0;
+    std::uint8_t kind = 0;
+};
+
+struct GalaxyBlock {
+    std::uint16_t current_player = 0;
+    // Galaxy map scale in tenths: on-screen pixels = galaxy units * 10 / scale. The largest scale shows the whole
+    // galaxy (10, 15, 20, 30 for 20, 36, 54, 72 stars); the zoom cap is the largest star sprite step (0..3).
+    std::uint16_t whole_galaxy_scale = 0;
+    std::int16_t zoom_cap = 0;
+    std::uint16_t galaxy_width = 0;
+    std::uint16_t galaxy_height = 0;
+    std::array<NebulaRecord, sim::kMaxNebulae> nebulae{};
+    std::uint8_t nebula_count = 0;
+    // The map view at the time of saving. Not used when a save is loaded: the original then shows the whole galaxy
+    // (scale = whole_galaxy_scale, view 0,0; verified 2026-12-13 by reloading a zoomed save).
+    std::uint16_t view_scale = 0;
+    std::int16_t view_x = 0;
+    std::int16_t view_y = 0;
+};
+
+// Fails (too_short) when the file ends before the block, (count_out_of_range) for a nebula count above 4.
+[[nodiscard]] Expected<GalaxyBlock, SaveError> read_galaxy_block(const SaveFile& save,
+                                                                 std::string_view name = "<save>");
+
+// The simulation records the read-only game needs (stars, nebulae, galaxy size, stardate, current player). Values the
+// original could not draw are errors that name the record and value: star size above 2, spectral class above 6,
+// nebula kind above 11.
+[[nodiscard]] Expected<sim::GameState, SaveError> to_game_state(const SaveFile& save, std::string_view name = "<save>");
+
+}  // namespace openmoo2::save

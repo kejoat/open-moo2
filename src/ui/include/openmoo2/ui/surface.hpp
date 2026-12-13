@@ -1,0 +1,51 @@
+#pragma once
+// The picture a screen draws into: the original's 640x480 screen memory with its 256-colour screen palette and clip
+// rectangle (docs/design/ui-screens.md). Screens always draw at the original's coordinates; how the 640x480 picture is
+// shown (Classic, Modern) is the app's job.
+#include <cstdint>
+#include <optional>
+
+#include "openmoo2/formats/palette.hpp"
+#include "openmoo2/formats/palette_entry.hpp"
+#include "openmoo2/formats/picture.hpp"
+#include "openmoo2/render/framebuffer.hpp"
+#include "openmoo2/render/geometry.hpp"
+#include "openmoo2/render/sprite.hpp"
+
+namespace openmoo2::ui {
+
+inline constexpr render::Size kScreenSize{640, 480};
+inline constexpr render::ClipRect kWholeScreen{0, 0, kScreenSize.w - 1, kScreenSize.h - 1};
+
+class Surface {
+public:
+    Surface();  // 640x480, all index 0, black palette, clipping off
+
+    [[nodiscard]] render::Framebuffer8& pixels() noexcept { return pixels_; }
+    [[nodiscard]] const render::Framebuffer8& pixels() const noexcept { return pixels_; }
+
+    // Screen palette in 6-bit VGA values, as the original's DAC.
+    [[nodiscard]] const formats::Vga6Palette& palette() const noexcept { return palette_; }
+    void set_palette(const formats::Vga6Palette& palette) noexcept { palette_ = palette; }
+    // A picture's palette part: replaces colours start .. start + count - 1 (what the original does when it draws it).
+    void apply(const formats::PalettePart& part) noexcept;
+    // 8-bit palette for presentation (round(v * 255 / 63)).
+    [[nodiscard]] formats::Palette rgb_palette() const noexcept;
+
+    // Clip rectangle for the following draws, inclusive; limited to the screen like the original's. clear_clip()
+    // switches clipping off (sprites are then only kept inside the frame buffer).
+    void set_clip(render::ClipRect clip) noexcept;
+    void clear_clip() noexcept { clip_.reset(); }
+    [[nodiscard]] const std::optional<render::ClipRect>& clip() const noexcept { return clip_; }
+
+    // Draws with the original's rules and the current clip (render/sprite.hpp).
+    void draw(const render::Sprite& sprite, render::Point at) noexcept;
+    void fill(std::uint8_t index) noexcept { pixels_.fill(index); }
+
+private:
+    render::Framebuffer8 pixels_;
+    formats::Vga6Palette palette_{};
+    std::optional<render::ClipRect> clip_;
+};
+
+}  // namespace openmoo2::ui

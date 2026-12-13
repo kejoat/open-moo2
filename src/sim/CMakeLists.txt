@@ -1,3 +1,3 @@
 # sim: Deterministic simulation (ADR 0005): records, commands, turn processing, RNG. No I/O, no clock, no SDL.
-# Empty layer for now (INTERFACE library); the layer order is checked by openmoo2_add_module.
-openmoo2_add_module(sim DEPS openmoo2::core)
+# So far: the RNG (header only), the galaxy records and the player view of the read-only galaxy map (#61).
+openmoo2_add_module(sim SOURCES src/player_view.cpp DEPS openmoo2::core)

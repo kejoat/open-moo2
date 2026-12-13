@@ -1,10 +1,10 @@
-#include "openmoo2/viewer/png.hpp"
+#include "openmoo2/formats/png.hpp"
 
 #include <algorithm>
 #include <array>
 #include <format>
 
-namespace openmoo2::viewer {
+namespace openmoo2::formats {
 namespace {
 
 using Bytes = std::vector<std::uint8_t>;
@@ -493,4 +493,4 @@ Bytes encode_png_rgb(std::uint32_t width, std::uint32_t height, std::span<const 
     return png;
 }
 
-}  // namespace openmoo2::viewer
+}  // namespace openmoo2::formats

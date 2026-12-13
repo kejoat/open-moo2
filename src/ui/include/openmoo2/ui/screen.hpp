@@ -1,0 +1,61 @@
+#pragma once
+// One game screen (galaxy map, colony screen, a popup ...): the pattern every M3+ screen follows
+// (docs/design/ui-screens.md). A screen reads the game through a player view and its own presentation state, draws
+// itself at the original's 640x480 coordinates and answers input with a Transition; it never changes the simulation
+// directly (later: player actions become simulation commands, ADR 0005).
+#include <cstdint>
+#include <memory>
+#include <string_view>
+
+#include "openmoo2/ui/input.hpp"
+#include "openmoo2/ui/surface.hpp"
+
+namespace openmoo2::ui {
+
+class Screen;
+
+// What the screen stack does after a screen handled an event. Applied after the handler has returned, so a screen is
+// never destroyed while one of its own functions runs.
+struct Transition {
+    enum class Kind : std::uint8_t {
+        stay,     // nothing changes
+        push,     // `next` opens on top (a popup or a sub-screen); the current screen stays below
+        pop,      // the current screen closes; the one below gets input again (an empty stack ends the program)
+        replace,  // the current screen closes and `next` takes its place
+        quit,     // leave the program
+    };
+    Kind kind = Kind::stay;
+    std::unique_ptr<Screen> next{};
+
+    [[nodiscard]] static Transition stay() { return {}; }
+    [[nodiscard]] static Transition push(std::unique_ptr<Screen> screen) { return {Kind::push, std::move(screen)}; }
+    [[nodiscard]] static Transition pop() { return {Kind::pop, nullptr}; }
+    [[nodiscard]] static Transition replace(std::unique_ptr<Screen> screen) {
+        return {Kind::replace, std::move(screen)};
+    }
+    [[nodiscard]] static Transition quit() { return {Kind::quit, nullptr}; }
+};
+
+class Screen {
+public:
+    Screen() = default;
+    Screen(const Screen&) = delete;
+    Screen& operator=(const Screen&) = delete;
+    Screen(Screen&&) = delete;
+    Screen& operator=(Screen&&) = delete;
+    virtual ~Screen() = default;
+
+    // For logs and crash breadcrumbs, e.g. "galaxy-map".
+    [[nodiscard]] virtual std::string_view name() const noexcept = 0;
+    // An opaque screen paints every pixel of the surface, so the screens below it are not drawn. Popups return false.
+    [[nodiscard]] virtual bool opaque() const noexcept { return true; }
+    // One input event; only the top screen gets input.
+    virtual Transition handle(const InputEvent& event) = 0;
+    // One step of the screen clock (ScreenStack::kTicksPerSecond); only the top screen ticks.
+    virtual void tick() {}
+    // Draws the screen at the original's coordinates. Must not fail: everything it needs is loaded before the screen
+    // is created (a factory returns Expected).
+    virtual void draw(Surface& surface) = 0;
+};
+
+}  // namespace openmoo2::ui

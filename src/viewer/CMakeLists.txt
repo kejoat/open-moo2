@@ -10,7 +10,6 @@ openmoo2_add_module(viewer
         src/keys.cpp
         src/mini_font.cpp
         src/model.cpp
-        src/png.cpp
         src/run.cpp
         src/views.cpp
         src/wrap.cpp

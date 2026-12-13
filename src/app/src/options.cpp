@@ -66,6 +66,12 @@ ParseResult parse_options(std::span<const std::string_view> args) {
             o.log_levels = std::string{value()};
         } else if (a == "--log-file") {
             o.log_file = std::string{value()};
+        } else if (a == "--load") {
+            o.load = std::string{value()};
+        } else if (a == "--data") {
+            o.data_dir = std::string{value()};
+        } else if (a == "--snap") {
+            o.snap = std::string{value()};
         } else {
             result.error = std::format("unknown argument '{}' (see --help)", a);
         }
@@ -78,6 +84,9 @@ ParseResult parse_options(std::span<const std::string_view> args) {
 
 std::string_view usage_text() noexcept {
     return "usage: openmoo2 [options]\n"
+           "  --load SAVE.GAM  show the galaxy map of this save (read-only; 1.31 saves)\n"
+           "  --data DIR       imported game data (default: the folder of 'openmoo2-tool import run')\n"
+           "  --snap PATH      write the 640x480 screen as PNG when the program ends\n"
            "  --classic        Classic presentation: exactly 640x480, whole-number scaling, no extras\n"
            "  --modern         Modern presentation (the default)\n"
            "  --window WxH     window size in pixels (default: largest multiple of 640x480 that fits)\n"

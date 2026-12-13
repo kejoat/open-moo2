@@ -1,0 +1,45 @@
+#pragma once
+// Input as the screens see it (docs/design/ui-screens.md): platform-independent events, mouse positions already mapped
+// to screen pixels (the 640x480 Classic screen, also in Modern presentation). The app translates the platform's events
+// (SDL keycodes, window pixels) into these; screens never see SDL or window coordinates.
+#include <cstdint>
+
+#include "openmoo2/render/geometry.hpp"
+
+namespace openmoo2::ui {
+
+enum class Key : std::uint8_t {
+    other,  // any key without a name here: no effect
+    escape,
+    enter,
+    backspace,
+    tab,
+    space,
+    left,
+    right,
+    up,
+    down,
+    page_up,
+    page_down,
+    home,
+    end,
+    function,   // F1..F12: InputEvent::number holds 1..12
+    character,  // a letter or digit: InputEvent::character holds it ('a'-'z' lower case, as labelled; '0'-'9')
+};
+
+enum class MouseButton : std::uint8_t { left, right, middle };
+
+struct InputEvent {
+    enum class Type : std::uint8_t { key_down, mouse_move, mouse_down, mouse_up };
+    Type type = Type::key_down;
+    Key key = Key::other;
+    char character = 0;       // Key::character
+    std::uint8_t number = 0;  // Key::function: 1..12
+    bool shift = false;
+    bool ctrl = false;
+    bool alt = false;
+    render::Point pos{};  // mouse events: screen pixel (outside 0..639 / 0..479 on the bars of Modern presentation)
+    MouseButton button = MouseButton::left;  // mouse_down / mouse_up
+};
+
+}  // namespace openmoo2::ui

@@ -15,10 +15,10 @@ from pathlib import Path
 
 log = logging.getLogger("layers")
 
-# Keep in sync with cmake/OpenMOO2Options.cmake.
+# Keep in sync with cmake/OpenMOO2Options.cmake. ui draws into render's canvas, so it sits above render, beside platform.
 LAYERS = {
     "core": 0, "formats": 1, "sim": 2, "content": 3, "save": 3, "mods": 3, "scripting": 3,
-    "render": 4, "ui": 4, "audio": 4, "platform": 5, "app": 6, "cli": 6, "viewer": 6,
+    "render": 4, "audio": 4, "ui": 5, "platform": 5, "app": 6, "cli": 6, "viewer": 6,
 }
 SOURCE_SUFFIXES = {".cpp", ".hpp", ".h", ".cc", ".in"}
 INCLUDE_RE = re.compile(r'#\s*include\s+"openmoo2/([a-z0-9_]+)/')

@@ -1,0 +1,32 @@
+#include "openmoo2/ui/surface.hpp"
+
+#include <algorithm>
+
+namespace openmoo2::ui {
+
+Surface::Surface() : pixels_(kScreenSize, 0) {}
+
+void Surface::apply(const formats::PalettePart& part) noexcept {
+    for (std::size_t i = 0; i < part.colours.size() && part.start + i < palette_.size(); ++i) {
+        palette_[part.start + i] = part.colours[i];
+    }
+}
+
+formats::Palette Surface::rgb_palette() const noexcept {
+    return formats::to_palette(palette_);
+}
+
+void Surface::set_clip(render::ClipRect clip) noexcept {
+    // As the original's clip setter: negative corners become 0, corners past the screen its last column / row.
+    clip.x1 = std::max(clip.x1, 0);
+    clip.y1 = std::max(clip.y1, 0);
+    clip.x2 = std::min(clip.x2, pixels_.width() - 1);
+    clip.y2 = std::min(clip.y2, pixels_.height() - 1);
+    clip_ = clip;
+}
+
+void Surface::draw(const render::Sprite& sprite, render::Point at) noexcept {
+    render::draw_sprite(pixels_, sprite, at, clip_ ? &*clip_ : nullptr);
+}
+
+}  // namespace openmoo2::ui

@@ -1,8 +1,10 @@
 # content: edition database, source discovery, identification and importer of the player's own game data (issue #30).
 # Reads only data files (*.LBX), never executables or rule tables (ADR 0001 amendment). The edition table is generated
-# by scripts/gen_edition_table.py (names, sizes and hashes only).
+# by scripts/gen_edition_table.py (names, sizes and hashes only). DataFiles (#61) is the game's read-only view of the
+# imported data folder.
 openmoo2_add_module(content
     SOURCES
+        src/data_files.cpp
         src/edition.cpp
         src/importer.cpp
         src/prepared.cpp

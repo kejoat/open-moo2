@@ -74,6 +74,16 @@ struct Frame {
     std::size_t size = 0;  // bytes between this frame's offset and the next one
 };
 
+// One run of pixels of an RLE frame as stored in the file (picture coordinates). The original's clipped blitter decides
+// per run, so drawing code that must match it pixel for pixel needs the runs, not only the decoded frame
+// (docs/re/formats/lbx-images.md "Drawing and clipping").
+struct RleRun {
+    std::size_t row = 0;
+    std::size_t skip_from = 0;               // column before the record's skip was added (the original tests this one)
+    std::size_t column = 0;                  // first column of the pixels
+    std::span<const std::uint8_t> pixels{};  // the stored bytes, 0 included
+};
+
 // Header, offset table and palette part of an entry. `name` appears in the error messages.
 [[nodiscard]] Expected<Picture, GfxError> parse_picture(std::span<const std::uint8_t> entry,
                                                         std::string_view name = "<entry>");
@@ -92,6 +102,13 @@ struct Frame {
 [[nodiscard]] Expected<std::size_t, GfxError> for_each_frame(
     std::span<const std::uint8_t> entry, const Picture& picture,
     const std::function<void(std::size_t, const Frame&)>& visit, std::string_view name = "<entry>");
+
+// Calls `visit` for every run of the stored RLE frame `index` (no composition with earlier frames), in file order, with
+// the same checks as decode_frame_alone(). Raw pictures give unsupported_coding. Returns the bytes consumed.
+[[nodiscard]] Expected<std::size_t, GfxError> for_each_rle_run(std::span<const std::uint8_t> entry,
+                                                               const Picture& picture, std::size_t index,
+                                                               const std::function<void(const RleRun&)>& visit,
+                                                               std::string_view name = "<entry>");
 
 // Every frame (memory: frame_count * width * height * 2 bytes; use for_each_frame for big animations).
 [[nodiscard]] Expected<std::vector<Frame>, GfxError> decode_frames(std::span<const std::uint8_t> entry,

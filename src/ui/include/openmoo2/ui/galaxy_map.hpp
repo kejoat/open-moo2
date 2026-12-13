@@ -1,0 +1,90 @@
+#pragma once
+// The galaxy map, read-only (issue #61, milestone M3), Classic presentation: the original's static layers drawn in the
+// original's order and with its clipping (docs/re/galaxy-map.md, verified pixel for pixel against DOSBox captures
+// 2026-12-13): starfield, frame, nebulae, black holes, stars. Not drawn yet: star names, fleets, wormhole lines, the
+// texts and buttons of the panels, the mouse cursor, star twinkling and the black-hole animation.
+#include <array>
+#include <cstddef>
+#include <cstdint>
+#include <memory>
+#include <optional>
+#include <string>
+#include <string_view>
+
+#include "openmoo2/core/expected.hpp"
+#include "openmoo2/formats/palette_entry.hpp"
+#include "openmoo2/formats/picture.hpp"
+#include "openmoo2/render/sprite.hpp"
+#include "openmoo2/sim/player_view.hpp"
+#include "openmoo2/ui/assets.hpp"
+#include "openmoo2/ui/screen.hpp"
+
+namespace openmoo2::ui {
+
+// Layout of the Classic galaxy map (640x480).
+inline constexpr render::ClipRect kMapArea{22, 22, 527, 421};  // the map window inside the frame, inclusive
+inline constexpr std::int32_t kMapOrigin = 21;                 // screen x and y of the view's top-left galaxy corner
+inline constexpr std::size_t kSpriteSteps = 4;                 // star sprite / nebula picture sizes (zoom steps)
+inline constexpr std::size_t kStarfieldLayers = 3;
+
+// Which part of the galaxy the map shows and how large (presentation state, not simulation).
+struct MapViewport {
+    std::uint16_t scale = 10;  // tenths: screen pixels = galaxy units * 10 / scale (10, 15, 20 or 30)
+    std::int16_t x = 0;        // galaxy coordinates of the view's top-left corner
+    std::int16_t y = 0;
+    std::int16_t zoom_cap = 0;  // galaxy size step 0..3 (from the save); limits the sprite step
+
+    // What the original shows after loading a save: the whole galaxy (verified 2026-12-13).
+    [[nodiscard]] static MapViewport whole_galaxy(std::uint16_t max_scale, std::int16_t zoom_cap) noexcept;
+    // Size step of star sprites and nebula pictures, 0 (largest) .. 3: the scale's step (10, 15, 20, other -> 0..3),
+    // at most the zoom cap.
+    [[nodiscard]] std::size_t sprite_step() const noexcept;
+    // Screen pixel of a galaxy coordinate: (g - view) * 10 / scale + 21 per axis, with the original's 16-bit wrap and
+    // truncation toward zero.
+    [[nodiscard]] render::Point to_screen(std::int32_t gx, std::int32_t gy) const noexcept;
+};
+
+// Everything the galaxy map draws, loaded once (Assets). Picture numbers: docs/re/galaxy-map.md.
+struct GalaxyMapArt {
+    formats::Vga6Palette base_palette{};                  // FONTS.LBX palette 0
+    std::optional<formats::PalettePart> frame_palette{};  // palette part of the frame picture
+    std::shared_ptr<const render::Sprite> frame{};        // BUFFER0.LBX 0
+    std::array<std::shared_ptr<const render::Sprite>, kStarfieldLayers> starfield{};  // STARBG.LBX 0..2
+    // STARBG.LBX 6 + 4 * kind + step; only the kinds of the view are loaded (others stay empty).
+    std::array<std::array<std::shared_ptr<const render::Sprite>, kSpriteSteps>, sim::kNebulaKinds> nebulae{};
+    // BUFFER0.LBX 148 + 6 * class + size + step (classes 0..5; size + step = 0..5 picks one of six sizes).
+    std::array<std::array<std::shared_ptr<const render::Sprite>, 6>, 6> stars{};
+    std::array<std::shared_ptr<const render::Sprite>, kSpriteSteps> black_holes{};  // BUFFER0.LBX 184 + step, frame 0
+};
+
+// Loads the art for `view`. Errors name the archive, the entry and the problem.
+[[nodiscard]] Expected<std::shared_ptr<const GalaxyMapArt>, std::string> load_galaxy_map_art(
+    Assets& assets, const sim::GalaxyView& view);
+
+// Parallax offsets of the three starfield layers (screen pixels, 0..639 / 0..479); all 0 after a load.
+using Parallax = std::array<render::Point, kStarfieldLayers>;
+
+// Draws the static layers into the surface (sets the screen palette too). Separate from the screen class so tests and
+// the comparison with captures can call it directly.
+void draw_galaxy_map(Surface& surface, const GalaxyMapArt& art, const sim::GalaxyView& view,
+                     const MapViewport& viewport, const Parallax& parallax = {});
+
+class GalaxyMapScreen final : public Screen {
+public:
+    GalaxyMapScreen(sim::GalaxyView view, MapViewport viewport, std::shared_ptr<const GalaxyMapArt> art);
+
+    [[nodiscard]] std::string_view name() const noexcept override { return "galaxy-map"; }
+    // Escape closes the map (and so ends the read-only game); a left click logs the galaxy point under the mouse.
+    Transition handle(const InputEvent& event) override;
+    void draw(Surface& surface) override;
+
+    [[nodiscard]] const MapViewport& viewport() const noexcept { return viewport_; }
+
+private:
+    sim::GalaxyView view_;
+    MapViewport viewport_;
+    Parallax parallax_{};
+    std::shared_ptr<const GalaxyMapArt> art_;
+};
+
+}  // namespace openmoo2::ui

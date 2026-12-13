@@ -1,5 +1,8 @@
 #pragma once
-// Own widget toolkit drawing into the indexed canvas (no SDL).
-// Empty layer of the skeleton (ADR 0005); it gets its first types with its work package.
-
-namespace openmoo2::ui {}
+// The screens and their framework (docs/design/ui-screens.md). No SDL: input arrives as ui::InputEvent.
+#include "openmoo2/ui/assets.hpp"
+#include "openmoo2/ui/galaxy_map.hpp"
+#include "openmoo2/ui/input.hpp"
+#include "openmoo2/ui/screen.hpp"
+#include "openmoo2/ui/screen_stack.hpp"
+#include "openmoo2/ui/surface.hpp"

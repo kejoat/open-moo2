@@ -1,3 +1,11 @@
-# ui: Own widget toolkit drawing into the indexed canvas (no SDL).
-# Empty layer for now (INTERFACE library); the layer order is checked by openmoo2_add_module.
-openmoo2_add_module(ui DEPS openmoo2::core)
+# ui: the screens and their framework (docs/design/ui-screens.md): input events, the 640x480 surface with the screen
+# palette and the original's clip rules, the screen stack, the picture cache, and the screens themselves (so far the
+# read-only galaxy map, #61). No SDL: the app translates platform events. One layer above render (it draws into
+# render's canvas), beside platform.
+openmoo2_add_module(ui
+    SOURCES
+        src/assets.cpp
+        src/galaxy_map.cpp
+        src/screen_stack.cpp
+        src/surface.cpp
+    DEPS openmoo2::core openmoo2::formats openmoo2::sim openmoo2::content openmoo2::render)

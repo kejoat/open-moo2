@@ -58,7 +58,9 @@ function(openmoo2_configure_target target)
 endfunction()
 
 # Layer order of ADR 0005: a module may link only modules of a strictly lower layer. `platform` is the only module
-# that links SDL3 (checked by scripts/ci/check_layers.py). Keep this table in sync with that script.
+# that links SDL3 (checked by scripts/ci/check_layers.py). `ui` draws into render's canvas, so it sits one step above
+# render, beside platform (neither uses the other; #61, docs/design/ui-screens.md). Keep this table in sync with that
+# script.
 set(OPENMOO2_LAYER_core 0)
 set(OPENMOO2_LAYER_formats 1)
 set(OPENMOO2_LAYER_sim 2)
@@ -67,7 +69,7 @@ set(OPENMOO2_LAYER_save 3)
 set(OPENMOO2_LAYER_mods 3)
 set(OPENMOO2_LAYER_scripting 3)
 set(OPENMOO2_LAYER_render 4)
-set(OPENMOO2_LAYER_ui 4)
+set(OPENMOO2_LAYER_ui 5)
 set(OPENMOO2_LAYER_audio 4)
 set(OPENMOO2_LAYER_platform 5)
 set(OPENMOO2_LAYER_app 6)

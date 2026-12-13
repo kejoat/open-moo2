@@ -98,15 +98,36 @@ std::vector<Event> Window::poll_events() {
         switch (e.type) {
             case SDL_EVENT_QUIT:
             case SDL_EVENT_WINDOW_CLOSE_REQUESTED:
-                events.push_back({EventType::quit, 0});
+                events.push_back({.type = EventType::quit});
                 break;
             case SDL_EVENT_KEY_DOWN:
                 if (!e.key.repeat || impl_->key_repeat) {
-                    events.push_back({EventType::key_down, e.key.key});
+                    std::uint8_t mods = 0;
+                    mods |= (e.key.mod & SDL_KMOD_SHIFT) != 0 ? kModShift : 0;
+                    mods |= (e.key.mod & SDL_KMOD_CTRL) != 0 ? kModCtrl : 0;
+                    mods |= (e.key.mod & SDL_KMOD_ALT) != 0 ? kModAlt : 0;
+                    events.push_back({.type = EventType::key_down, .key = e.key.key, .modifiers = mods});
                 }
                 break;
+            case SDL_EVENT_MOUSE_MOTION:
+            case SDL_EVENT_MOUSE_BUTTON_DOWN:
+            case SDL_EVENT_MOUSE_BUTTON_UP: {
+                // Window points -> render output pixels (high-DPI aware; no logical presentation is set).
+                SDL_ConvertEventToRenderCoordinates(impl_->renderer.get(), &e);
+                Event out;
+                if (e.type == SDL_EVENT_MOUSE_MOTION) {
+                    out.type = EventType::mouse_move;
+                    out.pos = {static_cast<std::int32_t>(e.motion.x), static_cast<std::int32_t>(e.motion.y)};
+                } else {
+                    out.type = e.type == SDL_EVENT_MOUSE_BUTTON_DOWN ? EventType::mouse_down : EventType::mouse_up;
+                    out.pos = {static_cast<std::int32_t>(e.button.x), static_cast<std::int32_t>(e.button.y)};
+                    out.button = e.button.button;
+                }
+                events.push_back(out);
+                break;
+            }
             case SDL_EVENT_WINDOW_PIXEL_SIZE_CHANGED:
-                events.push_back({EventType::resized, 0});
+                events.push_back({.type = EventType::resized});
                 break;
             default:
                 break;

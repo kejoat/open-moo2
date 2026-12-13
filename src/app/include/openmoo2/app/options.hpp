@@ -22,6 +22,9 @@ struct Options {
     bool vsync = true;
     std::string log_levels{};  // e.g. "info,platform=debug"
     std::string log_file{};    // empty = none
+    std::string load{};        // save to show (SAVEn.GAM); empty = the test picture (no main menu yet)
+    std::string data_dir{};    // imported data; empty = the importer's default folder
+    std::string snap{};        // write the 640x480 screen as PNG here when the program ends; empty = no
     bool show_help = false;
     bool show_version = false;
 };

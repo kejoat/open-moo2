@@ -27,16 +27,38 @@ struct WindowOptions {
 };
 // NOLINTEND(readability-redundant-member-init)
 
-enum class EventType : std::uint8_t { quit, key_down, resized };
+enum class EventType : std::uint8_t { quit, key_down, resized, mouse_move, mouse_down, mouse_up };
+
+// Modifier bits of Event::modifiers (either side of the keyboard).
+inline constexpr std::uint8_t kModShift = 1;
+inline constexpr std::uint8_t kModCtrl = 2;
+inline constexpr std::uint8_t kModAlt = 4;
 
 struct Event {
     EventType type = EventType::quit;
-    std::uint32_t key = 0;  // key_down: SDL keycode (keys:: constants)
+    std::uint32_t key = 0;       // key_down: SDL keycode (keys:: constants; letters and digits are their ASCII code)
+    std::uint8_t modifiers = 0;  // key_down: kMod* bits
+    render::Point pos{};         // mouse events: position in window pixels (the same units as output_size())
+    std::uint8_t button = 0;     // mouse_down / mouse_up: 1 left, 2 middle, 3 right
 };
 
 namespace keys {
+inline constexpr std::uint32_t backspace = 0x08;
+inline constexpr std::uint32_t tab = 0x09;
+inline constexpr std::uint32_t enter = 0x0D;
 inline constexpr std::uint32_t escape = 0x1B;
+inline constexpr std::uint32_t space = 0x20;
+inline constexpr std::uint32_t f1 = 0x4000003A;  // F1..F12 are consecutive
 inline constexpr std::uint32_t f11 = 0x40000044;
+inline constexpr std::uint32_t f12 = 0x40000045;
+inline constexpr std::uint32_t home = 0x4000004A;
+inline constexpr std::uint32_t page_up = 0x4000004B;
+inline constexpr std::uint32_t end = 0x4000004D;
+inline constexpr std::uint32_t page_down = 0x4000004E;
+inline constexpr std::uint32_t right = 0x4000004F;
+inline constexpr std::uint32_t left = 0x40000050;
+inline constexpr std::uint32_t down = 0x40000051;
+inline constexpr std::uint32_t up = 0x40000052;
 }  // namespace keys
 
 class Window {
@@ -49,7 +71,7 @@ public:
     Window& operator=(Window&&) = delete;
     ~Window();
 
-    // All events queued since the last call (quit, Escape/F11 key presses, resizes).
+    // All events queued since the last call: quit, key presses, resizes, mouse motion and buttons (window pixels).
     [[nodiscard]] std::vector<Event> poll_events();
 
     // Size of the window's drawing area in pixels (high-DPI aware).
