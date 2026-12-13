@@ -128,6 +128,19 @@ Details: [`docs/re/setup.md`](../docs/re/setup.md). *Verified 2026-12-13 (headle
   Comparison table: [`docs/re/setup.md`](../docs/re/setup.md).
 - Open: the configs' cycle values are chosen, not measured.
 
-## Launch chain, rules, memory map, code addresses
+## Code (Ghidra)
+
+Setup and details: [`docs/re/ghidra.md`](../docs/re/ghidra.md); names: [`docs/re/labels.csv`](../docs/re/labels.csv).
+*Static analysis of the 1.31 `ORION2.EXE`, 2026-12-13 (hypotheses until checked in the running game):*
+
+- LE header at file offset 168676 (0x292E4); LE data pages from file offset 0x95654 (code address A is at file
+  offset `0x95654 + A - 0x10000`). Object 1 = code 0x10000-0x168694, object 2 = data 0x170000-0x1CDCCF, entry
+  0x10FF18; 51,363 fixup records, no imports.
+- Compiler: Watcom C/C++32 (run-time banner in the entry code, register calling convention EAX/EDX/EBX/ECX, ~550
+  functions call the stack check). Ghidra: 5,402 functions, 91 % of the code covered after our fixup repair.
+- Startup chain `crt_entry` -> `crt_start` -> `crt_cmain` -> `main` (0x10018). LBX loader `lbx_load` 0x126CEB
+  (checks the 0xFEAD magic) with wrappers for three modes (mode 2: 460 call sites); 155 string constants name LBX files.
+
+## Launch chain, rules, memory map
 
 Empty until the next RE sessions. Generic method: skill `dos-game-re`.
