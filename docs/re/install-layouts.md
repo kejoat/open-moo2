@@ -8,6 +8,10 @@ stores define them, not as found on any particular machine.
 
 - **The game files are identical:** `Orion2.exe` (1.40b23), `ORION95.EXE` (official 1.31 Win95 build), all 373
   `.LBX` files and every other game file (415 files in total) are bit-identical between the two versions.
+- **GOG's version choice "1.31" is not an unpatched 1.31** (checked 2026-12-13): GOG Galaxy offers "1.40b" and "1.31";
+  the "1.31" build has the same game files, including the community 1.40b23 `Orion2.exe`, and differs only in its
+  older wrapper (DOSBox 0.74 and the same configs and shortcuts as the Steam version). The German GOG version is
+  different: it carries the official German 1.31 EXE (the community patch exists only for English).
 - Both run the DOS game in a bundled DOSBox and differ only in that wrapper:
 
 | | GOG | Steam |
