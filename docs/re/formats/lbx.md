@@ -74,20 +74,25 @@ Entry forms recognised:
 - **Image** (verified, [`lbx-images.md`](lbx-images.md)): u16 width, u16 height, u16 current frame (0), u16 frame
   count `f`, u8 loop frame, u8 key-frame interval, u8 0, u8 flags (coding, complete frames, translucent, palette part), then u32
   offsets `[f+1]` from the entry start, the last one = entry size. `f` = 1 is "image", `f` > 1 "image-anim".
-- **Text/record table** (hypothesis, strong): u16 `count`, u16 `record size`, then exactly `count * size` bytes
-  (`4 + count*size == entry size`). "text-table" if >= 90 % of the payload is printable ASCII/NUL, else "record-table"
-  (binary records, e.g. `HERODATA`, `NDATA`, `FIREPTS`, parts of `PLAYSPEC`/`RACESTUF`/`FILEDATA`).
-- **WAV**: ordinary RIFF/WAVE header (verified by header). 68 in `SOUND`, 8 in `STREAM`, 20 in `STREAMHD` (1.9 to 5.5 MB
-  entries; `STREAM.LBX` is 29 MB).
-- **ELEBLST2**: entry 0 of `SOUND.LBX` starts with the ASCII tag `ELEBLST2`; meaning unknown (hypothesis: index of the
-  sound entries).
+- **Text/record table** (verified since #51, [`lbx-text.md`](lbx-text.md)): u16 `count`, u16 `record size`, then exactly
+  `count * size` bytes (`4 + count*size == entry size`). "text-table" if >= 90 % of the payload is printable ASCII/NUL,
+  else "record-table" (binary records, e.g. `HERODATA`, `NDATA`, `FIREPTS`, parts of `PLAYSPEC`/`RACESTUF`/`FILEDATA`).
+  The type guess of `lbx.py` also hits raw bitmaps (`u16 w, u16 h, w*h` bytes) of the picture archives; `lbxtext.py`
+  classifies by archive name and gives the real layouts (packed string blocks, message entries, diplomacy entries, named
+  records).
+- **WAV** (verified, [`lbx-sound.md`](lbx-sound.md)): ordinary RIFF/WAVE, 8 bit PCM, all 96 open in an independent decoder.
+  68 sound effects in `SOUND` (indexed by entry number), 8 music tracks in `STREAM` and 20 in `STREAMHD` (1.9 to 5.5 MB
+  entries; `STREAM.LBX` is 29 MB): the music is streamed WAV, track < 101 = `STREAM`, else `STREAMHD` entry track - 100.
+- **ELEBLST2**: not a tag: entry 0 of `SOUND.LBX` is a list of 20-byte sound names; `ELEBLST2` is the first name (name
+  `i` belongs to WAV entry `i + 1`).
 - **text** (free text without table header): a few small entries (22-byte line in entry 0 of `STREAM`/`STREAMHD`,
   parts of `CUSTMSTR`, `RACESTUF`, `PLAYSPEC`, `TECHNAME`).
 - **palette** (label of `lbx list` in both tools since #49, formerly "font-glyphs?"): the entries of exactly 12544 bytes in the font
   files (13 per font file, 4 in `IFONTS`) are **palettes** (256 x 4 colour bytes + 20 mouse cursors,
   [`lbx-palettes.md`](lbx-palettes.md)); entry 0 of each font file (47-50 KB, "other") holds the six fonts
   ([`lbx-fonts.md`](lbx-fonts.md)). Verified 2026-12-13.
-- No XMIDI/MIDI/VOC entries and no 768-byte palette entries in any LBX (music is in separate `.MDI` files, not LBX).
+- No XMIDI/MIDI/VOC entries and no 768-byte palette entries in any LBX. The `.MDI` files next to the EXE are Miles
+  sound-card drivers, not music (the music is the streamed WAV above).
 
 Per file (reference set; entry counts in brackets):
 
@@ -110,9 +115,11 @@ type=count).
 
 - Meaning of the u16 at archive offset 6. (Image header, palettes, pixel coding and fonts: answered by #45, see the
   three graphics pages.)
-- Structure of text-table records (string packing, per-record header) and of the record tables.
-- The `ELEBLST2` entry, how the game sequences the `TANM`/`SR_*` animations, what the 38 empty slots stand for.
-- How the EXE maps names to files and entries (static IDs or loader tables); whether the loader reads the padding.
+- Field meanings of the numeric record tables (`lbx-text.md`, open points); text layouts, control codes and sound are
+  answered by #51.
+- How the game sequences the `TANM`/`SR_*` animations, what the 38 empty slots stand for.
+- How the EXE maps names to files and entries: answered for text and sound (#51): constant archive names and entry numbers in the
+  code, string tables by number; whether the loader reads the padding.
 - Do the 54 files that differ between 1.30 and 1.31, and other editions, keep these conventions? (Only 1.31 and
   digital-a were analysed.)
 
@@ -123,7 +130,8 @@ type=count).
 - The 11 (reference) / 10 (digital-a) "video LBX" are Smacker `SMK2` files, not archives; no other foreign format.
 - Entry types (hypothesis): ~6.5k image entries with a self-describing header (w, h, 0, frames, ?, flags, frame offset
   table), ~4.3k text/record tables (u16 count, u16 record size, payload), 96 WAV, fonts as 12544-byte blocks.
-- Tool: `original/tools/lbx.py` (`list`, `survey`, `roundtrip`, `extract`), tests in `original/tools/tests/`.
+- Tool: `original/tools/lbx.py` (`list`, `survey`, `roundtrip`, `extract`), tests in `original/tools/tests/`; text and sound:
+  `original/tools/lbxtext.py` ([`lbx-text.md`](lbx-text.md), [`lbx-sound.md`](lbx-sound.md)).
 - Generic technique for `dos-game-re`: prove a container parser by rewriting it with recomputed offsets and
   byte-comparing over the whole data set; hidden header padding must be stored.
 
