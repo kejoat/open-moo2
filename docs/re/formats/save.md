@@ -27,7 +27,7 @@ comparison harness ([`original/tools/turncmp`](../../../original/tools/turncmp/R
 | Colony table | 0x25D | 0x169 | 250 (see below) | 0x162E7 | absent colony slots start with six 0xFF bytes |
 | Planet table | 0x162E9 | 0x11 | 360 | 0x17AD1 | 360 = 5 orbit slots x 72 stars |
 | Star table | 0x17AD3 | 0x71 | 72 | 0x19A9B | a star exists if its first byte (name) is non-zero |
-| Unknown | 0x19A9B | | | 0x1AA0C | 3953 bytes, not described |
+| Leader table | 0x19A9B | 59 | 67 | 0x1AA0C | *named 2026-12-13 (#44):* 67 x 59 = 3953 bytes, see part 2 |
 | Player count | 0x1AA0C | u16 | | 0x1AA0E | *corrected 2026-12-13 (#44):* the claim says 1 byte and a table at 0x1AA0F; a u16 count precedes every table |
 | Player table | 0x1AA0E | 0xEA9 | up to 8 | 0x21F56 | the claimed start 0x1AA0F is **refuted by one byte** (memory comparison, #26) |
 | Ship count | 0x21F56 | u16 | | 0x21F58 | not in the claim |
@@ -179,9 +179,9 @@ Not stored: the farmer/worker/scientist counts as numbers (they follow from `pop
 | +0xB2 | u16 | `bc_net` = bc_gross - upkeep (the "+12 BC" readout; +13 after one pop moved to industry) | verified (width of the field is a guess) |
 | +0xB4 | u16 | `bc_upkeep` (3) | hypothesis |
 | +0x1EB | u32 | `research_accumulated`: research points collected for the current target; 0 at 3500.1, 9 after one turn at 9 RP, 18 after the next, 18 after one turn with 4 scientists, 14 in a starving turn | verified for the first turns (a 6-turn run showed 36, i.e. less than 6 x 9: unexplained, perhaps the target changed) |
-| +0x321 | 2 bytes | `research_target` (hypothesis: tech id + a second code): `04 0d` at the start, `1f 46` after choosing a physics tech, `12 3d` after a biology tech; choosing the already selected target changes nothing; `00 00` before the first choice | verified that it follows the choice; meaning of the two bytes open |
+| +0x321 | 2 bytes | `research_target`: first byte = tech id (see part 2), second byte unknown: `04 0d` at the start, `1f 46` after choosing a physics tech, `12 3d` after a biology tech; choosing the already selected target changes nothing; `00 00` before the first choice | first byte verified (#44), second open |
 | +0x7EC | u8 | `food_deficit_turns`: 0 -> 1 after a turn with food net below zero (human, two experiments), AI 1 -> 2 while its food net was -1 | verified for the first deficit turn, hypothesis as a counter |
-| +0x515 .. +0x580 | ~0x6C | scratch of the production dialog: the text of a design name and a design-like block change whenever the production screen is opened, with no effect on the game | verified (no game effect), ignore it in diffs |
+| +0x515 .. +0x580 | ~0x6C | the sixth ship design slot (colony ship) and the bytes after it, rebuilt whenever the production screen is opened (no game effect, see part 2) | verified (no game effect), ignore it in diffs |
 
 **Ship table (the former "tail from 0x22B70" hypothesis, now verified)**: **500 slots of 0x81 bytes from 0x21F58 to
 0x31B4C** (u16 count at 0x21F56); they are **ships (also queued ones), not designs**. Evidence: every empire starts with three records (two
@@ -213,10 +213,122 @@ food-shortage amount of 2, then 4: `58 04 02` / `58 04 04`, hypothesis: turn mes
 - The 0x81-stride records are **ships** (above), not designs. The ship **designs** are somewhere else (the player
   element holds a design-like block near +0x326, a design name follows two flag bytes there); not named yet.
 
+## Named 2026-12-13, part 2: designs, BUY, tax, leaders, queue items, tables (issue #44)
+
+Conditions: as above, but a **new game with Tactical Combat ON** (needed for the DESIGN button, see
+[`rule-tables.md`](rule-tables.md) 2.1e), galaxy seed fixed by writing 0x00C0FFEE to data 0x18B27C before the new game
+(`rng.md`), human race 'Humans', 5 players, medium galaxy; start saves are local only. Experiments: one action from the
+same start save with the RNG state pinned to 0x12345678, save right after (before) and one turn later (after), diffed
+against an untouched run; the base run and a design run reproduce each other byte for byte after a turn (a design
+change does not touch the turn). Names are ours (savecmp.py).
+
+**Ship designs (player element +0x326, 6 slots of 99 bytes = to +0x578)** *verified* (saves of the experiments plus
+live memory reads of the player record, which sits at a flat heap address; the DESIGN screen edits one slot in place
+and writes it when BUILD is pressed, CANCEL discards):
+
+| Offset in the 99-byte record | Size | Name | Status |
+|---|---|---|---|
+| +0x00 | 16 | `name` (NUL-terminated; a new hull class proposes a new generated name) | verified |
+| +0x10 | u8 | `hull` 0 frigate, 1 destroyer, 2 cruiser (3 battleship, 4 titan, 5 doom star by the class buttons) | verified 0..2 |
+| +0x11 | u8 | unknown (0 in all designs) | |
+| +0x12 | u8 | `range_level` (hypothesis: fuel / range tech level; 0 at the start, 5 after setting all fuel techs researched) | hypothesis |
+| +0x13 | u8 | `drive`: index in the engine list (1 = first drive, 6 with all engine techs) | verified |
+| +0x14 | u8 | `shield`: ordinal + 2 (2 = no shield, 7 = best of 5) | verified for 2 and 7 |
+| +0x15 | u8 | `computer` (0 none, 1 first, 5 best) | verified |
+| +0x16 | u8 | `armor` (1 first, 6 best of the list) | verified |
+| +0x17..+0x1B | 5 | `specials` bit field (+0x18 = 0x08 on every design that shows the fuel-range special, 0 on the others) | hypothesis |
+| +0x1C + 8j (j = 0..7) | 8 each | **weapon slot j**: u16 `id` (index in the weapon table: 3 beam, 0x0E nuclear missile in this build), u8 `count`, u8 `count2` (equal to count), u8 `arc` (bit flags 1 forward, 2 forward-extended, 4 back-extended, 8 back, 0x10 360 degrees), u8 `mods` (bit 0x02 heavy mount, 0x04 point defense; others not tried), u8 unknown, u8 `ammo` (missiles: 15 shown as "(15)") | verified (arc 1/2/8/0x10, mods 2/4, count 1 and 2, id 3 and 0x0E) |
+| +0x5C | u16 | unknown; follows the hull and weapons (frigate+laser 4, destroyer+missile 8, cruiser 16) | hypothesis: rating |
+| +0x5E | u16 | `cost` in BC (35 for the frigate with one beam, 100 for the destroyer, 130 / 385 / 330 with missiles / best components, equals the DESIGN screen) | verified |
+| +0x60 | u8 | `combat_speed` (14 destroyer, 10 after adding a missile, 13 frigate with a lighter beam: the value on the screen) | verified |
+| +0x61 | u16 | `built_x10`: stardate x 10 when the design was saved (35001 at 3500.1; the preset designs say 35000) | verified |
+
+The six start designs (five named classes and the colony ship) fill the slots in the order of the production list; the
+colony ship's slot is the sixth. The ship record's own copy (ship table, +0x00..+0x62) is the same 99-byte layout
+(#41); the rest of a ship record is the owner, mode and position. The "scratch of the production dialog" noted earlier
+at player +0x515..0x580 is the sixth design slot (0x515 = 0x326 + 5 x 99) and the bytes after it: they change when the
+production screen is opened because the sixth design is rebuilt then (hypothesis, no game effect).
+
+**Colony production queue, BUY, tax**
+- **Ship items in the queue** (`queue[s]`): the i16 is `-100 - ship_slot`, where `ship_slot` is the ship table slot of
+  the ship under construction (a queued ship takes a free slot at once, mode 6). Three queued warship designs and a
+  colony ship in slots 20..23 wrote 0xFF88, 0xFF87, 0xFF86, 0xFF85; an AI transport in slot 28 is 0xFF80 (= -128). The
+  old "0xFF80 + n" is n = 28 - slot of this galaxy, i.e. not a design number. *Verified* (4 human + 1 AI item).
+  Non-ship items: a value >= 0 is a building/product id (0x0B = the colony-founding building in this build), 0xFFFE Trade Goods, 0xFFFD
+  Housing, 0xFFF9 (= -7) the spy item (hypothesis: -1..-9 are fixed products).
+- **BUY** (colony screen button): asks for confirmation with the BC cost and the production bought (a 200-production
+  building for 800 BC from zero progress, i.e. 4 BC per point; a colony ship at 500 production was refused at 62 BC
+  with the missing amount shown, so about 4 BC per point there too); Housing and Trade Goods cannot be bought. The save changes in exactly two places:
+  player `treasury_bc` 3000 -> 2200 and colony `bought_production` (u16 at +0x12C) 0 -> 200 (the part of the item
+  that was bought; it is reset when the turn ends and the item completes). *Verified.* That completed building asks for
+  the target planet before the turn can be saved.
+- **Production progress** `production_progress` (colony u16 at +0x125): 0 -> 6 after a turn with 6 industry on the
+  first item, 5 with a 20% tax (the tax pays the difference). *Verified.*
+- **Tax rate** (galaxy map: click the treasury box, dialog 0/10/20/30/40/50%): player `tax_percent` (u8 at +0x31, value
+  in percent: 20 -> 0x14), and the effect on that same turn: industry_total 6 -> 5, bc_gross 12 -> 13, net income 9 -> 10, the
+  human colony's `tax_bc` (u8 at +0x127) 0 -> 1 (20% of 6 industry = 1.2 -> 1 BC, rounded down, hypothesis); the colony's
+  industry and gross BC move by the same amounts. After the turn the treasury was 3010 instead of 3009. *Verified.*
+
+**Leaders**: the former "unknown block after the stars" (0x19A9B..0x1AA0C, 3953 bytes) is **67 records of 59 bytes**
+(3953 = 67 x 59 exactly; the record id equals its index): the leader pool of the whole game. *Verified* by structure
+(names, titles and ids of all 67 decode, the last two are the strongest) and by the changes over 16 turns plus one hire.
+
+| Offset | Size | Name | Status |
+|---|---|---|---|
+| +0 | 15 | `name` | verified |
+| +15 | 20 | `title` (the type of leader / officer as text) | verified |
+| +35 | u8 | `kind`: 0 ship officer, 1 colony leader (title and kind agree on 6 records seen) | hypothesis |
+| +36 | u16 | `experience`: preset 0 for ordinary leaders, 300 / 1000 / 60 for rare ones; **+1 per turn while employed** (five AI leaders, hired from turn 10 on, and the human's hired leader) | verified |
+| +38 | u16, +42 six bytes | `skills_a`, `skills_b`: skill bit fields (different bits for different titles); not decoded | hypothesis |
+| +49 | u8 | `index` (equals the record number) | verified |
+| +50 | u8 | `class_code` (3, 3, 3, 4, 4, 5 ... 0x14, 0x25 by record; unknown, perhaps the portrait) | unknown |
+| +53 | u16 | `assigned`: 0xFFFF free; AI leaders show values 0, 1, 10 after being sent (colony or star id, not resolved) | hypothesis |
+| +55 | u8 | counter that moves every turn after hire (up for some, down for others) | unknown |
+| +57 / +58 | u8 / u8 | `unk57`, **`employer`**: 0xFF free, else the empire number: the human's hire set both to 0, AI hires wrote 2, 4, 1, 3 in +58 | verified for +58 (human 0) |
+
+Hiring (headless, stardate 3501.7 after 17 turns: a leader offer popped up with a hire price of 100 BC and a leader
+upkeep of 0 BC a turn): the offered record changed only in +57/+58 (0xFF -> 0); the player's treasury fell by 100 BC, the
+gross BC rose by +10 (the leader's wealth bonus shown on the offer: `bc_gross` 16 -> 26) and the empire's history
+arrays (below) got their turn entry. The offer appeared at the turn change; nothing in the record marks "available"
+(hypothesis: the offer is a transient list). A leader without a colony goes to the officer pool; DISMISS/POOL buttons
+exist on the leaders screen but were greyed out at the start of a game (no leaders yet).
+
+**Research target** (player +0x321, 2 bytes): the **first byte is the tech id** of the current target, equal to the
+alphabetical order of the tech name list (five choices checked: ids 4, 10, 0x12, 0x1F and 0x38). The second byte changed with every choice (0x0D, 0xA3, 0x3D, 0x46, 0x2E) without matching
+the tech's cost or category: **unknown** (hypothesis: a roll or cached value). The byte at player +0x30 is 1 while a
+new research choice is pending (the choice dialog is open after a completed tech) and 0 after the choice
+(`research_pending`, verified once at the first completion at 3502.2).
+
+**History arrays in the player record**: four u8 arrays of 350 entries at player +0x8DF + 0x15E k (k = 0..3), indexed
+by turn number; one new entry per turn (15 entries over 15 turns in all empires); values after turn 16 for the human
+60, 165, 9, 220. These are the data of the History Graph screen (hypothesis, which array is which graph not checked).
+The u16 at +0xE6A is the stardate x 10 of the last leader hire (0x88C8 = 35016, verified once).
+
+**Tail after the ship table** (0x31B4C..0x32C80, 4404 bytes):
+- `u16` at **0x31C06 = turn number** (1 at 3500.1, +1 each turn up to 16): *verified*.
+- 0x31B4C holds a `u16` 0 and then the per-empire view/state records (about 0x20-0x38 bytes each; 480 / 640 and 22 / 22
+  in the first one, -1000 in the three i16 after it); not decoded further (hypothesis from #40: map view x, y).
+- 0x31FCA..0x31FD0 small per-empire flags that change every few turns (hypothesis: turn event flags).
+- 0x31FDB..0x3211C: a table of 9-byte records `00 00 FF*7`, all unused in the first 16 turns (hypothesis: queue of
+  turn messages).
+- 0x3211C..0x32824: **five arrays of 0x168 bytes** (one per empire of this 5-empire game: 5 x 0x168 = 0x708 fits) with
+  rare 3-byte records at the same inner offset (`03 04 01`, `44 04 01`, `5B 01 80 FF FF FF`), so per-empire event queues
+  (hypothesis; the #40 record `58 04 02` is of this kind).
+- 0x3281C..: small tables (`14 28 3C 50` = 20/40/60/80, `14 14 14 14 14`) of constants (tax steps 0..50 in tens are
+  the dialog's rates, hypothesis) and a few counters (0x3284E 1..5 then constant 5; 0x32837..0x32839 flags).
+
+**Hypotheses checked in this part**
+- "The design-like block near player +0x325 is the design list": *confirmed*, 6 slots from +0x326 (above).
+- "Ship item 0xFF80 + n": *refuted as a design number*; it is -100 minus the ship table slot.
+- "Research target = tech id + a second code": *first byte confirmed*, second byte still open.
+- "Per-empire 0x38-byte block at 0x31B50": *not confirmed*; the records are 0x20-0x38 bytes of mixed fields.
+- Diplomatic relations: **not reached** (all other empires stayed without contact for 22 turns in this galaxy; the race
+  relations screen has per-race spy-mission settings and buttons for an audience, a report and declaring war, all
+  unavailable without contact). Open: a new game with two players or a small galaxy for early contact.
+
 ## Open from the verification plan
 
-Done: steps 1, 2 and 4 for colony, player and the ship table (above). Open: where the ship designs and the fleet list
-live (a ship design experiment needs the DESIGN screen, which stayed disabled in the production dialog), tax and
-other empire settings (no tax rate exists as a screen in this build; the Info screen shows only a Reference page), BUY,
-leaders, relations, the research tech-level arrays, the table after the stars (0x19A9B..0x1AA0C), the per-turn
-counters at colony +0x12E and the tail after the ship table, and step 5 (1.50 line).
+Done: steps 1, 2 and 4 for colony, player, ship table, designs, BUY, tax and leaders (above). Open: diplomatic
+relations (needs contact), the second research-target byte, leader skill bits and `class_code`, the tail tables
+(0x31B4C..), the history arrays' meaning, the per-turn counters at colony +0x12E, the preset specials bit field of
+designs, the remaining weapon `mods` bits, and step 5 (1.50 line).

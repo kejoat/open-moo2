@@ -62,7 +62,9 @@ COLONY = Region('colony', 0x25D, 0x169, 250, (
     Field('age_turns', 0xDC, 1),
     Field('food', 0xE7, 2), Field('industry', 0xE9, 2), Field('research', 0xEB, 2), Field('bc_gross', 0xED, 2),
     Field('bc_net_negated', 0xF9, 2, 'i'),
-    *(Field(f'queue{k}', 0x115 + 2 * k, 2, 'i') for k in range(8))))
+    *(Field(f'queue{k}', 0x115 + 2 * k, 2, 'i') for k in range(8)),
+    # Production state (#44, 2026-12-13): progress of the first queue item, tax part of the BC, bought production.
+    Field('production_progress', 0x125, 2), Field('tax_bc', 0x127, 1), Field('bought_production', 0x12C, 2)))
 PLANET_COUNT = Region('planet_count', 0x162E7, 2, 1, (Field('planet_count', 0, 2),))
 PLANET = Region('planet', 0x162E9, 0x11, 360, (
     Field('colony', 0, 2), Field('star', 2, 1), Field('orbit', 3, 1), Field('kind', 4, 1), Field('size', 5, 1),
@@ -73,23 +75,50 @@ STAR_COUNT = Region('star_count', 0x17AD1, 2, 1, (Field('star_count', 0, 2),))
 STAR = Region('star', 0x17AD3, 0x71, 72, (
     Field('name', 0, 15, 's'), Field('x', 15, 2), Field('y', 17, 2), Field('size', 19, 1), Field('unk20', 20, 1),
     Field('color', 22, 1)) + tuple(Field(f'orbit{k}', 0x4A + 2 * k, 2) for k in range(5)))
-STAR_TAIL = Region('unknown_after_stars', 0x19A9B, 0x1AA0C - 0x19A9B, 1)
+# Leader table (#44): 67 records of 59 bytes fill the former "unknown after the stars" block exactly (3953 bytes).
+LEADER = Region('leader', 0x19A9B, 59, 67, (
+    Field('name', 0, 15, 's'), Field('title', 15, 20, 's'), Field('kind', 35, 1), Field('experience', 36, 2),
+    Field('skills_a', 38, 2), Field('skills_b', 42, 6), Field('index', 49, 1), Field('class_code', 50, 1),
+    Field('assigned', 53, 2), Field('employer', 58, 1)))
 # Every table is preceded by a u16 count (verified 2026-12-13 against the in-memory tables, #26/#44): player records
 # start at 0x1AA0E (count at 0x1AA0C), ship records at 0x21F58 (count at 0x21F56 = end of the player table).
 PLAYER_COUNT = Region('player_count', 0x1AA0C, 2, 1, (Field('player_count', 0, 2),))
+DESIGN_BASE, DESIGN_SIZE, DESIGN_SLOTS = 0x326, 99, 6   # ship designs inside the player record (#44)
+
+
+def _design_fields() -> tuple[Field, ...]:
+    out: list[Field] = []
+    for k in range(DESIGN_SLOTS):
+        b, n = DESIGN_BASE + DESIGN_SIZE * k, f'design{k}_'
+        out += [Field(n + 'name', b, 16, 's'), Field(n + 'hull', b + 0x10, 1), Field(n + 'range_level', b + 0x12, 1),
+                Field(n + 'drive', b + 0x13, 1), Field(n + 'shield', b + 0x14, 1),
+                Field(n + 'computer', b + 0x15, 1), Field(n + 'armor', b + 0x16, 1),
+                Field(n + 'specials', b + 0x17, 5), Field(n + 'cost', b + 0x5E, 2),
+                Field(n + 'combat_speed', b + 0x60, 1), Field(n + 'built_x10', b + 0x61, 2)]
+        for j in range(8):          # 8 weapon slots of 8 bytes from +0x1C
+            w = b + 0x1C + 8 * j
+            out += [Field(f'{n}w{j}_id', w, 2), Field(f'{n}w{j}_count', w + 2, 1), Field(f'{n}w{j}_count2', w + 3, 1),
+                    Field(f'{n}w{j}_arc', w + 4, 1),
+                    Field(f'{n}w{j}_mods', w + 5, 1), Field(f'{n}w{j}_ammo', w + 7, 1)]
+    return tuple(out)
+
+
 PLAYER = Region('player', 0x1AA0E, 0xEA9, 8, (
-    Field('leader', 1, 20, 's'), Field('race', 0x15, 20, 's'), Field('treasury_bc', 0x32, 4),
+    Field('leader', 1, 20, 's'), Field('tax_percent', 0x31, 1), Field('research_pending', 0x30, 1), Field('race', 0x15, 20, 's'), Field('treasury_bc', 0x32, 4),
     Field('population_total', 0xA6, 2), Field('food_produced', 0xA8, 2), Field('industry_total', 0xAA, 2),
     Field('research_total', 0xAC, 2), Field('bc_gross', 0xAE, 2), Field('food_net', 0xB0, 2, 'i'),
     Field('bc_net', 0xB2, 2), Field('bc_upkeep', 0xB4, 2), Field('research_accumulated', 0x1EB, 4),
-    Field('research_target', 0x321, 2), Field('food_deficit_turns', 0x7EC, 1)))
+    Field('research_target', 0x321, 1), Field('research_target_aux', 0x322, 1),
+    Field('food_deficit_turns', 0x7EC, 1)) + _design_fields())
 SHIP_COUNT = Region('ship_count', 0x21F56, 2, 1, (Field('ship_count', 0, 2),))
 # Ship table: 500 slots of 0x81 bytes (verified 2026-12-13: free slots all read mode 5 up to the last one).
 SHIP = Region('ship', 0x21F58, 0x81, 500, (
     Field('name', 0, 21, 's'), Field('owner', 0x5D, 1), Field('mode', 0x64, 1), Field('star_or_trip', 0x65, 2),
     Field('x', 0x67, 2), Field('y', 0x69, 2), Field('trip_turns', 0x6C, 1), Field('trip_turns_left', 0x6D, 1)))
+TURN_COUNTER = Region('turn_counter', 0x31C06, 2, 1, (Field('turn_number', 0, 2),))   # verified 1..16 (#44)
 TAIL_START = PLAYER.end         # 0x21F56 (u16 ship count, then the ship table to 0x31B4C)
-REGIONS = (HEADER, COLONY, PLANET_COUNT, PLANET, STAR_COUNT, STAR, STAR_TAIL, PLAYER_COUNT, PLAYER, SHIP_COUNT, SHIP)
+REGIONS = (HEADER, COLONY, PLANET_COUNT, PLANET, STAR_COUNT, STAR, LEADER, PLAYER_COUNT, PLAYER, SHIP_COUNT, SHIP,
+           TURN_COUNTER)
 
 
 def _value(buf: bytes, base: int, f: Field):

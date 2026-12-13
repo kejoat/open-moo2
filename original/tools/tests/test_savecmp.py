@@ -141,7 +141,58 @@ class DiffTest(unittest.TestCase):
         b[base + 0xB0:base + 0xB2] = (-2).to_bytes(2, 'little', signed=True)
         b[base + 0x321:base + 0x323] = b'\x1f\x46'
         got = {f['field']: f['after'] for f in diff_saves(bytes(a), bytes(b))['regions'][0]['elements'][0]['fields']}
-        self.assertEqual(got, {'treasury_bc': 74, 'food_net': -2, 'research_target': 0x461F})
+        self.assertEqual(got, {'treasury_bc': 74, 'food_net': -2, 'research_target': 0x1F,
+                               'research_target_aux': 0x46})
+
+    def test_player_design_slot(self):
+        a, b = blank(), blank()
+        base = PLAYER.start + 0x326 + 99 * 2          # design slot 2
+        b[base:base + 6] = b'Tester'
+        b[base + 0x10] = 2                             # hull
+        b[base + 0x1C:base + 0x24] = bytes([0x0E, 0, 2, 2, 0x10, 0x04, 0, 15])   # weapon slot 0
+        b[base + 0x5E:base + 0x60] = (385).to_bytes(2, 'little')
+        b[base + 0x61:base + 0x63] = (35001).to_bytes(2, 'little')
+        el = diff_saves(bytes(a), bytes(b))['regions'][0]['elements'][0]
+        got = {f['field']: f['after'] for f in el['fields']}
+        self.assertEqual(got, {'design2_name': 'Tester', 'design2_hull': 2, 'design2_w0_id': 14,
+                               'design2_w0_count': 2, 'design2_w0_count2': 2, 'design2_w0_arc': 0x10, 'design2_w0_mods': 4,
+                               'design2_w0_ammo': 15, 'design2_cost': 385, 'design2_built_x10': 35001})
+        self.assertEqual(el['unknown'], [])
+
+    def test_tax_and_treasury_do_not_overlap(self):
+        a, b = blank(), blank()
+        b[PLAYER.start + 0x31] = 20
+        b[PLAYER.start + 0x32:PLAYER.start + 0x36] = (3000).to_bytes(4, 'little')
+        got = {f['field']: f['after'] for f in diff_saves(bytes(a), bytes(b))['regions'][0]['elements'][0]['fields']}
+        self.assertEqual(got, {'tax_percent': 20, 'treasury_bc': 3000})
+
+    def test_colony_production_fields(self):
+        a, b = blank(), blank()
+        base = COLONY.start
+        b[base + 0x125:base + 0x127] = (6).to_bytes(2, 'little')
+        b[base + 0x127] = 1
+        b[base + 0x12C:base + 0x12E] = (200).to_bytes(2, 'little')
+        el = diff_saves(bytes(a), bytes(b))['regions'][0]['elements'][0]
+        self.assertEqual({f['field']: f['after'] for f in el['fields']},
+                         {'production_progress': 6, 'tax_bc': 1, 'bought_production': 200})
+
+    def test_leader_record_and_turn_counter(self):
+        a, b = blank(), blank()
+        base = savecmp.LEADER.start + 18 * 59
+        b[base:base + 3] = b'Abc'
+        b[base + 36:base + 38] = (63).to_bytes(2, 'little')
+        b[base + 58] = 2
+        b[0x31C06] = 16
+        r = diff_saves(bytes(a), bytes(b))
+        by = {reg['name']: reg for reg in r['regions']}
+        self.assertEqual(by['leader']['elements'][0]['index'], 18)
+        got = {f['field']: f['after'] for f in by['leader']['elements'][0]['fields']}
+        self.assertEqual(got, {'name': 'Abc', 'experience': 63, 'employer': 2})
+        self.assertEqual(by['turn_counter']['elements'][0]['fields'][0]['after'], 16)
+        self.assertEqual(r['raw_ranges'], [])
+
+    def test_leader_table_fills_the_block_before_the_player_count(self):
+        self.assertEqual(savecmp.LEADER.end, savecmp.PLAYER_COUNT.start)
 
     def test_regions_do_not_overlap(self):
         end = 0
