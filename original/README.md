@@ -92,9 +92,17 @@ extracts to 352 `.LBX` files (English only: no `H?STRNGS.LBX`, no `INSTALL.LBX`)
   by byte-identical rewrite of 770 archives (1.31 reference: 407, 1.40b23 data: 363):* u16 entry count, u32 magic
   `0xFEAD`, u16 0, u32 offset table of count+1 entries (last = file size), padding up to 0x800 that is not always zero
   (must be kept), entries back to back. 11 files with the `.LBX` extension are Smacker videos (`SMK2`), not archives.
-  *Hypothesis (header survey):* ~6.5k image/animation entries (width, height, frame count, flags, frame offset
-  table), ~4.3k text/record tables (u16 count, u16 record size), 96 WAV sounds, fonts in 12,544-byte blocks. No
-  public third-party tool decodes the entry contents; image and palette coding is our own RE task.
+  *Hypothesis (header survey):* ~4.3k text/record tables (u16 count, u16 record size), 96 WAV sounds.
+- **Pictures, palettes, fonts** (#45, specs [`lbx-images.md`](../docs/re/formats/lbx-images.md),
+  [`lbx-palettes.md`](../docs/re/formats/lbx-palettes.md), [`lbx-fonts.md`](../docs/re/formats/lbx-fonts.md), tool
+  `tools/lbxgfx.py`, PNG output only under `local/`). *Verified 2026-12-13:* pictures have a 12-byte header and a
+  frame offset table; frames are RLE sprites or raw bitmaps, animations store delta frames composed from the last key
+  frame, an optional palette part overrides a colour range, a flag marks translucent pictures (blend tables built at
+  run time). The 12,544-byte entries of `FONTS.LBX` are **palettes** (entry n+1 = palette n: 256 colours + 20 mouse
+  cursors), one per screen; entry 0 holds 16 blend colours and six fonts (row-coded glyphs, outline styles). Every
+  picture of 1.1, 1.30, 1.31 and the digital data decodes (1.31: 6,532 pictures, 30,929 frames, 0 failures). The
+  main menu and the race selection rebuilt from decoded entries match the running game in all 307,200 pixels.
+  DOSBox shows 6-bit colours as round(v x 255 / 63).
 - **Saves** (spec: [`docs/re/formats/save.md`](../docs/re/formats/save.md); *verified 2026-12-13 against real 1.31
   saves with the turn harness `tools/turncmp/`, #36*): `SAVE<n>.GAM` is 208,000 bytes; colonies 250 x 0x169 from
   0x25D, planets 360 x 0x11 from 0x162E9 (u16 count at 0x162E7), stars 72 x 0x71 from 0x17AD3 (u16 count at
