@@ -74,7 +74,18 @@ copies (what most players own), the 1.1 EXE as the oldest baseline.
 
 What 1.40b23 and 1.50/1.51 change against 1.31, how they are organised, a catalogue of 100 changes (bug fix vs.
 design change, suggested remake default) and 21 RE hypotheses from their documentation:
-[`docs/re/community-patches.md`](../docs/re/community-patches.md) (community claims, not verified by us).
+[`docs/re/community-patches.md`](../docs/re/community-patches.md) (community claims, not verified by us). Their map
+generator switches, Lua data model and install requirements: [`docs/re/community-tools.md`](../docs/re/community-tools.md)
+(the community's EXE size rule, 1.2 = 2,598,945 bytes, suggests our short 1.2 EXE is a truncated copy; *hypothesis*).
+
+## File formats
+
+- **LBX** (spec: [`docs/re/formats/lbx.md`](../docs/re/formats/lbx.md), tool `tools/lbx.py`). *Verified 2026-12-13
+  by byte-identical rewrite of 770 archives (1.31 reference: 407, 1.40b23 data: 363):* u16 entry count, u32 magic
+  `0xFEAD`, u16 0, u32 offset table of count+1 entries (last = file size), padding up to 0x800 that is not always zero
+  (must be kept), entries back to back. 11 files with the `.LBX` extension are Smacker videos (`SMK2`), not archives.
+  *Hypothesis (header survey):* ~6.5k image/animation entries (width, height, frame count, flags, frame offset
+  table), ~4.3k text/record tables (u16 count, u16 record size), 96 WAV sounds, fonts in 12,544-byte blocks.
 
 ## Known facts
 
