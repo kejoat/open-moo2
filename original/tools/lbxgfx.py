@@ -12,6 +12,7 @@ CLI (run as `py -3 -I original/tools/lbxgfx.py ...`):
     palette FONTFILE OUTDIR               swatches + cursors of every palette entry
     font FONTFILE OUTDIR [--palette ...]  glyph sheets of the six fonts
     survey DIR [--json]                   decode every picture/palette/font entry of every LBX in DIR
+    digest DIR                            one CRC-32 line per decoded frame/palette/glyph (reference for the C++ test)
 OUTDIR must be inside <repo>/local/ (git-ignored): the output is game data and must never be committed.
 """
 from __future__ import annotations
@@ -536,6 +537,54 @@ def survey_file(path: Path) -> dict:
     return r
 
 
+def _crc(*chunks: bytes) -> int:
+    c = 0
+    for ch in chunks:
+        c = zlib.crc32(ch, c)
+    return c & 0xFFFFFFFF
+
+
+def digest_file(path: Path):
+    """Yield "kind file entry sub crc" lines: P = picture frame (CRC of pixels then mask), Q = palette part, L = palette
+    entry (colours as r, g, b, then the cursors), G = glyph (per row: u16 length, row bytes). The C++ data test
+    (tests/formats/gfx_data_test.cpp, env MOO2_GFX_DIGESTS) compares its own decode against these lines."""
+    data = path.read_bytes()
+    kind, a = lbx.classify_file(data, path.name)
+    if a is None:
+        return
+    font_archive = len(a.entries) > 1 and all(len(e) == PALETTE_ENTRY_SIZE for e in a.entries[1:])
+    for i, e in enumerate(a.entries):
+        name = f"{path.name}:{i}"
+        if font_archive:
+            if i == 0:
+                ff = parse_font_file(e, name)
+                for f in range(FONT_COUNT):
+                    for c in range(256):
+                        rows = decode_glyph(ff, f, c, name)
+                        raw = b"".join(struct.pack("<H", len(r)) + bytes(r) for r in rows)
+                        yield f"G {path.name} {i} {f}:{c} {_crc(raw):08x}"
+            else:
+                pe = parse_palette_entry(e, name)
+                cols = b"".join(bytes(c) for c in pe.colours)
+                yield f"L {path.name} {i} 0 {_crc(cols, *pe.cursors):08x}"
+            continue
+        if not lbx.guess_entry_type(e).startswith("image"):
+            continue
+        pic = parse_picture(e, name)
+        part = b"".join(bytes(c) for c in pic.palette.colours) + bytes([pic.palette.start & 255, pic.palette.start >> 8]) \
+            if pic.palette else b""
+        yield f"Q {path.name} {i} 0 {_crc(part):08x}"
+        for n, f in enumerate(decode_frames(e, pic, name)):
+            yield f"P {path.name} {i} {n} {_crc(bytes(f.pixels), bytes(f.mask)):08x}"
+
+
+def cmd_digest(args) -> int:
+    for p in lbx.iter_lbx_files([args.dir]):
+        for line in digest_file(p):
+            print(line)
+    return 0
+
+
 def cmd_survey(args) -> int:
     tot = {"files": 0, "pictures": 0, "picture_frames": 0, "picture_fail": [], "palettes": 0, "fonts": 0,
            "font_fail": [], "kinds": Counter(), "flags": Counter(), "leftover": Counter(), "other": Counter()}
@@ -596,6 +645,9 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("paths", nargs="+")
     p.add_argument("--json", action="store_true")
     p.set_defaults(fn=cmd_survey)
+    p = sub.add_parser("digest", help="one CRC-32 line per decoded frame, palette and glyph (stdout)")
+    p.add_argument("dir")
+    p.set_defaults(fn=cmd_digest)
     args = ap.parse_args(argv)
     logging.basicConfig(level=logging.DEBUG if args.verbose else logging.WARNING, format="%(levelname)s %(message)s")
     try:

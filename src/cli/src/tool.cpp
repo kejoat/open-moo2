@@ -6,6 +6,7 @@
 #include <iostream>
 #include <set>
 
+#include "openmoo2/cli/gfx_commands.hpp"
 #include "openmoo2/cli/import_commands.hpp"
 #include "openmoo2/cli/lbx_commands.hpp"
 #include "openmoo2/core/log.hpp"
@@ -136,6 +137,7 @@ Tool::Tool() {
                                            {"game data", "none included; the program uses your own copy of the game"}}};
          }});
     register_lbx_commands(*this);
+    register_gfx_commands(*this);
     register_import_commands(*this);
 }
 

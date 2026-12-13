@@ -108,10 +108,10 @@ std::string_view to_string(EntryType type) noexcept {
             return "text-table";
         case EntryType::record_table:
             return "record-table";
-        case EntryType::palette:
+        case EntryType::palette_768:
             return "palette?";
-        case EntryType::font_glyphs:
-            return "font-glyphs?";
+        case EntryType::palette:
+            return "palette";
         case EntryType::text:
             return "text";
         case EntryType::other:
@@ -182,10 +182,10 @@ EntryType guess_entry_type(Span e) noexcept {
         }
     }
     if (n == 768) {
-        return EntryType::palette;
+        return EntryType::palette_768;
     }
     if (n == 12544) {
-        return EntryType::font_glyphs;
+        return EntryType::palette;
     }
     const auto texty = static_cast<std::size_t>(std::ranges::count_if(
         e, [](std::uint8_t c) { return c == 0 || c == 9 || c == 10 || c == 13 || (c >= 32 && c < 127); }));

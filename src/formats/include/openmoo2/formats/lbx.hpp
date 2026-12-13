@@ -60,13 +60,14 @@ enum class EntryType : std::uint8_t {
     image_anim,
     text_table,
     record_table,
+    palette_768,
     palette,
-    font_glyphs,
     text,
     other
 };
 // "empty", "wav", "xmidi", "midi", "eleblst2", "voc", "image", "image-anim", "text-table", "record-table",
-// "palette?", "font-glyphs?", "text", "other" (the names of original/tools/lbx.py).
+// "palette?" (768 bytes, none in the files), "palette" (the 12,544-byte entries of the font archives), "text", "other"
+// (the names of original/tools/lbx.py).
 [[nodiscard]] std::string_view to_string(EntryType type) noexcept;
 // File extension for extracted entries without the dot: wav, xmi, mid, else bin.
 [[nodiscard]] std::string_view file_extension(EntryType type) noexcept;

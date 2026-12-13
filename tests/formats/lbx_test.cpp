@@ -168,8 +168,8 @@ TEST_CASE("lbx: entry type guesses", "[formats][lbx]") {
     Bytes wav = bytes_of(std::string_view("RIFF\0\0\0\0WAVEdata", 16));
     CHECK(guess_entry_type(wav) == EntryType::wav);
     CHECK(guess_entry_type(bytes_of("ELEBLST2 and more")) == EntryType::eleblst2);
-    CHECK(guess_entry_type(Bytes(768, 0xFF)) == EntryType::palette);
-    CHECK(guess_entry_type(Bytes(12544, 0xFF)) == EntryType::font_glyphs);
+    CHECK(guess_entry_type(Bytes(768, 0xFF)) == EntryType::palette_768);
+    CHECK(guess_entry_type(Bytes(12544, 0xFF)) == EntryType::palette);
     CHECK(guess_entry_type(bytes_of("just some text without a header, long enough")) == EntryType::text);
     CHECK(guess_entry_type(Bytes(30, 0xFE)) == EntryType::other);
     CHECK(to_string(EntryType::image_anim) == "image-anim");

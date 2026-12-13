@@ -141,9 +141,9 @@ def guess_entry_type(e: bytes) -> str:
     if n == 768:
         return "palette?"
     if n == 12544:
-        # label kept for parity with the C++ tool; these are the palette entries of the font archives
-        # (256 x 4 colour bytes + 20 cursors, docs/re/formats/lbx-palettes.md)
-        return "font-glyphs?"
+        # the palette entries of the font archives (256 x 4 colour bytes + 20 cursors,
+        # docs/re/formats/lbx-palettes.md); same label as the C++ `lbx list`
+        return "palette"
     if sum(1 for c in e if c in (0, 9, 10, 13) or 32 <= c < 127) >= 0.95 * n:
         return "text"
     return "other"

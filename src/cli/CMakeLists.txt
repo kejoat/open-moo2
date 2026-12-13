@@ -2,6 +2,7 @@
 # examples, --json, documented exit codes, no prompts). Headless, no SDL. Commands come with their work packages
 # (LBX commands: #29, src/lbx_commands.cpp; import commands: #30, src/import_commands.cpp).
 openmoo2_add_module(cli SOURCES src/tool.cpp src/lbx_commands.cpp src/import_commands.cpp
+                    src/gfx_commands.cpp src/png.cpp
                     DEPS openmoo2::core openmoo2::formats openmoo2::content)
 
 add_executable(openmoo2-tool src/main.cpp)

@@ -67,7 +67,7 @@ verified since #45:** [`lbx-images.md`](lbx-images.md), [`lbx-palettes.md`](lbx-
 [`lbx-fonts.md`](lbx-fonts.md) (tool `original/tools/lbxgfx.py`; every `image`/`image-anim` entry decodes). The
 other types below are still header guesses.
 Totals, reference set / digital-a: image 4591 / 4588, image-anim 1946 / 1944, text-table 4274 / 3775, wav 96 / 96,
-font-glyphs? 69 / 17, empty 38 / 38, text 28 / 28, record-table 10 / 7, eleblst2 1 / 1, other 8 / 4.
+palette 69 / 17, empty 38 / 38, text 28 / 28, record-table 10 / 7, eleblst2 1 / 1, other 8 / 4.
 
 Entry forms recognised:
 
@@ -83,7 +83,7 @@ Entry forms recognised:
   sound entries).
 - **text** (free text without table header): a few small entries (22-byte line in entry 0 of `STREAM`/`STREAMHD`,
   parts of `CUSTMSTR`, `RACESTUF`, `PLAYSPEC`, `TECHNAME`).
-- **font-glyphs?** (label kept for parity with the C++ `lbx list`): the entries of exactly 12544 bytes in the font
+- **palette** (label of `lbx list` in both tools since #49, formerly "font-glyphs?"): the entries of exactly 12544 bytes in the font
   files (13 per font file, 4 in `IFONTS`) are **palettes** (256 x 4 colour bytes + 20 mouse cursors,
   [`lbx-palettes.md`](lbx-palettes.md)); entry 0 of each font file (47-50 KB, "other") holds the six fonts
   ([`lbx-fonts.md`](lbx-fonts.md)). Verified 2026-12-13.
