@@ -150,6 +150,17 @@ Setup and details: [`docs/re/ghidra.md`](../docs/re/ghidra.md); names: [`docs/re
 - Startup chain `crt_entry` -> `crt_start` -> `crt_cmain` -> `main` (0x10018). LBX loader `lbx_load` 0x126CEB
   (checks the 0xFEAD magic) with wrappers for three modes (mode 2: 460 call sites); 155 string constants name LBX files.
 
+## Community 1.40b23 EXE vs. official 1.31
+
+Details: [`docs/re/exe-diff-131-140b23.md`](../docs/re/exe-diff-131-140b23.md). *Static 2026-12-13 (hypothesis until
+checked in the running game):* **1.40b23 changes no rule table.** Its data object has the same size and layout; only
+286 bytes in 14 ranges differ (build/version strings, "insert CD" error texts replaced by the switch names and option
+labels, one small new table). The game logic is patched in place: 89 code ranges (~1,054 bytes) in 43 functions, mostly
+jumps into 1,157 bytes of new code appended to the code object (which grows by 0x8000, so 1.40b23 data addresses are
+the 1.31 ones + 0x8000). All switch options are off by default; 11 unconditional logic edits (probably bug fixes) are
+listed for testing. Consequence: Classic mode needs no data corrections for owners of the digital versions, only these
+11 behaviour differences must not be taken from a 1.40b23 run.
+
 ## Random numbers
 
 Spec: [`docs/re/rng.md`](../docs/re/rng.md), own reimplementation `tools/moo2rng.py`. *Verified 2026-12-13 in the
