@@ -17,12 +17,14 @@ rules in our own words: no extracted assets, texts or code listings.
 
 ## Status
 
-Early reverse-engineering phase. Nothing about the remake (language, engine, scope) is decided yet.
+Early reverse-engineering phase. Nothing about the remake (language, engine, scope) is decided yet; the planning
+research and draft decisions are in [`docs/design/remake-planning.md`](docs/design/remake-planning.md).
 
 | Where | What |
 |---|---|
 | [`original/README.md`](original/README.md) | what is known about the original: editions and hashes, executable layout, formats, rules |
 | [`docs/decisions/`](docs/decisions/) | decisions (ADRs) |
+| [`docs/design/`](docs/design/) | remake planning and design proposals (nothing decided until an ADR is accepted) |
 | [`docs/re/`](docs/re/) | reverse-engineering notes and specs (`formats/`: file format specs, start with [`lbx.md`](docs/re/formats/lbx.md)) |
 | [`docs/tooling.md`](docs/tooling.md) | tools used for the reverse engineering |
 

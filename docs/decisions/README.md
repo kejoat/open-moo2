@@ -18,3 +18,18 @@ stays with its status updated.
 |---|---|---|
 | [0001](0001-reference-edition-and-import-sources.md) | Reference edition 1.31; versions the import must support; community changes only as options | accepted (owner) |
 | [0002](0002-license-agpl-dual.md) | License AGPL-3.0-only + commercial licenses, simple CLA | accepted (owner) |
+| [0003](0003-language-and-build.md) | Language and build: C++20, CMake + vcpkg, a4 code copied | proposed |
+| [0004](0004-engine-and-presentation.md) | No engine: SDL3 + own 640x480 indexed canvas; Classic and Modern presentation | proposed |
+| [0005](0005-architecture-and-determinism.md) | Layered modules, pure deterministic simulation, commands, player views, classic AI in the simulation | proposed |
+| [0006](0006-rule-set-and-options.md) | Rule set from the player's files (amends 0001: an official EXE may be read), community changes as named options | proposed |
+| [0007](0007-saves.md) | Saves: original format + sidecar, old saves never break | proposed |
+| [0008](0008-multiplayer.md) | Multiplayer: hotseat in 1.0, host-authoritative network play later | proposed |
+| [0009](0009-mods-and-scripting.md) | Mods: rule options, data mods, sandboxed Lua 5.5; no native plugins | proposed |
+| [0010](0010-platforms-and-packaging.md) | Platforms Windows + Linux with packages, macOS optional | proposed |
+| [0011](0011-logging-and-crash-reports.md) | Logging and crash reports as in a4 | proposed |
+| [0012](0012-testing-and-parity.md) | Fidelity, clean room, parity evidence (32-bit oracle, turn comparison, pixel audit) | proposed |
+| [0013](0013-scope-and-phases.md) | Scope of 1.0, later versions, milestones alongside the RE phases | proposed |
+
+ADRs 0003-0013 are drafts from the remake planning research (issue #12,
+[`../design/remake-planning.md`](../design/remake-planning.md)); they become *accepted (owner)* only by the owner's
+decision.
