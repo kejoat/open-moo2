@@ -41,3 +41,10 @@ Both ship `Manual.PDF` in the game folder and the DOSBox configs `dosboxMOO2.con
   data); `Orion2.exe` = 1.40b23 can be reported but must not be required.
 - Look for saves in the game folder **and**, for GOG, in the `cloud_saves` folder next to it.
 - Accept either store's layout and also a plain folder (retail install, 1.50-patched install) chosen by the user.
+
+## Implementation
+
+The importer implements exactly this (registry keys, Steam library and manifest lookup, hash-based recognition,
+installs in a sub folder such as `MPS/ORION2`): `src/content` and `openmoo2-tool import`, documented in
+[`../tools/import.md`](../tools/import.md). The `cloud_saves` overlay is not read yet (saves import comes with the
+save work package).

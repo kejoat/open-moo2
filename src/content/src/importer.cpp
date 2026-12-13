@@ -1,0 +1,369 @@
+#include "openmoo2/content/importer.hpp"
+
+#include <algorithm>
+#include <array>
+#include <format>
+#include <fstream>
+#include <set>
+#include <sstream>
+
+#include "openmoo2/content/error.hpp"
+#include "openmoo2/content/paths.hpp"
+#include "openmoo2/content/source.hpp"
+#include "openmoo2/core/log.hpp"
+#include "openmoo2/core/sha256.hpp"
+#include "openmoo2/core/version.hpp"
+
+namespace openmoo2::content {
+namespace fs = std::filesystem;
+namespace {
+
+constexpr std::size_t kCopyBuffer = 1U << 20;
+
+std::string json_escape(std::string_view text) {
+    std::string out;
+    for (const char ch : text) {
+        const auto c = static_cast<unsigned char>(ch);
+        switch (ch) {
+            case '"':
+                out += "\\\"";
+                break;
+            case '\\':
+                out += "\\\\";
+                break;
+            default:
+                if (c < 0x20) {
+                    out += std::format("\\u{:04x}", c);
+                } else {
+                    out += ch;
+                }
+        }
+    }
+    return out;
+}
+
+// Value of `"key": "text"` or `"key": 123` in one line of our own manifest ("" if absent). Strings are unescaped
+// only for \\ and \" (the characters json_escape produces besides \u00XX, which never occur in the fields read).
+std::string field(std::string_view line, std::string_view key) {
+    const std::string needle = std::format("\"{}\":", key);
+    const std::size_t at = line.find(needle);
+    if (at == std::string_view::npos) {
+        return {};
+    }
+    std::size_t i = at + needle.size();
+    while (i < line.size() && line[i] == ' ') {
+        ++i;
+    }
+    std::string out;
+    if (i < line.size() && line[i] == '"') {
+        for (++i; i < line.size() && line[i] != '"'; ++i) {
+            if (line[i] == '\\' && i + 1 < line.size()) {
+                ++i;
+            }
+            out += line[i];
+        }
+    } else {
+        while (i < line.size() && line[i] != ',' && line[i] != '}' && line[i] != ' ') {
+            out += line[i++];
+        }
+    }
+    return out;
+}
+
+std::string jstr(std::string_view v) {
+    return '"' + json_escape(v) + '"';
+}
+
+std::string manifest_text(const Manifest& m) {
+    std::string t = "{\n";
+    t += "  \"format\": 1,\n";
+    t += std::format("  \"tool\": {},\n", jstr(version_string()));
+    t += std::format("  \"source\": {},\n", jstr(m.source));
+    t += std::format("  \"edition\": {},\n", jstr(m.edition_id));
+    t += std::format("  \"edition_label\": {},\n", jstr(m.edition_label));
+    t += std::format("  \"match\": {},\n", jstr(m.match));
+    t += std::format("  \"community_patch\": {},\n", jstr(m.community_patch));
+    std::string langs;
+    for (const std::string& l : m.languages) {
+        langs += (langs.empty() ? "" : ", ") + jstr(l);
+    }
+    t += std::format("  \"languages\": [{}],\n", langs);
+    t += "  \"files\": [\n";
+    for (std::size_t i = 0; i < m.files.size(); ++i) {
+        const ManifestFile& f = m.files[i];
+        t += std::format("    {{\"name\": {}, \"size\": {}, \"sha256\": \"{}\", \"known\": {}}}{}\n", jstr(f.name),
+                         f.size, f.sha256, f.known ? "true" : "false", i + 1 < m.files.size() ? "," : "");
+    }
+    t += "  ]\n}\n";
+    return t;
+}
+
+void write_atomically(const fs::path& target, const std::string& text) {
+    const fs::path tmp = fs::path(target.string() + ".part");
+    {
+        std::ofstream out(tmp, std::ios::binary | std::ios::trunc);
+        out << text;
+        out.flush();
+        if (!out) {
+            throw ImportError("io-error", std::format("cannot write '{}'", to_utf8(tmp)));
+        }
+    }
+    std::error_code ec;
+    fs::rename(tmp, target, ec);
+    if (ec) {
+        throw ImportError("io-error",
+                          std::format("cannot rename '{}' to '{}': {}", to_utf8(tmp), to_utf8(target), ec.message()));
+    }
+}
+
+bool inside(const fs::path& inner, const fs::path& outer) {
+    std::error_code ec;
+    const fs::path a = fs::weakly_canonical(inner, ec);
+    const fs::path b = fs::weakly_canonical(outer, ec);
+    auto ai = a.begin();
+    for (auto bi = b.begin(); bi != b.end(); ++bi, ++ai) {
+        if (ai == a.end() || *ai != *bi) {
+            return false;
+        }
+    }
+    return true;
+}
+
+// Copies `from` to `to` (via to.part), returning the SHA-256 of the bytes read.
+std::string copy_file_hashed(const fs::path& from, const fs::path& to) {
+    std::ifstream in(from, std::ios::binary);
+    if (!in) {
+        throw ImportError("io-error", std::format("cannot open '{}' for reading", to_utf8(from)));
+    }
+    const fs::path part = fs::path(to.string() + ".part");
+    std::ofstream out(part, std::ios::binary | std::ios::trunc);
+    if (!out) {
+        throw ImportError("io-error", std::format("cannot create '{}'", to_utf8(part)));
+    }
+    Sha256 h;
+    std::vector<char> buffer(kCopyBuffer);
+    while (in) {
+        in.read(buffer.data(), static_cast<std::streamsize>(buffer.size()));
+        const std::streamsize got = in.gcount();
+        if (got > 0) {
+            h.update(std::span<const std::uint8_t>(reinterpret_cast<const std::uint8_t*>(buffer.data()),
+                                                   static_cast<std::size_t>(got)));
+            out.write(buffer.data(), got);
+        }
+    }
+    if (!in.eof()) {
+        throw ImportError("io-error", std::format("read error in '{}' after {} bytes", to_utf8(from), h.size()));
+    }
+    out.flush();
+    if (!out) {
+        throw ImportError("io-error",
+                          std::format("write error in '{}' after {} bytes (disk full?)", to_utf8(part), h.size()));
+    }
+    out.close();
+    std::error_code ec;
+    fs::remove(to, ec);
+    fs::rename(part, to, ec);
+    if (ec) {
+        throw ImportError("io-error",
+                          std::format("cannot rename '{}' to '{}': {}", to_utf8(part), to_utf8(to), ec.message()));
+    }
+    return to_hex(h.finish());
+}
+
+bool file_is(const fs::path& p, std::uint64_t size, const std::string& sha) {
+    std::error_code ec;
+    if (!fs::is_regular_file(p, ec) || fs::file_size(p, ec) != size) {
+        return false;
+    }
+    return hash_file(p) == sha;
+}
+
+}  // namespace
+
+Manifest read_manifest(const fs::path& data_dir) {
+    const fs::path path = data_dir / std::string(kManifestName);
+    std::ifstream in(path, std::ios::binary);
+    if (!in) {
+        throw ImportError("no-manifest", std::format("'{}' not found: the data folder '{}' has no import yet "
+                                                     "(run 'openmoo2-tool import run')",
+                                                     to_utf8(path), to_utf8(data_dir)));
+    }
+    Manifest m;
+    std::string line;
+    bool in_files = false;
+    bool saw_format = false;
+    while (std::getline(in, line)) {
+        if (line.find("\"files\": [") != std::string::npos) {
+            in_files = true;
+        } else if (in_files) {
+            if (line.find("\"name\"") == std::string::npos) {
+                continue;
+            }
+            ManifestFile f;
+            f.name = field(line, "name");
+            const std::string size = field(line, "size");
+            f.sha256 = field(line, "sha256");
+            f.known = field(line, "known") == "true";
+            if (f.name.empty() || f.sha256.size() != 64 || size.empty() ||
+                size.find_first_not_of("0123456789") != std::string::npos) {
+                throw ImportError("bad-manifest", std::format("'{}': unreadable file entry: {}", to_utf8(path), line));
+            }
+            f.size = std::stoull(size);
+            m.files.push_back(std::move(f));
+        } else if (line.find("\"format\"") != std::string::npos) {
+            saw_format = field(line, "format") == "1";
+        } else if (line.find("\"source\"") != std::string::npos) {
+            m.source = field(line, "source");
+        } else if (line.find("\"edition\"") != std::string::npos) {
+            m.edition_id = field(line, "edition");
+        } else if (line.find("\"edition_label\"") != std::string::npos) {
+            m.edition_label = field(line, "edition_label");
+        } else if (line.find("\"match\"") != std::string::npos) {
+            m.match = field(line, "match");
+        } else if (line.find("\"community_patch\"") != std::string::npos) {
+            m.community_patch = field(line, "community_patch");
+        } else if (line.find("\"languages\"") != std::string::npos) {
+            std::istringstream ss(line.substr(line.find('[') + 1));
+            std::string tok;
+            while (std::getline(ss, tok, ',')) {
+                const std::size_t a = tok.find('"');
+                const std::size_t b = tok.rfind('"');
+                if (a != std::string::npos && b > a) {
+                    m.languages.push_back(tok.substr(a + 1, b - a - 1));
+                }
+            }
+        }
+    }
+    if (!saw_format) {
+        throw ImportError("bad-manifest", std::format("'{}' is not an OpenMOO2 import manifest (format 1)",
+                                                      to_utf8(path)));
+    }
+    return m;
+}
+
+ImportResult import_data(const ImportOptions& options, const EditionTable& table) {
+    OPENMOO2_LOG_SCOPE("content::import_data", "source={} dry_run={}", to_utf8(options.source), options.dry_run);
+    ImportResult r;
+    r.dry_run = options.dry_run;
+    r.data_dir = options.data_dir.empty() ? default_data_dir() : options.data_dir;
+    r.manifest_path = r.data_dir / std::string(kManifestName);
+
+    const fs::path root = find_data_root(options.source);
+    r.detection = detect(root, table, options.progress);
+    const Detection& d = r.detection;
+    if (!d.importable() && !options.allow_unknown) {
+        const std::string best = d.scores.empty() ? "none" : table.profiles[d.scores.front().profile].id;
+        const ProfileScore s = d.scores.empty() ? ProfileScore{} : d.scores.front();
+        throw ImportError(
+            "unknown-edition",
+            std::format("'{}' is not a recognised edition (closest: {}, {} files match, {} differ, {} missing, "
+                        "{} extra; verdict {}); use --allow-unknown to import it anyway",
+                        to_utf8(root), best, s.matching, s.different, s.missing, s.extra, to_string(d.match)));
+    }
+    if (inside(r.data_dir, root) || inside(root, r.data_dir)) {
+        throw ImportError("target-inside-source", std::format("the data folder '{}' and the source '{}' must not "
+                                                              "contain each other",
+                                                              to_utf8(r.data_dir), to_utf8(root)));
+    }
+
+    Manifest m;
+    m.source = to_utf8(root);
+    m.edition_id = d.edition_id;
+    m.edition_label = d.edition_label;
+    m.match = std::string(to_string(d.match));
+    m.community_patch = d.community_patch;
+    m.languages = d.languages;
+
+    std::error_code ec;
+    if (!options.dry_run) {
+        fs::create_directories(r.data_dir, ec);
+        if (ec) {
+            throw ImportError("io-error",
+                              std::format("cannot create the data folder '{}': {}", to_utf8(r.data_dir), ec.message()));
+        }
+    }
+    std::size_t done = 0;
+    for (const SourceFile& f : d.files) {
+        const fs::path dest = r.data_dir / f.name;
+        const std::string sha = f.sha256.empty() ? hash_file(f.path) : f.sha256;
+        ++r.files;
+        r.bytes_total += f.size;
+        if (file_is(dest, f.size, sha)) {
+            ++r.skipped;
+        } else {
+            ++r.copied;
+            r.bytes_copied += f.size;
+            if (!options.dry_run) {
+                const std::string got = copy_file_hashed(f.path, dest);
+                if (got != sha) {
+                    throw ImportError("verify-failed",
+                                      std::format("'{}' changed while it was copied: hash before {}, while copying {}",
+                                                  to_utf8(f.path), sha, got));
+                }
+                const std::string back = hash_file(dest);
+                if (back != sha) {
+                    std::error_code e2;
+                    fs::remove(dest, e2);
+                    throw ImportError("verify-failed",
+                                      std::format("copy '{}' does not match the source '{}': expected {}, read back {}",
+                                                  to_utf8(dest), to_utf8(f.path), sha, back));
+                }
+            }
+        }
+        m.files.push_back({f.name, f.size, sha, f.known});
+        if (options.progress) {
+            options.progress("copy", ++done, d.files.size());
+        }
+    }
+
+    if (!options.dry_run) {
+        // Files of an earlier import that this source does not have: only ours (listed in the old manifest) go.
+        try {
+            const Manifest old = read_manifest(r.data_dir);
+            std::set<std::string> now;
+            for (const ManifestFile& f : m.files) {
+                now.insert(f.name);
+            }
+            for (const ManifestFile& f : old.files) {
+                if (!now.contains(f.name) && f.name.find_first_of("/\\") == std::string::npos) {
+                    std::error_code e2;
+                    if (fs::remove(r.data_dir / f.name, e2)) {
+                        ++r.removed;
+                    }
+                }
+            }
+        } catch (const ImportError& e) {
+            OPENMOO2_LOG_DEBUG("content", "no earlier manifest to clean up: {}", e.what());
+        }
+        write_atomically(r.manifest_path, manifest_text(m));
+    }
+    OPENMOO2_LOG_INFO("content", "import {}: {} files, {} copied, {} skipped, {} removed into {}",
+                      options.dry_run ? "planned" : "done", r.files, r.copied, r.skipped, r.removed,
+                      to_utf8(r.data_dir));
+    return r;
+}
+
+VerifyResult verify_data(const fs::path& data_dir, const ProgressFn& progress) {
+    OPENMOO2_LOG_SCOPE("content::verify_data", "dir={}", to_utf8(data_dir));
+    VerifyResult v;
+    v.data_dir = data_dir;
+    v.manifest = read_manifest(data_dir);
+    std::size_t done = 0;
+    for (const ManifestFile& f : v.manifest.files) {
+        const fs::path p = data_dir / f.name;
+        std::error_code ec;
+        if (!fs::is_regular_file(p, ec)) {
+            v.missing.push_back(f.name);
+        } else if (fs::file_size(p, ec) != f.size || hash_file(p) != f.sha256) {
+            v.different.push_back(f.name);
+        } else {
+            ++v.ok;
+        }
+        if (progress) {
+            progress("verify", ++done, v.manifest.files.size());
+        }
+    }
+    return v;
+}
+
+}  // namespace openmoo2::content

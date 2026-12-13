@@ -1,3 +1,13 @@
-# content: Edition database, identification and importer of the player's own game data.
-# Empty layer for now (INTERFACE library); the layer order is checked by openmoo2_add_module.
-openmoo2_add_module(content DEPS openmoo2::core)
+# content: edition database, source discovery, identification and importer of the player's own game data (issue #30).
+# Reads only data files (*.LBX), never executables or rule tables (ADR 0001 amendment). The edition table is generated
+# by scripts/gen_edition_table.py (names, sizes and hashes only).
+openmoo2_add_module(content
+    SOURCES
+        src/edition.cpp
+        src/importer.cpp
+        src/paths.cpp
+        src/source.cpp
+    DEPS openmoo2::core)
+if(WIN32)
+    target_link_libraries(openmoo2_content PUBLIC advapi32)   # registry (GOG install path, Steam path)
+endif()

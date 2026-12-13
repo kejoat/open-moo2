@@ -1,0 +1,293 @@
+#include "openmoo2/cli/import_commands.hpp"
+
+#include <format>
+#include <iostream>
+#include <optional>
+#include <utility>
+
+#include "openmoo2/content/edition.hpp"
+#include "openmoo2/content/error.hpp"
+#include "openmoo2/content/importer.hpp"
+#include "openmoo2/content/paths.hpp"
+#include "openmoo2/content/source.hpp"
+#include "openmoo2/core/log.hpp"
+
+namespace openmoo2::cli {
+namespace {
+namespace c = openmoo2::content;
+
+struct Options {
+    std::vector<std::filesystem::path> sources;
+    std::optional<std::filesystem::path> data_dir;
+    bool dry_run = false;
+    bool allow_unknown = false;
+};
+
+// Flags per command; returns an error text (usage error) or empty.
+std::string parse_options(const CommandContext& ctx, Options& o, bool allow_source, bool allow_run_flags) {
+    const auto& args = ctx.args;
+    for (std::size_t i = 0; i < args.size(); ++i) {
+        std::string_view a = args[i];
+        std::string_view inline_value;
+        bool has_inline = false;
+        if (const std::size_t eq = a.find('='); a.starts_with("--") && eq != std::string_view::npos) {
+            inline_value = a.substr(eq + 1);
+            a = a.substr(0, eq);
+            has_inline = true;
+        }
+        const auto value = [&]() -> std::optional<std::string_view> {
+            if (has_inline) {
+                return inline_value;
+            }
+            if (i + 1 < args.size()) {
+                return args[++i];
+            }
+            return std::nullopt;
+        };
+        if (a == "--source" && allow_source) {
+            const auto v = value();
+            if (!v || v->empty()) {
+                return "--source needs a folder";
+            }
+            o.sources.emplace_back(std::string(*v));
+        } else if (a == "--data-dir") {
+            const auto v = value();
+            if (!v || v->empty()) {
+                return "--data-dir needs a folder";
+            }
+            o.data_dir = std::filesystem::path(std::string(*v));
+        } else if (a == "--dry-run" && allow_run_flags) {
+            o.dry_run = true;
+        } else if (a == "--allow-unknown" && allow_run_flags) {
+            o.allow_unknown = true;
+        } else {
+            return std::format("unknown argument '{}'", args[i]);
+        }
+    }
+    return {};
+}
+
+CommandResult usage_error(std::string message) {
+    return {.code = ExitCode::usage, .error_code = "usage", .message = std::move(message)};
+}
+
+CommandResult from_error(const c::ImportError& e) {
+    const bool missing = e.code() == "no-source-found" || e.code() == "no-manifest";
+    return {.code = missing ? ExitCode::unavailable : ExitCode::failure, .error_code = e.code(), .message = e.what()};
+}
+
+c::ProgressFn progress_printer(const CommandContext& ctx) {
+    if (ctx.json) {
+        return {};
+    }
+    return [](std::string_view stage, std::size_t done, std::size_t total) {
+        if (done == total || done % 50 == 0) {
+            std::cerr << std::format("{}: {}/{} files\n", stage, done, total);
+        }
+    };
+}
+
+std::string join(const std::vector<std::string>& v) {
+    std::string out;
+    for (const std::string& s : v) {
+        out += (out.empty() ? "" : ",") + s;
+    }
+    return out;
+}
+
+void add_detection(Fields& f, const std::string& prefix, const c::Detection& d, const c::EditionTable& table) {
+    std::size_t known = 0;
+    for (const c::SourceFile& s : d.files) {
+        known += s.known ? 1 : 0;
+    }
+    f.emplace_back(prefix + "edition", d.edition_id.empty() ? "unknown" : d.edition_id);
+    f.emplace_back(prefix + "edition_label", d.edition_label);
+    f.emplace_back(prefix + "match", std::string(c::to_string(d.match)));
+    f.emplace_back(prefix + "languages", join(d.languages));
+    f.emplace_back(prefix + "language_hint", d.language_hint);
+    f.emplace_back(prefix + "community_patch", d.community_patch);
+    f.emplace_back(prefix + "files", std::to_string(d.files.size()));
+    f.emplace_back(prefix + "known_files", std::to_string(known));
+    f.emplace_back(prefix + "bytes", std::to_string(d.total_bytes));
+    if (!d.scores.empty()) {
+        const c::ProfileScore& s = d.scores.front();
+        f.emplace_back(prefix + "closest", std::format("{}: {} match, {} differ, {} missing, {} extra",
+                                                       table.profiles[s.profile].id, s.matching, s.different,
+                                                       s.missing, s.extra));
+    }
+    f.emplace_back(prefix + "importable", d.importable() ? "yes" : "no");
+}
+
+CommandResult detect_command(const CommandContext& ctx) {
+    Options o;
+    if (const std::string err = parse_options(ctx, o, true, false); !err.empty()) {
+        return usage_error(err);
+    }
+    try {
+        std::vector<c::Candidate> candidates;
+        if (o.sources.empty()) {
+            candidates = c::discover_sources(c::system_locations());
+            if (candidates.empty()) {
+                throw c::ImportError("no-source-found",
+                                     "no installed Master of Orion II found (GOG registry entry, Steam library); "
+                                     "give the game folder with --source <folder>");
+            }
+        } else {
+            for (const auto& s : o.sources) {
+                candidates.push_back({c::SourceKind::folder, s, "given on the command line"});
+            }
+        }
+        const c::EditionTable& table = c::builtin_edition_table();
+        Fields f;
+        f.emplace_back("sources", std::to_string(candidates.size()));
+        std::size_t n = 0;
+        for (const c::Candidate& cand : candidates) {
+            const std::string prefix = std::format("source.{}.", ++n);
+            f.emplace_back(prefix + "kind", std::string(c::to_string(cand.kind)));
+            f.emplace_back(prefix + "path", c::to_utf8(cand.root));
+            f.emplace_back(prefix + "origin", cand.note);
+            try {
+                const std::filesystem::path root = c::find_data_root(cand.root);
+                f.emplace_back(prefix + "data_root", c::to_utf8(root));
+                add_detection(f, prefix, c::detect(root, table, progress_printer(ctx)), table);
+            } catch (const c::ImportError& e) {
+                if (!o.sources.empty()) {
+                    throw;  // an explicit source that cannot be read is the command's failure
+                }
+                f.emplace_back(prefix + "error", e.what());
+            }
+        }
+        return {.data = std::move(f)};
+    } catch (const c::ImportError& e) {
+        return from_error(e);
+    }
+}
+
+CommandResult run_command(const CommandContext& ctx) {
+    Options o;
+    if (const std::string err = parse_options(ctx, o, true, true); !err.empty()) {
+        return usage_error(err);
+    }
+    try {
+        std::vector<c::Candidate> candidates;
+        if (o.sources.empty()) {
+            candidates = c::discover_sources(c::system_locations());
+            if (candidates.empty()) {
+                throw c::ImportError("no-source-found",
+                                     "no installed Master of Orion II found (GOG registry entry, Steam library); "
+                                     "give the game folder with --source <folder>");
+            }
+        } else if (o.sources.size() > 1) {
+            return usage_error("import run takes one --source");
+        } else {
+            candidates.push_back({c::SourceKind::folder, o.sources.front(), "given on the command line"});
+        }
+        const c::EditionTable& table = c::builtin_edition_table();
+        std::optional<c::ImportError> last_error;
+        for (const c::Candidate& cand : candidates) {
+            c::ImportOptions io;
+            io.source = cand.root;
+            io.data_dir = o.data_dir.value_or(std::filesystem::path{});
+            io.dry_run = o.dry_run;
+            io.allow_unknown = o.allow_unknown;
+            io.progress = progress_printer(ctx);
+            try {
+                const c::ImportResult r = c::import_data(io, table);
+                Fields f;
+                f.emplace_back("source", c::to_utf8(r.detection.data_root));
+                f.emplace_back("source_kind", std::string(c::to_string(cand.kind)));
+                add_detection(f, "", r.detection, table);
+                f.emplace_back("data_dir", c::to_utf8(r.data_dir));
+                f.emplace_back("dry_run", r.dry_run ? "yes" : "no");
+                f.emplace_back("copied", std::to_string(r.copied));
+                f.emplace_back("skipped", std::to_string(r.skipped));
+                f.emplace_back("removed", std::to_string(r.removed));
+                f.emplace_back("bytes_copied", std::to_string(r.bytes_copied));
+                f.emplace_back("manifest", r.dry_run ? "" : c::to_utf8(r.manifest_path));
+                return {.data = std::move(f)};
+            } catch (const c::ImportError& e) {
+                // Automatic discovery: try the next installation when this one is not usable.
+                const bool unusable = e.code() == "unknown-edition" || e.code() == "no-game-data" ||
+                                      e.code() == "source-not-found";
+                if (!o.sources.empty() || !unusable) {
+                    throw;
+                }
+                OPENMOO2_LOG_WARN("cli", "skipping '{}': {}", c::to_utf8(cand.root), e.what());
+                last_error = e;
+            }
+        }
+        throw *last_error;
+    } catch (const c::ImportError& e) {
+        return from_error(e);
+    }
+}
+
+CommandResult verify_command(const CommandContext& ctx) {
+    Options o;
+    if (const std::string err = parse_options(ctx, o, false, false); !err.empty()) {
+        return usage_error(err);
+    }
+    try {
+        const std::filesystem::path dir = o.data_dir ? *o.data_dir : c::default_data_dir();
+        const c::VerifyResult v = c::verify_data(dir, progress_printer(ctx));
+        Fields f;
+        f.emplace_back("data_dir", c::to_utf8(dir));
+        f.emplace_back("edition", v.manifest.edition_id);
+        f.emplace_back("edition_label", v.manifest.edition_label);
+        f.emplace_back("languages", join(v.manifest.languages));
+        f.emplace_back("files", std::to_string(v.manifest.files.size()));
+        f.emplace_back("ok", std::to_string(v.ok));
+        f.emplace_back("missing", std::to_string(v.missing.size()));
+        f.emplace_back("different", std::to_string(v.different.size()));
+        if (!v.passed()) {
+            std::string names;
+            for (const auto* list : {&v.missing, &v.different}) {
+                for (const std::string& n : *list) {
+                    names += (names.empty() ? "" : ", ") + n;
+                }
+            }
+            return {.code = ExitCode::failure,
+                    .error_code = "verify-failed",
+                    .message = std::format("data folder '{}': {} of {} files are missing ({}) or differ from the "
+                                           "manifest ({}): {}; run 'openmoo2-tool import run' again",
+                                           c::to_utf8(dir), v.missing.size() + v.different.size(),
+                                           v.manifest.files.size(), v.missing.size(), v.different.size(), names)};
+        }
+        return {.data = std::move(f)};
+    } catch (const c::ImportError& e) {
+        return from_error(e);
+    }
+}
+
+}  // namespace
+
+void register_import_commands(Tool& tool) {
+    tool.add({.area = "import",
+              .action = "detect",
+              .summary = "find your Master of Orion II (GOG, Steam or a folder) and recognise its edition",
+              .examples = "  openmoo2-tool import detect\n"
+                          "  openmoo2-tool import detect --source \"D:\\Games\\Master of Orion 2\"\n"
+                          "  openmoo2-tool --json import detect --source ~/moo2\n"
+                          "\nWithout --source the GOG registry entry and the Steam libraries are searched. Nothing is\n"
+                          "copied or changed. Options: --source <folder> (repeatable).\n",
+              .run = detect_command});
+    tool.add({.area = "import",
+              .action = "run",
+              .summary = "copy the data files into the OpenMOO2 data folder and verify them",
+              .examples = "  openmoo2-tool import run\n"
+                          "  openmoo2-tool import run --source \"D:\\Games\\Master of Orion 2\" --dry-run\n"
+                          "  openmoo2-tool --json import run --data-dir ~/moo2-data\n"
+                          "\nOptions: --source <folder>, --data-dir <folder> (default %APPDATA%\\OpenMOO2\\data or\n"
+                          "~/.local/share/OpenMOO2/data; $OPENMOO2_DATA_DIR overrides), --dry-run (plan only),\n"
+                          "--allow-unknown (import an unrecognised or incomplete edition too). Only *.LBX files are\n"
+                          "copied; the source is never changed; running it again skips what is already correct.\n",
+              .run = run_command});
+    tool.add({.area = "import",
+              .action = "verify",
+              .summary = "re-check the imported files against the import manifest",
+              .examples = "  openmoo2-tool import verify\n  openmoo2-tool --json import verify --data-dir ~/moo2-data\n"
+                          "\nExit 3 if there is no import yet, exit 1 if a file is missing or differs.\n",
+              .run = verify_command});
+}
+
+}  // namespace openmoo2::cli
