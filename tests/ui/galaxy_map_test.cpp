@@ -52,8 +52,11 @@ TEST_CASE("galaxy map: static layers in the original's order and places", "[ui][
     auto art = ui::load_galaxy_map_art(assets, view);
     REQUIRE(art);
     ui::Surface s;
+    s.fill(9);  // left over from another screen: the map is opaque and starts from black
     ui::draw_galaxy_map(s, **art, view, ui::MapViewport::whole_galaxy(15, 1));
     const auto& px = s.pixels();
+    CHECK(px.at({300, 400}) == 0);
+    CHECK(px.at({600, 470}) == 0);
     // starfield layers, then the frame (bar at the top, outside the map window, drawn without the map clip)
     CHECK(px.at({30, 30}) == 10);
     CHECK(px.at({40, 30}) == 11);

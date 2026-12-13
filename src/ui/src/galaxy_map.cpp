@@ -117,6 +117,9 @@ Expected<std::shared_ptr<const GalaxyMapArt>, std::string> load_galaxy_map_art(A
 
 void draw_galaxy_map(Surface& surface, const GalaxyMapArt& art, const sim::GalaxyView& view,
                      const MapViewport& viewport, const Parallax& parallax) {
+    // An opaque screen: start from black (index 0), whatever the previous screen left.
+    surface.clear_clip();
+    surface.fill(0);
     surface.set_palette(art.base_palette);
     // Starfield (three layers, each tiled to follow its parallax offset), clipped to the map window.
     surface.set_clip(kMapArea);
