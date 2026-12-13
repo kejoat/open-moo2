@@ -103,6 +103,15 @@ extracts to 352 `.LBX` files (English only: no `H?STRNGS.LBX`, no `INSTALL.LBX`)
   picture of 1.1, 1.30, 1.31 and the digital data decodes (1.31: 6,532 pictures, 30,929 frames, 0 failures). The
   main menu and the race selection rebuilt from decoded entries match the running game in all 307,200 pixels.
   DOSBox shows 6-bit colours as round(v x 255 / 63).
+- **Texts, records, sound, music** (#51, specs [`lbx-text.md`](../docs/re/formats/lbx-text.md),
+  [`lbx-sound.md`](../docs/re/formats/lbx-sound.md), tool `tools/lbxtext.py`, dumps only under `local/`). *Verified
+  2026-12-13:* every text/record entry is a u16 count, a u16 record size and the records (the loader checks the size);
+  text ends at the first NUL. Three global string tables are addressed by number (812, 397 and 177 strings; the
+  in-memory copies equal the files), message files by archive name + entry number, diplomacy entries hold up to 26
+  alternative wordings (one picked at random). Placeholders 0x80-0x95 are filled by per-family decoders (static).
+  Sound: `SOUND.LBX` entry 0 is a name list, entries 1-68 are WAV; all 96 WAV entries are 8-bit PCM (21.4 minutes).
+  **Music is streamed WAV** from `STREAM.LBX` / `STREAMHD.LBX` (main menu played STREAM 2); the `.MDI`/`.DIG` files
+  are sound-card drivers, there is no MIDI. Big rule tables are in the EXE; the LBX rule data is small.
 - **Saves** (spec: [`docs/re/formats/save.md`](../docs/re/formats/save.md); *verified 2026-12-13 against real 1.31
   saves with the turn harness `tools/turncmp/`, #36*): `SAVE<n>.GAM` is 208,000 bytes; colonies 250 x 0x169 from
   0x25D, planets 360 x 0x11 from 0x162E9 (u16 count at 0x162E7), stars 72 x 0x71 from 0x17AD3 (u16 count at
