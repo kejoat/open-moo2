@@ -1,0 +1,41 @@
+#include "openmoo2/platform/window.hpp"
+
+#include <catch2/catch_test_macros.hpp>
+
+#include "openmoo2/app/app.hpp"
+#include "openmoo2/platform/platform.hpp"
+#include "openmoo2/render/test_pattern.hpp"
+
+using namespace openmoo2;
+
+TEST_CASE("headless platform opens a window and presents the indexed canvas in both modes", "[platform]") {
+    platform::Platform platform({.app_name = "openmoo2-test", .headless = true});
+    CHECK(platform.info().video_driver == "dummy");
+    platform::Window window(
+        {.title = "test", .size = {1280, 960}, .resizable = true, .fullscreen = false, .vsync = false});
+    CHECK(window.renderer_name() == "software");
+    CHECK(window.output_size().w > 0);
+
+    const formats::Palette palette = render::test_palette();
+    for (const auto mode : {app::Presentation::classic, app::Presentation::modern}) {
+        const render::Presentation p = window.layout(app::scaling_for(mode));
+        render::Framebuffer8 canvas(p.logical);
+        app::draw_scene(canvas);
+        CHECK_NOTHROW(window.present(canvas, palette, p));
+    }
+    CHECK(window.poll_events().size() < 100);  // drains without blocking
+}
+
+TEST_CASE("present rejects a canvas of the wrong size with the sizes in the message", "[platform]") {
+    platform::Platform platform({.app_name = "openmoo2-test", .headless = true});
+    platform::Window window(
+        {.title = "test", .size = {640, 480}, .resizable = false, .fullscreen = false, .vsync = false});
+    const render::Presentation p = window.layout(app::scaling_for(app::Presentation::classic));
+    render::Framebuffer8 wrong({100, 100});
+    CHECK_THROWS_AS(window.present(wrong, render::test_palette(), p), platform::PlatformError);
+}
+
+TEST_CASE("a second Platform at the same time is refused", "[platform]") {
+    platform::Platform first({.app_name = "a", .headless = true});
+    CHECK_THROWS_AS(platform::Platform({.app_name = "b", .headless = true}), platform::PlatformError);
+}

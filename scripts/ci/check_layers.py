@@ -1,0 +1,85 @@
+"""CI check of the layer order (ADR 0005): lower layers never link or include higher ones, only platform uses SDL3.
+
+Checks, for every module under src/:
+  * `openmoo2::<other>` names in its CMakeLists.txt and `#include "openmoo2/<other>/..."` in its sources and headers
+    must point to a strictly lower layer (the same table as cmake/OpenMOO2Options.cmake, which also fails the
+    configure step for a link violation);
+  * SDL3 (`#include <SDL3/...>`, `SDL3::` in CMake) only in src/platform and in tests/platform.
+Run: python3 -I scripts/ci/check_layers.py [--verbose]. Exit code 1 lists every violation.
+"""
+import argparse
+import logging
+import re
+import sys
+from pathlib import Path
+
+log = logging.getLogger("layers")
+
+# Keep in sync with cmake/OpenMOO2Options.cmake.
+LAYERS = {
+    "core": 0, "formats": 1, "sim": 2, "content": 3, "save": 3, "mods": 3, "scripting": 3,
+    "render": 4, "ui": 4, "audio": 4, "platform": 5, "app": 6, "cli": 6, "viewer": 6,
+}
+SOURCE_SUFFIXES = {".cpp", ".hpp", ".h", ".cc", ".in"}
+INCLUDE_RE = re.compile(r'#\s*include\s+"openmoo2/([a-z0-9_]+)/')
+CMAKE_DEP_RE = re.compile(r"openmoo2::([a-z0-9_]+)")
+SDL_INCLUDE_RE = re.compile(r"#\s*include\s*[<\"]SDL3?/")
+
+
+def check(root: Path) -> list[str]:
+    problems: list[str] = []
+    src = root / "src"
+    present = {p.name for p in src.iterdir() if p.is_dir()}
+    for unknown in sorted(present - LAYERS.keys()):
+        problems.append(f"src/{unknown}: not in the layer table of scripts/ci/check_layers.py (ADR 0005)")
+    for module in sorted(present & LAYERS.keys()):
+        level = LAYERS[module]
+        for path in sorted((src / module).rglob("*")):
+            if not path.is_file():
+                continue
+            rel = path.relative_to(root).as_posix()
+            text = path.read_text(encoding="utf-8", errors="replace")
+            if path.name == "CMakeLists.txt":
+                deps = [(m, "links") for m in CMAKE_DEP_RE.findall(text)]
+                if "SDL3::" in text and module != "platform":
+                    problems.append(f"{rel}: only platform may link SDL3")
+            elif path.suffix in SOURCE_SUFFIXES:
+                deps = [(m, "includes") for m in INCLUDE_RE.findall(text)]
+                if SDL_INCLUDE_RE.search(text) and module != "platform":
+                    problems.append(f"{rel}: only platform may include SDL")
+            else:
+                continue
+            for other, verb in deps:
+                if other == module:
+                    continue
+                if other not in LAYERS:
+                    problems.append(f"{rel}: {verb} unknown module '{other}'")
+                elif LAYERS[other] >= level:
+                    problems.append(
+                        f"{rel}: module '{module}' (layer {level}) {verb} '{other}' (layer {LAYERS[other]}); "
+                        "lower layers never use higher or equal ones")
+    # Tests may use anything, but SDL stays in the platform tests.
+    tests = root / "tests"
+    if tests.is_dir():
+        for path in sorted(tests.rglob("*")):
+            if path.is_file() and path.suffix in SOURCE_SUFFIXES and path.relative_to(tests).parts[0] != "platform":
+                if SDL_INCLUDE_RE.search(path.read_text(encoding="utf-8", errors="replace")):
+                    problems.append(f"{path.relative_to(root).as_posix()}: only the platform tests may include SDL")
+    return problems
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("--root", type=Path, default=Path(__file__).resolve().parents[2])
+    parser.add_argument("--verbose", action="store_true")
+    args = parser.parse_args()
+    logging.basicConfig(level=logging.DEBUG if args.verbose else logging.INFO, format="%(message)s")
+    problems = check(args.root)
+    for p in problems:
+        log.error("layer check: %s", p)
+    log.info("layer check: %s", "FAILED (%d violations)" % len(problems) if problems else "ok")
+    return 1 if problems else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

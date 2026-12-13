@@ -80,3 +80,14 @@ STATUS.md
 .ignore
 .env.example
 scripts/link-skills.ps1
+
+# build output (the default build folder is local/build/<preset>; these cover builds started elsewhere)
+build/
+cmake-build-*/
+vcpkg_installed/
+CMakeUserPresets.json
+CMakeCache.txt
+CMakeFiles/
+compile_commands.json
+Testing/
+logs/

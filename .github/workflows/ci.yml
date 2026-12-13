@@ -62,11 +62,139 @@ jobs:
         run: git ls-files -z '*.py' | xargs -0 python3 -I -m py_compile
       - name: Unit tests (synthetic data only)
         run: python3 -I -m unittest discover original/tools/tests
+      - name: Layer order and SDL3 rule (ADR 0005)
+        run: |
+          python3 -I -m unittest discover scripts/ci
+          python3 -I scripts/ci/check_layers.py --verbose
+
+  format:
+    name: format (clang-format 21)
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      # Pinned: local developers use clang-format 21 (docs/building.md).
+      - run: python -m pip install "clang-format~=21.1.0"
+      - name: clang-format --dry-run --Werror
+        run: |
+          clang-format --version
+          mapfile -d '' files < <(git ls-files -z -- 'src/*.cpp' 'src/*.hpp' 'tests/*.cpp' 'tests/*.hpp')
+          echo "checking ${#files[@]} files"
+          if [ "${#files[@]}" -gt 0 ]; then clang-format --dry-run --Werror "${files[@]}"; fi
+
+  # C++ build + test. Linux: the shared self-hosted runners when USE_SELF_HOSTED is true (their image has the
+  # toolchain, cmake, ninja and sccache), otherwise ubuntu-latest. Docs-only pushes skip these jobs (needs.changes).
+  linux:
+    name: linux (${{ matrix.preset }})
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
+    runs-on: ${{ vars.USE_SELF_HOSTED == 'true' && fromJSON('["self-hosted","linux","x64","openmoo2"]') || 'ubuntu-24.04' }}
+    env:
+      VCPKG_DISABLE_METRICS: "1"
+      # self-hosted: sccache's local disk cache on the runner instead of the GitHub Actions cache
+      SCCACHE_GHA_ENABLED: ${{ vars.USE_SELF_HOSTED == 'true' && 'false' || 'true' }}
+      SCCACHE_IDLE_TIMEOUT: "0" # keep the server (and its statistics) alive through the long test step
+      CMAKE_C_COMPILER_LAUNCHER: sccache
+      CMAKE_CXX_COMPILER_LAUNCHER: sccache
+    strategy:
+      fail-fast: false
+      matrix:
+        # linux-clang-sanitize = ASan + UBSan
+        preset: [linux-gcc-debug, linux-clang-sanitize]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Install tools
+        if: runner.environment == 'github-hosted' # the self-hosted image has them (ci/runner/Dockerfile of the a4 repo)
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends ninja-build clang cmake pkg-config autoconf automake libtool \
+            autoconf-archive curl zip unzip tar
+          # SDL3 window systems and udev: vcpkg's X11/Wayland ports use these system packages (docs/building.md)
+          sudo apt-get install -y --no-install-recommends libx11-dev libxext-dev libxcursor-dev libxi-dev \
+            libxfixes-dev libxrandr-dev libxrender-dev libxtst-dev libwayland-dev libxkbcommon-dev libegl-dev libgl-dev \
+            libudev-dev libltdl-dev libtool-bin gettext autopoint gperf bison flex python3-venv
+          g++ --version | head -1
+          clang++ --version | head -1
+      - uses: mozilla-actions/sccache-action@fc920bf0ec8de6ee65d409111f7ec508035751ba # v0.0.11
+        if: runner.environment == 'github-hosted' # self-hosted: sccache is preinstalled
+      - name: Restore vcpkg caches
+        if: runner.environment == 'github-hosted' # self-hosted: the vcpkg caches stay on the runner's disk
+        id: cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            local/cache/vcpkg-binary-linux
+            local/cache/vcpkg-downloads
+          key: vcpkg-${{ runner.os }}-${{ matrix.preset }}-${{ hashFiles('vcpkg.json', 'cmake/**') }}
+          restore-keys: |
+            vcpkg-${{ runner.os }}-${{ matrix.preset }}-
+      - name: Build and test
+        run: ./build.sh all ${{ matrix.preset }}
+      - name: sccache statistics
+        if: always()
+        run: sccache --show-stats
+      - name: Save vcpkg caches
+        if: always() && runner.environment == 'github-hosted' && steps.cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            local/cache/vcpkg-binary-linux
+            local/cache/vcpkg-downloads
+          key: vcpkg-${{ runner.os }}-${{ matrix.preset }}-${{ hashFiles('vcpkg.json', 'cmake/**') }}
+
+  # Windows: the self-hosted VM (labels self-hosted,windows,x64,openmoo2; Build Tools, sccache and vcpkg set up) while the
+  # repository variable USE_SELF_HOSTED_WINDOWS is true, else windows-latest. Self-hosted: sccache keeps its local disk
+  # cache and the vcpkg caches stay on the runner (as in the a4 workflow), so those steps run on hosted runners only.
+  windows:
+    name: windows (windows-debug)
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
+    runs-on: ${{ vars.USE_SELF_HOSTED_WINDOWS == 'true' && fromJSON('["self-hosted","windows","x64","openmoo2"]') || 'windows-latest' }}
+    env:
+      VCPKG_DISABLE_METRICS: "1"
+      SCCACHE_GHA_ENABLED: ${{ vars.USE_SELF_HOSTED_WINDOWS == 'true' && 'false' || 'true' }}
+      SCCACHE_IDLE_TIMEOUT: "0"
+      CMAKE_C_COMPILER_LAUNCHER: sccache
+      CMAKE_CXX_COMPILER_LAUNCHER: sccache
+      OPENMOO2_EMBED_DEBUG_INFO: "1" # /Z7 instead of /Zi: sccache cannot cache a shared PDB
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: mozilla-actions/sccache-action@fc920bf0ec8de6ee65d409111f7ec508035751ba # v0.0.11
+        if: runner.environment == 'github-hosted' # self-hosted: sccache is preinstalled, its cache stays on disk
+      - name: Restore vcpkg caches
+        if: runner.environment == 'github-hosted' # self-hosted: the vcpkg caches stay on the runner's disk
+        id: cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            local/cache/vcpkg-binary
+            local/cache/vcpkg-downloads
+          key: vcpkg-${{ runner.os }}-windows-debug-${{ hashFiles('vcpkg.json', 'cmake/**') }}
+          restore-keys: |
+            vcpkg-${{ runner.os }}-windows-debug-
+      - name: Build and test
+        shell: pwsh
+        run: ./build.ps1 -Preset windows-debug
+      - name: sccache statistics
+        if: always()
+        run: sccache --show-stats
+      - name: Save vcpkg caches
+        if: always() && runner.environment == 'github-hosted' && steps.cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            local/cache/vcpkg-binary
+            local/cache/vcpkg-downloads
+          key: vcpkg-${{ runner.os }}-windows-debug-${{ hashFiles('vcpkg.json', 'cmake/**') }}
 
   gate:
     name: gate (required jobs)
     if: always()
-    needs: [changes, guard, tests]
+    needs: [changes, guard, tests, format, linux, windows]
     runs-on: ubuntu-latest
     steps:
       - name: Verdict
@@ -74,7 +202,7 @@ jobs:
           NEEDS: ${{ toJSON(needs) }}
         run: |
           echo "$NEEDS" | jq -r 'to_entries[] | "\(.key)=\(.value.result)"'
-          # success and skipped (docs-only: tests) pass; failure and cancelled do not
+          # success and skipped (docs-only: tests, format, linux, windows) pass; failure and cancelled do not
           bad="$(echo "$NEEDS" | jq -r '[to_entries[] | select(.value.result != "success" and .value.result != "skipped") | .key] | join(" ")')"
           { echo "### CI verdict"; echo "- required jobs: $([ -z "$bad" ] && echo OK || echo "FAILED: $bad")"; } >> "$GITHUB_STEP_SUMMARY"
           [ -z "$bad" ]

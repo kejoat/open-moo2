@@ -1,0 +1,8 @@
+# cli: the fan and modding tool openmoo2-tool (issue #31): a small command framework (<area> <action>, --help with
+# examples, --json, documented exit codes, no prompts). Headless, no SDL. Commands come with their work packages
+# (LBX commands: #29).
+openmoo2_add_module(cli SOURCES src/tool.cpp DEPS openmoo2::core)
+
+add_executable(openmoo2-tool src/main.cpp)
+target_link_libraries(openmoo2-tool PRIVATE openmoo2::cli)
+openmoo2_configure_target(openmoo2-tool)

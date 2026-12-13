@@ -43,11 +43,18 @@ repository (<https://github.com/kejoat/open-atrain4>), installed on the VMs unde
 
 ## The CI workflow
 
-`.github/workflows/ci.yml` (issue #19): `changes` (docs-only pushes skip the tests), `guard` (rejects game files, the
-owner's original media folders, `local/`, AI/workflow files and provenance words; `scripts/ci/check_no_game_data.py`),
-`tests` (`py_compile` + `unittest discover original/tools/tests`), and the single required check
-**`gate (required jobs)`**: it passes only if every other job succeeded or was skipped on purpose. Triggers: push to
-`main` and manual runs only.
+`.github/workflows/ci.yml` (issues #19, #28): `changes` (docs-only pushes skip the tests and builds), `guard` (rejects
+game files, the owner's original media folders, `local/`, AI/workflow files and provenance words;
+`scripts/ci/check_no_game_data.py`), `tests` (`py_compile`, `unittest discover original/tools/tests`, the layer check
+`scripts/ci/check_layers.py`), `linux` (build + ctest of `linux-gcc-debug` and the ASan/UBSan preset
+`linux-clang-sanitize`), `windows` (`windows-debug`), and the single required check **`gate (required jobs)`**: it
+passes only if every other job succeeded or was skipped on purpose. Triggers: push to `main` and manual runs only.
+
+Runner switches (repository variables): `USE_SELF_HOSTED=true` puts `guard`, `tests` and `linux` on the shared Linux
+runners (image with toolchain, cmake, ninja, sccache); `USE_SELF_HOSTED_WINDOWS=true` puts `windows` on the Windows VM
+(labels `self-hosted,windows,x64,openmoo2`). Unset = GitHub-hosted runners (`ubuntu-24.04` / `windows-latest`). On
+self-hosted runners sccache and the vcpkg caches stay on the runner's disk; on hosted runners sccache uses the Actions
+cache and the vcpkg binary cache is restored/saved with `actions/cache`.
 
 ## CI design carried over from a4
 

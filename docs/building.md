@@ -1,0 +1,93 @@
+# Building OpenMOO2
+
+C++20, CMake presets, vcpkg with a pinned baseline ([ADR 0003](decisions/0003-language-and-build.md)). The build
+system is adapted from the OpenA4 project (commit `c990b4e16ef4a2e96c7fe3e3b459c06b145bbdee` of the owner's a4 repo).
+No game data is needed to build or to run the tests.
+
+## Prerequisites
+
+| Platform | Needed |
+|---|---|
+| Windows | Visual Studio Build Tools (or Visual Studio) with the **C++ x64 workload**, CMake >= 3.28, Ninja, Git, Python 3 (`py -3`) |
+| Linux | GCC >= 13 or Clang >= 17, CMake >= 3.28, Ninja, Git, curl, zip, unzip, tar, pkg-config, Python 3, and the system packages vcpkg's SDL3 build needs (Debian/Ubuntu: `libx11-dev libxext-dev libxcursor-dev libxi-dev libxfixes-dev libxrandr-dev libxrender-dev libxtst-dev libwayland-dev libxkbcommon-dev libegl-dev libgl-dev libudev-dev libltdl-dev libtool-bin autoconf automake libtool autoconf-archive gettext autopoint gperf bison flex`) |
+
+vcpkg is cloned and bootstrapped by the build scripts into `local/tools/vcpkg` (Windows) and `local/tools/vcpkg-linux`
+(Linux/WSL); its downloads and binary caches stay in `local/cache/`. Everything under `local/` is git-ignored. In a git
+worktree the tools and caches of the main working tree are used (override: `OPENMOO2_LOCAL_DIR`).
+
+## Build and test
+
+One command each (configure, build, test; low CPU priority, parallelism capped at max(2, cores / 4), override with
+`OPENMOO2_JOBS`; CI runs at full speed):
+
+```powershell
+.\build.ps1                              # Windows, preset windows-debug
+.\build.ps1 build -Preset windows-release
+.\build.ps1 test -Preset windows-asan
+.\build.ps1 -BuildDir local\build\mine   # own build folder (parallel builds)
+```
+
+```sh
+./build.sh                               # Linux / WSL, preset linux-gcc-debug
+./build.sh all linux-clang-sanitize      # ASan + UBSan
+./build.sh build linux-gcc-release
+```
+
+Output goes to `local/build/<preset>`. Without the scripts: set `VCPKG_ROOT` and run
+`cmake --preset <preset>`, `cmake --build local/build/<preset>`, `ctest --test-dir local/build/<preset>`.
+
+## Presets
+
+| Preset | Compiler | Notes |
+|---|---|---|
+| `windows-debug` / `windows-release` | MSVC | triplet `x64-windows-static-md`; release = RelWithDebInfo |
+| `windows-asan` | MSVC | Debug + AddressSanitizer |
+| `linux-gcc-debug` / `linux-gcc-release` | g++ | debug has `_GLIBCXX_ASSERTIONS` |
+| `linux-clang-sanitize` | clang++ | Debug + AddressSanitizer + UndefinedBehaviorSanitizer, `-fno-sanitize-recover` |
+
+Warnings are errors (`OPENMOO2_WARNINGS_AS_ERRORS=OFF` to relax locally). Formatting: `.clang-format` (Google-based,
+4 spaces, 120 columns); static analysis: `.clang-tidy`.
+
+## Layout and layer rule
+
+`src/<layer>/` is one CMake target `openmoo2::<layer>` per layer of
+[ADR 0005](decisions/0005-architecture-and-determinism.md); the namespace is `openmoo2::<layer>`, headers are
+`openmoo2/<layer>/...`:
+
+`core` (0) < `formats` (1) < `sim` (2) < `content`, `save`, `mods`, `scripting` (3) < `render`, `ui`, `audio` (4) <
+`platform` (5) < `app`, `cli`, `viewer` (6). Layers without code yet are INTERFACE libraries.
+
+A layer may link and include only layers with a lower number, and only `platform` uses SDL3. Two checks enforce it:
+`openmoo2_add_module()` in `cmake/OpenMOO2Options.cmake` stops the configure step on a linking violation, and
+`scripts/ci/check_layers.py` (ctest `layer_check`, also run by CI) checks `#include`s, CMake link lists and the SDL3
+rule. A new layer goes into both tables.
+
+## Programs
+
+- `openmoo2`: the game program. For now it shows a 640x480 8-bit indexed test canvas. `--classic` = exactly 640x480
+  at a whole-number factor (ADR 0004); default Modern = the canvas follows the window at a whole-number zoom, the
+  640x480 picture centred with filled bars. `--headless` (dummy video and audio drivers, software renderer) with
+  `--frames N` for tests; `--help` lists the rest.
+- `openmoo2-tool`: the fan and modding tool (`<area> <action>`, `--json`, `--help` with examples on every command,
+  documented exit codes, no prompts): see [`tool.md`](tool.md).
+
+## Tests
+
+Catch2 3 (`tests/<module>/*_test.cpp`, picked up automatically, one executable `openmoo2_tests`), plus ctest entries
+`layer_check` and `smoke_openmoo2_*` (the real programs, headless, a few frames). Tests never play sound or open a
+visible window: `SDL_VIDEO_DRIVER=offscreen`, `SDL_AUDIO_DRIVER=dummy` are set per test.
+
+## Logging and crash reports
+
+[ADR 0011](decisions/0011-logging-and-crash-reports.md): `openmoo2/core/log.hpp` (levels, per-module levels via
+`--log info,platform=debug` or the environment variable `OPENMOO2_LOG`, breadcrumbs with `OPENMOO2_LOG_SCOPE`),
+`openmoo2/core/crash.hpp` (report with stack trace, breadcrumbs and last log lines; minidump on Windows).
+
+## Continuous integration
+
+`.github/workflows/ci.yml` runs on pushes to `main` and manual runs only (feature branches are verified locally with the
+commands above). Jobs: `changes`, `guard` (no game data), `tests (python)` (incl. the layer check), `format` (clang-format 21), `linux`
+(`linux-gcc-debug`, `linux-clang-sanitize`), `windows` (`windows-debug`), and the required `gate`. Linux jobs run on the
+shared self-hosted runners when the repository variable `USE_SELF_HOSTED` is `true`, else on `ubuntu-24.04`
+([`ci-runners.md`](ci-runners.md)); Windows always on `windows-latest`. sccache and the vcpkg binary cache are used on
+hosted runners. Docs-only pushes skip the build jobs.

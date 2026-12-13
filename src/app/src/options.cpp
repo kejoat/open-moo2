@@ -1,0 +1,94 @@
+#include "openmoo2/app/options.hpp"
+
+#include <charconv>
+#include <format>
+
+namespace openmoo2::app {
+namespace {
+
+bool parse_int(std::string_view text, std::int64_t& out) {
+    const auto* end = text.data() + text.size();
+    const auto [ptr, ec] = std::from_chars(text.data(), end, out);
+    return ec == std::errc{} && ptr == end;
+}
+
+bool parse_size(std::string_view text, render::Size& out) {
+    const auto x = text.find('x');
+    std::int64_t w = 0;
+    std::int64_t h = 0;
+    if (x == std::string_view::npos || !parse_int(text.substr(0, x), w) || !parse_int(text.substr(x + 1), h) || w < 1 ||
+        h < 1 || w > 16384 || h > 16384) {
+        return false;
+    }
+    out = {static_cast<std::int32_t>(w), static_cast<std::int32_t>(h)};
+    return true;
+}
+
+}  // namespace
+
+ParseResult parse_options(std::span<const std::string_view> args) {
+    ParseResult result;
+    Options& o = result.options;
+    for (std::size_t i = 0; i < args.size(); ++i) {
+        const std::string_view a = args[i];
+        const auto value = [&]() -> std::string_view {
+            if (i + 1 >= args.size()) {
+                result.error = std::format("option {} needs a value", a);
+                return {};
+            }
+            return args[++i];
+        };
+        if (a == "--classic") {
+            o.presentation = Presentation::classic;
+        } else if (a == "--modern") {
+            o.presentation = Presentation::modern;
+        } else if (a == "--headless") {
+            o.headless = true;
+        } else if (a == "--fullscreen") {
+            o.fullscreen = true;
+        } else if (a == "--no-vsync") {
+            o.vsync = false;
+        } else if (a == "--help" || a == "-h") {
+            o.show_help = true;
+        } else if (a == "--version") {
+            o.show_version = true;
+        } else if (a == "--frames") {
+            const std::string_view v = value();
+            if (result.error.empty() && (!parse_int(v, o.frames) || o.frames < 1)) {
+                result.error = std::format("--frames needs a positive whole number, got '{}'", v);
+            }
+        } else if (a == "--window") {
+            const std::string_view v = value();
+            if (result.error.empty() && !parse_size(v, o.window_size)) {
+                result.error = std::format("--window needs WIDTHxHEIGHT (1..16384), got '{}'", v);
+            }
+        } else if (a == "--log") {
+            o.log_levels = std::string{value()};
+        } else if (a == "--log-file") {
+            o.log_file = std::string{value()};
+        } else {
+            result.error = std::format("unknown argument '{}' (see --help)", a);
+        }
+        if (!result.error.empty()) {
+            break;
+        }
+    }
+    return result;
+}
+
+std::string_view usage_text() noexcept {
+    return "usage: openmoo2 [options]\n"
+           "  --classic        Classic presentation: exactly 640x480, whole-number scaling, no extras\n"
+           "  --modern         Modern presentation (the default)\n"
+           "  --window WxH     window size in pixels (default: largest multiple of 640x480 that fits)\n"
+           "  --fullscreen     borderless fullscreen\n"
+           "  --no-vsync       do not wait for the display refresh\n"
+           "  --headless       dummy video driver, no sound, software renderer (tests)\n"
+           "  --frames N       exit after N frames (smoke tests)\n"
+           "  --log SPEC       log levels, e.g. info,platform=debug (also env OPENMOO2_LOG)\n"
+           "  --log-file PATH  write a rotating log file\n"
+           "  --version        print the version and exit\n"
+           "  --help           print this text and exit\n";
+}
+
+}  // namespace openmoo2::app

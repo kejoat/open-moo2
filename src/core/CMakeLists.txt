@@ -1,0 +1,21 @@
+# core: basic building blocks shared by every module (no SDL, no file-system policy, no game rules): logging, crash
+# handler, SHA-256, version. Adapted from OpenA4.
+configure_file(src/version.cpp.in ${CMAKE_CURRENT_BINARY_DIR}/version.cpp @ONLY)
+
+find_package(spdlog CONFIG REQUIRED)
+find_package(cpptrace CONFIG REQUIRED)
+
+openmoo2_add_module(core SOURCES
+    ${CMAKE_CURRENT_BINARY_DIR}/version.cpp
+    src/log.cpp
+    src/scopes.cpp
+    src/crash.cpp
+    src/sha256.cpp)
+
+# spdlog and cpptrace stay private: other modules log through openmoo2/core/log.hpp only (ADR 0011).
+target_link_libraries(openmoo2_core PRIVATE spdlog::spdlog cpptrace::cpptrace)
+if(WIN32)
+    target_link_libraries(openmoo2_core PRIVATE dbghelp)   # MiniDumpWriteDump
+endif()
+# Log lines show source paths relative to the repository root.
+target_compile_definitions(openmoo2_core PRIVATE OPENMOO2_SOURCE_ROOT="${PROJECT_SOURCE_DIR}/")

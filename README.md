@@ -24,8 +24,9 @@ rules in our own words: no extracted assets, texts or code listings.
 
 ## Status
 
-Early reverse-engineering phase. Nothing about the remake (language, engine, scope) is decided yet; the planning
-research and draft decisions are in [`docs/design/remake-planning.md`](docs/design/remake-planning.md).
+Reverse-engineering phase with the remake's skeleton in place (milestone M0: build system, layers, logging and crash
+handling, window with an indexed canvas, CI). The planning research and decisions are in
+[`docs/design/remake-planning.md`](docs/design/remake-planning.md) and [`docs/decisions/`](docs/decisions/).
 
 | Where | What |
 |---|---|
@@ -34,6 +35,22 @@ research and draft decisions are in [`docs/design/remake-planning.md`](docs/desi
 | [`docs/design/`](docs/design/) | remake planning and design proposals (nothing decided until an ADR is accepted) |
 | [`docs/re/`](docs/re/) | reverse-engineering notes and specs (`formats/`: file format specs, start with [`lbx.md`](docs/re/formats/lbx.md)) |
 | [`docs/tooling.md`](docs/tooling.md) | tools used for the reverse engineering |
+
+## Building
+
+C++20 with CMake presets and vcpkg; one command per platform (details, prerequisites and presets in
+[`docs/building.md`](docs/building.md)):
+
+```powershell
+.\build.ps1            # Windows (MSVC): configure, build, test
+```
+
+```sh
+./build.sh             # Linux / WSL (GCC): configure, build, test
+```
+
+`openmoo2 --classic` shows the 640x480 test canvas exactly, `openmoo2` in Modern mode scales it to the window;
+`openmoo2-tool --help` lists the fan and modding tool ([`docs/tool.md`](docs/tool.md)). No game data is needed yet.
 
 Open work is tracked in [GitHub issues](https://github.com/kejoat/open-moo2/issues).
 

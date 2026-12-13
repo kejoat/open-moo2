@@ -1,0 +1,50 @@
+"""Unit tests of check_layers.py with synthetic module trees."""
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import check_layers  # noqa: E402
+
+
+def make_tree(root: Path, files: dict[str, str]) -> None:
+    for name, text in files.items():
+        path = root / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text, encoding="utf-8")
+
+
+class CheckLayersTest(unittest.TestCase):
+    def run_check(self, files: dict[str, str]) -> list[str]:
+        with tempfile.TemporaryDirectory() as tmp:
+            make_tree(Path(tmp), files)
+            return check_layers.check(Path(tmp))
+
+    def test_clean_tree(self):
+        self.assertEqual(self.run_check({
+            "src/core/CMakeLists.txt": "openmoo2_add_module(core)\n",
+            "src/render/CMakeLists.txt": "openmoo2_add_module(render DEPS openmoo2::core)\n",
+            "src/render/src/a.cpp": '#include "openmoo2/core/log.hpp"\n#include "openmoo2/render/x.hpp"\n',
+        }), [])
+
+    def test_lower_layer_includes_higher(self):
+        problems = self.run_check({"src/core/src/a.cpp": '#include "openmoo2/render/x.hpp"\n'})
+        self.assertEqual(len(problems), 1)
+        self.assertIn("core", problems[0])
+
+    def test_lower_layer_links_higher(self):
+        problems = self.run_check({"src/sim/CMakeLists.txt": "openmoo2_add_module(sim DEPS openmoo2::app)\n"})
+        self.assertEqual(len(problems), 1)
+
+    def test_sdl_only_in_platform(self):
+        self.assertEqual(self.run_check({"src/platform/src/a.cpp": "#include <SDL3/SDL.h>\n"}), [])
+        self.assertEqual(len(self.run_check({"src/render/src/a.cpp": "#include <SDL3/SDL.h>\n"})), 1)
+        self.assertEqual(len(self.run_check({"src/app/CMakeLists.txt": "target_link_libraries(x SDL3::SDL3)\n"})), 1)
+
+    def test_unknown_module(self):
+        self.assertEqual(len(self.run_check({"src/mystery/CMakeLists.txt": ""})), 1)
+
+
+if __name__ == "__main__":
+    unittest.main()
