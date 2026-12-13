@@ -549,7 +549,8 @@ public:
         const int rows = std::max(1, t.height / kRowHeight - 1);
         rows_ = rows;
         const std::size_t total_lines = (bytes_.size() + 15) / 16;
-        first_ = std::min(first_, total_lines > static_cast<std::size_t>(rows) ? total_lines - rows : 0);
+        first_ = std::min(
+            first_, total_lines > static_cast<std::size_t>(rows) ? total_lines - static_cast<std::size_t>(rows) : 0);
         draw_text(t.canvas, 8, 2, std::format("{} BYTES, TYPE GUESS: {}", bytes_.size(), formats::to_string(type_)), 4);
         for (int r = 0; r < rows; ++r) {
             const std::size_t line = first_ + static_cast<std::size_t>(r);

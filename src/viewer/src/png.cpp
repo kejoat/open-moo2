@@ -49,7 +49,7 @@ bool build(Huffman& h, std::span<const std::uint8_t> lengths) {
         return true;
     }
     int left = 1;
-    for (int len = 1; len <= 15; ++len) {
+    for (std::size_t len = 1; len <= 15; ++len) {
         left <<= 1;
         left -= h.count[len];
         if (left < 0) {
@@ -57,7 +57,7 @@ bool build(Huffman& h, std::span<const std::uint8_t> lengths) {
         }
     }
     std::array<std::uint16_t, 16> offs{};
-    for (int len = 1; len < 15; ++len) {
+    for (std::size_t len = 1; len < 15; ++len) {
         offs[len + 1] = static_cast<std::uint16_t>(offs[len] + h.count[len]);
     }
     for (std::size_t sym = 0; sym < lengths.size(); ++sym) {
@@ -72,7 +72,7 @@ int decode_symbol(BitReader& in, const Huffman& h) {
     int code = 0;
     int first = 0;
     int index = 0;
-    for (int len = 1; len <= 15; ++len) {
+    for (std::size_t len = 1; len <= 15; ++len) {
         code |= static_cast<int>(in.get(1));
         if (in.overrun) {
             return -1;
