@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
 r"""Build the reference install of Master of Orion II 1.31 from the own CD content (original/cd/*.rar).
 
-  py -3 -I original\tools\install\install_moo2.py [--language en|de|fr|it|es] [--verbose] [--force] [--write-manifest] [--target DIR]
+  py -3 -I original\tools\install\install_moo2.py [--language en|de|fr|it|es] [--english-data DIR|--german-data DIR] [--compare-source] [--verbose] [--force] [--write-manifest] [--target DIR]
 
 What it does (details: original/tools/install/README.md, docs/re/setup.md):
   1. extracts the RAR with 7-Zip into a staging folder (never touches original/cd),
   2. selects the files of the DOS "complete install" (rules below) and generates ORIONCD.INI, DIG.INI, MDI.INI (+ LANGUAGE.INI for fr),
   3. sets the text language: the language is a 1-byte default compiled into ORION2.EXE (2 places) and a string table size check, see the comment at LANGUAGES;
+     with --english-data (GOG/Steam folder) en is the EXACT English 1.31 install (language bytes only + 13 hash-verified files of that source), see README.md;
      for every language but the CD's own (fr) the EXE is patched (2 language bytes + the expected size of the string table) and the unmodified CD EXE is kept as ORION2.EXE.orig,
   4. hashes everything (SHA-256) and compares with the committed manifest-1.31-<language>.sha256,
   5. writes original/install/1.31-<language>/ (default) and original/install/1.31-<language>.manifest.sha256.
@@ -70,6 +71,38 @@ STRINGS_LETTER = {'en': 'E', 'de': 'G', 'fr': 'F', 'es': 'S', 'it': 'I'}
 LANG_PATCH_OFFSETS = (615156, 1048607)      # file offsets of the language byte immediates (CD value 2)
 SIZE_TABLE_OFFSET = 1048252                 # u32 expected record size of language 0; one 24-byte entry per language
 SIZE_TABLE_STRIDE = 24
+# Exact install (issue #21): the English 1.31 release is the CD's EXE with ONLY the two language bytes at 0 (SHA-256 below,
+# identical to the EXE of an installed English 1.31 game) plus these files of an English 1.31 data source (a GOG or Steam
+# installation of the digital release carries them; the tool takes nothing else from it: 8 other files of that source
+# are 1.40b-era data and differ from the 1.31 release, see docs/re/setup.md). Hashes verified 2026-12-13 against the
+# digital release and the English 1.31 installed game (comparison only).
+EXPECTED_EN_EXE_SHA256 = '4e11be14217b4aafa1839f333bf5eba037f98b0c44e9e4752c96c464c260419f'
+_DIPLOMS = '69f0c918b5d00e8557f3174f667126744dd4bdda7674d14ccafe2f10357af4a0'
+_EVENTMS = '93cdf2af27d8b2af88c6fafd777cac8eeecc40ae160c83570aca0bd23f3cdb62'
+ENGLISH_SOURCE_FILES = {
+    'DIPLOMSF.LBX': _DIPLOMS, 'DIPLOMSG.LBX': _DIPLOMS, 'DIPLOMSS.LBX': _DIPLOMS,      # English texts in the F/G/S slots
+    'EVENTMSF.LBX': _EVENTMS, 'EVENTMSG.LBX': _EVENTMS, 'EVENTMSS.LBX': _EVENTMS,
+    'HELP.LBX': '78f8f0b6b6d05426de5b36116fbc8d1e4863305ad3fb659ae0ad3d3bbe83d7dd',
+    'HESTRNGS.LBX': 'a3193f56d12ae512ab8a78cc50aba9df44d6d614a4cc23b14ec7b9f1b09cbf30',   # 1.31 table, 13521-byte records
+    'IFONTS.LBX': 'd7c892ebfa7f127baf3135da630d57189460bb3263a2082a2aec33388daf4a9b',
+    'WARNING.LBX': 'ca4b3df8e37b8e5b7708de74958711bb79434c1aa57cd1684b1cc2db7e8d4ca7',
+    'INSTALL.LBX': '29455bbf6e4cbb11fd9747419e876d5d32a04b180f5e791b56c8f8735268e1b5',   # installer data, English version
+    'FILEDATA.LBX': '68cf8a0177cff4c5c64051067bf6ab56fc02f7f6e2995584c3a760bc7b795314',   # installer data, English version
+    'README.TXT': 'bd6e43b6bf7453408db84178229ccb35779f8143884c71edeaf39ef1f8ca139f',
+}
+# The CD's complete install also holds the files of the other box languages; an English install (the installed English
+# 1.31 game, the digital release) has none of them, only README.TXT, and never loads them with language 0. Dropped for
+# the exact English install (the other languages' readmes, string tables, fonts, help, credits and menu sets).
+ENGLISH_DROP = ('LEAESTO.TXT LIESMCHD.TXT LISEZ.TXT READMEI.TXT DIPLOMSI.LBX EVENTMSI.LBX ESTRFREN.LBX ESTRGERM.LBX '
+                'ESTRITAL.LBX ESTRPOLI.LBX ESTRSPAN.LBX FONTSF.LBX FONTSG.LBX FONTSI.LBX FONTSS.LBX FRECRDTS.LBX '
+                'FRESKLLS.LBX FRETECD.LBX FRE_HELP.LBX GERCRDTS.LBX GERSKLLS.LBX GERTECD.LBX GER_HELP.LBX HERODATF.LBX '
+                'HERODATG.LBX HERODATI.LBX HERODATS.LBX HFSTRNGS.LBX HGSTRNGS.LBX HISTRNGS.LBX HSSTRNGS.LBX ITACRDTS.LBX '
+                'ITASKLLS.LBX ITATECD.LBX ITA_HELP.LBX MAINFREN.LBX MAINGERM.LBX MAINITAL.LBX MAINSPAN.LBX RSTRING1.LBX '
+                'RSTRING2.LBX RSTRING3.LBX RSTRING4.LBX RSTRINGS.LBX SIMTEX.LBX SPACRDTS.LBX SPASKLLS.LBX SPATECD.LBX '
+                'SPA_HELP.LBX').split()
+# language -> known files of its 1.31 data source; German: none recorded yet (use --compare-source on a German source)
+EXACT_SOURCES = {'en': ENGLISH_SOURCE_FILES, 'de': {}}
+
 CD_EXPECTED_SIZES = {'en': 13521, 'de': 15617, 'fr': 16525, 'es': 15592, 'it': 14031}   # constants in the CD EXE
 
 
@@ -106,6 +139,55 @@ def patch_language(exe: bytes, lang: str, record_size: int) -> bytes:
                      f'expected {CD_EXPECTED_SIZES[l]}: not the 1.31 CD EXE')
     struct.pack_into('<I', out, SIZE_TABLE_OFFSET + SIZE_TABLE_STRIDE * LANGUAGES[lang], record_size)
     return bytes(out)
+
+
+def language_exe(exe: bytes, lang: str) -> bytes:
+    """CD EXE with only the two language bytes changed (the exact install; no size table patch)."""
+    out = bytearray(exe)
+    for off in LANG_PATCH_OFFSETS:
+        if out[off] != LANGUAGES[CD_LANGUAGE]:
+            sys.exit(f'ORION2.EXE byte at offset {off} is {out[off]}, expected {LANGUAGES[CD_LANGUAGE]}: not the 1.31 CD EXE')
+        out[off] = LANGUAGES[lang]
+    return bytes(out)
+
+
+def index_source(src: Path) -> dict[str, list[Path]]:
+    """Upper-case file name -> paths in a game folder (root first, up to 3 levels: a Steam/GOG layout may nest it)."""
+    if not src.is_dir():
+        sys.exit(f'data source {src} is not a folder')
+    idx: dict[str, list[Path]] = {}
+    for p in sorted(src.rglob('*'), key=lambda q: (len(q.parts), str(q).upper())):
+        if p.is_file() and len(p.relative_to(src).parts) <= 3:
+            idx.setdefault(p.name.upper(), []).append(p)
+    return idx
+
+
+def pick_source_files(src: Path, known: dict[str, str]) -> dict[str, Path]:
+    """The files of `known` from the source, each with the expected SHA-256 (stops naming the values otherwise)."""
+    idx, out, errs = index_source(src), {}, []
+    for name, want in known.items():
+        cands = idx.get(name, [])
+        if not cands:
+            errs.append(f'{name} not found under {src}')
+            continue
+        for c in cands:
+            if sha256(c) == want:
+                out[name] = c
+                break
+        else:
+            errs.append(f'{name}: SHA-256 {sha256(cands[0])} ({cands[0]}) differs from the expected 1.31 {want}')
+    if errs:
+        sys.exit('the data source is not the expected 1.31 game folder:\n  ' + '\n  '.join(errs))
+    return out
+
+
+def compare_source(cd_files: list[Path], src: Path):
+    """--compare-source: list the files of the source that differ from the CD (to build a known-hash list)."""
+    cd = {p.name.upper(): p for p in cd_files}
+    print('name  CD size  source size  source sha256')
+    for name, paths in sorted(index_source(src).items()):
+        if name in cd and sha256(cd[name]) != sha256(paths[0]):
+            print(f'{name}  {cd[name].stat().st_size}  {paths[0].stat().st_size}  {sha256(paths[0])}')
 
 
 def find_root() -> Path:
@@ -165,8 +247,8 @@ def read_manifest(path: Path) -> dict[str, str]:
     return m
 
 
-def write_manifest(path: Path, m: dict[str, str], lang: str):
-    lines = [f'# SHA-256 of the files of the {VERSION} reference install, language {lang} (sha256sum format, names relative to the install)']
+def write_manifest(path: Path, m: dict[str, str], lang: str, variant: str):
+    lines = [f'# SHA-256 of the files of the {VERSION} install, language {lang}, {variant} (sha256sum format, names relative to the install)']
     lines += [f'{h}  {n}' for n, h in sorted(m.items(), key=lambda kv: kv[0].upper())]
     path.write_text('\n'.join(lines) + '\n', encoding='ascii', newline='\n')
 
@@ -185,6 +267,12 @@ def main():
     ap.add_argument('--force', action='store_true', help='rewrite the install files even if they already match')
     ap.add_argument('--write-manifest', action='store_true',
                     help='(re)write the committed manifest from this CD (only when the file set rules changed)')
+    ap.add_argument('--english-data', type=Path, metavar='DIR',
+                    help='English 1.31 data source (GOG or Steam install folder): gives the exact English install (--language en)')
+    ap.add_argument('--german-data', type=Path, metavar='DIR',
+                    help='German 1.31 data source for the exact German install (its known-hash list is not recorded yet)')
+    ap.add_argument('--compare-source', action='store_true',
+                    help='only list the files of --english-data/--german-data that differ from the CD, then exit')
     ap.add_argument('-l', '--language', choices=sorted(LANGUAGES), default='en', help='text language (default en)')
     ap.add_argument('--target', type=Path, help='install folder (default <repo>/original/install/1.31-<language>)')
     a = ap.parse_args()
@@ -193,7 +281,23 @@ def main():
     root = find_root()
     here = Path(__file__).resolve().parent
     lang = a.language
-    committed = here / f'manifest-{VERSION}-{lang}.sha256'
+    source_dir = {'en': a.english_data, 'de': a.german_data}.get(lang)
+    if not a.compare_source:
+        for opt, l in ((a.english_data, 'en'), (a.german_data, 'de')):
+            if opt and lang != l:
+                sys.exit(f'--{"english" if l == "en" else "german"}-data is only used with --language {l} (got {lang})')
+    exact = bool(source_dir) and not a.compare_source
+    variant = 'official' if lang == CD_LANGUAGE else 'exact' if exact else 'interim'
+    if exact and not EXACT_SOURCES.get(lang):
+        sys.exit(f'--language {lang} with a data source: no known-hash list for a {lang} 1.31 source is recorded yet. Run '
+                 f'--compare-source with it to list the files that differ from the CD, then add them to EXACT_SOURCES')
+    if not exact and lang != CD_LANGUAGE and not a.compare_source:
+        log.warning('INTERIM install, language %s: ORION2.EXE gets the language bytes AND a patched string-table size, and '
+                    'the H%sSTRNGS.LBX table is the CD\'s older 1.30 one. This is NOT the original %s install%s',
+                    lang, STRINGS_LETTER[lang], lang,
+                    ' (pass --english-data <GOG/Steam folder> for the exact one)' if lang == 'en' else
+                    ' (pass --german-data <folder> once a German 1.31 source is known)' if lang == 'de' else '')
+    committed = here / f'manifest-{VERSION}-{lang}{"" if exact or lang == CD_LANGUAGE else "-interim"}.sha256'
     target = (a.target or root / 'original' / 'install' / f'{VERSION}-{lang}').resolve()
     stage = root / 'local' / 'tmp' / 'install-stage'
     rars = sorted((root / 'original' / 'cd').glob('*.rar'))
@@ -214,8 +318,28 @@ def main():
     got = {p.name: sha256(p) for p in files}
     if got['ORION2.EXE'] != EXPECTED_EXE_SHA256:
         sys.exit(f'ORION2.EXE SHA-256 {got["ORION2.EXE"]} differs from the 1.31 reference {EXPECTED_EXE_SHA256}')
+    if a.compare_source:
+        if not (a.english_data or a.german_data):
+            sys.exit('--compare-source needs --english-data or --german-data')
+        compare_source(files, a.english_data or a.german_data)
+        rmtree(stage)
+        return
     generated = generated_files(lang)       # name -> bytes, written as is
-    if lang != CD_LANGUAGE:
+    if exact:
+        # only the two language bytes; the language-dependent files come from the data source (hash-verified)
+        exe_path = next(p for p in files if p.name.upper() == 'ORION2.EXE')
+        cd_exe = exe_path.read_bytes()
+        new_exe = language_exe(cd_exe, lang)
+        if lang == 'en' and hashlib.sha256(new_exe).hexdigest() != EXPECTED_EN_EXE_SHA256:
+            sys.exit(f'English EXE SHA-256 {hashlib.sha256(new_exe).hexdigest()} differs from the English 1.31 {EXPECTED_EN_EXE_SHA256}')
+        generated['ORION2.EXE.orig'] = cd_exe
+        generated['ORION2.EXE'] = new_exe
+        src_files = pick_source_files(source_dir, EXACT_SOURCES[lang])
+        drop = {n.upper() for n in ENGLISH_DROP} if lang == 'en' else set()
+        files = [src_files.get(p.name.upper(), p) for p in files if p is not exe_path and p.name.upper() not in drop]
+        got = {p.name: sha256(p) for p in files}
+        log.info('exact %s install: %d files from the data source %s', lang, len(src_files), source_dir)
+    elif lang != CD_LANGUAGE:
         # patched EXE replaces the CD one; the unmodified CD EXE stays next to it (patch rule of CLAUDE.md)
         exe_path = next(p for p in files if p.name.upper() == 'ORION2.EXE')
         cd_exe = exe_path.read_bytes()
@@ -228,7 +352,7 @@ def main():
     log.info('language %s: %d files (%d from the CD + %d generated)', lang, len(got), len(files), len(generated))
 
     if a.write_manifest:
-        write_manifest(committed, got, lang)
+        write_manifest(committed, got, lang, variant)
         print(f'wrote {committed} ({len(got)} files)')
     if not committed.exists():
         sys.exit(f'{committed} missing: run once with --write-manifest to create it')
@@ -262,7 +386,7 @@ def main():
     errs = compare(got, final, f'install {target}')
     if errs:
         sys.exit('verification failed:\n  ' + '\n  '.join(errs[:20]))
-    write_manifest(target.parent / f'{VERSION}-{lang}.manifest.sha256', final, lang)
+    write_manifest(target.parent / f'{VERSION}-{lang}.manifest.sha256', final, lang, variant)
     rmtree(stage)
     print(f'OK: {target} ({len(final)} files, manifest verified, {time.monotonic() - t0:.0f} s)')
 

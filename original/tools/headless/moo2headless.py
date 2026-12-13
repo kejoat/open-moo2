@@ -396,7 +396,7 @@ def exe_state() -> str:
         sys.exit(f'{INSTALL}/ORION2.EXE missing: run install_moo2.py --language <xx> (or set MOO2_INSTALL)')
     h = hashlib.sha256((INSTALL / 'ORION2.EXE').read_bytes()).hexdigest()
     orig = INSTALL / 'ORION2.EXE.orig'
-    return f'{INSTALL.name} ORION2.EXE sha256 {h[:16]}...' + (' (a .orig exists: language-patched install)' if orig.exists() else '')
+    return f'{INSTALL.name} ORION2.EXE sha256 {h[:16]}...' + (' (a .orig exists: install with a changed language EXE)' if orig.exists() else '')
 
 
 def cmd_run(a):

@@ -76,7 +76,7 @@ config, boot to the main menu and into New Game, two runs per language with byte
   the game exits on boot after a bare byte patch (seen: English and German). The English 1.31 release has an
   `HESTRNGS.LBX` with 13521 (preinstalled and digital installs); no matching 1.31 German/Spanish/Italian table exists in
   the owner's editions.
-- **Install tool solution** (`original/tools/install`, `--language en|de|fr|it|es`): language byte at both places set,
+- **Interim install tool solution** (used for en without `--english-data`, and for de/es/it; `original/tools/install`, `--language en|de|fr|it|es`): language byte at both places set,
   and the expected size of that language adapted to the CD's own string table. That is a patch the original installer
   would not make (it ships a box-specific EXE); the CD EXE stays as `ORION2.EXE.orig`; `fr` is unpatched. Result: all
   five boot to the main menu and show the New Game texts in their language (en: Tutor / Medium / Average / 5 Players,
@@ -84,8 +84,64 @@ config, boot to the main menu and into New Game, two runs per language with byte
   Intermedia / 5 Giocatori). The button art, `TACTICAL COMBAT`, `CANCEL` etc. stay English in every language.
 - *hypothesis:* because the CD's E/G/S/I string tables are the 1.30 ones while the EXE is 1.31 (+7 strings in the
   English table: count 378 in 1.30, 385 in 1.31), a few texts may be shifted or missing in places not looked at yet.
-  An English install with the exact 1.31 English table would use `HESTRNGS.LBX` from an English release (13521 B) and
-  the unpatched size.
+  The interim install above is therefore **not** the original English install; the exact one is the next section.
+
+### Exact English 1.31 install (issue #21, *verified* 2026-12-13)
+
+`install_moo2.py --language en --english-data <GOG or Steam install folder>`: the CD's `ORION2.EXE` with **only the two
+language bytes set to 0** (no size patch) has SHA-256 `4e11be14...c260419f` = the EXE of the installed English 1.31 game
+(the tool checks it), and 13 files that are English in an English install come from the English source, each verified
+by SHA-256. Without `--english-data` the tool keeps the interim patch and prints a warning (`manifest-1.31-en-interim`).
+Conditions: CD content (French box, 1.31) vs. the owner's GOG install (`digital-a-installed`, `Orion2.exe` = community
+1.40b23, data mostly 1.31; the Steam install `digital-b-installed` has identical hashes for every file used) vs. the
+English 1.31 installed game (`preinstalled-a`: disc 1.1 + 1.31 patch + community 1.50 add-on; *comparison only*).
+
+The 23 files that differ between the CD and the GOG install (same names; the CD has all 418 LBX):
+
+| File | CD vs GOG | What it is | English 1.31 install has | Taken from |
+|---|---|---|---|---|
+| `ORION2.EXE` | 2612010 vs 2644842 | game EXE; GOG = community 1.40b23 | CD EXE with language bytes 0 (2612010 B, `4e11be14`) | CD, 2 bytes set |
+| `HESTRNGS.LBX` | 15507 vs 15573 | English string table; the CD's is 1.30 (378 strings), GOG's 1.31 (385, records of 13521) | GOG version (`a3193f56`) | source |
+| `HELP.LBX` | same size, other hash | English help texts, 1.31 text fixes | GOG version | source |
+| `IFONTS.LBX` | 102557 vs 102553 | interface fonts (English set) | GOG version | source |
+| `WARNING.LBX` | same size, other hash | warning screen/texts, English | GOG version | source |
+| `DIPLOMSF/G/S.LBX` | same size, other hash | diplomacy texts of French/German/Spanish; an English install holds the English texts under all three names (one hash `69f0c918`) | GOG version | source |
+| `EVENTMSF/G/S.LBX` | same size, other hash | random-event texts, same pattern (`93cdf2af`) | GOG version | source |
+| `INSTALL.LBX` | 686156 vs 544784 | installer graphics/texts; the CD's is the multi-language build | GOG version (`29455bbf`, same as the English install) | source |
+| `FILEDATA.LBX` | 9767 vs 3511 | installer file list; its padding holds uninitialised memory, so every build differs in ~1500 bytes | GOG version (3511 B; the English install has a 3511 B variant with other padding, it comes from the 1.1 disc) | source |
+| `README.TXT` | 15498 vs 18735 | English readme (1.31) | GOG version (`bd6e43b6`) | source |
+| `ANWINFIN`, `CMBTSHP`, `COUNCIL`, `DIPLOMAT`, `LOSERFIN`, `STREAMHD`, `TANM_114` `.LBX` | same size, other hash | data revised in the 1.40b era; the English 1.31 installed game has the **CD's** bytes | CD version | CD |
+| `RKERNEL.COM` | same size, other hash | DOS/4G-style kernel stub, GOG's is modified; the English install has the CD's | CD version | CD |
+| `ORION95.EXE` | same size, other hash | Win95 build, not part of a DOS install | not installed | - |
+
+(23 names: the 19 LBX files plus `ORION2.EXE`, `ORION95.EXE`, `README.TXT`, `RKERNEL.COM`.) Rule: a file
+comes from the English source only if the English 1.31 game and the GOG/Steam install agree on it and the CD differs.
+Where GOG differs from the CD but the English 1.31 game equals the CD, GOG's file is newer (1.40b era) and the CD wins.
+Also dropped for English: the other languages' sets (`READMEI/LISEZ/LIESMCHD/LEAESTO.TXT`, `DIPLOMSI`, `EVENTMSI`,
+`ESTR*`, `FONTS?`, `FRE/GER/ITA/SPA` credits/skills/tech/help, `HERODAT?`, `H?STRNGS`, `MAIN*`, `RSTRING1-4`/`RSTRINGS`,
+`SIMTEX`): the English install and GOG have none of them and language 0 never loads them (boot and New Game verified
+without them). Result: 412 files (411 + `ORION2.EXE.orig`, the unmodified CD EXE).
+
+*Comparison with the English 1.31 installed game* (`preinstalled-a`): of the 411 game files 407 are byte-identical
+(SHA-256). The rest, with reasons:
+- `ORIONCD.INI`: generated (`.\`, 2 bytes), the English game holds a CD path (`D:\`, 50 bytes); no CD is needed.
+- `GENWINFN.LBX` (4533028 vs 4739776) and `WININFIN.LBX` (6028076 vs 5540012): the English game still has the disc 1.1
+  versions (byte-identical to its disc image), the patch never replaced them; the CD and the GOG install have the same
+  newer ones. The tool keeps the CD's (the data of the official 1.31 release); these are the endgame/win intro sets.
+- `FILEDATA.LBX`: installer file list with different padding, see table (source: GOG).
+- Not in the install by design: Windows installer/Win95 parts (`SETUP.*`, `INSTALL.EXE`, `ARUN.*`, `DSETUP*`,
+  `ORION95.EXE`, `SMACKW32.DLL`, icons, ...), and the English game's own extras (the community 1.50 add-on:
+  `ORION150.EXE`, `150/`, `150.SET`, `CHANGELOG_150.TXT`, runner batches; saves, `MOX.SET`, `ORION2.LOG`).
+
+Boot check (headless DOSBox Staging, instance 41, 2026-12-13): main menu ("Version 1.31") and New Game screen
+(Tutor / Medium / Organic Rich / 5 Players / Average) with the exact English install; screenshots in
+`original/capture/headless-41/exact-en-*.png`. Two runs of the tool (`--force`) gave byte-identical manifests.
+
+**German:** `--german-data <folder>` is accepted but no German 1.31 source is known yet, so no hash list exists
+(`EXACT_SOURCES['de']` is empty) and `--language de` stays the **interim** patch (`manifest-1.31-de-interim.sha256`) with
+a warning. Procedure once a German source (e.g. a German GOG installer) is there: `--compare-source` lists the files that
+differ from the CD with hashes; the German EXE is the CD EXE with the language byte 1 (the German-box 1.30 build uses 1,
+the hash of a German 1.31 EXE must be checked), then fill `EXACT_SOURCES['de']` and the EXE hash check.
 - No Polish files exist on the CD (the `ESTRPOLI.LBX` sets are not a language of the game proper), so no `pl`.
 - With all files present the game starts without `LANGUAGE.INI`; with the French fonts missing it asks for
   `FONTSF.LBX` (*verified*: the font set follows the language).
@@ -144,3 +200,15 @@ config, boot to the main menu and into New Game, two runs per language with byte
    byte-wise with the media EXE first; a default can be an immediate in code, and a hidden size check can then
    make the game quit silently (read the DOS text screen after exit via the REST memory dump to see the message).
    Runner: `MOO2_INSTALL=1.31-de` picks the install (default `1.31-en`).
+7. Exact English 1.31 (2026-12-13, issue #21), for `original/README.md` and skill `moo2`: the English 1.31 release =
+   CD `ORION2.EXE` with the 2 language bytes 0 (SHA-256 `4e11be14...c260419f`) + English `HESTRNGS`, `HELP`, `IFONTS`,
+   `WARNING`, `INSTALL`, `FILEDATA`, `README.TXT`, `DIPLOMSF/G/S`, `EVENTMSF/G/S` (English texts under the F/G/S names);
+   the rest is the CD's. A GOG/Steam install is a valid English data source for exactly those 13 files, but NOT for 8
+   others (`ANWINFIN`, `CMBTSHP`, `COUNCIL`, `DIPLOMAT`, `LOSERFIN`, `STREAMHD`, `TANM_114`, `RKERNEL.COM`: 1.40b-era
+   revisions; the English 1.31 game and the CD agree), so the "1.40b data = 1.31 data" statement of the edition table
+   holds for texts, not byte for byte. `preinstalled-a` keeps the disc-1.1 `GENWINFN`/`WININFIN` (the 1.31 patch does not
+   replace them), CD and GOG have newer ones. `FILEDATA.LBX` differs between builds only in padding (uninitialised
+   memory). Tool: `--english-data DIR` (exact, 412 files, `manifest-1.31-en.sha256`), without it the interim patch
+   with a warning (`manifest-1.31-en-interim.sha256`; de/es/it manifests are `-interim` too). Skill `dos-game-re`: when two
+   editions' same-named files differ, check a third independent install to tell newer (revision) from language
+   variant; build "exact" installs from a verified-hash allow-list, not from whatever a source folder holds.
