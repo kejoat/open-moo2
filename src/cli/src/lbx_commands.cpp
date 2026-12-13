@@ -295,8 +295,7 @@ void register_lbx_commands(Tool& tool) {
               .action = "info",
               .summary = "header facts of an LBX file (entry count, padding, video yes/no)",
               .usage = "FILE",
-              .examples = "  openmoo2-tool lbx info SHIPS.LBX\n  openmoo2-tool --json lbx info SHIPS.LBX\n"
-                          "",
+              .examples = "  openmoo2-tool lbx info SHIPS.LBX\n  openmoo2-tool --json lbx info SHIPS.LBX\n",
               .run = run_info});
     tool.add({.area = "lbx",
               .action = "extract",

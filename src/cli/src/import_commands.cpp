@@ -280,7 +280,7 @@ void register_import_commands(Tool& tool) {
                           "  openmoo2-tool import run --source \"D:\\Games\\Master of Orion 2\" --dry-run\n"
                           "  openmoo2-tool --json import run --data-dir ~/moo2-data\n"
                           "\n--data-dir default: %APPDATA%\\OpenMOO2\\data or\n"
-                          "~/.local/share/OpenMOO2/data; $OPENMOO2_DATA_DIR overrides). --dry-run only plans,\n"
+                          "~/.local/share/OpenMOO2/data ($OPENMOO2_DATA_DIR overrides). --dry-run only plans,\n"
                           "--allow-unknown imports an unrecognised or incomplete edition too. Only *.LBX files are\n"
                           "copied; the source is never changed; running it again skips what is already correct.\n",
               .run = run_command});
