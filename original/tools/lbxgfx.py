@@ -41,11 +41,11 @@ class GfxError(Exception):
 PIC_HEADER = 12  # u16 w, u16 h, u16 current frame, u16 frame count, u8 loop frame, u8 key interval, u8 0, u8 flags
 KIND_RLE, KIND_RAW, KIND_SCREEN = 0, 1, 2
 FLAG_KIND = 0x03       # bits 0-1: frame coding (0 RLE sprite, 1 raw bitmap, 2 screen-sized background, 3 invalid)
-FLAG_FULL_STORE = 0x04  # hypothesis: every frame is complete (see spec)
-FLAG_GLASS = 0x08      # pixel values 0xF0..0xFF are translucent ("glass") colours
+FLAG_COMPLETE = 0x04   # every frame is complete: drawn alone, not over the previous frame
+FLAG_TRANSLUCENT = 0x08  # pixel values 0xF0..0xFF are blend classes (translucent), not colours
 FLAG_PALETTE = 0x10    # a palette part follows the frame offset table
 FLAG_LOOP_MODE = 0x20  # alternative end-of-animation rule (see spec)
-GLASS_FIRST = 0xF0
+BLEND_FIRST = 0xF0
 RLE_END_ROWS = 1000    # the row skip that ends every RLE frame in the files (any skip past the bottom works)
 
 
@@ -60,13 +60,13 @@ class PalettePart:
 class Picture:
     width: int
     height: int
-    current_frame: int
+    frame_index: int  # run-time frame counter of the player, 0 in the files
     frame_count: int
     loop_frame: int
     key_interval: int  # 0: frame 0 is the only full frame; k > 0: frames 0, k, 2k ... start a new composition
-    reserved: int
+    reserved: int  # byte 10, 0 in the files
     flags: int
-    frame_offsets: list[int]  # frame_count + 1 offsets from the entry start; the last one is the entry size
+    frame_starts: list[int]  # frame_count + 1 offsets from the entry start; the last one is the entry size
     palette: PalettePart | None = None
 
     @property
@@ -74,8 +74,8 @@ class Picture:
         return self.flags & FLAG_KIND
 
     @property
-    def glass(self) -> bool:
-        return bool(self.flags & FLAG_GLASS)
+    def translucent(self) -> bool:
+        return bool(self.flags & FLAG_TRANSLUCENT)
 
 
 def parse_picture(e: bytes, name: str = "<entry>") -> Picture:
@@ -121,7 +121,7 @@ def _draw_rle(e: bytes, pic: Picture, idx: int, px: bytearray, mask: bytearray, 
     u16 first row, then records (u16 count, u16 value): count 0 = go down `value` rows (back to column 0),
     otherwise skip `value` pixels and copy `count` pixel bytes, then align to an even offset."""
     w, h = pic.width, pic.height
-    start, end = pic.frame_offsets[idx], pic.frame_offsets[idx + 1]
+    start, end = pic.frame_starts[idx], pic.frame_starts[idx + 1]
     if end - start < 4:
         raise GfxError(f"{name} frame {idx}: {end - start} bytes, too short for an RLE frame")
     y = struct.unpack_from("<H", e, start + 2)[0]
@@ -153,7 +153,7 @@ def _draw_rle(e: bytes, pic: Picture, idx: int, px: bytearray, mask: bytearray, 
 def _draw_raw(e: bytes, pic: Picture, idx: int, px: bytearray, mask: bytearray, name: str) -> int:
     """Raw bitmap frame: width*height bytes, row-major; value 0 is transparent."""
     n = pic.width * pic.height
-    start, end = pic.frame_offsets[idx], pic.frame_offsets[idx + 1]
+    start, end = pic.frame_starts[idx], pic.frame_starts[idx + 1]
     if end - start < n:
         raise GfxError(f"{name} frame {idx}: raw bitmap needs {n} bytes, frame has {end - start}")
     raw = e[start:start + n]
@@ -167,7 +167,7 @@ def _draw_raw(e: bytes, pic: Picture, idx: int, px: bytearray, mask: bytearray, 
 def decode_frame_alone(e: bytes, pic: Picture, idx: int, name: str = "<entry>") -> Frame:
     """Only the pixels stored in frame `idx` (for RLE animations usually a difference to the previous frame)."""
     n = pic.width * pic.height
-    f = Frame(bytearray(n), bytearray(n), size=pic.frame_offsets[idx + 1] - pic.frame_offsets[idx])
+    f = Frame(bytearray(n), bytearray(n), size=pic.frame_starts[idx + 1] - pic.frame_starts[idx])
     if pic.kind == KIND_RLE:
         f.used = _draw_rle(e, pic, idx, f.pixels, f.mask, name)
     elif pic.kind == KIND_RAW:
@@ -178,15 +178,17 @@ def decode_frame_alone(e: bytes, pic: Picture, idx: int, name: str = "<entry>") 
 
 
 def decode_frames(e: bytes, pic: Picture, name: str = "<entry>") -> list[Frame]:
-    """Every frame as the game shows it: RLE frames are drawn over the previous ones, starting again on a blank
-    picture at every key frame (frame 0, and every `key_interval`-th frame when that is > 0)."""
+    """Every frame as the game shows it. Pictures with the complete-frames flag: every frame stands alone. Other RLE
+    pictures: a frame is drawn over the previous ones, starting again on a blank picture at every key frame (frame 0,
+    and every `key_interval`-th frame when that is > 0)."""
     out: list[Frame] = []
     n = pic.width * pic.height
     px, mask = bytearray(n), bytearray(n)
+    alone = pic.kind != KIND_RLE or bool(pic.flags & FLAG_COMPLETE)
     for i in range(pic.frame_count):
-        if pic.kind != KIND_RLE or i == 0 or (pic.key_interval and i % pic.key_interval == 0):
+        if alone or i == 0 or (pic.key_interval and i % pic.key_interval == 0):
             px, mask = bytearray(n), bytearray(n)
-        f = Frame(px, mask, size=pic.frame_offsets[i + 1] - pic.frame_offsets[i])
+        f = Frame(px, mask, size=pic.frame_starts[i + 1] - pic.frame_starts[i])
         if pic.kind == KIND_RLE:
             f.used = _draw_rle(e, pic, i, px, mask, name)
         elif pic.kind == KIND_RAW:
@@ -201,7 +203,7 @@ def decode_frames(e: bytes, pic: Picture, name: str = "<entry>") -> list[Frame]:
 
 PALETTE_ENTRY_SIZE = 12544  # 256 * 4 colour bytes + 20 cursors of 24x24
 CURSOR_SIZE = 24
-CURSOR_COUNT = 20
+CURSORS = 20
 
 
 @dataclass
@@ -220,7 +222,7 @@ def parse_palette_entry(e: bytes, name: str = "<entry>") -> PaletteEntry:
         raise GfxError(f"{name}: colour {bad[0]} = {cols[bad[0]]} is not a 6-bit VGA value")
     cs = CURSOR_SIZE * CURSOR_SIZE
     return PaletteEntry(cols, bytes(e[0:1024:4]), [bytes(e[1024 + i * cs:1024 + (i + 1) * cs])
-                                                   for i in range(CURSOR_COUNT)])
+                                                   for i in range(CURSORS)])
 
 
 def compose_palette(base: list[tuple[int, int, int]] | None, *parts: PalettePart) -> list[tuple[int, int, int]]:
@@ -233,17 +235,17 @@ def compose_palette(base: list[tuple[int, int, int]] | None, *parts: PalettePart
 
 
 def vga6_to_8(v: int) -> int:
-    """6-bit DAC value to 8 bits the way DOSBox shows it (v*4 plus the top bits repeated), verified on screenshots."""
-    return (v << 2) | (v >> 4)
+    """6-bit DAC value to 8 bits, rounded (v * 255 / 63): what DOSBox Staging 0.83 captures show (verified)."""
+    return (v * 255 + 31) // 63
 
 
 # ---- fonts ------------------------------------------------------------------------------------------------------
 
-FONT_GLASS = 64  # 16 glass colours of 4 bytes (percent, r, g, b) at the entry start
-FONT_HEADER = 9052  # the font block that follows
+FONT_BLENDS = 64  # 16 blend colours of 4 bytes (percent, r, g, b) at the entry start
+FONT_BLOCK = 9052  # the font block that follows
 FONT_COUNT = 6
 FONT_SLOTS = 8  # height/spacing tables have 8 slots, only 6 fonts have glyph tables
-FONT_GLYPHS = FONT_GLASS + FONT_HEADER  # 0x239C: glyph data; glyph offsets count from here
+FONT_GLYPHS = FONT_BLENDS + FONT_BLOCK  # 0x239C: glyph data; glyph offsets count from here
 _TBL_HEIGHT, _TBL_HSPACE, _TBL_VSPACE, _TBL_WIDTH, _TBL_OFFSET = 1324, 1340, 1356, 1372, 2908
 
 
@@ -258,17 +260,17 @@ class Font:
 
 @dataclass
 class FontFile:
-    glass: list[tuple[int, int, int, int]]  # 16 x (percent, r, g, b)
+    blends: list[tuple[int, int, int, int]]  # 16 x (percent, r, g, b)
     fonts: list[Font]
     glyphs: bytes
-    state: bytes = b""  # the 44+1280 bytes of run-time state stored in the file (zero in the files)
+    state: bytes = b""  # 1324 bytes of run-time state (current font); overwritten when a font is selected
 
 
 def parse_font_file(e: bytes, name: str = "<entry>") -> FontFile:
     if len(e) < FONT_GLYPHS:
         raise GfxError(f"{name}: font entry has {len(e)} bytes, needs at least {FONT_GLYPHS}")
-    glass = [tuple(e[4 * i:4 * i + 4]) for i in range(16)]
-    h = e[FONT_GLASS:FONT_GLYPHS]
+    blends = [tuple(e[4 * i:4 * i + 4]) for i in range(16)]
+    h = e[FONT_BLENDS:FONT_GLYPHS]
     heights = struct.unpack_from(f"<{FONT_SLOTS}h", h, _TBL_HEIGHT)
     hsp = struct.unpack_from(f"<{FONT_SLOTS}h", h, _TBL_HSPACE)
     vsp = struct.unpack_from(f"<{FONT_SLOTS}h", h, _TBL_VSPACE)
@@ -277,7 +279,7 @@ def parse_font_file(e: bytes, name: str = "<entry>") -> FontFile:
         widths = bytes(h[_TBL_WIDTH + 256 * f:_TBL_WIDTH + 256 * (f + 1)])
         offs = list(struct.unpack_from("<256I", h, _TBL_OFFSET + 1024 * f))
         fonts.append(Font(heights[f], hsp[f], vsp[f], widths, offs))
-    return FontFile(glass, fonts, bytes(e[FONT_GLYPHS:]), bytes(h[:_TBL_HEIGHT]))
+    return FontFile(blends, fonts, bytes(e[FONT_GLYPHS:]), bytes(h[:_TBL_HEIGHT]))
 
 
 def decode_glyph(ff: FontFile, font: int, code: int, name: str = "<font>") -> list[list[int]]:
@@ -327,6 +329,27 @@ def render_text(ff: FontFile, font: int, text: bytes, colours: list[int]) -> tup
     return x, fo.height, out
 
 
+_LOWER_RIGHT = [(1, 1), (0, 1), (1, 0)]
+_UPPER_LEFT = [(-1, 0), (-1, -1), (0, -1)]
+_THICK = [(2, 2), (1, 2), (2, 1)]
+# outline passes per style, in drawing order (docs/re/formats/lbx-fonts.md)
+STYLE_PASSES = {0: [], 1: _LOWER_RIGHT, 2: _UPPER_LEFT, 3: _LOWER_RIGHT + _THICK,
+                4: _LOWER_RIGHT + _UPPER_LEFT + [(1, -1), (-1, 1)],
+                5: _LOWER_RIGHT + _UPPER_LEFT + _THICK + [(1, -1), (-1, 1), (2, 0), (0, 2)]}
+
+
+def render_styled(ff: FontFile, font: int, text: bytes, colours: list[int], style: int, outline: int,
+                  outline_slot0: int | None = None) -> dict:
+    """Pixels {(x, y): colour} of a string with its outline passes, then the text itself at (0, 0)."""
+    oc = [outline_slot0 if outline_slot0 is not None else outline] + [outline] * 7
+    out: dict[tuple[int, int], int] = {}
+    for dx, dy in STYLE_PASSES[style]:
+        for (x, y), v in render_text(ff, font, text, oc)[2].items():
+            out[(x + dx, y + dy)] = v
+    out.update(render_text(ff, font, text, colours)[2])
+    return out
+
+
 # ---- PNG --------------------------------------------------------------------------------------------------------
 
 def write_png(path: Path, width: int, height: int, rgba: bytes) -> None:
@@ -342,16 +365,16 @@ def write_png(path: Path, width: int, height: int, rgba: bytes) -> None:
     path.write_bytes(png)
 
 
-def frame_rgba(pic: Picture, f: Frame, pal: list[tuple[int, int, int]], glass=None) -> bytes:
-    """RGBA of a frame; transparent where nothing is drawn. Glass pixels become the glass colour with the glass
-    percentage as alpha (the game blends them with the background, see the spec)."""
+def frame_rgba(pic: Picture, f: Frame, pal: list[tuple[int, int, int]], blends=None) -> bytes:
+    """RGBA of a frame; transparent where nothing is drawn. Blend pixels of translucent pictures become the blend
+    colour with its percentage as alpha (the game mixes them with the background, see the spec)."""
     lut = [bytes((vga6_to_8(r), vga6_to_8(g), vga6_to_8(b), 255)) for r, g, b in pal]
     out = bytearray(len(f.pixels) * 4)
     for i, (v, m) in enumerate(zip(f.pixels, f.mask)):
         if not m:
             continue
-        if pic.glass and v >= GLASS_FIRST:
-            pct, r, g, b = glass[v - GLASS_FIRST] if glass else (50, 0, 0, 0)
+        if pic.translucent and v >= BLEND_FIRST:
+            pct, r, g, b = blends[v - BLEND_FIRST] if blends else (50, 0, 0, 0)
             out[4 * i:4 * i + 4] = bytes((vga6_to_8(min(r, 63)), vga6_to_8(min(g, 63)), vga6_to_8(min(b, 63)),
                                           min(255, pct * 255 // 100)))
         else:
@@ -395,7 +418,7 @@ def cmd_info(args) -> int:
             continue
         pal = f" palette {pic.palette.start}+{len(pic.palette.colours)}" if pic.palette else ""
         print(f"{i:4d}  {pic.width}x{pic.height} frames {pic.frame_count} loop {pic.loop_frame} "
-              f"key {pic.key_interval} flags 0x{pic.flags:02X} kind {pic.kind}{' glass' if pic.glass else ''}{pal}")
+              f"key {pic.key_interval} flags 0x{pic.flags:02X} kind {pic.kind}{' translucent' if pic.translucent else ''}{pal}")
     return 0
 
 
@@ -405,17 +428,17 @@ def cmd_png(args) -> int:
     name = f"{a.name}:{args.entry}"
     e = a.entries[args.entry]
     pic = parse_picture(e, name)
-    glass = None
+    blends = None
     if args.palette:
         f = args.palette.rpartition(":")[0]
-        glass = parse_font_file(_entries(f).entries[0]).glass
+        blends = parse_font_file(_entries(f).entries[0]).blends
     pal = compose_palette(_palette_arg(args.palette), *[parse_picture(_entries(s.rpartition(":")[0]).entries[
         int(s.rpartition(":")[2])]).palette for s in args.with_palette or []], pic.palette)
     frames = decode_frames(e, pic, name)
     sel = range(len(frames)) if args.frames else [min(args.frame, len(frames) - 1)]
     for i in sel:
         p = out / f"{Path(args.file).stem}_{args.entry:04d}_{i:03d}.png"
-        write_png(p, pic.width, pic.height, frame_rgba(pic, frames[i], pal, glass))
+        write_png(p, pic.width, pic.height, frame_rgba(pic, frames[i], pal, blends))
         log.info("wrote %s", p)
     print(f"{name}: {len(sel)} frame(s) to {out}")
     return 0
@@ -438,7 +461,7 @@ def cmd_palette(args) -> int:
                 for x in range(CURSOR_SIZE):
                     v = c[y * CURSOR_SIZE + x]
                     cur += lut[v] if v else b"\0\0\0\0"
-        write_png(out / f"{Path(args.file).stem}_cursors{i - 1:02d}.png", CURSOR_SIZE * CURSOR_COUNT, CURSOR_SIZE,
+        write_png(out / f"{Path(args.file).stem}_cursors{i - 1:02d}.png", CURSOR_SIZE * CURSORS, CURSOR_SIZE,
                   bytes(cur))
     print(f"{a.name}: {a.count - 1} palettes to {out}")
     return 0
@@ -537,6 +560,7 @@ def cmd_survey(args) -> int:
               f"{len(tot['font_fail'])} failed")
         print(f"kinds {tot['kinds']}  flags {tot['flags']}")
         print(f"unused bytes after the frame data: {dict(sorted(tot['leftover'].items()))}")
+        print(f"not graphics (type guess of lbx.py): {dict(sorted(tot['other'].items()))}")
         for m in tot["picture_fail"] + tot["font_fail"]:
             print("FAIL", m)
     return 1 if tot["picture_fail"] or tot["font_fail"] else 0

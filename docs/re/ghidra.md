@@ -25,7 +25,8 @@ powershell -File original\tools\ghidra\run.ps1 -Script Survey.java              
   copy), `build-lx-loader.ps1`; GhidraScripts `ReapplyFixups`, `ClearNoReturn`, `SeedFunctions` (part of the import
   pipeline), `ApplyWatcomSymbols` (names from the appended Watcom debug information, see
   [`watcom-debug-info.md`](watcom-debug-info.md)) and the inspection helpers `Survey`, `Identify`, `Coverage`, `Gaps`,
-  `Disasm`, `Bytes`, `Callers`, `RefsTo`, `DataAt`, `NoReturn`, `FixupCheck`, `ListLoaders`, `ListOptions`. Their output goes to the console / `local\tmp\ghidra\`; do not paste whole listings into the repo.
+  `Disasm`, `Bytes`, `Callers`, `CallArgs` (every call site of a function with the instructions before it, to read
+  constant register arguments), `RefsTo`, `DataAt`, `NoReturn`, `FixupCheck`, `ListLoaders`, `ListOptions`. Their output goes to the console / `local\tmp\ghidra\`; do not paste whole listings into the repo.
 
 ## The loader (third party, approved by the owner for issue #3)
 

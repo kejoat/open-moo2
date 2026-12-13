@@ -60,18 +60,20 @@ and byte-compares.
 Total entries: 11061 (reference), 10498 (digital-a). Version field is 0 in all. digital-a lacks 45 files of the
 reference set (extra language sets and `SIMTEX`); not examined further.
 
-## Entry type survey (hypothesis: from headers and sizes only)
+## Entry type survey (header guess; the graphics entries are now decoded)
 
-Guessed by `guess_entry_type()`; nothing was decoded, so a match only means the header is self-consistent.
+Guessed by `guess_entry_type()` from headers and sizes. **The picture, palette and font entries are decoded and
+verified since #45:** [`lbx-images.md`](lbx-images.md), [`lbx-palettes.md`](lbx-palettes.md),
+[`lbx-fonts.md`](lbx-fonts.md) (tool `original/tools/lbxgfx.py`; every `image`/`image-anim` entry decodes). The
+other types below are still header guesses.
 Totals, reference set / digital-a: image 4591 / 4588, image-anim 1946 / 1944, text-table 4274 / 3775, wav 96 / 96,
 font-glyphs? 69 / 17, empty 38 / 38, text 28 / 28, record-table 10 / 7, eleblst2 1 / 1, other 8 / 4.
 
 Entry forms recognised:
 
-- **Image** (hypothesis, strong: 6537 entries match, header self-consistent): u16 width, u16 height, u16 0, u16 frame
-  count `f`, u16 ?, u16 flags (seen 0x0000 and 0x1000, meaning unknown; hypothesis: embedded palette), then u32 offsets
-  `[f+1]` from the entry start, the last one = entry size. `f` = 1 is "image", `f` > 1 "image-anim". Pixel coding
-  and palette not yet analysed.
+- **Image** (verified, [`lbx-images.md`](lbx-images.md)): u16 width, u16 height, u16 current frame (0), u16 frame
+  count `f`, u8 loop frame, u8 key-frame interval, u8 0, u8 flags (coding, complete frames, translucent, palette part), then u32
+  offsets `[f+1]` from the entry start, the last one = entry size. `f` = 1 is "image", `f` > 1 "image-anim".
 - **Text/record table** (hypothesis, strong): u16 `count`, u16 `record size`, then exactly `count * size` bytes
   (`4 + count*size == entry size`). "text-table" if >= 90 % of the payload is printable ASCII/NUL, else "record-table"
   (binary records, e.g. `HERODATA`, `NDATA`, `FIREPTS`, parts of `PLAYSPEC`/`RACESTUF`/`FILEDATA`).
@@ -81,9 +83,11 @@ Entry forms recognised:
   sound entries).
 - **text** (free text without table header): a few small entries (22-byte line in entry 0 of `STREAM`/`STREAMHD`,
   parts of `CUSTMSTR`, `RACESTUF`, `PLAYSPEC`, `TECHNAME`).
-- **font-glyphs?**: entries of exactly 12544 bytes in the font files (13 per font file, 4 in `IFONTS`); entry 0 of each
-  font file (47-50 KB) is "other" (hypothesis: font header/metrics). Weak guess from the size only.
-- No XMIDI/MIDI/VOC/standalone palette entries found in any LBX (music is in separate `.MDI` files, not LBX).
+- **font-glyphs?** (label kept for parity with the C++ `lbx list`): the entries of exactly 12544 bytes in the font
+  files (13 per font file, 4 in `IFONTS`) are **palettes** (256 x 4 colour bytes + 20 mouse cursors,
+  [`lbx-palettes.md`](lbx-palettes.md)); entry 0 of each font file (47-50 KB, "other") holds the six fonts
+  ([`lbx-fonts.md`](lbx-fonts.md)). Verified 2026-12-13.
+- No XMIDI/MIDI/VOC entries and no 768-byte palette entries in any LBX (music is in separate `.MDI` files, not LBX).
 
 Per file (reference set; entry counts in brackets):
 
@@ -94,7 +98,7 @@ Per file (reference set; entry counts in brackets):
 | `TANM_001..TANM_213` (213 files, 1 entry each) | one animation each |
 | `BILLTEXT`, `BILLTEX2`, `JIMTEXT`, `JIMTEXT2`, `KENTEXT`, `KENTEXT1`, `DIPLOMS{E,F,G,I,S}`, `EVENTMS{E,F,G,I,S}`, `COUNCMSG`, `ANTARMSG`, `MAIN{TEXT,FREN,GERM,ITAL,SPAN}`, `*_HELP`/`HELP` (17), `*TECD`, `*SKLLS`, `*CRDTS`, `*STRNGS`, `ESTR*`, `RSTRING0-4`, `RSTRINGS`, `MSGENG`, `ENGMSG`, `TECHDESC`, `SKILDESC`, `SHIPNAME`, `STARNAME`, `RACENAME` | text tables (language sets E/F/G/I/S; Polish only as `ESTRPOLI`) |
 | `HERODAT{A,F,G,I,S}`, `NDATA`, `FIREPTS`, `FILEDATA` | one record or text table each |
-| `FONTS`, `FONTS{F,G,I,S}`, `IFONTS` | font files (1 header-like + 13 glyph blocks; `IFONTS` 1 + 4) |
+| `FONTS`, `FONTS{F,G,I,S}`, `IFONTS` | font archives: entry 0 = six fonts + blend colours, then 13 palettes (`IFONTS` 4) |
 | `SOUND` (69), `STREAM` (11), `STREAMHD` (21) | WAV (+ the tag entry and short text lines) |
 | `CUSTMSTR`, `PLAYSPEC`, `RACESTUF`, `TECHNAME` | small texts mixed with records |
 | `BLDG5`, `PATCH13`, `WARNING`, `NEXTPLYR` | tiny files (`BLDG5`: one empty entry) |
@@ -104,10 +108,10 @@ type=count).
 
 ## Open questions
 
-- Meaning of the u16 at archive offset 6 and of the image header fields at 8 and 10 (flags 0x1000, delay?).
-- Where palettes live (embedded in images, flag 0x1000?, or separate entries) and the image/animation pixel coding.
+- Meaning of the u16 at archive offset 6. (Image header, palettes, pixel coding and fonts: answered by #45, see the
+  three graphics pages.)
 - Structure of text-table records (string packing, per-record header) and of the record tables.
-- Font file layout, the `ELEBLST2` entry, `TANM`/`SR_*` animation semantics, what the 38 empty slots stand for.
+- The `ELEBLST2` entry, how the game sequences the `TANM`/`SR_*` animations, what the 38 empty slots stand for.
 - How the EXE maps names to files and entries (static IDs or loader tables); whether the loader reads the padding.
 - Do the 54 files that differ between 1.30 and 1.31, and other editions, keep these conventions? (Only 1.31 and
   digital-a were analysed.)

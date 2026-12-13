@@ -49,7 +49,7 @@ class PictureTest(unittest.TestCase):
         self.assertEqual((p.width, p.height, p.frame_count, p.loop_frame, p.key_interval, p.flags),
                          (4, 3, 1, 7, 3, 0x24))
         self.assertEqual(p.kind, G.KIND_RLE)
-        self.assertFalse(p.glass)
+        self.assertFalse(p.translucent)
         self.assertIsNone(p.palette)
 
     def test_rle_runs_skips_rows_and_alignment(self):
@@ -85,6 +85,13 @@ class PictureTest(unittest.TestCase):
         self.assertEqual(list(frames[1].pixels), [1, 2, 1])
         self.assertEqual(list(G.decode_frame_alone(e, G.parse_picture(e), 1).mask), [0, 1, 0])
 
+    def test_complete_frames_stand_alone(self):
+        f0 = rle_frame(0, [(0, [(0, [1, 1, 1])])])
+        f1 = rle_frame(0, [(0, [(1, [2])])])
+        e = picture(3, 1, [f0, f1], flags=0x04)
+        frames = G.decode_frames(e, G.parse_picture(e))
+        self.assertEqual(list(frames[1].mask), [0, 1, 0])
+
     def test_key_interval_restarts_on_a_blank_picture(self):
         f0 = rle_frame(0, [(0, [(0, [1, 1])])])
         f1 = rle_frame(0, [(0, [(1, [2])])])
@@ -113,12 +120,12 @@ class PictureTest(unittest.TestCase):
         self.assertEqual(pal[200], (1, 2, 3))
         self.assertEqual(pal[201], (63, 0, 9))
 
-    def test_glass_pixels_become_translucent(self):
+    def test_blend_pixels_of_translucent_pictures(self):
         e = picture(2, 1, [rle_frame(0, [(0, [(0, [7, 0xF1])])])], flags=0x08)
         p = G.parse_picture(e)
         fr = G.decode_frames(e, p)[0]
-        glass = [(50, 0, 0, 0), (25, 63, 0, 0)] + [(0, 0, 0, 0)] * 14
-        rgba = G.frame_rgba(p, fr, [(i % 64, 0, 0) for i in range(256)], glass)
+        blends = [(50, 0, 0, 0), (25, 63, 0, 0)] + [(0, 0, 0, 0)] * 14
+        rgba = G.frame_rgba(p, fr, [(i % 64, 0, 0) for i in range(256)], blends)
         self.assertEqual(rgba[0:4], bytes((G.vga6_to_8(7), 0, 0, 255)))
         self.assertEqual(rgba[4:8], bytes((255, 0, 0, 63)))
 
@@ -163,8 +170,8 @@ class PaletteTest(unittest.TestCase):
 
 def font_entry(glyphs, height=2, widths=None):
     """One font (slot 0) with the given glyph byte strings for codes 65.., the other five empty."""
-    glass = bytes((50, 0, 0, 0)) + b"\0" * 60
-    head = bytearray(G.FONT_HEADER)
+    blends = bytes((50, 0, 0, 0)) + b"\0" * 60
+    head = bytearray(G.FONT_BLOCK)
     struct.pack_into("<8h", head, 1324, height, 0, 0, 0, 0, 0, 0, 0)
     struct.pack_into("<8h", head, 1340, 1, 0, 0, 0, 0, 0, 0, 0)
     struct.pack_into("<8h", head, 1356, 2, 0, 0, 0, 0, 0, 0, 0)
@@ -173,7 +180,7 @@ def font_entry(glyphs, height=2, widths=None):
         head[1372 + 65 + i] = (widths or [3] * len(glyphs))[i]
         struct.pack_into("<I", head, 2908 + 4 * (65 + i), len(data))
         data += g
-    return glass + bytes(head) + data
+    return blends + bytes(head) + data
 
 
 class FontTest(unittest.TestCase):
@@ -181,7 +188,7 @@ class FontTest(unittest.TestCase):
         # row 0: pixel slot 1, skip 1, pixel slot 2; row 1: skip 2, pixel slot 3
         e = font_entry([bytes([1, 0x81, 2, 0x80, 0x82, 3, 0x80])])
         ff = G.parse_font_file(e)
-        self.assertEqual(ff.glass[0], (50, 0, 0, 0))
+        self.assertEqual(ff.blends[0], (50, 0, 0, 0))
         fo = ff.fonts[0]
         self.assertEqual((fo.height, fo.hspace, fo.vspace, fo.widths[65]), (2, 1, 2, 3))
         self.assertEqual(G.decode_glyph(ff, 0, 65), [[1, 0, 2], [0, 0, 3]])
@@ -196,6 +203,12 @@ class FontTest(unittest.TestCase):
         width, height, px = G.render_text(ff, 0, b"AB", [10, 20, 30, 40, 50, 60, 70, 80])
         self.assertEqual((width, height), (1 + 1 + 2 + 1, 2))
         self.assertEqual(px, {(0, 0): 10, (0, 1): 20, (3, 0): 10})
+
+    def test_lower_right_shadow_style(self):
+        ff = G.parse_font_file(font_entry([bytes([1, 0x80, 0x80])], widths=[1]))
+        px = G.render_styled(ff, 0, b"A", [7] * 8, style=1, outline=9)
+        self.assertEqual(px, {(0, 0): 7, (1, 1): 9, (0, 1): 9, (1, 0): 9})
+        self.assertEqual(len(G.render_styled(ff, 0, b"A", [7] * 8, style=4, outline=9)), 9)  # all 8 neighbours
 
     def test_truncated_glyph(self):
         ff = G.parse_font_file(font_entry([bytes([1, 0x80])]))
