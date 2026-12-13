@@ -19,10 +19,11 @@ powershell -File original\tools\ghidra\run.ps1 -Script Survey.java              
 - Ghidra headless needs **no display** (no GUI window opens). Python is not involved (Java GhidraScripts).
 - Run the `.ps1` files from a git worktree with `$env:MOO2_REPO_ROOT='C:\Repository\game-moo2'` (the folder that holds `local\`).
 - `build-lx-loader.ps1` also downloads Gradle 8.14.3 (SHA-256 pinned) into `local\tools\`; Gradle cache in `local\cache\gradle`.
-- Helper scripts (own code, `original/tools/ghidra/`): `import.ps1`, `run.ps1`, `build-lx-loader.ps1`;
-  GhidraScripts `ReapplyFixups`, `ClearNoReturn`, `SeedFunctions` (part of the import pipeline) and the inspection
-  helpers `Survey`, `Identify`, `Coverage`, `Gaps`, `Disasm`, `Bytes`, `Callers`, `RefsTo`, `DataAt`, `NoReturn`, `FixupCheck`,
-  `ListLoaders`, `ListOptions`. Their output goes to the console / `local\tmp\ghidra\`; do not paste whole listings into the repo.
+- Helper scripts (own code, `original/tools/ghidra/`): `import.ps1`, `run.ps1` (`-ProjectDir` for a private project
+  copy), `build-lx-loader.ps1`; GhidraScripts `ReapplyFixups`, `ClearNoReturn`, `SeedFunctions` (part of the import
+  pipeline), `ApplyWatcomSymbols` (names from the appended Watcom debug information, see
+  [`watcom-debug-info.md`](watcom-debug-info.md)) and the inspection helpers `Survey`, `Identify`, `Coverage`, `Gaps`,
+  `Disasm`, `Bytes`, `Callers`, `RefsTo`, `DataAt`, `NoReturn`, `FixupCheck`, `ListLoaders`, `ListOptions`. Their output goes to the console / `local\tmp\ghidra\`; do not paste whole listings into the repo.
 
 ## The loader (third party, approved by the owner for issue #3)
 
@@ -96,6 +97,12 @@ powershell -File original\tools\ghidra\run.ps1 -Script Survey.java              
 Names and addresses: [`labels.csv`](labels.csv).
 
 ## Open items
+
+- The appended Watcom debug information ([`watcom-debug-info.md`](watcom-debug-info.md)) shows two pipeline problems in
+  the shared projects: about 4,000 calls keep a CALL_RETURN flow override (the stack-check call ends ~550 function
+  bodies after the prologue; `ClearNoReturn.java` clears the flags, not the overrides), and `SeedFunctions.java` places
+  ~730 false function starts behind the stack-check prologue. `ApplyWatcomSymbols.java ... merge` repairs both in a
+  private copy; the import pipeline itself is not changed yet.
 
 - Own prototypes / a Watcom-register calling convention for the decompiler (the `gcc` spec is wrong).
 - 1.40b23 loads the same way (same LE offset and EIP; project `moo2_v140b23`, program `Orion2.exe`, see [`exe-diff-131-140b23.md`](exe-diff-131-140b23.md); `import.ps1`/`run.ps1` hard-code `ORION2.EXE`, pass `-Program Orion2.exe`). Still to check: 1.1, 1.30.
