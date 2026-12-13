@@ -17,3 +17,4 @@ stays with its status updated.
 | ADR | Topic | Status |
 |---|---|---|
 | [0001](0001-reference-edition-and-import-sources.md) | Reference edition 1.31; versions the import must support; community changes only as options | accepted (owner) |
+| [0002](0002-license-agpl-dual.md) | License AGPL-3.0-only + commercial licenses, simple CLA | accepted (owner) |

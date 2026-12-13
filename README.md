@@ -30,7 +30,8 @@ Open work is tracked in [GitHub issues](https://github.com/kejoat/open-moo2/issu
 
 ## License
 
-Not chosen yet. Until a license is added, all rights are reserved.
+[AGPL-3.0-only](LICENSE) for this project's own code and documentation. A commercial license under other terms
+is available on request, see [COMMERCIAL.md](COMMERCIAL.md). Contributions: [CONTRIBUTING.md](CONTRIBUTING.md).
 
 *Master of Orion* is a trademark of its respective owner. This project is not affiliated with or endorsed by the
 rights holders.
