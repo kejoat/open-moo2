@@ -1,0 +1,126 @@
+# Which video clip the game plays when (issue #62)
+
+Status 2026-12-13. Follow-up of the clip survey in `docs/design/videos.md` (#57: the 11 clips as files). Source: the 1.31
+`ORION2.EXE` (Ghidra, own names in [`labels.csv`](labels.csv)) and the running 1.31 English install (headless DOSBox,
+no sound). Own wording, no frames, no audio. Marks: *verified* = seen in the running game (how in brackets);
+*static* = read from the code only; *hypothesis* = guess from names or context.
+
+## The play routine
+
+One routine (`video_play`, 0x14df7) plays every clip; it has **9 call sites** and no other video code. It takes the file
+name, a fade mode (0 or 1) and an open flags word that the Smacker library receives. It opens the clip, clears and
+fades the screen (mode 1 also fades the screen out again at the end), centres the picture and plays frame by frame
+until **the last frame, a left mouse click or any key press** (*verified*: a key stops the intro, see below;
+*static* for the other clips, same loop). A clip started with fade mode 0 (the Simtex clip) does not touch the
+palette fades. There is no "play again" or pause. The currently open stream is a global (`var_smack_handle`, 0x17c5f0,
+`+0xc` frame count, `+0x370` current frame): handy to tell which clip runs (*verified*: frame counts 387, 323 and 483
+read during the endings, 13 frames per second).
+
+Clip names come from two places: the EXE holds three of them as plain strings (`AMEBAFIN`, `DIMTVFIN`, `PLNTDFIN`)
+and the other six are strings of the language string table (`ESTRINGS.LBX` / `ESTR*.LBX`, entry 0; the pointer table
+is filled by the routine at 0xcdf65 and read by `text_table_entry`, 0xcdf5c). The numbers below are 0-based string
+numbers; the strings are the same file names in the English, French, German, Italian, Spanish and 1.40b23 string
+tables (*verified* with the tool: all `ESTR*.LBX` of the five 1.31 language installs and the 1.40b23 install).
+
+| String no. | Clip file | Frames |
+|---|---|---|
+| 172 (also a plain string in the EXE) | `AMEBAFIN` | 176 |
+| 174 (`0xae`) | `ANATKFIN` | 133 |
+| 183 (`0xb7`) | `ANWINFIN` | 323 |
+| 266 (also a plain string) | `DIMTVFIN` | 350 |
+| 310 (`0x136`) | `GENWINFN` | 483 |
+| 363 (`0x16b`) | `LOSERFIN` | 387 |
+| 404 (`0x194`) | `ORIONFIN` | 173 |
+| 422 (also a plain string) | `PLNTDFIN` | 214 |
+| 556 (`0x22c`) | `WININFIN` | 503 |
+
+(`INTRO` and `SIMTEX` are plain strings in the start-up code.)
+
+## Start-up sequence (`startup_sequence`, 0x24ed3)
+
+Called once from the program start, after the sound and video set-up and before the main menu.
+
+1. If the file `SIMTEX.LBX` exists in the game folder, or in the CD folder of the install (the folder string used by
+   all file opens), it is played as a clip (fade mode 0). Otherwise the first picture of `LOGO.LBX` is shown
+   instead: an animated logo (vertical lines building up) that fades in and out *verified (English 1.31 install has
+   no `SIMTEX`; the lines logo ran first)*. Present in the reference set only (`docs/design/videos.md`); the
+   check is by file existence, so a player copy with `SIMTEX` just gets it, a copy without simply does not.
+2. Then the second picture of `LOGO.LBX` (the MicroProse wordmark, with a short animation and fade) *verified*.
+3. Then `INTRO` (108 s, fade mode 1) *verified* (played at 13 frames per second; first frames seen about 9 s after
+   the DOSBox start).
+4. Then the music starts and the main menu appears.
+
+**Skip rules (verified, English 1.31, 2026-12-13):**
+
+| Input | Effect |
+|---|---|
+| any key, or a click, during the **first logo picture** | skips everything, straight to the main menu (one ESC at ~6 s after DOSBox start gave the menu 2 s later) |
+| any key or click during the **intro** | ends the intro, main menu follows (ESC at ~17 s) |
+| any key or click during the Simtex clip | ends only that clip; the MicroProse logo and the intro still follow (*static*) |
+| start parameter `/skipintro` (letters as typed, case-insensitive) | nothing of the above is played, the main menu comes up within seconds (*verified*: `orion2 /skipintro` reached the menu in under 6 s). The switch sets the byte at 0x192004 (`var_skip_intro`) in the argument parser. The other parameters the parser knows (`nolog`, `/net=`, `/quickstart`, `/monsters=`, `/date`) do not touch the intro *static* |
+
+The earlier note "two ESC are needed (logo + intro)" in `original/tools/headless/README.md` is a timing artefact:
+a key before the game reads input is lost; once the first logo runs, one key is enough *verified*.
+Edition: the code path is the same in every EXE examined here (1.31 per language installs share it); 1.40b23 was not
+checked in this task *hypothesis* (its patches are listed in `exe-diff-131-140b23.md` and do not mention the start-up).
+
+## Endings (end of game, per player)
+
+Checked at the end of every turn (the turn-advance routine, 0x13870) **only when the game mode byte 0x191f3a is not 2 or 3
+(values 2 and 3 are presumably the multiplayer modes, hypothesis) and when the end-of-game suppression byte 0x1a4e74 is 0**. In that block, in this
+order *(static; each branch marked verified below was triggered in the running game by writing the state)*:
+
+| Condition | Clips played, then | Status |
+|---|---|---|
+| No human player is left alive (human = player type byte 100, not eliminated) | `LOSERFIN` (387 frames, 30 s) | *verified*: set the only human's "eliminated" byte (+0x24) |
+| Else, at most one player (any kind) alive | `GENWINFN` (483, 37 s) for the winner | *verified*: eliminated the four rivals; the clip ran (and, in my artificial run, a second time before the score screen; probably an effect of the state written, not a rule) |
+| Else a council winner is set (`var_council_winner`, 0x1920e0, -1 = none) and it is **not** the current player | `LOSERFIN` | *verified*: wrote another player's number |
+| Else a council winner is set and it **is** the current player | **no clip** in this routine, only the score | *verified* (no clip within 100 s); the winner's clips were already played when the council announced the vote, see below |
+| Else any player has the "defeated the Antaran homeworld" flag (player +0x1f0) | `ANWINFIN` (323, 25 s), then `GENWINFN` | *verified*: set the flag; 323 frames, then 483 |
+
+After every branch the game computes the Hall of Fame score for that player (routine 0x9f712) and
+shows the score screen (*verified*: time in turns, population icons, players eliminated, captured colonists, technology,
+captured Orion, defeating the Antaran homeworld, total).
+
+**Council victory announcement** (*static*, not run): the council vote routine (0x1660b) selects the winner, records it
+and, if the winner is the current (human) player, plays `WININFIN` (503, 39 s) then `GENWINFN` (`video_end_council_win`,
+0xc66bd), then sets the "won by council" flag (player +0x1f1). So the council winner sees `WININFIN` + `GENWINFN` at the
+vote, the others see `LOSERFIN` at their next turn end.
+
+**Eliminated while others play** (*static*): a routine of the main loop at 0xfc470 plays `LOSERFIN` for the
+current human when his own eliminated byte is set; probably the multiplayer path (hypothesis); the usual single-player case is the turn-end check above.
+
+The clip does not depend on race or leader: no race table is read anywhere on these paths (*static*; the clip file
+is picked by the condition alone). All clips are only played for **human-controlled** players (type byte 100); AI
+players get no clip and the game state change happens without it.
+
+## Event clips (not endings)
+
+All *static*; each runs only for a human player.
+
+| Clip | When | Context |
+|---|---|---|
+| `ORIONFIN` | the human captures the Orion homeworld: the planet's defender is player 9 and loses; the game sets the player's "captured Orion" flag (+0x1ef) and plays the clip (also from the combat-result switch when a result flag of the battle record is set) | counts in the score screen ("captured Orion") |
+| `DIMTVFIN` | at the start of a battle at the extra star whose number equals the star count (the Antaran homeworld) when the attacker is the human, before the battle | hypothesis for the name: the dimensional portal at the Antaran homeworld |
+| `ANATKFIN` | first Antaran attack warning: once per human player (bit mask 0x1911b5), when an Antaran fleet is under way to a star known to the player (50 %) or when no Antaran fleet is travelling | the clip replaces or precedes the message |
+| `AMEBAFIN` | a monster of ship-owner number 10 destroys a human colony (the planet is then set to type 0 with no food) | hypothesis: owner 10 is the Space Amoeba (clip name) |
+| `PLNTDFIN` | a planet of a human is destroyed (battle record flag +0x276, or the destroy choice of the bombardment menu) | hypothesis: Doom Star planet destruction |
+
+## How to read the table in a remake
+
+- Clip choice depends on the **game-end condition and the human player** only; no race, leader or difficulty is read.
+- `SIMTEX` is optional (existence check); every other clip is required and the game assumes it is present (a missing
+  file ends in the game's generic file error).
+- The skip rule for a remake: any key or click ends the current clip; first logo skip ends all start-up clips; a
+  `--skip-intro` option equals the original `/skipintro`.
+- Reproduce with the headless tools: `original/tools/headless` for the start-up, the scripts of the session
+  (written under `local/tmp/video-usage/`, not committed) poke the player table (players_ptr + n * 0xea9) of a loaded
+  start save through the REST API and end the turn; the open clip is read from `var_smack_handle`.
+
+## Open points
+
+- Council victory (WININFIN) and the five event clips not run live (need the UI paths: a council vote, Orion, Antares,
+  a monster hit, a planet destruction); each would need a prepared save.
+- 1.40b23 start-up sequence and its `SIMTEX` handling not compared; edition differences for the clips themselves:
+  none found, the string tables are identical in all examined installs.
+- Which of the two logo pictures of `LOGO.LBX` is the Simtex one is read from the order seen live (lines logo first).
