@@ -1,7 +1,7 @@
 # 0007: Saves: original format plus a sidecar, old saves never break
 
 - Date: 2026-12-13
-- Status: proposed (partly decided 2026-12-13: Classic saves carry no options; the rest follows ADR 0003/0005)
+- Status: accepted (owner, 2026-12-13)
 - Research: [`../design/remake-planning.md`](../design/remake-planning.md) section 4.5
 
 ## Context
@@ -17,7 +17,7 @@ changed in 1.50.25 and stores the patch's config (third-party claim). The save l
 2. Own format only, with an importer for original saves.
 3. Both: own format by default, export to the original format on request.
 
-## Proposed decision
+## Decision
 
 - **Option 1.** The canonical save is the original's file, written byte-compatible; a sidecar next to it holds remake
   version, options, mods with versions and hashes, the random generator state if the original has no field for it,

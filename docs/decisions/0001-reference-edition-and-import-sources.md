@@ -39,3 +39,9 @@ or differ only in text variants. Only the executables differ.
 - The edition table with hashes lives in `original/README.md`; every newly supported version gets its hashes there.
 - The community patches are analysed in `docs/re/community-patches.md`; which changes become options is decided per
   change later.
+
+## Amendment (owner, 2026-12-13, ADR 0006)
+
+Rule values are not imported at all: the remake ships its own published rule tables (Classic = official 1.31
+values), so every player gets the same game whatever the installer. The import covers graphics, sounds, music and
+texts from the player's data files only.

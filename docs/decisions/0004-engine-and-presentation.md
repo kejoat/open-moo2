@@ -1,7 +1,7 @@
 # 0004: No engine: SDL3 and an own 640x480 indexed canvas; Classic and Modern presentation
 
 - Date: 2026-12-13
-- Status: proposed (partly decided 2026-12-13: Modern is the default mode, Classic via `--classic`; the engine choice waits for ADR 0003)
+- Status: accepted (owner, 2026-12-13); the game runs at 640x480 with 256 colours (confirmed by the headless captures of 1.31: all in-game screenshots are 640x480, startup text mode 720x400)
 - Research: [`../design/remake-planning.md`](../design/remake-planning.md) section 3
 
 ## Context
@@ -23,7 +23,7 @@ with SDL3, an 8-bit indexed framebuffer and its own scaling rules (a4 ADRs 0001,
 Modern presentation levels: (1) scaled classic, (2) widened classic (scrollable views use extra width), (3) hybrid
 overlays in native resolution, (4) a new high-resolution UI.
 
-## Proposed decision
+## Decision
 
 - **No game engine.** SDL3 only in the `platform` module; SDL_Renderer presentation with software fallback for
   headless runs; the optional a4 shader chain; Dear ImGui only for developer and debug tools.

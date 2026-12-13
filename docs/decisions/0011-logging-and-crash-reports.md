@@ -1,7 +1,7 @@
 # 0011: Logging and crash reports as in a4
 
 - Date: 2026-12-13
-- Status: proposed (issue #12; research: [`../design/remake-planning.md`](../design/remake-planning.md) section 7.2)
+- Status: accepted (owner, 2026-12-13)
 
 ## Context
 
@@ -13,7 +13,7 @@ implementation (`core/log.hpp`, `core/crash.hpp`, spdlog + cpptrace) contains no
 1. **Adopt a4 ADR 0003 unchanged and copy its code.**
 2. Design a new concept.
 
-## Proposed decision
+## Decision
 
 Option 1:
 
