@@ -92,7 +92,7 @@ Superseded runs on the same ref are cancelled. Jobs:
 | Job | What |
 |---|---|
 | `changes` | docs-only change set (`*.md`, `docs/**`)? Then `tests` is skipped. Manual runs always count as code. |
-| `guard (no game data)` | `scripts/ci/check_no_game_data.py` over the tracked files: game file extensions, `original/cd|editions|install|image|capture/`, `local/`, AI files (`CLAUDE.md`, `STATUS.md`, `.claude/`, `.mcp.json`), provenance words. Always runs. |
+| `guard (no game data)` | `scripts/ci/check_no_game_data.py` over the tracked files: game file extensions, `original/{cd,editions,install,image,capture}/`, `local/`, AI files (`CLAUDE.md`, `STATUS.md`, `.claude/`, `.mcp.json`), provenance words. Always runs. |
 | `tests (python)` | `py_compile` of all `.py` files, then `unittest discover original/tools/tests` (Python 3.12). |
 | `gate (required jobs)` | the **single required check**: green only if every other job succeeded or was skipped (docs-only `tests`). Failed or cancelled jobs are listed in the step summary. |
 
