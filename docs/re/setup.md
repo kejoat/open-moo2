@@ -93,7 +93,8 @@ language bytes set to 0** (no size patch) has SHA-256 `4e11be14...c260419f` = th
 (the tool checks it), and 13 files that are English in an English install come from the English source, each verified
 by SHA-256. Without `--english-data` the tool keeps the interim patch and prints a warning (`manifest-1.31-en-interim`).
 Conditions: CD content (French box, 1.31) vs. the owner's GOG install (`digital-a-installed`, `Orion2.exe` = community
-1.40b23, data mostly 1.31; the Steam install `digital-b-installed` has identical hashes for every file used) vs. the
+1.40b23, data mostly 1.31; the Steam install `digital-b-installed`, snapshot deleted later as redundant, had identical
+hashes for every file used) vs. the
 English 1.31 installed game (`preinstalled-a`: disc 1.1 + 1.31 patch + community 1.50 add-on; *comparison only*).
 
 The 23 files that differ between the CD and the GOG install (same names; the CD has all 418 LBX):

@@ -101,6 +101,7 @@ community build 1.40b23, SHA-256 `7ae2ac2e...6e955b5`, checked, never patched; `
 revisions) plus the generated `ORIONCD.INI`, `DIG.INI`, `MDI.INI` (same bytes as for 1.31; no `LANGUAGE.INI`). Store and
 launcher parts (`goggame*`, uninstaller, `*.lnk`, DOSBox configs, manual, `CONNECT.BAT`, `ORION95.EXE`, ...) are dropped.
 Committed manifest: `manifest-1.40b23-en.sha256` (names + SHA-256). Verified 2026-12-13: the three English store
-snapshots (`digital-a-installed`, `digital-a-v131label-installed`, `digital-b-installed`) give the identical install.
+snapshots (`digital-a-installed`, `digital-a-v131label-installed`, `digital-b-installed`; the last two were deleted
+later as redundant) give the identical install.
 **Comparison build only**: Classic mode follows 1.31; the behaviour differences are listed in
 [`docs/re/fixes-140b23.md`](../../../docs/re/fixes-140b23.md).
