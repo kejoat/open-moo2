@@ -18,7 +18,7 @@ stays with its status updated.
 |---|---|---|
 | [0001](0001-reference-edition-and-import-sources.md) | Reference edition 1.31; versions the import must support; community changes only as options | accepted (owner) |
 | [0002](0002-license-agpl-dual.md) | License AGPL-3.0-only + commercial licenses, simple CLA | accepted (owner) |
-| [0003](0003-language-and-build.md) | Language and build: Rust recommended by the fact-checked comparison, or C++20 with a4 code copied | proposed |
+| [0003](0003-language-and-build.md) | Language and build: **Rust** (stable, pinned, vendored; C++20 kept as the documented fallback) | accepted (owner, 2026-12-13) |
 | [0004](0004-engine-and-presentation.md) | No engine: SDL3 + own 640x480 indexed canvas; Classic and Modern presentation | proposed (partly decided: Modern default, `--classic`) |
 | [0005](0005-architecture-and-determinism.md) | Layered modules, pure deterministic simulation, commands, player views, classic AI in the simulation | proposed (partly decided: Classic = 1.31 only) |
 | [0006](0006-rule-set-and-options.md) | Rule set from the player's files (amends 0001: an official EXE may be read), community changes as named options | proposed (partly decided: Classic = 1.31 only, patch changes optional in Modern; EXE-read question open) |
@@ -28,10 +28,10 @@ stays with its status updated.
 | [0010](0010-platforms-and-packaging.md) | Platforms Windows + Linux with packages, macOS optional | accepted (owner, 2026-12-13) |
 | [0011](0011-logging-and-crash-reports.md) | Logging and crash reports as in a4 | proposed |
 | [0012](0012-testing-and-parity.md) | Fidelity, clean room, parity evidence (32-bit oracle, turn comparison, pixel audit) | accepted (owner, 2026-12-13) |
-| [0013](0013-scope-and-phases.md) | Scope of 1.0, later versions, milestones alongside the RE phases | proposed (partly decided: Lua and videos in 1.0; name open) |
+| [0013](0013-scope-and-phases.md) | Scope of 1.0, later versions, milestones alongside the RE phases | proposed (partly decided: Lua and videos in 1.0; name OpenMOO2) |
 
 ADRs 0003-0013 are drafts from the remake planning research (issue #12,
 [`../design/remake-planning.md`](../design/remake-planning.md)); they become *accepted (owner)* only by the owner's
 decision. Owner decisions of 2026-12-13 are recorded in the affected ADRs and summarised at the top of the planning
-document. Still open: ADR 0003 (C++ vs. Rust) and whether the importer may read rule tables from the player's
-executable (ADR 0006, a possible ADR 0001 amendment).
+document. Decided since: ADR 0003 = Rust; rule values come from the project's own published rule tables, never read
+from the player's executable at import (owner, 2026-12-13; ADR 0001/0006 amendment pending).

@@ -1,8 +1,9 @@
-# 0003: Language and build tooling: Rust (recommended) or C++20 with copied a4 code
+# 0003: Language and build tooling: Rust
 
 - Date: 2026-12-13
-- Status: proposed (issue #12; research: [`../design/remake-planning.md`](../design/remake-planning.md) section 2 and
-  the fact-checked comparison [`../design/language-comparison.md`](../design/language-comparison.md))
+- Status: **accepted (owner, 2026-12-13): Rust**, "committed for now" (issue #12; research:
+  [`../design/remake-planning.md`](../design/remake-planning.md) section 2 and the fact-checked comparison
+  [`../design/language-comparison.md`](../design/language-comparison.md))
 
 ## Context
 
@@ -49,9 +50,9 @@ and fast enough); priority 4 and safety favour Rust; priority 5 favours C++.
 Sharing a4 code (only relevant for option 1): (a) copy and adapt; (b) a shared library repository used by both
 games; (c) one repository for both.
 
-## Proposed decision
+## Decision
 
-**Recommended: option 2, Rust**, with these rules:
+**Option 2, Rust** (owner, 2026-12-13: "commit to Rust for now"), with these rules:
 
 - Stable Rust only, exact version in `rust-toolchain.toml`, `edition` and `rust-version` declared; no nightly
   features.
@@ -62,11 +63,14 @@ games; (c) one repository for both.
   `wrapping_*`/`Wrapping<T>`, overflow checks on in debug and parity builds, no floating point in simulation and
   format code, no iteration over hash maps in rules; `clippy` (warnings as errors) and `rustfmt` in CI.
 - Dependencies vendored and a build kit archived with every release (comparison section 5).
-- A spike as the first step of M0 with the exit criteria of comparison section 2; if it fails, option 1 is taken
-  instead and this ADR is rewritten.
+- The risky points of comparison section 2 (SDL3 window with the 640x480 indexed canvas on Windows and Linux, Lua 5.5
+  through mlua with the sandbox, RNG and LBX reader ported with overflow checks, a Windows build that runs on a clean
+  Windows Sandbox, an AppImage on an old glibc base, a macOS CI build, an offline rebuild from vendored sources, build
+  times and agent compile-fix rounds) are the **acceptance tests of milestone M0**. If one fails without a reasonable
+  fix, the owner decides again (option 1 stays documented below).
 - Python 3 (stdlib) stays the language of the RE tools in `original/tools/`.
 
-**Alternative if the owner prefers C++ (option 1):** C++20 (C++23 only where MSVC, GCC and Clang all support it),
+**Not chosen, kept as the fallback (option 1):** C++20 (C++23 only where MSVC, GCC and Clang all support it),
 CMake presets with a version range, vcpkg manifest with a pinned baseline and an asset cache, the a4 safety net
 unchanged (no owning raw pointers, fixed-width types, wrap helpers, no floats in simulation and format code,
 warnings as errors, clang-tidy and clang-format, every test also under ASan + UBSan), explicit `-std` flags for C
@@ -84,12 +88,9 @@ and C++, and a4's game-independent modules copied (a) with a note of the a4 comm
 
 ## Consequences
 
-- Rust: milestone M0 starts with the spike; a4 contributes method, CI layout, packaging scripts, headless DOSBox
-  tooling and the patched Lua sources, not C++ modules. The owner's projects then use two stacks (a4 C++, MOO2 Rust).
-- C++: M0 starts by importing the a4 infrastructure; `THIRD_PARTY_NOTICES.md` is set up in the same step; fixes found
-  in copied modules are reported to the other project as an issue (manual back-port).
-
-## Open questions for the owner
-
-1. Rust (recommended) or C++20 with copied a4 code?
-2. Only if C++: a later shared core with a4, or keep the two projects independent for good?
+- Milestone M0 starts with the acceptance tests above; a4 contributes method, CI layout, packaging scripts, headless
+  DOSBox tooling and the patched Lua sources, not C++ modules. The owner's projects use two stacks (a4 C++, OpenMOO2
+  Rust).
+- The Rust toolchain is installed inside the project folder (`local/tools/`, `RUSTUP_HOME`/`CARGO_HOME` there), not
+  system-wide; the self-hosted runner VMs get Rust (pinned version) through a small change of the a4 runner kit once
+  the first Rust code is merged; until then CI uses GitHub-hosted runners, which have Rust preinstalled.
