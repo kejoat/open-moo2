@@ -97,6 +97,27 @@
      "size": 2,
      "kind": "i",
      "count": 8
+    },
+    {
+     "name": "production_progress",
+     "offset": 293,
+     "size": 2,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "tax_bc",
+     "offset": 295,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "bought_production",
+     "offset": 300,
+     "size": 2,
+     "kind": "u",
+     "count": 1
     }
    ]
   },
@@ -288,6 +309,20 @@
      "count": 1
     },
     {
+     "name": "tax_percent",
+     "offset": 49,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "research_pending",
+     "offset": 48,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
      "name": "race",
      "offset": 21,
      "size": 20,
@@ -367,13 +402,2498 @@
     {
      "name": "research_target",
      "offset": 801,
-     "size": 2,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "research_target_aux",
+     "offset": 802,
+     "size": 1,
      "kind": "u",
      "count": 1
     },
     {
      "name": "food_deficit_turns",
      "offset": 2028,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "design0_name",
+     "offset": 806,
+     "size": 16,
+     "kind": "s",
+     "count": 1
+    },
+    {
+     "name": "design0_hull",
+     "offset": 822,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "design0_range_level",
+     "offset": 824,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "design0_drive",
+     "offset": 825,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "design0_shield",
+     "offset": 826,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "design0_computer",
+     "offset": 827,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "design0_armor",
+     "offset": 828,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "design0_specials",
+     "offset": 829,
+     "size": 5,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "design0_cost",
+     "offset": 900,
+     "size": 2,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "design0_combat_speed",
+     "offset": 902,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "design0_built_x10",
+     "offset": 903,
+     "size": 2,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "design0_w0_id",
+     "offset": 834,
+     "size": 2,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "design0_w0_count",
+     "offset": 836,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "design0_w0_count2",
+     "offset": 837,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "design0_w0_arc",
+     "offset": 838,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "design0_w0_mods",
+     "offset": 839,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "design0_w0_ammo",
+     "offset": 841,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "design0_w1_id",
+     "offset": 842,
+     "size": 2,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "design0_w1_count",
+     "offset": 844,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "design0_w1_count2",
+     "offset": 845,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "design0_w1_arc",
+     "offset": 846,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "design0_w1_mods",
+     "offset": 847,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "design0_w1_ammo",
+     "offset": 849,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "design0_w2_id",
+     "offset": 850,
+     "size": 2,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "design0_w2_count",
+     "offset": 852,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "design0_w2_count2",
+     "offset": 853,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "design0_w2_arc",
+     "offset": 854,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "design0_w2_mods",
+     "offset": 855,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "design0_w2_ammo",
+     "offset": 857,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "design0_w3_id",
+     "offset": 858,
+     "size": 2,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "design0_w3_count",
+     "offset": 860,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "design0_w3_count2",
+     "offset": 861,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "design0_w3_arc",
+     "offset": 862,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "design0_w3_mods",
+     "offset": 863,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "design0_w3_ammo",
+     "offset": 865,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "design0_w4_id",
+     "offset": 866,
+     "size": 2,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "design0_w4_count",
+     "offset": 868,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "design0_w4_count2",
+     "offset": 869,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "design0_w4_arc",
+     "offset": 870,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "design0_w4_mods",
+     "offset": 871,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "design0_w4_ammo",
+     "offset": 873,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "design0_w5_id",
+     "offset": 874,
+     "size": 2,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "design0_w5_count",
+     "offset": 876,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "design0_w5_count2",
+     "offset": 877,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "design0_w5_arc",
+     "offset": 878,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "design0_w5_mods",
+     "offset": 879,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "design0_w5_ammo",
+     "offset": 881,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "design0_w6_id",
+     "offset": 882,
+     "size": 2,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "design0_w6_count",
+     "offset": 884,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "design0_w6_count2",
+     "offset": 885,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "design0_w6_arc",
+     "offset": 886,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "design0_w6_mods",
+     "offset": 887,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "design0_w6_ammo",
+     "offset": 889,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "design0_w7_id",
+     "offset": 890,
+     "size": 2,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "design0_w7_count",
+     "offset": 892,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "design0_w7_count2",
+     "offset": 893,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "design0_w7_arc",
+     "offset": 894,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "design0_w7_mods",
+     "offset": 895,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "design0_w7_ammo",
+     "offset": 897,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "design1_name",
+     "offset": 905,
+     "size": 16,
+     "kind": "s",
+     "count": 1
+    },
+    {
+     "name": "design1_hull",
+     "offset": 921,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "design1_range_level",
+     "offset": 923,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "design1_drive",
+     "offset": 924,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "design1_shield",
+     "offset": 925,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "design1_computer",
+     "offset": 926,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "design1_armor",
+     "offset": 927,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "design1_specials",
+     "offset": 928,
+     "size": 5,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "design1_cost",
+     "offset": 999,
+     "size": 2,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "design1_combat_speed",
+     "offset": 1001,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "design1_built_x10",
+     "offset": 1002,
+     "size": 2,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "design1_w0_id",
+     "offset": 933,
+     "size": 2,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "design1_w0_count",
+     "offset": 935,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "design1_w0_count2",
+     "offset": 936,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "design1_w0_arc",
+     "offset": 937,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "design1_w0_mods",
+     "offset": 938,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "design1_w0_ammo",
+     "offset": 940,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "design1_w1_id",
+     "offset": 941,
+     "size": 2,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "design1_w1_count",
+     "offset": 943,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "design1_w1_count2",
+     "offset": 944,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "design1_w1_arc",
+     "offset": 945,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "design1_w1_mods",
+     "offset": 946,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "design1_w1_ammo",
+     "offset": 948,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "design1_w2_id",
+     "offset": 949,
+     "size": 2,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "design1_w2_count",
+     "offset": 951,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "design1_w2_count2",
+     "offset": 952,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "design1_w2_arc",
+     "offset": 953,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "design1_w2_mods",
+     "offset": 954,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "design1_w2_ammo",
+     "offset": 956,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "design1_w3_id",
+     "offset": 957,
+     "size": 2,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "design1_w3_count",
+     "offset": 959,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "design1_w3_count2",
+     "offset": 960,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "design1_w3_arc",
+     "offset": 961,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "design1_w3_mods",
+     "offset": 962,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "design1_w3_ammo",
+     "offset": 964,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "design1_w4_id",
+     "offset": 965,
+     "size": 2,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "design1_w4_count",
+     "offset": 967,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "design1_w4_count2",
+     "offset": 968,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "design1_w4_arc",
+     "offset": 969,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "design1_w4_mods",
+     "offset": 970,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "design1_w4_ammo",
+     "offset": 972,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "design1_w5_id",
+     "offset": 973,
+     "size": 2,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "design1_w5_count",
+     "offset": 975,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "design1_w5_count2",
+     "offset": 976,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "design1_w5_arc",
+     "offset": 977,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "design1_w5_mods",
+     "offset": 978,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "design1_w5_ammo",
+     "offset": 980,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "design1_w6_id",
+     "offset": 981,
+     "size": 2,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "design1_w6_count",
+     "offset": 983,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "design1_w6_count2",
+     "offset": 984,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "design1_w6_arc",
+     "offset": 985,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "design1_w6_mods",
+     "offset": 986,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "design1_w6_ammo",
+     "offset": 988,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "design1_w7_id",
+     "offset": 989,
+     "size": 2,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "design1_w7_count",
+     "offset": 991,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "design1_w7_count2",
+     "offset": 992,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "design1_w7_arc",
+     "offset": 993,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "design1_w7_mods",
+     "offset": 994,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "design1_w7_ammo",
+     "offset": 996,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "design2_name",
+     "offset": 1004,
+     "size": 16,
+     "kind": "s",
+     "count": 1
+    },
+    {
+     "name": "design2_hull",
+     "offset": 1020,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "design2_range_level",
+     "offset": 1022,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "design2_drive",
+     "offset": 1023,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "design2_shield",
+     "offset": 1024,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "design2_computer",
+     "offset": 1025,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "design2_armor",
+     "offset": 1026,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "design2_specials",
+     "offset": 1027,
+     "size": 5,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "design2_cost",
+     "offset": 1098,
+     "size": 2,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "design2_combat_speed",
+     "offset": 1100,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "design2_built_x10",
+     "offset": 1101,
+     "size": 2,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "design2_w0_id",
+     "offset": 1032,
+     "size": 2,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "design2_w0_count",
+     "offset": 1034,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "design2_w0_count2",
+     "offset": 1035,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "design2_w0_arc",
+     "offset": 1036,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "design2_w0_mods",
+     "offset": 1037,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "design2_w0_ammo",
+     "offset": 1039,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "design2_w1_id",
+     "offset": 1040,
+     "size": 2,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "design2_w1_count",
+     "offset": 1042,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "design2_w1_count2",
+     "offset": 1043,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "design2_w1_arc",
+     "offset": 1044,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "design2_w1_mods",
+     "offset": 1045,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "design2_w1_ammo",
+     "offset": 1047,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "design2_w2_id",
+     "offset": 1048,
+     "size": 2,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "design2_w2_count",
+     "offset": 1050,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "design2_w2_count2",
+     "offset": 1051,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "design2_w2_arc",
+     "offset": 1052,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "design2_w2_mods",
+     "offset": 1053,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "design2_w2_ammo",
+     "offset": 1055,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "design2_w3_id",
+     "offset": 1056,
+     "size": 2,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "design2_w3_count",
+     "offset": 1058,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "design2_w3_count2",
+     "offset": 1059,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "design2_w3_arc",
+     "offset": 1060,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "design2_w3_mods",
+     "offset": 1061,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "design2_w3_ammo",
+     "offset": 1063,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "design2_w4_id",
+     "offset": 1064,
+     "size": 2,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "design2_w4_count",
+     "offset": 1066,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "design2_w4_count2",
+     "offset": 1067,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "design2_w4_arc",
+     "offset": 1068,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "design2_w4_mods",
+     "offset": 1069,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "design2_w4_ammo",
+     "offset": 1071,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "design2_w5_id",
+     "offset": 1072,
+     "size": 2,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "design2_w5_count",
+     "offset": 1074,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "design2_w5_count2",
+     "offset": 1075,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "design2_w5_arc",
+     "offset": 1076,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "design2_w5_mods",
+     "offset": 1077,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "design2_w5_ammo",
+     "offset": 1079,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "design2_w6_id",
+     "offset": 1080,
+     "size": 2,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "design2_w6_count",
+     "offset": 1082,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "design2_w6_count2",
+     "offset": 1083,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "design2_w6_arc",
+     "offset": 1084,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "design2_w6_mods",
+     "offset": 1085,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "design2_w6_ammo",
+     "offset": 1087,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "design2_w7_id",
+     "offset": 1088,
+     "size": 2,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "design2_w7_count",
+     "offset": 1090,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "design2_w7_count2",
+     "offset": 1091,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "design2_w7_arc",
+     "offset": 1092,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "design2_w7_mods",
+     "offset": 1093,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "design2_w7_ammo",
+     "offset": 1095,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "design3_name",
+     "offset": 1103,
+     "size": 16,
+     "kind": "s",
+     "count": 1
+    },
+    {
+     "name": "design3_hull",
+     "offset": 1119,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "design3_range_level",
+     "offset": 1121,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "design3_drive",
+     "offset": 1122,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "design3_shield",
+     "offset": 1123,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "design3_computer",
+     "offset": 1124,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "design3_armor",
+     "offset": 1125,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "design3_specials",
+     "offset": 1126,
+     "size": 5,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "design3_cost",
+     "offset": 1197,
+     "size": 2,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "design3_combat_speed",
+     "offset": 1199,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "design3_built_x10",
+     "offset": 1200,
+     "size": 2,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "design3_w0_id",
+     "offset": 1131,
+     "size": 2,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "design3_w0_count",
+     "offset": 1133,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "design3_w0_count2",
+     "offset": 1134,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "design3_w0_arc",
+     "offset": 1135,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "design3_w0_mods",
+     "offset": 1136,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "design3_w0_ammo",
+     "offset": 1138,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "design3_w1_id",
+     "offset": 1139,
+     "size": 2,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "design3_w1_count",
+     "offset": 1141,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "design3_w1_count2",
+     "offset": 1142,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "design3_w1_arc",
+     "offset": 1143,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "design3_w1_mods",
+     "offset": 1144,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "design3_w1_ammo",
+     "offset": 1146,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "design3_w2_id",
+     "offset": 1147,
+     "size": 2,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "design3_w2_count",
+     "offset": 1149,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "design3_w2_count2",
+     "offset": 1150,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "design3_w2_arc",
+     "offset": 1151,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "design3_w2_mods",
+     "offset": 1152,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "design3_w2_ammo",
+     "offset": 1154,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "design3_w3_id",
+     "offset": 1155,
+     "size": 2,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "design3_w3_count",
+     "offset": 1157,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "design3_w3_count2",
+     "offset": 1158,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "design3_w3_arc",
+     "offset": 1159,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "design3_w3_mods",
+     "offset": 1160,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "design3_w3_ammo",
+     "offset": 1162,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "design3_w4_id",
+     "offset": 1163,
+     "size": 2,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "design3_w4_count",
+     "offset": 1165,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "design3_w4_count2",
+     "offset": 1166,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "design3_w4_arc",
+     "offset": 1167,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "design3_w4_mods",
+     "offset": 1168,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "design3_w4_ammo",
+     "offset": 1170,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "design3_w5_id",
+     "offset": 1171,
+     "size": 2,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "design3_w5_count",
+     "offset": 1173,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "design3_w5_count2",
+     "offset": 1174,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "design3_w5_arc",
+     "offset": 1175,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "design3_w5_mods",
+     "offset": 1176,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "design3_w5_ammo",
+     "offset": 1178,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "design3_w6_id",
+     "offset": 1179,
+     "size": 2,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "design3_w6_count",
+     "offset": 1181,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "design3_w6_count2",
+     "offset": 1182,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "design3_w6_arc",
+     "offset": 1183,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "design3_w6_mods",
+     "offset": 1184,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "design3_w6_ammo",
+     "offset": 1186,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "design3_w7_id",
+     "offset": 1187,
+     "size": 2,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "design3_w7_count",
+     "offset": 1189,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "design3_w7_count2",
+     "offset": 1190,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "design3_w7_arc",
+     "offset": 1191,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "design3_w7_mods",
+     "offset": 1192,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "design3_w7_ammo",
+     "offset": 1194,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "design4_name",
+     "offset": 1202,
+     "size": 16,
+     "kind": "s",
+     "count": 1
+    },
+    {
+     "name": "design4_hull",
+     "offset": 1218,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "design4_range_level",
+     "offset": 1220,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "design4_drive",
+     "offset": 1221,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "design4_shield",
+     "offset": 1222,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "design4_computer",
+     "offset": 1223,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "design4_armor",
+     "offset": 1224,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "design4_specials",
+     "offset": 1225,
+     "size": 5,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "design4_cost",
+     "offset": 1296,
+     "size": 2,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "design4_combat_speed",
+     "offset": 1298,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "design4_built_x10",
+     "offset": 1299,
+     "size": 2,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "design4_w0_id",
+     "offset": 1230,
+     "size": 2,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "design4_w0_count",
+     "offset": 1232,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "design4_w0_count2",
+     "offset": 1233,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "design4_w0_arc",
+     "offset": 1234,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "design4_w0_mods",
+     "offset": 1235,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "design4_w0_ammo",
+     "offset": 1237,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "design4_w1_id",
+     "offset": 1238,
+     "size": 2,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "design4_w1_count",
+     "offset": 1240,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "design4_w1_count2",
+     "offset": 1241,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "design4_w1_arc",
+     "offset": 1242,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "design4_w1_mods",
+     "offset": 1243,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "design4_w1_ammo",
+     "offset": 1245,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "design4_w2_id",
+     "offset": 1246,
+     "size": 2,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "design4_w2_count",
+     "offset": 1248,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "design4_w2_count2",
+     "offset": 1249,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "design4_w2_arc",
+     "offset": 1250,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "design4_w2_mods",
+     "offset": 1251,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "design4_w2_ammo",
+     "offset": 1253,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "design4_w3_id",
+     "offset": 1254,
+     "size": 2,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "design4_w3_count",
+     "offset": 1256,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "design4_w3_count2",
+     "offset": 1257,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "design4_w3_arc",
+     "offset": 1258,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "design4_w3_mods",
+     "offset": 1259,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "design4_w3_ammo",
+     "offset": 1261,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "design4_w4_id",
+     "offset": 1262,
+     "size": 2,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "design4_w4_count",
+     "offset": 1264,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "design4_w4_count2",
+     "offset": 1265,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "design4_w4_arc",
+     "offset": 1266,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "design4_w4_mods",
+     "offset": 1267,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "design4_w4_ammo",
+     "offset": 1269,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "design4_w5_id",
+     "offset": 1270,
+     "size": 2,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "design4_w5_count",
+     "offset": 1272,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "design4_w5_count2",
+     "offset": 1273,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "design4_w5_arc",
+     "offset": 1274,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "design4_w5_mods",
+     "offset": 1275,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "design4_w5_ammo",
+     "offset": 1277,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "design4_w6_id",
+     "offset": 1278,
+     "size": 2,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "design4_w6_count",
+     "offset": 1280,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "design4_w6_count2",
+     "offset": 1281,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "design4_w6_arc",
+     "offset": 1282,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "design4_w6_mods",
+     "offset": 1283,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "design4_w6_ammo",
+     "offset": 1285,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "design4_w7_id",
+     "offset": 1286,
+     "size": 2,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "design4_w7_count",
+     "offset": 1288,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "design4_w7_count2",
+     "offset": 1289,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "design4_w7_arc",
+     "offset": 1290,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "design4_w7_mods",
+     "offset": 1291,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "design4_w7_ammo",
+     "offset": 1293,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "design5_name",
+     "offset": 1301,
+     "size": 16,
+     "kind": "s",
+     "count": 1
+    },
+    {
+     "name": "design5_hull",
+     "offset": 1317,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "design5_range_level",
+     "offset": 1319,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "design5_drive",
+     "offset": 1320,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "design5_shield",
+     "offset": 1321,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "design5_computer",
+     "offset": 1322,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "design5_armor",
+     "offset": 1323,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "design5_specials",
+     "offset": 1324,
+     "size": 5,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "design5_cost",
+     "offset": 1395,
+     "size": 2,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "design5_combat_speed",
+     "offset": 1397,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "design5_built_x10",
+     "offset": 1398,
+     "size": 2,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "design5_w0_id",
+     "offset": 1329,
+     "size": 2,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "design5_w0_count",
+     "offset": 1331,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "design5_w0_count2",
+     "offset": 1332,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "design5_w0_arc",
+     "offset": 1333,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "design5_w0_mods",
+     "offset": 1334,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "design5_w0_ammo",
+     "offset": 1336,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "design5_w1_id",
+     "offset": 1337,
+     "size": 2,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "design5_w1_count",
+     "offset": 1339,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "design5_w1_count2",
+     "offset": 1340,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "design5_w1_arc",
+     "offset": 1341,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "design5_w1_mods",
+     "offset": 1342,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "design5_w1_ammo",
+     "offset": 1344,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "design5_w2_id",
+     "offset": 1345,
+     "size": 2,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "design5_w2_count",
+     "offset": 1347,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "design5_w2_count2",
+     "offset": 1348,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "design5_w2_arc",
+     "offset": 1349,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "design5_w2_mods",
+     "offset": 1350,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "design5_w2_ammo",
+     "offset": 1352,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "design5_w3_id",
+     "offset": 1353,
+     "size": 2,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "design5_w3_count",
+     "offset": 1355,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "design5_w3_count2",
+     "offset": 1356,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "design5_w3_arc",
+     "offset": 1357,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "design5_w3_mods",
+     "offset": 1358,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "design5_w3_ammo",
+     "offset": 1360,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "design5_w4_id",
+     "offset": 1361,
+     "size": 2,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "design5_w4_count",
+     "offset": 1363,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "design5_w4_count2",
+     "offset": 1364,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "design5_w4_arc",
+     "offset": 1365,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "design5_w4_mods",
+     "offset": 1366,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "design5_w4_ammo",
+     "offset": 1368,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "design5_w5_id",
+     "offset": 1369,
+     "size": 2,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "design5_w5_count",
+     "offset": 1371,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "design5_w5_count2",
+     "offset": 1372,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "design5_w5_arc",
+     "offset": 1373,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "design5_w5_mods",
+     "offset": 1374,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "design5_w5_ammo",
+     "offset": 1376,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "design5_w6_id",
+     "offset": 1377,
+     "size": 2,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "design5_w6_count",
+     "offset": 1379,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "design5_w6_count2",
+     "offset": 1380,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "design5_w6_arc",
+     "offset": 1381,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "design5_w6_mods",
+     "offset": 1382,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "design5_w6_ammo",
+     "offset": 1384,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "design5_w7_id",
+     "offset": 1385,
+     "size": 2,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "design5_w7_count",
+     "offset": 1387,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "design5_w7_count2",
+     "offset": 1388,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "design5_w7_arc",
+     "offset": 1389,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "design5_w7_mods",
+     "offset": 1390,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "design5_w7_ammo",
+     "offset": 1392,
      "size": 1,
      "kind": "u",
      "count": 1
