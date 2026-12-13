@@ -16,6 +16,7 @@ CLI (run as `py -3 -I original/tools/lbxtext.py ...`; `--json` on every command 
     codes PATH...               histogram of control codes (bytes < 0x20 and >= 0x80) inside the strings
     sound FILE...               WAV entries: format, sample rate, duration, name from the SOUND name list
     sound-extract FILE OUTDIR   write the WAV entries as .wav files (game data: OUTDIR must be inside <repo>/local/)
+    digest DIR                  one line per text entry and WAV entry with a CRC-32 (reference of the C++ data test)
 
 Formats: docs/re/formats/lbx-text.md and docs/re/formats/lbx-sound.md.
 """
@@ -26,6 +27,7 @@ import json
 import logging
 import struct
 import sys
+import zlib
 from collections import Counter
 from dataclasses import dataclass
 from pathlib import Path
@@ -423,6 +425,41 @@ def cmd_sound_extract(args) -> int:
     return 0
 
 
+def digest_file(path: Path):
+    """Yield "key crc" lines. T = text entry (key: file, entry, kind, count, size, strings, codes; CRC over every string
+    as u32 length + bytes), S = WAV entry (key: file, entry, bytes, channels, rate, bits, data bytes, RIFF length ok,
+    chunk count, sound name; CRC over "tag:size;" of the chunk list). The C++ data test (tests/formats/text_data_test.cpp,
+    env MOO2_TEXT_DIGESTS) compares its own parse against these lines."""
+    a = load_archive(path)
+    if a is None:
+        return
+    stem = path.stem.upper()
+    names = sound_names(a.entries[0]) if stem == "SOUND" and a.entries else []
+    for i, e in enumerate(a.entries):
+        lay = entry_layout(stem, i, e)
+        if lay["kind"] not in ("other", "empty"):
+            strings = strings_of_entry(stem, e)
+            codes = sum(1 for s in strings for b in s if b < 0x20 or b >= 0x80)
+            crc = 0
+            for s in strings:
+                crc = zlib.crc32(struct.pack("<I", len(s)) + s, crc)
+            yield (f"T {path.name} {i} {lay['kind']} {lay.get('count', 0)} {lay.get('size', 0)} {len(strings)} "
+                   f"{codes} {crc & 0xFFFFFFFF:08x}")
+        w = parse_wav(e)
+        if w is not None:
+            nm = names[i - 1] if 0 < i <= len(names) else "-"
+            crc = zlib.crc32("".join(f"{t}:{n};" for t, n in w.chunks).encode("latin-1"))
+            yield (f"S {path.name} {i} {len(e)} {w.channels} {w.rate} {w.bits} {w.data_bytes} "
+                   f"{int(w.riff_size_ok)} {len(w.chunks)} {nm} {crc & 0xFFFFFFFF:08x}")
+
+
+def cmd_digest(args) -> int:
+    for p in iter_files([args.dir]):
+        for line in digest_file(p):
+            print(line)
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("-v", "--verbose", action="store_true")
@@ -437,6 +474,9 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("file")
     p.add_argument("outdir")
     p.set_defaults(func=cmd_dump)
+    p = sub.add_parser("digest")
+    p.add_argument("dir")
+    p.set_defaults(func=cmd_digest)
     p = sub.add_parser("sound-extract")
     p.add_argument("file")
     p.add_argument("outdir")

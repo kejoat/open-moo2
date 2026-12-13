@@ -141,6 +141,15 @@ class CliTests(unittest.TestCase):
         self.assertEqual([(r["entry"], r["channels"]) for r in rows], [(1, 1), (2, 2)])
         self.assertEqual(rows[0]["name"], "ONE")
 
+    def test_digest_lines(self):
+        rc, out = self.run_cli("digest", str(self.dir))
+        lines = out.splitlines()
+        self.assertEqual(rc, 0)
+        self.assertEqual([l.split()[:3] for l in lines if l.startswith("S ")],
+                         [["S", "SOUND.LBX", "1"], ["S", "SOUND.LBX", "2"]])
+        self.assertIn("T JIMTEXT.LBX 0 message 1 100 1 1 ", [l[:len("T JIMTEXT.LBX 0 message 1 100 1 1 ")] for l in lines])
+        self.assertTrue(any(l.startswith("S SOUND.LBX 1 ") and " ONE " in l for l in lines))
+
     def test_dump_refuses_outside_local(self):
         with contextlib.redirect_stderr(io.StringIO()):
             rc, _ = self.run_cli("dump", str(self.dir / "JIMTEXT.LBX"), str(self.dir / "out"))
