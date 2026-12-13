@@ -15,7 +15,7 @@ public class SeedFunctions extends GhidraScript {
 		MemoryBlock b = currentProgram.getMemory().getBlock("cseg1");
 		Memory mem = currentProgram.getMemory();
 		Listing lst = currentProgram.getListing();
-		int seeded = 0, tried = 0;
+		int seeded = 0, tried = 0, skipped = 0;
 		Address a = b.getStart();
 		boolean prevDefined = true;
 		while (a != null && a.compareTo(b.getEnd()) <= 0) {
@@ -30,7 +30,8 @@ public class SeedFunctions extends GhidraScript {
 					int v = mem.getByte(p) & 0xff;
 					if (v == 0x00 || v == 0x90 || v == 0xcc) p = p.add(1); else break;
 				}
-				if (looksLikePrologue(mem, p)) {
+				if (behindStackCheckPrologue(lst, p)) skipped++;
+				else if (looksLikePrologue(mem, p)) {
 					tried++;
 					if (disassemble(p)) { if (createFunction(p, null) != null) seeded++; }
 				}
@@ -38,7 +39,16 @@ public class SeedFunctions extends GhidraScript {
 			prevDefined = defined;
 			a = cu.getMaxAddress().add(1);
 		}
-		println("SEED tried=" + tried + " functions_created=" + seeded);
+		println("SEED tried=" + tried + " functions_created=" + seeded + " skipped_behind_prologue=" + skipped);
+	}
+
+	// A real entry is not 2-15 bytes behind the start of a function whose first instructions are `push size; call
+	// stack_check`: that is the rest of the prologue (register pushes) of a body that was cut after the call.
+	private boolean behindStackCheckPrologue(Listing lst, Address p) {
+		Instruction prev = lst.getInstructionBefore(p);
+		if (prev == null || !prev.getFlowType().isCall()) return false;
+		Function f = currentProgram.getFunctionManager().getFunctionContaining(prev.getAddress());
+		return f != null && p.subtract(f.getEntryPoint()) < 16;
 	}
 
 	private boolean looksLikePrologue(Memory mem, Address p) throws Exception {
