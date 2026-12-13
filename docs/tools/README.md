@@ -52,3 +52,5 @@ openmoo2-tool <area> <action> --help # description, one usage line, examples
 New commands are added with `Tool::add()` (`src/cli/include/openmoo2/cli/tool.hpp`): area, action, one-line summary,
 examples text and a function returning a `CommandResult` (`data` for key/value results, `text` for a table in plain
 mode, `json_data` for a complete JSON object in `--json` mode). Each area gets its own page here, `docs/tools/<area>.md`.
+
+The window program `openmoo2-viewer` (browse archives, pictures, palettes, animations, fonts; screen compositions compared with DOSBox captures) is not a subcommand: see [`viewer.md`](viewer.md).

@@ -55,7 +55,7 @@ Warnings are errors (`OPENMOO2_WARNINGS_AS_ERRORS=OFF` to relax locally). Format
 `openmoo2/<layer>/...`:
 
 `core` (0) < `formats` (1) < `sim` (2) < `content`, `save`, `mods`, `scripting` (3) < `render`, `ui`, `audio` (4) <
-`platform` (5) < `app`, `cli`, `viewer` (6). Layers without code yet are INTERFACE libraries.
+`platform` (5) < `app`, `cli`, `viewer` (6). Layers without code yet are INTERFACE libraries. The asset viewer is its own program, `openmoo2-viewer` ([`tools/viewer.md`](tools/viewer.md)).
 
 A layer may link and include only layers with a lower number, and only `platform` uses SDL3. Two checks enforce it:
 `openmoo2_add_module()` in `cmake/OpenMOO2Options.cmake` stops the configure step on a linking violation, and

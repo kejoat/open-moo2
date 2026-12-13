@@ -144,6 +144,8 @@ found by searching for the exact match; helper scripts stay in `local/`.
 | Race selection (Elerians highlighted) | font palette 9, `RACEOPT` 0, race picture `RACESEL` 18 @54,63 (palette part 128+128), its frame `RACESEL` 0 @48,58 drawn after it, title `RACESEL` 33 @366,52, 14 buttons `RACESEL` 1-14 @(351 or 477, 90+48 row) (Elerians frame 1), two text lines font 2 with a one-pixel shadow, cursor 0 @476,397 | **307,200 / 307,200 pixels equal** |
 | Galaxy map, first turn | font palette 0, `BUFFER0` 0 (frame and panels, palette part 0+192), starfield `STARBG` 0, two nebulae `STARBG` 47 @27,63 and @295,51 (drawn after the starfield), star `BUFFER0` 161 frame 0 @317,81 | all static layers equal except where the animated stars, the texts and the markers lie on top; the checked star 296 / 296 |
 
+The C++ viewer (`openmoo2-viewer --compose`, [`../../tools/viewer.md`](../../tools/viewer.md), issue #55) reproduces the main menu (307,200 / 307,200) and the race selection (all pixels outside the two description text lines) from the layer files in [`../../tools/viewer-compositions/`](../../tools/viewer-compositions/), with the C++ decoders of #49.
+
 Not checked on screen: raw-bitmap frames, translucent pixels, complete-frame animations, flag 0x20, the colour cycling of the
 galaxy map.
 
