@@ -23,7 +23,7 @@ Early reverse-engineering phase. Nothing about the remake (language, engine, sco
 |---|---|
 | [`original/README.md`](original/README.md) | what is known about the original: editions and hashes, executable layout, formats, rules |
 | [`docs/decisions/`](docs/decisions/) | decisions (ADRs) |
-| [`docs/re/`](docs/re/) | reverse-engineering notes and specs |
+| [`docs/re/`](docs/re/) | reverse-engineering notes and specs (`formats/`: file format specs, start with [`lbx.md`](docs/re/formats/lbx.md)) |
 | [`docs/tooling.md`](docs/tooling.md) | tools used for the reverse engineering |
 
 Open work is tracked in [GitHub issues](https://github.com/kejoat/open-moo2/issues).

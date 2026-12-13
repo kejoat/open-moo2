@@ -34,3 +34,10 @@ Requires `uv` and Windows 10+ (`tar.exe`). Not installed yet (2026-12-13).
 - **Headless DOSBox in WSL + Xvfb** and **Windows Sandbox** runners: to be written for this game, modelled on a4's
   `original/tools/headless/` and `original/tools/sandbox/` (method: skill `dos-game-re`,
   `references/dosbox-automation.md`). Muted and invisible by default.
+
+## Own tools for the original
+
+| Tool | Purpose | Run |
+|---|---|---|
+| [`original/tools/lbx.py`](../original/tools/lbx.py) | LBX archive reader/writer (Python 3 stdlib): `list`, `survey` (entry-type guess per file), `roundtrip` (parse, rewrite, byte-compare), `extract` (only into a git-ignored `local/` folder), `--verbose`. Video LBX (Smacker) are identified, not parsed. Format: [`docs/re/formats/lbx.md`](re/formats/lbx.md) | `py -3 -I original/tools/lbx.py roundtrip <dir>` |
+| [`original/tools/tests/test_lbx.py`](../original/tools/tests/test_lbx.py) | unit tests with synthetic archives only (no game data); optional real-data round-trip via env `MOO2_LBX_DIR` | `py -3 -I -m unittest discover original/tools/tests` |
