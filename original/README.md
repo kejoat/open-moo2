@@ -119,6 +119,14 @@ extracts to 352 `.LBX` files (English only: no `H?STRNGS.LBX`, no `INSTALL.LBX`)
   placeholders 0x80-0x95 are tabled; leader and race of the addressed empire and the speaker's leader are *verified
   live* (substituted text read from memory on a forced audience). The fire-point records give 49 point groups per
   ship sprite; one record table (`NDATA`) is unused.
+- **Which video plays when** (#62, [`docs/re/videos.md`](../docs/re/videos.md); research on decoding:
+  [`docs/design/videos.md`](../docs/design/videos.md)). One play routine; any key or a left click ends a clip.
+  *Verified 2026-12-13:* start-up = the company video if its file exists (otherwise the first logo picture), then a
+  second logo, then the intro; a key on the first logo skips everything, a key during the intro skips it, and the
+  `/skipintro` start option skips all. Endings at turn end: no human alive or another council winner -> defeat clip;
+  one player left -> victory clip; Antaran homeworld defeated -> Antaran victory clip, then the victory clip. No
+  race or leader dependence. The council-vote and five event clips are known statically. The clip being played can
+  be read from the open video stream's frame count over the REST API.
 - **Saves** (spec: [`docs/re/formats/save.md`](../docs/re/formats/save.md); *verified 2026-12-13 against real 1.31
   saves with the turn harness `tools/turncmp/`, #36*): `SAVE<n>.GAM` is 208,000 bytes; colonies 250 x 0x169 from
   0x25D, planets 360 x 0x11 from 0x162E9 (u16 count at 0x162E7), stars 72 x 0x71 from 0x17AD3 (u16 count at
