@@ -70,6 +70,12 @@ copies (what most players own), the 1.1 EXE as the oldest baseline.
   / 1.31, community 1.40b23 and 1.50, all six text languages. Missing: an intact 1.2 EXE (low value), the Mac and
   Brazilian versions (irrelevant for a DOS-faithful remake).
 
+## Community patches
+
+What 1.40b23 and 1.50/1.51 change against 1.31, how they are organised, a catalogue of 100 changes (bug fix vs.
+design change, suggested remake default) and 21 RE hypotheses from their documentation:
+[`docs/re/community-patches.md`](../docs/re/community-patches.md) (community claims, not verified by us).
+
 ## Known facts
 
 - Developer Simtex, publisher MicroProse, 1996, MS-DOS. Game data is packed in `.LBX` archives (static check 2026-12-13: all 418 LBX of the complete editions have the header magic and an offset table ending at the file size; the video LBX use a different magic).
