@@ -107,7 +107,9 @@ TEST_CASE("save: edits are written, unnamed bytes stay", "[save]") {
     CHECK(out->size() == in.size());
     std::size_t differing = 0;
     for (std::size_t i = 0; i < in.size(); ++i) {
-        differing += (*out)[i] != in[i] ? 1 : 0;
+        if ((*out)[i] != in[i]) {
+            ++differing;
+        }
     }
     CHECK(differing <= 4 + 21 + 4);  // treasury, the 20-byte leader field + NUL area, seed: nothing else
     const auto back = parse_save(*out);
