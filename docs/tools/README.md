@@ -1,7 +1,7 @@
 # openmoo2-tool
 
 The command-line tool for fans and modders, shipped with the releases (issue #31). Built from the `cli` layer; it needs
-no window and no game data for the commands below. The LBX commands follow with issue #29.
+no window and no game data for the commands below. The `lbx` commands read LBX files of your own game copy (see [`lbx.md`](lbx.md)).
 
 ```
 openmoo2-tool [--json] <area> <action> [arguments]
@@ -15,7 +15,8 @@ openmoo2-tool <area> <action> --help # description and examples
 - **No interactive prompts.** Everything comes from the command line; the tool never waits for input.
 - **`--help` with examples** at every level.
 - **`--json`** (global, accepted before or after the command): the result on stdout is one JSON object with a stable
-  schema: `{"ok": true, "data": {"<field>": "<value>", ...}}` on success or
+  schema: `{"ok": true, "data": {...}}` on success (simple commands: string fields; list-like commands document their
+  own object in their page, e.g. [`lbx.md`](lbx.md)) or
   `{"ok": false, "error": {"code": "<stable identifier>", "message": "<text with the values involved>"}}`. Field names
   and error codes are part of the interface and only change with a major version. Without `--json`, results are
   `key: value` lines and errors go to stderr.
@@ -37,6 +38,10 @@ openmoo2-tool <area> <action> --help # description and examples
 |---|---|
 | `version show` | the version of this build |
 | `about show` | name, licence and the note that no game data is included |
+| `lbx list FILE` | entries of an LBX archive: index, offset, size, guessed type ([`lbx.md`](lbx.md)) |
+| `lbx info FILE` | header facts: entry count, padding, video yes/no |
+| `lbx extract FILE --out DIR` | write the entries as files (`--dry-run`, `--force`) |
 
 New commands are added with `Tool::add()` (`src/cli/include/openmoo2/cli/tool.hpp`): area, action, one-line summary,
-examples text and a function returning a `CommandResult`.
+examples text and a function returning a `CommandResult` (`data` for key/value results, `text` for a table in plain
+mode, `json_data` for a complete JSON object in `--json` mode). Each area gets its own page here, `docs/tools/<area>.md`.

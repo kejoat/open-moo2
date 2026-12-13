@@ -50,7 +50,7 @@ C++20 with CMake presets and vcpkg; one command per platform (details, prerequis
 ```
 
 `openmoo2 --classic` shows the 640x480 test canvas exactly, `openmoo2` in Modern mode scales it to the window;
-`openmoo2-tool --help` lists the fan and modding tool ([`docs/tool.md`](docs/tool.md)). No game data is needed yet.
+`openmoo2-tool --help` lists the fan and modding tool ([`docs/tools/README.md`](docs/tools/README.md)). No game data is needed yet.
 
 Open work is tracked in [GitHub issues](https://github.com/kejoat/open-moo2/issues).
 

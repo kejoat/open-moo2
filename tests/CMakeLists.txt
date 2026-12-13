@@ -31,3 +31,42 @@ foreach(mode classic modern)
 endforeach()
 add_test(NAME smoke_openmoo2_tool COMMAND openmoo2-tool --json version show)
 set_tests_properties(smoke_openmoo2_tool PROPERTIES PASS_REGULAR_EXPRESSION "\"ok\": true")
+
+# libFuzzer targets of the parsers (clang only): the linux-clang-sanitize preset builds them; each is also a ctest
+# "fuzz-smoke.<name>" (a short run with a fixed seed from the committed synthetic seed files). Manual campaign:
+# run the target with a corpus folder and -max_total_time.
+option(OPENMOO2_BUILD_FUZZERS "Build the libFuzzer targets (needs a compiler that supports -fsanitize=fuzzer)" OFF)
+set(OPENMOO2_FUZZ_SMOKE_SECONDS "5" CACHE STRING "Length of each fuzz-smoke ctest in seconds")
+if(OPENMOO2_BUILD_FUZZERS)
+    include(CheckCXXSourceCompiles)
+    set(CMAKE_REQUIRED_FLAGS "-fsanitize=fuzzer")
+    check_cxx_source_compiles("#include <cstdint>\n#include <cstddef>\nextern \"C\" int LLVMFuzzerTestOneInput(const std::uint8_t*, std::size_t) { return 0; }" OPENMOO2_HAVE_LIBFUZZER)
+    unset(CMAKE_REQUIRED_FLAGS)
+    if(OPENMOO2_HAVE_LIBFUZZER)
+        # Coverage instrumentation in the parsers too, else libFuzzer only sees the target's own file.
+        target_compile_options(openmoo2_formats PRIVATE -fsanitize=fuzzer-no-link)
+        function(openmoo2_add_fuzzer name source)
+            cmake_parse_arguments(PARSE_ARGV 2 arg "" "" "LIBS;SEEDS")
+            add_executable(${name} ${source})
+            target_link_libraries(${name} PRIVATE ${arg_LIBS})
+            openmoo2_configure_target(${name})
+            target_compile_options(${name} PRIVATE -fsanitize=fuzzer,address,undefined)
+            target_link_options(${name} PRIVATE -fsanitize=fuzzer,address,undefined)
+            set(work "${CMAKE_CURRENT_BINARY_DIR}/fuzz-smoke/${name}")
+            file(MAKE_DIRECTORY "${work}/corpus")
+            set(seeds "")
+            foreach(dir IN LISTS arg_SEEDS)
+                list(APPEND seeds "${PROJECT_SOURCE_DIR}/${dir}")
+            endforeach()
+            # New inputs go into the first corpus folder (in the build tree); the seed folders stay untouched.
+            add_test(NAME fuzz-smoke.${name}
+                     COMMAND ${name} -seed=1 -max_total_time=${OPENMOO2_FUZZ_SMOKE_SECONDS} -timeout=20 -rss_limit_mb=2048
+                             -max_len=65536 -print_final_stats=1 "-artifact_prefix=${work}/" "${work}/corpus" ${seeds}
+                     WORKING_DIRECTORY "${work}")
+            set_tests_properties(fuzz-smoke.${name} PROPERTIES LABELS fuzz-smoke TIMEOUT 300)
+        endfunction()
+        openmoo2_add_fuzzer(fuzz_lbx fuzz/lbx_fuzz.cpp LIBS openmoo2::formats SEEDS tests/fuzz/lbx-seeds)
+    else()
+        message(WARNING "OPENMOO2_BUILD_FUZZERS is ON but the compiler does not support -fsanitize=fuzzer; skipping")
+    endif()
+endif()

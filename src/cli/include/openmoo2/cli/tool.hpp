@@ -5,7 +5,7 @@
 //   openmoo2-tool --help | <area> --help | <area> <action> --help
 //   openmoo2-tool --version
 //
-// Rules for every command (documented in docs/tool.md):
+// Rules for every command (documented in docs/tools/README.md):
 //   * no interactive prompts, ever; everything comes from the command line;
 //   * `--help` on every level prints a description and examples;
 //   * `--json` (global, before or after the command) switches the result on stdout to one JSON object with a stable
@@ -36,7 +36,9 @@ using Fields = std::vector<std::pair<std::string, std::string>>;
 
 struct CommandResult {
     ExitCode code = ExitCode::ok;
-    Fields data{};             // on success
+    Fields data{};             // on success: key/value lines, or the JSON "data" object with string values
+    std::string text{};        // on success, optional: printed after `data` without --json (e.g. a table)
+    std::string json_data{};   // on success, optional: a complete JSON object that replaces `data` with --json
     std::string error_code{};  // on failure: short stable identifier, e.g. "file-not-found"
     std::string message{};     // on failure: what happened, with the values involved
 };

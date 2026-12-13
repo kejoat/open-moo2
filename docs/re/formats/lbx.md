@@ -1,7 +1,10 @@
 # LBX archives (and the video LBX)
 
 Status 2026-12-13. Tool: [`original/tools/lbx.py`](../../../original/tools/lbx.py), tests: `original/tools/tests/test_lbx.py`
-(synthetic archives only). Own wording; no game data here. "Verified" = checked by the tool on the real files of the
+(synthetic archives only). **C++ implementation** (the remake and the fan tool): `src/formats/lbx.*`, command
+`openmoo2-tool lbx list|info|extract` ([`docs/tools/lbx.md`](../../tools/lbx.md)); its output matches `lbx.py` on all 363
+archives and 10 videos of the 1.31 English install (verified 2026-12-13: round trip byte-identical, `list` identical
+line by line). Own wording; no game data here. "Verified" = checked by the tool on the real files of the
 1.31 reference set (`v1.31-fr`, 418 `*.LBX`) and the installed `digital-a` set (373 `*.LBX`), static file analysis only
 (nothing observed in the running game yet). Everything else is *hypothesis*.
 

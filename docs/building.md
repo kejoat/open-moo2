@@ -69,7 +69,7 @@ rule. A new layer goes into both tables.
   640x480 picture centred with filled bars. `--headless` (dummy video and audio drivers, software renderer) with
   `--frames N` for tests; `--help` lists the rest.
 - `openmoo2-tool`: the fan and modding tool (`<area> <action>`, `--json`, `--help` with examples on every command,
-  documented exit codes, no prompts): see [`tool.md`](tool.md).
+  documented exit codes, no prompts): see [`tools/README.md`](tools/README.md).
 
 ## Tests
 

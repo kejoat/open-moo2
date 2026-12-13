@@ -6,6 +6,7 @@
 #include <iostream>
 #include <set>
 
+#include "openmoo2/cli/lbx_commands.hpp"
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/core/version.hpp"
 
@@ -47,6 +48,10 @@ std::string command_help(const Command& c) {
 void print_result(const CommandResult& r, bool json, std::ostream& out, std::ostream& err) {
     if (r.code == ExitCode::ok) {
         if (json) {
+            if (!r.json_data.empty()) {
+                out << "{\"ok\": true, \"data\": " << r.json_data << "}\n";
+                return;
+            }
             out << "{\"ok\": true, \"data\": {";
             for (std::size_t i = 0; i < r.data.size(); ++i) {
                 out << (i == 0 ? "" : ", ") << json_quote(r.data[i].first) << ": " << json_quote(r.data[i].second);
@@ -56,6 +61,7 @@ void print_result(const CommandResult& r, bool json, std::ostream& out, std::ost
             for (const auto& [key, value] : r.data) {
                 out << key << ": " << value << '\n';
             }
+            out << r.text;
         }
         return;
     }
@@ -121,6 +127,7 @@ Tool::Tool() {
                                            {"licence", "AGPL-3.0-only"},
                                            {"game data", "none included; the program uses your own copy of the game"}}};
          }});
+    register_lbx_commands(*this);
 }
 
 void Tool::add(Command command) {
