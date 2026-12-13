@@ -31,8 +31,11 @@ address in both). Code is described in own words; no listings. Names and address
 
 - **Program start:** `rng_seed_startup` (0x107ca, reached from the init code) calls `rng_srand` with a fixed-seed
   option value (`[0x18b27c]`, normally 0) or else `rng_srand_time` = `srand(time(NULL))` (Unix time stamp: the state
-  seen at the main menu was a time stamp of the start day, verified). Hypothesis: `[0x18b27c]` is a command line or
-  settings option (not tested).
+  seen at the main menu was a time stamp of the start day, verified). `[0x18b27c]` is also read at every new-game
+  start: **writing a value there at the main menu makes the next new game use exactly that galaxy seed** (verified
+  2026-12-13 in 1.31 and 1.40b23 with three seeds, #26): a cheap way to reproduce galaxies in tests. Where the value
+  normally comes from (command line or settings) is not identified. Without it the seed is a time stamp, so two runs
+  started in the same second get the same galaxy.
 - **New game:** after the ruler name is chosen the game stores the **current state** in the galaxy seed variable
   (`[0x191cb6]`), which is again a time stamp, and reseeds with it (at the start of `galaxy_advanced_start_colonies`
   0x62c70, after the galaxy generation buffers are allocated) so the galaxy can be rebuilt from this one number. Verified: three re-seeds in the

@@ -202,6 +202,21 @@ the 1.31 ones + 0x8000). All switch options are off by default; 11 unconditional
 listed for testing. Consequence: Classic mode needs no data corrections for owners of the digital versions, only these
 11 behaviour differences must not be taken from a 1.40b23 run.
 
+**What the unconditional edits do** (#26, details [`docs/re/fixes-140b23.md`](../docs/re/fixes-140b23.md)): 10 of the
+11 listed sites are explained (item 9 was the French CD's language bytes, not a 1.40 edit), plus 3 rule edits the
+list had filed elsewhere. *Verified 2026-12-13 in the running game (same save or seed in both builds):* cloaked and
+stealthy ships are hidden on the galaxy map in 1.40b23; claimed artifact systems keep their planet specials; consumed
+colony ships cannot be selected and moved again (synthetic state); the end-of-turn economy step runs before the colony
+step (treasury uses the start-of-turn income); the home-system planet minimum loops to the `/planets` value, so **the
+same galaxy seed gives a different galaxy** (first differing random draw inside that step). *Static:* the combat
+cloak update, the Black Hole Generator step in the initiative combat branch, the repeat-build guard, the fleet-list
+guard, the multiplayer setup button, race screen and VESA checks. Classic = 1.31 at every site; Modern option list
+in the doc (for #15). **1.40b23 is no seed-exact oracle at all.** Comparison install:
+`install_moo2.py --v140-data <English GOG/Steam folder>` -> `install/1.40b23-en` (`MOO2_INSTALL=1.40b23-en`).
+Memory: in-memory tables equal the save byte for byte (players from save offset 0x1AA0E, ships from 0x21F58, each
+table preceded by a u16 count); counts at data 0x191994 (ships, colonies, players, stars, current player), stardate
+x 10 at 0x18AFD8. A fixed seed written to data 0x18B27C at the main menu reproduces a galaxy (see Random numbers).
+
 ## Rule tables
 
 Details: [`docs/re/rule-tables.md`](../docs/re/rule-tables.md), tool `tools/ruletables.py` (`locate`, `diff`, `live`).
