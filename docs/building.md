@@ -33,6 +33,21 @@ One command each (configure, build, test; low CPU priority, parallelism capped a
 ./build.sh build linux-gcc-release
 ```
 
+### Fuzzing (Linux, clang)
+
+The parser fuzzers are built by the `linux-clang-sanitize` preset; `ctest` runs each for a few seconds as
+`fuzz-smoke.*` (corpus in the build tree). A longer manual campaign:
+
+```sh
+./build.sh all linux-clang-sanitize                        # once
+OPENMOO2_FUZZ_TARGETS="fuzz_lbx" OPENMOO2_FUZZ_SECONDS=120 ./build.sh fuzz linux-clang-sanitize
+```
+
+New inputs (libFuzzer names them by their SHA-1) go to the scratch folder `local/fuzz/<target>/corpus` (git-ignored);
+the committed folders `tests/fuzz/*-seeds/` are passed only as a second, read-only corpus and never change (#58).
+Never run a fuzz binary by hand with a seed folder as its first corpus argument. Copy an input worth keeping into the
+seed folder yourself and commit it with a readable name.
+
 Output goes to `local/build/<preset>`. Without the scripts: set `VCPKG_ROOT` and run
 `cmake --preset <preset>`, `cmake --build local/build/<preset>`, `ctest --test-dir local/build/<preset>`.
 

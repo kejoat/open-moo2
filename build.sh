@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 # Configure, build and test OpenMOO2 on Linux (GCC/Clang + Ninja + vcpkg), one command. See docs/building.md.
-#   ./build.sh [all|configure|build|test|clean] [preset] [build-dir]   (default: all linux-gcc-debug)
+#   ./build.sh [all|configure|build|test|fuzz|clean] [preset] [build-dir]   (default: all linux-gcc-debug)
+#   fuzz = manual libFuzzer campaign (preset linux-clang-sanitize, already built): OPENMOO2_FUZZ_TARGETS="fuzz_lbx ..."
+#   (default: all), OPENMOO2_FUZZ_SECONDS=60 per target; new inputs go to local/fuzz/<target>/corpus, never the seeds
 set -euo pipefail
 
 # Keep the machine usable: low CPU/IO priority and capped parallelism (not in CI). Default jobs = max(2, cores / 4);
@@ -36,7 +38,7 @@ fi
 dir="${3:-$repo/local/build/$preset}"   # build output stays per worktree; own build folder allows parallel builds
 [[ -n "${VERBOSE:-}" ]] && echo "tools/cache dir: $local_dir" >&2
 
-case "$action" in all|configure|build|test|clean) ;; *) echo "unknown action: $action" >&2; exit 2 ;; esac
+case "$action" in all|configure|build|test|fuzz|clean) ;; *) echo "unknown action: $action" >&2; exit 2 ;; esac
 cd "$repo"
 [[ "$dir" == /* ]] || dir="$repo/$dir"
 
@@ -78,5 +80,27 @@ if [[ "$action" == all || "$action" == test ]]; then
     read -r -a ctest_extra <<< "${OPENMOO2_CTEST_ARGS:-}"
     export SDL_AUDIO_DRIVER=dummy SDL_AUDIODRIVER=dummy OPENMOO2_MUTE=1 SDL_VIDEO_DRIVER=offscreen
     ctest --test-dir "$dir" --output-on-failure --no-tests=error ${ctest_extra[@]+"${ctest_extra[@]}"}
+fi
+if [[ "$action" == fuzz ]]; then
+    # libFuzzer writes every new input into its FIRST corpus folder: that is a scratch folder under local/ (git-ignored),
+    # the committed seed folder is only a read-only extra corpus (listed second), so a run never changes tests/.
+    export ASAN_OPTIONS="${ASAN_OPTIONS:-detect_leaks=1}"
+    seconds="${OPENMOO2_FUZZ_SECONDS:-60}"
+    [[ "$seconds" =~ ^[1-9][0-9]*$ ]] || { echo "OPENMOO2_FUZZ_SECONDS must be a positive integer, got: $seconds" >&2; exit 2; }
+    targets="${OPENMOO2_FUZZ_TARGETS:-}"
+    if [[ -z "$targets" ]]; then
+        for f in "$dir"/tests/fuzz_*; do [[ -x "$f" && -f "$f" ]] && targets+="$(basename "$f") "; done
+    fi
+    [[ -n "$targets" ]] || { echo "no fuzz targets in $dir/tests (build preset linux-clang-sanitize first)" >&2; exit 1; }
+    for t in $targets; do
+        [[ -x "$dir/tests/$t" ]] || { echo "fuzz target not found: $dir/tests/$t" >&2; exit 1; }
+        scratch="$repo/local/fuzz/$t"
+        mkdir -p "$scratch/corpus"
+        seeds="$repo/tests/fuzz/${t#fuzz_}-seeds"
+        seed_args=(); [[ -d "$seeds" ]] && seed_args=("$seeds")
+        echo "fuzzing $t for ${seconds}s (corpus $scratch/corpus, read-only seeds ${seed_args[*]:-none})"
+        (cd "$scratch" && "$dir/tests/$t" -max_total_time="$seconds" -timeout=20 -rss_limit_mb=2048 -max_len=65536 \
+            "-artifact_prefix=$scratch/" "$scratch/corpus" ${seed_args[@]+"${seed_args[@]}"})
+    done
 fi
 echo "done: $action ($preset)"

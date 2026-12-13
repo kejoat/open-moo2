@@ -50,8 +50,9 @@ game files, the owner's original media folders, `local/`, AI/workflow files and 
 `linux-clang-sanitize`), `windows` (`windows-debug`), and the single required check **`gate (required jobs)`**: it
 passes only if every other job succeeded or was skipped on purpose. Triggers: push to `main` and manual runs only.
 
-Runner switches (repository variables): `USE_SELF_HOSTED=true` puts `guard`, `tests` and `linux` on the shared Linux
-runners (image with toolchain, cmake, ninja, sccache); `USE_SELF_HOSTED_WINDOWS=true` puts `windows` on the Windows VM
+Runner switches (repository variables): `USE_SELF_HOSTED=true` puts only the heavy `linux` build on the shared Linux
+runners (the light jobs `changes`, `guard`, `tests`, `format` and `gate` always run on GitHub-hosted `ubuntu-latest`, so they never
+wait behind a C++ build, #60) (image with toolchain, cmake, ninja, sccache); `USE_SELF_HOSTED_WINDOWS=true` puts `windows` on the Windows VM
 (labels `self-hosted,windows,x64,openmoo2`). Unset = GitHub-hosted runners (`ubuntu-24.04` / `windows-latest`). On
 self-hosted runners sccache and the vcpkg caches stay on the runner's disk; on hosted runners sccache uses the Actions
 cache and the vcpkg binary cache is restored/saved with `actions/cache`.
@@ -61,3 +62,19 @@ cache and the vcpkg binary cache is restored/saved with `actions/cache`.
 A `changes` job that lets docs-only change sets skip the heavy jobs, a single required **gate** job as the merge
 verdict, integration batches with one CI run each, one merger at a time, reruns of failed jobs only, and a guard job
 that rejects known game files.
+
+## Integration batches and duplicate runs (#52)
+
+Feature branches never run CI. Tested branches are merged into a side branch `int-batchNN` and checked with one run:
+
+1. `git push origin int-batchNN`, then `gh workflow run ci.yml --ref int-batchNN` (the workflow also runs on a manual
+   dispatch; there is no push trigger for side branches).
+2. When the run is green (job `gate (required jobs)`), fast-forward `main` to exactly that SHA
+   (`git push origin <green-sha>:main`); never push another commit to `main` without a green run on it.
+3. The push to `main` starts a second run on the identical SHA. Its `changes` job asks the GitHub API (default
+   `GITHUB_TOKEN`, permissions `contents: read` and `actions: read`) for earlier runs of `ci.yml` with the same
+   `head_sha` that came from `workflow_dispatch` on a branch named `int-batch*` and in which **every** job concluded
+   `success`. If one exists, `code` is set to false, so `tests`, `format`, `linux` and `windows` are skipped, and the
+   gate passes with the note "build jobs skipped on purpose" in its summary. `guard` still runs (it is cheap).
+   Anything else (different SHA, other branch or event, a failed or skipped job, an API error) runs the full matrix.
+   Manual runs never skip.

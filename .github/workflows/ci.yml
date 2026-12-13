@@ -18,20 +18,57 @@ jobs:
   changes:
     name: changes (docs only?)
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read # read-only lookup of earlier runs of this workflow (#52)
     outputs:
       code: ${{ steps.diff.outputs.code }}
+      dup: ${{ steps.dup.outputs.dup }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
+      # #52: main is fast-forwarded to a commit that already passed in a manual run on an integration branch
+      # (int-batchNN). The push run on the identical SHA would repeat the whole matrix, so the build jobs are skipped
+      # then. Safe by construction: only a push to main skips; the earlier run must have the same head_sha, come from
+      # workflow_dispatch on a branch named int-batch*, and EVERY one of its jobs must have concluded success. Fail
+      # safe: if the API lookup fails or finds nothing, everything runs. Manual runs never skip.
+      - id: dup
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT: ${{ github.event_name }}
+          REF: ${{ github.ref }}
+          SHA: ${{ github.sha }}
+          RUN_ID: ${{ github.run_id }}
+        run: |
+          dup=false
+          if [ "$EVENT" = push ] && [ "$REF" = refs/heads/main ]; then
+            ids="$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?head_sha=$SHA&event=workflow_dispatch&status=success&per_page=100" \
+              --jq ".workflow_runs[] | select(.id != $RUN_ID and .head_sha == \"$SHA\" and (.head_branch | startswith(\"int-batch\"))) | .id" || true)"
+            for id in $ids; do
+              bad="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$id/jobs?per_page=100" \
+                --jq '[.jobs[] | select(.conclusion != "success")] | length' || echo 1)"
+              total="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$id/jobs?per_page=100" --jq '.total_count' || echo 0)"
+              if [ "${bad:-1}" = 0 ] && [ "${total:-0}" -gt 0 ] 2>/dev/null; then
+                echo "run $id (integration batch) already passed all $total jobs on $SHA"
+                dup=true
+                break
+              fi
+            done
+          fi
+          echo "duplicate of a green integration-batch run: $dup"
+          echo "dup=$dup" >> "$GITHUB_OUTPUT"
       - id: diff
         env:
           EVENT: ${{ github.event_name }}
           BEFORE: ${{ github.event.before }}
+          DUP: ${{ steps.dup.outputs.dup }}
         run: |
           # Manual runs and unknown base commits (new branch, force push) always count as code.
           code=true
-          if [ "$EVENT" = push ] && [ -n "$BEFORE" ] && git cat-file -e "$BEFORE^{commit}" 2>/dev/null; then
+          if [ "$DUP" = true ]; then
+            code=false
+          elif [ "$EVENT" = push ] && [ -n "$BEFORE" ] && git cat-file -e "$BEFORE^{commit}" 2>/dev/null; then
             other="$(git diff --name-only "$BEFORE" "$GITHUB_SHA" | grep -v -E '(\.md$|^docs/)' || true)"
             [ -z "$other" ] && code=false
           fi
@@ -40,7 +77,7 @@ jobs:
 
   guard:
     name: guard (no game data)
-    runs-on: ${{ vars.USE_SELF_HOSTED == 'true' && fromJSON('["self-hosted","linux","x64","openmoo2"]') || 'ubuntu-latest' }}
+    runs-on: ubuntu-latest # light job: always GitHub-hosted (#60), never queued behind the C++ builds
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
@@ -52,7 +89,7 @@ jobs:
     name: tests (python)
     needs: changes
     if: needs.changes.outputs.code == 'true'
-    runs-on: ${{ vars.USE_SELF_HOSTED == 'true' && fromJSON('["self-hosted","linux","x64","openmoo2"]') || 'ubuntu-latest' }}
+    runs-on: ubuntu-latest # light job: always GitHub-hosted (#60), never queued behind the C++ builds
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
@@ -87,7 +124,7 @@ jobs:
           if [ "${#files[@]}" -gt 0 ]; then clang-format --dry-run --Werror "${files[@]}"; fi
 
   # C++ build + test. Linux: the shared self-hosted runners when USE_SELF_HOSTED is true (their image has the
-  # toolchain, cmake, ninja and sccache), otherwise ubuntu-latest. Docs-only pushes skip these jobs (needs.changes).
+  # toolchain, cmake, ninja and sccache), otherwise ubuntu-latest. Docs-only pushes and duplicates of a green integration-batch run skip these jobs (needs.changes).
   linux:
     name: linux (${{ matrix.preset }})
     needs: changes
@@ -200,9 +237,13 @@ jobs:
       - name: Verdict
         env:
           NEEDS: ${{ toJSON(needs) }}
+          DUP: ${{ needs.changes.outputs.dup }}
         run: |
           echo "$NEEDS" | jq -r 'to_entries[] | "\(.key)=\(.value.result)"'
-          # success and skipped (docs-only: tests, format, linux, windows) pass; failure and cancelled do not
+          # success and skipped (docs-only or duplicate of a green batch run: tests, format, linux, windows) pass; failure and cancelled do not
           bad="$(echo "$NEEDS" | jq -r '[to_entries[] | select(.value.result != "success" and .value.result != "skipped") | .key] | join(" ")')"
           { echo "### CI verdict"; echo "- required jobs: $([ -z "$bad" ] && echo OK || echo "FAILED: $bad")"; } >> "$GITHUB_STEP_SUMMARY"
+          if [ "$DUP" = true ]; then
+            echo "- note: build jobs skipped on purpose: this SHA already passed all jobs in an integration-batch run (#52)" >> "$GITHUB_STEP_SUMMARY"
+          fi
           [ -z "$bad" ]
