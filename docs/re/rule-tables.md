@@ -218,7 +218,10 @@ rolls use the ranges 512, 29 and 1000 (below). `turn` = stardate - 35000 (the st
   needs a wormhole target. Slots 29..35 are message-only events (race eliminated 29, Orion discovered 32, Antarans defeated 33, surrender 34,
   rebel assimilation 35). Live (2026-12-13, 1.31 EN, headless): with the last-event stardate poked to 0 and the stardate to 35300 a turn started
   type 11 (mineral depletion, the news screen named a colony whose mineral class was lowered); events are shown as a news screen that
-  needs a click before the turn ends.
+  needs a click before the turn ends. Repeated forced turns at stardate 35300 to 35316 (slots cleared before each turn): with the type-9
+  slot idle the started types were 11, 12 and 8 (7 turns, 3 events); with the type-9 slot set to state 2 they were 0, 8 and **2 (comet)**, the
+  comet slot showing state 6 (6 turns, 3 events). So the comet does start while the flux slot runs; its absence with the slot idle is
+  consistent with the gate but only 7 turns were sampled, so the "never without flux" half stays a disassembly result.
 - **Pirate strength** (0x2448f): the sum of the owner stat (player +0x3c) of the players present at the star, scaled by the
   difficulty: x 1/5, 2/5, 3/5, 5/5 (Hard), 4/5 (Impossible; the order looks odd but is what the code does); below 5 the
   event is cancelled.
@@ -557,6 +560,10 @@ identical in all of these.
   (guard Amoeba and Guardian, section 2.1d); difficulty byte 0 / 2 and the event good-array read live; custom race screen
   compared with `RACESTUF` (all 38 costs match, section 2.1h). Everything else in 2.1d to 2.1g is static (code reading
   with the Watcom debug names, decompiler output cross-checked against disassembly where the argument registers were lost).
+- 2026-12-13 (issue #48, headless instance 9, 1.31 EN, stopped afterwards): Antaran resource increments, ship buying, attack test and deployment
+  checked by poking the stardate / attack counter / ship counts of a running game (section 2.1i); a forced random event (last-event stardate 0)
+  fired types 11, 12, 8, 0 and 2 at turns 300 to 316 (section 2.1f). Everything else in 2.1i and 2.1j (targets, designs, hull columns, AI objective and
+  personality uses) is static (code reading with the Watcom debug names, disassembly for the comet gate).
 - 1.1 and 1.30 were not run.
 
 ## 8. Open questions
