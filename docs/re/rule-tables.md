@@ -1,12 +1,12 @@
 # Rule tables of Master of Orion II: where they are and what differs between the builds
 
-Status 2026-12-13 (issue #25). Method: own LE parser plus Ghidra 12.1.4 headless (static), one live memory check in the
+Status 2026-12-13 (issues #25 and #27). Method: own LE parser plus Ghidra 12.1.4 headless (static), one live memory check in the
 running 1.31 (DOSBox Staging, headless). By project rule a field meaning counts as *verified* only when seen in the
 running game; this file says per item which it is. No game text, graphics or full tables are in this file: only
 layouts, offsets, counts and the values of the entries that **differ** between builds (a rule-value exception for
 the remake's own tables, see CLAUDE.md).
 
-Reproduce: `py -3 -I original/tools/ruletables.py --root <folder with local/ and original/> locate|diff|live PORT`
+Reproduce: `py -3 -I original/tools/ruletables.py --root <folder with local/ and original/> locate|diff|dump NAME|live PORT` (`--json` for locate, diff, dump)
 (own tool; table anchors are found per build, so no address is hard-coded for the old builds). Data references of the
 code: `original/tools/ghidra/ExportDataRefs.java` (every code reference into the data object, to find table bases).
 
@@ -44,6 +44,70 @@ non-zero bytes differ; `ruletables.py live`). The two pointer slots of each weap
 (name and description strings), so the weapon text is not in the EXE. This proves location and that the game does not
 modify the values at start; the field meanings are static hypotheses (xrefs plus the community numbers).
 
+### 2.1b Ship components (issue #27; data object, 1.31 layout, found by the static method and live-checked)
+
+All tables sit in one run after the weapons (VA = 0x170000 + offset). **Record order = name order in `TECHNAME.LBX`
+with record 0 = "none"** (specials from name index 345, armor 384, shields 391, weapons 397, computers 443, drives 449,
+ground units 456, fuel cells 460; verified by the `tech` field below). **`tech` fields hold the tech id = TECHNAME index
+- 83** (id 0 = "No Tech" at index 83); with that rule every `tech` field of the tables below names exactly the component
+of its record (Class III Shield, Nuclear Drive, Thorium Fuel Cells, ...). Array fields are indexed by hull class 0..5
+(Frigate..Doom Star). Unless noted the 1.1 layout is the same (no change 1.1 to 1.40b23 except section 4.8).
+
+| Table (own name) | Offset | Records x stride | Layout (record offsets) | What it is (hypothesis unless noted) |
+|---|---|---|---|---|
+| `ship_specials` | 0x6ee0 | 40 x 47 (ids 0..39) | +0 pointer slot, +4 u16 id, +6 u16 tech, +8 s16[6] **space** per hull class, +20 s16[6] **cost** per hull class, +32 u16[5] exclusion group (own id first, then ids that cannot be mounted together, 0 = unused), +44 u8 effect kind, +45 u8 **effect value** | the 39 ship specials in alphabetical order (Achilles Targeting Unit .. Regeneration; Regeneration reuses the tech of Automated Repair Unit). Space/cost: Battle Pods carry negative space (it *adds* room) and a high cost, which fixes the order space, then cost. Effect kind/value: 1 = 100/25/50 for Achilles/Battle Scanner/Rangemaster, 2 = 25/50/75 (High Energy Focus, Hyper-X, Structural Analyzer), 3 = 50/25 (Inertial Nullifier/Stabilizer), 4 = 50/70/100 for ECM/Multi-Wave/Wide Area Jammer and 90 for Lightning Field, 5 = 25 Fast Missile Racks, 6 = 30 Displacement Device (equals the community 30% miss chance), 7 = 100 Time Warp Facilitator. The ECM group lists 9, 21, 38 (the three jammers exclude each other) and 6/23 (cloak types), 22/33, 17/18 are exclusive pairs |
+| `armor` | 0x7638 | 7 x 15 | +4 u16 id (0 none, 1..6 Titanium, Tritanium, Zortrium, Neutronium, Adamantium, Xentronium), +6 u16 tech, +8 u8 tier, +9 u8 rating (5,10,15,20,25,30), +10 s16 (0,100,300,500,700,900), +12 s16, +14 u8 (0,50,100,150,200,250) | the six armour types; which of the three value columns is armour points, cost or space is open |
+| `shields` | 0x76a1 | 6 x 59 | +4 u16 id, +6 u16 tech (Class I, III, V, VII, X), +8 s16[6] (5,10,20,50,100,200), +20 s16[6] (3,5,10,25,50,100), +32 u16 level (1,3,5,7,10), +58 u8 (50,100,150,200,250) | the five shield classes; the two arrays are identical for all classes (space and cost per hull class, order open) |
+| `weapon_mods` | 0x7d13 | 15 x 15 (id 0..14) | +0 u8 id, +1 u8 group, +2 s16 percent A, +4 s16 percent B (always equal), +6 u8 flag, rest 0 | the 14 weapon modifiers (Heavy Mount, Point Defense, Armor Piercing, Continuous, No Range Dissipation, Shield Piercing, Auto Fire, Enveloping, MIRV, ECCM, Heavily Armored, Fast, Emissions Guidance, Overloaded): Heavy Mount +100, Point Defense -50, 25/50/100 for the others, Emissions Guidance +300; group 0..2 (mount / ability / ordnance). The last record's trailing zero bytes overlap the next table (packed), so its true size is smaller than 15 |
+| `computers` | 0x7dec | 6 x 22 | +0 pointer slot, +4 u16 id, +6 u16 tech (Electronic .. Moleculartronic), +8 s16[6] (5,15,50,125,300,800), +20 u16 (25,50,75,100,125) | the five battle computers: values per hull class (the same for all) and the attack bonus percent |
+| `engines` | 0x7e70 | 7 x 46 | +0 pointer slot, +4 u16 id, +6 u16 tech (Nuclear .. Interphased Drive), +32 u8[6] (e.g. 10,8,6,5,4,3), +38 u8[6] (always the first array + 10), +44 u8 **speed** (2..7) | the six drives; speed 2,3,4,5,6,7 = Nuclear, Fusion, Ion, Anti-Matter, Hyper, Interphased; the two arrays fall with hull class and rise by 2 per drive (space/cost or power per hull class, open); the 20 bytes +8..+27 are zero |
+| `ground_units` | 0x7fb2 | 4 x 12 | +0 pointer slot, +4 u16 id (1 Marines, 2 Armor, 3 Spy), +6 u16 (40,100,100), +8 u16 (1,2,2), +10 u16 (1,2,2) | ground/spy unit types (cost in BC is the likely first value) |
+| `fuel_cells` | 0x7fe2 | 6 x 10 | +0 pointer slot, +4 u16 id, +6 u16 tech (Standard .. Thorium Fuel Cells), +8 u16 range (4, 6, 9, 12, 255) | the five fuel cells; 255 is unlimited range (Thorium) |
+
+Weapons (`weapons`, 46 records) follow the same name rule: record id `i` = TECHNAME index 397 + `i` (checked: ids 6, 12, 34 are
+Ion Pulse Cannon, Plasma Cannon, Gyro Destabilizer, as found in section 4.2 by value; id 3 is the Laser Cannon).
+
+### 2.1c Planet constants (issue #27)
+
+The planet rule values are **not** a record table: Watcom put them as constant tables between the functions of the code
+object and as small byte arrays in the data object. Found by the code references of the data object
+(`ExportDataRefs.java`, also for the code range) and by matching the community numbers, then read in the max-population,
+production and planet-info code; located per build by a unique byte pattern (`ruletables.py` blocks `... (code)` /
+`... (data)`; code object offset + 0x10000 = VA). Planet type index 0..9 = toxic, radiated, barren, desert, tundra, ocean,
+swamp, arid, terran, gaia (as in `formats/save.md`); size index 0..4 = tiny..huge; mineral class 0..4 = ultra poor, poor,
+abundant, rich, ultra rich.
+
+| Block (own name) | Where, 1.31 | Values | Meaning |
+|---|---|---|---|
+| `planet_size_arrays` (+15..+19) | data 0x5806 | 5, 10, 15, 20, 25 | **max population base** by size; the routine at 0xe0a18 returns (min(100, climate percent + 25 x bonus level) x base + 50) / 100 |
+| `climate_pop_percent` | code 0xdd4eb (VA) | 25, 25, 25, 25, 25, 25, 40, 60, 80, 100 | max population **percent** by planet type (toxic..ocean 25, swamp 40, arid 60, terran 80, gaia 100) |
+| `mineral_output` | code 0xdd4b5 | 1, 2, 3, 5, 8 | **industry per worker** by mineral class (read at 0xd2810; the planet record byte +0xa is the class) |
+| `climate_food` | data 0x581c | 0, 0, 0, 1, 1, 2, 2, 1, 2, 3 | **food per farmer** by planet type (toxic/radiated/barren 0, desert/tundra/arid 1, ocean/swamp/terran 2, gaia 3) |
+| `subterranean_pop` | code 0xdd4e1 | 2, 4, 6, 8, 10 | by size; hypothesis: the extra max population of the Subterranean pick (equals the community number; the user routine was not traced) |
+| code 0xdd4ba (not a catalogued block, 10 x s8) | code | 50, 25, 0, 25, 0, 0, 0, 0, 0, 0 | by planet type; the first value is the **maintenance penalty percent** shown for a toxic planet (+50%), the rest is hypothesis |
+| `planet_size_arrays` (+0..+14) | data 0x57f7 | [1,3,7,9,10], [2,4,5,7,10], [2,4,6,9,12] | three more u8 x5 arrays by planet size read by the generator and map code; meaning open (not the bombard planet sizes of the community) |
+| `galaxy_gen_weights` | data 0x5832 | 64, 5, 3, 2, 3, 2, 9, 4, 3, 0, 5, 0 | 12 weights of the galaxy generator, equal to the community list; the neighbouring byte blocks at 0x5680..0x57fa (mostly 0..5 ramps and three 40-byte rows at 0x577f/0x57a7/0x57cf) are the generator's other tables, not decoded |
+| `setting_table` | code 0xdd4d7 | -10, 0, 10, 20, 40 | first five of 15 s8 values indexed by a global setting byte (data 0x21cb0, probably the difficulty); 1.1 had -5 as the first value |
+
+Verified in the running 1.31 (2026-12-13, headless, own start of a game with the Human premade race, Tutor, medium
+galaxy): the home system's planet info windows show **Medium Terran, max population 12** (15 x 80%), **Medium Ocean:
+food per farmer 2, industry per worker 3 (abundant), max population 4** (15 x 25% = 3.75, rounded to nearest), **Medium
+Toxic, rich: food 0, industry 5, maintenance penalty +50%, max population 4**. The numbers equal table entries
+`size_base[2]`, `climate_pop_percent[8/5/0]`, `climate_food[5/0]`, `mineral_output[2/3]` and the first value of the
+0xdd4ba block; so these entries are *verified*, the other entries of the arrays are static (code, community numbers).
+
+### 2.1d Monsters and events (issue #27): what was found, what not
+
+- **Not rule tables in the data object.** A scan of the data object for the community monster values (hit points 300 to
+  2500 in steps of 50) finds nothing; the event numbers (roll against 512, lucky races 1000, turn gate 50, 29 + random 21 percent
+  for the pirate raid, 500 BC) occur as immediates in code (no table). The monster and event names are strings in
+  `ESTRINGS.LBX`/`EVENTMSG.LBX` (texts, not rules); `MONSTER.LBX` and `EVENTS.LBX` hold only pictures and animations.
+- **Monster rating code (static):** the routine at 0x58387 takes a ship record (129 bytes, array base in a global at data
+  0x1ff9c, one byte type at record +0x63; types 10..14 are the five monsters) and returns a fixed number by monster
+  type and a flag at +0x13: 400/750, 500/2500, 500/2500, 300/1000, 500/1500 (flag clear/set, in jump table order).
+  Hypothesis: a strength or score value of the monster; they are code immediates, not a table.
+- Events and monster designs therefore stay in code and need a function-level analysis (open).
+
 ### 2.2 In `.LBX` files (data files that carry rule values)
 
 | File / entry | Content | Layout |
@@ -55,11 +119,10 @@ modify the values at start; the field meanings are static hypotheses (xrefs plus
 | `PLAYSPEC.LBX` entry 0 (407 B), `CUSTMSTR.LBX` entry 3 (56 B) | **older copies** of the stock-race table (still with the pre-1.3 Psilon) and of the pick-cost table (without the Poor HW slot, with the pre-1.1 food cost -5 instead of -3). Identical in all builds; probably leftovers, **hypothesis**: the game reads `RACESTUF` | compared byte for byte |
 | `NDATA.LBX` (1336 B), `FIREPTS.LBX` (7060 B) | binary record tables, not decoded here | identical in every build 1.1 to 1.40b23 |
 
-### 2.3 Not located in this pass
+### 2.3 Not located
 
-Planet type/size tables (production, maximum population), monsters, random events, difficulty/AI personality
-parameters, ship components other than weapons (shields, armour, drives, computers, specials), spy/diplomacy
-constants, and the many rule numbers that Watcom compiled into code as immediates (for example the research
+Monster designs and random event parameters (section 2.1d: code immediates), difficulty/AI personality
+parameters, spy/diplomacy constants, the meaning of several component value columns (2.1b), and the many rule numbers that Watcom compiled into code as immediates (for example the research
 clamp, combat order). The data object holds more numeric tables than the six above (the numeric area is 0x4d00 to
 0x12c00; unnamed record blocks are around 0x6ee0, 0x7200 and 0x8740); every **difference** in them between builds is
 listed in section 5 even where the table is not named, so the comparison of the data object is complete.
@@ -154,6 +217,18 @@ Design table 6 (rows 36 to 41 = hulls Frigate to Doom Star): column 10 changes -
 Star row also column 4 30 to 60 and columns 8 and 9 15 to 0 (old to new). **Unlisted** in the community history;
 meaning: the AI's Doom Star design of that design type changes.
 
+### 4.8 Components and planet constants, 1.1 to 1.30 (issue #27)
+
+| Item | 1.1 | 1.30+ | Remark |
+|---|---|---|---|
+| `ship_specials` id 17 (Inertial Nullifier) effect value (+45) | 0 | **50** | unlisted: the evasion effect of the Nullifier exists only from 1.30 (community statements for 1.31 list +50) |
+| `ship_specials` id 18 (Inertial Stabilizer) effect value (+45) | 0 | **25** | same, Stabilizer +25 |
+| `setting_table` first value (code) | -5 | **-10** | the value for the lowest setting of the global byte (probably Tutor) |
+| code block of ten per-planet-type values 10, 10, 10, 20, 40, 80, 80, 90, 100, 100 right after the 0xdd4ba block | present (1.1, 1.30) | **removed in 1.31** (no such block in 1.31FR/EN/DE or 1.40b23) | the 1.1 to 1.30 code layout is otherwise equal; unnamed |
+
+No other component table differs between 1.1, 1.30, 1.31 (FR/EN/DE) and 1.40b23 (armor, shields, weapon mods, computers,
+engines, ground units, fuel cells, the rest of the specials, planet blocks: byte-identical; `ruletables.py diff`).
+
 ## 5. Other numeric differences in the data object (tables not identified)
 
 Offsets are 1.31 data offsets (VA 0x170000 + offset), old (1.1) to new (1.30); 1.30 to 1.31 and later builds are
@@ -197,6 +272,12 @@ identical in all of these.
   task, no sound, no window). **Not done:** the race pick screen cost display and a ship-design check of weapon space
   (menus in the running game need mouse automation; the REST memory check covers location only). The field meanings
   in section 2.1 stay hypothesis until a screen check.
+- 2026-12-13 (issue #27): the new tables and constant blocks equal the file in the running 1.31 as well
+  (`ruletables.py live`, headless instance 9, also from inside a started game: 0 non-zero bytes differ; the code
+  object sits 0x224000 above the VA, the data object 0x21e000). Planet numbers verified on screen, see 2.1c. The ship
+  design screen could not be reached by mouse automation in this pass (the DESIGN button of the build list did not
+  react); the field meanings of the component columns stay hypothesis. Seen on screen: the premade Human Frigate (Electronic
+  Computer, Titanium Armor, Nuclear Drive, 1 Laser Cannon, no shield) costs 30 BC.
 - 1.1 and 1.30 were not run.
 
 ## 8. Open questions
@@ -205,7 +286,8 @@ identical in all of these.
 2. Which weapon name belongs to which `weapons` id; the meaning of kinds 0..5 and bytes +13, +18, +24..+27.
 3. Meaning of the hull second field and of the 12 hull stats; the evasion meaning of the class defence modifier.
 4. The HERODATA flag at +35 (and why 1.31 FR/EN restored it while the official German 1.31 did not).
-5. Where planets, monsters, events, difficulty and the other component tables are; which rule values sit in code.
+5. Monster designs, event parameters and difficulty values (code immediates, section 2.1d); the meaning of the armour,
+   shield, engine and ground unit value columns (needs the design screen).
 6. The German 1.31 build is a separate compile with identical data; whether its code carries other rule differences
    is open (1.6 MB of code differs, not analysed).
 7. Whether the game reads `PLAYSPEC` entry 0 / `CUSTMSTR` entry 3 (older copies) anywhere.
@@ -230,4 +312,8 @@ identical in all of these.
   regions as text, index shifts or rule values. (3) A running-game memory read at a known linear offset proves table
   location cheaply; zero bytes in the file are run-time slots. (4) Community changelogs name values (75 space, 50 BC): search
   the table for the value tuple to identify a record without a name table.
-- Tool: `original/tools/ruletables.py` (`locate`, `diff`, `live`), `original/tools/ghidra/ExportDataRefs.java`.
+- Skill `dos-game-re`: Watcom keeps rule constant tables **in the code object between functions**: the data-object reference
+  export misses them; export the references of the code range (same script, other range), then read the code that
+  indexes them. Tech ids = name index - 83 turned every component table's `tech` field into a checkable name.
+- Tool: `original/tools/ruletables.py` (`locate`, `diff`, `dump`, `live`, `--json`), `original/tools/ghidra/ExportDataRefs.java`,
+  `FindImm.java` (instructions with given immediates, to find rule numbers compiled into code).
