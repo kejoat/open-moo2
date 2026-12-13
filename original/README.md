@@ -161,6 +161,24 @@ the 1.31 ones + 0x8000). All switch options are off by default; 11 unconditional
 listed for testing. Consequence: Classic mode needs no data corrections for owners of the digital versions, only these
 11 behaviour differences must not be taken from a 1.40b23 run.
 
+## Rule tables
+
+Details: [`docs/re/rule-tables.md`](../docs/re/rule-tables.md), tool `tools/ruletables.py` (`locate`, `diff`, `live`).
+*Located statically in every build and read live from the running 1.31 on 2026-12-13 (field meanings partly
+hypothesis):* six tables in the EXE data object (technology research-cost tiers 83 records, technology flags 212,
+buildings 49, weapons 46, hulls 9, AI ship design weights 8 x 6), plus rule data in LBX files (race pick costs and
+the 13 stock races in `RACESTUF`, 67 leaders in `HERODATA`). Not yet located: planets, monsters, events, the other
+ship components.
+
+**Differences between versions:** only the step **1.1 -> 1.30** changes rule tables: the Creative pick costs 8
+instead of 6, the Psilon stock race gets a large home world instead of an artifacts world, four weapons change (space,
+cost, damage, one flag), hull class defence values rise, one building's upkeep drops from 5 to 0, leader start
+experience becomes 60/150/300 instead of 50/100/250. **1.30 -> 1.31, the English, German and 1.40b23 builds change no
+EXE table**; in the leader file 1.31 only fixes a title and resets one flag, and the official German 1.31 keeps the
+1.30 leader file. Community claims confirmed: Creative 8, the Psilon change, the Gyro/Ion Pulse/Plasma changes, the
+leader experience values. The two bytes found in #5 at the start of the 1.31 code are the language selector, not rule
+logic.
+
 ## Random numbers
 
 Spec: [`docs/re/rng.md`](../docs/re/rng.md), own reimplementation `tools/moo2rng.py`. *Verified 2026-12-13 in the
