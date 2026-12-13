@@ -34,8 +34,8 @@ address in both). Code is described in own words; no listings. Names and address
   seen at the main menu was a time stamp of the start day, verified). Hypothesis: `[0x18b27c]` is a command line or
   settings option (not tested).
 - **New game:** after the ruler name is chosen the game stores the **current state** in the galaxy seed variable
-  (`[0x191cb6]`), which is again a time stamp, and reseeds with it (`rng_reseed_galaxy` 0x62c70, after the galaxy
-  generation buffers are allocated) so the galaxy can be rebuilt from this one number. Verified: three re-seeds in the
+  (`[0x191cb6]`), which is again a time stamp, and reseeds with it (at the start of `galaxy_advanced_start_colonies`
+  0x62c70, after the galaxy generation buffers are allocated) so the galaxy can be rebuilt from this one number. Verified: three re-seeds in the
   first 2000 draws of a new game all produced the state `step(0x191cb6)`.
 - Load game: not tested (hypothesis: the saved seed is restored through `rng_srand`; 34 `srand` call sites).
 

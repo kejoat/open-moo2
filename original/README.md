@@ -165,8 +165,17 @@ Setup and details: [`docs/re/ghidra.md`](../docs/re/ghidra.md); names: [`docs/re
   (last 14 bytes, signature 0x8386, format 3.0) whose size field equals the block size: 1.1 501,998 B, 1.30 German
   509,515 B, 1.31 (EN/DE/FR) and 1.40b23 509,029 B. Readable symbol names in it. The own 1.2 copy ends exactly at its
   last LE page: only this block is missing (the complete 1.2 EXE is 502,100 B longer). `ORION95.EXE` (MSVC) has none.
-  Reading it and applying it in Ghidra: #38 (symbol names stay in git-ignored local files until the owner decides
-  about original names in public files).
+- **What it holds** (*verified with our reader `tools/watcomdbg.py`, 2026-12-13*, #38, details in
+  [`docs/re/watcom-debug-info.md`](../docs/re/watcom-debug-info.md)): 1.31 has 388 modules and 8,598 global names
+  (5,639 code, 2,959 data) with module address ranges over the whole code object; locals, types (131 structs) and
+  15,271 line numbers only for the 48 C modules of the developer's support library; the 133 game modules have names
+  and ranges only. Symbol segment = LE object number (address = object base + offset). Register parameters
+  EAX, EDX, EBX, ECX confirmed. 1.31 EN/FR and 1.40b23 share identical debug info; the German 1.31 is a separate
+  link (same symbols, code 5-28 bytes lower). **Ghidra:** applied to a private copy, 4,571 of the 5,402 functions get a
+  name (84.6 %) and 895 functions are added; the symbol sizes exposed two faults of our import pipeline (about 4,000
+  call-return overrides that cut function bodies after the stack check, about 730 false starts behind that prologue).
+  The names themselves stay in git-ignored local files (`local/re/watcom-symbols/`) until the owner decides about
+  original names in public files; six `labels.csv` rows were corrected with them (own names).
 
 ## Community 1.40b23 EXE vs. official 1.31
 

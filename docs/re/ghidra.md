@@ -91,7 +91,7 @@ powershell -File original\tools\ghidra\run.ps1 -Script Survey.java              
 | Extender | DOS/4G (stub), per README | verified earlier (stub text), startup checks both extender signatures (`DX`, `BC`) |
 | Functions | 5402 in Ghidra after import + seeding (4237 with the plain loader result); 372k instructions; code object 91% covered | tool result; counts change with analysis settings, not a game fact |
 | LBX names | 155 string constants with `.LBX` or `%s...lbx` in the data object; used by many functions | tool result |
-| LBX loader | 0x126ceb with mode wrappers 0x126acb (0), 0x126b0a (1), 0x126b42 (2, 460 call sites); header buffer 0x1b3a6c, magic 0xFEAD checked at +2, error function 0x1273dc | hypothesis (static) |
+| LBX loader | 0x126ceb with mode wrappers 0x126abd (0), 0x126afd (1), 0x126b42 (2, 460 call sites; the first two entries corrected with the debug info of #38); header buffer 0x1b3a6c, magic 0xFEAD checked at +2, error function 0x1273dc | hypothesis (static) |
 | `main` | 0x10018, called only from the C start (0x13ef1c) | hypothesis |
 
 Names and addresses: [`labels.csv`](labels.csv).
