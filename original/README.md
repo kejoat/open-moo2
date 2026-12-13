@@ -142,7 +142,15 @@ extracts to 352 `.LBX` files (English only: no `H?STRNGS.LBX`, no `INSTALL.LBX`)
   research target +0x321, food-deficit counter +0x7EC. **Ship table: 500 x 0x81 bytes from 0x21F58** (ships incl.
   queued ones and monsters, not designs; owner +0x5D, mode +0x64, position +0x67/+0x69, trip turns +0x6C/+0x6D).
   u16 at 0x25B = highest used colony slot + 1 (not a count). A fleet move changes the turn's random draws (AI
-  decisions differ); population, production and research changes do not. Open: ship designs, tax, leaders, relations.
+  decisions differ); population, production and research changes do not.
+- **Save fields part 2** (#44, *verified 2026-12-13*): ship designs = 6 slots of 99 bytes at player +0x326 (name,
+  hull, drive, shield, computer, armour, specials bits, 8 weapon slots with count, arc, mods and ammo, cost, combat
+  speed, build date; a ship record starts with the same 99 bytes; BUILD overwrites the opened slot). BUY writes the
+  bought production into colony +0x12C and costs 4 BC per point from zero progress; production progress colony
+  +0x125; tax rate player +0x31 (0..50 %), tax BC colony +0x127. The block 0x19A9B..0x1AA0C is the 67 leader records
+  (59 bytes: name, title, kind, experience, skills, assignment, employer). Ship items in a production queue are
+  -100 minus the ship table slot. The research target's first byte is the tech id. Turn number u16 at 0x31C06.
+  Diplomatic relations were not reached (no contact in 22 turns).
 - **Determinism** (*verified 2026-12-13*): the same save + the same RNG state gives byte-identical saves after 1 and
   after 6 turns in two fresh DOSBox processes: a turn is a pure function of (save, RNG state). UI click positions for
   load/save/turn are in `tools/turncmp/turncmp.py`.
