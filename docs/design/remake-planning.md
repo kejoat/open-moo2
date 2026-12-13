@@ -26,9 +26,11 @@ Settled (recorded in the ADRs named):
 7. **Tests that need the original game data run on the owner's PC** (headless DOSBox or Windows Sandbox), never on
    the self-hosted runner VMs; CI runs only tests without game data (0012).
 
-Still open (ADRs stay *proposed*): **ADR 0003** (C++20 vs. Rust; the fact-checked comparison
-[`language-comparison.md`](language-comparison.md) weighs the owner's priorities and recommends Rust) and whether the importer may read rule tables from
-the player's executable (ADR 0006, a possible ADR 0001 amendment). Also open: product and binary name (0013).
+Decided later the same day: **ADR 0003 = C++20 with the a4 stack** (the fact-checked comparison
+[`language-comparison.md`](language-comparison.md) recommended Rust by a moderate margin; the owner chose C++ because
+the proven, long-lived classic-game remakes are C++ and no mature Rust remake exists); **rule values come from our own
+published rule tables**, never read from the player's executable (ADR 0001/0006 amendment pending); product name
+**OpenMOO2**.
 The recommendations and questions below are the original proposal; where they differ from the list above, the list
 wins.
 
@@ -119,7 +121,7 @@ remakes.
 
 This section is the original proposal. The owner then set the priorities for the language choice (longevity, no
 player prerequisites, speed, AI agents, a4 reuse only a small bonus); the fact-checked comparison
-[`language-comparison.md`](language-comparison.md) replaces this section for the decision and recommends Rust.
+[`language-comparison.md`](language-comparison.md) recommended Rust; the owner decided for **C++20** (ADR 0003).
 
 ### 2.1 Criteria
 

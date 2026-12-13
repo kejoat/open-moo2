@@ -18,7 +18,7 @@ stays with its status updated.
 |---|---|---|
 | [0001](0001-reference-edition-and-import-sources.md) | Reference edition 1.31; versions the import must support; community changes only as options | accepted (owner) |
 | [0002](0002-license-agpl-dual.md) | License AGPL-3.0-only + commercial licenses, simple CLA | accepted (owner) |
-| [0003](0003-language-and-build.md) | Language and build: **Rust** (stable, pinned, vendored; C++20 kept as the documented fallback) | accepted (owner, 2026-12-13) |
+| [0003](0003-language-and-build.md) | Language and build: **C++20 with the a4 stack** (safety net, copied a4 modules, 30-year build plan; Rust compared and not chosen) | accepted (owner, 2026-12-13) |
 | [0004](0004-engine-and-presentation.md) | No engine: SDL3 + own 640x480 indexed canvas; Classic and Modern presentation | proposed (partly decided: Modern default, `--classic`) |
 | [0005](0005-architecture-and-determinism.md) | Layered modules, pure deterministic simulation, commands, player views, classic AI in the simulation | proposed (partly decided: Classic = 1.31 only) |
 | [0006](0006-rule-set-and-options.md) | Rule set from the player's files (amends 0001: an official EXE may be read), community changes as named options | proposed (partly decided: Classic = 1.31 only, patch changes optional in Modern; EXE-read question open) |
@@ -33,5 +33,5 @@ stays with its status updated.
 ADRs 0003-0013 are drafts from the remake planning research (issue #12,
 [`../design/remake-planning.md`](../design/remake-planning.md)); they become *accepted (owner)* only by the owner's
 decision. Owner decisions of 2026-12-13 are recorded in the affected ADRs and summarised at the top of the planning
-document. Decided since: ADR 0003 = Rust; rule values come from the project's own published rule tables, never read
+document. Decided since: ADR 0003 = C++20 (Rust was accepted first and replaced the same day); rule values come from the project's own published rule tables, never read
 from the player's executable at import (owner, 2026-12-13; ADR 0001/0006 amendment pending).
