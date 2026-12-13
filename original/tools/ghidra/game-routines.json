@@ -1,0 +1,421 @@
+{
+ "comment": "own names and register prototypes of the most-called game routines; applied by ApplyGameRoutines.java (see docs/re/ghidra.md)",
+ "routines": [
+  {
+   "address": "0x000cdf5c",
+   "name": "text_table_entry",
+   "params": [
+    {
+     "reg": "EAX",
+     "name": "index",
+     "type": "int"
+    }
+   ],
+   "returns": "ptr",
+   "note": "pointer to string number index of a table of 4-byte entries (index as 16 bit); used as printf format by many callers (hypothesis)"
+  },
+  {
+   "address": "0x000fe8be",
+   "name": "frame_update",
+   "params": [],
+   "returns": "void",
+   "note": "large per-frame routine called from everywhere: input/event pump and redraw (hypothesis)"
+  },
+  {
+   "address": "0x0007a990",
+   "name": "message_text",
+   "params": [
+    {
+     "reg": "EAX",
+     "name": "index",
+     "type": "int"
+    }
+   ],
+   "returns": "ptr",
+   "note": "pointer into the message pool for message index 0..396 via an offset table (hypothesis)"
+  },
+  {
+   "address": "0x0001077d",
+   "name": "video_pages_toggle",
+   "params": [],
+   "returns": "void",
+   "note": "swaps the two video pages and redraws the screen (hypothesis)"
+  },
+  {
+   "address": "0x000249f9",
+   "name": "lbx_text_copy",
+   "params": [
+    {
+     "reg": "EAX",
+     "name": "lbx_name",
+     "type": "ptr"
+    },
+    {
+     "reg": "EDX",
+     "name": "index",
+     "type": "int"
+    },
+    {
+     "reg": "EBX",
+     "name": "dest",
+     "type": "ptr"
+    },
+    {
+     "reg": "ECX",
+     "name": "dest_size",
+     "type": "int"
+    }
+   ],
+   "returns": "void",
+   "note": "copies text entry index of an LBX archive into dest, reports an error when longer than dest_size (hypothesis)"
+  },
+  {
+   "address": "0x0008e5c5",
+   "name": "font_colors_set",
+   "params": [
+    {
+     "reg": "EAX",
+     "name": "mode",
+     "type": "int"
+    },
+    {
+     "reg": "EDX",
+     "name": "color",
+     "type": "int"
+    },
+    {
+     "reg": "EBX",
+     "name": "limit",
+     "type": "int"
+    }
+   ],
+   "returns": "ptr",
+   "note": "fills the 8-entry font colour table, returns its address (hypothesis)"
+  },
+  {
+   "address": "0x00058f1e",
+   "name": "lbx_text_copy_leader",
+   "params": [
+    {
+     "reg": "EAX",
+     "name": "index",
+     "type": "int"
+    },
+    {
+     "reg": "EDX",
+     "name": "dest",
+     "type": "ptr"
+    },
+    {
+     "reg": "EBX",
+     "name": "dest_size",
+     "type": "int"
+    }
+   ],
+   "returns": "void",
+   "note": "lbx_text_copy for a pair of text archives: index >= 0x50 uses the second one (hypothesis)"
+  },
+  {
+   "address": "0x0004b0d3",
+   "name": "combat_ship_has_special",
+   "params": [
+    {
+     "reg": "EAX",
+     "name": "ship",
+     "type": "int"
+    },
+    {
+     "reg": "EDX",
+     "name": "special",
+     "type": "int"
+    }
+   ],
+   "returns": "int",
+   "note": "tests a bit field of the combat ship record (hypothesis)"
+  },
+  {
+   "address": "0x00049ed1",
+   "name": "combat_ship_offsets",
+   "params": [
+    {
+     "reg": "EAX",
+     "name": "side",
+     "type": "int"
+    },
+    {
+     "reg": "EDX",
+     "name": "out_a",
+     "type": "int"
+    },
+    {
+     "reg": "EBX",
+     "name": "out_b",
+     "type": "int"
+    }
+   ],
+   "returns": "void",
+   "note": "side 0 uses the colony planet size, others the ship size class (hypothesis)"
+  },
+  {
+   "address": "0x000918d5",
+   "name": "slot_below_limit",
+   "params": [
+    {
+     "reg": "EAX",
+     "name": "index",
+     "type": "int"
+    }
+   ],
+   "returns": "int",
+   "note": "1 when table A[index] < table B[index] (hypothesis)"
+  },
+  {
+   "address": "0x000c5bb9",
+   "name": "screen_fade_out",
+   "params": [],
+   "returns": "void",
+   "note": "fade-out loop (hypothesis)"
+  },
+  {
+   "address": "0x00077ff5",
+   "name": "ship_owner_checked",
+   "params": [
+    {
+     "reg": "EAX",
+     "name": "ship",
+     "type": "int"
+    }
+   ],
+   "returns": "int",
+   "note": "owner byte of ship record index (ship_rec +0x63), range checked 0..499, error message on corruption (verified by reading the code)"
+  },
+  {
+   "address": "0x0002f4ee",
+   "name": "combat_screen_draw",
+   "params": [],
+   "returns": "void",
+   "note": "draws the whole combat screen (hypothesis)"
+  },
+  {
+   "address": "0x00084e9d",
+   "name": "main_screen_mini_draw",
+   "params": [],
+   "returns": "void",
+   "note": "redraws the small parts of the main screen (hypothesis)"
+  },
+  {
+   "address": "0x00094951",
+   "name": "officer_level_capped",
+   "params": [
+    {
+     "reg": "EAX",
+     "name": "officer",
+     "type": "int"
+    }
+   ],
+   "returns": "int",
+   "note": "officer level capped at 5 (hypothesis)"
+  },
+  {
+   "address": "0x00077423",
+   "name": "message_box_show",
+   "params": [
+    {
+     "reg": "EAX",
+     "name": "text",
+     "type": "int"
+    }
+   ],
+   "returns": "void",
+   "note": "thin wrapper of the generic text box (hypothesis)"
+  },
+  {
+   "address": "0x00077b28",
+   "name": "planet_name",
+   "params": [
+    {
+     "reg": "EAX",
+     "name": "index",
+     "type": "int"
+    }
+   ],
+   "returns": "ptr",
+   "note": "copies the planet name into a buffer and returns it (hypothesis)"
+  },
+  {
+   "address": "0x0007a25f",
+   "name": "dialog_box_by_kind",
+   "params": [
+    {
+     "reg": "EAX",
+     "name": "arg_a",
+     "type": "int"
+    },
+    {
+     "reg": "EDX",
+     "name": "arg_b",
+     "type": "int"
+    },
+    {
+     "reg": "EBX",
+     "name": "kind",
+     "type": "int"
+    }
+   ],
+   "returns": "int",
+   "note": "switch over the box kind in the third argument (hypothesis)"
+  },
+  {
+   "address": "0x00097588",
+   "name": "leader_name",
+   "params": [
+    {
+     "reg": "EAX",
+     "name": "player",
+     "type": "int"
+    },
+    {
+     "reg": "EDX",
+     "name": "flag",
+     "type": "int"
+    }
+   ],
+   "returns": "ptr",
+   "note": "builds the leader name text, rank capped at 5 (hypothesis)"
+  },
+  {
+   "address": "0x000bba8e",
+   "name": "colony_anim_select",
+   "params": [
+    {
+     "reg": "EAX",
+     "name": "kind",
+     "type": "int"
+    }
+   ],
+   "returns": "int",
+   "note": "picks the colony screen animation by kind (hypothesis)"
+  },
+  {
+   "address": "0x000c5b5f",
+   "name": "help_open",
+   "params": [],
+   "returns": "void",
+   "note": "opens the help text box (hypothesis)"
+  },
+  {
+   "address": "0x0007926c",
+   "name": "map_scale_down",
+   "params": [
+    {
+     "reg": "EAX",
+     "name": "value",
+     "type": "int"
+    }
+   ],
+   "returns": "int",
+   "note": "value * 10 / current map zoom (hypothesis)"
+  },
+  {
+   "address": "0x000107ba",
+   "name": "callback_slot_set",
+   "params": [
+    {
+     "reg": "EAX",
+     "name": "source",
+     "type": "ptr"
+    }
+   ],
+   "returns": "void",
+   "note": "stores a pointer into a global slot (hypothesis)"
+  },
+  {
+   "address": "0x00079917",
+   "name": "map_zoom_level",
+   "params": [],
+   "returns": "int",
+   "note": "zoom level 0..3 from the zoom factor (hypothesis)"
+  },
+  {
+   "address": "0x0008a4c4",
+   "name": "ship_icons_update",
+   "params": [],
+   "returns": "void",
+   "note": "refreshes the ship icons between turns (hypothesis)"
+  },
+  {
+   "address": "0x000b2ffa",
+   "name": "selection_name",
+   "params": [
+    {
+     "reg": "EAX",
+     "name": "id",
+     "type": "int"
+    }
+   ],
+   "returns": "ptr",
+   "note": "name text of a selection id: building 1..0x30 or ship (ids below -99) (hypothesis)"
+  },
+  {
+   "address": "0x00077658",
+   "name": "confirm_box_run",
+   "params": [],
+   "returns": "int",
+   "note": "runs the confirmation box, returns the answer (hypothesis)"
+  },
+  {
+   "address": "0x000e4204",
+   "name": "player_gain_tech",
+   "params": [
+    {
+     "reg": "EAX",
+     "name": "player",
+     "type": "ptr"
+    },
+    {
+     "reg": "EDX",
+     "name": "tech",
+     "type": "int"
+    }
+   ],
+   "returns": "void",
+   "note": "sets tech state 3 at player_rec +0x117+tech and a flag at +0x323, then applies side effects (hypothesis)"
+  },
+  {
+   "address": "0x000ddfd3",
+   "name": "colony_production_of_kind",
+   "params": [
+    {
+     "reg": "EAX",
+     "name": "colony",
+     "type": "int"
+    },
+    {
+     "reg": "EDX",
+     "name": "rec",
+     "type": "ptr"
+    },
+    {
+     "reg": "EBX",
+     "name": "kind",
+     "type": "int"
+    }
+   ],
+   "returns": "int",
+   "note": "calls the per-kind production function, scales it by 4 or 3 and a factor, halves kind 0 (hypothesis)"
+  },
+  {
+   "address": "0x00056726",
+   "name": "best_known_item",
+   "params": [
+    {
+     "reg": "EAX",
+     "name": "player",
+     "type": "int"
+    }
+   ],
+   "returns": "int",
+   "note": "highest item whose tech state in the player record is 3 (hypothesis)"
+  }
+ ]
+}

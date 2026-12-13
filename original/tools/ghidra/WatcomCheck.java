@@ -1,5 +1,6 @@
 // Own check: compares function bodies with the routine sizes of the local symbol CSV (watcomdbg.py --csv, column size,
-// only routines with local debug info). Prints counts only. Arg: <symbols.csv>
+// only routines with local debug info). Prints counts only. Arg: <symbols.csv> [all]: "all" lists every mismatch
+// (address, sizes, ranges, whether the debug size is larger) for local analysis.
 import ghidra.app.script.GhidraScript;
 import ghidra.program.model.address.Address;
 import ghidra.program.model.listing.*;
@@ -10,6 +11,7 @@ public class WatcomCheck extends GhidraScript {
 	@Override
 	protected void run() throws Exception {
 		FunctionManager fm = currentProgram.getFunctionManager();
+		boolean all = getScriptArgs().length > 1 && getScriptArgs()[1].equals("all");
 		int shown = 0, routines = 0, atEntry = 0, within10 = 0, exact = 0, codeSyms = 0, funcOnSym = 0;
 		try (BufferedReader r = new BufferedReader(new FileReader(getScriptArgs()[0]))) {
 			List<String> head = split(r.readLine());
@@ -28,7 +30,7 @@ public class WatcomCheck extends GhidraScript {
 				long want = Long.parseLong(f.get(cS)), have = fn.getBody().getNumAddresses();
 				if (have == want) exact++;
 				if (Math.abs(have - want) * 10 <= want) within10++;
-				else if (shown++ < 12) println("WMISS " + ad + " want=" + want + " have=" + have + " ranges=" + fn.getBody().getNumAddressRanges());
+				else if (all || shown++ < 12) println("WMISS " + ad + " want=" + want + " have=" + have + " ranges=" + fn.getBody().getNumAddressRanges() + (have < want ? " short" : " long"));
 			}
 		}
 		println("WCHECK functions=" + fm.getFunctionCount() + " code_symbols=" + codeSyms + " function_at_symbol=" + funcOnSym

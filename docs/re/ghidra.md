@@ -23,7 +23,7 @@ powershell -File original\tools\ghidra\run.ps1 -Script Survey.java              
 - `build-lx-loader.ps1` also downloads Gradle 8.14.3 (SHA-256 pinned) into `local\tools\`; Gradle cache in `local\cache\gradle`.
 - Helper scripts (own code, `original/tools/ghidra/`): `import.ps1`, `run.ps1` (`-ProjectDir` for a private project
   copy), `build-lx-loader.ps1`; GhidraScripts `ReapplyFixups`, `ClearNoReturn`, `SeedFunctions` (part of the import
-  pipeline), `ApplyWatcomSymbols` (names from the appended Watcom debug information, see
+  pipeline), `SwitchTables`, `FillFallThroughGaps`, `ApplyGameTypes`, `ApplyGameRoutines` (issue #47, own types and prototypes), `ApplyWatcomSymbols` (names from the appended Watcom debug information, see
   [`watcom-debug-info.md`](watcom-debug-info.md)) and the inspection helpers `Survey`, `Identify`, `Coverage`, `Gaps`,
   `Disasm`, `Bytes`, `Callers`, `CallArgs` (every call site of a function with the instructions before it, to read
   constant register arguments), `RefsTo`, `DataAt`, `NoReturn`, `FixupCheck`, `ListLoaders`, `ListOptions`. Their output goes to the console / `local\tmp\ghidra\`; do not paste whole listings into the repo.
@@ -111,8 +111,9 @@ Names and addresses: [`labels.csv`](labels.csv).
 ## Import pipeline and its switches (issue #42)
 
 `import.ps1` steps: import with the LX loader + `ReapplyFixups` + `DisableNoReturnDiscovery` (pre-scripts), then two
-rounds of `ClearNoReturn` -> (`SeedFromSymbols`) -> `SeedFunctions` -> auto-analysis -> `RemoveSplitStarts`, a last
-`ClearNoReturn` + `RemoveSplitStarts` pass, then (`ApplyWatcomPrototypes`) and a coverage line.
+rounds of `ClearNoReturn` -> (`SeedFromSymbols`) -> `SeedFunctions` -> auto-analysis -> `RemoveSplitStarts` ->
+`SwitchTables` -> `FillFallThroughGaps`, a last `ClearNoReturn` + `RemoveSplitStarts` + `SwitchTables` +
+`FillFallThroughGaps` pass, then (`ApplyWatcomPrototypes`), our own `ApplyGameTypes` + `ApplyGameRoutines` and a coverage line.
 
 | Switch | Meaning |
 |---|---|
@@ -121,6 +122,7 @@ rounds of `ClearNoReturn` -> (`SeedFromSymbols`) -> `SeedFunctions` -> auto-anal
 | `-Symbols <csv>` | local symbol CSV of `watcomdbg.py --csv`: seeds function starts at its code symbols. **Names are not stored.** Without it the pipeline works as before |
 | `-Names` | with `-Symbols`: also name the functions (private local projects only; original names stay out of public files, #43) |
 | `-Types <txt>` | local export of `py -3 -I original/tools/watcomtypes.py <EXE> <txt>`: struct types (category `/Watcom`) and register prototypes (parameters EAX, EDX, EBX, ECX or their 16/8-bit parts, return in EAX/AX/AL; parameters named p1..pn) for the routines of the debug info whose parameters all sit in single registers |
+| `-DataShift`, `-NoGameTypes` | `-DataShift 0x8000` for 1.40b23 (data addresses = 1.31 + 0x8000) in `ApplyGameTypes`; `-NoGameTypes` skips our own types and routine prototypes (below) |
 | `-KeepNoReturnDiscovery` | leave Ghidra's non-return analyzer on (old behaviour, for comparison) |
 
 `WatcomCheck.java <csv>` prints how many function bodies match the debug sizes (counts only).
@@ -136,9 +138,49 @@ Results on the rebuilt shared projects (1.31 `moo2_v131`, 1.40b23 `moo2_v140b23`
 | of those: body within 10% of the debug size | 33 | 541 | 730 (698 exact) |
 | Code object covered by instructions | 91% | 91.1% | 93.3% |
 
-The 86 routines still off were not examined yet (*hypothesis*: switch tables and tail jumps). With `-Types` 73 named struct types (131 struct
-records, the rest duplicates or anonymous) and 633 routine prototypes were applied to 1.31; the game modules (without
-local debug information) still need own prototypes.
+Issue #47 (2026-12-13) examined the 86 routines still off and fixed two causes in the pipeline (both *tool results*):
+
+- **Switch tables.** Watcom compiles `switch` to `jmp dword ptr cs:[reg*4 + table]` (dense: after `cmp reg, N`; sparse:
+  `mov ecx, N`, `repne scasw` over a value table, then the jump table) with the table of code addresses inside the
+  function. Ghidra leaves the jump without targets, so every case block behind the first jump stayed undisassembled.
+  `SwitchTables.java` reads each table (1,344 in 1.31, 9,906 case targets), makes it a pointer array and adds the jump
+  references.
+- **Instructions refused by junk.** A data word that looks like a code address made Ghidra disassemble junk in the middle
+  of a real instruction ("conflicting instruction" error bookmark) or leave bogus defined data (address tables) on code;
+  the real instruction was then refused and its function body ended there (about 2,400 fall-throughs and jump targets, 489
+  of the 66-prefix form `mov ax,[addr]` / `mov word [addr],imm`). `FillFallThroughGaps.java` clears the junk (only where it
+  belongs to no function) and disassembles the target, repeating until stable; it then refits all bodies.
+- The last 5 of the 810 are explained: the debug size counts the inline jump and value tables, which are data in Ghidra.
+
+| 1.31, `-Symbols` | before #47 | after #47 |
+|---|---|---|
+| body within 10% of the debug size (of 810 with a function) | 730 (698 exact) | **805** (772 exact) |
+| code object covered by instructions | 93.3% (1,316,329 B) | **97.5%** (1,375,479 B) |
+
+With `-Types` 73 named struct types (131 struct records, the rest duplicates or anonymous) and 633 routine prototypes are
+applied (Watcom debug information). On top of that, **own types and prototypes for the game modules** (no debug types
+there) are applied from two small files we own in `original/tools/ghidra/`:
+
+- `game-types.json`: struct layouts `colony_rec` (0x169), `planet_rec` (0x11), `star_rec` (0x71), `player_rec` (0xEA9) and
+  `ship_rec` (0x81) in category `/OpenMOO2`, and the five pointer globals (`colonies_ptr`, `planets_ptr`, `stars_ptr`,
+  `players_ptr`, `ships_ptr`) typed `<struct> *`. It is **generated** from the verified save layout, so there is one source
+  of truth: `py -3 -I original/tools/ghidra/gen_game_types.py` (field definitions of `original/tools/turncmp/savecmp.py`,
+  addresses from [`labels.csv`](labels.csv); `--check` fails when the committed file is stale, covered by a unit test).
+  The tables themselves are allocated at run time, so the pointer globals are the only static place for the types; the
+  decompiler then shows `planets_ptr[i].size` and `colonies_ptr[i].planet`. Unnamed fields stay undefined bytes (the layout
+  only names verified fields), so extending the save layout extends the types after a regeneration.
+- `game-routines.json`: own names and register prototypes (Watcom order EAX, EDX, EBX, ECX, result EAX) of the 30 most
+  called game routines whose register use is clear (all in [`labels.csv`](labels.csv), each with a hypothesis note).
+  `TopCalled.java` ranks routines without prototype by call-site count and derives the parameter registers (read before
+  written on some path) and whether the result is used; the names come from reading the decompiled code, not from the
+  game's symbols.
+
+Rebuild and apply: `import.ps1 ... -Types ...` applies everything (own types and routines unless `-NoGameTypes`); on an
+existing project run `ApplyGameTypes.java <json> [0x8000]` and `ApplyGameRoutines.java <json>` with `run.ps1`. The shared
+1.40b23 project got the same steps afterwards (`SwitchTables`, `FillFallThroughGaps` twice, `ApplyWatcomPrototypes` with
+the 1.31 export, which fits because the debug information is identical, `ApplyGameTypes` with `0x8000`,
+`ApplyGameRoutines`): body within 10% 730 -> **802** of 810 (771 exact), 633 prototypes, 5 types, 30 routines; the 8 that
+differ from 1.31 are the patched hook ranges of 1.40b23.
 
 ## Open items
 
@@ -148,7 +190,7 @@ local debug information) still need own prototypes.
   ~730 false function starts behind the stack-check prologue. `ApplyWatcomSymbols.java ... merge` repairs both in a
   private copy; the import pipeline itself is not changed yet.
 
-- Prototypes: the support library's register routines get custom storage (`-Types`); the game modules need own prototypes, and the decompiler still uses the `gcc` compiler spec.
+- Prototypes: the support library's register routines get custom storage (`-Types`); only the 30 most called game routines have own prototypes so far (`game-routines.json`: extend the list with `TopCalled.java`), and the decompiler still uses the `gcc` compiler spec. The `ship_rec` layout names the owner at +0x5D; the code reads +0x63 (`save.md`: "also +0x63"), so decompiled ship code shows `field_0x63`.
 - 1.40b23 loads the same way (same LE offset and EIP; project `moo2_v140b23`, program `Orion2.exe`, see [`exe-diff-131-140b23.md`](exe-diff-131-140b23.md); `import.ps1`/`run.ps1` hard-code `ORION2.EXE`, pass `-Program Orion2.exe`). Still to check: 1.1, 1.30.
 - Wire up GhidraMCP headless (`.mcp.json`, see `docs/tooling.md`) now that a project exists; parallel agents use text exports.
 - Report the fixup-size bug upstream (owner decision).

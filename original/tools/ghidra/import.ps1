@@ -23,6 +23,8 @@ param(
     [string]$ProjectDir = '',        # folder for the project (default local\ghidra\projects; relative = to the repo root)
     [string]$Symbols = '',           # optional local symbol CSV (watcomdbg.py --csv): seeds function starts, no names stored
     [string]$Types = '',             # optional export of watcomtypes.py: applies struct types and register prototypes
+    [string]$DataShift = '0',        # data address shift of the build for ApplyGameTypes (1.40b23: 0x8000)
+    [switch]$NoGameTypes,            # skip our own table struct types (game-types.json)
     [switch]$Names,                  # with -Symbols: also apply the names (private local projects only)
     [string]$LogDir = '',            # folder for the logs (default local\tmp\ghidra)
     [switch]$KeepNoReturnDiscovery   # leave Ghidra's non-returning discovery on (old behaviour, for comparisons)
@@ -55,7 +57,8 @@ Get-Content $log | Where-Object { $_ -match 'REAPPLY|REPORT|ERROR|Using Loader' 
 # Seed Watcom functions that nothing calls directly, re-analyze (calls inside the seeds are followed); two rounds.
 # Each round: clear wrong non-return flags and CALL_RETURN overrides, seed from the symbol list (if given), seed by
 # prologue pattern (never behind a stack-check prologue), analyze, remove false starts that split a prologue off its
-# function. A last clearing and splitting pass follows the final analysis.
+# function, read the switch jump tables (case blocks), disassemble fall-through/branch targets that stayed undisassembled
+# (FillFallThroughGaps). A last clearing, splitting, switch and gap pass follows the final analysis.
 $run = Join-Path $PSScriptRoot 'run.ps1'
 $common = @{ Project = $Project; ProjectDir = $ProjectDir; Program = $Program; Log = (Join-Path $LogDir 'last.log') }
 foreach ($round in 1..2) {
@@ -64,11 +67,18 @@ foreach ($round in 1..2) {
     & $run @common -Script SeedFunctions.java | Where-Object { $_ -match 'SEED ' }
     & $run @common -Analyze | Out-Null
     & $run @common -Script RemoveSplitStarts.java | Where-Object { $_ -match 'SPLIT' }
+    & $run @common -Script SwitchTables.java | Where-Object { $_ -match 'SWITCH' }
+    & $run @common -Script FillFallThroughGaps.java | Where-Object { $_ -match 'FILLGAPS' }
 }
 & $run @common -Script ClearNoReturn.java | Where-Object { $_ -match 'CLEARNORETURN' }
 & $run @common -Script RemoveSplitStarts.java | Where-Object { $_ -match 'SPLIT' }
+& $run @common -Script SwitchTables.java | Where-Object { $_ -match 'SWITCH' }
+& $run @common -Script FillFallThroughGaps.java | Where-Object { $_ -match 'FILLGAPS' }
 if ($Types) {
     if (-not [IO.Path]::IsPathRooted($Types)) { $Types = Join-Path $Repo $Types }
     & $run @common -Script ApplyWatcomPrototypes.java -ScriptArgs $Types | Where-Object { $_ -match 'PROTO' }
+}
+if (-not $NoGameTypes) {
+    & $run @common -Script ApplyGameTypes.java -ScriptArgs @((Join-Path $PSScriptRoot 'game-types.json'), $DataShift) | Where-Object { $_ -match 'GAMETYPES' }
 }
 & $run @common -Script Coverage.java | Where-Object { $_ -match 'COVER' }
