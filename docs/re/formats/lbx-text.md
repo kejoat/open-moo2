@@ -1,6 +1,6 @@
 # Text and record tables in LBX archives
 
-Status 2026-12-13 (issue #51). Tool: [`original/tools/lbxtext.py`](../../../original/tools/lbxtext.py) (`tables`,
+Status 2026-12-13 (issues #51, #56). Tool: [`original/tools/lbxtext.py`](../../../original/tools/lbxtext.py) (`tables`,
 `survey`, `dump`, `codes`), tests `original/tools/tests/test_lbxtext.py` (synthetic data only). Container and
 entry survey: [`lbx.md`](lbx.md); string control codes of the font renderer: [`lbx-fonts.md`](lbx-fonts.md). Own wording; no
 game texts in this page, only layouts, counts and a few control-code bytes. Marks: *verified* = observed in the running
@@ -103,8 +103,7 @@ screens use `KENTEXT` for numbers below 80 and `KENTEXT1` for the rest (number m
 - `MSGENG` (384 records of 1063 bytes) and `ENGMSG` (20 records, an older shorter copy): record = 63-byte
   identifier (an upper case code name, 375 of 384 records have text) + 1000-byte text. The tool shows 375 non-empty
   names.
-- `HELP`: entry 0 holds 707 help records of 1403 bytes (title, an optional picture archive name, small numbers, then a
-  1300-byte help text starting at record offset 103). The title is at offset 0 (80 bytes). Entries 1 to 16 are
+- `HELP`: entry 0 holds 707 help records of 1403 bytes (layout in "Help records" below). Entries 1 to 16 are
   category lists: records of 84 bytes = 80-byte title + `u32` index of the help record (ascending lists; together they
   name records 1 to 240, the tech list). The help is shown through a "help field" per screen element (the EXE has
   one routine per screen that registers the fields).
@@ -121,8 +120,100 @@ fields; one file per language), `RACESTUF` entry 7 and `PLAYSPEC` entry 0 (13 re
 `PLAYSPEC` is an older unused copy: its entries 2 and 3 hold half-stale text), `NDATA` (4 x 333, `u16` values and
 `0xFFFF` fillers), `FIREPTS` (9 x 784, `u16` pairs: fire positions of ship/hull images, hypothesis), `CUSTMSTR` entry 3
 (56 bytes) and `RACESTUF` entry 6 (57 bytes), and `FILEDATA`: a list of 85 game file names (15 bytes + two flag bytes
-of 1) next to a 10-byte entry (two equal `u32` values and the count 85, probably a check key). Field meanings of the
-numeric tables are not decoded yet; they overlap the rule-table work (#41, #48).
+of 1) next to a 10-byte entry (two equal `u32` values and the count 85, probably a check key). Field meanings:
+`HERODATA` see "Leader records", `FIREPTS` see "Fire points", `NDATA` see "NDATA"; `RACESTUF` entries 6 and 7, `PLAYSPEC`
+entry 0 and `CUSTMSTR` entry 3 are the race pick costs and stock races named in [`../rule-tables.md`](../rule-tables.md)
+section 2.2 (the game reads the `RACESTUF` copies; the `PLAYSPEC` and `CUSTMSTR` entries are older unused copies).
+
+## Leader records (`HERODATA*`, static)
+
+Entry 0 = 67 records of 59 bytes. At game start the **whole record block is copied into the leader array of the game
+state** (67 x 59 bytes, the same layout; it is part of savegames); the language files differ only in the title strings.
+Field meanings, from the code that reads the array (hire, combat bonus, officer screen, hire-gift code), own names:
+
+| Offset | Size | Field | Notes |
+|---|---|---|---|
+| 0 | 15 | name | NUL terminated |
+| 15 | 20 | title | NUL terminated; two records (34 and 41) have an empty title |
+| 35 | u8 | kind | 0 = ship officer (31 records), 1 = colony leader (36). A kind 0 leader uses the officer-only skills, kind 1 the colony-only skills |
+| 36 | u16 | start experience | 0 (19 records), 60 (26), 150 (13), 300 (7), 1000 (the last two, ids 65 and 66) |
+| 38 | u32 | common skill mask | two bits per common skill (normal and improved level) |
+| 42 | u32 | kind skill mask | the same for the skills of the leader's kind |
+| 46 | 3 x u8 | tech gifts | tech application ids (0 = none) the employing empire receives on hire (records 17, 29, 32, 39, 43, 55, 57; record 65 gets two random ids at game start) |
+| 49 | u8 | portrait | picture entry in `OFFICER.LBX` (equals the record index; the three picture sizes use entry bases 21, 210 and 277) |
+| 50 | u16 | hire value | 0 in the file, computed at game start from the skill point values plus 1, 3 or 4 per tech gift (by its research cost: below 1000, below 5000, more) |
+| 52 | u8 | unused | 0 |
+| 53 | s16 | assigned | ship (officer) or colony (leader) the leader serves on, -1 = none |
+| 55 | u8 | pool turns | turns a leader has waited in the hire offer pool (the offer text shows 30 minus this); 0 in the file |
+| 56 | u8 | flag | 0; cleared by the officer screen code (hypothesis: "seen" marker) |
+| 57 | u8 | status | 0xFF in the file (not yet appeared); 4 = offered for hire; 0 = employed; other values unknown (hypothesis from the screen code) |
+| 58 | u8 | owner | employing player, 0xFF = none |
+
+**Skill table (in the EXE, own description):** 54 entries of 18 bytes, one per skill bit: index byte, `u32` bit mask,
+kind (0 common, 1 officer-only, 2 colony-only), a `u16` and a `u8` of unknown meaning (hypothesis: cost weights), the
+point value of the bit (1 to 8) and a few more small fields. Per kind the bits come in pairs: 20 common bits (10 skills),
+16 officer bits (8 skills) and 18 colony bits (9 skills) = **27 skills of two levels**, which equals the 27 entries of
+`SKILDESC`. A kind 0 leader tests its `kind skill mask` against the kind 1 entries, a kind 1 leader against the kind 2
+entries; the common mask is tested against the kind 0 entries. Bit numbers repeat between the kinds (the masks are kept
+apart by kind). `lbxtext.py leaders` shows the masks as hex.
+
+## Fire points (`FIREPTS`, static)
+
+Entry 0 = 9 records of 784 bytes, each 49 groups of 4 points of two `s16` (x, y): pixel positions inside a ship sprite
+(52 x 48; the game subtracts the centre 26, 24) from which beam and missile fire starts. The game loads **records 0 to 7
+only** (record 8 stays unused) into 8 sets; the set comes from byte 0x11 of the player's race record (0 to 7; players
+from 8 up use set 0), the group from a byte of the ship record (offset 0x20, the ship image index, hypothesis), the
+point from `(shot number + ship number) mod 4`; the offset is rotated by the ship heading (16 directions). The number
+of fire points used grows with the stack size: 1 up to 10 ships (or when a flag is set), 2 up to 29, 3 up to 59, 4 up
+to 98, 5 at exactly 99; with an odd count the last shot slot gets no offset. Values: x 6 to 46, y 6 to 43
+(`lbxtext.py firepts`).
+
+## NDATA (static)
+
+`NDATA.LBX` (4 records of 333 bytes: one byte plus 166 `u16`, so records 1 and 3 are byte-shifted) is referenced by
+**one routine that nothing calls** (a default nebula table setter of the map generator: it would copy 12 pieces of 5
+bytes from the entry). No live code path loads the file: treat it as an unused leftover. Its numbers look like per-nebula
+shape coordinates (hypothesis only).
+
+## Help records (`HELP` entry 0)
+
+Static, plus the printing path used in the running game. One record = 1403 bytes:
+
+| Offset | Size | Field |
+|---|---|---|
+| 0 | 80 | title; a **first byte 0x14** means "no heading line" (18 records) |
+| 80 | 14 | picture archive name (empty = no picture; 119 records have one) |
+| 94 | u16 | picture entry in that archive |
+| 96 | u8 | picture frame (0 or 1) |
+| 97 | u8 | unused (0) |
+| 98 | u8 | category 1 to 16 (the category list that names the record), 0 = none |
+| 99 | s32 | next page: 0 = last page, -1 = the following record, else a record number; **at most 9 pages** per help entry (chains here are 1 to 6 pages) |
+| 103 | 1300 | help text of the page, NUL terminated; printed through the paragraph printer |
+
+The help box loads every page of the chain, sizes the box from the text height and the pictures, and shows the pages
+one after another with a title line per page (unless the title starts with 0x14). A plain text lookup of a help
+record reads only offset 103 on. Tool: `lbxtext.py help`, `lbxtext.help_pages`.
+
+## Paragraph printer (static; one line break observed in the running game)
+
+Used by help boxes, text boxes, diplomacy speech, event messages and descriptions. It is a separate module from the
+font renderer (the font renderer only knows 13 and 20 as "new line" for single strings, [`lbx-fonts.md`](lbx-fonts.md)).
+
+- Input: x, y, maximum width (10 to 640), text, alignment, colour set. Everything outside the 640 x 480 screen is refused.
+- Walks the text byte by byte. **TAB counts as a space; space and 0x08 are break candidates** (0x08 only when the
+  width so far plus the hyphen glyph still fits); **CR (13) and LF (10) force a line break** (an empty line is kept for CR
+  only); every other byte below 0x20 is skipped.
+- Width: sum of the glyph widths of the current font plus the letter spacing per glyph. A glyph that would pass the
+  maximum width (a space never does) breaks the line at the last candidate; a break at 0x08 appends a hyphen to the
+  line; without a candidate the line breaks inside the word. Trailing spaces are removed (one character always stays).
+- Alignment values 0 left, 1 centred, 2 right, 3 justified (the last line of a justified paragraph is printed left). A
+  measure-only mode only records the widest line.
+- Printing stops when the next line would pass the bottom of the screen; the height used is remembered.
+- A second entry, the **squeeze printer**, takes a maximum height: while the measured height is larger it reduces the
+  letter spacing (down to 3) and the font size step by step, then falls back to the next smaller font, and prints.
+- `lbxtext.wrap_paragraph(text, width, glyph_width, spacing, hyphen_width)` reproduces the line breaking (tested with
+  synthetic widths). Observed in the running game: a long centred diplomacy answer broke before its last word, so that
+  word stood alone on the second line, as the rule predicts.
 
 ## String control codes (partly verified)
 
@@ -130,7 +221,8 @@ Bytes below 0x20 and from 0x80 up are codes. Counts in the 1.31 English files (t
 `TECHNAME`: a hyphenation point inside long German words; in the English file too, hypothesis), 0x09 x7, 0x0A x134 (line
 break; in `KENTEXT`, `ESTRINGS`, `HESTRNGS`, `RSTRING0`; hypothesis), 0x0C x1, 0x0D x8, 0x14 x18 (in `HELP`), 0x1B x1. Of
 these the font renderer treats 13 and 20 as "new line" (verified, [`lbx-fonts.md`](lbx-fonts.md)); the paragraph
-printer is a separate module (not analysed).
+printer (section above) uses 0x08 as a soft hyphen (static: the 129 uses in `TECHNAME` are hyphenation points), 0x0A and
+0x0D as line breaks, 0x09 as a space and ignores the rest; 0x14 as the first byte of a help title means "no heading".
 
 **Placeholders 0x80 to 0x95** are replaced by the game before printing; the substitution routine depends on the message
 family, so the same code can mean different things:
@@ -139,15 +231,52 @@ family, so the same code can mean different things:
 |---|---|---|
 | `BILLTEXT`, `JIMTEXT*`, `COUNCMSG` and others read through the common decoder | 0x80-0x8a | 0x80 leader (emperor) name of player A; 0x81 star name; 0x82 a number; 0x83 and 0x85 a tech application name; 0x84 leader name of player B; 0x86/0x87 race name of A/B; 0x88 a "n.m" value (year); 0x89 a tech field name; 0x8a planet name |
 | `EVENTMS?` | 0x80-0x92 | 0x80 planet name of the event colony; 0x81/0x82 numbers; 0x83/0x84 a plural ending (English only) chosen by a count; 0x85/0x8a race names; 0x86/0x87 and 0x8c-0x8e names from string lists; 0x88 leader name; 0x89/0x8b star names; 0x8f-0x92 a possessive or "the" prefix text plus race name, or the word for the human player |
-| `DIPLOMS?` | 0x80-0x95 | player and race names of the speaker/recipient/third party, a tech name, a treaty text, an amount ("n BC"), a year; the exact slot meaning is hypothesis |
+| `DIPLOMS?` | 0x80-0x95 | see the table below |
 
 Decoded text is limited to 200 characters, and an over-long result stops the game with a message.
 
+**Diplomacy decoder (static; 0x80, 0x81 and 0x83 verified live 2026-12-13).** The decoder is called with the message
+number, the speaker (the AI empire) and the addressed empire (the human); the other values come from the speaker's
+relation arrays about the addressed empire (offsets in the player record, own description). It picks one of the used
+slots of the entry at random, replaces the codes and writes the result into a caller buffer.
+
+| Code | Replaced by |
+|---|---|
+| 0x80 | leader name of the **addressed** empire (verified) |
+| 0x81 | race name of the addressed empire (verified) |
+| 0x82 | race name of the speaker |
+| 0x83 | leader name of the speaker (verified) |
+| 0x84, 0x85 | the article "a" / "an" chosen by the first letter of a text (English only; other languages a fixed text) |
+| 0x86, 0x93 | name of the star stored in relation slot 0x67f (the star the message is about) |
+| 0x87, 0x88, 0x91 | race name of the third party (relation slot 0x787: war target, alliance partner, ...) |
+| 0x89 | tech application name of the tech stored by the caller |
+| 0x8a | treaty name taken from the relation slots 0x627 (values 1 and 2), 0x62f or 0x637 |
+| 0x8b | leader name of the third party |
+| 0x8c | attitude word chosen from slot 0x6e7 (values 1 to 4: four entries of `JIMTEXT2`, else a stub) |
+| 0x8d | name from a 19-byte-stride name list indexed by slot 0x66f |
+| 0x8e | stardate as "n.m" (counter divided by 10, remainder) |
+| 0x8f | nothing |
+| 0x90, 0x95 | the traded item: a gold amount "n BC" (slot 0x777), a star system (0x7b7), a tech name or a stat word |
+| 0x92 | treaty/relation name from slot 0x6df (values 0 to 6 from the name list, 7 and 8 two fixed words) |
+| 0x94 | race name of the player in slot 0x7f6 |
+
+The header **flag byte** of a `DIPLOMS?` entry selects which of two values is copied into the speaker's mood/animation
+state after the message (the selection is static; the purpose is hypothesis). After 14 of the message numbers a
+global string is appended (hypothesis: a question or hint); the other numbers are plain. `lbxtext.DIPLOMACY_PLACEHOLDERS`
+holds the table.
+
+*Verified live (2026-12-13, headless, English install):* with a contact forced in memory, the greeting of the Darlok
+ambassador on the diplomacy screen was found as one NUL terminated string in the decoder buffer (data linear 0x3B0654)
+and equalled the template with 0x80 and 0x83 replaced by the human's and the ambassador's leader names (template in
+`DIPLOMSE` entry 128, slot 12: header flag 1, 17 used slots); a trade-treaty answer (entry 133, slot 6) showed 0x81
+replaced by the addressed race name, and a refusal and an accepted-gift answer again 0x80 and 0x83. The hire offer
+popup of a leader uses printf formats of the E strings, not these codes.
+
 ## Open points
 
-- Exact field meanings of the numeric tables (`HERODATA`, `NDATA`, `FIREPTS`, `RACESTUF` 6/7, `CUSTMSTR` 3) and of the help
-  record fields between offset 80 and 102.
-- The paragraph printer (word wrap, line break codes) and the language font slots for accented letters.
 - The binding table that connects the string numbers to game variables (a remake needs the number to use mapping per
   string; it can be derived from the binding routine).
-- The 0x80-0x95 meanings of the diplomacy family beyond the grouping above, the header flag byte of `DIPLOMS?`.
+- Language font slots for accented letters; glyph widths per font for an exact wrap check against the screen.
+- Leader record bytes 52 and 56, status values other than 4, 0 and 0xFF; the unknown `u16`/`u8` fields of the skill table;
+  the purpose of the diplomacy header flag; the live check of the codes 0x82 and 0x84-0x95 (the diplomacy screen can be
+  reached headless: force the contact bytes in memory, click AUDIENCE, then the race portrait).

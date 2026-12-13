@@ -7,6 +7,8 @@ Library:
     record_strings(table)       -> first NUL terminated string of every record
     escape_text(raw)            -> printable text, control/high bytes as \\xNN
     split_codes(raw)            -> list of (kind, value) with control codes separated from literal bytes
+    parse_leaders(entry)        -> Leader records (59 bytes) of HERODATA; parse_help_records, parse_fire_points likewise
+    help_pages(records, n)      -> record numbers of the help pages of entry n; wrap_paragraph() = paragraph printer line breaking
     parse_wav(entry)            -> WavInfo (RIFF/WAVE header, chunk list, duration)
     sound_names(entry0)         -> names of the SOUND.LBX name list (entry 0)
 CLI (run as `py -3 -I original/tools/lbxtext.py ...`; `--json` on every command that reports):
@@ -16,6 +18,9 @@ CLI (run as `py -3 -I original/tools/lbxtext.py ...`; `--json` on every command 
     codes PATH...               histogram of control codes (bytes < 0x20 and >= 0x80) inside the strings
     sound FILE...               WAV entries: format, sample rate, duration, name from the SOUND name list
     sound-extract FILE OUTDIR   write the WAV entries as .wav files (game data: OUTDIR must be inside <repo>/local/)
+    leaders FILE                decoded leader records of a HERODATA file (kind, XP, skill masks, tech gifts)
+    help FILE                   decoded help records of a HELP file (title, picture, category, page chain)
+    firepts FILE                fire point sets of FIREPTS.LBX (9 sets x 49 groups x 4 points)
     digest DIR                  one line per text entry and WAV entry with a CRC-32 (reference of the C++ data test)
 
 Formats: docs/re/formats/lbx-text.md and docs/re/formats/lbx-sound.md.
@@ -192,6 +197,221 @@ def diplomacy_slots(entry: bytes) -> list[bytes]:
         return []
     body = t.payload[2:]
     return [body[i : i + 200].split(b"\0", 1)[0] for i in range(0, len(body) - len(body) % 200, 200)]
+
+
+# --- numeric record tables (issue #56) --------------------------------------------------------------------------
+
+LEADER_SIZE = 59
+LEADER_KINDS = {0: "ship officer", 1: "colony leader"}
+# placeholder bytes of the diplomacy decoder, meaning per code (docs/re/formats/lbx-text.md); 0x80/0x81/0x83 verified live
+DIPLOMACY_PLACEHOLDERS = {
+    0x80: "leader name of the addressed player",
+    0x81: "race name of the addressed player",
+    0x82: "race name of the speaker",
+    0x83: "leader name of the speaker",
+    0x84: "article 'a'/'an' by the next letter (English), fixed text otherwise",
+    0x85: "article 'a'/'an' by the next letter (English), fixed text otherwise",
+    0x86: "name of the star stored in relation slot 0x67f",
+    0x87: "race name of the third party (relation slot 0x787)",
+    0x88: "race name of the third party (relation slot 0x787)",
+    0x89: "tech application name (tech id from the caller)",
+    0x8A: "treaty name (relation slots 0x627/0x62f/0x637)",
+    0x8B: "leader name of the third party (relation slot 0x787)",
+    0x8C: "attitude word from relation slot 0x6e7 (1..4), a placeholder word otherwise",
+    0x8D: "name from the 19-byte-stride name table indexed by relation slot 0x66f",
+    0x8E: "stardate as n.m",
+    0x8F: "nothing (empty)",
+    0x90: "traded item: n BC, a system, a tech or a stat",
+    0x91: "race name of the third party (relation slot 0x787)",
+    0x92: "treaty/relation name (relation slot 0x6df)",
+    0x93: "name of the star stored in relation slot 0x67f",
+    0x94: "race name of the player in relation slot 0x7f6",
+    0x95: "traded item: n BC, a system, a tech or a stat (same as 0x90)",
+}
+
+
+@dataclass
+class Leader:
+    """One 59 byte leader/officer record of HERODATA (entry 0 holds 67 of them; the game copies the whole block)."""
+    index: int
+    name: bytes
+    title: bytes
+    kind: int  # +35: 0 ship officer, 1 colony leader
+    start_xp: int  # +36 u16
+    common_skills: int  # +38 u32 bit mask of the common skills (two bits per skill: normal, improved)
+    kind_skills: int  # +42 u32 bit mask of the officer-only (kind 0) or colony-only (kind 1) skills
+    tech_gifts: tuple[int, int, int]  # +46..48 tech application ids the empire gains on hiring (0 = none)
+    portrait: int  # +49 picture index in OFFICER.LBX (equals the record index)
+    hire_value: int  # +50 u16, filled in at game start from the skill points
+    unknown_52: int  # +52 (always 0 in the file)
+    assigned: int  # +53 s16 ship/colony id the leader serves on (-1 = none)
+    pool_turns: int  # +55 turns spent in the hire pool; 0 in the file
+    flag_56: int  # +56 (0 in the file; cleared by the officer screen code)
+    status: int  # +57: 0xFF not yet seen, 4 offered for hire, 0 employed (hypothesis for the other values)
+    owner: int  # +58: employing player, 0xFF = none
+
+
+def parse_leaders(entry: bytes) -> list[Leader]:
+    """Leader records of a HERODATA entry 0 (count x 59 bytes); empty list when the shape is wrong."""
+    t = parse_table(entry)
+    if t is None or t.size != LEADER_SIZE:
+        return []
+    out = []
+    for i in range(t.count):
+        r = t.payload[i * LEADER_SIZE : (i + 1) * LEADER_SIZE]
+        assigned = struct.unpack_from("<h", r, 53)[0]
+        out.append(Leader(
+            index=i, name=r[:15].split(b"\0", 1)[0], title=r[15:35].split(b"\0", 1)[0], kind=r[35],
+            start_xp=struct.unpack_from("<H", r, 36)[0], common_skills=struct.unpack_from("<I", r, 38)[0],
+            kind_skills=struct.unpack_from("<I", r, 42)[0], tech_gifts=(r[46], r[47], r[48]), portrait=r[49],
+            hire_value=struct.unpack_from("<H", r, 50)[0], unknown_52=r[52], assigned=assigned, pool_turns=r[55],
+            flag_56=r[56], status=r[57], owner=r[58]))
+    return out
+
+
+HELP_RECORD_SIZE = 1403
+HELP_TEXT_OFFSET = 103
+HELP_MAX_PAGES = 9
+
+
+@dataclass
+class HelpRecord:
+    """One 1403 byte record of HELP entry 0 (layout verified against the help box code, 2026-12-13)."""
+    index: int
+    title: bytes  # +0, 80 bytes; a first byte 0x14 means "no heading line"
+    picture_archive: bytes  # +80, 14 bytes, empty = no picture
+    picture_entry: int  # +94 u16 entry index in that archive
+    picture_frame: int  # +96 u8 frame shown
+    category: int  # +98 u8 category list 1..16 (0 = none)
+    next_record: int  # +99 s32: 0 ends the chain, -1 means the following record, else a record number
+    text: bytes  # +103, up to 1300 bytes, first NUL terminated string
+
+
+def parse_help_records(entry: bytes) -> list[HelpRecord]:
+    t = parse_table(entry)
+    if t is None or t.size != HELP_RECORD_SIZE:
+        return []
+    out = []
+    for i in range(t.count):
+        r = t.payload[i * HELP_RECORD_SIZE : (i + 1) * HELP_RECORD_SIZE]
+        out.append(HelpRecord(
+            index=i, title=r[:80].split(b"\0", 1)[0],
+            picture_archive=r[80:94].split(b"\0", 1)[0], picture_entry=struct.unpack_from("<H", r, 94)[0],
+            picture_frame=r[96], category=r[98], next_record=struct.unpack_from("<i", r, 99)[0],
+            text=r[HELP_TEXT_OFFSET:].split(b"\0", 1)[0]))
+    return out
+
+
+def help_pages(records: list[HelpRecord], first: int) -> list[int]:
+    """Record numbers of the help pages shown for entry `first`: follows next_record (-1 = following record, 0 = end),
+    at most 9 pages as the help box does."""
+    pages, cur = [], first
+    while len(pages) < HELP_MAX_PAGES and 0 <= cur < len(records):
+        pages.append(cur)
+        nxt = records[cur].next_record
+        if nxt == 0:
+            break
+        cur = cur + 1 if nxt == -1 else nxt
+    return pages
+
+
+FIRE_POINT_SETS = 8  # the game reads records 0..7 only; record 8 is never loaded (static)
+FIRE_POINT_GROUPS = 49  # per record: 49 groups of 4 points
+FIRE_POINT_ORIGIN = (0x1A, 0x18)  # sprite centre subtracted from every point (sprites are 52 x 48)
+
+
+def parse_fire_points(entry: bytes) -> list[list[list[tuple[int, int]]]]:
+    """FIREPTS entry 0: 9 records x 49 groups x 4 (x, y) points (s16 pixel offsets inside the ship sprite)."""
+    t = parse_table(entry)
+    if t is None or t.size != 784:
+        return []
+    out = []
+    for i in range(t.count):
+        v = struct.unpack_from("<392h", t.payload, i * 784)
+        out.append([[(v[g * 8 + p * 2], v[g * 8 + p * 2 + 1]) for p in range(4)] for g in range(FIRE_POINT_GROUPS)])
+    return out
+
+
+def fire_point_count(ship_count: int, in_nebula_or_flat: bool = False) -> int:
+    """Number of fire points used for a stack of `ship_count` ships (1 up to 10 or flagged, 2 to 29, 3 to 59, 4 to 98, 5 at 99)."""
+    if ship_count < 11 or in_nebula_or_flat:
+        return 1
+    if ship_count < 30:
+        return 2
+    if ship_count < 60:
+        return 3
+    if ship_count < 99:
+        return 4
+    return 5 if ship_count == 99 else 1
+
+
+def diplomacy_header(entry: bytes) -> tuple[int, int] | None:
+    """(variant flag byte, used slot count) of a DIPLOMS? entry; the flag picks one of two speaker-state values."""
+    t = parse_table(entry)
+    if t is None or t.size != 5202:
+        return None
+    return t.payload[0], t.payload[1]
+
+
+def wrap_paragraph(text: bytes, width: int, glyph_width, spacing: int = 1, hyphen_width: int = 0) -> list[bytes]:
+    """Line breaking of the paragraph printer (static analysis of the original, observed once on screen).
+
+    Walks the text; TAB acts as space; space (0x20) and soft hyphen (0x08, only when the word so far plus the hyphen
+    glyph fits) are break candidates; CR (13) and LF (10) force a break; other bytes below 0x20 are skipped. A glyph
+    that would pass `width` makes the line break at the last candidate (a soft hyphen appends '-'), or in the middle of
+    a word when none exists. Trailing spaces are dropped. `glyph_width(b)` gives the advance of byte b, `spacing` the
+    letter spacing added after each glyph.
+    """
+    lines: list[bytes] = []
+    out = bytearray()
+    cand_in = cand_out = None
+    cand_kind = 0
+    w = 0
+    i = 0
+    n = len(text)
+
+    def flush(kind=0):
+        nonlocal out, cand_in, cand_out, w
+        line = bytes(out)
+        while len(line) > 1 and line.endswith(b" "):
+            line = line[:-1]
+        if kind == 8:
+            line += b"-"
+        lines.append(line)
+        out = bytearray()
+        cand_in = cand_out = None
+        w = 0
+
+    while i < n:
+        b = text[i]
+        if b == 9:
+            b = 0x20
+        if b == 0x20 or (b == 8 and w + hyphen_width <= width):
+            cand_in, cand_out, cand_kind = i, len(out), b
+        if b in (10, 13):
+            if out or b == 13:
+                flush()
+            i += 1
+            continue
+        if b < 0x20:
+            i += 1
+            continue
+        if b != 0x20 and w + glyph_width(b) > width:
+            if cand_in is not None:
+                head = bytes(out[:cand_out])
+                out = bytearray(head)
+                i = cand_in
+                flush(cand_kind)
+                i += 1  # the candidate itself is consumed (a space) or turned into the hyphen
+                continue
+            flush()
+            continue
+        out.append(b)
+        w += glyph_width(b) + spacing
+        i += 1
+    if out:
+        flush()
+    return lines
 
 
 # --- WAV --------------------------------------------------------------------------------------------------------
@@ -453,6 +673,36 @@ def digest_file(path: Path):
                    f"{int(w.riff_size_ok)} {len(w.chunks)} {nm} {crc & 0xFFFFFFFF:08x}")
 
 
+def cmd_records(args) -> int:
+    """leaders / help / firepts: decoded numeric records of one archive (game data: output stays on the console)."""
+    a = load_archive(Path(args.file))
+    if a is None or not a.entries:
+        print(f"{args.file}: not an LBX archive", file=sys.stderr)
+        return 2
+    e = a.entries[0]
+    if args.cmd == "leaders":
+        rows = [{"index": r.index, "name": r.name.decode("latin-1"), "title": r.title.decode("latin-1"), "kind": r.kind,
+                 "start_xp": r.start_xp, "common_skills": f"0x{r.common_skills:08x}",
+                 "kind_skills": f"0x{r.kind_skills:08x}", "tech_gifts": list(r.tech_gifts), "portrait": r.portrait,
+                 "status": r.status, "owner": r.owner} for r in parse_leaders(e)]
+    elif args.cmd == "help":
+        rows = [{"index": r.index, "title": r.title.decode("latin-1"), "picture": r.picture_archive.decode("latin-1"),
+                 "entry": r.picture_entry, "frame": r.picture_frame, "category": r.category,
+                 "next": r.next_record, "text_length": len(r.text)} for r in parse_help_records(e)]
+    else:
+        rows = [{"set": i, "groups": len(g), "first_group": g[0]} for i, g in enumerate(parse_fire_points(e))]
+    if not rows:
+        print(f"{args.file}: entry 0 does not have the {args.cmd} record shape", file=sys.stderr)
+        return 1
+    if args.json:
+        json.dump(rows, sys.stdout, indent=1)
+        print()
+    else:
+        for r in rows:
+            print(" ".join(f"{k}={v}" for k, v in r.items()))
+    return 0
+
+
 def cmd_digest(args) -> int:
     for p in iter_files([args.dir]):
         for line in digest_file(p):
@@ -474,6 +724,11 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("file")
     p.add_argument("outdir")
     p.set_defaults(func=cmd_dump)
+    for name in ("leaders", "help", "firepts"):
+        p = sub.add_parser(name)
+        p.add_argument("file")
+        p.add_argument("--json", action="store_true")
+        p.set_defaults(func=cmd_records)
     p = sub.add_parser("digest")
     p.add_argument("dir")
     p.set_defaults(func=cmd_digest)

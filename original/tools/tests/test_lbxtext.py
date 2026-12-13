@@ -159,5 +159,89 @@ class CliTests(unittest.TestCase):
         self.assertEqual(rc, 2)
 
 
+class RecordTests(unittest.TestCase):
+    def leader(self, name=b"Aa", kind=1, xp=60, a=0x3, b=0x4, gifts=(7, 0, 0), portrait=0):
+        r = bytearray(59)
+        r[: len(name)] = name
+        r[15:20] = b"Title"
+        r[35] = kind
+        struct.pack_into("<H", r, 36, xp)
+        struct.pack_into("<II", r, 38, a, b)
+        r[46:49] = bytes(gifts)
+        r[49] = portrait
+        struct.pack_into("<h", r, 53, -1)
+        r[57] = r[58] = 0xFF
+        return bytes(r)
+
+    def test_leader_fields(self):
+        e = table(2, 59, self.leader() + self.leader(b"Bb", 0, 150, 1, 2, (0, 0, 0), 1))
+        ls = T.parse_leaders(e)
+        self.assertEqual((ls[0].name, ls[0].title, ls[0].kind, ls[0].start_xp), (b"Aa", b"Title", 1, 60))
+        self.assertEqual((ls[0].common_skills, ls[0].kind_skills, ls[0].tech_gifts), (3, 4, (7, 0, 0)))
+        self.assertEqual((ls[0].assigned, ls[0].status, ls[0].owner), (-1, 0xFF, 0xFF))
+        self.assertEqual((ls[1].kind, ls[1].portrait), (0, 1))
+        self.assertEqual(T.parse_leaders(table(1, 60, b"")), [])
+
+    def help_record(self, title=b"T", text=b"body", nxt=0, pic=b"", entry=0, frame=0, cat=0):
+        r = bytearray(1403)
+        r[: len(title)] = title
+        r[80 : 80 + len(pic)] = pic
+        struct.pack_into("<H", r, 94, entry)
+        r[96] = frame
+        r[98] = cat
+        struct.pack_into("<i", r, 99, nxt)
+        r[103 : 103 + len(text)] = text
+        return bytes(r)
+
+    def test_help_record_fields_and_pages(self):
+        recs = [self.help_record(pic=b"GAME.LBX", entry=5, frame=1, cat=3, nxt=-1), self.help_record(nxt=3),
+                self.help_record(), self.help_record(b"\x14", nxt=0)]
+        hs = T.parse_help_records(table(4, 1403, b"".join(recs)))
+        self.assertEqual((hs[0].picture_archive, hs[0].picture_entry, hs[0].picture_frame, hs[0].category),
+                         (b"GAME.LBX", 5, 1, 3))
+        self.assertEqual((hs[0].text, hs[3].title), (b"body", b"\x14"))
+        self.assertEqual(T.help_pages(hs, 0), [0, 1, 3])  # -1 = following record, 3 = record 3, 0 ends
+        self.assertEqual(T.help_pages(hs, 2), [2])
+        loop = [self.help_record(nxt=0 + 1), self.help_record(nxt=-1)] * 8
+        hs = T.parse_help_records(table(16, 1403, b"".join(loop)))
+        self.assertEqual(len(T.help_pages(hs, 0)), T.HELP_MAX_PAGES)
+
+    def test_fire_points(self):
+        v = struct.pack("<392h", *range(392))
+        sets = T.parse_fire_points(table(2, 784, v + v))
+        self.assertEqual(len(sets), 2)
+        self.assertEqual(sets[0][1], [(8, 9), (10, 11), (12, 13), (14, 15)])
+        self.assertEqual([T.fire_point_count(n) for n in (1, 10, 11, 29, 30, 59, 60, 98, 99)], [1, 1, 2, 2, 3, 3, 4, 4, 5])
+
+    def test_diplomacy_header(self):
+        body = bytes([1, 17]) + b"\0" * 5200
+        self.assertEqual(T.diplomacy_header(table(1, 5202, body)), (1, 17))
+        self.assertIsNone(T.diplomacy_header(table(1, 5200, b"")))
+
+    def test_placeholder_table_covers_0x80_to_0x95(self):
+        self.assertEqual(sorted(T.DIPLOMACY_PLACEHOLDERS), list(range(0x80, 0x96)))
+
+
+class WrapTests(unittest.TestCase):
+    @staticmethod
+    def w(b):
+        return 1 if b == 0x2D else 2  # every glyph 2, hyphen 1
+
+    def test_breaks_at_spaces(self):
+        # width 10: "ab cd ef" -> glyph 2 + spacing 1 = 3 per letter, 3 letters fit
+        self.assertEqual(T.wrap_paragraph(b"ab cd ef", 9, lambda b: 2, 1), [b"ab", b"cd", b"ef"])
+        self.assertEqual(T.wrap_paragraph(b"ab cd ef", 24, lambda b: 2, 1), [b"ab cd ef"])
+
+    def test_forced_breaks_and_tabs(self):
+        self.assertEqual(T.wrap_paragraph(b"a\nb", 50, lambda b: 2), [b"a", b"b"])
+        self.assertEqual(T.wrap_paragraph(b"a\r\rb", 50, lambda b: 2), [b"a", b"", b"b"])
+        self.assertEqual(T.wrap_paragraph(b"a\tb", 50, lambda b: 2), [b"a b"])
+
+    def test_soft_hyphen_and_midword_break(self):
+        self.assertEqual(T.wrap_paragraph(b"abc\x08defg", 11, lambda b: 2, 1, 2), [b"abc-", b"defg"])
+        self.assertEqual(T.wrap_paragraph(b"abcdefg", 11, lambda b: 2, 1), [b"abcd", b"efg"])
+        self.assertEqual(T.wrap_paragraph(b"ab\x01c", 50, lambda b: 2), [b"abc"])
+
+
 if __name__ == "__main__":
     unittest.main()
