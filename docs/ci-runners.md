@@ -15,10 +15,12 @@ repository (<https://github.com/kejoat/open-atrain4>), installed on the VMs unde
 | VM (on the owner's TrueNAS) | OS | Serves |
 |---|---|---|
 | Linux runner VM | Ubuntu Server LTS, 16 vCPU, 32 GB | instances 1 and 2 (14 GB each), **both repositories on demand** (`OPENA4_REPOS` in the template drop-in `/etc/systemd/system/opena4-runner@.service.d/multi-repo.conf`) |
-| Windows runner VM | Windows Server (evaluation), 12 vCPU, 24 GB | instances 1-3, a4 only for now; the kit supports `setup.ps1 -Repos` (not rolled out yet: open-moo2 has no Windows jobs) |
+| Windows runner VM | Windows Server (evaluation), 12 vCPU, 24 GB | instances 1-3, **both repositories on demand** (`setup.ps1 -Repos`, since 2026-12-13); open-moo2 Windows jobs use them once a `USE_SELF_HOSTED_WINDOWS` switch exists in the workflow |
 
 - Labels: a4 jobs use `self-hosted,linux,x64,opena4` / `self-hosted,windows,x64,opena4`; this repo uses
-  `self-hosted,linux,x64,openmoo2`.
+  `self-hosted,linux,x64,openmoo2` / `self-hosted,windows,x64,openmoo2`.
+- Changing a running loop: drain first (drain flag, remove idle registrations, change, restart the loops, remove the
+  flag); a plain stop/start can kill a runner that is just receiving a job.
 - Pick-up time: nothing is registered between jobs, so a job starts 10-70 s after it is queued (measured 2026-12-13).
   A registration that gets no job within 300 s is removed again; busy runners are never touched.
 - **Never for pull requests** (also not from forks): only pushes to `main` and manual runs. Fork PR workflows need the
