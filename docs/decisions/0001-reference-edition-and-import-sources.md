@@ -1,0 +1,41 @@
+# 0001: Reference edition 1.31 and the game versions the import must support
+
+- Date: 2026-12-13
+- Status: accepted (owner)
+
+## Context
+
+The game exists in several official patch levels (1.1, 1.2, 1.3, 1.31) and with two community patches (1.40b23,
+1.50/1.51). From 1.3 on, one multilingual CD holds all text languages (English default, French, German, Italian,
+Spanish, Polish). Static inspection of the owner's copies (see `original/README.md`, "Edition and hashes") shows one
+base build: the data files of 1.31, of the current digital re-releases and of installs patched to 1.50 are identical
+or differ only in text variants. Only the executables differ.
+
+## Decision
+
+- **Reference edition: official 1.31** (the owner's own complete 1.31 CD content, all text languages). All reverse
+  engineering, offsets and "identical to the original" claims refer to its DOS executable first. Comparison builds:
+  the community 1.40b23 executable (what most players own today) and 1.1 (the oldest build).
+- **The import of the player's own game data must work at least with** (game assets can never be shipped):
+  - the English and German retail CDs (any official version, 1.1 to 1.31), as a disc image or an installed folder;
+  - the current digital re-releases (DOS game in DOSBox: 1.31 data with the community 1.40b23 executable);
+  - installed game folders updated with the community 1.50/1.51 patch.
+  Other languages are a bonus: they come for free from the multilingual 1.3x data.
+- **Community patch changes become options:** fixes and changes of the community patches may be implemented in the
+  remake, but only as optional settings; the official 1.31 rules stay the default of the faithful mode.
+
+## Reasons
+
+- 1.31 is the last official build and the one the community patches start from; it is complete and contains every
+  text language.
+- Most players own one of the current digital re-releases or an install upgraded with a community patch, so the
+  import has to cover them, not only original discs.
+
+## Consequences
+
+- The importer reads the game data files only and must not depend on the executable (community patches replace it).
+  It recognises a source by file hashes, accepts disc images (ISO and raw BIN/CUE) and installed folders, and maps
+  the text variants of 1.30/1.31 and the language sets.
+- The edition table with hashes lives in `original/README.md`; every newly supported version gets its hashes there.
+- The community patches are analysed in `docs/re/community-patches.md`; which changes become options is decided per
+  change later.

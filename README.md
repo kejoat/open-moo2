@@ -1,0 +1,36 @@
+# open-moo2
+
+Reverse engineering of **Master of Orion II: Battle at Antares** (Simtex/MicroProse, 1996), the DOS space strategy
+game, and later an open-source remake that runs on current systems.
+
+Goals:
+
+1. A complete, documented understanding of the original: file formats, game rules and formulas, code.
+2. A faithful remake that plays like the official 1.31 release, with the fixes of the community patches available as
+   options.
+
+**This repository contains no game data.** The game is still sold. To use the tools or a future remake you need
+your own copy; its data is read from your installation at run time. The import is planned to support the English
+and German retail CDs, the current digital re-releases and installs updated with the community 1.50 patch
+([ADR 0001](docs/decisions/0001-reference-edition-and-import-sources.md)). Documentation here describes formats and
+rules in our own words: no extracted assets, texts or code listings.
+
+## Status
+
+Early reverse-engineering phase. Nothing about the remake (language, engine, scope) is decided yet.
+
+| Where | What |
+|---|---|
+| [`original/README.md`](original/README.md) | what is known about the original: editions and hashes, executable layout, formats, rules |
+| [`docs/decisions/`](docs/decisions/) | decisions (ADRs) |
+| [`docs/re/`](docs/re/) | reverse-engineering notes and specs |
+| [`docs/tooling.md`](docs/tooling.md) | tools used for the reverse engineering |
+
+Open work is tracked in [GitHub issues](https://github.com/kejoat/open-moo2/issues).
+
+## License
+
+Not chosen yet. Until a license is added, all rights are reserved.
+
+*Master of Orion* is a trademark of its respective owner. This project is not affiliated with or endorsed by the
+rights holders.

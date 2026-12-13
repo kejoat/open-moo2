@@ -1,0 +1,83 @@
+# The original game: Master of Orion II
+
+Full reference for the original (edition, setup, formats, rules, memory, code addresses), kept current together with
+the skill `moo2`. Every fact is marked *verified* (observed in the running original, with date and conditions) or
+*hypothesis*. No game data in this file.
+
+## What goes where
+
+| Folder | Content | In git? |
+|---|---|---|
+| `cd/` | the owner's own game media as delivered (disc image, installer or game folder), **never modified** | no (ignored) |
+| `editions/<neutral-name>/` | other editions/builds of the owner's own copies, for comparing EXEs | no (ignored) |
+| `install/` | the installed, playable copy built from `cd/` by an install script, plus saves; patched EXEs keep `<name>.orig` | no (ignored) |
+| `image/` | converted media (e.g. CUE/BIN) generated from `cd/` | no (ignored) |
+| `capture/` | DOSBox screenshots and recordings | no (ignored) |
+| `tools/` | own tools for the original: install script, format readers, trainer, DOSBox automation | yes |
+
+Folder names stay neutral: never name the source of a copy (shop, site, collection, release group).
+
+## Edition and hashes
+
+*Static inspection 2026-12-13, not verified in the running game.* Source of all editions: own copy. IDs are the current
+folder names under `original/editions/`; proposed neutral ids in the last column (not applied, nothing renamed).
+
+| Edition (folder) | Language | Version | Medium | Main DOS EXE | Size | SHA-256 | Notes / proposed id |
+|---|---|---|---|---|---|---|---|
+| `digital-v1.40b` | en-US | 1.40b | installer EXE (Inno Setup 5.6.2, unicode; size 200693032, SHA-256 f1c55e93c6292f8246b96beb8ec9849d8e7e5146ce0c1486ad926fca02f1647d), contents not inspected | (inside installer) | | | extras zips: manual PDF, 26-track soundtrack MP3, wallpaper JPG (all intact). `en-digital-v1.40b` |
+| `digital-a-installed` | en-US | 1.40b ("Ver 1.40b23" in EXE; README text is the 1.31 one) | installed folder, DOSBox 0.74-2 bundled | `Orion2.exe` | 2644842 | 7ae2ac2e5904ca330009af2827279d889906b0b9b7a8854c38eb707a56e955b5 | install of the same build as `digital-v1.40b` (matching build id); `en-installed-v1.40b` |
+| `digital-b-installed` | en-US | 1.40b (same EXE as a) | installed folder, DOSBox 0.74 bundled, + OST/wallpaper | `Orion2.exe` | 2644842 | 7ae2ac2e5904ca330009af2827279d889906b0b9b7a8854c38eb707a56e955b5 | all 373 LBX identical to a; differs only in DOSBox, configs, extras. `en-installed-v1.40b-b` |
+| `preinstalled-a` | en | disc content 1.1 (label "V1.0"), installed 1.31 + unofficial 1.50 patch (Alex and Rocco) | CD image (raw MODE1/2352 img/cue/ccd/sub) + installed game with DOSBox config | installed `ORION2.EXE` | 2612010 | 4e11be14217b4aafa1839f333bf5eba037f98b0c44e9e4752c96c464c260419f | differs from `v1.31-fr` EXE in 2 bytes; also `ORION150.EXE` 3323540 B 248eeb01b438cb17a68477dacbe1fa42d9285647efad90674b459aca76f0ad50; disc `ORION2.EXE` 2593723 B 88015c27...0f64f; disc STREAM.LBX has 3 damaged sectors. `en-installed-v1.31p150` (+ `en-cd-v1.1` image) |
+| `v1.1` | en | 1.1 | partial install (RAR) | `ORION2.EXE` | 2593723 | 88015c2757b90546017051438bda6723168d51ad446eb30dc1013c230310f64f | COUNCIL.LBX 1 byte, SR_R4_SC.LBX 0 bytes, no videos/installer/Win95 EXE (incomplete copy). EXE = the 1.1 disc EXE. `en-installed-v1.1` |
+| `v1.2` | en | 1.2 | reduced install (RAR) | `ORION2.EXE` | 2096845 | 2c37b7705d36c588ba971c59cf743c0e49bcda9c946923c5cdf8b061a0e85da9 | ~255 LBX shrunk (graphics cut), no STREAM/videos; EXE 496878 B smaller than 1.1 (tail missing, odd end). `en-installed-v1.2` |
+| `v1.30-de` | all (E default, F/G/I/S/Pl text sets), German box | 1.30 | CD content (RAR), complete, 418 LBX | `ORION2.EXE` | 2606616 | cd74a426c915effefeef2dcb42bcc81f21a9c70f7bde9439894240cd1725b928 | Win95 `ORION95.EXE` 1560576 B c24b2fd7dbf6...0b56. `de-cd-v1.30` |
+| `v1.31-fr` | all (as above), French box | 1.31 | CD content (RAR), complete, 418 LBX | `ORION2.EXE` | 2612010 | f9006a4e344ccdde1aa3e88c45e2ce95346129a840c4327cf89fd0fccae744f4 | final official build; `ORION95.EXE` 1564160 B 2a4b6b9d9a78...51c7. `fr-cd-v1.31` |
+
+Executables (all DOS EXEs): MZ with the DOS/4G Rational stub (62580 B) + "BW" kernel (94176 B) + bound **LE** at file offset
+168676 (386, 2 objects: code 0x2005 at base 0x10000, data 0x2003; 4096-byte pages; entry EIP differs per build: 1.1
+0xf6bc0, 1.2 0xf7894, 1.30 0xff660, 1.31 and 1.40b 0xfff18). Win95 `ORION95.EXE`: PE32 i386, MSVC (linker 4.20), DirectDraw;
+v1.1 disc 1521152 B (ba45a873...), 1.30 / 1.31 variants as in the table (a 1.31 build with hash 6e19afdc... is in
+`preinstalled-a` and both digital installs). **One base build:** the LBX data are identical or text-variants across all
+editions (67 of 418 LBX identical in all sets; 1.30 vs 1.31 differ in 54 text/variant files; 1.40b data = 1.31 data).
+Full per-file hashes: local report only (`local/tmp/editions-inventory/`, git-ignored).
+**Reference edition (owner decision 2026-12-13, ADR 0001):** `v1.31-fr` (last official DOS build 1.31, complete and
+intact, all text languages, English default), copied unchanged to `cd/`. Comparison builds: 1.40b23 from the digital
+copies (what most players own), the 1.1 EXE as the oldest baseline.
+
+## Editions in the world
+
+*Web research 2026-12-13: hypothesis unless a hash in the table above confirms it.*
+
+- **Builds:** DOS (`ORION2.EXE`, LE + DOS/4G) and Windows 95 (`ORION95.EXE`, PE, DirectDraw) on the same CD, Nov
+  1996; DOS and Win95 cannot play each other in multiplayer. A Mac port (MacSoft) followed ~1997. No official demo
+  found.
+- **Official patch levels:** 1.1 (first retail), 1.2 (crash fixes), 1.3 (Mar 1997; rule changes, e.g. the attacker
+  moves first in combat, the Creative pick costs 8, weapon and Damper Field tweaks), 1.31 (Apr 1997; optional ship
+  initiative, off by default; diplomacy fix). The 1.31 patch covers DOS and Win95, released in English and German.
+- **Languages:** from 1.3 on, the CD holds all text sets (English default, French, German, Italian, Spanish, Polish;
+  statically confirmed in `v1.30-de` and `v1.31-fr`); speech is probably English only. Also a Brazilian Portuguese
+  1.31 retail release (1998) and a Russian fan translation. No other language version is widespread.
+- **Current digital re-releases:** the DOS build in DOSBox with the **unofficial community patch 1.40b23** (based on
+  English 1.31), plus the official 1.31 Win95 EXE (statically confirmed for both own digital copies: same
+  `Orion2.exe` hash, string "Ver 1.40b23"). 1.40b changes behaviour against 1.31 (bug fixes, a post-warp tech age,
+  cloak changes, extra command-line switches), so it is not a vanilla reference, but it is what most players have.
+- **Community 1.50 series** (moo2mod.com, separate `ORION150.EXE`): "1.50 Standard" fixes bugs without balance
+  changes, "1.51 improved" is a balance mod; today's multiplayer standard. Useful as a list of known rule bugs.
+- **Community RE references** (read only, never copy code; mind the licences): ModdingWiki "LBX Format" page,
+  OpenOrion2 (C++, GPL-2.0, savegame viewer), OpenMOO2 (Python, GPL-2.0, stale), 2ooM (GPL-3.0, old), lbxtract
+  (Go), 1oom (MOO1 engine, structure analogy).
+- **Coverage of the own copies:** every official DOS patch level (1.1, 1.2 truncated, 1.30, 1.31), Win95 1.1 / 1.30
+  / 1.31, community 1.40b23 and 1.50, all six text languages. Missing: an intact 1.2 EXE (low value), the Mac and
+  Brazilian versions (irrelevant for a DOS-faithful remake).
+
+## Known facts
+
+- Developer Simtex, publisher MicroProse, 1996, MS-DOS. Game data is packed in `.LBX` archives (static check 2026-12-13: all 418 LBX of the complete editions have the header magic and an offset table ending at the file size; the video LBX use a different magic).
+
+## Hypotheses to verify
+
+See skill `moo2`, section "Hypotheses to verify first" (status of each, incl. what static inspection 2026-12-13 already confirmed: EXE name `ORION2.EXE`, LE + DOS/4G, separate PE Win95 build, patched versions; still open: Ghidra loader, saves, music formats).
+
+## Setup, launch chain, formats, rules, memory map, code addresses
+
+Empty until the first RE sessions. Generic method: skill `dos-game-re`.
