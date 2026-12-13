@@ -101,6 +101,19 @@ generator switches, Lua data model and install requirements: [`docs/re/community
 
 See skill `moo2`, section "Hypotheses to verify first" (status of each, incl. what static inspection 2026-12-13 already confirmed: EXE name `ORION2.EXE`, LE + DOS/4G, separate PE Win95 build, patched versions; still open: Ghidra loader, saves, music formats).
 
-## Setup, launch chain, formats, rules, memory map, code addresses
+## Setup
 
-Empty until the first RE sessions. Generic method: skill `dos-game-re`.
+Details: [`docs/re/setup.md`](../docs/re/setup.md). *Verified 2026-12-13 (headless DOSBox Staging 0.83.1):*
+
+- Reference install: `py -3 -I original\tools\install\install_moo2.py` extracts the 1.31 CD content into
+  `install/1.31/` (461 files incl. 4 generated config files), reproducible (manifest
+  `tools/install/manifest-1.31.sha256`, names + SHA-256 only).
+- CD check: the game only reads the CD path from `ORIONCD.INI`; `.\` (the install folder) boots without a CD or image.
+- Headless runner `tools/headless/headless.ps1` (WSL + Xvfb, REST API): boot to the main menu ("Version 1.31") in
+  ~29 s, byte-identical screenshots across cold boots; saves and settings go to a DOSBox overlay drive so the install
+  stays hash-stable. Configs: `tools/dosbox/` (deterministic test config, play config).
+- Open: the plain extraction shows French text (issue #18); the configs' cycle values are chosen, not measured.
+
+## Launch chain, rules, memory map, code addresses
+
+Empty until the next RE sessions. Generic method: skill `dos-game-re`.
