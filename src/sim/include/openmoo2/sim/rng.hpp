@@ -37,7 +37,9 @@ public:
         return state_;
     }
 
-    // Integer in 1..n. n == 0 gives 1 and leaves the state alone (as the original). Otherwise rejection sampling on
+    // Integer in 1..n. n == 0 gives 1 and leaves the state alone: our own safe choice, NOT the original's behaviour
+    // (the original divides by n first and faults with a divide error; routine oracle #46, docs/re/rng.md), so a
+    // parity run must never reach it. Otherwise rejection sampling on
     // the whole 32-bit state: steps again while the state is in the biased tail >= (0xFFFFFFFF / n) * n, then the
     // result is state / (0xFFFFFFFF / n) + 1. A division (high bits decide), not a modulo: the weak low bits of the
     // LCG never show.
