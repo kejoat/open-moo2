@@ -44,21 +44,23 @@ otherwise; it has no `pull_request` trigger.
 
 1. Add a third runner instance that serves this repo with a small memory share (the two a4 instances keep 14 GB each):
 
+   The minimized Ubuntu Server has no text editor, so `systemctl edit` fails ("no editor available"); write the
+   drop-in file directly instead (paste the whole block):
+
    ```bash
-   sudo systemctl edit opena4-runner@3
-   ```
-
-   In the editor, in the empty part at the top, write:
-
-   ```ini
+   sudo mkdir -p /etc/systemd/system/opena4-runner@3.service.d
+   sudo tee /etc/systemd/system/opena4-runner@3.service.d/override.conf >/dev/null <<'EOF'
    [Service]
    Environment=OPENA4_REPO=kejoat/open-moo2
    Environment=OPENA4_LABELS=self-hosted,linux,x64,openmoo2
    Environment=OPENA4_MEMORY=3g
    Environment=OPENA4_JOBS=4
+   EOF
+   sudo systemctl daemon-reload
+   systemctl cat opena4-runner@3 | tail -n 6
    ```
 
-   Save and close.
+   The last command shows the four `Environment=` lines.
 2. Start it and make it start at every boot:
 
    ```bash
