@@ -1,0 +1,39 @@
+# Install layouts of the GOG and Steam versions
+
+Input for the data import (#7, ADR 0001). *Static inspection 2026-12-13 of current installs (GOG: version string
+"1.40b", Steam: build 1251164), not verified in the running game.* Store paths and registry keys are given as the
+stores define them, not as found on any particular machine.
+
+## Same game, different wrapper
+
+- **The game files are identical:** `Orion2.exe` (1.40b23), `ORION95.EXE` (official 1.31 Win95 build), all 373
+  `.LBX` files and every other game file (415 files in total) are bit-identical between the two versions.
+- Both run the DOS game in a bundled DOSBox and differ only in that wrapper:
+
+| | GOG | Steam |
+|---|---|---|
+| Bundled DOSBox | 0.74-2 (`DOSBOX\DOSBox.exe`) | 0.74 |
+| Sound config of the game (`DIG.INI`, `MDI.INI`) | IRQ 7 | IRQ 5 |
+| DOSBox mixer `prebuffer` | 20 | 80 |
+| Saves | DOSBox overlay mount of a `cloud_saves` folder next to the game folder: saves written by the game land there, not in the game folder | in the game folder |
+| Start | DOS menu in the single-player config (game / sound setup / exit) | separate shortcuts for game, multiplayer, sound setup (`dosboxMOO2_settings.conf`), DOSBox configuration |
+| Store files | `goggame-1207661633.*`, `goggame-galaxyFileList.ini`, Inno Setup uninstaller `unins000.*` | none in the game folder |
+| Extras | separate downloads (manual, soundtrack, wallpaper) | `OST\` (26 MP3 + cover) and `wallpaper\` in the game folder: identical to the GOG extras |
+
+Both ship `Manual.PDF` in the game folder and the DOSBox configs `dosboxMOO2.conf`, `dosboxMOO2_single.conf`,
+`dosboxMOO2_client.conf`, `dosboxMOO2_server.conf` (IPX multiplayer).
+
+## How to find an install
+
+- **GOG:** registry `HKLM\SOFTWARE\WOW6432Node\GOG.com\Games\1207661633` (32-bit view) with `path` (game folder),
+  `ver` (e.g. `1.40b`), `language`, `BUILDID`; the game folder holds `goggame-1207661633.info` (JSON).
+- **Steam:** app id **410980**. Steam root from `HKCU\Software\Valve\Steam` value `SteamPath`; library folders listed in
+  `<SteamPath>\steamapps\libraryfolders.vdf`; per library `steamapps\appmanifest_410980.acf` (`installdir` =
+  `Master of Orion 2`, `buildid`); game folder `<library>\steamapps\common\Master of Orion 2`.
+
+## Consequences for the importer
+
+- Identify the version by the hashes of the data files, not by the store: both stores give the same data set (1.31
+  data); `Orion2.exe` = 1.40b23 can be reported but must not be required.
+- Look for saves in the game folder **and**, for GOG, in the `cloud_saves` folder next to it.
+- Accept either store's layout and also a plain folder (retail install, 1.50-patched install) chosen by the user.
