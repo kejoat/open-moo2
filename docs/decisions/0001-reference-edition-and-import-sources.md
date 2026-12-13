@@ -18,7 +18,7 @@ or differ only in text variants. Only the executables differ.
   the community 1.40b23 executable (what most players own today) and 1.1 (the oldest build).
 - **The import of the player's own game data must work at least with** (game assets can never be shipped):
   - the English and German retail CDs (any official version, 1.1 to 1.31), as a disc image or an installed folder;
-  - the current digital re-releases (DOS game in DOSBox: 1.31 data with the community 1.40b23 executable);
+  - the current GOG and Steam versions (DOS game in DOSBox: 1.31 data with the community 1.40b23 executable);
   - installed game folders updated with the community 1.50/1.51 patch.
   Other languages are a bonus: they come for free from the multilingual 1.3x data.
 - **Community patch changes become options:** fixes and changes of the community patches may be implemented in the
@@ -28,8 +28,8 @@ or differ only in text variants. Only the executables differ.
 
 - 1.31 is the last official build and the one the community patches start from; it is complete and contains every
   text language.
-- Most players own one of the current digital re-releases or an install upgraded with a community patch, so the
-  import has to cover them, not only original discs.
+- Most players own the GOG or Steam version or an install upgraded with a community patch, so the import has to
+  cover them, not only original discs.
 
 ## Consequences
 

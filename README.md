@@ -11,7 +11,7 @@ Goals:
 
 **This repository contains no game data.** The game is still sold. To use the tools or a future remake you need
 your own copy; its data is read from your installation at run time. The import is planned to support the English
-and German retail CDs, the current digital re-releases and installs updated with the community 1.50 patch
+and German retail CDs, the current GOG and Steam versions and installs updated with the community 1.50 patch
 ([ADR 0001](docs/decisions/0001-reference-edition-and-import-sources.md)). Documentation here describes formats and
 rules in our own words: no extracted assets, texts or code listings.
 
