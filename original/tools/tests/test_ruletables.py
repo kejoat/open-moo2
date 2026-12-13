@@ -20,7 +20,8 @@ class RuleTablesTest(unittest.TestCase):
         self.assertEqual(rt.rec_off(w, "1.31fr", 100, 2, 8), 100 + 2 * 28 + 8)
         self.assertEqual(rt.rec_off(w, "1.1", 100, 2, 8), 100 + 2 * 24 + 8 - 4)  # one pointer slot less in 1.1
         h = next(t for t in rt.TABLES if t.name == "hulls")
-        self.assertEqual(rt.rec_off(h, "1.1", 0, 1, 12), 43 + 12 + 7)  # inline name
+        self.assertEqual(rt.rec_off(h, "1.1", 0, 1, 24), 43 + 24)  # stat block unchanged
+        self.assertEqual(rt.rec_off(h, "1.1", 0, 1, 28), 43 + 28 + 7)  # after the pointer slots: inline name
 
     def test_diff_pair_reports_changed_fields_only(self):
         t = next(t for t in rt.TABLES if t.name == "buildings")
@@ -54,6 +55,35 @@ class RuleTablesTest(unittest.TestCase):
         r = rt.read(t, "1.31fr", bytes(rec) * 40, 0)[0]
         self.assertEqual((r["id"], r["tech"], r["space0"], r["cost5"], r["effect_kind"], r["effect_value"]),
                          (3, 23, -12, 2500, 4, 50))
+
+    def test_read_hull_layout_issue_41(self):
+        # one hull record: cost +0, space +2, hit points +6/+8, class defence modifier +24
+        t = next(t for t in rt.TABLES if t.name == "hulls")
+        self.assertEqual((t.base, t.stride, t.count), (0x801e, 36, 9))
+        rec = bytearray(36)
+        struct.pack_into("<hh", rec, 0, 20, 25)
+        struct.pack_into("<hh", rec, 6, 4, 4)
+        struct.pack_into("<h", rec, 24, 50)
+        r = rt.read(t, "1.31fr", bytes(rec) * 9, 0)[0]
+        self.assertEqual((r["cost"], r["space"], r["hits_a"], r["hits_b"], r["defence"]), (20, 25, 4, 4, 50))
+
+    def test_component_columns_are_named_by_meaning(self):
+        by = {t.name: {f[0] for f in t.fields} for t in rt.TABLES}
+        self.assertIn("cost3", by["shields"])
+        self.assertIn("space3", by["shields"])
+        self.assertIn("cost5", by["computers"])
+        self.assertIn("attack_pct", by["computers"])
+        self.assertIn("speed_full5", by["engines"])
+        self.assertIn("parsecs", by["engines"])
+        self.assertIn("hits_pct", by["armor"])
+        self.assertIn("cost", by["ground_units"])
+
+    def test_event_and_ai_tables_are_catalogued(self):
+        by = {c.name: c for c in rt.CONSTS}
+        self.assertEqual(by["event_good_array"].count, 29)
+        self.assertEqual(by["ai_race_roll"].count, 140)
+        self.assertEqual(rt.read_const(by["event_good_array"], bytes([1, 1, 0, 0, 0, 1, 1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 1] + [0] * 9 + [1]),
+                                       0)[28], 1)
 
     def test_find_const_requires_a_unique_pattern(self):
         c = rt.Const("x", "code", bytes([1, 2, 3]), 1, 2, "<B", "")

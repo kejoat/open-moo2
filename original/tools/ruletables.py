@@ -70,9 +70,14 @@ TABLES = [
           [("id", 8, "<H"), ("tech_idx", 10, "<H"), ("kind", 12, "<B"), ("sub", 13, "<B"), ("space", 14, "<H"),
            ("cost", 16, "<H"), ("f18", 18, "<H"), ("dmg_min", 20, "<H"), ("dmg_max", 22, "<H"), ("b24", 24, "<B"),
            ("b25", 25, "<B"), ("flags", 26, "<B"), ("b27", 27, "<B")], (8, 20), {"1.1": (8, -4, 24)}),
-    Table("hulls", 0x8036, 36, 9,
-          [("defence", 0, "<h"), ("f2", 2, "<H")] + [("r%d" % k, 12 + 2 * k, "<h") for k in range(12)],
-          (12, 24), {"1.1": (12, 7, 43)}),
+    # hull record i starts at 0x801e + 36 i (issue #41; before that the table was based 24 bytes later and its
+    # stat block read as the next hull): +0 cost, +2 total space, +6/+8 hit points (equal copies), +24 class defence
+    # modifier, +28..+35 two pointer slots (1.1: 15 byte name inline instead)
+    Table("hulls", 0x801e, 36, 9,
+          [("cost", 0, "<h"), ("space", 2, "<H"), ("w4", 4, "<h"), ("hits_a", 6, "<h"), ("hits_b", 8, "<h")]
+          + [("w%d" % (10 + 2 * k), 10 + 2 * k, "<h") for k in range(7)]
+          + [("defence", 24, "<h"), ("w26", 26, "<H")],
+          (0, 24), {"1.1": (28, 7, 43)}),
     Table("ai_ship_design", 0x92b0, 24, 48, [("c%d" % k, 2 * k, "<h") for k in range(12)], (0, 96)),
     # ship components (issue #27); record order of each table = name order in TECHNAME.LBX (record 0 = "none")
     Table("ship_specials", 0x6ee0, 47, 40,
@@ -80,20 +85,20 @@ TABLES = [
           + [("cost%d" % k, 20 + 2 * k, "<h") for k in range(6)] + [("group%d" % k, 32 + 2 * k, "<H") for k in range(5)]
           + [("effect_kind", 44, "<B"), ("effect_value", 45, "<B")], (4, 43)),
     Table("armor", 0x7638, 15, 7,
-          [("id", 4, "<H"), ("tech", 6, "<H"), ("tier", 8, "<B"), ("rating", 9, "<B"), ("f10", 10, "<h"),
-           ("f12", 12, "<h"), ("f14", 14, "<B")], (4, 11)),
+          [("id", 4, "<H"), ("tech", 6, "<H"), ("tier", 8, "<B"), ("rating", 9, "<B"), ("hits_pct", 10, "<h"),
+           ("cost_pct", 12, "<h"), ("f14", 14, "<B")], (4, 11)),
     Table("shields", 0x76a1, 59, 6,
-          [("id", 4, "<H"), ("tech", 6, "<H")] + [("a%d" % k, 8 + 2 * k, "<h") for k in range(6)]
-          + [("b%d" % k, 20 + 2 * k, "<h") for k in range(6)] + [("level", 32, "<H"), ("f58", 58, "<B")], (4, 55)),
+          [("id", 4, "<H"), ("tech", 6, "<H")] + [("space%d" % k, 8 + 2 * k, "<h") for k in range(6)]
+          + [("cost%d" % k, 20 + 2 * k, "<h") for k in range(6)] + [("level", 32, "<H"), ("f58", 58, "<B")], (4, 55)),
     Table("weapon_mods", 0x7d13, 15, 15,
           [("id", 0, "<B"), ("group", 1, "<B"), ("pct_a", 2, "<h"), ("pct_b", 4, "<h"), ("f6", 6, "<B")], (0, 15)),
     Table("computers", 0x7dec, 22, 6,
-          [("id", 4, "<H"), ("tech", 6, "<H")] + [("c%d" % k, 8 + 2 * k, "<h") for k in range(6)] + [("bonus", 20, "<H")],
+          [("id", 4, "<H"), ("tech", 6, "<H")] + [("cost%d" % k, 8 + 2 * k, "<h") for k in range(6)] + [("attack_pct", 20, "<H")],
           (4, 18)),
     Table("engines", 0x7e70, 46, 7,
-          [("id", 4, "<H"), ("tech", 6, "<H")] + [("a%d" % k, 32 + k, "<B") for k in range(6)]
-          + [("b%d" % k, 38 + k, "<B") for k in range(6)] + [("speed", 44, "<B")], (4, 42)),
-    Table("ground_units", 0x7fb2, 12, 4, [("id", 4, "<H"), ("f6", 6, "<H"), ("f8", 8, "<H"), ("f10", 10, "<H")], (4, 8)),
+          [("id", 4, "<H"), ("tech", 6, "<H")] + [("speed_full%d" % k, 32 + k, "<B") for k in range(6)]
+          + [("speed_empty%d" % k, 38 + k, "<B") for k in range(6)] + [("parsecs", 44, "<B")], (4, 42)),
+    Table("ground_units", 0x7fb2, 12, 4, [("id", 4, "<H"), ("cost", 6, "<H"), ("f8", 8, "<H"), ("f10", 10, "<H")], (4, 8)),
     Table("fuel_cells", 0x7fe2, 10, 6, [("id", 4, "<H"), ("tech", 6, "<H"), ("range", 8, "<H")], (4, 6)),
 ]
 
@@ -119,13 +124,17 @@ CONSTS = [
     Const("subterranean_pop", "code", bytes([2, 4, 6, 8, 10, 0, 0, 1, 2, 3, 25]), 0, 5, "<B",
           "hypothesis: extra max population by planet size with the Subterranean pick (equals the community number)"),
     Const("setting_table", "code", bytes([0, 10, 20, 40, 5, 8, 10, 15, 20, 2, 4, 6, 8, 10]), 1, 15, "<b",
-          "15 s8 values; the first five are indexed by a global setting byte (data 0x21cb0, probably difficulty); 1.1: -5 first"),
+          "15 s8 values; the first five are indexed by the difficulty setting 0..4 (global byte at data 0x21cb0 = Tutor..Impossible), added once per job group of every AI colony in the production routine 0xde280; 1.1: -5 first"),
     Const("climate_table_old", "code", bytes([10, 10, 10, 20, 40, 80, 80, 90, 100, 100]), 0, 10, "<B",
           "10 values by planet type, present in the code of 1.1 and 1.30 only (removed in 1.31: 'not located' there is expected)"),
     Const("planet_size_arrays", "data", bytes([1, 3, 7, 9, 10, 2, 4, 5, 7, 10, 2, 4, 6, 9, 12, 5, 10, 15, 20, 25]), 0, 20, "<B",
           "four u8 x5 arrays indexed by planet size tiny..huge; the last (+15..+19) is the max population base"),
     Const("climate_food", "data", bytes([0, 0, 0, 1, 1, 2, 2, 1, 2, 3, 0x40]), 0, 10, "<B",
           "food per farmer by planet type 0..9 (static; the ratios equal the community half-food values)"),
+    Const("event_good_array", "data", bytes([1, 1, 0, 0, 0, 1, 1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1]), 0, 29, "<B",
+          "per random-event type 0..28: 1 = good event (the only kind that occurs at the Tutor setting); live check = file"),
+    Const("ai_race_roll", "data", bytes([3, 4, 4, 4, 4, 4, 4, 4, 5, 5, 1, 2, 2, 2, 2, 2, 2, 2, 3, 3, 1, 1, 0, 2, 2, 2, 2, 2, 2, 2]), 0, 140, "<B",
+          "14 rows x 10 by race index (13 stock races + custom): the AI player byte +0x27 is the entry picked by a roll of 0..9 minus the difficulty"),
     Const("galaxy_gen_weights", "data", bytes([64, 5, 3, 2, 3, 2, 9, 4, 3, 0, 5, 0]), 0, 12, "<B",
           "12 weights of the galaxy generator (equal to the community list of generator weights)"),
 ]
@@ -170,9 +179,6 @@ def read(t: Table, build: str, data: bytes, base: int):
         r = {}
         for fname, off, code in t.fields:
             o = rec_off(t, build, base, i, off)
-            if t.name == "hulls" and fname.startswith("r") and i >= 8:  # the last hull record has no stat block
-                r[fname] = None
-                continue
             r[fname] = struct.unpack_from(code, data, o)[0] if o + struct.calcsize(code) <= len(data) else None
         out.append(r)
     return out
