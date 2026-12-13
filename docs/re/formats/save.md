@@ -199,10 +199,12 @@ production queue takes a free slot at once, and a colony ship that founded a col
 | +0x61 | u16 | 35000 on all starting ships: probably the build date (stardate x 10) | hypothesis |
 | +0x1C | u16 | colony ship only: 0 -> 0xFFFF when it was sent (target planet, none) | hypothesis |
 
-Bytes 0x31B4C..end hold more tables. Seen so far: **a per-empire block of 0x38 bytes from 0x31B50 holding the
-galaxy-map view** (the human's changed from 480 / 640 to 273 / 347 after the map was scrolled, hypothesis: view x, y)
-and some bytes that change with selections; per-turn event records near 0x32120 (one with planet number 0x58 and a
-food-shortage amount of 2, then 4: `58 04 02` / `58 04 04`, hypothesis: turn message "food shortage").
+Bytes 0x31B4C..end hold more tables (layout of their start: "Galaxy block after the ship table" below). Seen so
+far: values from 0x31B50 that changed from 480 / 640 to 273 / 347 while the map was used lie in the five 0x1C-byte
+records at 0x31B4C, which hold states of the map's popup boxes (the system and fleet box places are read from them;
+hypothesis), **not** the map view (that is at 0x32892, corrected 2026-12-13, #61); some bytes change with
+selections; per-turn event records near 0x32120 (one with planet number 0x58 and a food-shortage amount of 2, then
+4: `58 04 02` / `58 04 04`, hypothesis: turn message "food shortage").
 
 **Hypotheses checked**
 
@@ -325,6 +327,33 @@ The u16 at +0xE6A is the stardate x 10 of the last leader hire (0x88C8 = 35016, 
 - Diplomatic relations: **not reached** (all other empires stayed without contact for 22 turns in this galaxy; the race
   relations screen has per-race spy-mission settings and buttons for an audience, a report and declaring war, all
   unavailable without contact). Open: a new game with two players or a small galaxy for early contact.
+## Galaxy block after the ship table (#61, 2026-12-13)
+
+Read statically from the original's load routine (it reads the file field by field, so the order of its reads is the
+file layout) and checked against real saves: the values below were confirmed with live memory reads after loading
+(scale 15, zoom cap 1, extent 759 x 600, one nebula) and by drawing the galaxy map from them (pixel-exact, see
+[`../galaxy-map.md`](../galaxy-map.md)). Names are ours. The colony, planet, star, player and ship tables are read
+in the order of the table at the top; the "unknown" region after the stars is read as **67 records of 0x3B bytes**
+(67 x 59 = 3953 bytes; hypothesis: the leaders). After the ship table (file offsets):
+
+| Offset | Size | Name | Status |
+|---|---|---|---|
+| 0x31B4C | 5 x 0x1C | states of the map's popup boxes (the system and fleet box places are read from them; hypothesis) | static |
+| 0x31BD8 | 5 x u16 | unknown (read together with the box records) | static |
+| 0x31BE2 | u16 | `current_player` (the player whose turn it is) | static, 0 in the human games seen |
+| 0x31BE4 | u16 | `whole_galaxy_scale`: map scale that shows the whole galaxy (10, 15, 20, 30) | verified (15 for 36 stars) |
+| 0x31BE6 | s16 | `zoom_cap`: galaxy size step 0..3, upper limit of the sprite step | verified (1) |
+| 0x31BE8 | u8 | picture choice of a map panel (`BUFFER0.LBX` entry value + 3; hypothesis) | static |
+| 0x31BE9 / 0x31BEB | u16 | `galaxy_width` / `galaxy_height` in galaxy units (506/759/1012/1518 x 400/600/800/1200) | verified (759 x 600) |
+| 0x31BED | u16 | unknown | |
+| 0x31BEF | 4 x 5 | nebulae: u16 x, u16 y (top-left corner in galaxy units), u8 picture kind 0..11 | verified (one nebula) |
+| 0x31C03 | u8 | `nebula_count` 0..4 | verified |
+| 0x31C04 .. 0x32891 | | further tables (event state, the Antaran state at 0x32850 = 0x42 bytes, ...); not named here | static |
+| 0x32892 | u16 + s16 + s16 | the map view at saving: scale, view x, view y. **Not used on load** (the original then shows the whole galaxy; verified) | verified |
+| 0x32898 | 1000 | reserved: read and discarded by the loader, up to the file end 0x32C80 = 208,000 | static (matches every save's size) |
+
+The C++ reader is `save::read_galaxy_block` (`src/save/src/game_state.cpp`); `save::to_game_state` builds the
+simulation records (stars, nebulae, extent) from it.
 
 ## Open from the verification plan
 

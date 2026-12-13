@@ -1,0 +1,78 @@
+# Game screens: structure and the pattern for M3+ screens
+
+Status 2026-12-13 (issue #61, the first game screen: the read-only galaxy map). Every later screen (colony, planets,
+fleets, ship design, popups) follows this pattern. Decisions behind it: [ADR 0004](../decisions/0004-engine-and-presentation.md)
+(no engine, own 640x480 canvas, Classic/Modern), [ADR 0005](../decisions/0005-architecture-and-determinism.md) (layers,
+simulation driven by commands, player views), [ADR 0012](../decisions/0012-testing-and-parity.md) (pixel audit).
+
+## Layers involved
+
+```
+app      main loop: platform events -> ui::InputEvent, screen clock, screen stack, 640x480 screen -> canvas -> window
+  |        session: data folder (content::DataFiles) + picture cache (ui::Assets) + the loaded save
+ui       Screen, Transition, ScreenStack, Surface (640x480 + screen palette + clip), Assets, the screens themselves
+  |        reads: sim player views (never the raw state), presentation state of its own (map viewport, scroll offsets)
+render   Framebuffer8 (indexed canvas), Sprite + draw_sprite (the original's draw and clip rules), scaling rules
+platform SDL3 only: window, events (window pixels), presentation of the canvas
+sim      state records and player views (ui reads views; later ui sends commands)
+save     original save -> sim records (+ presentation fields such as the galaxy-map scale)
+content  DataFiles: the imported *.LBX files, read-only
+formats  picture/palette/font/LBX decoders, RLE runs, PNG
+```
+
+`ui` sits one layer above `render` (it draws into render's canvas) and beside `platform` (neither uses the other);
+`app` joins them. The layer table is in `cmake/OpenMOO2Options.cmake` and `scripts/ci/check_layers.py`.
+
+## The parts
+
+| Part | What it is | Rules |
+|---|---|---|
+| `ui::Surface` | The original's screen: 640x480 indices, the 256-colour screen palette (6-bit, as the VGA DAC), the clip rectangle | Screens draw only here and only at the original's coordinates. Palette: a screen sets its base palette (a `FONTS.LBX` palette) and applies the palette parts of the pictures it draws, in the original's order. Clip: inclusive, limited to the screen like the original's clip setter; `clear_clip()` = clipping off |
+| `render::Sprite`, `draw_sprite` | One stored frame of a picture entry, drawn with the original's blitter rules | Never a plain masked copy: inside the clip all stored RLE bytes are written (0 included); partly clipped, 0 is transparent and the right edge is cut per run ([`../re/formats/lbx-images.md`](../re/formats/lbx-images.md) "Drawing and clipping") |
+| `ui::Screen` | One screen or popup | `name()`, `opaque()` (false for popups), `handle(InputEvent) -> Transition`, `tick()`, `draw(Surface&)`. Drawing never fails: a screen's factory loads every picture first and returns `Expected` |
+| `ui::Transition` | What the stack does after `handle` | `stay`, `push(screen)`, `pop`, `replace(screen)`, `quit`; applied after the handler returned (a screen never dies inside its own call) |
+| `ui::ScreenStack` | The open screens, bottom to top | Input and ticks go to the top screen only. Drawing starts at the highest opaque screen and goes up (so a popup is drawn over the screen below it). An empty stack or a `quit` ends the program |
+| `ui::InputEvent` | Key (named keys, letters/digits, F1-F12, modifiers) or mouse (move, down, up; button) | Mouse positions are **screen pixels** (0..639, 0..479; outside on the Modern bars). Screens never see SDL keycodes or window pixels |
+| `ui::Assets` | Decoded pictures (`Sprite`), picture headers and font palettes, cached | Errors name the archive, the entry and the problem |
+| app main loop | Owns the platform window, the stack, the surface and the session | Global keys (F11 fullscreen) are handled before routing; window pixel -> canvas pixel (`render::window_to_logical`) -> screen pixel (minus the centring offset). The screen clock ticks 60 times per second of real time (headless runs: one tick per frame, so snapshots are reproducible) |
+
+## Presentation
+
+The stack always draws one 640x480 screen. The app puts it into the presentation canvas:
+
+- **Classic** (`--classic`): the canvas is the 640x480 screen; the window shows it at the largest whole-number factor.
+  This is the reference for pixel comparisons with the original.
+- **Modern** (default): the canvas follows the window (whole-number zoom, ADR 0004); presentation level 1 = the
+  640x480 screen centred, bars index 0. Level 2 (the galaxy map using the extra width) needs the map to draw a wider
+  window and is a later step.
+
+`--snap PATH` writes the 640x480 screen (not the canvas) as PNG when the program ends, in both modes.
+
+## Simulation and presentation
+
+- A screen gets a **player view** (`sim::GalaxyView` for the map) and its own **presentation state** (for the map:
+  `ui::MapViewport` = scale and view corner, the starfield parallax offsets). Presentation state is never part of
+  the simulation; fields of it that the original keeps in the save (the galaxy-map scale steps) come from the save
+  layer through the app.
+- Screens do not change the simulation. Player actions will become simulation commands (ADR 0005); the read-only
+  galaxy map has none yet.
+- Visual effects that need randomness (star twinkling, later) use their own generator, never the simulation's: the
+  original's twinkling does not draw from the game generator either (static, [`../re/galaxy-map.md`](../re/galaxy-map.md)).
+
+## How to add a screen (checklist)
+
+1. RE first: which pictures (archive, entry, frame), palette, positions, draw order and clip the original uses; write
+   it down in `docs/re/` (own words, own names). Verify with a DOSBox capture.
+2. A player view in `sim` for what the screen shows (or extend one), filled from the state.
+3. A `ui` screen class plus a loader (`load_<screen>_art(Assets&, view) -> Expected`) and a free draw function
+   (`draw_<screen>(Surface&, art, view, state)`) so tests and the capture comparison can call it without a window.
+4. Unit tests with synthetic pictures (`tests/ui/galaxy_fixture.hpp` is the model) and, data-gated, a comparison with
+   captures of the original (`tests/ui/galaxy_map_data_test.cpp` is the model; cases in a local file).
+5. The screen opens through a `Transition` from another screen (or from the app for the first screen).
+
+## Open points
+
+- Text drawing with the original's fonts on the Surface (star names, panel readouts) and buttons; the mouse pointer
+  of the original (cursor pictures of the palette entry) instead of the system pointer in Classic.
+- Animations need the original's timing (main-screen frame rate): black holes, star twinkling, palette cycling.
+- Modern presentation level 2 for the galaxy map.

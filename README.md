@@ -49,8 +49,10 @@ C++20 with CMake presets and vcpkg; one command per platform (details, prerequis
 ./build.sh             # Linux / WSL (GCC): configure, build, test
 ```
 
-`openmoo2 --classic` shows the 640x480 test canvas exactly, `openmoo2` in Modern mode scales it to the window;
-`openmoo2-tool --help` lists the fan and modding tool ([`docs/tools/README.md`](docs/tools/README.md)). No game data is needed yet.
+`openmoo2 --load SAVE1.GAM` shows the galaxy map of your own 1.31 save, read-only (the first game screen; it needs the
+data imported from your own copy with `openmoo2-tool import run`, or `--data <folder>`); `--classic` shows it at
+exactly 640x480, the default Modern mode scales it to the window. Without `--load` the program shows a test picture.
+`openmoo2-tool --help` lists the fan and modding tool ([`docs/tools/README.md`](docs/tools/README.md)).
 
 Open work is tracked in [GitHub issues](https://github.com/kejoat/open-moo2/issues).
 

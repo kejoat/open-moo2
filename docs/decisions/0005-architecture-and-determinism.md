@@ -26,6 +26,9 @@ seeded from the clock at a new game.
 - **Layers** (names as in a4): `core` < `formats` < `sim` < `content`, `save`, `mods`, `scripting` < `render`, `ui`,
   `audio` < `app`, `cli`, `viewer`; `platform` alone talks to SDL3; a later `net` next to `app`. Lower layers never
   link higher ones (checked in CI).
+  Implementation note (#61, 2026-12-13): `ui` draws into `render`'s canvas, so in the checked layer table it sits one
+  step above `render`, beside `platform` (as `ui` uses `render` in a4); see
+  [`../design/ui-screens.md`](../design/ui-screens.md).
 - **Simulation (`sim`):** no I/O, no clock, no threads, no floats (unless the original uses them, then exact),
   integer types matching the original with explicit wrap helpers, no iteration over unordered containers in rules.
   State = plain records with the original's fields and capacities. Turn processing in the original's order.

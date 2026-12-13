@@ -151,6 +151,18 @@ extracts to 352 `.LBX` files (English only: no `H?STRNGS.LBX`, no `INSTALL.LBX`)
   (59 bytes: name, title, kind, experience, skills, assignment, employer). Ship items in a production queue are
   -100 minus the ship table slot. The research target's first byte is the tech id. Turn number u16 at 0x31C06.
   Diplomatic relations were not reached (no contact in 22 turns).
+- **Galaxy block of the save and the galaxy map** (#61, specs [`save.md`](../docs/re/formats/save.md) "Galaxy block",
+  [`galaxy-map.md`](../docs/re/galaxy-map.md)). *Verified 2026-12-13* by redrawing the map from the save pixel for
+  pixel against DOSBox captures: after the ship table come the whole-galaxy map scale (u16 0x31BE4: 10/15/20/30 for
+  20/36/54/72 stars), the zoom cap (0x31BE6), the galaxy extent (0x31BE9/0x31BEB: 759 x 600 for 36 stars), four
+  nebula records of 5 bytes (0x31BEF: x, y = top-left corner, picture kind 0..11) and the nebula count (0x31C03);
+  the map view at saving (0x32892) is ignored on load: **a loaded game always shows the whole galaxy**. Map window
+  (22,22)-(527,421); screen = (galaxy - view) x 10 / scale + 21. Layers: starfield `STARBG` 0-2 (tiled, parallax
+  offsets 0 after a load), frame `BUFFER0` 0 (palette part 0..191 over font palette 0), nebulae `STARBG` 6 + 4 kind +
+  step, black holes `BUFFER0` 184 + step, stars `BUFFER0` 148 + 6 class + size + step centred at (w - 1) / 2; step =
+  sprite size from the scale, capped by the zoom cap. Partly clipped pictures follow special blitter rules (0
+  transparent, a run starting on the right limit is dropped; `lbx-images.md` "Drawing and clipping"). Star twinkling
+  uses a random source of its own, not the game's generator (static).
 - **Determinism** (*verified 2026-12-13*): the same save + the same RNG state gives byte-identical saves after 1 and
   after 6 turns in two fresh DOSBox processes: a turn is a pure function of (save, RNG state). UI click positions for
   load/save/turn are in `tools/turncmp/turncmp.py`.

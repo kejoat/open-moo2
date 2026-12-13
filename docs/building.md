@@ -69,8 +69,9 @@ Warnings are errors (`OPENMOO2_WARNINGS_AS_ERRORS=OFF` to relax locally). Format
 [ADR 0005](decisions/0005-architecture-and-determinism.md); the namespace is `openmoo2::<layer>`, headers are
 `openmoo2/<layer>/...`:
 
-`core` (0) < `formats` (1) < `sim` (2) < `content`, `save`, `mods`, `scripting` (3) < `render`, `ui`, `audio` (4) <
-`platform` (5) < `app`, `cli`, `viewer` (6). Layers without code yet are INTERFACE libraries. The asset viewer is its own program, `openmoo2-viewer` ([`tools/viewer.md`](tools/viewer.md)).
+`core` (0) < `formats` (1) < `sim` (2) < `content`, `save`, `mods`, `scripting` (3) < `render`, `audio` (4) <
+`ui`, `platform` (5) < `app`, `cli`, `viewer` (6). `ui` draws into render's canvas, so it sits above `render`, beside
+`platform` (#61; the screen structure: [`design/ui-screens.md`](design/ui-screens.md)). Layers without code yet are INTERFACE libraries. The asset viewer is its own program, `openmoo2-viewer` ([`tools/viewer.md`](tools/viewer.md)).
 
 A layer may link and include only layers with a lower number, and only `platform` uses SDL3. Two checks enforce it:
 `openmoo2_add_module()` in `cmake/OpenMOO2Options.cmake` stops the configure step on a linking violation, and
@@ -79,10 +80,12 @@ rule. A new layer goes into both tables.
 
 ## Programs
 
-- `openmoo2`: the game program. For now it shows a 640x480 8-bit indexed test canvas. `--classic` = exactly 640x480
-  at a whole-number factor (ADR 0004); default Modern = the canvas follows the window at a whole-number zoom, the
-  640x480 picture centred with filled bars. `--headless` (dummy video and audio drivers, software renderer) with
-  `--frames N` for tests; `--help` lists the rest.
+- `openmoo2`: the game program. `--load SAVEn.GAM` shows the galaxy map of a 1.31 save read-only (milestone M3,
+  #61; pictures from the imported data, `--data DIR` or the importer's default folder; Escape quits); without
+  `--load` it shows the 640x480 test picture. `--classic` = exactly 640x480 at a whole-number factor (ADR 0004);
+  default Modern = the canvas follows the window at a whole-number zoom, the 640x480 screen centred with filled bars.
+  `--headless` (dummy video and audio drivers, software renderer) with `--frames N` for tests; `--snap PATH` writes
+  the 640x480 screen as PNG at the end (game data: never commit it); `--help` lists the rest.
 - `openmoo2-tool`: the fan and modding tool (`<area> <action>`, `--json`, `--help` with examples on every command,
   documented exit codes, no prompts): see [`tools/README.md`](tools/README.md).
 
@@ -94,7 +97,9 @@ visible window: `SDL_VIDEO_DRIVER=offscreen`, `SDL_AUDIO_DRIVER=dummy` are set p
 
 Data-gated tests skip without the player's data: `MOO2_LBX_DIR` (LBX round trip), `MOO2_SAVE_DIR` (save round trip; set it before configuring to also register the
 parity test against `savecmp.py`, see [`tools/save.md`](tools/save.md)) and `OPENMOO2_RNG_RECORDING` (RNG
-parity: a recording made with `original/tools/rng_record.py`, see [`re/rng.md`](re/rng.md)). Never on CI runners.
+parity: a recording made with `original/tools/rng_record.py`, see [`re/rng.md`](re/rng.md)) and
+`OPENMOO2_GALAXY_CASES` with `MOO2_LBX_DIR` (the galaxy map against DOSBox captures, a local case file, see
+[`re/galaxy-map.md`](re/galaxy-map.md) and `tests/ui/galaxy_map_data_test.cpp`). Never on CI runners.
 
 ## Logging and crash reports
 

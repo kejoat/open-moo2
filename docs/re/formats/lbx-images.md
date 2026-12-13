@@ -113,6 +113,32 @@ to the colour closest to (r, g, b). Blend colour 0 is forced to 50 % black at ru
 closest-colour search uses a sorted palette list (exact metric not yet read). The reference decoder writes blend
 pixels as the blend colour with alpha = `p`.
 
+## Drawing and clipping (verified 2026-12-13, #61)
+
+The picture draw routine (`picture_draw`) clips against a rectangle with **inclusive** corners (x1, y1, x2, y2;
+`clip_rect_set` limits it to the screen: negative corners become 0, corners at or past 640 / 480 become 639 / 479)
+when clipping is switched on (`clipping_enable` / `clipping_disable`). Per picture:
+
+- **completely outside** the rectangle (x > x2, y > y2, x + w - 1 < x1 or y + h - 1 < y1): nothing is drawn;
+- **completely inside**, or clipping off: the fast blitter; RLE runs are copied with every stored byte, **0 included**
+  (raw frames always skip 0);
+- **partly inside**, raw frame: a plain copy of the intersection, 0 skipped;
+- **partly inside**, RLE frame (`picture_blit_rle_clipped`), run by run:
+  - left = max(x, x1), top = max(y, y1); right = x2 if x2 < x + w, else 639; bottom = y2 if y2 < y + h, else 479;
+    the last processed row is min(y + h, bottom);
+  - a run is dropped when its row is above `top`, or when the column **before its skip** is at or right of `right`
+    (the column is then not advanced, so the rest of that row is dropped too);
+  - a run that starts left of `left` loses its first left - x bytes;
+  - a run that reaches past `right` keeps right - x + 1 bytes, but only when right - x > 0: a run that **starts
+    exactly on `right`** draws nothing, although that column is inside the rectangle;
+  - bytes of value **0 are not written** (`run_copy_nonzero`), unlike the unclipped path.
+
+The galaxy map shows both effects: starfield runs that start on column 527 (the map window's right edge) stay black,
+and stars and nebulae cut by the window border match only with these rules (`docs/re/galaxy-map.md`). The C++ port is
+`render::draw_sprite` (`src/render/sprite.cpp`), which keeps the runs of a frame (`formats::for_each_rle_run`)
+because a decoded pixel mask cannot tell where a run starts. Translucent pictures have their own blitters (not read
+yet).
+
 ## Survey (tool, 2026-12-13)
 
 `py -3 -I original/tools/lbxgfx.py survey <dir>` decodes every frame of every picture entry (and the palette and font
@@ -143,6 +169,7 @@ found by searching for the exact match; helper scripts stay in `local/`.
 | Main menu | font palette 5, `MAINMENU` 1 (palette part 0+256), `MAINMENU` 0 frame 49 (50 delta frames), two greyed buttons `MAINMENU` 5 @415,172 and 8 @415,195, text "Version 1.31" font 1 @492,433, mouse cursor 0 of palette 5 @320,240 | **307,200 / 307,200 pixels equal** |
 | Race selection (Elerians highlighted) | font palette 9, `RACEOPT` 0, race picture `RACESEL` 18 @54,63 (palette part 128+128), its frame `RACESEL` 0 @48,58 drawn after it, title `RACESEL` 33 @366,52, 14 buttons `RACESEL` 1-14 @(351 or 477, 90+48 row) (Elerians frame 1), two text lines font 2 with a one-pixel shadow, cursor 0 @476,397 | **307,200 / 307,200 pixels equal** |
 | Galaxy map, first turn | font palette 0, `BUFFER0` 0 (frame and panels, palette part 0+192), starfield `STARBG` 0, two nebulae `STARBG` 47 @27,63 and @295,51 (drawn after the starfield), star `BUFFER0` 161 frame 0 @317,81 | all static layers equal except where the animated stars, the texts and the markers lie on top; the checked star 296 / 296 |
+| Galaxy map of a loaded save (#61) | composed from the save by the remake: font palette 0, starfield `STARBG` 0-2 (tiled, clipped to the map window), frame `BUFFER0` 0, nebula, stars `BUFFER0` 148.. centred, original clip rules | every pixel equal except the texts, a fleet marker and the pointer (304,917 / 307,200); zoomed-in capture: the whole map window equal ([`../galaxy-map.md`](../galaxy-map.md)) |
 
 The C++ viewer (`openmoo2-viewer --compose`, [`../../tools/viewer.md`](../../tools/viewer.md), issue #55) reproduces the main menu (307,200 / 307,200) and the race selection (all pixels outside the two description text lines) from the layer files in [`../../tools/viewer-compositions/`](../../tools/viewer-compositions/), with the C++ decoders of #49.
 
