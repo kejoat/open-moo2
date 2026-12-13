@@ -1,7 +1,8 @@
 # 0008: Multiplayer: hotseat in 1.0, host-authoritative network play later
 
 - Date: 2026-12-13
-- Status: proposed (issue #12; research: [`../design/remake-planning.md`](../design/remake-planning.md) section 5)
+- Status: partly accepted (owner, 2026-12-13): hotseat for 1.0 accepted; the network part is **deferred** to its own planning session (issue #23)
+- Research: [`../design/remake-planning.md`](../design/remake-planning.md) section 5
 
 ## Context
 
@@ -22,7 +23,12 @@ runs even single-player games through its server), or asynchronous turn exchange
 5. Compatibility with the original's network protocol: rejected (ties the remake to the original's protocol and
    bugs; the community can keep DOSBox for that).
 
-## Proposed decision
+## Decision
+
+- **Owner, 2026-12-13: hotseat stays as proposed for 1.0. Network multiplayer gets its own planning session later
+  (issue #23); everything about network play below is a non-binding draft for that session.**
+
+## Draft (hotseat accepted, network deferred)
 
 - **1.0: hotseat** (option 1), with the architecture network-ready: commands, player views, serializable state.
 - **After 1.0: host-authoritative LAN and Internet play** (option 3), direct connect first, relay or lobby later;
@@ -45,5 +51,5 @@ runs even single-player games through its server), or asynchronous turn exchange
 
 ## Open questions for the owner
 
-1. Hotseat only for 1.0?
-2. Host-authoritative (recommended) or lockstep for later network play?
+1. ~~Hotseat only for 1.0?~~ Yes, decided 2026-12-13.
+2. Host-authoritative or lockstep: deferred to the network planning session (issue #23).

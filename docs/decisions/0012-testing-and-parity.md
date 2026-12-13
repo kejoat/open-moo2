@@ -1,7 +1,8 @@
 # 0012: Fidelity, clean room and how parity with 1.31 is proven
 
 - Date: 2026-12-13
-- Status: proposed (issue #12; research: [`../design/remake-planning.md`](../design/remake-planning.md) section 7.3)
+- Status: accepted (owner, 2026-12-13)
+- Research: [`../design/remake-planning.md`](../design/remake-planning.md) section 7.3
 
 ## Context
 
@@ -15,7 +16,7 @@ Unicorn routine oracle, lock-step runs, save comparisons, pixel audit; a4 ADR 00
 2. Behavioural testing only (play both and compare outcomes statistically): cheaper, but cannot find small rule
    differences.
 
-## Proposed decision
+## Decision
 
 - **Fidelity:** in Classic (no options, no mods) the simulation is bit-exact with 1.31 and the screens are pixel-exact
   by palette index at 640x480 for the same inputs. Deviations exist only behind options or are listed in a
@@ -31,8 +32,9 @@ Unicorn routine oracle, lock-step runs, save comparisons, pixel audit; a4 ADR 00
 - **Clean room (as a4 ADR 0009):** decompiler output, listings, memory dumps, test vectors and captures stay in
   git-ignored `local/`; public are addresses, own names (`docs/re/labels.csv`), layouts, formulas in own words, short
   hex excerpts and hashes. Work order: RE → spec in own words → code from the spec → comparison test.
-- **CI:** everything that needs no game data, plus a guard that rejects game files; game-data suites run locally
-  with one command.
+- **CI:** only tests that need no game data, plus a guard that rejects game files. **Tests that need the original
+  game data run on the owner's PC** (headless DOSBox in the background, or Windows Sandbox), **never on the
+  self-hosted runner VMs**, which stay dedicated to CI (owner, 2026-12-13); one command starts them locally.
 
 ## Reasons
 
@@ -46,4 +48,4 @@ Unicorn routine oracle, lock-step runs, save comparisons, pixel audit; a4 ADR 00
 
 ## Open questions for the owner
 
-1. Game-data test suites on the self-hosted runners (game data would sit on the runner VMs) or local only?
+None: decided 2026-12-13, game-data suites run on the owner's PC only.

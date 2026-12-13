@@ -1,7 +1,7 @@
 # Remake planning: research, options and recommendations (issue #12)
 
-Status: **proposal, 2026-12-13. Nothing here is decided.** The owner decides; every recommendation below is a
-suggestion with its reasons. The draft decisions are ADRs [0003](../decisions/0003-language-and-build.md) to
+Status: **proposal, 2026-12-13, partly decided (see the next section).** The owner decides; every recommendation
+below that is not listed there is a suggestion with its reasons. The draft decisions are ADRs [0003](../decisions/0003-language-and-build.md) to
 [0013](../decisions/0013-scope-and-phases.md), all with status *proposed*. Binding inputs: ADR
 [0001](../decisions/0001-reference-edition-and-import-sources.md) (reference 1.31, import sources, community changes
 only as options) and ADR [0002](../decisions/0002-license-agpl-dual.md) (AGPL-3.0-only + commercial licences).
@@ -9,6 +9,27 @@ only as options) and ADR [0002](../decisions/0002-license-agpl-dual.md) (AGPL-3.
 Facts about MOO2 below are marked *verified* (observed in the running original) or *hypothesis* (static inspection,
 community claims, our inference), as everywhere in this repository. Community claims come from
 [`../re/community-patches.md`](../re/community-patches.md) and [`../re/community-tools.md`](../re/community-tools.md).
+
+## Owner decisions 2026-12-13
+
+Settled (recorded in the ADRs named):
+
+1. **Classic = the original's latest official version (1.31) only**, never fan-patch behaviour: no fixes, tweaks or
+   mods. The Remake (Modern) mode may offer changes from the fan patches, each optional and off by default (0006).
+2. The program **starts in Modern/Remake mode**; Classic via the start parameter `--classic` and a separate
+   "Classic" start menu shortcut, as in a4 (0004).
+3. **Lua scripting and the intro/ending videos are in 1.0**; every issue and scope item goes to milestone 1.0 unless
+   the owner says otherwise (0009, 0013).
+4. **Network multiplayer:** own planning session later (issue #23, deferred); hotseat stays as proposed (0008).
+5. **Platforms as in a4:** Windows + Linux packages; macOS only built in CI, not packaged or tested (0010).
+6. **Languages:** English and German first for the remake's menus; game texts come from the player's data (0013).
+7. **Tests that need the original game data run on the owner's PC** (headless DOSBox or Windows Sandbox), never on
+   the self-hosted runner VMs; CI runs only tests without game data (0012).
+
+Still open (ADRs stay *proposed*): **ADR 0003** (C++20 vs. Rust) and whether the importer may read rule tables from
+the player's executable (ADR 0006, a possible ADR 0001 amendment). Also open: product and binary name (0013).
+The recommendations and questions below are the original proposal; where they differ from the list above, the list
+wins.
 
 ## Executive summary
 

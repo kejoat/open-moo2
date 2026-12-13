@@ -1,8 +1,8 @@
 # 0006: Rule set from the player's files, community changes as named options
 
 - Date: 2026-12-13
-- Status: proposed (issue #12; research: [`../design/remake-planning.md`](../design/remake-planning.md) section 4.4);
-  amends ADR [0001](0001-reference-edition-and-import-sources.md) if accepted
+- Status: proposed (partly decided 2026-12-13: Classic is 1.31 only, patch changes are optional and Modern-only; reading rule tables from the player's executable is still open)
+- Research: [`../design/remake-planning.md`](../design/remake-planning.md) section 4.4; amends ADR [0001](0001-reference-edition-and-import-sources.md) if accepted
 
 ## Context
 
@@ -23,18 +23,22 @@ hypothesis for all retail variants).
   (B) values shipped with the remake (conflicts with rule 1); (C) require a 1.31 executable (DOS or Win95) and refuse
   other sources.
 - Options model: (a) named switches per change with presets; (b) whole rule sets only ("1.31", "1.40", "1.50-like").
-  (a) is finer and avoids copying the community's bundles; presets give (b)'s convenience.
+  (a) is finer and avoids copying the community's bundles; presets give (b)'s convenience. (b) as the basis is not
+  chosen; bundles are only presets of (a). Classic offers no options at all.
 
 ## Proposed decision
 
 - **Rule set:** every number an option or mod may change is a named value; vanilla values come from the player's
   files through option **(A)**. ADR 0001's consequence "must not depend on the executable" becomes "must not
   *require* a particular executable; known official executables found in the source are read for rule tables".
-- **Options:** `fix.<area>.<name>` (bug fixes) and `opt.<area>.<name>` (design changes), all off in Classic; presets
-  "Classic 1.31" (default) and "Classic + all fixes", later more bundles built from facts only. Chosen per new game,
-  stored in the save sidecar, shown as "modified rules"; in multiplayer the host's options apply.
+- **Decided (owner, 2026-12-13): Classic mode is the original's latest official version (1.31) only**, never
+  fan-patch behaviour: no fixes, tweaks or mods in Classic. The **Remake (Modern) mode** may offer changes derived
+  from the fan patches, **each one optional and off by default** unless the owner decides otherwise per change.
+- **Options (Modern only):** `fix.<area>.<name>` (bug fixes) and `opt.<area>.<name>` (design changes), all off by
+  default; presets such as "all fixes", later more bundles built from facts only. Chosen per new game, stored in the
+  save sidecar, shown as "modified rules"; in multiplayer the host's options apply.
 - An option is implemented only after the Classic behaviour it changes is verified, so "off" is exact.
-- **Vanilla guarantee test:** default settings and no mods give the vanilla rule-set hash.
+- **Vanilla guarantee test:** Classic mode, and Modern with all options off, give the vanilla rule-set hash.
 
 ## Reasons
 
@@ -50,5 +54,6 @@ hypothesis for all retail variants).
 
 ## Open questions for the owner
 
-1. Accept (A) and the amendment of ADR 0001?
-2. Presets beyond "Classic + all fixes" (for example a 1.40-like bundle) wanted for 1.0?
+1. **Still open:** accept (A) and the amendment of ADR 0001 (may the importer read rule tables from the player's
+   executable)?
+2. Presets beyond "all fixes" (for example a 1.40-like bundle) wanted for 1.0?

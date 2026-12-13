@@ -1,7 +1,8 @@
 # 0005: Architecture: layered modules, a pure deterministic simulation, commands, player views
 
 - Date: 2026-12-13
-- Status: proposed (issue #12; research: [`../design/remake-planning.md`](../design/remake-planning.md) section 4)
+- Status: proposed (partly decided 2026-12-13: Classic = official 1.31 only; the rest waits for ADR 0003)
+- Research: [`../design/remake-planning.md`](../design/remake-planning.md) section 4
 
 ## Context
 
@@ -35,6 +36,8 @@ seeded from the clock at a new game.
   sidecar). Draws are counted in parity runs.
 - **Player view:** a per-player knowledge layer (explored systems, known techs, intelligence) from the start; the UI
   and all non-classic AIs read through it.
+- **Classic = the original 1.31 and nothing else** (owner, 2026-12-13): the simulation in Classic mode never contains
+  fan-patch behaviour; such changes live only in Modern mode (ADR 0006).
 - **Classic AI** inside `sim`, bit-exact; later AIs are controllers on the player view that issue commands.
 
 ## Reasons

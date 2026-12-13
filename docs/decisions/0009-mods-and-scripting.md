@@ -1,7 +1,8 @@
 # 0009: Mods: rule options, data mods and sandboxed Lua 5.5; no native plugins
 
 - Date: 2026-12-13
-- Status: proposed (issue #12; research: [`../design/remake-planning.md`](../design/remake-planning.md) section 6)
+- Status: proposed (partly decided 2026-12-13: Lua scripting is in 1.0; reusing a4's Lua port depends on ADR 0003)
+- Research: [`../design/remake-planning.md`](../design/remake-planning.md) section 6
 
 ## Context
 
@@ -19,6 +20,9 @@ deterministic, sandboxed Lua 5.5 (a4 ADRs 0002, 0008, 0019; design `mod-api.md`,
 - Native code plugins (DLL/SO): cannot be sandboxed and break determinism.
 
 ## Proposed decision
+
+Decided (owner, 2026-12-13): **Lua scripting is part of 1.0**, not 1.1. Mods and scripts exist only in
+Modern/Remake mode; Classic (1.31 only) loads none (ADR 0006).
 
 1. **Rule options** built in (ADR 0006).
 2. **Data mods:** a `.zip` (players) or folder (authors) with `mod.json` (id, semver version, author, licence,
@@ -44,4 +48,4 @@ deterministic, sandboxed Lua 5.5 (a4 ADRs 0002, 0008, 0019; design `mod-api.md`,
 
 ## Open questions for the owner
 
-1. Lua scripting in 1.0, or data mods only in 1.0 and Lua in 1.1?
+1. ~~Lua in 1.0 or 1.1?~~ In 1.0, decided 2026-12-13 (data mods first, Lua later: not chosen).

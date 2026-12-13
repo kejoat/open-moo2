@@ -1,7 +1,8 @@
 # 0007: Saves: original format plus a sidecar, old saves never break
 
 - Date: 2026-12-13
-- Status: proposed (issue #12; research: [`../design/remake-planning.md`](../design/remake-planning.md) section 4.5)
+- Status: proposed (partly decided 2026-12-13: Classic saves carry no options; the rest follows ADR 0003/0005)
+- Research: [`../design/remake-planning.md`](../design/remake-planning.md) section 4.5
 
 ## Context
 
@@ -23,7 +24,8 @@ changed in 1.50.25 and stores the patch's config (third-party claim). The save l
   and view settings.
 - Original 1.31 and 1.40b23 saves load (1.40b23 expected to share the format: to verify). 1.50-line saves: import
   later, best effort.
-- A save made in Classic without options or mods loads in the original 1.31 under DOSBox (tested). Saves with options
+- Classic mode has no options or mods (owner, 2026-12-13, ADR 0006), so a Classic save always matches the original's
+  rules. A save made in Classic without options or mods loads in the original 1.31 under DOSBox (tested). Saves with options
   or mods load there too but play with the original's rules; data the original cannot represent marks a save
   "remake only".
 - **Old saves never break:** versioned sidecar, migrations, a save-compatibility test suite. A save from a newer

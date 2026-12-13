@@ -1,7 +1,8 @@
 # 0010: Platforms Windows and Linux, packages as in a4, macOS optional
 
 - Date: 2026-12-13
-- Status: proposed (issue #12; research: [`../design/remake-planning.md`](../design/remake-planning.md) section 7.1)
+- Status: accepted (owner, 2026-12-13)
+- Research: [`../design/remake-planning.md`](../design/remake-planning.md) section 7.1
 
 ## Context
 
@@ -15,14 +16,15 @@ maintained (community claim). macOS release packages need signing and notarisati
 2. Windows + Linux + macOS packages.
 3. Additionally Flatpak/Flathub (fheroes2 is there), mobile or web (SDL3 can, but needs a touch UI).
 
-## Proposed decision
+## Decision (owner, 2026-12-13: platforms as in a4)
 
 - **Windows 10/11 x64 and Linux x64** (also Steam Deck) built and tested in CI, with release packages: Inno Setup
   (per-user, portable option) and AppImage, as a4 ADR 0018; one version number in CMake.
-- **macOS** compiled and unit-tested in CI, allowed to fail without blocking; packages only on the owner's request.
+- **macOS** is only built in CI (no Mac available), not packaged or tested by us; it may fail without blocking.
+  Option 2 (macOS packages) is not chosen.
 - First start: the import screen (ADR 0001 sources); install and import fully scriptable without clicks.
 - Player data in a per-user folder, optional portable mode (a4 ADR 0012).
-- Flatpak, mobile and web: not before 1.0.
+- Flatpak, mobile and web: not before 1.0 (not chosen for now).
 
 ## Reasons
 
@@ -30,8 +32,8 @@ maintained (community claim). macOS release packages need signing and notarisati
 
 ## Consequences
 
-- CI matrix as a4 (Windows MSVC, Linux GCC + Clang with sanitizers, macOS Clang best effort).
+- CI matrix as a4 (Windows MSVC, Linux GCC + Clang with sanitizers, macOS Clang build only).
 
 ## Open questions for the owner
 
-1. macOS release packages: yes or no? Flatpak in addition to AppImage?
+None: decided (macOS CI-only, no Flatpak for now).

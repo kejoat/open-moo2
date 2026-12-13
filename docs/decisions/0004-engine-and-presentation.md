@@ -1,7 +1,8 @@
 # 0004: No engine: SDL3 and an own 640x480 indexed canvas; Classic and Modern presentation
 
 - Date: 2026-12-13
-- Status: proposed (issue #12; research: [`../design/remake-planning.md`](../design/remake-planning.md) section 3)
+- Status: proposed (partly decided 2026-12-13: Modern is the default mode, Classic via `--classic`; the engine choice waits for ADR 0003)
+- Research: [`../design/remake-planning.md`](../design/remake-planning.md) section 3
 
 ## Context
 
@@ -26,8 +27,8 @@ overlays in native resolution, (4) a new high-resolution UI.
 
 - **No game engine.** SDL3 only in the `platform` module; SDL_Renderer presentation with software fallback for
   headless runs; the optional a4 shader chain; Dear ImGui only for developer and debug tools.
-- **Classic:** exactly 640x480, the original palettes, fonts and coordinates; the reference for pixel tests.
-- **Modern (default for players, as in a4):** native aspect ratio, whole-number zoom chosen from the screen height,
+- **Classic** (the original 1.31 only: no fixes, tweaks or mods, see ADR 0006): exactly 640x480, the original palettes, fonts and coordinates; the reference for pixel tests.
+- **Modern (the default; owner, 2026-12-13: the program starts in Modern/Remake mode, Classic is chosen with the start parameter `--classic`, plus a separate "Classic" start menu shortcut as in a4):** native aspect ratio, whole-number zoom chosen from the screen height,
   optional smooth scaling and shaders; presentation **levels 1 and 2 for 1.0** (screens with a scrollable view use
   the extra width, all other screens centred with filled bars; nothing that is a rule, such as the tactical combat
   grid, gets bigger). Level 3 overlays for selected screens after 1.0; level 4 only on the owner's request.
@@ -49,5 +50,5 @@ overlays in native resolution, (4) a new high-resolution UI.
 
 ## Open questions for the owner
 
-1. Modern as the default presentation with Classic as an option (as in a4)?
-2. Should a new high-resolution UI (level 4) ever be a goal, or stay a mod topic?
+1. ~~Modern as default, Classic as an option~~: decided 2026-12-13 (above).
+2. Open: should a new high-resolution UI (level 4) ever be a goal, or stay a mod topic?
