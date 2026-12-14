@@ -1,6 +1,6 @@
 # Intro and ending videos: how OpenMOO2 plays them (research for #57)
 
-Status 2026-12-14: option A (own decoder) is implemented and verified (decoder `formats/smk`, tool `openmoo2-tool video`, format as built: [`../re/formats/smacker.md`](../re/formats/smacker.md), tool: [`../tools/video.md`](../tools/video.md)); playback (section 5, step 4) is still open. The text below is the research of 2026-12-13; note that the Huffman trees do **not** consume their block exactly (check (2) of section 3 A does not apply).
+Status 2026-12-14: option A (own decoder) is implemented and verified (decoder `formats/smk`, tool `openmoo2-tool video`, format as built: [`../re/formats/smacker.md`](../re/formats/smacker.md), tool: [`../tools/video.md`](../tools/video.md)); playback (section 5, step 4) is implemented (#79, section 5a). The text below is the research of 2026-12-13; note that the Huffman trees do **not** consume their block exactly (check (2) of section 3 A does not apply).
 Scope: ADR 0013 puts the intro and ending videos into 1.0. They are Smacker 2 streams with the extension `.LBX`
 ([`lbx.md`](../re/formats/lbx.md), "Variants"). Facts about the files were read from the header and the frame tables
 only (static analysis, hypotheses about game use below are not verified in the running game). No frames, no audio and
@@ -156,6 +156,28 @@ LGPL-2.1, result of a source security review).
    picture and per-clip palette through the canvas (the 480x160 and 288x208 clips centred, `SIMTEX` full screen),
    skip with Esc or a click, `--mute` honoured, a viewer entry in the asset viewer (M2).
 5. RE task: which game state plays which clip (EXE analysis); until then the clip list of section 1 is the catalogue.
+
+## 5a. Playback as built (#79)
+
+- `ui::VideoPlayer` (`src/ui/video.*`): owns the file bytes and the decoder; decodes six frames ahead and queues the
+  sound of each frame into an `audio::AudioSink` (`audio/stream.hpp`; real device `platform::AudioStream`, SDL3 audio
+  stream, 8-bit PCM; silent `audio::NullSink` for `--mute` and headless runs). Clock: the sink's played position when
+  it is a device clock, else the screen clock (60 ticks per second); a frame is shown when its time `i * frame time` is
+  reached, late frames are skipped.
+- `ui::VideoSequenceScreen`: a list of clips, one after the other. Any key or mouse click ends the current clip (a
+  step with `skip_rest` ends all later ones too); a clip that cannot be opened is logged and skipped.
+- Start-up (`ui::startup_steps`, `app::open_startup_videos`): `SIMTEX` (only when the data has it), then `INTRO`,
+  before the screen the main menu will take over. `--skip-intro` plays none (as the original's `/skipintro`); a data
+  folder without these clips plays none. Not done yet: the animated logo pictures of `LOGO.LBX` that the original
+  shows first (a key there skips everything; the `skip_rest` flag is ready for it), and the fade in and out.
+- Placement: Classic and Modern default = unscaled, centred, black bars (the first black colour of the clip's palette;
+  index 0 is a key colour in the clips). `--video-letterbox` (Modern only; an error with `--classic`) scales with
+  nearest neighbour to the largest size of the clip's aspect ratio that fits 640x480 (480x160 -> 640x213).
+- Endings: `ui::ending_steps(EndingCase)` is the table of `docs/re/videos.md` ("Endings"); the turn-end check that calls
+  it comes with the simulation's end-of-turn logic. The event clips are not wired yet.
+- Tests: `tests/ui/video_test.cpp` (synthetic clips, fake sink), data-gated `tests/ui/video_data_test.cpp`
+  (`MOO2_LBX_DIR`: the first 60 frames and the sound of every clip found equal the decoder's output).
+- `ui::Screen::tick()` now returns a `Transition` so that a screen can end by itself.
 
 ## 6. What the owner must decide
 
