@@ -1091,6 +1091,284 @@ def specialty(g: Game, c: int) -> None:
     col.w8(c, 0x0B, best_i if tdiv(s16(total), 2) < s16(best) else 0xFF)
 
 
+# --- turn application (docs/re/economy.md section "Applying the turn"): uses the game's random generator ------------
+ASSIMILATION_RATE = (30, 60, 30, 60, 60, 120, 12, 16)   # progress per turn (of 240) by government
+PLANET_MAX_POP_TABLE = (5, 10, 15, 20, 25, 10, 20, 30)  # by planet size; limits of ground forces
+POP_RACE, POP_ORIGIN_MASK, POP_WORKING, POP_FLAGGED = 0xF, 0x70, 0x200, 0x400
+O_ASSIMILATION = 0x12F         # colony byte: 0 = check, 3 = integrating foreign pops, 4 = done
+O_ASSIMILATION_PROGRESS = 0x12E
+O_GROWTH, O_GROWTH_ACC = 0xC8, 0xB4   # s16 per race 0..9: thousands of a pop per turn / accumulated
+
+
+def pop_word(g: Game, c: int, k: int) -> int:
+    return g.colonies.u32(c, 0x0C + 4 * k)
+
+
+def set_pop_word(g: Game, c: int, k: int, v: int) -> None:
+    struct.pack_into("<I", g.colonies.data, g.colonies.off(c, 0x0C + 4 * k), v & 0xFFFFFFFF)
+
+
+def remove_pop(g: Game, c: int, k: int) -> None:
+    """Remove pop k: the count shrinks and the last pop moves into its slot (the freed slot is left as it was)."""
+    col = g.colonies
+    n = col.u8(c, 0x0A) - 1
+    col.w8(c, 0x0A, n)
+    set_pop_word(g, c, k, pop_word(g, c, n))
+
+
+def shuffle(g: Game, values: list, n: int) -> None:
+    """The original's shuffle of the first n values: for i < n swap values[i] with values[i + rnd(n - i) - 1]."""
+    for i in range(n):
+        j = g.rng.rnd(n - i) + i - 1
+        values[i], values[j] = values[j], values[i]
+
+
+def weighted_choice(g: Game, weights: list[int]) -> int:
+    """Index chosen with probability proportional to the weights (one rnd(total) draw); -1 when all are 0."""
+    total = sum(weights)
+    if total == 0:
+        return -1
+    r, i = g.rng.rnd(total), 0
+    while weights[i] < r:
+        r -= weights[i]
+        i += 1
+    return i
+
+
+def starving_pop(g: Game, c: int, race: int) -> int:
+    """Pop of `race` that dies of starvation: random among its non-farmers if it has any, else among its farmers
+    (reservoir picks over the pops in order, rnd(k) == 1 keeps the k-th)."""
+    farm = job = 0
+    pick_farm = pick_job = -1
+    for k in range(g.colonies.u8(c, 0x0A)):
+        w = pop_word(g, c, k)
+        if w & POP_RACE != race:
+            continue
+        if w & 0x180 == 0:
+            farm += 1
+            if g.rng.rnd(farm) == 1:
+                pick_farm = k
+        else:
+            job += 1
+            if g.rng.rnd(job) == 1:
+                pick_job = k
+    return pick_farm if job < 1 else pick_job
+
+
+def new_pop_job(g: Game, c: int, race: int) -> int:
+    """Job of a newborn pop (0 farmer, 1 worker, 2 scientist): food first, then industry, then research, else a
+    weighted choice among the existing workers and scientists."""
+    col, pl = g.colonies, g.players
+    owner = g.owner(c)
+    if col.u8(c, 0xDD) != 0:
+        gap = col.u8(c, 0xFE) + col.u8(c, 0xFF) + col.u8(c, 0xFC) + col.u8(c, 0xFD) - 2 * col.i16(c, 0xE7)
+        short = not (gap < 1 and (gap != 0 or pl.u8(race, P_NO_FOOD)) and
+                     (gap != -1 or pl.u8(race, P_NO_FOOD) or pl.u8(race, P_HALF_UPKEEP)))
+        if short:
+            return 0
+        food_net = pl.i16(owner, 0xB0)
+        if food_net < 0:
+            return 0
+        if food_net == 0 and pl.u8(owner, P_NO_FOOD) == 0:
+            if any(col.i8(o, 0) == owner and col.u8(o, 6) == 0 for o in range(c + 1, g.num_colonies)):
+                return 0
+    ind, upkeep = col.i16(c, 0xE9), col.u8(c, 0xF0)
+    groups = col.u8(c, 0x102) + col.u8(c, 0x100) + col.u8(c, 0x101) + col.u8(c, 0x103)
+    if ind < upkeep or (ind == upkeep and pl.u8(race, P_HALF_UPKEEP) and groups % 2 == 0):
+        return 1
+    if research_stopped(g, c):
+        return 2
+    jobs = [0, 0, 0, 0]
+    for k in range(col.u8(c, 0x0A)):
+        jobs[(pop_word(g, c, k) & 0x1FF) >> 7] += 1
+    if jobs[1] + jobs[2] == 0:
+        return 1
+    return weighted_choice(g, [0, jobs[1], jobs[2]])
+
+
+def apply_pop_growth(g: Game, c: int) -> None:
+    """Turn step 1: removal of one unintegrated pop, starvation deaths, then growth: each race adds its growth
+    (thousands of a pop) to its accumulator and a new pop appears at 1000 while the colony has room."""
+    col, pl = g.colonies, g.players
+    if production_blackout(g, c) or col.u8(c, 0x0A) == 0:
+        return
+    owner = g.owner(c)
+    if col.u8(c, O_ASSIMILATION) == 0:
+        count, pick = 0, -1
+        for k in range(col.u8(c, 0x0A) - 1, -1, -1):
+            w = pop_word(g, c, k)
+            race = w & POP_RACE
+            if race == 9 or (race < 8 and race != owner and w & POP_FLAGGED):
+                count += 1
+                if g.rng.rnd(count) == 1:
+                    pick = k
+        if count == 0:
+            col.w8(c, O_ASSIMILATION, 4)
+        else:
+            if count == 1:
+                col.w8(c, O_ASSIMILATION, 4)
+                g.effects.append(("message", c, "pop removed"))
+            remove_pop(g, c, pick)
+    if col.u8(c, 0x0A) == 0:
+        return
+    npl = g.num_players
+    count = [0] * 16
+    for k in range(col.u8(c, 0x0A)):
+        count[pop_word(g, c, k) & POP_RACE] += 1
+    keep = [0] * 10
+    if count[owner] < 1:
+        best, sel = 0, -1
+        for r in range(npl - 1, -1, -1):
+            if best < count[r]:
+                best, sel = count[r], r
+        if sel != -1:
+            keep[sel] = 1
+        elif count[8] < 1:
+            keep[9] = 1
+        else:
+            keep[8] = 1
+    else:
+        keep[owner] = 1
+    starved = False
+    for r in range(10):
+        if not (r < npl or r >= 8) or col.i16(c, O_GROWTH + 2 * r) >= 0:
+            continue
+        starved = True
+        acc = s16(col.i16(c, O_GROWTH_ACC + 2 * r) + col.i16(c, O_GROWTH + 2 * r))
+        while acc < 0:
+            if keep[r] < count[r]:
+                remove_pop(g, c, starving_pop(g, c, r))
+                count[r] -= 1
+                acc = s16(acc + 1000)
+            else:
+                acc = 0
+        col.w16(c, O_GROWTH_ACC + 2 * r, acc)
+    if starved:
+        g.effects.append(("message", c, "starvation"))
+    order = list(range(npl))
+    order[0], order[owner] = order[owner], order[0]
+    tail = order[1:]
+    shuffle(g, tail, npl - 1)
+    order[1:] = tail
+    for r in order:
+        grow = col.i16(c, O_GROWTH + 2 * r)
+        if grow <= 0:
+            continue
+        acc = s16(col.i16(c, O_GROWTH_ACC + 2 * r) + grow)
+        while acc >= 1000:
+            n = col.u8(c, 0x0A)
+            if n < colony_race_max_pop(g, c, r):
+                job = new_pop_job(g, c, r)
+                word = r | (owner & 7) << 4 | (job & 3) << 7 | POP_WORKING
+                set_pop_word(g, c, n, word)
+                col.w8(c, 0x0A, n + 1)
+                acc = s16(acc - 1000)
+            else:
+                acc = 999
+        col.w16(c, O_GROWTH_ACC + 2 * r, acc)
+
+
+def apply_assimilation(g: Game, c: int) -> None:
+    """Turn step 2: while the colony integrates foreign pops (+0x12F == 3) its progress grows by a rate of the
+    government (120 with building 1, doubled / halved by two race picks); every 240 one flagged pop is integrated."""
+    col, pl = g.colonies, g.players
+    if production_blackout(g, c) or col.u8(c, O_ASSIMILATION) != 3:
+        return
+    owner = g.owner(c)
+    n = col.u8(c, 0x0A)
+    rate = ASSIMILATION_RATE[s8(pl.u8(owner, P_GOVERNMENT)) & 7]
+    for k in range(n - 1, -1, -1):
+        w = pop_word(g, c, k)
+        if pl.u8((w & 0x7F) >> 4, P_GOVERNMENT) == 0:
+            set_pop_word(g, c, k, w & ~POP_ORIGIN_MASK | (owner & 7) << 4)
+    if g.has_building(c, 1):
+        rate = 120
+    if pl.u8(owner, 0x8B3):
+        rate *= 2
+    elif pl.u8(owner, 0x8B2):
+        rate //= 2
+    progress = col.u8(c, O_ASSIMILATION_PROGRESS) + rate
+    while progress > 0xEF:
+        count, pick = 0, -1
+        for k in range(n):
+            w = pop_word(g, c, k)
+            if w & POP_FLAGGED and w & POP_RACE < 8:
+                count += 1
+                if g.rng.rnd(count) == 1:
+                    pick = k
+        if count:
+            if count == 1:
+                col.w8(c, O_ASSIMILATION, 4)
+                g.effects.append(("message", c, "integrated"))
+            w = pop_word(g, c, pick)
+            set_pop_word(g, c, pick, w & ~POP_FLAGGED & ~POP_ORIGIN_MASK | (owner & 7) << 4)
+        progress -= 0xF0
+    col.w8(c, O_ASSIMILATION_PROGRESS, progress)
+
+
+def produce_ground_military(g: Game, c: int) -> None:
+    """Turn step 3: barracks (building 22 infantry, building 2 tanks) train one unit per 5 turns up to a limit by
+    population, and units above the planet's limit disband one per turn."""
+    col = g.colonies
+    famous = g.players.u8(g.owner(c), P_FAMOUS) != 0
+    n = col.u8(c, 0x0A)
+    base = PLANET_MAX_POP_TABLE[g.planets.u8(g.planet_of(c), 5)]
+    if g.has_building(c, 22):
+        limit = max(n if famous else n // 2, 1)
+        if col.i16(c, 0x130) < limit:
+            col.w8(c, 0x135, col.u8(c, 0x135) + 1)
+            if col.u8(c, 0x135) == 5:
+                col.w8(c, 0x135, 0)
+                col.w16(c, 0x130, col.i16(c, 0x130) + 1)
+        elif max(base if famous else base // 2, 1) < col.i16(c, 0x130):
+            col.w16(c, 0x130, col.i16(c, 0x130) - 1)
+    if g.has_building(c, 2):
+        limit = max(n // 2 if famous else n >> 2, 1)
+        if col.i16(c, 0x132) < limit:
+            col.w8(c, 0x134, col.u8(c, 0x134) + 1)
+            if col.u8(c, 0x134) == 5:
+                col.w8(c, 0x134, 0)
+                col.w16(c, 0x132, col.i16(c, 0x132) + 1)
+        elif max(base // 2 if famous else base >> 2, 1) < col.i16(c, 0x132):
+            col.w16(c, 0x132, col.i16(c, 0x132) - 1)
+
+
+def ghost_colony(g: Game, c: int) -> None:
+    """A colony without pops: every building has a 1 in 10 chance per turn to disappear; with no building left (and
+    no empire ordering a settler to this planet) the colony is destroyed (effects only)."""
+    left = 0
+    for bid in range(0x30, -1, -1):
+        if g.has_building(c, bid):
+            if g.rng.rnd(10) == 1:
+                g.effects.append(("remove_building", c, bid))     # the building routine's own changes are not modelled
+            else:
+                left += 1
+    if left == 0:
+        planet = g.planet_of(c)
+        for p in range(g.num_players - 1, -1, -1):
+            for n in range(g.players.i16(p, 0x40), 0, -1):     # u32 list at +0x42, byte 1 = target planet
+                if (g.players.u32(p, 0x3E + 4 * n) & 0xFFFF) >> 8 == planet:
+                    return
+        g.effects.append(("destroy_colony", c))
+
+
+def apply_colony_changes(g: Game, c: int) -> None:
+    """One colony's turn application, in the original's order (pop growth, integration, ground forces, production)."""
+    col = g.colonies
+    if production_blackout(g, c):
+        return
+    if col.u8(c, O_ASSIMILATION) == 4:
+        col.w8(c, O_ASSIMILATION, 3)
+    if col.u8(c, 0xDC) != 0xFF:
+        col.w8(c, 0xDC, col.u8(c, 0xDC) + 1)
+    if col.u8(c, 0x0A) != 0:
+        apply_pop_growth(g, c)
+        apply_assimilation(g, c)
+        produce_ground_military(g, c)
+    else:
+        ghost_colony(g, c)
+
+
 # --- command line ---------------------------------------------------------------------------------------------------
 COLONY_FIELDS = {"food": (0xE7, "i16"), "industry": (0xE9, "i16"), "research": (0xEB, "i16"),
                  "bc": (0xED, "i16"), "pollution": (0x08, "i16"), "morale": (0x07, "i8"),
