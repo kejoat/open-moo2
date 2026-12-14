@@ -35,6 +35,14 @@ DataFiles::DataFiles(fs::path dir) : dir_(std::move(dir)) {
     }
 }
 
+std::optional<fs::path> DataFiles::file_path(std::string_view name) const {
+    const auto it = paths_.find(to_upper_ascii(name));
+    if (it == paths_.end()) {
+        return std::nullopt;
+    }
+    return it->second;
+}
+
 Expected<std::shared_ptr<const formats::LbxArchive>, std::string> DataFiles::archive(std::string_view name) {
     const std::string up = to_upper_ascii(name);
     if (auto it = open_.find(up); it != open_.end()) {

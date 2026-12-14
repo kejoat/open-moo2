@@ -28,7 +28,7 @@ endif()
 # desktop, no sound).
 foreach(mode classic modern)
     add_test(NAME smoke_openmoo2_${mode}
-             COMMAND openmoo2 --headless --frames 5 --${mode} --window 1280x960 --log warn)
+             COMMAND openmoo2 --headless --frames 5 --${mode} --window 1280x960 --log warn --skip-intro --mute)
     set_tests_properties(smoke_openmoo2_${mode} PROPERTIES TIMEOUT 60)
 endforeach()
 add_test(NAME smoke_openmoo2_viewer_help COMMAND openmoo2-viewer --help)

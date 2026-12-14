@@ -7,6 +7,7 @@
 #include <filesystem>
 #include <map>
 #include <memory>
+#include <optional>
 #include <span>
 #include <string>
 #include <string_view>
@@ -27,6 +28,9 @@ public:
 
     // The archive "NAME.LBX" (any letter case). Videos and broken files are errors; the message names the file.
     [[nodiscard]] Expected<std::shared_ptr<const formats::LbxArchive>, std::string> archive(std::string_view name);
+    // The file "NAME.LBX" (any letter case) as a path, for files that are not LBX archives in the strict sense (the
+    // video clips are Smacker streams with the extension .LBX); nullopt when it is not in the folder.
+    [[nodiscard]] std::optional<std::filesystem::path> file_path(std::string_view name) const;
     // Bytes of one entry; valid as long as this object lives.
     [[nodiscard]] Expected<std::span<const std::uint8_t>, std::string> entry(std::string_view archive,
                                                                              std::size_t index);

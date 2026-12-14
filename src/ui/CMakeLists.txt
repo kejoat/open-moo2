@@ -8,4 +8,5 @@ openmoo2_add_module(ui
         src/galaxy_map.cpp
         src/screen_stack.cpp
         src/surface.cpp
-    DEPS openmoo2::core openmoo2::formats openmoo2::sim openmoo2::content openmoo2::render)
+        src/video.cpp
+    DEPS openmoo2::core openmoo2::formats openmoo2::sim openmoo2::content openmoo2::render openmoo2::audio)

@@ -38,7 +38,10 @@ public:
         }
         return ui::Transition::stay();
     }
-    void tick() override { log_->lines.push_back(name_ + " tick"); }
+    ui::Transition tick() override {
+        log_->lines.push_back(name_ + " tick");
+        return ui::Transition::stay();
+    }
     void draw(ui::Surface& s) override {
         log_->lines.push_back(name_ + " drawn");
         if (opaque_) {

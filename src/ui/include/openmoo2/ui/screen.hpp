@@ -51,8 +51,9 @@ public:
     [[nodiscard]] virtual bool opaque() const noexcept { return true; }
     // One input event; only the top screen gets input.
     virtual Transition handle(const InputEvent& event) = 0;
-    // One step of the screen clock (ScreenStack::kTicksPerSecond); only the top screen ticks.
-    virtual void tick() {}
+    // One step of the screen clock (ScreenStack::kTicksPerSecond); only the top screen ticks. A screen that ends by
+    // itself (a video that has played to the end) answers with a transition.
+    virtual Transition tick() { return Transition::stay(); }
     // Draws the screen at the original's coordinates. Must not fail: everything it needs is loaded before the screen
     // is created (a factory returns Expected).
     virtual void draw(Surface& surface) = 0;

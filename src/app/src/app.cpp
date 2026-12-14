@@ -17,6 +17,7 @@
 #include <thread>
 #include <vector>
 
+#include "openmoo2/audio/stream.hpp"
 #include "openmoo2/content/data_files.hpp"
 #include "openmoo2/content/edition.hpp"
 #include "openmoo2/content/error.hpp"
@@ -25,6 +26,7 @@
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/core/version.hpp"
 #include "openmoo2/formats/png.hpp"
+#include "openmoo2/platform/audio_stream.hpp"
 #include "openmoo2/platform/platform.hpp"
 #include "openmoo2/platform/window.hpp"
 #include "openmoo2/render/test_pattern.hpp"
@@ -440,15 +442,60 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_galaxy_map(const Options
         std::move(view), ui::MapViewport::whole_galaxy(scale, block->zoom_cap), std::move(*art))};
 }
 
+ui::VideoLoader make_video_loader(content::DataFiles& files, audio::AudioSink& sink) {
+    return [&files, &sink](std::string_view clip) -> Expected<std::unique_ptr<ui::VideoPlayer>, std::string> {
+        const auto path = files.file_path(std::format("{}.LBX", clip));
+        if (!path) {
+            return Unexpected<std::string>{
+                std::format("clip '{}' is not in the data folder '{}'", clip, content::to_utf8(files.dir()))};
+        }
+        std::ifstream in(*path, std::ios::binary | std::ios::ate);
+        if (!in) {
+            return Unexpected<std::string>{std::format("cannot open '{}'", content::to_utf8(*path))};
+        }
+        std::vector<std::uint8_t> bytes(static_cast<std::size_t>(in.tellg()));
+        in.seekg(0);
+        in.read(reinterpret_cast<char*>(bytes.data()),  // NOLINT(cppcoreguidelines-pro-type-reinterpret-cast)
+                static_cast<std::streamsize>(bytes.size()));
+        if (!in) {
+            return Unexpected<std::string>{std::format("cannot read '{}'", content::to_utf8(*path))};
+        }
+        return ui::VideoPlayer::open(std::move(bytes), std::string{clip}, sink);
+    };
+}
+
+std::unique_ptr<ui::Screen> open_startup_videos(const Options& options, content::DataFiles& files,
+                                                audio::AudioSink& sink) {
+    if (options.skip_intro) {
+        OPENMOO2_LOG_INFO("app", "start-up videos skipped (--skip-intro)");
+        return nullptr;
+    }
+    std::vector<ui::VideoStep> steps;
+    for (const ui::VideoStep& step : ui::startup_steps()) {
+        if (files.file_path(std::format("{}.LBX", step.clip))) {
+            steps.push_back(step);
+        } else if (!step.optional) {
+            OPENMOO2_LOG_WARN("app", "start-up clip '{}' is not in the data folder", step.clip);
+        }
+    }
+    if (steps.empty()) {
+        return nullptr;
+    }
+    const ui::VideoFit fit = options.presentation == Presentation::modern && options.video_letterbox
+                                 ? ui::VideoFit::letterbox
+                                 : ui::VideoFit::native;
+    return std::make_unique<ui::VideoSequenceScreen>(std::move(steps), make_video_loader(files, sink), fit);
+}
+
 int run(const Options& options) {
     OPENMOO2_LOG_SCOPE("app::run", "mode={} headless={} frames={} load={}",
                        options.presentation == Presentation::classic ? "classic" : "modern", options.headless,
                        options.frames, options.load);
     Session session;
-    ui::ScreenStack stack;
+    std::unique_ptr<ui::Screen> base;
     std::uint8_t bar_index = 0;
     if (options.load.empty()) {
-        stack.push(std::make_unique<TestPatternScreen>());
+        base = std::make_unique<TestPatternScreen>();
         bar_index = render::kPatternFiller;
     } else {
         auto screen = open_galaxy_map(options, session);
@@ -456,7 +503,7 @@ int run(const Options& options) {
             report_error(screen.error());
             return 1;
         }
-        stack.push(std::move(*screen));
+        base = std::move(*screen);
     }
 
     platform::Platform platform({.app_name = "OpenMOO2", .headless = options.headless});
@@ -465,6 +512,31 @@ int run(const Options& options) {
                              .resizable = true,
                              .fullscreen = options.fullscreen,
                              .vsync = options.vsync && !options.headless});
+    // Declared after the platform and before the stack: players close the sink when the stack goes away.
+    std::unique_ptr<audio::AudioSink> sink;
+    if (options.mute || options.headless) {
+        sink = std::make_unique<audio::NullSink>();
+    } else {
+        sink = std::make_unique<platform::AudioStream>();
+    }
+    ui::ScreenStack stack;
+    stack.push(std::move(base));
+    if (options.load.empty()) {
+        // Start-up videos before the (not yet existing) main menu; they need the player's data, which a plain start
+        // without a data folder simply does not have.
+        std::filesystem::path dir;
+        try {
+            dir = options.data_dir.empty() ? content::default_data_dir() : content::from_utf8(options.data_dir);
+        } catch (const content::ImportError& e) {
+            OPENMOO2_LOG_INFO("app", "no start-up videos: {}", e.what());
+        }
+        if (!dir.empty() && !options.skip_intro) {
+            session.files = std::make_unique<content::DataFiles>(dir);
+            if (session.files->error().empty()) {
+                stack.push(open_startup_videos(options, *session.files, *sink));
+            }
+        }
+    }
     const render::ScalingSettings scaling = scaling_for(options.presentation);
     ui::Surface surface;
     render::Framebuffer8 canvas;

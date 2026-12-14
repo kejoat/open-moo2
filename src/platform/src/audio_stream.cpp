@@ -1,0 +1,86 @@
+#include "openmoo2/platform/audio_stream.hpp"
+
+#include <SDL3/SDL.h>
+
+#include <string_view>
+
+#include "openmoo2/core/log.hpp"
+
+namespace openmoo2::platform {
+namespace {
+// SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK expands to a C-style cast (-Werror=old-style-cast): typed constant instead.
+constexpr SDL_AudioDeviceID kDefaultPlayback = 0xFFFFFFFFU;
+}  // namespace
+
+struct AudioStream::Impl {
+    SDL_AudioStream* stream = nullptr;
+    bool subsystem = false;
+
+    void close_stream() {
+        if (stream != nullptr) {
+            SDL_DestroyAudioStream(stream);  // also closes the device it opened
+            stream = nullptr;
+        }
+    }
+};
+
+AudioStream::AudioStream() : impl_(std::make_unique<Impl>()) {}
+
+AudioStream::~AudioStream() {
+    impl_->close_stream();
+    if (impl_->subsystem) {
+        SDL_QuitSubSystem(SDL_INIT_AUDIO);
+    }
+}
+
+bool AudioStream::open(const audio::PcmFormat& format) {
+    close();
+    if (!impl_->subsystem) {
+        if (!SDL_InitSubSystem(SDL_INIT_AUDIO)) {
+            OPENMOO2_LOG_WARN("platform", "SDL_InitSubSystem(audio) failed: {}; playing without sound", SDL_GetError());
+            return false;
+        }
+        impl_->subsystem = true;
+    }
+    const SDL_AudioSpec spec{SDL_AUDIO_U8, static_cast<int>(format.channels), static_cast<int>(format.rate)};
+    impl_->stream = SDL_OpenAudioDeviceStream(kDefaultPlayback, &spec, nullptr, nullptr);
+    if (impl_->stream == nullptr) {
+        OPENMOO2_LOG_WARN("platform",
+                          "SDL_OpenAudioDeviceStream failed ({} Hz, {} channels): {}; playing without sound",
+                          format.rate, format.channels, SDL_GetError());
+        return false;
+    }
+    if (!SDL_ResumeAudioStreamDevice(impl_->stream)) {
+        OPENMOO2_LOG_WARN("platform", "SDL_ResumeAudioStreamDevice failed: {}", SDL_GetError());
+        impl_->close_stream();
+        return false;
+    }
+    return true;
+}
+
+void AudioStream::queue(std::span<const std::uint8_t> samples) {
+    if (impl_->stream == nullptr || samples.empty()) {
+        return;
+    }
+    if (!SDL_PutAudioStreamData(impl_->stream, samples.data(), static_cast<int>(samples.size()))) {
+        OPENMOO2_LOG_WARN("platform", "SDL_PutAudioStreamData failed ({} bytes): {}", samples.size(), SDL_GetError());
+    }
+}
+
+std::size_t AudioStream::queued_bytes() const {
+    if (impl_->stream == nullptr) {
+        return 0;
+    }
+    const int n = SDL_GetAudioStreamQueued(impl_->stream);
+    return n > 0 ? static_cast<std::size_t>(n) : 0;
+}
+
+bool AudioStream::is_clock() const noexcept {
+    return impl_->stream != nullptr;
+}
+
+void AudioStream::close() {
+    impl_->close_stream();
+}
+
+}  // namespace openmoo2::platform
