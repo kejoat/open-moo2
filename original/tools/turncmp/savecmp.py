@@ -26,7 +26,7 @@ class Field:
     name: str
     off: int
     size: int
-    kind: str = 'u'             # u = unsigned LE integer, i = signed LE integer, s = NUL-terminated text (latin-1)
+    kind: str = 'u'             # u = unsigned LE integer, i = signed LE integer, s = NUL-terminated text (latin-1), h = hex string
 
 
 @dataclass(frozen=True)
@@ -53,9 +53,9 @@ HEADER = Region('header', 0, 0x25D, 1, (
     # parameters below from the save (static, loader's copy routine); the other bytes are the player's own options.
     Field('options_restored', 0x30, 1),
     Field('save_counter', 0x43, 1),
-    Field('antarans_enabled', 0x101, 1), Field('difficulty', 0x102, 1), Field('player_count', 0x103, 1),
-    Field('galaxy_size', 0x104, 1), Field('galaxy_option', 0x105, 1), Field('tactical_combat', 0x106, 1),
-    Field('tech_level', 0x107, 1), Field('galaxy_seed', 0x108, 4),
+    Field('invaders_enabled', 0x101, 1), Field('difficulty', 0x102, 1), Field('player_count', 0x103, 1),
+    Field('galaxy_size', 0x104, 1), Field('galaxy_option', 0x105, 1), Field('tactical_combat_off', 0x106, 1),
+    Field('civilization_level', 0x107, 1), Field('galaxy_seed', 0x108, 4),
     Field('rng_seed', 0x257, 4),
     Field('colony_slot_high_water', 0x25B, 2),
 ))
@@ -140,7 +140,11 @@ PLAYER = Region('player', 0x1AA0E, 0xEA9, 8, (
     Field('bc_net', 0xB2, 2), Field('bc_upkeep', 0xB4, 2), Field('research_accumulated', 0x1EB, 4),
     Field('research_target', 0x321, 1), Field('research_target_aux', 0x322, 1),
     Field('food_deficit_turns', 0x7EC, 1), Field('government', 0x89F, 1),
-    Field('lucky_turns', 0xE73, 2), Field('leader_hired_flag', 0xE75, 1)) +
+    Field('last_hire_stardate', 0xE6A, 2), Field('lucky_turns', 0xE73, 2), Field('leader_hired_flag', 0xE75, 1),
+    # Score parts (hypothesis, static: the four score routines read them) and the history graph data (350 turns each).
+    Field('orion_flag', 0x1EF, 1), Field('antares_flag', 0x1F0, 1), Field('council_wins', 0x1F1, 1),
+    Field('eliminations', 0x1F2, 1), Field('captured_colonists', 0x202, 2), Field('trait_bytes', 0x8A0, 30, 'h'),
+    *(Field(f'history{k}', 0x8DF + 0x15E * k, 350, 'h') for k in range(4))) +
     tuple(Field(f'area_state{k}', 0xC4 + k, 1) for k in range(83)) +
     tuple(Field(f'tech_state{k}', 0x117 + k, 1) for k in range(212)) + _design_fields() + _diplomacy_fields())
 SHIP_COUNT = Region('ship_count', 0x21F56, 2, 1, (Field('ship_count', 0, 2),))
@@ -154,7 +158,7 @@ POPUP_BOX = Region('popup_box', 0x31B4C, 0x1C, 5)
 POPUP_ORDER = Region('popup_order', 0x31BD8, 2, 5, tuple(Field(f'order{k}', 2 * k, 2) for k in range(5)))
 GALAXY = Region('galaxy', 0x31BE2, 0x22, 1, (
     Field('current_player', 0, 2), Field('whole_galaxy_scale', 2, 2), Field('zoom_cap', 4, 2, 'i'),
-    Field('star_bg', 6, 1), Field('galaxy_width', 7, 2), Field('galaxy_height', 9, 2), Field('fleet_icon_count', 11, 2),
+    Field('map_background', 6, 1), Field('galaxy_width', 7, 2), Field('galaxy_height', 9, 2), Field('fleet_icon_count', 11, 2),
     *(f for k in range(4) for f in (Field(f'nebula{k}_x', 13 + 5 * k, 2), Field(f'nebula{k}_y', 15 + 5 * k, 2),
                                     Field(f'nebula{k}_kind', 17 + 5 * k, 1))),
     Field('nebula_count', 0x21, 1)))
@@ -175,26 +179,28 @@ MSG_STATE = Region('msg_state', 0x32826, 24, 1, (
     *(Field(f'msg_count{k}', 16 + k, 1) for k in range(8))))
 MSG_FLAGS = Region('msg_flags', 0x3283E, 2, 1, (Field('msgs_shown_mask', 0, 1), Field('displayed_news', 1, 1)))
 COUNCIL = Region('council', 0x32840, 16, 1, (
-    Field('council_flag', 0, 2), Field('next_council_turn', 2, 2), Field('antaran_strength_level', 4, 2),
-    Field('antaran_invasion_chance', 6, 2), Field('save_block_code', 8, 2), Field('last_event_stardate', 10, 4),
+    Field('council_session', 0, 2), Field('next_council_turn', 2, 2), Field('invader_strength_level', 4, 2),
+    Field('invader_invasion_chance', 6, 2), Field('save_block_code', 8, 2), Field('last_event_stardate', 10, 4),
     Field('event_delay', 14, 2)))
-ANTARANS = Region('antarans', 0x32850, 0x42, 1, (
-    Field('invasion_pressure', 0, 2), Field('defense_points', 2, 2), Field('offense_points', 4, 2),
+INVADERS = Region('invaders', 0x32850, 0x42, 1, (
+    Field('invasion_pressure', 0, 2), Field('offense_points', 2, 2), Field('defense_points', 4, 2),
     *(Field(f'defense_ships{k}', 6 + 2 * k, 2) for k in range(9)),
     *(Field(f'offense_ships{k}', 0x18 + 2 * k, 2) for k in range(9)),
     *(Field(f'offense_deployed{k}', 0x2A + 2 * k, 2) for k in range(9)),
-    Field('invasion_stopped', 0x3C, 1), Field('last_attack_stardate', 0x3D, 2), Field('player_mask', 0x41, 1)))
+    Field('invasion_stopped', 0x3C, 1), Field('last_attack_stardate', 0x3D, 4), Field('player_mask', 0x41, 1)))
 MAP_VIEW = Region('map_view', 0x32892, 6, 1, (Field('view_scale', 0, 2), Field('view_x', 2, 2), Field('view_y', 4, 2)))
 TAIL_START = PLAYER.end         # 0x21F56 (u16 ship count, then the ship table to 0x31B4C)
 REGIONS = (HEADER, COLONY, PLANET_COUNT, PLANET, STAR_COUNT, STAR, LEADER, PLAYER_COUNT, PLAYER, SHIP_COUNT, SHIP,
            POPUP_BOX, POPUP_ORDER, GALAXY, HISTORY_HEAD, TURN_COUNTER, HISTORY_MAX, REPORT_COUNT, REPORT, REPORT_FLAGS,
-           EVENT, MSG, MSG_STATE, MSG_FLAGS, COUNCIL, ANTARANS, MAP_VIEW)
+           EVENT, MSG, MSG_STATE, MSG_FLAGS, COUNCIL, INVADERS, MAP_VIEW)
 
 
 def _value(buf: bytes, base: int, f: Field):
     raw = buf[base + f.off: base + f.off + f.size]
     if f.kind == 's':
         return raw.split(b'\0', 1)[0].decode('latin-1')
+    if f.kind == 'h':
+        return raw.hex()
     return int.from_bytes(raw, 'little', signed=f.kind == 'i')
 
 
@@ -270,6 +276,12 @@ def diff_saves(a: bytes, b: bytes, ignore: set[int] | frozenset[int] = frozenset
     return result
 
 
+def _short(v, n: int = 40) -> str:
+    """repr() of a field value for the text summary; long hex arrays keep only their start (--json has everything)."""
+    t = repr(v)
+    return t if len(t) <= n else t[:n - 3] + "...'"
+
+
 def summary(res: dict, limit: int = 40) -> str:
     """Short text summary of a diff_saves() result."""
     lines = []
@@ -283,7 +295,7 @@ def summary(res: dict, limit: int = 40) -> str:
     for reg in res['regions']:
         lines.append(f"- {reg['name']}: {reg['changed_bytes']} bytes in {len(reg['elements'])} element(s)")
         for el in reg['elements'][:limit]:
-            parts = [f"{f['field']} {f['before']!r}->{f['after']!r}" for f in el['fields']]
+            parts = [f"{f['field']} {_short(f['before'])}->{_short(f['after'])}" for f in el['fields']]
             parts += [f"+0x{u['offset']:x}[{u['length']}] {u['before']}->{u['after']}" for u in el['unknown'][:6]]
             more = len(el['unknown']) - 6
             lines.append(f"    #{el['index']} @0x{el['offset']:x}: " + '; '.join(parts) +

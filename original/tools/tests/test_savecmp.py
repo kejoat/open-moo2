@@ -224,12 +224,12 @@ class DiffTest(unittest.TestCase):
         self.assertEqual(tail[-1].end, 0x32898)         # then 1000 reserved bytes up to the file size
         self.assertEqual(tail[-1].end + 1000, savecmp.EXPECTED_SIZE)
 
-    def test_event_antaran_and_leader_fields(self):
+    def test_event_invader_and_leader_fields(self):
         a, b = blank(), blank()
         ev = savecmp.EVENT.start + 9 * 0x13
         b[ev + 1], b[ev + 2] = 4, 20
         b[ev + 7:ev + 9] = (-3).to_bytes(2, 'little', signed=True)
-        b[savecmp.ANTARANS.start + 0x18 + 2 * 4] = 3
+        b[savecmp.INVADERS.start + 0x18 + 2 * 4] = 3
         lead = savecmp.LEADER.start + 5 * 59
         b[lead + 57], b[lead + 58] = 4, 2
         r = diff_saves(bytes(a), bytes(b))
@@ -237,7 +237,7 @@ class DiffTest(unittest.TestCase):
         got = {f['field']: f['after'] for f in by['event']['elements'][0]['fields']}
         self.assertEqual(got, {'state': 4, 'timer': 20, 'amount_b': -3})
         self.assertEqual(by['event']['elements'][0]['index'], 0x13)
-        self.assertEqual(by['antarans']['elements'][0]['fields'][0]['field'], 'offense_ships4')
+        self.assertEqual(by['invaders']['elements'][0]['fields'][0]['field'], 'offense_ships4')
         got = {f['field']: f['after'] for f in by['leader']['elements'][0]['fields']}
         self.assertEqual(got, {'status': 4, 'employer': 2})
         self.assertEqual(r['raw_ranges'], [])

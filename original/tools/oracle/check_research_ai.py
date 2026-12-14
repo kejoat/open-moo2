@@ -76,7 +76,7 @@ def poke_world(o: Oracle, recs: list, opts: R.Options, state: int) -> None:
     for i, rec in enumerate(recs):
         o.write(C.PLAYER + i * REC, bytes(rec))
     o.write(C.G_RESTRICT, bytes([opts.tactical_combat_off]))
-    o.write(C.G_FLAG34, bytes([opts.antaran_attacks]))
+    o.write(C.G_FLAG34, bytes([opts.invader_attacks]))
     o.write(G_DIFFICULTY, bytes([opts.difficulty]))
     o.w32(G_STARDATE, opts.stardate_x10)
     o.w16(G_PLAYERS, len(recs))
@@ -103,7 +103,7 @@ def run(args) -> int:
     for _ in range(args.count):
         recs = rand_world(rng, t)
         p = rng.randrange(len(recs))
-        opts = R.Options(tactical_combat_off=rng.choice([0, 0, 1]), antaran_attacks=rng.choice([0, 1]),
+        opts = R.Options(tactical_combat_off=rng.choice([0, 0, 1]), invader_attacks=rng.choice([0, 1]),
                          difficulty=rng.choice([0, 1, 2, 3, 4, 4]),
                          stardate_x10=rng.choice([35000, 35100, 35149, 35150, 34999, 36000, rng.randrange(65536)]))
         state = rng.getrandbits(32)

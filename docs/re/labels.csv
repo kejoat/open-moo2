@@ -535,3 +535,30 @@ address,name,comment
 0x0010db69,research_dialog_open,"code: wrapper that opens the research choice dialog (screen set-up and fade). Static (#80)."
 0x001032fb,research_field_to_app,"code: (field=EAX) -> id; fields above 0x4a map to field + 0x81 (the app of a repeatable field), others unchanged. Static (#80)."
 0x000fd911,research_first_choice_check,"code: (player, show) -> 0/2; once the stardate is above 3500.0 and the target is 0 (field state of 0 is done) opens the choice dialog (2). Verified in the running game 2026-12-15 (#80: a save with target 0 opens the dialog at the turn change)."
+0x0018afdc,popup_boxes,"data: 5 x 0x1C bytes, state of the map popup boxes; save file 0x31B4C. Memory equal to the file after a load (live 2026-12-15, #77)."
+0x001912e8,popup_box_order,data: u16[5] stacking order of the popup boxes; save file 0x31BD8. Live 2026-12-15 (#77).
+0x0019199c,current_player,"data: s16 empire whose turn it is; save file 0x31BE2 (colony_count 0x191996, player_count 0x191998 are in the row of ship_count). Live 2026-12-15 (#77)."
+0x00191f0a,map_background_index,data: u8 background picture choice of the map; save file 0x31BE8. Live 2026-12-15 (#77).
+0x00191a0a,galaxy_height,data: s16 galaxy height in galaxy units (width at 0x191a0c); save file 0x31BEB. Live 2026-12-15 (#77).
+0x001919f0,fleet_icon_count,data: s16 number of fleet icon buttons; save file 0x31BED. Live 2026-12-15 (#77).
+0x00175634,history_block,"data: 12 bytes: u16 step (2), u16 recorded turns (the turn number, capped at 350), u16[4] per-graph maxima used to scale the history arrays; save file 0x31C04. Live 2026-12-15 (#77)."
+0x001a3502,report_count,"data: u16 number of queued turn reports (at most 50); save file 0x31C10, the records follow at 0x31C12. Live 2026-12-15 (#77)."
+0x001a314c,report_queue,data: 50 x 19 bytes of turn report records (queue is emptied at the turn start); save file 0x31C12. Live 2026-12-15 (#77).
+0x001a350d,reports_done,"data: u8 flag; save file 0x31FC8, followed by u8[8] interesting-this-turn flags (0x1a3124) and u8[9] colonize-check flags (0x1a3504). Live 2026-12-15 (#77)."
+0x001a3124,interesting_flags,data: u8[8] per empire flag that something worth a message happened this turn; save file 0x31FC9. Live 2026-12-15 (#77).
+0x001a3504,colonize_check_flags,data: u8[9] per empire flags of the colonize check; save file 0x31FD1. Live 2026-12-15 (#77).
+0x001a2414,message_queue,"data: 100 x 18 bytes of per-empire message records (empire e uses msg_first[e] .. +msg_count[e], capacity msg_capacity[e] = 20 each for 5 empires); save file 0x3211E. Live 2026-12-15 (#77)."
+0x001a240c,msg_first,"data: u8[8] first message index per empire; save file 0x32826 (msg_capacity 0x1a2b24 at 0x3282E, msg_count 0x1a2b1c at 0x32836). Live 2026-12-15 (#77)."
+0x001a2b24,msg_capacity,data: u8[8] message capacity per empire (100 divided by the number of empires); save file 0x3282E. Live 2026-12-15 (#77).
+0x001a2b1c,msg_count,data: u8[8] queued messages per empire; save file 0x32836. Live 2026-12-15 (#77).
+0x001a350f,msgs_shown_mask,data: u8 bit mask per empire: message screen already shown this turn; save file 0x3283E. Live 2026-12-15 (#77).
+0x001a350e,news_shown,"data: u8 news screen shown this turn (0 -> 1 when the event announcement screen appeared, live 2026-12-15 #77); save file 0x3283F."
+0x001920e2,council_session,"data: u16 council state; save file 0x32840 (next_council_turn 0x1920e4 at 0x32842, 25 at the start of a game). Live 2026-12-15 (#77)."
+0x001920e4,next_council_turn,data: u16 turn of the next council meeting (25 in every start save); save file 0x32842. Live 2026-12-15 (#77).
+0x0019194a,invader_strength_level,data: u16 race 13 build-up level; save file 0x32844. Static (#77).
+0x001919b6,invader_invasion_chance,data: u16 invasion chance parameter; save file 0x32846. Static (#77).
+0x001919e4,save_block_code,data: u16 code that blocks saving when non-zero; save file 0x32848. Static (#77).
+0x00192cec,event_delay,"data: u16 turns since the last event, grows 2, 3, 4, 5 and stays at 5 (observed over 32 turns); save file 0x3284E. Live 2026-12-15 (#77)."
+0x00191bdc,settings_block,"data: 553-byte settings block (the player options plus the new-game parameters at +0xD3..+0xDE); save file 0x2E. A load takes only the new-game parameters and the byte at +2 from the save, the rest stays the player's (live 2026-12-15, #77)."
+0x00191cb1,player_count,"data: u8 number of empires of the new game (2 and 5 seen, equals the player table count); save file 0x103. Verified over 98 saves (#77)."
+0x00191cb2,galaxy_size,data: u8 galaxy size 0 small (20 stars) / 1 medium (36 stars); save file 0x104. Verified over 98 saves (#77).
