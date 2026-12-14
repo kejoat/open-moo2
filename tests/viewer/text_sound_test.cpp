@@ -27,7 +27,9 @@ std::size_t lit_pixels(const render::Framebuffer8& fb) {
     std::size_t n = 0;
     for (std::int32_t y = 0; y < fb.size().h; ++y) {
         for (std::int32_t x = 0; x < fb.size().w; ++x) {
-            n += fb.at({x, y}) != 0 ? 1 : 0;
+            if (fb.at({x, y}) != 0) {
+                ++n;
+            }
         }
     }
     return n;
