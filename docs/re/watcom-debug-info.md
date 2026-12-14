@@ -18,6 +18,7 @@ appear in public files. This page has counts and layouts only; `labels.csv` keep
 py -3 -I original/tools/watcomdbg.py <EXE> --summary                      # statistics (default)
 py -3 -I original/tools/watcomdbg.py <EXE> --json [--summary]             # whole parse (or the statistics) as JSON on stdout
 py -3 -I original/tools/watcomdbg.py <EXE> --csv local/re/watcom-symbols/<build>.csv --lines-csv local/re/watcom-symbols/<build>-lines.csv
+py -3 -I original/tools/watcomdbg.py ORION150.EXE --end-offset 2644842 --summary  # block followed by other data (community 1.50 EXE)
 py -3 -I -m unittest discover original/tools/tests                         # synthetic tests, no game data
 # Ghidra (private project copy, see "Ghidra" below)
 powershell -File original\tools\ghidra\run.ps1 -ProjectDir local\ghidra\watcom-dbg -Script ApplyWatcomSymbols.java -ScriptArgs <csv>,merge
@@ -25,6 +26,8 @@ powershell -File original\tools\ghidra\run.ps1 -ProjectDir local\ghidra\watcom-d
 
 - `watcomdbg.py` (own code, Python stdlib): exit 0 ok, 1 no Watcom debug information, 2 malformed input or
   usage/IO error (the message names the file offset and the values). `--verbose` logs every section and module.
+  `--end-offset N` reads a debug block that ends at file offset N instead of the file end (offsets in the output stay
+  file offsets); without it, a file with data after the block fails with a hint to pass the option.
 - `--csv` / `--lines-csv` refuse any path inside a git checkout except its git-ignored `local/` folder.
 - Symbol CSV columns: `address` (linear, as Ghidra shows it), `segment`, `offset`, `kind` (code/data), `scope`
   (public, static, static_local), `module_index`, `module`, `name`, `size` and `params`/`signature` (only for
