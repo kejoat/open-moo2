@@ -1,0 +1,2097 @@
+// Port of the galaxy generator model (original/tools/galaxygen.py, verified against the original in #70). The tables
+// are kept as byte records with the save layout because the original reads some fields outside their records; those
+// quirks are part of the parity and are kept (and named where they matter).
+#include "openmoo2/sim/galaxy_generator.hpp"
+
+#include <algorithm>
+#include <cstddef>
+#include <cstdlib>
+#include <functional>
+#include <set>
+#include <stdexcept>
+#include <utility>
+
+#include "openmoo2/sim/rng.hpp"
+
+namespace openmoo2::sim {
+namespace {
+
+constexpr int kMaxStarSlots = 72;
+constexpr int kMaxPlanetSlots = 360;
+constexpr int kStarRec = 0x71;
+constexpr int kPlanetRec = 0x11;
+constexpr std::uint64_t kDrawLimit = 50'000'000;  // an endless retry loop (odd rule values) ends as an error
+
+// star record fields (offsets as in the save, docs/re/formats/save.md)
+constexpr int S_X = 0x0F, S_Y = 0x11, S_SIZE = 0x13, S_OWNER = 0x14, S_PICTURE = 0x15, S_CLASS = 0x16;
+constexpr int S_BLOCKED = 0x1F, S_SPECIAL = 0x28, S_WORMHOLE = 0x29, S_VISITED = 0x33, S_FLAGS8 = 0x42, S_ORBITS = 0x4A,
+              S_WORDS8 = 0x54, S_SAVED_SPECIAL = 0x64, S_IN_NEBULA = 0x6F;
+// planet record fields
+constexpr int P_COLONY = 0, P_STAR = 2, P_ORBIT = 3, P_KIND = 4, P_SIZE = 5, P_GRAVITY = 6, P_ZONE = 7, P_CLIMATE = 8,
+              P_PICTURE = 9, P_MINERALS = 10, P_FOOD = 11, P_FARMS = 13, P_SPECIAL = 15;
+
+constexpr int BLACK_HOLE = 6;
+constexpr int KIND_ASTEROIDS = 1, KIND_GAS_GIANT = 2, KIND_PLANET = 3;
+constexpr int SPECIAL_WORMHOLE = 1, SPECIAL_HERO = 8, SPECIAL_MONSTER = 9, SPECIAL_ARTIFACTS = 10, SPECIAL_ORION = 11;
+constexpr int CLIMATE_TERRAN = 8, CLIMATE_OCEAN = 5, CLIMATE_GAIA = 9;
+
+struct GenError : std::runtime_error {
+    using std::runtime_error::runtime_error;
+};
+
+std::size_t uz(int v) {
+    return static_cast<std::size_t>(v);
+}
+std::int64_t c_div(std::int64_t a, std::int64_t b) {
+    return a / b;
+}  // C++ truncates toward zero like the original
+int s16(std::int64_t v) {
+    return static_cast<std::int16_t>(static_cast<std::uint16_t>(v & 0xFFFF));
+}
+
+std::int64_t isqrt(std::int64_t v) {
+    if (v <= 0) {
+        return 0;
+    }
+    std::int64_t r = 0;
+    for (std::int64_t bit = std::int64_t{1} << 31; bit != 0; bit >>= 1) {
+        if ((r + bit) * (r + bit) <= v) {
+            r += bit;
+        }
+    }
+    return r;
+}
+std::int64_t isqrt_capped(std::int64_t v) {
+    return v >= 0xFFFE0001LL ? 0xFFFF : isqrt(v);
+}
+
+// The C library's qsort (shell sort below 16 elements, else a 3-way partition with a median-of-3 / ninther pivot), so
+// that equal keys end in the same order as in the original.
+using Pair = std::pair<int, int>;
+void watcom_qsort(std::vector<Pair>& items, const std::function<int(const Pair&, const Pair&)>& cmp,
+                  bool pivot_in_place) {
+    const auto at = [&items](int i) -> Pair& { return items[uz(i)]; };
+    const auto med3 = [&](int a, int b, int c) {
+        if (cmp(at(a), at(b)) > 0) {
+            if (cmp(at(a), at(c)) <= 0) {
+                return a;
+            }
+            return cmp(at(b), at(c)) > 0 ? b : c;
+        }
+        if (cmp(at(a), at(c)) >= 0) {
+            return a;
+        }
+        return cmp(at(b), at(c)) > 0 ? c : b;
+    };
+    const auto vecswap = [&](int a, int b, int k) {
+        for (int i = 0; i < k; ++i) {
+            std::swap(at(a + i), at(b + i));
+        }
+    };
+    std::function<void(int, int)> sort = [&](int lo, int n) {
+        while (n > 1) {
+            if (n < 16) {
+                for (const int gap : {3, 1}) {
+                    for (int p1 = lo + gap; p1 < lo + n; p1 += gap) {
+                        int p2 = p1;
+                        while (p2 > lo && cmp(at(p2 - gap), at(p2)) > 0) {
+                            std::swap(at(p2), at(p2 - gap));
+                            p2 -= gap;
+                        }
+                    }
+                }
+                return;
+            }
+            int mid = lo + (n >> 1);
+            if (n > 29) {
+                int p1 = lo;
+                int p2 = lo + n - 1;
+                if (n > 42) {
+                    const int s = n >> 3;
+                    p1 = med3(p1, p1 + s, p1 + 2 * s);
+                    mid = med3(mid - s, mid, mid + s);
+                    p2 = med3(p2 - 2 * s, p2 - s, p2);
+                }
+                mid = med3(p1, mid, p2);
+            }
+            Pair held{};
+            if (pivot_in_place) {
+                std::swap(at(lo), at(mid));
+            } else {
+                held = at(mid);
+            }
+            const auto pv = [&]() -> const Pair& { return pivot_in_place ? at(lo) : held; };
+            int pa = lo;
+            int pb = lo;
+            int pc = lo + n - 1;
+            int pd = lo + n - 1;
+            for (;;) {
+                while (pb <= pc) {
+                    const int c = cmp(at(pb), pv());
+                    if (c > 0) {
+                        break;
+                    }
+                    if (c == 0) {
+                        std::swap(at(pa), at(pb));
+                        ++pa;
+                    }
+                    ++pb;
+                }
+                while (pb <= pc) {
+                    const int c = cmp(at(pc), pv());
+                    if (c < 0) {
+                        break;
+                    }
+                    if (c == 0) {
+                        std::swap(at(pc), at(pd));
+                        --pd;
+                    }
+                    --pc;
+                }
+                if (pb > pc) {
+                    break;
+                }
+                std::swap(at(pb), at(pc));
+                ++pb;
+                --pc;
+            }
+            const int pn = lo + n;
+            int s = std::min(pa - lo, pb - pa);
+            vecswap(lo, pb - s, s);
+            s = std::min(pd - pc, pn - pd - 1);
+            vecswap(pb, pn - s, s);
+            const int r = pb - pa;
+            s = pd - pc;
+            if (r > 1) {
+                sort(lo, r);
+            }
+            lo = pn - s;
+            n = s;
+        }
+    };
+    sort(0, static_cast<int>(items.size()));
+}
+
+// > 0 when P and Q lie on the same side of the line (x1,y1)-(x2,y2), < 0 on opposite sides, 0 if P is on it.
+std::int64_t side(std::int64_t px, std::int64_t py, std::int64_t qx, std::int64_t qy, std::int64_t x1, std::int64_t y1,
+                  std::int64_t x2, std::int64_t y2) {
+    const std::int64_t d = (x2 - x1) * (py - y1) - (y2 - y1) * (px - x1);
+    if (d == 0) {
+        return 0;
+    }
+    const std::int64_t e = (x2 - x1) * (qy - y1) - (y2 - y1) * (qx - x1);
+    return d > 0 ? e : -e;
+}
+
+// Does the segment (x1,y1)-(x2,y2) pass within r of (cx, cy)? Integer test of the original, including its halving of
+// all values when the products would overflow 32 bits.
+bool lane_near(std::int64_t cx, std::int64_t cy, std::int64_t r, std::int64_t x1, std::int64_t y1, std::int64_t x2,
+               std::int64_t y2) {
+    std::int64_t a = 0;
+    std::int64_t b = 0;
+    std::int64_t val = 0;
+    std::int64_t r2 = 0;
+    bool near = false;
+    for (;;) {
+        a = y1 - y2;
+        b = x2 - x1;
+        const std::int64_t c = -(x2 * a + y2 * b);
+        val = a * cx + b * cy + c;
+        const std::int64_t absval = std::llabs(val);
+        const std::int64_t l2 = a * a + b * b;
+        r2 = r * r;
+        if (r2 == 0 || 0xFFFFFFFFLL / r2 >= l2) {
+            near = absval <= 0xFFFF && absval * absval <= r2 * l2;
+            break;
+        }
+        if (absval <= 0xFFFF) {
+            near = true;
+            break;
+        }
+        const std::int64_t q = isqrt_capped(l2);
+        if (absval <= r * q) {
+            near = true;
+            break;
+        }
+        if ((q + 1) * r < absval) {
+            break;
+        }
+        cx /= 2;
+        cy /= 2;
+        r /= 2;
+        x1 /= 2;
+        y1 /= 2;
+        x2 /= 2;
+        y2 /= 2;
+    }
+    if (!near) {
+        return false;
+    }
+    if (val == 0) {
+        if (x1 < x2) {
+            return x1 <= cx && cx <= x2;
+        }
+        if (x2 < x1) {
+            return x2 <= cx && cx <= x1;
+        }
+        if (y1 <= y2) {
+            return y1 <= cy && cy <= y2;
+        }
+        return y2 <= cy && cy <= y1;
+    }
+    std::int64_t pa = a;
+    std::int64_t pb = b;
+    int guard = 0;
+    while (pa * pa + pb * pb <= r2) {
+        pa += a;
+        pb += b;
+        if (++guard > 100000) {
+            throw GenError("lane test does not end (two stars at the same place)");
+        }
+    }
+    std::int64_t px = cx + pa;
+    std::int64_t py = cy + pb;
+    if (side(px, py, cx, cy, x1, y1, x2, y2) > 0) {
+        px = cx - pa;
+        py = cy - pb;
+    }
+    return side(x1, y1, x2, y2, px, py, cx, cy) <= 0;
+}
+
+// A step of `step` units along the longer axis from (x1, y1) toward (x2, y2), the other axis in proportion.
+std::pair<int, int> step_toward(int x1, int y1, int x2, int y2, int step) {
+    const int dy_t = s16(y2 - y1);
+    const int dx_t = s16(x2 - x1);
+    if (std::abs(dx_t) < std::abs(dy_t)) {
+        const int dy = (dy_t < 0 ? -1 : 1) * step;
+        return {s16(c_div(static_cast<std::int64_t>(dy) * dx_t, dy_t)), dy};
+    }
+    const int dx = (dx_t < 0 ? -1 : 1) * step;
+    return {dx, s16(c_div(static_cast<std::int64_t>(dx) * dy_t, dx_t))};
+}
+
+class Generator {
+public:
+    Generator(const GalaxyRules& rules, const GalaxyInputs& in, const GalaxySettings& cfg)
+        : R(rules), in_(in), cfg_(cfg), rng_(cfg.seed) {
+        const auto& g = R.size.at(cfg.size);
+        star_total_ = g[0];
+        cols_ = g[1];
+        rows_ = g[2];
+        ext_x_ = g[3];
+        ext_y_ = g[4];
+        scale_ = g[5];
+        stars_.assign(uz(kMaxStarSlots * kStarRec), 0);
+        planets_.assign(uz(kMaxPlanetSlots * kPlanetRec), 0);
+        races_ = cfg.races;
+        if (races_.empty()) {
+            races_.assign(cfg.players, RaceTraits{});
+        }
+        home_planets_.assign(cfg.players, -1);
+        food_worlds_.assign(8, -1);
+        leader_state_.assign(67, -1);
+        if (!cfg.leaders.empty()) {
+            leader_state_.assign(cfg.leaders.begin(), cfg.leaders.end());
+        }
+        name_index_.assign(kMaxStarSlots, -1);
+    }
+
+    GeneratedGalaxy run() {
+        rng_.set_seed(cfg_.seed);
+        bool first = true;
+        for (;;) {
+            universe(first);
+            first = false;
+            if (home_worlds()) {
+                break;
+            }
+        }
+        limit_planets(R.planet_limit);
+        for (int s = 0; s < star_total_; ++s) {
+            if (cls(s) == BLACK_HOLE) {
+                sset(s, S_VISITED, 0xFF);
+            }
+        }
+        place_monsters();
+        monsters_into_ships();
+        wormholes();
+        maroon_heroes();
+        block_lanes(R.lane_block_radius);
+        for (int s = star_total_ - 1; s >= 0; --s) {
+            sset(s, S_IN_NEBULA, in_nebula(x(s), y(s)) ? 1 : 0);
+        }
+        for (int s = 0; s < star_total_;
+             ++s) {  // at the home star name prompt only the first player's home keeps its mark
+            sset(s, S_OWNER, 0xFF);
+        }
+        if (home_planets_[0] > -1) {
+            sset(pget(home_planets_[0], P_STAR), S_OWNER, 0);
+        }
+        rng_.set_seed(cfg_.seed);
+        return result();
+    }
+
+private:
+    const GalaxyRules& R;
+    const GalaxyInputs& in_;
+    const GalaxySettings& cfg_;
+    Rng rng_;
+    int star_total_ = 0, cols_ = 0, rows_ = 0, ext_x_ = 0, ext_y_ = 0, scale_ = 0;
+    std::vector<std::uint8_t> stars_, planets_;
+    int bodies_used_ = 0;
+    std::vector<Nebula> nebulae_;
+    std::vector<int> name_order_, name_index_;
+    std::vector<std::pair<int, int>> colonies_;
+    std::vector<int> home_list_, home_planets_, food_worlds_;
+    std::vector<RaceTraits> races_;
+    int passes_ = 0;
+    int companion_ = 0;
+    bool make_food_ = false;
+    int wormhole_count_ = 0, hero_count_ = 0, monster_count_ = 0;
+    std::vector<int> leader_state_;
+    std::vector<std::pair<int, int>> stranded_;
+
+    // ---- random numbers ----------------------------------------------------------------------------------------
+    int rnd(int n) {
+        if (n <= 0) {
+            throw GenError("random draw with range " + std::to_string(n));
+        }
+        if (rng_.calls() > kDrawLimit) {
+            throw GenError("the generator does not end (more than 50 million draws): check the rule tables");
+        }
+        return static_cast<int>(rng_.rnd(static_cast<std::uint32_t>(n)));
+    }
+    // rnd(sum of weights), first index whose weight is >= the remaining value; -1 if the sum is 0
+    template <class C>
+    int weighted(const C& weights) {
+        std::int64_t total = 0;
+        for (const auto w : weights) {
+            total += w;
+        }
+        if (total == 0) {
+            return -1;
+        }
+        std::int64_t r = rnd(static_cast<int>(total));
+        std::size_t i = 0;
+        while (weights.at(i) < r) {
+            r -= weights[i];
+            ++i;
+        }
+        return static_cast<int>(i);
+    }
+
+    // ---- record access -----------------------------------------------------------------------------------------
+    int sget(int s, int off) const { return stars_.at(uz(s * kStarRec + off)); }
+    int sget_signed(int s, int off) const { return static_cast<std::int8_t>(sget(s, off)); }
+    void sset(int s, int off, int v) { stars_.at(uz(s * kStarRec + off)) = static_cast<std::uint8_t>(v & 0xFF); }
+    int sw(int s, int off) const {
+        const std::size_t i = uz(s * kStarRec + off);
+        return static_cast<std::int16_t>(static_cast<std::uint16_t>(stars_.at(i) | (stars_.at(i + 1) << 8)));
+    }
+    void sws(int s, int off, int v) {
+        const std::size_t i = uz(s * kStarRec + off);
+        stars_.at(i) = static_cast<std::uint8_t>(v & 0xFF);
+        stars_.at(i + 1) = static_cast<std::uint8_t>((v >> 8) & 0xFF);
+    }
+    int orbit(int s, int o) const { return sw(s, S_ORBITS + 2 * o); }
+    void set_orbit(int s, int o, int p) { sws(s, S_ORBITS + 2 * o, p); }
+    int pget(int p, int off) const { return planets_.at(uz(p * kPlanetRec + off)); }
+    void pset(int p, int off, int v) { planets_.at(uz(p * kPlanetRec + off)) = static_cast<std::uint8_t>(v & 0xFF); }
+    void pset_word(int p, int off, int v) {
+        pset(p, off, v);
+        pset(p, off + 1, v >> 8);
+    }
+    int pget_word(int p, int off) const {
+        return static_cast<std::int16_t>(static_cast<std::uint16_t>(pget(p, off) | (pget(p, off + 1) << 8)));
+    }
+    int cls(int s) const { return sget(s, S_CLASS); }
+    int x(int s) const { return sw(s, S_X); }
+    int y(int s) const { return sw(s, S_Y); }
+    int px(int v) const {
+        return static_cast<int>(c_div(static_cast<std::int64_t>(v) * 10, scale_));
+    }  // units -> map pixels
+    int gx(int v) const {
+        return static_cast<int>(c_div(static_cast<std::int64_t>(s16(v)) * scale_, 10));
+    }  // pixels -> units
+    int parsecs(int a, int b) const { return parsecs_xy(x(a), y(a), x(b), y(b)); }
+    static int parsecs_xy(int x1, int y1, int x2, int y2) {
+        const std::int64_t d2 =
+            static_cast<std::int64_t>(x1 - x2) * (x1 - x2) + static_cast<std::int64_t>(y1 - y2) * (y1 - y2);
+        std::int64_t q = isqrt_capped(d2 / 900);
+        while (q * q * 900 < d2) {
+            ++q;
+        }
+        return static_cast<int>(q);
+    }
+    std::int64_t dist2(int a, int b) const {
+        return static_cast<std::int64_t>(x(a) - x(b)) * (x(a) - x(b)) +
+               static_cast<std::int64_t>(y(a) - y(b)) * (y(a) - y(b));
+    }
+    static int star_size_from(int r) { return r < 3 ? 0 : (r < 7 ? 1 : 2); }
+
+    // ---- universe ----------------------------------------------------------------------------------------------
+    void universe(bool first) {
+        passes_ = 0;
+        for (;;) {
+            ++passes_;
+            shuffle_names();
+            if (first) {
+                rng_.set_seed(cfg_.seed);
+                first = false;
+            }
+            nebula_count();
+            if (!nebulae_.empty()) {
+                place_nebulae();
+            }
+            reset_tables();
+            if (place_stars(true, true)) {
+                continue;  // placement failed: start over (names are shuffled again)
+            }
+            for (int i = 0; i < star_total_; ++i) {
+                star_contents(i);
+            }
+            for (;;) {
+                if (!nebulae_.empty()) {
+                    fix_black_holes();
+                }
+                block_lanes(R.lane_block_radius);
+                if (connected()) {
+                    break;
+                }
+                place_stars(false, false);
+            }
+            return;
+        }
+    }
+
+    void reset_tables() {
+        bodies_used_ = 0;
+        std::fill(planets_.begin(), planets_.end(), std::uint8_t{0});
+        std::fill(stars_.begin(), stars_.end(), std::uint8_t{0});
+        wormhole_count_ = hero_count_ = 0;
+        monster_count_ = 0;
+    }
+
+    void shuffle_names() {
+        const int n = static_cast<int>(in_.star_names.size());
+        name_order_.resize(uz(n));
+        for (int i = 0; i < n; ++i) {
+            name_order_[uz(i)] = i;
+        }
+        for (int k = 0; k < n; ++k) {
+            const int a = rnd(n) - 1;
+            const int b = rnd(n) - 1;
+            if (a != b) {
+                std::swap(name_order_[uz(a)], name_order_[uz(b)]);
+            }
+        }
+    }
+
+    void nebula_count() {
+        const auto& nc = R.nebula_count.at(cfg_.size);
+        const int n = rnd(nc[0]) + nc[1];
+        nebulae_.assign(uz(std::max(n, 0)), Nebula{});
+    }
+
+    void place_nebulae() {
+        const int count = static_cast<int>(nebulae_.size());
+        std::vector<int> kinds;
+        for (int i = 0; i < count; ++i) {
+            kinds.push_back(rnd(12) - 1);
+        }
+        int margin = 20;
+        const int dx_min = margin + px(165);
+        const int dy_min = margin + px(130);
+        const int y_end = 400 - px(130);
+        const int x_end = 506 - px(165);
+        int attempt = 0;
+        for (;;) {
+            ++attempt;
+            if (attempt > 100) {
+                nebulae_.resize(1);
+                return;
+            }
+            const int nx = rnd(506 - in_.nebula_width);
+            const int ny = rnd(400 - in_.nebula_height);
+            nebulae_[0] = Nebula{static_cast<std::uint16_t>(gx(nx)), static_cast<std::uint16_t>(gx(ny)),
+                                 static_cast<std::uint8_t>(kinds[0])};
+            if (count <= 1) {
+                return;
+            }
+            const std::int64_t min_d2 = static_cast<std::int64_t>(dx_min + margin) * (dx_min + margin) +
+                                        static_cast<std::int64_t>(dy_min + margin) * (dy_min + margin);
+            const auto points = far_points(nx, ny, 10, 10, x_end, y_end, min_d2, 30000);
+            if (count > static_cast<int>(points.size())) {
+                margin -= 10;
+                continue;
+            }
+            std::vector<Pair> chosen{{nx, ny}};
+            for (const auto& p : points) {
+                if (chosen.size() >= 10000) {
+                    break;
+                }
+                bool ok = true;
+                for (const auto& q : chosen) {
+                    const std::int64_t ddx = p.first - q.first;
+                    const std::int64_t ddy = p.second - q.second;
+                    if (!(p == q || ddx * ddx + ddy * ddy >= min_d2)) {
+                        ok = false;
+                        break;
+                    }
+                }
+                if (ok) {
+                    chosen.push_back(p);
+                }
+            }
+            if (count > static_cast<int>(chosen.size())) {
+                if (attempt % 20 == 0) {
+                    margin -= 10;
+                }
+                continue;
+            }
+            std::vector<int> weights(chosen.size(), 1);
+            for (int s = 0; s < count; ++s) {
+                const int k = weighted(weights);
+                nebulae_[uz(s)] = Nebula{static_cast<std::uint16_t>(gx(chosen[uz(k)].first)),
+                                         static_cast<std::uint16_t>(gx(chosen[uz(k)].second)),
+                                         static_cast<std::uint8_t>(kinds[uz(s)])};
+                weights[uz(k)] = 0;
+            }
+            return;
+        }
+    }
+
+    void shuffle_list(std::vector<int>& values) {
+        const int n = static_cast<int>(values.size());
+        for (int k = 0; k < n * 3 / 2; ++k) {
+            const int a = rnd(n) - 1;
+            const int b = rnd(n) - 1;
+            if (a != b) {
+                std::swap(values[uz(a)], values[uz(b)]);
+            }
+        }
+    }
+
+    std::vector<Pair> far_points(int pxv, int pyv, int x0, int y0, int x1, int y1, std::int64_t min_d2,
+                                 std::size_t cap) {
+        std::vector<int> xs(640, -1);
+        std::vector<int> ys(480, -1);
+        for (int v = x0; v < std::min(x1, 640); ++v) {
+            xs[uz(v)] = v;
+        }
+        for (int v = y0; v < std::min(y1, 480); ++v) {
+            ys[uz(v)] = v;
+        }
+        shuffle_list(xs);
+        shuffle_list(ys);
+        std::vector<Pair> out;
+        for (const int xv : xs) {
+            if (xv < 0) {
+                continue;
+            }
+            for (const int yv : ys) {
+                const std::int64_t ddx = pxv - xv;
+                const std::int64_t ddy = pyv - yv;
+                if (yv >= 0 && ddx * ddx + ddy * ddy >= min_d2) {
+                    out.emplace_back(xv, yv);
+                    if (out.size() >= cap) {
+                        return out;
+                    }
+                }
+            }
+        }
+        return out;
+    }
+
+    int star_class() {
+        std::array<std::int32_t, kStarClassCount> w{};
+        for (std::size_t k = 0; k < kStarClassCount; ++k) {
+            w[k] = R.star_class_weights[k][cfg_.age];
+        }
+        return weighted(w);
+    }
+
+    int text_width(int font, const std::string& text) const {
+        const auto& f = in_.fonts.at(uz(font));
+        int total = 0;
+        for (const char ch : text) {
+            const auto c = static_cast<std::uint8_t>(ch);
+            if (c == 0 || c == 0x15) {
+                break;
+            }
+            if (c >= 32) {
+                total += f.advance[c] + f.spacing;
+            }
+        }
+        return total;
+    }
+
+    // Positions (and on the first pass classes and names) of all stars; true = failed, start over.
+    bool place_stars(bool color, bool names) {
+        const int cell_w = ext_x_ / cols_;
+        const int cell_h = ext_y_ / rows_;
+        const int max_px = px(ext_x_);
+        const int max_py = px(ext_y_);
+        const auto& place = R.placement.at(cfg_.size);
+        const int min_dist = place[0];
+        const int margin = place[1];
+        const int font = place[2];
+        const int half_box = R.star_box / 2;
+        for (int i = 0; i < star_total_; ++i) {
+            const int xbase = (i % cols_) * cell_w;
+            const int ybase = (cell_h * i) / cols_;
+            if (color) {
+                sset(i, S_CLASS, star_class());
+            }
+            int width = 0;
+            if (names) {
+                const int idx = name_order_.at(uz(i));
+                name_index_[uz(i)] = idx;
+                const std::string& name = in_.star_names[uz(idx)];
+                std::string label = "(" + name + ")";
+                if (name.size() < 7) {
+                    label += 'w';
+                }
+                width = text_width(font, label);
+                if (passes_ >= 3) {
+                    width = 32 + rnd(8) + rnd(8) + rnd(8);
+                }
+            } else {
+                width = 32 + rnd(8) + rnd(8) + rnd(8);
+            }
+            width = s16(width);
+            int tries = 0;
+            for (;;) {
+                int xv = 0;
+                int pxi = 0;
+                for (;;) {
+                    xv = s16(xbase + rnd(cell_w * 2)) % ext_x_;
+                    pxi = px(xv);
+                    if (24 <= pxi && pxi <= max_px - half_box) {
+                        break;
+                    }
+                }
+                sws(i, S_X, xv);
+                for (;;) {
+                    const int yv = s16(ybase + rnd(cell_h * 2)) % ext_y_;
+                    const int pyi = px(yv);
+                    if (22 <= pyi && pyi <= max_py - (margin + half_box)) {
+                        sws(i, S_Y, yv);
+                        break;
+                    }
+                }
+                if (!position_bad(i, width, min_dist, pxi)) {
+                    break;
+                }
+                ++tries;
+                if (tries > 150) {
+                    tries = 0;
+                    for (;;) {
+                        const int fx = rnd(393) + 20;
+                        const int fy = rnd(341) + 20;
+                        sws(i, S_X, gx(fx));
+                        sws(i, S_Y, gx(fy));
+                        if (!position_bad(i, width, min_dist, fx)) {
+                            break;
+                        }
+                        ++tries;
+                        if (tries > 150) {
+                            return true;
+                        }
+                    }
+                    break;
+                }
+            }
+        }
+        return false;
+    }
+
+    bool position_bad(int i, int width, int min_dist, int px_i) const {
+        const int xi = px(x(i));
+        const int yi = px(y(i));
+        const int max_px = px(ext_x_);
+        for (int j = 0; j < i; ++j) {
+            const int dx = px(x(j)) - xi;
+            const int dy = px(y(j)) - yi;
+            if (cls(j) == BLACK_HOLE || cls(i) == BLACK_HOLE) {
+                if (parsecs(i, j) < 5) {
+                    return true;
+                }
+                continue;
+            }
+            const bool near = dx * dx + dy * dy <= 800;
+            const bool label = std::abs(dy) < min_dist && std::abs(dx) < width;
+            const bool row = std::abs(dy) < 15 && std::abs(dx) < px(60);
+            const bool edge = static_cast<int>(c_div(width * 2, 3)) + px_i > max_px;
+            if (near || label || row || edge) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    void star_contents(int i) {
+        for (int k = 0; k < 8; ++k) {
+            sws(i, S_WORDS8 + 2 * k, 0xFFFF);
+        }
+        for (int k = 0; k < 8; ++k) {
+            sset(i, S_FLAGS8 + k, 0xFF);
+        }
+        sset(i, S_WORMHOLE, 0xFF);
+        sset(i, S_OWNER, 0xFF);
+        sset(i, S_SIZE, star_size_from(rnd(10) - 1));
+        sset(i, S_PICTURE, rnd(3) - 1);
+        for (int o = 0; o < 5; ++o) {
+            set_orbit(i, o, -1);
+        }
+        companion_ = 0;
+        int bodies = 0;
+        if (cls(i) < BLACK_HOLE) {
+            const int r = rnd(10) - 1;
+            bodies = cls(i) < 6 ? R.body_count.at(uz(r)).at(uz(cls(i))) : 0;
+            for (int k = 0; k < bodies; ++k) {
+                add_body(i);
+            }
+        }
+        if (cls(i) != BLACK_HOLE && bodies > 0 && i > 0) {
+            star_special(i);
+        }
+        sset(i, S_WORMHOLE, 0xFF);
+    }
+
+    int free_orbit(int s) {
+        std::array<std::int32_t, kOrbitCount> weights{};
+        for (std::size_t o = 0; o < kOrbitCount; ++o) {
+            weights[o] = R.orbit_weights[o][cfg_.age];
+        }
+        for (;;) {
+            const int o = weighted(weights);
+            if (orbit(s, o) == -1) {
+                return o;
+            }
+        }
+    }
+
+    int body_kind(int s, int o) {
+        for (;;) {
+            const int r = rnd(10) - 1;
+            int kind = R.body_kind.at(uz(r)).at(uz(o));
+            if (kind == 4) {
+                const int a = rnd(100);
+                if (r == 1 && a < 11 && o == 0) {
+                    companion_ = 1;
+                    kind = cls(s) == 0 ? 5 : cls(s) + 4;
+                } else {
+                    kind = KIND_ASTEROIDS;
+                }
+            }
+            if (kind == KIND_GAS_GIANT && o == 0) {
+                continue;
+            }
+            return kind;
+        }
+    }
+
+    void add_body(int s) {
+        const int o = free_orbit(s);
+        const int kind = body_kind(s, o);
+        if (kind >= 1 && kind <= 3) {
+            const int p = bodies_used_;
+            set_orbit(s, o, p);
+            pset(p, P_ORBIT, o);
+            pset(p, P_KIND, kind);
+            fill_planet(s, p);
+            ++bodies_used_;
+        }
+    }
+
+    // Size, minerals, gravity, zone, climate, picture, farms, food of body p (the original's per-body step).
+    void fill_planet(int s, int p) {
+        pset(p, P_STAR, s);
+        int r = rnd(10);
+        int size = 0xFF;
+        for (std::size_t k = 0; k < 5; ++k) {
+            if (r <= R.size_limits[k]) {
+                size = static_cast<int>(k);
+                break;
+            }
+        }
+        pset(p, P_SIZE, size);
+        r = rnd(10) - 1;
+        const int minerals = (cls(s) >= 0 && cls(s) < 6) ? R.minerals.at(uz(r)).at(uz(cls(s))) : 0xFF;
+        pset(p, P_MINERALS, minerals);
+        pset(p, P_GRAVITY, minerals < 5 ? R.gravity.at(uz(minerals)).at(uz(size)) : 0);
+        const int zn = zone(p);
+        pset(p, P_ZONE, zn);
+        pset(p, P_CLIMATE, climate(zn));
+        pset(p, P_PICTURE, rnd(3) - 1);
+        secondary(s, p);
+    }
+
+    int zone(int p) const {
+        int o = pget(p, P_ORBIT);
+        const int c = cls(pget(p, P_STAR));
+        if (companion_ == 1) {
+            o -= 2;
+            if (o < 0) {
+                return 0;
+            }
+        }
+        return c < 6 ? R.zone.at(uz(c)).at(uz(o)) : 0;
+    }
+
+    int climate(int zn) {
+        const auto& table = cfg_.age == 2 ? R.climate_weights_organic : R.climate_weights;
+        std::array<std::int32_t, kClimateCount> weights{};
+        for (std::size_t k = 0; k < kClimateCount; ++k) {
+            weights[k] = table[k].at(uz(zn));
+        }
+        if (make_food_) {
+            std::vector<int> food;
+            for (std::size_t k = 0; k < kClimateCount; ++k) {
+                if (weights[k] != 0 && R.food[k] > 0) {
+                    food.push_back(static_cast<int>(k));
+                }
+            }
+            if (food.size() == 1) {
+                return food[0];
+            }
+            for (;;) {
+                const int c = weighted(weights);
+                if (c >= 0 && R.food[uz(c)] != 0) {
+                    return c;
+                }
+            }
+        }
+        return weighted(weights);
+    }
+
+    void secondary(int s, int p) {
+        const bool livable = cls(s) < 6 || sget(s, S_SPECIAL) == SPECIAL_ORION;
+        pset(p, P_FARMS, livable ? R.farms.at(uz(pget(p, P_SIZE))) : 0);
+        pset(p, P_FOOD, livable ? R.food.at(uz(pget(p, P_CLIMATE))) : 0);
+        pset_word(p, P_COLONY, 0xFFFF);
+    }
+
+    void star_special(int s) {
+        if (rnd(100) > R.special_none_limit) {
+            pick_special(s, true, 0);
+        }
+        if (rnd(100) - 1 < R.monster_chance.at(cfg_.difficulty)) {
+            ++monster_count_;
+        }
+    }
+
+    int pick_special(int s, bool apply, unsigned excluded) {
+        std::array<std::int32_t, 5> free{};
+        std::array<std::int32_t, 5> big{};
+        std::array<std::int32_t, 5> livable{};
+        for (int o = 0; o < 5; ++o) {
+            const int p = orbit(s, o);
+            if (p > -1 && pget(p, P_KIND) == KIND_PLANET && pget(p, P_SPECIAL) == 0) {
+                free[uz(o)] = 1;
+                const int c = pget(p, P_CLIMATE);
+                if (c == 3 || c == 7 || c == 4 || c == 5 || c == 6 || c == 8 || c == 9) {
+                    livable[uz(o)] = 1;
+                    if (pget(p, P_SIZE) >= 2) {
+                        big[uz(o)] = 1;
+                    }
+                }
+            }
+        }
+        const auto any = [](const std::array<std::int32_t, 5>& a) {
+            return std::any_of(a.begin(), a.end(), [](std::int32_t v) { return v != 0; });
+        };
+        std::array<std::int32_t, kSpecialKinds> weights{};
+        for (int k = 1; k < 12; ++k) {
+            if (((excluded >> k) & 1U) != 0U) {
+                continue;
+            }
+            if (k == SPECIAL_HERO && hero_count_ > cfg_.size + 2) {  // the original compares with the map zoom step
+                continue;                                            // (= size class at this time)
+            }
+            if ((k == 6 || k == 7) && !any(big)) {
+                continue;
+            }
+            if (k == SPECIAL_ARTIFACTS && !any(livable)) {
+                continue;
+            }
+            if (k == SPECIAL_MONSTER) {
+                continue;  // weight 0 anyway
+            }
+            weights[uz(k)] = R.special_weights[uz(k)];
+        }
+        int tries = 0;
+        for (;;) {
+            const int k = weighted(weights);
+            bool done = false;
+            if (k == SPECIAL_WORMHOLE) {
+                if (apply && wormhole_count_ < cfg_.size * 4 + 4) {
+                    ++wormhole_count_;
+                    done = true;
+                }
+            } else if (k == SPECIAL_HERO) {
+                ++hero_count_;
+                if (apply) {
+                    sset(s, S_SPECIAL, k);
+                }
+                done = true;
+            } else if (k == 2 || k == 3 || k == 9) {
+                if (apply) {
+                    sset(s, S_SPECIAL, k);
+                }
+                done = true;
+            } else if (k == 4 || k == 5 || k == 6 || k == 7 || k == 10) {
+                const auto& pool = (k == 4 || k == 5) ? free : ((k == 6 || k == 7) ? big : livable);
+                const int o = weighted(pool);
+                if (o > -1) {
+                    if (apply) {
+                        pset(orbit(s, o), P_SPECIAL, k);
+                        sset(s, S_SPECIAL, k);
+                    }
+                    done = true;
+                }
+            }
+            ++tries;
+            if (!done && tries > 100) {
+                return 0;
+            }
+            if (done) {
+                return k;
+            }
+        }
+    }
+
+    // ---- nebulae, black holes, lanes -------------------------------------------------------------------------------
+    bool in_nebula(int xv, int yv) const {
+        for (const auto& n : nebulae_) {
+            const int u = static_cast<int>(c_div(xv - n.x, 3));
+            const int v = static_cast<int>(c_div(yv - n.y, 3));
+            if (u < 0 || v < 0) {
+                continue;
+            }
+            const auto& pic = in_.nebula_masks.at(n.kind);
+            if (pic.size() < 4) {
+                continue;
+            }
+            const int w = pic[0] | (pic[1] << 8);
+            const int h = pic[2] | (pic[3] << 8);
+            if (u < w && v < h) {
+                const std::size_t k = uz(0x10 + v * w + u);
+                if (k < pic.size() && pic[k] > 5) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    void fix_black_holes() {
+        const int a = R.black_hole_square;
+        const int h = a / 2;
+        for (int s = 0; s < star_total_; ++s) {
+            if (cls(s) != BLACK_HOLE) {
+                continue;
+            }
+            const int xv = x(s);
+            const int yv = y(s);
+            const Pair pts[8] = {{xv, yv},     {xv + a, yv},     {xv, yv + a},     {xv + a, yv + a},
+                                 {xv + h, yv}, {xv + a, yv + h}, {xv + h, yv + a}, {xv, yv + h}};
+            bool hit = false;
+            for (const auto& p : pts) {
+                if (in_nebula(s16(p.first), s16(p.second))) {
+                    hit = true;
+                    break;
+                }
+            }
+            if (hit) {
+                int tries = 0;
+                for (;;) {
+                    sset(s, S_CLASS, star_class());
+                    if (tries > 200) {
+                        sset(s, S_CLASS, 4);
+                    }
+                    ++tries;
+                    if (cls(s) < 6) {
+                        break;
+                    }
+                }
+                add_body(s);
+                sset(s, S_VISITED, 0);
+            }
+        }
+    }
+
+    void block_lanes(int radius) {
+        std::vector<int> holes;
+        for (int s = 0; s < star_total_; ++s) {
+            if (cls(s) == BLACK_HOLE) {
+                holes.push_back(s);
+            }
+        }
+        for (int s = 0; s < star_total_; ++s) {
+            for (int k = 0; k < 9; ++k) {
+                sset(s, S_BLOCKED + k, 0);
+            }
+        }
+        for (int i = 0; i < star_total_; ++i) {
+            if (cls(i) == BLACK_HOLE) {
+                continue;
+            }
+            for (int j = 0; j < i; ++j) {
+                if (cls(j) == BLACK_HOLE) {
+                    continue;
+                }
+                for (const int b : holes) {
+                    if (lane_near(x(b), y(b), radius, x(i), y(i), x(j), y(j))) {
+                        sset(i, S_BLOCKED + (j >> 3), sget(i, S_BLOCKED + (j >> 3)) | (1 << (j & 7)));
+                        sset(j, S_BLOCKED + (i >> 3), sget(j, S_BLOCKED + (i >> 3)) | (1 << (i & 7)));
+                        break;
+                    }
+                }
+            }
+        }
+    }
+
+    bool blocked(int i, int j) const { return ((sget(i, S_BLOCKED + (j >> 3)) >> (j & 7)) & 1) != 0; }
+
+    bool connected() {
+        std::vector<int> parent(uz(star_total_), -1);
+        const auto root = [&](int a) {
+            while (parent[uz(a)] >= 0) {
+                a = parent[uz(a)];
+            }
+            return a;
+        };
+        const auto unite = [&](int a, int b) {
+            const int ra = root(a);
+            const int rb = root(b);
+            while (parent[uz(a)] >= 0) {  // path compression
+                const int next = parent[uz(a)];
+                parent[uz(a)] = ra;
+                a = next;
+            }
+            while (parent[uz(b)] >= 0) {
+                const int next = parent[uz(b)];
+                parent[uz(b)] = rb;
+                b = next;
+            }
+            if (ra != rb) {
+                if (rnd(2) == 1) {
+                    parent[uz(ra)] = rb;
+                } else {
+                    parent[uz(rb)] = ra;
+                }
+            }
+        };
+        for (int i = 0; i < star_total_; ++i) {
+            if (cls(i) == BLACK_HOLE) {
+                continue;
+            }
+            for (int j = i + 1; j < star_total_; ++j) {
+                if (cls(j) == BLACK_HOLE || blocked(i, j)) {
+                    continue;
+                }
+                if (parsecs(i, j) <= R.lane_join_parsecs) {
+                    unite(i, j);
+                }
+            }
+        }
+        int roots = 0;
+        for (int s = 0; s < star_total_; ++s) {
+            if (cls(s) != BLACK_HOLE && parent[uz(s)] == -1) {
+                ++roots;
+            }
+        }
+        return roots == 1;
+    }
+
+    // ---- home worlds -------------------------------------------------------------------------------------------
+    bool home_worlds() {
+        const int players = cfg_.players;
+        int spacing = players + (players > 6 ? cfg_.size : 0);
+        const int last = spacing + 4;
+        std::fill(food_worlds_.begin(), food_worlds_.end(), -1);
+        std::vector<int> group;
+        for (;;) {
+            for (int s = 0; s < star_total_; ++s) {
+                sset(s, S_OWNER, 0xFF);
+            }
+            const std::int64_t dx = c_div(static_cast<std::int64_t>(ext_x_) * scale_, spacing * 10);
+            const std::int64_t dy = c_div(static_cast<std::int64_t>(ext_y_) * scale_, spacing * 10);
+            const std::int64_t min_d2 = std::max<std::int64_t>(dx * dx + dy * dy, R.home_min_distance_sq);
+            if (home_group(min_d2, group)) {
+                break;
+            }
+            ++spacing;
+            if (spacing > last) {
+                return false;
+            }
+        }
+        for (int k = 0; k < 100; ++k) {
+            const int a = rnd(players) - 1;
+            const int b = rnd(players) - 1;
+            if (a != b) {
+                std::swap(group[uz(a)], group[uz(b)]);
+            }
+        }
+        home_list_ = group;
+        for (int k = 0; k < players; ++k) {
+            sset(group[uz(k)], S_OWNER, k);
+        }
+        modify_homes();
+        orion();
+        return true;
+    }
+
+    bool home_group(std::int64_t min_d2, std::vector<int>& out) {
+        const int n = star_total_;
+        std::vector<std::vector<int>> groups(kMaxStarSlots);
+        const auto far = [&](int a, int b) { return dist2(a, b) >= min_d2; };
+        for (int s = 1; s < n; ++s) {
+            std::vector<int> g{s};
+            for (int t = 1; t < n; ++t) {
+                if (s == t || !far(s, t)) {
+                    continue;
+                }
+                bool ok = true;
+                for (const int m : g) {
+                    if (!(t == m || far(m, t))) {
+                        ok = false;
+                        break;
+                    }
+                }
+                if (ok) {
+                    if (g.size() < 20) {
+                        g.push_back(t);
+                    } else {  // quirk: the 21st member is written over the member count
+                        g.resize(std::min<std::size_t>(g.size(), uz(std::min(t + 1, 20))));
+                    }
+                }
+            }
+            groups[uz(s)] = g;
+        }
+        int chosen = -1;
+        int k = 1;
+        for (int gi = 0; gi < kMaxStarSlots; ++gi) {
+            if (static_cast<int>(groups[uz(gi)].size()) >= cfg_.players && rnd(k) == 1) {
+                chosen = gi;  // the divisor only grows when a group was taken (not a uniform pick)
+                ++k;
+            }
+        }
+        if (chosen < 0) {
+            return false;
+        }
+        auto g = groups[uz(chosen)];
+        for (int i = 0; i < 4; ++i) {
+            const int a = rnd(static_cast<int>(g.size())) - 1;
+            const int b = rnd(static_cast<int>(g.size())) - 1;
+            std::swap(g[uz(a)], g[uz(b)]);
+        }
+        g.resize(cfg_.players);
+        out = std::move(g);
+        return true;
+    }
+
+    int planets_of_kind3(int s) const {
+        int n = 0;
+        for (int o = 0; o < 5; ++o) {
+            if (orbit(s, o) != -1 && pget(orbit(s, o), P_KIND) == 3) {
+                ++n;
+            }
+        }
+        return n;
+    }
+
+    int usable_orbit(int s) {
+        int tries = 0;
+        while (tries <= 100) {
+            const int c = rnd(5) - 1;
+            const int p = orbit(s, c);
+            if (p == -1) {
+                return c;
+            }
+            if (-1 < p && p < bodies_used_ && pget(bodies_used_, P_KIND) != KIND_PLANET) {
+                return c;  // quirk: tests the unused record after the last body
+            }
+            ++tries;
+        }
+        for (int c = 0; c < 5; ++c) {
+            const int p = orbit(s, c);
+            if (p == -1 || pget(p, P_KIND) != KIND_PLANET) {
+                return c;
+            }
+        }
+        return rnd(5) - 1;
+    }
+
+    void make_planet(int s, int idx, int o, bool food) {
+        if (food && cls(s) >= 5) {
+            sset(s, S_CLASS, rnd(5) - 1);
+        }
+        make_food_ = food;
+        for (int k = 0; k < kPlanetRec; ++k) {
+            pset(idx, k, 0);
+        }
+        pset(idx, P_KIND, KIND_PLANET);
+        pset(idx, P_ORBIT, o);
+        fill_planet(s, idx);
+        make_food_ = false;
+        if (idx == bodies_used_ && orbit(s, o) >= 0) {
+            const int q = orbit(s, o);
+            --bodies_used_;
+            for (int k = 0; k < kPlanetRec; ++k) {
+                pset(q, k, pget(idx, k));
+            }
+        } else {
+            set_orbit(s, o, idx);
+        }
+    }
+
+    void three_planets(int s) {
+        const int count = planets_of_kind3(s);
+        if (count >= 3) {
+            return;
+        }
+        while (cls(s) >= 6) {
+            sset(s, S_CLASS, star_class());
+        }
+        for (int k = 0; k < 3 - count; ++k) {
+            const int o = usable_orbit(s);
+            if (orbit(s, o) == -1) {
+                make_planet(s, bodies_used_, o, false);
+                ++bodies_used_;
+            } else {
+                const int p = orbit(s, o);
+                const int saved = bodies_used_;
+                bodies_used_ = p;
+                pset(p, P_KIND, KIND_PLANET);
+                pset(p, P_ORBIT, o);
+                fill_planet(s, p);
+                bodies_used_ = saved;
+            }
+        }
+    }
+
+    int food_value(int s, int p) const {
+        const bool livable = cls(s) < 6 || sget(s, S_SPECIAL) == SPECIAL_ORION;
+        return livable ? R.food.at(uz(pget(p, P_CLIMATE))) : 0;
+    }
+
+    int home_climate(int s, int climate_wanted) {
+        std::vector<int> bodies;
+        for (int o = 0; o < 5; ++o) {
+            const int p = orbit(s, o);
+            if (p > -1) {
+                bodies.push_back(p);
+                if (pget(p, P_CLIMATE) == climate_wanted) {
+                    pset(p, P_FOOD, food_value(s, p));
+                    return p;
+                }
+            }
+        }
+        std::vector<int> zones;
+        for (;;) {
+            zones.clear();
+            for (std::size_t g = 0; g < kZoneCount; ++g) {
+                if (R.climate_weights_home.at(uz(climate_wanted)).at(g) > 0) {
+                    zones.push_back(static_cast<int>(g));
+                }
+            }
+            bool any = false;
+            if (cls(s) < 6) {  // a black hole has no zones (the model would fail here)
+                for (std::size_t o = 0; o < kOrbitCount; ++o) {
+                    const int z = R.zone.at(uz(cls(s))).at(o);
+                    if (std::find(zones.begin(), zones.end(), z) != zones.end()) {
+                        any = true;
+                    }
+                }
+            }
+            if (any) {
+                break;
+            }
+            sset(s, S_CLASS, star_class());
+        }
+        if (bodies.empty()) {
+            throw GenError("home star " + std::to_string(s) + " has no body for the home world");
+        }
+        const int p = bodies[uz(rnd(static_cast<int>(bodies.size())) - 1)];
+        pset(p, P_CLIMATE, climate_wanted);
+        pset(p, P_ZONE, zones[uz(rnd(static_cast<int>(zones.size())) - 1)]);
+        pset(p, P_FOOD, food_value(s, p));
+        return p;
+    }
+
+    void mineral_richness(int p, int m) {
+        pset(p, P_MINERALS, m);
+        const int s = pget(p, P_STAR);
+        for (;;) {
+            bool ok = false;
+            if (cls(s) < 5) {
+                for (std::size_t r = 0; r < 10; ++r) {
+                    if (R.minerals[r][uz(cls(s))] == m) {
+                        ok = true;
+                    }
+                }
+            }
+            if (ok) {
+                break;
+            }
+            sset(s, S_CLASS, star_class());
+        }
+        pset(p, P_GRAVITY, R.gravity.at(uz(m)).at(uz(pget(p, P_SIZE))));
+    }
+
+    void modify_homes() {
+        for (int s = 0; s < star_total_; ++s) {
+            const int owner = sget_signed(s, S_OWNER);
+            if (owner < 0 || owner >= 8) {
+                continue;
+            }
+            const RaceTraits race = races_.at(uz(owner));
+            three_planets(s);
+            const int p = home_climate(s, race.aquatic ? CLIMATE_OCEAN : CLIMATE_TERRAN);
+            sset(s, S_SPECIAL, 0);
+            sset(s, S_WORMHOLE, 0xFF);
+            for (int o = 0; o < 5; ++o) {
+                if (orbit(s, o) > -1) {
+                    pset(orbit(s, o), P_SPECIAL, 0);
+                }
+            }
+            home_planets_.at(uz(owner)) = p;
+            if (race.large_home) {
+                pset(p, P_SIZE, 3);
+            } else if (pget(p, P_SIZE) != 2) {
+                pset(p, P_SIZE, 2);
+                pset(p, P_FARMS, R.farms[2]);
+            }
+            pset(p, P_KIND, KIND_PLANET);
+            pset(p, P_MINERALS, 2);
+            if (race.minerals > 0) {
+                mineral_richness(p, 3);
+            } else if (race.minerals < 0) {
+                mineral_richness(p, 1);
+            }
+            if (race.artifacts) {
+                pset(p, P_SPECIAL, SPECIAL_ARTIFACTS);
+                sset(s, S_SPECIAL, SPECIAL_ARTIFACTS);
+            }
+            pset(p, P_GRAVITY, race.low_gravity ? 0 : (race.high_gravity ? 2 : 1));
+            if (pget(p, P_MINERALS) == 4 && !race.high_gravity) {
+                const int r = rnd(10) - 1;
+                pset(p, P_MINERALS, cls(s) < 6 ? R.minerals.at(uz(r)).at(uz(cls(s))) : 0xFF);
+            }
+            colonies_.emplace_back(owner, p);
+            pset_word(p, P_COLONY, static_cast<int>(colonies_.size()) - 1);
+            near_planet(s, R.home_near_planet_parsecs);
+            if (sget(s, S_SPECIAL) == SPECIAL_MONSTER) {
+                sset(s, S_SPECIAL, 0);
+            }
+        }
+        food_planets();
+    }
+
+    bool has_planet(int s) const { return cls(s) != BLACK_HOLE && planets_of_kind3(s) > 0; }
+
+    // Makes sure a star with a planet lies within max_pc parsecs of the home star.
+    void near_planet(int home, int max_pc) {
+        const int n = star_total_;
+        std::vector<Pair> lst(uz(n), Pair{999, 999});
+        for (int b = 1; b < n; ++b) {
+            if (b == home) {
+                continue;
+            }
+            const int d = parsecs(home, b);
+            lst[uz(b)] = {d, b};
+            if (has_planet(b) && d <= max_pc) {
+                return;
+            }
+        }
+        watcom_qsort(
+            lst, [](const Pair& a, const Pair& b) { return a.first == b.first ? 0 : (b.first > a.first ? -1 : 1); },
+            false);
+        int k = 0;
+        int s = 0;
+        for (;;) {
+            s = lst[uz(k)].second;
+            if (std::find(home_list_.begin(), home_list_.end(), s) == home_list_.end()) {
+                break;
+            }
+            ++k;
+            if (k >= n) {
+                break;  // the original keeps the last examined star when the list ends
+            }
+        }
+        s = s16(s);
+        if (s < 0 || s >= n) {
+            throw GenError("no star can be moved next to the home star " + std::to_string(home));
+        }
+        if (!has_planet(s)) {
+            sset(s, S_CLASS, 4);
+            sset(s, S_SIZE, star_size_from(rnd(10) - 1));
+            sset(s, S_PICTURE, rnd(3) - 1);
+            for (int o = 0; o < 5; ++o) {
+                set_orbit(s, o, -1);
+            }
+            for (int i = 0; i < 2; ++i) {
+                const int o = free_orbit(s);
+                set_orbit(s, o, bodies_used_);
+                pset(bodies_used_, P_KIND, KIND_PLANET);
+                pset(bodies_used_, P_ORBIT, o);
+                fill_planet(s, bodies_used_);
+                ++bodies_used_;
+            }
+        }
+        if (k < n) {
+            for (int guard = 0;; ++guard) {
+                const auto [dx, dy] = step_toward(x(s), y(s), x(home), y(home), 10);
+                sws(s, S_X, x(s) + dx);
+                sws(s, S_Y, y(s) + dy);
+                if (parsecs(home, s) <= max_pc) {
+                    break;
+                }
+                if (guard > 10000) {
+                    throw GenError("a star does not reach the home star");
+                }
+            }
+        }
+    }
+
+    void food_planets() {
+        std::vector<int> non_food;  // quirk: one list for all players, never cleared between them
+        for (const auto& [owner, home_p] : colonies_) {
+            if (home_p <= -1 || races_.at(uz(owner)).no_food) {
+                continue;
+            }
+            const int home = pget(home_p, P_STAR);
+            bool found = false;
+            int nearest = 999;
+            int empty_star = -1;
+            int near_star = -1;
+            int result = -1;
+            for (int s = 1; s < star_total_; ++s) {
+                if (found) {
+                    break;
+                }
+                if (s == home) {
+                    continue;
+                }
+                const int d = parsecs(home, s);
+                if (d < nearest) {
+                    nearest = d;
+                    if (d <= R.home_food_parsecs) {
+                        near_star = s;
+                    }
+                }
+                if (d > R.home_food_parsecs) {
+                    continue;
+                }
+                if (planets_of_kind3(s) == 0) {
+                    if (cls(s) != BLACK_HOLE) {
+                        empty_star = s;
+                    }
+                    continue;
+                }
+                found = false;
+                for (int o = 0; o < 5; ++o) {
+                    if (orbit(s, o) > -1 && pget(orbit(s, o), P_FOOD) > 0) {
+                        found = true;
+                    }
+                }
+                if (!found) {
+                    for (int o = 0; o < 5; ++o) {
+                        if (orbit(s, o) > -1) {
+                            non_food.push_back(orbit(s, o));
+                        }
+                    }
+                } else if (result == -1) {
+                    result = s;
+                }
+            }
+            if (!found) {
+                if (empty_star > -1) {
+                    const int o = usable_orbit(empty_star);
+                    make_planet(empty_star, bodies_used_, o, true);
+                    ++bodies_used_;
+                    result = empty_star;
+                } else if (near_star > -1) {
+                    const int saved_count = bodies_used_;
+                    if (non_food.empty()) {
+                        throw GenError("no body can become a food planet near star " + std::to_string(home));
+                    }
+                    const int p = non_food[uz(rnd(static_cast<int>(non_food.size())) - 1)];
+                    const int special = pget(p, P_SPECIAL);
+                    const int s = pget(p, P_STAR);
+                    bodies_used_ = p;
+                    int o = -1;
+                    for (int k = 0; k < 5; ++k) {
+                        if (orbit(s, k) == p) {
+                            o = k;
+                            break;
+                        }
+                    }
+                    if (o < 0) {
+                        throw GenError("body " + std::to_string(p) + " is in no orbit of its star");
+                    }
+                    make_planet(s, p, o, true);
+                    pset(p, P_SPECIAL, special);
+                    bodies_used_ = saved_count;
+                    result = s;
+                }
+            } else if (!non_food.empty() && result == -1) {
+                result = pget(non_food[0], P_STAR);
+            }
+            food_worlds_.at(uz(owner)) = result;
+        }
+    }
+
+    // ---- Orion ---------------------------------------------------------------------------------------------------
+    bool is_home(int s) const {
+        for (int o = 0; o < 5; ++o) {
+            const int p = orbit(s, o);
+            if (p > -1 && std::find(home_planets_.begin(), home_planets_.end(), p) != home_planets_.end()) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    bool is_food_world(int s) const {
+        const auto end = food_worlds_.begin() +
+                         static_cast<std::ptrdiff_t>(std::min<std::size_t>(cfg_.players, food_worlds_.size()));
+        return std::find(food_worlds_.begin(), end, s) != end;
+    }
+
+    int orion_star() {
+        const int cx = static_cast<int>(c_div(static_cast<std::int64_t>(scale_) * 253, 10)) + 21;
+        const int cy = static_cast<int>(c_div(static_cast<std::int64_t>(scale_) * 200, 10)) + 21;
+        std::vector<bool> taken(kMaxStarSlots, false);
+        std::vector<Pair> lst(uz(star_total_), Pair{-1, -1});
+        int count = 0;
+        int radius = 4;
+        while (count < 4 && radius < 8) {
+            for (int s = 0; s < star_total_; ++s) {
+                if (taken[uz(s)] || is_home(s) || is_food_world(s)) {
+                    continue;
+                }
+                const int d = parsecs_xy(x(s), y(s), cx, cy);
+                if (d < radius) {
+                    taken[uz(s)] = true;
+                    if (count < static_cast<int>(lst.size())) {
+                        lst[uz(count)] = {d, s};
+                    }
+                    ++count;
+                }
+            }
+            ++radius;
+        }
+        watcom_qsort(lst, [](const Pair& a, const Pair& b) { return a.first - b.first; }, true);
+        std::vector<Pair> kept;
+        for (const auto& e : lst) {
+            if (e.first > 0) {
+                kept.push_back(e);
+            }
+        }
+        if (kept.size() > 1) {
+            return kept[uz(rnd(static_cast<int>(kept.size())) - 1)].second;
+        }
+        for (;;) {
+            const int s = rnd(star_total_) - 1;
+            if (!is_home(s) && !is_food_world(s)) {
+                return s;
+            }
+        }
+    }
+
+    void orion() {
+        const int target = orion_star();
+        int chosen = -1;
+        for (int o = 0; o < 5; ++o) {
+            if (orbit(0, o) > -1 && o > 2 && rnd(o - 1) == 1) {
+                chosen = o;
+            }
+        }
+        if (chosen < 2) {
+            chosen = rnd(3) + 1;
+        }
+        int p = orbit(0, chosen);
+        if (p == -1) {
+            p = bodies_used_;
+            set_orbit(0, chosen, p);
+            ++bodies_used_;
+        }
+        for (int o = 0; o < 5; ++o) {
+            if (o != chosen && orbit(0, o) != -1) {
+                pset(orbit(0, o), P_KIND, KIND_ASTEROIDS);
+            }
+        }
+        sset(0, S_SPECIAL, SPECIAL_ORION);
+        if (cls(0) == BLACK_HOLE) {
+            sset(0, S_CLASS, rnd(6) - 1);
+        }
+        const int tx = x(target);
+        const int ty = y(target);
+        sws(target, S_X, x(0));
+        sws(target, S_Y, y(0));
+        sws(0, S_X, tx);
+        sws(0, S_Y, ty);
+        for (int k = 0; k < kPlanetRec; ++k) {
+            pset(p, k, 0);
+        }
+        pset_word(p, P_COLONY, 0xFFFF);
+        pset(p, P_KIND, 3);
+        pset(p, P_SIZE, 4);
+        pset(p, P_GRAVITY, 1);
+        pset(p, P_ZONE, 2);
+        pset(p, P_CLIMATE, CLIMATE_GAIA);
+        pset(p, P_MINERALS, 4);
+        pset(p, P_SPECIAL, SPECIAL_ORION);
+        pset(p, P_ORBIT, chosen);
+        pset(p, P_FOOD, food_value(0, p));
+        pset(p, P_FARMS, R.farms[4]);
+    }
+
+    // ---- after the home worlds ---------------------------------------------------------------------------------
+    void limit_planets(int maximum) {
+        int gas = 0;
+        for (int s = 0; s < star_total_; ++s) {
+            for (int o = 0; o < 5; ++o) {
+                if (orbit(s, o) > -1 && pget(orbit(s, o), P_KIND) == KIND_GAS_GIANT) {
+                    ++gas;
+                }
+            }
+        }
+        if (bodies_used_ - gas < maximum) {
+            return;
+        }
+        std::set<int> homes;
+        for (const int p : home_planets_) {
+            if (p > -1) {
+                homes.insert(pget(p, P_STAR));
+            }
+        }
+        auto copy = planets_;
+        const std::size_t table = stars_.size();
+        const int old = bodies_used_;
+        const auto cword = [&](int rec) {
+            return static_cast<std::int16_t>(
+                static_cast<std::uint16_t>(copy.at(uz(rec)) | (copy.at(uz(rec + 1)) << 8)));
+        };
+        while (bodies_used_ - gas >= maximum) {
+            const int idx = rnd(bodies_used_) - 1;
+            const int rec = idx * kPlanetRec;
+            if (cword(rec) == -2) {
+                continue;
+            }
+            const int star = copy.at(uz(rec + P_STAR));
+            if (homes.count(star) != 0) {
+                continue;
+            }
+            // quirk: the body index is used as an orbit slot of its star; beyond the star table the original reads
+            // whatever follows it in memory (taken as empty here, hypothesis)
+            const std::size_t off = uz(star * kStarRec + S_ORBITS + 2 * idx);
+            int o = -1;
+            if (off + 2 <= table) {
+                o = static_cast<std::int16_t>(static_cast<std::uint16_t>(stars_[off] | (stars_[off + 1] << 8)));
+            }
+            if (o <= -1 || copy.at(uz(o * kPlanetRec + P_KIND)) == KIND_GAS_GIANT) {
+                continue;
+            }
+            --bodies_used_;
+            copy.at(uz(rec)) = 0xFE;
+            copy.at(uz(rec + 1)) = 0xFF;
+        }
+        for (int s = 0; s < star_total_; ++s) {
+            for (int k = 0; k < 5; ++k) {
+                set_orbit(s, k, -1);
+            }
+        }
+        int fresh = 0;
+        for (int b = 0; b < old; ++b) {
+            const int rec = b * kPlanetRec;
+            if (cword(rec) == -2) {
+                continue;
+            }
+            const auto it = std::find(home_planets_.begin(), home_planets_.end(), b);
+            if (it != home_planets_.end()) {
+                *it = fresh;
+            }
+            for (int k = 0; k < kPlanetRec; ++k) {
+                planets_.at(uz(fresh * kPlanetRec + k)) = copy.at(uz(rec + k));
+            }
+            set_orbit(copy.at(uz(rec + P_STAR)), copy.at(uz(rec + P_ORBIT)), fresh);
+            ++fresh;
+        }
+    }
+
+    bool colonized(int s) const {
+        for (int o = 0; o < 5; ++o) {
+            if (orbit(s, o) > -1 && pget_word(orbit(s, o), P_COLONY) != -1) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    bool empty(int s) const {
+        for (int o = 0; o < 5; ++o) {
+            if (orbit(s, o) != -1) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    void place_monsters() {
+        const int n = std::min(monster_count_, static_cast<int>(R.monster_max));
+        if (n <= 0) {
+            return;
+        }
+        const std::int64_t far =
+            static_cast<std::int64_t>(px(ext_x_)) * px(ext_x_) + static_cast<std::int64_t>(px(ext_y_)) * px(ext_y_);
+        std::vector<int> free(uz(star_total_), 0);
+        for (int s = 0; s < star_total_; ++s) {
+            if (sget(s, S_SPECIAL) == SPECIAL_ORION || is_food_world(s)) {
+                continue;
+            }
+            if (is_home(s) || colonized(s) || empty(s) || cls(s) == BLACK_HOLE) {
+                continue;
+            }
+            free[uz(s)] = 1;
+        }
+        std::vector<int> placed;
+        for (int k = 0; k < n; ++k) {
+            const std::int64_t min_d =
+                placed.empty() ? far : far / std::max<std::int64_t>(2 * static_cast<std::int64_t>(placed.size()), 1);
+            int chosen = -1;
+            int tries = 0;
+            for (;;) {
+                const int s = weighted(free);
+                if (s < 0) {
+                    break;  // no star left to pick (the model would fail)
+                }
+                bool ok = true;
+                for (const int q : placed) {
+                    if (dist2(s, q) < min_d) {
+                        ok = false;
+                        break;
+                    }
+                }
+                if (ok) {
+                    chosen = s;
+                    break;
+                }
+                ++tries;
+                if (tries > 250) {
+                    break;
+                }
+            }
+            if (chosen == -1) {
+                return;
+            }
+            sset(chosen, S_SAVED_SPECIAL, sget(chosen, S_SPECIAL));
+            sset(chosen, S_SPECIAL, SPECIAL_MONSTER);
+            free[uz(chosen)] = 0;
+            placed.push_back(chosen);
+        }
+    }
+
+    void monsters_into_ships() {
+        for (int s = star_total_ - 1; s >= 0; --s) {
+            if (sget(s, S_SPECIAL) != SPECIAL_MONSTER) {
+                continue;
+            }
+            const int kind = rnd(5) + 9;
+            std::array<std::int32_t, 5> bodies{};
+            for (int o = 0; o < 5; ++o) {
+                const bool body = orbit(s, o) != -1 && pget(orbit(s, o), P_KIND) > 0 && pget(orbit(s, o), P_KIND) < 4;
+                bodies[uz(o)] = body ? 1 : 0;
+            }
+            const int o = weighted(bodies);
+            if (o < 0) {
+                throw GenError("monster star " + std::to_string(s) + " has no body to guard");
+            }
+            const int p = orbit(s, o);
+            rnd(5);  // placement of the monster ship
+            sset(s, S_SPECIAL, sget(s, S_SAVED_SPECIAL));
+            sset(s, S_SAVED_SPECIAL, 0);
+            upgrade_guarded(p, kind);
+        }
+        for (int s = 0; s < star_total_; ++s) {
+            if (sget(s, S_SPECIAL) == SPECIAL_ORION) {
+                rnd(5);  // placement of the Orion guardian ship
+                break;
+            }
+        }
+    }
+
+    void upgrade_guarded(int p, int kind) {
+        std::array<std::int32_t, 5> sizes{};
+        std::array<std::int32_t, 5> minerals{};
+        std::array<std::int32_t, 10> climates{};
+        bool change_climate = true;
+        const int k = kind - 10;
+        if (k == 0) {
+            sizes[2] = sizes[3] = sizes[4] = 1;
+            minerals[3] = minerals[4] = 1;
+            if (pget(p, P_KIND) == KIND_PLANET) {
+                change_climate = false;
+            } else {
+                climates.fill(1);
+            }
+        } else if (k == 1 || k == 4) {
+            sizes[3] = sizes[4] = 1;
+            minerals[3] = minerals[4] = 1;
+            climates[8] = climates[9] = 1;
+        } else if (k == 2) {
+            sizes[2] = sizes[3] = sizes[4] = 1;
+            minerals[3] = minerals[4] = 1;
+            climates[8] = climates[9] = 1;
+        } else if (k == 3) {
+            sizes[3] = sizes[4] = 1;
+            minerals[3] = minerals[4] = 1;
+            if (pget(p, P_KIND) == KIND_PLANET) {
+                change_climate = false;
+            } else {
+                climates.fill(1);
+            }
+        }
+        pset(p, P_KIND, KIND_PLANET);
+        int v = weighted(sizes);
+        if (v > pget(p, P_SIZE)) {
+            pset(p, P_SIZE, v);
+        }
+        v = weighted(minerals);
+        if (v > pget(p, P_MINERALS)) {
+            pset(p, P_MINERALS, v);
+        }
+        if (change_climate) {
+            v = weighted(climates);
+            if (v > pget(p, P_CLIMATE)) {
+                pset(p, P_CLIMATE, v);
+            }
+        }
+        const int s = pget(p, P_STAR);
+        secondary(s, p);
+        const unsigned excluded = kind == 12 ? 0xA96U : (kind == 13 ? 0xF4EU : 2U);
+        bool has_special = false;
+        for (int o = 0; o < 5; ++o) {
+            if (orbit(s, o) > -1 && pget(orbit(s, o), P_SPECIAL) > 0) {
+                has_special = true;
+            }
+        }
+        bool redo = !has_special;
+        const int cur = sget(s, S_SPECIAL);
+        if (has_special && cur < 32 && ((excluded >> cur) & 1U) != 0U) {
+            for (int o = 0; o < 5; ++o) {
+                if (orbit(s, o) > -1) {
+                    pset(orbit(s, o), P_SPECIAL, 0);
+                }
+            }
+            redo = true;
+        }
+        if (redo) {
+            for (;;) {
+                pick_special(s, true, excluded);
+                if (sget_signed(s, S_SPECIAL) > 0) {
+                    break;
+                }
+            }
+        }
+    }
+
+    void wormholes() {
+        std::set<int> homes;
+        for (const int p : home_planets_) {
+            if (p > -1) {
+                homes.insert(pget(p, P_STAR));
+            }
+        }
+        for (int w = 0; w < wormhole_count_; ++w) {
+            int a = -1;
+            int tries = 0;
+            for (;;) {
+                const int r = rnd(star_total_ - 1);
+                if (r != 0 && homes.count(r) == 0 && sget(r, S_SPECIAL) == 0 && !empty(r) && cls(r) != BLACK_HOLE &&
+                    sget_signed(r, S_WORMHOLE) == -1) {
+                    a = r;
+                }
+                ++tries;
+                if (tries > 200 || a != -1) {
+                    break;
+                }
+            }
+            if (a != -1) {
+                link_wormhole(a, homes);
+            }
+        }
+    }
+
+    void link_wormhole(int a, const std::set<int>& homes) {
+        std::array<int, 20> cand{};
+        cand.fill(-1);
+        int count = 0;
+        for (int b = 0; b < star_total_; ++b) {
+            if (parsecs(a, b) > cfg_.size + 3 && homes.count(b) == 0 && sget_signed(b, S_WORMHOLE) == -1 &&
+                cls(b) != BLACK_HOLE && sget(b, S_SPECIAL) == 0 && b != a) {
+                cand[uz(count)] = b;
+                ++count;
+                if (count == 19) {
+                    break;
+                }
+            }
+        }
+        int chosen = -1;
+        if (count > 0) {
+            int removed = 0;
+            for (int k = 0; k < count; ++k) {
+                const int b = cand[uz(k)];
+                if (sget_signed(b, S_WORMHOLE) > 0 || empty(b)) {
+                    ++removed;
+                    cand[uz(k)] = -1;
+                }
+            }
+            if (removed < count) {
+                for (int k = 0; k < count * 5 / 3; ++k) {
+                    const int u = rnd(count);
+                    const int v = rnd(count);
+                    if (u == v || cand[uz(u)] == -1 || cand[uz(v)] == -1) {
+                        continue;
+                    }
+                    std::swap(cand[uz(u)], cand[uz(v)]);
+                }
+                int k2 = 1;
+                for (int k = 0; k < count; ++k) {
+                    if (cand[uz(k)] != -1 && rnd(k2) == 1) {
+                        chosen = cand[uz(k)];  // as for the home group: the divisor grows only on a take
+                        ++k2;
+                    }
+                }
+            }
+        }
+        if (chosen > -1) {
+            sset(chosen, S_WORMHOLE, a);
+            sset(a, S_WORMHOLE, chosen);
+        } else {
+            sset(a, S_WORMHOLE, 0);
+        }
+    }
+
+    // A leader for every star with the stranded-leader special: up to 100 picks among the first 38 leaders, a leader
+    // whose state byte is -1 (free) takes the star; without one the special is removed.
+    void maroon_heroes() {
+        for (int s = 0; s < star_total_; ++s) {
+            if (sget(s, S_SPECIAL) != SPECIAL_HERO) {
+                continue;
+            }
+            int taken = -1;
+            for (int k = 0; k < 100; ++k) {
+                const int h = rnd(38) - 1;
+                if (leader_state_.at(uz(h)) == -1) {
+                    taken = h;
+                    break;
+                }
+            }
+            if (taken == -1) {
+                sset(s, S_SPECIAL, 0);
+            } else {
+                leader_state_[uz(taken)] = 5;
+                stranded_.emplace_back(taken, s);
+            }
+        }
+    }
+
+    // ---- output ----------------------------------------------------------------------------------------------
+    GeneratedGalaxy result() const {
+        GeneratedGalaxy g;
+        g.width = static_cast<std::uint16_t>(ext_x_);
+        g.height = static_cast<std::uint16_t>(ext_y_);
+        for (int s = 0; s < star_total_; ++s) {
+            GeneratedStar st;
+            st.name_index = name_index_[uz(s)];
+            st.x = static_cast<std::int16_t>(x(s));
+            st.y = static_cast<std::int16_t>(y(s));
+            st.size = static_cast<std::uint8_t>(sget(s, S_SIZE));
+            st.owner = static_cast<std::int8_t>(sget_signed(s, S_OWNER));
+            st.picture = static_cast<std::uint8_t>(sget(s, S_PICTURE));
+            st.spectral = static_cast<StarClass>(cls(s));
+            st.special = static_cast<std::uint8_t>(sget(s, S_SPECIAL));
+            st.wormhole = static_cast<std::int16_t>(sget_signed(s, S_WORMHOLE));
+            for (int o = 0; o < 5; ++o) {
+                st.orbits[uz(o)] = static_cast<std::int16_t>(orbit(s, o));
+            }
+            for (int k = 0; k < 9; ++k) {
+                st.blocked_lanes[uz(k)] = static_cast<std::uint8_t>(sget(s, S_BLOCKED + k));
+            }
+            st.visited = static_cast<std::uint8_t>(sget(s, S_VISITED));
+            st.in_nebula = static_cast<std::uint8_t>(sget(s, S_IN_NEBULA));
+            g.stars.push_back(st);
+        }
+        for (int p = 0; p < bodies_used_; ++p) {
+            GeneratedPlanet pl;
+            pl.colony = static_cast<std::int16_t>(pget_word(p, P_COLONY));
+            pl.star = static_cast<std::uint8_t>(pget(p, P_STAR));
+            pl.orbit = static_cast<std::uint8_t>(pget(p, P_ORBIT));
+            pl.kind = static_cast<std::uint8_t>(pget(p, P_KIND));
+            pl.size = static_cast<std::uint8_t>(pget(p, P_SIZE));
+            pl.gravity = static_cast<std::uint8_t>(pget(p, P_GRAVITY));
+            pl.zone = static_cast<std::uint8_t>(pget(p, P_ZONE));
+            pl.climate = static_cast<std::uint8_t>(pget(p, P_CLIMATE));
+            pl.picture = static_cast<std::uint8_t>(pget(p, P_PICTURE));
+            pl.minerals = static_cast<std::uint8_t>(pget(p, P_MINERALS));
+            pl.food = static_cast<std::uint8_t>(pget(p, P_FOOD));
+            pl.farms = static_cast<std::uint8_t>(pget(p, P_FARMS));
+            pl.special = static_cast<std::uint8_t>(pget(p, P_SPECIAL));
+            g.planets.push_back(pl);
+        }
+        g.nebulae = nebulae_;
+        g.home_planets = home_planets_;
+        g.food_worlds.assign(food_worlds_.begin(), food_worlds_.begin() + cfg_.players);
+        for (const int v : leader_state_) {
+            g.leaders.push_back(static_cast<std::int8_t>(v));
+        }
+        for (const auto& [h, s] : stranded_) {
+            g.stranded.emplace_back(h, s);
+        }
+        g.draws = rng_.calls();
+        return g;
+    }
+};
+
+}  // namespace
+
+Expected<GeneratedGalaxy, std::string> generate_galaxy(const GalaxyRules& rules, const GalaxyInputs& inputs,
+                                                       const GalaxySettings& settings) {
+    if (settings.size >= kGalaxySizes || settings.age >= kGalaxyAges || settings.difficulty >= kDifficulties) {
+        return Unexpected{"galaxy settings out of range: size " + std::to_string(settings.size) + " (0..3), age " +
+                          std::to_string(settings.age) + " (0..2), difficulty " + std::to_string(settings.difficulty) +
+                          " (0..4)"};
+    }
+    if (settings.players < 1 || settings.players > 8) {
+        return Unexpected{"players must be 1..8, is " + std::to_string(settings.players)};
+    }
+    if (!settings.races.empty() && settings.races.size() != settings.players) {
+        return Unexpected{"races: " + std::to_string(settings.races.size()) + " given for " +
+                          std::to_string(settings.players) + " players"};
+    }
+    if (!settings.leaders.empty() && settings.leaders.size() != 67) {
+        return Unexpected{"leaders: 67 states expected, " + std::to_string(settings.leaders.size()) + " given"};
+    }
+    const int stars = rules.size[settings.size][0];
+    if (inputs.star_names.size() < static_cast<std::size_t>(stars) || inputs.star_names.size() > 4096) {
+        return Unexpected{"the star name list has " + std::to_string(inputs.star_names.size()) + " names, at least " +
+                          std::to_string(stars) + " are needed"};
+    }
+    if (inputs.nebula_width >= 506 || inputs.nebula_height >= 400) {
+        return Unexpected{"nebula picture " + std::to_string(inputs.nebula_width) + " x " +
+                          std::to_string(inputs.nebula_height) + " does not fit the map"};
+    }
+    try {
+        return Generator(rules, inputs, settings).run();
+    } catch (const std::exception& e) {
+        return Unexpected{std::string("galaxy generator failed (seed ") + std::to_string(settings.seed) +
+                          "): " + e.what()};
+    }
+}
+
+}  // namespace openmoo2::sim

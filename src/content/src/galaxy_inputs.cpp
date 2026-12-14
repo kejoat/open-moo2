@@ -1,0 +1,72 @@
+#include "openmoo2/content/galaxy_inputs.hpp"
+
+#include <cstring>
+
+namespace openmoo2::content {
+namespace {
+
+std::uint16_t le16(std::span<const std::uint8_t> b, std::size_t off) {
+    return static_cast<std::uint16_t>(b[off] | (b[off + 1] << 8));
+}
+
+}  // namespace
+
+Expected<sim::GalaxyInputs, std::string> load_galaxy_inputs(DataFiles& data) {
+    sim::GalaxyInputs in;
+
+    // star names: a table of fixed-size records (count and record size in the first four bytes)
+    const auto names = data.entry("STARNAME.LBX", 1);
+    if (!names) {
+        return Unexpected{names.error()};
+    }
+    if (names->size() < 4) {
+        return Unexpected{"STARNAME.LBX entry 1 is too short (" + std::to_string(names->size()) + " bytes)"};
+    }
+    const std::size_t count = le16(*names, 0);
+    const std::size_t size = le16(*names, 2);
+    if (size == 0 || 4 + count * size > names->size()) {
+        return Unexpected{"STARNAME.LBX entry 1: " + std::to_string(count) + " records of " + std::to_string(size) +
+                          " bytes do not fit into " + std::to_string(names->size()) + " bytes"};
+    }
+    for (std::size_t k = 0; k < count; ++k) {
+        const auto* p = reinterpret_cast<const char*>(names->data() + 4 + k * size);
+        in.star_names.emplace_back(p, strnlen(p, size));
+    }
+
+    // label fonts: advance widths and spacing of six fonts
+    const auto font = data.entry("FONTS.LBX", 0);
+    if (!font) {
+        return Unexpected{font.error()};
+    }
+    constexpr std::size_t kSpacing = 0x40 + 1340;
+    constexpr std::size_t kWidths = 0x40 + 1372;
+    if (font->size() < kWidths + 256 * in.fonts.size()) {
+        return Unexpected{"FONTS.LBX entry 0 is too short for the label fonts (" + std::to_string(font->size()) +
+                          " bytes)"};
+    }
+    for (std::size_t f = 0; f < in.fonts.size(); ++f) {
+        in.fonts[f].spacing = static_cast<std::int16_t>(le16(*font, kSpacing + 2 * f));
+        std::memcpy(in.fonts[f].advance.data(), font->data() + kWidths + 256 * f, 256);
+    }
+
+    // nebula pictures: the size of the first, the raw smallest picture of each kind
+    const auto first = data.entry("STARBG.LBX", 6);
+    if (!first) {
+        return Unexpected{first.error()};
+    }
+    if (first->size() < 4) {
+        return Unexpected{std::string("STARBG.LBX entry 6 is too short")};
+    }
+    in.nebula_width = le16(*first, 0);
+    in.nebula_height = le16(*first, 2);
+    for (std::size_t k = 0; k < in.nebula_masks.size(); ++k) {
+        const auto e = data.entry("STARBG.LBX", 9 + 4 * k);
+        if (!e) {
+            return Unexpected{e.error()};
+        }
+        in.nebula_masks[k].assign(e->begin(), e->end());
+    }
+    return in;
+}
+
+}  // namespace openmoo2::content

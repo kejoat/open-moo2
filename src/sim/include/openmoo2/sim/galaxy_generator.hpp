@@ -1,0 +1,101 @@
+#pragma once
+// The galaxy generator of 1.31 (docs/re/galaxy-generator.md): builds the star and planet tables of a new game from the
+// galaxy seed, with the same random draws in the same order as the original (ADR 0005). Pure integer code; rule values
+// come in as GalaxyRules (data/rules), what the original reads from the player's data files (star names, label font,
+// nebula pictures) as GalaxyInputs, filled by the content layer. Nothing of the player's data is stored in the repo.
+#include <array>
+#include <cstdint>
+#include <string>
+#include <vector>
+
+#include "openmoo2/core/expected.hpp"
+#include "openmoo2/sim/galaxy.hpp"
+#include "openmoo2/sim/galaxy_rules.hpp"
+
+namespace openmoo2::sim {
+
+// What the generator reads from the player's own data files.
+struct GalaxyInputs {
+    struct LabelFont {
+        std::array<std::uint8_t, 256> advance{};  // advance width per character code
+        std::int16_t spacing = 0;                 // horizontal spacing added to every character
+    };
+    std::vector<std::string> star_names{};  // name list in file order (the generator shuffles it)
+    std::array<LabelFont, 6> fonts{};       // map label fonts
+    std::uint16_t nebula_width = 0;         // size of the first nebula picture
+    std::uint16_t nebula_height = 0;
+    std::array<std::vector<std::uint8_t>, kNebulaKinds> nebula_masks{};  // raw smallest picture of each nebula kind
+};
+
+// Home world traits of one player (player record fields that the generator reads).
+struct RaceTraits {
+    bool low_gravity = false;
+    bool high_gravity = false;
+    bool aquatic = false;
+    bool large_home = false;
+    std::int8_t minerals = 0;  // -1 poor, 0 abundant, 1 rich
+    bool artifacts = false;
+    bool no_food = false;  // lithovore: needs no food world
+};
+
+struct GalaxySettings {
+    std::uint32_t seed = 0;  // the galaxy seed
+    std::uint8_t size = 1;   // 0 small .. 3 huge
+    std::uint8_t age = 1;    // 0 mineral rich, 1 average, 2 organic rich
+    std::uint8_t players = 5;
+    std::uint8_t difficulty = 0;         // 0 tutor .. 4 impossible
+    std::vector<RaceTraits> races{};     // one per player; empty = plain traits
+    std::vector<std::int8_t> leaders{};  // state byte of the 67 leaders before the step, -1 = free; empty = all free
+};
+
+struct GeneratedStar {
+    std::int32_t name_index = 0;  // index into GalaxyInputs::star_names (home stars and Orion are renamed by the game)
+    std::int16_t x = 0;
+    std::int16_t y = 0;
+    std::uint8_t size = 0;
+    std::int8_t owner = -1;  // home of this player; -1 none (the original leaves 0 at the first player's home only)
+    std::uint8_t picture = 0;
+    StarClass spectral = StarClass::blue;
+    std::uint8_t special = 0;
+    std::int16_t wormhole = -1;                   // partner star, 0 = none found, -1 = no wormhole
+    std::array<std::int16_t, 5> orbits{};         // planet index per orbit, -1 empty
+    std::array<std::uint8_t, 9> blocked_lanes{};  // bit j of the 72 = the lane to star j passes a black hole
+    std::uint8_t visited = 0;
+    std::uint8_t in_nebula = 0;
+};
+
+struct GeneratedPlanet {
+    std::int16_t colony = -1;  // colony index, -1 none
+    std::uint8_t star = 0;
+    std::uint8_t orbit = 0;
+    std::uint8_t kind = 0;  // 1 asteroids, 2 gas giant, 3 planet
+    std::uint8_t size = 0;
+    std::uint8_t gravity = 0;
+    std::uint8_t zone = 0;
+    std::uint8_t climate = 0;
+    std::uint8_t picture = 0;
+    std::uint8_t minerals = 0;
+    std::uint8_t food = 0;
+    std::uint8_t farms = 0;
+    std::uint8_t special = 0;
+};
+
+struct GeneratedGalaxy {
+    std::uint16_t width = 0;
+    std::uint16_t height = 0;
+    std::vector<GeneratedStar> stars{};
+    std::vector<GeneratedPlanet> planets{};
+    std::vector<Nebula> nebulae{};
+    std::vector<std::int32_t> home_planets{};                       // planet index of each player's home world, -1 none
+    std::vector<std::int32_t> food_worlds{};                        // food world star of each player, -1 none
+    std::vector<std::int8_t> leaders{};                             // leader states after the step (5 = stranded)
+    std::vector<std::pair<std::int32_t, std::int32_t>> stranded{};  // (leader, star)
+    std::uint64_t draws = 0;                                        // rnd calls, for parity runs
+};
+
+// Runs the generator. Errors (bad settings, data that does not fit, an internal limit reached) say what and where.
+[[nodiscard]] Expected<GeneratedGalaxy, std::string> generate_galaxy(const GalaxyRules& rules,
+                                                                     const GalaxyInputs& inputs,
+                                                                     const GalaxySettings& settings);
+
+}  // namespace openmoo2::sim

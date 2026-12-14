@@ -3,6 +3,8 @@
 The command-line tool for fans and modders, shipped with the releases (issue #31). Built from the `cli` layer; it needs
 no window and no game data for the commands below. The `lbx`, `image`, `palette`, `font`, `text`, `sound` and `video` commands read LBX files of your own game copy (see [`lbx.md`](lbx.md)); what they export is game data and is never committed or published.
 
+Rule tables (the numeric rule values, plain text files for modders) are described in [`rule-tables.md`](rule-tables.md).
+
 ```
 openmoo2-tool [--json] <area> <action> [arguments]
 openmoo2-tool --help | --version
