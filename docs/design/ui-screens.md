@@ -28,6 +28,7 @@ formats  picture/palette/font/LBX decoders, RLE runs, PNG
 | Part | What it is | Rules |
 |---|---|---|
 | `ui::Surface` | The original's screen: 640x480 indices, the 256-colour screen palette (6-bit, as the VGA DAC), the clip rectangle | Screens draw only here and only at the original's coordinates. Palette: a screen sets its base palette (a `FONTS.LBX` palette) and applies the palette parts of the pictures it draws, in the original's order. Clip: inclusive, limited to the screen like the original's clip setter; `clear_clip()` = clipping off |
+| `render::FontSet`, `draw_text` | The six fonts of the font archive with decoded glyphs; a string drawn with colour slots, optional outline style, spacing override and clip | Slot -> palette index and outline colours are the screen's choice (the galaxy map's are in `docs/re/galaxy-map.md`); the clip cuts per pixel; a string ends at NUL or code 21 |
 | `render::Sprite`, `draw_sprite` | One stored frame of a picture entry, drawn with the original's blitter rules | Never a plain masked copy: inside the clip all stored RLE bytes are written (0 included); partly clipped, 0 is transparent and the right edge is cut per run ([`../re/formats/lbx-images.md`](../re/formats/lbx-images.md) "Drawing and clipping") |
 | `ui::Screen` | One screen or popup | `name()`, `opaque()` (false for popups), `handle(InputEvent) -> Transition`, `tick()`, `draw(Surface&)`. Drawing never fails: a screen's factory loads every picture first and returns `Expected` |
 | `ui::Transition` | What the stack does after `handle` | `stay`, `push(screen)`, `pop`, `replace(screen)`, `quit`; applied after the handler returned (a screen never dies inside its own call) |
@@ -72,7 +73,8 @@ The stack always draws one 640x480 screen. The app puts it into the presentation
 
 ## Open points
 
-- Text drawing with the original's fonts on the Surface (star names, panel readouts) and buttons; the mouse pointer
-  of the original (cursor pictures of the palette entry) instead of the system pointer in Classic.
+- Text drawing is there (`render::draw_text` with `render::FontSet`, `ui::Assets::fonts()`; the galaxy map draws star
+  names, #74). Open: the panel readouts and buttons, the highlighted-name variant; the mouse pointer of the original
+  (cursor pictures of the palette entry) instead of the system pointer in Classic (#84).
 - Animations need the original's timing (main-screen frame rate): black holes, star twinkling, palette cycling.
 - Modern presentation level 2 for the galaxy map.

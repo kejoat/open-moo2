@@ -81,6 +81,12 @@ outline colour), then once normally at (x, y). Passes by style:
 Verified: the two description lines of the race selection screen = font 2, style 1, outline colour 0 (black): the
 model reproduces all their pixels (the whole screen 307,200 / 307,200 equal).
 
+## Used on the galaxy map (verified 2026-12-15, #74)
+
+Star names: font 1, 2 or 3 by map scale, horizontal spacing forced to 1, style 4, outline colour 2 and 1 for the
+outline of colour-slot-0 pixels: [`../galaxy-map.md`](../galaxy-map.md) "Star names". The outline of slot-0 pixels
+therefore has its own colour (the "separate outline colour for slot 0" above is confirmed). C++: `render::draw_text`.
+
 ## Open questions
 
 - Which code selects `IFONTS.LBX` and the language sets; the default single-colour table of the EXE.
