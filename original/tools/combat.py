@@ -180,7 +180,7 @@ SHIP_FIELDS = {
     "marines": (0xAF, "B"), "departed": (0xB0, "B"), "structure_damage": (0xC0, "h"), "armour": (0xC2, "h"),
     "drive_max": (0xCA, "h"), "computer_max": (0xCC, "h"), "shield_hp_max": (0xFE, "h"),
     "drive_hp": (0x100, "h"), "computer_hp": (0x102, "h"), "shield_hp": (0x134, "h"),
-    "bhg_turns": (0x136, "B"), "black_hole_by": (0x137, "B"), "original_owner": (0x138, "B"),
+    "vortex_turns": (0x136, "B"), "black_hole_by": (0x137, "B"), "original_owner": (0x138, "B"),
 }
 SHIP_ARRAYS = {
     "shield_facing": (0x29, "h", 4, 2), "specials": (0x4C, "B", 5, 1), "damaged_specials": (0xB2, "B", 5, 1),
@@ -702,7 +702,7 @@ class Battle:
                     o = self.ships[j]
                     if o.black_hole_by == i:
                         if left == 0:
-                            o.bhg_turns = 0
+                            o.vortex_turns = 0
                             o.black_hole_by = 0xFF
                         else:
                             left -= 1
@@ -1162,7 +1162,7 @@ class Battle:
     def vortex_hit(self, a: int, t: int) -> None:
         """0x3b627 (state part; the animation is skipped): ship `t` is caught by ship `a`'s weapon 0x25."""
         T = self.ships[t]
-        T.bhg_turns = 1
+        T.vortex_turns = 1
         T.black_hole_by = a
 
     def vortex_turn(self, side: int) -> None:
@@ -1171,8 +1171,8 @@ class Battle:
         for i in range(1, self.count):
             s = self.ships[i]
             if s.removed == 0 and s.owner == (side & 0xFFFF) and not self.in_stasis(i) and self.in_black_hole(i):
-                s.bhg_turns = s.bhg_turns + 1
-                if s.bhg_turns == 3:
+                s.vortex_turns = s.vortex_turns + 1
+                if s.vortex_turns == 3:
                     self.destroy_ship(i, 1)
 
     def web_turn(self, side: int) -> None:
@@ -1373,7 +1373,7 @@ class Battle:
             if o.stasis_by == (i & 0xFFFF):
                 self.release_stasis(j)
             if o.black_hole_by == (i & 0xFFFF):
-                o.bhg_turns = 0
+                o.vortex_turns = 0
                 o.black_hole_by = 0xFF
             if o.tractor_target == (i & 0xFFFF):
                 o.tractor_target = 0xFF

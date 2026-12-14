@@ -22,7 +22,7 @@ SEEDS = {
     "records.seed": patches(
         [(0x162E7, 90), (0x17AD1, 36), (0x1AA0C, 5), (0x21F56, 1)]
         + text(0x04, "Leader, Race, 1 colony") + text(0x17AD3, "Star") + text(0x1AA0F, "Leader")
-        + text(0x1AA0E + 0x15, "Race") + text(0x21F58, "Frigate 1")
+        + text(0x1AA0E + 0x15, "Race") + text(0x21F58, "Design 01")
         + [(0x25D, 1), (0x25D + 0xC8, 0x85), (0x25D + 0xC9, 0xFF), (0x21F58 + 0x64, 6), (0x257, 0x11)]),
     # one byte more than the largest valid count: must be rejected, not crash
     "bad-count.seed": patches([(0x1AA0C, 9)]),

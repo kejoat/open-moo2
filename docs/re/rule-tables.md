@@ -39,8 +39,8 @@ locate` prints. The 1.31 VA is `0x170000 + offset`, the 1.40b23 VA is `0x178000 
 | `tech_flags` | 0xba11 / 0x5f75 / 0x6079 | 0x176079 | 212 x 13 | +0 pointer slot, +4 u16 id, +6 u16, +8 u8, +9 u16, +11 u8 **flag**, +12 u8 | ids run 0..211 in order; code reads +6/+9/+11/+12 (xrefs 0x176079..0x176085). Meaning of the flag: unknown |
 | `buildings` | 0xc4d5 / 0x6a39 / 0x6b3d | 0x176b3d | 49 x 19 | +0 pointer slot, +4 u16 id (1..48), +6 u16 (tech/name index), +8 u32 **cost** (BC), +12 u16 **upkeep** (BC), +14 u16 | id 1 = cost 60 / upkeep 1, id 2 = 150 / 2 as expected for the two barracks; xrefs 0x176b3d..0x176b4b |
 | `weapons` | 0xd19b / 0x76ff / 0x7803 | 0x177803 | 46 x 28 (1.1: x 24) | +0/+4 two pointer slots (filled at run time: seen in memory), +8 u16 id (0..45), +10 u16 text index, +12 u8 **kind** (0 beam, 1 missile, 2 torpedo, 3 bomb, 4 fighter/shuttle, 5 special), +13 u8, +14 u16 **space** (base), +16 u16 **cost** (base; a 360 degree arc on a design adds 50 %: Laser 10 / 5 shows 15 / 7), +18 u16, +20 u16 **min damage**, +22 u16 **max damage**, +24/+25 u8 (copies of min/max or per-size values), +26 u8 **flags**, +27 u8 | 1.1 to 1.30 changes match the community values of three named weapons exactly (section 4); code indexes with `imul 0x1c` (0x3bd40) |
-| `hulls` | 0xd8fe / 0x7f1a / 0x801e (=EN=DE) | 0x17801e | 9 x 36 (1.1: x 43, name inline) | +0 s16 **hull cost** (BC), +2 u16 **total space**, +6 s16 and +8 s16 **hit points** (two equal copies), +4 s16 **combat scale**, +10 s16 **hit zones**, +12 s16 **drive zone**, +14 s16 **armour zone**, +16 / +18 / +20 / +22 s16 **strategic weapon counts** (beam, missile, special, bomb), +24 s16 **class defence modifier**, +26 u16 **auto-resolve hit points** (columns named in #48, section 2.1i), +28/+32 two pointer slots (1.1: name inline). Record 0..5 = Frigate, Destroyer, Cruiser, Battleship, Titan, Doom Star; 6..8 = Star Base, Battle Station, Star Fortress | **re-based in #41** (before: base 24 bytes later, which attributed the Destroyer's stat block to the Frigate). Verified on the ship design screen 2026-12-13: Frigate cost 20 / space 25 / hit points 4, Destroyer 70 / 60 / 10, Cruiser 250 / 120 / 30, Battleship 600 / 250 / 50, Doom Star 4000 / 1200 / 150 (section 2.1e) |
-| `ai_ship_design` | 0xebd0 / 0x91bc / 0x92b0 | 0x1792b0 | 48 x 24 | 8 design tables x 6 hull rows (Frigate..Doom Star), each row 12 s16 columns (-1 = not used, else a percentage-like weight, e.g. 15, 0, 5, 10, 15) | one code user (0x616a5, builds the AI's ship from the row); matches the "AI ship design tables, 8 designs x 6 hull rows" of the community reference (`community-patches.md` section 7) |
+| `hulls` | 0xd8fe / 0x7f1a / 0x801e (=EN=DE) | 0x17801e | 9 x 36 (1.1: x 43, name inline) | +0 s16 **hull cost** (BC), +2 u16 **total space**, +6 s16 and +8 s16 **hit points** (two equal copies), +4 s16 **combat scale**, +10 s16 **hit zones**, +12 s16 **drive zone**, +14 s16 **armour zone**, +16 / +18 / +20 / +22 s16 **strategic weapon counts** (beam, missile, special, bomb), +24 s16 **class defence modifier**, +26 u16 **auto-resolve hit points** (columns named in #48, section 2.1i), +28/+32 two pointer slots (1.1: name inline). Record 0..5 = hull class 0, hull class 1, hull class 2, hull class 3, hull class 4, hull class 5; 6..8 = hull class 6, Battle Station, hull class 8 | **re-based in #41** (before: base 24 bytes later, which attributed the hull class 1's stat block to the hull class 0). Verified on the ship design screen 2026-12-13: hull class 0 cost 20 / space 25 / hit points 4, hull class 1 70 / 60 / 10, hull class 2 250 / 120 / 30, hull class 3 600 / 250 / 50, hull class 5 4000 / 1200 / 150 (section 2.1e) |
+| `ai_ship_design` | 0xebd0 / 0x91bc / 0x92b0 | 0x1792b0 | 48 x 24 | 8 design tables x 6 hull rows (hull class 0..hull class 5), each row 12 s16 columns (-1 = not used, else a percentage-like weight, e.g. 15, 0, 5, 10, 15) | one code user (0x616a5, builds the AI's ship from the row); matches the "AI ship design tables, 8 designs x 6 hull rows" of the community reference (`community-patches.md` section 7) |
 
 Verified live (2026-12-13): in a running 1.31 (`1.31-en` install, headless instance, main menu) **all six tables are in
 memory at `VA + 0x21e000` (linear) with every non-zero file byte unchanged** (0 of 459 / 970 / 225 / 455 / 129 / 831
@@ -54,22 +54,22 @@ All tables sit in one run after the weapons (VA = 0x170000 + offset). **Record o
 with record 0 = "none"** (specials from name index 345, armor 384, shields 391, weapons 397, computers 443, drives 449,
 ground units 456, fuel cells 460; verified by the `tech` field below). **`tech` fields hold the tech id = TECHNAME index
 - 83** (id 0 = "No Tech" at index 83); with that rule every `tech` field of the tables below names exactly the component
-of its record (Class III Shield, Nuclear Drive, Thorium Fuel Cells, ...). Array fields are indexed by hull class 0..5
-(Frigate..Doom Star). Unless noted the 1.1 layout is the same (no change 1.1 to 1.40b23 except section 4.8).
+of its record (tech #117, tech #203, tech #267, ...). Array fields are indexed by hull class 0..5
+(hull class 0..hull class 5). Unless noted the 1.1 layout is the same (no change 1.1 to 1.40b23 except section 4.8).
 
 | Table (own name) | Offset | Records x stride | Layout (record offsets) | What it is (hypothesis unless noted) |
 |---|---|---|---|---|
-| `ship_specials` | 0x6ee0 | 40 x 47 (ids 0..39) | +0 pointer slot, +4 u16 id, +6 u16 tech, +8 s16[6] **space** per hull class, +20 s16[6] **cost** per hull class, +32 u16[5] exclusion group (own id first, then ids that cannot be mounted together, 0 = unused), +44 u8 effect kind, +45 u8 **effect value** | the 39 ship specials in alphabetical order (Achilles Targeting Unit .. Regeneration; Regeneration reuses the tech of Automated Repair Unit). Space/cost: Battle Pods carry negative space (it *adds* room) and a high cost, which fixes the order space, then cost. Effect kind/value: 1 = 100/25/50 for Achilles/Battle Scanner/Rangemaster, 2 = 25/50/75 (High Energy Focus, Hyper-X, Structural Analyzer), 3 = 50/25 (Inertial Nullifier/Stabilizer), 4 = 50/70/100 for ECM/Multi-Wave/Wide Area Jammer and 90 for Lightning Field, 5 = 25 Fast Missile Racks, 6 = 30 Displacement Device (equals the community 30% miss chance), 7 = 100 Time Warp Facilitator. The ECM group lists 9, 21, 38 (the three jammers exclude each other) and 6/23 (cloak types), 22/33, 17/18 are exclusive pairs |
-| `armor` | 0x7638 | 7 x 15 | +4 u16 id (0 none, 1..6 Titanium, Tritanium, Zortrium, Neutronium, Adamantium, Xentronium), +6 u16 tech, +8 u8 tier, +9 u8 rating (5,10,15,20,25,30), +10 s16 **hit point bonus percent** (-100 none, 0, 100, 300, 500, 700, 900), +12 s16 **cost percent of the hull cost** (0 for all: armour is free in 1.31), +14 u8 (0,0,50,100,150,200,250: **no code reference**, unused leftover; #48) | structure of a design = hull hit points x (100 + bonus percent) / 100 (section 2.1e); verified: Frigate (hull hit points 4) shows 4 with Titanium (0 %) and 40 with Xentronium (+900 %); Destroyer 10 -> 100 |
-| `shields` | 0x76a1 | 6 x 59 | +4 u16 id, +6 u16 tech (Class I, III, V, VII, X), +8 s16[6] **space per hull class** (5,10,20,50,100,200), +20 s16[6] **cost per hull class** (3,5,10,25,50,100), +32 u16 **level** (1,3,5,7,10), +58 u8 (50,100,150,200,250: **no code reference**, unused leftover; #48) | verified 2026-12-13: Class X costs 3 and takes 5 space on a Frigate, 10 / 20 on a Cruiser, 25 / 50 on a Battleship, 100 / 200 on a Doom Star; strength shown = (hull class + 1, +2 for the Doom Star) x level x 5; "damage points blocked" = the level |
-| `weapon_mods` | 0x7d13 | 15 x 15 (id 0..14) | +0 u8 id, +1 u8 group, +2 s16 percent A, +4 s16 percent B (always equal), +6 u8 flag, rest 0 | the 14 weapon modifiers (Heavy Mount, Point Defense, Armor Piercing, Continuous, No Range Dissipation, Shield Piercing, Auto Fire, Enveloping, MIRV, ECCM, Heavily Armored, Fast, Emissions Guidance, Overloaded): Heavy Mount +100, Point Defense -50, 25/50/100 for the others, Emissions Guidance +300; group 0..2 (mount / ability / ordnance). The last record's trailing zero bytes overlap the next table (packed), so its true size is smaller than 15 |
-| `computers` | 0x7dec | 6 x 22 | +0 pointer slot, +4 u16 id, +6 u16 tech (Electronic .. Moleculartronic), +8 s16[6] **cost per hull class** (5,15,50,125,300,800; the same for every computer type, no space), +20 u16 **attack bonus percent** (25,50,75,100,125) | verified: computer cost 5 on a Frigate, 15 Destroyer, 50 Cruiser, 125 Battleship, 800 Doom Star (ship totals add up exactly); Moleculartronic shows "125 beam attack" |
-| `engines` | 0x7e70 | 7 x 46 | +0 pointer slot, +4 u16 id, +6 u16 tech (Nuclear .. Interphased Drive), +8 s16[6] and +20 s16[6] cost/space per hull class (**zero in memory at run time too: drives cost nothing and take no space**), +32 u8[6] **combat speed of a full hull** per hull class (e.g. 10,8,6,5,4,3), +38 u8[6] **combat speed of an empty hull** (= +32 plus 10), +44 u8 **parsecs per turn** (2..7) | verified: Nuclear Frigate with 15 of 25 space used shows combat speed 14 = 20 - 60 % x (20 - 10); Interphased Frigate 22; map speed 2 and 7 parsecs per turn |
+| `ship_specials` | 0x6ee0 | 40 x 47 (ids 0..39) | +0 pointer slot, +4 u16 id, +6 u16 tech, +8 s16[6] **space** per hull class, +20 s16[6] **cost** per hull class, +32 u16[5] exclusion group (own id first, then ids that cannot be mounted together, 0 = unused), +44 u8 effect kind, +45 u8 **effect value** | the 39 ship specials in alphabetical order (tech #84 .. Regeneration; Regeneration reuses the tech of tech #106). Space/cost: tech #108 carry negative space (it *adds* room) and a high cost, which fixes the order space, then cost. Effect kind/value: 1 = 100/25/50 for Achilles/tech #109/Rangemaster, 2 = 25/50/75 (tech #168, Hyper-X, tech #258), 3 = 50/25 (tech #176/Stabilizer), 4 = 50/70/100 for ECM/Multi-Wave/tech #282 and 90 for tech #185, 5 = 25 tech #147, 6 = 30 tech #136 (equals the community 30% miss chance), 7 = 100 tech #268. The ECM group lists 9, 21, 38 (the three jammers exclude each other) and 6/23 (cloak types), 22/33, 17/18 are exclusive pairs |
+| `armor` | 0x7638 | 7 x 15 | +4 u16 id (0 none, 1..6 = armour tiers in ascending order), +6 u16 tech, +8 u8 tier, +9 u8 rating (5,10,15,20,25,30), +10 s16 **hit point bonus percent** (-100 none, 0, 100, 300, 500, 700, 900), +12 s16 **cost percent of the hull cost** (0 for all: armour is free in 1.31), +14 u8 (0,0,50,100,150,200,250: **no code reference**, unused leftover; #48) | structure of a design = hull hit points x (100 + bonus percent) / 100 (section 2.1e); verified: hull class 0 (hull hit points 4) shows 4 with Titanium (0 %) and 40 with Xentronium (+900 %); hull class 1 10 -> 100 |
+| `shields` | 0x76a1 | 6 x 59 | +4 u16 id, +6 u16 tech (Class I, III, V, VII, X), +8 s16[6] **space per hull class** (5,10,20,50,100,200), +20 s16[6] **cost per hull class** (3,5,10,25,50,100), +32 u16 **level** (1,3,5,7,10), +58 u8 (50,100,150,200,250: **no code reference**, unused leftover; #48) | verified 2026-12-13: Class X costs 3 and takes 5 space on a hull class 0, 10 / 20 on a hull class 2, 25 / 50 on a hull class 3, 100 / 200 on a hull class 5; strength shown = (hull class + 1, +2 for the hull class 5) x level x 5; "damage points blocked" = the level |
+| `weapon_mods` | 0x7d13 | 15 x 15 (id 0..14) | +0 u8 id, +1 u8 group, +2 s16 percent A, +4 s16 percent B (always equal), +6 u8 flag, rest 0 | the 14 weapon modifiers (ids 0..13: heavy mount, point defence, armour piercing, continuous, no range dissipation, shield piercing, auto fire, enveloping, tech #475, tech #476, tech #477, fast, a drive-targeting mod, overloaded): id 0 +100, id 1 -50, 25/50/100 for the others, id 12 +300; group 0..2 (mount / ability / ordnance). The last record's trailing zero bytes overlap the next table (packed), so its true size is smaller than 15 |
+| `computers` | 0x7dec | 6 x 22 | +0 pointer slot, +4 u16 id, +6 u16 tech (Electronic .. Moleculartronic), +8 s16[6] **cost per hull class** (5,15,50,125,300,800; the same for every computer type, no space), +20 u16 **attack bonus percent** (25,50,75,100,125) | verified: computer cost 5 on a hull class 0, 15 hull class 1, 50 hull class 2, 125 hull class 3, 800 hull class 5 (ship totals add up exactly); Moleculartronic shows "125 beam attack" |
+| `engines` | 0x7e70 | 7 x 46 | +0 pointer slot, +4 u16 id, +6 u16 tech (Nuclear .. tech #178), +8 s16[6] and +20 s16[6] cost/space per hull class (**zero in memory at run time too: drives cost nothing and take no space**), +32 u8[6] **combat speed of a full hull** per hull class (e.g. 10,8,6,5,4,3), +38 u8[6] **combat speed of an empty hull** (= +32 plus 10), +44 u8 **parsecs per turn** (2..7) | verified: Nuclear hull class 0 with 15 of 25 space used shows combat speed 14 = 20 - 60 % x (20 - 10); Interphased hull class 0 22; map speed 2 and 7 parsecs per turn |
 | `ground_units` | 0x7fb2 | 4 x 12 | +0 pointer slot, +4 u16 id (1 Marines, 2 Armor, 3 Spy), +6 u16 **cost in BC** (40, 100, 100), +8 u16 (1,2,2), +10 u16 (1,2,2): **no code reference** (unused; #48) | verified: the Spy build item shows "Cost Here: 100"; the build code only reads id and cost |
-| `fuel_cells` | 0x7fe2 | 6 x 10 | +0 pointer slot, +4 u16 id, +6 u16 tech (Standard .. Thorium Fuel Cells), +8 u16 **range in parsecs** (4, 6, 9, 12, 255) | 255 is unlimited range (Thorium); the best known cell is the one with the largest range (code 0x5709f) |
+| `fuel_cells` | 0x7fe2 | 6 x 10 | +0 pointer slot, +4 u16 id, +6 u16 tech (Standard .. tech #267), +8 u16 **range in parsecs** (4, 6, 9, 12, 255) | 255 is unlimited range (Thorium); the best known cell is the one with the largest range (code 0x5709f) |
 
 Weapons (`weapons`, 46 records) follow the same name rule: record id `i` = TECHNAME index 397 + `i` (checked: ids 6, 12, 34 are
-Ion Pulse Cannon, Plasma Cannon, Gyro Destabilizer, as found in section 4.2 by value; id 3 is the Laser Cannon).
+tech #180, tech #220, tech #163, as found in section 4.2 by value; id 3 is the tech #183).
 
 ### 2.1c Planet constants (issue #27)
 
@@ -104,22 +104,21 @@ Toxic, rich: food 0, industry 5, maintenance penalty +50%, max population 4**. T
 
 Found with the Watcom debug names of the code (function level; own descriptions below) and checked live. **Not a data table:**
 the five monsters and the Orion guardian are built by six code routines (0x57a02 .. 0x57f2c) that fill a ship design header
-(ship record 0x81 bytes, owner byte at +0x63); five of them have two variants. Offsets used: +0x10 hull class (0 Frigate ..
-5 Doom Star), +0x13 drive index (0 = no drive), +0x14 shield, +0x15 computer, +0x16 armor, then eight weapon slots at
+(ship record 0x81 bytes, owner byte at +0x63); five of them have two variants. Offsets used: +0x10 hull class (0 hull class 0 ..
+5 hull class 5), +0x13 drive index (0 = no drive), +0x14 shield, +0x15 computer, +0x16 armor, then eight weapon slots at
 +0x1c + 8 k: u16 weapon id, +2 count (copy at +3), +4 firing arc bits (0x0f = all), +5/+6 modification bits, +7 ammo.
 
 | Owner id (+0x63) | Monster | Guard variant (no drive, sits at its star) | Roaming variant (has a drive, arrives by event) |
 |---|---|---|---|
-| 9 | Orion guardian | hull 4 (Titan), armor 6, computer 5, no shield, weapons: id 11 x 2, id 4 x 10, id 20 x 1, id 20 x 1, id 13 x 2, plus 8 special systems | - (one variant) |
+| 9 | Orion guardian | hull 4 (hull class 4), armor 6, computer 5, no shield, weapons: id 11 x 2, id 4 x 10, id 20 x 1, id 20 x 1, id 13 x 2, plus 8 special systems | - (one variant) |
 | 10 | Amoeba | hull 2, computer 2, armor 0, weapon 45 x 1 | hull 3, drive = best known, shield 1, computer 2, weapons 45 x 2 and 23 x 5 |
 | 11 | Crystal | hull 2, computer 5, weapons 42 x 1 and 25 x 5 | hull 4, drive, shield 1, computer 5, weapons 42 x 1 and 26 x 5 |
 | 12 | Dragon | hull 2, computer 5, weapons 41 x 8 and 40 x 1 | hull 4, drive, shield 1, computer 5, weapons 41 x 20 and 40 x 1 |
 | 13 | Eel | hull 2, computer 4, weapon 44 x 1 | hull 3, drive, shield 1, computer 4, weapon 44 x 2 |
 | 14 | Hydra | hull 2, computer 2, armor = best known, weapon 43 x 3 | hull 4, drive, shield 1, computer 2, weapon 43 x 5 |
 
-The monster weapon ids 40..45 in `weapons` are Dragon Breath (kind 2, 300 damage), Phasor Eye (beam 5-10), Crystal Ray (beam
-40-80), Plasma Breath (beam 60), Plasma Flux (special 10-40) and Caustic Slime (special 25-50); ids 11 / 4 / 20 / 13 are Death
-Ray / Particle Beam / Plasma Torpedo / Spatial Compressor; 23, 25, 26 are Anti-Matter Bomb, Death Spore, Bio-Terminator.
+The monster weapon ids 40..45 in `weapons` are the names of tech #437 (kind 2, 300 damage), #438 (beam 5-10), #439 (beam
+40-80), #440 (beam 60), #441 (special 10-40) and #442 (special 25-50); ids 11 / 4 / 20 / 13 are the names of tech #130 / #206 / #417 / #248; 23, 25, 26 are the names of tech #93, #422, #111.
 The owner id to name mapping comes from the routine that writes each name (Amoeba 10, Crystal 11, Dragon 12, Eel 13, Hydra 14,
 Guardian 9) and from the event table (event types 19..23 update ships of owner 10..14, section 2.1f). **Verified live**
 for the guard Amoeba and the Guardian (a medium galaxy game with two space monsters: ship records 15 and 16 match the table
@@ -151,17 +150,17 @@ is 0; that byte is **1 when "Tactical Combat" is off in the New Game dialog (the
 byte reads 0 after switching the option on, and the buttons then work without any memory change; with the option off the
 two button fields are not created, so the earlier automation clicks hit nothing; difficulty does not matter). Then:
 Colonies -> colony -> CHANGE -> DESIGN (field mode 1) -> click a ship class in the right list (a click without the DESIGN
-mode queues the ship instead). The ship design screen shows size buttons Frigate..Doom Star, the weapon list, the special
+mode queues the ship instead). The ship design screen shows size buttons hull class 0..hull class 5, the weapon list, the special
 systems, `Cost` and `Space Available`; clicking an armour/shield/drive/computer name opens a replacement box when the player
 knows more than one.
 
-Verified formulas (Human; Frigate / Destroyer / Cruiser / Battleship / Doom Star with one 360 degree Laser, Class X shield,
-Moleculartronic computer, Xentronium armor, Interphased drive, all techs set in memory; and the start design):
+Verified formulas (Human; hull class 0 / hull class 1 / hull class 2 / hull class 3 / hull class 5 with one 360 degree Laser, tech #120,
+tech #193, tech #284, tech #178, all techs set in memory; and the start design):
 
 - **Cost** = hull cost (`hulls` +0) + computer cost[class] (`computers` +8) + shield cost[class] (`shields` +20) + weapons
-  (+ specials); armour cost (hull cost x armor +12 %) and drive cost are 0 in 1.31. Checked: Frigate 20 + 5 + 3 + 7 = 35,
-  Destroyer 70 + 15 + 5 + 7 = 97, Cruiser 250 + 50 + 10 + 7 = 317, Battleship 600 + 125 + 25 + 7 = 757, Doom Star 4000 + 800
-  + 100 + 7 = 4907; start Frigate 20 + 5 + 5 = 30 (build list "Cost Here 30"; the design screen shows 35 with the Extended Fuel
+  (+ specials); armour cost (hull cost x armor +12 %) and drive cost are 0 in 1.31. Checked: hull class 0 20 + 5 + 3 + 7 = 35,
+  hull class 1 70 + 15 + 5 + 7 = 97, hull class 2 250 + 50 + 10 + 7 = 317, hull class 3 600 + 125 + 25 + 7 = 757, hull class 5 4000 + 800
+  + 100 + 7 = 4907; start hull class 0 20 + 5 + 5 = 30 (build list "Cost Here 30"; the design screen shows 35 with the Extended Fuel
   Tanks special of the premade scout).
 - **Space available** = hull space (`hulls` +2: 25, 60, 120, 250, 500, 1200) - shield space[class] (`shields` +8) - weapons -
   specials; computers, armour and drives take no space. Checked: 25 - 15 - 5 = 5, 60 - 15 - 10 = 35, 120 - 15 - 20 = 85,
@@ -170,15 +169,15 @@ Moleculartronic computer, Xentronium armor, Interphased drive, all techs set in 
   (Laser 10 / 5 base shows 15 / 7 with 360 degrees (7.5 rounds down) and 10 / 5 forward); routine 0x6d1b4. Static: two other
   arc bit groups add 25 %.
 - **Structure points** = hull hit points (`hulls` +8) x (100 + armor +10 %) / 100 (x3 with a special system flag);
-  **armor points** shown = the same with the design's own armour: Frigate with Titanium 4, with Xentronium 40; Destroyer
-  10 / 100, Cruiser 30 / 300, Battleship 50 / 500, Doom Star 150 / 1500. When the player knows a better armour than the
+  **armor points** shown = the same with the design's own armour: hull class 0 with Titanium 4, with Xentronium 40; hull class 1
+  10 / 100, hull class 2 30 / 300, hull class 3 50 / 500, hull class 5 150 / 1500. When the player knows a better armour than the
   design uses, the structure line follows the best known armour (seen: 40 next to 4 after the known techs were raised in memory).
-- **Shield strength shown** = (hull class + 1; +2 for the Doom Star) x level x 5: Class X (level 10) shows 50 / 100 / 150 / 200 / 350 on
-  Frigate / Destroyer / Cruiser / Battleship / Doom Star; "damage points blocked" = the level (Class X 10).
+- **Shield strength shown** = (hull class + 1; +2 for the hull class 5) x level x 5: Class X (level 10) shows 50 / 100 / 150 / 200 / 350 on
+  hull class 0 / hull class 1 / hull class 2 / hull class 3 / hull class 5; "damage points blocked" = the level (Class X 10).
 - **Computer** "attack" shown = `computers` +20 (Electronic 25 .. Moleculartronic 125).
 - **Combat speed** = empty value - used space x 100 / total space x (empty - full value) / 100 (integer), not below the full-hull
-  value: `engines` +38 [class] is the speed of an empty hull and +32 [class] of a full one. Checked: Nuclear Frigate 14 with 15 of
-  25 space used (20 - 60 % of 10), 12 with 10 used; Destroyer 16; Interphased Frigate 22, Cruiser 24, Battleship 23, Doom Star
+  value: `engines` +38 [class] is the speed of an empty hull and +32 [class] of a full one. Checked: Nuclear hull class 0 14 with 15 of
+  25 space used (20 - 60 % of 10), 12 with 10 used; hull class 1 16; Interphased hull class 0 22, hull class 2 24, hull class 3 23, hull class 5
   22. **Beam Defense shown = 5 x combat speed** (+60, +70, +80, +110, +115, +120 seen). The map speed is `engines` +44
   (2 parsecs per turn for Nuclear, 7 for Interphased, seen on screen).
 - **Miniaturization** (static, routines 0x6e60e / 0x6b519): the cost of a component is multiplied by 100 / 75 / 55 / 40 / 30 /
@@ -246,7 +245,7 @@ rolls use the ranges 512, 29 and 1000 (below). `turn` = stardate - 35000 (the st
   verified 2026-12-14** with the routine oracle (#68, [`economy.md`](economy.md)); the earlier "once per job group" was a
   misreading. AI empires also get +0, 0, 1, 2, 3 on the tax rate (0xdd4e6), +difficulty growth percent, a cheaper
   overflow rate for ships over the command points (12 - difficulty BC instead of 10) and a production byte +0xFB.
-- **AI player bytes** (player record: +0x24 eliminated flag, +0x25 race index 0..12 alphabetical, Human 5, Bulrathi 1;
+- **AI player bytes** (player record: +0x24 eliminated flag, +0x25 race index 0..12 alphabetical, Human 5, race 1 1;
   +0x27 the personality (below); +0x28 the AI objective 0..5, 100 = human; read live for 5 players): the AI initialisation (0x589d6, the personality / objective / theme routine) sets
   the personality from the race row and rolls three more things per player from weights: an objective (6 weights, base 1, 2, 1, 2, 2, 1, stored at +0x28),
   a 4-way **ship class mix** style (base 2, 1, 2, 1, stored at +0x205, read by the ship class picker 0x5fa87 with 100 = human) and a 7-way **special-system theme**
@@ -254,8 +253,8 @@ rolls use the ranges 512, 29 and 1000 (below). `turn` = stardate - 35000 (the st
   +3 / +10 / +100 / +1000 to single weights (a pick can force a choice); Hard adds +3 and Impossible +10 to weights 2, 3, 4 of
   the objective roll. Their role names are in section 2.1j.
 - `ai_race_roll` (data 0x9090, 14 rows x 10 u8, catalogued in `ruletables.py`): per race index the AI value (+0x27) is
-  `row[clamp(rnd(10) + 1 - difficulty, 0, 9)]`; rows hold 0..5 (Alkari 3,4,4,4,4,4,4,4,5,5; Bulrathi 1,2,2,2,2,2,2,2,3,3;
-  Humans row 5 = Alkari's; row 13 all 0). Verified live: Human (row 5) rolled 4, Bulrathi 2. **Use (issue #48, static):** the value is the AI
+  `row[clamp(rnd(10) + 1 - difficulty, 0, 9)]`; rows hold 0..5 (race 0 3,4,4,4,4,4,4,4,5,5; race 1 1,2,2,2,2,2,2,2,3,3;
+  Humans row 5 = race 0's; row 13 all 0). Verified live: Human (row 5) rolled 4, race 1 2. **Use (issue #48, static):** the value is the AI
   **personality** and indexes the diplomacy "temper" tables of section 2.1j.
 - Tutor mode is **not** what disables the DESIGN button (section 2.1e); Tutor only changes the event rules above.
 
@@ -331,7 +330,7 @@ attacks" flag): at turn 0 the "titan built" flag (0x19389a) is cleared; then in 
 ships, buy defensive ships, attack test, deployment. State block (data object): 0x191174 s16 **attack counter**, 0x191176 s16 **offensive
 resource pool**, 0x191178 s16 **defensive resource pool**, 0x19117a s16[9] **defensive ships by size**, 0x19118c s16[9] **offensive ships
 built**, 0x19119e s16[9] **offensive ships deployed**, 0x1911b0 u8 flag, 0x1911b1 u32 stardate of the last deployment. Sizes 0..4 =
-Frigate, Destroyer, Cruiser, Battleship, Titan hulls (slots 5..8 unused). Table `antaran_fleet` (data 0x9734, 3 x 9 u8): ship cost in
+hull class 0, hull class 1, hull class 2, hull class 3, hull class 4 hulls (slots 5..8 unused). Table `antaran_fleet` (data 0x9734, 3 x 9 u8): ship cost in
 resource points **2, 5, 12, 30, 75**; maximum offensive ships **4, 4, 3, 2, 2** (1.1: 6 for the first); maximum defensive ships
 **0, 0, 3, 2, 7**.
 
@@ -361,15 +360,15 @@ the 900 percent hull bonus armour; weapon slot = id, count, arc bits, modificati
 
 | Size (hull) | Weapon slots (id x count, arc 1 = forward, 15 = all; bits in brackets) | Special system bits (ship_specials ids) |
 |---|---|---|
-| 0 Frigate | 4 x 2 (fwd); 24 x 1 (all) | 7, 24; 9 on Hard+ |
-| 1 Destroyer | 4 x 3; 4 x 1 [mod 2]; 24 x 1 (all, ammo 10) | 7, 24; 9 on Hard+ |
-| 2 Cruiser | 4 x 4; 4 x 2 [2]; 24 x 5 (all, ammo 10); 13 x 2; 31 x 3 | 7, 24; 38 on Average+ |
-| 3 Battleship | 4 x 10; 4 x 4 [2]; 24 x 15 (fwd, ammo 10); 13 x 2; 4 x 10 [4]; 11 x 4 | 7, 24, 33, 26; 38 on Easy+ |
-| 4 Titan | 4 x 20; 4 x 5 [2]; 24 x 30 (fwd, ammo 10); 13 x 3; 4 x 20 [4]; 11 x 5 [2]; 37 x 1; 37 x 12 | 7, 24, 33, 26, 38 |
+| 0 hull class 0 | 4 x 2 (fwd); 24 x 1 (all) | 7, 24; 9 on Hard+ |
+| 1 hull class 1 | 4 x 3; 4 x 1 [mod 2]; 24 x 1 (all, ammo 10) | 7, 24; 9 on Hard+ |
+| 2 hull class 2 | 4 x 4; 4 x 2 [2]; 24 x 5 (all, ammo 10); 13 x 2; 31 x 3 | 7, 24; 38 on Average+ |
+| 3 hull class 3 | 4 x 10; 4 x 4 [2]; 24 x 15 (fwd, ammo 10); 13 x 2; 4 x 10 [4]; 11 x 4 | 7, 24, 33, 26; 38 on Easy+ |
+| 4 hull class 4 | 4 x 20; 4 x 5 [2]; 24 x 30 (fwd, ammo 10); 13 x 3; 4 x 20 [4]; 11 x 5 [2]; 37 x 1; 37 x 12 | 7, 24, 33, 26, 38 |
 
 Weapon ids: 4 beam (space 15, damage 10-30), 11 beam (space 30, 50-100), 24 bomb (10-60), 13 and 37 specials (space 50 / 150),
 31 fighter-type. The special bits are ship_specials ids (matched by the effect and cost columns, hypothesis; they fit the known Antaran
-set of damper field, quantum detonator, reflection field and sub-space teleporter). The same designs exist a second time in the combat
+set of tech #128, tech #233, tech #236 and tech #260). The same designs exist a second time in the combat
 loader (code 0x4d10e). Tactical combat hit points of the designs follow the normal design formula with armour 6.
 
 **Remaining hull columns (named from the routines that read them, static; own names):**
@@ -387,7 +386,7 @@ loader (code 0x4d10e). Tactical combat hit points of the designs follow the norm
 | +26 (4, 15, 25, 40, 80, 300; bases 100, 200, 500) | `auto_hits` | the hit points of a design **when Tactical Combat is off** (auto-resolve); with tactical combat the design uses +8 and armour instead (design structure routine 0x582bf) |
 
 **Armour +14, shield +58, ground units +8 / +10:** no instruction of the code object references these bytes (all column addresses searched);
-they are unused leftovers (static). The ground combat bonus routine (0xec15c) reads the armour record at +6 and +9, the personal shield and rifle
+they are unused leftovers (static). The ground combat bonus routine (0xec15c) reads the armour record at +6 and +9, the tech #207 and rifle
 tables with a stride of 3, and player bytes +0x8a7 (ground combat level), +0x8a9 / +0x8aa / +0x8ac (picks); **open:** it reads armour +6, which holds the
 tech id, so either that routine indexes another array of the same stride or the two bytes are a decompiler artefact.
 
@@ -396,10 +395,10 @@ tech id, so either that routine indexes another array of the same stride or the 
 | File / entry | Content | Layout |
 |---|---|---|
 | `RACESTUF.LBX` entry with 57 bytes (1.1: entry 3, 1.30+: entry 6) | **race pick costs** (signed bytes) | bytes 0..26: 9 stats x 3 levels (Population Growth, Food, Industrial, Scientific Research, Tax, Ship Defense, Ship Offense, Ground Combat, Espionage); 27..30: 4 government options; 31..52: 22 picks in the order Low Gravity, High Gravity, Aquatic, Subterranean, Large HW, Rich HW, **Poor HW (-1)**, Artifacts HW, Cybernetic, Lithovore, Repulsive, Charismatic, Uncreative, Creative, Tolerant, Expert Traders, Telepathic, Lucky, Omniscient, Stealth Ships, Trans Dimensional, Warlord; 53..56: 0. Order anchored by the changed Creative byte (index 44) and by the Poor HW byte that the 56-byte older copy lacks (below) |
-| `RACESTUF.LBX` entry with 407 bytes (1.1: entry 4, 1.30+: entry 7) | **stock races**: header u16 13, u16 31, then 13 records x 31 bytes (government, 9 stat levels, 21 on/off picks in the label order) | record 9 is the one that changed (the Psilon, section 4) |
+| `RACESTUF.LBX` entry with 407 bytes (1.1: entry 4, 1.30+: entry 7) | **stock races**: header u16 13, u16 31, then 13 records x 31 bytes (government, 9 stat levels, 21 on/off picks in the label order) | record 9 is the one that changed (the race 9, section 4) |
 | `RACESTUF.LBX` text entries | pick labels (31 names) and per-language text | not rule data |
 | `HERODATA.LBX` entry 0 | **leaders**: header u16 67, u16 59, then 67 records x 59 bytes: +0 name (15 bytes), +15 title, +35 u8 **flag**, +36 u16 **start experience** (60 / 150 / 300 in 1.30+), +40.. | static; the XP meaning matches the community statement (section 4) |
-| `PLAYSPEC.LBX` entry 0 (407 B), `CUSTMSTR.LBX` entry 3 (56 B) | **older copies** of the stock-race table (still with the pre-1.3 Psilon) and of the pick-cost table (without the Poor HW slot, with the pre-1.1 food cost -5 instead of -3). Identical in all builds; probably leftovers, **hypothesis**: the game reads `RACESTUF` | compared byte for byte |
+| `PLAYSPEC.LBX` entry 0 (407 B), `CUSTMSTR.LBX` entry 3 (56 B) | **older copies** of the stock-race table (still with the pre-1.3 race 9) and of the pick-cost table (without the Poor HW slot, with the pre-1.1 food cost -5 instead of -3). Identical in all builds; probably leftovers, **hypothesis**: the game reads `RACESTUF` | compared byte for byte |
 | `NDATA.LBX` (1336 B), `FIREPTS.LBX` (7060 B) | binary record tables, not decoded here | identical in every build 1.1 to 1.40b23 |
 
 ### 2.3 Not located
@@ -416,7 +415,7 @@ code immediates are outside this comparison.
 
 | Step | EXE data object (tables above) | LBX rule tables | Everything else in the data object |
 |---|---|---|---|
-| 1.1 to 1.30 | 6 tables changed: tech tier 1 field, tech flags 5, building 1, weapons 4 records, hulls 6, AI design 9 fields; plus 7 unnamed bytes (section 5) | pick cost 1 (Creative), stock race 1 (Psilon), leaders (all 67 touched) | strings, pointer layout of weapons/hulls (4 bytes more per weapon, names removed from the EXE) |
+| 1.1 to 1.30 | 6 tables changed: tech tier 1 field, tech flags 5, building 1, weapons 4 records, hulls 6, AI design 9 fields; plus 7 unnamed bytes (section 5) | pick cost 1 (Creative), stock race 1 (race 9), leaders (all 67 touched) | strings, pointer layout of weapons/hulls (4 bytes more per weapon, names removed from the EXE) |
 | 1.30 to 1.31 (FR) | **none** (all six tables identical) | leaders: flag +35 of 10 leaders 0 to 1, one typo fixed | sprite/frame index tables shifted by one entry (new graphics), ship type name strings |
 | 1.31 FR to 1.31 EN | none (data object byte-identical); the EXE differs in exactly **2 bytes** (language selector) | identical | - |
 | 1.31 FR to 1.31 DE (separate compile) | none (data object byte-identical, 1.6 MB of code differs, not analysed) | official DE `HERODATA` equals the **1.30** file: the 10 flags stay 0 and the typo stays | - |
@@ -431,20 +430,20 @@ The 1.31 FR/EN/DE builds also have identical `RACESTUF`, `PLAYSPEC`, `NDATA`, `F
 | Entry | 1.1 | 1.30 = 1.31 = 1.40b23 | Game meaning |
 |---|---|---|---|
 | pick cost "Creative" | 6 | **8** | the Creative pick costs 8 instead of 6 picks |
-| stock race 9 (the Psilon): "Large Home World" | 0 | 1 | the premade Psilon gets a Large home world |
+| stock race 9 (the race 9): "Large Home World" | 0 | 1 | the premade race 9 gets a Large home world |
 | stock race 9: "Artifacts Home World" | 1 | 0 | and loses the Artifacts home world |
 
-(Record 9 is the Psilon by the community statement; the record order was not matched to race names in the game.)
+(Record 9 is the race 9 by the community statement; the record order was not matched to race names in the game.)
 
 ### 4.2 Weapons (`weapons`, EXE), 1.1 to 1.30 (1.30 = 1.31 = 1.40b23)
 
 | Record id | Field | 1.1 | 1.30+ | Game meaning (community reading) |
 |---|---|---|---|---|
-| 34 | space / cost / damage min-max | 50 / 35 / 3-7 | **75 / 50 / 1-4** | Gyro-Destabilizer: space 75, cost 50 BC, damage 1-4 |
-| 6 | space | 20 | **30** | Ion Pulse Cannon: space 30 |
+| 34 | space / cost / damage min-max | 50 / 35 / 3-7 | **75 / 50 / 1-4** | tech #163: space 75, cost 50 BC, damage 1-4 |
+| 6 | space | 20 | **30** | tech #180: space 30 |
 | 6 | damage min-max (+24/+25 copies) | 2-14 (1, 14) | **2-10** (2, 10) | damage 2-10 |
 | 6 | flags | 0x92 | **0x90** | bit 0x02 cleared; hypothesis: this is "Heavy mount allowed" (community: no Heavy mount) |
-| 12 | space | 10 | **25** | Plasma Cannon: space 25 |
+| 12 | space | 10 | **25** | tech #220: space 25 |
 | 18 | space | 30 | **20** | **unlisted** in the community history; record 18 is the first of three kind-2 records (space 20/30/40 in 1.30, fighter-bay like, hypothesis) |
 
 The record ids were matched to weapon names by value (the three community numbers hit exactly these records), not by a
@@ -452,12 +451,12 @@ name table.
 
 ### 4.3 Hulls (`hulls`, EXE), 1.1 to 1.30: class defence modifier (field +24)
 
-| Hull | Frigate | Destroyer | Cruiser | Battleship | Titan | Doom Star |
+| Hull | hull class 0 | hull class 1 | hull class 2 | hull class 3 | hull class 4 | hull class 5 |
 |---|---|---|---|---|---|---|
 | 1.1 | 30 | 20 | 10 | 0 | -10 | -20 |
 | 1.30+ | **50** | **40** | **30** | **25** | **20** | **15** |
 
-The three bases (Star Base, Battle Station, Star Fortress) keep -10. This is **not in the community patch history**
+The three bases (hull classes 6, 7 and 8) keep -10. This is **not in the community patch history**
 (hypothesis for the meaning: the evasion/defence bonus by ship class, so small ships are harder to hit; the field is
 read by the combat/design code at 0x3fdb4 and 0x416cf, untested).
 
@@ -467,7 +466,7 @@ read by the combat/design code at 0x3fdb4 and 0x416cf, untested).
 |---|---|---|---|
 | 11 (cost 200 BC) | upkeep | 5 | **0** |
 
-Consistent with the community entry "colony base upkeep 5 BC becomes 0"; the mapping of id 11 to "Colony Base" is
+Consistent with the community entry "tech #123 upkeep 5 BC becomes 0"; the mapping of id 11 to "tech #123" is
 **not verified** (no name table matched).
 
 ### 4.5 Leaders (`HERODATA`, LBX)
@@ -478,7 +477,7 @@ Consistent with the community entry "colony base upkeep 5 BC becomes 0"; the map
 | start experience, 13 leaders (ids 29, 43, 47-57) | 100 | **150** | 150 | 150 |
 | start experience, 7 leaders (ids 58-64) | 250 | **300** | 300 | 300 |
 | flag at +35, 10 leaders (ids 10, 20, 25, 30, 35, 43, 45, 50, 55, 60) | 1 | **0** | **1** | **0** |
-| record 35 name | "Zog" | **"Grogg"** | "Grogg" | "Grogg" |
+| record 35 name | an earlier name | **the current name (see the community entry)** | same | same |
 | record 35 title | "...Capilatist" | same typo | **fixed** ("Capitalist") | typo kept |
 
 The flag at +35 goes 1, 0, 1 again in 1.31 FR/EN/1.40 and stays 0 in the official German 1.31; its meaning is open
@@ -492,21 +491,21 @@ later" is the only candidate, but does not explain the return to 1 in 1.31).
 | `tech_tier_cost` id 68 | tier (+22) | 7 | **17** (cost 15000 unchanged; the 1.1 value 7 does not fit the other 15000 entries, which carry tiers 17, 18 and 22) |
 | `tech_flags` ids 25, 112, 161, 188, 192 | flag (+11) | 1 | **0** |
 
-Name guesses via the `TECHNAME.LBX` order (index = id, hypothesis): 25 Cybertronics, 112 Biomorphic Fungi, 161 Gauss
-Cannon, 188 Mauler Device, 192 Outpost Ship; 68 Temporal Fields. No community entry matches; **unlisted**.
+Name guesses via the `TECHNAME.LBX` order (index = id, hypothesis): 25 tech #25, 112 tech #112, 161 Gauss
+Cannon, 188 tech #188, 192 Outpost Ship; 68 tech #68. No community entry matches; **unlisted**.
 
 ### 4.7 AI ship design (`ai_ship_design`, EXE), 1.1 to 1.30
 
-Design table 6 (rows 36 to 41 = hulls Frigate to Doom Star): column 10 changes -1 to 0 in all six rows; in the Doom
+Design table 6 (rows 36 to 41 = hulls hull class 0 to hull class 5): column 10 changes -1 to 0 in all six rows; in the Doom
 Star row also column 4 30 to 60 and columns 8 and 9 15 to 0 (old to new). **Unlisted** in the community history;
-meaning: the AI's Doom Star design of that design type changes.
+meaning: the AI's hull class 5 design of that design type changes.
 
 ### 4.8 Components and planet constants, 1.1 to 1.30 (issue #27)
 
 | Item | 1.1 | 1.30+ | Remark |
 |---|---|---|---|
-| `ship_specials` id 17 (Inertial Nullifier) effect value (+45) | 0 | **50** | unlisted: the evasion effect of the Nullifier exists only from 1.30 (community statements for 1.31 list +50) |
-| `ship_specials` id 18 (Inertial Stabilizer) effect value (+45) | 0 | **25** | same, Stabilizer +25 |
+| `ship_specials` id 17 (tech #176) effect value (+45) | 0 | **50** | unlisted: the evasion effect of the Nullifier exists only from 1.30 (community statements for 1.31 list +50) |
+| `ship_specials` id 18 (tech #177) effect value (+45) | 0 | **25** | same, Stabilizer +25 |
 | `setting_table` first value (code) | -5 | **-10** | the value for Tutor (difficulty byte 0; AI colony production bonus, section 2.1g) |
 | code block of ten per-planet-type values 10, 10, 10, 20, 40, 80, 80, 90, 100, 100 right after the 0xdd4ba block | present (1.1, 1.30) | **removed in 1.31** (no such block in 1.31FR/EN/DE or 1.40b23) | the 1.1 to 1.30 code layout is otherwise equal; unnamed |
 
@@ -535,16 +534,16 @@ identical in all of these.
 | Claim (version) | Result |
 |---|---|
 | Creative costs 8 picks (1.3) | **confirmed** (6 to 8; stays 8 in 1.31 and 1.40b23) |
-| Base Psilon loses Artifacts home world, gains Large home world (1.3) | **confirmed** (stock race 9) |
-| Gyro-Destabilizer 75 space, 50 BC, damage 1-4 (1.3) | **confirmed** (record 34) |
-| Ion Pulse Cannon 30 space, damage 2-10 (1.3) | **confirmed** (record 6); "no Heavy mount": the flag bit that clears is consistent, meaning unverified |
-| Plasma Cannon 25 space (1.3) | **confirmed** (record 12) |
-| Colony base upkeep 5 BC becomes 0 (1.3, unlisted) | **consistent** (building 11, name mapping unverified) |
+| Base race 9 loses Artifacts home world, gains Large home world (1.3) | **confirmed** (stock race 9) |
+| tech #163 75 space, 50 BC, damage 1-4 (1.3) | **confirmed** (record 34) |
+| tech #180 30 space, damage 2-10 (1.3) | **confirmed** (record 6); "no Heavy mount": the flag bit that clears is consistent, meaning unverified |
+| tech #220 25 space (1.3) | **confirmed** (record 12) |
+| tech #123 upkeep 5 BC becomes 0 (1.3, unlisted) | **consistent** (building 11, name mapping unverified) |
 | Leaders start at their level threshold 60/150/300 (1.3, unlisted) | **confirmed** (HERODATA +36: 50/100/250 to 60/150/300) |
-| Grogg renamed (1.3) | **confirmed** (Zog to Grogg in HERODATA) |
+| leader record 35 renamed (1.3) | **confirmed** (Zog to leader record 35 in HERODATA) |
 | Special leaders hireable, give their tech even later (1.3) | **not explained**: only the 10-leader flag changes, and it reverts in 1.31 (FR/EN) |
-| Fighters 50% to survive explosions, assault shuttles one-shot, attacker moves first, 32,767 clamp, tactical initiative (1.3/1.31) | **not testable here**: logic in code, no table |
-| Evolutionary Mutation exactly 4 points, Warlord pickable (1.2) | not testable: the 1.2 EXE is truncated; no pick-cost change between 1.1 and 1.30 other than Creative |
+| Fighters 50% to survive explosions, tech #100 one-shot, attacker moves first, 32,767 clamp, tactical initiative (1.3/1.31) | **not testable here**: logic in code, no table |
+| tech #145 exactly 4 points, Warlord pickable (1.2) | not testable: the 1.2 EXE is truncated; no pick-cost change between 1.1 and 1.30 other than Creative |
 | Custom race food penalty -0.5 at cost -3, ship defence +25/+50 (1.1) | not testable (needs a 1.0 build); the older copy `CUSTMSTR` entry 3 still has food cost -5, consistent with the claim |
 | Unlisted changes found here | hull class defence modifiers, AI design table 6, tech tier 68 and 5 tech flags, weapon 18 space, leader flag, several unnamed bytes (section 5) |
 
@@ -595,7 +594,7 @@ identical in all of these.
   address = VA + 0x21e000 in DOSBox 0.83.1 with this install (verified, all six tables).
 - Skill `moo2`: LBX rule data: `RACESTUF` pick-cost entry (57 B signed: 9x3 stat levels, 4 government, 22 picks), stock races
   (13 x 31), `HERODATA` (67 x 59, start XP at +36, flag +35); `PLAYSPEC` entry 0 and `CUSTMSTR` entry 3 are older copies.
-- Skill `moo2`, differences: 1.1 to 1.30 is the only step that changes tables (Creative 6 to 8, Psilon home world,
+- Skill `moo2`, differences: 1.1 to 1.30 is the only step that changes tables (Creative 6 to 8, race 9 home world,
   weapons 6/12/18/34, hull class defence 30..-20 to 50..15, building 11 upkeep, leaders XP 50/100/250 to 60/150/300);
   1.30 to 1.31, EN, DE and 1.40b23 change no EXE table; the official German 1.31 keeps the 1.30 `HERODATA`.
 - Correction to `exe-diff-131-140b23.md` item 9: the two edits at 0x10ca0 and 0x7a9cb are the **language selector**

@@ -13,20 +13,20 @@ or is **static** (read in Ghidra, hypothesis). Code is described in own words; r
 
 | # | Site (VA, both builds) | Own name of the routine | Community fix (changelog 1.40, catalogue id) | Status |
 |---|---|---|---|---|
-| 1 | 0x44d44 | `combat_turn_update` | Phasing Cloak reverts only for player 0 (B3) | static |
+| 1 | 0x44d44 | `combat_turn_update` | tech #209 reverts only for player 0 (B3) | static |
 | 2 | 0x756ec | `fleet_screen_icon_list` | crash guard, probably the ship-leader crash (A2) | static |
 | 3 | 0x7809b | `fleet_box_selected_ids` | cloned colony/outpost ships (B2) | **verified** (synthetic state) |
 | 4 | 0xb2f2d | `colony_build_screen_input` | repeat-build cancel after purchase (B1) | static |
 | 5 | 0xe98f6 | `system_special_reset` | artifact planet loses its bonus (B5) | **verified** |
 | 6 | 0xffda5 | `ships_set_destination` | cloned colony/outpost ships (B2) | **verified** (synthetic state) |
-| 7 | 0x5dc67 | `galaxy_map_hide_undetected` | Stealth Field / Cloaking / Phasing visible on the map (B3) | **verified** |
+| 7 | 0x5dc67 | `galaxy_map_hide_undetected` | tech #255 / Cloaking / Phasing visible on the map (B3) | **verified** |
 | 8 | 0xf036e | `mp_setup_screen_fields` | Modem "Comm Info" button disabled (F7) | static |
 | 9 | 0x10ca0, 0x7a9cb | - | **not a 1.40 edit**: the two language bytes of the French CD EXE (2) vs. English (0) | verified earlier (#18) |
 | 10 | 0x5cafa | `race_selection_screen` | ESC from Custom Race shows "Last Race" (E23) | static |
 | 11 | 0x14609f, 0x1461c6 | `vesa_detect`, `vesa_total_memory` | false VESA message (A10) | static |
 | 12 | 0x13742-0x13770 | `turn_end_sequence` | credit cheat fix and its rule change (B1, B7) | **verified** |
 | 13 | 0x7b12d, 0x7b1f6 | `home_planet_minimum` | improved home systems, `/planets` default 2 (D3) | **verified** |
-| 14 | 0x48c01, 0x48c0e | `tactical_combat_main` | Black Hole Generator with ship initiative (B4) | static |
+| 14 | 0x48c01, 0x48c0e | `tactical_combat_main` | tech #113 with ship initiative (B4) | static |
 | 15 | 0x5bede, 0x5cc51 | `race_selection_draw`, `race_selection_screen` | "Last Race" removed from multiplayer, E23 (F7, E23) | static |
 
 Also unconditional but without rule effect: the redraw bounds checks (A1, 14 sites in the video code), the "Post Warp"
@@ -43,10 +43,10 @@ default (exe-diff section 4.3).
   counter after which a phased ship falls back to normal cloaking). With ship initiative on, the tactical combat calls
   this update with player 0 only (see 0x48bf5), so only player 0's ships get these updates.
 - **1.40b23:** the owner test is removed (6 bytes NOP): every ship is updated on every call.
-- **Player view:** with ship initiative on, Phasing Cloak of non-player-0 ships never wears off in 1.31 (static).
+- **Player view:** with ship initiative on, tech #209 of non-player-0 ships never wears off in 1.31 (static).
   Possible side effect without initiative, if the routine runs once per side and turn: the counters of all ships
   advance on each side's turn (hypothesis, not tested).
-- **Mapping:** changelog "Phasing Cloak bug" (B3). Hypothesis (combat not tested).
+- **Mapping:** changelog "tech #209 bug" (B3). Hypothesis (combat not tested).
 
 ### 2. Fleet screen icon list (0x756ec)
 
@@ -101,15 +101,15 @@ default (exe-diff section 4.3).
 
 - **1.31:** the map hides an enemy ship if its "stealth value" exceeds the viewer's best scanner value (scanner range
   minus distance in parsecs; 1000 at the same spot). Stealth value: 500 for the racial stealth ability, plus 500 for each
-  of Stealth Field, Cloaking Device and Phasing Cloak, **but read from the bit field of damaged specials** (ship +0x76)
+  of tech #255, tech #121 and tech #209, **but read from the bit field of damaged specials** (ship +0x76)
   instead of the installed specials (+0x17).
 - **1.40b23:** also gives 500 when any of the three is installed (+0x17 bit 6, +0x19 bit 7, +0x1a bit 7; specials are
-  numbered alphabetically from 1, so these are 6 Cloaking Device, 23 Phasing Cloak, 31 Stealth Field, which fits the
-  colony ship's bit 11 Extended Fuel Tanks; hypothesis for the names).
+  numbered alphabetically from 1, so these are 6 tech #121, 23 tech #209, 31 tech #255, which fits the
+  colony ship's bit 11 tech #146; hypothesis for the names).
 - **Verified 2026-12-13:** save with an AI frigate in flight one parsec from Sol. Without the cloaking bit both builds
   show it (visible-fleet list and screen). With the bit set, 1.31 still shows it (icon with "eta 1"), 1.40b23 hides it.
 - **Player view:** in 1.31 stealth and cloaking devices do nothing on the galaxy map (only a damaged device hides the
-  ship, which is the bug); in 1.40b23 such ships are invisible to long-range scans. **Mapping:** "Stealth Field bug" and
+  ship, which is the bug); in 1.40b23 such ships are invisible to long-range scans. **Mapping:** "tech #255 bug" and
   "Cloak techs bug" (B3).
 
 ### 8. Multiplayer setup screen (0xf036e)
@@ -172,14 +172,14 @@ English 0, `docs/re/setup.md`). Against the exact English 1.31 EXE the code diff
 - **Player view:** home systems differ for the same seed. In the 4 sample galaxies both builds gave every home system
   2 to 5 planets (1.31: 52 home planets in total, 1.40b23: 49). **Mapping:** "Improved home systems" / `/planets=` (D3).
 
-### 14. Black Hole Generator with ship initiative (0x48c01, 0x48c0e)
+### 14. tech #113 with ship initiative (0x48c01, 0x48c0e)
 
 - In the combat loop used when ship initiative is on (the branch taken when the word at 1.31 data 0x175853 is non-zero;
-  that this word is the ship-initiative setting is a hypothesis from this and item 1), 1.31 calls the Plasma Web damage
-  step for both sides; 1.40b23 calls the Black Hole Generator step first and then the Plasma Web step at both places
+  that this word is the ship-initiative setting is a hypothesis from this and item 1), 1.31 calls the tech #223 damage
+  step for both sides; 1.40b23 calls the tech #113 step first and then the tech #223 step at both places
   (cave 0x1694b9).
-- **Player view:** with ship initiative on, a ship caught by a Black Hole Generator is destroyed instead of only held.
-  **Mapping:** "BHG with INI bug" (B4). Static. (exe-diff 4.3 grouped these two calls with the redraw fixes.)
+- **Player view:** with ship initiative on, a ship caught by a tech #113 is destroyed instead of only held.
+  **Mapping:** "tech #113 with INI bug" (B4). Static. (exe-diff 4.3 grouped these two calls with the redraw fixes.)
 
 ### 15. Race selection extras (0x5bede, 0x5cc51)
 
@@ -205,8 +205,8 @@ the 1.31 end-of-turn order, `3 - count` rounds of the home planet minimum, the 1
 | Option | Suggested default in Modern | Why |
 |---|---|---|
 | Cloaking/stealth/phasing hide ships on the galaxy map (B3) | on | plain bug fix |
-| Phasing Cloak wears off for every player (B3) | on | bug fix |
-| Black Hole Generator destroys with ship initiative (B4) | on | bug fix (1.31 itself fixed half of it) |
+| tech #209 wears off for every player (B3) | on | bug fix |
+| tech #113 destroys with ship initiative (B4) | on | bug fix (1.31 itself fixed half of it) |
 | Looted artifact worlds keep their bonus (B5) | on | bug fix |
 | Consumed colony/outpost ships cannot move (B2) | on | exploit fix |
 | No repeat-cancel after purchase (B1) | on | exploit fix |

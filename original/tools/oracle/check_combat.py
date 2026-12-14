@@ -587,7 +587,7 @@ def check_turn_effects(w: World, n: int, rng: random.Random):
         def prep(b):
             for s in b.ships:
                 s.web_damage = rng.choice([0, 0, rng.randrange(-3, 40)])
-                s.bhg_turns = rng.randrange(0, 3)
+                s.vortex_turns = rng.randrange(0, 3)
 
         def model(b):
             _destroy_standin(w, b)

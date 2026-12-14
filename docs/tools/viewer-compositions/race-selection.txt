@@ -1,4 +1,4 @@
-# Reference composition "race selection" (new game, Elerians highlighted; verified against a DOSBox capture, issue
+# Reference composition "race selection" (new game, race 3 highlighted; verified against a DOSBox capture, issue
 # #45 / #55). The two description text lines (font 2, shadowed) are not drawn here: their strings are game text, so
 # their rectangle is excluded from the comparison.
 # Run: openmoo2-viewer --data <data folder> --compose race-selection.txt --compare <capture.png>

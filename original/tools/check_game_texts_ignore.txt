@@ -1,0 +1,64 @@
+# Ordinary English words (and generic technical terms) that also are game names; the checker skips them.
+# Generic words only, no game texts.
+none
+python
+fields
+cargo
+vector
+delta
+alpha
+computer
+armor
+sensors
+matrix
+fast
+continuous
+unknown
+transport
+regeneration
+overloaded
+enveloping
+capitol
+psionics
+marines
+colony ship
+colony ships
+outpost ship
+outpost ships
+no mods
+no special
+no shield
+no drive
+no tech
+no range dissipation
+extra structure damage
+ignores armor and structure
+auto fire
+shield piercing
+armor piercing
+point defense
+heavy mount
+fighter garrison
+research lab
+spaceport
+transport
+freighters
+warlord
+kali
+caesar
+human
+humans
+federation
+confederation
+imperium
+guardian
+dragon
+avenger
+raider
+intruder
+bomber
+interceptor
+pulsar
+disrupter
+artemis
+antarans

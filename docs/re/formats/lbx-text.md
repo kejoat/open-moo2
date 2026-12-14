@@ -290,7 +290,7 @@ state after the message (the selection is static; the purpose is hypothesis). Af
 global string is appended (hypothesis: a question or hint); the other numbers are plain. `lbxtext.DIPLOMACY_PLACEHOLDERS`
 holds the table.
 
-*Verified live (2026-12-13, headless, English install):* with a contact forced in memory, the greeting of the Darlok
+*Verified live (2026-12-13, headless, English install):* with a contact forced in memory, the greeting of the race 2
 ambassador on the diplomacy screen was found as one NUL terminated string in the decoder buffer (data linear 0x3B0654)
 and equalled the template with 0x80 and 0x83 replaced by the human's and the ambassador's leader names (template in
 `DIPLOMSE` entry 128, slot 12: header flag 1, 17 used slots); a trade-treaty answer (entry 133, slot 6) showed 0x81
