@@ -1,0 +1,28 @@
+#pragma once
+// Numeric rule values of the building catalogue that the colony screen needs (docs/re/colony-screen.md "The building
+// grid"): our own table, values equal to the official 1.31 build (CLAUDE.md: rule values come from published tables,
+// numbers only). Index = building id 0..49; id 0 is the empty cell.
+#include <array>
+#include <cstddef>
+#include <cstdint>
+
+namespace openmoo2::sim {
+
+inline constexpr std::size_t kBuildingIds = 50;
+inline constexpr std::size_t kBuildingFlagCount = 49;  // a colony keeps one flag byte per id 0..48
+inline constexpr std::uint8_t kSatelliteKind = 7;      // catalogue kind of the buildings drawn above the colony
+
+struct BuildingRule {
+    std::uint32_t cost = 0;  // BC; the colony screen's replacement slot picks the cheapest building
+    std::uint8_t kind = 0;   // catalogue kind: the grid sort orders by it, 7 = satellite
+};
+
+inline constexpr std::array<BuildingRule, kBuildingIds> kBuildingRules{{
+    {0, 6},   {60, 4},   {150, 0},  {1000, 7}, {200, 1}, {150, 2}, {200, 1}, {60, 3},  {1000, 7}, {200, 1},
+    {100, 0}, {200, 0},  {250, 0},  {200, 0},  {500, 7}, {60, 3},  {200, 1}, {500, 1}, {250, 5},  {250, 5},
+    {120, 3}, {60, 0},   {60, 0},   {500, 2},  {200, 1}, {120, 1}, {120, 2}, {200, 2}, {80, 0},   {150, 1},
+    {150, 2}, {250, 0},  {80, 0},   {200, 1},  {200, 1}, {60, 0},  {150, 3}, {120, 0}, {100, 1},  {80, 0},
+    {400, 7}, {2500, 7}, {1000, 0}, {150, 0},  {250, 0}, {300, 0}, {200, 0}, {150, 0}, {800, 0},  {0, 0},
+}};
+
+}  // namespace openmoo2::sim

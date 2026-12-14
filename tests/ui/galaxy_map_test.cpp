@@ -121,3 +121,22 @@ TEST_CASE("galaxy map screen: Escape closes it, other input keeps it", "[ui][gal
     ui::Surface s;
     screen.draw(s);  // without art: nothing to draw, no crash
 }
+
+TEST_CASE("galaxy map screen: a click on a star calls the star handler with its index", "[ui][galaxy]") {
+    sim::GalaxyView v = test_view();
+    ui::GalaxyMapScreen screen(v, ui::MapViewport::whole_galaxy(15, 1), nullptr);
+    std::size_t picked = 99;
+    screen.set_star_handler([&](std::size_t star) {
+        picked = star;
+        return ui::Transition::pop();
+    });
+    ui::InputEvent click;
+    click.type = ui::InputEvent::Type::mouse_down;
+    click.pos = {121 + 3, 121 - 2};  // star 0 sits at screen (121, 121)
+    CHECK(screen.handle(click).kind == ui::Transition::Kind::pop);
+    CHECK(picked == 0);
+    picked = 99;
+    click.pos = {121 + 30, 121};  // far from every star: nothing
+    CHECK(screen.handle(click).kind == ui::Transition::Kind::stay);
+    CHECK(picked == 99);
+}

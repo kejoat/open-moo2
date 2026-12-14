@@ -1,0 +1,266 @@
+// The read-only colony screen with synthetic pictures (colony_fixture.hpp): the building grid (golden vectors from an
+// independent Python reference of the original's algorithm), layer order, places, palette, the production icon rows
+// and the screen's input. Data-gated comparison with captures of the original: colony_screen_data_test.cpp.
+#include "openmoo2/ui/colony_screen.hpp"
+
+#include <catch2/catch_test_macros.hpp>
+
+#include "colony_fixture.hpp"
+#include "openmoo2/content/data_files.hpp"
+#include "openmoo2/ui/star_system_popup.hpp"
+
+using namespace openmoo2;
+
+namespace {
+
+using Grid = std::array<std::array<std::uint8_t, 6>, 6>;
+
+sim::ColonyView view_of(std::uint16_t colony, std::initializer_list<std::size_t> ids, std::uint8_t population) {
+    sim::ColonyView v;
+    v.colony = colony;
+    v.population = population;
+    for (const std::size_t id : ids) {
+        v.buildings[id] = true;
+    }
+    return v;
+}
+
+}  // namespace
+
+TEST_CASE("colony layout: the building grid equals the reference of the original's algorithm", "[ui][colony]") {
+    // Golden grids: tests/ui/colony_screen_test.cpp's inputs run through a separate Python model of the placement
+    // (random draws seeded with the colony index, houses, sort, house jitter, replacement slots).
+    CHECK(ui::build_colony_layout(view_of(2, {1, 5}, 7)).cell == Grid{{{14, 0, 0, 0, 0, 0},
+                                                                       {3, 0, 0, 0, 0, 0},
+                                                                       {0, 0, 0, 0, 0, 0},
+                                                                       {0, 0, 1, 41, 0, 0},
+                                                                       {0, 0, 0, 0, 5, 0},
+                                                                       {0, 0, 0, 0, 0, 0}}});
+    CHECK(ui::build_colony_layout(view_of(7, {1, 2, 4, 5, 6, 7, 9, 10, 11, 12, 13, 15, 16, 17, 18}, 8)).cell ==
+          Grid{{{0, 0, 12, 11, 0, 14},
+                {6, 9, 0, 2, 7, 0},
+                {0, 0, 0, 16, 0, 3},
+                {0, 13, 17, 4, 5, 1},
+                {10, 15, 0, 0, 40, 0},
+                {0, 18, 0, 0, 0, 0}}});
+    CHECK(ui::build_colony_layout(view_of(0, {9, 2}, 2)).cell == Grid{{{0, 0, 0, 0, 0, 0},
+                                                                       {0, 0, 0, 0, 0, 0},
+                                                                       {0, 0, 0, 0, 0, 0},
+                                                                       {0, 0, 0, 0, 0, 0},
+                                                                       {0, 2, 0, 0, 0, 0},
+                                                                       {0, 0, 9, 0, 0, 14}}});
+}
+
+TEST_CASE("colony layout: a full grid uses the replacement slots, satellites are listed and hide each other",
+          "[ui][colony]") {
+    std::initializer_list<std::size_t> all = {1,  2,  3,  4,  5,  6,  7,  8,  9,  10, 11, 12, 13, 14, 15, 16,
+                                              17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32,
+                                              33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48};
+    const ui::ColonyLayout l = ui::build_colony_layout(view_of(11, all, 20));
+    CHECK(l.cell == Grid{{{48, 10, 42, 39, 25, 20},
+                          {31, 9, 28, 38, 16, 18},
+                          {2, 45, 37, 33, 34, 24},
+                          {43, 44, 12, 4, 11, 5},
+                          {13, 47, 17, 29, 26, 19},
+                          {46, 6, 27, 23, 30, 36}}});
+    // Satellite ids 3, 8, 14, 40, 41: 40 is hidden by 8 / 41, 8 by 41.
+    CHECK(l.satellites == std::vector<std::uint8_t>{3, 14, 41});
+    CHECK(ui::build_colony_layout(view_of(0, {40, 3}, 0)).satellites == std::vector<std::uint8_t>{3, 40});
+    CHECK(ui::build_colony_layout(view_of(0, {8, 40}, 0)).satellites == std::vector<std::uint8_t>{8});
+}
+
+TEST_CASE("colony layout: deterministic, depends on the colony index, never uses the simulation's generator",
+          "[ui][colony]") {
+    const sim::ColonyView a = view_of(5, {1, 2, 5}, 6);
+    CHECK(ui::build_colony_layout(a).cell == ui::build_colony_layout(a).cell);
+    CHECK(ui::build_colony_layout(a).cell != ui::build_colony_layout(view_of(6, {1, 2, 5}, 6)).cell);
+    // Cells are drawn back to front: every pair exactly once.
+    std::array<std::array<int, 6>, 6> seen{};
+    for (const auto& [x, y] : ui::cell_draw_order()) {
+        ++seen[x][y];
+    }
+    for (const auto& row : seen) {
+        for (const int n : row) {
+            CHECK(n == 1);
+        }
+    }
+    CHECK(ui::cell_draw_order().front() == std::array<std::uint8_t, 2>{5, 5});
+    CHECK(ui::cell_draw_order().back() == std::array<std::uint8_t, 2>{0, 0});
+}
+
+TEST_CASE("production rows: spent part, a gap, the net part as tens and units", "[ui][colony]") {
+    using S = ui::IconSlot;
+    // BC row of the start colony: upkeep 3, net 12 (verified against the original).
+    CHECK(ui::production_slots({.total = 15, .spent = 3, .net = 12}) ==
+          std::vector<S>{S::unit, S::unit, S::unit, S::gap, S::ten, S::unit, S::unit});
+    CHECK(ui::production_slots({.total = 8, .spent = 8, .net = 0}) == std::vector<S>(8, S::unit));
+    CHECK(ui::production_slots({.total = 0, .spent = 0, .net = 0}).empty());
+    // Industry and research carry no split: the total as tens and units (verified for 6 and 9 icons).
+    CHECK(ui::production_slots({.total = 12, .spent = 0, .net = 0}) == std::vector<S>{S::ten, S::unit, S::unit});
+}
+
+namespace {
+
+sim::ColonyView drawn_colony() {
+    sim::ColonyView v = view_of(2, {1, 5, 3, 41}, 7);
+    v.planet_type = 5;
+    v.scenery = 1;
+    v.owner_race = 1;
+    v.government = 2;
+    v.pops = {{.race = 1, .job = 0, .employed = true, .conquered = false},
+              {.race = 1, .job = 1, .employed = true, .conquered = false},
+              {.race = 1, .job = 1, .employed = true, .conquered = true},
+              {.race = 1, .job = 2, .employed = false, .conquered = false}};
+    v.production[3] = {.total = 15, .spent = 3, .net = 12};
+    v.production[0] = {.total = 2, .spent = 2, .net = 0};
+    return v;
+}
+
+}  // namespace
+
+TEST_CASE("colony screen: layers, places and palette", "[ui][colony]") {
+    content::DataFiles files(test::make_colony_data("openmoo2-colony-art"));
+    ui::Assets assets(files);
+    const sim::ColonyView view = drawn_colony();
+    auto art = ui::load_colony_screen_art(assets, view);
+    REQUIRE(art);
+    ui::Surface s;
+    s.fill(9);  // another screen's leftovers: the colony screen is opaque
+    ui::draw_colony_screen(s, **art);
+    const auto& px = s.pixels();
+    // stars, then the backdrop of planet type 5 scenery 1 = entry 16
+    CHECK(px.at({10, 10}) == 20);
+    CHECK(px.at({5, 200}) == 150 + 16);
+    CHECK(px.at({300, 300}) == 0);
+    // palette: base palette 1, stars colour 0, backdrop colour 1
+    CHECK(s.palette()[7] == formats::Vga6{1, 2, 3});
+    CHECK(s.palette()[0] == formats::Vga6{0, 0, 0});
+    CHECK(s.palette()[1] == formats::Vga6{63, 0, 0});
+    // an unemployed pop switches the panel frame to entry 6
+    CHECK(px.at({0, 0}) == 81);
+    // buildings: marker pixel of the cell's sprite. Colony 2, ids 1 and 5 and 7 / 3 houses: see the golden grid above.
+    //   building 5 at cell (4,4): BLDG0 entry 28 + 4 * 36
+    CHECK(px.at({10 * 28 + 0, 200 + 3 * 4}) == 125);
+    //   building 1 at cell (3,2): frame 15, BLDG0 entry 15
+    CHECK(px.at({10 * 15 + 0, 200}) == 121);
+    //   picture id 41 at cell (3,3): odd column, frame 3 * 6 + 5 - 3 = 20, idv 40 = BLDG4 entry 20
+    CHECK(px.at({10 * 20 + 4, 200}) == 120 + 40 + 1);
+    // satellites 3 (anim 7 = entry 16) and 41 (anim 0 = entry 9): the first on the centre line, the next 50 px left
+    CHECK(px.at({295, 162}) == 207);
+    CHECK(px.at({245, 162}) == 200);
+    // pops: RACEICON race 1: farmer = 14 at (310,62); workers 16 at (310,92) and the conquered one (entry 25) at 340
+    CHECK(px.at({310, 62}) == 114);
+    CHECK(px.at({310, 92}) == 116);
+    CHECK(px.at({340, 92}) == 125);
+    CHECK(px.at({310, 122}) == 0);  // the unemployed scientist is not shown
+    // production: BC row (y 32): 3 units, gap, ten, 2 units from x 128, pitch 20; food row (y 64): two units
+    CHECK(px.at({128, 32}) == 43);
+    CHECK(px.at({168, 32}) == 43);
+    CHECK(px.at({188, 32}) == 0);
+    CHECK(px.at({208, 32}) == 47);
+    CHECK(px.at({248, 32}) == 43);
+    CHECK(px.at({128, 64}) == 40);
+    CHECK(px.at({148, 64}) == 40);
+    CHECK(px.at({168, 64}) == 0);
+    // government icon 19 + 2, buttons
+    CHECK(px.at({310, 32}) == 62);
+    CHECK(px.at({519, 123}) == 82);
+    CHECK(px.at({556, 459}) == 83);
+    CHECK(px.at({556, 427}) == 84);
+}
+
+TEST_CASE("colony screen: no unemployed pop keeps frame 5, an officer hides the LEADERS button", "[ui][colony]") {
+    content::DataFiles files(test::make_colony_data("openmoo2-colony-officer"));
+    ui::Assets assets(files);
+    sim::ColonyView view = drawn_colony();
+    view.pops.pop_back();
+    view.officer_assigned = true;
+    auto art = ui::load_colony_screen_art(assets, view);
+    REQUIRE(art);
+    ui::Surface s;
+    ui::draw_colony_screen(s, **art);
+    CHECK(s.pixels().at({0, 0}) == 80);
+    CHECK(s.pixels().at({556, 427}) == 0);
+}
+
+TEST_CASE("colony screen: missing pictures are errors naming the archive", "[ui][colony]") {
+    const auto dir = test::make_colony_data("openmoo2-colony-missing");
+    std::filesystem::remove(dir / "PLANETS.LBX");
+    content::DataFiles files(dir);
+    ui::Assets assets(files);
+    auto art = ui::load_colony_screen_art(assets, drawn_colony());
+    REQUIRE_FALSE(art);
+    CHECK(art.error().find("PLANETS.LBX") != std::string::npos);
+}
+
+TEST_CASE("colony screen: RETURN, Enter and Escape go back, nothing else changes anything", "[ui][colony]") {
+    content::DataFiles files(test::make_colony_data("openmoo2-colony-input"));
+    ui::Assets assets(files);
+    auto art = ui::load_colony_screen_art(assets, drawn_colony());
+    REQUIRE(art);
+    ui::ColonyScreen screen(drawn_colony(), *art);
+    CHECK(screen.opaque());
+    ui::InputEvent click;
+    click.type = ui::InputEvent::Type::mouse_down;
+    click.pos = {560, 464};  // inside the RETURN button (556,459) 20x10
+    CHECK(screen.handle(click).kind == ui::Transition::Kind::pop);
+    click.pos = {100, 100};
+    CHECK(screen.handle(click).kind == ui::Transition::Kind::stay);
+    click.pos = {560, 464};
+    click.button = ui::MouseButton::right;
+    CHECK(screen.handle(click).kind == ui::Transition::Kind::stay);
+    ui::InputEvent key;
+    key.key = ui::Key::enter;
+    CHECK(screen.handle(key).kind == ui::Transition::Kind::pop);
+    key.key = ui::Key::escape;
+    CHECK(screen.handle(key).kind == ui::Transition::Kind::pop);
+    key.key = ui::Key::space;
+    CHECK(screen.handle(key).kind == ui::Transition::Kind::stay);
+}
+
+TEST_CASE("star system popup: an own colony opens its screen, anything else closes the popup", "[ui][colony]") {
+    sim::StarSystemView v;
+    v.slots[0] = {.present = true, .planet_type = 3, .colony = 4, .owner = 0, .own = true};
+    v.slots[1] = {.present = true, .planet_type = 1, .colony = 9, .owner = 2, .own = false};
+    v.slots[2] = {.present = true, .planet_type = 0, .colony = sim::kNoColony, .owner = 0, .own = false};
+    std::uint16_t opened = 0xFFFF;
+    ui::StarSystemPopup popup(v, [&](std::uint16_t colony) {
+        opened = colony;
+        return ui::Transition::stay();
+    });
+    CHECK_FALSE(popup.opaque());
+    ui::InputEvent click;
+    click.type = ui::InputEvent::Type::mouse_down;
+    const render::Rect own = ui::popup_slot_rect(0);
+    click.pos = {own.x + 5, own.y + 5};
+    CHECK(popup.handle(click).kind == ui::Transition::Kind::stay);
+    CHECK(opened == 4);
+    opened = 0xFFFF;
+    const render::Rect foreign = ui::popup_slot_rect(1);
+    click.pos = {foreign.x + 5, foreign.y + 5};
+    CHECK(popup.handle(click).kind == ui::Transition::Kind::pop);
+    CHECK(opened == 0xFFFF);
+    ui::InputEvent esc;
+    esc.key = ui::Key::escape;
+    CHECK(popup.handle(esc).kind == ui::Transition::Kind::pop);
+    ui::Surface s;
+    s.fill(3);
+    popup.draw(s);
+    CHECK(s.pixels().at({ui::kPopupBox.x + 1, ui::kPopupBox.y + 1}) != 3);
+    CHECK(s.pixels().at({0, 0}) == 3);  // a popup draws only its own box
+}
+
+TEST_CASE("colony screen: a production row of more than 8 icons is squeezed", "[ui][colony]") {
+    content::DataFiles files(test::make_colony_data("openmoo2-colony-squeeze"));
+    ui::Assets assets(files);
+    sim::ColonyView view = drawn_colony();
+    view.production[2] = {.total = 9, .spent = 0, .net = 0};  // research row (y 124): 9 icons, pitch 162 / 9 = 18
+    view.production[1] = {.total = 8, .spent = 0, .net = 0};  // industry row (y 94): 8 icons keep pitch 20
+    auto art = ui::load_colony_screen_art(assets, view);
+    REQUIRE(art);
+    ui::Surface s;
+    ui::draw_colony_screen(s, **art);
+    CHECK(s.pixels().at({128 + 18 * 8, 124}) == 42);
+    CHECK(s.pixels().at({128 + 20, 124}) == 0);
+    CHECK(s.pixels().at({128 + 20 * 7, 94}) == 41);
+}

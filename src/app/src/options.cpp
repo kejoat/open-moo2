@@ -70,6 +70,11 @@ ParseResult parse_options(std::span<const std::string_view> args) {
             o.load = std::string{value()};
         } else if (a == "--data") {
             o.data_dir = std::string{value()};
+        } else if (a == "--colony") {
+            const std::string_view v = value();
+            if (result.error.empty() && (!parse_int(v, o.colony) || o.colony < 0 || o.colony > 249)) {
+                result.error = std::format("--colony needs a colony slot 0..249, got '{}'", v);
+            }
         } else if (a == "--snap") {
             o.snap = std::string{value()};
         } else {
@@ -88,6 +93,8 @@ std::string_view usage_text() noexcept {
            "  --data DIR       folder with the game's *.LBX files: an imported data folder (default: the folder of\n"
            "                   'openmoo2-tool import run') or an installed game folder; 1.31 data fits 1.31 saves,\n"
            "                   another edition or language only gives a warning\n"
+           "  --colony N       open the colony screen of colony slot N over the map (needs --load; in the game:\n"
+           "                   click a star, then your own planet)\n"
            "  --snap PATH      write the 640x480 screen as PNG when the program ends\n"
            "  --classic        Classic presentation: exactly 640x480, whole-number scaling, no extras\n"
            "  --modern         Modern presentation (the default)\n"

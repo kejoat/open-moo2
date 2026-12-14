@@ -1,0 +1,141 @@
+#include "openmoo2/save/colony_state.hpp"
+
+#include <algorithm>
+#include <format>
+
+namespace openmoo2::save {
+namespace {
+
+SaveError error(std::string_view file, std::uint64_t offset, const std::string& detail) {
+    return {.code = SaveErrorCode::count_out_of_range,
+            .file = std::string{file},
+            .offset = offset,
+            .message = std::format("{}: at offset 0x{:X}: {}", file, offset, detail)};
+}
+
+std::uint16_t le16(const std::array<std::uint8_t, kColonySize>& raw, std::size_t at) {
+    return static_cast<std::uint16_t>(raw[at] | (raw[at + 1] << 8));
+}
+std::uint32_t le32(const std::array<std::uint8_t, kColonySize>& raw, std::size_t at) {
+    return static_cast<std::uint32_t>(le16(raw, at)) | (static_cast<std::uint32_t>(le16(raw, at + 2)) << 16);
+}
+
+constexpr std::uint8_t kMaxPlanetType = 9;
+constexpr std::uint8_t kMaxScenery = 2;
+constexpr std::uint32_t kPopBits = 0x0F;   // race nibble (empire number)
+constexpr std::uint32_t kPopJobShift = 7;  // bits 7..8
+constexpr std::uint32_t kPopEmployed = 0x200;
+constexpr std::uint32_t kPopConquered = 0x400;
+
+}  // namespace
+
+Expected<sim::ColonyView, SaveError> to_colony_view(const SaveFile& save, std::uint16_t colony, sim::PlayerId viewer,
+                                                    std::string_view name) {
+    const std::size_t base = kColonyOffset + static_cast<std::size_t>(colony) * kColonySize;
+    if (colony >= save.colonies.size() || !save.colonies[colony].used()) {
+        return Unexpected{error(
+            name, kColonyOffset + static_cast<std::size_t>(std::min<std::size_t>(colony, kColonySlots)) * kColonySize,
+            std::format("colony slot {} is {}", colony,
+                        colony >= save.colonies.size() ? "outside the colony table" : "free"))};
+    }
+    const Colony& c = save.colonies[colony];
+    const auto& raw = c.raw;
+    const auto player_at = [&](std::size_t p) -> const Player* {
+        return p < save.player_count && p < save.players.size() ? &save.players[p] : nullptr;
+    };
+    const Player* owner = player_at(c.owner);
+    if (owner == nullptr) {
+        return Unexpected{error(
+            name, base, std::format("colony {}: owner {} outside the {} players", colony, c.owner, save.player_count))};
+    }
+    if (c.planet >= save.planet_count || c.planet >= save.planets.size()) {
+        return Unexpected{
+            error(name, base + 2,
+                  std::format("colony {}: planet {} outside the {} planets", colony, c.planet, save.planet_count))};
+    }
+    const Planet& planet = save.planets[c.planet];
+    sim::ColonyView v;
+    v.viewer = viewer;
+    v.colony = colony;
+    v.owner = c.owner;
+    v.star = planet.star;
+    v.orbit = planet.orbit;
+    v.planet_type = raw[kColonyPlanetTypeOffset];
+    v.scenery = planet.scenery;
+    if (v.planet_type > kMaxPlanetType) {
+        return Unexpected{
+            error(name, base + kColonyPlanetTypeOffset,
+                  std::format("colony {}: planet type value {} outside 0..{}", colony, v.planet_type, kMaxPlanetType))};
+    }
+    if (v.scenery > kMaxScenery) {
+        return Unexpected{
+            error(name, kPlanetOffset + c.planet * kPlanetSize + 9,
+                  std::format("colony {}: scenery value {} outside 0..{}", colony, v.scenery, kMaxScenery))};
+    }
+    v.population = raw[kColonyPopulationOffset];
+    if (v.population > sim::kMaxColonyPops) {
+        return Unexpected{error(
+            name, base + kColonyPopulationOffset,
+            std::format("colony {}: population value {} outside 0..{}", colony, v.population, sim::kMaxColonyPops))};
+    }
+    v.owner_race = owner->raw[kPlayerRaceOffset];
+    if (v.owner_race >= sim::kRaceCount) {
+        return Unexpected{
+            error(name, kPlayerOffset + c.owner * kPlayerSize + kPlayerRaceOffset,
+                  std::format("colony {}: race value {} outside 0..{}", colony, v.owner_race, sim::kRaceCount - 1))};
+    }
+    v.government = owner->raw[kPlayerGovernmentOffset];
+    for (std::size_t i = 0; i < sim::kBuildingFlagCount; ++i) {
+        v.buildings[i] = raw[kColonyBuildingFlagsOffset + i] != 0;
+    }
+    for (std::size_t k = 0; k < v.population; ++k) {
+        const std::uint32_t pop = le32(raw, kColonyPopOffset + 4 * k);
+        // The race is the one of the empire named by the pop's race nibble (the owner's when that is no empire).
+        const Player* pop_owner = player_at(pop & kPopBits);
+        const std::uint8_t race = pop_owner != nullptr ? pop_owner->raw[kPlayerRaceOffset] : v.owner_race;
+        sim::PopSight p;
+        p.race = race < sim::kRaceCount ? race : v.owner_race;
+        p.job = static_cast<std::uint8_t>(std::min<std::uint32_t>((pop >> kPopJobShift) & 3U, sim::kJobCount - 1));
+        p.employed = (pop & kPopEmployed) != 0;
+        p.conquered = (pop & kPopConquered) != 0;
+        v.pops.push_back(p);
+    }
+    for (std::size_t k = 0; k < sim::kProductionKinds; ++k) {
+        const auto net = static_cast<std::int16_t>(le16(raw, kColonyNetOffset + 2 * k));
+        v.production[k] = {.total = le16(raw, kColonyProductionOffset + 2 * k),
+                           .spent = raw[kColonySpentOffset + k],
+                           .net = static_cast<std::uint16_t>(net < 0 ? -static_cast<int>(net) : net)};
+    }
+    if (planet.star < save.star_count && planet.star < save.stars.size()) {
+        const std::size_t at = kStarOfficerOffset + viewer;
+        v.officer_assigned = at < kStarSize && save.stars[planet.star].raw[at] != 0xFF;
+    }
+    return v;
+}
+
+Expected<sim::StarSystemView, SaveError> to_star_system_view(const SaveFile& save, std::uint16_t star,
+                                                             sim::PlayerId viewer, std::string_view name) {
+    if (star >= save.star_count || star >= save.stars.size()) {
+        return Unexpected{error(name, kStarOffset, std::format("star {} outside the {} stars", star, save.star_count))};
+    }
+    sim::StarSystemView v;
+    v.star = star;
+    for (std::size_t s = 0; s < sim::kOrbitSlots; ++s) {
+        const std::uint16_t number = save.stars[star].orbit[s];
+        if (number >= save.planet_count || number >= save.planets.size()) {
+            continue;
+        }
+        const Planet& planet = save.planets[number];
+        sim::SystemSlot& slot = v.slots[s];
+        slot.present = true;
+        slot.planet_type = planet.type;
+        if (planet.colony < save.colonies.size() && save.colonies[planet.colony].used()) {
+            slot.colony = planet.colony;
+            slot.owner = save.colonies[planet.colony].owner;
+            slot.own = slot.owner == viewer;
+        }
+    }
+    return v;
+}
+
+}  // namespace openmoo2::save

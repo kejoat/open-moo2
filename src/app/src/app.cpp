@@ -28,12 +28,15 @@
 #include "openmoo2/platform/platform.hpp"
 #include "openmoo2/platform/window.hpp"
 #include "openmoo2/render/test_pattern.hpp"
+#include "openmoo2/save/colony_state.hpp"
 #include "openmoo2/save/game_state.hpp"
 #include "openmoo2/save/save.hpp"
 #include "openmoo2/sim/player_view.hpp"
 #include "openmoo2/ui/assets.hpp"
+#include "openmoo2/ui/colony_screen.hpp"
 #include "openmoo2/ui/galaxy_map.hpp"
 #include "openmoo2/ui/screen_stack.hpp"
+#include "openmoo2/ui/star_system_popup.hpp"
 #include "openmoo2/ui/surface.hpp"
 
 namespace openmoo2::app {
@@ -399,10 +402,11 @@ ui::InputEvent key_event(std::uint32_t keycode, std::uint8_t modifiers) noexcept
 
 Expected<std::unique_ptr<ui::Screen>, std::string> open_galaxy_map(const Options& options, Session& session) {
     OPENMOO2_LOG_SCOPE("app::open_galaxy_map", "save={} data={}", options.load, options.data_dir);
-    auto save = save::read_save_file(content::from_utf8(options.load));
-    if (!save) {
-        return Unexpected<std::string>{save.error().message};
+    auto save_read = save::read_save_file(content::from_utf8(options.load));
+    if (!save_read) {
+        return Unexpected<std::string>{save_read.error().message};
     }
+    auto save = std::make_shared<const save::SaveFile>(std::move(*save_read));
     auto state = save::to_game_state(*save, options.load);
     if (!state) {
         return Unexpected<std::string>{state.error().message};
@@ -436,8 +440,45 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_galaxy_map(const Options
     OPENMOO2_LOG_INFO("app", "loaded {}: stardate {}.{}, {} stars, {} nebulae, galaxy {}x{}, map scale {}",
                       options.load, state->stardate_x10 / 10, state->stardate_x10 % 10, view.stars.size(),
                       view.nebulae.size(), view.width, view.height, scale);
-    return std::unique_ptr<ui::Screen>{std::make_unique<ui::GalaxyMapScreen>(
-        std::move(view), ui::MapViewport::whole_galaxy(scale, block->zoom_cap), std::move(*art))};
+    session.save = save;
+    session.viewer = state->current_player;
+    auto map = std::make_unique<ui::GalaxyMapScreen>(
+        std::move(view), ui::MapViewport::whole_galaxy(scale, block->zoom_cap), std::move(*art));
+    // A click on a star opens its system popup; the popup opens the colony screen of an own colony (as the original:
+    // star, star system popup, own planet). The session outlives every screen of the stack.
+    map->set_star_handler([&session, name = options.load](std::size_t star) -> ui::Transition {
+        auto system = save::to_star_system_view(*session.save, static_cast<std::uint16_t>(star), session.viewer, name);
+        if (!system) {
+            OPENMOO2_LOG_WARN("app", "{}", system.error().message);
+            return ui::Transition::stay();
+        }
+        return ui::Transition::push(
+            std::make_unique<ui::StarSystemPopup>(*system, [&session](std::uint16_t colony) -> ui::Transition {
+                auto screen = open_colony_screen(session, colony);
+                if (!screen) {
+                    OPENMOO2_LOG_WARN("app", "{}", screen.error());
+                    return ui::Transition::stay();
+                }
+                return ui::Transition::push(std::move(*screen));
+            }));
+    });
+    return std::unique_ptr<ui::Screen>{std::move(map)};
+}
+
+Expected<std::unique_ptr<ui::Screen>, std::string> open_colony_screen(Session& session, std::uint16_t colony) {
+    OPENMOO2_LOG_SCOPE("app::open_colony_screen", "colony={}", colony);
+    if (!session.save || !session.assets) {
+        return Unexpected<std::string>{"colony screen: no save or data is loaded"};
+    }
+    auto view = save::to_colony_view(*session.save, colony, session.viewer);
+    if (!view) {
+        return Unexpected<std::string>{view.error().message};
+    }
+    auto art = ui::load_colony_screen_art(*session.assets, *view);
+    if (!art) {
+        return Unexpected<std::string>{art.error()};
+    }
+    return std::unique_ptr<ui::Screen>{std::make_unique<ui::ColonyScreen>(std::move(*view), std::move(*art))};
 }
 
 int run(const Options& options) {
@@ -457,6 +498,14 @@ int run(const Options& options) {
             return 1;
         }
         stack.push(std::move(*screen));
+        if (options.colony >= 0) {
+            auto colony = open_colony_screen(session, static_cast<std::uint16_t>(options.colony));
+            if (!colony) {
+                report_error(colony.error());
+                return 1;
+            }
+            stack.push(std::move(*colony));
+        }
     }
 
     platform::Platform platform({.app_name = "OpenMOO2", .headless = options.headless});

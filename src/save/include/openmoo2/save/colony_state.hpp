@@ -1,0 +1,39 @@
+#pragma once
+// From a parsed save to the colony and star system views (docs/re/colony-screen.md "Readouts", docs/re/formats/save.md
+// "Colony element"). Only reads; values the screen could not draw are errors that name the record, offset and value.
+#include <cstdint>
+#include <string_view>
+
+#include "openmoo2/core/expected.hpp"
+#include "openmoo2/save/save.hpp"
+#include "openmoo2/sim/colony_view.hpp"
+
+namespace openmoo2::save {
+
+// Offsets inside the colony record (raw bytes) that the colony screen reads.
+inline constexpr std::size_t kColonyMoraleOffset = 0x07;
+inline constexpr std::size_t kColonyPopulationOffset = 0x0A;
+inline constexpr std::size_t kColonyPopOffset = 0x0C;         // u32 per inhabitant
+inline constexpr std::size_t kColonyProductionOffset = 0xE7;  // u16 food, industry, research, BC
+inline constexpr std::size_t kColonyPlanetTypeOffset = 0xE2;
+inline constexpr std::size_t kColonySpentOffset = 0xEF;           // u8 per kind
+inline constexpr std::size_t kColonyNetOffset = 0xF3;             // s16 per kind
+inline constexpr std::size_t kColonyBuildingFlagsOffset = 0x136;  // u8 per building id 0..48
+inline constexpr std::size_t kPlayerRaceOffset = 0x25;
+inline constexpr std::size_t kPlayerGovernmentOffset = 0x89F;
+inline constexpr std::size_t kStarOfficerOffset = 0x42;  // u8 per player; 0xFF none
+
+// The colony screen's data for colony slot `colony`, seen by `viewer`. Fails (count_out_of_range, with the offset)
+// for a free or missing colony slot, a planet or owner outside their tables, a planet type above 9, scenery above 2, a
+// race above 12 or more pops than the record holds.
+[[nodiscard]] Expected<sim::ColonyView, SaveError> to_colony_view(const SaveFile& save, std::uint16_t colony,
+                                                                  sim::PlayerId viewer,
+                                                                  std::string_view name = "<save>");
+
+// The orbit slots of star `star` for the star system popup. Slots whose planet or colony link is damaged are listed as
+// empty (the popup only needs what it can open). Fails for a star number outside the star table.
+[[nodiscard]] Expected<sim::StarSystemView, SaveError> to_star_system_view(const SaveFile& save, std::uint16_t star,
+                                                                           sim::PlayerId viewer,
+                                                                           std::string_view name = "<save>");
+
+}  // namespace openmoo2::save

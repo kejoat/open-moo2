@@ -1,0 +1,70 @@
+#pragma once
+// What one player sees of a colony and of the planets of a star (ADR 0005: the UI reads views, never the raw state).
+// Plain records with the original's field meanings (docs/re/colony-screen.md, docs/re/formats/save.md); the save layer
+// fills them. Read-only: nothing here changes the game.
+#include <array>
+#include <cstddef>
+#include <cstdint>
+#include <vector>
+
+#include "openmoo2/sim/building_rules.hpp"
+#include "openmoo2/sim/galaxy.hpp"
+
+namespace openmoo2::sim {
+
+inline constexpr std::uint16_t kNoColony = 0xFFFF;
+inline constexpr std::size_t kOrbitSlots = 5;
+inline constexpr std::size_t kMaxColonyPops = 42;  // the save's pop record area (+0x0C .. +0xB3)
+inline constexpr std::size_t kProductionKinds = 4;
+inline constexpr std::uint8_t kJobCount = 3;    // farmer, worker, scientist
+inline constexpr std::uint8_t kRaceCount = 13;  // pictures per race are indexed race * 13 + n
+
+// One inhabitant. `race` is the race of the owning empire of that pop (picture choice), `job` 0 farmer, 1 worker, 2
+// scientist.
+struct PopSight {
+    std::uint8_t race = 0;
+    std::uint8_t job = 0;
+    bool employed = true;    // an unemployed pop is not shown in a row and changes the panel frame
+    bool conquered = false;  // shown with the conquered-pop picture
+};
+
+// One production readout: the colony's total and how the original splits it for the icon row.
+struct ProductionRow {
+    std::uint16_t total = 0;
+    std::uint8_t spent = 0;  // part used up on the spot (food eaten, BC upkeep)
+    std::uint16_t net = 0;   // part left over (absolute value as shown)
+};
+
+struct ColonyView {
+    PlayerId viewer = 0;
+    std::uint16_t colony = 0;  // colony index: also the seed of the screen's decoration
+    PlayerId owner = 0;
+    std::uint8_t star = 0;
+    std::uint8_t orbit = 0;
+    std::uint8_t planet_type = 0;  // 0..9: picks the backdrop
+    std::uint8_t scenery = 0;      // 0..2
+    std::uint8_t population = 0;
+    std::uint8_t owner_race = 0;
+    std::uint8_t government = 0;
+    bool officer_assigned = false;  // a leader is assigned to the star (the LEADERS button is hidden then)
+    std::array<bool, kBuildingFlagCount> buildings{};  // flag per building id 0..48
+    std::vector<PopSight> pops{};
+    // Indexed by kind: 0 food, 1 industry, 2 research, 3 BC.
+    std::array<ProductionRow, kProductionKinds> production{};
+};
+
+// One orbit slot of a star as the star system popup lists it.
+struct SystemSlot {
+    bool present = false;  // a planet circles in this orbit
+    std::uint8_t planet_type = 0;
+    std::uint16_t colony = kNoColony;
+    PlayerId owner = 0;
+    bool own = false;  // a colony of the viewer: its icon opens the colony screen
+};
+
+struct StarSystemView {
+    std::uint16_t star = 0;
+    std::array<SystemSlot, kOrbitSlots> slots{};
+};
+
+}  // namespace openmoo2::sim
