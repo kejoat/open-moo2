@@ -63,10 +63,10 @@ class DiffTest(unittest.TestCase):
 
     def test_raw_tail_ranges_merge(self):
         a, b = blank(), blank()
-        for o in (0x32000, 0x32002, 0x32040):
+        for o in (0x32A00, 0x32A02, 0x32A40):
             b[o] = 1
         r = diff_saves(bytes(a), bytes(b))
-        self.assertEqual([(x['start'], x['end']) for x in r['raw_ranges']], [(0x32000, 0x32002), (0x32040, 0x32040)])
+        self.assertEqual([(x['start'], x['end']) for x in r['raw_ranges']], [(0x32A00, 0x32A02), (0x32A40, 0x32A40)])
         self.assertEqual(r['raw_ranges'][0]['region'], 'tail')
         self.assertEqual(r['raw_ranges'][0]['before'], '000000')
         self.assertEqual(r['raw_ranges'][0]['after'], '010001')
@@ -215,6 +215,32 @@ class DiffTest(unittest.TestCase):
             end = reg.end
         self.assertEqual(savecmp.TAIL_START, 0x21F56)
         self.assertEqual((savecmp.PLAYER.start, savecmp.SHIP.start, savecmp.SHIP.end), (0x1AA0E, 0x21F58, 0x31B4C))
+
+    def test_tail_tables_are_contiguous_up_to_the_reserved_block(self):
+        tail = [r for r in savecmp.REGIONS if r.start >= savecmp.SHIP.end]
+        self.assertEqual(tail[0].start, savecmp.SHIP.end)
+        for a, b in zip(tail, tail[1:]):
+            self.assertEqual(a.end, b.start, f'{a.name} -> {b.name}')
+        self.assertEqual(tail[-1].end, 0x32898)         # then 1000 reserved bytes up to the file size
+        self.assertEqual(tail[-1].end + 1000, savecmp.EXPECTED_SIZE)
+
+    def test_event_antaran_and_leader_fields(self):
+        a, b = blank(), blank()
+        ev = savecmp.EVENT.start + 9 * 0x13
+        b[ev + 1], b[ev + 2] = 4, 20
+        b[ev + 7:ev + 9] = (-3).to_bytes(2, 'little', signed=True)
+        b[savecmp.ANTARANS.start + 0x18 + 2 * 4] = 3
+        lead = savecmp.LEADER.start + 5 * 59
+        b[lead + 57], b[lead + 58] = 4, 2
+        r = diff_saves(bytes(a), bytes(b))
+        by = {reg['name']: reg for reg in r['regions']}
+        got = {f['field']: f['after'] for f in by['event']['elements'][0]['fields']}
+        self.assertEqual(got, {'state': 4, 'timer': 20, 'amount_b': -3})
+        self.assertEqual(by['event']['elements'][0]['index'], 0x13)
+        self.assertEqual(by['antarans']['elements'][0]['fields'][0]['field'], 'offense_ships4')
+        got = {f['field']: f['after'] for f in by['leader']['elements'][0]['fields']}
+        self.assertEqual(got, {'status': 4, 'employer': 2})
+        self.assertEqual(r['raw_ranges'], [])
 
 
 if __name__ == '__main__':
