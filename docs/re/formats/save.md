@@ -164,7 +164,7 @@ the after state is identical between runs (determinism, see above). The RNG stat
 | +0xDC | u8 | `age_turns`: 0 on the founding turn, +1 every turn | verified (all colonies, new colony 0 -> 1) |
 | +0xE7 / +0xE9 / +0xEB / +0xED | u16 each | `food`, `industry`, `research`, `bc_gross`: the colony's production sums as the colony list shows them (4 farmers 8, 2 workers 6, 2 scientists 9, 15 BC). A farmer moved to industry: 8/6/9/15 -> 6/7/9/16; two workers to science: industry 0, research 18, BC 12 | verified |
 | +0xF9 | i16 | `bc_net_negated` = -(bc_gross - upkeep): -12 at the start (income +12, upkeep 3 = "20% buildings" on the Info screen), -13 / -9 after the changes above; a new colony has -2 | verified by three experiments |
-| +0x115 + 2s | i16 x 8 | `queue[s]`: production queue, slot 0 first. 0xFFFF empty, **0xFFFE Trade Goods, 0xFFFD Housing** (slot 0 changed fe->fd when Housing replaced Trade Goods); a building id >= 0 on a new AI colony (0x16); ship items 0xFF80 + n (a Frigate added to slot 1 wrote 0xFF8A, an AI queue holds 0xFF80): the exact meaning of n is open | verified for slots 0-1 and the two special values, rest hypothesis |
+| +0x115 + 2s | i16 x 8 | `queue[s]`: production queue, slot 0 first. 0xFFFF empty, **0xFFFE Trade Goods, 0xFFFD Housing** (slot 0 changed fe->fd when Housing replaced Trade Goods); a building id >= 0 on a new AI colony (0x16); ship items 0xFF80 + n (a hull class 0 added to slot 1 wrote 0xFF8A, an AI queue holds 0xFF80): the exact meaning of n is open | verified for slots 0-1 and the two special values, rest hypothesis |
 | +0x12E | u8 | per-turn counter (AI colonies +30 per turn, the human colony from 0 to 0x78 after the first completed Trade Goods turn) | unknown |
 
 Not stored: the farmer/worker/scientist counts as numbers (they follow from `pop_job`).
@@ -193,7 +193,7 @@ production queue takes a free slot at once, and a colony ship that founded a col
 |---|---|---|---|
 | +0x00 | text, ~21 | `name`: design name plus a running digit | verified |
 | +0x5D (also +0x63) | u8 | `owner` empire index | verified (0 for the human's ships, others as the colony owners) |
-| +0x64 | u8 | `mode`: 0 in orbit at a star, 1 in transit, 2 move ordered (before the turn), 5 free slot, 6 queued / under construction | verified (G: 0 -> 2 -> 1; 5 on every unused slot; 6 for a queued Frigate) |
+| +0x64 | u8 | `mode`: 0 in orbit at a star, 1 in transit, 2 move ordered (before the turn), 5 free slot, 6 queued / under construction | verified (G: 0 -> 2 -> 1; 5 on every unused slot; 6 for a queued hull class 0) |
 | +0x65 | u16 | `star_or_trip`: star number while in orbit (7 = home star); in transit a counter that fell from 0x3F0 (ordered) to 0x1FC after one turn, meaning open | star number verified, rest hypothesis |
 | +0x67 / +0x69 | u16 | `x`, `y` in the star table's coordinate units (334, 124 = the home star; after one turn of a 78-unit trip 326, 184) | verified |
 | +0x6C / +0x6D | u8 | `trip_turns`, `trip_turns_left` (2 / 2 when ordered, 2 / 1 after one turn) | verified pattern |
@@ -232,7 +232,7 @@ and writes it when BUILD is pressed, CANCEL discards):
 | Offset in the 99-byte record | Size | Name | Status |
 |---|---|---|---|
 | +0x00 | 16 | `name` (NUL-terminated; a new hull class proposes a new generated name) | verified |
-| +0x10 | u8 | `hull` 0 frigate, 1 destroyer, 2 cruiser (3 battleship, 4 titan, 5 doom star by the class buttons) | verified 0..2 |
+| +0x10 | u8 | `hull` 0 frigate, 1 destroyer, 2 cruiser (3 battleship, 4 titan, 5 hull class 5 by the class buttons) | verified 0..2 |
 | +0x11 | u8 | unknown (0 in all designs) | |
 | +0x12 | u8 | `range_level` (hypothesis: fuel / range tech level; 0 at the start, 5 after setting all fuel techs researched) | hypothesis |
 | +0x13 | u8 | `drive`: index in the engine list (1 = first drive, 6 with all engine techs) | verified |
@@ -240,7 +240,7 @@ and writes it when BUILD is pressed, CANCEL discards):
 | +0x15 | u8 | `computer` (0 none, 1 first, 5 best) | verified |
 | +0x16 | u8 | `armor` (1 first, 6 best of the list) | verified |
 | +0x17..+0x1B | 5 | `specials` bit field (+0x18 = 0x08 on every design that shows the fuel-range special, 0 on the others) | hypothesis |
-| +0x1C + 8j (j = 0..7) | 8 each | **weapon slot j**: u16 `id` (index in the weapon table: 3 beam, 0x0E nuclear missile in this build), u8 `count`, u8 `count2` (equal to count), u8 `arc` (bit flags 1 forward, 2 forward-extended, 4 back-extended, 8 back, 0x10 360 degrees), u8 `mods` (bit 0x02 heavy mount, 0x04 point defense; others not tried), u8 unknown, u8 `ammo` (missiles: 15 shown as "(15)") | verified (arc 1/2/8/0x10, mods 2/4, count 1 and 2, id 3 and 0x0E) |
+| +0x1C + 8j (j = 0..7) | 8 each | **weapon slot j**: u16 `id` (index in the weapon table: 3 beam, 0x0E tech #204 in this build), u8 `count`, u8 `count2` (equal to count), u8 `arc` (bit flags 1 forward, 2 forward-extended, 4 back-extended, 8 back, 0x10 360 degrees), u8 `mods` (bit 0x02 heavy mount, 0x04 point defense; others not tried), u8 unknown, u8 `ammo` (missiles: 15 shown as "(15)") | verified (arc 1/2/8/0x10, mods 2/4, count 1 and 2, id 3 and 0x0E) |
 | +0x5C | u16 | unknown; follows the hull and weapons (frigate+laser 4, destroyer+missile 8, cruiser 16) | hypothesis: rating |
 | +0x5E | u16 | `cost` in BC (35 for the frigate with one beam, 100 for the destroyer, 130 / 385 / 330 with missiles / best components, equals the DESIGN screen) | verified |
 | +0x60 | u8 | `combat_speed` (14 destroyer, 10 after adding a missile, 13 frigate with a lighter beam: the value on the screen) | verified |

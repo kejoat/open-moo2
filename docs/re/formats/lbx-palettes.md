@@ -32,7 +32,7 @@ Palette per screen (static: constant arguments of the palette-load calls; *verif
 | 5 | main menu, start-up (*verified*) |
 | 6 | planet summary |
 | 8 | fleets, leaders |
-| 9 | new-game settings, race selection, evolutionary mutation (*verified* for race selection) |
+| 9 | new-game settings, race selection, tech #145 (*verified* for race selection) |
 | 11 | multi-player and hot-seat |
 | 12 | hall of fame |
 | 0 or a caller value | turn summary, colony combat pop-up, generic fades |

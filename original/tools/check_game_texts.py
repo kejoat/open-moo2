@@ -1,0 +1,226 @@
+#!/usr/bin/env python3
+"""Report game names (tech, race, star, ship, leader names) found in a diff or in files. Holds no game texts itself.
+
+The name list is read at run time from the name tables of the player's own installed data (every language install
+found), so the tool is safe to commit; only the hits it prints on the local console are game data.
+
+usage:
+    git diff origin/main | py -3 -I original/tools/check_game_texts.py            # added lines of a unified diff
+    py -3 -I original/tools/check_game_texts.py [--install DIR ...] FILE...        # whole files
+    py -3 -I original/tools/check_game_texts.py --self-check                      # how many names were loaded
+
+--install DIR   directory with the .LBX files of one install (repeatable); default: every `1.31-*` and `1.40b*`
+                folder of `<repo>/original/install` (repo found via the repo root of this file, the git common
+                dir of a worktree, or the environment variable MOO2_REPO_ROOT)
+--ignore FILE   extra ordinary words/phrases to skip (one per line, `#` comments); the committed list
+                `check_game_texts_ignore.txt` next to this file is always read (generic English words only)
+
+Matching: whole words or phrases, case-insensitive (space, `_` and `-` match each other inside a phrase). A name of
+ONE word is reported only when the text spells it exactly as the game table does (so ordinary lower-case words that
+also are names stay quiet) and when it is not on the ignore list. Exit code 1 when anything was found, 2 on setup errors.
+"""
+from __future__ import annotations
+
+import argparse
+import logging
+import os
+import re
+import subprocess
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import lbx  # noqa: E402
+import lbxtext  # noqa: E402
+
+log = logging.getLogger("check_game_texts")
+
+NAME_ARCHIVES = ("TECHNAME", "RACENAME", "STARNAME", "SHIPNAME", "SKILDESC", "TECHDESC")
+HERO_ARCHIVES = ("HERODATA", "HERODATF", "HERODATG", "HERODATI", "HERODATS")
+ESTRING_ARCHIVES = ("ESTRINGS", "ESTRFREN", "ESTRGERM", "ESTRITAL", "ESTRPOLI", "ESTRSPAN")
+RACE_NAMES = range(645, 660)  # race names (and the Antaran/guardian names) inside the UI string block, all languages
+MAX_NAME_LEN = 40  # longer strings are descriptions, not names
+MIN_NAME_LEN = 4
+IGNORE_FILE = Path(__file__).with_name("check_game_texts_ignore.txt")
+
+
+def clean_name(raw: bytes) -> str | None:
+    """A table string as a plain name, or None when it is no name (control codes, format characters, too short/long)."""
+    if not raw or any(b < 0x20 or b >= 0x7F for b in raw):
+        return None
+    text = " ".join(raw.decode("ascii").split())
+    if not (MIN_NAME_LEN <= len(text) <= MAX_NAME_LEN) or "%" in text or not re.search(r"[A-Za-z]{3}", text):
+        return None
+    return text
+
+
+def archive_names(stem: str, data: bytes) -> set[str]:
+    """Names from the entries of one archive (stem = upper case file stem)."""
+    try:
+        arc = lbx.parse_lbx(data, stem)
+    except lbx.NotLbxError:
+        return set()
+    out: set[str] = set()
+    for entry in arc.entries:
+        if stem in ESTRING_ARCHIVES:
+            strings = lbxtext.strings_of_entry(stem, entry)
+            out.update(n for i in RACE_NAMES if i < len(strings) for n in [clean_name(strings[i])] if n)
+        elif stem in HERO_ARCHIVES:
+            for leader in lbxtext.parse_leaders(entry):
+                out.update(n for n in (clean_name(leader.name), clean_name(leader.title)) if n)
+        else:
+            for raw in lbxtext.strings_of_entry(stem, entry):
+                n = clean_name(raw)
+                if n:
+                    out.add(n)
+    return out
+
+
+def load_names(install_dirs: list[Path]) -> set[str]:
+    names: set[str] = set()
+    for d in install_dirs:
+        for p in sorted(d.iterdir()):
+            stem = p.stem.upper()
+            if p.suffix.upper() == ".LBX" and (stem in NAME_ARCHIVES or stem in HERO_ARCHIVES or stem in ESTRING_ARCHIVES):
+                names |= archive_names(stem, p.read_bytes())
+    return names
+
+
+def read_ignore(paths: list[Path]) -> set[str]:
+    out: set[str] = set()
+    for p in paths:
+        if p.is_file():
+            for line in p.read_text(encoding="utf-8").splitlines():
+                line = line.split("#", 1)[0].strip()
+                if line:
+                    out.add(line.lower())
+    return out
+
+
+def build_matcher(names: set[str], ignore: set[str]):
+    """Compile one regex over all names. Returns (regex, {normalized key: original table spelling})."""
+    table: dict[str, str] = {}
+    for n in names:
+        if n.lower() in ignore:
+            continue
+        table.setdefault(re.sub(r"[ _-]+", " ", n).lower(), n)
+    parts = []
+    for key in sorted(table, key=len, reverse=True):
+        parts.append(r"[ _-]+".join(re.escape(w) for w in key.split(" ")))
+    if not parts:
+        return None, table
+    rx = re.compile(r"(?<![A-Za-z0-9])(?:" + "|".join(parts) + r")(?![A-Za-z0-9])", re.IGNORECASE)
+    return rx, table
+
+
+def scan_line(line: str, rx, table: dict[str, str]) -> list[str]:
+    """Names found in one line (table spelling). One-word names must match the table spelling exactly."""
+    hits: list[str] = []
+    if rx is None:
+        return hits
+    for m in rx.finditer(line):
+        found = m.group(0)
+        key = re.sub(r"[ _-]+", " ", found).lower()
+        spelled = table.get(key)
+        if spelled is None:
+            continue
+        if " " not in key and found != spelled:
+            continue
+        hits.append(spelled)
+    return hits
+
+
+def scan_text(text: str, label: str, rx, table) -> list[tuple[str, int, str, str]]:
+    out = []
+    for no, line in enumerate(text.splitlines(), 1):
+        for name in scan_line(line, rx, table):
+            out.append((label, no, name, line.strip()[:160]))
+    return out
+
+
+def scan_diff(text: str, rx, table) -> list[tuple[str, int, str, str]]:
+    """Added lines of a unified diff, with file name and new line number."""
+    out = []
+    cur, no = "<stdin>", 0
+    for line in text.splitlines():
+        if line.startswith("+++ "):
+            cur = line[4:].split("\t")[0]
+            cur = cur[2:] if cur.startswith("b/") else cur
+        elif line.startswith("@@"):
+            m = re.search(r"\+(\d+)", line)
+            no = int(m.group(1)) - 1 if m else 0
+        elif line.startswith("+"):
+            no += 1
+            for name in scan_line(line[1:], rx, table):
+                out.append((cur, no, name, line[1:].strip()[:160]))
+        elif not line.startswith("-") and not line.startswith("\\"):
+            no += 1
+    return out
+
+
+def repo_roots() -> list[Path]:
+    here = Path(__file__).resolve().parent
+    roots = []
+    env = os.environ.get("MOO2_REPO_ROOT")
+    if env:
+        roots.append(Path(env))
+    roots.append(here.parents[1])
+    try:
+        common = subprocess.run(["git", "rev-parse", "--git-common-dir"], capture_output=True, text=True, check=True,
+                                cwd=here).stdout.strip()
+        roots.append((here / common).resolve().parent)
+    except (OSError, subprocess.CalledProcessError):
+        pass
+    return roots
+
+
+def default_installs() -> list[Path]:
+    for root in repo_roots():
+        base = root / "original" / "install"
+        if base.is_dir():
+            found = [p for p in sorted(base.iterdir()) if p.is_dir() and re.match(r"1\.(31|40b)", p.name)]
+            if found:
+                return found
+    return []
+
+
+def main(argv: list[str] | None = None) -> int:
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("files", nargs="*", help="files to scan; without files a unified diff is read from stdin")
+    ap.add_argument("--install", action="append", type=Path, help="install directory with .LBX files (repeatable)")
+    ap.add_argument("--ignore", action="append", type=Path, default=[], help="extra ignore list")
+    ap.add_argument("--self-check", action="store_true", help="only report how many names were loaded")
+    ap.add_argument("-v", "--verbose", action="store_true")
+    args = ap.parse_args(argv)
+    logging.basicConfig(level=logging.DEBUG if args.verbose else logging.WARNING, format="%(levelname)s %(message)s")
+
+    installs = args.install or default_installs()
+    if not installs or not all(d.is_dir() for d in installs):
+        print("check_game_texts: no install directory found (use --install DIR or set MOO2_REPO_ROOT); "
+              f"tried: {[str(d) for d in installs] or [str(r / 'original' / 'install') for r in repo_roots()]}",
+              file=sys.stderr)
+        return 2
+    names = load_names(installs)
+    if not names:
+        print(f"check_game_texts: no names loaded from {[str(d) for d in installs]}", file=sys.stderr)
+        return 2
+    rx, table = build_matcher(names, read_ignore([IGNORE_FILE, *args.ignore]))
+    log.info("%d names from %d install(s)", len(table), len(installs))
+    if args.self_check:
+        print(f"{len(table)} names loaded from {len(installs)} install(s)")
+        return 0
+
+    hits: list[tuple[str, int, str, str]] = []
+    if args.files:
+        for f in args.files:
+            hits += scan_text(Path(f).read_text(encoding="utf-8", errors="replace"), f, rx, table)
+    else:
+        hits = scan_diff(sys.stdin.read(), rx, table)
+    for label, no, name, line in hits:
+        print(f"{label}:{no}: [{name}] {line}")
+    print(f"{len(hits)} game name hit(s)")
+    return 1 if hits else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

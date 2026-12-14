@@ -70,7 +70,7 @@ TEST_CASE("save: named fields decode little-endian at the documented offsets", "
     put(kStarOffset + 7 * kStarSize + 0x4A + 8, 0xFFFF, 2);
     text(kPlayerOffset + 1, "Leader");
     put(kPlayerOffset + 0x32, 0x01020304, 4);
-    text(kShipOffset + 3 * kShipSize, "Frigate 1");
+    text(kShipOffset + 3 * kShipSize, "Design 01");
     put(kShipOffset + 3 * kShipSize + 0x64, 5, 1);
 
     const auto s = parse_save(b);
@@ -88,7 +88,7 @@ TEST_CASE("save: named fields decode little-endian at the documented offsets", "
     CHECK(s->stars[7].orbit[4] == 0xFFFF);
     CHECK(s->players[0].leader == "Leader");
     CHECK(s->players[0].treasury_bc == 0x01020304);
-    CHECK(s->ships[3].name == "Frigate 1");
+    CHECK(s->ships[3].name == "Design 01");
     CHECK_FALSE(s->ships[3].used());
     const auto fields = describe(s->colonies[2]);
     CHECK(number(fields, "growth_race0") == -123);

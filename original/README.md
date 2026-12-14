@@ -53,7 +53,7 @@ copies (what most players own), the 1.1 EXE as the oldest baseline.
   1996; DOS and Win95 cannot play each other in multiplayer. A Mac port (MacSoft) followed ~1997. No official demo
   found.
 - **Official patch levels:** 1.1 (first retail), 1.2 (crash fixes), 1.3 (Mar 1997; rule changes, e.g. the attacker
-  moves first in combat, the Creative pick costs 8, weapon and Damper Field tweaks), 1.31 (Apr 1997; optional ship
+  moves first in combat, the Creative pick costs 8, weapon and tech #128 tweaks), 1.31 (Apr 1997; optional ship
   initiative, off by default; diplomacy fix). The 1.31 patch covers DOS and Win95, released in English and German.
 - **Languages:** from 1.3 on, the CD holds all text sets (English default, French, German, Italian, Spanish, Polish;
   statically confirmed in `v1.30-de` and `v1.31-fr`); speech is probably English only. Also a Brazilian Portuguese
@@ -117,6 +117,12 @@ points: [`docs/re/patch-150.md`](../docs/re/patch-150.md) section 8.
   picture of 1.1, 1.30, 1.31 and the digital data decodes (1.31: 6,532 pictures, 30,929 frames, 0 failures). The
   main menu and the race selection rebuilt from decoded entries match the running game in all 307,200 pixels.
   DOSBox shows 6-bit colours as round(v x 255 / 63).
+- **Game-name check (#81):** `tools/check_game_texts.py` reads the name tables of the installs under `original/install`
+  (tech/item, race, star, ship, leader names of all languages) at run time and reports every game name found in the
+  added lines of a diff or in files; it holds no game texts itself, tests in `tools/tests/test_check_game_texts.py`.
+  Run before every push: `git diff origin/main | py -3 -I original/tools/check_game_texts.py` (exit 1 on hits; replace
+  names by the neutral id, e.g. `tech #N` = index in the tech name table, `hull class K`, `race K`; ordinary words that
+  also are names go into `tools/check_game_texts_ignore.txt`). Not covered: race pick/trait names and dialog texts.
 - **Texts, records, sound, music** (#51, specs [`lbx-text.md`](../docs/re/formats/lbx-text.md),
   [`lbx-sound.md`](../docs/re/formats/lbx-sound.md), tool `tools/lbxtext.py`, dumps only under `local/`). *Verified
   2026-12-13:* every text/record entry is a u16 count, a u16 record size and the records (the loader checks the size);
@@ -305,7 +311,7 @@ stealthy ships are hidden on the galaxy map in 1.40b23; claimed artifact systems
 colony ships cannot be selected and moved again (synthetic state); the end-of-turn economy step runs before the colony
 step (treasury uses the start-of-turn income); the home-system planet minimum loops to the `/planets` value, so **the
 same galaxy seed gives a different galaxy** (first differing random draw inside that step). *Static:* the combat
-cloak update, the Black Hole Generator step in the initiative combat branch, the repeat-build guard, the fleet-list
+cloak update, the tech #113 step in the initiative combat branch, the repeat-build guard, the fleet-list
 guard, the multiplayer setup button, race screen and VESA checks. Classic = 1.31 at every site; Modern option list
 in the doc (for #15). **1.40b23 is no seed-exact oracle at all.** Comparison install:
 `install_moo2.py --v140-data <English GOG/Steam folder>` -> `install/1.40b23-en` (`MOO2_INSTALL=1.40b23-en`).
@@ -352,11 +358,11 @@ tactical combat, civilization level, random events, Antaran attacks). The hull t
 the comet event needs another event slot running (checked in the disassembly).
 
 **Differences between versions:** only the step **1.1 -> 1.30** changes rule tables: the Creative pick costs 8
-instead of 6, the Psilon stock race gets a large home world instead of an artifacts world, four weapons change (space,
+instead of 6, the race 9 stock race gets a large home world instead of an artifacts world, four weapons change (space,
 cost, damage, one flag), hull class defence values rise, one building's upkeep drops from 5 to 0, leader start
 experience becomes 60/150/300 instead of 50/100/250. **1.30 -> 1.31, the English, German and 1.40b23 builds change no
 EXE table**; in the leader file 1.31 only fixes a title and resets one flag, and the official German 1.31 keeps the
-1.30 leader file. Community claims confirmed: Creative 8, the Psilon change, the Gyro/Ion Pulse/Plasma changes, the
+1.30 leader file. Community claims confirmed: Creative 8, the race 9 change, the Gyro/Ion Pulse/Plasma changes, the
 leader experience values. The two bytes found in #5 at the start of the 1.31 code are the language selector, not rule
 logic.
 

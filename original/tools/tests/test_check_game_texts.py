@@ -1,0 +1,77 @@
+"""Tests for check_game_texts.py with synthetic name tables only (no game data)."""
+import struct
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+import check_game_texts as G  # noqa: E402
+import lbx  # noqa: E402
+
+
+def archive(entries):
+    pad = b"\0" * (2048 - 8 - 4 * (len(entries) + 1))
+    offs, pos = [], 2048
+    for e in entries:
+        offs.append(pos)
+        pos += len(e)
+    offs.append(pos)
+    head = struct.pack("<HIH", len(entries), lbx.MAGIC, 0) + struct.pack(f"<{len(offs)}I", *offs) + pad
+    return head + b"".join(entries)
+
+
+def make_install(root: Path, techs=(b"Foo Cannon", b"Zorbium", b"Plain")):
+    root.mkdir(parents=True, exist_ok=True)
+    (root / "TECHNAME.LBX").write_bytes(archive([b"\0".join(techs) + b"\0"]))
+    return root
+
+
+class MatcherTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.inst = make_install(Path(self.tmp.name) / "inst")
+        names = G.load_names([self.inst])
+        self.rx, self.table = G.build_matcher(names, {"plain"})
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def test_names_loaded(self):
+        self.assertIn("Foo Cannon", G.load_names([self.inst]))
+
+    def test_phrase_case_insensitive_and_separators(self):
+        for text in ("a foo cannon here", "Foo-Cannon", "foo_cannon_step", "FOO   CANNON"):
+            self.assertEqual(G.scan_line(text, self.rx, self.table), ["Foo Cannon"], text)
+
+    def test_single_word_needs_exact_case(self):
+        self.assertEqual(G.scan_line("a Zorbium plate", self.rx, self.table), ["Zorbium"])
+        self.assertEqual(G.scan_line("a zorbium plate", self.rx, self.table), [])
+
+    def test_whole_word_only(self):
+        self.assertEqual(G.scan_line("Zorbiums and Foo Cannons", self.rx, self.table), [])
+
+    def test_ignore_list(self):
+        self.assertEqual(G.scan_line("Plain text", self.rx, self.table), [])
+
+    def test_diff_added_lines_only(self):
+        diff = "--- a/x.md\n+++ b/x.md\n@@ -1,2 +1,3 @@\n context Foo Cannon\n-old Foo Cannon\n+new Zorbium\n+fine\n"
+        self.assertEqual(G.scan_diff(diff, self.rx, self.table), [("x.md", 2, "Zorbium", "new Zorbium")])
+
+    def test_cli_exit_codes(self):
+        f = Path(self.tmp.name) / "t.md"
+        f.write_text("clean line\n", encoding="utf-8")
+        self.assertEqual(G.main(["--install", str(self.inst), str(f)]), 0)
+        f.write_text("has Foo Cannon\n", encoding="utf-8")
+        self.assertEqual(G.main(["--install", str(self.inst), str(f)]), 1)
+        self.assertEqual(G.main(["--install", str(Path(self.tmp.name) / "missing"), str(f)]), 2)
+
+    def test_clean_name_rejects_non_names(self):
+        self.assertIsNone(G.clean_name(b"%d of %s"))
+        self.assertIsNone(G.clean_name(b"ab"))
+        self.assertIsNone(G.clean_name(b"bad\x80name"))
+        self.assertEqual(G.clean_name(b"Foo  Cannon"), "Foo Cannon")
+
+
+if __name__ == "__main__":
+    unittest.main()

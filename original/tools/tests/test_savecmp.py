@@ -124,14 +124,14 @@ class DiffTest(unittest.TestCase):
     def test_ship_record_fields(self):
         a, b = blank(), blank()
         base = savecmp.SHIP.start + 7 * savecmp.SHIP.elem_size
-        b[base:base + 9] = b'Frigate 1'
+        b[base:base + 9] = b'Design 01'
         b[base + 0x64] = 2
         b[base + 0x67:base + 0x6B] = (334).to_bytes(2, 'little') + (124).to_bytes(2, 'little')
         r = diff_saves(bytes(a), bytes(b))
         reg = r['regions'][0]
         self.assertEqual((reg['name'], reg['elements'][0]['index']), ('ship', 7))
         got = {f['field']: f['after'] for f in reg['elements'][0]['fields']}
-        self.assertEqual(got, {'name': 'Frigate 1', 'mode': 2, 'x': 334, 'y': 124})
+        self.assertEqual(got, {'name': 'Design 01', 'mode': 2, 'x': 334, 'y': 124})
         self.assertEqual(r['raw_ranges'], [])
 
     def test_player_fields(self):
