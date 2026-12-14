@@ -60,3 +60,4 @@ bomber
 interceptor
 pulsar
 disrupter
+opus
