@@ -12,6 +12,9 @@
 namespace openmoo2::platform {
 namespace {
 
+// SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK expands to a C-style cast, which -Wold-style-cast rejects on gcc/clang.
+constexpr SDL_AudioDeviceID kDefaultPlaybackDevice = 0xFFFFFFFFu;
+
 class SdlAudioDevice final : public audio::AudioDevice {
 public:
     SdlAudioDevice() = default;
@@ -38,7 +41,7 @@ public:
         spec.format = clip.bits == 8 ? SDL_AUDIO_U8 : SDL_AUDIO_S16LE;
         spec.channels = clip.channels;
         spec.freq = static_cast<int>(clip.rate);
-        stream_ = SDL_OpenAudioDeviceStream(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK, &spec, nullptr, nullptr);
+        stream_ = SDL_OpenAudioDeviceStream(kDefaultPlaybackDevice, &spec, nullptr, nullptr);
         if (stream_ == nullptr) {
             error = std::format("SDL_OpenAudioDeviceStream({} Hz, {} channels, {} bits) failed: {}", clip.rate,
                                 clip.channels, clip.bits, SDL_GetError());
