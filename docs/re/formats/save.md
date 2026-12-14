@@ -324,9 +324,55 @@ The u16 at +0xE6A is the stardate x 10 of the last leader hire (0x88C8 = 35016, 
 - "Ship item 0xFF80 + n": *refuted as a design number*; it is -100 minus the ship table slot.
 - "Research target = tech id + a second code": *first byte confirmed*, second byte still open.
 - "Per-empire 0x38-byte block at 0x31B50": *not confirmed*; the records are 0x20-0x38 bytes of mixed fields.
-- Diplomatic relations: **not reached** (all other empires stayed without contact for 22 turns in this galaxy; the race
+- Diplomatic relations: **not reached in part 2, named in part 3 below** (all other empires stayed without contact for 22 turns in this galaxy; the race
   relations screen has per-race spy-mission settings and buttons for an audience, a report and declaring war, all
   unavailable without contact). Open: a new game with two players or a small galaxy for early contact.
+## Named 2026-12-14, part 3: diplomacy, treaties, spy settings (issue #67)
+
+Conditions: 1.31 English, headless, start save 3500.1 (5 players, medium galaxy). Contact was **forced** by writing 1 to
+the contact bytes of both records (see below), then one action at a time through the Races screen or an audience, with
+a dump of all player records before and after (live memory; the player records are a flat array, stride 0xEA9). The
+panel / text effects were checked by writing a byte and reopening the Races screen. Offsets are inside the **player
+element** (the human is player 0, `o` = the other empire's index 0..7). Names are ours (savecmp.py).
+
+**Per-pair arrays** (each empire's record holds its own view of every other empire):
+
+| Offset | Size | Name | Status |
+|---|---|---|---|
+| +0x584 + o | u8 | `contact[o]`: 1 = the empires have met; the Races screen shows a panel only for contacted races (set both ways: A at +0x584+B and B at +0x584+A). **It is cleared and recomputed at every turn end** (from ship / range contact), so a forced contact lasts one turn | verified |
+| +0x5A4 + 2o | i16 | `trade_bc[o]`: BC per turn shown on the panel of a trade treaty (-4 after the first trade treaty; the gross BC of both empires fell by 4 in the same moment) | verified for the panel text, the sign / formula open |
+| +0x5B4 + 2o | u16 | `research_rp[o]`: 6 (human side) / 4 (AI side) after the same trade treaty; the research treaty panel shows an RP value | hypothesis (meaning open) |
+| +0x60F + 8k + o | u8 x 8 | per-pair byte arrays, 8 bytes apart (k = 0, 1, 2 ...; entries of a self index o = own number are unused) | structure verified |
+| k = 0 (+0x60F + o) | u8 | `war_declared_by_me[o]`: set to 1 on the declaring side only (human declared via audience) | verified once |
+| k = 1 (+0x617 + o) | i8 | **`attitude[o]`** = the colour slider on the Races screen: 0 mid, +80 high, -97 (0x9F) low, written by hand and reopened; a war sets about -97 | verified (slider), it is **recomputed each turn** from the `relation_mod` sums below (the manually zeroed value was back at -97 after one turn) |
+| k = 2 (+0x61F + o) | u8 | 0xEE then 0xF6 after a war on both sides; unknown | unknown |
+| k = 3 (+0x627 + o) | u8 | **`treaty_state[o]`**: 0 none, 1 non-aggression pact, 2 alliance, 3 peace treaty, 4 limited war, 5 war (each value written by hand and read back from the panel text) | verified |
+| k = 4 (+0x62F + o) | u8 | `trade_flag[o]`: 1 = trade treaty (set on both sides when an AI accepted; panel shows the trade text with `trade_bc`) | verified |
+| k = 5 (+0x637 + o) | u8 | `research_flag[o]`: 1 = research treaty (panel text with an RP amount) | verified by writing the byte |
+| k = 25 (+0x6D7 + o) | i8 | `reputation_hit[o]`: -5 (0xFB) written at the declarer for each **third** empire when it declared war (three entries) | hypothesis (name) |
+| k = 26, 34, 36, 39 (+0x6DF / +0x71F / +0x72F / +0x747 + o) | u8 | set by war (7, 1, 5 ...) and by the trade treaty (k = 36: 0x28 on the human side, 0x14 on the AI side, cleared by the war; `trade_volume` hypothesis) | hypothesis |
+| +0x68F + 0x10 j + 2o (j = 0..3) | i16 | `relation_mod[j][o]`: four components of the AI's feeling for another empire. **Every refused proposal subtracts 10 from each**, a war sets them to -210 (human side) and -200 .. -140 (AI side), they recover by about +18 .. +20 per turn (one went back to 0) | verified (refusals, war), recovery per turn observed once |
+| +0x897 + o | u8 | `war_pending[o]`: 0xFF none; **declaring war on the Races screen sets it to 0 and the war starts at the turn end** (the screen says so), after which it is 0xFF again and `treaty_state` = 5 on both sides | verified |
+| +0x595 + own | u8 | 1 at the empire's own index (a self marker) | hypothesis |
+
+**Treaties** (audience, an AI player): proposing a trade treaty to the first AI **was accepted** and wrote `trade_flag`
+on both sides; research treaty and non-aggression pact **were refused** (only the `relation_mod` penalties changed);
+the alliance entry was greyed out. A declaration of war through the **audience** takes effect at once (`treaty_state`
+= 5 on both, `war_declared_by_me`, `reputation_hit`, treaty flags cleared); through the **Races screen** it only sets
+`war_pending` and applies at the turn end. At that turn end `attitude` for the new enemy fell to about -90 (0xA6).
+
+**Spy settings per race** (Races screen, three buttons per race): the human record's `spy_mode[o]` byte at
+**+0xE57 + o** (o = 1..4 checked: E58..E5B), the **top two bits** hold the mode: 0x00 espionage, 0x40 sabotage,
+0x80 hide; the low 6 bits stayed 0 (hypothesis: spy count, untested). It is written when the Races screen is left
+with RETURN. *Verified.*
+
+**Ignore** (IGNORE button, then a race portrait): the human's u8 at **+0xE60** is a bit mask, bit `o` toggled for each
+ignored race (race 1 -> 0x02, race 2 added -> 0x06, race 1 removed -> 0x04). *Verified.*
+
+**Not decided** (open in this part): the AI personality (+0x27, values 1, 2, 4, 5 seen) changes the size of the
+`relation_mod` recovery and the AI's first answers, but the numbers are not separated yet; the second byte meaning of
+k = 2; the formula of `trade_bc`; spy counts; per-turn changes of `reputation_hit`; the arrays beyond k = 5.
+
 ## Galaxy block after the ship table (#61, 2026-12-13)
 
 Read statically from the original's load routine (it reads the file field by field, so the order of its reads is the

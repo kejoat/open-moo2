@@ -2897,6 +2897,860 @@
      "size": 1,
      "kind": "u",
      "count": 1
+    },
+    {
+     "name": "contact_0",
+     "offset": 1412,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "trade_bc_0",
+     "offset": 1444,
+     "size": 2,
+     "kind": "i",
+     "count": 1
+    },
+    {
+     "name": "research_rp_0",
+     "offset": 1460,
+     "size": 2,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "spy_mode_0",
+     "offset": 3671,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "war_declared_by_me_0",
+     "offset": 1551,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "attitude_0",
+     "offset": 1559,
+     "size": 1,
+     "kind": "i",
+     "count": 1
+    },
+    {
+     "name": "treaty_state_0",
+     "offset": 1575,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "trade_flag_0",
+     "offset": 1583,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "research_flag_0",
+     "offset": 1591,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "reputation_hit_0",
+     "offset": 1751,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "trade_volume_0",
+     "offset": 1839,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "relation_mod0_0",
+     "offset": 1679,
+     "size": 2,
+     "kind": "i",
+     "count": 1
+    },
+    {
+     "name": "relation_mod1_0",
+     "offset": 1695,
+     "size": 2,
+     "kind": "i",
+     "count": 1
+    },
+    {
+     "name": "relation_mod2_0",
+     "offset": 1711,
+     "size": 2,
+     "kind": "i",
+     "count": 1
+    },
+    {
+     "name": "relation_mod3_0",
+     "offset": 1727,
+     "size": 2,
+     "kind": "i",
+     "count": 1
+    },
+    {
+     "name": "contact_1",
+     "offset": 1413,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "trade_bc_1",
+     "offset": 1446,
+     "size": 2,
+     "kind": "i",
+     "count": 1
+    },
+    {
+     "name": "research_rp_1",
+     "offset": 1462,
+     "size": 2,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "spy_mode_1",
+     "offset": 3672,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "war_declared_by_me_1",
+     "offset": 1552,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "attitude_1",
+     "offset": 1560,
+     "size": 1,
+     "kind": "i",
+     "count": 1
+    },
+    {
+     "name": "treaty_state_1",
+     "offset": 1576,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "trade_flag_1",
+     "offset": 1584,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "research_flag_1",
+     "offset": 1592,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "reputation_hit_1",
+     "offset": 1752,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "trade_volume_1",
+     "offset": 1840,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "relation_mod0_1",
+     "offset": 1681,
+     "size": 2,
+     "kind": "i",
+     "count": 1
+    },
+    {
+     "name": "relation_mod1_1",
+     "offset": 1697,
+     "size": 2,
+     "kind": "i",
+     "count": 1
+    },
+    {
+     "name": "relation_mod2_1",
+     "offset": 1713,
+     "size": 2,
+     "kind": "i",
+     "count": 1
+    },
+    {
+     "name": "relation_mod3_1",
+     "offset": 1729,
+     "size": 2,
+     "kind": "i",
+     "count": 1
+    },
+    {
+     "name": "contact_2",
+     "offset": 1414,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "trade_bc_2",
+     "offset": 1448,
+     "size": 2,
+     "kind": "i",
+     "count": 1
+    },
+    {
+     "name": "research_rp_2",
+     "offset": 1464,
+     "size": 2,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "spy_mode_2",
+     "offset": 3673,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "war_declared_by_me_2",
+     "offset": 1553,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "attitude_2",
+     "offset": 1561,
+     "size": 1,
+     "kind": "i",
+     "count": 1
+    },
+    {
+     "name": "treaty_state_2",
+     "offset": 1577,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "trade_flag_2",
+     "offset": 1585,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "research_flag_2",
+     "offset": 1593,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "reputation_hit_2",
+     "offset": 1753,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "trade_volume_2",
+     "offset": 1841,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "relation_mod0_2",
+     "offset": 1683,
+     "size": 2,
+     "kind": "i",
+     "count": 1
+    },
+    {
+     "name": "relation_mod1_2",
+     "offset": 1699,
+     "size": 2,
+     "kind": "i",
+     "count": 1
+    },
+    {
+     "name": "relation_mod2_2",
+     "offset": 1715,
+     "size": 2,
+     "kind": "i",
+     "count": 1
+    },
+    {
+     "name": "relation_mod3_2",
+     "offset": 1731,
+     "size": 2,
+     "kind": "i",
+     "count": 1
+    },
+    {
+     "name": "contact_3",
+     "offset": 1415,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "trade_bc_3",
+     "offset": 1450,
+     "size": 2,
+     "kind": "i",
+     "count": 1
+    },
+    {
+     "name": "research_rp_3",
+     "offset": 1466,
+     "size": 2,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "spy_mode_3",
+     "offset": 3674,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "war_declared_by_me_3",
+     "offset": 1554,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "attitude_3",
+     "offset": 1562,
+     "size": 1,
+     "kind": "i",
+     "count": 1
+    },
+    {
+     "name": "treaty_state_3",
+     "offset": 1578,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "trade_flag_3",
+     "offset": 1586,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "research_flag_3",
+     "offset": 1594,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "reputation_hit_3",
+     "offset": 1754,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "trade_volume_3",
+     "offset": 1842,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "relation_mod0_3",
+     "offset": 1685,
+     "size": 2,
+     "kind": "i",
+     "count": 1
+    },
+    {
+     "name": "relation_mod1_3",
+     "offset": 1701,
+     "size": 2,
+     "kind": "i",
+     "count": 1
+    },
+    {
+     "name": "relation_mod2_3",
+     "offset": 1717,
+     "size": 2,
+     "kind": "i",
+     "count": 1
+    },
+    {
+     "name": "relation_mod3_3",
+     "offset": 1733,
+     "size": 2,
+     "kind": "i",
+     "count": 1
+    },
+    {
+     "name": "contact_4",
+     "offset": 1416,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "trade_bc_4",
+     "offset": 1452,
+     "size": 2,
+     "kind": "i",
+     "count": 1
+    },
+    {
+     "name": "research_rp_4",
+     "offset": 1468,
+     "size": 2,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "spy_mode_4",
+     "offset": 3675,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "war_declared_by_me_4",
+     "offset": 1555,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "attitude_4",
+     "offset": 1563,
+     "size": 1,
+     "kind": "i",
+     "count": 1
+    },
+    {
+     "name": "treaty_state_4",
+     "offset": 1579,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "trade_flag_4",
+     "offset": 1587,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "research_flag_4",
+     "offset": 1595,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "reputation_hit_4",
+     "offset": 1755,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "trade_volume_4",
+     "offset": 1843,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "relation_mod0_4",
+     "offset": 1687,
+     "size": 2,
+     "kind": "i",
+     "count": 1
+    },
+    {
+     "name": "relation_mod1_4",
+     "offset": 1703,
+     "size": 2,
+     "kind": "i",
+     "count": 1
+    },
+    {
+     "name": "relation_mod2_4",
+     "offset": 1719,
+     "size": 2,
+     "kind": "i",
+     "count": 1
+    },
+    {
+     "name": "relation_mod3_4",
+     "offset": 1735,
+     "size": 2,
+     "kind": "i",
+     "count": 1
+    },
+    {
+     "name": "contact_5",
+     "offset": 1417,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "trade_bc_5",
+     "offset": 1454,
+     "size": 2,
+     "kind": "i",
+     "count": 1
+    },
+    {
+     "name": "research_rp_5",
+     "offset": 1470,
+     "size": 2,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "spy_mode_5",
+     "offset": 3676,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "war_declared_by_me_5",
+     "offset": 1556,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "attitude_5",
+     "offset": 1564,
+     "size": 1,
+     "kind": "i",
+     "count": 1
+    },
+    {
+     "name": "treaty_state_5",
+     "offset": 1580,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "trade_flag_5",
+     "offset": 1588,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "research_flag_5",
+     "offset": 1596,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "reputation_hit_5",
+     "offset": 1756,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "trade_volume_5",
+     "offset": 1844,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "relation_mod0_5",
+     "offset": 1689,
+     "size": 2,
+     "kind": "i",
+     "count": 1
+    },
+    {
+     "name": "relation_mod1_5",
+     "offset": 1705,
+     "size": 2,
+     "kind": "i",
+     "count": 1
+    },
+    {
+     "name": "relation_mod2_5",
+     "offset": 1721,
+     "size": 2,
+     "kind": "i",
+     "count": 1
+    },
+    {
+     "name": "relation_mod3_5",
+     "offset": 1737,
+     "size": 2,
+     "kind": "i",
+     "count": 1
+    },
+    {
+     "name": "contact_6",
+     "offset": 1418,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "trade_bc_6",
+     "offset": 1456,
+     "size": 2,
+     "kind": "i",
+     "count": 1
+    },
+    {
+     "name": "research_rp_6",
+     "offset": 1472,
+     "size": 2,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "spy_mode_6",
+     "offset": 3677,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "war_declared_by_me_6",
+     "offset": 1557,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "attitude_6",
+     "offset": 1565,
+     "size": 1,
+     "kind": "i",
+     "count": 1
+    },
+    {
+     "name": "treaty_state_6",
+     "offset": 1581,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "trade_flag_6",
+     "offset": 1589,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "research_flag_6",
+     "offset": 1597,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "reputation_hit_6",
+     "offset": 1757,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "trade_volume_6",
+     "offset": 1845,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "relation_mod0_6",
+     "offset": 1691,
+     "size": 2,
+     "kind": "i",
+     "count": 1
+    },
+    {
+     "name": "relation_mod1_6",
+     "offset": 1707,
+     "size": 2,
+     "kind": "i",
+     "count": 1
+    },
+    {
+     "name": "relation_mod2_6",
+     "offset": 1723,
+     "size": 2,
+     "kind": "i",
+     "count": 1
+    },
+    {
+     "name": "relation_mod3_6",
+     "offset": 1739,
+     "size": 2,
+     "kind": "i",
+     "count": 1
+    },
+    {
+     "name": "contact_7",
+     "offset": 1419,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "trade_bc_7",
+     "offset": 1458,
+     "size": 2,
+     "kind": "i",
+     "count": 1
+    },
+    {
+     "name": "research_rp_7",
+     "offset": 1474,
+     "size": 2,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "spy_mode_7",
+     "offset": 3678,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "war_declared_by_me_7",
+     "offset": 1558,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "attitude_7",
+     "offset": 1566,
+     "size": 1,
+     "kind": "i",
+     "count": 1
+    },
+    {
+     "name": "treaty_state_7",
+     "offset": 1582,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "trade_flag_7",
+     "offset": 1590,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "research_flag_7",
+     "offset": 1598,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "reputation_hit_7",
+     "offset": 1758,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "trade_volume_7",
+     "offset": 1846,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "relation_mod0_7",
+     "offset": 1693,
+     "size": 2,
+     "kind": "i",
+     "count": 1
+    },
+    {
+     "name": "relation_mod1_7",
+     "offset": 1709,
+     "size": 2,
+     "kind": "i",
+     "count": 1
+    },
+    {
+     "name": "relation_mod2_7",
+     "offset": 1725,
+     "size": 2,
+     "kind": "i",
+     "count": 1
+    },
+    {
+     "name": "relation_mod3_7",
+     "offset": 1741,
+     "size": 2,
+     "kind": "i",
+     "count": 1
+    },
+    {
+     "name": "war_pending_",
+     "offset": 2199,
+     "size": 1,
+     "kind": "u",
+     "count": 5
+    },
+    {
+     "name": "ignore_mask",
+     "offset": 3680,
+     "size": 1,
+     "kind": "u",
+     "count": 1
     }
    ]
   },

@@ -103,13 +103,32 @@ def _design_fields() -> tuple[Field, ...]:
     return tuple(out)
 
 
+DIPLO_OTHERS = 8                # other-empire index range of the per-pair arrays (#67)
+DIPLO_U8_BASE = 0x60F           # u8 arrays of 8 entries, 8 bytes apart: entry [k][other] at 0x60F + 8k + other
+DIPLO_K_NAMES = {0: 'war_declared_by_me', 1: 'attitude', 3: 'treaty_state', 4: 'trade_flag', 5: 'research_flag',
+                 25: 'reputation_hit', 36: 'trade_volume'}
+
+
+def _diplomacy_fields() -> tuple[Field, ...]:
+    out: list[Field] = []
+    for o in range(DIPLO_OTHERS):
+        out += [Field(f'contact_{o}', 0x584 + o, 1), Field(f'trade_bc_{o}', 0x5A4 + 2 * o, 2, 'i'),
+                Field(f'research_rp_{o}', 0x5B4 + 2 * o, 2), Field(f'spy_mode_{o}', 0xE57 + o, 1)]
+        for k, n in DIPLO_K_NAMES.items():
+            out.append(Field(f'{n}_{o}', DIPLO_U8_BASE + 8 * k + o, 1, 'i' if n == 'attitude' else 'u'))
+        out += [Field(f'relation_mod{j}_{o}', 0x68F + 0x10 * j + 2 * o, 2, 'i') for j in range(4)]
+    for o in range(5):
+        out.append(Field(f'war_pending_{o}', 0x897 + o, 1))
+    return tuple(out) + (Field('ignore_mask', 0xE60, 1),)
+
+
 PLAYER = Region('player', 0x1AA0E, 0xEA9, 8, (
     Field('leader', 1, 20, 's'), Field('tax_percent', 0x31, 1), Field('research_pending', 0x30, 1), Field('race', 0x15, 20, 's'), Field('treasury_bc', 0x32, 4),
     Field('population_total', 0xA6, 2), Field('food_produced', 0xA8, 2), Field('industry_total', 0xAA, 2),
     Field('research_total', 0xAC, 2), Field('bc_gross', 0xAE, 2), Field('food_net', 0xB0, 2, 'i'),
     Field('bc_net', 0xB2, 2), Field('bc_upkeep', 0xB4, 2), Field('research_accumulated', 0x1EB, 4),
     Field('research_target', 0x321, 1), Field('research_target_aux', 0x322, 1),
-    Field('food_deficit_turns', 0x7EC, 1)) + _design_fields())
+    Field('food_deficit_turns', 0x7EC, 1)) + _design_fields() + _diplomacy_fields())
 SHIP_COUNT = Region('ship_count', 0x21F56, 2, 1, (Field('ship_count', 0, 2),))
 # Ship table: 500 slots of 0x81 bytes (verified 2026-12-13: free slots all read mode 5 up to the last one).
 SHIP = Region('ship', 0x21F58, 0x81, 500, (
