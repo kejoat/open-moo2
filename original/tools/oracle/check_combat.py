@@ -1,0 +1,381 @@
+r"""Oracle checks of the combat model (original/tools/combat.py, issue #71) against the original 1.31 routines.
+
+    local\tools\oracle-venv\Scripts\python.exe -I original\tools\oracle\check_combat.py [--exe PATH] [-n 3000]
+        [--seed 1] [--only NAME[,NAME...]] [-v]
+
+Every check builds a random combat state (ship records with random bytes in the fields no routine reads, valid
+ranges in the fields that index tables), writes it into the emulator, calls the original routine, runs the model on
+its own copy of the same state and compares the return values, every byte of the ship / missile / player blocks and
+the random number state. Routines outside the model (grid geometry, planet damage, missile damage) are replaced in
+both by the same small stand-in (`Oracle.replace`), so a check isolates exactly one routine family.
+Exit code 0 only if every case of every check matches. Results: docs/re/combat.md.
+"""
+from __future__ import annotations
+
+import argparse
+import logging
+import random
+import sys
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE.parent))
+import combat as C  # noqa: E402
+from moo2rng import Moo2Rng  # noqa: E402
+from oracle.check_rnd import default_exe  # noqa: E402
+from oracle.emu import Oracle, OracleError  # noqa: E402
+
+log = logging.getLogger("check_combat")
+
+# 1.31 addresses (code = labels.csv; data = pointers/globals the routines read)
+P_SHIPS, P_MISSILES, P_PLAYERS = 0x18A864, 0x18AB14, 0x18FF98
+G_COUNT, G_NEBULA, G_ORDNANCE, G_RNG = 0x1918C0, 0x1918CA, 0x191224, 0x1B1E34
+T_WEAPONS, T_SHIELDS, T_COMPUTERS = 0x177803, 0x1776A1, 0x177DEC
+T_RANGE_HIT, T_RANGE_DMG, T_CREW = 0x175855, 0x175867, 0x17516E
+N_SHIPS, N_MISSILES, N_PLAYERS = 12, 8, 8
+
+F_DISTANCE = 0x134637
+F_RANGE_TO_HIT, F_BEAM_MODS, F_BEAM_FIRE, F_FACING = 0x39406, 0x39434, 0x394F7, 0x39DE0
+F_SHIP_DAMAGE, F_SHIELD_MAX, F_SPEED = 0x39985, 0x494A8, 0x4528F
+# stand-ins (not modelled here)
+F_RANGE_TO_SHIP, F_RANGE_TO_MISSILE, F_BEARING = 0x2885A, 0x28836, 0x32A20
+F_PLANET_DAMAGE, F_MISSILE_DAMAGE, F_MISSILE_DCV = 0x3A3C3, 0x3A0B9, 0x3DFE0
+
+
+def rules_from(o: Oracle) -> C.Rules:
+    """The numbers the combat code reads from the component tables, taken from the emulator's data object."""
+    r = C.Rules()
+    for w in range(46):
+        b = T_WEAPONS + w * 28
+        r.weapons[w] = C.Weapon(kind=o.r8(b + 12), flags=o.r16(b + 18), dmin=C.s16(o.r16(b + 20)),
+                                dmax=C.s16(o.r16(b + 22)))
+    r.shield_level = [C.s16(o.r16(T_SHIELDS + t * 59 + 32)) for t in range(6)]
+    r.computer_attack = [o.r16(T_COMPUTERS + c * 22 + 20) for c in range(6)]
+    return r
+
+
+class World:
+    """One emulator with the combat blocks allocated once; `load` copies a model state in, `diff` compares."""
+
+    def __init__(self, exe: str) -> None:
+        self.o = Oracle.from_exe(exe)
+        self.ships = self.o.alloc(N_SHIPS * C.SHIP_REC)
+        self.missiles = self.o.alloc(N_MISSILES * C.MISSILE_REC)
+        self.players = self.o.alloc(N_PLAYERS * C.PLAYER_REC)
+        self.o.w32(P_SHIPS, self.ships)
+        self.o.w32(P_MISSILES, self.missiles)
+        self.o.w32(P_PLAYERS, self.players)
+        self.rules = rules_from(self.o)
+
+    def load(self, b: C.Battle) -> None:
+        o = self.o
+        o.write(self.ships, b.buf)
+        o.write(self.missiles, b.missile_buf)
+        o.write(self.players, b.player_buf)
+        o.w16(G_COUNT, b.count)
+        o.w16(G_NEBULA, b.nebula)
+        for p, v in enumerate(b.ordnance):
+            o.w16(G_ORDNANCE + 2 * p, v)
+        o.w32(G_RNG, b.rng.state)
+
+    def diff(self, b: C.Battle) -> list[str]:
+        """Differences between the emulator state and the model state (empty = equal)."""
+        out = []
+        for name, addr, buf, rec in (("ships", self.ships, b.buf, C.SHIP_REC),
+                                     ("missiles", self.missiles, b.missile_buf, C.MISSILE_REC),
+                                     ("players", self.players, b.player_buf, C.PLAYER_REC)):
+            got = self.o.read(addr, len(buf))
+            if got != bytes(buf):
+                k = next(i for i in range(len(buf)) if got[i] != buf[i])
+                out.append(f"{name} differ first at record {k // rec} offset {k % rec:#x}: "
+                           f"original {got[k]:#04x} model {buf[k]:#04x}")
+        if self.o.r32(G_RNG) != b.rng.state:
+            out.append(f"rng state original {self.o.r32(G_RNG):#x} model {b.rng.state:#x}")
+        return out
+
+
+# --- random states -------------------------------------------------------------------------------------------------
+def random_battle(rng: random.Random, rules: C.Rules, *, nebula: int | None = None) -> C.Battle:
+    b = C.Battle(N_SHIPS, rules, Moo2Rng(rng.getrandbits(32)), n_missiles=N_MISSILES, n_players=N_PLAYERS)
+    b.buf[:] = rng.randbytes(len(b.buf))              # fields no routine reads stay random
+    b.missile_buf[:] = rng.randbytes(len(b.missile_buf))
+    b.player_buf[:] = rng.randbytes(len(b.player_buf))
+    b.nebula = rng.choice([0, 0, 0, 1]) if nebula is None else nebula
+    b.ordnance = [rng.choice([100, 100, 120, 150, 175, 200]) for _ in range(16)]
+    for i in range(N_SHIPS):
+        random_ship(rng, b, i)
+    for m in b.missiles:
+        m.weapon = rng.choice([0, 14, 15, 16, 17, 18, 19, 20, 28, 29, 30, 31])
+        m.ship = rng.randrange(N_SHIPS)
+        m.hp = rng.randrange(-2, 40)
+    return b
+
+
+def random_ship(rng: random.Random, b: C.Battle, i: int) -> None:
+    s = b.ships[i]
+    s.owner = rng.choice([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14])
+    s.hull_class = rng.randrange(9)
+    s.shield_type = rng.choice([0, 0, 1, 2, 3, 4, 5])
+    for f in range(4):
+        s.shield_facing[f] = rng.randrange(0, 60)
+    s.shield_max = rng.randrange(0, 60)
+    s.shield_hp = rng.choice([0, rng.randrange(1, 30)])
+    s.drive = rng.choice([0, 1, 2, 3, 4, 5, 6])
+    s.base_speed = rng.randrange(0, 30)
+    s.drive_max = rng.randrange(2, 40)
+    s.drive_hp = rng.randrange(0, s.drive_max + 1)
+    s.structure_max = rng.randrange(1, 300)
+    s.structure_damage = rng.randrange(0, s.structure_max)
+    s.armour = rng.choice([0, rng.randrange(0, 200)])
+    s.armour_type = rng.randrange(7)
+    s.computer = rng.randrange(6)
+    s.computer_hp = rng.randrange(0, 20)
+    for k in range(8):
+        s.weapon_id[k] = rng.choice([rng.randrange(46), C.W_FREEZE, C.W_VORTEX, C.W_SLOWING])
+        s.weapon_count[k] = rng.randrange(0, 10)
+        s.weapon_unit_hp[k] = rng.randrange(1, 10)
+        s.weapon_hp[k] = rng.choice([0, rng.randrange(0, 60)])
+        s.special_hp[k] = rng.choice([0, rng.randrange(0, 20)])
+    for k in range(5):
+        s.specials[k] = rng.getrandbits(8)
+        s.damaged_specials[k] = rng.getrandbits(8) & rng.getrandbits(8) & rng.getrandbits(8)
+    s.marines = rng.choice([0xFF, rng.randrange(0, 40)])
+    s.stasis_by = rng.choice([0xFF, 0xFF, 0xFF, rng.randrange(N_SHIPS)])
+    s.black_hole_by = rng.choice([0xFF, 0xFF, 0xFF, rng.randrange(N_SHIPS)])
+    s.tractor_target = rng.choice([0xFF, rng.randrange(N_SHIPS)])
+    s.removed = rng.choice([0, 0, 0, 1])
+    s.departed = rng.choice([0, 0, 0, 1])
+    s.beam_attack = rng.randrange(-50, 250)
+    s.beam_defence = rng.randrange(-50, 250)
+    s.absorbed_energy = rng.randrange(0, 100)
+    s.retreating = rng.choice([0, 1])
+
+
+# --- stand-ins for routines outside the model (the same in emulator and model) -------------------------------------
+class Standins:
+    """Grid geometry, planet damage and missile damage replaced by simple functions of fixed test values."""
+
+    def __init__(self, w: World) -> None:
+        self.band = 0
+        self.bearing = 0
+        o = w.o
+        o.replace(F_RANGE_TO_SHIP, lambda o, r: self.band)
+        o.replace(F_RANGE_TO_MISSILE, lambda o, r: self.band)
+        o.replace(F_BEARING, lambda o, r: self.bearing)
+        o.replace(F_MISSILE_DCV, lambda o, r: self.missile_dcv(C.s16(r["eax"]), C.s16(r["edx"])))
+        o.replace(F_PLANET_DAMAGE, self._planet_emu)
+        o.replace(F_MISSILE_DAMAGE, self._missile_emu)
+        self.w = w
+
+    @staticmethod
+    def missile_dcv(weapon: int, owner: int) -> int:
+        return (weapon * 7 + owner * 13) % 90 - 10
+
+    @staticmethod
+    def planet(dmg: int) -> int:
+        return dmg - dmg // 4
+
+    def _planet_emu(self, o, r):
+        p = r["eax"]
+        o.w16(p, self.planet(C.s16(o.r16(p))))
+        return 2
+
+    def _missile_emu(self, o, r):
+        m = self.w.missiles + C.s16(r["eax"]) * C.MISSILE_REC
+        d = C.s16(o.r16(r["edx"]))
+        o.w16(m + 0xF, C.s16(o.r16(m + 0xF)) - d)
+        return None
+
+    def attach(self, b: C.Battle) -> None:
+        b.range_to_ship = lambda a, t: self.band
+        b.range_to_missile = lambda a, m: self.band
+        b.bearing = lambda t, a: self.bearing
+        b.missile_defence = self.missile_dcv
+        b.planet_damage = lambda dmg, mods, wflags: (self.planet(dmg), 2)
+
+        def mdmg(m, dmg, mods, wflags):
+            b.missiles[m].hp = b.missiles[m].hp - dmg
+            return dmg
+        b.missile_damage = mdmg
+
+
+# --- checks --------------------------------------------------------------------------------------------------------
+def check_tables(w: World, n: int, rng: random.Random):
+    o = w.o
+    got = ([C.s16(o.r16(T_RANGE_HIT + 2 * k)) for k in range(9)], [C.s16(o.r16(T_RANGE_DMG + 2 * k)) for k in range(9)],
+           [tuple(C.s16(o.r16(T_CREW + 8 * lv + 2 * c)) for c in range(4)) for lv in range(5)])
+    want = (list(C.RANGE_TO_HIT), list(C.RANGE_DAMAGE), list(C.CREW_TABLE))
+    return 3, [] if got == want else [("tables", got, want)]
+
+
+def check_distance(w: World, n: int, rng: random.Random):
+    bad = []
+    for _ in range(n):
+        x1, y1, x2, y2 = (rng.randrange(-5, 40) for _ in range(4))
+        got = C.s16(w.o.call(F_DISTANCE, eax=x1, edx=y1, ebx=x2, ecx=y2).eax)
+        want = C.grid_distance(x1, y1, x2, y2)
+        if got != want:
+            bad.append(((x1, y1, x2, y2), got, want))
+    return n, bad
+
+
+def check_facing(w: World, n: int, rng: random.Random):
+    bad = []
+    for brg in range(-10, 400):
+        got = w.o.call(F_FACING, eax=brg).eax & 0xFFFF
+        if got != C.Battle.facing_shield(brg):
+            bad.append((brg, got))
+    return 410, bad
+
+
+def _state_case(w: World, rng: random.Random, fn_model, fn_emu, nebula=None):
+    """Run one random state through model and original; return a mismatch description or None."""
+    b = random_battle(rng, w.rules, nebula=nebula)
+    w.load(b)
+    try:
+        got = fn_emu(b)
+    except OracleError as e:
+        return f"original faulted: {e}"
+    want = fn_model(b)
+    if got != want:
+        return f"result original {got} model {want}"
+    d = w.diff(b)
+    return "; ".join(d) if d else None
+
+
+def check_range_to_hit(w: World, n: int, rng: random.Random):
+    bad = []
+    for _ in range(n):
+        i, band = rng.randrange(N_SHIPS), rng.randrange(9)
+        r = _state_case(w, rng, lambda b: b.range_to_hit(i, band),
+                        lambda b: C.s16(w.o.call(F_RANGE_TO_HIT, eax=i, edx=band).eax))
+        if r:
+            bad.append((i, band, r))
+    return n, bad
+
+
+def check_beam_modifiers(w: World, n: int, rng: random.Random):
+    bad = []
+    hit_p, pct_p = w.o.alloc(16), None
+    pct_p = hit_p + 8
+    for _ in range(n):
+        i, band, wpn = rng.randrange(N_SHIPS), rng.randrange(9), rng.randrange(46)
+        mods = rng.getrandbits(9) & 0x1FE
+
+        def emu(b):
+            w.o.call(F_BEAM_MODS, eax=i, edx=band, ebx=mods, ecx=wpn, stack=(hit_p, pct_p))
+            return C.s16(w.o.r16(hit_p)), C.s16(w.o.r16(pct_p))
+        r = _state_case(w, rng, lambda b: b.beam_modifiers(i, band, mods, wpn), emu)
+        if r:
+            bad.append((i, band, mods, wpn, r))
+    return n, bad
+
+
+def check_shield_strength(w: World, n: int, rng: random.Random):
+    bad = []
+    for _ in range(n):
+        i = rng.randrange(N_SHIPS)
+        r = _state_case(w, rng, lambda b: C.s16(b.shield_strength(i)),
+                        lambda b: C.s16(w.o.call(F_SHIELD_MAX, eax=i).eax))
+        if r:
+            bad.append((i, r))
+    return n, bad
+
+
+def check_speed(w: World, n: int, rng: random.Random):
+    bad = []
+    for _ in range(n):
+        i = rng.randrange(N_SHIPS)
+        r = _state_case(w, rng, lambda b: b.current_speed(i), lambda b: C.s16(w.o.call(F_SPEED, eax=i).eax))
+        if r:
+            bad.append((i, r))
+    return n, bad
+
+
+def check_ship_damage(w: World, n: int, rng: random.Random):
+    """0x39985 with the whole internal-damage chain (armour, systems, structure, crew loss); planet slot excluded."""
+    bad = []
+    dmg_p = w.o.alloc(16)
+    ab_p = dmg_p + 8
+    for _ in range(n):
+        t = rng.randrange(1, N_SHIPS)
+        dmg = rng.choice([rng.randrange(1, 20), rng.randrange(1, 200)])
+        facing = rng.randrange(4)
+        mods = rng.getrandbits(9) & 0x1FE
+        wflags = rng.getrandbits(11) & rng.getrandbits(11)
+        an, ach, raid = rng.choice([0, 0, 1]), rng.choice([0, 0, 1]), rng.choice([0, 0, 0, 1])
+
+        def emu(b):
+            w.o.w16(dmg_p, dmg)
+            r = w.o.call(F_SHIP_DAMAGE, eax=t, edx=dmg_p, ebx=ab_p, ecx=facing, stack=(mods, wflags, an, ach, raid))
+            return r.eax & 0xFFFF, C.s16(w.o.r16(dmg_p)), C.s16(w.o.r16(ab_p))
+        r = _state_case(w, rng, lambda b: b.ship_damage(t, dmg, facing, mods, wflags, an, ach, raid), emu)
+        if r:
+            bad.append((t, dmg, facing, hex(mods), hex(wflags), an, ach, raid, r))
+    return n, bad
+
+
+def check_beam_fire(w: World, n: int, rng: random.Random):
+    """0x394f7: to-hit rolls, variable damage, shots, displacement/reflection, then the real ship damage."""
+    bad = []
+    si = Standins(w)
+    out = w.o.alloc(32)
+    for _ in range(n):
+        a, t = rng.randrange(1, N_SHIPS), rng.randrange(N_SHIPS)
+        at_missile = rng.choice([0, 0, 0, 1])
+        if at_missile:
+            t = rng.randrange(N_MISSILES)
+        wpn = rng.randrange(46)
+        mods = rng.getrandbits(9) & 0x1FE
+        si.band, si.bearing = rng.randrange(9), rng.randrange(360)
+
+        def model(b):
+            si.attach(b)
+            return b.beam_fire(a, t, wpn, mods, at_missile)
+
+        def emu(b):
+            w.o.write(out, bytes(32))
+            r = w.o.call(F_BEAM_FIRE, eax=a, edx=t, ebx=wpn, ecx=mods, stack=(at_missile, out, out + 4, out + 8))
+            return (r.eax & 0xFFFF if not at_missile else r.eax & 0xFFFF, C.s16(w.o.r16(out)),
+                    C.s16(w.o.r16(out + 4)), C.s16(w.o.r16(out + 8)))
+        r = _state_case(w, rng, model, emu)
+        if r:
+            bad.append((a, t, wpn, hex(mods), at_missile, si.band, si.bearing, r))
+    return n, bad
+
+
+CHECKS = {
+    "tables": check_tables, "distance": check_distance, "facing": check_facing,
+    "range_to_hit": check_range_to_hit, "beam_modifiers": check_beam_modifiers,
+    "shield_strength": check_shield_strength, "speed": check_speed,
+    "ship_damage": check_ship_damage, "beam_fire": check_beam_fire,
+}
+
+
+def main(argv=None) -> int:
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--exe", default=str(default_exe()))
+    ap.add_argument("-n", "--count", type=int, default=3000, help="random cases per check")
+    ap.add_argument("--seed", type=int, default=1)
+    ap.add_argument("--only", default="", help="comma separated check names")
+    ap.add_argument("-v", "--verbose", action="store_true")
+    a = ap.parse_args(argv)
+    logging.basicConfig(level=logging.DEBUG if a.verbose else logging.WARNING, format="%(levelname)s %(message)s")
+    if not Path(a.exe).is_file():
+        print(f"EXE not found: {a.exe}", file=sys.stderr)
+        return 2
+    names = [x for x in a.only.split(",") if x] or list(CHECKS)
+    failed = 0
+    for name in names:
+        w = World(a.exe)                      # fresh emulator per check (replacements stay local to a check)
+        rng = random.Random(f"{a.seed}:{name}")
+        total, bad = CHECKS[name](w, a.count, rng)
+        failed += len(bad)
+        print(f"{name:16s} {total:6d} cases, {len(bad)} mismatches")
+        for x in bad[:5]:
+            print("   MISMATCH", x)
+    return 0 if failed == 0 else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

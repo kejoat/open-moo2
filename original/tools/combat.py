@@ -1,0 +1,757 @@
+"""Own model of the combat rules of Master of Orion II 1.31 (issue #71, docs/re/combat.md).
+
+Each routine below ports one routine of the 1.31 EXE in own words and own names; `original/tools/oracle/
+check_combat.py` runs the original routine in the routine oracle on the same inputs and compares every result and
+every byte the routine writes. The model keeps the original's memory layout for the combat ship records (0x139 bytes,
+field names are our own), so that the comparison is byte exact; all arithmetic follows the original's integer
+widths (16-bit fields wrap, C division truncates toward zero).
+
+No game data in this file: component tables (weapons, shields, computers) are passed in as `Rules` (numbers only,
+read from the player's EXE by the oracle check or made up by the tests); the few constants below are numeric rule
+values (allowed by the project rules, see CLAUDE.md "own rule tables").
+
+Address column: the 1.31 routine each method ports (labels.csv has our names for them).
+"""
+from __future__ import annotations
+
+import struct
+from dataclasses import dataclass, field
+
+from moo2rng import Moo2Rng
+
+# --- numeric rule constants (1.31 data object, verified equal by check_combat.py) -----------------------------------
+RANGE_TO_HIT = (0, 0, -10, -20, -30, -40, -55, -70, -85)   # 0x175855: to-hit change per range band
+RANGE_DAMAGE = (0, 0, -10, -20, -30, -40, -50, -60, -65)   # 0x175867: damage percent change per range band
+# 0x17516e: crew level 0..4 = (experience needed, beam attack bonus, beam defence bonus, fourth column)
+CREW_TABLE = ((0, 0, 0, 0), (50, 15, 15, 5), (150, 30, 30, 10), (500, 50, 50, 15), (1000, 75, 75, 20))
+
+SHIP_REC = 0x139      # combat ship record size
+PLAYER_REC = 0xEA9    # player record size
+MISSILE_REC = 0x1A    # missile/fighter record size
+
+# Ship special bit numbers (bit field of the combat ship record; bit n = record n of the specials table, whose
+# names are the player's own game text). Own names by effect.
+SP_ARMOUR_BYPASS = 1       # attacker: its hits skip the armour
+SP_SPEED_PLUS5 = 2         # +5 combat speed
+SP_REPAIR = 3
+SP_EXTRA_SPACE = 4
+SP_ATTACK_PLUS50 = 5       # +50 beam attack
+SP_CLOAK = 6
+SP_DAMAGE_QUARTER = 7      # every hit / 4
+SP_MISS_CHANCE = 8         # 30 % of hits miss
+SP_JAMMER_A = 9
+SP_ENERGY_STORE = 10       # takes a quarter of each hit and stores it
+SP_LONG_RANGE = 11
+SP_FAST_MISSILES = 12
+SP_SHIELD_HARD = 13        # -3 more per hit, not pierced, works in a nebula
+SP_PIERCE_IMMUNE = 14      # armour piercing has no effect
+SP_BEAM_PLUS50 = 15        # +50 % beam damage
+SP_BEAM_RECHARGE = 16
+SP_DEFENCE_A = 17
+SP_DEFENCE_B = 18
+SP_MISSILE_FIELD = 19
+SP_SHIELD_X15 = 20         # shield strength x 1.5
+SP_JAMMER_B = 21
+SP_SHIFT = 22
+SP_CLOAK_B = 23
+SP_DEATH_BLAST = 24        # a destroyed ship explodes
+SP_RANGE_THIRD = 25        # range band / 3 for the to-hit penalty
+SP_REFLECT = 26            # may reflect a hit
+SP_HULL_BONUS = 27
+SP_NONPLAYER_BONUS = 28
+SP_SECURITY = 29
+SP_SHIELD_FULL_RECHARGE = 30   # shields recharge fully each turn
+SP_STEALTH = 31
+SP_DAMAGE_X2 = 32          # attacker: damage x 2
+SP_TELEPORT = 33
+SP_TIME = 34
+SP_TRANSPORT = 35
+SP_TROOPS_X2 = 36
+SP_NO_RETREAT = 37
+SP_JAMMER_C = 38
+
+# Weapon ids with special handling in the damage code
+W_FREEZE = 0x20          # holds a ship (stasis)
+W_MISSILE_KILLER = 0x21  # shoots down missiles
+W_VORTEX = 0x25          # holds and destroys a ship after two turns
+W_SLOWING = 0x27         # beams that slow or stop a ship
+
+# Internal-system kinds chosen for a hit (select_internal)
+K_STRUCTURE, K_SHIELD, K_WEAPON, K_DRIVE, K_ARMOUR, K_COMPUTER, K_SPECIAL = 0, 2, 3, 5, 7, 8, 9
+
+
+def s16(v: int) -> int:
+    v &= 0xFFFF
+    return v - 0x10000 if v & 0x8000 else v
+
+
+def s32(v: int) -> int:
+    v &= 0xFFFFFFFF
+    return v - 0x100000000 if v & 0x80000000 else v
+
+
+def tdiv(a: int, b: int) -> int:
+    """C integer division (truncates toward zero), as IDIV does."""
+    q = abs(a) // abs(b)
+    return q if (a >= 0) == (b >= 0) else -q
+
+
+def tmod(a: int, b: int) -> int:
+    return a - tdiv(a, b) * b
+
+
+def grid_distance(x1: int, y1: int, x2: int, y2: int) -> int:
+    """0x134637: distance on the combat grid = larger axis difference + half the smaller one (truncated)."""
+    dx, dy = abs(s16(x2 - x1)), abs(s16(y2 - y1))
+    return s16(dx + dy // 2) if dx > dy else s16(dy + dx // 2)
+
+
+def range_band(distance: int) -> int:
+    """Range band of a grid distance as the ship range routines return it: (distance + 2) / 3, so band 0 is
+    distance 0, band 1 is 1..3, band 2 is 4..6 and so on."""
+    return tdiv(s16(distance) + 2, 3)
+
+
+# --- records -------------------------------------------------------------------------------------------------------
+class _Array:
+    __slots__ = ("_b", "_o", "_fmt", "_n", "_stride", "_size")
+
+    def __init__(self, buf, off, fmt, n, stride):
+        self._b, self._o, self._fmt, self._n, self._stride = buf, off, fmt, n, stride
+        self._size = struct.calcsize("<" + fmt)
+
+    def __len__(self):
+        return self._n
+
+    def _at(self, i):
+        if not 0 <= i < self._n:
+            raise IndexError(f"index {i} outside 0..{self._n - 1}")
+        return self._o + i * self._stride
+
+    def __getitem__(self, i):
+        return struct.unpack_from("<" + self._fmt, self._b, self._at(i))[0]
+
+    def __setitem__(self, i, v):
+        bits = 8 * self._size
+        v &= (1 << bits) - 1
+        if self._fmt.islower() and v >= 1 << (bits - 1):
+            v -= 1 << bits
+        struct.pack_into("<" + self._fmt, self._b, self._at(i), v)
+
+    def __iter__(self):
+        return (self[i] for i in range(self._n))
+
+
+def _record_class(name: str, size: int, fields: dict, arrays: dict):
+    """A class whose attributes read/write a little-endian record in a shared buffer (writes wrap like the
+    original's fixed-width fields)."""
+    ns = {"__slots__": ("_b", "_o"), "SIZE": size, "FIELDS": fields, "ARRAYS": arrays}
+
+    def __init__(self, buf, off):
+        object.__setattr__(self, "_b", buf)
+        object.__setattr__(self, "_o", off)
+    ns["__init__"] = __init__
+    for fname, (off, fmt) in fields.items():
+        ns[fname] = property(
+            lambda self, o=off, f=fmt: struct.unpack_from("<" + f, self._b, self._o + o)[0],
+            lambda self, v, o=off, f=fmt: _pack(self._b, self._o + o, f, v))
+    for aname, (off, fmt, n, stride) in arrays.items():
+        ns[aname] = property(lambda self, o=off, f=fmt, n=n, st=stride: _Array(self._b, self._o + o, f, n, st))
+    return type(name, (), ns)
+
+
+def _pack(buf, off, fmt, v):
+    bits = 8 * struct.calcsize("<" + fmt)
+    v &= (1 << bits) - 1
+    if fmt.islower() and v >= 1 << (bits - 1):
+        v -= 1 << bits
+    struct.pack_into("<" + fmt, buf, off, v)
+
+
+# Combat ship record (own field names; offsets are the original's). Index 0 of the combat array is the planet slot.
+SHIP_FIELDS = {
+    "ship_index": (0x1E, "h"), "owner": (0x20, "B"), "grid_x": (0x21, "B"), "grid_y": (0x22, "B"),
+    "removed": (0x24, "B"), "hull_class": (0x25, "B"), "shield_type": (0x26, "B"), "shield_max": (0x27, "h"),
+    "drive": (0x31, "B"), "computer": (0x32, "B"), "armour_type": (0x33, "B"),
+    "beam_attack": (0x34, "h"), "beam_defence": (0x36, "h"), "missile_defence": (0x38, "h"),
+    "base_speed": (0x3A, "B"), "speed": (0x3B, "h"), "moves_left": (0x3D, "h"), "cloak_state": (0x40, "B"),
+    "tractor_target": (0x42, "B"), "absorbed_energy": (0x45, "h"), "stasis_by": (0x4A, "B"),
+    "retreating": (0x4B, "B"), "structure_max": (0xAA, "h"), "crew_level": (0xAC, "B"), "leader": (0xAD, "h"),
+    "marines": (0xAF, "B"), "departed": (0xB0, "B"), "structure_damage": (0xC0, "h"), "armour": (0xC2, "h"),
+    "drive_max": (0xCA, "h"), "computer_max": (0xCC, "h"), "shield_hp_max": (0xFE, "h"),
+    "drive_hp": (0x100, "h"), "computer_hp": (0x102, "h"), "shield_hp": (0x134, "h"),
+    "bhg_turns": (0x136, "B"), "black_hole_by": (0x137, "B"), "original_owner": (0x138, "B"),
+}
+SHIP_ARRAYS = {
+    "shield_facing": (0x29, "h", 4, 2), "specials": (0x4C, "B", 5, 1), "damaged_specials": (0xB2, "B", 5, 1),
+    "weapon_id": (0x52, "h", 8, 11), "weapon_count": (0x54, "B", 8, 11), "weapon_arc": (0x55, "B", 8, 11),
+    "weapon_mods": (0x56, "H", 8, 11), "weapon_ammo": (0x58, "h", 8, 11), "weapon_state": (0x5A, "B", 8, 11),
+    "weapon_shots": (0x5B, "B", 8, 11), "weapon_fired": (0x5C, "B", 8, 11),
+    "weapon_hp": (0x104, "h", 8, 2), "weapon_unit_hp": (0x114, "h", 8, 2), "special_hp": (0x124, "h", 8, 2),
+}
+Ship = _record_class("Ship", SHIP_REC, SHIP_FIELDS, SHIP_ARRAYS)
+
+MISSILE_FIELDS = {"weapon": (0x0, "h"), "ship": (0x4, "h"), "hp": (0xF, "h")}
+Missile = _record_class("Missile", MISSILE_REC, MISSILE_FIELDS, {})
+
+# Player record fields read by combat (offsets of the 0xEA9-byte player record)
+PLAYER_FIELDS = {"race_defence": (0x8A5, "b"), "race_attack": (0x8A6, "b"), "fast_ships": (0x8BC, "B")}
+Player = _record_class("Player", PLAYER_REC, PLAYER_FIELDS, {})
+
+
+@dataclass
+class Weapon:
+    kind: int = 0        # +12: 0 beam, 1 missile, 2 torpedo, 3 bomb, 4 fighter, 5 special
+    flags: int = 0       # +18 u16 combat flags (see combat.md)
+    dmin: int = 0        # +20
+    dmax: int = 0        # +22
+
+
+@dataclass
+class Rules:
+    """Numbers from the component tables the combat code reads (own format)."""
+    weapons: list = field(default_factory=lambda: [Weapon() for _ in range(46)])
+    shield_level: list = field(default_factory=lambda: [0, 1, 3, 5, 7, 10])     # shields +32
+    computer_attack: list = field(default_factory=lambda: [0, 25, 50, 75, 100, 125])  # computers +20
+
+
+def bit(buf: _Array, n: int) -> int:
+    return (buf[n >> 3] >> (n & 7)) & 1
+
+
+def set_bit(buf: _Array, n: int) -> None:
+    buf[n >> 3] = buf[n >> 3] | (1 << (n & 7))
+
+
+class Battle:
+    """State of one tactical combat as far as the modelled routines read it (global variables of the original).
+
+    `ships[0]` is the planet slot; `count` = combat ship count (global s16). Hooks for routines outside the model
+    (geometry, planets) are plain attributes so tests and the oracle check can set them.
+    """
+
+    def __init__(self, n_ships: int, rules: Rules | None = None, rng: Moo2Rng | None = None,
+                 n_missiles: int = 0, n_players: int = 8) -> None:
+        self.rules = rules or Rules()
+        self.rng = rng or Moo2Rng(1)
+        self.buf = bytearray(n_ships * SHIP_REC)
+        self.ships = [Ship(self.buf, i * SHIP_REC) for i in range(n_ships)]
+        self.count = n_ships
+        self.missile_buf = bytearray(max(1, n_missiles) * MISSILE_REC)
+        self.missiles = [Missile(self.missile_buf, i * MISSILE_REC) for i in range(n_missiles)]
+        self.player_buf = bytearray(n_players * PLAYER_REC)
+        self.players = [Player(self.player_buf, i * PLAYER_REC) for i in range(n_players)]
+        self.ordnance = [100] * 16        # s16 per player: damage percent of the best ordnance technology
+        self.nebula = 0                   # s16: combat inside a nebula
+        # hooks for routines outside this model
+        self.range_to_ship = lambda a, t: 0
+        self.range_to_missile = lambda a, m: 0
+        self.bearing = lambda t, a: 0
+        self.planet_damage = lambda dmg, mods, wflags: (dmg, 0)
+        self.missile_defence = lambda weapon, owner: 0
+        self.missile_damage = lambda m, dmg, mods, wflags: dmg
+
+    def rnd(self, n: int) -> int:
+        return self.rng.rnd(n)
+
+    # --- small helpers ------------------------------------------------------------------------------------------
+    def has_special(self, i: int, sp: int) -> int:
+        """0x4b0d3: installed and not damaged."""
+        s = self.ships[i]
+        return 1 if bit(s.specials, sp) == 1 and bit(s.damaged_specials, sp) == 0 else 0
+
+    @staticmethod
+    def facing_shield(bearing: int) -> int:
+        """0x39de0: shield facing hit for a relative bearing in degrees: 0 front (316..45), 3 (46..135),
+        2 rear (136..225), 1 (226..315)."""
+        b = s16(bearing)
+        if b > 315 or b <= 45:
+            return 0
+        if b <= 135:
+            return 3
+        if b <= 225:
+            return 2
+        return 1
+
+    def in_stasis(self, i: int) -> bool:
+        return self.ships[i].stasis_by != 0xFF
+
+    def in_black_hole(self, i: int) -> bool:
+        return self.ships[i].black_hole_by != 0xFF
+
+    def functional(self, i: int) -> int:
+        """0x42a27: present, not departed, not in stasis."""
+        s = self.ships[i]
+        return 1 if s.removed == 0 and s.departed == 0 and not self.in_stasis(i) else 0
+
+    # --- beam to-hit and damage ---------------------------------------------------------------------------------
+    def range_to_hit(self, i: int, band: int) -> int:
+        """0x39406: to-hit change for a range band; special 25 divides the band by 3 first."""
+        b = tdiv(s16(band), 3) if self.has_special(i, SP_RANGE_THIRD) == 1 else s16(band)
+        return RANGE_TO_HIT[b]
+
+    def beam_modifiers(self, i: int, band: int, mods: int, weapon: int) -> tuple[int, int]:
+        """0x39434: (to-hit change, damage percent) of a beam shot at a range band.
+
+        Heavy mount (mods 2) halves the band, point defence (4) doubles it (at most 8). The weapon flag 2 doubles
+        the range penalty. special 15 +50 %; range dissipation unless mods 0x20 or weapon flag 4;
+        point defence +25 to hit and -50 %, heavy mount +50 %."""
+        band = s16(band)
+        if mods & 2:
+            band = tdiv(band, 2)
+        elif mods & 4:
+            band = min(band * 2, 8)
+        hit = s16(self.range_to_hit(i, band))
+        wflags = self.rules.weapons[weapon].flags
+        if wflags & 2:
+            hit = s16(hit << 1)
+        pct = 100
+        if self.has_special(i, SP_BEAM_PLUS50):
+            pct += 50
+        if not mods & 0x20 and not wflags & 4:
+            pct += RANGE_DAMAGE[band]
+        if mods & 4:
+            hit = s16(hit + 25)
+            pct -= 50
+        elif mods & 2:
+            pct += 50
+        return hit, s16(pct)
+
+    def beam_fire(self, a: int, t: int, weapon: int, mods: int, at_missile: int) -> tuple[int, int, int, int]:
+        """0x394f7: one beam weapon (all its shots) of ship `a` at ship or missile `t`.
+
+        Returns (result flags, damage done, damage taken by shields, damage reflected)."""
+        w = self.rules.weapons[weapon]
+        wflags = w.flags
+        mods &= 0xFFFF
+        if wflags & 0x100:
+            mods |= 0x40
+        if wflags & 0x200:
+            mods |= 0x100
+        if wflags & 0x40:
+            mods |= 0x10
+        facing = 0
+        if not at_missile:
+            facing = self.facing_shield(self.bearing(t, a))
+            band = self.range_to_ship(a, t)
+        else:
+            band = self.range_to_missile(a, t)
+        to_hit, pct = self.beam_modifiers(a, band, mods, weapon)
+        A = self.ships[a]
+        if not at_missile:
+            diff = s16(A.beam_attack - self.ships[t].beam_defence)
+        else:
+            m = self.missiles[t]
+            diff = s16(A.beam_attack - self.missile_defence(m.weapon, self.ships[m.ship].owner))
+        shots = 1
+        if mods & 0x80:            # auto fire: three shots at -20
+            shots = 3
+            diff = s16(diff - 20)
+        if mods & 0x10:
+            diff = s16(diff + 25)
+        factor = self.ordnance[A.owner] - 100 + pct
+        lo = tdiv(factor * w.dmin + 50, 100)
+        if lo <= 1:
+            lo = 1
+        hi = tdiv(factor * w.dmax + 50, 100)
+        if hi < s16(lo):
+            hi = s16(lo)
+        spread = s16(hi - lo)
+        threshold = 40 - to_hit
+        if threshold > 95:
+            threshold = 95
+        threshold = s16(threshold)
+        result = total = shield_total = reflected = 0
+        go = True
+        shot = 0
+        while shot < shots and go:
+            roll = self.rnd(100)
+            if wflags & 0x400:
+                roll = 100
+            if s16(roll) > 95:
+                roll = 100
+            else:
+                roll = s16(roll + diff)
+                if roll > 100:
+                    roll = 100
+            if self.has_special(t, SP_MISS_CHANCE) and self.rnd(100) <= 30:
+                roll = -1000                       # note: tests the ship record even for a missile target
+            if s16(roll) >= threshold:
+                if spread > 0:
+                    dmg = tdiv((spread + 1) * (s16(roll) - threshold), 100 - threshold) + s16(lo)
+                else:
+                    dmg = lo
+                if s16(dmg) > s16(hi):
+                    dmg = hi
+                dmg = s16(dmg)
+                if not at_missile:
+                    if t == 0:
+                        dmg = tdiv(dmg, 2)          # the planet slot takes half
+                    if self.has_special(t, SP_REFLECT):
+                        if self.rnd(s16(dmg + 15)) > dmg:
+                            reflected = s16(reflected + dmg)
+                            dmg = 0
+                    if dmg > 0:
+                        # the attacker's specials are read again before every hit (a ship can hit itself)
+                        def an():
+                            return self.has_special(a, SP_DAMAGE_X2)
+
+                        def ach():
+                            return self.has_special(a, SP_ARMOUR_BYPASS)
+                        if mods & 0x100:            # enveloping: the full damage on all four facings
+                            for f in range(4):
+                                fl, d, ab = self.ship_damage(t, dmg, f, mods, wflags, an(), ach(), 0)
+                                result |= fl
+                                total = s16(total + d)
+                                shield_total = s16(shield_total + ab)
+                        else:
+                            fl, dmg, ab = self.ship_damage(t, dmg, facing, mods, wflags, an(), ach(), 0)
+                            result |= fl
+                            total = s16(total + dmg)
+                            shield_total = s16(shield_total + ab)
+                else:
+                    result = 2
+                    for _ in range(4 if mods & 0x100 else 1):
+                        d = self.missile_damage(t, dmg, mods, wflags)
+                        m = self.missiles[t]
+                        if m.hp <= 0 or m.weapon == 0:
+                            go = False
+                        total = s16(total + d)
+            shot += 1
+        return result, total, shield_total, reflected
+
+    # --- damage to a ship ---------------------------------------------------------------------------------------
+    def shield_strength(self, i: int) -> int:
+        """0x494a8: shield points per facing = (hull class + 1, + 2 from class 5) x level x 5; 0 in a nebula
+        without special 13; x 3 / 2 with special 20."""
+        s = self.ships[i]
+        if s.shield_type == 0:
+            return 0
+        k = s.hull_class + (1 if s.hull_class < 5 else 2)
+        v = k * ((self.rules.shield_level[s.shield_type] * 5) & 0xFFFF)
+        if self.nebula and not self.has_special(i, SP_SHIELD_HARD):
+            v = 0
+        if self.has_special(i, SP_SHIELD_X15):
+            v = tdiv(s16(v) * 3, 2)
+        return v
+
+    def ship_damage(self, t: int, dmg: int, facing: int, mods: int, wflags: int, doubler: int, bypass: int,
+                    raid: int) -> tuple[int, int, int]:
+        """0x39985: one hit on ship `t`. Returns (flags: 1 shield hit, 2 damage done; damage done; damage taken
+        by the shield facing)."""
+        dmg = s16(dmg)
+        absorbed = 0
+        extra = 0
+        result = 0
+        if t == 0:
+            dmg, result = self.planet_damage(dmg, s16(mods), s16(wflags))
+            return result, s16(dmg + extra), absorbed
+        T = self.ships[t]
+        if self.has_special(t, SP_ENERGY_STORE):
+            q = tdiv(dmg, 4)
+            if q <= 1:
+                q = 1
+            dmg = s16(dmg - q)
+            T.absorbed_energy = T.absorbed_energy + q
+        if self.has_special(t, SP_DAMAGE_QUARTER) == 1:
+            dmg = tdiv(dmg, 4)
+        pool = T.shield_facing[facing]
+        if mods & 0x40 and not self.has_special(t, SP_SHIELD_HARD):
+            pool = 0                                   # shield piercing
+        if T.shield_type > 0 and T.shield_hp > 0:
+            hard = self.has_special(t, SP_SHIELD_HARD)
+            if hard and mods & 0x40:
+                mods ^= 0x40
+            if not mods & 0x40 and (self.nebula == 0 or self.has_special(t, SP_SHIELD_HARD)):
+                dmg = s16(dmg - self.rules.shield_level[T.shield_type])
+                if self.has_special(t, SP_SHIELD_HARD):
+                    dmg = s16(dmg - 3)
+            if dmg < 0:
+                dmg = 0
+            if dmg > 0 and (self.nebula == 0 or self.has_special(t, SP_SHIELD_HARD)):
+                result = 1
+            if s16(pool) > dmg:
+                T.shield_facing[facing] = T.shield_facing[facing] - dmg
+                absorbed = dmg
+                dmg = 0
+            else:
+                dmg = s16(dmg - pool)
+                absorbed = s16(pool)
+                T.shield_facing[facing] = T.shield_facing[facing] - pool
+        if wflags & 1:
+            dmg = 0
+        if wflags & 0x10 and not self.has_special(t, SP_DAMAGE_QUARTER) and T.marines < 0xFF:
+            self.kill_crew(t, tdiv(dmg, 5))
+        if doubler:
+            dmg = s16(dmg << 1)
+        if bypass:
+            ap = 1
+        else:
+            ap = 1 if mods & 8 else 0
+            if self.has_special(t, SP_PIERCE_IMMUNE) or T.armour_type == 6:
+                ap = 0
+        ion = wflags & 8
+        if ion and T.owner > 9:
+            dmg = tdiv(dmg, 4)                         # monsters take a quarter from these weapons
+        if dmg > 0:
+            result |= 2
+            if wflags & 0x20:                          # extra structure damage of half the hit
+                half = tdiv(dmg, 2)
+                T.structure_damage = T.structure_damage + half
+                if T.structure_max > T.structure_damage:
+                    T.structure_damage = T.structure_damage + half
+                else:
+                    T.structure_damage = T.structure_max
+                extra = half
+            done = 0
+            if ap:
+                left = dmg
+                done = dmg
+                while s16(left) > 0 and not self.is_dead(t):
+                    kind, slot = self.select_internal(t, bypass, ion, 1, raid)
+                    if kind == -1:
+                        left = 0
+                    left = self.internal_damage(t, left, kind, slot, 1)
+            left = s16(dmg - done)
+            while left > 0 and not self.is_dead(t):
+                kind, slot = self.select_internal(t, bypass, ion, 0, raid)
+                if kind == -1:
+                    left = 0
+                left = s16(self.internal_damage(t, left, kind, slot, 1))
+        return result, s16(dmg + extra), absorbed
+
+    def kill_crew(self, i: int, n: int) -> None:
+        """0x366af: marines on board drop by n (not below 0)."""
+        s = self.ships[i]
+        s.marines = 0 if s.marines < s16(n) else s.marines - n
+
+    def internal_space(self, i: int) -> int:
+        """0x36b64: half the drive points + computer + weapon + special + shield system points."""
+        s = self.ships[i]
+        v = tdiv(s.drive_hp, 2) + s.computer_hp + sum(s.weapon_hp) + sum(s.special_hp) + s.shield_hp
+        return s16(v)
+
+    def is_dead(self, i: int) -> int:
+        """0x3897a: 1 destroyed (structure damage reached the maximum), 3 drive gone (normal ships), 4 destroyed
+        and exploding (special 24); 0 alive. The planet slot never dies here."""
+        if i == 0:
+            return 0
+        s = self.ships[i]
+        r = 0
+        if s.structure_damage < s.structure_max:
+            if s.drive_hp == 0 and s.owner < 10 and s.drive != 0:
+                r = 3
+        else:
+            r = 1
+        if r and self.has_special(i, SP_DEATH_BLAST):
+            r = 4
+        return r
+
+    def weighted_choice(self, weights: list[int]) -> int:
+        """0xfe92d: index chosen with probability weight / sum (u16 weights); -1 when the sum is 0."""
+        total = sum(w & 0xFFFF for w in weights)
+        if total == 0:
+            return -1
+        r = self.rnd(total)
+        i = 0
+        while (weights[i] & 0xFFFF) < r:
+            r -= weights[i] & 0xFFFF
+            i += 1
+        return i
+
+    def select_internal(self, i: int, bypass: int, ion: int, ap_pass: int, raid: int) -> tuple[int, int]:
+        """0x36810: where a hit lands: (kind, slot). Armour first while it lasts (unless armour piercing or the
+        ion flag); then internal systems with chance space x 100 / (structure left + space) (100 for the ion
+        flag, at most 25 for monsters), else the structure. Systems by weight: drive, computer, weapons and
+        shield x 3 with special 1 on the attacker, specials."""
+        roll = self.rnd(100)
+        s = self.ships[i]
+        if raid:
+            return K_DRIVE, 0
+        if ap_pass == 0 and s.armour > 0 and ion == 0:
+            return K_ARMOUR, 0
+        space = self.internal_space(i)
+        if ion == 0:
+            chance = tdiv(space * 100, s16(s.structure_max - s.structure_damage) + space)
+        else:
+            chance = 100
+        if s.owner > 9 and s16(chance) > 25:
+            chance = 25
+        if s16(chance) < s16(roll):
+            return K_STRUCTURE, 0
+        k3 = 3 if bypass else 1
+        weights = [s.drive_hp, s.computer_hp] + [s16(s.weapon_hp[j] * k3) for j in range(8)] + \
+            list(s.special_hp) + [s16(s.shield_hp * k3)]
+        c = self.weighted_choice(weights)
+        if c == 0:
+            return K_DRIVE, 0
+        if c == 1:
+            return K_COMPUTER, 0
+        if 2 <= c <= 9:
+            return K_WEAPON, c - 2
+        if 10 <= c <= 17:
+            return K_SPECIAL, c - 10
+        if c == 18:
+            return K_SHIELD, 0
+        return -1, 0
+
+    def internal_damage(self, i: int, dmg: int, kind: int, slot: int, crew_loss: int) -> int:
+        """0x35251: apply `dmg` to one part; returns the damage left over for the next pick."""
+        s = self.ships[i]
+        dmg = s16(dmg)
+        if kind == K_ARMOUR:
+            if s.armour < dmg:
+                dmg = s16(dmg - s.armour)
+                kind = -1
+                s.armour = 0
+            else:
+                s.armour = s.armour - dmg
+                dmg = 0
+        taken = dmg
+        if taken > 0:
+            dmg = self._internal_part(i, dmg, kind, slot)
+        taken = s16(taken - dmg)
+        if crew_loss == 1 and s.marines != 0xFF:
+            for _ in range(taken):
+                if self.rnd(100) <= 1:
+                    s.marines = 0 if s.marines < 1 else s.marines - 1
+        return dmg
+
+    def _internal_part(self, i: int, dmg: int, kind: int, slot: int) -> int:
+        s = self.ships[i]
+        if kind == K_SHIELD:
+            s.shield_hp = s.shield_hp - dmg
+            if s.shield_hp < 1:
+                dmg = abs(s.shield_hp)
+                s.shield_hp = 0
+                for f in range(4):
+                    s.shield_facing[f] = 0
+                s.shield_max = 0
+                return dmg
+            m = s16(self.shield_strength(i))
+            for f in range(4):
+                if m < s.shield_facing[f]:
+                    s.shield_facing[f] = m
+            return 0
+        if kind == K_WEAPON:
+            unit = s.weapon_unit_hp[slot]
+            part = s16(tmod(s.weapon_hp[slot], unit))
+            if part == 0:
+                part = unit
+            if part < dmg:
+                s.weapon_hp[slot] = s.weapon_hp[slot] - part
+                dmg = s16(dmg - part)
+            else:
+                s.weapon_hp[slot] = s.weapon_hp[slot] - dmg
+                dmg = 0
+            old = s.weapon_count[slot]
+            s.weapon_count[slot] = tdiv(s.weapon_hp[slot] + unit - 1, unit)
+            new = s.weapon_count[slot]
+            if s.weapon_id[slot] == W_FREEZE and new != old:
+                left = new
+                for j in range(1, self.count):
+                    if self.ships[j].stasis_by == i:
+                        if left == 0:
+                            self.release_stasis(j)
+                        else:
+                            left -= 1
+            if s.weapon_id[slot] == W_VORTEX and new != old:
+                left = new
+                for j in range(1, self.count):
+                    o = self.ships[j]
+                    if o.black_hole_by == i:
+                        if left == 0:
+                            o.bhg_turns = 0
+                            o.black_hole_by = 0xFF
+                        else:
+                            left -= 1
+            return dmg
+        if kind == K_DRIVE:
+            s.drive_hp = s.drive_hp - dmg
+            if s.drive_hp < 0:
+                dmg = abs(s.drive_hp)
+                s.drive_hp = 0
+            else:
+                dmg = 0
+            s.speed = self.current_speed(i)
+            if dmg < 1:
+                return dmg
+            s.structure_damage = min(s16(s.structure_damage + dmg), s.structure_max)
+            return 0
+        if kind == K_COMPUTER:
+            s.computer_hp = s.computer_hp - dmg
+            if s.computer_hp < 0:
+                dmg = abs(s.computer_hp)
+                s.computer_hp = 0
+                return dmg
+            return 0
+        if kind == K_SPECIAL:
+            s.special_hp[slot] = s.special_hp[slot] - dmg
+            if s.special_hp[slot] < 0:
+                dmg = abs(s.special_hp[slot])
+                s.special_hp[slot] = 0
+                n = 0
+                for b in range(0x27):
+                    if bit(s.specials, b):
+                        if n == slot:
+                            set_bit(s.damaged_specials, b)
+                            if b == SP_SHIELD_HARD and self.nebula == 1:
+                                for f in range(4):
+                                    s.shield_facing[f] = 0
+                                s.shield_max = 0
+                            break
+                        n += 1
+                return dmg
+            return 0
+        if kind in (K_ARMOUR, K_STRUCTURE):
+            s.structure_damage = min(s16(s.structure_damage + dmg), s.structure_max)
+            return 0
+        return dmg
+
+    def release_stasis(self, i: int) -> None:
+        """0x3afb3: a ship leaves stasis; its weapons lose their remaining shots this turn."""
+        s = self.ships[i]
+        for k in range(8):
+            s.weapon_shots[k] = 0
+        s.stasis_by = 0xFF
+
+    def current_speed(self, i: int) -> int:
+        """0x4528f: combat speed now: base (+5 with special 2) scaled by the drive's damage (normal ships: full
+        at full drive points, 0 at half; monsters linear), +4 for the player trait, then slowing beams (weapon 0x27) aimed at
+        the ship: speed - beams x speed / (hull class + 1), at least 1; 0 if the beams reach hull class + 1."""
+        s = self.ships[i]
+        v = 0
+        if s.drive != 0 and not self.in_black_hole(i):
+            base = s.base_speed
+            if self.has_special(i, SP_SPEED_PLUS5) == 1:
+                base += 5
+            if s.owner < 10:
+                half = tdiv(s.drive_max, 2)
+                v = tdiv((s.drive_hp - half) * s16(base), s.drive_max - half)
+            else:
+                v = tdiv(s16(base) * s.drive_hp, s.drive_max)
+            if s16(v) < 0:
+                v = 0
+            if s.owner < 8 and self.players[s.owner].fast_ships != 0:
+                v += 4
+            v = s16(v)
+            if v >= 1:
+                beams = 0
+                for j in range(self.count):
+                    if self.ships[j].tractor_target == i and self.functional(j):
+                        o = self.ships[j]
+                        for k in range(8):
+                            if o.weapon_id[k] == W_SLOWING:
+                                beams += o.weapon_count[k]
+                need = s.hull_class + 1
+                if s16(beams) < need:
+                    v = s16(v - tdiv(s16(beams) * v, need))
+                    if v < 1:
+                        v = 1
+                else:
+                    v = 0
+            if s16(v) < 1:
+                s.retreating = 0
+            return s16(v)
+        s.retreating = 0
+        return 0
