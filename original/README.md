@@ -97,8 +97,12 @@ fixed EXE offset and computes the code/data bases itself; it never reads the byt
 checked live). The configuration file rewrites the rule tables at program start, not at new game (food per farmer is
 doubled: 1.50 counts food in half units; 62 instruction operands and 5 bytes of AI race tables change); a changed user
 configuration showed up in memory value for value, so the file values are only defaults. Each LBX name maps to a file
-path (no folder search). A 1.50 save is the 1.31 layout (208,000 bytes) plus an appended block. Details and the open
-points: [`docs/re/patch-150.md`](../docs/re/patch-150.md) section 8.
+path (no folder search). A 1.50 save is the 1.31 layout (208,000 bytes) plus an appended block (record 9 = a snapshot
+of the active rule data and configuration strings); an unpatched 1.31 loaded a 1.50 turn-1 save (#76, live). The
+importer reports the add-on build by the hash of its EXE (`community_patch_build`); the edition stays the 1.31 one,
+since the add-on overwrites no original file. Configuration keyword per rewritten operand (about 45 of 62, static) and
+an area map of the 273 in-place edits: [`docs/re/patch-150.md`](../docs/re/patch-150.md) sections 8.11-8.15,
+[`docs/re/patch-150-edit-map.md`](../docs/re/patch-150-edit-map.md).
 
 ## File formats
 
