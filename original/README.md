@@ -145,6 +145,11 @@ points: [`docs/re/patch-150.md`](../docs/re/patch-150.md) section 8.
   one player left -> victory clip; Antaran homeworld defeated -> Antaran victory clip, then the victory clip. No
   race or leader dependence. The council-vote and five event clips are known statically. The clip being played can
   be read from the open video stream's frame count over the REST API.
+- **Smacker decoding** (#57, spec [`docs/re/formats/smacker.md`](../docs/re/formats/smacker.md), tool
+  [`docs/tools/video.md`](../docs/tools/video.md)): our own decoder (`src/formats/smk.cpp`). *Verified 2026-12-15:*
+  all 11 clips in 21 files (1.31 English and German data, 8,518 frames) are pixel-identical and the audio is
+  byte-identical to a one-time local FFmpeg reference run; stereo samples are interleaved left, right. Smacker widens
+  6-bit palette colours as `v*4 + v/16` (15 -> 60), not with the game's rounded expansion (15 -> 61).
 - **Saves** (spec: [`docs/re/formats/save.md`](../docs/re/formats/save.md); *verified 2026-12-13 against real 1.31
   saves with the turn harness `tools/turncmp/`, #36*): `SAVE<n>.GAM` is 208,000 bytes; colonies 250 x 0x169 from
   0x25D, planets 360 x 0x11 from 0x162E9 (u16 count at 0x162E7), stars 72 x 0x71 from 0x17AD3 (u16 count at
