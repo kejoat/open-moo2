@@ -33,8 +33,8 @@ OFFICER_UPKEEP = 0x94A9D  # leader upkeep of (player, leader): input of the mode
 BASE_CACHES = (0x17B568, 0x17B56D, 0x17B572)   # colony keys of the per-race base value caches
 log = logging.getLogger("check_economy")
 
-APPS = (E.APP_FOOD_ON_BARREN, E.APP_RESEARCH_PLUS1, E.APP_INDUSTRY_PLUS1, E.APP_POLLUTION_X2, E.APP_TAX_HALF,
-        E.APP_MORALE_LOW_GOV, E.APP_MORALE_PLUS4, E.APP_POP_PLUS5, E.APP_GROWTH_50, E.APP_GROWTH_25)
+TECHS = (E.TECH_FOOD_ON_BARREN, E.TECH_RESEARCH_PLUS1, E.TECH_INDUSTRY_PLUS1, E.TECH_POLLUTION_X2, E.TECH_TAX_HALF,
+        E.TECH_MORALE_LOW_GOV, E.TECH_MORALE_PLUS4, E.TECH_POP_PLUS5, E.TECH_GROWTH_50, E.TECH_GROWTH_25)
 PICK_FLAGS = (E.P_LOW_G, E.P_HIGH_G, E.P_AQUATIC, E.P_HALF_UPKEEP, E.P_NO_FOOD, E.P_TOLERANT, E.P_TRADE_PICK,
               E.P_FAMOUS, E.P_SUBTERRANEAN)
 
@@ -59,13 +59,13 @@ def mutate(save: bytes, rng: random.Random) -> bytes:
             b[po + o] = rng.choice((-1, 0, 0, 1, 2, 3)) & 0xFF
         for o in PICK_FLAGS:
             b[po + o] = rng.random() < 0.3
-        for a in APPS:
-            b[po + E.P_TECH_APP + a] = rng.choice((0, 1, 3, 3))
+        for a in TECHS:
+            b[po + E.P_TECH + a] = rng.choice((0, 1, 3, 3))
         b[po + E.P_GROWTH_PICK] = rng.choice((-50, 0, 0, 50, 100)) & 0xFF
         put(b, po + 0x36, "H", rng.choice((0, 3, 10, 40, 200)))
         put(b, po + 0x40, "h", rng.choice((0, 0, 1, 3)))
-        for o in (0x172, 0x1C7, 0x1CB):
-            b[po + o] = rng.choice((0, 3))
+        for t in (E.TECH_COMMAND_3, E.TECH_COMMAND_2, E.TECH_COMMAND_1):
+            b[po + E.P_TECH + t] = rng.choice((0, 3))
         for r in range(nplayers):
             b[po + 0x62F + r] = rng.random() < 0.3
             b[po + 0x637 + r] = rng.random() < 0.3
