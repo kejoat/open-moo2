@@ -57,7 +57,7 @@ class Tables:
     next_field: tuple      # [83]
     apps: tuple            # [83] of 4-tuples of app ids (0 = empty slot), built like the original's start-up code
     app_field: tuple       # [212] field of the app (-1 = none, 0 = start tech)
-    app_flag: tuple        # [212] tech_flags +11 (only read when the restricted-tree option is on)
+    app_flag: tuple        # [212] tech_flags +11 (only read when the Tactical-Combat-off option is on)
 
     @classmethod
     def from_rows(cls, cost_rows, flag_rows) -> "Tables":
@@ -79,9 +79,9 @@ class Tables:
 @dataclass
 class Options:
     """Game-wide switches the research code reads (own names; the global addresses are in docs/re/research.md)."""
-    restricted_tree: int = 0   # DAT 0x191CB4: only apps with the tech_flags flag are available
-    flag_0x34: int = 0         # DAT 0x191CAF: app 0x34 only available when set
-    tech_level: int = 0        # DAT 0x191CB5: start tech level 0 pre-warp, 1 average, 2 advanced
+    tactical_combat_off: int = 0   # DAT 0x191CB4 (New Game option, default on): only apps with the tech_flags flag are available
+    antaran_attacks: int = 0         # DAT 0x191CAF (Antaran attacks option): app 0x34 only available when set
+    civilization_level: int = 0   # DAT 0x191CB5: 0 pre-warp, 1 average, 2 advanced
 
 
 @dataclass
@@ -189,7 +189,7 @@ def may_get(rec, t: Tables, o: Options, a: int) -> bool:
         elif a == 0x2A:
             return gov == 0
     elif a == 0x34:
-        return bool(o.flag_0x34)
+        return bool(o.antaran_attacks)
     elif a < 0x4D:
         if a == 0x41:
             return gov == 4
@@ -197,7 +197,7 @@ def may_get(rec, t: Tables, o: Options, a: int) -> bool:
         return gov == 6
     elif a == 0x5C:
         return gov == 2
-    if o.restricted_tree and t.app_flag[a] == 0:
+    if o.tactical_combat_off and t.app_flag[a] == 0:
         return False
     if a >= 0xCC or t.app_field[a] == -1:
         return False
@@ -239,8 +239,8 @@ def reveal_app(rec, t: Tables, o: Options, rng, f: int) -> None:
             continue
         if astate(rec, a) == 1:
             avail += 1
-        elif astate(rec, a) == 0 and ((o.flag_0x34 or a != 0x34) and f != 6
-                                      and (not o.restricted_tree or t.app_flag[a] != 0)):
+        elif astate(rec, a) == 0 and ((o.antaran_attacks or a != 0x34) and f != 6
+                                      and (not o.tactical_combat_off or t.app_flag[a] != 0)):
             cand += 1
             if rng.rnd(cand) == 1:
                 pick = a
@@ -338,12 +338,12 @@ def check_breakthrough(rec, t: Tables, o: Options, rng, fx: Effects | None = Non
 # --- choices ------------------------------------------------------------------------------------------------------
 def selectable_apps(rec, t: Tables, o: Options) -> list:
     """Apps a player may pick as the next target: state 1, in a field below 0x4B that is researchable (state 2); with
-    the restricted-tree option only apps whose tech_flags flag is set. This is the list the AI picks from; the human
+    the Tactical-Combat-off option only apps whose tech_flags flag is set. This is the list the AI picks from; the human
     dialog lists the same apps (hypothesis for the dialog: it was not read)."""
     out = []
     for a in range(1, N_APPS):
         f = t.app_field[a]
-        if (astate(rec, a) == 1 and (not o.restricted_tree or t.app_flag[a] != 0)
+        if (astate(rec, a) == 1 and (not o.tactical_combat_off or t.app_flag[a] != 0)
                 and 0 <= f < FIRST_HYPER_FIELD and fstate(rec, f) == 2):
             out.append(a)
     return out

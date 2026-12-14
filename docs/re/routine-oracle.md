@@ -16,6 +16,7 @@ our ports. Usage and API: [`original/tools/oracle/README.md`](../../original/too
 | Routine | Against | Result (2026-12-13) |
 |---|---|---|
 | `rng_rnd` 0x1247A0 | `moo2rng.py` (20,162 (state, n) pairs: 8 edge states x all edge n incl. 0, 1, every power of two and 0xFFFFFFFF, plus 20,000 seeded random) and the C++ vectors `tests/sim/rng_vectors.hpp` (119 sequences, 1,428 draws) | all results and all new states equal |
+| research routines 0xE1E96..0xE4535 (field cost, chance, turns left, may-get, chain advance, reveal, gain, complete, per-turn check) | `research.py`, `check_research.py` | 6 seeds x 5000 random player records (random field/app states, Creative/Uncreative, options, negative and huge RP, special and repeatable fields): whole 0xEA9 record and RNG state equal (2026-12-15); the recalculation routines are replaced by RET in the emulator only |
 
 **Finding:** the original divides `0xFFFFFFFF` by `n` before it tests `n`, so `rnd(0)` raises a divide error (#DE) and
 never returns 1; the "n = 0 returns 1" rule in `moo2rng.py` and `rng.hpp` is our own safe choice, not the original's
