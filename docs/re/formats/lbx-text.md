@@ -215,6 +215,31 @@ font renderer (the font renderer only knows 13 and 20 as "new line" for single s
   synthetic widths). Observed in the running game: a long centred diplomacy answer broke before its last word, so that
   word stood alone on the second line, as the rule predicts.
 
+## Letters beyond ASCII: the language fonts (issue #72)
+
+The strings are single bytes without a code page: the letters of a language that ASCII lacks use codes of the printable
+range that ASCII uses for symbols, and the **language's own font file** (`FONTS` + language letter `G F I S`, entry 0, see
+[`lbx-fonts.md`](lbx-fonts.md)) holds the matching glyphs at those codes; the English `FONTS.LBX` has other glyphs there.
+A viewer that draws the bytes with ASCII shapes therefore shows brackets, `#`, `$` and `|` inside words.
+*Observed 2026-12-15 in the 1.31 German install (frequency of the codes in the string tables, context in the words, and
+the glyphs drawn by the viewer from `FONTSG.LBX`):*
+
+| Code | Shows as (German font) |
+|---|---|
+| 0x5B `[` | a-umlaut (lower case) |
+| 0x5D `]` | A-umlaut (capital) |
+| 0x7B `{` | O-umlaut (capital) |
+| 0x7D `}` | o-umlaut (lower case) |
+| 0x23 `#` | u-umlaut (lower case) |
+| 0x24 `$` | U-umlaut (capital) |
+| 0x7C `\|` | sharp s |
+
+The other bytes 0x20-0x7F keep their ASCII look (0x5C and 0x7E occur rarely and were not identified). The game selects the font
+archive with the language byte (static); that the German strings are printed with `FONTSG.LBX` is *hypothesis*, supported
+by the glyph shapes. The French, Italian and Spanish sets are expected to work the same way (not examined). The viewer
+(issue #72) draws a text archive with the font of its language (`ESTRGERM`, `HGSTRNGS`, `DIPLOMSG`, `GER_HELP` and the like
+-> `FONTSG.LBX`, else `FONTS.LBX`), font number 1, and shows the codes below 0x20, 0x80 and up as tokens in its own font.
+
 ## String control codes (partly verified)
 
 Bytes below 0x20 and from 0x80 up are codes. Counts in the 1.31 English files (tool `codes`): 0x08 x129 (all in

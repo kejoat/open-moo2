@@ -7,6 +7,7 @@ openmoo2_add_module(viewer
         src/animation.cpp
         src/catalog.cpp
         src/compose.cpp
+        src/game_text.cpp
         src/keys.cpp
         src/mini_font.cpp
         src/model.cpp

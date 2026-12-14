@@ -46,6 +46,10 @@ std::string did_you_mean(const std::vector<std::string>& names) {
     return names.empty() ? out : out + "?";
 }
 
+std::string counted(std::size_t n, std::string_view singular, std::string_view plural) {
+    return std::format("{} {}", n, n == 1 ? singular : plural);
+}
+
 std::string upper_ascii(std::string_view text) {
     std::string out(text);
     for (char& c : out) {
@@ -153,7 +157,7 @@ std::string Catalog::summary(std::size_t index) {
     } else if (head[0] == 'S' && head[1] == 'M' && head[2] == 'K') {
         cached = "video";
     } else if (head[2] == 0xAD && head[3] == 0xFE && head[4] == 0 && head[5] == 0) {
-        cached = std::format("{} entries", head[0] | (head[1] << 8));
+        cached = counted(static_cast<std::size_t>(head[0] | (head[1] << 8)), "entry", "entries");
     } else {
         cached = "not an archive";
     }

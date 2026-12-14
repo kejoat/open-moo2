@@ -95,8 +95,8 @@ bool ViewerModel::open(std::string_view archive, std::optional<std::size_t> entr
     }
     if (entry) {
         if (*entry >= archive_->file.archive.count()) {
-            message_ =
-                std::format("{} has {} entries, not entry {}", archive_->name, archive_->file.archive.count(), *entry);
+            message_ = std::format("{} has {}, not entry {}", archive_->name,
+                                   counted(archive_->file.archive.count(), "entry", "entries"), *entry);
             return false;
         }
         entry_cursor_ = *entry;
@@ -234,8 +234,9 @@ void ViewerModel::draw_list(ViewCanvas& t) {
     const std::size_t count = at_archives ? catalog_.archives().size() : archive_->file.archive.count();
     const std::size_t cursor = at_archives ? archive_cursor_ : entry_cursor_;
     const std::string title =
-        at_archives ? std::format("OPENMOO2 ASSET VIEWER  -  {} ARCHIVES IN {}", count, short_path(catalog_.dir()))
-                    : std::format("{}  -  {} ENTRIES", archive_->name, count);
+        at_archives ? std::format("OPENMOO2 ASSET VIEWER  -  {} IN {}",
+                                  upper_ascii(counted(count, "archive", "archives")), short_path(catalog_.dir()))
+                    : std::format("{}  -  {}", archive_->name, upper_ascii(counted(count, "entry", "entries")));
     draw_text(t.canvas, 8, 4, title.substr(0, 78), 4);
     if (count == 0) {
         draw_text(t.canvas, 8, 24, catalog_.error().empty() ? "NOTHING TO SHOW" : catalog_.error().substr(0, 78), 5);

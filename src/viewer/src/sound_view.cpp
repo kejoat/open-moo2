@@ -245,7 +245,10 @@ public:
         } else if (cursor_ >= first_ + vis) {
             first_ = cursor_ + 1 - vis;
         }
-        draw_text(t.canvas, 8, 2, std::format("{} sound names, entry n + 1 is the WAV of name n", names_.size()), 4);
+        draw_text(
+            t.canvas, 8, 2,
+            std::format("{}, entry n + 1 is the WAV of name n", counted(names_.size(), "sound name", "sound names")),
+            4);
         for (std::size_t r = 0; r < vis && first_ + r < names_.size(); ++r) {
             const std::size_t i = first_ + r;
             const std::int32_t y = 16 + static_cast<std::int32_t>(r) * kRowHeight;
@@ -283,6 +286,9 @@ public:
                 cursor_ = n > 0 ? n - 1 : 0;
                 return true;
             case Key::space:
+                if (cursor_ + 1 >= archive_->file.archive.count()) {
+                    return true;  // a row without an entry: nothing to play or stop
+                }
                 if (player_.active() && playing_ == cursor_) {
                     player_.stop();
                 } else {
@@ -303,8 +309,10 @@ public:
         if (names_.empty()) {
             return "sound names, empty list";
         }
-        return std::format("sound names, {} of {}: {}, {}", cursor_ + 1, names_.size(), names_[cursor_],
-                           player_.state());
+        // The selected row and the clip that plays are told apart: the selection can move while a clip runs.
+        const bool has_entry = cursor_ + 1 < archive_->file.archive.count();
+        return std::format("sound names, selected {} of {}: {}{}; {}", cursor_ + 1, names_.size(), names_[cursor_],
+                           has_entry ? "" : " (no entry, nothing to play)", playing_text());
     }
 
     [[nodiscard]] std::vector<std::string> help() const override {
@@ -318,6 +326,15 @@ private:
     struct Row {
         std::string info{};
     };
+
+    // What the device does now, naming the clip that plays (not the selected row).
+    [[nodiscard]] std::string playing_text() const {
+        if (!player_.error().empty() || !player_.active()) {
+            return player_.state();
+        }
+        return std::format("now playing {} ({} / {}){}", names_[playing_], seconds_text(player_.elapsed_ms() / 1000.0),
+                           seconds_text(player_.length_ms() / 1000.0), player_.muted() ? " (muted)" : "");
+    }
 
     void play_cursor() {
         if (cursor_ >= names_.size()) {

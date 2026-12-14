@@ -67,6 +67,8 @@ private:
 };
 
 [[nodiscard]] std::string upper_ascii(std::string_view text);
+// "1 entry", "2 entries": the count with the matching noun form.
+[[nodiscard]] std::string counted(std::size_t n, std::string_view singular, std::string_view plural);
 // "; did you mean A, B or C?" for a message, empty for no names.
 [[nodiscard]] std::string did_you_mean(const std::vector<std::string>& names);
 

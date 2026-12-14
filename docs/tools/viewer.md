@@ -55,7 +55,7 @@ Per view:
 | Palette entry (12,544 bytes: colours + 20 cursors) | arrows select a colour (6-bit and 8-bit values in the status line); C next cursor |
 | Font file (entry 0 of `FONTS.LBX`) | PgUp PgDn font 0-5; Tab glyph sheet / sample text; sheet: arrows select a character; sample: Up Down outline style 0-5 |
 | Text: string table (`ESTRINGS` and the other packed string archives), record table (names, descriptions, help), message, diplomacy entry | Up Down line, PgUp PgDn page, Home End; numbers on the left: string, record or slot number (`w5` = wording 5); the status line shows the layout and the line range |
-| Sound: `SOUND.LBX` entry 0 (name list) | Up Down PgUp PgDn Home End select; Space play / stop the selected sound; Enter play it from the start; the marker `>` shows the playing one |
+| Sound: `SOUND.LBX` entry 0 (name list) | Up Down PgUp PgDn Home End select; Space play / stop the selected sound; Enter play it from the start; the marker `>` shows the playing one. The status line names the **selected** row and, separately, the clip that **plays now** (`selected 69 of 69: NAME (no entry, nothing to play); now playing NAME (0.30 s / 1.02 s)`); on a name that has no WAV entry, Space and Enter do nothing |
 | Sound: a WAV entry (`SOUND.LBX` 1-68, `STREAM.LBX`, `STREAMHD.LBX`) | Space play / stop; Enter play again; shows format, length, chunk list, waveform and the play position |
 | anything else | hex dump (Up Down PgUp PgDn Home End) |
 
@@ -76,14 +76,31 @@ line (the bar grows, nothing is cut off). An unknown archive name (`--open`) lis
   packed string tables (by number), record tables with text, message entries and diplomacy entries (every non-empty wording
   of the message, the game picks one at random). Codes are shown as tokens: `{80}` a placeholder byte 0x80-0x95 (replaced by
   the game before printing), `<0A>` a control byte below 0x20, `[A0]` a byte above the placeholders; `%d`-style text stays
-  as it is. Records of binary rule tables and entries without text stay a hex dump. The viewer's own font has capital
-  letters only (lower case is shown as capitals) and long lines wrap at the window edge; the game fonts are not used.
-  Archives with names that are not in the text list are not recognised (hex dump).
+  as it is. Records of binary rule tables and entries without text stay a hex dump. **Font (issue #72):** text is drawn with
+  the game's own font (font 1 of the font archive of the text's language: `FONTSG.LBX` for `ESTRGERM`, `HGSTRNGS`, `DIPLOMSG`
+  and the like, else `FONTS.LBX`; the viewer's small capital-only font is the fallback when no font file can be read), so
+  every byte shows the glyph the game prints, for example the German umlauts and the sharp s, which sit at the codes of
+  brackets, `#`, `$` and `|` ([`lbx-text.md`](../re/formats/lbx-text.md), "Letters beyond ASCII"). The tokens above are drawn in
+  the viewer's own font in yellow, so a token is never mistaken for a glyph. F1 names the font used. **Counts:** a string
+  that does not fit the window wraps onto several display lines (only the first has the number); the header and the status
+  line then give both numbers, for example `812 strings by number; 820 display lines after wrapping` and `line 1-34 of 820
+  display lines, long ones wrap`. Archives with names that are not in the text list are not recognised (hex dump).
 - **Sounds** (issue #69): entries are complete WAV files (PCM, 8 or 16 bit); `STREAM.LBX` entry n is music track n,
   `STREAMHD.LBX` entry n is track n + 100 (entry 0 of both is a placeholder line, shown as a hex dump). The waveform is the
   min/max of the samples per pixel column; the yellow line is the play position. A clip that the device cannot play shows
   `cannot play: ...` with the values. Leaving a sound view stops the sound. The real device (SDL3 audio stream) is opened
   only in a normal window run; it is not verified by tests beyond the dummy driver, and the owner has not heard it yet.
+
+## Exit codes
+
+| Code | Meaning |
+|---|---|
+| 0 | normal end (also `--help`, `--version`); with `--compare`: no pixel differs |
+| 1 | the data does not match what was asked: unreadable data folder, an archive that is not there (`--open NOPE.LBX`) or an entry number the archive does not have (`--open MAINMENU.LBX:999`), an unreadable or invalid composition or capture, a failed PNG write, `--compare` with differing pixels |
+| 2 | the command line itself is wrong: an unknown option, a missing or malformed value (`--open A.LBX:x` or `--open A.LBX:-1`, `--window` not `WxH`) or an output file inside the data folder |
+
+So a wrong `--open` entry (the archive or entry does not exist) exits 1, a malformed one exits 2. Messages go to stderr as
+`openmoo2-viewer: ...` with the values involved.
 
 ## Exit check: screen compositions (`--compose`)
 

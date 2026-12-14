@@ -32,7 +32,7 @@ TEST_CASE("the catalog lists the LBX files of the folder, case-insensitively, an
     CHECK(catalog.archives()[0].name == "DATA.LBX");
     CHECK(catalog.find("pics.lbx").has_value());
     CHECK_FALSE(catalog.find("notes.txt").has_value());
-    CHECK(catalog.summary(0) == "1 entries");
+    CHECK(catalog.summary(0) == "1 entry");
     CHECK(catalog.font_palette_count() == 2);
     auto a = catalog.open("PICS.LBX");
     REQUIRE(a.has_value());

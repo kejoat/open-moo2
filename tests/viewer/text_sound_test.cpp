@@ -3,6 +3,7 @@
 
 #include "../formats/text_builder.hpp"
 #include "openmoo2/audio/audio.hpp"
+#include "openmoo2/viewer/game_text.hpp"
 #include "openmoo2/viewer/model.hpp"
 #include "openmoo2/viewer/run.hpp"
 #include "openmoo2/viewer/text_tokens.hpp"
@@ -155,7 +156,7 @@ TEST_CASE("the name list of SOUND.LBX plays a selected sound through the (silent
     REQUIRE(model.open("SOUND.LBX", 0));
     Screen s;
     model.draw(s.canvas, s.palette);
-    CHECK(model.status_line().find("sound names, 1 of 2: alpha.wav") != std::string::npos);
+    CHECK(model.status_line().find("sound names, selected 1 of 2: alpha.wav") != std::string::npos);
     CHECK(silent(model).clips_started() == 0);
     model.on_key(key(Key::down));
     model.on_key(key(Key::space));  // plays beta.wav (0.5 s)
@@ -237,4 +238,161 @@ TEST_CASE("the headless window loop plays a sound silently and --mute is accepte
     REQUIRE(parsed.error.empty());
     CHECK(parsed.options.mute);
     CHECK(run_window(parsed.options) == 0);
+}
+
+// ---- issue #72: game font, status line of the sound list, counts ----------------------------------------------------
+
+namespace {
+
+// A font file whose font 1 draws code '[' (0x5B, the code a German letter uses) with the 'A' glyph of the fixture and
+// has a blank space: height 2, spacing 1; advance of '[' = 3 + 1, of ' ' = 2 + 1.
+formats::Bytes german_font_entry() {
+    formats::Bytes e = test::make_font_entry();
+    const std::size_t base = 64;
+    const auto set16 = [&](std::size_t at, std::uint16_t v) {
+        e[at] = static_cast<std::uint8_t>(v & 0xFF);
+        e[at + 1] = static_cast<std::uint8_t>(v >> 8);
+    };
+    set16(base + 1324 + 2, 2);
+    set16(base + 1340 + 2, 1);
+    set16(base + 1356 + 2, 1);
+    e[base + 1372 + 256 + 0x5B] = 3;
+    e[base + 1372 + 256 + 0x20] = 2;
+    e[base + 1372 + 256 + 'x'] = 2;
+    e[base + 2908 + 1024 + 4 * 0x5B] = 0;   // the 'A' glyph
+    e[base + 2908 + 1024 + 4 * 0x20] = 12;  // blank rows
+    e[base + 2908 + 1024 + 4 * 'x'] = 12;
+    e.push_back(0x80);
+    e.push_back(0x80);
+    return e;
+}
+
+std::filesystem::path make_font_data(const std::string& name, bool with_german_font) {
+    const auto dir = make_text_sound_data(name);
+    test::write_file(dir / "FONTS.LBX", test::make_lbx({german_font_entry()}));
+    if (with_german_font) {
+        test::write_file(dir / "FONTSG.LBX", test::make_lbx({german_font_entry()}));
+    }
+    return dir;
+}
+
+}  // namespace
+
+TEST_CASE("text archives pick the font archive of their language", "[viewer][text]") {
+    CHECK(text_language("ESTRGERM") == 'G');
+    CHECK(text_language("ESTRFREN") == 'F');
+    CHECK(text_language("ESTRITAL") == 'I');
+    CHECK(text_language("ESTRSPAN") == 'S');
+    CHECK(text_language("HGSTRNGS") == 'G');
+    CHECK(text_language("HESTRNGS") == 0);
+    CHECK(text_language("DIPLOMSG") == 'G');
+    CHECK(text_language("DIPLOMSE") == 0);
+    CHECK(text_language("EVENTMSI") == 'I');
+    CHECK(text_language("GER_HELP") == 'G');
+    CHECK(text_language("SPATECD") == 'S');
+    CHECK(text_language("RSTRING1") == 'G');
+    CHECK(text_language("RSTRING0") == 0);
+    CHECK(text_language("ESTRINGS") == 0);
+}
+
+TEST_CASE("code bytes become marked tokens, other bytes stay for the font", "[viewer][text]") {
+    const std::string marked = mark_codes(std::string("a[b\x80") + "c\x0A");
+    CHECK(marked == std::string("a[b") + kCodeOpen + "{80}" + kCodeClose + "c" + kCodeOpen + "<0A>" + kCodeClose);
+    CHECK(mark_codes("plain").size() == 5);
+}
+
+TEST_CASE("the text style draws every byte with the glyph of the game font", "[viewer][text]") {
+    const auto dir = make_font_data("viewer-text-font", true);
+    Catalog catalog(dir);
+    const TextStyle g = TextStyle::open(catalog, "ESTRGERM");
+    REQUIRE(g.game_font());
+    CHECK(g.source() == "FONTSG.LBX font 1");
+    CHECK(TextStyle::open(catalog, "ESTRINGS").source() == "FONTS.LBX font 1");
+    CHECK(g.width("[") == 4);
+    CHECK(g.width("[ [") == 4 + 3 + 4);
+    CHECK(g.width(mark_codes("\x80")) == 32);  // "{80}" in the viewer font, 8 pixels a character
+    render::Framebuffer8 fb({40, 10});
+    g.draw(fb, 0, 0, "[ [", 7, 5);
+    CHECK(fb.at({0, 0}) == 7);  // the glyph of the fixture: slot 0 at x 0 and 2 of row 0, x 2 of row 1
+    CHECK(fb.at({2, 0}) == 7);
+    CHECK(fb.at({2, 1}) == 7);
+    CHECK(fb.at({1, 0}) == 0);
+    CHECK(fb.at({7, 0}) == 7);  // the second '[' starts after 4 + 3 pixels
+    // Without a language font file the English one is used; without any font file the viewer font.
+    std::filesystem::remove(dir / "FONTSG.LBX");
+    Catalog again(dir);
+    CHECK(TextStyle::open(again, "ESTRGERM").source() == "FONTS.LBX font 1");
+    CHECK_FALSE(TextStyle::mini().game_font());
+}
+
+TEST_CASE("the text view names its font and counts wrapped lines apart from strings", "[viewer][text]") {
+    const auto dir = make_font_data("viewer-text-wrap", true);
+    std::string words;
+    for (int i = 0; i < 400; ++i) {
+        words += "x ";
+    }
+    test::write_file(
+        dir / "ESTRGERM.LBX",
+        test::make_lbx({test::make_table(1, 2000, std::string("short\0", 6) + words + std::string(1, 0))}));
+    Catalog catalog(dir);
+    ViewerModel model(catalog);
+    REQUIRE(model.open("ESTRGERM.LBX", 0));
+    Screen s;
+    model.draw(s.canvas, s.palette);
+    const std::string status = model.status_line();
+    CHECK(status.find("2 strings by number") != std::string::npos);
+    CHECK(status.find("display lines") != std::string::npos);  // more lines than strings
+    CHECK(status.find("long ones wrap") != std::string::npos);
+    CHECK(lit_pixels(s.canvas) > 50);
+    model.on_key(key(Key::f1));
+    bool names_font = false;
+    for (const std::string& l : model.help_lines()) {
+        names_font = names_font || l.find("FONTSG.LBX font 1") != std::string::npos;
+    }
+    CHECK(names_font);
+}
+
+TEST_CASE("counts use the singular for one", "[viewer][text]") {
+    CHECK(counted(1, "entry", "entries") == "1 entry");
+    CHECK(counted(0, "entry", "entries") == "0 entries");
+    CHECK(counted(2, "entry", "entries") == "2 entries");
+    const auto dir = make_text_sound_data("viewer-text-plural");
+    Catalog catalog(dir);
+    CHECK(catalog.summary(*catalog.find("JIMTEXT.LBX")) == "1 entry");
+    ViewerModel model(catalog);
+    Screen s;
+    model.open("JIMTEXT.LBX");
+    model.draw(s.canvas, s.palette);
+    CHECK(model.status_line().find("1 entries") == std::string::npos);
+    model.open("DIPLOMSE.LBX", 0);
+    model.draw(s.canvas, s.palette);
+    CHECK(model.status_line().find("2 wordings") != std::string::npos);
+}
+
+TEST_CASE("the sound list tells the selected row from the clip that plays", "[viewer][sound]") {
+    const auto dir = test::unique_root("viewer-sound-selected");
+    std::filesystem::create_directories(dir);
+    const formats::Bytes wav = test::make_wav(1, 1000, 8, 2000);
+    test::write_file(dir / "SOUND.LBX",
+                     test::make_lbx({test::make_name_list({"alpha.wav", "beta.wav", "gamma.wav"}, 4), wav, wav}));
+    Catalog catalog(dir);
+    ViewerModel model(catalog);
+    REQUIRE(model.open("SOUND.LBX", 0));
+    Screen s;
+    model.on_key(key(Key::space));  // plays alpha.wav
+    model.on_key(key(Key::down));
+    model.on_key(key(Key::down));  // gamma.wav has no entry
+    model.draw(s.canvas, s.palette);
+    const std::string status = model.status_line();
+    CHECK(status.find("selected 3 of 3: gamma.wav (no entry") != std::string::npos);
+    CHECK(status.find("now playing alpha.wav") != std::string::npos);
+    CHECK(silent(model).clips_started() == 1);
+    model.on_key(key(Key::space));  // nothing to play and nothing to stop
+    model.on_key(key(Key::enter));
+    CHECK(silent(model).clips_started() == 1);
+    CHECK(silent(model).playing());
+    model.on_key(key(Key::up));  // beta.wav: has an entry, the first clip still plays
+    model.draw(s.canvas, s.palette);
+    CHECK(model.status_line().find("selected 2 of 3: beta.wav;") != std::string::npos);
+    CHECK(model.status_line().find("now playing alpha.wav") != std::string::npos);
 }
