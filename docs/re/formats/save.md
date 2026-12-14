@@ -157,7 +157,8 @@ the after state is identical between runs (determinism, see above). The RNG stat
 |---|---|---|---|
 | +0x0A | u8 | `population` (8 at the start, 7 after a turn with a food deficit of 4) | verified |
 | +0x0C + 4k | 4 x 16 | `pop_job[k]`: one entry per inhabitant, in order; byte 0 = race nibbles (0x11 x empire number) with bit 7 set for an industry worker, byte 1 = 2 for farmer or worker, 3 for scientist; bytes 2-3 zero | verified for farmer/worker/scientist moves (the human colony `00 02` farmer, `80 02` worker, `00 03` scientist; AI colonies `11 02`, `91 02`, `11 03` ...); entries 8..15 only guessed from the field size |
-| +0x08, +0x0B | u8 each | changed to 2 when the player moved a pop to industry (+0x08) or science (+0x0B), 0 / 0xFF otherwise | hypothesis (marker of a manual assignment) |
+| +0x08 | u16 | `pollution`: industry lost to pollution (2 when a pop was moved to industry in that experiment). **Corrected 2026-12-14 (#68)**, see [`../economy.md`](../economy.md) | verified (routine oracle) |
+| +0x0B | u8 | `specialty`: 0 food, 1 industry, 2 research when that output is more than half of the three, else 0xFF (it became 2 when pops moved to science). **Corrected 2026-12-14 (#68)** | verified (routine oracle) |
 | +0xB4 + 2r | u16 x 8 | `growth_acc_race[r]`: population growth accumulator in thousands, one entry per race/empire `r` (the human colony uses entry 0, an AI colony of empire 1 entry 1 ...); +1 turn adds the growth value; passing 1000 gives one more inhabitant; a starving turn wraps it by 1000 (73 - 127 + 1000 = 946) | verified (human: 73 -> 146 -> 219, with Housing 73 + 94 = 167, starving 946; AI entries by owner) |
 | +0xC8 + 2r | i16 x 8 | `growth_race[r]`: growth per turn in thousands, the "(+73k)" of the colony screen; negative when food is short ("-27k" with 3 farmers, "-127k" with 2) | verified against the screen |
 | +0xDC | u8 | `age_turns`: 0 on the founding turn, +1 every turn | verified (all colonies, new colony 0 -> 1) |
@@ -177,7 +178,7 @@ Not stored: the farmer/worker/scientist counts as numbers (they follow from `pop
 | +0xA8 / +0xAA / +0xAC / +0xAE | u16 each | empire sums `food_produced`, `industry_total`, `research_total`, `bc_gross` (same values as the colony fields, one colony) | verified |
 | +0xB0 | i16 | `food_net` (0 at the start, -2 with 3 farmers, -4 with 2; Food readout of the colony list) | verified |
 | +0xB2 | u16 | `bc_net` = bc_gross - upkeep (the "+12 BC" readout; +13 after one pop moved to industry) | verified (width of the field is a guess) |
-| +0xB4 | u16 | `bc_upkeep` (3) | hypothesis |
+| +0xB4 | u32 | `bc_upkeep`: sum of the six upkeep parts at +0xB8..+0xC2 (buildings, freighters, ships over the command points, spies, tribute paid, officers); see [`../economy.md`](../economy.md) | verified 2026-12-14 (#68) |
 | +0x1EB | u32 | `research_accumulated`: research points collected for the current target; 0 at 3500.1, 9 after one turn at 9 RP, 18 after the next, 18 after one turn with 4 scientists, 14 in a starving turn | verified for the first turns (a 6-turn run showed 36, i.e. less than 6 x 9: unexplained, perhaps the target changed) |
 | +0x321 | 2 bytes | `research_target`: first byte = tech id (see part 2), second byte unknown: `04 0d` at the start, `1f 46` after choosing a physics tech, `12 3d` after a biology tech; choosing the already selected target changes nothing; `00 00` before the first choice | first byte verified (#44), second open |
 | +0x7EC | u8 | `food_deficit_turns`: 0 -> 1 after a turn with food net below zero (human, two experiments), AI 1 -> 2 while its food net was -1 | verified for the first deficit turn, hypothesis as a counter |
@@ -311,7 +312,9 @@ The u16 at +0xE6A is the stardate x 10 of the last leader hire (0x88C8 = 35016, 
 - 0x31B4C holds a `u16` 0 and then the per-empire view/state records (about 0x20-0x38 bytes each; 480 / 640 and 22 / 22
   in the first one, -1000 in the three i16 after it); not decoded further (hypothesis from #40: map view x, y).
 - 0x31FCA..0x31FD0 small per-empire flags that change every few turns (hypothesis: turn event flags).
-- 0x31FDB..0x3211C: a table of 9-byte records `00 00 FF*7`, all unused in the first 16 turns (hypothesis: queue of
+- 0x31FDA..0x3211E: **36 event records of 9 bytes** (+1 state, 2/4/6 = running; +3 u16 target: a star or a colony index by
+  event); read by the load routine into the event table; records 16, 17, 24, 25 feed the economy ([`../economy.md`](../economy.md),
+  verified 2026-12-14, #68). Earlier reading (one byte off): a table of 9-byte records `00 00 FF*7`, all unused in the first 16 turns (hypothesis: queue of
   turn messages).
 - 0x3211C..0x32824: **five arrays of 0x168 bytes** (one per empire of this 5-empire game: 5 x 0x168 = 0x708 fits) with
   rare 3-byte records at the same inner offset (`03 04 01`, `44 04 01`, `5B 01 80 FF FF FF`), so per-empire event queues
@@ -327,6 +330,25 @@ The u16 at +0xE6A is the stardate x 10 of the last leader hire (0x88C8 = 35016, 
 - Diplomatic relations: **not reached** (all other empires stayed without contact for 22 turns in this galaxy; the race
   relations screen has per-race spy-mission settings and buttons for an audience, a report and declaring war, all
   unavailable without contact). Open: a new game with two players or a small galaxy for early contact.
+## Economy fields (#68, 2026-12-14)
+
+The colony pass writes these fields from the rest of the save (formulas and verification:
+[`../economy.md`](../economy.md); the model `original/tools/economy.py` reproduces every byte of the colony and player
+tables of 102 of 103 local saves). Difficulty: settings byte at file **0x102** (the settings block starts at 0x2E).
+
+- **Colony:** +0x07 s8 morale (5 % steps), +0x08 u16 pollution, +0x0B specialty, +0x0C + 4k pop entries (race bits
+  0-3, job bits 7-8, working bit 9, flagged bit 10), +0xB4/+0xC8 growth (see above; race 8 at +0xC4/+0xD8, race 9 at
+  +0xC6/+0xDA), +0xDD food per farmer x2, +0xDE industry per worker, +0xDF research per scientist, +0xE0 grows food
+  (0xFF/0), +0xE2 effective planet type, +0xEF food upkeep, +0xF0 industry upkeep, +0xF2 building upkeep (u8), +0xF3
+  s16 food received (negative: surplus), +0xF5 industry consumed, +0xF9 upkeep - BC, +0xFB AI/building production
+  byte, +0xFC..+0xFF food upkeep groups, +0x100..+0x103 industry upkeep groups, +0x104 + race / +0x10C + race upkeep
+  per race, +0x114 food bought by replicators, +0x127 u16 tax from industry, +0x12F (growth flag of flagged pops), +0x136
+  + id building present (ids 0..48).
+- **Player:** +0x29 s16 capital planet, +0x36 freighter capacity, +0x38 s16 capacity left / shortfall, +0x3A command
+  points, +0x3C command used, +0x3E food shipped, +0xB8..+0xC2 upkeep parts, +0x117 + id technology known (3),
+  +0x5A4 + 2r / +0x5C6 + 2r treaty values, +0x62F + r / +0x637 + r treaty flags, +0x63F + 2r tribute setting,
+  +0x89F government, +0x8A0..+0x8BD race picks, +0xE57 + r spies, +0xE78 u32 tribute received.
+
 ## Galaxy block after the ship table (#61, 2026-12-13)
 
 Read statically from the original's load routine (it reads the file field by field, so the order of its reads is the

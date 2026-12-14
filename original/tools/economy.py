@@ -718,7 +718,7 @@ TECH_POP_PLUS5, TECH_GROWTH_50, TECH_GROWTH_25 = 0x03, 0xC1, 0x6B
 P_GROWTH_PICK, P_SUBTERRANEAN = 0x8A0, 0x8AC
 
 
-def isqrt(x: int) -> int:
+def int_sqrt(x: int) -> int:
     """The original's integer square root (binary search; unsigned input, result capped at 0xFFFF)."""
     x &= 0xFFFFFFFF
     if x >= 0xFFFE0001:
@@ -847,7 +847,7 @@ def population_growth(g: Game, c: int) -> None:
                     pct = tdiv((count[r] - flagged[r]) * pct, count[r])
             elif g.is_ai(owner):
                 pct += g.difficulty
-            root = isqrt(tdiv((limit - pop) * count[r] * 2000, limit))
+            root = int_sqrt(tdiv((limit - pop) * count[r] * 2000, limit))
             grow = extra + tdiv(root * pct, 100)
         col.w16(c, 0xC8 + 2 * r, col.i16(c, 0xC8 + 2 * r) + grow)
 
