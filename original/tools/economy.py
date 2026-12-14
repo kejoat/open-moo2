@@ -49,7 +49,6 @@ BUILDING_UPKEEP = (0, 1, 2, 5, 4, 3, 3, 1, 3, 0, 2, 0, 3, 8, 2, 1, 10, 0, 3, 3, 
 P_TAX_PERCENT = 0x31
 P_CAPITAL_PLANET = 0x29        # s16 planet id of the capital, -1 none
 P_KIND = 0x28                  # 100 = human player, otherwise AI
-P_TECH_APP = 0xC3              # u8 per tech application id: 3 = known
 P_GOVERNMENT = 0x89F
 P_FOOD_PICK, P_INDUSTRY_PICK, P_RESEARCH_PICK, P_TAX_PICK = 0x8A1, 0x8A2, 0x8A3, 0x8A4
 P_LOW_G, P_HIGH_G, P_AQUATIC = 0x8A9, 0x8AA, 0x8AB
@@ -58,10 +57,13 @@ P_TOLERANT = 0x8B6                        # pops ignore pollution, counted as to
 P_TRADE_PICK = 0x8B7                      # trade goods 1:1 instead of 2:1
 P_FAMOUS = 0x8BD                          # leaders reach level 5 at 1000 experience
 
-# tech application ids that the colony pass tests (player +0xC3 + id == 3)
-APP_FOOD_ON_BARREN, APP_RESEARCH_PLUS1, APP_INDUSTRY_PLUS1 = 0x71, 0xA8, 0xC0
-APP_POLLUTION_X2, APP_TAX_HALF = 0xC5, 0x9F
-APP_MORALE_LOW_GOV, APP_MORALE_PLUS4 = 0xE7, 0x117
+# technology ids the colony pass tests: player byte +0x117 + id == 3 means the empire knows it
+P_TECH = 0x117
+P_FIELDS = 0xC3                # u8 per research field id: 3 = researched (counted into +0x5E8)
+TECH_FOOD_ON_BARREN, TECH_RESEARCH_PLUS1, TECH_INDUSTRY_PLUS1 = 0x1D, 0x54, 0x6C
+TECH_POLLUTION_X2, TECH_TAX_HALF = 0x71, 0x4B
+TECH_MORALE_LOW_GOV, TECH_MORALE_PLUS4 = 0x93, 0xC3
+TECH_COMMAND_3, TECH_COMMAND_2, TECH_COMMAND_1 = 0x5B, 0xB0, 0xB4
 
 JOB_FOOD, JOB_INDUSTRY, JOB_RESEARCH = 0, 1, 2
 EVENT_BLACKOUT = 25            # event record whose active target star produces nothing
@@ -134,6 +136,7 @@ class Game:
     # officer upkeep in BC of (player, leader id): leader rules (hire cost) are outside this model; the oracle
     # check passes the original's values, the command line assumes 0 and says so
     officer_upkeep: dict = field(default_factory=dict)
+    officer_total: dict = field(default_factory=dict)   # player -> officer upkeep sum (e.g. a save's own +0xC2)
     notes: list = field(default_factory=list)
 
     @classmethod
@@ -181,8 +184,8 @@ class Game:
     def has_building(self, c: int, bid: int) -> bool:
         return self.colonies.u8(c, 0x136 + bid) != 0
 
-    def app_known(self, player: int, app: int) -> bool:
-        return self.players.u8(player, P_TECH_APP + app) == 3
+    def knows(self, player: int, tech: int) -> bool:
+        return self.players.u8(player, P_TECH + tech) == 3
 
     def is_ai(self, player: int) -> bool:
         return self.players.u8(player, P_KIND) != 100
@@ -248,7 +251,7 @@ def gravity_factor(g: Game, c: int, race: int, default: int) -> int:
 
 def food_per_farmer_x2(g: Game, c: int, player: int) -> int:
     v = g.planets.u8(g.planet_of(c), 0x0B) * 2
-    if v == 0 and g.app_known(player, APP_FOOD_ON_BARREN):
+    if v == 0 and g.knows(player, TECH_FOOD_ON_BARREN):
         v = 2
     if v != 0:
         if g.has_building(c, 46):
@@ -261,7 +264,7 @@ def food_per_farmer_x2(g: Game, c: int, player: int) -> int:
 def industry_per_worker(g: Game, c: int, player: int) -> int:
     v = MINERAL_INDUSTRY[g.planets.u8(g.planet_of(c), 0x0A)]
     v += g.has_building(c, 4) + g.has_building(c, 7) + 2 * g.has_building(c, 36) + 3 * g.has_building(c, 12)
-    if g.app_known(player, APP_INDUSTRY_PLUS1):
+    if g.knows(player, TECH_INDUSTRY_PLUS1):
         v += 1
     return v
 
@@ -307,7 +310,7 @@ def race_industry(g: Game, c: int, race: int) -> int:
 def race_research(g: Game, c: int, race: int) -> int:
     base = g.colonies.u8(c, 0xDF)
     if race < 8:
-        extra = 1 if race == g.owner(c) and g.app_known(race, APP_RESEARCH_PLUS1) else 0
+        extra = 1 if race == g.owner(c) and g.knows(race, TECH_RESEARCH_PLUS1) else 0
         return base + g.players.i8(race, P_RESEARCH_PICK) + extra
     return base + (3 if race == 8 else 0)
 
@@ -402,9 +405,9 @@ def morale(g: Game, c: int) -> None:
                 leader = tdiv(officer_level(g, lid) * 3 + 4, 2)
             elif sk & 0x40:
                 leader = officer_level(g, lid) + 1
-        m += 4 * g.has_building(c, 20) + (4 if g.app_known(owner, APP_MORALE_PLUS4) else 0)
+        m += 4 * g.has_building(c, 20) + (4 if g.knows(owner, TECH_MORALE_PLUS4) else 0)
         m += 6 * g.has_building(c, 31) + leader + mixed
-        if cls_ <= 1 and g.app_known(owner, APP_MORALE_LOW_GOV):
+        if cls_ <= 1 and g.knows(owner, TECH_MORALE_LOW_GOV):
             m += 2
         if g.has_building(c, 22) or g.has_building(c, 2):
             m += BUILDING_MORALE[gov]
@@ -472,7 +475,7 @@ def industry_production(g: Game, c: int) -> None:
     else:
         lid = colony_officer(g, c)
         tol = POLLUTION_TOLERANCE[g.planets.u8(g.planet_of(c), 5)]
-        if g.app_known(owner, APP_POLLUTION_X2):
+        if g.knows(owner, TECH_POLLUTION_X2):
             tol *= 2
         p = jobs + deep
         if g.has_building(c, 32):
@@ -590,7 +593,7 @@ def bc_production(g: Game, c: int) -> None:
         if surplus > 0:
             trade = surplus if g.players.u8(owner, P_TRADE_PICK) else tdiv(surplus + 1, 2)
     b = tax + special
-    tech = tdiv(b, 2) if g.app_known(owner, APP_TAX_HALF) else 0
+    tech = tdiv(b, 2) if g.knows(owner, TECH_TAX_HALF) else 0
     b29 = b if g.has_building(c, 29) else 0
     b39 = tdiv(b, 2) if g.has_building(c, 39) else 0
     gov = g.players.u8(owner, P_GOVERNMENT)
@@ -711,7 +714,7 @@ def food_shipping(g: Game, player: int) -> None:
 SIZE_POP_BASE = (5, 10, 15, 20, 25)                    # max population base by planet size
 CLIMATE_POP_PERCENT = (25, 25, 25, 25, 25, 25, 40, 60, 80, 100)
 EVENT_PLAGUE, EVENT_BOOM = 16, 17                      # event records whose target is a colony index
-APP_POP_PLUS5, APP_GROWTH_50, APP_GROWTH_25 = 0x57, 0x115, 0xBF
+TECH_POP_PLUS5, TECH_GROWTH_50, TECH_GROWTH_25 = 0x03, 0xC1, 0x6B
 P_GROWTH_PICK, P_SUBTERRANEAN = 0x8A0, 0x8AC
 
 
@@ -745,7 +748,7 @@ def race_max_pop(g: Game, size: int, ptype: int, race: int) -> int:
 
 def colony_race_max_pop(g: Game, c: int, race: int) -> int:
     v = race_max_pop(g, g.planets.u8(g.planet_of(c), 5), g.colonies.u8(c, 0xE2), race)
-    if g.app_known(g.owner(c), APP_POP_PLUS5):
+    if g.knows(g.owner(c), TECH_POP_PLUS5):
         v += 5
     if g.has_building(c, 15):
         v += 2
@@ -821,9 +824,9 @@ def population_growth(g: Game, c: int) -> None:
         grow = 0
         if limit > pop:
             pct = g.players.i8(r, P_GROWTH_PICK) + 100
-            if g.app_known(owner, APP_GROWTH_50):
+            if g.knows(owner, TECH_GROWTH_50):
                 pct += 50
-            elif g.app_known(owner, APP_GROWTH_25):
+            elif g.knows(owner, TECH_GROWTH_25):
                 pct += 25
             lid = colony_officer(g, c)
             if lid != -1:
@@ -882,7 +885,8 @@ def player_upkeep(g: Game, player: int) -> None:
     for lid in range(LEADER_SLOTS - 1, -1, -1):
         if ld.i8(lid, 0x3A) != player or ld.u8(lid, 0x39) >= 3 or leader_at_blackout(g, lid):
             continue
-        pl.w16(player, 0xC2, pl.u16(player, 0xC2) + g.officer_upkeep.get((player, lid), 0))
+        if player not in g.officer_total:
+            pl.w16(player, 0xC2, pl.u16(player, 0xC2) + g.officer_upkeep.get((player, lid), 0))
         sk = ld.u8(lid, 0x27)
         v = 0
         if sk & 8:
@@ -890,6 +894,8 @@ def player_upkeep(g: Game, player: int) -> None:
         elif sk & 4:
             v = officer_level(g, lid) * 2 + 2
         best = max(best, v)
+    if player in g.officer_total:
+        pl.w16(player, 0xC2, g.officer_total[player])
     n40 = n8 = n41 = per_colony = 0
     for c in range(g.num_colonies - 1, -1, -1):
         if col.i8(c, 0) != player or col.u8(c, 6) != 0:
@@ -903,8 +909,8 @@ def player_upkeep(g: Game, player: int) -> None:
             n8 += 1
         elif g.has_building(c, 41):
             n41 += 1
-    tech = 3 if pl.u8(player, 0x172) == 3 else (2 if pl.u8(player, 0x1C7) == 3 else (1 if pl.u8(player, 0x1CB) == 3
-                                                                                        else 0))
+    tech = (3 if g.knows(player, TECH_COMMAND_3) else 2 if g.knows(player, TECH_COMMAND_2)
+            else 1 if g.knows(player, TECH_COMMAND_1) else 0)
     cp = s16(per_colony + n41 * 3 + n40 + 5 + n8 * 2 + tech * (n8 + n40 + n41) + best)
     if pl.u8(player, P_GOVERNMENT) == 3:
         cp = s16(cp + tdiv(cp, 2))
@@ -1005,7 +1011,7 @@ def all_colony_calculations(g: Game) -> None:
         player_stats(g, p)
     pl, col, sh = g.players, g.colonies, g.ships
     for p in range(g.num_players):
-        pl.w16(p, 0x5E8, sum(1 for i in range(1, 0x54) if pl.u8(p, 0xC3 + i) == 3))
+        pl.w16(p, 0x5E8, sum(1 for i in range(1, 0x54) if pl.u8(p, P_FIELDS + i) == 3))
         pl.w16(p, 0x5EA, 0)
         pl.w16(p, 0x60C, 0)
     for c in range(g.num_colonies - 1, -1, -1):
@@ -1046,30 +1052,69 @@ def colony_values(g: Game, c: int) -> dict:
     return {k: getattr(t, kind)(c, o) for k, (o, kind) in COLONY_FIELDS.items()}
 
 
+PLAYER_FIELDS = {"population": (0xA6, "u16"), "food": (0xA8, "i16"), "industry": (0xAA, "i16"),
+                 "research": (0xAC, "i16"), "bc_gross": (0xAE, "i16"), "food_net": (0xB0, "i16"),
+                 "bc_net": (0xB2, "i16"), "bc_upkeep": (0xB4, "u32"), "command_points": (0x3A, "i16"),
+                 "command_used": (0x3C, "i16")}
+
+
+def player_values(g: Game, p: int) -> dict:
+    t = g.players
+    return {k: getattr(t, kind)(p, o) for k, (o, kind) in PLAYER_FIELDS.items()}
+
+
+def compare(saved: Game, g: Game) -> list[str]:
+    """Every byte of the colony and player tables that the model computes differently from the save."""
+    out = []
+    for name, a, b in (("colony", saved.colonies, g.colonies), ("player", saved.players, g.players)):
+        for i in range(a.count):
+            ra, rb = a.record(i), b.record(i)
+            if ra != rb:
+                offs = [o for o in range(a.size) if ra[o] != rb[o]]
+                out.append(f"{name} {i}: " + ", ".join(f"+{o:#x} save {ra[o]} model {rb[o]}" for o in offs[:10]))
+    return out
+
+
 def main(argv=None) -> int:
-    ap = argparse.ArgumentParser(description="Recompute the colony economy of a 1.31 save and compare with it.")
-    ap.add_argument("save", type=Path)
+    ap = argparse.ArgumentParser(description="Recompute the colony pass of a 1.31 save and compare it byte for byte "
+                                             "with the save's colony and player tables.")
+    ap.add_argument("save", type=Path, nargs="+")
     ap.add_argument("--json", action="store_true")
+    ap.add_argument("-q", "--quiet", action="store_true", help="one summary line per save")
+    ap.add_argument("--officers-from-save", action="store_true",
+                    help="take each empire's officer upkeep (+0xC2, not modelled) from the save")
     a = ap.parse_args(argv)
-    data = a.save.read_bytes()
-    saved = Game.from_save(data)
-    g = Game.from_save(data)
-    out, bad = [], 0
-    for c in live_colonies(g):
-        colony_pass(g, c)
-        mine, theirs = colony_values(g, c), colony_values(saved, c)
-        diff = {k: (theirs[k], mine[k]) for k in mine if mine[k] != theirs[k]}
-        bad += bool(diff)
-        out.append({"colony": c, "owner": g.owner(c), "fields": mine, "diff": diff})
+    bad_saves = 0
+    report = []
+    for path in a.save:
+        data = path.read_bytes()
+        saved, g = Game.from_save(data), Game.from_save(data)
+        leaders = [lid for lid in range(LEADER_SLOTS) if 0 <= g.leaders.i8(lid, 0x3A) < g.num_players]
+        if a.officers_from_save:
+            g.officer_total = {p: saved.players.u16(p, 0xC2) for p in range(g.num_players)}
+        all_colony_calculations(g)
+        diffs = compare(saved, g)
+        bad_saves += bool(diffs)
+        colonies = {c: colony_values(g, c) for c in live_colonies(g)}
+        players = {p: player_values(g, p) for p in range(g.num_players)}
+        report.append({"save": str(path), "diffs": diffs, "colonies": colonies, "players": players,
+                       "employed_leaders": leaders, "notes": g.notes})
+        if a.json:
+            continue
+        if not a.quiet:
+            for c, v in colonies.items():
+                print(f"colony {c:3d}: " + " ".join(f"{k}={x}" for k, x in v.items()))
+            for p_, v in players.items():
+                print(f"player {p_}: " + " ".join(f"{k}={x}" for k, x in v.items()))
+            for line in diffs:
+                print("DIFF", line)
+        print(f"{path.name}: {len(colonies)} colonies, {g.num_players} players, "
+              f"{'EQUAL to the save' if not diffs else f'{len(diffs)} records differ'}"
+              + (f" ({len(leaders)} employed leaders: officer upkeep "
+                 f"{'from the save' if a.officers_from_save else 'taken as 0'})" if leaders else ""))
     if a.json:
-        print(json.dumps({"colonies": out, "mismatches": bad}, indent=1))
-    else:
-        for r in out:
-            print(f"colony {r['colony']:3d} owner {r['owner']}: " +
-                  (" ".join(f"{k}={v}" for k, v in r["fields"].items() if k in ("food", "industry", "research", "bc"))) +
-                  (f"  DIFF {r['diff']}" if r["diff"] else ""))
-        print(f"{len(out)} colonies, {bad} differ from the save")
-    return 1 if bad else 0
+        print(json.dumps(report, indent=1))
+    return 1 if bad_saves else 0
 
 
 if __name__ == "__main__":
