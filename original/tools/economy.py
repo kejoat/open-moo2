@@ -639,6 +639,220 @@ def live_colonies(g: Game):
             yield c
 
 
+# --- empire step: food shipping between colonies --------------------------------------------------------------------
+def blockaded(g: Game, c: int) -> bool:
+    return bool((g.stars.u8(g.star_of(c), 0x2A) >> g.owner(c)) & 1)
+
+
+def food_shipping(g: Game, player: int) -> None:
+    """Surplus food of unblockaded colonies goes to unblockaded colonies short of food, one unit per freighter
+    capacity point, in four rounds (owner race first, then other races, flagged pops, whole upkeep). Writes colony
+    +0xF3 (food received; minus the surplus for exporters) and player +0xB0 food_net, +0x3E shipped, +0x38 capacity
+    left (or the shortfall)."""
+    col, pl = g.colonies, g.players
+    cap = s16(pl.u16(player, 0x36) - pl.i16(player, 0x40) * 5)
+    needy: list[int] = []
+    need = surplus = 0
+    for c in range(g.num_colonies):
+        if col.i8(c, 0) != player or col.u8(c, 6) != 0 or production_blackout(g, c):
+            continue
+        d = col.u16(c, 0xE7) - col.u8(c, 0xEF)
+        if s16(d) < 0:
+            col.w16(c, 0xF3, 0)
+            if not blockaded(g, c):
+                needy.append(c)
+                need -= d
+        else:
+            col.w16(c, 0xF3, -d)
+            if not blockaded(g, c):
+                surplus += d
+    pl.w16(player, 0xB0, surplus - need)
+    if s16(surplus) >= s16(need) and cap >= s16(need):
+        for c in needy:
+            col.w16(c, 0xF3, col.u8(c, 0xEF) - col.u16(c, 0xE7))
+        pl.w16(player, 0x3E, need)
+        pl.w16(player, 0x38, cap - need)
+        return
+    cap0, surplus0 = cap, surplus
+    tests = (lambda c, f: 2 * f < col.u8(c, 0xFC),
+             lambda c, f: 2 * f < col.u8(c, 0xFC) + col.u8(c, 0xFD),
+             lambda c, f: 2 * f < col.u8(c, 0xFC) + col.u8(c, 0xFD) + col.u8(c, 0xFE),
+             lambda c, f: f < col.u8(c, 0xEF))
+    n = len(needy)
+    for short_of in tests:
+        i = misses = 0
+        while s16(cap) > 0 and misses < n:
+            c = needy[i]
+            if s16(surplus) > 0 and short_of(c, col.i16(c, 0xF3) + col.i16(c, 0xE7)):
+                misses = 0
+                surplus -= 1
+                cap -= 1
+                col.w16(c, 0xF3, col.i16(c, 0xF3) + 1)
+            else:
+                misses += 1
+            i = (i + 1) % n
+    shipped = s16(surplus0 - surplus)
+    pl.w16(player, 0x3E, shipped)
+    if s16(cap) == 0:
+        pl.w16(player, 0x38, -(min(s16(need), s16(surplus0)) - shipped))
+    else:
+        pl.w16(player, 0x38, cap0 - shipped)
+
+
+# --- per colony after shipping: population growth (thousands per turn) and specialty ------------------------------
+SIZE_POP_BASE = (5, 10, 15, 20, 25)                    # max population base by planet size
+CLIMATE_POP_PERCENT = (25, 25, 25, 25, 25, 25, 40, 60, 80, 100)
+EVENT_PLAGUE, EVENT_BOOM = 16, 17                      # event records whose target is a colony index
+APP_POP_PLUS5, APP_GROWTH_50, APP_GROWTH_25 = 0x57, 0x115, 0xBF
+P_GROWTH_PICK, P_SUBTERRANEAN = 0x8A0, 0x8AC
+
+
+def isqrt(x: int) -> int:
+    """The original's integer square root (binary search; unsigned input, result capped at 0xFFFF)."""
+    x &= 0xFFFFFFFF
+    if x >= 0xFFFE0001:
+        return 0xFFFF
+    lo, hi = (0, 0x100) if x <= 0xFFFF else (0x100, 0xFFFF)
+    while lo + 1 < hi:
+        mid = (lo + hi) // 2
+        if mid * mid <= x:
+            lo = mid
+        else:
+            hi = mid
+    return lo
+
+
+def race_max_pop(g: Game, size: int, ptype: int, race: int) -> int:
+    """Max population of `race` by planet size and type (tolerant races +25 % climate, aquatic races see tundra and
+    swamp as terran, ocean and terran as gaia, subterranean races + (size + 1) x 2)."""
+    tolerant = (race < 8 and g.players.u8(race, P_TOLERANT) != 0) or race == 8
+    if race < 8 and g.players.u8(race, P_AQUATIC):
+        ptype = {4: 8, 6: 8, 5: 9, 8: 9}.get(ptype, ptype)
+    pct = min(CLIMATE_POP_PERCENT[ptype] + 25 * tolerant, 100)
+    v = tdiv(pct * SIZE_POP_BASE[size] + 50, 100)
+    if race < 8 and g.players.u8(race, P_SUBTERRANEAN):
+        v += s16((size + 1) * 2)
+    return v
+
+
+def colony_race_max_pop(g: Game, c: int, race: int) -> int:
+    v = race_max_pop(g, g.planets.u8(g.planet_of(c), 5), g.colonies.u8(c, 0xE2), race)
+    if g.app_known(g.owner(c), APP_POP_PLUS5):
+        v += 5
+    if g.has_building(c, 15):
+        v += 2
+    return s16(v)
+
+
+def colony_event(g: Game, rec: int, c: int) -> bool:
+    return g.event_active(rec) and g.event_target(rec) == c
+
+
+def population_growth(g: Game, c: int) -> None:
+    """Growth per race in thousands (+0xC8 + 2 x race; race 8 at +0xD8, race 9 at +0xDA): starvation losses of
+    pops that got no food or industry, then logistic growth sqrt(2000 x room x pops / max) x percent / 100."""
+    col = g.colonies
+    pop = col.u8(c, 0x0A)
+    if pop == 0:
+        for o in range(0xC8, 0xDC):
+            col.w8(c, o, 0)
+        for o in range(0xB4, 0xC8):
+            col.w8(c, o, 0)
+        return
+    if production_blackout(g, c):
+        for o in range(0xC8, 0xDC):
+            col.w8(c, o, 0)
+        return
+    boom, plague = colony_event(g, EVENT_BOOM, c), colony_event(g, EVENT_PLAGUE, c)
+    food2 = (col.i16(c, 0xE7) + col.i16(c, 0xF3)) * 2
+    ind2 = col.i16(c, 0xE9) * 2
+    f_own, f_other, f_flag, f_special = (col.u8(c, o) for o in (0xFC, 0xFD, 0xFE, 0xFF))
+    i_own, i_special, i_other, i_flag = (col.u8(c, o) for o in (0x100, 0x101, 0x102, 0x103))
+    # feed the groups in order; what is left over is unfed
+    left = [f_own, f_other, f_flag, f_special]
+    for k in range(4):
+        take = min(max(food2, 0), left[k])
+        left[k] -= take
+        food2 -= take
+    f_own, f_other, f_flag, f_special = left
+    take = min(max(ind2, 0), i_own)
+    i_own -= take
+    ind2 -= take
+    while ind2 > 1 and i_special > 1:
+        ind2 -= 2
+        i_special -= 2
+    take = min(max(ind2, 0), i_other)
+    i_other -= take
+    ind2 -= take
+    take = min(max(ind2, 0), i_flag)
+    i_flag -= take
+    for o in range(0xC8, 0xDC):
+        col.w8(c, o, 0)
+    owner = g.owner(c)
+    unfed_own = i_own + f_own
+    col.w16(c, 0xC8 + 2 * owner, -25 * unfed_own if unfed_own > 0 else 0)
+    col.w16(c, 0xD8, -500 * i_special if i_special > 0 else 0)
+    unfed_other = f_flag + f_other + i_flag + i_other
+    if unfed_other > 0:
+        div = col.u8(c, 0xFE) + col.u8(c, 0xFD) + col.u8(c, 0x103) + col.u8(c, 0x102)
+        for r in range(g.num_players):
+            if r != owner:
+                share = tdiv((col.u8(c, 0x104 + r) + col.u8(c, 0x10C + r)) * -25 * unfed_other, div)
+                col.w16(c, 0xC8 + 2 * r, col.i16(c, 0xC8 + 2 * r) + share)
+    col.w16(c, 0xDA, -25 * f_special if f_special > 0 else 0)
+    count = [0] * 16
+    flagged = [0] * 16
+    for p in g.pops(c):
+        count[p & 0xF] += 1
+        if (p >> 8) & 4:
+            flagged[p & 0xF] += 1
+    for r in range(g.num_players - 1, -1, -1):
+        if count[r] == 0:
+            continue
+        limit = colony_race_max_pop(g, c, r)
+        grow = 0
+        if limit > pop:
+            pct = g.players.i8(r, P_GROWTH_PICK) + 100
+            if g.app_known(owner, APP_GROWTH_50):
+                pct += 50
+            elif g.app_known(owner, APP_GROWTH_25):
+                pct += 25
+            lid = colony_officer(g, c)
+            if lid != -1:
+                sk = g.leaders.u8(lid, 0x2B)
+                if sk & 8:
+                    pct += (officer_level(g, lid) + 1) * 15
+                elif sk & 4:
+                    pct += (officer_level(g, lid) + 1) * 10
+            extra = tdiv(count[r] * 100, pop) if g.has_building(c, 10) else 0
+            if boom:
+                pct += 100
+            if plague:
+                pct -= 200
+            if col.i16(c, 0x115) == -3:            # housing in the first queue slot
+                pct += tdiv((col.i16(c, 0xE9) - col.u8(c, 0xF0)) * 40, pop)
+            if r != owner and flagged[r] > 0:
+                if pct > 0 and col.u8(c, 0x12F) == 0:
+                    pct = tdiv((count[r] - flagged[r]) * pct, count[r])
+            elif g.is_ai(owner):
+                pct += g.difficulty
+            root = isqrt(tdiv((limit - pop) * count[r] * 2000, limit))
+            grow = extra + tdiv(root * pct, 100)
+        col.w16(c, 0xC8 + 2 * r, col.i16(c, 0xC8 + 2 * r) + grow)
+
+
+def specialty(g: Game, c: int) -> None:
+    """+0x0B: index of the largest of food, industry, research if it is more than half of their sum, else 0xFF."""
+    col = g.colonies
+    best_i, best, total = 0, 0, 0
+    for i in range(3):
+        v = col.i16(c, 0xE7 + 2 * i)
+        total += v
+        if s16(best) < v:
+            best_i, best = i, v
+    col.w8(c, 0x0B, best_i if tdiv(s16(total), 2) < s16(best) else 0xFF)
+
+
 # --- command line ---------------------------------------------------------------------------------------------------
 COLONY_FIELDS = {"food": (0xE7, "i16"), "industry": (0xE9, "i16"), "research": (0xEB, "i16"),
                  "bc": (0xED, "i16"), "pollution": (0x08, "i16"), "morale": (0x07, "i8"),
