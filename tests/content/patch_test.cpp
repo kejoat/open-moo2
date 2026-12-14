@@ -240,6 +240,7 @@ TEST_CASE("import: the German 1.31 texts from the German patch", "[content][patc
         fs::remove(root / "cd" / "HGSTRNGS.LBX");
         fs::remove(root / "cd" / "GER_HELP.LBX");
         opt.text_sources = {root / "de.zip"};
+        opt.allow_unknown = true;
         const c::ImportResult r = c::import_data(opt, table);
         CHECK(r.german_texts.empty());
         CHECK_FALSE(fs::exists(root / "data" / "HGSTRNGS.LBX"));
