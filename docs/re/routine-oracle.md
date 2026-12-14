@@ -18,10 +18,16 @@ our ports. Usage and API: [`original/tools/oracle/README.md`](../../original/too
 | `rng_rnd` 0x1247A0 | `moo2rng.py` (20,162 (state, n) pairs: 8 edge states x all edge n incl. 0, 1, every power of two and 0xFFFFFFFF, plus 20,000 seeded random) and the C++ vectors `tests/sim/rng_vectors.hpp` (119 sequences, 1,428 draws) | all results and all new states equal |
 | research routines 0xE1E96..0xE4535 (field cost, chance, turns left, may-get, chain advance, reveal, gain, complete, per-turn check) | `research.py`, `check_research.py` | 6 seeds x 5000 random player records (random field/app states, Creative/Uncreative, options, negative and huge RP, special and repeatable fields): whole 0xEA9 record and RNG state equal (2026-12-15); the recalculation routines are replaced by RET in the emulator only |
 | colony pass 0xe2b31 and its steps (per-colony step 0xe1d59, food shipping 0xdf8f0, growth 0xe1839, specialty 0xe1e1f, officer upkeep 0x94a9d as model input) | `economy.py` via `check_economy.py`: saves loaded like the original's load routine (`save_state.py`) plus random variations of every input (#68) | stage colony 15,003 cases, growth 9,003, whole pass 8,005: every byte of the colony and player tables equal (2026-12-14) |
+| 50 combat routines (`check_combat.py`, #71) | `combat.py`: beam fire, ship damage chain, shields, speed, attack/defence, initiative, missiles, turn effects, retreat, auto-resolve volleys; 16 checks x 10,000 random states | 0 mismatches in results and every written byte (2026-12-14); table in [`combat.md`](combat.md) |
 
 **Finding:** the original divides `0xFFFFFFFF` by `n` before it tests `n`, so `rnd(0)` raises a divide error (#DE) and
 never returns 1; the "n = 0 returns 1" rule in `moo2rng.py` and `rng.hpp` is our own safe choice, not the original's
 behaviour (no known caller passes 0). The state is untouched by the fault.
+
+**Isolating a routine (#71):** `Oracle.alloc(size)` maps zeroed heap blocks for tables reached through pointers
+(the combat ship array, stacks, players, leaders); `Oracle.replace(addr, fn, ret_pop)` runs a Python stand-in instead of
+a callee (emulator memory only, the EXE is untouched), so geometry, planet damage, tech lookups and animations do not
+need their own setup. The same stand-in is plugged into the model, so the check still compares the routine itself.
 
 ## Adding a check
 

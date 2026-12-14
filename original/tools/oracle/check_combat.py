@@ -147,7 +147,8 @@ def best_armour(owner: int) -> int:
 def random_battle(rng: random.Random, rules: C.Rules, *, nebula: int | None = None, w: World | None = None) -> C.Battle:
     b = C.Battle(N_SHIPS, rules, Moo2Rng(rng.getrandbits(32)), n_missiles=N_MISSILES, n_players=N_PLAYERS,
                  n_leaders=N_LEADERS)
-    b.officer_level, b.best_drive, b.best_computer, b.best_armour = officer_level, best_drive, best_computer, best_armour
+    b.officer_level, b.best_drive = officer_level, best_drive
+    b.best_computer, b.best_armour = best_computer, best_armour
     if w is not None:
         b.armour_bonus = w.armour_bonus
     b.leader_buf[:] = rng.randbytes(len(b.leader_buf))
@@ -506,7 +507,7 @@ def check_missile_hit(w: World, n: int, rng: random.Random):
 
 
 def check_missile_volley(w: World, n: int, rng: random.Random):
-    """0x3d2df for missiles and torpedoes aimed at a ship: field special, MIRV split, jamming (scanners, ECCM),
+    """0x3d2df for missiles and torpedoes aimed at a ship: field special, warhead split, jamming (scanners, evasion halving),
     displacement and cloak misses, damage per warhead with decay, and the real ship damage of every hit.
     The target's point defence (0x36c9c), target check, bearing and stack removal are stand-ins."""
     bad = []
@@ -533,7 +534,7 @@ def check_missile_volley(w: World, n: int, rng: random.Random):
             M.target_is_missile = rng.choice([0, 0, 0, 0, 1])
             M.count = rng.randrange(-1, 10)
             M.mods = rng.getrandbits(16) & rng.getrandbits(16)
-            M.travelled = rng.randrange(0, 400)
+            M.flight = rng.randrange(0, 400)
             M.state = rng.choice([1, 1, 1, 0])
             b.ships[M.target].missile_defence = rng.randrange(-20, 200)
             for k in range(8):
