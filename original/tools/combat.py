@@ -290,6 +290,7 @@ class Battle:
         self.bearing_xy = lambda t, x, y: 0              # 0x329a4
         self.kill_missile = lambda m: None               # 0x3bc80
         self.destroy_ship = lambda t, how: None          # 0x39e15: removal, explosion, retargeting
+        self.retarget_missiles_at = lambda i: None       # 0x3891e: stacks aimed at a leaving ship pick new targets
 
     def rnd(self, n: int) -> int:
         return self.rng.rnd(n)
@@ -1350,3 +1351,39 @@ class Battle:
                 n -= 1
                 if s16(n) <= 0:
                     return
+
+    # --- retreat ------------------------------------------------------------------------------------------------
+    def dissipator_present(self, side: int) -> int:
+        """0x42a61: 1 if a present ship of another side carries special 37, which keeps this side from
+        retreating."""
+        r = 0
+        for j in range(self.count):
+            s = self.ships[j]
+            if self.has_special(j, SP_NO_RETREAT) and s.departed == 0 and s.removed == 0 and \
+                    s.owner != (side & 0xFFFF):
+                r = 1
+        return r
+
+    def end_held_effects(self, i: int) -> None:
+        """0x4588c: ship `i` leaves: ships it held in stasis are released, its vortex victims are freed and its
+        slowing beams let go."""
+        for j in range(self.count):
+            o = self.ships[j]
+            if o.stasis_by == (i & 0xFFFF):
+                self.release_stasis(j)
+            if o.black_hole_by == (i & 0xFFFF):
+                o.bhg_turns = 0
+                o.black_hole_by = 0xFF
+            if o.tractor_target == (i & 0xFFFF):
+                o.tractor_target = 0xFF
+
+    def retreat_ship(self, i: int) -> None:
+        """0x45964 (state part, animation off): a ship that ordered a retreat (flag 1, set in the previous turn)
+        leaves at the start of its turn unless it is already dead: removed = 5, retreat flag 2, missiles aimed
+        at it look for new targets, and the effects it held end."""
+        if self.is_dead(i) == 0:
+            s = self.ships[i]
+            s.removed = 5
+            s.retreating = 2
+            self.retarget_missiles_at(i)
+            self.end_held_effects(i)
