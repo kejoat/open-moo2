@@ -129,6 +129,9 @@ void add_detection(Fields& f, const std::string& prefix, const c::Detection& d, 
     f.emplace_back(prefix + "languages", join(d.languages));
     f.emplace_back(prefix + "language_hint", d.language_hint);
     f.emplace_back(prefix + "community_patch", d.community_patch);
+    f.emplace_back(prefix + "community_patch_build", d.community_patch_build);
+    f.emplace_back(prefix + "community_patch_folder", d.community_patch_folder ? "yes" : "no");
+    f.emplace_back(prefix + "community_patch_overlay_lbx", std::to_string(d.community_patch_lbx));
     f.emplace_back(prefix + "files", std::to_string(d.files.size()));
     f.emplace_back(prefix + "known_files", std::to_string(known));
     f.emplace_back(prefix + "bytes", std::to_string(d.total_bytes));

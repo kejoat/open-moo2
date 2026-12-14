@@ -48,6 +48,44 @@ constexpr std::array<std::string_view, 2> kGerman131Profiles{"digital-1.31-de", 
 
 constexpr double kCloseFraction = 0.9;
 
+// Known builds of the community patch's executable (name ORION150.EXE).
+constexpr std::array<std::pair<std::string_view, std::string_view>, 1> kPatchExes{{
+    {"0b645983826f82e542b430522d31011deb400636f34b0dd2349f02b610cddcfb", "1.51"},
+}};
+
+// Looks for the patch add-on next to the data; fills the community_patch* fields of `d`.
+void detect_community_patch(Detection& d, const std::filesystem::path& exe) {
+    d.community_patch = "1.50";
+    d.community_patch_build = "unknown";
+    const std::string digest = hash_file(exe);
+    for (const auto& [sha, build] : kPatchExes) {
+        if (sha == digest) {
+            d.community_patch_build = std::string(build);
+        }
+    }
+    std::error_code ec;
+    for (const auto& entry : std::filesystem::directory_iterator(d.data_root, ec)) {
+        std::error_code e2;
+        if (!entry.is_directory(e2) || to_upper_ascii(to_utf8(entry.path().filename())) != "150") {
+            continue;
+        }
+        for (const auto& sub : std::filesystem::directory_iterator(entry.path(), e2)) {
+            std::error_code e3;
+            const std::string n = to_upper_ascii(to_utf8(sub.path().filename()));
+            if (n == "ENABLE.CFG" && sub.is_regular_file(e3)) {
+                d.community_patch_folder = true;
+            } else if (n == "LBX" && sub.is_directory(e3)) {
+                for (const auto& f : std::filesystem::recursive_directory_iterator(sub.path(), e3)) {
+                    std::error_code e4;
+                    if (f.is_regular_file(e4) && to_upper_ascii(to_utf8(f.path().filename())).ends_with(".LBX")) {
+                        ++d.community_patch_lbx;
+                    }
+                }
+            }
+        }
+    }
+}
+
 }  // namespace
 
 const EditionTable& builtin_edition_table() {
@@ -198,6 +236,7 @@ Detection detect(const std::filesystem::path& data_root, const EditionTable& tab
                           std::format("cannot read folder '{}': {}", to_utf8(data_root), ec.message()));
     }
     std::map<std::string, SourceFile> by_name;
+    std::optional<std::filesystem::path> patch_exe;
     for (const auto& entry : it) {
         std::error_code e2;
         if (!entry.is_regular_file(e2)) {
@@ -205,7 +244,7 @@ Detection detect(const std::filesystem::path& data_root, const EditionTable& tab
         }
         const std::string name = to_upper_ascii(to_utf8(entry.path().filename()));
         if (name == "ORION150.EXE") {
-            d.community_patch = "1.50";
+            patch_exe = entry.path();
         }
         if (!name.ends_with(".LBX")) {
             continue;
@@ -224,6 +263,10 @@ Detection detect(const std::filesystem::path& data_root, const EditionTable& tab
     }
     if (by_name.empty()) {
         throw ImportError("no-game-data", std::format("no *.LBX files in '{}'", to_utf8(data_root)));
+    }
+
+    if (patch_exe) {
+        detect_community_patch(d, *patch_exe);
     }
 
     // name -> indices of the table rows, and the union of the profile masks per name.

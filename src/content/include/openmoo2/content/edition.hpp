@@ -92,6 +92,13 @@ struct Detection {
     std::string language_hint{};
     std::vector<std::string> languages{};  // text sets present, e.g. {"en", "de"}
     std::string community_patch{};         // "1.50" if ORION150.EXE sits next to the data, else ""
+    // Community patch evidence (hashes only): the build of ORION150.EXE ("1.51" when its SHA-256 is the known one,
+    // "unknown" for any other file, "" without the patch), and how many files the add-on folder `150` holds that
+    // matter to the importer. The patch is a pure add-on: the original LBX files stay valid, `150/lbx` is an overlay.
+    std::string community_patch_build{};
+    bool community_patch_folder = false;  // `150/ENABLE.CFG` exists
+    std::size_t community_patch_lbx = 0;  // *.LBX files below `150/lbx` (24 in the add-on's own `150/lbx`; the other 23
+                                          // are under `150/mods`, not counted)
     std::uint64_t total_bytes = 0;
     // Data older than 1.31 (issue #39): files that differ from the official 1.31 data (cd-1.31) and files an English
     // 1.31 game has that this source lacks. Only filled when the edition is a pre-1.31 one.

@@ -85,6 +85,12 @@ overlay; (c) the EXE for rule values is not read (own rule tables), so nothing f
 and the 128-file patch manifest as evidence; (e) saves: 1.50.25 changed the save format (see `community-patches.md`);
 a 1.50 save reader needs its own variant.
 
+**Update 2026-12-15 (issue #76):** `openmoo2-tool import detect` now hashes `ORION150.EXE` and reports
+`community_patch_build` (`1.51` for the SHA-256 in section 3, `unknown` for any other file), `community_patch_folder`
+(`150/ENABLE.CFG` present) and `community_patch_overlay_lbx` (24 `*.LBX` in `150/lbx` of the 1.51 add-on). The edition stays
+`installed-1.31-en` (the LBX data are the 1.31 ones; the patch is a pure add-on and its overlay is not imported). The 3
+differing files (370 match) are the same on a plain 1.31 English install, so they do not come from the patch.
+
 ## 7. Follow-up RE scope (proposal)
 
 1. EXE diff classification 1.40b23 -> 1.50 (1,841 + 78 ranges): Ghidra project for `ORION150.EXE` as for 1.40b23, group
@@ -306,13 +312,26 @@ still named `f*`/`b*`.
 - A 1.50 save (`SAVE1.GAM`, new game, turn 1) is **223,107 B**; 1.31 saves are 208,000 B. The first 208,000 B follow
   the 1.31 layout (the u16 counts at 0x25B, 0x162E7, 0x17AD1, 0x1AA0C and 0x21F56 and the star table read as in
   `formats/save.md`).
-- **Appended block** (15,107 B here) at offset 208,000: u32 0x12e, u32 0, then records `u32 id` + a typed payload
-  (strings as u32 length + bytes; ids 1 and 2 hold the version "1.51"; small records 3..8 follow; record reading:
-  hypothesis). It stores the
-  configuration the game was started with (mod name, description, format strings, the LBX mapping): hypothesis, the
-  game uses it to keep the rules of a loaded game and to offer `loaded_config_prompt`.
+- **Appended block** (15,107 B here) at offset 208,000 (verified: parsed to the last byte, 2026-12-15). Layout: `u32 0x12e`,
+  `u32 0`, one chunk `u32 length (1) + 1 byte (0)`, then records `u32 id, u32 length, payload`:
+
+  | Id | Length | Payload |
+  |---|---|---|
+  | 1, 2 | 4 | version text "1.51" (two copies) |
+  | 3, 4, 5 | 1 | one byte each, 0 here (flags, meaning unknown) |
+  | 6 | 9 | nine small values (4,4,3,2,2,0,0,0,0 here) |
+  | 7 | 0 | empty |
+  | 8 | 16 | zeros here |
+  | 9 | 14,977 | **snapshot of the active rule data**: first the start-up rule values (many equal the configuration's rule tables and ranges of the EXE's data object, found by byte search), then the strings of the started configuration (mod name, description, format strings, the LBX name mapping with `\150\lbx\...` paths) |
+  | 10 | 1 | one byte, 1 here |
+
+  Hypothesis: the game stores the rules it was started with so that a loaded game keeps them and can offer the
+  loaded-configuration prompt; the string part shows the 1.50 file mapping of text and picture archives.
 - Loading: in 1.50 the load list shows a 1.31 save with "no description" and a garbage date, and LOAD on it did
-  nothing; the 1.50 save loaded with the same clicks (observed once, 2026-12-15). Not tested: 1.31 loading a 1.50 save.
+  nothing; the 1.50 save loaded with the same clicks (observed once, 2026-12-15). **1.31 loads a 1.50 save** (verified
+  2026-12-15, headless, copy of the new-game turn-1 save in the overlay of an unpatched 1.31 English install: listed with
+  its stardate, loaded and showed the home-star-name prompt and the normal main screen; the appended block is ignored).
+  Only turn 1 was tried; a later save with 1.50-only rules would still run on 1.31 rules (hypothesis).
 - Save names stay `SAVEn.GAM` (shared with 1.31 in the same folder); settings go to `150.SET` (553 B, as `MOX.SET`).
 - Mod enabling: `150/ENABLE.CFG` lists `enable <mod id>;` lines (default `150`), included by `ORION2.CFG`; mods are
   found under `scan_mods = \150\mods` by their `mod_id`; `USER` is enabled last.
@@ -348,8 +367,39 @@ Only the entries this RE found evidence for (static = code/data read, live = see
 
 ### 8.14 Open points
 
-- The 127 rewrites, 69 branch changes and 77 removals are not mapped one by one to catalogue entries.
-- The extension's hook stubs (about 470 targets) are not named; the configuration keyword behind each of the 64
-  rewritten operands is known for two only.
-- The appended save block: record ids beyond 8 and their payload types; whether 1.31 can load a 1.50 save.
+- The 273 rewrites, branch changes and removals are mapped to catalogue areas ([`patch-150-edit-map.md`](patch-150-edit-map.md)),
+  not decoded one by one (old versus new behaviour).
+- The extension's hook stubs (about 470 targets) are not named; the configuration keyword is known for about 45 of the
+  rewritten operands (section 8.15), unresolved for the rest.
+- The appended save block: meaning of records 3 to 8 and 10 (flags and small values); whether a later 1.50 save with
+  changed rules loads correctly on 1.31.
 - The 1.50 network message layout (larger player-record part) and the ship-record field change (+0x31 -> +0x1f).
+
+### 8.15 Configuration keyword behind the rewritten operands (static, hypothesis; issue #76)
+
+Method: the extension keeps a table of 64-byte records, one per configuration keyword (name pointer at +0, the storage
+of the parsed value at +20, size in bytes at +32 and more). At start the extension code copies values from that storage
+into game code operands (a patch routine takes the operand's code address and the value). The relocation records of the
+extension list every code address the extension uses, so for each rewritten operand the nearest preceding storage read
+names the keyword (or the record whose storage block contains the read value, for structured keywords). The patch's
+keyword names are its own identifiers (not game text). Resolved by this method: 45 of the 62 operand groups; two were
+already verified by value (screen fade speed 10 -> 25, cloak animation speeds).
+
+| Keyword (record) | Operands | Old -> new (hypothesis for the meaning) |
+|---|---|---|
+| `screen_fade_speed` | 1 | 10 -> 25 (verified) |
+| `anim_speed_cloak` | 2 | 2 -> 4 and 1 -> 2 (verified) |
+| `board_range` | 8 operand groups in boarding checks (about 14 bytes) | range 4 -> 12 and a mode 1 -> 3; the order of the operands matches the boarding-range switch of the catalogue (D26) |
+| `ship_communication_range` | 2 | 5 -> 6 and 2 -> 3 |
+| `spy_roll_success_threshold` | 1 | 60 -> 80 (matches the catalogue's spy threshold, D28) |
+| `first_pop_to_production` | 2 | two `jne` turned into `jmp` in colony creation (branch switches) |
+| `ground_defense` (record fields) | 5 | fighter garrison strength 10/4/6 -> 5/2/3 and nearby ground-defence constants |
+| `race_pick` (fields) | 5 | pick-cost constants 1/2/20/40/25 -> 2/4/25/50/20 (pick valuation, D4) |
+| Antaran ship design builders (frigate, destroyer, cruiser, battleship, titan; offensive/defensive records) | 16 | colour/value bytes 0x0f/0x01 -> 0x10 and weapon-slot setup; the five tiers and the avenger monster design each have a record |
+| `lander_ship_cost` | 1 | 0 -> 100 |
+| `missile_ammo_x2`, `fixed_research_cost`, `missile_base_ammo_basis`, `growth_rate_bonus`, `council_frequency`, `menlo_research_points`, `freighters_cash_bonus`, `skill_cost_commando` | 6 | several keywords share one operand's candidate list: the exact pairing is not resolved; the old/new values (5 -> 2, 1 -> 0, 9999 -> 1,000,000, 5 -> 0, 150 -> 0) point to missile ammo (D22), the research-cost fix (D13), a council frequency, the freighter cash bonus (D16) |
+
+Unresolved (about 17 operand groups, all hook-like pairs such as a call target replaced by a stub address and four
+fixed constants): the extension writes them from code paths that do not read a keyword storage directly (for example
+through helper tables); next step is to trace the helper that the extension's start routine calls for them.
+The full per-operand list with VAs is local only (`local/tmp/patch150-re2/opmap2.json`).
