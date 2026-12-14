@@ -25,6 +25,11 @@ inline constexpr std::size_t kNebulaCountOffset = 0x31C03;  // u8
 inline constexpr std::size_t kViewScaleOffset = 0x32892;    // u16, then s16 x, s16 y of the last map view
 inline constexpr std::size_t kGalaxyBlockEnd = 0x32898;     // a save must reach this offset
 
+// Fields inside the records that the galaxy map's star names use (docs/re/galaxy-map.md, verified 2026-12-15).
+inline constexpr std::size_t kStarExploredOffset = 0x33;  // star: bit n = empire n explored it
+inline constexpr std::size_t kPlayerKnownOffset = 0x584;  // player: byte n non-zero = knows empire n
+inline constexpr std::size_t kPlayerColourOffset = 0x26;  // player: colour number 0..7 (race block +0x11)
+
 struct NebulaRecord {
     std::uint16_t x = 0;
     std::uint16_t y = 0;

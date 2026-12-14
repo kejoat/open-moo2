@@ -2,6 +2,7 @@
 #include "openmoo2/ui/galaxy_map.hpp"
 
 #include <catch2/catch_test_macros.hpp>
+#include <string>
 
 #include "galaxy_fixture.hpp"
 #include "openmoo2/content/data_files.hpp"
@@ -120,4 +121,83 @@ TEST_CASE("galaxy map screen: Escape closes it, other input keeps it", "[ui][gal
     CHECK(screen.handle(esc).kind == ui::Transition::Kind::pop);
     ui::Surface s;
     screen.draw(s);  // without art: nothing to draw, no crash
+}
+
+namespace {
+
+sim::StarSight named_star(std::uint16_t x, std::uint16_t y, std::uint8_t size, std::string name, sim::NameTone tone,
+                          std::uint8_t colour = 0) {
+    sim::StarSight s;
+    s.x = x;
+    s.y = y;
+    s.size = size;
+    s.spectral = sim::StarClass::red;
+    s.name = std::move(name);
+    s.name_tone = tone;
+    s.owner_colour = colour;
+    return s;
+}
+
+}  // namespace
+
+TEST_CASE("galaxy map: star names under the stars, colours by owner, outline, hidden stay hidden", "[ui][galaxy]") {
+    content::DataFiles files(test::make_galaxy_data("openmoo2-galaxy-names"));
+    ui::Assets assets(files);
+    sim::GalaxyView view;
+    view.width = 759;
+    view.height = 600;
+    // Scale 15, step 1: star size 2 -> sprite width 23 (index 3); the name's top = y + 11 - 2, centred on x + 1.
+    view.stars.push_back(named_star(300, 300, 2, "A", sim::NameTone::plain));      // screen (221, 221)
+    view.stars.push_back(named_star(450, 300, 2, "AB", sim::NameTone::owner, 3));  // screen (321, 221)
+    view.stars.push_back(named_star(150, 150, 2, "A", sim::NameTone::hidden));
+    auto art = ui::load_galaxy_map_art(assets, view);
+    REQUIRE(art);
+    ui::Surface s;
+    ui::draw_galaxy_map(s, **art, view, ui::MapViewport::whole_galaxy(15, 1));
+    const auto& px = s.pixels();
+    // "A": width 3 + spacing 1 = 4, left = 221 + 1 - 2 = 220, top = 221 + 11 - 2 = 230. Plain colours: slot 0 -> 1,
+    // slot 1 -> 12; outline colour 2 (style 4 = all eight neighbours).
+    CHECK(px.at({220, 230}) == 1);
+    CHECK(px.at({222, 230}) == 12);
+    CHECK(px.at({222, 231}) == 1);
+    CHECK(px.at({219, 229}) == 1);  // outline of a colour-slot-0 pixel: colour 1 (the others get 2)
+    CHECK(px.at({223, 229}) == 2);  // outline of the slot-1 pixel at (222, 230)
+    // "AB": width (3 + 1) + (2 + 1) = 7, left = 321 + 1 - 3 = 319; owner colour 3 -> slots 12 and 22, B uses slot 2 =
+    // 22
+    CHECK(px.at({319, 230}) == 12);
+    CHECK(px.at({321, 230}) == 22);
+    CHECK(px.at({323, 230}) == 22);
+    // the hidden star has no name: nothing at its place but the star sprite
+    CHECK(px.at({100 + 1, 160 + 5}) == 0);
+}
+
+TEST_CASE("galaxy map: in the whole view a name sticks to the window border, zoomed it is cut by the clip",
+          "[ui][galaxy]") {
+    content::DataFiles files(test::make_galaxy_data("openmoo2-galaxy-names-edge"));
+    ui::Assets assets(files);
+    sim::GalaxyView view;
+    view.width = 759;
+    view.height = 600;
+    view.stars.push_back(named_star(0, 300, 2, "AB", sim::NameTone::plain));    // screen x 21: left 21 + 1 - 3 = 19
+    view.stars.push_back(named_star(759, 150, 2, "AB", sim::NameTone::plain));  // screen x 527: right of the window
+    auto art = ui::load_galaxy_map_art(assets, view);
+    REQUIRE(art);
+    {
+        ui::Surface s;
+        ui::draw_galaxy_map(s, **art, view, ui::MapViewport::whole_galaxy(15, 1));
+        const auto& px = s.pixels();
+        CHECK(px.at({22, 230}) == 1);   // left = 22 instead of 19: the first glyph pixel sits on the window border
+        CHECK(px.at({520, 130}) == 1);  // right = 527: the 7 pixels wide name starts at 520
+    }
+    {
+        // not the whole-galaxy scale: no sticking; the name starts at x 19 and the clip cuts everything left of 22
+        ui::Surface s;
+        ui::MapViewport zoomed = ui::MapViewport::whole_galaxy(15, 1);
+        zoomed.whole_scale = 30;
+        ui::draw_galaxy_map(s, **art, view, zoomed);
+        const auto& px = s.pixels();
+        CHECK(px.at({19, 230}) == 0);
+        CHECK(px.at({21, 230}) == 0);
+        CHECK(px.at({23, 230}) == 12);  // glyph B (slot 2) at 19 + 4
+    }
 }

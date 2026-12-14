@@ -1,0 +1,69 @@
+#pragma once
+// Texts drawn with the original's fonts (docs/re/formats/lbx-fonts.md, docs/re/galaxy-map.md "Star names"). A FontSet
+// is the six fonts of a font archive with every glyph decoded once; draw_text puts a string on the canvas the way the
+// original's string printer does: advance = glyph width + horizontal spacing, glyph pixels carry colour slots 0..7 that
+// the caller maps to palette indices, an outline style first draws the text shifted in the outline colour, and the
+// clip rectangle cuts per pixel (hypothesis for glyphs; verified for whole names inside the galaxy-map window).
+#include <array>
+#include <cstddef>
+#include <cstdint>
+#include <optional>
+#include <span>
+#include <string_view>
+#include <vector>
+
+#include "openmoo2/core/expected.hpp"
+#include "openmoo2/formats/font.hpp"
+#include "openmoo2/formats/gfx_error.hpp"
+#include "openmoo2/render/framebuffer.hpp"
+#include "openmoo2/render/geometry.hpp"
+#include "openmoo2/render/sprite.hpp"
+
+namespace openmoo2::render {
+
+struct GlyphPixel {
+    std::int16_t x = 0;
+    std::int16_t y = 0;
+    std::uint8_t slot = 0;  // colour slot 0..7
+};
+
+struct FontFace {
+    std::int32_t height = 0;
+    std::int32_t hspace = 0;  // pixels added after every glyph
+    std::int32_t vspace = 0;  // added to the height for a line feed
+    std::array<std::uint8_t, 256> advance{};
+    std::array<std::vector<GlyphPixel>, 256> glyphs{};
+};
+
+struct FontSet {
+    std::array<FontFace, formats::kFontCount> faces{};
+};
+
+// Code 255 is never drawn by the original (its font selection copies only codes 0..254).
+[[nodiscard]] Expected<FontSet, formats::GfxError> make_font_set(const formats::FontFile& file,
+                                                                 std::string_view name = "<font>");
+
+struct TextStyle {
+    std::size_t font = 0;                                           // 0..5
+    std::array<std::uint8_t, formats::kFontColourSlots> colours{};  // palette index per colour slot
+    unsigned outline_style = 0;                                     // 0..5 (formats::style_passes)
+    std::uint8_t outline_colour = 0;
+    std::optional<std::uint8_t> outline_slot0{};  // outline colour of pixels of colour slot 0, if different
+    std::optional<std::int32_t> hspace{};         // replaces the font's horizontal spacing
+};
+
+// The string ends at a NUL or code 21; codes below 32 are skipped (not drawn, no advance), as the original's width
+// function counts only codes of 32 and above.
+// Width = sum of (glyph width + horizontal spacing), the original's text width.
+[[nodiscard]] std::int32_t text_width(const FontSet& fonts, const TextStyle& style,
+                                      std::span<const std::uint8_t> text) noexcept;
+[[nodiscard]] std::int32_t text_width(const FontSet& fonts, const TextStyle& style, std::string_view text) noexcept;
+
+// Draws with the top-left corner of the first glyph cell at `at`: outline passes first, then the text. `clip` null =
+// only the canvas bounds limit it.
+void draw_text(Framebuffer8& fb, const FontSet& fonts, const TextStyle& style, Point at,
+               std::span<const std::uint8_t> text, const ClipRect* clip) noexcept;
+void draw_text(Framebuffer8& fb, const FontSet& fonts, const TextStyle& style, Point at, std::string_view text,
+               const ClipRect* clip) noexcept;
+
+}  // namespace openmoo2::render

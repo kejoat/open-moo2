@@ -2,11 +2,13 @@
 // owner's PC only; docs/re/galaxy-map.md "Verification"). Runs when MOO2_LBX_DIR names the data folder and
 // OPENMOO2_GALAXY_CASES a local text file with one case per line:
 //
-//   <save.GAM> <capture.png> [view=scale,x,y] [parallax=x0,y0,x1,y1,x2,y2] [ignore=x,y,w,h]...
+//   <save.GAM> <capture.png> [view=scale,x,y] [parallax=x0,y0,x1,y1,x2,y2] [ignore=x,y,w,h]... [textonly=1]
 //
 // view/parallax: the map state the capture shows (default: what the original shows after loading the save). ignore:
 // rectangles with things the remake does not draw yet that depend on the save (star names, fleets, the mouse pointer).
-// Every other pixel of the 640x480 screen must be equal, except the panel readouts and buttons listed below.
+// textonly=1: only the pixels the star names change (ours drawn with and without names) are compared, for captures
+// with things not drawn yet all over the map (wormhole lines of explored stars). Otherwise every other pixel of the
+// 640x480 screen must be equal, except the panel readouts and buttons listed below.
 #include <catch2/catch_test_macros.hpp>
 #include <fstream>
 #include <iterator>
@@ -82,6 +84,7 @@ TEST_CASE("galaxy map: the static layers equal DOSBox captures of the original (
         ui::Parallax parallax{};
         std::vector<render::Rect> ignore = kNotDrawnYet;
         std::string word;
+        bool text_only = false;
         while (words >> word) {
             const auto eq = word.find('=');
             REQUIRE(eq != std::string::npos);
@@ -95,6 +98,8 @@ TEST_CASE("galaxy map: the static layers equal DOSBox captures of the original (
                 for (std::size_t k = 0; k < 3; ++k) {
                     parallax[k] = {v[2 * k], v[2 * k + 1]};
                 }
+            } else if (key == "textonly" && v.size() == 1) {
+                text_only = v[0] != 0;
             } else if (key == "ignore" && v.size() == 4) {
                 ignore.push_back({v[0], v[1], v[2], v[3]});
             } else {
@@ -106,6 +111,14 @@ TEST_CASE("galaxy map: the static layers equal DOSBox captures of the original (
         REQUIRE(art);
         ui::Surface surface;
         ui::draw_galaxy_map(surface, **art, view, viewport, parallax);
+        ui::Surface unnamed;
+        if (text_only) {
+            sim::GalaxyView hidden = view;
+            for (sim::StarSight& star : hidden.stars) {
+                star.name_tone = sim::NameTone::hidden;
+            }
+            ui::draw_galaxy_map(unnamed, **art, hidden, viewport, parallax);
+        }
         std::ifstream cap(content::from_utf8(capture_path), std::ios::binary);
         const std::vector<std::uint8_t> bytes{std::istreambuf_iterator<char>(cap), {}};
         auto png = formats::decode_png(bytes);
@@ -113,6 +126,19 @@ TEST_CASE("galaxy map: the static layers equal DOSBox captures of the original (
         REQUIRE(png->width == 640);
         REQUIRE(png->height == 480);
         const formats::Palette pal = surface.rgb_palette();
+        if (const std::string dump = content::environment_variable("OPENMOO2_GALAXY_DUMP"); !dump.empty()) {
+            // Debug aid: our screen as PNG next to the comparison (dump folder + the capture's folder name).
+            std::vector<std::uint8_t> rgb;
+            for (const std::uint8_t index : surface.pixels().pixels()) {
+                rgb.insert(rgb.end(), {pal.colors[index].r, pal.colors[index].g, pal.colors[index].b});
+            }
+            const auto file = content::from_utf8(capture_path).parent_path().filename().string() + ".png";
+            std::ofstream out(content::from_utf8(dump) / file, std::ios::binary);
+            const auto png_bytes = formats::encode_png_rgb(640, 480, rgb);
+            out.write(
+                reinterpret_cast<const char*>(png_bytes.data()),  // NOLINT(cppcoreguidelines-pro-type-reinterpret-cast)
+                static_cast<std::streamsize>(png_bytes.size()));
+        }
         int equal = 0;
         int ignored = 0;
         int differ = 0;
@@ -123,7 +149,8 @@ TEST_CASE("galaxy map: the static layers equal DOSBox captures of the original (
                 const std::size_t at = (static_cast<std::size_t>(y) * 640 + static_cast<std::size_t>(x)) * 3;
                 if (png->rgb[at] == c.r && png->rgb[at + 1] == c.g && png->rgb[at + 2] == c.b) {
                     ++equal;
-                } else if (inside(ignore, {x, y})) {
+                } else if (inside(ignore, {x, y}) ||
+                           (text_only && unnamed.pixels().at({x, y}) == surface.pixels().at({x, y}))) {
                     ++ignored;
                 } else {
                     if (differ == 0) {

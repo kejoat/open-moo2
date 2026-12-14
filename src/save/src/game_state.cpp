@@ -1,5 +1,6 @@
 #include "openmoo2/save/game_state.hpp"
 
+#include <algorithm>
 #include <format>
 
 #include "openmoo2/core/log.hpp"
@@ -134,8 +135,35 @@ Expected<sim::GameState, SaveError> to_game_state(const SaveFile& save, std::str
                                     std::format("star {} ('{}'): spectral class {}", i, s.name,
                                                 outside(s.color, 0, sim::kStarClasses - 1)))};
         }
-        g.galaxy.stars.push_back(
-            {.name = s.name, .x = s.x, .y = s.y, .size = s.size, .spectral = static_cast<sim::StarClass>(s.color)});
+        std::uint8_t colony_owners = 0;
+        for (const std::uint16_t planet : s.orbit) {
+            if (planet >= save.planets.size() || save.planets[planet].colony >= save.colonies.size()) {
+                continue;
+            }
+            const Colony& colony = save.colonies[save.planets[planet].colony];
+            if (colony.used() && colony.owner < sim::kMaxPlayers) {
+                colony_owners = static_cast<std::uint8_t>(colony_owners | (1U << colony.owner));
+            }
+        }
+        g.galaxy.stars.push_back({.name = s.name,
+                                  .x = s.x,
+                                  .y = s.y,
+                                  .size = s.size,
+                                  .spectral = static_cast<sim::StarClass>(s.color),
+                                  .owner = s.unk20,
+                                  .explored_by = s.raw[kStarExploredOffset],
+                                  .colony_owners = colony_owners});
+    }
+    const std::size_t empires = std::min<std::size_t>(save.players.size(), sim::kMaxPlayers);
+    for (std::size_t i = 0; i < empires; ++i) {
+        const auto& raw = save.players[i].raw;
+        std::uint8_t known = 0;
+        for (std::size_t n = 0; n < sim::kMaxPlayers; ++n) {
+            if (raw[kPlayerKnownOffset + n] != 0) {
+                known = static_cast<std::uint8_t>(known | (1U << n));
+            }
+        }
+        g.empires.push_back({.colour = raw[kPlayerColourOffset], .known = known});
     }
     for (std::size_t i = 0; i < block->nebula_count; ++i) {
         const NebulaRecord& n = block->nebulae[i];
