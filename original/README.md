@@ -381,7 +381,12 @@ galaxy-size, difficulty, race or leader modifier. A breakthrough opens the next 
 chosen application only (Creative races and the six start fields: all). One gain routine serves trade, theft, capture,
 gifts, leaders and events; Uncreative races reveal one hidden application per gain. The option "Tactical Combat off"
 (default, data byte at 0x191CB4) hides applications without the combat flag. Model: `tools/research.py`, oracle check
-`tools/oracle/check_research.py`. Open: the AI's tech value weights (candidate set and roulette pick documented).
+`tools/oracle/check_research.py`. **AI choice and the human list (#80, verified 2026-12-15):** the AI's tech value
+routine with its personality factors is ported (`check_research_ai.py`: 6 seeds x 5,000 cases, choice, RNG state and
+whole records equal; about 6 % of random cases make the original hang because no candidate has weight, the model
+raises there). Quirks kept: the tier weight (not the tier) is compared with the rival tiers, and every AI scales by
+player 0's research total. The human choice screen shows eight columns, each the first researchable field of its
+chain that is not the current target, with up to 4 selectable applications (checked headless on edited saves).
 
 ## Colony screen (#75, [`docs/re/colony-screen.md`](../docs/re/colony-screen.md))
 
