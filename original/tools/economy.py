@@ -126,9 +126,14 @@ class Game:
     leaders: Table
     players: Table
     events: Table
+    ships: Table
     num_colonies: int
     num_players: int
+    num_ships: int
     difficulty: int
+    # officer upkeep in BC of (player, leader id): leader rules (hire cost) are outside this model; the oracle
+    # check passes the original's values, the command line assumes 0 and says so
+    officer_upkeep: dict = field(default_factory=dict)
     notes: list = field(default_factory=list)
 
     @classmethod
@@ -139,10 +144,13 @@ class Game:
         def tab(off, size, count):
             return Table(bytearray(data[off:off + size * count]), size, count)
 
+        def u16(off):
+            return struct.unpack_from("<H", data, off)[0]
+
         g = cls(tab(COLONY_OFF, COLONY_SIZE, COLONY_SLOTS), tab(PLANET_OFF, PLANET_SIZE, PLANET_SLOTS),
                 tab(STAR_OFF, STAR_SIZE, STAR_SLOTS), tab(LEADER_OFF, LEADER_SIZE, LEADER_SLOTS),
                 tab(PLAYER_OFF, PLAYER_SIZE, PLAYER_SLOTS), tab(EVENT_OFF, EVENT_SIZE, EVENT_SLOTS),
-                struct.unpack_from("<H", data, COUNT_COLONIES)[0], struct.unpack_from("<H", data, COUNT_PLAYERS)[0],
+                tab(SHIP_OFF, SHIP_SIZE, SHIP_SLOTS), u16(COUNT_COLONIES), u16(COUNT_PLAYERS), u16(COUNT_SHIPS),
                 data[DIFFICULTY_OFF])
         g.apply_load_fixups()
         return g
@@ -839,6 +847,178 @@ def population_growth(g: Game, c: int) -> None:
             root = isqrt(tdiv((limit - pop) * count[r] * 2000, limit))
             grow = extra + tdiv(root * pct, 100)
         col.w16(c, 0xC8 + 2 * r, col.i16(c, 0xC8 + 2 * r) + grow)
+
+
+def leader_at_blackout(g: Game, lid: int) -> bool:
+    """A leader on a mission (+0x39 == 1, +0x37 == 0, +0x23 == 1) at the star of the active event 25."""
+    ld = g.leaders
+    return (ld.u8(lid, 0x39) == 1 and ld.u8(lid, 0x37) == 0 and ld.u8(lid, 0x23) == 1
+            and g.event_active(EVENT_BLACKOUT) and ld.i16(lid, 0x35) == g.event_target(EVENT_BLACKOUT))
+
+
+def tribute(g: Game, to: int, frm: int) -> int:
+    """BC that player `frm` pays to player `to`: (frm's gross BC - its own tribute income) x setting / 20, >= 0."""
+    pl = g.players
+    v = tdiv((pl.i16(frm, 0xAE) - pl.u32(frm, 0xE78)) * pl.i16(frm, 0x63F + 2 * to), 20)
+    return max(v, 0)
+
+
+def research_stopped(g: Game, c: int) -> bool:
+    """Colony research does not count: event 16 (state 2 or 6) at the colony or event 24 (2 or 6) at its star."""
+    if g.events.u8(EVENT_PLAGUE, 1) in (2, 6) and g.event_target(EVENT_PLAGUE) == c:
+        return True
+    return g.events.u8(24, 1) in (2, 6) and g.event_target(24) == g.star_of(c)
+
+
+def player_upkeep(g: Game, player: int) -> None:
+    """BC upkeep of an empire: +0xB8 buildings, +0xBA freighters, +0xBC ships over the command points, +0xBE
+    spies, +0xC0 tribute paid, +0xC2 officers; +0xB4 (u32) the sum; +0x3A command points, +0x3C used."""
+    pl, col, ld = g.players, g.colonies, g.leaders
+    pl.w16(player, 0x3A, 0)
+    pl.w16(player, 0x3C, 0)
+    for o in range(0xB8, 0xC4):
+        pl.w8(player, o, 0)
+    best = 0
+    for lid in range(LEADER_SLOTS - 1, -1, -1):
+        if ld.i8(lid, 0x3A) != player or ld.u8(lid, 0x39) >= 3 or leader_at_blackout(g, lid):
+            continue
+        pl.w16(player, 0xC2, pl.u16(player, 0xC2) + g.officer_upkeep.get((player, lid), 0))
+        sk = ld.u8(lid, 0x27)
+        v = 0
+        if sk & 8:
+            v = (officer_level(g, lid) + 1) * 3
+        elif sk & 4:
+            v = officer_level(g, lid) * 2 + 2
+        best = max(best, v)
+    n40 = n8 = n41 = per_colony = 0
+    for c in range(g.num_colonies - 1, -1, -1):
+        if col.i8(c, 0) != player or col.u8(c, 6) != 0:
+            continue
+        pl.w16(player, 0xB8, pl.u16(player, 0xB8) + col.u8(c, 0xF2))
+        if pl.u8(player, P_FAMOUS):
+            per_colony += 2
+        if g.has_building(c, 40):
+            n40 += 1
+        elif g.has_building(c, 8):
+            n8 += 1
+        elif g.has_building(c, 41):
+            n41 += 1
+    tech = 3 if pl.u8(player, 0x172) == 3 else (2 if pl.u8(player, 0x1C7) == 3 else (1 if pl.u8(player, 0x1CB) == 3
+                                                                                        else 0))
+    cp = s16(per_colony + n41 * 3 + n40 + 5 + n8 * 2 + tech * (n8 + n40 + n41) + best)
+    if pl.u8(player, P_GOVERNMENT) == 3:
+        cp = s16(cp + tdiv(cp, 2))
+    pl.w16(player, 0x3A, cp)
+    left = pl.i16(player, 0x38)
+    pl.w16(player, 0xBA, tdiv(pl.i16(player, 0x36) - (left if left > 0 else 0), 2))
+    sh = g.ships
+    for s in range(g.num_ships):
+        if sh.i8(s, 0x63) == player and sh.i8(s, 0x64) <= 2 and sh.u8(s, 0x80) == 0:
+            pl.w16(player, 0x3C, pl.u16(player, 0x3C) + sh.u8(s, 0x10) + 1)
+    used = pl.i16(player, 0x3C)
+    if used == 0 or used <= cp:
+        pl.w16(player, 0xBC, 0)
+    else:
+        rate = 10 if pl.u8(player, P_KIND) == 100 else 12 - g.difficulty
+        pl.w16(player, 0xBC, rate * (used - cp))
+    for r in range(g.num_players):
+        pl.w16(player, 0xBE, pl.u16(player, 0xBE) + (pl.u8(player, 0xE57 + r) & 0x3F))
+    pl.w16(player, 0xC0, 0)
+    for r in range(g.num_players - 1, -1, -1):
+        if pl.i16(player, 0x63F + 2 * r) != 0:
+            pl.w16(player, 0xC0, pl.u16(player, 0xC0) + tribute(g, r, player))
+    total = sum(pl.i16(player, 0xB8 + 2 * k) for k in range(6))
+    struct.pack_into("<I", pl.data, pl.off(player, 0xB4), total & 0xFFFFFFFF)
+
+
+def player_stats(g: Game, player: int) -> None:
+    """Empire sums: +0xA6 population, +0xA8 food, +0xAA industry, +0xAC research (max 0x7FFF), +0xAE gross BC,
+    +0xB0 food balance of unblockaded colonies, +0xE78 tribute received, +0xB2 net BC after player_upkeep."""
+    pl, col, ld, sh = g.players, g.colonies, g.leaders, g.ships
+    pop = food = food_free = upkeep_free = industry = research = bc = 0
+    for c in range(g.num_colonies - 1, -1, -1):
+        if col.i8(c, 0) != player or col.u8(c, 6) != 0:
+            continue
+        pop += col.u8(c, 0x0A)
+        food += col.i16(c, 0xE7)
+        if not blockaded(g, c):
+            food_free += col.i16(c, 0xE7)
+            upkeep_free += col.u8(c, 0xEF)
+        industry += col.i16(c, 0xE9)
+        if not research_stopped(g, c):
+            research += col.i16(c, 0xEB)
+        bc += col.i16(c, 0xED)
+    for s in range(g.num_ships - 1, -1, -1):
+        if sh.i8(s, 0x63) == player and (sh.u8(s, 0x17 + 3) >> 4) & 1 and sh.i8(s, 0x64) < 4:
+            research += 1 << (sh.u8(s, 0x10) & 0x1F)
+    for lid in range(LEADER_SLOTS - 1, -1, -1):
+        if ld.i8(lid, 0x3A) != player or ld.u8(lid, 0x39) not in (0, 1) or leader_at_blackout(g, lid):
+            continue
+        sk = ld.u8(lid, 0x27)
+        if sk & 2:
+            bc += 15
+        elif sk & 1:
+            bc += 10
+        if sk & 0x20:
+            research += tdiv((officer_level(g, lid) + 1) * 75, 10)
+        elif sk & 0x10:
+            research += (officer_level(g, lid) + 1) * 5
+    received = 0
+    struct.pack_into("<I", pl.data, pl.off(player, 0xE78), 0)
+    for r in range(g.num_players - 1, -1, -1):
+        if pl.u8(player, 0x62F + r):
+            bc += pl.i16(player, 0x5A4 + 2 * r)
+        if pl.u8(player, 0x637 + r):
+            v = pl.i16(player, 0x5C6 + 2 * r)
+            if v >= 0:
+                research += v
+            else:
+                bc += v
+        if pl.i16(r, 0x63F + 2 * player) != 0:
+            received += tribute(g, player, r)
+            struct.pack_into("<I", pl.data, pl.off(player, 0xE78), received & 0xFFFFFFFF)
+    pl.w16(player, 0xA6, pop)
+    pl.w16(player, 0xA8, food)
+    bc += received
+    pl.w16(player, 0xAA, industry)
+    pl.w16(player, 0xAC, min(research, 0x7FFF))
+    net = s16(food_free - upkeep_free)
+    pl.w16(player, 0xB0, net)
+    if net > 0:
+        bc += net if pl.u8(player, P_TRADE_PICK) else tdiv(net, 2)
+    bc = min(bc, 0x7FFF)
+    pl.w16(player, 0xAE, bc)
+    player_upkeep(g, player)
+    pl.w16(player, 0xB2, bc - pl.u16(player, 0xB4))
+
+
+def all_colony_calculations(g: Game) -> None:
+    """The original's whole colony pass (run at every turn end, after loading and after changes on the screens)."""
+    for c in live_colonies(g):
+        colony_pass(g, c)
+    for p in range(g.num_players):
+        food_shipping(g, p)
+    for c in live_colonies(g):
+        population_growth(g, c)
+        specialty(g, c)
+    for p in range(g.num_players):
+        player_stats(g, p)
+    pl, col, sh = g.players, g.colonies, g.ships
+    for p in range(g.num_players):
+        pl.w16(p, 0x5E8, sum(1 for i in range(1, 0x54) if pl.u8(p, 0xC3 + i) == 3))
+        pl.w16(p, 0x5EA, 0)
+        pl.w16(p, 0x60C, 0)
+    for c in range(g.num_colonies - 1, -1, -1):
+        if col.i8(c, 0) >= 0 and col.u8(c, 0x0A) > 4:
+            o = col.i8(c, 0)
+            pl.w16(o, 0x60C, pl.u16(o, 0x60C) + 1)
+    for s in range(g.num_ships - 1, -1, -1):
+        o = sh.i8(s, 0x63)
+        if o < 8 and sh.i8(s, 0x64) < 5 and sh.u8(s, 0x11) == 0:
+            if o < 0:   # the original would write before the player table; never seen
+                g.notes.append(f"ship {s}: owner {o} counted for a player before the table")
+                continue
+            pl.w16(o, 0x5EA, pl.u16(o, 0x5EA) + (1 << (sh.u8(s, 0x10) & 0x1F)))
 
 
 def specialty(g: Game, c: int) -> None:
