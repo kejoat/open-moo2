@@ -87,11 +87,11 @@ abundant, rich, ultra rich.
 | `climate_pop_percent` | code 0xdd4eb (VA) | 25, 25, 25, 25, 25, 25, 40, 60, 80, 100 | max population **percent** by planet type (toxic..ocean 25, swamp 40, arid 60, terran 80, gaia 100) |
 | `mineral_output` | code 0xdd4b5 | 1, 2, 3, 5, 8 | **industry per worker** by mineral class (read at 0xd2810; the planet record byte +0xa is the class) |
 | `climate_food` | data 0x581c | 0, 0, 0, 1, 1, 2, 2, 1, 2, 3 | **food per farmer** by planet type (toxic/radiated/barren 0, desert/tundra/arid 1, ocean/swamp/terran 2, gaia 3) |
-| `subterranean_pop` | code 0xdd4e1 | 2, 4, 6, 8, 10 | by size; hypothesis: the extra max population of the Subterranean pick (equals the community number; the user routine was not traced) |
+| `pollution_tolerance` | code 0xdd4e1 | 2, 4, 6, 8, 10 | by size: the industry a colony may produce before pollution (doubled by one technology); **verified 2026-12-14** with the routine oracle ([`economy.md`](economy.md), #68). Formerly guessed as the subterranean max population bonus: that bonus is computed in code as (size + 1) x 2 (same numbers), not read from this table |
 | code 0xdd4ba (not a catalogued block, 10 x s8) | code | 50, 25, 0, 25, 0, 0, 0, 0, 0, 0 | by planet type; the first value is the **maintenance penalty percent** shown for a toxic planet (+50%), the rest is hypothesis |
 | `planet_size_arrays` (+0..+14) | data 0x57f7 | [1,3,7,9,10], [2,4,5,7,10], [2,4,6,9,12] | three more u8 x5 arrays by planet size read by the generator and map code; meaning open (not the bombard planet sizes of the community) |
 | `galaxy_gen_weights` | data 0x5832 | 64, 5, 3, 2, 3, 2, 9, 4, 3, 0, 5, 0 | 12 weights of the galaxy generator, equal to the community list; the neighbouring byte blocks at 0x5680..0x57fa (mostly 0..5 ramps and three 40-byte rows at 0x577f/0x57a7/0x57cf) are the generator's other tables, not decoded |
-| `setting_table` | code 0xdd4d7 | -10, 0, 10, 20, 40 | first five of 15 s8 values indexed by the **difficulty byte** (data 0x191cb0: Tutor..Impossible): a flat production bonus added once per job group of every AI colony (section 2.1g); the other ten values (5, 8, 10, 15, 20, 2, 4, 6, 8, 10) have no traced user; 1.1 had -5 as the first value |
+| `setting_table` | code 0xdd4d7 | -10, 0, 10, 20, 40 | first five of 15 s8 values indexed by the **difficulty byte** (data 0x191cb0: Tutor..Impossible): a production bonus added **per pop** of every AI colony, in 1/20 units (section 2.1g); the next ten values are two other tables: 5, 8, 10, 15, 20 = flat industry of one building by mineral class (0xdd4dc), 2, 4, 6, 8, 10 = `pollution_tolerance` (0xdd4e1); then 0, 0, 1, 2, 3 = AI tax rate bonus by difficulty (0xdd4e6). Verified 2026-12-14 ([`economy.md`](economy.md)); 1.1 had -5 as the first value |
 
 Verified in the running 1.31 (2026-12-13, headless, own start of a game with the Human premade race, Tutor, medium
 galaxy): the home system's planet info windows show **Medium Terran, max population 12** (15 x 80%), **Medium Ocean:
@@ -239,10 +239,13 @@ rolls use the ranges 512, 29 and 1000 (below). `turn` = stardate - 35000 (the st
 
 - The **difficulty byte** (data 0x191cb0: 0 Tutor, 1 Easy, 2 Average, 3 Hard, 4 Impossible) feeds the event chance and
   pirate strength (above), the AI production bonus and the AI personality rolls.
-- `setting_table` (code 0xdd4d7, s8: -10, 0, 10, 20, 40; 1.1: -5 first): added **once per job group** of **every colony of an
-  AI player** (test: player byte +0x28 != 100, 100 marks the human) in the colony production routine (0xde280) before the
-  per-job sum is divided by 20 (industry, research) or 40 (food). It is therefore a small flat production bonus per colony
-  and job group (about -0.5 .. +2), not a percentage of the output. Static reading.
+- `setting_table` (code 0xdd4d7, s8: -10, 0, 10, 20, 40; 1.1: -5 first): added **for every pop** working a job in a
+  colony of an AI player (test: player byte +0x28 != 100, 100 marks the human) in the colony production routine (0xde280),
+  inside the per-pop sum (base x 20) before the total is divided by 20 (industry, research) or 40 (food). So an AI pop
+  gets -0.5 .. +2 industry or research (-0.25 .. +1 food) on top of its base, depending on difficulty. **Corrected and
+  verified 2026-12-14** with the routine oracle (#68, [`economy.md`](economy.md)); the earlier "once per job group" was a
+  misreading. AI empires also get +0, 0, 1, 2, 3 on the tax rate (0xdd4e6), +difficulty growth percent, a cheaper
+  overflow rate for ships over the command points (12 - difficulty BC instead of 10) and a production byte +0xFB.
 - **AI player bytes** (player record: +0x24 eliminated flag, +0x25 race index 0..12 alphabetical, Human 5, Bulrathi 1;
   +0x27 the personality (below); +0x28 the AI objective 0..5, 100 = human; read live for 5 players): the AI initialisation (0x589d6, the personality / objective / theme routine) sets
   the personality from the race row and rolls three more things per player from weights: an objective (6 weights, base 1, 2, 1, 2, 2, 1, stored at +0x28),

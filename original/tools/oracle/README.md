@@ -33,6 +33,14 @@ The EXE defaults to `original/install/1.31-en/ORION2.EXE` of this checkout or a 
   instructions raises `OracleError` with the address. The code is fully mapped, so routines may call others; calls
   to hardware, DOS or the video are not emulated: pick pure computation routines.
 - `check_rnd.py`: the template for a routine check (below).
+- `save_state.py`: `SaveState(o, save)` puts a 1.31 save into the emulated memory the way the original's load
+  routine does (tables on a heap with gap pages, pointer and count globals, the globals after the ship table incl. the
+  event table, the settings bytes the load copies, the economy-relevant load fix-ups); `load(save)` reloads.
+- `check_economy.py`: the colony economy (#68) against `../economy.py`. Per save and per random variation it runs the
+  original (`--stage colony`: per-colony step; `growth`: + food shipping, growth, specialty; `all`: the whole colony
+  pass) and the model on the same input and compares every byte of the colony and player tables; officer upkeep is
+  taken from the original (not modelled). Example:
+      local\tools\oracle-venv\Scripts\python.exe -I original\tools\oracle\check_economy.py SAVE.GAM --cases 2000 --stage all
 
 ## Adding a routine check
 

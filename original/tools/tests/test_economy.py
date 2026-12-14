@@ -45,8 +45,8 @@ class Helpers(unittest.TestCase):
         self.assertEqual([E.tdiv(7, 2), E.tdiv(-7, 2), E.tdiv(7, -2), E.tdiv(-7, -2)], [3, -3, -3, 3])
 
     def test_isqrt(self):
-        self.assertEqual([E.isqrt(x) for x in (0, 1, 3, 4, 65535, 65536, 10 ** 8)], [0, 1, 1, 2, 255, 256, 10000])
-        self.assertEqual(E.isqrt(0xFFFFFFFF), 0xFFFF)
+        self.assertEqual([E.int_sqrt(x) for x in (0, 1, 3, 4, 65535, 65536, 10 ** 8)], [0, 1, 1, 2, 255, 256, 10000])
+        self.assertEqual(E.int_sqrt(0xFFFFFFFF), 0xFFFF)
 
     def test_leader_level_steps(self):
         self.assertEqual([E.leader_level(e, False) for e in (0, 59, 60, 150, 300, 500, 1000)], [0, 0, 1, 2, 3, 4, 4])
@@ -98,7 +98,7 @@ class Growth(unittest.TestCase):
     def test_growth_and_starvation(self):
         g = synthetic([WORKER] * 4, ptype=8, size=2)      # max pop 12, no farmers: 4 pops unfed
         E.all_colony_calculations(g)
-        # 8 half-food units short -> -25 x 8; growth isqrt((12 - 4) x 4 x 2000 / 12) = 73 at 100 %
+        # 8 half-food units short -> -25 x 8; growth int_sqrt((12 - 4) x 4 x 2000 / 12) = 73 at 100 %
         self.assertEqual(g.colonies.i16(0, 0xC8), -25 * 8 + 73)
 
     def test_housing_adds_growth(self):
