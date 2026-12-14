@@ -373,6 +373,30 @@ gifts, leaders and events; Uncreative races reveal one hidden application per ga
 (default, data byte at 0x191CB4) hides applications without the combat flag. Model: `tools/research.py`, oracle check
 `tools/oracle/check_research.py`. Open: the AI's tech value weights (candidate set and roulette pick documented).
 
+## Economy (#68, [`docs/re/economy.md`](../docs/re/economy.md))
+
+*Verified 2026-12-14:* `tools/economy.py` models the whole colony pass (per-colony food, industry, research, BC, upkeep,
+pollution, morale, replicators, tax, food shipping, starvation, growth per race, specialty, empire sums). Routine
+oracle: 32,011 cases byte-equal; 102 of 103 local saves reproduced byte for byte (the other one holds stale sums that
+the original's own pass also replaces); turn pairs: treasury and research gained equal the pass's net values. The
+oracle's `save_state.py` loads a save the way the original's load routine does. Corrections: the AI bonus is per pop;
+colony +0x08 is pollution, +0x0B the specialty; player +0xB4 a u32 upkeep sum; difficulty at save 0x102. Open (#78):
+applying growth and production during the turn (RNG), officer upkeep.
+
+## Combat (#71, [`docs/re/combat.md`](../docs/re/combat.md))
+
+*Oracle-verified 2026-12-14* (18 checks x 10,000 random states, results + every written byte + RNG state; not yet in a
+played battle): about 50 routines in `tools/combat.py`. Range band = (grid distance + 2) / 3 with grid distance = max +
+min/2; beam shot: roll 1..100 (> 95 -> 100) + attack - defence, hit at >= 40 - range change (cap 95), damage scales
+linearly between min and max above the threshold; damage order: energy store, quartering, shields (+3 hard), facing
+shield points, armour, internal systems by weight, structure. Shield strength and 30 % / 100 % recharge, attack /
+defence / missile defence with side bonuses (the base bonus counts for attack only), initiative without tie-break,
+missile volleys with jamming and anti-missile shots, the two-turn hold-and-destroy weapon, lasting damage, retreat,
+auto-resolve volleys (50 rounds max; a ship's first target is reused for all its volleys; ships destroyed in a round
+still fire in it). Classic quirks kept: a miss special is tested on a ship record with a stack index; one weapon flag
+adds structure damage twice; a unit with 0 hit points would hang the missile hit loop. Open: point defence, fighters,
+special weapons, planet damage, raids/capture, the auto-resolve loader.
+
 ## Random numbers
 
 Spec: [`docs/re/rng.md`](../docs/re/rng.md), own reimplementation `tools/moo2rng.py`. *Verified 2026-12-13 in the
