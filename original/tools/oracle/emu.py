@@ -4,6 +4,8 @@
     o.w32(0x1B1E34, 0x1234)                  # poke the data object
     r = o.call(0x1247A0, eax=100)            # args in EAX, EDX, EBX, ECX, then the stack
     r.eax, o.r32(0x1B1E34)
+    buf = o.alloc(20 * 0x139)                # zeroed heap block for tables the routine reaches through pointers
+    o.replace(0x2885A, lambda o, regs: 5)    # isolate: a callee returns 5 instead of running (memory only)
 
 Run with the oracle venv (local/tools/oracle-venv). Any interrupt, invalid instruction or access outside the
 mapped objects/stack raises OracleError; the routines under test must be pure computation.
@@ -14,7 +16,7 @@ import logging
 import struct
 from dataclasses import dataclass
 
-from unicorn import (UC_ARCH_X86, UC_HOOK_INTR, UC_HOOK_MEM_UNMAPPED, UC_MODE_32, Uc, UcError)
+from unicorn import (UC_ARCH_X86, UC_HOOK_CODE, UC_HOOK_INTR, UC_HOOK_MEM_UNMAPPED, UC_MODE_32, Uc, UcError)
 from unicorn import x86_const as X
 
 from .le import LEImage, load_exe
@@ -23,6 +25,7 @@ log = logging.getLogger("oracle")
 PAGE = 0x1000
 STACK_BASE, STACK_SIZE = 0x7F00000, 0x10000
 SENTINEL = 0x7FF0000                      # fake return address (never executed: the code hook stops first)
+HEAP_BASE, HEAP_END = 0x4000000, 0x7E00000  # alloc() blocks, far above the LE objects and below the stack
 REG_NAMES = ("eax", "ebx", "ecx", "edx", "esi", "edi", "ebp", "esp", "eip", "eflags")
 REGS = {n: getattr(X, f"UC_X86_REG_{n.upper()}") for n in REG_NAMES}
 ARG_REGS = ("eax", "edx", "ebx", "ecx")   # Watcom register convention order
@@ -55,6 +58,8 @@ class Oracle:
         self.uc.hook_add(UC_HOOK_INTR, self._on_intr)
         self.uc.hook_add(UC_HOOK_MEM_UNMAPPED, self._on_unmapped)
         self.entry = 0
+        self._heap = HEAP_BASE
+        self._replaced: dict[int, tuple] = {}
 
     @classmethod
     def from_exe(cls, path: str) -> "Oracle":
@@ -73,6 +78,46 @@ class Oracle:
         span = (size + PAGE - 1) // PAGE * PAGE
         self.uc.mem_map(base, span)
         self.uc.mem_write(base, bytes(data))
+
+    def alloc(self, size: int) -> int:
+        """Map a zeroed block of at least `size` bytes in the heap area and return its address. Blocks are
+        separated by an unmapped guard page, so a routine running past a block end raises OracleError."""
+        span = max(PAGE, (size + PAGE - 1) // PAGE * PAGE)
+        base = self._heap
+        if base + span > HEAP_END:
+            raise OracleError(f"heap area full: {size} bytes requested at {base:#x}")
+        self.uc.mem_map(base, span)
+        self._heap = base + span + PAGE
+        return base
+
+    def replace(self, addr: int, fn, ret_pop: int = 0) -> None:
+        """Replace the routine at `addr` by a Python function (emulator only; the EXE is never changed), to
+        isolate the routine under test from a callee. `fn(oracle, regs)` gets the registers at entry as a dict
+        (eax, edx, ebx, ecx, esp; stack argument k is `o.r32(regs['esp'] + 4 * k)`, k = 1, 2, ...), may read and
+        write memory and returns the new EAX (None keeps it). The replacement returns like the original: `ret`
+        plus `ret_pop` bytes of stack arguments (Watcom callee cleanup, e.g. 0x14 for five stack words)."""
+        if addr not in self._replaced:
+            self.uc.hook_add(UC_HOOK_CODE, self._on_code, None, addr, addr)  # one address: no per-insn cost
+        self._replaced[addr] = (fn, ret_pop)
+
+    def _on_code(self, uc, address, size, _):
+        hit = self._replaced.get(address)
+        if hit is None:
+            return
+        fn, ret_pop = hit
+        regs = {n: uc.reg_read(REGS[n]) for n in ("eax", "edx", "ebx", "ecx", "esp")}
+        try:
+            v = fn(self, regs)
+        except Exception as e:  # noqa: BLE001 - reported as an OracleError of the call
+            self._error = f"replacement of {address:#x} failed: {e!r}"
+            uc.emu_stop()
+            return
+        if v is not None:
+            uc.reg_write(X.UC_X86_REG_EAX, v & 0xFFFFFFFF)
+        esp = regs["esp"]
+        ret = self.r32(esp)
+        uc.reg_write(X.UC_X86_REG_ESP, esp + 4 + ret_pop)
+        uc.reg_write(X.UC_X86_REG_EIP, ret)
 
     # --- memory ------------------------------------------------------------------------------------------
     def read(self, addr: int, n: int) -> bytes:
@@ -101,6 +146,9 @@ class Oracle:
 
     def r8(self, addr: int) -> int:
         return self.read(addr, 1)[0]
+
+    def w8(self, addr: int, v: int) -> None:
+        self.write(addr, bytes([v & 0xFF]))
 
     # --- running -----------------------------------------------------------------------------------------
     def _on_intr(self, uc, intno, _):
