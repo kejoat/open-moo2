@@ -31,7 +31,10 @@ log = logging.getLogger("check_combat")
 P_SHIPS, P_MISSILES, P_PLAYERS, P_LEADERS = 0x18A864, 0x18AB14, 0x18FF98, 0x18B0DC
 G_COUNT, G_NEBULA, G_ORDNANCE, G_RNG = 0x1918C0, 0x1918CA, 0x191224, 0x1B1E34
 G_ATTACKER, G_DEFENDER, G_COLONY_SLOT = 0x1918AC, 0x19188E, 0x191878
-T_ARMOUR = 0x177638
+T_ARMOUR, T_HULLS = 0x177638, 0x17801E
+P_QSHIPS = 0x18A844
+F_Q_TARGET, F_Q_STRONGEST, F_Q_DAMAGE = 0x41E88, 0x41F20, 0x40C2A
+F_Q_BEAMS, F_Q_MISSILES, F_Q_SPECIALS, F_Q_BOMBS = 0x4221F, 0x41F80, 0x4215C, 0x420C0
 T_WEAPONS, T_SHIELDS, T_COMPUTERS = 0x177803, 0x1776A1, 0x177DEC
 T_RANGE_HIT, T_RANGE_DMG, T_CREW = 0x175855, 0x175867, 0x17516E
 N_SHIPS, N_MISSILES, N_PLAYERS, N_LEADERS = 12, 8, 8, 67
@@ -62,6 +65,8 @@ def rules_from(o: Oracle) -> C.Rules:
                                 dmax=C.s16(o.r16(b + 22)))
     r.shield_level = [C.s16(o.r16(T_SHIELDS + t * 59 + 32)) for t in range(6)]
     r.computer_attack = [o.r16(T_COMPUTERS + c * 22 + 20) for c in range(6)]
+    for name, off in (("hull_beams", 16), ("hull_missiles", 18), ("hull_specials", 20), ("hull_bombs", 22)):
+        setattr(r, name, [C.s16(o.r16(T_HULLS + c * 36 + off)) for c in range(9)])
     return r
 
 
@@ -74,6 +79,8 @@ class World:
         self.missiles = self.o.alloc(N_MISSILES * C.MISSILE_REC)
         self.players = self.o.alloc(N_PLAYERS * C.PLAYER_REC)
         self.leaders = self.o.alloc(N_LEADERS * C.LEADER_REC)
+        self.qships = self.o.alloc(N_SHIPS * C.QSHIP_REC)
+        self.o.w32(P_QSHIPS, self.qships)
         self.o.w32(P_SHIPS, self.ships)
         self.o.w32(P_MISSILES, self.missiles)
         self.o.w32(P_PLAYERS, self.players)
@@ -92,6 +99,7 @@ class World:
         o.write(self.missiles, b.missile_buf)
         o.write(self.players, b.player_buf)
         o.write(self.leaders, b.leader_buf)
+        o.write(self.qships, b.q_buf)
         o.w16(G_ATTACKER, b.attacker_player)
         o.w16(G_DEFENDER, b.defender_player)
         o.w16(G_COLONY_SLOT, b.colony_slot)
@@ -107,7 +115,8 @@ class World:
         for name, addr, buf, rec in (("ships", self.ships, b.buf, C.SHIP_REC),
                                      ("missiles", self.missiles, b.missile_buf, C.MISSILE_REC),
                                      ("players", self.players, b.player_buf, C.PLAYER_REC),
-                                     ("leaders", self.leaders, b.leader_buf, C.LEADER_REC)):
+                                     ("leaders", self.leaders, b.leader_buf, C.LEADER_REC),
+                                     ("auto-resolve", self.qships, b.q_buf, C.QSHIP_REC)):
             got = self.o.read(addr, len(buf))
             if got != bytes(buf):
                 k = next(i for i in range(len(buf)) if got[i] != buf[i])
@@ -152,6 +161,21 @@ def random_battle(rng: random.Random, rules: C.Rules, *, nebula: int | None = No
     b.ordnance = [rng.choice([100, 100, 120, 150, 175, 200]) for _ in range(16)]
     for i in range(N_SHIPS):
         random_ship(rng, b, i)
+    b.q_buf[:] = rng.randbytes(len(b.q_buf))
+    for q in b.q:
+        q.owner = rng.choice([0, 1, 2, 8, 9])
+        q.hull_class = rng.randrange(9)
+        q.state = rng.choice([0, 0, 0, 1, 2])
+        q.shield = rng.choice([0, 1, 2, 3, 4, 5, 7])
+        q.missile_weapon = rng.choice([0, rng.randrange(14, 21)])
+        q.beam_weapon = rng.choice([0, rng.randrange(1, 14)])
+        q.bomb_weapon = rng.choice([0, rng.randrange(21, 27)])
+        q.special_weapon = rng.choice([0, rng.randrange(32, 40)])
+        q.missile_defence, q.beam_defence = rng.randrange(-20, 150), rng.randrange(-20, 150)
+        q.beam_attack = rng.randrange(-20, 200)
+        q.beam_bonus, q.missile_bonus = rng.choice([0, 0, 25, 50, 100, -10]), rng.choice([0, 0, 25, 50, -10])
+        q.hit_points = rng.randrange(1, 400)
+        q.damage = rng.randrange(0, q.hit_points)
     for m in b.missiles:
         m.weapon = rng.choice([0, 14, 15, 16, 17, 18, 19, 20, 28, 29, 30, 31])
         m.ship = rng.randrange(N_SHIPS)
@@ -605,6 +629,40 @@ def check_missile_killer(w: World, n: int, rng: random.Random):
     return n, bad
 
 
+def check_auto_resolve(w: World, n: int, rng: random.Random):
+    """Auto-resolve (Tactical Combat off): 0x41e88 random target, 0x41f20 strongest target, 0x40c2a damage,
+    0x4221f beam, 0x41f80 missile, 0x4215c special and 0x420c0 bomb volleys."""
+    bad = []
+    for _ in range(n):
+        which = rng.randrange(7)
+        a = rng.randrange(N_SHIPS)
+        t = rng.randrange(N_SHIPS)
+        dmg = rng.randrange(-5, 300)
+
+        def prep(b):
+            for k in range(8):
+                b.player_buf[k * C.PLAYER_REC + 0x1B7] = rng.choice([0, 3])
+                b.player_buf[k * C.PLAYER_REC + 0x18B] = rng.choice([0, 3])
+                b.player_buf[k * C.PLAYER_REC + 0x1CC] = rng.choice([0, 3])
+
+        def model(b):
+            r = [lambda: b.q_target(a), lambda: b.q_target_strongest(a), lambda: b.q_damage(t, dmg),
+                 lambda: b.q_beams(a, t), lambda: b.q_missiles(a, t), lambda: b.q_specials(a, t),
+                 lambda: b.q_bombs(a)][which]()
+            return C.s16(r) if which in (0, 1) else None
+
+        def emu(b):
+            f, kw = [(F_Q_TARGET, {"eax": a}), (F_Q_STRONGEST, {"eax": a}), (F_Q_DAMAGE, {"eax": t, "edx": dmg}),
+                     (F_Q_BEAMS, {"eax": a, "edx": t}), (F_Q_MISSILES, {"eax": a, "edx": t}),
+                     (F_Q_SPECIALS, {"eax": a, "edx": t}), (F_Q_BOMBS, {"eax": a})][which]
+            r = w.o.call(f, **kw)
+            return C.s16(r.eax) if which in (0, 1) else None
+        r = _state_case(w, rng, model, emu, prep=prep)
+        if r:
+            bad.append((which, a, t, dmg, r))
+    return n, bad
+
+
 CHECKS = {
     "tables": check_tables, "distance": check_distance, "facing": check_facing,
     "range_to_hit": check_range_to_hit, "beam_modifiers": check_beam_modifiers,
@@ -613,6 +671,7 @@ CHECKS = {
     "bonuses": check_bonuses, "initiative": check_initiative, "missiles": check_missiles,
     "missile_hit": check_missile_hit, "missile_volley": check_missile_volley,
     "turn_effects": check_turn_effects, "missile_killer": check_missile_killer,
+    "auto_resolve": check_auto_resolve,
 }
 
 

@@ -198,6 +198,15 @@ MISSILE_FIELDS = {"weapon": (0x0, "h"), "owner": (0x2, "h"), "ship": (0x4, "h"),
                   "state": (0x19, "B")}
 Missile = _record_class("Missile", MISSILE_REC, MISSILE_FIELDS, {})
 
+# Auto-resolve ("strategic") combat record (0x21 bytes per ship; slot 0 = the colony)
+QSHIP_REC = 0x21
+QSHIP_FIELDS = {"owner": (0x0, "B"), "hull_class": (0x1, "B"), "state": (0x6, "B"), "shield": (0x9, "h"),
+                "missile_weapon": (0xB, "h"), "beam_weapon": (0xD, "h"), "bomb_weapon": (0xF, "h"),
+                "special_weapon": (0x11, "h"), "missile_defence": (0x13, "h"), "beam_defence": (0x15, "h"),
+                "beam_attack": (0x17, "h"), "beam_bonus": (0x19, "h"), "missile_bonus": (0x1B, "h"),
+                "hit_points": (0x1D, "h"), "damage": (0x1F, "h")}
+QShip = _record_class("QShip", QSHIP_REC, QSHIP_FIELDS, {})
+
 # Player record fields read by combat (offsets of the 0xEA9-byte player record)
 PLAYER_FIELDS = {"race_defence": (0x8A5, "b"), "race_attack": (0x8A6, "b"), "fast_ships": (0x8BC, "B")}
 Player = _record_class("Player", PLAYER_REC, PLAYER_FIELDS, {})
@@ -221,6 +230,11 @@ class Rules:
     """Numbers from the component tables the combat code reads (own format)."""
     weapons: list = field(default_factory=lambda: [Weapon() for _ in range(46)])
     shield_level: list = field(default_factory=lambda: [0, 1, 3, 5, 7, 10])     # shields +32
+    # hull table +16/+18/+20/+22: weapons counted per hull class in auto-resolve (beam, missile, special, bomb)
+    hull_beams: list = field(default_factory=lambda: [1, 2, 4, 6, 10, 20, 4, 8, 16])
+    hull_missiles: list = field(default_factory=lambda: [1, 1, 2, 3, 5, 10, 2, 4, 8])
+    hull_specials: list = field(default_factory=lambda: [0, 1, 1, 2, 3, 5, 1, 2, 4])
+    hull_bombs: list = field(default_factory=lambda: [1, 1, 2, 4, 6, 10, 0, 0, 0])
     computer_attack: list = field(default_factory=lambda: [0, 25, 50, 75, 100, 125])  # computers +20
 
 
@@ -250,6 +264,8 @@ class Battle:
         self.missiles = [Missile(self.missile_buf, i * MISSILE_REC) for i in range(n_missiles)]
         self.player_buf = bytearray(n_players * PLAYER_REC)
         self.players = [Player(self.player_buf, i * PLAYER_REC) for i in range(n_players)]
+        self.q_buf = bytearray(n_ships * QSHIP_REC)
+        self.q = [QShip(self.q_buf, i * QSHIP_REC) for i in range(n_ships)]
         self.leader_buf = bytearray(n_leaders * LEADER_REC)
         self.leaders = [Leader(self.leader_buf, i * LEADER_REC) for i in range(n_leaders)]
         self.ordnance = [100] * 16        # s16 per player: damage percent of the best ordnance technology
@@ -1192,3 +1208,145 @@ class Battle:
                     self.kill_missile(m)
                 kills += 1
         return kills
+
+    # --- auto-resolve (Tactical Combat off) -----------------------------------------------------------------------
+    def q_target(self, a: int) -> int:
+        """0x41e88: a random living enemy (slots 1..count-1, owner differs, state 0); with none left the
+        attacker side may still shoot at the colony (slot 0, when one takes part and is alive); else -1."""
+        own = self.q[a].owner
+        alive = [j for j in range(1, self.count) if self.q[j].owner != own and self.q[j].state == 0]
+        if not alive:
+            if own == (self.attacker_player & 0xFFFF) and self.colony_slot != -1 and self.q[0].state == 0:
+                return 0
+            return -1
+        return alive[self.rnd(len(alive)) - 1]
+
+    def q_target_strongest(self, a: int) -> int:
+        """0x41f20: the living enemy with the most hit points left (first one on ties), -1 if none."""
+        own = self.q[a].owner
+        best, left = -1, 0
+        for j in range(1, self.count):
+            t = self.q[j]
+            if t.owner != own and t.state == 0 and left < s16(t.hit_points - t.damage):
+                best, left = j, s16(t.hit_points - t.damage)
+        return best
+
+    def q_damage(self, t: int, dmg: int) -> None:
+        """0x40c2a: one hit in auto-resolve: shield value 7 quarters it, else the shield level is subtracted;
+        damage adds up (at most 30000) and the ship dies when it reaches its hit points."""
+        T = self.q[t]
+        dmg = s16(dmg)
+        if T.shield == 7:
+            dmg = tdiv(dmg, 4)
+        else:
+            dmg = s16(dmg - self.rules.shield_level[T.shield])
+        if dmg < 0:
+            dmg = 0
+        T.damage = T.damage + dmg
+        if T.damage > 30000:
+            T.damage = 30000
+        if T.hit_points <= T.damage:
+            T.state = 1
+
+    def q_beams(self, a: int, t: int) -> int:
+        """0x4221f: the beam volley of a ship: hull-class shots; a shot hits when 1..100 >= 40 - (attack -
+        defence) (at most 95; no automatic hit); damage uniform in min..max of the best beam (both raised by the
+        beam bonus percent); a killed target is replaced by a new random one. Returns the last target."""
+        A = self.q[a]
+        w = A.beam_weapon
+        thr = s16(40 - s16(A.beam_attack - self.q[t].beam_defence))
+        if thr > 95:
+            thr = 95
+        shots = s16(self.rules.hull_beams[A.hull_class])
+        if not (w > 0 and shots > 0):
+            return None
+        lo, hi = self.rules.weapons[w].dmin, self.rules.weapons[w].dmax
+        if A.beam_bonus > 0:
+            k = A.beam_bonus + 100
+            lo, hi = tdiv(k * lo, 100), tdiv(hi * k, 100)
+        while True:
+            if s16(self.rnd(100)) >= thr:
+                d = self.rnd(hi - lo + 1)
+                self.q_damage(t, s16(d + lo - 1))
+                if self.q[t].state == 1:
+                    t = self.q_target(a)
+            shots -= 1
+            if shots < 1:
+                return t
+            if s16(t) == -1:
+                return -1
+
+    def q_missiles(self, a: int, t: int) -> int:
+        """0x41f80: the missile volley: hull-class missiles of the best missile weapon with its maximum damage
+        (raised by the missile bonus percent); hit when 1..100 >= the target's missile defence minus the
+        launcher's scanner (70/40/20/0 by the three scanner techs; 70 for non-players); a roll above 95 always
+        hits."""
+        A = self.q[a]
+        w = A.missile_weapon
+        ev = self.q[t].missile_defence
+        n = s16(self.rules.hull_missiles[A.hull_class])
+        if not (w > 0 and n > 0):
+            return n
+        dmg = s16(self.rules.weapons[w].dmax)
+        if A.missile_bonus > 0:
+            dmg = s16(tdiv((A.missile_bonus + 100) * dmg, 100))
+        v = s16(ev - 70)
+        if A.owner < 8:
+            base = A.owner * PLAYER_REC
+            pb = self.player_buf
+            if pb[base + 0x1B7] != 3:
+                v = s16(ev - 40) if pb[base + 0x18B] == 3 else s16(ev - 20) if pb[base + 0x1CC] == 3 else ev
+        while True:
+            roll = self.rnd(100)
+            if s16(roll) > 95:
+                roll = 1000
+            if v <= s16(roll):
+                self.q_damage(t, dmg)
+                if self.q[t].hit_points <= self.q[t].damage:
+                    self.q[t].state = 1
+                    t = self.q_target(a)
+            n -= 1
+            if n < 1:
+                return t
+            if s16(t) == -1:
+                return -1
+
+    def q_specials(self, a: int, t: int) -> int:
+        """0x4215c: the special-weapon volley: hull-class shots (weapon 0x25: half, rounded up; 0x26: a quarter,
+        rounded up), damage uniform in the weapon's min..max."""
+        A = self.q[a]
+        w = A.special_weapon
+        n = s16(self.rules.hull_specials[A.hull_class])
+        if w == 0x25:
+            n = tdiv(n + 1, 2)
+        elif w == 0x26:
+            n = tdiv(n + 3, 4)
+        if not (w > 0 and s16(n) > 0):
+            return n
+        while True:
+            lo = self.rules.weapons[w].dmin
+            d = self.rnd(self.rules.weapons[w].dmax - lo + 1)
+            self.q_damage(t, s16(d + lo - 1))
+            if self.q[t].state == 1:
+                t = self.q_target(a)
+            n -= 1
+            if s16(n) < 1:
+                return t
+            if s16(t) == -1:
+                return -1
+
+    def q_bombs(self, a: int) -> None:
+        """0x420c0: bombs of a ship on the colony (slot 0): hull-class bombs of the best bomb, uniform damage."""
+        A = self.q[a]
+        w = A.bomb_weapon
+        n = self.rules.hull_bombs[A.hull_class]
+        if w > 0 and s16(n) > 0:
+            lo = self.rules.weapons[w].dmin
+            while True:
+                d = self.rnd(self.rules.weapons[w].dmax - lo + 1)
+                self.q_damage(0, s16(d + lo - 1))
+                if self.q[0].hit_points <= self.q[0].damage:
+                    self.q[0].state = 1
+                n -= 1
+                if s16(n) <= 0:
+                    return
