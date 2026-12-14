@@ -1002,6 +1002,59 @@ def check_point_defence(w: World, n: int, rng: random.Random):
     return n, bad
 
 
+F_TURN_START, F_BEING_CAPTURED, F_SET_CAPTURING, F_NET_WAIT = 0x42B70, 0x388CE, 0x388E7, 0x3FBFE
+
+
+def check_turn_start(w: World, n: int, rng: random.Random):
+    """0x42b70: the start of a ship's turn (with the real retreat 0x45964 and speed 0x4528f); the capture query,
+    its flag setter and the network wait are replaced in both by small stand-ins whose calls are compared."""
+    o = w.o
+    ctx = {"calls": [], "capt": 0}
+    o.replace(F_BEING_CAPTURED, lambda o, r: ctx["capt"])
+    o.replace(F_SET_CAPTURING, lambda o, r: ctx["calls"].append(("capturing", C.s16(r["eax"]))))
+    o.replace(F_NET_WAIT, lambda o, r: ctx["calls"].append(("net", C.s16(r["eax"]))))
+    o.replace(F_RETARGET_AT, lambda o, r: None)
+    o.w16(G_DRAW_EFFECTS, 0)
+    bad = []
+    for _ in range(n):
+        i = rng.randrange(N_SHIPS)
+
+        def prep(b):
+            b.count = rng.randrange(1, N_SHIPS + 1)
+            ctx["calls"], ctx["capt"] = [], rng.choice([0, 0, 1, 2, 3])
+            b.being_captured = lambda i_: ctx["capt"]
+            b.set_capturing = lambda i_: ctx["calls"].append(("capturing", i_))
+            b.net_wait = lambda f: ctx["calls"].append(("net", f))
+            b.extra = {0x1918CE: (2, rng.choice([0, 1])), 0x175853: (2, rng.choice([0, 1])), G_DRAW_EFFECTS: (2, 0)}
+            b.retarget_missiles_at = lambda t: None
+            for s_ in b.ships:
+                s_.retreating = rng.choice([0, 0, 1, 2])
+                s_.departed = rng.choice([0, 0, 0, 1])
+                s_.stasis_by = rng.choice([0xFF, i, i, rng.randrange(N_SHIPS)])
+                s_.cloak_state = rng.choice([0, 1, 2, 3, 4, 6, 7])
+                s_.drive_hp = rng.randrange(0, 20)
+                for k in range(8):
+                    s_.weapon_id[k] = rng.choice([0x20, 0x20, 0, rng.randrange(46), 1, 14, 18, 20, 40])
+                    s_.weapon_count[k] = rng.choice([0, 1, 2, 3, 6, 255, rng.randrange(256)])
+                    s_.weapon_state[k] = rng.choice([0, 1, 2, 0xFF])
+                    s_.weapon_fired[k] = rng.choice([0, 1, 2, 3])
+                    s_.weapon_ammo[k] = rng.choice([-1, 0, 1, 5, 100])
+
+        def model(b):
+            ctx["calls"] = []
+            b.turn_start(i)
+            return tuple(ctx["calls"])
+
+        def emu(b):
+            ctx["calls"] = []
+            o.call(F_TURN_START, eax=i)
+            return tuple(ctx["calls"])
+        r = _state_case(w, rng, model, emu, prep=prep)
+        if r:
+            bad.append((i, r))
+    return n, bad
+
+
 CHECKS = {
     "tables": check_tables, "distance": check_distance, "facing": check_facing,
     "range_to_hit": check_range_to_hit, "beam_modifiers": check_beam_modifiers,
@@ -1010,7 +1063,7 @@ CHECKS = {
     "bonuses": check_bonuses, "initiative": check_initiative, "missiles": check_missiles,
     "missile_hit": check_missile_hit, "missile_volley": check_missile_volley,
     "turn_effects": check_turn_effects, "missile_killer": check_missile_killer,
-    "auto_resolve": check_auto_resolve, "retreat": check_retreat, "auto_rounds": check_auto_rounds, "planet": check_planet, "point_defence": check_point_defence,
+    "auto_resolve": check_auto_resolve, "retreat": check_retreat, "auto_rounds": check_auto_rounds, "planet": check_planet, "turn_start": check_turn_start, "point_defence": check_point_defence,
 }
 
 

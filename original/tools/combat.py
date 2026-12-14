@@ -179,7 +179,7 @@ SHIP_FIELDS = {
     "drive": (0x31, "B"), "computer": (0x32, "B"), "armour_type": (0x33, "B"),
     "beam_attack": (0x34, "h"), "beam_defence": (0x36, "h"), "missile_defence": (0x38, "h"),
     "base_speed": (0x3A, "B"), "speed": (0x3B, "h"), "moves_left": (0x3D, "h"), "cloak_state": (0x40, "B"),
-    "tractor_target": (0x42, "B"), "web_damage": (0x43, "h"), "absorbed_energy": (0x45, "h"), "stasis_by": (0x4A, "B"),
+    "tractor_target": (0x42, "B"), "web_damage": (0x43, "h"), "absorbed_energy": (0x45, "h"), "flag_48": (0x48, "B"), "flag_49": (0x49, "B"), "stasis_by": (0x4A, "B"),
     "retreating": (0x4B, "B"), "structure_max": (0xAA, "h"), "crew_level": (0xAC, "B"), "leader": (0xAD, "h"),
     "marines": (0xAF, "B"), "departed": (0xB0, "B"), "defence_range": (0xB1, "B"), "structure_damage": (0xC0, "h"), "armour": (0xC2, "h"),
     "drive_max": (0xCA, "h"), "computer_max": (0xCC, "h"), "shield_hp_max": (0xFE, "h"),
@@ -295,6 +295,9 @@ class Battle:
         self.kill_missile = lambda m: None               # 0x3bc80
         self.destroy_ship = lambda t, how: None          # 0x39e15: removal, explosion, retargeting
         self.retarget_missiles_at = lambda i: None       # 0x3891e: stacks aimed at a leaving ship pick new targets
+        self.being_captured = lambda i: 0                # 0x388ce: ship is being boarded (count of boarders)
+        self.set_capturing = lambda i: None              # 0x388e7
+        self.net_wait = lambda f: None                   # 0x3fbfe: wait for the network opponent
         # point defence (0x36c9c, 0x36ed1, 0x37173): outside routines they call
         self.center_offsets = lambda i: (0, 0)           # 0x49ed1: offset of a ship's centre
         self.will_damage = lambda i, m: 1                # 0x2aed2: can the ship's fire damage the stack at all
@@ -1448,6 +1451,63 @@ class Battle:
         if self.turn < 50:
             return s16(self.attacker_count - self.defender_count)
         return 0 if self.defender_count <= 0 else -1
+
+    # --- start of a ship's turn -----------------------------------------------------------------------------------
+    def turn_start(self, i: int) -> None:
+        """0x42b70: a ship's turn begins. Capture status is refreshed (flag +0x48 cleared, +0x49 cleared). An ordered
+        retreat runs now (after a network wait when playing over a network). A departed ship gets no movement and no
+        shots. Otherwise the speed and the movement points are set from the current speed, cloak state 2 becomes 3 and 6
+        becomes 7, and every weapon slot gets its shots: slots of weapon 0x20 share the number of ships this ship holds
+        in stasis (the held ships take shots from the slots in order; a slot with at least that many shots left keeps
+        count minus the capture count), the others their count; a slot not switched off is switched on; the recharge
+        special (16) lets beam slots fire again (state 2), the fast-missile special (12) missile slots, and a kind-2
+        weapon (torpedo) with stored ammunition uses up one."""
+        i = s16(i)
+        S = self.ships[i]
+        capt = s16(self.being_captured(i))
+        S.flag_48 = 0
+        if capt:
+            self.set_capturing(i)
+        S.flag_49 = 0
+        if S.retreating == 1:
+            if self.gget(0x1918CE) != 0 and self.gget(0x175853) != 0:
+                self.net_wait(1)
+            self.retreat_ship(i)
+        elif S.departed == 1:
+            S.moves_left = 0
+            S.cloak_state = 2
+            for k in range(8):
+                S.weapon_shots[k] = 0
+                S.weapon_fired[k] = 0
+        else:
+            held = sum(1 for j in range(1, self.count) if self.ships[j].stasis_by == (i & 0xFFFF))
+            spd = s16(self.current_speed(i))
+            S.speed = spd
+            S.moves_left = spd
+            if S.cloak_state == 2:
+                S.cloak_state = 3
+            if S.cloak_state == 6:
+                S.cloak_state = 7
+            for k in range(8):
+                w = S.weapon_id[k]
+                cnt = S.weapon_count[k]
+                if w == 0x20:
+                    if cnt < s16(held):
+                        S.weapon_shots[k] = 0
+                        held = held - cnt
+                    else:
+                        S.weapon_shots[k] = (cnt - capt) & 0xFF
+                else:
+                    S.weapon_shots[k] = cnt
+                if S.weapon_state[k] != 0xFF:
+                    S.weapon_state[k] = 1
+                kind = self.rules.weapons[w].kind
+                if self.has_special(i, SP_BEAM_RECHARGE) and kind == 0 and S.weapon_fired[k] != 1:
+                    S.weapon_fired[k] = 2
+                if self.has_special(i, SP_FAST_MISSILES) and kind == 1 and S.weapon_fired[k] != 1:
+                    S.weapon_fired[k] = 2
+                if w > 0 and kind == 2 and S.weapon_ammo[k] > 0:
+                    S.weapon_ammo[k] = S.weapon_ammo[k] - 1
 
     # --- point defence --------------------------------------------------------------------------------------------
     def final_fire_real(self, i: int, x: int, y: int, m: int) -> None:
