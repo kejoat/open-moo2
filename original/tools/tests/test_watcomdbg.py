@@ -247,6 +247,28 @@ class ErrorTest(unittest.TestCase):
         with self.assertRaisesRegex(w.WatcomDbgError, "length 32"):
             w.parse(debug_info(program_part(), locals_override=bad))
 
+    def test_end_offset_reads_a_block_followed_by_other_data(self):
+        # the community 1.50 EXE keeps the debug block and appends its extension after it
+        good = debug_info(program_part())
+        tail = b"\x01\x02\x03" * 100
+        with self.assertRaisesRegex(w.NoDebugInfo, "--end-offset"):
+            w.parse(good + tail)
+        info = w.parse(good + tail, len(good))
+        self.assertEqual(info.start, 0x200)  # offsets stay file offsets
+        self.assertEqual(len(info.sections[0].globals), 5)
+        with self.assertRaisesRegex(w.NoDebugInfo, "before offset"):
+            w.parse(good + tail, len(good) + 1)
+        with self.assertRaisesRegex(w.WatcomDbgError, "outside the file"):
+            w.parse(good, len(good) + 1)
+        with tempfile.TemporaryDirectory() as t:
+            p = Path(t) / "tail.exe"
+            p.write_bytes(good + tail)
+            out, err = io.StringIO(), io.StringIO()
+            with redirect_stdout(out), redirect_stderr(err):
+                self.assertEqual(w.main([str(p), "--summary"]), 1)
+                self.assertEqual(w.main([str(p), "--summary", "--end-offset", hex(len(good))]), 0)
+            self.assertIn("globals 5", out.getvalue())
+
     def test_cli_exit_codes(self):
         with tempfile.TemporaryDirectory() as t:
             good, bad = Path(t) / "good.exe", Path(t) / "bad.exe"
