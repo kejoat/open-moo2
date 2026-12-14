@@ -80,6 +80,10 @@ W_SLOWING = 0x27         # beams that slow or stop a ship
 K_STRUCTURE, K_SHIELD, K_WEAPON, K_DRIVE, K_ARMOUR, K_COMPUTER, K_SPECIAL = 0, 2, 3, 5, 7, 8, 9
 
 
+class ModelFault(Exception):
+    """The original would touch memory outside a record table here (a quirk; the oracle faults on it too)."""
+
+
 def s16(v: int) -> int:
     v &= 0xFFFF
     return v - 0x10000 if v & 0x8000 else v
@@ -291,6 +295,12 @@ class Battle:
         self.kill_missile = lambda m: None               # 0x3bc80
         self.destroy_ship = lambda t, how: None          # 0x39e15: removal, explosion, retargeting
         self.retarget_missiles_at = lambda i: None       # 0x3891e: stacks aimed at a leaving ship pick new targets
+        # auto-resolve round loop state (globals) and the colony building removal (0x145ea, returns its strength)
+        self.turn = 0                     # s16: round counter
+        self.attacker_count = 0           # s16: living records of the attacker side
+        self.defender_count = 0           # s16: living records of the defender side
+        self.colony_flags = 0             # u8: colony defence bits 1, 2, 4, 8 still standing
+        self.remove_building = lambda colony, kind: 40
 
     def rnd(self, n: int) -> int:
         return self.rng.rnd(n)
@@ -1352,6 +1362,78 @@ class Battle:
                 n -= 1
                 if s16(n) <= 0:
                     return
+
+    def q_colony_damage(self) -> None:
+        """0x423f6: damage the colony record has taken in auto-resolve destroys its defences. While the colony is
+        alive and its damage / 40 is positive, each standing defence (bits 4, 1, 2, 8 in this order; kinds 0x2a, 0x1a,
+        0x1b, 0x2f) is removed and its strength (returned by the removal, default 40) is taken off the damage; bit 2
+        also lowers the colony's missile defence by 10. The rest of the damage is kept modulo the last strength; with
+        no defence left a living colony record becomes "just died"."""
+        c = self.q[0]
+        step = 40
+        if c.state <= 1 and tdiv(c.damage, 40) > 0 and s16(self.colony_slot) != -1:
+            for bit, kind in ((4, 0x2A), (1, 0x1A), (2, 0x1B), (8, 0x2F)):
+                if tdiv(c.damage, 40) > 0 and self.colony_flags & bit:
+                    self.colony_flags ^= bit
+                    step = s16(self.remove_building(self.colony_slot, kind))
+                    if bit == 2:
+                        c.missile_defence = c.missile_defence - 10
+                    c.damage = c.damage - step
+            c.damage = tmod(c.damage, step)
+            if self.colony_flags == 0 and c.state == 0:
+                c.state = 1
+
+    def q_rounds(self, strongest_damage: int) -> int:
+        """0x40410..0x40648, the round loop of the auto-resolve battle (0x40148): up to 50 rounds. Each record that is
+        not yet counted dead, in slot order, picks one random enemy at the start of its turn (a ship destroyed earlier
+        in the round still fires; it is counted dead after the round). The colony record with defence bit 4 first hits
+        the strongest enemy four times with `strongest_damage` (the maximum damage of weapon 38). Rounds 1..3 fire
+        missiles (side 8 fires beams instead) for bases (hull class above 5) and the colony, round 4 on only those;
+        from round 3 on specials and beams; from round 4 on bombs of the attacker side on a living colony. The target
+        picked at the start of the turn is passed to every volley. The colony's damage is resolved after every
+        round. Result = attacker count - defender count (after 50 rounds: 0 if no defender is left, else -1)."""
+        self.defender_count = s16(self.count - self.attacker_count)
+        if self.colony_flags == 0:
+            self.defender_count = s16(self.defender_count - 1)
+        while self.attacker_count > 0 and self.defender_count > 0 and self.turn < 50:
+            self.turn = s16(self.turn + 1)
+            i = 0
+            while i < self.count:
+                a = self.q[i]
+                if a.state != 2:
+                    t = s16(self.q_target(i))
+                    if t != -1:
+                        if i == 0 and self.colony_flags & 4:
+                            s = s16(self.q_target_strongest(i))
+                            if s == -1:           # the original damages the record before the table (quirk)
+                                raise ModelFault("strongest enemy -1")
+                            for _ in range(4):
+                                self.q_damage(s, strongest_damage)
+                            t = s16(self.q_target(0))
+                        if t != -1 and (self.turn < 4 or a.hull_class > 5 or i == 0):
+                            if a.owner == 8:
+                                self.q_beams(i, t)
+                            else:
+                                self.q_missiles(i, t)
+                        if t != -1 and (self.turn > 2 or i == 0):
+                            self.q_specials(i, t)
+                        if t != -1 and (self.turn > 2 or i == 0):
+                            self.q_beams(i, t)
+                        if self.turn > 3 and a.owner == (self.attacker_player & 0xFFFF) and self.q[0].state == 0 \
+                                and s16(self.colony_slot) != -1:
+                            self.q_bombs(i)
+                i += 1
+            self.q_colony_damage()
+            for i in range(self.count):
+                if self.q[i].state == 1:
+                    self.q[i].state = 2
+                    if self.q[i].owner == (self.attacker_player & 0xFFFF):
+                        self.attacker_count = s16(self.attacker_count - 1)
+                    else:
+                        self.defender_count = s16(self.defender_count - 1)
+        if self.turn < 50:
+            return s16(self.attacker_count - self.defender_count)
+        return 0 if self.defender_count <= 0 else -1
 
     # --- retreat ------------------------------------------------------------------------------------------------
     def dissipator_present(self, side: int) -> int:

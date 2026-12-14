@@ -112,7 +112,10 @@ class Oracle:
             self._error = f"replacement of {address:#x} failed: {e!r}"
             uc.emu_stop()
             return
-        if v is not None:
+        if isinstance(v, dict):                      # several result registers (e.g. a callee that answers in ECX)
+            for n, x in v.items():
+                uc.reg_write(REGS[n], x & 0xFFFFFFFF)
+        elif v is not None:
             uc.reg_write(X.UC_X86_REG_EAX, v & 0xFFFFFFFF)
         esp = regs["esp"]
         ret = self.r32(esp)
@@ -158,6 +161,29 @@ class Oracle:
     def _on_unmapped(self, uc, access, addr, size, value, _):
         self._error = f"unmapped access {addr:#x} (+{size}) at eip={uc.reg_read(X.UC_X86_REG_EIP):#x}"
         return False
+
+    def run(self, start: int, until: int, *, frame: int = 0x400, max_insn: int = 5_000_000) -> int:
+        """Run the middle of a routine from `start` until the instruction at `until` is reached (not executed),
+        with EBP pointing at a fresh zeroed frame (EBP + 0..0x200 usable for the routine's locals) and all other
+        registers zero; the caller sets up the globals first. Returns EBP, so locals read as `r32(ebp + k)`."""
+        uc = self.uc
+        for n in REG_NAMES:
+            uc.reg_write(REGS[n], 0)
+        uc.reg_write(X.UC_X86_REG_EFLAGS, 0x2)
+        ebp = STACK_BASE + STACK_SIZE - frame
+        self.write(ebp - 0x100, bytes(0x300))
+        uc.reg_write(X.UC_X86_REG_EBP, ebp)
+        uc.reg_write(X.UC_X86_REG_ESP, ebp - 0x100)
+        self._error = None
+        try:
+            uc.emu_start(start, until, count=max_insn)
+        except UcError as e:
+            raise OracleError(self._error or f"emulation error at eip={uc.reg_read(X.UC_X86_REG_EIP):#x}: {e}")
+        if self._error:
+            raise OracleError(self._error)
+        if uc.reg_read(X.UC_X86_REG_EIP) != until:
+            raise OracleError(f"run {start:#x}..{until:#x} stopped at eip={uc.reg_read(X.UC_X86_REG_EIP):#x}")
+        return ebp
 
     def call(self, addr: int, *, eax: int = 0, edx: int = 0, ebx: int = 0, ecx: int = 0,
              stack: tuple[int, ...] = (), max_insn: int = 5_000_000) -> CallResult:

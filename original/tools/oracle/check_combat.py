@@ -31,6 +31,7 @@ log = logging.getLogger("check_combat")
 P_SHIPS, P_MISSILES, P_PLAYERS, P_LEADERS = 0x18A864, 0x18AB14, 0x18FF98, 0x18B0DC
 G_COUNT, G_NEBULA, G_ORDNANCE, G_RNG = 0x1918C0, 0x1918CA, 0x191224, 0x1B1E34
 G_ATTACKER, G_DEFENDER, G_COLONY_SLOT = 0x1918AC, 0x19188E, 0x191878
+G_TURN, G_ATT_COUNT, G_DEF_COUNT, G_COLONY_FLAGS = 0x191890, 0x1918A2, 0x1918BE, 0x191EF6
 T_ARMOUR, T_HULLS = 0x177638, 0x17801E
 P_QSHIPS = 0x18A844
 F_Q_TARGET, F_Q_STRONGEST, F_Q_DAMAGE = 0x41E88, 0x41F20, 0x40C2A
@@ -107,6 +108,10 @@ class World:
         o.w16(G_NEBULA, b.nebula)
         for p, v in enumerate(b.ordnance):
             o.w16(G_ORDNANCE + 2 * p, v)
+        o.w16(G_TURN, b.turn)
+        o.w16(G_ATT_COUNT, b.attacker_count)
+        o.w16(G_DEF_COUNT, b.defender_count)
+        o.w8(G_COLONY_FLAGS, b.colony_flags)
         o.w32(G_RNG, b.rng.state)
 
     def diff(self, b: C.Battle) -> list[str]:
@@ -122,6 +127,12 @@ class World:
                 k = next(i for i in range(len(buf)) if got[i] != buf[i])
                 out.append(f"{name} differ first at record {k // rec} offset {k % rec:#x}: "
                            f"original {got[k]:#04x} model {buf[k]:#04x}")
+        for name, addr, want, size in (("round", G_TURN, b.turn, 2), ("attacker count", G_ATT_COUNT, b.attacker_count, 2),
+                                       ("defender count", G_DEF_COUNT, b.defender_count, 2),
+                                       ("colony flags", G_COLONY_FLAGS, b.colony_flags, 1)):
+            got = self.o.r16(addr) if size == 2 else self.o.r8(addr)
+            if got != want & (0xFFFF if size == 2 else 0xFF):
+                out.append(f"{name} original {got:#x} model {want & 0xFFFF:#x}")
         if self.o.r32(G_RNG) != b.rng.state:
             out.append(f"rng state original {self.o.r32(G_RNG):#x} model {b.rng.state:#x}")
         return out
@@ -315,6 +326,10 @@ def _state_case(w: World, rng: random.Random, fn_model, fn_emu, nebula=None, pre
     try:
         got = fn_emu(b)
     except OracleError as e:
+        try:
+            fn_model(b)
+        except C.ModelFault:
+            return None                       # both leave the tables: a documented quirk of the original
         return f"original faulted: {e}"
     want = fn_model(b)
     if got != want:
@@ -690,6 +705,68 @@ def check_retreat(w: World, n: int, rng: random.Random):
     return n, bad
 
 
+F_COLONY_DAMAGE, F_REMOVE_BUILDING = 0x423F6, 0x145EA
+ROUND_START, ROUND_END = 0x40410, 0x40648
+
+
+def building_strength(colony: int, kind: int) -> int:
+    return 1 + (kind * 7 + colony * 3) % 60
+
+
+def _prep_rounds(rng: random.Random, b: C.Battle) -> None:
+    b.count = rng.choice([rng.randrange(1, N_SHIPS + 1), rng.randrange(4, N_SHIPS + 1)])
+    b.attacker_count = rng.choice([rng.randrange(0, b.count + 1), rng.randrange(1, max(2, b.count))])
+    b.colony_flags = rng.choice([0, 15, rng.randrange(16), rng.randrange(256)])
+    b.turn = rng.choice([0] * 12 + [1, 2, 47, 48, 49, 50])
+    b.colony_slot = rng.choice([-1, rng.randrange(0, 200)])
+    b.attacker_player = rng.choice([0, 1, 2, 8, 9])
+    b.remove_building = building_strength
+    for q in b.q:
+        q.owner = rng.choice([b.attacker_player, b.attacker_player, 1 - b.attacker_player % 2, 2, 8, 9])
+        q.hull_class = rng.randrange(9)
+        q.state = rng.choice([0, 0, 0, 0, 0, 0, 1, 2])
+        if rng.random() < 0.8:                    # long battles: sturdy records, many without some weapon kinds
+            q.hit_points = rng.randrange(1, 30000)
+            q.damage = rng.randrange(0, q.hit_points)
+            q.shield = rng.choice([0, 1, 2, 3, 4, 5, 7])
+        if rng.random() < 0.5:
+            q.beam_weapon = q.missile_weapon = 0
+        if rng.random() < 0.5:
+            q.special_weapon = q.bomb_weapon = 0
+
+
+def check_auto_rounds(w: World, n: int, rng: random.Random):
+    """The auto-resolve round loop (0x40410..0x40648 of 0x40148) and the colony damage step 0x423f6: the real volley
+    routines run in both; only the colony's building removal is replaced."""
+    bad = []
+    w.o.replace(F_REMOVE_BUILDING, lambda o, r: {"ecx": building_strength(C.s16(r["eax"]), C.s16(r["edx"]))})
+    for k in range(n):
+        which = 0 if k % 4 == 0 else 1
+
+        def prep(b):
+            _prep_rounds(rng, b)
+            if which == 0:                       # the colony step alone: the colony record carries random damage
+                b.q[0].damage = rng.choice([0, 39, 40, rng.randrange(-100, 3000), rng.randrange(0, 30000)])
+                b.q[0].state = rng.choice([0, 1, 2])
+
+        def model(b):
+            if which == 0:
+                b.q_colony_damage()
+                return None
+            return C.s16(b.q_rounds(w.rules.weapons[38].dmax))
+
+        def emu(b):
+            if which == 0:
+                w.o.call(F_COLONY_DAMAGE)
+                return None
+            ebp = w.o.run(ROUND_START, ROUND_END)
+            return C.s16(w.o.r32(ebp + 0x56))
+        r = _state_case(w, rng, model, emu, prep=prep)
+        if r:
+            bad.append((which, r))
+    return n, bad
+
+
 CHECKS = {
     "tables": check_tables, "distance": check_distance, "facing": check_facing,
     "range_to_hit": check_range_to_hit, "beam_modifiers": check_beam_modifiers,
@@ -698,7 +775,7 @@ CHECKS = {
     "bonuses": check_bonuses, "initiative": check_initiative, "missiles": check_missiles,
     "missile_hit": check_missile_hit, "missile_volley": check_missile_volley,
     "turn_effects": check_turn_effects, "missile_killer": check_missile_killer,
-    "auto_resolve": check_auto_resolve, "retreat": check_retreat,
+    "auto_resolve": check_auto_resolve, "retreat": check_retreat, "auto_rounds": check_auto_rounds,
 }
 
 
