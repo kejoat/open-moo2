@@ -48,8 +48,8 @@ on top of it every pass.
    sets colours 0..191; clip = whole screen.
 4. Wormhole lines and the lines of relocated fleets (not reproduced yet).
 5. **Nebulae**: `STARBG.LBX` 6 + 4 * kind + step (12 kinds x 4 sizes, entries 6..53) with the **top-left corner** at
-   the nebula's converted coordinates; clip = map window. Then the star names and the panel readouts (texts, not
-   reproduced yet).
+   the nebula's converted coordinates; clip = map window. Then the **star names** (section "Star names", verified)
+   and the panel readouts (texts, not reproduced yet).
 6. **Black holes** (stars of spectral class 6): `BUFFER0.LBX` 184 + step, centred on the star (see below); clip = map
    window; animated: 16 frames, a counter advances every pass and the frame is counter / 2 (static; two black
    holes of one capture showed frames 2 and 3, so the holes are not in step; the remake draws frame 0 for now).
@@ -61,6 +61,37 @@ on top of it every pass.
    Occasionally a star "twinkles": it plays its 5 frames, each for two passes, then returns to frame 0. The star to
    twinkle is picked with a random source of the drawing code, **not** the game's generator (static; the RNG state
    stays unchanged while the map is shown, which the turn harness relies on).
+
+## Star names (verified 2026-12-15, issue #74)
+
+Drawn once per background redraw, after the nebulae and before black holes and stars (so sprites cover names), for
+every star that is not a black hole, **whatever its position** (the clip rectangle = the map window cuts them per
+pixel: a zoomed-in view shows "ak" of a name whose star is left of the window).
+
+- **Which stars:** the name is shown when (a) the star's owner byte (star +0x14, 0..7) is set and one of the colonies
+  at the star belongs to an empire the viewer has met (player +0x584 + n is non-zero; an empire knows itself), in
+  the colour of the owner's empire colour (player race block +0x11, 0..7); or (b) the viewer has explored the star
+  (bit n of star +0x33 for empire n): plain colour; otherwise nothing. Checked with save variants (owner byte without
+  colony, colony of an unmet empire, explored and unexplored stars; all as expected). Not reproduced: the highlighted
+  (mouse-over) variant, which brightens the colours and can show an extra line when several empires share a system,
+  and an upper-case form for some colonised systems (static reading of the preparation routine, hypothesis).
+- **Font by map scale:** 10 -> font 3, 15 and 20 -> font 2, 30 -> font 1 (static, the 10, 15 and 30 cases checked).
+  Horizontal spacing is set to 1 for every font; outline style 4 (all eight neighbours, see
+  [`formats/lbx-fonts.md`](formats/lbx-fonts.md)).
+- **Colours** (palette indices of colour slots 0 and 1; fonts 1..3 use no other slot): plain 1 and 12; outline 2, but
+  the outline of slot-0 pixels is 1. Per empire colour number 0..7 (slot 0, slot 1): (74, 79), (99, 104), (111, 116),
+  (12, 22), (63, 67), (149, 154), (46, 51), (86, 91), read from captures with all eight colours set by save variants.
+- **Position:** width w = sum of glyph widths + 1 per glyph; left = star x + 1 - w / 2 (integer); top = star y + half
+  the star sprite's width (33, 29, 25, 23, 21, 17 by size + step, as for centring) - star size (0..2). In the **whole
+  galaxy view** (scale = whole-galaxy scale) a name with left < 22 is moved to left = 22 and one reaching past
+  x 527 to left = 528 - w; zoomed in there is no such moving.
+- **Not explained:** 25 pixels in one capture (scale 10 save, a name at the right border over a star) show a pattern
+  of the original where the remake draws the name outline; the case ignores that rectangle.
+
+Reproduced by `draw_galaxy_map` (`src/ui/src/galaxy_map.cpp`) with the text drawer `render::draw_text`
+(`src/render/src/text.cpp`); the data-gated test compares eleven captures (strict: two with five empire colours;
+text-pixel mode `textonly=1` for explored-star captures that also show wormhole lines, which are not drawn yet): all
+equal, among them the live zoomed capture (scale 10, view 264, 190).
 
 **Centring:** a star or black-hole sprite is placed at `centre - (w - 1) / 2` on both axes, `w` = its width (the
 original keeps a run-time table of these widths: 33, 29, 25, 23, 21, 17 for stars, 39, 33, 33, 24 for black holes,
@@ -93,7 +124,8 @@ twinkling and the black-hole animation timing, scrolling (starfield offsets othe
 
 ## Code labels (own names, `labels.csv`)
 
-galaxy_map_draw_background 0x84a95, galaxy_map_redraw 0x84555, galaxy_starfield_draw 0x8500f, galaxy_nebulae_draw
+galaxy_star_names_draw 0x88cb7, galaxy_star_name_prepare 0x85c8a, galaxy_star_name_print 0x87768, font_select 0x120bb5,
+font_text_width 0x12066f, galaxy_map_draw_background 0x84a95, galaxy_map_redraw 0x84555, galaxy_starfield_draw 0x8500f, galaxy_nebulae_draw
 0x84f8f, galaxy_black_holes_draw 0x83bf9, galaxy_stars_draw 0x85550, galaxy_star_draw_one 0x83b02,
 galaxy_star_sprite_load 0x81cd3, galaxy_star_screen_pos 0x85b93, galaxy_star_visible 0x8a188,
 galaxy_starfield_scroll 0x8590a, galaxy_map_size_init 0x8cf09, galaxy_size_class 0x798d2, nebula_pictures_load
