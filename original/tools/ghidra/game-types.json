@@ -470,6 +470,13 @@
      "count": 1
     },
     {
+     "name": "last_hire_stardate",
+     "offset": 3690,
+     "size": 2,
+     "kind": "u",
+     "count": 1
+    },
+    {
      "name": "lucky_turns",
      "offset": 3699,
      "size": 2,
@@ -482,6 +489,55 @@
      "size": 1,
      "kind": "u",
      "count": 1
+    },
+    {
+     "name": "orion_flag",
+     "offset": 495,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "antares_flag",
+     "offset": 496,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "council_wins",
+     "offset": 497,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "eliminations",
+     "offset": 498,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "captured_colonists",
+     "offset": 514,
+     "size": 2,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "trait_bytes",
+     "offset": 2208,
+     "size": 30,
+     "kind": "h",
+     "count": 1
+    },
+    {
+     "name": "history",
+     "offset": 2271,
+     "size": 350,
+     "kind": "h",
+     "count": 4
     },
     {
      "name": "area_state",

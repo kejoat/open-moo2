@@ -279,14 +279,19 @@ production screen is opened because the sixth design is rebuilt then (hypothesis
 |---|---|---|---|
 | +0 | 15 | `name` | verified |
 | +15 | 20 | `title` (the type of leader / officer as text) | verified |
-| +35 | u8 | `kind`: 0 ship officer, 1 colony leader (title and kind agree on 6 records seen) | hypothesis |
-| +36 | u16 | `experience`: preset 0 for ordinary leaders, 300 / 1000 / 60 for rare ones; **+1 per turn while employed** (five AI leaders, hired from turn 10 on, and the human's hired leader) | verified |
-| +38 | u16, +42 six bytes | `skills_a`, `skills_b`: skill bit fields (different bits for different titles); not decoded | hypothesis |
-| +49 | u8 | `index` (equals the record number) | verified |
-| +50 | u8 | `class_code` (3, 3, 3, 4, 4, 5 ... 0x14, 0x25 by record; unknown, perhaps the portrait) | unknown |
-| +53 | u16 | `assigned`: 0xFFFF free; AI leaders show values 0, 1, 10 after being sent (colony or star id, not resolved) | hypothesis |
-| +55 | u8 | counter that moves every turn after hire (up for some, down for others) | unknown |
-| +57 / +58 | u8 / u8 | `unk57`, **`employer`**: 0xFF free, else the empire number: the human's hire set both to 0, AI hires wrote 2, 4, 1, 3 in +58 | verified for +58 (human 0) |
+| +35 | u8 | `kind`: 0 ship officer, 1 colony leader (the routines that free a leader clear the ship's leader field for 0 and the star's leader slot for 1) | verified (code + saves, #77) |
+| +36 | u16 | `experience`: preset 0 for ordinary leaders, 60 / 150 / 300 / 1000 by tier; **+1 per turn while employed**, capped at 30000. Level thresholds: below 60 level 0, below 150 level 1, below 300 level 2, below 500 level 3, from 500 level 4, from 1000 level 5 (the top level only with a flag) | verified (saves), thresholds static (#77) |
+| +38 | u32 | `skills_common`: bit mask of the common skills (an entry's bit is tested against the leader's mask in the skill table of the EXE) | static, bits not named (#77) |
+| +42 | u32 | `skills_special`: bit mask of the special skills | static, bits not named (#77) |
+| +46 / +47 / +48 | u8 x 3 | `trait_id0..2`: up to three extra ability ids (0 none; a few leaders have one, 0x34 / 0xB7 / 0x15 + 0x9B ...; the random hero of the pool gets `rnd(102) - 1` and `rnd(102) + 100` at new game) | static, values seen in saves (#77) |
+| +49 | u8 | `picture`: index of the portrait entry (equals the record number in every save seen) | verified by use (portrait load) (#77) |
+| +50 | u16 | `rating`: the cached "skill value" of the leader (3 .. 37): the sum of the point values of the leader's skills that fit the leader's kind, plus 1, 3 or 4 for each extra ability by its cost class; it drives the hire price and upkeep | static (the routine that computes it is called for every record at new game), values plausible (#77) |
+| +52 | u8 | unknown, 0 in every record of every save | unknown |
+| +53 | s16 | `assigned`: -1 none; kind 0 = ship slot number, kind 1 = star number (a hired leader sent to a place; the routines that free a leader write -1 here and in the target's leader field) | verified (AI leaders 0, 1, 10 seen; ship and star targets from code, #77) |
+| +55 | u8 | `timer`: **status 4 (offered): counts up by 1 per turn from 0, the offer is withdrawn after 29 turns; status 1 (hired, on the way): counts down by 1 per turn to 0 = arrived; status 0 / 2: 0** | verified over 16 turns (offered leaders 1 .. 6, travellers 4 .. 0, #77) |
+| +56 | u8 | `level_changed`: set to 1 when experience raised the leader's level (the colony is recalculated) | static (#77) |
+| +57 | u8 | **`status`**: 0xFF not in play yet (also: withdrawn offer), 0xFE dead, 0 hired and idle (the empire's pool), 1 hired and assigned or travelling, 2 in limbo (temporary while a leader is moved), 4 **offered for hire to the empire in +58**, 5 marooned hero waiting at star `assigned` (it can be picked up there) | verified: 0xFF -> 4 -> 0 over the offer and hire, 4 for the two offers, 1 for an AI hire, 5 for the three marooned leaders of a start save (#77); 0xFE and 2 static |
+| +58 | u8 | **`employer`**: the empire number the leader is hired by or offered to; 0xFF none. Offers and hires of one kind per empire are limited to four: a new offer replaces the oldest offer when the four are used, and is not made when all four are hired | verified (human hire wrote status 0 + employer 0, AI hires 2, 4, 1, 3), limit static (#77) |
 
 Hiring (headless, stardate 3501.7 after 17 turns: a leader offer popped up with a hire price of 100 BC and a leader
 upkeep of 0 BC a turn): the offered record changed only in +57/+58 (0xFF -> 0); the player's treasury fell by 100 BC, the
@@ -401,9 +406,216 @@ in the order of the table at the top; the "unknown" region after the stars is re
 The C++ reader is `save::read_galaxy_block` (`src/save/src/game_state.cpp`); `save::to_game_state` builds the
 simulation records (stars, nebulae, extent) from it.
 
+## Named 2026-12-15, part 4: file map, settings, leaders, events, Antarans, queues (issue #77)
+
+Method: the order and sizes of the original's own read sequence (disassembly of its load routine: one read per table,
+`size` and `count` in registers) give the **complete file map**; each table was then named from the routines that use it
+(decompiled locally, not published) and checked against **live memory** (headless run of the English 1.31 on the
+corpus saves, 2026-12-15: the memory of every tail table equals the file bytes after a load, with the two exceptions
+named below) and against the 98 saves of the corpus (36 turns of one game plus single-purpose saves). Offsets are file
+offsets unless noted. Names are ours (`savecmp.py`). *static* = read from code only, *verified* = observed in saves or
+in the running game.
+
+### Unknown ranges before this part
+
+| Range | Size | State before #77 |
+|---|---|---|
+| header 0x2E .. 0x257 (settings block) | 553 | unknown (only the RNG seed and the slot byte named) |
+| leader records, bytes +38..+58 | 21 of 59 x 67 | `skills_a/b`, `class_code`, one counter unknown |
+| player record | 2982 of 3753 x 8 unnamed | tech state, race bytes, score parts, histories, hero timer, ... |
+| colony record | 229 of 361 unnamed | (still open, below) |
+| star record | 81 of 113 unnamed | (still open, below) |
+| tail 0x31B4C .. 0x32898 | 3404 | only the galaxy scalars (#61) and the turn counter named |
+
+After this part the unnamed bytes are: header 0 (every byte of the settings block is either named or documented as the
+player's own option), leader 1 (+52, always 0), player 1245 (list below), colony 229, star 81, ship 98 (unchanged), tail 0.
+
+### Complete file map (1.31, 208,000 bytes)
+
+Every row is one read of the loader, in file order (`n x size` = count x element size). The sum reaches the reserved
+block exactly (0x32898 + 1000 = 208,000), which proves there is no gap. *Static* (loader) and *verified* (memory equal).
+
+| File offset | Size | Content |
+|---|---|---|
+| 0x00 | 4 | format version 0xE0 (the loader refuses other values) |
+| 0x04 | 37 | save description text (the slot's name) |
+| 0x29 | 4 | stardate x 10 (u32; 35000 = 3500.0) |
+| 0x2D | 1 | `game_mode` (0 single player in every save seen) |
+| 0x2E | 553 | settings block (below) |
+| 0x257 | 4 | RNG state |
+| 0x25B | 2 | colony count field (`colony_slot_high_water`) |
+| 0x25D | 250 x 0x169 | colonies |
+| 0x162E7 | 2 + 360 x 0x11 | planet count, planets |
+| 0x17AD1 | 2 + 72 x 0x71 | star count, stars |
+| 0x19A9B | 67 x 0x3B | leaders |
+| 0x1AA0C | 2 + 8 x 0xEA9 | player count, players |
+| 0x21F56 | 2 + 500 x 0x81 | ship count, ships |
+| 0x31B4C | 5 x 0x1C | popup box states (map screen) |
+| 0x31BD8 | 5 x 2 | popup box order |
+| 0x31BE2 | 0x22 | galaxy scalars and nebulae (#61) |
+| 0x31C04 | 12 | history block: u16 step (2), u16 recorded turns (= turn number, cap 350), u16 x 4 per-graph maxima (start at 1) |
+| 0x31C10 | 2 + 50 x 19 | report count, report queue (empty in every save: cleared by the turn) |
+| 0x31FC8 | 18 | `reports_done` u8, `interesting[8]` u8, `colonize_check[9]` u8 (per empire flags) |
+| 0x31FDA | 36 x 9 | **event slots** (below) |
+| 0x3211E | 100 x 18 | message queue records (below) |
+| 0x32826 | 3 x 8 | per empire: first message index, capacity, count (below) |
+| 0x3283E | 2 | `msgs_shown_mask` (bit per empire), `news_shown` |
+| 0x32840 | 16 | council state u16, next council turn u16 (25 at the start), Antaran strength level u16, invasion chance u16, save-block code u16, last event stardate u32, event delay u16 |
+| 0x32850 | 0x42 | Antaran state (below) |
+| 0x32892 | 6 | map view at saving (#61) |
+| 0x32898 | 1000 | reserved, read and ignored |
+
+Exceptions to "memory equals file": the **nebula** block (20 bytes at 0x31BEF) is rewritten after the load (the in-memory
+copy is not the file bytes; the file layout is the one of #61, drawn pixel-exact) and the **options** inside the settings block (next section).
+
+### Settings block (0x2E, 553 bytes)
+
+The block is the one the game also keeps in its own settings file (a separate small file in the game folder, read at
+start). A **load copies only the new-game parameters from the save and leaves every other byte at the player's own
+value** (verified live 2026-12-15: after loading a save whose block was changed at +0x00, +0x11, +0x12 and +0xD2 those
+bytes kept the player's values, while +0x02 and the parameters changed at +0xD3, +0xD4, +0xD7, +0xD9 took the save's
+values). Offsets are inside the block (add 0x2E for the file offset).
+
+| Block offset | File | Size | Name | Status |
+|---|---|---|---|---|
+| +0x00 .. +0x0D | 0x2E | 14 | option flags of the options screen (sound, music and display switches, 0 or 1) | player options, not part of the game state |
+| +0x02 | 0x30 | 1 | `options_restored`: the only option byte the load takes from the save | static + verified live |
+| +0x11 .. +0x14 | 0x3F | 4 | switch and volume pairs (volumes 50 by default; slider position = value x 155 / 100) | player options |
+| +0x15 | 0x43 | 1 | slot of the last save (255 = none); rewritten by the game on every save and load, ignore in diffs | verified |
+| +0xD2 | 0x100 | 1 | player option 0..4 (not restored, 0 in the saves seen) | player option |
+| +0xD3 | 0x101 | 1 | `antarans_enabled`: Antaran attacks option (default 1); the turn logic runs the Antaran invasion check only when it is not 0 | static, equals the earlier live note (#48) |
+| +0xD4 | 0x102 | 1 | `difficulty` 0 .. 4 (0 Tutor ... 4 Impossible, #48) | verified earlier |
+| +0xD5 | 0x103 | 1 | `player_count`: number of empires (2 and 5 seen; equals the player table count in all 98 saves) | verified |
+| +0xD6 | 0x104 | 1 | `galaxy_size`: 0 small (20 stars), 1 medium (36 stars) | verified (98 saves) |
+| +0xD7 | 0x105 | 1 | `galaxy_option`: default 1, only read by the load, save and network sync code (probably the galaxy age) | unknown role |
+| +0xD8 | 0x106 | 1 | `tactical_combat_off`: 1 = tactical combat off (the harness saves have it on, the game default is off, #48 note) | static + earlier live note |
+| +0xD9 | 0x107 | 1 | `civilization_level`: 0 pre-warp, 1 average, 2 advanced; selects the starting equipment | static, equals earlier note |
+| +0xDA | 0x108 | 4 | `galaxy_seed`: RNG state at the start of the galaxy generation (shown as the map seed) | verified earlier |
+
+The rest of the block (+0x16 .. +0xD1, +0xDE ..) holds the modem and network setup defaults and the player's other
+settings; it is not game state and stays untouched by a load.
+
+### Leaders (the pool, hired and offered)
+
+The table at 0x19A9B is the leader pool of the whole game: 67 records, filled from the game's leader data file at
+new game (names, titles, kind, tier experience and skill masks) and then changed by play. The field table is in the
+part 2 section above (rows +35 .. +58, updated here). **Life cycle (status, +57), verified over 32 turns and one hire:**
+`0xFF` (not in play) -> `4` (offered to empire `employer`, `timer` counts the age) -> `0` or `1` (hired: `1` while
+travelling to the assignment with `timer` as the remaining travel turns, `assigned` = ship slot or star) -> `0xFE`
+(dead). Marooned heroes start as `5` at a star (`assigned` = star number, 3 records in the start save seen). The AI hires
+without an offer step (status `1` at once). The human's `leader_hired_flag` (player +0xE75) is set to 1 by a hire.
+Experience grows by 1 per turn for a hired leader; the player's `last_hire_stardate` (player +0xE6A, u16 stardate x 10) is the
+turn of the last hire (verified, #44).
+
+### Events (36 slots of 9 bytes at 0x31FDA)
+
+One slot per **event kind** (index 0 .. 35); a new event of a kind overwrites the slot of that kind. Record:
+
+| Offset | Size | Name | Meaning |
+|---|---|---|---|
+| +0 | u8 | `subject` | empire number the event happens to, 0xFF none |
+| +1 | u8 | `state` | 0 free, 1 just created, 2 ongoing, 3 finished (kept in the slot), 4 ongoing with an announcement due, 5 finished with an announcement due, 6 started with an announcement due |
+| +2 | u8 | `timer` | turns until the effect (kinds with a delay), 0xFF or 0 otherwise |
+| +3 | s16 | `target` | depends on the kind: planet number, colony, star, ship slot, technology id or an amount |
+| +5 | s16 | `amount_a` | second value (remaining strength, second technology, ...), -1 none |
+| +7 | s16 | `amount_b` | third value (initial strength, ...), -1 none |
+
+Empty slot: `FF 00 00 FF FF FF FF FF FF`. State machine, static from the per-turn routine and **verified live for kind 6**:
+at the start of each turn `5 -> 3`, `4 / 6 -> 2`; a slot in state 1 becomes 6 and its effect runs; the announcement screen
+then shows slots in states 4 / 5 / 6 (`news_shown` in 0x3283F is set when that screen was shown). Every 20 turns (stardate x 10 divisible by 20) all slots are
+cleared if none is free. Kinds with a delay get a `timer` of about 10 turns minus the difficulty value.
+
+Kinds read from the code (others only as index): 0 gives one or two technologies (`target`, `amount_a` = tech ids) to the
+subject; 1 changes a planet's type (`target` = planet); 2 an incoming impact on a planet with a countdown (`amount_a` /
+`amount_b` remaining / initial strength, `timer` turns); 3 moves 50 .. 99 research points (capped at what the empire has
+stored) into a tech reward; 6 gives `target` BC; 7 a planetary quake on `target`; 8 loses the officer of the ship `target`;
+9 a hyperspace disturbance with an up-to-20-turn run; 0x0A an industrial accident on a colony; 0x0B lowers and 0x0C raises a
+planet's richness (by 1 / 2 steps, capped); 0x10 disease outbreak and 0x11 population boom on `target`; **0x13 .. 0x17 the
+five monster kinds** (`target` = star where it roams, `subject` the empire it was last seen by, `amount_a` its
+remaining strength); the announcement-only kinds 0x1C .. 0x23 never leave state 5 (council, Orion, Antares and
+elimination news).
+
+*Live check 2026-12-15* (1.31 EN, headless, saved game of turn 16): writing `00 01 00 09 03 00 FF FF FF` into slot 6
+(kind 6, `target` = 777) of the running game and ending the turn gave: treasury 245 -> 1035 (= +777 +13 income), the
+announcement screen appeared, slot 6 became state 5 with `target` unchanged, `news_shown` 0 -> 1. The saves of all 32
+observed turns had no active event (the random events start later).
+
+### Antaran state (0x32850, 0x42 bytes), council and counters
+
+Static, from the build-up and deployment routines; all zero in every save of the corpus (the Antaran build-up starts at
+stardate 3500 + 25 turns and the first attacks come much later), so only the layout is established:
+
+| Offset | Size | Name | Meaning |
+|---|---|---|---|
+| +0 | s16 | `invasion_pressure` | raised when a deployed fleet is smaller than the built one, then used in the attack chance roll |
+| +2 / +4 | s16 | `offense_points` / `defense_points` | resource pools: at every 25th turn after a start delay the offense pool grows by `n x 100%` rounded up (n = number of the mark; 150% on Hard, 200% on Impossible), and a second amount goes to the defense pool, or to the offense pool when the defense is full (matches the earlier live note, #48) |
+| +6 | 9 x s16 | `defense_ships0..8` | defensive ships built, by ship size 0 .. 8 |
+| +0x18 | 9 x s16 | `offense_ships0..8` | offensive ships built, by size |
+| +0x2A | 9 x s16 | `offense_deployed0..8` | offensive ships currently deployed, by size |
+| +0x3C | u8 | `invasion_stopped` | the turn logic skips the invasion check when set (stays 0 in the saves) |
+| +0x3D | u32 | `last_attack_stardate` | stardate x 10 of the last deployment (the arrival check compares with the current stardate - 1) |
+| +0x41 | u8 | `player_mask` | bit per empire already handled by the arrival check this turn (cleared by the turn start) |
+
+`antaran_strength_level` (0x32844) and `antaran_invasion_chance` (0x32846) are u16 parameters set during the build-up;
+`save_block_code` (0x32848) disables saving when non-zero (0 in all saves); `council_session` (0x32840) is 0 in every save (hypothesis: set while a council session runs) and `next_council_turn` (0x32842) is 25 in every start save. **Counters seen over 32 turns:** `event_delay`
+(0x3284E) 2, 3, 4, 5, then stays 5; `last_event_stardate` (0x3284A) 35000 (3500.0) all the time; history
+step 2 and recorded turns = turn number (1 .. 32), history maxima (0x31C08 + 2k) start at 1 and rise when a graph value
+exceeds them (4th maximum 2 -> 3 at turn 29).
+
+### Message queue (0x3211E) and report queue
+
+100 records of 18 bytes shared by the human empires: with five empires each gets 20 (first index 0, 20, 40, 60, 80;
+capacity 20; count at 0x32836). A record starts with `kind` (u8, 0 .. 0x11) and `priority` (u8; a full queue
+replaces the lowest priority); kind 0 messages carry a subtype in byte +3 and a planet / colony number in +2 (samples
+`00 00 28 04 01 00 ...` and the food shortage `00 00 58 04 04 00 ...` of #40); the other bytes are 0. The records are
+what the "message" button of a turn lists. The report queue (50 x 19 bytes, 0x31C12) is emptied at every turn start, so it
+is empty in any save written from the map; its record layout stays open.
+
+### Player record map (static access sites, #77)
+
+Named fields were added to `savecmp.py` where the use is clear. Fields marked *hypothesis* are named from the routines
+that read them (not from an observed change).
+
+| Offset | Size | Name | Status |
+|---|---|---|---|
+| +0x24 | u8 | `eliminated`: 0 for every active empire (tested by 67 routines: message sharing, ship slots, turn processing) | hypothesis |
+| +0x25 | u8 | `race_index` (5, 2, 6, 0, 10 in the five empires of the sample game) | hypothesis |
+| +0x26 | u8 | `color_index` (index into colour and fire-point tables) | hypothesis |
+| +0x27 | u8 | `ai_personality` (earlier note, #67) | earlier |
+| +0x28 | u8 | `control`: 100 for the human (111 of 111 saves), 0 .. 5 for AI empires (differs per game; the human test of 96 routines is `== 100`) | verified for the human, AI codes open |
+| +0x29 | u16 | `home_planet`: planet number of the empire's capital | verified (the planet is owned by that empire's colony in 554 of 554 empire records of the corpus) |
+| +0xC4 | 83 x u8 | `area_state0..82`: one state per research area (1 .. 3) | hypothesis |
+| +0x117 | 212 x u8 | **`tech_state[id]`**, `id` 1 .. 211 (index 0 unused): 0 locked, 1 researchable, 3 known (2 seen only in `area_state`) | verified: three completions in 36 turns changed 1 -> 3 and unlocked the follow-ups 0 -> 1 |
+| +0x1EF .. +0x1F2 | 4 x u8 | `orion_flag`, `antares_flag`, `council_wins`, `eliminations`: parts of the final score | hypothesis |
+| +0x202 | u16 | `captured_colonists`: score part | hypothesis |
+| +0x204 .. +0x206 | 3 x u8 | per-empire design theme bytes (`FF`, 2, 5 for the human), read by the ship design routines | unknown role |
+| +0x224 | u16 | 330 in all empires, read by the history recorder | unknown |
+| +0x229 | 5 x u32 | five stardate stamps, all 35000 at the start | hypothesis |
+| +0x89F | u8 | `government`: 0, 2, 4 or 6 (4, 2, 6, 2, 0 in the sample); selects one starting technology | hypothesis |
+| +0x8A0 | 30 x u8 | `trait_bytes`: the race's bonus bytes (food, industry, research, ship and ground combat values), read by the economy and design routines | hypothesis |
+| +0x8DF | 4 x 350 | `history0..3` (graph data, #44) | verified (#44) |
+| +0xE6A | u16 | `last_hire_stardate` | verified (#44) |
+| +0xE71 / +0xE72 | u8 / u8 | council vote and surrender choice, 0xFF = none (255 in every save) | hypothesis |
+| +0xE73 | u16 | `lucky_turns`: turns since the last good event of an empire (events routine) | hypothesis |
+| +0xE75 | u8 | `leader_hired_flag` | hypothesis (set by the hire routine) |
+
+Still unnamed in the player record (1245 bytes): 0x00, 0x2B .. 0x31, 0x36 .. 0xA5 (counters and per-turn totals, 112
+bytes, 6 vary), 0xB6 .. 0xC3, 0x1F3 .. 0x203 and 0x204 .. 0x322 except the rows above, the per-design tails inside the six
+design slots, 0x578 .. 0x583, 0x58C .. 0x5A3, 0x5C4 .. 0x60E (research agreement values), 0x61F .. 0x626, 0x63F .. 0x68E,
+0x6CF .. 0x6D6, 0x6DF .. 0x736, 0x737 .. 0x7EB (AI diplomacy bookkeeping, #67 arrays beyond k = 5), 0x7ED .. 0x896,
+0x8BE .. 0x8DE (32 bytes, 31 vary over the corpus: set by the empire set-up), 0xE5F .. 0xE69 and 0xE76 .. 0xEA8 (cheat
+and bookkeeping flags, 0 in all saves). The per-pair arrays of #67 explain most of 0x5C4 .. 0x896.
+
+### Still open after this part
+
+- Colony record 229 unnamed bytes (per-colony counters at +0x12E, building bit fields at +0x4C .. +0xB3, ...), star record 81
+  (visit bits, specials), ship record 98 (the leader slot at +0x74 was found, #77 code: it holds the officer's record number).
+- Event kinds without an effect description; the report record layout; the Antaran state with real values (needs a late game);
+  the message record payload by kind; `galaxy_option` role; skill bit names; the options-block bytes (not game state).
+- The first change of the AI hire rules (status 1 without an offer) was only seen for the first hire per empire.
+
 ## Open from the verification plan
 
-Done: steps 1, 2 and 4 for colony, player, ship table, designs, BUY, tax and leaders (above). Open: diplomatic
-relations (needs contact), the second research-target byte, leader skill bits and `class_code`, the tail tables
-(0x31B4C..), the history arrays' meaning, the per-turn counters at colony +0x12E, the preset specials bit field of
+Done: steps 1, 2 and 4 for colony, player, ship table, designs, BUY, tax, leaders, diplomacy and the tail tables (above). Open:
+the second research-target byte, the leader skill bit names, the history arrays' meaning, the per-turn counters at colony +0x12E, the preset specials bit field of
 designs, the remaining weapon `mods` bits, and step 5 (1.50 line).

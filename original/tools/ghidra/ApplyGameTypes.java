@@ -37,6 +37,7 @@ public class ApplyGameTypes extends GhidraScript {
 					DataType base = scalar(kind, size);
 					DataType dt = cnt > 1 ? new ArrayDataType(base, cnt, base.getLength()) : base;
 					if (kind.equals("s")) dt = new ArrayDataType(CharDataType.dataType, size, 1);
+					if (kind.equals("h")) dt = new ArrayDataType(ByteDataType.dataType, size, 1);
 					s.replaceAtOffset(off, dt, dt.getLength(), f.get("name").getAsString(), null);
 					count("field");
 				}

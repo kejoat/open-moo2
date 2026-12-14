@@ -47,7 +47,7 @@ pinned RNG state. The experiments and the fields they named are in
 
 ```
 { "size_a", "size_b", "size_equal", "changed_bytes", "ignored_offsets", "identical",
-  "regions": [ { "name": "header|colony|planet|star|player|ship|planet_count|star_count|player_count|ship_count|leader|turn_counter",
+  "regions": [ { "name": "header|colony|planet|star|player|ship|planet_count|star_count|player_count|ship_count|leader|turn_counter|event|msg|antarans|council|galaxy|... (every table of the file map, save.md part 4)",
                  "start", "end", "changed_bytes",
                  "elements": [ { "index", "offset",
                                  "fields":  [ { "field", "offset", "before", "after" } ],     # named fields
@@ -57,7 +57,7 @@ pinned RNG state. The experiments and the fields they named are in
 
 Region and field names follow [`docs/re/formats/save.md`](../../../docs/re/formats/save.md); each element lists its
 named fields that changed and every other changed byte as an unknown range relative to the element, so nothing is
-hidden. The leader table (67 x 59 from 0x19A9B), the player table (0x1AA0E, including the six ship design slots) and the ship table (500 x 0x81 from 0x21F58) are named regions, each with its u16 count region before it; bytes after the ship table (0x31B4C to the end) come as `raw_ranges`.
+hidden. The leader table (67 x 59 from 0x19A9B), the player table (0x1AA0E, including the six ship design slots) and the ship table (500 x 0x81 from 0x21F58) are named regions, each with its u16 count region before it; every table after the ship table (0x31B4C .. 0x32898: popup boxes, galaxy scalars, history block, report and message queues, event slots, council and Antaran state, map view) is a named region too, so `raw_ranges` only reports changes in the reserved last 1000 bytes. Field values of kind hex (history arrays, trait bytes) are cut in the text summary; `--json` has them in full.
 `--ignore 0x43` (repeatable, `a-b` ranges) removes offsets before comparing: the byte at 0x43 holds the slot of the last
 save (settings copy), so a before and an after save always differ there.
 
