@@ -377,6 +377,24 @@ gifts, leaders and events; Uncreative races reveal one hidden application per ga
 (default, data byte at 0x191CB4) hides applications without the combat flag. Model: `tools/research.py`, oracle check
 `tools/oracle/check_research.py`. Open: the AI's tech value weights (candidate set and roulette pick documented).
 
+## Galaxy generator (#70, [`docs/re/galaxy-generator.md`](../docs/re/galaxy-generator.md))
+
+*Verified 2026-12-15:* `tools/galaxygen.py` (driven by `moo2rng.py`) reproduces 12 recorded new games exactly: every
+random draw (850 to 17,000 per game: n and state) and every star and planet field written. Covered: all four galaxy
+sizes, all three ages, 2 to 8 players, all difficulties, pre-warp and average starts, several race picks; advanced
+starts match up to the special star, their colony step is not modelled. Order: star-name shuffle, reseed, nebulae,
+stars, per-star contents, black holes, a lane connectivity test (`rnd(2)` per join), home worlds, the special star,
+monsters, wormholes, stranded leaders, final reseed. **The player's data shapes the galaxy:** the star name list and
+the label font widths decide star spacing, the nebula picture sizes decide nebula places and which black holes become
+stars (so another language may give another galaxy from the same seed: *hypothesis*); the model reads these from the
+player's install. Facts: a huge galaxy has 71 stars; the special star is always star 0, swapped with a star near the
+centre, never a home star and never given a special. Classic quirks: some random picks only widen when an item is
+taken; the home orbit pick accepts occupied orbits (homes can have fewer than 3 planets); one food-world candidate list
+is shared by all players; monster upgrade entry 4 equals entry 1; the stranded-leader limit is compared with the map
+zoom variable; the nebula mask is read 4 bytes early; the wormhole shuffle uses 1-based values as 0-based indices;
+ties are ordered by the unstable Watcom `qsort` (ported). Open: the 250-body limit step (never hit), advanced-start
+colonies, other languages, 1.40b23/1.50.
+
 ## Economy (#68, [`docs/re/economy.md`](../docs/re/economy.md))
 
 *Verified 2026-12-14:* `tools/economy.py` models the whole colony pass (per-colony food, industry, research, BC, upkeep,
