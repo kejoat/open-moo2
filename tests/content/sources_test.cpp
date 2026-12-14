@@ -153,9 +153,17 @@ TEST_CASE("prepare_source: ISO and BIN/CUE are extracted and cleaned up", "[cont
         CHECK_FALSE(fs::exists(p.root / "FONTS.LBX"));
     }
     SECTION("errors") {
-        write_file(root / "a.mds", "x");
+        write_file(root / "a.mds", "x");  // no .mdf data file next to it
+        write_file(root / "b.mdf", "x");
+        write_file(root / "b.mds", std::string(8, 'x'));
         try {
             (void)c::prepare_source(root / "a.mds", {});
+            FAIL("expected an error");
+        } catch (const c::ImportError& e) {
+            CHECK(e.code() == "io-error");
+        }
+        try {
+            (void)c::prepare_source(root / "b.mds", {});
             FAIL("expected an error");
         } catch (const c::ImportError& e) {
             CHECK(e.code() == "disc-image-unsupported");
@@ -463,6 +471,6 @@ TEST_CASE("tool: import detect and run with a disc image", "[cli][import][disc]"
     CHECK(run.second.find("\"source_kind\": \"disc-image\"") != std::string::npos);
     CHECK(fs::exists(root / "data" / "FONTS.LBX"));
     CHECK(fs::is_empty(root / "scratch"));
-    const auto bad = run_tool({"--json", "import", "detect", "--source", c::to_utf8(root / "x.mds")});
+    const auto bad = run_tool({"--json", "import", "detect", "--source", c::to_utf8(root / "x.nrg")});
     CHECK(bad.first != 0);
 }

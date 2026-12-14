@@ -44,9 +44,10 @@ TEST_CASE("tool: every command prints exactly one usage line with its arguments"
         {{"lbx", "info"}, "usage: openmoo2-tool [--json] lbx info FILE\n"},
         {{"lbx", "extract"}, "usage: openmoo2-tool [--json] lbx extract FILE --out DIR [--dry-run] [--force]\n"},
         {{"import", "detect"},
-         "usage: openmoo2-tool [--json] import detect [--source <folder|image>]... [--scratch-dir <folder>]\n"},
+         "usage: openmoo2-tool [--json] import detect [--source <folder|image|patch.zip>]... [--scratch-dir "
+         "<folder>]\n"},
         {{"import", "run"},
-         "usage: openmoo2-tool [--json] import run [--source <folder|image>]... [--data-dir <folder>] "
+         "usage: openmoo2-tool [--json] import run [--source <folder|image|patch.zip>]... [--data-dir <folder>] "
          "[--scratch-dir <folder>] [--dry-run] [--allow-unknown]\n"},
         {{"import", "verify"}, "usage: openmoo2-tool [--json] import verify [--data-dir <folder>]\n"},
     };
