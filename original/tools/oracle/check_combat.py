@@ -663,6 +663,32 @@ def check_auto_resolve(w: World, n: int, rng: random.Random):
     return n, bad
 
 
+F_DISSIPATOR, F_RETREAT, F_RETARGET_AT = 0x42A61, 0x45964, 0x3891E
+
+
+def check_retreat(w: World, n: int, rng: random.Random):
+    """0x42a61 retreat blocker, 0x45964 retreat with 0x4588c (held effects end); missile retargeting replaced."""
+    bad = []
+    w.o.replace(F_RETARGET_AT, lambda o, r: None)
+    w.o.w16(G_DRAW_EFFECTS, 0)
+    for _ in range(n):
+        which, i, side = rng.randrange(2), rng.randrange(N_SHIPS), rng.randrange(15)
+        if which == 0:
+            r = _state_case(w, rng, lambda b: b.dissipator_present(side),
+                            lambda b: C.s16(w.o.call(F_DISSIPATOR, eax=side).eax))
+        else:
+            def prep(b):
+                for s in b.ships:
+                    s.stasis_by = rng.choice([0xFF, i, rng.randrange(N_SHIPS)])
+                    s.black_hole_by = rng.choice([0xFF, i])
+                    s.tractor_target = rng.choice([0xFF, i])
+            r = _state_case(w, rng, lambda b: b.retreat_ship(i), lambda b: w.o.call(F_RETREAT, eax=i) and None,
+                            prep=prep)
+        if r:
+            bad.append((which, i, side, r))
+    return n, bad
+
+
 CHECKS = {
     "tables": check_tables, "distance": check_distance, "facing": check_facing,
     "range_to_hit": check_range_to_hit, "beam_modifiers": check_beam_modifiers,
@@ -671,7 +697,7 @@ CHECKS = {
     "bonuses": check_bonuses, "initiative": check_initiative, "missiles": check_missiles,
     "missile_hit": check_missile_hit, "missile_volley": check_missile_volley,
     "turn_effects": check_turn_effects, "missile_killer": check_missile_killer,
-    "auto_resolve": check_auto_resolve,
+    "auto_resolve": check_auto_resolve, "retreat": check_retreat,
 }
 
 
