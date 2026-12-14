@@ -128,7 +128,13 @@ TEST_CASE("smk: every frame and the audio of the player's clips decode (needs MO
                         const Rgb c = f->palette.colors[f->pixels[i]];
                         if (ref_rgb[base + 3 * i] != c.r || ref_rgb[base + 3 * i + 1] != c.g ||
                             ref_rgb[base + 3 * i + 2] != c.b) {
-                            ++bad_pixels;
+                            if (bad_pixels++ == 0) {
+                                std::cout << "first bad: frame " << f->index << " px " << i << " idx "
+                                          << int(f->pixels[i]) << " mine " << int(c.r) << "," << int(c.g) << ","
+                                          << int(c.b) << " ref " << int(ref_rgb[base + 3 * i]) << ","
+                                          << int(ref_rgb[base + 3 * i + 1]) << "," << int(ref_rgb[base + 3 * i + 2])
+                                          << std::endl;
+                            }
                         }
                     }
                     const std::uint64_t at = audio_bytes - f->audio[0].size();

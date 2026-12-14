@@ -137,7 +137,7 @@ TEST_CASE("smk: block types, palette updates and void blocks", "[smk]") {
     auto f1 = d->decode_next();
     REQUIRE(f1.has_value());
     CHECK(f1->palette_changed);
-    CHECK(f1->palette.colors[0] == Rgb{expand_6bit(10), expand_6bit(20), expand_6bit(30)});
+    CHECK(f1->palette.colors[0] == Rgb{40, 81, 121});
     CHECK(f1->palette.colors[1] == Rgb{0, 255, 0});                       // copied from the old entry 2
     CHECK(f1->palette.colors[2] == Rgb{0, 255, 0});                       // kept
     CHECK(std::equal(before.begin(), before.end(), f1->pixels.begin()));  // void: unchanged

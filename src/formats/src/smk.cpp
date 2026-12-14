@@ -32,6 +32,12 @@ constexpr std::array<std::uint16_t, 64> kRunLength = [] {
     return t;
 }();
 
+// Smacker widens its 6-bit colour values as v * 4 + v / 16 (0, 4, ... 60, 65, ... 255); that differs from the rounded
+// scaling of the game's own palettes (expand_6bit).
+constexpr std::uint8_t smk_colour(std::uint8_t v) noexcept {
+    return static_cast<std::uint8_t>(((v & 0x3FU) << 2U) | ((v & 0x3FU) >> 4U));
+}
+
 SmkError make_error(SmkErrorCode code, std::string_view name, std::uint64_t offset, const std::string& detail) {
     return {.code = code,
             .name = std::string{name},
@@ -441,8 +447,7 @@ Expected<SmkFrame, SmkError> SmkDecoder::decode_next() {
                 if (q + 3 > length) {
                     return fail(SmkErrorCode::bad_palette, q, "palette record ends inside a colour");
                 }
-                palette.colors[entry++] = {expand_6bit(chunk[q] & 0x3FU), expand_6bit(chunk[q + 1] & 0x3FU),
-                                           expand_6bit(chunk[q + 2] & 0x3FU)};
+                palette.colors[entry++] = {smk_colour(chunk[q]), smk_colour(chunk[q + 1]), smk_colour(chunk[q + 2])};
                 q += 3;
             }
         }
