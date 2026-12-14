@@ -88,7 +88,7 @@ a4 (A IV Network$) is a real-time 16-bit game with a daily tick, isometric map a
 reached 1.0 (tag `v1.0.0`, 2026-12-09) with C++20 + SDL3. MOO2 differs in ways that matter for planning:
 
 - **Bigger and more rule-heavy:** hundreds of techs, ship parts, races with picks, leaders, spies, diplomacy, events,
-  monsters, Antarans, the Orion guardian, a galaxy generator, tactical, strategic and ground combat, and a computer
+  monsters, race 13, the Orion guardian, a galaxy generator, tactical, strategic and ground combat, and a computer
   opponent that is part of the rules. The reverse engineering (RE) is the bottleneck, as in a4, only larger.
 - **Turn-based:** no frame timing in the rules; the state between turns is a complete, savable snapshot. This makes
   parity tests (compare after every turn) and multiplayer much simpler than in a4.
@@ -374,7 +374,7 @@ suites run locally (or on the owner's runners if he allows game data there: sepa
 
 - The complete single-player game with official 1.31 rules (all races and custom races, techs, galaxy generation,
   colonies, ship design, movement, strategic, tactical and ground combat, spies, diplomacy, leaders, events,
-  monsters, council, Antarans, Orion, all victory conditions) and the classic computer opponents.
+  monsters, council, race 13, Orion, all victory conditions) and the classic computer opponents.
 - Hotseat multiplayer.
 - Original screens in Classic and Modern presentation (levels 1-2), original sound effects and music; videos if
   cheap (owner question 3).
@@ -406,7 +406,7 @@ own words → code from the spec → comparison test.
 | M5 Saves | full read/write + sidecar | phase 4 | all saves round-trip; remake saves load in DOSBox |
 | M6 New game | galaxy generator, races, picks, home systems | phase 5 | same seed → same galaxy for N seeds × sizes |
 | M7 Ships and combat | design, movement, strategic, tactical and ground combat | phase 5 | staged battles identical |
-| M8 Remaining rules | diplomacy, spies, leaders, events, monsters, council, Antarans, victory | phase 5 | multi-turn runs identical with an idle human |
+| M8 Remaining rules | diplomacy, spies, leaders, events, monsters, council, race 13, victory | phase 5 | multi-turn runs identical with an idle human |
 | M9 Classic AI | the original AI, bit-exact | phase 5 (AI) | long AI-only runs identical on N galaxies |
 | M10 → 1.0 | options, data mods, hotseat, audio/video, packages, parity list | all | parity list closed; fresh install from every source on Windows and Linux |
 

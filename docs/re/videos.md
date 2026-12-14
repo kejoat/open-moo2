@@ -76,11 +76,11 @@ order *(static; each branch marked verified below was triggered in the running g
 | Else, at most one player (any kind) alive | `GENWINFN` (483, 37 s) for the winner | *verified*: eliminated the four rivals; the clip ran (and, in my artificial run, a second time before the score screen; probably an effect of the state written, not a rule) |
 | Else a council winner is set (`var_council_winner`, 0x1920e0, -1 = none) and it is **not** the current player | `LOSERFIN` | *verified*: wrote another player's number |
 | Else a council winner is set and it **is** the current player | **no clip** in this routine, only the score | *verified* (no clip within 100 s); the winner's clips were already played when the council announced the vote, see below |
-| Else any player has the "defeated the Antaran homeworld" flag (player +0x1f0) | `ANWINFIN` (323, 25 s), then `GENWINFN` | *verified*: set the flag; 323 frames, then 483 |
+| Else any player has the "defeated the race 13 homeworld" flag (player +0x1f0) | `ANWINFIN` (323, 25 s), then `GENWINFN` | *verified*: set the flag; 323 frames, then 483 |
 
 After every branch the game computes the Hall of Fame score for that player (routine 0x9f712) and
 shows the score screen (*verified*: time in turns, population icons, players eliminated, captured colonists, technology,
-captured Orion, defeating the Antaran homeworld, total).
+captured Orion, defeating the race 13 homeworld, total).
 
 **Council victory announcement** (*static*, not run): the council vote routine (0x1660b) selects the winner, records it
 and, if the winner is the current (human) player, plays `WININFIN` (503, 39 s) then `GENWINFN` (`video_end_council_win`,
@@ -101,8 +101,8 @@ All *static*; each runs only for a human player.
 | Clip | When | Context |
 |---|---|---|
 | `ORIONFIN` | the human captures the Orion homeworld: the planet's defender is player 9 and loses; the game sets the player's "captured Orion" flag (+0x1ef) and plays the clip (also from the combat-result switch when a result flag of the battle record is set) | counts in the score screen ("captured Orion") |
-| `DIMTVFIN` | at the start of a battle at the extra star whose number equals the star count (the Antaran homeworld) when the attacker is the human, before the battle | hypothesis for the name: the tech #135 at the Antaran homeworld |
-| `ANATKFIN` | first Antaran attack warning: once per human player (bit mask 0x1911b5), when an Antaran fleet is under way to a star known to the player (50 %) or when no Antaran fleet is travelling | the clip replaces or precedes the message |
+| `DIMTVFIN` | at the start of a battle at the extra star whose number equals the star count (the race 13 homeworld) when the attacker is the human, before the battle | hypothesis for the name: the tech #135 at the race 13 homeworld |
+| `ANATKFIN` | first race 13 attack warning: once per human player (bit mask 0x1911b5), when a race 13 fleet is under way to a star known to the player (50 %) or when no race 13 fleet is travelling | the clip replaces or precedes the message |
 | `AMEBAFIN` | a monster of ship-owner number 10 destroys a human colony (the planet is then set to type 0 with no food) | hypothesis: owner 10 is the Space Amoeba (clip name) |
 | `PLNTDFIN` | a planet of a human is destroyed (battle record flag +0x276, or the destroy choice of the bombardment menu) | hypothesis: hull class 5 planet destruction |
 

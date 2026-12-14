@@ -86,7 +86,7 @@ class Tables:
 class Options:
     """Game-wide switches the research code reads (own names; the global addresses are in docs/re/research.md)."""
     tactical_combat_off: int = 0   # DAT 0x191CB4 (New Game option, default on): only apps with the tech_flags flag are available
-    antaran_attacks: int = 0         # DAT 0x191CAF (Antaran attacks option): app 0x34 only available when set
+    invader_attacks: int = 0         # DAT 0x191CAF (Race 13 attacks option): app 0x34 only available when set
     civilization_level: int = 0   # DAT 0x191CB5: 0 pre-warp, 1 average, 2 advanced
     difficulty: int = 0           # DAT 0x191CB0 (0 Tutor .. 4 Impossible): 0 = the AI skips the personality threshold
     stardate_x10: int = 35000     # DAT 0x18AFD8 (read as 32 bits by the value routine): early game = first 150 turns
@@ -197,7 +197,7 @@ def may_get(rec, t: Tables, o: Options, a: int) -> bool:
         elif a == 0x2A:
             return gov == 0
     elif a == 0x34:
-        return bool(o.antaran_attacks)
+        return bool(o.invader_attacks)
     elif a < 0x4D:
         if a == 0x41:
             return gov == 4
@@ -247,7 +247,7 @@ def reveal_app(rec, t: Tables, o: Options, rng, f: int) -> None:
             continue
         if astate(rec, a) == 1:
             avail += 1
-        elif astate(rec, a) == 0 and ((o.antaran_attacks or a != 0x34) and f != 6
+        elif astate(rec, a) == 0 and ((o.invader_attacks or a != 0x34) and f != 6
                                       and (not o.tactical_combat_off or t.app_flag[a] != 0)):
             cand += 1
             if rng.rnd(cand) == 1:

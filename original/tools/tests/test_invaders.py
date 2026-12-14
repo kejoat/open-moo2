@@ -1,14 +1,14 @@
-"""Tests for antarans.py with synthetic inputs (no game files). Values marked 'live' were observed in the running 1.31
+"""Tests for invaders.py with synthetic inputs (no game files). Values marked 'live' were observed in the running 1.31
 (2026-12-13, issue #48): average civilization, Tutor, turns poked to the check points."""
 import sys
 import unittest
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-import antarans as an  # noqa: E402
+import invaders as an  # noqa: E402
 
 
-class AntaranTest(unittest.TestCase):
+class InvaderTest(unittest.TestCase):
     def test_delay_by_civilization(self):
         self.assertEqual([an.delay(c) for c in (0, 1, 2)], [200, 100, 0])
 

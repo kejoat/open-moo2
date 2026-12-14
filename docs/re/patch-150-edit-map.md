@@ -28,7 +28,7 @@ re-implement as an option from the catalogue's description; an area with R range
 | diplomacy, score | B32/B45/C6/C7 | 4 | 0 | 1 | 5 |
 | fighter garrison / planet defences | B50/D17 | 2 | 0 | 1 | 3 |
 | spy rules | B10/D28 | 2 | 0 | 0 | 2 |
-| energy absorber | B15 | 0 | 1 | 0 | 1 |
+| tech #143 | B15 | 0 | 1 | 0 | 1 |
 
 One range in the program start-up path (the loader hook, section 8.2) is not an area edit.
 
@@ -49,12 +49,12 @@ One range in the program start-up path (the loader hook, section 8.2) is not an 
 - **diplomacy, score**: 0x4e810R, 0x4e83bR, 0x58f6eR, 0x8a6b5N, 0xe2861R
 - **fighter garrison / planet defences**: 0x5f6c6R, 0x9d4cdN, 0x9d4d3R
 - **spy rules**: 0x100b69R, 0x100b7aR
-- **energy absorber**: 0x3b154B
+- **tech #143**: 0x3b154B
 
 ## Findings and the order for Modern
 
 1. **Highest value first (rule fixes with a clear catalogue text):** boarding and capture (B17, C13), bombardment and
-   satellites (B23, B24), missiles (B35, D22), energy absorber (B15), strategic combat (B29, B54), colony production and
+   satellites (B23, B24), missiles (B35, D22), tech #143 (B15), strategic combat (B29, B54), colony production and
    build queue (B1, B12, B44: 19 removals, typical for removed free-cash paths), spy rules (B10).
 2. **Large but diffuse:** tactical combat flow (38 ranges), leaders and events (38), interface and turn end (65). The
    interface group is mostly display and network-message changes (section 8.5) and not rule changes.

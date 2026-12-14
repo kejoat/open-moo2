@@ -185,7 +185,7 @@ started game, compared with the file and with the same dump of the unpatched 1.4
   tables of the race customisation module (data 0x1801c8, 0x180a71..0x180ae1) change, one rendering flag is cleared.
 - **62 instruction operands** (73 bytes) are rewritten from the configuration (code bytes that equal 1.40b23 in the
   file but hold other values live), e.g. screen fade speed 10 -> 25, cloak animation speeds 1/2 -> 2/4, boarding and
-  self-destruct routines (18), Antaran ship design builders (16), a monster design builder (2), AI personality setup
+  self-destruct routines (18), race 13 ship design builders (16), a monster design builder (2), AI personality setup
   (5), fighter garrison strength 10/4/6 -> 5/2/3, a spy roll threshold 60 -> 80, two branch switches in colony
   creation (`jne` -> `jmp`), ship order limits.
 - **When:** all of this happens at program start; the code object is byte-identical between the main menu and a
@@ -302,7 +302,7 @@ equals the 1.50 file value (`EXTRACT.CFG` compared with `ruletables.py`):
 | `tech_field <name> = id prev tech1 cost level` | `tech_tier_cost` | cost and level equal 1.50 (82 rows); 74 also equal 1.31 |
 | `pop_climate`, `production_worker_base`, `pop_bonus_subterranean`, `pop_max` | `climate_pop_percent`, `mineral_output`, `subterranean_pop`, `planet_size_arrays` (last 5) | equal |
 | `food_farmer_base` | `climate_food` | twice our values (half-food units) |
-| `race_pick`, `antaran_fleet`, `ai_ship_design`, `ai_race_variant_table`, `race_personality` | RACESTUF pick costs, `antaran_fleet`, `ai_ship_design`, `ai_race_roll`, `temper_*` | not compared value by value yet |
+| `race_pick`, `race_13_fleet`, `ai_ship_design`, `ai_race_variant_table`, `race_personality` | RACESTUF pick costs, `race_13_fleet`, `ai_ship_design`, `ai_race_roll`, `temper_*` | not compared value by value yet |
 
 This is an independent confirmation of our column layout; the 1.50 keywords are a useful name list for the columns
 still named `f*`/`b*`.
@@ -395,9 +395,9 @@ already verified by value (screen fade speed 10 -> 25, cloak animation speeds).
 | `first_pop_to_production` | 2 | two `jne` turned into `jmp` in colony creation (branch switches) |
 | `ground_defense` (record fields) | 5 | fighter garrison strength 10/4/6 -> 5/2/3 and nearby ground-defence constants |
 | `race_pick` (fields) | 5 | pick-cost constants 1/2/20/40/25 -> 2/4/25/50/20 (pick valuation, D4) |
-| Antaran ship design builders (frigate, destroyer, cruiser, battleship, titan; offensive/defensive records) | 16 | colour/value bytes 0x0f/0x01 -> 0x10 and weapon-slot setup; the five tiers and the avenger monster design each have a record |
+| Race 13 ship design builders (frigate, destroyer, cruiser, battleship, titan; offensive/defensive records) | 16 | colour/value bytes 0x0f/0x01 -> 0x10 and weapon-slot setup; the five tiers and the avenger monster design each have a record |
 | `lander_ship_cost` | 1 | 0 -> 100 |
-| `missile_ammo_x2`, `fixed_research_cost`, `missile_base_ammo_basis`, `growth_rate_bonus`, `council_frequency`, `menlo_research_points`, `freighters_cash_bonus`, `skill_cost_commando` | 6 | several keywords share one operand's candidate list: the exact pairing is not resolved; the old/new values (5 -> 2, 1 -> 0, 9999 -> 1,000,000, 5 -> 0, 150 -> 0) point to missile ammo (D22), the research-cost fix (D13), a council frequency, the freighter cash bonus (D16) |
+| `missile_ammo_x2`, `fixed_research_cost`, `tech_321_ammo_basis`, `growth_rate_bonus`, `council_frequency`, `menlo_research_points`, `freighters_cash_bonus`, `skill_cost_commando` | 6 | several keywords share one operand's candidate list: the exact pairing is not resolved; the old/new values (5 -> 2, 1 -> 0, 9999 -> 1,000,000, 5 -> 0, 150 -> 0) point to missile ammo (D22), the research-cost fix (D13), a council frequency, the freighter cash bonus (D16) |
 
 Unresolved (about 17 operand groups, all hook-like pairs such as a call target replaced by a stub address and four
 fixed constants): the extension writes them from code paths that do not read a keyword storage directly (for example

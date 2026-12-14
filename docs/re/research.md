@@ -25,7 +25,7 @@ makes the check fail). *verified (run)* = seen in the running original (headless
   **+0x322 u8 target app**; +0x323 u8 `tech_gained_flag`; +0x89F u8 government (set by some techs); +0x8B4 u8 Uncreative pick
   (*hypothesis*: byte order of the race picks); +0x8B5 u8 Creative pick (verified by its effect). A player researches **one
   field at a time with one target app inside it**.
-- Globals read: `Tactical Combat off` option (0x191CB4, default 1), `Antaran attacks` option (0x191CAF), `civilization level`
+- Globals read: `Tactical Combat off` option (0x191CB4, default 1), `Race 13 attacks` option (0x191CAF), `civilization level`
   (0x191CB5: 0 pre-warp, 1 average, 2 advanced).
 - **Special fields: ids 22, 23, 28, 29, 55, 57** = exactly the six cost-50 start fields. They always give every app (3.2).
 
@@ -93,7 +93,7 @@ if r <= chance: pending = 1; acc = 0; give the field (3.2)
    players and special fields the target app moves to another selectable app of that field (the last one found); when none is
    left, and for everybody else, the field is completed (kept when an app is left) and the **target is cleared and `acc` = 0**.
 3. Otherwise: with the **Uncreative** pick one hidden app of the app's field becomes selectable when the field has none (reservoir
-   pick: the k-th hidden app is taken when `rnd(k) == 1`; hidden = state 0, not app 0x34 unless Antaran attacks is on, not field 6,
+   pick: the k-th hidden app is taken when `rnd(k) == 1`; hidden = state 0, not app 0x34 unless race 13 attacks is on, not field 6,
    with Tactical Combat off only apps with the flag); and if the app's field is state 2 it is advanced like above.
 
 ## 4. Choices
@@ -156,10 +156,10 @@ model takes them as `AiTables`.
 
 - `tech_legal` (race and option exclusions, *hypothesis*): apps 0x56, 0xC3, 0x8D are removed when the government byte is 6;
   apps 0x8E, 0x13, 0x32, 0x71 when the +0x8B6 pick is set; apps 0x06, 0x1D, 0x44, 0x57, 0xA2, 0xB2 when the +0x8B1 pick is set;
-  with Tactical Combat off apps whose flag is 0; app 0x34 unless Antaran attacks is on.
+  with Tactical Combat off apps whose flag is 0; app 0x34 unless race 13 attacks is on.
 - `tech_flags` +11: **1 = also available when Tactical Combat is off** (0 = tactical-combat tech; 1.3 cleared it for five ids).
 - `may_get` (trade/steal/gift check, verified (oracle)): not known yet; apps 0 and 0x20 never; 0x2A needs government 0; 0x41
-  government 4; 0x4D government 6; 0x5C government 2; 0x34 needs Antaran attacks; apps >= 0xCC and apps with field 0xFFFF never; the
+  government 4; 0x4D government 6; 0x5C government 2; 0x34 needs race 13 attacks; apps >= 0xCC and apps with field 0xFFFF never; the
   flag rule.
 
 ## 6. Other effects on the points and the record
@@ -170,7 +170,7 @@ model takes them as `AiTables`.
 - **Events (hypothesis, from the routine):** one event removes `min(rnd(50) + 50, acc)` from the accumulated points; another gives
   the player the **current target field free** (all apps, `acc` = 0) through the same field routine.
 - **Who calls the gain routine** (so all of them follow 3.3): diplomacy gifts, exchanges and demands, surrender, special-leader
-  hiring, the Antaran reward, scrapped enemy ships, colony capture, spying, discoveries at a star, events, the debug all-tech
+  hiring, the race 13 reward, scrapped enemy ships, colony capture, spying, discoveries at a star, events, the debug all-tech
   command. Whether research treaties change `research_total` belongs to #68.
 
 ## 7. Open

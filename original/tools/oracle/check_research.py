@@ -90,7 +90,7 @@ def rand_rec(rng: random.Random, t: R.Tables, mode: str) -> bytearray:
 def pokes(o: Oracle, rec: bytearray, opts: R.Options, state: int) -> None:
     o.write(PLAYER, bytes(rec))
     o.write(G_RESTRICT, bytes([opts.tactical_combat_off]))
-    o.write(G_FLAG34, bytes([opts.antaran_attacks]))
+    o.write(G_FLAG34, bytes([opts.invader_attacks]))
     o.w32(RNG_STATE, state)
 
 
@@ -111,7 +111,7 @@ def run(args) -> int:
             bad.append((name, case, "rec", diff, hex(gstate), hex(want_state), want_regs, got_regs))
 
     for _ in range(args.count):
-        opts = R.Options(tactical_combat_off=rng.choice([0, 0, 1]), antaran_attacks=rng.choice([0, 1]))
+        opts = R.Options(tactical_combat_off=rng.choice([0, 0, 1]), invader_attacks=rng.choice([0, 1]))
         state = rng.getrandbits(32)
         rec = rand_rec(rng, t, rng.choice(["any", "low"]))
         f = rng.choice([rec[R.OFF_TARGET], rng.randrange(-5, 83)])
