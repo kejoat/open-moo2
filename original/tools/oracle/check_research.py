@@ -40,9 +40,11 @@ def default_exe() -> Path:
 def read_tables(o: Oracle) -> R.Tables:
     import struct
     cost, flags = o.read(TABLE_COST, 83 * 23), o.read(TABLE_FLAGS, 212 * 13)
-    crow = [dict(cost=struct.unpack_from("<I", cost, i * 23 + 18)[0], f8=struct.unpack_from("<H", cost, i * 23 + 8)[0])
+    crow = [dict(cost=struct.unpack_from("<I", cost, i * 23 + 18)[0], f8=struct.unpack_from("<H", cost, i * 23 + 8)[0],
+                 level=cost[i * 23 + 22])
             for i in range(83)]
-    frow = [dict(f6=struct.unpack_from("<H", flags, i * 13 + 6)[0], flag=flags[i * 13 + 11]) for i in range(212)]
+    frow = [dict(f6=struct.unpack_from("<H", flags, i * 13 + 6)[0], flag=flags[i * 13 + 11], w9=flags[i * 13 + 9])
+            for i in range(212)]
     t = R.Tables.from_rows(crow, frow)
     for f in range(83):                       # what the original's start-up code stores (checked below)
         for k in range(4):

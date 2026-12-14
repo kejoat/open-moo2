@@ -1,4 +1,4 @@
-# Research system (1.31) - issue #73
+# Research system (1.31) - issues #73 and #80
 
 Own names throughout; no game texts (techs appear as ids only). Model: [`original/tools/research.py`](../../original/tools/research.py)
 (tests `original/tools/tests/test_research.py`); routine check against the original:
@@ -68,7 +68,7 @@ if r <= chance: pending = 1; acc = 0; give the field (3.2)
   merely reach the cost**; completion is random once the points exceed the cost, with the percent of excess as the chance.
 - **Surplus is lost**: completion sets `acc` to 0 (verified (run): 1000 collected on a cost-80 field -> 0).
 - A new target **does not reset** `acc`: the code never writes +0x1EB when a target is chosen (all accesses scanned), so points
-  already collected carry over to the next target (hypothesis for the human dialog; verified for the AI re-selection).
+  already collected carry over to the next target (verified for the AI re-selection; the human dialog also only sets the two target bytes, section 4.1).
 - The "turns left" estimate (`turns_until`, verified (oracle)): 0 when the target field is done; -1 when `research_total` is 0
   and `acc <= cost`; otherwise the turns while `acc <= cost` (adding `research_total`) plus the turns until the **sum of the
   chances** of the following turns reaches 100. An expected time, not a guarantee.
@@ -98,21 +98,59 @@ if r <= chance: pending = 1; acc = 0; give the field (3.2)
 
 ## 4. Choices
 
-4.1 **Human:** the dialog sets +0x322 = the chosen app and +0x321 = that app's field (the dialog code was not read; the list is
-*hypothesis*: the same selectable apps as the AI). **Every selectable app of every researchable field (state 2) is on offer at
-once** (eight fields at the start), not one per tier; Uncreative players see only the apps made selectable so far.
+**4.1 Human (verified (run) 2026-12-15, 1.31 EN: two edited start saves, the dialog read from a screenshot, one pick checked in
+the saved record).** The dialog has **eight columns** (one per research branch), shown in the order of columns 4, 2, 6, 8, 7, 1, 3,
+5. Column *c* starts at a fixed field (table `tbl_research_chain_start`: column 1 to 8 = fields 18, 55, 57, 29, 7, 22, 28, 10). For each
+column the dialog walks the chain (next field, +8) from that start and takes **the first field that is researchable (state 2) and is
+not the current target field**; a column with no such field stays empty. It lists that field's **selectable apps** (state 1, at most
+4, in slot order) with the remaining cost (`max(cost - acc, 0)`); a field with no selectable app shows one placeholder entry (app 0);
+a repeatable field (>= 0x4B) shows its one app (field + 0x81). The list does **not** look at the Tactical Combat flag. A pick stores
+the **field of the column** in +0x321 and the chosen app in +0x322 (the points collected so far are kept). So the human sees at most
+one field per branch, not every researchable field; the model is `human_choices` (tests: `test_research.py`).
+The dialog opens when `research_pending` (+0x30) is set (set by a breakthrough, cleared when shown) and, once the stardate is above
+3500.0, when the target is 0.
 
-4.2 **AI (hypothesis from the routines; candidate lists verified (run), weights not):**
-- Runs at the start of the next turn when the target field is done or `tech_gained_flag` is set; then clears the flag (verified (run)).
-- Candidates = selectable apps (state 1, field state 2 and below 0x4B, flag rule); **until all six special fields are done only
-  their apps are candidates**.
-- Weight = type-specific value of the tech (own routine, not decoded) scaled by speed: turns = cost / `research_total` (at least
-  1); only techs finishable within a limit (15 turns, raised x1.5 until some qualify) stay, weight = value x limit / turns. Fields
-  4 and 0x49 and apps 0x72 and 0x33 are weighted x2, x2, x2, x5. With the New Game AI option (0x191CB0) weights are thresholded
-  against the best, factor by the personality byte (0 x2, 1..2 x6, 3..4 x5/x4 rule, 5 x2).
-- Pick by **roulette** (`rnd(sum)`, subtract weights in app order). No candidate: a **repeatable field** by one `rnd(20)`: 1 ->
-  app 0xCC, 2..6 -> 0xCD, 7..11 -> 0xCE, 12..13 -> 0xCF, 14..17 -> 0xD0, 18 -> 0xD1, 19 -> 0xD2, 20 -> 0xD3 (`hyper_app`, read only);
-  a byte (+0x59D) is set to 1.
+**4.2 AI (verified (oracle): the whole routine, 6 seeds x 5000 cases, 0 mismatches).** Routine `ai_tech_select` runs at the start of
+a turn when the target field is done or `tech_gained_flag` is set (the flag is cleared); `ai_choose_target_app` then picks the app.
+
+*Candidates*: apps with state 1 in a field below 0x4B that is state 2 (and with Tactical Combat off only apps with the flag).
+
+*Value* of a candidate (`ai_tech_value`, own names for the roles; u32; all products are 32-bit):
+1. 0 when the app cannot be obtained (`may_get`), is known, or is app 0x34 for a player whose personality byte (+0x28) is not 100.
+2. Base weight = `kind_weight[kind]` (table, section 4.3; kind = `tech_flags` +9, 0..41; tier = field `tier_cost` +22, capped at 22 for
+   the tier weight `tier_factor[tier]`). The base is **replaced** by a fixed value (5, 10, 20, 50, 100 or 1) by these rules, applied
+   in this order, later ones overriding earlier ones: first selector (+0x205, 0..3, a kind list each), second selector (+0x206, 0..6,
+   a kind list each), the personality byte (+0x28, 0..5, a kind list each), the signed race-pick bytes +0x8A0..+0x8BB (kinds 0, 1, 2,
+   3, 4, 6, 0x0C, 0x10, 0x12, 0x19, 0x1B, 0x1C, 0x25 and apps 5 and 0x83), the government byte (+0x89F divided by 2 equal to 2 or 3 for
+   kinds 0x0C and 0x28). The exact lists are in `research.py` (`_kind_bonus`). With personality 100 the base is
+   `difficulty^2 x 25 + 50` (x4 for kinds 0x15, 0x1A, 0x1B, 0x1D, 0x1E, 0x21).
+3. Stacking kinds (flag 1): value = base x tier weight. Other kinds: let *prior* = the tier of the last known app of the same kind
+   (apps 0..0xCB in id order, 0 if none): value = base x tier weight, then if *prior* + 3 <= tier (capped): x (tier - prior) / 3;
+   else 0 for kinds 0x0E, 0x10, 0x12, 0x18, 0x19, 0x20, 0x27, or x 2 / (prior + 3 - tier).
+4. Rivals: twelve u16 values (the best tier among the **other** players' known apps 0..0x4A of one kind) are computed before each
+   choice (kinds 0x19, 0x12, 0x0A, 0x13, 0x0C, 0x10, 0x0F, 0x1C, 0x18, 0x1A, 0x15, 0x21). For kinds 0x19, 0x12, 0x13, 0x0A, 0x0C, 0x0F
+   (against the value of kind 0x12, 0x19, 0x0A, 0x13, 0x0C, 0x0F), for kind 0x18 with first selector 2 (against 0x1C), and for kinds
+   0x1A / 0x13 / 0x15 with first selector 0, 1 / 1 / 2 (against 0x21) the value is multiplied by (rival - tier weight) when
+   the rival value is larger. **Quirk kept: the code compares the tier WEIGHT, not the tier, with the rival tier.** Kind 8: x2
+   when the own best tiers of kinds 0x0F + 0x10 are below twice the rival value of kind 0x0F. Kind 0x12: x2 while the stardate is
+   within 150 of 3500.0 (the stardate is read as a 32-bit value).
+5. Field already done: x5/4 (logical shift). Value still 0 and the field is state 2 and no other app of the field is unknown:
+   tier weight x 10.
+
+*Per choice*: while **not all six special fields are done** the weight of a candidate is 0 unless its field is special (then value + 1);
+afterwards value, x2 for field 4, x2 for field 0x49, x2 for app 0x72, x5 for app 0x33, at least 1. Then **speed scaling**: turns =
+table cost of the field / research total (a minimum of 1; the divisor is the **first player's** `research_total`: the code reads the total of
+player 0 for every AI, a quirk kept; 0 becomes 1); with a limit of 15 turns a candidate whose turns exceed the limit gets 0, others
+`weight x limit / turns`; when none fits the limit becomes limit x 3 / 2 and the pass repeats (if no weight is above 0 at all
+the original **never returns**: the model raises an error). With difficulty above 0 (not Tutor) entries are thresholded against the best
+weight *m*: personality 0 or 5 keep 2w >= m, 1 and 2 keep 6w >= m, 3 and 4 keep 5w >= 4m, others keep all. **Pick** by roulette: one
+`rnd(sum)`, entries taken in app order, an entry equal to the remaining number is taken. With no weight left (no candidate or every
+weight 0 after the threshold) one repeatable field is picked by one `rnd(20)` (as before) and a byte (+0x59D) is set.
+
+**4.3 Rule tables of the value routine** (data, the same in all 1.31 language builds; values are rule values, no texts):
+`tbl_tech_kind_weight` (0x175196, 42 x (weight, stacking flag)) and `tbl_tech_tier_factor` (0x17B60C, 23 x u32: 0, 1, 3, 6, 12, 22, 36, 62,
+102, 172, 292, 492, 812, 1372, 2372, 3972, 6372, 9972, 10400, 10800, 11200, 11600, 12000). The checker reads them from the EXE; the
+model takes them as `AiTables`.
 
 ## 5. Availability rules
 
@@ -137,7 +175,9 @@ once** (eight fields at the start), not one per tier; Uncreative players see onl
 
 ## 7. Open
 
-- The AI value routine and the personality factors (4.2) are not ported; the human dialog list is not read.
+- What the race / selector bytes mean (the +0x205 / +0x206 selectors and the +0x8A0..+0x8BB bytes, read as signed numbers by the value
+  routine) is open: the model treats them as numbers only. The stardate cell is read as 32 bits by the value routine (documented as 16
+  bits elsewhere); the model takes it as an input.
 - Mid-range chances are verified by the oracle only (the RNG state at the research step cannot be pinned in a run); the outcomes
   of chance 0 and 100 and all state changes were verified in real runs (turn harness, 5 empires, one turn and a second turn for the
   AI choice).
