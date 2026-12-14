@@ -29,7 +29,7 @@ from oracle.save_state import SaveState  # noqa: E402
 COLONY_STEP = 0xE1D59     # per-colony step before imports
 COLONY_PASS = 0xE2B31     # the whole colony pass (all colonies, imports, growth, player sums)
 FOOD_SHIPPING, GROWTH, SPECIALTY = 0xDF8F0, 0xE1839, 0xE1E1F
-OFFICER_UPKEEP = 0x94A9D  # leader upkeep of (player, leader): input of the model, not modelled
+OFFICER_UPKEEP, OFFICER_COST, FAMOUS_BONUS = 0x94A9D, 0x97A2D, 0x9488F   # leader upkeep, hire cost, famous bonus
 BASE_CACHES = (0x17B568, 0x17B56D, 0x17B572)   # colony keys of the per-race base value caches
 log = logging.getLogger("check_economy")
 
@@ -132,6 +132,15 @@ def mutate(save: bytes, rng: random.Random) -> bytes:
             b[so + 0x11] = rng.random() < 0.2
             b[so + 0x1A] = rng.randrange(256)
             b[so + 0x80] = rng.random() < 0.2
+    for lid in range(E.LEADER_SLOTS):               # officer upkeep inputs (hire value, cost skills, employer)
+        lo = E.LEADER_OFF + lid * E.LEADER_SIZE
+        if rng.random() < 0.5:
+            put(b, lo + 0x32, "H", rng.choice((0, 5, 90, 400, 3000, rng.randrange(65536))))
+            put(b, lo + 0x26, "I", rng.choice((0, 0x40, 0x80, 0x100, 0x200, 0x1C0, rng.getrandbits(32))))
+            put(b, lo + 0x24, "H", rng.choice((0, 59, 60, 300, 1000, 5000, rng.randrange(65536))))
+            if rng.random() < 0.7:
+                b[lo + 0x3A] = rng.randrange(nplayers)
+                b[lo + 0x39] = rng.randrange(4)
     for rec in (E.EVENT_PLAGUE, E.EVENT_BOOM, 24):
         ev = E.EVENT_OFF + rec * E.EVENT_SIZE
         if rng.random() < 0.3:
@@ -150,7 +159,42 @@ def diff_table(name: str, size: int, a: bytes, b: bytes, limit=12) -> list[str]:
     return out
 
 
-def run_case(o: Oracle, st: SaveState, save: bytes, stage: str) -> list[str]:
+def mutate_leaders(g: "E.Game", rng: random.Random) -> bytes:
+    """Random leader records for the officer checks (owner, state, experience, skills, hire value)."""
+    ld = g.leaders
+    for lid in range(E.LEADER_SLOTS):
+        ld.w8(lid, 0x3A, rng.choice([0xFF] + list(range(g.num_players)) * 3))
+        ld.w8(lid, 0x39, rng.randrange(4))
+        ld.w16(lid, 0x24, rng.choice((0, 59, 60, 149, 150, 299, 300, 499, 500, 999, 1000, 4000, 0xFFF0, rng.randrange(65536))))
+        mask = rng.getrandbits(32) if rng.random() < 0.5 else (rng.choice((0x40, 0x80, 0x100, 0x200, 0x1C0, 0)) |
+                                                                  rng.getrandbits(32) & rng.choice((0, 0xFFFFFFFF)))
+        for k in range(4):
+            ld.w8(lid, 0x26 + k, mask >> (8 * k))
+        ld.w16(lid, 0x32, rng.choice((0, 1, 7, 50, 120, 400, 900, 3000, 32767, 0x8000, 0xFFFF, rng.randrange(65536))))
+    for p in range(g.num_players):
+        g.players.w8(p, E.P_FAMOUS, rng.random() < 0.5)
+    return bytes(g.leaders.data)
+
+
+def officer_cases(o: Oracle, st: SaveState, g: "E.Game", rng: random.Random) -> list[str]:
+    """Officer hire cost and upkeep of every (player, leader) pair: original routines against the model."""
+    st.write_table("leader", mutate_leaders(g, rng))
+    st.write_table("player", bytes(g.players.data))
+    errs = []
+    for p in range(g.num_players):
+        for lid in range(E.LEADER_SLOTS):
+            for name, addr, fn in (("cost", OFFICER_COST, E.officer_cost), ("upkeep", OFFICER_UPKEEP, E.officer_upkeep)):
+                want, got = fn(g, p, lid), E.s16(o.call(addr, eax=p, edx=lid).eax)
+                if want != got:
+                    errs.append(f"officer {name} player {p} leader {lid}: orig {got} model {want}")
+    for p in range(g.num_players):
+        want, got = E.famous_bonus(g, p), E.s16(o.call(FAMOUS_BONUS, eax=p).eax)
+        if want != got:
+            errs.append(f"famous bonus player {p}: orig {got} model {want}")
+    return errs
+
+
+def run_case(o: Oracle, st: SaveState, save: bytes, stage: str, rng: random.Random) -> list[str]:
     st.load(save)
     for a in BASE_CACHES:
         o.w32(a, 0)
@@ -168,12 +212,9 @@ def run_case(o: Oracle, st: SaveState, save: bytes, stage: str) -> list[str]:
             o.call(SPECIALTY, eax=st.addr("colony", c))
             E.population_growth(g, c)
             E.specialty(g, c)
+    elif stage == "officer":
+        return officer_cases(o, st, g, rng)
     elif stage == "all":
-        # officer upkeep is outside the model (leader rules): take the original's value per employed leader
-        for p in range(g.num_players):
-            for lid in range(E.LEADER_SLOTS):
-                if g.leaders.i8(lid, 0x3A) == p and g.leaders.u8(lid, 0x39) < 3:
-                    g.officer_upkeep[(p, lid)] = E.s16(o.call(OFFICER_UPKEEP, eax=p, edx=lid).eax)
         o.call(COLONY_PASS, max_insn=50_000_000)
         E.all_colony_calculations(g)
     errs = diff_table("colony", E.COLONY_SIZE, st.read_table("colony"), bytes(g.colonies.data))
@@ -187,7 +228,7 @@ def main(argv=None) -> int:
     ap.add_argument("--exe", type=Path, default=default_exe())
     ap.add_argument("--cases", type=int, default=300, help="random variations per save")
     ap.add_argument("--seed", type=int, default=1)
-    ap.add_argument("--stage", choices=("colony", "growth", "all"), default="colony")
+    ap.add_argument("--stage", choices=("colony", "growth", "all", "officer", "apply"), default="colony")
     ap.add_argument("-v", "--verbose", action="store_true")
     a = ap.parse_args(argv)
     logging.basicConfig(level=logging.INFO if a.verbose else logging.WARNING, format="%(message)s")
@@ -206,7 +247,7 @@ def main(argv=None) -> int:
             save = base if k == 0 else mutate(base, rng)
             total += 1
             try:
-                errs = run_case(o, st, save, a.stage)
+                errs = run_case(o, st, save, a.stage, rng)
             except OracleError as e:
                 faults += 1
                 log.warning("%s case %d: original faulted: %s", path.name, k, e)
