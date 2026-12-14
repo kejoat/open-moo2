@@ -194,7 +194,7 @@ Ship = _record_class("Ship", SHIP_REC, SHIP_FIELDS, SHIP_ARRAYS)
 # Missile/fighter stack record (0x1A bytes)
 MISSILE_FIELDS = {"weapon": (0x0, "h"), "owner": (0x2, "h"), "ship": (0x4, "h"), "target": (0x6, "h"),
                   "target_is_missile": (0x8, "B"), "x": (0x9, "h"), "y": (0xB, "h"), "partial": (0xD, "h"),
-                  "count": (0xF, "h"), "mods": (0x11, "H"), "travelled": (0x13, "h"), "shots": (0x17, "B"),
+                  "count": (0xF, "h"), "mods": (0x11, "H"), "flight": (0x13, "h"), "shots": (0x17, "B"),
                   "state": (0x19, "B")}
 Missile = _record_class("Missile", MISSILE_REC, MISSILE_FIELDS, {})
 
@@ -758,8 +758,9 @@ class Battle:
 
     def current_speed(self, i: int) -> int:
         """0x4528f: combat speed now: base (+5 with special 2) scaled by the drive's damage (normal ships: full
-        at full drive points, 0 at half; monsters linear), +4 for the player trait, then slowing beams (weapon 0x27) aimed at
-        the ship: speed - beams x speed / (hull class + 1), at least 1; 0 if the beams reach hull class + 1."""
+        at full drive points, 0 at half; monsters linear), +4 for the player trait, then slowing beams (weapon
+        0x27) aimed at the ship: speed - beams x speed / (hull class + 1), at least 1; 0 if the beams reach
+        hull class + 1."""
         s = self.ships[i]
         v = 0
         if s.drive != 0 and not self.in_black_hole(i):
@@ -819,7 +820,7 @@ class Battle:
 
     def fleet_attack_bonus(self, owner: int) -> int:
         """0x36266: side-wide beam attack bonus: a base without drive in the fleet (hull class 3: +10, 4: +20),
-        the best weapons leader, and against non-player sides (a side number above 8: the non-player sides) the best lore leader and
+        the best weapons leader, and against the non-player sides (a side number above 8) the best lore leader and
         +20 if a ship has special 28."""
         nonplayer = self.attacker_player > 8 or self.defender_player > 8
         station = best_w = best_l = extra = 0
@@ -1056,9 +1057,9 @@ class Battle:
 
     def missile_damage_per_hit(self, m: int) -> int:
         """Part of 0x3d2df: damage of one warhead = ordnance percent of the owner (+50 with modifier 0x4000) x the
-        weapon's maximum / 100; weapon 20 loses 5 per 20 distance units travelled beyond speed x 20 + 20 and
-        weapon 40 15 per 20 units below 10000 - 20 (both unless modifier 0x20); a planet takes half from
-        torpedoes (kind 2). A result of 0 or less empties the stack."""
+        weapon's maximum / 100; weapon 20 loses (max(0, speed x 20 - 20 - flight) / 20) x 5 and weapon 40
+        (max(0, 9980 - flight) / 20) x 15 (both unless modifier 0x20; `flight` = stack field +0x13, meaning
+        open); a planet takes half from torpedoes (kind 2). A result of 0 or less empties the stack."""
         M = self.missiles[m]
         w = M.weapon
         ordn = s16(self.ordnance[M.owner])
@@ -1067,10 +1068,10 @@ class Battle:
         dmg = tdiv(s16(ordn) * self.rules.weapons[w].dmax, 100)
         if w in (0x14, 0x28) and not M.mods & 0x20:
             if w == 0x14:
-                left = s16(self.missile_speed(0x14, s16(M.mods), M.owner) * 20 - M.travelled - 20)
+                left = s16(self.missile_speed(0x14, s16(M.mods), M.owner) * 20 - M.flight - 20)
                 cut = tdiv(max(left, 0), 20) * 5
             else:
-                left = s16(10000 - M.travelled - 20)
+                left = s16(10000 - M.flight - 20)
                 cut = tdiv(max(left, 0), 20) * 15
             dmg = s16(dmg) - cut
             if s16(dmg) <= 0:

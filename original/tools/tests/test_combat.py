@@ -1,0 +1,169 @@
+"""Tests of the combat model (original/tools/combat.py) with made-up component numbers (no game data).
+
+The byte-exact comparison with the original routines is original/tools/oracle/check_combat.py; the last test
+runs a short version of it when the oracle venv (Unicorn) and the owner's 1.31 EXE are present.
+Run: py -3 -I -m unittest discover original/tools/tests
+"""
+import random
+import sys
+import unittest
+from pathlib import Path
+
+TOOLS = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(TOOLS))
+import combat as C  # noqa: E402
+
+
+class FixedRng:
+    """Returns the queued values for rnd(n) (checks that each is within 1..n), then n (the highest roll: a hit
+    lands on the structure when no system has points)."""
+
+    def __init__(self, values):
+        self.values = list(values)
+        self.state = 0
+
+    def rnd(self, n):
+        v = self.values.pop(0) if self.values else n
+        assert 1 <= v <= n, (v, n)
+        return v
+
+
+def battle(n=4, rng_values=()):
+    rules = C.Rules()
+    rules.weapons[3] = C.Weapon(kind=0, flags=0, dmin=1, dmax=4)
+    rules.weapons[9] = C.Weapon(kind=0, flags=0, dmin=5, dmax=20)
+    rules.weapons[27] = C.Weapon(kind=0, flags=0x402, dmin=100, dmax=100)
+    b = C.Battle(n, rules, n_missiles=2)
+    b.rng = FixedRng(rng_values)
+    for i, s in enumerate(b.ships):
+        s.owner = i % 2
+        s.stasis_by = s.black_hole_by = s.tractor_target = 0xFF
+        s.marines = 0xFF
+        s.structure_max = 100
+        s.drive, s.drive_max, s.drive_hp, s.base_speed = 1, 10, 10, 6
+    return b
+
+
+class GeometryAndTables(unittest.TestCase):
+    def test_distance_and_band(self):
+        self.assertEqual(C.grid_distance(0, 0, 6, 2), 7)        # 6 + 2 / 2
+        self.assertEqual(C.grid_distance(0, 0, 3, 3), 4)        # 3 + 3 / 2
+        self.assertEqual([C.range_band(d) for d in (0, 1, 3, 4, 6, 7)], [0, 1, 1, 2, 2, 3])
+
+    def test_facing(self):
+        self.assertEqual([C.Battle.facing_shield(b) for b in (0, 45, 46, 135, 136, 225, 226, 315, 316)],
+                         [0, 0, 3, 3, 2, 2, 1, 1, 0])
+
+    def test_beam_modifiers(self):
+        b = battle()
+        self.assertEqual(b.beam_modifiers(1, 4, 0, 3), (-30, 70))       # band 4: -30 to hit, 70 % damage
+        self.assertEqual(b.beam_modifiers(1, 4, 2, 3), (-10, 140))      # long mount: band 2, +50 %
+        self.assertEqual(b.beam_modifiers(1, 3, 4, 3), (-30, 0))        # defence mount: band 6, +25, -50 %
+        self.assertEqual(b.beam_modifiers(1, 8, 0x20, 3), (-85, 100))   # no dissipation
+        C.set_bit(b.ships[1].specials, C.SP_RANGE_THIRD)
+        self.assertEqual(b.beam_modifiers(1, 8, 0, 3)[0], -10)          # band 8 / 3 = 2
+
+
+class BeamFire(unittest.TestCase):
+    def test_variable_damage(self):
+        # weapon 9: 5..20 at band 0: threshold 40; roll 70 with attack = defence: 5 + 16 x 30 / 60 = 13
+        b = battle(rng_values=[70])
+        flags, done, shield, refl = b.beam_fire(1, 2, 9, 0, 0)
+        self.assertEqual((flags, done), (2, 13))
+        self.assertEqual(b.ships[2].structure_damage, 13)
+
+    def test_miss_and_auto_hit(self):
+        b = battle(rng_values=[39])
+        self.assertEqual(b.beam_fire(1, 2, 9, 0, 0)[1], 0)              # 39 < 40: miss
+        b = battle(rng_values=[96])
+        b.ships[1].beam_attack = -500
+        self.assertEqual(b.beam_fire(1, 2, 9, 0, 0)[1], 20)             # above 95 always hits for the maximum
+
+    def test_always_max_flag(self):
+        b = battle(rng_values=[1])
+        self.assertEqual(b.beam_fire(1, 2, 27, 0, 0)[1], 100)
+
+    def test_auto_fire_three_shots(self):
+        b = battle(rng_values=[100, 100, 100])
+        self.assertEqual(b.beam_fire(1, 2, 3, 0x80, 0)[1], 12)
+
+
+class ShipDamage(unittest.TestCase):
+    def test_shield_level_and_facing_points(self):
+        b = battle()
+        t = b.ships[2]
+        t.shield_type, t.shield_hp = 3, 10                              # level 5 in the default rules
+        t.shield_facing[0] = 4
+        flags, done, taken = b.ship_damage(2, 12, 0, 0, 0, 0, 0, 0)
+        self.assertEqual((done, taken, t.shield_facing[0], t.structure_damage), (3, 4, 0, 3))
+
+    def test_quarter_and_armour(self):
+        b = battle()
+        t = b.ships[2]
+        C.set_bit(t.specials, C.SP_DAMAGE_QUARTER)
+        t.armour = 5
+        b.ship_damage(2, 30, 0, 0, 0, 0, 0, 0)                          # 30 / 4 = 7: 5 on armour, 2 structure
+        self.assertEqual((t.armour, t.structure_damage), (0, 2))
+
+    def test_energy_store_takes_a_quarter(self):
+        b = battle()
+        t = b.ships[2]
+        C.set_bit(t.specials, C.SP_ENERGY_STORE)
+        self.assertEqual(b.ship_damage(2, 3, 0, 0, 0, 0, 0, 0)[1], 2)  # at least 1 is stored
+        self.assertEqual(t.absorbed_energy, 1)
+
+
+class TurnEffects(unittest.TestCase):
+    def test_recharge(self):
+        b = battle()
+        s = b.ships[1]
+        s.shield_type, s.shield_hp, s.shield_max = 1, 5, 10
+        for f, v in enumerate((10, 0, 9, 10)):
+            s.shield_facing[f] = v
+        b.recharge_shields()                                            # 30 % of 10 = 3 points
+        self.assertEqual(list(s.shield_facing), [10, 2, 10, 10])
+
+    def test_anti_missile_chances(self):
+        self.assertEqual([C.s16(70 - (C.tdiv((r + 2) * 10, 3) - 1)) - 1 for r in range(7)],
+                         [64, 60, 57, 54, 50, 47, 44])
+
+    def test_slowing_beams(self):
+        b = battle()
+        b.ships[1].hull_class = 2                                       # needs 3 beams to stop
+        o = b.ships[2]
+        o.tractor_target, o.weapon_id[0], o.weapon_count[0] = 1, C.W_SLOWING, 2
+        self.assertEqual(b.current_speed(1), 2)                         # 6 - 2 x 6 / 3
+        o.weapon_count[0] = 3
+        self.assertEqual(b.current_speed(1), 0)
+
+
+class AutoResolve(unittest.TestCase):
+    def test_damage_and_death(self):
+        b = battle()
+        q = b.q[1]
+        q.shield, q.hit_points, q.damage = 2, 20, 0                     # level 3
+        b.q_damage(1, 10)
+        self.assertEqual((q.damage, q.state), (7, 0))
+        q.shield = 7
+        b.q_damage(1, 60)
+        self.assertEqual((q.damage, q.state), (22, 1))
+
+
+class OracleCheck(unittest.TestCase):
+    def test_against_original(self):
+        try:
+            import unicorn  # noqa: F401
+        except ImportError:
+            self.skipTest("Unicorn not installed (oracle venv)")
+        from oracle import check_combat
+        exe = check_combat.default_exe()
+        if not exe.is_file():
+            self.skipTest("1.31 EXE not installed")
+        for name, fn in check_combat.CHECKS.items():
+            w = check_combat.World(str(exe))
+            total, bad = fn(w, 50, random.Random(name))
+            self.assertEqual(bad, [], name)
+
+
+if __name__ == "__main__":
+    unittest.main()

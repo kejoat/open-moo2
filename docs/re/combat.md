@@ -1,0 +1,278 @@
+# Combat rules of MOO2 1.31 (issue #71)
+
+Reverse engineered 2026-12-14 from the 1.31 `ORION2.EXE` (Ghidra project `moo2_v131`; English install `1.31-en`).
+Every rule below is written in own words from the code; component names are left out on purpose (the game takes them
+from the player's data): weapons are named by their **weapon id** (record of the weapon table, `rule-tables.md` 2.1),
+ship specials by their **special bit** (bit n of a ship's special bit field = record n of the specials table),
+weapon modifiers by their **modifier bit** (bit n = record n of the weapon modifier table). Addresses and own names:
+[`labels.csv`](labels.csv) (`combat_*`, `autocombat_*`).
+
+**Model and verification.** [`original/tools/combat.py`](../../original/tools/combat.py) ports each routine;
+[`original/tools/oracle/check_combat.py`](../../original/tools/oracle/check_combat.py) runs the original routine in the
+routine oracle ([`routine-oracle.md`](routine-oracle.md)) on random states and compares the return value, **every byte**
+of the ship, missile, player, leader and auto-resolve blocks and the random number state. Routines outside a check
+(grid geometry, planet damage, tech and leader lookups, animations) are replaced by the same small stand-in in both.
+Status of each section: **oracle-verified** (bit-exact against the original routine; a model of the code, not yet seen in
+a played battle) or **static** (read from the code only, hypothesis).
+
+| Check (`--only`) | Original routines | Cases (2026-12-14, `-n 10000`) | Mismatches |
+|---|---|---|---|
+| `tables` | range to-hit, range damage, crew tables | 3 tables | 0 |
+| `distance`, `facing` | 0x134637 grid distance, 0x39de0 facing | 10,000 + 410 | 0 |
+| `range_to_hit`, `beam_modifiers` | 0x39406, 0x39434 | 10,000 each | 0 |
+| `shield_strength`, `speed` | 0x494a8, 0x4528f | 10,000 each | 0 |
+| `ship_damage` | 0x39985 with 0x36810, 0x35251, 0x36b64, 0x3897a, 0x366af, 0x3afb3, 0x4528f, 0x494a8, 0xfe92d | 10,000 | 0 |
+| `beam_fire` | 0x394f7 (with the real ship damage) | 10,000 | 0 |
+| `bonuses`, `initiative` | 0x366dd, 0x35d0d, 0x42de8 (with 0x36a63, 0x36139, 0x36266, 0x35c7f and the leader skills), 0x42e66 | 10,000 each | 0 |
+| `missiles` | 0x3cd21, 0x3dfe0, 0x3df8d, 0x3e095 (with 0x35eae) | 10,000 | 0 |
+| `missile_hit`, `missile_volley` | 0x3a0b9, 0x3d2df (missiles and torpedoes at ships) | 10,000 each | 0 |
+| `turn_effects`, `missile_killer` | 0x4a790, 0x4a4e4, 0x4a5ce, 0x3b627, 0xaba09 | 10,000 each | 0 |
+| `auto_resolve` | 0x41e88, 0x41f20, 0x40c2a, 0x4221f, 0x41f80, 0x4215c, 0x420c0 | 10,000 | 0 |
+| `retreat` | 0x42a61, 0x45964 (with 0x4588c) | 10,000 | 0 |
+
+Integer rules everywhere: fields are 16-bit and wrap; divisions truncate toward zero (C `IDIV`); "1..100" is the game's
+`rnd(100)` ([`rng.md`](rng.md)), so "rnd(100) < 30" is a 29 % chance and "rnd(100) <= 30" 30 %.
+
+## 1. Battle state
+
+**Combat ship record** (0x139 bytes, array behind the pointer at 0x18a864, count in the s16 at 0x1918c0; slot 0 is the
+planet/colony). Own field names as in `combat.py`: +0x20 owner (side; values above 8 are the non-player sides), +0x21/+0x22
+grid x/y, +0x24 removed (5 = retreated), +0x25 hull class, +0x26 shield type, +0x27 shield strength, +0x29 s16[4] shield
+points per facing, +0x31 drive (0 = immobile base or planet), +0x32 computer, +0x33 armour type, +0x34 beam attack,
++0x36 beam defence, +0x38 missile defence, +0x3a base speed, +0x3b speed, +0x3d moves left, +0x40 cloak state,
++0x42 ship this one holds with slowing beams, +0x43 web damage, +0x45 stored energy, +0x4a held in stasis by (0xff = no),
++0x4b retreat flag, +0x4c u8[5] installed special bits, +0x52 8 weapon slots of 11 bytes (id s16, count, arc, modifier
+bits u16, ammunition s16, state, shots left, fired), +0xaa structure, +0xac crew level, +0xad leader, +0xaf marines
+(0xff = none), +0xb0 departed, +0xb2 u8[5] damaged special bits, +0xc0 structure damage, +0xc2 armour points,
++0xca/+0xcc drive/computer system maximum, +0x100 drive points, +0x102 computer points, +0x104 s16[8] weapon slot points,
++0x114 s16[8] points per weapon unit, +0x124 s16[8] special slot points, +0x134 shield system points, +0x136 vortex
+turn counter, +0x137 held by vortex of (0xff = no). A special "works" when its installed bit is set and its damaged bit
+clear (0x4b0d3).
+
+**Missile/fighter stack** (0x1a bytes, 300 records behind 0x18ab14): +0 weapon id, +2 owner, +4 launching ship, +6
+target, +8 target is a stack, +9/+0xb position, +0xd partial damage, +0xf units in the stack, +0x11 modifier bits,
++0x13 distance travelled, +0x17 fighter shots, +0x19 state (1 = flying).
+
+**Globals:** s16 per player ordnance damage percent at 0x191224 (100 = no ordnance tech), nebula flag 0x1918ca,
+attacker/defender side 0x1918ac/0x19188e, colony in the battle 0x191878 (-1 = none).
+
+## 2. Distance and range bands (oracle-verified)
+
+- Grid distance = larger axis difference + half the smaller (truncated). A **range band** = (distance + 2) / 3 between
+  the nearest squares of the two ships (big ships cover more squares): band 0 = same square, band 1 = 1..3 squares,
+  band 2 = 4..6 and so on.
+- Shield facing hit = relative bearing of the attacker: 316..45 degrees facing 0 (front), 46..135 facing 3, 136..225
+  facing 2 (rear), 226..315 facing 1.
+
+## 3. Beam attack, defence, initiative (oracle-verified)
+
+- **Beam attack** = crew attack (level 0..4: 0, 15, 30, 50, 75) + computer bonus (computer table +20, only while the
+  computer system has points) + 50 with special 5 + side attack bonus + racial attack (player record +0x8a6, sides 0..7).
+- **Side attack bonus:** a ship of the side without a drive and hull class 3 gives +10, class 4 +20 (the last such base
+  found counts; class 2 gives 0); + the best weapons skill of the side's leaders; against a non-player side (attacker or
+  defender above 8) also the best lore skill and +20 if any ship of the side has special 28.
+- **Leader skills:** normal skill (level + 1) x 5, improved skill (level + 1) x 15 / 2, level at most 5 (helm: leader
+  +0x2a bits 0x40/0x80, weapons +0x2b bits 0x40/0x80, lore +0x2a 0x10/0x20, pilot +0x2a 0x04/0x08).
+- **Beam defence** = 5 x speed (-20 when the speed is 0) + crew defence (0, 15, 30, 50, 75) + own specials (cloak state 1:
+  +80; special 17: +100; special 18: +50) + best helm skill of the side + racial defence (player +0x8a5; only ships with a
+  drive, sides 0..7). The side-wide base bonus is coded here too but always 0.
+- **Missile defence** = half the crew defence (7, 15, 25, 37) + jammer (special 38: 130, else 21: 100, else 9: 70; only
+  the best one) + special 17: +50, special 18: +25 + half the best helm skill + 70 if any ship of the side has special 38
+  + racial defence. The ship's own jammer and the side-wide 70 do not add up: only the larger counts. No speed term.
+- All three values are recomputed for every present ship by 0x42de8.
+- **Initiative** = speed + beam attack / 10 (truncated). Ships act in falling initiative; the sort comparator has no
+  tie-break (equal values keep whatever order the sort routine leaves).
+
+## 4. A beam shot (oracle-verified)
+
+One call fires all shots of one weapon slot (`combat_beam_fire`):
+
+1. Weapon flags (weapon table +18) add modifier bits: flag 0x100 adds 0x40, 0x200 adds 0x100, 0x40 adds 0x10.
+2. **To-hit change** = range table [band] (0, 0, -10, -20, -30, -40, -55, -70, -85 for bands 0..8); modifier 2 (the
+   long-range mount) halves the band first, modifier 4 (the defence mount) doubles it (at most 8), special 25 divides it
+   by 3; weapon flag 2 doubles the penalty; modifier 4 then adds +25.
+3. **Damage percent** = 100 + range damage table [band] (0, 0, -10, -20, -30, -40, -50, -60, -65; not with modifier 0x20
+   or weapon flag 4) + 50 with special 15 + 50 with modifier 2 - 50 with modifier 4.
+4. **Attack difference** = attacker beam attack - target beam defence (or the stack's defence, section 7); modifier
+   0x80 = three shots at -20, modifier 0x10 +25.
+5. **Damage range:** factor = ordnance percent of the attacker's side - 100 + damage percent; minimum = (factor x weapon
+   minimum + 50) / 100, at least 1; maximum = (factor x weapon maximum + 50) / 100, at least the minimum.
+6. **Threshold** = 40 - to-hit change, at most 95 (no lower limit).
+7. Per shot: roll 1..100 (weapon flag 0x400: always 100); a roll above 95 becomes 100, else roll + attack difference,
+   at most 100. Special 8 on the target: rnd(100) <= 30 turns the shot into a miss (also tested, by mistake, on the ship
+   record with the stack's index when the target is a stack). **Hit when roll >= threshold.**
+8. **Damage** = minimum + (maximum - minimum + 1) x (roll - threshold) / (100 - threshold), at most the maximum. So a
+   capped roll of 100 always does the maximum.
+9. At a ship: the planet slot takes half; special 26 on the target reflects the hit when rnd(damage + 15) > damage
+   (chance 15 / (damage + 15)); modifier 0x100 applies the full damage to all four facings, else to the facing hit.
+   The attacker's special 32 (damage x 2) and special 1 (armour bypass) are read again before every hit.
+
+## 5. Damage to a ship (oracle-verified)
+
+`combat_ship_damage` for one hit of damage D at facing F:
+
+1. Special 10 (energy store): max(1, D / 4) is taken off and stored (+0x45, s16, wraps).
+2. Special 7: D = D / 4.
+3. Shields (shield type > 0 and shield system points > 0): modifier 0x40 (shield piercing) skips them unless the target
+   has special 13; otherwise D -= shield level (shield table +32: 1, 3, 5, 7, 10), and 3 more with special 13 (in a
+   nebula only with special 13). D at least 0. Then the facing's shield points take D up to their current value; only
+   the rest goes on.
+4. Weapon flag 1: D = 0. Weapon flag 0x10: marines on board lose D / 5 (not with special 7). Attacker special 32: D x 2.
+5. Armour bypass = attacker special 1, or modifier 8 unless the target has special 14 or armour type 6. Weapon flag 8
+   (the internal-systems weapon): a monster target (owner 10 and above) takes D / 4.
+6. Weapon flag 0x20: the structure damage grows by D / 2, and by D / 2 again when still below the structure (a double
+   add), and D / 2 is reported on top.
+7. Then D is spent in parts: each part goes where `combat_select_internal` points (rnd(100) first):
+   - modifier 0x2000 on a missile (drive first): the drive;
+   - armour while it has points (not in the bypass pass, not for weapon flag 8);
+   - else internal systems with chance space x 100 / (structure left + space) (100 with weapon flag 8, at most 25 for
+     monsters, owner 10 and above); space = half the drive points + computer + weapon + special + shield system points;
+   - else the structure.
+   A system is drawn by weight (drive, computer, weapon slots, special slots, shield; weapons and shield x 3 with the
+   attacker's special 1). A weapon slot loses whole units (points per unit +0x114); its count is recomputed and ships it
+   held (stasis weapon 0x20, vortex weapon 0x25) beyond the new count are released. The shield system at 0 points clears
+   all facings; the drive's loss recomputes the speed and overflows into the structure; a special slot below 0 points
+   marks its special damaged. Each point a part absorbs kills a marine with 1 % (rnd(100) <= 1).
+8. End of a ship (0x3897a): structure damage >= structure = destroyed (code 4 with special 24); a player ship without drive
+   points (and with a drive) = code 3.
+
+## 6. Shields, speed, turn effects (oracle-verified)
+
+- **Shield strength per facing** = (hull class + 1, + 2 instead from class 5) x level x 5; 0 in a nebula without special
+  13; x 3 / 2 with special 20.
+- **Recharge** at each turn change: 30 % of the strength (100 % with special 30), handed out one point at a time to the
+  facings below the strength, in facing order; not in stasis, not with the shield system at 0.
+- **Speed:** base speed (+5 with special 2) scaled by the drive points: ships of owners below 10 full at full points down to 0
+  at half points, monsters linear; +4 with the player's fast-ship trait (player +0x8bc). Slowing beams (weapon
+  0x27) aimed at the ship by working ships: with B beams and hull class C, speed - B x speed / (C + 1), at least 1;
+  **C + 1 beams stop it**. Speed 0 clears a retreat order.
+- **Vortex (weapon 0x25):** a hit sets the victim's counter to 1; at the end of each of the victim's side's turns it
+  counts up and the ship is destroyed at 3, i.e. two turns after the hit (not while in stasis).
+- **Web (field +0x43):** at the end of the owner's turn the full value hits all four facings as normal damage, then
+  fades by 5 per turn.
+
+## 7. Missiles, fighters, point defence (oracle-verified unless marked)
+
+- **Speed** of a stack: weapons 14..17: 12; 18, 19: 20; 20 and 40: 24; fighters 28: 6, 29: 8, 30: 8, 31: 10 (+4 each with
+  the fast-ship trait); missiles and fighters (not torpedoes) + 2 per drive level above the first; modifier 0x1000 +4.
+- **Defence against beams** = 5 x speed computed **without** modifiers (the +4 of modifier 0x1000 does not count) +
+  weapon 14: -10, 15: +15, 16: +40, 17: +70; fighters (kind 4): + best pilot skill + racial defence.
+- **Hit points of one unit:** weapons 14..17: 4, 8, 12, 16; 18..20 and 40: 5; fighters (best armour bonus + 100) x k / 200
+  with k = 6, 10, 8, 4 for 28..31; modifier 0x800 doubles.
+- **Beam hits on a stack:** one shot destroys at most one unit; damage below a unit's points stays as partial damage and
+  adds to the next shot. (A unit with 0 hit points would hang this loop; not reachable with armour.)
+- **Fighter attack** = side attack bonus + best computer + racial attack + best pilot + 50.
+- **Volley at a ship** (`combat_resolve_missile`, missiles and torpedoes):
+  1. Target special 19: every unit is removed with rnd(100) < 50 (49 %) while the stack is counted, so the stack shrinks
+     during the count and fewer than half go.
+  2. The target's point-defence fire (0x36c9c, static, not modelled).
+  3. Modifier 0x200: units x 4 (after step 1).
+  4. **Evasion** = target missile defence - scanner of the launcher (player sides: 70, 40 or 20 by the three scanner
+     techs at player +0x1b7, +0x18b, +0x1cc, else 0; non-player sides 40), at least 0, halved with modifier 0x400;
+     weapon 40 is never evaded.
+  5. **Damage per warhead** = ordnance percent (+50 with modifier 0x4000) x weapon maximum / 100 (truncated); weapon 20
+     loses (max(0, speed x 20 - 20 - f) / 20) x 5 and weapon 40 (max(0, 9980 - f) / 20) x 15, f = stack field
+     +0x13 (its meaning is open), both not with modifier 0x20; a result <= 0 empties the stack; the planet slot takes half from kind 2.
+  6. Per warhead: roll 1..100; target special 8: rnd(100) < 30 (29 %) misses; cloaked target (state 1): rnd(100) < 50
+     (49 %) misses; **hit when roll > evasion**, applied like a beam hit with no weapon flags (all four facings with
+     modifier 0x100; modifier 0x2000 sends it to the drive first).
+- **Anti-missile weapon (0x21):** every remaining shot of the slot uses one shot and one ammunition and kills one unit
+  when rnd(100) < 71 - (range + 2) x 10 / 3 (range in 3-square units): 64, 60, 57, 54, 50, 47, 44 % at 0..6.
+- Static, not modelled: the fighter branch of the volley (beams and bombs of fighters, capture), the point-defence
+  routine, the spherical and other special weapons (0x3a82f), the energy-store attack (0x3b077).
+
+## 8. Retreat (oracle-verified unless marked)
+
+- A retreat order sets the flag +0x4b to 1; the ship leaves at the **start of its next turn** if still alive: removed
+  = 5, flag 2, missiles aimed at it pick new targets, and ships it held (stasis, vortex, slowing beams) are released.
+  A speed of 0 clears the order, so an immobile ship cannot leave.
+- Any present enemy ship with special 37 blocks retreat for the other sides (0x42a61).
+- Static: the computer player's retreat decision (0x2bba1) compares total hit points with expected damage; it needs the
+  retreat option on and no blocker. Before a battle (0xe6caa) a side with ships at a star may withdraw them (mode 9); a
+  space-flux event kills withdrawing ships of a side without the fast-ship trait. A computer player may only retreat when
+  it owns another colony (0xe7303).
+
+## 9. Auto-resolve: Tactical Combat off (oracle-verified volleys; round loop static)
+
+Each side becomes a list of 0x21-byte records (pointer 0x18a844; slot 0 = the colony): owner, hull class, state (0
+alive, 1 just died, 2 dead), shield type (7 = quartering special), best missile/beam/bomb/special weapon of the side,
+missile defence, beam defence, beam attack, beam and missile damage bonus percent, hit points, damage.
+
+- **Target:** a random living enemy ship; when none is left the attacker side may hit the colony slot.
+- **Damage:** shield 7 = damage / 4, else damage - shield level, at least 0; damage adds up to at most 30000; the ship
+  dies at its hit points.
+- **Beam volley:** shots = hull table +16 for the hull class; hit when rnd(100) >= 40 - (beam attack - beam defence),
+  threshold at most 95 (**no** automatic hit above 95); damage uniform in the weapon's min..max, both raised by the beam
+  bonus percent; a killed target is replaced by a new random one within the volley.
+- **Missile volley:** missiles = hull table +18 at the weapon's maximum damage (+ missile bonus percent); hit when
+  rnd(100) >= missile defence - scanner (as tactical, but **70** for non-player sides), a roll above 95 always hits.
+- **Special volley:** hull table +20 shots (weapon 0x25: half, 0x26: a quarter, rounded up), uniform damage.
+- **Bombs:** hull table +22 bombs on the colony slot from round 4, attacker side only.
+- **Round loop** (0x40148, static): up to 50 rounds; each living record in slot order picks one target at the start of
+  its turn; rounds 1..3 (bases and the colony always) fire missiles (side 8 fires beams instead), from round 3 specials
+  and beams; the colony with defence flag 4 also hits the strongest enemy 4 times with the damage of weapon 38. The
+  target chosen at the start of the turn is passed to every volley (the volley routines keep it), so a later volley
+  starts with a ship that may have died in the earlier one. After each round dead records are counted off. Result =
+  attacker count - defender count (after 50 rounds: 0 if no defender is left, else -1).
+
+## 10. Weapon flags and modifier bits used above
+
+| Weapon flag (+18) | Effect | Weapon ids (1.31) |
+|---|---|---|
+| 0x2 | range penalty doubled | 5, 12, 27, 43 |
+| 0x4 | no range dissipation | 1, 2, 10 |
+| 0x8 | damage only to internal systems; monster targets take a quarter | 6 |
+| 0x10 | marines lose damage / 5 | 8, 11, 42 |
+| 0x20 | extra structure damage (section 5 step 6) | 7 |
+| 0x40 | +25 to hit | 11 |
+| 0x100 | shield piercing | 4 |
+| 0x200 | all four facings | 12 |
+| 0x400 | roll fixed at 100 (always hits, maximum damage) | 27, 40, 43 |
+| 0x800, 0x1000, 0x80 | not read by the routines above | 20; 13; 25, 26 |
+
+Modifier bits (bit n = record n of the modifier table): 0x2 long-range mount, 0x4 defence mount, 0x8 armour piercing,
+0x10 +25 to hit, 0x20 no dissipation, 0x40 shield piercing, 0x80 three shots, 0x100 four facings, 0x200 warheads x 4,
+0x400 halves evasion, 0x800 unit hit points x 2, 0x1000 speed +4, 0x2000 drive first, 0x4000 damage +50 %.
+
+## 11. Community hypotheses (`community-patches.md` 5.3/5.4)
+
+| # | Result |
+|---|---|
+| H18 | **Confirmed** (rolls above 95 hit for the maximum; diff >= 99 always maximum; threshold min(40 + penalty - 25 defence mount, 95); weapon flag 0x400 always hits; special 8 still makes it miss). The 1.50 variant does not apply to 1.31. |
+| H19 | **Confirmed**: table 0, 0, 10, 20, 30, 40, 55, 70, 85 by band (distance + 2) / 3; defence mount doubles the band (max 8); long mount halves it; weapon flag 2 doubles the penalty; new: special 25 divides the band by 3. |
+| H20 | **Confirmed** with the band numbering of H19 (bands 0 and 1 both 100 %): 100, 100, 90, 80, 70, 60, 50, 40, 35 %; rounded to nearest, minimum 1; flag 4 weapons unaffected. |
+| H21 | **Confirmed** exactly for ship beams (formula of section 4 step 8; percents additive, ordnance included, round to nearest). Missiles truncate. Fighter beams not modelled. |
+| H22 | **Confirmed** (attack and defence parts, +25/+25/-20 modifiers, -20 immobile, +50/+100 specials, +80 while cloaked) with one correction: the base bonus +10/+20 goes to the **attack** of the base's side only (the defence part is coded as 0). Cloak duration not checked. |
+| H23 | **Confirmed** (5 x speed + -10/+15/+40/+70, speed 12 + 2 per drive level, fighter speeds 6/8/8/10, + racial + pilot) except: the +4 of modifier 0x1000 is **not** in the defence (only in the movement speed). |
+| H24 | **Confirmed**: evasion - scanner (0/20/40/70), clamped at 0, then halved by modifier 0x400; jammers 70/100/130 not cumulative; specials 25/50; crew 7/15/25/37; half the helm skill; new: a side-wide 70 from special 38 that does not stack with the ship's own jammer; non-player scanner 40 (tactical) / 70 (auto-resolve). |
+| H25 | **Confirmed** exactly (64, 60, 57, 54, 50, 47, 44 %; one unit per hit). Maximum range not checked. |
+| H26 | Open (special weapon routine not modelled). |
+| H27 | Field special: **confirmed** mechanism (49 % per unit while the stack shrinks, before the x 4 split). Quartering special **confirmed** (D / 4). Special 8: **confirmed** 30 % vs beams, 29 % vs missiles. Cloak vs missiles **confirmed** 49 %. Energy store **confirmed** max(1, D / 4) before shields and quartering, s16 store. Hard-shield -3 **confirmed**. Recharge 30 % / 100 %, x 1.5 strength **confirmed**. Transport survivors, system repair: open. |
+| H28 | **Confirmed** for armour piercing (not vs special 14 / armour type 6), shield piercing (not vs special 13), weapon flag 8 (internal systems only, quarter vs monsters, whose internal chance is capped at 25 %), drive first (modifier 0x2000), armour bypass special 1. **Refined:** reflection is a chance of 15 / (damage + 15). Other special weapons open. |
+| H29 | Formula **confirmed** (speed + attack / 10); tie-breaks **refuted** for the comparator (it returns "equal"). |
+| H30 | **Confirmed**: hull class + 1 slowing beams stop a ship (fewer slow it proportionally); vortex destroys two turns after the hit. Net weapon not modelled. |
+| H31-H34 | Outside this issue (satellites, system points per space, command points, raids); H32 partly: weapon system points are pooled per slot and lost in whole units. |
+
+## 12. 1.40b23 and 1.31 differences
+
+The 1.40b23 code differs from 1.31 in combat only at the two places listed in [`fixes-140b23.md`](fixes-140b23.md):
+item 1 (the end-of-turn cloak update for every side) and item 14 (with ship initiative, the vortex step 0x4a4e4 is called
+in the initiative branch; in 1.31 that branch calls the web step twice, so with ship initiative on 1.31 never counts a
+vortex victim down there). None of the oracle-checked routines changed. **Classic follows 1.31.**
+
+## 13. Quirks of the original worth keeping in Classic
+
+- The miss special 8 is tested on the ship record with the stack's index when a beam targets a stack (section 4 step 7).
+- Weapon flag 0x20 adds the extra structure damage twice when the ship is not yet at its maximum.
+- Auto-resolve passes the turn's first target to all volleys of a ship (section 9).
+- The side defence base bonus is computed and thrown away (section 3).
+- The missile defence ignores the speed modifier (section 7).
+- The fighter speed and fighter attack read the owner's player record without a range check (an owner of -1 reads the
+  record before the array); the stack hit loop never ends for a unit with 0 hit points.
+
+## 14. Open points
+
+Point-defence fire (0x36c9c / 0x36ed1), fighters (beams, bombs, capture), the special weapon routine (spherical
+weapons, net, gravity and teleport effects), the energy-store attack, planet damage (0x3a3c3), raids and capture
+(0x37308, 0x37da8), turn start (0x42b70: shots per turn, hold-weapon shot sharing, torpedo reload), the auto-resolve
+loader (0x416cf) and colony damage (0x423f6), and a check of a few results in a played battle (headless DOSBox).

@@ -28,11 +28,16 @@ The EXE defaults to `original/install/1.31-en/ORION2.EXE` of this checkout or a 
       r = o.call(0x1247A0, eax=100)      # eax, edx, ebx, ecx = Watcom register args; stack=(w1, w2, ...) for the rest
       r.eax, r.edx, ..., o.r32(addr), o.read(addr, n)
 
+      buf = o.alloc(12 * 0x139)          # zeroed heap block (guard page after it) for tables behind pointers
+      o.replace(0x2885A, lambda o, regs: 5, ret_pop=0)   # a callee answers from Python instead of running
+
   Memory persists between calls (set up what the routine reads, read back what it writes); registers are reset on
   every call. A divide error, any interrupt, an access outside the mapped objects or no return within `max_insn`
   instructions raises `OracleError` with the address. The code is fully mapped, so routines may call others; calls
   to hardware, DOS or the video are not emulated: pick pure computation routines.
 - `check_rnd.py`: the template for a routine check (below).
+- `check_combat.py` (#71): 16 checks of the combat model `original/tools/combat.py` against 50 combat routines
+  (`--only NAME`, `-n COUNT`); results in `docs/re/combat.md`.
 
 ## Adding a routine check
 

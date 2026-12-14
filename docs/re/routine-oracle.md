@@ -16,10 +16,16 @@ our ports. Usage and API: [`original/tools/oracle/README.md`](../../original/too
 | Routine | Against | Result (2026-12-13) |
 |---|---|---|
 | `rng_rnd` 0x1247A0 | `moo2rng.py` (20,162 (state, n) pairs: 8 edge states x all edge n incl. 0, 1, every power of two and 0xFFFFFFFF, plus 20,000 seeded random) and the C++ vectors `tests/sim/rng_vectors.hpp` (119 sequences, 1,428 draws) | all results and all new states equal |
+| 50 combat routines (`check_combat.py`, #71) | `combat.py`: beam fire, ship damage chain, shields, speed, attack/defence, initiative, missiles, turn effects, retreat, auto-resolve volleys; 16 checks x 10,000 random states | 0 mismatches in results and every written byte (2026-12-14); table in [`combat.md`](combat.md) |
 
 **Finding:** the original divides `0xFFFFFFFF` by `n` before it tests `n`, so `rnd(0)` raises a divide error (#DE) and
 never returns 1; the "n = 0 returns 1" rule in `moo2rng.py` and `rng.hpp` is our own safe choice, not the original's
 behaviour (no known caller passes 0). The state is untouched by the fault.
+
+**Isolating a routine (#71):** `Oracle.alloc(size)` maps zeroed heap blocks for tables reached through pointers
+(the combat ship array, stacks, players, leaders); `Oracle.replace(addr, fn, ret_pop)` runs a Python stand-in instead of
+a callee (emulator memory only, the EXE is untouched), so geometry, planet damage, tech lookups and animations do not
+need their own setup. The same stand-in is plugged into the model, so the check still compares the routine itself.
 
 ## Adding a check
 
