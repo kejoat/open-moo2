@@ -222,7 +222,8 @@ model (`galaxygen.Generator` with the settings, the players' race bytes and the 
 ## Not covered / open
 
 - Advanced-civilisation starts: the colony step after the home worlds reseeds with the galaxy seed and changes planets;
-  the model stops being exact there (stars, Orion and home worlds before it are the same code).
+  the model stops being exact there. Verified with seed 0x2468ACE0 (medium, 5 players, advanced): all 5,282 draws up to
+  and including Orion are equal, the first different draw is the colony step's shuffle.
 - The planet limit step (static only; needs more than 250 non-gas-giant bodies).
 - Other language installs (star names and font differ: positions may differ for the same seed; hypothesis).
 - 1.40b23 home minimum differs ([`fixes-140b23.md`](fixes-140b23.md) item 13); 1.50 not checked.
