@@ -355,6 +355,19 @@ EXE table**; in the leader file 1.31 only fixes a title and resets one flag, and
 leader experience values. The two bytes found in #5 at the start of the 1.31 code are the language selector, not rule
 logic.
 
+## Research (#73, [`docs/re/research.md`](../docs/re/research.md))
+
+*Verified 2026-12-15* (routine oracle: 6 seeds x 5,000 random player records, whole record and RNG state equal; turn
+harness on an edited start save with 5 empires and a fixed seed). Each turn, players last to first: points += research
+total; chance = 0 if points <= cost, else min(100, max(1, (points - cost) * 100 / cost)); one `rnd(100)` whenever a
+target is set (even at chance 0); breakthrough if the roll <= chance. Surplus points are lost on a breakthrough;
+changing the target keeps them. Cost = table cost (+10,000 per completion for the 8 repeatable end fields), no
+galaxy-size, difficulty, race or leader modifier. A breakthrough opens the next field of the chain and gives the
+chosen application only (Creative races and the six start fields: all). One gain routine serves trade, theft, capture,
+gifts, leaders and events; Uncreative races reveal one hidden application per gain. The option "Tactical Combat off"
+(default, data byte at 0x191CB4) hides applications without the combat flag. Model: `tools/research.py`, oracle check
+`tools/oracle/check_research.py`. Open: the AI's tech value weights (candidate set and roulette pick documented).
+
 ## Random numbers
 
 Spec: [`docs/re/rng.md`](../docs/re/rng.md), own reimplementation `tools/moo2rng.py`. *Verified 2026-12-13 in the
