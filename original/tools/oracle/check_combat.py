@@ -41,6 +41,10 @@ F_RANGE_TO_HIT, F_BEAM_MODS, F_BEAM_FIRE, F_FACING = 0x39406, 0x39434, 0x394F7, 
 F_SHIP_DAMAGE, F_SHIELD_MAX, F_SPEED = 0x39985, 0x494A8, 0x4528F
 F_ATTACK, F_DEFENCE, F_SET_ALL, F_INITIATIVE = 0x366DD, 0x35D0D, 0x42DE8, 0x42E66
 F_MISSILE_SPEED, F_MISSILE_DCV, F_FIGHTER_ATTACK, F_MISSILE_HITS = 0x3CD21, 0x3DFE0, 0x3DF8D, 0x3E095
+F_MISSILE_HIT, F_RESOLVE_MISSILE = 0x3A0B9, 0x3D2DF
+F_TARGET_ALIVE, F_FINAL_FIRE, F_BEARING_XY, F_KILL_MISSILE = 0x3D299, 0x36C9C, 0x329A4, 0x3BC80
+F_DESTROY_SHIP = 0x39E15
+G_DRAW_EFFECTS = 0x1918F6
 # stand-ins for tech/leader lookups outside combat
 F_OFFICER_LEVEL, F_BEST_DRIVE, F_BEST_COMPUTER, F_BEST_ARMOUR = 0x94951, 0x56726, 0x5680D, 0x5685F
 # stand-ins (not modelled here)
@@ -126,7 +130,7 @@ def best_computer(owner: int) -> int:
 
 
 def best_armour(owner: int) -> int:
-    return owner % 7
+    return owner % 6 + 1          # 0 (no armour: 0 hit points) would hang the original's missile hit loop
 
 
 # --- random states -------------------------------------------------------------------------------------------------
@@ -150,7 +154,7 @@ def random_battle(rng: random.Random, rules: C.Rules, *, nebula: int | None = No
     for m in b.missiles:
         m.weapon = rng.choice([0, 14, 15, 16, 17, 18, 19, 20, 28, 29, 30, 31])
         m.ship = rng.randrange(N_SHIPS)
-        m.hp = rng.randrange(-2, 40)
+        m.count = rng.randrange(-2, 40)
     return b
 
 
@@ -241,7 +245,7 @@ class Standins:
         b.planet_damage = lambda dmg, mods, wflags: (self.planet(dmg), 2)
 
         def mdmg(m, dmg, mods, wflags):
-            b.missiles[m].hp = b.missiles[m].hp - dmg
+            b.missiles[m].count = b.missiles[m].count - dmg
             return dmg
         b.missile_damage = mdmg
 
@@ -275,9 +279,12 @@ def check_facing(w: World, n: int, rng: random.Random):
     return 410, bad
 
 
-def _state_case(w: World, rng: random.Random, fn_model, fn_emu, nebula=None):
-    """Run one random state through model and original; return a mismatch description or None."""
+def _state_case(w: World, rng: random.Random, fn_model, fn_emu, nebula=None, prep=None):
+    """Run one random state through model and original; return a mismatch description or None. `prep(b)` may
+    adjust the random state before it is loaded."""
     b = random_battle(rng, w.rules, nebula=nebula, w=w)
+    if prep:
+        prep(b)
     w.load(b)
     try:
         got = fn_emu(b)
@@ -450,12 +457,90 @@ def check_missiles(w: World, n: int, rng: random.Random):
     return n, bad
 
 
+def check_missile_hit(w: World, n: int, rng: random.Random):
+    """0x3a0b9: beam damage against a missile/fighter stack (one unit per shot, partial damage kept)."""
+    bad = []
+    p = w.o.alloc(8)
+    ids = list(range(14, 21)) + list(range(28, 32)) + [40]
+    for _ in range(n):
+        m, dmg = rng.randrange(N_MISSILES), rng.randrange(-3, 60)
+        wpn = rng.choice(ids)
+
+        def prep(b):
+            b.missiles[m].weapon = wpn
+            b.missiles[m].partial = rng.randrange(0, 20)
+
+        def emu(b):
+            w.o.w16(p, dmg)
+            w.o.call(F_MISSILE_HIT, eax=m, edx=p)
+            return C.s16(w.o.r16(p))
+        r = _state_case(w, rng, lambda b: b.missile_hit(m, dmg), emu, prep=prep)
+        if r:
+            bad.append((m, dmg, wpn, r))
+    return n, bad
+
+
+def check_missile_volley(w: World, n: int, rng: random.Random):
+    """0x3d2df for missiles and torpedoes aimed at a ship: field special, MIRV split, jamming (scanners, ECCM),
+    displacement and cloak misses, damage per warhead with decay, and the real ship damage of every hit.
+    The target's point defence (0x36c9c), target check, bearing and stack removal are stand-ins."""
+    bad = []
+    bearing = [0]
+    si = Standins(w)                         # planet damage stand-in (the planet slot is a valid target)
+    w.o.replace(F_TARGET_ALIVE, lambda o, r: 1)
+    w.o.replace(F_FINAL_FIRE, lambda o, r: None)
+    w.o.replace(F_BEARING_XY, lambda o, r: bearing[0])
+    w.o.replace(F_KILL_MISSILE, lambda o, r: o.w8(w.missiles + C.s16(r["eax"]) * C.MISSILE_REC + 0x19, 0))
+    w.o.replace(F_DESTROY_SHIP, lambda o, r: o.w8(w.ships + C.s16(r["eax"]) * C.SHIP_REC + 0x24,
+                                                  0x10 + C.s16(r["ecx"])))
+    w.o.w16(G_DRAW_EFFECTS, 0)
+    ids = list(range(14, 21)) + [40]
+    for _ in range(n):
+        m = rng.randrange(N_MISSILES)
+        bearing[0] = rng.randrange(360)
+
+        def prep(b):
+            M = b.missiles[m]
+            M.weapon = rng.choice(ids)
+            M.owner = rng.randrange(10)
+            M.target = rng.randrange(N_SHIPS)
+            M.ship = rng.choice([x for x in range(N_SHIPS) if x != M.target])
+            M.target_is_missile = rng.choice([0, 0, 0, 0, 1])
+            M.count = rng.randrange(-1, 10)
+            M.mods = rng.getrandbits(16) & rng.getrandbits(16)
+            M.travelled = rng.randrange(0, 400)
+            M.state = rng.choice([1, 1, 1, 0])
+            b.ships[M.target].missile_defence = rng.randrange(-20, 200)
+            for k in range(8):
+                b.player_buf[k * C.PLAYER_REC + 0x1B7] = rng.choice([0, 3])
+                b.player_buf[k * C.PLAYER_REC + 0x18B] = rng.choice([0, 3])
+                b.player_buf[k * C.PLAYER_REC + 0x1CC] = rng.choice([0, 3])
+
+        def model(b):
+            b.bearing_xy = lambda t, x, y: bearing[0]
+            b.planet_damage = lambda dmg, mods, wflags: (si.planet(dmg), 2)
+
+            def kill(mm):
+                b.missiles[mm].state = 0
+            b.kill_missile = kill
+
+            def destroy(t, how):
+                b.ships[t].removed = 0x10 + how
+            b.destroy_ship = destroy
+            b.resolve_missile(m, 0, 0)
+        r = _state_case(w, rng, model, lambda b: w.o.call(F_RESOLVE_MISSILE, eax=m) and None, prep=prep)
+        if r:
+            bad.append((m, bearing[0], r))
+    return n, bad
+
+
 CHECKS = {
     "tables": check_tables, "distance": check_distance, "facing": check_facing,
     "range_to_hit": check_range_to_hit, "beam_modifiers": check_beam_modifiers,
     "shield_strength": check_shield_strength, "speed": check_speed,
     "ship_damage": check_ship_damage, "beam_fire": check_beam_fire,
     "bonuses": check_bonuses, "initiative": check_initiative, "missiles": check_missiles,
+    "missile_hit": check_missile_hit, "missile_volley": check_missile_volley,
 }
 
 

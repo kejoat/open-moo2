@@ -191,7 +191,11 @@ SHIP_ARRAYS = {
 }
 Ship = _record_class("Ship", SHIP_REC, SHIP_FIELDS, SHIP_ARRAYS)
 
-MISSILE_FIELDS = {"weapon": (0x0, "h"), "ship": (0x4, "h"), "hp": (0xF, "h")}
+# Missile/fighter stack record (0x1A bytes)
+MISSILE_FIELDS = {"weapon": (0x0, "h"), "owner": (0x2, "h"), "ship": (0x4, "h"), "target": (0x6, "h"),
+                  "target_is_missile": (0x8, "B"), "x": (0x9, "h"), "y": (0xB, "h"), "partial": (0xD, "h"),
+                  "count": (0xF, "h"), "mods": (0x11, "H"), "travelled": (0x13, "h"), "shots": (0x17, "B"),
+                  "state": (0x19, "B")}
 Missile = _record_class("Missile", MISSILE_REC, MISSILE_FIELDS, {})
 
 # Player record fields read by combat (offsets of the 0xEA9-byte player record)
@@ -250,7 +254,7 @@ class Battle:
         self.leaders = [Leader(self.leader_buf, i * LEADER_REC) for i in range(n_leaders)]
         self.ordnance = [100] * 16        # s16 per player: damage percent of the best ordnance technology
         self.nebula = 0                   # s16: combat inside a nebula
-        self.attacker_player = 0          # s16 globals: the two sides (values above 8 = monsters, Antarans)
+        self.attacker_player = 0          # s16 globals: the two sides (values above 8 = non-player sides)
         self.defender_player = 1
         self.colony_slot = -1             # s16: colony in the planet slot (-1 = none)
         # hooks for routines outside this model (tech knowledge, leader levels, geometry, planets)
@@ -264,7 +268,12 @@ class Battle:
         self.bearing = lambda t, a: 0
         self.planet_damage = lambda dmg, mods, wflags: (dmg, 0)
         self.missile_defence = self.missile_dcv
-        self.missile_damage = lambda m, dmg, mods, wflags: dmg
+        self.missile_damage = lambda m, dmg, mods, wflags: self.missile_hit(m, dmg)
+        self.target_alive = lambda m: 1                  # 0x3d299
+        self.final_fire = lambda t, x, y, m: None        # 0x36c9c: the target's point defence fires at the stack
+        self.bearing_xy = lambda t, x, y: 0              # 0x329a4
+        self.kill_missile = lambda m: None               # 0x3bc80
+        self.destroy_ship = lambda t, how: None          # 0x39e15: removal, explosion, retargeting
 
     def rnd(self, n: int) -> int:
         return self.rng.rnd(n)
@@ -429,7 +438,7 @@ class Battle:
                     for _ in range(4 if mods & 0x100 else 1):
                         d = self.missile_damage(t, dmg, mods, wflags)
                         m = self.missiles[t]
-                        if m.hp <= 0 or m.weapon == 0:
+                        if m.count <= 0 or m.weapon == 0:
                             go = False
                         total = s16(total + d)
             shot += 1
@@ -451,7 +460,7 @@ class Battle:
         return v
 
     def ship_damage(self, t: int, dmg: int, facing: int, mods: int, wflags: int, doubler: int, bypass: int,
-                    raid: int) -> tuple[int, int, int]:
+                    drive_first: int) -> tuple[int, int, int]:
         """0x39985: one hit on ship `t`. Returns (flags: 1 shield hit, 2 damage done; damage done; damage taken
         by the shield facing)."""
         dmg = s16(dmg)
@@ -523,13 +532,13 @@ class Battle:
                 left = dmg
                 done = dmg
                 while s16(left) > 0 and not self.is_dead(t):
-                    kind, slot = self.select_internal(t, bypass, ion, 1, raid)
+                    kind, slot = self.select_internal(t, bypass, ion, 1, drive_first)
                     if kind == -1:
                         left = 0
                     left = self.internal_damage(t, left, kind, slot, 1)
             left = s16(dmg - done)
             while left > 0 and not self.is_dead(t):
-                kind, slot = self.select_internal(t, bypass, ion, 0, raid)
+                kind, slot = self.select_internal(t, bypass, ion, 0, drive_first)
                 if kind == -1:
                     left = 0
                 left = s16(self.internal_damage(t, left, kind, slot, 1))
@@ -574,14 +583,14 @@ class Battle:
             i += 1
         return i
 
-    def select_internal(self, i: int, bypass: int, ion: int, ap_pass: int, raid: int) -> tuple[int, int]:
+    def select_internal(self, i: int, bypass: int, ion: int, ap_pass: int, drive_first: int) -> tuple[int, int]:
         """0x36810: where a hit lands: (kind, slot). Armour first while it lasts (unless armour piercing or the
         ion flag); then internal systems with chance space x 100 / (structure left + space) (100 for the ion
         flag, at most 25 for monsters), else the structure. Systems by weight: drive, computer, weapons and
         shield x 3 with special 1 on the attacker, specials."""
         roll = self.rnd(100)
         s = self.ships[i]
-        if raid:
+        if drive_first:
             return K_DRIVE, 0
         if ap_pass == 0 and s.armour > 0 and ion == 0:
             return K_ARMOUR, 0
@@ -793,7 +802,7 @@ class Battle:
 
     def fleet_attack_bonus(self, owner: int) -> int:
         """0x36266: side-wide beam attack bonus: a base without drive in the fleet (hull class 3: +10, 4: +20),
-        the best weapons leader, and against monsters/Antarans (a side number above 8) the best lore leader and
+        the best weapons leader, and against non-player sides (a side number above 8: the non-player sides) the best lore leader and
         +20 if a ship has special 28."""
         nonplayer = self.attacker_player > 8 or self.defender_player > 8
         station = best_w = best_l = extra = 0
@@ -985,3 +994,130 @@ class Battle:
         if mods & 0x800:
             v *= 2
         return v
+
+    def missile_hit(self, m: int, dmg: int) -> int:
+        """0x3a0b9: a beam hit on a missile/fighter stack. One shot counts at most one unit's hit points; damage
+        below a unit's points is kept (`partial`) and adds to the next hit. Returns the number of units destroyed
+        (the caller removes them from the stack)."""
+        M = self.missiles[m]
+        hits = s16(self.missile_hits(M.weapon, self.ships[M.ship].owner, M.mods))
+        dmg = s16(dmg)
+        if hits < dmg:
+            dmg = hits
+        dmg = s16(dmg + M.partial)
+        kills = 0
+        while hits <= dmg:
+            kills += 1
+            dmg = s16(dmg - hits)
+        M.partial = dmg
+        return kills
+
+    def missile_evasion(self, t: int, owner: int, mods: int, weapon: int) -> int:
+        """Part of 0x3d2df: chance (percent) that a missile is jammed: the target's missile defence minus the
+        launcher's best scanner (players 0..7: 70, 40 or 20 by the three scanner techs read at player +0x1b7,
+        +0x18b, +0x1cc, else 0; other sides 40), at least 0, halved with modifier 0x400; weapon 40 is never
+        jammed."""
+        v = self.ships[t].missile_defence
+        if s16(owner) < 8:
+            p = self.player_buf
+            base = int(owner) * PLAYER_REC
+            if p[base + 0x1B7] == 3:
+                v = s16(v - 70)
+            elif p[base + 0x18B] == 3:
+                v = s16(v - 40)
+            elif p[base + 0x1CC] == 3:
+                v = s16(v - 20)
+        else:
+            v = s16(v - 40)
+        if v < 0:
+            v = 0
+        elif mods & 0x400:
+            v = tdiv(v, 2)
+        if weapon == 0x28:
+            v = 0
+        return v
+
+    def missile_damage_per_hit(self, m: int) -> int:
+        """Part of 0x3d2df: damage of one warhead = ordnance percent of the owner (+50 with modifier 0x4000) x the
+        weapon's maximum / 100; weapon 20 loses 5 per 20 distance units travelled beyond speed x 20 + 20 and
+        weapon 40 15 per 20 units below 10000 - 20 (both unless modifier 0x20); a planet takes half from
+        torpedoes (kind 2). A result of 0 or less empties the stack."""
+        M = self.missiles[m]
+        w = M.weapon
+        ordn = s16(self.ordnance[M.owner])
+        if M.mods & 0x4000:
+            ordn += 50
+        dmg = tdiv(s16(ordn) * self.rules.weapons[w].dmax, 100)
+        if w in (0x14, 0x28) and not M.mods & 0x20:
+            if w == 0x14:
+                left = s16(self.missile_speed(0x14, s16(M.mods), M.owner) * 20 - M.travelled - 20)
+                cut = tdiv(max(left, 0), 20) * 5
+            else:
+                left = s16(10000 - M.travelled - 20)
+                cut = tdiv(max(left, 0), 20) * 15
+            dmg = s16(dmg) - cut
+            if s16(dmg) <= 0:
+                M.count = 0
+        if M.target == 0 and self.rules.weapons[w].kind == 2:
+            dmg = tdiv(s16(dmg), 2)
+        return s16(dmg)
+
+    def resolve_missile(self, m: int, x: int, y: int) -> None:
+        """0x3d2df (missiles and torpedoes at a ship; the fighter branch and the reload branch of a stack aimed at
+        its own launcher are not modelled): the target's field special 19 removes each unit with 49 % (the stack
+        shrinks while it is counted, so fewer than half go), the target's point defence fires, a modifier
+        0x200 stack splits into 4 warheads each, then every warhead rolls 1..100: special 8 on the target turns
+        29 % into misses, a cloaked target (state 1) 49 %; a roll above the evasion hits with the full damage
+        (on all four facings with modifier 0x100; modifier 0x2000 sends it to the drive first)."""
+        M = self.missiles[m]
+        if M.state != 1:
+            return
+        t = M.target
+        if M.ship == t and M.target_is_missile == 0:
+            raise NotImplementedError("reload branch (stack aimed at its own launcher) is not modelled")
+        if not self.target_alive(m):
+            return
+        ev = 0
+        facing = 0
+        if M.target_is_missile == 0:
+            if self.has_special(t, SP_MISSILE_FIELD):
+                i = 0
+                while i < M.count:
+                    if self.rnd(100) < 50:
+                        M.count = M.count - 1
+                    i += 1
+            self.final_fire(t, x, y, m)
+            self.bearing_xy(t, M.x, M.y)
+            if self.rules.weapons[M.weapon].kind == 4:
+                raise NotImplementedError("fighter branch is not modelled")
+            facing = self.facing_shield(self.bearing_xy(t, M.x, M.y))
+            ev = self.missile_evasion(t, M.owner, M.mods, M.weapon)
+        if M.count <= 0:
+            self.kill_missile(m)
+            return
+        if M.mods & 0x200:
+            M.count = M.count << 2
+        if self.rules.weapons[M.weapon].kind == 4:
+            raise NotImplementedError("fighter branch is not modelled")
+        dmg = self.missile_damage_per_hit(m)
+        mods = s16(M.mods)
+        drive_first = M.mods & 0x2000
+        i = 0
+        while i < M.count:
+            roll = self.rnd(100)
+            if self.has_special(t, SP_MISS_CHANCE) and self.rnd(100) < 30:
+                roll = -1000
+            if self.ships[t].cloak_state == 1 and self.rnd(100) < 50:
+                roll = -1000
+            if s16(roll) > ev:
+                if M.mods & 0x100:
+                    for f in range(4):
+                        self.ship_damage(t, dmg, f, mods, 0, 0, 0, drive_first)
+                else:
+                    self.ship_damage(t, dmg, facing, mods, 0, 0, 0, drive_first)
+            i += 1
+        self.kill_missile(m)
+        if M.target_is_missile == 0:
+            dead = self.is_dead(t)
+            if dead:
+                self.destroy_ship(t, dead)
