@@ -151,6 +151,13 @@ extracts to 352 `.LBX` files (English only: no `H?STRNGS.LBX`, no `INSTALL.LBX`)
   (59 bytes: name, title, kind, experience, skills, assignment, employer). Ship items in a production queue are
   -100 minus the ship table slot. The research target's first byte is the tech id. Turn number u16 at 0x31C06.
   Diplomatic relations were not reached (no contact in 22 turns).
+- **Diplomacy in the player record** (#67, *verified 2026-12-14* with forced contact and one action at a time, `save.md`
+  part 3): contact bytes +0x584 + other player (recomputed every turn end); per-pair u8 arrays +0x60F + 8 k + other:
+  attitude (k 1, signed), treaty state (k 3: none, non-aggression pact, alliance, peace, limited war, war), trade and
+  research treaty flags (k 4, 5); four i16 relation components +0x68F + 0x10 j + 2 other (a refused proposal -10,
+  war -210, recovering about +18 to 20 per turn); war pending +0x897 + other (a war declared on the races screen starts
+  at the next turn end, one declared in an audience at once); spy mode +0xE57 + other (top 2 bits: espionage,
+  sabotage, hide); ignore mask +0xE60.
 - **Galaxy block of the save and the galaxy map** (#61, specs [`save.md`](../docs/re/formats/save.md) "Galaxy block",
   [`galaxy-map.md`](../docs/re/galaxy-map.md)). *Verified 2026-12-13* by redrawing the map from the save pixel for
   pixel against DOSBox captures: after the ship table come the whole-galaxy map scale (u16 0x31BE4: 10/15/20/30 for
