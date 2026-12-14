@@ -263,7 +263,19 @@ TEST_CASE("detect: exact, close, incomplete, unknown", "[content][import]") {
         const fs::path d = root / "patched";
         make_game(d, 0);
         write_file(d / "ORION150.EXE", "x");
-        CHECK(c::detect(d, table).community_patch == "1.50");
+        const c::Detection p = c::detect(d, table);
+        CHECK(p.community_patch == "1.50");
+        CHECK(p.community_patch_build == "unknown");  // not the known hash
+        CHECK_FALSE(p.community_patch_folder);
+        CHECK(p.community_patch_lbx == 0);
+        write_file(d / "150" / "ENABLE.CFG", "enable 150;");
+        write_file(d / "150" / "lbx" / "en" / "HELP.LBX", "h");
+        write_file(d / "150" / "lbx" / "NEWGAME.LBX", "n");
+        const c::Detection q = c::detect(d, table);
+        CHECK(q.community_patch_folder);
+        CHECK(q.community_patch_lbx == 2);
+        CHECK(q.files.size() == p.files.size());  // the overlay files are not part of the data
+        CHECK(c::detect(root / "unknown", table).community_patch_build.empty());
     }
 }
 
