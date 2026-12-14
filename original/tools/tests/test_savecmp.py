@@ -144,6 +144,20 @@ class DiffTest(unittest.TestCase):
         self.assertEqual(got, {'treasury_bc': 74, 'food_net': -2, 'research_target': 0x1F,
                                'research_target_aux': 0x46})
 
+    def test_player_diplomacy_fields(self):
+        a, b = blank(), blank()
+        base = PLAYER.start
+        b[base + 0x585] = 1                               # contact with empire 1
+        b[base + 0x628] = 5                               # treaty state with empire 1
+        b[base + 0x619] = 0x9F                            # attitude with empire 2 (signed)
+        b[base + 0x691:base + 0x693] = (-210).to_bytes(2, 'little', signed=True)
+        b[base + 0xE5A] = 0x40
+        b[base + 0xE60] = 0x06
+        a[base + 0x899] = 0xFF                            # no pending war declaration (0xFF), then declared (0)
+        got = {f['field']: f['after'] for f in diff_saves(bytes(a), bytes(b))['regions'][0]['elements'][0]['fields']}
+        self.assertEqual(got, {'contact_1': 1, 'treaty_state_1': 5, 'attitude_2': -97, 'relation_mod0_1': -210,
+                               'spy_mode_3': 0x40, 'ignore_mask': 6, 'war_pending_2': 0})
+
     def test_player_design_slot(self):
         a, b = blank(), blank()
         base = PLAYER.start + 0x326 + 99 * 2          # design slot 2
