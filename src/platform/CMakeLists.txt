@@ -4,7 +4,8 @@ find_package(SDL3 CONFIG REQUIRED)
 
 openmoo2_add_module(platform
     SOURCES
+        src/audio_device.cpp
         src/platform.cpp
         src/window.cpp
-    DEPS openmoo2::core openmoo2::render)
+    DEPS openmoo2::core openmoo2::render openmoo2::audio)
 target_link_libraries(openmoo2_platform PRIVATE SDL3::SDL3)

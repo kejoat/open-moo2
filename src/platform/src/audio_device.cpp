@@ -1,0 +1,99 @@
+#include "openmoo2/platform/audio_device.hpp"
+
+#include <SDL3/SDL.h>
+
+#include <cstdlib>
+#include <format>
+#include <string>
+#include <string_view>
+
+#include "openmoo2/core/log.hpp"
+
+namespace openmoo2::platform {
+namespace {
+
+class SdlAudioDevice final : public audio::AudioDevice {
+public:
+    SdlAudioDevice() = default;
+    ~SdlAudioDevice() override {
+        close_stream();
+        if (inited_) {
+            SDL_QuitSubSystem(SDL_INIT_AUDIO);
+        }
+    }
+
+    // False with the SDL error when the audio subsystem cannot start.
+    bool init(std::string& error) {
+        if (!SDL_InitSubSystem(SDL_INIT_AUDIO)) {
+            error = std::format("SDL_InitSubSystem(SDL_INIT_AUDIO) failed: {}", SDL_GetError());
+            return false;
+        }
+        inited_ = true;
+        return true;
+    }
+
+    bool play(const audio::PcmClip& clip, std::string& error) override {
+        close_stream();
+        SDL_AudioSpec spec{};
+        spec.format = clip.bits == 8 ? SDL_AUDIO_U8 : SDL_AUDIO_S16LE;
+        spec.channels = clip.channels;
+        spec.freq = static_cast<int>(clip.rate);
+        stream_ = SDL_OpenAudioDeviceStream(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK, &spec, nullptr, nullptr);
+        if (stream_ == nullptr) {
+            error = std::format("SDL_OpenAudioDeviceStream({} Hz, {} channels, {} bits) failed: {}", clip.rate,
+                                clip.channels, clip.bits, SDL_GetError());
+            return false;
+        }
+        if (!SDL_PutAudioStreamData(stream_, clip.data.data(), static_cast<int>(clip.data.size())) ||
+            !SDL_FlushAudioStream(stream_) || !SDL_ResumeAudioStreamDevice(stream_)) {
+            error = std::format("playing {} bytes failed: {}", clip.data.size(), SDL_GetError());
+            close_stream();
+            return false;
+        }
+        return true;
+    }
+
+    void stop() override { close_stream(); }
+
+    [[nodiscard]] bool playing() const override {
+        return stream_ != nullptr &&
+               (SDL_GetAudioStreamQueued(stream_) > 0 || SDL_GetAudioStreamAvailable(stream_) > 0);
+    }
+    [[nodiscard]] bool muted() const override { return false; }
+
+private:
+    void close_stream() {
+        if (stream_ != nullptr) {
+            SDL_DestroyAudioStream(stream_);
+            stream_ = nullptr;
+        }
+    }
+
+    SDL_AudioStream* stream_ = nullptr;
+    bool inited_ = false;
+};
+
+}  // namespace
+
+bool mute_requested_by_environment() {
+    const char* v = SDL_getenv("OPENMOO2_MUTE");
+    return v != nullptr && *v != '\0' && std::string_view{v} != "0";
+}
+
+std::unique_ptr<audio::AudioDevice> open_audio_device(const AudioOptions& options) {
+    if (options.muted || mute_requested_by_environment()) {
+        return std::make_unique<audio::NullAudioDevice>();
+    }
+    if (options.dummy_driver) {
+        SDL_SetHint(SDL_HINT_AUDIO_DRIVER, "dummy");
+    }
+    auto device = std::make_unique<SdlAudioDevice>();
+    std::string error;
+    if (!device->init(error)) {
+        OPENMOO2_LOG_WARN("platform", "no sound device, staying silent: {}", error);
+        return std::make_unique<audio::NullAudioDevice>();
+    }
+    return device;
+}
+
+}  // namespace openmoo2::platform

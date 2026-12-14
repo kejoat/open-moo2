@@ -10,7 +10,8 @@
 // backdrop, = - zoom, Z auto zoom, 0-9 font palette n, L loop rule; palettes: arrows, C cursor; fonts: Left Right font,
 // Up Down style, Tab sample).
 //
-// Hooks for further entry kinds (texts, sounds: issue #54): implement EntryView and register an EntryViewProvider with
+// Texts (record tables, string tables, diplomacy entries) and sounds (WAV, music) have their own built-in views (issue
+// #69); the hook for further entry kinds (issue #54): implement EntryView and register an EntryViewProvider with
 // ViewerModel::register_provider(); providers registered later are asked first, the built-in ones follow, the hex dump
 // takes everything else.
 #include <cstddef>
@@ -23,6 +24,7 @@
 #include <string>
 #include <vector>
 
+#include "openmoo2/audio/audio.hpp"
 #include "openmoo2/formats/lbx.hpp"
 #include "openmoo2/formats/palette.hpp"
 #include "openmoo2/render/framebuffer.hpp"
@@ -67,6 +69,7 @@ struct EntryContext {
     std::size_t index = 0;
     std::span<const std::uint8_t> bytes{};
     formats::EntryType type = formats::EntryType::other;
+    audio::AudioDevice* audio = nullptr;  // never null in a view created by the model (silent by default)
 };
 
 class EntryView {
@@ -95,6 +98,10 @@ public:
     explicit ViewerModel(Catalog& catalog);
 
     void register_provider(EntryViewProvider provider);
+    // The device sounds play through; the model starts with a silent one, so nothing is heard unless a program sets a
+    // real device (before opening an entry). nullptr restores the silent device. The device must outlive the model.
+    void set_audio(audio::AudioDevice* device);
+    [[nodiscard]] audio::AudioDevice& audio() noexcept { return *audio_; }
 
     // Opens an archive (and an entry) directly, as the command line does; false with `message` set on failure.
     bool open(std::string_view archive, std::optional<std::size_t> entry = std::nullopt);
@@ -129,6 +136,8 @@ private:
     [[nodiscard]] std::string entry_line(std::size_t i);
 
     Catalog& catalog_;
+    audio::NullAudioDevice silent_audio_;
+    audio::AudioDevice* audio_ = &silent_audio_;
     std::vector<EntryViewProvider> providers_;
     Level level_ = Level::archives;
     std::size_t archive_cursor_ = 0;

@@ -11,9 +11,11 @@ openmoo2_add_module(viewer
         src/mini_font.cpp
         src/model.cpp
         src/run.cpp
+        src/sound_view.cpp
+        src/text_view.cpp
         src/views.cpp
         src/wrap.cpp
-    DEPS openmoo2::core openmoo2::formats openmoo2::content openmoo2::render openmoo2::platform)
+    DEPS openmoo2::core openmoo2::audio openmoo2::formats openmoo2::content openmoo2::render openmoo2::platform)
 
 add_executable(openmoo2-viewer main.cpp)
 target_link_libraries(openmoo2-viewer PRIVATE openmoo2::viewer)

@@ -40,6 +40,14 @@ ViewerModel::ViewerModel(Catalog& catalog) : catalog_(catalog), providers_(built
     providers_.push_back(hex_provider());
 }
 
+void ViewerModel::set_audio(audio::AudioDevice* device) {
+    view_.reset();  // a view may hold the old device
+    if (level_ == Level::entry) {
+        level_ = Level::entries;
+    }
+    audio_ = device != nullptr ? device : &silent_audio_;
+}
+
 void ViewerModel::register_provider(EntryViewProvider provider) {
     providers_.insert(providers_.begin(), std::move(provider));
 }
@@ -122,7 +130,7 @@ void ViewerModel::enter_entry(std::size_t index) {
         return;
     }
     const auto& bytes = archive_->file.archive.entries[index];
-    EntryContext ctx{catalog_, archive_, index, bytes, formats::guess_entry_type(bytes)};
+    EntryContext ctx{catalog_, archive_, index, bytes, formats::guess_entry_type(bytes), audio_};
     for (const EntryViewProvider& p : providers_) {
         if (p.accepts(ctx)) {
             view_ = p.create(ctx);
@@ -195,6 +203,7 @@ bool ViewerModel::on_key(KeyPress key) {
 }
 
 void ViewerModel::tick(std::uint32_t elapsed_ms) {
+    audio_->advance(elapsed_ms);
     if (view_) {
         view_->tick(elapsed_ms);
     }

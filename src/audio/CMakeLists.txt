@@ -1,3 +1,3 @@
-# audio: Sound and music logic (no SDL; the device is platform's job).
-# Empty layer for now (INTERFACE library); the layer order is checked by openmoo2_add_module.
-openmoo2_add_module(audio DEPS openmoo2::core)
+# audio: sound and music logic (no SDL; the device is platform's job): PCM clips taken from WAV entries and the
+# AudioDevice interface with a silent implementation (issue #69). The real device lives in platform.
+openmoo2_add_module(audio SOURCES src/audio.cpp DEPS openmoo2::core openmoo2::formats)

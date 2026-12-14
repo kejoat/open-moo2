@@ -23,6 +23,7 @@ struct ViewerOptions {
     std::string open_archive{};        // --open ARCHIVE[:ENTRY]
     std::optional<std::size_t> open_entry{};
     bool headless = false;
+    bool mute = false;        // --mute: sounds are only simulated (also implied by --headless and OPENMOO2_MUTE=1)
     std::int64_t frames = 0;  // > 0: exit after this many frames
     std::vector<KeyPress> keys{};
     std::filesystem::path snap{};  // PNG of the canvas after the keys and frames

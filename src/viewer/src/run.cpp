@@ -5,12 +5,14 @@
 #include <format>
 #include <fstream>
 #include <iostream>
+#include <memory>
 #include <thread>
 
 #include "openmoo2/content/paths.hpp"
 #include "openmoo2/core/crash.hpp"
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/core/version.hpp"
+#include "openmoo2/platform/audio_device.hpp"
 #include "openmoo2/platform/platform.hpp"
 #include "openmoo2/platform/window.hpp"
 #include "openmoo2/render/scaling.hpp"
@@ -130,6 +132,8 @@ ViewerParse parse_viewer_options(std::span<const std::string_view> args) {
             }
         } else if (a == "--headless") {
             o.headless = true;
+        } else if (a == "--mute") {
+            o.mute = true;
         } else if (a == "--frames") {
             const std::string_view v = value();
             if (r.error.empty() && (!parse_int(v, o.frames) || o.frames < 1)) {
@@ -205,6 +209,7 @@ std::string_view viewer_usage() noexcept {
            "  --window WxH     window size in pixels (default: largest multiple of 640x480 that fits)\n"
            "  --fullscreen     borderless fullscreen (F11 toggles)\n"
            "  --no-vsync       do not wait for the display refresh\n"
+           "  --mute           never play sound (clips are only simulated; implied by --headless)\n"
            "  --headless       dummy video driver, no sound, software renderer (tests; no window appears)\n"
            "  --keys LIST      scripted key presses, e.g. enter,enter,right,p (names: up down left right pgup pgdn\n"
            "                   home end enter backspace esc space tab f1 f11, letters, digits, plus, minus)\n"
@@ -240,6 +245,12 @@ int run_window(const ViewerOptions& o) {
         return 1;
     }
     platform::Platform platform({.app_name = "OpenMOO2 viewer", .headless = o.headless});
+    // Sound only for a normal window run: --mute, --headless and OPENMOO2_MUTE keep the silent device of the model.
+    std::unique_ptr<audio::AudioDevice> audio_device;
+    if (!o.mute && !o.headless && !platform::mute_requested_by_environment()) {
+        audio_device = platform::open_audio_device({});
+        model.set_audio(audio_device.get());
+    }
     platform::Window window({.title = "OpenMOO2 asset viewer",
                              .size = o.window_size,
                              .resizable = true,

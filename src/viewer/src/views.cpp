@@ -634,6 +634,9 @@ EntryViewProvider hex_provider() {
 
 std::vector<EntryViewProvider> builtin_providers() {
     std::vector<EntryViewProvider> v;
+    v.push_back(sound_list_provider());
+    v.push_back(sound_provider());
+    v.push_back(text_provider());
     v.push_back({.name = "picture",
                  .accepts =
                      [](const EntryContext& c) {
