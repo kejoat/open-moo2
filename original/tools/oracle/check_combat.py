@@ -15,6 +15,7 @@ from __future__ import annotations
 import argparse
 import logging
 import random
+import struct
 import sys
 from pathlib import Path
 
@@ -108,6 +109,8 @@ class World:
         o.w16(G_NEBULA, b.nebula)
         for p, v in enumerate(b.ordnance):
             o.w16(G_ORDNANCE + 2 * p, v)
+        for addr, (size, v) in b.extra.items():
+            (o.w16 if size == 2 else o.w8)(addr, v)
         o.w16(G_TURN, b.turn)
         o.w16(G_ATT_COUNT, b.attacker_count)
         o.w16(G_DEF_COUNT, b.defender_count)
@@ -127,6 +130,10 @@ class World:
                 k = next(i for i in range(len(buf)) if got[i] != buf[i])
                 out.append(f"{name} differ first at record {k // rec} offset {k % rec:#x}: "
                            f"original {got[k]:#04x} model {buf[k]:#04x}")
+        for addr, (size, want) in b.extra.items():
+            got = self.o.r16(addr) if size == 2 else self.o.r8(addr)
+            if got != want:
+                out.append(f"global {addr:#x} original {got:#x} model {want:#x}")
         for name, addr, want, size in (("round", G_TURN, b.turn, 2), ("attacker count", G_ATT_COUNT, b.attacker_count, 2),
                                        ("defender count", G_DEF_COUNT, b.defender_count, 2),
                                        ("colony flags", G_COLONY_FLAGS, b.colony_flags, 1)):
@@ -767,6 +774,106 @@ def check_auto_rounds(w: World, n: int, rng: random.Random):
     return n, bad
 
 
+F_PLANET_REAL, F_PLANET_SALVO, F_DEFENCES, F_DESTROY_DEF, F_BOMB_HITS = 0x3A3C3, 0x3A6CA, 0x3A142, 0x3A19E, 0xDD2F2
+EXTRA_GLOBALS = ((0x1918E2, 2), (0x191B5F, 1), (0x191B60, 2), (0x191B5C, 1), (0x1918F6, 2))
+
+
+def bomb_apply(rec: bytearray) -> None:
+    """Stand-in for the colony's reaction (0xdd2f2): results that depend only on the damage record."""
+    v = sum((i + 1) * x for i, x in enumerate(rec[:0x20]))
+    rec[0x2A], rec[0x25], rec[0x26] = (v >> 1) % 3 == 0, (v >> 3) % 3 == 0, (v >> 5) % 3 == 0
+    struct.pack_into("<i", rec, 0x45, v % 40 - 5)
+
+
+def check_planet(w: World, n: int, rng: random.Random):
+    """0x3a3c3 (hit on the planet slot) and 0x3a6ca (a weapon slot's shots at the planet). The colony routines it
+    calls (0x3a142, 0x3a19e, 0xdd2f2) are replaced by small functions of their input in both."""
+    o = w.o
+    ctx = {"defences": 0, "calls": []}
+    o.replace(F_DEFENCES, lambda o, r: ctx["defences"])
+
+    def destroy(o, r):
+        ctx["calls"].append(C.s16(r["eax"]))
+
+    def bomb(o, r):
+        rec = bytearray(o.read(r["eax"], 0x49))
+        ctx["calls"].append(bytes(rec))
+        bomb_apply(rec)
+        o.write(r["eax"], bytes(rec))
+    o.replace(F_DESTROY_DEF, destroy)
+    o.replace(F_BOMB_HITS, bomb)
+    scratch = o.alloc(64)
+    bad = []
+    codebytes = (o.r8(0x14AA5), o.r8(0x14AAB), o.r8(0x14AA8))
+    for k in range(n):
+        which = k % 3
+        wflags = rng.choice([0, 0, 8, 0x20, 0x28, 0x80, 0x88, 0xA0, 0x100, 0x4])
+        dmg = rng.choice([rng.randrange(-5, 400), rng.randrange(0, 40), rng.randrange(0, 120), rng.randrange(0, 120), 32767, -32768, rng.randrange(-32768, 32768)])
+        defences = rng.choice([0, 0, 1, 2, 5, 0x100, -3])
+        slot = rng.randrange(8)
+        a = rng.randrange(1, N_SHIPS)
+
+        def prep(b):
+            b.defender_player = rng.randrange(8)
+            b.attacker_player = rng.choice([0, 1, 5, 9, 200])
+            b.colony_slot = rng.choice([-1, 3, 7, 200, 255, 300])
+            b.bomb_losses = codebytes
+            for pb in range(8):
+                b.player_buf[pb * C.PLAYER_REC + 0x182] = rng.choice([0, 3, 3, 7])
+                b.player_buf[pb * C.PLAYER_REC + 0x1D8] = rng.choice([0, 3, 3, 7])
+            P = b.ships[0]
+            P.owner = rng.randrange(8)
+            P.shield_type = rng.choice([0, 0, 1, 3, 0x17, 7])
+            for f in range(2):
+                P.shield_facing[f] = rng.choice([0, rng.randrange(0, 80), rng.randrange(0, 500)])
+            P.structure_damage = rng.choice([0, rng.randrange(0, 90), rng.randrange(0, 3000), rng.randrange(0, 32768)])
+            P.structure_max = rng.choice([0, rng.randrange(0, 150), rng.randrange(0, 600), 0x7CF0, 0x7D00, 0x7FFF])
+            for k in range(5):
+                P.specials[k] = rng.choice([0, 0, 0x80, 0xFF])
+                P.damaged_specials[k] = rng.choice([0, 0, 0, 0x80])
+            b.extra = {a_: (sz, rng.choice([0, 1, rng.randrange(0, 1 << (8 * sz))])) for a_, sz in EXTRA_GLOBALS}
+            if rng.random() < 0.7:
+                b.extra[0x1918F6] = (2, 1)
+            A = b.ships[a]
+            A.owner = rng.randrange(8)
+            for sl in range(8):
+                A.weapon_id[sl] = rng.randrange(0, 46)
+                A.weapon_shots[sl] = rng.choice([0, 1, 2, 3, 6])
+            b.ordnance = [rng.choice([0, 50, 100, 100, 150, 200, 325]) for _ in range(16)]
+            ctx["defences"], ctx["calls"] = defences, []
+            b.planet_defences = lambda: ctx["defences"]
+            b.destroy_defences = lambda n_: ctx["calls"].append(n_)
+
+            def bh(rec):
+                ctx["calls"].append(bytes(rec))
+                bomb_apply(rec)
+            b.bomb_hits = bh
+
+        def model(b):
+            if which == 2:
+                r = (b.planet_salvo(a, slot), tuple(ctx["calls"]))
+            else:
+                r = b.planet_damage_real(dmg, 0, wflags) + (tuple(ctx["calls"]),)
+            ctx["calls"] = []
+            return r
+
+        def emu(b):
+            ctx["calls"] = []
+            if which == 2:
+                r = o.call(F_PLANET_SALVO, eax=a, ebx=slot)
+                out = (C.s32(r.eax), tuple(ctx["calls"]))
+            else:
+                o.w16(scratch, dmg)
+                r = o.call(F_PLANET_REAL, eax=scratch, edx=0, ebx=wflags)
+                out = (C.s16(o.r16(scratch)), r.eax & 0xFFFF, tuple(ctx["calls"]))
+            ctx["calls"] = []
+            return out
+        r = _state_case(w, rng, model, emu, prep=prep)
+        if r:
+            bad.append((which, wflags, dmg, defences, r))
+    return n, bad
+
+
 CHECKS = {
     "tables": check_tables, "distance": check_distance, "facing": check_facing,
     "range_to_hit": check_range_to_hit, "beam_modifiers": check_beam_modifiers,
@@ -775,7 +882,7 @@ CHECKS = {
     "bonuses": check_bonuses, "initiative": check_initiative, "missiles": check_missiles,
     "missile_hit": check_missile_hit, "missile_volley": check_missile_volley,
     "turn_effects": check_turn_effects, "missile_killer": check_missile_killer,
-    "auto_resolve": check_auto_resolve, "retreat": check_retreat, "auto_rounds": check_auto_rounds,
+    "auto_resolve": check_auto_resolve, "retreat": check_retreat, "auto_rounds": check_auto_rounds, "planet": check_planet,
 }
 
 

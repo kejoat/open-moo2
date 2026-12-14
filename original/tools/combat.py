@@ -295,6 +295,12 @@ class Battle:
         self.kill_missile = lambda m: None               # 0x3bc80
         self.destroy_ship = lambda t, how: None          # 0x39e15: removal, explosion, retargeting
         self.retarget_missiles_at = lambda i: None       # 0x3891e: stacks aimed at a leaving ship pick new targets
+        # planet slot (0x3a3c3): outside routines it calls, data bytes it reads, extra globals it writes
+        self.planet_defences = lambda: 0                 # 0x3a142: bit mask of the colony's defence kinds (0 = none)
+        self.destroy_defences = lambda n: None           # 0x3a19e: the colony loses up to n defence kinds
+        self.bomb_hits = lambda record: None             # 0xdd2f2: applies a damage record to the colony, fills its results
+        self.bomb_losses = (0, 0, 0)                     # bytes of the code object at 0x14aa5, 0x14aab, 0x14aa8
+        self.extra = {}                                  # linear address -> (size, value): globals the routines touch
         # auto-resolve round loop state (globals) and the colony building removal (0x145ea, returns its strength)
         self.turn = 0                     # s16: round counter
         self.attacker_count = 0           # s16: living records of the attacker side
@@ -1434,6 +1440,120 @@ class Battle:
         if self.turn < 50:
             return s16(self.attacker_count - self.defender_count)
         return 0 if self.defender_count <= 0 else -1
+
+    # --- planet slot ----------------------------------------------------------------------------------------------
+    def gset(self, addr: int, size: int, v: int) -> None:
+        self.extra[addr] = (size, v & ((1 << (8 * size)) - 1))
+
+    def gget(self, addr: int) -> int:
+        return self.extra[addr][1]
+
+    def planet_damage_real(self, dmg: int, mods: int, wflags: int) -> tuple[int, int]:
+        """0x3a3c3: a hit on the planet slot (slot 0). Returns (damage stored back, flags: 1 = the planet's shield
+        absorbed or stopped part of it). The slot's fields are reused: shield facings 0 and 1 hold the colony's
+        shield and defence barrier, the structure field is a running total of colony damage points.
+        Weapon flag 0x80 (biological, rolls against a chance): halved / quartered by two player byte values of the
+        defender, hits with probability = the chance (1 point, a colony record is built and handed to the colony).
+        Otherwise: special 7 quarters the hit and takes 1 more; with defences standing the hit is reduced by the
+        barrier, else by the shield; weapon flag 8 stops damage to the structure, flag 0x20 doubles it. Structure
+        damage adds up; above (armour bonus + 100) points whole units destroy defences. A colony hit counts up a
+        total and reports to the colony at more than 100."""
+        P = self.ships[0]
+        di = s16(self.armour_bonus[self.best_armour(P.owner)] + 100)
+        si = bx = flag = 0
+        rec = bytearray(0x49)
+        d = s16(dmg)
+        att, col = self.attacker_player & 0xFF, self.colony_slot & 0xFF
+        if wflags & 0x80:
+            self.gset(0x1918E2, 2, 1)
+            rec[5] = 1
+            self.gset(0x191B5F, 1, 1)
+            if P.shield_type == 0x17:
+                return 0, 0
+            pb = self.player_buf
+            base = s16(self.defender_player) * PLAYER_REC
+            if pb[base + 0x182] == 3:
+                d = tdiv(d, 2)
+            elif pb[base + 0x1D8] == 3:
+                d = tdiv(d, 4)
+            if self.rnd(100) > d:
+                return 0, 0
+            rec[2] = 0
+            rec[3:5] = b"\0\0"
+            self.gset(0x191B5F, 1, 1)
+            struct.pack_into("<h", rec, 6, 1)
+            self.gset(0x191B60, 2, self.gget(0x191B60) + 1)
+            rec[0], rec[1] = att, col
+            if self.gget(0x1918F6) != 0 and s16(self.colony_slot) != -1:
+                self.bomb_hits(rec)
+            return 1, 0
+        if self.has_special(0, SP_DAMAGE_QUARTER) == 1:
+            d = s16(tdiv(d, 4) - 1)
+        bx = 0
+        if s16(self.planet_defences()) > 0:
+            si = s16(d - P.shield_facing[0])
+            if P.shield_type > 0:
+                flag = 1
+        else:
+            si = 0
+            if P.shield_type > 0:
+                flag = 1
+            bx = (d - P.shield_facing[1]) & 0xFFFF
+        if si > 0 and not wflags & 8:
+            if wflags & 0x20:
+                si = s16(si * 2)
+            P.structure_damage = P.structure_damage + si
+            if di < P.structure_damage:
+                q = s16(tdiv(P.structure_damage, di))
+                self.destroy_defences(q)
+                P.structure_damage = tmod(P.structure_damage, di)
+        else:
+            si = 0
+        if s16(bx) <= 0:
+            bx = 0
+        elif s16(self.colony_slot) == -1:
+            pass
+        elif wflags & 8:
+            bx = 0
+        else:
+            if wflags & 0x20:
+                bx = (bx * 2) & 0xFFFF
+            if P.structure_max < 0x7D00:
+                P.structure_max = P.structure_max + s16(bx)
+            if P.structure_max > 100:
+                rec[0], rec[1], rec[2] = att, col, 1
+                struct.pack_into("<h", rec, 3, tdiv(P.structure_max, 100))
+                self.gset(0x191B5C, 1, 1)
+                if self.gget(0x1918F6) != 0:
+                    self.bomb_hits(rec)
+                    loss = (self.bomb_losses[0] if rec[0x2A] else self.bomb_losses[1] if rec[0x25]
+                            else self.bomb_losses[2] if rec[0x26] else None)
+                    if loss is not None:
+                        P.shield_type = 0
+                        P.shield_facing[0] = P.shield_facing[0] - loss
+                        P.shield_facing[1] = P.shield_facing[1] - loss
+                    P.structure_max = P.structure_max - struct.unpack_from("<i", rec, 0x45)[0] * 100
+        return s16(si + bx), flag
+
+    def planet_salvo(self, a: int, slot: int) -> int:
+        """0x3a6ca: every shot of weapon slot `slot` of ship `a` against the planet slot: damage uniform between the
+        weapon's minimum and maximum scaled by the owner's ordnance percent, through the planet damage step; returns the
+        sum of the damage stored."""
+        A = self.ships[a]
+        w = A.weapon_id[slot]
+        wp = self.rules.weapons[w]
+        pct = s16(self.ordnance[A.owner])
+        lo = tdiv(wp.dmin * pct, 100)
+        span = tdiv(wp.dmax * pct, 100) - lo
+        total = 0
+        done = 0
+        while A.weapon_shots[slot] > done:
+            r = s16(self.rnd(100))
+            d = tdiv(r * s16(span), 100) + lo
+            res, _ = self.planet_damage_real(d, 0, wp.flags)
+            done += 1
+            total += (d & ~0xFFFF) | (res & 0xFFFF)       # the routine overwrites only the low word of the damage
+        return s32(total)
 
     # --- retreat ------------------------------------------------------------------------------------------------
     def dissipator_present(self, side: int) -> int:
