@@ -45,6 +45,7 @@ F_MISSILE_HIT, F_RESOLVE_MISSILE = 0x3A0B9, 0x3D2DF
 F_TARGET_ALIVE, F_FINAL_FIRE, F_BEARING_XY, F_KILL_MISSILE = 0x3D299, 0x36C9C, 0x329A4, 0x3BC80
 F_DESTROY_SHIP = 0x39E15
 G_DRAW_EFFECTS = 0x1918F6
+F_RECHARGE, F_VORTEX_HIT, F_VORTEX_TURN, F_WEB_TURN, F_MISSILE_KILLER = 0x4A790, 0x3B627, 0x4A4E4, 0x4A5CE, 0xABA09
 # stand-ins for tech/leader lookups outside combat
 F_OFFICER_LEVEL, F_BEST_DRIVE, F_BEST_COMPUTER, F_BEST_ARMOUR = 0x94951, 0x56726, 0x5680D, 0x5685F
 # stand-ins (not modelled here)
@@ -534,6 +535,76 @@ def check_missile_volley(w: World, n: int, rng: random.Random):
     return n, bad
 
 
+def _destroy_standin(w: World, b: C.Battle | None = None):
+    """Ship removal (0x39e15) replaced in both: marks the removed byte with 0x10 + the reason."""
+    if b is None:
+        w.o.replace(F_DESTROY_SHIP, lambda o, r: o.w8(w.ships + C.s16(r["eax"]) * C.SHIP_REC + 0x24,
+                                                      0x10 + C.s16(r["ecx"])))
+        return
+
+    def destroy(t, how):
+        b.ships[t].removed = 0x10 + how
+    b.destroy_ship = destroy
+
+
+def check_turn_effects(w: World, n: int, rng: random.Random):
+    """0x4a790 shield recharge, 0x4a4e4 vortex count-down, 0x4a5ce web damage (with the real ship damage),
+    0x3b627 vortex hit (state only, effects off)."""
+    bad = []
+    si = Standins(w)
+    _destroy_standin(w)
+    w.o.w16(G_DRAW_EFFECTS, 0)
+    for _ in range(n):
+        which = rng.randrange(4)
+        side = rng.randrange(15)
+        a, t = rng.randrange(N_SHIPS), rng.randrange(N_SHIPS)
+
+        def prep(b):
+            for s in b.ships:
+                s.web_damage = rng.choice([0, 0, rng.randrange(-3, 40)])
+                s.bhg_turns = rng.randrange(0, 3)
+
+        def model(b):
+            _destroy_standin(w, b)
+            b.planet_damage = lambda dmg, mods, wflags: (si.planet(dmg), 2)
+            return [b.recharge_shields, lambda: b.vortex_turn(side), lambda: b.web_turn(side),
+                    lambda: b.vortex_hit(a, t)][which]()
+
+        def emu(b):
+            f, kw = [(F_RECHARGE, {}), (F_VORTEX_TURN, {"eax": side}), (F_WEB_TURN, {"eax": side}),
+                     (F_VORTEX_HIT, {"eax": a, "edx": t})][which]
+            w.o.call(f, **kw)
+        r = _state_case(w, rng, model, emu, prep=prep)
+        if r:
+            bad.append((which, side, a, t, r))
+    return n, bad
+
+
+def check_missile_killer(w: World, n: int, rng: random.Random):
+    """0xaba09: anti-missile shots at a stack (stack removal 0x3bc80 replaced: zeroes the record)."""
+    bad = []
+    w.o.replace(F_KILL_MISSILE, lambda o, r: o.write(w.missiles + C.s16(r["eax"]) * C.MISSILE_REC,
+                                                     bytes(C.MISSILE_REC)))
+    w.o.w16(G_DRAW_EFFECTS, 0)
+    for _ in range(n):
+        i, slot, m, units = rng.randrange(N_SHIPS), rng.randrange(8), rng.randrange(N_MISSILES), rng.randrange(9)
+
+        def model(b):
+            def kill(mm):
+                b.missile_buf[mm * C.MISSILE_REC:(mm + 1) * C.MISSILE_REC] = bytes(C.MISSILE_REC)
+            b.kill_missile = kill
+            b.missile_killer(i, slot, m, units)
+
+        def prep(b):
+            b.missiles[m].count = rng.randrange(0, 8)
+
+        r = _state_case(w, rng, model, lambda b: w.o.call(F_MISSILE_KILLER, eax=i, ecx=m, stack=(slot, units)) and None,
+                        prep=prep)
+        if r:
+            bad.append((i, slot, m, units, r))
+    return n, bad
+
+
 CHECKS = {
     "tables": check_tables, "distance": check_distance, "facing": check_facing,
     "range_to_hit": check_range_to_hit, "beam_modifiers": check_beam_modifiers,
@@ -541,6 +612,7 @@ CHECKS = {
     "ship_damage": check_ship_damage, "beam_fire": check_beam_fire,
     "bonuses": check_bonuses, "initiative": check_initiative, "missiles": check_missiles,
     "missile_hit": check_missile_hit, "missile_volley": check_missile_volley,
+    "turn_effects": check_turn_effects, "missile_killer": check_missile_killer,
 }
 
 
