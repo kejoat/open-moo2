@@ -42,6 +42,8 @@ address in both). Code is described in own words; no listings. Names and address
   (`[0x191cb6]`), which is again a time stamp, and reseeds with it (at the start of `galaxy_advanced_start_colonies`
   0x62c70, after the galaxy generation buffers are allocated) so the galaxy can be rebuilt from this one number. Verified: three re-seeds in the
   first 2000 draws of a new game all produced the state `step(0x191cb6)`.
+- The galaxy is built between the second and the last of these reseeds; the order of all its draws and a model that
+  reproduces them: [`galaxy-generator.md`](galaxy-generator.md) (#70, verified 2026-12-15).
 - Load game: not tested (hypothesis: the saved seed is restored through `rng_srand`; 34 `srand` call sites).
 
 ## Where it lives (DOSBox Staging 0.83.1, this install, 2026-12-13)

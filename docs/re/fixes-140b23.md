@@ -160,8 +160,9 @@ English 0, `docs/re/setup.md`). Against the exact English 1.31 EXE the code diff
 
 - **1.31:** if the home system has fewer than 3 planets (body type "planet", not asteroid belts or gas giants), the
   generator makes exactly `3 - count` attempts; each picks a usable orbit and either generates a new body there or
-  turns the body in it into a planet. A generated body can come out as a non-planet (hypothesis from the samples: 1.31
-  homes with 2 planets and 4 bodies), so 3 is a target, not a guarantee, and a home world may even stay alone.
+  turns the body in it into a planet. Every attempt makes a planet, but the orbit pick also accepts orbits that already
+  hold a planet (a quirk, [`galaxy-generator.md`](galaxy-generator.md), verified 2026-12-15, #70), which then is only
+  rolled again; so 3 is a target, not a guarantee (the 1.31 samples had homes with 2 planets and 4 bodies).
   **1.40b23:** repeats the attempts until the count reaches the `/planets=` value, default **2**: one other planet is
   guaranteed, but no attempt is made towards a third.
 - **Verified 2026-12-13:** with the fixed-seed option (data 0x18b27c poked at the main menu, so both builds generate
