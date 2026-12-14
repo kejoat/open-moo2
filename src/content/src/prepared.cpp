@@ -68,13 +68,18 @@ fs::path extract_archive(const fs::path& given, const PrepareOptions& options) {
     // Only *.LBX entries are used, by base name (a patch may keep its files in a folder); anything else is ignored.
     std::vector<const f::ZipEntry*> wanted;
     std::set<std::string> seen;
+    bool any_lbx = false;  // the archive has game data files, just none of the wanted ones
     for (const f::ZipEntry& e : zip->entries()) {
         if (e.is_directory()) {
             continue;
         }
         const std::size_t slash = e.name.find_last_of("/\\");
         const std::string name = to_upper_ascii(slash == std::string::npos ? e.name : e.name.substr(slash + 1));
-        if (!name.ends_with(".LBX") || (options.keep && !options.keep(name))) {
+        if (!name.ends_with(".LBX")) {
+            continue;
+        }
+        any_lbx = true;
+        if (options.keep && !options.keep(name)) {
             continue;
         }
         if (!safe_component(name) || !seen.insert(name).second) {
@@ -83,6 +88,10 @@ fs::path extract_archive(const fs::path& given, const PrepareOptions& options) {
                 std::format("'{}': the entry '{}' has an unsafe or duplicate file name", to_utf8(given), e.name));
         }
         wanted.push_back(&e);
+    }
+    if (wanted.empty() && any_lbx) {
+        throw ImportError("nothing-needed",
+                          std::format("the archive '{}' has none of the files still needed", to_utf8(given)));
     }
     if (wanted.empty()) {
         throw ImportError("no-game-data", std::format("no *.LBX game data files in the archive '{}' ({} entries)",
@@ -204,12 +213,18 @@ PreparedSource prepare_source(const fs::path& given, const PrepareOptions& optio
         raise(files.error());
     }
     std::vector<const f::IsoFile*> wanted;
+    bool any_lbx = false;
     for (const f::IsoFile& file : *files) {
         const std::size_t slash = file.path.rfind('/');
         const std::string name = to_upper_ascii(slash == std::string::npos ? file.path : file.path.substr(slash + 1));
+        any_lbx = any_lbx || name.ends_with(".LBX");
         if (name.ends_with(".LBX") && (!options.keep || options.keep(name))) {
             wanted.push_back(&file);
         }
+    }
+    if (wanted.empty() && any_lbx) {
+        throw ImportError("nothing-needed",
+                          std::format("the disc image '{}' has none of the files still needed", to_utf8(given)));
     }
     if (wanted.empty()) {
         throw ImportError("no-game-data", std::format("no *.LBX game data files on the disc image '{}' (volume '{}', "

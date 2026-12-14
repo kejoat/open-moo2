@@ -71,7 +71,8 @@ contents, edition ids `patch-1.31-en` and `patch-1.31-de`). Facts measured 2026-
 The English patch replaces two of the six English text files (`HESTRNGS.LBX`, `HELP.LBX`, taken by SHA-256 as above);
 `IFONTS`, `WARNING`, `INSTALL` and `FILEDATA` are not in it, so a French or German box CD plus the patch still reports
 English texts 1.30 (verified 2026-12-14) and the Classic warning stays until an English 1.31 install is added as a
-source. The German patch likewise replaces `HGSTRNGS.LBX` and `GER_HELP.LBX` (result fields
+source. A source with none of the still missing files (e.g. the English patch next to a German 1.30 box CD, whose
+`HESTRNGS` and `HELP` already are the 1.31 ones) is no error: it adds a note, no text file is replaced (#83). The German patch likewise replaces `HGSTRNGS.LBX` and `GER_HELP.LBX` (result fields
 `german_texts`, `german_texts_source`). A patch that matches nothing new is only ignored (a note).
 
 **Classic text warning:** Classic mode is the official 1.31, so an import that leaves English texts at 1.30 (or

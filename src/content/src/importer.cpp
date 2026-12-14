@@ -388,6 +388,15 @@ ImportResult import_data(const ImportOptions& options, const EditionTable& table
                 donors.push_back(std::move(donor));
             }
         } catch (const ImportError& e) {
+            if (e.code() == "nothing-needed") {
+                // Not a failure: the main source already has the official versions of what this source holds.
+                OPENMOO2_LOG_INFO("content", "text source '{}': {}", to_utf8(other), e.what());
+                r.notes.push_back(
+                    std::format("'{}' holds none of the text files still missing ({}); they are not in "
+                                "that source and need another one",
+                                to_utf8(other), join_names(lacking)));
+                continue;
+            }
             r.notes.push_back(std::format("could not use '{}' for the English texts: {}", to_utf8(other), e.what()));
             OPENMOO2_LOG_WARN("content", "text source '{}' skipped: {}", to_utf8(other), e.what());
         }
