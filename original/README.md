@@ -377,6 +377,19 @@ gifts, leaders and events; Uncreative races reveal one hidden application per ga
 (default, data byte at 0x191CB4) hides applications without the combat flag. Model: `tools/research.py`, oracle check
 `tools/oracle/check_research.py`. Open: the AI's tech value weights (candidate set and roulette pick documented).
 
+## Colony screen (#75, [`docs/re/colony-screen.md`](../docs/re/colony-screen.md))
+
+*Verified 2026-12-15 in headless DOSBox (1.31 English) with a throw-away compositor, pixel-exact on two saves:* opened
+by a star click, the star system popup and a click on an own planet; RETURN goes back where it came from. Palette =
+the font archive's palette 1, then picture palette parts. Backdrop = one `COLONY2` picture plus the planet picture
+chosen by planet type and scenery (colony +0xE2 = planet type copy). Buildings are full-screen sprites from the
+`BLDG?` archives placed on a 6x6 grid by random placement, the RNG seeded with the **colony index** (state restored on
+exit), so the picture is a pure function of the save; a quirk swaps a house jitter with cell (t, t). Building flags
+= colony bytes +0x136 + id (ids 0..48). Pop icons by race and job, production icons in four rows; growth
+accumulators are 10 entries (u16 at +0xB4, s16 at +0xC8). **Side effect:** leaving the screen compacts the build
+queue and turns an empty first slot into the default item, so merely viewing changes the save (a read-only view in
+the remake must not). Open: roads/vegetation, the production row layout rule, the left system panel, texts, popups.
+
 ## Galaxy generator (#70, [`docs/re/galaxy-generator.md`](../docs/re/galaxy-generator.md))
 
 *Verified 2026-12-15:* `tools/galaxygen.py` (driven by `moo2rng.py`) reproduces 12 recorded new games exactly: every
