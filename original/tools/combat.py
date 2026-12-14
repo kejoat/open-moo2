@@ -181,7 +181,7 @@ SHIP_FIELDS = {
     "base_speed": (0x3A, "B"), "speed": (0x3B, "h"), "moves_left": (0x3D, "h"), "cloak_state": (0x40, "B"),
     "tractor_target": (0x42, "B"), "web_damage": (0x43, "h"), "absorbed_energy": (0x45, "h"), "stasis_by": (0x4A, "B"),
     "retreating": (0x4B, "B"), "structure_max": (0xAA, "h"), "crew_level": (0xAC, "B"), "leader": (0xAD, "h"),
-    "marines": (0xAF, "B"), "departed": (0xB0, "B"), "structure_damage": (0xC0, "h"), "armour": (0xC2, "h"),
+    "marines": (0xAF, "B"), "departed": (0xB0, "B"), "defence_range": (0xB1, "B"), "structure_damage": (0xC0, "h"), "armour": (0xC2, "h"),
     "drive_max": (0xCA, "h"), "computer_max": (0xCC, "h"), "shield_hp_max": (0xFE, "h"),
     "drive_hp": (0x100, "h"), "computer_hp": (0x102, "h"), "shield_hp": (0x134, "h"),
     "vortex_turns": (0x136, "B"), "black_hole_by": (0x137, "B"), "original_owner": (0x138, "B"),
@@ -295,6 +295,14 @@ class Battle:
         self.kill_missile = lambda m: None               # 0x3bc80
         self.destroy_ship = lambda t, how: None          # 0x39e15: removal, explosion, retargeting
         self.retarget_missiles_at = lambda i: None       # 0x3891e: stacks aimed at a leaving ship pick new targets
+        # point defence (0x36c9c, 0x36ed1, 0x37173): outside routines they call
+        self.center_offsets = lambda i: (0, 0)           # 0x49ed1: offset of a ship's centre
+        self.will_damage = lambda i, m: 1                # 0x2aed2: can the ship's fire damage the stack at all
+        self.safe_to_fire = lambda i, sphere, w, saved: 1    # 0x27f9f: no friendly ship in the line of a sphere weapon
+        self.fire_at = lambda i, dx, dy, m, mx, my, f: None  # 0x38b5e: fire the armed weapons at a position
+        self.range_to_xy = lambda i, x, y: 0             # 0x286e8: range band from a ship to a position
+        self.expected_damage = lambda i, slot, t, z, r: 0    # 0x289c4: damage a slot would do at that range
+        self.chase_time = lambda j, gx, gy: 0            # 0x3f95f: turns the ship needs to reach a grid position
         # planet slot (0x3a3c3): outside routines it calls, data bytes it reads, extra globals it writes
         self.planet_defences = lambda: 0                 # 0x3a142: bit mask of the colony's defence kinds (0 = none)
         self.destroy_defences = lambda n: None           # 0x3a19e: the colony loses up to n defence kinds
@@ -1440,6 +1448,109 @@ class Battle:
         if self.turn < 50:
             return s16(self.attacker_count - self.defender_count)
         return 0 if self.defender_count <= 0 else -1
+
+    # --- point defence --------------------------------------------------------------------------------------------
+    def final_fire_real(self, i: int, x: int, y: int, m: int) -> None:
+        """0x36c9c: ship `i` fires its point-defence weapons at the missile or fighter stack `m` at (x, y), unless the
+        stack's weapon is of kind 2 or the ship cannot damage it. The slot states are saved and set to "off"; a slot
+        fires when it holds a kind-0 weapon with modifier bit 4 (defence mount), when it is the sphere weapon 13 that
+        passes the safety test (and had a state), or when it is weapon 0x21 (anti-missile); the sphere weapon only at a
+        multiple of 20 that matches the ship's own grid cell. The loop stops when the stack is gone. All states are
+        restored at the end."""
+        i, m = s16(i), s16(m)
+        ox, oy = self.center_offsets(i)
+        if not self.will_damage(i, m):
+            return
+        M = self.missiles[m]
+        if self.rules.weapons[s16(M.weapon)].kind == 2 or M.count <= 0:
+            return
+        S = self.ships[i]
+        saved = []
+        for k in range(8):
+            saved.append(s16(S.weapon_state[k] - 256 if S.weapon_state[k] >= 128 else S.weapon_state[k]))
+            S.weapon_state[k] = 0xFF
+        k = 0
+        while k < 8 and M.weapon > 0:
+            w = S.weapon_id[k]
+            sphere = w == 13
+            ok = bool(self.safe_to_fire(i, sphere, w, saved[k])) and sphere and saved[k] != -1
+            S.weapon_state[k] = 1
+            if (self.rules.weapons[w].kind == 0 and S.weapon_mods[k] & 4) or ok or w == 0x21:
+                dx, dy = s32(x - ox), s32(y - oy)
+                go = True
+                if w == 13:
+                    go = tmod(s16(dx), 20) == 0 and tmod(s16(dy), 20) == 0 and \
+                        tdiv(s16(dx), 20) == S.grid_x and tdiv(s16(dy), 20) == S.grid_y
+                if go:
+                    self.fire_at(i, s16(dx), s16(dy), m, M.x, M.y, 1)
+            S.weapon_state[k] = 0xFF
+            k += 1
+        for k in range(8):
+            S.weapon_state[k] = saved[k] & 0xFF
+
+    def max_defence_range(self, i: int) -> int:
+        """0x37173: the range a ship's defensive fire should keep: 24 while it has a kind-0 weapon slot without
+        modifier bits 2 or 4 that has shots left (else -1), lowered to the (time an enemy needs to reach its cell minus
+        the enemy's current speed), at least 1, over the enemies that are present (other owner, not departed or
+        removed)."""
+        S = self.ships[i]
+        best = -1
+        for k in range(8):
+            w = s16(S.weapon_id[k])
+            if w > 0 and self.rules.weapons[w].kind == 0 and not S.weapon_mods[k] & 2 and not S.weapon_mods[k] & 4 \
+                    and S.weapon_shots[k] > 0:
+                best = 24
+        if best > 0:
+            j = 1
+            while j < self.count:
+                J = self.ships[j]
+                if S.owner != J.owner and J.departed == 0 and J.removed == 0:
+                    d = s32(self.chase_time(j, S.grid_x, S.grid_y) - self.current_speed(j))
+                    if s16(d) <= 0:
+                        d = 1
+                    if s16(d) < s16(best):
+                        best = d
+                j += 1
+        return best
+
+    def overwatch(self, mover: int, x1: int, y1: int, x2: int, y2: int) -> None:
+        """0x36ed1: ship `mover` moves from (x1, y1) to (x2, y2); every enemy ship with defensive fire range fires at
+        it once, with chance (9 - range at the start) x 100 / (9 - (defence range + 2) / 3) per cent, when the mover
+        starts within 8 and does not come closer than at the end. Weapons it uses: the kind-0 slots without modifier
+        bits 2 or 4 that would do damage at that range. Afterwards the shooter's defence range is recomputed."""
+        mover = s16(mover)
+        if self.ships[mover].cloak_state == 4:
+            return
+        si = 0
+        while si < self.count:
+            if self.is_dead(mover):
+                return
+            S, Mv = self.ships[si], self.ships[mover]
+            if S.owner != Mv.owner and self.functional(si) and S.cloak_state != 1 and S.cloak_state != 4 \
+                    and S.defence_range > 0:
+                ox, oy = self.center_offsets(mover)
+                d1 = s16(self.range_to_xy(si, s16(x1 + ox), s16(y1 + oy)))
+                d2 = s16(self.range_to_xy(si, s16(x2 + ox), s16(y2 + oy)))
+                d1 = max(d1, 1)
+                if d1 < 9 and d1 <= d2:
+                    k = tdiv(S.defence_range + 2, 3)
+                    chance = s16(tdiv((9 - d1) * 100, 9 - k))
+                    if self.rnd(100) <= chance:
+                        saved = []
+                        for k2 in range(8):
+                            st = S.weapon_state[k2]
+                            saved.append(st)
+                            w = S.weapon_id[k2]
+                            if self.rules.weapons[w].kind == 0 and st != 0xFF and not S.weapon_mods[k2] & 2 \
+                                    and not S.weapon_mods[k2] & 4:
+                                S.weapon_state[k2] = 1 if s16(self.expected_damage(si, k2, mover, 0, d1)) > 0 else 0xFF
+                            else:
+                                S.weapon_state[k2] = 0xFF
+                        self.fire_at(si, S.grid_x * 20, S.grid_y * 20, mover, x1, y1, 0)
+                        S.defence_range = self.max_defence_range(si)
+                        for k2 in range(8):
+                            S.weapon_state[k2] = saved[k2]
+            si += 1
 
     # --- planet slot ----------------------------------------------------------------------------------------------
     def gset(self, addr: int, size: int, v: int) -> None:

@@ -874,6 +874,134 @@ def check_planet(w: World, n: int, rng: random.Random):
     return n, bad
 
 
+F_FINAL_FIRE_REAL, F_OVERWATCH, F_MAX_RANGE = 0x36C9C, 0x36ED1, 0x37173
+F_CENTER, F_WILL_DAMAGE, F_SAFE_FIRE, F_FIRE_AT = 0x49ED1, 0x2AED2, 0x27F9F, 0x38B5E
+F_RANGE_XY, F_EXPECTED_DAMAGE, F_CHASE_TIME = 0x286E8, 0x289C4, 0x3F95F
+
+
+def pd_center(i):
+    return (i * 3) % 7 - 2, (i * 5) % 11 - 3
+
+
+def pd_will(i, m):
+    return int((i * 3 + m) % 4 != 0)
+
+
+def pd_safe(i, sphere, w, saved):
+    return int((i + w + saved) % 3 != 0)
+
+
+def pd_range(i, x, y):
+    return ((C.s16(x) * 7 + C.s16(y) * 13 + i * 3) & 0xFFFF) % 12
+
+
+def pd_expected(i, slot, t, z, r):
+    return (i * 5 + slot * 3 + r) % 5 - 1
+
+
+def pd_chase(j, gx, gy):
+    return (j * 5 + gx * 3 + gy) % 30
+
+
+def check_point_defence(w: World, n: int, rng: random.Random):
+    """Point defence: 0x36c9c (a ship fires its defensive weapons at a missile stack), 0x36ed1 (defensive fire at a
+    moving ship), 0x37173 (the range a ship keeps for it). Geometry, the weapon animation and the damage estimate are
+    replaced in both by small functions of their inputs; the slot states, the ship's range byte and the call lists
+    are compared."""
+    o = w.o
+    ctx = {"calls": [], "limit": 2, "kill": None}
+    o.replace(F_CENTER, lambda o, r: (o.w32(r["edx"], pd_center(C.s16(r["eax"]))[0] & 0xFFFFFFFF),
+                                      o.w32(r["ebx"], pd_center(C.s16(r["eax"]))[1] & 0xFFFFFFFF)) and None)
+    o.replace(F_WILL_DAMAGE, lambda o, r: pd_will(C.s16(r["eax"]), C.s16(r["edx"])))
+    o.replace(F_SAFE_FIRE, lambda o, r: pd_safe(C.s16(r["eax"]), r["edx"] & 0xFF, C.s16(r["ebx"]), C.s16(r["ecx"])))
+    o.replace(F_RANGE_XY, lambda o, r: pd_range(C.s16(r["eax"]), C.s16(r["edx"]), C.s16(r["ebx"])))
+    o.replace(F_CHASE_TIME, lambda o, r: pd_chase(C.s16(r["eax"]), r["edx"] & 0xFF, r["ebx"] & 0xFF))
+
+    def expected(o, r):
+        return pd_expected(C.s16(r["eax"]), C.s16(r["edx"]), C.s16(r["ebx"]), C.s16(r["ecx"]),
+                           C.s16(o.r32(r["esp"] + 4)))
+    o.replace(F_EXPECTED_DAMAGE, expected, ret_pop=4)
+
+    def fire(o, r):
+        ctx["calls"].append((C.s16(r["eax"]), C.s16(r["edx"]), C.s16(r["ebx"]), C.s16(r["ecx"]),
+                             C.s16(o.r32(r["esp"] + 4)), C.s16(o.r32(r["esp"] + 8)), o.r32(r["esp"] + 12),
+                             tuple(o.r8(w.ships + C.s16(r["eax"]) * C.SHIP_REC + 0x5A + 11 * q) for q in range(8))))
+        if ctx["kill"] is not None and len(ctx["calls"]) >= ctx["limit"]:
+            o.w16(w.missiles + ctx["kill"] * C.MISSILE_REC, 0)
+    o.replace(F_FIRE_AT, fire, ret_pop=12)
+    bad = []
+    for k in range(n):
+        which = k % 3
+        i, m = rng.randrange(N_SHIPS), rng.randrange(N_MISSILES)
+        pos = {"x": rng.randrange(-30, 400), "y": rng.randrange(-30, 400)}
+        x1, y1, x2, y2 = (rng.randrange(-10, 300) for _ in range(4))
+
+        def prep(b):
+            b.count = rng.randrange(1, N_SHIPS + 1)
+            ctx["calls"], ctx["limit"] = [], rng.randrange(1, 5)
+            ctx["kill"] = m if which == 0 else None
+            b.center_offsets = pd_center
+            b.will_damage, b.safe_to_fire, b.range_to_xy = pd_will, pd_safe, pd_range
+            b.expected_damage, b.chase_time = pd_expected, pd_chase
+
+            def fire_at(i_, dx, dy, t, mx, my, f):
+                ctx["calls"].append((i_, dx, dy, t, mx, my, f, tuple(b.ships[i_].weapon_state)))
+                if ctx["kill"] is not None and len(ctx["calls"]) >= ctx["limit"]:
+                    b.missiles[ctx["kill"]].weapon = 0
+            b.fire_at = fire_at
+            for s_ in b.ships:
+                s_.defence_range = rng.choice([0, 1, 5, 12, 24, 24, 255, 100] + [rng.randrange(1, 25)])
+                s_.cloak_state = rng.choice([0, 0, 0, 1, 2, 3, 4])
+                s_.removed = rng.choice([0, 0, 0, 0, 1])
+                s_.departed = rng.choice([0, 0, 0, 0, 1])
+                s_.structure_damage = rng.randrange(0, s_.structure_max) if rng.random() < 0.9 else s_.structure_max
+                s_.owner = rng.choice([0, 1, 2, 3])
+                for sl in range(8):
+                    s_.weapon_id[sl] = rng.choice([rng.randrange(46), 13, 0x21, 1, 3, 5, 2, 4, 6, 7, 8, 9, 10, 11, 12])
+                    s_.weapon_mods[sl] = rng.choice([0, 0, 2, 4, 4, 4, 5, 6, rng.randrange(65536)])
+                    s_.weapon_state[sl] = rng.choice([0, 1, 1, 2, 0xFF, rng.randrange(256)])
+                    s_.weapon_shots[sl] = rng.choice([0, 1, 2, 5])
+                s_.grid_x, s_.grid_y = rng.randrange(0, 20), rng.randrange(0, 20)
+                if rng.random() < 0.3:
+                    s_.weapon_id[rng.randrange(8)] = 13
+            for mm in b.missiles:
+                mm.weapon = rng.choice([14, 20, 28, 40, 15, 29, rng.randrange(46)])
+                mm.count = rng.choice([-1, 1, 5, 30, 30])
+                mm.x, mm.y = rng.randrange(-5, 300), rng.randrange(-5, 300)
+            ship = b.ships[i]
+            if which == 0 and rng.random() < 0.5:        # a sphere weapon at the ship's own cell
+                a = pd_center(i)
+                ship.grid_x, ship.grid_y = rng.randrange(0, 15), rng.randrange(0, 15)
+                pos["x"] = ship.grid_x * 20 + a[0]
+                pos["y"] = ship.grid_y * 20 + a[1]
+            ship.drive_hp = max(1, ship.drive_hp)
+            ship.removed = ship.departed = 0
+
+        def model(b):
+            ctx["calls"] = []
+            if which == 0:
+                b.final_fire_real(i, pos["x"], pos["y"], m)
+                return tuple(ctx["calls"])
+            if which == 1:
+                b.overwatch(i, x1, y1, x2, y2)
+                return tuple(ctx["calls"])
+            return b.max_defence_range(i)
+
+        def emu(b):
+            ctx["calls"] = []
+            if which == 0:
+                o.call(F_FINAL_FIRE_REAL, eax=i, edx=pos["x"], ebx=pos["y"], ecx=m)
+                return tuple(ctx["calls"])
+            if which == 1:
+                o.call(F_OVERWATCH, eax=i, edx=x1, ebx=y1, ecx=x2, stack=(y2,))
+                return tuple(ctx["calls"])
+            return C.s32(o.call(F_MAX_RANGE, eax=i).eax)
+        r = _state_case(w, rng, model, emu, prep=prep)
+        if r:
+            bad.append((which, i, r))
+    return n, bad
+
+
 CHECKS = {
     "tables": check_tables, "distance": check_distance, "facing": check_facing,
     "range_to_hit": check_range_to_hit, "beam_modifiers": check_beam_modifiers,
@@ -882,7 +1010,7 @@ CHECKS = {
     "bonuses": check_bonuses, "initiative": check_initiative, "missiles": check_missiles,
     "missile_hit": check_missile_hit, "missile_volley": check_missile_volley,
     "turn_effects": check_turn_effects, "missile_killer": check_missile_killer,
-    "auto_resolve": check_auto_resolve, "retreat": check_retreat, "auto_rounds": check_auto_rounds, "planet": check_planet,
+    "auto_resolve": check_auto_resolve, "retreat": check_retreat, "auto_rounds": check_auto_rounds, "planet": check_planet, "point_defence": check_point_defence,
 }
 
 
