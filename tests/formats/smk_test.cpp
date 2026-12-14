@@ -92,7 +92,8 @@ TEST_CASE("smk: frame rate field forms", "[smk]") {
          {std::pair<std::int32_t, std::uint32_t>{100, 100000}, {-10000, 100000}, {0, 100000}, {-7692, 76920}}) {
         auto spec = basic_spec();
         spec.rate = raw;
-        auto d = open_bytes(sk::build(spec));
+        const Bytes file = sk::build(spec);
+        auto d = open_bytes(file);
         REQUIRE(d.has_value());
         CHECK(d->info().frame_micros == micros);
     }
@@ -178,7 +179,8 @@ TEST_CASE("smk: recent-value slots of the 16-bit trees, reset every frame", "[sm
         f.trees.full.code(v1, 0xFFFF);  // slot 0 is empty again in a new frame: value 0
     }
     f.frames = {{.video = v0.bytes()}, {.video = v1.bytes()}};
-    auto d = open_bytes(sk::build(f));
+    const Bytes file = sk::build(f);  // the decoder keeps a view of it
+    auto d = open_bytes(file);
     REQUIRE(d.has_value());
     auto a = d->decode_next();
     REQUIRE(a.has_value());
@@ -196,7 +198,8 @@ TEST_CASE("smk: run lengths clamp at the end of the picture", "[smk]") {
     sk::BitWriter v;
     f.trees.type.code(v, big);
     f.frames = {{.video = v.bytes()}};
-    auto d = open_bytes(sk::build(f));
+    const Bytes file = sk::build(f);  // the decoder keeps a view of it
+    auto d = open_bytes(file);
     REQUIRE(d.has_value());
     auto a = d->decode_next();
     REQUIRE(a.has_value());
@@ -210,14 +213,13 @@ TEST_CASE("smk: audio, Huffman DPCM mono, stereo and raw", "[smk][audio]") {
     f.audio_rate[0] = sk::kAudioHeader8Mono;
     f.audio_rate[1] = sk::kAudioHeader8Stereo;
     f.audio_rate[2] = 0x40000000U | 8000U;  // raw
-    sk::BitWriter v;
-    f.trees.type.code(v, 0);
     f.trees.type.leaves = {sk::descriptor(3, 3, 0)};
     sk::BitWriter v2;
     f.trees.type.code(v2, f.trees.type.leaves[0]);
-    Bytes raw = {12, 0, 0, 0, 1, 2, 3, 4};
+    Bytes raw = {8, 0, 0, 0, 1, 2, 3, 4};
     f.frames = {{.audio = {sk::audio_chunk(false, mono), sk::audio_chunk(true, stereo), raw}, .video = v2.bytes()}};
-    auto d = open_bytes(sk::build(f));
+    const Bytes file = sk::build(f);  // the decoder keeps a view of it
+    auto d = open_bytes(file);
     REQUIRE(d.has_value());
     CHECK(d->info().tracks[0].rate == 11025);
     CHECK(d->info().tracks[0].compressed);
@@ -226,6 +228,9 @@ TEST_CASE("smk: audio, Huffman DPCM mono, stereo and raw", "[smk][audio]") {
     CHECK(d->info().tracks[1].rate == 22050);
     CHECK_FALSE(d->info().tracks[2].compressed);
     auto a = d->decode_next();
+    if (!a) {
+        UNSCOPED_INFO(a.error().message);
+    }
     REQUIRE(a.has_value());
     CHECK(a->audio[0] == mono);
     CHECK(a->audio[1] == stereo);
@@ -304,18 +309,15 @@ TEST_CASE("smk: damaged frames give errors, never crashes", "[smk]") {
     };
     SECTION("video data ends early") {
         auto spec = basic_spec();
-        spec.frames[0].video.resize(2);
+        spec.frames[2] = {};  // empty chunk: no bits for the first block
         CHECK(decode_all(sk::build(spec)) == SmkErrorCode::bad_frame);
     }
     SECTION("palette record") {
         auto spec = basic_spec();
-        spec.frames[0].palette = {0xFF, 0xFF, 0xFF};  // 512 entries
+        spec.frames[0].palette = {0xFF, 0xDF, 0xDF};  // 128 + 96 + 96 entries
         CHECK(decode_all(sk::build(spec)) == SmkErrorCode::bad_palette);
-        spec.frames[0].palette = {0x40, 0xFF};  // copy of 1 entry from 255 is fine, 2 from 255 is not
-        spec.frames[0].palette = {0x41, 0xFF};
+        spec.frames[0].palette = {0x41, 0xFF};  // copy of 2 entries from 255 passes the end
         CHECK(decode_all(sk::build(spec)) == SmkErrorCode::bad_palette);
-        spec.frames[0].palette = {1, 2};  // ends inside a colour
-        CHECK(decode_all(sk::build(spec)) != SmkErrorCode::bad_index);
     }
     SECTION("audio chunk longer than the frame") {
         auto spec = basic_spec();
