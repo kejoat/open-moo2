@@ -325,8 +325,50 @@
     {
      "name": "race",
      "offset": 21,
-     "size": 20,
+     "size": 15,
      "kind": "s",
+     "count": 1
+    },
+    {
+     "name": "eliminated",
+     "offset": 36,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "race_index",
+     "offset": 37,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "color_index",
+     "offset": 38,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "ai_personality",
+     "offset": 39,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "control",
+     "offset": 40,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "home_planet",
+     "offset": 41,
+     "size": 2,
+     "kind": "u",
      "count": 1
     },
     {
@@ -419,6 +461,41 @@
      "size": 1,
      "kind": "u",
      "count": 1
+    },
+    {
+     "name": "government",
+     "offset": 2207,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "lucky_turns",
+     "offset": 3699,
+     "size": 2,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "leader_hired_flag",
+     "offset": 3701,
+     "size": 1,
+     "kind": "u",
+     "count": 1
+    },
+    {
+     "name": "area_state",
+     "offset": 196,
+     "size": 1,
+     "kind": "u",
+     "count": 83
+    },
+    {
+     "name": "tech_state",
+     "offset": 279,
+     "size": 1,
+     "kind": "u",
+     "count": 212
     },
     {
      "name": "design0_name",

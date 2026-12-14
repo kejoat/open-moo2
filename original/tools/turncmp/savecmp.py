@@ -46,9 +46,16 @@ class Region:
 # Names of fields follow save.md; fields marked (hypothesis) there are still named after the claim.
 HEADER = Region('header', 0, 0x25D, 1, (
     Field('header_u32_0', 0x00, 4),
-    Field('description', 0x04, 30, 's'),
-    Field('stardate_x10', 0x29, 2),
+    Field('description', 0x04, 37, 's'),
+    Field('stardate_x10', 0x29, 2), Field('stardate_hi', 0x2B, 2),
+    Field('game_mode', 0x2D, 1),
+    # Settings block (0x2E, 553 bytes, the same block the game keeps in its settings file). A load takes only the new-game
+    # parameters below from the save (static, loader's copy routine); the other bytes are the player's own options.
+    Field('options_restored', 0x30, 1),
     Field('save_counter', 0x43, 1),
+    Field('antarans_enabled', 0x101, 1), Field('difficulty', 0x102, 1), Field('player_count', 0x103, 1),
+    Field('galaxy_size', 0x104, 1), Field('galaxy_option', 0x105, 1), Field('tactical_combat', 0x106, 1),
+    Field('tech_level', 0x107, 1), Field('galaxy_seed', 0x108, 4),
     Field('rng_seed', 0x257, 4),
     Field('colony_slot_high_water', 0x25B, 2),
 ))
@@ -78,8 +85,9 @@ STAR = Region('star', 0x17AD3, 0x71, 72, (
 # Leader table (#44): 67 records of 59 bytes fill the former "unknown after the stars" block exactly (3953 bytes).
 LEADER = Region('leader', 0x19A9B, 59, 67, (
     Field('name', 0, 15, 's'), Field('title', 15, 20, 's'), Field('kind', 35, 1), Field('experience', 36, 2),
-    Field('skills_a', 38, 2), Field('skills_b', 42, 6), Field('index', 49, 1), Field('class_code', 50, 1),
-    Field('assigned', 53, 2), Field('employer', 58, 1)))
+    Field('skills_common', 38, 4), Field('skills_special', 42, 4), Field('trait_id0', 46, 1), Field('trait_id1', 47, 1),
+    Field('trait_id2', 48, 1), Field('picture', 49, 1), Field('rating', 50, 2), Field('assigned', 53, 2),
+    Field('timer', 55, 1), Field('level_changed', 56, 1), Field('status', 57, 1), Field('employer', 58, 1)))
 # Every table is preceded by a u16 count (verified 2026-12-13 against the in-memory tables, #26/#44): player records
 # start at 0x1AA0E (count at 0x1AA0C), ship records at 0x21F58 (count at 0x21F56 = end of the player table).
 PLAYER_COUNT = Region('player_count', 0x1AA0C, 2, 1, (Field('player_count', 0, 2),))
@@ -123,21 +131,64 @@ def _diplomacy_fields() -> tuple[Field, ...]:
 
 
 PLAYER = Region('player', 0x1AA0E, 0xEA9, 8, (
-    Field('leader', 1, 20, 's'), Field('tax_percent', 0x31, 1), Field('research_pending', 0x30, 1), Field('race', 0x15, 20, 's'), Field('treasury_bc', 0x32, 4),
+    Field('leader', 1, 20, 's'), Field('tax_percent', 0x31, 1), Field('research_pending', 0x30, 1), Field('race', 0x15, 15, 's'),
+    Field('eliminated', 0x24, 1), Field('race_index', 0x25, 1), Field('color_index', 0x26, 1),
+    Field('ai_personality', 0x27, 1), Field('control', 0x28, 1), Field('home_planet', 0x29, 2),
+    Field('treasury_bc', 0x32, 4),
     Field('population_total', 0xA6, 2), Field('food_produced', 0xA8, 2), Field('industry_total', 0xAA, 2),
     Field('research_total', 0xAC, 2), Field('bc_gross', 0xAE, 2), Field('food_net', 0xB0, 2, 'i'),
     Field('bc_net', 0xB2, 2), Field('bc_upkeep', 0xB4, 2), Field('research_accumulated', 0x1EB, 4),
     Field('research_target', 0x321, 1), Field('research_target_aux', 0x322, 1),
-    Field('food_deficit_turns', 0x7EC, 1)) + _design_fields() + _diplomacy_fields())
+    Field('food_deficit_turns', 0x7EC, 1), Field('government', 0x89F, 1),
+    Field('lucky_turns', 0xE73, 2), Field('leader_hired_flag', 0xE75, 1)) +
+    tuple(Field(f'area_state{k}', 0xC4 + k, 1) for k in range(83)) +
+    tuple(Field(f'tech_state{k}', 0x117 + k, 1) for k in range(212)) + _design_fields() + _diplomacy_fields())
 SHIP_COUNT = Region('ship_count', 0x21F56, 2, 1, (Field('ship_count', 0, 2),))
 # Ship table: 500 slots of 0x81 bytes (verified 2026-12-13: free slots all read mode 5 up to the last one).
 SHIP = Region('ship', 0x21F58, 0x81, 500, (
     Field('name', 0, 21, 's'), Field('owner', 0x5D, 1), Field('mode', 0x64, 1), Field('star_or_trip', 0x65, 2),
     Field('x', 0x67, 2), Field('y', 0x69, 2), Field('trip_turns', 0x6C, 1), Field('trip_turns_left', 0x6D, 1)))
-TURN_COUNTER = Region('turn_counter', 0x31C06, 2, 1, (Field('turn_number', 0, 2),))   # verified 1..16 (#44)
+# Tables after the ship table (#77, 2026-12-15). The order and sizes are the loader's own read sequence (static, and the
+# sum reaches the reserved block at 0x32898 exactly); the fields come from the routines that use each table.
+POPUP_BOX = Region('popup_box', 0x31B4C, 0x1C, 5)
+POPUP_ORDER = Region('popup_order', 0x31BD8, 2, 5, tuple(Field(f'order{k}', 2 * k, 2) for k in range(5)))
+GALAXY = Region('galaxy', 0x31BE2, 0x22, 1, (
+    Field('current_player', 0, 2), Field('whole_galaxy_scale', 2, 2), Field('zoom_cap', 4, 2, 'i'),
+    Field('star_bg', 6, 1), Field('galaxy_width', 7, 2), Field('galaxy_height', 9, 2), Field('fleet_icon_count', 11, 2),
+    *(f for k in range(4) for f in (Field(f'nebula{k}_x', 13 + 5 * k, 2), Field(f'nebula{k}_y', 15 + 5 * k, 2),
+                                    Field(f'nebula{k}_kind', 17 + 5 * k, 1))),
+    Field('nebula_count', 0x21, 1)))
+HISTORY_HEAD = Region('history_head', 0x31C04, 2, 1, (Field('history_step', 0, 2),))
+TURN_COUNTER = Region('turn_counter', 0x31C06, 2, 1, (Field('turn_number', 0, 2),))   # verified 1..32 (#44, #77)
+HISTORY_MAX = Region('history_max', 0x31C08, 8, 1, tuple(Field(f'history_max{k}', 2 * k, 2) for k in range(4)))
+REPORT_COUNT = Region('report_count', 0x31C10, 2, 1, (Field('report_count', 0, 2),))
+REPORT = Region('report', 0x31C12, 19, 50)
+REPORT_FLAGS = Region('report_flags', 0x31FC8, 18, 1, (
+    Field('reports_done', 0, 1), *(Field(f'interesting{k}', 1 + k, 1) for k in range(8)),
+    *(Field(f'done_colonize{k}', 9 + k, 1) for k in range(9))))
+EVENT = Region('event', 0x31FDA, 9, 36, (
+    Field('subject', 0, 1), Field('state', 1, 1), Field('timer', 2, 1), Field('target', 3, 2),
+    Field('amount_a', 5, 2, 'i'), Field('amount_b', 7, 2, 'i')))
+MSG = Region('msg', 0x3211E, 18, 100, (Field('kind', 0, 1), Field('priority', 1, 1)))
+MSG_STATE = Region('msg_state', 0x32826, 24, 1, (
+    *(Field(f'msg_first{k}', k, 1) for k in range(8)), *(Field(f'msg_capacity{k}', 8 + k, 1) for k in range(8)),
+    *(Field(f'msg_count{k}', 16 + k, 1) for k in range(8))))
+MSG_FLAGS = Region('msg_flags', 0x3283E, 2, 1, (Field('msgs_shown_mask', 0, 1), Field('displayed_news', 1, 1)))
+COUNCIL = Region('council', 0x32840, 16, 1, (
+    Field('council_flag', 0, 2), Field('next_council_turn', 2, 2), Field('antaran_strength_level', 4, 2),
+    Field('antaran_invasion_chance', 6, 2), Field('save_block_code', 8, 2), Field('last_event_stardate', 10, 4),
+    Field('event_delay', 14, 2)))
+ANTARANS = Region('antarans', 0x32850, 0x42, 1, (
+    Field('invasion_pressure', 0, 2), Field('defense_points', 2, 2), Field('offense_points', 4, 2),
+    *(Field(f'defense_ships{k}', 6 + 2 * k, 2) for k in range(9)),
+    *(Field(f'offense_ships{k}', 0x18 + 2 * k, 2) for k in range(9)),
+    *(Field(f'offense_deployed{k}', 0x2A + 2 * k, 2) for k in range(9)),
+    Field('invasion_stopped', 0x3C, 1), Field('last_attack_stardate', 0x3D, 2), Field('player_mask', 0x41, 1)))
+MAP_VIEW = Region('map_view', 0x32892, 6, 1, (Field('view_scale', 0, 2), Field('view_x', 2, 2), Field('view_y', 4, 2)))
 TAIL_START = PLAYER.end         # 0x21F56 (u16 ship count, then the ship table to 0x31B4C)
 REGIONS = (HEADER, COLONY, PLANET_COUNT, PLANET, STAR_COUNT, STAR, LEADER, PLAYER_COUNT, PLAYER, SHIP_COUNT, SHIP,
-           TURN_COUNTER)
+           POPUP_BOX, POPUP_ORDER, GALAXY, HISTORY_HEAD, TURN_COUNTER, HISTORY_MAX, REPORT_COUNT, REPORT, REPORT_FLAGS,
+           EVENT, MSG, MSG_STATE, MSG_FLAGS, COUNCIL, ANTARANS, MAP_VIEW)
 
 
 def _value(buf: bytes, base: int, f: Field):
