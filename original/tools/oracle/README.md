@@ -44,7 +44,7 @@ The EXE defaults to `original/install/1.31-en/ORION2.EXE` of this checkout or a 
   pass) and the model on the same input and compares every byte of the colony and player tables; officer upkeep is
   taken from the original (not modelled). Example:
       local\tools\oracle-venv\Scripts\python.exe -I original\tools\oracle\check_economy.py SAVE.GAM --cases 2000 --stage all
-- `check_combat.py` (#71): 16 checks of the combat model `original/tools/combat.py` against 50 combat routines
+- `check_combat.py` (#71): 18 checks of the combat model `original/tools/combat.py` against 50 combat routines
   (`--only NAME`, `-n COUNT`); results in `docs/re/combat.md`.
 
 ## Adding a routine check

@@ -208,8 +208,9 @@ missile defence, beam defence, beam attack, beam and missile damage bonus percen
   rnd(100) >= missile defence - scanner (as tactical, but **70** for non-player sides), a roll above 95 always hits.
 - **Special volley:** hull table +20 shots (weapon 0x25: half, 0x26: a quarter, rounded up), uniform damage.
 - **Bombs:** hull table +22 bombs on the colony slot from round 4, attacker side only.
-- **Round loop** (0x40148, static): up to 50 rounds; each living record in slot order picks one target at the start of
-  its turn; rounds 1..3 (bases and the colony always) fire missiles (side 8 fires beams instead), from round 3 specials
+- **Round loop** (0x40148, static): up to 50 rounds; each record not yet counted dead, in slot order, picks one target
+  at the start of its turn (a ship destroyed earlier in the same round still fires: it is counted dead only after the
+  round); rounds 1..3 (bases and the colony always) fire missiles (side 8 fires beams instead), from round 3 specials
   and beams; the colony with defence flag 4 also hits the strongest enemy 4 times with the damage of weapon 38. The
   target chosen at the start of the turn is passed to every volley (the volley routines keep it), so a later volley
   starts with a ship that may have died in the earlier one. After each round dead records are counted off. Result =
