@@ -198,6 +198,11 @@ Missile = _record_class("Missile", MISSILE_REC, MISSILE_FIELDS, {})
 PLAYER_FIELDS = {"race_defence": (0x8A5, "b"), "race_attack": (0x8A6, "b"), "fast_ships": (0x8BC, "B")}
 Player = _record_class("Player", PLAYER_REC, PLAYER_FIELDS, {})
 
+# Leader record (0x3B bytes): skill bit fields read by the combat bonuses
+LEADER_REC = 0x3B
+LEADER_FIELDS = {"skills_a": (0x2A, "B"), "skills_b": (0x2B, "B")}
+Leader = _record_class("Leader", LEADER_REC, LEADER_FIELDS, {})
+
 
 @dataclass
 class Weapon:
@@ -231,7 +236,7 @@ class Battle:
     """
 
     def __init__(self, n_ships: int, rules: Rules | None = None, rng: Moo2Rng | None = None,
-                 n_missiles: int = 0, n_players: int = 8) -> None:
+                 n_missiles: int = 0, n_players: int = 8, n_leaders: int = 67) -> None:
         self.rules = rules or Rules()
         self.rng = rng or Moo2Rng(1)
         self.buf = bytearray(n_ships * SHIP_REC)
@@ -241,14 +246,24 @@ class Battle:
         self.missiles = [Missile(self.missile_buf, i * MISSILE_REC) for i in range(n_missiles)]
         self.player_buf = bytearray(n_players * PLAYER_REC)
         self.players = [Player(self.player_buf, i * PLAYER_REC) for i in range(n_players)]
+        self.leader_buf = bytearray(n_leaders * LEADER_REC)
+        self.leaders = [Leader(self.leader_buf, i * LEADER_REC) for i in range(n_leaders)]
         self.ordnance = [100] * 16        # s16 per player: damage percent of the best ordnance technology
         self.nebula = 0                   # s16: combat inside a nebula
-        # hooks for routines outside this model
+        self.attacker_player = 0          # s16 globals: the two sides (values above 8 = monsters, Antarans)
+        self.defender_player = 1
+        self.colony_slot = -1             # s16: colony in the planet slot (-1 = none)
+        # hooks for routines outside this model (tech knowledge, leader levels, geometry, planets)
+        self.officer_level = lambda officer: 0           # 0x94951: leader level, at most 5
+        self.best_drive = lambda owner: 1                # 0x56726: best known drive of a player (1..6)
+        self.best_computer = lambda owner: 0             # 0x5680d: best known computer (0..5)
+        self.best_armour = lambda owner: 1               # 0x5685f: best known armour (1..6)
+        self.armour_bonus = [-100, 0, 100, 300, 500, 700, 900]  # armour table +10: hit point bonus percent
         self.range_to_ship = lambda a, t: 0
         self.range_to_missile = lambda a, m: 0
         self.bearing = lambda t, a: 0
         self.planet_damage = lambda dmg, mods, wflags: (dmg, 0)
-        self.missile_defence = lambda weapon, owner: 0
+        self.missile_defence = self.missile_dcv
         self.missile_damage = lambda m, dmg, mods, wflags: dmg
 
     def rnd(self, n: int) -> int:
@@ -755,3 +770,218 @@ class Battle:
             return s16(v)
         s.retreating = 0
         return 0
+
+    # --- beam attack, beam and missile defence, initiative --------------------------------------------------------
+    def leader_skill(self, officer: int, skill: str) -> int:
+        """0x3677d (helm), 0x367ae (weapons), 0x367df (lore), 0x35e6a (pilot): a leader's combat skill bonus,
+        (level + 1) x 5 for the normal skill, (level + 1) x 15 / 2 for the improved one (level at most 5)."""
+        off, normal, improved = {"helm": ("skills_a", 0x40, 0x80), "weapons": ("skills_b", 0x40, 0x80),
+                                 "lore": ("skills_a", 0x10, 0x20), "pilot": ("skills_a", 0x04, 0x08)}[skill]
+        bits = getattr(self.leaders[officer], off)
+        if bits & normal:
+            return s16((self.officer_level(officer) + 1) * 5)
+        if bits & improved:
+            return s16(tdiv((s16(self.officer_level(officer)) + 1) * 15, 2))
+        return 0
+
+    def _fleet(self, owner: int):
+        """Ships of a side that take part (owner matches, not departed, not removed)."""
+        for j in range(self.count):
+            s = self.ships[j]
+            if s.owner == (owner & 0xFFFF) and s.departed == 0 and s.removed == 0:
+                yield j, s
+
+    def fleet_attack_bonus(self, owner: int) -> int:
+        """0x36266: side-wide beam attack bonus: a base without drive in the fleet (hull class 3: +10, 4: +20),
+        the best weapons leader, and against monsters/Antarans (a side number above 8) the best lore leader and
+        +20 if a ship has special 28."""
+        nonplayer = self.attacker_player > 8 or self.defender_player > 8
+        station = best_w = best_l = extra = 0
+        for j, s in self._fleet(owner):
+            if s.drive == 0:
+                station = {2: 0, 3: 10, 4: 20}.get(s.hull_class, station)
+            if s.leader > -1:
+                v = self.leader_skill(s.leader, "weapons")
+                if s16(v) > s16(best_w):
+                    best_w = v
+                if nonplayer:
+                    v = self.leader_skill(s.leader, "lore")
+                    if s16(v) > s16(best_l):
+                        best_l = v
+            if nonplayer and self.has_special(j, SP_NONPLAYER_BONUS):
+                extra = 20
+        return s16(station + best_w + best_l + extra)
+
+    def fleet_defence_bonus(self, owner: int, missile: int) -> tuple[int, int]:
+        """0x36139: side-wide defence bonus and jammer value. Beams: the best helm leader (the base bonus of the
+        attack side is coded here too but always 0). Missiles: half the best helm leader + 70 if any ship of the
+        side has special 38 (the side-wide jammer)."""
+        best = 0
+        jam = 0
+        for j, s in self._fleet(owner):
+            if missile == 1 and self.has_special(j, SP_JAMMER_C):
+                jam = 70
+            if s.leader > -1:
+                v = self.leader_skill(s.leader, "helm")
+                if s16(v) > s16(best):
+                    best = v
+        if missile != 1:
+            return s16(best), jam
+        return s16(tdiv(s16(best), 2) + jam), jam
+
+    def specials_defence_bonus(self, i: int, missile: int) -> tuple[int, int]:
+        """0x36a63: defence from the ship's own specials and its jammer value. Beams: +80 while cloaked
+        (cloak state 1), special 17 +100, 18 +50. Missiles: the best jammer (38: 130, 21: 100, 9: 70; not
+        added together), 17 +50, 18 +25."""
+        s = self.ships[i]
+        v = 80 if s.cloak_state == 1 and missile == 0 else 0
+        jam = 0
+        for sp, val in ((SP_JAMMER_C, 130), (SP_JAMMER_B, 100), (SP_JAMMER_A, 70)):
+            if self.has_special(i, sp):
+                if missile == 1:
+                    v += val
+                    jam = val
+                break
+        if self.has_special(i, SP_DEFENCE_A):
+            v += 100 if missile == 0 else 50 if missile == 1 else 0
+        if self.has_special(i, SP_DEFENCE_B):
+            v += 50 if missile == 0 else 25 if missile == 1 else 0
+        return s16(v), jam
+
+    def computer_bonus(self, i: int) -> int:
+        """0x35c7f: attack bonus of the ship's computer while the computer system has points left."""
+        s = self.ships[i]
+        return self.rules.computer_attack[s.computer] if s.computer_hp >= 1 else 0
+
+    def attack_bonus(self, i: int) -> int:
+        """0x366dd: beam attack = crew + computer + 50 (special 5) + side bonus + racial attack (players 0..7)."""
+        s = self.ships[i]
+        v = CREW_TABLE[s.crew_level][1] + self.computer_bonus(i)
+        if self.has_special(i, SP_ATTACK_PLUS50):
+            v += 50
+        v += self.fleet_attack_bonus(s.owner)
+        if s.owner < 8:
+            v += self.players[s.owner].race_attack
+        return s16(v)
+
+    def defence_bonus(self, i: int, missile: int) -> int:
+        """0x35d0d: beam defence (missile = 0) = 5 x combat speed (-20 when immobile) + crew + specials + side +
+        racial defence (ships with a drive of players 0..7). Missile defence (1): half the crew value, no speed
+        term. The ship's and the side's jammers do not add up: only the larger counts."""
+        s = self.ships[i]
+        crew = CREW_TABLE[s.crew_level][2]
+        if missile == 0:
+            base = s16(s.speed * 5)
+            if s.speed == 0:
+                base -= 20
+        else:
+            crew = tdiv(s16(crew), 2)
+            base = 0
+        spec, jam_s = self.specials_defence_bonus(i, missile)
+        side, jam_f = self.fleet_defence_bonus(s.owner, missile)
+        if s16(jam_f) > s16(jam_s):
+            spec -= jam_s
+        else:
+            side -= jam_f
+        race = self.players[s.owner].race_defence if s.drive != 0 and s.owner < 8 else 0
+        return s16(base + crew + spec + side + race)
+
+    def set_attack_defence_all(self) -> None:
+        """0x42de8: beam attack, beam defence and missile defence of every present ship (the planet slot only
+        when a colony takes part)."""
+        for i in range(self.count):
+            if i != 0 or self.colony_slot != -1:
+                s = self.ships[i]
+                if s.removed == 0:
+                    s.beam_attack = self.attack_bonus(i)
+                    s.beam_defence = self.defence_bonus(i, 0)
+                    s.missile_defence = self.defence_bonus(i, 1)
+
+    def initiative(self, i: int) -> int:
+        """0x42e66: initiative = combat speed + beam attack / 10 (truncated); -5 for no ship. Ships act in
+        falling initiative; equal values have no tie-break (the comparator returns 0)."""
+        if s16(i) == -1:
+            return -5
+        s = self.ships[i]
+        return s16(s.speed + tdiv(s.beam_attack, 10))
+
+    # --- missiles and fighters ----------------------------------------------------------------------------------
+    def missile_speed(self, weapon: int, mods: int, owner: int) -> int:
+        """0x3cd21: speed of a missile or fighter: missiles (weapon 14..17) 12, torpedoes 18/19 20, 20 24,
+        fighters 28: 6, 29: 8, 30: 8, 31: 10 (+4 each with the fast-ship trait of players 0..7), id 40 24;
+        missiles and fighters (not torpedoes) + 2 per drive level above the first; modifier 0x1000 +4."""
+        w = weapon & 0xFFFF
+        owner = s16(owner)
+        players = owner < 8
+        drive = True
+        v = 0
+        if 0xE <= w <= 0x11:
+            v = 12
+        elif w in (0x12, 0x13):
+            v, drive = 20, False
+        elif w in (0x14, 0x28):
+            v, drive = 24, False
+        elif w == 0x1C:
+            v = 10 if players and self.players[owner].fast_ships else 6
+        elif w in (0x1D, 0x1E):
+            v = 12 if players and self.players[owner].fast_ships else 8
+        elif w == 0x1F:
+            v = 14 if players and self.players[owner].fast_ships else 10
+        if drive:
+            v += (self.best_drive(owner) - 1) * 2
+        if mods & 0x1000:
+            v += 4
+        return v
+
+    def fleet_pilot_bonus(self, owner: int) -> int:
+        """0x35eae: the best pilot leader of a side."""
+        best = 0
+        for _, s in self._fleet(owner):
+            if s.leader > -1:
+                v = self.leader_skill(s.leader, "pilot")
+                if s16(best) < s16(v):
+                    best = v
+        return best
+
+    def missile_dcv(self, weapon: int, owner: int) -> int:
+        """0x3dfe0: defence of a missile or fighter against beams = 5 x speed (without modifiers) + type bonus:
+        missiles 14: -10, 15: +15, 16: +40, 17: +70; fighters (kind 4) + best pilot + racial defence."""
+        v = self.missile_speed(weapon, 0, owner) * 5
+        bonus = 0
+        if self.rules.weapons[weapon].kind == 4:
+            bonus = self.fleet_pilot_bonus(owner)
+            if s16(owner) < 8 and s16(owner) != -1:
+                bonus = bonus + self.players[owner].race_defence
+        w = weapon & 0xFFFF
+        if w < 0x12:
+            v += {0xE: -10, 0xF: 15, 0x10: 40, 0x11: 70}.get(w, 0)
+        elif 0x1C <= w <= 0x1F:
+            v += bonus
+        return s16(v)
+
+    def fighter_attack(self, owner: int) -> int:
+        """0x3df8d: beam attack of a side's fighters = side attack bonus + its best computer + racial attack
+        (players 0..7) + best pilot + 50."""
+        v = self.fleet_attack_bonus(owner)
+        v = s16(v + self.rules.computer_attack[self.best_computer(owner)])
+        if s16(owner) < 8:
+            v += self.players[owner].race_attack
+        return s16(v + self.fleet_pilot_bonus(owner) + 50)
+
+    def missile_hits(self, weapon: int, owner: int, mods: int) -> int:
+        """0x3e095: hit points of a missile or fighter: missiles 14..17: 4, 8, 12, 16; torpedoes 18..20 and id 40:
+        5; fighters (armour bonus % + 100) x k / 200 with k = 6 (28), 10 (29), 8 (30), 4 (31) and the owner's
+        best armour; modifier 0x800 doubles. Other ids leave the caller's ECX (not modelled: returns None)."""
+        w = weapon & 0xFFFF
+        if 0xE <= w <= 0x11:
+            v = (w - 0xD) * 4
+        elif 0x12 <= w <= 0x14 or w == 0x28:
+            v = 5
+        elif 0x1C <= w <= 0x1F:
+            k = {0x1C: 6, 0x1D: 10, 0x1E: 8, 0x1F: 4}[w]
+            v = tdiv((self.armour_bonus[self.best_armour(owner)] + 100) * k, 200)
+        else:
+            return None
+        if mods & 0x800:
+            v *= 2
+        return v

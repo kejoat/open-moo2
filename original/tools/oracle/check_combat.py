@@ -28,18 +28,24 @@ from oracle.emu import Oracle, OracleError  # noqa: E402
 log = logging.getLogger("check_combat")
 
 # 1.31 addresses (code = labels.csv; data = pointers/globals the routines read)
-P_SHIPS, P_MISSILES, P_PLAYERS = 0x18A864, 0x18AB14, 0x18FF98
+P_SHIPS, P_MISSILES, P_PLAYERS, P_LEADERS = 0x18A864, 0x18AB14, 0x18FF98, 0x18B0DC
 G_COUNT, G_NEBULA, G_ORDNANCE, G_RNG = 0x1918C0, 0x1918CA, 0x191224, 0x1B1E34
+G_ATTACKER, G_DEFENDER, G_COLONY_SLOT = 0x1918AC, 0x19188E, 0x191878
+T_ARMOUR = 0x177638
 T_WEAPONS, T_SHIELDS, T_COMPUTERS = 0x177803, 0x1776A1, 0x177DEC
 T_RANGE_HIT, T_RANGE_DMG, T_CREW = 0x175855, 0x175867, 0x17516E
-N_SHIPS, N_MISSILES, N_PLAYERS = 12, 8, 8
+N_SHIPS, N_MISSILES, N_PLAYERS, N_LEADERS = 12, 8, 8, 67
 
 F_DISTANCE = 0x134637
 F_RANGE_TO_HIT, F_BEAM_MODS, F_BEAM_FIRE, F_FACING = 0x39406, 0x39434, 0x394F7, 0x39DE0
 F_SHIP_DAMAGE, F_SHIELD_MAX, F_SPEED = 0x39985, 0x494A8, 0x4528F
+F_ATTACK, F_DEFENCE, F_SET_ALL, F_INITIATIVE = 0x366DD, 0x35D0D, 0x42DE8, 0x42E66
+F_MISSILE_SPEED, F_MISSILE_DCV, F_FIGHTER_ATTACK, F_MISSILE_HITS = 0x3CD21, 0x3DFE0, 0x3DF8D, 0x3E095
+# stand-ins for tech/leader lookups outside combat
+F_OFFICER_LEVEL, F_BEST_DRIVE, F_BEST_COMPUTER, F_BEST_ARMOUR = 0x94951, 0x56726, 0x5680D, 0x5685F
 # stand-ins (not modelled here)
 F_RANGE_TO_SHIP, F_RANGE_TO_MISSILE, F_BEARING = 0x2885A, 0x28836, 0x32A20
-F_PLANET_DAMAGE, F_MISSILE_DAMAGE, F_MISSILE_DCV = 0x3A3C3, 0x3A0B9, 0x3DFE0
+F_PLANET_DAMAGE, F_MISSILE_DAMAGE = 0x3A3C3, 0x3A0B9
 
 
 def rules_from(o: Oracle) -> C.Rules:
@@ -62,16 +68,28 @@ class World:
         self.ships = self.o.alloc(N_SHIPS * C.SHIP_REC)
         self.missiles = self.o.alloc(N_MISSILES * C.MISSILE_REC)
         self.players = self.o.alloc(N_PLAYERS * C.PLAYER_REC)
+        self.leaders = self.o.alloc(N_LEADERS * C.LEADER_REC)
         self.o.w32(P_SHIPS, self.ships)
         self.o.w32(P_MISSILES, self.missiles)
         self.o.w32(P_PLAYERS, self.players)
+        self.o.w32(P_LEADERS, self.leaders)
         self.rules = rules_from(self.o)
+        self.armour_bonus = [C.s16(self.o.r16(T_ARMOUR + a * 15 + 10)) for a in range(7)]
+        # tech and leader lookups (outside combat) answer from simple functions of their argument
+        self.o.replace(F_OFFICER_LEVEL, lambda o, r: officer_level(C.s16(r["eax"])))
+        self.o.replace(F_BEST_DRIVE, lambda o, r: best_drive(C.s16(r["eax"])))
+        self.o.replace(F_BEST_COMPUTER, lambda o, r: best_computer(C.s16(r["eax"])))
+        self.o.replace(F_BEST_ARMOUR, lambda o, r: best_armour(C.s16(r["eax"])))
 
     def load(self, b: C.Battle) -> None:
         o = self.o
         o.write(self.ships, b.buf)
         o.write(self.missiles, b.missile_buf)
         o.write(self.players, b.player_buf)
+        o.write(self.leaders, b.leader_buf)
+        o.w16(G_ATTACKER, b.attacker_player)
+        o.w16(G_DEFENDER, b.defender_player)
+        o.w16(G_COLONY_SLOT, b.colony_slot)
         o.w16(G_COUNT, b.count)
         o.w16(G_NEBULA, b.nebula)
         for p, v in enumerate(b.ordnance):
@@ -83,7 +101,8 @@ class World:
         out = []
         for name, addr, buf, rec in (("ships", self.ships, b.buf, C.SHIP_REC),
                                      ("missiles", self.missiles, b.missile_buf, C.MISSILE_REC),
-                                     ("players", self.players, b.player_buf, C.PLAYER_REC)):
+                                     ("players", self.players, b.player_buf, C.PLAYER_REC),
+                                     ("leaders", self.leaders, b.leader_buf, C.LEADER_REC)):
             got = self.o.read(addr, len(buf))
             if got != bytes(buf):
                 k = next(i for i in range(len(buf)) if got[i] != buf[i])
@@ -94,9 +113,33 @@ class World:
         return out
 
 
+def officer_level(officer: int) -> int:
+    return (officer * 3) % 6
+
+
+def best_drive(owner: int) -> int:
+    return owner % 6 + 1
+
+
+def best_computer(owner: int) -> int:
+    return owner % 6
+
+
+def best_armour(owner: int) -> int:
+    return owner % 7
+
+
 # --- random states -------------------------------------------------------------------------------------------------
-def random_battle(rng: random.Random, rules: C.Rules, *, nebula: int | None = None) -> C.Battle:
-    b = C.Battle(N_SHIPS, rules, Moo2Rng(rng.getrandbits(32)), n_missiles=N_MISSILES, n_players=N_PLAYERS)
+def random_battle(rng: random.Random, rules: C.Rules, *, nebula: int | None = None, w: World | None = None) -> C.Battle:
+    b = C.Battle(N_SHIPS, rules, Moo2Rng(rng.getrandbits(32)), n_missiles=N_MISSILES, n_players=N_PLAYERS,
+                 n_leaders=N_LEADERS)
+    b.officer_level, b.best_drive, b.best_computer, b.best_armour = officer_level, best_drive, best_computer, best_armour
+    if w is not None:
+        b.armour_bonus = w.armour_bonus
+    b.leader_buf[:] = rng.randbytes(len(b.leader_buf))
+    b.attacker_player = rng.choice([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 14])
+    b.defender_player = rng.choice([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 14])
+    b.colony_slot = rng.choice([-1, -1, rng.randrange(0, 200)])
     b.buf[:] = rng.randbytes(len(b.buf))              # fields no routine reads stay random
     b.missile_buf[:] = rng.randbytes(len(b.missile_buf))
     b.player_buf[:] = rng.randbytes(len(b.player_buf))
@@ -149,6 +192,10 @@ def random_ship(rng: random.Random, b: C.Battle, i: int) -> None:
     s.beam_defence = rng.randrange(-50, 250)
     s.absorbed_energy = rng.randrange(0, 100)
     s.retreating = rng.choice([0, 1])
+    s.crew_level = rng.randrange(5)
+    s.leader = rng.choice([-1, -1, rng.randrange(N_LEADERS)])
+    s.cloak_state = rng.randrange(4)
+    s.speed = rng.randrange(-2, 20)
 
 
 # --- stand-ins for routines outside the model (the same in emulator and model) -------------------------------------
@@ -230,7 +277,7 @@ def check_facing(w: World, n: int, rng: random.Random):
 
 def _state_case(w: World, rng: random.Random, fn_model, fn_emu, nebula=None):
     """Run one random state through model and original; return a mismatch description or None."""
-    b = random_battle(rng, w.rules, nebula=nebula)
+    b = random_battle(rng, w.rules, nebula=nebula, w=w)
     w.load(b)
     try:
         got = fn_emu(b)
@@ -344,11 +391,71 @@ def check_beam_fire(w: World, n: int, rng: random.Random):
     return n, bad
 
 
+def check_bonuses(w: World, n: int, rng: random.Random):
+    """0x366dd beam attack, 0x35d0d beam/missile defence (with the side, specials, leader and racial parts) and
+    0x42de8, which sets all three for every ship."""
+    bad = []
+    for _ in range(n):
+        i, flag = rng.randrange(N_SHIPS), rng.choice([0, 1])
+        which = rng.randrange(3)
+        if which == 0:
+            r = _state_case(w, rng, lambda b: b.attack_bonus(i), lambda b: C.s16(w.o.call(F_ATTACK, eax=i).eax))
+        elif which == 1:
+            r = _state_case(w, rng, lambda b: b.defence_bonus(i, flag),
+                            lambda b: C.s16(w.o.call(F_DEFENCE, eax=i, edx=flag).eax))
+        else:
+            r = _state_case(w, rng, lambda b: b.set_attack_defence_all(), lambda b: w.o.call(F_SET_ALL) and None)
+        if r:
+            bad.append((which, i, flag, r))
+    return n, bad
+
+
+def check_initiative(w: World, n: int, rng: random.Random):
+    bad = []
+    for _ in range(n):
+        i = rng.choice([-1, rng.randrange(N_SHIPS)])
+        r = _state_case(w, rng, lambda b: b.initiative(i), lambda b: C.s16(w.o.call(F_INITIATIVE, eax=i).eax))
+        if r:
+            bad.append((i, r))
+    return n, bad
+
+
+def check_missiles(w: World, n: int, rng: random.Random):
+    """0x3cd21 missile speed, 0x3dfe0 missile defence, 0x3df8d fighter attack, 0x3e095 missile hit points."""
+    bad = []
+    hit_ids = list(range(14, 21)) + list(range(28, 32)) + [40]
+    for _ in range(n):
+        which = rng.randrange(4)
+        wpn = rng.randrange(46)
+        owner = rng.choice([-1, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 13])
+        mods = rng.getrandbits(16) & rng.getrandbits(16)
+        if 28 <= wpn <= 31:
+            owner = max(owner, 0)               # fighter speed reads the owner's record even for -1
+        if which == 0:
+            r = _state_case(w, rng, lambda b: C.s32(b.missile_speed(wpn, mods, owner)),
+                            lambda b: C.s32(w.o.call(F_MISSILE_SPEED, eax=wpn, edx=mods, ebx=owner).eax))
+        elif which == 1:
+            r = _state_case(w, rng, lambda b: b.missile_dcv(wpn, owner),
+                            lambda b: C.s16(w.o.call(F_MISSILE_DCV, eax=wpn, edx=owner).eax))
+        elif which == 2:
+            owner = max(owner, 0)           # -1 would read the record before the player array (never passed)
+            r = _state_case(w, rng, lambda b: b.fighter_attack(owner),
+                            lambda b: C.s16(w.o.call(F_FIGHTER_ATTACK, eax=owner).eax))
+        else:
+            wpn = rng.choice(hit_ids)
+            r = _state_case(w, rng, lambda b: b.missile_hits(wpn, owner, mods),
+                            lambda b: C.s32(w.o.call(F_MISSILE_HITS, eax=wpn, edx=owner, ebx=mods).eax))
+        if r:
+            bad.append((which, wpn, owner, hex(mods), r))
+    return n, bad
+
+
 CHECKS = {
     "tables": check_tables, "distance": check_distance, "facing": check_facing,
     "range_to_hit": check_range_to_hit, "beam_modifiers": check_beam_modifiers,
     "shield_strength": check_shield_strength, "speed": check_speed,
     "ship_damage": check_ship_damage, "beam_fire": check_beam_fire,
+    "bonuses": check_bonuses, "initiative": check_initiative, "missiles": check_missiles,
 }
 
 
