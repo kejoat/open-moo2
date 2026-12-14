@@ -240,6 +240,7 @@ class Settings:
     players: int = 5
     difficulty: int = 0
     races: list = field(default_factory=list)   # Race per player (default: plain traits)
+    leaders: list = field(default_factory=list)  # state byte (+0x39) of the 67 leaders before the step; -1 = free
 
 
 class Generator:
@@ -269,6 +270,8 @@ class Generator:
         self.monster_count = 0
         self.specials_made = [0] * 12
         self.monster_stars: list[int] = []
+        self.leader_state = list(settings.leaders) or [-1] * 67
+        self.marooned: dict[int, int] = {}              # leader -> star
 
     # ---- random numbers --------------------------------------------------------------------------------------------
     def rnd(self, n: int) -> int:
@@ -361,6 +364,7 @@ class Generator:
         self.place_monsters()
         self.monsters_into_ships()
         self.wormholes()
+        self.maroon_heroes()
         self.block_lanes(45)
         self.nebula_flags()
         for s in range(self.star_total):           # at the home star name prompt only the first player's home keeps
@@ -691,8 +695,8 @@ class Generator:
         for k in range(1, 12):
             if (excluded >> k) & 1:
                 continue
-            if k == SPECIAL_HERO and self.hero_count > 1 + 2:   # limit from a global that is 1 in a new game
-                continue
+            if k == SPECIAL_HERO and self.hero_count > self.cfg.size + 2:   # the original compares with the map
+                continue                                                      # zoom step (= size class here)
             if k in (6, 7) and not any(big):
                 continue
             if k == SPECIAL_ARTIFACTS and not any(livable):
@@ -1052,13 +1056,13 @@ class Generator:
                     break
 
     def food_planets(self) -> None:
+        non_food: list[int] = []        # quirk: one list for all players, never cleared between them
         for owner, home_p in self.colonies:
             if home_p <= -1 or self.races[owner].no_food:
                 continue
             home = self.pget(home_p, P_STAR)
             found = False
             nearest, empty_star, near_star, result = 999, -1, -1, -1
-            non_food: list[int] = []
             for s in range(1, self.star_total):
                 if found:
                     break
@@ -1105,7 +1109,8 @@ class Generator:
 
     # ---- Orion -------------------------------------------------------------------------------------------------------
     def is_home(self, s: int) -> bool:
-        return any(self.pget(p, P_STAR) == s for _, p in self.colonies)
+        """A body of star s is the home planet of a player."""
+        return any(self.orbit(s, o) > -1 and self.orbit(s, o) in self.home_planets for o in range(5))
 
     def orion_star(self) -> int:
         cx = c_div(self.scale * 253, 10) + 21
@@ -1174,7 +1179,40 @@ class Generator:
                   if self.orbit(s, o) > -1 and self.pget(self.orbit(s, o), P_KIND) == KIND_GAS_GIANT)
         if self.bodies_used - gas < maximum:
             return
-        raise NotImplementedError('more than 250 bodies other than gas giants: planet limit step not modelled yet')
+        self.tag = 'planet limit'
+        homes = {self.pget(p, P_STAR) for p in self.home_planets if p > -1}
+        copy = bytearray(self.planets)
+        table = len(self.stars)
+        old = self.bodies_used
+        while self.bodies_used - gas >= maximum:
+            idx = self.rnd(self.bodies_used) - 1
+            rec = idx * PLANET_REC
+            if struct.unpack_from('<h', copy, rec)[0] == -2:
+                continue
+            star = copy[rec + P_STAR]
+            if star in homes:
+                continue
+            # quirk: the body index is used as an orbit slot of its star; beyond the star table the original reads
+            # whatever follows it in memory (taken as empty here, hypothesis)
+            off = star * STAR_REC + S_ORBITS + 2 * idx
+            o = struct.unpack_from('<h', self.stars, off)[0] if off + 2 <= table else -1
+            if o <= -1 or copy[o * PLANET_REC + P_KIND] == KIND_GAS_GIANT:
+                continue
+            self.bodies_used -= 1
+            struct.pack_into('<h', copy, rec, -2)
+        for s in range(self.star_total):
+            for k in range(5):
+                self.set_orbit(s, k, -1)
+        new = 0
+        for b in range(old):
+            rec = b * PLANET_REC
+            if struct.unpack_from('<h', copy, rec)[0] == -2:
+                continue
+            if b in self.home_planets:
+                self.home_planets[self.home_planets.index(b)] = new
+            self.planets[new * PLANET_REC:(new + 1) * PLANET_REC] = copy[rec:rec + PLANET_REC]
+            self.set_orbit(copy[rec + P_STAR], copy[rec + P_ORBIT], new)
+            new += 1
 
     def mark_black_holes_visited(self) -> None:
         for s in range(self.star_total):
@@ -1242,14 +1280,14 @@ class Generator:
         sizes, minerals, climates = [0] * 5, [0] * 5, [0] * 10
         change_climate = True
         k = kind - 10
-        if k in (0, 4):
+        if k == 0:
             sizes[2] = sizes[3] = sizes[4] = 1
             minerals[3] = minerals[4] = 1
             if self.pget(p, P_KIND) == KIND_PLANET:
                 change_climate = False
             else:
                 climates = [1] * 10
-        elif k == 1:
+        elif k in (1, 4):
             sizes[3] = sizes[4] = 1
             minerals[3] = minerals[4] = 1
             climates[8] = climates[9] = 1
@@ -1342,6 +1380,25 @@ class Generator:
             self.sset(a, S_WORMHOLE, chosen)
         else:
             self.sset(a, S_WORMHOLE, 0)
+
+    def maroon_heroes(self) -> None:
+        """A leader for every star with the stranded-leader special: up to 100 picks among the first 38 leaders,
+        a leader whose state byte is -1 (free) takes the star; without one the special is removed."""
+        self.tag = 'heroes'
+        for s in range(self.star_total):
+            if self.sget(s, S_SPECIAL) != SPECIAL_HERO:
+                continue
+            taken = -1
+            for _ in range(100):
+                h = self.rnd(38) - 1
+                if self.leader_state[h] == -1:
+                    taken = h
+                    break
+            if taken == -1:
+                self.sset(s, S_SPECIAL, 0)
+            else:
+                self.leader_state[taken] = 5
+                self.marooned[taken] = s
 
     def nebula_flags(self) -> None:
         for s in range(self.star_total - 1, -1, -1):
