@@ -204,6 +204,33 @@ TEST_CASE("import: the English 1.31 texts from a patch archive or its folder", "
     }
 }
 
+TEST_CASE("import: a patch with nothing still needed is a note, not a failure (#83)", "[content][patch]") {
+    const fs::path root = scratch("nothing");
+    c::EditionTable table = patch_table();
+    for (const char* n : {"HESTRNGS.LBX", "HELP.LBX"}) {  // the box CD carries the official variant of these two
+        table.files.push_back({n, dummy(n, 1).size(), openmoo2::sha256_hex(dummy(n, 1)), 0x1});
+    }
+    make_cd(root / "cd");
+    // A main source whose two string/help files are already the official ones (like a German 1.30 box CD).
+    write_file(root / "cd" / "HESTRNGS.LBX", dummy("HESTRNGS.LBX", 1));
+    write_file(root / "cd" / "HELP.LBX", dummy("HELP.LBX", 1));
+    t::write_bytes(root / "patch.zip", t::build_zip(english_patch_items()));
+    c::ImportOptions opt;
+    opt.source = root / "cd";
+    opt.data_dir = root / "data";
+    opt.scratch_dir = root / "scratch";
+    opt.text_sources = {root / "patch.zip"};
+    const c::ImportResult r = c::import_data(opt, table);
+    CHECK(r.text_files_replaced.empty());
+    CHECK(r.english_texts == "1.30");  // the four other files still are 1.30
+    bool noted = false;
+    for (const std::string& n : r.notes) {
+        CHECK(n.find("could not use") == std::string::npos);
+        noted = noted || n.find("none of the text files still missing") != std::string::npos;
+    }
+    CHECK(noted);
+}
+
 TEST_CASE("import: the German 1.31 texts from the German patch", "[content][patch]") {
     const fs::path root = scratch("de");
     const c::EditionTable table = patch_table();
