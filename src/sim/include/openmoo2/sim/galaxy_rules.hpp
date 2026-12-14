@@ -1,0 +1,61 @@
+#pragma once
+// Typed rule values of the galaxy generator, built from the rule table file data/rules/<set>/galaxy.rules
+// (docs/design/rule-tables.md). Plain data, no I/O: the content layer reads the files, this layer only validates and
+// holds the numbers, so the simulation never sees a string lookup.
+#include <array>
+#include <cstdint>
+#include <string>
+
+#include "openmoo2/core/expected.hpp"
+#include "openmoo2/core/rule_file.hpp"
+
+namespace openmoo2::sim {
+
+template <std::size_t R, std::size_t C>
+using RuleMatrix = std::array<std::array<std::int32_t, C>, R>;
+
+inline constexpr std::size_t kGalaxySizes = 4;
+inline constexpr std::size_t kGalaxyAges = 3;
+inline constexpr std::size_t kStarClassCount = 7;  // blue .. brown, black hole
+inline constexpr std::size_t kOrbitCount = 5;
+inline constexpr std::size_t kClimateCount = 10;
+inline constexpr std::size_t kZoneCount = 4;
+inline constexpr std::size_t kSpecialKinds = 12;
+inline constexpr std::size_t kDifficulties = 5;
+
+struct GalaxyRules {
+    // per galaxy size: star count, grid columns, grid rows, extent x, extent y, map scale
+    RuleMatrix<kGalaxySizes, 6> size{};
+    RuleMatrix<kGalaxySizes, 2> nebula_count{};  // draw range, offset
+    RuleMatrix<kGalaxySizes, 3> placement{};     // label distance, bottom margin, label font
+    RuleMatrix<kStarClassCount, kGalaxyAges> star_class_weights{};
+    RuleMatrix<kOrbitCount, kGalaxyAges> orbit_weights{};
+    RuleMatrix<10, 6> body_count{};
+    RuleMatrix<10, kOrbitCount> body_kind{};
+    RuleMatrix<10, 6> minerals{};
+    RuleMatrix<5, 5> gravity{};
+    RuleMatrix<6, kOrbitCount> zone{};
+    std::array<std::int32_t, 5> size_limits{};
+    std::array<std::int32_t, 5> farms{};
+    std::array<std::int32_t, kClimateCount> food{};
+    RuleMatrix<kClimateCount, kZoneCount> climate_weights{};
+    RuleMatrix<kClimateCount, kZoneCount> climate_weights_organic{};
+    RuleMatrix<kClimateCount, kZoneCount> climate_weights_home{};
+    std::int32_t special_none_limit = 0;
+    std::array<std::int32_t, kSpecialKinds> special_weights{};
+    std::array<std::int32_t, kDifficulties> monster_chance{};
+    std::int32_t monster_max = 0;
+    std::int32_t black_hole_square = 0;
+    std::int32_t star_box = 0;
+    std::int32_t lane_block_radius = 0;
+    std::int32_t lane_join_parsecs = 0;
+    std::int32_t home_min_distance_sq = 0;
+    std::int32_t home_near_planet_parsecs = 0;
+    std::int32_t home_food_parsecs = 0;
+    std::int32_t planet_limit = 0;
+
+    // Reads and validates every galaxy.* entry; the error names the entry, file and line.
+    [[nodiscard]] static Expected<GalaxyRules, std::string> from_rule_file(const RuleFile& file);
+};
+
+}  // namespace openmoo2::sim

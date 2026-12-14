@@ -1,0 +1,174 @@
+# Galaxy generator rule values, Classic = official 1.31 (docs/re/galaxy-generator.md; format: docs/tools/rule-tables.md).
+# Numbers only. Own names. Row and column meanings are given at every table.
+# Version differences: none known between 1.30 and 1.31; 1.40b23 changes the home world minimum
+# (docs/re/fixes-140b23.md item 13), a later overlay set, not this file.
+openmoo2-rules 1
+ruleset classic-1.31
+
+# ---- galaxy sizes ------------------------------------------------------------------------------------------------
+# row = galaxy size (small, medium, large, huge); columns: star count, placement grid columns, grid rows,
+# extent x, extent y (galaxy units, 30 per parsec), whole-galaxy map scale (percent-like divisor, 10 = 1:1)
+table galaxy.size 4 6
+  20 5 4  506  400 10
+  36 6 6  759  600 15
+  54 9 6 1012  800 20
+  71 9 8 1518 1200 30
+# row = galaxy size; columns: nebula draw range, nebula count offset (count = rnd(range) + offset)
+table galaxy.nebula_count 4 2
+  2 -1
+  2  0
+  3  0
+  3  1
+# row = galaxy size; columns: minimum vertical label distance (map pixels), extra bottom margin (map pixels),
+# map label font index of the player's font file
+table galaxy.placement 4 3
+  50 8 3
+  50 8 2
+  36 6 2
+  30 4 1
+
+# ---- stars -------------------------------------------------------------------------------------------------------
+# row = star class (blue, white, yellow, orange, red, brown, black hole); columns = galaxy age
+# (mineral rich, average, organic rich): relative weight
+table galaxy.star_class_weights 7 3
+  20 10  5
+  25 15  5
+  10 16 30
+  10 16 21
+  32 37 30
+   1  2  3
+   2  4  6
+# row = orbit 1..5; columns = galaxy age: relative weight of the orbit
+table galaxy.orbit_weights 5 3
+  25 20 10
+  18 20 22
+  17 20 30
+  15 20 33
+  25 20  5
+# row = rnd(10) - 1; columns = star class blue..brown: number of body attempts
+table galaxy.body_count 10 6
+  0 0 1 2 0 0
+  1 1 2 2 1 0
+  1 1 2 2 1 0
+  2 1 2 3 1 0
+  3 2 3 3 2 0
+  3 2 3 4 2 0
+  4 3 4 4 2 0
+  4 3 4 5 3 1
+  5 4 5 5 3 1
+  5 4 5 5 4 1
+# row = rnd(10) - 1; columns = orbit 1..5: 1 asteroids, 2 gas giant, 3 planet, 4 asteroids or a companion star
+table galaxy.body_kind 10 5
+  1 1 1 1 1
+  4 1 1 1 2
+  3 2 1 2 2
+  3 3 2 2 2
+  3 3 2 2 2
+  3 3 3 3 2
+  3 3 3 3 3
+  3 3 3 3 3
+  3 3 3 3 3
+  3 3 3 3 3
+# row = rnd(10) - 1; columns = star class blue..brown (black hole uses none): mineral class 0 ultra poor .. 4 ultra rich
+table galaxy.minerals 10 6
+  2 1 1 0 0 1
+  2 1 1 1 0 2
+  2 2 1 1 1 2
+  2 2 2 1 1 2
+  3 2 2 1 1 2
+  3 2 2 2 1 2
+  3 3 2 2 2 3
+  3 3 3 2 2 3
+  4 3 3 2 2 3
+  4 4 4 3 2 4
+# row = mineral class; columns = planet size tiny..huge: gravity 0 low, 1 normal, 2 high
+table galaxy.gravity 5 5
+  0 0 0 1 1
+  0 0 1 1 1
+  0 1 1 1 2
+  1 1 1 2 2
+  1 1 2 2 2
+# row = star class blue..brown; columns = orbit 1..5: temperature zone 0..3
+table galaxy.zone 6 5
+  0 0 0 0 1
+  0 0 1 2 3
+  0 1 2 2 3
+  1 2 2 2 3
+  1 2 3 3 3
+  0 0 1 2 3
+# planet size: the size is the first column k with rnd(10) <= limit[k]
+table galaxy.size_limits 1 5
+  1 3 7 9 10
+# by planet size tiny..huge: farm slots
+table galaxy.farms 1 5
+  2 4 5 7 10
+# by climate toxic, radiated, barren, desert, tundra, ocean, swamp, arid, terran, gaia: food per farmer
+table galaxy.food 1 10
+  0 0 0 1 1 2 2 1 2 3
+# row = climate (same order); columns = zone 0..3: weight. Mineral rich and average galaxies
+table galaxy.climate_weights 10 4
+  15 15 10 20
+  55 50 15  0
+  25 25 10 70
+   5 10 10  0
+   0  5 10  8
+   0  0 10  2
+   0  0 11  0
+   0  0 11  0
+   0  0 11  0
+   0  0  2  0
+# same, organic rich galaxies
+table galaxy.climate_weights_organic 10 4
+  15  5  5 20
+  40 30  8  0
+  20 20  8 50
+  25 25 13  0
+   0 20 13 30
+   0  0 13  0
+   0  0 13  0
+   0  0 13  0
+   0  0 10  0
+   0  0  4  0
+# same, the copy the home world step reads (equal to galaxy.climate_weights in 1.31)
+table galaxy.climate_weights_home 10 4
+  15 15 10 20
+  55 50 15  0
+  25 25 10 70
+   5 10 10  0
+   0  5 10  8
+   0  0 10  2
+   0  0 11  0
+   0  0 11  0
+   0  0 11  0
+   0  0  2  0
+
+# ---- specials ----------------------------------------------------------------------------------------------------
+# special roll: rnd(100) above this value picks a special
+value galaxy.special_none_limit 64
+# weights by special kind 0..11: 1 wormhole, 2/3 star specials, 4 gold, 5 gems, 6 natives, 7 splinter colony,
+# 8 stranded leader, 9 monster (never picked), 10 artifacts, 11 Orion (never picked)
+table galaxy.special_weights 1 12
+  64 5 3 2 3 2 9 4 3 0 5 0
+# by difficulty (tutor .. impossible): a roll of rnd(100) - 1 below this counts one more space monster
+table galaxy.monster_chance 1 5
+  5 5 5 8 12
+# most space monsters of a galaxy
+value galaxy.monster_max 20
+
+# ---- geometry ----------------------------------------------------------------------------------------------------
+# side of the square around a black hole tested against nebulae (galaxy units)
+value galaxy.black_hole_square 24
+# star sprite box used for the border margins (map pixels)
+value galaxy.star_box 37
+# a lane passing a black hole closer than this (galaxy units) is blocked
+value galaxy.lane_block_radius 45
+# stars at most this many parsecs apart are joined for the connectivity test
+value galaxy.lane_join_parsecs 8
+# home worlds: smallest squared distance between homes (galaxy units)
+value galaxy.home_min_distance_sq 15000
+# a star with a planet must lie within this many parsecs of every home
+value galaxy.home_near_planet_parsecs 4
+# a food planet must lie within this many parsecs of every home
+value galaxy.home_food_parsecs 6
+# more bodies (not counting gas giants) than this are thinned out
+value galaxy.planet_limit 250
