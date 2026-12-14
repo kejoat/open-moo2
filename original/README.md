@@ -203,6 +203,13 @@ an area map of the 273 in-place edits: [`docs/re/patch-150.md`](../docs/re/patch
   sprite size from the scale, capped by the zoom cap. Partly clipped pictures follow special blitter rules (0
   transparent, a run starting on the right limit is dropped; `lbx-images.md` "Drawing and clipping"). Star twinkling
   uses a random source of its own, not the game's generator (static).
+- **Star names on the galaxy map** (#74, [`galaxy-map.md`](../docs/re/galaxy-map.md) "Star names"; *verified
+  2026-12-15* on 11 headless captures of edited saves): a name shows in the empire's colour when the star holds a colony
+  of an empire the viewer has met (owner byte +0x14 and contact +0x584 + n), else in the plain colour when the viewer
+  explored it (star +0x33 bit n), else not at all. Font by map scale 10/15/20/30 -> 3/2/2/1, spacing 1, outline style
+  4; the outline of colour-slot-0 pixels uses palette index 1, the others 2; empire colour -> palette index pairs are in
+  the doc. In the whole-galaxy view names stick to the window edges, zoomed in they are cut per pixel. Open: the
+  highlighted name under the pointer, an upper-case rule, wormhole lines.
 - **Determinism** (*verified 2026-12-13*): the same save + the same RNG state gives byte-identical saves after 1 and
   after 6 turns in two fresh DOSBox processes: a turn is a pure function of (save, RNG state). UI click positions for
   load/save/turn are in `tools/turncmp/turncmp.py`.
