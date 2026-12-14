@@ -86,6 +86,20 @@ extracts to 352 `.LBX` files (English only: no `H?STRNGS.LBX`, no `INSTALL.LBX`)
 `installed-1.2-en`. Against the 1.31 CD data 284 of them differ and 21 files of an English 1.31 game are missing
 (1.30 CD: 54 differ, none missing; 1.1 CD content: 32 differ, 8 missing). See `docs/tools/import.md`.
 
+**Official 1.31 patch archives as an import source (#63, *verified* 2026-12-13 by hashes):** the English archive holds
+27 LBX plus the English 1.31 EXE, the German one 17 LBX plus the German 1.31 EXE; every LBX hash was already in the
+edition table, compression is deflate only (own inflate, no zlib). The importer takes an archive only next to a full
+source (alone: error `patch-only-source`) and takes the 1.31 English or German texts from it. Classic with only the
+1.30 English texts shows a one-time warning that points to the patch. MDS/MDF disc images are read too.
+
+**1.50 patch internals (#66, *verified* live 2026-12-14 unless marked):** the patch loader reads its extension from a
+fixed EXE offset and computes the code/data bases itself; it never reads the bytes it patches (all 1,277 hook sites
+checked live). The configuration file rewrites the rule tables at program start, not at new game (food per farmer is
+doubled: 1.50 counts food in half units; 62 instruction operands and 5 bytes of AI race tables change); a changed user
+configuration showed up in memory value for value, so the file values are only defaults. Each LBX name maps to a file
+path (no folder search). A 1.50 save is the 1.31 layout (208,000 bytes) plus an appended block. Details and the open
+points: [`docs/re/patch-150.md`](../docs/re/patch-150.md) section 8.
+
 ## File formats
 
 - **LBX** (spec: [`docs/re/formats/lbx.md`](../docs/re/formats/lbx.md), tool `tools/lbx.py`). *Verified 2026-12-13
@@ -112,6 +126,10 @@ extracts to 352 `.LBX` files (English only: no `H?STRNGS.LBX`, no `INSTALL.LBX`)
   Sound: `SOUND.LBX` entry 0 is a name list, entries 1-68 are WAV; all 96 WAV entries are 8-bit PCM (21.4 minutes).
   **Music is streamed WAV** from `STREAM.LBX` / `STREAMHD.LBX` (main menu played STREAM 2); the `.MDI`/`.DIG` files
   are sound-card drivers, there is no MIDI. Big rule tables are in the EXE; the LBX rule data is small.
+  **Letters beyond ASCII** (#72, *observed* 2026-12-15 in the German 1.31 install): strings have no code page; the
+  language's own font file (`FONTSG.LBX` for German) holds the umlauts and sharp s at the ASCII symbol codes
+  `[ ] { } # $ |`, so texts must be drawn with the font of their language (`lbx-text.md`, "Letters beyond ASCII"; that
+  the game prints German strings with `FONTSG.LBX` is *hypothesis*). The viewer uses font 1 of that file.
 - **Record details** (#56, `lbx-text.md`): the leader file is the template of the 67 leader records copied into the
   game state (kind, start experience, two skill masks, three tech gifts, portrait, hire value, assignment, status,
   owner); the EXE holds a 54-entry skill table (27 skills x 2 levels). Help records chain up to 9 pages and name a
