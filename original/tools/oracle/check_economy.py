@@ -29,6 +29,7 @@ from oracle.save_state import SaveState  # noqa: E402
 COLONY_STEP = 0xE1D59     # per-colony step before imports
 COLONY_PASS = 0xE2B31     # the whole colony pass (all colonies, imports, growth, player sums)
 FOOD_SHIPPING, GROWTH, SPECIALTY = 0xDF8F0, 0xE1839, 0xE1E1F
+OFFICER_UPKEEP = 0x94A9D  # leader upkeep of (player, leader): input of the model, not modelled
 BASE_CACHES = (0x17B568, 0x17B56D, 0x17B572)   # colony keys of the per-race base value caches
 log = logging.getLogger("check_economy")
 
@@ -63,6 +64,17 @@ def mutate(save: bytes, rng: random.Random) -> bytes:
         b[po + E.P_GROWTH_PICK] = rng.choice((-50, 0, 0, 50, 100)) & 0xFF
         put(b, po + 0x36, "H", rng.choice((0, 3, 10, 40, 200)))
         put(b, po + 0x40, "h", rng.choice((0, 0, 1, 3)))
+        for o in (0x172, 0x1C7, 0x1CB):
+            b[po + o] = rng.choice((0, 3))
+        for r in range(nplayers):
+            b[po + 0x62F + r] = rng.random() < 0.3
+            b[po + 0x637 + r] = rng.random() < 0.3
+            put(b, po + 0x5A4 + 2 * r, "h", rng.randrange(-20, 40))
+            put(b, po + 0x5C6 + 2 * r, "h", rng.randrange(-20, 40))
+            put(b, po + 0x63F + 2 * r, "h", rng.choice((0, 0, 0, 1, 2, 4)))
+            b[po + 0xE57 + r] = rng.randrange(256) if rng.random() < 0.3 else 0
+        put(b, po + 0xAE, "h", rng.randrange(-50, 300))
+        put(b, po + 0xE78, "I", rng.choice((0, 0, 5, 40)))
         cap = rng.choice(live + [-1])
         put(b, po + E.P_CAPITAL_PLANET, "h", -1 if cap == -1 else g.planet_of(cap))
     for c in live:
@@ -101,17 +113,30 @@ def mutate(save: bytes, rng: random.Random) -> bytes:
             put(b, lo + 0x24, "H", rng.choice((0, 59, 60, 149, 150, 299, 300, 499, 500, 999, 1000, 5000)))
             b[lo + 0x37] = rng.random() < 0.2
             b[lo + 0x3A] = rng.randrange(nplayers)
+            b[lo + 0x39] = rng.randrange(4)
+            b[lo + 0x27] = rng.randrange(256)
+            b[lo + 0x23] = rng.random() < 0.5
+            put(b, lo + 0x35, "h", g.star_of(rng.choice(live)))
         else:
             b[st + 0x42 + owner] = 0xFF
     ev = E.EVENT_OFF + E.EVENT_BLACKOUT * E.EVENT_SIZE
     if rng.random() < 0.2:
         b[ev + 1] = rng.randrange(8)
         put(b, ev + 3, "H", g.star_of(rng.choice(live)))
-    for rec in (E.EVENT_PLAGUE, E.EVENT_BOOM):
+    for k in range(min(g.num_ships, 500)):
+        so = E.SHIP_OFF + k * E.SHIP_SIZE
+        if rng.random() < 0.1:
+            b[so + 0x63] = rng.randrange(nplayers)
+            b[so + 0x64] = rng.choice((0, 1, 2, 3, 4, 5, 6))
+            b[so + 0x10] = rng.randrange(9)
+            b[so + 0x11] = rng.random() < 0.2
+            b[so + 0x1A] = rng.randrange(256)
+            b[so + 0x80] = rng.random() < 0.2
+    for rec in (E.EVENT_PLAGUE, E.EVENT_BOOM, 24):
         ev = E.EVENT_OFF + rec * E.EVENT_SIZE
         if rng.random() < 0.3:
             b[ev + 1] = rng.randrange(8)
-            put(b, ev + 3, "H", rng.choice(live))
+            put(b, ev + 3, "H", rng.choice(live) if rec != 24 else g.star_of(rng.choice(live)))
     return bytes(b)
 
 
@@ -144,6 +169,11 @@ def run_case(o: Oracle, st: SaveState, save: bytes, stage: str) -> list[str]:
             E.population_growth(g, c)
             E.specialty(g, c)
     elif stage == "all":
+        # officer upkeep is outside the model (leader rules): take the original's value per employed leader
+        for p in range(g.num_players):
+            for lid in range(E.LEADER_SLOTS):
+                if g.leaders.i8(lid, 0x3A) == p and g.leaders.u8(lid, 0x39) < 3:
+                    g.officer_upkeep[(p, lid)] = E.s16(o.call(OFFICER_UPKEEP, eax=p, edx=lid).eax)
         o.call(COLONY_PASS, max_insn=50_000_000)
         E.all_colony_calculations(g)
     errs = diff_table("colony", E.COLONY_SIZE, st.read_table("colony"), bytes(g.colonies.data))
