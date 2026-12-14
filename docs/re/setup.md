@@ -86,6 +86,16 @@ config, boot to the main menu and into New Game, two runs per language with byte
   English table: count 378 in 1.30, 385 in 1.31), a few texts may be shifted or missing in places not looked at yet.
   The interim install above is therefore **not** the original English install; the exact one is the next section.
 
+### Official 1.31 patch (EN/DE) as an import source (issue #63, *verified* 2026-12-13)
+
+The official 1.31 patch archives (English and German, zip, deflate only) hold: English 27 `*.LBX` + `ORION2.EXE`
+(2612010 bytes, SHA-256 `4e11be14...c260419f`, the known English 1.31 EXE) + `ORION95.EXE` + a readme; German 17
+`*.LBX` + `ORION2.EXE` (2612010 bytes, SHA-256 `e38efc27...a829`, the known German 1.31 build) + `ORION95.EXE`. Every LBX hash is
+already in the edition table: the English `HESTRNGS`/`HELP` are the installed-1.31 ones, the German `HGSTRNGS`/`GER_HELP`
+are the digital German 1.31 ones, the rest equals the box CD. `openmoo2-tool import run --source <CD> --source
+<patch.zip>` replaces `HESTRNGS`/`HELP` from the English patch (the other four English text files, `IFONTS`, `WARNING`,
+`INSTALL`, `FILEDATA`, are not in it; *verified* with a French box CD) and both German text files from the German patch. Without them Classic mode shows a one-time warning (1.30 English texts). Details: `docs/tools/import.md`.
+
 ### Exact English 1.31 install (issue #21, *verified* 2026-12-13)
 
 `install_moo2.py --language en --english-data <GOG or Steam install folder>`: the CD's `ORION2.EXE` with **only the two
