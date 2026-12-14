@@ -40,10 +40,63 @@ void draw_starfield(Surface& surface, const render::Sprite& layer, render::Point
     }
 }
 
+// Star names (docs/re/galaxy-map.md "Star names"): palette indices of colour slots 0 and 1 (the other slots repeat
+// slot 1) per empire colour number, read from DOSBox captures; the plain colour of explored stars; the outline colour.
+constexpr std::uint8_t kPlainText[2] = {1, 12};
+constexpr std::uint8_t kEmpireText[8][2] = {{74, 79}, {99, 104},  {111, 116}, {12, 22},
+                                            {63, 67}, {149, 154}, {46, 51},   {86, 91}};
+constexpr std::uint8_t kNameOutline = 2;
+constexpr std::uint8_t kNameOutlineSlot0 = 1;  // outline of the text's colour-slot-0 pixels
+constexpr unsigned kNameOutlineStyle = 4;
+constexpr std::int32_t kNameSpacing = 1;
+constexpr std::int32_t kStarSpriteWidths[6] = {33, 29, 25, 23, 21, 17};
+
+std::size_t name_font(std::uint16_t scale) noexcept {
+    return scale == 10 ? 3 : (scale == 30 ? 1 : 2);
+}
+
+// Names go under the star: centred on x + 1, top at y + half the star sprite's width - the star size. In the whole
+// galaxy view a name that would leave the window sticks to its left or right border.
+void draw_star_names(Surface& surface, const GalaxyMapArt& art, const sim::GalaxyView& view,
+                     const MapViewport& viewport) {
+    if (!art.fonts) {
+        return;
+    }
+    const std::size_t step = viewport.sprite_step();
+    render::TextStyle style;
+    style.font = name_font(viewport.scale);
+    style.outline_style = kNameOutlineStyle;
+    style.outline_colour = kNameOutline;
+    style.outline_slot0 = kNameOutlineSlot0;
+    style.hspace = kNameSpacing;
+    const bool whole = viewport.scale == viewport.whole_scale;
+    for (const sim::StarSight& s : view.stars) {
+        if (s.spectral == sim::StarClass::black_hole || s.name_tone == sim::NameTone::hidden) {
+            continue;
+        }
+        const std::uint8_t* colours = kPlainText;
+        if (s.name_tone == sim::NameTone::owner) {
+            colours = kEmpireText[s.owner_colour & 7U];
+        }
+        style.colours.fill(colours[1]);
+        style.colours[0] = colours[0];
+        const render::Point c = viewport.to_screen(s.x, s.y);
+        const std::int32_t width = render::text_width(*art.fonts, style, s.name);
+        std::int32_t left = c.x + 1 - width / 2;
+        if (whole && left < kMapArea.x1) {
+            left = kMapArea.x1;
+        } else if (whole && left + width > kMapArea.x2) {
+            left = kMapArea.x2 + 1 - width;
+        }
+        const std::int32_t top = c.y + kStarSpriteWidths[std::min<std::size_t>(step + s.size, 5)] / 2 - s.size;
+        render::draw_text(surface.pixels(), *art.fonts, style, {left, top}, s.name, &*surface.clip());
+    }
+}
+
 }  // namespace
 
 MapViewport MapViewport::whole_galaxy(std::uint16_t max_scale, std::int16_t zoom_cap) noexcept {
-    return {.scale = max_scale, .x = 0, .y = 0, .zoom_cap = zoom_cap};
+    return {.scale = max_scale, .x = 0, .y = 0, .zoom_cap = zoom_cap, .whole_scale = max_scale};
 }
 
 std::size_t MapViewport::sprite_step() const noexcept {
@@ -109,6 +162,11 @@ Expected<std::shared_ptr<const GalaxyMapArt>, std::string> load_galaxy_map_art(A
     for (std::size_t step = 0; step < kSpriteSteps; ++step) {
         art->black_holes[step] = load(kBuffer0, kFirstBlackHoleEntry + step);
     }
+    auto fonts = assets.fonts();
+    if (!fonts) {
+        return Unexpected<std::string>{std::format("galaxy map: {}", fonts.error())};
+    }
+    art->fonts = *fonts;
     if (!error.empty()) {
         return Unexpected<std::string>{error};
     }
@@ -144,6 +202,7 @@ void draw_galaxy_map(Surface& surface, const GalaxyMapArt& art, const sim::Galax
             surface.draw(*art.nebulae[n.kind][step], viewport.to_screen(n.x, n.y));
         }
     }
+    draw_star_names(surface, art, view, viewport);
     // Black holes before the stars, centred on their position, frame 0 (the animation is not reproduced yet).
     for (const sim::StarSight& s : view.stars) {
         if (s.spectral == sim::StarClass::black_hole && art.black_holes[step]) {

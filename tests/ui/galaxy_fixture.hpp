@@ -22,6 +22,23 @@ inline void write_galaxy_file(const std::filesystem::path& path, const formats::
               static_cast<std::streamsize>(bytes.size()));
 }
 
+// The test font of the formats tests (glyphs A and B in font 0) copied to fonts 1..3, the ones the star names use.
+// Glyph A: slot 0 at (0,0), slot 1 at (2,0), slot 0 at (2,1); width 3. Glyph B: slot 2 at (0,0), slot 0 at (3,1);
+// width 2.
+inline formats::Bytes make_galaxy_font_entry() {
+    formats::Bytes e = make_font_entry();
+    const std::size_t base = 64;
+    for (std::size_t f = 1; f <= 3; ++f) {
+        for (const std::size_t table : {std::size_t{1324}, std::size_t{1340}, std::size_t{1356}}) {
+            e[base + table + 2 * f] = e[base + table];
+        }
+        e[base + 1372 + 256 * f + 'A'] = 3;
+        e[base + 1372 + 256 * f + 'B'] = 2;
+        e[base + 2908 + 1024 * f + 4 * 'B'] = 7;
+    }
+    return e;
+}
+
 inline formats::Bytes square_picture(std::uint16_t side, std::uint8_t colour) {
     RleFrame f(0);
     for (std::uint16_t r = 0; r < side; ++r) {
@@ -40,7 +57,7 @@ inline formats::Bytes single_pixel_screen(std::uint16_t x, std::uint16_t y, std:
 inline std::filesystem::path make_galaxy_data(const std::string& name) {
     const std::filesystem::path dir = unique_root(name);
     std::filesystem::create_directories(dir);
-    write_galaxy_file(dir / "FONTS.LBX", make_lbx({make_font_entry(), make_palette_entry()}));
+    write_galaxy_file(dir / "FONTS.LBX", make_lbx({make_galaxy_font_entry(), make_palette_entry()}));
 
     std::vector<Bytes> buffer0(188, square_picture(1, 3));
     buffer0[0] = make_picture(640, 20, {[] {

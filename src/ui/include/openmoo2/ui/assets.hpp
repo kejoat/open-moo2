@@ -13,6 +13,7 @@
 #include "openmoo2/formats/palette_entry.hpp"
 #include "openmoo2/formats/picture.hpp"
 #include "openmoo2/render/sprite.hpp"
+#include "openmoo2/render/text.hpp"
 
 namespace openmoo2::ui {
 
@@ -32,12 +33,16 @@ public:
     // Palette n of the font archive (entry n + 1; docs/re/formats/lbx-palettes.md), with its 20 mouse cursors.
     [[nodiscard]] Expected<std::shared_ptr<const formats::PaletteEntry>, std::string> font_palette(std::size_t n);
 
+    // The six fonts of the font archive (entry 0), glyphs decoded once.
+    [[nodiscard]] Expected<std::shared_ptr<const render::FontSet>, std::string> fonts();
+
 private:
     using Key = std::tuple<std::string, std::size_t, std::size_t>;
     content::DataFiles* files_;
     std::map<std::tuple<std::string, std::size_t>, std::shared_ptr<const formats::Picture>> pictures_;
     std::map<Key, std::shared_ptr<const render::Sprite>> sprites_;
     std::map<std::size_t, std::shared_ptr<const formats::PaletteEntry>> palettes_;
+    std::shared_ptr<const render::FontSet> fonts_;
 };
 
 }  // namespace openmoo2::ui

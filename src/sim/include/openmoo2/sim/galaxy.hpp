@@ -18,12 +18,17 @@ enum class StarClass : std::uint8_t { blue = 0, white = 1, yellow = 2, orange = 
 inline constexpr std::uint8_t kStarClasses = 7;
 inline constexpr std::uint8_t kStarSizes = 3;  // star +0x13: 0 large, 1 medium, 2 small
 
+inline constexpr std::uint8_t kNoOwner = 0xFF;
+
 struct Star {
     std::string name{};
     std::uint16_t x = 0;  // galaxy coordinates (30 units per parsec)
     std::uint16_t y = 0;
     std::uint8_t size = 0;
     StarClass spectral = StarClass::blue;
+    std::uint8_t owner = kNoOwner;   // star +0x14: empire index 0..7 that owns the system, 0xFF none
+    std::uint8_t explored_by = 0;    // star +0x33: bit n set = empire n has explored the star
+    std::uint8_t colony_owners = 0;  // bit n set = empire n has a colony at the star (from the colony table)
 };
 
 // A nebula: picture kind 0..11, placed with its top-left corner at (x, y) in galaxy coordinates.
@@ -41,9 +46,18 @@ struct Galaxy {
 };
 
 using PlayerId = std::uint16_t;
+inline constexpr std::size_t kMaxPlayers = 8;
+
+// What the galaxy map needs of an empire: its colour number (0..7, the text colours of its star names) and the
+// empires it has met (player +0x584 + n; an empire always knows itself).
+struct Empire {
+    std::uint8_t colour = 0;
+    std::uint8_t known = 0;  // bit n set = knows empire n
+};
 
 struct GameState {
     Galaxy galaxy{};
+    std::vector<Empire> empires{};   // by empire index
     std::uint16_t stardate_x10 = 0;  // 35000 = stardate 3500.0
     PlayerId current_player = 0;     // the player whose turn it is (the human in single-player games)
 };

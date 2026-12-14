@@ -5,5 +5,6 @@ openmoo2_add_module(render
         src/framebuffer.cpp
         src/scaling.cpp
         src/sprite.cpp
+        src/text.cpp
         src/test_pattern.cpp
     DEPS openmoo2::core openmoo2::formats)

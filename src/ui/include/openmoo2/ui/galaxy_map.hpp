@@ -1,7 +1,7 @@
 #pragma once
 // The galaxy map, read-only (issue #61, milestone M3), Classic presentation: the original's static layers drawn in the
 // original's order and with its clipping (docs/re/galaxy-map.md, verified pixel for pixel against DOSBox captures
-// 2026-12-13): starfield, frame, nebulae, black holes, stars. Not drawn yet: star names, fleets, wormhole lines, the
+// 2026-12-13): starfield, frame, nebulae, star names, black holes, stars. Not drawn yet: fleets, wormhole lines, the
 // texts and buttons of the panels, the mouse cursor, star twinkling and the black-hole animation.
 #include <array>
 #include <cstddef>
@@ -32,7 +32,8 @@ struct MapViewport {
     std::uint16_t scale = 10;  // tenths: screen pixels = galaxy units * 10 / scale (10, 15, 20 or 30)
     std::int16_t x = 0;        // galaxy coordinates of the view's top-left corner
     std::int16_t y = 0;
-    std::int16_t zoom_cap = 0;  // galaxy size step 0..3 (from the save); limits the sprite step
+    std::int16_t zoom_cap = 0;      // galaxy size step 0..3 (from the save); limits the sprite step
+    std::uint16_t whole_scale = 0;  // the scale that shows the whole galaxy; star names stay inside the window there
 
     // What the original shows after loading a save: the whole galaxy (verified 2026-12-13).
     [[nodiscard]] static MapViewport whole_galaxy(std::uint16_t max_scale, std::int16_t zoom_cap) noexcept;
@@ -55,6 +56,7 @@ struct GalaxyMapArt {
     // BUFFER0.LBX 148 + 6 * class + size + step (classes 0..5; size + step = 0..5 picks one of six sizes).
     std::array<std::array<std::shared_ptr<const render::Sprite>, 6>, 6> stars{};
     std::array<std::shared_ptr<const render::Sprite>, kSpriteSteps> black_holes{};  // BUFFER0.LBX 184 + step, frame 0
+    std::shared_ptr<const render::FontSet> fonts{};                                 // FONTS.LBX entry 0 (star names)
 };
 
 // Loads the art for `view`. Errors name the archive, the entry and the problem.

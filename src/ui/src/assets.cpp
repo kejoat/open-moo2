@@ -65,4 +65,25 @@ Expected<std::shared_ptr<const formats::PaletteEntry>, std::string> Assets::font
     return shared;
 }
 
+Expected<std::shared_ptr<const render::FontSet>, std::string> Assets::fonts() {
+    if (fonts_) {
+        return fonts_;
+    }
+    auto bytes = files_->entry(kFontArchive, 0);
+    if (!bytes) {
+        return Unexpected<std::string>{bytes.error()};
+    }
+    const std::string name = std::format("{}:0", kFontArchive);
+    auto file = formats::parse_font_file(*bytes, name);
+    if (!file) {
+        return Unexpected<std::string>{file.error().message};
+    }
+    auto set = render::make_font_set(*file, name);
+    if (!set) {
+        return Unexpected<std::string>{set.error().message};
+    }
+    fonts_ = std::make_shared<const render::FontSet>(std::move(*set));
+    return fonts_;
+}
+
 }  // namespace openmoo2::ui
