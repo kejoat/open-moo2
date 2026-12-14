@@ -1,8 +1,8 @@
-"""Reference model of the Antaran attack rules of Master of Orion II 1.31 (issue #48), own code, stdlib only.
+"""Reference model of the race 13 attack rules of Master of Orion II 1.31 (issue #48), own code, stdlib only.
 
-Integer-only functions that restate what the original's Antaran routines do (read from the code, the resource and
+Integer-only functions that restate what the original's race 13 routines do (read from the code, the resource and
 attack-trigger parts checked in the running game, see docs/re/rule-tables.md 2.1i). Numbers (costs, maxima) come from the
-`antaran_fleet` block of `ruletables.py`; the defaults below equal the 1.31 values. No game data is read here.
+`invader_fleet` block of `ruletables.py`; the defaults below equal the 1.31 values. No game data is read here.
 
 Terms: `turn` = stardate - 35000; `civ` = the New Game "civilization" option (0 pre-warp, 1 average, 2 advanced);
 `difficulty` 0..4 = Tutor..Impossible; sizes 0..4 = small, medium, large, huge, titan (slots 5..8 are unused).

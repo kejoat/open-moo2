@@ -142,8 +142,8 @@ CONSTS = [
           "per random-event type 0..28: 1 = good event (the only kind that occurs at the Tutor setting); live check = file"),
     Const("ai_race_roll", "data", bytes([3, 4, 4, 4, 4, 4, 4, 4, 5, 5, 1, 2, 2, 2, 2, 2, 2, 2, 3, 3, 1, 1, 0, 2, 2, 2, 2, 2, 2, 2]), 0, 140, "<B",
           "14 rows x 10 by race index (13 stock races + custom): the AI player byte +0x27 is the entry picked by a roll of 0..9 minus the difficulty"),
-    Const("antaran_fleet", "data", bytes([2, 5, 12, 30, 75, 0, 0, 0, 0]), 0, 27, "<B",
-          "Antaran fleet tables, 3 x 9 u8 by ship size slot 0..8 (small..titan used): ship cost in resource points, "
+    Const("invader_fleet", "data", bytes([2, 5, 12, 30, 75, 0, 0, 0, 0]), 0, 27, "<B",
+          "race 13 fleet tables, 3 x 9 u8 by ship size slot 0..8 (small..titan used): ship cost in resource points, "
           "maximum offensive ships, maximum defensive ships (issue #48; 1.1 had 6 instead of 4 as the first offensive maximum)"),
     Const("temper_relation", "data", struct.pack("<8h", -50, -20, -20, 0, 20, 30, -70, 0), 0, 8, "<h",
           "AI personality value (player byte +0x27) -> relation bias added in the AI diplomacy attitude sums (issue #48)"),

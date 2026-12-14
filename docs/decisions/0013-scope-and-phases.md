@@ -26,7 +26,7 @@ belongs to milestone 1.0 unless the owner says otherwise. Network play is out of
 first.
 
 - **1.0:** all 1.31 rules (races and custom races, techs, galaxy generation, colonies, ship design, movement,
-  strategic, tactical and ground combat, spies, diplomacy, leaders, events, monsters, council, Antarans, Orion,
+  strategic, tactical and ground combat, spies, diplomacy, leaders, events, monsters, council, race 13, Orion,
   all victory conditions), the classic computer opponents, hotseat, Classic and Modern presentation (levels 1-2,
   ADR 0004), sound and music, original-format saves, import of every ADR 0001 source, all text languages of the data,
   verified bug fixes as options with a "fix all" preset, data mods, Windows and Linux packages, logging and crash

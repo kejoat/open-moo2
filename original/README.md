@@ -152,7 +152,7 @@ an area map of the 273 in-place edits: [`docs/re/patch-150.md`](../docs/re/patch
   *Verified 2026-12-13:* start-up = the company video if its file exists (otherwise the first logo picture), then a
   second logo, then the intro; a key on the first logo skips everything, a key during the intro skips it, and the
   `/skipintro` start option skips all. Endings at turn end: no human alive or another council winner -> defeat clip;
-  one player left -> victory clip; Antaran homeworld defeated -> Antaran victory clip, then the victory clip. No
+  one player left -> victory clip; race 13 homeworld defeated -> race 13 victory clip, then the victory clip. No
   race or leader dependence. The council-vote and five event clips are known statically. The clip being played can
   be read from the open video stream's frame count over the REST API.
 - **Smacker decoding** (#57, spec [`docs/re/formats/smacker.md`](../docs/re/formats/smacker.md), tool
@@ -352,13 +352,13 @@ difficulty, 29 types, monster gates at turns 100-300). Difficulty byte at data 0
 the `setting_table` is a flat production bonus for AI colonies only. All 38 race pick costs match the custom race
 screen.
 
-**Antarans, AI, New Game options** (#48, `rule-tables.md` 2.1i-2.1j, model `tools/antarans.py`): the Antaran attack
+**Race 13, AI, New Game options** (#48, `rule-tables.md` 2.1i-2.1j, model `tools/invaders.py`): the race 13 attack
 rules (start delay by civilization level 200/100/0 turns, counter steps every 25 turns, buying order, attack test
 against the counter with a 4x force ratio, up to 6 ships deployed at the galaxy edge) were *verified live* by poking
 the stardate and the counters; targets and the five fleet designs are static. The AI's per-race value is its
 diplomacy personality (ten tables), the objective byte selects spies / transports / colony ships / research-industry
 split. New Game option bytes at data 0x191CAF..0x191CB5 and 0x191BDE (difficulty, opponents, galaxy size and age,
-tactical combat, civilization level, random events, Antaran attacks). The hull table's remaining columns are named;
+tactical combat, civilization level, random events, race 13 attacks). The hull table's remaining columns are named;
 the comet event needs another event slot running (checked in the disassembly).
 
 **Differences between versions:** only the step **1.1 -> 1.30** changes rule tables: the Creative pick costs 8

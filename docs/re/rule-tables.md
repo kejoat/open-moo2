@@ -218,7 +218,7 @@ rolls use the ranges 512, 29 and 1000 (below). `turn` = stardate - 35000 (the st
   or 6); the monster update routine maps owners 10..14 to types 19..23 (Amoeba, Crystal, Dragon, Eel, Hydra); the colony pickers belong to
   1 climate change, 10 industrial accident, 11 mineral depletion, 12 mineral deposit; type 15 needs the victim's reserve (player +0x32) >= 100;
   type 14 needs 4 or more colonies (player +0x36); types 4 and 5 need a contact with relation level <= 3; types 8, 26, 27 need a ship; 28
-  needs a wormhole target. Slots 29..35 are message-only events (race eliminated 29, Orion discovered 32, Antarans defeated 33, surrender 34,
+  needs a wormhole target. Slots 29..35 are message-only events (race eliminated 29, Orion discovered 32, race 13 defeated 33, surrender 34,
   rebel assimilation 35). Live (2026-12-13, 1.31 EN, headless): with the last-event stardate poked to 0 and the stardate to 35300 a turn started
   type 11 (mineral depletion, the news screen named a colony whose mineral class was lowered); events are shown as a news screen that
   needs a click before the turn ends. Repeated forced turns at stardate 35300 to 35316 (slots cleared before each turn): with the type-9
@@ -313,16 +313,16 @@ Repulsive/Charismatic, Creative/Uncreative (taking the second cancels the cost o
 reduced by the cost of the chosen Food level. the score modifier routine (0x58f4a): score percent = 100, or 100 + 10 x picks left
 when picks are left (4 picks are added first when player byte +0x155 = 3).
 
-### 2.1i Antarans and the remaining columns (issue #48)
+### 2.1i Race 13 and the remaining columns (issue #48)
 
-Function-level reading of the Antaran routines (code 0x63d92 .. 0x64883, designs 0x55161 .. 0x562d6, home defence 0x4d141) with the
+Function-level reading of the race 13 routines (code 0x63d92 .. 0x64883, designs 0x55161 .. 0x562d6, home defence 0x4d141) with the
 Watcom debug names; the resource, building and attack-trigger rules were **checked in the running game** (headless, 2026-12-13,
-average civilization, Tutor, turn counter poked to the check points; see `original/tools/antarans.py`, whose tests restate the
+average civilization, Tutor, turn counter poked to the check points; see `original/tools/invaders.py`, whose tests restate the
 observed values). `turn` = stardate - 35000 (stardate 35125 shows as 3512.5).
 
 **Options (New Game dialog, copied by the routine that moves the dialog variables into globals, code 0xcd361):** data 0x191cb0
 difficulty, 0x191cb1 opponents + 2, 0x191cb2 galaxy size, 0x191cb3 galaxy age, 0x191cb4 Tactical Combat **off** flag, **0x191cb5
-civilization level (0 pre-warp, 1 average, 2 advanced)**, 0x191bde random events, **0x191caf Antaran attacks** (also feeds the lucky
+civilization level (0 pre-warp, 1 average, 2 advanced)**, 0x191bde random events, **0x191caf race 13 attacks** (also feeds the lucky
 race event divisor, 2.1f). Live: the sample game read diff 0, civ 1, 0x191caf 1.
 
 **Per turn** (from the end-of-turn calculation, only when 0x191caf is set and the byte 0x1911b0 is 0; the writer of 0x1911b0 was not found, hypothesis: a "no more
@@ -330,7 +330,7 @@ attacks" flag): at turn 0 the "titan built" flag (0x19389a) is cleared; then in 
 ships, buy defensive ships, attack test, deployment. State block (data object): 0x191174 s16 **attack counter**, 0x191176 s16 **offensive
 resource pool**, 0x191178 s16 **defensive resource pool**, 0x19117a s16[9] **defensive ships by size**, 0x19118c s16[9] **offensive ships
 built**, 0x19119e s16[9] **offensive ships deployed**, 0x1911b0 u8 flag, 0x1911b1 u32 stardate of the last deployment. Sizes 0..4 =
-hull class 0, hull class 1, hull class 2, hull class 3, hull class 4 hulls (slots 5..8 unused). Table `antaran_fleet` (data 0x9734, 3 x 9 u8): ship cost in
+hull class 0, hull class 1, hull class 2, hull class 3, hull class 4 hulls (slots 5..8 unused). Table `invader_fleet` (data 0x9734, 3 x 9 u8): ship cost in
 resource points **2, 5, 12, 30, 75**; maximum offensive ships **4, 4, 3, 2, 2** (1.1: 6 for the first); maximum defensive ships
 **0, 0, 3, 2, 7**.
 
@@ -352,7 +352,7 @@ resource points **2, 5, 12, 30, 75**; maximum offensive ships **4, 4, 3, 2, 2** 
   rest weigh (value - weakest)^2. The target star is a uniformly picked star where the victim has a colony.
 - **Deployment (live):** largest undeployed size first, up to 6 ships per wave, created for owner 8 at a random point at the galaxy
   edge (seen at the lower edge) with the destination field +0x65 = 500 + target star, status byte +100 = 1 and +0x71 = 2.
-- **Home defence:** the defensive counts (sizes 0..4) become the combat fleet at the Antaran home star, with at least one titan, plus a
+- **Home defence:** the defensive counts (sizes 0..4) become the combat fleet at the race 13 home star, with at least one titan, plus a
   fortress record (hit points and attack x 3).
 
 Fleet designs (the five loaders write a design header; offsets as in 2.1d; drive 5 = best drive, shield index 1, computer 5 = best, armour 6 =
@@ -367,7 +367,7 @@ the 900 percent hull bonus armour; weapon slot = id, count, arc bits, modificati
 | 4 hull class 4 | 4 x 20; 4 x 5 [2]; 24 x 30 (fwd, ammo 10); 13 x 3; 4 x 20 [4]; 11 x 5 [2]; 37 x 1; 37 x 12 | 7, 24, 33, 26, 38 |
 
 Weapon ids: 4 beam (space 15, damage 10-30), 11 beam (space 30, 50-100), 24 bomb (10-60), 13 and 37 specials (space 50 / 150),
-31 fighter-type. The special bits are ship_specials ids (matched by the effect and cost columns, hypothesis; they fit the known Antaran
+31 fighter-type. The special bits are ship_specials ids (matched by the effect and cost columns, hypothesis; they fit the known race 13
 set of tech #128, tech #233, tech #236 and tech #260). The same designs exist a second time in the combat
 loader (code 0x4d10e). Tactical combat hit points of the designs follow the normal design formula with armour 6.
 
@@ -403,7 +403,7 @@ tech id, so either that routine indexes another array of the same stride or the 
 
 ### 2.3 Not located
 
-Spy constants beyond the personality tables, the role of objectives 4 and 5 (2.1j), the writer of the Antaran stop flag at data 0x1911b0 (2.1i), and
+Spy constants beyond the personality tables, the role of objectives 4 and 5 (2.1j), the writer of the race 13 stop flag at data 0x1911b0 (2.1i), and
 the many rule numbers that Watcom compiled into code as
 immediates (for example the research clamp, combat order). Monsters, events, difficulty and the pick screen are covered
 in sections 2.1d to 2.1h. The data object holds more numeric tables than the ones above (the numeric area is 0x4d00 to
@@ -566,7 +566,7 @@ identical in all of these.
   (guard Amoeba and Guardian, section 2.1d); difficulty byte 0 / 2 and the event good-array read live; custom race screen
   compared with `RACESTUF` (all 38 costs match, section 2.1h). Everything else in 2.1d to 2.1g is static (code reading
   with the Watcom debug names, decompiler output cross-checked against disassembly where the argument registers were lost).
-- 2026-12-13 (issue #48, headless instance 9, 1.31 EN, stopped afterwards): Antaran resource increments, ship buying, attack test and deployment
+- 2026-12-13 (issue #48, headless instance 9, 1.31 EN, stopped afterwards): Race 13 resource increments, ship buying, attack test and deployment
   checked by poking the stardate / attack counter / ship counts of a running game (section 2.1i); a forced random event (last-event stardate 0)
   fired types 11, 12, 8, 0 and 2 at turns 300 to 316 (section 2.1f). Everything else in 2.1i and 2.1j (targets, designs, hull columns, AI objective and
   personality uses) is static (code reading with the Watcom debug names, disassembly for the comet gate).
@@ -579,8 +579,8 @@ identical in all of these.
 3. Meaning of the hull +4 and +10..+26 stats; the evasion meaning of the class defence modifier.
 4. The HERODATA flag at +35 (and why 1.31 FR/EN restored it while the official German 1.31 did not).
 5. Done in #48 (sections 2.1f, 2.1i, 2.1j): event type roles and gates, the use of the `ai_race_roll` value (personality), the hull
-   columns, armour +14 / shield +58 / ground unit +8 / +10 (unused), objective roles and the Antaran routines. Still open: objectives 4 and 5,
-   the armour +6 / +9 reading in the ground combat routine, the Antaran stop flag.
+   columns, armour +14 / shield +58 / ground unit +8 / +10 (unused), objective roles and the race 13 routines. Still open: objectives 4 and 5,
+   the armour +6 / +9 reading in the ground combat routine, the race 13 stop flag.
 6. The German 1.31 build is a separate compile with identical data; whether its code carries other rule differences
    is open (1.6 MB of code differs, not analysed).
 7. Whether the game reads `PLAYSPEC` entry 0 / `CUSTMSTR` entry 3 (older copies) anywhere.
