@@ -18,6 +18,9 @@ import sys
 from dataclasses import dataclass, field
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from moo2rng import Moo2Rng  # noqa: E402
+
 # --- save layout (docs/re/formats/save.md; file offsets of a 1.31 save) ---------------------------------------------
 SAVE_SIZE = 208_000
 SETTINGS_OFF = 0x2E            # game settings block (0x229 bytes); the difficulty byte is its +0xD4
@@ -133,11 +136,14 @@ class Game:
     num_players: int
     num_ships: int
     difficulty: int
-    # officer upkeep in BC of (player, leader id): leader rules (hire cost) are outside this model; the oracle
-    # check passes the original's values, the command line assumes 0 and says so
+    # optional overrides of the officer upkeep: (player, leader id) -> BC, or player -> total (a save's own +0xC2);
+    # by default the leader rules below (officer_upkeep) are used
     officer_upkeep: dict = field(default_factory=dict)
-    officer_total: dict = field(default_factory=dict)   # player -> officer upkeep sum (e.g. a save's own +0xC2)
+    officer_total: dict = field(default_factory=dict)
     notes: list = field(default_factory=list)
+    rng: Moo2Rng = field(default_factory=Moo2Rng)       # the game's random generator (turn application, section 4)
+    effects: list = field(default_factory=list)         # side effects of the turn step outside the tables (messages,
+                                                        # buildings added or removed, ships, destroyed colonies)
 
     @classmethod
     def from_save(cls, data: bytes) -> "Game":
@@ -233,6 +239,51 @@ def officer_level(g: Game, lid: int) -> int:
     if lid != 66:
         famous = g.players.u8(g.leaders.i8(lid, 0x3A), P_FAMOUS) != 0
     return min(leader_level(g.leaders.u16(lid, 0x24), famous), 5)
+
+
+# leader skill masks (u32 at leader +0x26) the hire cost reads: two famous-hero skills (cost bonus per level), the
+# "free officer" skills (hire cost doubles for the first, upkeep is 0 for both)
+SKILL_FAMOUS_A, SKILL_FAMOUS_B = 0x40, 0x80
+FAMOUS_BONUS = {SKILL_FAMOUS_A: 600, SKILL_FAMOUS_B: 900}   # per (level + 1), in tenths of a BC (value / 10)
+SKILL_COST_DOUBLE, SKILL_NO_UPKEEP = 0x100, 0x200
+LEADER_FREE = 0x41             # leader id that never costs upkeep
+
+
+def famous_bonus(g: Game, player: int) -> int:
+    """Hire cost reduction from the player's best famous-hero leader (employed, state 0 or 1): the larger of
+    (level + 1) x 60 / x 90 over such leaders (level = officer level 0..5)."""
+    ld, best = g.leaders, 0
+    for lid in range(LEADER_SLOTS):
+        if ld.i8(lid, 0x3A) != player or ld.u8(lid, 0x39) > 1:
+            continue
+        skills = ld.u32(lid, 0x26)
+        for mask, value in FAMOUS_BONUS.items():
+            if skills & mask:
+                best = max(best, s16(tdiv((officer_level(g, lid) + 1) * value, 10)))
+                break
+    return best
+
+
+def officer_cost(g: Game, player: int, lid: int) -> int:
+    """Hire cost of a leader for a player: stored hire value (+0x32) x (level + 1) x 10 (level from experience, at
+    most 5, famous option off), doubled with the cost-double or no-upkeep skill, minus the famous-hero bonus, >= 0."""
+    ld = g.leaders
+    level = min(leader_level(ld.u16(lid, 0x24), False), 5)
+    cost = s16(ld.i16(lid, 0x32) * ((level + 1) * 10))
+    bonus = famous_bonus(g, player)
+    skills = ld.u32(lid, 0x26)
+    if skills & SKILL_COST_DOUBLE or skills & SKILL_NO_UPKEEP:
+        cost = s16(cost * 2)
+    return max(cost - bonus, 0)
+
+
+def officer_upkeep(g: Game, player: int, lid: int) -> int:
+    """BC per turn an employed leader costs the empire: tdiv(cost + 99, 100), at least 1; none for the free leader
+    and for leaders with the cost-double or no-upkeep skill."""
+    skills = g.leaders.u32(lid, 0x26)
+    if lid == LEADER_FREE or skills & SKILL_COST_DOUBLE or skills & SKILL_NO_UPKEEP:
+        return 0
+    return max(tdiv(officer_cost(g, player, lid) + 99, 100), 1)
 
 
 def gravity_factor(g: Game, c: int, race: int, default: int) -> int:
@@ -886,7 +937,8 @@ def player_upkeep(g: Game, player: int) -> None:
         if ld.i8(lid, 0x3A) != player or ld.u8(lid, 0x39) >= 3 or leader_at_blackout(g, lid):
             continue
         if player not in g.officer_total:
-            pl.w16(player, 0xC2, pl.u16(player, 0xC2) + g.officer_upkeep.get((player, lid), 0))
+            cost = g.officer_upkeep.get((player, lid))
+            pl.w16(player, 0xC2, pl.u16(player, 0xC2) + (officer_upkeep(g, player, lid) if cost is None else cost))
         sk = ld.u8(lid, 0x27)
         v = 0
         if sk & 8:
