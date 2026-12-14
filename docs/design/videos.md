@@ -1,6 +1,6 @@
 # Intro and ending videos: how OpenMOO2 plays them (research for #57)
 
-Status 2026-12-13, research and recommendation only; nothing is implemented. The owner decides (section 6).
+Status 2026-12-14: option A (own decoder) is implemented and verified (decoder `formats/smk`, tool `openmoo2-tool video`, format as built: [`../re/formats/smacker.md`](../re/formats/smacker.md), tool: [`../tools/video.md`](../tools/video.md)); playback (section 5, step 4) is still open. The text below is the research of 2026-12-13; note that the Huffman trees do **not** consume their block exactly (check (2) of section 3 A does not apply).
 Scope: ADR 0013 puts the intro and ending videos into 1.0. They are Smacker 2 streams with the extension `.LBX`
 ([`lbx.md`](../re/formats/lbx.md), "Variants"). Facts about the files were read from the header and the frame tables
 only (static analysis, hypotheses about game use below are not verified in the running game). No frames, no audio and
