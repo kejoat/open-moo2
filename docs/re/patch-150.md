@@ -33,11 +33,11 @@ Result: `original/install/1.50-en/` (540 files, 412 from 1.31-en + 128). Verifie
 | `ORION150.EXE` | 3,398,533 B, SHA-256 `0b645983826f82e542b430522d31011deb400636f34b0dd2349f02b610cddcfb`; version text "1.51" shown on the main menu (verified: headless boot to the menu, 2026-12-13) |
 | root files | `ORION2.CFG` (launcher-generated mod list), `CHANGELOG_150.TXT`, `watch-save10.bat` (Windows helper, not used) |
 | `150/` | `ENABLE.CFG` (enabled mods, default `150`), `USER.CFG`, `dosbox.conf`, `scripts/main/*.LUA` (10), `build/*.CFG` (11), `docs/` (manual PDF/XLS, parameter reference `PARAMETERS.CFG`, `config.json` 1.4 MB), `mods/` (maps, 150i "improved", ICE, melee, mirror, randtech, vdc, 120 and others), `lbx/` |
-| `150/lbx/` | 47 LBX files, **none byte-identical to the same-named 1.31 file** (24 in the main folder and language subfolders `en de es fr it`, the rest under mods). Main-folder set: `COLSYSDI COMBAT DESIGN INFO NEWGAME RACESEL SHIPNAME TECHNAME` plus per language `ESTRINGS EVENTMSE` and for `en` also `HELP HESTRNGS MAINTEXT RSTRING0 SKILDESC TECHDESC`. Same size as 1.31 for most (text/field edits), different for `DESIGN` (+360 B), `NEWGAME` (-14,508 B), `RACESEL` (-1,152 B) |
+| `150/lbx/` | 47 LBX files, **none byte-identical to the same-named 1.31 file** (24 in the main folder and language subfolders `en de es fr it`, the rest under mods). Main-folder set: `COLSYSDI COMBAT DESIGN INFO NEWGAME RACESEL SHIPNAME TECHNAME` plus per language `ESTRINGS EVENTMSE` and for `en` also `HELP HESTRNGS MAINTEXT RSTRING0 SKILDESC TECHDESC`. Same size as 1.31 for most (text/field edits); the 1.50 file is larger for `NEWGAME` (+14,508 B: three more pictures) and smaller for `DESIGN` (-360 B) and `RACESEL` (-1,152 B); entry-level comparison in section 8.9 |
 | file types in `150/` | 50 `.CFG`, 47 `.LBX`, 18 `.LUA`, 3 `.TXT`, 2 `.PNG`, 1 each `.CONF .JSON .PDF .XLS` |
 
-The patch therefore loads modified LBX copies from `150/lbx/` instead of replacing the original ones (hypothesis: the
-EXE searches its own folder first; not tested which file wins).
+The patch loads modified LBX copies from `150/lbx/` instead of replacing the original ones: the configuration maps each
+LBX name to a path, there is no folder search (verified live, section 8.9).
 
 ## 4. EXE structure (verified: own LE parser `exediff.py`, `watcomdbg.py`, byte probes)
 
@@ -50,9 +50,9 @@ EXE searches its own folder first; not tested which file wins).
 | Extra tail | none | none | **753,691 B after the debug block** |
 
 So 1.50 is built **on the 1.40b23 binary** (same LE layout and debug block) with a changed code/data image and a new
-appended blob. `watcomdbg.py` fails on it only because the debug block is no longer the last thing in the file
-(it looks at the last bytes); the block itself is intact, a reader needs the end offset 2,644,842 (hypothesis: the tool
-needs a `--end` option to cut at the known size).
+appended blob. The debug block is no longer the last thing in the file; it is intact and ends at file offset 2,644,842:
+`watcomdbg.py ORION150.EXE --end-offset 2644842` reads it (verified 2026-12-15: 8,598 globals, the same counts as
+1.40b23; without the option the tool says to pass it).
 
 **Appended extension (hypothesis from strings and headers):** the tail starts with a small header text ("Version 1.51",
 "MOO2 1.50 patch", "This binary extension file is loaded on startup"), then native code and data of a **separate program
@@ -94,11 +94,16 @@ a 1.50 save reader needs its own variant.
    defaults against the 1.31 rule tables (small to medium).
 4. Save format change (1.50.25) and the `ORION2.CFG`/`ENABLE.CFG` mod mechanism (small).
 
-## 8. First results of issue #66 (work in progress, 2026-12-13)
+## 8. Results of issue #66 (2026-12-13 to 2026-12-15)
 
-Static tool results (own parsers on the files; nothing run in the game yet, so every behaviour statement is *hypothesis*).
+Static results come from own parsers on the files and a disassembly of the 1.50 code object with the extension
+relocated the way the loader does it (local only, never committed). Live results come from headless DOSBox runs of
+`ORION150.EXE` on a copy of the English 1.31 install (`original/install/1.50-en`, headless instances 5 and 6, DOSBox
+Staging 0.83.1, test config, 2026-12-14/15). Configuration experiments used a `150/USER.CFG` on the per-instance
+overlay drive, so the install stayed untouched. Addresses are 1.40b23/1.50 VAs (code object 0x10000, data object
+0x178000); own names with the prefix `v150_` are listed in `labels.csv`.
 
-### 8.1 Format of the appended extension (verified: tool result)
+### 8.1 Format of the appended extension (verified: tool result and loader code)
 
 The tail after the kept debug block (file offset 2,644,842, 753,691 B) is:
 
@@ -111,29 +116,240 @@ The tail after the kept debug block (file offset 2,644,842, 753,691 B) is:
 | 12 + text | 24,686 x 11 B | relocation records `u8 type, u8 site space, u8 target space, u32 site offset, u32 target offset` |
 | 12 + image start | 482,056 B | the extension image (i386 code and data of a GCC 10 build with Lua 5.3.2) |
 
-Type 0 = absolute 32-bit address (the site holds the addend), type 1 = 32-bit PC-relative (the site holds -4). Spaces:
-0 = extension image (offset from its load address), 1 = EXE data object (offset from 0x178000), 2 = EXE code object
-(offset from 0x10000). Record counts by (type, site space, target space):
+Spaces: 0 = extension image, 1 = EXE data object, 2 = EXE code object, each as an offset from the run-time base of
+that space. The loader writes `base[target space] + target offset` into the site (type 0) or that value minus the
+site address (type 1); it never reads the old site bytes. A type-1 site is the displacement of a `call`/`jmp`, so the
+CPU lands 4 bytes after `base + target offset`: the records carry the destination minus 4 (verified live: all 1,277
+game-to-extension sites point to image + offset + 4). Record counts by (type, site space, target space):
 
 | Records | Meaning |
 |---|---|
 | 18,302 (0,0,0) | extension-internal absolute addresses |
 | 1,357 (0,0,1) | extension reads/writes game globals (absolute data addresses) |
-| 2,513 (0,0,2) | absolute code addresses used by the extension (among them byte stores into game code: run-time patching of instruction operands) |
+| 2,513 (0,0,2) | absolute code addresses used by the extension (among them the instruction operands it rewrites from the configuration, section 8.4) |
 | 1,168 (1,0,2) | calls from the extension into game routines |
-| **1,277 (1,2,0)** | **game call sites redirected into the extension**: in the EXE these hold `call` with displacement -4 (a placeholder) until the loader fills them in |
+| **1,277 (1,2,0)** | **game call/jump sites redirected into the extension**; in the file they hold displacement -4 (a placeholder) |
 | 46 (0,2,0) | absolute extension addresses stored in game code |
 | 22 (0,2,1) | game code operands moved to other data-object addresses |
 | 1 (0,1,1) | one data-object pointer to another data-object address |
 
-`main` (0x10018) now starts with a call into the 1.40 cave (0x16971d, hypothesis: the loader). Of the 1,841 code diff
-ranges against 1.40b23, about 950 are 1-4 byte call displacements (most of them the -4 placeholders above), 313 new
-5-byte calls and 129 new jumps; the rest (about 440) are in-place edits still to classify.
+### 8.2 The loader (verified: static reading, confirmed by the patch's own log)
 
-### 8.2 Rule tables in the data object (verified: `ruletables.py diff 1.40b23 1.50`)
+- `main` (0x10018) starts with a call to `v150_loader_entry` (0x169722, in the 1.40 code cave) instead of its jump.
+  The stub pushes five message strings and three constants (with the call-over-string trick) and calls
+  `v150_ext_loader` (0x169580), then jumps to the original continuation of `main`.
+- `v150_ext_loader` opens its own EXE (`argv[0]`, read-only), seeks to the **fixed offset 2,644,842**, reads the
+  12-byte header, allocates the rest on the C heap, reads it, and fails with a fatal message if any step fails
+  (file-open, seek, read and allocation messages; two cdecl-to-register thunks `v150_read_thunk` 0x16954e and
+  `v150_seek_thunk` 0x169566 wrap the run-time library calls).
+- Run-time bases: the code base is its own return address minus 0x1d (the call sits at code offset 0x18); the data
+  base is the dword at code offset 0xbd (an instruction operand that holds a data address) minus 0x99. So the loader
+  needs no help from the extender. The image base is `buffer + image start`.
+- It applies all relocation records, then calls the extension start routine (image + 0x22a26) with (argc, argv, image,
+  image size, data base, code base).
+- The patch writes `ORION2.LOG` (overlay drive): "sections .bin=0043f53f .data=00396000 .text=00234000" = image, data
+  and code bases at run time; the data/code bases equal the DOSBox linear placement measured by `ruletables.py live`.
+- 151 calls of the game's fatal-error exit routine (0x126487) now go to `v150_fatal_exit_hook` (0x16957b), a jump into
+  the extension; that handler checks the return address against four start-up call sites and then ends in its own
+  error routine (hypothesis: logs the message to `ORION2.LOG` before exiting).
 
-Unlike 1.40b23, the 1.50 file changes rule-table values: tech tier cost records 75-82 (15,000 -> 25,000), 5 tech flags,
-36 weapon fields (mostly the two per-size bytes +24/+25; ids 31 and 37 get other damage values), the space of the three
-starbase hulls (300/600/1,200 -> 400/800/1,600) and the exclusion groups of three cloak specials. Whether the
-extension overwrites these at start from the configuration (the 1,357 data references above) is open: a live check
-(`ruletables.py live`) against both the 1.50 and the 1.40b23 file values is the next step.
+### 8.3 Call interface between the game and the extension (static)
+
+- **Game to extension:** 1,277 sites. 747 are existing calls whose target moved into the extension (same opcode, new
+  displacement), 336 are new calls written over other instructions, 135 new jumps (detours) and a few in the cave.
+  The targets are small hand-written stubs: they redo the replaced instructions, keep the game's register state
+  (`pusha`/`popa`, or the Watcom register convention EAX, EDX, EBX, ECX) and call GCC-compiled C functions.
+- **Extension to game:** 1,168 relative calls into game routines, through small cdecl-to-register thunks where the
+  game routine takes register arguments; the extension image starts with a setjmp/longjmp pair in the register
+  convention.
+- **Shared state:** the extension reads and writes game globals by absolute address (1,357 records) and keeps its
+  own data in the image (flags, configuration values, Lua state).
+- **Run-time code patching:** besides the relocation, the start routine writes configuration values into
+  instruction operands of the game (section 8.4).
+
+### 8.4 What the patch changes at start (verified live)
+
+Method: `ruletables.py live 8091 --build 1.50 --also 1.40b23` and a dump of both objects at the main menu and in a
+started game, compared with the file and with the same dump of the unpatched 1.40b23 (instance 6).
+
+- **Rule tables:** every table catalogued in `ruletables.py` holds the **1.50 file values** in memory, at the main menu
+  and after a new game was started (all 66 bytes where the 1.50 file differs from 1.40b23 hold the 1.50 value).
+- **Rewritten at start:** the food-per-farmer block is doubled (0,0,0,2,2,4,4,2,4,6 instead of 0,0,0,1,1,2,2,1,2,3:
+  the 1.50 rules count food in half units, the configuration says the same), 5 bytes of two AI/stock race definition
+  tables of the race customisation module (data 0x1801c8, 0x180a71..0x180ae1) change, one rendering flag is cleared.
+- **62 instruction operands** (73 bytes) are rewritten from the configuration (code bytes that equal 1.40b23 in the
+  file but hold other values live), e.g. screen fade speed 10 -> 25, cloak animation speeds 1/2 -> 2/4, boarding and
+  self-destruct routines (18), Antaran ship design builders (16), a monster design builder (2), AI personality setup
+  (5), fighter garrison strength 10/4/6 -> 5/2/3, a spy roll threshold 60 -> 80, two branch switches in colony
+  creation (`jne` -> `jmp`), ship order limits.
+- **When:** all of this happens at program start; the code object is byte-identical between the main menu and a
+  started game.
+- **Proof that the configuration drives it:** a `USER.CFG` on the overlay with `screen_fade_speed = 30`, one building
+  cost changed (60 -> 70), the space of the first starbase hull (400 -> 444) and one food value (2 -> 4) gave exactly
+  these values in memory after a restart (instruction operand 0x1e, buildings record 35, hulls record 6, food block
+  entry 3).
+
+So the 1.50 file values are the defaults, and the configuration (built-in defaults of the extension, `ORION2.CFG`, the
+enabled mods, `USER.CFG`) overwrites the tables and operands at every start. The patch writes the merged
+configuration to `EXTRACT.CFG` (3,713 lines, 22 sections) on each start.
+
+### 8.5 Classification of the 1.40b23 -> 1.50 code diff (static, automatic)
+
+1,841 ranges (gap 2): 747 retargeted calls and 7 retargeted jumps into the extension, 336 new calls and 135 new jumps
+into the extension (hooks written over other code), 2 other relative sites, 2 absolute extension addresses, 16 ranges
+in the cave (loader), and **596 ranges with in-place edits** (585 without any extension relocation, 11 next to an
+absolute extension address):
+
+| Edit kind | Ranges | What |
+|---|---|---|
+| fatal exit redirected | 151 | calls of the fatal-error exit routine -> `v150_fatal_exit_hook` |
+| other call/jump retargets | 52 | 29 call retargets inside the game (mostly the end-of-turn order, section 8.7), 23 jump target changes |
+| changed constants | 120 | immediate values and structure offsets (examples below) |
+| instructions removed | 77 | bytes replaced by `nop` |
+| branch changes | 69 | conditions changed or turned into unconditional jumps |
+| rewrites | 127 | other instruction sequences |
+
+Ranges of all classes by area (module of the routine, in own words; 132 modules in all): tactical combat (setup,
+fire, missiles, movement, specials, AI, drawing; about 550), colony calculation, buildings and planet screens (about
+240), network play (93), ship design (82), main screen and menus (76), research (59), leaders (58), ship setup (47),
+animation and file helpers (44), fleets (35), random events (32), turn processing (25). Examples of changed constants: the
+missile stack limit in combat setup 30 -> 99, four bomb-hit comparisons now test one value, a colony value
+multiplier in the AI planet evaluation halved (75 -> 38, 150 -> 75), three new-game default bytes (among them the
+tactical-combat-off flag 1 -> 0, so tactical combat is the default: static), a larger part of the player record in
+two network messages (offset 0x117 size 0xd4 -> offset 0xc4 size 0x127; buffer limits changed with it), a ship-record
+test moved from byte +0x31 (== 0) to byte +0x1f (== 0xff) at nine places.
+
+### 8.6 Data-object diff 1.40b23 -> 1.50 (78 ranges, static)
+
+| Group | Ranges | What |
+|---|---|---|
+| file names and version | 16 | the settings file `MOX.SET` becomes `150.SET` (1.50 keeps its own settings), other names with the "MOX" prefix get "150", the version text becomes "1.51" |
+| rule tables | 41 | `ruletables.py diff 1.40b23 1.50`: tech tier records 75-82 cost 15,000 -> 25,000; 5 tech flags; weapons: mostly the strategic damage pair (+24/+25, see 8.10) and two tactical damage pairs; starbase hull space 300/600/1,200 -> 400/800/1,600; cloak exclusion groups of three specials |
+| leader skill data | 2 | two values in the leader skill table |
+| starting relations | 1 | one race pair 0 -> -12 |
+| help index lists | 18 | four u16 lists of help topic ids reordered (and their sizes): hypothesis, sorted to match the changed texts |
+
+### 8.7 End-of-turn order (static)
+
+The turn routine calls its steps in a fixed list. 1.50 changes the list: an extension step runs first; the first of
+the two colony recalculations moves from after the out-of-range ship check to right after spies, before player and
+colony changes are applied; the evolution upgrade step moves from the start to after the battle search; the ship experience step is replaced by an extension
+step after the random event roll; the per-player random leader offer runs through the extension. Effect for players
+(hypothesis): production and research use freshly computed colony values, and evolution happens after combat.
+
+### 8.8 Lua API (static)
+
+Lua 5.3.2 with only the base, table, string and debug libraries (no io, os, package, math, utf8; no `loadfile` or
+`dofile`): the scripts cannot touch files. Six registration tables, 64 functions:
+
+| Table | Functions |
+|---|---|
+| core (11) | `msgbox print tostring tonumber random set_seed get_seed get_conf get_game get_memory_used get_milliseconds` |
+| game state, mostly read (17) | `get_player_techs get_player_fields get_player_hyper_advanced_progress get_players get_pop_race_info get_ships set_ships del_ships get_queued_ships get_stars get_coordinate_distance_of_stars get_planets get_colonies get_pop_info_of_colony get_buildings_of_colony get_build_queue_of_colony get_leaders` |
+| raw records (5) | `rget_techs rget_fields rget_starting_fields rget_picks rset_picks` |
+| raw records, write (3) | `rset_techs rset_fields rset_starting_fields` |
+| map and records, write (23) | `set_player_techs set_player_fields set_stars add_stars del_stars randomize_star upgrade_star_guarded_by_monster set_planets add_planets del_planets set_game` and `rget/rset/rdel/radd` for ships, leaders, nebulae, players |
+| combat (5) | `get_combat_info get_combat_ships get_active_combat_ship get_combat_ship_weapons get_combat_ship_specials` |
+
+The core and read tables are registered for every script, the write tables in the load and new-game contexts, the
+combat table in a combat context (hypothesis from the registration code). Scripts come from the configuration
+(`main.lua`, `pregame_script`, `newgame_postprocessor_script`; the patch ships `MAIN0..9.LUA`). Other name tables
+in the image map the configuration keywords (about 120 lists of field, item and section names).
+
+### 8.9 LBX files and the overlay order (verified live)
+
+The configuration maps every LBX name to a path: `name.lbx = \150\lbx\FILE.LBX;` uses the patch copy, `= 0` the
+original file in the game folder, a leading `?` makes the entry optional. `ORION2.CFG` sets the main-folder copies;
+`USER.CFG` is applied last. Live check: with `racesel.lbx = 0;` in `USER.CFG` the race selection screen showed the
+original button picture again (one label spelled as in 1.31) while the 1.50 description text stayed. So there is no
+folder search: the mapping decides.
+
+Entry-level comparison with 1.31 (English install; counts only):
+
+| File | Entries 1.31 / 1.50 | Differing entries |
+|---|---|---|
+| `COLSYSDI` | 66 / 66 | 3 |
+| `COMBAT` | 90 / 90 | 1 |
+| `DESIGN` | 72 / 72 | 3 (one picture inserted at 44, the following shifted) |
+| `INFO` | 26 / 26 | 2 |
+| `NEWGAME` | 30 / 33 | 3 pictures inserted after entry 22 (new choices), the rest shifted |
+| `RACESEL` | 138 / 138 | 6 |
+| `SHIPNAME`, `TECHNAME` | 1 / 1, 6 / 6 | 1 each (text corrections) |
+| `en/ESTRINGS HESTRNGS RSTRING0` | 1 each | 1 each |
+| `en/EVENTMSE` | 152 / 152 | 23 |
+| `en/HELP` | 17 / 17 | 10 |
+| `en/MAINTEXT` | 14 / 14 | 11 |
+| `en/SKILDESC`, `en/TECHDESC` | 2, 4 | 1, 3 |
+| `de/es/fr/it` `ESTRINGS` / `EVENTMSE` | 1 / 152 | 1 / 95-99 (vs the 1.31 install of that language) |
+
+### 8.10 Configuration vs our rule tables (verified: values compared)
+
+The configuration sections mirror our rule tables column by column; with the default configuration every value
+equals the 1.50 file value (`EXTRACT.CFG` compared with `ruletables.py`):
+
+| Configuration keyword | Our table / block | Result |
+|---|---|---|
+| `hull <name> = 14 values` | `hulls` (all 14 columns in our order) | equal to 1.50; vs 1.31 only the starbase space differs |
+| `building <name> = id tech cost upkeep f14` | `buildings` | equal (48 rows), also vs 1.31 |
+| `shield`, `computer`, `drive` (speed full/empty + parsecs), `fuel_cells`, `armor` | `shields`, `computers`, `engines`, `fuel_cells`, `armor` | equal, also vs 1.31 |
+| `weapon <name> = number tech kind sub space cost mods dmg_min dmg_max smin smax flags` | `weapons` | the last pair is our `b24`/`b25`: the patch names them strategic damage minimum/maximum (hypothesis for our column names) |
+| `tech_field <name> = id prev tech1 cost level` | `tech_tier_cost` | cost and level equal 1.50 (82 rows); 74 also equal 1.31 |
+| `pop_climate`, `production_worker_base`, `pop_bonus_subterranean`, `pop_max` | `climate_pop_percent`, `mineral_output`, `subterranean_pop`, `planet_size_arrays` (last 5) | equal |
+| `food_farmer_base` | `climate_food` | twice our values (half-food units) |
+| `race_pick`, `antaran_fleet`, `ai_ship_design`, `ai_race_variant_table`, `race_personality` | RACESTUF pick costs, `antaran_fleet`, `ai_ship_design`, `ai_race_roll`, `temper_*` | not compared value by value yet |
+
+This is an independent confirmation of our column layout; the 1.50 keywords are a useful name list for the columns
+still named `f*`/`b*`.
+
+### 8.11 Save format of 1.50 (verified on one save each)
+
+- A 1.50 save (`SAVE1.GAM`, new game, turn 1) is **223,107 B**; 1.31 saves are 208,000 B. The first 208,000 B follow
+  the 1.31 layout (the u16 counts at 0x25B, 0x162E7, 0x17AD1, 0x1AA0C and 0x21F56 and the star table read as in
+  `formats/save.md`).
+- **Appended block** (15,107 B here) at offset 208,000: u32 0x12e, u32 0, then records `u32 id` + a typed payload
+  (strings as u32 length + bytes; ids 1 and 2 hold the version "1.51"; small records 3..8 follow; record reading:
+  hypothesis). It stores the
+  configuration the game was started with (mod name, description, format strings, the LBX mapping): hypothesis, the
+  game uses it to keep the rules of a loaded game and to offer `loaded_config_prompt`.
+- Loading: in 1.50 the load list shows a 1.31 save with "no description" and a garbage date, and LOAD on it did
+  nothing; the 1.50 save loaded with the same clicks (observed once, 2026-12-15). Not tested: 1.31 loading a 1.50 save.
+- Save names stay `SAVEn.GAM` (shared with 1.31 in the same folder); settings go to `150.SET` (553 B, as `MOX.SET`).
+- Mod enabling: `150/ENABLE.CFG` lists `enable <mod id>;` lines (default `150`), included by `ORION2.CFG`; mods are
+  found under `scan_mods = \150\mods` by their `mod_id`; `USER` is enabled last.
+
+### 8.12 Mapping to the catalogue in `community-patches.md`
+
+Only the entries this RE found evidence for (static = code/data read, live = seen in memory):
+
+| Catalogue | Evidence | Status |
+|---|---|---|
+| B20 (cloak interplay) | exclusion groups of three specials set (data) | static, values live |
+| B24 (satellite/starbase table) | starbase hull space 300/600/1,200 -> 400/800/1,600 | static, values live |
+| B26 (hyper-advanced cost) | tech tier records 75-82 cost 15,000 -> 25,000 | static, values live; record meaning hypothesis |
+| B29 (strategic combat mismatches) | strategic damage pair of 16 weapon records changed, 13 of them now equal the tactical damage (38 of 46 records equal, 24 before) | static, values live |
+| B35 (missile stacks up to 99) | combat setup limit 30 -> 99 | static |
+| B38 (flyer values) | tactical damage of two weapon records changed | static, values live; which record is which: hypothesis |
+| B7 / B12 (order of turn steps) | colony recalculation added before production; evolution after combat | static, effect hypothesis |
+| C/E switches (configuration) | 64 operands rewritten from the configuration, e.g. `screen_fade_speed`, `anim_speed_cloak` | live, two verified by value |
+| D (food in half units) | food block doubled at start | live |
+
+### 8.13 What Modern could offer as options (#15; Classic never takes them)
+
+1. The 1.50 rule-table values as one optional preset: hyper-advanced tier cost, starbase hull space, strategic damage
+   values, flyer damage, cloak exclusions, tech flags (each a separate option in our rule tables).
+2. Half-food units (allows the patch's half values for food bonuses).
+3. Recompute colony values before production in the turn order; evolution after combat.
+4. Missile stack limit 99.
+5. The configuration-driven switches of the catalogue (sections C/E of `community-patches.md`), mapped to our own
+   rule-table names, not to the patch keywords.
+6. Data-driven LBX overlays per mod (our own mapping file, never the patch's).
+7. A Lua-like scripting hook for new-game/map generation, sandboxed the same way (no file access).
+8. Fatal-error log file (`ORION2.LOG`-like) - already covered by our logging concept.
+
+### 8.14 Open points
+
+- The 127 rewrites, 69 branch changes and 77 removals are not mapped one by one to catalogue entries.
+- The extension's hook stubs (about 470 targets) are not named; the configuration keyword behind each of the 64
+  rewritten operands is known for two only.
+- The appended save block: record ids beyond 8 and their payload types; whether 1.31 can load a 1.50 save.
+- The 1.50 network message layout (larger player-record part) and the ship-record field change (+0x31 -> +0x1f).

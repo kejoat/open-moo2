@@ -7,7 +7,11 @@ layouts, offsets, counts and the values of the entries that **differ** between b
 the remake's own tables, see CLAUDE.md).
 
 Reproduce: `py -3 -I original/tools/ruletables.py --root <folder with local/ and original/> locate|diff|dump NAME|live PORT` (`--json` for locate, diff, dump)
-(own tool; table anchors are found per build, so no address is hard-coded for the old builds). Data references of the
+(own tool; table anchors are found per build, so no address is hard-coded for the old builds; `live PORT --build B
+[--also B2]` takes the object bases from the build's LE header, finds the objects in DOSBox memory by a probe and, with
+`--also`, says for every byte where two files differ which one the running game holds). The community 1.50
+configuration mirrors these tables column by column and writes them at every start: `patch-150.md` 8.4 and 8.10.
+Data references of the
 code: `original/tools/ghidra/ExportDataRefs.java` (every code reference into the data object, to find table bases).
 
 ## 1. Builds compared

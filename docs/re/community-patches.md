@@ -163,6 +163,11 @@ phasing revert B3; tractor move crash A3; BHG with initiative B4; RKERNEL.COM pa
 functional (fixed patcher, A10). b25: faster fades E3, tactical combat default E5, missile rack default E24 (new), Menlo
 30,000 RP E11; b25f: v-sync off E3, queue warnings E7/E24.
 
+What the 1.50/1.51 EXE really changes against 1.40b23 (issue #66, own RE: static plus live checks) and which entries
+below it gives evidence for (B7/B12, B20, B24, B26, B29, B35, B38, the configuration switches, half-food units):
+[`patch-150.md`](patch-150.md) section 8.12. Most 1.50 rules are configuration values that the patch writes into the
+rule tables and into instruction operands at every start (section 8.4 there).
+
 ### A. Crash and stability fixes (11 entries, grouped)
 
 | # | Change | Type | Default |
