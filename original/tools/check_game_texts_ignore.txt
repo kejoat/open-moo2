@@ -60,5 +60,3 @@ bomber
 interceptor
 pulsar
 disrupter
-artemis
-antarans
