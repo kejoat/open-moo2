@@ -210,6 +210,13 @@ an area map of the 273 in-place edits: [`docs/re/patch-150.md`](../docs/re/patch
   4; the outline of colour-slot-0 pixels uses palette index 1, the others 2; empire colour -> palette index pairs are in
   the doc. In the whole-galaxy view names stick to the window edges, zoomed in they are cut per pixel. Open: the
   highlighted name under the pointer, an upper-case rule, wormhole lines.
+- **Save part 4** (#77, `save.md` part 4, *verified 2026-12-15* unless marked): the original's load routine reads the
+  tail tables in a fixed order that fills the reserved last 1000 bytes exactly; after a load every tail table in memory
+  equals the file except the nebula block. The settings block at 0x2E is the game's settings file; a load restores only
+  the new-game parameters. Leader records with status, timer, employer and assignment (followed over 32 turns and a
+  hire); 36 event slots of 9 bytes with a state machine (an injected event fired and paid out); race 13 state, council
+  and event counters, message and report queues (static; race 13 values are zero in every save of the corpus). Open:
+  unnamed bytes in colony/star/ship/player records, event effects, the report layout.
 - **Determinism** (*verified 2026-12-13*): the same save + the same RNG state gives byte-identical saves after 1 and
   after 6 turns in two fresh DOSBox processes: a turn is a pure function of (save, RNG state). UI click positions for
   load/save/turn are in `tools/turncmp/turncmp.py`.
