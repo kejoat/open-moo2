@@ -21,7 +21,7 @@ void ScreenStack::handle(const InputEvent& event) {
 
 void ScreenStack::tick() {
     if (!finished()) {
-        screens_.back()->tick();
+        apply(screens_.back()->tick());
     }
 }
 

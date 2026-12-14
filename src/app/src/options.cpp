@@ -48,6 +48,12 @@ ParseResult parse_options(std::span<const std::string_view> args) {
             o.fullscreen = true;
         } else if (a == "--no-vsync") {
             o.vsync = false;
+        } else if (a == "--mute") {
+            o.mute = true;
+        } else if (a == "--skip-intro") {
+            o.skip_intro = true;
+        } else if (a == "--video-letterbox") {
+            o.video_letterbox = true;
         } else if (a == "--help" || a == "-h") {
             o.show_help = true;
         } else if (a == "--version") {
@@ -84,6 +90,9 @@ ParseResult parse_options(std::span<const std::string_view> args) {
             break;
         }
     }
+    if (result.error.empty() && o.video_letterbox && o.presentation == Presentation::classic) {
+        result.error = "--video-letterbox is a Modern option; Classic shows videos unscaled, as the original";
+    }
     return result;
 }
 
@@ -101,6 +110,9 @@ std::string_view usage_text() noexcept {
            "  --window WxH     window size in pixels (default: largest multiple of 640x480 that fits)\n"
            "  --fullscreen     borderless fullscreen\n"
            "  --no-vsync       do not wait for the display refresh\n"
+           "  --skip-intro     do not play the start-up videos (as the original's /skipintro)\n"
+           "  --video-letterbox  Modern: scale videos up to the largest size that fits the screen\n"
+           "  --mute           no sound\n"
            "  --headless       dummy video driver, no sound, software renderer (tests)\n"
            "  --frames N       exit after N frames (smoke tests)\n"
            "  --log SPEC       log levels, e.g. info,platform=debug (also env OPENMOO2_LOG); the console shows\n"

@@ -9,6 +9,7 @@
 #include <vector>
 
 #include "openmoo2/app/options.hpp"
+#include "openmoo2/audio/stream.hpp"
 #include "openmoo2/core/expected.hpp"
 #include "openmoo2/formats/palette.hpp"
 #include "openmoo2/render/framebuffer.hpp"
@@ -16,6 +17,7 @@
 #include "openmoo2/render/scaling.hpp"
 #include "openmoo2/ui/input.hpp"
 #include "openmoo2/ui/screen.hpp"
+#include "openmoo2/ui/video.hpp"
 
 namespace openmoo2::content {
 class DataFiles;
@@ -90,6 +92,16 @@ struct Session {
 // colony, offset and value or the missing picture. Read-only: the save is never changed.
 [[nodiscard]] Expected<std::unique_ptr<ui::Screen>, std::string> open_colony_screen(Session& session,
                                                                                     std::uint16_t colony);
+
+// Loader of video clips from the data folder: reads the file `NAME.LBX` (any letter case) whole and opens it as a clip
+// that plays its sound into `sink`. A clip that is not there or not a supported Smacker file is an error naming it.
+// `files` and `sink` must outlive the loader and every player it made.
+[[nodiscard]] ui::VideoLoader make_video_loader(content::DataFiles& files, audio::AudioSink& sink);
+
+// The start-up screen: the start-up clips of the player's data in the original's order, or null when the data folder
+// has none of them (nothing to play, no error) or `options.skip_intro` is set. Letterbox scaling only in Modern.
+[[nodiscard]] std::unique_ptr<ui::Screen> open_startup_videos(const Options& options, content::DataFiles& files,
+                                                              audio::AudioSink& sink);
 
 // Runs the program: parses nothing, expects valid options. Returns the process exit code (0 ok, 1 runtime error).
 int run(const Options& options);
