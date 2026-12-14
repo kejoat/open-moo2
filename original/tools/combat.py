@@ -175,7 +175,7 @@ SHIP_FIELDS = {
     "drive": (0x31, "B"), "computer": (0x32, "B"), "armour_type": (0x33, "B"),
     "beam_attack": (0x34, "h"), "beam_defence": (0x36, "h"), "missile_defence": (0x38, "h"),
     "base_speed": (0x3A, "B"), "speed": (0x3B, "h"), "moves_left": (0x3D, "h"), "cloak_state": (0x40, "B"),
-    "tractor_target": (0x42, "B"), "absorbed_energy": (0x45, "h"), "stasis_by": (0x4A, "B"),
+    "tractor_target": (0x42, "B"), "web_damage": (0x43, "h"), "absorbed_energy": (0x45, "h"), "stasis_by": (0x4A, "B"),
     "retreating": (0x4B, "B"), "structure_max": (0xAA, "h"), "crew_level": (0xAC, "B"), "leader": (0xAD, "h"),
     "marines": (0xAF, "B"), "departed": (0xB0, "B"), "structure_damage": (0xC0, "h"), "armour": (0xC2, "h"),
     "drive_max": (0xCA, "h"), "computer_max": (0xCC, "h"), "shield_hp_max": (0xFE, "h"),
@@ -1121,3 +1121,74 @@ class Battle:
             dead = self.is_dead(t)
             if dead:
                 self.destroy_ship(t, dead)
+
+    # --- turn effects and special weapons -----------------------------------------------------------------------
+    def recharge_shields(self) -> None:
+        """0x4a790: at a turn change every ship with a working shield system (not in stasis) recharges 30 % of
+        its shield strength (100 % with special 30), handed out one point at a time to the facings below the
+        strength in turn order 0..3 until the points run out or all facings are full."""
+        for i in range(1, self.count):
+            s = self.ships[i]
+            if s.shield_type != 0 and not self.in_stasis(i) and s.shield_hp > 0:
+                k = 10 if self.has_special(i, SP_SHIELD_FULL_RECHARGE) else 3
+                pool = tdiv(s.shield_max * k, 10)
+                more = True
+                while pool > 0 and more:
+                    more = False
+                    for f in range(4):
+                        if s.shield_facing[f] < s.shield_max and pool > 0:
+                            more = True
+                            pool -= 1
+                            s.shield_facing[f] = s.shield_facing[f] + 1
+
+    def vortex_hit(self, a: int, t: int) -> None:
+        """0x3b627 (state part; the animation is skipped): ship `t` is caught by ship `a`'s weapon 0x25."""
+        T = self.ships[t]
+        T.bhg_turns = 1
+        T.black_hole_by = a
+
+    def vortex_turn(self, side: int) -> None:
+        """0x4a4e4: at the end of a side's turn every caught ship of that side (present, not in stasis) counts one
+        turn up; at 3 (two full turns after the hit) it is destroyed."""
+        for i in range(1, self.count):
+            s = self.ships[i]
+            if s.removed == 0 and s.owner == (side & 0xFFFF) and not self.in_stasis(i) and self.in_black_hole(i):
+                s.bhg_turns = s.bhg_turns + 1
+                if s.bhg_turns == 3:
+                    self.destroy_ship(i, 1)
+
+    def web_turn(self, side: int) -> None:
+        """0x4a5ce: lasting web damage of a side's ships (field +0x43): the full value hits all four facings
+        (normal ship damage, no modifiers), then it fades by 5 per turn; a ship it kills is destroyed."""
+        for i in range(self.count):
+            s = self.ships[i]
+            if s.removed == 0 and s.web_damage > 0 and s.owner == (side & 0xFFFF) and not self.in_stasis(i):
+                for f in range(4):
+                    self.ship_damage(i, s.web_damage, f, 0, 0, 0, 0, 0)
+                dead = self.is_dead(i)
+                if dead == 0:
+                    s.web_damage = max(s.web_damage - 5, 0)
+                else:
+                    self.destroy_ship(i, dead)
+
+    def missile_killer(self, i: int, slot: int, m: int, rng_units: int) -> int:
+        """0xaba09: the anti-missile weapon of slot `slot` fires its remaining shots at stack `m`; range in
+        3-square units. Each shot uses one shot and one ammunition and kills one unit when 1..100 is below
+        70 - ((range + 2) x 10 / 3 - 1), i.e. 64 % at range 0, 60 % at 1, 57 % at 2 ... Returns the kills."""
+        chance = s16(70 - (s16(tdiv((rng_units + 2) * 10, 3)) - 1))
+        s = self.ships[i]
+        shots = s.weapon_shots[slot]
+        kills = 0
+        for _ in range(shots):
+            M = self.missiles[m]
+            if M.weapon == 0:
+                break
+            roll = self.rnd(100)
+            s.weapon_shots[slot] = s.weapon_shots[slot] - 1
+            s.weapon_ammo[slot] = s.weapon_ammo[slot] - 1
+            if s16(roll) < chance:
+                M.count = M.count - 1
+                if M.count < 1:
+                    self.kill_missile(m)
+                kills += 1
+        return kills
