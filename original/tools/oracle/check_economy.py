@@ -28,13 +28,14 @@ from oracle.save_state import SaveState  # noqa: E402
 
 COLONY_STEP = 0xE1D59     # per-colony step before imports
 COLONY_PASS = 0xE2B31     # the whole colony pass (all colonies, imports, growth, player sums)
+FOOD_SHIPPING, GROWTH, SPECIALTY = 0xDF8F0, 0xE1839, 0xE1E1F
 BASE_CACHES = (0x17B568, 0x17B56D, 0x17B572)   # colony keys of the per-race base value caches
 log = logging.getLogger("check_economy")
 
 APPS = (E.APP_FOOD_ON_BARREN, E.APP_RESEARCH_PLUS1, E.APP_INDUSTRY_PLUS1, E.APP_POLLUTION_X2, E.APP_TAX_HALF,
-        E.APP_MORALE_LOW_GOV, E.APP_MORALE_PLUS4)
+        E.APP_MORALE_LOW_GOV, E.APP_MORALE_PLUS4, E.APP_POP_PLUS5, E.APP_GROWTH_50, E.APP_GROWTH_25)
 PICK_FLAGS = (E.P_LOW_G, E.P_HIGH_G, E.P_AQUATIC, E.P_HALF_UPKEEP, E.P_NO_FOOD, E.P_TOLERANT, E.P_TRADE_PICK,
-              E.P_FAMOUS)
+              E.P_FAMOUS, E.P_SUBTERRANEAN)
 
 
 def put(buf: bytearray, off: int, fmt: str, v: int) -> None:
@@ -59,6 +60,9 @@ def mutate(save: bytes, rng: random.Random) -> bytes:
             b[po + o] = rng.random() < 0.3
         for a in APPS:
             b[po + E.P_TECH_APP + a] = rng.choice((0, 1, 3, 3))
+        b[po + E.P_GROWTH_PICK] = rng.choice((-50, 0, 0, 50, 100)) & 0xFF
+        put(b, po + 0x36, "H", rng.choice((0, 3, 10, 40, 200)))
+        put(b, po + 0x40, "h", rng.choice((0, 0, 1, 3)))
         cap = rng.choice(live + [-1])
         put(b, po + E.P_CAPITAL_PLANET, "h", -1 if cap == -1 else g.planet_of(cap))
     for c in live:
@@ -87,6 +91,7 @@ def mutate(save: bytes, rng: random.Random) -> bytes:
         b[pl + 0x0B] = rng.randrange(4)
         b[pl + 0x0F] = rng.choice((0, 0, 4, 5, 6, 10, 11))
         b[st + 0x2A] = rng.randrange(256) if rng.random() < 0.3 else 0
+        b[co + 0x12F] = rng.random() < 0.3
         if rng.random() < 0.5:
             lid = rng.randrange(67)
             b[st + 0x42 + owner] = lid
@@ -102,6 +107,11 @@ def mutate(save: bytes, rng: random.Random) -> bytes:
     if rng.random() < 0.2:
         b[ev + 1] = rng.randrange(8)
         put(b, ev + 3, "H", g.star_of(rng.choice(live)))
+    for rec in (E.EVENT_PLAGUE, E.EVENT_BOOM):
+        ev = E.EVENT_OFF + rec * E.EVENT_SIZE
+        if rng.random() < 0.3:
+            b[ev + 1] = rng.randrange(8)
+            put(b, ev + 3, "H", rng.choice(live))
     return bytes(b)
 
 
@@ -120,11 +130,20 @@ def run_case(o: Oracle, st: SaveState, save: bytes, stage: str) -> list[str]:
     for a in BASE_CACHES:
         o.w32(a, 0)
     g = E.Game.from_save(save)
-    if stage == "colony":
+    if stage in ("colony", "growth"):
         for c in E.live_colonies(g):
             o.call(COLONY_STEP, eax=st.addr("colony", c))
             E.colony_pass(g, c)
-    else:
+    if stage == "growth":
+        for p in range(g.num_players):
+            o.call(FOOD_SHIPPING, eax=p, edx=0)
+            E.food_shipping(g, p)
+        for c in E.live_colonies(g):
+            o.call(GROWTH, eax=st.addr("colony", c))
+            o.call(SPECIALTY, eax=st.addr("colony", c))
+            E.population_growth(g, c)
+            E.specialty(g, c)
+    elif stage == "all":
         o.call(COLONY_PASS, max_insn=50_000_000)
         E.all_colony_calculations(g)
     errs = diff_table("colony", E.COLONY_SIZE, st.read_table("colony"), bytes(g.colonies.data))
@@ -138,7 +157,7 @@ def main(argv=None) -> int:
     ap.add_argument("--exe", type=Path, default=default_exe())
     ap.add_argument("--cases", type=int, default=300, help="random variations per save")
     ap.add_argument("--seed", type=int, default=1)
-    ap.add_argument("--stage", choices=("colony", "all"), default="colony")
+    ap.add_argument("--stage", choices=("colony", "growth", "all"), default="colony")
     ap.add_argument("-v", "--verbose", action="store_true")
     a = ap.parse_args(argv)
     logging.basicConfig(level=logging.INFO if a.verbose else logging.WARNING, format="%(message)s")
