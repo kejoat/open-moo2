@@ -3,6 +3,7 @@
 #include "openmoo2/formats/zip.hpp"
 
 #include <catch2/catch_test_macros.hpp>
+#include <cstddef>
 #include <memory>
 #include <string>
 
@@ -83,7 +84,8 @@ TEST_CASE("zip: damaged archives are errors with the values involved", "[formats
     }
     SECTION("every truncation of a valid archive is an error or an archive, never a crash") {
         for (std::size_t n = 0; n < good.size(); ++n) {
-            auto zip = ZipArchive::open(memory(std::vector<std::uint8_t>(good.begin(), good.begin() + n)));
+            auto zip = ZipArchive::open(
+                memory(std::vector<std::uint8_t>(good.begin(), good.begin() + static_cast<std::ptrdiff_t>(n))));
             if (zip) {
                 for (const ZipEntry& e : zip->entries()) {
                     (void)zip->read(e);

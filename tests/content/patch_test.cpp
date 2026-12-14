@@ -48,11 +48,6 @@ std::string dummy(const std::string& name, int variant) {
     return "dummy of " + name + " variant " + std::to_string(variant) + std::string(300 + name.size(), 'z');
 }
 
-bool is_text(const std::string& n) {
-    return std::ranges::find(c::english_text_files(), n) != c::english_text_files().end() ||
-           std::ranges::find(c::german_text_files(), n) != c::german_text_files().end();
-}
-
 // Profiles: 0 CD (1.30 texts), 1 English install (1.31), 2 English patch, 3 German patch. Text variants: 0 = CD
 // (1.30), 1 = official 1.31 English, 2 = official 1.31 German.
 c::EditionTable patch_table() {
@@ -86,7 +81,7 @@ c::EditionTable patch_table() {
 
 // A box CD folder: 1.30 texts (English and German).
 void make_cd(const fs::path& dir) {
-    for (const std::string& n : {"FONTS.LBX", "ONLYCD.LBX", "HGSTRNGS.LBX", "GER_HELP.LBX"}) {
+    for (const std::string n : {"FONTS.LBX", "ONLYCD.LBX", "HGSTRNGS.LBX", "GER_HELP.LBX"}) {
         write_file(dir / n, dummy(n, 0));
     }
     for (const std::string_view n : c::english_text_files()) {
