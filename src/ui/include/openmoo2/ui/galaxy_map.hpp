@@ -6,6 +6,7 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <functional>
 #include <memory>
 #include <optional>
 #include <string>
@@ -82,7 +83,13 @@ public:
 
     [[nodiscard]] const MapViewport& viewport() const noexcept { return viewport_; }
 
+    // What a left click on a star does (the star's table index): the app opens the star system popup. Without a
+    // handler a click on a star only logs it.
+    using StarHandler = std::function<Transition(std::size_t star)>;
+    void set_star_handler(StarHandler handler) { star_handler_ = std::move(handler); }
+
 private:
+    StarHandler star_handler_{};
     sim::GalaxyView view_;
     MapViewport viewport_;
     Parallax parallax_{};

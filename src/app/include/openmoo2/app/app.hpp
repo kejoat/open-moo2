@@ -24,6 +24,9 @@ struct Detection;
 namespace openmoo2::ui {
 class Assets;
 }
+namespace openmoo2::save {
+struct SaveFile;
+}
 
 namespace openmoo2::app {
 
@@ -62,6 +65,8 @@ void check_data_edition(const std::filesystem::path& dir, const std::atomic<bool
 struct Session {
     std::unique_ptr<content::DataFiles> files;
     std::unique_ptr<ui::Assets> assets;
+    std::shared_ptr<const save::SaveFile> save;  // the loaded save, only read
+    std::uint16_t viewer = 0;                    // the player the screens show the game for
     struct EditionCheck;
     std::unique_ptr<EditionCheck> edition_check;
     // Starts the edition check of the data folder on its own thread (warnings arrive in the log when it is done).
@@ -80,6 +85,11 @@ struct Session {
 // the problem (no data folder, a broken save, missing pictures).
 [[nodiscard]] Expected<std::unique_ptr<ui::Screen>, std::string> open_galaxy_map(const Options& options,
                                                                                  Session& session);
+
+// The colony screen of colony slot `colony` of the loaded save (`session.save`, `session.assets`); errors name the
+// colony, offset and value or the missing picture. Read-only: the save is never changed.
+[[nodiscard]] Expected<std::unique_ptr<ui::Screen>, std::string> open_colony_screen(Session& session,
+                                                                                    std::uint16_t colony);
 
 // Runs the program: parses nothing, expects valid options. Returns the process exit code (0 ok, 1 runtime error).
 int run(const Options& options);

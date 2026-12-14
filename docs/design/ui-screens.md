@@ -71,6 +71,23 @@ The stack always draws one 640x480 screen. The app puts it into the presentation
    captures of the original (`tests/ui/galaxy_map_data_test.cpp` is the model; cases in a local file).
 5. The screen opens through a `Transition` from another screen (or from the app for the first screen).
 
+## The colony screen and the star system popup (#86)
+
+`ui::ColonyScreen` follows the checklist: RE in [`../re/colony-screen.md`](../re/colony-screen.md); player view
+`sim::ColonyView` (filled by `save::to_colony_view`) and `sim::StarSystemView` (`save::to_star_system_view`); loader
+`load_colony_screen_art` + the layer functions `draw_colony_backdrop / panel / buildings / satellites / readouts /
+buttons` (and `draw_colony_screen` = all of them in the original's order, so the capture comparison can test each
+layer); the building placement is `ui::build_colony_layout` (own `sim::Rng` seeded with the colony index; golden
+vectors from a Python model in `tests/ui/colony_screen_test.cpp`); the numeric building rules it needs are
+`sim/building_rules.hpp`. Opening: the galaxy map's `set_star_handler` (a click on a star, nearest within 8 pixels)
+-> `ui::StarSystemPopup` (non-opaque; PLACEHOLDER boxes until the popup is examined) -> an own colony's box -> the
+colony screen; RETURN, Enter and Escape pop. `openmoo2 --load SAVE --colony N` opens colony slot N directly.
+The data-gated test reads `OPENMOO2_COLONY_CASES` (lines `<save> <colony slot> <capture.png> [ignore=x,y,w,h]...`).
+**Hooks for text drawing (#74):** `draw_colony_readouts` (title at x 320 y 0, population text right-aligned at x 638
+y 3, the production panel's texts) and the system panel's left box; the comments there say where. Not drawn yet:
+darkened panel (needs the blend tables), blend pixels, roads, vegetation, military icons, officer portrait, morale
+faces, current-production panel, the BUY button.
+
 ## Open points
 
 - Text drawing is there (`render::draw_text` with `render::FontSet`, `ui::Assets::fonts()`; the galaxy map draws star

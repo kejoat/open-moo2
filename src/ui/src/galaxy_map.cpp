@@ -15,6 +15,7 @@ constexpr std::size_t kFirstStarEntry = 148;  // 6 sprites (sizes) per spectral 
 constexpr std::size_t kFirstBlackHoleEntry = 184;
 constexpr std::size_t kFirstNebulaEntry = 6;  // 4 pictures (sizes) per kind
 constexpr std::size_t kStarSpriteSizes = 6;
+constexpr std::int32_t kStarPickRadius = 8;
 constexpr std::size_t kGalaxyPalette = 0;  // FONTS.LBX palette of the galaxy map
 
 // The original computes in 16-bit words: wrap like it does.
@@ -243,6 +244,21 @@ Transition GalaxyMapScreen::handle(const InputEvent& event) {
             const std::int32_t gx = viewport_.x + (p.x - kMapOrigin) * viewport_.scale / 10;
             const std::int32_t gy = viewport_.y + (p.y - kMapOrigin) * viewport_.scale / 10;
             OPENMOO2_LOG_INFO("ui", "galaxy map: click at screen {},{} = galaxy {},{}", p.x, p.y, gx, gy);
+            // The star under the pointer: the nearest one within kStarPickRadius screen pixels (our own rule; the
+            // original's picking box was not examined).
+            std::int32_t best = kStarPickRadius * kStarPickRadius + 1;
+            std::size_t pick = view_.stars.size();
+            for (std::size_t i = 0; i < view_.stars.size(); ++i) {
+                const render::Point c = viewport_.to_screen(view_.stars[i].x, view_.stars[i].y);
+                const std::int32_t d = (c.x - p.x) * (c.x - p.x) + (c.y - p.y) * (c.y - p.y);
+                if (d < best) {
+                    best = d;
+                    pick = i;
+                }
+            }
+            if (pick < view_.stars.size() && star_handler_) {
+                return star_handler_(pick);
+            }
         }
     }
     return Transition::stay();
