@@ -1055,6 +1055,50 @@ def check_turn_start(w: World, n: int, rng: random.Random):
     return n, bad
 
 
+F_ENERGY = 0x3B077
+
+
+def check_energy_discharge(w: World, n: int, rng: random.Random):
+    """0x3b077: the energy store's discharge on a ship (with the real beam modifiers, facing, ship damage and
+    dead test; distances, bearing, planet damage and the ship removal replaced in both; animation off)."""
+    bad = []
+    si = Standins(w)
+    _destroy_standin(w)
+    w.o.w16(G_DRAW_EFFECTS, 0)
+    calls = []
+
+    def planet_emu(o, r):                     # the planet step logs what it is asked, then answers like the stand-in
+        calls.append((C.s16(o.r16(r["eax"])), C.s16(r["edx"]), C.s16(r["ebx"])))
+        return si._planet_emu(o, r)
+    w.o.replace(F_PLANET_DAMAGE, planet_emu)
+    for _ in range(n):
+        a, t = rng.randrange(1, N_SHIPS), rng.choice([0, rng.randrange(N_SHIPS), rng.randrange(N_SHIPS)])
+        si.band, si.bearing = rng.randrange(9), rng.randrange(360)
+
+        def prep(b):
+            b.ships[a].absorbed_energy = rng.choice([0, 1, 4, rng.randrange(0, 200), rng.randrange(0, 5000),
+                                                     rng.randrange(-32768, 32768)])
+            b.ships[a].owner = rng.randrange(8)
+
+        def model(b):
+            si.attach(b)
+            _destroy_standin(w, b)
+            calls.clear()
+            b.planet_damage = lambda dmg, mods, wflags: (calls.append((dmg, mods, wflags)), (si.planet(dmg), 2))[1]
+            b.energy_discharge(a, t)
+            return tuple(calls)
+
+        def emu(b):
+            calls.clear()
+            w.o.call(F_ENERGY, eax=a, edx=t)
+            return tuple(calls)
+
+        r = _state_case(w, rng, model, emu, prep=prep)
+        if r:
+            bad.append((a, t, si.band, si.bearing, r))
+    return n, bad
+
+
 CHECKS = {
     "tables": check_tables, "distance": check_distance, "facing": check_facing,
     "range_to_hit": check_range_to_hit, "beam_modifiers": check_beam_modifiers,
@@ -1063,7 +1107,7 @@ CHECKS = {
     "bonuses": check_bonuses, "initiative": check_initiative, "missiles": check_missiles,
     "missile_hit": check_missile_hit, "missile_volley": check_missile_volley,
     "turn_effects": check_turn_effects, "missile_killer": check_missile_killer,
-    "auto_resolve": check_auto_resolve, "retreat": check_retreat, "auto_rounds": check_auto_rounds, "planet": check_planet, "turn_start": check_turn_start, "point_defence": check_point_defence,
+    "auto_resolve": check_auto_resolve, "retreat": check_retreat, "auto_rounds": check_auto_rounds, "planet": check_planet, "energy": check_energy_discharge, "turn_start": check_turn_start, "point_defence": check_point_defence,
 }
 
 

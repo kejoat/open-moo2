@@ -1452,6 +1452,30 @@ class Battle:
             return s16(self.attacker_count - self.defender_count)
         return 0 if self.defender_count <= 0 else -1
 
+    # --- energy store -----------------------------------------------------------------------------------------------
+    def energy_discharge(self, a: int, t: int) -> None:
+        """0x3b077: ship `a` releases the energy its store has absorbed (field +0x45) as one hit on ship `t`: damage =
+        stored x (ordnance percent - 100 + the beam damage percent of a range-band shot with weapon 3) / 100 (rounded
+        to nearest); a target with special 8 takes nothing 69 % of the time; halved against the planet slot. The hit
+        goes through the normal ship damage (the attacker's armour bypass special 1 and damage doubler special 32); a destroyed target is
+        removed, and the store is emptied."""
+        A = self.ships[a]
+        energy = s16(A.absorbed_energy)
+        facing = self.facing_shield(self.bearing(t, a))
+        band = self.range_to_ship(a, t)
+        _, pct = self.beam_modifiers(a, band, 0, 3)
+        dmg = tdiv(energy * (s16(self.ordnance[A.owner]) - 100 + pct) + 50, 100)
+        if self.has_special(t, SP_MISS_CHANCE) and self.rnd(100) > 30:
+            dmg = 0
+        if t == 0:
+            dmg = tdiv(s16(dmg), 2)
+        if s16(dmg) > 0:
+            self.ship_damage(t, dmg, facing, 0, 0, self.has_special(a, 32), self.has_special(a, SP_ARMOUR_BYPASS), 0)
+        dead = self.is_dead(t)
+        if dead:
+            self.destroy_ship(t, dead)
+        A.absorbed_energy = 0
+
     # --- start of a ship's turn -----------------------------------------------------------------------------------
     def turn_start(self, i: int) -> None:
         """0x42b70: a ship's turn begins. Capture status is refreshed (flag +0x48 cleared, +0x49 cleared). An ordered
