@@ -7,6 +7,8 @@ Usage (`py -3 -I original/tools/watcomdbg.py EXE [options]`):
     EXE --csv OUT             symbol list: one row per global symbol (and per local routine/static not in the
                               global list), with the linear address as Ghidra shows it
     EXE --lines-csv OUT       line number table: address, module, source file, line
+    --end-offset N            the debug block ends at file offset N (more data follows it, as in the community
+                              1.50 EXE: N = 2644842); default: the end of the file
     --verbose                 debug logging on stderr
 
 Format: Watcom debugging information version 3 (master header signature 0x8386 in the last 14 bytes of the file),
@@ -313,14 +315,22 @@ def read_le_objects(data: bytes, limit: int) -> list[LEObject]:
     return objs
 
 
-def parse(data: bytes) -> DebugInfo:
-    """Parse the whole debug information of an executable image."""
+def parse(data: bytes, end_offset: int | None = None) -> DebugInfo:
+    """Parse the whole debug information of an executable image. `end_offset`: file offset where the debug block
+    ends, for files that carry more data after it (the community 1.50 EXE appends its extension there); default:
+    the end of the file. Offsets in the result stay file offsets."""
+    if end_offset is not None:
+        if not 0 < end_offset <= len(data):
+            raise WatcomDbgError(f"end offset {end_offset} lies outside the file (1..{len(data)} bytes)")
+        data = data[:end_offset]
+    where = f"the {MASTER.size} bytes before offset {len(data)}" if end_offset is not None else f"last {MASTER.size} bytes"
     if len(data) < MASTER.size:
         raise NoDebugInfo(f"file has {len(data)} bytes, too short for a debug master header ({MASTER.size})")
     hdr = MasterHeader(*MASTER.unpack_from(data, len(data) - MASTER.size))
     if hdr.signature != SIGNATURE:
-        raise NoDebugInfo(f"no Watcom debug information: last {MASTER.size} bytes start with "
-                          f"{hdr.signature:#06x}, expected {SIGNATURE:#06x}")
+        raise NoDebugInfo(f"no Watcom debug information: {where} start with {hdr.signature:#06x}, expected "
+                          f"{SIGNATURE:#06x}" + ("" if end_offset is not None else
+                                                 " (if other data follows the debug block, pass --end-offset)"))
     if hdr.exe_major != SUPPORTED_EXE_MAJOR:
         raise WatcomDbgError(f"debug format version {hdr.exe_major}.{hdr.exe_minor} not supported "
                              f"(this reader knows {SUPPORTED_EXE_MAJOR}.x)")
@@ -890,6 +900,9 @@ def main(argv=None) -> int:
     ap.add_argument("--json", action="store_true", help="JSON on stdout: the whole parse, or with --summary the statistics")
     ap.add_argument("--csv", type=Path, metavar="OUT", help="write the symbol list (git-ignored path only)")
     ap.add_argument("--lines-csv", type=Path, metavar="OUT", help="write the line number table (git-ignored path only)")
+    ap.add_argument("--end-offset", type=lambda s: int(s, 0), metavar="N",
+                    help="file offset where the debug block ends, when more data follows it (decimal or 0x hex; "
+                         "community 1.50 EXE: 2644842)")
     ap.add_argument("-v", "--verbose", action="store_true", help="debug logging on stderr")
     a = ap.parse_args(argv)
     logging.basicConfig(level=logging.DEBUG if a.verbose else logging.WARNING, format="%(name)s: %(levelname)s: %(message)s")
@@ -899,7 +912,7 @@ def main(argv=None) -> int:
         print(f"error: cannot read {a.exe}: {e}", file=sys.stderr)
         return 2
     try:
-        info = parse(data)
+        info = parse(data, a.end_offset)
         if a.csv:
             write_csv(a.csv, symbol_rows(info))
         if a.lines_csv:

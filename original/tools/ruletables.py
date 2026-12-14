@@ -5,7 +5,9 @@ CLI (run as `py -3 -I original/tools/ruletables.py ...`, game files are read fro
     locate            address of every catalogued table in every build (data object offsets)
     diff [A B]        per table, the records/fields that differ (old -> new); default: the build chain
     dump NAME         records of one table / values of one constant block (--build B, --json)
-    live PORT         compare the tables in a running DOSBox instance (REST port) with the file (non-pointer fields)
+    live PORT         compare the tables in a running DOSBox instance (REST port) with the file (non-pointer fields);
+                      object bases per build from the LE header, placement checked by a probe; --also B2 says per
+                      byte where two files differ which one the game holds
 
 `--json` (locate, diff, dump) prints one JSON document on stdout instead of text; exit code 0 = ok, 1 = a live
 comparison differs or a table was not found, 2 = unknown table or build name.
@@ -431,47 +433,117 @@ def lbx_diff(root: Path, x: str, y: str):
 
 
 # ---- live comparison ----------------------------------------------------------------------------------------
-LINEAR_DELTA = 0x21e000  # data VA -> DOSBox linear address with this install (docs/re/rng.md)
-CODE_LINEAR_DELTA = 0x224000  # code VA -> linear address (measured 2026-12-13: code object sits 0x6000 higher)
-DATA_VA = 0x170000
+# VA -> DOSBox linear address measured with the 1.31 install (docs/re/rng.md): data +0x21e000, code +0x224000. Other
+# builds have other object bases (1.40b23/1.50: data object at 0x178000), so `live` reads the bases from the build's
+# LE object table and checks the placement with a probe; when the probe misses, it searches a window for it.
+LINEAR_DELTA = 0x21e000
+CODE_LINEAR_DELTA = 0x224000
+PROBE_WINDOW = 0x200000  # bytes searched on each side of the expected place when the probe misses
+
+
+def object_bases(root: Path, build: str) -> tuple:
+    """(code object base, data object base) of a build, read from its LE object table."""
+    objs = exediff.load(str(root / BUILDS[build][0]))["objs"]
+    return objs[0]["base"], objs[1]["base"]
+
+
+def rest_memory(port: int, linear: int, n: int) -> bytes:
+    url = "http://127.0.0.1:%d/api/v1/memory/%#x/%d" % (port, linear, n)
+    live = urllib.request.urlopen(url, timeout=60).read()
+    if len(live) != n:  # REST may answer a hex dump instead of raw bytes
+        live = bytes.fromhex("".join(w for ln in live.decode().splitlines() for w in ln.split()[1:17]
+                                     if len(w) == 2 and all(c in "0123456789abcdef" for c in w)))
+    if len(live) != n:
+        raise SystemExit("REST memory read at %#x: got %d of %d bytes (port %d)" % (linear, len(live), n, port))
+    return live
+
+
+def probe(obj: bytes, length: int = 64) -> int:
+    """Offset of the first `length` bytes of `obj` without a zero byte (zeros may be fixup sites or run-time state)."""
+    run = 0
+    for i, b in enumerate(obj):
+        run = run + 1 if b else 0
+        if run == length:
+            return i - length + 1
+    raise ValueError("object has no %d-byte run without zeros" % length)
+
+
+def find_linear(port: int, obj: bytes, expect: int, read=rest_memory) -> int:
+    """Linear address of the object start in DOSBox memory: `expect` when the probe bytes are there, else the place
+    where the probe is found in a window around it (raises when it is missing or found twice)."""
+    p = probe(obj)
+    pat = obj[p:p + 64]
+    if read(port, expect + p, 64) == pat:
+        return expect
+    lo = max(0, expect - PROBE_WINDOW)
+    win = read(port, lo, 2 * PROBE_WINDOW)
+    hits, i = [], win.find(pat)
+    while i >= 0:
+        hits.append(i)
+        i = win.find(pat, i + 1)
+    if len(hits) != 1:
+        raise SystemExit("object probe found %d times around linear %#x (expected exactly once): wrong build or "
+                         "the game is not running" % (len(hits), expect))
+    log.info("object found at linear %#x instead of %#x", lo + hits[0] - p, expect)
+    return lo + hits[0] - p
+
+
+def live_table_report(t: Table, fa: bytes, live: bytes, fb: bytes | None = None) -> tuple:
+    """(lines, number of differing non-zero file bytes) for one table: live bytes vs file A (only bytes that are
+    non-zero in the file: zeros are pointer slots or run-time state); with file B, every byte where the two files
+    differ is classified as live = A, live = B or neither (zeros included, since a value may change to 0)."""
+    n = len(live)
+    diffs = [i for i in range(n) if fa[i] and live[i] != fa[i]]
+    lines = ["%s: %d of %d non-zero file bytes differ in memory" % (t.name, len(diffs), sum(1 for i in range(n) if fa[i]))]
+    lines += ["   +%#x (record %d +%d) file %02x live %02x" % (i, i // t.stride, i % t.stride, fa[i], live[i])
+              for i in diffs[:6]]
+    if fb is not None:
+        ab = [i for i in range(n) if fa[i] != fb[i]]
+        if ab:
+            cnt = {"A": 0, "B": 0, "other": 0}
+            for i in ab:
+                cnt["A" if live[i] == fa[i] else "B" if live[i] == fb[i] else "other"] += 1
+            lines.append("   %d bytes differ between the two files: live = first build %d, = second build %d, "
+                         "neither %d" % (len(ab), cnt["A"], cnt["B"], cnt["other"]))
+    return lines, len(diffs)
 
 
 def cmd_live(a):
     root = Path(a.root)
     build = a.build
-    ref = load_data(root, build)
-    res = tables_for(root, [build])[build]
+    for b in [build] + ([a.also] if a.also else []):
+        if b not in BUILDS:
+            print("unknown build %r; known: %s" % (b, ", ".join(BUILDS)), file=sys.stderr)
+            return 2
+    code_va, data_va = object_bases(root, build)
+    ref, code = load_data(root, build), load_code(root, build)
+    other = load_data(root, a.also) if a.also else None
+    res = tables_for(root, [build] + ([a.also] if a.also else []))
+    data_lin = find_linear(a.port, ref, data_va + LINEAR_DELTA)
+    code_lin = find_linear(a.port, code, code_va + CODE_LINEAR_DELTA)
+    print("%s: data object VA %#x at linear %#x, code object VA %#x at linear %#x"
+          % (build, data_va, data_lin, code_va, code_lin))
     bad = 0
     for t in TABLES:
-        base, recs = res[t.name]
+        base, recs = res[build][t.name]
         if base is None:
             continue
         nbytes = t.count * t.stride
-        url = "http://127.0.0.1:%d/api/v1/memory/%#x/%d" % (a.port, DATA_VA + base + LINEAR_DELTA, nbytes)
-        live = urllib.request.urlopen(url, timeout=20).read()
-        if len(live) != nbytes:  # REST may answer a hex dump instead of raw bytes
-            live = bytes.fromhex("".join(w for ln in live.decode().splitlines() for w in ln.split()[1:17]
-                                         if len(w) == 2 and all(c in "0123456789abcdef" for c in w)))
-        # bytes that are zero in the file are pointer slots or run-time state that the game fills in: only the
-        # non-zero file bytes (the rule values) must be identical in memory
-        diffs = [i for i in range(nbytes) if ref[base + i] and live[i] != ref[base + i]]
-        print("%s: %d of %d non-zero file bytes differ in memory" % (t.name, len(diffs), sum(1 for i in range(nbytes) if ref[base + i])))
-        bad += bool(diffs)
-        for i in diffs[:6]:
-            print("   +%#x file %02x live %02x" % (i, ref[base + i], live[i]))
+        live = rest_memory(a.port, data_lin + base, nbytes)
+        fb = None
+        if other is not None and res[a.also][t.name][0] is not None:
+            ob = res[a.also][t.name][0]
+            fb = other[ob:ob + nbytes]
+        lines, nd = live_table_report(t, ref[base:base + nbytes], live, fb)
+        print("\n".join(lines))
+        bad += bool(nd)
     cres = consts_for(root, [build])[build]
     for c in CONSTS:
         off, vals = cres[c.name]
         if off is None:
             continue
-        va = (0x10000 if c.where == "code" else DATA_VA) + off
-        delta = CODE_LINEAR_DELTA if c.where == "code" else LINEAR_DELTA
         n = c.count * struct.calcsize(c.code)
-        url = "http://127.0.0.1:%d/api/v1/memory/%#x/%d" % (a.port, va + delta, n)
-        live = urllib.request.urlopen(url, timeout=20).read()
-        if len(live) != n:
-            live = bytes.fromhex("".join(w for ln in live.decode().splitlines() for w in ln.split()[1:17]
-                                         if len(w) == 2 and all(ch in "0123456789abcdef" for ch in w)))
+        live = rest_memory(a.port, (code_lin if c.where == "code" else data_lin) + off, n)
         same = read_const(c, live, 0) == vals
         print("%s (%s block): %s" % (c.name, c.where, "identical in memory" if same else "DIFFERS %s vs %s" % (read_const(c, live, 0), vals)))
         bad += not same
@@ -498,9 +570,11 @@ def main(argv=None):
     p.add_argument("--build", default="1.31en")
     p.add_argument("--json", action="store_true")
     p.set_defaults(fn=cmd_dump)
-    p = sub.add_parser("live")
+    p = sub.add_parser("live", help="compare the tables in a running DOSBox (REST port) with the file of --build")
     p.add_argument("port", type=int)
     p.add_argument("--build", default="1.31en")
+    p.add_argument("--also", metavar="BUILD", help="second build: say for every byte where the two files differ "
+                   "which one the running game holds (e.g. --build 1.50 --also 1.40b23)")
     p.set_defaults(fn=cmd_live)
     a = ap.parse_args(argv)
     logging.basicConfig(level=logging.DEBUG if a.verbose else logging.INFO, format="%(message)s")

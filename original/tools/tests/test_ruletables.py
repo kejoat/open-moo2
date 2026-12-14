@@ -98,6 +98,36 @@ class RuleTablesTest(unittest.TestCase):
         self.assertEqual(rt.diff_const(c, None, None), [])
         self.assertEqual(rt.diff_const(c, [1, 2], None), ["  (block not located)"])
 
+    def test_find_linear_uses_the_expected_place_or_searches_the_window(self):
+        obj = bytes([0] * 10) + bytes(range(1, 101)) + bytes(50)
+        self.assertEqual(rt.probe(obj), 10)
+        mem = {}
+
+        def read(port, linear, n):
+            return bytes(mem.get(linear + k, 0) for k in range(n))
+
+        def place(at):
+            mem.clear()
+            mem.update({at + k: v for k, v in enumerate(obj)})
+        old_window, rt.PROBE_WINDOW = rt.PROBE_WINDOW, 0x10000
+        self.addCleanup(setattr, rt, "PROBE_WINDOW", old_window)
+        place(0x300000)
+        self.assertEqual(rt.find_linear(0, obj, 0x300000, read), 0x300000)
+        place(0x308000)  # the object sits 0x8000 higher than expected: found by the window search
+        self.assertEqual(rt.find_linear(0, obj, 0x300000, read), 0x308000)
+        mem.clear()
+        with self.assertRaises(SystemExit):
+            rt.find_linear(0, obj, 0x300000, read)
+
+    def test_live_report_classifies_bytes_where_two_builds_differ(self):
+        t = rt.Table("x", 0, 4, 2, [("a", 0, "<H"), ("b", 2, "<H")], (0, 4))
+        fa = struct.pack("<4H", 1, 25000, 3, 0)   # build A: second value 25000, last 0
+        fb = struct.pack("<4H", 1, 15000, 3, 9)   # build B: 15000 and 9
+        live = struct.pack("<4H", 1, 15000, 3, 0)  # game holds B's 15000 and A's 0
+        lines, nd = rt.live_table_report(t, fa, live, fb)
+        self.assertEqual(nd, 2)  # both bytes of 25000 differ from file A
+        self.assertIn("live = first build 1, = second build 2, neither 0", lines[-1])
+
     def test_const_patterns_are_not_empty_and_fit(self):
         for c in rt.CONSTS:
             self.assertTrue(c.pattern)
