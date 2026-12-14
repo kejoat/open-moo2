@@ -49,8 +49,14 @@ void draw_scene(render::Framebuffer8& canvas);
 [[nodiscard]] std::vector<std::string> edition_notes(const content::Detection& detection);
 
 // Identifies the folder with the importer's edition detection and logs each note of edition_notes() as a warning.
-// `cancel` (optional) stops the hashing early. Slow (hashes the *.LBX files): the session runs it on a thread.
-void check_data_edition(const std::filesystem::path& dir, const std::atomic<bool>* cancel = nullptr);
+// `cancel` (optional) stops the hashing early. Hashing the *.LBX files is slow, so the verdict is cached in
+// `cache_file` (default: next to the importer's data folder) keyed by the names, sizes and times of the files; an
+// unchanged folder is then judged in milliseconds. The session runs the check on a thread.
+void check_data_edition(const std::filesystem::path& dir, const std::atomic<bool>* cancel = nullptr,
+                        const std::filesystem::path& cache_file = {});
+
+// Cheap fingerprint of the folder's *.LBX files (name, size, modification time) for the edition check cache.
+[[nodiscard]] std::string edition_fingerprint(const std::filesystem::path& dir);
 
 // The game's data while a save is open: the data folder and the decoded pictures, kept for the whole session.
 struct Session {

@@ -90,7 +90,9 @@ rule. A new layer goes into both tables.
   or an installed game folder (read only, nothing is written there). The program identifies the folder with the
   importer's edition detection and logs a warning (it never refuses) when the data is not the official 1.31 that 1.31
   saves expect: an older edition (1.1, 1.2), the digital 1.40b-era English data, a folder no known edition matches, or
-  another default language. Without `--log`/`OPENMOO2_LOG` the console shows warnings and errors only (each error
+  another default language. Hashing a full folder takes seconds, so the verdict is cached in `edition-check.cache`
+  next to the importer's data folder, keyed by the `*.LBX` names, sizes and times (an unchanged folder is judged in
+  milliseconds; `--headless`/`--frames` runs wait for the check, so only the first run per folder is slow). Without `--log`/`OPENMOO2_LOG` the console shows warnings and errors only (each error
   once); the log file (`--log-file`) keeps the ADR 0011 levels. A save whose fields the map uses are out of range is
   refused with the offset and value (`SAVE1.GAM: at offset 0x31BE4: ... value 7 ...`); damage in links the map does
   not read gives a warning (see [`design/ui-screens.md`](design/ui-screens.md), "Save sanity checks").

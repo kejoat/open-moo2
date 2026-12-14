@@ -2,7 +2,9 @@
 
 #include <algorithm>
 #include <atomic>
+#include <cctype>
 #include <chrono>
+#include <cstdint>
 #include <cstdio>
 #include <cstdlib>
 #include <filesystem>
@@ -11,6 +13,7 @@
 #include <iostream>
 #include <memory>
 #include <optional>
+#include <string>
 #include <thread>
 #include <vector>
 
@@ -158,14 +161,109 @@ namespace {
 struct EditionCheckCancelled {};
 }  // namespace
 
-void check_data_edition(const std::filesystem::path& dir, const std::atomic<bool>* cancel) {
-    try {
-        const content::ProgressFn progress = [cancel](std::string_view, std::size_t, std::size_t) {
-            if (cancel != nullptr && cancel->load()) {
-                throw EditionCheckCancelled{};
+std::string edition_fingerprint(const std::filesystem::path& dir) {
+    std::vector<std::string> parts;
+    std::error_code ec;
+    for (const auto& entry : std::filesystem::directory_iterator(dir, ec)) {
+        std::string name = entry.path().filename().string();
+        std::string upper = name;
+        std::ranges::transform(upper, upper.begin(),
+                               [](unsigned char c) { return static_cast<char>(std::toupper(c)); });
+        if (!upper.ends_with(".LBX") || !entry.is_regular_file(ec)) {
+            continue;
+        }
+        const auto size = entry.file_size(ec);
+        const auto time = entry.last_write_time(ec).time_since_epoch().count();
+        parts.push_back(std::format("{}|{}|{}", upper, size, time));
+    }
+    std::ranges::sort(parts);
+    std::uint64_t h = 1469598103934665603ULL;  // FNV-1a over the sorted listing, enough for a change check
+    for (const std::string& p : parts) {
+        for (const char c : p + ";") {
+            h = (h ^ static_cast<unsigned char>(c)) * 1099511628211ULL;
+        }
+    }
+    return std::format("{}:{:016x}", parts.size(), h);
+}
+
+namespace {
+
+// One line per folder: key (path and fingerprint), match, pre-1.31 flag, edition id, language hint (tab separated).
+std::string cache_key(const std::filesystem::path& dir) {
+    std::error_code ec;
+    const std::filesystem::path abs = std::filesystem::weakly_canonical(dir, ec);
+    return log::path_str(ec ? dir : abs) + "|" + edition_fingerprint(dir);
+}
+
+std::optional<content::Detection> cache_load(const std::filesystem::path& file, const std::string& key,
+                                             const std::filesystem::path& dir) {
+    std::ifstream in(file);
+    for (std::string line; std::getline(in, line);) {
+        std::vector<std::string> f;
+        for (std::size_t pos = 0;;) {
+            const std::size_t t = line.find('\t', pos);
+            f.push_back(line.substr(pos, t == std::string::npos ? t : t - pos));
+            if (t == std::string::npos) {
+                break;
             }
-        };
-        const content::Detection d = content::detect(dir, content::builtin_edition_table(), progress);
+            pos = t + 1;
+        }
+        if (f.size() == 5 && f[0] == key && f[1].size() == 1 && f[1][0] >= '0' && f[1][0] <= '3') {
+            content::Detection d;
+            d.data_root = dir;
+            d.match = static_cast<content::Match>(f[1][0] - '0');
+            d.pre_131 = f[2] == "1";
+            d.edition_id = f[3];
+            d.language_hint = f[4];
+            return d;
+        }
+    }
+    return std::nullopt;
+}
+
+void cache_store(const std::filesystem::path& file, const std::string& key, const content::Detection& d) {
+    std::vector<std::string> keep;
+    {
+        std::ifstream in(file);
+        for (std::string line; std::getline(in, line);) {
+            if (!line.starts_with(key + "\t") && keep.size() < 20) {
+                keep.push_back(line);
+            }
+        }
+    }
+    std::error_code ec;
+    std::filesystem::create_directories(file.parent_path(), ec);
+    std::ofstream out(file, std::ios::trunc);
+    for (const std::string& line : keep) {
+        out << line << '\n';
+    }
+    out << key << '\t' << static_cast<int>(d.match) << '\t' << (d.pre_131 ? 1 : 0) << '\t' << d.edition_id << '\t'
+        << d.language_hint << '\n';
+}
+
+}  // namespace
+
+void check_data_edition(const std::filesystem::path& dir, const std::atomic<bool>* cancel,
+                        const std::filesystem::path& cache_file) {
+    try {
+        std::filesystem::path cache = cache_file;
+        if (cache.empty()) {
+            cache = content::default_data_dir().parent_path() / "edition-check.cache";
+        }
+        const std::string key = cache_key(dir);
+        content::Detection d;
+        if (auto cached = cache_load(cache, key, dir)) {
+            d = std::move(*cached);
+            OPENMOO2_LOG_DEBUG("app", "edition check of '{}' answered from the cache", log::path_str(dir));
+        } else {
+            const content::ProgressFn progress = [cancel](std::string_view, std::size_t, std::size_t) {
+                if (cancel != nullptr && cancel->load()) {
+                    throw EditionCheckCancelled{};
+                }
+            };
+            d = content::detect(dir, content::builtin_edition_table(), progress);
+            cache_store(cache, key, d);
+        }
         OPENMOO2_LOG_INFO("app", "data folder '{}': edition {} ({})", log::path_str(dir),
                           d.edition_id.empty() ? "unknown" : d.edition_id, content::to_string(d.match));
         for (const std::string& note : edition_notes(d)) {

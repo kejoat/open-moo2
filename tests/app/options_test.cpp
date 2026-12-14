@@ -2,6 +2,8 @@
 
 #include <array>
 #include <catch2/catch_test_macros.hpp>
+#include <filesystem>
+#include <fstream>
 
 #include "openmoo2/app/app.hpp"
 #include "openmoo2/content/edition.hpp"
@@ -148,4 +150,23 @@ TEST_CASE("edition notes: 1.31 data is quiet, other editions and languages give 
     const auto unknown = app::edition_notes(d);
     REQUIRE(unknown.size() == 1);
     CHECK(unknown[0].find("does not match a known edition") != std::string::npos);
+}
+
+TEST_CASE("edition fingerprint follows the LBX files only", "[app][edition]") {
+    const std::filesystem::path dir = std::filesystem::temp_directory_path() / "openmoo2-fingerprint-test";
+    std::filesystem::remove_all(dir);
+    std::filesystem::create_directories(dir);
+    {
+        std::ofstream(dir / "A.LBX", std::ios::binary) << "1234";
+    }
+    const std::string first = app::edition_fingerprint(dir);
+    {
+        std::ofstream(dir / "notes.txt") << "x";
+    }
+    CHECK(app::edition_fingerprint(dir) == first);
+    {
+        std::ofstream(dir / "A.LBX", std::ios::binary) << "12345";
+    }
+    CHECK(app::edition_fingerprint(dir) != first);
+    std::filesystem::remove_all(dir);
 }
