@@ -98,3 +98,37 @@ class AnnotateTest(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class ExportTest(unittest.TestCase):
+    def test_export_groups_draws_by_step_run(self):
+        import turn_seq_export as X
+        with tempfile.TemporaryDirectory() as d:
+            p = Path(d) / 'rec.txt'
+            p.write_text('\n'.join(synthetic()) + '\n')
+            text = X.export(p)
+        lines = text.splitlines()
+        self.assertEqual(lines[0], 'turn 35001 12345678')
+        self.assertIn('step 8', lines)
+        self.assertIn('step 31', lines)
+        self.assertEqual([x.split()[1] for x in lines if x.startswith('d ')], ['5', '100'])
+        self.assertLess(lines.index('step 8'), lines.index('step 31'))
+
+    def test_export_needs_the_start_state(self):
+        import turn_seq_export as X
+        with tempfile.TemporaryDirectory() as d:
+            p = Path(d) / 'rec.txt'
+            p.write_text('H stardate 35001 mode 0 players 1000 2\nM 136fc 1\n')
+            with self.assertRaises(ValueError):
+                X.export(p)
+
+
+class CppStepTableTest(unittest.TestCase):
+    def test_cpp_step_table_matches_the_step_table(self):
+        """src/sim/src/turn.cpp lists the 51 steps with the same numbers and labels as turn_seq_steps.py."""
+        import re
+        text = (TOOLS.parents[1] / 'src' / 'sim' / 'src' / 'turn.cpp').read_text(encoding='utf8')
+        rows = re.findall(r'^\s*\{(\d+), "([a-z0-9_]+)", K::', text, re.M)
+        self.assertEqual(len(rows), 51)
+        for (num, label), (n, step) in zip(rows, enumerate(S.STEPS, 1)):
+            self.assertEqual((int(num), label), (n, step.label))

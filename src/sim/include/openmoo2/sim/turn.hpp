@@ -1,0 +1,209 @@
+#pragma once
+// The turn loop (docs/re/turn-sequence.md, issue #141): one whole end-of-turn in the order of the original's 51 steps,
+// wiring the ports of the single areas (economy, research, diplomacy, espionage, leaders, events, council) through one
+// state and ONE random stream. Pure integer code, no I/O and no clock (ADR 0005).
+//
+// One state, many ports: the ports keep their own state structs (each with its own copy of the tables they read). The
+// loop owns the tables once (TurnState) and lends them to the port of a step by swapping the byte vectors in and out
+// (no copy of the data), together with the generator. Everything a port reports besides table changes (messages,
+// building changes, ship completion, ...) lands in TurnState::effects, numbers only.
+//
+// Steps without a port are explicit hook points (TurnHooks::replace); without a hook they do nothing and say so in the
+// report. A hook that is set replaces the built-in step completely. The movement (#139) and the AI colony planner
+// (#140) plug in through `replace[kStepFleetMovementPass]`, `replace[kStepSupplyRecallPass]`,
+// `replace[kStepAiEmpireNeeds]` and `replace[kStepAiColonyPlannerPass]`, working on the tables of TurnState and drawing
+// from TurnState::rng.
+#include <array>
+#include <cstdint>
+#include <functional>
+#include <string>
+#include <vector>
+
+#include "openmoo2/core/expected.hpp"
+#include "openmoo2/core/rule_file.hpp"
+#include "openmoo2/sim/council.hpp"
+#include "openmoo2/sim/council_rules.hpp"
+#include "openmoo2/sim/diplomacy.hpp"
+#include "openmoo2/sim/economy.hpp"
+#include "openmoo2/sim/espionage.hpp"
+#include "openmoo2/sim/event_rules.hpp"
+#include "openmoo2/sim/events.hpp"
+#include "openmoo2/sim/leader_rules.hpp"
+#include "openmoo2/sim/leaders.hpp"
+#include "openmoo2/sim/research.hpp"
+
+namespace openmoo2::sim {
+
+inline constexpr int kTurnStepCount = 51;
+
+// The call numbers of the end-of-turn routine (turn-sequence.md section 2); the two passes of the colony calculation
+// are 30 and 34.
+enum TurnStep : int {
+    kStepScreenCallbackAssign = 1,
+    kStepTurnProgressSlices,
+    kStepInvaderTurn,
+    kStepPlayerPicksRestore,
+    kStepAiComputeData,
+    kStepDiplomacyPendingActions,
+    kStepDiplomacyWarMemoryUpdate,
+    kStepDiplomacyTurnBegin,
+    kStepDiplomacyAiPlannerPass,
+    kStepDiplomacyAttitudeDrift,
+    kStepAiLeaderTurn,
+    kStepAiEmpireNeeds,
+    kStepAiColonyPlannerPass,
+    kStepAiFleetPass,
+    kStepAiStarConquestPass,
+    kStepAiResearchPass,
+    kStepShipsRemoveDead,
+    kStepReportsClear,
+    kStepTreatyValuesStep,
+    kStepFleetMovementPass,
+    kStepSpyTurn,
+    kStepTurnColonyStep,
+    kStepAbsorbPass,
+    kStepFrameStackPop,
+    kStepTurnBattleSearch,
+    kStepDetermineEvent,
+    kStepLeaderCrewTrainingStep,
+    kStepEventTurnEffects,
+    kStepSupplyRecallPass,
+    kStepEconColonyPass,
+    kStepTurnPlayerEconomyStep,
+    kStepStarBlockadePass,
+    kStepPopTransportsStep,
+    kStepEconColonyPassSecond,
+    kStepShipSlotsReserve,
+    kStepLeaderExperiencePass,
+    kStepLeaderTimers,
+    kStepColonyGroundPass,
+    kStepShipsDriveUpgrade,
+    kStepStarControllerPass,
+    kStepContactRecalc,
+    kStepDiplomacyFirstContact,
+    kStepStarHoldMaskUpdate,
+    kStepDiplomacyAiMessages,
+    kStepDiplomacyTurnEnd,
+    kStepCouncilTrigger,
+    kStepLeaderOfferRoll,
+    kStepEventMessages,
+    kStepLeaderStrandedMarks,
+    kStepHistoryRecord,
+    kStepMouseFieldTableSet,
+};
+
+// What a step does in this build.
+enum class StepKind : std::uint8_t {
+    ui_only,     // screen or progress bar only: nothing to simulate
+    ported,      // the whole step is the C++ port of its area
+    partial,     // a port covers part of the step; the rest is named in StepInfo::note
+    not_ported,  // an explicit hook point: no-op unless TurnHooks::replace[step] is set
+};
+
+struct StepInfo {
+    int number = 0;
+    const char* label = "";
+    StepKind kind = StepKind::not_ported;
+    const char* note = "";
+};
+
+// The 51 steps in call order (index 0 = step 1).
+[[nodiscard]] const std::array<StepInfo, kTurnStepCount>& turn_steps();
+
+// All rule tables the steps read.
+struct TurnRules {
+    EconomyRules economy;
+    ResearchRules research;
+    DiplomacyRules diplomacy;
+    EspionageRules espionage;
+    LeaderRules leaders;
+    EventRules events;
+    CouncilRules council;
+
+    [[nodiscard]] static Expected<TurnRules, std::string> from_rule_file(const RuleFile& file);
+};
+
+// A side effect of a step that leaves the tables: the port that reported it, its kind number and its values.
+struct TurnEffect {
+    int step = 0;
+    std::string source;
+    std::vector<std::int64_t> v;
+    friend bool operator==(const TurnEffect&, const TurnEffect&) = default;
+};
+
+// The state of one game at the turn boundary. The record tables have the original's byte layout (docs/re/formats/
+// save.md), so every field can be compared with a save. Port shells hold the scalars and hooks of one port; their own
+// tables are empty except while a step runs.
+struct TurnState {
+    RecordTable players{kPlayerRecord, kPlayerSlotCount};
+    RecordTable colonies{kColonyRecord, kColonySlotCount};
+    RecordTable planets{kPlanetRecord, kPlanetSlotCount};
+    RecordTable stars{kStarRecord, kStarSlotCount};
+    RecordTable leaders{kLeaderRecord, kLeaderSlotCount};
+    RecordTable events{kEventRecord, kEventSlotCount};
+    RecordTable ships{kShipRecord, kShipSlotCount};
+    int num_players = 0;
+    int num_colonies = 0;  // high-water mark of the colony table
+    int num_ships = 0;
+    int num_stars = 0;
+    int difficulty = 0;
+    int galaxy_size = 0;            // 0 small .. 4 huge
+    int game_mode = 0;              // 0 single player, 1, 2 and 3 multiplayer
+    std::int64_t stardate = 35000;  // stardate x 10; one turn adds 1
+    ResearchOptions
+        options{};  // tactical combat, race 13, civilization level (difficulty and stardate come from above)
+    Rng rng{};
+    std::vector<Draw> draws{};        // every draw of the turn in order (filled by run_turn)
+    std::size_t step_first_draw = 0;  // index into `draws` where the running step began
+    std::vector<TurnEffect> effects{};
+    std::vector<std::string> notes{};  // unmodelled situations the ports met
+
+    // Port shells.
+    DiplomacyState diplomacy{};  // scalars, hooks of the galaxy lookups; the shell's own table is empty
+    EspionageState espionage{};
+    LeaderState leader_state{};
+    EventWorld event_world{};
+    CouncilState council{};
+    EconomyState economy_shell{};
+    ResearchState research_shell{};
+};
+
+struct StepRun {
+    int step = 0;
+    const char* label = "";
+    StepKind kind = StepKind::not_ported;
+    bool ran = false;     // false when the condition of the call was not met
+    bool hooked = false;  // a TurnHooks::replace entry ran instead of the built-in step
+    std::size_t first_draw = 0;
+    std::size_t draws = 0;
+    std::size_t effects = 0;
+};
+
+struct TurnReport {
+    std::vector<StepRun> runs{};
+    bool ok = true;     // false when a port reported that the original would not have finished
+    std::string error;  // names the step and the port
+};
+
+struct TurnHooks {
+    using StepFn = std::function<void(TurnState&)>;
+    // Index = step number (1..51): replaces the built-in step completely.
+    std::array<StepFn, kTurnStepCount + 1> replace{};
+    // The 100 draws of the AI empire ratings that open the research pass (step 16); not ported.
+    StepFn ai_ratings{};
+    // Step 31, after each empire's research check (empires highest first): the AI ship design rolls of an AI that
+    // gained a technology would run here. `draws_so_far` = draws of the step up to now.
+    std::function<void(TurnState&, int player)> after_player_research{};
+    // Step 46: a council convenes. The session (speeches, votes) needs the human; without a hook nothing happens.
+    StepFn council_session{};
+    // Called before and after every step that runs (the parity test compares draws and resyncs the generator there).
+    std::function<void(TurnState&, int step)> before_step{};
+    std::function<void(TurnState&, const StepRun&)> after_step{};
+};
+
+// Runs one end-of-turn on `state`: the 51 steps in order, then the stardate counter + 1. Every draw is logged in
+// state.draws; the generator's log pointer is reset on return. Steps whose condition is not met are listed with
+// ran = false.
+TurnReport run_turn(TurnState& state, const TurnRules& rules, const TurnHooks& hooks = {});
+
+}  // namespace openmoo2::sim

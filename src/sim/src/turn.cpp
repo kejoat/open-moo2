@@ -1,0 +1,585 @@
+#include "openmoo2/sim/turn.hpp"
+
+#include <algorithm>
+#include <utility>
+
+namespace openmoo2::sim {
+namespace {
+
+using K = StepKind;
+
+constexpr int kElim = 0x24;
+constexpr int kCtl = 0x28;
+constexpr int kHumanCtl = 100;
+constexpr int kTreasury = 0x32;
+constexpr int kNetIncome = 0xB2;
+constexpr int kKnownCost = 0x224;
+constexpr int kStarMarkOwner = 0x14;
+constexpr int kStarHandover = 0x67;
+
+const std::array<StepInfo, kTurnStepCount> kSteps = {{
+    {1, "screen_callback_assign", K::ui_only, "installs the progress callback"},
+    {2, "turn_progress_slices", K::ui_only, "progress bar shares"},
+    {3, "fn_invader_turn", K::not_ported, "race 13 routine (original/tools/invaders.py, no C++ port yet)"},
+    {4, "player_picks_restore", K::not_ported, "hypothesis: restores the race pick bytes once"},
+    {5, "ai_compute_data", K::not_ported, "AI data pass incl. the 100 rating draws (original/tools/ai_data.py)"},
+    {6, "diplomacy_pending_actions", K::ported, ""},
+    {7, "diplomacy_war_memory_update", K::not_ported, "hypothesis: AI war target memory"},
+    {8, "diplomacy_turn_begin", K::ported, ""},
+    {9, "diplomacy_ai_planner_pass", K::ported, ""},
+    {10, "diplomacy_attitude_drift", K::ported, ""},
+    {11, "ai_leader_turn", K::partial, "offers and rescues ported; the per-AI assignment is not"},
+    {12, "ai_empire_needs", K::not_ported, "AI colony planner area (#140)"},
+    {13, "ai_colony_planner_pass", K::not_ported, "AI colony planner area (#140)"},
+    {14, "ai_fleet_pass", K::not_ported, "hypothesis: AI fleet planner and move orders"},
+    {15, "ai_star_conquest_pass", K::not_ported, "hypothesis: defence buildings of lone-held stars"},
+    {16, "ai_research_pass", K::partial, "target choice ported; the 100 rating draws are a hook (ai_ratings)"},
+    {17, "ships_remove_dead", K::not_ported, "removes ships in mode 7 and 8"},
+    {18, "reports_clear", K::not_ported, "hypothesis: empties the report queue"},
+    {19, "treaty_values_step", K::not_ported, "hypothesis: treaty values grow"},
+    {20, "fleet_movement_pass", K::not_ported, "movement (#139)"},
+    {21, "spy_turn", K::ported, ""},
+    {22, "turn_colony_step", K::partial, "growth, integration, production; ship completion is an effect"},
+    {23, "absorb_pass", K::ported, "star hand-over marks and absorption are effects"},
+    {24, "frame_stack_pop", K::ui_only, "no game effect"},
+    {25, "turn_battle_search", K::not_ported, "battle list shuffle and opponent pick; the battle itself is combat.hpp"},
+    {26, "fn_determine_event", K::ported, ""},
+    {27, "leader_crew_training_step", K::not_ported, "crew training (no draws)"},
+    {28, "event_turn_effects", K::ported, ""},
+    {29, "supply_recall_pass", K::not_ported, "movement (#139): recall of ships beyond supply range"},
+    {30, "econ_colony_pass", K::ported, "first pass"},
+    {31, "turn_player_economy_step", K::partial,
+     "treasury income, known-tech cost and research check; maintenance not"},
+    {32, "star_blockade_pass", K::not_ported, "hypothesis: blockade masks"},
+    {33, "pop_transports_step", K::not_ported, "hypothesis: transports in flight"},
+    {34, "econ_colony_pass", K::ported, "second pass"},
+    {35, "ship_slots_reserve", K::not_ported, "hypothesis: free ship slots for queued builds"},
+    {36, "leader_experience_pass", K::ported, ""},
+    {37, "leader_timers", K::ported, ""},
+    {38, "colony_ground_pass", K::not_ported, "hypothesis: ground fights of new colonies"},
+    {39, "ships_drive_upgrade", K::not_ported, "hypothesis: ships take the best drive"},
+    {40, "star_controller_pass", K::not_ported, "hypothesis: star controller byte"},
+    {41, "contact_recalc", K::partial, "the loss of contacts ported; the contact recalculation itself is a hook"},
+    {42, "diplomacy_first_contact", K::not_ported, "human first contact handling"},
+    {43, "star_hold_mask_update", K::not_ported, "star hold masks"},
+    {44, "diplomacy_ai_messages", K::ported, ""},
+    {45, "diplomacy_turn_end", K::ported, ""},
+    {46, "council_trigger", K::partial, "the trigger test is ported; the session is a hook (council_session)"},
+    {47, "leader_offer_roll", K::ported, "one roll per empire, empire 0 first"},
+    {48, "event_messages", K::not_ported, "messages only"},
+    {49, "leader_stranded_marks", K::not_ported, "hypothesis: clears stranded-leader star marks"},
+    {50, "history_record", K::not_ported, "hypothesis: per-turn graph history"},
+    {51, "mouse_field_table_set", K::ui_only, "UI only"},
+}};
+
+class Lend {
+public:
+    Lend() = default;
+    Lend(const Lend&) = delete;
+    Lend& operator=(const Lend&) = delete;
+    ~Lend() {
+        for (auto& [a, b] : swaps_) {
+            std::swap(*a, *b);
+        }
+    }
+    // The port shell's table takes the loop's table for the scope of the step.
+    void table(RecordTable& shell, RecordTable& mine) {
+        std::swap(shell, mine);
+        swaps_.emplace_back(&shell, &mine);
+    }
+
+private:
+    std::vector<std::pair<RecordTable*, RecordTable*>> swaps_;
+};
+
+struct Ctx {
+    TurnState& ts;
+    const TurnRules& r;
+    const TurnHooks& hooks;
+    TurnReport& rep;
+    int step = 0;
+    std::vector<std::string> failures{};
+
+    void fail(const char* port, const char* what) {
+        rep.ok = false;
+        rep.error = "step " + std::to_string(step) + " (" + kSteps[static_cast<std::size_t>(step - 1)].label +
+                    "): " + port + ": " + what;
+    }
+    void effect(const char* source, std::vector<std::int64_t> v) { ts.effects.push_back({step, source, std::move(v)}); }
+};
+
+bool eliminated(const TurnState& ts, int p) {
+    return ts.players.u8(p, kElim) != 0;
+}
+bool is_ai(const TurnState& ts, int p) {
+    return ts.players.u8(p, kCtl) != kHumanCtl;
+}
+
+// Scalars every shell shares, set before each step (the ports may change counts only through effects).
+void sync_shells(TurnState& ts) {
+    ts.options.difficulty = ts.difficulty;
+    ts.options.stardate_x10 = ts.stardate;
+    auto set_research = [&ts](ResearchState& r) {
+        r.num_players = ts.num_players;
+        r.options = ts.options;
+    };
+    set_research(ts.research_shell);
+    set_research(ts.diplomacy.core);
+    set_research(ts.espionage.dip.core);
+    ts.diplomacy.galaxy_size = ts.galaxy_size;
+    ts.espionage.dip.galaxy_size = ts.galaxy_size;
+    ts.espionage.dip.mode = ts.diplomacy.mode;
+    ts.espionage.dip.flux_state = ts.diplomacy.flux_state;
+    ts.espionage.dip.hooks = ts.diplomacy.hooks;
+    ts.espionage.colony_count = ts.num_colonies;
+    ts.economy_shell.num_colonies = ts.num_colonies;
+    ts.economy_shell.num_players = ts.num_players;
+    ts.economy_shell.num_ships = ts.num_ships;
+    ts.economy_shell.difficulty = ts.difficulty;
+    ts.leader_state.num_players = ts.num_players;
+    ts.leader_state.num_stars = ts.num_stars;
+    ts.leader_state.stardate = ts.stardate;
+    EventWorld& ev = ts.event_world;
+    ev.num_players = ts.num_players;
+    ev.num_colonies = ts.num_colonies;
+    ev.num_ships = ts.num_ships;
+    ev.num_stars = ts.num_stars;
+    ev.stardate = ts.stardate;
+    ev.difficulty = ts.difficulty;
+    CouncilState& co = ts.council;
+    co.num_players = ts.num_players;
+    co.difficulty = ts.difficulty;
+    co.stardate = ts.stardate;
+    co.star_count = ts.num_stars;
+    co.mode = ts.game_mode;
+    co.dip_mode = ts.diplomacy.mode;
+}
+
+// Generator hand-over: the shell draws from a copy, the result goes back (the log pointer travels with the copy).
+class Stream {
+public:
+    Stream(TurnState& ts, Rng& shell) : ts_(ts), shell_(shell) { shell_ = ts_.rng; }
+    Stream(const Stream&) = delete;
+    Stream& operator=(const Stream&) = delete;
+    ~Stream() {
+        ts_.rng = shell_;
+        shell_.set_log(nullptr);
+    }
+
+private:
+    TurnState& ts_;
+    Rng& shell_;
+};
+
+// ---- diplomacy ----
+template <class Fn>
+void with_diplomacy(Ctx& c, Fn fn) {
+    TurnState& ts = c.ts;
+    Lend lend;
+    lend.table(ts.diplomacy.core.players, ts.players);
+    Stream stream(ts, ts.diplomacy.core.rng);
+    Diplomacy d(ts.diplomacy, c.r.diplomacy, c.r.research);
+    fn(d);
+    if (d.failed()) {
+        c.fail("diplomacy", "a research call the original would not leave");
+    }
+    for (const auto& e : ts.diplomacy.effects) {
+        c.effect("diplomacy", {static_cast<std::int64_t>(e.kind), e.a, e.b});
+    }
+    ts.diplomacy.effects.clear();
+}
+
+// ---- espionage ----
+template <class Fn>
+void with_espionage(Ctx& c, Fn fn) {
+    TurnState& ts = c.ts;
+    Lend lend;
+    lend.table(ts.espionage.dip.core.players, ts.players);
+    lend.table(ts.espionage.leaders, ts.leaders);
+    lend.table(ts.espionage.colonies, ts.colonies);
+    Stream stream(ts, ts.espionage.dip.core.rng);
+    Espionage e(ts.espionage, c.r.espionage, c.r.diplomacy, c.r.research, c.r.economy);
+    fn(e);
+    if (e.failed()) {
+        c.fail("espionage", "a research call the original would not leave");
+    }
+    for (const auto& fx : ts.espionage.effects) {
+        std::vector<std::int64_t> row{static_cast<std::int64_t>(fx.kind)};
+        row.insert(row.end(), fx.v.begin(), fx.v.end());
+        c.effect("espionage", std::move(row));
+    }
+    ts.espionage.effects.clear();
+}
+
+// ---- leaders ----
+template <class Fn>
+void with_leaders(Ctx& c, Fn fn) {
+    TurnState& ts = c.ts;
+    LeaderState& st = ts.leader_state;
+    Lend lend;
+    lend.table(st.players, ts.players);
+    lend.table(st.leaders, ts.leaders);
+    lend.table(st.ships, ts.ships);
+    lend.table(st.stars, ts.stars);
+    Stream stream(ts, st.rng);
+    Leaders l(st, c.r.leaders);
+    fn(l);
+    for (const auto& e : st.effects) {
+        c.effect("leaders", {static_cast<std::int64_t>(e.kind), e.a, e.b});
+    }
+    st.effects.clear();
+}
+
+// ---- economy ----
+template <class Fn>
+void with_economy(Ctx& c, Fn fn) {
+    TurnState& ts = c.ts;
+    EconomyState& st = ts.economy_shell;
+    Lend lend;
+    lend.table(st.colonies, ts.colonies);
+    lend.table(st.planets, ts.planets);
+    lend.table(st.stars, ts.stars);
+    lend.table(st.leaders, ts.leaders);
+    lend.table(st.players, ts.players);
+    lend.table(st.events, ts.events);
+    lend.table(st.ships, ts.ships);
+    Stream stream(ts, st.rng);
+    Economy e(st, c.r.economy);
+    fn(e);
+    for (const auto& x : st.effects) {
+        c.effect("economy", {static_cast<std::int64_t>(x.kind), x.colony, x.value});
+    }
+    st.effects.clear();
+    for (auto& n : st.notes) {
+        ts.notes.push_back(std::move(n));
+    }
+    st.notes.clear();
+}
+
+// ---- research ----
+template <class Fn>
+void with_research(Ctx& c, Fn fn) {
+    TurnState& ts = c.ts;
+    ResearchState& st = ts.research_shell;
+    Lend lend;
+    lend.table(st.players, ts.players);
+    Stream stream(ts, st.rng);
+    Research r(st, c.r.research);
+    fn(r);
+    for (const auto& e : st.effects) {
+        c.effect("research", {static_cast<std::int64_t>(e.kind), e.player, e.value});
+    }
+    st.effects.clear();
+}
+
+// ---- events ----
+template <class Fn>
+void with_events(Ctx& c, Fn fn) {
+    TurnState& ts = c.ts;
+    EventWorld& w = ts.event_world;
+    Lend lend;
+    lend.table(w.events, ts.events);
+    lend.table(w.players, ts.players);
+    lend.table(w.colonies, ts.colonies);
+    lend.table(w.planets, ts.planets);
+    lend.table(w.stars, ts.stars);
+    lend.table(w.ships, ts.ships);
+    lend.table(w.leaders, ts.leaders);
+    Stream stream(ts, w.rng);
+    Events e(w, c.r.events);
+    fn(e);
+    for (const auto& x : w.effects) {
+        std::vector<std::int64_t> row{static_cast<std::int64_t>(x.kind)};
+        row.insert(row.end(), x.v.begin(), x.v.end());
+        c.effect("events", std::move(row));
+    }
+    w.effects.clear();
+}
+
+// ---- council ----
+void council_effects(Ctx& c) {
+    for (const auto& x : c.ts.council.effects) {
+        std::vector<std::int64_t> row{static_cast<std::int64_t>(x.kind)};
+        row.insert(row.end(), x.v.begin(), x.v.end());
+        c.effect("council", std::move(row));
+    }
+    c.ts.council.effects.clear();
+}
+
+void absorb_pass(Ctx& c) {
+    TurnState& ts = c.ts;
+    CouncilState& st = ts.council;
+    // The hand-over marks of the stars live in the star records (+0x67 + empire).
+    st.star_marks.assign(static_cast<std::size_t>(std::max(ts.num_stars, 0)), {});
+    for (int s = 0; s < ts.num_stars; ++s) {
+        for (int p = 0; p < 8; ++p) {
+            st.star_marks[static_cast<std::size_t>(s)][static_cast<std::size_t>(p)] =
+                static_cast<std::uint8_t>(ts.stars.u8(s, kStarHandover + p));
+        }
+    }
+    {
+        Lend lend;
+        lend.table(st.players, ts.players);
+        Stream stream(ts, st.rng);
+        Council(st, c.r.council).absorb_vassals();
+    }
+    for (int s = 0; s < ts.num_stars; ++s) {
+        for (int p = 0; p < 8; ++p) {
+            ts.stars.w8(s, kStarHandover + p, st.star_marks[static_cast<std::size_t>(s)][static_cast<std::size_t>(p)]);
+        }
+    }
+    council_effects(c);
+}
+
+void council_trigger(Ctx& c) {
+    TurnState& ts = c.ts;
+    CouncilState& st = ts.council;
+    st.marked_stars = 0;
+    for (int s = 0; s < ts.num_stars; ++s) {
+        st.marked_stars += ts.stars.u8(s, kStarMarkOwner) != 0xFF ? 1 : 0;
+    }
+    bool convened = false;
+    {
+        Lend lend;
+        lend.table(st.players, ts.players);
+        Stream stream(ts, st.rng);
+        convened = Council(st, c.r.council).trigger();
+    }
+    if (convened) {
+        c.effect("council", {-1});  // a council convenes this turn
+        if (c.hooks.council_session) {
+            c.hooks.council_session(ts);
+        } else {
+            ts.notes.emplace_back("a council convened; no session hook set, the session was skipped");
+        }
+    }
+    council_effects(c);
+}
+
+// ---- steps with a small body of their own ----
+void ai_research_pass(Ctx& c) {
+    if (c.hooks.ai_ratings) {
+        c.hooks.ai_ratings(c.ts);
+    }
+    // The empires, highest first: the AIs that are still alive (the human is empire 0 and never takes part).
+    std::vector<int> order;
+    for (int p = c.ts.num_players - 1; p >= 0; --p) {
+        if (!eliminated(c.ts, p) && is_ai(c.ts, p)) {
+            order.push_back(p);
+        }
+    }
+    with_research(c, [&c, &order](Research& r) {
+        for (const int p : order) {
+            if (!r.ai_select_target(p).has_value()) {
+                c.fail("research", "an AI target choice the original would not leave");
+                return;
+            }
+        }
+    });
+}
+
+void player_economy_step(Ctx& c) {
+    TurnState& ts = c.ts;
+    for (int p = ts.num_players - 1; p >= 0 && c.rep.ok; --p) {
+        if (eliminated(ts, p)) {
+            continue;
+        }
+        // Income into the treasury (wraps like the original's 32-bit word).
+        ts.players.w32(p, kTreasury,
+                       static_cast<std::int64_t>(ts.players.u32(p, kTreasury)) + ts.players.i16(p, kNetIncome));
+        with_research(c, [&c, p](Research& r) {
+            c.ts.research_shell.players.w32(p, kKnownCost, static_cast<std::int64_t>(r.known_cost(p)));
+            if (!r.check_breakthrough(p).has_value()) {
+                c.fail("research", "a research completion the original would not leave");
+            }
+        });
+        if (c.hooks.after_player_research && c.rep.ok) {
+            c.hooks.after_player_research(ts, p);
+        }
+    }
+}
+
+void contact_recalc(Ctx& c) {
+    with_espionage(c, [](Espionage& e) { e.release_lost_contacts(); });
+}
+
+}  // namespace
+
+const std::array<StepInfo, kTurnStepCount>& turn_steps() {
+    return kSteps;
+}
+
+Expected<TurnRules, std::string> TurnRules::from_rule_file(const RuleFile& file) {
+    auto economy = EconomyRules::from_rule_file(file);
+    if (!economy) {
+        return Unexpected{economy.error()};
+    }
+    auto research = ResearchRules::from_rule_file(file);
+    if (!research) {
+        return Unexpected{research.error()};
+    }
+    auto diplomacy = DiplomacyRules::from_rule_file(file);
+    if (!diplomacy) {
+        return Unexpected{diplomacy.error()};
+    }
+    auto espionage = EspionageRules::from_rule_file(file);
+    if (!espionage) {
+        return Unexpected{espionage.error()};
+    }
+    auto leaders = LeaderRules::from_rule_file(file);
+    if (!leaders) {
+        return Unexpected{leaders.error()};
+    }
+    auto events = EventRules::from_rule_file(file);
+    if (!events) {
+        return Unexpected{events.error()};
+    }
+    auto council = CouncilRules::from_rule_file(file);
+    if (!council) {
+        return Unexpected{council.error()};
+    }
+    return TurnRules{*economy, *research, *diplomacy, *espionage, *leaders, *events, *council};
+}
+
+TurnReport run_turn(TurnState& ts, const TurnRules& rules, const TurnHooks& hooks) {
+    TurnReport rep;
+    Ctx c{ts, rules, hooks, rep};
+    ts.draws.clear();
+    ts.rng.set_log(&ts.draws);
+    // The AI data pass (step 5, not ported) stores per empire the number of empires it is in contact with (empire info
+    // +10, labels.csv empire_stat_ptr); the AI spy plan only starts when it is positive. Computed here from the contact
+    // table, which is what the pass reads (hypothesis, checked against the recorded spy draws).
+    ts.espionage.star_stat.fill(0);
+    for (int p = 0; p < ts.num_players && p < 8; ++p) {
+        int in_contact = 0;
+        for (int o = 0; o < ts.num_players; ++o) {
+            if (o != p && ts.players.u8(p, dip::kContact + o) != 0 && !eliminated(ts, o)) {
+                ++in_contact;
+            }
+        }
+        ts.espionage.star_stat[static_cast<std::size_t>(p)] = in_contact;
+    }
+
+    for (const StepInfo& info : kSteps) {
+        StepRun run;
+        run.step = info.number;
+        run.label = info.label;
+        run.kind = info.kind;
+        c.step = info.number;
+        // Conditions of the calls (turn-sequence.md section 2).
+        bool ran = true;
+        if (info.number == kStepInvaderTurn) {
+            ran = ts.options.invader_attacks != 0;
+        } else if (info.number == kStepCouncilTrigger) {
+            ran = ts.game_mode == 0 && ts.council.suppress_end == 0;
+        }
+        if (!ran) {
+            rep.runs.push_back(run);
+            continue;
+        }
+        run.ran = true;
+        sync_shells(ts);
+        ts.step_first_draw = ts.draws.size();
+        run.first_draw = ts.draws.size();
+        const std::size_t effects_before = ts.effects.size();
+        if (hooks.before_step) {
+            hooks.before_step(ts, info.number);
+        }
+        const auto& replace = hooks.replace[static_cast<std::size_t>(info.number)];
+        if (replace) {
+            run.hooked = true;
+            replace(ts);
+        } else {
+            switch (info.number) {
+                case kStepDiplomacyPendingActions:
+                    with_diplomacy(c, [](Diplomacy& d) { d.pending_actions(); });
+                    break;
+                case kStepDiplomacyTurnBegin:
+                    with_diplomacy(c, [](Diplomacy& d) { d.turn_begin(); });
+                    break;
+                case kStepDiplomacyAiPlannerPass:
+                    with_diplomacy(c, [](Diplomacy& d) { d.ai_planners(); });
+                    break;
+                case kStepDiplomacyAttitudeDrift:
+                    with_diplomacy(c, [](Diplomacy& d) { d.attitude_drift(); });
+                    break;
+                case kStepAiLeaderTurn:
+                    with_leaders(c, [](Leaders& l) { l.ai_offers(); });
+                    break;
+                case kStepAiResearchPass:
+                    ai_research_pass(c);
+                    break;
+                case kStepSpyTurn:
+                    with_espionage(c, [&c](Espionage& e) {
+                        if (!e.turn()) {
+                            c.fail("espionage", "a government outside the defence table");
+                        }
+                    });
+                    break;
+                case kStepTurnColonyStep:
+                    with_economy(c, [](Economy& e) { e.apply_all_colony_changes(); });
+                    break;
+                case kStepAbsorbPass:
+                    absorb_pass(c);
+                    break;
+                case kStepDetermineEvent:
+                    with_events(c, [](Events& e) { e.determine_event(); });
+                    break;
+                case kStepEventTurnEffects:
+                    with_events(c, [](Events& e) { e.turn_effects(); });
+                    break;
+                case kStepEconColonyPass:
+                case kStepEconColonyPassSecond:
+                    with_economy(c, [](Economy& e) { e.all_colony_calculations(); });
+                    break;
+                case kStepTurnPlayerEconomyStep:
+                    player_economy_step(c);
+                    break;
+                case kStepLeaderExperiencePass:
+                    with_leaders(c, [](Leaders& l) { l.experience_pass(); });
+                    break;
+                case kStepLeaderTimers:
+                    with_leaders(c, [](Leaders& l) { l.timers(); });
+                    break;
+                case kStepContactRecalc:
+                    contact_recalc(c);
+                    break;
+                case kStepDiplomacyAiMessages:
+                    with_diplomacy(c, [](Diplomacy& d) { d.ai_messages(); });
+                    break;
+                case kStepDiplomacyTurnEnd:
+                    with_diplomacy(c, [](Diplomacy& d) { d.turn_start(); });
+                    break;
+                case kStepCouncilTrigger:
+                    council_trigger(c);
+                    break;
+                case kStepLeaderOfferRoll:
+                    with_leaders(c, [&ts](Leaders& l) {
+                        for (int p = 0; p < ts.num_players; ++p) {
+                            l.offer_roll(p);
+                        }
+                    });
+                    break;
+                default:
+                    break;  // UI steps and explicit hook points without a hook: nothing to do
+            }
+        }
+        run.draws = ts.draws.size() - run.first_draw;
+        run.effects = ts.effects.size() - effects_before;
+        rep.runs.push_back(run);
+        if (hooks.after_step) {
+            hooks.after_step(ts, run);
+        }
+        if (!rep.ok) {
+            break;
+        }
+    }
+    ts.rng.set_log(nullptr);
+    if (rep.ok) {
+        ++ts.stardate;
+        sync_shells(ts);
+    }
+    return rep;
+}
+
+}  // namespace openmoo2::sim

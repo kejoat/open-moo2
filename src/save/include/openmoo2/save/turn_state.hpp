@@ -1,0 +1,26 @@
+#pragma once
+// From a parsed save to the state of the turn loop (docs/re/turn-sequence.md, issue #141): the seven record tables,
+// the counts, the stardate, the options and the generator state of the save, plus the globals the ports read from the
+// tail of the file (event options, council session, game mode). Only reads.
+#include <string_view>
+
+#include "openmoo2/core/expected.hpp"
+#include "openmoo2/save/save.hpp"
+#include "openmoo2/sim/turn.hpp"
+
+namespace openmoo2::save {
+
+inline constexpr std::size_t kGameModeOffset = 0x32698;        // u8: 0 single player, 1..3 multiplayer
+inline constexpr std::size_t kEventOptionOffset = 0x3233C;     // u8: random events option
+inline constexpr std::size_t kInvaderOptionOffset = 0x3240D;   // u8: race 13 attacks option (tail copy)
+inline constexpr std::size_t kCouncilSessionOffset = 0x32840;  // u16: session, also the diplomacy mode global
+inline constexpr std::size_t kCouncilWinnerOffset = 0x3283E;   // s16
+inline constexpr std::size_t kCouncilNextOffset = 0x32842;     // s16: turn of the next council
+inline constexpr std::size_t kGalaxySizeOffset = 0x104;        // u8 of the header: 0 small .. 4 huge
+
+// Fails like to_economy_state (too short, count or difficulty out of range); the message names file, offset, value.
+// The generator state of the save is the start of the turn. Not in the save: the stardate of the last random event
+// (set to 10 turns before the save, as in the event parity runs) and the delay since the last evaluation (5).
+[[nodiscard]] Expected<sim::TurnState, SaveError> to_turn_state(const SaveFile& save, std::string_view name = "<save>");
+
+}  // namespace openmoo2::save
