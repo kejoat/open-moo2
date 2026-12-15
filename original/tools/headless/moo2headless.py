@@ -416,7 +416,7 @@ def cmd_run(a):
     cmd = [DOSBOX, '--noprimaryconf', '-conf', base, '-conf', overlay,
            '-c', f'mount c "{INSTALL}"', '-c', f'mount c "{inst.save}" -t overlay', '-c', 'c:']
     if a.mode == 'game':
-        cmd += ['-c', 'ORION2', '-c', 'exit']
+        cmd += ['-c', os.environ.get('MOO2_EXE', 'ORION2'), '-c', 'exit']   # MOO2_EXE=ORION150: the community 1.50 loader
     elif a.mode == 'setsound':
         cmd += ['-c', 'SETSOUND', '-c', 'exit']
     pid = spawn(cmd, inst, 'dosbox.log')
