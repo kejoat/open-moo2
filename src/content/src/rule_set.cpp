@@ -95,6 +95,8 @@ Expected<GameRules, std::string> load_game_rules(const std::filesystem::path& ro
         return Unexpected{set.error()};
     }
     GameRules out;
+    out.ruleset = std::string{base};
+    out.rules_hash = rule_set_hash(*set);
     auto galaxy = sim::GalaxyRules::from_rule_file(*set);
     if (!galaxy) {
         return Unexpected{galaxy.error()};

@@ -3,6 +3,7 @@
 #include <cstdint>
 #include <filesystem>
 #include <memory>
+#include <optional>
 #include <span>
 #include <string>
 #include <string_view>
@@ -15,6 +16,7 @@
 #include "openmoo2/render/framebuffer.hpp"
 #include "openmoo2/render/geometry.hpp"
 #include "openmoo2/render/scaling.hpp"
+#include "openmoo2/save/sidecar.hpp"
 #include "openmoo2/ui/input.hpp"
 #include "openmoo2/ui/screen.hpp"
 #include "openmoo2/ui/video.hpp"
@@ -71,6 +73,10 @@ struct Session {
     std::shared_ptr<const save::SaveFile> save;       // the loaded save, only read
     std::shared_ptr<const content::GameRules> rules;  // the rule tables (Classic = the 1.31 set)
     std::uint16_t viewer = 0;                         // the player the screens show the game for
+    // The game's mode and the trusted sidecar of the loaded save: a save without sidecar (or with a stale or broken
+    // one) is Classic. Set by open_galaxy_map; a game without a save starts in the mode of the command line.
+    save::SidecarMode game_mode = save::SidecarMode::modern;
+    std::optional<save::Sidecar> sidecar{};
     struct EditionCheck;
     std::unique_ptr<EditionCheck> edition_check;
     // Starts the edition check of the data folder on its own thread (warnings arrive in the log when it is done).
@@ -93,6 +99,15 @@ struct Session {
 // the problem (no data folder, a broken save, missing pictures).
 [[nodiscard]] Expected<std::unique_ptr<ui::Screen>, std::string> open_galaxy_map(const Options& options,
                                                                                  Session& session);
+
+// The sidecar the program writes next to a save of this session: program version, the game's mode, the rule set of
+// `session.rules` and (kept from the loaded sidecar) the overlays and options. save_sha256 is set when writing.
+[[nodiscard]] save::Sidecar make_sidecar(const Session& session);
+
+// Writes `save` as the original's save file `path` and its sidecar `<path>.openmoo2` (make_sidecar). Returns the error
+// text (file and values), empty on success.
+[[nodiscard]] std::string write_game_save(const Session& session, const save::SaveFile& save,
+                                          const std::filesystem::path& path);
 
 // The colony screen of colony slot `colony` of the loaded save (`session.save`, `session.assets`); errors name the
 // colony, offset and value or the missing picture. Read-only: the save is never changed.

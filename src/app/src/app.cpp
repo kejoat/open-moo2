@@ -35,6 +35,7 @@
 #include "openmoo2/save/colony_state.hpp"
 #include "openmoo2/save/game_state.hpp"
 #include "openmoo2/save/save.hpp"
+#include "openmoo2/save/save_with_sidecar.hpp"
 #include "openmoo2/sim/player_view.hpp"
 #include "openmoo2/ui/assets.hpp"
 #include "openmoo2/ui/colony_screen.hpp"
@@ -425,13 +426,42 @@ ui::InputEvent key_event(std::uint32_t keycode, std::uint8_t modifiers) noexcept
     return e;
 }
 
+save::Sidecar make_sidecar(const Session& session) {
+    save::Sidecar sc;
+    const Version v = version();
+    sc.remake_version = std::format("{}.{}.{}", v.major, v.minor, v.patch);
+    sc.mode = session.game_mode;
+    if (session.sidecar) {
+        sc.overlays = session.sidecar->overlays;
+        sc.options = session.sidecar->options;
+    }
+    if (session.rules) {
+        sc.ruleset = session.rules->ruleset;
+        sc.rules_hash = session.rules->rules_hash;
+    }
+    return sc;
+}
+
+std::string write_game_save(const Session& session, const save::SaveFile& save, const std::filesystem::path& path) {
+    if (!session.rules) {
+        return std::format("{}: cannot write the save sidecar, no rule tables are loaded", path.string());
+    }
+    return save::write_save_with_sidecar(path, save, make_sidecar(session));
+}
+
 Expected<std::unique_ptr<ui::Screen>, std::string> open_galaxy_map(const Options& options, Session& session) {
     OPENMOO2_LOG_SCOPE("app::open_galaxy_map", "save={} data={}", options.load, options.data_dir);
-    auto save_read = save::read_save_file(content::from_utf8(options.load));
+    auto save_read = save::load_save_with_sidecar(content::from_utf8(options.load));
     if (!save_read) {
         return Unexpected<std::string>{save_read.error().message};
     }
-    auto save = std::make_shared<const save::SaveFile>(std::move(*save_read));
+    for (const std::string& warning : save_read->warnings) {
+        OPENMOO2_LOG_WARN("app", "{}", warning);
+    }
+    // No trusted sidecar = a Classic game, whatever the presentation mode (ADR 0007).
+    session.game_mode = save_read->mode();
+    session.sidecar = std::move(save_read->sidecar);
+    auto save = std::make_shared<const save::SaveFile>(std::move(save_read->save));
     auto state = save::to_game_state(*save, options.load);
     if (!state) {
         return Unexpected<std::string>{state.error().message};
@@ -595,6 +625,8 @@ int run(const Options& options) {
     }
     std::size_t next_event = 0;
     Session session;
+    session.game_mode =
+        options.presentation == Presentation::classic ? save::SidecarMode::classic : save::SidecarMode::modern;
     auto rules = load_rules(options);
     if (!rules) {
         report_error(rules.error());

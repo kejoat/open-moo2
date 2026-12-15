@@ -29,6 +29,8 @@ inline constexpr std::string_view kClassicRuleSet = "classic-1.31";
 struct GameRules {
     sim::GalaxyRules galaxy{};
     sim::EconomyRules economy{};
+    std::string ruleset{};     // base set id ("classic-1.31")
+    std::string rules_hash{};  // rule_set_hash of the resolved set, for the save sidecar
 };
 [[nodiscard]] Expected<GameRules, std::string> load_game_rules(const std::filesystem::path& root,
                                                                std::string_view base = kClassicRuleSet,

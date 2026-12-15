@@ -1,0 +1,36 @@
+#pragma once
+// Save and sidecar together (#124, docs/design/save-sidecar.md): writing a save also writes its sidecar, loading reads
+// it and decides whether it can be trusted. Nothing here ever fails a load because of the sidecar.
+#include <filesystem>
+#include <optional>
+#include <string>
+#include <vector>
+
+#include "openmoo2/core/expected.hpp"
+#include "openmoo2/save/save.hpp"
+#include "openmoo2/save/sidecar.hpp"
+
+namespace openmoo2::save {
+
+struct LoadedSave {
+    SaveFile save{};
+    // The sidecar that belongs to this save and is trusted; empty = Classic (no sidecar, a stale or a broken one).
+    std::optional<Sidecar> sidecar{};
+    SidecarMatch match = SidecarMatch::none;
+    // One sentence each for a sidecar that was ignored (stale, unreadable) or comes from a newer program version.
+    std::vector<std::string> warnings{};
+
+    [[nodiscard]] SidecarMode mode() const noexcept { return sidecar ? sidecar->mode : SidecarMode::classic; }
+};
+
+// Reads the save (errors as read_save_file) and the sidecar next to it. A sidecar that is missing gives Classic
+// silently; a stale, broken or newer one gives a warning (Classic for the first two), never an error.
+[[nodiscard]] Expected<LoadedSave, SaveError> load_save_with_sidecar(const std::filesystem::path& path);
+
+// Writes `path` as write_original_save_file does, then `<path>.openmoo2` from `settings` (its save_sha256 is set from
+// the bytes written, format_version and from_newer are ignored). The sidecar comes second, so a crash in between
+// leaves a stale one, which the load detects. Returns the error text, empty on success.
+[[nodiscard]] std::string write_save_with_sidecar(const std::filesystem::path& path, const SaveFile& save,
+                                                  Sidecar settings);
+
+}  // namespace openmoo2::save
