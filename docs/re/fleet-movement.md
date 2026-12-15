@@ -120,8 +120,21 @@ So the arrival turns shown for fleets follow a speed or building change at once.
 ## Live pairs
 
 `original/tools/movement_pairs.py BEFORE AFTER [--turns N]` applies the model's pass to the before save of a turn-harness pair and
-compares every ship that was moving with the after save (mode, position, trip field, turns left). Result (2026-12-15, headless
-instance, 1.31 EN): see the table in this section's footer (written when the runs finished).
+compares every ship that was moving with the after save (mode, position, trip field, turns left). *Verified 2026-12-15* (headless
+instance 5, 1.31 EN, saves from the fleet-icon experiments: human fleets with orders, in transit and AI fleets; ordinary turn
+clicks with the RNG state pinned):
+
+| Pairs | Moving ships | Position, mode, trip and turns left equal | Position equal |
+|---|---|---|---|
+| five older one-turn pairs (start of a game, AI scouts) | 17 | 17 | 17 |
+| fleet save, turn 1 (human ships ordered / in transit, AI ships, 15 moving) | 15 | 7 | 14 |
+| the same, turn 2 (7 moving) | 7 | 6 | 6 |
+
+All human ships equal in every turn. The AI ships differ only in mode / trip field / turns left: the AI gives a ship that has just
+arrived a new order **in the same turn, after the move** (visible as mode 1 and a new trip number in the after save at the star
+position the model computed), and AI orders given before the move change the trip (one ship of turn 1: its target changed). One
+ship in turn 2 moved 1 parsec instead of 3: it started next to a nebula, which the model does not have (pictures are not in saves);
+the 1-parsec crawl is the rule above. Multi-turn comparison (`--turns`) is only meaningful for ships nobody re-orders.
 
 ## Not covered / open
 
