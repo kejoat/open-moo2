@@ -93,7 +93,7 @@ step (0x50AD1).
 | 1 | `pending_actions` 1FFED | for every ordered pair of non-eliminated empires: pending 0 -> `declare_war`, 1 -> `make_peace`, 2 -> `break_treaty`; the byte becomes 0xFF | verified (oracle), (run) |
 | 2 | `turn_begin` 5090C | `relax_relations`; moves `event_amount` to `last_event` and clears the event and message arrays; ticks `bond` (> 0 -> -1, both sides); a **peace treaty whose bond reached 0 ends** (treaty 0); ticks the war length counter (limited war and war, stops at 250) | verified (oracle) |
 | 2a | `relax_relations` 50DAC | per pair (not in total war) and per component: `if < 0: += rnd(5)`, then `if < 50: += rnd(5)`; component 3 clamped to -200..200 | verified (oracle) |
-| 3 | AI planners 252A7 | AI asks the human (53EDB), scare events, event reaction, AI-AI treaties (2552D), the war planner (25DF1), peace ending (2670A), the tech swap (252C5); sections 6 and 6.8 | verified (oracle) except 53EDB (static) |
+| 3 | AI planners 252A7 | AI asks the human (53EDB, section 6.9), scare events, event reaction, AI-AI treaties (2552D), the war planner (25DF1), peace ending (2670A), the tech swap (252C5); sections 6 and 6.8 | verified (oracle), 53EDB too (part 3b) |
 | 4 | `attitude_drift` 4DD6B | section 3.1 | verified (oracle) |
 | 5 | AI messages to the human 4EB06 | chooses `message` per AI; sections 6.6 and 6.7 | verified (oracle), also with the war talk, wishes and offer assembly real (stand-ins only for galaxy lookups) |
 | 6 | `turn_end` 4DAB2 | clears unmet pairs, `pressure_on_humans`, change notices, saves `treaty_prev`, food-deficit counter (+1 per turn with negative food, else 0), **all four components +10 (capped at 0)**, countdowns, the turns-in-contact counters | verified (oracle) |
@@ -171,7 +171,7 @@ most 800, halved for each other war a fights; `score_ratio` (50164), `upkeep_rat
 Model: [`original/tools/diplomacy_ai.py`](../../original/tools/diplomacy_ai.py); check: [`original/tools/oracle/check_diplomacy_ai.py`](../../original/tools/oracle/check_diplomacy_ai.py)
 (*verified (oracle)* 2026-12-15: whole eight-record table, random state and, in the second pass, the argument of every draw equal for
 3,000 random tables per routine and pass; negative control fails). The per-turn AI planner pass (0x252A7, between `turn_begin` and
-`attitude_drift`) runs, in this order: ask of the human (0x53EDB, static, not ported), scare events (0x25C7C), reaction to events (0x252D5), AI-AI
+`attitude_drift`) runs, in this order: ask of the human (0x53EDB, ported in part 3b, 6.9), scare events (0x25C7C), reaction to events (0x252D5), AI-AI
 treaties (0x2552D, which ends with the alliance clean-up 0x25BC6), war planner (0x25DF1), peace ending (0x2670A); after them the tech
 swap between AIs (the loop at the end of 0x252A7, entry 0x252C5; ported in part 3, 6.8). Part 3 (#110, sections 6.5 to 6.8) adds
 [`original/tools/diplomacy_talk.py`](../../original/tools/diplomacy_talk.py) and its check
@@ -310,19 +310,47 @@ Per AI `i` and human `j` that have met, with no message queued yet (`message` = 
   above the score: the largest-population AI it has met, not at war with it, no human, and not tied by the council vote relation (+0xE72, *hypothesis*: Galactic Council
   vote); then fall-backs that look for a *smaller* population starting from 0 (so only a negative one could win; kept) and, on difficulty below 3, the largest of all it has met.
 
+**6.9 The AI asks the human; the audience answer (part 3b, #110; verified (oracle) 2026-12-15).** Model: `ai_ask_human` (0x53EDB) with its helper
+`ask_choice` (0x544A1), and `audience_answer` (0x5272D), all in `diplomacy_talk.py`. Check: `check_diplomacy_talk.py`, cases `ask`, `askall`, `audience`
+(2,500 random tables per routine in the real and the biased-generator pass, 0 mismatches: whole table, random state, stand-in calls, draw arguments; negative
+control fails). Stand-ins: the colony value sum of an empire (0xE5B17), the star overlap count (0xDCB47), plus those of 6.7. The helper 0x524FB is
+`make_peace`, 0x54CC0 the offer queue.
+
+- `ask_choice(a, h)` (0x544A1): the score of AI `a` about human `h` starts with attitude / 5 (attitude >= 50) or / 10, and adds: refusal pressure (refusals x -10 /
+  `threat_cap` of the personality, only with a reason byte +0x6CF set), a "no" mood that sets -150 (flag +0x60E with control byte 2, or more population than half the
+  human's colony sum; personality 3 with rnd(200) <= difficulty + 1; rnd(100) below the food-deficit counter +0x7EC; personality 0 with rnd(400) <= star overlap),
+  personality 1 with a stored war memory (+0x857 >= 200, target +0x837 set, strength ratio >= 100): -memory / 20, byte +0x7EE x 3 / 5, -ratio / 40 for a human that is far
+  stronger (ratio >= 300 or no population; not personality 5), -10 when the AI is the largest of at most two AIs (or the only one), a turn-statistics comparison from turn 100
+  (the human's growth over the last 40 turns above the AI's: -(difference) / 2), +10 / +20 for a non-aggression pact / alliance, a personality column (data 0x179080: -10 -5
+  -3 0 20 20 -10), +5 / +10 for the human's government 3 / race pick +0x8B3, the human's best officer, +15, minus difficulty. The chance to speak is `counter / sqrt(s^3 + 5)`
+  (s >= 0; counter +0x88F = turns since the last exchange) or `counter x -s` (16 bit), 0 with a treaty and personality value 4; a level is drawn (rnd(3) + ratio / 40 - 1, at least 1)
+  and checked with the offer assembly (all four parts allowed, treaty flag 1; level 0 when it builds nothing). Returns 0 when `rnd(100)` exceeds the chance or the counter is below 10; with
+  `rnd(16)` + difficulty < 16, level > 0 and the score not at the -150 floor: kind 4 (the AI has the largest population, mode word 1, level > 3, rnd(4) <= 3), else (0 when either side has
+  race pick +0x8B2) kind 1 when `rnd(4)` <= sqrt(level + 4), else 3; otherwise kind 2. It also gives a limit (200, 100 for the personality-3 mood, 150) and a reason code.
+- `ai_ask_human` (0x53EDB): for each living AI without a plan (+0x7C7 = -1) and at war with no human: clears the empty war memories, then asks `ask_choice` about every human it has met,
+  is not at war with, and with no treaty state 1..3 in the previous turn. Per human: with a bond (+0x72F) the AI only goes on with the chance of table 0x179070 (7 10 1 1 0 0 5),
+  else it waits 20 + rnd(20) turns (+0x816). Kind 2 (not personality value 4): clears both exchange counters; with no memory or memory value <= limit the AI waits and, when at war with other AIs,
+  makes peace with all of them if rnd(4) < difficulty; else with memory counter > 0 the stored target becomes the plan (+0x7C7, reason +0x7C9), it waits 20 + rnd(20) and makes peace with
+  all AIs it fights. Kinds 1, 3, 4: message 0x6A (reason stored in +0x887, wait 20..39) / 0x69 (wait 10..29) / 0x7C (+0x7CB = the human, wait 20..39), event amount 10000, event kind 0,
+  the offer queued. An AI that has a plan or fights a human only counts down: with timer 0 the plan is dropped.
+- `audience_answer(a, h, proposal)` (0x5272D): proposals 1 pact (hardness 75, comp 0), 2 alliance (reputation + 125; class 0 while attitude < 50), 3 peace (hardness = 25 x partners of the human
+  - 25 x partners of the AI + 100 + (strength ratio - 100) / 2 + 100 x systems the AI has seen of the human - 50 x the reverse - byte +0x7EE - reputation - trade ratio - war length + 9 + attitude, 16 bit;
+  class 0 while the war is shorter than 10), 7 trade (60), 8 research (40); other numbers give nothing (class 0, out kind 0). Class 0: up to four chances of 1 in 4 for the messages 0x8B
+  (+0x6DF set), 0x8C (personality 4 with +0x727), 0x8D (+0x7EE set), 0x8D + (+0x6CF), else 0x8A. Class 3: with rnd(3) = 1 and an alliance 0x88 (not for proposals 2 and 3), with rnd(4) = 1 and the human's
+  byte +0x6E7 about the AI 0x89, else 0x83 / 0x84 / 0x87 / 0x85 / 0x86 for 1 / 2 / 3 / 7 / 8. Classes 1 and 2: trade gives class 0 without a message, research class 0 with 0x8A; the others try a counter-offer (level 4, 8 for class 2; pact with
+  rnd(2) = 1, alliance with rnd(4) = 1, peace always; offer assembly without systems for 1 / 2, all four parts for 3) and give reply 0xAA with the offer (out kind 3 treaty, 1 BC, 2 system, 4 tech: every
+  part present is queued, the last one stays in the out kind), or class 0 with 0x8A when nothing could be built.
+- When 0x4EB06 runs: the end-of-turn routine 0x136B3 (the 40-odd steps of a turn) calls the planners 0x252A7 early and the chooser 0x4EB06 after the economy and event steps, followed by the diplomacy turn end 0x4DAB2:
+  once per turn for every AI that has met a human and has no message queued. 0x53EDB is the first step of 0x252A7; 0x5272D is called by the audience screen routine (0x19997) when the human proposes.
+  *Not understood*: in the headless original (start save, human and AIs with contact, no treaty, wish pressure 32767, later 1000 / 5000 / 300 poked) the pressure stayed unchanged after one turn (the wish path
+  always resets it), so the wish path is not reached in the live game under these conditions although the model's gate passes; the cause is open (section 7).
+
 ## 7. Open points
 
-- Not ported: the AI-asks-the-human step 0x53EDB (with its helper 0x544A1) and the audience answer routine 0x5272D (section 5.3 only lists the hardness numbers);
-  the galaxy lookups the offers use (0xDBDB8 systems seen, 0xE5BE3 / 0xE4A09 a system to offer) are injected stand-ins in the check. The original's C library sort runs
-  segment-register moves that the emulator does not execute, so the check replaces it by the ported library sort (`galaxygen.watcom_qsort`, verified there against recorded
-  games) on both sides.
-- First reading of the audience answer 0x5272D (*hypothesis*, not ported): proposal kind 1 (pact) asks the answer score with hardness 75 (component 0), kind 2 (alliance) with reputation + 125
-  and forces class 0 when the attitude is below 50, kind 3 (peace) with a war score (partners, strength, systems seen, trade) and forces class 0 while the war is shorter than 10 turns,
-  kind 7 uses 60, kind 8 uses 40, kinds 4 to 6 give no answer; the class (0 flat refusal .. 3 accepts) then picks the reply message number through chains of `rnd(4) = 1` tests on
-  +0x6DF, personality 4 with +0x727, +0x7EE and +0x6CF, or calls the offer assembly (levels 8 and up for a counter-offer) and queues counter-offers (message 0xAA; out parameters: kind 1 BC,
-  2 system, 3 treaty, 4 tech). The two jump tables at 0x526FD / 0x5270D (class to branch) are still to decode.
-- Live: an AI wish towards a human (wish pressure and contact poked, one turn) produced no message and left the pressure unchanged (2026-12-15), so the message chooser's own
-  trigger conditions (when the original calls it) are still open; the offers and wishes are checked in the emulator only.
+- Ported in part 3b: 0x53EDB, 0x544A1 and 0x5272D (6.9). The galaxy lookups the offers use (0xDBDB8 systems seen, 0xE5BE3 / 0xE4A09 a system to offer, 0xE5B17, 0xDCB47) are injected stand-ins in the check.
+  The original's C library sort runs segment-register moves that the emulator does not execute, so the check replaces it by the ported library sort (`galaxygen.watcom_qsort`, verified there against
+  recorded games) on both sides.
+- Live: an AI wish towards a human (wish pressure and contact poked, one turn) produced no message and left the pressure unchanged (2026-12-15), so the cause is still open (the chooser itself runs every turn end, 6.9; a repeat with pressure 1000 / 5000 / 300 left all three values unchanged, 2026-12-15); the offers and wishes are checked in the emulator only.
 - Per-turn recovery in a war: the human-side components after one war turn read -185 (model of the routines checked here: -190 + the rnd(5) pair of
   `relax_relations`, **verified (run)** to within that random pair).
 - What +0x6CF, +0x6E7, +0x757..+0x777, +0x7DC..+0x7CC (AI plan fields) and +0x60C / +0x60E mean beyond the way the planners use them.

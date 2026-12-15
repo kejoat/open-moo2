@@ -6,7 +6,7 @@ Second part of `diplomacy.py` (rules: docs/re/diplomacy.md section 6). Same conv
 Routines that start screens or messages are not part of the model; the choice of a peace partner is ported in
 `diplomacy_talk.py` (#110) and may be replaced by a stand-in that the caller injects (`Dip.peace_partner`).
 
-Routine order of the AI planner pass (`ai_planners`): asks of the human (not ported), scare events, reaction to events,
+Routine order of the AI planner pass (`ai_planners`): asks of the human (`diplomacy_talk.ai_ask_human`), scare events, reaction to events,
 AI-AI treaties, war planner, peace ending, tech swap (`diplomacy_talk.tech_swap`).
 """
 from __future__ import annotations
@@ -367,11 +367,10 @@ def _mark_strong_neighbours(d: Dip, i: int, kind: list, why: list) -> None:
 
 # --- the whole planner pass -----------------------------------------------------------------------------------------
 def ai_planners(d: Dip, ask_human=None) -> list:
-    """0x252A7: the per-turn AI planner pass in the original's order. The AI's ask of the human (0x53EDB) is not ported; a caller
-    may pass a stand-in. Returns the log of the peace ending."""
-    from diplomacy_talk import tech_swap
-    if ask_human:
-        ask_human(d)
+    """0x252A7: the per-turn AI planner pass in the original's order. The AI's ask of the human (0x53EDB) is the ported
+    `diplomacy_talk.ai_ask_human` unless a caller passes a stand-in. Returns the log of the peace ending."""
+    from diplomacy_talk import ai_ask_human, tech_swap
+    (ask_human or ai_ask_human)(d)
     scare_events(d)
     ai_react_events(d)
     ai_treaties(d)

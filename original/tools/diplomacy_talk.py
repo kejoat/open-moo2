@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import research as R
 from diplomacy import (
+    answer_class, trade_volume_ratio, war_partners, O_PREV_TREATY, O_GOV, O_PICK_CHARM, O_PERS, O_EV_AMT, O_EV_KIND, O_EV_POOL, O_BOND, O_V7EC, O_REFUSALS, make_peace, strength_ratio, temper,
     O_ATT, O_CONTACT, O_CTL, O_ELIM, O_OWN, O_POP, O_POWER, O_TREATY, O_V6FF, REC, Dip, cdiv, s8, s16, s32)
 from galaxygen import watcom_qsort
 
@@ -544,3 +545,341 @@ def ai_wish(d: Dip, a: int, b: int) -> None:
                 d.effects.append(("queue_offer", a, b))
                 return
     clear_wish_pressure(d, a, b)
+
+
+# --- the AI asks the human (0x53EDB with its helper 0x544A1) --------------------------------------------------------------
+O_PLAN = 0x7C7            # s16 per record: AI plan target (-1 none)
+O_PLAN_REASON = 0x7C9     # u8 per record: reason code of that plan
+O_PLAN_WAR = 0x7CB        # u8 per record: empire an AI plans to attack (set by the "ask" kind 4)
+O_ASK_COUNTER = 0x88F     # u8[8]: turns since the AI last asked / was answered by this empire
+O_ASK_TIMER = 0x816       # u8 per record: wait before the AI speaks up again
+O_MEMORY_TARGET = 0x837   # s16[8]: remembered war target for this empire (-1 none)
+O_MEMORY_COUNT = 0x847    # s16[8]: counter of that memory
+O_MEMORY_VALUE = 0x857    # s32[8]: value of that memory
+O_ASK_REASON = 0x887      # u8[8]: reason code of the last ask
+O_V6CF = 0x6CF
+O_V60E = 0x60E
+O_V627 = 0x627
+O_HIST = 0xB9B            # u8 per record: statistics by turn (array read by the ask routine)
+
+
+def _add16(ebx: int, w: int) -> int:
+    """`ADD BX, w`: only the low half of the register changes."""
+    e = ebx & 0xFFFFFFFF
+    return s32((e & 0xFFFF0000) | ((e + w) & 0xFFFF))
+
+
+def _hist(d: Dip, p: int, i: int) -> int:
+    pos = p * REC + O_HIST + i
+    if not 0 <= pos < len(d.t):
+        raise IndexError(f"statistics index {i} of empire {p} outside the table")
+    return d.t[pos]
+
+
+def ask_choice(d: Dip, a: int, h: int):
+    """0x544A1: what AI `a` wants to ask of human `h` this turn. Returns (kind, limit, reason): kind 0 nothing, 1 a request
+    about the relation (reason code in `reason`), 2 the AI acts on its stored war target, 3 and 4 other requests; `limit` and
+    `reason` are None for kind 0. The score sums the AI's mood, its pressure (refusal counter), its fear, the stored war
+    memory and the human's strength; the chance to speak is a function of it and of the turns since the last talk."""
+    tb = d.tables
+    att = d.i8(a, O_ATT, h)
+    best = ebx = cdiv(att, 5 if att >= 50 else 10)
+    reason, limit = 0x43, 200
+    ref = d.i8(a, O_REFUSALS, h)
+    if ref > 0 and d.u8(a, O_V6CF, h) != 0:
+        t = cdiv(ref * -10, s16(tb.threat_cap[temper(d, a, h)]))
+        if s16(t) < s16(ebx):
+            best = t
+            reason = d.u8(a, O_V6CF, h) + 0x46
+        ebx = s32(ebx + t)
+    if d.u8(a, O_V60E) == 1:
+        if d.u8(a, O_CTL) == 2 or d.i16(a, O_POP) > cdiv(s16(d.colony_total(h)), 2):
+            best = ebx = -0x96
+            reason = 0x72
+    if d.u8(a, O_PERS) == 3 and d.rnd(200) <= d.difficulty + 1:
+        best = ebx = -0x96
+        reason = 0x6D
+        limit = 100
+    if d.rnd(100) < d.i16(a, O_V7EC):
+        best = ebx = -0x96
+        reason = 0x77
+    if d.u8(a, O_PERS) == 1:
+        if strength_ratio(d, a, h) >= 100 and d.i32(a, O_MEMORY_VALUE, h) >= 200 and d.i16(a, O_MEMORY_TARGET, h) != -1:
+            v = cdiv(s32(-d.i32(a, O_MEMORY_VALUE, h)), 20)
+            if s16(v) < s16(best):
+                reason = 0x73
+                best = v
+            ebx = s32(ebx + v)
+    if d.u8(a, O_PERS) == 0:
+        x = s16(d.star_overlap(a, h))
+        if d.rnd(400) <= x:
+            best = ebx = -0x96
+            reason = 0x79
+    v = cdiv(d.i8(a, O_V7EE, h) * 3, 5)
+    if s16(v) < s16(best) and s8(d.u8(a, 0x7F6, h)) != -1:
+        best = v
+        reason = 0xB1 if s8(d.u8(a, 0x7F6, h)) == a else 0xB0
+    ebx = s32(ebx + v)
+    sr = strength_ratio(d, a, h)
+    if sr >= 300 or d.i16(a, O_POP) <= 0:
+        if d.u8(a, O_PERS) != 5:
+            v = cdiv(-strength_ratio(d, a, h), 40)
+            if s16(v) < s16(best):
+                reason = 0x70
+                best = v
+            limit = 150
+            ebx = s32(ebx + v)
+    cnt = 0
+    maxpop = 0
+    for k in range(d.n):
+        if not _human(d, k) and d.u8(k, O_ELIM) == 0:
+            cnt += 1
+            if k != a and s16(maxpop) < d.i16(k, O_POP):
+                maxpop = d.i16(k, O_POP)
+    if (cnt < 3 and d.i16(a, O_POP) > s16(maxpop)) or cnt == 1:
+        if -10 < s16(best):
+            reason = 0xB2
+            best = -10
+        limit = 150
+        ebx = s32(ebx - 10)
+    t = s16((d.stardate & 0xFFFF) - 0x88B9)
+    if t >= 100:
+        t2 = 0x135 if t >= 0x15E else s16(t - 0x28)
+        sa = s16(_hist(d, a, t) - _hist(d, a, t2))
+        sb = s16(_hist(d, h, t) - _hist(d, h, t2))
+        if sb > sa:
+            v = cdiv(-(sb - sa), 2)
+            if s16(v) < s16(best):
+                reason = 0x75
+                best = v
+            ebx = s32(ebx + v)
+    tr = d.u8(a, O_V627, h)
+    if tr == 1:
+        ebx = s32(ebx + 10)
+    if tr == 2:
+        ebx = s32(ebx + 20)
+    ebx = _add16(ebx, tb.ask_bias[temper(d, a, h)])
+    if d.u8(h, O_GOV) == 3:
+        ebx = s32(ebx + 5)
+    if d.u8(h, O_PICK_CHARM) == 1:
+        ebx = s32(ebx + 10)
+    ebx = s32(ebx + (d.leader_bonus(h) if d.leader_bonus else 0))
+    ebx = s32(ebx + 0xF - d.difficulty)
+    s = s16(ebx)
+    counter = d.u8(a, O_ASK_COUNTER, h)
+    if s >= 0:
+        from economy import int_sqrt
+        chance = s16(counter // int_sqrt((s * s * s + 5) & 0xFFFFFFFF))
+    else:
+        chance = s16(counter * (-ebx))
+    if tr in (1, 2) and temper(d, a, h) == 4:
+        chance = 0
+    lvl = d.rnd(3) + cdiv(strength_ratio(d, a, h), 40) - 1
+    if lvl < 1:
+        lvl = 1
+    build = d.build_offer or (lambda *args: build_offer_call(d, *args))
+    if (build(a, h, 1, lvl, (1, 1, 1)) & 0xFFFF) == 0:
+        lvl = 0
+    if d.rnd(100) > chance:
+        return 0, None, None
+    if d.u8(a, O_ASK_COUNTER, h) < 10:
+        return 0, None, None
+    if d.rnd(16) + d.difficulty < 16 and lvl > 0 and s16(best) != -0x96:
+        flag = True
+        for k in range(d.n):
+            if d.i16(a, O_POP) < d.i16(k, O_POP) and k != a:
+                flag = False
+        if d.rnd(4) <= 3 and flag and s16(d.mode) == 1 and lvl > 3:
+            return 4, limit, reason
+        if d.u8(a, O_PICK_B2) != 0 or d.u8(h, O_PICK_B2) != 0:
+            return 0, None, None
+        from economy import int_sqrt
+        r = d.rnd(4)
+        return (1 if r <= int_sqrt(lvl + 4) else 3), limit, reason
+    return 2, limit, reason
+
+
+def ai_ask_human(d: Dip) -> None:
+    """0x53EDB, first step of the AI planner pass: every AI that has no plan and is at war with no human looks at each human
+    it has met (not at war, not in a treaty change of the last turn): `ask_choice` says what it wants. Kind 2 stores the
+    war target of the memory as the plan (and may make peace with the AIs it fights), kinds 1, 3 and 4 queue a message with an
+    offer; a bond (treaty protection) lets the AI speak only with the chance the personality gives."""
+    n = d.n
+    for a in range(n):
+        if _human(d, a) or d.u8(a, O_ELIM) != 0:
+            continue
+        hum_war = ai_war = 0
+        for k in range(n):
+            if s8(d.u8(a, O_TREATY, k)) >= 4:
+                if _human(d, k):
+                    hum_war += 1
+                else:
+                    ai_war += 1
+        if not (d.i16(a, O_PLAN) == -1 and hum_war <= 0):
+            if d.u8(a, O_ASK_TIMER) == 0:
+                d.set16(a, O_PLAN, 0, -1)
+            continue
+        for k in range(n):
+            if d.i16(a, O_MEMORY_TARGET, k) == -1:
+                d.set16(a, O_MEMORY_COUNT, k, 0)
+                d.t[a * REC + O_MEMORY_VALUE + 4 * k:a * REC + O_MEMORY_VALUE + 4 * k + 4] = bytes(4)
+        kind = [0] * 8
+        lim = [0] * 8
+        why = [0] * 8
+        for k in range(n):
+            if _human(d, k) and s8(d.u8(a, O_TREATY, k)) < 4 and d.u8(a, O_OWN, k) == 1 and d.u8(a, O_CONTACT, k) == 1 \
+                    and d.u8(k, O_ELIM) == 0 and d.u8(a, O_PREV_TREATY, k) not in (1, 2, 3):
+                kk, lm, rs = ask_choice(d, a, k)
+                kind[k] = kk
+                if lm is not None:
+                    lim[k], why[k] = s16(lm), rs & 0xFFFF
+        for k in range(n):
+            if d.u8(a, O_BOND, k) != 0:
+                if not d.rnd(100) <= s16(d.tables.break_peace_pct[temper(d, a, k)]) and kind[k] != 0:
+                    d.set8(a, O_ASK_TIMER, 0, d.rnd(20) + 0x14)
+                    continue
+            kd = kind[k]
+            if kd == 2 and temper(d, a, k) != 4:
+                d.set8(a, O_ASK_COUNTER, k, 0)
+                d.set8(k, O_ASK_COUNTER, a, 0)
+                tgt = d.i16(a, O_MEMORY_TARGET, k)
+                if tgt == -1 or d.i32(a, O_MEMORY_VALUE, k) <= lim[k]:
+                    d.set8(a, O_ASK_TIMER, 0, d.rnd(20) + 0x14)
+                    if ai_war > 0 and d.rnd(4) < d.difficulty:
+                        _peace_all(d, a)
+                elif d.i16(a, O_MEMORY_COUNT, k) > 0:
+                    d.set16(a, O_PLAN, 0, tgt)
+                    d.set8(a, O_PLAN_REASON, 0, why[k])
+                    d.set8(a, O_ASK_TIMER, 0, d.rnd(20) + 0x14)
+                    if ai_war > 0:
+                        _peace_all(d, a)
+                continue
+            if kd == 1:
+                d.set8(a, O_ASK_COUNTER, k, 0)
+                d.set8(k, O_ASK_COUNTER, a, 0)
+                d.set8(a, O_ASK_REASON, k, why[k])
+                d.set8(a, O_ASK_TIMER, 0, d.rnd(20) + 0x14)
+                msg = 0x6A
+            elif kd == 3:
+                d.set8(a, O_ASK_COUNTER, k, 0)
+                d.set8(k, O_ASK_COUNTER, a, 0)
+                msg = 0x69
+                d.set8(a, O_ASK_TIMER, 0, d.rnd(20) + 0x0A)
+            elif kd == 4:
+                d.set8(a, O_PLAN_WAR, 0, k)
+                d.set8(a, O_ASK_COUNTER, k, 0)
+                d.set8(k, O_ASK_COUNTER, a, 0)
+                msg = 0x7C
+                d.set8(a, O_ASK_TIMER, 0, d.rnd(20) + 0x14)
+            else:
+                continue
+            d.set16(a, O_EV_AMT, k, 10000)
+            d.set8(a, O_EV_KIND, k, 0)
+            d.set8(a, O_EV_POOL, k, msg)
+            d.effects.append(("queue_offer", a, k))
+
+
+def _peace_all(d: Dip, a: int) -> None:
+    """Make peace with every AI the empire is at war with (the helper 0x524FB per pair)."""
+    for b in range(d.n):
+        if not _human(d, b) and s8(d.u8(a, O_TREATY, b)) >= 4:
+            make_peace(d, a, b)
+
+
+# --- the answer of an AI to a proposal of the human in an audience (0x5272D) ---------------------------------------------------
+def _refusal_message(d: Dip, a: int, h: int) -> int:
+    """Class 0 (flat refusal) of every proposal: up to four chances of 1 in 4, each for one reason, else the plain refusal."""
+    if d.rnd(4) == 1 and d.u8(a, 0x6DF, h) != 0:
+        return 0x8B
+    if d.rnd(4) == 1 and d.u8(a, O_PERS) == 4 and d.u8(a, 0x727, h) != 0:
+        return 0x8C
+    if d.rnd(4) == 1 and d.u8(a, O_V7EE, h) != 0:
+        return 0x8D
+    if d.rnd(4) == 1 and d.u8(a, O_V6CF, h) != 0:
+        return d.u8(a, O_V6CF, h) + 0x8D
+    return 0x8A
+
+
+def _counter_offer(d: Dip, a: int, h: int, level: int, treaty_ok: int, stack: tuple, out: dict) -> bool:
+    """Build the offer (0x4F93B) the AI makes back and fill the out parameters; one queue call per part of the offer."""
+    build = d.build_offer or (lambda *args: build_offer_call(d, *args))
+    if (build(a, h, treaty_ok, level, stack) & 0xFFFF) != 1:
+        return False
+    bc, tech = d.offer_globals
+    star, treaty = d.offer_extra
+    if treaty != 0:
+        out["kind"], out["treaty"] = 3, s8(treaty)
+        d.effects.append(("queue_offer", a, h))
+    if bc != 0:
+        out["kind"], out["bc"] = 1, bc
+        d.effects.append(("queue_offer", a, h))
+    if s16(star) != -1:
+        out["kind"], out["star"] = 2, star
+        d.effects.append(("queue_offer", a, h))
+    if tech != 0:
+        out["kind"], out["tech"] = 4, tech
+        d.effects.append(("queue_offer", a, h))
+    return True
+
+
+def audience_answer(d: Dip, a: int, h: int, kind: int):
+    """0x5272D: AI `a` answers the proposal `kind` (1 pact, 2 alliance, 3 peace, 7 trade, 8 research; others give no answer) of
+    human `h`. Returns (class, message, out): the answer class (0 flat refusal, 1 reluctant, 2 refusal, 3 accepts), the
+    number of the reply message (None when the routine leaves it untouched), and the counter-offer the AI makes (`out`: key
+    "kind" 0 none, 1 BC, 2 system, 3 treaty, 4 tech, plus the value under "bc" / "star" / "treaty" / "tech", the last one set
+    wins; "kind" is always written). A counter-offer of a class 1 / 2 answer is queued once per part."""
+    out = {"kind": 0}
+    msg = None
+    cls = 0
+    if kind not in (1, 2, 3, 7, 8):
+        return 0, None, out
+    if kind == 1:
+        cls = answer_class(d, a, h, 0x4B, 0)
+    elif kind == 2:
+        cls = answer_class(d, a, h, s16(d.i8(a, 0x6D7, h) + 0x7D), 0)
+        if d.i8(a, O_ATT, h) < 0x32:
+            cls = 0
+    elif kind == 3:
+        seen = d.seen_systems
+        c = 100 - 25 * s16(war_partners(d, a, h))
+        acc = 25 * s16(war_partners(d, h, a)) + c + cdiv(strength_ratio(d, a, h) - 100, 2)
+        acc += seen(a, h) * 100
+        acc -= seen(h, a) * 50
+        acc = acc - d.i8(a, O_V7EE, h) - d.i8(a, 0x6D7, h) - s16(trade_volume_ratio(d, a, h))
+        hard = s16((acc & 0xFFFF) - d.u8(a, 0x717, h) + 9 + d.i8(a, O_ATT, h))
+        cls = answer_class(d, a, h, hard, 0)
+        if d.u8(a, 0x717, h) < 10:
+            cls = 0
+    else:
+        cls = answer_class(d, a, h, 0x3C if kind == 7 else 0x28, 0)
+    cls &= 0xFFFF
+    if cls > 3:
+        return cls, msg, out
+    if cls == 0:
+        return cls, _refusal_message(d, a, h), out
+    if cls == 3:
+        if kind in (2, 3):                    # no alliance-partner remark for these two
+            msg = 0x89 if d.rnd(4) == 1 and d.u8(h, 0x6E7, a) != 0 else (0x84 if kind == 2 else 0x87)
+        else:
+            if d.rnd(3) == 1 and d.u8(a, O_TREATY, h) == 2:
+                return cls, 0x88, out
+            if d.rnd(4) == 1 and d.u8(h, 0x6E7, a) != 0:
+                msg = 0x89
+            else:
+                msg = {1: 0x83, 3: 0x87, 7: 0x85, 8: 0x86}[kind]
+        return cls, msg, out
+    # classes 1 and 2: a counter-offer (level 4 / 8) or nothing
+    if kind == 7:
+        return 0, None, out
+    if kind == 8:
+        return 0, 0x8A, out
+    level = 8 if cls == 2 else 4
+    if kind in (1, 2):
+        if d.rnd(2 if kind == 1 else 4) != 1:
+            return 0, 0x8A, out
+        ok = _counter_offer(d, a, h, level, 0, (1, 1, 0), out)
+    else:
+        ok = _counter_offer(d, a, h, level, 1, (1, 1, 1), out)
+    if not ok:
+        return 0, 0x8A, out
+    return cls, 0xAA if out["kind"] else None, out

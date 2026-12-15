@@ -31,7 +31,8 @@ from moo2rng import Moo2Rng  # noqa: E402
 from galaxygen import watcom_qsort  # noqa: E402
 from oracle.emu import OracleError  # noqa: E402
 
-ADDR = dict(swap=0x252C5, partner=0x27A3D, offer=0x4F93B, wartalk=0x4F694, messages=0x4EB06, wish=0x501CA, gift=0x2720F, gate=0x2736E, will=0x26FBA)
+ADDR = dict(ask=0x544A1, askall=0x53EDB, audience=0x5272D, swap=0x252C5, partner=0x27A3D, offer=0x4F93B, wartalk=0x4F694, messages=0x4EB06, wish=0x501CA, gift=0x2720F, gate=0x2736E, will=0x26FBA)
+STUB_COLONY, STUB_OVERLAP = 0xE5B17, 0xDCB47
 STUB_SEEN, STUB_STAR, STUB_STAR_OK, STUB_QUEUE, STUB_QSORT = 0xDBDB8, 0xE5BE3, 0xE4A09, 0x54CC0, 0x133EF4
 G_OFFER_BC, G_OFFER_STAR, G_OFFER_KIND, G_OFFER_TECH = 0x193580, 0x193582, 0x193584, 0x193587
 G_RIVALS = 0x1A310C
@@ -55,10 +56,16 @@ class TalkCheck(C.Check):
         self.mlog: list = []
         self.mmodel: list = []
         self.offer_chance = tuple(int.from_bytes(self.o.read(0x178D54 + 2 * i, 2), 'little', signed=True) for i in range(8))
+        rd = lambda a: tuple(int.from_bytes(self.o.read(a + 2 * i, 2), 'little', signed=True) for i in range(8))  # noqa: E731
+        self.threat_cap, self.break_pct, self.ask_bias = rd(0x178CF0), rd(0x179070), rd(0x179080)
         self.tier_rank = tuple(self.o.r8(0x17591A + 0x17 * f) for f in range(-1, 83))
         self.seen: dict = {}
         self.stars: tuple = (-1,)
         self.star_ok: tuple = (0,)
+        self.colony: dict = {}
+        self.overlap: dict = {}
+        self.o.replace(STUB_COLONY, self._colony_stub)
+        self.o.replace(STUB_OVERLAP, self._overlap_stub)
         self.o.replace(STUB_SEEN, self._seen_stub)
         self.o.replace(STUB_STAR, self._star_stub)
         self.o.replace(STUB_STAR_OK, self._star_ok_stub)
@@ -78,6 +85,16 @@ class TalkCheck(C.Check):
         for i, e in enumerate(items):
             o.write(base + size * i, e)
         return None
+
+    def _colony_stub(self, o, regs):
+        h = regs["eax"] & 0xFFFF
+        self.mlog.append(("colony", h))
+        return self.colony.get(h, 0) & 0xFFFFFFFF
+
+    def _overlap_stub(self, o, regs):
+        a, h = regs["eax"] & 0xFFFF, regs["edx"] & 0xFFFF
+        self.mlog.append(("overlap", a, h))
+        return self.overlap.get((a, h), 0) & 0xFFFFFFFF
 
     def _seen_stub(self, o, regs):
         a, b = regs["eax"] & 0xFFFF, regs["edx"] & 0xFFFF
@@ -111,7 +128,9 @@ class TalkCheck(C.Check):
         d.research = (rt, self.ai)
         d.tech_options = self.opts
         tier = tuple(x + 1 if (self.control and i == 5) else x for i, x in enumerate(self.tier_rank))
-        d.tables = dataclasses.replace(d.tables, tier_rank=tier, offer_chance=self.offer_chance)
+        ask_bias = tuple(x + (1 if self.control and i == 4 else 0) for i, x in enumerate(self.ask_bias))
+        d.tables = dataclasses.replace(d.tables, tier_rank=tier, offer_chance=self.offer_chance, threat_cap=self.threat_cap,
+                                       break_peace_pct=self.break_pct, ask_bias=ask_bias)
         self.mmodel = []
 
         def seen(a, b):
@@ -126,6 +145,15 @@ class TalkCheck(C.Check):
             self.mmodel.append(("star_ok", a, b, c))
             return bool(self.star_ok[(a + b + c) % len(self.star_ok)])
         d.seen_systems, d.star_offer, d.star_offer_ok = seen, star, star_ok
+
+        def colony(h):
+            self.mmodel.append(("colony", h))
+            return self.colony.get(h, 0)
+
+        def overlap(a, h):
+            self.mmodel.append(("overlap", a, h))
+            return self.overlap.get((a, h), 0)
+        d.colony_total, d.star_overlap = colony, overlap
         d.effects = AI._Log(self.mmodel)
         if self.forced:
             self.frng = AI.ForcedRng(self.fseed, state)
@@ -252,6 +280,146 @@ class TalkCheck(C.Check):
         sd2 = rng.choice([35150, 35151, 36000, 40000, 35149, stardate])
         go("partner", lambda: _call_partner(o, a), lambda d: _partner_model(d, a, self), case=a, stardate=sd2)
 
+    # --- part 3b: the AI's ask of the human (0x544A1, 0x53EDB) and the audience answer (0x5272D) ---------------------------------
+    def run_case_ask(self, rng: random.Random, only) -> None:
+        o = self.o
+        n = rng.choice([2, 3, 4, 5, 6, 7, 8])
+        t = C.rand_table(rng, n)
+        for p in range(D.SLOTS):
+            base = p * D.REC
+            for off in range(0x8C0, D.REC):                 # the statistics array the ask routine reads
+                t[base + off] = rng.choice([0, 1, 5, 50, 200, rng.randrange(256)])
+            t[base + T.O_TECH_GOV] = 0
+            t[base + D.O_CTL] = rng.choice([100, 100, 3, 4, 5, 0, 1, 2, 3, 4])
+            t[base + D.O_PERS] = rng.choice([0, 1, 2, 3, 4, 5, 3, 1, 0])
+            t[base + D.O_ELIM] = rng.choice([0, 0, 0, 0, 1])
+            t[base + 0x60E] = rng.choice([0, 1, 1])
+            t[base + D.O_POP:base + D.O_POP + 2] = rng.choice([0, 1, 10, 100, 1000, rng.randrange(0x10000)]).to_bytes(2, "little")
+            t[base + 0x7EC:base + 0x7EE] = rng.choice([0, 0, 1, 5, 50, 100, 0xFFFF, rng.randrange(0x10000)]).to_bytes(2, "little")
+            for o2 in range(8):
+                t[base + D.O_V88F + o2] = rng.choice([0, 5, 9, 10, 11, 30, 100, 255, rng.randrange(256)])
+                t[base + D.O_REFUSALS + o2] = rng.choice([0, 1, 2, 5, 30, 0xFF, rng.randrange(256)])
+                t[base + D.O_V6CF + o2] = rng.choice([0, 0, 1, 5, 20])
+                t[base + 0x7F6 + o2] = rng.choice([0xFF, 0xFF, 0, 1, 2, rng.randrange(256)])
+                t[base + 0x7EE + o2] = rng.choice([0, 1, 20, 50, 0xF0, 0xCE, rng.randrange(256)])
+                t[base + 0x6DF + o2] = rng.choice([0, 0, 1, 7])
+                t[base + 0x6E7 + o2] = rng.choice([0, 0, 1, 7])
+                t[base + 0x717 + o2] = rng.choice([0, 5, 9, 10, 11, 40, rng.randrange(256)])
+                t[base + D.O_PREV_TREATY + o2] = rng.choice([0, 0, 0, 1, 2, 3, 4])
+                t[base + D.O_CONTACT + o2] = rng.choice([1, 1, 1, 0])
+                t[base + D.O_OWN + o2] = rng.choice([1, 1, 1, 0])
+                t[base + D.O_TREATY + o2] = rng.choice([0, 0, 1, 2, 3, 4, 5, 6, 0xFF])
+                t[base + D.O_BOND + o2] = rng.choice([0, 0, 0, 1, 30, 0xFF])
+                t[base + D.O_V727 + o2] = rng.choice([0, 1, 1, 2])
+                a2 = base + 0x837 + 2 * o2
+                t[a2:a2 + 2] = rng.choice([0xFFFF, 0xFFFF, 0, 3, 5]).to_bytes(2, "little")
+                a2 = base + 0x847 + 2 * o2
+                t[a2:a2 + 2] = rng.choice([0, 1, 5, 0xFFFF, 0x8000]).to_bytes(2, "little")
+                a2 = base + 0x857 + 4 * o2
+                t[a2:a2 + 4] = (rng.choice([0, 199, 200, 201, 5000, -5, 0x7FFFFFFF, rng.getrandbits(32)]) & 0xFFFFFFFF).to_bytes(4, "little")
+                a2 = base + D.O_POWER + 4 * o2
+                t[a2:a2 + 4] = rng.choice([0, 100, 300, 5000, 200, rng.randrange(1, 40000)]).to_bytes(4, "little")
+                a2 = base + D.O_ATT + o2
+                t[a2] = rng.choice([0, 20, 49, 50, 51, 100, 0xCE, 0xFF, rng.randrange(256)])
+            t[base + 0x7C7:base + 0x7C9] = rng.choice([0xFFFF, 0xFFFF, 0xFFFF, 0, 3]).to_bytes(2, "little")
+            t[base + 0x816] = rng.choice([0, 0, 1, 20])
+            t[base + D.O_GOV] = rng.choice([0, 3, 1])
+            t[base + 0x7CB] = 0xFF
+        self.leader = {p: rng.choice([0, 0, 10, 15, 20, 30, 45, 150]) for p in range(8)}
+        self.colony = {p: rng.choice([0, 1, 5, 100, 1000, 40000, -50, 70000]) for p in range(8)}
+        self.overlap = {(x, y): rng.choice([0, 1, 5, 40, 200, 600, -3]) for x in range(8) for y in range(8)}
+        self.seen = {(x, y): rng.choice([0, 0, 1, 2, 5, 40]) for x in range(8) for y in range(8)}
+        self.stars = tuple(rng.choice([-1, 0, 5, 200, 0xFF, 0x1FF, -2, 7]) for _ in range(rng.choice([1, 3, 5])))
+        self.star_ok = tuple(rng.choice([0, 1, 1]) for _ in range(rng.choice([1, 3])))
+        for p in range(D.SLOTS):
+            base = p * D.REC
+            t[base + T.O_UPKEEP:base + T.O_UPKEEP + 4] = rng.choice([0, 5, 10, 50, 300, 5000, 100000]).to_bytes(4, "little")
+            t[base + T.O_TREASURY:base + T.O_TREASURY + 4] = (rng.choice([0, 5, 99, 100, 1000, 50000, -300, 40000000]) & 0xFFFFFFFF).to_bytes(4, "little")
+            for k in range(0xCC):
+                t[base + 0x117 + k] = rng.choice([0, 1, 3, 3, 3])
+                if self.rt.app_field[k] == -1:
+                    t[base + 0x117 + k] = 0
+        state = rng.getrandbits(32)
+        self.fseed = rng.getrandbits(32)
+        stardate = 35001 + rng.choice([-5, 50, 99, 100, 101, 200, 349, 350, 351, 700, 765, rng.randrange(0, 770)])
+        stardate = stardate + 0x10000 * rng.choice([0, 0, 1, 2])
+        diff = rng.randrange(5)
+        mode = rng.choice([0, 1, 1, 3])
+        self.opts = (rng.choice([0, 0, 1]), rng.choice([0, 1]))
+        a, h = C.pair(rng, n)
+        if rng.random() < 0.9:
+            t[h * D.REC + D.O_CTL] = 100
+            t[a * D.REC + D.O_CTL] = rng.choice([3, 4, 5, 0, 1, 2])
+            t[a * D.REC + D.O_ELIM] = 0
+            t[h * D.REC + D.O_ELIM] = 0
+
+        def want(name):
+            return only is None or name in only
+
+        def go(name, fn_orig, fn_model, case=None, state=state):
+            if not want(name):
+                return
+            self.mlog = []
+            d = self.model(t, n, state, stardate, diff, mode)
+            try:
+                fn_model(d)
+            except (ZeroDivisionError, RuntimeError, IndexError) as e:
+                key = f"{name} (skipped: {type(e).__name__})"
+                self.counts[key] = self.counts.get(key, 0) + 1
+                return
+            self.poke(t, n, state, stardate, diff, mode)
+            self.last = (t, n, state, stardate, diff)
+            try:
+                fn_orig()
+            except OracleError as e:
+                self.bad.append((name, case, "oracle error", str(e)))
+                return
+            if self.mlog != self.mmodel:
+                self.bad.append((name, case, "stub calls", self.mlog[:6], self.mmodel[:6]))
+            if self.forced and self.frng.calls != d.rng.calls:
+                self.bad.append((name, case, "draw arguments", self.frng.calls[:12], d.rng.calls[:12]))
+            self.compare(name, case, d)
+
+        if not hasattr(self, 'ptrs'):
+            self.ptrs = [o.alloc(16) for _ in range(8)]
+        ptrs = self.ptrs
+
+        def ask_orig():
+            for p_ in ptrs:
+                o.w16(p_, 0xBEEF)
+            r = o.call(ADDR["ask"], eax=a, edx=h, ebx=ptrs[0], ecx=ptrs[1], stack=(0,))
+            got = (r.eax & 0xFFFFFFFF, o.r16(ptrs[0]), o.r16(ptrs[1]))
+            if got != _last["ask"]:
+                raise OracleError(f"ask result {got} != model {_last['ask']}")
+
+        def ask_model(d):
+            kind, lim, why = T.ask_choice(d, a, h)
+            _last["ask"] = (kind, 0xBEEF if lim is None else lim & 0xFFFF, 0xBEEF if why is None else why & 0xFFFF)
+            k = f"  ask kind {kind}"
+            self.counts[k] = self.counts.get(k, 0) + 1
+        go("ask", ask_orig, ask_model, case=(a, h))
+
+        go("askall", lambda: o.call(ADDR["askall"]), lambda d: T.ai_ask_human(d), case=n)
+
+        kind = rng.choice([0, 1, 1, 2, 2, 3, 3, 3, 4, 5, 6, 7, 7, 8, 8, 9, 0xFFFF])
+
+        def aud_orig():
+            for p_ in ptrs:
+                o.w16(p_, 0xBEEF)
+            pk, pt, pbc, ps, ptr = ptrs[1:6]
+            r = o.call(ADDR["audience"], eax=a, edx=h, ebx=kind, ecx=ptrs[0], stack=(pk, pt, pbc, ps, ptr))
+            got = (r.eax & 0xFFFF, o.r16(ptrs[0]), o.r16(pk), o.r16(pt), o.r16(pbc), o.r16(ps), o.r16(ptr))
+            if got != _last["aud"]:
+                raise OracleError(f"audience result {got} != model {_last['aud']}")
+
+        def aud_model(d):
+            cls, msg, out = T.audience_answer(d, a, h, kind)
+            w = lambda v: 0xBEEF if v is None else v & 0xFFFF  # noqa: E731
+            _last["aud"] = (cls & 0xFFFF, w(msg), out["kind"], w(out.get("tech")), w(out.get("bc")), w(out.get("star")), w(out.get("treaty")))
+            k = f"  audience kind {kind if kind < 9 else 9} class {cls} msg {'-' if msg is None else hex(msg)} offer {out['kind']}"
+            self.counts[k] = self.counts.get(k, 0) + 1
+        go("audience", aud_orig, aud_model, case=(a, h, kind))
+
 
 _last: dict = {}
 
@@ -328,10 +496,12 @@ def main() -> int:
     rng = random.Random(a.seed)
     for _ in range(a.count):
         c.run_case_talk(rng, only)
+        c.run_case_ask(rng, only)
     f = TalkCheck(a.exe, a.control, forced=True)
     rng = random.Random(a.seed + 1000)
     for _ in range(a.count):
         f.run_case_talk(rng, only)
+        f.run_case_ask(rng, only)
     for k, v in f.counts.items():
         c.counts["forced " + k] = v
     c.bad += f.bad

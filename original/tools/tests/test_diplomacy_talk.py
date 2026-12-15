@@ -144,5 +144,49 @@ class Wishes(unittest.TestCase):
         self.assertEqual(d.i16(1, T.O_V817, 0), 0)          # the pressure of the pair is reset
 
 
+class AudienceAnswer(unittest.TestCase):
+    def test_flat_refusal_picks_the_first_reason_that_rolls(self):
+        d = make(3, human=(0,), rng=Script(1))
+        d.set8(1, 0x6DF, 0, 1)
+        self.assertEqual(T._refusal_message(d, 1, 0), 0x8B)
+        d = make(3, human=(0,), rng=Script(2, 2, 2, 2))
+        self.assertEqual(T._refusal_message(d, 1, 0), 0x8A)
+        d = make(3, human=(0,), rng=Script(2, 2, 2, 1))
+        d.set8(1, T.O_V6CF, 0, 3)
+        self.assertEqual(T._refusal_message(d, 1, 0), 0x90)
+
+    def test_unknown_proposals_give_no_answer(self):
+        d = make(3, human=(0,), rng=Script())
+        self.assertEqual(T.audience_answer(d, 1, 0, 5), (0, None, {"kind": 0}))
+        self.assertEqual(d.rng.calls, [])
+
+
+class AskHuman(unittest.TestCase):
+    def test_kind_two_adopts_the_stored_war_target_as_plan(self):
+        d = make(3, human=(0,), rng=Script(5))
+        d.set16(1, T.O_PLAN, 0, -1)
+        d.set16(1, T.O_MEMORY_TARGET, 0, 2)
+        d.set16(1, T.O_MEMORY_COUNT, 0, 4)
+        d.t[REC1 + T.O_MEMORY_VALUE:REC1 + T.O_MEMORY_VALUE + 4] = (500).to_bytes(4, "little")
+        T.ask_choice, old = (lambda d_, a, h: (2, 100, 0x45) if a == 1 else (0, None, None)), T.ask_choice
+        try:
+            T.ai_ask_human(d)
+        finally:
+            T.ask_choice = old
+        self.assertEqual(d.i16(1, T.O_PLAN), 2)
+        self.assertEqual(d.u8(1, T.O_PLAN_REASON), 0x45)
+        self.assertEqual(d.u8(1, T.O_ASK_TIMER), 25)         # draw 5 + 20
+
+    def test_busy_war_with_a_human_blocks_asking_and_clears_an_idle_plan(self):
+        d = make(3, human=(0,), rng=Script())
+        d.set8(1, D.O_TREATY, 0, 5)
+        d.set16(1, T.O_PLAN, 0, 2)
+        T.ai_ask_human(d)
+        self.assertEqual(d.i16(1, T.O_PLAN), -1)             # timer 0: the plan is dropped
+
+
+REC1 = D.REC
+
+
 if __name__ == "__main__":
     unittest.main()
