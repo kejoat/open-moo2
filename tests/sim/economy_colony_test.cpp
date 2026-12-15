@@ -186,3 +186,66 @@ TEST_CASE("economy: the load fix-ups move the old research field and clear the t
     CHECK(s.players.u8(1, 0x898) == 0xFF);
     CHECK(s.players.u8(1, 0x899) == 0);  // only the first num_players bytes
 }
+
+TEST_CASE("economy: the turn step (growth, integration, ground forces, empty colonies) reproduces the model",
+          "[economy]") {
+    const EconomyRules rules = classic_economy_rules();
+    for (const auto& c : economy_cases::all()) {
+        const EconomyState start = make_state(c);
+        EconomyState s = start;
+        Economy econ(s, rules);
+        econ.all_colony_calculations();
+        s.rng.set_seed(c.seed);
+        for (int col = 0; col < s.num_colonies; ++col) {
+            if (s.colonies.i8(col, 0) != -1 && s.colonies.u8(col, 6) == 0) {
+                econ.apply_colony_changes(col, false, c.spy_added);
+            }
+        }
+        const std::string tag = std::string(c.name) + " turn step";
+        expect_tables(start, s, c.apply_np, tag);
+        CHECK(s.rng.seed() == c.apply_np.rng);
+        std::vector<economy_cases::EffectRec> got;
+        for (const auto& e : s.effects) {
+            got.push_back({static_cast<std::uint8_t>(e.kind), e.colony, e.value});
+        }
+        REQUIRE(got.size() == c.apply_np.effects.size());
+        for (std::size_t i = 0; i < got.size(); ++i) {
+            CHECK(got[i].kind == c.apply_np.effects[i].kind);
+            CHECK(got[i].colony == c.apply_np.effects[i].colony);
+            CHECK(got[i].value == c.apply_np.effects[i].value);
+        }
+    }
+}
+
+TEST_CASE("economy: barracks train a unit every fifth turn up to the pop based limit", "[economy]") {
+    const EconomyRules rules = classic_economy_rules();
+    EconomyState s = make_state(economy_cases::all().front());
+    Economy econ(s, rules);
+    econ.all_colony_calculations();
+    s.colonies.w8(0, 0x136 + 22, 1);  // ground force building: limit = 5 pops / 2 = 2 units
+    s.colonies.w8(0, 0x135, 4);       // fourth turn done
+    econ.apply_colony_changes(0, false);
+    CHECK(s.colonies.u8(0, 0x135) == 0);
+    CHECK(s.colonies.i16(0, 0x130) == 1);
+    CHECK(s.colonies.u8(0, 0xDC) == 1);  // the colony's age counter
+    s.colonies.w16(0, 0x130, 2);         // at the limit: nothing more is trained
+    s.colonies.w8(0, 0x135, 4);
+    econ.apply_colony_changes(0, false);
+    CHECK(s.colonies.u8(0, 0x135) == 4);
+    CHECK(s.colonies.i16(0, 0x130) == 2);
+}
+
+TEST_CASE("economy: a pop that the empire cannot feed starves, the last pop of the owner never does", "[economy]") {
+    const EconomyRules rules = classic_economy_rules();
+    EconomyState s = make_state(economy_cases::all().front());
+    Economy econ(s, rules);
+    econ.all_colony_calculations();
+    s.colonies.w16(0, 0xC8, -1500);  // growth of the owner race: -1.5 pops per turn
+    econ.apply_colony_changes(0, false);
+    CHECK(s.colonies.u8(0, 0x0A) == 3);  // two pops died: the accumulator -1500 gains 1000 per death, 500 is left
+    CHECK(s.colonies.i16(0, 0xB4) == 500);
+    s.colonies.w8(0, 0x0A, 1);
+    s.colonies.w16(0, 0xC8, -3000);
+    econ.apply_colony_changes(0, false);
+    CHECK(s.colonies.u8(0, 0x0A) == 1);  // the last pop of the owner is protected
+}
