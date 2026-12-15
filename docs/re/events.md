@@ -1,0 +1,146 @@
+# Random events (issue #109)
+
+Model: [`original/tools/events.py`](../../original/tools/events.py). Check against the original's routines:
+[`original/tools/oracle/check_events.py`](../../original/tools/oracle/check_events.py) (28 checks, random worlds built
+from a save, whole tables + event slots + globals + random state + calls into other subsystems compared; negative control
+`--control`). Slot layout and the state machine: [`formats/save.md`](formats/save.md) part 4. Events are named by kind
+number only (no message texts). All routines are in `0x206A2 .. 0x24511` of the 1.31 EXE (own labels in `labels.csv`).
+
+Verified with the routine oracle on 2026-12-15 (1.31 EN): 1,500 random worlds per check on two seeds and two saves, 0
+mismatches; the control (two rule values changed) fails 387 of 1,500 cases.
+
+## Order in a turn
+
+`turn_end_sequence` calls the creation routine `0x2230A` and right after it the per-turn routine `0x206A2`; the
+announcement screen routine `0x2027E` (UI only: `0x21371` builds the message of each slot that is in state 4, 5 or 6,
+`0x21B6D` shows it) runs later, then `0x201F9` empties all slots every 20 stardates when none is free.
+
+## Kinds 30 and 31 are not events
+
+Slot 30 and slot 31 are the storage of two other mechanisms (the creation routine writes them after every attempt):
+
+* slot 30 (`0x192CB2`): the **domination tally**. Per empire the stars it holds alone (star mask is a single bit) with a
+  living colony are counted; the best count is compared with `(phase + 2) x (stars / 2) / 4` (`phase` = byte +5, 0..2);
+  at phase 2 also with "at least stars/2 - 2 and below stars/2" in normal mode. When it holds enough: state 6, subject =
+  that empire, target = its star count, phase + 1. Stops after phase 3.
+* slot 31 (`0x192CBB`): a 1-in-40 roll (after turn 50, normal mode) sets state 6 and a word (+5) of `rnd(4) - 1`.
+
+Kinds 29, 32, 33, 34 and 35 have no creator in the EXE except small setters (`0x233AB .. 0x233E6`: state 1, subject, kind
+32 / 33 also a word); the per-turn routine ends them at once (state 5).
+
+## Creation (0x2230A, once per turn)
+
+1. Every living empire with the **lucky** pick (player +0x8B9) gains 1 on its lucky counter (u16 at +0xE73). Then, in
+   empire order, the first lucky empire whose `rnd(1000) <= counter / D` is the lucky one and its counter is reset
+   (`D` = 6 / 8 with Random Events on and Race 13 attacks off / on, 10 / 12 with Random Events off).
+2. An event is attempted when a lucky empire was found after turn 50 (even with the option off), or, with Random Events on
+   and no lucky empire: `rnd(512) <= chance`. `chance` = stardate - last event stardate (0 before turn 50, and 0 while the
+   evaluation counter, a u16, is below 5: it is incremented instead), scaled by difficulty 0..4: 1/2, 2/3, 3/4, 4/5, 5/6.
+3. Up to 5 tries: kind = `rnd(29) - 1`. A try fails when (in this order): difficulty 0 and the kind is bad; the slot of
+   the kind is not free (state 0); the victim cannot be found; or a kind precondition fails (below).
+4. Victim: with a lucky empire it is that empire and only good kinds are accepted; otherwise `0x22D57`: bad kinds pick
+   among living empires that have no bad event unfinished, weighted by the squared population distance to the smallest
+   (the smallest is left out); good kinds pick among all living empires, weighted by the squared distance to the largest
+   (the largest is left out); lucky empires are spared from bad kinds. Weights are 16-bit and halved while their sum reaches
+   0x200 (`0x586D4`). Kinds 9 and 24 have no victim. Good kinds: 0, 1, 5, 6, 12, 17, 18, 28; bad: the others.
+5. A successful try writes the slot (state 1, timer 0xFF, target and amounts -1, subject = victim), sets the stardate of
+   the last event and the evaluation counter to 0, and fills the kind specific fields. The domination tally (slot 30) and
+   the 1-in-40 roll (slot 31) follow, whether or not an event was made.
+
+Kind preconditions and fields (`target` / `a` / `b` / `timer`):
+
+| Kind | Precondition | Fields |
+|---|---|---|
+| 0 | tech picker (`0x58853`) gives >= 1 | target, a = tech ids (a = 0 for one) |
+| 1 | a colony of the victim on a planet of type < 8 | target = its planet |
+| 2 | turn >= 200 and kind 9 running; a colony without event | target = colony; a = b = `(rnd(5) + 10 + difficulty) x 10`; timer = `rnd(5) + 10 - difficulty` |
+| 3 | stock of research points >= 10 | none |
+| 4, 5 | a contact that is not at war (treaty < 4) | target = that empire |
+| 6 | | target = `(turn / 20) x 100 + 100` BC |
+| 7 | a free colony | target = colony |
+| 8 | a ship of the victim (mode 0 or 1) | target = ship |
+| 9 | not under lucky | timer 0 |
+| 10 | victim not tolerant (+0x8B6); a free colony on a planet of type > 1 | target = its planet |
+| 11 | a free colony on a planet of richness > 3 | target = planet |
+| 12 | a colony on a planet of richness < 4 | target = planet |
+| 13 | never | |
+| 14 | victim's +0x36 >= 4; an owned star without event; strength >= 1 | target = star; a = b = pirate strength |
+| 15 | treasury >= 100 | target = star; a = `(rnd(21) + 29)`% of the treasury |
+| 16 | a free colony without event | target = colony; a = b = colony research x (2 x difficulty + `rnd(8)`) (must be > 0) |
+| 17 | a colony without event whose max population differs from its population | timer 0, target = colony |
+| 18 | | none |
+| 19 .. 23 | turn >= 100 / 200 / 300 / 150 / 250 for kinds 19 / 20 / 21 / 22 / 23, or kind 9 running | target = an owned star; subject cleared |
+| 24 | turn >= 200; a star with a free colony | target = star; timer `rnd(5) + 10 - difficulty`; a = b = timer x sum of colony research on the star |
+| 25 | an owned star without event | target = star, timer 0 |
+| 26 | a ship of the victim | timer 0 |
+| 27 | a ship of the victim | state 3 at once (finished), target = ship |
+| 28 | the fleet picker (`0x100519`) finds a fleet | target, a = its count and value |
+
+## Per-turn routine (0x206A2)
+
+Per slot, in kind order: state 5 becomes 3; states 4 and 6 become 2 (slot 19 state 4 becomes 3 first); a slot in state
+1 becomes 6. A slot in state 1 or 2 then runs its effect. "Done" means state 5 (the announcement due). Slots that keep
+a timer count it up at the end of a running turn. In state 6 (created this turn) kinds 2, 14, 16, 24 and the running
+kinds only announce.
+
+| Kind | Effect each turn |
+|---|---|
+| 0 | gives the tech(s); done |
+| 1 | planet type 8, food byte changed by the table delta, colony recalculated; done |
+| 2 | a -= ships in orbit at its star (ship count + 1 each); a <= 0 ends it, else timer - 1 and at <= 0 the colony takes impact damage and it ends; 1 in 20 re-announces (state 4) when a != b |
+| 3 | `v = rnd(50) + 50`, capped at the stock; target = v, a = research target; stock -= v; done |
+| 4 / 5 | a relation event -100 / +100 of the target empire about the victim; done |
+| 6 | treasury += target; done |
+| 7 | the colony takes damage; a = low word of the result, b = number of buildings lost; if both < 1 the slot is cleared; colony recalculated |
+| 8 | the ship's leader (if any) is lost, then the ship; done |
+| 9 | running: after timer 4 a 1-in-20 end; after timer 20 the end; timer + 1 |
+| 10 | the colony takes accident damage (population based); done |
+| 11 / 12 | richness -1 (min 0) / +2 (max 4); colony recalculated; done |
+| 14 | with chance a/b % each empire that sees the star loses 1 of its +0x36; a -= ships in orbit; a <= 0 ends it |
+| 15 | treasury -= a (not below 0); done |
+| 16 | a -= colony research; colony recalculated; a < 1 ends it; after timer 4 a 1-in-20 re-announce; timer + 1 |
+| 17 | running: colony recalculated; after timer 4 a 1-in-20 end; after timer 20 the end; timer + 1 |
+| 18 | target = research target; the current research completes; stock and target cleared; done |
+| 19 .. 23 | new: a monster of type 10 .. 14 appears at the star; running: ends after timer 4 or when a != -1 |
+| 24 | a -= colony research of each colony on the star; a < 1 ends it; else timer - 1; at 0 every planet of the star becomes type 1 and its colonies die; 1 in 20 re-announces |
+| 25 | running: every colony on the star recalculated; end as for kind 17 |
+| 26 | running: end as for kind 17; while running the victim changes every turn (new random pick) |
+| 27 | running: end as for kind 17 |
+| 28 .. 35 | state 5 |
+
+## Other writers and readers
+
+* `0x2332C`: a monster of type 10 .. 14 appears or is lost: slot `19 + type - 10` gets subject, target = star (or a =
+  empire and timer 0x14 when the star is -1) and state 4.
+* `0x2401F`: a colony disappears: its kind 2, 16, 17 events end (state 3, subject cleared); kind 25, 14, 24 events at its star
+  end when fewer than two empires see the star.
+* `0x23E60` / `0x242FC`: which event is active on a colony / a star (used by the economy: blackout, disease, boom, research
+  stop, [`economy.md`](economy.md)).
+* The announcement builder `0x21371` also edits slots of the monster kinds 20 .. 22 and 23 while building the message
+  (target set to -1 in state 6/4): not modelled (UI).
+
+## Stand-ins in the check
+
+Callees that belong to other subsystems are replaced in the emulator and the model by the same functions: colony
+recalculation `0xE2A70`, planet change notice `0xB206F`, tech gain `0xE4204`, research completion `0xE4410`, relation
+event `0x4E3B5`, leader / ship loss `0x941C6` / `0xA163A`, monster spawn `0xA16BF`, colony death `0xDCDAC`, ship loss `0x100618`,
+colony damage `0xDD2F2` (request of 0x49 bytes is compared), tech picker `0x58853`, fleet picker `0x100519`, maximum
+population `0xE0B4F`.
+
+## Findings that differ from earlier notes
+
+* Kinds 30 / 31 hold the domination tally and a timed roll, not events.
+* The research gift of kind 3 is `rnd(50) + 50` (51 .. 100), not 50 .. 99.
+* Kind 16 uses `2 x difficulty + rnd(8)` as the multiplier (checked with the oracle).
+* Uninitialised stack value: when no empire's population is below 32000 (bad kinds) or above 0 (good kinds) the victim
+  picker removes a stale entry; real populations never reach that, the check avoids it.
+
+## Live cases (2026-12-15, 1.31 EN, headless, turn harness, events option off, one turn from a save with injected slots)
+
+Compared with a run of the same save without slots (same pinned random state): kind 11 richness 2 -> 1, kind 12 2 -> 4,
+kind 1 planet type 7 -> 8 with the food byte +1, kind 6 +777 BC and kind 15 -30 BC (treasury difference 750 = 747 plus
+the income of the richer planet), kind 3 amount 74 (inside 51 .. 100) with the stock reduced and the research target copied
+into `a`; all six slots in state 5 afterwards. Running kinds 9, 17 and 25 (timers 6, 3, 4): timer + 1 each, state 2 (the
+1-in-20 end roll did not hit). An announced event opens the news screen after TURN, so the harness needs a click to go on
+(a local wrapper does it). A run with a made-up old stardate and last-event stardate (to force a creation) ended the turn,
+but the after-save could not be taken; creation is covered by the oracle check only.
