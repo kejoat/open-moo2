@@ -7,7 +7,7 @@ One case = a random variation of a save (empire kinds, treasuries, income, upkee
 colony queues, buildings, industry, ships and their modes) plus random tables of the data and needs passes (colony
 records, star counters, empire infos, needs table, ship strengths, ships en route, planet worths). The whole planner
 of one empire runs in the emulator with real routines for everything it calls except: the screen update, the search
-for the best colonisable planet, the doom-star design routine (the verified design routine of ship_design_ai.py) and
+for the best colonisable planet, the hull class 5 design routine (the verified design routine of ship_design_ai.py) and
 the two colony recalculations (their calls are recorded). The model gets the same answers. Compared: the colony,
 ship, player and needs tables, the ship count, the recorded calls and the generator state. `--control` plants a model
 error, the check must then fail. Exit 0 only if every case matches.

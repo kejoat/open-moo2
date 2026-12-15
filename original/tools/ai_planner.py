@@ -9,14 +9,14 @@ a blockade, an enemy fleet or a money shortage), then hands out the real work in
 2. an outpost plan: a random draw decides whether the best colonisable planet is worth an outpost base (a colony of
    the same star builds item 0x0B) or a colony ship (built at once through the ship creation routine);
 3. one colony after the other (best industry worth first) gets, by a six-way weighted draw: a warship / ground item
-   of the weighted nine-way draw (design slots 0..4, the doom-star design, items 0x28, 8, 0x29), a freighter, a spy,
+   of the weighted nine-way draw (design slots 0..4, the hull class 5 design, items 0x28, 8, 0x29), a freighter, a spy,
    a transport, or nothing (the colony then goes to the colony building choice of `ai_buildings.py`). The sixth
    weight (a refit) is never above 0 in this version: the refit branch of the original is unreachable and not ported.
 
 Every function mirrors one original routine (labels `ai_empire_building_planner`, `ai_spawn_ship`, `ai_make_*_design` ... in docs/re/labels.csv)
 and is checked against it by `oracle/check_ai_planner.py` (whole tables and generator state). Own names throughout.
 Routines the planner calls that are not part of this model are hooks (`Hooks`): the colonisable-planet search, the
-doom-star design (the verified design routine of ship_design_ai.py) and the two economy recalculations.
+hull class 5 design (the verified design routine of ship_design_ai.py) and the two economy recalculations.
 """
 from __future__ import annotations
 
@@ -166,7 +166,7 @@ def ship_type_cost(g: "E.Game", p: int, kind: int) -> int:
 
 def load_support_design(g: "E.Game", pi: PlannerInputs, p: int, kind: int) -> bytearray:
     """Design record of the colony ship (kind 1) or the transport (kind 2) the planner builds: hull class 0, the best
-    known drive and armour (minus one above level 1), no weapons; the colony ship has special 11."""
+    known drive and armour (minus one above level 1), empty weapon slots; the colony ship has special 11."""
     d = bytearray(DESIGN_SIZE)
     d[0:16] = pi.colony_name if kind == 1 else pi.transport_name
     d[0x10], d[0x11], d[0x12] = 0, kind, 0
@@ -428,7 +428,7 @@ def _idiv(a: int, b: int) -> int:
 
 
 def _build_ship_item(g, pi, hooks, p, lst, c, idx, war, reserve, rec_c, rec_i, doom, weights, no_ships) -> bool:
-    """Case 0 of the main loop: the nine-way weighted draw of a warship design (slots 0..4, the doom-star design) or a
+    """Case 0 of the main loop: the nine-way weighted draw of a warship design (slots 0..4, the hull class 5 design) or a
     ground item (0x28, 8, 0x29); returns the new `no_ships` flag and updates weights[0] on a failed ship creation."""
     col, pl, ships = g.colonies, g.players, g.ships
     ai, nm = pi.ai, pi.nm
@@ -537,7 +537,7 @@ REFIT_HEADER, REFIT_ENTRY, REFIT_SIZE = 2, 6, 0xBBA   # list per empire: s16 cou
 
 def refresh_queued_designs(g: "E.Game", hooks: Hooks, p: int, own_colonies: list[int]) -> None:
     """Warships (kind 0) at the head of a colony's queue take the empire's current design of their hull class (the
-    doom-star class takes a fresh doom-star design, loaded again while its cost field is 0)."""
+    hull class 5 takes a fresh hull class 5 design, loaded again while its cost field is 0)."""
     col, ships, pl = g.colonies, g.ships, g.players
     buf = bytearray(DESIGN_SIZE)
     for c in reversed(own_colonies):
