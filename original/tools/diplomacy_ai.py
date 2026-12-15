@@ -3,8 +3,8 @@
 Second part of `diplomacy.py` (rules: docs/re/diplomacy.md section 6). Same conventions: own names, the state is the
 `Dip` player table, every function mirrors one routine of the original and is checked against it with the routine oracle
 (original/tools/oracle/check_diplomacy_ai.py: whole table, registers and random state, plus a negative control).
-Routines that start screens or messages are not part of the model; the choice of a peace partner (`peace_partner`) is a
-stand-in that the caller injects (`Dip.peace_partner`).
+Routines that start screens or messages are not part of the model; the choice of a peace partner is ported in
+`diplomacy_talk.py` (#110) and may be replaced by a stand-in that the caller injects (`Dip.peace_partner`).
 
 Routine order of the AI planner pass (`ai_planners`): asks of the human (not ported), tech swap of trading partners,
 scare events, reaction to events, AI-AI treaties, war planner, peace ending.
@@ -199,7 +199,7 @@ def ai_treaties(d: Dip) -> None:
 # --- peace ending ---------------------------------------------------------------------------------------------------
 def ai_peace(d: Dip) -> list:
     """An AI at (limited) war with another AI it knows ends the war when `90 - 15 x difficulty - 20 x (humans it is
-    at war with besides) < war length`. The peace partner is chosen by an injected routine (`Dip.peace_partner`), -1 =
+    at war with besides) < war length`. The peace partner is chosen by `diplomacy_talk.peace_partner` (or an injected routine `Dip.peace_partner`), -1 =
     plain peace between the two (the other branch opens message screens and is only recorded)."""
     log = []
     for i in range(d.n):
@@ -217,7 +217,11 @@ def ai_peace(d: Dip) -> list:
                 if _human(d, k) and d.u8(k, O_ELIM) == 0 and k != i and k != j and s8(d.u8(i, O_TREATY, k)) >= 4:
                     cnt += 1
             if 90 - d.difficulty * 15 - cnt * 20 < d.u8(i, O_V717, j):
-                third = d.peace_partner(i) if d.peace_partner else -1
+                if d.peace_partner:
+                    third = d.peace_partner(i)
+                else:
+                    from diplomacy_talk import peace_partner     # the ported choice (#110); injected in the part-2 check
+                    third = peace_partner(d, i)
                 if third == -1:
                     make_peace(d, j, i)
                 else:
