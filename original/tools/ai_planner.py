@@ -13,7 +13,7 @@ a blockade, an enemy fleet or a money shortage), then hands out the real work in
    a transport, or nothing (the colony then goes to the colony building choice of `ai_buildings.py`). The sixth
    weight (a refit) is never above 0 in this version: the refit branch of the original is unreachable and not ported.
 
-Every function mirrors one original routine (labels `ai_planner_*`, `ai_create_ship`, `ai_load_*_design` in docs/re/labels.csv)
+Every function mirrors one original routine (labels `ai_empire_building_planner`, `ai_spawn_ship`, `ai_make_*_design` ... in docs/re/labels.csv)
 and is checked against it by `oracle/check_ai_planner.py` (whole tables and generator state). Own names throughout.
 Routines the planner calls that are not part of this model are hooks (`Hooks`): the colonisable-planet search, the
 doom-star design (the verified design routine of ship_design_ai.py) and the two economy recalculations.

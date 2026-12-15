@@ -105,5 +105,31 @@ class Planner(unittest.TestCase):
         self.assertEqual(seen, {P.Q_FREIGHTER, P.Q_NOTHING_YET})
 
 
+class Surrender(unittest.TestCase):
+    def test_hand_over_marks(self):
+        import ai_data as D
+        g = T.synthetic([T.FARMER] * 2)
+        g.num_players = 3
+        for e in range(3):
+            g.stars.w8(0, D.S_MARK + e, 0xFF)
+        g.stars.w8(0, D.S_MARK + 2, 1)                              # empire 2 already hands the star to empire 1
+        D.surrender_star(g, 0, 1, 0)                                # empire 1 hands it to empire 0
+        self.assertEqual([g.stars.i8(0, D.S_MARK + e) for e in range(3)], [-1, 0, 0])
+
+    def test_capital_star_is_never_surrendered(self):
+        import ai_data as D
+        g = T.synthetic([T.FARMER] * 2)
+        g.num_players = 2
+        self.assertFalse(D.may_surrender_star(g, 0, 0, 1))          # the synthetic colony is the capital
+
+    def test_neighbourhood_worth_of_a_lone_planet_is_its_base_worth(self):
+        import ai_data as D
+        g = T.synthetic([T.FARMER] * 2)
+        base = bytearray(8 * 0x2D0)
+        base[0:2] = (700).to_bytes(2, "little")
+        out = D.contextual_planet_values(g, bytes(base), 1)
+        self.assertEqual(int.from_bytes(out[0:2], "little"), 700)
+
+
 if __name__ == "__main__":
     unittest.main()
