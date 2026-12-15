@@ -1,0 +1,133 @@
+// Tests of the turn loop (issue #141) on synthetic states: the step table, the order of the 51 steps, hooks, the draw
+// log and the stardate. No game data; the parity with the original's recorded turns is in turn_parity_test.cpp.
+#include "openmoo2/sim/turn.hpp"
+
+#include <algorithm>
+#include <catch2/catch_test_macros.hpp>
+#include <filesystem>
+#include <set>
+#include <string>
+#include <vector>
+
+#include "openmoo2/content/rule_set.hpp"
+
+using namespace openmoo2;
+using namespace openmoo2::sim;
+
+namespace {
+
+TurnRules classic_rules() {
+    const auto file =
+        content::load_rule_set(std::filesystem::path(OPENMOO2_SOURCE_DIR) / "data" / "rules", content::kClassicRuleSet);
+    REQUIRE(file.has_value());
+    const auto rules = TurnRules::from_rule_file(*file);
+    REQUIRE(rules.has_value());
+    return *rules;
+}
+
+// A galaxy without empires: every port loops over nothing, so the built-in steps run on empty tables.
+TurnState empty_state() {
+    TurnState t;
+    t.rng.set_seed(0x12345678U);
+    t.stardate = 35010;
+    return t;
+}
+
+}  // namespace
+
+TEST_CASE("turn: the step table has the 51 calls in the order of the original", "[sim][turn]") {
+    const auto& steps = turn_steps();
+    REQUIRE(steps.size() == 51);
+    std::set<std::string> labels;
+    for (std::size_t i = 0; i < steps.size(); ++i) {
+        CHECK(steps[i].number == static_cast<int>(i) + 1);
+        labels.insert(steps[i].label);
+    }
+    CHECK(labels.size() == 50);  // the colony pass runs twice (30 and 34)
+    CHECK(std::string(steps[kStepSpyTurn - 1].label) == "spy_turn");
+    CHECK(std::string(steps[kStepLeaderOfferRoll - 1].label) == "leader_offer_roll");
+    CHECK(steps[kStepFleetMovementPass - 1].kind == StepKind::not_ported);
+}
+
+TEST_CASE("turn: an empty galaxy runs every step once and moves the stardate", "[sim][turn]") {
+    const TurnRules rules = classic_rules();
+    TurnState t = empty_state();
+    const TurnReport rep = run_turn(t, rules);
+    REQUIRE(rep.ok);
+    REQUIRE(rep.runs.size() == 51);
+    for (const auto& run : rep.runs) {
+        CHECK(run.ran == (run.step != kStepInvaderTurn));  // option off; the council test passes in mode 0
+        CHECK_FALSE(run.hooked);
+    }
+    CHECK(t.stardate == 35011);
+    // The event gate draws once (a quiet turn), nothing else draws without empires.
+    CHECK(rep.runs[kStepDetermineEvent - 1].draws == 1);
+    CHECK(t.draws.size() == 1);
+}
+
+TEST_CASE("turn: hooks replace steps, run in order and their draws are logged per step", "[sim][turn]") {
+    const TurnRules rules = classic_rules();
+    TurnState t = empty_state();
+    std::vector<int> order;
+    TurnHooks hooks;
+    hooks.before_step = [&order](TurnState&, int step) { order.push_back(step); };
+    hooks.replace[kStepAiEmpireNeeds] = [](TurnState& s) {
+        (void)s.rng.rnd(9);
+        (void)s.rng.rnd(100);
+    };
+    hooks.replace[kStepFleetMovementPass] = [](TurnState& s) { (void)s.rng.rnd(3); };
+    const TurnReport rep = run_turn(t, rules, hooks);
+    REQUIRE(rep.ok);
+    CHECK(rep.runs[kStepAiEmpireNeeds - 1].hooked);
+    CHECK(rep.runs[kStepAiEmpireNeeds - 1].draws == 2);
+    CHECK(rep.runs[kStepFleetMovementPass - 1].draws == 1);
+    CHECK(rep.runs[kStepAiEmpireNeeds - 1].first_draw == 0);
+    CHECK(rep.runs[kStepFleetMovementPass - 1].first_draw == 2);
+    CHECK(t.draws.size() == 4);
+    CHECK(t.draws[0].n == 9);
+    CHECK(t.draws[1].n == 100);
+    CHECK(t.draws[2].n == 3);
+    CHECK(t.draws[3].n == 512);
+    REQUIRE(order.size() == 50);  // all steps but the race 13 routine
+    CHECK(order.front() == 1);
+    CHECK(std::is_sorted(order.begin(), order.end()));
+    // The log's last state is the generator's state.
+    CHECK(t.draws.back().state == t.rng.seed());
+}
+
+TEST_CASE("turn: the same start gives the same draws, and logging does not change the stream", "[sim][turn]") {
+    const TurnRules rules = classic_rules();
+    TurnState a = empty_state();
+    TurnState b = empty_state();
+    TurnHooks hooks;
+    hooks.replace[kStepAiColonyPlannerPass] = [](TurnState& s) { (void)s.rng.rnd(700); };
+    REQUIRE(run_turn(a, rules, hooks).ok);
+    REQUIRE(run_turn(b, rules, hooks).ok);
+    CHECK(a.draws == b.draws);
+    Rng plain{0x12345678U};
+    (void)plain.rnd(700);
+    (void)plain.rnd(512);
+    CHECK(plain.seed() == a.rng.seed());
+}
+
+TEST_CASE("turn: the invader routine step runs only with the option on", "[sim][turn]") {
+    const TurnRules rules = classic_rules();
+    TurnState t = empty_state();
+    t.options.invader_attacks = 1;
+    int calls = 0;
+    TurnHooks hooks;
+    hooks.replace[kStepInvaderTurn] = [&calls](TurnState&) { ++calls; };
+    const TurnReport rep = run_turn(t, rules, hooks);
+    REQUIRE(rep.ok);
+    CHECK(calls == 1);
+    CHECK(rep.runs[kStepInvaderTurn - 1].ran);
+}
+
+TEST_CASE("turn: the council step is skipped outside game mode 0", "[sim][turn]") {
+    const TurnRules rules = classic_rules();
+    TurnState t = empty_state();
+    t.game_mode = 2;
+    const TurnReport rep = run_turn(t, rules);
+    REQUIRE(rep.ok);
+    CHECK_FALSE(rep.runs[kStepCouncilTrigger - 1].ran);
+}

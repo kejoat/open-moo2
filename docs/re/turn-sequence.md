@@ -233,3 +233,74 @@ Saves that show a dialog after the turn change time out in the harness; the reco
   breakthrough. Still not recorded: a tactical (played) battle, battles with many ships, the human refusing the council result.
 - The roles marked *hypothesis* (about 25 routines, labels with `#134` in `labels.csv`) need a live check each.
 - 1.40b23 and 1.50 not recorded.
+
+## 8. C++ turn loop (issue #141)
+
+`sim::run_turn` (`src/sim/include/openmoo2/sim/turn.hpp`, `src/sim/src/turn.cpp`) runs one whole end-of-turn on a
+`TurnState` in the order of section 2, then adds 1 to the stardate. `save::to_turn_state(SaveFile)`
+(`src/save/.../turn_state.hpp`) builds the state of a save: the seven record tables (colonies, planets, stars, leaders,
+events, players, ships) in the original's byte layout, the counts, difficulty, options, galaxy size, game mode, stardate
+and generator state, and the council and diplomacy globals of the file tail.
+
+**One state, one stream.** The ports keep their own state structs; the loop owns the tables once and lends them to a
+port for the length of a step (swapping the byte vectors, no copy), together with the generator. Everything a port
+reports besides table changes lands in `TurnState::effects` (numbers only: port name, kind, values). Every draw is
+logged (`Rng::set_log`: the `n` of `rnd(n)` and the state after it) in `TurnState::draws`; `TurnReport::runs` has per step
+the first draw and the number of draws.
+
+**Hooks.** A step without a port is a hook point (`StepKind::not_ported` in `turn_steps()`): it does nothing unless
+`TurnHooks::replace[step]` is set; a set hook replaces the built-in step. The movement (#139) plugs into
+`replace[kStepFleetMovementPass]` and `replace[kStepSupplyRecallPass]`, the AI colony planner (#140) into
+`replace[kStepAiEmpireNeeds]` and `replace[kStepAiColonyPlannerPass]`; they work on the tables of `TurnState` and draw from
+`TurnState::rng` (the loop restores the draw order of the original around them). Smaller hooks: `ai_ratings` (the 100
+rating draws that open step 16), `after_player_research` (step 31: the AI ship design rolls of an AI that gained a tech),
+`council_session` (step 46: the session itself needs the human), `before_step` / `after_step` (the parity test).
+
+| Steps | In the loop |
+|---|---|
+| 6, 8, 9, 10, 44, 45 | `Diplomacy`: pending actions, turn begin, AI planner pass, attitude drift, AI messages, turn end (`turn_start`) |
+| 11, 36, 37, 47 | `Leaders`: AI offers and rescues, experience pass, timers, one offer roll per empire (empire 0 first) |
+| 16 | `Research::ai_select_target` per living AI, highest first, after the `ai_ratings` hook |
+| 21, 41 | `Espionage::turn`; after the contact hook point `release_lost_contacts` |
+| 22, 30, 34 | `Economy`: `apply_all_colony_changes` and the two `all_colony_calculations` passes |
+| 23, 46 | `Council`: absorb pass (hand-over marks in the star records +0x67 + empire), trigger test (marked stars = stars with +0x14 set) |
+| 26, 28 | `Events`: `determine_event`, `turn_effects` |
+| 31 | per living empire, highest first: treasury += net income (+0xB2), known-tech cost (+0x224), `Research::check_breakthrough`, hook |
+| 1, 2, 24, 51 | UI only |
+| everything else | explicit no-op hook points (the table in section 2 says what each does) |
+
+Not in a save, so fixed inputs: the stardate of the last random event (set 10 turns before the save), the evaluations
+counter (5), the Random Events option (on: the recordings roll the gate in every turn) and the spy plan's empire statistic
+(empires in contact, computed from the contact table as the AI data pass would: hypothesis, it made the recorded spy draws
+match).
+
+### Parity with the recorded turns
+
+Data-gated test `tests/sim/turn_parity_test.cpp`: `py -3 -I original/tools/turn_seq_export.py REC.txt NAME.draws` exports a
+recording (section 6) as a plain draw log; with `NAME.GAM` (the save it started from) in one folder,
+`OPENMOO2_TURN_PAIRS=FOLDER openmoo2_tests "turn loop: ..."` runs one C++ turn per save and prints, per step, the draws of
+the C++ step against the recorded ones with the first draw that differs. Steps without a port replay the recorded draws, and
+the generator is set to the recorded state before every step, so each step is compared on its own (a difference in one step
+does not hide the next). The test fails when a step of the list in the test (`must_match_steps`) differs.
+
+Result 2026-12-15 (7 recordings of 7 saves: 2 and 5 empires, 4 to 9 colony slots, stardates 3500.1 to 3530.0; two of them
+stop in step 25):
+
+| Step | Result (recordings equal / compared) |
+|---|---|
+| 5, 12, 13, 25 | replay (no port), 7/7 by construction |
+| 8, 9, 10 | match 7/7 (100 + 16 + 64 draws in the 5-empire saves) |
+| 16 | match 7/7 (ratings replayed, then the C++ target choice draws nothing, as recorded) |
+| 21 | match 7/7 |
+| 22 | **2/7**: the five 5-empire start saves record 24 draws (6 colonies) and the C++ step 20 (5): the original visits slot 6, a colony founded earlier in the same turn by an unported step (AI colony planner, step 13, or the colony ship movement, step 20). The first 20 draws match; fix1 (9 colonies) and eco1 match completely |
+| 26 | 5/6: the save with a fired event (evC) records 5 draws, the C++ gate draw matches but its roll did not succeed because the stardate of the last event is not in the save |
+| 31 | match 6/6 (the AI ship design rolls are replayed through the hook) |
+| 44 | 5/6: the war save has no draw in the original, the C++ AI messages draw `rnd(100)` once (the wish chance; the state it depends on was changed by earlier unported steps or is missing a hook) |
+| 47 | match 6/6 |
+| all other steps | no draws in the recordings and none in the C++ loop |
+
+First difference per recording: step 22 in five of them (caused by the colony founded in the turn), step 26 in evC, step 44 in
+the war save, none in fix1 and eco1 after the fixes of the spy statistic and the event option. The table values of the
+steps (not only the draws) cannot be compared yet: the recordings have no after-save, and the unported steps change tables
+(AI planners, movement); the turn pairs of `original/tools/turncmp/` (before and after save) will be compared field by field
+once #139 and #140 are in.

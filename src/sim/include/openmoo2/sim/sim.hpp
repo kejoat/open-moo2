@@ -5,3 +5,4 @@
 #include "openmoo2/sim/galaxy.hpp"
 #include "openmoo2/sim/player_view.hpp"
 #include "openmoo2/sim/rng.hpp"
+#include "openmoo2/sim/turn.hpp"

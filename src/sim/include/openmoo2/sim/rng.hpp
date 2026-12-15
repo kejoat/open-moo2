@@ -3,6 +3,7 @@
 // code with explicit wrapping, no I/O and no clock (ADR 0005). Classic mode must reproduce the original's stream
 // bit for bit, so the algorithm and the draw order are fixed.
 #include <cstdint>
+#include <vector>
 
 namespace openmoo2::sim {
 
@@ -19,6 +20,14 @@ namespace openmoo2::sim {
 [[nodiscard]] constexpr std::uint32_t rng_step(std::uint32_t state) noexcept {
     return wrap_add(wrap_mul(state, 0x41C64E6DU), 0x3039U);
 }
+
+// One logged draw: the n of rnd(n) and the generator state after the draw (rejected steps included). The turn loop uses
+// the log to compare the draws of every step with the original's recorded turns (docs/re/turn-sequence.md).
+struct Draw {
+    std::uint32_t n = 0;
+    std::uint32_t state = 0;
+    friend bool operator==(const Draw&, const Draw&) = default;
+};
 
 class Rng {
 public:
@@ -53,6 +62,9 @@ public:
         for (;;) {
             const std::uint32_t s = next_raw();
             if (s < limit) {
+                if (log_ != nullptr) {
+                    log_->push_back({n, s});
+                }
                 return s / q + 1U;
             }
         }
@@ -70,6 +82,10 @@ public:
         steps_ = 0;
     }
 
+    // Logs every following draw into `log` (nullptr = stop); the log never affects the stream. Copies of the generator
+    // share the pointer, so a turn loop that lends it to a port state still gets one log.
+    constexpr void set_log(std::vector<Draw>* log) noexcept { log_ = log; }
+
     // Galaxy seed of a new game (docs/re/rng.md): the original stores the then-current state as the galaxy seed and
     // reseeds with it, so the galaxy can be rebuilt from this one number. Returns the stored seed.
     constexpr std::uint32_t begin_galaxy() noexcept {
@@ -84,6 +100,7 @@ private:
     std::uint32_t state_ = 0;
     std::uint64_t calls_ = 0;
     std::uint64_t steps_ = 0;
+    std::vector<Draw>* log_ = nullptr;
 };
 
 }  // namespace openmoo2::sim
