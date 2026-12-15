@@ -1,0 +1,24 @@
+#pragma once
+// Typed rule values of espionage, built from data/rules/<set>/espionage.rules (docs/re/espionage.md,
+// docs/tools/rule-tables.md). Plain data, no I/O; see research_rules.hpp for the pattern.
+#include <array>
+#include <cstdint>
+#include <string>
+
+#include "openmoo2/core/expected.hpp"
+#include "openmoo2/core/rule_file.hpp"
+
+namespace openmoo2::sim {
+
+inline constexpr int kEspTechBonuses = 5;
+
+struct EspionageRules {
+    std::array<std::int32_t, kEspTechBonuses> bonus_tech{};   // technology ids that raise both skill values
+    std::array<std::int32_t, kEspTechBonuses> bonus_value{};  // ... by this much each
+    std::array<std::int32_t, 8> gov_defence{};                // added to the defence value by the government
+
+    // Reads and validates every espionage.* entry; the error names the entry, file and line.
+    [[nodiscard]] static Expected<EspionageRules, std::string> from_rule_file(const RuleFile& file);
+};
+
+}  // namespace openmoo2::sim
