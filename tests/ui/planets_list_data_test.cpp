@@ -7,7 +7,10 @@
 // The steps replay in order on a fresh list: `key=` sends a key (a digit 1..5 switches a restriction, `u` and `d` are
 // the arrow keys up and down, `x` escape), `click=` a left click, `hover=` moves the pointer. Every pixel of the
 // 640x480 screen is compared with the capture except the `ignore` rectangles (the mouse pointer of the capture, for
-// instance).
+// instance). Part 2 (#146) cases: clicks on the scroll arrows (427,457 down, 427,25 up) and on map stars; the warning box of a
+// star without listed planets (ignore the two light strips 160,180,25,125 and 455,180,25,125); saves with a colony ship
+// (trip lines per hovered row, the colony button chosen) and with an ordered colony ship (row icon); for the ship cases
+// ignore the map rectangle 443,17,180,116 (route line and letter markers are drawn in one animation phase only).
 #include <catch2/catch_test_macros.hpp>
 #include <filesystem>
 #include <fstream>
