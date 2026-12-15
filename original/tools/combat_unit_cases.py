@@ -130,6 +130,11 @@ class World:
         b.best_shield, b.best_beam_attack, b.hull_special = tech_shield, tech_attack, tech_hull_special
         b.ship_prepare = lambda idx: self.log.extend([6, idx])
         b.take_ship = lambda t, x, y, flag: self.log.extend([7, t, x, y, flag])
+        b.capture = b.resolve_capture
+        b.center_offsets = lambda i: ((i * 3) % 7 - 2, (i * 5) % 11 - 3)
+        b.retarget_missiles_at = lambda i: self.log.extend([8, i])
+        self.pdef = 0
+        b.planet_defences = lambda: self.pdef
         b.destroy_ship = lambda t, how: self.log.extend([1, t, how])
         b.kill_missile = lambda m: self.log.extend([2, m])
         b.retarget_missile = lambda m: self.log.extend([3, m])
@@ -255,13 +260,19 @@ def random_state(rng: random.Random, w: World, nebula: int | None = None, parts:
         random_q(rng, b)
     if "tab" in parts:
         random_tables(rng, b)
+    if "fighter" in parts:
+        w.pdef = rng.choice([0, 0, 3])
+        b.fighter_bomb_type = [rng.choice(range(21, 27)) for _ in range(9)]
+        b.fighter_beam_type = [rng.choice(range(1, 14)) for _ in range(9)]
     for m in b.missiles:
-        m.weapon = rng.choice([14, 15, 16, 17, 18, 19, 20, 0x28])
+        m.weapon = rng.choice([28, 29, 30, 31, 28, 29, 30, 31, 15, 20] if "fighter" in parts
+                              else [14, 15, 16, 17, 18, 19, 20, 0x28])
         m.ship = rng.randrange(N_SHIPS)
         m.owner = rng.randrange(0, 15)
         m.target = rng.randrange(N_SHIPS)
         m.target_is_missile = 0
-        m.count = rng.randrange(-2, 30)
+        m.count = rng.randrange(-2, 30) if "fighter" not in parts else rng.randrange(1, 20)
+        m.shots = rng.randrange(0, 4)
         m.mods = rng.getrandbits(15)
         m.partial = rng.randrange(0, 6)
         m.flight = rng.randrange(0, 9999)
@@ -316,6 +327,7 @@ def params_string(w: World) -> str:
     return (f"level={tp.get('level', 0)},g10={tp.get('g10', 0)},g12={tp.get('g12', 0)},g1900={tp.get('g1900', 0)},"
             f"turn={b.turn},acount={b.attacker_count},dcount={b.defender_count},cflags={b.colony_flags},"
             f"mode={w.mode},band={w.band},bearing={w.bearing},neb={b.nebula},att={b.attacker_player},"
+            f"pdef={w.pdef},fbomb={'/'.join(map(str, b.fighter_bomb_type))},fbeam={'/'.join(map(str, b.fighter_beam_type))},"
             f"def={b.defender_player},cslot={b.colony_slot},count={b.count},ord={'/'.join(map(str, b.ordnance))}")
 
 
@@ -354,6 +366,7 @@ def build_ops() -> None:
     OPS.clear()
     build_ops_auto()
     build_ops_ground()
+    build_ops_fighter()
 
     @op("distance")
     def _(rng):
@@ -542,6 +555,40 @@ def build_ops_ground() -> None:
         return a, lambda b: [b.resolve_raid(*a)], lambda b: ground_prep(rng, b)
 
 
+def build_ops_fighter() -> None:
+    @op("fighter_bomb", "r", parts="ships+ground+fighter")
+    def _(rng):
+        a = [stack_i(rng), rng.randrange(4)]
+        return a, lambda b: list(b.fighter_bomb(*a)), lambda b: ground_prep(rng, b)
+
+    @op("fighter_beam", "r", parts="ships+ground+fighter")
+    def _(rng):
+        a = [stack_i(rng), rng.randrange(4), rng.choice([0, 0, 1])]
+        return a, lambda b: list(b.fighter_beam(*a)), lambda b: ground_prep(rng, b)
+
+    @op("fighter_volley", "r", parts="ships+ground+fighter")
+    def _(rng):
+        a = [stack_i(rng), rng.randrange(0, 200), rng.randrange(0, 200)]
+        return a, lambda b: [b.resolve_missile(*a) or 0], lambda b: ground_prep(
+            rng, b, g10=rng.choice([0, 0, 1]), g12=rng.choice([0, 0, 1]), g1900=rng.choice([0, 0, 1]))
+
+    @op("special_weapon", "r", parts="ships+fighter")
+    def _(rng):
+        a = [ship_i(rng), rng.randrange(0, 200), rng.randrange(0, 200), rng.choice([0, ship_i(rng), ship_i(rng)]),
+             rng.randrange(8), rng.choice([0, 0, 1]), rng.choice([0, 1])]
+
+        def prep(b):
+            s = b.ships[a[0]]
+            s.weapon_id[a[4]] = rng.choice([0xD, 0x24, 0x2C, 0x20, 0x21, 0x22, 0x23, 0x2D, 0x25, 0x26, 0x27, 5])
+            s.weapon_shots[a[4]] = rng.randrange(0, 5)
+        return a, lambda b: [b.special_weapon(*a) or 0], prep
+
+    @op("energy_discharge", "r")
+    def _(rng):
+        a = [ship_i(rng), ship_i(rng)]
+        return a, lambda b: [b.energy_discharge(*a) or 0]
+
+
 def prep_rounds(rng: random.Random, b: C.Battle) -> None:
     b.count = rng.choice([rng.randrange(1, N_SHIPS + 1), rng.randrange(4, N_SHIPS + 1)])
     b.attacker_count = rng.choice([rng.randrange(0, b.count + 1), rng.randrange(1, max(2, b.count))])
@@ -639,6 +686,7 @@ def ship_i_for(owner: int) -> int:
 
 
 GROUPS = {
+    "fighter": ["fighter_bomb", "fighter_beam", "fighter_volley", "special_weapon", "energy_discharge"],
     "ground": ["ground_troops", "ground_fight", "capture", "raid"],
     "auto": ["q_basic", "q_damage", "q_volley", "q_special38", "q_colony_damage", "q_rounds", "q_load", "colony_hp",
              "leader_bonuses"],
@@ -648,7 +696,8 @@ GROUPS = {
     "bonus": ["attack_bonus", "defence_bonus", "set_attack_defence_all", "initiative", "fleet_bonuses", "leader_skill",
               "recharge", "turn_effects"],
 }
-PER_OP = {"ground_troops": 16, "ground_fight": 24, "capture": 32, "raid": 40,
+PER_OP = {"fighter_bomb": 14, "fighter_beam": 20, "fighter_volley": 36, "special_weapon": 40, "energy_discharge": 12,
+          "ground_troops": 16, "ground_fight": 24, "capture": 32, "raid": 40,
           "q_basic": 10, "q_damage": 10, "q_volley": 40, "q_colony_damage": 24, "q_rounds": 40, "q_load": 24,
           "colony_hp": 6, "leader_bonuses": 10,
           "distance": 4, "facing": 4, "range_to_hit": 6, "beam_modifiers": 10, "beam_fire": 24, "beam_fire_stack": 12,

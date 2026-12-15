@@ -294,8 +294,49 @@ void Combat::resolve_missile(int m, int x, int y) {
     }
 }
 
-void Combat::fighter_attack_stack(int, int, int, int, int) {
-    fault();  // the fighter branch of the stack resolver is added with the fighters (issue #120, step 5)
+// The fighter branch of the stack resolver (0x3d2df): weapon 28 boards, 29 and 31 fire the beam (31 uses a shot), 30
+// only bombs, bombs fall while shots are left (not for 31); afterwards the stack flies on, retargets, returns or is
+// removed.
+void Combat::fighter_attack_stack(int m, int t, int x, int y, int facing) {
+    RecordTable& K = s_.stacks;
+    const int at_missile = K.u8(m, mf::target_is_stack);
+    const int w = s16(K.i16(m, mf::weapon));
+    K.w8(m, mf::state, 0);
+    if (w == 28) {
+        hooks.capture(K.i16(m, mf::ship), t, s16(K.i16(m, mf::count)), x, y);
+        K.w8(m, mf::shots, K.u8(m, mf::shots) - 1);
+    } else {
+        if (w != 30) {
+            (void)fighter_beam(m, facing, at_missile);
+            if (w != 29) {
+                K.w8(m, mf::shots, K.u8(m, mf::shots) - 1);
+            }
+        }
+        if (K.u8(m, mf::shots) != 0 && w != 31) {
+            (void)fighter_bomb(m, facing);
+            K.w8(m, mf::shots, K.u8(m, mf::shots) - 1);
+        }
+    }
+    if (at_missile == 0) {
+        const int dead = is_dead(t);
+        if (dead != 0) {
+            hooks.destroy_ship(t, dead);
+        }
+    }
+    if (K.u8(m, mf::shots) != 0) {
+        if (K.i16(m, mf::target) == 0 && K.u8(m, mf::target_is_stack) == 0 && s16(hooks.planet_defences()) == 0) {
+            hooks.retarget_missile(m);
+        }
+        return;
+    }
+    const int ship = K.i16(m, mf::ship);
+    if (s_.ships.u8(ship, sf::owner) == (K.i16(m, mf::owner) & 0xFFFF) && functional(ship) != 0 && w != 28) {
+        K.w8(m, mf::target_is_stack, 0);
+        K.w8(m, mf::state, 1);
+        K.w16(m, mf::target, ship);
+        return;
+    }
+    hooks.kill_missile(m);
 }
 
 int Combat::missile_killer(int i, int slot, int m, int range_units) {

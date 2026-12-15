@@ -1,0 +1,228 @@
+// Combat: fighters (bombs, beams), special weapons and the energy store (docs/re/combat.md section 7b). Follows
+// original/tools/combat.py; the effects switched off (the drawing parts are not rules).
+#include <algorithm>
+
+#include "openmoo2/sim/combat.hpp"
+
+namespace openmoo2::sim {
+
+std::pair<int, int> Combat::fighter_bomb(int m, int facing) {
+    RecordTable& K = s_.stacks;
+    const int t = K.i16(m, mf::target);
+    const int owner = s_.ships.u8(K.i16(m, mf::ship), sf::owner);
+    const int type = owner < 9 ? s_.fighter_bomb_type[static_cast<std::size_t>(owner)] : (fault(), 0);
+    const CombatWeapon w = r_.weapon(s16(type));
+    const int flags = s16(w.flags);
+    const int mods = (w.flags & 0x100) != 0 ? 0x40 : 0;
+    const int lo = w.dmin & 0xFFFF;
+    const int span = s16(w.dmax - lo);
+    int tot1 = 0;
+    int tot2 = 0;
+    for (int i = 0; s16(i) < K.i16(m, mf::count); ++i) {
+        const int roll = rnd(100);
+        if (s16(roll) > 0) {
+            std::int64_t dmg = lo;
+            if (span > 0) {
+                dmg = tdiv((tdiv(100, static_cast<std::int64_t>(span) * 2) + s16(roll)) * span, 100) + s16(lo);
+            }
+            const ShipDamageResult res = ship_damage(t, static_cast<int>(dmg), facing, mods, flags, 0, 0, 0);
+            tot1 = s16(tot1 + res.damage);
+            tot2 = s16(tot2 + res.absorbed);
+        }
+    }
+    return {tot1, tot2};
+}
+
+std::pair<int, int> Combat::fighter_beam(int m, int facing, int at_missile) {
+    RecordTable& K = s_.stacks;
+    const int t = K.i16(m, mf::target);
+    const int owner = s_.ships.u8(K.i16(m, mf::ship), sf::owner);
+    const int type = owner < 9 ? s_.fighter_beam_type[static_cast<std::size_t>(owner)] : (fault(), 0);
+    const CombatWeapon w = r_.weapon(s16(type));
+    const int flags = s16(w.flags);
+    const int mods = (w.flags & 0x100) != 0 ? 0x40 : 0;
+    const int lo = w.dmin & 0xFFFF;
+    const int span = s16(w.dmax - lo);
+    int base = 0;
+    if (at_missile == 0) {
+        base = s16(fighter_attack(owner) - s_.ships.i16(t, sf::beam_defence));
+    } else {
+        base = s16(fighter_attack(owner) -
+                   hooks.missile_defence(K.i16(t, mf::weapon), s_.ships.u8(K.i16(t, mf::ship), sf::owner)));
+    }
+    int tot1 = 0;
+    int tot2 = 0;
+    for (int i = 0; s16(i) < K.i16(m, mf::count) && hooks.target_alive(m) != 0; ++i) {
+        const int roll = rnd(100);
+        const int v = (s16(roll) > 0x5F || s16(roll + base) > 100) ? 100 : s16(roll + base);
+        if (v >= 0x28) {
+            std::int64_t dmg = lo;
+            if (span > 0) {
+                dmg = tdiv(static_cast<std::int64_t>(v - 0x28) * (span + 1), 0x3C) + s16(lo);
+            }
+            if (at_missile == 0) {
+                if (t == 0) {
+                    dmg = s16(dmg) / 2;
+                }
+                const ShipDamageResult res = ship_damage(t, static_cast<int>(dmg), facing, mods, flags, 0, 0, 0);
+                tot1 = s16(tot1 + res.damage);
+                tot2 = s16(tot2 + res.absorbed);
+            } else {
+                const int kills = missile_hit(t, static_cast<int>(dmg));
+                K.w16(t, mf::count, K.i16(t, mf::count) - kills);
+                tot1 = s16(tot1 + kills);
+            }
+        }
+    }
+    if (hooks.target_alive(m) == 0 && at_missile == 1) {
+        hooks.retarget_missile(m);
+        hooks.kill_missile(t);
+    }
+    return {tot1, tot2};
+}
+
+void Combat::special_gyro(int a, int t, int shots) {
+    RecordTable& S = s_.ships;
+    const CombatWeapon w = r_.weapon(0x22);
+    const int span = s16(w.dmax - w.dmin) + 1;
+    std::int64_t total = 0;
+    const int mult = S.u8(t, sf::hull_class) + 1;
+    for (int k = 0; k < s16(shots); ++k) {
+        total = static_cast<std::int32_t>(total + static_cast<std::int32_t>((rnd(span) + w.dmin - 1) * mult));
+    }
+    int dmg = s16(tdiv(
+        static_cast<std::int64_t>(s16(total)) * s16(s_.ordnance[static_cast<std::size_t>(S.u8(a, sf::owner)) & 15]),
+        100));
+    if (s16(S.i16(t, sf::structure_damage)) + dmg > s16(S.i16(t, sf::structure_max))) {
+        dmg = s16(S.i16(t, sf::structure_max) - S.i16(t, sf::structure_damage));
+    }
+    S.w16(t, sf::structure_damage, S.i16(t, sf::structure_damage) + dmg);
+}
+
+void Combat::special_web(int a, int t, int slot) {
+    RecordTable& S = s_.ships;
+    const CombatWeapon w = r_.weapon(s16(S.i16(a, sf::weapon(slot, sf::w_id))));
+    const int shots = S.u8(a, sf::weapon(slot, sf::w_shots));
+    const int pct = s16(s_.ordnance[static_cast<std::size_t>(S.u8(a, sf::owner)) & 15]);
+    const int lo = s16(tdiv(static_cast<std::int64_t>(w.dmin) * pct, 100));
+    const int hi = s16(tdiv(static_cast<std::int64_t>(w.dmax) * pct, 100));
+    const int span = s16(hi - lo);
+    std::int64_t total = 0;
+    for (int k = 0; k < shots; ++k) {
+        total = static_cast<std::int32_t>(total + lo + tdiv(static_cast<std::int64_t>(s16(rnd(100))) * span, 100));
+    }
+    S.w16(t, sf::web_damage, S.i16(t, sf::web_damage) + total);
+}
+
+void Combat::special_all_facings(int a, int t, int shots) {
+    RecordTable& S = s_.ships;
+    const std::int64_t d = static_cast<std::int32_t>(
+        static_cast<std::int32_t>(s16(r_.weapon(38).dmax) * static_cast<std::int64_t>(s16(shots))) *
+        static_cast<std::int64_t>(s16(s_.ordnance[static_cast<std::size_t>(S.u8(a, sf::owner)) & 15])));
+    const int dmg = static_cast<int>(tdiv(d, 100));
+    for (int f = 0; f < 4; ++f) {
+        (void)ship_damage(t, dmg, f, 0, 0, has_special(a, sp::damage_x2), has_special(a, sp::armour_bypass), 0);
+    }
+}
+
+void Combat::special_hold(int a, int t) {
+    s_.ships.w8(a, sf::tractor_target, t);
+    s_.ships.w16(t, sf::speed, current_speed(t));
+}
+
+void Combat::special_weapon(int a, int x, int y, int t, int slot, int at_missile, int draw_effects) {
+    RecordTable& S = s_.ships;
+    RecordTable& K = s_.stacks;
+    a = s16(a);
+    t = s16(t);
+    slot = s16(slot);
+    const auto [ox, oy] = hooks.center_offsets(a);
+    int range_units = 0;
+    if (at_missile == 0) {
+        range_units = hooks.range_to_ship(a, t);
+    } else {
+        const int d = grid_distance(s16(x + ox), s16(y + oy), s16(K.i16(t, mf::x)), s16(K.i16(t, mf::y)));
+        range_units = static_cast<int>(tdiv(tdiv(s16(d) + 0x13, 0x14) + 2, 3));
+    }
+    const int w = S.i16(a, sf::weapon(slot, sf::w_id)) & 0xFFFF;
+    const auto clear = [&] { S.w8(a, sf::weapon(slot, sf::w_shots), 0); };
+    const int shots = S.u8(a, sf::weapon(slot, sf::w_shots));
+    if (w == 0xD || w == 0x24 || w == 0x2C) {
+        clear();
+    } else if (w == kWeaponFreeze) {
+        if (t != 0 && at_missile == 0) {
+            S.w8(t, sf::stasis_by, a);
+            hooks.retarget_missiles_at(t);
+            S.w8(a, sf::weapon(slot, sf::w_shots), S.u8(a, sf::weapon(slot, sf::w_shots)) - 1);
+        }
+    } else if (w == kWeaponMissileKiller) {
+        if (at_missile != 0) {
+            const int kind = r_.weapon(s16(K.i16(t, mf::weapon))).kind;
+            if ((kind == 1 || kind == 4) && s16(K.i16(t, mf::owner)) != S.u8(a, sf::owner)) {
+                (void)missile_killer(a, slot, t, range_units);
+            }
+        }
+    } else if (w == 0x22) {
+        if (t != 0 && at_missile == 0) {
+            special_gyro(a, t, shots);
+            clear();
+        }
+    } else if (w == 0x23 || w == 0x2D) {
+        if (t != 0) {
+            special_web(a, t, slot);
+            clear();
+        } else if (draw_effects == 0) {
+            clear();
+        }
+    } else if (w == kWeaponVortex) {
+        if (t != 0 && at_missile == 0) {
+            vortex_hit(a, t);
+            clear();
+        }
+    } else if (w == 0x26) {
+        if (at_missile == 0) {
+            special_all_facings(a, t, shots);
+            clear();
+        }
+    } else if (w == kWeaponSlowing) {
+        if (t != 0 && at_missile == 0 && S.u8(a, sf::tractor_target) != t &&
+            S.u8(a, sf::weapon(slot, sf::w_shots)) > 0) {
+            special_hold(a, t);
+            clear();
+        }
+        if ((t != 0 || draw_effects != 0) && S.u8(a, sf::tractor_target) == 0xFF) {
+            return;
+        }
+        clear();
+    }
+}
+
+void Combat::energy_discharge(int a, int t) {
+    RecordTable& S = s_.ships;
+    const int energy = s16(S.i16(a, sf::absorbed_energy));
+    const int facing = facing_shield(hooks.bearing(t, a));
+    const int band = hooks.range_to_ship(a, t);
+    const auto [hit, pct] = beam_modifiers(a, band, 0, 3);
+    (void)hit;
+    std::int64_t dmg = tdiv(static_cast<std::int64_t>(energy) *
+                                    (s16(s_.ordnance[static_cast<std::size_t>(S.u8(a, sf::owner)) & 15]) - 100 + pct) +
+                                50,
+                            100);
+    if (has_special(t, sp::miss_chance) != 0 && rnd(100) > 30) {
+        dmg = 0;
+    }
+    if (t == 0) {
+        dmg = s16(dmg) / 2;
+    }
+    if (s16(dmg) > 0) {
+        (void)ship_damage(t, static_cast<int>(dmg), facing, 0, 0, has_special(a, sp::damage_x2),
+                          has_special(a, sp::armour_bypass), 0);
+    }
+    const int dead = is_dead(t);
+    if (dead != 0) {
+        hooks.destroy_ship(t, dead);
+    }
+    S.w16(a, sf::absorbed_energy, 0);
+}
+
+}  // namespace openmoo2::sim

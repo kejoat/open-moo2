@@ -16,6 +16,7 @@
 #include "combat_cases_beam.inc"
 #include "combat_cases_bonus.inc"
 #include "combat_cases_damage.inc"
+#include "combat_cases_fighter.inc"
 #include "combat_cases_ground.inc"
 #include "combat_cases_missile.inc"
 #include "openmoo2/content/rule_set.hpp"
@@ -144,6 +145,10 @@ inline void wire(Combat& c, CaseWorld& w) {
     h.best_beam_attack = [](int p) { return (p * 11) % 50; };
     h.hull_special = [](int p, int hull) { return 32 + (p + hull) % 8; };
     auto* log = &w.log;
+    h.center_offsets = [](int i) { return std::pair<int, int>{(i * 3) % 7 - 2, (i * 5) % 11 - 3}; };
+    h.retarget_missiles_at = [log](int i) { log->insert(log->end(), {8, i}); };
+    const int pdef = static_cast<int>(w.params["pdef"]);
+    h.planet_defences = [pdef]() { return pdef; };
     h.take_ship = [log](int t, int x, int y, int flag) { log->insert(log->end(), {7, t, x, y, flag}); };
     h.remove_building = [log](int colony, int kind) {
         log->insert(log->end(), {5, colony, kind});
@@ -269,6 +274,21 @@ inline Ret run_op(Combat& c, const std::string& op, const std::vector<std::int64
         std::array<int, 5> best{I(1), I(2), I(3), I(4), I(5)};
         c.leader_combat_bonuses(fleet, I(0), best);
         r.assign(best.begin(), best.end());
+    } else if (op == "fighter_bomb") {
+        const auto p = c.fighter_bomb(I(0), I(1));
+        r = {p.first, p.second};
+    } else if (op == "fighter_beam") {
+        const auto p = c.fighter_beam(I(0), I(1), I(2));
+        r = {p.first, p.second};
+    } else if (op == "fighter_volley") {
+        c.resolve_missile(I(0), I(1), I(2));
+        r = {0};
+    } else if (op == "special_weapon") {
+        c.special_weapon(I(0), I(1), I(2), I(3), I(4), I(5), I(6));
+        r = {0};
+    } else if (op == "energy_discharge") {
+        c.energy_discharge(I(0), I(1));
+        r = {0};
     } else if (op == "ground_troops") {
         const ground::Troop b = ground::troop_block(c.rules(), c.state().players, c.state().ground_level, I(0), I(1));
         r.assign(b.begin(), b.end());
@@ -301,6 +321,12 @@ inline std::string run_case(const char* text, const CombatRules& rules, std::uin
         const std::string val = kv.substr(eq + 1);
         if (key == "mode") {
             w.mode = val;
+        } else if (key == "fbomb" || key == "fbeam") {
+            const auto o = numbers(val, '/');
+            auto& arr = key == "fbomb" ? w.state.fighter_bomb_type : w.state.fighter_beam_type;
+            for (std::size_t i = 0; i < o.size() && i < arr.size(); ++i) {
+                arr[i] = static_cast<std::int32_t>(o[i]);
+            }
         } else if (key == "ord") {
             const auto o = numbers(val, '/');
             for (std::size_t i = 0; i < o.size() && i < w.state.ordnance.size(); ++i) {
