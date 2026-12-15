@@ -27,6 +27,35 @@ routines in the [routine oracle](routine-oracle.md)) and `economy.py SAVE...` (m
 Negative control: a model with one constant changed (tribute divisor 21 instead of 20, or one AI tax bonus) fails
 196 / 31 of 201 cases, so the comparison does see differences.
 
+## C++ port (issue #96)
+
+The whole page is implemented in `src/sim` (pure integer, no I/O) on the original's own record layout as bytes
+(`sim/record_table.hpp`: typed little-endian accessors, a read or write outside a table is counted in `faults()` and
+never undefined behaviour), so every field can be compared with the model byte for byte:
+
+| File | Content |
+|---|---|
+| `sim/economy.hpp`, `src/economy.cpp` | `EconomyState`, `Economy`, lookups, the colony step (food, industry, research, BC, upkeep, pollution, morale) |
+| `src/economy_growth.cpp` | food shipping, growth per race, maximum population, specialty |
+| `src/economy_empire.cpp` | empire sums, upkeep, officer cost and upkeep, the whole pass (`all_colony_calculations`) |
+| `src/economy_turn.cpp` | the turn step: pop growth, integration, ground forces, empty colonies (`apply_colony_changes`) |
+| `src/economy_production.cpp` | the production step: cost, progress, completion of the first queue item |
+| `sim/economy_rules.hpp` | the numeric rule values, read from `data/rules/classic-1.31/economy.rules` ([`../tools/rule-tables.md`](../tools/rule-tables.md)) |
+| `save/economy_state.hpp` | `to_economy_state(SaveFile)`: the tables, counts, difficulty and generator state of a save, with the load fix-ups |
+
+Not modelled (listed in `EconomyState::effects` / `notes`, as in the model): ship completion, the automatic builder, queue
+editing, the effects of a completed building, messages.
+
+**Tests.** `tests/sim/economy_colony_test.cpp` runs generated cases (`economy_cases.inc`, written by
+`original/tools/economy_unit_cases.py` from the model: one hand-made case and 14 random ones with invented values, no game
+data; stages colony step, shipping + growth, whole pass, turn step without and with production, and the turn) and
+hand-checked cases for shipping, specialty, officer upkeep, ground forces, starvation and production. Data-gated
+(`tests/sim/economy_save_parity_test.cpp`): `original/tools/economy_save_cases.py --save-dir DIR --out FILE` writes, for
+every 1.31 save in DIR, the model's changed bytes of the colony and player tables after the whole pass and after one turn
+(generator state of the save), the generator state and the effects; the test runs with `OPENMOO2_ECONOMY_CASES=FILE` and
+`MOO2_SAVE_DIR=DIR` and compares every byte. Result 2026-12-15: 136 distinct local saves, 0 differences. The case file
+holds values derived from the player's saves: keep it under `local/`.
+
 ## Where the pass sits in a turn
 
 1. The colony pass runs per colony (highest slot first, skipping free slots and colonies with +0x06 set): the

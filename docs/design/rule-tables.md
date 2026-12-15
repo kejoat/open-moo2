@@ -33,5 +33,6 @@ format: [`../tools/rule-tables.md`](../tools/rule-tables.md).
 
 ## Open for later issues
 
-Overlay sets for the fan-patch options (`fix.*`/`opt.*`), the rule-set hash for the vanilla guarantee test, app wiring
-(where the installed program finds `data/rules`), and the other areas (ships, planets, research).
+Overlay sets for the fan-patch options (`fix.*`/`opt.*`), the rule-set hash for the vanilla guarantee test, the install rule that ships `data/rules`
+next to the packaged program (the program already looks there, see `docs/tools/rule-tables.md`), and the other areas
+(ships, planets, research). The `economy` area (#96) holds the per-index numbers; which building gives which bonus stays code.

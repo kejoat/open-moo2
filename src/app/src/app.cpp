@@ -23,6 +23,7 @@
 #include "openmoo2/content/edition.hpp"
 #include "openmoo2/content/error.hpp"
 #include "openmoo2/content/paths.hpp"
+#include "openmoo2/content/rule_set.hpp"
 #include "openmoo2/core/crash.hpp"
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/core/version.hpp"
@@ -537,6 +538,19 @@ std::unique_ptr<ui::Screen> open_startup_videos(const Options& options, content:
     return std::make_unique<ui::VideoSequenceScreen>(std::move(steps), make_video_loader(files, sink), fit);
 }
 
+Expected<std::shared_ptr<const content::GameRules>, std::string> load_rules(const Options& options) {
+    const auto root = content::find_rule_root(content::executable_dir(), content::from_utf8(options.rules_dir));
+    if (!root) {
+        return Unexpected{root.error()};
+    }
+    auto rules = content::load_game_rules(*root);
+    if (!rules) {
+        return Unexpected{"rule tables: " + rules.error()};
+    }
+    OPENMOO2_LOG_INFO("app", "rule tables '{}' from '{}'", content::kClassicRuleSet, log::path_str(*root));
+    return std::make_shared<const content::GameRules>(std::move(*rules));
+}
+
 int run(const Options& options) {
     OPENMOO2_LOG_SCOPE("app::run", "mode={} headless={} frames={} load={}",
                        options.presentation == Presentation::classic ? "classic" : "modern", options.headless,
@@ -561,6 +575,12 @@ int run(const Options& options) {
     }
     std::size_t next_event = 0;
     Session session;
+    auto rules = load_rules(options);
+    if (!rules) {
+        report_error(rules.error());
+        return 1;
+    }
+    session.rules = std::move(*rules);
     std::unique_ptr<ui::Screen> base;
     std::unique_ptr<ui::Screen> colony;  // --colony: the colony screen over the map
     std::uint8_t bar_index = 0;

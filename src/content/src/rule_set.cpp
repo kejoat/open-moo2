@@ -5,6 +5,8 @@
 #include <iterator>
 #include <system_error>
 
+#include "openmoo2/content/paths.hpp"
+
 namespace openmoo2::content {
 namespace {
 
@@ -84,6 +86,64 @@ Expected<sim::GalaxyRules, std::string> load_galaxy_rules(const std::filesystem:
         return Unexpected{set.error()};
     }
     return sim::GalaxyRules::from_rule_file(*set);
+}
+
+Expected<GameRules, std::string> load_game_rules(const std::filesystem::path& root, std::string_view base,
+                                                 const std::vector<std::string>& overlays) {
+    auto set = load_rule_set(root, base, overlays);
+    if (!set) {
+        return Unexpected{set.error()};
+    }
+    GameRules out;
+    auto galaxy = sim::GalaxyRules::from_rule_file(*set);
+    if (!galaxy) {
+        return Unexpected{galaxy.error()};
+    }
+    out.galaxy = *galaxy;
+    auto economy = sim::EconomyRules::from_rule_file(*set);
+    if (!economy) {
+        return Unexpected{economy.error()};
+    }
+    out.economy = *economy;
+    return out;
+}
+
+Expected<std::filesystem::path, std::string> find_rule_root(const std::filesystem::path& program_dir,
+                                                            const std::filesystem::path& explicit_root) {
+    const auto holds_base = [](const std::filesystem::path& dir) {
+        std::error_code ec;
+        return std::filesystem::is_directory(dir / std::string(kClassicRuleSet), ec);
+    };
+    if (!explicit_root.empty()) {
+        if (holds_base(explicit_root)) {
+            return explicit_root;
+        }
+        return Unexpected{"rule tables: the folder '" + explicit_root.string() + "' (--rules) does not hold the set '" +
+                          std::string(kClassicRuleSet) + "'"};
+    }
+    if (const std::string given = environment_variable("OPENMOO2_RULES_DIR"); !given.empty()) {
+        if (holds_base(std::filesystem::path(given))) {
+            return std::filesystem::path(given);
+        }
+        return Unexpected{"rule tables: OPENMOO2_RULES_DIR='" + given + "' does not hold the set '" +
+                          std::string(kClassicRuleSet) + "'"};
+    }
+    std::string tried;
+    std::filesystem::path dir = program_dir;
+    for (int up = 0; up < 8 && !dir.empty(); ++up) {
+        const std::filesystem::path candidate = dir / "data" / "rules";
+        if (holds_base(candidate)) {
+            return candidate;
+        }
+        tried += "\n  " + candidate.string();
+        const std::filesystem::path parent = dir.parent_path();
+        if (parent == dir) {
+            break;
+        }
+        dir = parent;
+    }
+    return Unexpected{"rule tables not found (data/rules/" + std::string(kClassicRuleSet) + "); looked in:" + tried +
+                      "\nreinstall the program or point --rules at the folder"};
 }
 
 }  // namespace openmoo2::content

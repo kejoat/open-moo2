@@ -1,0 +1,73 @@
+// Finding and loading the rule tables for the program (data/rules): the classic set of the repository, a damaged
+// economy table and a missing folder, each with the message the player sees.
+#include <catch2/catch_test_macros.hpp>
+#include <filesystem>
+#include <fstream>
+#include <string>
+
+#include "../test_tmp.hpp"
+#include "openmoo2/app/app.hpp"
+#include "openmoo2/content/rule_set.hpp"
+
+using namespace openmoo2;
+namespace fs = std::filesystem;
+
+namespace {
+fs::path repo_rules() {
+    return fs::path(OPENMOO2_SOURCE_DIR) / "data" / "rules";
+}
+}  // namespace
+
+TEST_CASE("rules: the program finds data/rules from a build folder inside the source tree", "[rules]") {
+    const auto root = content::find_rule_root(fs::path(OPENMOO2_SOURCE_DIR) / "local" / "build" / "x" / "src");
+    REQUIRE(root.has_value());
+    CHECK(fs::equivalent(*root, repo_rules()));
+}
+
+TEST_CASE("rules: an explicit folder wins and must hold the classic set", "[rules]") {
+    const auto good = content::find_rule_root({}, repo_rules());
+    REQUIRE(good.has_value());
+    const fs::path empty = test::unique_root("openmoo2-rules-empty");
+    fs::create_directories(empty);
+    const auto bad = content::find_rule_root({}, empty);
+    REQUIRE_FALSE(bad.has_value());
+    CHECK(bad.error().find("does not hold the set 'classic-1.31'") != std::string::npos);
+}
+
+TEST_CASE("rules: no rule folder gives an error that lists where it looked", "[rules]") {
+    const fs::path nowhere = test::unique_root("openmoo2-rules-none");
+    fs::create_directories(nowhere / "a" / "b");
+    const auto r = content::find_rule_root(nowhere / "a" / "b");
+    REQUIRE_FALSE(r.has_value());
+    CHECK(r.error().find("rule tables not found") != std::string::npos);
+    CHECK(r.error().find((nowhere / "a" / "b" / "data" / "rules").string()) != std::string::npos);
+}
+
+TEST_CASE("rules: the classic set gives the galaxy and the economy values", "[rules]") {
+    const auto rules = content::load_game_rules(repo_rules());
+    REQUIRE(rules.has_value());
+    CHECK(rules->galaxy.planet_limit == 250);
+    CHECK(rules->economy.building_upkeep[16] == 10);
+}
+
+TEST_CASE("rules: a damaged economy file is an error naming the table, file and shape", "[rules]") {
+    const fs::path dir = test::unique_root("openmoo2-rules-bad");
+    fs::create_directories(dir / "classic-1.31");
+    fs::copy_file(repo_rules() / "classic-1.31" / "galaxy.rules", dir / "classic-1.31" / "galaxy.rules");
+    std::ofstream(dir / "classic-1.31" / "economy.rules")
+        << "openmoo2-rules 1\nruleset classic-1.31\ntable economy.mineral_industry 1 4\n 1 2 3 5\n";
+    const auto rules = content::load_game_rules(dir);
+    REQUIRE_FALSE(rules.has_value());
+    CHECK(rules.error().find("economy.mineral_industry") != std::string::npos);
+    CHECK(rules.error().find("economy.rules") != std::string::npos);
+}
+
+TEST_CASE("rules: the program refuses to start with a clear message when --rules points nowhere", "[rules]") {
+    app::Options options;
+    options.rules_dir = "no-such-folder";
+    const auto rules = app::load_rules(options);
+    REQUIRE_FALSE(rules.has_value());
+    CHECK(rules.error().find("no-such-folder") != std::string::npos);
+    options.rules_dir = (repo_rules()).string();
+    CHECK(app::load_rules(options).has_value());
+}

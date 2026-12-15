@@ -8,6 +8,7 @@
 
 #include "openmoo2/core/expected.hpp"
 #include "openmoo2/core/rule_file.hpp"
+#include "openmoo2/sim/economy_rules.hpp"
 #include "openmoo2/sim/galaxy_rules.hpp"
 
 namespace openmoo2::content {
@@ -23,5 +24,20 @@ inline constexpr std::string_view kClassicRuleSet = "classic-1.31";
 [[nodiscard]] Expected<sim::GalaxyRules, std::string> load_galaxy_rules(const std::filesystem::path& root,
                                                                         std::string_view base = kClassicRuleSet,
                                                                         const std::vector<std::string>& overlays = {});
+
+// All typed rule values the program needs, from one rule set (every *.rules file is read once).
+struct GameRules {
+    sim::GalaxyRules galaxy{};
+    sim::EconomyRules economy{};
+};
+[[nodiscard]] Expected<GameRules, std::string> load_game_rules(const std::filesystem::path& root,
+                                                               std::string_view base = kClassicRuleSet,
+                                                               const std::vector<std::string>& overlays = {});
+
+// Where the rule files are: `explicit_root` if given (--rules), else the variable OPENMOO2_RULES_DIR, else data/rules
+// next to the program or in one of its parent folders (an installed package, or a build inside the source tree). The
+// folder must hold the base set. Errors list every place that was tried.
+[[nodiscard]] Expected<std::filesystem::path, std::string> find_rule_root(
+    const std::filesystem::path& program_dir, const std::filesystem::path& explicit_root = {});
 
 }  // namespace openmoo2::content
