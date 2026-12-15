@@ -484,9 +484,12 @@ surrender and absorption, and the end-of-game checks are modelled in `tools/coun
 checks, 2,500 random worlds per seed, seeds 1-3, 0 mismatches; 8 negative controls caught). Live (a start save moved
 to turn 30, one code byte pair patched so the council convenes): three meetings (no result, accept, refuse) matched
 the model with 0 differing bytes; accepting an AI's election plays the defeat clip, refusing makes the elected empire
-absorb the other AIs and puts it at war with the human. Open: the final score routines (documented, not ported), the
-bodies of absorption/hand-over/elimination (recorded as effects), the exact star mark the trigger counts
-(*hypothesis*).
+absorb the other AIs and puts it at war with the human. **Part 2 (#123, verified 2026-12-15):** the final score
+(parts, race percent, total), the star owner mark the council trigger counts (the empire with colonies on the star,
+the current empire first, only empires it has contact with) and the bodies of elimination, absorption and star
+hand-over are in `tools/endgame.py`, oracle-checked (7 checks x 1,500 random worlds, 0 mismatches, 23 mutations
+caught); two live score screens equal the model in every part, percent and total. Open: the hall of fame update
+(static *hypothesis*; ties depend on the C library sort).
 
 ## Random events (#109, [`docs/re/events.md`](../docs/re/events.md))
 
