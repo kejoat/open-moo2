@@ -97,8 +97,8 @@ again and the oracle checks it). Upkeep per turn = (cost + 99) / 100, at least 1
 - **Death** (0x941C6): when the ship carrying an officer is lost, or the colony leader's colony: status 0xFE, the ship / star slot
   cleared. Dead leaders are never reused. **Unassign** (0x944A3) = back to idle (status 0).
 - **Assign** (0x98DAD ship, 0x98CEB colony): the previous leader of the ship / star slot goes idle, the leader's old slot is
-  cleared; status 1 and `timer` = **travel turns** (the caller computes them: with no route table in use 0 for the empire's
-  capital star while the leader is idle, otherwise 5; static). A hired idle leader is not assigned by itself: the human
+  cleared; status 1 and `timer` = **travel turns** (the caller computes them from the fleet route table: the AI's officers got 4 turns in the live
+  case, 5 is the default when no route is known and 0 applies to a colony leader sent to the capital's star while idle; static). A hired idle leader is not assigned by itself: the human
   assigns it; the AI does (section 6).
 
 ## 6. The AI
@@ -181,4 +181,5 @@ tested against the common word for kind 0 and the special word for kinds 1 and 2
 | What | How | Result |
 |---|---|---|
 | 26 checks of leader routines: counts 0x9776C / 0x977AF / 0x9773F, level 0x94951, offer chance 0x9781D, candidate 0x97C2D, pick 0x97B2D, make 0x97AD4, roll 0x97A66, experience 0x97C64 / 0x92FDA / 0x979A0, release 0x933F2, timers 0x934CF, unassign 0x944A3, die 0x941C6, limbo 0x94376, commit 0x9718F, gift 0x99223, assign 0x98CEB / 0x98DAD, cost 0x97A2D, famous bonus 0x9488F, rescue 0x97F8D, AI decision 0xD7442..0xD762E, new game 0x98489 | `check_leaders.py`: random worlds (eight player records, 67 leader records, 12 ships, 12 stars, stardate, generator state; records linked to ships / stars), whole tables, registers, effect lists and random state compared | 0 mismatches over 3 seeds x 4,000 cases; negative control (`--control`, 6 rule values changed) fails; single mutations of the lifetime, the limits, the level starts, the reserved records, the government gift and the famous values all caught |
+| One live turn, AI hire / rescue / timers / experience | `live2` (start save at turn 40 with edited leader records: AI offers pending for three AIs, one hero marooned at a star claimed by an AI, a human officer at 59 experience, offers at 29 and 3 turns, a colony leader arriving, a colony leader at 149): the model's 5 + 8 recorded draws match; leader table equal to the model except (a) the two leaders hired by the AIs (an AI hire and the rescued hero) were assigned at once to a ship (status 1, travel 4: the AI assignment step, not modelled), (b) `level_changed` (+0x38) is cleared again after the end-of-turn "gains a level" notice. Expired offer: withdrawn, experience raised to 150 (level 1 -> next start); the human's hire cost (60) shown in the popup equals `officer_cost`; unaffordable / unwanted offers stayed status 4 | verified 2026-12-15 |
 | One live turn, pool refresh | `live1` (start save with the stardate raised to turn 100): the model's 10 draws (5 certain rolls, 5 picks) equal the original's recorded generator calls (ranges 45, 35, 35, 35, 35) and the leader table equals the model except the human's rejected offer (status 4) | verified 2026-12-15 |

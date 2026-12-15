@@ -615,10 +615,11 @@ that read them (not from an observed change).
 | +0x89F | u8 | `government`: 0, 2, 4 or 6 (4, 2, 6, 2, 0 in the sample); selects one starting technology | hypothesis |
 | +0x8A0 | 30 x u8 | race picks `pick_*` (signed percent or flag bytes; named one by one in part 5) | verified by use (economy, research, combat, growth routines) |
 | +0x8DF | 4 x 350 | `history0..3` (graph data, #44) | verified (#44) |
-| +0xE6A | u16 | `last_hire_stardate` | verified (#44) |
+| +0x5A1 | s8 | `pending_offer`: the leader record offered to the empire this turn (offer roll), -1 none; the human's popup / the AI's decision clears it | verified (oracle + live, #112, leaders.md) |
+| +0xE6A | u16 | `last_hire_stardate` = stardate x 10 of the last offer made to the empire (not of the hire); 0 = never; the offer chance counts the turns since it | verified (#44; oracle #112) |
 | +0xE71 / +0xE72 | u8 / u8 | council vote and surrender choice, 0xFF = none (255 in every save) | hypothesis |
 | +0xE73 | u16 | `lucky_turns`: turns since the last good event of an empire (events routine) | hypothesis |
-| +0xE75 | u8 | `leader_hired_flag` | hypothesis (set by the hire routine) |
+| +0xE75 | u8 | `leader_hired_flag`: set by hiring a ship officer with officer skill bit 0x10 or 0x20 (leaders.md) | oracle (#112) |
 
 Still unnamed in the player record (1245 bytes): 0x00, 0x2B .. 0x31, 0x36 .. 0xA5 (counters and per-turn totals, 112
 bytes, 6 vary), 0xB6 .. 0xC3, 0x1F3 .. 0x203 and 0x204 .. 0x322 except the rows above, the per-design tails inside the six
