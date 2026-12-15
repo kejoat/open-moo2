@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-FileCopyrightText: 2026 kejo.at
 r"""Turns captured played auto-resolve battles into data-gated test cases for the C++ port (issue #120).
 
     py -3 -I original/tools/combat_battle_cases.py --out DIR NAME=RINGDIR|SAVE [NAME=RINGDIR|SAVE ...]

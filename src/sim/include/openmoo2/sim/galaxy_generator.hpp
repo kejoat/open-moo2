@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
 #pragma once
 // The galaxy generator of 1.31 (docs/re/galaxy-generator.md): builds the star and planet tables of a new game from the
 // galaxy seed, with the same random draws in the same order as the original (ADR 0005). Pure integer code; rule values

@@ -1,0 +1,8 @@
+# Licence files, notices, CI and workflows need the owner's review (#168).
+/LICENSE                  @kejoat
+/COMMERCIAL.md            @kejoat
+/CONTRIBUTING.md          @kejoat
+/CLA*.md                  @kejoat
+/THIRD_PARTY_NOTICES.md   @kejoat
+/.github/                 @kejoat
+/scripts/ci/              @kejoat

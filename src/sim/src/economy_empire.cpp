@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
 // Economy: empire sums, upkeep, officers and the whole colony pass (docs/re/economy.md "Empire sums and upkeep",
 // "Officer upkeep", "Where the pass sits in a turn").
 #include <algorithm>

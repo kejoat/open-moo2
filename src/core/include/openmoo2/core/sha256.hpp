@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
 #pragma once
 // SHA-256 (FIPS 180-4), streaming. Used to identify editions and verify imported files (ADR 0004).
 //

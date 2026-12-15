@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-FileCopyrightText: 2026 kejo.at
 import sys
 import unittest
 from pathlib import Path

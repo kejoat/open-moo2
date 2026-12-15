@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
 #pragma once
 // 256-colour palette: the original draws with VGA mode 13h-style indexed colour (hypothesis, ADR 0004).
 #include <array>

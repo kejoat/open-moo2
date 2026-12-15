@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-FileCopyrightText: 2026 kejo.at
 """Tests of the ported combat helper routines (original/tools/combat_callees.py) with made-up table numbers (no game
 data). The byte-exact comparison with the original code is original/tools/oracle/check_callees.py; the last test runs a
 short version of it when the oracle venv (Unicorn) and the owner's 1.31 EXE are present.

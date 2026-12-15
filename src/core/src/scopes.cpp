@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
 // OPENMOO2_LOG_SCOPE breadcrumbs: a fixed-size stack per thread, registered globally so crash reports can show the
 // active scopes of every thread without allocating.
 #include <algorithm>

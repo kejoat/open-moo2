@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
 // Economy: food shipping, population growth per race and specialty (docs/re/economy.md "Food shipping", "Growth").
 #include <algorithm>
 #include <array>

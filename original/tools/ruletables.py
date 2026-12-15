@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-FileCopyrightText: 2026 kejo.at
 """Locate and compare the rule tables of Master of Orion II across builds (own code, Python 3 stdlib only).
 
 CLI (run as `py -3 -I original/tools/ruletables.py ...`, game files are read from <root>/local and <root>/original):

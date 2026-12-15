@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
 #include "openmoo2/ui/new_game_screens.hpp"
 
 #include <algorithm>

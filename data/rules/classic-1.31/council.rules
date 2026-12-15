@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-FileCopyrightText: 2026 kejo.at
 # Galactic council rule values, Classic = official 1.31 (docs/re/council.md; format: docs/tools/rule-tables.md).
 # Numbers only. Own names. Which player byte a term reads stays in the code; these are the amounts.
 # Version differences: none known between 1.30 and 1.31.

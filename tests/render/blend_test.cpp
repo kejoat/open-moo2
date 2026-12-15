@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
 // Blend tables (docs/re/formats/lbx-images.md "Translucent pixels") and the outlined shortage bitmap. Synthetic
 // palettes.
 #include "openmoo2/render/blend.hpp"

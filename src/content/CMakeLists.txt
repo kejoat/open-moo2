@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-FileCopyrightText: 2026 kejo.at
 # content: edition database, source discovery, identification and importer of the player's own game data (issue #30).
 # Reads only data files (*.LBX), never executables or rule tables (ADR 0001 amendment). The edition table is generated
 # by scripts/gen_edition_table.py (names, sizes and hashes only). DataFiles (#61) is the game's read-only view of the

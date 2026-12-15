@@ -50,7 +50,7 @@ recommended" works for any point. Section 1 lists them all on one page.
 | C6 | as recommended (0.8 explains it) | decided | #162 |
 | C7 | as recommended; **the owner triggers the release** | decided | #162 |
 | C8 | b; previews triggered by the owner | decided | - |
-| C9 | **AGPL-3.0 + commercial dual licensing stays**; rework the CLA so contributors give the owner the rights, and protect the copyright notices against PRs (0.9) | decided; CLA text to do | #168 |
+| C9 | **AGPL-3.0 + commercial dual licensing stays**; rework the CLA so contributors give the owner the rights, and protect the copyright notices against PRs (0.9) | decided; CLA 1.0, headers and CI checks written (lawyer review and owner name pending) | #168 |
 | D1 | deferred; widescreen may need some UI adaptions anyway (0.10) | deferred | #164 |
 | D2 | the projects stay separate: **no dependency** on a4 (no shared library, submodule or package); copying a4 code is fine (it is the owner's) | decided | - |
 | D3 | **larger galaxies and more players as Modern options already in 1.0** | decided | #163 |
@@ -189,6 +189,10 @@ advice; an Austrian lawyer should check the final text):
   Proposal: the Harmony individual assignment variant with "any licence" outbound, adapted to this project.
 - Today's CLA ("you keep the copyright, you grant a licence") already allows dual licensing; the new one makes the
   owner's position stronger (exclusive rights, enforcement in the owner's name).
+- **Done (#168):** `CLA.md` / `CLA-entity.md` 1.0 (Harmony individual/entity assignment text with exclusive-licence
+  fall-back and "any licence" outbound), SPDX headers in all own sources, `check_license_headers.py`, `check_cla.py`,
+  `CODEOWNERS`. Still open: the owner's legal name in the texts, the lawyer review, required code-owner review in the
+  branch protection.
 - Against PRs that remove copyright: `CODEOWNERS` for `LICENSE`, `COMMERCIAL.md`, `CONTRIBUTING.md`, notices and the
   headers; branch protection requiring the owner's review; a CI check that the licence files and the SPDX/copyright
   headers stay unchanged; a CLA check (signature recorded per contributor) before merge.

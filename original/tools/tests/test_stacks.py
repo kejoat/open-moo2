@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-FileCopyrightText: 2026 kejo.at
 """Tests of the stack, strategic-combat and sphere-effect models (original/tools/combat.py, #105 part 4b) with made-up
 numbers (no game data). The byte-exact comparison with the original routines is original/tools/oracle/check_stacks.py,
 check_strategic.py and check_sphere.py; the last test runs short versions of them when the oracle venv (Unicorn) and the

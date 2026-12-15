@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-FileCopyrightText: 2026 kejo.at
 r"""Routine check of the end-of-game model: original/tools/endgame.py against the original's routines (issue #123).
 
     local\tools\oracle-venv\Scripts\python.exe -I original\tools\oracle\check_endgame.py SAVE.GAM [--exe PATH] [-n 1500]

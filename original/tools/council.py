@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-FileCopyrightText: 2026 kejo.at
 """Galactic council and end of the game of Master of Orion II 1.31 as a Python model (issue #115).
 
 Own names throughout. State = the diplomacy table (`diplomacy.Dip`: up to eight 0xEA9-byte player records) plus the

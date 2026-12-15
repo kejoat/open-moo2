@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-FileCopyrightText: 2026 kejo.at
 """Unit tests of the AI data pass, can-build test and needs models on synthetic state (no game data); the originals'
 routines are compared by oracle/check_ai_data.py, check_ai_buildings.py (--only can) and check_ai_needs.py."""
 import struct

@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
 #pragma once
 // Combat rules of 1.31 (docs/re/combat.md, issue #120): beam and missile shots, damage to a ship, shields, speed,
 // initiative and the side bonuses, special weapons, the auto-resolve battle, ground fights, boarding and raids,

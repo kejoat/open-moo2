@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
 #pragma once
 // Disc images as sources of the player's own game data (issue #32, ADR 0001): plain ISO (2048-byte sectors), raw
 // MODE1/2352 and MODE2/2352 (XA form 1) BIN files with a cue sheet or without, CloneCD IMG (2352) with its CCD, Alcohol

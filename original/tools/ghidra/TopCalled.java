@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
 // Own helper: ranks functions without a prototype by the number of distinct call sites and guesses the register use
 // (Watcom order EAX, EDX, EBX, ECX): a register is a parameter when the body reads it before writing it (must-written dataflow over the body; pushes and pops of saved registers are skipped), and
 // the routine returns a value in EAX when most call sites read EAX before writing it again. Prints one line per

@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-FileCopyrightText: 2026 kejo.at
 r"""Routine check of the AI colony building choice (#127): the original's routines against `ai_buildings.py`.
 
     local\tools\oracle-venv\Scripts\python.exe -I original\tools\oracle\check_ai_buildings.py SAVE.GAM ...

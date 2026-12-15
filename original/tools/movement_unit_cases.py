@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-FileCopyrightText: 2026 kejo.at
 r"""Writes tests/sim/movement_cases.inc: synthetic fleet movement cases for the C++ unit tests (issue #139).
 
     py -3 -I original/tools/movement_unit_cases.py [--out tests/sim/movement_cases.inc] [--random N]

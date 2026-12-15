@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
 // Data-gated test: runs only when MOO2_SAVE_DIR points to a folder with the player's own SAVE*.GAM files (no game
 // data is part of the repository). Every save must parse and serialise to exactly the same bytes.
 #include <algorithm>

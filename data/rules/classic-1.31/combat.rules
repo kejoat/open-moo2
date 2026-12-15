@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-FileCopyrightText: 2026 kejo.at
 # Combat rule values, Classic = official 1.31 (docs/re/combat.md; format: docs/tools/rule-tables.md).
 # Numbers only. Own names. Weapons are addressed by their id (row of the weapon table), ship specials by their bit,
 # technologies by their number. Which weapon or special does what stays in the code (structure); the numbers are here.

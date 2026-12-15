@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
 // libFuzzer target: arbitrary bytes as a disc image (layout detection, ISO 9660 listing, reading the files) and as a
 // cue sheet and as an Alcohol MDS descriptor must never crash or hit undefined behaviour; errors are values.
 // Build: cmake -DOPENMOO2_BUILD_FUZZERS=ON with clang (preset linux-clang-sanitize); run: fuzz_disc <corpus dir>

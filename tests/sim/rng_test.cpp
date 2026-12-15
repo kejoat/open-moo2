@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
 // Unit tests of the RNG (issue #35). Vectors come from the reference implementation original/tools/moo2rng.py
 // (see rng_vectors.hpp for the regeneration command); the data-gated parity test is in rng_parity_test.cpp.
 #include "openmoo2/sim/rng.hpp"

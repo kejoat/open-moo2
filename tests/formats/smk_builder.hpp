@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
 #pragma once
 // Builds tiny synthetic Smacker 2 files for the tests (no game data). Huffman trees are "caterpillars" (leaf i has
 // the code 1^i 0, the last leaf 1^(k-1)); the point is exercising the decoder, not compression.

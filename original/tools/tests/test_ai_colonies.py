@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-FileCopyrightText: 2026 kejo.at
 """Unit tests of the AI colony planner model (synthetic saves only, no game data). Expected values were produced by
 the original's routines in the routine oracle (oracle/check_ai_colonies.py needs the installed game)."""
 import sys

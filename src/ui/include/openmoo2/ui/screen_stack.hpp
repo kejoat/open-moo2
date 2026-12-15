@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
 #pragma once
 // The open screens, bottom to top (docs/design/ui-screens.md): input and ticks go to the top screen, drawing starts at
 // the highest opaque screen and goes up, transitions are applied after the handler returns. The app owns one stack.

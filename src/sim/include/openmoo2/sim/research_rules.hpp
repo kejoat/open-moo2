@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
 #pragma once
 // Typed rule values of the research system, built from data/rules/<set>/research.rules (docs/re/research.md,
 // docs/tools/rule-tables.md). Plain data, no I/O; see economy_rules.hpp for the pattern. A field is one research slot,

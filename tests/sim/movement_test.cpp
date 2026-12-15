@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
 // Fleet movement (issue #139): rule tables and the C++ port against the generated cases of the model
 // (original/tools/movement_unit_cases.py).
 #include "openmoo2/sim/movement.hpp"

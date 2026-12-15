@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-FileCopyrightText: 2026 kejo.at
 """Unit tests of the AI colony building choice model (synthetic state, no game data); the formulas are checked against the
 original's routine by oracle/check_ai_buildings.py (needs the installed game)."""
 import sys

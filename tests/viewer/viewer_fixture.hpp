@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
 #pragma once
 // A synthetic data folder for the viewer tests (no game data): FONTS.LBX (font + two palettes), PICS.LBX (a 3-frame
 // picture with a palette part, a still picture, a palette entry) and DATA.LBX (plain bytes).

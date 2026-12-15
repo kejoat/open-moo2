@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
 // In-process parts of the crash handler (report writing without crashing, support bundle). Real crashes are tested
 // end-to-end through openmoo2-cli selftest-crash (tests/cli/check_crash_report.cmake).
 #include "openmoo2/core/crash.hpp"

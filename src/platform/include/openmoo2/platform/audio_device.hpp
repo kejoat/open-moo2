@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
 #pragma once
 // The sound card, behind audio::AudioDevice (SDL3 audio streams; no SDL types here). Independent of Platform (video):
 // the device starts and stops the SDL audio subsystem itself.

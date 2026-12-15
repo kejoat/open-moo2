@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
 #pragma once
 // PNG reader and writer (moved from the viewer in #61 so the game can write screenshots too): a reader for DOSBox
 // captures and test images (8-bit grey, RGB, palette and RGBA, no interlacing; own inflate, no third-party library) and

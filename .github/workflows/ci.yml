@@ -1,3 +1,4 @@
+# (CLA check of pull requests: cla.yml, #168.)
 # CI for open-moo2 (issue #19). Model: the a4 workflow. Pushes to main and manual runs only: no pull_request trigger
 # (no outside contributors; self-hosted runners must never run PR code). Feature branches are verified locally.
 # The single required check is the job "gate (required jobs)". Runner switch: docs/ci-runners.md.
@@ -76,7 +77,7 @@ jobs:
           echo "code=$code" >> "$GITHUB_OUTPUT"
 
   guard:
-    name: guard (no game data)
+    name: guard (no game data, licence headers)
     runs-on: ubuntu-latest # light job: always GitHub-hosted (#60), never queued behind the C++ builds
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -84,6 +85,8 @@ jobs:
         with:
           python-version: "3.12"
       - run: python3 -I scripts/ci/check_no_game_data.py --verbose
+      - name: Licence headers and LICENSE text (#168)
+        run: python3 -I scripts/ci/check_license_headers.py --verbose
 
   tests:
     name: tests (python)

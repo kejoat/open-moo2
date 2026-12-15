@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
 #pragma once
 // Galaxy records of the simulation state (ADR 0005: plain records with the original's fields and capacities; layout
 // and meaning: docs/re/formats/save.md). Only what the read-only galaxy map needs so far (#61); the save layer fills

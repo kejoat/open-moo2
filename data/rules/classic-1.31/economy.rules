@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-FileCopyrightText: 2026 kejo.at
 # Colony and empire economy rule values, Classic = official 1.31 (docs/re/economy.md; format: docs/tools/rule-tables.md).
 # Numbers only. Own names. Which building or technology gives what stays in the code (structure); the per-class,
 # per-size, per-government and per-difficulty numbers are here.

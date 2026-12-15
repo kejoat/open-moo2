@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-FileCopyrightText: 2026 kejo.at
 r"""Oracle checks of the stack routines of the combat model (original/tools/combat.py, issue #105 part 4b).
 
     local\tools\oracle-venv\Scripts\python.exe -I original\tools\oracle\check_stacks.py [--exe PATH] [-n 3000]

@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
 #pragma once
 // Test palette and test picture of the skeleton: proves the whole path indexed canvas -> palette -> window. Not game
 // art; made of simple shapes only.

@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
 // Video playback tests with synthetic clips (tests/formats/smk_builder.hpp); no game data, no device, no window.
 #include "openmoo2/ui/video.hpp"
 

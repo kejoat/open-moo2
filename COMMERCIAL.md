@@ -9,6 +9,13 @@ open-moo2 is **dual licensed**:
    proprietary product, or without the AGPL obligations, needs a separate commercial license from the copyright
    holder.
 
+## Why the owner can offer it
+
+Every contribution comes with the rights the owner needs for dual licensing: contributors agree to the
+[CLA](CLA.md) (or [CLA-entity.md](CLA-entity.md)), which assigns their copyright or, where the law does not allow
+that (Austria, Germany), grants the owner an exclusive, sublicensable licence, and which always keeps the contribution
+public under the AGPL-3.0-only as well. See [CONTRIBUTING.md](CONTRIBUTING.md).
+
 ## Who needs a commercial license
 
 Anyone who cannot or does not want to follow the AGPL-3.0 when distributing or running a modified or combined

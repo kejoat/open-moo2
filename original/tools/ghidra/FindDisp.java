@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
 // Own helper: list every instruction whose text contains one of the given hex displacements (e.g. a player-record field
 // offset used as [reg+0x617]), with its function. FindImm only sees plain scalar operands, not displacements.
 // Args: <out file> <hexValue>... (no 0x prefix needed). Output stays under local/ (derived from the game).

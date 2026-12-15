@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
 // The new-game settings: cycling, race traits from the pick bytes, race assignment, generator settings and the view of
 // a generated galaxy (docs/re/new-game.md).
 #include "openmoo2/sim/new_game.hpp"

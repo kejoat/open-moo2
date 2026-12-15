@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
 // Diplomacy: tech swap, the choice of a peace partner, the offer assembly, the war-time talk, the AI's own wishes, the
 // ask of the human and the answer to a proposal (docs/re/diplomacy.md sections 6.7 to 6.9). A port of
 // original/tools/diplomacy_talk.py; the order of the random draws is part of the contract.

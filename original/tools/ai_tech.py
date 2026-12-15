@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-FileCopyrightText: 2026 kejo.at
 r"""Model of the classic AI's empire rating table (#147): the 21-byte record per empire that the data pass and the
 research pass build (`compute_empire_ratings`, 0xDC47C) and the refit desirability of a ship (`refit_desirability`,
 0xD33D1) that reads it.

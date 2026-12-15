@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
 // The read-only game end to end with synthetic data (no game data): save + data folder -> galaxy map screen, and the
 // program run headless with --load/--data/--snap.
 #include <catch2/catch_test_macros.hpp>

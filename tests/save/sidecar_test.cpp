@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
 // The save sidecar (#118, docs/design/save-sidecar.md) and the economy write-back. Synthetic data only.
 #include "openmoo2/save/sidecar.hpp"
 

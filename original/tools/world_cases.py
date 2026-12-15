@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-FileCopyrightText: 2026 kejo.at
 r"""Shared writer of the generated parity cases of the table-based simulation ports (issues #129, #128): a case is a
 small invented world (record tables as sparse byte chunks, a few numbers, a generator seed) plus operations, each with the
 model's result on a fresh copy of the world: return value, list, generator state afterwards, the table bytes that

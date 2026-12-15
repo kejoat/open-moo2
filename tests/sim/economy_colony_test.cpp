@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
 // The colony step of the economy (docs/re/economy.md "Colony step") against the model: generated cases, plus
 // readable hand-made checks.
 #include <catch2/catch_test_macros.hpp>

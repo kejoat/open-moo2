@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-FileCopyrightText: 2026 kejo.at
 # OpenMOO2: remake of Master of Orion II (ADR 0003, 0004, 0005). Build: see docs/building.md.
 cmake_minimum_required(VERSION 3.28)
 

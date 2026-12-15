@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-FileCopyrightText: 2026 kejo.at
 <#
 .SYNOPSIS
     Creates (or refreshes) the owner's three desktop shortcuts: OpenMOO2 (Remake), OpenMOO2 Classic, Master of Orion II

@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-FileCopyrightText: 2026 kejo.at
 r"""Writes tests/sim/research_cases.inc: synthetic research cases for the C++ unit tests (issue #121).
 
     py -3 -I original/tools/research_unit_cases.py [--out tests/sim/research_cases.inc] [--random N]

@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-FileCopyrightText: 2026 kejo.at
 # Fleet movement rule values, Classic = official 1.31 (docs/re/fleet-movement.md; format: docs/tools/rule-tables.md).
 # Numbers only. Own names. Values of the drive and fuel cell tables come from the 1.31 build (ruletables.py: the
 # engine and fuel cell tables); 1.30 and 1.31 have the same numbers. The geometry (30 map units = 1 parsec, nebula

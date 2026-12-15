@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
 #pragma once
 // Paragraphs of the original's formatted-text printer (docs/re/colonies-list.md "Texts", docs/re/formats/lbx-fonts.md):
 // the subset the colonies list uses and the captures confirm pixel for pixel. A string is laid out in a box: lines

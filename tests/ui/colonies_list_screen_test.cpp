@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
 // The colonies list with synthetic data (no game data): the texts built from the string formats, the sort orders, the
 // scroll position, the screen's input and the places of the pop icons. Data-gated comparison with captures of the
 // original: colonies_list_data_test.cpp.

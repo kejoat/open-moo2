@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
 // Builder of synthetic zip archives for the tests (no game data): entries are stored, or carry caller-supplied raw
 // deflate bytes (made with an independent compressor and embedded in the test).
 #pragma once

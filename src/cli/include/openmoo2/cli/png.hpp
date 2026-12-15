@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
 #pragma once
 // Minimal PNG writer for the tool's image exports (8-bit RGBA). No third-party library: the deflate stream uses stored
 // (uncompressed) blocks, so files are large but valid; the exports are for inspection and modding, not for shipping.

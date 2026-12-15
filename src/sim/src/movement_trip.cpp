@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
 // Fleet movement: the trip planner, the move order and the recomputed arrival times (docs/re/fleet-movement.md).
 #include <algorithm>
 

@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
 // Galaxy generator and rule tables with synthetic inputs (no game data). The parity test against the original is
 // data-gated: galaxy_parity_test.cpp.
 #include "openmoo2/sim/galaxy_generator.hpp"

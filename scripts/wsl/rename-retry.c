@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
 // LD_PRELOAD shim for building on /mnt/c under WSL (used by build.sh, never shipped).
 //
 // On a Windows drive, Windows itself (e.g. Defender's on-access scan) briefly keeps files open that were just

@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
 // Own script: applies the symbol list written by original/tools/watcomdbg.py (--csv) to the current program.
 // Args: <symbols.csv> [dry|merge]   dry: only count, change nothing. merge: also repair the function bodies the
 // symbols show to be cut: clear CALL_RETURN flow overrides at calls to returning functions (seen after every call to

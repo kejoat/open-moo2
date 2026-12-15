@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
 // The AI's design routine (docs/re/ship-design.md sections 9 and 10; issue #148): the class choice, the wish lists, the
 // weapon helpers and the main routine. The model is original/tools/ship_design_ai.py; every function keeps its order of
 // draws from the generator.

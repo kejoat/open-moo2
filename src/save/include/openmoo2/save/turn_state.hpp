@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
 #pragma once
 // From a parsed save to the state of the turn loop (docs/re/turn-sequence.md, issue #141): the seven record tables,
 // the counts, the stardate, the options and the generator state of the save, plus the globals the ports read from the

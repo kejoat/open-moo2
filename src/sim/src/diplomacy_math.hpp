@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
 #pragma once
 // Integer helpers of the diplomacy code: the original's 8, 16 and 32 bit wraps and C division.
 #include <cstdint>

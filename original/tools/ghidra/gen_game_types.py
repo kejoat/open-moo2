@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-FileCopyrightText: 2026 kejo.at
 """Writes game-types.json, the layout description of our own game table types for Ghidra (own code, stdlib).
 
 One source of truth: the field definitions of original/tools/turncmp/savecmp.py (verified save layout; the in-memory

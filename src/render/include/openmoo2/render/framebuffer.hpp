@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
 #pragma once
 // 8-bit indexed framebuffer (what the game draws into, like the original's VGA memory) and its conversion to RGBA
 // for presentation. No SDL here; platform uploads the RGBA image (ADR 0004).

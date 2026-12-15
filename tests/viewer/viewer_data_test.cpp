@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
 // Data-gated exit check of milestone M2 (needs the player's own data, owner's PC only): the reference compositions of
 // docs/tools/viewer-compositions/ must equal DOSBox captures pixel for pixel. Runs only when MOO2_LBX_DIR points to a
 // folder with the LBX files and OPENMOO2_CAPTURE_MAINMENU / OPENMOO2_CAPTURE_RACESEL name the raw 640x480 captures.

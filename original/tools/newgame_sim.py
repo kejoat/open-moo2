@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-FileCopyrightText: 2026 kejo.at
 """Own model of the simulation part of a new game's set-up in the 1.31 original (issue #145, docs/re/new-game-sim.md).
 
 Three pieces that run before the first turn, all from the start-up random stream (the galaxy seed):

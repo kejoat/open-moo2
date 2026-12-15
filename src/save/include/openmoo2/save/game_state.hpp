@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
 #pragma once
 // From a parsed save to the simulation records (ADR 0005, 0007), plus the named fields of the galaxy block after the
 // ship table (spec: docs/re/formats/save.md, section "Galaxy block after the ship table", read statically from the

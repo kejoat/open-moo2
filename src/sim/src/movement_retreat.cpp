@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
 // Fleet movement: leaders leaving with their ships, the retreat pass and the supply recall (docs/re/fleet-movement.md,
 // sections "Retreat pass" and "Supply recall").
 #include <array>

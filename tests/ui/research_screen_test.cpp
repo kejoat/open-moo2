@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
 // The research box with synthetic data (research_fixture.hpp): loader texts, layer positions, colours of the target
 // and hover sets, the hover bracket, input. Data-gated comparison with captures: research_screen_data_test.cpp.
 #include "openmoo2/ui/research_screen.hpp"

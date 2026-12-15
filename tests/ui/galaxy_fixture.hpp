@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
 #pragma once
 // A synthetic data folder with the pictures the galaxy map draws (no game data): FONTS.LBX (palette 0), BUFFER0.LBX
 // (frame 0 with a palette part, star sprites 148..183, black holes 184..187) and STARBG.LBX (three 640x480 starfield

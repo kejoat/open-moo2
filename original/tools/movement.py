@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-FileCopyrightText: 2026 kejo.at
 r"""Fleet movement of Master of Orion II 1.31 as a Python model (issue #132): the per-turn movement pass, the position
 of a ship after one turn of a trip, the arrival, the trip planner (arrival time "eta", speed, supply range, flags), the
 move order and the recomputation of the arrival times of other empires' ships, and the per-turn speed and range

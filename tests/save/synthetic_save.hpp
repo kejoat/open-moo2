@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
 // Synthetic saves for the tests and the fuzz seeds: deterministic pseudo-random bytes (so no byte is "accidentally
 // zero"), valid table counts, no game data.
 #pragma once

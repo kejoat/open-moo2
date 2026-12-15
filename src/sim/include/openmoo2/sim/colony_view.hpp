@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
 #pragma once
 // What one player sees of a colony and of the planets of a star (ADR 0005: the UI reads views, never the raw state).
 // Plain records with the original's field meanings (docs/re/colony-screen.md, docs/re/formats/save.md); the save layer

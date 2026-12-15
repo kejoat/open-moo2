@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
 #pragma once
 // Shared by the research tests: the classic rules from data/rules, the world of a generated case and the replay of one
 // operation against the model's result (tests/sim/research_cases.inc, original/tools/research_unit_cases.py).

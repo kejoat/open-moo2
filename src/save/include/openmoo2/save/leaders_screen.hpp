@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
 #pragma once
 // From a parsed save to the leaders screen view (docs/re/leaders-screen.md): the viewer's first four ship officers and
 // first four colony leaders (hired or offered, record order) with the facts of their panels, the stars of the small

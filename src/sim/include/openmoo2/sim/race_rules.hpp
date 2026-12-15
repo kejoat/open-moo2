@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
 #pragma once
 // Typed values of the race pick tables, built from data/rules/<set>/race.rules (docs/re/new-game.md "Race picks",
 // docs/tools/rule-tables.md). Plain data, no I/O; see leader_rules.hpp for the pattern.

@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-FileCopyrightText: 2026 kejo.at
 """Own model of the combat rules of Master of Orion II 1.31 (issue #71, docs/re/combat.md).
 
 Each routine below ports one routine of the 1.31 EXE in own words and own names; `original/tools/oracle/

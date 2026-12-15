@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
 // Combat: the auto-resolve battle as a whole, 0x40148 (docs/re/combat.md section 7f). Follows original/tools/combat.py;
 // everything outside the round loop is a hook (StrategicHooks).
 #include <algorithm>

@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-FileCopyrightText: 2026 kejo.at
 """Reader/writer for Master of Orion II .LBX archives (own implementation, Python 3 stdlib only).
 
 Library: parse_lbx(), build_lbx(), guess_entry_type(), classify_file().

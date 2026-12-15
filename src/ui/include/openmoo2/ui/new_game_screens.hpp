@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
 #pragma once
 // The first screens of a new game, Classic presentation (issues #135, #142, #143, #144, docs/re/new-game.md): the main
 // menu, the new game options screen, the race selection (with the race description lines), the custom race screen, the

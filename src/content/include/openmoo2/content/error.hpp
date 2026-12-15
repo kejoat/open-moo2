@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
 #pragma once
 // Error of the importer: a stable code (the tool prints it in --json mode) plus a message with the values involved.
 //

@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
 // Builders of synthetic disc images for the tests (no game data): an ISO 9660 volume with a few files and
 // directories, and the raw MODE1/2352 and MODE2/2352 wrappers around its sectors.
 #pragma once

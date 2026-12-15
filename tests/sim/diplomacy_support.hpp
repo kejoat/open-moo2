@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
 // Shared by the diplomacy tests: the classic rules from data/rules, the world of a generated case and the replay of
 // every operation against the model's result (tests/sim/diplomacy_*_cases.inc, original/tools/diplomacy_unit_cases.py).
 #pragma once

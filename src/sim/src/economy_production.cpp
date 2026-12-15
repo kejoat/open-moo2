@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
 // Economy: completion of the first queue item at the turn step (docs/re/economy.md "Production"): cost, progress,
 // buildings, freighters, spies and special pops. Not modelled (listed as effects): ship completion, queue editing, the
 // automatic builder and the building routine's own changes.

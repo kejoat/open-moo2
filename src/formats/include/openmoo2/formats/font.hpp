@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
 #pragma once
 // Fonts: entry 0 of the font archives. Spec: docs/re/formats/lbx-fonts.md (verified); Python reference
 // original/tools/lbxgfx.py. Six fonts with glyph rows coded as skip / colour-slot / end-of-row bytes.

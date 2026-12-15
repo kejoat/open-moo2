@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-FileCopyrightText: 2026 kejo.at
 """Call routines of a loaded LE image (or hand-assembled code) in Unicorn with the Watcom register convention.
 
     o = Oracle.from_exe(r"original/install/1.31-en/ORION2.EXE")

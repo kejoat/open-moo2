@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-FileCopyrightText: 2026 kejo.at
 """Parity of the C++ save reader with the Python reference original/tools/turncmp/savecmp.py (issue #50).
 
   py -3 -I parity_check.py TOOL_EXE SAVECMP_PY SAVE_DIR

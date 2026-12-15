@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-FileCopyrightText: 2026 kejo.at
 """Annotates a recorded turn (original/tools/turn_seq_record.py) with the step names of docs/re/turn-sequence.md.
 
   turn_seq_annotate.py REC.txt [--full] [--order] [--check] [--json] [--routines CSV]

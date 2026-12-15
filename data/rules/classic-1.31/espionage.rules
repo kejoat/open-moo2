@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-FileCopyrightText: 2026 kejo.at
 # Espionage rule values, Classic = official 1.31 (docs/re/espionage.md; format: docs/tools/rule-tables.md).
 # Numbers only. Own names. These are small constants of the original's code, gathered here as tables.
 openmoo2-rules 1

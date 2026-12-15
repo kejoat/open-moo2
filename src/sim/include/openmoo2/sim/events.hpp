@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
 #pragma once
 // Random events of 1.31 (docs/re/events.md, issue #129): the 36 event slots, the lucky-race roll, the creation of an
 // event once per turn, the picker routines, the domination tally and the effect of every kind per turn. Pure integer

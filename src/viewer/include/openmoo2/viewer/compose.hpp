@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
 #pragma once
 // Screen compositions for the exit check of milestone M2 (docs/design/remake-planning.md 8.3): a small text file lists
 // the layers of one game screen (pictures with frame and position, strings, the mouse cursor); the viewer draws them

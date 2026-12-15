@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
 // Own script: gives every routine in an address range that has no custom prototype yet a Watcom register prototype
 // derived from its code: parameters in the order EAX, EDX, EBX, ECX (a register counts when the body reads it before
 // writing it on some path; the registers before the last one read are parameters too), named p1..pn, type int; the

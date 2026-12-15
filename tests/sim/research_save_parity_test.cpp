@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
 // Data-gated parity test: the C++ research code on the player's real saves against the model
 // original/tools/research.py. Runs only when OPENMOO2_RESEARCH_CASES names a case file written by
 // original/tools/research_save_cases.py and MOO2_SAVE_DIR the folder with the saves. Neither is in the repository; the

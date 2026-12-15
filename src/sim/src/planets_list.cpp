@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
 #include <utility>
 
 #include "openmoo2/sim/planets_list_view.hpp"

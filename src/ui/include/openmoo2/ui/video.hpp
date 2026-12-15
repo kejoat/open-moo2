@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
 #pragma once
 // Video playback (#79, docs/design/videos.md section 5, docs/re/videos.md): the player that turns a Smacker clip into
 // timed pictures and sound, the screen that shows a list of clips one after the other (start-up sequence, endings), and

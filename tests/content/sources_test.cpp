@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
 // Tests of disc image sources (#32), Linux/macOS GOG locations (#33), the English 1.31 text files from a second source
 // (#34) and the pre-1.31 report (#39). All fixtures are synthetic: dummy files, images built in the test and a test
 // edition table with fake hashes.

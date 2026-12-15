@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
 #pragma once
 // Typed rule values of the ship design, built from data/rules/<set>/design.rules plus the research chain of
 // research.rules (docs/re/ship-design.md, docs/tools/rule-tables.md). Plain data, no I/O; see economy_rules.hpp for the

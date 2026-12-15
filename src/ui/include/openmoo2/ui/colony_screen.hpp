@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
 #pragma once
 // The colony screen, read-only (issue #86, milestone M3), Classic presentation: the layers the original draws, in its
 // order (docs/re/colony-screen.md, verified pixel for pixel against DOSBox captures 2026-12-15): stars, backdrop

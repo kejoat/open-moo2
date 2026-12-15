@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
 #pragma once
 // What the leaders screen shows (docs/re/leaders-screen.md): the viewer's ship officers and colony leaders (the first
 // four of each kind in record order whose employer is the viewer and that are hired or offered), with the facts of

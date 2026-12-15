@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
 #pragma once
 // Internal: uniform handling of failed SDL calls (log with call, values and SDL_GetError(), then throw).
 #include <SDL3/SDL_error.h>

@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-FileCopyrightText: 2026 kejo.at
 r"""Writes the case file of the data-gated parity test of leaders, events, council and end of the game (issue #129) from the
 player's own saves.
 

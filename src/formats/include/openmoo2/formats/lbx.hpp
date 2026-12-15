@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
 #pragma once
 // LBX archives of Master of Orion II (spec: docs/re/formats/lbx.md; verified round trip on all archives of the 1.31 and
 // 1.40b23 data). Layout, all little-endian:

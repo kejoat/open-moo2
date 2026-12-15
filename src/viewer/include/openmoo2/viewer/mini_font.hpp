@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
 #pragma once
 // The viewer's own tiny text font (3 x 5 pixels, upper case, digits and common punctuation; lower case is shown as
 // upper case, unknown characters as a box). Own design, no game data: the viewer's menus must work before any game

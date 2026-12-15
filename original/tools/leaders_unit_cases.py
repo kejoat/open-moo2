@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-FileCopyrightText: 2026 kejo.at
 r"""Writes tests/sim/leaders_cases.inc: synthetic leader cases for the C++ unit tests (issue #129).
 
     py -3 -I original/tools/leaders_unit_cases.py [--out tests/sim/leaders_cases.inc] [--random N]

@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-FileCopyrightText: 2026 kejo.at
 r"""Model of the classic AI's empire building planner (#127): what an AI empire queues in its idle colonies each turn.
 
 The planner runs once per AI empire after the data pass (`ai_data.py`) and the needs pass (`ai_needs.py`). It collects the

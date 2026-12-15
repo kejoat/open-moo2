@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
 // Own script: applies the struct types and the register-convention routine prototypes of the Watcom debug information
 // (export written by original/tools/watcomtypes.py) to the open program. Arg: <export.txt> [dry].
 // Structs go to the data type category /Watcom; routines get custom storage (register parameters EAX, EDX, EBX, ECX

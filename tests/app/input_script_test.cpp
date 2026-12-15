@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
 // Scripted input (--input-script, --snap-at): the parser and a data-free headless run of the test picture.
 #include "openmoo2/app/input_script.hpp"
 

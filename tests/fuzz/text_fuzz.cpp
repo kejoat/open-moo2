@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
 // libFuzzer target: arbitrary bytes as a text table, string table, diplomacy entry, wav entry or name list must never
 // crash, hit undefined behaviour or allocate without bound. The first byte selects the reader (0 table and layouts,
 // 1 string table and tokens, 2 diplomacy entry, 3 WAV entry, 4 sound name list), the rest is the entry. Build:

@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
 #pragma once
 // What the planets list screen shows (docs/re/planets-list.md): every planet the viewer could settle or study, with the
 // facts of its row and the flags the five display restrictions test, plus the stars of the small star map. Plain

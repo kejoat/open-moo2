@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
 // Race pick tables and the description of a race (issue #144): the rule table values and the composition with
 // synthetic texts (the data-gated comparison with the original is tests/ui/new_game_data_test.cpp).
 #include <catch2/catch_test_macros.hpp>

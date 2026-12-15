@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-FileCopyrightText: 2026 kejo.at
 r"""Routine check of the AI empire needs (#127): the original's needs pass against `ai_needs.py`.
 
     local\tools\oracle-venv\Scripts\python.exe -I original\tools\oracle\check_ai_needs.py SAVE.GAM ...

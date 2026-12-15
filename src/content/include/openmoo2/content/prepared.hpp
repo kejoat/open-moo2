@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
 #pragma once
 // A source made ready for identification and copying (issue #32): a folder is used as it is; a disc image (ISO,
 // BIN/CUE, IMG/CCD, MDS/MDF) or an official patch archive (.zip, issue #63) has its *.LBX files extracted into a

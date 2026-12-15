@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-FileCopyrightText: 2026 kejo.at
 """Tests of the ground fight model (original/tools/ground.py and the boarding / raid methods of combat.py) with
 made-up numbers (no game data). The byte-exact comparison with the original routines is
 original/tools/oracle/check_ground.py; the last test runs a short version of it when the oracle venv (Unicorn) and

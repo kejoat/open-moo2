@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
 #pragma once
 // Command line and main loop of `openmoo2-viewer` (docs/tools/viewer.md). Two modes:
 //   window   browse the data folder in an SDL window (canvas 640x480, whole-number scaling, black bars), optionally

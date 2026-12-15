@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
 #pragma once
 // Reader and writer of the original save format (1.31 `SAVEn.GAM`, 208,000 bytes; spec: docs/re/formats/save.md).
 //

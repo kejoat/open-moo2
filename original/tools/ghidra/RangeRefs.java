@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
 // Own helper: list functions that reference any address in [lo, hi) (hex args), with count.
 import ghidra.app.script.GhidraScript;
 import ghidra.program.model.address.*;

@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
 // Tests of the text/record table and sound readers on synthetic entries (no game data).
 #include "openmoo2/formats/text.hpp"
 

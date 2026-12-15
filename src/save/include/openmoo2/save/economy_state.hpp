@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
 #pragma once
 // From a parsed save to the economy's state (docs/re/economy.md "Inputs and their encoding", issue #96): the colony,
 // planet, star, leader, player, event and ship tables as bytes, the counts, the difficulty and the generator state,

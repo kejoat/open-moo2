@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-FileCopyrightText: 2026 kejo.at
 """Writes the expected results of the galaxy generator model (galaxygen.py) for a list of new games as a plain text
 case file, which the data-gated C++ parity test of the remake reads (tests/sim/galaxy_parity_test.cpp,
 OPENMOO2_GALAXY_CASES). The case file holds results derived from the player's data (name order, positions): keep it

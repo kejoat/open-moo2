@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-FileCopyrightText: 2026 kejo.at
 r"""Run the original Master of Orion II in DOSBox Staging (Linux build) on invisible Xvfb screens inside WSL: no
 window on the Windows desktop, no sound, several instances in parallel. Python 3 stdlib; needs xvfb + xdotool in WSL.
 Adapted from the a4 project's a4headless.py (same design).

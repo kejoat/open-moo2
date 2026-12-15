@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
 // AI colony building choice (docs/re/ai-colonies.md section 6, model original/tools/ai_buildings.py): the can-build
 // test, the weight of every building, the conquered test, the queue deletion and the weighted draw.
 #include <algorithm>

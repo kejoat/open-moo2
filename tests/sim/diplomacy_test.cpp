@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
 // Diplomacy (issue #128): rule tables and the C++ port against the generated cases of the models.
 #include <string>
 

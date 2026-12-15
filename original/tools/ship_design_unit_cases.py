@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-FileCopyrightText: 2026 kejo.at
 r"""Writes tests/sim/ship_design_cases.inc: synthetic ship design cases for the C++ unit tests (issue #148).
 
     py -3 -I original/tools/ship_design_unit_cases.py [--out tests/sim/ship_design_cases.inc] [--random N]

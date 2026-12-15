@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-FileCopyrightText: 2026 kejo.at
 r"""Model of the classic AI's travel turn tables (#147): how many turns an empire's ships need between two stars.
 
 Ported (own names, addresses in docs/re/labels.csv):

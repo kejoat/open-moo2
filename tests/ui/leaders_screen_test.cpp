@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
 // The leaders screen without game data: the page keys and tabs, the panel under the pointer and leaving the screen
 // (docs/re/leaders-screen.md). Data-gated comparison with captures: leaders_screen_data_test.cpp.
 #include "openmoo2/ui/leaders_screen.hpp"

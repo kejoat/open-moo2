@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
 #pragma once
 // Offsets and helpers shared by the ship design sources (not part of the public interface). Own names; layouts in
 // docs/re/ship-design.md and docs/re/formats/save.md.

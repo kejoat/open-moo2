@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
 #pragma once
 // Palette entries of the font archives (FONTS.LBX and the language sets): palette n = archive entry n + 1, each with
 // the 20 mouse cursors. Spec: docs/re/formats/lbx-palettes.md (verified); Python reference original/tools/lbxgfx.py.

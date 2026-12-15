@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-FileCopyrightText: 2026 kejo.at
 r"""Rule tables of the research system (issue #121): writer and reader of data/rules/classic-1.31/research.rules.
 
     local\tools\oracle-venv\Scripts\python.exe -I original\tools\research_rules.py write [--exe PATH] [--out FILE]

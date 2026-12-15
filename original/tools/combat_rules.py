@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-FileCopyrightText: 2026 kejo.at
 """Reads data/rules/<set>/combat.rules into the combat model's rule structs (issue #120).
 
 `read_rules(path)` returns (combat.Rules, ground.GroundRules, armour_bonus list); the file is written by

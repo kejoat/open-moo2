@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
 #pragma once
 // Small path helpers of the content layer: UTF-8 conversion and the default data folder.
 #include <filesystem>

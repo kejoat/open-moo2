@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-FileCopyrightText: 2026 kejo.at
 """Records the random draws and step markers of real turns of the original 1.31 (issue #134, docs/re/turn-sequence.md).
 
 Builds on the RNG hook of docs/re/rng.md and the turn harness (original/tools/turncmp/session.py, instance ids 3-5

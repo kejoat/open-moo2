@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
 // Own helper: list every instruction with a scalar operand equal to one of the given values, with its function.
 // Args: <out file> <value>... (0x prefix = hex, else decimal). Output stays under local/ (derived from the game).
 import ghidra.app.script.GhidraScript;

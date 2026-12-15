@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-FileCopyrightText: 2026 kejo.at
 r"""Routine check of the AI's research choice: original/tools/research.py against the original's routines (issue #80).
 
     local\tools\oracle-venv\Scripts\python.exe -I original\tools\oracle\check_research_ai.py [--exe PATH] [-n 3000]

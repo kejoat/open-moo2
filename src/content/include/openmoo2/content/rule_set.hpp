@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
 #pragma once
 // Rule sets on disk (docs/design/rule-tables.md): data/rules/<set>/*.rules. Classic = the base set `classic-1.31`
 // alone; Modern = the base plus the chosen overlay sets in order. Files are only read, never written.

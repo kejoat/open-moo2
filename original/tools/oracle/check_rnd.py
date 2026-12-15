@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-FileCopyrightText: 2026 kejo.at
 r"""First routine check: the original's rnd (0x1247A0) against moo2rng.py and the C++ test vectors.
 
     local\tools\oracle-venv\Scripts\python.exe original\tools\oracle\check_rnd.py [--exe PATH] [-n 20000] [--seed 1]

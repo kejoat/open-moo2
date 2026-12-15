@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-FileCopyrightText: 2026 kejo.at
 """AI initiative of the diplomacy model (issue #101): what the AI empires do on their own at the turn end.
 
 Second part of `diplomacy.py` (rules: docs/re/diplomacy.md section 6). Same conventions: own names, the state is the

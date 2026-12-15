@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
 // Own helper: print the number of references to each given hex address and the first few callers.
 import ghidra.app.script.GhidraScript;
 import ghidra.program.model.address.Address;

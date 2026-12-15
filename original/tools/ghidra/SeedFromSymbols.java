@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
 // Own script: seeds function starts from the local symbol CSV written by original/tools/watcomdbg.py (--csv).
 // Args: <symbols.csv> [names]. Without "names" only the START ADDRESSES are used (functions get Ghidra's default
 // names, nothing from the game's debug names enters the project). With "names" the symbol name is applied too:

@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
 #pragma once
 // Fleet movement of 1.31 (docs/re/fleet-movement.md, issue #139): the per-turn movement pass, the position after one
 // turn of a trip, the arrival, the supply range, the trip planner and the move order, the recomputed arrival times, the

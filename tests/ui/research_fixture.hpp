@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
 #pragma once
 // A synthetic data folder with what the research box draws and reads (no game data). Colours and places encode what was
 // drawn:

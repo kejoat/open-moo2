@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
 #pragma once
 // Shared by the tests of the table-based ports (leaders, events, council, end of the game; issue #129): the layout of
 // the generated cases (original/tools/world_cases.py) and the replay of one operation against the model's result.

@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-FileCopyrightText: 2026 kejo.at
 r"""Build the reference install of Master of Orion II 1.31 from the own CD content (original/cd/*.rar).
 
   py -3 -I original\tools\install\install_moo2.py [--language en|de|fr|it|es] [--english-data DIR|--german-data DIR|--v140-data DIR] [--compare-source] [--verbose] [--force] [--write-manifest] [--target DIR]

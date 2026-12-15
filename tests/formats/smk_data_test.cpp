@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
 // Data-gated test: runs only when MOO2_LBX_DIR points to a folder with the player's own LBX files (no game data is part
 // of the repository). Decodes every frame and all audio of every Smacker clip in the folder and compares the clip
 // facts with the survey in docs/design/videos.md. MOO2_SMK_EXTRA_DIR adds a second folder (e.g. an install that has

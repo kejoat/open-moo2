@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-FileCopyrightText: 2026 kejo.at
 # platform: the only module that uses SDL3 (window, events, presentation; plan: ADR 0004). Its public headers expose no
 # SDL types. Adapted from OpenA4's platform module.
 find_package(SDL3 CONFIG REQUIRED)

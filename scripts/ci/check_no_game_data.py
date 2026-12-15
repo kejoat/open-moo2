@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-FileCopyrightText: 2026 kejo.at
 """CI guard: fail if the git tree holds game data, local/AI files or provenance words.
 
 Checks the files tracked by git (what a push publishes). Run: python3 -I scripts/ci/check_no_game_data.py [--verbose]

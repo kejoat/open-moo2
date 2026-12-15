@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-FileCopyrightText: 2026 kejo.at
 r"""Leader rules of Master of Orion II 1.31 as a Python model (issue #112): the hiring pool (offers), experience and
 levels, hiring and releasing, travel timers, death, and the assignment of a leader to a ship or a colony.
 

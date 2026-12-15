@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-FileCopyrightText: 2026 kejo.at
 """Tests of the combat model (original/tools/combat.py) with made-up component numbers (no game data).
 
 The byte-exact comparison with the original routines is original/tools/oracle/check_combat.py; the last test

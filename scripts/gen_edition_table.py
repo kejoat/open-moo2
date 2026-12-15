@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-FileCopyrightText: 2026 kejo.at
 """Generates src/content/src/edition_table.inc: names, sizes and SHA-256 of the *.LBX data files of the known editions.
 
 Only names and hashes go into the repo (CLAUDE.md rule 1). The sources are the owner's own copies and are read only:

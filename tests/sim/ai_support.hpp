@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
 #pragma once
 // Shared by the AI planner tests: the classic rules from data/rules, the world of a generated case, the injected data
 // pass tables and the comparison of a stage with the model's result (tests/sim/ai_cases.inc,

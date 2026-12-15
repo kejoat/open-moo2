@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-FileCopyrightText: 2026 kejo.at
 r"""Routine check of the fleet movement model: original/tools/movement.py against the original's routines (issue #132).
 
     local\tools\oracle-venv\Scripts\python.exe -I original\tools\oracle\check_movement.py [--exe PATH] [-n 1500] [--seed 1]

@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-FileCopyrightText: 2026 kejo.at
 r"""Routine check of the AI data pass (#127): the original's whole data pass routine against `ai_data.py`.
 
     local\tools\oracle-venv\Scripts\python.exe -I original\tools\oracle\check_ai_data.py SAVE.GAM ...

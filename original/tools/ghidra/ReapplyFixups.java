@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
 // Own helper (own code, independent of the third-party LX loader): re-applies the LE fixup records to the program.
 // Why: the oshogbo LX loader 1.7 over-counts the size of every fixup record by 2 bytes (the size field starts at 4,
 // which already includes SRCOFF, and adds SRCOFF again), so it stops reading each page's records early and loses

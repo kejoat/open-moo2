@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-FileCopyrightText: 2026 kejo.at
 <#
 .SYNOPSIS
     Starts the newest local OpenMOO2 build (Remake or Classic) or the original game in DOSBox Staging.

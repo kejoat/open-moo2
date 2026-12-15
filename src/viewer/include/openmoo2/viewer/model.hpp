@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
 #pragma once
 // The browsing model of the asset viewer: archives -> entries -> one entry shown by an EntryView. Pure logic on an
 // indexed 640x480 canvas (no SDL, no window), so everything is unit-tested without a display. The window loop

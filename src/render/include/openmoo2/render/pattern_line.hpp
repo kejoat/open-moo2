@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
 #pragma once
 // The original's patterned line (docs/re/galaxy-map.md "Movement lines"): a line whose pixel k, counted from its
 // lower end, carries entry (phase + k) mod 8 of an 8-entry colour pattern. The original clips it to its clip rectangle

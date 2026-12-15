@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
 // Data-gated parity test of the new-game set-up against recorded new games of the original (issue #145): the whole
 // chain from the seed (leader draws, the computer players' races, banners, ruler names and pick blocks, customised
 // races -> home world traits -> galaxy -> home stars and monsters -> start ships) against the tables of the running

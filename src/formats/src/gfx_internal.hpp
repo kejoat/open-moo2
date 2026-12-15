@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
 #pragma once
 // Private helpers of the graphics readers (not installed): bounds-checked little-endian reads and error building.
 #include <cstddef>

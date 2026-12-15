@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
 // The new-game screens' behaviour with synthetic pictures (the pixel comparison with captures is
 // new_game_data_test.cpp): hover, press and release, cycling, accept, cancel, race choice.
 #include "openmoo2/ui/new_game_screens.hpp"

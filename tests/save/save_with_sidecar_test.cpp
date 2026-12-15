@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
 // Save + sidecar together (#124) and `openmoo2-tool save sidecar`. Synthetic saves only.
 #include "openmoo2/save/save_with_sidecar.hpp"
 

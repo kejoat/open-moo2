@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-FileCopyrightText: 2026 kejo.at
 r"""Writes the case file of the data-gated parity test of the ship design port (issue #148) from the player's own saves.
 
     py -3 -I original/tools/ship_design_save_cases.py --save-dir DIR --out local/tmp/ship-design-save-cases.txt

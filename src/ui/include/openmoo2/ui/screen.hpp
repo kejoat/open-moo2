@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
 #pragma once
 // One game screen (galaxy map, colony screen, a popup ...): the pattern every M3+ screen follows
 // (docs/design/ui-screens.md). A screen reads the game through a player view and its own presentation state, draws

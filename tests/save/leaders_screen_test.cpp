@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
 // The leaders screen view from a crafted save (no game data): which leaders are listed, their order, level, cost and
 // skill lines, the places and the star map (docs/re/leaders-screen.md).
 #include "openmoo2/save/leaders_screen.hpp"

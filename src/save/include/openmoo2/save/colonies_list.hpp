@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
 #pragma once
 // From a parsed save to the colonies list view (docs/re/colonies-list.md): the viewer's colonies with their rows, scan
 // values, queue head and the empire readout. Only reads.

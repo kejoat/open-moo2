@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
 // The planets list screen without game data: scroll arithmetic, the restrictions with their first-row fix, the keys and
 // the thumb (docs/re/planets-list.md "Scroll bar"). Data-gated comparison with captures: planets_list_data_test.cpp.
 #include "openmoo2/ui/planets_list_screen.hpp"

@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-FileCopyrightText: 2026 kejo.at
 r"""Writes the case file of the data-gated economy parity test (issue #96) from the player's own saves.
 
     py -3 -I original/tools/economy_save_cases.py --save-dir DIR --out local/tmp/economy-save-cases.txt

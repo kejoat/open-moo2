@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
 #pragma once
 // Smacker 2 ("SMK2") video decoder for the intro and ending clips (issue #57). Spec: docs/re/formats/smacker.md.
 // Clean room, written from public format descriptions and checked against the player's own files; not derived from

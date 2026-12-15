@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-FileCopyrightText: 2026 kejo.at
 r"""Writes a case file of recorded new games for the data-gated C++ parity test (issue #145, local data only).
 
     py -3 -I original/tools/newgame_cases.py RUNS_DIR OUT_FILE [--lbx DIR]

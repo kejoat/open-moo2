@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-FileCopyrightText: 2026 kejo.at
 """Tests of the galaxy generator model (synthetic player data only, no game files)."""
 import random
 import struct

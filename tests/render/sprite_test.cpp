@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
 // Sprites drawn with the original's clipping rules (docs/re/formats/lbx-images.md "Drawing and clipping"). Synthetic
 // pictures only.
 #include "openmoo2/render/sprite.hpp"

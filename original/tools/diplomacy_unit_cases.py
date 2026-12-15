@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-FileCopyrightText: 2026 kejo.at
 r"""Writes tests/sim/diplomacy_*_cases.inc: synthetic diplomacy and espionage cases for the C++ unit tests (issue #128).
 
     py -3 -I original/tools/diplomacy_unit_cases.py [--part core|ai|talk|espionage|all] [--random N] [--outdir DIR]

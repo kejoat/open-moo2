@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
 // Tests of the disc image readers (issue #32). All images are built in the test (no game data).
 #include "openmoo2/formats/disc.hpp"
 

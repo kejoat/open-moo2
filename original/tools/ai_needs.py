@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-FileCopyrightText: 2026 kejo.at
 r"""Model of the classic AI's empire needs (#127): from the ships of every empire and the data pass tables the AI
 works out how many warships, transports, spies, colony ships and freight groups it wants.
 

@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-FileCopyrightText: 2026 kejo.at
 r"""Model of the classic AI's colony management (#122): the planner that runs before the colony step of a turn.
 
 Per AI empire (personality byte +0x28 not 100, highest index first) the original does, in this order: collect the

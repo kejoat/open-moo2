@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
 // libFuzzer target: arbitrary bytes as a picture, palette or font entry must never crash, hit undefined behaviour or
 // allocate without bound. The first byte selects the reader (0 picture, 1 palette entry, 2 font), the rest is the
 // entry. Build: cmake -DOPENMOO2_BUILD_FUZZERS=ON with clang (preset linux-clang-sanitize); run: fuzz_gfx <corpus dir>

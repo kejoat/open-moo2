@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
 // Data-gated parity test: the C++ AI planner on the player's real saves against the models original/tools/ai_*.py
 // (which equal the original, docs/re/ai-colonies.md). Runs only when OPENMOO2_AI_CASES names a case file written by
 // original/tools/ai_save_cases.py and MOO2_SAVE_DIR the folder with the saves. Neither is in the repository; the test

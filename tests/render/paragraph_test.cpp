@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
 // The paragraph printer with a synthetic font set (no game data): line breaks, colour and alignment codes, the squeeze
 // and the vertical measure.
 #include "openmoo2/render/paragraph.hpp"

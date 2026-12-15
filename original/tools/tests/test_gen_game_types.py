@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-FileCopyrightText: 2026 kejo.at
 """Tests of the Ghidra layout files (own data only, no game data). Run: py -3 -I -m unittest discover original/tools/tests"""
 import csv
 import json

@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
 #include "openmoo2/sim/new_game.hpp"
 
 namespace openmoo2::sim {

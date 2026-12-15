@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
 #pragma once
 // E string numbers of the words the planet screens print (docs/re/colonies-list.md "Texts", docs/re/planets-list.md):
 // the planet size, climate, gravity and mineral class words, and the first planet special text. The words come from the

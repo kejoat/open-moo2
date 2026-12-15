@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
 // Data-gated parity test (issue #35): replays a recording of the running original's random draws against the C++ RNG.
 // Runs only when OPENMOO2_RNG_RECORDING names a recording file; without it the test is skipped (CI never has one).
 //

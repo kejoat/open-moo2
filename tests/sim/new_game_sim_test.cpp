@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
 // The new-game set-up draws and start fleets (issue #145): rule table, C++ port against the generated cases of the
 // model (leader skill rolls, whole leader / player draws, start fleets), negative controls.
 #include <algorithm>

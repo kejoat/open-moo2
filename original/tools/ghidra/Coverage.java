@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
 // Own helper: how much of the code object is covered by instructions; lists the largest undefined gaps.
 import ghidra.app.script.GhidraScript;
 import ghidra.program.model.address.*;

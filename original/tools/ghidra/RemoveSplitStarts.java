@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
 // Own helper: removes false function starts that split a function behind its prologue. Watcom functions begin with
 // `push size; call stack_check` and then the register pushes; Ghidra's function start analysis (push ebp / mov ebp,esp
 // after those pushes) or the seeding can turn the tail of that prologue into a second function. A false start is a

@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-FileCopyrightText: 2026 kejo.at
 # render: 8-bit indexed canvas, palette conversion, scaling rules (ADR 0004), the test picture and sprites drawn with the
 # original's clipping rules (#61). No SDL (platform's job). Adapted from OpenA4's render module.
 openmoo2_add_module(render

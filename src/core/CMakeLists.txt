@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-FileCopyrightText: 2026 kejo.at
 # core: basic building blocks shared by every module (no SDL, no file-system policy, no game rules): logging, crash
 # handler, SHA-256, version. Adapted from OpenA4.
 configure_file(src/version.cpp.in ${CMAKE_CURRENT_BINARY_DIR}/version.cpp @ONLY)

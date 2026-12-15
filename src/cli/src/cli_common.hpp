@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
 #pragma once
 // Helpers shared by the commands that read LBX files and write exports (image, palette, font, text, sound): argument
 // parsing, archive loading and the output folder check. Private to the cli layer (not installed).

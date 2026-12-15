@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
 #pragma once
 // Texts drawn with the original's fonts (docs/re/formats/lbx-fonts.md, docs/re/galaxy-map.md "Star names"). A FontSet
 // is the six fonts of a font archive with every glyph decoded once; draw_text puts a string on the canvas the way the

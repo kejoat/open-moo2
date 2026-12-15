@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
 // Finding and loading the rule tables for the program (data/rules): the classic set of the repository, a damaged
 // economy table and a missing folder, each with the message the player sees.
 #include <catch2/catch_test_macros.hpp>

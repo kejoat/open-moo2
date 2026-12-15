@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-FileCopyrightText: 2026 kejo.at
 """Live case of the AI empire building planner in the headless original and its comparison with the model (issue #127).
 
   planner_live.py run ID SAVE.GAM OUT_DIR [--seed 0x12345678] [--max-calls 12]

@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
 // Economy: state helpers, lookups and the per-colony step (docs/re/economy.md "Colony step").
 #include "openmoo2/sim/economy.hpp"
 

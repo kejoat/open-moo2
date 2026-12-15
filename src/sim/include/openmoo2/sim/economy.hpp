@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
 #pragma once
 // Colony and empire economy of 1.31 (docs/re/economy.md, issue #96): the colony pass (food, industry, research, BC,
 // upkeep, pollution, morale), food shipping, growth, specialty, empire sums and upkeep, officer upkeep, and the turn

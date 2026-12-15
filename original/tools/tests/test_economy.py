@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-FileCopyrightText: 2026 kejo.at
 """Unit tests of the economy model (synthetic saves only, no game data). The exact checks against the original are
 oracle/check_economy.py (needs the installed game) and `economy.py SAVE...` on real saves."""
 import struct

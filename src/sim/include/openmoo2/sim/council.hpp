@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
 #pragma once
 // Galactic council and the end-of-game check of 1.31 (docs/re/council.md, issue #129): when a meeting convenes, the
 // set-up, the AI empires' votes, the human's vote, the result, the answer, surrender and absorption, and the end check

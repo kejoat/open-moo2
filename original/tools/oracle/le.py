@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-FileCopyrightText: 2026 kejo.at
 """Own reader of the LE program inside the DOS/4G-bound MOO2 EXE: objects at their linear addresses, fixups applied.
 
 Pure Python (no Unicorn). Same header layout as original/tools/exediff.py; the game bytes only live in memory.

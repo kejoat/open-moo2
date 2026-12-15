@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-FileCopyrightText: 2026 kejo.at
 """Field-level and raw byte-range diff of two Master of Orion II 1.31 save files (SAVEn.GAM).
 
 The layout is the one of docs/re/formats/save.md (header, colony / planet / star / player tables, the rest as raw

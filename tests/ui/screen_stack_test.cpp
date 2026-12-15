@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
 // The screen framework every M3+ screen uses (docs/design/ui-screens.md): routing, transitions, drawing order.
 #include "openmoo2/ui/screen_stack.hpp"
 

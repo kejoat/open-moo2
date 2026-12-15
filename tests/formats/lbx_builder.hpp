@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
 #pragma once
 // Synthetic LBX files for tests (no game data). Written independently of the production serialiser on purpose.
 #include <cstdint>

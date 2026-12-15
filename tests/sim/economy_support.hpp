@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
 #pragma once
 // Shared by the economy tests: the classic rules from data/rules, the base state of the generated cases and the
 // comparison of a result with the model's changed bytes (tests/sim/economy_cases.inc,

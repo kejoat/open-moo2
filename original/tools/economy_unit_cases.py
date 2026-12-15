@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-FileCopyrightText: 2026 kejo.at
 r"""Writes tests/sim/economy_cases.inc: synthetic economy cases for the C++ unit tests (issue #96).
 
     py -3 -I original/tools/economy_unit_cases.py [--out tests/sim/economy_cases.inc]

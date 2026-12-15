@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
 // Own helper: counts instructions whose absolute memory operand lies below the first object (a sign that a
 // data fixup of the LE loader was not applied; real data lives at 0x170000+).
 import ghidra.app.script.GhidraScript;

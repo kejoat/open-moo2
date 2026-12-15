@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
 #pragma once
 // The original's colour search for remapping a picture colour to the screen palette (docs/re/star-system-popup.md,
 // "Palette quantiser"; the planet pictures of the star popup and the pictures of the message boxes use it).

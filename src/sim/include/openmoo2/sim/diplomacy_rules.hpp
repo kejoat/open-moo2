@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
 #pragma once
 // Typed rule values of diplomacy, built from data/rules/<set>/diplomacy.rules (docs/re/diplomacy.md,
 // docs/tools/rule-tables.md). Plain data, no I/O; see research_rules.hpp for the pattern. The personality value is the

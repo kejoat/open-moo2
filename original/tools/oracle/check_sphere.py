@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-FileCopyrightText: 2026 kejo.at
 r"""Oracle check of the spherical weapon effect 0xade18 (issue #105 part 4b) against `Battle.sphere_effect`.
 
     local\tools\oracle-venv\Scripts\python.exe -I original\tools\oracle\check_sphere.py [--exe PATH] [-n 3000]

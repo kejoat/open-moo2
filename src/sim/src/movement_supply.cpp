@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
 // Fleet movement: supply range, the black hole path test, the nearest colony star, officers and the speed and range
 // of an empire (docs/re/fleet-movement.md).
 #include <algorithm>

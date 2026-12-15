@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-FileCopyrightText: 2026 kejo.at
 r"""Check the model of the turn application (economy.py) against a before/after pair of the turn harness.
 
     py -3 -I original/tools/economy_turn.py BEFORE.GAM AFTER.GAM [--rng-before N --rng-after N | --run-json run.json]

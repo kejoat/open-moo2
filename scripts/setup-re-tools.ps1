@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-FileCopyrightText: 2026 kejo.at
 <#
 .SYNOPSIS
     Installs the reverse-engineering toolchain into local\ (git-ignored): JDK 21, Ghidra 12.1.4, GhidraMCP 2.0.

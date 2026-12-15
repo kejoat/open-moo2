@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-FileCopyrightText: 2026 kejo.at
 <#
 .SYNOPSIS
     Creates the local Ghidra project for the MOO2 DOS EXE (LE behind the DOS/4G stub), repairs the fixups and analyzes.

@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
 // Own helper: a few thousand instructions fall through into (or jump to) bytes that are not an instruction (undefined bytes in the
 // middle of straight-line code, e.g. `66 c7 05 <addr> <imm16>` right behind another instruction), which cuts function
 // bodies short. Cause: a data word that looks like a code address made Ghidra disassemble junk starting in the middle

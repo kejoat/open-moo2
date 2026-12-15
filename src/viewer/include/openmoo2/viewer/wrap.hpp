@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
 #pragma once
 // Greedy word wrapping for the viewer's status line, help overlay and font sample text. The width of a piece of text
 // is measured by the caller (characters for the mini font, glyph advances for the game fonts).

@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
 // Data-gated test: runs only when MOO2_LBX_DIR points to a folder with the player's own LBX files (no game data is part
 // of the repository). Decodes every picture, palette and font of the folder and counts the failures (there must be
 // none). When MOO2_GFX_DIGESTS names the output of `py -3 -I original/tools/lbxgfx.py digest <dir>` (the Python

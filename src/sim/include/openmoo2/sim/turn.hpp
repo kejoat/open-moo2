@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
 #pragma once
 // The turn loop (docs/re/turn-sequence.md, issue #141): one whole end-of-turn in the order of the original's 51 steps,
 // wiring the ports of the single areas (economy, research, diplomacy, espionage, leaders, events, council) through one

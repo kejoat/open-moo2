@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
 // Types of the generated diplomacy and espionage cases (original/tools/diplomacy_unit_cases.py) and the helpers that
 // replay them (issue #128).
 #pragma once

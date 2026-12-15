@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-FileCopyrightText: 2026 kejo.at
 """Tests of the new-game set-up model (rule file and synthetic picks/designs only, no game files).
 
 The vectors marked "recorded" are the leader draws, races, banners and ruler names of two new games of the original 1.31

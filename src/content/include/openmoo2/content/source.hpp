@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
 #pragma once
 // Finding the player's own installation (issue #30, #33): GOG (registry; on Linux and macOS also Heroic, Lutris and
 // Wine prefixes), Steam (registry or the usual folders, libraryfolders.vdf, appmanifest_410980.acf), a folder or a

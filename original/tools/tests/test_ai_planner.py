@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-FileCopyrightText: 2026 kejo.at
 """Unit tests of the AI empire building planner model on synthetic state (no game data); the original's routines are
 compared by oracle/check_ai_planner.py and the live case turncmp/planner_live.py."""
 import struct

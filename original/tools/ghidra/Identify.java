@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
 // Own helper: first identification (compiler markers, entry code bytes, where LBX file names are referenced).
 // Console output only (local/tmp); never commit its output wholesale.
 import java.util.*;

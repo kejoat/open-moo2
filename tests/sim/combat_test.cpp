@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
 // The combat rules (docs/re/combat.md) against the model: generated cases, a negative control, and a few readable
 // hand-made checks. Cases: tests/sim/combat_cases_*.inc from original/tools/combat_unit_cases.py.
 #include <catch2/catch_test_macros.hpp>

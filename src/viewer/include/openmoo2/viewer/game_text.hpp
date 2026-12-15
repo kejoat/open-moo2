@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
 #pragma once
 // Text drawing for the viewer's text views (issue #72): the game's own font of the text archive's language, so every
 // byte shows the glyph the game would print (the German letters live at codes that ASCII uses for brackets, '#', '$'

@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
 #pragma once
 // Streaming sound for videos (#79): the sink the video player queues its sound into. The real one is
 // platform::AudioStream, the silent one (NullSink: --mute, headless runs, tests) is here. Whole-clip playback of WAV

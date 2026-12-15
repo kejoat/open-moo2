@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-FileCopyrightText: 2026 kejo.at
 """Report game names (tech, race, star, ship, leader names) found in a diff or in files. Holds no game texts itself.
 
 The name list is read at run time from the name tables of the player's own installed data (every language install

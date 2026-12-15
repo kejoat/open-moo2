@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
 // Own helper: decompile the functions containing the given hex addresses and write each to <outDir>/<addr>.c.
 // Args: <outDir> <hexAddr> [<hexAddr> ...]. Output is decompiler text of game code: keep it under local/ (git-ignored),
 // never commit it; describe findings in own words instead.

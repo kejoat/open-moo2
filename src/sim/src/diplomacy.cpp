@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
 // Diplomacy: helpers, relation events, treaty changes and the per-turn steps (docs/re/diplomacy.md sections 2 to 5).
 // A line-by-line port of original/tools/diplomacy.py; the order of the random draws is part of the contract, so every
 // draw is its own statement.

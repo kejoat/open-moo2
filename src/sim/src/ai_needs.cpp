@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
 // The AI's empire needs (docs/re/ai-colonies.md section 6b, model original/tools/ai_needs.py): from the ships of every
 // empire and the data pass tables, how many warships, transports, spies, colony ships and freight groups it wants.
 #include <algorithm>

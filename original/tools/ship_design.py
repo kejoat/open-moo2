@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-FileCopyrightText: 2026 kejo.at
 r"""Ship design rules of Master of Orion II 1.31 as a Python model (issue #131): the arithmetic of a design (cost and
 space of every component, miniaturization by researched successor techs, weapon modifiers and arcs, hull space, the
 government discount, combat speed) and the choices the original makes (best component of a player, automatic

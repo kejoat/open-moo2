@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
 // Logging implementation: module registry and levels, line formatting, spdlog sinks, in-memory ring buffer.
 #include "openmoo2/core/log.hpp"
 

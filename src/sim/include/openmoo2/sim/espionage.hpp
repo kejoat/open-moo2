@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
 #pragma once
 // Espionage and sabotage of 1.31 (docs/re/espionage.md, issue #128): spy counts and modes, the yearly contest of every
 // empire's spies against the others, technology theft and sabotage, the AI's spy plan and the leaders that hunt spies.

@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
 #pragma once
 // Platform layer: the only module that talks to SDL3 (ADR 0004). Its headers expose no SDL types; window and events are
 // wrapped in own types.

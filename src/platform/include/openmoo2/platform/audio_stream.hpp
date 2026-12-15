@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
 #pragma once
 // The default playback device as a streaming audio::AudioSink (SDL3 audio stream, 8-bit unsigned PCM). Starts the SDL
 // audio subsystem on first open() and stops it again in the destructor. Never throws: a device that cannot be opened is

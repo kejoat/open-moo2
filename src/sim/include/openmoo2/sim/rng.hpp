@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
 #pragma once
 // The game's random number generator (docs/re/rng.md): one 32-bit LCG state for the whole simulation. Pure integer
 // code with explicit wrapping, no I/O and no clock (ADR 0005). Classic mode must reproduce the original's stream

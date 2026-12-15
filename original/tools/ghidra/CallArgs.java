@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
 // Own helper: list every call site of the given functions with the few instructions before each call, so constant
 // register arguments (Watcom passes EAX, EDX, EBX, ECX) can be read off. Args: <hexAddr> [<before>=6] [...].
 // Console output only; for own analysis in local/tmp, never commit listings.

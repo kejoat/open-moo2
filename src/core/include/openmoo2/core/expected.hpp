@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
 #pragma once
 // Minimal value-or-error result type (the subset of C++23 std::expected that the code needs, usable with C++20 on
 // MSVC and GCC 13). Parsers return Expected<T, Error> instead of throwing: bad input is an expected case.

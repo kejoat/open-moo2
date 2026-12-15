@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-FileCopyrightText: 2026 kejo.at
 # Configure, build and test OpenMOO2 on Linux (GCC/Clang + Ninja + vcpkg), one command. See docs/building.md.
 #   ./build.sh [all|configure|build|test|fuzz|clean] [preset] [build-dir]   (default: all linux-gcc-debug)
 #   fuzz = manual libFuzzer campaign (preset linux-clang-sanitize, already built): OPENMOO2_FUZZ_TARGETS="fuzz_lbx ..."

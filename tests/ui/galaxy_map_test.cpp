@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
 // The read-only galaxy map with synthetic pictures (galaxy_fixture.hpp): layer order, positions, clipping, palette.
 #include "openmoo2/ui/galaxy_map.hpp"
 

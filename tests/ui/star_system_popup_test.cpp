@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
 // The star system popup (issue #88, docs/re/star-system-popup.md) with synthetic pictures (popup_fixture.hpp).
 #include "openmoo2/ui/star_system_popup.hpp"
 

@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
 #pragma once
 // From a parsed save to the colony and star system views (docs/re/colony-screen.md "Readouts", docs/re/formats/save.md
 // "Colony element"). Only reads; values the screen could not draw are errors that name the record, offset and value.

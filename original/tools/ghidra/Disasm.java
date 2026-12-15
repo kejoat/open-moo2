@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
 // Own helper: print disassembly. Args: <startAddr> <count> [<startAddr> <count> ...] (hex addresses, instruction counts).
 // Console output only; for own analysis in local/tmp, never commit listings.
 import ghidra.app.script.GhidraScript;

@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
 // Tests of the official 1.31 patch archives as import sources, the German 1.31 texts and the one-time Classic
 // warning (issue #63). All fixtures are synthetic: dummy files, zip archives built in the test and a test edition
 // table with fake hashes.

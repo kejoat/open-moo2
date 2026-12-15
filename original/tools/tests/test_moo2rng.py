@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-FileCopyrightText: 2026 kejo.at
 """Unit tests of the MOO2 RNG reimplementation (algorithm only, no game data). Run: py -3 -I -m unittest discover original/tools/tests"""
 import sys
 import unittest

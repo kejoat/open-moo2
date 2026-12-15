@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
 // Data-gated test (owner's PC only): runs when MOO2_LBX_DIR points to a folder with the player's own clips. Plays the
 // first frames of every clip found through VideoPlayer on the screen clock and compares each shown picture and palette
 // with the decoder's direct output; checks the sound the player queued against the decoder's audio. No game data is

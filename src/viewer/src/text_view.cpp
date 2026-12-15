@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
 // Text view of the viewer (issue #69): string tables by number, record tables, message entries and diplomacy entries
 // (all wordings of one message), with control codes and placeholders shown as tokens. Names of game texts never appear
 // in the sources; the view shows whatever the player's own data holds.

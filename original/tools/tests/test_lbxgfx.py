@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-FileCopyrightText: 2026 kejo.at
 """Tests for lbxgfx.py with synthetic entries only (no game data). Run: py -3 -I -m unittest discover original/tools/tests
 
 Optional real-data check: set MOO2_LBX_DIR to a folder with .LBX files (read-only use, nothing is written).

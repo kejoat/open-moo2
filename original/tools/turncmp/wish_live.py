@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-FileCopyrightText: 2026 kejo.at
 """Live case of the AI wish path in the headless original (issue #125) and its comparison with the model.
 
   wish_live.py run ID PRESSURES OUT.json   start save, wish pressure of AI 1.. poked (comma list), one turn end up to the

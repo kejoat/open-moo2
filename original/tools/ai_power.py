@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-FileCopyrightText: 2026 kejo.at
 r"""Model of the classic AI's ship strength rating (#147): how strong a ship is against a foe, the rating the AI's needs
 pass (`ai_needs.py`) and fleet planners read from the strength tables of the data pass.
 

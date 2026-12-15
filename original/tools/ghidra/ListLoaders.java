@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
 // Own helper: prints the loaders Ghidra's class searcher found (checks that the LX extension is active).
 import ghidra.app.script.GhidraScript;
 import ghidra.app.util.opinion.Loader;

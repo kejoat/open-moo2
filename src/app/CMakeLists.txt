@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-FileCopyrightText: 2026 kejo.at
 # app: the game program. The library (openmoo2::app) holds the command line, the main loop (screen stack, input
 # translation, presentation) and the session (save + data); the executable openmoo2 is its main(). Screens live in ui.
 openmoo2_add_module(app

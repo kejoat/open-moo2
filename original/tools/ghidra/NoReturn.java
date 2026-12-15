@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
 // Own helper: list functions Ghidra flagged as non-returning, with their caller counts.
 import ghidra.app.script.GhidraScript;
 import ghidra.program.model.listing.Function;

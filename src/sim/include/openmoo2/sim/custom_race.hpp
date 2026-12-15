@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
 #pragma once
 // The custom race of the new-game flow (issue #143, docs/re/new-game.md "Custom race"): the picks a player chooses on
 // the custom race screen with a budget, and how they become the 31 pick bytes of a race. Pure integer code; the

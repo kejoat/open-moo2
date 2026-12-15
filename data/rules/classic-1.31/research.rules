@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-FileCopyrightText: 2026 kejo.at
 # Research rule values, Classic = official 1.31 (docs/re/research.md; format: docs/tools/rule-tables.md).
 # Numbers only. Own names. Written by original/tools/research_rules.py from the 1.31 build; the tech tree itself
 # (which technology sits in which field) is structure of the data, not of the code, so it is a table here.

@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-FileCopyrightText: 2026 kejo.at
 """Turn comparison harness for the original Master of Orion II 1.31 (issue #36).
 
 Starts the original headless (WSL + Xvfb + DOSBox Staging, see original/tools/headless), loads a save through the

@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-FileCopyrightText: 2026 kejo.at
 """Text/record tables and sound entries of Master of Orion II .LBX archives (own implementation, stdlib only).
 
 Library:

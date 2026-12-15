@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
 #pragma once
 // The C library's qsort of the original (shell sort below 16 elements, else a 3-way partition with a median-of-3 /
 // ninther pivot), so that equal keys end in the same order. Same algorithm as the galaxy generator's copy, for any

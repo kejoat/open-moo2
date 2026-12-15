@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
 // Own helper: Ghidra flags dozens of ordinary Watcom functions as non-returning (e.g. a 4-line function that ends in
 // RET) and stops disassembly after every call to them. This clears all non-return flags and disassembles the
 // fall-through of each call site. It also clears the CALL_RETURN flow overrides the analysis set at calls while the

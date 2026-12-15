@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-FileCopyrightText: 2026 kejo.at
 """Diplomacy rules of Master of Orion II 1.31 as a Python model (issue #90).
 
 Own names throughout. The state is the table of up to eight 0xEA9-byte player records; each record holds the empire's

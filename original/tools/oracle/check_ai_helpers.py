@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-FileCopyrightText: 2026 kejo.at
 r"""Routine check of the AI helper routines (#147): ship strength, planet worths, travel turns, stage weights, refit
 desirability and the AI tech table against the original running in the emulator.
 

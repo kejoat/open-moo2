@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-FileCopyrightText: 2026 kejo.at
 <#
 .SYNOPSIS
     Runs a Ghidra headless command against the local MOO2 project (local\ghidra\projects\moo2_v131).

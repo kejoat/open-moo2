@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
 #pragma once
 // Shared by the combat tests: the classic combat rules from data/rules, the parser of the generated cases
 // (tests/sim/combat_cases_*.inc, original/tools/combat_unit_cases.py) and the run of one case against the C++ port.

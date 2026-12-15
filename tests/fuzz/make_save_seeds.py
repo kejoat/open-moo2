@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-FileCopyrightText: 2026 kejo.at
 """Writes the synthetic seed files of the save fuzz target into tests/fuzz/save-seeds (no game data): patch lists
 (5-byte records: u32 LE offset, u8 value) on an all-zero 208,000-byte save, see save_fuzz.cpp.
 Run: py -3 -I tests/fuzz/make_save_seeds.py"""

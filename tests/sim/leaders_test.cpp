@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
 // Leaders (issue #129): rule tables and the C++ port against the generated cases of the model.
 #include "openmoo2/sim/leaders.hpp"
 

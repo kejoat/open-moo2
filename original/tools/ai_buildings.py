@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-FileCopyrightText: 2026 kejo.at
 r"""Model of the classic AI's colony building choice (#127): the weight of every building a colony could start and the
 weighted draw that puts one of them (or housing / trade goods) at the head of the queue.
 

@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-FileCopyrightText: 2026 kejo.at
 """Reference model of the race 13 attack rules of Master of Orion II 1.31 (issue #48), own code, stdlib only.
 
 Integer-only functions that restate what the original's race 13 routines do (read from the code, the resource and

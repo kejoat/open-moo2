@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
 // Espionage (issue #128): rule tables and the C++ port against the generated cases of the model espionage.py.
 #include "openmoo2/sim/espionage.hpp"
 

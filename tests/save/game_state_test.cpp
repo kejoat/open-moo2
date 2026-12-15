@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
 // Galaxy block after the ship table and the conversion to the simulation records (#61). Synthetic saves only.
 #include "openmoo2/save/game_state.hpp"
 

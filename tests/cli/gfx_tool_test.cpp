@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
 // Tests of the PNG writer and of `openmoo2-tool image|palette|font` on synthetic archives (no game data).
 #include <catch2/catch_test_macros.hpp>
 #include <filesystem>

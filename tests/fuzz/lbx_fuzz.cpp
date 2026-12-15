@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
 // libFuzzer target: arbitrary bytes as an LBX file must never crash or hit undefined behaviour; an accepted archive
 // must serialise to exactly the input bytes (padding and tail are kept).
 // Build: cmake -DOPENMOO2_BUILD_FUZZERS=ON with clang (preset linux-clang-sanitize); run: fuzz_lbx <corpus dir>

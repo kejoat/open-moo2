@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-FileCopyrightText: 2026 kejo.at
 """Played-battle spot check of the auto-resolve model (issue #89). Data-gated, owner's PC only, headless instance.
 
   py -3 -I original/tools/oracle/combat_spot.py prepare OUT.GAM [ships|colony|bombs]  edits a start save: one hostile AI frigate at the

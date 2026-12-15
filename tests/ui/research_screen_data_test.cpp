@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
 // Data-gated comparison of the research box with DOSBox captures of the original (needs the player's own data and
 // saves, owner's PC only; docs/re/research-screen.md). Runs when MOO2_LBX_DIR names the data folder and
 // OPENMOO2_RESEARCH_CASES a local text file with one case per line:

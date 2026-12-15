@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
 // Own helper: print the defined data/instruction at addresses. Args: hex addresses.
 import ghidra.app.script.GhidraScript;
 import ghidra.program.model.address.Address;

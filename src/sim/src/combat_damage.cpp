@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
 // Combat: beam shots and damage to a ship (docs/re/combat.md sections 4, 5). Follows original/tools/combat.py.
 #include <algorithm>
 #include <cstdlib>

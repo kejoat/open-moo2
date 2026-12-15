@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
 // Data-gated parity test (issue #120): auto-resolve battles that were played in the running original (headless, the
 // records, round globals and random state captured before and after the round loop) are replayed by the C++ port,
 // which must end with the same result, random state and record bytes. The case files hold data of the owner's game:

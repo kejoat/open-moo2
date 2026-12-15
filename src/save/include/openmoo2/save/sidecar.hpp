@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
 #pragma once
 // The save sidecar of ADR 0007: what the original's save layout cannot hold (mode, rule set and its hash, options,
 // program version), in a text file next to the save. Format and rules: docs/design/save-sidecar.md. No I/O in the

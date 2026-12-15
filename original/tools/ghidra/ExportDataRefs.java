@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
 // Own helper: write every code reference into an address range as "to,from,function,instruction" (args: <out file> <lo hex> <hi hex>).
 // Used to find rule tables: a table base is the target of indexed accesses. Exports stay under local/ (derived from the game).
 import ghidra.app.script.GhidraScript;

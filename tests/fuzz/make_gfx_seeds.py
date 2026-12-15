@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-FileCopyrightText: 2026 kejo.at
 """Writes the synthetic seed files of the graphics fuzz target into tests/fuzz/gfx-seeds (no game data): first byte =
 reader (0 picture, 1 palette entry, 2 font), then the entry. Run: py -3 -I tests/fuzz/make_gfx_seeds.py"""
 import struct

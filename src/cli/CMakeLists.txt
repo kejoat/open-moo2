@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-FileCopyrightText: 2026 kejo.at
 # cli: the fan and modding tool openmoo2-tool (issue #31): a small command framework (<area> <action>, --help with
 # examples, --json, documented exit codes, no prompts). Headless, no SDL. Commands come with their work packages
 # (LBX commands: #29, src/lbx_commands.cpp; import commands: #30, src/import_commands.cpp).

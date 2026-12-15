@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
 // Text and sound views of the viewer (issue #69): synthetic archives, no window, the silent audio device.
 #include <catch2/catch_test_macros.hpp>
 

@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-FileCopyrightText: 2026 kejo.at
 r"""Routine check of the leader model: original/tools/leaders.py against the original's routines (issue #112).
 
     local\tools\oracle-venv\Scripts\python.exe -I original\tools\oracle\check_leaders.py [--exe PATH] [-n 3000] [--seed 1]

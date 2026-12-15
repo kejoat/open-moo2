@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
 #pragma once
 // Command line of the game program `openmoo2` (ADR 0004: Modern is the default, --classic selects Classic).
 #include <cstdint>

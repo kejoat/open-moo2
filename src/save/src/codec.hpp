@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
 #pragma once
 // Internal: one typed record <-> its bytes (used by the field access in fields.cpp). Not part of the public API.
 #include <cstdint>

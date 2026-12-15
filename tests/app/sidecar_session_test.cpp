@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
 // The program writes a sidecar with every save and reads it on load (#124). Synthetic data only.
 #include <catch2/catch_test_macros.hpp>
 #include <filesystem>

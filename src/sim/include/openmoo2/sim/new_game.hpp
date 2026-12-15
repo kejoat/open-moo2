@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
 #pragma once
 // The new-game settings of the original's options screen and race selection (docs/re/new-game.md): what the player
 // chooses before a galaxy is made, how each choice cycles, and the conversion into the generator's settings. Pure

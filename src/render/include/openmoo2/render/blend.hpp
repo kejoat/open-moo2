@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
 #pragma once
 // The original's blend tables (docs/re/formats/lbx-images.md "Translucent pixels"): translucent pictures hold the pixel
 // values 0xF0..0xFF, each a blend class; the screen pixel under it becomes `map[class][old colour]`. A table is built

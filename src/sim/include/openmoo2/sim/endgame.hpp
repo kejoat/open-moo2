@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
 #pragma once
 // End of the game, part 2 (docs/re/council.md section 8, issue #129): the final score, the star owner mark the council
 // trigger counts, and the bodies of elimination, absorption and star hand-over. Pure integer code in the original's

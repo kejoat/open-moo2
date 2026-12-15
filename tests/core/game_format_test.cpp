@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
 // The printf-style formatting of the game's text tables.
 #include "openmoo2/core/game_format.hpp"
 

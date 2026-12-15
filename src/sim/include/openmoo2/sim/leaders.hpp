@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
 #pragma once
 // Leaders of 1.31 (docs/re/leaders.md, issue #129): levels, the offer roll and pick, hiring and releasing, experience,
 // timers, death, assignment to a ship or a colony, hire cost, the AI's decisions and the new-game offers. Pure integer

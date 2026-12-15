@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
 #pragma once
 // The picture a screen draws into: the original's 640x480 screen memory with its 256-colour screen palette and clip
 // rectangle (docs/design/ui-screens.md). Screens always draw at the original's coordinates; how the 640x480 picture is

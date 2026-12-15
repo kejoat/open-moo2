@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
 // Combat: auto-resolve battle, "Tactical Combat off" (docs/re/combat.md section 9): volleys, round loop, colony
 // damage and the record loader. Follows original/tools/combat.py.
 #include <algorithm>

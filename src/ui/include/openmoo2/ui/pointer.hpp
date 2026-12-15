@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
 #pragma once
 // The original's mouse pointer (docs/re/mouse-pointer.md): 20 images of 24x24 pixels stored with each palette of the
 // font archive (formats::PaletteEntry::cursors). A screen asks for a cursor *number* 1..20 (image number - 1, the

@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-FileCopyrightText: 2026 kejo.at
 """Unit tests of the AI helper models of #147 (planet worths, rating table, travel turns, stage points, strength rating)
 on synthetic state without game data; the original's routines are compared by oracle/check_ai_helpers.py."""
 import struct

@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
 // Ship design (issue #148): rule tables and the C++ port against the generated cases of the model
 // (original/tools/ship_design_unit_cases.py, which runs ship_design.py and ship_design_ai.py).
 #include "openmoo2/sim/ship_design.hpp"

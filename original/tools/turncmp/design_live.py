@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-FileCopyrightText: 2026 kejo.at
 """Live case of the AI's ship design refresh in the headless original and its comparison with the model (issue #131).
 
   design_live.py run ID PLAYER OUT.json [rich]

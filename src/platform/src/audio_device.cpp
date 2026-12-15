@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
 #include "openmoo2/platform/audio_device.hpp"
 
 #include <SDL3/SDL.h>

@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
 // Per-process scratch roots for tests. catch_discover_tests runs every test case as its own process and ctest runs
 // them in parallel, so fixed folder names collide; the process id makes each root unique, and it is removed at exit.
 #pragma once

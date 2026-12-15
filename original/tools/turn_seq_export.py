@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-FileCopyrightText: 2026 kejo.at
 """Exports a recorded turn (original/tools/turn_seq_record.py) as a plain draw log for the C++ turn loop test (#141).
 
   turn_seq_export.py REC.txt OUT.draws

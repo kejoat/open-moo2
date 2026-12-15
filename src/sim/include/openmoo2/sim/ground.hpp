@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
 #pragma once
 // Ground fights of 1.31 (docs/re/combat.md section 7c, issue #120): the troop block of a player, the set-up of the two
 // sides and one round of a boarding or raid fight. Side blocks are kept byte for byte (0x37 bytes, the original's

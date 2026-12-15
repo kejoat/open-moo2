@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-FileCopyrightText: 2026 kejo.at
 """Tests of the research rule file reader (no game data: the committed rule file holds numbers only)."""
 import sys
 import unittest

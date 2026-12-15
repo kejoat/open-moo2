@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
 #pragma once
 // Typed rule values of the colony and empire economy, built from data/rules/<set>/economy.rules
 // (docs/design/rule-tables.md, docs/re/economy.md). Plain data, no I/O; see galaxy_rules.hpp for the pattern.

@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-FileCopyrightText: 2026 kejo.at
 # AI rule values, Classic = official 1.31 (docs/re/ai-colonies.md; format: docs/tools/rule-tables.md).
 # Numbers only, own names. The weights of the colony building choice (one formula per building) stay in the code:
 # they depend on the colony, the empire and the data pass tables, not on a table.

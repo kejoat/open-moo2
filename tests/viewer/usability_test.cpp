@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
 // Usability fixes of issue #59: wrapped status line, help per view, headless play, snap after quit, name hints.
 #include <algorithm>
 #include <catch2/catch_test_macros.hpp>

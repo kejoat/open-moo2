@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
 // Own check: compares function bodies with the routine sizes of the local symbol CSV (watcomdbg.py --csv, column size,
 // only routines with local debug info). Prints counts only. Arg: <symbols.csv> [all]: "all" lists every mismatch
 // (address, sizes, ranges, whether the debug size is larger) for local analysis.

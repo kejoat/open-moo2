@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-FileCopyrightText: 2026 kejo.at
 """Writes the synthetic seed files of the text/sound fuzz target into tests/fuzz/text-seeds (no game data): first
 byte = reader (0 table and layouts, 1 string table, 2 diplomacy entry, 3 WAV entry, 4 sound name list), then the entry.
 Run: py -3 -I tests/fuzz/make_text_seeds.py"""

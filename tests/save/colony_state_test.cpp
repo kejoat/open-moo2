@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
 // The colony and star system views of a save (synthetic saves, no game data).
 #include "openmoo2/save/colony_state.hpp"
 

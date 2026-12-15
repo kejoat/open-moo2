@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-FileCopyrightText: 2026 kejo.at
 # Unit tests (Catch2), one executable for all modules: every tests/<module>/*_test.cpp is picked up automatically, so
 # modules can add tests without editing this file. Tests that need the player's own game data are skipped unless
 # their environment variable is set (MOO2_LBX_DIR, OPENMOO2_RNG_RECORDING, OPENMOO2_CAPTURE_MAINMENU / OPENMOO2_CAPTURE_RACESEL).

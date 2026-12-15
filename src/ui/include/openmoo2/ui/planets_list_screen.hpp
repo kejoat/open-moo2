@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
 #pragma once
 // The planets list screen, read-only (issue #133, milestone M3), Classic presentation: what the original draws, in its
 // order (docs/re/planets-list.md): the background picture with the column headings, per row the planet picture and its

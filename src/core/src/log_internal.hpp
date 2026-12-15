@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
 #pragma once
 // Internals shared by log.cpp, scopes.cpp and the crash handler. Everything here that is marked "crash-safe" uses
 // no heap and no blocking locks, so it can run inside a signal handler or an SEH filter (best effort).

@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
 #pragma once
 // The stand-ins for the routines of other subsystems that the event tests use on both sides (fixed functions of one
 // parameter, as in original/tools/events_unit_cases.py FixedHooks).

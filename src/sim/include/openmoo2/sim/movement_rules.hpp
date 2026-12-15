@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
 #pragma once
 // Typed rule values of fleet movement, built from data/rules/<set>/movement.rules (docs/re/fleet-movement.md,
 // docs/tools/rule-tables.md). Plain data, no I/O; see economy_rules.hpp for the pattern. The geometry (30 map units

@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
 // The RLE run walker the original-exact drawing code builds on (formats::for_each_rle_run).
 #include <catch2/catch_test_macros.hpp>
 #include <vector>

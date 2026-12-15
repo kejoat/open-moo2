@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-FileCopyrightText: 2026 kejo.at
 """Tests of the AI talk of the diplomacy model (issue #110): hand-computed cases of docs/re/diplomacy.md section 6.
 
 The model is checked against the original's routines by original/tools/oracle/check_diplomacy_talk.py (needs the owner's

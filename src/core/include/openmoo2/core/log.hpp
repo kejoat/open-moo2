@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
 #pragma once
 // Logging for all OpenMOO2 modules (ADR 0003). Thin layer over spdlog; no other module includes spdlog.
 //

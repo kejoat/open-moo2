@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-FileCopyrightText: 2026 kejo.at
 """Tests of the routine oracle with synthetic code and a synthetic LE image (no game data).
 
 The emulator tests need Unicorn (oracle venv, original/tools/oracle/README.md) and skip cleanly without it.

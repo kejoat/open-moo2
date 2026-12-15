@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-FileCopyrightText: 2026 kejo.at
 """Espionage and sabotage rules of Master of Orion II 1.31 as a Python model (issue #102).
 
 Own names throughout. The state is the table of up to eight 0xEA9-byte player records (as in `diplomacy.py`, whose `Dip`

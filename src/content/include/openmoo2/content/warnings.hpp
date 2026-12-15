@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
 #pragma once
 // The one-time Classic-mode warning about the English texts (issue #63): Classic mode is built for the official 1.31
 // data, and a French or German box CD (also the German GOG/Steam data) still carries the 1.30 English texts. The

@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
 // libFuzzer target: arbitrary bytes as a save must never crash or hit undefined behaviour; an accepted save must
 // serialise to exactly the input bytes, and describing every record must work.
 // Input forms: a file of at least kTailOffset bytes is the save itself; a shorter input is a patch list on an all-zero

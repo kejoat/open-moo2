@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
 #pragma once
 // Typed rule values of the new-game set-up (leader skill roll, computer players' races, start fleets), built from
 // data/rules/<set>/newgame.rules (docs/re/new-game-sim.md, docs/tools/rule-tables.md). Plain data, no I/O.

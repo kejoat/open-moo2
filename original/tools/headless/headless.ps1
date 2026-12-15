@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-FileCopyrightText: 2026 kejo.at
 <#
 .SYNOPSIS
     Runs the original game headless in WSL (Xvfb + DOSBox Staging for Linux): no window, no sound, parallel instances.

@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
 #pragma once
 // Save and sidecar together (#124, docs/design/save-sidecar.md): writing a save also writes its sidecar, loading reads
 // it and decides whether it can be trusted. Nothing here ever fails a load because of the sidecar.

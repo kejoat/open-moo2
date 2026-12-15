@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-FileCopyrightText: 2026 kejo.at
 """Combat snapshot hooks for the headless original (1.31 English, DOSBox Staging 0.83.1), issue #89.
 
 Copies the auto-resolve records, the RNG state and the round globals before (after the side loader returns, 0x40410)

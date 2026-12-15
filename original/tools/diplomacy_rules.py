@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-FileCopyrightText: 2026 kejo.at
 r"""Rule tables of diplomacy and espionage (issue #128): writer and reader of data/rules/classic-1.31/diplomacy.rules and
 espionage.rules.
 

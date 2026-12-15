@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
 #pragma once
 // Read-only access to the imported data folder for the game (#61): a flat folder of *.LBX files (ADR 0001 import
 // layout; an installed game folder works too). Names are matched case-insensitively; archives are read on first use

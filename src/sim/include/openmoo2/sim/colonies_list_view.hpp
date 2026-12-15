@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
 #pragma once
 // What the colonies list screen shows (docs/re/colonies-list.md): the viewer's colonies in slot order (the screen sorts
 // them), each with the values of its row, its scan text and its icon rows, plus the empire readout. Plain records with

@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
 #pragma once
 // Synthetic picture, palette and font entries for tests (no game data). Written independently of the production
 // decoder on purpose, following the specs in docs/re/formats/lbx-images.md, lbx-palettes.md and lbx-fonts.md.

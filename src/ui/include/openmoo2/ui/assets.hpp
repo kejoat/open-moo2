@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
 #pragma once
 // Pictures and palettes of the imported data for the screens, decoded once and kept (docs/design/ui-screens.md). A
 // screen's factory loads everything it draws through this, so drawing itself never fails.

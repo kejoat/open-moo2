@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
 #pragma once
 // From a parsed save to the research state (docs/re/research.md, issue #121): the player records with the original's
 // load fix-ups, the player count, the game options of the header and the generator state. Only reads.

@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
 // Tests of source discovery, edition recognition and the importer (issue #30). All fixtures are synthetic: fake
 // folders with dummy files and a test-only edition table with fake hashes. The data-gated test at the end runs only
 // when MOO2_IMPORT_SOURCES lists real game folders.

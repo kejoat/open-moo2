@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
 #pragma once
 // Frame advance of animated pictures (docs/re/formats/lbx-images.md "Frame advance"). Hypothesis until seen on screen:
 // the rules come from static analysis, not from watching the running game. The viewer offers both and shows the one in

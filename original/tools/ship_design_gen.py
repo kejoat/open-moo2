@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-FileCopyrightText: 2026 kejo.at
 r"""Writes data/rules/classic-1.31/design.rules from the 1.31 EXE (numbers only, own names; issue #131).
 
     local\tools\oracle-venv\Scripts\python.exe -I original\tools\ship_design_gen.py [--exe PATH] [--out FILE]
@@ -18,6 +20,8 @@ sys.path.insert(0, str(HERE))
 sys.path.insert(0, str(HERE / "oracle"))
 
 HEADER = """\
+# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-FileCopyrightText: 2026 kejo.at
 # Ship design rule values, Classic = official 1.31 (docs/re/ship-design.md; format: docs/tools/rule-tables.md).
 # Numbers only. Own names. Weapons by id (row of the weapon table), ship specials by their bit (row), technologies by
 # their number, hull classes 0..8, shield / computer / drive / armour types by their row. Which technology gives which

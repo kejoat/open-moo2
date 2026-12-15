@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-FileCopyrightText: 2026 kejo.at
 <#
 .SYNOPSIS
     Configure, build and test OpenMOO2 on Windows (MSVC + Ninja + vcpkg), one command.

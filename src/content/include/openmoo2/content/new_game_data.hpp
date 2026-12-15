@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
 #pragma once
 // What a new game reads from the player's own data files (docs/re/new-game.md "Data"): the pick bytes of the premade
 // races (race traits for the galaxy generator), the races' home star names and the ruler name lists. Read at run time,

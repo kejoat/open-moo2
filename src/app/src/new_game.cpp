@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
 // The new-game flow of the program: main menu -> options -> race selection -> generated galaxy map (issue #135,
 // docs/re/new-game.md).
 #include "openmoo2/sim/new_game.hpp"

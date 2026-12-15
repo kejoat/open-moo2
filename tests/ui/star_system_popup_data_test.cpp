@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
 // Data-gated comparison of the star system popup with DOSBox captures of the original (needs the player's own data and
 // saves, owner's PC only; docs/re/star-system-popup.md "Verification"). Runs when MOO2_LBX_DIR names the data folder
 // and OPENMOO2_POPUP_CASES a local text file with one case per line:

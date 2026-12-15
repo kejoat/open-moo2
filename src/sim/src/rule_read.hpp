@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
 #pragma once
 // Shared helpers of the typed rule structs (galaxy_rules.cpp, economy_rules.cpp): read a named table with a shape and
 // a value range into typed storage. Errors name the table, file, line and value.

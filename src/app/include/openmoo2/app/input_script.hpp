@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
 #pragma once
 // Scripted input for headless test runs (--input-script): events at fixed ticks, fed into the screen stack through the
 // same InputEvent path the translated SDL events take. Format, one command per line ('#' starts a comment):

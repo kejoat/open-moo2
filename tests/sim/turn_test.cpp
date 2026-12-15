@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
 // Tests of the turn loop (issue #141) on synthetic states: the step table, the order of the 51 steps, hooks, the draw
 // log and the stardate. No game data; the parity with the original's recorded turns is in turn_parity_test.cpp.
 #include "openmoo2/sim/turn.hpp"

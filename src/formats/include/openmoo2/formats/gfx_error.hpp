@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
 #pragma once
 // Error type shared by the graphics readers of the LBX entries (pictures, palettes, fonts). All errors are values
 // (Expected), never exceptions; the message names the entry, the byte offset and the values involved.

@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
 // The colonies list view from a crafted save (no game data): which colonies are listed, the planet names, the queue
 // head, the turn count, BUY and the readout.
 #include "openmoo2/save/colonies_list.hpp"

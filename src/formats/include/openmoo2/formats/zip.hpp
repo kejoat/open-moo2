@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
 #pragma once
 // A minimal ZIP reader for the official patch archives (issue #63): the central directory, entries stored or
 // deflated, CRC-32 checked. No zip64, no encryption, no multi-disk archives; those are reported as

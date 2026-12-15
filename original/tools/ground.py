@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-FileCopyrightText: 2026 kejo.at
 """Own model of the ground fights of Master of Orion II 1.31 (issue #105, docs/re/combat.md section 7c).
 
 Ports the four routines that fight a boarding or an invasion: the troop-strength block of a player (0xec15c with the

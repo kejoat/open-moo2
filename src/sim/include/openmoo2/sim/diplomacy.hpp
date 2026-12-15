@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
 #pragma once
 // Diplomacy of 1.31 (docs/re/diplomacy.md, issue #128): relation events, treaty changes, the per-turn steps, the AI's
 // own initiative (planners, messages, offers, wishes, the ask of the human) and the answer to a proposal. Pure integer

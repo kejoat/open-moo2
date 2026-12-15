@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
 // Own helper: Watcom compiles dense `switch` statements to `jmp dword ptr cs:[reg + table]` with the table of 32-bit
 // code addresses in the code object. Ghidra leaves that jump without targets, so every case block behind the first
 // unconditional jump stays undisassembled and the function body ends far too early. This finds those jumps, reads the

@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-FileCopyrightText: 2026 kejo.at
 <#
 .SYNOPSIS
     Builds the third-party LX/LE loader (oshogbo/ghidra-lx-loader) from source and installs it into the local Ghidra.

@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-FileCopyrightText: 2026 kejo.at
 # One library per layer (ADR 0005); lower layers never link higher ones (openmoo2_add_module checks it at configure
 # time, scripts/ci/check_layers.py checks the includes and the SDL3 rule). Empty layers are INTERFACE libraries that
 # get sources when their first work package starts.

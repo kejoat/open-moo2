@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-FileCopyrightText: 2026 kejo.at
 """Ported small routines that the auto-resolve combat calls outside its rounds (issue #119, docs/re/combat.md 7g).
 
 Pure functions on byte buffers, checked against the original code in the routine oracle (`oracle/check_callees.py`):

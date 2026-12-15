@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
 #pragma once
 // Input as the screens see it (docs/design/ui-screens.md): platform-independent events, mouse positions already mapped
 // to screen pixels (the 640x480 Classic screen, also in Modern presentation). The app translates the platform's events

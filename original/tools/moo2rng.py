@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-FileCopyrightText: 2026 kejo.at
 """Own reimplementation of the Master of Orion II 1.31 random number generator.
 
 Algorithm (found in the DOS EXE, see docs/re/rng.md): a 32-bit linear congruential generator

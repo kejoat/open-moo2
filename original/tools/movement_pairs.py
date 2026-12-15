@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-FileCopyrightText: 2026 kejo.at
 r"""Compare the movement model with recorded turn pairs (issue #132): `before` and `after` saves of the turn harness
 (original/tools/turncmp/). The model's movement pass runs on the ships of the before save; every ship that was moving
 (mode 1 or 2) is compared with its record in the after save (mode, position, trip field, turns left). Ships the AI orders again in the same turn after the move differ in mode / trip

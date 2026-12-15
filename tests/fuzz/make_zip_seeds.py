@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-FileCopyrightText: 2026 kejo.at
 """Writes the synthetic seed files of the zip fuzz target into tests/fuzz/zip-seeds (no game data): a small archive
 with a stored, a fixed-Huffman and a dynamic-Huffman entry and a directory, one with a dynamic entry only, and a
 bare deflate stream. Run: py -3 -I tests/fuzz/make_zip_seeds.py"""

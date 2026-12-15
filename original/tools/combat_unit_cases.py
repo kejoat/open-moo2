@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-FileCopyrightText: 2026 kejo.at
 r"""Writes tests/sim/combat_cases_<group>.inc: generated combat cases for the C++ unit tests (issue #120).
 
     py -3 -I original/tools/combat_unit_cases.py [--group beam,missile,...] [--out-dir tests/sim] [-n 40] [--seed 1]

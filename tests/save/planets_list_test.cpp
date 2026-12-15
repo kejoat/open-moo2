@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
 // The planets list view from a crafted save (no game data): which planets are listed, the names, the restriction flags,
 // the gravity penalty and the star map (docs/re/planets-list.md).
 #include "openmoo2/save/planets_list.hpp"

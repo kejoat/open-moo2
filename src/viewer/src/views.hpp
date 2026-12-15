@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
 #pragma once
 // Built-in entry views of the viewer (pictures, palettes, fonts, hex dump); internal to the viewer module.
 #include <string>

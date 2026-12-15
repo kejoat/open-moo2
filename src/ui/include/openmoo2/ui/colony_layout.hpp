@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
 #pragma once
 // Where the colony screen puts its buildings (docs/re/colony-screen.md "The building grid", verified pixel for pixel on
 // two saves): a 6 x 6 grid filled by random placement with the game's generator seeded with the colony index. The

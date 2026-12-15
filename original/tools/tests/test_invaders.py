@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-FileCopyrightText: 2026 kejo.at
 """Tests for invaders.py with synthetic inputs (no game files). Values marked 'live' were observed in the running 1.31
 (2026-12-13, issue #48): average civilization, Tutor, turns poked to the check points."""
 import sys

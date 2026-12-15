@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-FileCopyrightText: 2026 kejo.at
 """Research system of Master of Orion II 1.31 as a Python model (issue #73).
 
 Own names throughout. A *field* is one research slot of the tech tree (ids 0..82, the table `tech_tier_cost`: cost, the

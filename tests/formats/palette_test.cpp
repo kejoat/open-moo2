@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
 #include "openmoo2/formats/palette.hpp"
 
 #include <catch2/catch_test_macros.hpp>

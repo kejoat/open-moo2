@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
 #pragma once
 // The game window: SDL window + SDL_Renderer + one streaming RGBA texture for the indexed canvas. Presentation as
 // computed by render::compute_presentation() (ADR 0004): Classic = whole-number factor, nearest neighbour, centred

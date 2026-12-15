@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
 // Data-gated parity test: the C++ galaxy generator against the model original/tools/galaxygen.py (which equals the
 // original for 12 recorded new games, docs/re/galaxy-generator.md). Runs only when OPENMOO2_GALAXY_CASES names a case
 // file written by original/tools/galaxygen_cases.py and MOO2_LBX_DIR the player's data folder. Neither is in the repo.

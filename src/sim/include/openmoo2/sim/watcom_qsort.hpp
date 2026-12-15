@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
 #pragma once
 // The original's C library qsort, reproduced so that equal keys end in the same order as in the original (the sort is
 // not stable): a shell sort with the gaps 3 and 1 below 16 elements, else a three-way partition with a median-of-3

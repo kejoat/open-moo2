@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-FileCopyrightText: 2026 kejo.at
 """Convert the type and routine records of watcomdbg.py (--json) into a plain text file for Ghidra (own code, stdlib).
 
 Usage (`py -3 -I original/tools/watcomtypes.py EXE_OR_JSON OUT`):

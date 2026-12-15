@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
 #pragma once
 // Rule table files (docs/design/rule-tables.md, docs/tools/rule-tables.md): our own text format for the numeric rule
 // values of the game. Pure parsing and merging of text; reading files is the job of the content layer.

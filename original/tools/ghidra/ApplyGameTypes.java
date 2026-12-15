@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
 // Own script: creates our own struct types of the game tables (colony_rec, planet_rec, star_rec, player_rec, ship_rec)
 // from the layout description game-types.json (written by gen_game_types.py from the verified save layout) and gives
 // the pointer globals of the tables the type "<struct> *". Own names only; no game data.

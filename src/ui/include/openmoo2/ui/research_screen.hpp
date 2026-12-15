@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
 #pragma once
 // The research screen, read-only (issue #126, milestone M3): the "change current research" box of the galaxy map's
 // research readout, Classic presentation, drawn over the map (docs/re/research-screen.md, verified pixel for pixel

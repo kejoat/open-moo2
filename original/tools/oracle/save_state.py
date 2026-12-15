@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-FileCopyrightText: 2026 kejo.at
 """Put a 1.31 save into the oracle's memory the way the original's load routine does (#68).
 
     o = Oracle.from_exe(exe)

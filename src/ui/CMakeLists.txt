@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-FileCopyrightText: 2026 kejo.at
 # ui: the screens and their framework (docs/design/ui-screens.md): input events, the 640x480 surface with the screen
 # palette and the original's clip rules, the screen stack, the picture cache, and the screens themselves (so far the
 # read-only galaxy map, #61). No SDL: the app translates platform events. One layer above render (it draws into

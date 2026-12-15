@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
 // The AI's colony planner (docs/re/ai-colonies.md sections 1..5 and 7, model original/tools/ai_colonies.py): collect
 // the empire's colonies, clear the build queues after a new technology, top up freighters, buy items outright and
 // assign the jobs of every pop (blockaded colonies, unblockaded colonies, research / industry balance, farmers).

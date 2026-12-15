@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
 #pragma once
 // What one player knows about the galaxy (ADR 0005: the UI and every non-classic AI read the game through a player
 // view, never the raw state). Every star and nebula is visible to everyone, as on the original's galaxy map

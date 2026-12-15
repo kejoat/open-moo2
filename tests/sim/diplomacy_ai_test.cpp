@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
 // Diplomacy AI initiative (issue #128): the C++ port against the generated cases of diplomacy_ai.py.
 #include <string>
 

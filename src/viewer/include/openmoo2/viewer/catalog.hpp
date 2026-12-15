@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
 #pragma once
 // The imported data folder as the viewer sees it: a flat folder of *.LBX files (ADR 0001 import layout). Archives are
 // read on demand and kept in a small cache; nothing is ever written. Names are matched case-insensitively.

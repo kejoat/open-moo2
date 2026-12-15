@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
 #pragma once
 // The colonies list screen, read-only (issue #114, milestone M3), Classic presentation: what the original draws, in its
 // order, verified against DOSBox captures (docs/re/colonies-list.md): the background picture (which carries the column

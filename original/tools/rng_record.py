@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-FileCopyrightText: 2026 kejo.at
 """Records every rnd(n) and srand call of the running original (MOO2 1.31 English EXE) through the DOSBox Staging REST API.
 
 Hook method of docs/re/rng.md: two 5-byte jumps over code in rng_rnd and rng_srand lead to stubs in free conventional

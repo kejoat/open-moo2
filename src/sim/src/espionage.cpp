@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
 // Espionage: spy counts, the contest of the spies, theft, sabotage, the AI's spy plan and the spy-hunting leaders
 // (docs/re/espionage.md). A line-by-line port of original/tools/espionage.py; the order of the random draws is part of
 // the contract.

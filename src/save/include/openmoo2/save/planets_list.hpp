@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
 #pragma once
 // From a parsed save to the planets list view (docs/re/planets-list.md): the planets the viewer has explored and could
 // still settle, with the facts of their rows and the flags of the five display restrictions, plus the star map. Only

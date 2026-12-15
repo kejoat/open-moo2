@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-FileCopyrightText: 2026 kejo.at
 """End of the game, part 2, of Master of Orion II 1.31 as a Python model (issue #123): the final score, the star owner mark
 the council trigger counts, and the bodies of absorption, hand-over and elimination.
 

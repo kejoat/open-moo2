@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
 // Council and end of the game (issue #129): rule tables and the C++ ports against the generated cases of the models.
 #include "openmoo2/sim/council.hpp"
 

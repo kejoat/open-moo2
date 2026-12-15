@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-FileCopyrightText: 2026 kejo.at
 """Compare two builds of the MOO2 DOS EXE (LE behind the DOS/4G stub) object by object.
 
 Usage: py -3 -I original/tools/exediff.py <old.exe> <new.exe> [--gap N] [--verbose] [--list-fixups]

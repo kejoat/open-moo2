@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
 #pragma once
 // Sounds of the LBX archives. Spec: docs/re/formats/lbx-sound.md (verified); Python reference
 // original/tools/lbxtext.py. SOUND.LBX entry 0 is the name list, entries 1-68 are complete WAV files (PCM, 8 bit

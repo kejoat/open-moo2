@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
 #pragma once
 // The galaxy map, read-only (issue #61, milestone M3), Classic presentation: the original's static layers drawn in the
 // original's order and with its clipping (docs/re/galaxy-map.md, verified pixel for pixel against DOSBox captures

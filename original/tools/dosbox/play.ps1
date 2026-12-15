@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-FileCopyrightText: 2026 kejo.at
 <#
 .SYNOPSIS
     Starts Master of Orion II (the reference install) in DOSBox Staging on the desktop, with sound, for the owner.

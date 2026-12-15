@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
 #pragma once
 // Typed rule values of the combat rules, built from data/rules/<set>/combat.rules (docs/re/combat.md, issue #120).
 // Plain data, no I/O; see economy_rules.hpp for the pattern. Weapons are addressed by id (row of the weapon table),

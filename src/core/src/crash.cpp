@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
 // Crash handler: std::terminate, Windows SEH / POSIX signals -> crash-<UTC time>.txt (+ minidump on Windows).
 // The report body is written by write_body() with unbuffered raw writes; the order puts everything that is safe in
 // a signal handler (no heap, no blocking locks) before the steps that allocate (symbols, app info). See crash.hpp.

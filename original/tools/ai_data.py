@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-FileCopyrightText: 2026 kejo.at
 r"""Model of the classic AI's per-turn data pass (#127): the tables the AI planners read before they decide anything.
 
 Ported here: the ships en route (per star, empire and turn 0..9), the star range masks of every empire, the 7-byte AI

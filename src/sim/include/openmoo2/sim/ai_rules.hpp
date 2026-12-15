@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
 #pragma once
 // Typed rule values of the classic AI's colony planning, built from data/rules/<set>/ai.rules (docs/re/ai-colonies.md,
 // docs/tools/rule-tables.md). Plain data, no I/O; see economy_rules.hpp for the pattern. The weight formulas of the

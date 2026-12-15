@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
 #pragma once
 // Every named field of the 1.31 save layout, by region (table) and field name (spec: docs/re/formats/save.md; the
 // names are those of original/tools/turncmp/savecmp.py, from which src/save/src/field_tables.cpp is generated).

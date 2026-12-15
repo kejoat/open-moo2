@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-FileCopyrightText: 2026 kejo.at
 """Build original/install/1.50-en = the 1.31-en install plus the community 1.50/1.51 patch (manual install).
 
 Usage: py -3 -I original/tools/install/build_patch150.py --zip <MOO2-1.51.zip> [--force] [-v]

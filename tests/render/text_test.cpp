@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
 // Text drawing with a synthetic font (no game data): advance, colour slots, outline passes, clipping, string ends.
 #include "openmoo2/render/text.hpp"
 

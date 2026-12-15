@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
 // The set-up draws of a new game and the start fleets (docs/re/new-game-sim.md). The draw order is the original's;
 // every number comes from the rule file.
 #include <algorithm>

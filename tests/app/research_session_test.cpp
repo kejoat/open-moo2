@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
 // The research box through the app (synthetic save, data and the shipped rule tables; no game data): the click on the
 // map's research readout pushes the box, errors name what is missing.
 #include <catch2/catch_test_macros.hpp>

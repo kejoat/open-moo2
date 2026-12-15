@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-FileCopyrightText: 2026 kejo.at
 """Tests for check_game_texts.py with synthetic name tables only (no game data)."""
 import struct
 import sys

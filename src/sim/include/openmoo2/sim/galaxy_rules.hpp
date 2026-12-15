@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
 #pragma once
 // Typed rule values of the galaxy generator, built from the rule table file data/rules/<set>/galaxy.rules
 // (docs/design/rule-tables.md). Plain data, no I/O: the content layer reads the files, this layer only validates and

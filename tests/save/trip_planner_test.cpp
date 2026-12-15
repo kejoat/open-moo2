@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
 // The trip planner's arrival times and refusals on a small synthetic galaxy (docs/re/fleet-movement.md): one empire
 // with a colony at star 0, speed 2 parsecs per turn, ship range 4.
 #include "openmoo2/save/trip_planner.hpp"

@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
 #pragma once
 // The original's trip planner for one ship and a destination star (docs/re/fleet-movement.md "The trip planner"),
 // as far as the planets list needs it: arrival time in turns, whether the trip is possible and why not. Reads the save

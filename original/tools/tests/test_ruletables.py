@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-FileCopyrightText: 2026 kejo.at
 """Tests for ruletables.py with synthetic data only (no game files). Run: py -3 -I -m unittest discover original/tools/tests"""
 import struct
 import sys

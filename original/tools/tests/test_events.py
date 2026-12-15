@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-FileCopyrightText: 2026 kejo.at
 """Tests of the event model (issue #109): hand-computed cases of the rules in docs/re/events.md.
 
 The model is checked against the original's routines by original/tools/oracle/check_events.py (needs the owner's

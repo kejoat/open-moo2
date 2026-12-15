@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
 #pragma once
 // Keys as the viewer's model sees them (no SDL types): the platform layer hands over SDL keycodes, key_from_sdl()
 // maps them. Letters and punctuation arrive as Key::character with the (lower-case) character in `ch`.

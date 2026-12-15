@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
 // Ground fights (docs/re/combat.md section 7c). Follows original/tools/ground.py.
 #include "openmoo2/sim/ground.hpp"
 

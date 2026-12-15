@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-FileCopyrightText: 2026 kejo.at
 """Tests of the end-of-game part 2 model (issue #123): hand-computed cases of the rules in docs/re/council.md section 8.
 
 The model is checked against the original's routines by original/tools/oracle/check_endgame.py (needs the owner's installed

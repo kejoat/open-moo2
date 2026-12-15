@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
 // The planets list rules without game data: the restrictions, the sort buttons and the original's unstable sort
 // (docs/re/planets-list.md "Which planets, in which order").
 #include <algorithm>

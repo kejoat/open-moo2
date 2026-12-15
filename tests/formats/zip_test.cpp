@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
 // Tests of the zip reader and inflate (issue #63). Archives are built in the test; the deflate streams were made
 // with an independent compressor (stored, fixed-Huffman and dynamic-Huffman blocks). No game data.
 #include "openmoo2/formats/zip.hpp"

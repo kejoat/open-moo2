@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
 #pragma once
 // Research system of 1.31 (docs/re/research.md, issue #121): cost and breakthrough chance of a field, the turn step of
 // one player, completing fields and gaining techs, the AI's choice of the next target and the list the human choice

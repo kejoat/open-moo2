@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
 #pragma once
 // Text and record tables of the LBX archives. Spec: docs/re/formats/lbx-text.md (verified over the 1.31 installs);
 // Python reference original/tools/lbxtext.py. All reads are bounds checked, all errors are values (Expected).

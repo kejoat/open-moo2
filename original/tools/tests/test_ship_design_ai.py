@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-FileCopyrightText: 2026 kejo.at
 """Tests of the AI's ship design routines (issue #131, docs/re/ship-design.md sections 9 and 10).
 
 The model is checked against the original's routines by original/tools/oracle/check_ship_design_ai.py and against a running

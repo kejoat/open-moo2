@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
 // Smacker 2 decoder tests with synthetic files (tests/formats/smk_builder.hpp); no game data.
 #include "openmoo2/formats/smk.hpp"
 

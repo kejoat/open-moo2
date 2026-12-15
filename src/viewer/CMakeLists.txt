@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-FileCopyrightText: 2026 kejo.at
 # viewer: the asset viewer for the imported game data (issue #55). Library openmoo2::viewer (browsing model, entry views,
 # screen compositions, PNG) plus the executable openmoo2-viewer. A separate binary, not a mode of `openmoo2`: the game
 # stays free of browsing code and the viewer needs none of the game's simulation (both sit on layer 6 and may use

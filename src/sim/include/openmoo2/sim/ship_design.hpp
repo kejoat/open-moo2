@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
 #pragma once
 // Ship design of 1.31 (docs/re/ship-design.md, issue #148): the cost and space of every component (miniaturization by
 // the researched successor technologies, weapon modifiers and arcs, hull space, the government discount), the design

@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-FileCopyrightText: 2026 kejo.at
 """Builds docs/re/turn-sequence-routines.csv: every routine that draws random numbers directly (steps = the steps whose call tree contains it, empty
 for routines outside the turn such as the news screen of the next turn; plus the routines the end-of-turn routine calls), with its address range, our label and the steps whose call tree contains it.
 

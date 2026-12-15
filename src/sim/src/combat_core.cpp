@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
 // Combat: helpers, side bonuses, speed and turn effects (docs/re/combat.md sections 2, 3, 6). Each routine follows
 // the model original/tools/combat.py, which is checked against the original routine by the routine oracle.
 #include <algorithm>

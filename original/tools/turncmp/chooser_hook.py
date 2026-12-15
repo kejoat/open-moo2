@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-FileCopyrightText: 2026 kejo.at
 """Hooks into the AI message chooser of the headless original (1.31 English), issue #125.
 
 Counting stubs (REST memory PUT, free conventional memory 0x90000+) at the call sites of the turn path to the AI wishes

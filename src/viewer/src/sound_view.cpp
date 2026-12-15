@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
 // Sound views of the viewer (issue #69): the name list of SOUND.LBX (entry 0) with play of every sound, and one view
 // for every WAV entry (sound effects, music tracks): format, length, chunk list, waveform and play/stop through the
 // audio device. The model's device is silent unless a program sets a real one (--mute, tests and headless runs never

@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
 // Own helper: seeds functions the auto-analysis misses. The Watcom code generator starts register-convention functions
 // with a push run (push ebx, push ecx, push edx [, push esi, push edi, push ebp]) and ends with a ret; nothing calls
 // many of them directly, so Ghidra's default prologue patterns (push ebp / mov ebp,esp) never find them.

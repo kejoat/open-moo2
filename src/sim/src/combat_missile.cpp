@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
 // Combat: missiles, torpedoes and fighter stacks (docs/re/combat.md section 7). Follows original/tools/combat.py.
 #include <algorithm>
 

@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
 // The original's mouse pointer overlay (docs/re/mouse-pointer.md), with synthetic cursor images.
 #include "openmoo2/ui/pointer.hpp"
 

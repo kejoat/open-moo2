@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-FileCopyrightText: 2026 kejo.at
 """Tests of the espionage model (issue #102): hand-computed cases of the rules in docs/re/espionage.md.
 
 The model is checked against the original's routines by original/tools/oracle/check_espionage.py (needs the owner's

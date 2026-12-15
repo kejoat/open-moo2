@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-FileCopyrightText: 2026 kejo.at
 """Tests of the fleet movement model (issue #132): hand-computed cases of the rules in docs/re/fleet-movement.md.
 
 The model is checked against the original's routines by original/tools/oracle/check_movement.py (needs the owner's

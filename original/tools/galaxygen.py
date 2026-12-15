@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-FileCopyrightText: 2026 kejo.at
 """Model of the Master of Orion II 1.31 galaxy generator (issue #70): rebuilds the star and planet tables of a new
 game from the galaxy seed, draw for draw, with our RNG model (moo2rng.py). Written from our own reading of the 1.31
 EXE (docs/re/galaxy-generator.md); own names, no game data in this file.

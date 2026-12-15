@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-FileCopyrightText: 2026 kejo.at
 r"""Oracle checks of the small routines the auto-resolve combat calls outside its rounds (issue #119), against
 `original/tools/combat_callees.py`:
 

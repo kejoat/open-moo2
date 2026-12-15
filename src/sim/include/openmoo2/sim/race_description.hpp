@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
 #pragma once
 // The one-paragraph description of a premade race under its portrait on the race selection (docs/re/new-game.md "Race
 // description lines"): the race's stat picks, then its abilities, then its government. Pure composition; every word

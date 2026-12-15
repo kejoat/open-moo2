@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-FileCopyrightText: 2026 kejo.at
 r"""The AI's main design routine of Master of Orion II 1.31 as a Python model (issue #131, continuation of ship_design.py).
 
 With Tactical Combat on, the AI redesigns one of its five warship classes whenever a technology arrives: it picks a ship

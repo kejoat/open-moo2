@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-FileCopyrightText: 2026 kejo.at
 r"""Writes tests/sim/council_cases.inc and tests/sim/endgame_cases.inc: synthetic council and end-of-game cases for the
 C++ unit tests (issue #129).
 

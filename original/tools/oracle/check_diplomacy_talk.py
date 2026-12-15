@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-FileCopyrightText: 2026 kejo.at
 r"""Routine check of the AI talk of the diplomacy model (issue #110): original/tools/diplomacy_talk.py against the original.
 
     local\tools\oracle-venv\Scripts\python.exe -I original\tools\oracle\check_diplomacy_talk.py [--exe PATH] [-n 2000]

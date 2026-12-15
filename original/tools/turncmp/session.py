@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-FileCopyrightText: 2026 kejo.at
 """Step-by-step driver for one-action experiments with the original 1.31 (issue #40), built on turncmp.py.
 
 Keeps a headless instance running between calls, so an agent can look at a screenshot (Read tool), click, look again

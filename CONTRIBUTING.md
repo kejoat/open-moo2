@@ -16,20 +16,40 @@ the documentation under `docs/screenshots/`, with the credit line "Screenshot: M
 Community patches and tools are references only: describe what you learned from them in your own words and credit
 them, but never copy their code or text into this repository.
 
-## Contributor License Agreement (simple project CLA)
+## Contributor License Agreement (CLA 1.0)
 
-The project is released under the [AGPL-3.0-only](LICENSE) and also offered under commercial licenses
-(see [COMMERCIAL.md](COMMERCIAL.md)). For that, every contribution requires your agreement to this CLA:
+The project is released under the [AGPL-3.0-only](LICENSE) and also offered under commercial licenses (see
+[COMMERCIAL.md](COMMERCIAL.md)). For that, the owner needs the rights to every contribution. Every contribution
+therefore requires your agreement to the [CLA](CLA.md) (individuals) or the [entity CLA](CLA-entity.md) (companies and
+organisations). The text is adapted from the Project Harmony agreements (CC BY 3.0), is a draft and is **not legal
+advice**; an Austrian lawyer reviews it before 1.0.
 
-1. You keep the copyright of your contribution.
-2. You grant the project owner a perpetual, worldwide, irrevocable, royalty-free license to use, modify, sublicense and
-   relicense your contribution under any terms, including commercial licenses.
-3. You confirm that you have the right to make the contribution (it is your own work, or you have permission, and it
-   contains no game data or code under incompatible licenses).
-4. Your contribution is offered to the public under the AGPL-3.0-only.
+**What the CLA does, in short:** you assign your copyright to the owner where the law allows it; where it does not
+(for example in Austria and Germany), you grant the owner an exclusive, perpetual, worldwide, irrevocable,
+sublicensable licence instead and do not assert moral rights as far as the law allows. The owner may license your
+contribution under any terms, including the AGPL and commercial licences, and your contribution is also always
+available to the public under the AGPL-3.0-only. You also grant a patent licence and promise that the work is yours,
+contains no game data and no incompatible code.
 
-**How to agree:** put this line in the description of every pull request:
+**How to agree:**
 
-> I agree to the CLA in CONTRIBUTING.md
+- Individuals: put this line in the description of every pull request:
 
-Pull requests without this line will not be merged. This is a simple CLA, not legal advice.
+  > I agree to the OpenMOO2 CLA 1.0 (CLA.md)
+
+- Entities: an authorised representative signs `CLA-entity.md` once (contact the repository owner, GitHub account
+  `kejoat`); employees then use the line
+  `I agree to the OpenMOO2 CLA-entity 1.0 (CLA-entity.md), entity: <name>` in their pull requests.
+
+**What CI checks:** the workflow `cla.yml` fails a pull request from anyone but the owner when the description has no
+agreement line. The CI also checks that every source file starts with the SPDX lines
+`SPDX-License-Identifier: AGPL-3.0-only` and `SPDX-FileCopyrightText: 2026 kejo.at` (new files get them from the
+template of the language: copy the first two lines of a neighbouring file) and that `LICENSE` is the unchanged
+official AGPL-3.0 text. `CODEOWNERS` makes the owner the required reviewer of licence files, `.github/` and the CI
+scripts.
+
+**Never remove or change copyright or licence notices:** pull requests must not delete or alter the SPDX lines, the
+files `LICENSE`, `COMMERCIAL.md`, `CLA.md`, `CLA-entity.md`, `THIRD_PARTY_NOTICES.md`, or any copyright or credit
+line. Such changes are rejected without review.
+
+Pull requests without the agreement line will not be merged.

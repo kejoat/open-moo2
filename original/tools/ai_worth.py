@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-FileCopyrightText: 2026 kejo.at
 r"""Model of the classic AI's planet worth routines (#147): the value of a planet or colony to an empire, the base table
 the data pass fills for every empire and planet, and the helpers it needs.
 

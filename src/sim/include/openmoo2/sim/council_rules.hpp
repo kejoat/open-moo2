@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
 #pragma once
 // Typed rule values of the galactic council and the end of the game, built from data/rules/<set>/council.rules and
 // endgame.rules (docs/re/council.md, docs/tools/rule-tables.md). Plain data, no I/O.

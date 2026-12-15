@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-FileCopyrightText: 2026 kejo.at
 r"""Oracle check of the whole auto-resolve routine 0x40148 (issue #105 part 4b) against `Battle.strategic_combat`.
 
     local\tools\oracle-venv\Scripts\python.exe -I original\tools\oracle\check_strategic.py [--exe PATH] [-n 3000]

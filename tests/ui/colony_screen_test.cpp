@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
 // The read-only colony screen with synthetic pictures (colony_fixture.hpp): the building grid (golden vectors from an
 // independent Python reference of the original's algorithm), layer order, places, palette, the production icon rows
 // and the screen's input. Data-gated comparison with captures of the original: colony_screen_data_test.cpp.

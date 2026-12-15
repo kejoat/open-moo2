@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
 // Own script: gives the game routines listed in game-routines.json our own names and register-convention prototypes
 // (Watcom: parameters in EAX, EDX, EBX, ECX in that order, result in EAX). Own names and own parameter names only.
 // Args: <game-routines.json>. Routine addresses are code addresses and identical in 1.31 and 1.40b23.

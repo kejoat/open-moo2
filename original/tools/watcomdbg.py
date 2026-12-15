@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-FileCopyrightText: 2026 kejo.at
 """Read the Watcom debugging information appended to a DOS/4G executable (own code, Python 3 stdlib only).
 
 Usage (`py -3 -I original/tools/watcomdbg.py EXE [options]`):

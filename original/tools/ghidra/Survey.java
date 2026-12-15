@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
 // Own helper: first identification of the loaded LE (blocks, entry point, function and string counts).
 // Output goes to the console only; do not commit it (it describes game code layout in bulk).
 import ghidra.app.script.GhidraScript;

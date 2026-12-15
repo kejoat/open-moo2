@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
 #pragma once
 // Pictures drawn the way the original draws them (docs/re/formats/lbx-images.md, section "Drawing and clipping",
 // verified pixel for pixel on the galaxy map 2026-12-13). A sprite is one stored frame of a picture entry. RLE frames

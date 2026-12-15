@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-FileCopyrightText: 2026 kejo.at
 """The steps of the original's end-of-turn routine (issue #134, docs/re/turn-sequence.md).
 
 One row per call instruction of the routine (`turn_end_sequence`, 0x136B3): (call site, target routine, our label,

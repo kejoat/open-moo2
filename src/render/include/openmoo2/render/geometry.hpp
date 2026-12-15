@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
 #pragma once
 // Small integer geometry types shared by render and platform (pixels, never floats: the picture is exact).
 #include <cstdint>

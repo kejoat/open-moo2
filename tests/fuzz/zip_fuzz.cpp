@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
 // libFuzzer target: arbitrary bytes as a zip archive (end record, central directory, entries stored or deflated) and
 // as a raw deflate stream must never crash or hit undefined behaviour; errors are values.
 // Build: cmake -DOPENMOO2_BUILD_FUZZERS=ON with clang (preset linux-clang-sanitize); run: fuzz_zip <corpus dir>

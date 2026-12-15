@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
 // Combat: fighters (bombs, beams), special weapons and the energy store (docs/re/combat.md section 7b). Follows
 // original/tools/combat.py; the effects switched off (the drawing parts are not rules).
 #include <algorithm>

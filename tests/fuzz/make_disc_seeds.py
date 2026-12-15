@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-FileCopyrightText: 2026 kejo.at
 """Writes the synthetic seed files of the disc fuzz target into tests/fuzz/disc-seeds (no game data): a tiny ISO 9660
 volume in the three layouts (2048, MODE1/2352, MODE2/2352) and two cue sheets. Run: py -3 -I tests/fuzz/make_disc_seeds.py"""
 from pathlib import Path

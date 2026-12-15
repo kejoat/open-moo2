@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
 // Data-gated parity test: the C++ fleet movement code on the player's real saves against the model
 // (original/tools/movement.py). Runs only when OPENMOO2_MOVEMENT_CASES names a case file written by
 // original/tools/movement_save_cases.py and MOO2_SAVE_DIR the folder with the saves. Neither is in the repository; the

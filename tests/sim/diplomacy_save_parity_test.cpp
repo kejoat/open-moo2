@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
 // Data-gated parity test: the C++ diplomacy and espionage code on the player's real saves against the models
 // original/tools/diplomacy*.py and espionage.py. Runs only when OPENMOO2_DIPLOMACY_CASES names a case file written by
 // original/tools/diplomacy_save_cases.py and MOO2_SAVE_DIR the folder with the saves. Neither is in the repository; the

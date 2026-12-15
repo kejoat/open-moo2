@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
 // Data-gated test: runs only when MOO2_LBX_DIR points to a folder with the player's own LBX files (no game data is part
 // of the repository). Parses every text/record entry and every WAV entry of the folder. When MOO2_TEXT_DIGESTS names
 // the output of `py -3 -I original/tools/lbxtext.py digest <dir>` (the Python reference), every entry is compared with

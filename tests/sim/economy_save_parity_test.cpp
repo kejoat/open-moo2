@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
 // Data-gated parity test: the C++ economy on the player's real saves against the model original/tools/economy.py
 // (which equals the original, docs/re/economy.md). Runs only when OPENMOO2_ECONOMY_CASES names a case file written by
 // original/tools/economy_save_cases.py and MOO2_SAVE_DIR the folder with the saves. Neither is in the repository;

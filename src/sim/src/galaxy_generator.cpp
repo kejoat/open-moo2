@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
 // Port of the galaxy generator model (original/tools/galaxygen.py, verified against the original in #70). The tables
 // are kept as byte records with the save layout because the original reads some fields outside their records; those
 // quirks are part of the parity and are kept (and named where they matter).

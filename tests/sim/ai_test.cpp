@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
 // The AI colony planner (docs/re/ai-colonies.md, issue #140) against the models original/tools/ai_*.py: generated
 // cases per stage, each with a negative control (a changed rule value must make the cases fail).
 #include <catch2/catch_test_macros.hpp>

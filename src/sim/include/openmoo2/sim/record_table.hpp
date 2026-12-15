@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
 #pragma once
 // A table of fixed-size records kept as bytes, with typed little-endian accessors. The economy works on the same byte
 // layout as the original's save (docs/re/economy.md), so a pass can be compared byte for byte with the model and the

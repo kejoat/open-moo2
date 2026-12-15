@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
 #pragma once
 // Numeric rule values of the building catalogue that the colony screen needs (docs/re/colony-screen.md "The building
 // grid"): our own table, values equal to the official 1.31 build (CLAUDE.md: rule values come from published tables,

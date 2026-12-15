@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-FileCopyrightText: 2026 kejo.at
 """Decoder for the picture, palette and font entries inside Master of Orion II .LBX archives (own code, stdlib only).
 
 Spec: docs/re/formats/lbx-images.md, lbx-palettes.md, lbx-fonts.md. Library:

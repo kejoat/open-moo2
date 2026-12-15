@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-FileCopyrightText: 2026 kejo.at
 """CI check of the layer order (ADR 0005): lower layers never link or include higher ones, only platform uses SDL3.
 
 Checks, for every module under src/:

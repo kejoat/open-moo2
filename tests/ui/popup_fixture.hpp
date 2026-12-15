@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
 #pragma once
 // A synthetic data folder with the pictures and strings the star system popup draws (no game data). Colours and places
 // encode what was drawn:

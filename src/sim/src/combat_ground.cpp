@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
 // Combat: boarding and raids (docs/re/combat.md section 7c). Follows original/tools/combat.py.
 #include "openmoo2/sim/combat.hpp"
 #include "openmoo2/sim/ground.hpp"

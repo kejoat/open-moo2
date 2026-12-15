@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
 #pragma once
 // The classic AI's colony planning (docs/re/ai-colonies.md, issue #140): the data pass that fills the tables the
 // planners read, the empire needs, the colony building choice (can-build test, weights, weighted draw) and the

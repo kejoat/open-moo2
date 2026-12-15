@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-FileCopyrightText: 2026 kejo.at
 """The combat rule file (data/rules/classic-1.31/combat.rules) against the constants of the model (issue #120)."""
 import sys
 import unittest

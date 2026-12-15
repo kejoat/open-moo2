@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-FileCopyrightText: 2026 kejo.at
 r"""Model of the classic AI's defensive stage points (#147): which stars an AI empire picks as its staging posts.
 
 `defensive_stage_points` (0xDBE84) runs per living empire after the data pass has filled the two stage weight tables

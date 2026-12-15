@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
 #pragma once
 // Scaling rules of ADR 0004: how big the logical canvas (the 8-bit framebuffer) is for a given window, by which
 // factor it is enlarged and where it sits in the window; plus the mapping of window pixels back to canvas pixels for

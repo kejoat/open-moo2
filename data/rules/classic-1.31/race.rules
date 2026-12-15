@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-FileCopyrightText: 2026 kejo.at
 # Race pick tables, Classic = official 1.31 (docs/re/new-game.md "Race picks"; format: docs/tools/rule-tables.md).
 # Numbers only. Own names. The 31 pick bytes of a race (docs/re/new-game.md): pick 0 = government (0, 2, 4, 6), picks 1..9 = nine
 # stat groups (0 normal, 1 bad, 2 good, 3 very good), picks 10..30 = 21 abilities (1 = has it; the rich / poor home world pick

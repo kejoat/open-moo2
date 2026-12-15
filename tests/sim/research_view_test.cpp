@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
 // The research box list (docs/re/research-screen.md) with the shipped Classic research rules and hand-made player
 // records; no game data.
 #include "openmoo2/sim/research_view.hpp"

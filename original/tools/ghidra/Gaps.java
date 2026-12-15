@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
 // Own helper: list the N largest runs of undefined bytes in the code object.
 import ghidra.app.script.GhidraScript;
 import ghidra.program.model.address.*;

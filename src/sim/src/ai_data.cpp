@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
 // The AI data pass (docs/re/ai-colonies.md section 6a, model original/tools/ai_data.py): the tables the AI planners
 // read each turn: ships en route, star ranges, the 7-byte record per colony, the counters per star and empire and the
 // info per empire.

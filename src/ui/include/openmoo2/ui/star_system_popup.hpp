@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
 #pragma once
 // The star system popup of the galaxy map (issue #88, docs/re/star-system-popup.md; verified against captures of the
 // original): a 347x273 box next to the clicked star showing the sun, one orbit ring per planet (cut open where the

@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
 #pragma once
 // Importer of the player's own game data (issue #30, ADR 0001): copies the data files the remake needs into
 // OpenMOO2's data folder, verifies every copy by SHA-256 and writes an import manifest.

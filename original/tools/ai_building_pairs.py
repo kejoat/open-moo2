@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-FileCopyrightText: 2026 kejo.at
 r"""Plausibility check of the AI colony building choice on turn pairs (#127).
 
     py -3 -I original/tools/ai_building_pairs.py BEFORE.GAM AFTER.GAM [...]   (pairs of consecutive saves, in order)

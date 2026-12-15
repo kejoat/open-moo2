@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-FileCopyrightText: 2026 kejo.at
 # Project-wide compiler settings (warnings as errors, sanitizers, debug-mode bounds checks) and the module function
 # that enforces the layer order of ADR 0005. Adapted from OpenA4 (cmake/OpenA4Options.cmake).
 

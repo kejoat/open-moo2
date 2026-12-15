@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-FileCopyrightText: 2026 kejo.at
 """Writes synthetic Smacker 2 seed files for the smk fuzz target into tests/fuzz/smk-seeds (no game data): tiny clips
 with "caterpillar" Huffman trees (leaf i = 1^i 0), all four block types, a palette record and 8-bit audio.
 Run: py -3 -I tests/fuzz/make_smk_seeds.py"""

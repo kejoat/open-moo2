@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-FileCopyrightText: 2026 kejo.at
 r"""Writes data/rules/classic-1.31/combat.rules from the 1.31 EXE (numbers only, own names; issue #120).
 
     local\tools\oracle-venv\Scripts\python.exe -I original\tools\combat_rules_gen.py [--exe PATH] [--out FILE]
@@ -19,6 +21,8 @@ sys.path.insert(0, str(HERE))
 sys.path.insert(0, str(HERE / "oracle"))
 
 HEADER = """\
+# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-FileCopyrightText: 2026 kejo.at
 # Combat rule values, Classic = official 1.31 (docs/re/combat.md; format: docs/tools/rule-tables.md).
 # Numbers only. Own names. Weapons are addressed by their id (row of the weapon table), ship specials by their bit,
 # technologies by their number. Which weapon or special does what stays in the code (structure); the numbers are here.

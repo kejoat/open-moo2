@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
 // Own helper: decompile every function that references one of the given data addresses (e.g. a table pointer) and
 // write each to <outDir>/<entry>.c. Args: <outDir> <hexAddr> [...]. Output is decompiler text of game code: keep it
 // under local/ (git-ignored), never commit it; describe findings in own words instead.

@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
 #pragma once
 // What the research screen shows (docs/re/research-screen.md): the view the change-research box draws from the research
 // state of one player (the player record of research.hpp, loaded from a save by save::to_research_state). Read-only.

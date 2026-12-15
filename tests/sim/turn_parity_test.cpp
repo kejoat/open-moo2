@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
 // Data-gated parity test of the turn loop (issue #141): runs one whole turn of the C++ loop on the player's real saves
 // and compares the draws of every step with the draws recorded in the original (docs/re/turn-sequence.md section 6,
 // original/tools/turn_seq_export.py). Runs only when OPENMOO2_TURN_PAIRS names a folder with `NAME.GAM` (the save the

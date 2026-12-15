@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-FileCopyrightText: 2026 kejo.at
 r"""Oracle checks of the ground fight model (original/tools/ground.py, boarding in combat.py, issue #105).
 
     local\tools\oracle-venv\Scripts\python.exe -I original\tools\oracle\check_ground.py [--exe PATH] [-n 3000]

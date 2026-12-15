@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-FileCopyrightText: 2026 kejo.at
 """AI talk of the diplomacy model, part 3 (issue #110): tech swap, choice of a peace partner, the offer assembly, the
 war-time talk, the AI's own wishes, the ask of the human and the audience answer.
 

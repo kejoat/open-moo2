@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-FileCopyrightText: 2026 kejo.at
 """Tests of the ship design model (issue #131): hand-computed cases of the rules in docs/re/ship-design.md.
 
 The model is checked against the original's routines by original/tools/oracle/check_ship_design.py (needs the owner's

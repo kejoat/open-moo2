@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
 // Data-gated parity test: the C++ leaders, events, council and end-of-game code on the player's real saves against the
 // models (original/tools/leaders.py, events.py, council.py, endgame.py). Runs only when OPENMOO2_LEADERS_CASES names a
 // case file written by original/tools/leaders_save_cases.py and MOO2_SAVE_DIR the folder with the saves. Neither is in

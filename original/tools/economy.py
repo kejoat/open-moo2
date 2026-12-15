@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-FileCopyrightText: 2026 kejo.at
 r"""Own model of the 1.31 colony and empire economy (issue #68): what the original computes for every colony and
 player in its per-turn colony pass, with the original's integer arithmetic and rounding order.
 

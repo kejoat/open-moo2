@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
 #pragma once
 // The original's warning box (a picture of the player's own data with a centred paragraph, drawn over a screen): the
 // picture is remapped to the screen palette with the original's colour search, the text uses colours of the remapped

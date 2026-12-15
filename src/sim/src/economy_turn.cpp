@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
 // Economy: the turn step (docs/re/economy.md "Applying the turn"): pop growth, integration of foreign pops, ground
 // forces and empty colonies, one colony after the other. Uses the game's random generator in the original's draw order.
 #include <algorithm>

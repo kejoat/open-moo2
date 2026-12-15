@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
 #pragma once
 // Picture entries of the LBX archives (sprites, backgrounds, animations). Spec: docs/re/formats/lbx-images.md
 // (verified pixel for pixel against the running game; Python reference original/tools/lbxgfx.py).

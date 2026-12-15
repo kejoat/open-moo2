@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
 #pragma once
 // PNG for the viewer's comparison mode: the codec lives in formats (formats/png.hpp, shared with the game since #61);
 // these names keep the viewer's code and tests unchanged.

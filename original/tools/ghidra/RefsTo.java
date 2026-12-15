@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
 // Own helper: list all references to each given hex address with the enclosing function and the N instructions before
 // the reference. Args: <N> <hexAddr>... Console output only (analysis aid, never commit listings).
 import ghidra.app.script.GhidraScript;

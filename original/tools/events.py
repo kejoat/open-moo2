@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-FileCopyrightText: 2026 kejo.at
 """Random events of Master of Orion II 1.31 as a Python model (issue #109).
 
 Own names throughout. The 36 event slots (9 bytes each, one per event kind) live in `Game.events`; the model mirrors

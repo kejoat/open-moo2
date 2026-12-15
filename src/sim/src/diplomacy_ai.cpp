@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
 // Diplomacy: the AI's own initiative (docs/re/diplomacy.md section 6): reactions to events, scare events, AI-AI
 // treaties, the war planner, peace ending and the choice of the message to the human. A port of
 // original/tools/diplomacy_ai.py; the order of the random draws is part of the contract.
