@@ -3,7 +3,8 @@ r"""Routine check of the AI colony building choice (#127): the original's routin
     local\tools\oracle-venv\Scripts\python.exe -I original\tools\oracle\check_ai_buildings.py SAVE.GAM ...
         [--only score,choose] [-n 100] [--seed 1] [--exe PATH] [--control]
 
-Checks: `score` (the building weight routine 0xD0040 for every building id 0..49 of random colonies, with random player
+Checks: `can` (the can-build test 0xE11BC for every queue item -130..60 of random colonies: result 0 / 1 / 2 must be
+equal; the helper routines run in the emulator), `score` (the building weight routine 0xD0040 for every building id 0..49 of random colonies, with random player
 flags, techs, tables of the AI data pass; the result must be equal) and `choose` (the weighted choice 0xD0B08 with
 the can-build test and the queue deletion replaced by stand-ins on both sides: whole colony table, call list and
 generator state must be equal). Exit 0 only if every case matches; `--control` plants a model error per check.
@@ -74,6 +75,80 @@ def mutate_buildings(save: bytes, rng: random.Random) -> bytes:
     return bytes(b)
 
 
+SPECIAL_ITEMS = (1, 3, 9, 11, 0x19, 0x2E, 0x30, -4, -5, -6, -50, -51, -100, -101)
+COVER: "collections.Counter" = __import__("collections").Counter()
+TECH_OFFSETS = (0x11D, 0x11E, 0x11F, 0x140, 0x14E, 0x15C, 0x184, 0x1D1, 0x1D4)
+
+
+def mutate_can_build(save: bytes, rng: random.Random) -> bytes:
+    """`mutate_buildings` plus what the can-build test reads: tech states, building flags, queue slots, planet kinds,
+    design slots, ships, pop races and marks."""
+    b = bytearray(mutate_buildings(save, rng))
+    g = E.Game.from_save(bytes(b))
+    live = list(E.live_colonies(g))
+    for p in range(g.num_players):
+        po = E.PLAYER_OFF + p * E.PLAYER_SIZE
+        for t in B.BUILDING_TECH[1:]:
+            b[po + E.P_TECH + t] = rng.choice((3, 3, 3, 0, 1))
+        for o in TECH_OFFSETS:
+            b[po + o] = rng.choice((3, 3, 0, 1))
+        put(b, po + 0x324, "h", rng.choice((0, 3, 3, 5)))
+        b[po + 0x5A0] = rng.choice((0, 1, 1))
+        for o in (0x8A9, 0x8AA):
+            b[po + o] = rng.random() < 0.5
+        put(b, po + 0x29, "h", g.planet_of(rng.choice(live)))
+        for k in range(8):
+            do = po + 0x326 + k * 0x63
+            b[do + 0x10] = rng.choice((0, 1, 2, 3, 4, 5, 6))
+            b[do + 0x11] = rng.choice((0, 0, 1, 2, 3, 4, 5))
+    for i in range(g.num_ships):
+        so = E.SHIP_OFF + i * E.SHIP_SIZE
+        b[so + 0x10] = rng.choice((0, 1, 2, 3, 4, 5, 6))
+        b[so + 0x11] = rng.choice((0, 0, 1, 2, 3, 4, 5))
+    for c in live:
+        co = E.COLONY_OFF + c * E.COLONY_SIZE
+        for o in (0x13E, 0x13F, 0x143, 0x14C, 0x14D, 0x14E, 0x15E, 0x15F) + tuple(0x136 + x for x in range(49)):
+            b[co + o] = rng.random() < 0.15
+        b[co + 0xE2] = rng.randrange(10)
+        b[co + 0xDD] = rng.choice((0, 0, 1, 5))
+        for k in range(7):
+            put(b, co + 0x115 + 2 * k, "H", rng.choice((0xFFFF, 3, 3, 5, 0x19, 0xFFFD)))
+        for k in range(b[co + 0x0A]):
+            v = struct.unpack_from("<I", b, co + 0x0C + 4 * k)[0]
+            v = (v & ~0x40F) | rng.choice((b[co], rng.randrange(10), 8, 3, 9)) | (0x400 if rng.random() < 0.15 else 0)
+            put(b, co + 0x0C + 4 * k, "I", v)
+    for s in range(E.STAR_SLOTS):
+        so = E.STAR_OFF + s * E.STAR_SIZE
+        for k in range(5):
+            if rng.random() < 0.3:
+                put(b, so + 0x4A + 2 * k, "h", rng.choice((-1, rng.randrange(g.planets.count))))
+    for pl in range(g.planets.count):
+        po = E.PLANET_OFF + pl * E.PLANET_SIZE
+        b[po + 4] = rng.choice((0, 1, 2, 3, 3, 4))
+        b[po + 0x10] = rng.getrandbits(8)
+    return bytes(b)
+
+
+def can_cases(o, st, base, rng, n_cases, control, info, counts) -> list[str]:
+    errs = []
+    for k in range(n_cases + 1):
+        save = mutate_can_build(base, rng)
+        g = prepare(o, st, save, run_step=False)
+        live = list(E.live_colonies(g))
+        if not live:
+            continue
+        for c in rng.sample(live, min(len(live), 5)):
+            for item in list(range(-130, -99)) + list(range(-56, 62)) + [0x7FFF]:
+                got = o.call(FN_CAN_BUILD, eax=st.addr("colony", c), edx=item & 0xFFFF, max_insn=2_000_000).eax & 0xFF
+                want = B.can_build(g, c, item)
+                if control and item == 3:
+                    want ^= 1
+                COVER[(item if item in SPECIAL_ITEMS else 0, got)] += 1
+                if got != want:
+                    errs.append(f"can case {k} colony {c} item {item}: orig {got} model {want}")
+    return errs
+
+
 def random_ai_data(g: "E.Game", rng: random.Random) -> B.AiData:
     ai = B.AiData()
     for c in range(g.num_colonies):
@@ -126,10 +201,14 @@ def score_cases(o, st, base, rng, n_cases, control, info, counts) -> list[str]:
     return errs
 
 
-def choose_cases(o, st, base, rng, n_cases, control, info, counts) -> list[str]:
+def choose_real_cases(o, st, base, rng, n_cases, control, info, counts) -> list[str]:
+    return choose_cases(o, st, base, rng, n_cases, control, info, counts, real=True)
+
+
+def choose_cases(o, st, base, rng, n_cases, control, info, counts, real=False) -> list[str]:
     errs = []
     for k in range(n_cases + 1):
-        g, ai = setup(o, st, mutate_buildings(base, rng), rng, info, counts)
+        g, ai = setup(o, st, (mutate_can_build if real else mutate_buildings)(base, rng), rng, info, counts)
         live = list(E.live_colonies(g))
         if not live:
             continue
@@ -144,7 +223,8 @@ def choose_cases(o, st, base, rng, n_cases, control, info, counts) -> list[str]:
         def del_o(oo, r):
             deleted_o.append((r["eax"] & 0xFFFF, r["edx"] & 0xFFFF))
 
-        o.replace(FN_CAN_BUILD, can_o)
+        if not real:
+            o.replace(FN_CAN_BUILD, can_o)
         o.replace(FN_DELETE_PROD, del_o)
         o.replace(0xCFF02, lambda oo, r: 0)               # conquered test: not reached from the draw's own code
         for c in rng.sample(live, min(len(live), 4)):
@@ -154,7 +234,8 @@ def choose_cases(o, st, base, rng, n_cases, control, info, counts) -> list[str]:
             deleted_o.clear()
             addr = st.addr("colony", c)
             o.call(FN_CHOOSE, eax=addr, max_insn=3_000_000)
-            B.choose_colony_building(g, ai, c, lambda cc, b: bool(tbl.get((cc, b), 0)),
+            B.choose_colony_building(g, ai, c, (lambda cc, b: B.can_build(g, cc, b)) if real
+                                     else (lambda cc, b: bool(tbl.get((cc, b), 0))),
                                      lambda cc, b: deleted_m.append((cc, b)))
             if control:
                 g.colonies.w16(c, 0x115, g.colonies.u16(c, 0x115) ^ 1)
@@ -176,8 +257,11 @@ def run_checks(a) -> int:
     o = Oracle.from_exe(str(a.exe))
     from oracle.check_ai_colonies import patch_segment_ops
     patch_segment_ops(o)
+    for addr in (FN_CAN_BUILD, FN_DELETE_PROD, 0xCFF02):      # hook before the first run: translated blocks ignore later hooks
+        o.replace(addr, lambda oo, r: None)
+        o.unreplace(addr)
     rng = random.Random(a.seed)
-    only = set(a.only.split(",")) if a.only else {"score", "choose"}
+    only = set(a.only.split(",")) if a.only else {"can", "score", "choose", "choose-real"}
     saves = [p.read_bytes() for p in a.saves]
     st = SaveState(o, saves[0])
     o._heap = st.nebula + 0x10000
@@ -186,13 +270,16 @@ def run_checks(a) -> int:
     o.w32(G_COLONY_INFO, info)
     o.w32(G_STAR_COUNTS, counts)
     bad = 0
-    for name, fn in (("score", score_cases), ("choose", choose_cases)):
+    for name, fn in (("can", can_cases), ("score", score_cases), ("choose", choose_cases),
+                     ("choose-real", choose_real_cases)):
         if name not in only:
             continue
         errs = []
         for sv in saves:
             errs += fn(o, st, sv, rng, a.n, a.control, info, counts)
         print(f"{name}: {(a.n + 1) * len(saves)} cases, {len(errs)} mismatching")
+        if name == "can":
+            print("  results 0/1/2 per special item:", {i: tuple(COVER[(i, r)] for r in (0, 1, 2)) for i in SPECIAL_ITEMS})
         for e in errs[:8]:
             print("   ", e[:300])
         bad += bool(errs)

@@ -271,7 +271,7 @@ def choose_colony_building(g: "E.Game", ai: AiData, c: int, can_build, delete_pr
     score = score or (lambda cc, b: building_score(g, ai, cc, b, can_conquered))
     w = [0] * 51
     for b in range(1, 49):
-        if can_build(c, b):
+        if can_build(c, b) == 1:
             w[b] = 1
     best = 0
     for b in range(48, -1, -1):
@@ -296,3 +296,181 @@ def choose_colony_building(g: "E.Game", ai: AiData, c: int, can_build, delete_pr
         g.colonies.w16(c, 0x115, 0xFFFD)
     elif pick == 0x32:
         g.colonies.w16(c, 0x115, 0xFFFE)
+
+
+# --- the can-build test (0xE11BC): 0 = no, 1 = yes, 2 = possible later / already underway ----------------------------
+# tech id that enables each building id 0..48 (own numeric table; entry 0 unused)
+BUILDING_TECH = (0, 5, 14, 15, 18, 19, 21, 22, 27, 32, 39, 40, 49, 50, 52, 61, 68, 74, 75, 76, 86, 87, 103, 129, 130, 131,
+                 132, 133, 134, 135, 136, 141, 142, 152, 154, 155, 156, 162, 163, 164, 168, 169, 174, 178, 183, 197, 198,
+                 67, 16)
+ORBITS = 5
+
+
+def star_orbits(g: "E.Game", star: int):
+    """The planet ids of the star's orbits that exist (the original walks them from the last)."""
+    for k in range(ORBITS - 1, -1, -1):
+        pid = g.stars.i16(star, 0x4A + 2 * k)
+        if pid != -1:
+            yield pid
+
+
+def queue_count(g: "E.Game", c: int, item: int) -> int:
+    """How many of the colony's seven queue slots hold `item` (s16 compare)."""
+    return sum(1 for k in range(7) if g.colonies.i16(c, 0x115 + 2 * k) == s16(item))
+
+
+def room_for_another_pop(g: "E.Game", c: int, race: int) -> bool:
+    """True when one more pop of `race` still fits the colony: no population limit value v at or above the new pop's
+    limit is already used up by the pops whose own limit is at most v."""
+    col = g.colonies
+    flags = [0] * 0x2A
+    count = [0] * 10
+    lim = [-1] * 10
+    lim[race] = E.colony_race_max_pop(g, c, race)
+    if lim[race] < 0x2A:                       # (a larger limit would write past the original's flag array)
+        flags[lim[race]] = 1
+    for i in range(col.u8(c, 0x0A) - 1, -1, -1):
+        r = col.u32(c, 0x0C + 4 * i) & 0xF
+        count[r] += 1
+        if lim[r] == -1:
+            lim[r] = E.colony_race_max_pop(g, c, r)
+            if lim[r] < 0x2A:
+                flags[lim[r]] = 1
+    full = False
+    for v in range(lim[race], 0x2A):
+        if flags[v]:
+            tot = sum(count[k] for k in range(10) if count[k] > 0 and lim[k] <= v)
+            if v <= tot:
+                full = True
+    return not full
+
+
+def can_build(g: "E.Game", c: int, item: int) -> int:
+    """`Colony can build` test for a queue item: building ids 1..48, ship design slots (-99..-50), queued ships
+    (<= -100) and the special codes (-38, -37, -15, -7..-1). Result 1 = yes, 2 = yes but only through a replacement, 0 = no."""
+    col, pln, pl = g.colonies, g.planets, g.players
+    owner = col.i8(c, 0)
+    item = s16(item)
+    planet = col.i16(c, 2)
+    star = pln.u8(planet, 2)
+    gov = tdiv(pl.i8(owner, P_GOVERNMENT), 2)
+    if 0 < item < 0x31:
+        if pl.u8(owner, E.P_TECH + BUILDING_TECH[item]) != 3 or col.u8(c, 0x136 + item):
+            return 0
+        if item == 0x12:
+            return 0
+        if item in (0x14, 0x1F):
+            return 0 if gov == 3 else 1
+        if item == 9:
+            if gov == 3:
+                return 0
+            cap_colony = pln.i16(pl.i16(owner, 0x29), 0)
+            return 0 if col.u8(cap_colony, 0x13F) else 1
+        if item == 0x2E:
+            return 1 if col.u8(c, 0xDD) > 0 else 2
+        if item == 0x0B:
+            seen = False
+            for pid in star_orbits(g, star):
+                if pln.u8(pid, 4) == 3:
+                    seen = True
+                    if pln.i16(pid, 0) == -1:
+                        return 1
+            return 2 if seen else 0
+        if item == 0x30:
+            return int(any(pln.u8(pid, 4) in (1, 2) for pid in star_orbits(g, star)))
+        if item == 0x11:
+            return 1 if col.u8(c, 0xE2) == 8 else 0
+        if item == 0x25:
+            t = col.u8(c, 0xE2)
+            return 0 if pln.u8(planet, 0x10) & 2 or not 3 <= t <= 9 else 1
+        if item == 0x2C:
+            return 1 if 2 <= col.u8(c, 0xE2) <= 7 else 0
+        if item == 0x28:
+            return 0 if col.u8(c, 0x13E) or col.u8(c, 0x15F) else 1
+        if item == 8:
+            return 0 if col.u8(c, 0x15F) else 1
+        if item == 0x1C:
+            return 0 if col.u8(c, 0x14E) or col.u8(c, 0x14D) else 1
+        if item == 0x18:
+            return 0 if col.u8(c, 0x14D) else 1
+        if item in (5, 0x20):
+            return 0 if col.u8(c, 0x143) else 1
+        if item == 3:
+            res = 1
+            for pid in star_orbits(g, star):
+                c2 = pln.i16(pid, 0)
+                if c2 == -1 or col.u8(c2, 0) != col.u8(c, 0):
+                    continue
+                if col.u8(c2, 0x136 + item) or queue_count(g, c2, item) >= 1:
+                    res = 2
+            return res
+        if item == 0x19:
+            grav = pln.u8(planet, 6)
+            res = 2
+            for i in range(col.u8(c, 0x0A) - 1, -1, -1):
+                race = col.u32(c, 0x0C + 4 * i) & 0xF
+                if race >= 8:
+                    continue
+                if grav == 0 and pl.u8(race, 0x8A9) == 0:
+                    res = 1
+                elif grav == 1 and pl.u8(race, 0x8A9) != 0:
+                    res = 1
+                elif grav == 2 and pl.u8(race, 0x8AA) == 0:
+                    res = 1
+            return res
+        if item == 1:
+            res = 2
+            first = -1
+            for i in range(col.u8(c, 0x0A) - 1, -1, -1):
+                w = col.u32(c, 0x0C + 4 * i)
+                if (w >> 8) & 4:
+                    return 1
+                race = w & 0xF
+                if race >= 8:
+                    continue
+                if first == -1:
+                    first = race
+                elif first != race and gov != 3:
+                    return 1
+            return res
+        return 1
+    # ship items and special queue codes
+    if item <= -50:
+        if pl.i16(owner, 0x324) == 0 or pl.u8(owner, 0x5A0) == 0:
+            return 0
+        if item > -100:
+            o = pl.off(owner, 0x326 + 0x63 * -(item + 50))        # design slot (the table spills into the next record)
+            rec = bytes(pl.data[o:o + 0x63])
+        else:
+            rec = g.ships.record(-(item + 100))
+        kind, hull = rec[0x11], rec[0x10]
+        if kind == 0:
+            if hull < 2:
+                return 1
+            res = int(col.u8(c, 0x15E) != 0 or col.u8(c, 0x13E) != 0 or col.u8(c, 0x15F) != 0)
+            if res == 0:
+                return 0
+            if hull == 4:
+                return int(pl.u8(owner, 0x1D1) == 3)
+            if hull == 5:
+                return int(pl.u8(owner, 0x14E) == 3)
+            return 1
+        if kind == 1:
+            return int(pl.u8(owner, 0x140) == 3)
+        if kind == 2:
+            return 1 if col.u8(c, 0x14C) > 0 and pl.u8(owner, 0x1D4) == 3 else 0
+        if kind == 4:
+            return int(pl.u8(owner, 0x184) == 3)
+        return 0
+    if item in (-0x26, -0x25):
+        return 1
+    if item == -0xF:
+        return int(pl.u8(owner, 0x15C) == 3)
+    if item == -7 or -3 <= item <= -1:
+        return 1
+    if item in (-4, -5, -6):
+        tech = {-4: 0x11D, -5: 0x11F, -6: 0x11E}[item]
+        if pl.u8(owner, tech) != 3:
+            return 0
+        return 1 if room_for_another_pop(g, c, 8) else 2
+    return 0
