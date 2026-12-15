@@ -31,8 +31,9 @@ GAME_MODE, RESTRICT, MOVED, RNG_STATE = 0x191F3A, 0x192BF6, 0x1A3124, 0x1B1E34
 ADDR = dict(step=0xEBB0C, arrive=0xFFDDA, mpass=0xFFEEA, plan=0xFF799, setdest=0xFFD08, etas=0x10041C,
             empires=0x10038C, srange=0xFF496, near=0xFF4E9, supplied=0xFF593, rangeok=0xFF5F8, nearest=0xE6BCD,
             parsecs=0xEBE79, nebula=0xEBA3A, zone=0xEBAC3, isqrt=0x134C92, star_at=0x7A3E3, range_upd=0x10034D,
-            speed=0x57597, bhpath=0xEB7FD)
-STUBS = dict(icons=0x8A4C4, special=0x233B8, refresh=0xA1C0D)
+            speed=0x57597, bhpath=0xEB7FD, retreat=0xE6E52, recall=0xED8BF)
+STUBS = dict(icons=0x8A4C4, special=0x233B8, refresh=0xA1C0D, post=0xE2D72, monster=0x6485F, left=0xF9711,
+             message=0xEF629)
 NSHIPS, NSTARS, NCOL, NPLANET = 14, 12, 8, 6      # star table holds NSTARS real stars + the extra point record
 NLEAD = 67
 
@@ -72,12 +73,21 @@ class Check:
         o.replace(STUBS["icons"], lambda o, r: None)
         o.replace(STUBS["special"], self._special)
         o.replace(STUBS["refresh"], self._refresh)
+        o.replace(STUBS["post"], lambda o, r: self.eff.append(("leader_post_cleared",)))
+        o.replace(STUBS["monster"], lambda o, r: self.eff.append(("monster_left", r["eax"] & 0xFF)))
+        o.replace(STUBS["left"], lambda o, r: self.eff.append(("owner_left", M.s8(r["eax"]))))
+        o.replace(STUBS["message"], self._message, ret_pop=0x18)
         if control:
             M.FUEL_RANGE = (0, 4, 6, 8, 12, 255)
             M.DRIVE_PARSECS = (0, 2, 3, 4, 5, 6, 8)
             M.ZONE_RADIUS_SQ = 0x1FA4
             M.NEBULA_SOLID = 4
             M.BLACK_HOLE_RADIUS = 40
+            M.S_RETREAT_REASON_LOST = 3
+
+    def _message(self, o, regs):
+        sp = regs["esp"]
+        self.eff.append(("message", o.r32(sp + 0x18) & 0xFF, o.r8(sp + 6), o.r8(sp + 7), o.r16(sp + 8), o.r8(sp + 10)))
 
     def _special(self, o, regs):
         self.eff.append(("special_star", M.s8(regs["eax"])))
@@ -174,7 +184,7 @@ class Check:
     def world(self, s: dict) -> M.World:
         return M.World(bytearray(s["pl"]), bytearray(s["sh"]), bytearray(s["st"]), bytearray(s["ld"]),
                        bytearray(s["col"]), bytearray(s["pls"]), s["nsh"], s["ns"], s["npl"], s["nc"],
-                       list(s["nebs"]), s["mode"], s["restrict"], bytearray(s["moved"]), [])
+                       list(s["nebs"]), s["mode"], s["restrict"], bytearray(s["moved"]), [], Moo2Rng(s["state"]))
 
     def poke(self, s: dict) -> None:
         o = self.o
@@ -211,7 +221,7 @@ class Check:
                    pl=o.read(self.players, 8 * M.REC_PLAYER), ld=o.read(self.leaders, NLEAD * M.REC_LEADER),
                    moved=o.read(MOVED, 8))
         ok = (mem["sh"] == bytes(w.ships) and mem["st"] == bytes(w.stars) and mem["pl"] == bytes(w.players)
-              and mem["ld"] == bytes(w.leaders) and mem["moved"] == bytes(w.moved) and o.r32(RNG_STATE) == s["state"]
+              and mem["ld"] == bytes(w.leaders) and mem["moved"] == bytes(w.moved) and o.r32(RNG_STATE) == w.rng.state
               and self.eff == w.effects and got == want)
         if not ok:
             def first(a, b):
@@ -377,6 +387,103 @@ class Check:
         go("setdest", f_set, lambda w: M.set_destination(w, lst, pdest, bytes(trip)), case=(lst, pdest))
         skip = rng.randrange(8)
         go("etas", lambda: o.call(ADDR["etas"], eax=skip), lambda w: M.recompute_etas(w, skip), case=skip)
+        self.run_retreat(rng, s, only)
+
+    # retreat: ships in mode 9, ships on the extra map point, supply recall -----------------------------------------------
+    def retreat_state(self, rng: random.Random, s: dict) -> dict:
+        s2 = dict(s)
+        ns = s["ns"]
+        ld, sh = bytearray(s["ld"]), bytearray(s["sh"])
+        for lid in range(NLEAD):
+            r = lid * M.REC_LEADER
+            kind = rng.choice([0, 0, 0, 1])
+            ld[r + M.LD_KIND] = kind
+            loc = rng.randrange(-1, NSHIPS) if kind == 0 else rng.randrange(-1, ns + 1)
+            ld[r + M.LD_LOC:r + M.LD_LOC + 2] = (loc & 0xFFFF).to_bytes(2, "little")
+            ld[r + M.LD_TIMER] = rng.choice([0, 0, 1, 5, 0xFF, 0x80])
+            ld[r + M.LD_STATE] = rng.choice([0, 1, 5, 5, 0xFE])
+        stars = [rng.randrange(ns) for _ in range(3)]
+        for i in range(NSHIPS):
+            r = i * M.REC_SHIP
+            cat = rng.random()
+            if cat < 0.35:
+                sh[r + M.S_MODE] = 9
+                sh[r + M.S_OWNER] = rng.randrange(8)
+                sh[r + M.S_TRIP:r + M.S_TRIP + 2] = rng.choice(stars).to_bytes(2, "little")
+            elif cat < 0.5:
+                sh[r + M.S_OWNER] = rng.randrange(8)
+                sh[r + M.S_MODE] = rng.choice([0, 0, 1, 5])
+                sh[r + M.S_TRIP:r + M.S_TRIP + 2] = ns.to_bytes(2, "little")
+            elif cat < 0.6:
+                sh[r + M.S_OWNER] = rng.choice([8, 10, 11, 12, 14, 13, 9])
+                sh[r + M.S_MODE] = rng.choice([0, 0, 0, 1])
+                sh[r + 0x14] = rng.choice([0, 1, 5])
+            elif cat < 0.75:
+                sh[r + M.S_MODE] = 0
+                sh[r + M.S_OWNER] = rng.randrange(8)
+                sh[r + M.S_TRIP:r + M.S_TRIP + 2] = rng.choice(stars + [rng.randrange(ns)]).to_bytes(2, "little")
+            trip = int.from_bytes(sh[r + M.S_TRIP:r + M.S_TRIP + 2], "little")
+            if trip == ns and not (cat < 0.5 and cat >= 0.35):
+                sh[r + M.S_TRIP:r + M.S_TRIP + 2] = (ns + 1).to_bytes(2, "little")
+            if sh[r + M.S_MODE] == 5:
+                sh[r + M.S_TRIP:r + M.S_TRIP + 2] = b"\xff\xff"
+            if rng.random() < 0.4:
+                sh[r + M.S_OFFICER:r + M.S_OFFICER + 2] = rng.randrange(NLEAD).to_bytes(2, "little")
+                ld[sh[r + M.S_OFFICER] * M.REC_LEADER + M.LD_KIND] = 0
+            else:
+                sh[r + M.S_OFFICER:r + M.S_OFFICER + 2] = b"\xff\xff"
+            if rng.random() < 0.3:                 # the extended-tank special
+                sh[r + M.S_SPECIALS + 1] |= 0x08
+        s2["ld"], s2["sh"] = ld, sh
+        return s2
+
+    def run_retreat(self, rng: random.Random, s: dict, only) -> None:
+        o = self.o
+        for name, addr, fn in (("retreat", ADDR["retreat"], lambda w: M.retreat_pass(w, w.rng)),
+                               ("recall", ADDR["recall"], lambda w: M.recall_pass(w))):
+            if only is not None and name not in only:
+                continue
+            s2 = self.retreat_state(rng, s)
+            if name == "recall":                   # the original reads stack garbage for a ship in orbit at the extra point
+                for i in range(NSHIPS):
+                    r = i * M.REC_SHIP
+                    if s2["sh"][r + M.S_MODE] == 0 and int.from_bytes(s2["sh"][r + M.S_TRIP:r + M.S_TRIP + 2], "little") >= s["ns"]:
+                        s2["sh"][r + M.S_MODE] = 1
+            self._s = s2
+            w = self.world(s2)
+            self.poke(s2)
+            try:
+                o.call(addr)
+            except OracleError as e:
+                self.bad.append((name, "oracle error", str(e)))
+                continue
+            fn(w)
+            self.compare(name, None, w)
+            n9 = sum(1 for i in range(s2["nsh"]) if s2["sh"][i * M.REC_SHIP + M.S_MODE] == 9)
+            for i in range(s2["nsh"]):
+                r = i * M.REC_SHIP
+                before_m, before_t = s2["sh"][r + M.S_MODE], int.from_bytes(s2["sh"][r + M.S_TRIP:r + M.S_TRIP + 2], "little")
+                after_m = w.ships[r + M.S_MODE]
+                key = None
+                if before_m == 9 and after_m == 1:
+                    key = "ship sent to a colony star"
+                elif before_m == 9 and after_m == 5:
+                    key = "ship lost on retreat"
+                elif before_t == s2["ns"] and after_m == 0 and w.l16(i, M.S_TRIP) < s2["ns"]:
+                    key = "ship moved off the extra point"
+                elif before_t == s2["ns"] and after_m == 5:
+                    key = "ship on the extra point lost"
+                if key:
+                    self.cover[f"{name}:{key}"] = self.cover.get(f"{name}:{key}", 0) + 1
+            self.cover[f"{name}:mode 9 ships"] = self.cover.get(f"{name}:mode 9 ships", 0) + n9
+            for e in w.effects:
+                self.cover[f"{name}:effect {e[0]}"] = self.cover.get(f"{name}:effect {e[0]}", 0) + 1
+            if any(e[0] == "message" and e[5] > 0 for e in w.effects):
+                self.cover[f"{name}:leaders lost"] = self.cover.get(f"{name}:leaders lost", 0) + 1
+            if any(e[0] == "message" and e[3] == 2 for e in w.effects):
+                self.cover[f"{name}:no target or not allowed"] = self.cover.get(f"{name}:no target or not allowed", 0) + 1
+            if any(e[0] == "message" and e[3] == 1 for e in w.effects):
+                self.cover[f"{name}:refused by flux"] = self.cover.get(f"{name}:refused by flux", 0) + 1
 
 
 def main() -> int:

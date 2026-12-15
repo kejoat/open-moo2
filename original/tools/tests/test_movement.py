@@ -178,5 +178,44 @@ class PlanTest(unittest.TestCase):
         self.assertEqual(M.empire_speed(w, 0), 9)
 
 
+class RetreatTest(unittest.TestCase):
+    def setUp(self):
+        # stars 0 (0,0), 1 (60,0), 2 (600,0); one colony of empire 0 on star 0
+        self.w = world([(0, 0), (60, 0), (600, 0)], [(60, 0, 0, M.MODE_RETREAT, 1, 0, 0)])
+        self.w.n_colonies = 1
+        self.w.stars[M.T_COLONIZED] = 1                               # supply: star 0 is a colony star of empire 0
+        self.w.players[M.P_SPEED] = 3
+        self.w.players[M.P_RANGE:M.P_RANGE + 2] = (4).to_bytes(2, "little")
+        self.w.set16(0, M.S_OFFICER, 0xFFFF)
+        self.rng = M.Moo2Rng(1)
+
+    def test_retreating_ship_goes_to_nearest_colony_star(self):
+        M.retreat_pass(self.w, self.rng)
+        self.assertEqual((self.w.lb(0, M.S_MODE), self.w.l16(0, M.S_TRIP)), (1, 500))
+
+    def test_no_colony_loses_the_ship_and_tells_the_owner(self):
+        self.w.n_colonies = 0
+        M.retreat_pass(self.w, self.rng)
+        self.assertEqual((self.w.lb(0, M.S_MODE), self.w.l16(0, M.S_TRIP)), (M.MODE_FREE, 0xFFFF))
+        self.assertEqual(self.w.effects, [("message", 0, 1, 2, 1, 0)])
+
+    def test_ship_on_the_extra_point_goes_to_a_jump_star(self):
+        w = world([(0, 0), (60, 0)], [(5, 5, 1, 0, 2, 0, 0)])
+        w.stars[0 * M.REC_STAR + M.T_JUMP_MASK] = 0
+        w.stars[1 * M.REC_STAR + M.T_JUMP_MASK] = 2                     # empire 1's bit
+        M.retreat_pass(w, self.rng)
+        self.assertEqual((w.l16(0, M.S_TRIP), w.l16(0, M.S_X), w.lb(0, M.S_MODE)), (1, 60, 0))
+        self.assertNotEqual(self.rng.state, 1)                          # one candidate still draws once
+
+    def test_recall_orders_ships_beyond_one_and_a_half_ranges_back(self):
+        w = world([(0, 0), (600, 0)], [(600, 0, 0, 0, 1, 0, 0)])
+        w.n_colonies = 1
+        w.stars[M.T_COLONIZED] = 1
+        w.players[M.P_SPEED] = 3
+        w.players[M.P_RANGE:M.P_RANGE + 2] = (4).to_bytes(2, "little")  # star 1 is 20 parsecs from the colony
+        M.recall_pass(w)
+        self.assertEqual((w.lb(0, M.S_MODE), w.l16(0, M.S_TRIP)), (1, 500))
+
+
 if __name__ == "__main__":
     unittest.main()
