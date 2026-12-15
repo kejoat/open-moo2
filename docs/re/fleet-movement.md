@@ -6,7 +6,7 @@ the per-turn step, the arrival, and the per-turn recomputation of other empires'
 original in the routine oracle (`original/tools/oracle/check_movement.py`: whole ship / star / player tables and the
 random state, 3 seeds x 1500 random worlds, 0 mismatches; a negative control with changed rule values fails; the random
 state is never touched by any of these routines). Routine addresses and own names: [`labels.csv`](labels.csv) (rows
-with `#132`). Tests: `original/tools/tests/test_movement.py`. Live check: section "Live pairs". *Verified (oracle)* unless
+with `#132`, `#136`, `#137`). Tests: `original/tools/tests/test_movement.py`. Live check: section "Live pairs". *Verified (oracle)* unless
 marked otherwise.
 
 Units: map coordinates are integers, **30 units = 1 parsec**. A "star number" below 72 is a star; the star table has one
@@ -16,7 +16,7 @@ Units: map coordinates are integers, **30 units = 1 parsec**. A "star number" be
 
 | Field | Meaning in the movement code |
 |---|---|
-| `mode` +0x64 | 0 in orbit, 1 in transit, 2 move ordered (becomes 1 at the next pass), others (5 free, 6 queued) are not moved |
+| `mode` +0x64 | 0 in orbit, 1 in transit, 2 move ordered (becomes 1 at the next pass), 9 retreat (ordered back, see Retreat pass); others (5 free, 6 queued) are not moved |
 | `star_or_trip` +0x65 | star number in orbit; **500 + star** in transit; **1000 + star** for a fresh order (the pass subtracts 500 first) |
 | `x`, `y` +0x67 / +0x69 | position in map units |
 | `trip_flag` +0x6B | **"ignores nebulae"**: set by the order when the fleet has an officer with a navigation bonus (see below) |
@@ -112,6 +112,63 @@ oracle stand-in are gone). *Verified 2026-12-15*: the routine oracle runs 0xeb7f
 map, start = end now and then; about 20 % of the cases are blocked) and through the planner, 0 mismatches over 1500 cases on two
 seeds; the negative control (radius 40 in the model) fails.
 
+## Turn order of the end-of-turn sequence (static, 0x136b3)
+
+The movement pass 0xffeea runs early; later come, in this order: the battle search 0xe9d62 (it ends with the retreat pass), the
+leader / event steps, the **supply recall 0xed8bf**, and last the contact recalculation 0xeb192. So ships ordered back by a
+battle leave in the same end-of-turn sequence, one turn of the new trip is taken in the **next** pass.
+
+## Retreat pass (0xe6e52; #137, *oracle-verified 2026-12-15*)
+
+`movement.retreat_pass`. From the last ship slot to the first:
+
+1. **A ship standing on the extra map point** (star number = star count, e.g. a ship that jumped to the free point and was left
+   there): it goes to a random star that has the empire's bit in the jump mask (+0x40), chosen by reservoir sampling (stars
+   scanned last to first; the k-th candidate replaces the pick when rnd(k) = 1; one pick per empire per pass); position and star
+   become the star's, mode 0. With no such star the ship is lost (its leader is released when its timer byte is above 0,
+   otherwise the leader is lost).
+2. **A ship in mode 9** (retreat): it takes every lower-numbered mode 9 ship of the same empire at the same star along (all get
+   `ai_task` 0). The target is the **nearest own colony star** (0xe6bcd, see above; no pick = failure). The planner 0xff799 is run for
+   the group and, when it accepts, the order 0xffd08 sets the trip and the ships become **mode 1, `star_or_trip` = 500 + star**
+   (they move in the next pass). Failure (no colony star, or the planner says "not ok"): all ships of the group are **lost**,
+   lowest slot first: the leader of each is released when its timer byte is above 0, otherwise lost (state 0xFE); the slot becomes
+   free (mode 5). Reason code of the message: 2 for no target or not allowed (out of range, blocked lane without bonus, no
+   drive), 1 when the planner refused because of the hyperspace flux event.
+3. **Other ships**: an owner 8 ship in orbit is removed (a counter of the monster side falls by one); a ship of owner 10 (always) or 11, 12, 14
+   (when rnd(2) = 1) in orbit with the flag +0x14 set is removed (a state update of that monster side follows).
+4. At the end one message record is added per empire (last to first) and star (extra point to star 0) with losses: type 14, star,
+   reason, ships lost, leaders lost; the icons are rebuilt.
+
+Because the planner is the same, a retreating fleet needs the colony star to be reachable with the group's range, drive and
+lane flags; a fleet whose nearest colony is behind a blocked lane or out of the group's range dies.
+
+## Supply recall (0xed8bf, 0xed7a3, 0xed82f; #137, *oracle-verified 2026-12-15*)
+
+`movement.recall_pass`. Every end of turn, for every empire from the last to the first: for every star the supply test 0xff5f8 is
+run twice, with the empire's range `r` (+0x324) and with (3 r + 1) / 2; then **every ship of the empire in orbit (mode 0)** is ordered
+back (mode 9) when its star fails the second test, or fails the first and the ship does **not** have design special bit 11 (the
+extended-tank special, 1.5 x range). Then the retreat pass above runs (it also handles the mode 9 ships of battles). So **a
+fleet that is parked beyond the supply range is called home** the turn the range shrinks (a colony lost, a blockade changing
+the lane flags): the old statement "ships are never stopped for range" holds only for ships in flight and for the order check.
+(Ships in flight arrive; they are recalled afterwards if they stand outside the range.)
+
+## After an arrival (static reading plus live check)
+
+* **Exploration**: the movement pass sets the empire's bits in the star's `visited` and `arrived` masks (arrival, above). For the human
+  empire the `arrived` mask makes the next screen refresh show a report of the star (0xfd95a, 0xc8d56) and clears the bit.
+  *Verified live 2026-12-15* (GUI move order, below): after the turn the star's `arrived` bit was cleared and `visited` set.
+* **Colony ship landing**: arrival does not colonize. A colony ship that arrives at a star with a free planet makes the game open a
+  planet-selection popup (title names the colony ship and the system) for the human at the next refresh (*verified live 2026-12-15*, the turn click does not
+  finish before the popup is closed); the AI lands its colony ships from its own fleet planner (0x10192b, not read).
+* **Contact**: not an arrival effect. The pair contact and the "known" markers are recomputed every turn from the colonies and their
+  ranges (0xeb192, `contact_recalc`; diplomacy.md); fleets meeting at a star do not create contact (hypothesis from the code, not
+  tested live).
+* **Combat trigger**: the battle search 0xe9d62 builds per star the presence of every empire (ships in orbit with a flag per ship kind,
+  colonies, ships arriving this turn), keeps the stars where more than one empire is present, shuffles them, and per star
+  lets the human choose a target (select-combat dialog) or the AI choose (0xe7dca) before calling the battle outcome 0xe938c; the
+  loser's ships get mode 9 (0xe6caa) and leave in the retreat pass at the end of the search (combat.md section 8). Static; not ported
+  (it needs the AI target choice and the battle itself).
+
 ## Speed and range of an empire (0x10038c, run when a technology is gained and by one more research routine; static call sites)
 
 * **Parsecs per turn** (`+0x5A0`) = by the best drive the empire knows (drive 1..6 -> 2, 3, 4, 5, 6, 7 parsecs; the engine
@@ -119,7 +176,7 @@ seeds; the negative control (radius 40 in the model) fails.
 * **Supply range** (`+0x324`, *formerly mislabelled `ai_strength` in save.md*) = by the best fuel cell known (tech state 3): 4, 6,
   9, 12 or 255 parsecs (unlimited), 0 without. Rule values: [`rule-tables.md`](rule-tables.md), tables `engines`, `fuel_cells`.
 * The original keeps no fuel per ship; the only "fuel" is this range test at order time (hypothesis from the code: no field is
-  decremented per turn). **A ship that is already on its way is never stopped for range**, only the order is refused.
+  decremented per turn). **A ship that is already on its way is never stopped for range**, only the order is refused; ships parked beyond the range are recalled each turn (section Supply recall).
 
 ## Recomputed eta (0x10041c)
 
@@ -147,11 +204,26 @@ position the model computed), and AI orders given before the move change the tri
 ship in turn 2 moved 1 parsec instead of 3: it started next to a nebula, which the model does not have (pictures are not in saves);
 the 1-parsec crawl is the rule above. Multi-turn comparison (`--turns`) is only meaningful for ships nobody re-orders.
 
+### Live move order and interception (#137, 2026-12-15)
+
+*Move order through the GUI* (headless instance 5, start save at the first turn, scripted clicks through the REST API): a click on the
+fleet icon at the home star opens the fleet panel, a click on a ship icon marks it, a click on a star sends the marked ships
+there (the ships leave the panel and a dashed line is drawn). The saved state before the turn shows the order as the model
+predicts: mode 2, 1000 + star, speed 2, 2 turns left; the model's trip planner (`plan_trip`) on that save returns the same eta and
+speed. After turn 1 the ships stood at the position the model computes, after turn 2 they were in orbit at the star
+(`movement_pairs`: 7/7 and 2/2 moving ships equal in position, mode, trip and turns left, both turns). Star masks after arrival: `visited` set, `arrived` consumed by the arrival popup.
+
+*Interception*: no meeting test exists in the movement code (static) and none in the live case: an AI ship was edited onto a
+point from which its one-turn step ends exactly at the human fleet's end point; after the turn both stood at the **same point
+between stars**, nothing happened (no dialog, no stop, no battle), and the model equalled the game for every moving ship. Fleets
+can therefore pass or share a point in deep space unhindered; battles are only searched at stars.
+
 ## Not covered / open
 
-* Not run live: a move order from between stars across a black hole (no GUI order harness; the older live saves were edited, not
-  ordered). The path test itself is oracle-verified (see Black hole path test).
-* What follows an arrival: battle search, exploration messages and the special-star effect (0x233b8) are other routines.
+* Not run live: a move order from between stars across a black hole (needs a redirect of a ship in flight by GUI; the path test itself is
+  oracle-verified, see Black hole path test).
+* The battle search 0xe9d62 (presence tables, star order, attacker choice) and the AI colony landing are read only at the level above;
+  the special-star effect (0x233b8) is another routine.
 * Monster roaming and the AI's choice of destinations (AI planners call the planner above like the human screens do).
-* Interception and retreats: the movement code has no meeting test (ships are only compared by what stands at a star after the
-  pass; hypothesis from the code read, the battle search is a separate routine, combat.md); how a retreat is ordered is not read yet.
+* Retreats are ported (section Retreat pass); the **order in which battle losers of different stars retreat** follows the ship slots
+  (last to first) in one pass at the end of the battle search; combat tests have only covered single battles live.
