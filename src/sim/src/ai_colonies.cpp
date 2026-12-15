@@ -760,6 +760,10 @@ void Ai::jobs(int p, bool buildings) {
 
 void Ai::run_planners(int num_stars, bool buildings) {
     data_pass(num_stars);
+    planner_pass(buildings);
+}
+
+void Ai::planner_pass(bool buildings) {
     for (int p = s_.num_players - 1; p >= 0; --p) {
         if (!econ_.is_ai(p)) {
             continue;

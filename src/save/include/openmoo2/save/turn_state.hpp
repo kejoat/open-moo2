@@ -16,11 +16,13 @@ inline constexpr std::size_t kInvaderOptionOffset = 0x3240D;   // u8: race 13 at
 inline constexpr std::size_t kCouncilSessionOffset = 0x32840;  // u16: session, also the diplomacy mode global
 inline constexpr std::size_t kCouncilWinnerOffset = 0x3283E;   // s16
 inline constexpr std::size_t kCouncilNextOffset = 0x32842;     // s16: turn of the next council
+inline constexpr std::size_t kLastEventOffset = 0x3284A;       // u32: stardate x 10 of the last random event
+inline constexpr std::size_t kEventDelayOffset = 0x3284E;      // u16: evaluations since the last event (counts up to 5)
 inline constexpr std::size_t kGalaxySizeOffset = 0x104;        // u8 of the header: 0 small .. 4 huge
 
 // Fails like to_economy_state (too short, count or difficulty out of range); the message names file, offset, value.
-// The generator state of the save is the start of the turn. Not in the save: the stardate of the last random event
-// (set to 10 turns before the save, as in the event parity runs) and the delay since the last evaluation (5).
+// The generator state of the save is the start of the turn; the stardate of the last random event and the evaluation
+// counter come from the save's tail.
 [[nodiscard]] Expected<sim::TurnState, SaveError> to_turn_state(const SaveFile& save, std::string_view name = "<save>");
 
 }  // namespace openmoo2::save

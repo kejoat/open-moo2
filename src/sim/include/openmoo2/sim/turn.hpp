@@ -9,10 +9,9 @@
 // building changes, ship completion, ...) lands in TurnState::effects, numbers only.
 //
 // Steps without a port are explicit hook points (TurnHooks::replace); without a hook they do nothing and say so in the
-// report. A hook that is set replaces the built-in step completely. The movement (#139) and the AI colony planner
-// (#140) plug in through `replace[kStepFleetMovementPass]`, `replace[kStepSupplyRecallPass]`,
-// `replace[kStepAiEmpireNeeds]` and `replace[kStepAiColonyPlannerPass]`, working on the tables of TurnState and drawing
-// from TurnState::rng.
+// report. A hook that is set replaces the built-in step completely. The movement (#139: steps 20, 25 and 29) and the AI
+// colony planner (#140: steps 5, 12 and 13) are built in; the parts they leave open (rating draws, ship strengths) are
+// hooks.
 #include <array>
 #include <cstdint>
 #include <functional>
@@ -21,6 +20,8 @@
 
 #include "openmoo2/core/expected.hpp"
 #include "openmoo2/core/rule_file.hpp"
+#include "openmoo2/sim/ai.hpp"
+#include "openmoo2/sim/ai_rules.hpp"
 #include "openmoo2/sim/council.hpp"
 #include "openmoo2/sim/council_rules.hpp"
 #include "openmoo2/sim/diplomacy.hpp"
@@ -30,6 +31,8 @@
 #include "openmoo2/sim/events.hpp"
 #include "openmoo2/sim/leader_rules.hpp"
 #include "openmoo2/sim/leaders.hpp"
+#include "openmoo2/sim/movement.hpp"
+#include "openmoo2/sim/movement_rules.hpp"
 #include "openmoo2/sim/research.hpp"
 
 namespace openmoo2::sim {
@@ -119,6 +122,8 @@ struct TurnRules {
     LeaderRules leaders;
     EventRules events;
     CouncilRules council;
+    MovementRules movement;
+    AiRules ai;
 
     [[nodiscard]] static Expected<TurnRules, std::string> from_rule_file(const RuleFile& file);
 };
@@ -166,6 +171,12 @@ struct TurnState {
     CouncilState council{};
     EconomyState economy_shell{};
     ResearchState research_shell{};
+    MovementState movement_shell{};  // nebula pictures (not in a save) go into movement_shell.nebulae
+    // AI data of the turn: the data pass (step 5) fills `ai_data`, the needs pass (step 12) `ai_needs`; both are
+    // runtime tables of the original and not in a save.
+    AiData ai_data{};
+    AiNeeds ai_needs{};
+    int step = 0;  // the step that runs (set by run_turn; hooks may read it)
 };
 
 struct StepRun {
@@ -189,8 +200,12 @@ struct TurnHooks {
     using StepFn = std::function<void(TurnState&)>;
     // Index = step number (1..51): replaces the built-in step completely.
     std::array<StepFn, kTurnStepCount + 1> replace{};
-    // The 100 draws of the AI empire ratings that open the research pass (step 16); not ported.
+    // The 100 draws of the AI empire ratings that open the AI data pass (step 5) and the research pass (step 16); not
+    // ported. TurnState::step tells which one runs.
     StepFn ai_ratings{};
+    // Step 12: the ship strengths the needs pass reads (u16 per ship and empire, 8 per ship; the ship design routines
+    // are not ported). Without a hook all strengths are 0.
+    std::function<std::vector<std::uint16_t>(TurnState&)> ai_ship_strengths{};
     // Step 31, after each empire's research check (empires highest first): the AI ship design rolls of an AI that
     // gained a technology would run here. `draws_so_far` = draws of the step up to now.
     std::function<void(TurnState&, int player)> after_player_research{};

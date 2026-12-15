@@ -22,31 +22,33 @@ const std::array<StepInfo, kTurnStepCount> kSteps = {{
     {2, "turn_progress_slices", K::ui_only, "progress bar shares"},
     {3, "fn_invader_turn", K::not_ported, "race 13 routine (original/tools/invaders.py, no C++ port yet)"},
     {4, "player_picks_restore", K::not_ported, "hypothesis: restores the race pick bytes once"},
-    {5, "ai_compute_data", K::not_ported, "AI data pass incl. the 100 rating draws (original/tools/ai_data.py)"},
+    {5, "ai_compute_data", K::partial, "the data pass tables are ported; the 100 rating draws are a hook (ai_ratings)"},
     {6, "diplomacy_pending_actions", K::ported, ""},
     {7, "diplomacy_war_memory_update", K::not_ported, "hypothesis: AI war target memory"},
     {8, "diplomacy_turn_begin", K::ported, ""},
     {9, "diplomacy_ai_planner_pass", K::ported, ""},
     {10, "diplomacy_attitude_drift", K::ported, ""},
     {11, "ai_leader_turn", K::partial, "offers and rescues ported; the per-AI assignment is not"},
-    {12, "ai_empire_needs", K::not_ported, "AI colony planner area (#140)"},
-    {13, "ai_colony_planner_pass", K::not_ported, "AI colony planner area (#140)"},
+    {12, "ai_empire_needs", K::partial, "needs pass ported (#140); the ship strengths are a hook (ai_ship_strengths)"},
+    {13, "ai_colony_planner_pass", K::partial,
+     "colony planners ported (#140); the empire building planner (ship designs) is not"},
     {14, "ai_fleet_pass", K::not_ported, "hypothesis: AI fleet planner and move orders"},
     {15, "ai_star_conquest_pass", K::not_ported, "hypothesis: defence buildings of lone-held stars"},
     {16, "ai_research_pass", K::partial, "target choice ported; the 100 rating draws are a hook (ai_ratings)"},
     {17, "ships_remove_dead", K::not_ported, "removes ships in mode 7 and 8"},
     {18, "reports_clear", K::not_ported, "hypothesis: empties the report queue"},
     {19, "treaty_values_step", K::not_ported, "hypothesis: treaty values grow"},
-    {20, "fleet_movement_pass", K::not_ported, "movement (#139)"},
+    {20, "fleet_movement_pass", K::ported, "movement pass (#139)"},
     {21, "spy_turn", K::ported, ""},
     {22, "turn_colony_step", K::partial, "growth, integration, production; ship completion is an effect"},
     {23, "absorb_pass", K::ported, "star hand-over marks and absorption are effects"},
     {24, "frame_stack_pop", K::ui_only, "no game effect"},
-    {25, "turn_battle_search", K::not_ported, "battle list shuffle and opponent pick; the battle itself is combat.hpp"},
+    {25, "turn_battle_search", K::partial,
+     "only the closing retreat pass; battle list shuffle, opponent pick and battle are not"},
     {26, "fn_determine_event", K::ported, ""},
     {27, "leader_crew_training_step", K::not_ported, "crew training (no draws)"},
     {28, "event_turn_effects", K::ported, ""},
-    {29, "supply_recall_pass", K::not_ported, "movement (#139): recall of ships beyond supply range"},
+    {29, "supply_recall_pass", K::ported, "recall of ships beyond supply range (#139)"},
     {30, "econ_colony_pass", K::ported, "first pass"},
     {31, "turn_player_economy_step", K::partial,
      "treasury income, known-tech cost and research check; maintenance not"},
@@ -231,11 +233,8 @@ void with_leaders(Ctx& c, Fn fn) {
 }
 
 // ---- economy ----
-template <class Fn>
-void with_economy(Ctx& c, Fn fn) {
-    TurnState& ts = c.ts;
+void lend_economy(Lend& lend, TurnState& ts) {
     EconomyState& st = ts.economy_shell;
-    Lend lend;
     lend.table(st.colonies, ts.colonies);
     lend.table(st.planets, ts.planets);
     lend.table(st.stars, ts.stars);
@@ -243,9 +242,11 @@ void with_economy(Ctx& c, Fn fn) {
     lend.table(st.players, ts.players);
     lend.table(st.events, ts.events);
     lend.table(st.ships, ts.ships);
-    Stream stream(ts, st.rng);
-    Economy e(st, c.r.economy);
-    fn(e);
+}
+
+void economy_effects(Ctx& c) {
+    TurnState& ts = c.ts;
+    EconomyState& st = ts.economy_shell;
     for (const auto& x : st.effects) {
         c.effect("economy", {static_cast<std::int64_t>(x.kind), x.colony, x.value});
     }
@@ -254,6 +255,69 @@ void with_economy(Ctx& c, Fn fn) {
         ts.notes.push_back(std::move(n));
     }
     st.notes.clear();
+}
+
+template <class Fn>
+void with_economy(Ctx& c, Fn fn) {
+    TurnState& ts = c.ts;
+    EconomyState& st = ts.economy_shell;
+    Lend lend;
+    lend_economy(lend, ts);
+    Stream stream(ts, st.rng);
+    Economy e(st, c.r.economy);
+    fn(e);
+    economy_effects(c);
+}
+
+// ---- AI colony planner (#140): the data pass, needs and planners on the economy tables ----
+template <class Fn>
+void with_ai(Ctx& c, Fn fn) {
+    TurnState& ts = c.ts;
+    EconomyState& st = ts.economy_shell;
+    Lend lend;
+    lend_economy(lend, ts);
+    Stream stream(ts, st.rng);
+    Ai ai(st, c.r.economy, c.r.ai);
+    ai.data() = ts.ai_data;
+    fn(ai);
+    ts.ai_data = ai.data();
+    economy_effects(c);
+}
+
+// ---- movement (#139): the shell has one extra star record (the free map point) ----
+template <class Fn>
+bool with_movement(Ctx& c, Fn fn) {
+    TurnState& ts = c.ts;
+    MovementState& m = ts.movement_shell;
+    m.num_ships = ts.num_ships;
+    m.num_stars = ts.num_stars;
+    m.num_players = ts.num_players;
+    m.num_colonies = ts.num_colonies;
+    m.game_mode = ts.game_mode;
+    m.restrict_mode = ts.diplomacy.flux_state;
+    bool ok = true;
+    {
+        Lend lend;
+        lend.table(m.players, ts.players);
+        lend.table(m.ships, ts.ships);
+        lend.table(m.leaders, ts.leaders);
+        lend.table(m.colonies, ts.colonies);
+        lend.table(m.planets, ts.planets);
+        std::copy(ts.stars.bytes().begin(), ts.stars.bytes().end(), m.stars.bytes().begin());
+        Stream stream(ts, m.rng);
+        Movement mv(m, c.r.movement, c.r.leaders);
+        ok = fn(mv);
+        std::copy(m.stars.bytes().begin(),
+                  m.stars.bytes().begin() + static_cast<std::ptrdiff_t>(ts.stars.bytes().size()),
+                  ts.stars.bytes().begin());
+    }
+    for (const auto& e : m.effects) {
+        std::vector<std::int64_t> row{static_cast<std::int64_t>(e.kind)};
+        row.insert(row.end(), e.v.begin(), e.v.end());
+        c.effect("movement", std::move(row));
+    }
+    m.effects.clear();
+    return ok;
 }
 
 // ---- research ----
@@ -438,7 +502,15 @@ Expected<TurnRules, std::string> TurnRules::from_rule_file(const RuleFile& file)
     if (!council) {
         return Unexpected{council.error()};
     }
-    return TurnRules{*economy, *research, *diplomacy, *espionage, *leaders, *events, *council};
+    auto movement = MovementRules::from_rule_file(file);
+    if (!movement) {
+        return Unexpected{movement.error()};
+    }
+    auto ai = AiRules::from_rule_file(file);
+    if (!ai) {
+        return Unexpected{ai.error()};
+    }
+    return TurnRules{*economy, *research, *diplomacy, *espionage, *leaders, *events, *council, *movement, *ai};
 }
 
 TurnReport run_turn(TurnState& ts, const TurnRules& rules, const TurnHooks& hooks) {
@@ -466,6 +538,7 @@ TurnReport run_turn(TurnState& ts, const TurnRules& rules, const TurnHooks& hook
         run.label = info.label;
         run.kind = info.kind;
         c.step = info.number;
+        ts.step = info.number;
         // Conditions of the calls (turn-sequence.md section 2).
         bool ran = true;
         if (info.number == kStepInvaderTurn) {
@@ -491,6 +564,40 @@ TurnReport run_turn(TurnState& ts, const TurnRules& rules, const TurnHooks& hook
             replace(ts);
         } else {
             switch (info.number) {
+                case kStepAiComputeData:
+                    if (hooks.ai_ratings) {
+                        hooks.ai_ratings(ts);
+                    }
+                    with_ai(c, [&ts](Ai& ai) { ai.data_pass(ts.num_stars); });
+                    break;
+                case kStepAiEmpireNeeds:
+                    with_ai(c, [&c](Ai& ai) {
+                        std::vector<std::uint16_t> strengths;
+                        if (c.hooks.ai_ship_strengths) {
+                            strengths = c.hooks.ai_ship_strengths(c.ts);
+                        }
+                        c.ts.ai_needs = ai.compute_empire_needs(strengths);
+                    });
+                    break;
+                case kStepAiColonyPlannerPass:
+                    with_ai(c, [](Ai& ai) { ai.planner_pass(true); });
+                    break;
+                case kStepFleetMovementPass:
+                    with_movement(c, [](Movement& m) {
+                        m.movement_pass();
+                        return true;
+                    });
+                    break;
+                case kStepTurnBattleSearch:
+                    if (!with_movement(c, [](Movement& m) { return m.retreat_pass(); })) {
+                        c.fail("movement", "a trip loop the original would not leave");
+                    }
+                    break;
+                case kStepSupplyRecallPass:
+                    if (!with_movement(c, [](Movement& m) { return m.recall_pass(); })) {
+                        c.fail("movement", "a trip loop the original would not leave");
+                    }
+                    break;
                 case kStepDiplomacyPendingActions:
                     with_diplomacy(c, [](Diplomacy& d) { d.pending_actions(); });
                     break;

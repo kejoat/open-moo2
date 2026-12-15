@@ -7,6 +7,8 @@
 // Steps without a port replay the recorded draws, so the later steps start from the right state; before every step the
 // generator is set to the recorded state, so each step is compared on its own. The result is one table row per step
 // and recording: draws of the C++ step against the recorded ones, and the first draw that differs (its n or state).
+#include <algorithm>
+#include <array>
 #include <catch2/catch_test_macros.hpp>
 #include <cstdlib>
 #include <filesystem>
@@ -84,11 +86,12 @@ Recording read_recording(const fs::path& path) {
     return rec;
 }
 
-// Steps whose draws the C++ loop must reproduce exactly (verified 2026-12-15 on 7 recordings of 7 saves); the others
-// are only reported: 22 (a colony founded by an unported step), 26 (the stardate of the last event is not in a save)
-// and 44 (state of the unported steps), see docs/re/turn-sequence.md "C++ turn loop". Grows with the ports.
+// Steps whose draws the C++ loop must reproduce exactly (verified 2026-12-15 on 10 recordings of 10 saves); the
+// others are only reported: 12 and 13 (ship strengths and the empire building planner are not ported), 22 (a colony
+// founded by an unported step), 26 (the victim weights of an event) and 44 (contact recalculation, step 41), see
+// docs/re/turn-sequence.md "C++ turn loop". Grows with the ports.
 const std::vector<int>& must_match_steps() {
-    static const std::vector<int> steps = {8, 9, 10, 16, 21, 31, 47};
+    static const std::vector<int> steps = {5, 8, 9, 10, 16, 21, 31, 47};
     return steps;
 }
 
@@ -102,6 +105,114 @@ struct Row {
     std::size_t rec = 0;
     std::string first_diff;  // empty = equal
 };
+
+// ---- table contents after the turn (turn pairs with an after-save) ----
+constexpr int kTableCount = 7;
+const char* const kTableNames[kTableCount] = {"players", "colonies", "planets", "stars", "leaders", "events", "ships"};
+
+std::array<const RecordTable*, kTableCount> tables_of(const TurnState& t) {
+    return {&t.players, &t.colonies, &t.planets, &t.stars, &t.leaders, &t.events, &t.ships};
+}
+
+using Snapshot = std::array<std::vector<std::uint8_t>, kTableCount>;
+
+Snapshot snapshot_of(const TurnState& t) {
+    Snapshot s;
+    const auto tabs = tables_of(t);
+    for (std::size_t i = 0; i < tabs.size(); ++i) {
+        s[i] = tabs[i]->bytes();
+    }
+    return s;
+}
+
+// Which step wrote each byte last (0 = none) and how many bytes each step changed per table.
+struct Writers {
+    std::array<std::vector<std::uint8_t>, kTableCount> last_step{};
+    std::map<int, std::array<std::size_t, kTableCount>> changed;  // step -> changed bytes per table
+};
+
+void report_tables(const std::string& name, const Snapshot& before, const TurnState& ours, const TurnState& orig,
+                   const Writers& w) {
+    const Snapshot mine = snapshot_of(ours);
+    const Snapshot want = snapshot_of(orig);
+    struct Cell {
+        std::size_t touched = 0;
+        std::size_t equal = 0;
+    };
+    std::map<int, std::array<Cell, kTableCount>> per_step;
+    std::array<std::size_t, kTableCount> missed{};      // the original changed the byte, no C++ step touched it
+    std::array<std::size_t, kTableCount> wrong{};       // a C++ step touched it and the end value differs
+    std::array<std::size_t, kTableCount> collateral{};  // C++ changed a byte the original left alone
+    std::array<std::map<int, std::size_t>, kTableCount> missed_off;
+    std::array<std::map<int, std::size_t>, kTableCount> wrong_off;
+    for (std::size_t t = 0; t < kTableCount; ++t) {
+        const int rec = tables_of(ours)[t]->record_size();
+        const std::size_t n = std::min({mine[t].size(), want[t].size(), before[t].size()});
+        for (std::size_t i = 0; i < n; ++i) {
+            const int step = w.last_step[t][i];
+            const bool orig_changed = want[t][i] != before[t][i];
+            const bool equal = mine[t][i] == want[t][i];
+            if (step != 0) {
+                ++per_step[step][t].touched;
+                if (equal) {
+                    ++per_step[step][t].equal;
+                } else {
+                    ++wrong[t];
+                    if (wrong[t] <= 4) {
+                        std::cout << "    wrong " << kTableNames[t] << " record " << i / static_cast<std::size_t>(rec)
+                                  << " +0x" << std::hex << i % static_cast<std::size_t>(rec) << std::dec << ": before "
+                                  << int(before[t][i]) << " C++ " << int(mine[t][i]) << " original " << int(want[t][i])
+                                  << " (step " << step << ")\n";
+                    }
+                    ++wrong_off[t][static_cast<int>(i % static_cast<std::size_t>(rec))];
+                    if (!orig_changed) {
+                        ++collateral[t];
+                    }
+                }
+            } else if (orig_changed) {
+                ++missed[t];
+                ++missed_off[t][static_cast<int>(i % static_cast<std::size_t>(rec))];
+            }
+        }
+    }
+    std::cout << "table parity " << name << " (after the whole turn; per step: bytes the C++ step changed that end up "
+              << "equal / changed):\n";
+    for (const auto& [step, cells] : per_step) {
+        std::cout << "  step " << step << ":";
+        for (std::size_t t = 0; t < kTableCount; ++t) {
+            if (cells[t].touched != 0) {
+                std::cout << " " << kTableNames[t] << " " << cells[t].equal << "/" << cells[t].touched;
+            }
+        }
+        std::cout << "\n";
+    }
+    const auto top = [](const std::map<int, std::size_t>& m) {
+        std::vector<std::pair<std::size_t, int>> v;
+        for (const auto& [off, n] : m) {
+            v.emplace_back(n, off);
+        }
+        std::sort(v.rbegin(), v.rend());
+        std::ostringstream o;
+        for (std::size_t i = 0; i < v.size() && i < 6; ++i) {
+            o << " +0x" << std::hex << v[i].second << std::dec << "(" << v[i].first << ")";
+        }
+        return o.str();
+    };
+    for (std::size_t t = 0; t < kTableCount; ++t) {
+        const bool same = mine[t] == want[t];
+        std::cout << "  table " << kTableNames[t] << ": " << (same ? "IDENTICAL" : "differs") << ", wrong " << wrong[t]
+                  << " (not in the original " << collateral[t] << "), missed " << missed[t];
+        if (!same) {
+            if (wrong[t] != 0) {
+                std::cout << "; wrong at" << top(wrong_off[t]);
+            }
+            if (missed[t] != 0) {
+                std::cout << "; missed at" << top(missed_off[t]);
+            }
+        }
+        std::cout << "\n";
+    }
+}
 
 }  // namespace
 
@@ -155,12 +266,12 @@ TEST_CASE("turn loop: the draws of every step match the original's recorded turn
             };
         };
         for (const StepInfo& info : turn_steps()) {
-            if (info.kind == StepKind::not_ported) {
+            if (info.kind == StepKind::not_ported || info.number == kStepTurnBattleSearch) {
                 hooks.replace[static_cast<std::size_t>(info.number)] = replay(info.number);
             }
         }
         hooks.ai_ratings = [&rec](TurnState& s) {
-            const auto it = rec.by_step.find(kStepAiResearchPass);
+            const auto it = rec.by_step.find(s.step);
             if (it == rec.by_step.end()) {
                 return;
             }
@@ -183,8 +294,29 @@ TEST_CASE("turn loop: the draws of every step match the original's recorded turn
                 ++i;
             }
         };
-        hooks.before_step = [&](TurnState& s, int) { s.rng.set_seed(rec_state); };
+        const Snapshot start_tables = snapshot_of(ts);
+        Snapshot prev = start_tables;
+        Writers writers;
+        for (std::size_t t = 0; t < kTableCount; ++t) {
+            writers.last_step[t].assign(start_tables[t].size(), 0);
+        }
+        hooks.before_step = [&](TurnState& s, int) {
+            s.rng.set_seed(rec_state);
+            prev = snapshot_of(s);
+        };
         hooks.after_step = [&](TurnState& s, const StepRun& run) {
+            {
+                const Snapshot now = snapshot_of(s);
+                auto& changed = writers.changed[run.step];
+                for (std::size_t t = 0; t < kTableCount; ++t) {
+                    for (std::size_t i = 0; i < now[t].size() && i < prev[t].size(); ++i) {
+                        if (now[t][i] != prev[t][i]) {
+                            writers.last_step[t][i] = static_cast<std::uint8_t>(run.step);
+                            ++changed[t];
+                        }
+                    }
+                }
+            }
             Row row;
             row.step = run.step;
             row.label = run.label;
@@ -245,6 +377,17 @@ TEST_CASE("turn loop: the draws of every step match the original's recorded turn
             }
         }
         std::cout << "  first differing ported step: " << (first.empty() ? "none" : first) << "\n";
+        const fs::path after_path = fs::path(dir) / (name + ".after.GAM");
+        if (fs::exists(after_path)) {
+            const auto after_save = save::read_save_file(after_path);
+            REQUIRE(after_save.has_value());
+            auto after_state = save::to_turn_state(*after_save, name + ".after");
+            REQUIRE(after_state.has_value());
+            report_tables(name, start_tables, ts, *after_state, writers);
+            std::cout << "  stardate " << ts.stardate << " vs " << after_state->stardate << ", colonies "
+                      << ts.num_colonies << " vs " << after_state->num_colonies << ", ships " << ts.num_ships << " vs "
+                      << after_state->num_ships << "\n";
+        }
         for (const int step : must_match_steps()) {
             for (const Row& row : rows) {
                 if (row.step == step && row.recorded) {

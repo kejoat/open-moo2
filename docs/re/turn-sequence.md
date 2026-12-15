@@ -249,15 +249,22 @@ logged (`Rng::set_log`: the `n` of `rnd(n)` and the state after it) in `TurnStat
 the first draw and the number of draws.
 
 **Hooks.** A step without a port is a hook point (`StepKind::not_ported` in `turn_steps()`): it does nothing unless
-`TurnHooks::replace[step]` is set; a set hook replaces the built-in step. The movement (#139) plugs into
-`replace[kStepFleetMovementPass]` and `replace[kStepSupplyRecallPass]`, the AI colony planner (#140) into
-`replace[kStepAiEmpireNeeds]` and `replace[kStepAiColonyPlannerPass]`; they work on the tables of `TurnState` and draw from
-`TurnState::rng` (the loop restores the draw order of the original around them). Smaller hooks: `ai_ratings` (the 100
-rating draws that open step 16), `after_player_research` (step 31: the AI ship design rolls of an AI that gained a tech),
-`council_session` (step 46: the session itself needs the human), `before_step` / `after_step` (the parity test).
+`TurnHooks::replace[step]` is set; a set hook replaces the built-in step, ported or not. Since part 2 (#141) the movement
+(#139) and the AI colony planner (#140) are built in: the movement pass runs at step 20 and the supply recall at 29 (the
+recall includes the retreat pass; the retreat pass also closes step 25, where the unported battle search would leave it),
+the AI data pass at step 5, the empire needs at 12 and the colony planners (`Ai::planner_pass`) at 13. They work on the
+tables of `TurnState` and draw from `TurnState::rng`. The remaining hooks: `ai_ratings` (the up to 100 rating draws that open
+steps 5 and 16; `TurnState::step` tells which), `ai_ship_strengths` (step 12: the strengths the needs pass reads, u16 per ship
+and empire; the ship strength routines are not ported, without a hook all are 0), `after_player_research` (step 31: the AI
+ship design rolls of an AI that gained a tech), `council_session` (step 46: the session itself needs the human),
+`before_step` / `after_step` (the parity test). The nebula pictures (not in a save) go into
+`TurnState::movement_shell.nebulae`; the hyperspace-flux state is `TurnState::diplomacy.flux_state`.
 
 | Steps | In the loop |
 |---|---|
+| 5 | `Ai::data_pass` (the star arrival masks and surrender marks it clears are table changes), then the `ai_ratings` hook |
+| 12, 13 | `Ai::compute_empire_needs` (into `TurnState::ai_needs`), `Ai::planner_pass` (the empire building planner with the ship design draws is not ported) |
+| 20, 25, 29 | `Movement::movement_pass`; `Movement::retreat_pass`; `Movement::recall_pass` (messages and special-star effects land in `effects`, source `movement`) |
 | 6, 8, 9, 10, 44, 45 | `Diplomacy`: pending actions, turn begin, AI planner pass, attitude drift, AI messages, turn end (`turn_start`) |
 | 11, 36, 37, 47 | `Leaders`: AI offers and rescues, experience pass, timers, one offer roll per empire (empire 0 first) |
 | 16 | `Research::ai_select_target` per living AI, highest first, after the `ai_ratings` hook |
@@ -267,12 +274,12 @@ rating draws that open step 16), `after_player_research` (step 31: the AI ship d
 | 26, 28 | `Events`: `determine_event`, `turn_effects` |
 | 31 | per living empire, highest first: treasury += net income (+0xB2), known-tech cost (+0x224), `Research::check_breakthrough`, hook |
 | 1, 2, 24, 51 | UI only |
-| everything else | explicit no-op hook points (the table in section 2 says what each does) |
+| everything else (3, 4, 7, 14, 15, 17-19, 27, 32, 33, 35, 38-40, 42, 43, 48-50) | explicit no-op hook points (the table in section 2 says what each does) |
 
-Not in a save, so fixed inputs: the stardate of the last random event (set 10 turns before the save), the evaluations
-counter (5), the Random Events option (on: the recordings roll the gate in every turn) and the spy plan's empire statistic
-(empires in contact, computed from the contact table as the AI data pass would: hypothesis, it made the recorded spy draws
-match).
+Not in a save, so fixed inputs: the evaluations-since-the-event counter is in the save (u16 at 0x3284E, with the stardate of the last
+random event, u32 at 0x3284A; part 1 had wrongly fixed both and the event save evC therefore drew too little), the Random Events
+option (on: the recordings roll the gate in every turn) and the spy plan's empire statistic (empires in contact, computed from
+the contact table as the AI data pass would: hypothesis, it made the recorded spy draws match).
 
 ### Parity with the recorded turns
 
@@ -283,24 +290,37 @@ the C++ step against the recorded ones with the first draw that differs. Steps w
 the generator is set to the recorded state before every step, so each step is compared on its own (a difference in one step
 does not hide the next). The test fails when a step of the list in the test (`must_match_steps`) differs.
 
-Result 2026-12-15 (7 recordings of 7 saves: 2 and 5 empires, 4 to 9 colony slots, stardates 3500.1 to 3530.0; two of them
-stop in step 25):
+Part 2 (2026-12-15): ten recordings (the seven of part 1 plus three more with an after-save, below), with the movement and
+the AI planner built in and the event fix of 0x3284A / 0x3284E. Per step (recordings equal / compared; the draws are compared per step with the generator set to the recorded state before each step):
 
-| Step | Result (recordings equal / compared) |
+| Step | Result |
 |---|---|
-| 5, 12, 13, 25 | replay (no port), 7/7 by construction |
-| 8, 9, 10 | match 7/7 (100 + 16 + 64 draws in the 5-empire saves) |
-| 16 | match 7/7 (ratings replayed, then the C++ target choice draws nothing, as recorded) |
-| 21 | match 7/7 |
-| 22 | **2/7**: the five 5-empire start saves record 24 draws (6 colonies) and the C++ step 20 (5): the original visits slot 6, a colony founded earlier in the same turn by an unported step (AI colony planner, step 13, or the colony ship movement, step 20). The first 20 draws match; fix1 (9 colonies) and eco1 match completely |
-| 26 | 5/6: the save with a fired event (evC) records 5 draws, the C++ gate draw matches but its roll did not succeed because the stardate of the last event is not in the save |
-| 31 | match 6/6 (the AI ship design rolls are replayed through the hook) |
-| 44 | 5/6: the war save has no draw in the original, the C++ AI messages draw `rnd(100)` once (the wish chance; the state it depends on was changed by earlier unported steps or is missing a hook) |
-| 47 | match 6/6 |
+| 5 | 10/10 (the data pass draws nothing; the rating draws are the hook) |
+| 8, 9, 10 | 10/10 |
+| 12 | **1/10** (eco1): in the others the same number of draws in two recordings, otherwise two fewer, and the first differing draw is `rnd(2)` in the original where the C++ draws `rnd(10 - k)`: the ship strengths (input, not ported: the original has real values, the C++ without a hook zeros) steer the branch |
+| 13 | **1/10** (fix1 only, which has no empire building plan): the original draws `rnd(700)` (the empire building planner, ship designs, not ported) before the colony weights; the C++ colony choices draw after it, 5 to 8 draws fewer; the draws that follow agree in state because the test resyncs the generator |
+| 16, 21 | 10/10 |
+| 31, 47 | 9/9 |
+| 22 | 3/10: the **start saves** (stardate 3500.1, 5 empires) record 24 draws, the C++ 20. The after-save shows why: slot 6 is a new colony of an AI empire, its colony ship (in orbit before, free after) landed in this turn, before step 22 and without a draw: step 14 (hypothesis) or 13. The first 20 draws match; every other save matches fully |
+| 26 | 8/9: evC fires an event; the gate roll and the kind roll match after the fix, the victim pick draws `rnd(1)` in the C++ and `rnd(4)` in the original (the victim weights read state of unported steps: hypothesis) |
+| 44 | 8/9: war1h has poked contact, which the original wipes in step 41 (contact recalculation, not ported); the C++ keeps it and draws the wish chance |
 | all other steps | no draws in the recordings and none in the C++ loop |
 
-First difference per recording: step 22 in five of them (caused by the colony founded in the turn), step 26 in evC, step 44 in
-the war save, none in fix1 and eco1 after the fixes of the spy statistic and the event option. The table values of the
-steps (not only the draws) cannot be compared yet: the recordings have no after-save, and the unported steps change tables
-(AI planners, movement); the turn pairs of `original/tools/turncmp/` (before and after save) will be compared field by field
-once #139 and #140 are in.
+**Table contents after the turn** (`NAME.after.GAM` next to `NAME.GAM`, the turn pairs of `original/tools/turncmp/`: before and
+after save with the generator state of the save as the seed; the test writes per step how many bytes the C++ step changed and how
+many of them equal the after-save, and per table the bytes the original changed that no C++ step touched). Three saves: the start
+save of a 5-empire game (t-first, 5 colonies, 29 ships; m5s-SAVE_050 has the same result) and a mid-game save (e2-l3, stardate
+3503.2, 9 colonies, 34 ships):
+
+| Table | e2-l3 | start save |
+|---|---|---|
+| leaders, events | identical | identical |
+| colonies, planets, stars | identical | differ only by the colony founded in the turn (colony 6, its planet link, the star mask and controller of its star: 50, 2 and 9 bytes missed); every byte the C++ wrote equals the original |
+| players | every written byte equal; 98 bytes missed: the graph history block (step 50, 5 x 4 positions), the rest 1 to 2 bytes each | 4 treasuries wrong (three AIs gain 50 / 100 / 100 BC more in the original than the economy step adds, one 2 more; the human matches), 37 bytes missed (history block) |
+| ships | every written byte equal (movement 7/7 and 32/32); 67 bytes missed: the crew experience byte +0x72 (step 27, unported) and the owner byte +0x63 of the records after a removed ship (step 17 compaction) | 499 bytes missed: the colony ship that landed leaves the table and shifts the later records; +0x72 as left |
+
+Per step in the bytes: step 5 (star masks) 3/3, 8 and 45 (diplomacy, players) all equal, 13 (AI planners, e2-l3 players 4/4 and colonies
+9/9), 20 (movement: stars 10/10 and ships 32/32 in the start save, 7/7 in e2-l3), 22 (colonies 21/21 to 42/42), 30 and 31 and 34
+(economy), 36 and 37 (leaders, 6/6 and 5/5): all equal; the only wrong bytes are the four treasuries of step 31.
+
+The movement port moves every ship of the pairs exactly like the original; the step-20 table bytes of both turns match.

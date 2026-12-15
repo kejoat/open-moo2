@@ -46,7 +46,8 @@ TEST_CASE("turn: the step table has the 51 calls in the order of the original", 
     CHECK(labels.size() == 50);  // the colony pass runs twice (30 and 34)
     CHECK(std::string(steps[kStepSpyTurn - 1].label) == "spy_turn");
     CHECK(std::string(steps[kStepLeaderOfferRoll - 1].label) == "leader_offer_roll");
-    CHECK(steps[kStepFleetMovementPass - 1].kind == StepKind::not_ported);
+    CHECK(steps[kStepFleetMovementPass - 1].kind == StepKind::ported);
+    CHECK(steps[kStepMouseFieldTableSet - 1].kind == StepKind::ui_only);
 }
 
 TEST_CASE("turn: an empty galaxy runs every step once and moves the stardate", "[sim][turn]") {
@@ -130,4 +131,26 @@ TEST_CASE("turn: the council step is skipped outside game mode 0", "[sim][turn]"
     const TurnReport rep = run_turn(t, rules);
     REQUIRE(rep.ok);
     CHECK_FALSE(rep.runs[kStepCouncilTrigger - 1].ran);
+}
+
+TEST_CASE("turn: the ported movement and AI steps run built in, the rating and strength hooks see their step",
+          "[sim][turn]") {
+    const TurnRules rules = classic_rules();
+    TurnState t = empty_state();
+    std::vector<int> rating_steps;
+    int strength_calls = 0;
+    TurnHooks hooks;
+    hooks.ai_ratings = [&rating_steps](TurnState& s) { rating_steps.push_back(s.step); };
+    hooks.ai_ship_strengths = [&strength_calls](TurnState&) {
+        ++strength_calls;
+        return std::vector<std::uint16_t>{};
+    };
+    const TurnReport rep = run_turn(t, rules, hooks);
+    REQUIRE(rep.ok);
+    CHECK(rating_steps == std::vector<int>{kStepAiComputeData, kStepAiResearchPass});
+    CHECK(strength_calls == 1);
+    for (const int step : {kStepAiComputeData, kStepAiEmpireNeeds, kStepAiColonyPlannerPass, kStepFleetMovementPass,
+                           kStepTurnBattleSearch, kStepSupplyRecallPass}) {
+        CHECK_FALSE(rep.runs[static_cast<std::size_t>(step - 1)].hooked);
+    }
 }
