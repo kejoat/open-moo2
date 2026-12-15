@@ -46,16 +46,8 @@ constexpr std::uint8_t kFrameTopRight = 66;  // outer top and right edges
 constexpr std::uint8_t kFrameInnerTop = 65;
 constexpr std::uint8_t kFrameInnerLeft = 64;  // also the inner bottom edge
 constexpr std::uint8_t kFrameOuterLeft = 63;  // outer left and bottom edges
-// Screen colours of the bracket picture values 78, 80, 81 for a colony of an empire with colour 0..7 (colour 0: the
-// picture's own values; the original shows them with a pulsing ramp, one capture each for the others).
-constexpr std::array<std::array<std::uint8_t, 3>, 8> kBracketRamps{{{78, 80, 81},
-                                                                    {102, 104, 105},
-                                                                    {114, 116, 117},
-                                                                    {37, 39, 40},
-                                                                    {67, 69, 70},
-                                                                    {151, 152, 154},
-                                                                    {47, 48, 50},
-                                                                    {90, 92, 93}}};
+constexpr std::uint8_t kBracketFirstValue = 73;  // picture values 73..81 are the replaceable ramp
+constexpr std::uint8_t kNoColonyBracketBase = 6;
 constexpr std::size_t kShipIconEntry = 273;  // + icon picture number
 constexpr std::int32_t kShipIconX = 18;
 constexpr std::int32_t kShipIconGap = 3;
@@ -64,6 +56,26 @@ constexpr std::int32_t kShipIconBarHeight = 25;
 constexpr std::size_t kGateFirstEntry = 33;
 constexpr std::size_t kGateSecondEntry = 21;
 constexpr render::Point kGateAt{221, 243};       // first gate icon; the second is 12 pixels further left, one lower
+// Hover texts (docs/re/star-system-popup.md "Hover texts").
+constexpr std::size_t kHFleetTitle = 355;       // "%s Fleet"
+constexpr std::size_t kHColonyShip = 356;       // + 1 plural; then outpost ships 358 / 359, transports 360 / 361
+constexpr std::size_t kHGateLabel = 377;        // + 2 first gate, + 3 second gate (labels that end in " (")
+constexpr std::size_t kHullNameSingular = 542;  // TECHNAME index of hull class 0; the plurals start at 551
+constexpr std::size_t kHullNamePlural = 551;
+constexpr std::array<std::uint8_t, 8> kColourBase{73, 98, 110, 32, 62, 148, 45, 85};  // palette ramp start per colour
+constexpr std::uint8_t kMonsterTextColours[2] = {110, 115};
+constexpr std::int32_t kTipFont = 2;
+constexpr std::int32_t kTipHSpace = 1;
+constexpr std::int32_t kGateTipFont = 1;
+constexpr render::Point kTipBoxAt{15, 49};
+constexpr render::Point kTipTextAt{18, 54};
+constexpr std::int32_t kTipIndent = 3;
+constexpr std::int32_t kGateTipPadX = 7;
+constexpr std::int32_t kGateTipPadY = 5;
+constexpr std::int32_t kGateFieldRight = 239;  // x of the first gate field's right edge - 3 (then 12 less per gate)
+constexpr std::int32_t kGateFieldTop = 249;
+constexpr std::int32_t kGateFieldWidth = 16;  // the field takes both edges: 15 + 1 pixels
+constexpr std::int32_t kGateFieldHeight = 16;
 constexpr std::size_t kBuildingNameFirst = 295;  // TECHNAME index of building id 0
 constexpr std::int32_t kBuildingGap = 5;         // above the first special building line
 constexpr std::int32_t kSpecialGap = 4;          // above a planet special line that has no building lines
@@ -489,33 +501,10 @@ std::string roman(std::size_t n) {
     return n < kRoman.size() ? std::string{kRoman[n]} : std::to_string(n);
 }
 
-// The hover box: a darkened rectangle (colours scaled to 50 %, nearest in 32..255) with a bevelled frame and the lines.
-void draw_info_box(Surface& surface, const StarSystemPopupArt& art, const PopupPlanet& p, render::Point origin,
-                   const render::ClipRect& clip) {
-    if (!art.fonts || p.info.empty()) {
-        return;
-    }
+// A rectangle with its colours scaled to 50 % (nearest colour in 32..255) and a bevelled frame.
+void draw_darkened_box(Surface& surface, std::int32_t x0, std::int32_t y0, std::int32_t w, std::int32_t h,
+                       const render::ClipRect& clip) {
     auto& fb = surface.pixels();
-    render::TextStyle style;
-    style.font = kInfoFont;
-    style.colours = kInfoColours;
-    style.hspace = kInfoHSpace;
-    std::int32_t widest = 0;
-    for (const std::string& line : p.info) {
-        widest = std::max(widest, render::text_width(*art.fonts, style, line));
-    }
-    const auto lines = static_cast<std::int32_t>(p.info.size());
-    const auto gap_before = [&](std::int32_t i) {
-        return static_cast<std::size_t>(i) < p.info_gaps.size() ? p.info_gaps[static_cast<std::size_t>(i)] : 0;
-    };
-    std::int32_t gaps = 0;
-    for (std::int32_t i = 0; i < lines; ++i) {
-        gaps += gap_before(i);
-    }
-    const std::int32_t w = widest + kInfoWidthExtra;
-    const std::int32_t h = 12 + (lines - 1) * kInfoPitch + kInfoHeightExtra + gaps;
-    const std::int32_t x0 = origin.x + kInfoBoxAt.x;
-    const std::int32_t y0 = origin.y + kInfoBoxAt.y;
     const std::int32_t x1 = x0 + w - 1;
     const std::int32_t y1 = y0 + h - 1;
     const formats::Vga6Palette& palette = surface.palette();
@@ -563,6 +552,36 @@ void draw_info_box(Surface& surface, const StarSystemPopupArt& art, const PopupP
             put_clipped(fb, clip, x, y, c);
         }
     }
+}
+
+// The hover box: a darkened rectangle (colours scaled to 50 %, nearest in 32..255) with a bevelled frame and the lines.
+void draw_info_box(Surface& surface, const StarSystemPopupArt& art, const PopupPlanet& p, render::Point origin,
+                   const render::ClipRect& clip) {
+    if (!art.fonts || p.info.empty()) {
+        return;
+    }
+    auto& fb = surface.pixels();
+    render::TextStyle style;
+    style.font = kInfoFont;
+    style.colours = kInfoColours;
+    style.hspace = kInfoHSpace;
+    std::int32_t widest = 0;
+    for (const std::string& line : p.info) {
+        widest = std::max(widest, render::text_width(*art.fonts, style, line));
+    }
+    const auto lines = static_cast<std::int32_t>(p.info.size());
+    const auto gap_before = [&](std::int32_t i) {
+        return static_cast<std::size_t>(i) < p.info_gaps.size() ? p.info_gaps[static_cast<std::size_t>(i)] : 0;
+    };
+    std::int32_t gaps = 0;
+    for (std::int32_t i = 0; i < lines; ++i) {
+        gaps += gap_before(i);
+    }
+    const std::int32_t w = widest + kInfoWidthExtra;
+    const std::int32_t h = 12 + (lines - 1) * kInfoPitch + kInfoHeightExtra + gaps;
+    const std::int32_t x0 = origin.x + kInfoBoxAt.x;
+    const std::int32_t y0 = origin.y + kInfoBoxAt.y;
+    draw_darkened_box(surface, x0, y0, w, h, clip);
     std::int32_t extra = 0;
     for (std::int32_t i = 0; i < lines; ++i) {
         extra += gap_before(i);
@@ -571,15 +590,66 @@ void draw_info_box(Surface& surface, const StarSystemPopupArt& art, const PopupP
     }
 }
 
-// The corner brackets: the 35x35 picture centred on the planet, its three shades recoloured to the owner's ramp.
-void draw_brackets(Surface& surface, const StarSystemPopupArt& art, const PopupPlanet& p, render::Point origin,
-                   const render::ClipRect& clip) {
-    if (!art.bracket || p.kind == 1) {  // an asteroid field gets no brackets
+// The tooltip box of a fleet or gate icon: darkened box at the info box's place, the text in the owner's colour.
+void draw_tip(Surface& surface, const StarSystemPopupArt& art, const PopupTip& tip, render::Point origin,
+              const render::ClipRect& clip) {
+    if (!art.fonts) {
         return;
     }
-    const std::vector<std::uint8_t> pic = rasterize(*art.bracket);
-    const std::int32_t w = art.bracket->size.w;
-    const std::int32_t h = art.bracket->size.h;
+    const render::FontSet& fonts = *art.fonts;
+    render::TextStyle style;
+    style.colours = tip.colours;
+    const std::int32_t bx = origin.x + kTipBoxAt.x;
+    const std::int32_t by = origin.y + kTipBoxAt.y;
+    if (tip.kind == PopupTip::Kind::gate) {
+        style.font = kGateTipFont;
+        style.hspace = kTipHSpace;
+        const std::int32_t limit = render::text_width(fonts, style, tip.label) + 2;
+        const std::vector<std::string> lines = wrap_paragraph(fonts, style, tip.text, limit);
+        const std::int32_t pitch = fonts.faces[style.font].height + fonts.faces[style.font].vspace;
+        std::int32_t widest = 0;
+        for (const std::string& l : lines) {
+            widest = std::max(widest, render::text_width(fonts, style, l));
+        }
+        draw_darkened_box(surface, bx, by, widest + 12, static_cast<std::int32_t>(lines.size()) * pitch + 5, clip);
+        for (std::size_t i = 0; i < lines.size(); ++i) {
+            render::draw_text(surface.pixels(), fonts, style,
+                              {bx + kGateTipPadX, by + kGateTipPadY + static_cast<std::int32_t>(i) * pitch}, lines[i],
+                              &clip);
+        }
+        return;
+    }
+    style.font = kTipFont;
+    style.hspace = kTipHSpace;
+    const std::int32_t height = fonts.faces[style.font].height;
+    const std::int32_t pitch = height + 1;
+    std::int32_t widest = render::text_width(fonts, style, tip.title);
+    for (const std::string& l : tip.lines) {
+        widest = std::max(widest, render::text_width(fonts, style, l) + kTipIndent);
+    }
+    const auto rows = static_cast<std::int32_t>(tip.lines.size()) + 1;
+    const std::int32_t h = tip.kind == PopupTip::Kind::monster ? height : rows * pitch;
+    draw_darkened_box(surface, bx, by, widest + 10, h + 5, clip);
+    const std::int32_t tx = origin.x + kTipTextAt.x;
+    const std::int32_t ty = origin.y + kTipTextAt.y;
+    render::draw_text(surface.pixels(), fonts, style, {tx, ty}, tip.title, &clip);
+    for (std::size_t i = 0; i < tip.lines.size(); ++i) {
+        render::draw_text(surface.pixels(), fonts, style,
+                          {tx + kTipIndent, ty + (static_cast<std::int32_t>(i) + 1) * pitch}, tip.lines[i], &clip);
+    }
+}
+
+// The corner brackets: the 35x35 picture (7 frames, a pulse) centred on the planet. Its values 73..81 are replaced by
+// the owner's ramp (colour base + value - 73, colour 0 keeps them) or, for a planet without colony, by 6 + value - 73.
+void draw_brackets(Surface& surface, const StarSystemPopupArt& art, const PopupPlanet& p, render::Point origin,
+                   const render::ClipRect& clip, std::uint32_t frame) {
+    if (art.brackets.empty() || p.kind == 1) {  // an asteroid field gets no brackets
+        return;
+    }
+    const render::Sprite& sprite = *art.brackets[frame % art.brackets.size()];
+    const std::vector<std::uint8_t> pic = rasterize(sprite);
+    const std::int32_t w = sprite.size.w;
+    const std::int32_t h = sprite.size.h;
     const std::int32_t x0 = origin.x + kPopupPlanetBase.x + p.place.dx - w / 2;
     const std::int32_t y0 = origin.y + kPopupPlanetBase.y + p.place.dy - h / 2;
     for (std::int32_t y = 0; y < h; ++y) {
@@ -588,7 +658,9 @@ void draw_brackets(Surface& surface, const StarSystemPopupArt& art, const PopupP
             if (v == 0) {
                 continue;
             }
-            v = v == 78 ? p.bracket_colours[0] : v == 80 ? p.bracket_colours[1] : v == 81 ? p.bracket_colours[2] : v;
+            if (v >= kBracketFirstValue && v < kBracketFirstValue + 9) {
+                v = static_cast<std::uint8_t>(p.bracket_base + (v - kBracketFirstValue));
+            }
             put_clipped(surface.pixels(), clip, x0 + x, y0 + y, v);
         }
     }
@@ -629,6 +701,18 @@ std::string format_title(std::string_view format, std::string_view name) {
     std::string out{format};
     if (const auto at = out.find("%s"); at != std::string::npos) {
         out.replace(at, 2, name);
+    }
+    return out;
+}
+
+// A message with one "%d" or "%2d" (width 2, space padded) for a count.
+std::string format_count(std::string_view format, std::int32_t count) {
+    std::string out{format};
+    for (const std::string_view spec : {"%2d", "%d"}) {
+        if (const auto at = out.find(spec); at != std::string::npos) {
+            out.replace(at, spec.size(), spec == "%2d" ? std::format("{:2}", count) : std::to_string(count));
+            break;
+        }
     }
     return out;
 }
@@ -721,8 +805,12 @@ Expected<std::shared_ptr<const StarSystemPopupArt>, std::string> load_star_syste
         return Unexpected<std::string>{sun.error()};
     }
     art->sun = *sun;
-    if (auto bracket = assets.sprite(kArchive, kBracketEntry)) {
-        art->bracket = *bracket;
+    if (auto pic = assets.picture(kArchive, kBracketEntry)) {
+        for (std::size_t f = 0; f < (*pic)->frame_count; ++f) {
+            if (auto bracket = assets.sprite(kArchive, kBracketEntry, f)) {
+                art->brackets.push_back(*bracket);
+            }
+        }
     }
     std::shared_ptr<const formats::StringTable> estrings;
     if (auto e = assets.e_strings()) {
@@ -734,6 +822,15 @@ Expected<std::shared_ptr<const StarSystemPopupArt>, std::string> load_star_syste
         }
         auto r = t->at(n);
         return r ? std::string{*r} : std::string{};
+    };
+    std::shared_ptr<const std::vector<std::string>> names;
+    if (auto t = assets.tech_names()) {
+        names = *t;
+    }
+    const auto name_at = [&](std::size_t n) -> std::string { return names && n < names->size() ? (*names)[n] : ""; };
+    const auto count_line = [&](std::size_t number, std::int32_t count) {
+        auto fmt = h_string(**strings, number);
+        return fmt ? format_count(*fmt, count) : std::string{};
     };
     {
         // The strip: icon x = 18 + the widths (+3 each) of all earlier fleets of the list; a second fleet of the same
@@ -748,8 +845,58 @@ Expected<std::shared_ptr<const StarSystemPopupArt>, std::string> load_star_syste
             PopupIcon icon;
             icon.owner = f.owner;
             icon.sprite = *sprite;
+            icon.frames.push_back(*sprite);
+            if (auto pic = assets.picture(kArchive, kShipIconEntry + f.picture)) {
+                for (std::size_t k = 1; k < (*pic)->frame_count; ++k) {
+                    auto icon_frame = assets.sprite(kArchive, kShipIconEntry + f.picture, k);
+                    if (!icon_frame) {
+                        return Unexpected<std::string>{icon_frame.error()};
+                    }
+                    icon.frames.push_back(*icon_frame);
+                }
+            }
             icon.corner = {kShipIconX + advance, (kShipIconBarHeight - (*sprite)->size.h) / 2 + kShipIconBarTop};
+            icon.field = {icon.corner.x, icon.corner.y, (*sprite)->size.w + 1, (*sprite)->size.h + 1};
             advance += (*sprite)->size.w + kShipIconGap;
+            PopupTip tip;
+            if (f.owner >= 8) {
+                tip.kind = PopupTip::Kind::monster;
+                tip.title = f.head_name;
+                tip.colours.fill(kMonsterTextColours[1]);
+                tip.colours[0] = kMonsterTextColours[0];
+            } else {
+                const std::uint8_t base = kColourBase[std::min<std::size_t>(f.picture, 7)];
+                tip.colours.fill(static_cast<std::uint8_t>(base + 5));
+                tip.colours[0] = base;
+                auto fmt = h_string(**strings, kHFleetTitle);
+                if (!fmt) {
+                    return Unexpected<std::string>{fmt.error()};
+                }
+                tip.title = format_title(*fmt, f.owner < view.races.size() ? view.races[f.owner] : std::string{});
+                std::int32_t last_count = 0;
+                for (std::size_t c = 0; c < f.counts.by_hull.size(); ++c) {
+                    const std::int32_t n = f.counts.by_hull[c];
+                    if (n > 0) {
+                        tip.lines.push_back(std::format("{:2} {}", n, name_at((n == 1 ? kHullNameSingular : kHullNamePlural) + c)));
+                        last_count = n;
+                    }
+                }
+                // The plural of the colony ship line passes no count to the original's formatter: it prints whatever
+                // the stack holds there, the count of the line printed before it (hypothesis).
+                if (f.counts.colony_ships > 0) {
+                    const bool one = f.counts.colony_ships == 1;
+                    tip.lines.push_back(count_line(kHColonyShip + (one ? 0 : 1), one ? 1 : last_count));
+                }
+                if (f.counts.outpost_ships > 0) {
+                    tip.lines.push_back(count_line(kHColonyShip + 2 + (f.counts.outpost_ships == 1 ? 0 : 1),
+                                                   f.counts.outpost_ships));
+                }
+                if (f.counts.transports > 0) {
+                    tip.lines.push_back(count_line(kHColonyShip + 4 + (f.counts.transports == 1 ? 0 : 1),
+                                                   f.counts.transports));
+                }
+            }
+            icon.tip = std::move(tip);
             if (f.owner < slots.size()) {
                 slots[f.owner] = std::move(icon);
             }
@@ -759,8 +906,12 @@ Expected<std::shared_ptr<const StarSystemPopupArt>, std::string> load_star_syste
                 art->ships.push_back(std::move(*icon));
             }
         }
-        const auto add_gate = [&](bool present, std::size_t entry, std::int32_t dx,
-                                  std::int32_t dy) -> Expected<bool, std::string> {
+        // The gates: the first kind (star byte +0x3F) names the empires of its bit field by race, the second (+0x40) by
+        // leader; the mouse field of a gate sits 12 pixels further left when an earlier gate exists.
+        const std::uint8_t viewer_base = kColourBase[std::min<std::size_t>(view.viewer_colour, 7)];
+        std::int32_t field_right = kGateFieldRight;
+        const auto add_gate = [&](bool present, std::size_t entry, std::int32_t dx, std::int32_t dy, std::size_t label,
+                                  std::uint8_t bits, const std::vector<std::string>& owners) -> Expected<bool, std::string> {
             if (!present) {
                 return true;
             }
@@ -768,19 +919,42 @@ Expected<std::shared_ptr<const StarSystemPopupArt>, std::string> load_star_syste
             if (!sprite) {
                 return Unexpected<std::string>{sprite.error()};
             }
-            art->gates.push_back({.owner = 0, .sprite = *sprite, .corner = {kGateAt.x + dx, kGateAt.y + dy}});
+            PopupIcon icon{.owner = 0, .sprite = *sprite, .corner = {kGateAt.x + dx, kGateAt.y + dy}};
+            icon.frames.push_back(*sprite);
+            icon.field = {field_right - 12, kGateFieldTop, kGateFieldWidth, kGateFieldHeight};
+            field_right -= 12;
+            auto fmt = h_string(**strings, label);
+            if (!fmt) {
+                return Unexpected<std::string>{fmt.error()};
+            }
+            PopupTip tip;
+            tip.kind = PopupTip::Kind::gate;
+            tip.label = *fmt;
+            tip.text = *fmt;
+            std::string joined;
+            for (std::size_t k = 0; k < owners.size() && k < 8; ++k) {
+                if (((bits >> k) & 1U) != 0) {
+                    joined += owners[k] + ", ";
+                }
+            }
+            tip.text += joined;
+            tip.text.erase(tip.text.size() >= 2 ? tip.text.size() - 2 : 0);
+            tip.text += ")";
+            tip.colours.fill(static_cast<std::uint8_t>(viewer_base + 6));
+            tip.colours[0] = viewer_base;
+            icon.tip = std::move(tip);
+            art->gates.push_back(std::move(icon));
             return true;
         };
-        if (auto r = add_gate(view.gate_first, kGateFirstEntry, 0, 0); !r) {
+        if (auto r = add_gate(view.gate_first, kGateFirstEntry, 0, 0, kHGateLabel + 2, view.gate_first_empires, view.races);
+            !r) {
             return Unexpected<std::string>{r.error()};
         }
-        if (auto r = add_gate(view.gate_second, kGateSecondEntry, view.gate_first ? -12 : 0, 1); !r) {
+        if (auto r = add_gate(view.gate_second, kGateSecondEntry, view.gate_first ? -12 : 0, 1, kHGateLabel + 3,
+                              view.gate_second_empires, view.leaders);
+            !r) {
             return Unexpected<std::string>{r.error()};
         }
-    }
-    std::shared_ptr<const std::vector<std::string>> names;
-    if (auto t = assets.tech_names()) {
-        names = *t;
     }
     const bool details = view.omniscient ||
                          std::any_of(view.slots.begin(), view.slots.end(),
@@ -921,7 +1095,7 @@ Expected<std::shared_ptr<const StarSystemPopupArt>, std::string> load_star_syste
                 }
             }
             if (slot.colony != sim::kNoColony) {
-                p.bracket_colours = kBracketRamps[std::min<std::size_t>(slot.owner_colour, 7)];
+                p.bracket_base = kColourBase[std::min<std::size_t>(slot.owner_colour, 7)];
             }
         }
         p.own = slot.own && !slot.outpost;
@@ -999,7 +1173,7 @@ std::vector<std::string> wrap_paragraph(const render::FontSet& fonts, const rend
 }
 
 void draw_star_system_popup(Surface& surface, const StarSystemPopupArt& art, render::Point origin,
-                            std::uint32_t frame_counter, std::optional<std::size_t> hover) {
+                            std::uint32_t frame_counter, const PopupHover& hover) {
     const std::optional<render::ClipRect> saved_clip = surface.clip();
     surface.set_clip(kPopupClip);
     const render::ClipRect clip = kPopupClip;
@@ -1028,15 +1202,26 @@ void draw_star_system_popup(Surface& surface, const StarSystemPopupArt& art, ren
                 surface.draw(*p.marker, {origin.x + p.marker_corner.x, origin.y + p.marker_corner.y});
             }
         }
-        if (hover && *hover < art.planets.size()) {
-            draw_brackets(surface, art, art.planets[*hover], origin, clip);
-            draw_info_box(surface, art, art.planets[*hover], origin, clip);
+        if (hover.planet && *hover.planet < art.planets.size()) {
+            draw_brackets(surface, art, art.planets[*hover.planet], origin, clip, hover.bracket_frame);
+            draw_info_box(surface, art, art.planets[*hover.planet], origin, clip);
         }
-        for (const PopupIcon& icon : art.ships) {
-            surface.draw(*icon.sprite, {origin.x + icon.corner.x, origin.y + icon.corner.y});
+        // A fleet icon under the pointer gets its tooltip first, then plays its frames; the others show frame 0.
+        for (std::size_t k = 0; k < art.ships.size(); ++k) {
+            const PopupIcon& icon = art.ships[k];
+            const bool hot = hover.ship && *hover.ship == k;
+            if (hot && icon.tip) {
+                draw_tip(surface, art, *icon.tip, origin, clip);
+            }
+            const render::Sprite& sprite =
+                hot && !icon.frames.empty() ? *icon.frames[hover.icon_frame % icon.frames.size()] : *icon.sprite;
+            surface.draw(sprite, {origin.x + icon.corner.x, origin.y + icon.corner.y});
         }
         for (const PopupIcon& icon : art.gates) {
             surface.draw(*icon.sprite, {origin.x + icon.corner.x, origin.y + icon.corner.y});
+        }
+        if (hover.gate && *hover.gate < art.gates.size() && art.gates[*hover.gate].tip) {
+            draw_tip(surface, art, *art.gates[*hover.gate].tip, origin, clip);
         }
     } else if (art.fonts && !art.description.empty()) {
         render::TextStyle style;
@@ -1091,14 +1276,35 @@ StarSystemPopup::StarSystemPopup(std::shared_ptr<const StarSystemPopupArt> art, 
 Transition StarSystemPopup::handle(const InputEvent& event) {
     if (event.type == InputEvent::Type::mouse_move) {
         // The last planet whose icon contains the pointer (the original keeps the last matching field; the icon box
-        // is the planet sprite's, hypothesis).
-        hover_.reset();
+        // is the planet sprite's, hypothesis). The strip and gate fields win over planets, first registered first.
+        const std::optional<std::size_t> before_ship = hover_.ship;
+        hover_.planet.reset();
+        hover_.ship.reset();
+        hover_.gate.reset();
         for (std::size_t k = 0; k < art_->planets.size(); ++k) {
             const PopupPlanet& p = art_->planets[k];
             const render::Rect icon{origin_.x + p.corner.x, origin_.y + p.corner.y, p.dim, p.dim};
             if (icon.contains(event.pos)) {
-                hover_ = k;
+                hover_.planet = k;
             }
+        }
+        const render::Point rel{event.pos.x - origin_.x, event.pos.y - origin_.y};
+        for (std::size_t k = 0; k < art_->ships.size(); ++k) {
+            if (art_->ships[k].field.contains(rel)) {
+                hover_.ship = k;
+                hover_.planet.reset();
+                break;
+            }
+        }
+        for (std::size_t k = 0; k < art_->gates.size(); ++k) {
+            if (art_->gates[k].field.contains(rel)) {
+                hover_.gate = k;
+                hover_.planet.reset();
+                break;
+            }
+        }
+        if (hover_.ship != before_ship) {
+            hover_.icon_frame = 1;  // the last draw of a non-hovered icon left its frame counter at 1
         }
         return Transition::stay();
     }
@@ -1129,6 +1335,15 @@ Transition StarSystemPopup::handle(const InputEvent& event) {
 void StarSystemPopup::draw(Surface& surface) {
     draw_star_system_popup(surface, *art_, origin_, frame_counter_, hover_);
     frame_counter_ = (frame_counter_ + 1) % 32000;
+    // Drawing a picture advances its frame: the pulse of the brackets goes on while a planet is hovered, and the
+    // hovered fleet icon plays its frames (the pictures keep their frame between draws).
+    if (hover_.planet && !art_->brackets.empty()) {
+        hover_.bracket_frame = (hover_.bracket_frame + 1) % static_cast<std::uint32_t>(art_->brackets.size());
+    }
+    if (hover_.ship && *hover_.ship < art_->ships.size() && !art_->ships[*hover_.ship].frames.empty()) {
+        hover_.icon_frame =
+            (hover_.icon_frame + 1) % static_cast<std::uint32_t>(art_->ships[*hover_.ship].frames.size());
+    }
 }
 
 }  // namespace openmoo2::ui

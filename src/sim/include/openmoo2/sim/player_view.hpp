@@ -48,6 +48,8 @@ struct FleetSight {
     std::uint16_t x = 0;           // galaxy position of the ships (used for in_transit)
     std::uint16_t y = 0;
     std::uint16_t ships = 0;  // ships of the fleet that are seen
+    FleetCounts counts{};     // all ships of the owner at the head ship's position (the star system popup's tooltip)
+    std::string head_name{};  // name of the fleet's first ship (the tooltip of a monster fleet)
     // Movement line (docs/re/galaxy-map.md "Movement lines"): the star it runs to, kNoStar when the viewer sees none.
     std::uint16_t line_to = kNoStar;
     std::int16_t eta = -1;  // turns left shown as the "eta" text next to the line; -1 = no text (fleet not in transit)

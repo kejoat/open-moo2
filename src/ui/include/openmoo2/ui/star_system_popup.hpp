@@ -5,7 +5,8 @@
 // star shows its description paragraph instead. The icon of one of the player's own colonies opens the colony screen
 // (docs/re/colony-screen.md "Opening and leaving the screen"); the CLOSE button and Escape close the box.
 // The planet under the pointer gets corner brackets and a darkened info box (docs/re/star-system-popup.md "Hover").
-// The bottom bar shows one icon per fleet owner and the gate icons. Not drawn yet: the star special line.
+// The bottom bar shows one icon per fleet owner and the gate icons; hovering one shows its tooltip box (docs/re/
+// star-system-popup.md "Hover texts"). Not drawn yet: the star special line.
 #include <array>
 #include <cstdint>
 #include <functional>
@@ -70,20 +71,48 @@ struct PopupPlanet {
     std::uint16_t colony = sim::kNoColony;
     std::vector<std::string> info{};                          // the hover box's lines (top to bottom)
     std::vector<std::int32_t> info_gaps{};                    // extra pixels above each line (same size as info)
-    std::array<std::uint8_t, 3> bracket_colours{11, 13, 14};  // screen colours of bracket picture values 78, 80, 81
+    std::uint8_t bracket_base = 6;  // first screen colour of the bracket's ramp (6: no colony, else the owner's colour)
+};
+
+// The tooltip box of a strip or gate icon: the lines are the player's own data (strings of the data's language).
+struct PopupTip {
+    enum class Kind : std::uint8_t {
+        fleet,    // title (racial fleet label) and one indented line per ship kind
+        monster,  // the name of the fleet's first ship, one line
+        gate,     // a paragraph that wraps at the width of its label
+    };
+    Kind kind = Kind::fleet;
+    std::string title{};
+    std::vector<std::string> lines{};
+    std::string label{};  // gate: the label without the owners (its width limits the paragraph)
+    std::string text{};   // gate: the label followed by the owners and a closing bracket
+    std::array<std::uint8_t, 8> colours{};
 };
 
 // One icon of the bottom strip (a fleet of one empire or monster owner) or a gate icon.
 struct PopupIcon {
     std::uint8_t owner = 0;
-    std::shared_ptr<const render::Sprite> sprite{};
-    render::Point corner{};  // relative to the box
+    std::shared_ptr<const render::Sprite> sprite{};  // frame 0
+    render::Point corner{};                          // relative to the box
+    // Every frame of a strip icon: the hovered icon plays them (a non-hovered one shows frame 0 every time).
+    std::vector<std::shared_ptr<const render::Sprite>> frames{};
+    render::Rect field{};  // the mouse field, relative to the box
+    std::optional<PopupTip> tip{};
+};
+
+// What the pointer is on and the animation phases (the original keeps them in its picture buffers).
+struct PopupHover {
+    std::optional<std::size_t> planet{};  // index into art.planets
+    std::optional<std::size_t> ship{};    // index into art.ships
+    std::optional<std::size_t> gate{};    // index into art.gates
+    std::uint32_t bracket_frame = 0;      // frame 0..6 of the bracket picture (it pulses)
+    std::uint32_t icon_frame = 1;         // frame of the hovered fleet icon
 };
 
 struct StarSystemPopupArt {
     bool explored = false;
     std::shared_ptr<const render::Sprite> frame{};
-    std::shared_ptr<const render::Sprite> bracket{};  // the hover corner brackets
+    std::vector<std::shared_ptr<const render::Sprite>> brackets{};  // the hover corner brackets, every frame
     std::shared_ptr<const render::Sprite> sun{};
     render::Point sun_corner{};
     bool sun_after_planets = false;
@@ -101,9 +130,9 @@ struct StarSystemPopupArt {
 
 // Draws the box with its top-left corner at `origin` (clip: the map window). `frame_counter` is the original's global
 // popup frame counter: planet frame = counter % frame count. The screen palette gets colours 192..255.
-// `hover` = index into art.planets of the planet under the pointer (brackets and info box).
+// `hover`: the planet under the pointer (brackets and info box), the fleet or gate icon (tooltip) and the frames.
 void draw_star_system_popup(Surface& surface, const StarSystemPopupArt& art, render::Point origin,
-                            std::uint32_t frame_counter, std::optional<std::size_t> hover = std::nullopt);
+                            std::uint32_t frame_counter, const PopupHover& hover = {});
 
 // The lines a paragraph breaks into (the original's printer: breaks at spaces, a word wider than the line is split).
 [[nodiscard]] std::vector<std::string> wrap_paragraph(const render::FontSet& fonts, const render::TextStyle& style,
@@ -126,7 +155,7 @@ private:
     render::Point origin_;
     OpenColony open_colony_;
     std::uint32_t frame_counter_ = 0;
-    std::optional<std::size_t> hover_{};
+    PopupHover hover_{};
 };
 
 }  // namespace openmoo2::ui
