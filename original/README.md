@@ -424,6 +424,17 @@ accumulators are 10 entries (u16 at +0xB4, s16 at +0xC8). **Side effect:** leavi
 queue and turns an empty first slot into the default item, so merely viewing changes the save (a read-only view in
 the remake must not). Open: roads/vegetation, the production row layout rule, the left system panel, texts, popups.
 
+## Diplomacy (#90, [`docs/re/diplomacy.md`](../docs/re/diplomacy.md))
+
+*Verified 2026-12-15:* the record-level diplomacy routines are modelled in `tools/diplomacy.py` (relation events,
+declaring war or peace, breaking a pact, ending trade, research and tribute, the Races-screen pending queue that
+starts a war at the turn end, the AI's answer score, the per-turn relaxation, drift, recovery and pressure at the
+higher difficulties, the new-game start) and checked with the routine oracle (31 checks x 3,000 random 8-record
+tables, whole table + registers + RNG state, 0 mismatches; negative control caught). Live: a pending war became war on
+both sides at the turn end as modelled; a refused pact proposal cost the AI's four relation parts 10 each **plus**
+`rnd(30) + 20` on the first part (this corrects the earlier "only 10" note). Open: the AI initiative routines
+(AI-to-AI treaties, war planner, offers to the human, audience reply picking) are static reading only.
+
 ## Galaxy generator (#70, [`docs/re/galaxy-generator.md`](../docs/re/galaxy-generator.md))
 
 *Verified 2026-12-15:* `tools/galaxygen.py` (driven by `moo2rng.py`) reproduces 12 recorded new games exactly: every
