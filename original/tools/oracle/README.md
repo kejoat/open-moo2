@@ -52,6 +52,9 @@ The EXE defaults to `original/install/1.31-en/ORION2.EXE` of this checkout or a 
   routines (`--only NAME[,NAME]`, `-n COUNT`); results in `docs/re/combat.md`. `Oracle.run(start, until)` runs the middle
   of a routine on a fresh frame (used for the auto-resolve round loop), and `replace` stand-ins may return a dict of
   registers (`{"ecx": v}`) for callees that answer in more than EAX.
+- `check_diplomacy.py` (#90): 31 checks of the diplomacy model `original/tools/diplomacy.py` (relation events, treaty changes,
+  per-turn steps, answer score, value helpers; `--only NAME[,NAME]`, `-n COUNT`, `--control`); callees into the galaxy, officer and
+  notice code are replaced by `Oracle.replace` stand-ins that the model shares; results in `docs/re/diplomacy.md`.
 
 ## Adding a routine check
 
