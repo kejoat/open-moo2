@@ -171,6 +171,9 @@ struct CombatHooks {
     std::function<void(int)> retarget_missile = [](int) {};
     std::function<void(int, int)> destroy_ship = [](int, int) {};                   // (ship, how)
     std::function<void(int, int, int, int)> take_ship = [](int, int, int, int) {};  // (ship, x, y, text flag)
+    std::function<void(int, int, int, int, int)> capture;  // (ship, target, boarders, x, y); default: resolve_capture
+    std::function<std::pair<int, int>(int)> center_offsets = [](int) { return std::pair<int, int>{0, 0}; };
+    std::function<void(int)> retarget_missiles_at = [](int) {};  // stacks aimed at a ship pick new targets
     std::function<int()> planet_defences = []() { return 0; };
     // auto-resolve loader (0x416cf): best known components of a player, outside combat
     std::function<int(int)> best_missile = [](int) { return 0; };
@@ -267,6 +270,16 @@ public:
     void leader_combat_bonuses(const std::vector<int>& fleet, int n, std::array<int, 5>& best) const;
     [[nodiscard]] int leader_skill_b(int officer) const;
     [[nodiscard]] int leader_engineer(int officer) const;
+
+    // ---- fighters, special weapons, energy store (section 7b) ----
+    std::pair<int, int> fighter_bomb(int m, int facing);
+    std::pair<int, int> fighter_beam(int m, int facing, int at_missile);
+    void special_gyro(int a, int t, int shots);
+    void special_web(int a, int t, int slot);
+    void special_all_facings(int a, int t, int shots);
+    void special_hold(int a, int t);
+    void special_weapon(int a, int x, int y, int t, int slot, int at_missile, int draw_effects = 0);
+    void energy_discharge(int a, int t);
 
     // ---- ground fights: boarding and raids (section 7c) ----
     [[nodiscard]] int fleet_leader_bonus(int owner, bool commando) const;  // else the security bonus

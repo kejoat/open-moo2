@@ -2,4 +2,4 @@
 # So far: the RNG (header only), the galaxy records and the player view of the read-only galaxy map (#61).
 openmoo2_add_module(sim SOURCES src/player_view.cpp src/galaxy_rules.cpp src/galaxy_generator.cpp src/economy_rules.cpp
     src/economy.cpp src/economy_growth.cpp src/economy_empire.cpp src/economy_turn.cpp src/economy_production.cpp
-    src/combat_rules.cpp src/combat_core.cpp src/combat_damage.cpp src/combat_missile.cpp src/combat_auto.cpp src/ground.cpp src/combat_ground.cpp DEPS openmoo2::core)
+    src/combat_rules.cpp src/combat_core.cpp src/combat_damage.cpp src/combat_missile.cpp src/combat_auto.cpp src/combat_special.cpp src/ground.cpp src/combat_ground.cpp DEPS openmoo2::core)
