@@ -218,6 +218,19 @@ point from which its one-turn step ends exactly at the human fleet's end point; 
 between stars**, nothing happened (no dialog, no stop, no battle), and the model equalled the game for every moving ship. Fleets
 can therefore pass or share a point in deep space unhindered; battles are only searched at stars.
 
+## C++ port (issue #139)
+
+`sim/movement.hpp` (`Movement`; sources `movement*.cpp`) ports the whole model (step, arrival, movement pass, supply range, black hole
+path, officers, empire speed and range, trip planner, move order, recomputed arrival times, retreat pass, supply recall) in pure integer
+code; the numbers are the rule tables `movement.rules` (docs/tools/rule-tables.md) and `leaders.rules`. The state is the original's record
+layout as bytes (players, ships, stars with the extra map point record, leaders, colonies, planets) plus the nebula pictures, which come
+from the player's own data. Parity: `original/tools/movement_unit_cases.py` writes `tests/sim/movement_cases.inc` (60 invented worlds,
+about 5600 operations, each with the model's result, changed bytes, effects, random state and the empires' moved flags), replayed by
+`tests/sim/movement_test.cpp` with negative controls on the rule values; endless trip loops are an error flag in both. Data-gated:
+`original/tools/movement_save_cases.py` + `tests/sim/movement_save_parity_test.cpp` run seven stages (pass, empires, etas, plan, order,
+recall, retreat) on real saves; *verified 2026-12-15*: 124 saves, 868 stages equal; changed drive and fuel values fail it. Not in a save and
+therefore fixed in that run: the nebula pictures (none) and the hyperspace-flux switch (off).
+
 ## Not covered / open
 
 * Not run live: a move order from between stars across a black hole (needs a redirect of a ship in flight by GUI; the path test itself is

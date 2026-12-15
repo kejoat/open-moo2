@@ -117,6 +117,16 @@ attitude events, election threshold (`council.*`). `endgame.rules`: the parts of
 pick codes (`endgame.*`). Typed by `sim/event_rules.hpp` and `sim/council_rules.hpp`. Numbers only; the race-pick cost record comes from
 the player's own data at run time.
 
+## Movement tables (area `movement`)
+
+The numbers of fleet movement ([`../re/fleet-movement.md`](../re/fleet-movement.md)), all in `movement.rules`: `movement.drive` (one row per
+drive 1..6: technology number, parsecs per turn), `movement.fuel_cell` (one row per fuel cell 1..5: technology number, supply range in
+parsecs, 255 = unlimited), `movement.fast_ships_bonus` (extra parsecs per turn of the fast-ships trait), `movement.zone_radius_sq` (squared
+map units of the zone around a rival's flagged star that slows a ship), `movement.nebula_solid` (a nebula picture cell above this value is
+nebula) and `movement.black_hole_radius` (map units within which a path counts as passing a black hole). The geometry (30 map units = 1
+parsec, cells of 3 units) stays in the code. The tables are the values of the 1.31 build; 1.30 and 1.31 are equal. Typed by
+`sim/movement_rules.hpp`.
+
 ## Where the program looks
 
 `openmoo2` reads the base set once at start: `--rules DIR` (a folder that holds `classic-1.31/`), else the variable
@@ -127,7 +137,7 @@ message (exit code 1); the message of a missing folder lists every place that wa
 ## For programmers
 
 - `core/rule_file.hpp`: `RuleFile::parse`, `add_base`, `apply_overlay` (text in, no I/O).
-- `sim/galaxy_rules.hpp`, `sim/economy_rules.hpp`, `sim/combat_rules.hpp`, `sim/research_rules.hpp`, `sim/leader_rules.hpp`, `sim/event_rules.hpp`, `sim/council_rules.hpp`, `sim/diplomacy_rules.hpp`, `sim/espionage_rules.hpp`: `GalaxyRules::from_rule_file`, `EconomyRules::from_rule_file`, `CombatRules::from_rule_file`, `ResearchRules::from_rule_file`, `DiplomacyRules::from_rule_file`, `EspionageRules::from_rule_file` (typed,
+- `sim/galaxy_rules.hpp`, `sim/economy_rules.hpp`, `sim/combat_rules.hpp`, `sim/research_rules.hpp`, `sim/leader_rules.hpp`, `sim/event_rules.hpp`, `sim/council_rules.hpp`, `sim/diplomacy_rules.hpp`, `sim/espionage_rules.hpp`, `sim/movement_rules.hpp` (`MovementRules::from_rule_file`): `GalaxyRules::from_rule_file`, `EconomyRules::from_rule_file`, `CombatRules::from_rule_file`, `ResearchRules::from_rule_file`, `DiplomacyRules::from_rule_file`, `EspionageRules::from_rule_file` (typed,
   validated); the simulation only ever sees these structs.
 - `content/rule_set.hpp`: `load_rule_set`, `load_galaxy_rules`, `load_game_rules(root, base, overlays)` (all typed rules
   at once) read the folders; `find_rule_root` is the search above.
