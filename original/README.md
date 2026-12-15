@@ -560,7 +560,12 @@ forces, empty colonies (each building has a 1 in 10 chance per turn to vanish), 
 spies, special pops and housing (`tools/economy_turn.py` for turn pairs). Oracle: 903 cases per stage, 0 mismatches,
 negative controls caught. Turn pairs: every human-empire colony matches; 6 AI colonies stay unexplained because the
 AI planner changes queues and jobs before the step (*hypothesis*). 108 of 116 local saves reproduce byte for byte.
-Not modelled: ship completion, the automatic builder, queue editing, building effects. **In the remake (#96):** the
+Not modelled: ship completion, the automatic builder, queue editing, building effects. **AI colony planner (#122,
+verified 2026-12-15):** the planner that runs before the colony step (job assignment, clearing queues after a new
+tech, freighter top-up, buying outright, its pop comparators and the library sort, whose tie order depends on the
+array's address alignment) is in `tools/ai_colonies.py`, oracle-checked (0 mismatches); with it the turn pairs
+explain the earlier unexplained AI colonies in 30 of 32 pairs. Open (#127): the AI's building choice, the empire
+building planner and needs, the AI data pass. **In the remake (#96):** the
 whole economy (colony pass, shipping, growth, specialty, empire sums, officers, turn step, production) is ported to
 C++ (`sim`) with its values in `data/rules/classic-1.31/economy.rules` (16 tables, our own format); it equals the
 Python model on 15 generated cases and on 136 local saves (data-gated test, whole pass and one turn with production).
