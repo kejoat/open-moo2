@@ -64,6 +64,7 @@ class AICheck(C.Check):
             A.ROUND_SHARE = 49
             A.BOMB_CUTOFF_ADD = 1
             A.REFIT_SAFE_TURNS = 2
+            A.PREVIEW_FLAGS = 14
             A.REFIT_POP_MIN = 7
 
     def world_case(self, rng: random.Random):
@@ -206,6 +207,8 @@ class AICheck(C.Check):
             r = o.call(0x6678C, eax=bit).eax & 0xFF
             m = int(A.mod_bit_allowed(w, None if sel < 0 else ids[sel], bit))
             self.note("modbit", r == m, (sel, ids, bit), r, m)
+        if want("preview"):
+            self.preview_case(rng, t, cur, flag, w)
         if want("cheat"):
             self.cheat_case(rng, t, cur, flag, w, p, diff)
         if want("refit"):
@@ -307,6 +310,37 @@ def _refresh_case(self, rng, t, cur, flag, w, p, diff) -> None:
 
 
 AICheck.refresh_case = _refresh_case
+
+
+def _preview_case(self, rng, t, cur, flag, w) -> None:
+    """0x66810 / 0x66870: the design screen's preview of the selected weapon with one more arc bit or modifier bit."""
+    o = self.o
+    arr = self.out + 0x20
+    ids = [rng.randrange(0, 46) for _ in range(8)]
+    for k in range(8):
+        o.w16(arr + 6 * k, ids[k])
+    o.w32(0x18A694, arr)
+    sel = rng.choice([-1, 0, 1, 3, 7])
+    o.w16(0x193972, sel & 0xFFFF)
+    arc = rng.choice([0, 1, 2, 4, 8, 0x10, 0x11, 0x15, rng.randrange(0, 0x20), 0xFFFF])
+    ammo = rng.choice([0, 2, 5, 10, 15, 20, 3, rng.randrange(0, 40)])
+    mods = rng.choice([0, 2, 4, 0x4000, 8, 0x2002, 0x7FFF, rng.getrandbits(15), rng.getrandbits(16)])
+    flags = [rng.choice([0, 1, 1, 2, 0xFFFF]) for _ in range(15)]
+    o.w16(0x193976, arc)
+    o.w16(0x193978, ammo)
+    o.w16(0x193966, mods)
+    for i in range(15):
+        o.w16(0x1911B6 + 2 * i, flags[i])
+    bit = rng.randrange(0, 16)
+    wid = None if sel < 0 else ids[sel]
+    r1 = s16(o.call(0x66810, eax=bit).eax & 0xFFFF)
+    m1 = A.preview_arc_space(w, wid, bit, s16(ammo), s16(mods))
+    r2 = s16(o.call(0x66870, eax=bit).eax & 0xFFFF)
+    m2 = A.preview_mod_space(w, wid, bit, flags, s16(arc), s16(ammo))
+    self.note("preview", r1 == s16(m1) and r2 == s16(m2), (sel, ids, bit, arc, ammo, mods, flags), (r1, r2), (m1, m2))
+
+
+AICheck.preview_case = _preview_case
 
 
 def _cheat_case(self, rng, t, cur, flag, w, p, diff) -> None:

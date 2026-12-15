@@ -60,6 +60,87 @@ class ModBitTest(unittest.TestCase):
         self.assertFalse(A.mod_bit_allowed(w, None, 3))
 
 
+class PreviewTest(unittest.TestCase):
+    def test_previews_price_one_weapon_with_one_more_bit(self):
+        w = world()
+        beam = next(i for i, r in enumerate(RULES["design.weapon"]) if r[1] == 0 and i > 0)
+        base = S.weapon_space(w, 0, beam, 1, 0x10, 0, 0)
+        self.assertEqual(A.preview_arc_space(w, beam, 4, 0, 0), S.weapon_space(w, 0, beam, 1, 0x10, 0, 0))
+        self.assertEqual(A.preview_arc_space(w, beam, 1, 0, 0), S.weapon_space(w, 0, beam, 1, 2, 0, 0))
+        self.assertEqual(A.preview_mod_space(w, beam, 3, [0] * 15, 0x10, 0), S.weapon_space(w, 0, beam, 1, 0x10, 0, 8))
+        flags = [0] * 15
+        flags[5] = 1
+        flags[6] = 2                                         # only the value 1 counts as set
+        self.assertEqual(A.preview_mod_space(w, beam, 3, flags, 0x10, 0), S.weapon_space(w, 0, beam, 1, 0x10, 0, 8 | 0x20))
+        self.assertEqual(A.preview_arc_space(w, None, 1, 0, 0), 0)
+        self.assertGreaterEqual(base, 1)
+
+
+class OverFullTest(unittest.TestCase):
+    def test_build_needs_hull_space_at_least_used(self):
+        t = bytearray(S.TEMPLATE)
+        S.p32(t, S.T_HULL_SPACE, 25)
+        for used, ok in ((15, True), (25, True), (26, False), (40, False)):
+            S.p32(t, S.T_SPACE_USED, used)
+            self.assertEqual(A.build_button_exists(t), ok, used)
+
+    def test_live_frigate_speeds(self):
+        # live 2026-12-15: hull class 0, the first drive (2 parsecs): 14 at 15 of 25 used, 10 when over-full or exactly full
+        w = world()
+        t = bytearray(S.TEMPLATE)
+        S.p16(t, S.T_HULL, 0)
+        S.p16(t, S.T_DRIVE, 1)
+        S.p32(t, S.T_HULL_SPACE, 25)
+        for used, speed in ((15, 14), (25, 10), (40, 10)):
+            S.p32(t, S.T_SPACE_USED, used)
+            self.assertEqual(S.base_speed(w, t), speed, used)
+
+
+class RefitCheatTest(unittest.TestCase):
+    def setUp(self):
+        self.w = world()
+        self.w.p[0xA6:0xA8] = (100).to_bytes(2, "little")
+        self.queue = bytearray(A.REFIT_QUEUE_BYTES)
+        self.ships = bytearray(4 * S.SHIP_REC)
+        self.stars = bytearray(3 * 0x71)
+        self.human = bytearray(30)
+
+    def test_nothing_before_the_stardate_or_without_a_queue(self):
+        rng = Moo2Rng(5)
+        self.assertEqual(A.ai_ship_upgrade_cheat(self.w, rng, 0, self.queue, self.ships, self.stars, self.human, 5, 4, 0x9000), 0)
+        self.queue[0] = 1
+        self.assertEqual(A.ai_ship_upgrade_cheat(self.w, rng, 0, self.queue, self.ships, self.stars, self.human, 5, 4, 0x88DB), 0)
+        self.assertEqual(rng.state, 5)                       # no random number was drawn
+
+    def test_a_refit_copies_the_design_and_drops_the_entry(self):
+        for seed in range(1, 200):
+            queue, ships = bytearray(self.queue), bytearray(self.ships)
+            queue[0:2] = (1).to_bytes(2, "little")
+            queue[2:4] = (2).to_bytes(2, "little")             # ship 2
+            queue[4:6] = (900).to_bytes(2, "little")            # the roll cannot fail
+            ships[2 * S.SHIP_REC + S.D_HULL] = 3
+            ships[2 * S.SHIP_REC + 0x65] = 1                    # at star 1
+            o = S.slot_off(0, 3)
+            self.w.p[o:o + S.DESIGN_REC] = bytes(range(1, 100))
+            n = A.ai_ship_upgrade_cheat(self.w, Moo2Rng(seed), 0, queue, ships, self.stars, self.human, 3, 0, 0x9000)
+            if n:
+                self.assertEqual(ships[2 * S.SHIP_REC:2 * S.SHIP_REC + S.DESIGN_REC], self.w.p[o:o + S.DESIGN_REC])
+                self.assertEqual(int.from_bytes(queue[0:2], "little"), 0)
+                return
+        self.fail("the population roll never passed")
+
+    def test_a_human_ship_arriving_soon_blocks_the_refit(self):
+        for seed in range(1, 50):
+            queue = bytearray(self.queue)
+            queue[0:2] = (1).to_bytes(2, "little")
+            queue[4:6] = (900).to_bytes(2, "little")
+            self.human[1 * 10 + 3] = 1
+            self.ships[0x65] = 1
+            n = A.ai_ship_upgrade_cheat(self.w, Moo2Rng(seed), 0, queue, self.ships, self.stars, self.human, 3, 0, 0x9000)
+            self.assertEqual(n, 0)
+            self.assertEqual(int.from_bytes(queue[0:2], "little"), 1)
+
+
 class RefitTest(unittest.TestCase):
     def test_price_is_the_larger_of_a_quarter_hull_and_twice_the_difference(self):
         w = world()

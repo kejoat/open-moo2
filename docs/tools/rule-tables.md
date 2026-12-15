@@ -87,7 +87,7 @@ technology, space and cost by hull class, exclusion list, effect kind and value 
 `design.computer` (6 x 8), `design.drive` (7 x 26: technology, space and cost by hull class, combat speed of a full and of an
 empty hull by hull class, parsecs per turn), `design.armour` (7 x 3), `design.weapon_mod` (15 x 3: group, cost and space percent
 by mod bit), `design.fuel` (6 x 2), `design.ai_weights` (48 x 12: the AI's design weights, 8 tables x 6 hull classes),
-`design.ai_devices` (12 x 2) and the single value `design.unmapped_next`. Ids only, no texts. The file is written by
+`design.ai_devices` (12 x 2), `design.ai_refit_chance` (5 x 1: base chance in 900 of the AI's late-game refit by difficulty) and the single value `design.unmapped_next`. Ids only, no texts. The file is written by
 `original/tools/ship_design_gen.py`; 1.30 and 1.31 have the same numbers.
 ## Diplomacy and espionage tables (areas `diplomacy` and `espionage`)
 
