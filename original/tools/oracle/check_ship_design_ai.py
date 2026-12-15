@@ -14,11 +14,13 @@ from __future__ import annotations
 import argparse
 import random
 import sys
+import types
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent))
 sys.path.insert(0, str(HERE))
+import ai_planner as AP  # noqa: E402
 import check_ship_design as C  # noqa: E402
 import ship_design as S  # noqa: E402
 import ship_design_ai as A  # noqa: E402
@@ -30,7 +32,7 @@ G_DIFFICULTY, G_NO_DESIGN = 0x191CB0, 0x1918F0
 WISH_ADDR = ((0x179128, 5), (0x17913C, 5), (0x179150, 3), (0x17915C, 4), (0x17916C, 8), (0x17918C, 3), (0x179198, 3),
              (0x1791A4, 7), (0x1791C0, 2), (0x1791C8, 5), (0x17920C, 19), (0x179258, 19))
 AD = dict(tier=0x5F8D1, wishes=0x5FE14, theme=0x600BF, fighters=0x601AC, bombchoice=0x608AF, bombs=0x60A5D, mchoice=0x60362,
-          missiles=0x60779, beamchoice=0x60B59, beams=0x6147F, fav=0x56A78, design=0x616A5)
+          missiles=0x60779, beamchoice=0x60B59, beams=0x6147F, fav=0x56A78, design=0x616A5, doom=0x56460)
 REC = 0x63
 
 
@@ -234,6 +236,28 @@ class AICheck(C.Check):
             A.ai_design_ship(w, rg, p, md, hull, g, diff, self.hull_names)
             first = [(hex(i), gd[i], md[i]) for i in range(0x100) if gd[i] != md[i]][:8]
             self.note("design", gd == bytes(md) and o.r32(C.RNG_STATE) == rg.state, (p, hull, g, diff, hex(state)),
+                      (first, hex(o.r32(C.RNG_STATE))), hex(rg.state))
+        if want("doom"):
+            # the top hull class loader of the planner (0x56460) against ai_planner.top_class_design_loader
+            gl = rng.choice([0, 0, 0, -1000, 5])
+            o.w16(G_NO_DESIGN, gl & 0xFFFF)
+            o.w32(C.G_TEMPLATE, self.tbuf)
+            d0 = bytearray(rng.randrange(256) for _ in range(0x100))
+            o.write(self.design, bytes(d0))
+            o.w32(C.RNG_STATE, state)
+            try:
+                o.call(AD["doom"], eax=p, edx=self.design)
+            except OracleError as e:
+                self.bad.append(("doom", "oracle error", str(e), 0))
+                return
+            gd = o.read(self.design, 0x100)
+            rg = Moo2Rng(state)
+            md = bytearray(d0)
+            shim = types.SimpleNamespace(players=types.SimpleNamespace(data=bytearray(w.p)), rng=rg, num_players=8)
+            ctx = AP.DesignContext(self.rules, self.hull_names, diff, gl, cur, w.speed_flag, w.stardate)
+            AP.top_class_design_loader(shim, ctx)(p, md)
+            first = [(hex(i), gd[i], md[i]) for i in range(0x100) if gd[i] != md[i]][:8]
+            self.note("doom", gd == bytes(md) and o.r32(C.RNG_STATE) == rg.state, (p, gl, diff, hex(state)),
                       (first, hex(o.r32(C.RNG_STATE))), hex(rg.state))
 
 
