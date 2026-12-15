@@ -16,7 +16,7 @@ from dataclasses import dataclass, field
 from typing import Callable
 
 import research as R
-from diplomacy import Dip, REC, O_ELIM, O_CTL, O_CONTACT, O_TREATY, O_PERS, relation_event, s8, s16
+from diplomacy import Dip, REC, O_ELIM, O_CTL, O_CONTACT, O_TREATY, O_PERS, O_TRADE, O_RESEARCH, relation_event, s8, s16
 
 # --- player record fields (own names) --------------------------------------------------------------------------------
 O_TECH = 0x117         # u8[212]: 3 = technology known
@@ -118,6 +118,18 @@ def return_spies(d: Dip, a: int, b: int) -> None:
         n += spies(d, a, a)
         set_spies(d, a, a, min(n, MAX_SPIES))
         set_spies(d, a, b, 0)
+
+
+def release_lost_contacts(d: Dip) -> None:
+    """Tail of the contact recalculation (0xEB192, address range 0xEB3FB..0xEB4BA): for every ordered pair without contact the
+    trade and research treaty flags of the pair are cleared and the spies of both sides that sit at the other come home."""
+    for p in range(d.n - 1, -1, -1):
+        for o in range(d.n - 1, -1, -1):
+            if d.u8(p, O_CONTACT, o) == 0:
+                d.set8(p, O_TRADE, o, 0)
+                d.set8(p, O_RESEARCH, o, 0)
+                return_spies(d, p, o)
+                return_spies(d, o, p)
 
 
 # --- strength values ---------------------------------------------------------------------------------------------------
