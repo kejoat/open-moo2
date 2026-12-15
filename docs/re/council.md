@@ -1,6 +1,6 @@
 # Galactic council and the end of the game (issue #115)
 
-Status 2026-12-15, 1.31 English `ORION2.EXE`. Model: [`original/tools/council.py`](../../original/tools/council.py), check:
+Status 2026-12-15, 1.31 English `ORION2.EXE`. Model: [`original/tools/council.py`](../../original/tools/council.py) (part 2, #123: [`endgame.py`](../../original/tools/endgame.py), section 9), check:
 [`original/tools/oracle/check_council.py`](../../original/tools/oracle/check_council.py) (routine oracle, [`routine-oracle.md`](routine-oracle.md)),
 tests `original/tools/tests/test_council.py`. Names are ours ([`labels.csv`](labels.csv)); screens and texts are not described. Marks:
 *oracle* = the model equals the original's routine on random inputs (whole player table, globals, effects, random state); *live* = seen in the
@@ -35,10 +35,12 @@ when the end-of-game suppression byte 0x1A4E74 is 0 (mode 1 and the multiplayer 
 1. turn = the stardate counter minus 35000 is at least 25;
 2. turn >= `next_turn`, or `session` is still 0;
 3. more than 2 empires are not eliminated;
-4. at least half of the stars (star count / 2, truncated) carry an owner mark: star byte +0x14 is not 0xFF. The mark is the map's star owner
-   (refreshed by the ship-icon update 0x8A4C4 through 0x7A1A8: the current empire when it has presence at the star, else the empire with the most,
-   0xFF when none; *static*, hypothesis for the exact presence rule). Saves of a start or of a quiet game carry very few marks, so the meeting
-   needs a game where the empires have spread.
+4. at least half of the stars (star count / 2, truncated) carry an owner mark: star byte +0x14 is not 0xFF. The mark (`star_mark` 0x7A1A8,
+   refreshed for every star by `ship_icons_update` 0x8A4C4, *oracle*, section 9a) is the empire that has **colonies** on the planets of the star:
+   the current empire (0x19199C) when it has one there, else the empire with the most colonies there (lowest number on a tie), else 0xFF. Only
+   empires the current empire can see count: the current empire itself and those it has contact with (player byte +0x584 + empire), or everybody
+   when the player bytes +0xE75 or +0x8BA of the current empire are set (a debug switch, 0 in normal games). Fleets and outposts without a colony
+   do not mark a star. So the meeting needs a game where colonies of the human and of empires he knows cover half of the stars.
 
 When it convenes `next_turn` becomes turn + 25 (stored after the meeting returns; *live*: 55 for a meeting at turn 30).
 
@@ -102,9 +104,9 @@ diplomacy relation event, so they only act on AI candidates with contact, and no
   first) with a hand-over mark (star +0x67 + empire != 0xFF) the star handover runs (`star_handover` 0xE493A: moves the presence, clears the
   mark); then for every empire (last to first) with a master `absorb_empire` (0xE4B5F): its ships change owner, its techs are given to the master
   (known ones), its colonies pass over, spies are recalled, treasury and the two per-turn totals are added to the master, the master byte is
-  cleared and the empire is eliminated (`empire_eliminate` 0xE45FF). Both bodies are galaxy code; the oracle records their arguments
-  (`("absorb", empire, master)`, `("star_handover", star, empire, new owner)`) and the model's effect list must equal them. *Live*: the three
-  absorbed empires had the eliminated byte set (+0x24 = 1).
+  cleared and the empire is eliminated (`empire_eliminate` 0xE45FF). The council check records these bodies' arguments
+  (`("absorb", empire, master)`, `("star_handover", star, empire, new owner)`) and compares them with the model's effect list; the bodies themselves
+  are ported in `endgame.py` and checked in section 9b. *Live*: the three absorbed empires had the eliminated byte set (+0x24 = 1).
 
 ## 6. The end of the game (`turn_advance` 0x13870, oracle with the screens and clips recorded)
 
@@ -118,7 +120,7 @@ After the turn is processed, **when the game mode is not 2 or 3 and the suppress
 | 4 | `winner` set and not the current empire | loser clip | the current empire |
 | 5 | `winner` is the current empire | none (its clips ran at the answer) | the current empire |
 
-Each case computes the final score (0x9F712, not ported, section 8) and sets the screen id 10 (the score screen); otherwise the screen id is
+Each case computes the final score (0x9F712 shows it, `final_score` 0x9D977 computes it: section 9) and sets the screen id 10 (the score screen); otherwise the screen id is
 reloaded from 0x191A10. At the end the per-empire byte +0x2D is cleared for all empires and the word at 0x1919E2 becomes 0xFFFF. A game
 that is not over (no case) simply goes on. Ways a game ends, in short: the human is eliminated (1), only one empire is left (2), the human
 defeats the extra enemy's home star (3: `battle_outcome` 0xE938C sets the flag +0x1F0 of the winning attacker when the battle is at the extra star, number = star
@@ -135,10 +137,68 @@ proposing something); the diplomacy audience screen (0x16C4E) picks its mood tex
 
 ## 8. Not ported / open
 
-* The score (0x9EA3B and helpers: parts for turns, population, technology, council win +100, Orion +100, Antares +250, captured colonists,
-  scaled by galaxy size and difficulty) and the hall of fame: a separate item.
-* Bodies of `absorb_empire`, `star_handover`, `empire_eliminate` (galaxy code), screens, texts, the ceremony of the winner.
-* Exact meaning of the star byte +0x14 beyond "presence mark" (hypothesis); multiplayer modes (2 and 3) skip the end checks; the meeting
-  itself is only started in mode 0.
+* The hall of fame table (section 9c, static) and the score screen itself (screens, texts, clips, the ceremony of the winner).
+* The galaxy bodies the end-of-game bodies call (colony hand-over 0xE481F, star recalculation 0xE5296, colony destruction 0xDCDAC, ship removal
+  0xA163A, leader release 0x933F2 (ported in `leaders.py`), tech gain 0xE4204 (ported in `research.py`), the two fleet screen updates): recorded as
+  effects in the model and replaced by stand-ins in the oracle.
+* Multiplayer modes (2 and 3) skip the end checks; the meeting itself is only started in mode 0.
 * Not checked live: a meeting with a human voter, many votes and real attitudes (only populations of 8 were available at the start); the
   oracle covers the whole value ranges.
+
+## 9. The end of the game, part 2 (issue #123): score, marks, bodies
+
+Model: [`original/tools/endgame.py`](../../original/tools/endgame.py), check:
+[`original/tools/oracle/check_endgame.py`](../../original/tools/oracle/check_endgame.py) (oracle on the tables of a real save with random owners,
+colonies, ships, leaders, empires, picks, treaties, spies; whole tables, work block and recorded calls compared; 7 checks, 0 mismatches), tests
+`original/tools/tests/test_endgame.py`.
+
+### 9a. The final score (`final_score` 0x9D977, oracle + *live*)
+
+All parts are 16-bit words (the original adds and stores 16 bits), the empire's record is meant. Parts and the score screen's lines:
+
+| Part | Rule |
+|---|---|
+| time | `((size + 1) x 20 + 80) x empires - turns`, with `size` the galaxy size byte (0x191CB2), `empires` the player count and `turns` = stardate counter - 35000 (signed 16 bit); 0 when the empire has no colony people at all |
+| people | the sum of the population byte (+0x0A) of the colonies it owns |
+| conquest | 50 for each empire of the game whose stamp word at +0x1F2 + 2 x k is not 0 (the stamp is set when this empire eliminated k: the stardate, written by `empire_eliminate` into the table of the empire named by byte +0x204 of the dead one) |
+| captured colonists | the word +0x202 x 2 / (size + 1) |
+| tech | 3 for every research area (83 bytes at +0xC4) in state 3, plus 5 for every non-zero byte of the eight at +0x21C |
+| Orion | 100 when byte +0x1EF is set (captured the Orion planet) |
+| Antares | 250 when byte +0x1F0 is set (defeated the extra enemy's home star) |
+| council | 100 when byte +0x1F1 is set (an accepted council ruling named this empire) |
+
+`total` = the sum of the eight parts; `percent` (`race_modifier` 0x58F4A, oracle): 100, or 100 + 10 x the race builder points left. The points
+left are 10 minus the costs of the empire's race picks (the 31 bytes at +0x89F: nine pick bytes compared with nine code triples give a cost
+column, the first byte halved indexes a further cost row, 22 flag bytes add flat costs; the costs are the bytes of the race table's own record,
+an input of the model that the importer takes from the player's data), plus 4 when the byte +0x155 of the empire is 3. Result =
+`(total x percent + 50) / 100` (signed words, C division), the number the score screen shows as the total.
+
+*Live* (headless, 2026-12-15, 1.31 English, a copy of the turn-30 start save; the council winner word 0x1920E0 set to the human so that the end
+check of the turn end shows the score screen without clips, the player record changed through the REST API): two runs, every part and the work
+block's total and percent equal to the model: run B (Orion and council flags, 123 captured colonists, two eliminated empires, ten more finished
+areas, two flag bytes): parts 569 / 8 / 100 / 123 / 58 / 100 / 0 / 100, total 1058 on screen; run C (no picks, Antares flag, 3001 captured colonists):
+percent 240, total 9238. Both equal the model (11 words each).
+
+### 9b. Bodies checked by the oracle
+
+* `empire_eliminate` 0xE45FF: sets the eliminated byte; for every colony of the empire (last to first) with byte +6 set the colony is destroyed
+  (cause -1, recorded); every leader of the empire gets state 0xFE, its officer / star slot is freed and its owner becomes 0xFF; its ships are
+  scrapped (recorded); the star marks are refreshed; for every empire its spies at the dead one go home (the dead empire's own spy bytes become 0)
+  and both treaty rows (+0x627, +0x62F, +0x637 bytes, +0x63F words) between the pair are cleared; its two totals (+0x36, +0x40) and the treasury (+0x32)
+  become 0; the killer's stamp is written (section 9a, only for a killer byte below 8).
+* `absorb_empire` 0xE4B5F: ships and their officers change owner (officer released, recorded); the known techs are given to the master (tech ids 82
+  down to 0, only when the master may get them); the colonies pass over (recorded with their star refresh); the dead empire's spies at every other
+  empire are added to the master's home pool (cap 63); the master gets the dead empire's treasury and first total; the master byte is cleared; then the
+  elimination above runs.
+* `star_handover` 0xE493A: the empire's colonies at the star pass to the new owner; the star's owner bit mask (+0x38) loses the empire and gains the new
+  owner, the present bits (+0x33) gain the new owner; the star is refreshed; byte +0x37 = 0xFF; the empire's leader slot at the star (+0x42 + empire) goes back
+  to the pool; the hand-over mark (+0x67 + empire) is cleared.
+* `star_mark` / `ship_icons_update`: section 2 point 4.
+
+### 9c. Hall of fame (static, hypothesis, not ported)
+
+The score screen routine keeps ten entries (name, score word, race number, difficulty byte, race name) in ascending score order in memory and in a file in
+the save folder. It sorts a copy of (score, index) pairs through the C sort, takes the last sorted entry whose score is at most the new score and, when
+there is one, shifts the entries below it down by one slot and stores the new entry there (the lowest entry drops out). When the byte +0xE69 of the
+empire is set (a cheat flag, 0 in normal games) nothing is entered; otherwise one of two messages is shown, depending on whether the score beats the best
+entry. Ties depend on the C library sort, which is why this part is not ported.
