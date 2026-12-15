@@ -39,6 +39,8 @@ a played battle) or **static** (read from the code only, hypothesis).
 | `leaders` (#89) | 0x40034 (fleet leader skill maxima) with 0x3677d, 0x35f4d, 0x3607a, 0x367ae, 0x367df | 10,000 | 0 |
 | `special_weapons` (#89) | 0x3a82f (special weapon dispatch, effects off) with 0xac136, 0xacf83, 0xad98a, 0xad3ca, 0xaba09, 0x3b627, 0x39985, 0x4528f; 0x4213b (auto-resolve weapon 38) | 10,000 | 0 |
 | `fighters` (#89) | 0x3ac20 (fighter bombs), 0x3ad57 (fighter beams at a ship or a stack) with 0x3df8d, 0x3dfe0, 0x39985, 0x3a0b9 | 10,000 | 0 |
+| `troops`, `setup`, `round`, `board` (#105) | 0xec15c (with 0xdc323, 0xdc416, 0xdc449), 0xec3ce, 0xec4fe, 0xec767: the ground fight (section 7c) | 10,000 each | 0 |
+| `capture`, `raid` (#105) | 0x37da8 (boarding by a capture stack), 0x37308 (a raid) with the fleet leader bonuses 0x35fda / 0x360aa (0x36036, 0x36106), 0x35cad, 0x384a8, 0x35251, 0x3897a, 0xfe92d and the ground routines; texts, sounds, the hand-over 0x38312 and the destruction 0x39e15 are stand-ins | 10,000 each | 0 |
 
 The rows of #82 were run 2026-12-15 (`-n 10000`, one seed). Every check also ran with deliberate mistakes in the model
 (constants shifted by one, a branch swapped, a quirk removed): each was caught, so a zero is not an empty comparison.
@@ -322,6 +324,67 @@ All with the combat effects switched off (global 0x1918f6 = 0; the draw and soun
   galactic lore (+0x2a 0x10, 0x20); plain = (level + 1) x 5, improved = (level + 1) x 15 / 2; the five output values keep the largest
   (signed) of the caller's start value and every leader's bonus (the loader of section 9 passes them on to the records).
 
+## 7c. Ground fight, boarding and raids (oracle-verified 2026-12-15, #105)
+
+Code: `original/tools/ground.py` (the four ground routines) and `Battle.resolve_capture` / `Battle.resolve_raid` in
+`combat.py`; checks `troops`, `setup`, `round`, `board`, `capture`, `raid` (`oracle/check_ground.py`). Texts, sounds and
+the screen are no-ops in both; the call that hands a captured ship over (0x38312) and the destruction call (0x39e15) are
+stand-ins whose arguments are compared. The planet invasion that also uses these routines lives elsewhere and is not part of
+this section.
+
+- **Side block** (0x37 bytes per side, built by 0xec767, filled by 0xec3ce, used by the round 0xec4fe): +0 u16 player, +0x22
+  u16 the other player, +0xc u16 the fighters of class 1 (the boarding and the raid only use class 1), counts of classes 0..4 as
+  words from +0xa, four strengths (classes 0..3) as words from +2, hit points per unit of class 0..3 as bytes from +0x12, +0x16
+  the current class, +0x17 hits taken by the front unit, +0x18 / +0x19 the class that was hit / killed in the last round
+  (0xff = none), +0x24..+0x36 the 0x13-byte troop block of the player, whose last word (+0x34) is the side's own bonus. The
+  fifth count word (+0x12) and the hit-point bytes share memory, which the model keeps (a side that has only empty classes
+  stays at class 4 with a count that is never 0).
+- **Troop block of a player** (0xec15c; the player number 8 and above, i.e. no player, gets a fixed block with every item at its
+  best level and the byte "2 x level - 4"): byte 0 = 10 when technology #9 is known (byte 3 in the player record at +0x117 +
+  number), bytes 1 / 2 = 10 / 1 for technology #24, bytes 3 / 4 = 10 / 1 for technology #144. Items by best known level: **armour**
+  (0xdc323: levels 1..6 need technologies #187, #191, #203, #117, #2, #201; the stat byte 6 = 5 x level), **rifle** (0xdc416:
+  levels 1..5 need #145, #101, #73, #128, #138; stat byte 0xa = 0, 5, 10, 20, 30 for levels 1..5), **ground shield** (0xdc449:
+  level 1 needs #124; stat byte 8 = 20). The tech-id bytes 5, 7 and 9 are copied too but only used elsewhere. Byte 0xb = race byte
+  +0x8a7 (signed), byte 0xc = 1 when race byte +0x8aa is set, else byte 0xd = -10 when +0x8a9 is set, byte 0xe = 10 when +0x8ac is
+  set and the call's flag is set (no boarding or raid sets it), byte 0xf = 0 for a player whose control byte (+0x28) is 0x64, else the
+  difficulty byte (0x191cb0) - 2.
+- **Strengths and hit points** (0xec3ce, own block P, the other side's block Q): base = stat bytes 6 + 0 + 8 + 0xa; t = signed bytes
+  0xd, 0xb + byte 0xe + signed byte 0xf + the side's own bonus word. Class 1: strength = base + t + byte 3; hit points per unit =
+  byte 0xc + 1 + byte 4. Class 0: base + t + 10 + byte 1, hit points byte 0xc + 2 + byte 2. Class 2: base + t - 10. Class 3: the
+  stat sum of the **other** side's block + t - 20 (0 + t - 20 without a block); classes 2 and 3 have byte 0xc + 1 hit points. The
+  class pointer then moves to the first class with fighters (class 4 at most).
+- **Round** (0xec4fe): side A rolls 1..100, then side B rolls 1..100 (A first); total = the strength of the front class + the roll
+  (16-bit signed). The side with the **lower** total takes one hit, both on a tie. A hit raises the front unit's hit counter;
+  when it equals the class's hit points the unit dies (the class count falls, the counter resets, the class pointer moves
+  on past empty classes) and the kill byte +0x19 holds its class, otherwise +0x18 holds the class that was hit.
+- **Set-up of a fight** (0xec767: both players, fighter counts, bonuses): both blocks cleared, troop blocks as above, the bonus
+  words stored, then 0xec3ce for A (own = A, other = B) and for B.
+- **Boarding** (0x37da8, `resolve_capture`; for a fighter stack of weapon 28, section 7b): nothing when the two ships belong to
+  the same owner. Boarders = the stack's units (signed 16 bit), defenders = the target's marine byte. The attacker's bonus = the
+  best **commando** bonus of the owner's fleet (0x35fda: every ship of the owner that is not departed or removed with a leader
+  >= 0; leader record byte +0x26 bit 4 = (level + 1) x 2, bit 8 = (level + 1) x 3; the largest value, at least 0). The defender's
+  bonus = the owner's best commando + best **security** bonus (0x360aa: leader byte +0x2b bit 0x10 = (level + 1) x 2, bit 0x20 =
+  (level + 1) x 3) + 20 when the target ship has special bit 29 intact (0x4b0d3). Rounds are fought while both counts are above 0;
+  after each round a side that lost a unit (kill byte not 0xff) loses one from its count. Boarders left: the target's marine
+  byte = boarders - defenders left (a won boarding; the ship goes to the boarders through 0x38312 with a text flag); boarders
+  all dead: the marine byte = the defenders left. The text flag is 0 when (global 0x18ab10 if the target's owner is the attacking side of the battle (0x1918ac), else global 0x18ab12) is 0 and the target's owner is a player slot below 8 with control byte 0x64, or when global 0x191900 is 0 and the capturing ship's owner is such a player; otherwise 1. Only the text box style depends on it.
+- **Raid** (0x37308, `resolve_raid`; ship, target, a raider count that is written back): nothing for equal owners. The bonuses
+  are as for a boarding plus the **crew** bonus of each ship (0x35cad: the fourth column of the crew table of the ship's crew
+  level, 0, 5, 10, 15, 20), and both sides' strengths are the class-1 strengths of the ground set-up. For each of the n raiders:
+  draw a random number for the raider, one for the defence (in this order), difference d = (strength A + roll) - (roll +
+  strength B) in 16 bits. **d > 20:** two picks, each takes a part of the target (0x384a8) and applies the 50 damage points with
+  internal damage 0x35251 (a pick that finds no part does nothing; the damage left after the first pick goes to the second).
+  **d > 50:** one defending marine dies (when any is left). **d < -50:** the raider is lost. After all raiders: when any part was
+  hit and the death test 0x3897a says the target is dead, the ship is destroyed (0x39e15); the marine byte gets the marines
+  left; the raider count is written back.
+- **Part chosen by a raid** (0x384a8): one random roll 1..100 is drawn and discarded. Weights for 19 parts in order: drive points
+  / 2, computer points, 8 weapon slots, 8 special slots, shield points; each part with points gets weight 100 - points x 100 /
+  internal space (16-bit words; the space is the sum of 0x36b64), parts without points weight 0. The weighted choice (0xfe92d)
+  picks: 0 = drive, 1 = computer, 2..9 = weapon slot, 10..17 = special slot, 18 = shield; none = no part. Note that a part with
+  *more* points gets a *smaller* weight (a quirk of the original): a part holding all the points has weight 0.
+- Quirks worth keeping in Classic: the raid divides by the internal space and faults when it is 0 while a part has points
+  (unreachable: the points are part of the space); a crew level above 4 would read past the crew table.
+
 ## 8. Retreat (oracle-verified unless marked)
 
 - A retreat order sets the flag +0x4b to 1; the ship leaves at the **start of its next turn** if still alive: removed
@@ -473,14 +536,9 @@ assembled from the steps done by hand and is untested as one command).
 Done in #89 part 3b (2026-12-15): the fighter and reload branches of the stack resolver 0x3d2df, the weakest-shield helper
 (0x3db8f), the ship fire loop 0x38b5e (effects off) and its rules routines 0x4584c, 0x39f1d, 0x389e8, 0x3a7aa (section 7b).
 
-**Capture 0x37da8 (read from the code, hypothesis; not ported):** the boarding of a stack of weapon 28: nothing happens when both ships have the same
-owner; otherwise the boarders (the target's marine byte +0xaf) and the stack's units fight rounds of **ground combat**
-(routines 0xec767 for the two sides' set-up and 0xec4fe for one round, the commando and security bonuses 0x35fda / 0x360aa,
-special 29 of the defender adds 20) until one side has no troops left; the survivors are written back to the target's marine
-byte, a won boarding calls the capture routine for the ship (0x388xx family) and shows text boxes. The ground combat routines
-(0xec...) are a separate area and the missing piece for porting this routine and the raids 0x37308; they are the next step.
+Done in #105 part 4 (2026-12-15): the ground fight 0xec15c / 0xec3ce / 0xec4fe / 0xec767, the boarding 0x37da8 and the raid 0x37308 with their bonus routines (section 7c).
 
-Still open (stays in #89): the ground combat routines and with them capture 0x37da8 and raids 0x37308, fighter launch and
+Still open (stays in #105): fighter launch and
 movement (0x3bf72, 0x3c892, 0x3ceb7, 0x3ddd8), the rest of 0x40148 (side set-up, the shortcut, leaders after the battle,
 officer handling, the end-of-combat message), the static callees of the checks (tech lookups 0x56b26..0x5eb39, 0x56d3a; colony
 defence buildings 0x145ea, 0x3a19e, 0xdd2f2; boarding 0x388ce, 0x388e7; pre-fire specials 0x3b332; the beam routine's

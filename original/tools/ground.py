@@ -79,7 +79,7 @@ def best_rifle(rules: GroundRules, rec: bytes) -> int:
 
 
 def best_shield(rules: GroundRules, rec: bytes) -> int:
-    """0xdc449: 1 when the one personal shield technology is known, else 0."""
+    """0xdc449: 1 when the one ground shield technology is known, else 0."""
     return 1 if _known(rec, rules.shield_tech[1]) else 0
 
 
