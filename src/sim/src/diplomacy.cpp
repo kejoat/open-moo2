@@ -1,0 +1,1049 @@
+// Diplomacy: helpers, relation events, treaty changes and the per-turn steps (docs/re/diplomacy.md sections 2 to 5).
+// A line-by-line port of original/tools/diplomacy.py; the order of the random draws is part of the contract, so every
+// draw is its own statement.
+#include "openmoo2/sim/diplomacy.hpp"
+
+#include <algorithm>
+
+#include "diplomacy_math.hpp"
+
+namespace openmoo2::sim {
+
+using namespace dipmath;
+using I = Diplomacy::I;
+using namespace dip;
+
+namespace {
+// cwd; sub ax,dx; sar ax,1 on a 16-bit value.
+I half16(I v) {
+    v = s16(v);
+    return (v + (v < 0 ? 1 : 0)) >> 1;
+}
+}  // namespace
+
+// ---- helpers ------------------------------------------------------------------------------------------------------
+void Diplomacy::clamp_att(int a, int b) {
+    if (i8(a, kAtt, b) < -100) {
+        set8(a, kAtt, b, 0x9C);
+    }
+    if (i8(a, kAtt, b) > 100) {
+        set8(a, kAtt, b, 100);
+    }
+}
+
+I Diplomacy::temper(int a, int b) const {
+    if (u8(a, kPers) == 4 && u8(a, kV727, b) == 1) {
+        return 6;
+    }
+    return u8(a, kPers);
+}
+
+I Diplomacy::war_partners(int a, int b) const {
+    I r = 0;
+    for (int k = 0; k < n(); ++k) {
+        if (k != a && k != b && s8(u8(a, kTreaty, k)) > 3) {
+            r += human(k) ? 2 : 1;
+        }
+    }
+    return r;
+}
+
+I Diplomacy::contacts_plus_one(int a) const {
+    I r = 1;
+    for (int k = 0; k < n(); ++k) {
+        if (k != a && u8(a, kContact, k) == 1) {
+            ++r;
+        }
+    }
+    return r;
+}
+
+I Diplomacy::strength_ratio(int a, int b) const {
+    const I x = u32((i32(a, kPower, b) + 1) * 100);
+    const I y = u32(i32(b, kPower, a) + 1);
+    I u = y != 0 ? x / y : 0xFFFFFFFFLL;
+    if (u > 800) {
+        u = 800;
+    }
+    for (int k = 0; k < n(); ++k) {
+        if (k != a && k != b && s8(u8(a, kTreaty, k)) > 3) {
+            u >>= 1;
+        }
+    }
+    return u;
+}
+
+I Diplomacy::score_ratio(int a, int b) const {
+    const I x = u32(i16(a, kScore) * 100);
+    const I y = u32(i16(b, kScore) + 1);
+    return y != 0 ? u32(x / y + 1) : 0;
+}
+
+I Diplomacy::upkeep_ratio(int a, int b) const {
+    const I x = u32(i32(a, kUpkeep) * 100);
+    const I y = u32(i32(b, kUpkeep) + 1);
+    return y != 0 ? u32(x / y + 1) : 0;
+}
+
+I Diplomacy::power_trend(int a, int b) const {
+    I r = s32((i32(a, kPower, b) + 1) * 100);
+    r = cdiv(r, i32(b, kPower, a) + 1);
+    I r2 = r + 1;
+    if (r < 100) {
+        r2 = cdiv(-100, r2);
+    }
+    return std::max<I>(-300, std::min<I>(300, r2));
+}
+
+I Diplomacy::pop_gap(int a, int b) {
+    const I pa = i16(a, kPop);
+    const I pb = i16(b, kPop);
+    if (pa == 0) {
+        return 300;
+    }
+    I r = cdiv((pa - pb) * 100, pa);
+    r = std::max<I>(-300, std::min<I>(300, r));
+    if (r == 0) {
+        return 0;
+    }
+    if (r < 0) {
+        return -rnd(-r);
+    }
+    return rnd(r);
+}
+
+I Diplomacy::trade_gap(int a, int b) const {
+    const I ab = i16(a, kV6EF, b);
+    if (ab != 0) {
+        I r = cdiv((i16(b, kV6EF, a) - ab) * 100, ab);
+        if (r > 300) {
+            r = 300;
+        }
+        if (r > -301) {
+            return r;
+        }
+    }
+    return -300;
+}
+
+I Diplomacy::trade_volume_ratio(int a, int b) const {
+    I other = 0;
+    for (int k = 0; k < n(); ++k) {
+        if (!human(k) && s8(u8(b, kTreaty, k)) > 3) {
+            other += i16(b, kV6EF, k);
+        }
+    }
+    const I x = std::max<I>(other, 10);
+    const I y = std::max<I>(i16(a, kV6EF, b), 10);
+    const I r = x < y ? 100 - cdiv(y * 100, x) : cdiv(x * 100, y) - 100;
+    return std::max<I>(-300, std::min<I>(300, r));
+}
+
+I Diplomacy::worst_relation(int a, int b) const {
+    if (s16(s_.mode) == 3) {
+        return 0;
+    }
+    I m = rel(a, 0, b);
+    for (int j = 1; j < 4; ++j) {
+        m = std::min(m, rel(a, j, b));
+    }
+    return m;
+}
+
+I Diplomacy::can_change_treaty(int a, int b, I kind) const {
+    const I cur = u8(a, kTreaty, b);
+    if (s8(cur) == s16(kind)) {
+        return 0;
+    }
+    kind &= 0xFFFF;
+    if (kind < 3) {
+        if (kind == 0) {
+            return 1;
+        }
+        if (kind >= 2) {
+            return cur == 1 ? 1 : 0;
+        }
+        if (s8(cur) > 3) {
+            return 0;
+        }
+        return cur == 2 ? 0 : 1;
+    }
+    if (kind < 4) {
+        return s8(cur) > 3 ? 1 : 0;
+    }
+    if (kind < 7) {
+        return 1;
+    }
+    if (kind < 8) {
+        if (s8(cur) > 3) {
+            return 0;
+        }
+        return u8(a, kTrade, b) == 1 ? 0 : 1;
+    }
+    if (kind != 8) {
+        return 1;
+    }
+    if (s8(cur) > 3) {
+        return 0;
+    }
+    return u8(a, kResearch, b) == 1 ? 0 : 1;
+}
+
+void Diplomacy::clamp_rel_all() {
+    for (int a = 0; a < n(); ++a) {
+        for (int b = 0; b < n(); ++b) {
+            if (a != b) {
+                if (rel(a, 0, b) > 0x78) {
+                    set_rel(a, 0, b, 0x78);
+                }
+                if (rel(a, 0, b) < -200) {
+                    set_rel(a, 0, b, -200);
+                }
+            }
+        }
+    }
+}
+
+void Diplomacy::refusal_penalty(int a, int b) {
+    for (int j = 0; j < 4; ++j) {
+        set_rel(a, j, b, rel(a, j, b) - 10);
+    }
+}
+
+void Diplomacy::clear_unmet() {
+    for (int a = 0; a < n(); ++a) {
+        for (int b = 0; b < n(); ++b) {
+            if (u8(a, kContact, b) == 0) {
+                set_rel(a, 1, b, 0);
+                set8(a, kTrade, b, 0);
+                set8(a, kResearch, b, 0);
+            }
+        }
+    }
+}
+
+// ---- relation events ----------------------------------------------------------------------------------------------
+void Diplomacy::notify_allies(I other, I subj, I x1) {
+    for (int k = 0; k < n(); ++k) {
+        if (k != other && k != subj && u8(k, kV7E4, static_cast<int>(other)) == subj) {
+            relation_event(200, other, k, 15, x1, subj);
+        }
+    }
+}
+
+void Diplomacy::relation_event(I amount, I other_in, I subj_in, I kind, I x1, I x2) {
+    amount = s16(amount);
+    kind = s16(kind);
+    const I other64 = s16(other_in);
+    const I subj64 = s16(subj_in);
+    if (other64 >= 8 || subj64 >= 8 || other64 > n() || subj64 > n() || other64 == subj64 || amount == 0) {
+        return;
+    }
+    if (other64 < 0 || subj64 < 0) {
+        return;  // the model rejects a negative index; the original never passes one
+    }
+    const int other = static_cast<int>(other64);
+    const int subj = static_cast<int>(subj64);
+    if (human(subj)) {
+        return;
+    }
+    if (u8(other, kElim) == 1 || u8(subj, kElim) == 1) {
+        return;
+    }
+    if (u8(other, kContact, subj) == 0 || u8(subj, kContact, other) == 0) {
+        return;
+    }
+    if (u8(other, kTreaty, subj) == 6) {
+        return;
+    }
+    if (kind == 10) {
+        notify_allies(other, subj, x1);
+    }
+    if (amount == -10000) {
+        if (!human(other) || kind < 1) {
+            return;
+        }
+        set16(subj, kEvAmt, other, 10000);
+        set8(subj, kEvKind, other, kind);
+        set16(subj, kEvX2, other, x2);
+        set16(subj, kEvX1, other, x1);
+        return;
+    }
+    const I att = i8(subj, kAtt, other);
+    I amt = s16(amount * 2);
+    if (amount > 0) {
+        if (att < 0) {
+            if (amt + att > 10) {
+                amt = s16(10 - att);
+            }
+        } else {
+            I div = s16(cdiv(att, 25) + 1);
+            if (div == 0) {
+                div = 1;
+            }
+            amt = cdiv(amount, div);
+        }
+    } else if (att > 0) {
+        // keeps the doubled value
+    } else {
+        I div = s16(cdiv(att, -25) + 1);
+        if (div == 0) {
+            div = 1;
+        }
+        amt = cdiv(amount, div);
+    }
+    const I pers = u8(subj, kPers);
+    if (pers == 4 && amt < 0) {
+        amt = s16(amt * 2);
+    }
+    if (pers == 0 && amt < 0) {
+        amt = s16(cdiv(amt * 3, 2));
+    }
+    if (pers == 0 && amt > 0) {
+        amt = s16((amt * 3) >> 2);
+    }
+    const I base = amt;
+    if (u8(other, kPickCharm) == 1) {
+        amt = amt > 0 ? s16(amt * 2) : s16(cdiv(amt, 2));
+    }
+    const I tr = u8(subj, kTreaty, other);
+    if ((tr == 4 || tr == 5) && kind > 0 && kind < 10 && amt < 0) {
+        if (human(other)) {
+            const I q = cdiv(amt, 4);
+            set_rel(subj, 3, other, rel(subj, 3, other) + q);
+            set_rel(other, 3, subj, rel(other, 3, subj) - q);
+            return;
+        }
+        amt = 0;
+    }
+    if (s8(tr) < 4) {
+        const bool late = s32(stardate() - 35000) > 100;
+        if (!human(other) && !human(subj) && amt > 0 && late) {
+            amt = s16(amt * 2);
+        }
+        if (!human(other) && !human(subj) && amt < 0 && late) {
+            amt = cdiv(amt, (difficulty() >> 1) + 1);
+        }
+        if (amt != 0) {
+            set8(subj, kAtt, other, u8(subj, kAtt, other) + amt);
+            clamp_att(subj, other);
+            for (int j = 0; j < 3; ++j) {
+                set_rel(subj, j, other, rel(subj, j, other) + amt);
+            }
+            for (int j = 0; j < 3; ++j) {
+                set_rel(other, j, subj, rel(subj, j, other));
+            }
+            if (base < 0) {
+                const I q = cdiv(base, 4);
+                set_rel(other, 3, subj, rel(other, 3, subj) - q);
+                set_rel(subj, 3, other, rel(subj, 3, other) + q);
+            } else {
+                set_rel(subj, 3, other, rel(subj, 3, other) + base);
+            }
+            if (iabs(i16(subj, kEvAmt, other)) < iabs(amt)) {
+                set16(subj, kEvAmt, other, amt);
+                set8(subj, kEvKind, other, kind);
+                set16(subj, kEvX2, other, x2);
+                set16(subj, kEvX1, other, x1);
+            }
+        }
+        if (u8(subj, kTreaty, other) != 2 && i8(subj, kAtt, other) > 65) {
+            set8(subj, kAtt, other, 65);
+        }
+        set8(other, kAtt, subj, u8(subj, kAtt, other));
+    }
+}
+
+// ---- treaty changes -----------------------------------------------------------------------------------------------
+I Diplomacy::bond_unit(int a, int b) const {
+    return table(r_.bond_turns, temper(a, b)) & 0xFF;
+}
+
+void Diplomacy::broken_pact_penalty(int a, int b, I old, I small, I big, I code) {
+    if (s8(u8(b, kTreaty, a)) < 4 && old == 1) {
+        set8(a, kRep, b, u8(a, kRep, b) - (u8(a, kPers) == 4 ? big : small));
+        I r = rnd(20);
+        r += rnd(20);
+        I v = i8(a, kAtt, b);
+        if (v - s16(r) < -100) {
+            set8(a, kAtt, b, 0x9C);
+        } else {
+            set8(a, kAtt, b, v - r);
+        }
+        if (i8(a, kAtt, b) < -100) {
+            set8(a, kAtt, b, 0x9C);
+        }
+        set8(b, kAtt, a, u8(a, kAtt, b));
+        r = rnd(20);
+        v = i8(a, kAttTarget, b);
+        if (v - r < -100) {
+            set8(a, kAttTarget, b, 0x9C);
+        } else {
+            set8(a, kAttTarget, b, v - r);
+        }
+        set8(b, kAttTarget, a, u8(a, kAttTarget, b));
+        set8(a, kV747, b, code);
+        for (int k = 0; k < n(); ++k) {
+            if (k != a && k != b) {
+                set8(a, kRep, k, u8(a, kRep, k) - 5);
+            }
+        }
+    }
+}
+
+void Diplomacy::end_research(int a, int b) {
+    if (b >= n() || a >= n() || u8(a, kResearch, b) == 0) {
+        return;
+    }
+    set8(b, kV6DF, a, 8);
+    const I old = u8(a, kResearch, b);
+    if (i8(a, kAtt, b) < -100) {
+        set8(a, kAtt, b, 0x9C);
+    }
+    set8(b, kAtt, a, u8(a, kAtt, b));
+    set8(a, kResearch, b, 0);
+    set8(b, kResearch, a, 0);
+    set8(a, kV7E4, b, 0);
+    set8(b, kV7E4, a, 0);
+    broken_pact_penalty(a, b, old, 5, 15, 8);
+}
+
+void Diplomacy::end_trade(int a, int b) {
+    if (b >= n() || a >= n() || u8(a, kTrade, b) == 0) {
+        return;
+    }
+    set8(b, kV6DF, a, 7);
+    const I old = u8(a, kTrade, b);
+    if (i8(a, kAtt, b) < -100) {
+        set8(a, kAtt, b, 0x9C);
+    }
+    set8(b, kAtt, a, u8(a, kAtt, b));
+    set8(a, kTrade, b, 0);
+    set8(b, kTrade, a, 0);
+    set8(a, kV7E4, b, 0);
+    set8(b, kV7E4, a, 0);
+    broken_pact_penalty(a, b, old, 5, 15, 7);
+}
+
+void Diplomacy::end_tribute(int a, int b) {
+    if (b >= n() || a >= n()) {
+        return;
+    }
+    set8(b, kRefusals, a, u8(b, kRefusals, a) + 1);
+    const I old = i16(a, kTribute, b);
+    if (i8(a, kAtt, b) < -100) {
+        set8(a, kAtt, b, 0x9C);
+    }
+    set8(b, kAtt, a, u8(a, kAtt, b));
+    set16(a, kTribute, b, 0);
+    set16(b, kTribute, a, 0);
+    set8(a, kV7E4, b, 0);
+    set8(b, kV7E4, a, 0);
+    if (s8(u8(b, kTreaty, a)) < 4 && old > 0) {
+        set8(a, kRep, b, u8(a, kRep, b) - (u8(a, kPers) == 4 ? 20 : 10));
+        I r = rnd(50);
+        r += rnd(50);
+        const I v = i8(a, kAtt, b);
+        if (v - s16(r) < -100) {
+            set8(a, kAtt, b, 0x9C);
+        } else {
+            set8(a, kAtt, b, v - r);
+        }
+        if (i8(a, kAtt, b) < -100) {
+            set8(a, kAtt, b, 0x9C);
+        }
+        set8(b, kAtt, a, u8(a, kAtt, b));
+    }
+}
+
+void Diplomacy::break_treaty(int a, int b) {
+    if (!(b < n() && a < n())) {
+        return;
+    }
+    if (u8(a, kTreaty, b) == 0 || s8(u8(b, kTreaty, a)) >= 4) {
+        return;
+    }
+    set8(b, kV727, a, 1);
+    set8(b, kRefusals, a, u8(b, kRefusals, a) + 1);
+    set8(b, kV6DF, a, u8(b, kTreaty, a));
+    set8(a, kBond, b, 0);
+    set8(b, kBond, a, 0);
+    const I tr = u8(a, kTreaty, b);
+    I pen = 0;
+    if (tr == 1) {
+        pen = -20;
+    }
+    if (tr == 2) {
+        pen = -40;
+    }
+    if (tr == 3) {
+        pen = -40;
+    }
+    if (u8(a, kPers) == 4) {
+        pen *= 3;
+    }
+    set8(a, kRep, b, u8(a, kRep, b) - pen);
+    for (int k = 0; k < n(); ++k) {
+        if (k != a && k != b && u8(k, kElim) == 0 && (u8(a, kContact, k) == 1 || u8(b, kContact, k) == 1)) {
+            set8(k, kV7EE, a, u8(k, kV7EE, a) + (u8(k, kPers) == 4 ? -20 : -10));
+            set8(k, kV7F6, a, b);
+            set8(k, kV7FE, a, u8(a, kTreaty, b));
+        }
+    }
+    set8(b, kV7EE, a, u8(b, kV7EE, a) + (u8(b, kPers) == 4 ? -20 : -10));
+    set8(b, kV7F6, a, b);
+    set8(b, kV7FE, a, u8(a, kTreaty, b));
+    if (u8(a, kTreaty, b) == 2) {
+        if (i8(a, kAttTarget, b) - s16(pen) < -100) {
+            set8(a, kAttTarget, b, 0x9C);
+        } else {
+            set8(a, kAttTarget, b, u8(a, kAttTarget, b) - pen);
+        }
+        if (i8(a, kAttTarget, b) < -100) {
+            set8(a, kAttTarget, b, 0x9C);
+        }
+        set8(b, kAttTarget, a, u8(a, kAttTarget, b));
+    }
+    if (pen != 0) {
+        set8(a, kV747, b, u8(a, kTreaty, b));
+        set8(b, kV747, a, u8(a, kTreaty, b));
+        set8(b, kAtt, a, u8(a, kAtt, b));
+    }
+    set8(a, kTreaty, b, 0);
+    set8(b, kTreaty, a, 0);
+    set8(a, kV7E4, b, 0);
+    set8(b, kV7E4, a, 0);
+    if (i8(a, kAtt, b) < -100) {
+        set8(a, kAtt, b, 0x9C);
+    }
+    set8(b, kAtt, a, u8(a, kAtt, b));
+    for (int j = 0; j < 4; ++j) {
+        set_rel(a, j, b, -200);
+        set_rel(b, j, a, -200);
+    }
+}
+
+void Diplomacy::declare_war(int a, int b) {
+    if (human(a) && u8(a, kWarFlag, b) == 0) {
+        set8(a, kWarFlag, b, 1);
+    }
+    if (human(b) && u8(b, kWarFlag, a) == 0) {
+        set8(b, kWarFlag, a, 1);
+    }
+    if (!(a < n() && b < n())) {
+        return;
+    }
+    if (s8(u8(a, kTreaty, b)) >= 4) {
+        return;
+    }
+    set8(a, kRefusals, b, 0);
+    set8(b, kRefusals, a, 0);
+    for (const int off : {kV6EF, kV6FF}) {
+        set16(a, off, b, 0);
+        set16(b, off, a, 0);
+    }
+    set8(a, kV70F, b, 0);
+    set8(b, kV70F, a, 0);
+    end_trade(a, b);
+    end_research(a, b);
+    end_tribute(a, b);
+    break_treaty(a, b);
+    set8(a, kAttTarget, b, u8(a, kAttTarget, b) - 10);
+    set8(b, kAttTarget, a, u8(b, kAttTarget, a) - 10);
+    const I v = (0xB5 - rnd(25)) & 0xFF;
+    set8(a, kAtt, b, v);
+    set8(b, kAtt, a, v);
+    I st = 0;
+    if (!human(a) && !human(b)) {
+        st = 4;
+    } else {
+        st = difficulty() < 3 ? 5 : 6;
+    }
+    if (human(a) || human(b)) {
+        set8(a, kTreaty, b, st);
+        set8(b, kTreaty, a, st);
+    } else {
+        set8(a, kTreaty, b, 4);
+        set8(b, kTreaty, a, 4);
+    }
+    for (int j = 0; j < 3; ++j) {
+        set_rel(a, j, b, -200);
+        set_rel(b, j, a, -200);
+    }
+    set_rel(a, 3, b, -130);
+    set_rel(b, 3, a, -130);
+    set8(a, kV7E4, b, 0xFF);
+    set8(b, kV7E4, a, 0xFF);
+    set8(a, kV717, b, 0);
+    set8(b, kV717, a, 0);
+    set8(a, kBond, b, 0);
+    set8(b, kBond, a, 0);
+}
+
+void Diplomacy::make_peace(int a, int b) {
+    set8(a, kTreaty, b, 3);
+    set8(b, kTreaty, a, 3);
+    set8(a, kAtt, b, u8(a, kAtt, b) + 0x32);
+    if (i8(a, kAtt, b) > 0) {
+        set8(a, kAtt, b, 0);
+    }
+    set8(b, kAtt, a, u8(a, kAtt, b));
+    set8(a, kBond, b, 0x1E);
+    set8(b, kBond, a, 0x1E);
+    set8(a, kRefusals, b, 0);
+    set8(b, kRefusals, a, 0);
+    for (const int off : {kV6EF, kV6FF}) {
+        set16(a, off, b, 0);
+        set16(b, off, a, 0);
+    }
+    set8(b, kV70F, a, 0);
+    set8(a, kV70F, b, 0);
+}
+
+void Diplomacy::set_tribute(int a, int b, I amount) {
+    set16(a, kTribute, b, amount);
+    set8(a, kRefusals, b, 0);
+    set8(b, kRefusals, a, 0);
+    set8(a, kBond, b, u8(a, kBond, b) + bond_unit(a, b) * 2);
+    set8(b, kBond, a, u8(b, kBond, a) + bond_unit(b, a) * 2);
+}
+
+void Diplomacy::set_treaty(int a, int b, int kind) {
+    set8(a, kTreaty, b, kind);
+    set8(b, kTreaty, a, kind);
+    set8(a, kRefusals, b, 0);
+    set8(b, kRefusals, a, 0);
+    const I ua = bond_unit(a, b);
+    const I ub = bond_unit(b, a);
+    if (kind == 1) {
+        set8(a, kBond, b, u8(a, kBond, b) + ua + cdiv(ua, 2));
+        set8(b, kBond, a, u8(b, kBond, a) + ub + cdiv(ub, 2));
+    } else if (kind == 2) {
+        set8(a, kBond, b, u8(a, kBond, b) + ua * 2);
+        set8(b, kBond, a, u8(b, kBond, a) + ub * 2);
+    }
+}
+
+void Diplomacy::pending_actions() {
+    for (int a = 0; a < n(); ++a) {
+        for (int b = 0; b < n(); ++b) {
+            if (a == b || u8(b, kElim) != 0 || u8(a, kElim) != 0) {
+                continue;
+            }
+            const I act = u8(a, kPending, b);
+            if (act == 0) {
+                declare_war(a, b);
+            } else if (act == 1) {
+                make_peace(a, b);
+            } else if (act == 2) {
+                break_treaty(a, b);
+            } else {
+                set8(a, kPending, b, 0xFF);
+            }
+            set8(a, kPending, b, 0xFF);
+        }
+    }
+}
+
+// ---- per-turn steps -----------------------------------------------------------------------------------------------
+void Diplomacy::pressure_on_humans() {
+    if (difficulty() < 3) {
+        return;
+    }
+    for (int h = 0; h < n(); ++h) {
+        if (!human(h)) {
+            continue;
+        }
+        I sums = 0;
+        for (int j = 0; j < n(); ++j) {
+            if (u8(h, kContact, j) != 0 && j != h) {
+                if (u8(h, kTreaty, j) == 1) {
+                    sums += 100;
+                }
+                if (u8(h, kTreaty, j) == 2) {
+                    sums += 200;
+                }
+                if (u8(h, kTrade, j) != 0) {
+                    sums += 50;
+                }
+                if (u8(h, kResearch, j) != 0) {
+                    sums += 50;
+                }
+            }
+        }
+        if (u8(h, kGov) == 3) {
+            sums = cdiv(s16(sums) * 2, 3);
+        }
+        if (difficulty() == 3) {
+            sums = half16(sums);
+        }
+        sums = s16(sums);
+        if (sums <= 0) {
+            continue;
+        }
+        for (int i = 0; i < n(); ++i) {
+            if (human(i)) {
+                continue;
+            }
+            if (u8(h, kContact, i) != 0 && u8(h, kTreaty, i) == 0 && u8(h, kResearch, i) == 0 &&
+                u8(h, kTrade, i) == 0 && u8(i, kPers) != 5) {
+                set8(h, kAtt, i, i8(h, kAtt, i) - cdiv(sums, 100));
+                if (rnd(100) <= sums % 100) {
+                    set8(h, kAtt, i, u8(h, kAtt, i) - 1);
+                }
+                if (i8(h, kAtt, i) <= -100) {
+                    set8(h, kAtt, i, 0x9C);
+                }
+                set8(i, kAtt, h, u8(h, kAtt, i));
+            }
+        }
+    }
+}
+
+void Diplomacy::relax_relations() {
+    for (int a = 0; a < n(); ++a) {
+        for (int b = 0; b < n(); ++b) {
+            if (u8(a, kTreaty, b) == 6) {
+                continue;
+            }
+            for (int j = 0; j < 4; ++j) {
+                if (rel(a, j, b) < 0) {
+                    const I r = rnd(5);
+                    set_rel(a, j, b, rel(a, j, b) + r);
+                }
+                if (rel(a, j, b) < 0x32) {
+                    const I r = rnd(5);
+                    set_rel(a, j, b, rel(a, j, b) + r);
+                }
+            }
+            if (rel(a, 3, b) < -200) {
+                set_rel(a, 3, b, -200);
+            }
+            if (rel(a, 3, b) > 200) {
+                set_rel(a, 3, b, 200);
+            }
+        }
+    }
+}
+
+void Diplomacy::turn_begin() {
+    relax_relations();
+    for (int a = 0; a < n(); ++a) {
+        for (int b = 0; b < n(); ++b) {
+            set16(a, kV737, b, i16(a, kEvAmt, b));
+            set16(a, kEvAmt, b, 0);
+            for (const int off : {kEvKind, 0x757, 0x75F, 0x767, 0x76F, kEvPool}) {
+                set8(a, off, b, 0);
+            }
+            set16(a, 0x777, b, 0);
+        }
+    }
+    for (int a = 0; a < n(); ++a) {
+        for (int b = a + 1; b < n(); ++b) {
+            if (i8(a, kBond, b) > 0) {
+                set8(a, kBond, b, u8(a, kBond, b) - 1);
+            }
+            if (i8(b, kBond, a) > 0) {
+                set8(b, kBond, a, u8(b, kBond, a) - 1);
+            }
+            if (u8(a, kBond, b) == 0 && u8(a, kTreaty, b) == 3) {
+                set8(a, kTreaty, b, 0);
+                set8(b, kTreaty, a, 0);
+            }
+        }
+    }
+    for (int a = 0; a < n(); ++a) {
+        for (int b = a + 1; b < n(); ++b) {
+            if (s8(u8(a, kTreaty, b)) > 3) {
+                if (u8(a, kV717, b) < 0xFA) {
+                    set8(a, kV717, b, u8(a, kV717, b) + 1);
+                }
+                if (u8(b, kV717, a) < 0xFA) {
+                    set8(b, kV717, a, u8(b, kV717, a) + 1);
+                }
+            }
+        }
+    }
+}
+
+void Diplomacy::turn_start() {
+    clear_unmet();
+    pressure_on_humans();
+    for (int a = 0; a < n(); ++a) {
+        for (int b = 0; b < n(); ++b) {
+            set8(a, kPrevTreaty, b, u8(a, kTreaty, b));
+        }
+    }
+    for (int a = 0; a < n(); ++a) {
+        if (i16(a, kFoodNet) < 0) {
+            set16(a, kV7EC, 0, i16(a, kV7EC) + 1);
+        } else {
+            set16(a, kV7EC, 0, 0);
+        }
+    }
+    for (int a = 0; a < n(); ++a) {
+        for (int b = 0; b < n(); ++b) {
+            for (int j = 0; j < 4; ++j) {
+                set_rel(a, j, b, rel(a, j, b) + 10);
+            }
+            for (int j = 0; j < 4; ++j) {
+                if (rel(a, j, b) > 0) {
+                    set_rel(a, j, b, 0);
+                }
+            }
+        }
+    }
+    for (int a = 0; a < n(); ++a) {
+        if (u8(a, kV816) != 0) {
+            set8(a, kV816, 0, u8(a, kV816) - 1);
+        }
+    }
+    for (int a = 0; a < n(); ++a) {
+        for (int b = 0; b < n(); ++b) {
+            if (!human(a) && human(b) && u8(a, kContact, b) != 0) {
+                if (i16(a, kV817, b) < 0xFA) {
+                    set16(a, kV817, b, i16(a, kV817, b) + 1);
+                }
+                if (u8(a, kV88F, b) < 0xFA) {
+                    set8(a, kV88F, b, u8(a, kV88F, b) + 1);
+                }
+            }
+        }
+    }
+}
+
+void Diplomacy::attitude_drift() {
+    const int cnt = n();
+    for (int i = 0; i < cnt; ++i) {
+        for (int j = i + 1; j < cnt; ++j) {
+            if (human(i) && human(j)) {
+                continue;
+            }
+            if (rnd(2) == 1 && i8(i, kAtt, j) < -50 && i8(i, kBond, j) > 0) {
+                relation_event(1, i, j, 0, 0, 0);
+            }
+            if (u8(i, kTreaty, j) == 1) {
+                if (rnd(100) <= 100 - i8(i, kAtt, j)) {
+                    relation_event(rnd(3), i, j, 0, 0, 0);
+                }
+            }
+            if (u8(i, kTrade, j) == 1) {
+                if (rnd(100) <= 100 - i8(i, kAtt, j)) {
+                    relation_event(rnd(3), i, j, 12, 0, 0);
+                }
+            }
+            if (u8(i, kResearch, j) == 1) {
+                if (rnd(100) <= 100 - i8(i, kAtt, j)) {
+                    relation_event(rnd(3), i, j, 13, 0, 0);
+                }
+            }
+            if (u8(i, kTreaty, j) == 2) {
+                relation_event(rnd(5), i, j, 0, 0, 0);
+            }
+            if (i16(i, kTribute, j) == 1) {
+                if (rnd(100) <= 100 - i8(i, kAtt, j)) {
+                    relation_event(rnd(3), i, j, 14, 0, 0);
+                }
+            }
+            if (i16(i, kTribute, j) == 2) {
+                if (rnd(100) <= 100 - i8(i, kAtt, j)) {
+                    relation_event(rnd(8), i, j, 14, 0, 0);
+                }
+            }
+            if (i8(i, kAtt, j) > 100) {
+                set8(i, kAtt, j, 100);
+            }
+            if (i8(j, kAtt, i) > 100) {
+                set8(j, kAtt, i, 100);
+            }
+        }
+    }
+    if (s_.hooks.near_colony) {
+        for (int i = 0; i < cnt; ++i) {
+            for (int j = 0; j < cnt; ++j) {
+                if (human(i) && !human(j) && u8(i, kTreaty, j) != 2) {
+                    const auto nc = s_.hooks.near_colony(i, j);
+                    if (!nc) {
+                        continue;
+                    }
+                    if (nc->planet == -1 || nc->far == -1 || nc->pop <= 4 || nc->value <= 100) {
+                        continue;
+                    }
+                    relation_event(-(nc->pop - 4 + cdiv(nc->value, 50)), i, j, 5, nc->far, 0);
+                }
+            }
+        }
+    }
+    for (int i = 0; i < cnt; ++i) {
+        for (int j = 0; j < cnt; ++j) {
+            const I r = rnd(0x69);
+            I delta = 0;
+            if (iabs(i8(i, kAtt, j)) < r) {
+                if (rnd(4) != 1) {
+                    delta = 0;
+                } else {
+                    delta = rnd(2) - 1;
+                }
+            }
+            if (j != i && i16(i, kV737, j) == 0) {
+                const I tgt = i8(i, kAttTarget, j);
+                const I cur = i8(i, kAtt, j);
+                if (tgt > cur) {
+                    set8(i, kAtt, j, cur + delta);
+                    if (i8(i, kAtt, j) > tgt) {
+                        set8(i, kAtt, j, tgt);
+                    }
+                } else {
+                    set8(i, kAtt, j, cur - delta);
+                    if (i8(i, kAtt, j) < tgt) {
+                        set8(i, kAtt, j, tgt);
+                    }
+                }
+                clamp_att(i, j);
+            }
+            if (s8(u8(i, kTreaty, j)) >= 4 && i8(i, kAtt, j) > -90) {
+                set8(i, kAtt, j, 0xA6);
+                set8(j, kAtt, i, 0xA6);
+            }
+        }
+    }
+    for (int i = 0; i < cnt; ++i) {
+        for (int j = 0; j < cnt; ++j) {
+            if (i == j) {
+                set8(i, kAtt, j, 0);
+            } else {
+                set8(i, kAtt, j, u8(j, kAtt, i));
+            }
+        }
+    }
+    for (int i = 0; i < cnt; ++i) {
+        for (int j = 0; j < cnt; ++j) {
+            if (u8(i, kV806, j) != 0) {
+                set8(i, kV806, j, u8(i, kV806, j) - 1);
+            }
+            if (u8(i, kV80E, j) != 0) {
+                set8(i, kV80E, j, u8(i, kV80E, j) - 1);
+            }
+        }
+    }
+    if (s16(s_.mode) == 3) {
+        for (int i = 0; i < cnt; ++i) {
+            for (int j = 0; j < cnt; ++j) {
+                if (i != j) {
+                    set8(i, kTreaty, j, 6);
+                    set8(j, kTreaty, i, 6);
+                    set8(i, kAtt, j, 0x9C);
+                    set8(j, kAtt, i, 0x9C);
+                }
+            }
+        }
+    }
+}
+
+// ---- answers to proposals -----------------------------------------------------------------------------------------
+I Diplomacy::answer_class(int a, int b, I hardness, int comp) {
+    hardness = s16(hardness);
+    I s = s16(i8(a, kRep, b)) + s16(i8(a, kAtt, b));
+    const I v7ee = i8(a, kV7EE, b);
+    s = s16(s + v7ee);
+    if (u8(a, kPers) == 4) {
+        s = s + v7ee;
+    }
+    I bias = 0;
+    if (u8(a, kPers) == 4 && u8(a, kV727, b) == 1) {
+        bias = table(r_.relation_bias, 6);
+    } else {
+        bias = table(r_.relation_bias, u8(a, kPers));
+    }
+    const I bx = s16(hardness - bias);
+    const I r = rnd(100);
+    I score = s16(r + s - bx);
+    if (comp <= 3) {
+        score = s16(score + rel(a, comp, b));
+    }
+    refusal_penalty(a, b);
+    if (comp <= 3) {
+        static constexpr I kExtra[4][2] = {{30, 20}, {30, 20}, {50, 20}, {50, 50}};
+        const I draw = rnd(kExtra[comp][0]);
+        set_rel(a, comp, b, rel(a, comp, b) - (draw + kExtra[comp][1]));
+    }
+    if (u8(b, kPickCharm) != 0) {
+        score = s16(score + 0x32);
+    } else if (u8(b, kPickB2) != 0) {
+        score = s16(score - 0x32);
+    }
+    if (u8(b, kPickB8) != 0) {
+        score = s16(score + 0x19);
+    }
+    if (u8(b, kGov) == 3) {
+        score = s16(score + 0x1E);
+    }
+    score = s16(score + leader_bonus(b));
+    if (score < -0x4B) {
+        return 0;
+    }
+    if (score < -0x32) {
+        return 2;
+    }
+    if (score < 0) {
+        return 1;
+    }
+    return 3;
+}
+
+void Diplomacy::init_pair_state() {
+    const int cnt = n();
+    for (int a = 0; a < cnt; ++a) {
+        for (int b = 0; b < cnt; ++b) {
+            const auto idx = static_cast<std::size_t>(u8(a, kRace) * kDipRaces + u8(b, kRace));
+            const I start = idx < r_.race_attitude.size() ? (r_.race_attitude[idx] & 0xFF) : 0;
+            for (const int off : {kTreaty, kTrade, kResearch}) {
+                set8(a, off, b, 0);
+            }
+            set8(a, kAtt, b, start);
+            set8(a, kAttTarget, b, start);
+            set8(a, kWarFlag, b, 0);
+            for (const int off : {0x65F, 0x66F, 0x67F, 0x68F, 0x69F, 0x6AF, 0x6BF}) {
+                set16(a, off, b, 0);
+            }
+            for (const int off : {0x64F, 0x6CF, kRep, 0x71F, 0x7EE, 0x88F, 0x72F, 0x70F, 0x717, 0x727, 0x74F, 0x657,
+                                  0x757, 0x75F, 0x767, 0x76F, 0x787, 0x7DC}) {
+                set8(a, off, b, 0);
+            }
+            for (const int off : {0x7F6, 0x7E4}) {
+                set8(a, off, b, 0xFF);
+            }
+            for (const int off : {0x7CC, 0x63F, 0x6EF, 0x6FF, 0x777}) {
+                set16(a, off, b, 0);
+            }
+            set16(a, 0x837, b, 0xFFFF);
+            set8(a, kPending, b, 0xFF);
+            set8(a, kV816, 0, 0);
+            set16(a, kV817, b, 0);
+            set16(b, kV817, a, 0);
+        }
+        set8(a, 0xE71, 0, 0xFF);
+        set8(a, 0x7CB, 0, 0xFF);
+        set16(a, 0x7C7, 0, 0xFFFF);
+        set8(a, 0x7C9, 0, 0);
+        set16(a, 0xE73, 0, 0);
+    }
+    for (int a = 0; a < cnt; ++a) {
+        if (human(a)) {
+            continue;
+        }
+        for (int b = a + 1; b < cnt; ++b) {
+            if (human(b)) {
+                const I pers = u8(a, kPers);
+                if (pers >= 0 && pers < 6) {
+                    const I v = r_.wish_start[static_cast<std::size_t>(pers)];
+                    set16(a, 0x827, b, v);
+                    set16(b, 0x827, a, v);
+                }
+            }
+        }
+    }
+    s_.mode = 0;
+}
+
+}  // namespace openmoo2::sim

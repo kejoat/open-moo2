@@ -1,0 +1,176 @@
+// Diplomacy (issue #128): rule tables and the C++ port against the generated cases of the models.
+#include <string>
+
+#include "diplomacy_core_cases.inc"
+#include "diplomacy_support.hpp"
+
+using namespace openmoo2;
+using namespace openmoo2::sim;
+using namespace openmoo2::sim::test;
+
+namespace openmoo2::sim::test {
+
+void run_core_op(Diplomacy& d, DiplomacyState& s, const dip_cases::Op& op, DipOutcome& out) {
+    (void)s;
+    const auto& a = op.args;
+    const auto arg = [&a](std::size_t i) { return static_cast<int>(a.at(i)); };
+    switch (op.code) {
+        case 0:
+            out.out = {d.temper(arg(0), arg(1))};
+            break;
+        case 1:
+            out.out = {d.war_partners(arg(0), arg(1))};
+            break;
+        case 2:
+            out.out = {d.contacts_plus_one(arg(0))};
+            break;
+        case 3:
+            out.out = {d.strength_ratio(arg(0), arg(1))};
+            break;
+        case 4:
+            out.out = {d.score_ratio(arg(0), arg(1))};
+            break;
+        case 5:
+            out.out = {d.upkeep_ratio(arg(0), arg(1))};
+            break;
+        case 6:
+            out.out = {d.power_trend(arg(0), arg(1))};
+            break;
+        case 7:
+            out.out = {d.pop_gap(arg(0), arg(1))};
+            break;
+        case 8:
+            out.out = {d.trade_gap(arg(0), arg(1))};
+            break;
+        case 9:
+            out.out = {d.trade_volume_ratio(arg(0), arg(1))};
+            break;
+        case 10:
+            out.out = {d.worst_relation(arg(0), arg(1))};
+            break;
+        case 11:
+            out.out = {d.can_change_treaty(arg(0), arg(1), a.at(2))};
+            break;
+        case 12:
+            d.clamp_rel_all();
+            break;
+        case 13:
+            d.refusal_penalty(arg(0), arg(1));
+            break;
+        case 14:
+            d.clear_unmet();
+            break;
+        case 15:
+            d.relation_event(a.at(0), a.at(1), a.at(2), a.at(3), a.at(4), a.at(5));
+            break;
+        case 16:
+            d.end_research(arg(0), arg(1));
+            break;
+        case 17:
+            d.end_trade(arg(0), arg(1));
+            break;
+        case 18:
+            d.end_tribute(arg(0), arg(1));
+            break;
+        case 19:
+            d.break_treaty(arg(0), arg(1));
+            break;
+        case 20:
+            d.declare_war(arg(0), arg(1));
+            break;
+        case 21:
+            d.make_peace(arg(0), arg(1));
+            break;
+        case 22:
+            d.set_tribute(arg(0), arg(1), a.at(2));
+            break;
+        case 23:
+            d.set_treaty(arg(0), arg(1), arg(2));
+            break;
+        case 24:
+            d.pending_actions();
+            break;
+        case 25:
+            d.pressure_on_humans();
+            break;
+        case 26:
+            d.relax_relations();
+            break;
+        case 27:
+            d.turn_begin();
+            break;
+        case 28:
+            d.turn_start();
+            break;
+        case 29:
+            d.attitude_drift();
+            break;
+        case 30:
+            out.out = {d.answer_class(arg(0), arg(1), a.at(2), arg(3))};
+            break;
+        case 31:
+            d.init_pair_state();
+            break;
+        default:
+            FAIL("diplomacy core operation " << op.code << " is not ported yet");
+    }
+}
+
+}  // namespace openmoo2::sim::test
+
+TEST_CASE("diplomacy rules: the classic set loads and the tables have their shape", "[diplomacy]") {
+    const DipRules r = classic_diplomacy_rules();
+    CHECK(r.dip.relation_bias[0] == -50);
+    CHECK(r.dip.relation_bias[6] == -70);
+    CHECK(r.dip.bond_turns[4] == 50);
+    CHECK(r.dip.threat_bias[0] == 40);
+    CHECK(r.dip.wish_start[5] == 5);
+}
+
+TEST_CASE("diplomacy rules: a damaged table is an error that names the entry", "[diplomacy]") {
+    auto parsed = RuleFile::parse(
+        "openmoo2-rules 1\nruleset t\ntable diplomacy.personality 2 7\n 1 2 3 4 5 6 7\n 1 2 3 4 5 6 7\n", "t.rules");
+    REQUIRE(parsed.has_value());
+    const auto rules = DiplomacyRules::from_rule_file(*parsed);
+    REQUIRE_FALSE(rules.has_value());
+    CHECK(rules.error().find("diplomacy.personality") != std::string::npos);
+    CHECK(rules.error().find("8 x 7") != std::string::npos);
+}
+
+TEST_CASE("diplomacy: the core port reproduces the model on the generated cases", "[diplomacy]") {
+    const DipRules rules = classic_diplomacy_rules();
+    int ops = 0;
+    for (const auto& c : dip_cases::core_cases()) {
+        CHECK(replay_dip_case(c, rules, run_core_op, true) == 0);
+        ops += static_cast<int>(c.ops.size());
+    }
+    CHECK(ops > 0);
+}
+
+TEST_CASE("diplomacy: a changed rule value is noticed by the core cases (negative control)", "[diplomacy]") {
+    const DipRules good = classic_diplomacy_rules();
+    const auto count_bad = [](const DipRules& rules) {
+        int bad = 0;
+        for (const auto& c : dip_cases::core_cases()) {
+            bad += replay_dip_case(c, rules, run_core_op, false);
+        }
+        return bad;
+    };
+    REQUIRE(count_bad(good) == 0);
+    DipRules a = good;
+    for (auto& v : a.dip.relation_bias) {
+        v += 150;
+    }
+    CHECK(count_bad(a) > 0);
+    DipRules b = good;
+    b.dip.bond_turns[1] += 1;
+    CHECK(count_bad(b) > 0);
+    DipRules c = good;
+    for (auto& v : c.dip.race_attitude) {
+        v += 1;
+    }
+    CHECK(count_bad(c) > 0);
+    DipRules d = good;
+    d.dip.wish_start[4] += 1;
+    CHECK(count_bad(d) > 0);
+}

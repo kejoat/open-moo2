@@ -1,0 +1,38 @@
+# Diplomacy rule values, Classic = official 1.31 (docs/re/diplomacy.md; format: docs/tools/rule-tables.md).
+# Numbers only. Own names. Written by original/tools/diplomacy_rules.py from the 1.31 build; the builds 1.30 and 1.31
+# have equal tables (ruletables.py diff). A personality value 0..5 is the AI's personality byte, 6 stands in for 4 while
+# the pair is "provoked", 7 is unused (0).
+openmoo2-rules 1
+ruleset classic-1.31
+
+# row = personality value 0..7; columns = relation bias, threat bias, tracked threats, offer chance percent, break chance percent, ask bias, bond turns unit
+table diplomacy.personality 8 7
+  -50 40 1 0 7 -10 5
+  -20 30 2 30 10 -5 10
+  -20 20 3 80 1 -3 20
+  0 5 3 20 1 0 5
+  20 0 4 10 0 20 50
+  30 -10 5 0 0 20 40
+  -70 50 2 80 5 -10 5
+  0 0 0 0 0 0 0
+
+# row = race of the holder 0..13, column = race of the other empire 0..13: start attitude (stored as a byte)
+table diplomacy.race_attitude 14 14
+  0 0 -24 24 0 0 -12 0 -24 0 12 0 24 0
+  0 0 -12 24 0 0 0 -12 0 0 0 0 0 0
+  -24 -12 0 0 12 0 0 12 0 0 0 12 0 0
+  24 24 0 0 -24 0 0 0 24 -12 0 -12 0 0
+  0 0 12 -24 0 0 0 12 -12 0 0 0 0 0
+  0 0 0 0 0 0 0 0 0 0 0 0 0 0
+  -12 0 0 0 0 0 0 0 -12 0 -12 12 24 0
+  0 0 12 0 12 0 0 0 12 0 0 -12 -12 0
+  -24 0 0 24 -12 0 -12 12 0 0 0 0 12 0
+  0 0 0 -12 0 0 0 0 0 0 0 0 12 0
+  12 0 0 0 0 0 -12 0 0 0 0 0 0 0
+  0 0 12 -12 0 0 12 -12 0 0 0 0 0 0
+  24 0 0 0 0 0 24 -12 12 12 0 0 0 0
+  0 0 0 0 0 0 0 0 0 0 0 0 0 0
+
+# columns = personality 0..5: start value of the wish pressure factor between an AI and a human
+table diplomacy.wish_start 1 6
+  -3 -2 0 0 2 5

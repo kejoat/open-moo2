@@ -1,0 +1,16 @@
+# Espionage rule values, Classic = official 1.31 (docs/re/espionage.md; format: docs/tools/rule-tables.md).
+# Numbers only. Own names. These are small constants of the original's code, gathered here as tables.
+openmoo2-rules 1
+ruleset classic-1.31
+
+# rows = technology id and value; each known technology adds the value to both skill values of an empire
+table espionage.tech_bonus 5 2
+  43 10
+  114 10
+  147 10
+  173 10
+  182 5
+
+# columns = government 0..7: added to the defence value
+table espionage.gov_defence 1 8
+  0 0 10 15 -10 -10 15 15
