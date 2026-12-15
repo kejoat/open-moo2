@@ -213,6 +213,14 @@ an area map of the 273 in-place edits: [`docs/re/patch-150.md`](../docs/re/patch
   4; the outline of colour-slot-0 pixels uses palette index 1, the others 2; empire colour -> palette index pairs are in
   the doc. In the whole-galaxy view names stick to the window edges, zoomed in they are cut per pixel. Open: the
   highlighted name under the pointer, an upper-case rule, wormhole lines.
+- **Fleets on the galaxy map** (#108, [`galaxy-map.md`](../docs/re/galaxy-map.md) "Fleets"; *verified 2026-12-15* on 24
+  edited and 3 natural saves, 14 captures equal pixel for pixel with lines and panel masked): fleets are not stored in
+  the save; the original rebuilds them from the ship table by position, owner and the trip field (star number in
+  orbit, 500 + destination in transit, 1000 + destination when a move is ordered). Icons by owner colour and map
+  scale, monsters have their own pictures; a star has icon slots (own fleet first, ordered fleets top left). Foreign
+  fleets show only within scan range against their stealth; in 1.31 only *damaged* cloak bits hide a ship (a quirk),
+  shieldless monsters are visible only at explored stars, and a special player byte lets a viewer see everything.
+  Open (#113): movement lines and arrival texts, selection blink, small star flags.
 - **Star system popup** (#88, [`docs/re/star-system-popup.md`](../docs/re/star-system-popup.md); *verified
   2026-12-15*, the whole popup box equals two headless captures pixel for pixel, fleet icons ignored): a frame picture
   placed by a quadrant rule from the star's screen position; explored stars show the orbits, unexplored ones a title
