@@ -12,10 +12,10 @@ using econ::s8;
 using econ::td;
 
 // Player record (own names; docs/re/council.md).
-constexpr int oElim = 0x24, oControl = 0x28, oPop = 0xA6, oGovernment = 0x1DF, oOrion = 0x1EF, oAntares = 0x1F0,
-              oCouncilWins = 0x1F1, oFlag2d = 0x2D, oAttitude = 0x617, oTreaty = 0x627, oTrade = 0x62F,
-              oResearch = 0x637, oReputation = 0x6D7, oOpinion = 0x7EE, oWordTable = 0x827, oPickSmall = 0x8B2,
-              oPickCharm = 0x8B3, oLastVote = 0xE71, oMaster = 0xE72;
+constexpr int oElim = 0x24, oControl = 0x28, oPop = 0xA6, oGovernment = 0x1DF, oAntares = 0x1F0, oCouncilWins = 0x1F1,
+              oFlag2d = 0x2D, oAttitude = 0x617, oTreaty = 0x627, oTrade = 0x62F, oResearch = 0x637,
+              oReputation = 0x6D7, oOpinion = 0x7EE, oWordTable = 0x827, oPickSmall = 0x8B2, oPickCharm = 0x8B3,
+              oLastVote = 0xE71, oMaster = 0xE72;
 
 }  // namespace
 
