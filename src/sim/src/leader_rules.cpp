@@ -44,6 +44,7 @@ Expected<LeaderRules, std::string> LeaderRules::from_rule_file(const RuleFile& f
     OPENMOO2_TRY(scalar(f, "leaders.shuffle_b_swaps", r.shuffle_b_swaps, 0, 1000));
     OPENMOO2_TRY(scalar(f, "leaders.shuffle_b_range", r.shuffle_b_range, 1, 67));
     OPENMOO2_TRY(scalar(f, "leaders.offers_per_empire", r.offers_per_empire, 0, 10));
+    OPENMOO2_TRY(matrix(f, "leaders.skill", r.skills, 0, 524288));
     return r;
 }
 

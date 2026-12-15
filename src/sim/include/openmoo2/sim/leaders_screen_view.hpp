@@ -1,0 +1,56 @@
+#pragma once
+// What the leaders screen shows (docs/re/leaders-screen.md): the viewer's ship officers and colony leaders (the first
+// four of each kind in record order whose employer is the viewer and that are hired or offered), with the facts of
+// their panels, plus the stars of the small star map and the star line of the colony page. Plain records with the
+// original's field meanings; the save layer fills them. Read-only.
+#include <array>
+#include <cstddef>
+#include <cstdint>
+#include <string>
+#include <vector>
+
+#include "openmoo2/sim/galaxy.hpp"
+#include "openmoo2/sim/planets_list_view.hpp"
+
+namespace openmoo2::sim {
+
+inline constexpr std::size_t kLeaderPanels = 4;  // the screen lists at most four leaders of the shown kind
+inline constexpr std::int16_t kNoLeaderStar = -1;
+
+// One skill line of a panel: the index into the skill table (leaders.skill) and the value the screen prints.
+struct LeaderSkillLine {
+    std::uint8_t skill = 0;
+    std::int32_t value = 0;
+    friend bool operator==(const LeaderSkillLine&, const LeaderSkillLine&) = default;
+};
+
+// One listed leader.
+struct LeaderRow {
+    std::uint8_t record = 0;  // leader record number 0..66
+    std::uint8_t status = 0;  // 0 hired and idle (the officer pool), 1 at work, 2 on the move on the screen, 4 offered
+    std::int8_t timer = 0;    // record byte +0x37: turns of the offer's age, or turns left on the way
+    std::uint8_t level = 0;   // 0..5
+    std::int32_t cost = 0;    // hire cost in BC
+    std::int32_t upkeep = 0;  // BC per turn
+    std::string name{};       // the record's name text
+    std::string place{};      // status 1: the ship's or the star's name
+    std::vector<LeaderSkillLine> skills{};  // in the printing order: the kind's own skills first, then the common ones
+};
+
+// The colony leader at a star (the star line of the colony page) and the star map entry of the star.
+struct LeadersStar {
+    PlanetsMapStar map{};
+    std::string leader{};         // the viewer's colony leader at the star (its record's name), empty none
+    std::int32_t leader_eta = 0;  // turns until it arrives (0 = there)
+};
+
+struct LeadersView {
+    PlayerId viewer = 0;
+    std::array<std::vector<LeaderRow>, 2> rows{};  // 0 ship officers, 1 colony leaders
+    std::array<bool, 2> offer_waiting{};           // a leader of the kind is offered: HIRE is available
+    std::int16_t capital_star = kNoLeaderStar;     // the star the colony page opens on (the capital's)
+    std::vector<LeadersStar> stars{};
+    std::int32_t map_scale = 15;
+};
+
+}  // namespace openmoo2::sim
