@@ -159,5 +159,51 @@ class StructureTest(unittest.TestCase):
         self.assertEqual(S.design_structure(w, d, 1), RULES["design.hull"][0][8])
 
 
+class Script:
+    """Generator that answers from a list and records the asked ranges."""
+
+    def __init__(self, values):
+        self.values, self.asked = list(values), []
+
+    def rnd(self, n):
+        self.asked.append(n)
+        v = self.values.pop(0)
+        assert 1 <= v <= n
+        return v
+
+
+class AiTest(unittest.TestCase):
+    def test_class_choice_theme_zero(self):
+        w = world()
+        for roll, want in ((1, 3), (16, 3), (17, 2), (18, 3), (19, 3), (20, 3)):
+            r = Script([roll])
+            self.assertEqual(S.ai_design_class(w, r, 0, 0), want, roll)
+            self.assertEqual(r.asked, [20])
+        w2 = world(known=[66])                                    # a fighter technology
+        self.assertEqual(S.ai_design_class(w2, Script([16]), 0, 0), 1)
+        self.assertEqual(S.ai_design_class(w2, Script([15]), 0, 0), 4)
+
+    def test_theme_three_rolls_once_and_none_marker(self):
+        w = world()
+        w.p[S.P_THEME] = 3
+        r = Script([7])
+        self.assertEqual(S.ai_design_class(w, r, 0, 0), 2)
+        self.assertEqual(r.asked, [20])
+        self.assertEqual(S.ai_design_class(w, Script([]), 0, -1000), S.AI_CLASS_NONE)
+
+    def test_special_legality(self):
+        w = world()
+        d = bytearray(S.DESIGN_REC)
+        self.assertTrue(S.special_legal(w, d, 5))
+        self.assertFalse(S.special_legal(w, d, 13))               # needs a shield
+        d[0x12] = 1
+        self.assertTrue(S.special_legal(w, d, 13))
+        d[S.D_SPECIALS] |= 1 << 5
+        row = RULES["design.special"][5][13:19]
+        for other in row:
+            if other not in (0, 5):
+                self.assertFalse(S.special_legal(w, d, other))
+
+
 if __name__ == "__main__":
     unittest.main()

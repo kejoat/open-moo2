@@ -21,7 +21,8 @@ model reproduces); **static** = read from the code only.
 | Initial template of a design slot, storing a template into a slot | oracle-verified |
 | Strategic designs (default game): build, weapons, specials, update, ships | oracle-verified |
 | Equipment refresh (human designs, ships being built), structure points | oracle-verified |
-| The AI's own design routine (Tactical Combat on), validity rules of the screen, refits | open, see section 9 |
+| AI design class choice, availability tests, special exclusion test | oracle-verified |
+| The rest of the AI's design routine (Tactical Combat on), the screen's other validity rules, refits | open, see section 10 |
 
 ## 1. Records
 
@@ -123,9 +124,22 @@ armour, weapons) by the ship refresh.
 Hull hit points x (100 + armour percent) / 100 + hull hit points, three times with a special bit (27 in a design record, 14 in a ship
 record); **Tactical Combat off:** the hull's flat auto-resolve value. For a player the best known armour is used by the hull routine.
 
-## 9. Open (stays in #131)
+## 9. The AI's design routine (Tactical Combat on): class choice
 
-The AI's own design routine (class choice, weights table `design.ai_weights`, beam / missile / bomb / special choices, names), the
-design screen's validity rules (which mods fit which weapon kind, special exclusion groups, the size error), refit rules and costs,
-the AI's late-game upgrade cheat. Their rule values are already in `design.rules` (`design.ai_weights`, `design.ai_devices`,
-the `exclusion` columns of `design.special`).
+With Tactical Combat on the AI redesigns its five warship classes (hull class = slot) whenever a technology arrives. The first step
+(`ai_design_class`) picks the **kind of ship** by one or two rnd(20) rolls; the result 0..6 selects a row of the weights table, 7 means
+"no design" (global -1000). The inputs are the empire's **theme byte** (player +0x205: 0, 1, 2, 3 or 100) and four facts:
+fighters known (tech #66, #31 or #83), special weapons known (tech #80, #60, #30, #174 or #140), a device of the 12-entry list known
+(`design.ai_devices`: a special bit or a weapon) and tech #100 known. The branches are in `ship_design.py`
+(`ai_design_class`), checked against the original for every outcome and the random state (the *meaning* of the kinds, e.g. that 1 / 4 are the fighter classes, is a hypothesis from the conditions); in short: themes 0 and 100 roll once
+(the plain classes 0 / 3 mostly, 1 or 4 with fighters, 6 with special weapons, 5 with devices, 2 for a roll of 17), theme 1 rolls once
+with more weight on 4 / 1 / 2, themes 2 and 3 roll once more at the end (theme 3 only that roll). A **special system may be added**
+(`special_legal`) when no special bit already on the design excludes it (every special has an exclusion list of 5 words plus one more
+word the test also reads) and, for special bits 13, 20 and 30, when the design has a shield.
+
+## 10. Open (stays in #131)
+
+The rest of the AI's design routine: the space split by the weights table (12 weights per hull class and design table, `design.ai_weights`),
+the choice and mods of beams, missiles, bombs and fighters and the special-system wish lists (routines in `labels.csv` as `ai_design_*`,
+all located and read once, not yet ported), the design screen's other validity rules (which mod bits fit which weapon kind, the size
+error), refit rules and costs, and the AI's late-game upgrade cheat. Their rule values are already in `design.rules`.
