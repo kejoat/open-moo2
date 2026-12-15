@@ -16,11 +16,11 @@ empire, in this order:
 |---|---|---|
 | 1 | collect the empire's colonies (not under the blackout event, +6 clear) into 13-byte entries, blockaded colonies first | verified (oracle) |
 | 2 | difficulty above Tutor and war level < 3: new-tech queue clearing (section 3) | verified (oracle) |
-| 3 | refresh the design record of ships under construction | static, not modelled |
+| 3 | refresh the design record of ships under construction (6d) | verified (oracle) |
 | 4 | freighter top-up (section 4) | verified (oracle) |
-| 5 | ship upgrade cheat: after stardate 0x88DB a draw (rnd(900) against a per-empire value, only with a data-pass value of at least 2 and rnd(population) of 9 or more) refits queued ships | static, not modelled |
+| 5 | ship upgrade cheat: after stardate 0x88DB a draw (rnd(900) against a per-empire value, only with at least two colonies and rnd(population) of 9 or more) refits ships in orbit (6d) | verified (oracle) |
 | 6 | buying outright (section 5) | verified (oracle) |
-| 7 | job assignment (section 2), with the building choices between its steps | jobs verified (oracle); the colony building choice verified (section 6) with the AI data pass tables (6a) and the can-build test; the empire building planner not modelled (needs the ship design routines, #131), its needs verified (6b) |
+| 7 | job assignment (section 2), with the building choices between its steps | jobs verified (oracle); the colony building choice verified (section 6) with the AI data pass tables (6a) and the can-build test; the empire building planner verified (6c), its needs verified (6b) |
 
 After all empires, every colony whose first queue item is 0xFFDB gets 0xFFFE (trade goods). The AI never changes its tax
 rate (the tax popup is human only): the AI's bonus is the per-difficulty tax rate and production bonus of
@@ -166,16 +166,83 @@ Every formula is in `compute_needs`. `mean_ship_strength` is the mean strength a
 with the weaker side by a per-difficulty weight when both humans and AIs are met. Verified on 1,604 random cases (the whole table and the generator state
 equal; five planted model errors detected). The ship strengths come from the ship design routines (#131) and are an input of both sides in the check.
 
-## 6c. Still open (#127 stays open)
+## 6c. The empire building planner (verified (oracle), verified live)
 
-- The empire building planner (queue forcing of ids 0x1A, 0x1B, 0x28, 8, 0x29, 0x1C, 0x18, 0x17 in a fixed preference order, colony ship / freighter / spy /
-  transport items drawn with a six-way weight draw, refits of ships at the star, war-level and treasury scaling): it creates ships (designs, ship creation,
-  refit costs) and waits for #131. The needs it reads are ported (6b).
-- The ship strength, travel turn, planet worth and stage weight tables of the data pass, the surrender decision, the ship upgrade cheat and the design
-  refresh of queued ships (section 1 steps 3 and 5).
+Model: [`original/tools/ai_planner.py`](../../original/tools/ai_planner.py) (`plan_empire`); checks:
+[`oracle/check_ai_planner.py`](../../original/tools/oracle/check_ai_planner.py) (the whole routine in the emulator) and
+[`turncmp/planner_live.py`](../../original/tools/turncmp/planner_live.py) (single calls in a running turn of the original). The routine runs inside the job
+assignment (section 2) once per empire, after the data pass and the needs pass. It hands out the real work to the empire's idle colonies; the colonies
+it leaves alone go to the colony building choice (section 6).
+
+1. **Collect.** Colonies of the empire (highest index first) with +6 clear, at least one pop, not at the star of an active space anomaly event. A colony
+   whose first queue item is a ship that is not a warship (kind other than 0), a queued item of the groups 0xFFF9..0xFFFC, or 0xFFFE (trade goods) is
+   cleared (a queued ship is released: mode 5, destination -1) when the colony is blockaded, the AI colony record's priority byte (6a) is set, or the empire
+   cannot pay its upkeep (treasury + income below the upkeep word). After that every colony whose head is housing (0xFFFD), trade goods or empty gets the head
+   0xFFDA ("nothing yet") and joins the list; a trade goods head also triggers a recalculation of all colonies of the empire.
+2. **Forced items.** A colony that is conquered (section 6) or, with war level above 0, at a star where a human empire's ship arrives within 9 turns takes the first
+   item the can-build test accepts (answer 1 or 2) out of 0x1A, 0x1B, 0x28, 8, 0x29, 0x1C, 0x18, 0x17 and leaves the list.
+3. **Outpost plan.** With a best colonisable planet (a hook in the model) and either no contact, or no war and some fleet strength, or a strength need below 10, or a treasury
+   reserve above 1: worth = the planet's neighbourhood worth (6e; a quarter of it at war) plus min(worth / 2, 10 x the empire's colony gap); the plan is on when
+   `base + rnd(700) < (reserve + 64) x worth` (base 100 for personality 2, else 200; reserve = isqrt(net income / 64) up to 10, 0 when the upkeep cannot be paid or the treasury is
+   below 1500). The list is then sorted by industry worth (`industry + pops / 8 - upkeep`, 16 bits, ascending). With the outpost technology the best colony at the planet's star with worth above 12
+   builds item 0x0B (unless its flag +0x141 is 1, then the plan just ends). With the colony ship technology (personality 2 has a 1-in-5 chance to count as one colony ship short of
+   what it owns) and no more colony ships than that, the best colony with worth of at least 20 builds a colony ship when `rnd(100)` exceeds the empire's colony gap + 50: the ship is
+   created at once (design slot 5 loaded with the colony ship design) and its queue code goes into the colony's head. A failed creation sets the "no ships" flag.
+4. **Main loop**, best colony first. A colony in a money crisis (treasury + income below upkeep, income negative, industry above its upkeep) gets 0xFFDB and a
+   recalculation. Otherwise a six-way integer weight array is drawn from: [0] warships = wanted strength x 1000 / (total + wanted) (doubled at war level above 0), [1] freighters
+   (only without the priority byte and with the freighter technology, at most two per turn: (wanted + 5) x 100 - 200 x already made, divided by the war level squared at war), [2] a refit
+   (always 0: the original's refit branch is dead code, not ported), [3] spies ((wanted + 10) x 100, divided by the war level squared), [4] transports ((wanted + 5) x 100, x 3/2 at war,
+   needs the technology and no "no ships" flag), [5] nothing (333 at peace, 350 - 100 x war level at war). The draw repeats until the list shrinks (a failed branch zeroes its
+   own weight). Result 5 or -1 drops the colony (it keeps 0xFFDA). The freighter, spy and transport branches need the colony unblockaded and an industry worth above 11 / 14 / 13;
+   they queue 0xFFF1, 0xFFF9, and a transport (building 0x16 first when the colony lacks it, else a transport ship created at once from design slot 5 loaded with the transport design),
+   and count the need down.
+5. **Warship branch (weight [0]).** A nine-way short weight array: the five warship design slots 0..4, the doom-star design (5) and the ground items 0x28, 8, 0x29. With v =
+   industry worth (+ isqrt(income) + isqrt(isqrt(treasury)) when income is above 5 and the treasury above 50): slot 0 weighs 2 when its design cost is within (2 war + 30) x v, and
+   then slot 1 weighs 16 and slot 0 drops to 1 when slot 1's cost is within (2 war + 33) x v. Without the shipyard flag +0x15F the ground items get weights from the star's
+   counters (6a, s0..s2) and the priority byte of the AI record of the list *position* (a quirk of the original), plus a bonus for an income gap, each gated by its technology and by its
+   cost (asked at colony 0 of the table, another quirk) within a multiple of v. A colony that cannot build large ships adds (priority x k + 2) to the ground weights; one that can adds the larger
+   designs when the hull class wanted (needs, 6b) is high enough and the costs fit: slot 2 = 32 (slot 1 divided by 5), slot 3 = 64 (slot 2 = 5), slot 4 = 100, the doom-star design 150. A 1-in-5 draw
+   zeroes slot 0 when the empire has any fleet strength. A ship pick calls the ship creation (below), queues the ship, drops the colony and subtracts the ship's mean strength from the strength wanted;
+   items 0x28 / 8 / 0x29 queue the item and subtract a weighted count of the star's counters instead.
+6. **Ship creation** (`create_ship`): the first slot of the ship table that belongs to the same empire and is either dead (mode 5) or beyond the ship count; none gives -1 (so an empire without a dead slot of its own cannot
+   create a ship, except empire 0 beyond the count). The slot is cleared, the design record of the slot copied in (99 bytes), owner, owner copy, star, coordinates, mode 0 and "no officer" set; with ship names
+   on the game also numbers the ship by hull class (names are not modelled). The colony ship and transport designs (`load_support_design`): hull class 0, best known drive and armour (minus one above level 1), the colony ship has
+   special 11, base cost 500 / 100 (government 0 and 1 pay two thirds / one third), speeds from the drive table.
+
+Verified by running the whole routine in the emulator on random variations of four saves (empire kinds, treasuries and income, upkeep, technologies, treaties, design costs, queue words, industry, ship kinds and modes,
+AI colony records, star counters, needs, ship strengths, en-route flags, planet worths) with stand-ins for the screen update, the best colonisable planet, the doom-star design and the two recalculations (their calls are
+compared): all colony, ship and player tables, the needs table, the ship count, the calls, every weight array drawn and the generator state equal in 1,604 cases. Every branch above was reached (the check prints the coverage);
+negative controls (a changed table byte, and the two quirks switched off) fail. **Live:** `planner_live.py` stops the running original inside the call (a spin loop in a stub at the call site), reads all tables before and after and
+runs the model on the "before" state. In a real turn from a saved game an AI empire queued a warship from design slot 2 through the nine-way draw: the ship record, queue word, needs table and generator state equal; the other
+calls (nothing to do; trade goods with a recalculation) were equal too. Tactical combat is switched on for the live run (ship naming is not modelled).
+
+## 6d. Design refresh and ship upgrade cheat (verified (oracle))
+
+`refresh_queued_designs` (step 3): every colony of the empire whose first queue item is a queued ship of kind 0 gets the empire's current design record of the ship's hull class (hull class 5 = the doom-star design, loaded again while its
+cost word is 0). `upgrade_cheat` (step 5): after stardate 0x88DB, with a refit list (per empire 0xBBA bytes: a count, then (ship, desirability) pairs sorted by desirability, best last): a draw `rnd(900) <= 2 x (base[difficulty] + best
+desirability)` (base 2, 10, 35, 50, 115), cleared when the empire has fewer than two colonies or `rnd(total population) <= 8`; it then refits ships from the best down, each at a star with no human ship arriving within 3 turns and no
+colonised-mask bit of another empire, to the empire's current design of their hull class (free of charge), one per remaining draw point. The refit lists themselves (a desirability per ship, built by the data pass from the AI technology
+table) are not ported. Both routines checked by the routine oracle with random lists (1,604 cases: ship table, list and generator state equal; control fails).
+
+## 6e. Surrender step and neighbourhood planet worth (verified (oracle))
+
+Model: `ai_data.may_surrender_star`, `surrender_star`, `contextual_planet_values`; check stages `surrender` and `worth` of `check_ai_planner.py`. The data pass clears surrender marks (6a); a mark above 7 is a request of empire p
+to hand a star to empire mark - 8. When both are alive, `may_surrender_star` decides: p's capital is not at the star, neither empire's mark at the star already names the other, p's own mark is free, the star is in the normal range of the
+receiver (a colonised star of the receiver within 30 x range level map units over an open lane, or the star's wormhole partner under the same test, or the same for an empire the receiver shares range with (treaty class 2)) and p keeps another
+colonised star. `surrender_star` writes the marks (p's mark and every mark naming p now name the receiver; marks naming the receiver take over its own mark). Verified: 2,014 true and 4,046 false answers and the star tables equal in 202 random
+cases. The neighbourhood worth (0xD3125) turns the base worth table (per empire and planet, 360 words each) into the table the planner reads: a colonised planet adds an eighth of the free worth of its neighbours at the star and a quarter of
+its own colonies' worth, a free planet next to an own colony gets (size + 1) / 10 of its worth, one next to foreign colonies is divided by (their number + 2). Checked on random base tables (102 cases equal; control fails). The base worths
+themselves (the worth of an uncolonised planet and of a colony to an empire) are not ported.
+
+## 6f. Still open (#127 stays open)
+
+- The data pass check still uses stand-ins for: the ship strengths (the strength-versus-shield routines of the AI power module with their tactical-bonus callees), the travel turn tables (ship movement routines), the base planet worths,
+  the stage weight table (defensive stage points, AI technology info) and the refit desirability that fills the refit lists. They are inputs of the needs (6b), the outpost plan (6c) and the cheat (6d), which the checks above randomise on both sides.
+- The planner's refit weight is always 0 in 1.31 (dead code); that branch is not ported.
+- The doom-star design loader is a stand-in (it wraps the verified design routine of `ship_design_ai.py`).
 - The address alignment of the colony table (section 7) is still a hypothesis.
-- The generator draws of the planner cannot be placed between the saves of a turn pair (AI fleet moves and other steps draw too); the turn pairs check
-  instead whether the picked item has a weight (section 8).
+- The generator draws of the planner cannot be placed between the saves of a turn pair (AI fleet moves and other steps draw too); the turn pairs check instead whether the picked item has a weight (section 8), and the live harness
+  above checks single calls.
 
 ## 7. The library sort (verified (oracle))
 
@@ -188,7 +255,7 @@ with ties between pops of different flags would show a difference).
 
 ## 8. Checks
 
-`check_ai_colonies.py --only qsort|compare|queues|buy|jobs`, `check_ai_buildings.py --only can|score|choose|choose-real`, `check_ai_data.py` and `check_ai_needs.py` (`-n`, `--control`): library sort (record sizes 4 and 13, every address
+`check_ai_colonies.py --only qsort|compare|queues|buy|jobs`, `check_ai_buildings.py --only can|score|choose|choose-real`, `check_ai_data.py`, `check_ai_needs.py` and `check_ai_planner.py --only planner,refit,surrender,worth` (`-n`, `--control`): library sort (record sizes 4 and 13, every address
 modulo 4, 10,000 cases), the five pop comparators, new-tech queues + freighter top-up, buying (random treasuries, progress, flags) and the whole job
 assignment of one empire (building choices stubbed in both), each on random variations of real saves (4 saves x 400 variations: 0
 mismatches in every stage, 2026-12-15); the negative controls (a changed buy rate, a different pivot rule) fail. Segment register pushes of the library

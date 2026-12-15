@@ -6,7 +6,8 @@ per star and empire (colonies in range, empires in range by treaty class, the ar
 empire (colony counts, contact counts and the contact flag matrix) and the clearing of the star arrival masks.
 
 Not ported (they feed only the AI fleet and design routines, not the colony choices): ship strength tables, travel
-turn tables, planet worth and stage weight tables, the refit lists, the surrender step (`may_surrender` is a hook).
+turn tables, base planet worths and stage weight tables, the refit lists. The surrender step and the neighbourhood planet worth are ported
+(`may_surrender_star`, `surrender_star`, `contextual_planet_values`; `compute` runs them when given `may_surrender`).
 Checked against the routine oracle by `oracle/check_ai_data.py`; see docs/re/ai-colonies.md section 6.
 """
 from __future__ import annotations
