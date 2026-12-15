@@ -670,6 +670,8 @@ Done in #105 part 4b (2026-12-15): the stack routines launch 0x3c892, flight 0x3
 header as a stand-in). **Corrections:** the effect's roll rule (a first roll of 1 counts 1, otherwise a second roll replaces it) and the
 fighter shot counters (28: 1, 29: 2, 30: 1, 31: 4).
 
+Second played battle (2026-12-15, #105 part 4b): the same set-up with the human colony's four defence bytes edited in the start save (bytes +0x150, +0x160 set); the game's own mask read 0 at the round hook (the edit did not engage the colony: the defenders were the two ships), and the model again reproduced the result (2), the final random state and every record byte (`combat_spot.py compare`, environment variable `SPOT_COLONY` sets the colony slot of the model). A battle with live colony defences or bombs is still open (it needs the defence flags set by the loader, which depend on how the colony is entered into the fight).
+
 Still open (stays in #105): the static callees of the checks that are stand-ins (tech lookups 0x56b26..0x5eb39, 0x56d3a; colony defence buildings
 0xdd2f2; boarding 0x388ce, 0x388e7; pre-fire specials 0x3b332; the beam routine's reflection part; the callers that use the effect kinds 3 and 4 (engine explosions; the kinds themselves are checked); the animation of the effect and the launch animation 0xaf37e (they only draw); the facing arctangent 0x1384b9; the strategic
 callees 0x79cf9 / 0x3868f (net tests), 0xf975c, 0xf9711, 0x40d40, 0x944a3, 0x941c6, 0x58387's other branches, 0xa163a, 0x646f9, 0x6474b) and
