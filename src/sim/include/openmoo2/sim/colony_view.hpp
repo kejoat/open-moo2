@@ -67,7 +67,24 @@ struct SystemSlot {
     std::uint8_t owner_colour = 0;  // empire colour 0..7 of the owner (markers)
     bool own = false;               // a colony of the viewer: its icon opens the colony screen
     bool outpost = false;           // the colony is an outpost (colony byte +6 non-zero): a different marker
+    // Planet info (hover box, docs/re/star-system-popup.md "Hover").
+    std::uint8_t gravity = 1;         // 0 low, 1 normal, 2 heavy
+    std::uint8_t richness = 0;        // 0 ultra poor .. 4 ultra rich
+    std::uint8_t special = 0;         // planet special byte (0 none, 11 hidden in the box)
+    std::uint8_t population = 0;      // colony pops (colony byte +10)
+    std::uint8_t max_population = 0;  // the base rule only (size x climate, no trait or technology bonus)
+    std::string owner_race{};         // race name of the colony's owner
 };
+
+// Maximum population of a planet by the base rule: (min(100, climate percent) x size base + 50) / 100, the climate
+// percents 25 x6, 40, 60, 80, 100 for toxic .. gaia and the size bases 5 .. 25 (docs/re/rule-tables.md). Trait and
+// technology bonuses are not included.
+[[nodiscard]] constexpr std::uint8_t base_max_population(std::uint8_t planet_type, std::uint8_t size) noexcept {
+    constexpr std::uint8_t kPercent[10] = {25, 25, 25, 25, 25, 25, 40, 60, 80, 100};
+    const unsigned percent = kPercent[planet_type < 10 ? planet_type : 9];
+    const unsigned base = 5U + 5U * (size < 5 ? size : 4U);
+    return static_cast<std::uint8_t>((percent * base + 50U) / 100U);
+}
 
 struct StarSystemView {
     std::uint16_t star = 0;

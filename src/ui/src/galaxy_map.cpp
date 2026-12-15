@@ -339,6 +339,9 @@ Transition GalaxyMapScreen::handle(const InputEvent& event) {
                     pick = i;
                 }
             }
+            if (icon_hit_ && icon_hit_(p)) {
+                return Transition::stay();  // the icon wins over the star below it
+            }
             if (pick < view_.stars.size() && star_handler_) {
                 return star_handler_(pick, viewport_.to_screen(view_.stars[pick].x, view_.stars[pick].y));
             }

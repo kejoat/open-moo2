@@ -98,20 +98,58 @@ Expected<std::array<formats::BlendColour, formats::kFontBlendCount>, std::string
     return file->blends;
 }
 
-Expected<std::shared_ptr<const formats::StringTable>, std::string> Assets::h_strings() {
-    if (h_strings_) {
-        return h_strings_;
+namespace {
+// The text language is compiled into the original's EXE; the data shows it by the E-string archive of its language
+// (docs/re/setup.md "Language"): ESTRGERM / ESTRFREN / ESTRSPAN / ESTRITAL, none for English (#116).
+struct LanguageArchives {
+    std::string_view e;
+    std::string_view h;
+};
+constexpr LanguageArchives kLanguages[] = {{"ESTRGERM.LBX", "HGSTRNGS.LBX"},
+                                           {"ESTRFREN.LBX", "HFSTRNGS.LBX"},
+                                           {"ESTRSPAN.LBX", "HSSTRNGS.LBX"},
+                                           {"ESTRITAL.LBX", "HISTRNGS.LBX"}};
+}  // namespace
+
+Expected<std::shared_ptr<const formats::StringTable>, std::string> Assets::load_strings(bool h) {
+    std::string_view archive = h ? kHStringArchive : "ESTRINGS.LBX";
+    for (const LanguageArchives& l : kLanguages) {
+        if (files_->archive(l.e)) {
+            archive = h ? l.h : l.e;
+            break;
+        }
     }
-    auto bytes = files_->entry(kHStringArchive, 0);
+    auto bytes = files_->entry(archive, 0);
     if (!bytes) {
         return Unexpected<std::string>{bytes.error()};
     }
-    auto table = formats::parse_string_table(*bytes, std::format("{}:0", kHStringArchive));
+    auto table = formats::parse_string_table(*bytes, std::format("{}:0", archive));
     if (!table) {
         return Unexpected<std::string>{table.error().message};
     }
-    h_strings_ = std::make_shared<const formats::StringTable>(std::move(*table));
+    return std::make_shared<const formats::StringTable>(std::move(*table));
+}
+
+Expected<std::shared_ptr<const formats::StringTable>, std::string> Assets::h_strings() {
+    if (!h_strings_) {
+        auto t = load_strings(true);
+        if (!t) {
+            return t;
+        }
+        h_strings_ = *t;
+    }
     return h_strings_;
+}
+
+Expected<std::shared_ptr<const formats::StringTable>, std::string> Assets::e_strings() {
+    if (!e_strings_) {
+        auto t = load_strings(false);
+        if (!t) {
+            return t;
+        }
+        e_strings_ = *t;
+    }
+    return e_strings_;
 }
 
 }  // namespace openmoo2::ui

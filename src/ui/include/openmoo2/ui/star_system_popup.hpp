@@ -4,11 +4,13 @@
 // planet sits), the planets with their light and colour shading and the owner markers, and the title. An unexplored
 // star shows its description paragraph instead. The icon of one of the player's own colonies opens the colony screen
 // (docs/re/colony-screen.md "Opening and leaving the screen"); the CLOSE button and Escape close the box.
-// Not drawn yet: the planet hover state (brackets and info box), fleet and gate icons, the star special line.
+// The planet under the pointer gets corner brackets and a darkened info box (docs/re/star-system-popup.md "Hover").
+// Not drawn yet: fleet and gate icons, the star special line, the special-building line of the info box.
 #include <array>
 #include <cstdint>
 #include <functional>
 #include <memory>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -29,6 +31,8 @@ inline constexpr render::ClipRect kPopupClip{22, 22, 527, 421};     // the galax
 inline constexpr render::Point kPopupRingAt{29, 59};                // ring and asteroid pictures, relative to the box
 inline constexpr render::Point kPopupPlanetBase{172, 135};          // planet sprite corner = base + (dx, dy) - dim / 2
 inline constexpr render::Rect kPopupCloseButton{259, 236, 74, 24};  // relative to the box (measured, hypothesis)
+inline constexpr render::Point kInfoBoxAt{15, 49};                  // info box top-left, relative to the box
+inline constexpr std::int32_t kInfoPitch = 13;
 inline constexpr std::array<std::int32_t, 5> kPlanetDims{19, 20, 22, 22, 24};  // drawn planet width by size 0..4
 inline constexpr std::array<std::uint8_t, 10> kShadingPercent{0, 4, 9, 15, 22, 30, 39, 48, 56, 64};
 inline constexpr std::size_t kPlanetPaletteFirst = 192;  // colours 192..255 hold the planet palettes
@@ -64,11 +68,14 @@ struct PopupPlanet {
     render::Point marker_corner{};
     bool own = false;
     std::uint16_t colony = sim::kNoColony;
+    std::vector<std::string> info{};                          // the hover box's lines (top to bottom)
+    std::array<std::uint8_t, 3> bracket_colours{11, 13, 14};  // screen colours of bracket picture values 78, 80, 81
 };
 
 struct StarSystemPopupArt {
     bool explored = false;
     std::shared_ptr<const render::Sprite> frame{};
+    std::shared_ptr<const render::Sprite> bracket{};  // the hover corner brackets
     std::shared_ptr<const render::Sprite> sun{};
     render::Point sun_corner{};
     bool sun_after_planets = false;
@@ -84,8 +91,9 @@ struct StarSystemPopupArt {
 
 // Draws the box with its top-left corner at `origin` (clip: the map window). `frame_counter` is the original's global
 // popup frame counter: planet frame = counter % frame count. The screen palette gets colours 192..255.
+// `hover` = index into art.planets of the planet under the pointer (brackets and info box).
 void draw_star_system_popup(Surface& surface, const StarSystemPopupArt& art, render::Point origin,
-                            std::uint32_t frame_counter);
+                            std::uint32_t frame_counter, std::optional<std::size_t> hover = std::nullopt);
 
 // The lines a paragraph breaks into (the original's printer: breaks at spaces, a word wider than the line is split).
 [[nodiscard]] std::vector<std::string> wrap_paragraph(const render::FontSet& fonts, const render::TextStyle& style,
@@ -108,6 +116,7 @@ private:
     render::Point origin_;
     OpenColony open_colony_;
     std::uint32_t frame_counter_ = 0;
+    std::optional<std::size_t> hover_{};
 };
 
 }  // namespace openmoo2::ui
