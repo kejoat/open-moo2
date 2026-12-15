@@ -44,8 +44,8 @@ constexpr std::int32_t kInfoHeightExtra = 7;  // box height = 12 + (lines - 1) x
 constexpr std::int32_t kDarkenPercent = 50;
 constexpr std::uint8_t kFrameTopRight = 66;  // outer top and right edges
 constexpr std::uint8_t kFrameInnerTop = 65;
-constexpr std::uint8_t kFrameInnerLeft = 64;  // also the inner bottom edge
-constexpr std::uint8_t kFrameOuterLeft = 63;  // outer left and bottom edges
+constexpr std::uint8_t kFrameInnerLeft = 64;     // also the inner bottom edge
+constexpr std::uint8_t kFrameOuterLeft = 63;     // outer left and bottom edges
 constexpr std::uint8_t kBracketFirstValue = 73;  // picture values 73..81 are the replaceable ramp
 constexpr std::uint8_t kNoColonyBracketBase = 6;
 constexpr std::size_t kShipIconEntry = 273;  // + icon picture number
@@ -55,7 +55,7 @@ constexpr std::int32_t kShipIconBarTop = 236;
 constexpr std::int32_t kShipIconBarHeight = 25;
 constexpr std::size_t kGateFirstEntry = 33;
 constexpr std::size_t kGateSecondEntry = 21;
-constexpr render::Point kGateAt{221, 243};       // first gate icon; the second is 12 pixels further left, one lower
+constexpr render::Point kGateAt{221, 243};  // first gate icon; the second is 12 pixels further left, one lower
 // Hover texts (docs/re/star-system-popup.md "Hover texts").
 constexpr std::size_t kHFleetTitle = 355;       // "%s Fleet"
 constexpr std::size_t kHColonyShip = 356;       // + 1 plural; then outpost ships 358 / 359, transports 360 / 361
@@ -70,8 +70,8 @@ constexpr std::int32_t kGateTipFont = 1;
 constexpr render::Point kTipBoxAt{15, 49};
 constexpr render::Point kTipTextAt{18, 54};
 constexpr std::int32_t kTipIndent = 3;
-constexpr std::int32_t kGateTipPadX = 7;
-constexpr std::int32_t kGateTipPadY = 5;
+constexpr std::int32_t kGateTipPadX = 5;
+constexpr std::int32_t kGateTipPadY = 3;
 constexpr std::int32_t kGateFieldRight = 239;  // x of the first gate field's right edge - 3 (then 12 less per gate)
 constexpr std::int32_t kGateFieldTop = 249;
 constexpr std::int32_t kGateFieldWidth = 16;  // the field takes both edges: 15 + 1 pixels
@@ -611,7 +611,7 @@ void draw_tip(Surface& surface, const StarSystemPopupArt& art, const PopupTip& t
         for (const std::string& l : lines) {
             widest = std::max(widest, render::text_width(fonts, style, l));
         }
-        draw_darkened_box(surface, bx, by, widest + 12, static_cast<std::int32_t>(lines.size()) * pitch + 5, clip);
+        draw_darkened_box(surface, bx, by, widest + 13, static_cast<std::int32_t>(lines.size()) * pitch + 5, clip);
         for (std::size_t i = 0; i < lines.size(); ++i) {
             render::draw_text(surface.pixels(), fonts, style,
                               {bx + kGateTipPadX, by + kGateTipPadY + static_cast<std::int32_t>(i) * pitch}, lines[i],
@@ -873,27 +873,26 @@ Expected<std::shared_ptr<const StarSystemPopupArt>, std::string> load_star_syste
                     return Unexpected<std::string>{fmt.error()};
                 }
                 tip.title = format_title(*fmt, f.owner < view.races.size() ? view.races[f.owner] : std::string{});
-                std::int32_t last_count = 0;
                 for (std::size_t c = 0; c < f.counts.by_hull.size(); ++c) {
                     const std::int32_t n = f.counts.by_hull[c];
                     if (n > 0) {
-                        tip.lines.push_back(std::format("{:2} {}", n, name_at((n == 1 ? kHullNameSingular : kHullNamePlural) + c)));
-                        last_count = n;
+                        tip.lines.push_back(
+                            std::format("{:2} {}", n, name_at((n == 1 ? kHullNameSingular : kHullNamePlural) + c)));
                     }
                 }
-                // The plural of the colony ship line passes no count to the original's formatter: it prints whatever
-                // the stack holds there, the count of the line printed before it (hypothesis).
+                // The original's plural colony ship line passes no count to its formatter and prints a stack leftover
+                // in its place (verified: arbitrary large numbers); the remake prints the real count.
                 if (f.counts.colony_ships > 0) {
-                    const bool one = f.counts.colony_ships == 1;
-                    tip.lines.push_back(count_line(kHColonyShip + (one ? 0 : 1), one ? 1 : last_count));
+                    tip.lines.push_back(
+                        count_line(kHColonyShip + (f.counts.colony_ships == 1 ? 0 : 1), f.counts.colony_ships));
                 }
                 if (f.counts.outpost_ships > 0) {
-                    tip.lines.push_back(count_line(kHColonyShip + 2 + (f.counts.outpost_ships == 1 ? 0 : 1),
-                                                   f.counts.outpost_ships));
+                    tip.lines.push_back(
+                        count_line(kHColonyShip + 2 + (f.counts.outpost_ships == 1 ? 0 : 1), f.counts.outpost_ships));
                 }
                 if (f.counts.transports > 0) {
-                    tip.lines.push_back(count_line(kHColonyShip + 4 + (f.counts.transports == 1 ? 0 : 1),
-                                                   f.counts.transports));
+                    tip.lines.push_back(
+                        count_line(kHColonyShip + 4 + (f.counts.transports == 1 ? 0 : 1), f.counts.transports));
                 }
             }
             icon.tip = std::move(tip);
@@ -911,7 +910,8 @@ Expected<std::shared_ptr<const StarSystemPopupArt>, std::string> load_star_syste
         const std::uint8_t viewer_base = kColourBase[std::min<std::size_t>(view.viewer_colour, 7)];
         std::int32_t field_right = kGateFieldRight;
         const auto add_gate = [&](bool present, std::size_t entry, std::int32_t dx, std::int32_t dy, std::size_t label,
-                                  std::uint8_t bits, const std::vector<std::string>& owners) -> Expected<bool, std::string> {
+                                  std::uint8_t bits,
+                                  const std::vector<std::string>& owners) -> Expected<bool, std::string> {
             if (!present) {
                 return true;
             }
@@ -946,7 +946,8 @@ Expected<std::shared_ptr<const StarSystemPopupArt>, std::string> load_star_syste
             art->gates.push_back(std::move(icon));
             return true;
         };
-        if (auto r = add_gate(view.gate_first, kGateFirstEntry, 0, 0, kHGateLabel + 2, view.gate_first_empires, view.races);
+        if (auto r =
+                add_gate(view.gate_first, kGateFirstEntry, 0, 0, kHGateLabel + 2, view.gate_first_empires, view.races);
             !r) {
             return Unexpected<std::string>{r.error()};
         }

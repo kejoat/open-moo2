@@ -69,8 +69,8 @@ struct PopupPlanet {
     render::Point marker_corner{};
     bool own = false;
     std::uint16_t colony = sim::kNoColony;
-    std::vector<std::string> info{};                          // the hover box's lines (top to bottom)
-    std::vector<std::int32_t> info_gaps{};                    // extra pixels above each line (same size as info)
+    std::vector<std::string> info{};        // the hover box's lines (top to bottom)
+    std::vector<std::int32_t> info_gaps{};  // extra pixels above each line (same size as info)
     std::uint8_t bracket_base = 6;  // first screen colour of the bracket's ramp (6: no colony, else the owner's colour)
 };
 

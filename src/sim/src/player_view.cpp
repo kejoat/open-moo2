@@ -330,20 +330,20 @@ FleetCounts fleet_counts(const GameState& state, const Ship& head) {
             continue;
         }
         switch (s.kind) {
-        case 0:
-            ++c.by_hull[std::min<std::size_t>(s.hull, c.by_hull.size() - 1)];
-            break;
-        case 1:
-            ++c.colony_ships;
-            break;
-        case 2:
-            ++c.transports;
-            break;
-        case 4:
-            ++c.outpost_ships;
-            break;
-        default:
-            break;
+            case 0:
+                ++c.by_hull[std::min<std::size_t>(s.hull, c.by_hull.size() - 1)];
+                break;
+            case 1:
+                ++c.colony_ships;
+                break;
+            case 2:
+                ++c.transports;
+                break;
+            case 4:
+                ++c.outpost_ships;
+                break;
+            default:
+                break;
         }
     }
     return c;
