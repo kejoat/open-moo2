@@ -173,4 +173,105 @@ private:
     RaceSelectState state_{};
 };
 
+// ---- ruler name ------------------------------------------------------------------------------------------------
+
+// The dialog that follows the race selection (docs/re/new-game.md "Ruler name"): the dialog picture and its accept
+// button (INBOX.LBX) are drawn with their colours mapped to the nearest colours of the screen palette, so the look
+// depends on the race's portrait colours (128..255).
+inline constexpr render::Point kRulerDialogAt{177, 125};
+inline constexpr render::Point kRulerAcceptAt{273, 225};
+inline constexpr render::Point kRulerNameAt{221, 186};
+inline constexpr std::int32_t kRulerTitleCentreX = 320;
+inline constexpr std::int32_t kRulerTitleY = 147;
+inline constexpr std::int32_t kRulerCursorY = 196;
+inline constexpr std::int32_t kRulerCursorWidth = 8;
+// A character is accepted while the text width before it is below this many pixels (verified: 102 accepts, 103 not).
+inline constexpr std::int32_t kRulerNameWidthLimit = 103;
+inline constexpr std::int32_t kRulerCursorBlinkTicks = 30;  // hypothesis: half a second on, half a second off
+
+struct RulerNameArt {
+    formats::Vga6Palette base_palette{};  // FONTS.LBX palette 9
+    std::shared_ptr<const formats::PaletteEntry> pointer_images{};
+    std::optional<formats::PalettePart> frame_palette{};     // RACEOPT.LBX 0: colours 0..127
+    std::optional<formats::PalettePart> portrait_palette{};  // RACESEL.LBX 15 + race: colours 128..255 stay loaded
+    std::optional<formats::PalettePart> dialog_palette{};    // INBOX.LBX 0: the 32 colours the dialog is drawn with
+    std::shared_ptr<const render::Sprite> frame{};           // RACEOPT.LBX 0
+    std::shared_ptr<const render::Sprite> dialog{};          // INBOX.LBX 0, frame 0
+    std::shared_ptr<const render::Sprite> accept{};          // INBOX.LBX 1, frame 0
+    std::shared_ptr<const render::FontSet> fonts{};
+    std::string title{};  // message 26 of KENTEXT1.LBX in the data's language
+};
+
+[[nodiscard]] Expected<std::shared_ptr<const RulerNameArt>, std::string> load_ruler_name_art(Assets& assets,
+                                                                                             std::uint8_t race);
+
+struct RulerNameState {
+    std::string name{};
+    bool cursor_on = false;
+};
+
+void draw_ruler_name(Surface& surface, const RulerNameArt& art, const RulerNameState& state);
+
+// Whether `name` may take one more character: its text width (font 3) is below kRulerNameWidthLimit.
+[[nodiscard]] bool ruler_name_has_room(const RulerNameArt& art, const std::string& name);
+
+class RulerNameScreen final : public Screen {
+public:
+    // Called with the finished name (the empty name is allowed, as in the original).
+    using Accept = std::function<Transition(const std::string& name)>;
+    RulerNameScreen(std::shared_ptr<const RulerNameArt> art, std::string default_name, Accept accept);
+    [[nodiscard]] std::string_view name() const noexcept override { return "ruler-name"; }
+    Transition handle(const InputEvent& event) override;
+    Transition tick() override;
+    void draw(Surface& surface) override;
+    [[nodiscard]] const RulerNameState& state() const noexcept { return state_; }
+
+private:
+    [[nodiscard]] bool on_accept(render::Point p) const;
+    std::shared_ptr<const RulerNameArt> art_;
+    Accept accept_;
+    RulerNameState state_{};
+    bool pressed_ = false;
+    std::int32_t ticks_ = 0;
+};
+
+// ---- banner colour ---------------------------------------------------------------------------------------------
+
+inline constexpr render::Point kBannerPanelAt{55, 67};
+// Top-left corner of the eight banners (two rows of four; the pictures differ by a pixel in size).
+inline constexpr std::array<render::Point, sim::kBannerCount> kBannerAt{
+    {{96, 145}, {220, 145}, {344, 145}, {467, 145}, {96, 281}, {220, 281}, {344, 281}, {467, 281}}};
+inline constexpr std::size_t kBannerFirstEntry = 34;  // RACESEL.LBX: 8 * race + colour
+
+struct BannerArt {
+    formats::Vga6Palette base_palette{};  // FONTS.LBX palette 9
+    std::shared_ptr<const formats::PaletteEntry> pointer_images{};
+    std::optional<formats::PalettePart> frame_palette{};  // RACEOPT.LBX 0
+    std::optional<formats::PalettePart> panel_palette{};  // RACESEL.LBX 32: colours 128..255
+    std::shared_ptr<const render::Sprite> frame{};
+    std::shared_ptr<const render::Sprite> panel{};                                   // RACESEL.LBX 32
+    std::array<std::shared_ptr<const render::Sprite>, sim::kBannerCount> banners{};  // the race's emblem in 8 colours
+};
+
+[[nodiscard]] Expected<std::shared_ptr<const BannerArt>, std::string> load_banner_art(Assets& assets,
+                                                                                      std::uint8_t race);
+
+void draw_banner_select(Surface& surface, const BannerArt& art);
+
+class BannerScreen final : public Screen {
+public:
+    // Called with the chosen banner colour 0..7.
+    using Choose = std::function<Transition(std::uint8_t colour)>;
+    BannerScreen(std::shared_ptr<const BannerArt> art, Choose choose);
+    [[nodiscard]] std::string_view name() const noexcept override { return "banner-select"; }
+    Transition handle(const InputEvent& event) override;
+    void draw(Surface& surface) override;
+
+private:
+    [[nodiscard]] std::optional<std::size_t> banner_at(render::Point p) const;
+    std::shared_ptr<const BannerArt> art_;
+    Choose choose_;
+    std::optional<std::size_t> pressed_{};
+};
+
 }  // namespace openmoo2::ui

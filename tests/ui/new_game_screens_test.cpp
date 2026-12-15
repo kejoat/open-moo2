@@ -178,3 +178,104 @@ TEST_CASE("race selection: the highlight follows the pointer, a click chooses", 
     CHECK(ui::race_button_origin(7).x == 477);
     CHECK(ui::race_button_origin(13).y == 378);
 }
+
+namespace {
+
+ui::InputEvent key(ui::Key k, char c = 0, bool shift = false) {
+    ui::InputEvent e;
+    e.type = ui::InputEvent::Type::key_down;
+    e.key = k;
+    e.character = c;
+    e.shift = shift;
+    return e;
+}
+
+// Font 3 with every glyph 8 pixels wide and no spacing: the width of a name is 8 per character.
+std::shared_ptr<const ui::RulerNameArt> ruler_art() {
+    auto art = std::make_shared<ui::RulerNameArt>();
+    auto fonts = std::make_shared<render::FontSet>();
+    fonts->faces[3].advance.fill(8);
+    art->fonts = fonts;
+    art->accept = block(98, 28);
+    return art;
+}
+
+}  // namespace
+
+TEST_CASE("ruler name: typing, backspace, the width limit and accept", "[ui][newgame]") {
+    std::vector<std::string> accepted;
+    ui::RulerNameScreen screen(ruler_art(), "Ab", [&](const std::string& name) {
+        accepted.push_back(name);
+        return ui::Transition::quit();
+    });
+    CHECK(screen.state().name == "Ab");
+    screen.handle(key(ui::Key::character, 'c', true));  // shift: upper case
+    screen.handle(key(ui::Key::space));
+    screen.handle(key(ui::Key::character, 'd'));
+    CHECK(screen.state().name == "AbC d");
+    screen.handle(key(ui::Key::backspace));
+    screen.handle(key(ui::Key::backspace));
+    CHECK(screen.state().name == "AbC");
+    // 8 pixels per character: a character is taken while the width before it is below 103, i.e. up to 13 characters
+    for (int i = 0; i < 20; ++i) {
+        screen.handle(key(ui::Key::character, 'x'));
+    }
+    CHECK(screen.state().name.size() == 13);
+    CHECK(accepted.empty());
+    CHECK(screen.handle(key(ui::Key::enter)).kind == ui::Transition::Kind::quit);
+    REQUIRE(accepted.size() == 1);
+    CHECK(accepted[0].size() == 13);
+    // the empty name is accepted too
+    for (int i = 0; i < 20; ++i) {
+        screen.handle(key(ui::Key::backspace));
+    }
+    screen.handle(key(ui::Key::enter));
+    CHECK(accepted.back().empty());
+}
+
+TEST_CASE("ruler name: the accept button acts on release over it, the cursor blinks", "[ui][newgame]") {
+    int accepted = 0;
+    ui::RulerNameScreen screen(ruler_art(), "N", [&](const std::string&) {
+        ++accepted;
+        return ui::Transition::stay();
+    });
+    screen.handle(click_down({320, 238}));
+    screen.handle(click_up({320, 300}));  // released elsewhere
+    CHECK(accepted == 0);
+    screen.handle(click_down({320, 238}));
+    screen.handle(click_up({320, 238}));
+    CHECK(accepted == 1);
+    screen.handle(click_up({320, 238}));  // no press first
+    CHECK(accepted == 1);
+    CHECK_FALSE(screen.state().cursor_on);
+    for (int i = 0; i < ui::kRulerCursorBlinkTicks; ++i) {
+        screen.tick();
+    }
+    CHECK(screen.state().cursor_on);
+    for (int i = 0; i < ui::kRulerCursorBlinkTicks; ++i) {
+        screen.tick();
+    }
+    CHECK_FALSE(screen.state().cursor_on);
+}
+
+TEST_CASE("banner screen: a click on a banner picks its colour", "[ui][newgame]") {
+    auto art = std::make_shared<ui::BannerArt>();
+    for (auto& b : art->banners) {
+        b = block(84, 94);
+    }
+    std::vector<int> chosen;
+    ui::BannerScreen screen(art, [&](std::uint8_t colour) {
+        chosen.push_back(colour);
+        return ui::Transition::quit();
+    });
+    screen.handle(click_down({10, 10}));
+    screen.handle(click_up({10, 10}));
+    CHECK(chosen.empty());
+    screen.handle(click_down({400, 300}));  // second row, third banner
+    screen.handle(click_up({420, 310}));
+    REQUIRE(chosen.size() == 1);
+    CHECK(chosen[0] == 6);
+    screen.handle(click_down({100, 150}));  // pressed on banner 0, released on banner 1
+    screen.handle(click_up({230, 150}));
+    CHECK(chosen.size() == 1);
+}
