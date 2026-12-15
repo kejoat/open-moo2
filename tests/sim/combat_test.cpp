@@ -54,6 +54,14 @@ TEST_CASE("combat: side bonuses, initiative and turn effects reproduce the model
     INFO(failures);
 }
 
+TEST_CASE("combat: the auto-resolve battle (volleys, round loop, loader, leader bonuses) reproduces the model",
+          "[combat]") {
+    const CombatRules rules = classic_combat_rules();
+    std::string failures;
+    CHECK(run_group(combat_cases::kAuto, rules, &failures) == 0);
+    INFO(failures);
+}
+
 TEST_CASE("combat: negative control, a changed rule table makes the comparison fail", "[combat]") {
     const CombatRules base = classic_combat_rules();
     CombatRules shifted = base;
@@ -65,6 +73,10 @@ TEST_CASE("combat: negative control, a changed rule table makes the comparison f
     CHECK(run_group(combat_cases::kBeam, shifted) > 0);
     CHECK(run_group(combat_cases::kDamage, shifted) > 0);
     CHECK(run_group(combat_cases::kBonus, shifted) > 0);
+    shifted.hull[3][0] += 1;
+    shifted.hull[4][5] += 3;
+    shifted.component[9][1] += 4;
+    CHECK(run_group(combat_cases::kAuto, shifted) > 0);
     shifted.weapons[20][4] += 1;
     shifted.weapons[16][4] += 1;
     shifted.armour_bonus[2] += 7;
@@ -74,4 +86,5 @@ TEST_CASE("combat: negative control, a changed rule table makes the comparison f
     CHECK(run_group(combat_cases::kDamage, base, nullptr, 1) > 0);
     CHECK(run_group(combat_cases::kMissile, base, nullptr, 1) > 0);
     CHECK(run_group(combat_cases::kBonus, base, nullptr, 1) > 0);
+    CHECK(run_group(combat_cases::kAuto, base, nullptr, 1) > 0);
 }
