@@ -41,7 +41,7 @@ STAGES = ("can", "score", "weights", "choose", "data", "needs", "sort", "before"
 ITEMS = list(range(1, 49)) + [0, 49, 100, -1, -2, -3, -4, -5, -6, -7, -15, -37, -38, -50, -51, -52, -55, -100, -101,
                               -103, -20, -16, 0x7FFF]
 TRIGGER = (0xFFDA, 0xFFFD, 0xFFFE, 0xFFFF)
-NUM_STARS = 8
+STAR_COUNT = 8
 
 
 def extend(case: EU.Case, rnd: random.Random) -> int:
@@ -49,7 +49,7 @@ def extend(case: EU.Case, rnd: random.Random) -> int:
     g, w = case.g, case.w
     npl, ncol = g.num_players, g.num_colonies
     g.num_ships = rnd.randint(0, 24)
-    g.num_stars = NUM_STARS
+    g.num_stars = STAR_COUNT
     # players
     for p in range(npl):
         if rnd.random() < 0.8:
@@ -83,13 +83,13 @@ def extend(case: EU.Case, rnd: random.Random) -> int:
         if ai_players and rnd.random() < 0.7:
             w(T_COL, c, 0, 1, rnd.choice(ai_players))
     # stars: coordinates, lanes, wormholes, masks
-    coords = [(rnd.randint(0, 200), rnd.randint(0, 200)) for _ in range(NUM_STARS)]
-    for s in range(NUM_STARS):
+    coords = [(rnd.randint(0, 200), rnd.randint(0, 200)) for _ in range(STAR_COUNT)]
+    for s in range(STAR_COUNT):
         w(T_STAR, s, 0xF, 2, coords[s][0])
         w(T_STAR, s, 0x11, 2, coords[s][1])
         for k in range(9):
             w(T_STAR, s, 0x1F + k, 1, rnd.choice([0, 0, 0, 0xFF, rnd.randrange(256)]) if rnd.random() < 0.4 else 0)
-        w(T_STAR, s, 0x29, 1, rnd.choice([0xFF, 0xFF, rnd.randrange(NUM_STARS)]))
+        w(T_STAR, s, 0x29, 1, rnd.choice([0xFF, 0xFF, rnd.randrange(STAR_COUNT)]))
         w(T_STAR, s, 0x2A, 1, rnd.choice([0, 0, 0, 1, 2, 4, 3]))
         w(T_STAR, s, 0x38, 1, rnd.choice([0, 0xFF, rnd.randrange(1 << npl)]))
         w(T_STAR, s, 0x39, 1, rnd.choice([0, 1, 2, rnd.randrange(1 << npl)]))
@@ -102,14 +102,14 @@ def extend(case: EU.Case, rnd: random.Random) -> int:
         w(T_PLANET, pid, 4, 1, rnd.choice([0, 1, 2, 3, 3]))
         w(T_PLANET, pid, 0x10, 1, rnd.choice([0, 0, 2, 1]))
         if rnd.random() < 0.5:
-            w(T_PLANET, pid, 2, 1, rnd.randrange(NUM_STARS))
+            w(T_PLANET, pid, 2, 1, rnd.randrange(STAR_COUNT))
     start = case.initial_game()
-    orbit = {s: [] for s in range(NUM_STARS)}
+    orbit = {s: [] for s in range(STAR_COUNT)}
     for pid in range(nplanets):
         st = start.planets.u8(pid, 2)
         if len(orbit[st]) < 5:
             orbit[st].append(pid)
-    for s in range(NUM_STARS):
+    for s in range(STAR_COUNT):
         for k in range(5):
             w(T_STAR, s, 0x4A + 2 * k, 2, orbit[s][k] if k < len(orbit[s]) else 0xFFFF)
     # colonies: the rest of the queue, repeat markers, ship codes
@@ -129,19 +129,19 @@ def extend(case: EU.Case, rnd: random.Random) -> int:
         mode = rnd.choice([0, 0, 1, 1, 2, 3, 4, 5, 6]) if owner != 0xFF else 5   # a free slot is mode 5
         w(T_SHIP, sh, 0x64, 1, mode)
         if mode == 0:
-            w(T_SHIP, sh, 0x65, 2, rnd.randrange(NUM_STARS))
+            w(T_SHIP, sh, 0x65, 2, rnd.randrange(STAR_COUNT))
         elif mode == 1:
-            w(T_SHIP, sh, 0x65, 2, 500 + rnd.randrange(NUM_STARS))
+            w(T_SHIP, sh, 0x65, 2, 500 + rnd.randrange(STAR_COUNT))
             w(T_SHIP, sh, 0x6D, 1, rnd.choice([0, 1, 3, 8, 9, 10, 14]))
         else:
-            s = rnd.randrange(NUM_STARS + 1)
-            x, y = coords[s] if s < NUM_STARS and rnd.random() < 0.8 else (rnd.randint(0, 200), rnd.randint(0, 200))
+            s = rnd.randrange(STAR_COUNT + 1)
+            x, y = coords[s] if s < STAR_COUNT and rnd.random() < 0.8 else (rnd.randint(0, 200), rnd.randint(0, 200))
             w(T_SHIP, sh, 0x67, 2, x)
             w(T_SHIP, sh, 0x69, 2, y)
         w(T_SHIP, sh, 0x10, 1, rnd.randint(0, 8))
         w(T_SHIP, sh, 0x11, 1, rnd.choice([0, 0, 0, 1, 2, 3]))
         w(T_SHIP, sh, 0x5E, 2, rnd.choice([0, 40, 120, 600, 2500]))
-    return NUM_STARS
+    return STAR_COUNT
 
 
 def inject_data(rnd: random.Random, g: "E.Game") -> AD.AiDataTables:
