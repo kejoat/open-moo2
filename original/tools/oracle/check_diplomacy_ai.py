@@ -124,6 +124,8 @@ class ForcedRng:
 
     def rnd(self, n: int) -> int:
         self.calls.append(n)
+        if n == 0:                      # the original returns 1 without drawing
+            return 1
         x = self.r.random()
         if x < 0.25:
             return 1
