@@ -80,6 +80,7 @@ struct GalaxyMapArt {
     std::array<std::array<std::shared_ptr<const render::Sprite>, 6>, 6> stars{};
     // BUFFER0.LBX 184 + step, every frame is a whole picture; the frame counter runs 0..15 and wraps.
     std::array<std::array<std::shared_ptr<const render::Sprite>, kBlackHoleFrames>, kSpriteSteps> black_holes{};
+    std::array<std::size_t, kSpriteSteps> black_hole_frames{};  // how many frames of each step were loaded
     std::shared_ptr<const render::FontSet> fonts{};  // FONTS.LBX entry 0 (star names)
     // Fleet icons by picture and step (only the pictures of the view are loaded), frame 0, and the four pictures
     // BUFFER0.LBX 205 + step whose sizes give the centring offsets of icons in transit.

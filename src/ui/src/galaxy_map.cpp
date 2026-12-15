@@ -293,13 +293,21 @@ Expected<std::shared_ptr<const GalaxyMapArt>, std::string> load_galaxy_map_art(A
             art->stars[c][i] = load(kBuffer0, kFirstStarEntry + kStarSpriteSizes * c + i);
         }
     }
-    // The black hole frames are loaded only when the galaxy has a black hole.
+    // The black hole frames are loaded only when the galaxy has a black hole (as many as the picture has, up to 16).
     bool has_black_hole = false;
     for (const sim::StarSight& s : view.stars) {
         has_black_hole = has_black_hole || s.spectral == sim::StarClass::black_hole;
     }
     for (std::size_t step = 0; step < kSpriteSteps && has_black_hole; ++step) {
-        for (std::size_t f = 0; f < kBlackHoleFrames; ++f) {
+        auto pic = assets.picture(kBuffer0, kFirstBlackHoleEntry + step);
+        if (!pic) {
+            if (error.empty()) {
+                error = std::format("galaxy map: {}", pic.error());
+            }
+            continue;
+        }
+        const std::size_t frames = std::min<std::size_t>((*pic)->frame_count, kBlackHoleFrames);
+        for (std::size_t f = 0; f < frames; ++f) {
             auto sprite = assets.sprite(kBuffer0, kFirstBlackHoleEntry + step, f);
             if (!sprite) {
                 if (error.empty()) {
@@ -308,6 +316,7 @@ Expected<std::shared_ptr<const GalaxyMapArt>, std::string> load_galaxy_map_art(A
                 continue;
             }
             art->black_holes[step][f] = *sprite;
+            art->black_hole_frames[step] = f + 1;
         }
     }
     for (const sim::FleetSight& f : view.fleets) {
@@ -390,8 +399,9 @@ void draw_galaxy_map(Surface& surface, const GalaxyMapArt& art, const sim::Galax
         if (s.spectral != sim::StarClass::black_hole) {
             continue;
         }
-        const std::size_t frame = (viewport.black_hole_frame + hole_ordinal++) % kBlackHoleFrames;
-        if (art.black_holes[step][frame]) {
+        const std::size_t frames = art.black_hole_frames[step];
+        const std::size_t frame = frames == 0 ? 0 : (viewport.black_hole_frame + hole_ordinal++) % frames;
+        if (frames != 0 && art.black_holes[step][frame]) {
             const render::Sprite& sprite = *art.black_holes[step][frame];
             surface.draw(sprite, centred(sprite, viewport.to_screen(s.x, s.y)));
         }
