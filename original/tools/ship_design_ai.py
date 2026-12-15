@@ -601,6 +601,50 @@ def mod_bit_allowed(w: S.World, weapon_id: int | None, bit: int) -> bool:
     return bool((KIND_MOD_MASKS[kind] >> (bit & 31)) & 1)
 
 
+PREVIEW_FLAGS = 15              # modifier flags the screen keeps (bits 0..14)
+
+
+def preview_arc_space(w: S.World, weapon_id: int | None, bit: int, ammo: int, mods: int) -> int:
+    """0x66810: the design screen's preview of the selected weapon with ONE firing arc bit `bit` set instead of its arcs: the
+    space of a single such weapon (count 1), with the screen's current ammunition and modifier word (`weapon_id` None = no
+    weapon slot selected: 0)."""
+    if weapon_id is None:
+        return 0
+    return S.weapon_space(w, w.cur, weapon_id, 1, s16(1 << (bit & 31)), s16(ammo), s16(mods))
+
+
+def preview_mod_space(w: S.World, weapon_id: int | None, bit: int, flags: list, arc: int, ammo: int) -> int:
+    """0x66870: the preview with the modifier bit `bit` added to the modifiers the screen shows as set (`flags` = the screen's
+    15 modifier flags, 1 = set): the space of one such weapon with the screen's current arc and ammunition."""
+    if weapon_id is None:
+        return 0
+    mods = 0
+    for i in range(PREVIEW_FLAGS):
+        if flags[i] == 1:
+            mods |= 1 << i
+    mods |= 1 << (bit & 31)
+    return S.weapon_space(w, w.cur, weapon_id, 1, arc, s16(ammo), s16(mods))
+
+
+def build_button_exists(t: bytearray) -> bool:
+    """The design screen creates its BUILD button only when the hull space is at least the space used (0x69e62, read as
+    hull space >= space used, signed 32 bit): an over-full design shows a negative 'space available' and a greyed button.
+    Nothing clamps the template: the initial template of a slot may already be over-full (newer parts, other hull)."""
+    hull = S.g32(t, S.T_HULL_SPACE)
+    used = S.g32(t, S.T_SPACE_USED)
+    hull -= 1 << 32 if hull >= 1 << 31 else 0
+    used -= 1 << 32 if used >= 1 << 31 else 0
+    return hull >= used
+
+
+def count_increment_fits(w: S.World, t: bytearray, slot: int) -> bool:
+    """The screen's weapon count increase (0x6be83 and the repeat variant 0x6ac72): the space of ONE weapon of the slot at
+    count 1 (arc and mods of the slot) plus the space used must not exceed the hull space; otherwise the click does nothing."""
+    one = S.weapon_space(w, w.cur, S.g16(t, S.T_W_ID + 2 * slot), 1, t[S.T_W_ARC + slot], t[S.T_W_AMMO + slot],
+                         S.g16(t, S.T_W_MODS + 2 * slot))
+    return s16(one) + S.g32(t, S.T_SPACE_USED) <= S.g32(t, S.T_HULL_SPACE)
+
+
 def refit_price(w: S.World, ship_hull: int, new_cost: int, old_cost: int) -> int:
     """The price shown for refitting a ship to the owner's design in slot 5 of the design table (build list REFIT, routine
     behind the button): the larger of a quarter of the hull's cost (truncated) and twice the cost difference of the

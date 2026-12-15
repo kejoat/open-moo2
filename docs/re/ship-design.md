@@ -145,7 +145,7 @@ word the test also reads) and, for special bits 13, 20 and 30, when the design h
 
 ## 10. The AI's design routine (Tactical Combat on)
 
-`ship_design_ai.py`; oracle check `check_ship_design_ai.py` (16 checks, 3 seeds x 2,500 worlds, 0 mismatches, `--control` fails) and a
+`ship_design_ai.py`; oracle check `check_ship_design_ai.py` (18 checks, 3 seeds x 2,500 worlds, 0 mismatches, `--control` fails) and a
 live turn (section 12). The routine builds one design record for a hull class (`ai_design_ship`, 0x616a5):
 
 1. **Kind of ship** 0..7 from section 9. Then two extra rolls: with hull class 5 and tech #174 known, and again with a hull class
@@ -212,12 +212,39 @@ take the best drive and armour (section 6), then the five classes are designed a
 ## 11. Design screen rules and refit
 
 - **Modifier bits** (0x6678c): the screen lets a bit be toggled only when it belongs to the selected weapon's kind: beams bits
-  1..8, missiles bits 9..13, torpedoes bits 5, 8, 10, 13 and 14, other kinds none; with no weapon slot selected nothing. The
-  preview routines 0x66810 and 0x66870 only recompute a slot's cost with one more bit for the screen (not modelled).
+  1..8, missiles bits 9..13, torpedoes bits 5, 8, 10, 13 and 14, other kinds none; with no weapon slot selected nothing.
+- **Previews** (0x66810, 0x66870; oracle-verified, 1,500+ cases per seed, `--control` fails): both return the space of ONE weapon
+  (count 1) of the selected list entry, used by the tooltip of a modifier button. 0x66810 takes the screen's current modifier word
+  and ammunition and replaces the arc by the single arc bit `1 << bit`; 0x66870 takes the screen's arc and ammunition and the 15
+  modifier flags (a flag counts as set only when its word is exactly 1) plus the bit. With no weapon selected both return 0. The
+  tooltip text of a button whose status byte is "preview" shows `space used + preview - hull space` (the design's space after the
+  change counted against the hull). Other status bytes of a modifier button (set by 0x6908a, one byte per bit 1..14) select
+  other tooltip texts: not applicable to the weapon (bit not in the weapon's own mask), technology count too low (compared with a
+  per-bit table byte), bit 13 only when a table byte of the weapon is 1 and the empire knows the technology that unlocks it.
+- **Over-full design** (verified live 2026-12-15, 1.31 EN, headless): nothing clamps a template. The screen shows the signed
+  space available (a negative number such as -15 is displayed) and **creates its BUILD button only when hull space >= space
+  used** (0x69e62; the button greys out; exactly full = 0 available keeps it). Weapon count increases (0x6be83, repeat variant
+  0x6ac72) first test `space of one more weapon + space used <= hull space` and silently do nothing otherwise, so a screen
+  session never becomes over-full by counts; it can only start over-full (the initial template takes the best known parts of a
+  slot's old design, section 5). The combat speed shown follows the used share (section 4): the empty-hull value falls with the
+  share and stops at the full-hull value, so an over-full or exactly full design shows the full-hull speed (live: 14 at 15 of 25
+  used, 10 at 25 and at 40; the beam defense line shown changed from +70 to +50 with it, i.e. 5 x combat speed, two points).
+  `ship_design_ai.build_button_exists` and `count_increment_fits` restate the two tests.
 - **Refit** (the REFIT button of the build list, 0xb2190; the button exists only with Tactical Combat on): the ship takes the owner's
   design in design slot 5 (mode 4, built), and its cost field becomes the price: the larger of a quarter of the hull's cost (truncated,
   no government discount) and twice (cost of the new design - cost field of the old one). Oracle-verified by running the middle of the
   routine.
+- **The AI's late-game refit cheat** (0xd5e19, called once per AI empire in the colony planner, issue #122; oracle-verified, 3 seeds x
+  2,500 worlds, whole queue block, ship table, player table and random state equal; `--control` fails):
+  `ship_design_ai.ai_ship_upgrade_cheat`. It acts only when the stardate (x10) is above 0x88DB and the empire's waiting-ship queue
+  (block of 0xBBA bytes per empire: s16 count, then 6-byte entries: ship index and two words) is not empty. Random numbers in order:
+  `rnd(900)` against `2 x (table[difficulty] + the last entry's 32-bit value from its second word)` (table `design.ai_refit_chance`,
+  difficulty 0..4 = 2, 10, 35, 50, 115); then, only when the empire has at least two colonies, `rnd(total population)` must exceed 8.
+  When both pass, **one** ship is handled: the entries are walked from the last one; an entry is skipped when a human ship arrives
+  at the ship's destination star within 3 turns (the en-route table) or when any other empire is present at that star (star byte +0x38
+  with the own bit cleared). The first ship that qualifies takes the empire's current design of its hull class (hull class 0..4: the
+  99-byte design record is copied over the ship's first bytes; class 5 and above: a new class 5 design from the AI routine of section 10,
+  then the hull's name copied again), its entry is removed from the queue and the walk ends. It costs nothing and takes no time.
 
 ## 12. Live check (2026-12-15, 1.31 EN, headless, instance 4)
 
@@ -232,6 +259,7 @@ percent of its space). Fixed and the whole check rerun with the types poked.
 
 ## 13. Open (stays in #131)
 
-The preview routines of the design screen (0x66810, 0x66870), the screen's reaction to an over-full design (no routine found; the
-design screen shows the free space), the AI's late-game refit cheat (0xd5e19, issue #122), the meaning of the weapon flag bytes and of
-the research selector bytes (+0x205, +0x206) for a player, and the names the original builds (text archives).
+The meaning of the weapon flag bytes and of the research selector bytes (+0x205, +0x206) for a player, the exact use of the
+waiting-ship queue's second and third words by the code that fills it (the cheat only reads them), a live turn check of the refit
+cheat, and the names the original builds (text archives). The preview and over-full rules above are verified; the tooltip texts
+themselves are not recorded (game text).

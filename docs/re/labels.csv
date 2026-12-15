@@ -1297,3 +1297,9 @@ address,name,comment
 0x000e2a70,colony_recalc_one,(colony=EAX) : recalculates one colony (colony pass and the owner's sums). A stand-in (calls recorded) in the planner check (#127).
 0x00129c70,mem_fill,"(ptr=EAX, value=EDX, size=EBX) : fills a block. Runs unmodified in the oracle (#127)."
 0x001399ff,mem_move,"(dest=EAX, src=EDX, size=EBX) : memmove, keeps ECX. Replaced by an equal Python function in the planner and jobs checks (#127)."
+0x00066810,design_screen_preview_arc_space,"(bit=EAX) -> space of ONE weapon of the selected list entry with the screen's modifier word and ammunition and the single arc bit 1<<bit (0 with no entry selected). Oracle-verified (#131)."
+0x00066870,design_screen_preview_mod_space,"(bit=EAX) -> space of ONE weapon of the selected list entry with the screen's arc and ammunition and the modifier flags set in the screen's 15 flag words (value 1) plus the bit. Oracle-verified (#131)."
+0x0006908a,design_screen_mod_status,"(out=EAX 15 bytes) -> count; one status byte per modifier bit of the selected weapon: 1 usable (after a preview call), 0xFD bit 13 locked, 0xFE bit not for this weapon, 0xFA technology count too low; selects the tooltip of the modifier buttons. Static (#131)."
+0x00067ccf,design_screen_mod_tooltip,"(bit=EAX) : builds the tooltip text of a modifier button from its status byte; the preview status shows space used + preview space - hull space. Static (#131)."
+0x00069e62,design_screen_layout,"() : the design screen's per-pass setup of its buttons; creates BUILD only when the template's hull space >= space used. Live-verified 2026-12-15 (#131)."
+0x0006e571,design_screen_item_fits_any,"() -> 1 when a known item of one kind fits in the space available; decides the item button's caption. Static (#131)."
