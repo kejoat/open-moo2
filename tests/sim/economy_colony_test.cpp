@@ -59,3 +59,82 @@ TEST_CASE("economy: a small colony works out by hand", "[economy]") {
     CHECK(s.colonies.i16(0, 0xEB) == 3);
     CHECK(s.colonies.i16(0, 0xED) == 11);
 }
+
+TEST_CASE("economy: shipping, growth and specialty reproduce the model on the generated cases", "[economy]") {
+    const EconomyRules rules = classic_economy_rules();
+    for (const auto& c : economy_cases::all()) {
+        const EconomyState start = make_state(c);
+        EconomyState s = start;
+        Economy econ(s, rules);
+        for (const int col : econ.live_colonies()) {
+            econ.colony_pass(col);
+        }
+        for (int p = 0; p < s.num_players; ++p) {
+            econ.food_shipping(p);
+        }
+        for (const int col : econ.live_colonies()) {
+            econ.population_growth(col);
+            econ.specialty(col);
+        }
+        expect_tables(start, s, c.growth, std::string(c.name) + " growth");
+        CHECK(s.faults() == 0);
+    }
+}
+
+namespace {
+// Two colonies of empire 0 on the planets of star 0 with the given food and food upkeep (no pops, so the pass is not
+// run: only the shipping step reads these fields).
+EconomyState two_colonies(int food0, int upkeep0, int food1, int upkeep1, int capacity) {
+    EconomyState s;
+    init_base(s);
+    s.num_players = 1;
+    s.num_colonies = 2;
+    for (int c = 0; c < 2; ++c) {
+        s.colonies.w8(c, 0, 0);
+        s.colonies.w16(c, 2, c);
+        s.planets.w8(c, 2, 0);
+    }
+    s.colonies.w16(0, 0xE7, food0);
+    s.colonies.w8(0, 0xEF, upkeep0);
+    s.colonies.w16(1, 0xE7, food1);
+    s.colonies.w8(1, 0xEF, upkeep1);
+    s.players.w16(0, 0x36, capacity);
+    return s;
+}
+}  // namespace
+
+TEST_CASE("economy: food shipping covers a deficit when freighters and surplus are enough", "[economy]") {
+    const EconomyRules rules = classic_economy_rules();
+    EconomyState s = two_colonies(10, 4, 2, 6, 10);
+    Economy(s, rules).food_shipping(0);
+    CHECK(s.colonies.i16(0, 0xF3) == -6);  // the exporter shows its surplus
+    CHECK(s.colonies.i16(1, 0xF3) == 4);   // the importer gets exactly its deficit
+    CHECK(s.players.i16(0, 0xB0) == 2);    // surplus 6 - need 4
+    CHECK(s.players.i16(0, 0x3E) == 4);    // shipped
+    CHECK(s.players.i16(0, 0x38) == 6);    // capacity left
+}
+
+TEST_CASE("economy: food shipping is limited by the freighter capacity", "[economy]") {
+    const EconomyRules rules = classic_economy_rules();
+    EconomyState s = two_colonies(10, 4, 2, 6, 3);
+    Economy(s, rules).food_shipping(0);
+    CHECK(s.colonies.i16(1, 0xF3) == 3);  // one unit per capacity point, the colony stays short
+    CHECK(s.players.i16(0, 0x3E) == 3);
+    CHECK(s.players.i16(0, 0x38) == -1);  // the capacity ran out: the shortfall, negative
+}
+
+TEST_CASE("economy: specialty is the largest of food, industry and research when it is over half", "[economy]") {
+    const EconomyRules rules = classic_economy_rules();
+    EconomyState s = two_colonies(0, 0, 0, 0, 0);
+    Economy econ(s, rules);
+    s.colonies.w16(0, 0xE7, 2);
+    s.colonies.w16(0, 0xE9, 9);
+    s.colonies.w16(0, 0xEB, 1);
+    econ.specialty(0);
+    CHECK(s.colonies.u8(0, 0x0B) == 1);  // industry: 9 of 12
+    s.colonies.w16(0, 0xE7, 5);
+    s.colonies.w16(0, 0xE9, 6);
+    s.colonies.w16(0, 0xEB, 5);
+    econ.specialty(0);
+    CHECK(s.colonies.u8(0, 0x0B) == 0xFF);  // 6 of 16 is not more than half
+}
