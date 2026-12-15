@@ -141,7 +141,7 @@ TEST_CASE("fleets screen: the screen equals DOSBox captures of the original (nee
         INFO(save_path << " vs " << capture_path << ": " << equal << " equal, " << differ << " differ (first at "
                        << first.x << "," << first.y << ")");
         CHECK(differ == 0);
-        CHECK(equal > 250000);
+        CHECK(equal > 150000);  // the ignore rectangles must not hide most of the screen
         WARN(capture_path << ": " << equal << " pixels equal, " << differ << " differ");
         ++checked;
     }

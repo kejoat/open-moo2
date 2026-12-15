@@ -173,3 +173,15 @@ and their markers and lines, the travel-time text, the message box for a map sta
   kind, with the first example): star orbit -> planet number, planet -> star, planet -> colony, a nebula placed
   outside the galaxy, the colony high-water mark. The format has no checksum, so damage in fields nobody reads cannot
   be found.
+
+## The fleets screen (#153)
+
+`ui::FleetsScreen`, built like the planets list: RE in [`../re/fleets-screen.md`](../re/fleets-screen.md); player view
+`sim::FleetsView` (filled by `save::to_fleets_view`: the galaxy map's fleet icons with their member ships, per icon the ships in
+grid order (`sim::sort_fleet_ships` on `sim::watcom_qsort`), the small map's stars, the officer and ship facts that light the buttons);
+loader `load_fleets_art`, free draw function `draw_fleets` with the presentation state `FleetsState` (shown fleet, first grid row,
+selected ships, scanned ship, the blinking icon's frame). Opening: the galaxy map's FLEETS button (`set_fleets_handler`) or `--fleets`.
+Keys: Escape and Enter leave; a click on a ship toggles its selection, ALL selects all, RETURN leaves; the ship orders (RELOCATE,
+SCRAP, LEADERS), the fleet arrows and the filters are not offered. Data-gated test `tests/ui/fleets_data_test.cpp`
+(`OPENMOO2_FLEETS_CASES`: lines `<save> <capture.png> [click=x,y] [hover=x,y] [tick=N] [ignore=x,y,w,h]`). Not drawn: the name line, the
+ship data panel, the hover animation, damage bars, the movement lines.
