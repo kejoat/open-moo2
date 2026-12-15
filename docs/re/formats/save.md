@@ -553,8 +553,9 @@ stored) into a tech reward; 6 gives `target` BC; 7 a planetary quake on `target`
 9 a hyperspace disturbance with an up-to-20-turn run; 0x0A an industrial accident on a colony; 0x0B lowers and 0x0C raises a
 planet's richness (by 1 / 2 steps, capped); 0x10 disease outbreak and 0x11 population boom on `target`; **0x13 .. 0x17 the
 five monster kinds** (`target` = star where it roams, `subject` the empire it was last seen by, `amount_a` its
-remaining strength); the announcement-only kinds 0x1C .. 0x23 never leave state 5 (council, Orion, Antares and
-elimination news).
+remaining strength); the announcement-only kinds 0x1C .. 0x23 never leave state 5. **Slots 30 and 31 are not events** (2026-12-15, #109): they
+store the domination tally (slot 30: subject = leading empire, state 6 when announced, target = its star count, byte +5 = phase 0..3) and a
+timed roll (slot 31: state 6, word at +5 = `rnd(4) - 1`). Creation, effects and ending of every kind: [`../events.md`](../events.md).
 
 *Live check 2026-12-15* (1.31 EN, headless, saved game of turn 16): writing `00 01 00 09 03 00 FF FF FF` into slot 6
 (kind 6, `target` = 777) of the running game and ending the turn gave: treasury 245 -> 1035 (= +777 +13 income), the
