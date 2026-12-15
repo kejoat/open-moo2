@@ -1,0 +1,109 @@
+"""Played-battle spot check of the auto-resolve model (issue #89). Data-gated, owner's PC only, headless instance.
+
+  py -3 -I original/tools/oracle/combat_spot.py prepare OUT.GAM       edits a start save: one hostile AI frigate at the
+                                                                       human home star, war declared (start save from
+                                                                       local/tmp/savefields/saves)
+  py -3 -I original/tools/oracle/combat_spot.py run OUT.GAM --id 1    boots, loads, installs the hooks, ends the turn
+                                                                       and stops at the "select combat" dialog; click the
+                                                                       fleet icon (172, 351) with `turncmp` clicks, read
+                                                                       the ring with `ring`
+  combat_spot.py ring --id 1 DIR     dumps the two snapshots (records, globals) into DIR
+  combat_spot.py compare DIR SAVE     runs the model from snapshot 1 (oracle venv python) and compares snapshot 2
+Result of 2026-12-15 in docs/re/combat.md section 9.
+"""
+from __future__ import annotations
+
+import json
+import struct
+import sys
+import time
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
+sys.path.insert(0, str(HERE.parent))
+sys.path.insert(0, str(HERE.parent / "turncmp"))
+import combat_hook as H  # noqa: E402
+
+
+def make_save(src: Path, out: Path) -> None:
+    d = bytearray(src.read_bytes())
+    o = 0x21F58 + 1 * 0x81                      # AI empire 1's second frigate
+    assert d[o + 0x5D] == 1 and d[o + 0x64] == 0
+    struct.pack_into("<H", d, o + 0x65, 7)      # star 7 = the human home star
+    struct.pack_into("<HH", d, o + 0x67, 334, 124)
+    d[0x1AA0E + 0x897 + 1] = 0                  # war_pending of the human against empire 1 (starts at the turn end)
+    out.write_bytes(d)
+
+
+def instance(n: int):
+    import turncmp as T
+    T.ALLOWED_IDS = (n,)
+    return T, T.Instance(n, print)
+
+
+def cmd_run(save: Path, n: int) -> None:
+    T, _ = instance(n)
+    import session as S
+    i = S.load(n, save)
+    print("hook stub bytes", H.install(i.mem, i.put))
+    i.click(T.TURN_BUTTON, 0.5)
+    i.hl("mouse", "--id", n, 300, 440, "move")
+    time.sleep(25)
+    print("at the select-combat dialog; click the fleet icon, then `ring`; stop with `headless.ps1 stop --id`", n)
+
+
+def cmd_ring(n: int, out: Path) -> None:
+    _, i = instance(n)
+    out.mkdir(parents=True, exist_ok=True)
+    ents = H.read(i.mem)
+    for e in ents:
+        for k in ("q", "g1", "g2"):
+            (out / f"ring-{e['hook']}-{k}.bin").write_bytes(e[k])
+    json.dump([{k: v for k, v in e.items() if not isinstance(v, bytes)} for e in ents], open(out / "ring.json", "w"))
+    print(len(ents), "snapshots")
+
+
+def cmd_compare(d: Path, save: Path) -> int:
+    import combat as C
+    from moo2rng import Moo2Rng
+    from oracle import check_combat as K
+    ring = json.load(open(d / "ring.json"))
+    q1, q2 = (d / "ring-1-q.bin").read_bytes(), (d / "ring-2-q.bin").read_bytes()
+    g1, g2 = (d / "ring-1-g1.bin").read_bytes(), (d / "ring-1-g2.bin").read_bytes()
+
+    def g(addr, size=2):
+        return int.from_bytes(g1[addr - 0x191880:addr - 0x191880 + size], "little")
+    n = g(0x1918C0)
+    w = K.World(str(K.default_exe()))
+    b = C.Battle(12, w.rules, Moo2Rng(ring[0]["rng"]), n_missiles=8, n_players=8, n_leaders=67)
+    b.player_buf[:] = save.read_bytes()[0x1AA0E:0x1AA0E + 8 * 0xEA9]
+    b.q_buf[:len(q1)] = q1[:len(b.q_buf)]
+    b.count, b.attacker_count, b.turn = n, g(0x1918A2), g(0x191890)
+    b.attacker_player, b.defender_player = g(0x1918AC), g(0x19188E)
+    b.colony_flags, b.colony_slot = g2[0x16], -1
+    b.remove_building = lambda c, k: 40
+    res = C.s16(b.q_rounds(w.rules.weapons[38].dmax))
+    ok = (res == C.s16(ring[1]["result"] & 0xFFFF) and b.rng.state == ring[1]["rng"]
+          and bytes(b.q_buf[:n * 0x21]) == q2[:n * 0x21])
+    print(f"model result {res}, original {C.s16(ring[1]['result'] & 0xFFFF)}; rng model {b.rng.state:#x} original "
+          f"{ring[1]['rng']:#x}; records {'equal' if bytes(b.q_buf[:n * 0x21]) == q2[:n * 0x21] else 'DIFFER'}")
+    return 0 if ok else 1
+
+
+def main(argv: list[str]) -> int:
+    if len(argv) >= 3 and argv[0] == "prepare":
+        make_save(Path(HERE.parents[2] / "local/tmp/savefields/saves/start-3500.1.GAM"), Path(argv[1]))
+        return 0
+    n = int(argv[argv.index("--id") + 1]) if "--id" in argv else 1
+    if argv[0] == "run":
+        cmd_run(Path(argv[1]), n)
+    elif argv[0] == "ring":
+        cmd_ring(n, Path(argv[-1]))
+    elif argv[0] == "compare":
+        return cmd_compare(Path(argv[1]), Path(argv[2]))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))
