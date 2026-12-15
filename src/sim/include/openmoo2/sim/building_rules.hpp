@@ -25,4 +25,8 @@ inline constexpr std::array<BuildingRule, kBuildingIds> kBuildingRules{{
     {400, 7}, {2500, 7}, {1000, 0}, {150, 0},  {250, 0}, {300, 0}, {200, 0}, {150, 0}, {800, 0},  {0, 0},
 }};
 
+// The name of building id `i` is entry `kBuildingNameBase + i` of the tech name table (TECHNAME.LBX, the player's own
+// data): 83 technology names and 212 application names come first (docs/re/colonies-list.md "Names").
+inline constexpr std::size_t kBuildingNameBase = 295;
+
 }  // namespace openmoo2::sim

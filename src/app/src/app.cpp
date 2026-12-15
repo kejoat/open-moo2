@@ -32,12 +32,14 @@
 #include "openmoo2/platform/platform.hpp"
 #include "openmoo2/platform/window.hpp"
 #include "openmoo2/render/test_pattern.hpp"
+#include "openmoo2/save/colonies_list.hpp"
 #include "openmoo2/save/colony_state.hpp"
 #include "openmoo2/save/game_state.hpp"
 #include "openmoo2/save/save.hpp"
 #include "openmoo2/save/save_with_sidecar.hpp"
 #include "openmoo2/sim/player_view.hpp"
 #include "openmoo2/ui/assets.hpp"
+#include "openmoo2/ui/colonies_list_screen.hpp"
 #include "openmoo2/ui/colony_screen.hpp"
 #include "openmoo2/ui/galaxy_map.hpp"
 #include "openmoo2/ui/pointer.hpp"
@@ -524,7 +526,40 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_galaxy_map(const Options
                 return ui::Transition::replace(std::move(*screen));
             }));
     });
+    map->set_colonies_handler([&session]() -> ui::Transition {
+        auto list = open_colonies_list(session);
+        if (!list) {
+            OPENMOO2_LOG_WARN("app", "{}", list.error());
+            return ui::Transition::stay();
+        }
+        return ui::Transition::push(std::move(*list));
+    });
     return std::unique_ptr<ui::Screen>{std::move(map)};
+}
+
+Expected<std::unique_ptr<ui::Screen>, std::string> open_colonies_list(Session& session) {
+    OPENMOO2_LOG_SCOPE("app::open_colonies_list", "viewer={}", session.viewer);
+    if (!session.save || !session.assets || !session.rules) {
+        return Unexpected<std::string>{"colonies list: no save, data or rule tables are loaded"};
+    }
+    auto view = save::to_colonies_list_view(*session.save, session.viewer, session.rules->economy);
+    if (!view) {
+        return Unexpected<std::string>{view.error().message};
+    }
+    auto art = ui::load_colonies_list_art(*session.assets, *view);
+    if (!art) {
+        return Unexpected<std::string>{art.error()};
+    }
+    return std::unique_ptr<ui::Screen>{std::make_unique<ui::ColoniesListScreen>(
+        std::move(*view), std::move(*art), [&session](std::uint16_t colony) -> ui::Transition {
+            auto screen = open_colony_screen(session, colony);
+            if (!screen) {
+                OPENMOO2_LOG_WARN("app", "{}", screen.error());
+                return ui::Transition::stay();
+            }
+            // RETURN on the colony screen goes back to the list (docs/re/colonies-list.md "Opening and leaving").
+            return ui::Transition::push(std::move(*screen));
+        })};
 }
 
 Expected<std::unique_ptr<ui::Screen>, std::string> open_colony_screen(Session& session, std::uint16_t colony) {
@@ -653,6 +688,14 @@ int run(const Options& options) {
                 return 1;
             }
             colony = std::move(*colony_screen);
+        }
+        if (options.colonies) {
+            auto list = open_colonies_list(session);
+            if (!list) {
+                report_error(list.error());
+                return 1;
+            }
+            colony = std::move(*list);  // shown instead of --colony's screen when both are given
         }
     }
 

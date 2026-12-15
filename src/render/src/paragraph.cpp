@@ -1,0 +1,168 @@
+#include "openmoo2/render/paragraph.hpp"
+
+#include <algorithm>
+
+namespace openmoo2::render {
+namespace {
+
+constexpr char kAlignCode = 26;
+constexpr char kColourCode = 27;
+constexpr std::int32_t kMinSqueezeSpacing = 2;
+
+struct Cell {
+    char ch = 0;
+    std::uint8_t set = 0;
+};
+
+std::int32_t advance_of(const FontFace& face, std::int32_t hspace, char c) noexcept {
+    return face.advance[static_cast<std::uint8_t>(c)] + hspace;
+}
+
+std::int32_t hspace_of(const FontFace& face, const ParagraphStyle& style) noexcept {
+    return style.hspace.value_or(face.hspace);
+}
+
+std::vector<ParagraphRun> runs_of(const std::vector<Cell>& cells, bool right, std::int32_t x) {
+    std::vector<ParagraphRun> runs;
+    for (const Cell& c : cells) {
+        if (runs.empty() || runs.back().colour_set != c.set) {
+            runs.push_back({.text = {}, .colour_set = c.set, .right = right, .x = x});
+        }
+        runs.back().text.push_back(c.ch);
+    }
+    return runs;
+}
+
+}  // namespace
+
+ParagraphLayout layout_paragraph(const FontSet& fonts, const ParagraphStyle& style, std::string_view text,
+                                 std::int32_t width) {
+    const FontFace& face = fonts.faces[std::min<std::size_t>(style.font, formats::kFontCount - 1)];
+    const std::int32_t hsp = hspace_of(face, style);
+    ParagraphLayout out;
+    out.style = style;
+    out.width = width;
+    out.pitch = face.height + face.vspace;
+
+    std::vector<Cell> left;   // the text of the current line that is aligned left
+    std::vector<Cell> right;  // the right-aligned part
+    std::int32_t cur = 0;     // pen position after `left`
+    bool right_mode = false;
+    std::uint8_t set = 0;
+
+    const auto finish_line = [&]() {
+        ParagraphLine line;
+        line.runs = runs_of(left, false, 0);
+        std::int32_t w = 0;
+        for (const Cell& c : right) {
+            w += advance_of(face, hsp, c.ch);
+        }
+        // The right edge of the last glyph is one pixel past the box (verified for font 2, spacing 2: 3 - spacing).
+        auto tail = runs_of(right, true, 0);
+        std::int32_t x = width + 1 - (w - hsp);
+        for (ParagraphRun& r : tail) {
+            r.x = x;
+            for (const char ch : r.text) {
+                x += advance_of(face, hsp, ch);
+            }
+            line.runs.push_back(std::move(r));
+        }
+        out.lines.push_back(std::move(line));
+        left.clear();
+        right.clear();
+        cur = 0;
+        right_mode = false;
+    };
+
+    for (std::size_t i = 0; i < text.size(); ++i) {
+        const char c = text[i];
+        if (c == kColourCode || c == kAlignCode) {
+            const char digit = i + 1 < text.size() ? text[i + 1] : '0';
+            ++i;
+            const auto value = static_cast<std::uint8_t>(digit - '0');
+            if (c == kColourCode) {
+                set = std::min<std::uint8_t>(value, kParagraphColourSets - 1);
+            } else {
+                right_mode = value == 1;
+            }
+            continue;
+        }
+        if (c == '\n' || c == '\r') {
+            finish_line();
+            continue;
+        }
+        if (static_cast<unsigned char>(c) < 32) {
+            continue;
+        }
+        if (right_mode) {
+            right.push_back({c, set});
+            continue;
+        }
+        const std::int32_t glyph = face.advance[static_cast<std::uint8_t>(c)];
+        if (cur + glyph > width) {
+            // Break at the last space of the line when there is one; a space that does not fit only ends the line.
+            if (c == ' ') {
+                finish_line();
+                continue;
+            }
+            std::vector<Cell> carry;
+            for (std::size_t k = left.size(); k > 0; --k) {
+                if (left[k - 1].ch == ' ') {
+                    carry.assign(left.begin() + static_cast<std::ptrdiff_t>(k), left.end());
+                    left.resize(k - 1);
+                    break;
+                }
+            }
+            finish_line();
+            left = std::move(carry);
+            for (const Cell& k : left) {
+                cur += advance_of(face, hsp, k.ch);
+            }
+        }
+        left.push_back({c, set});
+        cur += advance_of(face, hsp, c);
+    }
+    if (!left.empty() || !right.empty() || out.lines.empty()) {
+        finish_line();
+    }
+    return out;
+}
+
+ParagraphLayout squeeze_paragraph(const FontSet& fonts, const ParagraphStyle& style, std::string_view text,
+                                  std::int32_t width, std::int32_t max_height) {
+    ParagraphStyle s = style;
+    ParagraphLayout layout = layout_paragraph(fonts, s, text, width);
+    while (layout.height() > max_height) {
+        const FontFace& face = fonts.faces[std::min<std::size_t>(s.font, formats::kFontCount - 1)];
+        const std::int32_t hsp = hspace_of(face, s);
+        if (hsp > kMinSqueezeSpacing) {
+            s.hspace = hsp - 1;
+        } else if (s.font > 0) {
+            --s.font;
+            s.hspace.reset();
+            s.outline_style = 0;
+        } else {
+            break;
+        }
+        layout = layout_paragraph(fonts, s, text, width);
+    }
+    return layout;
+}
+
+void draw_paragraph(Framebuffer8& fb, const FontSet& fonts, const ParagraphLayout& layout, Point origin,
+                    const ClipRect* clip) {
+    for (std::size_t l = 0; l < layout.lines.size(); ++l) {
+        const std::int32_t y = origin.y + static_cast<std::int32_t>(l) * layout.pitch;
+        for (const ParagraphRun& run : layout.lines[l].runs) {
+            TextStyle ts;
+            ts.font = layout.style.font;
+            ts.colours = layout.style.colours[std::min<std::size_t>(run.colour_set, kParagraphColourSets - 1)];
+            ts.outline_style = layout.style.outline_style;
+            ts.outline_colour = layout.style.outline_colour;
+            ts.hspace = layout.style.hspace;
+            draw_text(fb, fonts, ts, {origin.x + run.x, y}, run.text, clip);
+        }
+    }
+}
+
+}  // namespace openmoo2::render
