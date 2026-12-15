@@ -174,3 +174,69 @@ value galaxy.home_near_planet_parsecs 4
 value galaxy.home_food_parsecs 6
 # more bodies (not counting gas giants) than this are thinned out
 value galaxy.planet_limit 250
+
+# ---- advanced start: extra colonies (docs/re/advanced-start.md) ---------------------------------------------------
+# stars within this many parsecs of a colony of an empire take part in its colony choice; the same number plus the
+# galaxy size class is the least reach (in parsecs) of a planet from the empire's home star
+value galaxy.advanced_near_parsecs 9
+# the reach of a planet is at least this percent of the largest distance from the home star to any star
+value galaxy.advanced_reach_percent 40
+# worth of a planet at a star where the empire already has a colony is scaled to this percent
+value galaxy.advanced_own_star_percent 67
+# an empire's chosen planets are improved until their average worth reaches this percent of the best empire's
+value galaxy.advanced_goal_percent 90
+# improvement attempts per planet
+value galaxy.advanced_improve_tries 6
+# special rolls per planet (the roll itself has its own 100 tries)
+value galaxy.advanced_special_tries 100
+# swaps of the empire order shuffle (rnd(8) pairs, over 8 slots)
+value galaxy.advanced_order_swaps 12
+# bonus of a worth: by parsecs from a colony of the empire 0..5 (stars with the empire's colony in the list)
+table galaxy.advanced_proximity 1 6
+  0 20 20 10 10 5
+# population room: percent by planet type (climate) 0..9, base room by planet size, bonus of tolerant races (percent),
+# cap (percent), rounding added before the division by 100, room per size step of subterranean races
+table galaxy.advanced_climate_percent 1 10
+  25 25 25 25 25 25 40 60 80 100
+table galaxy.advanced_size_room 1 5
+  5 10 15 20 25
+value galaxy.advanced_tolerant_bonus 25
+value galaxy.advanced_percent_cap 100
+value galaxy.advanced_room_round 50
+value galaxy.advanced_sub_room 2
+# room bonus of the technology that adds population
+value galaxy.advanced_pop_tech_room 5
+# worth by growth trait (the byte 0, 50, 100, 206 = -50 of the race), columns: trait byte, factor of the mine yield, factor of
+# the population third
+table galaxy.advanced_trait 4 3
+    0 75 2
+   50 70 3
+  100 65 4
+  206 80 1
+# industry per worker by mineral class 0..4
+table galaxy.advanced_mine_yield 1 5
+  1 2 3 5 8
+# worth parts: mine yield + this, times population, divided by 3 (the "third"); the same + 7 for the mine part
+value galaxy.advanced_third_add 1
+value galaxy.advanced_third_div 3
+value galaxy.advanced_mine_add 7
+value galaxy.advanced_mine_div 10
+# worth of food per food point: normal and poor-food races
+value galaxy.advanced_food_normal 150
+value galaxy.advanced_food_poor 75
+# worth added by planet special 0..11 (gold, gems, artifacts, Orion)
+table galaxy.advanced_special_worth 1 12
+  0 0 0 0 1280 2560 0 0 0 0 640 1600
+# upkeep percent of the climate 0..9 (a quarter of it is taken off the worth), the percent that wet climates (type 5,
+# 6) keep unless the race is aquatic
+table galaxy.advanced_climate_upkeep 1 10
+  50 25 0 25 0 0 0 0 0 0
+value galaxy.advanced_wet_num 3
+value galaxy.advanced_wet_den 4
+# gravity factors (numerator without technology, denominator): wrong gravity for the race, unfit high gravity; the gravity
+# technology adds 1 to the numerator
+table galaxy.advanced_gravity_factor 2 2
+  18 20
+   4  6
+# the worth is divided by this
+value galaxy.advanced_worth_div 64

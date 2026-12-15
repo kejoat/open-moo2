@@ -26,6 +26,7 @@ constexpr std::uint64_t kDrawLimit = 50'000'000;  // an endless retry loop (odd 
 
 // star record fields (offsets as in the save, docs/re/formats/save.md)
 constexpr int S_X = 0x0F, S_Y = 0x11, S_SIZE = 0x13, S_OWNER = 0x14, S_PICTURE = 0x15, S_CLASS = 0x16;
+constexpr int S_ARTIFACT_FLAG = 0x70;  // set when an empire has a colony at a star with the artifacts special
 constexpr int S_BLOCKED = 0x1F, S_SPECIAL = 0x28, S_WORMHOLE = 0x29, S_VISITED = 0x33, S_FLAGS8 = 0x42, S_ORBITS = 0x4A,
               S_WORDS8 = 0x54, S_SAVED_SPECIAL = 0x64, S_IN_NEBULA = 0x6F;
 // planet record fields
@@ -314,6 +315,9 @@ public:
                 sset(s, S_VISITED, 0xFF);
             }
         }
+        if (cfg_.tech == 2) {
+            advanced_colonies();
+        }
         place_monsters();
         monsters_into_ships();
         wormholes();
@@ -322,6 +326,7 @@ public:
         for (int s = star_total_ - 1; s >= 0; --s) {
             sset(s, S_IN_NEBULA, in_nebula(x(s), y(s)) ? 1 : 0);
         }
+        settle_colony_stars();
         for (int s = 0; s < star_total_;
              ++s) {  // at the home star name prompt only the first player's home keeps its mark
             sset(s, S_OWNER, 0xFF);
@@ -353,6 +358,21 @@ private:
     int monster_ships_ = 0;  // ship records the monsters and the Orion guardian take in the ship table
     std::vector<int> leader_state_;
     std::vector<std::pair<int, int>> stranded_;
+
+    // Working data of the advanced start's colony step, per empire (docs/re/advanced-start.md).
+    struct AdvRec {  // one listed planet (the original's 10-byte record)
+        std::int32_t flag = 0, extra = 0, worth = 0, planet = -1, mark = 0;
+    };
+    struct AdvEmpire {
+        int count = 0, selected = 0, far = 0;
+        std::vector<std::uint8_t> listed = std::vector<std::uint8_t>(kMaxPlanetSlots, 0);
+        std::vector<int> star_id = std::vector<int>(kMaxStarSlots, -1);
+        std::vector<int> star_dist = std::vector<int>(kMaxStarSlots, 9999);
+        std::vector<AdvRec> recs = std::vector<AdvRec>(kMaxPlanetSlots);
+    };
+    std::vector<AdvEmpire> adv_;
+    std::vector<std::vector<int>> adv_dist_;
+    std::vector<int> adv_flag_, adv_owner_;
 
     // ---- random numbers ----------------------------------------------------------------------------------------
     int rnd(int n) {
@@ -1745,6 +1765,433 @@ private:
         return true;
     }
 
+    // ---- advanced start: extra colonies for every empire (docs/re/advanced-start.md) --------------------------------
+    // Worth of a free planet to an empire (the AI's free planet worth); the low 16 bits are what the step stores.
+    int planet_worth(int pl, int player) const {
+        const auto& A = R.advanced;
+        const RaceTraits& r = races_.at(uz(player));
+        if (pget(pl, P_KIND) != KIND_PLANET) {
+            return 0;
+        }
+        const int size = pget(pl, P_SIZE);
+        const int ptype = pget(pl, P_CLIMATE);
+        int pt = ptype;
+        if (r.aquatic) {
+            pt = (ptype == 4 || ptype == 6) ? 8 : ((ptype == 5 || ptype == 8) ? 9 : ptype);
+        }
+        const int pct = std::min(A.climate_percent.at(uz(pt)) + A.tolerant_bonus * (r.tolerant ? 1 : 0), A.percent_cap);
+        int room =
+            static_cast<int>(c_div(static_cast<std::int64_t>(pct) * A.size_room.at(uz(size)) + A.room_round, 100));
+        const int sub = r.subterranean ? (size + 1) * A.sub_room : 0;
+        room += sub;
+        const int tech_room = r.tech_pop5 ? A.pop_tech_room : 0;
+        room = s16(room) + tech_room;
+        const int pops = s16(sub + tech_room + s16(room));
+        int food = pget(pl, P_FOOD);
+        if (food == 0 && r.tech_food) {
+            food = 1;
+        }
+        const std::int64_t mine = A.mine_yield.at(uz(pget(pl, P_MINERALS)));
+        const std::int64_t third = s16(c_div((mine + A.third_add) * pops, A.third_div));
+        std::int64_t w = 0;
+        for (const auto& t : A.trait) {
+            if (t[0] == r.growth) {
+                w = mine * t[1] + third * t[2];
+                break;
+            }
+        }
+        if (!r.no_food) {
+            w += static_cast<std::int64_t>(food) * (r.poor_food ? A.food_poor : A.food_normal);
+        }
+        w += A.special_worth.at(uz(pget(pl, P_SPECIAL)));
+        w = static_cast<std::int32_t>(static_cast<std::uint32_t>((mine + A.mine_add) * w * pops));
+        w = c_div(w, A.mine_div);
+        const bool wet = ptype == 5 || ptype == 6;
+        if (!wet || !r.aquatic) {
+            w = c_div((100 - (A.climate_upkeep.at(uz(ptype)) >> 2)) * w, 100);
+            if (wet) {
+                w = c_div(w * A.wet_num, A.wet_den);
+            }
+        }
+        const int g = pget(pl, P_GRAVITY);
+        int row = -1;
+        if (g == 0) {
+            row = r.low_gravity ? -1 : 0;
+        } else if (g < 2) {
+            row = r.low_gravity ? 0 : -1;
+        } else if (g == 2 && !r.high_gravity) {
+            row = 1;
+        }
+        if (row >= 0) {
+            w = c_div((A.gravity_factor[uz(row)][0] + (r.tech_grav ? 1 : 0)) * w, A.gravity_factor[uz(row)][1]);
+        }
+        w = c_div(w, A.worth_div);
+        return w > 0xFFFE ? 0xFFFF : static_cast<int>(w);
+    }
+
+    int adv_limit() const {
+        return static_cast<int>((c_div(static_cast<std::int64_t>(star_total_ / 2) * 10, cfg_.players) + 9) / 10 - 1);
+    }
+
+    int adv_proximity(int p, int pl) const {
+        const AdvEmpire& a = adv_.at(uz(p));
+        const int star = pget(pl, P_STAR);
+        int total = 0;
+        for (int k = 0; k < star_total_; ++k) {
+            const int s = a.star_id[uz(k)];
+            if (s > -1 && adv_owner_[uz(s)] == p) {
+                const int d = adv_dist_[uz(s)][uz(star)];
+                if (d >= 0 && d < static_cast<int>(R.advanced.proximity.size())) {
+                    total += R.advanced.proximity[uz(d)];
+                }
+            }
+        }
+        return total;
+    }
+
+    // (worth, own-star flag, neighbourhood part) of a planet to an empire
+    std::array<std::int32_t, 3> adv_worthiness(int p, int pl) const {
+        if (pl < 0) {
+            return {-1, 0, 0};
+        }
+        const int star = pget(pl, P_STAR);
+        std::int64_t w = planet_worth(pl, p) & 0xFFFF;
+        const int ex = s16(c_div(static_cast<std::int64_t>(s16(adv_proximity(p, pl))) * w, 100));
+        std::int32_t flag = 0;
+        if (adv_owner_[uz(star)] == p) {
+            w = c_div(w * R.advanced.own_star_percent, 100);
+            flag = 1;
+        }
+        return {static_cast<std::int32_t>(w + ex), flag, ex};
+    }
+
+    int adv_average(int p) const {
+        std::int64_t total = 0;
+        for (int pl = 0; pl < bodies_used_; ++pl) {
+            if (adv_flag_[uz(pl)] == p) {
+                total += adv_worthiness(p, pl)[0];
+            }
+        }
+        const int sel = s16(adv_[uz(p)].selected);
+        if (sel == 0) {
+            throw GenError("advanced start: an empire without a chosen planet is averaged");
+        }
+        return static_cast<int>(c_div(total * 10, sel));
+    }
+
+    // Per empire: the stars near its colonies, the free planets there, their worth, sorted best first.
+    void adv_build() {
+        const int n_pl = cfg_.players;
+        const int near = R.advanced.near_parsecs;
+        int far = 0;
+        for (int p = 0; p < n_pl; ++p) {
+            AdvEmpire& a = adv_[uz(p)];
+            const int home = pget(home_planets_[uz(p)], P_STAR);
+            for (int k = 1; k < kMaxStarSlots; ++k) {
+                far = std::max(far, adv_dist_[uz(home)][uz(k)]);
+            }
+            a.far = far;
+            for (int c = 1; c < kMaxStarSlots; ++c) {
+                if (c >= star_total_ || sget(c, S_SPECIAL) == SPECIAL_MONSTER || adv_owner_[uz(c)] != p) {
+                    continue;
+                }
+                for (int s = 1; s < star_total_; ++s) {
+                    const int d = adv_dist_[uz(c)][uz(s)];
+                    if (d > near || sget(s, S_SPECIAL) == SPECIAL_MONSTER) {
+                        continue;
+                    }
+                    a.star_dist[uz(s)] = std::min(a.star_dist[uz(s)], d);
+                    a.star_id[uz(s)] = s;
+                }
+            }
+        }
+        for (int p = 0; p < n_pl; ++p) {
+            AdvEmpire& a = adv_[uz(p)];
+            for (int k = 0; k < kMaxStarSlots; ++k) {
+                const int st = a.star_id[uz(k)];
+                if (a.star_dist[uz(k)] > near || st <= 0) {
+                    continue;
+                }
+                for (int o = 0; o < 5; ++o) {
+                    const int pl = orbit(st, o);
+                    if (pl > -1 && pget(pl, P_KIND) == KIND_PLANET && a.listed[uz(pl)] == 0 &&
+                        pget_word(pl, P_COLONY) == -1) {
+                        a.recs.at(uz(a.count)) = AdvRec{0, 0, 0, pl, 0};
+                        ++a.count;
+                        a.listed[uz(pl)] = 1;
+                    }
+                }
+            }
+        }
+        for (int p = 0; p < n_pl; ++p) {
+            AdvEmpire& a = adv_[uz(p)];
+            for (int k = 0; k < a.count; ++k) {
+                AdvRec& r = a.recs[uz(k)];
+                std::array<std::int32_t, 3> v{0, 0, 0};
+                if (adv_flag_[uz(r.planet)] == -1) {
+                    v = adv_worthiness(p, r.planet);
+                }
+                r.worth = v[0];
+                r.flag = v[1];
+                r.extra = v[2];
+            }
+            // sort the whole table by worth, best first, with the original's sort (element size 10: pivot in place)
+            std::vector<Pair> keys;
+            keys.reserve(a.recs.size());
+            for (std::size_t i = 0; i < a.recs.size(); ++i) {
+                keys.emplace_back(a.recs[i].worth, static_cast<int>(i));
+            }
+            watcom_qsort(
+                keys,
+                [](const Pair& x, const Pair& y) {
+                    return static_cast<int>(static_cast<std::int32_t>(y.first) - static_cast<std::int32_t>(x.first));
+                },
+                true);
+            std::vector<AdvRec> sorted;
+            sorted.reserve(a.recs.size());
+            for (const auto& [w, i] : keys) {
+                sorted.push_back(a.recs[uz(i)]);
+            }
+            a.recs = std::move(sorted);
+        }
+    }
+
+    // Index of the best listed planet the empire may still take, -1 none.
+    int adv_next(int p) const {
+        const AdvEmpire& a = adv_[uz(p)];
+        if (a.selected >= adv_limit()) {
+            return -1;
+        }
+        const int home = pget(home_planets_[uz(p)], P_STAR);
+        const int reach =
+            std::max(static_cast<int>(c_div(static_cast<std::int64_t>(s16(a.far)) * R.advanced.reach_percent, 100)),
+                     cfg_.size + R.advanced.near_parsecs);
+        for (int i = 0; i < a.count; ++i) {
+            const int pl = a.recs[uz(i)].planet;
+            if (pl <= -1 || adv_flag_[uz(pl)] != -1) {
+                continue;
+            }
+            const int star = pget(pl, P_STAR);
+            if (adv_owner_[uz(star)] > -1 && adv_owner_[uz(star)] != p) {
+                continue;
+            }
+            if (s16(adv_dist_[uz(home)][uz(star)]) <= reach) {
+                return i;
+            }
+        }
+        return -1;
+    }
+
+    void adv_choose() {
+        const int n_pl = cfg_.players;
+        const int limit = adv_limit();
+        std::array<int, 8> order{};
+        order.fill(-1);
+        for (int p = 0; p < n_pl; ++p) {
+            order[uz(p)] = p;
+        }
+        int left = n_pl;
+        for (;;) {
+            std::array<int, 8> chosen{};
+            chosen.fill(-1);
+            adv_build();
+            for (int k = 0; k < R.advanced.order_swaps; ++k) {  // shuffle of the 8 order slots
+                const int u = rnd(8) - 1;
+                const int v = rnd(8) - 1;
+                if (u != v) {
+                    std::swap(order[uz(u)], order[uz(v)]);
+                }
+            }
+            for (int i = 0; i < 8; ++i) {
+                const int p = order[uz(i)];
+                if (p == -1) {
+                    continue;
+                }
+                const int idx = adv_next(p);
+                if (idx == -1) {
+                    --left;
+                    order[uz(p)] = -1;  // quirk: the slot of the empire's number, not of its turn
+                } else {
+                    const int pl = adv_[uz(p)].recs[uz(idx)].planet;
+                    chosen[uz(p)] = idx;
+                    adv_flag_[uz(pl)] = p;
+                    adv_owner_[uz(pget(pl, P_STAR))] = p;
+                }
+            }
+            int got = 0;
+            for (int p = 0; p < n_pl; ++p) {
+                got += chosen[uz(p)] != -1 ? 1 : 0;
+            }
+            if (got == n_pl) {
+                for (int p = 0; p < n_pl; ++p) {
+                    AdvEmpire& a = adv_[uz(p)];
+                    const int idx = chosen[uz(p)];
+                    const int cnt = a.count;
+                    ++a.selected;
+                    a.recs[uz(idx)].mark = 1;
+                    a.recs[uz(idx)].worth = -32766;
+                    if (cnt > 1) {
+                        a.recs[uz(idx)] = a.recs[uz(cnt - 1)];
+                    }
+                    --a.count;
+                    if (a.selected >= limit) {
+                        --left;
+                        order[uz(p)] = -1;
+                    }
+                }
+            } else {
+                for (int p = 0; p < n_pl; ++p) {  // quirk: the list index is used as a planet number
+                    if (chosen[uz(p)] > -1 && chosen[uz(p)] < kMaxPlanetSlots) {
+                        adv_flag_[uz(chosen[uz(p)])] = -1;
+                    }
+                }
+                left = 0;
+            }
+            if (left <= 0) {
+                break;
+            }
+        }
+    }
+
+    // Improves the chosen planets of the empires whose average worth is below the goal of the best empire's.
+    void adv_improve() {
+        const int n_pl = cfg_.players;
+        int best = 0;
+        int best_p = 0;
+        for (int p = 0; p < n_pl; ++p) {
+            const int v = adv_average(p);
+            if (s16(best) < v) {
+                best = v;
+                best_p = p;
+            }
+        }
+        std::array<int, 8> cnt{};
+        for (int p = 0; p < n_pl; ++p) {
+            for (int pl = 0; pl < bodies_used_; ++pl) {
+                const int sp = pget(pl, P_SPECIAL);
+                if (adv_flag_[uz(pl)] == p && (sp == 4 || sp == 5 || sp == 10)) {
+                    ++cnt[uz(p)];
+                }
+            }
+        }
+        const int goal = static_cast<int>(c_div(static_cast<std::int64_t>(s16(best)) * R.advanced.goal_percent, 100));
+        for (int p = 0; p < n_pl; ++p) {
+            if (p == best_p) {
+                continue;
+            }
+            bool done = false;
+            for (int pl = 0; pl < bodies_used_ && !done; ++pl) {
+                if (adv_flag_[uz(pl)] != p) {
+                    continue;
+                }
+                const int star = pget(pl, P_STAR);
+                std::array<int, 3> w{(4 - pget(pl, P_SIZE)) & 0xFF, std::max(8 - pget(pl, P_CLIMATE), 0),
+                                     (4 - pget(pl, P_MINERALS)) & 0xFF};
+                bool stuck = false;
+                if (cnt[uz(p)] < cnt[uz(best_p)] && pget(pl, P_SPECIAL) == 0 && sget(star, S_SPECIAL) == 0) {
+                    int sp = 0;
+                    if (!(pl == home_planets_[uz(p)] && races_[uz(p)].artifacts)) {
+                        int t = 0;
+                        for (;;) {
+                            sp = pick_special(star, false, 0);
+                            if (sp == 4 || sp == 5 || sp == 10) {
+                                t = R.advanced.special_tries;
+                            } else {
+                                sp = 0;
+                            }
+                            ++t;
+                            if (t >= R.advanced.special_tries) {
+                                break;
+                            }
+                        }
+                    }
+                    if (sp > 0) {
+                        pset(pl, P_SPECIAL, sp);
+                        ++cnt[uz(p)];
+                        sset(star, S_SPECIAL, sp);
+                    }
+                    if (s16(adv_average(p)) >= goal) {
+                        done = true;
+                    }
+                }
+                for (int tries = 0; tries < R.advanced.improve_tries && !done && !stuck; ++tries) {
+                    const int k = weighted(w);
+                    if (k == -1) {
+                        stuck = true;
+                    } else {
+                        if (k == 0) {
+                            pset(pl, P_SIZE, std::min(pget(pl, P_SIZE) + 1, 4));
+                        } else if (k == 1) {
+                            pset(pl, P_CLIMATE, std::min(pget(pl, P_CLIMATE) + 1, 9));
+                        } else {
+                            pset(pl, P_MINERALS, std::min(pget(pl, P_MINERALS) + 1, 4));
+                        }
+                        w[uz(k)] = (w[uz(k)] - 1) & 0xFF;
+                    }
+                    secondary(star, pl);
+                    if (s16(adv_average(p)) >= goal) {
+                        done = true;
+                    }
+                }
+            }
+        }
+    }
+
+    void advanced_colonies() {
+        const int n_pl = cfg_.players;
+        rng_.set_seed(cfg_.seed);
+        adv_dist_.assign(uz(kMaxStarSlots), std::vector<int>(uz(kMaxStarSlots), 0));
+        for (int i = 0; i < star_total_; ++i) {
+            for (int j = 0; j < star_total_; ++j) {
+                if (i != j) {
+                    adv_dist_[uz(i)][uz(j)] = parsecs(i, j);
+                }
+            }
+        }
+        adv_flag_.assign(uz(kMaxPlanetSlots), -1);
+        adv_owner_.assign(uz(kMaxStarSlots), -1);
+        adv_.assign(uz(n_pl), AdvEmpire{});
+        for (int p = 0; p < n_pl; ++p) {
+            const int home_p = home_planets_.at(uz(p));
+            const int star = pget(home_p, P_STAR);
+            adv_[uz(p)].star_id[uz(star)] = star;
+            adv_owner_[uz(star)] = p;
+            adv_[uz(p)].recs[uz(home_p)] = AdvRec{1, 0, -32766, home_p, 1};
+        }
+        adv_choose();
+        adv_improve();
+        for (int pl = 0; pl < bodies_used_; ++pl) {
+            if (adv_flag_[uz(pl)] != -1) {
+                colonies_.emplace_back(adv_flag_[uz(pl)], pl);
+                pset_word(pl, P_COLONY, static_cast<int>(colonies_.size()) - 1);
+            }
+        }
+    }
+
+    // What the original does for every colony after the galaxy: star specials 2 and 3 vanish, natives and splinter
+    // colonies (6, 7) vanish with all planet specials of the star, a stranded leader is released, artifacts set a flag.
+    void settle_colony_stars() {
+        for (const auto& [owner, pl] : colonies_) {
+            const int s = pget(pl, P_STAR);
+            const int sp = sget(s, S_SPECIAL);
+            if (sp == 2 || sp == 3) {
+                sset(s, S_SPECIAL, 0);
+            } else if (sp == 6 || sp == 7) {
+                sset(s, S_SPECIAL, 0);
+                for (int o = 0; o < 5; ++o) {
+                    if (orbit(s, o) != -1) {
+                        pset(orbit(s, o), P_SPECIAL, 0);
+                    }
+                }
+            } else if (sp == SPECIAL_HERO) {
+                std::erase_if(stranded_, [s](const std::pair<int, int>& e) { return e.second == s; });
+                sset(s, S_SPECIAL, 0);
+            } else if (sp == SPECIAL_ARTIFACTS) {
+                sset(s, S_ARTIFACT_FLAG, 1);
+            }
+        }
+    }
+
     void place_monsters() {
         const int n = std::min(monster_count_, static_cast<int>(R.monster_max));
         if (n <= 0) {
@@ -2052,6 +2499,9 @@ private:
         }
         g.nebulae = nebulae_;
         g.home_planets = home_planets_;
+        for (const auto& [owner, planet] : colonies_) {
+            g.colonies.emplace_back(owner, planet);
+        }
         g.food_worlds.assign(food_worlds_.begin(), food_worlds_.begin() + cfg_.players);
         for (const int v : leader_state_) {
             g.leaders.push_back(static_cast<std::int8_t>(v));

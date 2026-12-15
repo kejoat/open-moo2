@@ -67,6 +67,11 @@ RaceTraits race_traits_from_picks(const std::array<std::int8_t, 31>& p) noexcept
     t.minerals = p[15];
     t.artifacts = p[16] != 0;
     t.no_food = p[18] != 0;
+    // read by the advanced start's colony step (player record +0x8A0, +0x8AC, +0x8B0, +0x8B6)
+    t.growth = static_cast<std::uint8_t>(p[1]);
+    t.subterranean = p[13] != 0;
+    t.poor_food = p[17] != 0;
+    t.tolerant = p[23] != 0;
     return t;
 }
 
@@ -78,6 +83,7 @@ GalaxySettings make_galaxy_settings(const NewGameSettings& s, const std::vector<
     g.age = s.galaxy_age;
     g.players = s.players;
     g.difficulty = s.difficulty;
+    g.tech = s.tech_level;
     g.races = traits;
     g.races.resize(s.players);
     return g;

@@ -56,6 +56,24 @@ struct GalaxyRules {
     std::int32_t home_food_parsecs = 0;
     std::int32_t planet_limit = 0;
 
+    // advanced start: extra colonies (docs/re/advanced-start.md)
+    struct Advanced {
+        std::int32_t near_parsecs = 0, reach_percent = 0, own_star_percent = 0, goal_percent = 0, improve_tries = 0,
+                     special_tries = 0, order_swaps = 0;
+        std::array<std::int32_t, 6> proximity{};
+        std::array<std::int32_t, kClimateCount> climate_percent{};
+        std::array<std::int32_t, 5> size_room{};
+        std::int32_t tolerant_bonus = 0, percent_cap = 0, room_round = 0, sub_room = 0, pop_tech_room = 0;
+        RuleMatrix<4, 3> trait{};
+        std::array<std::int32_t, 5> mine_yield{};
+        std::int32_t third_add = 0, third_div = 0, mine_add = 0, mine_div = 0, food_normal = 0, food_poor = 0;
+        std::array<std::int32_t, kSpecialKinds> special_worth{};
+        std::array<std::int32_t, kClimateCount> climate_upkeep{};
+        std::int32_t wet_num = 0, wet_den = 0;
+        RuleMatrix<2, 2> gravity_factor{};
+        std::int32_t worth_div = 0;
+    } advanced{};
+
     // Reads and validates every galaxy.* entry; the error names the entry, file and line.
     [[nodiscard]] static Expected<GalaxyRules, std::string> from_rule_file(const RuleFile& file);
 };

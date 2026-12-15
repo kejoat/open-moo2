@@ -73,6 +73,42 @@ Expected<GalaxyRules, std::string> GalaxyRules::from_rule_file(const RuleFile& f
     OPENMOO2_TRY(scalar(f, "galaxy.home_near_planet_parsecs", r.home_near_planet_parsecs, 1, 100));
     OPENMOO2_TRY(scalar(f, "galaxy.home_food_parsecs", r.home_food_parsecs, 1, 100));
     OPENMOO2_TRY(scalar(f, "galaxy.planet_limit", r.planet_limit, 1, 360));
+    auto& a = r.advanced;
+    OPENMOO2_TRY(scalar(f, "galaxy.advanced_near_parsecs", a.near_parsecs, 1, 100));
+    OPENMOO2_TRY(scalar(f, "galaxy.advanced_reach_percent", a.reach_percent, 0, 1000));
+    OPENMOO2_TRY(scalar(f, "galaxy.advanced_own_star_percent", a.own_star_percent, 0, 1000));
+    OPENMOO2_TRY(scalar(f, "galaxy.advanced_goal_percent", a.goal_percent, 0, 1000));
+    OPENMOO2_TRY(scalar(f, "galaxy.advanced_improve_tries", a.improve_tries, 0, 1000));
+    OPENMOO2_TRY(scalar(f, "galaxy.advanced_special_tries", a.special_tries, 1, 10000));
+    OPENMOO2_TRY(scalar(f, "galaxy.advanced_order_swaps", a.order_swaps, 0, 1000));
+    OPENMOO2_TRY(row(f, "galaxy.advanced_proximity", a.proximity, 0, 1000));
+    OPENMOO2_TRY(row(f, "galaxy.advanced_climate_percent", a.climate_percent, 0, 1000));
+    OPENMOO2_TRY(row(f, "galaxy.advanced_size_room", a.size_room, 0, 1000));
+    OPENMOO2_TRY(scalar(f, "galaxy.advanced_tolerant_bonus", a.tolerant_bonus, 0, 1000));
+    OPENMOO2_TRY(scalar(f, "galaxy.advanced_percent_cap", a.percent_cap, 1, 1000));
+    OPENMOO2_TRY(scalar(f, "galaxy.advanced_room_round", a.room_round, 0, 1000));
+    OPENMOO2_TRY(scalar(f, "galaxy.advanced_sub_room", a.sub_room, 0, 100));
+    OPENMOO2_TRY(scalar(f, "galaxy.advanced_pop_tech_room", a.pop_tech_room, 0, 100));
+    OPENMOO2_TRY(matrix(f, "galaxy.advanced_trait", a.trait, 0, 1000));
+    OPENMOO2_TRY(row(f, "galaxy.advanced_mine_yield", a.mine_yield, 0, 1000));
+    OPENMOO2_TRY(scalar(f, "galaxy.advanced_third_add", a.third_add, 0, 1000));
+    OPENMOO2_TRY(scalar(f, "galaxy.advanced_third_div", a.third_div, 1, 1000));
+    OPENMOO2_TRY(scalar(f, "galaxy.advanced_mine_add", a.mine_add, 0, 1000));
+    OPENMOO2_TRY(scalar(f, "galaxy.advanced_mine_div", a.mine_div, 1, 1000));
+    OPENMOO2_TRY(scalar(f, "galaxy.advanced_food_normal", a.food_normal, 0, 10000));
+    OPENMOO2_TRY(scalar(f, "galaxy.advanced_food_poor", a.food_poor, 0, 10000));
+    OPENMOO2_TRY(row(f, "galaxy.advanced_special_worth", a.special_worth, 0, 100000));
+    OPENMOO2_TRY(row(f, "galaxy.advanced_climate_upkeep", a.climate_upkeep, 0, 1000));
+    OPENMOO2_TRY(scalar(f, "galaxy.advanced_wet_num", a.wet_num, 0, 1000));
+    OPENMOO2_TRY(scalar(f, "galaxy.advanced_wet_den", a.wet_den, 1, 1000));
+    OPENMOO2_TRY(matrix(f, "galaxy.advanced_gravity_factor", a.gravity_factor, 0, 1000));
+    for (const auto& g : a.gravity_factor) {
+        if (g[1] < 1) {
+            return Unexpected{at(*f.find("galaxy.advanced_gravity_factor"), "galaxy.advanced_gravity_factor") +
+                              ": the denominators must be at least 1"};
+        }
+    }
+    OPENMOO2_TRY(scalar(f, "galaxy.advanced_worth_div", a.worth_div, 1, 1000));
     return r;
 }
 

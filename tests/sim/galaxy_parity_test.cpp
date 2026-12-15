@@ -68,8 +68,12 @@ std::vector<Case> read_cases(const std::string& path) {
             int age = 0;
             int players = 0;
             int difficulty = 0;
+            int tech = 1;
             std::string seed;
             ls >> c.tag >> w >> seed >> w >> size >> w >> age >> w >> players >> w >> difficulty;
+            if (ls >> w >> tech) {  // "tech N" (case files of the model before the advanced start have none)
+                c.settings.tech = static_cast<std::uint8_t>(tech);
+            }
             c.settings.seed = static_cast<std::uint32_t>(std::stoull(seed, nullptr, 0));
             c.settings.size = static_cast<std::uint8_t>(size);
             c.settings.age = static_cast<std::uint8_t>(age);
@@ -87,7 +91,21 @@ std::vector<Case> read_cases(const std::string& path) {
             int min = 0;
             int art = 0;
             int nofood = 0;
-            ls >> low >> high >> aq >> large >> min >> art >> nofood;
+            int growth = 0;
+            int sub = 0;
+            int poor = 0;
+            int tol = 0;
+            int t5 = 0;
+            int tf = 0;
+            int tg = 0;
+            ls >> low >> high >> aq >> large >> min >> art >> nofood >> growth >> sub >> poor >> tol >> t5 >> tf >> tg;
+            r.growth = static_cast<std::uint8_t>(growth);
+            r.subterranean = sub != 0;
+            r.poor_food = poor != 0;
+            r.tolerant = tol != 0;
+            r.tech_pop5 = t5 != 0;
+            r.tech_food = tf != 0;
+            r.tech_grav = tg != 0;
             r.low_gravity = low != 0;
             r.high_gravity = high != 0;
             r.aquatic = aq != 0;
@@ -141,6 +159,11 @@ std::vector<std::string> render(const sim::GeneratedGalaxy& g) {
         homes += " " + std::to_string(h);
     }
     out.push_back(homes);
+    std::string cols = "colonies";
+    for (const auto& [owner, planet] : g.colonies) {
+        cols += " " + std::to_string(owner) + ":" + std::to_string(planet);
+    }
+    out.push_back(cols);
     return out;
 }
 

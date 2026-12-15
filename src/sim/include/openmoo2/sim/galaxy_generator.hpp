@@ -8,6 +8,7 @@
 #include <array>
 #include <cstdint>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "openmoo2/core/expected.hpp"
@@ -38,6 +39,14 @@ struct RaceTraits {
     std::int8_t minerals = 0;  // -1 poor, 0 abundant, 1 rich
     bool artifacts = false;
     bool no_food = false;  // lithovore: needs no food world
+    // what the advanced start's colony step reads to value a planet for the empire (player record fields)
+    std::uint8_t growth = 0;  // +0x8A0: 0, 50, 100 or 206 (-50)
+    bool subterranean = false;
+    bool poor_food = false;
+    bool tolerant = false;
+    bool tech_pop5 = false;  // the empire knows the population technology (state 3)
+    bool tech_food = false;
+    bool tech_grav = false;
 };
 
 struct GalaxySettings {
@@ -46,6 +55,7 @@ struct GalaxySettings {
     std::uint8_t age = 1;    // 0 mineral rich, 1 average, 2 organic rich
     std::uint8_t players = 5;
     std::uint8_t difficulty = 0;         // 0 tutor .. 4 impossible
+    std::uint8_t tech = 1;               // start option: 0 pre-warp, 1 average, 2 advanced (extra colonies)
     std::vector<RaceTraits> races{};     // one per player; empty = plain traits
     std::vector<std::int8_t> leaders{};  // state byte of the 67 leaders before the step, -1 = free; empty = all free
 };
@@ -88,9 +98,11 @@ struct GeneratedGalaxy {
     std::vector<GeneratedStar> stars{};
     std::vector<GeneratedPlanet> planets{};
     std::vector<Nebula> nebulae{};
-    std::vector<std::int32_t> home_planets{};                       // planet index of each player's home world, -1 none
-    std::vector<std::int32_t> food_worlds{};                        // food world star of each player, -1 none
-    std::vector<std::int8_t> leaders{};                             // leader states after the step (5 = stranded)
+    std::vector<std::int32_t> home_planets{};  // planet index of each player's home world, -1 none
+    std::vector<std::pair<std::int32_t, std::int32_t>>
+        colonies{};                           // (owner, planet) in creation order (homes, then extra)
+    std::vector<std::int32_t> food_worlds{};  // food world star of each player, -1 none
+    std::vector<std::int8_t> leaders{};       // leader states after the step (5 = stranded)
     std::vector<std::pair<std::int32_t, std::int32_t>> stranded{};  // (leader, star)
     std::uint8_t monster_ships = 0;  // ship table records of the monsters and the Orion guardian (start fleets)
     std::uint64_t draws = 0;         // rnd calls, for parity runs

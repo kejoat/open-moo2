@@ -28,7 +28,9 @@ def races_from(players: bytes, n: int) -> list:
         p = players[k * 0xEA9:(k + 1) * 0xEA9]
         out.append(G.Race(race=p[0x25], low_g=bool(p[0x8A9]), high_g=bool(p[0x8AA]), aquatic=bool(p[0x8AB]),
                           large_home=bool(p[0x8AD]), minerals=struct.unpack_from('<b', p, 0x8AE)[0],
-                          artifacts=bool(p[0x8AF]), no_food=bool(p[0x8B1])))
+                          artifacts=bool(p[0x8AF]), no_food=bool(p[0x8B1]), growth=p[0x8A0],
+                          subterranean=bool(p[0x8AC]), poor_food=bool(p[0x8B0]), tolerant=bool(p[0x8B6]),
+                          tech_pop5=p[0x11A] == 3, tech_food=p[0x134] == 3, tech_grav=p[0x19A] == 3))
     return out
 
 
@@ -36,8 +38,11 @@ def load_run(d: Path):
     info = (d / 'info.txt').read_text().split()
     seed = int(info[info.index('galaxy_seed') + 1], 16)
     st = bytes.fromhex(info[info.index('settings(0x191caf..)') + 1])
-    s = dict(difficulty=st[1], players=st[2], size=st[3], age=st[4])
-    races = races_from((d / 'players.bin').read_bytes(), s['players'])
+    s = dict(difficulty=st[1], players=st[2], size=st[3], age=st[4], tech=st[6])
+    # an advanced start values planets by the empires' technologies at the time of its colony step: use the snapshot
+    # of that moment when the harness recorded one
+    pre = d / 'pre_players.bin'
+    races = races_from((pre if pre.exists() else d / 'players.bin').read_bytes(), s['players'])
     leaders = []
     if (d / 'leaders.bin').exists():
         lt = (d / 'leaders.bin').read_bytes()
@@ -52,13 +57,14 @@ def load_run(d: Path):
 
 
 def write_case(out, tag: str, seed: int, s: dict, races: list, leaders: list, data) -> None:
-    gen = G.Generator(G.Settings(seed, s['size'], s['age'], s['players'], s['difficulty'], races, leaders), data,
-                      trace=True).run()
+    gen = G.Generator(G.Settings(seed, s['size'], s['age'], s['players'], s['difficulty'], races, leaders,
+                                 s.get('tech', 1)), data, trace=True).run()
     out.write(f"case {tag} seed {seed:#x} size {s['size']} age {s['age']} players {s['players']} "
-              f"difficulty {s['difficulty']}\n")
+              f"difficulty {s['difficulty']} tech {s.get('tech', 1)}\n")
     for r in races:
         out.write(f"race {int(r.low_g)} {int(r.high_g)} {int(r.aquatic)} {int(r.large_home)} {r.minerals} "
-                  f"{int(r.artifacts)} {int(r.no_food)}\n")
+                  f"{int(r.artifacts)} {int(r.no_food)} {r.growth} {int(r.subterranean)} {int(r.poor_food)} "
+                  f"{int(r.tolerant)} {int(r.tech_pop5)} {int(r.tech_food)} {int(r.tech_grav)}\n")
     if leaders:
         out.write('leaders ' + ' '.join(str(v) for v in leaders) + '\n')
     out.write(f'draws {len(gen.trace)}\n')
@@ -77,6 +83,7 @@ def write_case(out, tag: str, seed: int, s: dict, races: list, leaders: list, da
                                       G.P_PICTURE, G.P_MINERALS, G.P_FOOD, G.P_FARMS, G.P_SPECIAL)]
         out.write(f'planet {p} {col} ' + ' '.join(str(v) for v in f) + '\n')
     out.write('homes ' + ' '.join(str(p) for p in gen.home_planets) + '\n')
+    out.write('colonies ' + ' '.join(f'{o}:{p}' for o, p in gen.colonies) + '\n')
     out.write('end\n')
 
 
@@ -91,8 +98,6 @@ def main(argv=None) -> int:
     tags = a.tags or sorted(p.name for p in a.runs.iterdir() if (p / 'info.txt').exists())
     with a.out.open('w', newline='\n') as out:
         for tag in tags:
-            if tag == 'adv':
-                continue        # advanced start: the model stops being exact after Orion (galaxy-generator.md)
             seed, s, races, leaders = load_run(a.runs / tag)
             write_case(out, tag, seed, s, races, leaders, data)
     print(f'{len(tags)} cases written to {a.out}')
