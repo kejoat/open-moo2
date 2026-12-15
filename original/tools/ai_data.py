@@ -12,6 +12,7 @@ Checked against the routine oracle by `oracle/check_ai_data.py`; see docs/re/ai-
 from __future__ import annotations
 
 import math
+import struct
 import sys
 from pathlib import Path
 from typing import Callable
@@ -106,6 +107,117 @@ def star_in_range(g: "E.Game", a: int, b: int, rng: int) -> bool:
         if w == -1 or rng < d(w, a):
             return False
     return True
+
+
+# --- the surrender step (0xE4A09 / 0xE4AB3 and the range helpers 0xFF4E9 / 0xFF593 / 0xFF5F8 / 0xFF666) -------------------
+S_BLOCKED, S_COLONIZED, S_PARTNER, S_VISITED, S_MARK = 0x1F, 0x38, 0x29, 0x33, 0x67   # star record offsets
+
+
+def lane_blocked(g: "E.Game", frm: int, to: int) -> bool:
+    """Bit `to` of the lane bit field at star `frm` +0x1F."""
+    return bool(g.stars.u8(frm, S_BLOCKED + (to >> 3)) >> (to & 7) & 1)
+
+
+def range_by_colonies(g: "E.Game", star: int, p: int, rng: int) -> bool:
+    """A colonised star of empire p within `rng` x 30 map units of `star` whose lane to it is open."""
+    st = g.stars
+    for k in range(g.num_stars - 1, -1, -1):
+        if not (st.u8(k, S_COLONIZED) >> p) & 1 or lane_blocked(g, k, star):
+            continue
+        dx, dy = st.i16(star, 0xF) - st.i16(k, 0xF), st.i16(star, 0x11) - st.i16(k, 0x11)
+        if dx * dx + dy * dy <= s16(rng) * 900 * s16(rng):
+            return True
+    return False
+
+
+def in_range_of_empire(g: "E.Game", star: int, p: int, rng: int) -> bool:
+    """The star is a colonised star of the empire, or within its range, or its wormhole partner is (when visited)."""
+    st = g.stars
+    if (st.u8(star, S_COLONIZED) >> p) & 1 or range_by_colonies(g, star, p, rng):
+        return True
+    w = st.i8(star, S_PARTNER)
+    return w != -1 and bool((st.u8(w, S_VISITED) >> p) & 1) and range_by_colonies(g, w, p, rng)
+
+
+def in_range_of_player(g: "E.Game", star: int, p: int, rng: int) -> bool:
+    """The above for the empire or for any empire it shares its range with (treaty class 2 towards it)."""
+    if in_range_of_empire(g, star, p, rng):
+        return True
+    for e in range(g.num_players - 1, -1, -1):
+        if e != p and g.players.u8(p, 0x627 + e) == 2 and in_range_of_empire(g, star, e, rng):
+            return True
+    return False
+
+
+def may_surrender_star(g: "E.Game", s: int, p: int, other: int) -> bool:
+    """Empire p may hand star s to `other`: not its capital star, no mark in the way, the star in other's normal range,
+    and p keeps another colonised star."""
+    pl, st = g.players, g.stars
+    cap = pl.i16(p, 0x29)
+    if cap != -1 and g.planets.u8(cap, 2) == s:
+        return False
+    if st.i8(s, S_MARK + other) == p or st.i8(s, S_MARK + p) != -1:
+        return False
+    if not in_range_of_player(g, s, other, pl.i16(other, P_RANGE)):
+        return False
+    return any(k != s and (st.u8(k, S_COLONIZED) >> p) & 1 for k in range(g.num_stars))
+
+
+def surrender_star(g: "E.Game", s: int, p: int, other: int) -> None:
+    """Record the hand-over in the star's mark bytes: p's mark and every mark that pointed at p now name `other`;
+    marks naming `other` take over other's own mark."""
+    st = g.stars
+    n = g.num_players
+    st.w8(s, S_MARK + p, other)
+    for e in range(n - 1, -1, -1):
+        if st.i8(s, S_MARK + e) == p:
+            st.w8(s, S_MARK + e, other)
+    if st.i8(s, S_MARK + other) != -1:
+        for e in range(n - 1, -1, -1):
+            d = st.i8(s, S_MARK + e)
+            if d == other:
+                st.w8(s, S_MARK + e, st.u8(s, S_MARK + d))
+
+
+def contextual_planet_values(g: "E.Game", base: bytes, planet_count: int) -> bytearray:
+    """0xD3125: the planet worth per empire (360 u16 each) corrected for the neighbourhood from the base worths: the
+    other planets of the star add an eighth of their free worth (and own colonies a quarter of theirs) to a colonised
+    planet; a free planet next to an own colony gets (size + 1) / 10 of its worth, one next to foreign colonies is
+    divided by (their number + 2). Only planets with a base worth above 0 are valued."""
+    out = bytearray(8 * 0x2D0)
+    pln, col = g.planets, g.colonies
+
+    def b16(e: int, i: int) -> int:
+        return struct.unpack_from("<H", base, e * 0x2D0 + 2 * i)[0]
+
+    for e in range(g.num_players - 1, -1, -1):
+        for i in range(planet_count - 1, -1, -1):
+            if b16(e, i) == 0:
+                continue
+            free = own_sum = own_n = foreign = 0
+            star = pln.u8(i, 2)
+            val = b16(e, i)
+            for k in range(4, -1, -1):
+                o = g.stars.i16(star, 0x4A + 2 * k)
+                if o == -1 or o == i:
+                    continue
+                c = pln.i16(o, 0)
+                if c == -1:
+                    free += b16(e, o)
+                elif col.i8(c, 0) == e:
+                    own_n += 1
+                    own_sum += b16(e, o)
+                else:
+                    foreign += 1
+            third = free >> 3
+            if pln.i16(i, 0) == -1:
+                val = (val + third) & 0xFFFF if own_n < 1 else ((pln.u8(i, 5) + 1) * val // 10) & 0xFFFF
+                if foreign >= 1:
+                    val = val // (foreign + 2)
+            else:
+                val = ((val + third) & 0xFFFF) + (own_sum >> 2) & 0xFFFF
+            struct.pack_into("<H", out, e * 0x2D0 + 2 * i, val)
+    return out
 
 
 def find_players_in_range(g: "E.Game", star: int) -> tuple[list[int], list[int]]:
@@ -307,7 +419,7 @@ def compute(g: "E.Game", num_stars: int | None = None,
                 other = v - 8
                 if (0 <= other < npl and pl.u8(p, P_ALIVE_FLAG) == 0 and pl.u8(other, P_ALIVE_FLAG) == 0 and may_surrender is not None
                         and may_surrender(s, p, other)):
-                    pass
+                    surrender_star(g, s, p, other)
     for s in range(num_stars):
         st.w8(s, 0x34, 0)
     a.fill_views(g.num_colonies, num_stars, npl)
