@@ -20,7 +20,11 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent))
 import ai_buildings as B  # noqa: E402
+import ai_tech as T  # noqa: E402
 import ai_worth as W  # noqa: E402
+import combat_rules  # noqa: E402
+import ship_design as S  # noqa: E402
+from moo2rng import Moo2Rng  # noqa: E402
 import economy as E  # noqa: E402
 from oracle.check_ai_buildings import random_ai_data, write_ai_data  # noqa: E402
 from oracle.check_ai_colonies import patch_segment_ops, prepare  # noqa: E402
@@ -33,6 +37,7 @@ from oracle.save_state import SaveState  # noqa: E402
 G_DIFFICULTY, G_COLONY_INFO, G_STAR_COUNTS = 0x191CB0, 0x1A21EC, 0x1A21F8
 G_RANGE_EXT, G_RANGE, G_BASE_WORTH, G_PLANET_COUNT = 0x1A2200, 0x1A2214, 0x17B554, 0x1919A2
 FRAME_UPDATE = 0xFE8BE
+FN_RATINGS, FN_REFIT, FN_BEST_PLANET, G_AITECH, RNG_STATE = 0xDC47C, 0xD33D1, 0xD8C79, 0x1A21D0, 0x1B1E34
 FN_UNCOLONIZED, FN_COLONY_WORTH, FN_PROXIMITY, FN_BASE = 0xD27A7, 0xD2CAE, 0xD2AEA, 0xD302E
 CACHE_KEYS = (0x17B568, 0x17B56D, 0x17B572)       # colony pointers of the three production caches (0 = invalid)
 COVER: dict[str, int] = {}
@@ -212,7 +217,116 @@ def stage_base(env: Env, rng: random.Random, n: int, control: str | None) -> lis
 
 
 FN_UNCOLONIZED = FN_UNCOLONIZED
-STAGES = {"uncolonized": stage_uncolonized, "colony": stage_colony, "proximity": stage_proximity, "base": stage_base}
+def mutate_tech(save: bytes, rng: random.Random) -> bytes:
+    """`mutate_worth` plus technology states, contacts, empire kinds and flags the rating table reads."""
+    b = bytearray(mutate_worth(save, rng))
+    g = E.Game.from_save(bytes(b))
+    for p in range(g.num_players):
+        po = E.PLAYER_OFF + p * E.PLAYER_SIZE
+        for t in range(0x117, 0x117 + 212):
+            b[po + t - 0] = rng.choice((0, 0, 3, 3, 3, 1, 2)) if rng.random() < 0.8 else b[po + t]
+        b[po + 0x24] = rng.choice((0, 0, 0, 1))
+        b[po + 0x27] = rng.choice((0, 1, 2, 2, 3, 4, 5))
+        b[po + 0x28] = rng.choice((0, 1, 2, 3, 4, 100))
+        for q in range(g.num_players):
+            b[po + 0x584 + q] = int(rng.random() < 0.5)
+        b[po + 0x8A7] = rng.choice((0, 1, 5, 0xFB))
+        for off in (0x120, 0x12F, 0x1A7):
+            b[po + off] = rng.choice((0, 3))
+    return bytes(b)
+
+
+def stage_techrec(env: Env, rng: random.Random, n: int, control: str | None) -> list[str]:
+    errs, o = [], env.o
+    rules = S.read_rules()
+    ground = combat_rules.read_rules()[1]
+    calls_o: list = []
+    best_ret = [0]
+
+    def hook(oo, r):
+        calls_o.append(r["eax"] & 0xFFFF)
+        return best_ret[0] & 0xFFFFFFFF
+    o.replace(FN_BEST_PLANET, hook)
+    buf = o.alloc(8 * T.REC + 16)
+    for k in range(n + 1):
+        save = env.saves[k % len(env.saves)] if k == 0 else mutate_tech(env.saves[k % len(env.saves)], rng)
+        g, _, diff = load_case(env, save, rng)
+        seed = rng.getrandbits(32)
+        o.w32(RNG_STATE, seed)
+        calls_o.clear()
+        best_ret[0] = rng.choice((-1, 5))
+        o.write(buf, bytes([0x55]) * (8 * T.REC))
+        o.call(FN_RATINGS, eax=buf, max_insn=100_000_000)
+        mrng = Moo2Rng(seed)
+        calls_m: list = []
+
+        def best(p, calls_m=calls_m):
+            calls_m.append(p)
+            return best_ret[0]
+        want = T.compute_empire_ratings(rules, ground, bytes(g.players.data), g.num_players, diff, mrng, best)
+        if control == "table":
+            want[1] ^= 1
+        got = o.read(buf, 8 * T.REC)
+        bump("ratings records with values", sum(1 for p in range(8) if any(got[p * T.REC:(p + 1) * T.REC])))
+        bump("ratings contact terms", sum(got[p * T.REC + 0xA] for p in range(8)))
+        bump("ratings planet searches", len(calls_m))
+        if got != bytes(want):
+            i = next(i for i in range(len(got)) if got[i] != want[i])
+            errs.append(f"techrec case {k}: empire {i // T.REC} byte +{i % T.REC:#x}: orig {got[i]:#x} model {want[i]:#x}")
+        elif o.r32(RNG_STATE) != mrng.state:
+            errs.append(f"techrec case {k}: rng orig {o.r32(RNG_STATE):#x} model {mrng.state:#x}")
+        elif calls_o != calls_m:
+            errs.append(f"techrec case {k}: planet search calls orig {calls_o} model {calls_m}")
+    return errs
+
+
+def stage_refit(env: Env, rng: random.Random, n: int, control: str | None) -> list[str]:
+    errs, o = [], env.o
+    rules = S.read_rules()
+    buf = o.alloc(8 * T.REC + 16)
+    o.w32(G_AITECH, buf)
+    for k in range(n + 1):
+        save = env.saves[k % len(env.saves)] if k == 0 else mutate_tech(env.saves[k % len(env.saves)], rng)
+        g, _, _ = load_case(env, save, rng)
+        ratings = bytes(rng.choice((0, 1, 2, 3, 5, 6, 9, 30, 90)) for _ in range(8 * T.REC))
+        o.write(buf, ratings)
+        n_ships = g.ships.count if hasattr(g.ships, "count") else o.r16(0x191994)
+        for _ in range(60):
+            if o.r16(0x191994) == 0:
+                break
+            s = rng.randrange(o.r16(0x191994))
+            sa = env.st.addr("ship", s)
+            rec = bytearray(o.read(sa, E.SHIP_SIZE))
+            owner = rng.randrange(g.num_players)
+            rec[0x63] = owner
+            rec[0x5D] = owner if rng.random() < 0.9 else rng.randrange(8)
+            for off, hi in ((0x12, 6), (0x15, 6), (0x16, 8)):
+                rec[off] = rng.randrange(hi)
+            rec[0x10] = rng.randrange(6)
+            for slot in range(8):
+                struct.pack_into("<h", rec, 0x1C + 8 * slot, rng.choice((0, 0, rng.randrange(46))))
+            if rng.random() < 0.3:                                  # the empire's current design of the hull class
+                d0 = E.PLAYER_OFF  # noqa: F841
+                design = bytes(g.players.data[owner * E.PLAYER_SIZE + 0x326 + 99 * min(rec[0x10], 4):][:99])
+                rec[0:99] = design
+                rec[0x63] = owner
+                rec[0x5D] = owner
+                rec[0x10] = min(rec[0x10], 4) if rng.random() < 0.8 else rec[0x10]
+            o.write(sa, bytes(rec))
+            got = o.call(FN_REFIT, eax=sa, max_insn=2_000_000).eax
+            want = T.refit_desirability(rules, ratings, bytes(g.players.data), bytes(rec)) & 0xFFFFFFFF
+            if control == "table" and want:
+                want ^= 1
+            bump("refit desirability > 0", int(want > 0))
+            bump("refit design equal", int(want == 0 and rec[0x10] < 5 and bytes(rec[:99]) == bytes(
+                g.players.data[owner * E.PLAYER_SIZE + 0x326 + 99 * rec[0x10]:][:99])))
+            if got != want:
+                errs.append(f"refit case {k} ship {s}: orig {got:#x} model {want:#x}")
+    return errs
+
+
+STAGES = {"uncolonized": stage_uncolonized, "colony": stage_colony, "proximity": stage_proximity, "base": stage_base,
+          "techrec": stage_techrec, "refit": stage_refit}
 
 
 def run_checks(a) -> int:
