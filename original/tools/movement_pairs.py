@@ -1,6 +1,7 @@
 r"""Compare the movement model with recorded turn pairs (issue #132): `before` and `after` saves of the turn harness
 (original/tools/turncmp/). The model's movement pass runs on the ships of the before save; every ship that was moving
-(mode 1 or 2) is compared with its record in the after save (mode, position, trip field, turns left).
+(mode 1 or 2) is compared with its record in the after save (mode, position, trip field, turns left). Ships the AI orders again in the same turn after the move differ in mode / trip
+field / turns left only; the position column tells whether the move itself is equal.
 
     py -3 -I original/tools/movement_pairs.py BEFORE.GAM AFTER.GAM [more pairs ...] [--turns N] [--json]
 
@@ -36,15 +37,16 @@ def compare(before: bytes, after: bytes, turns: int = 1) -> dict:
     prior = {i: bytes(w.ships[i * M.REC_SHIP:(i + 1) * M.REC_SHIP]) for i in moving}
     for _ in range(turns):
         M.movement_pass(w)
-    bad = []
+    bad, pos_equal = [], 0
     for i in moving:
         got = after[SHIP0 + i * M.REC_SHIP:SHIP0 + (i + 1) * M.REC_SHIP]
         mine = bytes(w.ships[i * M.REC_SHIP:(i + 1) * M.REC_SHIP])
         keys = (M.S_MODE, M.S_TRIP, M.S_TRIP + 1, M.S_X, M.S_X + 1, M.S_Y, M.S_Y + 1, M.S_LEFT)
+        pos_equal += got[M.S_X:M.S_X + 4] == mine[M.S_X:M.S_X + 4]
         if any(got[k] != mine[k] for k in keys):
             bad.append(dict(ship=i, owner=prior[i][M.S_OWNER], speed=prior[i][M.S_SPEED],
                             before=[prior[i][k] for k in keys], model=[mine[k] for k in keys], original=[got[k] for k in keys]))
-    return dict(moving=len(moving), equal=len(moving) - len(bad), different=bad)
+    return dict(moving=len(moving), equal=len(moving) - len(bad), position_equal=pos_equal, different=bad)
 
 
 def main(argv=None) -> int:
@@ -66,7 +68,7 @@ def main(argv=None) -> int:
         out.append(r)
         rc |= 1 if r["different"] else 0
         if not js:
-            print(f"{a[k]}: {r['equal']}/{r['moving']} moving ships equal")
+            print(f"{a[k]}: {r['equal']}/{r['moving']} moving ships equal, {r['position_equal']} with equal position")
             for d in r["different"]:
                 print("   ", d)
     if js:
