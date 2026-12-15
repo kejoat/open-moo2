@@ -87,6 +87,8 @@ def build(o) -> str:
         "the order of the original's table", wish)
     mat("design.ai_hull_min", "rows = hull class 0..5; column = fewest missiles of a stack the AI accepts before it cheapens "
         "the design", [[r16(0x1792A4 + 2 * k)] for k in range(6)])
+    mat("design.ai_refit_chance", "rows = difficulty 0..4; column = base chance in 900 of the AI's late-game refit of a waiting "
+        "ship (the ship record's own value is added, the sum doubled)", [[r8(0xD575C + k)] for k in range(5)])
     mat("design.unmapped_next", "successor field read for a technology that no research gives (its field is -1: the "
         "original reads the bytes before the field table; the value is above 0x4B, so the level adds a byte of the "
         "player table far past the research counters)", [[r16(0x1758F5)]])

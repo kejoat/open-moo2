@@ -385,6 +385,14 @@ table design.ai_hull_min 6 1
   7
   10
 
+# rows = difficulty 0..4; column = base chance in 900 of the AI's late-game refit of a waiting ship (the ship record's own value is added, the sum doubled)
+table design.ai_refit_chance 5 1
+  2
+  10
+  35
+  50
+  115
+
 # successor field read for a technology that no research gives (its field is -1: the original reads the bytes before the field table; the value is above 0x4B, so the level adds a byte of the player table far past the research counters)
 table design.unmapped_next 1 1
   3584

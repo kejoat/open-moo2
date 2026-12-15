@@ -53,6 +53,7 @@ class AICheck(C.Check):
         super().__init__(exe, False)
         o = self.o
         o.replace(0x6C897, lambda oo, r: 0)                     # name from the text archives
+        o.replace(0x1399FF, lambda oo, r: oo.write(r["eax"], oo.read(r["edx"], r["ebx"])))   # memmove (segment loads)
         o.replace(0x58F1E, lambda oo, r: (oo.w8(r["edx"], 0), 0)[1])     # leader text: empty
         self.design = o.alloc(0x200)
         self.ctr = o.alloc(16)
@@ -62,6 +63,8 @@ class AICheck(C.Check):
         if control:
             A.ROUND_SHARE = 49
             A.BOMB_CUTOFF_ADD = 1
+            A.REFIT_SAFE_TURNS = 2
+            A.REFIT_POP_MIN = 7
 
     def world_case(self, rng: random.Random):
         t = C.rand_players(rng)
@@ -203,6 +206,8 @@ class AICheck(C.Check):
             r = o.call(0x6678C, eax=bit).eax & 0xFF
             m = int(A.mod_bit_allowed(w, None if sel < 0 else ids[sel], bit))
             self.note("modbit", r == m, (sel, ids, bit), r, m)
+        if want("cheat"):
+            self.cheat_case(rng, t, cur, flag, w, p, diff)
         if want("refit"):
             self.refit_case(rng, t, cur, flag, w)
         if want("airefresh"):
@@ -302,6 +307,87 @@ def _refresh_case(self, rng, t, cur, flag, w, p, diff) -> None:
 
 
 AICheck.refresh_case = _refresh_case
+
+
+def _cheat_case(self, rng, t, cur, flag, w, p, diff) -> None:
+    """0xd5e19: the late-game refit of one waiting ship of AI empire `p` (queue, ships, stars, en-route table, RNG)."""
+    o = self.o
+    nst = 6
+    t = bytearray(t)
+    t[p * S.PLAYER_REC + 0xA6:p * S.PLAYER_REC + 0xA8] = (rng.choice([1, 2, 8, 9, 10, 30, 400, 0x7FF0, rng.randrange(1, 32768)])
+                                                          ).to_bytes(2, "little")
+    for q in range(8):                                   # designs of every empire: random records
+        for sl in range(6):
+            dd = C.rand_design(rng, None)
+            t[S.slot_off(q, sl):S.slot_off(q, sl) + S.DESIGN_REC] = dd
+    self.poke(t, cur, flag)
+    if not hasattr(self, "queue_base"):                  # allocated once (the emulator's heap is small)
+        self.queue_base = o.alloc(8 * A.REFIT_QUEUE_BYTES)
+        self.cstars, self.chuman, self.cstat = o.alloc(nst * 0x71), o.alloc(nst * 10), o.alloc(8 * 0x3A)
+    queue_base, stars, human, stat = self.queue_base, self.cstars, self.chuman, self.cstat
+    o.w32(0x1A21C4, queue_base)
+    o.w32(0x18B06C, stars)
+    o.w32(0x1A21D8, human)
+    o.w32(0x1A2204, stat)
+    o.w16(0x1A2234, p)
+    o.w32(0x1A221C, self.player + p * S.PLAYER_REC)
+    queue = bytearray(rng.randrange(256) for _ in range(8 * A.REFIT_QUEUE_BYTES))
+    cnt = rng.choice([0, 1, 1, 2, 3, 5, 8, 12])
+    queue[p * A.REFIT_QUEUE_BYTES:p * A.REFIT_QUEUE_BYTES + 2] = cnt.to_bytes(2, "little")
+    for k in range(cnt):
+        e = p * A.REFIT_QUEUE_BYTES + 2 + 6 * k
+        queue[e:e + 2] = rng.randrange(self.nships).to_bytes(2, "little")
+        queue[e + 2:e + 4] = rng.choice([0, 0, 1, 20, 100, 450, rng.randrange(65536)]).to_bytes(2, "little")
+        queue[e + 4:e + 6] = rng.choice([0, 0, 0, 1, rng.randrange(65536)]).to_bytes(2, "little")
+    o.write(queue_base, bytes(queue))
+    sbuf = bytearray(rng.randrange(256) for _ in range(nst * 0x71))
+    for s in range(nst):
+        sbuf[s * 0x71 + 0x38] = rng.choice([0, 0, 1 << p, 1 << p, 1 << ((p + 1) % 8), 0xFF, rng.randrange(256)])
+    o.write(stars, bytes(sbuf))
+    hbuf = bytearray(nst * 10)
+    for k in range(nst * 10):
+        hbuf[k] = 1 if rng.random() < 0.2 else 0
+    o.write(human, bytes(hbuf))
+    sb = bytearray(8 * 0x3A)
+    sb[p * 0x3A:p * 0x3A + 2] = rng.choice([0, 1, 2, 3, 40, 0xFFFF]).to_bytes(2, "little")
+    o.write(stat, bytes(sb))
+    ships = bytearray(rng.randrange(256) for _ in range(self.nships * S.SHIP_REC))
+    for i in range(self.nships):
+        b = i * S.SHIP_REC
+        ships[b + S.D_HULL] = rng.choice([0, 1, 2, 3, 4, 5, 5, 6, 7])
+        ships[b + 0x65:b + 0x67] = rng.randrange(nst).to_bytes(2, "little")
+    o.write(self.ships, bytes(ships))
+    sd = rng.choice([0x88DB, 0x88DC, 0x88DB + 5000, 100, 40000, 60000])
+    o.w32(C.G_STARDATE, sd)
+    o.w8(G_DIFFICULTY, diff)
+    g = rng.choice([0, 0, -1000, 5])
+    o.w16(G_NO_DESIGN, g & 0xFFFF)
+    o.w32(C.G_TEMPLATE, self.tbuf)
+    state = rng.getrandbits(32)
+    o.w32(C.RNG_STATE, state)
+    w2 = self.world(t, cur, flag)
+    w2.stardate = sd
+    try:
+        o.call(0xD5E19)
+    except OracleError as e:
+        self.bad.append(("cheat", "oracle error", str(e), 0))
+        return
+    rg = Moo2Rng(state)
+    mq = bytearray(queue[p * A.REFIT_QUEUE_BYTES:(p + 1) * A.REFIT_QUEUE_BYTES])
+    mships = bytearray(ships)
+    n = A.ai_ship_upgrade_cheat(w2, rg, p, mq, mships, bytearray(sbuf), hbuf, s16(int.from_bytes(sb[p * 0x3A:p * 0x3A + 2], "little")),
+                                diff, sd, g, self.hull_names)
+    gq = o.read(queue_base, 8 * A.REFIT_QUEUE_BYTES)
+    wq = bytearray(queue)
+    wq[p * A.REFIT_QUEUE_BYTES:(p + 1) * A.REFIT_QUEUE_BYTES] = mq
+    gs = o.read(self.ships, self.nships * S.SHIP_REC)
+    ok = gq == bytes(wq) and gs == bytes(mships) and o.r32(C.RNG_STATE) == rg.state and o.read(self.player, C.SIZE) == bytes(w2.p)
+    self.note("cheat" if n == 0 else "cheat+", ok, (p, diff, cnt, hex(sd), g),
+              ([(hex(i), gs[i], mships[i]) for i in range(len(gs)) if gs[i] != mships[i]][:6],
+               [(hex(i), gq[i], wq[i]) for i in range(len(gq)) if gq[i] != wq[i]][:6], hex(o.r32(C.RNG_STATE))), hex(rg.state))
+
+
+AICheck.cheat_case = _cheat_case
 
 
 def main() -> int:
