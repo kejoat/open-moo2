@@ -546,8 +546,13 @@ their front unit class and the **lower** total takes the hit (both on a tie); a 
 (race and tech dependent); class strength adds armour, weapon and shield stats, race bytes, a difficulty term and
 leader bonuses. Boarding and raids build on it (commando and security leader bonuses, a ship special adds 20 for the
 defender; survivors become the target's marines). The spherical weapon's radius is half its effect picture width,
-so it comes from the player's graphics (static, *hypothesis*). Still open in #105: fighter launch and movement, more
-played battles.
+so it comes from the player's graphics (static, *hypothesis*). **Fighters and the whole strategic combat (#105,
+oracle-verified 2026-12-15, 10,000 cases per check, 0 mismatches, 29 mutations caught):** stack launch, flight,
+retarget, removal and formation points; the whole strategic combat routine with its rounds; the spherical weapon
+effect with a stand-in picture header. Corrections: the fighter shot counters per fighter kind are 1, 2, 1, 4 (not
+the decompiler's order); the spherical damage roll keeps a first roll of 1, otherwise a second roll replaces it. A
+second played battle matched the model on result, RNG state and every record byte. Open: how a colony enters a
+fight (editing its defence bytes was not enough), a few stand-in callees (net tests, relations, officers, messages).
 
 ## Random numbers
 
