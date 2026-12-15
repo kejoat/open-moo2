@@ -1,6 +1,7 @@
 // The AI colony planner (docs/re/ai-colonies.md, issue #140) against the models original/tools/ai_*.py: generated
 // cases per stage, each with a negative control (a changed rule value must make the cases fail).
 #include <catch2/catch_test_macros.hpp>
+#include <functional>
 
 #include "ai_support.hpp"
 
@@ -205,6 +206,98 @@ int run_needs_stage(const AiRules& rules, bool report) {
     return bad;
 }
 
+// The library sort with the five pop comparators on every colony's pops.
+int run_sort_stage(bool report, bool break_sort) {
+    const EconomyRules er = classic_economy_rules();
+    const AiRules rules = classic_ai_rules();
+    int bad = 0;
+    for (const auto& c : ai_cases::all()) {
+        const EconomyState start = make_ai_state(c);
+        const auto& list = c.sort.list;
+        for (std::size_t i = 0; i < list.size();) {
+            const int col = list[i];
+            const int which = list[i + 1];
+            const int first = list[i + 2];
+            const int poll = list[i + 3];
+            const int count = list[i + 4];
+            EconomyState s = start;
+            Ai ai(s, er, rules);
+            ai.economy().all_colony_calculations();
+            AiEntry e;
+            e.c = col;
+            e.poll = poll;
+            const std::function<int(std::uint32_t, std::uint32_t)> cmps[5] = {
+                [&](std::uint32_t a, std::uint32_t b) { return ai.cmp_fixed(a, b); },
+                [&](std::uint32_t a, std::uint32_t b) { return ai.cmp_fi(col, a, b); },
+                [&](std::uint32_t a, std::uint32_t b) { return ai.cmp_ri(col, a, b); },
+                [&](std::uint32_t a, std::uint32_t b) { return ai.cmp_fri(col, a, b); },
+                [&](std::uint32_t a, std::uint32_t b) { return ai.cmp_fir(e, a, b); }};
+            ai.sort_pops(col, first, count, cmps[which]);
+            for (int k = 0; k < count; ++k) {
+                auto got = static_cast<std::int64_t>(ai.economy().pop_word(col, first + k));
+                if (break_sort) {
+                    got ^= (k == count - 1) ? 1 : 0;  // a deliberately wrong result
+                }
+                const auto want =
+                    static_cast<std::int64_t>(static_cast<std::uint32_t>(list[i + 5 + static_cast<std::size_t>(k)]));
+                if (got != want) {
+                    ++bad;
+                    if (report) {
+                        FAIL_CHECK(c.name << " sort colony " << col << " comparator " << which << " item " << k);
+                    }
+                    break;
+                }
+            }
+            i += 5 + static_cast<std::size_t>(count);
+        }
+    }
+    return bad;
+}
+
+// before / jobs / plan: the planner of every AI empire, highest first.
+int run_planner_stage(int which, const AiRules& rules, bool report) {
+    const EconomyRules er = classic_economy_rules();
+    int bad = 0;
+    for (const auto& c : ai_cases::all()) {
+        const ai_cases::Stage& st = which == 0 ? c.before : (which == 1 ? c.jobs : c.plan);
+        const EconomyState start = make_ai_state(c);
+        EconomyState s = start;
+        Ai ai(s, er, rules);
+        ai.economy().all_colony_calculations();
+        for (int p = 0; p < c.players; ++p) {
+            ai.freighter_hint[static_cast<std::size_t>(p)] =
+                static_cast<std::int8_t>(st.list[static_cast<std::size_t>(p)]);
+        }
+        for (int col = 0; col < c.colonies; ++col) {
+            ai.priority[static_cast<std::size_t>(col)] =
+                static_cast<std::uint8_t>(st.list[static_cast<std::size_t>(c.players + col)]);
+        }
+        if (which == 2) {
+            ai.run_planners(c.stars, true);
+        } else {
+            for (int p = s.num_players - 1; p >= 0; --p) {
+                if (s.players.u8(p, 0x28) == 100) {
+                    continue;
+                }
+                ai.collect(p);
+                ai.before_jobs(p);
+                if (which == 1) {
+                    ai.jobs(p, false);
+                }
+            }
+        }
+        const std::string tag = std::string(c.name) + (which == 0 ? " before" : (which == 1 ? " jobs" : " plan"));
+        bad += count_table_mismatches(start, s, st, tag, report);
+        if (s.rng.seed() != st.rng) {
+            ++bad;
+            if (report) {
+                FAIL_CHECK(tag << ": generator state " << s.rng.seed() << " model " << st.rng);
+            }
+        }
+    }
+    return bad;
+}
+
 }  // namespace
 
 TEST_CASE("ai rules: the classic set loads and every table has its shape", "[ai]") {
@@ -250,4 +343,32 @@ TEST_CASE("ai: a changed fleet weight changes the needs (negative control)", "[a
     r.hull_weight[3] += 1;
     r.strength_bias[2] += 1;
     CHECK(run_needs_stage(r, false) > 0);
+}
+
+TEST_CASE("ai: the library sort with the pop comparators reproduces the model", "[ai]") {
+    CHECK(run_sort_stage(true, false) == 0);
+}
+
+TEST_CASE("ai: a wrong sort result is detected (negative control)", "[ai]") {
+    CHECK(run_sort_stage(false, true) > 0);
+}
+
+TEST_CASE("ai: new-tech queues, freighter top-up and buying reproduce the model", "[ai]") {
+    CHECK(run_planner_stage(0, classic_ai_rules(), true) == 0);
+}
+
+TEST_CASE("ai: the job steps reproduce the model", "[ai]") {
+    CHECK(run_planner_stage(1, classic_ai_rules(), true) == 0);
+}
+
+TEST_CASE("ai: the whole planner with the data pass and the building choice reproduces the model", "[ai]") {
+    CHECK(run_planner_stage(2, classic_ai_rules(), true) == 0);
+}
+
+TEST_CASE("ai: a changed buy rate or queue weight makes the planner stages fail (negative control)", "[ai]") {
+    AiRules r = classic_ai_rules();
+    r.buy_rate[0] += 1;
+    r.queue_nothing += 7;
+    r.queue_tech[0].weight += 3;
+    CHECK(run_planner_stage(0, r, false) > 0);
 }

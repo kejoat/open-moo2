@@ -77,6 +77,11 @@ def extend(case: EU.Case, rnd: random.Random) -> int:
             o = 0x326 + 0x63 * slot
             w(T_PLAYER, p, o + 0x10, 1, rnd.randint(0, 8))
             w(T_PLAYER, p, o + 0x11, 1, rnd.choice([0, 0, 1, 2, 3, 4]))
+    start0 = case.initial_game()
+    ai_players = [p for p in range(npl) if start0.players.u8(p, 0x28) != 100]
+    for c in range(ncol):                         # most colonies belong to an AI empire
+        if ai_players and rnd.random() < 0.7:
+            w(T_COL, c, 0, 1, rnd.choice(ai_players))
     # stars: coordinates, lanes, wormholes, masks
     coords = [(rnd.randint(0, 200), rnd.randint(0, 200)) for _ in range(NUM_STARS)]
     for s in range(NUM_STARS):
@@ -276,8 +281,22 @@ def run_stages(case: EU.Case, rnd: random.Random) -> dict:
                 ai.jobs(building_hooks=(lambda a: None, colony_step))
             else:
                 ai.jobs()
-        out[stage] = (changed(base, g, ("colonies", "players", "ships")), g.rng.state, hints + prio, "")
+        out[stage] = (changed(base, g), g.rng.state, hints + prio, "")
     return out
+
+
+_RECALLS = [0]
+_ORIG_RECALC = AC.Ai.recalc
+
+
+def _guarded_recalc(self, c: int) -> None:
+    _RECALLS[0] += 1
+    if _RECALLS[0] > 4000:
+        raise RuntimeError("the model's blockaded job loop does not end for these invented values")
+    _ORIG_RECALC(self, c)
+
+
+AC.Ai.recalc = _guarded_recalc
 
 
 def build_case(idx: int) -> tuple:
@@ -287,9 +306,10 @@ def build_case(idx: int) -> tuple:
         case = EU.build_random(seed)
         rnd = random.Random(8000 + seed)
         extend(case, rnd)
+        _RECALLS[0] = 0
         try:
             res = run_stages(case, rnd)
-        except (IndexError, ValueError, ZeroDivisionError, KeyError, OverflowError) as exc:
+        except (IndexError, ValueError, ZeroDivisionError, KeyError, OverflowError, RuntimeError) as exc:
             print(f"case {idx}: seed {seed} rejected ({type(exc).__name__}: {exc})", file=sys.stderr)
             continue
         return case, res, random.Random(9000 + seed)
@@ -309,20 +329,25 @@ def emit(cases: list, path: Path) -> None:
              "    std::uint32_t seed; std::vector<Write> writes;",
              "    Stage inject, strengths, " + ", ".join(STAGES) + ";", "};", "",
              "// Table ids: 0 colonies, 1 planets, 2 stars, 3 leaders, 4 players, 5 events, 6 ships.",
-             "inline const std::vector<Case>& all() {", "    static const std::vector<Case> cases = {"]
-    for case, res in cases:
+             "// One function per case: a single initializer for all of them would need more stack than a debug build has."]
+    for i, (case, res) in enumerate(cases):
         g = case.g
-        lines.append(f'        {{"{case.name}", {g.num_players}, {g.num_colonies}, {g.num_ships}, {g.num_stars}, '
+        lines.append(f"inline Case make_case{i}() {{")
+        lines.append(f'    return {{"{case.name}", {g.num_players}, {g.num_colonies}, {g.num_ships}, {g.num_stars}, '
                      f'{g.difficulty}, {case.seed}U,')
         lines.append("         {" + ", ".join(f"{{{t},{r},{o},{s},{v}U}}" for t, r, o, s, v in case.writes) + "},")
         names = ("inject", "strengths") + STAGES
-        for i, name in enumerate(names):
+        for k, name in enumerate(names):
             diffs, rng, lst, hx = res[name]
             lines.append("         {{" + ", ".join(f"{{{t},{r},{o},{v}}}" for t, r, o, v in diffs) + "}, "
                          f"{rng}U, {{" + ", ".join(map(str, lst)) + "}, \"" + hx + "\"}"
-                         + ("," if i + 1 < len(names) else ""))
-        lines.append("        },")
-    lines += ["    };", "    return cases;", "}", "", "}  // namespace openmoo2::sim::ai_cases", ""]
+                         + ("," if k + 1 < len(names) else ""))
+        lines.append("    };")
+        lines.append("}")
+    lines += ["inline const std::vector<Case>& all() {", "    static const std::vector<Case> cases = [] {",
+              "        std::vector<Case> v;"]
+    lines += [f"        v.push_back(make_case{i}());" for i in range(len(cases))]
+    lines += ["        return v;", "    }();", "    return cases;", "}", "", "}  // namespace openmoo2::sim::ai_cases", ""]
     path.write_text("\n".join(lines), encoding="utf-8", newline="\n")
 
 

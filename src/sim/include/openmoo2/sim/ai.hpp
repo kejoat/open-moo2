@@ -7,7 +7,6 @@
 #include <array>
 #include <cstdint>
 #include <functional>
-#include <optional>
 #include <vector>
 
 #include "openmoo2/sim/ai_rules.hpp"
@@ -88,8 +87,8 @@ public:
     // ---- the per-empire planner (docs/re/ai-colonies.md 1..5)
     // Colonies the data pass marks to buy first (by colony slot); `freighter_hint` forces the top-up draw.
     std::array<std::uint8_t, kColonySlotCount> priority{};
-    std::optional<bool> freighter_hint{};
-    std::vector<AiEntry> entries{};  // blockaded colonies first
+    std::array<std::int8_t, 8> freighter_hint{};  // by empire: 0 draw, 1 forced yes, 2 forced no (turn pairs, tests)
+    std::vector<AiEntry> entries{};               // blockaded colonies first
     int n_block = 0;
 
     void collect(int p);
@@ -104,8 +103,9 @@ public:
     // All job steps of one empire; `buildings` runs the colony building choice for colonies whose queue head is
     // "nothing yet", housing, trade goods or empty.
     void jobs(int p, bool buildings);
-    // collect + before_jobs + jobs of every AI empire, highest index first (docs/re/ai-colonies.md 1).
-    void run_planners(bool buildings);
+    // The data pass, then collect + before_jobs + jobs of every AI empire, highest index first (docs/re/ai-colonies.md
+    // 1); the priority flags of the buying step come from the data pass.
+    void run_planners(int num_stars, bool buildings);
 
     // ---- parts of the planner, public for tests
     // The library sort of the original's runtime (unstable: the order of equal items depends on the array's
@@ -139,7 +139,6 @@ private:
     bool farmers(int p);
     void sanity(int p);
     [[nodiscard]] int weighted_choice(const std::vector<int>& weights);
-    [[nodiscard]] AiEntry* blockaded_begin();
 
     EconomyState& s_;
     Economy econ_;
