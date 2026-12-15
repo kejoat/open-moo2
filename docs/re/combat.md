@@ -41,6 +41,10 @@ a played battle) or **static** (read from the code only, hypothesis).
 | `fighters` (#89) | 0x3ac20 (fighter bombs), 0x3ad57 (fighter beams at a ship or a stack) with 0x3df8d, 0x3dfe0, 0x39985, 0x3a0b9 | 10,000 | 0 |
 | `troops`, `setup`, `round`, `board` (#105) | 0xec15c (with 0xdc323, 0xdc416, 0xdc449), 0xec3ce, 0xec4fe, 0xec767: the ground fight (section 7c) | 10,000 each | 0 |
 | `capture`, `raid` (#105) | 0x37da8 (boarding by a capture stack), 0x37308 (a raid) with the fleet leader bonuses 0x35fda / 0x360aa (0x36036, 0x36106), 0x35cad, 0x384a8, 0x35251, 0x3897a, 0xfe92d and the ground routines; texts, sounds, the hand-over 0x38312 and the destruction 0x39e15 are stand-ins | 10,000 each | 0 |
+| `launch`, `move` (#105 part 4b) | 0x3c892 (launch a stack, with 0x3d21d, 0x3cc9c, 0x3cd21), 0x3ceb7 (stack flight, with 0x3bbf6, 0x3bccd, 0x3bb3d): section 7e | 10,000 each | 0 |
+| `retarget`, `kill`, `coords` (#105 part 4b) | 0x3ddd8 (new target of a stack, with 0x3a142), 0x3bc80 (stack removal, with the real retarget), 0x3bf72 (formation points) | 10,000 each | 0 |
+| `strategic` (#105 part 4b) | the whole 0x40148 including the round loop with its real volley routines (section 7f, `check_strategic.py`) | 10,000 | 0 |
+| `sphere` (#105 part 4b) | the spherical weapon effect 0xade18 with effects off, picture header a stand-in (section 7d, `check_sphere.py`) | 10,000 | 0 |
 
 The rows of #82 were run 2026-12-15 (`-n 10000`, one seed). Every check also ran with deliberate mistakes in the model
 (constants shifted by one, a branch swapped, a quirk removed): each was caught, so a zero is not an empty comparison.
@@ -385,7 +389,7 @@ this section.
 - Quirks worth keeping in Classic: the raid divides by the internal space and faults when it is 0 while a part has points
   (unreachable: the points are part of the space); a crew level above 4 would read past the crew table.
 
-## 7d. Spherical weapon effect 0xade18 (read from the code, hypothesis; not ported, #105)
+## 7d. Spherical weapon effect 0xade18 (oracle-verified 2026-12-15 with effects off, #105 part 4b)
 
 The special weapon routine (section 7b) only starts this effect when the draw-effects global 0x1918f6 is 1 (that is why the oracle
 checks of 7b, which run with it 0, do not touch it). Arguments: firing ship, screen position x and y, kind (weapon 0x2c = kind 0,
@@ -402,15 +406,111 @@ damage parts run either way.
 - **Damage roll:** kind 0 and 1 and 2 roll `shots` times in the weapon's own damage range (weapon 0x2c, 0x24, 0xd) and sum
   (one random number each, minimum + roll - 1), then x the firing player's ordnance percent / 100; kinds 3 and 4 use the given damage.
   The loss with distance applies to kinds 3 and 4 only: damage x (100 - distance squared x 100 / radius squared) / 100; at least 1.
-- **Ships:** `hull class + 1` extra rolls: roll 1..damage; a 1 is replaced by a second roll 1..damage; the rolls are summed. Kind 2 (weapon
+- **Ships:** `hull class + 1` extra rolls: roll 1..damage; **a first roll of 1 counts 1, any other first roll is thrown away for a
+  second roll 1..damage** (both draws are made, as the oracle shows); the rolls are summed. Kind 2 (weapon
   0xd) adds the unrolled damage straight to the target's structure damage (+0xc0) and takes no armour or shield. The other kinds apply the
   summed damage as a normal ship damage (0x39985) from the facing of the bearing to the firing ship. Every hit ship that is then dead
   (0x3897a) is destroyed (0x39e15).
 - **Missile and fighter stacks inside the radius:** stacks of weapon kind 2 (torpedoes) are immune; fighters (kind 4) are skipped on a
   50 % roll; otherwise the damage becomes damage x (100 - distance fall-off) / 100 x 25 / (hit points of one unit) as a percent chance
   per unit: each unit rolls 1..100 and dies when the roll is at most this chance; a stack that has lost all its units is killed.
-- Not checked against the original: the drawing helpers need the screen, and the hit radius needs the player's picture sizes (a stand-in
-  returning a synthetic picture header would make an oracle check possible: a sized follow-up).
+- **Oracle check** (`oracle/check_sphere.py`, `Battle.sphere_effect`, 10,000 random states, 0 mismatches, 8 model mutations caught,
+  negative control fails): the routine runs with the draw-effects global 0, so the animation loop is skipped and only the rules
+  part runs; the picture loader (0x127c27) is a stand-in that returns a header whose width word is chosen per case and that
+  logs the archive and entry asked for (kinds 0 and 1: effect archive A entry 0x34, kind 2: A entry 6, kind 3: archive B entry 0, kind 4:
+  B entry 1), the ship centre offsets, draw positions (0x34543), bearing, stack removal and ship destruction are stand-ins. Kind 3 draws
+  `rnd(10)` before the picture is asked for (the sound variant roll), also with effects off. The order inside the routine: stacks first (one
+  pass over all 300 records), then the damage to the hit ships, then the dead ships are destroyed. Quirks: a stack with 0 hit points per unit
+  faults (division); kinds above 4 use an unset picture pointer. With effects on, the loop in front also redraws; the damage parts are the same.
+
+## 7e. Stacks of missiles, torpedoes and fighters: launch, flight, retarget, removal (oracle-verified 2026-12-15, #105 part 4b)
+
+Code: `Battle.launch_missile`, `step_toward`, `missile_reached`, `move_missile`, `kill_missile_real`, `retarget_real`,
+`formation_points` in `combat.py`; checks `launch`, `move`, `retarget`, `kill`, `coords` (`oracle/check_stacks.py`, the
+whole 300-record stack table of the original is mapped). The target resolver 0x3d2df (section 7 / 7b) is a stand-in
+here whose arguments are compared; the facing helper (an integer arctangent, see below), the ship centre offsets 0x49ed1,
+the launch animation 0xaf37e and, in `launch` and `move`, the removal routine are stand-ins too.
+
+- **Launch** (0x3c892; ship, target, weapon slot, flag = target is a stack): the first stack record with weapon 0 is used
+  (none left: nothing happens). The record is cleared, then: launcher, owner (the ship's owner), weapon id / count /
+  modifier word from the slot, target and target kind. Position = the launcher's centre offset + grid x 20 (16 bit). Facing
+  = the 16-way facing from the stack to the target's centre (or to the target stack). Shot counter byte (+0x17) = 0xff
+  while the global that is set during the combat set-up is non-zero, else 0. Flight points = speed (0x3cd21, one byte) x
+  20, speed byte, state 1. A **fighter stack** (weapon kind 4) has **four times the slot's count** and a shot counter by
+  weapon: 28 -> 1, 29 -> 2, 30 -> 1, 31 -> 4 (the oracle decided; the decompiler showed another order). Then the stack
+  resolves at the target's position: with the draw-effects global 1 (and, with the super-fast flag set, not for weapons
+  0x13 and 0x28) the launch animation routine is called instead (it resolves later); otherwise 0x3d2df runs at once.
+  A stack that survives and equals an older record (weapon, modifier word, target, position and target kind; not
+  itself) is **merged**: the older count grows by the new count and the new record is removed.
+- **Facing** (0x3f5f1): the arctangent helper (0x1384b9, integer degrees 0..359 of the vector from the first to the second
+  point; its rounding is not a plain floor or round, so it stays a stand-in) is negated into 0..359, times 4, plus 45,
+  divided by 90, modulo 16 (16 facings of 22.5 degrees). `Battle.facing16` is a hook.
+- **Step** (0x3bbf6): along the axis with the larger absolute difference (ties: the x axis) the step is `step` (a byte) with
+  the sign of the difference; the other axis gets `step x other / difference` (truncated toward zero), all 16 bit.
+- **Hit test** (0x3bccd): the squared distance from the stack to the point is below the squared hit radius of the target's
+  hull class (a table of nine words, the player's graphics-independent rule value), or below 64 when the target is a stack.
+- **Move** (0x3ceb7; stack, point, step): a fighter stack aimed at a ship first moves its aim point on the x axis by
+  half the target hull's hit radius (truncated). Already at the point: return 1, nothing else. Otherwise (weapon above 0):
+  step = the smaller of the step and the remaining flight points; the stack moves by the step vector; every stack aimed at
+  this stack (target kind 1, weapon above 0) moves after it with the same step and resolves (0x3d2df) when its move returns
+  non-zero; then the position is clamped so that it never lies more than 3 beyond the point on an axis it moved along;
+  hit = the hit test; flight points fall by the step; facing = the 16-way facing to the point. Finally a **seeker stack**
+  (weapons 0x14 and 0x28) that has not hit and whose modifier word lacks bit 5 is removed when `damage - fuel <= 0` (16
+  bit), where damage = the weapon's maximum x (the owner's ordnance percent, +50 with modifier bit 14) / 100 and fuel =
+  (remaining distance / 20) x 5 (weapon 0x14) or x 15, the remaining distance being (shot counter + 1) x speed x 20 minus the
+  flight points left.
+- **Removal** (0x3bc80): the record is cleared, then every stack aimed at it (target kind 1) runs the retarget routine.
+- **Retarget** (0x3ddd8): applies to fighter stacks and to stacks of a player whose byte +0x145 is 3 (a computer-controlled side). It picks,
+  among the ships of the **other** side (the opponent of the launcher's owner), the one with the smallest range band
+  (0x28836, the first of equal bands wins) that is a legal target for the weapon (0x389e8 with modifier 0), not the
+  old target, not departed, with cloak byte not 4, not in stasis, not removed; the planet slot only when the colony still
+  has a defence mask. Without a ship a fighter stack flies back to its launcher when that is not removed; everything
+  else is removed (0x3bc80). A new target resets the target kind to ship.
+- **Formation points** (0x3bf72): for the stack's facing there is a table row of eight (x, y) offset pairs (inside the code
+  object); for n = 2..9 stacks drawn the routine copies pairs into two zeroed arrays of nine words: n = 2 half of points 1 and 5; n = 3 points 1
+  and 5 (even stardate) or 3 and 7 (odd) at array places 1 and 2; n = 4: points 1, 3, 5, 7 at places 0..3; n = 5: the
+  same at places 1..4; n = 6: points 1, 2, 3, 5, 6, 7 at places 0..5; n = 7: the same at 1..6; n = 8: points 0..7;
+  n = 9: points 0..7 at places 1..8; other counts leave the arrays zero. Only drawing positions; the stardate is the dword at 0x18afd8.
+- Quirks: a stack that follows itself (target kind 1 and its own number) never returns from the move routine; the original
+  loops record by record through all 300 records on every launch, removal and move (a stack table of 300 records).
+
+## 7f. The strategic combat routine as a whole, 0x40148 (oracle-verified 2026-12-15, #105 part 4b)
+
+Code: `Battle.strategic_combat` (the round loop is `q_rounds`, section 9); check `strategic` (`oracle/check_strategic.py`).
+Arguments: attacker fleet (list of campaign ship numbers, count), defender fleet (list, count; 0 = the colony in
+the given slot defends), star number (the star count itself = the Antaran home), colony slot, two words passed on to the
+end-of-combat message. Result: the 16-bit attacker count minus defender count.
+- **Set-up:** the round counter is cleared and the 0x4095-byte record block is cleared (the original's table of 500 records). The
+  attacker side = the owner (signed byte +0x63) of the first attacker ship; the defender side = 8 at the Antaran home, the colony's owner byte
+  when no defender ship is given, else the owner of the first defender ship.
+  **Shortcuts:** attacker 9 (monsters) against a defender side of 8 or above: every defender ship is removed (0xa163a) and the result is 1;
+  defender 9 against an attacker side of 8 or above: every attacker ship removed, result -1.
+- **Loading:** record count 1 (the slot 0 record is the planet slot), colony defence flags 0; the attacker fleet's leader
+  bonuses (0x40034, four values and a per-side counter) and the record loader 0x416cf (arguments: fleet, count, the four
+  bonuses); attacker count = records - 1. A defender side below 8 at a star below the star count whose owner passes
+  the first net test (0x79cf9) and then the second (0x3868f, flag 1) loses the net: result -1 and **no battle**. Otherwise the
+  defender is loaded the same way (the Antaran home uses 0x3fef2 instead); defender count = records - attacker count, minus 1
+  when the colony flags are 0; the flags are saved for the message. The round loop (section 9) gives the result.
+- **Afterwards, per record:** a record with state above 0 and hull class above 4 at a star other than the Antaran home
+  removes a colony building of the colony slot: hull class 6 -> kind 0x28, 7 -> 8, 8 -> 0x29 (0x145ea). A record with a campaign ship: if the
+  side's counter (set by the bonus routine) is above 0, or the owner is below 8 with byte +0x11b = 3 or +0x8b0 non-zero, the
+  record's damage and the ship's damage word (+0x7d) become 0; otherwise the ship's damage word is the record's damage
+  (when the byte 0x191cb4 is 1) or the ship helper's structure (0x58387) x (damage x 100 / hit points, truncated) / 100. A living record
+  of a side other than the attacker's adds hull class + 1 to the loss sum. A record with a leader: leader byte +0x37 above 0 (signed): the leader goes back
+  to the pool (0x944a3) and the ship's leader word is cleared; else a leader of a player with byte +0x1ca = 3 waits in a list (the original's list has no bound), any
+  other is removed (0x941c6).
+- Both sides players (below 8): a colony in the slot costs the relations of the two (-10000, kind 10, flag 1), and the loss sum x -15 (kind 11, flag 0) (0xf975c).
+- **Waiting leaders:** each looks through records 1.. for a living record (state 0) with a ship whose owner equals the leader's owner byte (+0x3a): if that record has no leader the
+  leader takes it over (ship words updated); no match: the leader goes back to the pool when a record of its owner was seen at all, else it is removed.
+- **Removal of the dead:** per record: at the Antaran home a dead record of side 8 and hull class below 6 calls 0x646f9; otherwise a dead record with a ship: side 8 calls 0x6474b, a
+  leader still on the ship goes to the pool, the ship is removed (0xa163a).
+- **Monsters:** result at least 1, attacker below 8, defender side 10 or above and the first defender ship's byte +0x13 non-zero: result 1 and the monster state update (0xf9711);
+  mirrored for result at most -1.
+- **Message and colony:** the end-of-combat message is built (0x40d40: the two words, the star, the saved colony flags, the result); a colony slot whose population byte is 0
+  and whose 49-entry building queue is empty is destroyed (0xdcdac, flag 1).
+
+Not part of the check (stand-ins, arguments compared): everything in the list above that is called outside the round loop
+(0x40034 / 0x416cf / 0x3fef2 are checked separately in `leaders` and `load_side`).
 
 ## 8. Retreat (oracle-verified unless marked)
 
@@ -565,9 +665,12 @@ Done in #89 part 3b (2026-12-15): the fighter and reload branches of the stack r
 
 Done in #105 part 4 (2026-12-15): the ground fight 0xec15c / 0xec3ce / 0xec4fe / 0xec767, the boarding 0x37da8 and the raid 0x37308 with their bonus routines (section 7c).
 
-Still open (stays in #105): fighter launch and
-movement (0x3bf72, 0x3c892, 0x3ceb7, 0x3ddd8), the rest of 0x40148 (side set-up, the shortcut, leaders after the battle,
-officer handling, the end-of-combat message), the static callees of the checks (tech lookups 0x56b26..0x5eb39, 0x56d3a; colony
-defence buildings 0x145ea, 0x3a19e, 0xdd2f2; boarding 0x388ce, 0x388e7; pre-fire specials 0x3b332; the beam routine's
-reflection part; the engine-explosion variants and an oracle check of 0xade18 (section 7d), H26) and more played battles (a colony with defences, bombs, unequal
-fleets, tactical combat).
+Done in #105 part 4b (2026-12-15): the stack routines launch 0x3c892, flight 0x3ceb7, retarget 0x3ddd8, removal 0x3bc80, formation points
+0x3bf72 (section 7e), the whole strategic routine 0x40148 (section 7f) and the spherical weapon effect 0xade18 (section 7d, picture
+header as a stand-in). **Corrections:** the effect's roll rule (a first roll of 1 counts 1, otherwise a second roll replaces it) and the
+fighter shot counters (28: 1, 29: 2, 30: 1, 31: 4).
+
+Still open (stays in #105): the static callees of the checks that are stand-ins (tech lookups 0x56b26..0x5eb39, 0x56d3a; colony defence buildings
+0xdd2f2; boarding 0x388ce, 0x388e7; pre-fire specials 0x3b332; the beam routine's reflection part; the callers that use the effect kinds 3 and 4 (engine explosions; the kinds themselves are checked); the animation of the effect and the launch animation 0xaf37e (they only draw); the facing arctangent 0x1384b9; the strategic
+callees 0x79cf9 / 0x3868f (net tests), 0xf975c, 0xf9711, 0x40d40, 0x944a3, 0x941c6, 0x58387's other branches, 0xa163a, 0x646f9, 0x6474b) and
+more played battles (a colony with defences, bombs, unequal fleets, tactical combat).
