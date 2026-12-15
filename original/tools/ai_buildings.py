@@ -2,8 +2,9 @@ r"""Model of the classic AI's colony building choice (#127): the weight of every
 weighted draw that puts one of them (or housing / trade goods) at the head of the queue.
 
 Inputs that are not in a save: the AI data pass fills two tables each turn, `AiData.colony` (7 bytes per colony, byte 1
-= planet worth, 2 = flag, 3 and 4 = counts, 5 = priority) and `AiData.star_counts` (6 bytes per star and empire, the
-first four are used here). The data pass itself is not ported yet (docs/re/ai-colonies.md section 6).
+= population limit of the dominant race, 2 and 4 = flags, 5 = priority) and `AiData.star_counts` (6 bytes per star and empire, the
+first four are used here); `ai_data.compute` ports that pass. Also here: the can-build test (`can_build`), the conquered
+test and the queue deletion the draw uses.
 Checked against the routine oracle by `oracle/check_ai_buildings.py`.
 """
 from __future__ import annotations
@@ -293,12 +294,9 @@ def delete_prod_from_queue(g: "E.Game", c: int, item: int) -> None:
                 break
 
 
-def choose_colony_building(g: "E.Game", ai: AiData, c: int, can_build, delete_prod=None, can_conquered=None,
-                           score=None) -> None:
-    """The weights of every buildable building (ids 1..48 with `can_build(c, id)`), scaled by difficulty, plus the
-    housing (index 49) and trade goods (index 50) options, one weighted draw; the choice goes to the queue head."""
+def choice_weights(g: "E.Game", ai: AiData, c: int, can_build, can_conquered=None, score=None) -> list[int]:
+    """The 51 weights of the colony's draw (index = building id 1..48, 49 housing, 50 trade goods), difficulty scaled."""
     can_conquered = can_conquered or (lambda cc: colony_is_conquered(g, cc))
-    delete_prod = delete_prod or (lambda cc, b: delete_prod_from_queue(g, cc, b))
     score = score or (lambda cc, b: building_score(g, ai, cc, b, can_conquered))
     w = [0] * 51
     for b in range(1, 49):
@@ -319,6 +317,15 @@ def choose_colony_building(g: "E.Game", ai: AiData, c: int, can_build, delete_pr
     pop, info1 = g.colonies.u8(c, 0x0A), ai.rec(c)[1]
     if pop * 3 <= info1:
         w[49] = isqrt((info1 - pop) * 3)
+    return w
+
+
+def choose_colony_building(g: "E.Game", ai: AiData, c: int, can_build, delete_prod=None, can_conquered=None,
+                           score=None) -> None:
+    """The weights of every buildable building (ids 1..48 with `can_build(c, id)`), scaled by difficulty, plus the
+    housing (index 49) and trade goods (index 50) options, one weighted draw; the choice goes to the queue head."""
+    delete_prod = delete_prod or (lambda cc, b: delete_prod_from_queue(g, cc, b))
+    w = choice_weights(g, ai, c, can_build, can_conquered, score)
     pick = E.weighted_choice(g, w)
     if 0 <= pick < 0x31:
         delete_prod(c, pick)

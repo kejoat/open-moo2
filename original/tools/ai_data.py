@@ -127,9 +127,10 @@ def find_players_in_range(g: "E.Game", star: int) -> tuple[list[int], list[int]]
     return near, ext
 
 
-def compute(g: "E.Game", num_stars: int,
+def compute(g: "E.Game", num_stars: int | None = None,
             may_surrender: Callable[[int, int, int], bool] | None = None) -> AiDataTables:
     """Run the data pass on the model's tables (clears the star arrival masks and the surrender marks)."""
+    num_stars = g.num_stars if num_stars is None else num_stars
     a = AiDataTables()
     pl, col, st, sh = g.players, g.colonies, g.stars, g.ships
     npl = g.num_players

@@ -20,6 +20,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import ai_colonies as AC  # noqa: E402
+import ai_data as AD  # noqa: E402
 import economy as E  # noqa: E402
 from moo2rng import Moo2Rng  # noqa: E402
 
@@ -36,6 +37,7 @@ def apply_all(g: "E.Game", spy_added: bool = False) -> None:
 QUEUE_FIELDS = (0x115, 0x123, 0x125)     # compared only when nothing but the turn changed the queue
 
 
+DATA_PASS = True      # run the AI data pass first (priority flags of the buying step, #127)
 PLANNER = True       # run the AI planner model (jobs of the AI colonies) before the colony step (#122)
 
 
@@ -45,10 +47,13 @@ def run_planner(g: "E.Game", freighters: "dict[int, bool] | None" = None) -> Non
     the food shipping, is forced from `freighters` (empire -> happened) when given."""
     keep = g.rng.state
     g.rng.state = 0x12345
+    data = AD.compute(g) if DATA_PASS else None
     for p in range(g.num_players - 1, -1, -1):
         if g.is_ai(p):
             ai = AC.Ai(g, p)
             ai.freighter_hint = (freighters or {}).get(p, False)
+            if data is not None:         # colonies an enemy ship is about to reach are bought first
+                ai.priority = {c: data.colony_info[c * 7 + 5] for c in range(g.num_colonies)}
             ai.collect()
             ai.before_jobs()
             ai.jobs()

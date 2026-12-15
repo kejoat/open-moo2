@@ -144,6 +144,7 @@ class Game:
     rng: Moo2Rng = field(default_factory=Moo2Rng)       # the game's random generator (turn application, section 4)
     effects: list = field(default_factory=list)         # side effects of the turn step outside the tables (messages,
                                                         # buildings added or removed, ships, destroyed colonies)
+    num_stars: int = 0                                  # star count of the save (AI data pass)
 
     @classmethod
     def from_save(cls, data: bytes) -> "Game":
@@ -161,6 +162,7 @@ class Game:
                 tab(PLAYER_OFF, PLAYER_SIZE, PLAYER_SLOTS), tab(EVENT_OFF, EVENT_SIZE, EVENT_SLOTS),
                 tab(SHIP_OFF, SHIP_SIZE, SHIP_SLOTS), u16(COUNT_COLONIES), u16(COUNT_PLAYERS), u16(COUNT_SHIPS),
                 data[DIFFICULTY_OFF])
+        g.num_stars = u16(COUNT_STARS)
         g.apply_load_fixups()
         return g
 
