@@ -48,7 +48,7 @@ The EXE defaults to `original/install/1.31-en/ORION2.EXE` of this checkout or a 
   compares every byte of the colony and player tables (and the generator state); `--control` changes model constants to
   prove the check can fail. Example:
       local\tools\oracle-venv\Scripts\python.exe -I original\tools\oracle\check_economy.py SAVE.GAM --cases 2000 --stage all
-- `check_combat.py` (#71, #82): 24 checks of the combat model `original/tools/combat.py` against about 60 combat
+- `check_combat.py` (#71, #82): 27 checks of the combat model `original/tools/combat.py` against about 60 combat
   routines (`--only NAME[,NAME]`, `-n COUNT`); results in `docs/re/combat.md`. `Oracle.run(start, until)` runs the middle
   of a routine on a fresh frame (used for the auto-resolve round loop), and `replace` stand-ins may return a dict of
   registers (`{"ecx": v}`) for callees that answer in more than EAX.

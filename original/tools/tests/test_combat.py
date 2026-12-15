@@ -236,6 +236,82 @@ class SpecialWeaponsFightersLeaders(unittest.TestCase):
         self.assertEqual(b.fighter_bomb(0, 3), (30, 0))
         self.assertEqual(calls[0], (2, (100 // 20 + 50) * 10 // 100 + 10, 3, 0, 0))     # 15
 
+    def _fighter_battle(self, weapon, shots):
+        b = battle(4)
+        b.rules.weapons[weapon] = C.Weapon(kind=4, flags=0, dmin=1, dmax=1)
+        b.fighter_beam_type[0] = 3
+        b.fighter_bomb_type[0] = 9
+        M = b.missiles[0]
+        M.weapon, M.owner, M.ship, M.target, M.target_is_missile = weapon, 0, 1, 2, 0
+        M.count, M.shots, M.state = 3, shots, 1
+        b.ships[2].shield_facing[0], b.ships[2].shield_facing[1] = 9, 4
+        b.ships[2].shield_facing[2], b.ships[2].shield_facing[3] = 4, 7
+        log = []
+        b.fighter_beam = lambda m, f, am: (log.append(("beam", f)), (0, 0))[1]
+        b.fighter_bomb = lambda m, f: (log.append(("bomb", f)), (0, 0))[1]
+        b.capture = lambda *a: log.append(("capture",) + a)
+        b.kill_missile = lambda m: log.append(("kill", m))
+        b.retarget_missile = lambda m: log.append(("retarget", m))
+        return b, log
+
+    def test_weakest_shield_is_first_lowest_below_200(self):
+        b, _ = self._fighter_battle(31, 2)
+        self.assertEqual(b.weakest_shield(2), 1)
+        for f in range(4):
+            b.ships[2].shield_facing[f] = 250
+        self.assertEqual(b.weakest_shield(2), 0)
+
+    def test_fighter_weapon_31_beam_uses_a_shot_and_no_bomb(self):
+        b, log = self._fighter_battle(31, 2)
+        b.resolve_missile(0, 5, 6)
+        self.assertEqual(log, [("beam", 1)])
+        self.assertEqual((b.missiles[0].shots, b.missiles[0].state), (1, 0))
+
+    def test_fighter_weapon_29_beam_free_then_bomb(self):
+        b, log = self._fighter_battle(29, 2)
+        b.resolve_missile(0, 5, 6)
+        self.assertEqual(log, [("beam", 1), ("bomb", 1)])
+        self.assertEqual(b.missiles[0].shots, 1)
+
+    def test_fighter_weapon_30_only_bombs_and_capture_28_boards(self):
+        b, log = self._fighter_battle(30, 1)
+        b.resolve_missile(0, 5, 6)
+        self.assertEqual(log[0], ("bomb", 1))
+        b, log = self._fighter_battle(28, 1)
+        b.resolve_missile(0, 5, 6)
+        self.assertEqual(log[0], ("capture", 1, 2, 3, 5, 6))
+
+    def test_fighters_without_shots_fly_home_unless_capture(self):
+        b, log = self._fighter_battle(31, 1)
+        b.ships[1].owner = 0
+        b.resolve_missile(0, 5, 6)
+        self.assertEqual((b.missiles[0].state, b.missiles[0].target), (1, 1))     # back to the launcher
+        b, log = self._fighter_battle(28, 1)
+        b.ships[1].owner = 0
+        b.resolve_missile(0, 5, 6)
+        self.assertEqual(log[-1], ("kill", 0))
+
+    def test_fighters_with_shots_left_retarget_at_an_undefended_planet(self):
+        b, log = self._fighter_battle(31, 3)
+        b.missiles[0].target = 0
+        b.resolve_missile(0, 5, 6)
+        self.assertIn(("retarget", 0), log)
+
+    def test_weapon_range_and_target_rules(self):
+        b = battle(4)
+        b.rules.weapons[4] = C.Weapon(kind=3)
+        b.rules.weapons[0x21] = C.Weapon(kind=5)
+        b.ships[1].weapon_id[0], b.ships[1].weapon_mods[0] = 3, 0
+        b.range_to_ship = lambda a, t: 8
+        self.assertEqual(b.weapon_in_range(0, 1, 2, 0), 1)
+        b.range_to_ship = lambda a, t: 9
+        self.assertEqual(b.weapon_in_range(0, 1, 2, 0), 0)
+        b.ships[1].weapon_mods[0] = 2                     # a long-range mount halves the band
+        self.assertEqual(b.weapon_in_range(0, 1, 2, 0), 1)
+        self.assertEqual(b.target_legal(4, 0, 2, 0), 0)    # a bomb only at the planet slot
+        self.assertEqual(b.target_legal(4, 0, 0, 0), 1)
+        self.assertEqual(b.target_legal(0x21, 0, 2, 0), 0)
+
 
 class OracleCheck(unittest.TestCase):
     def test_against_original(self):

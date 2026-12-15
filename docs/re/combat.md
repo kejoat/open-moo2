@@ -218,8 +218,7 @@ One call fires all shots of one weapon slot (`combat_beam_fire`):
   50) / 100; against a target with special 8 the hit does nothing with 69 % (rnd(100) > 30); halved on the planet
   slot. The hit is a normal ship damage with the **attacker's** specials 1 (armour bypass) and 32 passed on; a dead
   target is removed; E is cleared.
-- Static, not modelled: the fighter branch of the volley (beams and bombs of fighters, capture), the spherical and other
-  special weapons (0x3a82f), the fire routine's animation and effects.
+- Static, not modelled: the fire routine's animation and effects, fighter launch and movement (section 14).
 
 ## 7a. Damage to the planet slot (oracle-verified 2026-12-15)
 
@@ -275,9 +274,48 @@ All with the combat effects switched off (global 0x1918f6 = 0; the draw and soun
   routine (section 7), the removed units come off the target stack. Per-player weapon table at 0x191254. A dead target stack
   ends the loop; the fighter stack then retargets and the dead stack is removed. (A halving branch for modifier 4 in the code
   can never run: it tests a bit of a field that is 0 or 0x40.)
-- **Fighter stack branch of the volley routine** (0x3d2df, not ported): weapon 28 hands over to the capture routine
-  0x37da8, 29 fires the beam without using a shot (and bombs while shots are left), 30 only bombs, 31 beam and shot used, bombs are dropped when shots are left
-  (except for 31); the evasion used for fighters is 0 and the facing comes from a helper that picks the shield facing with the lowest value (static, 0x3db8f).
+- **Fighter stacks in the stack resolver** (0x3d2df, oracle-verified 2026-12-15, #89; check `fighter_volley`): the routine
+  that resolves a missile or fighter stack (state 1) also handles three more cases than section 7 lists.
+  1. **Reload:** a stack aimed at its own launcher (target = launcher, not at a stack) gives its units back: units = count / 4
+     (toward zero); for the launcher's weapon slots 0..7 in order, while units remain: a slot with the stack's weapon id and
+     ammunition field 0 gets ammunition 1 and shots 0, and its count becomes the units left when that is smaller than the slot's
+     count (units are then 0), else the units left drop by the slot's count. The stack is then removed.
+  2. **Fighter volley at a ship or at a stack** (weapon kind 4; the same field special 19, point defence and x 4 split as
+     for missiles first; no evasion roll): the facing is the **weakest shield facing** (static helper 0x3db8f: the first facing
+     with the lowest value below 200, 0 when none is below 200); at a stack the facing is 0. The stack state becomes 0 (it no
+     longer flies). Weapon 28 hands over to the capture routine 0x37da8 (ship, target, unit count, x, y) and uses one shot;
+     otherwise: unless the weapon is 30 the fighter beam routine fires (at a stack with the at-missile flag) and uses a
+     shot unless the weapon is 29; then, when shots are left and the weapon is not 31, the bomb routine drops (also with a
+     stack target, indexed as a ship) and uses a shot. The shot byte wraps at 0. A target ship that is now dead is destroyed.
+  3. **Afterwards:** shots left: a stack aimed at the planet slot (not a stack) retargets when the planet has no defences
+     (0x3a142 = 0), else it stays as is; no shots left: when the launching ship's owner equals the stack's owner, the launcher
+     is functional (0x42a27) and the weapon is not 28, the stack turns around (target = launcher, not at a stack, state 1: next
+     call reloads); otherwise the stack is removed. (Weapon 29 beams without using a shot, 30 only bombs, 31 beams with a shot and drops nothing.)
+- **Ship fire loop** (0x38b5e, oracle-verified 2026-12-15, #89; check `fire_ship`; modelled with effects switched off, where
+  every arc is allowed): ship, target (a ship, or with flag 1 a missile stack), the screen position and the flag. The pre-fire
+  specials routine (0x3b332: the energy store, a stand-in) runs first. The loop runs only when the target is not in stasis
+  (not tested for a stack) and is alive (stack: count above 0). For slots 0..7, while the firer lives and no end was
+  signalled: a slot with a weapon id, switched on (state byte = 1, 0x4584c), a set arc bit, ammunition (a torpedo, kind 2,
+  needs ammunition 0, every other kind more than 0), in range (0x39f1d) and a legal target (0x389e8) fires; an empty shot
+  counter with the fired byte 1 is reloaded from the slot's count (fired byte 0); a cloaked firer in state 1 becomes 2 and 4 becomes 6
+  before firing, 3 becomes 2 and 7 becomes 6 afterwards. Then, while shots are left and nothing ended: **beam** (kind 0): the
+  beam routine; a reflected part comes back as damage on the firer (facing from the bearing, weapon flags passed on), one
+  shot is used; **missile, torpedo, fighters** (kinds 1, 2, 4): launch routine 0x3c892, a torpedo's ammunition becomes the weapon's
+  reload value (record byte +13), others lose one; the shots are cleared; **bomb** (kind 3): the planet salvo 0x3a6ca, shots
+  cleared, one ammunition used; **special** (kind 5): the special weapon routine, the stasis weapon (0x20) ends the slot. After
+  every action: the fired byte 2 becomes 0; against a ship the end signal is the target's death state; against a stack it
+  is "count minus the beam total below 1, or an empty weapon id". Afterwards: a dead firer is destroyed (death state passed on);
+  a target that died (end signal) and is not yet removed is destroyed. The return value is 1 when the last slot with a weapon fired (an
+  unset local when no slot held a weapon).
+- **Small rules routines** (oracle-verified, check `fire_rules`): **slot on** 0x4584c: the slot state byte is 1. **Range**
+  0x39f1d: the range band (given, or from the ship / stack range routines), doubled by mount bit 4, halved by bit 2 (signed);
+  beams reach 8; missiles, torpedoes and fighters any range (weapon 19 up to 8, weapon 40 up to 5); bombs 1 (4 with special 35),
+  only at the planet slot; specials 0x27: 4, 0x20: 1, 0x21 / 0x22 / 0x23 / 0x25 / 0x2d: 5, 0x24, 0xd, 0x2c: 1, 0x26 any. **Legal
+  target** 0x389e8: at a stack the rules of 0x3a7aa (beams unless mount bit 2; of the fighters only 31; of the specials 0xd,
+  0x21, 0x24; never missiles or torpedoes), never weapon 33 at a fighter stack, never at a torpedo stack; at a ship: not in
+  stasis, no flag-8 weapon at an original owner above 9, a bomb only at the planet slot, never weapon 33; at the planet slot
+  not weapon 28 and not the specials 0xd, 0x20, 0x22..0x25, 0x27, 0x2c, 0x2d; weapon 28 only at an owner below 9; a ship in a
+  vortex is never a target of weapon 37.
 - **Leader bonuses** (0x40034): for the first n ships of a fleet list (indices into the campaign ship table, leader at +0x74): a leader
   that is set (not -1) and available (leader byte +0x37 = 0) offers five bonuses, level taken from the leader level routine (0..5): helm (bits
   +0x2a 0x40 plain, 0x80 improved), ordnance (+0x2b 0x04, 0x08), engineering (+0x2a 0x01 x 2, 0x02 x 3), weapons (+0x2b 0x40, 0x80) and
@@ -405,6 +443,8 @@ vortex victim down there). None of the oracle-checked routines changed. **Classi
 - The planet slot with defences standing takes the hit against the **barrier** into the structure total only; the shield
   is used only when the defences are gone (section 7a). The weapon routine for a slot at the planet adds the low 16 bits
   of the damage stored back (the upper half of the roll stays).
+- The ship fire loop returns an unset local variable when no weapon slot held a weapon (the value is whatever the stack
+  held); a fighter stack aimed at a ship index far outside the missile table is not reachable.
 - A defensive-fire chance divides by 9 - (range byte + 2) / 3, which is zero for range bytes 25..27 (a divide fault;
   unreachable, the range byte is at most 24).
 
@@ -430,10 +470,19 @@ colony-less side set-up only: the colony defences, bombs and the loader were not
 are still replaced in the model). Driver: `original/tools/oracle/combat_spot.py` (`compare` was run; `run` was
 assembled from the steps done by hand and is untested as one command).
 
-Still open (follow-up issue): the fighter branch of the volley routine 0x3d2df (glue between the verified fighter routines,
-see section 7b) and fighter launch and movement (0x3bf72, 0x3c892, 0x3ceb7, 0x3ddd8), raids and capture (0x37308, 0x37da8:
-boarding rounds use the ground combat routines and the text boxes), the rest of 0x40148 (side set-up, the shortcut,
-leaders after the battle, officer handling, the end-of-combat message), the static callees of the checks (tech lookups
-0x56b26..0x5eb39, 0x56d3a; colony defence buildings 0x145ea, 0x3a142, 0x3a19e, 0xdd2f2; boarding 0x388ce, 0x388e7;
-the position fire routine 0x38b5e with the spherical weapons' radius and damage, H26) and more played battles (with a
-colony that has defences, bombs, unequal fleets, tactical combat).
+Done in #89 part 3b (2026-12-15): the fighter and reload branches of the stack resolver 0x3d2df, the weakest-shield helper
+(0x3db8f), the ship fire loop 0x38b5e (effects off) and its rules routines 0x4584c, 0x39f1d, 0x389e8, 0x3a7aa (section 7b).
+
+**Capture 0x37da8 (read from the code, hypothesis; not ported):** the boarding of a stack of weapon 28: nothing happens when both ships have the same
+owner; otherwise the boarders (the target's marine byte +0xaf) and the stack's units fight rounds of **ground combat**
+(routines 0xec767 for the two sides' set-up and 0xec4fe for one round, the commando and security bonuses 0x35fda / 0x360aa,
+special 29 of the defender adds 20) until one side has no troops left; the survivors are written back to the target's marine
+byte, a won boarding calls the capture routine for the ship (0x388xx family) and shows text boxes. The ground combat routines
+(0xec...) are a separate area and the missing piece for porting this routine and the raids 0x37308; they are the next step.
+
+Still open (stays in #89): the ground combat routines and with them capture 0x37da8 and raids 0x37308, fighter launch and
+movement (0x3bf72, 0x3c892, 0x3ceb7, 0x3ddd8), the rest of 0x40148 (side set-up, the shortcut, leaders after the battle,
+officer handling, the end-of-combat message), the static callees of the checks (tech lookups 0x56b26..0x5eb39, 0x56d3a; colony
+defence buildings 0x145ea, 0x3a19e, 0xdd2f2; boarding 0x388ce, 0x388e7; pre-fire specials 0x3b332; the beam routine's
+reflection part; the spherical weapons' radius and damage, H26) and more played battles (a colony with defences, bombs, unequal
+fleets, tactical combat).

@@ -227,6 +227,7 @@ class Weapon:
     flags: int = 0       # +18 u16 combat flags (see combat.md)
     dmin: int = 0        # +20
     dmax: int = 0        # +22
+    reload: int = 0      # +13: shots a torpedo slot holds after firing (turns until it is ready)
 
 
 @dataclass
@@ -301,6 +302,12 @@ class Battle:
         self.retarget_missile = lambda m: None           # 0x3ddd8: a stack whose target is gone picks a new one
         self.fighter_bomb_type = [0] * 9                 # s16 per player (0x191242): the bomb weapon of its fighters
         self.fighter_beam_type = [0] * 9                 # s16 per player (0x191254): the beam weapon of its fighters
+        self.capture = lambda ship, target, boarders, x, y: None   # 0x37da8: boarding by a capture stack (weapon 28)
+        # ship fire loop (0x38b5e): the routines it calls
+        self.pre_weapon_specials = lambda i, t, flag: None            # 0x3b332
+        self.beam_weapon = lambda i, t, weapon, mods, flag: (0, 0, 0, 0)   # 0x394f7 family: (flags, hit total, total2, reflected)
+        self.fire_missile = lambda i, t, k, flag: None                # 0x3bf72
+        self.fire_bomb = self.planet_salvo_hook = lambda i, t, k: 0   # 0x3a6ca: a bomb run at the planet slot
         self.destroy_ship = lambda t, how: None          # 0x39e15: removal, explosion, retargeting
         self.retarget_missiles_at = lambda i: None       # 0x3891e: stacks aimed at a leaving ship pick new targets
         self.being_captured = lambda i: 0                # 0x388ce: ship is being boarded (count of boarders)
@@ -1125,23 +1132,50 @@ class Battle:
             dmg = tdiv(s16(dmg), 2)
         return s16(dmg)
 
+    def weakest_shield(self, t: int) -> int:
+        """0x3db8f: the shield facing with the lowest value below 200 (first one on a tie; 0 when none is below 200)."""
+        low, best = 200, 0
+        for f in range(4):
+            v = self.ships[t].shield_facing[f]
+            if not low <= v:
+                best, low = f, v
+        return best
+
     def resolve_missile(self, m: int, x: int, y: int) -> None:
-        """0x3d2df (missiles and torpedoes at a ship; the fighter branch and the reload branch of a stack aimed at
-        its own launcher are not modelled): the target's field special 19 removes each unit with 49 % (the stack
-        shrinks while it is counted, so fewer than half go), the target's point defence fires, a modifier
-        0x200 stack splits into 4 warheads each, then every warhead rolls 1..100: special 8 on the target turns
-        29 % into misses, a cloaked target (state 1) 49 %; a roll above the evasion hits with the full damage
-        (on all four facings with modifier 0x100; modifier 0x2000 sends it to the drive first)."""
+        """0x3d2df (missiles, torpedoes and fighters; a stack aimed at its own launcher reloads it): the target's
+        field special 19 removes each unit with 49 % (the stack shrinks while it is counted, so fewer than half go), the
+        target's point defence fires, a modifier 0x200 stack splits into 4 warheads each, then every warhead rolls
+        1..100: special 8 on the target turns 29 % into misses, a cloaked target (state 1) 49 %; a roll above the
+        evasion hits with the full damage (on all four facings with modifier 0x100; modifier 0x2000 sends it to the
+        drive first). A fighter stack (weapon kind 4) hits the weakest shield facing instead (section 7b): weapon 28
+        boards (capture routine), 29 and 31 fire the beam (31 uses a shot), 30 only bombs, and bombs fall while shots
+        are left (not for 31); afterwards the stack flies on, retargets at an undefended planet, returns to its
+        launcher when the shots are gone, or is removed."""
         M = self.missiles[m]
         if M.state != 1:
             return
         t = M.target
         if M.ship == t and M.target_is_missile == 0:
-            raise NotImplementedError("reload branch (stack aimed at its own launcher) is not modelled")
+            units = tdiv(M.count, 4)
+            k = 0
+            while units != 0 and k < 8:
+                sh = self.ships[M.ship]
+                if sh.weapon_id[k] == M.weapon and sh.weapon_ammo[k] == 0:
+                    sh.weapon_ammo[k] = 1
+                    sh.weapon_shots[k] = 0
+                    if units < sh.weapon_count[k]:
+                        sh.weapon_count[k] = units
+                        units = 0
+                    else:
+                        units = s16(units - sh.weapon_count[k])
+                k += 1
+            self.kill_missile(m)
+            return
         if not self.target_alive(m):
             return
         ev = 0
         facing = 0
+        fighter = self.rules.weapons[s16(M.weapon)].kind == 4
         if M.target_is_missile == 0:
             if self.has_special(t, SP_MISSILE_FIELD):
                 i = 0
@@ -1151,17 +1185,19 @@ class Battle:
                     i += 1
             self.final_fire(t, x, y, m)
             self.bearing_xy(t, M.x, M.y)
-            if self.rules.weapons[M.weapon].kind == 4:
-                raise NotImplementedError("fighter branch is not modelled")
-            facing = self.facing_shield(self.bearing_xy(t, M.x, M.y))
-            ev = self.missile_evasion(t, M.owner, M.mods, M.weapon)
+            if fighter:
+                facing = self.weakest_shield(t)
+            else:
+                facing = self.facing_shield(self.bearing_xy(t, M.x, M.y))
+                ev = self.missile_evasion(t, M.owner, M.mods, M.weapon)
         if M.count <= 0:
             self.kill_missile(m)
             return
         if M.mods & 0x200:
             M.count = M.count << 2
-        if self.rules.weapons[M.weapon].kind == 4:
-            raise NotImplementedError("fighter branch is not modelled")
+        if fighter:
+            self._fighter_attack(m, t, x, y, facing)
+            return
         dmg = self.missile_damage_per_hit(m)
         mods = s16(M.mods)
         drive_first = M.mods & 0x2000
@@ -1184,6 +1220,38 @@ class Battle:
             dead = self.is_dead(t)
             if dead:
                 self.destroy_ship(t, dead)
+
+    def _fighter_attack(self, m: int, t: int, x: int, y: int, facing: int) -> None:
+        """The fighter branch of 0x3d2df (see resolve_missile)."""
+        M = self.missiles[m]
+        at_missile = M.target_is_missile
+        w = s16(M.weapon)
+        M.state = 0
+        if w == 28:
+            self.capture(M.ship, t, s16(M.count), x, y)
+            M.shots = M.shots - 1
+        else:
+            if w != 30:
+                self.fighter_beam(m, facing, at_missile)
+                if w != 29:
+                    M.shots = M.shots - 1
+            if M.shots != 0 and w != 31:
+                self.fighter_bomb(m, facing)
+                M.shots = M.shots - 1
+        if at_missile == 0:
+            dead = self.is_dead(t)
+            if dead:
+                self.destroy_ship(t, dead)
+        if M.shots != 0:
+            if M.target == 0 and M.target_is_missile == 0 and s16(self.planet_defences()) == 0:
+                self.retarget_missile(m)
+            return
+        if self.ships[M.ship].owner == (M.owner & 0xFFFF) and self.functional(M.ship) and w != 28:
+            M.target_is_missile = 0
+            M.state = 1
+            M.target = M.ship
+            return
+        self.kill_missile(m)
 
     # --- turn effects and special weapons -----------------------------------------------------------------------
     def recharge_shields(self) -> None:
@@ -1855,6 +1923,180 @@ class Battle:
             self.retarget_missile(m)
             self.kill_missile(t)
         return tot1, tot2
+
+    def weapon_is_on(self, i: int, k: int) -> int:
+        """0x4584c: weapon slot `k` of ship `i` is switched on (its state byte is 1)."""
+        return 1 if self.ships[i].weapon_state[k] == 1 else 0
+
+    def can_fire_at_missiles(self, weapon: int, mods: int) -> int:
+        """0x3a7aa: a beam may fire at a missile stack unless its mount has modifier bit 2; no missiles or torpedoes;
+        of the fighter weapons only 31; of the special weapons only 0xd, 0x21 and 0x24."""
+        w = s16(weapon)
+        if w == 0:
+            return 0
+        kind = self.rules.weapons[w].kind
+        if kind == 0:
+            return 0 if mods & 2 else 1
+        if kind < 4 or kind > 5:
+            return 0
+        if kind == 4:
+            return 1 if w == 0x1F else 0
+        return 1 if w in (0x24, 0xD, 0x21) else 0
+
+    def weapon_in_range(self, k: int, i: int, t: int, flag: int, rng: int = 0) -> int:
+        """0x39f1d: slot `k` of ship `i` reaches the target: the range band (the given one, or from the range
+        routines) doubled by mount bit 4, halved by bit 2; beams reach 8; missiles, torpedoes and fighters any range
+        (weapon 19 up to 8, weapon 40 up to 5); bombs 1 (4 with special 35) and only the planet slot; special weapons
+        their own ranges (0x26 any)."""
+        sl = self.ships[i]
+        mods, w = sl.weapon_mods[k], s16(sl.weapon_id[k])
+        r = rng
+        if r == 0:
+            r = self.range_to_missile(i, t) if s16(flag) == 1 else self.range_to_ship(i, t)
+        if mods & 4:
+            r = r * 2
+        if mods & 2:
+            r = tdiv(s16(r), 2)
+        r = s16(r)
+        kind = self.rules.weapons[w].kind
+        if kind == 0:
+            return 0 if r > 8 else 1
+        if kind in (1, 2, 4):
+            if w == 0x13 and r > 8:
+                return 0
+            if w != 0x28:
+                return 1
+            return 0 if r > 5 else 1
+        if kind == 3:
+            ok = 0 if (r > 4 if self.has_special(i, 0x23) else r > 1) else 1
+            return 0 if s16(t) != 0 else ok
+        if kind == 5:
+            reach = {0x27: 4, 0x20: 1, 0x21: 5, 0x22: 5, 0x23: 5, 0x24: 1, 0x25: 5, 0xD: 1, 0x2C: 1, 0x2D: 5}
+            if w == 0x26:
+                return 1
+            return 1 if w in reach and r <= reach[w] else 0
+        return 0
+
+    def target_legal(self, weapon: int, mods: int, t: int, flag: int) -> int:
+        """0x3868f: may this weapon be fired at the target. At a missile stack: the beam / fighter / special rules
+        (can_fire_at_missiles), never weapon 33 at a fighter stack, never at a torpedo stack. At a ship: not one in
+        stasis, no flag-8 weapon at an owner above 9, a bomb only at the planet slot, never weapon 33; at the planet
+        slot not weapon 28 and not the specials 13, 32, 34..37, 39, 44, 45; weapon 28 only at an owner below 9; a
+        ship in a vortex (+0x136) is never a target of weapon 37."""
+        w = weapon & 0xFFFF
+        if s16(flag) == 1:
+            r = self.can_fire_at_missiles(w, mods)
+            mw = s16(self.missiles[t].weapon)
+            if self.rules.weapons[mw].kind == 4 and w == 0x21:
+                r = 0
+            if self.rules.weapons[mw].kind == 2:
+                return 0
+            return r
+        W = self.rules.weapons[s16(w)]
+        T = self.ships[t]
+        r = 1
+        if (self.in_stasis(t) or (W.flags & 8 and T.original_owner >= 8 and T.original_owner != 9) or
+                (W.kind == 3 and t != 0) or w == 0x21):
+            r = 0
+        elif t == 0:
+            if w == 0x1C:
+                r = 0
+            if W.kind == 5 and (w == 0xD or w == 0x20 or 0x22 <= w <= 0x25 or w == 0x27 or w in (0x2C, 0x2D)):
+                r = 0
+        elif w == 0x1C and T.owner >= 9:
+            r = 0
+        if T.vortex_turns != 0 and w == 0x25:
+            return 0
+        return r
+
+    def fire_ship(self, i: int, dx: int, dy: int, t: int, x: int, y: int, flag: int) -> int:
+        """0x38b5e (effects off: every arc is allowed): ship `i` fires every armed weapon slot at target `t` (a ship, or
+        with `flag` 1 a missile stack). Per slot 0..7 while the target lives: the slot must hold a weapon, be switched on,
+        have an arc, ammunition (a torpedo needs none), range and a legal target; an empty shot counter is reloaded from
+        the slot's count; a cloaked firer (1, 4) becomes 2 / 6 and an ending cloak (3, 7) too; then shots are fired
+        until the counter is empty (beams one per call and a reflected part hits the firer; missiles, torpedoes and
+        fighters launch and clear the counter; a bomb run clears it; a special weapon fires once, the stasis hold
+        stops the slot). Returns 1 when the last slot that held a weapon fired, else 0 (None when no slot held one)."""
+        s16_, I = s16, self.ships[i]
+        self.extra[0x1918F4] = (2, 0)
+        done = 0
+        acted = None            # the original returns an unset local when no slot holds a weapon
+        reflected = 0
+        self.pre_weapon_specials(i, t, flag)
+        ok = False
+        if flag == 1 or not self.in_stasis(t):
+            ok = (flag != 0 and s16(self.missiles[t].count) > 0) or (flag == 0 and self.is_dead(t) == 0)
+        if ok:
+            k = 0
+            while k < 8 and done == 0:
+                if self.is_dead(i) != 0:
+                    break
+                got1 = got2 = lost = 0
+                if I.weapon_id[k] != 0:
+                    wid = I.weapon_id[k]
+                    kind = self.rules.weapons[wid].kind
+                    acted = 0
+                    if (self.weapon_is_on(i, k) and I.weapon_arc[k] & 0xF and
+                            ((kind != 2 and I.weapon_ammo[k] != 0) or (kind == 2 and I.weapon_ammo[k] == 0)) and
+                            self.weapon_in_range(k, i, t, flag) and self.target_legal(wid, I.weapon_mods[k], t, flag)):
+                        if I.weapon_shots[k] == 0 and I.weapon_fired[k] == 1:
+                            I.weapon_fired[k] = 0
+                            I.weapon_shots[k] = I.weapon_count[k]
+                        if I.cloak_state == 1:
+                            I.cloak_state = 2
+                        elif I.cloak_state == 4:
+                            I.cloak_state = 6
+                        more = 1
+                        while done == 0 and I.weapon_shots[k] != 0 and more == 1:
+                            if self.is_dead(i) != 0:
+                                break
+                            if kind == 0:
+                                fl, hit_total, o2, reflected = self.beam_weapon(i, t, wid, I.weapon_mods[k], flag)
+                                if s16(reflected) > 0:
+                                    fac = self.facing_shield(self.bearing(t, i))
+                                    res = self.ship_damage(i, reflected, fac, 0, self.rules.weapons[wid].flags, 0, 0, 0)
+                                    reflected = s16(res[1])
+                                    got1 = s16(got1 + reflected)
+                                    lost = s16(lost + res[2])
+                                got2 = s16(got2 + hit_total)
+                                I.weapon_shots[k] = I.weapon_shots[k] - 1
+                            elif kind in (1, 2, 4):
+                                self.fire_missile(i, t, k, flag)
+                                if kind == 2:
+                                    I.weapon_ammo[k] = self.rules.weapons[I.weapon_id[k]].reload
+                                else:
+                                    I.weapon_ammo[k] = I.weapon_ammo[k] - 1
+                                I.weapon_shots[k] = 0
+                            elif kind == 3:
+                                got2 = s16(self.fire_bomb(i, t, k))
+                                I.weapon_shots[k] = 0
+                                I.weapon_ammo[k] = I.weapon_ammo[k] - 1
+                            elif kind == 5:
+                                self.special_weapon(i, dx, dy, t, k, flag)
+                                if I.weapon_id[k] == 0x20:
+                                    more = 0
+                            acted = 1
+                            self.extra[0x19357C] = (1, 1)
+                            if I.weapon_fired[k] == 2:
+                                I.weapon_fired[k] = 0
+                            if flag == 0:
+                                done = self.is_dead(t) & 0xFF
+                            else:
+                                M = self.missiles[t]
+                                if s16(M.count - s16(got2)) < 1 or M.weapon == 0:
+                                    done = 1
+                        if I.cloak_state == 3:
+                            I.cloak_state = 2
+                        if I.cloak_state == 7:
+                            I.cloak_state = 6
+                k += 1
+        dead = self.is_dead(i)
+        if s16(dead) > 0:
+            self.destroy_ship(i, dead)
+        if done != 0 and flag == 0 and self.ships[t].removed == 0:
+            self.destroy_ship(t, done)
+        self.extra[0x1918F4] = (2, 0xFFFF)
+        return acted
 
     # --- start of a ship's turn -----------------------------------------------------------------------------------
     def turn_start(self, i: int) -> None:
