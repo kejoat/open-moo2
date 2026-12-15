@@ -470,6 +470,19 @@ through tables the original builds at start-up from the palette (ported: `render
 are such translucent pixels. The food and industry rows show the net value (a deficit and pollution have their own
 icons); the population row squeezes its icons into 190 pixels, the production rows into 167.
 
+## Planets list (#133, [`docs/re/planets-list.md`](../docs/re/planets-list.md))
+
+*Verified 2026-12-15* (1.31-en, headless; 15 captures equal the remake except the pointer): screen id 0x20, opened by
+the PLANETS button of the galaxy map. Listed: planets (not asteroids or gas giants) without the viewer's colony or
+outpost, at explored stars (or all with the omniscience flag), never at a black hole. Five restrictions, hotkeys 1-5:
+enemy at the star (colonies, or ships the viewer sees), gravity penalty, no food, poor minerals (class <= 1), out of
+extended range (3/2 of the empire's ship range; on at start). The list is rebuilt only when its count changes; the
+three sorts (climate, mineral value, max population) are descending with the C library's unstable qsort, so ties
+come out in the original's order only with that exact sort (`sim::watcom_qsort`). Hover on a row sets the scanned
+star (it stays); a map star is scanned only on a click. Hotkeys `-`/`+` scroll. Open: send-ships orders, travel-time
+line, ship markers, the box for a star without listed planets; clicks on the scroll arrows and map stars do not
+register in headless runs (implemented from the code only).
+
 ## Diplomacy (#90, [`docs/re/diplomacy.md`](../docs/re/diplomacy.md))
 
 *Verified 2026-12-15:* the record-level diplomacy routines are modelled in `tools/diplomacy.py` (relation events,
