@@ -101,16 +101,60 @@ pixels of the 347x273 box equal (the fleet icon strip of the bottom bar is ignor
 keeps the best, because the counter's value at the time of a capture is arbitrary (here 104: 24 of 40 frames for
 two planets, 26 of 39 for the third).
 
-Not examined / not reproduced: the planet **hover** state (red corner brackets around the planet, a darkened text
-box at the top left with name, size, population, richness and special lines; seen in a capture, drawn by the
-planet-info routine), the fleet icons in the bottom bar (and their texts), gate icons, the star special line, the
-monster variant, the CLOSE button's pressed state, the exact order of the 64-colour quantiser.
+Not reproduced: the fleet icons of the bottom bar and their hover texts, gate icons, the star special line, the monster
+variant, the special-building line of the hover box, the exact order of the 64-colour quantiser (see "Hover and details").
+
+## Hover and details (issue #104, 2026-12-15, headless DOSBox 0.83.1, English 1.31, sample save)
+
+*Verified* = pixel-equal with raw captures by the remake's data test (cases `hover=` / `only=`, three planets).
+
+- **Which planet is hovered:** each planet icon is a mouse field; the id of the field under the pointer (a global "scanned icon"
+  value) selects the planet; the popup draw routine then draws, after the markers, the brackets and the
+  info box of that planet (static; the draw order is verified), and the title last. Hit box of a field: only measured
+  with the pointer on the planet centre (the remake uses the planet sprite square, hypothesis).
+- **Brackets (verified):** `BUFFER0` 75 (35 x 35, picture values 78, 80, 81 only) with its top-left at
+  `(172 + dx - 17, 135 + dy - 17)` relative to the box (centred on the planet). The three values are recoloured: for a planet
+  without colony screen colours 11, 13, 14 (the grey ramp 6.. plus value - 73; verified twice for one planet, a second
+  planet showed every shade 2 lower: the ramp may pulse over time, hypothesis); for the colony of the empire with colour 0
+  colours 76, 77, 79 (verified). The recolour routine takes `ramp base + (value - 73)`, base from a table indexed by the
+  owner's colour for other empires (table read from memory: 0, 232, 83, 40, 15, 0, 131, 196; not matching colour 0's
+  observed colours, so the other colours are unverified; the remake uses the grey ramp for them).
+- **Info box (verified):** top-left at box + (15, 49); text at box + (19, 54), font 2, horizontal spacing 1, line pitch 13,
+  colour slot 1 = colour 67, slot 0 = colour 60. Width = widest line + 10, height = 12 + 13 x (lines - 1) + 7 (four lines 58,
+  five lines with the special-building line 76). Background: every pixel below the box is replaced by the colour nearest to
+  50 % of it (search 32..255, the same method as the planet shading). Frame, outer: top and right colour 66, bottom and left
+  colour 63; inner: left and bottom 64, top and right 65 (colour numbers of the 59..69 blue ramp).
+- **Lines** (the text routine measures first, then prints; strings are the player's own data, E = string archive of the
+  data's language, H = help-string archive, numbers only): (1) planet name = star name + roman rank among the system's
+  planets (orbit order, verified for ranks 1..3; hypothesis that capital planets differ), then for a colony
+  `" (" + owner's race name` and `")"` or H 353 for an outpost; (2) size and climate `"size, climate"` (E 683/480/371/360/323
+  for tiny..huge; E 539, 719..723 etc. for climates, see code); (3) no colony: H 354 `"%d max pop"` with the viewer's maximum
+  population; colony: H 385 `"%d / %d pop"` (colony byte +10, maximum); (4) richness E (684, 423, 685, 450, 686), preceded by the
+  gravity word (E 687..689) and a comma unless the gravity is normal; (5) planet special byte +0xF other than 0 and 11: E 697
+  + value; special buildings of the colony (building ids 41, 40, 8, 26, 27, 42, 47 in this order, one line each, +5 px gap before
+  the first) print the building's name; the source of those names was not found (not reproduced). Gas giants (H 351) and
+  asteroid fields (H 352) show one line only (static).
+- **Maximum population:** the original asks the planet-maximum routine for the viewer; the remake uses the base rule only
+  (`(climate percent x size base + 50) / 100`; verified 12 / 4 / 4 on three planets), trait and technology bonuses are missing.
+- **CLOSE button (verified):** the hover state does not change the picture (only the pointer differs). While the left button is
+  held the label turns orange and the face changes; `BUFFER0` 82 (67 x 23, 2 frames) matches 38 % of the pressed pixels at
+  box + (264, 236), so it is not the whole pressed state (not reproduced). Releasing outside the button keeps the box open.
+- **Fleet icon strip (static + one capture):** one icon per empire with a ship in the system, `BUFFER0` 273.. (hull pictures,
+  8 frames), first at box + (18, 241) for 17 x 14 (x = 18, y = (25 - height) / 2 + 236), step width + 3; the icon under the
+  pointer gets a darkened ship-data box like the planet box (not reproduced).
+- **Palette quantiser:** not examined (needs a capture of a system with five planet types).
 
 ## Interaction (static + observed)
 
-- A click on a planet icon of an own colony opens the colony screen; the CLOSE button (and Escape/right click, static)
-  closes the box. What a click on other planets does is not verified (static: only own colonised planets open the
-  screen, others select the planet).
+- A click on a planet icon of an own colony opens the colony screen; the CLOSE button and Escape close the box.
+  **The box is modal (verified, #117):** a click outside the box, Space and a right click inside do nothing. Clicks on
+  planets of other empires, outposts and uncolonised planets do nothing visible (static: the click handler only treats
+  planets whose colony is the viewer's).
+- **Stars under a fleet or monster icon (verified by the independent test, #117):** a click on a star whose icon covers the
+  star centre does not open the popup; the icon wins. The remake's galaxy map has `GalaxyMapScreen::set_icon_hit`; the map's
+  fleet icons (#108) must install their rectangles there.
+- **Language (#116):** the popup texts come from the string archives of the data's language (the E-string archive of that
+  language marks it: ESTRGERM, ESTRFREN, ESTRSPAN, ESTRITAL; none = English), see `Assets::h_strings` / `e_strings`.
 
 ## Code labels (own names, `labels.csv`)
 

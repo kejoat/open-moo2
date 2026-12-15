@@ -205,8 +205,8 @@ TEST_CASE("star system popup: own colony opens its screen, CLOSE and Escape clos
     CHECK(popup.handle(click).kind == ui::Transition::Kind::stay);
     click.pos = {kOrigin.x + 290, kOrigin.y + 245};  // the CLOSE button
     CHECK(popup.handle(click).kind == ui::Transition::Kind::pop);
-    click.pos = {5, 5};  // outside the box
-    CHECK(popup.handle(click).kind == ui::Transition::Kind::pop);
+    click.pos = {5, 5};  // outside the box: ignored, the box is modal (#117, verified in the original)
+    CHECK(popup.handle(click).kind == ui::Transition::Kind::stay);
     ui::InputEvent esc;
     esc.type = ui::InputEvent::Type::key_down;
     esc.key = ui::Key::escape;
@@ -249,4 +249,12 @@ TEST_CASE("star system popup: the colony screen replaces the popup, so leaving i
     key.type = ui::InputEvent::Type::key_down;
     stack.handle(key);  // RETURN / Escape on the colony screen
     CHECK(stack.size() == 1);
+}
+
+TEST_CASE("base maximum population: size base x climate percent (verified on screen values 12 / 4 / 4)",
+          "[sim][popup]") {
+    CHECK(sim::base_max_population(8, 2) == 12);  // medium terran
+    CHECK(sim::base_max_population(4, 2) == 4);   // medium tundra
+    CHECK(sim::base_max_population(2, 2) == 4);   // medium barren
+    CHECK(sim::base_max_population(9, 4) == 25);  // huge gaia
 }

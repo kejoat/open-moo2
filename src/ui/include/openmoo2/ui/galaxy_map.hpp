@@ -89,7 +89,14 @@ public:
     using StarHandler = std::function<Transition(std::size_t star, render::Point star_screen)>;
     void set_star_handler(StarHandler handler) { star_handler_ = std::move(handler); }
 
+    // True when a fleet or monster icon covers the screen point. A click on such a point does not open the star
+    // popup (verified in the original, #117: stars whose icon covers the star centre do not open it). The fleet
+    // icons of the map (#108) install the test with their rectangles; without one every click picks a star.
+    using IconHit = std::function<bool(render::Point screen)>;
+    void set_icon_hit(IconHit hit) { icon_hit_ = std::move(hit); }
+
 private:
+    IconHit icon_hit_{};
     StarHandler star_handler_{};
     sim::GalaxyView view_;
     MapViewport viewport_;

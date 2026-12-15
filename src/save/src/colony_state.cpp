@@ -143,10 +143,18 @@ Expected<sim::StarSystemView, SaveError> to_star_system_view(const SaveFile& sav
         slot.planet_type = planet.type;
         slot.kind = planet.kind;
         slot.size = planet.size;
+        slot.gravity = planet.gravity;
+        slot.richness = planet.richness;
+        slot.special = planet.special;
+        slot.max_population = sim::base_max_population(planet.type, planet.size);
         if (planet.colony < save.colonies.size() && save.colonies[planet.colony].used()) {
             const Colony& colony = save.colonies[planet.colony];
             slot.colony = planet.colony;
             slot.owner = colony.owner;
+            slot.population = colony.raw[kColonyPopulationOffset];
+            if (colony.owner < save.players.size()) {
+                slot.owner_race = save.players[colony.owner].race;
+            }
             slot.own = slot.owner == viewer;
             slot.outpost = colony.raw[kColonyOutpostOffset] != 0;
             if (!slot.outpost && colony.raw[kColonyPlanetTypeOffset] <= kMaxPlanetType) {

@@ -40,10 +40,15 @@ public:
 
     // The 16 blend colours of the font archive (entry 0), for translucent pictures (Surface::set_blend_colours).
     [[nodiscard]] Expected<std::array<formats::BlendColour, formats::kFontBlendCount>, std::string> blend_colours();
-    // The game's H strings (HESTRNGS.LBX, entry 0), addressed by number like the original's message routine.
+    // The game's H strings (HESTRNGS.LBX or the data's language variant, entry 0), addressed by number like the
+    // original's message routine.
     [[nodiscard]] Expected<std::shared_ptr<const formats::StringTable>, std::string> h_strings();
 
+    // The game's E strings (ESTRINGS.LBX or the data's language variant, entry 0), addressed by number.
+    [[nodiscard]] Expected<std::shared_ptr<const formats::StringTable>, std::string> e_strings();
+
 private:
+    Expected<std::shared_ptr<const formats::StringTable>, std::string> load_strings(bool h);
     using Key = std::tuple<std::string, std::size_t, std::size_t>;
     content::DataFiles* files_;
     std::map<std::tuple<std::string, std::size_t>, std::shared_ptr<const formats::Picture>> pictures_;
@@ -51,6 +56,7 @@ private:
     std::map<std::size_t, std::shared_ptr<const formats::PaletteEntry>> palettes_;
     std::shared_ptr<const render::FontSet> fonts_;
     std::shared_ptr<const formats::StringTable> h_strings_;
+    std::shared_ptr<const formats::StringTable> e_strings_;
 };
 
 }  // namespace openmoo2::ui

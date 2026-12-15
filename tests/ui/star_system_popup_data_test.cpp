@@ -3,6 +3,10 @@
 // and OPENMOO2_POPUP_CASES a local text file with one case per line:
 //
 //   <save.GAM> <star number> <star screen x> <star screen y> <capture.png> [ignore=x,y,w,h]... [maxdiff=n]
+//                                                                          [hover=planet index] [only=x,y,w,h]
+//
+// `hover` draws the hover state of that planet (index in the drawing order); `only` limits the comparison to a
+// rectangle (the info box of a hover capture: the pointer and the turning planets are elsewhere).
 //
 // The box is drawn on a sentinel surface (main-screen palette) and every pixel it writes is compared with the capture.
 // The rotation phase of the planets is an arbitrary value of the original's global frame counter, so the test tries
@@ -13,6 +17,7 @@
 #include <catch2/catch_test_macros.hpp>
 #include <fstream>
 #include <iterator>
+#include <optional>
 #include <sstream>
 #include <string>
 #include <vector>
@@ -78,8 +83,25 @@ TEST_CASE("star system popup: the box equals DOSBox captures of the original (ne
         words >> save_path >> star >> sx >> sy >> capture_path;
         std::vector<render::Rect> ignore;
         int max_diff = 0;
+        std::optional<std::size_t> hover;
+        std::optional<render::Rect> only;
         std::string word;
         while (words >> word) {
+            if (word.rfind("hover=", 0) == 0) {
+                hover = static_cast<std::size_t>(std::stoi(word.substr(6)));
+                continue;
+            }
+            if (word.rfind("only=", 0) == 0) {
+                std::stringstream numbers(word.substr(5));
+                std::string part;
+                std::vector<int> v;
+                while (std::getline(numbers, part, ',')) {
+                    v.push_back(std::stoi(part));
+                }
+                REQUIRE(v.size() == 4);
+                only = render::Rect{v[0], v[1], v[2], v[3]};
+                continue;
+            }
             if (word.rfind("maxdiff=", 0) == 0) {
                 max_diff = std::stoi(word.substr(8));
                 continue;
@@ -119,7 +141,7 @@ TEST_CASE("star system popup: the box equals DOSBox captures of the original (ne
             ui::Surface surface;
             surface.set_palette(main_palette);
             surface.pixels().fill(kSentinel);
-            ui::draw_star_system_popup(surface, **art, origin, counter);
+            ui::draw_star_system_popup(surface, **art, origin, counter, hover);
             const formats::Palette pal = surface.rgb_palette();
             int equal = 0;
             int differ = 0;
@@ -127,7 +149,7 @@ TEST_CASE("star system popup: the box equals DOSBox captures of the original (ne
             for (std::int32_t y = origin.y; y < origin.y + ui::kPopupSize.h; ++y) {
                 for (std::int32_t x = origin.x; x < origin.x + ui::kPopupSize.w; ++x) {
                     const std::uint8_t index = surface.pixels().at({x, y});
-                    if (index == kSentinel || inside(ignore, {x, y})) {
+                    if (index == kSentinel || inside(ignore, {x, y}) || (only && !only->contains({x, y}))) {
                         continue;
                     }
                     const formats::Rgb c = pal.colors[index];
@@ -156,14 +178,14 @@ TEST_CASE("star system popup: the box equals DOSBox captures of the original (ne
             ui::Surface surface;
             surface.set_palette(main_palette);
             surface.pixels().fill(kSentinel);
-            ui::draw_star_system_popup(surface, **art, origin, best_counter);
+            ui::draw_star_system_popup(surface, **art, origin, best_counter, hover);
             const formats::Palette pal = surface.rgb_palette();
             int shown = 0;
             for (std::int32_t y = origin.y; y < origin.y + ui::kPopupSize.h && shown < 80; ++y) {
                 for (std::int32_t x = origin.x; x < origin.x + ui::kPopupSize.w && shown < 80; ++x) {
                     const std::uint8_t index = surface.pixels().at({x, y});
                     const std::size_t at = (static_cast<std::size_t>(y) * 640 + static_cast<std::size_t>(x)) * 3;
-                    if (index != kSentinel && !inside(ignore, {x, y}) &&
+                    if (index != kSentinel && !inside(ignore, {x, y}) && (!only || only->contains({x, y})) &&
                         (png->rgb[at] != pal.colors[index].r || png->rgb[at + 1] != pal.colors[index].g ||
                          png->rgb[at + 2] != pal.colors[index].b)) {
                         ++shown;
@@ -176,7 +198,7 @@ TEST_CASE("star system popup: the box equals DOSBox captures of the original (ne
             }
         }
         CHECK(best_differ <= max_diff);
-        CHECK(best_equal > 10000);
+        CHECK(best_equal > (only ? 500 : 10000));
         WARN(capture_path << ": counter " << best_counter << ", " << best_equal << " pixels equal, " << best_differ
                           << " differ, first at " << first.x << "," << first.y);
         ++checked;
