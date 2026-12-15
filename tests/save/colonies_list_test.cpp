@@ -1,0 +1,227 @@
+// The colonies list view from a crafted save (no game data): which colonies are listed, the planet names, the queue
+// head, the turn count, BUY and the readout.
+#include "openmoo2/save/colonies_list.hpp"
+
+#include <algorithm>
+#include <catch2/catch_test_macros.hpp>
+#include <filesystem>
+
+#include "openmoo2/content/rule_set.hpp"
+#include "openmoo2/save/economy_state.hpp"
+#include "synthetic_save.hpp"
+
+using namespace openmoo2;
+
+namespace {
+
+sim::EconomyRules classic_rules() {
+    const auto file =
+        content::load_rule_set(std::filesystem::path(OPENMOO2_SOURCE_DIR) / "data" / "rules", content::kClassicRuleSet);
+    REQUIRE(file.has_value());
+    const auto rules = sim::EconomyRules::from_rule_file(*file);
+    REQUIRE(rules.has_value());
+    return *rules;
+}
+
+void put16(save::Bytes& b, std::size_t at, std::uint16_t v) {
+    b[at] = static_cast<std::uint8_t>(v & 0xFF);
+    b[at + 1] = static_cast<std::uint8_t>(v >> 8);
+}
+void put32(save::Bytes& b, std::size_t at, std::uint32_t v) {
+    put16(b, at, static_cast<std::uint16_t>(v & 0xFFFF));
+    put16(b, at + 2, static_cast<std::uint16_t>(v >> 16));
+}
+
+std::size_t colony_at(std::size_t slot) {
+    return save::kColonyOffset + slot * save::kColonySize;
+}
+std::size_t planet_at(std::size_t p) {
+    return save::kPlanetOffset + p * save::kPlanetSize;
+}
+std::size_t star_at(std::size_t s) {
+    return save::kStarOffset + s * save::kStarSize;
+}
+std::size_t player_at(std::size_t p) {
+    return save::kPlayerOffset + p * save::kPlayerSize;
+}
+
+// Star 0 has planets 0, 1, 2 in the orbit slots 0, 2, 4 (so planet 2 is the third planet: "III"); star 1 has planet 3
+// in slot 3. Colonies: slot 0 on planet 2 (queue head building 1), slot 1 an outpost, slot 2 of empire 1, slot 3 on
+// planet 0 (queue head trade goods), slot 4 on planet 3 with a ship design in the queue.
+save::Bytes crafted_save() {
+    save::Bytes b = test::synthetic_galaxy_save_bytes(11);
+    b[save::kDifficultyOffset] = 1;
+    put16(b, 0x25B, 8);
+    for (std::size_t c = 0; c < save::kColonySlots; ++c) {
+        b[colony_at(c)] = 0xFF;
+        put16(b, colony_at(c) + 2, 0xFFFF);
+    }
+    for (std::size_t p = 0; p < 6; ++p) {
+        const std::size_t at = planet_at(p);
+        put16(b, at, 0xFFFF);
+        b[at + 2] = p < 3 ? 0 : 1;
+        b[at + 3] = p == 0 ? 0 : (p == 1 ? 2 : (p == 2 ? 4 : 3));
+        b[at + 4] = 3;   // kind: a planet
+        b[at + 5] = 2;   // size
+        b[at + 6] = 1;   // gravity
+        b[at + 8] = 8;   // type
+        b[at + 9] = 0;   // scenery
+        b[at + 10] = 2;  // richness
+    }
+    for (std::size_t s = 0; s < 2; ++s) {
+        for (std::size_t k = 0; k < 5; ++k) {
+            put16(b, star_at(s) + 0x4A + 2 * k, 0xFFFF);
+        }
+        b[star_at(s) + 0x2A] = 0;
+    }
+    put16(b, star_at(0) + 0x4A, 0);
+    put16(b, star_at(0) + 0x4A + 4, 1);
+    put16(b, star_at(0) + 0x4A + 8, 2);
+    put16(b, star_at(1) + 0x4A + 6, 3);
+    for (std::size_t p = 0; p < 5; ++p) {
+        b[player_at(p) + 0x25] = static_cast<std::uint8_t>(p + 1);  // race
+        b[player_at(p) + 0x89F] = 0;
+    }
+    put32(b, player_at(0) + 0x32, 100);     // reserve
+    put16(b, player_at(0) + 0xB2, 0xFFFD);  // income -3
+    put16(b, player_at(0) + 0xA6, 7);
+    put16(b, player_at(0) + 0x38, 2);
+    put16(b, player_at(0) + 0xB0, 5);
+    put16(b, player_at(0) + 0xAC, 9);
+    // a design name at player 0 +0x326 + 99: the second design (queue code -51)
+    const std::string design = "Boat";
+    for (std::size_t i = 0; i < 99; ++i) {
+        b[player_at(0) + 0x326 + 99 + i] = i < design.size() ? static_cast<std::uint8_t>(design[i]) : 0;
+    }
+
+    const auto colony = [&](std::size_t slot, std::uint8_t owner, std::uint16_t planet, std::uint8_t outpost,
+                            std::int16_t queue) {
+        const std::size_t at = colony_at(slot);
+        std::fill_n(b.begin() + static_cast<std::ptrdiff_t>(at), save::kColonySize, std::uint8_t{0});
+        b[at] = owner;
+        put16(b, at + 2, planet);
+        b[at + 6] = outpost;
+        b[at + 0xA] = 2;
+        put32(b, at + 0xC, 0x200);          // farmer, employed
+        put32(b, at + 0x10, 0x200 | 0x80);  // worker, employed
+        b[at + 0xE2] = 8;
+        put16(b, at + 0x115, static_cast<std::uint16_t>(queue));
+        put16(b, at + 0xE7, 4);
+        put16(b, at + 0xE9, 6);
+        b[at + 0xF0] = 1;
+        put16(b, at + 0xEB, 3);
+        put16(b, at + 0xED, 2);
+        put16(b, planet_at(planet), static_cast<std::uint16_t>(slot));
+    };
+    colony(0, 0, 2, 0, 1);
+    colony(1, 0, 1, 1, 1);
+    colony(2, 1, 0, 0, 1);
+    colony(3, 0, 0, 0, -2);
+    colony(4, 0, 3, 0, -51);
+    return b;
+}
+
+}  // namespace
+
+TEST_CASE("colonies list: the planet's place among the star's planets gives the roman numeral", "[save][colonies]") {
+    CHECK(save::roman_planet_number(1) == "I");
+    CHECK(save::roman_planet_number(4) == "IV");
+    CHECK(save::roman_planet_number(5) == "V");
+    CHECK(save::roman_planet_number(6) == "6");
+}
+
+TEST_CASE("colonies list: only the viewer's colonies without the outpost byte are listed, in slot order",
+          "[save][colonies]") {
+    const save::Bytes bytes = crafted_save();
+    const auto file = save::parse_save(bytes, "crafted");
+    REQUIRE(file);
+    const auto view = save::to_colonies_list_view(*file, 0, classic_rules(), "crafted");
+    REQUIRE(view);
+    REQUIRE(view->rows.size() == 3);
+    CHECK(view->rows[0].colony == 0);
+    CHECK(view->rows[1].colony == 3);
+    CHECK(view->rows[2].colony == 4);
+    CHECK(view->rows[0].planet_name == "A III");
+    CHECK(view->rows[1].planet_name == "A I");
+    CHECK(view->rows[2].planet_name == "B I");
+    CHECK(view->rows[0].view.pops.size() == 2);
+    CHECK(view->rows[0].view.pops[1].job == 1);
+    CHECK(view->empire.reserve == 100);
+    CHECK(view->empire.income == -3);
+    CHECK(view->empire.population == 7);
+    CHECK(view->empire.freighters == 2);
+    CHECK(view->empire.food == 5);
+    CHECK(view->empire.research == 9);
+}
+
+TEST_CASE("colonies list: the sort keys, queue items and their names", "[save][colonies]") {
+    const save::Bytes bytes = crafted_save();
+    const auto file = save::parse_save(bytes, "crafted");
+    REQUIRE(file);
+    const auto view = save::to_colonies_list_view(*file, 0, classic_rules(), "crafted");
+    REQUIRE(view);
+    const sim::ColoniesListRow& r0 = view->rows[0];
+    CHECK(r0.population == 2);
+    CHECK(r0.food == 4);
+    CHECK(r0.industry == 6);
+    CHECK(r0.science == 3);
+    CHECK(r0.bc == 2);
+    CHECK(r0.item == 1);
+    CHECK(r0.item_label.empty());
+    CHECK(r0.item_sort_type == static_cast<std::int16_t>(sim::kBuildingRules[1].cost + 10));
+    CHECK(view->rows[1].item == -2);
+    CHECK(view->rows[1].item_sort_type == -2);
+    CHECK(view->rows[2].item == -51);
+    CHECK(view->rows[2].item_label == "Boat");
+}
+
+TEST_CASE("colonies list: turns to completion and the BUY state follow the original's rules", "[save][colonies]") {
+    save::Bytes bytes = crafted_save();
+    const sim::EconomyRules rules = classic_rules();
+    const int cost = rules.building_cost[1];
+    REQUIRE(cost > 0);
+    const auto turns_of = [&](const save::Bytes& b) {
+        const auto file = save::parse_save(b, "crafted");
+        REQUIRE(file);
+        const auto view = save::to_colonies_list_view(*file, 0, rules, "crafted");
+        REQUIRE(view);
+        return view->rows[0];
+    };
+    // progress 0, net industry 5 (6 - 1): ceil(cost / 5)
+    const sim::ColoniesListRow fresh = turns_of(bytes);
+    CHECK(fresh.turns == (cost + 4) / 5);
+    CHECK_FALSE(fresh.buyable);  // 100 BC do not pay for the whole item
+    // half paid: 2 BC per BC of the rest is affordable
+    put16(bytes, colony_at(0) + 0x125, static_cast<std::uint16_t>(cost - 10));
+    const sim::ColoniesListRow nearly = turns_of(bytes);
+    CHECK(nearly.turns == 2);
+    CHECK(nearly.buyable);
+    // a blockade at the star ends it
+    bytes[star_at(0) + 0x2A] = 1;
+    const sim::ColoniesListRow blocked = turns_of(bytes);
+    CHECK(blocked.blockaded);
+    CHECK_FALSE(blocked.buyable);
+    bytes[star_at(0) + 0x2A] = 0;
+    // no net industry means never; a finished item needs 1 turn; BC paid this turn show 1 turn and the locked button
+    put16(bytes, colony_at(0) + 0xE9, 1);
+    put16(bytes, colony_at(0) + 0x125, static_cast<std::uint16_t>(cost - 10));
+    CHECK(turns_of(bytes).turns == sim::kNoTurns);
+    put16(bytes, colony_at(0) + 0x125, static_cast<std::uint16_t>(cost));
+    CHECK(turns_of(bytes).turns == 1);
+    put16(bytes, colony_at(0) + 0x125, 0);
+    CHECK(turns_of(bytes).turns == sim::kNoTurns);
+    put16(bytes, colony_at(0) + 0x12C, 5);
+    const sim::ColoniesListRow bought = turns_of(bytes);
+    CHECK(bought.turns == 1);
+    CHECK(bought.bought);
+    CHECK_FALSE(bought.buyable);
+}
+
+TEST_CASE("colonies list: a viewer outside the players is an error", "[save][colonies]") {
+    const save::Bytes bytes = crafted_save();
+    const auto file = save::parse_save(bytes, "crafted");
+    REQUIRE(file);
+    const auto view = save::to_colonies_list_view(*file, 7, classic_rules(), "crafted");
+    REQUIRE_FALSE(view);
+    CHECK(view.error().message.find("viewer 7") != std::string::npos);
+}

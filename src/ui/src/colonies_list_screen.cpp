@@ -123,6 +123,19 @@ int stricmp_ascii(std::string_view a, std::string_view b) {
     return a.size() == b.size() ? 0 : (a.size() < b.size() ? -1 : 1);
 }
 
+// The text without the colour switches (code 27 and its digit).
+std::string strip_colour_codes(std::string_view text) {
+    std::string out;
+    for (std::size_t i = 0; i < text.size(); ++i) {
+        if (text[i] == '\x1b') {
+            ++i;
+            continue;
+        }
+        out.push_back(text[i]);
+    }
+    return out;
+}
+
 }  // namespace
 
 std::string ColoniesListTexts::e_string(std::size_t number) const {
@@ -217,12 +230,8 @@ std::string colonies_list_empire_text(const ColoniesListTexts& texts, const sim:
     return out;
 }
 
-std::vector<std::size_t> colonies_list_order(const sim::ColoniesListView& view, const ColoniesListTexts& texts,
-                                             ColoniesSort sort) {
-    std::vector<std::size_t> order(view.rows.size());
-    for (std::size_t i = 0; i < order.size(); ++i) {
-        order[i] = i;
-    }
+void colonies_list_sort(std::vector<std::size_t>& order, const sim::ColoniesListView& view,
+                        const ColoniesListTexts& texts, ColoniesSort sort) {
     std::vector<std::string> names;
     if (sort == ColoniesSort::producing) {
         for (const auto& row : view.rows) {
@@ -259,6 +268,14 @@ std::vector<std::size_t> colonies_list_order(const sim::ColoniesListView& view, 
         return false;
     };
     std::ranges::stable_sort(order, before);
+}
+
+std::vector<std::size_t> colonies_list_order(const sim::ColoniesListView& view, const ColoniesListTexts& texts) {
+    std::vector<std::size_t> order(view.rows.size());
+    for (std::size_t i = 0; i < order.size(); ++i) {
+        order[i] = i;
+    }
+    colonies_list_sort(order, view, texts, ColoniesSort::name);
     return order;
 }
 
@@ -304,6 +321,7 @@ Expected<std::shared_ptr<const ColoniesListArt>, std::string> load_colonies_list
     }
     for (std::size_t i = 0; i < kListRows; ++i) {
         art->buy[i] = load(kColsum, 11 + i);
+        art->buy_locked[i] = load(kColsum, 11 + i, 1);
     }
     for (std::size_t i = 0; i < art->wee_icons.size(); ++i) {
         art->wee_icons[i] = load(kColony2, kWeeBase + i);
@@ -366,13 +384,18 @@ void draw_scroll_thumb(Surface& surface, std::size_t count, std::size_t first) {
     const std::int32_t bottom = (f + 10) * 0x10F / n + 0x28;
     auto& fb = surface.pixels();
     fb.fill_rect({0x26D, top, 6, bottom - top + 1}, 0xE5);
+    // The original's order: top edge, left edge, right edge, bottom edge (the corners show the later line).
     for (std::int32_t x = 0x26D; x <= 0x272; ++x) {
         fb.put({x, top}, 0xE6);
-        fb.put({x, bottom}, 0xE4);
     }
     for (std::int32_t y = top; y <= bottom; ++y) {
         fb.put({0x26D, y}, 0xE6);
+    }
+    for (std::int32_t y = top; y <= bottom; ++y) {
         fb.put({0x272, y}, 0xE4);
+    }
+    for (std::int32_t x = 0x26D; x <= 0x272; ++x) {
+        fb.put({x, bottom}, 0xE4);
     }
     for (const render::Point p : {render::Point{0x26D, 0x28}, {0x272, 0x28}, {0x26D, 0x137}, {0x272, 0x137}}) {
         fb.put(p, 0x50);
@@ -425,12 +448,18 @@ void draw_colonies_list(Surface& surface, const ColoniesListArt& art, const sim:
             draw_text_box(surface, art, layout, {12, y + (23 - layout.height()) / 2});
             const std::string queue = colonies_list_queue_text(art.texts, row);
             if (!queue.empty()) {
-                draw_text_box(surface, art, render::squeeze_paragraph(*art.fonts, list_style(2, false), queue, 85, 22),
-                              {512, y});
+                // An empty queue slot with autobuild prints in font 1 and without colour switches (captures).
+                const bool plain_small = row.item == sim::kNoQueueItem;
+                const auto queue_layout =
+                    render::squeeze_paragraph(*art.fonts, list_style(plain_small ? 1 : 2, false),
+                                              plain_small ? strip_colour_codes(queue) : queue, 85, 22);
+                draw_text_box(surface, art, queue_layout, {512, y});
             }
         }
         if (row.buyable) {
             draw_sprite(surface, art.buy[r], {kListBuyX, kListBuyY[r]});
+        } else if (row.bought) {
+            draw_sprite(surface, art.buy_locked[r], {kListBuyX, kListBuyY[r]});
         }
     }
 
@@ -483,7 +512,7 @@ void draw_colonies_list(Surface& surface, const ColoniesListArt& art, const sim:
 ColoniesListScreen::ColoniesListScreen(sim::ColoniesListView view, std::shared_ptr<const ColoniesListArt> art,
                                        OpenColony open_colony)
     : view_(std::move(view)), art_(std::move(art)), open_colony_(std::move(open_colony)) {
-    state_.order = colonies_list_order(view_, art_->texts, state_.sort);
+    state_.order = colonies_list_order(view_, art_->texts);
     state_.first = colonies_list_first_row(state_.order.size());
     // The original selects the first colony of the sorted list when it opens.
     if (!state_.order.empty()) {
@@ -493,7 +522,7 @@ ColoniesListScreen::ColoniesListScreen(sim::ColoniesListView view, std::shared_p
 
 void ColoniesListScreen::sort_by(ColoniesSort sort) {
     state_.sort = sort;
-    state_.order = colonies_list_order(view_, art_->texts, sort);
+    colonies_list_sort(state_.order, view_, art_->texts, sort);
     state_.first = 0;  // the original scrolls back to the top when the order changes
 }
 
@@ -511,6 +540,16 @@ Transition ColoniesListScreen::handle(const InputEvent& event) {
     if (event.type == InputEvent::Type::key_down) {
         if (event.key == Key::escape) {
             return Transition::pop();
+        }
+        // The original scrolls with '+' (up) and '-' (down); the arrow and page keys are conveniences of the remake.
+        if (event.key == Key::up || event.key == Key::down || event.key == Key::page_up ||
+            event.key == Key::page_down) {
+            const std::int32_t step = event.key == Key::up        ? -1
+                                      : event.key == Key::down    ? 1
+                                      : event.key == Key::page_up ? -10
+                                                                  : 10;
+            scroll(step);
+            return Transition::stay();
         }
         if (event.key == Key::character) {
             constexpr std::array<char, kSortCount> kHotkeys{'n', 'p', 'f', 'i', 's', 'r', 'b'};

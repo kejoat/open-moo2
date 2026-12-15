@@ -49,10 +49,15 @@ struct ParagraphLine {
 struct ParagraphLayout {
     ParagraphStyle style{};  // the style after squeezing (font, outline, spacing as drawn)
     std::int32_t width = 0;
-    std::int32_t pitch = 0;  // line feed: font height + vertical spacing
+    std::int32_t pitch = 0;         // line feed: font height + vertical spacing
+    std::int32_t glyph_height = 0;  // font height
     std::vector<ParagraphLine> lines{};
 
-    [[nodiscard]] std::int32_t height() const noexcept { return pitch * static_cast<std::int32_t>(lines.size()); }
+    // The height the squeeze and the vertical centring use: the lines' feeds and the last line's glyph height (no
+    // vertical spacing after the last line; verified with one line of font 2 and two lines of font 1).
+    [[nodiscard]] std::int32_t height() const noexcept {
+        return lines.empty() ? 0 : pitch * (static_cast<std::int32_t>(lines.size()) - 1) + glyph_height;
+    }
 };
 
 [[nodiscard]] ParagraphLayout layout_paragraph(const FontSet& fonts, const ParagraphStyle& style, std::string_view text,

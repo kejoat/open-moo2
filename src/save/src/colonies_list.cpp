@@ -201,7 +201,8 @@ Expected<sim::ColoniesListView, SaveError> to_colonies_list_view(const SaveFile&
         }
         row.turns = static_cast<std::int16_t>(turns);
         const int to_buy = cost_to_buy(cost, progress, q);
-        row.buyable = bought || (to_buy > 0 && to_buy <= out.empire.reserve && !row.blockaded);
+        row.bought = bought;
+        row.buyable = !bought && to_buy > 0 && to_buy <= out.empire.reserve && !row.blockaded;
         out.rows.push_back(std::move(row));
     }
     return out;

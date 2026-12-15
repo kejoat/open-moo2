@@ -90,6 +90,19 @@ y 3, the production panel's texts) and the system panel's left box; the comments
 darkened panel (the blend tables exist now, `render/blend.hpp`), roads, vegetation, military icons, officer portrait, morale
 faces, current-production panel, the BUY button.
 
+## The colonies list (#114)
+
+`ui::ColoniesListScreen` follows the checklist: RE in [`../re/colonies-list.md`](../re/colonies-list.md); player view
+`sim::ColoniesListView` (filled by `save::to_colonies_list_view`, which also computes turns, BUY state and the maximum
+population with the C++ economy); loader `load_colonies_list_art`, free draw function `draw_colonies_list` with the
+presentation state `ColoniesListState` (sort order, first row, selected colony); the sort is the pure function
+`colonies_list_sort`. Texts come from the player's data (E strings, tech names) through `core::format_game_text` and the
+new paragraph printer `render::layout_paragraph / squeeze_paragraph / draw_paragraph` (colour sets, right alignment,
+squeeze; the subset verified in the capture). Opening: the galaxy map's COLONIES button (`set_colonies_handler`) or
+`--colonies`; a click on a row's name pushes the colony screen. Keys: `n p f i s r b` sort, up/down/page keys scroll,
+Escape and RETURN leave. Data-gated test `tests/ui/colonies_list_data_test.cpp` (`OPENMOO2_COLONIES_CASES`: lines
+`<save> <capture.png> [keys=...] [hover=x,y] [ignore=x,y,w,h]`). Not drawn: the star map box, morale faces, colony events.
+
 ## Open points
 
 - Text drawing is there (`render::draw_text` with `render::FontSet`, `ui::Assets::fonts()`; the galaxy map draws star

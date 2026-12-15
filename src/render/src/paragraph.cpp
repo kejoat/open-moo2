@@ -22,13 +22,18 @@ std::int32_t hspace_of(const FontFace& face, const ParagraphStyle& style) noexce
     return style.hspace.value_or(face.hspace);
 }
 
-std::vector<ParagraphRun> runs_of(const std::vector<Cell>& cells, bool right, std::int32_t x) {
+// Runs of equal colour set; left runs get their offsets from the glyph advances (`advance` adds one character's pen
+// move), right runs are placed by the caller.
+template <typename AdvanceFn>
+std::vector<ParagraphRun> runs_of(const std::vector<Cell>& cells, bool right, AdvanceFn advance) {
     std::vector<ParagraphRun> runs;
+    std::int32_t x = 0;
     for (const Cell& c : cells) {
         if (runs.empty() || runs.back().colour_set != c.set) {
             runs.push_back({.text = {}, .colour_set = c.set, .right = right, .x = x});
         }
         runs.back().text.push_back(c.ch);
+        x += advance(c.ch);
     }
     return runs;
 }
@@ -43,6 +48,7 @@ ParagraphLayout layout_paragraph(const FontSet& fonts, const ParagraphStyle& sty
     out.style = style;
     out.width = width;
     out.pitch = face.height + face.vspace;
+    out.glyph_height = face.height;
 
     std::vector<Cell> left;   // the text of the current line that is aligned left
     std::vector<Cell> right;  // the right-aligned part
@@ -52,19 +58,16 @@ ParagraphLayout layout_paragraph(const FontSet& fonts, const ParagraphStyle& sty
 
     const auto finish_line = [&]() {
         ParagraphLine line;
-        line.runs = runs_of(left, false, 0);
+        line.runs = runs_of(left, false, [&](char ch) { return advance_of(face, hsp, ch); });
         std::int32_t w = 0;
         for (const Cell& c : right) {
             w += advance_of(face, hsp, c.ch);
         }
         // The right edge of the last glyph is one pixel past the box (verified for font 2, spacing 2: 3 - spacing).
-        auto tail = runs_of(right, true, 0);
-        std::int32_t x = width + 1 - (w - hsp);
+        auto tail = runs_of(right, true, [&](char ch) { return advance_of(face, hsp, ch); });
+        const std::int32_t start = width + 1 - (w - hsp);
         for (ParagraphRun& r : tail) {
-            r.x = x;
-            for (const char ch : r.text) {
-                x += advance_of(face, hsp, ch);
-            }
+            r.x += start;
             line.runs.push_back(std::move(r));
         }
         out.lines.push_back(std::move(line));
