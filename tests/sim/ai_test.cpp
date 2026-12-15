@@ -167,6 +167,44 @@ int run_data_stage(bool report, bool perturb) {
     return bad;
 }
 
+// The empire needs table from the data pass and the injected ship strengths.
+int run_needs_stage(const AiRules& rules, bool report) {
+    const EconomyRules er = classic_economy_rules();
+    int bad = 0;
+    for (const auto& c : ai_cases::all()) {
+        EconomyState s = make_ai_state(c);
+        Ai ai(s, er, rules);
+        ai.data_pass(c.stars);
+        const auto bytes = from_hex(c.strengths.hex);
+        std::vector<std::uint16_t> strengths;
+        for (std::size_t i = 0; i + 1 < bytes.size(); i += 2) {
+            strengths.push_back(static_cast<std::uint16_t>(bytes[i] | (bytes[i + 1] << 8)));
+        }
+        const AiNeeds nm = ai.compute_empire_needs(strengths);
+        const auto want = from_hex(c.needs.hex);
+        const std::vector<std::uint8_t> got(nm.m.begin(), nm.m.end());
+        if (want != got) {
+            ++bad;
+            if (report) {
+                std::size_t i = 0;
+                while (i < want.size() && i < got.size() && want[i] == got[i]) {
+                    ++i;
+                }
+                FAIL_CHECK(c.name << " needs: first difference at table byte +0x" << std::hex << i << " (got "
+                                  << (i < got.size() ? static_cast<int>(got[i]) : -1) << ", model "
+                                  << (i < want.size() ? static_cast<int>(want[i]) : -1) << ")");
+            }
+        }
+        if (s.rng.seed() != c.needs.rng) {
+            ++bad;
+            if (report) {
+                FAIL_CHECK(c.name << " needs: generator state " << s.rng.seed() << " model " << c.needs.rng);
+            }
+        }
+    }
+    return bad;
+}
+
 }  // namespace
 
 TEST_CASE("ai rules: the classic set loads and every table has its shape", "[ai]") {
@@ -201,4 +239,15 @@ TEST_CASE("ai: the data pass reproduces the model", "[ai]") {
 
 TEST_CASE("ai: a changed data pass table is detected (negative control)", "[ai]") {
     CHECK(run_data_stage(false, true) > 0);
+}
+
+TEST_CASE("ai: the empire needs reproduce the model", "[ai]") {
+    CHECK(run_needs_stage(classic_ai_rules(), true) == 0);
+}
+
+TEST_CASE("ai: a changed fleet weight changes the needs (negative control)", "[ai]") {
+    AiRules r = classic_ai_rules();
+    r.hull_weight[3] += 1;
+    r.strength_bias[2] += 1;
+    CHECK(run_needs_stage(r, false) > 0);
 }

@@ -9,4 +9,4 @@ openmoo2_add_module(sim SOURCES src/player_view.cpp src/galaxy_rules.cpp src/gal
     src/event_rules.cpp src/events.cpp src/council_rules.cpp src/council.cpp src/endgame.cpp src/research_view.cpp
     src/new_game.cpp src/planets_list.cpp src/movement_rules.cpp src/movement.cpp src/movement_supply.cpp
     src/movement_trip.cpp src/movement_retreat.cpp src/turn.cpp src/ai_rules.cpp src/ai_buildings.cpp src/ai_data.cpp
-    DEPS openmoo2::core)
+    src/ai_needs.cpp DEPS openmoo2::core)
