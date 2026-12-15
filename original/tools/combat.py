@@ -298,6 +298,9 @@ class Battle:
         self.final_fire = lambda t, x, y, m: None        # 0x36c9c: the target's point defence fires at the stack
         self.bearing_xy = lambda t, x, y: 0              # 0x329a4
         self.kill_missile = lambda m: None               # 0x3bc80
+        self.retarget_missile = lambda m: None           # 0x3ddd8: a stack whose target is gone picks a new one
+        self.fighter_bomb_type = [0] * 9                 # s16 per player (0x191242): the bomb weapon of its fighters
+        self.fighter_beam_type = [0] * 9                 # s16 per player (0x191254): the beam weapon of its fighters
         self.destroy_ship = lambda t, how: None          # 0x39e15: removal, explosion, retargeting
         self.retarget_missiles_at = lambda i: None       # 0x3891e: stacks aimed at a leaving ship pick new targets
         self.being_captured = lambda i: 0                # 0x388ce: ship is being boarded (count of boarders)
@@ -1780,6 +1783,78 @@ class Battle:
             if (t != 0 or draw_effects != 0) and A.tractor_target == 0xFF:
                 return
             clear()
+
+    def fighter_bomb(self, m: int, facing: int) -> tuple[int, int]:
+        """0x3ac20 (fighters dropping bombs on a ship): every fighter of stack `m` rolls 1..100; the damage is the bomb
+        weapon's minimum plus a share of its range (the roll plus 100 / (2 x range)) x range / 100; each is a normal ship
+        damage on `facing` (modifier 0x40 when the weapon has flag 0x100, the weapon's own flags passed on). Returns the
+        damage done and the second total (the facing's absorbed part) summed over the fighters."""
+        M = self.missiles[m]
+        t = M.target
+        owner = self.ships[M.ship].owner
+        W = self.rules.weapons[s16(self.fighter_bomb_type[owner])]
+        flags = s16(W.flags)
+        mods = 0x40 if W.flags & 0x100 else 0
+        lo = W.dmin & 0xFFFF
+        span = s16(W.dmax - lo)
+        tot1 = tot2 = 0
+        i = 0
+        while s16(i) < M.count:
+            roll = self.rnd(100)
+            if s16(roll) > 0:
+                dmg = lo
+                if span > 0:
+                    dmg = tdiv((tdiv(100, span * 2) + s16(roll)) * span, 100) + s16(lo)
+                res = self.ship_damage(t, dmg, facing, mods, flags, 0, 0, 0)
+                tot1 = s16(tot1 + res[1])
+                tot2 = s16(tot2 + res[2])
+            i += 1
+        return tot1, tot2
+
+    def fighter_beam(self, m: int, facing: int, at_missile: int) -> tuple[int, int]:
+        """0x3ad57 (fighters firing beams at a ship, or at a missile stack when `at_missile`): the to-hit base is the
+        side's fighter attack minus the target's beam defence (ship) or the stack's defence (missile stack); each
+        fighter, while the stack's target lives, rolls 1..100 (above 95: 100; else plus the base, at most 100); from 40
+        up it hits for the weapon's minimum plus (value - 40) x (range + 1) / 60 of its range, halved at the planet
+        slot. Hits on a ship are normal ship damage; on a stack they remove units (one shot kills at most one unit, partial damage is kept). A dead stack target ends it: the
+        fighter stack then retargets and the dead stack is removed. Returns (first total, second total)."""
+        M = self.missiles[m]
+        t = M.target
+        owner = self.ships[M.ship].owner
+        W = self.rules.weapons[s16(self.fighter_beam_type[owner])]
+        flags = s16(W.flags)
+        mods = 0x40 if W.flags & 0x100 else 0
+        lo = W.dmin & 0xFFFF
+        span = s16(W.dmax - lo)
+        if at_missile == 0:
+            base = s16(self.fighter_attack(owner) - self.ships[t].beam_defence)
+        else:
+            T = self.missiles[t]
+            base = s16(self.fighter_attack(owner) - self.missile_defence(T.weapon, self.ships[T.ship].owner))
+        tot1 = tot2 = 0
+        i = 0
+        while s16(i) < self.missiles[m].count and self.target_alive(m):
+            roll = self.rnd(100)
+            v = 100 if s16(roll) > 0x5F or s16(roll + base) > 100 else s16(roll + base)
+            if v >= 0x28:
+                dmg = lo
+                if span > 0:
+                    dmg = tdiv((v - 0x28) * (span + 1), 0x3C) + s16(lo)
+                if at_missile == 0:
+                    if t == 0:
+                        dmg = tdiv(s16(dmg), 2)
+                    res = self.ship_damage(t, dmg, facing, mods, flags, 0, 0, 0)
+                    tot1 = s16(tot1 + res[1])
+                    tot2 = s16(tot2 + res[2])
+                else:
+                    kills = self.missile_hit(t, dmg)
+                    self.missiles[t].count = self.missiles[t].count - kills
+                    tot1 = s16(tot1 + kills)
+            i += 1
+        if not self.target_alive(m) and at_missile == 1:
+            self.retarget_missile(m)
+            self.kill_missile(t)
+        return tot1, tot2
 
     # --- start of a ship's turn -----------------------------------------------------------------------------------
     def turn_start(self, i: int) -> None:

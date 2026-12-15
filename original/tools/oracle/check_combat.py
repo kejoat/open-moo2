@@ -51,6 +51,8 @@ F_MISSILE_HIT, F_RESOLVE_MISSILE = 0x3A0B9, 0x3D2DF
 F_TARGET_ALIVE, F_FINAL_FIRE, F_BEARING_XY, F_KILL_MISSILE = 0x3D299, 0x36C9C, 0x329A4, 0x3BC80
 F_DESTROY_SHIP = 0x39E15
 G_DRAW_EFFECTS = 0x1918F6
+G_FIGHTER_BOMB, G_FIGHTER_BEAM = 0x191242, 0x191254
+F_FIGHTER_BOMB, F_FIGHTER_BEAM, F_RETARGET_MISSILE = 0x3AC20, 0x3AD57, 0x3DDD8
 F_RECHARGE, F_VORTEX_HIT, F_VORTEX_TURN, F_WEB_TURN, F_MISSILE_KILLER = 0x4A790, 0x3B627, 0x4A4E4, 0x4A5CE, 0xABA09
 # stand-ins for tech/leader lookups outside combat
 F_OFFICER_LEVEL, F_BEST_DRIVE, F_BEST_COMPUTER, F_BEST_ARMOUR = 0x94951, 0x56726, 0x5680D, 0x5685F
@@ -127,6 +129,9 @@ class World:
         o.w16(G_DEF_COUNT, b.defender_count)
         o.w8(G_COLONY_FLAGS, b.colony_flags)
         o.w32(G_RNG, b.rng.state)
+        for k in range(9):
+            o.w16(G_FIGHTER_BOMB + 2 * k, b.fighter_bomb_type[k])
+            o.w16(G_FIGHTER_BEAM + 2 * k, b.fighter_beam_type[k])
 
     def diff(self, b: C.Battle) -> list[str]:
         """Differences between the emulator state and the model state (empty = equal)."""
@@ -1346,6 +1351,93 @@ def check_special_weapons(w: World, n: int, rng: random.Random):
     return n, bad
 
 
+
+def check_fighters(w: World, n: int, rng: random.Random):
+    """0x3ac20 (fighter bombs on a ship) and 0x3ad57 (fighter beams at a ship or a missile stack) with the real fighter
+    attack 0x3df8d, stack defence 0x3dfe0, ship damage 0x39985 and stack hit 0x3a0b9; the target-alive test, the
+    stack removal and retargeting and the planet damage are replaced in both (calls compared)."""
+    bad = []
+    si = Standins(w)
+    o = w.o
+    o.unreplace(F_MISSILE_HIT)             # the real stack hit routine runs here
+    log: list = []
+    alive = {"seq": []}
+    o.w16(G_DRAW_EFFECTS, 0)
+    p1, p2 = o.alloc(8), o.alloc(8)
+
+    def alive_emu(o_, r):
+        m = C.s16(r["eax"])
+        v = alive["seq"].pop(0) if alive["seq"] else 0
+        log.append(("alive", m, v))
+        return v
+    o.replace(F_TARGET_ALIVE, alive_emu)
+    o.replace(F_KILL_MISSILE, lambda o_, r: log.append(("kill", C.s16(r["eax"]))))
+    o.replace(F_RETARGET_MISSILE, lambda o_, r: log.append(("retarget", C.s16(r["eax"]))))
+
+    def planet_emu(o_, r):
+        log.append(("planet", C.s16(o_.r16(r["eax"])), C.s16(r["edx"]), C.s16(r["ebx"])))
+        return si._planet_emu(o_, r)
+    o.replace(F_PLANET_DAMAGE, planet_emu)
+    for k in range(n):
+        which = k % 3
+        m = rng.randrange(N_MISSILES)
+        facing = rng.randrange(4)
+        seq = [rng.choice([1, 1, 1, 0]) for _ in range(rng.randrange(0, 14))] + [1] * rng.choice([0, 20])
+        at_missile = int(which == 2)
+
+        def prep(b):
+            log.clear()
+            alive["seq"] = list(seq)
+            b.extra = {G_DRAW_EFFECTS: (2, 0)}
+            b.fighter_bomb_type = [rng.choice([rng.randrange(46), 28, 29, 30, 31, 3, 5, 7, 9]) for _ in range(9)]
+            b.fighter_beam_type = [rng.choice([rng.randrange(46), 1, 2, 3, 4, 6, 11]) for _ in range(9)]
+            for s_ in b.ships:
+                s_.owner = rng.randrange(9)
+                s_.structure_max = rng.randrange(1, 300)
+                s_.structure_damage = rng.randrange(0, s_.structure_max)
+            for mm in b.missiles:
+                mm.weapon = rng.choice([14, 15, 16, 17, 18, 19, 20, 28, 29, 30, 31, 40])
+                mm.ship = rng.randrange(N_SHIPS)
+                mm.count = rng.randrange(-1, 12)
+                mm.partial = rng.randrange(0, 20)
+                mm.target = rng.randrange(N_MISSILES if at_missile else N_SHIPS)
+                mm.mods = rng.choice([0, 0x800, rng.randrange(65536)])
+            b.missiles[m].target = rng.choice([0, 1, 2, rng.randrange(N_MISSILES if at_missile else N_SHIPS)])
+            si.band = rng.randrange(9)
+            for q in range(8):
+                b.player_buf[q * C.PLAYER_REC + 0x1B7] = rng.choice([0, 3])
+
+        def model(b):
+            log.clear()
+            alive["seq"] = list(seq)
+            si.attach(b)
+            b.kill_missile = lambda mm: log.append(("kill", mm))
+            b.retarget_missile = lambda mm: log.append(("retarget", mm))
+
+            def target_alive(mm):
+                v = alive["seq"].pop(0) if alive["seq"] else 0
+                log.append(("alive", mm, v))
+                return v
+            b.target_alive = target_alive
+            b.planet_damage = lambda dmg, mods, wflags: (log.append(("planet", dmg, mods, wflags)), (si.planet(dmg), 2))[1]
+            r = b.fighter_bomb(m, facing) if which == 0 else b.fighter_beam(m, facing, at_missile)
+            return r, tuple(log)
+
+        def emu(b):
+            log.clear()
+            o.w16(p1, 0x7777)
+            o.w16(p2, 0x7777)
+            if which == 0:
+                o.call(F_FIGHTER_BOMB, eax=m, edx=facing, ebx=p1, ecx=p2)
+            else:
+                o.call(F_FIGHTER_BEAM, eax=m, edx=facing, ebx=at_missile, ecx=p1, stack=(p2,))
+            return (C.s16(o.r16(p1)), C.s16(o.r16(p2))), tuple(log)
+        r = _state_case(w, rng, model, emu, prep=prep)
+        if r:
+            bad.append((which, m, facing, at_missile, r))
+    return n, bad
+
+
 def s16_(v):
     return C.s16(v)
 
@@ -1359,7 +1451,7 @@ CHECKS = {
     "missile_hit": check_missile_hit, "missile_volley": check_missile_volley,
     "turn_effects": check_turn_effects, "missile_killer": check_missile_killer,
     "auto_resolve": check_auto_resolve, "retreat": check_retreat, "auto_rounds": check_auto_rounds, "planet": check_planet, "load_side": check_load_side, "energy": check_energy_discharge, "turn_start": check_turn_start, "point_defence": check_point_defence,
-    "leaders": check_leaders, "special_weapons": check_special_weapons,
+    "leaders": check_leaders, "fighters": check_fighters, "special_weapons": check_special_weapons,
 }
 
 
