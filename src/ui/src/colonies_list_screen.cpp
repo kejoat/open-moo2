@@ -19,7 +19,6 @@ constexpr std::size_t kRaceIconStride = 13;
 constexpr std::size_t kWeeBase = 27;  // COLONY2.LBX: the small production icons are the big set's numbers + 27
 
 // E string numbers (docs/re/colonies-list.md "Texts"): printf formats and words of the list.
-constexpr std::size_t kEmpty = 0x0C;
 constexpr std::size_t kFmtPlain = 0x46;
 constexpr std::size_t kFmtScan = 0x4A;
 constexpr std::size_t kFmtName = 0x51;
