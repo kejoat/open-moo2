@@ -1,0 +1,87 @@
+"""Tests of the turn sequence tools (synthetic recordings, no game data).
+Run: py -3 -I -m unittest discover original/tools/tests"""
+import csv
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+TOOLS = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(TOOLS))
+import turn_seq_annotate as A  # noqa: E402
+import turn_seq_steps as S  # noqa: E402
+from moo2rng import Moo2Rng  # noqa: E402
+
+LABELS = TOOLS.parents[1] / 'docs' / 're' / 'labels.csv'
+ROUTINES = TOOLS.parents[1] / 'docs' / 're' / 'turn-sequence-routines.csv'
+
+
+class StepTableTest(unittest.TestCase):
+    def test_sites_unique_and_ordered(self):
+        sites = [s.site for s in S.STEPS]
+        self.assertEqual(len(sites), len(set(sites)))
+        self.assertEqual(sites, sorted(sites))
+        self.assertEqual(len(S.STEPS), 51)
+
+    def test_labels_exist_for_known_routines(self):
+        labels = {int(r['address'], 16): r['name'] for r in csv.DictReader(open(LABELS, encoding='utf8'))}
+        for s in S.STEPS:
+            self.assertEqual(labels.get(s.target), s.label, f'{s.target:#x}')
+
+    def test_routines_csv_covers_every_step_target(self):
+        r = A.Routines(ROUTINES)
+        for s in S.STEPS:
+            row = r.find(s.target)
+            self.assertIsNotNone(row, f'{s.target:#x}')
+            self.assertEqual(row[2], s.label)
+
+
+def synthetic(draw_in_wrong_step: bool = False, break_chain: bool = False) -> list[str]:
+    """Two steps: the diplomacy turn begin (0x136FC, routine 0x5090C) and the research check (0x1376F, 0xE4F49)."""
+    rng = Moo2Rng(0x12345678)
+    lines = ['H stardate 35001 mode 0 rng 12345678 players 1000 2 colonies 2000 1']
+    lines.append('M 136fc 1')
+    rng.rnd(5)
+    lines.append(f'R 5 {0x50dac + 0x10:x} {rng.state:08x}')
+    lines.append('M 1376f 1')
+    rng.rnd(100)
+    st = rng.state ^ (1 if break_chain else 0)
+    caller = 0x50dac + 0x10 if draw_in_wrong_step else 0xe44e0 + 0x20
+    lines.append(f'R 100 {caller:x} {st:08x}')
+    return lines
+
+
+class AnnotateTest(unittest.TestCase):
+    def run_check(self, lines):
+        with tempfile.TemporaryDirectory() as d:
+            p = Path(d) / 'rec.txt'
+            p.write_text('\n'.join(lines) + '\n')
+            head, ev = A.parse(p)
+        runs, draws = A.annotate(head, ev, A.Routines(ROUTINES))
+        return head, ev, runs, draws
+
+    def test_steps_and_routines(self):
+        head, ev, runs, draws = self.run_check(synthetic())
+        self.assertEqual([r['step'] for r in runs], [8, 31])
+        self.assertEqual([d['routine'] for d in draws], ['diplomacy_relax_relations', 'research_turn_check'])
+        self.assertEqual(A.check(head, ev, runs, draws), [])
+
+    def test_wrong_step_is_reported(self):
+        head, ev, runs, draws = self.run_check(synthetic(draw_in_wrong_step=True))
+        errs = A.check(head, ev, runs, draws)
+        self.assertEqual(len(errs), 1)
+        self.assertIn('not in the static call tree', errs[0])
+
+    def test_broken_chain_is_reported(self):
+        head, ev, runs, draws = self.run_check(synthetic(break_chain=True))
+        self.assertTrue(any('chain broken' in e for e in A.check(head, ev, runs, draws)))
+
+    def test_record_names(self):
+        head = {'players': (0x1000, 5), 'colonies': (0x9000, 3)}
+        self.assertEqual(A.record_name(head, 0x1000 + 2 * 0xEA9), 'player2')
+        self.assertEqual(A.record_name(head, 0x9000 + 0x169), 'colony1')
+        self.assertEqual(A.record_name(head, 0x1234567), '1234567')
+
+
+if __name__ == '__main__':
+    unittest.main()

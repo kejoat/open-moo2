@@ -1,0 +1,196 @@
+#!/usr/bin/env python3
+"""Annotates a recorded turn (original/tools/turn_seq_record.py) with the step names of docs/re/turn-sequence.md.
+
+  turn_seq_annotate.py REC.txt [--full] [--order] [--check] [--json] [--routines CSV]
+
+Default output: one line per step run of the end-of-turn routine (in call order) with its number of draws, the routines
+that drew and the values of n. `--full` prints every draw (index, step, routine, n, caller, state), `--states` the random state when each step starts (the points where a port can be compared), `--order` the
+record sequence of every per-record call (players, colonies, ... in the order they were visited; needs the `H` line of
+the recording), `--check` verifies (1) the draws chain (every state is the previous one stepped by rnd(n), nothing
+lost), (2) every draw lies in a routine of the call tree of the step it happened in, (3) the steps came in the order
+of the routine. Exit 0 when all checks pass, 1 otherwise, 2 on bad input. Only addresses and our own names.
+"""
+from __future__ import annotations
+
+import argparse
+import bisect
+import csv
+import json
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from moo2rng import Moo2Rng  # noqa: E402
+from turn_seq_steps import BY_SITE, STEPS  # noqa: E402
+
+DEFAULT_ROUTINES = Path(__file__).resolve().parents[2] / 'docs' / 're' / 'turn-sequence-routines.csv'
+STRIDE = {'players': 0xEA9, 'colonies': 0x169, 'ships': 0x81, 'stars': 0x71, 'planets': 0x11, 'leaders': 0x3B}
+STEP_INDEX = {s.site: n for n, s in enumerate(STEPS, 1)}
+
+
+class Routines:
+    def __init__(self, path: Path) -> None:
+        rows = []
+        for r in csv.DictReader(open(path, encoding='utf8')):
+            rows.append((int(r['start'], 16), int(r['end'], 16), r['label'],
+                         {int(x) for x in r['steps'].split()}))
+        rows.sort()
+        self.rows, self.starts = rows, [r[0] for r in rows]
+
+    def find(self, addr: int):
+        k = bisect.bisect_right(self.starts, addr) - 1
+        if k >= 0 and self.rows[k][0] <= addr <= self.rows[k][1]:
+            return self.rows[k]
+        return None
+
+
+def parse(path: Path):
+    head, events = {}, []
+    for line in open(path):
+        p = line.split()
+        if not p:
+            continue
+        if p[0] == 'H':
+            head = {'stardate': int(p[2]), 'mode': int(p[4])}
+            k0 = 5
+            if p[5] == 'rng':
+                head['rng'], k0 = int(p[6], 16), 7
+            for k in range(k0, len(p) - 2, 3):
+                head[p[k]] = (int(p[k + 1], 16), int(p[k + 2]))
+        elif p[0] == 'M':
+            events.append(('M', int(p[1], 16), int(p[2], 16)))
+        elif p[0] == 'R':
+            events.append(('R', int(p[1]), int(p[2], 16), int(p[3], 16)))
+        elif p[0] == 'S':
+            events.append(('S', int(p[1], 16)))
+    return head, events
+
+
+def annotate(head, events, routines: Routines):
+    """Returns (runs, draws): runs = list of dicts per step run; draws = list of per-draw dicts."""
+    runs, draws, cur, last = [], [], None, head.get('rng')
+    for ev in events:
+        if ev[0] == 'M' and ev[1] in BY_SITE:
+            cur = {'step': STEP_INDEX[ev[1]], 'site': ev[1], 'label': BY_SITE[ev[1]].label, 'arg': ev[2],
+                   'draws': 0, 'routines': {}, 'markers': [], 'state_in': last}
+            runs.append(cur)
+        elif ev[0] == 'M' and cur is not None:
+            cur['markers'].append((ev[1], ev[2]))
+        elif ev[0] == 'R':
+            r = routines.find(ev[2])
+            name = r[2] if r else f'unknown_{ev[2]:06x}'
+            d = {'i': len(draws), 'step': cur['step'] if cur else 0, 'label': cur['label'] if cur else '-',
+                 'routine': name, 'n': ev[1], 'caller': ev[2], 'state': ev[3],
+                 'in_tree': bool(r and cur and cur['step'] in r[3])}
+            draws.append(d)
+            last = ev[3]
+            if cur:
+                cur['draws'] += 1
+                cur['routines'].setdefault(name, []).append(ev[1])
+    return runs, draws
+
+
+MAXREC = {'players': 8, 'colonies': 250, 'ships': 500, 'stars': 72, 'planets': 360, 'leaders': 67}
+SINGULAR = {'players': 'player', 'colonies': 'colony', 'ships': 'ship', 'stars': 'star', 'planets': 'planet',
+            'leaders': 'leader'}
+
+
+def record_name(head, arg: int):
+    """Marker argument as a record number when it points into one of the tables (`end` = one past the last slot)."""
+    for t, stride in STRIDE.items():
+        if t in head and head[t][0]:
+            off = arg - head[t][0]
+            if 0 <= off <= stride * MAXREC[t] and off % stride == 0:
+                return 'end' if off == stride * MAXREC[t] else f'{SINGULAR[t]}{off // stride}'
+    return f'{arg:x}'
+
+
+def check(head, events, runs, draws) -> list[str]:
+    errs = []
+    rng, first = Moo2Rng(head.get('rng', 0)), 'rng' not in head
+    for ev in events:
+        if ev[0] == 'S':
+            rng.seed(ev[1])
+            first = True
+        elif ev[0] == 'R':
+            if first:
+                rng.state = ev[3]
+                first = False
+                continue
+            before = rng.state
+            exp = None
+            probe = Moo2Rng(before)
+            probe.rnd(ev[1])
+            exp = probe.state
+            if exp != ev[3]:
+                errs.append(f'chain broken at a draw rnd({ev[1]}) from {ev[2]:x}: expected state {exp:08x}, '
+                            f'recorded {ev[3]:08x} (lost draws or an unrecorded reseed)')
+            rng.state = ev[3]
+    for d in draws:
+        if not d['in_tree']:
+            errs.append(f"draw {d['i']} rnd({d['n']}) from {d['caller']:x} ({d['routine']}) in step {d['step']} "
+                        f"({d['label']}): routine is not in the static call tree of that step")
+    last = 0
+    for r in runs:
+        if r['site'] != 0x137D8 and r['step'] < last:
+            errs.append(f"step {r['step']} ({r['label']}) ran after step {last}: order differs from the routine")
+        last = max(last, r['step'])
+    return errs
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument('rec')
+    ap.add_argument('--routines', default=str(DEFAULT_ROUTINES))
+    ap.add_argument('--full', action='store_true')
+    ap.add_argument('--order', action='store_true')
+    ap.add_argument('--states', action='store_true', help='random state at the start of every step run')
+    ap.add_argument('--check', action='store_true')
+    ap.add_argument('--json', action='store_true')
+    a = ap.parse_args()
+    try:
+        head, events = parse(Path(a.rec))
+        runs, draws = annotate(head, events, Routines(Path(a.routines)))
+    except (OSError, ValueError, KeyError) as e:
+        print(f'error: {e}', file=sys.stderr)
+        return 2
+    errs = check(head, events, runs, draws) if a.check else []
+    if a.json:
+        print(json.dumps({'head': head, 'steps': [{k: v for k, v in r.items() if k != 'markers'} for r in runs],
+                          'draws': draws if a.full else len(draws), 'errors': errs}, indent=1))
+        return 1 if errs else 0
+    if a.full:
+        for d in draws:
+            print(f"{d['i']:5d} step {d['step']:2d} {d['label']:28s} {d['routine']:32s} rnd({d['n']}) "
+                  f"from {d['caller']:06x} -> {d['state']:08x}")
+    elif a.states:
+        for r in runs:
+            si = 'start' if r['state_in'] is None else f"{r['state_in']:08x}"
+            print(f"{r['step']:2d} {r['label']:28s} state before: {si}  draws {r['draws']}")
+    elif a.order:
+        for r in runs:
+            seq = [(s, record_name(head, arg)) for s, arg in r['markers'] if s not in BY_SITE]
+            if not seq:
+                continue
+            print(f"step {r['step']:2d} {r['label']}:")
+            prev, line = None, []
+            for s, name in seq:
+                if (s, name) != prev:
+                    line.append(f'{s:x}:{name}')
+                prev = (s, name)
+            print('   ' + ' '.join(line))
+    else:
+        total = len(draws)
+        print(f"{len(runs)} step runs, {total} draws" + (f", stardate x10 {head['stardate']}" if head else ''))
+        for r in runs:
+            rs = ', '.join(f"{k} x{len(v)} n={sorted(set(v))}" for k, v in r['routines'].items())
+            print(f"{r['step']:2d} {r['label']:28s} {r['draws']:5d}  {rs}")
+    for e in errs:
+        print('CHECK:', e)
+    if a.check:
+        print('check:', 'ok' if not errs else f'{len(errs)} problem(s)')
+    return 1 if errs else 0
+
+
+if __name__ == '__main__':
+    sys.exit(main())
