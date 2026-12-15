@@ -16,9 +16,11 @@
 #include "combat_cases_beam.inc"
 #include "combat_cases_bonus.inc"
 #include "combat_cases_damage.inc"
+#include "combat_cases_ground.inc"
 #include "combat_cases_missile.inc"
 #include "openmoo2/content/rule_set.hpp"
 #include "openmoo2/sim/combat.hpp"
+#include "openmoo2/sim/ground.hpp"
 
 namespace openmoo2::sim::test {
 
@@ -142,6 +144,7 @@ inline void wire(Combat& c, CaseWorld& w) {
     h.best_beam_attack = [](int p) { return (p * 11) % 50; };
     h.hull_special = [](int p, int hull) { return 32 + (p + hull) % 8; };
     auto* log = &w.log;
+    h.take_ship = [log](int t, int x, int y, int flag) { log->insert(log->end(), {7, t, x, y, flag}); };
     h.remove_building = [log](int colony, int kind) {
         log->insert(log->end(), {5, colony, kind});
         return (colony * 7 + kind * 3) % 60 + 5;
@@ -266,6 +269,22 @@ inline Ret run_op(Combat& c, const std::string& op, const std::vector<std::int64
         std::array<int, 5> best{I(1), I(2), I(3), I(4), I(5)};
         c.leader_combat_bonuses(fleet, I(0), best);
         r.assign(best.begin(), best.end());
+    } else if (op == "ground_troops") {
+        const ground::Troop b = ground::troop_block(c.rules(), c.state().players, c.state().ground_level, I(0), I(1));
+        r.assign(b.begin(), b.end());
+    } else if (op == "ground_fight") {
+        auto [A, B] = ground::board_setup(c.rules(), c.state().players, c.state().ground_level, I(0), I(1), I(2), I(3),
+                                          I(4), I(5), I(6));
+        for (int k = 0; k < I(8); ++k) {
+            ground::fight_round(c.state().rng, A, B);
+        }
+        r.assign(A.begin(), A.end());
+        r.insert(r.end(), B.begin(), B.end());
+    } else if (op == "capture") {
+        c.resolve_capture(I(0), I(1), I(2), I(3), I(4));
+        r = {0};
+    } else if (op == "raid") {
+        r = {c.resolve_raid(I(0), I(1), I(2))};
     } else {
         FAIL("unknown combat case op '" << op << "'");
     }
@@ -297,6 +316,10 @@ inline std::string run_case(const char* text, const CombatRules& rules, std::uin
     s.defender_player = static_cast<int>(w.params["def"]);
     s.colony_slot = static_cast<int>(w.params["cslot"]);
     s.count = static_cast<int>(w.params["count"]);
+    s.ground_level = static_cast<int>(w.params["level"]);
+    s.extra[0x18AB10] = {2, static_cast<std::int32_t>(w.params["g10"])};
+    s.extra[0x18AB12] = {2, static_cast<std::int32_t>(w.params["g12"])};
+    s.extra[0x191900] = {2, static_cast<std::int32_t>(w.params["g1900"])};
     s.turn = static_cast<int>(w.params["turn"]);
     s.attacker_count = static_cast<int>(w.params["acount"]);
     s.defender_count = static_cast<int>(w.params["dcount"]);

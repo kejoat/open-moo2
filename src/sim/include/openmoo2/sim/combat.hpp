@@ -121,6 +121,7 @@ struct CombatState {
     int attacker_player = 0;  // the two sides (values above 8 are non-player sides)
     int defender_player = 1;
     int colony_slot = -1;  // colony in the planet slot, -1 = none
+    int ground_level = 0;  // the game difficulty byte read by the ground troop block
     int turn = 0;          // auto-resolve round counter
     int attacker_count = 0;
     int defender_count = 0;
@@ -168,7 +169,8 @@ struct CombatHooks {
     std::function<int(int, int, int)> bearing_xy = [](int, int, int) { return 0; };
     std::function<void(int)> kill_missile = [](int) {};
     std::function<void(int)> retarget_missile = [](int) {};
-    std::function<void(int, int)> destroy_ship = [](int, int) {};  // (ship, how)
+    std::function<void(int, int)> destroy_ship = [](int, int) {};                   // (ship, how)
+    std::function<void(int, int, int, int)> take_ship = [](int, int, int, int) {};  // (ship, x, y, text flag)
     std::function<int()> planet_defences = []() { return 0; };
     // auto-resolve loader (0x416cf): best known components of a player, outside combat
     std::function<int(int)> best_missile = [](int) { return 0; };
@@ -265,6 +267,15 @@ public:
     void leader_combat_bonuses(const std::vector<int>& fleet, int n, std::array<int, 5>& best) const;
     [[nodiscard]] int leader_skill_b(int officer) const;
     [[nodiscard]] int leader_engineer(int officer) const;
+
+    // ---- ground fights: boarding and raids (section 7c) ----
+    [[nodiscard]] int fleet_leader_bonus(int owner, bool commando) const;  // else the security bonus
+    [[nodiscard]] int crew_boarding_bonus(int i) const;
+    [[nodiscard]] bool human_slot(int owner) const;
+    [[nodiscard]] std::pair<int, int> select_raid_internal(int i);
+    void resolve_capture(int a, int t, int n, int x, int y);
+    // Returns the raiders left (the original writes it back through a pointer).
+    int resolve_raid(int a, int t, int n);
 
     // ---- turn effects ----
     void recharge_shields();

@@ -27,6 +27,7 @@ import combat_rules  # noqa: E402
 import ground as G  # noqa: E402
 from moo2rng import Moo2Rng  # noqa: E402
 
+GROUND: G.GroundRules | None = None   # the ground tables of the rule file (set in main)
 N_SHIPS, N_STACKS, N_PLAYERS, N_LEADERS = 6, 4, 8, 8
 TABLES = ("buf", "missile_buf", "player_buf", "leader_buf", "q_buf", "ship_tab", "colony_tab")
 MAX_DRAWS = 3000
@@ -128,6 +129,7 @@ class World:
         b.best_missile, b.best_beam, b.best_bomb = tech_missile, tech_beam, tech_bomb
         b.best_shield, b.best_beam_attack, b.hull_special = tech_shield, tech_attack, tech_hull_special
         b.ship_prepare = lambda idx: self.log.extend([6, idx])
+        b.take_ship = lambda t, x, y, flag: self.log.extend([7, t, x, y, flag])
         b.destroy_ship = lambda t, how: self.log.extend([1, t, how])
         b.kill_missile = lambda m: self.log.extend([2, m])
         b.retarget_missile = lambda m: self.log.extend([3, m])
@@ -169,6 +171,9 @@ def diff_runs(a: bytes, b: bytes) -> str:
 
 
 # ---- random states -----------------------------------------------------------------------------------------------------
+GROUND_TECHS: list[int] = []
+
+
 def random_ship(rng: random.Random, b: C.Battle, i: int, n_leaders: int = N_LEADERS) -> None:
     s = b.ships[i]
     s.owner = rng.choice([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14])
@@ -232,6 +237,14 @@ def random_state(rng: random.Random, w: World, nebula: int | None = None, parts:
         base = p * C.PLAYER_REC
         for off in (0x1B7, 0x18B, 0x1CC):
             b.player_buf[base + off] = rng.choice([0, 3, 3, 1])
+        if "ground" in parts:
+            techs = [9, 24, 144] + [row for row in GROUND_TECHS]
+            for tech in techs:
+                b.player_buf[base + 0x117 + tech] = rng.choice([0, 3, 3, 1])
+            for off in (0x8A7, 0x8AA, 0x8A9, 0x8AC):
+                b.player_buf[base + off] = rng.choice([0, 0, 1, 5, 0xF6])
+            b.player_buf[base + 0x28] = rng.choice([0x64, 0, 1])
+            pl.control = b.player_buf[base + 0x28]
     for lo in range(N_LEADERS):
         L = b.leaders[lo]
         L.skills_a, L.skills_b = rng.getrandbits(8), rng.getrandbits(8)
@@ -299,7 +312,9 @@ def random_tables(rng: random.Random, b: C.Battle) -> None:
 
 def params_string(w: World) -> str:
     b = w.b
-    return (f"turn={b.turn},acount={b.attacker_count},dcount={b.defender_count},cflags={b.colony_flags},"
+    tp = getattr(b, "test_params", {})
+    return (f"level={tp.get('level', 0)},g10={tp.get('g10', 0)},g12={tp.get('g12', 0)},g1900={tp.get('g1900', 0)},"
+            f"turn={b.turn},acount={b.attacker_count},dcount={b.defender_count},cflags={b.colony_flags},"
             f"mode={w.mode},band={w.band},bearing={w.bearing},neb={b.nebula},att={b.attacker_player},"
             f"def={b.defender_player},cslot={b.colony_slot},count={b.count},ord={'/'.join(map(str, b.ordnance))}")
 
@@ -338,6 +353,7 @@ def flat(*vals) -> list[int]:
 def build_ops() -> None:
     OPS.clear()
     build_ops_auto()
+    build_ops_ground()
 
     @op("distance")
     def _(rng):
@@ -476,6 +492,56 @@ def build_ops() -> None:
         return a, lambda b: [b.missile_killer(*a)]
 
 
+def ground_prep(rng: random.Random, b: C.Battle, **extra) -> dict:
+    level = rng.randrange(256)
+    gr = G.GroundRules(**GROUND.__dict__)
+    gr.level = level
+    b.ground_rules = gr
+    b.extra[0x18AB10] = (2, extra.get("g10", 0))
+    b.extra[0x18AB12] = (2, extra.get("g12", 0))
+    b.extra[0x191900] = (2, extra.get("g1900", 0))
+    b.test_params = {"level": level, **extra}
+    return b.test_params
+
+
+def build_ops_ground() -> None:
+    @op("ground_troops", parts="ground")
+    def _(rng):
+        a = [rng.choice([-1, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 11]), rng.choice([0, 1])]
+
+        def run(b):
+            if a[0] < 0:
+                raise CaseSkipped("player -1")
+            return list(G.troop_block(b.ground_rules, bytes(b.player_buf), a[0], a[1]))
+        return a, run, lambda b: ground_prep(rng, b)
+
+    @op("ground_fight", parts="ground")
+    def _(rng):
+        a = [rng.randrange(0, 12), rng.randrange(0, 12), rng.choice([0, 3, 12, 20, -5]), rng.randrange(0, 12),
+             rng.randrange(0, 12), rng.choice([0, 3, 12, 20, -5]), rng.choice([0, 1]), rng.choice([0, 1, 3, 6, 40]), 0]
+        a[1], a[4] = rng.randrange(0, 8), rng.randrange(0, 8)
+        a[8] = rng.randrange(0, 20)
+
+        def run(b):
+            A, B = G.board_setup(b.ground_rules, bytes(b.player_buf), a[0], a[1], a[2], a[3], a[4], a[5], a[6])
+            for _ in range(a[8]):
+                G.round_(b.rnd, A, B)
+            return list(A) + list(B)
+        return a, run, lambda b: ground_prep(rng, b)
+
+    @op("capture", parts="ships+ground")
+    def _(rng):
+        a = [rng.randrange(N_SHIPS), rng.randrange(N_SHIPS), rng.choice([0, 1, 3, 8, 20]), rng.randrange(0, 200),
+             rng.randrange(0, 200)]
+        return a, lambda b: [b.resolve_capture(*a) or 0], lambda b: ground_prep(
+            rng, b, g10=rng.choice([0, 0, 1]), g12=rng.choice([0, 0, 1]), g1900=rng.choice([0, 0, 1]))
+
+    @op("raid", parts="ships+ground")
+    def _(rng):
+        a = [rng.randrange(N_SHIPS), rng.randrange(N_SHIPS), rng.choice([0, 1, 3, 8, 20])]
+        return a, lambda b: [b.resolve_raid(*a)], lambda b: ground_prep(rng, b)
+
+
 def prep_rounds(rng: random.Random, b: C.Battle) -> None:
     b.count = rng.choice([rng.randrange(1, N_SHIPS + 1), rng.randrange(4, N_SHIPS + 1)])
     b.attacker_count = rng.choice([rng.randrange(0, b.count + 1), rng.randrange(1, max(2, b.count))])
@@ -526,7 +592,8 @@ def build_ops_auto() -> None:
         def prep(b):
             b.colony_flags = rng.choice([0, 15, 4, 9, rng.randrange(256)])
             b.q[0].damage = rng.randrange(0, 600)
-            b.q[0].state = rng.choice([0, 0, 1, 2])
+            b.q[0].state = rng.choice([0, 0, 0, 1, 2])
+            b.colony_slot = rng.choice([-1, 0, 3, rng.randrange(200), rng.randrange(200)])
         return [], lambda b: [b.q_colony_damage() or 0], prep
 
     @op("q_rounds", parts="q")
@@ -572,6 +639,7 @@ def ship_i_for(owner: int) -> int:
 
 
 GROUPS = {
+    "ground": ["ground_troops", "ground_fight", "capture", "raid"],
     "auto": ["q_basic", "q_damage", "q_volley", "q_special38", "q_colony_damage", "q_rounds", "q_load", "colony_hp",
              "leader_bonuses"],
     "beam": ["distance", "facing", "range_to_hit", "beam_modifiers", "beam_fire", "beam_fire_stack"],
@@ -580,7 +648,8 @@ GROUPS = {
     "bonus": ["attack_bonus", "defence_bonus", "set_attack_defence_all", "initiative", "fleet_bonuses", "leader_skill",
               "recharge", "turn_effects"],
 }
-PER_OP = {"q_basic": 10, "q_damage": 10, "q_volley": 40, "q_colony_damage": 16, "q_rounds": 40, "q_load": 24,
+PER_OP = {"ground_troops": 16, "ground_fight": 24, "capture": 32, "raid": 40,
+          "q_basic": 10, "q_damage": 10, "q_volley": 40, "q_colony_damage": 24, "q_rounds": 40, "q_load": 24,
           "colony_hp": 6, "leader_bonuses": 10,
           "distance": 4, "facing": 4, "range_to_hit": 6, "beam_modifiers": 10, "beam_fire": 24, "beam_fire_stack": 12,
           "shield_strength": 8, "current_speed": 14, "is_dead": 8, "ship_damage": 30, "missile_values": 10,
@@ -643,7 +712,10 @@ def main() -> int:
     ap.add_argument("-n", type=int, default=8, help="cases per routine without its own count")
     ap.add_argument("--seed", type=int, default=1)
     a = ap.parse_args()
-    rules, ground, armour_bonus = combat_rules.read_rules()
+    global GROUND
+    rules, GROUND, armour_bonus = combat_rules.read_rules()
+    GROUND_TECHS[:] = [row[0] for row in combat_rules.parse_tables()["ground.armour"][1:]] + \
+        [row[0] for row in combat_rules.parse_tables()["ground.rifle"][1:]] + [combat_rules.parse_tables()["ground.shield"][1][0]]
     build_ops()
     for g in a.group.split(","):
         if g not in GROUPS:
