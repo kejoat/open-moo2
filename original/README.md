@@ -596,8 +596,14 @@ are reproduced exactly. **AI design (#131 part 2, verified 2026-12-15):** the AI
 modifier masks per weapon kind, the refit price and the per-technology refresh of an AI empire are in
 `tools/ship_design_ai.py` (16 oracle checks, 0 mismatches); in a live turn all five new AI designs and the RNG state
 equal the model. Finding: each technology's type byte is zero in the program file and set at game start, so the model
-derives it from the rule tables (equal to the running game for all 212). Open: the screen's preview routines, an
-over-full design, the AI's late refit cheat.
+derives it from the rule tables (equal to the running game for all 212). **Part 3 (#131, verified 2026-12-15):** the
+design screen's two preview routines (space of one weapon with one arc bit or one modifier, for the modifier tooltips)
+are modelled (18 oracle checks, 0 mismatches). An over-full design is never clamped (live): the free space is shown
+signed, the BUILD button exists only while hull space >= used space, a count increase that would not fit does nothing,
+and the shown combat speed stops at the full-hull value. The AI's late-game refit (after a stardate threshold, a
+chance by difficulty from `design.ai_refit_chance`, then a population draw) gives one waiting ship per turn its
+hull class's current design for free, unless a human ship arrives within 3 turns or another empire is at the star
+(oracle-checked, not seen live yet). Open: the meaning of the weapon flag and research selector bytes.
 
 ## Galaxy generator (#70, [`docs/re/galaxy-generator.md`](../docs/re/galaxy-generator.md))
 
