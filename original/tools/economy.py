@@ -1352,7 +1352,7 @@ def ghost_colony(g: Game, c: int) -> None:
         g.effects.append(("destroy_colony", c))
 
 
-def apply_colony_changes(g: Game, c: int) -> None:
+def apply_colony_changes(g: Game, c: int, production: bool = True, spy_added: bool = False) -> None:
     """One colony's turn application, in the original's order (pop growth, integration, ground forces, production)."""
     col = g.colonies
     if production_blackout(g, c):
@@ -1365,8 +1365,233 @@ def apply_colony_changes(g: Game, c: int) -> None:
         apply_pop_growth(g, c)
         apply_assimilation(g, c)
         produce_ground_military(g, c)
+        if production:
+            apply_production(g, c, spy_added)
     else:
         ghost_colony(g, c)
+
+
+# --- production (completion of the first queue item) ---------------------------------------------------------------
+BUILDING_COST = (0, 60, 150, 1000, 200, 150, 200, 60, 1000, 200, 100, 200, 250, 200, 500, 60, 200, 500, 250, 250,
+                 120, 60, 60, 500, 200, 120, 120, 200, 80, 150, 150, 250, 80, 200, 200, 60, 150, 120, 100, 80, 400,
+                 2500, 1000, 150, 250, 300, 200, 150, 800)           # BC by building id 0..48
+Q_NONE, Q_HOUSING = 0xFFFF, 0xFFFD                  # queue codes: empty, housing project (the others: see docs)
+O_PROGRESS, O_CARRY, O_BUILT = 0x125, 0x12C, 0x123  # s16: stored progress, carry, last completed item
+O_QUEUE0, O_QUEUE1 = 0x115, 0x117
+P_TREASURY = 0x32              # s32 BC in the bank
+
+
+def govt_cost_reduction(g: Game, player: int, cost: int) -> int:
+    """Governments 0 and 1 pay two thirds / one third (rounded up) of the base cost of some products."""
+    gov = g.players.u8(player, P_GOVERNMENT)
+    if gov == 0:
+        return tdiv(cost * 2 + 2, 3)
+    if gov == 1:
+        return tdiv(cost + 2, 3)
+    return cost
+
+
+def product_cost(g: Game, c: int, q: int) -> int:
+    """BC a queue item costs the colony (q = the s16 queue code): buildings with their discounts, ship and design
+    costs from their records, the fixed costs of the special items."""
+    col, pl = g.colonies, g.players
+    owner = g.owner(c)
+    if 1 <= q <= 0x30:
+        cost = BUILDING_COST[q]
+        if q == 8:
+            return cost - 400 if g.has_building(c, 40) else cost
+        if q == 0x17:
+            if g.has_building(c, 24):
+                return cost - 200
+        elif q != 0x18:
+            if q == 0x29:
+                if g.has_building(c, 8):
+                    return cost - 1000
+                return cost - 400 if g.has_building(c, 40) else cost
+            return cost + g.planets.u8(g.planet_of(c), 0x0C) * 250 if q == 0x2C else cost
+        return cost - 80 if g.has_building(c, 28) else cost
+    if q < -99:
+        return g.ships.i16(-(q + 100), 0x5E)
+    if -100 < q < -0x31:
+        return pl.i16(owner, (q + 0x32) * -99 + 900)
+    u = q & 0xFFFF
+    if u < 0xFFF4:
+        if u < 0xFFEF:
+            return 0
+        if u < 0xFFF0:
+            return govt_cost_reduction(g, owner, 100)
+        return 0x32 if u == 0xFFF1 else 0
+    if u < 0xFFF5:
+        return govt_cost_reduction(g, owner, 500)
+    if u < 0xFFF9:
+        return govt_cost_reduction(g, owner, 100) if u == 0xFFF5 else 0
+    if u < 0xFFFA:
+        return 100
+    return 0x32 if u <= 0xFFFC else 0
+
+
+def max_pop_for_player(g: Game, planet: int, player: int) -> int:
+    """Largest population a planet can hold for a player: the racial limit of an empty or uncolonised planet, else
+    the largest limit of the races living there."""
+    idx = g.planets.i16(planet, 0)
+    if idx == -1 or g.colonies.u8(idx, 6) != 0:
+        v = s16(race_max_pop(g, g.planets.u8(planet, 5), g.planets.u8(planet, 8), player))
+        return v + 5 if g.knows(player, TECH_POP_PLUS5) else v
+    if g.colonies.u8(idx, 0x0A) == 0:
+        return colony_race_max_pop(g, idx, player)
+    present = [False] * 16
+    for k in range(g.colonies.u8(idx, 0x0A)):
+        present[pop_word(g, idx, k) & POP_RACE] = True
+    best = 0
+    for r in range(10):
+        if present[r]:
+            best = max(best, colony_race_max_pop(g, idx, r))
+    return best
+
+
+def room_for_another(g: Game, c: int, race: int) -> bool:
+    """Whether one more pop of `race` fits: for every population level from the race's limit up, the pops whose
+    race limit is at or below that level must stay below the level."""
+    limit = {race: colony_race_max_pop(g, c, race)}
+    present = [False] * 0x2A
+    if 0 <= limit[race] < 0x2A:
+        present[limit[race]] = True
+    count = [0] * 16
+    for k in range(g.colonies.u8(c, 0x0A) - 1, -1, -1):
+        r = pop_word(g, c, k) & POP_RACE
+        count[r] += 1
+        if r not in limit:
+            limit[r] = colony_race_max_pop(g, c, r)
+            if 0 <= limit[r] < 0x2A:
+                present[limit[r]] = True
+    full = False
+    for level in range(limit[race], 0x2A):
+        if present[level]:
+            below = sum(count[r] for r in range(10) if count[r] > 0 and limit.get(r, -1) <= level)
+            if level <= below:
+                full = True
+    return not full
+
+
+def complete_troop(g: Game, c: int, q: int) -> tuple[bool, bool]:
+    """Queue items 0xFFFA..0xFFFC create a special pop of race 8 (job scientist / worker / farmer). Without room it
+    replaces another pop (kind 9 first, then a flagged pop, a foreign pop, an own pop); when that cannot be done the
+    item is refunded. Returns (refund, replaced): the item was not built; the no-room branch was taken."""
+    col = g.colonies
+    owner = g.owner(c)
+    ok, replaced = True, False
+    if colony_race_max_pop(g, c, 8) > sum(1 for k in range(col.u8(c, 0x0A)) if pop_word(g, c, k) & POP_RACE == 8):
+        if not room_for_another(g, c, 8):
+            replaced = True
+            cat9 = flagged = foreign = own = None
+            for k in range(col.u8(c, 0x0A) - 1, -1, -1):      # the lowest index of each kind wins
+                w = pop_word(g, c, k)
+                race = w & POP_RACE
+                if race == 9:
+                    cat9 = k
+                elif race == 8:
+                    continue
+                elif w & POP_FLAGGED:
+                    flagged = k
+                elif race == owner:
+                    own = k
+                else:
+                    foreign = k
+            pick = next((x for x in (cat9, flagged, foreign, own) if x is not None), None)
+            if pick is None:
+                ok = False
+            else:
+                g.effects.append(("message", c, "pop replaced"))
+                remove_pop(g, c, pick)
+    else:
+        ok = False
+    if not ok:
+        g.effects.append(("message", c, "no room"))
+        return True, replaced
+    job = {0xFFFA: 2, 0xFFFB: 1, 0xFFFC: 0}[q]
+    n = col.u8(c, 0x0A)
+    set_pop_word(g, c, n, 8 | POP_WORKING | (owner & 7) << 4 | job << 7)
+    col.w8(c, 0x0A, n + 1)
+    return False, replaced
+
+
+def apply_production(g: Game, c: int, spy_added: bool = False) -> None:
+    """Turn step 4: the colony adds its production surplus to the stored progress of the first queue item; when the
+    cost is reached the item is completed (buildings, freighters, spies, special pops; ships are not modelled) and
+    the cost taken off. Queue editing, building effects and messages are listed in g.effects only."""
+    col, pl = g.colonies, g.players
+    if production_blackout(g, c):
+        return
+    owner = g.owner(c)
+    q = col.u16(c, O_QUEUE0)
+    if col.u8(c, 0x129) and q >= 0xFFFD:
+        g.effects.append(("autobuild", c))
+    cost = s16(product_cost(g, c, col.i16(c, O_QUEUE0)))
+    col.w16(c, O_BUILT, 0xFFFF)
+    if q >= 0xFFFD:
+        if q > 0xFFFD:
+            return
+        if col.u8(c, 0x0A) != s16(max_pop_for_player(g, g.planet_of(c), owner)) & 0xFFFF:
+            return
+        col.w16(c, O_BUILT, 0xFFFD)
+        col.w16(c, O_QUEUE0, Q_NONE)
+        g.effects.append(("fix_queue", c))
+        return
+    progress = col.i16(c, O_PROGRESS) + col.i16(c, O_CARRY)
+    col.w16(c, O_CARRY, 0)
+    if col.u8(c, 0xF0) < col.i16(c, 0xE9):
+        progress += col.i16(c, 0xE9) - col.u8(c, 0xF0)
+    if cost <= progress:
+        qs = col.i16(c, O_QUEUE0)
+        if col.i16(c, O_QUEUE1) == -1:
+            col.w16(c, O_BUILT, q)
+        refund_cost = False
+        if 0 < qs < 0x31:
+            g.effects.append(("add_building", c, qs))
+            treasury_add(g, owner, s16(BUILDING_UPKEEP[qs]))
+            if col.i16(c, O_QUEUE1) == -10:
+                g.notes.append("completion of a repeated building is not modelled")
+            else:
+                col.w16(c, O_QUEUE0, Q_NONE)
+            if qs == 0x2C:
+                g.effects.append(("check_can_build", c, 0x2C))
+            elif qs == 0x30:
+                g.effects.append(("delete_obsolete_planets", c))
+        elif qs < -99:
+            g.notes.append("completion of a ship is not modelled")
+            g.effects.append(("ship_completion", c))
+        else:
+            replaced = False
+            if q == 0xFFF1:
+                pl.w16(owner, 0x36, pl.u16(owner, 0x36) + 5)
+                treasury_add(g, owner, 5)
+            elif q == 0xFFF9:
+                if not spy_added:
+                    treasury_add(g, owner, 100)
+                    g.effects.append(("delete_from_queue", c, -7))
+                treasury_add(g, owner, 1)
+            elif 0xFFFA <= q <= 0xFFFC:
+                refund_cost, replaced = complete_troop(g, c, q)
+            if refund_cost:
+                progress += cost
+            if col.i16(c, O_QUEUE1) != -10:
+                col.w16(c, O_QUEUE0, Q_NONE)
+            elif replaced:
+                col.w16(c, O_QUEUE0, Q_NONE)
+                col.w16(c, O_QUEUE1, Q_NONE)
+        progress -= cost
+        g.effects.append(("fix_queue", c))
+        if col.i16(c, O_QUEUE0) == -1 and col.u8(c, 0x129):
+            g.effects.append(("autobuild", c))
+    if progress < 0x7FFF:
+        col.w16(c, O_PROGRESS, progress)
+    else:
+        col.w16(c, O_PROGRESS, 0x7FFF)
+
+
+def treasury_add(g: Game, player: int, amount: int) -> None:
+    pl = g.players
+    struct.pack_into("<I", pl.data, pl.off(player, P_TREASURY), (pl.u32(player, P_TREASURY) + amount) & 0xFFFFFFFF)
 
 
 # --- command line ---------------------------------------------------------------------------------------------------

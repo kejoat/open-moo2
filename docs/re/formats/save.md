@@ -334,7 +334,7 @@ The u16 at +0xE6A is the stardate x 10 of the last leader hire (0x88C8 = 35016, 
 
 The colony pass writes these fields from the rest of the save (formulas and verification:
 [`../economy.md`](../economy.md); the model `original/tools/economy.py` reproduces every byte of the colony and player
-tables of 102 of 103 local saves). Difficulty: settings byte at file **0x102** (the settings block starts at 0x2E).
+tables of 108 of 116 distinct local saves). Difficulty: settings byte at file **0x102** (the settings block starts at 0x2E).
 
 - **Colony:** +0x07 s8 morale (5 % steps), +0x08 u16 pollution, +0x0B specialty, +0x0C + 4k pop entries (race bits
   0-3, job bits 7-8, working bit 9, flagged bit 10), +0xB4/+0xC8 growth (see above; race 8 at +0xC4/+0xD8, race 9 at

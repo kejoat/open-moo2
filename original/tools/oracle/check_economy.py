@@ -32,6 +32,8 @@ FOOD_SHIPPING, GROWTH, SPECIALTY = 0xDF8F0, 0xE1839, 0xE1E1F
 OFFICER_UPKEEP, OFFICER_COST, FAMOUS_BONUS = 0x94A9D, 0x97A2D, 0x9488F   # leader upkeep, hire cost, famous bonus
 APPLY_COLONY, APPLY_PRODUCTION = 0xE3F6E, 0xE36DF   # one colony's turn application, its production part
 ADD_MSG, REMOVE_BUILDING, DESTROY_COLONY = 0xEF629, 0x145EA, 0xDCDAC   # effect routines (stubbed in the oracle)
+ADD_BUILDING, FIX_QUEUE, DELETE_PROD, AUTOBUILD, DELETE_OBSOLETE = 0x13FD9, 0xBAA3B, 0xB206F, 0xD2783, 0xE116F
+CAN_BUILD, ADD_SPY, SPY_FLAG = 0xE11BC, 0x10294B, 0x6000000
 RNG_STATE = 0x1B1E34
 BASE_CACHES = (0x17B568, 0x17B56D, 0x17B572)   # colony keys of the per-race base value caches
 log = logging.getLogger("check_economy")
@@ -189,7 +191,15 @@ def mutate_apply(save: bytes, rng: random.Random) -> bytes:
             b[co + o] = rng.choice((0, 1, 2, 3, 4, 8, 20, rng.randrange(256)))
         put(b, co + 0xE7, "h", rng.choice((-3, 0, 2, 5, 10, 30)))
         put(b, co + 0xE9, "h", rng.choice((-3, 0, 2, 5, 10, 30)))
-        put(b, co + 0x115, "H", rng.choice((0xFFFF, 0xFFFD, 0xFFFE, 5)))
+        put(b, co + 0x115, "H", rng.choice((0xFFFF, 0xFFFD, 0xFFFE, 5, 0xFFF1, 0xFFF9, 0xFFFA, 0xFFFB, 0xFFFC, 0xFFEF,
+                                            0xFFF4, 0xFFF5, 0xFFF6, 0xFF9D, 0, rng.randrange(1, 0x31), rng.randrange(1, 0x31),
+                                            rng.randrange(1, 0x31))))
+        q0 = struct.unpack_from("<H", b, co + 0x115)[0]
+        put(b, co + 0x117, "H", rng.choice((0xFFFF, 0xFFFF, 0xFFF6, 7, 0xFFFE) if 0xFFFA <= q0 <= 0xFFFC else
+                                           (0xFFFF, 0xFFFF, 7, 0xFFFE)))
+        put(b, co + 0x125, "h", rng.choice((0, 10, 100, 500, 1000, 2400, 32767, -50, rng.randrange(-300, 3000))))
+        put(b, co + 0x12C, "h", rng.choice((0, 0, 5, 300, -20)))
+        b[co + 0x129] = rng.random() < 0.2
         b[co + 0x6] = 0 if rng.random() < 0.9 else 1
         if rng.random() < 0.15:
             b[co + 0x0A] = 0
@@ -203,8 +213,13 @@ def mutate_apply(save: bytes, rng: random.Random) -> bytes:
 def stub_effects(o: Oracle, production: bool) -> None:
     """Replace routines whose effects lie outside the tables by a bare return (the model lists them in effects)."""
     o.write(ADD_MSG, b"\xC2\x18\x00")
-    for a in (REMOVE_BUILDING, DESTROY_COLONY) + (() if production else (APPLY_PRODUCTION,)):
+    for a in (REMOVE_BUILDING, DESTROY_COLONY) + ((ADD_BUILDING, FIX_QUEUE, DELETE_PROD, AUTOBUILD, DELETE_OBSOLETE)
+                                                 if production else (APPLY_PRODUCTION,)):
         o.write(a, b"\xC3")
+    if production:
+        o.write(CAN_BUILD, b"\xB0\x01\xC3")
+        o.map(SPY_FLAG, b"", 0x1000)       # the spy stub returns this byte (code written later would not be seen
+        o.write(ADD_SPY, b"\x0F\xB6\x05" + struct.pack("<I", SPY_FLAG) + b"\xC3")   # by Unicorn's block cache)
 
 
 def diff_table(name: str, size: int, a: bytes, b: bytes, limit=12) -> list[str]:
@@ -270,14 +285,17 @@ def run_case(o: Oracle, st: SaveState, save: bytes, stage: str, rng: random.Rand
             o.call(SPECIALTY, eax=st.addr("colony", c))
             E.population_growth(g, c)
             E.specialty(g, c)
-    elif stage == "apply":
+    elif stage in ("apply", "production"):
         seed = rng.getrandbits(32)
+        spy = stage == "production" and rng.random() < 0.5
+        if stage == "production":     # the spy routine succeeds or fails in this case
+            o.write(SPY_FLAG, bytes([spy]))
         g.rng.state = seed
         o.w32(RNG_STATE, seed)
         for c in range(g.num_colonies):
             if g.colonies.i8(c, 0) != -1 and g.colonies.u8(c, 6) == 0:
                 o.call(APPLY_COLONY, eax=st.addr("colony", c))
-                E.apply_colony_changes(g, c)
+                E.apply_colony_changes(g, c, production=stage == "production", spy_added=spy)
         if o.r32(RNG_STATE) != g.rng.state:
             return [f"rng state orig {o.r32(RNG_STATE):#x} model {g.rng.state:#x}"] + diff_apply(o, st, g)
         return diff_apply(o, st, g)
@@ -310,6 +328,7 @@ def main(argv=None) -> int:
         E.ASSIMILATION_RATE = (31,) + E.ASSIMILATION_RATE[1:]
         E.FAMOUS_BONUS = {E.SKILL_FAMOUS_A: 610, E.SKILL_FAMOUS_B: 900}
         E.PLANET_MAX_POP_TABLE = (6,) + E.PLANET_MAX_POP_TABLE[1:]
+        E.BUILDING_COST = E.BUILDING_COST[:5] + (151,) + E.BUILDING_COST[6:]
     logging.basicConfig(level=logging.INFO if a.verbose else logging.WARNING, format="%(message)s")
     o = Oracle.from_exe(str(a.exe))
     if a.stage in ("apply", "production"):
