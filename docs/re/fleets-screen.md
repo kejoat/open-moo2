@@ -74,7 +74,7 @@ star line, ship data panel, movement lines, scroll bar, grid cells (hover box, s
   5 in transit): with `A = x0 + (x * 1000 / S) * 10 / 1660 - 3` and `B = y0 + (y * 1000 / S) * 10 / 2198 - 3` (x0 = 15, y0 = 52) and the icon's
   size (w, h): slot 0 `(A + 4, B - 3 - h / 2)`; slot 1 `(A - w / 2, B - 3 - h / 2)`; slot 2 `(A - w, B - 5)`; slots 3 and 4 `(A - w, B - 5 + h)`; slot 5
   `(x0 + (px * 10 / S) * 1000 / 1659 - w / 2, y0 + (py * 10 / S) * 1000 / 2197 - h / 2)` for the ship's galaxy position (px, py).
-  Slot 0 *verified* in all captures; the others *static*.
+  Slot 0 *verified* in all captures; slots 1, 2 and 5 *verified* in two saves with ordered and travelling fleets (every pixel but the movement lines equal); slots 3 and 4 *static*.
 - Movement lines (own fleets in transit or ordered, a preview line for the selected ships to the scanned star) and the arrows' name
   line are not reproduced (see "Open points").
 
