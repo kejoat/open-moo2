@@ -210,6 +210,12 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: mozilla-actions/sccache-action@fc920bf0ec8de6ee65d409111f7ec508035751ba # v0.0.11
         if: runner.environment == 'github-hosted' # self-hosted: sccache is preinstalled, its cache stays on disk
+      - name: Use the runner's persistent vcpkg caches
+        # self-hosted: the job's workspace is fresh; the runner kit (a4 ci/runner/windows) gives every repository its
+        # own persistent folder in OPENA4_LOCAL_DIR, and build.ps1 takes vcpkg and its caches from OPENMOO2_LOCAL_DIR.
+        if: runner.environment == 'self-hosted'
+        shell: pwsh
+        run: Add-Content $env:GITHUB_ENV "OPENMOO2_LOCAL_DIR=$env:OPENA4_LOCAL_DIR"
       - name: Restore vcpkg caches
         if: runner.environment == 'github-hosted' # self-hosted: the vcpkg caches stay on the runner's disk
         id: cache

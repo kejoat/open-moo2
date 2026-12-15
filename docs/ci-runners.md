@@ -15,7 +15,7 @@ repository (<https://github.com/kejoat/open-atrain4>), installed on the VMs unde
 | VM (on the owner's TrueNAS) | OS | Serves |
 |---|---|---|
 | Linux runner VM | Ubuntu Server LTS, 16 vCPU, 32 GB | instances 1 and 2 (14 GB each), **both repositories on demand** (`OPENA4_REPOS` in the template drop-in `/etc/systemd/system/opena4-runner@.service.d/multi-repo.conf`) |
-| Windows runner VM | Windows Server (evaluation), 12 vCPU, 24 GB | instances 1-3, **both repositories on demand** (`setup.ps1 -Repos`, since 2026-12-13); open-moo2 Windows jobs use them once a `USE_SELF_HOSTED_WINDOWS` switch exists in the workflow |
+| Windows runner VM | Windows Server (evaluation), 12 vCPU, 24 GB | instances 1-3, **both repositories on demand** (`setup.ps1 -Repos`, since 2026-12-13); open-moo2 Windows jobs use them since 2026-12-15 (`USE_SELF_HOSTED_WINDOWS=true`; the owner freed all runners while a4 is idle) |
 
 - Labels: a4 jobs use `self-hosted,linux,x64,opena4` / `self-hosted,windows,x64,opena4`; this repo uses
   `self-hosted,linux,x64,openmoo2` / `self-hosted,windows,x64,openmoo2`.
@@ -54,7 +54,9 @@ Runner switches (repository variables): `USE_SELF_HOSTED=true` puts only the hea
 runners (the light jobs `changes`, `guard`, `tests`, `format` and `gate` always run on GitHub-hosted `ubuntu-latest`, so they never
 wait behind a C++ build, #60) (image with toolchain, cmake, ninja, sccache); `USE_SELF_HOSTED_WINDOWS=true` puts `windows` on the Windows VM
 (labels `self-hosted,windows,x64,openmoo2`). Unset = GitHub-hosted runners (`ubuntu-24.04` / `windows-latest`). On
-self-hosted runners sccache and the vcpkg caches stay on the runner's disk; on hosted runners sccache uses the Actions
+self-hosted runners sccache and the vcpkg caches stay on the runner's disk: the jobs point `local/cache` (Linux, a
+symlink) or `OPENMOO2_LOCAL_DIR` (Windows) at the kit's per-repository cache volume or folder (`OPENA4_LOCAL_DIR`;
+before 2026-12-15 the Linux job missed it and built every port from source); on hosted runners sccache uses the Actions
 cache and the vcpkg binary cache is restored/saved with `actions/cache`.
 
 ## CI design carried over from a4
