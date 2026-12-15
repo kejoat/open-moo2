@@ -35,7 +35,8 @@ inline constexpr std::int32_t kSatelliteY = 162;
 inline constexpr std::int32_t kSatelliteCentreX = 295;
 inline constexpr std::int32_t kSatellitePitch = 50;
 inline constexpr std::int32_t kPopRowX = 310;
-inline constexpr std::int32_t kPopRowWidth = 200;  // a longer row is squeezed (hypothesis, see colony_screen.cpp)
+inline constexpr std::int32_t kPopRowWidth =
+    190;  // 510 - 310 - 30 / 3: a longer row is squeezed (8 icons give pitch 23, verified)
 inline constexpr std::int32_t kProductionRowX = 128;
 inline constexpr std::int32_t kProductionRowWidth = 167;  // a row of more than 8 icons is squeezed (301 - 128 - 20 / 3)
 // Production rows top to bottom: BC, food, industry, research (kinds 3, 0, 1, 2 of sim::ColonyView::production).

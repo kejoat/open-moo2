@@ -8,7 +8,8 @@ save fields: [`formats/save.md`](formats/save.md); generator: [`rng.md`](rng.md)
 
 **Marks:** *verified* = reproduced pixel for pixel against raw captures by a throw-away Python compositor (it decodes
 the LBX pictures with `original/tools/lbxgfx.py`, places them as described here and compares every pixel whose picture
-value is a colour, i.e. below 0xF0; blend pixels 0xF0..0xFF are left out because they need the blend tables).
+value is a colour, i.e. below 0xF0; blend pixels 0xF0..0xFF were left out there, the remake's blend tables are checked
+separately, see "Remake").
 *static* = read in the code, not compared with a capture. *hypothesis* = a guess from the code.
 
 ## Opening and leaving the screen
@@ -177,8 +178,8 @@ left, three **population rows** and a morale row at the centre and the productio
 |---|---|---|---|
 | **Title**, centred | x 320, y 0 | font text (text-table entry 0x61 with the planet name and a colony-kind word; entry 0xB5 for colony byte +0x12F = 0; the colour cycles red in some states) | planet name (planet table), colony +0x12F, a per-player bit of star byte +0x2A, two colony event checks that print a second line (text entries 0xCA, 0x19F, 0x1AA); meaning of the flags not examined |
 | **Population text**, right-aligned | x 638, y 3 | text 0x1A8 with three numbers | `whole = sum(growth_acc_race[0..9]) / 1000 + population`, `part = sum(...) mod 1000`, `growth = sum(growth_race[0..9])` (u16 x 10 at +0xB4, s16 x 10 at +0xC8; the doc of part 1 says 8 entries, the code sums 10): shown as `whole,part` and `(+growth k)`; verified: 8,073 and +73k with acc 73, growth +73 |
-| **Production rows**: BC, food, industry, research | rows at y = **32, 64, 94, 124**, icons from x = **128**, pitch **20** (squeezed together to fit up to x 301) | `COLONY2.LBX`: unit icons 3 (BC), 0 (food), 1 (industry), 2 (research), tens icon 4 + kind (BC ten = 7); 16 x 23 | `food`, `industry`, `research`, `bc_gross` = u16 at +0xE7 / +0xE9 / +0xEB / +0xED (kind 0, 1, 2, 3); the row's spent part is the byte at +0xEF + kind (consumption 8 for food, upkeep 3 for BC), the net part is `abs(s16 at +0xF3 + 2 kind)` (+0xF9 = -12 for BC) |
-| (layout of a row) | | | **verified for BC** (3 unit icons, one empty slot, one ten icon, two unit icons = upkeep 3, gap, net 12) and for food/industry/research (8 / 6 / 9 unit icons, no gap; the industry and research rows have spent = 0 and net = 0 in the save, so they show the *total*); *hypothesis for the general rule:* spent icons, an empty slot when both parts are non-zero, then the net part as tens then units, a row with neither part shows its total. **Squeeze (verified 2026-12-15 on 9 research icons, #86):** the pitch is 20 for up to 8 icons and 18 for 9 (icon x = 128, 146, ..., 272), i.e. `min(20, 162 / count)` fits both numbers; other counts and the pop rows (`min(30, 200 / count)`) are a hypothesis; kind 1 (industry) also reads +0x08 and a second byte (+0xF0); a shortage is drawn with the "import" pictures `COLONY2.LBX` 8..15 (static) |
+| **Production rows**: BC, food, industry, research | rows at y = **32, 64, 94, 124**, icons from x = **128**, pitch **20**, squeezed (see below) | `COLONY2.LBX`: unit icons 0 (food), 1 (industry), 2 (research), 3 (BC); tens icons 4 + kind (BC ten = 7); the dim "shipped in" pictures 8 + kind (units) and 12 + kind (tens); 16 x 23 | per kind `k`: gross output `g` = s16 at +0xE7 + 2k, upkeep byte `u` = +0xEF + k, net value `n` = s16 at +0xF3 + 2k; colony +0x08 = pollution `P` (s16) |
+| (layout of a row) | | | see "Production rows" below |
 | **Government icon** | (310,32) | `COLONY2.LBX` 19 + government (player +0x89F), 24 x 24 | player +0x89F (4 in the test save -> entry 23, verified 473 / 473 pixels) |
 | **Morale faces** | row y 33, from x 340, step 30 (squeezed), up to 20 | `COLONY2.LBX` 16 / 17 / 18 (16 x 23), wee set 43..45 | colony +0x07 (s8, halved; faces = abs(value / 2), at most 20; positive = one picture, negative = the other; for player +0x89F >= 6 the code draws no faces; hypothesis) (static) |
 | **Population rows**: farmers, workers, scientists | row y = **62 + 30 job**, x = **310 + 30 i** (step shrinks when the row would pass x 510) | `RACEICON.LBX` entry **`race * 13 + 2 * job + 1`**, 28 x 28; `race` = player byte +0x25 of the pop's owner; a conquered pop uses `race * 13 + 12` | colony pop records `pop[k]` = dword at +0x0C + 4k, k < population (+0x0A): bits 0..3 race nibble, **bits 7..8 job** (0 farmer, 1 worker, 2 scientist), **bit 9 "employed"** (0x200), bit 10 conquered; an unemployed pop (bit 9 clear) is not drawn in a row and switches the panel frame to `COLPUPS.LBX` 6. **Verified:** the 8 pops of the test colony (`0x200` x4, `0x280` x2, `0x300` x2) at (310 + 30 i, 62 / 92 / 122), 336 / 336, 296 / 296, 261 / 261 pixels |
@@ -189,6 +190,34 @@ left, three **population rows** and a morale row at the centre and the productio
 | **Mouse fields** | pop and production rows: (310,32)-(510,61) morale, (128,32)-(301,61) BC, (128,62)-(301,91) food, (128,92)-(301,121) industry, (128,122)-(301,151) research; a click on a pop icon moves that colonist to the next job; building and satellite hit boxes from the 7 x 7 corner table | | |
 
 The text drawing uses the colony font set (font 3 with outline colour 0x50), the shared text colour arrays; texts are not described further here (the game text drawing is a separate issue).
+
+## Production rows (verified 2026-12-15, #94)
+
+The row routine (`colony_production_row_draw`, one call per kind, args: start x 128, limit 301, pitch 20, frame 0) reads
+`g`, `u`, `n` of its kind `k` (above), `P` and, for the food and industry rows, the industry values (`u1` = +0xF0, `n1` =
++0xF5 = the industry used up by the upkeep, see `economy.md` step 9). Counts are tens and units (`x / 10`, `x % 10`,
+C division, a negative count draws nothing). **Slots** are drawn left to right, one icon or one empty slot each:
+
+1. **Spent part** (icons of kind `k`, tens then units): `s = g` when the low byte of `n` (as a signed byte) is not
+   negative and not (`k` = 1 and `u1 > 0`); else `s = g - |n|` (`k` != 1) or `max(0, g - u1)` (`k` = 1). So a food row
+   with a surplus shows the output minus the kept part, a row with no recorded split shows its total.
+2. **Extra icons** when `k` = 1: `P` as pollution icons (the "shipped in" picture of industry, entry 9 / 13 for tens);
+   when `k` = 0: `|n1|` as industry icons (race with industry upkeep). When there are any: one empty slot after them.
+3. **One empty slot, always.**
+4. **Net part** `|n|` (not for industry): if `n > 0` (food shipped in): the shipped-in pictures of kind `k`, then
+   `max(0, u - (n + g))` shortage icons (the shipped-in picture with a one pixel outline of colour 0xED in a 30 x 30
+   bitmap, picture at (1,1): **hypothesis, not seen in a capture**); otherwise `|n|` ordinary icons of kind `k`.
+
+**Squeeze:** `pitch = min(20, max(1, 167 / count))` with 167 = 301 - 128 - 20 / 3 and `count` = all tens and units of the
+four counts (incl. the net and shortage ones) + 1 when `n != 0` (not industry) + 1 when there are extra icons; the empty
+slot that is always drawn is not counted. The same function squeezes the population rows (start 310, limit 510, pitch
+30: `min(30, 190 / count)`, 8 icons give 23, verified).
+
+*Verified against three captures (colonies of pop 15, 3, 4):* surplus with a ten icon (16 made, 15 eaten, 1 kept: ten icon + 5 units,
+gap, 1 unit), industry 16 with pollution 1 (ten icon + 6 units + one pollution icon), shipped-in food (2 or 3 bright
+icons, gap, one dim icon) and the BC row (3, gap, ten + 2); all pixels of the rows equal. A food deficit without shipping
+(`n` = 0) is only the output as bright icons. The industry-icons-in-the-food-row rule comes from the code and from the
+save values of a colony with industry upkeep, not from a capture.
 
 ## System panel (static)
 
@@ -223,15 +252,24 @@ The remake's read-only colony screen (`ui::ColonyScreen`, `docs/design/ui-screen
 backdrop, panel frame (5 or 6), building grid, satellites, pop icons, the four production rows, government icon and
 the CHANGE / RETURN / LEADERS buttons. Its data-gated test compares every colour pixel (index below 0xF0) of these layers
 with the captures above: 65,129 / 118,342 / 73,155 pixels equal, none different (base colony, variants A and B,
-2026-12-15). The grid uses `sim::Rng` seeded with the colony index, a generator of its own: opening the screen never
+2026-12-15, before the fixes below). The grid uses `sim::Rng` seeded with the colony index, a generator of its own: opening the screen never
 touches the simulation's generator, and nothing writes the save (the queue compaction on leaving is not done). The
 star system popup of the remake is a placeholder (plain boxes) until its pictures are examined.
+
+**Blend pixels (#93, 2026-12-15):** buildings and satellites are translucent pictures: their ground pads are blend
+classes that darken what lies under them (the blend tables of `formats/lbx-images.md`), they are not colours. The
+remake builds the tables from the font archive's blend colours and the screen palette (`render::make_blend_table`, one
+per palette change) and `Surface::draw` applies them to translucent sprites; before, the pads were written as the
+palette colours 0xF0..0xFF, bright purple. The data test compares the pad pixels with the captures: 82-97 % equal in 6
+captures, the rest lies over roads and plants that are not drawn yet. The rows (#94) and the population squeeze (190 px)
+are exact (all pixels of rows and pops equal in six captures).
 
 ## Not yet covered
 
 - Vegetation and road placement as a procedure (the `rnd` call order of `colony_roads_build` / `colony_veggies_build`
-  is described above but not reproduced; their sprites are blend-heavy and need the blend tables).
-- The general layout rule of the production icon rows (spent / gap / net) beyond the verified examples.
+  is described above but not reproduced; their sprites are blend-heavy, the blend tables exist now).
+- The shortage icon of the production rows (outlined shipped-in picture) and the industry icons of the food row: from the
+  code, no capture yet. The roads and plants under the pads decide the last 3-18 % of the pad pixels.
 - Text drawing, the system panel positions, the mini galaxy-map box mode, scan/hover popups, colonist-move mode.
 - Several states with the same colony but other game data: other planet types besides 8 and 5, outposts (a planet with
   `display_mode` 2), AI colonies viewed through a scan, more than 36 buildings (replacement slots).
