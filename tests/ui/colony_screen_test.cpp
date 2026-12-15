@@ -261,6 +261,6 @@ TEST_CASE("colony screen: a production row of more than 8 icons is squeezed", "[
     ui::Surface s;
     ui::draw_colony_screen(s, **art);
     CHECK(s.pixels().at({128 + 18 * 8, 124}) == 42);
-    CHECK(s.pixels().at({128 + 20, 124}) == 0);
+    CHECK(s.pixels().at({128 + 20 * 8, 124}) == 0);  // not where an unsqueezed ninth icon would be
     CHECK(s.pixels().at({128 + 20 * 7, 94}) == 41);
 }
