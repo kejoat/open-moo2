@@ -427,7 +427,11 @@ exit), so the picture is a pure function of the save; a quirk swaps a house jitt
 = colony bytes +0x136 + id (ids 0..48). Pop icons by race and job, production icons in four rows; growth
 accumulators are 10 entries (u16 at +0xB4, s16 at +0xC8). **Side effect:** leaving the screen compacts the build
 queue and turns an empty first slot into the default item, so merely viewing changes the save (a read-only view in
-the remake must not). Open: roads/vegetation, the production row layout rule, the left system panel, texts, popups.
+the remake must not). Open: roads/vegetation, the left system panel, texts, popups. **Blending and rows (#93, #94,
+verified 2026-12-15 against captures):** picture colours 0xF0..0xFF are blend classes, mixed with the pixel below
+through tables the original builds at start-up from the palette (ported: `render/blend`); building and satellite pads
+are such translucent pixels. The food and industry rows show the net value (a deficit and pollution have their own
+icons); the population row squeezes its icons into 190 pixels, the production rows into 167.
 
 ## Diplomacy (#90, [`docs/re/diplomacy.md`](../docs/re/diplomacy.md))
 
