@@ -213,6 +213,12 @@ an area map of the 273 in-place edits: [`docs/re/patch-150.md`](../docs/re/patch
   4; the outline of colour-slot-0 pixels uses palette index 1, the others 2; empire colour -> palette index pairs are in
   the doc. In the whole-galaxy view names stick to the window edges, zoomed in they are cut per pixel. Open: the
   highlighted name under the pointer, an upper-case rule, wormhole lines.
+- **Mouse pointer** (#84, [`docs/re/mouse-pointer.md`](../docs/re/mouse-pointer.md); *verified 2026-12-15* by pixel
+  comparison with headless captures, 576/576 and 238/238 pixels): the game draws its own pointer as an overlay, image
+  n - 1 of the screen palette's 20 cursor pictures with its top-left pixel at the mouse position, index 0 transparent,
+  clipped at 640 x 480. The number n comes from the screen's mouse-field table (12-byte records: number and rectangle;
+  the last matching record wins; 0 = no pointer). Main menu, galaxy map, planet list and star popup use number 1; the
+  meaning of the other numbers is a *hypothesis*. The remake shows it in Classic (`--pointer original|system`).
 - **Save part 4** (#77, `save.md` part 4, *verified 2026-12-15* unless marked): the original's load routine reads the
   tail tables in a fixed order that fills the reserved last 1000 bytes exactly; after a load every tail table in memory
   equals the file except the nebula block. The settings block at 0x2E is the game's settings file; a load restores only
