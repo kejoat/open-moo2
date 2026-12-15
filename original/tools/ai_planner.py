@@ -527,3 +527,73 @@ def _build_ship_item(g, pi, hooks, p, lst, c, idx, war, reserve, rec_c, rec_i, d
         del lst[idx]
         nm.w32(wanted, nm.i32(wanted) - sub)
     return no_ships
+
+
+# --- the design refresh and the ship upgrade cheat ---------------------------------------------------------------------
+UPGRADE_STARDATE = 0x88DB                    # the cheat works only after this stardate
+UPGRADE_BASE = (2, 10, 35, 50, 115)          # by difficulty, added to the desirability of the best refit candidate
+REFIT_HEADER, REFIT_ENTRY, REFIT_SIZE = 2, 6, 0xBBA   # list per empire: s16 count, then (s16 ship, s32 desirability)
+
+
+def refresh_queued_designs(g: "E.Game", hooks: Hooks, p: int, our_colonies: list[int]) -> None:
+    """Warships (kind 0) at the head of a colony's queue take the empire's current design of their hull class (the
+    doom-star class takes a fresh doom-star design, loaded again while its cost field is 0)."""
+    col, ships, pl = g.colonies, g.ships, g.players
+    buf = bytearray(DESIGN_SIZE)
+    for c in reversed(our_colonies):
+        q = col.i16(c, 0x115)
+        if q > -100:
+            continue
+        s = -(q + 100)
+        if ships.u8(s, 0x11) != 0:
+            continue
+        hull = ships.u8(s, 0x10)
+        if hull < 5:
+            d0 = pl.off(p, P_DESIGN0 + hull * DESIGN_SIZE)
+            src = bytes(pl.data[d0:d0 + DESIGN_SIZE])
+        else:
+            if struct.unpack_from("<h", buf, 0x5E)[0] == 0:
+                hooks.doom_design(p, buf)
+            src = bytes(buf)
+        o = ships.off(s, 0)
+        ships.data[o:o + DESIGN_SIZE] = src
+
+
+def upgrade_cheat(g: "E.Game", pi: PlannerInputs, hooks: Hooks, p: int, refit: bytearray, stardate: int,
+                  difficulty: int, population_total: int | None = None) -> None:
+    """Late in the game an AI empire with at least two colonies may refit ships in orbit to the newest designs for
+    free: a draw against the best candidate's desirability (list sorted, best last) and one against its population."""
+    n = struct.unpack_from("<h", refit, 0)[0]
+    if stardate <= UPGRADE_STARDATE or n == 0:
+        return
+    pl, ships = g.players, g.ships
+    last = struct.unpack_from("<i", refit, REFIT_HEADER + REFIT_ENTRY * (n - 1) + 2)[0]
+    limit = (2 * (UPGRADE_BASE[difficulty] + last)) & 0xFFFFFFFF
+    flag = int(g.rng.rnd(900) <= limit)
+    if pi.info.s16(p, 0) < 2 or g.rng.rnd(pl.i16(p, 0xA6)) <= 8:
+        flag = 0
+    k = n
+    while k != 0 and flag != 0:
+        k -= 1
+        base = REFIT_HEADER + REFIT_ENTRY * k
+        s = struct.unpack_from("<h", refit, base)[0]
+        star = ships.i16(s, 0x65)
+        if pi.enroute_human[star * 10 + 3] != 0:
+            continue
+        if g.stars.u8(star, 0x38) & ~(1 << p) & 0xFFFFFFFF != 0:
+            continue
+        hull = ships.u8(s, 0x10)
+        o = ships.off(s, 0)
+        if hull < 5:
+            d0 = pl.off(p, P_DESIGN0 + hull * DESIGN_SIZE)
+            ships.data[o:o + DESIGN_SIZE] = pl.data[d0:d0 + DESIGN_SIZE]
+        else:
+            buf = bytearray(DESIGN_SIZE)
+            hooks.doom_design(p, buf)
+            ships.data[o:o + DESIGN_SIZE] = buf
+        count = struct.unpack_from("<h", refit, 0)[0] - 1
+        struct.pack_into("<h", refit, 0, count)
+        flag -= 1
+        length = (count - k) * REFIT_ENTRY
+        if length > 0:
+            refit[base:base + length] = refit[base + REFIT_ENTRY:base + REFIT_ENTRY + length]
