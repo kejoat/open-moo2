@@ -17,6 +17,7 @@
 #include <thread>
 #include <vector>
 
+#include "openmoo2/app/input_script.hpp"
 #include "openmoo2/audio/stream.hpp"
 #include "openmoo2/content/data_files.hpp"
 #include "openmoo2/content/edition.hpp"
@@ -532,6 +533,25 @@ int run(const Options& options) {
     OPENMOO2_LOG_SCOPE("app::run", "mode={} headless={} frames={} load={}",
                        options.presentation == Presentation::classic ? "classic" : "modern", options.headless,
                        options.frames, options.load);
+    InputScript script;
+    std::int64_t frame_limit = options.frames;
+    if (!options.input_script.empty()) {
+        auto loaded = load_input_script(options.input_script);
+        if (!loaded) {
+            report_error(loaded.error());
+            return 1;
+        }
+        script = std::move(*loaded);
+    }
+    if (frame_limit == 0 && (!script.events.empty() || !options.snap_at.empty())) {
+        // A scripted run without --frames ends one frame after its last event or screenshot.
+        std::int64_t last = script.events.empty() ? 0 : script.events.back().tick;
+        for (const auto& s : options.snap_at) {
+            last = std::max(last, s.first);
+        }
+        frame_limit = last + 1;
+    }
+    std::size_t next_event = 0;
     Session session;
     std::unique_ptr<ui::Screen> base;
     std::unique_ptr<ui::Screen> colony;  // --colony: the colony screen over the map
@@ -599,7 +619,7 @@ int run(const Options& options) {
     auto next_tick = Clock::now();
     std::int64_t frame = 0;
     bool running = true;
-    while (running && (options.frames == 0 || frame < options.frames)) {
+    while (running && (frame_limit == 0 || frame < frame_limit)) {
         for (const platform::Event& e : window.poll_events()) {
             switch (e.type) {
                 case platform::EventType::quit:
@@ -632,6 +652,10 @@ int run(const Options& options) {
                     break;
             }
         }
+        // Scripted input of this tick, through the same path as the translated platform events.
+        while (next_event < script.events.size() && script.events[next_event].tick <= frame) {
+            stack.handle(script.events[next_event++].event);
+        }
         if (stack.finished()) {
             break;
         }
@@ -656,6 +680,12 @@ int run(const Options& options) {
         stack.draw(surface);
         place_screen(surface.pixels(), canvas, bar_index);
         window.present(canvas, surface.rgb_palette(), p);
+        for (const auto& [tick, path] : options.snap_at) {
+            if (tick == frame && !write_snapshot(surface, path)) {
+                report_error(std::format("cannot write the screenshot '{}'", path));
+                return 1;
+            }
+        }
         ++frame;
         if (options.headless) {
             std::this_thread::sleep_for(std::chrono::milliseconds(1));

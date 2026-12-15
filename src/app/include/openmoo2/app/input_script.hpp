@@ -1,0 +1,36 @@
+#pragma once
+// Scripted input for headless test runs (--input-script): events at fixed ticks, fed into the screen stack through the
+// same InputEvent path the translated SDL events take. Format, one command per line ('#' starts a comment):
+//   at <tick> key <name>              <name>: escape enter backspace tab space left right up down page_up page_down
+//                                     home end f1..f12, a letter a-z or a digit 0-9; optional prefix shift+ ctrl+ alt+
+//   at <tick> click <x> <y> [button]  move, press and release; x 0..639, y 0..479 (screen pixels); button left
+//                                     (default), right or middle
+//   at <tick> move <x> <y>            move the mouse only
+// A tick is the index of the main loop frame (0 = the first); in a headless run it is also the screen clock. Events of
+// one tick run in file order, before that frame's tick and drawing.
+#include <cstdint>
+#include <string>
+#include <string_view>
+#include <vector>
+
+#include "openmoo2/core/expected.hpp"
+#include "openmoo2/ui/input.hpp"
+
+namespace openmoo2::app {
+
+struct ScriptedEvent {
+    std::int64_t tick = 0;
+    ui::InputEvent event{};
+};
+
+struct InputScript {
+    std::vector<ScriptedEvent> events;  // sorted by tick, file order within a tick
+};
+
+// `source` names the file in error messages. Errors name file, line and the offending value.
+[[nodiscard]] Expected<InputScript, std::string> parse_input_script(std::string_view text, std::string_view source);
+
+// Reads and parses a script file.
+[[nodiscard]] Expected<InputScript, std::string> load_input_script(const std::string& path);
+
+}  // namespace openmoo2::app

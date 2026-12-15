@@ -1,0 +1,115 @@
+// Scripted input (--input-script, --snap-at): the parser and a data-free headless run of the test picture.
+#include "openmoo2/app/input_script.hpp"
+
+#include <catch2/catch_test_macros.hpp>
+#include <filesystem>
+#include <fstream>
+
+#include "../test_tmp.hpp"
+#include "openmoo2/app/app.hpp"
+#include "openmoo2/core/log.hpp"
+
+using namespace openmoo2;
+
+namespace {
+void write_text(const std::filesystem::path& p, const std::string& text) {
+    std::ofstream(p, std::ios::binary) << text;
+}
+std::string error_of(std::string_view text) {
+    const auto r = app::parse_input_script(text, "s.txt");
+    REQUIRE_FALSE(r);
+    return r.error();
+}
+}  // namespace
+
+TEST_CASE("input script: keys, clicks and moves are parsed in tick order", "[app][input-script]") {
+    const auto r = app::parse_input_script(
+        "# comment\n\nat 5 key escape\nat 2 click 10 20 right  # trailing\nat 2 key shift+a\nat 3 move 639 479\nat 4 "
+        "key f12\n",
+        "s.txt");
+    REQUIRE(r);
+    const auto& e = r->events;
+    REQUIRE(e.size() == 7);
+    CHECK(e[0].tick == 2);
+    CHECK(e[0].event.type == ui::InputEvent::Type::mouse_move);
+    CHECK(e[0].event.pos == render::Point{10, 20});
+    CHECK(e[1].event.type == ui::InputEvent::Type::mouse_down);
+    CHECK(e[1].event.button == ui::MouseButton::right);
+    CHECK(e[2].event.type == ui::InputEvent::Type::mouse_up);
+    CHECK(e[3].event.key == ui::Key::character);  // file order inside tick 2: the click first, then the key
+    CHECK(e[3].event.character == 'a');
+    CHECK(e[3].event.shift);
+    CHECK(e[4].event.type == ui::InputEvent::Type::mouse_move);
+    CHECK(e[5].event.key == ui::Key::function);
+    CHECK(e[5].event.number == 12);
+    CHECK(e[6].tick == 5);
+    CHECK(e[6].event.key == ui::Key::escape);
+}
+
+TEST_CASE("input script: errors name file, line and value", "[app][input-script]") {
+    CHECK(error_of("at 1 key escape\nat x key escape\n") == "s.txt:2: tick must be a whole number >= 0, got 'x'");
+    CHECK(error_of("at 1 key f13\n").starts_with("s.txt:1: unknown key 'f13'"));
+    CHECK(error_of("at 1 click 640 0\n") == "s.txt:1: x must be a whole number 0..639, got '640'");
+    CHECK(error_of("at 1 click 0 480\n") == "s.txt:1: y must be a whole number 0..479, got '480'");
+    CHECK(error_of("at 1 click 0 0 up\n") == "s.txt:1: button must be left, right or middle, got 'up'");
+    CHECK(error_of("at 1 jump\n").starts_with("s.txt:1: unknown command 'jump'"));
+    CHECK(error_of("hello\n").starts_with("s.txt:1: expected 'at <tick>"));
+    CHECK(error_of("at 1\n").starts_with("s.txt:1: expected 'at <tick>"));
+    CHECK(error_of("at 1 key\n") == "s.txt:1: 'key' takes one key name");
+    CHECK(error_of("at 1 key a b\n") == "s.txt:1: 'key' takes one key name");
+}
+
+TEST_CASE("input script: a missing file is an error naming it", "[app][input-script]") {
+    const auto r = app::load_input_script("no-such-script.txt");
+    REQUIRE_FALSE(r);
+    CHECK(r.error().find("no-such-script.txt") != std::string::npos);
+}
+
+TEST_CASE("headless run of the test picture: scripted Escape ends it, screenshots at ticks", "[app][input-script]") {
+    const auto dir = test::unique_root("openmoo2-input-script");
+    std::filesystem::create_directories(dir);
+    write_text(dir / "script.txt", "at 3 key escape\n");
+    app::Options o;
+    o.headless = true;
+    o.mute = true;
+    o.skip_intro = true;
+    o.window_size = {1280, 960};
+    o.input_script = (dir / "script.txt").string();
+    o.snap_at = {{1, (dir / "t1.png").string()}, {50, (dir / "t50.png").string()}};
+    o.frames = 100;
+    CHECK(app::run(o) == 0);
+    CHECK(std::filesystem::exists(dir / "t1.png"));
+    CHECK(std::filesystem::file_size(dir / "t1.png") > 100);
+    CHECK_FALSE(std::filesystem::exists(dir / "t50.png"));  // the program had quit at tick 3
+}
+
+TEST_CASE("headless run without --frames ends after the last scripted tick", "[app][input-script]") {
+    const auto dir = test::unique_root("openmoo2-input-script2");
+    std::filesystem::create_directories(dir);
+    write_text(dir / "script.txt", "at 2 move 5 5\n");
+    app::Options o;
+    o.headless = true;
+    o.mute = true;
+    o.skip_intro = true;
+    o.window_size = {640, 480};
+    o.input_script = (dir / "script.txt").string();
+    o.snap_at = {{4, (dir / "t4.png").string()}};
+    CHECK(app::run(o) == 0);
+    CHECK(std::filesystem::exists(dir / "t4.png"));
+}
+
+TEST_CASE("options: --input-script and --snap-at need --headless", "[app][input-script]") {
+    const std::vector<std::string_view> ok{"--headless", "--input-script", "s.txt", "--snap-at", "3",
+                                           "a.png",      "--snap-at",      "9",     "b.png"};
+    const auto r = app::parse_options(ok);
+    REQUIRE(r.error.empty());
+    CHECK(r.options.input_script == "s.txt");
+    REQUIRE(r.options.snap_at.size() == 2);
+    CHECK(r.options.snap_at[1] == std::pair<std::int64_t, std::string>{9, "b.png"});
+    const std::vector<std::string_view> no_headless{"--snap-at", "3", "a.png"};
+    CHECK(app::parse_options(no_headless).error.find("--headless") != std::string::npos);
+    const std::vector<std::string_view> bad{"--headless", "--snap-at", "x", "a.png"};
+    CHECK(app::parse_options(bad).error == "--snap-at needs a tick >= 0 and a file, got tick 'x'");
+    const std::vector<std::string_view> missing{"--headless", "--snap-at", "3"};
+    CHECK_FALSE(app::parse_options(missing).error.empty());
+}

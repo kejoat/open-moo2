@@ -31,6 +31,13 @@ foreach(mode classic modern)
              COMMAND openmoo2 --headless --frames 5 --${mode} --window 1280x960 --log warn --skip-intro --mute)
     set_tests_properties(smoke_openmoo2_${mode} PROPERTIES TIMEOUT 60)
 endforeach()
+# Scripted input end to end through the real program: Escape at tick 2 ends the test picture after the tick-1 shot.
+file(WRITE "${CMAKE_CURRENT_BINARY_DIR}/smoke-input-script.txt" "at 2 key escape\n")
+add_test(NAME smoke_openmoo2_input_script
+         COMMAND openmoo2 --headless --mute --skip-intro --log warn --window 640x480
+                 --input-script "${CMAKE_CURRENT_BINARY_DIR}/smoke-input-script.txt" --snap-at 1
+                 "${CMAKE_CURRENT_BINARY_DIR}/smoke-input-script.png")
+set_tests_properties(smoke_openmoo2_input_script PROPERTIES TIMEOUT 60)
 add_test(NAME smoke_openmoo2_viewer_help COMMAND openmoo2-viewer --help)
 set_tests_properties(smoke_openmoo2_viewer_help PROPERTIES PASS_REGULAR_EXPRESSION "--compose")
 add_test(NAME smoke_openmoo2_tool COMMAND openmoo2-tool --json version show)
