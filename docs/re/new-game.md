@@ -9,6 +9,7 @@ picture entries against the captures, and the C++ screens compared pixel for pix
 main menu -> new game options -> race selection -> ruler name -> banner colour -> (galaxy generation)
           -> galaxy map with the home star name prompt -> galaxy map
 ```
+(the remake has every step but the home star name prompt)
 
 The docs name no race, option or star texts (the screens take every text from the player's data); texts are referred to by
 the number of the string table that holds them. All positions are screen pixels (640x480); "frame" is the frame of a
@@ -105,19 +106,39 @@ description lines.
   artifacts k 16, no food world k 18 (checked: the race with the large-home trait has k 14 set, the aquatic one k 12).
   The home star names are `STARNAME.LBX` entry 0 (13 records, race number = record).
 
-## Ruler name and banner colour (not made in the remake)
+## Ruler name and banner colour (issue #142, made in the remake)
 
-- **Ruler name:** a dialog (about 288 x 154 at x 178, y 125) over `RACEOPT.LBX` 0 with the prompt text, a text field
-  holding the race's default ruler name with a text cursor, and an ACCEPT button at about (322, 238). The background is
-  `RACEOPT.LBX` 0 with palette 9 (**pixel equal outside the dialog**, 256,800 pixels equal, 0 differ). The dialog picture is
-  `INBOX.LBX` 0 (288 x 151, two frames) at x 177, y 125 by 98 % of its pixels, but its colours do not equal any palette we
-  tried (its own palette part, which would also change the background, is evidently not applied as is): **open**.
-- **Default ruler names:** `RACENAME.LBX` has 104 records of 20 bytes = 8 names per race (record = 8 * race + k); the
-  default name is one of the eight (two races showed k = 1 and k = 7: *hypothesis:* drawn at random).
-- **Banner colour:** a panel (`RACESEL.LBX` 32, 534 x 341) with a heading and eight banners in two rows of four (red, yellow,
-  green, grey / blue, brown, purple, orange by their colours); a click on one picks it. The first banner is at about (137, 190).
-  Positions and palette not examined further.
-- The remake takes the first banner colour and the race's first default ruler name until these two screens are made.
+Both screens use `RACEOPT.LBX` 0 as the background (palette 9 plus its colour part for 0..127). Verified 2026-12-15 (headless
+instance 13, 1.31 English): the remake's screens are pixel equal with 10 captures (3 races, cursor on and off, long text).
+
+- **Ruler name dialog.** Draw order: the background; `INBOX.LBX` 0 (288 x 151; its palette part has the 32 colours 0..31) at
+  **(177, 125)**; `INBOX.LBX` 1 (98 x 28, the accept button, 2 frames, only frame 0 is shown: **no pressed look**, verified) at
+  **(273, 225)**; the title; the name; the text cursor. **The dialog colours are matched, not loaded:** the picture's 32 palette
+  colours are *not* put into the screen palette (that would repaint the background); every pixel of the picture takes the
+  index of the **nearest colour of the current screen palette** (squared distance of the 6-bit values, lowest index wins ties;
+  verified for the dialog, the button and the text, with three different races). The screen palette is palette 9 with the colour
+  part of `RACEOPT.LBX` 0 (0..127) and the **portrait colour part of the chosen race** (`RACESEL.LBX` 15 + race, 128..255), which
+  stays loaded from the race screen; so the dialog's look depends on the race (a race 0 capture does not fit a race 9 palette).
+- **Texts.** Title = message 26 of the message archive `KENTEXT1.LBX` (entry `6 * 26 + language`), font 4, drawn at
+  `x = 320 - width / 2` (the advance sum incl. the spacing after the last glyph), y 147; colour slots 0, 1, 2 = the nearest
+  screen colours of the dialog colours 10, 26 and 20. Name: font 3 at **(221, 186)**, slot 0 = the nearest colour of the 6-bit
+  colour (1, 0, 0), slot 1 = the nearest of dialog colour 20. Cursor: an 8 x 1 line at `(221 + width, 196)` in that colour, blinking;
+  the period was not measured (the remake assumes half a second on and off).
+- **Input.** The field opens with the race's default ruler name (below). A key adds a character while the **text width before it
+  is below 103 pixels** (font 3 advance sum; verified at the boundary: a text of width 102 took one more character, 103 did not;
+  so about 14 characters of average width, 7 of the widest). Backspace deletes the last character. **Enter accepts, also with an
+  empty name.** A click on the accept button accepts when pressed and released on it; released outside it does nothing. Escape does
+  nothing. The remake takes letters (shift = upper case), digits and the space; other characters were not examined.
+- **Default ruler names:** `RACENAME.LBX` has 104 records of 20 bytes = 8 names per race (record = 8 * race + k). Four fresh starts
+  gave k = 1, 7, 5 and 6 for different races: *hypothesis:* drawn at random from the eight (the remake draws with the seed).
+- **Banner colour screen.** Draw order: the background; `RACESEL.LBX` 32 (534 x 341, with a colour part for 128..255) at **(55, 67)**;
+  the eight banners = the race's emblem in 8 colours, `RACESEL.LBX` entry `34 + 8 * race + colour` (13 races x 8 = 104 pictures),
+  top-left corners x 96 / 220 / 344 / 467, y 145 (colours 0..3: red, yellow, green, grey) and y 281 (colours 4..7: blue, brown,
+  purple, orange); the pictures differ by one pixel in size (84, 83, 84, 85 wide / 85, 84, 85, 86). Nothing changes under the pointer
+  and nothing when the button is pressed; a click (press and release on one banner) picks the colour and starts the galaxy. The
+  chosen banner is the colour of the player's home star name on the start map (verified for green and brown).
+- The galaxy map then opens with the home star name prompt (same kind of dialog, title "enter home star name", the race's home
+  name in the field, the accept button); the remake does not draw it yet.
 
 ## Starting the galaxy
 
@@ -152,7 +173,7 @@ pressed; difficulty 4 + huge + organic rich + 8 players + pre-warp + tactical on
 
 ## Open points
 
-- Ruler name and banner screens (above), the custom race screen, the race description lines, the idle credits, the title
+- The custom race screen, the race description lines, the idle credits, the title
   animation, the difficulty picture animation, the menu's pressed look, what enables continue / load game, whether the options
   screen keeps its last values between games (and in which file), the first highlight of the race screen, the AI races' draw
   (needed for exact parity when the AI races change the home worlds), the initial fleets.

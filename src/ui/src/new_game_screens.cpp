@@ -1,6 +1,7 @@
 #include "openmoo2/ui/new_game_screens.hpp"
 
 #include <format>
+#include <limits>
 
 namespace openmoo2::ui {
 namespace {
@@ -419,6 +420,256 @@ Transition RaceSelectScreen::handle(const InputEvent& e) {
 
 void RaceSelectScreen::draw(Surface& surface) {
     draw_race_select(surface, *art_, state_);
+}
+
+}  // namespace openmoo2::ui
+
+namespace openmoo2::ui {
+namespace {
+
+constexpr std::size_t kInboxEntryDialog = 0;
+constexpr std::size_t kInboxEntryAccept = 1;
+constexpr std::size_t kRulerTitleMessage = 26;  // KENTEXT1.LBX message "enter ruler name"
+constexpr std::size_t kRulerTitleFont = 4;
+constexpr std::size_t kRulerNameFont = 3;
+constexpr std::size_t kRaceSelPortrait = 15;
+constexpr std::size_t kRaceSelPanel = 32;
+// The field text takes its colours from the dialog's 32 colours and an almost black one, matched to the screen
+// palette like the dialog itself (verified for three races' portrait palettes).
+constexpr std::size_t kRulerTextDialogColour = 20;
+constexpr formats::Vga6 kRulerTextShade{1, 0, 0};
+
+// Index of the screen colour nearest to `c` (squared distance of the 6-bit values, the lowest index wins ties).
+std::uint8_t nearest_colour(const formats::Vga6Palette& screen, const formats::Vga6& c) {
+    std::uint8_t best = 0;
+    int best_distance = std::numeric_limits<int>::max();
+    for (std::size_t i = 0; i < screen.size(); ++i) {
+        const int dr = int{screen[i].r} - int{c.r};
+        const int dg = int{screen[i].g} - int{c.g};
+        const int db = int{screen[i].b} - int{c.b};
+        const int d = dr * dr + dg * dg + db * db;
+        if (d < best_distance) {
+            best_distance = d;
+            best = static_cast<std::uint8_t>(i);
+        }
+    }
+    return best;
+}
+
+// The sprite with every colour index < part.colours.size() replaced by the screen colour nearest to the part's colour.
+render::Sprite remapped(const render::Sprite& sprite, const formats::Vga6Palette& screen,
+                        const formats::PalettePart& part) {
+    std::array<std::uint8_t, 256> table{};
+    for (std::size_t i = 0; i < table.size(); ++i) {
+        table[i] = static_cast<std::uint8_t>(i);
+    }
+    for (std::size_t i = 0; i < part.colours.size() && part.start + i < table.size(); ++i) {
+        table[part.start + i] = nearest_colour(screen, part.colours[i]);
+    }
+    render::Sprite out = sprite;
+    for (std::uint8_t& b : out.bytes) {
+        b = table[b];
+    }
+    return out;
+}
+
+}  // namespace
+
+Expected<std::shared_ptr<const RulerNameArt>, std::string> load_ruler_name_art(Assets& assets, std::uint8_t race) {
+    auto art = std::make_shared<RulerNameArt>();
+    Loader l(assets, "ruler name");
+    if (auto pal = palette_entry(l, assets, kNewGamePalette)) {
+        art->base_palette = pal->colours;
+        art->pointer_images = pal;
+    }
+    art->frame_palette = l.palette_part(kRaceOpt, 0);
+    art->portrait_palette = l.palette_part(kRaceSel, kRaceSelPortrait + race % kRaceButtons);
+    art->dialog_palette = l.palette_part("INBOX.LBX", kInboxEntryDialog);
+    art->frame = l.sprite(kRaceOpt, 0);
+    art->dialog = l.sprite("INBOX.LBX", kInboxEntryDialog);
+    art->accept = l.sprite("INBOX.LBX", kInboxEntryAccept);
+    auto fonts = assets.fonts();
+    if (fonts) {
+        art->fonts = *fonts;
+    } else {
+        l.note(fonts.error());
+    }
+    auto title = assets.language_message("KENTEXT1.LBX", kRulerTitleMessage);
+    if (title) {
+        art->title = *title;
+    } else {
+        l.note(title.error());
+    }
+    if (!l.error().empty()) {
+        return Unexpected<std::string>{l.error()};
+    }
+    return std::shared_ptr<const RulerNameArt>{std::move(art)};
+}
+
+void draw_ruler_name(Surface& surface, const RulerNameArt& art, const RulerNameState& state) {
+    start_screen(surface, art.base_palette, art.pointer_images);
+    if (art.frame_palette) {
+        surface.apply(*art.frame_palette);
+    }
+    if (art.portrait_palette) {
+        surface.apply(*art.portrait_palette);
+    }
+    surface.draw(*art.frame, {0, 0});
+    const formats::PalettePart empty{};
+    const formats::PalettePart& part = art.dialog_palette ? *art.dialog_palette : empty;
+    surface.draw(remapped(*art.dialog, surface.palette(), part), kRulerDialogAt);
+    surface.draw(remapped(*art.accept, surface.palette(), part), kRulerAcceptAt);
+    // Title and field text take dialog colours (numbers of its 32 colours) matched to the screen palette like the
+    // dialog.
+    const auto dialog_colour = [&](std::size_t k) {
+        return part.colours.size() > k ? nearest_colour(surface.palette(), part.colours[k]) : std::uint8_t{116};
+    };
+    render::TextStyle title;
+    title.font = kRulerTitleFont;
+    const std::uint8_t title_ink = dialog_colour(kRulerTextDialogColour);
+    title.colours = {dialog_colour(10), dialog_colour(26), title_ink, title_ink,
+                     title_ink,         title_ink,         title_ink, title_ink};
+    const std::int32_t title_width = render::text_width(*art.fonts, title, art.title);
+    render::draw_text(surface.pixels(), *art.fonts, title, {kRulerTitleCentreX - title_width / 2, kRulerTitleY},
+                      art.title, nullptr);
+    render::TextStyle field;
+    field.font = kRulerNameFont;
+    const std::uint8_t ink = title_ink;
+    field.colours = {nearest_colour(surface.palette(), kRulerTextShade), ink, ink, ink, ink, ink, ink, ink};
+    render::draw_text(surface.pixels(), *art.fonts, field, kRulerNameAt, state.name, nullptr);
+    if (state.cursor_on) {
+        const std::int32_t x = kRulerNameAt.x + render::text_width(*art.fonts, field, state.name);
+        for (std::int32_t dx = 0; dx < kRulerCursorWidth; ++dx) {
+            surface.pixels().put({x + dx, kRulerCursorY}, ink);
+        }
+    }
+}
+
+bool ruler_name_has_room(const RulerNameArt& art, const std::string& name) {
+    render::TextStyle field;
+    field.font = kRulerNameFont;
+    return render::text_width(*art.fonts, field, name) < kRulerNameWidthLimit;
+}
+
+RulerNameScreen::RulerNameScreen(std::shared_ptr<const RulerNameArt> art, std::string default_name, Accept accept)
+    : art_(std::move(art)), accept_(std::move(accept)) {
+    state_.name = std::move(default_name);
+}
+
+bool RulerNameScreen::on_accept(render::Point p) const {
+    return render::Rect{kRulerAcceptAt.x, kRulerAcceptAt.y, art_->accept->size.w, art_->accept->size.h}.contains(p);
+}
+
+Transition RulerNameScreen::handle(const InputEvent& e) {
+    if (e.type == InputEvent::Type::key_down) {
+        char c = 0;
+        if (e.key == Key::character) {
+            c = e.character;
+            if (e.shift && c >= 'a' && c <= 'z') {
+                c = static_cast<char>(c - 'a' + 'A');
+            }
+        } else if (e.key == Key::space) {
+            c = ' ';
+        } else if (e.key == Key::backspace) {
+            if (!state_.name.empty()) {
+                state_.name.pop_back();
+            }
+        } else if (e.key == Key::enter) {
+            return accept_ ? accept_(state_.name) : Transition::stay();
+        }
+        if (c != 0 && ruler_name_has_room(*art_, state_.name)) {
+            state_.name.push_back(c);
+        }
+    } else if (e.type == InputEvent::Type::mouse_down && e.button == MouseButton::left) {
+        pressed_ = on_accept(e.pos);
+    } else if (e.type == InputEvent::Type::mouse_up && e.button == MouseButton::left) {
+        const bool act = pressed_ && on_accept(e.pos);
+        pressed_ = false;
+        if (act && accept_) {
+            return accept_(state_.name);
+        }
+    }
+    return Transition::stay();
+}
+
+Transition RulerNameScreen::tick() {
+    ++ticks_;
+    state_.cursor_on = (ticks_ / kRulerCursorBlinkTicks) % 2 == 1;
+    return Transition::stay();
+}
+
+void RulerNameScreen::draw(Surface& surface) {
+    draw_ruler_name(surface, *art_, state_);
+}
+
+// ---- banner colour ---------------------------------------------------------------------------------------------
+
+Expected<std::shared_ptr<const BannerArt>, std::string> load_banner_art(Assets& assets, std::uint8_t race) {
+    auto art = std::make_shared<BannerArt>();
+    Loader l(assets, "banner colour");
+    if (auto pal = palette_entry(l, assets, kNewGamePalette)) {
+        art->base_palette = pal->colours;
+        art->pointer_images = pal;
+    }
+    art->frame_palette = l.palette_part(kRaceOpt, 0);
+    art->panel_palette = l.palette_part(kRaceSel, kRaceSelPanel);
+    art->frame = l.sprite(kRaceOpt, 0);
+    art->panel = l.sprite(kRaceSel, kRaceSelPanel);
+    for (std::size_t c = 0; c < sim::kBannerCount; ++c) {
+        art->banners[c] = l.sprite(kRaceSel, kBannerFirstEntry + sim::kBannerCount * (race % sim::kRaceCount) + c);
+    }
+    if (!l.error().empty()) {
+        return Unexpected<std::string>{l.error()};
+    }
+    return std::shared_ptr<const BannerArt>{std::move(art)};
+}
+
+void draw_banner_select(Surface& surface, const BannerArt& art) {
+    start_screen(surface, art.base_palette, art.pointer_images);
+    if (art.frame_palette) {
+        surface.apply(*art.frame_palette);
+    }
+    if (art.panel_palette) {
+        surface.apply(*art.panel_palette);
+    }
+    surface.draw(*art.frame, {0, 0});
+    surface.draw(*art.panel, kBannerPanelAt);
+    for (std::size_t c = 0; c < sim::kBannerCount; ++c) {
+        surface.draw(*art.banners[c], kBannerAt[c]);
+    }
+}
+
+BannerScreen::BannerScreen(std::shared_ptr<const BannerArt> art, Choose choose)
+    : art_(std::move(art)), choose_(std::move(choose)) {}
+
+std::optional<std::size_t> BannerScreen::banner_at(render::Point p) const {
+    for (std::size_t c = 0; c < sim::kBannerCount; ++c) {
+        const auto& s = *art_->banners[c];
+        if (render::Rect{kBannerAt[c].x, kBannerAt[c].y, s.size.w, s.size.h}.contains(p)) {
+            return c;
+        }
+    }
+    return std::nullopt;
+}
+
+Transition BannerScreen::handle(const InputEvent& e) {
+    if (e.button != MouseButton::left) {
+        return Transition::stay();
+    }
+    if (e.type == InputEvent::Type::mouse_down) {
+        pressed_ = banner_at(e.pos);
+    } else if (e.type == InputEvent::Type::mouse_up) {
+        const auto pressed = pressed_;
+        pressed_.reset();
+        if (pressed && banner_at(e.pos) == pressed && choose_) {
+            return choose_(static_cast<std::uint8_t>(*pressed));
+        }
+    }
+    return Transition::stay();
+}
+
+void BannerScreen::draw(Surface& surface) {
+    draw_banner_select(surface, *art_);
 }
 
 }  // namespace openmoo2::ui

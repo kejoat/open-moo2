@@ -130,12 +130,20 @@ struct Session {
 [[nodiscard]] Expected<std::unique_ptr<ui::Screen>, std::string> open_main_menu(const Options& options,
                                                                                 Session& session);
 
-// A new game: generates the galaxy of `settings` for the human's race `race` (0..12) with the C++ generator and returns
-// its galaxy map. The galaxy seed is options.seed or taken from the clock.
+// What the player chose after the options screen (docs/re/new-game.md): the race (0..12 premade, 13 custom), the
+// ruler's name and the banner colour (0..7).
+struct NewGameChoices {
+    std::uint8_t race = 0;
+    std::string ruler_name{};
+    std::uint8_t banner = 0;
+};
+
+// A new game: generates the galaxy of `settings` for the human's choices with the C++ generator and returns its galaxy
+// map. The galaxy seed is options.seed or taken from the clock.
 [[nodiscard]] Expected<std::unique_ptr<ui::Screen>, std::string> start_new_game(const Options& options,
                                                                                 Session& session,
                                                                                 const sim::NewGameSettings& settings,
-                                                                                std::uint8_t race);
+                                                                                const NewGameChoices& choices);
 
 // Loader of video clips from the data folder: reads the file `NAME.LBX` (any letter case) whole and opens it as a clip
 // that plays its sound into `sink`. A clip that is not there or not a supported Smacker file is an error naming it.

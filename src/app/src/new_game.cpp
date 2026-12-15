@@ -30,13 +30,48 @@ std::uint32_t clock_seed() {
     return static_cast<std::uint32_t>(std::chrono::duration_cast<std::chrono::nanoseconds>(now).count());
 }
 
+// The ruler name screen of a race, then the banner screen, then the galaxy. The default name is one of the race's
+// name list, drawn at random (hypothesis).
+ui::Transition choose_ruler(const Options& options, Session& session, const sim::NewGameSettings& settings,
+                            std::uint8_t race) {
+    auto art = ui::load_ruler_name_art(*session.assets, race);
+    auto data = content::load_new_game_data(*session.files);
+    if (!art || !data) {
+        OPENMOO2_LOG_WARN("app", "{}", !art ? art.error() : data.error());
+        return ui::Transition::stay();
+    }
+    const std::uint32_t pick = (options.seed.value_or(clock_seed()) >> 7) % content::kRulerNamesPerRace;
+    const std::size_t index = static_cast<std::size_t>(race % sim::kRaceCount) * content::kRulerNamesPerRace + pick;
+    std::string name = index < data->ruler_names.size() ? data->ruler_names[index] : std::string{};
+    return ui::Transition::replace(std::make_unique<ui::RulerNameScreen>(
+        std::move(*art), std::move(name),
+        [&options, &session, settings, race](const std::string& ruler) -> ui::Transition {
+            auto banners = ui::load_banner_art(*session.assets, race);
+            if (!banners) {
+                OPENMOO2_LOG_WARN("app", "{}", banners.error());
+                return ui::Transition::stay();
+            }
+            return ui::Transition::replace(std::make_unique<ui::BannerScreen>(
+                std::move(*banners),
+                [&options, &session, settings, race, ruler](std::uint8_t banner) -> ui::Transition {
+                    auto map = start_new_game(options, session, settings, NewGameChoices{race, ruler, banner});
+                    if (!map) {
+                        OPENMOO2_LOG_WARN("app", "{}", map.error());
+                        return ui::Transition::stay();
+                    }
+                    return ui::Transition::replace(std::move(*map));
+                }));
+        }));
+}
+
 }  // namespace
 
 Expected<std::unique_ptr<ui::Screen>, std::string> start_new_game(const Options& options, Session& session,
                                                                   const sim::NewGameSettings& settings,
-                                                                  std::uint8_t race) {
-    OPENMOO2_LOG_SCOPE("app::start_new_game", "race={} size={} players={}", race, settings.galaxy_size,
-                       settings.players);
+                                                                  const NewGameChoices& choices) {
+    const std::uint8_t race = choices.race;
+    OPENMOO2_LOG_SCOPE("app::start_new_game", "race={} banner={} size={} players={}", race, choices.banner,
+                       settings.galaxy_size, settings.players);
     if (!session.files || !session.assets || !session.rules) {
         return Unexpected<std::string>{"new game: the data folder or the rule tables are not open"};
     }
@@ -60,8 +95,8 @@ Expected<std::unique_ptr<ui::Screen>, std::string> start_new_game(const Options&
     for (const std::uint8_t r : races) {
         home_names.push_back(r < data->home_star_names.size() ? data->home_star_names[r] : std::string{});
     }
-    constexpr std::uint8_t kBanner = 0;  // the banner screen is not made yet: the first colour
-    sim::GalaxyView view = sim::new_game_galaxy_view(*galaxy, inputs->star_names, home_names, kBanner);
+    sim::GalaxyView view = sim::new_game_galaxy_view(*galaxy, inputs->star_names, home_names,
+                                                     static_cast<std::uint8_t>(choices.banner % sim::kBannerCount));
     auto art = ui::load_galaxy_map_art(*session.assets, view);
     if (!art) {
         return Unexpected<std::string>{art.error()};
@@ -120,12 +155,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_main_menu(const Options&
                     }
                     return ui::Transition::replace(std::make_unique<ui::RaceSelectScreen>(
                         std::move(*race_art), [&options, &session, settings](std::uint8_t race) -> ui::Transition {
-                            auto map = start_new_game(options, session, settings, race);
-                            if (!map) {
-                                OPENMOO2_LOG_WARN("app", "{}", map.error());
-                                return ui::Transition::stay();
-                            }
-                            return ui::Transition::replace(std::move(*map));
+                            return choose_ruler(options, session, settings, race);
                         }));
                 }));
         })};

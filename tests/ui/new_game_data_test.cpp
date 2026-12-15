@@ -8,11 +8,14 @@
 //   race    <capture.png> [highlight=n] [ignore=x,y,w,h]...
 //   galaxy  <capture.png> seed=N,size,age,players,difficulty races=r0,r1,... [ignore=x,y,w,h]...
 //           the galaxy map at the start of a new game: our generator + new_game_galaxy_view + draw_galaxy_map
+//   ruler   <capture.png> race=N name=TEXT [cursor=1] [ignore=x,y,w,h]...   (TEXT: '_' stands for a space)
+//   banner  <capture.png> race=N [ignore=x,y,w,h]...
 //
 // The mouse pointer and (race selection) the two description lines are always ignored; every other pixel of the
 // 640x480 screen must be equal.
 #include "openmoo2/content/new_game_data.hpp"
 
+#include <algorithm>
 #include <array>
 #include <catch2/catch_test_macros.hpp>
 #include <filesystem>
@@ -136,6 +139,18 @@ TEST_CASE("new game screens: the layers equal DOSBox captures of the original (n
             }
             ui::draw_race_select(surface, **art, state);
             ignore.push_back({50, 388, 290, 32});  // the description lines are not drawn
+        } else if (kind == "ruler") {
+            auto art = ui::load_ruler_name_art(assets, static_cast<std::uint8_t>(std::stoi(value("race"))));
+            REQUIRE(art);
+            ui::RulerNameState state;
+            state.name = value("name");
+            std::ranges::replace(state.name, '_', ' ');
+            state.cursor_on = value("cursor") == "1";
+            ui::draw_ruler_name(surface, **art, state);
+        } else if (kind == "banner") {
+            auto art = ui::load_banner_art(assets, static_cast<std::uint8_t>(std::stoi(value("race"))));
+            REQUIRE(art);
+            ui::draw_banner_select(surface, **art);
         } else if (kind == "galaxy") {
             const auto v = numbers(value("seed"));
             REQUIRE(v.size() == 5);
