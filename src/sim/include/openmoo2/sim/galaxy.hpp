@@ -2,6 +2,7 @@
 // Galaxy records of the simulation state (ADR 0005: plain records with the original's fields and capacities; layout
 // and meaning: docs/re/formats/save.md). Only what the read-only galaxy map needs so far (#61); the save layer fills
 // them (save/game_state.hpp). No I/O here.
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <string>
@@ -19,6 +20,7 @@ inline constexpr std::uint8_t kStarClasses = 7;
 inline constexpr std::uint8_t kStarSizes = 3;  // star +0x13: 0 large, 1 medium, 2 small
 
 inline constexpr std::uint8_t kNoOwner = 0xFF;
+inline constexpr std::size_t kMaxPlayers = 8;
 
 struct Star {
     std::string name{};
@@ -26,9 +28,9 @@ struct Star {
     std::uint16_t y = 0;
     std::uint8_t size = 0;
     StarClass spectral = StarClass::blue;
-    std::uint8_t owner = kNoOwner;   // star +0x14: empire index 0..7 that owns the system, 0xFF none
-    std::uint8_t explored_by = 0;    // star +0x33: bit n set = empire n has explored the star
-    std::uint8_t colony_owners = 0;  // bit n set = empire n has a colony at the star (from the colony table)
+    std::uint8_t owner = kNoOwner;  // star +0x14 as saved; the original recomputes it for the viewer (sim/player_view)
+    std::uint8_t explored_by = 0;   // star +0x33: bit n set = empire n has explored the star
+    std::array<std::uint8_t, kMaxPlayers> colonies{};  // colonies of empire n at the star (from the colony table)
 };
 
 // A nebula: picture kind 0..11, placed with its top-left corner at (x, y) in galaxy coordinates.
@@ -46,7 +48,6 @@ struct Galaxy {
 };
 
 using PlayerId = std::uint16_t;
-inline constexpr std::size_t kMaxPlayers = 8;
 
 // What the galaxy map needs of an empire: its colour number (0..7, the text colours of its star names) and the
 // empires it has met (player +0x584 + n; an empire always knows itself).

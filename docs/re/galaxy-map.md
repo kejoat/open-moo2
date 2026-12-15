@@ -68,13 +68,22 @@ Drawn once per background redraw, after the nebulae and before black holes and s
 every star that is not a black hole, **whatever its position** (the clip rectangle = the map window cuts them per
 pixel: a zoomed-in view shows "ak" of a name whose star is left of the window).
 
-- **Which stars:** the name is shown when (a) the star's owner byte (star +0x14, 0..7) is set and one of the colonies
-  at the star belongs to an empire the viewer has met (player +0x584 + n is non-zero; an empire knows itself), in
-  the colour of the owner's empire colour (player race block +0x11, 0..7); or (b) the viewer has explored the star
-  (bit n of star +0x33 for empire n): plain colour; otherwise nothing. Checked with save variants (owner byte without
-  colony, colony of an unmet empire, explored and unexplored stars; all as expected). Not reproduced: the highlighted
+- **Which stars:** the name is shown when (a) the star has a **derived owner** (below) that is one of the empires 0..7,
+  in the colour of that owner's empire colour (player race block +0x11, 0..7); or (b) the viewer has explored the star
+  (bit n of star +0x33 for empire n): plain colour; otherwise nothing. Checked with save variants (colony of an unmet
+  empire, explored and unexplored stars, an unset owner byte; all as expected). Not reproduced: the highlighted
   (mouse-over) variant, which brightens the colours and can show an extra line when several empires share a system,
-  and an upper-case form for some colonised systems (static reading of the preparation routine, hypothesis).
+  and the viewer-is-omniscient case (viewer player +0xE75 or +0x8BA non-zero: every star is named, the names of stars
+  the viewer has not explored in a different form; only static, hypothesis). An upper-case form is made for stars where
+  every colony belongs to another empire than empire 0 (static reading of the preparation routine, hypothesis).
+- **Derived owner** (verified 2026-12-15, issue #91): the original does **not** use the owner byte stored in the save
+  (star +0x14, often 255 for colonised stars in edited saves); before drawing it recomputes the byte for every star
+  (a routine with several callers; run at the load in the observed case): it counts the colonies per empire (planet of each of the five
+  orbit slots -> colony -> owner byte) but only for the viewer itself and for empires the viewer has met (player +0x584 +
+  n non-zero); the viewer owns the star when it has a colony there, otherwise the empire with the most colonies (the
+  lower number on a tie), otherwise none (255). Seen in the running original: a save whose colonised stars all had owner
+  byte 255 had every byte set to the colony owner after the load. Names of such stars equal the capture (owner colours,
+  all stars); the remake derives the same in `sim::galaxy_view` from `Star::colonies`.
 - **Font by map scale:** 10 -> font 3, 15 and 20 -> font 2, 30 -> font 1 (static, the 10, 15 and 30 cases checked).
   Horizontal spacing is set to 1 for every font; outline style 4 (all eight neighbours, see
   [`formats/lbx-fonts.md`](formats/lbx-fonts.md)).
