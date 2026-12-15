@@ -21,8 +21,7 @@ them, but never copy their code or text into this repository.
 The project is released under the [AGPL-3.0-only](LICENSE) and also offered under commercial licenses (see
 [COMMERCIAL.md](COMMERCIAL.md)). For that, the owner needs the rights to every contribution. Every contribution
 therefore requires your agreement to the [CLA](CLA.md) (individuals) or the [entity CLA](CLA-entity.md) (companies and
-organisations). The text is adapted from the Project Harmony agreements (CC BY 3.0), is a draft and is **not legal
-advice**; an Austrian lawyer reviews it before 1.0.
+organisations). The text is adapted from the Project Harmony agreements (CC BY 3.0).
 
 **What the CLA does, in short:** you assign your copyright to the owner where the law allows it; where it does not
 (for example in Austria and Germany), you grant the owner an exclusive, perpetual, worldwide, irrevocable,

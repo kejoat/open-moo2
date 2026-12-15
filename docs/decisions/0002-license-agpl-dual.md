@@ -32,8 +32,7 @@ The repository was public without a license (all rights reserved). The owner wan
   CI (`scripts/ci/check_license_headers.py`, in the guard job) fails when a header is missing or `LICENSE` differs from
   the official AGPL-3.0 text; `scripts/ci/check_cla.py` (workflow `cla.yml`) requires the agreement line of CLA 1.0 in
   every pull request of a non-owner; `.github/CODEOWNERS` protects the licence files, `.github/` and `scripts/ci/`.
-- The assignee in the CLA text is `{{OWNER_LEGAL_NAME}}` until the owner fills it in; an Austrian lawyer reviews the
-  texts before 1.0.
+- The assignee in the CLA text is the owner, Johannes Skalla (published as kejo.at).
 - Dual licensing works only while the owner holds the relicensing rights, hence the CLA.
 - Third-party code and libraries used later must be AGPL-compatible; community patches and tools are references only
   and never copied (see `docs/re/community-patches.md`, `docs/re/community-tools.md`).

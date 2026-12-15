@@ -1,11 +1,10 @@
 # OpenMOO2 Contributor Agreement for individuals (CLA)
 
-Version 1.0, 2026-12-15. Status: draft text, **not legal advice; to be reviewed by an Austrian lawyer before the 1.0
-release.** Entities (companies, organisations) sign [CLA-entity.md](CLA-entity.md) instead.
+Version 1.0, 2026-12-15. Entities (companies, organisations) sign [CLA-entity.md](CLA-entity.md) instead.
 
 ## Summary in plain English (not part of the legal text)
 
-- You give `{{OWNER_LEGAL_NAME}}` (the "Owner") the rights to your contributions, so that the Owner can offer the
+- You give Johannes Skalla (the "Owner") the rights to your contributions, so that the Owner can offer the
   project under the AGPL-3.0-only **and** under commercial licences (dual licensing) and can enforce the licences.
 - Where the law of your country allows it, you assign your copyright. Where it does not (for example in Austria and
   Germany, where copyright cannot be transferred by contract), you give the Owner an exclusive, perpetual, worldwide,
@@ -29,7 +28,7 @@ stay with it.
 ## 1. Definitions
 
 - "You" is the individual who agrees to this agreement.
-- "Owner" is `{{OWNER_LEGAL_NAME}}` (the project is also published under the name kejo.at).
+- "Owner" is Johannes Skalla (the project is also published under the name kejo.at).
 - "Project" is OpenMOO2 (repository `kejoat/open-moo2`) and all its versions, forks maintained by the Owner and
   related repositories, websites and documentation of the Owner.
 - "Contribution" is any work of authorship (code, documentation, tests, data tables, translations, or other material)
