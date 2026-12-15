@@ -73,6 +73,7 @@ class Rules:
     app_field: list = field(default_factory=list)       # research.app column 0
     app_kind: list = field(default_factory=list)        # research.app column 2
     field_tier: list = field(default_factory=list)      # research.field column 2
+    field_cost: list = field(default_factory=list)      # research.field column 0 (research cost in RP)
 
     def __getitem__(self, name: str) -> list:
         return self.t[name]
@@ -86,6 +87,7 @@ def read_rules(design: Path | None = None, research: Path | None = None) -> Rule
     r.app_field = [row[0] for row in rs["research.app"]]
     r.app_kind = [row[2] for row in rs["research.app"]]
     r.field_tier = [row[2] for row in rs["research.field"]]
+    r.field_cost = [row[0] for row in rs["research.field"]]
     return r
 
 
