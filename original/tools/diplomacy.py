@@ -119,6 +119,9 @@ class Dip:
     difficulty: int = 0                      # global 0x191CB0 (byte): 0 Tutor .. 4 Impossible
     mode: int = 0                            # global 0x1920E2 (word): 3 = everybody at war with everybody
     galaxy_size: int = 0                     # global 0x191CB2 (byte): 0 small .. 4 huge (AI initiative, #101)
+    flux_state: int = 0                      # global 0x192BF6 (byte): state of event slot 9 (hyperspace flux), 2/4/6 = running
+    peace_partner: Callable | None = None    # (ai) -> empire the AI asks to broker peace, -1 none; injected (not ported)
+    temper_call: Callable | None = None      # (ai) -> personality value of the war planner's call without a partner
     leader_bonus: Callable | None = None     # (player) -> diplomacy bonus of the best officer; injected (leader table)
     near_colony: Callable | None = None      # (a, b) -> (planet, far, value, pop) or None; injected (galaxy tables)
     effects: list = field(default_factory=list)
