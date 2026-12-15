@@ -48,6 +48,8 @@ inline constexpr render::Point kPlanetUpAt{422, 16};
 inline constexpr render::Point kPlanetDownAt{421, 448};
 inline constexpr render::Point kPlanetTrackAt{421, 37};
 inline constexpr render::Rect kPlanetMapBox{443, 17, 180, 116};  // the small star map
+inline constexpr render::Point kPlanetScanTextAt{533,
+                                                 143};  // the star name line under the map: centre x, top of its box
 
 // The display restrictions in screen order, top to bottom.
 enum class PlanetsFilter : std::uint8_t { no_enemy, normal_gravity, non_hostile, mineral_rich, in_range };
@@ -93,11 +95,16 @@ struct PlanetsListState {
     std::size_t first = 0;        // index into list.order of the first visible row
     std::int32_t thumb = 0;       // the scroll bar's position value (the original's; measured up from the track's end)
     std::int32_t hover_row = -1;  // visible row under the pointer, -1 none
+    std::int32_t scanned_star = -1;  // the star the map frames and names: that of the row or map star the pointer was
+                                     // on last, -1 none (cleared when a sort or a restriction changes the list)
 };
 
 // The state on entering: the original's defaults (sort by climate, only "in range" on), the list built and sorted,
 // scrolled to the top with the thumb at the top.
 [[nodiscard]] PlanetsListState planets_list_initial_state(const sim::PlanetsListView& view);
+
+// The centre of a star's marker on the small map (galaxy coordinates scaled into the map box).
+[[nodiscard]] render::Point map_star_at(const sim::PlanetsListView& view, std::size_t index);
 
 // The thumb's height for `count` listed planets.
 [[nodiscard]] std::int32_t planets_thumb_height(std::size_t count) noexcept;
@@ -107,6 +114,8 @@ void planets_list_scroll(PlanetsListState& state, std::int32_t rows);
 // Switches a restriction and rebuilds the list like the original (only a changed number of planets replaces and sorts
 // the list), then fixes the first row and the thumb.
 void planets_list_toggle_filter(PlanetsListState& state, const sim::PlanetsListView& view, PlanetsFilter filter);
+// Scrolls the list to the first listed planet of `star` (a click on the star map); false when it has none.
+bool planets_list_show_star(PlanetsListState& state, const sim::PlanetsListView& view, std::size_t star);
 void planets_list_set_sort(PlanetsListState& state, const sim::PlanetsListView& view, sim::PlanetsSort sort);
 
 // Draws the whole screen (separate from the screen class so tests and the comparison with captures can call it).

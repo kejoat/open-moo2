@@ -46,7 +46,7 @@ void PlanetsListOrder::resort(const PlanetsListView& view, PlanetsSort sort) {
     });
 }
 
-void PlanetsListOrder::refilter(const PlanetsListView& view, const PlanetsFilters& filters, PlanetsSort sort) {
+bool PlanetsListOrder::refilter(const PlanetsListView& view, const PlanetsFilters& filters, PlanetsSort sort) {
     std::vector<std::size_t> next;
     for (std::size_t i = 0; i < view.planets.size() && next.size() < kPlanetsListCapacity; ++i) {
         if (planet_passes(view.planets[i], filters)) {
@@ -54,10 +54,11 @@ void PlanetsListOrder::refilter(const PlanetsListView& view, const PlanetsFilter
         }
     }
     if (next.size() == order.size()) {
-        return;  // the original keeps the list (and its order) when the count is unchanged
+        return false;  // the original keeps the list (and its order) when the count is unchanged
     }
     order = std::move(next);
     resort(view, sort);
+    return true;
 }
 
 }  // namespace openmoo2::sim

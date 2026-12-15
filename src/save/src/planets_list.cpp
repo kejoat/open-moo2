@@ -6,6 +6,7 @@
 #include "openmoo2/save/colonies_list.hpp"
 #include "openmoo2/save/economy_state.hpp"
 #include "openmoo2/save/game_state.hpp"
+#include "openmoo2/sim/player_view.hpp"
 
 namespace openmoo2::save {
 namespace {
@@ -35,6 +36,7 @@ std::int16_t s16_at(const std::array<std::uint8_t, kPlayerSize>& raw, std::size_
 
 struct Context {
     const SaveFile& save;
+    const sim::GalaxyView& view;  // the fleets the viewer sees (the original's ship stacks)
     sim::PlayerId viewer;
     const Player& me;
     bool omniscient;
@@ -109,13 +111,23 @@ bool enemy_at(const Context& c, std::size_t s) {
             return true;
         }
     }
-    return std::any_of(c.save.ships.begin(), c.save.ships.end(), [&](const Ship& ship) {
-        return ship.used() && ship.mode != 6 && ship.star_or_trip == s && ship.owner != c.viewer;
+    // Ships count when the viewer sees them (the original walks its list of ship stacks, which holds what the viewer's
+    // scanners show) and sit in orbit at the star (not ordered away: their word is 1000 + the destination).
+    return std::any_of(c.view.fleets.begin(), c.view.fleets.end(), [&](const sim::FleetSight& f) {
+        return f.star == s && f.spot != sim::FleetSpot::star_ordered && f.spot != sim::FleetSpot::in_transit &&
+               f.owner != c.viewer;
     });
 }
 
-// The name of a monster in orbit at the star, if one is there.
+// The name of a monster in orbit at the star, if the viewer sees one there.
 const Ship* monster_at(const Context& c, std::size_t s) {
+    const bool seen = std::any_of(c.view.fleets.begin(), c.view.fleets.end(), [&](const sim::FleetSight& f) {
+        return f.star == s && f.spot != sim::FleetSpot::star_ordered && f.spot != sim::FleetSpot::in_transit &&
+               f.owner >= kMonsterOwner;
+    });
+    if (!seen) {
+        return nullptr;
+    }
     for (const Ship& ship : c.save.ships) {
         if (ship.used() && ship.mode == 0 && ship.owner >= kMonsterOwner && ship.star_or_trip == s) {
             return &ship;
@@ -164,11 +176,16 @@ Expected<sim::PlanetsListView, SaveError> to_planets_list_view(const SaveFile& s
                       .offset = kPlayerCountOffset,
                       .message = std::format("{}: viewer {} outside the {} players", name, viewer, save.player_count)}};
     }
+    auto game = to_game_state(save, name);
+    if (!game) {
+        return Unexpected{game.error()};
+    }
+    const sim::GalaxyView seen = sim::galaxy_view(*game, viewer);
     const sim::Economy economy(*state, rules);
     const Player& me = save.players[viewer];
     const bool omniscient = me.raw[kPlayerGalacticLoreOffset] != 0 || me.raw[kPlayerOmniscientOffset] != 0;
     const int range = (3 * s16_at(me.raw, kPlayerShipRangeOffset)) / 2;
-    const Context ctx{save, viewer, me, omniscient, range, static_cast<std::int64_t>(range) * range * 900};
+    const Context ctx{save, seen, viewer, me, omniscient, range, static_cast<std::int64_t>(range) * range * 900};
     const bool low_gravity = me.raw[kPlayerLowGravityOffset] != 0;
     const bool high_gravity = me.raw[kPlayerHighGravityOffset] != 0;
 
@@ -180,12 +197,19 @@ Expected<sim::PlanetsListView, SaveError> to_planets_list_view(const SaveFile& s
     for (std::size_t s = 0; s < star_count; ++s) {
         const Star& star = save.stars[s];
         sim::PlanetsMapStar mark{.x = star.x, .y = star.y};
+        mark.name = star.name;
+        mark.explored = visited_by(star, viewer) || omniscient;
+        mark.black_hole = star.color == kBlackHole;
         const std::uint8_t owner = star.raw[kStarMarkOffset];
+        const bool has_home = owner < kPlayerSlots && owner < save.players.size();
+        if (has_home) {
+            mark.home_colour = static_cast<std::int8_t>(save.players[owner].raw[kPlayerColourOffset]);
+        }
         if (star.color == kBlackHole) {
             mark.marker = 10;
         } else if (star.color == kBrownStar) {
             mark.marker = 8;
-        } else if (owner < kPlayerSlots && owner < save.players.size()) {
+        } else if (has_home) {
             mark.marker = save.players[owner].raw[kPlayerColourOffset];
         }
         out.stars.push_back(mark);
