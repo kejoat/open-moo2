@@ -535,12 +535,12 @@ UPGRADE_BASE = (2, 10, 35, 50, 115)          # by difficulty, added to the desir
 REFIT_HEADER, REFIT_ENTRY, REFIT_SIZE = 2, 6, 0xBBA   # list per empire: s16 count, then (s16 ship, s32 desirability)
 
 
-def refresh_queued_designs(g: "E.Game", hooks: Hooks, p: int, our_colonies: list[int]) -> None:
+def refresh_queued_designs(g: "E.Game", hooks: Hooks, p: int, own_colonies: list[int]) -> None:
     """Warships (kind 0) at the head of a colony's queue take the empire's current design of their hull class (the
     doom-star class takes a fresh doom-star design, loaded again while its cost field is 0)."""
     col, ships, pl = g.colonies, g.ships, g.players
     buf = bytearray(DESIGN_SIZE)
-    for c in reversed(our_colonies):
+    for c in reversed(own_colonies):
         q = col.i16(c, 0x115)
         if q > -100:
             continue
