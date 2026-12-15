@@ -39,4 +39,8 @@ struct RuleFile {
     [[nodiscard]] const RuleTable* find(std::string_view name) const;
 };
 
+// SHA-256 (hex) of the resolved values of a rule set: for every table in name order the text
+// "name rows cols v0 v1 ...\n". Independent of file order, comments and spacing (docs/design/save-sidecar.md).
+[[nodiscard]] std::string rule_set_hash(const RuleFile& rules);
+
 }  // namespace openmoo2

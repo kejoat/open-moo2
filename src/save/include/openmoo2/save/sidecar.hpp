@@ -1,0 +1,79 @@
+#pragma once
+// The save sidecar of ADR 0007: what the original's save layout cannot hold (mode, rule set and its hash, options,
+// program version), in a text file next to the save. Format and rules: docs/design/save-sidecar.md. No I/O in the
+// parser; read/write helpers at the end. Errors are values naming file, line and value.
+#include <cstdint>
+#include <filesystem>
+#include <optional>
+#include <span>
+#include <string>
+#include <string_view>
+#include <utility>
+#include <vector>
+
+#include "openmoo2/core/expected.hpp"
+
+namespace openmoo2::save {
+
+inline constexpr std::uint32_t kSidecarFormatVersion = 1;
+inline constexpr std::string_view kSidecarSuffix = ".openmoo2";
+inline constexpr std::string_view kClassicRulesetId = "classic-1.31";
+
+enum class SidecarMode : std::uint8_t { classic, modern };
+
+enum class SidecarErrorCode : std::uint8_t {
+    io,             // the file could not be read or written
+    bad_header,     // the first line is not "openmoo2-sidecar <version>", or the version is 0
+    bad_line,       // a line without a value, a bad number, a bad name, a bad hash
+    unknown_value,  // a mode other than classic/modern
+    duplicate_key,  // a single-valued key twice
+    missing_key,    // a required key is absent
+    inconsistent,   // Classic with overlays/options or another rule set than the base
+};
+[[nodiscard]] std::string_view to_string(SidecarErrorCode code) noexcept;
+
+struct SidecarError {
+    SidecarErrorCode code = SidecarErrorCode::io;
+    std::string file{};
+    std::uint32_t line = 0;  // 1-based, 0 when not tied to a line
+    std::string message{};   // complete text: file, line and the values involved
+};
+
+struct Sidecar {
+    std::uint32_t format_version = kSidecarFormatVersion;
+    std::string remake_version{};  // "major.minor.patch" of the writer
+    SidecarMode mode = SidecarMode::classic;
+    std::string ruleset{std::string{kClassicRulesetId}};
+    std::vector<std::string> overlays{};
+    std::vector<std::string> options{};
+    std::string rules_hash{};  // 64 lower-case hex digits
+    std::string save_sha256{};
+    // Keys of a newer format version that this reader does not know, kept in file order and written back unchanged.
+    std::vector<std::pair<std::string, std::string>> unknown{};
+    bool from_newer = false;  // format_version above kSidecarFormatVersion: the caller warns
+};
+
+[[nodiscard]] Expected<Sidecar, SidecarError> parse_sidecar(std::string_view text, std::string_view name = "<memory>");
+// Validates like the parser (a Sidecar that would not parse back is an error) and writes the canonical text.
+[[nodiscard]] Expected<std::string, SidecarError> serialize_sidecar(const Sidecar& sidecar,
+                                                                    std::string_view name = "<memory>");
+
+// "<save path>.openmoo2".
+[[nodiscard]] std::filesystem::path sidecar_path(const std::filesystem::path& save_path);
+// A missing file is not an error: it returns nullopt, and the save is then Classic.
+[[nodiscard]] Expected<std::optional<Sidecar>, SidecarError> read_sidecar_file(const std::filesystem::path& path);
+// Through a temporary file in the same folder that replaces `path` at the end.
+[[nodiscard]] std::optional<SidecarError> write_sidecar_file(const std::filesystem::path& path, const Sidecar& sidecar);
+
+// SHA-256 (hex) of the bytes of a save file, for Sidecar::save_sha256.
+[[nodiscard]] std::string save_digest(std::span<const std::uint8_t> save_bytes);
+
+enum class SidecarMatch : std::uint8_t {
+    none,   // no sidecar: Classic
+    ok,     // the sidecar belongs to these save bytes
+    stale,  // the save changed after the sidecar was written: not trusted, load as Classic
+};
+[[nodiscard]] SidecarMatch match_sidecar(const std::optional<Sidecar>& sidecar,
+                                         std::span<const std::uint8_t> save_bytes);
+
+}  // namespace openmoo2::save
