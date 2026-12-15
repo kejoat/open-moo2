@@ -75,9 +75,21 @@ struct Ship {
     std::uint16_t y = 0;
     std::uint8_t trip_turns_left = 0;                    // turns until arrival while in transit (ship +0x6D)
     std::uint8_t hull = 0;                               // hull class
+    std::uint8_t kind = 0;                               // ship +0x11: 0 ordinary, 1 colony ship, 2 transport, 4 outpost
+    std::string name{};                                  // ship name (monster fleets are labelled with it)
     std::uint8_t shield = 0;                             // shield level of the design (decides how monsters are seen)
     std::array<std::uint8_t, kSpecialBytes> specials{};  // installed (ship +0x17)
     std::array<std::uint8_t, kSpecialBytes> damaged{};   // damaged (ship +0x76)
+};
+
+// How many ships of one owner are at one position (modes 0..2), by kind: the fleet tooltip of the star system popup
+// (docs/re/star-system-popup.md "Hover texts").
+struct FleetCounts {
+    std::array<std::uint16_t, 6> by_hull{};  // ordinary ships by hull class (classes above 5 count as 5)
+    std::uint16_t colony_ships = 0;          // ship kind 1
+    std::uint16_t outpost_ships = 0;         // ship kind 4
+    std::uint16_t transports = 0;            // ship kind 2
+    friend bool operator==(const FleetCounts&, const FleetCounts&) = default;
 };
 
 // A colony as the scanner rule needs it: where it is and which of the range buildings it has.

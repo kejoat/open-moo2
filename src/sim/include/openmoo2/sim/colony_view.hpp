@@ -95,6 +95,8 @@ inline constexpr std::array<std::uint8_t, 7> kSpecialBuildingOrder{41, 40, 8, 26
 struct SystemFleet {
     std::uint8_t owner = 0;    // 0..14: the strip slot
     std::uint8_t picture = 0;  // icon picture number (docs/re/galaxy-map.md "Pictures"): BUFFER0 entry 273 + picture
+    FleetCounts counts{};      // the tooltip's ship counts
+    std::string head_name{};   // first ship's name: the tooltip of a monster fleet (owner 8 and up)
 };
 
 struct StarSystemView {
@@ -112,6 +114,13 @@ struct StarSystemView {
     PlayerId viewer = 0;
     bool gate_first = false;   // star byte +0x3F: first gate icon (picture 33)
     bool gate_second = false;  // star byte +0x40: second gate icon (picture 21)
+    // Hover texts (docs/re/star-system-popup.md "Hover texts"): the star bytes +0x3F / +0x40 hold one bit per empire
+    // (the owners the gate tooltips name); the empire records give the names and the colour of the text.
+    std::uint8_t gate_first_empires = 0;
+    std::uint8_t gate_second_empires = 0;
+    std::uint8_t viewer_colour = 0;      // empire colour number of the viewer (the gate tooltips' text colour)
+    std::vector<std::string> leaders{};  // by empire: leader name
+    std::vector<std::string> races{};    // by empire: race name
 };
 
 }  // namespace openmoo2::sim

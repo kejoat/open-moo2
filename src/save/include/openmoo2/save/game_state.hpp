@@ -37,6 +37,7 @@ inline constexpr std::size_t kPlayerRacialStealthOffset = 0x8BB;                
 inline constexpr std::size_t kPlayerOmniscientOffset = 0x8BA;                        // non-zero = sees every fleet
 inline constexpr std::size_t kColonyBuildingOffset = 0x136;                          // + building id, non-zero = built
 inline constexpr std::size_t kShipHullOffset = 0x10;
+inline constexpr std::size_t kShipKindOffset = 0x11;  // 0 ordinary, 1 colony ship, 2 transport, 4 outpost ship
 inline constexpr std::size_t kShipShieldOffset = 0x14;
 inline constexpr std::size_t kShipSpecialsOffset = 0x17;         // 5 bytes, installed specials
 inline constexpr std::size_t kShipDamagedSpecialsOffset = 0x76;  // 5 bytes, damaged specials

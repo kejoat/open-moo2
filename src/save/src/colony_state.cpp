@@ -131,6 +131,15 @@ Expected<sim::StarSystemView, SaveError> to_star_system_view(const SaveFile& sav
     v.stardate_x10 = save.header.stardate_x10;
     v.gate_first = star_record.raw[kStarGateFirstOffset] != 0;
     v.gate_second = star_record.raw[kStarGateSecondOffset] != 0;
+    v.gate_first_empires = star_record.raw[kStarGateFirstOffset];
+    v.gate_second_empires = star_record.raw[kStarGateSecondOffset];
+    for (std::size_t k = 0; k < save.player_count && k < save.players.size(); ++k) {
+        v.leaders.push_back(save.players[k].leader);
+        v.races.push_back(save.players[k].race);
+    }
+    if (viewer < save.players.size()) {
+        v.viewer_colour = save.players[viewer].raw[kPlayerColourOffset];
+    }
     v.explored = viewer < 8 && ((star_record.raw[kStarExploredOffset] >> viewer) & 1U) != 0;
     const auto known = [&](sim::PlayerId owner) {
         return owner == viewer ||

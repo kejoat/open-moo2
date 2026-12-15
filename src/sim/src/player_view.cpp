@@ -321,6 +321,34 @@ private:
     std::vector<FleetSight>& v_;
 };
 
+// The tooltip's counts: every ship of the head's owner at the head's position (the original walks the whole ship table,
+// without the visibility test).
+FleetCounts fleet_counts(const GameState& state, const Ship& head) {
+    FleetCounts c;
+    for (const Ship& s : state.ships) {
+        if (s.owner != head.owner || s.x != head.x || s.y != head.y) {
+            continue;
+        }
+        switch (s.kind) {
+        case 0:
+            ++c.by_hull[std::min<std::size_t>(s.hull, c.by_hull.size() - 1)];
+            break;
+        case 1:
+            ++c.colony_ships;
+            break;
+        case 2:
+            ++c.transports;
+            break;
+        case 4:
+            ++c.outpost_ships;
+            break;
+        default:
+            break;
+        }
+    }
+    return c;
+}
+
 std::vector<FleetSight> fleet_sights(const GameState& state, PlayerId viewer, const Empire& me) {
     std::vector<Group> groups = group_ships(state);
     if (!me.omniscient) {
@@ -349,7 +377,9 @@ std::vector<FleetSight> fleet_sights(const GameState& state, PlayerId viewer, co
                                                : head.owner,
                      .x = head.x,
                      .y = head.y,
-                     .ships = static_cast<std::uint16_t>(g.ships.size())};
+                     .ships = static_cast<std::uint16_t>(g.ships.size()),
+                     .counts = fleet_counts(state, head),
+                     .head_name = head.name};
         if (head.mode == kModeTransit) {
             f.spot = FleetSpot::in_transit;
         } else if (head.star_or_trip >= kTripBase) {
@@ -422,7 +452,8 @@ void fill_system_fleets(StarSystemView& view, const GalaxyView& galaxy) {
         const bool at_star =
             f->spot == FleetSpot::star_primary || f->spot == FleetSpot::star_second || f->spot == FleetSpot::star_third;
         if (at_star && f->star == view.star && f->owner < 15) {
-            view.fleets.push_back({.owner = f->owner, .picture = f->picture});
+            view.fleets.push_back(
+                {.owner = f->owner, .picture = f->picture, .counts = f->counts, .head_name = f->head_name});
         }
     }
 }
