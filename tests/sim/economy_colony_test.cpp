@@ -138,3 +138,51 @@ TEST_CASE("economy: specialty is the largest of food, industry and research when
     econ.specialty(0);
     CHECK(s.colonies.u8(0, 0x0B) == 0xFF);  // 6 of 16 is not more than half
 }
+
+TEST_CASE("economy: empire sums, upkeep and officers reproduce the model on the generated cases", "[economy]") {
+    const EconomyRules rules = classic_economy_rules();
+    for (const auto& c : economy_cases::all()) {
+        const EconomyState start = make_state(c);
+        EconomyState s = start;
+        Economy(s, rules).all_colony_calculations();
+        expect_tables(start, s, c.pass, std::string(c.name) + " whole pass");
+        CHECK(s.faults() == 0);
+    }
+}
+
+TEST_CASE("economy: officer upkeep follows hire value, level and the free skills", "[economy]") {
+    const EconomyRules rules = classic_economy_rules();
+    EconomyState s;
+    init_base(s);
+    s.num_players = 1;
+    const auto leader = [&s](int id, int experience, int hire, std::uint32_t skills) {
+        s.leaders.w8(id, 0x3A, 0);
+        s.leaders.w8(id, 0x39, 0);
+        s.leaders.w16(id, 0x24, experience);
+        s.leaders.w16(id, 0x32, hire);
+        s.leaders.w32(id, 0x26, skills);
+    };
+    leader(1, 200, 100, 0);      // level 2: 100 x 3 x 10 = 3000 -> (3000 + 99) / 100 = 30
+    leader(2, 0, 5, 0);          // level 0: 5 x 10 = 50 -> 1 (the minimum)
+    leader(3, 200, 100, 0x100);  // cost-double skill: no upkeep
+    leader(0x41, 200, 100, 0);   // the free leader
+    const Economy econ(s, rules);
+    CHECK(econ.officer_upkeep(0, 1) == 30);
+    CHECK(econ.officer_upkeep(0, 2) == 1);
+    CHECK(econ.officer_upkeep(0, 3) == 0);
+    CHECK(econ.officer_upkeep(0, 0x41) == 0);
+    Economy(s, rules).player_upkeep(0);
+    CHECK(s.players.u16(0, 0xC2) == 31);  // leaders 1 and 2 (the others cost nothing)
+}
+
+TEST_CASE("economy: the load fix-ups move the old research field and clear the treaty bytes", "[economy]") {
+    EconomyState s;
+    s.num_players = 2;
+    s.players.w16(0, 0x2E, 77);
+    s.apply_load_fixups();
+    CHECK(s.players.u16(0, 0x2E) == 0);
+    CHECK(s.players.u32(0, 0x1EB) == 77);
+    CHECK(s.players.u8(0, 0x897) == 0xFF);
+    CHECK(s.players.u8(1, 0x898) == 0xFF);
+    CHECK(s.players.u8(1, 0x899) == 0);  // only the first num_players bytes
+}

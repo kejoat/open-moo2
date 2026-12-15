@@ -44,6 +44,24 @@ inline constexpr int eventPlague = 16, eventBoom = 17, eventBlackout = 25, event
     return static_cast<int>(tdiv(a, b));
 }
 
+// Level from experience: < 60 -> 0, < 150 -> 1, < 300 -> 2, < 500 -> 3, else 4; 5 from 1000 with the famous pick.
+[[nodiscard]] inline int leader_level(int experience, bool famous) {
+    const int e = s16(experience);
+    if (e < 60) {
+        return 0;
+    }
+    if (e < 150) {
+        return 1;
+    }
+    if (e < 300) {
+        return 2;
+    }
+    if (e < 500) {
+        return 3;
+    }
+    return (e >= 1000 && famous) ? 5 : 4;
+}
+
 // Table lookup that clamps a damaged index instead of reading outside the table.
 template <std::size_t N>
 [[nodiscard]] constexpr int pick(const std::array<std::int32_t, N>& a, int i) noexcept {

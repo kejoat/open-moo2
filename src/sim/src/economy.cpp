@@ -71,26 +71,6 @@ int Economy::colony_officer(int c) const {
     return lid;
 }
 
-namespace {
-// Level from experience: < 60 -> 0, < 150 -> 1, < 300 -> 2, < 500 -> 3, else 4; 5 from 1000 with the famous pick.
-int leader_level(int experience, bool famous) {
-    const int e = s16(experience);
-    if (e < 60) {
-        return 0;
-    }
-    if (e < 150) {
-        return 1;
-    }
-    if (e < 300) {
-        return 2;
-    }
-    if (e < 500) {
-        return 3;
-    }
-    return (e >= 1000 && famous) ? 5 : 4;
-}
-}  // namespace
-
 int Economy::officer_level(int leader) const {
     bool famous = false;
     if (leader != 66) {
@@ -355,10 +335,10 @@ void Economy::morale(int c) {
 // +0x100..+0x103, per race +0x10C). Group order: owner race, others, others flagged, special race.
 void Economy::upkeep_groups(int c, bool food) {
     auto& col = s_.colonies;
-    const int g_own = food ? 0xFC : 0x100;
-    const int g_other = food ? 0xFD : 0x102;
-    const int g_flag = food ? 0xFE : 0x103;
-    const int g_special = food ? 0xFF : 0x101;
+    const int grp_own = food ? 0xFC : 0x100;
+    const int grp_other = food ? 0xFD : 0x102;
+    const int grp_flag = food ? 0xFE : 0x103;
+    const int grp_special = food ? 0xFF : 0x101;
     const int race_base = food ? cFoodByRace : cIndustryByRace;
     const int out = food ? cFoodUpkeep : cIndustryUpkeep;
     const int special_race = food ? 9 : 8;
@@ -369,7 +349,7 @@ void Economy::upkeep_groups(int c, bool food) {
     for (int k = 0; k < 8; ++k) {
         col.w8(c, race_base + k, 0);
     }
-    for (const int o : {g_own, g_other, g_flag, g_special}) {
+    for (const int o : {grp_own, grp_other, grp_flag, grp_special}) {
         col.w8(c, o, 0);
     }
     const int own = owner(c);
@@ -384,14 +364,14 @@ void Economy::upkeep_groups(int c, bool food) {
             } else if (food) {
                 v = s_.players.u8(race, pNoFoodUpkeep) != 0 ? 0 : 2;
             }
-            add(race == own ? g_own : (flagged ? g_flag : g_other), v);
+            add(race == own ? grp_own : (flagged ? grp_flag : grp_other), v);
             add(race_base + race, v);
         } else if (race == special_race) {
-            add(g_special, 2);
+            add(grp_special, 2);
         }
     }
     int total = 0;
-    for (const int o : {g_own, g_other, g_flag, g_special}) {
+    for (const int o : {grp_own, grp_other, grp_flag, grp_special}) {
         total += col.u8(c, o);
     }
     col.w8(c, out, td(total + 1, 2));
