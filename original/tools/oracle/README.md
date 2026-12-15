@@ -55,6 +55,12 @@ The EXE defaults to `original/install/1.31-en/ORION2.EXE` of this checkout or a 
 - `check_ground.py` (#105): 6 checks of the ground fight and boarding model `original/tools/ground.py` and the boarding / raid methods
   of `combat.py` (`troops`, `setup`, `round`, `board`, `capture`, `raid`; `--only NAME[,NAME]`, `-n COUNT`, `--control` plants a model error
   and must exit 1); texts, sounds and the ship hand-over / destruction calls are stand-ins; results in `docs/re/combat.md` section 7c.
+- `check_stacks.py` (#105 part 4b): 5 checks of the stack routines of `combat.py` (`launch`, `move`, `retarget`, `kill`, `coords`; the
+  300-record stack table is mapped in full; `--only`, `-n`, `--control`); results in `docs/re/combat.md` section 7e.
+- `check_strategic.py` (#105 part 4b): the whole auto-resolve routine 0x40148 against `Battle.strategic_combat` (the round loop and the volley routines
+  run for real; every call outside them is a logged stand-in); results in `docs/re/combat.md` section 7f.
+- `check_sphere.py` (#105 part 4b): the spherical weapon effect 0xade18 with effects off and a stand-in picture header (`Oracle.uc.mem_map` below the stack
+  gives the routine its frame); results in `docs/re/combat.md` section 7d.
 - `check_diplomacy.py` (#90): 31 checks of the diplomacy model `original/tools/diplomacy.py` (relation events, treaty changes,
   per-turn steps, answer score, value helpers; `--only NAME[,NAME]`, `-n COUNT`, `--control`); callees into the galaxy, officer and
   notice code are replaced by `Oracle.replace` stand-ins that the model shares; results in `docs/re/diplomacy.md`.

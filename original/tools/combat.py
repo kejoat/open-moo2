@@ -361,6 +361,10 @@ class Battle:
         self.colony_flags = 0             # u8: colony defence bits 1, 2, 4, 8 still standing
         self.remove_building = lambda colony, kind: 40
         # the whole routine 0x40148: the calls it makes outside the rounds (stand-ins in the oracle check)
+        self.cur_x = 0                                    # s16 at 0x1918f0 / 0x1918f2: grid origin of the screen
+        self.cur_y = 0
+        self.sphere_width = lambda kind: 40               # width of the effect picture of a kind (the player's graphics)
+        self.draw_xy = lambda i: (0, 0)                   # 0x34543: draw position of a ship
         self.num_stars = 0                                # s16 at 0x19199a: the star count (the Antaran home has this number)
         self.ship_damage_mode = 0                         # u8 at 0x191cb4
         self.sc_kill_ship = lambda sid: None              # 0xa163a: remove a campaign ship
@@ -1576,8 +1580,8 @@ class Battle:
     def strategic_combat(self, fa: list, na: int, fd: list, nd: int, star: int, colony: int, arg3: int, arg4: int) -> int:
         """0x40148: the auto-resolve battle of fleet `fa` (campaign ship ids; the attacker's side is the owner of its first
         ship) against fleet `fd` (nd ships; nd = 0: the colony in slot `colony`), at star `star` (= the star count: the
-        Antaran home). Both fleets are monsters-versus-players shortcuts first: attacker owner 9 against a player slot (8
-        and above): the defender fleet is simply removed (result 1); the other way round the attacker fleet (-1). Else
+        Antaran home). Two shortcuts come first: attacker owner 9 (monsters) against a defender owner of 8 or above (no
+        player): the defender fleet is simply removed (result 1); the other way round the attacker fleet (-1). Else
         the records of both sides are loaded (with the leader bonuses of each fleet), a defender at a star below the star
         count whose owner is a player (below 8) may have its 'net' used up by the attacker (result -1 and no battle), then
         `q_rounds` fights. Afterwards, per record: a base or the colony record (hull class above 4) destroys the colony's
@@ -2456,6 +2460,86 @@ class Battle:
                 for k, p in picks:
                     put(k, p)
         return xs, ys
+
+    # --- spherical weapon effect 0xade18, the rules part (effects off) (#105 part 4b) ---------------------------------
+    SPHERE_WEAPON = (0x2C, 0x24, 0x0D)
+
+    def sphere_effect(self, a: int, x: int, y: int, kind: int, shots: int) -> None:
+        """0xade18 with the effects off (global 0x1918f6 not 1): the animation is skipped, the damage is not. The centre of the
+        blast is the firing ship's centre offset plus (x, y), less the screen origin x 20; the radius is half the width of the
+        effect picture of the kind (a stand-in for the player's graphics). Ships (1 .. count - 1, not removed, not held in
+        stasis, not the firing ship) whose draw position is inside are hit; then stacks (not torpedoes; fighters survive on a
+        50 % roll): kinds 0..2 roll the weapon's damage `shots` times and take the ordnance percent, kinds 3 and 4 take
+        `shots` with a loss of 100 x distance squared / radius squared percent; each unit of a stack dies on a roll
+        1..100 not above (damage x 25 / hit points of one unit); an empty stack is removed. Then every hit ship: the same
+        damage (at least 1 after the loss), then hull class + 1 times a roll 1..damage (a first roll of 1 counts 1, any other
+        first roll is thrown away for a second roll), summed; kind 2 adds the damage itself to the structure damage (no
+        shields, no armour), the others are a normal ship hit from the bearing of the firing ship. Every hit ship that is
+        dead afterwards is destroyed."""
+        a = s16(a)
+        ox, oy = self.center_offsets(a)
+        cx = s16(s16(x + ox) - s16(self.cur_x * 20))
+        cy = s16(s16(y + oy) - s16(self.cur_y * 20))
+        if kind == 3:
+            self.rnd(10)
+        width = s16(self.sphere_width(kind))
+        r2 = s16(tdiv(width, 2)) ** 2
+        hits: list = []
+        for i in range(1, s16(self.count)):
+            if self.ships[i].removed == 0 and not self.in_stasis(i) and i != a and self.ships[i].removed != 5:
+                px, py = self.draw_xy(i)
+                dx, dy = abs(s16(s16(px) - cx)), abs(s16(s16(py) - cy))
+                d2 = s16(dx) ** 2 + s16(dy) ** 2
+                if d2 <= r2:
+                    hits.append((i, d2))
+        wpn = self.SPHERE_WEAPON[kind] if kind < 3 else 0
+
+        def damage(d2: int) -> int:
+            if kind < 3:
+                W = self.rules.weapons[wpn]
+                total = 0
+                for _ in range(s16(shots)):
+                    total = s16(total + self.rnd(W.dmax - W.dmin + 1) + W.dmin - 1)
+                return s16(tdiv(s16(self.ordnance[self.ships[a].owner]) * total, 100)), 0
+            return s16(shots), s16(tdiv(d2 * 100, r2))
+        for j, M in enumerate(self.missiles):
+            if M.weapon > 0 and self.rules.weapons[M.weapon].kind != 2:
+                if self.rules.weapons[M.weapon].kind == 4 and self.rnd(2) == 1:
+                    continue
+                mx = s16(s16(M.x - s16(self.cur_x * 20)) - cx)
+                my = s16(s16(M.y - s16(self.cur_y * 20)) - cy)
+                d2 = s16(abs(mx)) ** 2 + s16(abs(my)) ** 2
+                if d2 <= r2:
+                    dmg, loss = damage(d2)
+                    eff = tdiv(dmg * (100 - s16(loss)), 100)
+                    hp = self.missile_hits(M.weapon, M.owner, s16(M.mods))
+                    chance = tdiv(s16(eff) * 0x19, s16(hp))
+                    for _ in range(s16(M.count)):
+                        if self.rnd(100) <= s16(chance):
+                            M.count = M.count - 1
+                    if M.count == 0:
+                        self.kill_missile(j)
+        for i, d2 in hits:
+            dmg, loss = damage(d2)
+            dd = tdiv(dmg * (100 - s16(loss)), 100)
+            if dd < 2:
+                dd = 1
+            S = self.ships[i]
+            total = 0
+            for _ in range(S.hull_class + 1):
+                first = self.rnd(s16(dd))
+                v = 1 if first < 2 else self.rnd(s16(dd))
+                total = s16(total + v)
+            if kind == 2:
+                S.structure_damage = S.structure_damage + s16(dd)
+            else:
+                fac = self.facing_shield(self.bearing(i, a))
+                self.ship_damage(i, total, fac, 0, 0, 0, 0, 0)
+        for i, _ in hits:
+            if self.ships[i].removed == 0:
+                dead = self.is_dead(i)
+                if dead != 0:
+                    self.destroy_ship(i, dead)
 
     def weapon_is_on(self, i: int, k: int) -> int:
         """0x4584c: weapon slot `k` of ship `i` is switched on (its state byte is 1)."""
