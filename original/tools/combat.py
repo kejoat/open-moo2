@@ -90,6 +90,11 @@ def s16(v: int) -> int:
     return v - 0x10000 if v & 0x8000 else v
 
 
+def s8(v: int) -> int:
+    v &= 0xFF
+    return v - 0x100 if v & 0x80 else v
+
+
 def s32(v: int) -> int:
     v &= 0xFFFFFFFF
     return v - 0x100000000 if v & 0x80000000 else v
@@ -97,6 +102,8 @@ def s32(v: int) -> int:
 
 def tdiv(a: int, b: int) -> int:
     """C integer division (truncates toward zero), as IDIV does."""
+    if b == 0:
+        raise ModelFault("division by zero (the original raises a divide error)")
     q = abs(a) // abs(b)
     return q if (a >= 0) == (b >= 0) else -q
 
@@ -199,8 +206,8 @@ Ship = _record_class("Ship", SHIP_REC, SHIP_FIELDS, SHIP_ARRAYS)
 # Missile/fighter stack record (0x1A bytes)
 MISSILE_FIELDS = {"weapon": (0x0, "h"), "owner": (0x2, "h"), "ship": (0x4, "h"), "target": (0x6, "h"),
                   "target_is_missile": (0x8, "B"), "x": (0x9, "h"), "y": (0xB, "h"), "partial": (0xD, "h"),
-                  "count": (0xF, "h"), "mods": (0x11, "H"), "flight": (0x13, "h"), "shots": (0x17, "B"),
-                  "state": (0x19, "B")}
+                  "count": (0xF, "h"), "mods": (0x11, "H"), "flight": (0x13, "h"), "facing": (0x15, "B"),
+                  "speed": (0x16, "B"), "shots": (0x17, "B"), "state": (0x19, "B")}
 Missile = _record_class("Missile", MISSILE_REC, MISSILE_FIELDS, {})
 
 # Auto-resolve ("strategic") combat record (0x21 bytes per ship; slot 0 = the colony)
@@ -213,12 +220,12 @@ QSHIP_FIELDS = {"owner": (0x0, "B"), "hull_class": (0x1, "B"), "state": (0x6, "B
 QShip = _record_class("QShip", QSHIP_REC, QSHIP_FIELDS, {})
 
 # Player record fields read by combat (offsets of the 0xEA9-byte player record)
-PLAYER_FIELDS = {"control": (0x28, "B"), "race_defence": (0x8A5, "b"), "race_attack": (0x8A6, "b"), "fast_ships": (0x8BC, "B")}
+PLAYER_FIELDS = {"control": (0x28, "B"), "mode_145": (0x145, "B"), "f11b": (0x11B, "B"), "f8b0": (0x8B0, "B"), "f1ca": (0x1CA, "B"), "race_defence": (0x8A5, "b"), "race_attack": (0x8A6, "b"), "fast_ships": (0x8BC, "B")}
 Player = _record_class("Player", PLAYER_REC, PLAYER_FIELDS, {})
 
 # Leader record (0x3B bytes): skill bit fields read by the combat bonuses
 LEADER_REC = 0x3B
-LEADER_FIELDS = {"skills_c": (0x26, "B"), "skills_a": (0x2A, "B"), "skills_b": (0x2B, "B"), "unavailable": (0x37, "B")}
+LEADER_FIELDS = {"ship": (0x35, "h"), "owner": (0x3A, "b"), "skills_c": (0x26, "B"), "skills_a": (0x2A, "B"), "skills_b": (0x2B, "B"), "unavailable": (0x37, "B")}
 Leader = _record_class("Leader", LEADER_REC, LEADER_FIELDS, {})
 
 
@@ -247,6 +254,9 @@ class Rules:
     # component table (39 records of 47 bytes): kind (byte +0) and value (s16 +1) of the ship components that matter
     component_kind: list = field(default_factory=lambda: [0] * 39)
     component_value: list = field(default_factory=lambda: [0] * 39)
+    hit_radius: list = field(default_factory=lambda: [20] * 9)       # words at 0x175881: radius of a hull class in pixels
+    # 16 facings x 8 points (x, y) of the formation table inside the code object (0x3b83d): offsets of the stacks of one launch
+    formation: list = field(default_factory=lambda: [[(0, 0)] * 8 for _ in range(16)])
 
 
 def bit(buf: _Array, n: int) -> int:
@@ -301,6 +311,10 @@ class Battle:
         self.bearing_xy = lambda t, x, y: 0              # 0x329a4
         self.kill_missile = lambda m: None               # 0x3bc80
         self.retarget_missile = lambda m: None           # 0x3ddd8: a stack whose target is gone picks a new one
+        self.facing16 = lambda x1, y1, x2, y2: 0         # 0x3f5f1: facing (0..15) of the line from point 1 to point 2 (atan2 based)
+        self.launch_fx = lambda m, x, y, flag: None      # 0xaf37e: the launch animation of a stack (effects on)
+        self.combat_init = 0                             # u16 at 0x175853: set while the combat starts (stacks keep shots 0xff)
+        self.stardate = 0                                # s32 at 0x18afd8 (read by the formation table routine)
         self.fighter_bomb_type = [0] * 9                 # s16 per player (0x191242): the bomb weapon of its fighters
         self.fighter_beam_type = [0] * 9                 # s16 per player (0x191254): the beam weapon of its fighters
         self.capture = lambda ship, target, boarders, x, y: None   # 0x37da8: boarding by a capture stack (weapon 28)
@@ -346,6 +360,23 @@ class Battle:
         self.defender_count = 0           # s16: living records of the defender side
         self.colony_flags = 0             # u8: colony defence bits 1, 2, 4, 8 still standing
         self.remove_building = lambda colony, kind: 40
+        # the whole routine 0x40148: the calls it makes outside the rounds (stand-ins in the oracle check)
+        self.num_stars = 0                                # s16 at 0x19199a: the star count (the Antaran home has this number)
+        self.ship_damage_mode = 0                         # u8 at 0x191cb4
+        self.sc_kill_ship = lambda sid: None              # 0xa163a: remove a campaign ship
+        self.sc_bonuses = lambda fleet, n, owner: (0, 0, 0, 0, 0)  # 0x40034: (+0x1e, +0x5a, +0x52, +0x62 values, owner counter)
+        self.sc_load = lambda which, fleet, n, bon: None  # 0x416cf / 0x3fef2: appends the records of one side
+        self.sc_has_artemis = lambda player, star: 0      # 0x79cf9
+        self.sc_apply_artemis = lambda flag: 0            # 0x3868f
+        self.sc_ship_structure = lambda ship, pct: 0      # 0x58387: structure value of a campaign ship (AX); EDX stays
+        self.sc_officer_pool = lambda off: None           # 0x944a3
+        self.sc_officer_kill = lambda off: None           # 0x941c6
+        self.sc_relations = lambda v, a, d, kind, star, flag: None   # 0xf975c
+        self.sc_monster = lambda a, b, c: None            # 0xf9711
+        self.sc_message = lambda a3, a4, star, flags, result: None   # 0x40d40
+        self.sc_destroy_colony = lambda colony: None      # 0xdcdac
+        self.sc_kill_antaran_defence = lambda hull: None  # 0x646f9
+        self.sc_kill_antaran_offence = lambda hull: None  # 0x6474b
 
     def rnd(self, n: int) -> int:
         return self.rng.rnd(n)
@@ -1541,6 +1572,167 @@ class Battle:
             return s16(self.attacker_count - self.defender_count)
         return 0 if self.defender_count <= 0 else -1
 
+    # --- the strategic (auto-resolve) combat routine as a whole: 0x40148 (#105 part 4b) -----------------------------
+    def strategic_combat(self, fa: list, na: int, fd: list, nd: int, star: int, colony: int, arg3: int, arg4: int) -> int:
+        """0x40148: the auto-resolve battle of fleet `fa` (campaign ship ids; the attacker's side is the owner of its first
+        ship) against fleet `fd` (nd ships; nd = 0: the colony in slot `colony`), at star `star` (= the star count: the
+        Antaran home). Both fleets are monsters-versus-players shortcuts first: attacker owner 9 against a player slot (8
+        and above): the defender fleet is simply removed (result 1); the other way round the attacker fleet (-1). Else
+        the records of both sides are loaded (with the leader bonuses of each fleet), a defender at a star below the star
+        count whose owner is a player (below 8) may have its 'net' used up by the attacker (result -1 and no battle), then
+        `q_rounds` fights. Afterwards, per record: a base or the colony record (hull class above 4) destroys the colony's
+        buildings it lost (hull class 6: kind 0x28, 7: 8, 8: 0x29, not at the Antaran home); the campaign ship's damage
+        word becomes 0 (the owner has the counter above 0, or is a player slot with +0x11b = 3 or +0x8b0 set), or the
+        record's damage (when the byte 0x191cb4 is 1) or its percentage of the hit points scaled by the ship helper; ships
+        of the non-attacker side add (hull class + 1) to the loss sum (x -15 later: a relations change); leaders of dead
+        records move to the pool (or die; a computer-controlled owner's leader may be taken over by a living record of the
+        same owner without a leader). The loss relations are applied when both sides are players, dead records are removed
+        (monster fleets give their own removal call first); a won monster fight sets the result to +-1 and updates the
+        monster state; the end-of-combat message is built; a colony left with no population and nothing in the build queue is
+        destroyed. Returns the 16-bit result: attacker count - defender count of `q_rounds`."""
+        cnt = [0] * 20
+        pending: list = []
+        losses = 0
+        result = 0
+        artemis = 0
+        saved_flags = 0
+        sb = self.ship_tab
+
+        def sh(i, off, fmt):
+            return struct.unpack_from("<" + fmt, sb, i * 0x81 + off)[0]
+
+        def sh_set(i, off, fmt, v):
+            wide = fmt in "hH"
+            struct.pack_into("<H" if wide else "<B", sb, i * 0x81 + off, v & (0xFFFF if wide else 0xFF))
+        self.colony_slot = s16(colony)
+        self.turn = 0
+        for j in range(len(self.q_buf)):          # 0x127776 clears the block of the records first
+            self.q_buf[j] = 0
+        self.attacker_player = sh(fa[0], 0x63, "b")
+        if s16(star) == self.num_stars:
+            self.defender_player = 8
+        elif nd == 0:
+            self.defender_player = struct.unpack_from("<b", self.colony_tab, self.colony_slot * 0x169)[0]
+        else:
+            self.defender_player = sh(fd[0], 0x63, "b")
+        if self.attacker_player == 9 and self.defender_player >= 8:
+            for k in range(nd):
+                self.sc_kill_ship(fd[k])
+            return 1
+        if self.defender_player == 9 and self.attacker_player >= 8:
+            for k in range(na):
+                self.sc_kill_ship(fa[k])
+            return -1
+        self.count = 1
+        self.colony_flags = 0
+        bon = self.sc_bonuses(fa, na, self.attacker_player)
+        cnt[self.attacker_player] = bon[4]
+        self.sc_load("attacker", fa, na, bon)
+        self.attacker_count = s16(self.count - 1)
+        if self.defender_player < 8 and s16(star) < self.num_stars:
+            if self.sc_has_artemis(self.defender_player, star) & 0xFF:
+                artemis = self.sc_apply_artemis(1) & 0xFF
+                if artemis:
+                    result = -1
+        if artemis == 0:
+            if s16(star) == self.num_stars:
+                self.sc_load("antaran", [], 0, (0, 0, 0, 0, 0))
+            else:
+                bon = self.sc_bonuses(fd, nd, self.defender_player)
+                cnt[self.defender_player] = bon[4]
+                self.sc_load("defender", fd, nd, bon)
+            self.defender_count = s16(self.count - self.attacker_count)
+            if self.colony_flags == 0:
+                self.defender_count = s16(self.defender_count - 1)
+            saved_flags = self.colony_flags
+            result = s16(self.q_rounds(self.rules.weapons[38].dmax))
+        for i in range(s16(self.count)):
+            Q = self.q[i]
+            if Q.state > 0 and Q.hull_class > 4 and s16(star) != self.num_stars:
+                kind = {6: 0x28, 7: 8, 8: 0x29}.get(Q.hull_class)
+                if kind is not None:
+                    self.remove_building(self.colony_slot, kind)
+            if Q.ship != -1:
+                o = Q.owner
+                p = self.players[o] if o < 8 else None
+                if cnt[o] > 0 or (o < 8 and (p.f11b == 3 or p.f8b0 != 0)):
+                    Q.damage = 0
+                    sh_set(Q.ship, 0x7D, "h", 0)
+                elif self.ship_damage_mode == 1:
+                    sh_set(Q.ship, 0x7D, "h", Q.damage)
+                else:
+                    pct = tdiv(Q.damage * 100, Q.hit_points)
+                    ax = self.sc_ship_structure(Q.ship, pct)      # the helper leaves EDX = pct untouched
+                    sh_set(Q.ship, 0x7D, "h", tdiv(s16(ax) * pct, 100))
+            if Q.state > 0 and Q.ship != -1:
+                if Q.owner != (self.attacker_player & 0xFFFF):
+                    losses = s32(losses + Q.hull_class + 1)
+                off = Q.leader
+                if off > -1:
+                    L = self.leaders[off]
+                    if s8(L.unavailable) > 0:
+                        self.sc_officer_pool(off)
+                        sh_set(Q.ship, 0x74, "h", 0xFFFF)
+                    elif Q.owner >= len(self.players):
+                        raise ModelFault("owner outside the player table")
+                    elif self.players[Q.owner].f1ca == 3:
+                        pending.append(off)
+                    else:
+                        self.sc_officer_kill(off)
+        if self.attacker_player < 8 and self.defender_player < 8:
+            if self.colony_slot != -1:
+                self.sc_relations(-10000, self.attacker_player, self.defender_player, 0xA, s16(star), 1)
+            self.sc_relations(s32(losses * -15), self.attacker_player, self.defender_player, 0xB, s16(star), 0)
+        for off in pending:
+            found = moved = 0
+            j = 1
+            while j < s16(self.count) and not found:
+                Q = self.q[j]
+                if Q.state == 0 and Q.ship != -1:
+                    L = self.leaders[off]
+                    if s8(L.owner) == Q.owner:
+                        if Q.leader == -1:
+                            sh_set(Q.ship, 0x74, "h", off)
+                            Q.leader = off
+                            sh_set(L.ship, 0x74, "h", 0xFFFF)
+                            found = 1
+                            L.ship = Q.ship
+                        moved = 1
+                j += 1
+            if not found:
+                if moved:
+                    self.sc_officer_pool(off)
+                else:
+                    self.sc_officer_kill(off)
+        for i in range(s16(self.count)):
+            Q = self.q[i]
+            if s16(star) == self.num_stars and Q.owner == 8 and Q.state != 0 and Q.hull_class < 6:
+                self.sc_kill_antaran_defence(Q.hull_class)
+            elif Q.state != 0 and Q.ship != -1:
+                if Q.owner == 8:
+                    self.sc_kill_antaran_offence(Q.hull_class)
+                if sh(Q.ship, 0x74, "h") > -1:
+                    self.sc_officer_pool(sh(Q.ship, 0x74, "h"))
+                self.sc_kill_ship(Q.ship)
+        if result >= 1 and self.attacker_player < 8 and self.defender_player >= 10 and sh(fd[0], 0x13, "B") != 0:
+            result = 1
+            self.sc_monster(self.defender_player, -1, self.attacker_player)
+        if result <= -1 and self.defender_player < 8 and self.attacker_player >= 10 and sh(fa[0], 0x13, "B") != 0:
+            result = -1
+            self.sc_monster(self.attacker_player, -1, self.defender_player)
+        self.sc_message(arg3, arg4, s16(star), saved_flags, s16(result))
+        if self.colony_slot != -1:
+            c0 = self.colony_slot * 0x169
+            if self.colony_tab[c0 + 0xA] == 0:
+                k = 0
+                v = 0
+                while k < 0x31 and v == 0:
+                    v = self.colony_tab[c0 + 0x136 + k]
+                    k += 1
+                if v == 0:
+                    self.sc_destroy_colony(self.colony_slot)
+        return s16(result)
+
     # --- auto-resolve loader ----------------------------------------------------------------------------------------
     def colony_hit_points(self) -> int:
         """0x42371: hit points of the colony in the planet slot of an auto-resolve battle: 40 per (population byte
@@ -2062,6 +2254,208 @@ class Battle:
             self.retarget_missile(m)
             self.kill_missile(t)
         return tot1, tot2
+
+    # --- stacks of missiles, torpedoes and fighters: launch, flight, retarget, removal (#105 part 4b) ------------------
+    def next_missile_id(self) -> int:
+        """0x3d21d: the first free stack record (weapon 0), -1 when all 300 are in use."""
+        for i, M in enumerate(self.missiles):
+            if M.weapon == 0:
+                return i
+        return -1
+
+    def missile_target_xy(self, t: int, flag: int) -> tuple[int, int]:
+        """Position (pixels) of a target: the centre of a ship (offset + grid x 20) or of a stack (flag 1)."""
+        if flag != 0:
+            return self.missiles[t].x, self.missiles[t].y
+        ox, oy = self.center_offsets(t)
+        S = self.ships[t]
+        return ox + S.grid_x * 20, oy + S.grid_y * 20
+
+    def missile_facing(self, m: int, t: int, flag: int) -> int:
+        """0x3cc9c: facing (0..15) from a stack to its target (a ship centre, or the stack `t` when flag is not 0)."""
+        tx, ty = self.missile_target_xy(t, flag)
+        M = self.missiles[m]
+        return self.facing16(M.x, M.y, s16(tx), s16(ty))
+
+    def launch_missile(self, a: int, t: int, k: int, flag: int) -> None:
+        """0x3c892: ship `a` launches the stack of weapon slot `k` at target `t` (a ship, or a stack with flag 1).
+        The first free record (none: nothing happens) is cleared and filled from the slot: owner, weapon, count and
+        modifiers, the launcher and the target, position = the launcher's centre, facing to the target, speed and
+        flight points (speed x 20), state 1. During the combat set-up (global 0x175853) the shot counter is 0xff, else 0;
+        a fighter stack (weapon kind 4) has 4 x the slot's count and a shot counter by weapon (28: 1, 29: 2, 30: 4,
+        31: 1, hypothesis from the decompiler: the oracle decides). The stack then resolves at the target's position at
+        once, or with the launch animation when effects are on (not for weapons 0x13 and 0x28 in super-fast mode). A
+        record equal to an existing one in weapon, modifiers, target, position and target kind merges into it."""
+        m = self.next_missile_id()
+        if m == -1:
+            return
+        M = self.missiles[m]
+        for j in range(MISSILE_REC):
+            self.missile_buf[m * MISSILE_REC + j] = 0
+        S = self.ships[a]
+        M.ship = a
+        M.partial = 0
+        M.owner = S.owner
+        M.weapon = S.weapon_id[k]
+        M.count = S.weapon_count[k]
+        M.mods = S.weapon_mods[k]
+        M.target = t
+        ox, oy = self.center_offsets(a)
+        M.x = ox + S.grid_x * 20
+        M.y = oy + S.grid_y * 20
+        M.facing = self.missile_facing(m, t, flag)
+        M.shots = 0xFF if self.combat_init != 0 else 0
+        sp = self.missile_speed(M.weapon, M.mods, S.owner)
+        M.speed = sp
+        M.flight = (sp & 0xFF) * 20
+        M.state = 1
+        M.target_is_missile = flag
+        if self.rules.weapons[M.weapon].kind == 4:
+            M.count = S.weapon_count[k] << 2
+            M.shots = {0x1C: 1, 0x1D: 2, 0x1E: 1, 0x1F: 4}.get(M.weapon, M.shots)
+        tx, ty = self.missile_target_xy(t, flag)
+        if self.extra.get(0x1918F6, (2, 0))[1] == 1 and (self.extra.get(0x1918E0, (2, 0))[1] == 0 or M.weapon not in (0x13, 0x28)):
+            self.launch_fx(m, s16(tx), s16(ty), flag)
+        else:
+            self.resolve_missile(m, s16(tx), s16(ty))
+        if M.weapon > 0:
+            for j, R in enumerate(self.missiles):
+                if (R.weapon == M.weapon and R.mods == M.mods and R.target == M.target and R.x == M.x and R.y == M.y
+                        and R.target_is_missile == M.target_is_missile and j != m):
+                    R.count = R.count + M.count
+                    self.kill_missile(m)
+
+    @staticmethod
+    def step_toward(x1: int, y1: int, x2: int, y2: int, step: int) -> tuple[int, int]:
+        """0x3bbf6: step of `step` (a byte) along the longer axis toward a point; the other axis gets the proportional
+        part (truncated). Returns (dx, dy)."""
+        sy, sx = s16(y2 - y1), s16(x2 - x1)
+        if abs(sx) < abs(sy):
+            dy = s16((1 if sy >= 0 else -1) * (step & 0xFF))
+            dx = s16(tdiv(dy * sx, sy))
+        else:
+            dx = s16((1 if sx >= 0 else -1) * (step & 0xFF))
+            dy = s16(tdiv(dx * sy, sx))
+        return dx, dy
+
+    def missile_reached(self, m: int, x: int, y: int) -> int:
+        """0x3bccd: 1 when (x, y) is nearer to the stack than its target's hit radius (squared distance below the squared
+        radius of the target's hull class, or 8 pixels when the target is a stack)."""
+        M = self.missiles[m]
+        d2 = s32(s16(x) - M.x) ** 2 + s32(s16(y) - M.y) ** 2
+        lim = 0x40 if M.target_is_missile == 1 else self.rules.hit_radius[self.ships[M.target].hull_class] ** 2
+        return 1 if s32(d2) < lim else 0
+
+    def move_missile(self, m: int, x: int, y: int, step: int) -> int:
+        """0x3ceb7: moves stack `m` up to `step` points toward (x, y) (a fighter stack aimed at a ship stops half the
+        target's hit radius short on the x axis), never beyond its remaining flight points. Stacks aimed at this stack
+        follow it (and resolve when they arrive). The new position never overshoots the point by more than 3 on an axis.
+        Returns 1 when the stack is already at the point (nothing moves) or came within the hit radius. A seeker stack
+        (weapons 0x14, 0x28) that has not hit and whose modifiers lack 0x20 is removed when its damage, reduced by its
+        fuel (remaining distance / 20 x 5, or x 15 for weapon 0x28), is not above 0."""
+        M = self.missiles[m]
+        x, y, step = s16(x), s16(y), s16(step)
+        if self.rules.weapons[M.weapon].kind == 4 and M.target_is_missile == 0:
+            x = s16(x + tdiv(self.rules.hit_radius[self.ships[M.target].hull_class], 2))
+        if x == M.x and y == M.y:
+            return 1
+        hit = 0
+        if M.weapon > 0:
+            if M.flight < step:
+                step = M.flight
+            dx, dy = self.step_toward(M.x, M.y, x, y, step)
+            M.x = M.x + dx
+            M.y = M.y + dy
+            for j, R in enumerate(self.missiles):
+                if R.weapon > 0 and R.target_is_missile == 1 and R.target == m:
+                    if self.move_missile(j, M.x, M.y, step) & 0xFF:
+                        self.resolve_missile(j, M.x, M.y)
+            if dx > 0 and M.x > x - 3:
+                M.x = x - 3
+            if dx < 0 and M.x < x + 3:
+                M.x = x + 3
+            if dy > 0 and M.y > y - 3:
+                M.y = y - 3
+            if dy < 0 and M.y < y + 3:
+                M.y = y + 3
+            hit = self.missile_reached(m, x, y)
+            M.flight = M.flight - step
+            M.facing = self.facing16(M.x, M.y, x, y) & 0xFF
+        if M.weapon in (0x14, 0x28) and hit == 0 and (M.mods & 0x20) == 0:
+            sp = self.missile_speed(M.weapon, M.mods, M.owner)
+            remaining = s16(s16((M.shots + 1) * sp * 20) - M.flight)
+            pct = self.ordnance[M.owner]
+            if M.mods & 0x4000:
+                pct += 0x32
+            dmg = s16(tdiv(self.rules.weapons[M.weapon].dmax * s16(pct), 100))
+            cost = tdiv(remaining, 20) * (5 if M.weapon == 0x14 else 15)
+            if s16(dmg - cost) <= 0:
+                self.kill_missile(m)
+        return hit
+
+    def kill_missile_real(self, m: int) -> None:
+        """0x3bc80: clears stack `m`; every stack aimed at it (target kind 1) picks a new target."""
+        for j in range(MISSILE_REC):
+            self.missile_buf[m * MISSILE_REC + j] = 0
+        for j, R in enumerate(self.missiles):
+            if R.target == m and R.target_is_missile == 1:
+                self.retarget_real(j)
+
+    def retarget_real(self, m: int) -> None:
+        """0x3ddd8: a fighter stack, or a stack of a player with the byte at +0x145 equal to 3 (a computer-controlled
+        side), whose target is gone looks for the nearest enemy ship (range band of 0x28836, the first wins ties)
+        that is a legal target for the weapon, not the old target, not departed, not removed, not at the +0x40 state 4, not in
+        stasis (the planet slot only when the colony still has defences). No ship: a fighter stack flies back to its
+        launcher when that is still there, anything else is removed (0x3bc80)."""
+        M = self.missiles[m]
+        owner = self.ships[M.ship].owner
+        best = -1
+        if self.rules.weapons[M.weapon].kind == 4 or (owner < 8 and self.players[owner].mode_145 == 3):
+            bestd = 30000
+            other = self.defender_player if owner == self.attacker_player else self.attacker_player
+            for j in range(s16(self.count)):
+                if (s16(self.target_legal(M.weapon, 0, j, 0)) != 0 and (j != 0 or self.planet_defences() != 0)):
+                    S = self.ships[j]
+                    if (S.owner == other and S.departed == 0 and S.cloak_state != 4 and S.stasis_by == 0xFF
+                            and S.removed == 0 and j != M.target):
+                        d = s16(self.range_to_missile(j, m))
+                        if d < bestd:
+                            bestd = d
+                            best = j
+        if best == -1:
+            if self.rules.weapons[M.weapon].kind != 4 or self.ships[M.ship].removed != 0:
+                self.kill_missile(m)
+                return
+            best = M.ship
+        M.target_is_missile = 0
+        M.target = best
+
+    def formation_points(self, m: int, n: int) -> tuple[list, list]:
+        """0x3bf72: x and y offsets (9 words each) of the n (1..9) stacks drawn for one launch, from the formation table
+        row of the stack's facing; the arrays start zeroed. Counts 2 and 3 use the first half-points of the row, 3 picks
+        by the parity of the stardate, 8 and 9 take the whole row (9 shifted by one place)."""
+        row = self.rules.formation[self.missiles[m].facing]
+        xs, ys = [0] * 9, [0] * 9
+
+        def put(k, p, half=False):
+            x, y = row[p]
+            xs[k], ys[k] = (tdiv(x, 2), tdiv(y, 2)) if half else (x, y)
+        if 1 <= n <= 9:
+            if n == 2:
+                put(0, 1, True)
+                put(1, 5, True)
+            elif n == 3:
+                a, b = (3, 7) if tmod(self.stardate, 2) == 1 else (1, 5)
+                put(1, a)
+                put(2, b)
+            else:
+                picks = {4: [(0, 1), (1, 3), (2, 5), (3, 7)], 5: [(1, 1), (2, 3), (3, 5), (4, 7)],
+                         6: [(0, 1), (1, 2), (2, 3), (3, 5), (4, 6), (5, 7)],
+                         7: [(1, 1), (2, 2), (3, 3), (4, 5), (5, 6), (6, 7)],
+                         8: [(k, k) for k in range(8)], 9: [(k + 1, k) for k in range(8)]}.get(n, [])
+                for k, p in picks:
+                    put(k, p)
+        return xs, ys
 
     def weapon_is_on(self, i: int, k: int) -> int:
         """0x4584c: weapon slot `k` of ship `i` is switched on (its state byte is 1)."""
