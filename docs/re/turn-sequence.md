@@ -10,8 +10,8 @@ a private Ghidra copy, and **recordings of real turns in the running original** 
 0.83.1, English 1.31 install, instance 3): the RNG hook of [`rng.md`](rng.md) records every `rnd(n)` with the address of
 the calling instruction, and a second kind of hook puts a marker (call site and first argument) in the same ring before
 every call instruction of the end-of-turn routine and of the routines it calls that draw numbers or have a label. So each
-draw is tied to the step that was running and to the routine that drew. **Verified (9 complete recorded turns from
-7 different saves (plus one that stops in the battle dialog of step 25), 2 to 5 empires, stardates 3500.1 to 3530.0):** the draws of a whole turn form an unbroken
+draw is tied to the step that was running and to the routine that drew. **Verified (10 complete recorded turns from
+8 different saves (plus two that stop in the battle dialog of step 25), 2 to 5 empires, stardates 3500.1 to 3530.0):** the draws of a whole turn form an unbroken
 chain (every recorded state is the previous one stepped by `rnd(n)`, so no draw is missing), every draw was made by a
 routine that lies in the static call tree of the step it ran in, and the 54 step runs came in the order of the table.
 Tools: [`turn_seq_record.py`](../../original/tools/turn_seq_record.py) (hook and recorder),
@@ -96,7 +96,7 @@ means the role was read from the code only.
 | 44 | `0x137b0` | `0x4eb06` | `diplomacy_ai_messages` |  | AIs | 0 |  | 16 | `diplomacy_talk.py` |  |
 | 45 | `0x137b5` | `0x4dab2` | `diplomacy_turn_end` |  | pairs | 0 |  | 1 | `diplomacy.py` |  |
 | 46 | `0x137cc` | `0x168af` | `council_trigger` | game mode 0 and end suppression 0 |  | 0 |  | 15 | `council.py` |  |
-| 47 | `0x137d8` | `0x97a66` | `leader_offer_roll` | loop over all empires | empires ascending (V) | 0..11 | `leader_offer_roll` n=100, `leader_offer_pick` n=18,21,28,31,35,45,67 | 2 | `leaders.py` |  |
+| 47 | `0x137d8` | `0x97a66` | `leader_offer_roll` | loop over all empires | empires ascending (V) | 0..11 | `leader_offer_roll` n=100, `leader_offer_pick` n=18,21,23,28,31,33,35,45,67 | 2 | `leaders.py` |  |
 | 48 | `0x137e9` | `0xef827` | `event_messages` |  | colonies descending, stars descending (V) | 0 |  | 0 |  | hypothesis: messages for the events of the turn (no draws) |
 | 49 | `0x137f8` | `0x92c87` | `leader_stranded_marks` | data word 0x17C374 == 0 | stars | 0 |  | 0 |  | hypothesis: clears stranded-leader star marks |
 | 50 | `0x137fd` | `0x10208a` | `history_record` |  | empires | 0 |  | 0 |  | hypothesis: per-turn graph history block |
@@ -161,7 +161,7 @@ the code.
   `event_messages` (48). **Ships descending (V):** the per-ship strength sums of `ai_empire_needs` (12). Ships ascending
   (static): `fleet_movement_pass` (20), `ships_drive_upgrade` (39).
 - **`turn_battle_search` (25):** when the human has a possible battle the routine **waits inside this step** for the
-  human's choice (a dialog; verified with a battle save: the recording ends after 25 step runs, the turn continues after
+  human's choice (a dialog; verified with two battle saves: the recordings end after 25 step runs, the turn continues after
   the choice); per star with ships of several empires the opponent is chosen by `battle_pick_opponent`
   (every set bit of the opponent mask is taken with the chance 1/k: a reservoir pick); a real battle then runs
   ([`combat.md`](combat.md)).
