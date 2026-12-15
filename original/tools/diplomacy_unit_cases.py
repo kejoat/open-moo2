@@ -23,6 +23,7 @@ import diplomacy as D  # noqa: E402
 import diplomacy_ai as AI  # noqa: E402
 import diplomacy_rules as DR  # noqa: E402
 import diplomacy_talk as T  # noqa: E402
+import espionage as E  # noqa: E402
 import research as R  # noqa: E402
 import research_rules as RR  # noqa: E402
 from moo2rng import Moo2Rng  # noqa: E402
@@ -242,26 +243,33 @@ def emit_cases(path: Path, fn: str, ops_by_case: list, recs_of: callable, extra_
     """ops_by_case: [(name, World, [(code, args, result tuple)])]"""
     lines = []
     write_header(lines, fn)
-    lines += [f"// {comment}", f"inline const std::vector<Case>& {fn}() {{", "    static const std::vector<Case> cases = {"]
+    lines += [f"// {comment}"]
     total = 0
-    for name, w, ops in ops_by_case:
+    for k, (name, w, ops) in enumerate(ops_by_case):
         g = w.g
-        lines.append(f'        {{"{name}", {g["difficulty"]}, {g["stardate"]}LL, {g["mode"]}, {g["galaxy_size"]}, {g["flux"]}, '
+        # one function per case: a debug build keeps every temporary of a function alive, so one function for all
+        # cases would need a stack frame of many megabytes
+        lines.append(f"inline Case {fn}_{k}() {{")
+        lines.append(f'    return {{"{name}", {g["difficulty"]}, {g["stardate"]}LL, {g["mode"]}, {g["galaxy_size"]}, {g["flux"]}, '
                      f'{g["tactical_off"]}, {g["invaders"]}, {g["n"]}, {g["seed"]}U,')
-        lines.append("         {" + ", ".join(map(str, w.hk)) + "},")
+        lines.append("            {" + ", ".join(map(str, w.hk)) + "},")
         recs = [w.t[i * REC:(i + 1) * REC] for i in range(8)]
-        lines.append("         {" + ", ".join("{" + ", ".join(f'{{{off}, "{h}"}}' for off, h in chunks_of(r)) + "}"
-                                              for r in recs) + "},")
-        lines.append("         " + extra_of(w))
-        lines.append("         {")
+        lines.append("            {" + ", ".join("{" + ", ".join(f'{{{off}, "{h}"}}' for off, h in chunks_of(r)) + "}"
+                                                 for r in recs) + "},")
+        lines.append("            " + extra_of(w))
+        lines.append("            {")
         for code, args, err, out, rstate, diffs, effects, extra in ops:
-            lines.append(f"          {{{code}, {{{', '.join(map(str, args))}}}, {'true' if err else 'false'}, "
+            lines.append(f"             {{{code}, {{{', '.join(map(str, args))}}}, {'true' if err else 'false'}, "
                          f"{{{', '.join(map(str, out))}}}, {rstate}U, "
                          "{" + ", ".join(f"{{{i},{off},{v}}}" for i, off, v in diffs) + "}, "
                          "{" + ", ".join("{" + ", ".join(map(str, e)) + "}" for e in effects) + "}},")
             total += 1
-        lines.append("         }},")
-    lines += ["    };", "    return cases;", "}", "", "}  // namespace openmoo2::sim::dip_cases", ""]
+        lines.append("            }};")
+        lines.append("}")
+    lines += [f"inline const std::vector<Case>& {fn}() {{", "    static const std::vector<Case> cases = [] {",
+              "        std::vector<Case> all;"]
+    lines += [f"        all.push_back({fn}_{k}());" for k in range(len(ops_by_case))]
+    lines += ["        return all;", "    }();", "    return cases;", "}", "", "}  // namespace openmoo2::sim::dip_cases", ""]
     path.write_text("\n".join(lines), encoding="utf-8", newline="\n")
     return total
 
@@ -587,6 +595,186 @@ def talk_ops(rng: random.Random, w: World) -> list:
     return ops
 
 
+# --- part 4: espionage ------------------------------------------------------------------------------------------------------
+ESP = ["spies", "mode", "set_spies", "set_mode", "add_spy", "return_spies", "release_lost_contacts", "spy_power", "tech_bonus",
+       "leader_level", "skills_of", "weighted_pick", "shuffle", "pick_framed", "steal_tech", "sabotage", "counter_intel",
+       "leader_spy_event", "leader_pass", "ai_spies", "turn"]
+EFFECT_KIND = {"gain_tech": 0, "news": 1, "destroy_building": 2, "message": 3, "message_leader": 4}
+
+
+class EspWorld:
+    def __init__(self, t, g, hk, leaders, colonies, ncol, building_cost, skills, star_stat, blackout) -> None:
+        self.base = World(t, g, hk, TABLES)
+        self.t, self.g, self.hk = t, g, hk
+        self.leaders, self.colonies, self.ncol = leaders, colonies, ncol
+        self.building_cost, self.skills, self.star_stat, self.blackout = building_cost, skills, star_stat, blackout
+
+    def params(self) -> list:
+        return [self.ncol] + list(self.skills) + list(self.star_stat) + sorted(self.blackout)
+
+    def world(self) -> E.World:
+        g = self.g
+        ro = R.Options(tactical_combat_off=g["tactical_off"], invader_attacks=g["invaders"], difficulty=g["difficulty"],
+                       stardate_x10=g["stardate"])
+        return E.World(self.base.dip(), bytearray(self.leaders), bytearray(self.colonies), self.ncol, RT[0], ro,
+                       self.building_cost, list(self.skills), list(self.star_stat), lambda lid: lid in self.blackout)
+
+
+def rand_esp_world(rng: random.Random, building_cost: tuple) -> EspWorld:
+    t, g = rand_world(rng, rng.randint(2, 6))
+    n = g["n"]
+    for p in range(n):
+        for o in range(8):
+            put(t, p, E.O_SPIES, 1, o, rng.choice([0, 0, 0, 1, 2, 5, 10, 11, 20, 62, 63, 0x41, 0x82, 0xC3, rng.randrange(256)]))
+        put(t, p, E.O_TARGET_FIELD, 1, 0, rng.choice([0, 3, 7, 20, rng.randrange(83)]))
+        put(t, p, E.O_PICK_SPY, 1, 0, rng.choice([0, 0, 1, 2, 255, 254]))
+        put(t, p, E.O_PICK_SPY10, 1, 0, rng.choice([0, 0, 0, 1, 255]))
+        put(t, p, E.O_PICK_FAMOUS, 1, 0, rng.choice([0, 1]))
+        put(t, p, E.O_GOVERNMENT, 1, 0, rng.choice([0, 1, 2, 3, 4, 5, 6, 7, 7, 0, 3]))
+        for tech, _v in E.TECH_BONUS:
+            if rng.random() < 0.4:
+                put(t, p, E.O_TECH, 1, tech, 3)
+    leaders = bytearray(E.LEADERS * E.LREC)
+    for lid in range(E.LEADERS):
+        b = lid * E.LREC
+        leaders[b + E.L_EXP:b + E.L_EXP + 2] = rng.choice([0, 59, 60, 149, 150, 299, 300, 499, 500, 999, 1000, 2000,
+                                                          40000, rng.randrange(65536)]).to_bytes(2, "little")
+        leaders[b + E.L_SKILL_CHANCE] = rng.choice([0, 2, 2, 3, 1])
+        leaders[b + E.L_SKILL_ATT] = rng.choice([0, 0, 0x80, 0x40, 0xC0, 0x01])
+        leaders[b + E.L_SKILL_DEF] = rng.choice([0, 0, 1, 2, 3])
+        leaders[b + E.L_STATUS] = rng.choice([0, 0, 1, 2, 3, 5])
+        leaders[b + E.L_EMPLOYER] = rng.choice([0xFF, 0xFF] + list(range(n))) & 0xFF
+    ncol = rng.randint(0, 6)
+    colonies = bytearray(ncol * E.CLR)
+    for c in range(ncol):
+        b = c * E.CLR
+        colonies[b + E.C_OWNER] = rng.choice([0xFF] + list(range(n)) * 2) & 0xFF
+        colonies[b + E.C_PLANET:b + E.C_PLANET + 2] = rng.randrange(0, 600).to_bytes(2, "little")
+        for k in range(E.BUILDINGS):
+            colonies[b + E.C_BUILDINGS + k] = rng.choice([0, 0, 0, 1])
+    skills = [rng.choice([-5, 0, 5, 12, 25, 40, 70]) for _ in range(16)]
+    star_stat = [rng.choice([0, 0, 1, 7]) for _ in range(8)]
+    blackout = set(rng.sample(range(E.LEADERS), rng.choice([0, 0, 3, 10])))
+    if rng.random() < 0.5:                                 # a spy war: more spies at work
+        for p in range(n):
+            for o in range(n):
+                put(t, p, E.O_SPIES, 1, o, rng.randrange(1, 40))
+    return EspWorld(t, g, rand_hooks(rng), leaders, colonies, ncol, building_cost, skills, star_stat, blackout)
+
+
+def esp_call(name: str, a: list):
+    def shuffled(w):
+        items = list(a)
+        E.shuffle(w.rng, items)
+        return items
+    return {
+        "spies": lambda w: E.spies(w.d, a[0], a[1]), "mode": lambda w: E.mode(w.d, a[0], a[1]),
+        "set_spies": lambda w: E.set_spies(w.d, a[0], a[1], a[2]), "set_mode": lambda w: E.set_mode(w.d, a[0], a[1], a[2]),
+        "add_spy": lambda w: E.add_spy(w.d, a[0], a[1]), "return_spies": lambda w: E.return_spies(w.d, a[0], a[1]),
+        "release_lost_contacts": lambda w: E.release_lost_contacts(w.d), "spy_power": lambda w: E.spy_power(a[0]),
+        "tech_bonus": lambda w: E.tech_bonus(w.d, a[0]), "leader_level": lambda w: E.leader_level(w, a[0]),
+        "skills_of": lambda w: list(E.skills_of(w, a[0])), "weighted_pick": lambda w: E.weighted_pick(w.rng, a),
+        "shuffle": shuffled, "pick_framed": lambda w: [int(x) for x in E.pick_framed(w, a[0], a[1], a[2], a[3])],
+        "steal_tech": lambda w: E.steal_tech(w, a[0], a[1], a[2]), "sabotage": lambda w: E.sabotage(w, a[0], a[1], a[2]),
+        "counter_intel": lambda w: E.counter_intel(w, a[0]), "leader_spy_event": lambda w: E.leader_spy_event(w, a[0]),
+        "leader_pass": lambda w: E.leader_pass(w), "ai_spies": lambda w: E.ai_spies(w, a[0]),
+        "turn": lambda w: E.turn(w)}[name]
+
+
+def esp_effect(e) -> list:
+    k = EFFECT_KIND[e[0]]
+    if e[0] == "gain_tech":
+        return [k, e[1], e[2]]
+    if e[0] == "news":
+        return [k] + list(e[1])
+    if e[0] == "destroy_building":
+        return [k, e[1], e[2]]
+    return [k, e[1]] + list(e[2])
+
+
+def run_esp(ew: EspWorld, call):
+    w = ew.world()
+    err, out = False, []
+    try:
+        out = flatten(call(w))
+    except RuntimeError:
+        err = True
+    except (ValueError, IndexError, ZeroDivisionError, KeyError, TypeError):
+        return None
+    out = out + [x for x in w.skills]
+    d = w.d
+    diffs = []
+    if not err:
+        diffs = [(i, off, d.t[i * REC + off]) for i in range(8) for off in range(REC) if d.t[i * REC + off] != ew.t[i * REC + off]]
+    return err, out, d.rng.state, diffs, [esp_effect(e) for e in w.effects]
+
+
+def esp_ops(rng: random.Random, ew: EspWorld) -> list:
+    n = ew.g["n"]
+    ops = []
+
+    def pr():
+        a = rng.randrange(n)
+        return a, rng.choice([x for x in range(n) if x != a])
+    employed = [lid for lid in range(E.LEADERS) if ew.leaders[lid * E.LREC + E.L_EMPLOYER] < n]
+    for name in ESP:
+        reps = {"turn": 4, "counter_intel": 3, "ai_spies": 3, "steal_tech": 4, "sabotage": 4, "pick_framed": 4,
+                "leader_spy_event": 3, "leader_pass": 2, "release_lost_contacts": 2}.get(name, 2)
+        for _ in range(reps):
+            a, b = pr()
+            if name in ("spies", "mode", "add_spy", "return_spies"):
+                args = [a, rng.choice([b, a])]
+            elif name == "set_spies":
+                args = [a, b, rng.choice([0, 1, 5, 63, 64, 70, 200])]
+            elif name == "set_mode":
+                args = [a, b, rng.randrange(4)]
+            elif name == "spy_power":
+                args = [rng.choice([0, 1, 5, 6, 10, 11, 12, 30, 63])]
+            elif name in ("tech_bonus", "skills_of", "counter_intel", "ai_spies"):
+                args = [a]
+            elif name == "leader_level":
+                args = [rng.choice(employed or [0])]
+            elif name == "weighted_pick":
+                args = [rng.choice([0, 0, 1, 5, 100, 4000000000]) for _ in range(n)]
+            elif name == "shuffle":
+                args = list(range(rng.randint(1, 8)))
+            elif name == "pick_framed":
+                args = [a, b, rng.choice([-1, 0, 20, 43, 114]), rng.choice([a, b])]
+            elif name == "steal_tech":
+                args = [a, b, rng.randrange(2)]
+            elif name == "sabotage":
+                args = [a, b, rng.choice([a, b, (a + 2) % n])]
+            elif name == "leader_spy_event":
+                args = [rng.choice(employed or [0])]
+            else:
+                args = []
+            ops.append((name, args))
+    return ops
+
+
+def build_esp(count: int, base_seed: int) -> list:
+    cost = tuple(DR.parse((DR.RULES_DIR / "economy.rules").read_text(encoding="utf-8"))["economy.building_cost"][0])
+    out = []
+    for idx in range(count):
+        rng = random.Random(base_seed + idx)
+        ew = rand_esp_world(rng, cost)
+        ops = []
+        for name, args in esp_ops(rng, ew):
+            res = run_esp(ew, esp_call(name, args))
+            if res is None:
+                continue
+            err, o, rstate, diffs, effects = res
+            ops.append((ESP.index(name), args, err, o, rstate, diffs, effects, None))
+        out.append((f"e{idx}", ew, ops))
+    return out
+
+
+def esp_extra(ew: EspWorld) -> str:
+    leaders = "{" + ", ".join(f'{{{off}, "{h}"}}' for off, h in chunks_of(ew.leaders)) + "}"
+    colonies = "{" + ", ".join(f'{{{off}, "{h}"}}' for off, h in chunks_of(ew.colonies)) + "}"
+    return "{" + leaders + ", " + colonies + "}, {" + ", ".join(map(str, ew.params())) + "},"
+
+
 def main(argv=None) -> int:
     global RT, TABLES
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
@@ -608,8 +796,9 @@ def main(argv=None) -> int:
             cases = build_part(TALK, talk_call, talk_ops, a.random, 43000, "t", "talk")
             names = TALK
         else:
-            continue
-        n = emit_cases(a.outdir / f"diplomacy_{part}_cases.inc", f"{part}_cases", cases, None, extra_none,
+            cases = build_esp(a.random, 44000)
+            names = ESP
+        n = emit_cases(a.outdir / f"diplomacy_{part}_cases.inc", f"{part}_cases", cases, None, esp_extra if part == "espionage" else extra_none,
                        "Operation codes: " + ", ".join(f"{i} {x}" for i, x in enumerate(names)) + ".")
         print(f"{part}: {len(cases)} worlds, {n} operations")
     return 0
