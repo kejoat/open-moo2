@@ -119,6 +119,11 @@ struct Session {
 // it.
 [[nodiscard]] Expected<std::unique_ptr<ui::Screen>, std::string> open_colonies_list(Session& session);
 
+// The research box (docs/re/research-screen.md) of the viewer's empire in the loaded save, drawn over the map. Needs
+// `session.save`, `session.assets` and `session.rules`; errors name the save offset or the missing picture. Read-only:
+// choosing a line does nothing yet (the research rules are ported in #121).
+[[nodiscard]] Expected<std::unique_ptr<ui::Screen>, std::string> open_research_screen(Session& session);
+
 // Loader of video clips from the data folder: reads the file `NAME.LBX` (any letter case) whole and opens it as a clip
 // that plays its sound into `sink`. A clip that is not there or not a supported Smacker file is an error naming it.
 // `files` and `sink` must outlive the loader and every player it made.

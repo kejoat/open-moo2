@@ -1,0 +1,86 @@
+#include "openmoo2/sim/research_view.hpp"
+
+#include <algorithm>
+#include <format>
+
+namespace openmoo2::sim {
+
+namespace {
+constexpr std::uint8_t kResearchable = 2;
+constexpr std::uint8_t kSelectable = 1;
+// Offsets inside the player record (docs/re/research.md section 1).
+constexpr int kOffFieldState = 0xC4, kOffAppState = 0x117, kOffCompletions = 0x1D1, kOffAccumulated = 0x1EB,
+              kOffTargetField = 0x321, kOffTargetApp = 0x322, kOffCreative = 0x8B5;
+}  // namespace
+
+Expected<ResearchBoxView, std::string> research_box_view(const ResearchState& state, int player,
+                                                         const ResearchRules& rules, bool box_mode) {
+    if (player < 0 || player >= state.num_players) {
+        return Unexpected{std::format("research box: player {} outside the {} players", player, state.num_players)};
+    }
+    const RecordTable& t = state.players;
+    const auto field_state = [&](std::int32_t f) { return t.u8(player, kOffFieldState + f); };
+    const int target_field = t.u8(player, kOffTargetField);
+    const int target_app = t.u8(player, kOffTargetApp);
+    if (target_field >= kResearchFields || target_app >= kResearchApps) {
+        return Unexpected{
+            std::format("research box: player {} research target field {} / app {} is outside 0..{} / 0..{}", player,
+                        target_field, target_app, kResearchFields - 1, kResearchApps - 1)};
+    }
+    const bool creative = t.u8(player, kOffCreative) == 1;
+    const auto accumulated = static_cast<std::int32_t>(t.u32(player, kOffAccumulated));
+    ResearchBoxView view;
+    // The box lists the target field too (the original clears the target while it builds the list); the advisor dialog
+    // skips it.
+    const std::int32_t skip = box_mode ? -1 : target_field;
+    for (std::size_t pos = 0; pos < kResearchColumns; ++pos) {
+        const std::int32_t column = rules.column_order[pos];
+        if (column < 1 || column > kResearchColumns) {
+            return Unexpected{std::format("research box: column order entry {} is {}", pos, column)};
+        }
+        std::int32_t field = rules.column_chain_start[static_cast<std::size_t>(column) - 1];
+        int steps = 0;
+        while (field != 0 && !(field_state(field) == kResearchable && field != skip)) {
+            field = rules.field_next[static_cast<std::size_t>(field)];
+            if (++steps > kResearchFields) {
+                return Unexpected{std::format("research box: the chain of column {} does not end", column)};
+            }
+        }
+        if (field == 0) {
+            continue;
+        }
+        ResearchSlot& slot = view.slots[pos];
+        const auto f = static_cast<std::size_t>(field);
+        slot.present = true;
+        slot.column = static_cast<std::uint8_t>(column);
+        slot.field = static_cast<std::uint8_t>(field);
+        slot.repeatable = field >= kFirstRepeatField;
+        slot.target = field == target_field;
+        std::int32_t cost = rules.field_cost[f];
+        if (slot.repeatable) {
+            slot.repeat_number =
+                static_cast<std::uint32_t>(t.u8(player, kOffCompletions + field)) + (box_mode ? 1U : 0U);
+            cost += rules.hyper_step * static_cast<std::int32_t>(slot.repeat_number);
+            slot.lines.push_back({static_cast<std::uint16_t>(field + 0x81), false, false});
+        } else {
+            for (const std::int32_t app : rules.field_apps[f]) {
+                if (app != 0 && t.u8(player, kOffAppState + app) == kSelectable) {
+                    slot.lines.push_back({static_cast<std::uint16_t>(app), false, false});
+                }
+            }
+            if (slot.lines.empty()) {
+                slot.lines.push_back({0, true, false});
+            }
+        }
+        slot.remaining = std::max(cost - accumulated, 0);
+        slot.all_lines = slot.target && (creative || is_special_research_field(field));
+        for (ResearchLine& line : slot.lines) {
+            // A repeatable field's line carries the numeral, so it never equals the target app's plain name.
+            line.bright =
+                slot.target && (slot.all_lines || (!slot.repeatable && !line.placeholder && line.app == target_app));
+        }
+    }
+    return view;
+}
+
+}  // namespace openmoo2::sim

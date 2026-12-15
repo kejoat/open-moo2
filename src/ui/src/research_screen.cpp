@@ -1,0 +1,296 @@
+#include "openmoo2/ui/research_screen.hpp"
+
+#include <algorithm>
+#include <format>
+
+namespace openmoo2::ui {
+namespace {
+
+constexpr std::string_view kTechSel = "TECHSEL.LBX";
+constexpr std::size_t kBackgroundEntry = 14;
+constexpr std::size_t kFirstHeaderEntry = 15;
+constexpr std::size_t kCancelEntry = 27;
+constexpr std::size_t kPlaceholderMessage = 62;      // BILLTEXT.LBX: the "nothing to pick" line
+constexpr std::size_t kRepeatableTitleString = 644;  // E strings: the title of a repeatable field
+constexpr std::size_t kFirstAppName = 83;            // tech name table: app a is string 83 + a
+constexpr std::int32_t kSlotBoxDx = -2;
+constexpr std::int32_t kSlotBoxDy = 18;
+constexpr std::int32_t kSlotBoxW = 218;
+constexpr std::int32_t kSlotBoxH = 82;
+constexpr std::int32_t kBracketTopDy = 37;
+constexpr std::int32_t kBracketRowDy = 45;
+
+constexpr std::array<std::string_view, 21> kRoman{"",    "I",    "II",  "III",  "IV",    "V",   "VI",
+                                                  "VII", "VIII", "IX",  "X",    "XI",    "XII", "XIII",
+                                                  "XIV", "XV",   "XVI", "XVII", "XVIII", "XIX", "XX"};
+
+render::TextStyle text_style(std::size_t font, const ResearchColours& colours) {
+    render::TextStyle style;
+    style.font = font;
+    style.colours = colours;
+    return style;
+}
+
+}  // namespace
+
+std::string_view research_unit_text(unsigned language) noexcept {
+    switch (language) {
+        case 1:
+            return "FP";
+        case 4:
+            return "PP";
+        default:
+            return "RP";
+    }
+}
+
+std::string_view research_roman_numeral(std::uint32_t counter) noexcept {
+    return counter < kRoman.size() ? kRoman[counter] : std::string_view{};
+}
+
+render::Rect research_slot_box(render::Point origin) noexcept {
+    return {origin.x + kSlotBoxDx, origin.y + kSlotBoxDy, kSlotBoxW, kSlotBoxH};
+}
+
+render::Rect research_line_box(render::Point origin, std::size_t line) noexcept {
+    const render::Rect box = research_slot_box(origin);
+    return {box.x, origin.y + kResearchLineDy + kResearchLinePitch * static_cast<std::int32_t>(line), box.w,
+            kResearchLinePitch};
+}
+
+formats::Vga6 research_pulse(std::uint32_t frame) noexcept {
+    // Triangle wave over 16 steps of 6 ticks between the darkest and the brightest value seen in the captures.
+    constexpr std::int32_t kSteps = 8;
+    const std::int32_t phase = static_cast<std::int32_t>((frame / 6) % (2 * kSteps));
+    const std::int32_t t = phase <= kSteps ? phase : 2 * kSteps - phase;
+    const auto mix = [t](std::int32_t lo, std::int32_t hi) {
+        return static_cast<std::uint8_t>(lo + (hi - lo) * t / kSteps);
+    };
+    return {mix(9, 39), mix(32, 62), mix(0, 7)};
+}
+
+Expected<std::shared_ptr<const ResearchBoxArt>, std::string> load_research_box_art(Assets& assets,
+                                                                                   const sim::ResearchBoxView& view) {
+    auto art = std::make_shared<ResearchBoxArt>();
+    std::string error;
+    const auto fail = [&](const std::string& what) {
+        if (error.empty()) {
+            error = std::format("research screen: {}", what);
+        }
+    };
+    const auto load = [&](std::size_t entry) -> std::shared_ptr<const render::Sprite> {
+        auto s = assets.sprite(kTechSel, entry);
+        if (!s) {
+            fail(s.error());
+            return nullptr;
+        }
+        return *s;
+    };
+    if (auto pic = assets.picture(kTechSel, kBackgroundEntry)) {
+        art->palette = (*pic)->palette;
+    } else {
+        fail(pic.error());
+    }
+    art->background = load(kBackgroundEntry);
+    for (std::size_t p = 0; p < sim::kResearchColumns; ++p) {
+        art->headers[p] = load(kFirstHeaderEntry + p);
+    }
+    art->cancel = load(kCancelEntry);
+    if (auto fonts = assets.fonts()) {
+        art->fonts = *fonts;
+    } else {
+        fail(fonts.error());
+    }
+    auto names = assets.tech_names();
+    if (!names) {
+        fail(names.error());
+    }
+    const std::string_view unit = research_unit_text(assets.language());
+    for (std::size_t p = 0; p < sim::kResearchColumns && names; ++p) {
+        const sim::ResearchSlot& in = view.slots[p];
+        ResearchSlotArt& out = art->slots[p];
+        if (!in.present) {
+            continue;
+        }
+        out.present = true;
+        out.target = in.target;
+        out.all_lines = in.all_lines;
+        out.cost = std::format("{} {}", in.remaining, unit);
+        const auto name_of = [&](std::size_t index) -> std::string {
+            if (index >= (*names)->size()) {
+                fail(std::format("TECHNAME.LBX has {} names, name {} is missing", (*names)->size(), index));
+                return {};
+            }
+            return (*names)->at(index);
+        };
+        if (in.repeatable) {
+            auto strings = assets.e_strings();
+            if (!strings) {
+                fail(strings.error());
+            } else if (auto title = (*strings)->at(kRepeatableTitleString)) {
+                out.title = std::string{*title};
+            } else {
+                fail(title.error().message);
+            }
+        } else {
+            out.title = name_of(in.field);
+        }
+        for (const sim::ResearchLine& line : in.lines) {
+            ResearchLineArt l;
+            l.bright = line.bright;
+            if (line.placeholder) {
+                auto message = assets.language_message("BILLTEXT.LBX", kPlaceholderMessage);
+                if (message) {
+                    l.text = *message;
+                } else {
+                    fail(message.error());
+                }
+            } else {
+                l.text = name_of(kFirstAppName + line.app);
+                if (in.repeatable) {
+                    const std::string_view numeral = research_roman_numeral(in.repeat_number);
+                    l.text += ' ';
+                    l.text += numeral;
+                }
+            }
+            out.lines.push_back(std::move(l));
+        }
+    }
+    if (!error.empty()) {
+        return Unexpected<std::string>{error};
+    }
+    return std::shared_ptr<const ResearchBoxArt>{std::move(art)};
+}
+
+void draw_research_box(Surface& surface, const ResearchBoxArt& art, const ResearchBoxState& state) {
+    surface.clear_clip();
+    if (art.palette) {
+        surface.apply(*art.palette);
+    }
+    if (art.background) {
+        surface.draw(*art.background, kResearchBoxAt);
+    }
+    for (std::size_t p = 0; p < sim::kResearchColumns; ++p) {
+        if (art.headers[p]) {
+            const render::Point o = kResearchSlotOrigin[p];
+            surface.draw(*art.headers[p], {o.x + kResearchHeaderDx, o.y});
+        }
+    }
+    if (art.cancel) {
+        surface.draw(*art.cancel, kResearchCancelAt);
+    }
+    if (!art.fonts) {
+        return;
+    }
+    render::Framebuffer8& fb = surface.pixels();
+    const render::FontSet& fonts = *art.fonts;
+    const auto draw_text = [&](std::size_t font, const ResearchColours& colours, render::Point at,
+                               std::string_view text) {
+        render::draw_text(fb, fonts, text_style(font, colours), at, text, nullptr);
+    };
+    const auto draw_cost = [&](render::Point o, const ResearchColours& colours, std::string_view text) {
+        const std::int32_t w = render::text_width(fonts, text_style(kResearchTextFont, colours), text);
+        draw_text(kResearchTextFont, colours, {o.x + kResearchCostRight - (w - 1), o.y + kResearchCostDy}, text);
+    };
+    for (std::size_t p = 0; p < sim::kResearchColumns; ++p) {
+        const ResearchSlotArt& slot = art.slots[p];
+        if (!slot.present) {
+            continue;
+        }
+        const render::Point o = kResearchSlotOrigin[p];
+        const ResearchColours& head = slot.target ? kResearchTarget : kResearchNormal;
+        draw_text(kResearchTitleFont, head, {o.x, o.y + kResearchTitleDy}, slot.title);
+        draw_cost(o, head, slot.cost);
+        for (std::size_t i = 0; i < slot.lines.size(); ++i) {
+            const ResearchLineArt& line = slot.lines[i];
+            draw_text(
+                kResearchTextFont, line.bright ? kResearchTarget : kResearchNormal,
+                {o.x + kResearchLineDx, o.y + kResearchLineDy + kResearchLinePitch * static_cast<std::int32_t>(i)},
+                line.text);
+        }
+    }
+    if (!state.slot || *state.slot >= sim::kResearchColumns || !art.slots[*state.slot].present) {
+        return;
+    }
+    // The hovered slot: title and cost and the current line in the hover colours, the outline and the bracket(s) in the
+    // pulsing highlight colour (palette index 0xEF).
+    const std::size_t p = *state.slot;
+    const ResearchSlotArt& slot = art.slots[p];
+    const render::Point o = kResearchSlotOrigin[p];
+    draw_text(kResearchTitleFont, kResearchHover, {o.x, o.y + kResearchTitleDy}, slot.title);
+    draw_cost(o, kResearchHover, slot.cost);
+    const std::size_t current = std::min(state.line[p], slot.lines.empty() ? 0 : slot.lines.size() - 1);
+    if (!slot.lines.empty()) {
+        draw_text(
+            kResearchTextFont, kResearchHover,
+            {o.x + kResearchLineDx, o.y + kResearchLineDy + kResearchLinePitch * static_cast<std::int32_t>(current)},
+            slot.lines[current].text);
+    }
+    auto palette = surface.palette();
+    palette[kResearchHighlightColour] = research_pulse(state.frame);
+    surface.set_palette(palette);
+    const std::uint8_t c = kResearchHighlightColour;
+    const render::Rect box = research_slot_box(o);
+    fb.fill_rect({box.x, box.y, box.w, 1}, c);
+    fb.fill_rect({box.x, box.y + box.h - 1, box.w, 1}, c);
+    fb.fill_rect({box.x, box.y, 1, box.h}, c);
+    fb.fill_rect({box.x + box.w - 1, box.y, 1, box.h}, c);
+    const std::size_t first = slot.all_lines ? 0 : current;
+    const std::size_t last = slot.all_lines ? slot.lines.size() : current + 1;
+    for (std::size_t i = first; i < last && i < slot.lines.size(); ++i) {
+        const std::int32_t row = o.y + kBracketRowDy + kResearchLinePitch * static_cast<std::int32_t>(i);
+        fb.fill_rect({o.x + 1, o.y + kBracketTopDy, 1, row - (o.y + kBracketTopDy) + 1}, c);
+        fb.fill_rect({o.x + 1, row, 8, 1}, c);
+        for (std::int32_t k = 1; k <= 3; ++k) {
+            fb.put({o.x + 8 - k, row - k}, c);
+            fb.put({o.x + 8 - k, row + k}, c);
+        }
+    }
+}
+
+ResearchBoxScreen::ResearchBoxScreen(std::shared_ptr<const ResearchBoxArt> art, sim::ResearchBoxView view)
+    : art_(std::move(art)), view_(std::move(view)) {}
+
+Transition ResearchBoxScreen::handle(const InputEvent& event) {
+    if (event.type == InputEvent::Type::key_down && event.key == Key::escape) {
+        return Transition::pop();
+    }
+    if (event.type == InputEvent::Type::mouse_move || event.type == InputEvent::Type::mouse_down) {
+        state_.slot.reset();
+        for (std::size_t p = 0; p < sim::kResearchColumns; ++p) {
+            if (!view_.slots[p].present || !research_slot_box(kResearchSlotOrigin[p]).contains(event.pos)) {
+                continue;
+            }
+            state_.slot = p;
+            const std::size_t lines = view_.slots[p].lines.size();
+            for (std::size_t i = 0; i < lines; ++i) {
+                if (research_line_box(kResearchSlotOrigin[p], i).contains(event.pos)) {
+                    state_.line[p] = i;
+                    if (event.type == InputEvent::Type::mouse_down && event.button == MouseButton::left && pick_) {
+                        const sim::ResearchLine& line = view_.slots[p].lines[i];
+                        return pick_(view_.slots[p].field, line.app);
+                    }
+                }
+            }
+            break;
+        }
+        if (event.type == InputEvent::Type::mouse_down && event.button == MouseButton::left &&
+            kResearchCancelRect.contains(event.pos)) {
+            return Transition::pop();
+        }
+    }
+    return Transition::stay();
+}
+
+Transition ResearchBoxScreen::tick() {
+    ++state_.frame;
+    return Transition::stay();
+}
+
+void ResearchBoxScreen::draw(Surface& surface) {
+    if (art_) {
+        draw_research_box(surface, *art_, state_);
+    }
+}
+
+}  // namespace openmoo2::ui

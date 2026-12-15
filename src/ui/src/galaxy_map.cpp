@@ -426,6 +426,9 @@ Transition GalaxyMapScreen::handle(const InputEvent& event) {
         if (colonies_handler_ && kColoniesButton.contains(p)) {
             return colonies_handler_();
         }
+        if (kResearchReadout.contains(p)) {
+            return research_handler_ ? research_handler_() : Transition::stay();
+        }
         if (p.x >= kMapArea.x1 && p.x <= kMapArea.x2 && p.y >= kMapArea.y1 && p.y <= kMapArea.y2) {
             // Inverse of to_screen (rounded down): a debugging aid, not the original's star picking.
             const std::int32_t gx = viewport_.x + (p.x - kMapOrigin) * viewport_.scale / 10;

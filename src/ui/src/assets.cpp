@@ -113,22 +113,37 @@ constexpr LanguageArchives kLanguages[] = {{"ESTRGERM.LBX", "HGSTRNGS.LBX"},
 
 Expected<std::shared_ptr<const std::vector<std::string>>, std::string> Assets::tech_names() {
     if (!tech_names_) {
-        std::size_t language = 0;  // 0 English, then the order of the E-string archive variants (docs/re/setup.md)
-        std::size_t index = 1;
-        for (const LanguageArchives& l : kLanguages) {
-            if (files_->archive(l.e)) {
-                language = index;
-                break;
-            }
-            ++index;
-        }
-        auto bytes = files_->entry("TECHNAME.LBX", language);
+        auto bytes = files_->entry("TECHNAME.LBX", language());
         if (!bytes) {
             return Unexpected<std::string>{bytes.error()};
         }
         tech_names_ = std::make_shared<const std::vector<std::string>>(formats::packed_strings(*bytes));
     }
     return tech_names_;
+}
+
+unsigned Assets::language() const {
+    unsigned n = 1;
+    for (const LanguageArchives& l : kLanguages) {
+        if (files_->file_path(l.e)) {
+            return n;
+        }
+        ++n;
+    }
+    return 0;
+}
+
+Expected<std::string, std::string> Assets::language_message(std::string_view archive, std::size_t number) {
+    const std::size_t entry = 6 * number + language();
+    auto bytes = files_->entry(archive, entry);
+    if (!bytes) {
+        return Unexpected<std::string>{bytes.error()};
+    }
+    auto text = formats::parse_message(*bytes, std::format("{}:{}", archive, entry));
+    if (!text) {
+        return Unexpected<std::string>{text.error().message};
+    }
+    return *text;
 }
 
 Expected<std::shared_ptr<const formats::StringTable>, std::string> Assets::load_strings(bool h) {

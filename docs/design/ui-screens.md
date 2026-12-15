@@ -102,6 +102,21 @@ squeeze; the subset verified in the capture). Opening: the galaxy map's COLONIES
 `--colonies`; a click on a row's name pushes the colony screen. Keys: `n p f i s r b` sort, up/down/page keys scroll,
 Escape and RETURN leave. Data-gated test `tests/ui/colonies_list_data_test.cpp` (`OPENMOO2_COLONIES_CASES`: lines
 `<save> <capture.png> [keys=...] [hover=x,y] [ignore=x,y,w,h]`). Not drawn: the star map box, morale faces, colony events.
+## The research screen (#126)
+
+`ui::ResearchBoxScreen` follows the checklist: RE in [`../re/research-screen.md`](../re/research-screen.md); player view
+`sim::ResearchBoxView` built by `sim::research_box_view(const ResearchState&, player, const ResearchRules&)` (the list
+rules of docs/re/research.md 4.1 and the box's own rules: target listed, repeatable counters + 1) from the player record
+of the research state that `save::to_research_state` reads from the save (#121) and the Classic `research.rules` table
+(`content::GameRules::research`); loader `load_research_box_art` (texts: tech names,
+a message and an E string of the player's data, `Assets::language()` / `tech_names()` / `language_message()`) and the free
+draw function `draw_research_box(Surface&, art, state)` (the capture comparison draws exactly that). Opening: the galaxy map's
+`set_research_handler` (a click on the research readout, `kResearchReadout`) -> the app pushes the non-opaque box;
+Escape and the CANCEL button pop. `openmoo2 --load SAVE --research` opens it directly. The data-gated test reads
+`OPENMOO2_RESEARCH_CASES` (lines `<save> <capture.png> [hover=<slot>,<line>] [ignore=x,y,w,h]...`).
+**Hook for the research commands:** `ResearchBoxScreen::set_pick_handler` (send the research command with field and app;
+the app installs none, so the read-only box ignores a click on a line). Not done: the advisor dialog (opaque, the same slots at x + 81 with the
+advisor picture), the detail screen of a header click, the help box, the pressed button frames.
 
 ## Open points
 

@@ -1,0 +1,52 @@
+#pragma once
+// What the research screen shows (docs/re/research-screen.md): the view the change-research box draws from the research
+// state of one player (the player record of research.hpp, loaded from a save by save::to_research_state). Read-only.
+// The rules of research itself (turn step, completion, AI choice) are in research.hpp; this only reads the record.
+#include <array>
+#include <cstdint>
+#include <string>
+#include <vector>
+
+#include "openmoo2/core/expected.hpp"
+#include "openmoo2/sim/research.hpp"
+#include "openmoo2/sim/research_rules.hpp"
+
+namespace openmoo2::sim {
+
+struct ResearchLine {
+    std::uint16_t app = 0;     // the app id; 0 with `placeholder` for a field without a selectable app
+    bool placeholder = false;  // the "nothing to pick" line
+    bool bright = false;       // drawn in the target colours (see research-screen.md section 3)
+};
+
+// One of the eight slots of the box (screen position order).
+struct ResearchSlot {
+    bool present = false;     // false: the column has no researchable field, only its header is drawn
+    std::uint8_t column = 0;  // 1..8
+    std::uint8_t field = 0;
+    bool repeatable = false;
+    std::uint32_t repeat_number = 0;  // repeatable fields: the completion counter + 1 the box shows (Roman numeral)
+    std::int32_t remaining = 0;       // research points still needed, never below 0
+    bool target = false;              // the slot's field is the current research target
+    bool all_lines = false;           // hover brackets on every line (Creative / special field being the target)
+    std::vector<ResearchLine> lines{};
+};
+
+struct ResearchBoxView {
+    std::array<ResearchSlot, kResearchColumns> slots{};
+};
+
+// The fields that always give every app of the field (the special fields of the research rules).
+[[nodiscard]] constexpr bool is_special_research_field(int field) noexcept {
+    return field == 0x16 || field == 0x17 || field == 0x1C || field == 0x1D || field == 0x37 || field == 0x39;
+}
+
+// Builds the box's list for player `player` of `state`. `box_mode` true = the box opened from the galaxy map (the
+// current target is listed in its column and the completion counters count one higher, as the original bumps them while
+// the box is open); false = the advisor dialog (the current target field is skipped, no counter bump). The error names
+// the player or chain that is wrong.
+[[nodiscard]] Expected<ResearchBoxView, std::string> research_box_view(const ResearchState& state, int player,
+                                                                       const ResearchRules& rules,
+                                                                       bool box_mode = true);
+
+}  // namespace openmoo2::sim
