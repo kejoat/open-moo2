@@ -120,4 +120,17 @@ Expected<sim::RaceTexts, std::string> load_race_texts(DataFiles& data, unsigned 
     return out;
 }
 
+Expected<std::vector<std::string>, std::string> load_pick_names(DataFiles& data, unsigned language) {
+    const auto names = data.entry("RACESTUF.LBX", language);
+    if (!names) {
+        return Unexpected{names.error()};
+    }
+    std::vector<std::string> list = formats::packed_strings(*names);
+    if (list.size() < kPickNameCount) {
+        return Unexpected{"RACESTUF.LBX entry " + std::to_string(language) + ": " + std::to_string(list.size()) +
+                          " strings, expected " + std::to_string(kPickNameCount)};
+    }
+    return list;
+}
+
 }  // namespace openmoo2::content

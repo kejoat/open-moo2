@@ -30,10 +30,41 @@ std::uint32_t clock_seed() {
     return static_cast<std::uint32_t>(std::chrono::duration_cast<std::chrono::nanoseconds>(now).count());
 }
 
+ui::Transition choose_ruler(const Options& options, Session& session, const sim::NewGameSettings& settings,
+                            std::uint8_t race,
+                            const std::optional<std::array<std::int8_t, sim::kPickBytes>>& custom_picks);
+
+// The custom race: the race pictures first, then the custom race screen with the picks of the picture's race.
+ui::Transition choose_custom_picture(const Options& options, Session& session, const sim::NewGameSettings& settings) {
+    auto race_art = ui::load_race_select_art(*session.assets, session.rules->race);
+    if (!race_art) {
+        OPENMOO2_LOG_WARN("app", "{}", race_art.error());
+        return ui::Transition::stay();
+    }
+    return ui::Transition::replace(std::make_unique<ui::RaceSelectScreen>(
+        std::move(*race_art),
+        [&options, &session, settings](std::uint8_t picture) -> ui::Transition {
+            auto art = ui::load_custom_race_art(*session.assets, session.rules->race, picture);
+            auto data = content::load_new_game_data(*session.files);
+            if (!art || !data) {
+                OPENMOO2_LOG_WARN("app", "{}", !art ? art.error() : data.error());
+                return ui::Transition::stay();
+            }
+            return ui::Transition::replace(std::make_unique<ui::CustomRaceScreen>(
+                std::move(*art), sim::CustomRace::from_picks(data->picks[picture % sim::kRaceCount]),
+                [&options, &session, settings, picture](const std::array<std::int8_t, sim::kPickBytes>& picks,
+                                                        const std::string&) -> ui::Transition {
+                    return choose_ruler(options, session, settings, picture, picks);
+                }));
+        },
+        true));
+}
+
 // The ruler name screen of a race, then the banner screen, then the galaxy. The default name is one of the race's
 // name list, drawn at random (hypothesis).
 ui::Transition choose_ruler(const Options& options, Session& session, const sim::NewGameSettings& settings,
-                            std::uint8_t race) {
+                            std::uint8_t race,
+                            const std::optional<std::array<std::int8_t, sim::kPickBytes>>& custom_picks) {
     auto art = ui::load_ruler_name_art(*session.assets, race);
     auto data = content::load_new_game_data(*session.files);
     if (!art || !data) {
@@ -45,7 +76,7 @@ ui::Transition choose_ruler(const Options& options, Session& session, const sim:
     std::string name = index < data->ruler_names.size() ? data->ruler_names[index] : std::string{};
     return ui::Transition::replace(std::make_unique<ui::RulerNameScreen>(
         std::move(*art), std::move(name),
-        [&options, &session, settings, race](const std::string& ruler) -> ui::Transition {
+        [&options, &session, settings, race, custom_picks](const std::string& ruler) -> ui::Transition {
             auto banners = ui::load_banner_art(*session.assets, race);
             if (!banners) {
                 OPENMOO2_LOG_WARN("app", "{}", banners.error());
@@ -53,8 +84,9 @@ ui::Transition choose_ruler(const Options& options, Session& session, const sim:
             }
             return ui::Transition::replace(std::make_unique<ui::BannerScreen>(
                 std::move(*banners),
-                [&options, &session, settings, race, ruler](std::uint8_t banner) -> ui::Transition {
-                    auto map = start_new_game(options, session, settings, NewGameChoices{race, ruler, banner});
+                [&options, &session, settings, race, ruler, custom_picks](std::uint8_t banner) -> ui::Transition {
+                    auto map =
+                        start_new_game(options, session, settings, NewGameChoices{race, ruler, banner, custom_picks});
                     if (!map) {
                         OPENMOO2_LOG_WARN("app", "{}", map.error());
                         return ui::Transition::stay();
@@ -84,11 +116,16 @@ Expected<std::unique_ptr<ui::Screen>, std::string> start_new_game(const Options&
         return Unexpected<std::string>{std::format("new game: {}", inputs.error())};
     }
     const std::uint32_t seed = options.seed.value_or(clock_seed());
-    const std::uint8_t human = race < sim::kRaceCount ? race : 0;  // the custom race has no screen yet: race 0 traits
-    constexpr std::uint8_t kBanner = 0;  // the banner screen is not made yet: the first colour
-    // The computer players' races come from the start-up stream like the original's (docs/re/new-game-sim.md).
+    const std::uint8_t human = race < sim::kRaceCount ? race : 0;  // a custom race uses slot 0 with its own pick bytes
+    // The computer players' races come from the start-up stream like the original's (docs/re/new-game-sim.md); a
+    // custom race replaces the pick bytes of the human's race slot.
+    std::vector<sim::PickBlock> picks = data->picks;
+    if (choices.custom_picks && human < picks.size()) {
+        picks[human] = *choices.custom_picks;
+    }
     const sim::NewGameStart start =
-        sim::new_game_start(session.rules->new_game, settings, human, kBanner, seed, data->picks);
+        sim::new_game_start(session.rules->new_game, settings, human,
+                            static_cast<std::uint8_t>(choices.banner % sim::kBannerCount), seed, picks);
     std::vector<std::uint8_t> races;
     for (const sim::PlayerSetup& p : start.players) {
         races.push_back(p.race);
@@ -166,7 +203,10 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_main_menu(const Options&
                     }
                     return ui::Transition::replace(std::make_unique<ui::RaceSelectScreen>(
                         std::move(*race_art), [&options, &session, settings](std::uint8_t race) -> ui::Transition {
-                            return choose_ruler(options, session, settings, race);
+                            if (race == sim::kRaceCount) {
+                                return choose_custom_picture(options, session, settings);
+                            }
+                            return choose_ruler(options, session, settings, race, std::nullopt);
                         }));
                 }));
         })};

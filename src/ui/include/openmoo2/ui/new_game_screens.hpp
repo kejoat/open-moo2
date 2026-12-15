@@ -1,8 +1,9 @@
 #pragma once
-// The first screens of a new game, Classic presentation (issue #135, docs/re/new-game.md): the main menu, the new game
-// options screen and the race selection. Positions and picture numbers are verified against DOSBox captures of the
-// original. Not drawn: the title animation (the menu shows its last frame), the credits that roll when the menu is
-// idle, the animated difficulty picture, the race description lines (they need the race pick text composer).
+// The first screens of a new game, Classic presentation (issues #135, #142, #143, #144, docs/re/new-game.md): the main
+// menu, the new game options screen, the race selection (with the race description lines), the custom race screen, the
+// ruler name dialog and the banner colour screen. Positions and picture numbers are verified against DOSBox captures of
+// the original. Not drawn: the credit roll that scrolls when the menu has been idle for a while, the fade between
+// screens (the screens switch at once).
 #include <array>
 #include <cstddef>
 #include <cstdint>
@@ -17,6 +18,7 @@
 #include "openmoo2/formats/palette_entry.hpp"
 #include "openmoo2/render/sprite.hpp"
 #include "openmoo2/render/text.hpp"
+#include "openmoo2/sim/custom_race.hpp"
 #include "openmoo2/sim/new_game.hpp"
 #include "openmoo2/sim/race_rules.hpp"
 #include "openmoo2/ui/assets.hpp"
@@ -146,8 +148,9 @@ struct RaceSelectArt {
     std::shared_ptr<const formats::PaletteEntry> pointer_images{};
     std::optional<formats::PalettePart> frame_palette{};  // RACEOPT.LBX 0
     std::shared_ptr<const render::Sprite> frame{};
-    std::shared_ptr<const render::Sprite> title{};                                // RACESEL.LBX 33
-    std::shared_ptr<const render::Sprite> portrait_frame{};                       // RACESEL.LBX 0
+    std::shared_ptr<const render::Sprite> title{};           // RACESEL.LBX 33
+    std::shared_ptr<const render::Sprite> picture_title{};   // RACESEL.LBX 29 (custom race: pictures)
+    std::shared_ptr<const render::Sprite> portrait_frame{};  // RACESEL.LBX 0
     std::array<std::shared_ptr<const render::Sprite>, kRaceButtons> portraits{};  // RACESEL.LBX 15 + n
     std::array<std::optional<formats::PalettePart>, kRaceButtons> portrait_palettes{};
     std::array<std::array<std::shared_ptr<const render::Sprite>, 2>, kRaceButtons> buttons{};  // RACESEL.LBX 1 + n
@@ -164,8 +167,13 @@ struct RaceSelectArt {
 [[nodiscard]] std::vector<std::string> wrap_text(const render::FontSet& fonts, std::size_t font, std::string_view text,
                                                  std::int32_t width);
 
+inline constexpr render::Point kRacePictureTitleAt{367, 48};
+
 struct RaceSelectState {
     std::size_t highlight = kDefaultRaceHighlight;  // the button last under the pointer
+    // The custom button opens this variant: the title asks for a race picture, there is no custom button and no
+    // description (verified 2026-12-15).
+    bool picture_mode = false;
 };
 
 void draw_race_select(Surface& surface, const RaceSelectArt& art, const RaceSelectState& state);
@@ -174,7 +182,7 @@ class RaceSelectScreen final : public Screen {
 public:
     // Called with the premade race number 0..12; the custom button gives 13 (no custom race screen yet).
     using Choose = std::function<Transition(std::uint8_t race)>;
-    RaceSelectScreen(std::shared_ptr<const RaceSelectArt> art, Choose choose);
+    RaceSelectScreen(std::shared_ptr<const RaceSelectArt> art, Choose choose, bool picture_mode = false);
     [[nodiscard]] std::string_view name() const noexcept override { return "race-select"; }
     Transition handle(const InputEvent& event) override;
     void draw(Surface& surface) override;
@@ -286,6 +294,75 @@ private:
     std::shared_ptr<const BannerArt> art_;
     Choose choose_;
     std::optional<std::size_t> pressed_{};
+};
+
+// ---- custom race -----------------------------------------------------------------------------------------------
+
+// The custom race screen (docs/re/new-game.md "Custom race"): the race selection with the custom button shows the
+// pictures first (no description, "select race picture"), a click opens this screen with the picks of the picture's
+// race.
+inline constexpr std::array<std::int32_t, 3> kCustomBoxX{60, 234, 422};        // the option boxes' columns
+inline constexpr std::array<std::int32_t, 3> kCustomCostRight{205, 393, 594};  // right edge of the cost numbers
+inline constexpr std::int32_t kCustomFirstBoxY = 72;
+inline constexpr std::int32_t kCustomGroupPitch = 75;   // rows of stat groups
+inline constexpr std::int32_t kCustomOptionPitch = 13;  // options of a group
+inline constexpr std::int32_t kCustomAbilityPitch = 16;
+inline constexpr std::int32_t kCustomHeadingY = 50;
+inline constexpr render::Point kCustomNameBarAt{131, 0};
+inline constexpr render::Point kCustomNameAt{258, 15};
+inline constexpr render::Point kCustomClearAt{76, 448};
+inline constexpr render::Point kCustomAcceptAt{506, 448};
+
+enum class CustomOptionKind : std::uint8_t { stat, government, ability };
+struct CustomOption {
+    CustomOptionKind kind = CustomOptionKind::stat;
+    std::size_t group = 0;   // stat group, 0 for the others
+    std::size_t index = 0;   // option in the group (stat 0..2, government 0..3, ability 0..21)
+    std::size_t column = 0;  // 0..2
+    render::Point box{};     // top-left of the option box
+};
+// The 49 options in screen order: 9 stat groups x 3, 4 governments, 22 abilities.
+[[nodiscard]] const std::array<CustomOption, 9 * 3 + 4 + 22>& custom_options();
+
+struct CustomRaceArt {
+    formats::Vga6Palette base_palette{};  // FONTS.LBX palette 9
+    std::shared_ptr<const formats::PaletteEntry> pointer_images{};
+    std::optional<formats::PalettePart> background_palette{};      // RACEOPT.LBX 4: colours 0..159
+    std::shared_ptr<const render::Sprite> background{};            // RACEOPT.LBX 4
+    std::shared_ptr<const render::Sprite> name_bar{};              // PATCH13.LBX 0
+    std::array<std::shared_ptr<const render::Sprite>, 3> boxes{};  // RACEOPT.LBX 1 (available, selected), 5 (disabled)
+    std::array<std::shared_ptr<const render::Sprite>, 2> buttons{};  // RACEOPT.LBX 2 clear, 3 accept
+    std::shared_ptr<const render::FontSet> fonts{};
+    std::vector<std::string> names{};  // the pick name list (content::load_pick_names)
+    std::string race_name{};           // the picture's race (E string 645 + race)
+    sim::RaceRules rules{};
+};
+
+[[nodiscard]] Expected<std::shared_ptr<const CustomRaceArt>, std::string> load_custom_race_art(
+    Assets& assets, const sim::RaceRules& rules, std::uint8_t race);
+
+struct CustomRaceState {
+    sim::CustomRace race{};
+    std::string name{};
+};
+
+void draw_custom_race(Surface& surface, const CustomRaceArt& art, const CustomRaceState& state);
+
+class CustomRaceScreen final : public Screen {
+public:
+    // Called with the finished race (31 pick bytes) and its name.
+    using Accept = std::function<Transition(const std::array<std::int8_t, sim::kPickBytes>& picks, const std::string&)>;
+    CustomRaceScreen(std::shared_ptr<const CustomRaceArt> art, const sim::CustomRace& start, Accept accept);
+    [[nodiscard]] std::string_view name() const noexcept override { return "custom-race"; }
+    Transition handle(const InputEvent& event) override;
+    void draw(Surface& surface) override;
+    [[nodiscard]] const CustomRaceState& state() const noexcept { return state_; }
+
+private:
+    std::shared_ptr<const CustomRaceArt> art_;
+    Accept accept_;
+    CustomRaceState state_{};
+    std::optional<std::size_t> pressed_{};  // 0 clear, 1 accept
 };
 
 }  // namespace openmoo2::ui

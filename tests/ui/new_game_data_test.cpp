@@ -5,11 +5,15 @@
 //   menu    <capture.png> [hover=n] [ignore=x,y,w,h]...
 //   options <capture.png> [settings=difficulty,size,age,players,tech,tactical,events,antarans] [pressed=n]
 //                         [ignore=x,y,w,h]...
-//   race    <capture.png> [highlight=n] [ignore=x,y,w,h]...
+//   race    <capture.png> [highlight=n] [picture=1] [ignore=x,y,w,h]...   (picture=1: the custom race's picture choice)
 //   galaxy  <capture.png> seed=N,size,age,players,difficulty races=r0,r1,... [ignore=x,y,w,h]...
-//           the galaxy map at the start of a new game: our generator + new_game_galaxy_view + draw_galaxy_map
+//           the galaxy map at the start of a new game: our generator + new_game_galaxy_view + draw_galaxy_map;
+//           optional banner=N (empire colour, default 0) and hole=N (black hole animation frame, default 0)
 //   ruler   <capture.png> race=N name=TEXT [cursor=1] [ignore=x,y,w,h]...   (TEXT: '_' stands for a space)
 //   banner  <capture.png> race=N [ignore=x,y,w,h]...
+//   custom  <capture.png> race=N|clear [name=TEXT] [clicks=T,T,...] [ignore=x,y,w,h]...
+//           the custom race screen: starts from the picks of premade race N (or cleared); a click token is sG.O (stat
+//           group G option O), gI (government I) or aI (ability I)
 //
 // The mouse pointer is ignored through ignore= rectangles in the case file; every other pixel of the 640x480 screen
 // must be equal.
@@ -139,6 +143,7 @@ TEST_CASE("new game screens: the layers equal DOSBox captures of the original (n
             if (!value("highlight").empty()) {
                 state.highlight = static_cast<std::size_t>(std::stoi(value("highlight")));
             }
+            state.picture_mode = value("picture") == "1";
             ui::draw_race_select(surface, **art, state);
         } else if (kind == "ruler") {
             auto art = ui::load_ruler_name_art(assets, static_cast<std::uint8_t>(std::stoi(value("race"))));
@@ -152,6 +157,30 @@ TEST_CASE("new game screens: the layers equal DOSBox captures of the original (n
             auto art = ui::load_banner_art(assets, static_cast<std::uint8_t>(std::stoi(value("race"))));
             REQUIRE(art);
             ui::draw_banner_select(surface, **art);
+        } else if (kind == "custom") {
+            const auto data = content::load_new_game_data(files);
+            REQUIRE(data);
+            const bool cleared = value("race") == "clear";
+            const std::uint8_t race = cleared ? 5 : static_cast<std::uint8_t>(std::stoi(value("race")));
+            auto art = ui::load_custom_race_art(assets, game_rules->race, race);
+            REQUIRE(art);
+            ui::CustomRaceState state;
+            state.race = cleared ? sim::CustomRace{} : sim::CustomRace::from_picks(data->picks[race]);
+            state.name = value("name").empty() ? (*art)->race_name : value("name");
+            std::stringstream tokens(value("clicks"));
+            std::string token;
+            while (std::getline(tokens, token, ',')) {
+                REQUIRE(token.size() >= 2);
+                if (token[0] == 's') {
+                    state.race.click_stat(static_cast<std::size_t>(token[1] - '0'),
+                                          static_cast<std::size_t>(token[3] - '0'));
+                } else if (token[0] == 'g') {
+                    state.race.click_government(static_cast<std::size_t>(std::stoi(token.substr(1))));
+                } else {
+                    state.race.click_ability(static_cast<std::size_t>(std::stoi(token.substr(1))));
+                }
+            }
+            ui::draw_custom_race(surface, **art, state);
         } else if (kind == "galaxy") {
             const auto v = numbers(value("seed"));
             REQUIRE(v.size() == 5);
@@ -184,13 +213,16 @@ TEST_CASE("new game screens: the layers equal DOSBox captures of the original (n
             for (const std::uint8_t r : races) {
                 homes.push_back(data->home_star_names[r]);
             }
-            const sim::GalaxyView view = sim::new_game_galaxy_view(*galaxy, inputs->star_names, homes, 0);
+            const auto banner = value("banner").empty() ? 0 : std::stoi(value("banner"));
+            const sim::GalaxyView view =
+                sim::new_game_galaxy_view(*galaxy, inputs->star_names, homes, static_cast<std::uint8_t>(banner));
             auto art = ui::load_galaxy_map_art(assets, view);
             REQUIRE(art);
             constexpr std::array<std::uint16_t, 4> kScale{10, 15, 20, 30};
-            ui::draw_galaxy_map(surface, **art, view,
-                                ui::MapViewport::whole_galaxy(kScale[settings.galaxy_size % 4],
-                                                              static_cast<std::int16_t>(settings.galaxy_size)));
+            ui::MapViewport viewport = ui::MapViewport::whole_galaxy(kScale[settings.galaxy_size % 4],
+                                                                     static_cast<std::int16_t>(settings.galaxy_size));
+            viewport.black_hole_frame = static_cast<std::uint8_t>(value("hole").empty() ? 0 : std::stoi(value("hole")));
+            ui::draw_galaxy_map(surface, **art, view, viewport);
             // The panel readouts and the TURN button are not drawn yet (as in the galaxy map test).
             for (const render::Rect& r : std::vector<render::Rect>{{545, 25, 75, 17},
                                                                    {545, 90, 75, 30},

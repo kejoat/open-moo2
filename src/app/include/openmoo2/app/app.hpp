@@ -1,4 +1,5 @@
 #pragma once
+#include <array>
 #include <atomic>
 #include <cstdint>
 #include <filesystem>
@@ -18,6 +19,7 @@
 #include "openmoo2/render/scaling.hpp"
 #include "openmoo2/save/sidecar.hpp"
 #include "openmoo2/sim/new_game.hpp"
+#include "openmoo2/sim/race_rules.hpp"
 #include "openmoo2/ui/input.hpp"
 #include "openmoo2/ui/screen.hpp"
 #include "openmoo2/ui/video.hpp"
@@ -133,9 +135,11 @@ struct Session {
 // What the player chose after the options screen (docs/re/new-game.md): the race (0..12 premade, 13 custom), the
 // ruler's name and the banner colour (0..7).
 struct NewGameChoices {
-    std::uint8_t race = 0;
+    std::uint8_t race = 0;  // the race of the portrait and emblem (a custom race keeps the picture's race here)
     std::string ruler_name{};
     std::uint8_t banner = 0;
+    // The 31 pick bytes of a custom race (the custom race screen's result); empty for a premade race.
+    std::optional<std::array<std::int8_t, sim::kPickBytes>> custom_picks{};
 };
 
 // A new game: generates the galaxy of `settings` for the human's choices with the C++ generator and returns its galaxy

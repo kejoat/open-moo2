@@ -117,4 +117,8 @@ TEST_CASE("new game: the map view names only the player's own home star", "[sim]
     CHECK(v.stars[2].name == "HomeTwo");
     CHECK(v.stars[2].name_tone == sim::NameTone::hidden);
     CHECK(v.width == 506);
+    REQUIRE(v.fleets.size() == 1);  // the start fleet at the player's home star, in the empire's colour
+    CHECK(v.fleets[0].star == 1);
+    CHECK(v.fleets[0].picture == 3);
+    CHECK(v.fleets[0].owner == 0);
 }

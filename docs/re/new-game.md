@@ -36,8 +36,18 @@ buttons, the version text. The reference composition is `docs/tools/viewer-compo
 - **Highlight:** the button under the pointer shows its second entry (verified for new game and multi player). Pressed
   look: not examined (the remake uses the highlighted picture).
 - **Version text:** font 1, colours slot 0 = 208, slot 1 = 215, at (492, 433), the text of the edition's version.
-- **Idle credits:** after a few seconds without input a credit roll starts in the lower left (x 60..290, y 315..430,
-  game text). Not drawn by the remake.
+- **Idle credits** (issue #144, measured with 2 ms screen grabs, 2026-12-15; **not drawn by the remake yet**): a credit roll starts
+  **1.8 s after the menu appears** and scrolls up **2 pixels per step, one step every 0.165 s** (three BIOS timer ticks, about 6.07
+  steps a second) in the window x 66..286, y 315..422 over the picture. The text is `CREDITS.LBX` entry 0 (a table of 115 records
+  of 127 bytes; record 0 only holds the number of rows, 57): records 1..114 are **57 rows of two records** (record 2 r + 1 = left
+  column, 2 r + 2 = right column; empty records are blank), rows 14 pixels apart, the first row's top at y 420 at step 0
+  (row j: y = 420 + 14 j - 2 * step). The left column starts at x 66 (headings), the right column at x 194 (names); a row with both
+  texts gets a dotted leader between them. Text: an orange body colour with a thin outline on all sides, the lower rows (from about
+  y 408) fade through three darker oranges. Font and spacing not yet matched (a text of 12 characters is 80 pixels wide, wider
+  than font 2's 71: a larger letter spacing); end of the roll (the loop) not observed. The comparison keeps ignoring the rectangle.
+- **Title animation:** none to draw. The 50 frames of the title picture are composed at once when the menu opens (no change in
+  the title area during 20 s of the menu); the only moving part of the menu is the credit roll. Between screens the original fades
+  the whole picture through the palette (about 10 steps of 35 ms); the remake switches at once.
 - **Pointer:** the normal pointer (palette 5's cursor 1).
 - New game opens the options screen; quit game ends the program. The other buttons were not clicked.
 
@@ -77,8 +87,8 @@ choices use that range with whatever part is loaded: the part of the shown age p
 - **Written when:** the settings block changes **at accept** (verified: toggling a switch or clicking a picture does not touch
   the block before accept). Cancel writes nothing. *Hypothesis:* the values the screen opens with are the last ones used in
   the same run (not tested beyond a fresh start, which shows the defaults above).
-- **Animation:** the difficulty picture shows two poses (a held gadget) that alternate over time: not drawn (the remake shows
-  the stored pose).
+- **Animation:** none (checked 2026-12-15: 5 s at every difficulty value and 40 s at one: the picture never changes; the
+  earlier note of two alternating poses was not reproduced).
 - The age byte maps 0 = mineral rich, 1 = average, 2 = organic rich (verified by two reads), which the generator takes as
   `age` ([`galaxy-generator.md`](galaxy-generator.md)).
 
@@ -96,7 +106,7 @@ description lines.
   buttons keeps it (verified by a path through other buttons). *Hypothesis:* the first highlight of a fresh game is button 6
   (seen twice after fresh starts; another capture of an earlier session showed 3).
 - **Choosing:** one click on a button (verified with the click helper = press and release) selects the race and opens the ruler
-  name screen at once. The custom button opens the custom race screen: **not examined** (issue below).
+  name screen at once. The custom button opens the picture choice and the custom race screen (below).
 - **Description lines** (issue #144, made; pixel equal for all 13 premade races, 2026-12-15): under the portrait, font 2 with a
   lower-right shadow (outline style 1, colour 0), glyph colour slots 0 / 1 = palette colours 120 / 124 (dark and bright green),
   the first line at **(50, 391)**, line pitch = font height + line spacing = 13, word wrap at a width between **292 and 297**
@@ -119,6 +129,54 @@ description lines.
   reads: low gravity k 10, high gravity k 11, aquatic k 12, large home world k 14, minerals k 15 (-1 poor, 0 abundant, 1 rich),
   artifacts k 16, no food world k 18 (checked: the race with the large-home trait has k 14 set, the aquatic one k 12).
   The home star names are `STARNAME.LBX` entry 0 (13 records, race number = record).
+
+## Race picks and the custom race screen (issue #143, made; pixel equal with 4 captures, 2026-12-15)
+
+**The 31 pick bytes of a race** (`RACESTUF.LBX` entry 7, 13 records): byte 0 = the government (2 * index of the four governments, so
+0, 2, 4, 6), bytes 1..9 = nine stat groups (growth, food, industry, science, tax, ship defense, ship attack, ground combat,
+spying) with 0 = normal and 1, 2, 3 = bad, good, very good; bytes 10..30 = 21 abilities (1 = has it): low gravity, high gravity,
+aquatic, subterranean, large home world, rich / poor home world (one byte, +1 / -1), artifacts, cybernetic, lithovore,
+repulsive, charismatic, uncreative, creative, tolerant, traders, telepathic, lucky, omniscient, stealthy ships, trans
+dimensional, warlord. The amounts of the stat values and the costs below are in `data/rules/classic-1.31/race.rules`
+(`race.stat_amount`, `race.stat_cost`, `race.government_cost`, `race.ability_cost`); their source in the data is
+`RACESTUF.LBX` entry 6 (53 signed bytes + 4 padding: 9 x 3 stat costs, 4 government costs, 22 ability costs).
+
+**Opening the screen.** The custom button of the race selection first shows the **picture choice**: the same screen with the title
+`RACESEL.LBX` 29 at (367, 48), no custom button, no description lines, the custom race's portrait (`RACESEL.LBX` 28) under the
+frame; a click on one of the 13 buttons picks the picture and opens the custom race screen with **that race's picks** already
+taken (verified: the Human picture opens with democracy and the charismatic ability, picks left 0, score 100 %). After the
+screen's accept the ruler name and banner screens follow as for a premade race.
+
+**Layout** (palette 9 plus the colour part of `RACEOPT.LBX` 4, colours 0..159; draw order): `RACEOPT.LBX` 4 (640 x 480, the
+frame) at (0, 0); `PATCH13.LBX` 0 (377 x 46, the name bar; a picture of the 1.3 patch archive) at (131, 0); the 49 option boxes
+(`RACEOPT.LBX` 1 frame 0 = free to take, frame 1 = taken, `RACEOPT.LBX` 5 = not affordable, 14 x 9); the clear button
+(`RACEOPT.LBX` 2, 68 x 21) at (76, 448) and the accept button (`RACEOPT.LBX` 3, 67 x 21) at (506, 448); the texts. Boxes at x 60
+(stat groups 0..4), x 234 (stat groups 5..8 and the four governments) and x 422 (the 22 abilities); y = 72 + 75 * row + 13 * option
+(abilities: 72 + 16 * n; governments: row 4). Headings: the pick name list's strings 4 * g (stat group g, 0..8), 36
+(governments) and 41 (abilities) at (box x - 2, 50 + 75 * row), font 4 with shadow. **Option text** (font 2, shadow style 1, shadow
+colour 119, black for the shaded pixels): the label at (box x + 20, y), then the leader, then the cost; the cost (a decimal number,
+negative = gives picks) is right-aligned to x = 205 / 393 / 594 (by column); the leader is dots of advance 4 starting one pixel
+before the label's end, one dot at x while `x + 6 <= cost x`. Text colours (palette indices) by state, shaded / body: free
+145 / 149, taken 122 / 157, not affordable 137 / 145; headings 122 / 157 / 150. The name: font 4 at (258, 15), body 157. The two
+counters: font 3 (shadow style 1) right-aligned to x 304 (picks left) and 453 (score, number then "%"; the percent sign sits one
+pixel right of its advance), y 449; colours 122 / 157. The text strings: the pick name list = `RACESTUF.LBX` entry `L` (64 strings: 0..35
+five-plus-four groups of heading and three options, 36 "governments", 37..40 the governments, 41 "special abilities", 42..63 the 22
+abilities); the name field opens with the picture race's singular name (E string 645 + race number).
+
+**Rules** (verified unless noted): picks left = 10 - the cost of everything taken; score in percent = 100 + 10 * picks left, shown
+as **0 at the lowest** (picks -9 gave 10 %; deeper gave 0 %). A box is *not affordable* (empty box, dim text) when its cost is more
+than the picks left (for a group option or a government: after giving back the cost of the one it would replace) and it is not taken.
+A click is **accepted regardless** of the budget (verified: picks went to -17); the original keeps the screen open with negative
+picks. Stat groups and the government are choices of one: a click on another option of the group replaces it. The *clear* button takes
+everything back and sets the dictatorship (picks 10, score 200 %). Pairs drop each other: rich / poor home world and creative /
+uncreative (verified); low / high gravity (*hypothesis*, not seen to fail). A second click on a taken stat option or ability drops
+it (stat: *hypothesis*, abilities verified). **Not examined:** the accept button (no memory check of what is written), the name field
+editing, what makes accept impossible (the remake allows it only with picks left >= 0, *hypothesis*), the pressed look of the two
+buttons, hot areas (rows of 13 / 16 pixels from the box's top, within 1 pixel), keyboard use. The screen redraws only after the next
+mouse event (captures right after a click showed the state before it).
+The remake: `sim::CustomRace` (`sim/custom_race.hpp`, tests `tests/sim/race_test.cpp`) and `ui::CustomRaceScreen`; the premade pick
+bytes of the picture are the start, the result's 31 bytes feed `sim::race_traits_from_picks` for the galaxy generator (the human's
+race), the picture's race keeps the portrait and emblem.
 
 ## Ruler name and banner colour (issue #142, made in the remake)
 
@@ -166,6 +224,15 @@ The galaxy map then opens with the **home star name prompt** (text field with th
 over the map; after accept the map shows the stardate and the panel readouts. At the start only the player's own home star shows
 its name (in the empire's colour, banner 0 = red); every other star is unnamed; nothing else is explored. A small fleet icon
 sits at the home star (the start ships, [`new-game-sim.md`](new-game-sim.md)), and the black holes animate.
+sits at the home star in the empire's colour (the start fleet, drawn with the fleet icons of the map, pixel equal in two captures;
+the number of ships is not modelled), and the black holes animate.
+
+**Black hole animation** (issue #144, verified with grabs of one and of three holes): the pictures `BUFFER0.LBX` 184 + step
+have **16 frames, every frame a whole picture** (drawn instead of the one before, not as a delta); the frame counter runs 0..15
+and wraps, one step every 0.1117 s (about 9.1 a second: every second timer tick), and **each black hole runs one frame ahead of the
+one before it in the star table** (three holes showed counters n, n + 1, n + 2 for the stars 9, 31, 43). The animation stands
+still while the home star name prompt is open. The remake: `MapViewport::black_hole_frame` (screen clock: 91 frames per 600
+ticks), the draw adds the hole's ordinal.
 
 **Verification of the start map** (headless instance 13, seed poked into the original's seed variable before the new game):
 
@@ -180,7 +247,8 @@ as the original for both runs.
 ## Verification (data-gated test `tests/ui/new_game_data_test.cpp`)
 
 `OPENMOO2_NEWGAME_CASES` names a local file with one capture per line; 14 captures from 2026-12-15 (1.31 English, headless
-DOSBox Staging) are pixel equal (0 differ; only the pointer, the credit roll and the description lines are ignored): main menu
+DOSBox Staging) are pixel equal (0 differ; only the pointer, the credit roll and the panel readouts of the map are ignored; the
+description lines, the black holes and the fleet icon are compared since #144): main menu
 (normal, hover over new game, hover over multi player), options (default; difficulty 1; difficulty 0 with 2 players; cancel
 pressed; difficulty 4 + huge + organic rich + 8 players + pre-warp + tactical on + random events off + antarans off; difficulty
 4 + small + mineral rich + the same others), race selection (3 highlights: 6, 9, 0), and the two start maps above.
@@ -191,4 +259,7 @@ pressed; difficulty 4 + huge + organic rich + 8 players + pre-warp + tactical on
   animation, the difficulty picture animation, the menu's pressed look, what enables continue / load game, whether the options
   screen keeps its last values between games (and in which file), the first highlight of the race screen.
   (The AI races' draw and the initial fleets are done: [`new-game-sim.md`](new-game-sim.md).)
+- The credit roll (drawing it: font, spacing, fade, end of the roll), the fade between screens, the menu's pressed look, what enables continue / load game, whether the options
+  screen keeps its last values between games (and in which file), the first highlight of the race screen, the AI races' draw
+  (needed for exact parity when the AI races change the home worlds), the initial fleets.
 - Keyboard use (Escape, Enter, hot keys) of these screens was not examined; the remake adds none.

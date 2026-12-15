@@ -38,6 +38,10 @@ inline constexpr render::Rect kPlanetsButton{85, 428, 74, 46};
 inline constexpr std::size_t kSpriteSteps = 4;  // star sprite / nebula picture sizes (zoom steps)
 inline constexpr std::size_t kStarfieldLayers = 3;
 inline constexpr std::size_t kFleetPictures = 15;
+inline constexpr std::size_t kBlackHoleFrames = 16;  // frames of a black hole picture; every frame is a whole picture
+// Screen ticks (60 per second) of one black hole frame: the original steps every second timer interrupt, about 9.1
+// frames a second (measured 2026-12-15: one frame every 0.1117 s), so 91 frames per 600 ticks.
+inline constexpr std::uint32_t kBlackHoleFramesPer600Ticks = 91;
 inline constexpr std::uint32_t kTicksPerStep = 6;  // screen ticks per step of the movement lines' pattern (our choice)
                                                    // // icon pictures: colours 0..7, owner 8, monster owners 9..14
 
@@ -53,6 +57,7 @@ struct MapViewport {
     std::int16_t zoom_cap = 0;      // galaxy size step 0..3 (from the save); limits the sprite step
     std::uint16_t whole_scale = 0;  // the scale that shows the whole galaxy; star names stay inside the window there
     std::uint8_t animation = 0;     // the original's animation counter 0..7: where the movement lines' pattern is
+    std::uint8_t black_hole_frame = 0;  // 0..15: the frame of the black hole animation
 
     // What the original shows after loading a save: the whole galaxy (verified 2026-12-13).
     [[nodiscard]] static MapViewport whole_galaxy(std::uint16_t max_scale, std::int16_t zoom_cap) noexcept;
@@ -75,8 +80,9 @@ struct GalaxyMapArt {
     std::array<std::array<std::shared_ptr<const render::Sprite>, kSpriteSteps>, sim::kNebulaKinds> nebulae{};
     // BUFFER0.LBX 148 + 6 * class + size + step (classes 0..5; size + step = 0..5 picks one of six sizes).
     std::array<std::array<std::shared_ptr<const render::Sprite>, 6>, 6> stars{};
-    std::array<std::shared_ptr<const render::Sprite>, kSpriteSteps> black_holes{};  // BUFFER0.LBX 184 + step, frame 0
-    std::shared_ptr<const render::FontSet> fonts{};                                 // FONTS.LBX entry 0 (star names)
+    // BUFFER0.LBX 184 + step, every frame is a whole picture; the frame counter runs 0..15 and wraps.
+    std::array<std::array<std::shared_ptr<const render::Sprite>, kBlackHoleFrames>, kSpriteSteps> black_holes{};
+    std::shared_ptr<const render::FontSet> fonts{};  // FONTS.LBX entry 0 (star names)
     // Fleet icons by picture and step (only the pictures of the view are loaded), frame 0, and the four pictures
     // BUFFER0.LBX 205 + step whose sizes give the centring offsets of icons in transit.
     std::array<std::array<std::shared_ptr<const render::Sprite>, kSpriteSteps>, kFleetPictures> fleet_icons{};

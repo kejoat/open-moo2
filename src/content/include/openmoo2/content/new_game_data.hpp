@@ -30,4 +30,10 @@ struct NewGameData {
 // KENTEXT1.LBX).
 [[nodiscard]] Expected<sim::RaceTexts, std::string> load_race_texts(DataFiles& data, unsigned language);
 
+// The pick name list of the custom race screen (RACESTUF.LBX entry `language`): 64 strings: group headings with their
+// three options (0..35), "governments" (36) and the four governments (37..40), "special abilities" (41) and the 22
+// abilities (42..63).
+inline constexpr std::size_t kPickNameCount = 64;
+[[nodiscard]] Expected<std::vector<std::string>, std::string> load_pick_names(DataFiles& data, unsigned language);
+
 }  // namespace openmoo2::content
