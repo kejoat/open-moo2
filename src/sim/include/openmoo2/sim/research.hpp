@@ -66,7 +66,26 @@ public:
     // Can the player still obtain app `app` (trade, steal, gift)?
     [[nodiscard]] bool may_get(int player, int app) const;
 
+    // ---- completing fields and gaining techs (section 3.2, 3.3); false = the original would not terminate ----
+    // Completes field `f` (unless `keep` and nothing was counted yet) and moves on along the chain while the new
+    // current field has no selectable app and is below 0x4B.
+    [[nodiscard]] bool advance_chain(int player, int f, int keep);
+    // Uncreative race: when field `f` has no selectable app left, one hidden app of it becomes selectable (one draw per
+    // hidden candidate).
+    void reveal_app(int player, int f);
+    // An app becomes known (research, trade, theft, gifts, events); keeps the research target consistent.
+    [[nodiscard]] bool gain_app(int player, int app);
+    // A field is researched: repeatable fields only count up, others complete and give the target app (or every
+    // selectable app for Creative players and the special fields).
+    [[nodiscard]] bool complete_field(int player, int f, int every);
+    // One turn of research of one player: collects the points and draws once when a target is set. nullopt = the
+    // original would not terminate; otherwise true on a breakthrough.
+    [[nodiscard]] std::optional<bool> check_breakthrough(int player);
+
 private:
+    void set_u8(int p, int off, int v) { s_.players.w8(p, off, v); }
+    [[nodiscard]] bool is_special_field(int f) const;
+    void effect(ResearchEffectKind kind, int player, int value) { s_.effects.push_back({kind, player, value}); }
     [[nodiscard]] int u8(int p, int off) const { return s_.players.u8(p, off); }
     [[nodiscard]] int field_state(int p, int f) const { return s_.players.u8(p, 0xC4 + f); }
     [[nodiscard]] int app_state(int p, int a) const { return s_.players.u8(p, 0x117 + a); }
