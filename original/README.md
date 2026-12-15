@@ -505,7 +505,11 @@ forces, empty colonies (each building has a 1 in 10 chance per turn to vanish), 
 spies, special pops and housing (`tools/economy_turn.py` for turn pairs). Oracle: 903 cases per stage, 0 mismatches,
 negative controls caught. Turn pairs: every human-empire colony matches; 6 AI colonies stay unexplained because the
 AI planner changes queues and jobs before the step (*hypothesis*). 108 of 116 local saves reproduce byte for byte.
-Not modelled: ship completion, the automatic builder, queue editing, building effects.
+Not modelled: ship completion, the automatic builder, queue editing, building effects. **In the remake (#96):** the
+whole economy (colony pass, shipping, growth, specialty, empire sums, officers, turn step, production) is ported to
+C++ (`sim`) with its values in `data/rules/classic-1.31/economy.rules` (16 tables, our own format); it equals the
+Python model on 15 generated cases and on 136 local saves (data-gated test, whole pass and one turn with production).
+The program finds and validates the rule tables at start (`--rules`, `OPENMOO2_RULES_DIR`, else next to the program).
 
 ## Combat (#71, [`docs/re/combat.md`](../docs/re/combat.md))
 
