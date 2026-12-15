@@ -236,8 +236,12 @@ an area map of the 273 in-place edits: [`docs/re/patch-150.md`](../docs/re/patch
   star number, the stardate and the orbit; rings are cut around the planet sprite; planets are shaded through masks
   that darken towards the nearest palette colour. The planet palettes are merged into the screen palette by a
   quantiser that is not reproduced (the remake merges unique colours; exact while a system has at most 64 colours).
-  Leaving a colony opened from the popup returns to the galaxy map (#106). Open (#104): hover states, fleet and gate
-  icons, clicks on other empires' planets.
+  Leaving a colony opened from the popup returns to the galaxy map (#106). **Hover texts and the pulse (#138,
+  verified 2026-12-15):** fleet strip, monster fleet and gate tooltips equal 10 captures of edited saves; the bracket
+  picture has 7 frames and the draw routine advances the frame after every draw, so the pulse is only the redraw count
+  (colour k's ramp = base[k] + value - 73); a hovered fleet icon plays its 8 frames the same way. Original bug: the
+  plural colony-ship line prints a leftover stack number (the remake prints the real count; Classic decision open).
+  Open: ~11 residual bracket pixels per hover case (pointer and frame counter in the captures).
 - **Mouse pointer** (#84, [`docs/re/mouse-pointer.md`](../docs/re/mouse-pointer.md); *verified 2026-12-15* by pixel
   comparison with headless captures, 576/576 and 238/238 pixels): the game draws its own pointer as an overlay, image
   n - 1 of the screen palette's 20 cursor pictures with its top-left pixel at the mouse position, index 0 transparent,
@@ -560,7 +564,11 @@ fight, a bombed colony, a council meeting, a first contact and a human breakthro
 ran, chain check ok): the battle step draws 31-34 numbers for small fights and 538 for the bombed colony, the council
 meeting 6 x rnd(200) as in the model, first contact and the breakthrough add no draws. The recorder's ring now wraps
 and is drained while the game runs; a whole turn (2,200-2,900 entries) must fit the ring, because polling over REST
-is too slow to rescue a small one. Open: tactical battles, big fleets, a human refusing the council result.
+is too slow to rescue a small one. Open: tactical battles, big fleets, a human refusing the council result (#152).
+**In the remake (#141):** `sim::run_turn` runs the 51 steps in this order on one turn state loaded from a save, with
+a draw log per step and hook points for the ported subsystems (movement, AI colony planner). Against 7 recorded
+turns the ported steps' draws match except where an unported earlier step or data missing from saves (stardate of
+the last event) changes them.
 
 ## New game (#135, [`docs/re/new-game.md`](../docs/re/new-game.md))
 
@@ -656,8 +664,13 @@ state and the weights of every draw (0 mismatches in 1,604 cases each); a live h
 stops the running original inside each planner call: 15 real calls equal. Quirks of 1.31 (copy, do not fix): the
 ground item costs in the warship weights are asked at colony 0, the same weights read the AI record of the list
 position, not of the colony; the refit weight is always 0 (dead branch); ship creation reuses only dead slots of
-the same owner or slots beyond the ship count. Open: ship strength, travel turns, base planet worth, stage weight,
-refit desirability and the top-class design loader are stand-ins (`docs/re/ai-colonies.md` 6f). **In the remake (#96):** the
+the same owner or slots beyond the ship count. **Helpers (#147, verified 2026-12-15):** ship strength, travel turns,
+the planet worths, stage weight, refit desirability with the AI technology table and the top-class design loader are
+ported (`tools/ai_power.py`, `ai_travel.py`, `ai_worth.py`, `ai_stage.py`, `ai_tech.py`; 12 oracle stages, 0
+mismatches, controls fail); the live planner harness ran 8 real calls with 0 skipped, all equal. Quirk: colony worth
+reads the food and gravity flags of the dominant race's empire, not of the empire asked about. **AI in C++ (#140):**
+building choice, data pass, empire needs and colony planner are ported to `sim` with `ai.rules`; equal to the models
+on 30 generated worlds and on 362 local saves (one turn incl. the unstable library sort). **In the remake (#96):** the
 whole economy (colony pass, shipping, growth, specialty, empire sums, officers, turn step, production) is ported to
 C++ (`sim`) with its values in `data/rules/classic-1.31/economy.rules` (16 tables, our own format); it equals the
 Python model on 15 generated cases and on 136 local saves (data-gated test, whole pass and one turn with production).
