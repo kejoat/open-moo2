@@ -88,3 +88,17 @@ TEST_CASE("text: the clip rectangle cuts per pixel, the canvas bounds always app
     render::draw_text(fb, f, style(), {7, 3}, "AB", nullptr);
     CHECK(fb.at({0, 0}) == 10);  // slot 0 pixel (2,1) of the shifted copy
 }
+
+// #92: star names at the map border skip the spacing of zero-width glyphs; the width function still counts it.
+TEST_CASE("text: zero-width glyphs can advance by nothing", "[render][text]") {
+    const render::FontSet f = test_fonts();
+    render::TextStyle t = style();
+    render::Framebuffer8 normal({20, 6}, 99);
+    render::draw_text(normal, f, t, {2, 1}, "AZB", nullptr);
+    CHECK(normal.at({7, 1}) == 12);  // B after A (4) and Z (0 + 1)
+    t.zero_width_no_advance = true;
+    render::Framebuffer8 skipped({20, 6}, 99);
+    render::draw_text(skipped, f, t, {2, 1}, "AZB", nullptr);
+    CHECK(skipped.at({6, 1}) == 12);
+    CHECK(render::text_width(f, t, "AZB") == render::text_width(f, style(), "AZB"));
+}

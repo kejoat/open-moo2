@@ -50,6 +50,9 @@ struct TextStyle {
     std::uint8_t outline_colour = 0;
     std::optional<std::uint8_t> outline_slot0{};  // outline colour of pixels of colour slot 0, if different
     std::optional<std::int32_t> hspace{};         // replaces the font's horizontal spacing
+    // Glyphs of width 0 (codes the font has no picture for) advance by nothing instead of the spacing: how the original
+    // draws star names pushed against the map border (docs/re/galaxy-map.md); its width function still counts them.
+    bool zero_width_no_advance = false;
 };
 
 // The string ends at a NUL or code 21; codes below 32 are skipped (not drawn, no advance), as the original's width

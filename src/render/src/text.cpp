@@ -20,7 +20,7 @@ std::int32_t hspace_of(const FontFace& face, const TextStyle& style) noexcept {
 
 // Draws every glyph once; `colour_of_slot` maps a pixel's slot to the palette index, `shift` moves the whole text.
 template <typename ColourFn>
-void draw_pass(Framebuffer8& fb, const FontFace& face, std::int32_t hspace, Point origin,
+void draw_pass(Framebuffer8& fb, const FontFace& face, std::int32_t hspace, bool zero_width_no_advance, Point origin,
                std::span<const std::uint8_t> text, const ClipRect* clip, ColourFn colour_of_slot) noexcept {
     std::int32_t pen = origin.x;
     for (const std::uint8_t c : text) {
@@ -37,7 +37,9 @@ void draw_pass(Framebuffer8& fb, const FontFace& face, std::int32_t hspace, Poin
             }
             fb.put(at, colour_of_slot(p.slot));
         }
-        pen += face.advance[c] + hspace;
+        if (!(zero_width_no_advance && face.advance[c] == 0)) {
+            pen += face.advance[c] + hspace;
+        }
     }
 }
 
@@ -97,11 +99,13 @@ void draw_text(Framebuffer8& fb, const FontSet& fonts, const TextStyle& style, P
     const FontFace& face = fonts.faces[std::min<std::size_t>(style.font, formats::kFontCount - 1)];
     const std::int32_t hspace = hspace_of(face, style);
     for (const auto& [dx, dy] : formats::style_passes(style.outline_style)) {
-        draw_pass(fb, face, hspace, {at.x + dx, at.y + dy}, text, clip, [&](std::uint8_t slot) noexcept {
-            return slot == 0 ? style.outline_slot0.value_or(style.outline_colour) : style.outline_colour;
-        });
+        draw_pass(fb, face, hspace, style.zero_width_no_advance, {at.x + dx, at.y + dy}, text, clip,
+                  [&](std::uint8_t slot) noexcept {
+                      return slot == 0 ? style.outline_slot0.value_or(style.outline_colour) : style.outline_colour;
+                  });
     }
-    draw_pass(fb, face, hspace, at, text, clip, [&](std::uint8_t slot) noexcept { return style.colours[slot]; });
+    draw_pass(fb, face, hspace, style.zero_width_no_advance, at, text, clip,
+              [&](std::uint8_t slot) noexcept { return style.colours[slot]; });
 }
 
 void draw_text(Framebuffer8& fb, const FontSet& fonts, const TextStyle& style, Point at, std::string_view text,
