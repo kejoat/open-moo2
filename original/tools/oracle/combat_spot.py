@@ -1,6 +1,6 @@
 """Played-battle spot check of the auto-resolve model (issue #89). Data-gated, owner's PC only, headless instance.
 
-  py -3 -I original/tools/oracle/combat_spot.py prepare OUT.GAM       edits a start save: one hostile AI frigate at the
+  py -3 -I original/tools/oracle/combat_spot.py prepare OUT.GAM [ships|colony|bombs]  edits a start save: one hostile AI frigate at the
                                                                        human home star, war declared (start save from
                                                                        local/tmp/savefields/saves)
   py -3 -I original/tools/oracle/combat_spot.py run OUT.GAM --id 1    boots, loads, installs the hooks, ends the turn
@@ -26,13 +26,34 @@ sys.path.insert(0, str(HERE.parent / "turncmp"))
 import combat_hook as H  # noqa: E402
 
 
-def make_save(src: Path, out: Path) -> None:
+def make_save(src: Path, out: Path, mode: str = "ships") -> None:
+    """mode "ships": the first played battle (the human frigates attack the AI frigate at the human home star).
+    "colony": the human ships attack the home colony of AI empire 1 (its frigate has left; the colony has all four
+    defence flags); the attack target is picked on the planet in the dialog. "bombs": only the beam defence flag, the human attacker
+    on hull class 5 (bombs) and the human knowing the bomb of tech #119."""
     d = bytearray(src.read_bytes())
     o = 0x21F58 + 1 * 0x81                      # AI empire 1's second frigate
     assert d[o + 0x5D] == 1 and d[o + 0x64] == 0
-    struct.pack_into("<H", d, o + 0x65, 7)      # star 7 = the human home star
-    struct.pack_into("<HH", d, o + 0x67, 334, 124)
     d[0x1AA0E + 0x897 + 1] = 0                  # war_pending of the human against empire 1 (starts at the turn end)
+    if mode == "ships":
+        struct.pack_into("<H", d, o + 0x65, 7)  # star 7 = the human home star
+        struct.pack_into("<HH", d, o + 0x67, 334, 124)
+    else:
+        struct.pack_into("<H", d, o + 0x65, 9)  # the AI frigate waits at star 9 (an empty star)
+        struct.pack_into("<HH", d, o + 0x67, 589, 313)
+        for i in (6, 7, 8):                     # the human ships move to star 4, the home star of empire 1
+            r = 0x21F58 + i * 0x81
+            assert d[r + 0x63] == 0
+            struct.pack_into("<H", d, r + 0x65, 4)
+            struct.pack_into("<HH", d, r + 0x67, 694, 74)
+        c = 0x25D + 0 * 0x169                   # the colony of empire 1 (slot 0)
+        assert d[c] == 1
+        for off in (0x150, 0x151, 0x160, 0x165) if mode == "colony" else (0x151,):
+            d[c + off] = 1
+    if mode == "bombs":
+        for i in (6, 7):
+            d[0x21F58 + i * 0x81 + 0x10] = 5    # hull class 5: 25 bombs each
+        d[0x1AA0E + 0x117 + 119] = 3
     out.write_bytes(d)
 
 
@@ -93,7 +114,8 @@ def cmd_compare(d: Path, save: Path) -> int:
 
 def main(argv: list[str]) -> int:
     if len(argv) >= 3 and argv[0] == "prepare":
-        make_save(Path(HERE.parents[2] / "local/tmp/savefields/saves/start-3500.1.GAM"), Path(argv[1]))
+        make_save(next(b / "local/tmp/savefields/saves/start-3500.1.GAM" for b in HERE.parents if (b / "local/tmp/savefields").is_dir()),
+                  Path(argv[1]), argv[2] if len(argv) > 2 else "ships")
         return 0
     n = int(argv[argv.index("--id") + 1]) if "--id" in argv else 1
     if argv[0] == "run":
