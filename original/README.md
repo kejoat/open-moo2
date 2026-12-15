@@ -441,6 +441,9 @@ whole records equal; about 6 % of random cases make the original hang because no
 raises there). Quirks kept: the tier weight (not the tier) is compared with the rival tiers, and every AI scales by
 player 0's research total. The human choice screen shows eight columns, each the first researchable field of its
 chain that is not the current target, with up to 4 selectable applications (checked headless on edited saves).
+**In the remake (#121):** the whole research model (incl. the AI choice and the human list) is ported to C++ (`sim`)
+with its values in `data/rules/classic-1.31/research.rules`; 80 generated worlds (about 2,900 operations) and 338 local
+saves (turn, AI choice, human list) equal the model; a changed rule value fails (negative control).
 
 ## Colony screen (#75, [`docs/re/colony-screen.md`](../docs/re/colony-screen.md))
 
