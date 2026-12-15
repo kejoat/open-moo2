@@ -454,8 +454,12 @@ defence / missile defence with side bonuses (the base bonus counts for attack on
 missile volleys with jamming and anti-missile shots, the two-turn hold-and-destroy weapon, lasting damage, retreat,
 auto-resolve volleys (50 rounds max; a ship's first target is reused for all its volleys; ships destroyed in a round
 still fire in it). Classic quirks kept: a miss special is tested on a ship record with a stack index; one weapon flag
-adds structure damage twice; a unit with 0 hit points would hang the missile hit loop. Open: point defence, fighters,
-special weapons, planet damage, raids/capture, the auto-resolve loader.
+adds structure damage twice; a unit with 0 hit points would hang the missile hit loop. **Part 2 (#82, oracle-verified
+2026-12-15, 0 mismatches):** the auto-resolve round loop and loader, colony and planet damage, point defence and
+defensive fire, a ship's turn start, the energy store discharge. Classic quirks: the loader does not reset the best
+component values between the ships of one side; the discharge uses the attacker's specials for the ship damage; a
+colony with defence bit 4 can address record -1. Open (#89): fighters, special weapons, raids, the rest of the
+strategic combat routine, a played-battle spot check.
 
 ## Random numbers
 
