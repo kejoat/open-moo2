@@ -1,7 +1,7 @@
 # Open decisions: rule options, mods, scope and release (issue #12)
 
-Status: **proposal for the owner, 2026-12-13.** Nothing here is decided until the owner answers; every recommendation
-is a suggestion with its reasons. This document collects what is still open in ADRs
+Status: **proposal of 2026-12-13, answered by the owner on 2026-12-15** (section 0). Points marked "open" in section 0
+are still the owner's to decide; everything else there is decided. This document collects what is still open in ADRs
 [0006](../decisions/0006-rule-set-and-options.md) (option presets), [0009](../decisions/0009-mods-and-scripting.md)
 (mods and Lua), [0013](../decisions/0013-scope-and-phases.md) (scope and release) and the questions left in the
 other ADRs. Network play (#23) and the project website (#64) have their own decision documents (`network-play.md`
@@ -9,6 +9,154 @@ and `website-plan.md`, on their branches) and are not repeated here.
 
 **How to answer:** every point has an id (A1 ... D4). An answer per id is enough ("A2: b", "C8: a"); "as
 recommended" works for any point. Section 1 lists them all on one page.
+
+## 0. The owner's answers (2026-12-15)
+
+| Id | Answer | State | Issue |
+|---|---|---|---|
+| A1 | as recommended (a) | decided | #156 |
+| A2 | tends to b; wants the list of what 1.40 changes first (0.1 below) | **open: owner review** | #156 |
+| A3 | as recommended (a) | decided | #15 |
+| A4 | as recommended (a) | decided | #156 |
+| A5 | **rules are chosen only before the game starts; no changes in a running game** (option a) | decided | #156 |
+| A6 | Classic works with the original's saves; **Modern gets its own save format** and should load original and community-patch saves; mixing 1.31 and 1.40 saves between players to be checked | decided in principle (amends ADR 0007) | #157 |
+| A7 | as recommended; in addition an own **central server** that can host games, developed in a separate non-public repository | decided | #23 |
+| B1 | as recommended (a4's answers), plus: research **mod.io** as an optional online index, keep mods installable by **Vortex / Nexus Mods**, same mods by hash in network play | decided + research | #158 |
+| B2 | b (0.3 explains "Lua AI") | decided | #159 |
+| B3 | b; plus **server-side checks** of rule-relevant actions in network play | decided | #159, #23 |
+| B4 | a (0.4 on best practices) | decided | #159 |
+| B5 | explanation asked (0.5) | **open** | - |
+| B6 | as recommended | decided | #160 |
+| C1 | explanation asked (0.6) | **open** | - |
+| C2 | b, plus what the owner adds during 1.0; the two 1.40 rules first for review (0.2) | **open: owner review** | #156 |
+| C3 | as recommended | decided | #161 |
+| C4 | asked how 1.40 and 1.50 differ (0.7) | **open** | - |
+| C5 | as recommended | decided | - |
+| C6 | as recommended (0.8 explains it) | decided | #162 |
+| C7 | as recommended; **the owner triggers the release** | decided | #162 |
+| C8 | b; previews triggered by the owner | decided | - |
+| C9 | **reopened: licence model** (0.9) | **open** | #168 |
+| D1 | deferred; widescreen may need some UI adaptions anyway (0.10) | deferred | #164 |
+| D2 | **no shared code with a4**: the projects stay separate | decided | - |
+| D3 | **larger galaxies and more players as Modern options already in 1.0** | decided | #163 |
+| D4 | as recommended (a) | decided | - |
+| - | **Classic = the original, bugs included**; fixes of them are remake options; idea of a third version "Classic + fixes" | decided / idea | #166, #165 |
+| - | Credit the community project and its site as the source of its documentation | decided | - |
+
+### 0.1 For A2: what 1.40b23 (the build of the GOG and Steam versions) changes against 1.31
+
+Always on in 1.40b23 (no switch):
+
+1. Cloaked, stealthy or phased ships stay hidden on the galaxy map (verified).
+2. A cloaking technology wears off for every player, not only for player 0 (static).
+3. With ship initiative on, a ship-destroying special weapon destroys instead of only holding (static).
+4. Claiming a system's special no longer wipes the specials of its planets (verified).
+5. A colony or outpost ship used for a landing cannot be used again (two sites, verified).
+6. Cancelling a bought repeating build item no longer turns money into production (static).
+7. End-of-turn order: the player economy step runs before the colony step (verified; rule change, see 0.2).
+8. Home system planet minimum: at least 2 planets guaranteed instead of 1.31's 3 attempts (verified; rule change,
+   see 0.2).
+9. New start options: the "Post-Warp" tech age and the "Cluster" galaxy size (active only when chosen).
+10. Interface and stability: crash guards (fleet screen, 14 redraw bounds checks), no false VESA message, the custom
+    race picture after ESC, no "last race" button in multiplayer, the modem info button disabled.
+
+Optional in 1.40b23 (start switches, all off by default): no wormholes / black holes / nebulae / Orion / splinter
+worlds; stronger neighbour planets of each home; race points 10-14; home planets 2-5; droids; no housing (+150 %
+growth); no reports; no scanning. Source: [`../re/fixes-140b23.md`](../re/fixes-140b23.md) and
+[`../re/community-patches.md`](../re/community-patches.md) 2.1.
+
+### 0.2 For C2: the two rule changes a "1.40 rules" preset needs
+
+- **End-of-turn order.** In 1.31 each empire's money is booked after the colonies are calculated; 1.40 books it
+  before. Effect for the player: new costs (buildings, freighters, spies) are free in their first turn, and a research
+  breakthrough happens before the turn's battles. 1.40 did it to stop a colony with an empty queue from earning trade
+  goods and finishing a new item in the same turn. Same seed and save: identical for 5 turns, then the games drift
+  apart (verified). Our recommendation: offer it as a rule change (off in "All fixes"), and a targeted fix of the
+  double earning as a separate fix (A3 row 9).
+- **Home system planets.** 1.31 tries `3 - planets` times to add planets to a home system (so 3 is a target, not a
+  guarantee; homes with 2 planets happen); 1.40 repeats until a minimum is reached, default 2. For the same seed
+  1.40 makes a different galaxy (verified). Recommendation: a new-game option "home system planets: 1.31 rule or a
+  guaranteed 2-5", 1.31 rule by default.
+
+### 0.3 For B2: what "Lua AI" means
+
+Computer players whose decisions are written by modders as Lua scripts instead of the original's built-in AI. Not in
+1.0: it needs a complete, stable view of the galaxy for scripts and a large compute budget per turn. The original
+computer players stay built in (they are part of Classic's rules).
+
+### 0.4 For B4: best practice for script sandboxes
+
+a4's model is the usual one for Lua in games: only an allow-list of safe functions (no files, OS, network, `load`
+of bytecode), a fixed hash seed, an instruction budget per call, a memory cap through the allocator, one state per
+mod, and strict checks of packages (paths, sizes, no original game files). Stronger alternatives exist (a WebAssembly
+runtime, a separate process per mod) but cost speed and much more work; they are only worth it if mods ever run
+native code, which is not planned. Add: a security review of every new API function and fuzzing of all parsers (as
+decided).
+
+### 0.5 For B5: the 1.50 scripts and config files
+
+The community 1.50 patch has its own configuration files (several hundred settings, bundled as "mods" such as
+"improved" or "ICE") and its own Lua scripts (reports, an advisor). They are tied to that patch's internals and come
+without a licence. The proposal: no compatibility in 1.0; later perhaps a converter that turns a player's own 1.50
+configuration into an OpenMOO2 data mod for the settings whose 1.31 behaviour we know, after talking to the 1.50 team
+(#14). Answer needed: yes/no to that plan.
+
+### 0.6 For C1: what ADR 0013 is
+
+[ADR 0013](../decisions/0013-scope-and-phases.md) is the scope decision: what 1.0 contains (all 1.31 rules, the
+classic computer players, hotseat, Classic and Modern presentation, sound and music, saves, import of every
+supported version, bug fixes as options, data mods and Lua, the videos, Windows and Linux packages, the parity list
+closed), what comes after 1.0, and the milestones M0-M10 (importer, comparison tools, asset viewer, read-only game,
+economy, saves, new game, ships and combat, remaining rules, classic AI, release work). C1 asks to accept it with the
+decisions of 2026-12-13 and 2026-12-15 (D3 moves larger galaxies into 1.0; network play keeps its own plan, #23).
+
+### 0.7 For C4: 1.40 and 1.50, and their own design decisions
+
+1.40 (2005-2006, one author, build b23 in the digital versions) is a small fixer: about ten bug and exploit fixes,
+two rule changes (0.2), new start options and map switches. 1.50/1.51 (2016-2026, a team) goes much further: it
+contains the 1.40 fixes and 100+ more, and adds its own design decisions: a configuration system with several hundred
+settings, balance and AI bundles ("improved" is their recommended default, "ICE" makes the AI harder and changes the
+tech tree), changed defaults for new games (ship initiative and tactical combat on), a map generator, Lua scripts and
+a launcher. So yes: like the remake's Modern mode, 1.50 makes its own design decisions on top of fixes; "1.50
+standard" was its fixes-only bundle. Their save format changed in 1.50.25 and stores their configuration, which is why
+C4 proposes loading 1.50 saves only after 1.0 (now part of #157).
+
+### 0.8 For C6: what "parity list closed" means
+
+The parity list records every known difference between Classic and the original 1.31: *Blocker* (a rule or save
+difference, a crash, a wrong screen), *Should* (cosmetic, timing) or *Accepted* (deliberate, approved by the owner).
+"Closed" for 1.0 means: no open Blocker, every Should fixed or listed as a known issue, every Accepted row approved,
+and the minimum test coverage of the C6 table reached (files round-trip, the random generator, every rule routine
+against the original, new games for many seeds, 200 computer-only turns on 8 galaxies, 3 recorded long games, a
+battle set, a pixel audit of every screen).
+
+### 0.9 For C9: the licence model (reopened, not legal advice)
+
+What the owner wants: keep the rights, be able to make a commercial product with a company that holds the game's
+rights, and keep the client public so others can use and compile it, at least while no money is involved.
+
+- **Today (AGPL-3.0 + CLA, ADR 0002):** the CLA gives the owner the rights to all contributions, so the owner can
+  already sell a separate commercial licence to a company (dual licensing). Everyone else may use, change and compile
+  the code, but must publish their changes under the AGPL, also for online services. The AGPL does **not** forbid
+  others to make money (they may sell builds or services if they share the source).
+- **If nobody else may use it commercially:** a source-available licence such as the PolyForm Noncommercial licence
+  (source public, compiling and private use allowed, commercial use only with the owner's permission), together with
+  the CLA. Then the project is no longer "open source" in the OSI sense, and some platforms and contributors prefer
+  open-source licences.
+- **Middle way:** the Business Source License style (source public, commercial use restricted, each version turns
+  into an open-source licence after a fixed time, e.g. 4 years).
+- In every case: versions already published under the AGPL stay available under the AGPL for whoever has them; a
+  change applies to later versions. The libraries we use (SDL3, Lua, libzip and others) allow all three models. The
+  player's own game data is never part of the project, so the licence covers only our code and docs.
+
+Recommendation: if the main goal is "a company can license it from me", the current AGPL + CLA already does that;
+switch to a non-commercial licence only if third parties' commercial use must be ruled out. Answer needed in #168.
+
+### 0.10 For D1: what the in-game sequences are made of
+
+The colony screen, the race portraits and the animations are 2D pictures (LBX picture entries with frames, 8-bit
+palette, 640x480); the intro and ending are Smacker videos. There is no 3D content. Widescreen therefore means either
+the current scaled 640x480 picture with bars (Modern level 1-2) or new layouts per screen.
 
 Inputs: [`remake-planning.md`](remake-planning.md), the community change catalogue
 ([`../re/community-patches.md`](../re/community-patches.md) section 4, 171 entries), the analysis of the 1.40b23 build
