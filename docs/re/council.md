@@ -202,3 +202,28 @@ the save folder. It sorts a copy of (score, index) pairs through the C sort, tak
 there is one, shifts the entries below it down by one slot and stores the new entry there (the lowest entry drops out). When the byte +0xE69 of the
 empire is set (a cheat flag, 0 in normal games) nothing is entered; otherwise one of two messages is shown, depending on whether the score beats the best
 entry. Ties depend on the C library sort, which is why this part is not ported.
+
+## 10. C++ port (issue #129)
+
+The council and the end-of-game checks are ported to C++ (`sim`, pure integer) with the amounts in `council.rules` and `endgame.rules`
+([`../tools/rule-tables.md`](../tools/rule-tables.md)); the player-record terms of a vote and the layouts stay in the code. The race-pick
+cost record the final score reads is an input (`EndgameState::race_costs`, from the player's own data), not a rule table.
+
+| File | Content |
+|---|---|
+| `sim/council_rules.hpp`, `src/council_rules.cpp` | `CouncilRules` and `EndgameRules::from_rule_file` |
+| `sim/council.hpp`, `src/council.cpp` | `CouncilState` (player table, generator, council globals, star marks) and `Council`: votes, trigger, voter score, cast vote, set-up, AI votes, human vote, result, surrender, answer, absorb pass, end check, `hold_council` |
+| `sim/endgame.hpp`, `src/endgame.cpp` | `EndgameState` and `Endgame`: final score (race modifier, parts), star owner mark, spies, elimination, absorption, star hand-over |
+
+The diplomacy routines the council calls (attitude event, ending trade / research / tribute, breaking a pact, declaring war) and the
+colony, ship, leader and tech routines the end-of-game bodies call are recorded as effects (`CouncilEffect`, `EndEffect`); the diplomacy
+port (#128) wires them to the real routines.
+
+**Tests.** `tests/sim/council_test.cpp` replays generated cases (`council_cases.inc` and `endgame_cases.inc`, written by
+`original/tools/council_unit_cases.py`: 40 invented worlds each, about 1,700 council and 1,900 end-of-game operations, the council state
+compared after every operation) and has negative controls. **Data-gated, all four ports** (`tests/sim/leaders_save_parity_test.cpp`):
+`original/tools/leaders_save_cases.py --save-dir DIR --out FILE` writes, for every 1.31 save, the model's result of one leader turn, of the
+event creation plus the per-turn effects, of one council meeting plus the end check, and of the star marks plus every empire's final score;
+`OPENMOO2_LEADERS_CASES=FILE MOO2_SAVE_DIR=DIR` runs the C++ ports on the same saves. The options and globals the stages read are taken at
+(address - 0x15F8A2) of the save (hypothesis for the addresses other than the session value; both sides read the same bytes). The case file
+holds values derived from the player's saves: keep it under `local/`. Result: see the issue comment.

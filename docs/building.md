@@ -115,7 +115,8 @@ parity test against `savecmp.py`, see [`tools/save.md`](tools/save.md)) and `OPE
 parity: a recording made with `original/tools/rng_record.py`, see [`re/rng.md`](re/rng.md)) and
 `OPENMOO2_GALAXY_CASES` with `MOO2_LBX_DIR` (the galaxy map against DOSBox captures, a local case file, see
 [`re/galaxy-map.md`](re/galaxy-map.md) and `tests/ui/galaxy_map_data_test.cpp`) and `OPENMOO2_ECONOMY_CASES` with
-`MOO2_SAVE_DIR` (the economy on real saves against the model, see [`re/economy.md`](re/economy.md) "C++ port"). Never on
+`MOO2_SAVE_DIR` (the economy on real saves against the model, see [`re/economy.md`](re/economy.md) "C++ port") and `OPENMOO2_LEADERS_CASES` with
+`MOO2_SAVE_DIR` (leaders, events, council and end of the game on real saves, see [`re/council.md`](re/council.md) "C++ port"). Never on
 CI runners.
 
 ## Logging and crash reports
