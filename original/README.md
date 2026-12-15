@@ -530,7 +530,14 @@ battle (2 ships against 1, 3 rounds); the model, started from the captured state
 same RNG state (`tools/oracle/combat_hook.py`, `combat_spot.py`). To get such a battle: set `war_pending` (+0x897 + o)
 to 0, end the turn, answer the combat dialog with the fleet icon (CLOSE skips the battle); settings byte 0x106 = 1
 means tactical combat off. Open: the fighter branch of the volley routine, fighter launch and movement, raids and
-capture, the position fire routine, more played battles.
+capture, the position fire routine, more played battles. **Part 4 (#105, oracle-verified 2026-12-15, 10,000 states
+per check, 0 mismatches):** ground combat in `tools/ground.py`: both sides roll `rnd(100)` plus the strength of
+their front unit class and the **lower** total takes the hit (both on a tie); a unit dies after one or two hits
+(race and tech dependent); class strength adds armour, weapon and shield stats, race bytes, a difficulty term and
+leader bonuses. Boarding and raids build on it (commando and security leader bonuses, a ship special adds 20 for the
+defender; survivors become the target's marines). The spherical weapon's radius is half its effect picture width,
+so it comes from the player's graphics (static, *hypothesis*). Still open in #105: fighter launch and movement, more
+played battles.
 
 ## Random numbers
 
