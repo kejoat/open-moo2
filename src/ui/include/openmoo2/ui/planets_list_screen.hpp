@@ -19,6 +19,7 @@
 #include "openmoo2/render/sprite.hpp"
 #include "openmoo2/sim/planets_list_view.hpp"
 #include "openmoo2/ui/assets.hpp"
+#include "openmoo2/ui/message_box.hpp"
 #include "openmoo2/ui/screen.hpp"
 
 namespace openmoo2::ui {
@@ -81,6 +82,7 @@ struct PlanetsListArt {
     std::array<std::shared_ptr<const render::Sprite>, 8> ship_icons{};       // PLNTSUM 76..83: the row's ship icons
     std::map<std::size_t, std::shared_ptr<const render::Sprite>> planets{};  // by climate * 5 + size
     std::shared_ptr<const render::FontSet> fonts{};
+    std::shared_ptr<const WarningBoxArt> warning_box{};  // the box of a map star without listed planets
     PlanetsListTexts texts{};
 };
 
@@ -106,6 +108,10 @@ struct PlanetsListState {
     std::int8_t send_choice = -1;    // -1 no SEND button chosen, 0 colony ships, 1 outpost ships
     std::uint8_t colony_button = 0;  // the SEND buttons' frames: 0 unavailable, 1 available, 2 chosen
     std::uint8_t outpost_button = 0;
+    std::int32_t warning_frame = 0;  // light frame of the open box: steps 0..6 and back, one step per drawn pass
+    std::int32_t warning_step = 1;
+    bool warning_open = false;  // the warning box is up (modal: any click or key closes it)
+    std::string warning{};      // its text
 };
 
 // The state on entering: the original's defaults (sort by climate, only "in range" on), the list built and sorted,
