@@ -147,6 +147,11 @@ Expected<GameRules, std::string> load_game_rules(const std::filesystem::path& ro
         return Unexpected{endgame.error()};
     }
     out.endgame = *endgame;
+    auto movement = sim::MovementRules::from_rule_file(*set);
+    if (!movement) {
+        return Unexpected{movement.error()};
+    }
+    out.movement = *movement;
     return out;
 }
 

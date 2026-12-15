@@ -33,6 +33,8 @@ def diffs(before: list, after: list) -> list:
     """(table, position, value) of every byte that differs."""
     out = []
     for t, (a, b) in enumerate(zip(before, after)):
+        if a == b:
+            continue
         out += [(t, i, b[i]) for i in range(len(a)) if a[i] != b[i]]
     return out
 

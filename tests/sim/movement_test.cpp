@@ -1,0 +1,182 @@
+// Fleet movement (issue #139): rule tables and the C++ port against the generated cases of the model
+// (original/tools/movement_unit_cases.py).
+#include "openmoo2/sim/movement.hpp"
+
+#include <filesystem>
+#include <string>
+
+#include "movement_cases.inc"
+#include "openmoo2/content/rule_set.hpp"
+#include "world_cases.hpp"
+
+using namespace openmoo2;
+using namespace openmoo2::sim;
+using namespace openmoo2::sim::world_cases;
+
+namespace {
+
+struct Rules {
+    MovementRules movement;
+    LeaderRules leaders;
+};
+
+Rules classic_rules() {
+    const auto file =
+        content::load_rule_set(std::filesystem::path(OPENMOO2_SOURCE_DIR) / "data" / "rules", content::kClassicRuleSet);
+    REQUIRE(file.has_value());
+    const auto movement = MovementRules::from_rule_file(*file);
+    const auto leaders = LeaderRules::from_rule_file(*file);
+    REQUIRE(movement.has_value());
+    REQUIRE(leaders.has_value());
+    return {*movement, *leaders};
+}
+
+constexpr int kNebulaRecord = 6 + 256;  // x, y (16 bit), width, height, up to 16 x 16 cells (the case writer's layout)
+
+struct MovementAdapter {
+    const Rules& rules;
+
+    MovementState make(const Case& c) const {
+        MovementState s;
+        s.num_ships = static_cast<int>(c.params[0]);
+        s.num_stars = static_cast<int>(c.params[1]);
+        s.num_players = static_cast<int>(c.params[2]);
+        s.num_colonies = static_cast<int>(c.params[3]);
+        s.game_mode = static_cast<int>(c.params[4]);
+        s.restrict_mode = static_cast<int>(c.params[5]);
+        s.rng.set_seed(c.seed);
+        load_chunks(s.players, c.tables[0]);
+        load_chunks(s.ships, c.tables[1]);
+        load_chunks(s.stars, c.tables[2]);
+        load_chunks(s.leaders, c.tables[3]);
+        load_chunks(s.colonies, c.tables[4]);
+        load_chunks(s.planets, c.tables[5]);
+        RecordTable blob(kNebulaRecord, 4);
+        load_chunks(blob, c.tables[6]);
+        for (int k = 0; k < 4; ++k) {
+            MovementNebula n;
+            n.x = blob.i16(k, 0);
+            n.y = blob.i16(k, 2);
+            n.w = blob.u8(k, 4);
+            n.h = blob.u8(k, 5);
+            if (n.w == 0 || n.h == 0) {
+                continue;
+            }
+            for (int i = 0; i < n.w * n.h; ++i) {
+                n.cells.push_back(static_cast<std::uint8_t>(blob.u8(k, 6 + i)));
+            }
+            s.nebulae.push_back(std::move(n));
+        }
+        return s;
+    }
+    static std::vector<const RecordTable*> tables(const MovementState& s) {
+        return {&s.players, &s.ships, &s.stars, &s.leaders, &s.colonies, &s.planets};
+    }
+    static std::uint32_t rng(const MovementState& s) { return s.rng.seed(); }
+    static std::vector<std::vector<std::int32_t>> effects(const MovementState& s) {
+        std::vector<std::vector<std::int32_t>> out;
+        for (const auto& e : s.effects) {
+            std::vector<std::int32_t> row{static_cast<std::int32_t>(e.kind)};
+            row.insert(row.end(), e.v.begin(), e.v.end());
+            out.push_back(row);
+        }
+        return out;
+    }
+    Outcome run(MovementState& s, const Op& op) const {
+        Movement m(s, rules.movement, rules.leaders);
+        Outcome out;
+        const int a = static_cast<int>(op.a);
+        const int b = static_cast<int>(op.b);
+        const int c = static_cast<int>(op.c);
+        const int d = static_cast<int>(op.d);
+        switch (op.code) {
+            case 0:
+                out.result = Movement::isqrt32(op.a);
+                break;
+            case 2: {
+                const StepResult r =
+                    m.step_position(s.ships.i8(a, 0x63), s.ships.u16(a, 0x67), s.ships.u16(a, 0x69), b, c, d != 0);
+                out.list = {r.x, r.y, r.hit_nebula ? 1 : 0, r.in_zone ? 1 : 0};
+                break;
+            }
+            case 3:
+                out.result = m.in_nebula(a, b) ? 1 : 0;
+                break;
+            case 4:
+                out.result = m.in_zone(a, b, c, d) ? 1 : 0;
+                break;
+            case 5:
+                m.arrive(a, b);
+                break;
+            case 6:
+                m.movement_pass();
+                break;
+            default:
+                FAIL("movement operation " << static_cast<int>(op.code) << " is not ported");
+        }
+        if (!out.error) {
+            out.list.insert(out.list.end(), s.moved.begin(), s.moved.end());
+        }
+        return out;
+    }
+};
+
+int count_bad(const Rules& rules, bool report) {
+    MovementAdapter ad{rules};
+    int bad = 0;
+    for (const auto& c : movement_cases::all()) {
+        bad += replay_case(c, ad, report);
+    }
+    return bad;
+}
+
+}  // namespace
+
+TEST_CASE("movement rules: the classic set loads and the tables have their shape", "[movement]") {
+    const Rules r = classic_rules();
+    CHECK(r.movement.drive_tech[0] == 120);
+    CHECK(r.movement.drive_parsecs[5] == 7);
+    CHECK(r.movement.fuel_range[4] == 255);
+    CHECK(r.movement.fast_ships_bonus == 2);
+    CHECK(r.movement.zone_radius_sq == 8101);
+    CHECK(r.movement.black_hole_radius == 45);
+}
+
+TEST_CASE("movement rules: a damaged table is an error that names the entry", "[movement]") {
+    auto parsed = RuleFile::parse("openmoo2-rules 1\nruleset t\ntable movement.drive 1 2\n 1 2\n", "t.rules");
+    REQUIRE(parsed.has_value());
+    const auto rules = MovementRules::from_rule_file(*parsed);
+    REQUIRE_FALSE(rules.has_value());
+    CHECK(rules.error().find("movement.drive") != std::string::npos);
+    auto bad = RuleFile::parse(
+        "openmoo2-rules 1\nruleset t\ntable movement.drive 6 2\n 1 2\n 1 2\n 1 2\n 1 2\n 1 2\n 1 2\n"
+        "table movement.fuel_cell 5 2\n 1 2\n 1 2\n 1 2\n 1 2\n 1 2\nvalue movement.fast_ships_bonus 2\n"
+        "value movement.zone_radius_sq -4\n",
+        "t.rules");
+    REQUIRE(bad.has_value());
+    const auto bad_rules = MovementRules::from_rule_file(*bad);
+    REQUIRE_FALSE(bad_rules.has_value());
+    CHECK(bad_rules.error().find("movement.zone_radius_sq") != std::string::npos);
+}
+
+TEST_CASE("movement: the port reproduces the model on the generated cases", "[movement]") {
+    const Rules rules = classic_rules();
+    int ops = 0;
+    for (const auto& c : movement_cases::all()) {
+        ops += static_cast<int>(c.ops.size());
+    }
+    CHECK(ops > 0);
+    CHECK(count_bad(rules, true) == 0);
+}
+
+TEST_CASE("movement: a changed rule value is noticed by the cases (negative control)", "[movement]") {
+    const Rules good = classic_rules();
+    REQUIRE(count_bad(good, false) == 0);
+    const auto changed = [&](auto edit) {
+        Rules r = good;
+        edit(r);
+        return count_bad(r, false);
+    };
+    CHECK(changed([](Rules& r) { r.movement.zone_radius_sq -= 1000; }) > 0);
+    CHECK(changed([](Rules& r) { r.movement.nebula_solid += 1; }) > 0);
+}

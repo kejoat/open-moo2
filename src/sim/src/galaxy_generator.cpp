@@ -2094,4 +2094,9 @@ Expected<GeneratedGalaxy, std::string> generate_galaxy(const GalaxyRules& rules,
     }
 }
 
+bool lane_near_circle(std::int64_t cx, std::int64_t cy, std::int64_t r, std::int64_t x1, std::int64_t y1,
+                      std::int64_t x2, std::int64_t y2) {
+    return lane_near(cx, cy, r, x1, y1, x2, y2);
+}
+
 }  // namespace openmoo2::sim

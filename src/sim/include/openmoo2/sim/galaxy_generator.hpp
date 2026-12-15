@@ -98,4 +98,9 @@ struct GeneratedGalaxy {
                                                                      const GalaxyInputs& inputs,
                                                                      const GalaxySettings& settings);
 
+// Does the segment (x1,y1)-(x2,y2) pass within r of (cx, cy)? The original's integer test (also used by the fleet
+// movement code for the black hole path test).
+[[nodiscard]] bool lane_near_circle(std::int64_t cx, std::int64_t cy, std::int64_t r, std::int64_t x1, std::int64_t y1,
+                                    std::int64_t x2, std::int64_t y2);
+
 }  // namespace openmoo2::sim
