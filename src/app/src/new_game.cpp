@@ -155,7 +155,11 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_main_menu(const Options&
             }
             return ui::Transition::push(std::make_unique<ui::NewGameOptionsScreen>(
                 std::move(*options_art), [&options, &session](const sim::NewGameSettings& settings) -> ui::Transition {
-                    auto race_art = ui::load_race_select_art(*session.assets);
+                    if (!session.rules) {
+                        OPENMOO2_LOG_WARN("app", "new game: the rule tables are not open");
+                        return ui::Transition::stay();
+                    }
+                    auto race_art = ui::load_race_select_art(*session.assets, session.rules->race);
                     if (!race_art) {
                         OPENMOO2_LOG_WARN("app", "{}", race_art.error());
                         return ui::Transition::stay();

@@ -9,6 +9,7 @@
 #include "openmoo2/content/data_files.hpp"
 #include "openmoo2/core/expected.hpp"
 #include "openmoo2/sim/new_game.hpp"
+#include "openmoo2/sim/race_description.hpp"
 
 namespace openmoo2::content {
 
@@ -23,5 +24,10 @@ struct NewGameData {
 
 // Errors name the archive, the entry and what is wrong.
 [[nodiscard]] Expected<NewGameData, std::string> load_new_game_data(DataFiles& data);
+
+// The texts of the race description of the data's language (0 English .. 5 Polish, formats::Language): the label table
+// (RACESTUF.LBX entry 8 + language), the government names (entry `language`) and the joining word (message 24 of
+// KENTEXT1.LBX).
+[[nodiscard]] Expected<sim::RaceTexts, std::string> load_race_texts(DataFiles& data, unsigned language);
 
 }  // namespace openmoo2::content

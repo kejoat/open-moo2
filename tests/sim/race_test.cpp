@@ -1,0 +1,79 @@
+// Race pick tables and the description of a race (issue #144): the rule table values and the composition with
+// synthetic texts (the data-gated comparison with the original is tests/ui/new_game_data_test.cpp).
+#include <catch2/catch_test_macros.hpp>
+#include <filesystem>
+
+#include "openmoo2/content/rule_set.hpp"
+#include "openmoo2/sim/race_description.hpp"
+#include "openmoo2/sim/race_rules.hpp"
+
+using namespace openmoo2;
+using namespace openmoo2::sim;
+
+namespace {
+
+RaceRules classic_race_rules() {
+    const auto file =
+        content::load_rule_set(std::filesystem::path(OPENMOO2_SOURCE_DIR) / "data" / "rules", content::kClassicRuleSet);
+    REQUIRE(file.has_value());
+    const auto rules = RaceRules::from_rule_file(*file);
+    REQUIRE(rules.has_value());
+    return *rules;
+}
+
+RaceTexts synthetic_texts() {
+    RaceTexts t;
+    for (std::size_t k = 0; k < 32; ++k) {
+        t.labels.push_back("L" + std::to_string(k));
+    }
+    t.labels[1] = "Growth:";
+    t.labels[3] = "Industry";
+    t.governments = {"Feudal", "Dictator", "Democracy", "Union"};
+    t.and_text = " and ";
+    return t;
+}
+
+}  // namespace
+
+TEST_CASE("race rules: the classic table has the 1.31 picks", "[sim][race]") {
+    const RaceRules r = classic_race_rules();
+    CHECK(r.stat_amount[0] == std::array<std::int32_t, 4>{0, -50, 50, 100});
+    CHECK(r.stat_amount[1][0] == 1);  // food is in tenths
+    CHECK(r.stat_cost[0] == std::array<std::int32_t, 3>{-4, 3, 6});
+    CHECK(r.government_cost == std::array<std::int32_t, 4>{-4, 0, 7, 6});
+    CHECK(r.ability_cost[0] == -5);
+    CHECK(r.ability_cost[6] == -1);  // poor home world
+    CHECK(r.ability_cost[21] == 4);
+}
+
+TEST_CASE("race rules: a table of the wrong shape or a bad flag is an error naming the table", "[sim][race]") {
+    const auto bad = RuleFile::parse("openmoo2-rules 1\nruleset t\ntable race.stat_amount 1 4\n 0 1 2 3\n", "t.rules");
+    REQUIRE(bad.has_value());
+    const auto r = RaceRules::from_rule_file(*bad);
+    REQUIRE_FALSE(r.has_value());
+    CHECK(r.error().find("race.stat_amount") != std::string::npos);
+}
+
+TEST_CASE("race description: stats, abilities and the government with the joining word", "[sim][race]") {
+    const RaceRules rules = classic_race_rules();
+    const RaceTexts texts = synthetic_texts();
+    std::array<std::int8_t, kPickBytes> picks{};
+    picks[0] = 2;
+    CHECK(describe_race(picks, rules, texts) == "Dictator");  // nothing before the government: no joining word
+    picks[1] = 3;                                             // growth +100
+    picks[3] = 1;                                             // industry -1 (tenths: "-1")
+    picks[12] = 1;
+    picks[15] = -1;  // poor home world uses label 31
+    CHECK(describe_race(picks, rules, texts) == "Growth:+100, Industry-1, L12, L31 and Dictator");
+    picks[15] = 1;
+    picks[0] = 6;
+    CHECK(describe_race(picks, rules, texts) == "Growth:+100, Industry-1, L12, L15 and Union");
+}
+
+TEST_CASE("race description: amounts print with a sign and without a trailing .0", "[sim][race]") {
+    CHECK(format_pick_amount(25, false) == "+25");
+    CHECK(format_pick_amount(-50, false) == "-50");
+    CHECK(format_pick_amount(10, true) == "+1");
+    CHECK(format_pick_amount(-5, true) == "-0.5");
+    CHECK(format_pick_amount(20, true) == "+2");
+}

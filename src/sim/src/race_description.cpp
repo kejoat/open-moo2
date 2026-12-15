@@ -1,0 +1,46 @@
+#include "openmoo2/sim/race_description.hpp"
+
+#include <cstdlib>
+#include <format>
+
+namespace openmoo2::sim {
+
+std::string format_pick_amount(std::int32_t amount, bool tenths) {
+    const char* sign = amount < 0 ? "-" : "+";
+    if (!tenths) {
+        return std::format("{}{}", sign, std::abs(amount));
+    }
+    const std::int32_t a = std::abs(amount);
+    return a % 10 == 0 ? std::format("{}{}", sign, a / 10) : std::format("{}{}.{}", sign, a / 10, a % 10);
+}
+
+std::string describe_race(const std::array<std::int8_t, kPickBytes>& picks, const RaceRules& rules,
+                          const RaceTexts& texts) {
+    const auto label = [&](std::size_t k) { return k < texts.labels.size() ? texts.labels[k] : std::string{}; };
+    std::vector<std::string> items;
+    for (std::size_t g = 0; g < kStatGroups; ++g) {
+        const int v = picks[1 + g];
+        if (v >= 1 && v <= 3) {
+            const auto& amount = rules.stat_amount[g];
+            items.push_back(label(1 + g) + format_pick_amount(amount[static_cast<std::size_t>(v)], amount[0] != 0));
+        }
+    }
+    for (std::size_t k = 10; k < kPickBytes; ++k) {
+        if (picks[k] == 0) {
+            continue;
+        }
+        items.push_back(label(k == 15 && picks[k] < 0 ? 31 : k));
+    }
+    std::string out;
+    for (std::size_t i = 0; i < items.size(); ++i) {
+        out += i == 0 ? "" : ", ";
+        out += items[i];
+    }
+    const std::size_t government = static_cast<std::size_t>(picks[0] / 2) % kGovernments;
+    if (!items.empty()) {
+        out += texts.and_text;
+    }
+    return out + texts.governments[government];
+}
+
+}  // namespace openmoo2::sim

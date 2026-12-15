@@ -3,6 +3,8 @@
 #include <format>
 #include <limits>
 
+#include "openmoo2/content/new_game_data.hpp"
+
 namespace openmoo2::ui {
 namespace {
 
@@ -344,7 +346,34 @@ render::Point race_button_origin(std::size_t button) noexcept {
     return {column == 0 ? kRaceButtonLeftX : kRaceButtonRightX, kRaceButtonTop + kRaceButtonPitch * row};
 }
 
-Expected<std::shared_ptr<const RaceSelectArt>, std::string> load_race_select_art(Assets& assets) {
+std::vector<std::string> wrap_text(const render::FontSet& fonts, std::size_t font, std::string_view text,
+                                   std::int32_t width) {
+    render::TextStyle style;
+    style.font = font;
+    std::vector<std::string> lines;
+    std::string line;
+    std::size_t pos = 0;
+    while (pos < text.size()) {
+        std::size_t end = text.find(' ', pos);
+        end = end == std::string_view::npos ? text.size() : end;
+        const std::string word{text.substr(pos, end - pos)};
+        const std::string candidate = line.empty() ? word : line + ' ' + word;
+        if (!line.empty() && render::text_width(fonts, style, candidate) > width) {
+            lines.push_back(line);
+            line = word;
+        } else {
+            line = candidate;
+        }
+        pos = end + 1;
+    }
+    if (!line.empty()) {
+        lines.push_back(line);
+    }
+    return lines;
+}
+
+Expected<std::shared_ptr<const RaceSelectArt>, std::string> load_race_select_art(Assets& assets,
+                                                                                 const sim::RaceRules& rules) {
     auto art = std::make_shared<RaceSelectArt>();
     Loader l(assets, "race selection");
     if (auto pal = palette_entry(l, assets, kNewGamePalette)) {
@@ -360,6 +389,27 @@ Expected<std::shared_ptr<const RaceSelectArt>, std::string> load_race_select_art
         art->portrait_palettes[r] = l.palette_part(kRaceSel, 15 + r);
         for (std::size_t f = 0; f < 2; ++f) {
             art->buttons[r][f] = l.sprite(kRaceSel, 1 + r, f);
+        }
+    }
+    auto fonts = assets.fonts();
+    if (fonts) {
+        art->fonts = *fonts;
+    } else {
+        l.note(fonts.error());
+    }
+    // The description of each premade race, built from its pick bytes and the data's own texts.
+    const auto data = content::load_new_game_data(assets.files());
+    const auto texts = content::load_race_texts(assets.files(), assets.language());
+    if (!data) {
+        l.note(data.error());
+    }
+    if (!texts) {
+        l.note(texts.error());
+    }
+    if (l.error().empty()) {
+        for (std::size_t r = 0; r < data->picks.size() && r < kRaceButtons; ++r) {
+            art->descriptions[r] =
+                wrap_text(*art->fonts, 2, sim::describe_race(data->picks[r], rules, *texts), kRaceDescriptionWidth);
         }
     }
     if (!l.error().empty()) {
@@ -386,6 +436,17 @@ void draw_race_select(Surface& surface, const RaceSelectArt& art, const RaceSele
         if (b == h) {
             surface.draw(*art.buttons[b][1], race_button_origin(b));  // the highlight is a delta over frame 0
         }
+    }
+    render::TextStyle text;  // green, shadowed (verified against all 13 premade races)
+    text.font = 2;
+    text.colours = {120, 124, 124, 124, 124, 124, 124, 124};
+    text.outline_style = 1;
+    text.outline_colour = 0;
+    const std::int32_t pitch = art.fonts->faces[text.font].height + art.fonts->faces[text.font].vspace;
+    std::int32_t y = kRaceDescriptionAt.y;
+    for (const std::string& line : art.descriptions[h]) {
+        render::draw_text(surface.pixels(), *art.fonts, text, {kRaceDescriptionAt.x, y}, line, nullptr);
+        y += pitch;
     }
 }
 

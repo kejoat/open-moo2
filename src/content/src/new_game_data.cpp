@@ -2,6 +2,8 @@
 
 #include <cstring>
 
+#include "openmoo2/formats/text.hpp"
+
 namespace openmoo2::content {
 namespace {
 
@@ -79,6 +81,42 @@ Expected<NewGameData, std::string> load_new_game_data(DataFiles& data) {
     for (std::size_t k = 0; k < sim::kRaceCount * kRulerNamesPerRace; ++k) {
         out.ruler_names.push_back(record_text(*names, k));
     }
+    return out;
+}
+
+Expected<sim::RaceTexts, std::string> load_race_texts(DataFiles& data, unsigned language) {
+    constexpr std::size_t kGovernmentNames = 37;  // index of the first government name in the pick name list
+    constexpr std::size_t kAndMessage = 24;       // KENTEXT1.LBX: entry 6 * 24 + language
+    sim::RaceTexts out;
+    const auto labels = data.entry("RACESTUF.LBX", 8 + language);
+    const auto names = data.entry("RACESTUF.LBX", language);
+    if (!labels) {
+        return Unexpected{labels.error()};
+    }
+    if (!names) {
+        return Unexpected{names.error()};
+    }
+    out.labels = formats::packed_strings(*labels);
+    const std::vector<std::string> list = formats::packed_strings(*names);
+    if (out.labels.size() < 32 || list.size() < kGovernmentNames + sim::kGovernments) {
+        return Unexpected{"RACESTUF.LBX entries " + std::to_string(language) + " / " + std::to_string(8 + language) +
+                          ": " + std::to_string(list.size()) + " names and " + std::to_string(out.labels.size()) +
+                          " labels, expected at least " + std::to_string(kGovernmentNames + sim::kGovernments) +
+                          " and 32"};
+    }
+    for (std::size_t g = 0; g < sim::kGovernments; ++g) {
+        out.governments[g] = list[kGovernmentNames + g];
+    }
+    const std::size_t entry = 6 * kAndMessage + language;
+    const auto message = data.entry("KENTEXT1.LBX", entry);
+    if (!message) {
+        return Unexpected{message.error()};
+    }
+    auto text = formats::parse_message(*message, "KENTEXT1.LBX:" + std::to_string(entry));
+    if (!text) {
+        return Unexpected{text.error().message};
+    }
+    out.and_text = *text;
     return out;
 }
 

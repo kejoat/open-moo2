@@ -11,8 +11,8 @@
 //   ruler   <capture.png> race=N name=TEXT [cursor=1] [ignore=x,y,w,h]...   (TEXT: '_' stands for a space)
 //   banner  <capture.png> race=N [ignore=x,y,w,h]...
 //
-// The mouse pointer and (race selection) the two description lines are always ignored; every other pixel of the
-// 640x480 screen must be equal.
+// The mouse pointer is ignored through ignore= rectangles in the case file; every other pixel of the 640x480 screen
+// must be equal.
 #include "openmoo2/content/new_game_data.hpp"
 
 #include <algorithm>
@@ -69,6 +69,8 @@ TEST_CASE("new game screens: the layers equal DOSBox captures of the original (n
     std::ifstream cases(content::from_utf8(cases_file));
     REQUIRE(cases);
     content::DataFiles files{content::from_utf8(dir)};
+    const auto game_rules = content::load_game_rules(std::filesystem::path(OPENMOO2_SOURCE_DIR) / "data" / "rules");
+    REQUIRE(game_rules);
     ui::Assets assets(files);
     std::string line;
     int checked = 0;
@@ -131,14 +133,13 @@ TEST_CASE("new game screens: the layers equal DOSBox captures of the original (n
             }
             ui::draw_new_game_options(surface, **art, state);
         } else if (kind == "race") {
-            auto art = ui::load_race_select_art(assets);
+            auto art = ui::load_race_select_art(assets, game_rules->race);
             REQUIRE(art);
             ui::RaceSelectState state;
             if (!value("highlight").empty()) {
                 state.highlight = static_cast<std::size_t>(std::stoi(value("highlight")));
             }
             ui::draw_race_select(surface, **art, state);
-            ignore.push_back({50, 388, 290, 32});  // the description lines are not drawn
         } else if (kind == "ruler") {
             auto art = ui::load_ruler_name_art(assets, static_cast<std::uint8_t>(std::stoi(value("race"))));
             REQUIRE(art);

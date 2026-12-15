@@ -10,4 +10,4 @@ openmoo2_add_module(sim SOURCES src/player_view.cpp src/galaxy_rules.cpp src/gal
     src/new_game.cpp src/planets_list.cpp src/movement_rules.cpp src/movement.cpp src/movement_supply.cpp
     src/movement_trip.cpp src/movement_retreat.cpp src/turn.cpp src/ai_rules.cpp src/ai_buildings.cpp src/ai_data.cpp
     src/ai_needs.cpp src/ai_colonies.cpp src/design_rules.cpp src/ship_design.cpp src/ship_design_ai.cpp
-    src/new_game_rules.cpp src/new_game_start.cpp DEPS openmoo2::core)
+    src/new_game_rules.cpp src/new_game_start.cpp src/race_rules.cpp src/race_description.cpp DEPS openmoo2::core)
