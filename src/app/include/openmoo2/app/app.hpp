@@ -136,6 +136,8 @@ struct Session {
                                                                                 Session& session,
                                                                                 const sim::NewGameSettings& settings,
                                                                                 std::uint8_t race);
+// The planets list of the loaded save for its current player (same inputs as the colonies list); read-only.
+[[nodiscard]] Expected<std::unique_ptr<ui::Screen>, std::string> open_planets_list(Session& session);
 
 // Loader of video clips from the data folder: reads the file `NAME.LBX` (any letter case) whole and opens it as a clip
 // that plays its sound into `sink`. A clip that is not there or not a supported Smacker file is an error naming it.

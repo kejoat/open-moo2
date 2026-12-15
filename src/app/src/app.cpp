@@ -35,6 +35,7 @@
 #include "openmoo2/save/colonies_list.hpp"
 #include "openmoo2/save/colony_state.hpp"
 #include "openmoo2/save/game_state.hpp"
+#include "openmoo2/save/planets_list.hpp"
 #include "openmoo2/save/research_state.hpp"
 #include "openmoo2/save/save.hpp"
 #include "openmoo2/save/save_with_sidecar.hpp"
@@ -43,6 +44,7 @@
 #include "openmoo2/ui/colonies_list_screen.hpp"
 #include "openmoo2/ui/colony_screen.hpp"
 #include "openmoo2/ui/galaxy_map.hpp"
+#include "openmoo2/ui/planets_list_screen.hpp"
 #include "openmoo2/ui/pointer.hpp"
 #include "openmoo2/ui/research_screen.hpp"
 #include "openmoo2/ui/screen_stack.hpp"
@@ -549,7 +551,32 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_galaxy_map(const Options
         }
         return ui::Transition::push(std::move(*box));
     });
+    // The PLANETS button opens the planets list.
+    map->set_planets_handler([&session]() -> ui::Transition {
+        auto list = open_planets_list(session);
+        if (!list) {
+            OPENMOO2_LOG_WARN("app", "{}", list.error());
+            return ui::Transition::stay();
+        }
+        return ui::Transition::push(std::move(*list));
+    });
     return std::unique_ptr<ui::Screen>{std::move(map)};
+}
+
+Expected<std::unique_ptr<ui::Screen>, std::string> open_planets_list(Session& session) {
+    OPENMOO2_LOG_SCOPE("app::open_planets_list", "viewer={}", session.viewer);
+    if (!session.save || !session.assets || !session.rules) {
+        return Unexpected<std::string>{"planets list: no save, data or rule tables are loaded"};
+    }
+    auto view = save::to_planets_list_view(*session.save, session.viewer, session.rules->economy);
+    if (!view) {
+        return Unexpected<std::string>{view.error().message};
+    }
+    auto art = ui::load_planets_list_art(*session.assets, *view);
+    if (!art) {
+        return Unexpected<std::string>{art.error()};
+    }
+    return std::unique_ptr<ui::Screen>{std::make_unique<ui::PlanetsListScreen>(std::move(*view), std::move(*art))};
 }
 
 Expected<std::unique_ptr<ui::Screen>, std::string> open_colonies_list(Session& session) {
@@ -749,6 +776,14 @@ int run(const Options& options) {
                 return 1;
             }
             research = std::move(*research_screen);
+        }
+        if (options.planets) {
+            auto list = open_planets_list(session);
+            if (!list) {
+                report_error(list.error());
+                return 1;
+            }
+            colony = std::move(*list);  // shown instead of the colonies list when both are given
         }
     }
 

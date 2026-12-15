@@ -1,0 +1,260 @@
+#include "openmoo2/save/planets_list.hpp"
+
+#include <algorithm>
+#include <format>
+
+#include "openmoo2/save/colonies_list.hpp"
+#include "openmoo2/save/economy_state.hpp"
+#include "openmoo2/save/game_state.hpp"
+
+namespace openmoo2::save {
+namespace {
+
+constexpr std::size_t kStarMarkOffset = 0x14;       // owner mark of a home star, 0xFF none
+constexpr std::size_t kStarSpecialOffset = 0x28;    // star special code
+constexpr std::size_t kStarWormholeOffset = 0x29;   // partner star, 0xFF none
+constexpr std::size_t kStarVisitedOffset = 0x33;    // bit n = empire n explored the star
+constexpr std::size_t kStarColonizedOffset = 0x38;  // bit n = empire n has a colony or outpost there
+constexpr std::size_t kStarLaneBitsOffset = 0x1F;   // 9 bytes: bit s = the lane to star s passes near a black hole
+constexpr std::size_t kColonyOutpostByte = 6;
+constexpr std::size_t kShipKindOffset = 0x11;
+constexpr std::size_t kShipOrderWordOffset = 0x1C;
+constexpr std::size_t kShipOrderFlagOffset = 0x24;
+constexpr std::uint8_t kBlackHole = 6;
+constexpr std::uint8_t kBrownStar = 5;
+constexpr std::uint8_t kMonsterOwner = 8;  // ship owners from 8 are monsters
+constexpr std::uint16_t kOrbitLimit = 500;
+constexpr std::uint16_t kOrderedBase = 1000;
+constexpr std::uint16_t kOrderedEnd = 1500;
+constexpr std::uint8_t kColonyShipKind = 1;
+constexpr std::uint8_t kOutpostShipKind = 4;
+
+std::int16_t s16_at(const std::array<std::uint8_t, kPlayerSize>& raw, std::size_t at) {
+    return static_cast<std::int16_t>(raw[at] | (raw[at + 1] << 8));
+}
+
+struct Context {
+    const SaveFile& save;
+    sim::PlayerId viewer;
+    const Player& me;
+    bool omniscient;
+    int range;  // the extended range in parsecs
+    std::int64_t range_sq;
+};
+
+bool bit(std::uint8_t byte, std::size_t n) {
+    return ((byte >> n) & 1U) != 0;
+}
+
+bool visited_by(const Star& star, std::size_t empire) {
+    return bit(star.raw[kStarVisitedOffset], empire);
+}
+
+// Some star T where `empire` has a colony within the range and whose lane to `s` is not blocked (the lane test is the
+// original's: bit s of T's lane bits).
+bool near_colony_of(const Context& c, std::size_t s, std::size_t empire) {
+    const Star& from = c.save.stars[s];
+    for (std::size_t t = 0; t < c.save.star_count && t < c.save.stars.size(); ++t) {
+        const Star& other = c.save.stars[t];
+        if (!bit(other.raw[kStarColonizedOffset], empire)) {
+            continue;
+        }
+        if (bit(other.raw[kStarLaneBitsOffset + (s >> 3)], s & 7U)) {
+            continue;
+        }
+        const std::int64_t dx = static_cast<std::int64_t>(from.x) - other.x;
+        const std::int64_t dy = static_cast<std::int64_t>(from.y) - other.y;
+        if (dx * dx + dy * dy <= c.range_sq) {
+            return true;
+        }
+    }
+    return false;
+}
+
+// The star is the empire's own, in range of its colonies, or the other end of a wormhole it has explored is.
+bool star_in_range_of(const Context& c, std::size_t s, std::size_t empire) {
+    const Star& star = c.save.stars[s];
+    if (bit(star.raw[kStarColonizedOffset], empire) || near_colony_of(c, s, empire)) {
+        return true;
+    }
+    const std::uint8_t partner = star.raw[kStarWormholeOffset];
+    return partner != 0xFF && partner < c.save.stars.size() && visited_by(c.save.stars[partner], empire) &&
+           near_colony_of(c, partner, empire);
+}
+
+// The viewer's range, or that of an ally (treaty state 2 in the viewer's record).
+bool star_in_range(const Context& c, std::size_t s) {
+    if (star_in_range_of(c, s, c.viewer)) {
+        return true;
+    }
+    for (std::size_t other = c.save.player_count; other-- > 0;) {
+        if (other == c.viewer) {
+            continue;
+        }
+        if (c.me.raw[kPlayerTreatyOffset + other] == 2 && star_in_range_of(c, s, other)) {
+            return true;
+        }
+    }
+    return false;
+}
+
+bool enemy_at(const Context& c, std::size_t s) {
+    const Star& star = c.save.stars[s];
+    for (const std::uint16_t number : star.orbit) {
+        if (number == 0xFFFFU || number >= c.save.planets.size()) {
+            continue;
+        }
+        const std::uint16_t colony = c.save.planets[number].colony;
+        if (colony != 0xFFFFU && colony < c.save.colonies.size() && c.save.colonies[colony].owner != c.viewer) {
+            return true;
+        }
+    }
+    return std::any_of(c.save.ships.begin(), c.save.ships.end(), [&](const Ship& ship) {
+        return ship.used() && ship.mode != 6 && ship.star_or_trip == s && ship.owner != c.viewer;
+    });
+}
+
+// The name of a monster in orbit at the star, if one is there.
+const Ship* monster_at(const Context& c, std::size_t s) {
+    for (const Ship& ship : c.save.ships) {
+        if (ship.used() && ship.mode == 0 && ship.owner >= kMonsterOwner && ship.star_or_trip == s) {
+            return &ship;
+        }
+    }
+    return nullptr;
+}
+
+bool not_colonizing(const Ship& ship) {
+    const bool in_orbit = ship.star_or_trip < kOrbitLimit;
+    const bool ordered = ship.star_or_trip >= kOrderedBase && ship.star_or_trip < kOrderedEnd;
+    const std::uint16_t flag =
+        static_cast<std::uint16_t>(ship.raw[kShipOrderFlagOffset] | (ship.raw[kShipOrderFlagOffset + 1] << 8));
+    const std::uint16_t word =
+        static_cast<std::uint16_t>(ship.raw[kShipOrderWordOffset] | (ship.raw[kShipOrderWordOffset + 1] << 8));
+    return in_orbit || (ordered && !(flag == 1 && word != 0xFFFFU));
+}
+
+}  // namespace
+
+int gravity_penalty(bool low_gravity_race, bool high_gravity_race, int gravity) noexcept {
+    const bool normal_race = !low_gravity_race && !high_gravity_race;
+    if ((low_gravity_race && gravity == 2) || (normal_race && gravity == 2) || (high_gravity_race && gravity == 0)) {
+        return 50;
+    }
+    if ((low_gravity_race && gravity == 1) || (normal_race && gravity == 0)) {
+        return 25;
+    }
+    return 0;
+}
+
+Expected<sim::PlanetsListView, SaveError> to_planets_list_view(const SaveFile& save, sim::PlayerId viewer,
+                                                               const sim::EconomyRules& rules, std::string_view name) {
+    auto state = to_economy_state(save, name);
+    if (!state) {
+        return Unexpected{state.error()};
+    }
+    auto galaxy = read_galaxy_block(save, name);
+    if (!galaxy) {
+        return Unexpected{galaxy.error()};
+    }
+    if (viewer >= save.player_count || viewer >= save.players.size()) {
+        return Unexpected{
+            SaveError{.code = SaveErrorCode::count_out_of_range,
+                      .file = std::string{name},
+                      .offset = kPlayerCountOffset,
+                      .message = std::format("{}: viewer {} outside the {} players", name, viewer, save.player_count)}};
+    }
+    const sim::Economy economy(*state, rules);
+    const Player& me = save.players[viewer];
+    const bool omniscient = me.raw[kPlayerGalacticLoreOffset] != 0 || me.raw[kPlayerOmniscientOffset] != 0;
+    const int range = (3 * s16_at(me.raw, kPlayerShipRangeOffset)) / 2;
+    const Context ctx{save, viewer, me, omniscient, range, static_cast<std::int64_t>(range) * range * 900};
+    const bool low_gravity = me.raw[kPlayerLowGravityOffset] != 0;
+    const bool high_gravity = me.raw[kPlayerHighGravityOffset] != 0;
+
+    sim::PlanetsListView out;
+    out.viewer = viewer;
+    out.map_scale = galaxy->whole_galaxy_scale;
+
+    const std::size_t star_count = std::min<std::size_t>(save.star_count, save.stars.size());
+    for (std::size_t s = 0; s < star_count; ++s) {
+        const Star& star = save.stars[s];
+        sim::PlanetsMapStar mark{.x = star.x, .y = star.y};
+        const std::uint8_t owner = star.raw[kStarMarkOffset];
+        if (star.color == kBlackHole) {
+            mark.marker = 10;
+        } else if (star.color == kBrownStar) {
+            mark.marker = 8;
+        } else if (owner < kPlayerSlots && owner < save.players.size()) {
+            mark.marker = save.players[owner].raw[kPlayerColourOffset];
+        }
+        out.stars.push_back(mark);
+    }
+
+    const std::size_t planet_count = std::min<std::size_t>(save.planet_count, save.planets.size());
+    for (std::size_t p = 0; p < planet_count; ++p) {
+        const Planet& planet = save.planets[p];
+        if (planet.kind != 3 || planet.star >= star_count) {
+            continue;
+        }
+        const Star& star = save.stars[planet.star];
+        const bool has_colony = planet.colony != 0xFFFFU && planet.colony < save.colonies.size();
+        const Colony* colony = has_colony ? &save.colonies[planet.colony] : nullptr;
+        if (colony != nullptr && (colony->owner == viewer || colony->raw[kColonyOutpostByte] != 0)) {
+            continue;  // the viewer's own colony, or any outpost
+        }
+        if (star.color == kBlackHole || !(visited_by(star, viewer) || omniscient)) {
+            continue;
+        }
+        sim::PlanetsListPlanet row;
+        row.planet = static_cast<std::uint16_t>(p);
+        row.star = planet.star;
+        std::size_t place = 0;
+        for (const std::uint16_t number : star.orbit) {
+            if (number != 0xFFFFU) {
+                ++place;
+            }
+            if (number == p) {
+                break;
+            }
+        }
+        row.name = std::format("{} {}", star.name, roman_planet_number(place));
+        row.climate = planet.type;
+        row.size = planet.size;
+        row.gravity = planet.gravity;
+        row.richness = planet.richness;
+        row.food = planet.base_food;
+        row.max_population = static_cast<std::int16_t>(economy.max_population(static_cast<int>(p), viewer));
+        row.minerals = static_cast<std::int16_t>(rules.mineral_industry[std::min<std::size_t>(planet.richness, 4)]);
+        row.gravity_penalty = static_cast<std::int16_t>(gravity_penalty(low_gravity, high_gravity, planet.gravity));
+        const std::uint8_t special = star.raw[kStarSpecialOffset];
+        const bool planet_special = special == 4 || special == 5 || special == 6 || special == 7 || special == 10;
+        if (planet_special && planet.special == special) {
+            row.special = special;
+        }
+        if (colony != nullptr) {
+            row.colony_owner = static_cast<std::int8_t>(colony->owner);
+            if (colony->owner < save.players.size()) {
+                row.colony_colour = save.players[colony->owner].raw[kPlayerColourOffset];
+                row.colony_label = save.players[colony->owner].race;
+            }
+        } else if (const Ship* monster = monster_at(ctx, planet.star)) {
+            row.guarded = true;
+            row.colony_label = monster->name;
+        }
+        row.enemy_present = enemy_at(ctx, planet.star);
+        row.in_range = star_in_range(ctx, planet.star);
+        out.planets.push_back(std::move(row));
+    }
+
+    for (const Ship& ship : save.ships) {
+        if (!ship.used() || ship.owner != viewer || ship.mode == 1 || ship.mode == 6 || !not_colonizing(ship)) {
+            continue;
+        }
+        out.colony_ship = out.colony_ship || ship.raw[kShipKindOffset] == kColonyShipKind;
+        out.outpost_ship = out.outpost_ship || ship.raw[kShipKindOffset] == kOutpostShipKind;
+    }
+    return out;
+}
+
+}  // namespace openmoo2::save

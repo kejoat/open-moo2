@@ -34,6 +34,7 @@ struct Options {
     std::int64_t colony = -1;    // >= 0: open the colony screen of this colony slot over the map (needs --load)
     bool colonies = false;       // open the colonies list over the map (needs --load)
     bool research = false;       // open the research box over the map (needs --load)
+    bool planets = false;        // open the planets list over the map (needs --load)
     std::string snap{};          // write the 640x480 screen as PNG here when the program ends; empty = no
     std::string input_script{};  // test runs: file with scripted key/mouse events at ticks (needs --headless)
     std::vector<std::pair<std::int64_t, std::string>> snap_at{};  // test runs: PNG of the screen after tick N
