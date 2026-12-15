@@ -182,3 +182,29 @@ model takes them as `AiTables`.
   of chance 0 and 100 and all state changes were verified in real runs (turn harness, 5 empires, one turn and a second turn for the
   AI choice).
 - Chains through field 0x4A or field 0 would loop forever in the original (the model raises an error instead); no real chain does.
+
+## 8. C++ port (issue #121)
+
+The model is implemented in `src/sim` (pure integer, no I/O) on the player record as bytes (`sim/record_table.hpp`), so
+every byte can be compared with the model:
+
+| File | Content |
+|---|---|
+| `sim/research_rules.hpp`, `src/research_rules.cpp` | `ResearchRules`: the numeric tables read from `data/rules/classic-1.31/research.rules` (fields, apps, kinds, tier weights, dialog columns, repeatable step) and validated; the app lists of the fields are derived like the original's start-up code |
+| `sim/research.hpp`, `src/research.cpp` | `Research`: cost, chance, turns estimate, known cost, availability (3.1, 5, 6), `advance_chain`, `reveal_app`, `gain_app`, `complete_field`, `check_breakthrough` (3.2, 3.3), `selectable_apps`, `rival_tiers`, `tech_value`, `ai_choose_target_app`, `ai_select_target`, `hyper_app`, `human_choices` (4) |
+| `save/research_state.hpp` | `to_research_state(SaveFile)`: player records with the load fix-ups, player count, options of the header (tactical combat, race 13 option, civilization level, difficulty, stardate) and generator state |
+
+Situations where the original would not terminate (a chain that never ends, an AI choice without any finishable tech) are
+returned as `false` / `std::nullopt`, never as a hang. The rule file is written by `original/tools/research_rules.py write`
+from the 1.31 build (numbers only: no texts; the tech tree is data) and read by the model too (`research_rules.load`), so
+model and port run on the same numbers. Structure that stays in the code: the six special fields, the app ids with a
+government or colony effect, the kind lists of the AI bonus rules, the quirks of section 4.2.
+
+**Tests.** `tests/sim/research_test.cpp` replays generated cases (`research_cases.inc`, written by
+`original/tools/research_unit_cases.py` from the model: 80 random worlds with invented records and about 2900 operations,
+covering every function above, with the result, generator state, changed record bytes and effects) and has a negative
+control (a changed rule value makes the cases fail). Data-gated (`tests/sim/research_save_parity_test.cpp`):
+`original/tools/research_save_cases.py --save-dir DIR --out FILE` writes, for every 1.31 save, the model's result of one
+research turn (all empires, last to first), of the AI target choice of every AI empire and of the human choice list;
+`OPENMOO2_RESEARCH_CASES=FILE MOO2_SAVE_DIR=DIR` runs the C++ port on the same saves. Result 2026-12-15: 338 distinct local
+saves, 0 differences; a perturbed case file fails.
