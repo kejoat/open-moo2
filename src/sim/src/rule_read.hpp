@@ -58,7 +58,7 @@ Expected<bool, std::string> row(const RuleFile& f, std::string_view name, std::a
 }
 
 inline Expected<bool, std::string> scalar(const RuleFile& f, std::string_view name, std::int32_t& out, std::int32_t lo,
-                                   std::int32_t hi) {
+                                          std::int32_t hi) {
     return read_table(f, name, 1, 1, lo, hi, [&out](std::uint32_t, std::uint32_t, std::int32_t v) { out = v; });
 }
 
