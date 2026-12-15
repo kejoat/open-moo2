@@ -1,7 +1,8 @@
 # 0006: Own published rule tables, community changes as named options
 
 - Date: 2026-12-13
-- Status: accepted (owner, 2026-12-13) for the rule source and Classic/Modern; presets beyond "all fixes" still open
+- Status: accepted (owner, 2026-12-13); amended 2026-12-15 (two modes, Classic bug-fix menu, presets, 1.40b23
+  changes)
 - Research: [`../design/remake-planning.md`](../design/remake-planning.md) section 4.4; amends ADR
   [0001](0001-reference-edition-and-import-sources.md)
 
@@ -29,14 +30,25 @@ executable at import would make the game depend on which installer the player us
   published this way; texts, graphics, sounds, music and code still come from the player's own data files (ADR 0001).
   [`rule-tables.md`](../re/rule-tables.md) documents where each value comes from and how the versions differ (only
   1.1 -> 1.30 changed tables).
-- **Classic mode is the original's latest official version (1.31) only** (owner, 2026-12-13), never fan-patch
-  behaviour: no fixes, tweaks or mods. The **Remake (Modern) mode** may offer changes derived from the fan patches,
-  **each one optional and off by default** unless the owner decides otherwise per change.
-- **Options (Modern only):** `fix.<area>.<name>` (bug fixes) and `opt.<area>.<name>` (design changes), all off by
-  default; presets such as "all fixes". Chosen per new game, stored in the save sidecar (ADR 0007), shown as
-  "modified rules"; in multiplayer the host's options apply.
+- **Two modes only** (owner, 2026-12-15; replaces the 2026-12-13 wording "Classic: no fixes" and the idea of a third
+  "Classic + fixes" version, #165):
+  - **Classic mode** is the original's latest official version (1.31): its rules, values and behaviour, bugs
+    included, never fan-patch tweaks or game changes. It has a **bug-fix menu**: each fix of an unintended bug can be
+    switched on or off, with three presets **"None"** (exactly the original 1.31, also every bug), **"All"** (every
+    Classic fix) and **"Recommended"** (only the fixes that do not change the gameplay). **"Recommended" is the
+    default** of a new Classic game. Classic offers fixes only, never rule changes or enhancements.
+  - **Remake (Modern) mode**, the default mode, offers the Classic fixes plus enhancements and rule changes. Its
+    defaults are the owner's decisions per option; its "Recommended" preset is that set of owner defaults.
+- **Options:** `fix.<area>.<name>` (bug fixes; available in both modes) and `opt.<area>.<name>` (rule changes and
+  enhancements; Remake only). Each fix carries a "recommended" flag (no gameplay change). Options are chosen only
+  before a game starts (2026-12-15, open-decisions A5), stored in the save sidecar (ADR 0007), shown as "modified
+  rules"; in multiplayer the host's options apply.
 - An option is implemented only after the Classic behaviour it changes is verified, so "off" is exact.
-- **Vanilla guarantee test:** Classic mode, and Modern with all options off, give the vanilla rule-set hash.
+- **Vanilla guarantee test:** Classic with "None", and Remake with all options off, give the vanilla rule-set hash;
+  parity tests against the original always run with "None".
+- **1.40b23 changes** (owner, 2026-12-15, open-decisions 0.1): items 4-8 and 10 become fixes in Classic and Remake,
+  items 1-2 optional Remake options, items 3 and 9 Remake options. The 1.50/1.51 line is not a source for now; its
+  changes stay documented in [`../re/community-patches.md`](../re/community-patches.md) for later picks.
 
 ## Reasons
 
@@ -44,7 +56,8 @@ executable at import would make the game depend on which installer the player us
   installers; (C) would lock out many players.
 - Numeric rule values are facts; publishing them in our own format, with our own names and documented derivation, is
   common practice for remakes (for example OpenXcom's rulesets). This is not legal advice.
-- Per-change switches let players combine fixes as they like and keep 1.31 the untouched default.
+- Per-change switches let players combine fixes as they like; "None" keeps the untouched 1.31 game one click away,
+  while new Classic players get the bug fixes that do not change how the game plays.
 
 ## Consequences
 
@@ -56,4 +69,5 @@ executable at import would make the game depend on which installer the player us
 
 ## Open questions for the owner
 
-1. Presets beyond "all fixes" (for example a 1.40-like bundle) wanted for 1.0?
+1. Which of the Classic fixes count as "Recommended" (no gameplay change): proposal per fix in
+   [`../design/open-decisions.md`](../design/open-decisions.md) 0.1, for the owner's review.

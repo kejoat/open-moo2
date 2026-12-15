@@ -1,7 +1,8 @@
 # Open decisions: rule options, mods, scope and release (issue #12)
 
-Status: **proposal of 2026-12-13, answered by the owner on 2026-12-15** (section 0). Points marked "open" in section 0
-are still the owner's to decide; everything else there is decided. This document collects what is still open in ADRs
+Status: **proposal of 2026-12-13, answered by the owner on 2026-12-15** (section 0, two rounds). Points marked
+"open" in section 0 are still the owner's to decide; everything else there is decided. Where section 0 differs from
+the proposal in sections 1-6, section 0 wins. This document collects what is still open in ADRs
 [0006](../decisions/0006-rule-set-and-options.md) (option presets), [0009](../decisions/0009-mods-and-scripting.md)
 (mods and Lua), [0013](../decisions/0013-scope-and-phases.md) (scope and release) and the questions left in the
 other ADRs. Network play (#23) and the project website (#64) have their own decision documents (`network-play.md`
@@ -12,10 +13,22 @@ recommended" works for any point. Section 1 lists them all on one page.
 
 ## 0. The owner's answers (2026-12-15)
 
+**Design decision (owner, 2026-12-15, second round): two modes only.**
+
+- **Classic mode** = 1.31 exactly like the original, plus a **bug-fix menu**: every fix of an unintended bug can be
+  switched on or off; three presets set them all at once: **"None"** (the pure original, bugs included), **"All"**
+  (every Classic fix) and **"Recommended"** (the fixes that do not change the gameplay). New Classic games start with
+  "Recommended". Classic never gets rule changes or enhancements.
+- **Remake mode** (the default mode) = the Classic fixes plus many enhancements and rule changes; which ones are on
+  by default is the owner's decision per option, and its "Recommended" preset is that set of owner defaults.
+- This replaces the idea of a third version "Classic + fixes" (#165 is now the Classic bug-fix menu) and the
+  proposals A1 (a new Modern game starts with all options off) and C2 (only fixes and two rule changes in 1.0).
+  ADR 0006 is amended accordingly.
+
 | Id | Answer | State | Issue |
 |---|---|---|---|
-| A1 | as recommended (a) | decided | #156 |
-| A2 | tends to b; wants the list of what 1.40 changes first (0.1 below) | **open: owner review** | #156 |
+| A1 | as recommended (a); **superseded** by the two-mode decision above (Remake defaults = the owner's defaults) | decided | #156 |
+| A2 | decided per change of the 1.40b23 list (0.1): items 4-8 and 10 fixes in Classic and Remake, 1-2 optional Remake options, 3 and 9 Remake options; no "1.40 rules" preset needed | decided | #156 |
 | A3 | as recommended (a) | decided | #15 |
 | A4 | as recommended (a) | decided | #156 |
 | A5 | **rules are chosen only before the game starts; no changes in a running game** (option a) | decided | #156 |
@@ -25,40 +38,44 @@ recommended" works for any point. Section 1 lists them all on one page.
 | B2 | b (0.3 explains "Lua AI") | decided | #159 |
 | B3 | b; plus **server-side checks** of rule-relevant actions in network play | decided | #159, #23 |
 | B4 | a (0.4 on best practices) | decided | #159 |
-| B5 | explanation asked (0.5) | **open** | - |
+| B5 | follows C4: no 1.50 compatibility or converter for now; the plan in 0.5 stays documented for later | decided (by C4) | - |
 | B6 | as recommended | decided | #160 |
 | C1 | explanation asked (0.6) | **open** | - |
-| C2 | b, plus what the owner adds during 1.0; the two 1.40 rules first for review (0.2) | **open: owner review** | #156 |
+| C2 | b, plus what the owner adds during 1.0; the two 1.40 rule changes (0.2) become Classic and Remake fixes (0.1 items 7, 8) | decided | #156 |
 | C3 | as recommended | decided | #161 |
-| C4 | asked how 1.40 and 1.50 differ (0.7) | **open** | - |
+| C4 | **the 1.50/1.51 line is ignored for now**; its changes stay documented (0.7, `community-patches.md`) for later picks; loading its saves stays in #157 | decided | #157 |
 | C5 | as recommended | decided | - |
 | C6 | as recommended (0.8 explains it) | decided | #162 |
 | C7 | as recommended; **the owner triggers the release** | decided | #162 |
 | C8 | b; previews triggered by the owner | decided | - |
-| C9 | **reopened: licence model** (0.9) | **open** | #168 |
+| C9 | **AGPL-3.0 + commercial dual licensing stays**; rework the CLA so contributors give the owner the rights, and protect the copyright notices against PRs (0.9) | decided; CLA text to do | #168 |
 | D1 | deferred; widescreen may need some UI adaptions anyway (0.10) | deferred | #164 |
-| D2 | **no shared code with a4**: the projects stay separate | decided | - |
+| D2 | the projects stay separate: **no dependency** on a4 (no shared library, submodule or package); copying a4 code is fine (it is the owner's) | decided | - |
 | D3 | **larger galaxies and more players as Modern options already in 1.0** | decided | #163 |
 | D4 | as recommended (a) | decided | - |
-| - | **Classic = the original, bugs included**; fixes of them are remake options; idea of a third version "Classic + fixes" | decided / idea | #166, #165 |
+| - | **Classic with "None" = the original, bugs included**; unintended bugs get fixes in the Classic bug-fix menu and in Remake | decided | #166, #165 |
 | - | Credit the community project and its site as the source of its documentation | decided | - |
 
 ### 0.1 For A2: what 1.40b23 (the build of the GOG and Steam versions) changes against 1.31
 
-Always on in 1.40b23 (no switch):
+Always on in 1.40b23 (no switch). The owner's decision per item (2026-12-15) follows each item in brackets; "fix" means
+a `fix.*` option in Classic's bug-fix menu and in Remake, "Remake" a Remake-only option. For the fixes, whether they
+count as **"Recommended"** (no gameplay change) is our **proposal for the owner's review**: 4, 5, 6 and 10 yes
+(unintended, no effect on a game played without the bug or exploit); 7 and 8 no, only in "All" (they change the turn
+results or the galaxy of every game).
 
-1. Cloaked, stealthy or phased ships stay hidden on the galaxy map (verified).
-2. A cloaking technology wears off for every player, not only for player 0 (static).
-3. With ship initiative on, a ship-destroying special weapon destroys instead of only holding (static).
-4. Claiming a system's special no longer wipes the specials of its planets (verified).
-5. A colony or outpost ship used for a landing cannot be used again (two sites, verified).
-6. Cancelling a bought repeating build item no longer turns money into production (static).
-7. End-of-turn order: the player economy step runs before the colony step (verified; rule change, see 0.2).
+1. Cloaked, stealthy or phased ships stay hidden on the galaxy map (verified). [optional in Remake]
+2. A cloaking technology wears off for every player, not only for player 0 (static). [optional in Remake]
+3. With ship initiative on, a ship-destroying special weapon destroys instead of only holding (static). [Remake]
+4. Claiming a system's special no longer wipes the specials of its planets (verified). [fix]
+5. A colony or outpost ship used for a landing cannot be used again (two sites, verified). [fix]
+6. Cancelling a bought repeating build item no longer turns money into production (static). [fix]
+7. End-of-turn order: the player economy step runs before the colony step (verified; rule change, see 0.2). [fix]
 8. Home system planet minimum: at least 2 planets guaranteed instead of 1.31's 3 attempts (verified; rule change,
-   see 0.2).
-9. New start options: the "Post-Warp" tech age and the "Cluster" galaxy size (active only when chosen).
+   see 0.2). [fix]
+9. New start options: the "Post-Warp" tech age and the "Cluster" galaxy size (active only when chosen). [Remake]
 10. Interface and stability: crash guards (fleet screen, 14 redraw bounds checks), no false VESA message, the custom
-    race picture after ESC, no "last race" button in multiplayer, the modem info button disabled.
+    race picture after ESC, no "last race" button in multiplayer, the modem info button disabled. [fix]
 
 Optional in 1.40b23 (start switches, all off by default): no wormholes / black holes / nebulae / Orion / splinter
 worlds; stronger neighbour planets of each home; race points 10-14; home planets 2-5; droids; no housing (+150 %
@@ -112,6 +129,10 @@ decisions of 2026-12-13 and 2026-12-15 (D3 moves larger galaxies into 1.0; netwo
 
 ### 0.7 For C4: 1.40 and 1.50, and their own design decisions
 
+Owner's answer (2026-12-15): the 1.50/1.51 line is ignored for now; this section and
+[`../re/community-patches.md`](../re/community-patches.md) keep its changes documented in case the remake takes some
+of them over later.
+
 1.40 (2005-2006, one author, build b23 in the digital versions) is a small fixer: about ten bug and exploit fixes,
 two rule changes (0.2), new start options and map switches. 1.50/1.51 (2016-2026, a team) goes much further: it
 contains the 1.40 fixes and 100+ more, and adds its own design decisions: a configuration system with several hundred
@@ -150,7 +171,25 @@ rights, and keep the client public so others can use and compile it, at least wh
   player's own game data is never part of the project, so the licence covers only our code and docs.
 
 Recommendation: if the main goal is "a company can license it from me", the current AGPL + CLA already does that;
-switch to a non-commercial licence only if third parties' commercial use must be ruled out. Answer needed in #168.
+switch to a non-commercial licence only if third parties' commercial use must be ruled out.
+
+**Owner's answer (2026-12-15):** keep AGPL + commercial dual licensing. The CLA must make contributors give the owner
+the rights, and PRs must not be able to remove parts of the project's copyright. Notes for the rework (#168, not legal
+advice; an Austrian lawyer should check the final text):
+
+- In Austria (and Germany) the copyright itself cannot be transferred by contract, only exclusive or non-exclusive
+  rights of use (in Austria: Werknutzungsrecht / Werknutzungsbewilligung). A worldwide text therefore assigns the
+  copyright where the law allows and grants an **exclusive, perpetual, worldwide, irrevocable, transferable and
+  sublicensable licence** where it does not, plus a waiver of moral-rights claims as far as the law allows.
+- Standard templates exist: the **Project Harmony** agreements (individual and entity versions, with an assignment
+  variant and an "any licence" outbound option that allows commercial licences) and the FSFE **Fiduciary Licence
+  Agreement** (built for EU copyright law, but meant for free-software-only outbound licensing, so less fitting).
+  Proposal: the Harmony individual assignment variant with "any licence" outbound, adapted to this project.
+- Today's CLA ("you keep the copyright, you grant a licence") already allows dual licensing; the new one makes the
+  owner's position stronger (exclusive rights, enforcement in the owner's name).
+- Against PRs that remove copyright: `CODEOWNERS` for `LICENSE`, `COMMERCIAL.md`, `CONTRIBUTING.md`, notices and the
+  headers; branch protection requiring the owner's review; a CI check that the licence files and the SPDX/copyright
+  headers stay unchanged; a CLA check (signature recorded per contributor) before merge.
 
 ### 0.10 For D1: what the in-game sequences are made of
 
