@@ -94,6 +94,15 @@ pixel: a zoomed-in view shows "ak" of a name whose star is left of the window).
   the star sprite's width (33, 29, 25, 23, 21, 17 by size + step, as for centring) - star size (0..2). In the **whole
   galaxy view** (scale = whole-galaxy scale) a name with left < 22 is moved to left = 22 and one reaching past
   x 527 to left = 528 - w; zoomed in there is no such moving.
+- **Zero-width glyphs** (verified 2026-12-15, issue #92): codes the font has no picture for (width 0, for example codes
+  of 0x80 and above, such as the umlaut codes a player can type into a name) add `0 + spacing` to the width w as for
+  every code, and inside the map they also advance the pen by the spacing (checked with names with leading and middle
+  high codes). A name that is **moved to the border** (left = 22 or 528 - w) is drawn **without** that advance: the
+  glyphs after a zero-width code sit one pixel (the spacing) further left per such code, the position `left` itself is
+  computed from the full w. Trailing codes change nothing visible. Eight captures (one or three codes, leading, middle,
+  trailing, both borders) and the six of the tester equal after the change. Unexplained why the original differs
+  (the routines read in the disassembly use the same width tables); not checked: a zoomed-in name cut by the window
+  edge (no moving there).
 - **Not explained:** 25 pixels in one capture (scale 10 save, a name at the right border over a star) show a pattern
   of the original where the remake draws the name outline; the case ignores that rectangle.
 

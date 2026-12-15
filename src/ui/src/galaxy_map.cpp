@@ -84,10 +84,14 @@ void draw_star_names(Surface& surface, const GalaxyMapArt& art, const sim::Galax
         const render::Point c = viewport.to_screen(s.x, s.y);
         const std::int32_t width = render::text_width(*art.fonts, style, s.name);
         std::int32_t left = c.x + 1 - width / 2;
+        // At the border the original skips the spacing of zero-width glyphs (issue #92; inside it does not).
+        style.zero_width_no_advance = false;
         if (whole && left < kMapArea.x1) {
             left = kMapArea.x1;
+            style.zero_width_no_advance = true;
         } else if (whole && left + width > kMapArea.x2) {
             left = kMapArea.x2 + 1 - width;
+            style.zero_width_no_advance = true;
         }
         const std::int32_t top = c.y + kStarSpriteWidths[std::min<std::size_t>(step + s.size, 5)] / 2 - s.size;
         render::draw_text(surface.pixels(), *art.fonts, style, {left, top}, s.name, &*surface.clip());
