@@ -196,7 +196,7 @@ production queue takes a free slot at once, and a colony ship that founded a col
 | +0x64 | u8 | `mode`: 0 in orbit at a star, 1 in transit, 2 move ordered (before the turn), 5 free slot, 6 queued / under construction | verified (G: 0 -> 2 -> 1; 5 on every unused slot; 6 for a queued hull class 0) |
 | +0x65 | u16 | `star_or_trip`: star number while in orbit (7 = home star); 1000 + destination star when a move is ordered, 500 + destination star in transit (0x3F0 = 1008 ordered, 0x1FC = 508 after one turn; the galaxy map and the grouping into fleets read it, docs/re/galaxy-map.md "Fleets") | verified (#108, 2026-12-15) |
 | +0x67 / +0x69 | u16 | `x`, `y` in the star table's coordinate units (334, 124 = the home star; after one turn of a 78-unit trip 326, 184) | verified |
-| +0x6C / +0x6D | u8 | `trip_turns`, `trip_turns_left` (2 / 2 when ordered, 2 / 1 after one turn) | verified pattern |
+| +0x6C / +0x6D | u8 | `trip_speed` (parsecs per turn of the trip, 0xFF = at once; the earlier name `trip_turns` was wrong) and `trip_left` (turns left; 2 / 2 when ordered, 2 / 1 after one turn), docs/re/fleet-movement.md | verified (routine oracle, #132) |
 | +0x61 | u16 | 35000 on all starting ships: probably the build date (stardate x 10) | hypothesis |
 | +0x1C | u16 | colony ship only: 0 -> 0xFFFF when it was sent (target planet, none) | hypothesis |
 
@@ -729,7 +729,7 @@ creation routine writes them, so the layout is certain.
 | +0x5E | u16 | `cost` | cost of the ship (0x64 = 100 for the start ships) |
 | +0x60 | u8 | `combat_speed` | 10 at the start |
 | +0x61 | u16 | `built_x10` | stardate x 10 of the build (35000 at the start) |
-| +0x6B | u8 | `trip_flag` | 1 on 20 records, always with `trip_turns` = 3; role unknown |
+| +0x6B | u8 | `trip_flag` = ignores nebulae (set by the move order when the fleet has an officer with a navigation bonus) | verified (routine oracle, #132) |
 | +0x6E / +0x6F / +0x70 | u8 | `damage_shield_pct`, `damage_drive_pct`, `damage_computer` | damage to the systems: the combat record's shield points = max x (100 - damage) / 100, drive points likewise, computer points = max - damage (static, read by the battle loader; 0 in the corpus) |
 | +0x71 | u8 | `crew_level` | the combat record's crew level; +1 when a ship is completed at a colony with building id 38, and `crew_experience` then takes the table value of the new level (static) |
 | +0x72 | u16 | `crew_experience` | 0..120 at creation (random), at least 20 with the +0x8BD race pick; replaced by a table value when the level rises (verified: 41 different values in the corpus) |
@@ -746,8 +746,7 @@ Added: `freighter_capacity` +0x36, `freighter_spare` +0x38, `command_points` +0x
 of capacity, byte 1 = planet, the high nibble of byte 2 a countdown; hypothesis: pop transports in flight), the upkeep parts
 `upkeep_*` +0xB8..+0xC2 (#68), the u32 `bc_upkeep` (+0xB4, was u16), `repeat_count[0..7]` +0x21C (research.md: completions of the
 eight repeatable fields), `known_tech_cost` s32 +0x224 (the old note "330 in all empires" was its low byte), the research selectors
-+0x205 / +0x206 (formerly "design theme bytes", research.md names them), `tech_gained_flag` +0x323, `ai_strength` s16 +0x324 (set at start
-from a five-row table; AI fleet planning uses its square x 900), `stamp_x10[k]` u32 at +0x229 + 4k (set to the stardate x 10 for every
++0x205 / +0x206 (formerly "design theme bytes", research.md names them), `tech_gained_flag` +0x323, `supply_range` s16 +0x324 (formerly `ai_strength`; parsecs of supply range = the best known fuel cell, 4 / 6 / 9 / 12 / 255 or 0, recomputed when a technology is gained; the trip planner and the AI planning use its square x 900; #132), `ship_speed` +0x5A0 and `best_drive` +0x59F (#132), `stamp_x10[k]` u32 at +0x229 + 4k (set to the stardate x 10 for every
 empire at the start; role unknown), `relation_tally[k]` u32 at +0x5EC + 4k (per other empire; the AI tests a 66 % ratio of two such
 tallies), `ai_target_star` +0x59E, `research_fallback_flag` +0x59D (research.md), `fields_researched` +0x5E8, `hull_size_sum` +0x5EA,
 `big_colonies` +0x60C, `tribute_received` u32 +0xE78, each design slot's `ship_kind` (+0x11) and `rating` (u16 +0x5C), and the 30 race

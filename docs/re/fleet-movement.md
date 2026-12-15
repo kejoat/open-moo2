@@ -1,0 +1,133 @@
+# Fleet movement (issue #132)
+
+How ships move between stars in the 1.31 original: the trip planner (arrival time, speed, supply range), the move order,
+the per-turn step, the arrival, and the per-turn recomputation of other empires' arrival times. Model:
+[`original/tools/movement.py`](../../original/tools/movement.py); every routine named below was compared with the
+original in the routine oracle (`original/tools/oracle/check_movement.py`: whole ship / star / player tables and the
+random state, 3 seeds x 1500 random worlds, 0 mismatches; a negative control with changed rule values fails; the random
+state is never touched by any of these routines). Routine addresses and own names: [`labels.csv`](labels.csv) (rows
+with `#132`). Tests: `original/tools/tests/test_movement.py`. Live check: section "Live pairs". *Verified (oracle)* unless
+marked otherwise.
+
+Units: map coordinates are integers, **30 units = 1 parsec**. A "star number" below 72 is a star; the star table has one
+**extra record** at index `star_count` that the move screen uses as a free point on the map (a move "to a point").
+
+## Ship fields used (save.md "Ship table")
+
+| Field | Meaning in the movement code |
+|---|---|
+| `mode` +0x64 | 0 in orbit, 1 in transit, 2 move ordered (becomes 1 at the next pass), others (5 free, 6 queued) are not moved |
+| `star_or_trip` +0x65 | star number in orbit; **500 + star** in transit; **1000 + star** for a fresh order (the pass subtracts 500 first) |
+| `x`, `y` +0x67 / +0x69 | position in map units |
+| `trip_flag` +0x6B | **"ignores nebulae"**: set by the order when the fleet has an officer with a navigation bonus (see below) |
+| `trip_speed` +0x6C | **speed of the trip in parsecs per turn** (earlier docs called it "trip turns"); 0xFF = arrives at once (gate, wormhole, jump) |
+| `trip_left` +0x6D | **turns left** until arrival (a byte: it is decremented every pass and wraps from 0 to 255) |
+| `officer` +0x74, `ai_task` +0x7F | the pass clears `ai_task` of every ship that is not moving |
+
+## The per-turn step (0xebb0c)
+
+One turn of a trip is the position after at most `speed` steps along the straight line to the star (`speed` 0 counts as 1).
+Let d = (dx, dy) be the vector to the star and `dist` = floor(sqrt(dx² + dy²)) (integer square root, largest result 0xFFFF).
+For step i = 1, 2, ... up to `speed`:
+
+* if 900 i² >= dx² + dy² the ship is at the star (arrived, stop);
+* otherwise the point is start + ceil(i x 30 x |d| / dist) per axis, in the direction of d (the ceiling uses the **floored**
+  `dist`, so a long diagonal can run a unit further than the exact value; both coordinates are written as 16-bit words);
+* then two stops: the point lies inside a **nebula** picture (only when the ship does not ignore nebulae): the turn ends
+  there; or the point is within 90 units (squared distance < 8101) of the destination star and that star has a colony
+  with the flagged building of another empire (star bytes +0x39, a bit other than the ship's owner): the turn ends there.
+  A nebula hit skips the zone test of that point.
+
+Because the next turn starts from the point where the last one stopped, inside a nebula or a rival's zone every turn
+moves only one step (1 parsec, 30 units), and the ceiling then gives a first point of 30 units or fewer.
+
+**Nebula test** (0xeba3a / 0xeb9c8): the nebulae are up to four pictures; the point is inside nebula k when
+cell = ((x - nx) / 3, (y - ny) / 3) (C division, truncating toward zero) has no negative part, lies inside the picture
+(width x height cells of 3 units) and the picture's value there is above 5. The pictures are not in a save (they are rebuilt
+from the nebula picture files at load), so the remake takes them from the player's own data.
+(Truncation means a point up to 2 units left of / above the picture counts as its first cell. Original behaviour, kept in Classic.)
+
+## The movement pass (0xffeea)
+
+Run once per turn for ship slots 0 .. `ship_count`-1 in this order:
+
+1. In game mode 2 / 3 (byte 0x191F3A) every star's `arrived` mask (+0x34) is cleared first.
+2. A ship with mode 1 or 2: if `star_or_trip` >= 1000 subtract 500; the destination is `star_or_trip` - 500.
+   If `trip_speed` is 0xFF the ship is put on the star, otherwise it takes the step above. `trip_left` falls by 1.
+   If the position now equals the star it **arrives**, otherwise it is mode 1 (in transit).
+3. Any other ship: `ai_task` = 0.
+4. The ship icons are rebuilt (writes a derived byte of every star, not part of the movement).
+
+**Arrival** (0xffdda): mode 0, `star_or_trip` = the star, the ship stands on the star's position, `ai_task` = 0, the star's
+`hold` mark (+0x36) is cleared. For empires 0..7: if the star's special is 11 (the one-shot special star) and nobody has
+visited it, the first-visit effect runs (listed in the model as `special_star`); a ship of kind 1 or 4 clears its empire's
+bit in the star's +0x35 mask; the empire's bit is set in the star's `visited` (+0x33) and `arrived` (+0x34) masks when it was
+not visited yet; the empire's "moved" flag (0x1A3124) is set; for the human empire (`control` 100) the star byte +0x66 is
+cleared. A ship of owner 13 gets its +0x61 word set to 0. Arrival order is the ship slot order; there is no interception
+or blocking in the movement code itself (battles are searched afterwards, see combat.md).
+
+## The trip planner (0xff799) and the move order (0xffd08)
+
+`plan_trip(ship list, destination star)` fills a 14-byte structure the screens and the AI read (field names are ours):
+`blocked` +0, `no_drive` +2, **`eta`** +4 (turns; 0xFF none), `ok` +5, `out_of_range` +6, `ignore_nebula` +7, **`speed`** +8,
+`range_gap` +9, `wormhole` +0xA, `lane_b` +0xB, `gate` +0xC, `refused` +0xD. For the first ship's owner (`o`):
+
+1. **Refusal**: while the hyperspace-flux event runs (byte 0x192BF6 is 2, 4 or 6) an empire without the fast-ships trait
+   (+0x8BC) may not order a move to a star: `refused` = 1, nothing else.
+2. **Group data**: the supply range of the group is the **smallest** range of its ships (empire range +0x324; x 1.5 with design
+   special bit 11; 255 for owners 8 and above). The group's position is the first ship's. The **navigation bonus** is the
+   best of the officers (only officers that have arrived, timer 0): an officer with special-skill bit 9 gives level / 3 + 1,
+   with bit 8 level / 4 + 1 (levels 0..5, leaders.md); any bonus > 0 sets `ignore_nebula`.
+3. **Jump**: if the destination is the extra record and the star the group stands at has the jump mask bit of `o` (+0x40),
+   eta 1, speed 0xFF, ok.
+4. **Supply range** (owners 0..7): the destination must be a star of the empire, within range x 30 units of one (not over a
+   lane blocked by a black hole), or the far end of a wormhole the empire has visited, within range of one; otherwise the
+   same test for each **ally** (treaty state 2). When it fails `out_of_range` = 1 and `range_gap` = the parsecs (rounded up)
+   from the nearest own colony star (not behind a blocked lane).
+5. **Lanes** (owners 0..7): at a star, `wormhole` = the star's wormhole partner is the destination; `gate` = both stars
+   have the bit of `o` in +0x3D; `lane_b` = both have it in +0x3E (the trip then goes **3 parsecs a turn faster**); a lane
+   marked blocked (+0x1F bit set, a black hole near the lane) sets `blocked` unless the officer bonus, a wormhole or a gate
+   applies. Between stars (the group is not on a star) `blocked` is the black-hole segment test 0xeb7fd (the path passes
+   within 45 units of a black hole; **not ported yet**, the oracle uses a stand-in on both sides).
+6. **Eta**: with a gate or wormhole eta = 1 (0 when already there) and speed 0xFF. Otherwise, with parsecs per turn `v` of
+   the empire (best drive, below; 1 for owners 8 and above): steps = v + officer bonus (+3 with `lane_b`); eta = the number of
+   one-turn steps (the step above, nebula test off when the officer bonus is > 0) from the group's position until it stands on
+   the star. `v` = 0 (no drive) sets `no_drive`.
+7. **Failure** (`eta` = 0xFF, `ok` = 0): `blocked` without `lane_b` / `gate` / officer bonus; or out of range; or `v` = 0 and
+   the star is not where the group already is. Otherwise `ok` = 1 and `speed` = steps (0xFF for gate / wormhole).
+
+`set_destination` (0xffd08) copies `eta`, `ignore_nebula` and `speed` into every ship (`trip_left`, `trip_flag`, `trip_speed`)
+and sets the mode: **0** when the eta is 0; **2** and `star_or_trip` = 1000 + star when the group is at a star
+(`star_or_trip` < 72) or already has an order (> 999); **1** and 500 + star when the group is between stars (a redirect). With
+a ship of kind 1 or 4 in the group the fleet list is refreshed.
+
+## Speed and range of an empire (0x10038c, run when a technology is gained and by one more research routine; static call sites)
+
+* **Parsecs per turn** (`+0x5A0`) = by the best drive the empire knows (drive 1..6 -> 2, 3, 4, 5, 6, 7 parsecs; the engine
+  table's last column), +2 with the fast-ships trait. `+0x59F` = the best drive number.
+* **Supply range** (`+0x324`, *formerly mislabelled `ai_strength` in save.md*) = by the best fuel cell known (tech state 3): 4, 6,
+  9, 12 or 255 parsecs (unlimited), 0 without. Rule values: [`rule-tables.md`](rule-tables.md), tables `engines`, `fuel_cells`.
+* The original keeps no fuel per ship; the only "fuel" is this range test at order time (hypothesis from the code: no field is
+  decremented per turn). **A ship that is already on its way is never stopped for range**, only the order is refused.
+
+## Recomputed eta (0x10041c)
+
+Called with "skip nobody" (-1) after a technology is gained (the gain routine and one more research routine) and from two colony
+routines (a building changes; static call sites, hypothesis for the reason), and with an empire number to refresh the others: for every ship of another empire in mode 1 or 2
+(last to first) `trip_left` = the number of one-turn steps from its present position with its own `trip_speed` and nebula flag.
+So the arrival turns shown for fleets follow a speed or building change at once. The movement pass itself is called once from the end-of-turn sequence (0x136b3).
+
+## Live pairs
+
+`original/tools/movement_pairs.py BEFORE AFTER [--turns N]` applies the model's pass to the before save of a turn-harness pair and
+compares every ship that was moving with the after save (mode, position, trip field, turns left). Result (2026-12-15, headless
+instance, 1.31 EN): see the table in this section's footer (written when the runs finished).
+
+## Not covered / open
+
+* The black-hole segment test 0xeb7fd (0xeb531, 0xeb4dd; the galaxy generator's lane test already uses the same routines, see
+  galaxy-generator.md) for trips that start between stars; stand-in in the oracle.
+* What follows an arrival: battle search, exploration messages and the special-star effect (0x233b8) are other routines.
+* Monster roaming and the AI's choice of destinations (AI planners call the planner above like the human screens do).
+* Interception and retreats: the movement code has no meeting test (ships are only compared by what stands at a star after the
+  pass; hypothesis from the code read, the battle search is a separate routine, combat.md); how a retreat is ordered is not read yet.
