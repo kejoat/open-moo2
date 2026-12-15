@@ -19,6 +19,7 @@ import economy as E  # noqa: E402
 from economy import s16, tdiv  # noqa: E402
 
 COLONY_TABLE_ALIGN = 0      # the colony table's address modulo 4 in the running game (hypothesis, see ai-colonies.md)
+BUY_RATES = (2, 5, 10)      # BC per missing point: above half the cost, from half to a tenth, below a tenth
 JOB_MASK = 0x180
 WORKING = 0x200
 FLAGGED = 0x400
@@ -170,6 +171,8 @@ class Ai:
     def __init__(self, g: "E.Game", player: int):
         self.g, self.p = g, player
         self.entries: list[Entry] = []
+        self.priority: dict[int, int] = {}          # colonies the AI data pass marks to buy first (not modelled)
+        self.freighter_hint: bool | None = None     # forces the outcome of the freighter top-up draw (turn pairs)
         self.n_block = 0
         self.sort_colony = -1
         self.sort_entry: Entry | None = None
@@ -309,6 +312,221 @@ class Ai:
                 return ja - jb
             return fa - fb
         return wb - wa
+
+
+    # -- the steps before the jobs ---------------------------------------------------------------------------------
+    def war_level(self) -> int:
+        """Worst treaty state (0 none, 1 war, 2 and 3 the two harder states) towards any empire that is in contact."""
+        pl = self.g.players
+        level = 0
+        for j in range(self.g.num_players - 1, -1, -1):
+            if j != self.p and pl.u8(self.p, 0x584 + j) != 0:
+                t = pl.u8(self.p, 0x627 + j)
+                if t == 4 and level == 0:
+                    level = 1
+                elif t == 5 and level < 2:
+                    level = 2
+                elif t == 6 and level < 3:
+                    level = 3
+        return level
+
+    def clear_queue(self, c: int) -> None:
+        """Clear a colony's queue: seven times delete the first slot; a ship under construction is released (mode 5)."""
+        col, sh = self.g.colonies, self.g.ships
+        for _ in range(7):
+            q = col.i16(c, 0x115)
+            if q < -99:
+                ship = -(q + 100)
+                sh.w8(ship, 0x64, 5)
+                sh.w16(ship, 0x65, 0xFFFF)
+            for k in range(6):
+                col.w16(c, 0x115 + 2 * k, col.u16(c, 0x115 + 2 * (k + 1)))
+            col.w16(c, 0x115 + 12, 0xFFFF)
+
+    def new_tech_queues(self, gained: int) -> None:
+        """After a new tech (`gained` = the player's flag byte +0x323) or for colonies with an empty, housing, trade
+        or repeat item, an AI at a cheating level may drop its queue and start a building it can now build: a weighted
+        draw over the buildings the empire has the tech for (weights per tech and colony), plus 55 for 'nothing'."""
+        g, p = self.g, self.p
+        pl, col = g.players, g.colonies
+        gov_class = tdiv(pl.i8(p, E.P_GOVERNMENT), 2)
+        for e in reversed(self.entries):
+            c = e.c
+            q = col.i16(c, 0x115)
+            if gained == 0 and q != -1 and q not in (-3, -2, -10):
+                continue
+            if q < -99 and g.ships.u8(-(q + 100), 0x64) == 4:
+                return
+            pop, has = col.u8(c, 0x0A), lambda b: col.u8(c, 0x136 + b) != 0   # noqa: E731
+            known = lambda t: pl.u8(p, E.P_TECH + t) == 3                      # noqa: E731
+            w = [0] * 50
+            w[0x31] = 0x37
+            if pop > 4 and known(0xA4) and not has(39):
+                w[39] = pop + 25
+            if pop > 4 and known(0x87) and not has(29):
+                w[29] = pop + 20
+            if known(0xB2) and not has(43):
+                w[43] = 20
+            if known(0x57) and not has(21):
+                w[21] = 20
+            if known(0x16) and not has(7):
+                w[7] = 35
+            if known(0x9C) and not has(36):
+                w[36] = 20
+            if known(0x31) and not has(12):
+                w[12] = 10
+            if known(0x9A) and not has(34):
+                w[34] = 7
+            if pop > 4 and known(0x98) and not has(33):
+                w[33] = pop + 15
+            if pop > 4 and pl.u8(p, 0x59D) == 0:
+                if known(0x9B) and not has(35):
+                    w[35] = 20
+                if known(0x88) and not has(30):
+                    w[30] = 10
+            if gov_class != 3:
+                if gov_class in (0, 1):
+                    if known(0x67) and not has(22) and not has(2):
+                        w[22] = 37
+                    if known(0x0E) and not has(2) and not has(22):
+                        w[2] = 10
+                if pop > 2 and known(0x56) and not has(20):
+                    w[20] = pop + 25
+                if pop > 2 and known(0x8D) and not has(31):
+                    w[31] = pop + 10
+            if known(0x3D) and not has(15):
+                w[15] = 30
+            if col.i16(c, 8) > 4 and e.flag == 0:
+                root = E.int_sqrt(col.i16(c, 8)) + 8
+                if known(0x32) and not has(13):
+                    w[13] = root
+                if known(0x13) and not has(5):
+                    w[5] = root
+                if known(0x8E) and not has(32):
+                    w[32] = 10
+            if known(0x83) and not has(25):
+                grav = g.planets.u8(g.planet_of(c), 6)
+                if grav == 0:
+                    if pl.u8(p, E.P_LOW_G) == 0:
+                        w[25] = 10
+                elif grav == 1:
+                    if pl.u8(p, E.P_LOW_G) != 0:
+                        w[25] = 10
+                elif grav == 2 and pl.u8(p, E.P_HIGH_G) == 0:
+                    w[25] = 20
+            pick = E.weighted_choice(g, w)
+            if 0 <= pick < 0x31:
+                self.clear_queue(c)
+                col.w16(c, 0x115, pick)
+
+    def freighter_cheat(self) -> None:
+        """Short of freighters (or food): above Tutor level a draw of 1 in 50 (more with the shortage) adds 5 freighters;
+        an empire without any gets 5."""
+        g, p = self.g, self.p
+        pl = g.players
+        if pl.i16(p, 0x38) < 0 or pl.i16(p, 0xB0) < 0:
+            if (g.rng.rnd(50) <= 1 - g.difficulty * pl.i16(p, 0x38)) if self.freighter_hint is None \
+                    else self.freighter_hint:
+                pl.w16(p, 0x36, pl.u16(p, 0x36) + 5)
+            elif pl.u16(p, 0x36) == 0 and g.difficulty != 0:
+                pl.w16(p, 0x36, 5)
+
+
+    # -- buying ------------------------------------------------------------------------------------------------
+    def treasury(self) -> int:
+        v = self.g.players.u32(self.p, 0x32)
+        return v - (1 << 32) if v >> 31 else v
+
+    def cost_to_buy(self, c: int) -> int:
+        """BC to buy the rest of the first queue item: 2 per missing point down to half the
+        cost, 5 per point from half to a tenth, 10 per point below a tenth; 0 for the empty / housing / trade codes."""
+        col = self.g.colonies
+        q = col.i16(c, 0x115)
+        if not (q >= 0 or q <= -39 or -36 <= q <= -4):
+            return 0
+        cost = E.s16(E.product_cost(self.g, c, q))
+        prog = col.i16(c, 0x125)
+        half, tenth = tdiv(cost, 2), tdiv(cost, 10)
+        if prog >= cost:
+            return 0
+        r1, r2, r3 = BUY_RATES
+        if prog >= half:
+            return (cost - prog) * r1
+        total = (cost - half) * r1
+        if prog < tenth:
+            return total + (half - tenth) * r2 + (tenth - prog) * r3
+        return total + (half - prog) * r2
+
+    def turns_to_produce(self, c: int) -> int:
+        col = self.g.colonies
+        cost = E.s16(E.product_cost(self.g, c, col.i16(c, 0x115)))
+        prog = col.i16(c, 0x125)
+        if cost <= prog:
+            return 1
+        net = s16(col.i16(c, 0xE9) - col.u8(c, 0xF0))
+        if net < 1:
+            return -1
+        n = s16(tdiv(cost - prog + net - 1, net))
+        return 1 if n < 1 else n
+
+    def buy_outright(self, flags: dict | None = None) -> None:
+        """While some colony's first item can be bought without the treasury falling below a
+        reserve (3/4 of it, 50..1500; priority colonies `flags` ignore the reserve), pick one at random weighted by
+        1 + 1000 x (turns / cost)^2 among the best quarter and buy it: the treasury pays, the colony gets the missing
+        cost as carry for the step. `flags` (colony -> priority) comes from the AI's data pass, not modelled."""
+        g, p = self.g, self.p
+        pl, col = g.players, g.colonies
+        flags = flags or {}
+        upkeep = pl.i16(p, 0xB4)
+        reserve = tdiv(self.treasury() * 3, 4)
+        reserve = 0x32 if reserve < 0x32 else 0x5DC if reserve > 0x5DC else reserve
+        while True:
+            treasury = self.treasury()
+            w = [0] * g.num_colonies
+            any_flag = False
+            best_plain = best_flag = 0
+            for c in range(g.num_colonies - 1, -1, -1):
+                if col.i8(c, 0) != p or col.u16(c, 0x12C) != 0 or E.blockaded(g, c) or col.u16(c, 0x115) >= 0xFFFD:
+                    continue
+                cost = self.cost_to_buy(c)
+                if cost <= 0 or not (cost + upkeep < treasury):
+                    continue
+                if not (flags.get(c, 0) or reserve <= treasury - cost - upkeep):
+                    continue
+                n = self.turns_to_produce(c)
+                n = 50 if n < 0 or n > 50 else n
+                v = min(n * n * 1000 // (cost * cost) + 1, 0xFFFF)
+                w[c] = v
+                if flags.get(c, 0):
+                    any_flag = True
+                    best_flag = max(best_flag, v)
+                else:
+                    best_plain = max(best_plain, v)
+            if best_plain or best_flag:
+                for c in range(g.num_colonies - 1, -1, -1):
+                    if w[c]:
+                        if not any_flag:
+                            if (w[c] << 2) < best_plain * 3:
+                                w[c] = 0
+                        elif not flags.get(c, 0) or (w[c] << 2) < best_flag * 3:
+                            w[c] = 0
+            pick = E.weighted_choice(g, w)
+            if pick == -1:
+                return
+            treasury -= self.cost_to_buy(pick)
+            pl.data[pl.off(p, 0x32):pl.off(p, 0x32) + 4] = (treasury & 0xFFFFFFFF).to_bytes(4, "little")
+            cost = E.s16(E.product_cost(g, pick, col.i16(pick, 0x115)))
+            col.w16(pick, 0x12C, cost - col.i16(pick, 0x125))
+
+    def before_jobs(self) -> None:
+        """The steps of one empire's turn that come before the job assignment and are modelled: the new-tech queue
+        clearing (above Tutor level, not at the harder war levels) and the freighter top-up. Not modelled: the ship
+        design refresh of queued ships, the ship upgrade cheat, buying items outright."""
+        g = self.g
+        if g.difficulty >= 1 and self.war_level() < 3:
+            self.new_tech_queues(g.players.u8(self.p, 0x323))
+        self.freighter_cheat()
+        self.buy_outright(self.priority)
 
     # -- the job steps -------------------------------------------------------------------------------------------
     def min_max_ri(self, e: Entry) -> None:

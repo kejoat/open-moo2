@@ -340,7 +340,8 @@ progress. Colonies whose queue the AI planner or the player changed first are re
 on it, e.g. the housing bonus). Result on 32 pairs (5 earlier harness pairs: 1 turn and 6 turns, 3 harness-session series of
 14 + 3 + 9 consecutive turns, one new harness run on a mid-game save, 2026-12-15): see Status. 6 pairs depend on the generator state,
 15 colonies changed their pop count; **all colonies of the human empire match**; the 6 unexplained ones are AI colonies (the AI
-planner also buys items, which sets the carry before the step, and changes jobs; not recoverable from the saves).
+planner also buys items, which sets the carry before the step, and changes jobs). #122 models that planner
+([`ai-colonies.md`](ai-colonies.md)): with it the AI colonies of these pairs are reproduced, jobs included.
 
 ## Quirks found
 
