@@ -6,6 +6,7 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <optional>
 
 #include "openmoo2/core/expected.hpp"
 #include "openmoo2/save/save.hpp"
@@ -65,5 +66,15 @@ struct GalaxyBlock {
 // not read (star -> planet -> colony, nebula position, colony high-water mark) only log one WARN per kind (module
 // "save"), so a save with damage there still opens.
 [[nodiscard]] Expected<sim::GameState, SaveError> to_game_state(const SaveFile& save, std::string_view name = "<save>");
+
+// The reverse of to_game_state(): writes the simulation records back into `save` (star name, position, size, class,
+// owner mark and explored mask, star and nebula counts and positions, galaxy extent, stardate, current player, each
+// empire's colour and contacts). Everything the records do not hold stays as it is (map scale, zoom cap, saved view,
+// links, colonies, ...), so to_game_state() followed by apply_game_state() on the same save changes no byte. Returns
+// the error naming the record, field and value that does not fit (more stars, nebulae or empires than the tables
+// hold, a star name above 14 characters, an empire the save does not have), or nothing; on an error `save` is
+// unchanged.
+[[nodiscard]] std::optional<SaveError> apply_game_state(SaveFile& save, const sim::GameState& state,
+                                                        std::string_view name = "<save>");
 
 }  // namespace openmoo2::save

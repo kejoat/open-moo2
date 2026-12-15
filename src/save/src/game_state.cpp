@@ -5,6 +5,7 @@
 #include <format>
 
 #include "openmoo2/core/log.hpp"
+#include "openmoo2/save/fields.hpp"
 
 namespace openmoo2::save {
 namespace {
@@ -208,6 +209,81 @@ Expected<sim::GameState, SaveError> to_game_state(const SaveFile& save, std::str
     bad_planet_star.report(name, "planets listed by a star belong to another star");
     bad_colony.report(name, "planets point to a missing colony");
     return g;
+}
+
+std::optional<SaveError> apply_game_state(SaveFile& save, const sim::GameState& state, std::string_view name) {
+    const auto range_error = [&](std::uint64_t offset, const std::string& detail) {
+        return error(SaveErrorCode::value_out_of_range, name, offset, detail);
+    };
+    const auto& g = state.galaxy;
+    if (g.stars.size() > kStarSlots) {
+        return range_error(kStarCountOffset,
+                           std::format("{} stars do not fit the {} star slots", g.stars.size(), kStarSlots));
+    }
+    if (g.nebulae.size() > sim::kMaxNebulae) {
+        return range_error(kNebulaCountOffset, std::format("{} nebulae do not fit the {} nebula slots",
+                                                           g.nebulae.size(), sim::kMaxNebulae));
+    }
+    if (state.empires.size() > save.players.size()) {
+        return range_error(kPlayerCountOffset, std::format("{} empires do not fit the {} player records",
+                                                           state.empires.size(), save.players.size()));
+    }
+    for (std::size_t i = 0; i < g.stars.size(); ++i) {
+        if (g.stars[i].name.size() > 14) {
+            return range_error(kStarOffset + i * kStarSize,
+                               std::format("star {}: name '{}' has {} characters, a star name holds at most 14", i,
+                                           g.stars[i].name, g.stars[i].name.size()));
+        }
+    }
+    // Work on a copy so that an error from the field writes leaves `save` as it was.
+    SaveFile out = save;
+    const auto put = [&](std::string_view region, std::size_t index, std::string_view field,
+                         std::int64_t value) -> std::optional<SaveError> {
+        return set_field(out, region, index, field, value, name);
+    };
+    for (std::size_t i = 0; i < g.stars.size(); ++i) {
+        const sim::Star& s = g.stars[i];
+        Star& rec = out.stars[i];
+        rec.name = s.name;
+        rec.x = s.x;
+        rec.y = s.y;
+        rec.size = s.size;
+        rec.color = static_cast<std::uint8_t>(s.spectral);
+        rec.unk20 = s.owner;
+        rec.raw[kStarExploredOffset] = s.explored_by;
+    }
+    out.star_count = static_cast<std::uint16_t>(g.stars.size());
+    out.header.stardate_x10 = state.stardate_x10;
+    for (std::size_t i = 0; i < state.empires.size(); ++i) {
+        auto& raw = out.players[i].raw;
+        raw[kPlayerColourOffset] = state.empires[i].colour;
+        for (std::size_t n = 0; n < sim::kMaxPlayers; ++n) {
+            const bool known = (state.empires[i].known >> n) & 1U;
+            if ((raw[kPlayerKnownOffset + n] != 0) != known) {
+                raw[kPlayerKnownOffset + n] = known ? 1 : 0;
+            }
+        }
+    }
+    for (const auto& [field, value] :
+         {std::pair<std::string_view, std::int64_t>{"current_player", state.current_player},
+          {"galaxy_width", g.width},
+          {"galaxy_height", g.height},
+          {"nebula_count", static_cast<std::int64_t>(g.nebulae.size())}}) {
+        if (auto failure = put("galaxy", 0, field, value)) {
+            return failure;
+        }
+    }
+    for (std::size_t i = 0; i < g.nebulae.size(); ++i) {
+        for (const auto& [suffix, value] : {std::pair<std::string_view, std::int64_t>{"x", g.nebulae[i].x},
+                                            {"y", g.nebulae[i].y},
+                                            {"kind", g.nebulae[i].kind}}) {
+            if (auto failure = put("galaxy", 0, std::format("nebula{}_{}", i, suffix), value)) {
+                return failure;
+            }
+        }
+    }
+    save = std::move(out);
+    return std::nullopt;
 }
 
 }  // namespace openmoo2::save

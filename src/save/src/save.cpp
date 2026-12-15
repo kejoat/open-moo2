@@ -6,6 +6,8 @@
 #include <fstream>
 #include <type_traits>
 
+#include "codec.hpp"
+
 namespace openmoo2::save {
 namespace {
 
@@ -47,6 +49,7 @@ struct Reader {
 
 struct Writer {
     MutSpan out;
+    std::string* problem = nullptr;  // receives the first field that does not fit
     template <class T>
     void num(const char*, int, std::size_t off, const T& v) const {
         using U = std::make_unsigned_t<T>;
@@ -59,34 +62,27 @@ struct Writer {
         }
     }
     // Only a changed string is rewritten, so unnamed bytes behind the NUL of an untouched one survive.
-    void text(const char*, std::size_t off, std::size_t size, const std::string& v) const {
+    void text(const char* name, std::size_t off, std::size_t size, const std::string& v) const {
         if (read_text(out, off, size) == v) {
             return;
         }
-        const std::size_t n = std::min(v.size(), size - 1);
+        if (v.size() > size - 1 || v.find('\0') != std::string::npos) {
+            if (problem != nullptr && problem->empty()) {
+                *problem = v.size() > size - 1 ? std::format("{}: text '{}' has {} bytes, the field holds at most {}",
+                                                             name, v, v.size(), size - 1)
+                                               : std::format("{}: text '{}' contains a NUL byte", name, v);
+            }
+            return;
+        }
         std::fill_n(out.begin() + static_cast<std::ptrdiff_t>(off), size, std::uint8_t{0});
-        std::copy_n(v.begin(), n, out.begin() + static_cast<std::ptrdiff_t>(off));
-    }
-};
-
-struct Dumper {
-    std::vector<FieldValue>& out;
-    static std::string full_name(const char* name, int idx) {
-        return idx < 0 ? std::string{name} : std::format("{}{}", name, idx);
-    }
-    template <class T>
-    void num(const char* name, int idx, std::size_t, const T& v) const {
-        out.push_back({.name = full_name(name, idx), .number = static_cast<std::int64_t>(v)});
-    }
-    void text(const char* name, std::size_t, std::size_t, const std::string& v) const {
-        out.push_back({.name = name, .text = v, .is_text = true});
+        std::copy_n(v.begin(), v.size(), out.begin() + static_cast<std::ptrdiff_t>(off));
     }
 };
 
 template <class R, class V>
 void visit_header(R& r, V& v) {
     v.num("header_u32_0", -1, 0x00, r.header_u32_0);
-    v.text("description", 0x04, 30, r.description);
+    v.text("description", 0x04, 37, r.description);
     v.num("stardate_x10", -1, 0x29, r.stardate_x10);
     v.num("save_counter", -1, 0x43, r.save_counter);
     v.num("rng_seed", -1, 0x257, r.rng_seed);
@@ -154,7 +150,7 @@ void visit_star(R& r, V& v) {
 template <class R, class V>
 void visit_player(R& r, V& v) {
     v.text("leader", 1, 20, r.leader);
-    v.text("race", 0x15, 20, r.race);
+    v.text("race", 0x15, 15, r.race);
     v.num("treasury_bc", -1, 0x32, r.treasury_bc);
     v.num("population_total", -1, 0xA6, r.population_total);
     v.num("food_produced", -1, 0xA8, r.food_produced);
@@ -171,7 +167,7 @@ void visit_player(R& r, V& v) {
 
 template <class R, class V>
 void visit_ship(R& r, V& v) {
-    v.text("name", 0, 21, r.name);
+    v.text("name", 0, 16, r.name);
     v.num("owner", -1, 0x5D, r.owner);
     v.num("mode", -1, 0x64, r.mode);
     v.num("star_or_trip", -1, 0x65, r.star_or_trip);
@@ -193,18 +189,10 @@ Rec decode(Span bytes, VisitFn fn) {
 
 // Encode: start from `raw`, write the named fields over it.
 template <class Rec, class VisitFn>
-void encode(const Rec& r, MutSpan out, VisitFn fn) {
+void encode(const Rec& r, MutSpan out, VisitFn fn, std::string* problem = nullptr) {
     std::copy(r.raw.begin(), r.raw.end(), out.begin());
-    const Writer writer{out};
+    const Writer writer{out, problem};
     fn(r, writer);
-}
-
-template <class Rec, class VisitFn>
-std::vector<FieldValue> describe_with(const Rec& r, VisitFn fn) {
-    std::vector<FieldValue> out;
-    const Dumper dumper{out};
-    fn(r, dumper);
-    return out;
 }
 
 std::uint16_t read_u16(Span in, std::size_t off) {
@@ -235,27 +223,14 @@ std::string_view to_string(SaveErrorCode code) noexcept {
             return "bad-table-size";
         case SaveErrorCode::io:
             return "io";
+        case SaveErrorCode::unknown_field:
+            return "unknown-field";
+        case SaveErrorCode::value_out_of_range:
+            return "value-out-of-range";
+        case SaveErrorCode::not_original_layout:
+            return "not-original-layout";
     }
     return "unknown";
-}
-
-std::vector<FieldValue> describe(const SaveHeader& r) {
-    return describe_with(r, [](const auto& rec, const auto& v) { visit_header(rec, v); });
-}
-std::vector<FieldValue> describe(const Colony& r) {
-    return describe_with(r, [](const auto& rec, const auto& v) { visit_colony(rec, v); });
-}
-std::vector<FieldValue> describe(const Planet& r) {
-    return describe_with(r, [](const auto& rec, const auto& v) { visit_planet(rec, v); });
-}
-std::vector<FieldValue> describe(const Star& r) {
-    return describe_with(r, [](const auto& rec, const auto& v) { visit_star(rec, v); });
-}
-std::vector<FieldValue> describe(const Player& r) {
-    return describe_with(r, [](const auto& rec, const auto& v) { visit_player(rec, v); });
-}
-std::vector<FieldValue> describe(const Ship& r) {
-    return describe_with(r, [](const auto& rec, const auto& v) { visit_ship(rec, v); });
 }
 
 Expected<SaveFile, SaveError> parse_save(Span data, std::string_view name) {
@@ -322,19 +297,49 @@ Expected<Bytes, SaveError> serialize_save(const SaveFile& s, std::string_view na
                                          std::format("{} table has {} entries, expected {}", c.what, c.have, c.want))};
         }
     }
+    const struct {
+        std::size_t offset;
+        std::uint16_t value;
+        std::size_t slots;
+        const char* what;
+    } counts[] = {{kPlanetCountOffset, s.planet_count, kPlanetSlots, "planet"},
+                  {kStarCountOffset, s.star_count, kStarSlots, "star"},
+                  {kPlayerCountOffset, s.player_count, kPlayerSlots, "player"},
+                  {kShipCountOffset, s.ship_count, kShipSlots, "ship"}};
+    for (const auto& c : counts) {
+        if (c.value > c.slots) {
+            return Unexpected{
+                make_error(SaveErrorCode::count_out_of_range, name, c.offset,
+                           std::format("{} count is {}, the table has only {} slots", c.what, c.value, c.slots))};
+        }
+    }
     Bytes out(kTailOffset + s.tail.size());
     const MutSpan all{out};
-    encode(s.header, all.first(kHeaderSize), [](const auto& r, const Writer& v) { visit_header(r, v); });
-    const auto table = [&](const auto& recs, std::size_t base, std::size_t stride, auto fn) {
+    std::string problem;
+    std::optional<SaveError> failure;
+    const auto note = [&](const char* region, std::size_t index, std::uint64_t offset) {
+        if (!problem.empty() && !failure) {
+            failure = make_error(SaveErrorCode::value_out_of_range, name, offset,
+                                 std::format("{}[{}].{}", region, index, problem));
+        }
+        problem.clear();
+    };
+    encode(s.header, all.first(kHeaderSize), [](const auto& r, const Writer& v) { visit_header(r, v); }, &problem);
+    note("header", 0, 0);
+    const auto table = [&](const char* region, const auto& recs, std::size_t base, std::size_t stride, auto fn) {
         for (std::size_t i = 0; i < recs.size(); ++i) {
-            encode(recs[i], all.subspan(base + i * stride, stride), fn);
+            encode(recs[i], all.subspan(base + i * stride, stride), fn, &problem);
+            note(region, i, base + i * stride);
         }
     };
-    table(s.colonies, kColonyOffset, kColonySize, [](const auto& r, const Writer& v) { visit_colony(r, v); });
-    table(s.planets, kPlanetOffset, kPlanetSize, [](const auto& r, const Writer& v) { visit_planet(r, v); });
-    table(s.stars, kStarOffset, kStarSize, [](const auto& r, const Writer& v) { visit_star(r, v); });
-    table(s.players, kPlayerOffset, kPlayerSize, [](const auto& r, const Writer& v) { visit_player(r, v); });
-    table(s.ships, kShipOffset, kShipSize, [](const auto& r, const Writer& v) { visit_ship(r, v); });
+    table("colony", s.colonies, kColonyOffset, kColonySize, [](const auto& r, const Writer& v) { visit_colony(r, v); });
+    table("planet", s.planets, kPlanetOffset, kPlanetSize, [](const auto& r, const Writer& v) { visit_planet(r, v); });
+    table("star", s.stars, kStarOffset, kStarSize, [](const auto& r, const Writer& v) { visit_star(r, v); });
+    table("player", s.players, kPlayerOffset, kPlayerSize, [](const auto& r, const Writer& v) { visit_player(r, v); });
+    table("ship", s.ships, kShipOffset, kShipSize, [](const auto& r, const Writer& v) { visit_ship(r, v); });
+    if (failure) {
+        return Unexpected{*failure};
+    }
     write_u16(all, kPlanetCountOffset, s.planet_count);
     write_u16(all, kStarCountOffset, s.star_count);
     write_u16(all, kPlayerCountOffset, s.player_count);
@@ -343,6 +348,81 @@ Expected<Bytes, SaveError> serialize_save(const SaveFile& s, std::string_view na
     std::ranges::copy(s.tail, out.begin() + static_cast<std::ptrdiff_t>(kTailOffset));
     return out;
 }
+
+std::optional<SaveError> check_original_layout(const SaveFile& s, std::string_view name) {
+    if (s.file_size() != kStandardSize) {
+        return make_error(SaveErrorCode::not_original_layout, name, s.file_size(),
+                          std::format("the file would have {} bytes; the original 1.31 loads only {} bytes",
+                                      s.file_size(), kStandardSize));
+    }
+    if (s.header.header_u32_0 != kFormatVersion) {
+        return make_error(SaveErrorCode::not_original_layout, name, 0,
+                          std::format("format version field is 0x{:X}; the original refuses everything but 0x{:X}",
+                                      s.header.header_u32_0, kFormatVersion));
+    }
+    if (s.header.colony_slot_high_water > kColonySlots) {
+        return make_error(SaveErrorCode::count_out_of_range, name, 0x25B,
+                          std::format("colony slot high-water mark is {}, the table has {} slots",
+                                      s.header.colony_slot_high_water, kColonySlots));
+    }
+    return std::nullopt;
+}
+
+Expected<Bytes, SaveError> serialize_original_save(const SaveFile& save, std::string_view name) {
+    if (auto failure = check_original_layout(save, name)) {
+        return Unexpected{std::move(*failure)};
+    }
+    return serialize_save(save, name);
+}
+
+namespace detail {
+
+template <class Rec, class VisitFn>
+Bytes encode_with(const Rec& rec, std::size_t size, VisitFn fn, std::string* problem) {
+    Bytes out(size);
+    encode(rec, out, fn, problem);
+    return out;
+}
+
+Bytes encode_record(const SaveHeader& r, std::string* p) {
+    return encode_with(r, kHeaderSize, [](const auto& rec, const Writer& v) { visit_header(rec, v); }, p);
+}
+Bytes encode_record(const Colony& r, std::string* p) {
+    return encode_with(r, kColonySize, [](const auto& rec, const Writer& v) { visit_colony(rec, v); }, p);
+}
+Bytes encode_record(const Planet& r, std::string* p) {
+    return encode_with(r, kPlanetSize, [](const auto& rec, const Writer& v) { visit_planet(rec, v); }, p);
+}
+Bytes encode_record(const Star& r, std::string* p) {
+    return encode_with(r, kStarSize, [](const auto& rec, const Writer& v) { visit_star(rec, v); }, p);
+}
+Bytes encode_record(const Player& r, std::string* p) {
+    return encode_with(r, kPlayerSize, [](const auto& rec, const Writer& v) { visit_player(rec, v); }, p);
+}
+Bytes encode_record(const Ship& r, std::string* p) {
+    return encode_with(r, kShipSize, [](const auto& rec, const Writer& v) { visit_ship(rec, v); }, p);
+}
+
+void decode_record(Span b, SaveHeader& out) {
+    out = decode<SaveHeader>(b, [](auto& r, const Reader& v) { visit_header(r, v); });
+}
+void decode_record(Span b, Colony& out) {
+    out = decode<Colony>(b, [](auto& r, const Reader& v) { visit_colony(r, v); });
+}
+void decode_record(Span b, Planet& out) {
+    out = decode<Planet>(b, [](auto& r, const Reader& v) { visit_planet(r, v); });
+}
+void decode_record(Span b, Star& out) {
+    out = decode<Star>(b, [](auto& r, const Reader& v) { visit_star(r, v); });
+}
+void decode_record(Span b, Player& out) {
+    out = decode<Player>(b, [](auto& r, const Reader& v) { visit_player(r, v); });
+}
+void decode_record(Span b, Ship& out) {
+    out = decode<Ship>(b, [](auto& r, const Reader& v) { visit_ship(r, v); });
+}
+
+}  // namespace detail
 
 Expected<SaveFile, SaveError> read_save_file(const std::filesystem::path& path) {
     const std::string name = path.generic_string();
@@ -375,6 +455,35 @@ Expected<std::uint64_t, SaveError> write_save_file(const std::filesystem::path& 
     out.close();
     if (!out) {
         return Unexpected{make_error(SaveErrorCode::io, name, 0, std::format("cannot write {} bytes", bytes->size()))};
+    }
+    return static_cast<std::uint64_t>(bytes->size());
+}
+
+Expected<std::uint64_t, SaveError> write_original_save_file(const std::filesystem::path& path, const SaveFile& save) {
+    const std::string name = path.generic_string();
+    const auto bytes = serialize_original_save(save, name);
+    if (!bytes) {
+        return Unexpected{bytes.error()};
+    }
+    std::filesystem::path temp = path;
+    temp += ".tmp";
+    {
+        std::ofstream out(temp, std::ios::binary | std::ios::trunc);
+        out.write(reinterpret_cast<const char*>(bytes->data()),  // NOLINT(cppcoreguidelines-pro-type-reinterpret-cast)
+                  static_cast<std::streamsize>(bytes->size()));
+        out.close();
+        if (!out) {
+            std::error_code ignore;
+            std::filesystem::remove(temp, ignore);
+            return Unexpected{make_error(SaveErrorCode::io, temp.generic_string(), 0,
+                                         std::format("cannot write {} bytes", bytes->size()))};
+        }
+    }
+    std::error_code ec;
+    std::filesystem::rename(temp, path, ec);
+    if (ec) {
+        std::filesystem::remove(temp, ec);
+        return Unexpected{make_error(SaveErrorCode::io, name, 0, "cannot replace the file with the written copy")};
     }
     return static_cast<std::uint64_t>(bytes->size());
 }

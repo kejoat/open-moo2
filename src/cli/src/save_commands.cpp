@@ -6,6 +6,7 @@
 #include <format>
 
 #include "openmoo2/core/expected.hpp"
+#include "openmoo2/save/fields.hpp"
 #include "openmoo2/save/save.hpp"
 
 namespace openmoo2::cli {
@@ -158,7 +159,7 @@ std::string element_text(std::string_view region, std::size_t index, std::size_t
     std::string out = std::format("{}[{}] @0x{:X}:", region, index, offset);
     for (const FieldValue& f : fields) {
         if (f.is_text) {
-            if (!f.text.empty()) {
+            if (f.is_hex ? f.text.find_first_not_of('0') != std::string::npos : !f.text.empty()) {
                 out += std::format(" {}=\"{}\"", f.name, utf8(f.text));
             }
         } else if (f.number != 0) {
@@ -168,16 +169,32 @@ std::string element_text(std::string_view region, std::size_t index, std::size_t
     return out + "\n";
 }
 
-constexpr std::array<std::string_view, 6> kRegions = {"header", "colony", "planet", "star", "player", "ship"};
+// Regions with their own tables in the output (the count words come first as plain numbers).
+bool is_count_region(std::string_view name) {
+    return name.ends_with("_count");
+}
+
+// Region names for the help and the error message: every table of the layout except the count words.
+std::string region_names() {
+    std::string out;
+    for (const save::RegionDef& r : save::regions()) {
+        if (!is_count_region(r.name)) {
+            out += (out.empty() ? "" : ", ") + std::string{r.name};
+        }
+    }
+    return out;
+}
 
 CommandResult run_dump(const CommandContext& ctx) {
     Args args;
     if (const std::string err = parse_args(ctx.args, true, args); !err.empty()) {
         return usage_error(err + " (usage: openmoo2-tool save dump FILE [--region NAME] [--all])");
     }
-    if (!args.region.empty() && std::ranges::find(kRegions, args.region) == kRegions.end()) {
-        return usage_error(
-            std::format("unknown region '{}' (header, colony, planet, star, player, ship)", args.region));
+    if (!args.region.empty()) {
+        const save::RegionDef* known = save::find_region(args.region);
+        if (known == nullptr || is_count_region(args.region)) {
+            return usage_error(std::format("unknown region '{}' ({})", args.region, region_names()));
+        }
     }
     const auto loaded = load(args.file);
     if (!loaded.has_value()) {
@@ -190,35 +207,67 @@ CommandResult run_dump(const CommandContext& ctx) {
         "{{\"file\": {}, \"size_bytes\": {}, \"planet_count\": {}, \"star_count\": {}, "
         "\"player_count\": {}, \"ship_count\": {}",
         json_quote(file_name(args.file)), s.file_size(), s.planet_count, s.star_count, s.player_count, s.ship_count);
-    if (wanted("header")) {
-        const auto fields = save::describe(s.header);
-        json += ", \"header\": " + element_json(0, 0, fields);
-        r.text += element_text("header", 0, 0, fields);
+    if (const auto reports = save::get_field(s, "report_count", 0, "report_count")) {
+        json += std::format(", \"report_count\": {}", reports->number);
     }
-    // One table: all slots with --all, else only the used ones.
-    const auto table = [&](std::string_view region, const auto& recs, std::size_t base, std::size_t stride, auto used) {
-        if (!wanted(region)) {
-            return;
+    // Which slots of a table are "in use" (shown without --all).
+    const auto used = [&](std::string_view region, std::size_t i, const std::vector<FieldValue>& fields) {
+        const auto field = [&](std::string_view name) {
+            const auto it = std::ranges::find(fields, name, &FieldValue::name);
+            return it == fields.end() ? std::int64_t{0} : it->number;
+        };
+        if (region == "colony") {
+            return s.colonies[i].used();
+        }
+        if (region == "planet") {
+            return i < s.planet_count;
+        }
+        if (region == "star") {
+            return i < s.star_count;
+        }
+        if (region == "player") {
+            return i < s.player_count;
+        }
+        if (region == "ship") {
+            return s.ships[i].used();
+        }
+        if (region == "leader") {
+            return field("status") != 0xFF;
+        }
+        if (region == "event") {
+            return field("state") != 0;
+        }
+        // The message queue is listed with --all only; the other blocks have one record.
+        return region != "msg";
+    };
+    for (const save::RegionDef& def : save::regions()) {
+        const std::string_view name = def.name;
+        if (is_count_region(name) || !wanted(name)) {
+            continue;
         }
         std::string items;
-        for (std::size_t i = 0; i < recs.size(); ++i) {
-            if (!args.all && !used(i)) {
+        bool any_record = false;
+        for (std::size_t i = 0; i < def.count; ++i) {
+            const auto fields = save::describe_region(s, name, i, file_name(args.file));
+            if (!fields) {
+                break;  // a file that ends inside the region (the tail tables of a short file)
+            }
+            any_record = true;
+            if (!args.all && !used(name, i, *fields)) {
                 continue;
             }
-            const auto fields = save::describe(recs[i]);
-            items += (items.empty() ? "" : ", ") + element_json(i, base + i * stride, fields);
-            r.text += element_text(region, i, base + i * stride, fields);
+            const std::size_t offset = def.start + i * def.element_size;
+            if (name == "header") {
+                json += ", \"header\": " + element_json(0, 0, *fields);
+            } else {
+                items += (items.empty() ? "" : ", ") + element_json(i, offset, *fields);
+            }
+            r.text += element_text(name, i, offset, *fields);
         }
-        json += std::format(", {}: [{}]", json_quote(region), items);
-    };
-    table("colony", s.colonies, save::kColonyOffset, save::kColonySize,
-          [&](std::size_t i) { return s.colonies[i].used(); });
-    table("planet", s.planets, save::kPlanetOffset, save::kPlanetSize,
-          [&](std::size_t i) { return i < s.planet_count; });
-    table("star", s.stars, save::kStarOffset, save::kStarSize, [&](std::size_t i) { return i < s.star_count; });
-    table("player", s.players, save::kPlayerOffset, save::kPlayerSize,
-          [&](std::size_t i) { return i < s.player_count; });
-    table("ship", s.ships, save::kShipOffset, save::kShipSize, [&](std::size_t i) { return s.ships[i].used(); });
+        if (name != "header" && (any_record || wanted(name))) {
+            json += std::format(", {}: [{}]", json_quote(name), items);
+        }
+    }
     r.json_data = json + "}";
     return r;
 }
@@ -237,11 +286,12 @@ void register_save_commands(Tool& tool) {
               .action = "dump",
               .summary = "all named fields of the records of a 1.31 save game",
               .usage = "FILE [--region NAME] [--all]",
-              .examples =
-                  "  openmoo2-tool save dump SAVE1.GAM --region player\n"
-                  "  openmoo2-tool --json save dump SAVE1.GAM --all\n"
-                  "Regions: header, colony, planet, star, player, ship. Without --all only used slots are shown.\n"
-                  "A save is game data: do not commit or publish it or its dump.\n",
+              .examples = "  openmoo2-tool save dump SAVE1.GAM --region player\n"
+                          "  openmoo2-tool --json save dump SAVE1.GAM --all\n"
+                          "Regions: header, colony, planet, star, leader, player, ship and the tables after the ships "
+                          "(see --region\n"
+                          "with a wrong name). Without --all only used slots are shown.\n"
+                          "A save is game data: do not commit or publish it or its dump.\n",
               .run = run_dump});
 }
 

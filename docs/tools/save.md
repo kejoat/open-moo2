@@ -1,7 +1,7 @@
 # openmoo2-tool save
 
 Reads the save games (`SAVEn.GAM`) of Master of Orion II 1.31 and shows their contents. Implementation:
-`src/save/` (reader and writer, own record types) and `src/cli/src/save_commands.cpp`; the file layout is described in
+`src/save/` (reader, writer and the named-field layer, own record types) and `src/cli/src/save_commands.cpp`; the file layout is described in
 [`../re/formats/save.md`](../re/formats/save.md). General conventions (`--json`, exit codes, no prompts):
 [`README.md`](README.md).
 
@@ -19,9 +19,12 @@ usage: openmoo2-tool [--json] save dump FILE [--region NAME] [--all]
 
 - **info**: size (and whether it is the standard 208,000 bytes), description, stardate, last save slot, generator
   state, numbers of stars, planets, used colonies, ships and the empires with leader, race and treasury.
-- **dump**: every named field of every record. Regions: `header`, `colony`, `planet`, `star`, `player`, `ship`
-  (`--region` shows one). Without `--all` only used slots are listed (colony owner not 0xFF, the first `planet_count`
-  planets, `star_count` stars, `player_count` players, ships whose mode is not 5); with `--all` every slot, so a dump
+- **dump**: every named field of every record. Regions: `header`, `colony`, `planet`, `star`, `leader`, `player`,
+  `ship` and the tables after the ships (`popup_order`, `galaxy`, `history_head`, `turn_counter`, `history_max`,
+  `report_flags`, `event`, `msg`, `msg_state`, `msg_flags`, `council`, `invaders`, `map_view`); `--region` shows one,
+  a wrong name lists them all. Without `--all` only used slots are listed (colony owner not 0xFF, the first
+  `planet_count` planets, `star_count` stars, `player_count` players, leaders whose status is not 0xFF, events whose
+  state is not 0, ships whose mode is not 5; the message queue only with `--all`); with `--all` every slot, so a dump
   can be compared field by field with another reader. Text mode prints `name=value` for the non-zero fields.
 
 Any file of at least 203,596 bytes (the end of the ship table) is read; bytes after it are kept as the tail. Table
@@ -51,14 +54,37 @@ openmoo2-tool --json save dump SAVE1.GAM --all
 "header": {...}, "colony": [...], "planet": [...], "star": [...], "player": [...], "ship": [...]}}`. `header` is an
 object of fields (plus `index` 0 and `offset` 0); every other region is an array of `{"index", "offset" (file offset of
 the record), <fields>}`. Fields are numbers (signed ones as such) or strings (UTF-8; the file holds Latin-1); array
-fields have their index appended (`pop_job0`..`pop_job15`, `queue0`..). The field names are those of
+fields have their index appended (`pop_job0`..`pop_job41`, `queue0`..`queue6`); byte arrays (`history0`..,
+`lane_blocked_bits`, `specials`) are hex strings. The field names are those of
 `original/tools/turncmp/savecmp.py` and part of the interface. Unnamed bytes are not dumped; the library keeps them,
 so writing a read save reproduces the file byte for byte (`openmoo2::save::serialize_save`).
+
+## Library: named fields and the writer (`src/save`, #103)
+
+- `save/fields.hpp`: every field of the table above by name. `regions()` lists the tables (`RegionDef`: name, file
+  offset of the first record, record size, count, `FieldDef`s with offset, width and kind), `get_field` /
+  `describe_region` read, `set_field` (numbers) and `set_field_text` (text and hex) write. A write checks the width and
+  signedness of the field and fails with `value_out_of_range` (message `colony[3].planet: value 70000 does not fit u16
+  (0..65535)`, plus file offset) or `unknown_field`; it goes through the typed record, so a typed member (`Colony::planet`)
+  and the same field by name always agree, and no other byte changes. The tables (`src/save/src/field_tables.cpp`) are
+  **generated** from the Python reference by `py -3 -I scripts/gen_save_fields.py` (`--check` is a ctest), so both tools
+  name the same fields.
+- `serialize_save` fails with the record, field and value for a text longer than its field (or with a NUL inside), a
+  table with the wrong number of slots or a count above its table. `check_original_layout` /
+  `serialize_original_save` / `write_original_save_file` additionally require what the original 1.31 loads: exactly
+  208,000 bytes, format version 0xE0, colony high-water mark within the table; the file is written through a temporary
+  file and replaces the target at the end.
+- `apply_game_state` (`save/game_state.hpp`) is the reverse of `to_game_state`: stars, nebulae, galaxy extent, stardate,
+  current player and each empire's colour and contacts go back into the save; every other byte stays, so a state read
+  from a save and applied to it changes nothing.
+- The remake-only data of ADR 0007 (sidecar) is a separate work package; nothing here writes a sidecar.
 
 ## Tests
 
 `tests/save/`: unit tests with synthetic saves (round trip, offsets, errors, the commands), a libFuzzer target
 (`fuzz_save`, seeds from `tests/fuzz/make_save_seeds.py`) and two checks that need your own saves: set `MOO2_SAVE_DIR`
 to a folder with `*.GAM` files (searched recursively; nothing is copied) before configuring. They then check that every
-save round-trips byte for byte and that all field values equal those of the Python reference `savecmp.py`
-(`tests/save/parity_check.py`).
+save round-trips byte for byte (also through `serialize_original_save` and `to_game_state` + `apply_game_state`), that
+every region can be described, and that all field values equal those of the Python reference `savecmp.py`
+(`tests/save/parity_check.py`). A save written by the remake was loaded in the original 1.31 (headless DOSBox, on a
+copy) as the last check of #103; see the issue for the result.
