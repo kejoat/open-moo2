@@ -26,6 +26,7 @@ std::uint16_t u16_at(const SaveFile& s, std::size_t file_offset) {
 }
 
 // Largest galaxy of the original (72 stars): 1518 x 1200 galaxy units.
+constexpr std::size_t kColonyOutpostOffset = 6;  // colony byte +6: non-zero = an outpost
 constexpr std::uint16_t kMaxGalaxyWidth = 1518;
 constexpr std::uint16_t kMaxGalaxyHeight = 1200;
 
@@ -177,7 +178,12 @@ Expected<sim::GameState, SaveError> to_game_state(const SaveFile& save, std::str
         if (s.mode > 2) {
             continue;  // free slots and queued ships are not on the map
         }
-        sim::Ship ship{.owner = s.owner, .mode = s.mode, .star_or_trip = s.star_or_trip, .x = s.x, .y = s.y};
+        sim::Ship ship{.owner = s.owner,
+                       .mode = s.mode,
+                       .star_or_trip = s.star_or_trip,
+                       .x = s.x,
+                       .y = s.y,
+                       .trip_turns_left = s.trip_turns_left};
         ship.hull = s.raw[kShipHullOffset];
         ship.shield = s.raw[kShipShieldOffset];
         for (std::size_t k = 0; k < sim::kSpecialBytes; ++k) {
@@ -193,7 +199,10 @@ Expected<sim::GameState, SaveError> to_game_state(const SaveFile& save, std::str
         // Range buildings of the scanner rule: building ids 40, 8 and 41 add 2, 4 and 6 parsecs.
         const auto built = [&c](std::size_t id) { return c.raw[kColonyBuildingOffset + id] != 0; };
         const auto bonus = static_cast<std::uint8_t>((built(40) ? 2 : 0) + (built(8) ? 4 : 0) + (built(41) ? 6 : 0));
-        g.colonies.push_back({.owner = c.owner, .star = save.planets[c.planet].star, .range_bonus = bonus});
+        g.colonies.push_back({.owner = c.owner,
+                              .star = save.planets[c.planet].star,
+                              .range_bonus = bonus,
+                              .outpost = c.raw[kColonyOutpostOffset] != 0});
     }
     for (std::size_t i = 0; i < block->nebula_count; ++i) {
         const NebulaRecord& n = block->nebulae[i];

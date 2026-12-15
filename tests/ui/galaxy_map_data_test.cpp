@@ -2,13 +2,15 @@
 // owner's PC only; docs/re/galaxy-map.md "Verification"). Runs when MOO2_LBX_DIR names the data folder and
 // OPENMOO2_GALAXY_CASES a local text file with one case per line:
 //
-//   <save.GAM> <capture.png> [view=scale,x,y] [parallax=x0,y0,x1,y1,x2,y2] [ignore=x,y,w,h]... [textonly=1]
+//   <save.GAM> <capture.png> [view=scale,x,y] [parallax=x0,y0,x1,y1,x2,y2] [phase=n] [ignore=x,y,w,h]... [textonly=1]
 //
-// view/parallax: the map state the capture shows (default: what the original shows after loading the save). ignore:
-// rectangles with things the remake does not draw yet that depend on the save (star names, fleets, the mouse pointer).
-// textonly=1: only the pixels the star names change (ours drawn with and without names) are compared, for captures
-// with things not drawn yet all over the map (wormhole lines of explored stars). Otherwise every other pixel of the
-// 640x480 screen must be equal, except the panel readouts and buttons listed below.
+// phase: the animation counter 0..7 of the movement lines (a capture shows one phase; `phase=any` takes the best of the
+// eight, for captures whose phase was not recorded). view/parallax: the map state the capture shows (default: what the
+// original shows after loading the save). ignore: rectangles with things the remake does not draw yet that depend on
+// the save (star names, fleets, the mouse pointer). textonly=1: only the pixels the star names change (ours drawn with
+// and without names) are compared, for captures with things not drawn yet all over the map (wormhole lines of explored
+// stars). Otherwise every other pixel of the 640x480 screen must be equal, except the panel readouts and buttons listed
+// below.
 #include <catch2/catch_test_macros.hpp>
 #include <fstream>
 #include <iterator>
@@ -85,10 +87,11 @@ TEST_CASE("galaxy map: the static layers equal DOSBox captures of the original (
         std::vector<render::Rect> ignore = kNotDrawnYet;
         std::string word;
         bool text_only = false;
+        bool any_phase = false;
         while (words >> word) {
             const auto eq = word.find('=');
             REQUIRE(eq != std::string::npos);
-            const std::vector<int> v = numbers(word.substr(eq + 1));
+            const std::vector<int> v = word == "phase=any" ? std::vector<int>{} : numbers(word.substr(eq + 1));
             const std::string key = word.substr(0, eq);
             if (key == "view" && v.size() == 3) {
                 viewport.scale = static_cast<std::uint16_t>(v[0]);
@@ -98,6 +101,10 @@ TEST_CASE("galaxy map: the static layers equal DOSBox captures of the original (
                 for (std::size_t k = 0; k < 3; ++k) {
                     parallax[k] = {v[2 * k], v[2 * k + 1]};
                 }
+            } else if (key == "phase" && word == "phase=any") {
+                any_phase = true;
+            } else if (key == "phase" && v.size() == 1) {
+                viewport.animation = static_cast<std::uint8_t>(v[0] & 7);
             } else if (key == "textonly" && v.size() == 1) {
                 text_only = v[0] != 0;
             } else if (key == "ignore" && v.size() == 4) {
@@ -109,6 +116,40 @@ TEST_CASE("galaxy map: the static layers equal DOSBox captures of the original (
         const sim::GalaxyView view = sim::galaxy_view(*state, state->current_player);
         auto art = ui::load_galaxy_map_art(assets, view);
         REQUIRE(art);
+        std::ifstream cap(content::from_utf8(capture_path), std::ios::binary);
+        const std::vector<std::uint8_t> bytes{std::istreambuf_iterator<char>(cap), {}};
+        auto png = formats::decode_png(bytes);
+        REQUIRE(png);
+        REQUIRE(png->width == 640);
+        REQUIRE(png->height == 480);
+        if (any_phase) {
+            // The capture shows an unknown phase of the movement lines: take the one that matches best.
+            std::size_t best_diff = ~std::size_t{0};
+            std::uint8_t best_phase = 0;
+            for (std::uint8_t p = 0; p < 8; ++p) {
+                viewport.animation = p;
+                ui::Surface probe;
+                ui::draw_galaxy_map(probe, **art, view, viewport, parallax);
+                const formats::Palette probe_pal = probe.rgb_palette();
+                std::size_t diff = 0;
+                for (std::int32_t y = 0; y < 480; ++y) {
+                    for (std::int32_t x = 0; x < 640; ++x) {
+                        const formats::Rgb c = probe_pal.colors[probe.pixels().at({x, y})];
+                        const std::size_t at = (static_cast<std::size_t>(y) * 640 + static_cast<std::size_t>(x)) * 3;
+                        if ((png->rgb[at] != c.r || png->rgb[at + 1] != c.g || png->rgb[at + 2] != c.b) &&
+                            !inside(ignore, {x, y})) {
+                            ++diff;
+                        }
+                    }
+                }
+                if (diff < best_diff) {
+                    best_diff = diff;
+                    best_phase = p;
+                }
+            }
+            viewport.animation = best_phase;
+            WARN(capture_path << ": best movement-line phase " << static_cast<int>(best_phase));
+        }
         ui::Surface surface;
         ui::draw_galaxy_map(surface, **art, view, viewport, parallax);
         ui::Surface unnamed;
@@ -119,12 +160,6 @@ TEST_CASE("galaxy map: the static layers equal DOSBox captures of the original (
             }
             ui::draw_galaxy_map(unnamed, **art, hidden, viewport, parallax);
         }
-        std::ifstream cap(content::from_utf8(capture_path), std::ios::binary);
-        const std::vector<std::uint8_t> bytes{std::istreambuf_iterator<char>(cap), {}};
-        auto png = formats::decode_png(bytes);
-        REQUIRE(png);
-        REQUIRE(png->width == 640);
-        REQUIRE(png->height == 480);
         const formats::Palette pal = surface.rgb_palette();
         if (const std::string dump = content::environment_variable("OPENMOO2_GALAXY_DUMP"); !dump.empty()) {
             // Debug aid: our screen as PNG next to the comparison (dump folder + the capture's folder name).

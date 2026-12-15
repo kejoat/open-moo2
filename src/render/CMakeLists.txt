@@ -5,6 +5,7 @@ openmoo2_add_module(render
         src/blend.cpp
         src/framebuffer.cpp
         src/scaling.cpp
+        src/pattern_line.cpp
         src/sprite.cpp
         src/text.cpp
         src/test_pattern.cpp
