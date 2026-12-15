@@ -74,7 +74,12 @@ struct SystemSlot {
     std::uint8_t population = 0;      // colony pops (colony byte +10)
     std::uint8_t max_population = 0;  // the base rule only (size x climate, no trait or technology bonus)
     std::string owner_race{};         // race name of the colony's owner
+    // Ids of the colony's special buildings, in the fixed order the hover box lists them (kSpecialBuildingOrder).
+    std::vector<std::uint8_t> special_buildings{};
 };
+
+// The building ids the star system hover box lists (when the colony has them), in this order.
+inline constexpr std::array<std::uint8_t, 7> kSpecialBuildingOrder{41, 40, 8, 26, 27, 42, 47};
 
 // Maximum population of a planet by the base rule: (min(100, climate percent) x size base + 50) / 100, the climate
 // percents 25 x6, 40, 60, 80, 100 for toxic .. gaia and the size bases 5 .. 25 (docs/re/rule-tables.md). Trait and
@@ -86,6 +91,12 @@ struct SystemSlot {
     return static_cast<std::uint8_t>((percent * base + 50U) / 100U);
 }
 
+// One fleet of the bottom strip: the original shows one icon per empire (or monster owner) with a fleet in orbit.
+struct SystemFleet {
+    std::uint8_t owner = 0;    // 0..14: the strip slot
+    std::uint8_t picture = 0;  // icon picture number (docs/re/galaxy-map.md "Pictures"): BUFFER0 entry 273 + picture
+};
+
 struct StarSystemView {
     std::uint16_t star = 0;
     std::string name{};
@@ -94,6 +105,13 @@ struct StarSystemView {
     bool owner_known = false;        // the viewer has met an empire that owns a colony here: the name is shown
     std::uint32_t stardate_x10 = 0;  // orbit angles depend on it
     std::array<SystemSlot, kOrbitSlots> slots{};
+    // Fleets the viewer sees orbiting the star, in the galaxy map's fleet list order (fill_system_fleets).
+    std::vector<SystemFleet> fleets{};
+    // The viewer sees what is built on colonies only with a colony or a ship at the star, or as an omniscient player.
+    bool omniscient = false;
+    PlayerId viewer = 0;
+    bool gate_first = false;   // star byte +0x3F: first gate icon (picture 33)
+    bool gate_second = false;  // star byte +0x40: second gate icon (picture 21)
 };
 
 }  // namespace openmoo2::sim

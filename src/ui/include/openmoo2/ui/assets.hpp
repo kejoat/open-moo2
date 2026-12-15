@@ -52,6 +52,10 @@ public:
     // The game's E strings (ESTRINGS.LBX or the data's language variant, entry 0), addressed by number.
     [[nodiscard]] Expected<std::shared_ptr<const formats::StringTable>, std::string> e_strings();
 
+    // The tech / building name list of the data's language (TECHNAME.LBX, entry = language number; the building with id
+    // k has the name at index 295 + k, docs/re/star-system-popup.md). Names are the player's own data.
+    [[nodiscard]] Expected<std::shared_ptr<const std::vector<std::string>>, std::string> tech_names();
+
 private:
     Expected<std::shared_ptr<const formats::StringTable>, std::string> load_strings(bool h);
     using Key = std::tuple<std::string, std::size_t, std::size_t>;

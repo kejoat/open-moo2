@@ -111,6 +111,26 @@ constexpr LanguageArchives kLanguages[] = {{"ESTRGERM.LBX", "HGSTRNGS.LBX"},
                                            {"ESTRITAL.LBX", "HISTRNGS.LBX"}};
 }  // namespace
 
+Expected<std::shared_ptr<const std::vector<std::string>>, std::string> Assets::tech_names() {
+    if (!tech_names_) {
+        std::size_t language = 0;  // 0 English, then the order of the E-string archive variants (docs/re/setup.md)
+        std::size_t index = 1;
+        for (const LanguageArchives& l : kLanguages) {
+            if (files_->archive(l.e)) {
+                language = index;
+                break;
+            }
+            ++index;
+        }
+        auto bytes = files_->entry("TECHNAME.LBX", language);
+        if (!bytes) {
+            return Unexpected<std::string>{bytes.error()};
+        }
+        tech_names_ = std::make_shared<const std::vector<std::string>>(formats::packed_strings(*bytes));
+    }
+    return tech_names_;
+}
+
 Expected<std::shared_ptr<const formats::StringTable>, std::string> Assets::load_strings(bool h) {
     std::string_view archive = h ? kHStringArchive : "ESTRINGS.LBX";
     for (const LanguageArchives& l : kLanguages) {

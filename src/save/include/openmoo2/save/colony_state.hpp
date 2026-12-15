@@ -22,7 +22,9 @@ inline constexpr std::size_t kColonyNetOffset = 0xF3;             // s16 per kin
 inline constexpr std::size_t kColonyBuildingFlagsOffset = 0x136;  // u8 per building id 0..48
 inline constexpr std::size_t kPlayerRaceOffset = 0x25;
 inline constexpr std::size_t kPlayerGovernmentOffset = 0x89F;
-inline constexpr std::size_t kStarOfficerOffset = 0x42;  // u8 per player; 0xFF none
+inline constexpr std::size_t kStarGateFirstOffset = 0x3F;   // non-zero: the star has the first kind of gate (icon)
+inline constexpr std::size_t kStarGateSecondOffset = 0x40;  // non-zero: the star has the second kind of gate
+inline constexpr std::size_t kStarOfficerOffset = 0x42;     // u8 per player; 0xFF none
 
 // The colony screen's data for colony slot `colony`, seen by `viewer`. Fails (count_out_of_range, with the offset)
 // for a free or missing colony slot, a planet or owner outside their tables, a planet type above 9, scenery above 2, a

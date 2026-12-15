@@ -5,7 +5,7 @@
 // star shows its description paragraph instead. The icon of one of the player's own colonies opens the colony screen
 // (docs/re/colony-screen.md "Opening and leaving the screen"); the CLOSE button and Escape close the box.
 // The planet under the pointer gets corner brackets and a darkened info box (docs/re/star-system-popup.md "Hover").
-// Not drawn yet: fleet and gate icons, the star special line, the special-building line of the info box.
+// The bottom bar shows one icon per fleet owner and the gate icons. Not drawn yet: the star special line.
 #include <array>
 #include <cstdint>
 #include <functional>
@@ -69,7 +69,15 @@ struct PopupPlanet {
     bool own = false;
     std::uint16_t colony = sim::kNoColony;
     std::vector<std::string> info{};                          // the hover box's lines (top to bottom)
+    std::vector<std::int32_t> info_gaps{};                    // extra pixels above each line (same size as info)
     std::array<std::uint8_t, 3> bracket_colours{11, 13, 14};  // screen colours of bracket picture values 78, 80, 81
+};
+
+// One icon of the bottom strip (a fleet of one empire or monster owner) or a gate icon.
+struct PopupIcon {
+    std::uint8_t owner = 0;
+    std::shared_ptr<const render::Sprite> sprite{};
+    render::Point corner{};  // relative to the box
 };
 
 struct StarSystemPopupArt {
@@ -82,7 +90,9 @@ struct StarSystemPopupArt {
     std::vector<PopupPlanet> planets{};  // back to front (ascending sprite y, as the original sorts them)
     std::shared_ptr<const render::FontSet> fonts{};
     std::string title{};
-    std::string description{};  // the unexplored star's paragraph
+    std::string description{};       // the unexplored star's paragraph
+    std::vector<PopupIcon> ships{};  // the fleet strip, in owner order (the draw order)
+    std::vector<PopupIcon> gates{};
 };
 
 // Loads everything the box of `view` draws. Errors name the archive, the entry and the problem.

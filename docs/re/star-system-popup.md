@@ -70,12 +70,12 @@ the popup overwrites for the planet sprites (below).
    - **Light and colours:** the sprite's pixel values below 22 index the sprite's own 22-colour palette part, values
      of 22 and above are ordinary screen colours (32..143 in the samples). The 22-colour parts of all planets of the
      system are collected, reduced to 64 colours by a quantiser (a median-cut quantiser, not reproduced) and
-     written to screen colours **192..255**; the sprite is drawn through that mapping. A shading mask picture
+     written to screen colours **192..255** (the quantiser is reproduced exactly, see "Palette quantiser"); the sprite is drawn through that mapping. A shading mask picture
      (`BUFFER0` 143 + min(size, 4), 31 raw 31x31 frames, frame = the light direction `f`, clamped to 30) darkens it:
      mask value m (1..10) draws the colour that is **nearest** (squared distance over the 6-bit components, first
      index wins) to the planet colour scaled by `(100 - p[m-1]) / 100` with `p` = 0, 4, 9, 15, 22, 30, 39, 48, 56, 64
      (run-time table `shading_percent_table`; the static EXE holds 10, 20 .. 100, which the game overwrites), searching
-     colours **32..255** of the current palette; m = 0 leaves the colour. Verified: 376 of 376 shaded pixels of
+     the original's colour search (see "Palette quantiser"); m = 0 leaves the colour. Verified: 376 of 376 shaded pixels of
      one planet exact with the live palette.
 4. **Markers** (own colony / outpost of any empire, `BUFFER0` 35 + colour and 43 + colour, 8x7, colour = the
    owner's empire colour 0..7): top-left `(172 + dx - dim/2 - 8 + 2, 135 + dy - dim/2)` for a colony (colony byte +6
@@ -96,13 +96,13 @@ the popup overwrites for the planet sprites (below).
 Headless DOSBox Staging 0.83.1 (ids 11/12), English 1.31 install, sample save at stardate 3500.1. The remake's
 `ui::draw_star_system_popup` (data-gated test `tests/ui/star_system_popup_data_test.cpp`, cases in a local file)
 against two raw captures: the explored star (own colony in orbit 0, planets in orbits 2 and 3): all 87,081 compared
-pixels of the 347x273 box equal (the fleet icon strip of the bottom bar is ignored); the unexplored star: all
+pixels of the 347x273 box equal (the fleet icon strip was ignored then); the unexplored star: all
 93,451 pixels equal. The test tries every value of the frame counter (0..1599, one planet rotation phase each) and
 keeps the best, because the counter's value at the time of a capture is arbitrary (here 104: 24 of 40 frames for
 two planets, 26 of 39 for the third).
 
-Not reproduced: the fleet icons of the bottom bar and their hover texts, gate icons, the star special line, the monster
-variant, the special-building line of the hover box, the exact order of the 64-colour quantiser (see "Hover and details").
+Not reproduced: the hover texts of the fleet icons and gate icons, the star special line, the monster variant, the
+pulsing of the bracket colours (see "Hover and details" and "Details, part 3").
 
 ## Hover and details (issue #104, 2026-12-15, headless DOSBox 0.83.1, English 1.31, sample save)
 
@@ -115,10 +115,7 @@ variant, the special-building line of the hover box, the exact order of the 64-c
 - **Brackets (verified):** `BUFFER0` 75 (35 x 35, picture values 78, 80, 81 only) with its top-left at
   `(172 + dx - 17, 135 + dy - 17)` relative to the box (centred on the planet). The three values are recoloured: for a planet
   without colony screen colours 11, 13, 14 (the grey ramp 6.. plus value - 73; verified twice for one planet, a second
-  planet showed every shade 2 lower: the ramp may pulse over time, hypothesis); for the colony of the empire with colour 0
-  colours 76, 77, 79 (verified). The recolour routine takes `ramp base + (value - 73)`, base from a table indexed by the
-  owner's colour for other empires (table read from memory: 0, 232, 83, 40, 15, 0, 131, 196; not matching colour 0's
-  observed colours, so the other colours are unverified; the remake uses the grey ramp for them).
+  planet showed every shade 2 lower: the ramp may pulse over time, hypothesis); for a colony see "Details, part 3" (the earlier note of colours 76, 77, 79 was one moment of a pulsing ramp).
 - **Info box (verified):** top-left at box + (15, 49); text at box + (19, 54), font 2, horizontal spacing 1, line pitch 13,
   colour slot 1 = colour 67, slot 0 = colour 60. Width = widest line + 10, height = 12 + 13 x (lines - 1) + 7 (four lines 58,
   five lines with the special-building line 76). Background: every pixel below the box is replaced by the colour nearest to
@@ -132,17 +129,63 @@ variant, the special-building line of the hover box, the exact order of the 64-c
   population; colony: H 385 `"%d / %d pop"` (colony byte +10, maximum); (4) richness E (684, 423, 685, 450, 686), preceded by the
   gravity word (E 687..689) and a comma unless the gravity is normal; (5) planet special byte +0xF other than 0 and 11: E 697
   + value; special buildings of the colony (building ids 41, 40, 8, 26, 27, 42, 47 in this order, one line each, +5 px gap before
-  the first) print the building's name; the source of those names was not found (not reproduced). Gas giants (H 351) and
+  the first) print the building's name (see "Details, part 3"; the planet special then comes after them). Gas giants (H 351) and
   asteroid fields (H 352) show one line only (static).
 - **Maximum population:** the original asks the planet-maximum routine for the viewer; the remake uses the base rule only
   (`(climate percent x size base + 50) / 100`; verified 12 / 4 / 4 on three planets), trait and technology bonuses are missing.
 - **CLOSE button (verified):** the hover state does not change the picture (only the pointer differs). While the left button is
   held the label turns orange and the face changes; `BUFFER0` 82 (67 x 23, 2 frames) matches 38 % of the pressed pixels at
   box + (264, 236), so it is not the whole pressed state (not reproduced). Releasing outside the button keeps the box open.
-- **Fleet icon strip (static + one capture):** one icon per empire with a ship in the system, `BUFFER0` 273.. (hull pictures,
-  8 frames), first at box + (18, 241) for 17 x 14 (x = 18, y = (25 - height) / 2 + 236), step width + 3; the icon under the
-  pointer gets a darkened ship-data box like the planet box (not reproduced).
-- **Palette quantiser:** not examined (needs a capture of a system with five planet types).
+- Fleet strip, gate icons, special-building line, bracket colours and the quantiser: see "Details, part 3".
+
+## Details, part 3 (issue #104, 2026-12-15, headless DOSBox 0.83.1, English 1.31)
+
+Method: edited saves (ships of several owners at the home star, gate bytes, building flags, empire colours, "sees
+everything" byte) loaded in the original, popups opened and hovered by pointer moves, raw captures compared with the
+remake's `draw_star_system_popup` (data test, cases `ignore` / `hover` / `only`); static reading of the draw routines
+(Ghidra). *Verified* = pixel-equal.
+
+- **Fleet strip (verified):** the original's icon list (the galaxy map's fleet icon records) is walked in list order;
+  every record whose head ship has star field = this star and mode below 3 (i.e. the fleets in orbit: icon slots 0, 2, 3;
+  ordered fleets, whose star field is 1000 + target, and travelling ones are not) fills the strip slot of its owner
+  (owner 0..14, monsters included), a later fleet of the same owner overwrites the slot. The icon is `BUFFER0` entry
+  273 + picture number (the empire's colour 0..7, 8, monsters 9..14; the same numbers as the map icons), frame 0, at
+  `x = box + 18 + advance`, `y = box + (25 - height) / 2 + 236`, where the advance grows by `width + 3` for **every**
+  record taken (also one that a later fleet of the same owner overwrites) and the icons are drawn in owner order.
+  Only fleets the viewer sees are in the list (the galaxy map's visibility rules).
+  **The list order:** when at least one fleet is travelling (slot 5), the original sorts the records by slot number,
+  highest first, with a C `qsort` (comparator on the slot field): in-transit icons, then slot 3, 2, 1, 0; verified with a
+  14-record list (ties stayed in fleet order; for 16 and more records the library's quicksort may reorder ties, not
+  examined). Without a travelling fleet the list is the fleet order. (The galaxy map's draw order, "first entry on top",
+  follows the same list: the remake's map keeps the unsorted fleet order, see #113.)
+- **Gate icons (verified):** star byte +0x3F non-zero: `BUFFER0` 33 at box + (221, 243); star byte +0x40 non-zero:
+  `BUFFER0` 21 at box + (209, 244), or (221, 244) when the first gate is absent. Drawn after the strip. Hover texts of the
+  gate icons and fleet icons (a framed box in the top left of the box listing the owner's fleet label and ship counts by
+  class for the strip, a gate label with the owners' names for gates; text in the empire's colour) were captured but not
+  reproduced; the hovered icon is also drawn highlighted.
+- **Special building lines (verified):** for a planet with a colony (any owner, outposts included) the box lists, after the
+  richness line, one line per building the colony has among the ids 41, 40, 8, 26, 27, 42, 47, in this order, with
+  5 extra pixels above the first; then the planet's special (if any, 4 extra pixels when no building line precedes it,
+  static). Shown only if the viewer has a colony at the star, or a visible fleet of its own there, or the "sees
+  everything" byte. The names are the building table's name pointers, which the game fills from the name list
+  `TECHNAME.LBX` (the entry of the data's language): the name of building id k is list item 295 + k (index 295 is the
+  "no building" item; the runtime name pointers of all 49 ids form one contiguous block that starts at item 295; items 295 and 343 are the first and last in English and German).
+- **Bracket colours (verified, one capture per colour):** no brackets for asteroid fields. For a colony the owner's colour
+  decides: colour 0 draws the picture values as they are (78, 80, 81; this ramp pulses in the original: other captures showed
+  the three colours two steps lower), colours 1..7 map the values (78, 80, 81) to screen colours 102/104/105, 114/116/117,
+  37/39/40, 67/69/70, 151/152/154, 47/48/50, 90/92/93. A planet without colony: the grey ramp (11, 13, 14).
+- **Palette quantiser (verified: three systems with 66 collected colours pixel-equal):** every present planet (orbit
+  order) adds all colours of its picture's palette part, duplicates kept. With more than 64, a median cut runs on the 6-bit
+  values: start with one cube of all colours; repeat until 64 cubes: take the cube with more than one colour that has the
+  widest range on any axis (first cube wins ties); axis = the longest range (red wins ties with green and blue, green with
+  blue); stable sort of its colours ascending along the axis; weight of each colour = the larger gap to its neighbours
+  along the axis (the end colours: the one gap), at least 1; walk from the first colour, subtracting weights from half the
+  total (less the first weight), until it is not positive; the colours up to there stay, the rest form the new cube; both
+  cubes shrink to their bounding boxes. Result colour = the middle of the bounding box per channel (integer). Fewer than
+  64 colours are used as they are. The remap of a picture colour and the shading use the original's colour search:
+  palette entries ordered by red (equal reds by index), colour 0 skipped, candidates inside a window of the red, green and
+  blue values (first +-10, widening by 10 per round, up to 25 rounds), nearest by squared distance below 13000, first of
+  equals; this equals the earlier "nearest of 32..255" in the verified cases and fixes the rest.
 
 ## Interaction (static + observed)
 

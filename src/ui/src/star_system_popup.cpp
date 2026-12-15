@@ -44,9 +44,29 @@ constexpr std::int32_t kInfoHeightExtra = 7;  // box height = 12 + (lines - 1) x
 constexpr std::int32_t kDarkenPercent = 50;
 constexpr std::uint8_t kFrameTopRight = 66;  // outer top and right edges
 constexpr std::uint8_t kFrameInnerTop = 65;
-constexpr std::uint8_t kFrameInnerLeft = 64;                     // also the inner bottom edge
-constexpr std::uint8_t kFrameOuterLeft = 63;                     // outer left and bottom edges
-constexpr std::array<std::uint8_t, 3> kBracketOwn0{76, 77, 79};  // colour 0 empire (verified); others: hypothesis
+constexpr std::uint8_t kFrameInnerLeft = 64;  // also the inner bottom edge
+constexpr std::uint8_t kFrameOuterLeft = 63;  // outer left and bottom edges
+// Screen colours of the bracket picture values 78, 80, 81 for a colony of an empire with colour 0..7 (colour 0: the
+// picture's own values; the original shows them with a pulsing ramp, one capture each for the others).
+constexpr std::array<std::array<std::uint8_t, 3>, 8> kBracketRamps{{{78, 80, 81},
+                                                                    {102, 104, 105},
+                                                                    {114, 116, 117},
+                                                                    {37, 39, 40},
+                                                                    {67, 69, 70},
+                                                                    {151, 152, 154},
+                                                                    {47, 48, 50},
+                                                                    {90, 92, 93}}};
+constexpr std::size_t kShipIconEntry = 273;  // + icon picture number
+constexpr std::int32_t kShipIconX = 18;
+constexpr std::int32_t kShipIconGap = 3;
+constexpr std::int32_t kShipIconBarTop = 236;
+constexpr std::int32_t kShipIconBarHeight = 25;
+constexpr std::size_t kGateFirstEntry = 33;
+constexpr std::size_t kGateSecondEntry = 21;
+constexpr render::Point kGateAt{221, 243};       // first gate icon; the second is 12 pixels further left, one lower
+constexpr std::size_t kBuildingNameFirst = 295;  // TECHNAME index of building id 0
+constexpr std::int32_t kBuildingGap = 5;         // above the first special building line
+constexpr std::int32_t kSpecialGap = 4;          // above a planet special line that has no building lines
 constexpr std::size_t kTitleFormat = 362;
 constexpr std::size_t kTitleUnexplored = 363;
 constexpr std::size_t kDescriptionFirst = 15;  // + star class
@@ -131,41 +151,208 @@ std::int32_t colour_distance(const formats::Vga6& a, const formats::Vga6& b) {
     return dr * dr + dg * dg + db * db;
 }
 
-// Colours 192..255: the 22-colour palette parts of the box's planets, in drawing order, equal colours once. More than
-// 64 different colours are merged (nearest pair first; the original runs a median-cut quantiser, not reproduced).
-// `remap[k][v]` is the screen colour of value v of planet k's sprite.
+// Colours 192..255: the 22-colour palette parts of the box's planets (every planet adds all of its colours, equal
+// colours included, in orbit order) are reduced to 64 colours by the original's median-cut routine when there are more
+// than 64 (docs/re/star-system-popup.md "Palette quantiser"); fewer are used as they are.
 struct PlanetPalette {
     std::vector<formats::Vga6> colours{};
-    std::vector<std::array<std::uint8_t, 256>> remap{};
+    std::vector<std::array<std::uint8_t, 256>> remap{};  // [k][v]: screen colour of value v of planet k's sprite
 };
 
-PlanetPalette build_planet_palette(const std::vector<PopupPlanet>& planets) {
-    PlanetPalette out;
-    std::vector<formats::Vga6> list;
-    for (const PopupPlanet& p : planets) {
-        if (p.picture && p.picture->palette) {
-            for (const formats::Vga6& c : p.picture->palette->colours) {
-                if (std::find(list.begin(), list.end(), c) == list.end()) {
-                    list.push_back(c);
-                }
-            }
+struct Cube {
+    std::int32_t first = 0;
+    std::int32_t last = 0;
+    std::int32_t level = 0;
+    std::array<std::uint8_t, 3> lo{};
+    std::array<std::uint8_t, 3> hi{};
+};
+
+std::uint8_t channel(const formats::Vga6& c, std::int32_t axis) {
+    return axis == 0 ? c.r : axis == 1 ? c.g : c.b;
+}
+
+void shrink_cube(Cube& cube, const std::vector<formats::Vga6>& colours, const std::vector<std::int32_t>& order) {
+    cube.lo = {255, 255, 255};
+    cube.hi = {0, 0, 0};
+    for (std::int32_t i = cube.first; i <= cube.last; ++i) {
+        const formats::Vga6& c = colours[static_cast<std::size_t>(order[static_cast<std::size_t>(i)])];
+        for (std::int32_t a = 0; a < 3; ++a) {
+            const auto v = channel(c, a);
+            cube.lo[static_cast<std::size_t>(a)] = std::min(cube.lo[static_cast<std::size_t>(a)], v);
+            cube.hi[static_cast<std::size_t>(a)] = std::max(cube.hi[static_cast<std::size_t>(a)], v);
         }
     }
-    while (list.size() > kPlanetPaletteCount) {
-        std::int32_t best = std::numeric_limits<std::int32_t>::max();
-        std::size_t bj = 1;
-        for (std::size_t i = 0; i < list.size(); ++i) {
-            for (std::size_t j = i + 1; j < list.size(); ++j) {
-                const std::int32_t d = colour_distance(list[i], list[j]);
-                if (d < best) {
-                    best = d;
-                    bj = j;
+}
+
+// The original's palette reduction (a median cut): repeatedly split the cube with the widest colour range at the
+// point that halves the summed gaps between neighbouring colours along its longest axis; each result colour is the
+// middle of its cube's bounding box.
+std::vector<formats::Vga6> median_cut(const std::vector<formats::Vga6>& colours, std::size_t target) {
+    std::vector<std::int32_t> order(colours.size());
+    for (std::size_t i = 0; i < order.size(); ++i) {
+        order[i] = static_cast<std::int32_t>(i);
+    }
+    std::vector<Cube> cubes(1);
+    cubes[0].last = static_cast<std::int32_t>(colours.size()) - 1;
+    shrink_cube(cubes[0], colours, order);
+    const auto value = [&](std::int32_t i, std::int32_t axis) {
+        return static_cast<std::int32_t>(
+            channel(colours[static_cast<std::size_t>(order[static_cast<std::size_t>(i)])], axis));
+    };
+    while (cubes.size() < target) {
+        // The cube with the largest range on any axis (the first one wins ties); cubes of one colour are skipped.
+        std::int32_t pick = -1;
+        std::int32_t widest = 0;
+        for (std::size_t k = 0; k < cubes.size(); ++k) {
+            const Cube& c = cubes[k];
+            if (c.first == c.last || c.level >= 30000) {
+                continue;
+            }
+            for (std::size_t a = 0; a < 3; ++a) {
+                if (widest < c.hi[a] - c.lo[a]) {
+                    pick = static_cast<std::int32_t>(k);
+                    widest = c.hi[a] - c.lo[a];
                 }
             }
         }
-        list.erase(list.begin() + static_cast<std::ptrdiff_t>(bj));
+        if (pick < 0) {
+            break;
+        }
+        Cube cube = cubes[static_cast<std::size_t>(pick)];
+        const std::int32_t rr = cube.hi[0] - cube.lo[0];
+        const std::int32_t rg = cube.hi[1] - cube.lo[1];
+        const std::int32_t rb = cube.hi[2] - cube.lo[2];
+        const std::int32_t axis = (rr < rg || rr < rb) ? ((rg < rr || rg < rb) ? 2 : 1) : 0;
+        // Ascending along the axis; the original's bubble sort keeps equal colours in order.
+        std::stable_sort(order.begin() + cube.first, order.begin() + cube.last + 1,
+                         [&](std::int32_t a, std::int32_t b) {
+                             return channel(colours[static_cast<std::size_t>(a)], axis) <
+                                    channel(colours[static_cast<std::size_t>(b)], axis);
+                         });
+        std::vector<std::int32_t> weight(static_cast<std::size_t>(cube.last - cube.first + 1));
+        std::int32_t total = 0;
+        for (std::int32_t i = cube.first; i <= cube.last; ++i) {
+            std::int32_t w = 0;
+            if (i == cube.first) {
+                w = value(i + 1, axis) - value(i, axis);
+            } else if (i == cube.last) {
+                w = value(i, axis) - value(i - 1, axis);
+            } else {
+                w = std::max(value(i, axis) - value(i - 1, axis), value(i + 1, axis) - value(i, axis));
+            }
+            w = w == 0 ? 1 : w;
+            weight[static_cast<std::size_t>(i - cube.first)] = w;
+            total += w;
+        }
+        std::int32_t at = cube.first;
+        std::int32_t rest = total / 2 - weight[0];
+        while (rest > 0 && at < cube.last) {
+            ++at;
+            rest -= weight[static_cast<std::size_t>(at - cube.first)];
+        }
+        Cube added;
+        added.first = at + 1;
+        added.last = cube.last;
+        added.level = cube.level + 1;
+        cubes[static_cast<std::size_t>(pick)].last = at;
+        cubes[static_cast<std::size_t>(pick)].level = cube.level + 1;
+        shrink_cube(cubes[static_cast<std::size_t>(pick)], colours, order);
+        shrink_cube(added, colours, order);
+        cubes.push_back(added);
+    }
+    std::vector<formats::Vga6> out;
+    for (const Cube& c : cubes) {
+        out.push_back({static_cast<std::uint8_t>((c.hi[0] + c.lo[0]) / 2),
+                       static_cast<std::uint8_t>((c.hi[1] + c.lo[1]) / 2),
+                       static_cast<std::uint8_t>((c.hi[2] + c.lo[2]) / 2)});
+    }
+    return out;
+}
+
+// The original's colour search for remapping: palette entries sorted by red (equal reds by index), the colour 0
+// skipped, a window of the red, green and blue values that widens by 10 until it holds a candidate; the nearest
+// candidate (squared distance below 13000) wins, the first of equals.
+class ColourFinder {
+public:
+    explicit ColourFinder(const formats::Vga6Palette& palette) : palette_(&palette) {
+        for (std::size_t i = 0; i < order_.size(); ++i) {
+            order_[i] = static_cast<std::uint8_t>(i);
+        }
+        std::stable_sort(order_.begin(), order_.end(),
+                         [&](std::uint8_t a, std::uint8_t b) { return palette[a].r < palette[b].r; });
+        std::size_t k = 0;
+        for (std::int32_t red = 0; red <= 64; ++red) {
+            while (k < order_.size() && palette[order_[k]].r < red) {
+                ++k;
+            }
+            start_[static_cast<std::size_t>(red)] = k;
+        }
+    }
+
+    [[nodiscard]] std::uint8_t closest(const formats::Vga6& want) const {
+        std::int32_t lo_r = want.r;
+        std::int32_t hi_r = want.r;
+        std::int32_t lo_g = want.g;
+        std::int32_t hi_g = want.g;
+        std::int32_t lo_b = want.b;
+        std::int32_t hi_b = want.b;
+        for (std::int32_t round = 0; round < 26; ++round) {
+            lo_r = lo_r < 11 ? 0 : lo_r - 10;
+            hi_r = hi_r < 0x35 ? hi_r + 10 : 0x40;
+            lo_g = lo_g < 11 ? 0 : lo_g - 10;
+            hi_g = hi_g < 0x35 ? hi_g + 10 : 0x3F;
+            lo_b = lo_b < 11 ? 0 : lo_b - 10;
+            hi_b = hi_b < 0x35 ? hi_b + 10 : 0x3F;
+            std::int32_t best = 13000;
+            std::int32_t found = -1;
+            for (std::size_t k = start_[static_cast<std::size_t>(lo_r)]; k < start_[static_cast<std::size_t>(hi_r)];
+                 ++k) {
+                const std::uint8_t i = order_[k];
+                const formats::Vga6& c = (*palette_)[i];
+                if (c.g >= lo_g && c.g <= hi_g && c.b >= lo_b && c.b <= hi_b && i != 0) {
+                    const std::int32_t d = colour_distance(c, want);
+                    if (d < best) {
+                        best = d;
+                        found = i;
+                    }
+                }
+            }
+            if (found >= 0) {
+                return static_cast<std::uint8_t>(found);
+            }
+        }
+        return 0;
+    }
+
+private:
+    const formats::Vga6Palette* palette_;
+    std::array<std::uint8_t, 256> order_{};
+    std::array<std::size_t, 65> start_{};
+};
+
+// Writes colours 192..255 of `palette` and works out each planet's value remap against the result.
+PlanetPalette build_planet_palette(const std::vector<PopupPlanet>& planets, formats::Vga6Palette& palette) {
+    PlanetPalette out;
+    std::vector<const PopupPlanet*> by_orbit;
+    for (const PopupPlanet& p : planets) {
+        by_orbit.push_back(&p);
+    }
+    std::stable_sort(by_orbit.begin(), by_orbit.end(),
+                     [](const PopupPlanet* a, const PopupPlanet* b) { return a->orbit < b->orbit; });
+    std::vector<formats::Vga6> list;
+    for (const PopupPlanet* p : by_orbit) {
+        if (p->picture && p->picture->palette) {
+            list.insert(list.end(), p->picture->palette->colours.begin(), p->picture->palette->colours.end());
+        }
+    }
+    if (list.size() > kPlanetPaletteCount) {
+        list = median_cut(list, kPlanetPaletteCount);
     }
     out.colours = list;
+    for (std::size_t i = 0; i < kPlanetPaletteCount; ++i) {
+        palette[kPlanetPaletteFirst + i] = list.empty() ? formats::Vga6{} : list[std::min(i, list.size() - 1)];
+    }
+    const ColourFinder finder(palette);
     for (const PopupPlanet& p : planets) {
         std::array<std::uint8_t, 256> map{};
         for (std::size_t v = 0; v < map.size(); ++v) {
@@ -174,17 +361,8 @@ PlanetPalette build_planet_palette(const std::vector<PopupPlanet>& planets) {
         if (p.picture && p.picture->palette) {
             const auto& part = *p.picture->palette;
             for (std::size_t i = 0; i < part.colours.size(); ++i) {
-                std::int32_t best = std::numeric_limits<std::int32_t>::max();
-                std::size_t at = 0;
-                for (std::size_t k = 0; k < list.size(); ++k) {
-                    const std::int32_t d = colour_distance(part.colours[i], list[k]);
-                    if (d < best) {
-                        best = d;
-                        at = k;
-                    }
-                }
                 if (part.start + i < map.size()) {
-                    map[part.start + i] = static_cast<std::uint8_t>(kPlanetPaletteFirst + at);
+                    map[part.start + i] = finder.closest(part.colours[i]);
                 }
             }
         }
@@ -193,23 +371,14 @@ PlanetPalette build_planet_palette(const std::vector<PopupPlanet>& planets) {
     return out;
 }
 
-// Shading: the colour nearest (first of equals) to `colour` scaled by (100 - percent) / 100, searched over 32..255.
-std::uint8_t shaded_index(const formats::Vga6Palette& palette, std::uint8_t colour, std::uint8_t mask) {
+// Shading: the original's colour search (ColourFinder) for the colour scaled by (100 - percent) / 100.
+std::uint8_t shaded_index(const ColourFinder& finder, const formats::Vga6Palette& palette, std::uint8_t colour,
+                          std::uint8_t mask) {
     const std::int32_t percent = kShadingPercent[std::min<std::size_t>(mask - 1U, kShadingPercent.size() - 1)];
     const formats::Vga6& c = palette[colour];
-    const formats::Vga6 target{static_cast<std::uint8_t>(c.r * (100 - percent) / 100),
-                               static_cast<std::uint8_t>(c.g * (100 - percent) / 100),
-                               static_cast<std::uint8_t>(c.b * (100 - percent) / 100)};
-    std::int32_t best = std::numeric_limits<std::int32_t>::max();
-    std::uint8_t at = static_cast<std::uint8_t>(kSearchFirst);
-    for (std::size_t i = kSearchFirst; i < palette.size(); ++i) {
-        const std::int32_t d = colour_distance(palette[i], target);
-        if (d < best) {
-            best = d;
-            at = static_cast<std::uint8_t>(i);
-        }
-    }
-    return at;
+    return finder.closest({static_cast<std::uint8_t>(c.r * (100 - percent) / 100),
+                           static_cast<std::uint8_t>(c.g * (100 - percent) / 100),
+                           static_cast<std::uint8_t>(c.b * (100 - percent) / 100)});
 }
 
 bool inside(const render::ClipRect& clip, std::int32_t x, std::int32_t y) {
@@ -287,6 +456,7 @@ void draw_planet(Surface& surface, const PlanetPalette& pal, std::size_t k, cons
         mask = rasterize(*p.masks[mf]);
     }
     const formats::Vga6Palette& palette = surface.palette();
+    const ColourFinder finder(palette);
     std::array<std::array<std::int16_t, 256>, 11> cache;
     for (auto& row : cache) {
         row.fill(-1);
@@ -304,7 +474,7 @@ void draw_planet(Surface& surface, const PlanetPalette& pal, std::size_t k, cons
             if (m != 0) {
                 const std::size_t row = std::min<std::size_t>(m, 10);
                 if (cache[row][mapped] < 0) {
-                    cache[row][mapped] = shaded_index(palette, mapped, m);
+                    cache[row][mapped] = shaded_index(finder, palette, mapped, m);
                 }
                 out = static_cast<std::uint8_t>(cache[row][mapped]);
             }
@@ -335,8 +505,15 @@ void draw_info_box(Surface& surface, const StarSystemPopupArt& art, const PopupP
         widest = std::max(widest, render::text_width(*art.fonts, style, line));
     }
     const auto lines = static_cast<std::int32_t>(p.info.size());
+    const auto gap_before = [&](std::int32_t i) {
+        return static_cast<std::size_t>(i) < p.info_gaps.size() ? p.info_gaps[static_cast<std::size_t>(i)] : 0;
+    };
+    std::int32_t gaps = 0;
+    for (std::int32_t i = 0; i < lines; ++i) {
+        gaps += gap_before(i);
+    }
     const std::int32_t w = widest + kInfoWidthExtra;
-    const std::int32_t h = 12 + (lines - 1) * kInfoPitch + kInfoHeightExtra;
+    const std::int32_t h = 12 + (lines - 1) * kInfoPitch + kInfoHeightExtra + gaps;
     const std::int32_t x0 = origin.x + kInfoBoxAt.x;
     const std::int32_t y0 = origin.y + kInfoBoxAt.y;
     const std::int32_t x1 = x0 + w - 1;
@@ -386,8 +563,10 @@ void draw_info_box(Surface& surface, const StarSystemPopupArt& art, const PopupP
             put_clipped(fb, clip, x, y, c);
         }
     }
+    std::int32_t extra = 0;
     for (std::int32_t i = 0; i < lines; ++i) {
-        render::draw_text(fb, *art.fonts, style, {x0 + kInfoTextDx, y0 + kInfoTextDy + i * kInfoPitch},
+        extra += gap_before(i);
+        render::draw_text(fb, *art.fonts, style, {x0 + kInfoTextDx, y0 + kInfoTextDy + i * kInfoPitch + extra},
                           p.info[static_cast<std::size_t>(i)], &clip);
     }
 }
@@ -395,7 +574,7 @@ void draw_info_box(Surface& surface, const StarSystemPopupArt& art, const PopupP
 // The corner brackets: the 35x35 picture centred on the planet, its three shades recoloured to the owner's ramp.
 void draw_brackets(Surface& surface, const StarSystemPopupArt& art, const PopupPlanet& p, render::Point origin,
                    const render::ClipRect& clip) {
-    if (!art.bracket) {
+    if (!art.bracket || p.kind == 1) {  // an asteroid field gets no brackets
         return;
     }
     const std::vector<std::uint8_t> pic = rasterize(*art.bracket);
@@ -556,6 +735,58 @@ Expected<std::shared_ptr<const StarSystemPopupArt>, std::string> load_star_syste
         auto r = t->at(n);
         return r ? std::string{*r} : std::string{};
     };
+    {
+        // The strip: icon x = 18 + the widths (+3 each) of all earlier fleets of the list; a second fleet of the same
+        // owner moves that owner's icon to the later position (the table slot is overwritten).
+        std::array<std::optional<PopupIcon>, 15> slots{};
+        std::int32_t advance = 0;
+        for (const sim::SystemFleet& f : view.fleets) {
+            auto sprite = assets.sprite(kArchive, kShipIconEntry + f.picture);
+            if (!sprite) {
+                return Unexpected<std::string>{sprite.error()};
+            }
+            PopupIcon icon;
+            icon.owner = f.owner;
+            icon.sprite = *sprite;
+            icon.corner = {kShipIconX + advance, (kShipIconBarHeight - (*sprite)->size.h) / 2 + kShipIconBarTop};
+            advance += (*sprite)->size.w + kShipIconGap;
+            if (f.owner < slots.size()) {
+                slots[f.owner] = std::move(icon);
+            }
+        }
+        for (auto& icon : slots) {
+            if (icon) {
+                art->ships.push_back(std::move(*icon));
+            }
+        }
+        const auto add_gate = [&](bool present, std::size_t entry, std::int32_t dx,
+                                  std::int32_t dy) -> Expected<bool, std::string> {
+            if (!present) {
+                return true;
+            }
+            auto sprite = assets.sprite(kArchive, entry);
+            if (!sprite) {
+                return Unexpected<std::string>{sprite.error()};
+            }
+            art->gates.push_back({.owner = 0, .sprite = *sprite, .corner = {kGateAt.x + dx, kGateAt.y + dy}});
+            return true;
+        };
+        if (auto r = add_gate(view.gate_first, kGateFirstEntry, 0, 0); !r) {
+            return Unexpected<std::string>{r.error()};
+        }
+        if (auto r = add_gate(view.gate_second, kGateSecondEntry, view.gate_first ? -12 : 0, 1); !r) {
+            return Unexpected<std::string>{r.error()};
+        }
+    }
+    std::shared_ptr<const std::vector<std::string>> names;
+    if (auto t = assets.tech_names()) {
+        names = *t;
+    }
+    const bool details = view.omniscient ||
+                         std::any_of(view.slots.begin(), view.slots.end(),
+                                     [](const sim::SystemSlot& s) { return s.present && s.own; }) ||
+                         std::any_of(view.fleets.begin(), view.fleets.end(),
+                                     [&](const sim::SystemFleet& f) { return f.owner == view.viewer; });
     std::size_t rank = 0;
     // The original swaps width and height in the sun's centring.
     art->sun_corner = {(kPopupSize.w - (*sun)->size.h) / 2, (kPopupSize.h - (*sun)->size.w) / 2};
@@ -671,12 +902,26 @@ Expected<std::shared_ptr<const StarSystemPopupArt>, std::string> load_star_syste
                 p.info.push_back(slot.gravity == 1 ? richness
                                                    : text(estrings, kEGravity[std::min<std::size_t>(slot.gravity, 2)]) +
                                                          ", " + richness);
+                // Special buildings (listed only when the viewer has a colony or a ship here, or sees everything),
+                // then the planet's special; a special without buildings above it gets 4 extra pixels.
+                bool buildings_shown = false;
+                if (details && slot.colony != sim::kNoColony) {
+                    for (const std::uint8_t id : slot.special_buildings) {
+                        const std::size_t at = kBuildingNameFirst + id;
+                        p.info.push_back(names && at < names->size() ? (*names)[at] : std::string{});
+                        p.info_gaps.resize(p.info.size() - 1, 0);
+                        p.info_gaps.push_back(buildings_shown ? 0 : kBuildingGap);
+                        buildings_shown = true;
+                    }
+                }
                 if (slot.special != 0 && slot.special != 11) {
                     p.info.push_back(text(estrings, kESpecialFirst + slot.special));
+                    p.info_gaps.resize(p.info.size() - 1, 0);
+                    p.info_gaps.push_back(buildings_shown ? 0 : kSpecialGap);
                 }
             }
-            if (slot.colony != sim::kNoColony && slot.owner_colour == 0) {
-                p.bracket_colours = kBracketOwn0;
+            if (slot.colony != sim::kNoColony) {
+                p.bracket_colours = kBracketRamps[std::min<std::size_t>(slot.owner_colour, 7)];
             }
         }
         p.own = slot.own && !slot.outpost;
@@ -761,12 +1006,8 @@ void draw_star_system_popup(Surface& surface, const StarSystemPopupArt& art, ren
     auto& fb = surface.pixels();
     surface.draw(*art.frame, origin);
     if (art.explored) {
-        const PlanetPalette pal = build_planet_palette(art.planets);
         formats::Vga6Palette palette = surface.palette();
-        for (std::size_t i = 0; i < kPlanetPaletteCount; ++i) {
-            palette[kPlanetPaletteFirst + i] =
-                pal.colours.empty() ? formats::Vga6{} : pal.colours[std::min(i, pal.colours.size() - 1)];
-        }
+        const PlanetPalette pal = build_planet_palette(art.planets, palette);
         surface.set_palette(palette);
         const auto draw_sun = [&] {
             if (art.sun) {
@@ -790,6 +1031,12 @@ void draw_star_system_popup(Surface& surface, const StarSystemPopupArt& art, ren
         if (hover && *hover < art.planets.size()) {
             draw_brackets(surface, art, art.planets[*hover], origin, clip);
             draw_info_box(surface, art, art.planets[*hover], origin, clip);
+        }
+        for (const PopupIcon& icon : art.ships) {
+            surface.draw(*icon.sprite, {origin.x + icon.corner.x, origin.y + icon.corner.y});
+        }
+        for (const PopupIcon& icon : art.gates) {
+            surface.draw(*icon.sprite, {origin.x + icon.corner.x, origin.y + icon.corner.y});
         }
     } else if (art.fonts && !art.description.empty()) {
         render::TextStyle style;

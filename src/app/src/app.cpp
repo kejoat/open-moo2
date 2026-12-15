@@ -509,6 +509,10 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_galaxy_map(const Options
             OPENMOO2_LOG_WARN("app", "{}", system.error().message);
             return ui::Transition::stay();
         }
+        // The fleet strip of the box needs the galaxy map's visibility rules: derive the view from the save again.
+        if (auto state = save::to_game_state(*session.save, name)) {
+            sim::fill_system_fleets(*system, sim::galaxy_view(*state, session.viewer));
+        }
         auto popup_art = ui::load_star_system_popup_art(*session.assets, *system);
         if (!popup_art) {
             OPENMOO2_LOG_WARN("app", "star system popup: {}", popup_art.error());

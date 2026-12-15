@@ -123,10 +123,14 @@ Expected<sim::StarSystemView, SaveError> to_star_system_view(const SaveFile& sav
     }
     sim::StarSystemView v;
     v.star = star;
+    v.viewer = viewer;
+    v.omniscient = viewer < save.players.size() && save.players[viewer].raw[kPlayerOmniscientOffset] != 0;
     const Star& star_record = save.stars[star];
     v.name = star_record.name;
     v.star_class = star_record.color;
     v.stardate_x10 = save.header.stardate_x10;
+    v.gate_first = star_record.raw[kStarGateFirstOffset] != 0;
+    v.gate_second = star_record.raw[kStarGateSecondOffset] != 0;
     v.explored = viewer < 8 && ((star_record.raw[kStarExploredOffset] >> viewer) & 1U) != 0;
     const auto known = [&](sim::PlayerId owner) {
         return owner == viewer ||
@@ -162,6 +166,11 @@ Expected<sim::StarSystemView, SaveError> to_star_system_view(const SaveFile& sav
             }
             if (slot.owner < save.players.size()) {
                 slot.owner_colour = save.players[slot.owner].raw[kPlayerColourOffset];
+            }
+            for (const std::uint8_t id : sim::kSpecialBuildingOrder) {
+                if (colony.raw[kColonyBuildingFlagsOffset + id] != 0) {
+                    slot.special_buildings.push_back(id);
+                }
             }
             v.owner_known = v.owner_known || known(slot.owner);
         }

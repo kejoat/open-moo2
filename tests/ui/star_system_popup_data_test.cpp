@@ -27,6 +27,7 @@
 #include "openmoo2/formats/png.hpp"
 #include "openmoo2/save/colony_state.hpp"
 #include "openmoo2/save/game_state.hpp"
+#include "openmoo2/sim/player_view.hpp"
 #include "openmoo2/ui/star_system_popup.hpp"
 
 using namespace openmoo2;
@@ -123,6 +124,11 @@ TEST_CASE("star system popup: the box equals DOSBox captures of the original (ne
         auto view =
             save::to_star_system_view(*save, static_cast<std::uint16_t>(star), block->current_player, save_path);
         REQUIRE(view);
+        {
+            auto state = save::to_game_state(*save, save_path);
+            REQUIRE(state);
+            sim::fill_system_fleets(*view, sim::galaxy_view(*state, block->current_player));
+        }
         auto art = ui::load_star_system_popup_art(assets, *view);
         REQUIRE(art);
         const render::Point origin = ui::popup_origin({sx, sy});
