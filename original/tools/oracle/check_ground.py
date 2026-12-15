@@ -4,7 +4,7 @@ r"""Oracle checks of the ground fight model (original/tools/ground.py, boarding 
         [--seed 1] [--only NAME[,NAME...]] [--control]
 
 Checks: `troops` (0xec15c with the best-technology lookups 0xdc323, 0xdc416, 0xdc449), `setup` (0xec3ce), `round`
-(0xec4fe), `board` (0xec767) and `capture` (0xec767 + 0xec4fe + the boarding routine 0x37da8 with its fleet bonuses; texts,
+(0xec4fe), `board` (0xec767) and `capture` (0xec767 + 0xec4fe + the boarding routine 0x37da8 with its fleet bonuses), `raid` (0x37308; texts,
 sounds and the hand-over of the ship are stand-ins). Every check compares all written bytes, the result and the random
 state. `--control` plants one deliberate model error per check and must therefore exit 1.
 """
@@ -31,6 +31,7 @@ G_LEVEL = 0x191CB0
 G_AB10, G_AB12, G_AUTO = 0x18AB10, 0x18AB12, 0x191900
 F_TEXT_COPY, F_TEXT_BOX, F_TEXT_BOX_TIMED, F_PARAGRAPH = 0x58F1E, 0xA5EB2, 0xA5EBC, 0x103C5B
 F_SOUND, F_FADE, F_REFRESH, F_TAKE = 0x147D7, 0x112C96, 0x2C601, 0x38312
+F_ITOA = 0x1288C0
 T_ARMOUR_RAW, T_RIFLE_RAW, T_SHIELD_RAW = 0x17763E, 0x14A88, 0x14A9A
 
 
@@ -203,6 +204,59 @@ def check_board(g: Ground, n: int, rng: random.Random, control: bool):
     return n, bad
 
 
+def _ui_standins(o: Oracle) -> None:
+    """Texts, sounds and the screen: no-ops (text buffers get an empty string, number text "0")."""
+    o.replace(F_TEXT_COPY, lambda o_, r: o_.w8(r["edx"], 0))
+    o.replace(F_ITOA, lambda o_, r: (o_.w8(r["edx"], 0x30), o_.w8(r["edx"] + 1, 0)) and None)
+    o.replace(F_TEXT_BOX, lambda o_, r: None)
+    o.replace(F_TEXT_BOX_TIMED, lambda o_, r: None)
+    o.replace(F_PARAGRAPH, lambda o_, r: None, ret_pop=0)
+    o.replace(F_SOUND, lambda o_, r: 0)
+    o.replace(F_FADE, lambda o_, r: None)
+    o.replace(F_REFRESH, lambda o_, r: None)
+
+
+def _boarding_prep(w: K.World, rng: random.Random, level: int, control: bool, a: int, t: int, n_models: list):
+    """Random boarding state: players, leaders, ships with short names; the hand-over / destruction calls of the model
+    are appended to `mlog`."""
+    def prep(b):
+        b.ground_rules = G.GroundRules(**w.ground.__dict__)
+        b.ground_rules.level = level + (1 if control else 0)
+        b.player_buf[:] = random_players(w.ground, rng)
+        for lead in b.leaders:
+            lead.skills_c = rng.choice([0, 4, 8, 12, 0x40, rng.randrange(256)])
+            lead.skills_a = rng.choice([0, 1, 2, 3, 0x10, rng.randrange(256)])
+            lead.skills_b = rng.choice([0, 0x10, 0x20, 0x30, 0x40, rng.randrange(256)])
+        for s_ in b.ships:
+            s_.owner = rng.choice([0, 0, 1, 2, 8, 9])
+            s_.marines = rng.choice([0, 1, 2, 3, 5, 8, 15, rng.randrange(256)])
+            s_.leader = rng.choice([-1, -1, rng.randrange(K.N_LEADERS)])
+            s_.removed = rng.choice([0, 0, 0, 1])
+            s_.departed = rng.choice([0, 0, 0, 1])
+            s_.crew_level = rng.randrange(5)
+            for k in range(5):
+                s_.specials[k] = rng.getrandbits(8)
+                s_.damaged_specials[k] = rng.getrandbits(8) & rng.getrandbits(8)
+            s_.drive_hp = rng.choice([0, rng.randrange(0, 20)])
+            s_.computer_hp = rng.choice([0, rng.randrange(0, 20)])
+            s_.shield_hp = rng.choice([0, rng.randrange(0, 20)])
+            for k in range(8):
+                s_.weapon_hp[k] = rng.choice([0, 0, rng.randrange(0, 40)])
+                s_.special_hp[k] = rng.choice([0, 0, rng.randrange(0, 40)])
+                s_.weapon_unit_hp[k] = rng.randrange(1, 10)
+            s_.armour = rng.choice([0, rng.randrange(0, 80)])
+            s_.structure_max = rng.randrange(1, 300)
+            s_.structure_damage = rng.randrange(0, s_.structure_max)
+        for q in b.players:
+            q.control = rng.choice([0x64, 0x64, 0, rng.randrange(256)])
+        for k in range(K.N_SHIPS):          # short, terminated ship names (the text routines copy them)
+            b.buf[k * C.SHIP_REC:k * C.SHIP_REC + 0x1E] = (b"ship" + bytes([65 + k])).ljust(0x1E, b"\0")
+        b.attacker_player = rng.choice([0, 1, 2, 8])
+        b.extra = {G_AB10: (2, rng.choice([0, 0, 1])), G_AB12: (2, rng.choice([0, 0, 1])),
+                   G_AUTO: (2, rng.choice([0, 0, 1])), K.G_DRAW_EFFECTS: (2, 0)}
+    return prep
+
+
 def check_capture(w: K.World, n: int, rng: random.Random, control: bool):
     """0x37da8: the boarding fight with the real fleet bonus routines 0x35fda / 0x360aa, the special lookup 0x4b0d3, the
     ground routines and the random number routine; the hand-over of the ship 0x38312, texts, sounds and the screen are
@@ -212,50 +266,19 @@ def check_capture(w: K.World, n: int, rng: random.Random, control: bool):
     log: list = []
     mlog: list = []
     w.ground = ground_rules_from(o)
-    for f in (F_TEXT_COPY,):
-        o.replace(f, lambda o_, r: o_.w8(r["edx"], 0))
-    o.replace(F_TEXT_BOX, lambda o_, r: None)
-    o.replace(F_TEXT_BOX_TIMED, lambda o_, r: None)
-    o.replace(F_PARAGRAPH, lambda o_, r: None, ret_pop=0)
-    o.replace(F_SOUND, lambda o_, r: 0)
-    o.replace(F_FADE, lambda o_, r: None)
-    o.replace(F_REFRESH, lambda o_, r: None)
+    _ui_standins(o)
     o.replace(F_TAKE, lambda o_, r: log.append(("take", C.s16(r["eax"]), C.s16(r["edx"]), C.s16(r["ebx"]), C.s16(r["ecx"]))))
-    o.w8(G_LEVEL, 0)
     for _ in range(n):
         a, t = rng.randrange(1, K.N_SHIPS), rng.randrange(1, K.N_SHIPS)
         boarders = rng.choice([0, 1, 2, 3, 5, rng.randrange(-2, 30)])
         x, y = rng.randrange(0, 20), rng.randrange(0, 20)
         level = rng.randrange(256)
+        base = _boarding_prep(w, rng, level, control, a, t, [])
 
         def prep(b):
             log.clear()
             mlog.clear()
-            b.ground_rules = G.GroundRules(**w.ground.__dict__)
-            b.ground_rules.level = level
-            if control:
-                b.ground_rules.level += 1
-            b.player_buf[:] = random_players(w.ground, rng)
-            for lead in b.leaders:
-                lead.skills_c = rng.choice([0, 4, 8, 12, 0x40, rng.randrange(256)])
-                lead.skills_a = rng.choice([0, 1, 2, 3, 0x10, rng.randrange(256)])
-                lead.skills_b = rng.choice([0, 0x10, 0x20, 0x30, 0x40, rng.randrange(256)])
-            for s_ in b.ships:
-                s_.owner = rng.choice([0, 0, 1, 2, 8, 9])
-                s_.marines = rng.choice([0, 1, 2, 3, 5, 8, 15, rng.randrange(256)])
-                s_.leader = rng.choice([-1, -1, rng.randrange(K.N_LEADERS)])
-                s_.removed = rng.choice([0, 0, 0, 1])
-                s_.departed = rng.choice([0, 0, 0, 1])
-                for k in range(5):
-                    s_.specials[k] = rng.getrandbits(8)
-                    s_.damaged_specials[k] = rng.getrandbits(8) & rng.getrandbits(8)
-            for q in b.players:
-                q.control = rng.choice([0x64, 0x64, 0, rng.randrange(256)])
-            for k in range(K.N_SHIPS):          # short, terminated ship names (the text routines copy them)
-                b.buf[k * C.SHIP_REC:k * C.SHIP_REC + 0x1E] = (b"ship" + bytes([65 + k])).ljust(0x1E, b"\0")
-            b.attacker_player = rng.choice([0, 1, 2, 8])
-            b.extra = {G_AB10: (2, rng.choice([0, 0, 1])), G_AB12: (2, rng.choice([0, 0, 1])),
-                       G_AUTO: (2, rng.choice([0, 0, 1])), K.G_DRAW_EFFECTS: (2, 0)}
+            base(b)
             b.take_ship = lambda t_, x_, y_, flag: mlog.append(("take", t_, x_, y_, flag))
 
         def model(b):
@@ -266,17 +289,60 @@ def check_capture(w: K.World, n: int, rng: random.Random, control: bool):
             o.w8(G_LEVEL, level)
             o.call(K.F_CAPTURE, eax=a, edx=t, ebx=boarders, ecx=x, stack=(y,))
             return tuple(log)
-
-        def run_pair():
-            return K._state_case(w, rng, model, emu, prep=prep)
-        r = run_pair()
+        r = K._state_case(w, rng, model, emu, prep=prep)
         if r:
             bad.append((a, t, boarders, x, y, level, r))
     return n, bad
 
 
+def check_raid(w: K.World, n: int, rng: random.Random, control: bool):
+    """0x37308: a raid with the real ground routines, fleet bonuses, crew bonus 0x35cad, part choice 0x384a8, weighted
+    choice, internal damage 0x35251 and the death test 0x3897a; texts, sounds and the destruction call 0x39e15 are
+    stand-ins (the destruction call is compared)."""
+    bad = []
+    o = w.o
+    log: list = []
+    mlog: list = []
+    w.ground = ground_rules_from(o)
+    _ui_standins(o)
+    ptr = o.alloc(8)
+
+    def destroy_emu(o_, r):
+        t_ = C.s16(r["eax"])
+        s_ = w.ships + t_ * C.SHIP_REC
+        log.append(("destroy", t_, C.s16(r["edx"]) == o_.r8(s_ + 0x21) * 20, C.s16(r["ebx"]) == o_.r8(s_ + 0x22) * 20,
+                    C.s16(r["ecx"])))
+    o.replace(K.F_DESTROY_SHIP, destroy_emu)
+    for _ in range(n):
+        a, t = rng.randrange(1, K.N_SHIPS), rng.randrange(1, K.N_SHIPS)
+        raiders = rng.choice([0, 1, 2, 3, 5, 8, rng.randrange(-2, 30)])
+        level = rng.randrange(256)
+        base = _boarding_prep(w, rng, level, control, a, t, [])
+        result = {}
+
+        def prep(b):
+            log.clear()
+            mlog.clear()
+            base(b)
+            b.destroy_ship = lambda t_, how: mlog.append(("destroy", t_, True, True, how))
+
+        def model(b):
+            result["m"] = b.resolve_raid(a, t, raiders)
+            return tuple(mlog), result["m"] & 0xFFFF
+
+        def emu(b):
+            o.w8(G_LEVEL, level)
+            o.w16(ptr, raiders)
+            o.call(K.F_RAID, eax=a, edx=t, ebx=ptr)
+            return tuple(log), o.r16(ptr)
+        r = K._state_case(w, rng, model, emu, prep=prep)
+        if r:
+            bad.append((a, t, raiders, level, r))
+    return n, bad
+
+
 CHECKS = {"troops": ("g", check_troops), "setup": ("g", check_setup), "round": ("g", check_round),
-          "board": ("g", check_board), "capture": ("w", check_capture)}
+          "board": ("g", check_board), "capture": ("w", check_capture), "raid": ("w", check_raid)}
 
 
 def main(argv=None) -> int:

@@ -1807,6 +1807,84 @@ class Battle:
         """Player number below 8 whose control byte (+0x28) is 0x64."""
         return owner < 8 and self.players[owner].control == 0x64
 
+    # --- ground fight: raids (0x37308) -------------------------------------------------------------------------------
+    def crew_boarding_bonus(self, i: int) -> int:
+        """0x35cad: the fourth column of the crew table for the ship's crew level (0..4)."""
+        return CREW_TABLE[self.ships[i].crew_level][3]
+
+    def select_raid_internal(self, i: int) -> tuple[int, int]:
+        """0x384a8: the part a raider hits: (kind, slot), kind -1 when no part is left. One random roll (1..100) is drawn
+        and thrown away; every system point value (drive points halved, computer, 8 weapons, 8 specials, shield) that
+        is not 0 gets weight 100 - points x 100 / internal space (16-bit); the weighted choice picks the part: 0
+        drive (kind 5), 1 computer (8), 2..9 weapon slot (3), 10..17 special slot (9), 18 shield (2)."""
+        self.rnd(100)
+        s = self.ships[i]
+        space = s16(self.internal_space(i))
+        w = [tdiv(s.drive_hp, 2), s.computer_hp] + [s.weapon_hp[k] for k in range(8)] + \
+            [s.special_hp[k] for k in range(8)] + [s.shield_hp]
+        out = []
+        for v in w:
+            v &= 0xFFFF
+            if v != 0:
+                if space == 0:
+                    raise ModelFault("raid part weights divide by an internal space of 0")
+                v = (100 - tdiv(v * 100, space)) & 0xFFFF
+            out.append(v)
+        c = s16(self.weighted_choice(out))
+        if c == 0:
+            return 5, 0
+        if c == 1:
+            return 8, 0
+        for k in range(8):
+            if c == k + 2:
+                return 3, k
+        for k in range(8):
+            if c == k + 10:
+                return 9, k
+        if c == 0x12:
+            return 2, 0
+        return -1, 0
+
+    def resolve_raid(self, a: int, t: int, n: int) -> int:
+        """0x37308 without texts and sounds: ship `a` sends `n` raiders at ship `t` (nothing between ships of one
+        owner). Returns the raiders left (the original writes it back through a pointer). Every raider rolls 1..100 for
+        itself and 1..100 for the defence on top of the first-class strengths of the ground set-up: a difference
+        above 20 damages two parts of the target (50 points shared), above 50 also kills a defending marine, below
+        -50 loses the raider. The marines left go to the target's marine byte; when any part was hit and the target
+        is dead, `destroy_ship` is called."""
+        A_, T_ = self.ships[a], self.ships[t]
+        if A_.owner == T_.owner:
+            return n
+        marines = T_.marines
+        raiders = n
+        bonus_a = (self._fleet_leader_bonus(A_.owner, "commando") + self.crew_boarding_bonus(a)) & 0xFFFF
+        bonus_t = (self._fleet_leader_bonus(T_.owner, "commando") + self._fleet_leader_bonus(T_.owner, "security")
+                   + self.has_special(t, SP_SECURITY) * 0x14 + self.crew_boarding_bonus(t)) & 0xFFFF
+        sa, sb = ground.board_setup(self.ground_rules, bytes(self.player_buf), A_.owner, s16(n), s16(bonus_a), T_.owner,
+                                    marines, s16(bonus_t))
+        strength_a, strength_b = ground._w(sa, 4), ground._w(sb, 4)
+        hits = 0
+        for _ in range(s16(n)):
+            dmg = 0x32
+            diff = s16(strength_a + self.rnd(100) - (self.rnd(100) + strength_b))
+            if diff > 0x14:
+                for _k in range(2):
+                    kind, slot = self.select_raid_internal(t)
+                    if kind != -1:
+                        if kind in (5, 2, 8, 3, 9):
+                            hits += 1
+                        dmg = self.internal_damage(t, dmg, kind, slot, 0)
+            if diff > 0x32 and s16(marines) > 0:
+                marines -= 1
+            if diff < -0x32:
+                raiders -= 1
+        if s16(hits) > 0:
+            dead = self.is_dead(t)
+            if s16(dead) > 0:
+                self.destroy_ship(t, dead)
+        T_.marines = marines
+        return raiders
+
     def special_gyro(self, a: int, t: int, shots: int) -> None:
         """0xac136 (effects off): the gyro weapon (weapon 34) adds to the target's structure damage directly:
         every shot rolls uniformly in the weapon's damage range and counts x (target hull class + 1); the sum x the
