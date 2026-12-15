@@ -35,6 +35,7 @@
 #include "openmoo2/save/colonies_list.hpp"
 #include "openmoo2/save/colony_state.hpp"
 #include "openmoo2/save/game_state.hpp"
+#include "openmoo2/save/leaders_screen.hpp"
 #include "openmoo2/save/planets_list.hpp"
 #include "openmoo2/save/research_state.hpp"
 #include "openmoo2/save/save.hpp"
@@ -44,6 +45,7 @@
 #include "openmoo2/ui/colonies_list_screen.hpp"
 #include "openmoo2/ui/colony_screen.hpp"
 #include "openmoo2/ui/galaxy_map.hpp"
+#include "openmoo2/ui/leaders_screen.hpp"
 #include "openmoo2/ui/planets_list_screen.hpp"
 #include "openmoo2/ui/pointer.hpp"
 #include "openmoo2/ui/research_screen.hpp"
@@ -560,7 +562,32 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_galaxy_map(const Options
         }
         return ui::Transition::push(std::move(*list));
     });
+    // The LEADERS button opens the leaders screen.
+    map->set_leaders_handler([&session]() -> ui::Transition {
+        auto screen = open_leaders_screen(session);
+        if (!screen) {
+            OPENMOO2_LOG_WARN("app", "{}", screen.error());
+            return ui::Transition::stay();
+        }
+        return ui::Transition::push(std::move(*screen));
+    });
     return std::unique_ptr<ui::Screen>{std::move(map)};
+}
+
+Expected<std::unique_ptr<ui::Screen>, std::string> open_leaders_screen(Session& session) {
+    OPENMOO2_LOG_SCOPE("app::open_leaders_screen", "viewer={}", session.viewer);
+    if (!session.save || !session.assets || !session.rules) {
+        return Unexpected<std::string>{"leaders screen: no save, data or rule tables are loaded"};
+    }
+    auto view = save::to_leaders_view(*session.save, session.viewer, session.rules->economy, session.rules->leaders);
+    if (!view) {
+        return Unexpected<std::string>{view.error().message};
+    }
+    auto art = ui::load_leaders_art(*session.assets, *view, session.rules->leaders);
+    if (!art) {
+        return Unexpected<std::string>{art.error()};
+    }
+    return std::unique_ptr<ui::Screen>{std::make_unique<ui::LeadersScreen>(std::move(*view), std::move(*art))};
 }
 
 Expected<std::unique_ptr<ui::Screen>, std::string> open_planets_list(Session& session) {
@@ -784,6 +811,14 @@ int run(const Options& options) {
                 return 1;
             }
             colony = std::move(*list);  // shown instead of the colonies list when both are given
+        }
+        if (options.leaders) {
+            auto leaders_screen = open_leaders_screen(session);
+            if (!leaders_screen) {
+                report_error(leaders_screen.error());
+                return 1;
+            }
+            colony = std::move(*leaders_screen);
         }
     }
 

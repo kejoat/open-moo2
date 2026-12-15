@@ -462,6 +462,9 @@ Transition GalaxyMapScreen::handle(const InputEvent& event) {
         if (planets_handler_ && kPlanetsButton.contains(p)) {
             return planets_handler_();
         }
+        if (leaders_handler_ && kLeadersButton.contains(p)) {
+            return leaders_handler_();
+        }
         if (p.x >= kMapArea.x1 && p.x <= kMapArea.x2 && p.y >= kMapArea.y1 && p.y <= kMapArea.y2) {
             // Inverse of to_screen (rounded down): a debugging aid, not the original's star picking.
             const std::int32_t gx = viewport_.x + (p.x - kMapOrigin) * viewport_.scale / 10;

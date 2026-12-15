@@ -7,8 +7,11 @@
 
 #include "openmoo2/core/expected.hpp"
 #include "openmoo2/core/rule_file.hpp"
+#include "openmoo2/sim/galaxy_rules.hpp"
 
 namespace openmoo2::sim {
+
+inline constexpr std::size_t kLeaderSkillCount = 54;
 
 struct LeaderRules {
     std::int32_t start_stardate = 0;
@@ -41,6 +44,9 @@ struct LeaderRules {
     std::int32_t shuffle_b_swaps = 0;
     std::int32_t shuffle_b_range = 0;
     std::int32_t offers_per_empire = 0;
+    // The 54 skills (docs/re/leaders.md section 9): kind (0 common, 1 officer, 2 colony), mask, value, divisor, the
+    // number of the E string with the name and the print format of the value (the leaders screen).
+    RuleMatrix<kLeaderSkillCount, 6> skills{};
 
     // Reads and validates every leaders.* entry; the error names the entry, file and line.
     [[nodiscard]] static Expected<LeaderRules, std::string> from_rule_file(const RuleFile& file);

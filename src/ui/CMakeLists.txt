@@ -8,6 +8,7 @@ openmoo2_add_module(ui
         src/colonies_list_screen.cpp
         src/planets_list_screen.cpp
         src/message_box.cpp
+        src/leaders_screen.cpp
         src/colony_layout.cpp
         src/colony_screen.cpp
         src/galaxy_map.cpp
