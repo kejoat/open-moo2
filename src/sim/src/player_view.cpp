@@ -33,6 +33,8 @@ std::uint8_t visible_owner(const Star& star, const Empire& viewer_empire, Player
 constexpr std::uint8_t kModeTransit = 1;
 constexpr std::uint16_t kTripBase = 500;      // star_or_trip: 500 + destination star while in transit
 constexpr std::uint16_t kOrderedBase = 1000;  // 1000 + destination star when ordered to move
+constexpr std::uint16_t kOrderedEnd = 1072;   // the original maps only 1000..1071 to a star number
+constexpr std::uint16_t kLineLimit = 1500;    // star_or_trip values from here on get no movement line
 constexpr int kStealthRacial = 500;
 constexpr int kStealthSpecial = 500;
 constexpr int kNoScanner = -300;
@@ -155,6 +157,31 @@ std::optional<std::uint16_t> star_at(const GameState& state, std::uint16_t x, st
     return std::nullopt;
 }
 
+// The star a fleet is heading for, or kNoStar: ships in transit (500 + star) or ordered to move (1000 + star).
+std::uint16_t heading_for(const GameState& state, const Ship& head) {
+    if (head.star_or_trip < kTripBase || head.star_or_trip >= kLineLimit) {
+        return kNoStar;
+    }
+    const std::uint16_t star = head.star_or_trip < kOrderedBase  ? head.star_or_trip - kTripBase
+                               : head.star_or_trip < kOrderedEnd ? head.star_or_trip - kOrderedBase
+                                                                 : head.star_or_trip;
+    return star < state.galaxy.stars.size() ? star : kNoStar;
+}
+
+// Whether the viewer sees the movement line of a fleet (docs/re/galaxy-map.md "Movement lines"): always for its own
+// fleets; for foreign ones that are not in orbit when the viewer has a colony at the destination or an outpost of
+// anybody is there.
+bool line_visible(const GameState& state, PlayerId viewer, const Ship& head, std::uint16_t dest) {
+    if (head.owner == viewer) {
+        return true;
+    }
+    if (head.mode == 0) {
+        return false;
+    }
+    return std::any_of(state.colonies.begin(), state.colonies.end(),
+                       [&](const ColonySite& c) { return c.star == dest && (c.owner == viewer || c.outpost); });
+}
+
 std::vector<FleetSight> fleet_sights(const GameState& state, PlayerId viewer, const Empire& me) {
     std::vector<Group> groups = group_ships(state);
     if (!me.omniscient) {
@@ -215,6 +242,13 @@ std::vector<FleetSight> fleet_sights(const GameState& state, PlayerId viewer, co
             }
         } else {
             continue;  // a star number outside the table: nothing to attach the icon to
+        }
+        const std::uint16_t dest = heading_for(state, head);
+        if (dest != kNoStar && line_visible(state, viewer, head, dest)) {
+            f.line_to = dest;
+            if (head.star_or_trip < kOrderedBase) {
+                f.eta = head.trip_turns_left;
+            }
         }
         out.push_back(f);
     }

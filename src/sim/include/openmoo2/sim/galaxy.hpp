@@ -73,6 +73,7 @@ struct Ship {
     std::uint16_t star_or_trip = 0;
     std::uint16_t x = 0;  // galaxy coordinates
     std::uint16_t y = 0;
+    std::uint8_t trip_turns_left = 0;                    // turns until arrival while in transit (ship +0x6D)
     std::uint8_t hull = 0;                               // hull class
     std::uint8_t shield = 0;                             // shield level of the design (decides how monsters are seen)
     std::array<std::uint8_t, kSpecialBytes> specials{};  // installed (ship +0x17)
@@ -84,6 +85,7 @@ struct ColonySite {
     std::uint8_t owner = 0;
     std::uint16_t star = 0;
     std::uint8_t range_bonus = 0;  // sum of the range of its buildings (ids 40, 8 and 41 add 2, 4 and 6)
+    bool outpost = false;          // colony byte +6 is set (the star-system popup draws these smaller)
 };
 
 struct GameState {

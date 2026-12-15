@@ -6,6 +6,7 @@ openmoo2_add_module(render
         src/framebuffer.cpp
         src/paragraph.cpp
         src/scaling.cpp
+        src/pattern_line.cpp
         src/sprite.cpp
         src/text.cpp
         src/test_pattern.cpp

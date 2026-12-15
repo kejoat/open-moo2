@@ -2,8 +2,10 @@
 
 #include <algorithm>
 #include <format>
+#include <string>
 
 #include "openmoo2/core/log.hpp"
+#include "openmoo2/render/pattern_line.hpp"
 
 namespace openmoo2::ui {
 namespace {
@@ -17,6 +19,7 @@ constexpr std::size_t kFirstNebulaEntry = 6;  // 4 pictures (sizes) per kind
 constexpr std::size_t kStarSpriteSizes = 6;
 constexpr std::size_t kFirstFleetAnchorEntry = 205;
 constexpr std::int32_t kStarPickRadius = 8;
+constexpr std::size_t kEtaText = 307;      // H string with the "eta" text of a fleet in transit
 constexpr std::size_t kGalaxyPalette = 0;  // FONTS.LBX palette of the galaxy map
 
 // The original computes in 16-bit words: wrap like it does.
@@ -52,6 +55,20 @@ constexpr std::uint8_t kNameOutlineSlot0 = 1;  // outline of the text's colour-s
 constexpr unsigned kNameOutlineStyle = 4;
 constexpr std::int32_t kNameSpacing = 1;
 constexpr std::int32_t kStarSpriteWidths[6] = {33, 29, 25, 23, 21, 17};
+
+// Patterns of the movement lines (docs/re/galaxy-map.md "Movement lines"): the viewer's own fleets, all others.
+constexpr render::LinePattern kOwnLinePattern = {110, 111, 114, 116, 116, 114, 111, 110};
+constexpr render::LinePattern kForeignLinePattern = {73, 74, 77, 79, 79, 77, 74, 73};
+
+// The text format has one "%d" for the turns left.
+std::string format_eta(const std::string& format, std::int32_t turns) {
+    std::string out = format;
+    const auto at = out.find("%d");
+    if (at != std::string::npos) {
+        out.replace(at, 2, std::to_string(turns));
+    }
+    return out;
+}
 
 std::size_t name_font(std::uint16_t scale) noexcept {
     return scale == 10 ? 3 : (scale == 30 ? 1 : 2);
@@ -99,53 +116,103 @@ void draw_star_names(Surface& surface, const GalaxyMapArt& art, const sim::Galax
     }
 }
 
-// Icons of the fleets (docs/re/galaxy-map.md "Fleets"), drawn after the stars from the last fleet to the first so the
-// first is on top. Positions are the icon's top-left corner. `c` = 1 - step; at a star the slots hang off the star
-// sprite's box: primary top right, ordered top left, the others in a column below the ordered slot.
-void draw_fleets(Surface& surface, const GalaxyMapArt& art, const sim::GalaxyView& view, const MapViewport& viewport) {
+// Top-left corner of a fleet's icon (docs/re/galaxy-map.md "Fleets"); `c` = 1 - step; at a star the slots hang off the
+// star sprite's box: primary top right, ordered top left, the others in a column below the ordered slot. Empty when the
+// fleet has no icon position (a star outside the table).
+std::optional<render::Point> fleet_icon_pos(const GalaxyMapArt& art, const sim::GalaxyView& view,
+                                            const MapViewport& viewport, const sim::FleetSight& f,
+                                            const render::Sprite& icon) {
     const std::size_t step = viewport.sprite_step();
     const std::int32_t c = 1 - static_cast<std::int32_t>(step);
+    if (f.spot == sim::FleetSpot::in_transit) {
+        const render::Sprite* anchor = art.fleet_anchors[step].get();
+        const render::Point p = viewport.to_screen(f.x, f.y);
+        return render::Point{p.x - (anchor ? anchor->size.w / 2 : 0), p.y - (anchor ? anchor->size.h / 2 : 0)};
+    }
+    if (f.star >= view.stars.size()) {
+        return std::nullopt;
+    }
+    const sim::StarSight& star = view.stars[f.star];
+    const render::Point centre = viewport.to_screen(star.x, star.y);
+    const std::int32_t width = kStarSpriteWidths[std::min<std::size_t>(step + star.size, 5)];
+    const std::int32_t left = centre.x - width / 2;
+    const std::int32_t top = centre.y - width / 2;
+    const std::int32_t half_w = icon.size.w / 2;
+    const std::int32_t slot_x = left - half_w - c + 2;  // left column
+    const std::int32_t slot_y = top + c - 2;
+    switch (f.spot) {
+        case sim::FleetSpot::star_primary:
+            return render::Point{c + left + width - half_w, top + c - 1};
+        case sim::FleetSpot::star_ordered: {
+            render::Point pos{slot_x, slot_y};
+            // Monster icons of the larger scales sit two pixels further left (static reading).
+            if (f.owner >= 10 && (viewport.scale == 10 || viewport.scale == 15)) {
+                pos.x -= 2;
+            }
+            return pos;
+        }
+        default: {
+            const std::int32_t k = f.spot == sim::FleetSpot::star_second ? 1 : 2;
+            return render::Point{slot_x - 1, slot_y + (11 - static_cast<std::int32_t>(step)) * k};
+        }
+    }
+}
+
+// Icons of the fleets, drawn after the stars from the last fleet to the first so the first is on top.
+void draw_fleets(Surface& surface, const GalaxyMapArt& art, const sim::GalaxyView& view, const MapViewport& viewport) {
+    const std::size_t step = viewport.sprite_step();
     for (auto it = view.fleets.rbegin(); it != view.fleets.rend(); ++it) {
         const sim::FleetSight& f = *it;
         if (f.picture >= kFleetPictures || !art.fleet_icons[f.picture][step]) {
             continue;
         }
         const render::Sprite& icon = *art.fleet_icons[f.picture][step];
-        render::Point pos{};
-        if (f.spot == sim::FleetSpot::in_transit) {
-            const render::Sprite* anchor = art.fleet_anchors[step].get();
-            const render::Point p = viewport.to_screen(f.x, f.y);
-            pos = {p.x - (anchor ? anchor->size.w / 2 : 0), p.y - (anchor ? anchor->size.h / 2 : 0)};
-        } else if (f.star < view.stars.size()) {
-            const sim::StarSight& star = view.stars[f.star];
-            const render::Point centre = viewport.to_screen(star.x, star.y);
-            const std::int32_t width = kStarSpriteWidths[std::min<std::size_t>(step + star.size, 5)];
-            const std::int32_t left = centre.x - width / 2;
-            const std::int32_t top = centre.y - width / 2;
-            const std::int32_t half_w = icon.size.w / 2;
-            const std::int32_t slot_x = left - half_w - c + 2;  // left column
-            const std::int32_t slot_y = top + c - 2;
-            switch (f.spot) {
-                case sim::FleetSpot::star_primary:
-                    pos = {c + left + width - half_w, top + c - 1};
-                    break;
-                case sim::FleetSpot::star_ordered:
-                    pos = {slot_x, slot_y};
-                    // Monster icons of the larger scales sit two pixels further left (static reading).
-                    if (f.owner >= 10 && (viewport.scale == 10 || viewport.scale == 15)) {
-                        pos.x -= 2;
-                    }
-                    break;
-                default: {
-                    const std::int32_t k = f.spot == sim::FleetSpot::star_second ? 1 : 2;
-                    pos = {slot_x - 1, slot_y + (11 - static_cast<std::int32_t>(step)) * k};
-                    break;
-                }
-            }
-        } else {
+        if (const auto pos = fleet_icon_pos(art, view, viewport, f, icon)) {
+            surface.draw(icon, *pos);
+        }
+    }
+}
+
+// Movement lines and "eta" texts (docs/re/galaxy-map.md "Movement lines"), drawn after the stars and before the icons,
+// from the last fleet to the first. A line runs from the centre of the icon's size class to the destination star's
+// centre; own fleets get the green pattern, all others the red one. The text sits at the icon's bottom right corner,
+// right aligned, in the small font and the colours of the fleet's owner.
+void draw_fleet_lines(Surface& surface, const GalaxyMapArt& art, const sim::GalaxyView& view,
+                      const MapViewport& viewport) {
+    const std::size_t step = viewport.sprite_step();
+    const render::Sprite* anchor = art.line_anchors[step].get();
+    for (auto it = view.fleets.rbegin(); it != view.fleets.rend(); ++it) {
+        const sim::FleetSight& f = *it;
+        if (f.line_to >= view.stars.size() || f.picture >= kFleetPictures || !art.fleet_icons[f.picture][step]) {
             continue;
         }
-        surface.draw(icon, pos);
+        const render::Sprite& icon = *art.fleet_icons[f.picture][step];
+        const auto pos = fleet_icon_pos(art, view, viewport, f, icon);
+        if (!pos) {
+            continue;
+        }
+        const render::Point from{pos->x + (anchor ? anchor->size.w / 2 : 4),
+                                 pos->y + (anchor ? anchor->size.h / 2 : 4)};
+        const sim::StarSight& dest = view.stars[f.line_to];
+        const render::Point to = viewport.to_screen(dest.x, dest.y);
+        const render::LinePattern& pattern = f.owner == view.viewer ? kOwnLinePattern : kForeignLinePattern;
+        render::movement_line(surface.pixels(), from, to, pattern, viewport.animation, &*surface.clip());
+        if (f.eta < 0 || !art.fonts || art.eta_format.empty()) {
+            continue;
+        }
+        render::TextStyle style;
+        style.font = step > 1 ? 0 : 1;
+        style.hspace = kNameSpacing;
+        const std::uint8_t* colours = kPlainText;
+        if (f.picture < 8) {
+            colours = kEmpireText[f.picture];
+        }
+        style.colours.fill(colours[1]);
+        style.colours[0] = colours[0];
+        const std::string text = format_eta(art.eta_format, f.eta);
+        const std::int32_t width = render::text_width(*art.fonts, style, text);
+        const render::Point at{pos->x + icon.size.w - (width - 1), pos->y + icon.size.h};
+        render::draw_text(surface.pixels(), *art.fonts, style, at, text, &*surface.clip());
     }
 }
 
@@ -244,6 +311,22 @@ Expected<std::shared_ptr<const GalaxyMapArt>, std::string> load_galaxy_map_art(A
             art->fleet_anchors[step] = load(kBuffer0, kFirstFleetAnchorEntry + step);
         }
     }
+    const bool any_line = std::any_of(view.fleets.begin(), view.fleets.end(),
+                                      [](const sim::FleetSight& f) { return f.line_to != sim::kNoStar; });
+    if (any_line) {
+        for (std::size_t step = 0; step < kSpriteSteps; ++step) {
+            art->line_anchors[step] = load(kBuffer0, kFirstFleetAnchorEntry + (kSpriteSteps - 1 - step));
+        }
+        auto strings = assets.h_strings();
+        if (!strings) {
+            return Unexpected<std::string>{std::format("galaxy map: {}", strings.error())};
+        }
+        auto eta = (*strings)->at(kEtaText);
+        if (!eta) {
+            return Unexpected<std::string>{std::format("galaxy map: {}", eta.error().message)};
+        }
+        art->eta_format = std::string{*eta};
+    }
     auto fonts = assets.fonts();
     if (!fonts) {
         return Unexpected<std::string>{std::format("galaxy map: {}", fonts.error())};
@@ -293,6 +376,7 @@ void draw_galaxy_map(Surface& surface, const GalaxyMapArt& art, const sim::Galax
             surface.draw(sprite, centred(sprite, viewport.to_screen(s.x, s.y)));
         }
     }
+    draw_fleet_lines(surface, art, view, viewport);
     // Stars whose centre lies strictly inside the map window border (21 < x < 527, 21 < y < 421), sprite by class
     // and size + step, frame 0.
     for (const sim::StarSight& s : view.stars) {
@@ -349,6 +433,13 @@ Transition GalaxyMapScreen::handle(const InputEvent& event) {
                 return star_handler_(pick, viewport_.to_screen(view_.stars[pick].x, view_.stars[pick].y));
             }
         }
+    }
+    return Transition::stay();
+}
+
+Transition GalaxyMapScreen::tick() {
+    if (++ticks_ % kTicksPerStep == 0) {
+        viewport_.animation = static_cast<std::uint8_t>((viewport_.animation + 1) & 7U);
     }
     return Transition::stay();
 }

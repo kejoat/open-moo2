@@ -2,8 +2,8 @@
 // The galaxy map, read-only (issue #61, milestone M3), Classic presentation: the original's static layers drawn in the
 // original's order and with its clipping (docs/re/galaxy-map.md, verified pixel for pixel against DOSBox captures
 // 2026-12-13): starfield, frame, nebulae, star names, black holes, stars, fleet icons (#108). Not drawn yet: wormhole
-// lines, the movement lines and "eta" texts of the viewer's fleets, the texts and buttons of the panels, the mouse
-// cursor, star twinkling and the black-hole animation.
+// lines, the small icons beside stars, the selection blink of a fleet, the texts and buttons of the panels, the mouse
+// cursor, star twinkling and the black-hole animation. Movement lines and "eta" texts of fleets are drawn (#113).
 #include <array>
 #include <cstddef>
 #include <cstdint>
@@ -31,7 +31,9 @@ inline constexpr std::int32_t kMapOrigin = 21;                 // screen x and y
 inline constexpr render::Rect kColoniesButton{6, 428, 76, 46};
 inline constexpr std::size_t kSpriteSteps = 4;  // star sprite / nebula picture sizes (zoom steps)
 inline constexpr std::size_t kStarfieldLayers = 3;
-inline constexpr std::size_t kFleetPictures = 15;  // icon pictures: colours 0..7, owner 8, monster owners 9..14
+inline constexpr std::size_t kFleetPictures = 15;
+inline constexpr std::uint32_t kTicksPerStep = 6;  // screen ticks per step of the movement lines' pattern (our choice)
+                                                   // // icon pictures: colours 0..7, owner 8, monster owners 9..14
 
 // BUFFER0.LBX entry of a fleet icon: colours 0..7 -> 205 + 4 * colour + (3 - step), owner 8 -> 237 + (3 - step),
 // monster owners 9..14 -> 241 + 4 * (owner - 9) + step (docs/re/galaxy-map.md "Fleets"); `step` = sprite step.
@@ -44,6 +46,7 @@ struct MapViewport {
     std::int16_t y = 0;
     std::int16_t zoom_cap = 0;      // galaxy size step 0..3 (from the save); limits the sprite step
     std::uint16_t whole_scale = 0;  // the scale that shows the whole galaxy; star names stay inside the window there
+    std::uint8_t animation = 0;     // the original's animation counter 0..7: where the movement lines' pattern is
 
     // What the original shows after loading a save: the whole galaxy (verified 2026-12-13).
     [[nodiscard]] static MapViewport whole_galaxy(std::uint16_t max_scale, std::int16_t zoom_cap) noexcept;
@@ -72,6 +75,9 @@ struct GalaxyMapArt {
     // BUFFER0.LBX 205 + step whose sizes give the centring offsets of icons in transit.
     std::array<std::array<std::shared_ptr<const render::Sprite>, kSpriteSteps>, kFleetPictures> fleet_icons{};
     std::array<std::shared_ptr<const render::Sprite>, kSpriteSteps> fleet_anchors{};
+    // BUFFER0.LBX 205 + (3 - step): the picture whose size centres the end of a movement line on an icon.
+    std::array<std::shared_ptr<const render::Sprite>, kSpriteSteps> line_anchors{};
+    std::string eta_format{};  // the game's text with one "%d" for the turns left (H string 307), "" when not loaded
 };
 
 // Loads the art for `view`. Errors name the archive, the entry and the problem.
@@ -93,6 +99,8 @@ public:
     [[nodiscard]] std::string_view name() const noexcept override { return "galaxy-map"; }
     // Escape closes the map (and so ends the read-only game); a left click logs the galaxy point under the mouse.
     Transition handle(const InputEvent& event) override;
+    // The pattern of the movement lines moves one step every kTicksPerStep screen ticks.
+    Transition tick() override;
     void draw(Surface& surface) override;
 
     [[nodiscard]] const MapViewport& viewport() const noexcept { return viewport_; }
@@ -118,6 +126,7 @@ private:
     sim::GalaxyView view_;
     MapViewport viewport_;
     Parallax parallax_{};
+    std::uint32_t ticks_ = 0;
     std::shared_ptr<const GalaxyMapArt> art_;
 };
 
