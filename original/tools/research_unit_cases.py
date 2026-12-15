@@ -31,7 +31,8 @@ OP = {name: i for i, name in enumerate((
     "advance_chain", "reveal_app", "gain_app", "complete_field", "check_breakthrough",
     "selectable", "hyper_app", "rival_tiers", "tech_value", "choose", "select", "human_choices", "own_best_tier"))}
 EFFECT = {"recalc_design_lists": 0, "all_colonies_update": 1, "recalc_colonies": 2, "extra_recalc": 3}
-ENABLED = {"cost", "chance", "turns", "known_cost", "may_get"}   # operations the generator writes (the port grows step by step)
+ENABLED = {"cost", "chance", "turns", "known_cost", "may_get", "advance_chain", "reveal_app", "gain_app",
+           "complete_field", "check_breakthrough"}   # operations the generator writes (the port grows step by step)
 
 
 def rand_rec(rng: random.Random, t: R.Tables, ai_bytes: bool) -> bytearray:
@@ -140,7 +141,7 @@ def run_op(world: World, p: int, code: str, x: int, y: int, t: R.Tables, ai: R.A
     if not err:
         for i, (a, b) in enumerate(zip(world.recs, recs)):
             diffs += [(i, off, b[off]) for off in range(R.REC_SIZE) if a[off] != b[off]]
-    effects = [(EFFECT[e[0]], 0, e[1] if len(e) > 1 else 0) for e in fx.log]
+    effects = [(EFFECT[e[0]], p, e[1] if len(e) > 1 else 0) for e in fx.log]
     return err, result, lst, rng.state, diffs, effects
 
 
@@ -167,17 +168,24 @@ def pick_ops(rng: random.Random, world: World, p: int, t: R.Tables) -> list:
     add("known_cost")
     for _ in range(4):
         add("may_get", rng.choice(valid_apps + [0, 0x20, 0x2A, 0x34, 0x41, 0x4D, 0x5C, 0xCC]))
-    f = rng.choice(fields)
-    bl = rng.choice([0, 1])
-    add("advance_chain", f, bl)
-    add("reveal_app", rng.choice([x for x in range(1, 0x4B)]))
-    a = rng.choice(valid_apps)
-    tgt = rec[R.OFF_TARGET]
-    if rng.random() < 0.4 and tgt < 0x4B and t.app_field[rec[R.OFF_TARGET_APP]] != -1:
-        a = rec[R.OFF_TARGET_APP]          # gaining the target app: the retarget / completion branch
-        rec[R.OFF_FIELD_STATE + tgt] = 2
-    add("gain_app", a)
-    add("complete_field", rng.choice(fields + sorted(R.SPECIAL_FIELDS)), rng.choice([0, 1]))
+    for _ in range(3):
+        add("advance_chain", rng.choice(fields), rng.choice([0, 1]))
+    for _ in range(3):
+        f = rng.randrange(1, 0x4B)
+        if rng.random() < 0.7:               # a field without a selectable app: the hidden-app pick
+            for a in t.apps[f]:
+                if a and rec[R.OFF_APP_STATE + a] == 1:
+                    rec[R.OFF_APP_STATE + a] = rng.choice([0, 0, 3])
+        add("reveal_app", f)
+    for _ in range(3):
+        a = rng.choice(valid_apps)
+        tgt = rec[R.OFF_TARGET]
+        if rng.random() < 0.4 and tgt < 0x4B and t.app_field[rec[R.OFF_TARGET_APP]] != -1:
+            a = rec[R.OFF_TARGET_APP]          # gaining the target app: the retarget / completion branch
+            rec[R.OFF_FIELD_STATE + tgt] = 2
+        add("gain_app", a)
+    for _ in range(3):
+        add("complete_field", rng.choice(fields + sorted(R.SPECIAL_FIELDS)), rng.choice([0, 1]))
     add("check_breakthrough")
     add("selectable")
     add("hyper_app")
@@ -253,7 +261,7 @@ def emit(count: int, path: Path) -> int:
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--out", type=Path, default=Path(__file__).resolve().parents[2] / "tests/sim/research_cases.inc")
-    ap.add_argument("--random", type=int, default=40, help="number of random worlds")
+    ap.add_argument("--random", type=int, default=80, help="number of random worlds")
     a = ap.parse_args()
     n = emit(a.random, a.out)
     print(f"{a.random} worlds, {n} operations -> {a.out}")

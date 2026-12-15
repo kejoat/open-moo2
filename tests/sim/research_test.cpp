@@ -32,6 +32,24 @@ Outcome run_research_op(Research& r, ResearchState& s, const research_cases::Op&
         case 4:
             out.result = r.may_get(p, static_cast<int>(op.x)) ? 1 : 0;
             break;
+        case 5:
+            out.error = !r.advance_chain(p, static_cast<int>(op.x), static_cast<int>(op.y));
+            break;
+        case 6:
+            r.reveal_app(p, static_cast<int>(op.x));
+            break;
+        case 7:
+            out.error = !r.gain_app(p, static_cast<int>(op.x));
+            break;
+        case 8:
+            out.error = !r.complete_field(p, static_cast<int>(op.x), static_cast<int>(op.y));
+            break;
+        case 9: {
+            const auto v = r.check_breakthrough(p);
+            out.error = !v.has_value();
+            out.result = v.value_or(false) ? 1 : 0;
+            break;
+        }
         default:
             FAIL("research operation " << op.code << " is not ported yet");
     }
@@ -94,4 +112,7 @@ TEST_CASE("research: a changed rule value is noticed by the cases (negative cont
     ResearchRules b = good;
     b.field_cost[kFirstRepeatField] += 1;
     CHECK(count_bad(b) > 0);
+    ResearchRules c = good;
+    c.field_next[3] = (good.field_next[3] + 1) % kResearchFields;
+    CHECK(count_bad(c) > 0);
 }
