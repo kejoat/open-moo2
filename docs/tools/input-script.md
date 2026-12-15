@@ -13,6 +13,12 @@ openmoo2 --headless --mute --skip-intro --load SAVE1.GAM --data DIR \
   pixels of the 640x480 screen (the same on every window size and in Classic and Modern).
 - `--snap-at TICK PATH` (repeatable): write the 640x480 screen as PNG after the frame of that tick was drawn.
   `--snap PATH` still writes the final picture.
+- `--snap-pointer` (with `--snap` / `--snap-at`, #107): the pictures also show the original's mouse pointer, drawn at
+  the last mouse position (scripted `click` / `move`, or a real mouse) with the cursor image the screen picks, exactly
+  as the Classic pointer is drawn on the presented frame. Without it the pictures stay pointer-free, since the original
+  keeps the pointer out of the screen picture. It needs the screen to have pointer images (a screen with the player's
+  palette data; the data-free test picture has none) and no pointer is drawn before the first mouse event. It works in
+  Modern too (the picture is the 640x480 screen either way).
 - A tick is the number of the main-loop frame (0 = the first). A headless run takes exactly one screen-clock tick per
   frame, so a run is reproducible (no real time involved). Within a tick the events run in file order, before the
   tick and the drawing of that frame.

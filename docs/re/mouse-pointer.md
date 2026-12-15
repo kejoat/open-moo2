@@ -84,5 +84,7 @@ All other numbers are *static / hypothesis*: they need the matching mode in the 
   pointer images of the screen's palette (set in `draw`, like the palette); `Screen::pointer_cursor(pos)` returns the
   cursor number (default 1; the galaxy map keeps the default); the app draws the pointer after the screen picture, at
   mouse + the screen's offset in the canvas, once the mouse has been seen, and hides the system pointer meanwhile.
+- `--snap-pointer` adds the pointer to `--snap` / `--snap-at` pictures at the last (scripted) mouse position, so a
+  headless run can be compared with a capture of the original (docs/tools/input-script.md, #107).
 - **Classic** shows the original's pointer, **Modern** the system pointer; `--pointer original|system` overrides
   either (in Modern the original pointer also moves over the bars). Pictures always come from the player's data.

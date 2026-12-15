@@ -33,8 +33,9 @@ struct Options {
     std::string snap{};          // write the 640x480 screen as PNG here when the program ends; empty = no
     std::string input_script{};  // test runs: file with scripted key/mouse events at ticks (needs --headless)
     std::vector<std::pair<std::int64_t, std::string>> snap_at{};  // test runs: PNG of the screen after tick N
-    bool mute = false;                                            // no sound (headless runs are always silent)
-    bool skip_intro = false;                                      // no start-up videos, as the original's /skipintro
+    bool snap_pointer = false;  // --snap/--snap-at pictures also show the original's pointer at the last mouse position
+    bool mute = false;          // no sound (headless runs are always silent)
+    bool skip_intro = false;    // no start-up videos, as the original's /skipintro
     bool video_letterbox = false;  // Modern only: scale videos to the largest size that fits the screen
     bool show_help = false;
     bool show_version = false;
