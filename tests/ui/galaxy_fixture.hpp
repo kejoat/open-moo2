@@ -7,6 +7,7 @@
 //   nebula kind k, step s: 10x10 block of colour 50 + 4k + s
 //   star class c, size+step i: (7 - (i % 3) * 2)-wide square of colour 100 + 6c + i
 //   black hole step s: 9x9 square of colour 200 + s
+//   fleet icon entry e (205..264): square of side 3 + e % 5, colour 20 + (e - 205)
 #include <filesystem>
 #include <fstream>
 #include <vector>
@@ -59,7 +60,7 @@ inline std::filesystem::path make_galaxy_data(const std::string& name) {
     std::filesystem::create_directories(dir);
     write_galaxy_file(dir / "FONTS.LBX", make_lbx({make_galaxy_font_entry(), make_palette_entry()}));
 
-    std::vector<Bytes> buffer0(188, square_picture(1, 3));
+    std::vector<Bytes> buffer0(265, square_picture(1, 3));
     buffer0[0] = make_picture(640, 20, {[] {
                                   RleFrame f(0);
                                   for (int r = 0; r < 20; ++r) {
@@ -79,6 +80,9 @@ inline std::filesystem::path make_galaxy_data(const std::string& name) {
     }
     for (std::size_t s = 0; s < 4; ++s) {
         buffer0[184 + s] = square_picture(9, static_cast<std::uint8_t>(200 + s));
+    }
+    for (std::size_t e = 205; e < 265; ++e) {
+        buffer0[e] = square_picture(static_cast<std::uint16_t>(3 + e % 5), static_cast<std::uint8_t>(20 + (e - 205)));
     }
     write_galaxy_file(dir / "BUFFER0.LBX", make_lbx(buffer0));
 

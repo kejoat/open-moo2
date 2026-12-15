@@ -15,6 +15,7 @@ constexpr std::size_t kFirstStarEntry = 148;  // 6 sprites (sizes) per spectral 
 constexpr std::size_t kFirstBlackHoleEntry = 184;
 constexpr std::size_t kFirstNebulaEntry = 6;  // 4 pictures (sizes) per kind
 constexpr std::size_t kStarSpriteSizes = 6;
+constexpr std::size_t kFirstFleetAnchorEntry = 205;
 constexpr std::int32_t kStarPickRadius = 8;
 constexpr std::size_t kGalaxyPalette = 0;  // FONTS.LBX palette of the galaxy map
 
@@ -98,7 +99,67 @@ void draw_star_names(Surface& surface, const GalaxyMapArt& art, const sim::Galax
     }
 }
 
+// Icons of the fleets (docs/re/galaxy-map.md "Fleets"), drawn after the stars from the last fleet to the first so the
+// first is on top. Positions are the icon's top-left corner. `c` = 1 - step; at a star the slots hang off the star
+// sprite's box: primary top right, ordered top left, the others in a column below the ordered slot.
+void draw_fleets(Surface& surface, const GalaxyMapArt& art, const sim::GalaxyView& view, const MapViewport& viewport) {
+    const std::size_t step = viewport.sprite_step();
+    const std::int32_t c = 1 - static_cast<std::int32_t>(step);
+    for (auto it = view.fleets.rbegin(); it != view.fleets.rend(); ++it) {
+        const sim::FleetSight& f = *it;
+        if (f.picture >= kFleetPictures || !art.fleet_icons[f.picture][step]) {
+            continue;
+        }
+        const render::Sprite& icon = *art.fleet_icons[f.picture][step];
+        render::Point pos{};
+        if (f.spot == sim::FleetSpot::in_transit) {
+            const render::Sprite* anchor = art.fleet_anchors[step].get();
+            const render::Point p = viewport.to_screen(f.x, f.y);
+            pos = {p.x - (anchor ? anchor->size.w / 2 : 0), p.y - (anchor ? anchor->size.h / 2 : 0)};
+        } else if (f.star < view.stars.size()) {
+            const sim::StarSight& star = view.stars[f.star];
+            const render::Point centre = viewport.to_screen(star.x, star.y);
+            const std::int32_t width = kStarSpriteWidths[std::min<std::size_t>(step + star.size, 5)];
+            const std::int32_t left = centre.x - width / 2;
+            const std::int32_t top = centre.y - width / 2;
+            const std::int32_t half_w = icon.size.w / 2;
+            const std::int32_t slot_x = left - half_w - c + 2;  // left column
+            const std::int32_t slot_y = top + c - 2;
+            switch (f.spot) {
+                case sim::FleetSpot::star_primary:
+                    pos = {c + left + width - half_w, top + c - 1};
+                    break;
+                case sim::FleetSpot::star_ordered:
+                    pos = {slot_x, slot_y};
+                    // Monster icons of the larger scales sit two pixels further left (static reading).
+                    if (f.owner >= 10 && (viewport.scale == 10 || viewport.scale == 15)) {
+                        pos.x -= 2;
+                    }
+                    break;
+                default: {
+                    const std::int32_t k = f.spot == sim::FleetSpot::star_second ? 1 : 2;
+                    pos = {slot_x - 1, slot_y + (11 - static_cast<std::int32_t>(step)) * k};
+                    break;
+                }
+            }
+        } else {
+            continue;
+        }
+        surface.draw(icon, pos);
+    }
+}
+
 }  // namespace
+
+std::size_t fleet_icon_entry(std::uint8_t picture, std::size_t step) noexcept {
+    if (picture < 8) {
+        return 205 + 4 * static_cast<std::size_t>(picture) + (3 - step);
+    }
+    if (picture == 8) {
+        return 237 + (3 - step);
+    }
+    return 241 + 4 * static_cast<std::size_t>(picture - 9) + step;
+}
 
 MapViewport MapViewport::whole_galaxy(std::uint16_t max_scale, std::int16_t zoom_cap) noexcept {
     return {.scale = max_scale, .x = 0, .y = 0, .zoom_cap = zoom_cap, .whole_scale = max_scale};
@@ -168,6 +229,21 @@ Expected<std::shared_ptr<const GalaxyMapArt>, std::string> load_galaxy_map_art(A
     for (std::size_t step = 0; step < kSpriteSteps; ++step) {
         art->black_holes[step] = load(kBuffer0, kFirstBlackHoleEntry + step);
     }
+    for (const sim::FleetSight& f : view.fleets) {
+        if (f.picture >= kFleetPictures) {
+            continue;
+        }
+        for (std::size_t step = 0; step < kSpriteSteps; ++step) {
+            if (!art->fleet_icons[f.picture][step]) {
+                art->fleet_icons[f.picture][step] = load(kBuffer0, fleet_icon_entry(f.picture, step));
+            }
+        }
+    }
+    if (!view.fleets.empty()) {
+        for (std::size_t step = 0; step < kSpriteSteps; ++step) {
+            art->fleet_anchors[step] = load(kBuffer0, kFirstFleetAnchorEntry + step);
+        }
+    }
     auto fonts = assets.fonts();
     if (!fonts) {
         return Unexpected<std::string>{std::format("galaxy map: {}", fonts.error())};
@@ -233,6 +309,7 @@ void draw_galaxy_map(Surface& surface, const GalaxyMapArt& art, const sim::Galax
         const render::Sprite& sprite = *art.stars[cls][size_step];
         surface.draw(sprite, centred(sprite, c));
     }
+    draw_fleets(surface, art, view, viewport);
     surface.clear_clip();
 }
 

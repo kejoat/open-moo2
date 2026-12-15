@@ -49,18 +49,50 @@ struct Galaxy {
 
 using PlayerId = std::uint16_t;
 
-// What the galaxy map needs of an empire: its colour number (0..7, the text colours of its star names) and the
-// empires it has met (player +0x584 + n; an empire always knows itself).
+// What the galaxy map needs of an empire: its colour number (0..7, the text colours of its star names), the
+// empires it has met (player +0x584 + n; an empire always knows itself) and what decides which foreign fleets it sees
+// (docs/re/galaxy-map.md "Fleets").
 struct Empire {
     std::uint8_t colour = 0;
     std::uint8_t known = 0;  // bit n set = knows empire n
+    // The three scanner state bytes (player +0x1CC, +0x18B, +0x1B7): the value 3 raises the base scan range of
+    // 2 parsecs to 4, 6 and 9 (the last one that is 3 wins).
+    std::array<std::uint8_t, 3> scanner_state{};
+    bool racial_stealth = false;  // player +0x8BB == 1: the empire's ships carry a stealth value of 500
+    bool omniscient = false;      // player +0x8BA != 0: the viewer sees every fleet
+};
+
+inline constexpr std::size_t kSpecialBytes = 5;  // ship special bit fields (installed, damaged): bit n = special n
+
+// A ship that is in orbit (mode 0), in transit (1) or ordered to move (2); other modes (free slots, queued ships)
+// are not kept. docs/re/formats/save.md "Ship record".
+struct Ship {
+    std::uint8_t owner = 0;
+    std::uint8_t mode = 0;
+    // Star number while in orbit; 500 + destination star in transit; 1000 + destination star when ordered to move.
+    std::uint16_t star_or_trip = 0;
+    std::uint16_t x = 0;  // galaxy coordinates
+    std::uint16_t y = 0;
+    std::uint8_t hull = 0;                               // hull class
+    std::uint8_t shield = 0;                             // shield level of the design (decides how monsters are seen)
+    std::array<std::uint8_t, kSpecialBytes> specials{};  // installed (ship +0x17)
+    std::array<std::uint8_t, kSpecialBytes> damaged{};   // damaged (ship +0x76)
+};
+
+// A colony as the scanner rule needs it: where it is and which of the range buildings it has.
+struct ColonySite {
+    std::uint8_t owner = 0;
+    std::uint16_t star = 0;
+    std::uint8_t range_bonus = 0;  // sum of the range of its buildings (ids 40, 8 and 41 add 2, 4 and 6)
 };
 
 struct GameState {
     Galaxy galaxy{};
-    std::vector<Empire> empires{};   // by empire index
-    std::uint16_t stardate_x10 = 0;  // 35000 = stardate 3500.0
-    PlayerId current_player = 0;     // the player whose turn it is (the human in single-player games)
+    std::vector<Empire> empires{};       // by empire index
+    std::vector<Ship> ships{};           // in ship table order (slots in mode 0, 1 or 2)
+    std::vector<ColonySite> colonies{};  // colonies in colony table order
+    std::uint16_t stardate_x10 = 0;      // 35000 = stardate 3500.0
+    PlayerId current_player = 0;         // the player whose turn it is (the human in single-player games)
 };
 
 }  // namespace openmoo2::sim

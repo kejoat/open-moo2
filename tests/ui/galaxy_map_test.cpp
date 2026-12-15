@@ -220,3 +220,76 @@ TEST_CASE("galaxy map screen: a click on a star calls the star handler with its 
     CHECK(screen.handle(click).kind == ui::Transition::Kind::stay);
     CHECK(picked == 99);
 }
+
+// #108: fleet icons. Fixture icon entry e is a square of side 3 + e % 5 and colour 20 + (e - 205).
+TEST_CASE("fleet icon pictures by colour, owner and step", "[ui][galaxy][fleets]") {
+    CHECK(ui::fleet_icon_entry(0, 3) == 205);
+    CHECK(ui::fleet_icon_entry(0, 0) == 208);
+    CHECK(ui::fleet_icon_entry(2, 1) == 215);
+    CHECK(ui::fleet_icon_entry(7, 0) == 236);
+    CHECK(ui::fleet_icon_entry(8, 3) == 237);
+    CHECK(ui::fleet_icon_entry(8, 1) == 239);
+    CHECK(ui::fleet_icon_entry(9, 0) == 241);   // the monster pictures count up with the step
+    CHECK(ui::fleet_icon_entry(14, 1) == 262);  // seen in the original at step 1
+}
+
+TEST_CASE("galaxy map: fleet icons at a star, in the slots and in transit", "[ui][galaxy][fleets]") {
+    content::DataFiles files(test::make_galaxy_data("openmoo2-galaxy-fleets"));
+    ui::Assets assets(files);
+    sim::GalaxyView view;
+    view.width = 759;
+    view.height = 600;
+    // star at screen (121, 121), size 0 at step 1 = 29 wide: box 107..135; scale 15
+    view.stars.push_back({.x = 150, .y = 150, .size = 0, .spectral = sim::StarClass::yellow});
+    const auto fleet = [&](std::uint8_t picture, sim::FleetSpot spot) {
+        view.fleets.push_back({.owner = picture, .picture = picture, .spot = spot, .star = 0, .x = 150, .y = 150});
+    };
+    fleet(0, sim::FleetSpot::star_primary);  // entry 207: side 5 (half 2)
+    fleet(1, sim::FleetSpot::star_ordered);  // entry 211: side 4 (half 2)
+    fleet(2, sim::FleetSpot::star_second);   // entry 215: side 3
+    fleet(3, sim::FleetSpot::star_third);    // entry 219: side 7
+    view.fleets.push_back({.owner = 4, .picture = 4, .spot = sim::FleetSpot::in_transit, .x = 300, .y = 300});  // 223
+    auto art = ui::load_galaxy_map_art(assets, view);
+    REQUIRE(art);
+    ui::Surface s;
+    ui::draw_galaxy_map(s, **art, view, ui::MapViewport::whole_galaxy(15, 1));
+    const auto& px = s.pixels();
+    const auto colour = [](std::size_t entry) { return static_cast<std::uint8_t>(20 + (entry - 205)); };
+    // primary: x = c + left + width - w/2 = 0 + 107 + 29 - 2 = 134, y = top + c - 1 = 106
+    CHECK(px.at({134, 106}) == colour(207));
+    CHECK(px.at({138, 110}) == colour(207));
+    CHECK(px.at({133, 106}) == 0);
+    // ordered: x = left - w/2 - c + 2 = 107, y = top + c - 2 = 105
+    CHECK(px.at({107, 105}) == colour(211));
+    // second (side 3, half 1): x = ordered slot x - 1 with its own half width = 107 - 1 + 2 - 1 = 107, one row
+    // spacing (11 - step = 10) below the ordered slot: y = 115
+    CHECK(px.at({107, 115}) == colour(215));
+    CHECK(px.at({109, 117}) == colour(215));
+    CHECK(px.at({106, 115}) == 0);
+    // third (side 7, half 3): x = 107 - 3 + 2 - 1 = 105, two row spacings below: y = 125
+    CHECK(px.at({105, 125}) == colour(219));
+    // in transit at galaxy (300, 300) = screen (221, 221), centred with the half size of entry 206 (side 4): 219
+    CHECK(px.at({219, 219}) == colour(223));
+    CHECK(px.at({218, 219}) == 0);
+}
+
+TEST_CASE("galaxy map: the first fleet is on top, icons are cut by the map window", "[ui][galaxy][fleets]") {
+    content::DataFiles files(test::make_galaxy_data("openmoo2-galaxy-fleets-order"));
+    ui::Assets assets(files);
+    sim::GalaxyView view;
+    view.width = 759;
+    view.height = 600;
+    view.stars.push_back({.x = 150, .y = 150, .size = 0, .spectral = sim::StarClass::yellow});
+    // two icons in transit at the same place: the first of the list is drawn last
+    view.fleets.push_back({.owner = 0, .picture = 0, .spot = sim::FleetSpot::in_transit, .x = 300, .y = 300});
+    view.fleets.push_back({.owner = 1, .picture = 1, .spot = sim::FleetSpot::in_transit, .x = 300, .y = 300});
+    // and one at the left edge of the galaxy: screen (22, 154), centred with half of side 4: x = 20, the window cuts it
+    view.fleets.push_back({.owner = 0, .picture = 0, .spot = sim::FleetSpot::in_transit, .x = 2, .y = 200});
+    auto art = ui::load_galaxy_map_art(assets, view);
+    REQUIRE(art);
+    ui::Surface s;
+    ui::draw_galaxy_map(s, **art, view, ui::MapViewport::whole_galaxy(15, 1));
+    CHECK(s.pixels().at({219, 219}) == 20 + (207 - 205));  // picture 0 on top
+    CHECK(s.pixels().at({21, 154}) != 20 + (207 - 205));   // outside the window (x < 22): not drawn
+    CHECK(s.pixels().at({22, 154}) == 20 + (207 - 205));
+}

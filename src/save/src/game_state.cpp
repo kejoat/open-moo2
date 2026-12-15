@@ -164,7 +164,35 @@ Expected<sim::GameState, SaveError> to_game_state(const SaveFile& save, std::str
                 known = static_cast<std::uint8_t>(known | (1U << n));
             }
         }
-        g.empires.push_back({.colour = raw[kPlayerColourOffset], .known = known});
+        sim::Empire empire{.colour = raw[kPlayerColourOffset], .known = known};
+        for (std::size_t k = 0; k < empire.scanner_state.size(); ++k) {
+            empire.scanner_state[k] = raw[kPlayerScannerStateOffsets[k]];
+        }
+        empire.racial_stealth = raw[kPlayerRacialStealthOffset] == 1;
+        empire.omniscient = raw[kPlayerOmniscientOffset] != 0;
+        g.empires.push_back(empire);
+    }
+    for (const Ship& s : save.ships) {
+        if (s.mode > 2) {
+            continue;  // free slots and queued ships are not on the map
+        }
+        sim::Ship ship{.owner = s.owner, .mode = s.mode, .star_or_trip = s.star_or_trip, .x = s.x, .y = s.y};
+        ship.hull = s.raw[kShipHullOffset];
+        ship.shield = s.raw[kShipShieldOffset];
+        for (std::size_t k = 0; k < sim::kSpecialBytes; ++k) {
+            ship.specials[k] = s.raw[kShipSpecialsOffset + k];
+            ship.damaged[k] = s.raw[kShipDamagedSpecialsOffset + k];
+        }
+        g.ships.push_back(ship);
+    }
+    for (const Colony& c : save.colonies) {
+        if (!c.used() || c.planet >= save.planets.size()) {
+            continue;
+        }
+        // Range buildings of the scanner rule: building ids 40, 8 and 41 add 2, 4 and 6 parsecs.
+        const auto built = [&c](std::size_t id) { return c.raw[kColonyBuildingOffset + id] != 0; };
+        const auto bonus = static_cast<std::uint8_t>((built(40) ? 2 : 0) + (built(8) ? 4 : 0) + (built(41) ? 6 : 0));
+        g.colonies.push_back({.owner = c.owner, .star = save.planets[c.planet].star, .range_bonus = bonus});
     }
     for (std::size_t i = 0; i < block->nebula_count; ++i) {
         const NebulaRecord& n = block->nebulae[i];
