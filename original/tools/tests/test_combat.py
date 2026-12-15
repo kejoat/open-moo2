@@ -192,6 +192,51 @@ class PlanetAndRounds(unittest.TestCase):
         self.assertEqual(b.planet_damage_real(10, 0, 0), (8, 0))
 
 
+class SpecialWeaponsFightersLeaders(unittest.TestCase):
+    def test_leader_bonuses_keep_the_largest_available(self):
+        b = battle(2)
+        b.officer_level = lambda o: o          # level = officer number
+        b.leaders[1].skills_a, b.leaders[2].skills_a = 0x40, 0x80        # helm: plain, improved
+        b.leaders[2].skills_b = 0x08                                      # ordnance improved
+        b.leaders[3].skills_a = 0x40
+        b.leaders[3].unavailable = 1                                      # not available: ignored
+        for ship, leader in enumerate((1, 2, 3, -1)):
+            import struct
+            struct.pack_into("<h", b.ship_tab, ship * 0x81 + 0x74, leader)
+        self.assertEqual(b.leader_combat_bonuses([0, 1, 2, 3], 4, [0, 0, 0, 0, 0]), [22, 22, 0, 0, 0])
+        self.assertEqual(b.leader_combat_bonuses([0, 1, 2, 3], 1, [20, 0, 0, 0, 0]), [20, 0, 0, 0, 0])
+
+    def test_gyro_adds_structure_damage_up_to_the_maximum(self):
+        b = battle(3, [1, 2])
+        b.rules.weapons[0x22] = C.Weapon(kind=5, flags=0, dmin=1, dmax=4)
+        b.ordnance = [100] * 16
+        T = b.ships[2]
+        T.hull_class, T.structure_max, T.structure_damage = 1, 5, 0
+        b.special_gyro(1, 2, 2)          # rolls 1 and 2 -> (1 + 2) x (hull class + 1) = 6, capped at 5
+        self.assertEqual(T.structure_damage, 5)
+
+    def test_hold_branch_keeps_shots_when_no_hold_was_made(self):
+        b = battle(3)
+        A = b.ships[1]
+        A.weapon_id[0], A.weapon_shots[0] = C.W_SLOWING, 3
+        b.special_weapon(1, 0, 0, 2, 0, 0)           # held target: speed recomputed, shots cleared
+        self.assertEqual((A.tractor_target, A.weapon_shots[0]), (2, 0))
+        A.tractor_target, A.weapon_shots[0] = 0xFF, 0
+        b.special_weapon(1, 0, 0, 2, 0, 0)           # no shots: no hold, no hold target: the slot is left alone
+        self.assertEqual((A.tractor_target, A.weapon_shots[0]), (0xFF, 0))
+
+    def test_fighter_bomb_damage_formula(self):
+        b = battle(3, [50, 50])
+        b.rules.weapons[7] = C.Weapon(kind=3, flags=0, dmin=10, dmax=20)
+        b.fighter_bomb_type[0] = 7
+        calls = []
+        b.ship_damage = lambda t, d, f, m, w, dbl, byp, drv: (calls.append((t, d, f, m, w)), (2, d, 0))[1]
+        b.missiles[0].count, b.missiles[0].ship, b.missiles[0].target = 2, 0, 2
+        b.ships[0].owner = 0
+        self.assertEqual(b.fighter_bomb(0, 3), (30, 0))
+        self.assertEqual(calls[0], (2, (100 // 20 + 50) * 10 // 100 + 10, 3, 0, 0))     # 15
+
+
 class OracleCheck(unittest.TestCase):
     def test_against_original(self):
         try:
