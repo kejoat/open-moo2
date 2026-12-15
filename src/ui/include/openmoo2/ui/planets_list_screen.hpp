@@ -92,9 +92,13 @@ struct PlanetsListState {
     sim::PlanetsListOrder list{};
     sim::PlanetsFilters filters{};
     sim::PlanetsSort sort = sim::PlanetsSort::climate;
-    std::size_t first = 0;        // index into list.order of the first visible row
-    std::int32_t thumb = 0;       // the scroll bar's position value (the original's; measured up from the track's end)
-    std::int32_t hover_row = -1;  // visible row under the pointer, -1 none
+    std::size_t first = 0;   // index into list.order of the first visible row
+    std::int32_t thumb = 0;  // the scroll bar's position value (the original's; measured up from the track's end)
+    std::int32_t bar_prev =
+        -1;  // the scroll bar record's previous position (-1 before the first pass) and the position
+    std::int32_t bar_commit =
+        0;  // of the last pass that recomputed the first row (docs/re/planets-list.md "Scroll bar")
+    std::int32_t hover_row = -1;     // visible row under the pointer, -1 none
     std::int32_t scanned_star = -1;  // the star the map frames and names: that of the row or map star the pointer was
                                      // on last, -1 none (cleared when a sort or a restriction changes the list)
 };
@@ -105,6 +109,11 @@ struct PlanetsListState {
 
 // The centre of a star's marker on the small map (galaxy coordinates scaled into the map box).
 [[nodiscard]] render::Point map_star_at(const sim::PlanetsListView& view, std::size_t index);
+
+// One drawing pass of the original's generic vertical scroll bar: a position that moved more than half a thumb since
+// the last recomputation, or that had to be clamped to the track, makes the first row follow from the position (so a
+// click on a map star that jumps a few rows keeps the row but clamps the position, which then moves the row back).
+void planets_list_bar_frame(PlanetsListState& state);
 
 // The thumb's height for `count` listed planets.
 [[nodiscard]] std::int32_t planets_thumb_height(std::size_t count) noexcept;
@@ -133,6 +142,8 @@ public:
     [[nodiscard]] const PlanetsListState& state() const noexcept { return state_; }
 
 private:
+    Transition handle_event(const InputEvent& event);
+
     sim::PlanetsListView view_;
     std::shared_ptr<const PlanetsListArt> art_;
     PlanetsListState state_{};

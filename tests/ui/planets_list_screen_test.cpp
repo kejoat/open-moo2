@@ -92,8 +92,20 @@ TEST_CASE("planets list: clicking a star scrolls to its first listed planet", "[
     ui::planets_list_set_sort(s, view, sim::PlanetsSort::climate);
     const std::size_t star = view.planets[s.list.order[20]].star;
     REQUIRE(ui::planets_list_show_star(s, view, star));
-    CHECK(view.planets[s.list.order[s.first]].star == star);
+    // The original sets the row to the planet's place (20) and the bar position 407 - 9 * 20 = 227; the bar pass then
+    // recomputes the row from the position (a jump of more than half a thumb): (407 - 32 - 227) * 10 / 81 = 18.
+    CHECK(s.thumb == 227);
+    CHECK(s.first == 18);
     CHECK_FALSE(ui::planets_list_show_star(s, view, 999));
+}
+
+TEST_CASE("planets list: a star click near the top is clamped back to the first row", "[ui][planets]") {
+    const sim::PlanetsListView view = crowd(21);
+    ui::PlanetsListState s = ui::planets_list_initial_state(view);
+    const std::size_t star = view.planets[s.list.order[3]].star;
+    REQUIRE(ui::planets_list_show_star(s, view, star));
+    CHECK(s.first == 0);  // position 407 - 20 * 3 = 347 lies above the track's end 330: clamped, the row follows it
+    CHECK(s.thumb == 407 - 155 / 2);
 }
 
 TEST_CASE("planets list: digits switch the restrictions, arrows scroll, escape leaves", "[ui][planets]") {

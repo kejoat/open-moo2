@@ -295,10 +295,60 @@ std::int32_t planets_thumb_height(std::size_t count) noexcept {
     return (kPlanetVisible * kPlanetTrackLength + kPlanetVisible - 1) / n;
 }
 
+void planets_list_bar_frame(PlanetsListState& state) {
+    const auto total = static_cast<std::int32_t>(state.list.order.size());
+    const std::int32_t h = planets_thumb_height(state.list.order.size());
+    const std::int32_t half = h / 2;
+    // The row that belongs to a position value: the track length less the thumb's centre, in tenths of the per-row
+    // step.
+    const auto first_item = [&]() {
+        if (total <= 0) {
+            return std::int32_t{0};
+        }
+        std::int32_t f = (kPlanetTrackLength - (half + state.thumb)) * 10 /
+                         static_cast<std::int16_t>(kPlanetTrackLength * 10 / total);
+        if (total < kPlanetVisible + f ||
+            (kPlanetVisible < total && kPlanetTrackLength <= h + (kPlanetTrackLength - (state.thumb + half)))) {
+            f = total - kPlanetVisible;
+        }
+        return std::max<std::int32_t>(f, 0);
+    };
+    const auto clamp_thumb = [&]() {
+        if (kPlanetTrackLength < state.thumb + half) {
+            state.thumb = kPlanetTrackLength - half;
+            return true;
+        }
+        if (state.thumb - half < 0) {
+            state.thumb = half;
+            return true;
+        }
+        return false;
+    };
+    bool commit = true;
+    if (state.bar_prev != -1) {
+        if (state.bar_prev == state.thumb || std::abs(state.thumb - state.bar_commit) <= half) {
+            commit = false;
+        } else {
+            clamp_thumb();
+            state.first = static_cast<std::size_t>(first_item());
+        }
+    }
+    if (commit) {
+        state.bar_prev = state.thumb;
+        state.bar_commit = state.thumb;
+    }
+    if (clamp_thumb()) {
+        state.first = static_cast<std::size_t>(first_item());
+        state.bar_prev = state.thumb;
+        state.bar_commit = state.thumb;
+    }
+}
+
 PlanetsListState planets_list_initial_state(const sim::PlanetsListView& view) {
     PlanetsListState s;
     s.list.refilter(view, s.filters, s.sort);
     s.thumb = kPlanetTrackLength - planets_thumb_height(s.list.order.size()) / 2;
+    planets_list_bar_frame(s);
     return s;
 }
 
@@ -332,6 +382,9 @@ void planets_list_scroll(PlanetsListState& state, std::int32_t rows) {
         }
     }
     state.first = static_cast<std::size_t>(first);
+    // The original's one-row scroll routines also store the new position as the bar's previous and committed one.
+    state.bar_prev = state.thumb;
+    state.bar_commit = state.thumb;
 }
 
 namespace {
@@ -359,12 +412,11 @@ bool planets_list_show_star(PlanetsListState& state, const sim::PlanetsListView&
     }
     const auto total = static_cast<std::int32_t>(order.size());
     const auto index = static_cast<std::int32_t>(it - order.begin());
-    const std::int32_t h = planets_thumb_height(order.size());
-    // The original sets the first row to the planet's place and the thumb by its own formula; a page that would run
-    // past the list end is pulled back (static, not captured).
-    state.first = static_cast<std::size_t>(total > kPlanetVisible ? std::min(index, total - kPlanetVisible) : 0);
-    state.thumb =
-        std::clamp(kPlanetTrackLength - (kPlanetTrackLength / total + 1) * index, h / 2, kPlanetTrackLength - h / 2);
+    // The original sets the first row to the planet's place and the position by its own formula; the next drawing pass
+    // of the bar (planets_list_bar_frame) clamps the position and moves the row with it.
+    state.first = static_cast<std::size_t>(index);
+    state.thumb = kPlanetTrackLength - (kPlanetTrackLength / total + 1) * index;
+    planets_list_bar_frame(state);
     return true;
 }
 
@@ -538,6 +590,12 @@ PlanetsListScreen::PlanetsListScreen(sim::PlanetsListView view, std::shared_ptr<
     : view_(std::move(view)), art_(std::move(art)), state_(planets_list_initial_state(view_)) {}
 
 Transition PlanetsListScreen::handle(const InputEvent& event) {
+    Transition transition = handle_event(event);
+    planets_list_bar_frame(state_);  // the original's bar is drawn (and settled) once per input pass
+    return transition;
+}
+
+Transition PlanetsListScreen::handle_event(const InputEvent& event) {
     if (event.type == InputEvent::Type::key_down) {
         if (event.key == Key::escape) {
             return Transition::pop();
