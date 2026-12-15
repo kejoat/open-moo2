@@ -38,7 +38,7 @@ constexpr std::int32_t kDescriptionPitch = 15;
 constexpr std::int32_t kDescriptionAreaTop = 49;
 constexpr std::int32_t kDescriptionAreaHeight = 182;
 constexpr std::int32_t kMaskSide = 31;
-constexpr std::int32_t kPierceRadius = 2;
+constexpr std::int32_t kPierceRadius = 2;  // a diamond: |dx| + |dy| <= 2
 constexpr std::int32_t kSearchFirst = 32;  // shading searches colours 32..255
 
 constexpr std::array<std::pair<std::int32_t, std::int32_t>, 5> kOrbitRadii{
@@ -220,7 +220,7 @@ void draw_planet(Surface& surface, const PlanetPalette& pal, std::size_t k, cons
         }
         return;
     }
-    // Ring: cut open by the planet sprite grown by two pixels in every direction.
+    // Ring: cut open by the planet sprite grown by two pixels along rows and columns (a diamond).
     if (p.ring) {
         const std::vector<std::uint8_t> ring = rasterize(*p.ring);
         const std::int32_t rw = p.ring->size.w;
@@ -235,6 +235,9 @@ void draw_planet(Surface& surface, const PlanetPalette& pal, std::size_t k, cons
                 }
                 for (std::int32_t dy = -kPierceRadius; dy <= kPierceRadius; ++dy) {
                     for (std::int32_t dx = -kPierceRadius; dx <= kPierceRadius; ++dx) {
+                        if (std::abs(dx) + std::abs(dy) > kPierceRadius) {
+                            continue;
+                        }
                         const std::int32_t rx = ox + x + dx;
                         const std::int32_t ry = oy + y + dy;
                         if (rx >= 0 && ry >= 0 && rx < rw && ry < rh) {
@@ -282,6 +285,37 @@ void draw_planet(Surface& surface, const PlanetPalette& pal, std::size_t k, cons
             }
             put_clipped(fb, clip, origin.x + p.corner.x + x, origin.y + p.corner.y + y, out);
         }
+    }
+}
+
+// One line of a justified paragraph: the surplus to `width` goes into the gaps, an equal share each and the remainder
+// one pixel each to the first gaps (verified on the description paragraph of a capture).
+void draw_justified(render::Framebuffer8& fb, const render::FontSet& fonts, const render::TextStyle& style,
+                    render::Point at, const std::string& line, std::int32_t width, const render::ClipRect& clip) {
+    const std::int32_t natural = render::text_width(fonts, style, line);
+    const auto gaps = static_cast<std::int32_t>(std::count(line.begin(), line.end(), ' '));
+    if (gaps == 0 || natural >= width) {
+        render::draw_text(fb, fonts, style, at, line, &clip);
+        return;
+    }
+    const std::int32_t extra = width - natural;
+    const std::int32_t base = extra / gaps;
+    const std::int32_t remainder = extra % gaps;
+    const std::int32_t space = render::text_width(fonts, style, " ");
+    std::int32_t x = at.x;
+    std::int32_t gap = 0;
+    std::size_t from = 0;
+    while (from <= line.size()) {
+        const std::size_t to = std::min(line.find(' ', from), line.size());
+        const std::string word = line.substr(from, to - from);
+        render::draw_text(fb, fonts, style, {x, at.y}, word, &clip);
+        x += render::text_width(fonts, style, word);
+        if (to == line.size()) {
+            break;
+        }
+        x += space + base + (gap < remainder ? 1 : 0);
+        ++gap;
+        from = to + 1;
     }
 }
 
@@ -573,8 +607,13 @@ void draw_star_system_popup(Surface& surface, const StarSystemPopupArt& art, ren
         const std::int32_t top =
             origin.y + kDescriptionAreaTop + (kDescriptionAreaHeight - count * kDescriptionPitch) / 2;
         for (std::int32_t i = 0; i < count; ++i) {
-            render::draw_text(fb, *art.fonts, style, {origin.x + kDescriptionLeft, top + i * kDescriptionPitch},
-                              lines[static_cast<std::size_t>(i)], &clip);
+            const render::Point at{origin.x + kDescriptionLeft, top + i * kDescriptionPitch};
+            const std::string& text = lines[static_cast<std::size_t>(i)];
+            if (i + 1 < count) {
+                draw_justified(fb, *art.fonts, style, at, text, kDescriptionWidth, clip);
+            } else {  // the last line stays left aligned
+                render::draw_text(fb, *art.fonts, style, at, text, &clip);
+            }
         }
     }
     if (art.fonts && !art.title.empty()) {
@@ -590,8 +629,11 @@ void draw_star_system_popup(Surface& surface, const StarSystemPopupArt& art, ren
         width = render::text_width(*art.fonts, style, art.title);
         const std::int32_t left = origin.x + kTitleCentreX - width / 2;
         const std::int32_t top = origin.y + (20 - (art.fonts->faces[style.font].height + 1)) / 2 + 17;
+        // The shadow pass takes colour 61 for the glyph pixels of colour slots 1.., and the text's own colour 60 where
+        // the glyph pixel is of slot 0.
         render::TextStyle shadow = style;
         shadow.colours.fill(kTitleShadow);
+        shadow.colours[0] = kTitleColours[0];
         render::draw_text(fb, *art.fonts, shadow, {left + 1, top + 1}, art.title, &clip);
         render::draw_text(fb, *art.fonts, style, {left, top}, art.title, &clip);
     }

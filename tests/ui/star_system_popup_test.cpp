@@ -105,8 +105,11 @@ TEST_CASE("star system popup: layers, ring piercing, palette and shading", "[ui]
     CHECK(at(s, 35, 115) == 53);
     // the ring of orbit 0 (row 80 of its picture = box row 139) is cut around the planet block, whole elsewhere
     CHECK(at(s, 150, 139) == 70);
+    // the cut is the planet sprite grown by two pixels along rows and columns (a diamond, not a square)
     CHECK(at(s, 125, 139) != 70);
-    CHECK(at(s, 133, 139) != 70);
+    CHECK(at(s, 132, 139) != 70);
+    CHECK(at(s, 133, 139) == 70);
+    CHECK(at(s, 124, 139) == 70);
     // the planet block (frame 0): palette colour 1 of the last planet's picture, shared colours once
     const formats::Vga6Palette pal = s.palette();
     CHECK(at(s, 127, 141) == 192 + 23);

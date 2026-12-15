@@ -57,9 +57,10 @@ the popup overwrites for the planet sprites (below).
    - **Ring:** `BUFFER0` 77 + orbit (288x154, frame 0) at (29, 59); all rings share that top-left corner, the
      ellipses are centred on the sun. A ring is drawn **per planet** (gas giants and normal planets), so empty orbits
      show no ring (verified: a star with planets in orbits 0, 2, 3 shows exactly those three rings).
-     **Pierced:** the planet's sprite frame (every pixel that is not 0) is grown by two pixels in all eight
-     directions and cut out of the ring before the ring is drawn (23 of 3710 compared ring pixels differ, all
-     near the planets that were fitted only roughly; verified).
+     **Pierced:** the planet's sprite frame (every pixel that is not 0) is grown by two pixels along rows and
+     columns (all pixels with |dx| + |dy| <= 2, a diamond; two passes of a 4-neighbour outline) and cut out of the
+     ring before the ring is drawn. Verified: the whole box of two captures is pixel-equal with this rule (a square
+     grow of radius 2 left 16 wrong pixels at the corners).
    - **Planet picture:** `BUFFER0` 92 + 5 * type + size (type = climate 0..9, the colony's own effective type
      when the planet is an own colony; size 0..4), frames 39/40 (a rotation); gas giant 142; asteroid field: picture
      91 (288x154, frame = orbit number) at (29, 59) and no ring (static). The frame shown is
@@ -80,12 +81,25 @@ the popup overwrites for the planet sprites (below).
    owner's empire colour 0..7): top-left `(172 + dx - dim/2 - 8 + 2, 135 + dy - dim/2)` for a colony (colony byte +6
    is 0) and `... - 8` for an outpost (colony byte +6 non-zero; static). Verified for the own colony (exact).
 5. **Title** (verified pixel for pixel): font 4, horizontal spacing 2, colour slots (60, 65, 64, 65, 65, 65, 65, 65),
-   shadow = one pass at (+1,+1) in colour 61 before the text. The text is H string 362 with the star name, centred:
+   shadow = one pass at (+1,+1) before the text, colour 61 for glyph pixels of slots 1..7 and colour 60 (the text's own slot 0 colour) for glyph pixels of slot 0. The text is H string 362 with the star name, centred:
    `left = 173 - width / 2` (integer, width = sum of advance + spacing), `top = (20 - (font height + 1)) / 2 + 17`
    (font height 15 gives 2 + 17 = 19). Strings wider than 265 pixels use font 3 and are fitted to 305 pixels (static).
-6. **Description paragraph** (unexplored star, observed): font 3, spacing 2, left aligned at `bx + 25`, line pitch 15,
-   maximum width 296, centred vertically in the area `(by + 47, height 182)`, colour 65 for all slots (fitted: 3014 of
-   4422 glyph pixels of one capture, so the justification of the last line and the exact spacing are still open).
+6. **Description paragraph** (unexplored star, verified pixel for pixel on one capture, star class 4): font 3,
+   spacing 2, colour slots as the title's, left at `bx + 25`, line pitch 15, maximum width 296, first line top
+   `by + 49 + (182 - lines * 15) / 2`. Lines break at spaces (the paragraph printer, `lbx-text.md`); every line but
+   the last is **justified** to 296 pixels: the surplus (296 minus the natural width, spacing of the last glyph
+   included) is shared equally by the gaps and the remainder goes to the first gaps one pixel each; the last line is
+   left aligned.
+
+## Verification (2026-12-15)
+
+Headless DOSBox Staging 0.83.1 (ids 11/12), English 1.31 install, sample save at stardate 3500.1. The remake's
+`ui::draw_star_system_popup` (data-gated test `tests/ui/star_system_popup_data_test.cpp`, cases in a local file)
+against two raw captures: the explored star (own colony in orbit 0, planets in orbits 2 and 3): all 87,081 compared
+pixels of the 347x273 box equal (the fleet icon strip of the bottom bar is ignored); the unexplored star: all
+93,451 pixels equal. The test tries every value of the frame counter (0..1599, one planet rotation phase each) and
+keeps the best, because the counter's value at the time of a capture is arbitrary (here 104: 24 of 40 frames for
+two planets, 26 of 39 for the third).
 
 Not examined / not reproduced: the planet **hover** state (red corner brackets around the planet, a darkened text
 box at the top left with name, size, population, richness and special lines; seen in a capture, drawn by the
