@@ -100,6 +100,10 @@ class Oracle:
             self.uc.hook_add(UC_HOOK_CODE, self._on_code, None, addr, addr)  # one address: no per-insn cost
         self._replaced[addr] = (fn, ret_pop)
 
+    def unreplace(self, addr: int) -> None:
+        """Run the original routine at `addr` again (undo `replace`)."""
+        self._replaced.pop(addr, None)
+
     def _on_code(self, uc, address, size, _):
         hit = self._replaced.get(address)
         if hit is None:
