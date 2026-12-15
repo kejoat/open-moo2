@@ -108,6 +108,65 @@ int run_building_stages(const AiRules& rules, bool report) {
     return bad;
 }
 
+// The data pass: all its tables and the star table bytes it changes.
+int run_data_stage(bool report, bool perturb) {
+    const EconomyRules er = classic_economy_rules();
+    const AiRules rules = classic_ai_rules();
+    int bad = 0;
+    for (const auto& c : ai_cases::all()) {
+        const EconomyState start = make_ai_state(c);
+        EconomyState s = start;
+        Ai ai(s, er, rules);
+        ai.data_pass(c.stars);
+        if (perturb) {
+            ai.data().colony[1] = static_cast<std::uint8_t>(ai.data().colony[1] + 1);
+        }
+        const AiData& d = ai.data();
+        std::vector<std::uint8_t> got;
+        const auto put = [&got](const auto& arr, std::size_t n) {
+            got.insert(got.end(), arr.begin(), arr.begin() + static_cast<std::ptrdiff_t>(n));
+        };
+        const auto ns = static_cast<std::size_t>(c.stars);
+        put(d.colony, static_cast<std::size_t>(c.colonies) * kAiColonyInfo);
+        put(d.star, ns * kAiStarInfo);
+        put(d.empire, static_cast<std::size_t>(c.players) * kAiEmpireInfo);
+        put(d.enroute, ns * 80);
+        put(d.enroute_human, ns * 10);
+        put(d.range, ns);
+        put(d.range_ext, ns);
+        const auto want = from_hex(c.data.hex);
+        if (want != got) {
+            ++bad;
+            if (report) {
+                std::size_t i = 0;
+                while (i < want.size() && i < got.size() && want[i] == got[i]) {
+                    ++i;
+                }
+                const std::array<std::pair<const char*, std::size_t>, 7> sections{
+                    {{"colony", static_cast<std::size_t>(c.colonies) * kAiColonyInfo},
+                     {"star", ns * kAiStarInfo},
+                     {"empire", static_cast<std::size_t>(c.players) * kAiEmpireInfo},
+                     {"enroute", ns * 80},
+                     {"enroute_human", ns * 10},
+                     {"range", ns},
+                     {"range_ext", ns}}};
+                std::size_t rest = i;
+                std::size_t k = 0;
+                while (k < sections.size() && rest >= sections[k].second) {
+                    rest -= sections[k].second;
+                    ++k;
+                }
+                FAIL_CHECK(c.name << " data pass: " << got.size() << " bytes, model " << want.size()
+                                  << ", first difference in " << (k < sections.size() ? sections[k].first : "?")
+                                  << " at +" << rest << " (got " << (i < got.size() ? static_cast<int>(got[i]) : -1)
+                                  << ", model " << (i < want.size() ? static_cast<int>(want[i]) : -1) << ")");
+            }
+        }
+        bad += count_table_mismatches(start, s, c.data, std::string(c.name) + " data pass", report);
+    }
+    return bad;
+}
+
 }  // namespace
 
 TEST_CASE("ai rules: the classic set loads and every table has its shape", "[ai]") {
@@ -134,4 +193,12 @@ TEST_CASE("ai: a changed rule value makes the building stages fail (negative con
     AiRules r = classic_ai_rules();
     r.building_tech[5] = 6;  // another technology enables the building
     CHECK(run_building_stages(r, false) > 0);
+}
+
+TEST_CASE("ai: the data pass reproduces the model", "[ai]") {
+    CHECK(run_data_stage(true, false) == 0);
+}
+
+TEST_CASE("ai: a changed data pass table is detected (negative control)", "[ai]") {
+    CHECK(run_data_stage(false, true) > 0);
 }
