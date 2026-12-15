@@ -39,6 +39,7 @@ struct ColoniesListRow {
     bool autobuild = false;           // colony byte +0x129
     std::int16_t turns = kNoTurns;    // turns until the item is done; kNoTurns = not shown
     bool buyable = false;             // the BUY button is active (affordable, not bought yet, not blockaded)
+    bool bought = false;              // BC were paid this turn (colony u16 +0x12C): the button shows its locked frame
     // Sort keys (colony fields).
     std::uint8_t population = 0;
     std::int16_t food = 0;

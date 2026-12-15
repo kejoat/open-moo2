@@ -30,9 +30,11 @@ texts here: texts are given as string-table numbers and formats are described by
 - **The list** = every colony slot (in slot order) whose owner is the current player and whose byte +6 is 0 (outposts
   have +6 non-zero), at most 250 entries, the rest filled with "none". *Verified* with a save of 13 colonies of the
   current player plus one outpost of the current player (not listed).
-- **Sorting** is a 250 x 250 bubble pass, so it is stable: equal keys keep the slot order. The sort index is one of 7
-  buttons (0 name, 1 population, 2 food, 3 industry, 4 science, 5 producing, 6 BC), 0 at the start. Verified for the
-  name order (the 13-colony capture); the others are *static* (the keys below).
+- **Sorting** is a 250 x 250 bubble pass, so it is stable, and it **sorts the list as it is**: equal keys keep the
+  order the previous sort left (the list is built in slot order and sorted by name once on entry, so after pressing
+  "population" ties appear in name order). The sort index is one of 7 buttons (0 name, 1 population, 2 food,
+  3 industry, 4 science, 5 producing, 6 BC), 0 at the start; hotkeys `n p f i s r b`. *Verified* for all seven orders
+  (capture after each hotkey, the keys below).
 
 | Index | Key (colony record) | Direction |
 |---|---|---|
@@ -79,8 +81,10 @@ rows of the selected colony, the readout, the scroll thumb, the buttons.
 **Scroll position.** `first` is derived from a slider value (0 = bottom): with `n` >= 10 colonies the list opens at
 `first = n - 10`, so the **end of the sorted list is shown, thumb at the bottom** (verified: 13 colonies show the
 4th to the 13th); with fewer than 10, `first = 0`. The up arrow does `first = max(first - 1, 0)`, the down arrow
-`first + 1` while another colony follows the last visible row; both also have hotkeys (the keys named by two string
-numbers, `+` and `-`). Choosing a sort order sets `first = 0`. A drag on the thumb is the generic scroll field of the UI
+`first + 1` while another colony follows the last visible row; the hotkeys are `+` (up) and `-` (down), *verified* with
+captures (two `+` at the top change nothing, one `-` gives `first = 1`, the thumb moves with it). Mouse clicks on the
+arrows were not captured (the harness' clicks on them did not register); the remake treats them like the keys
+(hypothesis). Choosing a sort order sets `first = 0` (verified). A drag on the thumb is the generic scroll field of the UI
 library (not examined). Which colony is *selected* (below) is independent of `first`.
 
 ## Selected colony
@@ -112,13 +116,16 @@ height + vertical spacing.
 the box** it first reduces the horizontal spacing down to 2, then takes the next smaller font **with the outline switched
 off**, and repeats (the original also shrinks the space width down to a per-font limit; not modelled: it only
 matters when narrower spaces would make a line fit). The result is drawn at the box's x and y; the **vertically
-centred** variant (names) adds `(box height - paragraph height) / 2` (integer) to y. Verified: one line of font 2 in the
+centred** variant (names) adds `(box height - paragraph height) / 2` (integer) to y. The paragraph height is
+`line feed * (lines - 1) + glyph height` (verified: two lines of font 1 in the 23-high name box start 1 pixel below the
+top, one line of font 2 starts 5 below). The colour set of a switch stays on the following lines (the blockade line
+of a name is red as well). Verified: one line of font 2 in the
 22-high queue box is drawn as it is, two lines of font 2 (26 high) become two lines of font 1 (pitch 11, x unchanged, no outline).
 
 | Text | Source |
 |---|---|
 | Name | format 0x51 (three string slots): slot 1 empty or, for a **blockaded** colony (star byte +0x2A has the current player's bit), code 27 + 2; slot 2 the name; slot 3 empty or string 0x86 (a newline and a word). Not modelled: a colony with an active event shows the event's text instead (static) |
-| Queue text | name = the item's name: building ids 1..48 = **tech name table entry 295 + id** (`TECHNAME.LBX` entry 0 = English; entries 0..82 are the technology names, 83..294 the application names, 295.. the 49 building names); special items by code -2 -3 -4 -5 -6 -7 -8 -10 -11 -12 -13 -15 -16 -17 = E strings 0x21D, 0x142, 0xB0, 0xB2, 0xB1, 0x1EC, 0x1BD, 0x88, 0x21E, 0xE6, 0xFA, 0x12D, 0x10F, 0x195 (-1, -9 and 0 empty); ship items (-100 and below) the ship record's name, designs (-50 .. -99) the name at player +0x326 + 99 (-50 - q). Turns `t` as below. With **byte +0x129 clear**: `t` in 1..9999: format 0x27 (name, t), else format 0x46 (name). With it **set**: `t` valid: format 0x5C (colour set 1, colour set 0, name, t), else 0x5D (set 1, set 0, name). An empty queue slot (-1) shows nothing unless +0x129 is set (then format 0x5D with an empty name) |
+| Queue text | name = the item's name: building ids 1..48 = **tech name table entry 295 + id** (`TECHNAME.LBX` entry 0 = English; entries 0..82 are the technology names, 83..294 the application names, 295.. the 49 building names); special items by code -2 -3 -4 -5 -6 -7 -8 -10 -11 -12 -13 -15 -16 -17 = E strings 0x21D, 0x142, 0xB0, 0xB2, 0xB1, 0x1EC, 0x1BD, 0x88, 0x21E, 0xE6, 0xFA, 0x12D, 0x10F, 0x195 (-1, -9 and 0 empty); ship items (-100 and below) the ship record's name, designs (-50 .. -99) the name at player +0x326 + 99 (-50 - q). Turns `t` as below. With **byte +0x129 clear**: `t` in 1..9999: format 0x27 (name, t), else format 0x46 (name). With it **set**: `t` valid: format 0x5C (colour set 1, colour set 0, name, t), else 0x5D (set 1, set 0, name). An empty queue slot (-1) shows nothing unless +0x129 is set; then the word is printed in **font 1 with its outline and in colour set 0, the colour switches have no effect** (captured; the reason is not known, the remake special-cases it) |
 | Scan text (selected colony, box at the left of the bottom bar, x 13, y 354, width 80, max height 88, font 1) | format 0x4A with: red = set 2 when the growth is negative else empty, size word, climate word, gravity word, mineral word, population (+0x0A), maximum population, red again, growth, set 0. Words are E strings: size (planet +5) 683, 480, 371, 360, 323; climate (colony +0xE2, planet type) 539, 719, 720, 721, 722, 399, 501, 184, 723, 303; gravity (planet +6) 687, 688, 689; mineral (planet +0xA) 684, 423, 685, 450, 686. Growth = sum of the ten s16 at colony +0xC8. Maximum population = the planet's limit for the viewer's race (`economy.md`) |
 | Readout (x 520, y 354, width 104, font 2, line feed 13, no squeeze) | six lines, each "alignment 0, label, alignment 1, value": reserve (player s32 +0x32, format 0x76), net income (s16 +0xB2, 0x6A; the value is preceded by set 2 when negative, printed with a sign), population (+0xA6, 0x72), freighters (+0x38, 0x67), food (+0xB0, 0x66, with a sign), research (+0xAC, 0x75). The right-aligned value ends one pixel right of the box (x + width + 1) |
 | Sort hotkeys | string numbers 0x180, 0x1B4... give `n p f i s r b` for the seven buttons (the letters of the English table) |
@@ -130,10 +137,10 @@ centred** variant (names) adds `(box height - paragraph height) / 2` (integer) t
   "never" (10000), else `ceil((cost - progress) / net)`, at least 1; otherwise 1. A colony whose u16 +0x12C (BC paid
   this turn) is non-zero shows 1. The text shows the count for 1..9999 only.
 - **BUY** is usable when the item is buyable (codes -38, -37, -3, -2 and -1 are not), the cost to buy is above 0 and
-  not more than the treasury, +0x12C is 0 and the star has no blockade bit of the viewer (static; the button picture is
-  also drawn when +0x12C is non-zero, hypothesis: the locked state). **Cost to buy** with `p` = progress, `c` = cost:
+  not more than the treasury, +0x12C is 0 and the star has no blockade bit of the viewer (static). A colony whose +0x12C is non-zero
+  shows the **locked frame** of the button picture (frame 1, a blue glow), *verified*; a usable one shows frame 0, *verified*. **Cost to buy** with `p` = progress, `c` = cost:
   `c <= p` costs 0; `p >= c / 2`: 2 (c - p); else 2 (c - c/2) plus 5 (c/2 - p) for `p >= c/10`, or 5 (c/2 - c/10) plus
-  10 (c/10 - p) below that. No capture of a usable button yet (the save fixtures had none).
+  10 (c/10 - p) below that. Verified with a colony whose item cost 60 and progress 45 (cost to buy 30, treasury 62).
 
 ## Bottom bar
 
@@ -153,13 +160,16 @@ Headless DOSBox Staging, English 1.31 install, the sample save at stardate 3500.
 player plus one outpost (local only). The remake's list (`ui::ColoniesListScreen`, `--colonies`) against the raw
 capture of the opened list: **every pixel equal** in the background with scroll thumb and buttons, all ten rows (pop
 icons, names, queue texts, two-line squeezed text), the scan text, the four icon rows and the readout; the only
-differing pixels are the mouse pointer over the heading (it is in the capture) and the map box (stars not drawn).
+differing pixels are the mouse pointer (it is in the capture) and the map box (stars not drawn). The same holds for a
+second save with a usable and a bought BUY button, two blockaded names, eight pops in one column (squeezed), autobuild
+texts, a negative growth and a design item, and after each sort hotkey `p f i s r b n`, the scroll keys and a hover
+(13 captures in all; the data-gated test `tests/ui/colonies_list_data_test.cpp` replays them).
 
 ## Open points
 
 Not examined or not drawn: the planet summary (right click), the colonist-move cursor, the colony event text, the
-star map box, morale faces, hovering a pop icon (highlights it), the space-width squeeze, a usable BUY button,
-other sort orders in the running game (only the name order is verified), dragging the scroll thumb, the original's
+star map box, morale faces, hovering a pop icon (highlights it), the space-width squeeze, mouse clicks on the scroll
+arrows and sort buttons (keys are verified), dragging the scroll thumb, the original's
 mouse field of the COLONIES button, a list with a colony of another race or conquered pops (the conquered picture is
 used as in the colony screen).
 

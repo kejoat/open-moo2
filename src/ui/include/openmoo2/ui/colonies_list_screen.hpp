@@ -64,11 +64,15 @@ struct ColoniesListTexts {
 [[nodiscard]] std::string colonies_list_scan_text(const ColoniesListTexts& texts, const sim::ColoniesListRow& row);
 [[nodiscard]] std::string colonies_list_empire_text(const ColoniesListTexts& texts, const sim::EmpireReadout& empire);
 
-// The order of the rows after sorting (indices into view.rows): name ascending (case blind), the number columns
-// descending, producing by item kind (descending), then item name (descending), then turns (ascending); equal rows keep
-// their slot order.
+// Sorts `order` (indices into view.rows; best first) by `sort`: name ascending (case blind), the number columns
+// descending, producing by item kind (descending), then item name (descending), then turns (ascending). The sort is
+// stable and works on the order it is given, as the original sorts the list it already has: equal rows keep the order
+// the previous sort left (docs/re/colonies-list.md "Which colonies, in which order").
+void colonies_list_sort(std::vector<std::size_t>& order, const sim::ColoniesListView& view,
+                        const ColoniesListTexts& texts, ColoniesSort sort);
+// The order on entering: the slot order sorted by name.
 [[nodiscard]] std::vector<std::size_t> colonies_list_order(const sim::ColoniesListView& view,
-                                                           const ColoniesListTexts& texts, ColoniesSort sort);
+                                                           const ColoniesListTexts& texts);
 // The first visible row on entering: the list scrolled to its end (the original's scroll bar starts at its bottom).
 [[nodiscard]] std::size_t colonies_list_first_row(std::size_t colony_count) noexcept;
 
@@ -81,7 +85,8 @@ struct ColoniesListArt {
     std::shared_ptr<const render::Sprite> scroll_down{};
     std::array<std::shared_ptr<const render::Sprite>, kSortCount> sort_normal{};
     std::array<std::shared_ptr<const render::Sprite>, kSortCount> sort_selected{};
-    std::array<std::shared_ptr<const render::Sprite>, kListRows> buy{};
+    std::array<std::shared_ptr<const render::Sprite>, kListRows> buy{};         // frame 0: BUY can be used
+    std::array<std::shared_ptr<const render::Sprite>, kListRows> buy_locked{};  // frame 1: bought this turn
     std::map<std::size_t, std::shared_ptr<const render::Sprite>> race_icons{};  // RACEICON.LBX entries used by the rows
     std::array<std::shared_ptr<const render::Sprite>, 16> wee_icons{};          // COLONY2.LBX 27..42
     std::shared_ptr<const render::FontSet> fonts{};
