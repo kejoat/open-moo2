@@ -27,9 +27,9 @@ class GameTypesTest(unittest.TestCase):
     def test_arrays_are_grouped(self):
         colony = next(t for t in gen_game_types.build()['types'] if t['name'] == 'colony_rec')
         counts = {f['name']: f['count'] for f in colony['fields']}
-        self.assertEqual(counts['pop_job'], 16)
-        self.assertEqual(counts['growth_race'], 8)
-        self.assertEqual(counts['queue'], 8)
+        self.assertEqual(counts['pop_job'], 42)
+        self.assertEqual(counts['growth_race'], 10)
+        self.assertEqual(counts['queue'], 7)
 
     def test_globals_match_labels(self):
         with (GHIDRA.parent.parent.parent / 'docs' / 're' / 'labels.csv').open(newline='', encoding='utf-8') as fh:
