@@ -536,6 +536,19 @@ the best leader and (defence) the government. Theft picks a tech weighted by its
 current field excluded); sabotage picks a building weighted by its cost (one building id is immune); both worsen the
 relation. Open: the spy and races screen logic, two inputs of the AI start test (*hypothesis*).
 
+## Fleet movement and ship design (#132, #131)
+
+*Verified 2026-12-15:* `tools/movement.py` models the movement pass, the one-turn step (nebula and rival-zone stops,
+ceiling rounding), arrival, the trip planner (arrival turn, speed, supply range incl. allies, lanes, wormholes, gates,
+officer bonus, refusal during one galaxy event), move orders and the per-empire speed and range; oracle-checked (3
+seeds x 1,500 worlds, 0 mismatches); in turn pairs every human ship and every unmodified AI ship matches. Corrections:
+ship +0x6C is the speed in parsecs per turn, +0x6B "ignores nebulae", player +0x324 the supply range. Open (#136): the
+black hole path test for trips that start between stars; no meeting test between ships was found (interception,
+*hypothesis*). `tools/ship_design.py` models miniaturization, weapon cost and space with mods, arcs and ammo, hull
+space, totals, the government discount, speed, structure, the default designs, equipment refresh and the AI's class
+choice (27 oracle checks, 0 mismatches; values in `data/rules/classic-1.31/design.rules`); five design-screen values
+are reproduced exactly. Open (#131): the AI's main design routine, other validity rules, refits.
+
 ## Galaxy generator (#70, [`docs/re/galaxy-generator.md`](../docs/re/galaxy-generator.md))
 
 *Verified 2026-12-15:* `tools/galaxygen.py` (driven by `moo2rng.py`) reproduces 12 recorded new games exactly: every
