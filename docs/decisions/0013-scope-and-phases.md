@@ -1,8 +1,8 @@
 # 0013: Scope of 1.0, later versions and the phase plan
 
 - Date: 2026-12-13
-- Status: proposed (partly decided 2026-12-13: 1.0 scope incl. Lua and videos, hotseat only, menu languages; product
-  name **OpenMOO2**, repository `open-moo2`)
+- Status: accepted (owner, 2026-12-15; partly decided 2026-12-13: Lua and videos, menu languages, product name
+  **OpenMOO2**, repository `open-moo2`)
 - Research: [`../design/remake-planning.md`](../design/remake-planning.md) section 8
 
 ## Context
@@ -21,8 +21,8 @@ bottleneck; the computer opponents and tactical combat are the largest blocks. T
 ## Proposed decision
 
 Decided (owner, 2026-12-13): **Lua scripting and the intro/ending videos are in 1.0.** Every issue and scope item
-belongs to milestone 1.0 unless the owner says otherwise. Network play is out of 1.0 (own planning session, issue
-#23, ADR 0008). Platforms as in ADR 0010 (Windows + Linux packages, macOS CI only). Remake menus: English and German
+belongs to milestone 1.0 unless the owner says otherwise. Network play is in milestone 1.0 at low priority (owner,
+2026-12-15; own plan in issue #23, ADR 0008). Platforms as in ADR 0010 (Windows + Linux packages, macOS CI only). Remake menus: English and German
 first.
 
 - **1.0:** all 1.31 rules (races and custom races, techs, galaxy generation, colonies, ship design, movement,
@@ -31,14 +31,20 @@ first.
   ADR 0004), sound and music, original-format saves, import of every ADR 0001 source, all text languages of the data,
   verified bug fixes as options with a "fix all" preset, data mods, Windows and Linux packages, logging and crash
   reports, the parity list closed. Intro and ending videos and Lua scripting (ADR 0009) are in.
-- **After 1.0 (order by the owner):** network play and async games, balance and AI options,
-  map generator options, quality-of-life overlays, an improved AI, a galaxy/scenario editor, larger galaxies, HD art, new UI screens, mobile.
+- **Also in 1.0** (owner, 2026-12-15): the two modes of ADR 0006 (Classic with its bug-fix menu, Remake with fixes,
+  rule changes and enhancements), the Remake save format next to original-format saves (ADR 0007), **map generator
+  options**, **quality-of-life overlays**, **larger galaxies and more players** (Remake options), network play at low
+  priority.
+- **After 1.0 (order by the owner):** async games, balance and AI options, an improved AI, a galaxy/scenario editor,
+  HD art and a high-resolution UI (deferred, #164), new UI screens, mobile.
 - **Milestones alongside the RE phases** (details and exit checks in the research document, section 8.3): M0
   skeleton and importer (can start right after ADRs 0003-0004 are accepted), M1 comparison tooling, M2 asset viewer,
   M3 read-only game from a save, M4 economy slice, M5 saves, M6 new game and galaxy generator, M7 ships and combat, M8
   remaining rules, M9 classic AI, M10 release work → 1.0. Each subsystem: RE → spec → code → comparison test.
-- **Name:** a neutral product and binary name without the trademark (as a4's "OpenA4"); the repository keeps
-  `open-moo2`.
+- **Name** (owner, 2026-12-15): product **OpenMOO2**, binaries `openmoo2` (Windows `openmoo2.exe`), `openmoo2-tool`
+  and `openmoo2-viewer`; the repository keeps `open-moo2`. The game's full title is used only to describe what
+  OpenMOO2 is ("an open-source remake for Master of Orion II: Battle at Antares; requires the original game"), not
+  as part of the product name, because the title is a trademark of its current holder (not legal advice).
 - **Remake menus** in English and German; the game's own texts in every language the data has.
 
 ## Reasons
@@ -55,5 +61,5 @@ first.
 ## Open questions for the owner
 
 1. ~~1.0 scope, videos~~: decided 2026-12-13 (hotseat only, videos and Lua in 1.0).
-2. **Still open:** product and binary name.
+2. ~~Product and binary name~~: decided 2026-12-15 (see Name).
 3. ~~Remake menu languages~~: English + German first, decided 2026-12-13.

@@ -38,7 +38,7 @@ executable at import would make the game depend on which installer the player us
     Classic fix) and **"Recommended"** (only the fixes that do not change the gameplay). **"Recommended" is the
     default** of a new Classic game. Classic offers fixes only, never rule changes or enhancements.
   - **Remake (Modern) mode**, the default mode, offers the Classic fixes plus enhancements and rule changes. Its
-    defaults are the owner's decisions per option; its "Recommended" preset is that set of owner defaults.
+    "Recommended" preset (the default) is every fix and enhancement, minus those the owner removes from the list.
 - **Options:** `fix.<area>.<name>` (bug fixes; available in both modes) and `opt.<area>.<name>` (rule changes and
   enhancements; Remake only). Each fix carries a "recommended" flag (no gameplay change). Options are chosen only
   before a game starts (2026-12-15, open-decisions A5), stored in the save sidecar (ADR 0007), shown as "modified
@@ -69,5 +69,5 @@ executable at import would make the game depend on which installer the player us
 
 ## Open questions for the owner
 
-1. Which of the Classic fixes count as "Recommended" (no gameplay change): proposal per fix in
-   [`../design/open-decisions.md`](../design/open-decisions.md) 0.1, for the owner's review.
+1. ~~Which fixes count as "Recommended"~~: decided 2026-12-15 (Classic: every fix without gameplay change; Remake:
+   everything minus the owner's removals). Each new fix is classified when it is added; the owner can move any.

@@ -24,6 +24,8 @@ recommended" works for any point. Section 1 lists them all on one page.
 - This replaces the idea of a third version "Classic + fixes" (#165 is now the Classic bug-fix menu) and the
   proposals A1 (a new Modern game starts with all options off) and C2 (only fixes and two rule changes in 1.0).
   ADR 0006 is amended accordingly.
+- **"Recommended" presets** (owner, 2026-12-15, third round): in Classic = **every fix that does not change the
+  gameplay**; in Remake = **every fix and enhancement, minus those the owner removes from the list**.
 
 | Id | Answer | State | Issue |
 |---|---|---|---|
@@ -40,7 +42,7 @@ recommended" works for any point. Section 1 lists them all on one page.
 | B4 | a (0.4 on best practices) | decided | #159 |
 | B5 | follows C4: no 1.50 compatibility or converter for now; the plan in 0.5 stays documented for later | decided (by C4) | - |
 | B6 | as recommended | decided | #160 |
-| C1 | explanation asked (0.6) | **open** | - |
+| C1 | ADR 0013 accepted, plus **map generator options, quality-of-life overlays and larger galaxies in 1.0**; name OpenMOO2, binary `openmoo2.exe` | decided | #163 |
 | C2 | b, plus what the owner adds during 1.0; the two 1.40 rule changes (0.2) become Classic and Remake fixes (0.1 items 7, 8) | decided | #156 |
 | C3 | as recommended | decided | #161 |
 | C4 | **the 1.50/1.51 line is ignored for now**; its changes stay documented (0.7, `community-patches.md`) for later picks; loading its saves stays in #157 | decided | #157 |
@@ -60,9 +62,9 @@ recommended" works for any point. Section 1 lists them all on one page.
 
 Always on in 1.40b23 (no switch). The owner's decision per item (2026-12-15) follows each item in brackets; "fix" means
 a `fix.*` option in Classic's bug-fix menu and in Remake, "Remake" a Remake-only option. For the fixes, whether they
-count as **"Recommended"** (no gameplay change) is our **proposal for the owner's review**: 4, 5, 6 and 10 yes
+count as Classic **"Recommended"** follows the owner's rule "every non-gameplay-changing fix": 4, 5, 6 and 10 yes
 (unintended, no effect on a game played without the bug or exploit); 7 and 8 no, only in "All" (they change the turn
-results or the galaxy of every game).
+results or the galaxy of every game). In Remake all of them are in "Recommended" unless the owner removes one.
 
 1. Cloaked, stealthy or phased ships stay hidden on the galaxy map (verified). [optional in Remake]
 2. A cloaking technology wears off for every player, not only for player 0 (static). [optional in Remake]
