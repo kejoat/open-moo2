@@ -264,10 +264,41 @@ def building_score(g: "E.Game", ai: AiData, c: int, bid: int, can_conquered=lamb
     return min(x, MAX_WEIGHT) if x > 0 else 0
 
 
-def choose_colony_building(g: "E.Game", ai: AiData, c: int, can_build, delete_prod, can_conquered=lambda c: False,
+def colony_is_conquered(g: "E.Game", c: int) -> bool:
+    """The colony holds a pop of another living empire that is at war with its owner (treaty class 4..6)."""
+    col, pl = g.colonies, g.players
+    owner = col.i8(c, 0)
+    for i in range(col.u8(c, 0x0A) - 1, -1, -1):
+        r = col.u32(c, 0x0C + 4 * i) & 0xF
+        if r > 7 or r == owner or pl.u8(r, 0x24) != 0:
+            continue
+        if 4 <= pl.u8(r, 0x627 + owner) <= 6:
+            return True
+    return False
+
+
+def delete_prod_from_queue(g: "E.Game", c: int, item: int) -> None:
+    """Remove every queue slot holding the building `item` (1..0x30); the slots behind move up, the last becomes empty,
+    and a repeat marker (0xFFF6) that moves into the freed slot is squeezed out as well."""
+    col = g.colonies
+    while True:
+        k = next((j for j in range(7) if col.i16(c, 0x115 + 2 * j) == item), -1)
+        if k == -1:
+            return
+        while True:
+            for j in range(k, 6):
+                col.w16(c, 0x115 + 2 * j, col.u16(c, 0x115 + 2 * (j + 1)))
+            col.w16(c, 0x115 + 12, 0xFFFF)
+            if col.u16(c, 0x115 + 2 * k) != 0xFFF6:
+                break
+
+
+def choose_colony_building(g: "E.Game", ai: AiData, c: int, can_build, delete_prod=None, can_conquered=None,
                            score=None) -> None:
     """The weights of every buildable building (ids 1..48 with `can_build(c, id)`), scaled by difficulty, plus the
     housing (index 49) and trade goods (index 50) options, one weighted draw; the choice goes to the queue head."""
+    can_conquered = can_conquered or (lambda cc: colony_is_conquered(g, cc))
+    delete_prod = delete_prod or (lambda cc, b: delete_prod_from_queue(g, cc, b))
     score = score or (lambda cc, b: building_score(g, ai, cc, b, can_conquered))
     w = [0] * 51
     for b in range(1, 49):

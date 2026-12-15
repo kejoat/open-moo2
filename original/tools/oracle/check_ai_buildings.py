@@ -181,19 +181,17 @@ def setup(o: Oracle, st: SaveState, save: bytes, rng: random.Random, info: int, 
 def score_cases(o, st, base, rng, n_cases, control, info, counts) -> list[str]:
     errs = []
     for k in range(n_cases + 1):
-        g, ai = setup(o, st, mutate_buildings(base, rng), rng, info, counts)
+        g, ai = setup(o, st, mutate_can_build(base, rng), rng, info, counts)
         live = list(E.live_colonies(g))
         if not live:
             continue
-        conq = {c: int(rng.random() < 0.5) for c in live}
-        o.replace(0xCFF02, lambda oo, r: conq[(r["eax"] - st.addr("colony", 0)) // E.COLONY_SIZE])
         for c in rng.sample(live, min(len(live), 6)):
             for bid in range(0, 50):
                 addr = st.addr("colony", c)
                 got = o.call(FN_SCORE, eax=addr, edx=bid, ecx=addr, max_insn=200_000).eax & 0xFFFFFFFF
                 if got & 0x80000000:
                     got -= 1 << 32
-                want = B.building_score(g, ai, c, bid, lambda cc: bool(conq[cc]))
+                want = B.building_score(g, ai, c, bid, lambda cc: B.colony_is_conquered(g, cc))
                 if control and bid == 9:
                     want += 1
                 if got != want:
@@ -225,8 +223,8 @@ def choose_cases(o, st, base, rng, n_cases, control, info, counts, real=False) -
 
         if not real:
             o.replace(FN_CAN_BUILD, can_o)
-        o.replace(FN_DELETE_PROD, del_o)
-        o.replace(0xCFF02, lambda oo, r: 0)               # conquered test: not reached from the draw's own code
+            o.replace(FN_DELETE_PROD, del_o)
+            o.replace(0xCFF02, lambda oo, r: 0)           # conquered test: not reached from the draw's own code
         for c in rng.sample(live, min(len(live), 4)):
             seed = rng.getrandbits(32)
             o.w32(RNG_STATE, seed)
@@ -234,9 +232,11 @@ def choose_cases(o, st, base, rng, n_cases, control, info, counts, real=False) -
             deleted_o.clear()
             addr = st.addr("colony", c)
             o.call(FN_CHOOSE, eax=addr, max_insn=3_000_000)
-            B.choose_colony_building(g, ai, c, (lambda cc, b: B.can_build(g, cc, b)) if real
-                                     else (lambda cc, b: bool(tbl.get((cc, b), 0))),
-                                     lambda cc, b: deleted_m.append((cc, b)))
+            if real:
+                B.choose_colony_building(g, ai, c, lambda cc, b: B.can_build(g, cc, b))
+            else:
+                B.choose_colony_building(g, ai, c, lambda cc, b: bool(tbl.get((cc, b), 0)),
+                                         lambda cc, b: deleted_m.append((cc, b)), lambda cc: False)
             if control:
                 g.colonies.w16(c, 0x115, g.colonies.u16(c, 0x115) ^ 1)
             e = diff_table("colony", E.COLONY_SIZE, st.read_table("colony"), bytes(g.colonies.data))
@@ -247,9 +247,8 @@ def choose_cases(o, st, base, rng, n_cases, control, info, counts, real=False) -
             deleted_m.clear()
             if e:
                 errs.append(f"choose case {k} colony {c}: " + "; ".join(e[:3]))
-        o.unreplace(FN_CAN_BUILD)
-        o.unreplace(FN_DELETE_PROD)
-        o.unreplace(0xCFF02)
+        for addr in (FN_CAN_BUILD, FN_DELETE_PROD, 0xCFF02):
+            o.unreplace(addr)
     return errs
 
 
