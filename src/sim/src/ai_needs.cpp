@@ -10,8 +10,8 @@ using namespace aiu;
 
 namespace {
 // Addresses of the needs table in the running game (the table keeps the original's layout).
-constexpr int aColonyShips = 0x19F234, aWantedFreight = 0x19F24C, aVsColonies = 0x19F254, aTransports = 0x19F274,
-              aSpies = 0x19F284, aShip = 0x19F294, aStrength = 0x19F454;
+constexpr int aColonyShips = 0x19F234, aWantedFreight = 0x19F24C, aTransports = 0x19F274, aSpies = 0x19F284,
+              aShip = 0x19F294, aStrength = 0x19F454;
 }  // namespace
 
 int AiNeeds::u8(int a) const {
