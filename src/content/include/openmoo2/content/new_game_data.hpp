@@ -4,6 +4,7 @@
 // never stored; the names are the player's data.
 #include <array>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "openmoo2/content/data_files.hpp"
@@ -33,6 +34,10 @@ struct NewGameData {
 // The pick name list of the custom race screen (RACESTUF.LBX entry `language`): 64 strings: group headings with their
 // three options (0..35), "governments" (36) and the four governments (37..40), "special abilities" (41) and the 22
 // abilities (42..63).
+// The rows of the credit roll (CREDITS.LBX entry 0): a table of records of the roll's text; record 0 only counts the
+// rows, the others are the left and right text of each row in turn. Empty texts are blank.
+[[nodiscard]] Expected<std::vector<std::pair<std::string, std::string>>, std::string> load_credit_rows(DataFiles& data);
+
 inline constexpr std::size_t kPickNameCount = 64;
 [[nodiscard]] Expected<std::vector<std::string>, std::string> load_pick_names(DataFiles& data, unsigned language);
 

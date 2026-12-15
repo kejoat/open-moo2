@@ -2,7 +2,7 @@
 // owner's PC only; docs/re/new-game.md "Verification"). Runs when MOO2_LBX_DIR names the data folder and
 // OPENMOO2_NEWGAME_CASES a local text file with one case per line:
 //
-//   menu    <capture.png> [hover=n] [ignore=x,y,w,h]...
+//   menu    <capture.png> [hover=n] [credits=step] [ignore=x,y,w,h]...
 //   options <capture.png> [settings=difficulty,size,age,players,tech,tactical,events,antarans] [pressed=n]
 //                         [ignore=x,y,w,h]...
 //   race    <capture.png> [highlight=n] [picture=1] [ignore=x,y,w,h]...   (picture=1: the custom race's picture choice)
@@ -114,6 +114,9 @@ TEST_CASE("new game screens: the layers equal DOSBox captures of the original (n
             ui::MainMenuState state;
             if (!value("hover").empty()) {
                 state.hover = static_cast<ui::MenuButton>(std::stoi(value("hover")));
+            }
+            if (!value("credits").empty()) {
+                state.credit_step = std::stoi(value("credits"));
             }
             ui::draw_main_menu(surface, **art, state);
         } else if (kind == "options") {
