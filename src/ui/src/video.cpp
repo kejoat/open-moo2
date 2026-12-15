@@ -12,6 +12,11 @@ namespace {
 constexpr std::uint64_t kMicrosPerSecond = 1'000'000;
 constexpr std::uint32_t kLeadFrames = 6;  // frames (and their sound) decoded ahead of the picture that is due
 constexpr std::uint64_t kFallbackFrameMicros = 76'923;  // 13 frames per second, the rate of all clips
+// Screen time without any progress of the device's sound position after which the device is not trusted as a clock any
+// more (a device that does not consume, e.g. the dummy driver, or a paused one); #97.
+constexpr std::uint64_t kStallMicros = 1'000'000;
+// A clip is cut off this long after its nominal length in screen time, whatever the sound clock does.
+constexpr std::uint64_t kOverrunMicros = 2 * kMicrosPerSecond;
 
 }  // namespace
 
@@ -98,13 +103,26 @@ void VideoPlayer::advance(std::uint64_t micros) {
     if (finished_) {
         return;
     }
+    screen_elapsed_ += micros;
     bool from_sound = false;
     std::uint64_t played = 0;
-    if (sound_ && sink_.is_clock()) {
+    if (sound_ && sink_.is_clock() && !clock_lost_) {
         const std::uint64_t queued = sink_.queued_bytes();
         if (queued > 0 && queued_total_ >= queued && format_.bytes_per_second() != 0) {
             played = (queued_total_ - queued) * kMicrosPerSecond / format_.bytes_per_second();
             from_sound = true;
+            if (played > last_played_) {
+                last_played_ = played;
+                stalled_micros_ = 0;
+            } else {
+                stalled_micros_ += micros;
+                if (stalled_micros_ >= kStallMicros) {
+                    clock_lost_ = true;
+                    from_sound = false;
+                    OPENMOO2_LOG_INFO("ui", "video '{}': the sound position stopped advancing, using the screen clock",
+                                      name_);
+                }
+            }
         }
     }
     clock_ = from_sound ? std::max(clock_, played) : clock_ + micros;
@@ -121,6 +139,11 @@ void VideoPlayer::advance(std::uint64_t micros) {
         pending_.pop_front();
     }
     if (!finished_ && decoder_->done() && pending_.empty() && clock_ >= std::uint64_t{frames} * frame_micros_) {
+        finished_ = true;
+    }
+    // Last resort: the sound clock crawls (or the end of the queue is never reached): end by screen time.
+    if (!finished_ && screen_elapsed_ >= std::uint64_t{frames} * frame_micros_ + kOverrunMicros) {
+        OPENMOO2_LOG_INFO("ui", "video '{}': ended by screen time, the sound clock lagged", name_);
         finished_ = true;
     }
 }
@@ -166,7 +189,7 @@ Transition VideoSequenceScreen::handle(const InputEvent& event) {
         return Transition::pop();
     }
     const bool key = event.type == InputEvent::Type::key_down;
-    const bool click = event.type == InputEvent::Type::mouse_down;
+    const bool click = event.type == InputEvent::Type::mouse_down && event.button == MouseButton::left;  // #98
     if (key || click) {
         OPENMOO2_LOG_INFO("ui", "clip '{}' skipped by the player at frame {}", player_->name(), player_->frame_index());
         end_current(skip_rest_current_);

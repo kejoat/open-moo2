@@ -82,6 +82,10 @@ private:
     std::uint64_t queued_total_ = 0;  // bytes given to the sink
     std::uint64_t frame_micros_ = 0;
     std::uint64_t clock_ = 0;
+    std::uint64_t screen_elapsed_ = 0;  // sum of the advance() times
+    std::uint64_t last_played_ = 0;     // sound position (microseconds) at the last change
+    std::uint64_t stalled_micros_ = 0;  // screen time since the sound position last moved
+    bool clock_lost_ = false;           // the device stopped being a usable clock: screen clock from now on
     std::deque<Pending> pending_;
     std::vector<std::uint8_t> picture_;
     formats::Palette palette_{};
@@ -100,7 +104,7 @@ struct VideoStep {
 // Opens a clip by name (reads the file from the player's data); an error skips the step.
 using VideoLoader = std::function<Expected<std::unique_ptr<VideoPlayer>, std::string>(std::string_view clip)>;
 
-// Shows clips one after the other on a black screen. Any key or mouse click ends the current clip (and, with
+// Shows clips one after the other on a black screen. A key or the left mouse button ends the current clip (and, with
 // skip_rest, all later ones); a clip that cannot be opened or decoded is logged and skipped. When no clip is left the
 // screen pops itself.
 class VideoSequenceScreen final : public Screen {
