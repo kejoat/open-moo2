@@ -1,0 +1,325 @@
+// Combat: missiles, torpedoes and fighter stacks (docs/re/combat.md section 7). Follows original/tools/combat.py.
+#include <algorithm>
+
+#include "openmoo2/sim/combat.hpp"
+
+namespace openmoo2::sim {
+
+int Combat::missile_speed(int weapon, int mods, int owner) const {
+    const int w = weapon & 0xFFFF;
+    owner = s16(owner);
+    const bool players = owner < 8;
+    const bool fast = players && s_.players.u8(owner, pf::fast_ships) != 0;
+    bool drive = true;
+    int v = 0;
+    if (w >= 0xE && w <= 0x11) {
+        v = 12;
+    } else if (w == 0x12 || w == 0x13) {
+        v = 20;
+        drive = false;
+    } else if (w == 0x14 || w == 0x28) {
+        v = 24;
+        drive = false;
+    } else if (w == 0x1C) {
+        v = fast ? 10 : 6;
+    } else if (w == 0x1D || w == 0x1E) {
+        v = fast ? 12 : 8;
+    } else if (w == 0x1F) {
+        v = fast ? 14 : 10;
+    }
+    if (drive) {
+        v += (hooks.best_drive(owner) - 1) * 2;
+    }
+    if ((mods & 0x1000) != 0) {
+        v += 4;
+    }
+    return v;
+}
+
+int Combat::fleet_pilot_bonus(int owner) const {
+    int best = 0;
+    for (int j = 0; j < s_.count; ++j) {
+        if (!on_side(j, owner)) {
+            continue;
+        }
+        const int leader = s_.ships.i16(j, sf::leader);
+        if (leader > -1) {
+            const int v = leader_skill(leader, 3);
+            if (s16(best) < s16(v)) {
+                best = v;
+            }
+        }
+    }
+    return best;
+}
+
+int Combat::missile_dcv(int weapon, int owner) const {
+    int v = missile_speed(weapon, 0, owner) * 5;
+    int bonus = 0;
+    if (r_.weapon(weapon).kind == 4) {
+        bonus = fleet_pilot_bonus(owner);
+        if (s16(owner) < 8 && s16(owner) != -1) {
+            bonus += s_.players.i8(owner, pf::race_defence);
+        }
+    }
+    const int w = weapon & 0xFFFF;
+    if (w < 0x12) {
+        v += w == 0xE ? -10 : w == 0xF ? 15 : w == 0x10 ? 40 : w == 0x11 ? 70 : 0;
+    } else if (w >= 0x1C && w <= 0x1F) {
+        v += bonus;
+    }
+    return s16(v);
+}
+
+int Combat::fighter_attack(int owner) const {
+    int v = fleet_attack_bonus(owner);
+    const int c = hooks.best_computer(owner);
+    v = s16(v + (c >= 0 && c < 6 ? r_.computer_attack[static_cast<std::size_t>(c)] : 0));
+    if (s16(owner) < 8) {
+        v += s_.players.i8(owner, pf::race_attack);
+    }
+    return s16(v + fleet_pilot_bonus(owner) + 50);
+}
+
+std::optional<int> Combat::missile_hits(int weapon, int owner, int mods) const {
+    const int w = weapon & 0xFFFF;
+    int v = 0;
+    if (w >= 0xE && w <= 0x11) {
+        v = (w - 0xD) * 4;
+    } else if ((w >= 0x12 && w <= 0x14) || w == 0x28) {
+        v = 5;
+    } else if (w >= 0x1C && w <= 0x1F) {
+        const int k = w == 0x1C ? 6 : w == 0x1D ? 10 : w == 0x1E ? 8 : 4;
+        const int armour = hooks.best_armour(owner);
+        const int bonus = armour >= 0 && armour < 7 ? r_.armour_bonus[static_cast<std::size_t>(armour)] : 0;
+        v = static_cast<int>((bonus + 100) * k / 200);
+    } else {
+        return std::nullopt;
+    }
+    if ((mods & 0x800) != 0) {
+        v *= 2;
+    }
+    return v;
+}
+
+int Combat::missile_hit(int m, int dmg) {
+    RecordTable& K = s_.stacks;
+    const std::optional<int> unit =
+        missile_hits(K.i16(m, mf::weapon), s_.ships.u8(K.i16(m, mf::ship), sf::owner), K.u16(m, mf::mods));
+    if (!unit) {
+        fault();
+        return 0;
+    }
+    const int hits = s16(*unit);
+    dmg = s16(dmg);
+    if (hits < dmg) {
+        dmg = hits;
+    }
+    dmg = s16(dmg + K.i16(m, mf::partial));
+    int kills = 0;
+    while (hits <= dmg) {
+        if (hits <= 0) {
+            fault();  // a unit with 0 hit points would never end this loop in the original
+            break;
+        }
+        ++kills;
+        dmg = s16(dmg - hits);
+    }
+    K.w16(m, mf::partial, dmg);
+    return kills;
+}
+
+int Combat::missile_evasion(int t, int owner, int mods, int weapon) const {
+    int v = s_.ships.i16(t, sf::missile_defence);
+    if (s16(owner) < 8) {
+        if (s_.players.u8(owner, pf::scanner_70) == 3) {
+            v = s16(v - 70);
+        } else if (s_.players.u8(owner, pf::scanner_40) == 3) {
+            v = s16(v - 40);
+        } else if (s_.players.u8(owner, pf::scanner_20) == 3) {
+            v = s16(v - 20);
+        }
+    } else {
+        v = s16(v - 40);
+    }
+    if (v < 0) {
+        v = 0;
+    } else if ((mods & 0x400) != 0) {
+        v = v / 2;
+    }
+    if (weapon == 0x28) {
+        v = 0;
+    }
+    return v;
+}
+
+int Combat::missile_damage_per_hit(int m) {
+    RecordTable& K = s_.stacks;
+    const int w = K.i16(m, mf::weapon);
+    const int mods = K.u16(m, mf::mods);
+    const int owner = K.i16(m, mf::owner);
+    int ordn = s16(s_.ordnance[static_cast<std::size_t>(owner) & 15]);
+    if ((mods & 0x4000) != 0) {
+        ordn += 50;
+    }
+    std::int64_t dmg = tdiv(static_cast<std::int64_t>(s16(ordn)) * r_.weapon(w).dmax, 100);
+    if ((w == 0x14 || w == 0x28) && (mods & 0x20) == 0) {
+        std::int64_t cut = 0;
+        if (w == 0x14) {
+            const int left = s16(missile_speed(0x14, s16(mods), owner) * 20 - K.i16(m, mf::flight) - 20);
+            cut = tdiv(std::max(left, 0), 20) * 5;
+        } else {
+            const int left = s16(10000 - K.i16(m, mf::flight) - 20);
+            cut = tdiv(std::max(left, 0), 20) * 15;
+        }
+        dmg = s16(dmg) - cut;
+        if (s16(dmg) <= 0) {
+            K.w16(m, mf::count, 0);
+        }
+    }
+    if (K.i16(m, mf::target) == 0 && r_.weapon(w).kind == 2) {
+        dmg = s16(dmg) / 2;
+    }
+    return s16(dmg);
+}
+
+int Combat::weakest_shield(int t) const {
+    int low = 200;
+    int best = 0;
+    for (int f = 0; f < 4; ++f) {
+        const int v = s_.ships.i16(t, sf::shield_facing + 2 * f);
+        if (!(low <= v)) {
+            best = f;
+            low = v;
+        }
+    }
+    return best;
+}
+
+void Combat::resolve_missile(int m, int x, int y) {
+    RecordTable& K = s_.stacks;
+    RecordTable& S = s_.ships;
+    if (K.u8(m, mf::state) != 1) {
+        return;
+    }
+    const int t = K.i16(m, mf::target);
+    if (K.i16(m, mf::ship) == t && K.u8(m, mf::target_is_stack) == 0) {
+        // reload: a stack aimed at its own launcher gives its units back
+        int units = static_cast<int>(K.i16(m, mf::count) / 4);
+        int k = 0;
+        while (units != 0 && k < 8) {
+            const int sh = K.i16(m, mf::ship);
+            if (S.i16(sh, sf::weapon(k, sf::w_id)) == K.i16(m, mf::weapon) &&
+                S.i16(sh, sf::weapon(k, sf::w_ammo)) == 0) {
+                S.w16(sh, sf::weapon(k, sf::w_ammo), 1);
+                S.w8(sh, sf::weapon(k, sf::w_shots), 0);
+                if (units < S.u8(sh, sf::weapon(k, sf::w_count))) {
+                    S.w8(sh, sf::weapon(k, sf::w_count), units);
+                    units = 0;
+                } else {
+                    units = s16(units - S.u8(sh, sf::weapon(k, sf::w_count)));
+                }
+            }
+            ++k;
+        }
+        hooks.kill_missile(m);
+        return;
+    }
+    if (hooks.target_alive(m) == 0) {
+        return;
+    }
+    int ev = 0;
+    int facing = 0;
+    const bool fighter = r_.weapon(s16(K.i16(m, mf::weapon))).kind == 4;
+    if (K.u8(m, mf::target_is_stack) == 0) {
+        if (has_special(t, sp::missile_field) != 0) {
+            int i = 0;
+            while (i < K.i16(m, mf::count)) {
+                if (rnd(100) < 50) {
+                    K.w16(m, mf::count, K.i16(m, mf::count) - 1);
+                }
+                ++i;
+            }
+        }
+        hooks.final_fire(t, x, y, m);
+        (void)hooks.bearing_xy(t, K.i16(m, mf::x), K.i16(m, mf::y));
+        if (fighter) {
+            facing = weakest_shield(t);
+        } else {
+            facing = facing_shield(hooks.bearing_xy(t, K.i16(m, mf::x), K.i16(m, mf::y)));
+            ev = missile_evasion(t, K.i16(m, mf::owner), K.u16(m, mf::mods), K.i16(m, mf::weapon));
+        }
+    }
+    if (K.i16(m, mf::count) <= 0) {
+        hooks.kill_missile(m);
+        return;
+    }
+    const int mods_u = K.u16(m, mf::mods);
+    if ((mods_u & 0x200) != 0) {
+        K.w16(m, mf::count, K.i16(m, mf::count) * 4);
+    }
+    if (fighter) {
+        fighter_attack_stack(m, t, x, y, facing);
+        return;
+    }
+    const int dmg = missile_damage_per_hit(m);
+    const int mods = s16(mods_u);
+    const int drive_first = mods_u & 0x2000;
+    int i = 0;
+    while (i < K.i16(m, mf::count)) {
+        int roll = rnd(100);
+        if (has_special(t, sp::miss_chance) != 0 && rnd(100) < 30) {
+            roll = -1000;
+        }
+        if (S.u8(t, sf::cloak_state) == 1 && rnd(100) < 50) {
+            roll = -1000;
+        }
+        if (s16(roll) > ev) {
+            if ((mods_u & 0x100) != 0) {
+                for (int f = 0; f < 4; ++f) {
+                    (void)ship_damage(t, dmg, f, mods, 0, 0, 0, drive_first);
+                }
+            } else {
+                (void)ship_damage(t, dmg, facing, mods, 0, 0, 0, drive_first);
+            }
+        }
+        ++i;
+    }
+    hooks.kill_missile(m);
+    if (K.u8(m, mf::target_is_stack) == 0) {
+        const int dead = is_dead(t);
+        if (dead != 0) {
+            hooks.destroy_ship(t, dead);
+        }
+    }
+}
+
+void Combat::fighter_attack_stack(int, int, int, int, int) {
+    fault();  // the fighter branch of the stack resolver is added with the fighters (issue #120, step 5)
+}
+
+int Combat::missile_killer(int i, int slot, int m, int range_units) {
+    RecordTable& S = s_.ships;
+    RecordTable& K = s_.stacks;
+    const int chance = s16(70 - (s16(tdiv((range_units + 2) * 10, 3)) - 1));
+    const int shots = S.u8(i, sf::weapon(slot, sf::w_shots));
+    int kills = 0;
+    for (int n = 0; n < shots; ++n) {
+        if (K.i16(m, mf::weapon) == 0) {
+            break;
+        }
+        const int roll = rnd(100);
+        S.w8(i, sf::weapon(slot, sf::w_shots), S.u8(i, sf::weapon(slot, sf::w_shots)) - 1);
+        S.w16(i, sf::weapon(slot, sf::w_ammo), S.i16(i, sf::weapon(slot, sf::w_ammo)) - 1);
+        if (s16(roll) < chance) {
+            K.w16(m, mf::count, K.i16(m, mf::count) - 1);
+            if (K.i16(m, mf::count) < 1) {
+                hooks.kill_missile(m);
+            }
+            ++kills;
+        }
+    }
+    return kills;
+}
+
+}  // namespace openmoo2::sim

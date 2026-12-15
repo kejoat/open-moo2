@@ -1,0 +1,583 @@
+// Combat: beam shots and damage to a ship (docs/re/combat.md sections 4, 5). Follows original/tools/combat.py.
+#include <algorithm>
+#include <cstdlib>
+
+#include "openmoo2/sim/combat.hpp"
+
+namespace openmoo2::sim {
+namespace {
+// Internal-system kinds chosen for a hit.
+constexpr int kStructure = 0, kShield = 2, kWeapon = 3, kDrive = 5, kArmour = 7, kComputer = 8, kSpecial = 9;
+}  // namespace
+
+// ---- beam to-hit and damage (0x39406, 0x39434, 0x394f7) ------------------------------------------------------------
+int Combat::range_to_hit(int i, int band) const {
+    const int b = has_special(i, sp::range_third) == 1 ? static_cast<int>(s16(band) / 3) : s16(band);
+    if (b < 0 || b >= 9) {
+        return 0;  // the model would raise here; a valid state never gets here
+    }
+    return r_.range_to_hit[static_cast<std::size_t>(b)];
+}
+
+std::pair<int, int> Combat::beam_modifiers(int i, int band, int mods, int weapon) const {
+    band = s16(band);
+    if ((mods & 2) != 0) {
+        band = band / 2;
+    } else if ((mods & 4) != 0) {
+        band = std::min(band * 2, 8);
+    }
+    int hit = s16(range_to_hit(i, band));
+    const int wflags = r_.weapon(weapon).flags;
+    if ((wflags & 2) != 0) {
+        hit = s16(hit * 2);
+    }
+    int pct = 100;
+    if (has_special(i, sp::beam_plus50) != 0) {
+        pct += 50;
+    }
+    if ((mods & 0x20) == 0 && (wflags & 4) == 0 && band >= 0 && band < 9) {
+        pct += r_.range_damage[static_cast<std::size_t>(band)];
+    }
+    if ((mods & 4) != 0) {
+        hit = s16(hit + 25);
+        pct -= 50;
+    } else if ((mods & 2) != 0) {
+        pct += 50;
+    }
+    return {hit, s16(pct)};
+}
+
+BeamResult Combat::beam_fire(int a, int t, int weapon, int mods, int at_missile) {
+    RecordTable& S = s_.ships;
+    const CombatWeapon w = r_.weapon(weapon);
+    const int wflags = w.flags;
+    mods &= 0xFFFF;
+    if ((wflags & 0x100) != 0) {
+        mods |= 0x40;
+    }
+    if ((wflags & 0x200) != 0) {
+        mods |= 0x100;
+    }
+    if ((wflags & 0x40) != 0) {
+        mods |= 0x10;
+    }
+    int facing = 0;
+    int band = 0;
+    if (at_missile == 0) {
+        facing = facing_shield(hooks.bearing(t, a));
+        band = hooks.range_to_ship(a, t);
+    } else {
+        band = hooks.range_to_missile(a, t);
+    }
+    const auto [to_hit, pct] = beam_modifiers(a, band, mods, weapon);
+    int diff = 0;
+    if (at_missile == 0) {
+        diff = s16(S.i16(a, sf::beam_attack) - S.i16(t, sf::beam_defence));
+    } else {
+        const int mw = s_.stacks.i16(t, mf::weapon);
+        const int owner = S.u8(s_.stacks.i16(t, mf::ship), sf::owner);
+        diff = s16(S.i16(a, sf::beam_attack) - hooks.missile_defence(mw, owner));
+    }
+    int shots = 1;
+    if ((mods & 0x80) != 0) {  // auto fire: three shots at -20
+        shots = 3;
+        diff = s16(diff - 20);
+    }
+    if ((mods & 0x10) != 0) {
+        diff = s16(diff + 25);
+    }
+    const std::int64_t factor =
+        static_cast<std::int64_t>(s_.ordnance[static_cast<std::size_t>(S.u8(a, sf::owner)) & 15]) - 100 + pct;
+    std::int64_t lo = tdiv(factor * w.dmin + 50, 100);
+    if (lo <= 1) {
+        lo = 1;
+    }
+    std::int64_t hi = tdiv(factor * w.dmax + 50, 100);
+    if (hi < s16(lo)) {
+        hi = s16(lo);
+    }
+    const int spread = s16(hi - lo);
+    int threshold = 40 - to_hit;
+    if (threshold > 95) {
+        threshold = 95;
+    }
+    threshold = s16(threshold);
+    BeamResult res;
+    bool go = true;
+    for (int shot = 0; shot < shots && go; ++shot) {
+        int roll = rnd(100);
+        if ((wflags & 0x400) != 0) {
+            roll = 100;
+        }
+        if (s16(roll) > 95) {
+            roll = 100;
+        } else {
+            roll = s16(roll + diff);
+            if (roll > 100) {
+                roll = 100;
+            }
+        }
+        if (has_special(t, sp::miss_chance) != 0 && rnd(100) <= 30) {
+            roll = -1000;  // tests the ship record even for a missile target
+        }
+        if (s16(roll) < threshold) {
+            continue;
+        }
+        std::int64_t dmg = 0;
+        if (spread > 0) {
+            dmg = tdiv(static_cast<std::int64_t>(spread + 1) * (s16(roll) - threshold), 100 - threshold) + s16(lo);
+        } else {
+            dmg = lo;
+        }
+        if (s16(dmg) > s16(hi)) {
+            dmg = hi;
+        }
+        int d = s16(dmg);
+        if (at_missile == 0) {
+            if (t == 0) {
+                d = static_cast<int>(d / 2);  // the planet slot takes half
+            }
+            if (has_special(t, sp::reflect) != 0) {
+                if (rnd(s16(d + 15)) > d) {
+                    res.reflected = s16(res.reflected + d);
+                    d = 0;
+                }
+            }
+            if (d > 0) {
+                // the attacker's specials are read again before every hit (a ship can hit itself)
+                if ((mods & 0x100) != 0) {  // enveloping: the full damage on all four facings
+                    for (int f = 0; f < 4; ++f) {
+                        const int dbl = has_special(a, sp::damage_x2);
+                        const int byp = has_special(a, sp::armour_bypass);
+                        const ShipDamageResult r = ship_damage(t, d, f, mods, wflags, dbl, byp, 0);
+                        res.flags |= r.flags;
+                        res.total = s16(res.total + r.damage);
+                        res.shield = s16(res.shield + r.absorbed);
+                    }
+                } else {
+                    const int dbl = has_special(a, sp::damage_x2);
+                    const int byp = has_special(a, sp::armour_bypass);
+                    const ShipDamageResult r = ship_damage(t, d, facing, mods, wflags, dbl, byp, 0);
+                    res.flags |= r.flags;
+                    res.total = s16(res.total + r.damage);
+                    res.shield = s16(res.shield + r.absorbed);
+                }
+            }
+        } else {
+            res.flags = 2;
+            for (int k = 0; k < ((mods & 0x100) != 0 ? 4 : 1); ++k) {
+                const int dd = hooks.missile_damage(t, d, mods, wflags);
+                if (s_.stacks.i16(t, mf::count) <= 0 || s_.stacks.i16(t, mf::weapon) == 0) {
+                    go = false;
+                }
+                res.total = s16(res.total + dd);
+            }
+        }
+    }
+    return res;
+}
+
+// ---- damage to a ship (0x494a8, 0x39985 and the internal-damage routines) ----------------------------------------
+int Combat::shield_strength(int i) const {
+    const RecordTable& S = s_.ships;
+    if (S.u8(i, sf::shield_type) == 0) {
+        return 0;
+    }
+    const int hull = S.u8(i, sf::hull_class);
+    const int k = hull + (hull < 5 ? 1 : 2);
+    const int level = S.u8(i, sf::shield_type);
+    int v = k * ((level < 6 ? r_.shield_level[static_cast<std::size_t>(level)] * 5 : 0) & 0xFFFF);
+    if (s_.nebula != 0 && has_special(i, sp::shield_hard) == 0) {
+        v = 0;
+    }
+    if (has_special(i, sp::shield_x15) != 0) {
+        v = static_cast<int>(s16(v) * 3 / 2);
+    }
+    return v;
+}
+
+void Combat::kill_crew(int i, int n) {
+    RecordTable& S = s_.ships;
+    const int marines = S.u8(i, sf::marines);
+    S.w8(i, sf::marines, marines < s16(n) ? 0 : marines - n);
+}
+
+int Combat::internal_space(int i) const {
+    const RecordTable& S = s_.ships;
+    std::int64_t v = S.i16(i, sf::drive_hp) / 2 + S.i16(i, sf::computer_hp);
+    for (int k = 0; k < 8; ++k) {
+        v += S.i16(i, sf::weapon_hp + 2 * k);
+    }
+    for (int k = 0; k < 8; ++k) {
+        v += S.i16(i, sf::special_hp + 2 * k);
+    }
+    v += S.i16(i, sf::shield_hp);
+    return s16(v);
+}
+
+int Combat::is_dead(int i) const {
+    if (i == 0) {
+        return 0;
+    }
+    const RecordTable& S = s_.ships;
+    int r = 0;
+    if (S.i16(i, sf::structure_damage) < S.i16(i, sf::structure_max)) {
+        if (S.i16(i, sf::drive_hp) == 0 && S.u8(i, sf::owner) < 10 && S.u8(i, sf::drive) != 0) {
+            r = 3;
+        }
+    } else {
+        r = 1;
+    }
+    if (r != 0 && has_special(i, sp::death_blast) != 0) {
+        r = 4;
+    }
+    return r;
+}
+
+int Combat::weighted_choice(const std::array<int, 19>& weights) {
+    std::int64_t total = 0;
+    for (const int w : weights) {
+        total += w & 0xFFFF;
+    }
+    if (total == 0) {
+        return -1;
+    }
+    int r = rnd(static_cast<int>(total));
+    int i = 0;
+    while (i < 19 && (weights[static_cast<std::size_t>(i)] & 0xFFFF) < r) {
+        r -= weights[static_cast<std::size_t>(i)] & 0xFFFF;
+        ++i;
+    }
+    if (i >= 19) {
+        fault();
+        return -1;
+    }
+    return i;
+}
+
+std::pair<int, int> Combat::select_internal(int i, int bypass, int ion, int ap_pass, int drive_first) {
+    const RecordTable& S = s_.ships;
+    const int roll = rnd(100);
+    if (drive_first != 0) {
+        return {kDrive, 0};
+    }
+    if (ap_pass == 0 && S.i16(i, sf::armour) > 0 && ion == 0) {
+        return {kArmour, 0};
+    }
+    const int space = internal_space(i);
+    std::int64_t chance = 0;
+    if (ion == 0) {
+        chance = tdiv(static_cast<std::int64_t>(space) * 100,
+                      s16(S.i16(i, sf::structure_max) - S.i16(i, sf::structure_damage)) + space);
+    } else {
+        chance = 100;
+    }
+    if (S.u8(i, sf::owner) > 9 && s16(chance) > 25) {
+        chance = 25;
+    }
+    if (s16(chance) < s16(roll)) {
+        return {kStructure, 0};
+    }
+    const int k3 = bypass != 0 ? 3 : 1;
+    std::array<int, 19> weights{};
+    weights[0] = S.i16(i, sf::drive_hp);
+    weights[1] = S.i16(i, sf::computer_hp);
+    for (int j = 0; j < 8; ++j) {
+        weights[static_cast<std::size_t>(2 + j)] = s16(S.i16(i, sf::weapon_hp + 2 * j) * k3);
+        weights[static_cast<std::size_t>(10 + j)] = S.i16(i, sf::special_hp + 2 * j);
+    }
+    weights[18] = s16(S.i16(i, sf::shield_hp) * k3);
+    const int c = weighted_choice(weights);
+    if (c == 0) {
+        return {kDrive, 0};
+    }
+    if (c == 1) {
+        return {kComputer, 0};
+    }
+    if (c >= 2 && c <= 9) {
+        return {kWeapon, c - 2};
+    }
+    if (c >= 10 && c <= 17) {
+        return {kSpecial, c - 10};
+    }
+    if (c == 18) {
+        return {kShield, 0};
+    }
+    return {-1, 0};
+}
+
+int Combat::internal_damage(int i, int dmg, int kind, int slot, int crew_loss) {
+    RecordTable& S = s_.ships;
+    dmg = s16(dmg);
+    if (kind == kArmour) {
+        if (S.i16(i, sf::armour) < dmg) {
+            dmg = s16(dmg - S.i16(i, sf::armour));
+            kind = -1;
+            S.w16(i, sf::armour, 0);
+        } else {
+            S.w16(i, sf::armour, S.i16(i, sf::armour) - dmg);
+            dmg = 0;
+        }
+    }
+    int taken = dmg;
+    if (taken > 0) {
+        dmg = internal_part(i, dmg, kind, slot);
+    }
+    taken = s16(taken - dmg);
+    if (crew_loss == 1 && S.u8(i, sf::marines) != 0xFF) {
+        for (int k = 0; k < taken; ++k) {
+            if (rnd(100) <= 1) {
+                const int m = S.u8(i, sf::marines);
+                S.w8(i, sf::marines, m < 1 ? 0 : m - 1);
+            }
+        }
+    }
+    return dmg;
+}
+
+int Combat::internal_part(int i, int dmg, int kind, int slot) {
+    RecordTable& S = s_.ships;
+    if (kind == kShield) {
+        S.w16(i, sf::shield_hp, S.i16(i, sf::shield_hp) - dmg);
+        if (S.i16(i, sf::shield_hp) < 1) {
+            dmg = std::abs(S.i16(i, sf::shield_hp));
+            S.w16(i, sf::shield_hp, 0);
+            for (int f = 0; f < 4; ++f) {
+                S.w16(i, sf::shield_facing + 2 * f, 0);
+            }
+            S.w16(i, sf::shield_max, 0);
+            return dmg;
+        }
+        const int m = s16(shield_strength(i));
+        for (int f = 0; f < 4; ++f) {
+            if (m < S.i16(i, sf::shield_facing + 2 * f)) {
+                S.w16(i, sf::shield_facing + 2 * f, m);
+            }
+        }
+        return 0;
+    }
+    if (kind == kWeapon) {
+        const int unit = S.i16(i, sf::weapon_unit_hp + 2 * slot);
+        const int hp = S.i16(i, sf::weapon_hp + 2 * slot);
+        int part = s16(tmod(hp, unit));
+        if (part == 0) {
+            part = unit;
+        }
+        if (part < dmg) {
+            S.w16(i, sf::weapon_hp + 2 * slot, S.i16(i, sf::weapon_hp + 2 * slot) - part);
+            dmg = s16(dmg - part);
+        } else {
+            S.w16(i, sf::weapon_hp + 2 * slot, S.i16(i, sf::weapon_hp + 2 * slot) - dmg);
+            dmg = 0;
+        }
+        const int old = S.u8(i, sf::weapon(slot, sf::w_count));
+        S.w8(i, sf::weapon(slot, sf::w_count), tdiv(S.i16(i, sf::weapon_hp + 2 * slot) + unit - 1, unit));
+        const int now = S.u8(i, sf::weapon(slot, sf::w_count));
+        const int wid = S.i16(i, sf::weapon(slot, sf::w_id));
+        if (wid == kWeaponFreeze && now != old) {
+            int left = now;
+            for (int j = 1; j < s_.count; ++j) {
+                if (S.u8(j, sf::stasis_by) == i) {
+                    if (left == 0) {
+                        release_stasis(j);
+                    } else {
+                        --left;
+                    }
+                }
+            }
+        }
+        if (wid == kWeaponVortex && now != old) {
+            int left = now;
+            for (int j = 1; j < s_.count; ++j) {
+                if (S.u8(j, sf::black_hole_by) == i) {
+                    if (left == 0) {
+                        S.w8(j, sf::vortex_turns, 0);
+                        S.w8(j, sf::black_hole_by, 0xFF);
+                    } else {
+                        --left;
+                    }
+                }
+            }
+        }
+        return dmg;
+    }
+    if (kind == kDrive) {
+        S.w16(i, sf::drive_hp, S.i16(i, sf::drive_hp) - dmg);
+        if (S.i16(i, sf::drive_hp) < 0) {
+            dmg = std::abs(S.i16(i, sf::drive_hp));
+            S.w16(i, sf::drive_hp, 0);
+        } else {
+            dmg = 0;
+        }
+        S.w16(i, sf::speed, current_speed(i));
+        if (dmg < 1) {
+            return dmg;
+        }
+        S.w16(i, sf::structure_damage,
+              std::min(s16(S.i16(i, sf::structure_damage) + dmg), S.i16(i, sf::structure_max)));
+        return 0;
+    }
+    if (kind == kComputer) {
+        S.w16(i, sf::computer_hp, S.i16(i, sf::computer_hp) - dmg);
+        if (S.i16(i, sf::computer_hp) < 0) {
+            dmg = std::abs(S.i16(i, sf::computer_hp));
+            S.w16(i, sf::computer_hp, 0);
+            return dmg;
+        }
+        return 0;
+    }
+    if (kind == kSpecial) {
+        const int off = sf::special_hp + 2 * slot;
+        S.w16(i, off, S.i16(i, off) - dmg);
+        if (S.i16(i, off) < 0) {
+            dmg = std::abs(S.i16(i, off));
+            S.w16(i, off, 0);
+            int n = 0;
+            for (int b = 0; b < 0x27; ++b) {
+                if (bit(S, i, sf::specials, b)) {
+                    if (n == slot) {
+                        set_bit(S, i, sf::damaged_specials, b);
+                        if (b == sp::shield_hard && s_.nebula == 1) {
+                            for (int f = 0; f < 4; ++f) {
+                                S.w16(i, sf::shield_facing + 2 * f, 0);
+                            }
+                            S.w16(i, sf::shield_max, 0);
+                        }
+                        break;
+                    }
+                    ++n;
+                }
+            }
+            return dmg;
+        }
+        return 0;
+    }
+    if (kind == kArmour || kind == kStructure) {
+        S.w16(i, sf::structure_damage,
+              std::min(s16(S.i16(i, sf::structure_damage) + dmg), S.i16(i, sf::structure_max)));
+        return 0;
+    }
+    return dmg;
+}
+
+void Combat::release_stasis(int i) {
+    for (int k = 0; k < 8; ++k) {
+        s_.ships.w8(i, sf::weapon(k, sf::w_shots), 0);
+    }
+    s_.ships.w8(i, sf::stasis_by, 0xFF);
+}
+
+ShipDamageResult Combat::ship_damage(int t, int dmg, int facing, int mods, int wflags, int doubler, int bypass,
+                                     int drive_first) {
+    RecordTable& S = s_.ships;
+    dmg = s16(dmg);
+    int absorbed = 0;
+    int extra = 0;
+    int result = 0;
+    if (t == 0) {
+        const auto [d, flags] = hooks.planet_damage(dmg, s16(mods), s16(wflags));
+        return {flags, s16(d + extra), absorbed};
+    }
+    if (has_special(t, sp::energy_store) != 0) {
+        int q = static_cast<int>(dmg / 4);
+        if (q <= 1) {
+            q = 1;
+        }
+        dmg = s16(dmg - q);
+        S.w16(t, sf::absorbed_energy, S.i16(t, sf::absorbed_energy) + q);
+    }
+    if (has_special(t, sp::damage_quarter) == 1) {
+        dmg = dmg / 4;
+    }
+    int pool = S.i16(t, sf::shield_facing + 2 * facing);
+    if ((mods & 0x40) != 0 && has_special(t, sp::shield_hard) == 0) {
+        pool = 0;  // shield piercing
+    }
+    if (S.u8(t, sf::shield_type) > 0 && S.i16(t, sf::shield_hp) > 0) {
+        const int hard = has_special(t, sp::shield_hard);
+        if (hard != 0 && (mods & 0x40) != 0) {
+            mods ^= 0x40;
+        }
+        if ((mods & 0x40) == 0 && (s_.nebula == 0 || has_special(t, sp::shield_hard) != 0)) {
+            const int level = S.u8(t, sf::shield_type);
+            dmg = s16(dmg - (level < 6 ? r_.shield_level[static_cast<std::size_t>(level)] : 0));
+            if (has_special(t, sp::shield_hard) != 0) {
+                dmg = s16(dmg - 3);
+            }
+        }
+        if (dmg < 0) {
+            dmg = 0;
+        }
+        if (dmg > 0 && (s_.nebula == 0 || has_special(t, sp::shield_hard) != 0)) {
+            result = 1;
+        }
+        const int foff = sf::shield_facing + 2 * facing;
+        if (s16(pool) > dmg) {
+            S.w16(t, foff, S.i16(t, foff) - dmg);
+            absorbed = dmg;
+            dmg = 0;
+        } else {
+            dmg = s16(dmg - pool);
+            absorbed = s16(pool);
+            S.w16(t, foff, S.i16(t, foff) - pool);
+        }
+    }
+    if ((wflags & 1) != 0) {
+        dmg = 0;
+    }
+    if ((wflags & 0x10) != 0 && has_special(t, sp::damage_quarter) == 0 && S.u8(t, sf::marines) < 0xFF) {
+        kill_crew(t, static_cast<int>(dmg / 5));
+    }
+    if (doubler != 0) {
+        dmg = s16(dmg * 2);
+    }
+    int ap = 0;
+    if (bypass != 0) {
+        ap = 1;
+    } else {
+        ap = (mods & 8) != 0 ? 1 : 0;
+        if (has_special(t, sp::pierce_immune) != 0 || S.u8(t, sf::armour_type) == 6) {
+            ap = 0;
+        }
+    }
+    const int ion = wflags & 8;
+    if (ion != 0 && S.u8(t, sf::owner) > 9) {
+        dmg = dmg / 4;  // monsters take a quarter from these weapons
+    }
+    if (dmg > 0) {
+        result |= 2;
+        if ((wflags & 0x20) != 0) {  // extra structure damage of half the hit
+            const int half = dmg / 2;
+            S.w16(t, sf::structure_damage, S.i16(t, sf::structure_damage) + half);
+            if (S.i16(t, sf::structure_max) > S.i16(t, sf::structure_damage)) {
+                S.w16(t, sf::structure_damage, S.i16(t, sf::structure_damage) + half);
+            } else {
+                S.w16(t, sf::structure_damage, S.i16(t, sf::structure_max));
+            }
+            extra = half;
+        }
+        int done = 0;
+        if (ap != 0) {
+            int left = dmg;
+            done = dmg;
+            while (s16(left) > 0 && is_dead(t) == 0) {
+                const auto [kind, slot] = select_internal(t, bypass, ion, 1, drive_first);
+                if (kind == -1) {
+                    left = 0;
+                }
+                left = internal_damage(t, left, kind, slot, 1);
+            }
+        }
+        int left = s16(dmg - done);
+        while (left > 0 && is_dead(t) == 0) {
+            const auto [kind, slot] = select_internal(t, bypass, ion, 0, drive_first);
+            if (kind == -1) {
+                left = 0;
+            }
+            left = s16(internal_damage(t, left, kind, slot, 1));
+        }
+    }
+    return {result, s16(dmg + extra), absorbed};
+}
+
+}  // namespace openmoo2::sim

@@ -1,0 +1,257 @@
+#pragma once
+// Combat rules of 1.31 (docs/re/combat.md, issue #120): beam and missile shots, damage to a ship, shields, speed,
+// initiative and the side bonuses, special weapons, the auto-resolve battle, ground fights, boarding and raids,
+// fighters. Pure integer code in the original's arithmetic and order (16-bit fields wrap, `/` truncates toward zero),
+// no I/O and no clock (ADR 0005). The state is the original's record layout as bytes (record_table.hpp), so every
+// field can be compared with the model (original/tools/combat.py) and with the original byte for byte.
+//
+// Routines outside the combat rules (grid geometry, planets, animation, tech and leader lookups, texts) are `hooks`:
+// the game wires its own, the parity tests wire the same small stand-ins as the model.
+#include <array>
+#include <cstdint>
+#include <functional>
+#include <map>
+#include <optional>
+#include <utility>
+#include <vector>
+
+#include "openmoo2/sim/combat_rules.hpp"
+#include "openmoo2/sim/record_table.hpp"
+#include "openmoo2/sim/rng.hpp"
+
+namespace openmoo2::sim {
+
+inline constexpr int kCombatShipRecord = 0x139, kCombatStackRecord = 0x1A, kCombatPlayerRecord = 0xEA9,
+                     kCombatLeaderRecord = 0x3B, kAutoShipRecord = 0x21;
+
+// Offsets in the combat ship record (own names, the original's layout; slot 0 is the planet slot).
+namespace sf {
+inline constexpr int owner = 0x20, grid_x = 0x21, grid_y = 0x22, removed = 0x24, hull_class = 0x25, shield_type = 0x26,
+                     shield_max = 0x27, shield_facing = 0x29 /* s16[4] */, drive = 0x31, computer = 0x32,
+                     armour_type = 0x33, beam_attack = 0x34, beam_defence = 0x36, missile_defence = 0x38,
+                     base_speed = 0x3A, speed = 0x3B, moves_left = 0x3D, cloak_state = 0x40, tractor_target = 0x42,
+                     web_damage = 0x43, absorbed_energy = 0x45, flag_48 = 0x48, flag_49 = 0x49, stasis_by = 0x4A,
+                     retreating = 0x4B, specials = 0x4C /* u8[5] */, weapon_base = 0x52 /* 8 x 11 bytes */,
+                     structure_max = 0xAA, crew_level = 0xAC, leader = 0xAD, marines = 0xAF, departed = 0xB0,
+                     defence_range = 0xB1, damaged_specials = 0xB2 /* u8[5] */, structure_damage = 0xC0, armour = 0xC2,
+                     drive_max = 0xCA, computer_max = 0xCC, shield_hp_max = 0xFE, drive_hp = 0x100, computer_hp = 0x102,
+                     weapon_hp = 0x104 /* s16[8] */, weapon_unit_hp = 0x114 /* s16[8] */,
+                     special_hp = 0x124 /* s16[8] */, shield_hp = 0x134, vortex_turns = 0x136, black_hole_by = 0x137,
+                     original_owner = 0x138;
+// Weapon slot fields (slot k at weapon_base + 11 k).
+inline constexpr int w_id = 0 /* s16 */, w_count = 2, w_arc = 3, w_mods = 4 /* u16 */, w_ammo = 6 /* s16 */,
+                     w_state = 8, w_shots = 9, w_fired = 10;
+[[nodiscard]] constexpr int weapon(int k, int field) noexcept {
+    return weapon_base + 11 * k + field;
+}
+}  // namespace sf
+
+// Offsets in a missile / fighter stack record.
+namespace mf {
+inline constexpr int weapon = 0 /* s16 */, owner = 2 /* s16 */, ship = 4 /* s16 */, target = 6 /* s16 */,
+                     target_is_stack = 8, x = 9 /* s16 */, y = 0xB /* s16 */, partial = 0xD /* s16 */,
+                     count = 0xF /* s16 */, mods = 0x11 /* u16 */, flight = 0x13 /* s16 */, facing = 0x15, speed = 0x16,
+                     shots = 0x17, state = 0x19;
+}  // namespace mf
+
+// Player record fields read by combat.
+namespace pf {
+inline constexpr int control = 0x28, mode_145 = 0x145, f11b = 0x11B, f8b0 = 0x8B0, f1ca = 0x1CA,
+                     race_defence = 0x8A5 /* s8 */, race_attack = 0x8A6 /* s8 */, fast_ships = 0x8BC,
+                     scanner_70 = 0x1B7, scanner_40 = 0x18B, scanner_20 = 0x1CC;
+}
+
+// Leader record fields read by combat.
+namespace lf {
+inline constexpr int ship = 0x35 /* s16 */, owner = 0x3A /* s8 */, skills_c = 0x26, skills_a = 0x2A, skills_b = 0x2B,
+                     unavailable = 0x37;
+}
+
+// Ship special bit numbers (bit n = record n of the specials table; own names by effect).
+namespace sp {
+inline constexpr int armour_bypass = 1, speed_plus5 = 2, attack_plus50 = 5, damage_quarter = 7, miss_chance = 8,
+                     jammer_a = 9, energy_store = 10, shield_hard = 13, pierce_immune = 14, beam_plus50 = 15,
+                     defence_a = 17, defence_b = 18, missile_field = 19, shield_x15 = 20, jammer_b = 21,
+                     death_blast = 24, range_third = 25, reflect = 26, nonplayer_bonus = 28, security = 29,
+                     shield_full_recharge = 30, damage_x2 = 32, no_retreat = 37, jammer_c = 38;
+}
+
+// Weapon ids with special handling.
+inline constexpr int kWeaponFreeze = 0x20, kWeaponMissileKiller = 0x21, kWeaponVortex = 0x25, kWeaponSlowing = 0x27;
+
+[[nodiscard]] constexpr int s16(std::int64_t v) noexcept {
+    const std::uint16_t u = static_cast<std::uint16_t>(static_cast<std::uint64_t>(v) & 0xFFFFU);
+    return static_cast<std::int16_t>(u);
+}
+[[nodiscard]] constexpr int s8(std::int64_t v) noexcept {
+    return static_cast<std::int8_t>(static_cast<std::uint8_t>(static_cast<std::uint64_t>(v) & 0xFFU));
+}
+
+// The state of one battle as far as the modelled routines read it (the original's globals and tables).
+struct CombatState {
+    CombatState(int n_ships, int n_stacks, int n_players, int n_leaders)
+        : ships(kCombatShipRecord, n_ships),
+          stacks(kCombatStackRecord, n_stacks),
+          players(kCombatPlayerRecord, n_players),
+          leaders(kCombatLeaderRecord, n_leaders),
+          q(kAutoShipRecord, n_ships),
+          ship_tab(0x81, 12),
+          colony_tab(0x169, 4),
+          count(n_ships) {}
+
+    RecordTable ships;                        // combat ship records, slot 0 = the planet slot
+    RecordTable stacks;                       // missile / fighter stacks
+    RecordTable players;                      // player records (0xEA9 bytes)
+    RecordTable leaders;                      // leader records (0x3B bytes)
+    RecordTable q;                            // auto-resolve records (0x21 bytes), slot 0 = the colony
+    RecordTable ship_tab;                     // campaign ship records (0x81 bytes) read by the auto-resolve loader
+    RecordTable colony_tab;                   // colony records (0x169 bytes)
+    int count;                                // combat ship count (s16 global)
+    std::array<std::int32_t, 16> ordnance{};  // damage percent of the best ordnance technology per player
+    int nebula = 0;
+    int attacker_player = 0;  // the two sides (values above 8 are non-player sides)
+    int defender_player = 1;
+    int colony_slot = -1;  // colony in the planet slot, -1 = none
+    int turn = 0;          // auto-resolve round counter
+    int attacker_count = 0;
+    int defender_count = 0;
+    int colony_flags = 0;  // colony defence bits still standing
+    std::array<std::int32_t, 9> fighter_bomb_type{};
+    std::array<std::int32_t, 9> fighter_beam_type{};
+    std::map<std::uint32_t, std::pair<int, std::int32_t>> extra{};  // linear address -> (size, value): globals touched
+    Rng rng{};
+
+    CombatState() : CombatState(1, 1, 1, 1) {}
+    void reset_ordnance() { ordnance.fill(100); }
+};
+
+// Result of one beam weapon firing.
+struct BeamResult {
+    int flags = 0;   // 1 shield hit, 2 damage done
+    int total = 0;   // damage done
+    int shield = 0;  // damage taken by the shield facings
+    int reflected = 0;
+    friend bool operator==(const BeamResult&, const BeamResult&) = default;
+};
+struct ShipDamageResult {
+    int flags = 0;     // 1 shield hit, 2 damage done
+    int damage = 0;    // damage done
+    int absorbed = 0;  // damage taken by the shield facing
+    friend bool operator==(const ShipDamageResult&, const ShipDamageResult&) = default;
+};
+
+// Routines outside the combat rules.
+struct CombatHooks {
+    std::function<int(int)> officer_level = [](int) { return 0; };  // leader level, at most 5
+    std::function<int(int)> best_drive = [](int) { return 1; };     // best known drive of a player (1..6)
+    std::function<int(int)> best_computer = [](int) { return 0; };  // best known computer (0..5)
+    std::function<int(int)> best_armour = [](int) { return 1; };    // best known armour (1..6)
+    std::function<int(int, int)> range_to_ship = [](int, int) { return 0; };
+    std::function<int(int, int)> range_to_missile = [](int, int) { return 0; };
+    std::function<int(int, int)> bearing = [](int, int) { return 0; };  // (target, attacker) in degrees
+    std::function<std::pair<int, int>(int, int, int)> planet_damage = [](int dmg, int, int) {
+        return std::pair<int, int>{dmg, 0};
+    };  // -> (damage, result flags)
+    std::function<int(int, int)> missile_defence;           // default: the rule (see Combat)
+    std::function<int(int, int, int, int)> missile_damage;  // (stack, dmg, mods, wflags), default rule
+    std::function<int(int)> target_alive = [](int) { return 1; };
+    std::function<void(int, int, int, int)> final_fire = [](int, int, int, int) {};  // (target, x, y, stack)
+    std::function<int(int, int, int)> bearing_xy = [](int, int, int) { return 0; };
+    std::function<void(int)> kill_missile = [](int) {};
+    std::function<void(int)> retarget_missile = [](int) {};
+    std::function<void(int, int)> destroy_ship = [](int, int) {};  // (ship, how)
+    std::function<int()> planet_defences = []() { return 0; };
+};
+
+class Combat {
+public:
+    Combat(CombatState& state, const CombatRules& rules);
+    Combat(const Combat&) = delete;  // the default hooks refer to this object
+    Combat& operator=(const Combat&) = delete;
+
+    CombatHooks hooks;
+
+    // Out-of-range table accesses and divisions by zero met (the original would fault or read other memory); a
+    // valid state never raises it.
+    [[nodiscard]] std::uint32_t faults() const noexcept;
+
+    // ---- geometry and small helpers ----
+    [[nodiscard]] static int grid_distance(int x1, int y1, int x2, int y2) noexcept;
+    [[nodiscard]] static int range_band(int distance) noexcept;
+    [[nodiscard]] static int facing_shield(int bearing) noexcept;
+    [[nodiscard]] int has_special(int i, int special) const;
+    [[nodiscard]] bool in_stasis(int i) const;
+    [[nodiscard]] bool in_black_hole(int i) const;
+    [[nodiscard]] int functional(int i) const;
+
+    // ---- beam shots (docs/re/combat.md sections 3, 4) ----
+    [[nodiscard]] int range_to_hit(int i, int band) const;
+    [[nodiscard]] std::pair<int, int> beam_modifiers(int i, int band, int mods, int weapon) const;
+    BeamResult beam_fire(int a, int t, int weapon, int mods, int at_missile);
+
+    // ---- damage to a ship (section 5) ----
+    [[nodiscard]] int shield_strength(int i) const;
+    ShipDamageResult ship_damage(int t, int dmg, int facing, int mods, int wflags, int doubler, int bypass,
+                                 int drive_first);
+    void kill_crew(int i, int n);
+    [[nodiscard]] int internal_space(int i) const;
+    [[nodiscard]] int is_dead(int i) const;
+    [[nodiscard]] int weighted_choice(const std::array<int, 19>& weights);
+    [[nodiscard]] std::pair<int, int> select_internal(int i, int bypass, int ion, int ap_pass, int drive_first);
+    int internal_damage(int i, int dmg, int kind, int slot, int crew_loss);
+    void release_stasis(int i);
+    int current_speed(int i);
+
+    // ---- side bonuses, beam attack and defence, initiative (section 3) ----
+    [[nodiscard]] int leader_skill(int officer, int skill) const;  // skill: 0 helm, 1 weapons, 2 lore, 3 pilot
+    [[nodiscard]] int fleet_attack_bonus(int owner) const;
+    [[nodiscard]] std::pair<int, int> fleet_defence_bonus(int owner, int missile) const;
+    [[nodiscard]] std::pair<int, int> specials_defence_bonus(int i, int missile) const;
+    [[nodiscard]] int computer_bonus(int i) const;
+    [[nodiscard]] int attack_bonus(int i) const;
+    [[nodiscard]] int defence_bonus(int i, int missile) const;
+    void set_attack_defence_all();
+    [[nodiscard]] int initiative(int i) const;
+
+    // ---- missiles and fighters (section 7) ----
+    [[nodiscard]] int missile_speed(int weapon, int mods, int owner) const;
+    [[nodiscard]] int fleet_pilot_bonus(int owner) const;
+    [[nodiscard]] int missile_dcv(int weapon, int owner) const;
+    [[nodiscard]] int fighter_attack(int owner) const;
+    // Hit points of one unit; nothing for an id the original leaves to the caller's register (not modelled).
+    [[nodiscard]] std::optional<int> missile_hits(int weapon, int owner, int mods) const;
+    int missile_hit(int m, int dmg);
+    [[nodiscard]] int missile_evasion(int t, int owner, int mods, int weapon) const;
+    int missile_damage_per_hit(int m);
+    [[nodiscard]] int weakest_shield(int t) const;
+    void resolve_missile(int m, int x, int y);
+
+    // ---- turn effects ----
+    void recharge_shields();
+    void vortex_hit(int a, int t);
+    void vortex_turn(int side);
+    void web_turn(int side);
+    int missile_killer(int i, int slot, int m, int range_units);
+
+    [[nodiscard]] const CombatRules& rules() const noexcept { return r_; }
+    [[nodiscard]] CombatState& state() noexcept { return s_; }
+
+private:
+    friend class CombatTestAccess;
+    [[nodiscard]] int rnd(int n) { return static_cast<int>(s_.rng.rnd(static_cast<std::uint32_t>(n))); }
+    void fault() { ++faults_; }
+    [[nodiscard]] std::int64_t tdiv(std::int64_t a, std::int64_t b);
+    [[nodiscard]] std::int64_t tmod(std::int64_t a, std::int64_t b);
+    [[nodiscard]] int rule_at(const std::int32_t* table, std::size_t n, int index);
+    [[nodiscard]] bool bit(const RecordTable& t, int rec, int off, int n) const;
+    void set_bit(RecordTable& t, int rec, int off, int n);
+    [[nodiscard]] bool on_side(int j, int owner) const;
+    void fighter_attack_stack(int m, int t, int x, int y, int facing);
+    int internal_part(int i, int dmg, int kind, int slot);
+
+    CombatState& s_;
+    const CombatRules& r_;
+    std::uint32_t faults_ = 0;
+};
+
+}  // namespace openmoo2::sim
