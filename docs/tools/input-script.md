@@ -1,0 +1,43 @@
+# Scripted input and timed screenshots (headless tests)
+
+For test runs of `openmoo2` that must press keys and click without a human, or take a picture at a given moment
+(#99). Both options need `--headless`; they are test features and never part of a normal run.
+
+```
+openmoo2 --headless --mute --skip-intro --load SAVE1.GAM --data DIR \
+         --input-script nav.txt --snap-at 30 after-click.png --snap-at 60 after-back.png
+```
+
+- `--input-script FILE`: events at fixed ticks (format below). They enter the screen stack through the same
+  `InputEvent` path as translated SDL events, so a screen cannot tell them from real input. Mouse positions are screen
+  pixels of the 640x480 screen (the same on every window size and in Classic and Modern).
+- `--snap-at TICK PATH` (repeatable): write the 640x480 screen as PNG after the frame of that tick was drawn.
+  `--snap PATH` still writes the final picture.
+- A tick is the number of the main-loop frame (0 = the first). A headless run takes exactly one screen-clock tick per
+  frame, so a run is reproducible (no real time involved). Within a tick the events run in file order, before the
+  tick and the drawing of that frame.
+- Without `--frames`, a scripted run ends one frame after its last event or screenshot; with `--frames N` it ends
+  after N frames. A run that ends earlier (a screen quits, e.g. Escape on the test picture) skips the screenshots
+  after that point. Exit code 1 and a message if the script or a screenshot file cannot be used; exit code 2 for an
+  invalid command line.
+
+## Script format
+
+One command per line, `#` starts a comment, blank lines are ignored.
+
+| Line | Meaning |
+|---|---|
+| `at <tick> key <name>` | key press; `<name>`: `escape enter backspace tab space left right up down page_up page_down home end`, `f1`..`f12`, a lower-case letter or a digit; prefix `shift+` `ctrl+` `alt+` allowed |
+| `at <tick> click <x> <y> [button]` | mouse move, press and release at the pixel; `x` 0..639, `y` 0..479; button `left` (default), `right`, `middle` |
+| `at <tick> move <x> <y>` | move the mouse only (hover) |
+
+Errors name file, line and value, e.g. `nav.txt:3: x must be a whole number 0..639, got '700'`. Example (open the
+first popup, look at it, go back):
+
+```
+at 5  click 320 240
+at 20 key escape
+```
+
+Test agents: check navigation (open/back, skip, hover) with this instead of reading code; read the PNGs with the
+Read tool. Never commit screenshots of game data.

@@ -85,7 +85,9 @@ rule. A new layer goes into both tables.
   `--load` it shows the 640x480 test picture. `--classic` = exactly 640x480 at a whole-number factor (ADR 0004);
   default Modern = the canvas follows the window at a whole-number zoom, the 640x480 screen centred with filled bars.
   `--headless` (dummy video and audio drivers, software renderer) with `--frames N` for tests; `--snap PATH` writes
-  the 640x480 screen as PNG at the end (game data: never commit it); `--help` lists the rest.
+  the 640x480 screen as PNG at the end (game data: never commit it); `--input-script FILE` and `--snap-at TICK PATH`
+  (headless only) feed scripted keys/clicks at ticks and take screenshots at ticks for navigation tests, see
+  [`tools/input-script.md`](tools/input-script.md); `--help` lists the rest.
   `--data DIR` is any folder that directly holds the game's `*.LBX` files: the importer's output folder (the default)
   or an installed game folder (read only, nothing is written there). The program identifies the folder with the
   importer's edition detection and logs a warning (it never refuses) when the data is not the official 1.31 that 1.31

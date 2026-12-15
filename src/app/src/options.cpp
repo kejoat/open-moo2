@@ -95,6 +95,17 @@ ParseResult parse_options(std::span<const std::string_view> args) {
             }
         } else if (a == "--snap") {
             o.snap = std::string{value()};
+        } else if (a == "--input-script") {
+            o.input_script = std::string{value()};
+        } else if (a == "--snap-at") {
+            const std::string_view tick = value();
+            const std::string_view path = result.error.empty() ? value() : std::string_view{};
+            std::int64_t n = 0;
+            if (result.error.empty() && (!parse_int(tick, n) || n < 0)) {
+                result.error = std::format("--snap-at needs a tick >= 0 and a file, got tick '{}'", tick);
+            } else if (result.error.empty()) {
+                o.snap_at.emplace_back(n, std::string{path});
+            }
         } else {
             result.error = std::format("unknown argument '{}' (see --help)", a);
         }
@@ -104,6 +115,9 @@ ParseResult parse_options(std::span<const std::string_view> args) {
     }
     if (result.error.empty() && o.video_letterbox && o.presentation == Presentation::classic) {
         result.error = "--video-letterbox is a Modern option; Classic shows videos unscaled, as the original";
+    }
+    if (result.error.empty() && (!o.input_script.empty() || !o.snap_at.empty()) && !o.headless) {
+        result.error = "--input-script and --snap-at are test features and need --headless";
     }
     return result;
 }
@@ -124,6 +138,8 @@ std::string_view usage_text() noexcept {
            "  --colony N       open the colony screen of colony slot N over the map (needs --load; in the game:\n"
            "                   click a star, then your own planet)\n"
            "  --snap PATH      write the 640x480 screen as PNG when the program ends\n"
+           "  --input-script F headless tests: scripted keys and clicks at ticks (docs/tools/input-script.md)\n"
+           "  --snap-at N PATH headless tests: write the screen as PNG after tick N (repeatable)\n"
            "  --classic        Classic presentation: exactly 640x480, whole-number scaling, no extras\n"
            "  --modern         Modern presentation (the default)\n"
            "  --pointer STYLE  mouse pointer: original (the game's own pictures; the default in Classic) or system\n"

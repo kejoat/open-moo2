@@ -5,6 +5,8 @@
 #include <span>
 #include <string>
 #include <string_view>
+#include <utility>
+#include <vector>
 
 #include "openmoo2/render/geometry.hpp"
 
@@ -23,14 +25,16 @@ struct Options {
     render::Size window_size{};             // empty = automatic
     bool fullscreen = false;
     bool vsync = true;
-    std::string log_levels{};      // e.g. "info,platform=debug"
-    std::string log_file{};        // empty = none
-    std::string load{};            // save to show (SAVEn.GAM); empty = the test picture (no main menu yet)
-    std::string data_dir{};        // imported data; empty = the importer's default folder
-    std::int64_t colony = -1;      // >= 0: open the colony screen of this colony slot over the map (needs --load)
-    std::string snap{};            // write the 640x480 screen as PNG here when the program ends; empty = no
-    bool mute = false;             // no sound (headless runs are always silent)
-    bool skip_intro = false;       // no start-up videos, as the original's /skipintro
+    std::string log_levels{};    // e.g. "info,platform=debug"
+    std::string log_file{};      // empty = none
+    std::string load{};          // save to show (SAVEn.GAM); empty = the test picture (no main menu yet)
+    std::string data_dir{};      // imported data; empty = the importer's default folder
+    std::int64_t colony = -1;    // >= 0: open the colony screen of this colony slot over the map (needs --load)
+    std::string snap{};          // write the 640x480 screen as PNG here when the program ends; empty = no
+    std::string input_script{};  // test runs: file with scripted key/mouse events at ticks (needs --headless)
+    std::vector<std::pair<std::int64_t, std::string>> snap_at{};  // test runs: PNG of the screen after tick N
+    bool mute = false;                                            // no sound (headless runs are always silent)
+    bool skip_intro = false;                                      // no start-up videos, as the original's /skipintro
     bool video_letterbox = false;  // Modern only: scale videos to the largest size that fits the screen
     bool show_help = false;
     bool show_version = false;

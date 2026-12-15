@@ -1,0 +1,201 @@
+#include "openmoo2/app/input_script.hpp"
+
+#include <algorithm>
+#include <charconv>
+#include <format>
+#include <fstream>
+#include <iterator>
+#include <optional>
+
+#include "openmoo2/content/paths.hpp"
+
+namespace openmoo2::app {
+namespace {
+
+std::vector<std::string_view> split_words(std::string_view line) {
+    std::vector<std::string_view> words;
+    std::size_t i = 0;
+    const auto blank = [&](char c) { return c == ' ' || c == '\t' || c == '\r'; };
+    while (i < line.size()) {
+        while (i < line.size() && blank(line[i])) {
+            ++i;
+        }
+        const std::size_t start = i;
+        while (i < line.size() && !blank(line[i])) {
+            ++i;
+        }
+        if (i > start) {
+            words.push_back(line.substr(start, i - start));
+        }
+    }
+    return words;
+}
+
+bool parse_int(std::string_view text, std::int64_t& out) {
+    const auto* end = text.data() + text.size();
+    const auto [ptr, ec] = std::from_chars(text.data(), end, out);
+    return ec == std::errc{} && ptr == end;
+}
+
+std::optional<ui::Key> named_key(std::string_view name) {
+    struct Named {
+        std::string_view name;
+        ui::Key key;
+    };
+    static constexpr Named kNames[] = {
+        {"escape", ui::Key::escape},
+        {"enter", ui::Key::enter},
+        {"backspace", ui::Key::backspace},
+        {"tab", ui::Key::tab},
+        {"space", ui::Key::space},
+        {"left", ui::Key::left},
+        {"right", ui::Key::right},
+        {"up", ui::Key::up},
+        {"down", ui::Key::down},
+        {"page_up", ui::Key::page_up},
+        {"page_down", ui::Key::page_down},
+        {"home", ui::Key::home},
+        {"end", ui::Key::end},
+    };
+    for (const Named& n : kNames) {
+        if (n.name == name) {
+            return n.key;
+        }
+    }
+    return std::nullopt;
+}
+
+// Fills `e` from a key name with optional modifier prefixes; returns an error text, empty when fine.
+std::string parse_key(std::string_view text, ui::InputEvent& e) {
+    e.type = ui::InputEvent::Type::key_down;
+    std::string_view name = text;
+    for (;;) {
+        if (name.starts_with("shift+")) {
+            e.shift = true;
+            name.remove_prefix(6);
+        } else if (name.starts_with("ctrl+")) {
+            e.ctrl = true;
+            name.remove_prefix(5);
+        } else if (name.starts_with("alt+")) {
+            e.alt = true;
+            name.remove_prefix(4);
+        } else {
+            break;
+        }
+    }
+    if (const auto key = named_key(name)) {
+        e.key = *key;
+        return {};
+    }
+    if (name.size() >= 2 && name.size() <= 3 && name[0] == 'f') {
+        std::int64_t n = 0;
+        if (parse_int(name.substr(1), n) && n >= 1 && n <= 12) {
+            e.key = ui::Key::function;
+            e.number = static_cast<std::uint8_t>(n);
+            return {};
+        }
+    }
+    if (name.size() == 1 && ((name[0] >= 'a' && name[0] <= 'z') || (name[0] >= '0' && name[0] <= '9'))) {
+        e.key = ui::Key::character;
+        e.character = name[0];
+        return {};
+    }
+    return std::format("unknown key '{}' (a named key, f1..f12, a lower-case letter or a digit)", text);
+}
+
+std::string parse_point(std::string_view x, std::string_view y, render::Point& out) {
+    std::int64_t px = 0;
+    std::int64_t py = 0;
+    if (!parse_int(x, px) || px < 0 || px > 639) {
+        return std::format("x must be a whole number 0..639, got '{}'", x);
+    }
+    if (!parse_int(y, py) || py < 0 || py > 479) {
+        return std::format("y must be a whole number 0..479, got '{}'", y);
+    }
+    out = {static_cast<std::int32_t>(px), static_cast<std::int32_t>(py)};
+    return {};
+}
+
+}  // namespace
+
+Expected<InputScript, std::string> parse_input_script(std::string_view text, std::string_view source) {
+    InputScript script;
+    std::size_t line_no = 0;
+    std::size_t pos = 0;
+    while (pos <= text.size()) {
+        const std::size_t eol = std::min(text.find('\n', pos), text.size());
+        std::string_view line = text.substr(pos, eol - pos);
+        pos = eol + 1;
+        ++line_no;
+        if (const auto hash = line.find('#'); hash != std::string_view::npos) {
+            line = line.substr(0, hash);
+        }
+        const auto w = split_words(line);
+        if (w.empty()) {
+            continue;
+        }
+        const auto fail = [&](const std::string& why) {
+            return Unexpected{std::format("{}:{}: {}", source, line_no, why)};
+        };
+        if (w[0] != "at" || w.size() < 3) {
+            return fail(std::format("expected 'at <tick> <command> ...', got '{}'", line));
+        }
+        ScriptedEvent se;
+        if (!parse_int(w[1], se.tick) || se.tick < 0) {
+            return fail(std::format("tick must be a whole number >= 0, got '{}'", w[1]));
+        }
+        const std::string_view cmd = w[2];
+        std::string err;
+        if (cmd == "key") {
+            if (w.size() != 4) {
+                return fail("'key' takes one key name");
+            }
+            err = parse_key(w[3], se.event);
+        } else if (cmd == "click" || cmd == "move") {
+            const bool click = cmd == "click";
+            if (w.size() != 5 && !(click && w.size() == 6)) {
+                return fail(click ? "'click' takes x y and an optional button" : "'move' takes x y");
+            }
+            err = parse_point(w[3], w[4], se.event.pos);
+            if (err.empty() && w.size() == 6) {
+                if (w[5] == "left") {
+                    se.event.button = ui::MouseButton::left;
+                } else if (w[5] == "right") {
+                    se.event.button = ui::MouseButton::right;
+                } else if (w[5] == "middle") {
+                    se.event.button = ui::MouseButton::middle;
+                } else {
+                    err = std::format("button must be left, right or middle, got '{}'", w[5]);
+                }
+            }
+            se.event.type = ui::InputEvent::Type::mouse_move;
+        } else {
+            return fail(std::format("unknown command '{}' (key, click, move)", cmd));
+        }
+        if (!err.empty()) {
+            return fail(err);
+        }
+        script.events.push_back(se);
+        if (cmd == "click") {
+            // Move, press, release in the order a real click produces.
+            se.event.type = ui::InputEvent::Type::mouse_down;
+            script.events.push_back(se);
+            se.event.type = ui::InputEvent::Type::mouse_up;
+            script.events.push_back(se);
+        }
+    }
+    std::stable_sort(script.events.begin(), script.events.end(),
+                     [](const ScriptedEvent& a, const ScriptedEvent& b) { return a.tick < b.tick; });
+    return script;
+}
+
+Expected<InputScript, std::string> load_input_script(const std::string& path) {
+    std::ifstream in(content::from_utf8(path), std::ios::binary);
+    if (!in) {
+        return Unexpected{std::format("cannot read the input script '{}'", path)};
+    }
+    const std::string text{std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>()};
+    return parse_input_script(text, path);
+}
+
+}  // namespace openmoo2::app
