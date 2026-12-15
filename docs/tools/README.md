@@ -51,6 +51,7 @@ openmoo2-tool <area> <action> --help # description, one usage line, examples
 | `font info FONTFILE`, `font render FONTFILE --font N ...` | the six fonts; text or glyph sheet as PNG ([`font.md`](font.md)) |
 | `save info FILE` | summary of a 1.31 save: date, empires, counts ([`save.md`](save.md)) |
 | `save dump FILE` | all named fields of the records (`--region`, `--all`) |
+| `save sidecar FILE` | the remake sidecar next to a save and whether it fits ([`save.md`](save.md)) |
 
 New commands are added with `Tool::add()` (`src/cli/include/openmoo2/cli/tool.hpp`): area, action, one-line summary,
 examples text and a function returning a `CommandResult` (`data` for key/value results, `text` for a table in plain

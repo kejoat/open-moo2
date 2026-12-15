@@ -4,10 +4,13 @@
 #include <array>
 #include <filesystem>
 #include <format>
+#include <fstream>
+#include <iterator>
 
 #include "openmoo2/core/expected.hpp"
 #include "openmoo2/save/fields.hpp"
 #include "openmoo2/save/save.hpp"
+#include "openmoo2/save/sidecar.hpp"
 
 namespace openmoo2::cli {
 namespace {
@@ -272,6 +275,90 @@ CommandResult run_dump(const CommandContext& ctx) {
     return r;
 }
 
+std::string_view mode_name(save::SidecarMode mode) {
+    return mode == save::SidecarMode::modern ? "modern" : "classic";
+}
+
+std::string json_list(const std::vector<std::string>& items) {
+    std::string out = "[";
+    for (std::size_t i = 0; i < items.size(); ++i) {
+        out += (i == 0 ? "" : ", ") + json_quote(items[i]);
+    }
+    return out + "]";
+}
+
+std::string join(const std::vector<std::string>& items) {
+    std::string out;
+    for (const std::string& item : items) {
+        out += (out.empty() ? "" : ", ") + item;
+    }
+    return out.empty() ? "-" : out;
+}
+
+CommandResult run_sidecar(const CommandContext& ctx) {
+    Args args;
+    if (const std::string err = parse_args(ctx.args, false, args); !err.empty()) {
+        return usage_error(err + " (usage: openmoo2-tool save sidecar FILE)");
+    }
+    const fs::path save_path{std::string{args.file}};
+    std::error_code ec;
+    if (!fs::is_regular_file(save_path, ec)) {
+        return failure("file-not-found", std::format("{}: no such file", args.file));
+    }
+    std::ifstream in(save_path, std::ios::binary);
+    const save::Bytes bytes((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+    if (in.bad()) {
+        return failure("io", std::format("{}: cannot read the file", args.file));
+    }
+    const fs::path sc_path = save::sidecar_path(save_path);
+    const auto sidecar = save::read_sidecar_file(sc_path);
+    if (!sidecar) {
+        return failure("sidecar-" + std::string{save::to_string(sidecar.error().code)}, sidecar.error().message);
+    }
+    const save::SidecarMatch match = save::match_sidecar(*sidecar, bytes);
+    const char* status =
+        match == save::SidecarMatch::ok ? "ok" : (match == save::SidecarMatch::stale ? "stale" : "none");
+    const std::string actual = save::save_digest(bytes);
+    const std::string sc_name = sc_path.filename().generic_string();
+    CommandResult r;
+    r.data = {{"file", file_name(args.file)}, {"sidecar_file", sc_name}, {"status", status}};
+    if (!*sidecar) {
+        r.data.emplace_back("mode", "classic");
+        r.json_data = std::format(
+            "{{\"file\": {}, \"sidecar_file\": {}, \"present\": false, \"status\": \"none\", \"mode\": \"classic\", "
+            "\"actual_save_sha256\": {}}}",
+            json_quote(file_name(args.file)), json_quote(sc_name), json_quote(actual));
+        return r;
+    }
+    const save::Sidecar& sc = **sidecar;
+    r.data.emplace_back("mode", std::string{mode_name(sc.mode)});
+    r.data.emplace_back("format_version", std::to_string(sc.format_version));
+    r.data.emplace_back("remake_version", sc.remake_version);
+    r.data.emplace_back("ruleset", sc.ruleset);
+    r.data.emplace_back("overlays", join(sc.overlays));
+    r.data.emplace_back("options", join(sc.options));
+    r.data.emplace_back("rules_hash", sc.rules_hash);
+    r.data.emplace_back("save_sha256", sc.save_sha256);
+    if (match == save::SidecarMatch::stale) {
+        r.data.emplace_back("actual_save_sha256", actual);
+        r.text +=
+            "The save changed after the sidecar was written: the program ignores the sidecar and loads it as "
+            "Classic.\n";
+    }
+    if (sc.from_newer) {
+        r.text +=
+            "The sidecar is from a newer program version: unknown keys are kept, newer settings may be ignored.\n";
+    }
+    r.json_data = std::format(
+        "{{\"file\": {}, \"sidecar_file\": {}, \"present\": true, \"status\": \"{}\", \"mode\": \"{}\", "
+        "\"format_version\": {}, \"from_newer\": {}, \"remake_version\": {}, \"ruleset\": {}, \"overlays\": {}, "
+        "\"options\": {}, \"rules_hash\": {}, \"save_sha256\": {}, \"actual_save_sha256\": {}}}",
+        json_quote(file_name(args.file)), json_quote(sc_name), status, mode_name(sc.mode), sc.format_version,
+        sc.from_newer ? "true" : "false", json_quote(sc.remake_version), json_quote(sc.ruleset), json_list(sc.overlays),
+        json_list(sc.options), json_quote(sc.rules_hash), json_quote(sc.save_sha256), json_quote(actual));
+    return r;
+}
+
 }  // namespace
 
 void register_save_commands(Tool& tool) {
@@ -293,6 +380,16 @@ void register_save_commands(Tool& tool) {
                           "with a wrong name). Without --all only used slots are shown.\n"
                           "A save is game data: do not commit or publish it or its dump.\n",
               .run = run_dump});
+    tool.add({.area = "save",
+              .action = "sidecar",
+              .summary = "the remake's sidecar next to a save (mode, rule set, options) and whether it fits the save",
+              .usage = "FILE",
+              .examples =
+                  "  openmoo2-tool save sidecar SAVE1.GAM\n  openmoo2-tool --json save sidecar SAVE1.GAM\n"
+                  "FILE is the save; the sidecar is FILE.openmoo2 next to it. No sidecar means a Classic save.\n"
+                  "status: none (no sidecar), ok, stale (the save changed since: the game ignores the sidecar).\n"
+                  "The files are only read, never modified.\n",
+              .run = run_sidecar});
 }
 
 }  // namespace openmoo2::cli

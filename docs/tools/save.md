@@ -15,6 +15,7 @@ dump.
 ```
 usage: openmoo2-tool [--json] save info FILE
 usage: openmoo2-tool [--json] save dump FILE [--region NAME] [--all]
+usage: openmoo2-tool [--json] save sidecar FILE
 ```
 
 - **info**: size (and whether it is the standard 208,000 bytes), description, stardate, last save slot, generator
@@ -27,11 +28,20 @@ usage: openmoo2-tool [--json] save dump FILE [--region NAME] [--all]
   state is not 0, ships whose mode is not 5; the message queue only with `--all`); with `--all` every slot, so a dump
   can be compared field by field with another reader. Text mode prints `name=value` for the non-zero fields.
 
+- **sidecar** (#124): the remake's sidecar `FILE.openmoo2` next to the save: mode, rule set, overlays, options, rule-set
+  hash, program version, and whether it belongs to the save (`status`: `none` = no sidecar, the save is Classic; `ok`;
+  `stale` = the save changed after the sidecar was written, the game ignores the sidecar and loads Classic). A
+  sidecar from a newer program version is shown as far as known (`from_newer`). Both files are only read. A broken
+  sidecar is an error (exit 1, code `sidecar-<reason>`: `bad-header`, `bad-line`, `unknown-value`, `duplicate-key`,
+  `missing-key`, `inconsistent`, `io`; the message names file, line and value), the game itself only warns and loads
+  the save as Classic.
+
 Any file of at least 203,596 bytes (the end of the ship table) is read; bytes after it are kept as the tail. Table
 counts above the size of their table are an error (`count-out-of-range`), a shorter file is `too-short`.
 
 ```
 openmoo2-tool save info SAVE1.GAM
+openmoo2-tool save sidecar SAVE1.GAM
 openmoo2-tool save dump SAVE1.GAM --region player
 openmoo2-tool --json save dump SAVE1.GAM --all
 ```
@@ -58,6 +68,11 @@ fields have their index appended (`pop_job0`..`pop_job41`, `queue0`..`queue6`); 
 `lane_blocked_bits`, `specials`) are hex strings. The field names are those of
 `original/tools/turncmp/savecmp.py` and part of the interface. Unnamed bytes are not dumped; the library keeps them,
 so writing a read save reproduces the file byte for byte (`openmoo2::save::serialize_save`).
+
+`sidecar`: `{"ok": true, "data": {"file", "sidecar_file", "present" (bool), "status" ("none" | "ok" | "stale"), "mode"
+("classic" | "modern"), "format_version", "from_newer" (bool), "remake_version", "ruleset", "overlays": [text], "options":
+[text], "rules_hash", "save_sha256" (as stored), "actual_save_sha256" (of the save file now)}}`. Without a sidecar only
+`file`, `sidecar_file`, `present` (false), `status` ("none"), `mode` ("classic") and `actual_save_sha256` are present.
 
 ## Library: named fields and the writer (`src/save`, #103)
 
@@ -89,6 +104,16 @@ so writing a read save reproduces the file byte for byte (`openmoo2::save::seria
   is then Classic); `match_sidecar` reports a sidecar that no longer belongs to the save as stale. A newer format
   version is read as far as known and keeps its unknown keys. The format is documented in
   [`../design/save-sidecar.md`](../design/save-sidecar.md); the rule-set hash is `rule_set_hash` (`core/rule_file.hpp`).
+
+- `save/save_with_sidecar.hpp` (#124): `write_save_with_sidecar` writes the save (as `write_original_save_file`), then
+  its sidecar with the hash of the bytes written; `load_save_with_sidecar` reads both and returns the sidecar only when
+  it belongs to the save (`LoadedSave::sidecar`; none = Classic) plus one warning sentence for a stale, broken or newer
+  sidecar. It never fails because of the sidecar.
+- **In the program** (`src/app`): `open_galaxy_map` loads through `load_save_with_sidecar`, logs the warnings and sets
+  `Session::game_mode` (a save without a usable sidecar is Classic, whatever `--classic`/Modern says) and
+  `Session::sidecar`. `write_game_save(session, save, path)` is the one way the program writes a save: it adds the
+  sidecar (`make_sidecar`: program version, game mode, rule set id and hash of the loaded rule tables, the loaded
+  overlays and options). The program has no save-writing screen yet; the function is what it will call.
 
 ## Tests
 
