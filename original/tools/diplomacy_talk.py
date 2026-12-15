@@ -17,7 +17,7 @@ from galaxygen import watcom_qsort
 O_PICK_B2 = 0x8B2         # u8: race pick that never talks to others (kept from diplomacy.py)
 O_COUNCIL_VOTE = 0xE72    # s8: empire this one votes for / follows (-1 none; hypothesis: Galactic Council vote)
 O_APP_STATE = 0x117
-O_GOV = 0x89F
+O_TECH_GOV = 0x89F       # u8: government byte the research model reads
 
 
 def _human(d: Dip, p: int) -> bool:
@@ -182,7 +182,7 @@ def tech_offer_list(d: Dip, a: int, b: int, lo: int, hi: int, sort: bool) -> lis
         if rb[O_APP_STATE + k] != 3:
             continue
         v = R.tech_value(recs, a, k, rt, ai, ro, rival)
-        gov = ra[O_GOV]
+        gov = ra[O_TECH_GOV]
         if (k == 0x2A and gov != 0) or (k == 0x5C and gov != 2) or (k == 0x41 and gov != 4) or (k == 0x4D and gov != 6):
             v = 0
         if not R.may_get(ra, rt, ro, k):
@@ -348,3 +348,198 @@ def war_talk(d: Dip, a: int, b: int) -> None:
     else:
         d.set8(a, O_MSG, b, 0x53)
     d.set8(a, O_V717, b, 0)
+
+
+# --- the AI's own wishes ---------------------------------------------------------------------------------------------------
+O_V817 = 0x817            # s16[8]: wish pressure the AI's own wishes reset
+O_V827 = 0x827            # s16[8]: wish pressure factor (weighted x 3 in the gate)
+O_OFFER_WORD = 0x7CC      # s16[8]: BC amount of an offer the AI made
+O_OFFER_BYTE = 0x7DC      # u8[8]: tech of an offer the AI made
+O_OFFER_THIRD = 0x7E4     # u8[8]: third empire of the offer
+O_GIFT_PRICE = 0x78F      # s32[8]: price the AI asks for the tech it wants (swap offer)
+O_GIFT_TECH = 0x7AF       # u8[8]: the tech the AI wants
+O_V6EF = 0x6EF
+
+
+def willingness(d: Dip, first: int, second: int) -> int:
+    """0x26FBA: how much `first` is inclined to deal with `second`: one draw 1..150, `first`'s reputation hit about
+    `second`, minus 25 per difficulty step, +50 for race pick 0x8B3 of `first`, +50 for government 3 of `first`, plus the
+    relation bias of `second`'s personality; positive values +100, negative ones 10000 / (100 - value)."""
+    from diplomacy import O_GOV as GOV, O_PERS, O_PICK_CHARM, O_REP as REP, O_V727
+    r = d.rnd(150)
+    v = d.i8(first, REP, second) - d.difficulty * 25 + r
+    if d.u8(first, O_PICK_CHARM) != 0:
+        v += 0x32
+    if d.u8(first, GOV) == 3:
+        v += 0x32
+    if d.u8(second, O_PERS) == 4 and d.u8(second, O_V727, first) == 1:
+        v += d.tables.temper_relation[6]
+    else:
+        v += d.tables.temper_relation[d.u8(second, O_PERS)]
+    if v >= 0:
+        return v + 100
+    return cdiv(10000, 100 - v)
+
+
+def wish_gate(d: Dip, a: int, b: int) -> bool:
+    """0x2736E: the chance that an AI `a` not at war with `b` voices a wish at all: a score of the relation, reputation,
+    attitude, the diplomacy officer of `b`, the wish pressure, difficulty and personality (reduced when `b` has a treaty
+    with `a`, and for `b`'s government 3), squared into a chance `pressure / (score^2 / 50 + 1)` percent."""
+    from diplomacy import O_GOV as GOV, O_PERS, O_REL, O_REP as REP
+    if s8(d.u8(a, O_TREATY, b)) >= 4:
+        return False
+    lb = d.leader_bonus(b) if d.leader_bonus else 0
+    s = 10 - cdiv(d.i16(a, O_REL[0], b), 20) - cdiv(d.i8(a, REP, b), 20) + cdiv(d.i8(a, O_ATT, b), 20) - cdiv(lb, 15)
+    s += d.i16(a, O_V827, b) * 3
+    s += d.difficulty * 4
+    s -= cdiv(d.tables.temper_relation[d.u8(a, O_PERS)], 5)
+    if d.u8(b, O_TREATY, a) == 1:
+        s -= 4
+    if d.u8(b, O_TREATY, a) == 2:
+        s -= 8
+    if d.u8(b, GOV) == 3:
+        s -= 5
+    s = max(0, min(s, 0x28))
+    q = cdiv(d.i16(a, O_V817, b), cdiv(s * s, 50) + 1)
+    return d.rnd(100) <= q
+
+
+def clear_wish_pressure(d: Dip, a: int, b: int) -> None:
+    """0x27507: the wish pressure of both sides about the other is reset."""
+    d.set16(a, O_V817, b, 0)
+    d.set16(b, O_V817, a, 0)
+
+
+def gift_tech(d: Dip, a: int, b: int) -> None:
+    """0x2720F: AI `a` (no message queued, not at war with `b`) picks a tech `b` knows (value to `a` doubled, one of the better
+    half chosen by a draw) and asks a price for it: that value x `willingness(b, a)` / 100; when `a` has a tech `b`
+    values at most that price it queues message 0x65 with the price and the tech wanted."""
+    if d.u8(a, O_MSG, b) != 0 or s8(d.u8(a, O_TREATY, b)) >= 4:
+        return
+    w = max(10, willingness(d, b, a))
+    rt, ai = d.research
+    ro = _options(d)
+    recs = recs_of(d)
+    rival = R.rival_tiers(recs, a, rt)
+    rb, ra = recs[b], recs[a]
+    items = []
+    for k in range(0xCC):
+        if rb[O_APP_STATE + k] == 3:
+            v = R.tech_value(recs, a, k, rt, ai, ro, rival)
+            v = (v * 2) & 0xFFFFFFFF
+            if v != 0:
+                items.append((k, v))
+    if not items:
+        return
+    watcom_qsort(items, lambda x, y: s32(y[1] - x[1]), True)
+    n = len(items)
+    pick = items[(d.rnd((n + 1) // 2) - 1)]
+    price = cdiv(s32(pick[1] * w), 100)
+    if tech_offer_list(d, b, a, 0, price & 0xFFFFFFFF, False):
+        d.set8(a, O_MSG, b, 0x65)
+        d.t[a * REC + O_GIFT_PRICE + 4 * b:a * REC + O_GIFT_PRICE + 4 * b + 4] = (price & 0xFFFFFFFF).to_bytes(4, "little")
+        d.set8(a, O_GIFT_TECH, b, pick[0])
+
+
+def ai_wish(d: Dip, a: int, b: int) -> None:
+    """0x501CA: AI `a` (not at war with `b`) may voice a wish of its own: after the gate, three tries of a draw 1..20 pick
+    one wish (the last one wins): 1..5 a tech swap (message 0x65), 6..9 an alliance request when the treaty is none
+    (message 0x61, by strength and difficulty), 10..12 a trade treaty (0x63, by upkeep ratio), 13..15 a research treaty (0x64,
+    by score ratio), 16..18 a non-aggression pact become alliance (0x62), 19..20 a third empire to complain about (offer 0x7D).
+    The wish pressure of the pair is reset at the end."""
+    from diplomacy import O_PERS, O_REL, strength_ratio
+    from economy import int_sqrt  # noqa: F401
+    if s8(d.u8(a, O_TREATY, b)) >= 4:
+        return
+    if not wish_gate(d, a, b):
+        return
+    pick = 0
+    for _ in range(3):
+        r = d.rnd(20)
+        if r < 10:
+            if r != 0:
+                if r <= 5:
+                    pick = 5
+                elif d.u8(a, O_TREATY, b) == 0:
+                    pick = 2
+        elif r <= 12:
+            if d.i8(a, O_ATT, b) >= 0 and d.u8(a, 0x62F, b) == 0:
+                pick = 1
+        elif r < 0x10:
+            if d.i8(a, O_ATT, b) >= 0 and d.u8(a, 0x637, b) == 0:
+                pick = 4
+        elif r <= 0x12:
+            if d.u8(a, O_TREATY, b) == 1:
+                pick = 3
+        elif r <= 0x14:
+            if d.u8(a, O_TREATY, b) != 2 and d.rnd(3) == 1 and d.i8(a, O_ATT, b) >= 0:
+                pick = 6
+    tb = d.tables.temper_relation[d.u8(a, O_PERS)]
+    if pick == 5:
+        gift_tech(d, a, b)
+        if d.u8(a, O_MSG, b) != 0:
+            clear_wish_pressure(d, a, b)
+            return
+    if pick == 2:
+        v = strength_ratio(d, a, b)
+        if d.rnd((500 - d.difficulty * 50 + tb * 2) & 0xFFFFFFFF) >= v:
+            d.set8(a, O_MSG, b, 0x61)
+            clear_wish_pressure(d, a, b)
+            return
+    if pick == 3:
+        v = strength_ratio(d, a, b)
+        if d.rnd((0x15E - d.difficulty * 50 + tb * 2) & 0xFFFFFFFF) >= v:
+            d.set8(a, O_MSG, b, 0x62)
+            clear_wish_pressure(d, a, b)
+            return
+    tw = (tb * 2) & 0xFFFF            # the original loads the table word unsigned and uses the low 16 bits
+    if pick == 4:
+        num = (d.i16(a, 0x5E8) * 100) & 0xFFFFFFFF
+        den = (d.i16(b, 0x5E8) + 1) & 0xFFFFFFFF
+        thr = num // den + 1 + d.difficulty * 50 - tw
+        if d.u8(a, O_TREATY, b) == 1:
+            thr -= 25
+        if d.u8(a, O_TREATY, b) == 2:
+            thr -= 50
+        if s16(thr) <= d.rnd(300):
+            d.set8(a, O_MSG, b, 0x64)
+            clear_wish_pressure(d, a, b)
+            return
+    if pick == 1:
+        num = (d.u32(a, 0xB4) * 100) & 0xFFFFFFFF
+        den = (d.u32(b, 0xB4) + 1) & 0xFFFFFFFF
+        thr = num // den + 1 + d.difficulty * 50 - tw
+        if d.u8(a, O_TREATY, b) == 1:
+            thr -= 25
+        if d.u8(a, O_TREATY, b) == 2:
+            thr -= 50
+        if s16(thr) <= d.rnd(300):
+            d.set8(a, O_MSG, b, 0x63)
+            clear_wish_pressure(d, a, b)
+            return
+    if pick == 1:
+        cand = []
+        for k in range(d.n):
+            if k == a or k == b:
+                continue
+            if d.u8(a, O_CONTACT, k) == 1 and d.u8(b, O_CONTACT, k) == 1 and s8(d.u8(b, O_TREATY, k)) < 4 \
+                    and d.i8(a, O_ATT, k) <= -0x32 and d.i16(a, O_V6EF, k) > d.i16(k, O_V6EF, a) and d.u8(a, O_PERS) != 0 \
+                    and d.u8(a, 0x717, k) >= 0x14 and d.i16(a, O_V6EF, k) > 0:
+                cand.append(k)
+        if cand:
+            third = cand[d.rnd(len(cand)) - 1]
+            # the original divides the values of the record after the last empire (a stray register holds the loop's end
+            # value there instead of the chosen third empire); the slot exists and is empty in a real game
+            lvl = s16(cdiv(d.i16(a, O_V6EF, d.n), d.i16(d.n, O_V6EF, a) + 1))
+            if lvl > 6:
+                lvl = 6
+            build = d.build_offer or (lambda *args: build_offer_call(d, *args))
+            if s16(build(b, a, 0, lvl, (1, 1, 0))) == 1:
+                d.set8(a, O_MSG, b, 0x7D)
+                d.set16(a, O_OFFER_WORD, b, d.offer_globals[0])
+                d.set8(a, O_OFFER_BYTE, b, d.offer_globals[1])
+                d.set8(a, O_OFFER_THIRD, b, third)
+                clear_wish_pressure(d, a, b)
+                d.effects.append(("queue_offer", a, b))
+                return
+    clear_wish_pressure(d, a, b)
