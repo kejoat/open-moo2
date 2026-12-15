@@ -1,0 +1,198 @@
+// Combat: the auto-resolve battle as a whole, 0x40148 (docs/re/combat.md section 7f). Follows original/tools/combat.py;
+// everything outside the round loop is a hook (StrategicHooks).
+#include <algorithm>
+
+#include "openmoo2/sim/combat.hpp"
+
+namespace openmoo2::sim {
+
+int Combat::strategic_combat(const std::vector<int>& fa, int na, const std::vector<int>& fd, int nd, int star,
+                             int colony, int arg3, int arg4) {
+    RecordTable& SB = s_.ship_tab;
+    RecordTable& Q = s_.q;
+    std::array<int, 20> cnt{};
+    std::vector<int> pending;
+    std::int64_t losses = 0;
+    int result = 0;
+    int artemis = 0;
+    int saved_flags = 0;
+    const auto counter = [this, &cnt](int owner) -> int& {
+        if (owner < 0 || owner >= 20) {
+            fault();
+            static int dummy = 0;
+            dummy = 0;
+            return dummy;
+        }
+        return cnt[static_cast<std::size_t>(owner)];
+    };
+    s_.colony_slot = s16(colony);
+    s_.turn = 0;
+    std::fill(Q.bytes().begin(), Q.bytes().end(), std::uint8_t{0});  // 0x127776 clears the block of the records first
+    s_.attacker_player = SB.i8(fa.at(0), 0x63);
+    if (s16(star) == s_.num_stars) {
+        s_.defender_player = 8;
+    } else if (nd == 0) {
+        s_.defender_player = s_.colony_tab.i8(s_.colony_slot, 0);
+    } else {
+        s_.defender_player = SB.i8(fd.at(0), 0x63);
+    }
+    if (s_.attacker_player == 9 && s_.defender_player >= 8) {
+        for (int k = 0; k < nd; ++k) {
+            strategic.kill_ship(fd.at(static_cast<std::size_t>(k)));
+        }
+        return 1;
+    }
+    if (s_.defender_player == 9 && s_.attacker_player >= 8) {
+        for (int k = 0; k < na; ++k) {
+            strategic.kill_ship(fa.at(static_cast<std::size_t>(k)));
+        }
+        return -1;
+    }
+    s_.count = 1;
+    s_.colony_flags = 0;
+    std::array<int, 5> bon = strategic.bonuses(fa, na, s_.attacker_player);
+    counter(s_.attacker_player) = bon[4];
+    strategic.load(SideKind::attacker, fa, na, bon);
+    s_.attacker_count = s16(s_.count - 1);
+    if (s_.defender_player < 8 && s16(star) < s_.num_stars) {
+        if ((strategic.has_artemis(s_.defender_player, star) & 0xFF) != 0) {
+            artemis = strategic.apply_artemis(1) & 0xFF;
+            if (artemis != 0) {
+                result = -1;
+            }
+        }
+    }
+    if (artemis == 0) {
+        if (s16(star) == s_.num_stars) {
+            strategic.load(SideKind::antaran_home, {}, 0, std::array<int, 5>{});
+        } else {
+            bon = strategic.bonuses(fd, nd, s_.defender_player);
+            counter(s_.defender_player) = bon[4];
+            strategic.load(SideKind::defender, fd, nd, bon);
+        }
+        s_.defender_count = s16(s_.count - s_.attacker_count);
+        if (s_.colony_flags == 0) {
+            s_.defender_count = s16(s_.defender_count - 1);
+        }
+        saved_flags = s_.colony_flags;
+        result = s16(q_rounds(r_.weapon(38).dmax));
+    }
+    for (int i = 0; i < s16(s_.count); ++i) {
+        const int hull = Q.u8(i, qf::hull_class);
+        if (Q.u8(i, qf::state) > 0 && hull > 4 && s16(star) != s_.num_stars) {
+            const int kind = hull == 6 ? 0x28 : hull == 7 ? 8 : hull == 8 ? 0x29 : -1;
+            if (kind != -1) {
+                (void)hooks.remove_building(s_.colony_slot, kind);
+            }
+        }
+        if (Q.i16(i, qf::ship) != -1) {
+            const int ship = Q.i16(i, qf::ship);
+            const int o = Q.u8(i, qf::owner);
+            if (counter(o) > 0 || (o < 8 && (s_.players.u8(o, pf::f11b) == 3 || s_.players.u8(o, pf::f8b0) != 0))) {
+                Q.w16(i, qf::damage, 0);
+                SB.w16(ship, 0x7D, 0);
+            } else if (s_.ship_damage_mode == 1) {
+                SB.w16(ship, 0x7D, Q.i16(i, qf::damage));
+            } else {
+                const int pct = static_cast<int>(
+                    tdiv(static_cast<std::int64_t>(Q.i16(i, qf::damage)) * 100, Q.i16(i, qf::hit_points)));
+                const int ax = strategic.ship_structure(ship, pct);
+                SB.w16(ship, 0x7D, tdiv(static_cast<std::int64_t>(s16(ax)) * pct, 100));
+            }
+        }
+        if (Q.u8(i, qf::state) > 0 && Q.i16(i, qf::ship) != -1) {
+            const int ship = Q.i16(i, qf::ship);
+            if (Q.u8(i, qf::owner) != (s_.attacker_player & 0xFFFF)) {
+                losses = static_cast<std::int32_t>(losses + Q.u8(i, qf::hull_class) + 1);
+            }
+            const int off = Q.i16(i, qf::leader);
+            if (off > -1) {
+                if (s8(s_.leaders.u8(off, lf::unavailable)) > 0) {
+                    strategic.officer_pool(off);
+                    SB.w16(ship, 0x74, 0xFFFF);
+                } else if (Q.u8(i, qf::owner) >= s_.players.count()) {
+                    fault();  // the original reads past the player table here
+                } else if (s_.players.u8(Q.u8(i, qf::owner), pf::f1ca) == 3) {
+                    pending.push_back(off);  // the original's list has no bound
+                } else {
+                    strategic.officer_kill(off);
+                }
+            }
+        }
+    }
+    if (s_.attacker_player < 8 && s_.defender_player < 8) {
+        if (s_.colony_slot != -1) {
+            strategic.relations(-10000, s_.attacker_player, s_.defender_player, 0xA, s16(star), 1);
+        }
+        strategic.relations(static_cast<std::int32_t>(losses * -15), s_.attacker_player, s_.defender_player, 0xB,
+                            s16(star), 0);
+    }
+    for (const int off : pending) {
+        int found = 0;
+        int moved = 0;
+        int j = 1;
+        while (j < s16(s_.count) && found == 0) {
+            if (Q.u8(j, qf::state) == 0 && Q.i16(j, qf::ship) != -1) {
+                if (s_.leaders.i8(off, lf::owner) == Q.u8(j, qf::owner)) {
+                    if (Q.i16(j, qf::leader) == -1) {
+                        SB.w16(Q.i16(j, qf::ship), 0x74, off);
+                        Q.w16(j, qf::leader, off);
+                        SB.w16(s_.leaders.i16(off, lf::ship), 0x74, 0xFFFF);
+                        found = 1;
+                        s_.leaders.w16(off, lf::ship, Q.i16(j, qf::ship));
+                    }
+                    moved = 1;
+                }
+            }
+            ++j;
+        }
+        if (found == 0) {
+            if (moved != 0) {
+                strategic.officer_pool(off);
+            } else {
+                strategic.officer_kill(off);
+            }
+        }
+    }
+    for (int i = 0; i < s16(s_.count); ++i) {
+        const int hull = Q.u8(i, qf::hull_class);
+        if (s16(star) == s_.num_stars && Q.u8(i, qf::owner) == 8 && Q.u8(i, qf::state) != 0 && hull < 6) {
+            strategic.kill_antaran_defence(hull);
+        } else if (Q.u8(i, qf::state) != 0 && Q.i16(i, qf::ship) != -1) {
+            const int ship = Q.i16(i, qf::ship);
+            if (Q.u8(i, qf::owner) == 8) {
+                strategic.kill_antaran_offence(hull);
+            }
+            if (SB.i16(ship, 0x74) > -1) {
+                strategic.officer_pool(SB.i16(ship, 0x74));
+            }
+            strategic.kill_ship(ship);
+        }
+    }
+    if (result >= 1 && s_.attacker_player < 8 && s_.defender_player >= 10 && SB.u8(fd.at(0), 0x13) != 0) {
+        result = 1;
+        strategic.monster(s_.defender_player, -1, s_.attacker_player);
+    }
+    if (result <= -1 && s_.defender_player < 8 && s_.attacker_player >= 10 && SB.u8(fa.at(0), 0x13) != 0) {
+        result = -1;
+        strategic.monster(s_.attacker_player, -1, s_.defender_player);
+    }
+    strategic.message(arg3, arg4, s16(star), saved_flags, s16(result));
+    if (s_.colony_slot != -1) {
+        const RecordTable& CT = s_.colony_tab;
+        if (CT.u8(s_.colony_slot, 0xA) == 0) {
+            int k = 0;
+            int v = 0;
+            while (k < 0x31 && v == 0) {
+                v = CT.u8(s_.colony_slot, 0x136 + k);
+                ++k;
+            }
+            if (v == 0) {
+                strategic.destroy_colony(s_.colony_slot);
+            }
+        }
+    }
+    return s16(result);
+}
+
+}  // namespace openmoo2::sim

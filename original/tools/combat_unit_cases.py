@@ -112,6 +112,7 @@ class World:
                           n_leaders=N_LEADERS)
         self.log: list[int] = []
         b = self.b
+        b.strategic_log = self.log
         b.officer_level, b.best_drive, b.best_computer, b.best_armour = officer_level, best_drive, best_computer, best_armour
         b.range_to_ship = lambda a, t: band
         b.range_to_missile = lambda a, m: band
@@ -324,7 +325,8 @@ def random_tables(rng: random.Random, b: C.Battle) -> None:
 def params_string(w: World) -> str:
     b = w.b
     tp = getattr(b, "test_params", {})
-    return (f"level={tp.get('level', 0)},g10={tp.get('g10', 0)},g12={tp.get('g12', 0)},g1900={tp.get('g1900', 0)},"
+    return (f"k1={tp.get('k1', 0)},total={tp.get('total', 0)},pflags={tp.get('pflags', 0)},nstars={tp.get('nstars', 0)},"
+            f"dmode={tp.get('dmode', 0)},level={tp.get('level', 0)},g10={tp.get('g10', 0)},g12={tp.get('g12', 0)},g1900={tp.get('g1900', 0)},"
             f"turn={b.turn},acount={b.attacker_count},dcount={b.defender_count},cflags={b.colony_flags},"
             f"mode={w.mode},band={w.band},bearing={w.bearing},neb={b.nebula},att={b.attacker_player},"
             f"pdef={w.pdef},fbomb={'/'.join(map(str, b.fighter_bomb_type))},fbeam={'/'.join(map(str, b.fighter_beam_type))},"
@@ -367,6 +369,7 @@ def build_ops() -> None:
     build_ops_auto()
     build_ops_ground()
     build_ops_fighter()
+    build_ops_strategic()
 
     @op("distance")
     def _(rng):
@@ -589,6 +592,115 @@ def build_ops_fighter() -> None:
         return a, lambda b: [b.energy_discharge(*a) or 0]
 
 
+def sc_bonuses_standin(f0: int, n: int, owner: int) -> tuple:
+    k = (f0 * 7 + n * 3 + owner) % 11
+    return (k - 3, (k * 5) % 9 - 2, k % 4 - 1, (k + n) % 5, (n + owner) % 3)
+
+
+def build_ops_strategic() -> None:
+    @op("strategic", "r", parts="q+tab")
+    def _(rng):
+        fa = [rng.randrange(12) for _ in range(rng.randrange(1, 5))]
+        nd = rng.choice([0, 0, 1, 2, 3])
+        fd = [rng.randrange(12) for _ in range(nd)]
+        star = rng.choice([40, 40, rng.randrange(0, 40)])
+        colony = rng.choice([-1, 0, 1, 2, 3])
+        if nd == 0 and colony == -1:
+            colony = 0
+        total = rng.randrange(1, N_SHIPS + 1)
+        k1 = rng.randrange(0, total)
+        flags = rng.choice([0, 0, 1, 7, 15, rng.randrange(256)])
+        mode = rng.choice([0, 1, 2])
+        a = [star, colony, len(fa), nd, k1, total, flags, mode, 40] + fa + fd
+
+        def prep(b):
+            b.num_stars = 40
+            b.ship_damage_mode = mode
+            for i in range(12):
+                R = i * 0x81
+                b.ship_tab[R + 0x63] = rng.choice([0, 1, 2, 3, 9, 10, 11, 8, 7])
+                b.ship_tab[R + 0x13] = rng.choice([0, 1, 1])
+            for c in range(4):
+                b.colony_tab[c * 0x169] = rng.choice([0, 1, 2, 3, 8, 9])
+                b.colony_tab[c * 0x169 + 0xA] = rng.choice([0, 0, 1, 20])
+                empty = rng.random() < 0.5
+                for j in range(0x31):
+                    b.colony_tab[c * 0x169 + 0x136 + j] = 0 if empty else rng.choice([0, 0, 0, 0, 1])
+            first = b.ship_tab[fa[0] * 0x81 + 0x63]
+            att = first - 256 if first >= 128 else first
+            if star == 40:
+                dfn = 8
+            elif nd == 0:
+                c0 = b.colony_tab[colony * 0x169]
+                dfn = c0 - 256 if c0 >= 128 else c0
+            else:
+                d = b.ship_tab[fd[0] * 0x81 + 0x63]
+                dfn = d - 256 if d >= 128 else d
+            for p in range(8):
+                pr = p * C.PLAYER_REC
+                b.player_buf[pr + 0x11B] = rng.choice([0, 3, 1])
+                b.player_buf[pr + 0x8B0] = rng.choice([0, 0, 1])
+                b.player_buf[pr + 0x1CA] = rng.choice([0, 3, 3, 1])
+            for lid in range(N_LEADERS):
+                L = lid * C.LEADER_REC
+                b.leader_buf[L + 0x37] = rng.choice([0, 1, 255, 5, 128])
+                b.leader_buf[L + 0x3A] = rng.choice([0, 1, 2, 3, 8, 9, 255])
+                b.leader_buf[L + 0x35:L + 0x37] = rng.randrange(12).to_bytes(2, "little")
+            for i in range(12):
+                b.ship_tab[i * 0x81 + 0x74:i * 0x81 + 0x76] = rng.choice([b"\xff\xff", rng.randrange(N_LEADERS).to_bytes(2, "little")])
+            prep_rounds(rng, b)
+            for q in b.q:
+                q.ship = rng.choice([-1, -1, rng.randrange(12)])
+                q.leader = rng.choice([-1, -1, rng.randrange(N_LEADERS)])
+                q.owner = rng.choice([att, att, dfn, dfn, 8, 9, 3, 12])
+                if q.leader != -1 and q.owner >= 8:
+                    q.leader = -1
+                q.hull_class = rng.randrange(9)
+                q.state = rng.choice([0, 0, 0, 1, 2])
+                if rng.random() < 0.97:
+                    q.hit_points = max(1, q.hit_points)
+            b.test_params = {"k1": k1, "total": total, "pflags": flags, "nstars": 40, "dmode": mode}
+            b.colony_slot = colony
+            b.attacker_player, b.defender_player = 0, 0
+
+        def run(b):
+            plan = bytes(b.q_buf)
+            log = b.strategic_log
+
+            def sc_load(which, fleet, n_, bon):
+                f0 = fleet[0] if n_ > 0 else 0
+                log.extend([11, 2] if which == "antaran" else [11, 0 if which == "attacker" else 1, f0, n_,
+                                                               C.s16(bon[0]), C.s16(bon[1]), C.s16(bon[2]), C.s16(bon[3])])
+                lo, hi = (1, 1 + k1) if which == "attacker" else (1 + k1, total)
+                if which != "attacker":
+                    b.q_buf[0:C.QSHIP_REC] = plan[:C.QSHIP_REC]
+                b.q_buf[lo * C.QSHIP_REC:hi * C.QSHIP_REC] = plan[lo * C.QSHIP_REC:hi * C.QSHIP_REC]
+                b.count = hi
+                if which != "attacker":
+                    b.colony_flags = flags
+
+            def sc_bonuses(fleet, n_, owner):
+                f0 = fleet[0] if n_ > 0 else 0
+                log.extend([10, f0, n_, owner])
+                return sc_bonuses_standin(f0, n_, owner)
+            b.sc_load, b.sc_bonuses = sc_load, sc_bonuses
+            b.sc_kill_ship = lambda sid: log.extend([12, sid])
+            b.sc_has_artemis = lambda p, s: int((p * 3 + s) % 3 != 0)
+            b.sc_apply_artemis = lambda flag: (log.extend([13, flag]), int(flag == 1 or flag == 7))[1]
+            b.sc_ship_structure = lambda ship, pct: (ship * 37 + 5) % 300
+            b.sc_officer_pool = lambda off: log.extend([14, off])
+            b.sc_officer_kill = lambda off: log.extend([15, off])
+            b.sc_relations = lambda v, a_, d, kind, star_, flag: log.extend([16, v, a_, d, kind, star_, flag])
+            b.sc_monster = lambda x, y, z: log.extend([17, x, y, z])
+            b.sc_message = lambda a3, a4, star_, fl, res: log.extend([18, a3, a4, star_, fl, res])
+            b.sc_destroy_colony = lambda colony_: log.extend([19, colony_, 1])
+            b.sc_kill_antaran_defence = lambda h: log.extend([20, h])
+            b.sc_kill_antaran_offence = lambda h: log.extend([21, h])
+            res = b.strategic_combat(fa, len(fa), fd, nd, star, colony, 111, 222)
+            return [res]
+        return a, run, prep
+
+
 def prep_rounds(rng: random.Random, b: C.Battle) -> None:
     b.count = rng.choice([rng.randrange(1, N_SHIPS + 1), rng.randrange(4, N_SHIPS + 1)])
     b.attacker_count = rng.choice([rng.randrange(0, b.count + 1), rng.randrange(1, max(2, b.count))])
@@ -686,6 +798,7 @@ def ship_i_for(owner: int) -> int:
 
 
 GROUPS = {
+    "strategic": ["strategic"],
     "fighter": ["fighter_bomb", "fighter_beam", "fighter_volley", "special_weapon", "energy_discharge"],
     "ground": ["ground_troops", "ground_fight", "capture", "raid"],
     "auto": ["q_basic", "q_damage", "q_volley", "q_special38", "q_colony_damage", "q_rounds", "q_load", "colony_hp",
@@ -696,7 +809,8 @@ GROUPS = {
     "bonus": ["attack_bonus", "defence_bonus", "set_attack_defence_all", "initiative", "fleet_bonuses", "leader_skill",
               "recharge", "turn_effects"],
 }
-PER_OP = {"fighter_bomb": 14, "fighter_beam": 20, "fighter_volley": 36, "special_weapon": 40, "energy_discharge": 12,
+PER_OP = {"strategic": 90,
+          "fighter_bomb": 14, "fighter_beam": 20, "fighter_volley": 36, "special_weapon": 40, "energy_discharge": 12,
           "ground_troops": 16, "ground_fight": 24, "capture": 32, "raid": 40,
           "q_basic": 10, "q_damage": 10, "q_volley": 40, "q_colony_damage": 24, "q_rounds": 40, "q_load": 24,
           "colony_hp": 6, "leader_bonuses": 10,

@@ -4,10 +4,12 @@
 // A case is one string of `key=value` items separated by `;`: op, args, params, in0..in6 (sparse table bytes),
 // ret, rng0, rng, out0..out6 (changed bytes). Table ids: 0 ships, 1 stacks, 2 players, 3 leaders, 4 auto-resolve
 // records, 5 campaign ships, 6 colonies.
+#include <algorithm>
 #include <catch2/catch_test_macros.hpp>
 #include <cstdint>
 #include <filesystem>
 #include <map>
+#include <memory>
 #include <sstream>
 #include <string>
 #include <vector>
@@ -19,6 +21,7 @@
 #include "combat_cases_fighter.inc"
 #include "combat_cases_ground.inc"
 #include "combat_cases_missile.inc"
+#include "combat_cases_strategic.inc"
 #include "openmoo2/content/rule_set.hpp"
 #include "openmoo2/sim/combat.hpp"
 #include "openmoo2/sim/ground.hpp"
@@ -161,6 +164,67 @@ inline void wire(Combat& c, CaseWorld& w) {
     h.final_fire = [log](int t, int x, int y, int m) { log->insert(log->end(), {4, t, x, y, m}); };
 }
 
+// The stand-ins of the whole auto-resolve battle (original/tools/combat_unit_cases.py, op "strategic"): the loaders
+// append records of a plan (the case's record table before the call), everything else is logged.
+inline void wire_strategic(Combat& c, CaseWorld& w) {
+    StrategicHooks& h = c.strategic;
+    auto* log = &w.log;
+    auto* st = &w.state;
+    const auto plan = std::make_shared<std::vector<std::uint8_t>>(w.state.q.bytes());
+    const int k1 = static_cast<int>(w.params["k1"]);
+    const int total = static_cast<int>(w.params["total"]);
+    const int flags = static_cast<int>(w.params["pflags"]);
+    h.bonuses = [log](const std::vector<int>& fleet, int n, int owner) {
+        const int f0 = n > 0 ? fleet.at(0) : 0;
+        log->insert(log->end(), {10, f0, n, owner});
+        const int k = (f0 * 7 + n * 3 + owner) % 11;
+        return std::array<int, 5>{k - 3, (k * 5) % 9 - 2, k % 4 - 1, (k + n) % 5, (n + owner) % 3};
+    };
+    h.load = [log, st, plan, k1, total, flags](SideKind which, const std::vector<int>& fleet, int n,
+                                               const std::array<int, 5>& bon) {
+        const int f0 = n > 0 ? fleet.at(0) : 0;
+        if (which == SideKind::antaran_home) {
+            log->insert(log->end(), {11, 2});
+        } else {
+            log->insert(log->end(), {11, which == SideKind::attacker ? 0 : 1, f0, n, bon[0], bon[1], bon[2], bon[3]});
+        }
+        const bool attacker = which == SideKind::attacker;
+        const auto lo = static_cast<std::size_t>(attacker ? 1 : 1 + k1);
+        const auto hi = static_cast<std::size_t>(attacker ? 1 + k1 : total);
+        constexpr std::size_t kRec = kAutoShipRecord;
+        auto& q = st->q.bytes();
+        if (!attacker) {
+            std::copy(plan->begin(), plan->begin() + kRec, q.begin());
+        }
+        std::copy(plan->begin() + static_cast<std::ptrdiff_t>(lo * kRec),
+                  plan->begin() + static_cast<std::ptrdiff_t>(hi * kRec),
+                  q.begin() + static_cast<std::ptrdiff_t>(lo * kRec));
+        st->count = static_cast<int>(hi);
+        if (!attacker) {
+            st->colony_flags = flags;
+        }
+    };
+    h.kill_ship = [log](int sid) { log->insert(log->end(), {12, sid}); };
+    h.has_artemis = [](int p, int star) { return (p * 3 + star) % 3 != 0 ? 1 : 0; };
+    h.apply_artemis = [log](int flag) {
+        log->insert(log->end(), {13, flag});
+        return flag == 1 || flag == 7 ? 1 : 0;
+    };
+    h.ship_structure = [](int ship, int) { return (ship * 37 + 5) % 300; };
+    h.officer_pool = [log](int off) { log->insert(log->end(), {14, off}); };
+    h.officer_kill = [log](int off) { log->insert(log->end(), {15, off}); };
+    h.relations = [log](int v, int a, int d, int kind, int star, int flag) {
+        log->insert(log->end(), {16, v, a, d, kind, star, flag});
+    };
+    h.monster = [log](int x, int y, int z) { log->insert(log->end(), {17, x, y, z}); };
+    h.message = [log](int a3, int a4, int star, int fl, int res) {
+        log->insert(log->end(), {18, a3, a4, star, fl, res});
+    };
+    h.destroy_colony = [log](int colony) { log->insert(log->end(), {19, colony, 1}); };
+    h.kill_antaran_defence = [log](int hull) { log->insert(log->end(), {20, hull}); };
+    h.kill_antaran_offence = [log](int hull) { log->insert(log->end(), {21, hull}); };
+}
+
 using Ret = std::vector<std::int64_t>;
 
 inline Ret run_op(Combat& c, const std::string& op, const std::vector<std::int64_t>& a) {
@@ -289,6 +353,19 @@ inline Ret run_op(Combat& c, const std::string& op, const std::vector<std::int64
     } else if (op == "energy_discharge") {
         c.energy_discharge(I(0), I(1));
         r = {0};
+    } else if (op == "strategic") {
+        // args: star, colony, na, nd, k1, total, flags, mode, num_stars, then the attacker and the defender fleet
+        const int na = I(2);
+        const int nd = I(3);
+        std::vector<int> fa;
+        std::vector<int> fd;
+        for (int k = 0; k < na; ++k) {
+            fa.push_back(I(static_cast<std::size_t>(9 + k)));
+        }
+        for (int k = 0; k < nd; ++k) {
+            fd.push_back(I(static_cast<std::size_t>(9 + na + k)));
+        }
+        r = {c.strategic_combat(fa, na, fd, nd, I(0), I(1), 111, 222)};
     } else if (op == "ground_troops") {
         const ground::Troop b = ground::troop_block(c.rules(), c.state().players, c.state().ground_level, I(0), I(1));
         r.assign(b.begin(), b.end());
@@ -357,8 +434,11 @@ inline std::string run_case(const char* text, const CombatRules& rules, std::uin
         apply_runs(expect[static_cast<std::size_t>(k)], pc.get("out" + std::to_string(k)));
     }
     s.rng.set_seed(static_cast<std::uint32_t>(std::stoull(pc.get("rng0"))) + seed_delta);
+    s.num_stars = static_cast<int>(w.params["nstars"]);
+    s.ship_damage_mode = static_cast<int>(w.params["dmode"]);
     Combat c(s, rules);
     wire(c, w);
+    wire_strategic(c, w);
     Ret got = run_op(c, pc.get("op"), numbers(pc.get("args")));
     if (!w.log.empty()) {
         got.push_back(-1);

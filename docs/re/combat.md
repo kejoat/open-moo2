@@ -676,3 +676,37 @@ Still open (stays in #105): the static callees of the checks that are stand-ins 
 0xdd2f2; boarding 0x388ce, 0x388e7; pre-fire specials 0x3b332; the beam routine's reflection part; the callers that use the effect kinds 3 and 4 (engine explosions; the kinds themselves are checked); the animation of the effect and the launch animation 0xaf37e (they only draw); the facing arctangent 0x1384b9; the strategic
 callees 0x79cf9 / 0x3868f (net tests), 0xf975c, 0xf9711, 0x40d40, 0x944a3, 0x941c6, 0x58387's other branches, 0xa163a, 0x646f9, 0x6474b) and
 more played battles (a colony with defences, bombs, unequal fleets, tactical combat).
+
+## 15. C++ port (issue #120)
+
+The rules of sections 2 to 9 (except the tactical grid and the animations) are implemented in `src/sim` as pure integer
+code on the original's record layout as bytes (`sim/record_table.hpp`: typed little-endian accessors, an access outside a
+table is counted in `faults()`), one routine per routine of the model:
+
+| File | Content |
+|---|---|
+| `sim/combat.hpp`, `src/combat_core.cpp` | `CombatState` (the ship, stack, player, leader, auto-resolve, campaign ship and colony tables and the globals), `Combat`, helpers, speed, side bonuses, beam and missile defence, initiative, turn effects (recharge, vortex, web) |
+| `src/combat_damage.cpp` | beam shots (sections 3, 4) and damage to a ship with its internal systems (section 5) |
+| `src/combat_missile.cpp` | missile, torpedo and fighter stacks: speed, defence, hit points, volley at a ship, the fighter branch of the stack resolver, anti-missile fire (section 7) |
+| `src/combat_special.cpp` | fighter bombs and beams, the special weapon dispatch, the energy store (section 7b) |
+| `src/combat_auto.cpp` | the auto-resolve volleys, the round loop, the colony's losses, the side loader, leader fleet bonuses (section 9) |
+| `src/combat_strategic.cpp` | the routine as a whole (section 7f); everything outside the rounds is a `StrategicHooks` function |
+| `sim/ground.hpp`, `src/ground.cpp`, `src/combat_ground.cpp` | troop block, side set-up and fight round, boarding by a capture stack, raids (section 7c) |
+| `sim/combat_rules.hpp` | the numeric rule values, read from `data/rules/classic-1.31/combat.rules` ([`../tools/rule-tables.md`](../tools/rule-tables.md)) |
+
+Routines outside the combat rules (grid geometry, planets, animations, technology and leader lookups, texts) are `hooks`
+(`CombatHooks`, `StrategicHooks`): the campaign layer wires its own, the tests the small stand-ins of the oracle checks.
+Not ported yet: the damage to the planet slot (section 7a, hook `planet_damage`), the tactical ship fire loop with its rules
+routines, stack launch and flight, the spherical effect and the retreat bookkeeping (sections 7d, 7e, 8).
+
+**Tests.** `tests/sim/combat_test.cpp` runs generated cases (`combat_cases_<group>.inc`, written by
+`original/tools/combat_unit_cases.py` from the model: random states with invented values, no game data; groups beam,
+damage, missile, bonus, auto, ground, fighter and strategic, together about 650 calls) and compares the return values, every
+table byte that changed, the generator state and the call log of the hooks. Negative controls: a changed rule table and a
+changed generator seed make every group fail. `tests/sim/combat_played_test.cpp` is data-gated
+(`OPENMOO2_COMBAT_BATTLES` = a folder of `*.case` files that `original/tools/combat_battle_cases.py` writes from the
+played-battle captures of section 14; they hold the player's game data and stay under `local/`): the four captured
+auto-resolve battles end with the original's result, random state and record bytes. The rule numbers are generated from
+the official 1.31 program by `original/tools/combat_rules_gen.py` and read by the model (`combat_rules.py`) and the C++ code
+from the same file.
+
