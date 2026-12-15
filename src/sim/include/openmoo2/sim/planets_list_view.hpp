@@ -52,14 +52,41 @@ struct PlanetsMapStar {
     bool black_hole = false;
 };
 
+// A ship of the viewer that could be sent to a planet: a colony ship (kind 1) or an outpost ship (kind 4), with the
+// trip planner's answer for every star (docs/re/planets-list.md "Sending ships").
+struct PlanetsListShip {
+    std::uint8_t kind = 1;   // 1 colony ship, 4 outpost ship
+    std::int16_t star = -1;  // the star it stands at, -1 between stars
+    std::uint16_t x = 0;     // position in galaxy units (for the line on the star map)
+    std::uint16_t y = 0;
+    std::int16_t colonise_planet = -1;  // planet number of its colonise order, -1 none
+    std::int16_t weight = 0;            // 0 in orbit, 1000 with a move order, 2000 on the way: picks the nearest
+    bool free = false;                  // may be sent without cancelling an order (the SEND buttons' test)
+    std::string name{};
+    std::vector<std::uint8_t> eta{};      // per star: turns of the trip, 255 = the planner refuses
+    std::vector<std::uint8_t> blocked{};  // per star: the refusal is a black hole on the lane
+};
+
 struct PlanetsListView {
     PlayerId viewer = 0;
+    std::uint8_t viewer_colour = 0;            // colour number of the viewer's empire (picks the ship icons)
     std::vector<PlanetsListPlanet> planets{};  // in planet-table order
     std::vector<PlanetsMapStar> stars{};
     std::int32_t map_scale = 15;  // the galaxy's map scale (the original's maximum scale variable)
     bool colony_ship = false;     // the viewer has a colony ship that could be sent: the SEND COLONY SHIP button is lit
     bool outpost_ship = false;    // the same for outpost ships
+    std::vector<PlanetsListShip> ships{};  // the viewer's colony and outpost ships, in ship-table order
 };
+
+// The ship the SEND button of `kind` (1 colony, 4 outpost) would send to the planets of `star`: the smallest trip time
+// plus the ship's weight (free ships first, then ships with a move order, then ships on the way); the first of equal
+// ones. -1 when no ship can go there.
+[[nodiscard]] std::int32_t nearest_ship(const PlanetsListView& view, std::uint8_t kind, std::size_t star) noexcept;
+// True when at least one ship of `kind` can reach `star` (the original's "twinkling" flag of the star).
+[[nodiscard]] bool star_reachable(const PlanetsListView& view, std::uint8_t kind, std::size_t star) noexcept;
+// True when no ship could reach `star` and some trip failed because of a black hole on the lane.
+[[nodiscard]] bool star_blocked_by_black_hole(const PlanetsListView& view, std::uint8_t kind,
+                                              std::size_t star) noexcept;
 
 // The sort buttons and the five display restrictions of the screen.
 enum class PlanetsSort : std::uint8_t { climate, minerals, size };
