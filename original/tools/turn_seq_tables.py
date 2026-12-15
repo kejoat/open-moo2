@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""Builds docs/re/turn-sequence-routines.csv: every routine that draws random numbers directly that lie in the call tree of a step (plus the
-routines the end-of-turn routine calls), with its address range, our label and the steps whose call tree contains it.
+"""Builds docs/re/turn-sequence-routines.csv: every routine that draws random numbers directly (steps = the steps whose call tree contains it, empty
+for routines outside the turn such as the news screen of the next turn; plus the routines the end-of-turn routine calls), with its address range, our label and the steps whose call tree contains it.
 
   turn_seq_tables.py CALLGRAPH.csv [-o docs/re/turn-sequence-routines.csv]
 
@@ -53,8 +53,7 @@ def build(cg) -> list[tuple[int, int, str, str]]:
     for a in sorted(wanted):
         lo, hi, _ = cg[a]
         steps = ' '.join(str(n) for n in per_step if a in per_step[n])
-        if steps:
-            rows.append((lo, hi, labels.get(a, f'routine_{a:06x}'), steps))
+        rows.append((lo, hi, labels.get(a, f'routine_{a:06x}'), steps))
     return rows
 
 

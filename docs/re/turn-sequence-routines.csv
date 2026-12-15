@@ -1,17 +1,35 @@
 start,end,label,steps
+0x0122cc,0x0123cd,monster_ships_create,
+0x012983,0x012d74,new_game_players_init,
+0x012e08,0x01307d,routine_012e08,
+0x01307f,0x013173,leader_init,
+0x0136b3,0x013821,turn_end_sequence,
 0x013fd9,0x0145e3,effect_add_building,22
 0x014a27,0x014a87,leader_crew_training_step,27
+0x014d7c,0x014de0,routine_014d7c,
+0x014de1,0x014df6,routine_014de1,
+0x0150fb,0x01521c,routine_0150fb,
 0x016021,0x0161e3,council_voter_leans,46
 0x0168af,0x016959,council_trigger,46
 0x016bfc,0x016c4d,routine_016bfc,46
+0x019b78,0x019d58,routine_019b78,
+0x01abbe,0x01ac11,routine_01abbe,
+0x01b487,0x01b593,routine_01b487,
+0x01b92e,0x01bd5a,routine_01b92e,
+0x01d565,0x01de16,diplomacy_text_get,
 0x01fd80,0x01fedc,diplomacy_war_memory_update,7
 0x01ffed,0x0200c2,diplomacy_pending_actions,6
 0x0206a2,0x0212e0,event_turn_effects,28
+0x021371,0x021af8,event_news_build,
 0x02230a,0x0228e0,fn_determine_event,26
+0x02373f,0x02377f,routine_02373f,
 0x023780,0x023832,event_damage_impact,28
 0x023833,0x0238a7,event_damage_accident,28
 0x0238a8,0x023987,event_damage_quake,28
+0x023a5f,0x023b27,event_pick_star_colonized,
 0x023b7d,0x023beb,event_pick_contact,26
+0x023bec,0x023ca0,event_pick_star_owned,
+0x023ca1,0x023cec,event_pick_leader,
 0x023ced,0x023d43,event_pick_ship,26
 0x023d44,0x023d9f,event_pick_colony_any,26
 0x023da0,0x023dfd,event_pick_colony_free,26
@@ -22,9 +40,11 @@ start,end,label,steps
 0x025c7c,0x025df0,diplomacy_ai_scare_events,9
 0x025df1,0x026709,diplomacy_ai_war_planner,9
 0x02689d,0x02698f,diplomacy_ai_ally_war_message,44
+0x026bbd,0x026d0c,routine_026bbd,
 0x026fba,0x027093,diplomacy_willingness,44
 0x02720f,0x02736d,diplomacy_ai_gift_tech,44
 0x02736e,0x027506,diplomacy_ai_wish_gate,44
+0x02755f,0x0276b5,routine_02755f,
 0x0277cf,0x027a3c,diplomacy_pressure_on_humans,45
 0x027a3d,0x027f25,diplomacy_ai_peace_partner,9
 0x028168,0x0285c5,routine_028168,25
@@ -68,10 +88,26 @@ start,end,label,steps
 0x05175b,0x0519ab,diplomacy_end_research,6 9 14 25 29 44 46
 0x0519ac,0x051c01,diplomacy_end_trade,6 9 14 25 29 44 46
 0x051c02,0x051dcd,diplomacy_end_tribute,6 9 14 25 29 44 46
+0x051e98,0x051f0e,diplomacy_pop_gap,
+0x05272d,0x053125,diplomacy_audience_answer,
+0x053146,0x0533f3,diplomacy_answer_class,
+0x0533f4,0x0534c8,routine_0533f4,
+0x0534c9,0x05356b,routine_0534c9,
+0x05356c,0x05360e,routine_05356c,
+0x05360f,0x0536bb,routine_05360f,
+0x053723,0x0539b4,routine_053723,
+0x0539d9,0x053e95,routine_0539d9,
 0x053edb,0x0544a0,diplomacy_ai_asks_human,9
 0x0544a1,0x054cbf,diplomacy_ask_choice,9
 0x0580f5,0x0581f2,ships_drive_upgrade,39
 0x0586d4,0x05874a,weighted_pick,3 26 28
+0x05874b,0x0587b2,routine_05874b,
+0x0587b3,0x058806,routine_0587b3,
+0x058807,0x058852,routine_058807,
+0x0589d6,0x058f1d,fn_init_ai_personalities,
+0x05d2bb,0x05d392,routine_05d2bb,
+0x05e3ff,0x05e480,routine_05e3ff,
+0x05e55f,0x05eae0,player_init_tech,
 0x05fa87,0x05fd8b,routine_05fa87,9 11 13 21 23 25 28 29 31 38 46
 0x060b59,0x06147e,routine_060b59,9 11 13 21 23 25 28 29 31 38 46
 0x0616a5,0x0625c9,routine_0616a5,9 11 13 21 23 25 28 29 31 38 46
@@ -79,23 +115,62 @@ start,end,label,steps
 0x063edd,0x063f9b,fn_invader_attack_test,3
 0x064311,0x064394,routine_064311,3
 0x0645a4,0x0645eb,fn_invader_pick_target_star,3
+0x072b33,0x072e60,routine_072b33,
+0x079f05,0x079f25,routine_079f05,
+0x079f26,0x079fa5,list_shuffle_pairs,
+0x07ad13,0x07b01f,home_group_pick,
+0x07b22b,0x07b45b,home_climate_set,
+0x07b631,0x07b8cc,home_food_world_ensure,
+0x07bbbc,0x07bd86,orion_generate,
+0x07bd87,0x07bf5c,orion_star_pick,
+0x07c107,0x07c395,home_neighbour_ensure,
+0x07c3c4,0x07c4ae,planet_make_new,
+0x07c6ef,0x07c73c,home_order_shuffle,
+0x07ccb5,0x07cda2,home_usable_orbit,
 0x083efd,0x084356,routine_083efd,25
+0x08bb51,0x08bbfb,stranded_leaders_place,
+0x08bc39,0x08be4c,planet_table_limit,
+0x08c05b,0x08c098,body_minerals_roll,
+0x08c099,0x08c4c2,nebulae_place,
+0x08c4d3,0x08c526,nebula_count_roll,
+0x08c527,0x08c566,body_count_roll,
+0x08c5d7,0x08c6bf,body_fill,
+0x08c6fe,0x08c7d0,body_kind_roll,
+0x08c7d1,0x08c806,body_size_roll,
+0x08cb93,0x08cc14,star_special_roll,
+0x08cc15,0x08cd01,wormholes_link,
+0x08cda9,0x08ce0b,routine_08cda9,
+0x08cfff,0x08d43c,stars_place,
+0x08d602,0x08d65c,star_names_shuffle,
+0x08d6d6,0x08d8a0,wormhole_partner_pick,
+0x08dae8,0x08e27e,galaxy_build,
 0x092c87,0x092cf7,leader_stranded_marks,49
 0x092fda,0x09301d,leader_experience_pass,36
 0x0934cf,0x093527,leader_timers,37
+0x093eb2,0x09400a,routine_093eb2,
+0x0965ce,0x096736,routine_0965ce,
+0x096737,0x0968d0,routine_096737,
 0x097a66,0x097ad3,leader_offer_roll,47
 0x097b2d,0x097c2c,leader_offer_pick,47
 0x0982b6,0x098362,routine_0982b6,25
+0x098489,0x098632,leader_new_game_offers,
+0x09f540,0x09f711,routine_09f540,
+0x09fcf0,0x09ff35,routine_09fcf0,
 0x0a1762,0x0a1a22,routine_0a1762,3 28
 0x0a6b9c,0x0a7341,routine_0a6b9c,25
 0x0a8197,0x0a9029,routine_0a8197,25
+0x0aa657,0x0aac36,routine_0aa657,
 0x0ab52e,0x0ab755,routine_0ab52e,25
 0x0aba09,0x0abc5c,combat_anti_missile_shots,25
+0x0abff3,0x0ac135,routine_0abff3,
 0x0ac136,0x0ac471,combat_special_gyro,25
 0x0acf83,0x0ad3c9,combat_special_web,25
 0x0ade18,0x0aebf2,combat_spherical_effect,25
 0x0aec0b,0x0aec56,routine_0aec0b,25
+0x0b43a6,0x0b44de,routine_0b43a6,
+0x0b4606,0x0b46ce,routine_0b4606,
 0x0b6099,0x0b6226,colony_roads_build,25
+0x0b65f3,0x0b6646,routine_0b65f3,
 0x0b6647,0x0b6687,routine_0b6647,25
 0x0b66d0,0x0b67e3,colony_veggie_type,25
 0x0b6860,0x0b6931,routine_0b6860,25
@@ -109,6 +184,8 @@ start,end,label,steps
 0x0bbd37,0x0bbdc8,colony_bldg_find,25
 0x0bc05e,0x0bc21a,colony_bldg_grid_insert,25
 0x0bc30b,0x0bc5d7,colony_bldg_grid_build,25
+0x0c5f5c,0x0c5faf,routine_0c5f5c,
+0x0c5ff7,0x0c603c,routine_0c5ff7,
 0x0ca85c,0x0cab20,routine_0ca85c,25
 0x0cf40d,0x0cfae4,ai_compute_needs,12
 0x0cfcb6,0x0cfeaa,ai_empire_needs,12
@@ -147,7 +224,9 @@ start,end,label,steps
 0x0e8231,0x0e82b3,routine_0e8231,25
 0x0e9927,0x0e9cd2,system_discoveries_at_star,25
 0x0e9d62,0x0ea279,turn_battle_search,25
+0x0ea8ca,0x0ea91a,routine_0ea8ca,
 0x0eb192,0x0eb4c0,contact_recalc,41
+0x0ebcb2,0x0ebd7f,star_sets_join,
 0x0ec4fe,0x0ec600,ground_round,25 38
 0x0ecf41,0x0ed25f,routine_0ecf41,25 38
 0x0ed260,0x0ed449,colony_ground_event,38
@@ -157,8 +236,11 @@ start,end,label,steps
 0x0edf92,0x0edfdf,ships_remove_dead,17
 0x0eeb3a,0x0eebf1,turn_progress_slices,2
 0x0ef827,0x0efa51,event_messages,48
+0x0fa5ce,0x0fa622,routine_0fa5ce,
+0x0fb7e5,0x0fbe74,routine_0fb7e5,
 0x0fc734,0x0fc7ab,research_pick_repeatable_app,16
 0x0fd81c,0x0fd845,reports_clear,18
+0x0fe552,0x0fe63d,routine_0fe552,
 0x0fe8da,0x0fe92c,weighted_pick_u8,13 25 29 38
 0x0fe92d,0x0fe96e,weighted_choice_u16,7 10 13 14 22 25 38
 0x0fe96f,0x0fe9b4,weighted_pick,13 16 21 22
@@ -170,6 +252,7 @@ start,end,label,steps
 0x0ff212,0x0ff476,pop_transports_step,33
 0x0ffeea,0x10000f,fleet_movement_pass,20
 0x10011b,0x10034c,ship_slots_reserve,35
+0x100519,0x100617,routine_100519,
 0x100618,0x100827,routine_100618,28
 0x10087d,0x1009c2,star_hold_mask_update,43
 0x100bc5,0x100d18,spy_pick_framed,21
