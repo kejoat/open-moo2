@@ -14,7 +14,9 @@ draw is tied to the step that was running and to the routine that drew. **Verifi
 8 different saves (plus two that stop in the battle dialog of step 25), 2 to 5 empires, stardates 3500.1 to 3530.0):** the draws of a whole turn form an unbroken
 chain (every recorded state is the previous one stepped by `rnd(n)`, so no draw is missing), every draw was made by a
 routine that lies in the static call tree of the step it ran in, and the 54 step runs came in the order of the table.
-Tools: [`turn_seq_record.py`](../../original/tools/turn_seq_record.py) (hook and recorder),
+**Part 3 (#152, 2026-12-15)** added a played battle (twice, identical), fleets of 22 and 82 against 21 and 81 ships and a refused
+council ruling on 1.31, and the same turns on 1.40b23 (plus two pinned-state big fights) and on the community 1.50 (sections
+3a, 3b). Tools: [`turn_seq_record.py`](../../original/tools/turn_seq_record.py) (hook and recorder),
 [`turn_seq_annotate.py`](../../original/tools/turn_seq_annotate.py) (annotation and checks),
 [`turn_seq_steps.py`](../../original/tools/turn_seq_steps.py) (the step table as data),
 [`turn_seq_tables.py`](../../original/tools/turn_seq_tables.py) and
@@ -106,7 +108,8 @@ The steps 30 and 34 are the **same routine** called twice, with the economy step
 pass 33 in between. Step 47 is a loop of the turn routine over the empires (index 0 up), each iteration one call.
 
 **1.40b23** moves `turn_player_economy_step` (31) to the front of the ten calls of steps 22 to 31 (the credit cheat fix,
-[`fixes-140b23.md`](fixes-140b23.md) item 12); everything else in the table is the same (not re-recorded in 1.40b23).
+[`fixes-140b23.md`](fixes-140b23.md) item 12); everything else in the table is the same. **Verified** by recordings in part 3
+(section 3b); the community **1.50** reorders two more calls and adds two calls into its extension (section 3b).
 
 ## 3. Random draws of a turn
 
@@ -146,6 +149,11 @@ start-of-game saves (local only); the draw counts are for 5 empires.
 | First contact | AI home star moved next to the human home star (45 and 30 units away), no contact before | 41, 42 | **0 draws** in steps 41 and 42. `contact_recalc` set the contact bytes of the human pair (both directions) at step 41; the ambassador speech is shown after the routine and draws `diplomacy_text_get` `rnd(9)` x2 and `rnd(3)` (a routine at 0x1B92E) |
 | Human research breakthrough | the human's accumulated research points set above the target's cost | 31 | **no extra draw**: the five `research_turn_check` `rnd(100)` of every turn (human last) are all there is; the completion screen of the advisor comes after the routine, then the usual five `rnd(1000)` of the next screen |
 
+| Played (tactical) battle | tactical combat switched on in the save (file byte 0x106 = 0), the stored combat speed of the frigates set to 10 (with 0 they are immobile and the computer stalls); answer: fleet icon of the select dialog, then the AUTO button of the tactical screen | 25 | **74,305 draws** (whole turn 74,747): 73,986 `rnd(100)`/`rnd(3)`/`rnd(7)` from one effect routine of the combat screen (`combat_fx_particles`, 0x13bec4), about 320 for the fight (`combat_beam_fire` 38, `combat_overwatch_fire` 32, 152 x `rnd(3)` and 72 x `rnd(12)` from two helpers, 8 x `battle_pick_opponent`); no result screen, the turn goes on. Recorded twice: the two files are byte-identical |
+| Big fleets, auto-resolve | 20 + 2 human frigates against 20 + 1 enemy frigates at the human home star (copies of a start frigate record in free ship slots) | 25 | **593 draws**: `autocombat_target` x310 (n up to 22: the number of enemy ships left) and `autocombat_beams` x263 (`rnd(100)` and `rnd(4)`); losses 18 of 22 and 21 of 21 |
+| Bigger fleets | 80 + 2 against 80 + 1 | 25 | **2,461 draws**: `autocombat_target` x1304 (n up to 82), `autocombat_beams` x1137; 12,152 ring events in all |
+| Human refuses the council ruling | as the council row, the population of the human colony raised to 40 (4 of 8 votes) so that the human is elected; the vote dialog: yourself, then the question "accept the ruling?": No (clicks 253,414 and 230,436), then every speech clicked | 46 | **11 draws**: the 6 voter draws `rnd(200)` and **5 x `rnd(14)`** from a small routine (`council_speech_pick`, 0x16BFC, hypothesis: one speech line per empire that gives in); the leader offers of step 47 follow. The refusal itself (the AI empires give in, treaties end, war: [`council.md`](council.md) 3.6) makes no other draw |
+
 Findings: (1) a fight adds draws in step 25 only; the auto-resolve of a small battle costs about 20 draws, the number grows with
 bombs (10 per bomb volley, 300 for the bombed colony) and with the bombardment screen. (2) The council meeting draws only in the
 voter step (6 draws for 3 AI voters); the vote dialog and speeches are inside step 46. (3) First contact and a human tech
@@ -159,6 +167,49 @@ draw (`rnd(3)`, `rnd(9)`, `rnd(1000)`), which a port of the turn routine does no
 Steps 17 to 20, 23, 24, 27 to 30, 32 to 46 (45 not even with the pressure rule, it is for difficulty 3 and 4 only), 48 to 51 made no draw in the recorded turns. Static reading shows
 where they could draw: pending actions (6, a declaration of war), the fleet and conquest passes (14, 15), events (28, the
 damage events), the council (46), messages (44), the invader routine (3). These need a turn that triggers them.
+
+## 3b. The same turns on 1.40b23 and on the community 1.50 (recorded 2026-12-15, #152)
+
+Same recorder with the build switches of section 6 (1.40b23: install `1.40b23-en`; 1.50: install `1.50-en`, started through
+`ORION150.EXE`), the same saves and answers as section 3a, instance 3, English. The 1.40b23 and 1.50 builds load the 1.31
+saves; the recorder hooks the same state variable (the data object lies 0x8000 higher in both, linear 0x3D7E34); the code
+addresses of the routines are the 1.31 ones. The chain check passes for every recorded turn of 1.40b23 and for every turn of
+1.50 except the played battle (see below). **Order of the calls of the turn routine (read live from memory and seen in the
+recordings):**
+
+| Build | Order of the steps (numbers of the table in section 2) |
+|---|---|
+| 1.31 | 1 ... 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32 ... 51 |
+| 1.40b23 | 1 ... 21, **31**, 22, 23, 24, 25, 26, 27, 28, 29, **30**, 32 ... 51 |
+| 1.50 | 1, 2, 3, **5** (the picks restore, step 4, is not here), 6 ... 21, **30, 31**, 22, 23, 24, 25, **4**, 26, **27 as a call into the extension**, 28, 29, 32 ... 46, **47 as a call into the extension**, 48 ... 51 |
+
+The sites (call instruction addresses) are the same in all three builds; only the target at a site differs, so the step of a
+marker depends on the build (`turn_seq_annotate.py --version 131|140b23|150`). **Draws, step by step, same save and answers
+(quiet steps):** identical count and identical drawing routines in all steps for 1.31 and 1.40b23 (four paired turns: auto-resolve
+fights, a played battle, the council refusal), although the steps 22 to 31 run in another order and so start with another
+random state. **1.50 differs in two places:** (1) step 47 makes **5 more draws every turn**, `rnd(5)`, `rnd(4)`, `rnd(3)`,
+`rnd(2)`, `rnd(1)`, from a routine of the extension (label `v150_leader_offer_shuffle`; hypothesis: a shuffle of the five
+empires for the leader offers) before the usual `rnd(100)` of the offers, (2) step 22 makes **79 extra growth rolls**
+(`econ_apply_pop_growth`, `rnd(1)` ... counting up) in a save whose human colony has far more population than the planet allows
+(an edited save), which 1.31 and 1.40b23 do not make for the same save; all other steps of 1.50 match 1.40b23 in count and
+routine. 1.50 does not restore the saved random state when a game is loaded (the state read after the load is another
+one), so recordings of 1.50 start from whatever state the load left.
+
+**Fights differ between 1.31 and 1.40b23.** The same save with 82 human frigates against 81 enemy frigates, auto-resolve:
+**1.31** 2,461 draws in step 25 (and 2,095 and 2,374 with two other pinned states), **1.40b23** 315 draws (316 and 343 with
+the same states); 22 against 21 frigates: 593 draws (1.31), 245 (1.40b23), 246 (1.50). The result window of 1.40b23 shows the
+defending side with **8 ships at the start** instead of 81 (the attacker 82): the defending fleet seems to be capped at 8
+ships (hypothesis: one of the list guards of [`fixes-140b23.md`](fixes-140b23.md); not checked in the code). 1.50 behaves
+like 1.40b23 here (253 draws for 82 against 81). A port of Classic mode (1.31) must therefore not take fight lengths from a
+1.40b23 or 1.50 recording.
+
+**Played battle in 1.40b23 and 1.50.** 1.40b23: 74,725 draws in step 25 (1.31: 74,305), the same routines, the effect routine
+makes 74,430 of them; 1.50: 20,331 effect draws and a shorter fight (9 beam draws against 38 in 1.31), with the chain check
+failing about 100 times (the hook does not see all the draws of the effect and fight routines in the extension build: some
+draws bypass the hooked tail), so the exact draw count of a played battle in 1.50 is not known.
+
+**Council refusal.** 1.40b23: 11 draws in step 46 as in 1.31 (6 voter draws and 5 x `rnd(14)`). 1.50 (same clicks): 6 draws, no
+`rnd(14)`; whether the answer dialog was reached in the same way was not checked, so this is no finding about the rule.
 
 ## 4. Order of empires and records
 
@@ -226,10 +277,33 @@ over the 5-byte call (`E8` kept, the stub saves three registers, appends marker,
 target). Other places did not work: memory above 1 MB crashed the game (not mapped), and a `jmp` instead of the `call`
 loses the return address. A quiet turn needs about 2,400 ring entries, the recorded battle and council turns 2,200 to 2,900, so the ring of about 15,700 entries holds a whole turn. The ring now **wraps** (a slot index at +0, a total counter at +4) and the recorder polls it from a background thread (`Drain`), so longer turns can be copied out; the game fills the ring faster than a REST poll can answer (a test with 1,000 entries lost the oldest 1,400 of a 2,400-entry turn, the newest 1,020 equal to the full recording), so the poll only helps when the ring is large enough for one poll interval. The recorder reports `lost` when the oldest entries were overwritten.
 Saves that show a dialog after the turn change time out in the harness; the recorder still reads the ring.
+Other builds (#152): `MOO2_INSTALL=1.40b23-en MOO2_RNG_ADDR=0x3D7E34 MOO2_DATA_SHIFT=0x8000` for 1.40b23, with the call-site
+and call-graph exports of a private copy of the 1.40b23 project (`--sites`, `--funcs`; annotate with `--version 140b23`); for 1.50
+additionally `MOO2_EXE=ORION150 MOO2_BUILD=150 MOO2_SKIP_RNG_WAIT=1` (annotate `--version 150`). With `MOO2_BUILD=150` the
+recorder reads the targets of the turn routine's calls from memory and hooks the extension's own `rnd` (found by its last
+instructions); every other call site whose bytes are no longer the expected call is skipped with a message (14 of 210 in
+1.50). A played battle: fleet icon, then the AUTO button of the tactical screen (300,373), no click on the result.
 
 ## 7. Open points
 
-- Recorded in part 2 (section 3a): battles (ships, colony, bombed colony), a council meeting, a first contact and a human tech
-  breakthrough. Still not recorded: a tactical (played) battle, battles with many ships, the human refusing the council result.
-- The roles marked *hypothesis* (about 25 routines, labels with `#134` in `labels.csv`) need a live check each.
-- 1.40b23 and 1.50 not recorded.
+- Recorded in part 2 and 3 (sections 3a, 3b): battles (ships, colony, bombed colony, played, big fleets), a council meeting
+  and a refused ruling, a first contact and a human tech breakthrough; 1.40b23 and 1.50 for the battle, played battle, big fleet
+  and council turns. Not recorded: the human accepting a ruling, quiet turns of 1.50 with another save, a played battle
+  where the human moves and fires by hand (only the AUTO button was used), a played battle against a colony, 1.50 with the
+  hook seeing every draw of the fight routines.
+- The cause of the shorter big fights in 1.40b23 / 1.50 (defending fleet shown with 8 ships) and the 1.50 differences
+  (leader offer shuffle, growth rolls) need a code check.
+- The roles marked *hypothesis* (about 25 routines, labels with `#134` and `#152` in `labels.csv`) need a live check each.
+- Council live poke: the code is at linear = Ghidra VA + 0x224000 (0x23A93C for the stars test jl, the same bytes in 1.40b23);
+  0x210bb3 of older notes is a stale copy.
+- Harness calls (hl click/snap via wsl) block for seconds while the game runs; a turn's ~2400 ring entries are written in well
+  under a second, so the ring must hold the whole turn (15,700 entries); polling cannot rescue a small ring. A played battle
+  (77,664 events) was polled out in time by the background thread (lost 0); a played battle in 1.50 still loses draws at the hook.
+- Battle dialogs (select combat -> click the enemy fleet icon 172,351 or the planet; result close button 318,309, y differs by size;
+  bombard dialog 422,322; cancel 422,347); news screen after the routine does not close by click. Council dialogs: speeches
+  click 320,300; vote line "yourself" 253,414; answer "No" 230,436.
+- Test-save traps: frigates of the harness saves have a stored combat speed of 0 (immobile in a played battle: the computer
+  stalls); the pointer parked at a screen corner scrolls the tactical map; the population total in the player record is
+  recomputed every turn, edit the colony records (+0x0A) to change council votes.
+- First contact: move an AI star next to the human star in the save; contact bytes set at step 41, no draws.
+- Human breakthrough: set research_accumulated (+0x1EB) high; no extra draws.

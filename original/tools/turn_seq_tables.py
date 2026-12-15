@@ -41,6 +41,10 @@ def closure(cg, root: int) -> set[int]:
     return seen
 
 
+# 1.50 extension code (no call graph of it): the leader offer shuffle draws at 0x229536 (turn_seq_record.py, #152)
+EXTENSION_150 = (0x229500, 0x229580, 'v150_leader_offer_shuffle', '47')
+
+
 def build(cg) -> list[tuple[int, int, str, str]]:
     labels = {}
     for r in csv.DictReader(open(LABELS, encoding='utf8')):
@@ -54,6 +58,7 @@ def build(cg) -> list[tuple[int, int, str, str]]:
         lo, hi, _ = cg[a]
         steps = ' '.join(str(n) for n in per_step if a in per_step[n])
         rows.append((lo, hi, labels.get(a, f'routine_{a:06x}'), steps))
+    rows.append(EXTENSION_150)
     return rows
 
 

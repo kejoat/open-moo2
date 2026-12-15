@@ -11,7 +11,7 @@ start,end,label,steps
 0x0150fb,0x01521c,routine_0150fb,
 0x016021,0x0161e3,council_voter_leans,46
 0x0168af,0x016959,council_trigger,46
-0x016bfc,0x016c4d,routine_016bfc,46
+0x016bfc,0x016c4d,council_speech_pick,46
 0x019b78,0x019d58,routine_019b78,
 0x01abbe,0x01ac11,routine_01abbe,
 0x01b487,0x01b593,routine_01b487,
@@ -270,6 +270,7 @@ start,end,label,steps
 0x1191ca,0x119225,screen_callback_assign,1 16 25 46
 0x123e6c,0x123ea6,mouse_field_table_set,16 25 46 51
 0x1368d8,0x136a2e,routine_1368d8,25
-0x13bec4,0x13c22b,routine_13bec4,25
+0x13bec4,0x13c22b,combat_fx_particles,25
 0x147abc,0x147b88,routine_147abc,25
 0x147e9f,0x147f3d,routine_147e9f,25
+0x229500,0x229580,v150_leader_offer_shuffle,47
