@@ -440,8 +440,14 @@ pollution, morale, replicators, tax, food shipping, starvation, growth per race,
 oracle: 32,011 cases byte-equal; 102 of 103 local saves reproduced byte for byte (the other one holds stale sums that
 the original's own pass also replaces); turn pairs: treasury and research gained equal the pass's net values. The
 oracle's `save_state.py` loads a save the way the original's load routine does. Corrections: the AI bonus is per pop;
-colony +0x08 is pollution, +0x0B the specialty; player +0xB4 a u32 upkeep sum; difficulty at save 0x102. Open (#78):
-applying growth and production during the turn (RNG), officer upkeep.
+colony +0x08 is pollution, +0x0B the specialty; player +0xB4 a u32 upkeep sum; difficulty at save 0x102. **Part 2
+(#78, verified 2026-12-15):** officer hire cost and upkeep are modelled (upkeep = cost / 100 rounded up, at least 1;
+details in `economy.md` "Officer upkeep"), and the turn step that applies the pass: pop growth, integration, ground
+forces, empty colonies (each building has a 1 in 10 chance per turn to vanish), production of buildings, freighters,
+spies, special pops and housing (`tools/economy_turn.py` for turn pairs). Oracle: 903 cases per stage, 0 mismatches,
+negative controls caught. Turn pairs: every human-empire colony matches; 6 AI colonies stay unexplained because the
+AI planner changes queues and jobs before the step (*hypothesis*). 108 of 116 local saves reproduce byte for byte.
+Not modelled: ship completion, the automatic builder, queue editing, building effects.
 
 ## Combat (#71, [`docs/re/combat.md`](../docs/re/combat.md))
 
