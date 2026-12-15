@@ -81,8 +81,9 @@ buttons` (and `draw_colony_screen` = all of them in the original's order, so the
 layer); the building placement is `ui::build_colony_layout` (own `sim::Rng` seeded with the colony index; golden
 vectors from a Python model in `tests/ui/colony_screen_test.cpp`); the numeric building rules it needs are
 `sim/building_rules.hpp`. Opening: the galaxy map's `set_star_handler` (a click on a star, nearest within 8 pixels)
--> `ui::StarSystemPopup` (non-opaque; PLACEHOLDER boxes until the popup is examined) -> an own colony's box -> the
-colony screen; RETURN, Enter and Escape pop. `openmoo2 --load SAVE --colony N` opens colony slot N directly.
+-> `ui::StarSystemPopup` (non-opaque; the real popup since #88: [`../re/star-system-popup.md`](../re/star-system-popup.md),
+loader `load_star_system_popup_art`, free draw function `draw_star_system_popup`, placed by `popup_origin` from the
+star's screen position, which the map passes to its star handler) -> an own colony's planet icon -> the colony screen; RETURN, Enter and Escape pop. `openmoo2 --load SAVE --colony N` opens colony slot N directly.
 The data-gated test reads `OPENMOO2_COLONY_CASES` (lines `<save> <colony slot> <capture.png> [ignore=x,y,w,h]...`).
 **Hooks for text drawing (#74):** `draw_colony_readouts` (title at x 320 y 0, population text right-aligned at x 638
 y 3, the production panel's texts) and the system panel's left box; the comments there say where. Not drawn yet:
