@@ -1,0 +1,132 @@
+#pragma once
+// The planets list screen, read-only (issue #133, milestone M3), Classic presentation: what the original draws, in its
+// order (docs/re/planets-list.md): the background picture with the column headings, per row the planet picture and its
+// name, climate, gravity, minerals and size texts, the small star map, the scroll bar, the sort priority buttons, the
+// five display restrictions, the two SEND buttons and RETURN. The screen changes nothing: the original's ship orders
+// (SEND COLONY SHIP, SEND OUTPOST SHIP) are drawn in their state but not offered; the sort buttons, the restrictions
+// and the scrolling work as in the original.
+#include <array>
+#include <cstddef>
+#include <cstdint>
+#include <map>
+#include <memory>
+#include <optional>
+#include <string>
+#include <vector>
+
+#include "openmoo2/core/expected.hpp"
+#include "openmoo2/formats/palette_entry.hpp"
+#include "openmoo2/render/sprite.hpp"
+#include "openmoo2/sim/planets_list_view.hpp"
+#include "openmoo2/ui/assets.hpp"
+#include "openmoo2/ui/screen.hpp"
+
+namespace openmoo2::ui {
+
+// Positions of the Classic planets list (640x480), the original's coordinates.
+inline constexpr std::size_t kPlanetRows = 8;
+// The rows' vertical offsets from the first one (row r starts at kPlanetRowTop + delta[r]); the last entry ends the
+// table (the clip of the last row reaches to it).
+inline constexpr std::array<std::int32_t, kPlanetRows + 1> kPlanetRowDelta{0, 55, 109, 164, 219, 274, 329, 383, 479};
+inline constexpr std::int32_t kPlanetRowTop = 39;
+inline constexpr std::int32_t kPlanetFieldLeft = 18;  // mouse field of a row: x 18..414, y 36 + delta .. 86 + delta
+inline constexpr std::int32_t kPlanetFieldRight = 414;
+inline constexpr std::int32_t kPlanetFieldTop = 36;
+inline constexpr std::int32_t kPlanetFieldBottom = 86;
+inline constexpr std::int32_t kPlanetTrackTop = 38;  // the scroll thumb's track: 407 pixels from here
+inline constexpr std::int32_t kPlanetTrackLength = 407;
+inline constexpr std::int32_t kPlanetVisible = 8;
+inline constexpr std::array<std::int32_t, sim::kPlanetsSortCount> kPlanetSortX{441, 501, 567};
+inline constexpr std::int32_t kPlanetSortY = 200;
+inline constexpr std::size_t kPlanetFilterCount = 5;
+inline constexpr std::array<std::int32_t, kPlanetFilterCount> kPlanetFilterY{266, 289, 312, 335, 358};
+inline constexpr std::int32_t kPlanetFilterX = 441;
+inline constexpr render::Point kPlanetColonyButtonAt{454, 386};
+inline constexpr render::Point kPlanetOutpostButtonAt{454, 413};
+inline constexpr render::Point kPlanetReturnAt{454, 440};
+inline constexpr render::Point kPlanetUpAt{422, 16};
+inline constexpr render::Point kPlanetDownAt{421, 448};
+inline constexpr render::Point kPlanetTrackAt{421, 37};
+inline constexpr render::Rect kPlanetMapBox{443, 17, 180, 116};  // the small star map
+
+// The display restrictions in screen order, top to bottom.
+enum class PlanetsFilter : std::uint8_t { no_enemy, normal_gravity, non_hostile, mineral_rich, in_range };
+
+// Texts the screen needs from the player's data: the E and H string tables.
+struct PlanetsListTexts {
+    std::shared_ptr<const formats::StringTable> e{};
+    std::shared_ptr<const formats::StringTable> h{};
+
+    [[nodiscard]] std::string e_string(std::size_t number) const;
+    [[nodiscard]] std::string h_string(std::size_t number) const;
+};
+
+struct PlanetsListArt {
+    std::optional<formats::PalettePart> palette{};  // part of the background picture: all 256 colours
+    std::array<formats::BlendColour, formats::kFontBlendCount> blend_colours{};
+    std::shared_ptr<const render::Sprite> background{};  // PLNTSUM.LBX 0
+    std::array<std::shared_ptr<const render::Sprite>, sim::kPlanetsSortCount> sort_normal{};
+    std::array<std::shared_ptr<const render::Sprite>, sim::kPlanetsSortCount> sort_selected{};
+    std::array<std::shared_ptr<const render::Sprite>, kPlanetFilterCount> filter_off{};
+    std::array<std::shared_ptr<const render::Sprite>, kPlanetFilterCount> filter_on{};
+    std::array<std::shared_ptr<const render::Sprite>, 3> colony_button{};  // frames: unavailable, available, chosen
+    std::array<std::shared_ptr<const render::Sprite>, 3> outpost_button{};
+    std::shared_ptr<const render::Sprite> up{};
+    std::shared_ptr<const render::Sprite> down{};
+    std::shared_ptr<const render::Sprite> track{};
+    std::shared_ptr<const render::Sprite> return_button{};
+    std::array<std::shared_ptr<const render::Sprite>, 11> map_stars{};       // 5 x 5 markers by class
+    std::map<std::size_t, std::shared_ptr<const render::Sprite>> planets{};  // by climate * 5 + size
+    std::shared_ptr<const render::FontSet> fonts{};
+    PlanetsListTexts texts{};
+};
+
+// Loads the art for `view`. Errors name the archive, the entry and the problem.
+[[nodiscard]] Expected<std::shared_ptr<const PlanetsListArt>, std::string> load_planets_list_art(
+    Assets& assets, const sim::PlanetsListView& view);
+
+// What changes while the screen is open (presentation state, not simulation).
+struct PlanetsListState {
+    sim::PlanetsListOrder list{};
+    sim::PlanetsFilters filters{};
+    sim::PlanetsSort sort = sim::PlanetsSort::climate;
+    std::size_t first = 0;        // index into list.order of the first visible row
+    std::int32_t thumb = 0;       // the scroll bar's position value (the original's; measured up from the track's end)
+    std::int32_t hover_row = -1;  // visible row under the pointer, -1 none
+};
+
+// The state on entering: the original's defaults (sort by climate, only "in range" on), the list built and sorted,
+// scrolled to the top with the thumb at the top.
+[[nodiscard]] PlanetsListState planets_list_initial_state(const sim::PlanetsListView& view);
+
+// The thumb's height for `count` listed planets.
+[[nodiscard]] std::int32_t planets_thumb_height(std::size_t count) noexcept;
+// Scrolls by `rows` (negative = up) with the original's step arithmetic; sorts and restrictions go through
+// `planets_list_set_filters` / `planets_list_set_sort`.
+void planets_list_scroll(PlanetsListState& state, std::int32_t rows);
+// Switches a restriction and rebuilds the list like the original (only a changed number of planets replaces and sorts
+// the list), then fixes the first row and the thumb.
+void planets_list_toggle_filter(PlanetsListState& state, const sim::PlanetsListView& view, PlanetsFilter filter);
+void planets_list_set_sort(PlanetsListState& state, const sim::PlanetsListView& view, sim::PlanetsSort sort);
+
+// Draws the whole screen (separate from the screen class so tests and the comparison with captures can call it).
+void draw_planets_list(Surface& surface, const PlanetsListArt& art, const sim::PlanetsListView& view,
+                       const PlanetsListState& state);
+
+class PlanetsListScreen final : public Screen {
+public:
+    PlanetsListScreen(sim::PlanetsListView view, std::shared_ptr<const PlanetsListArt> art);
+
+    [[nodiscard]] std::string_view name() const noexcept override { return "planets-list"; }
+    Transition handle(const InputEvent& event) override;
+    void draw(Surface& surface) override;
+
+    [[nodiscard]] const PlanetsListState& state() const noexcept { return state_; }
+
+private:
+    sim::PlanetsListView view_;
+    std::shared_ptr<const PlanetsListArt> art_;
+    PlanetsListState state_{};
+};
+
+}  // namespace openmoo2::ui

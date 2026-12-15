@@ -8,6 +8,7 @@
 #include "openmoo2/core/game_format.hpp"
 #include "openmoo2/sim/building_rules.hpp"
 #include "openmoo2/ui/colony_screen.hpp"
+#include "openmoo2/ui/planet_words.hpp"
 
 namespace openmoo2::ui {
 namespace {
@@ -32,10 +33,10 @@ constexpr std::size_t kFmtPopulation = 0x72;
 constexpr std::size_t kFmtFreighters = 0x67;
 constexpr std::size_t kFmtFood = 0x66;
 constexpr std::size_t kFmtResearch = 0x75;
-constexpr std::array<std::size_t, 5> kSizeWords{683, 480, 371, 360, 323};
-constexpr std::array<std::size_t, 10> kClimateWords{539, 719, 720, 721, 722, 399, 501, 184, 723, 303};
-constexpr std::array<std::size_t, 3> kGravityWords{687, 688, 689};
-constexpr std::array<std::size_t, 5> kMineralWords{684, 423, 685, 450, 686};
+constexpr const auto& kSizeWords = kPlanetSizeWords;
+constexpr const auto& kClimateWords = kPlanetClimateWords;
+constexpr const auto& kGravityWords = kPlanetGravityWords;
+constexpr const auto& kMineralWords = kPlanetMineralWords;
 
 // In-text control codes (code 27 / 26 followed by a digit, render/paragraph.hpp).
 constexpr std::string_view kSet0 =

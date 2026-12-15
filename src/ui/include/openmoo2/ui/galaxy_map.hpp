@@ -29,6 +29,8 @@ inline constexpr std::int32_t kMapOrigin = 21;                 // screen x and y
 // The COLONIES button of the bottom bar (a picture part of the frame; the original's mouse field was not examined, the
 // rectangle is the button as it looks in captures): a left click opens the colonies list.
 inline constexpr render::Rect kColoniesButton{6, 428, 76, 46};
+// The PLANETS button next to it (same remark): a left click opens the planets list.
+inline constexpr render::Rect kPlanetsButton{85, 428, 74, 46};
 inline constexpr std::size_t kSpriteSteps = 4;  // star sprite / nebula picture sizes (zoom steps)
 inline constexpr std::size_t kStarfieldLayers = 3;
 inline constexpr std::size_t kFleetPictures = 15;
@@ -112,6 +114,9 @@ public:
     // What a left click on the COLONIES button does (the app pushes the colonies list); without a handler nothing.
     using ColoniesHandler = std::function<Transition()>;
     void set_colonies_handler(ColoniesHandler handler) { colonies_handler_ = std::move(handler); }
+    // The same for the PLANETS button (the app pushes the planets list).
+    using PlanetsHandler = std::function<Transition()>;
+    void set_planets_handler(PlanetsHandler handler) { planets_handler_ = std::move(handler); }
 
     // True when a fleet or monster icon covers the screen point. A click on such a point does not open the star
     // popup (verified in the original, #117: stars whose icon covers the star centre do not open it). The fleet
@@ -123,6 +128,7 @@ private:
     IconHit icon_hit_{};
     StarHandler star_handler_{};
     ColoniesHandler colonies_handler_{};
+    PlanetsHandler planets_handler_{};
     sim::GalaxyView view_;
     MapViewport viewport_;
     Parallax parallax_{};
