@@ -606,6 +606,12 @@ the combat dialog; an AI prefers a fleet when enemy ships are at the star); the 
 Tech lookups, monster and special-faction counters, the net presence test, officer pool/removal and ship removal are
 ported and oracle-checked (0 mismatches); played battles with colony defences and with bombs were reproduced byte for
 byte. Still stand-ins: relation wrappers, the end message, colony destruction, building removal, a design helper.
+**In the remake (#120):** the combat rules of `combat.md` sections 2-9 (beam, missile and damage chain, shields,
+speed, bonuses, initiative, the auto-resolve battle with its loader, ground fights, boarding, raids, fighters,
+special weapons) are ported to C++ (`sim`) with the values in `data/rules/classic-1.31/combat.rules`; about 650
+generated cases equal the model (negative controls: a changed rule table or seed fails), and the four captured played
+battles end with the original's result, RNG state and record bytes (data-gated). Not ported yet: planet-slot damage,
+the tactical fire loop, stack launch and flight, the spherical effect, retreat.
 
 ## Random numbers
 
