@@ -36,6 +36,9 @@ a played battle) or **static** (read from the code only, hypothesis).
 | `turn_start` (#82) | 0x42b70 (with the real retreat 0x45964 and speed 0x4528f) | 10,000 | 0 |
 | `energy` (#82) | 0x3b077 (with the real beam modifiers, facing, ship damage, dead test) | 10,000 | 0 |
 | `load_side` (#82) | 0x416cf (auto-resolve loader), 0x42371 (colony hit points) | 10,000 | 0 |
+| `leaders` (#89) | 0x40034 (fleet leader skill maxima) with 0x3677d, 0x35f4d, 0x3607a, 0x367ae, 0x367df | 10,000 | 0 |
+| `special_weapons` (#89) | 0x3a82f (special weapon dispatch, effects off) with 0xac136, 0xacf83, 0xad98a, 0xad3ca, 0xaba09, 0x3b627, 0x39985, 0x4528f; 0x4213b (auto-resolve weapon 38) | 10,000 | 0 |
+| `fighters` (#89) | 0x3ac20 (fighter bombs), 0x3ad57 (fighter beams at a ship or a stack) with 0x3df8d, 0x3dfe0, 0x39985, 0x3a0b9 | 10,000 | 0 |
 
 The rows of #82 were run 2026-12-15 (`-n 10000`, one seed). Every check also ran with deliberate mistakes in the model
 (constants shifted by one, a branch swapped, a quirk removed): each was caught, so a zero is not an empty comparison.
@@ -241,6 +244,46 @@ biological attacks). One hit (0x3a3c3, damage, weapon flags):
   minimum and maximum scaled by the owner's ordnance percent, and goes through the step above; the sum is returned.
 
 
+## 7b. Special weapons, fighters and leader bonuses (oracle-verified 2026-12-15, #89)
+
+All with the combat effects switched off (global 0x1918f6 = 0; the draw and sound branches are not modelled).
+
+- **Special weapon dispatch** (0x3a82f; arguments: ship, x, y, target, slot, a flag "target is a missile stack"): chosen by
+  the slot's weapon id. 0xd, 0x24, 0x2c: effect only, the slot's remaining shots are cleared. 0x20 (stasis hold):
+  target not the planet slot and not a stack: the target's hold field (+0x4a) = the ship, stacks aimed at it retarget,
+  the slot loses one shot (not cleared). 0x21 (anti-missile): needs a stack target of kind 1 or 4 whose owner differs; runs
+  the shot routine of section 7 with the range band of the stack position (pixel distance: (d + 19) / 20, + 2, / 3). 0x22 (gyro):
+  target not the planet slot, not a stack: every shot rolls in the weapon's damage range and counts x (target hull
+  class + 1); the sum x ordnance percent / 100 is added to the target's structure damage (+0xc0), capped at the structure
+  maximum (+0xaa); this damage ignores shields and armour. 0x23 and 0x2d (web): not at the planet slot: every shot adds a
+  roll between the scaled minimum and maximum (each x ordnance percent / 100) to the target's lasting web damage (+0x43, section 6). 0x25: black hole catch
+  (section 7), not at the planet slot or a stack. 0x26 (all-facings hit): damage = weapon 38 maximum x shots x ordnance
+  percent / 100, one normal ship damage on every shield facing (attacker's specials 1 and 32 passed on), also allowed at
+  the planet slot; no removal here. 0x27 (hold): target not the planet slot, not a stack, not already held by the ship, and
+  the slot has shots: the ship's hold target (+0x42) = target, the target's speed recomputed and the slot cleared. When no
+  hold was made and the target is a ship the slot keeps its shots if the ship has no hold target at all; otherwise it is cleared.
+  Any other weapon id: nothing.
+- **Auto-resolve special weapon 38** (0x4213b): the weapon's maximum damage as four auto-resolve hits (section 9) on the record.
+- **Fighter bombs** (0x3ac20): for each fighter of a stack (count at stack +0xf): roll 1..100 (always positive); damage =
+  bomb weapon minimum + (100 / (2 x range) + roll) x range / 100 when the weapon's range (maximum - minimum) is above 0, else
+  the minimum; one normal ship damage on the given facing (weapon flag 0x100 gives modifier 0x40, the weapon's flags
+  are passed as weapon flags). The bomb weapon id is a per-player table (0x191242, players 0..8).
+- **Fighter beams** (0x3ad57): base = fighter attack (section 7) - the target's beam defence (ship) or - the stack's
+  defence (stack). While the stack has a living target, per fighter: roll 1..100; value = 100 if the roll > 95, else
+  roll + base, at most 100; below 40: miss. A hit does the weapon's minimum + (value - 40) x (range + 1) / 60 (the
+  minimum alone with range 0), halved at the planet slot. At a ship: normal ship damage on the facing; at a stack: the stack hit
+  routine (section 7), the removed units come off the target stack. Per-player weapon table at 0x191254. A dead target stack
+  ends the loop; the fighter stack then retargets and the dead stack is removed. (A halving branch for modifier 4 in the code
+  can never run: it tests a bit of a field that is 0 or 0x40.)
+- **Fighter stack branch of the volley routine** (0x3d2df, not ported): weapon 28 hands over to the capture routine
+  0x37da8, 29 fires the beam without using a shot (and bombs while shots are left), 30 only bombs, 31 beam and shot used, bombs are dropped when shots are left
+  (except for 31); the evasion used for fighters is 0 and the facing comes from a helper that picks the shield facing with the lowest value (static, 0x3db8f).
+- **Leader bonuses** (0x40034): for the first n ships of a fleet list (indices into the campaign ship table, leader at +0x74): a leader
+  that is set (not -1) and available (leader byte +0x37 = 0) offers five bonuses, level taken from the leader level routine (0..5): helm (bits
+  +0x2a 0x40 plain, 0x80 improved), ordnance (+0x2b 0x04, 0x08), engineering (+0x2a 0x01 x 2, 0x02 x 3), weapons (+0x2b 0x40, 0x80) and
+  galactic lore (+0x2a 0x10, 0x20); plain = (level + 1) x 5, improved = (level + 1) x 15 / 2; the five output values keep the largest
+  (signed) of the caller's start value and every leader's bonus (the loader of section 9 passes them on to the records).
+
 ## 8. Retreat (oracle-verified unless marked)
 
 - A retreat order sets the flag +0x4b to 1; the ship leaves at the **start of its next turn** if still alive: removed
@@ -334,7 +377,7 @@ Modifier bits (bit n = record n of the modifier table): 0x2 long-range mount, 0x
 | H23 | **Confirmed** (5 x speed + -10/+15/+40/+70, speed 12 + 2 per drive level, fighter speeds 6/8/8/10, + racial + pilot) except: the +4 of modifier 0x1000 is **not** in the defence (only in the movement speed). |
 | H24 | **Confirmed**: evasion - scanner (0/20/40/70), clamped at 0, then halved by modifier 0x400; jammers 70/100/130 not cumulative; specials 25/50; crew 7/15/25/37; half the helm skill; new: a side-wide 70 from special 38 that does not stack with the ship's own jammer; non-player scanner 40 (tactical) / 70 (auto-resolve). |
 | H25 | **Confirmed** exactly (64, 60, 57, 54, 50, 47, 44 %; one unit per hit). Maximum range not checked. |
-| H26 | Open (special weapon routine not modelled). |
+| H26 | Open: the special weapon routine 0x3a82f (section 7b) only fires an effect for the spherical weapons (0xd, 0x24, 0x2c: effect, then the slot's shots are cleared); the radius and damage of those weapons are decided in the position fire routine 0x38b5e (not ported). |
 | H27 | Field special: **confirmed** mechanism (49 % per unit while the stack shrinks, before the x 4 split). Quartering special **confirmed** (D / 4). Special 8: **confirmed** 30 % vs beams, 29 % vs missiles. Cloak vs missiles **confirmed** 49 %. Energy store **confirmed** max(1, D / 4) before shields and quartering, s16 store. Hard-shield -3 **confirmed**. Recharge 30 % / 100 %, x 1.5 strength **confirmed**. Transport survivors, system repair: open. |
 | H28 | **Confirmed** for armour piercing (not vs special 14 / armour type 6), shield piercing (not vs special 13), weapon flag 8 (internal systems only, quarter vs monsters, whose internal chance is capped at 25 %), drive first (modifier 0x2000), armour bypass special 1. **Refined:** reflection is a chance of 15 / (damage + 15). Other special weapons open. |
 | H29 | Formula **confirmed** (speed + attack / 10); tie-breaks **refuted** for the comparator (it returns "equal"). |
