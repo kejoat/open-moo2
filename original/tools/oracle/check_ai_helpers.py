@@ -21,6 +21,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent))
 import ai_buildings as B  # noqa: E402
 import ai_tech as T  # noqa: E402
+import ai_stage as ST  # noqa: E402
 import ai_travel as V  # noqa: E402
 import movement as M  # noqa: E402
 import ai_worth as W  # noqa: E402
@@ -40,6 +41,7 @@ G_DIFFICULTY, G_COLONY_INFO, G_STAR_COUNTS = 0x191CB0, 0x1A21EC, 0x1A21F8
 G_RANGE_EXT, G_RANGE, G_BASE_WORTH, G_PLANET_COUNT = 0x1A2200, 0x1A2214, 0x17B554, 0x1919A2
 FRAME_UPDATE = 0xFE8BE
 FN_TURNS, FN_STOP_TURNS, G_TURNS, G_STOP_CACHE, NEB_COUNT, GRID_TBL = 0xFFBD6, 0xD3576, 0x1A21E8, 0x1A21B8, 0x191F0D, 0x1882A4
+FN_STAGE, G_STAR_STAGE, G_BASE_STAGE = 0xDBE84, 0x1A21E0, 0x1A2210
 FN_RATINGS, FN_REFIT, FN_BEST_PLANET, G_AITECH, RNG_STATE = 0xDC47C, 0xD33D1, 0xD8C79, 0x1A21D0, 0x1B1E34
 FN_UNCOLONIZED, FN_COLONY_WORTH, FN_PROXIMITY, FN_BASE = 0xD27A7, 0xD2CAE, 0xD2AEA, 0xD302E
 CACHE_KEYS = (0x17B568, 0x17B56D, 0x17B572)       # colony pointers of the three production caches (0 = invalid)
@@ -449,8 +451,67 @@ def stage_stopturns(env: Env, rng: random.Random, n: int, control: str | None) -
     return errs
 
 
+def mutate_stage(save: bytes, rng: random.Random) -> bytes:
+    """`mutate_travel` with at least one colonised star per living empire (the routine writes into the star table)."""
+    b = bytearray(mutate_travel(save, rng))
+    g = E.Game.from_save(bytes(b))
+    for p in range(g.num_players):
+        b[E.PLAYER_OFF + p * E.PLAYER_SIZE + 0x24] = rng.choice((0, 0, 0, 1))
+        for _ in range(rng.choice((1, 1, 2, 4))):
+            b[E.STAR_OFF + rng.randrange(g.num_stars) * E.STAR_SIZE + 0x38] |= 1 << p
+    for s in range(g.num_stars):
+        b[E.STAR_OFF + s * E.STAR_SIZE + 0x41] = rng.choice((0, 0, rng.getrandbits(8)))
+    return bytes(b)
+
+
+def stage_stage(env: Env, rng: random.Random, n: int, control: str | None) -> list[str]:
+    errs, o = [], env.o
+    star_w, base_w, tbl, rngb = (o.alloc(72 * 0x20 + 16), o.alloc(72 * 0x20 + 16), o.alloc(V.TABLE_SIZE + 16), o.alloc(80))
+    o.w32(G_STAR_STAGE, star_w)
+    o.w32(G_BASE_STAGE, base_w)
+    o.w32(G_TURNS, tbl)
+    o.w32(G_RANGE, rngb)
+    for k in range(n + 1):
+        save = env.saves[k % len(env.saves)] if k == 0 else mutate_stage(env.saves[k % len(env.saves)], rng)
+        g, _, _ = load_case(env, save, rng)
+        table = bytes(rng.choice((0xFF, 0, 1, 1, 2, 3, 9)) for _ in range(V.TABLE_SIZE))
+        rngv = bytes(rng.choice((0xFF, 0, rng.getrandbits(8))) for _ in range(72))
+
+        def weights(zero_share: float) -> bytearray:
+            return bytearray(b"".join(struct.pack("<I", 0 if rng.random() < zero_share else rng.choice(
+                (1, 2, 7, 100, 5000, 400000, rng.getrandbits(32)))) for _ in range(72 * 8)))
+        sw, bw = weights(rng.choice((0.3, 0.8, 1.0))), weights(rng.choice((0.2, 0.7)))
+        for p in range(g.num_players):
+            o.write(star_w, bytes(sw))
+            o.write(base_w, bytes(bw))
+            o.write(tbl, table)
+            o.write(rngb, rngv)
+            st0, pl0 = env.st.read_table("star"), env.st.read_table("player")
+            model_sw = bytearray(sw)
+            o.call(FN_STAGE, eax=p, max_insn=50_000_000)
+            stats: dict = {}
+            ST.defensive_stage_points(g, p, model_sw, bytes(bw), table, rngv, stats)
+            for key, v in stats.items():
+                bump("stage " + key, v)
+            if control == "table":
+                g.stars.w8(0, 0x41, g.stars.u8(0, 0x41) ^ 1)
+            e = diff_table("star", E.STAR_SIZE, env.st.read_table("star")[:len(g.stars.data)], bytes(g.stars.data))[:2]
+            e += diff_table("player", E.PLAYER_SIZE, env.st.read_table("player")[:len(g.players.data)], bytes(g.players.data))[:2]
+            if o.read(star_w, 72 * 0x20) != bytes(model_sw):
+                e.append("star stage weights differ")
+            bump("stage picks", sum(1 for s in range(g.num_stars) if g.stars.u8(s, 0x41) >> p & 1))
+            bump("stage main star set", int(g.players.u8(p, 0x59E) != 0xFF))
+            if e:
+                errs.append(f"stage case {k} empire {p}: " + "; ".join(e))
+            env.st.write_table("star", st0)
+            env.st.write_table("player", pl0)
+            g.stars.data[:] = st0[:len(g.stars.data)]
+            g.players.data[:] = pl0[:len(g.players.data)]
+    return errs
+
+
 STAGES = {"uncolonized": stage_uncolonized, "colony": stage_colony, "proximity": stage_proximity, "base": stage_base,
-          "techrec": stage_techrec, "refit": stage_refit, "turns": stage_turns, "stopturns": stage_stopturns}
+          "techrec": stage_techrec, "refit": stage_refit, "turns": stage_turns, "stopturns": stage_stopturns, "stage": stage_stage}
 
 
 def run_checks(a) -> int:
