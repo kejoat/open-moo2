@@ -127,6 +127,11 @@ Expected<GameRules, std::string> load_game_rules(const std::filesystem::path& ro
         return Unexpected{espionage.error()};
     }
     out.espionage = *espionage;
+    auto leaders = sim::LeaderRules::from_rule_file(*set);
+    if (!leaders) {
+        return Unexpected{leaders.error()};
+    }
+    out.leaders = *leaders;
     return out;
 }
 
