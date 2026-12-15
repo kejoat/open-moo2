@@ -164,3 +164,49 @@ TEST_CASE("planets list: the screen equals DOSBox captures of the original (need
     }
     CHECK(checked > 0);
 }
+
+// Trip times of the colony ship the planner reports, against the arrival times the original's list showed. A case file
+// (OPENMOO2_TRIP_CASES, local) holds lines `<save.GAM> <star name>=<turns> ...` (turns 255 = "cannot reach").
+TEST_CASE("planets list: the trip planner's arrival times equal the original's (needs OPENMOO2_TRIP_CASES)",
+          "[planets][data]") {
+    const std::string cases_file = content::environment_variable("OPENMOO2_TRIP_CASES");
+    if (cases_file.empty()) {
+        SKIP("OPENMOO2_TRIP_CASES is not set");
+    }
+    std::ifstream cases(content::from_utf8(cases_file));
+    REQUIRE(cases);
+    const sim::EconomyRules rules = classic_rules();
+    std::string line;
+    int checked = 0;
+    while (std::getline(cases, line)) {
+        if (line.empty() || line[0] == '#') {
+            continue;
+        }
+        std::stringstream words(line);
+        std::string save_path;
+        words >> save_path;
+        auto save = save::read_save_file(content::from_utf8(save_path));
+        REQUIRE(save);
+        auto block = save::read_galaxy_block(*save, save_path);
+        REQUIRE(block);
+        auto view = save::to_planets_list_view(*save, block->current_player, rules, save_path);
+        REQUIRE(view);
+        REQUIRE_FALSE(view->ships.empty());
+        std::string word;
+        while (words >> word) {
+            const auto eq = word.find('=');
+            const std::string name = word.substr(0, eq);
+            const int turns = std::stoi(word.substr(eq + 1));
+            const auto star = std::find_if(view->stars.begin(), view->stars.end(),
+                                           [&](const sim::PlanetsMapStar& s) { return s.name == name; });
+            REQUIRE(star != view->stars.end());
+            const auto index = static_cast<std::size_t>(star - view->stars.begin());
+            const std::int32_t ship = sim::nearest_ship(*view, 1, index);
+            const int got = ship < 0 ? 255 : view->ships[static_cast<std::size_t>(ship)].eta[index];
+            INFO(save_path << " star " << name);
+            CHECK(got == turns);
+            ++checked;
+        }
+    }
+    CHECK(checked > 0);
+}

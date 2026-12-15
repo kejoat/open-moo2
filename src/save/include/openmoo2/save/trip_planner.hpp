@@ -1,0 +1,33 @@
+#pragma once
+// The original's trip planner for one ship and a destination star (docs/re/fleet-movement.md "The trip planner"),
+// as far as the planets list needs it: arrival time in turns, whether the trip is possible and why not. Reads the save
+// only.
+//
+// Not modelled (so the arrival time can differ from the original's): the navigation bonus of an officer on the ship,
+// slow-down inside nebulae and in a rival's flagged zone (the nebula pictures are not in a save), the black-hole
+// segment test for a ship between stars, the hyperspace-flux event's refusal, jump bases.
+#include <cstddef>
+#include <cstdint>
+
+#include "openmoo2/save/game_state.hpp"  // kShipSpecialsOffset: design specials bit field (bit 11: extended fuel)
+#include "openmoo2/save/save.hpp"
+
+namespace openmoo2::save {
+
+inline constexpr std::uint8_t kNoEta = 0xFF;
+
+struct TripPlan {
+    bool ok = false;            // the ship can go there
+    std::uint8_t eta = kNoEta;  // turns; kNoEta when not ok
+    bool blocked = false;       // the lane passes a black hole and nothing overrides that
+    bool out_of_range = false;  // the star is outside the empire's (and its allies') supply range
+    bool no_drive = false;
+};
+
+// Offsets inside the records the planner reads.
+inline constexpr std::size_t kPlayerSpeedOffset = 0x5A0;  // parsecs per turn of the empire's best drive
+
+// `ship` is a slot of `save.ships`, `dest` a star number below `save.star_count`.
+[[nodiscard]] TripPlan plan_trip(const SaveFile& save, std::size_t ship, std::size_t dest);
+
+}  // namespace openmoo2::save

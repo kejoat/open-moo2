@@ -6,6 +6,7 @@
 #include "openmoo2/save/colonies_list.hpp"
 #include "openmoo2/save/economy_state.hpp"
 #include "openmoo2/save/game_state.hpp"
+#include "openmoo2/save/trip_planner.hpp"
 #include "openmoo2/sim/player_view.hpp"
 
 namespace openmoo2::save {
@@ -191,6 +192,7 @@ Expected<sim::PlanetsListView, SaveError> to_planets_list_view(const SaveFile& s
 
     sim::PlanetsListView out;
     out.viewer = viewer;
+    out.viewer_colour = me.raw[kPlayerColourOffset];
     out.map_scale = galaxy->whole_galaxy_scale;
 
     const std::size_t star_count = std::min<std::size_t>(save.star_count, save.stars.size());
@@ -273,12 +275,45 @@ Expected<sim::PlanetsListView, SaveError> to_planets_list_view(const SaveFile& s
         out.planets.push_back(std::move(row));
     }
 
-    for (const Ship& ship : save.ships) {
-        if (!ship.used() || ship.owner != viewer || ship.mode == 1 || ship.mode == 6 || !not_colonizing(ship)) {
+    for (std::size_t slot = 0; slot < save.ships.size(); ++slot) {
+        const Ship& ship = save.ships[slot];
+        const std::uint8_t kind = ship.raw[kShipKindOffset];
+        if (!ship.used() || ship.owner != viewer || (kind != kColonyShipKind && kind != kOutpostShipKind) ||
+            ship.mode >= 3) {
             continue;
         }
-        out.colony_ship = out.colony_ship || ship.raw[kShipKindOffset] == kColonyShipKind;
-        out.outpost_ship = out.outpost_ship || ship.raw[kShipKindOffset] == kOutpostShipKind;
+        // The summary of the original holds every such ship; the free ones light the SEND buttons.
+        const bool free_ship = ship.mode != 1 && not_colonizing(ship);
+        out.colony_ship = out.colony_ship || (free_ship && kind == kColonyShipKind);
+        out.outpost_ship = out.outpost_ship || (free_ship && kind == kOutpostShipKind);
+        sim::PlanetsListShip entry;
+        entry.kind = kind;
+        entry.free = free_ship;
+        entry.name = ship.name;
+        entry.x = ship.x;
+        entry.y = ship.y;
+        if (ship.star_or_trip < kOrbitLimit) {
+            entry.star = static_cast<std::int16_t>(ship.star_or_trip);
+            entry.weight = 0;
+        } else if (ship.star_or_trip < kOrderedBase) {
+            entry.weight = 2000;
+        } else {
+            entry.weight = 1000;
+        }
+        const std::uint16_t flag =
+            static_cast<std::uint16_t>(ship.raw[kShipOrderFlagOffset] | (ship.raw[kShipOrderFlagOffset + 1] << 8));
+        if (flag == 1) {
+            entry.colonise_planet =
+                static_cast<std::int16_t>(ship.raw[kShipOrderWordOffset] | (ship.raw[kShipOrderWordOffset + 1] << 8));
+        }
+        entry.eta.assign(star_count, 255);
+        entry.blocked.assign(star_count, 0);
+        for (std::size_t s = 0; s < star_count; ++s) {
+            const TripPlan plan = plan_trip(save, slot, s);
+            entry.eta[s] = plan.ok ? plan.eta : kNoEta;
+            entry.blocked[s] = plan.blocked ? 1 : 0;
+        }
+        out.ships.push_back(std::move(entry));
     }
     return out;
 }

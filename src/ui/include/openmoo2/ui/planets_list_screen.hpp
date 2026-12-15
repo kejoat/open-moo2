@@ -78,6 +78,7 @@ struct PlanetsListArt {
     std::shared_ptr<const render::Sprite> track{};
     std::shared_ptr<const render::Sprite> return_button{};
     std::array<std::shared_ptr<const render::Sprite>, 11> map_stars{};       // 5 x 5 markers by class
+    std::array<std::shared_ptr<const render::Sprite>, 8> ship_icons{};       // PLNTSUM 76..83: the row's ship icons
     std::map<std::size_t, std::shared_ptr<const render::Sprite>> planets{};  // by climate * 5 + size
     std::shared_ptr<const render::FontSet> fonts{};
     PlanetsListTexts texts{};
@@ -101,6 +102,10 @@ struct PlanetsListState {
     std::int32_t hover_row = -1;     // visible row under the pointer, -1 none
     std::int32_t scanned_star = -1;  // the star the map frames and names: that of the row or map star the pointer was
                                      // on last, -1 none (cleared when a sort or a restriction changes the list)
+    bool scan_by_ship = false;       // the scan came from a row a ship can reach: the line shows that ship's trip time
+    std::int8_t send_choice = -1;    // -1 no SEND button chosen, 0 colony ships, 1 outpost ships
+    std::uint8_t colony_button = 0;  // the SEND buttons' frames: 0 unavailable, 1 available, 2 chosen
+    std::uint8_t outpost_button = 0;
 };
 
 // The state on entering: the original's defaults (sort by climate, only "in range" on), the list built and sorted,
@@ -109,6 +114,9 @@ struct PlanetsListState {
 
 // The centre of a star's marker on the small map (galaxy coordinates scaled into the map box).
 [[nodiscard]] render::Point map_star_at(const sim::PlanetsListView& view, std::size_t index);
+
+// Sets the SEND buttons and the send choice the way the original does when the screen opens or the list changes.
+void planets_list_reset_buttons(PlanetsListState& state, const sim::PlanetsListView& view);
 
 // One drawing pass of the original's generic vertical scroll bar: a position that moved more than half a thumb since
 // the last recomputation, or that had to be clamped to the track, makes the first row follow from the position (so a

@@ -21,6 +21,39 @@ int sort_key(const PlanetsListPlanet& p, PlanetsSort sort) noexcept {
 
 }  // namespace
 
+std::int32_t nearest_ship(const PlanetsListView& view, std::uint8_t kind, std::size_t star) noexcept {
+    std::int32_t best = -1;
+    std::int32_t best_cost = 0;
+    for (std::size_t i = 0; i < view.ships.size(); ++i) {
+        const PlanetsListShip& ship = view.ships[i];
+        if (ship.kind != kind || star >= ship.eta.size() || ship.eta[star] == 255) {
+            continue;
+        }
+        const std::int32_t cost = ship.eta[star] + ship.weight;
+        if (best < 0 || cost < best_cost) {
+            best = static_cast<std::int32_t>(i);
+            best_cost = cost;
+        }
+    }
+    return best;
+}
+
+bool star_reachable(const PlanetsListView& view, std::uint8_t kind, std::size_t star) noexcept {
+    return nearest_ship(view, kind, star) >= 0;
+}
+
+bool star_blocked_by_black_hole(const PlanetsListView& view, std::uint8_t kind, std::size_t star) noexcept {
+    if (star_reachable(view, kind, star)) {
+        return false;
+    }
+    for (const PlanetsListShip& ship : view.ships) {
+        if (ship.kind == kind && star < ship.blocked.size() && ship.blocked[star] != 0) {
+            return true;
+        }
+    }
+    return false;
+}
+
 bool planet_passes(const PlanetsListPlanet& planet, const PlanetsFilters& filters) noexcept {
     if (filters.in_range && !planet.in_range) {
         return false;
