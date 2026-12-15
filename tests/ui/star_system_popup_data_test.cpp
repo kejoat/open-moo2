@@ -232,8 +232,8 @@ TEST_CASE("star system popup: the box equals DOSBox captures of the original (ne
         }
         CHECK(best_differ <= max_diff);
         CHECK(best_equal > (only ? 500 : 10000));
-        WARN(capture_path << ": counter " << best_counter << " phase " << best_phase << ", " << best_equal << " pixels equal, " << best_differ
-                          << " differ, first at " << first.x << "," << first.y);
+        WARN(capture_path << ": counter " << best_counter << " phase " << best_phase << ", " << best_equal
+                          << " pixels equal, " << best_differ << " differ, first at " << first.x << "," << first.y);
         ++checked;
     }
     CHECK(checked > 0);

@@ -101,8 +101,7 @@ pixels of the 347x273 box equal (the fleet icon strip was ignored then); the une
 keeps the best, because the counter's value at the time of a capture is arbitrary (here 104: 24 of 40 frames for
 two planets, 26 of 39 for the third).
 
-Not reproduced: the hover texts of the fleet icons and gate icons, the star special line, the monster variant, the
-pulsing of the bracket colours (see "Hover and details" and "Details, part 3").
+Not reproduced: the star special line, the monster variant (see "Hover and details" and "Details, part 3").
 
 ## Hover and details (issue #104, 2026-12-15, headless DOSBox 0.83.1, English 1.31, sample save)
 
@@ -186,6 +185,43 @@ remake's `draw_star_system_popup` (data test, cases `ignore` / `hover` / `only`)
   palette entries ordered by red (equal reds by index), colour 0 skipped, candidates inside a window of the red, green and
   blue values (first +-10, widening by 10 per round, up to 25 rounds), nearest by squared distance below 13000, first of
   equals; this equals the earlier "nearest of 32..255" in the verified cases and fixes the rest.
+
+## Hover texts and the pulse (issue #138, 2026-12-15, headless DOSBox 0.83.1, English 1.31, edited saves)
+
+*Verified* = pixel-equal with raw captures by the data test (cases `ship=` / `gate=`, 10 captures).
+
+- **Bracket pulse (verified):** the bracket picture (`BUFFER0` 75) has 7 stored frames, a ramp that gets darker and lighter
+  (frame 0 and 6 are the brightest, values 78/80/81; frame 3 the darkest). The picture routine advances the picture's frame
+  counter after every draw (wrapping to the loop frame 0 at the frame count), and the counter survives between draws, so
+  the brackets pulse once per redraw while a planet is hovered. Values 73..81 are recoloured as before: colour 0 keeps them,
+  colour k uses colour base + value - 73 with the base table {73, 98, 110, 32, 62, 148, 45, 85} (the earlier "ramps for the
+  other colours" were single captures at arbitrary frames); a planet without colony uses 6 + value - 73. (14 snapshots of one
+  hovered planet showed five frames and a 7-frame ramp; the colour bases agree with the fleet text colours.) The residual
+  bracket pixels of earlier cases are not re-measured: the capture's mouse pointer sits on the planet and covers a bracket
+  corner, and the planet frame counter of the capture is arbitrary.
+- **Mouse fields:** a strip icon's field is its picture rectangle (both edges inclusive). The gate fields: starting from
+  x = 239 (relative to the box) the field of the first gate (byte +0x3F) spans x-12 .. x+3 and y 249 .. 264, then x drops by
+  12 for the next one (byte +0x40, the same place when the first is absent). Fields of the first gate win where they overlap;
+  they win over planets. (Measured by sweeping the pointer over both; edges within +-1 pixel.)
+- **Hovered fleet icon:** the strip icons have 8 frames; a non-hovered icon is reset to frame 0 before every draw, the hovered
+  one is not and so plays its frames (frame 1 first, then one more per redraw). Two captures of the same hover differ in the
+  icon (verified), the frame order is read from the code.
+- **Fleet tooltip (verified):** darkened box (same darkening and frame as the planet info box) at box + (15, 49), width =
+  widest text + 10, height = rows x (font height + 1) + 5 (rows = title + lines); font 2, spacing 1; text colour slot 0 = the
+  empire colour's base, slots 1..7 = base + 5 (the base table above). Title at (18, 54): the H string 355 with the owner's race
+  name; then one line per kind at x + 3, line pitch font height + 1, each only when its count is above 0: the six hull classes
+  (singular name = TECHNAME item 542 + class, plural item 551 + class; `"%2d %s"`), colony ships (H 356 / 357), outpost ships
+  (358 / 359, ship kind 4), transports (360 / 361, kind 2). Counts: every ship of the owner at the head ship's position in modes
+  0..2; kind 0 counts by hull class (classes above 5 as 5), kinds 1, 2, 4 as named, kind 3 not at all. The plural colony ship
+  line passes no count to the original's formatter and prints a stack leftover number (verified; the remake prints the count).
+- **Monster fleets (owner 8 and up, verified):** one line, the head ship's name (16 bytes), colour slot 0 = 110, slots 1..7 = 115;
+  box height = font height + 5.
+- **Gate tooltip (verified):** text colour from the viewer's empire colour (slot 0 base, slots 1..7 base + 6), font 1, spacing 1.
+  The text is a label (H 379 for the +0x3F gate, H 380 for the +0x40 gate; both end in " (") followed by the names of the empires
+  whose bit is set in the star byte, joined by ", ", the last two characters cut and ")" appended: for the +0x3F gate the race names,
+  for the +0x40 gate the leader names. It is wrapped as a paragraph at the width of the label + 2, line pitch = font height + line
+  gap (11 px), box at (15, 49), width = widest line + 13, height = lines x pitch + 5, text at box + (5, 3).
+- Own names for the routines: see `labels.csv` (`fleet_tooltip_print`, `gate_tooltip_print`, `ship_icons_draw`, ...).
 
 ## Interaction (static + observed)
 
