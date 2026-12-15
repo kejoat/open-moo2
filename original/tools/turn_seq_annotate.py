@@ -81,12 +81,23 @@ def annotate(head, events, routines: Routines):
             name = r[2] if r else f'unknown_{ev[2]:06x}'
             d = {'i': len(draws), 'step': cur['step'] if cur else 0, 'label': cur['label'] if cur else '-',
                  'routine': name, 'n': ev[1], 'caller': ev[2], 'state': ev[3],
-                 'in_tree': bool(r and cur and cur['step'] in r[3])}
+                 'in_tree': bool(r and cur and cur['step'] in r[3]), 'after_turn': False}
             draws.append(d)
             last = ev[3]
             if cur:
                 cur['draws'] += 1
                 cur['routines'].setdefault(name, []).append(ev[1])
+    # draws after the last step run that are in no step's tree belong to what follows the routine (next turn's dialogs)
+    for d in reversed(draws):
+        if d['step'] == (runs[-1]['step'] if runs else -1) and not d['in_tree']:
+            d['after_turn'] = True
+            runs[-1]['draws'] -= 1
+            runs[-1]['routines'][d['routine']].remove(d['n'])
+            if not runs[-1]['routines'][d['routine']]:
+                del runs[-1]['routines'][d['routine']]
+            runs[-1].setdefault('after', []).append((d['routine'], d['n']))
+        else:
+            break
     return runs, draws
 
 
@@ -127,7 +138,7 @@ def check(head, events, runs, draws) -> list[str]:
                             f'recorded {ev[3]:08x} (lost draws or an unrecorded reseed)')
             rng.state = ev[3]
     for d in draws:
-        if not d['in_tree']:
+        if not d['in_tree'] and not d['after_turn']:
             errs.append(f"draw {d['i']} rnd({d['n']}) from {d['caller']:x} ({d['routine']}) in step {d['step']} "
                         f"({d['label']}): routine is not in the static call tree of that step")
     last = 0
@@ -161,8 +172,8 @@ def main() -> int:
         return 1 if errs else 0
     if a.full:
         for d in draws:
-            print(f"{d['i']:5d} step {d['step']:2d} {d['label']:28s} {d['routine']:32s} rnd({d['n']}) "
-                  f"from {d['caller']:06x} -> {d['state']:08x}")
+            where = 'after the routine' if d['after_turn'] else f"step {d['step']:2d} {d['label']}"
+            print(f"{d['i']:5d} {where:36s} {d['routine']:32s} rnd({d['n']}) from {d['caller']:06x} -> {d['state']:08x}")
     elif a.states:
         for r in runs:
             si = 'start' if r['state_in'] is None else f"{r['state_in']:08x}"
@@ -185,6 +196,8 @@ def main() -> int:
         for r in runs:
             rs = ', '.join(f"{k} x{len(v)} n={sorted(set(v))}" for k, v in r['routines'].items())
             print(f"{r['step']:2d} {r['label']:28s} {r['draws']:5d}  {rs}")
+            if r.get('after'):
+                print('   after the routine: ' + ', '.join(f'{k} n={n}' for k, n in r['after']))
     for e in errs:
         print('CHECK:', e)
     if a.check:

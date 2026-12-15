@@ -1,0 +1,212 @@
+# Turn sequence of the original 1.31 (issue #134)
+
+The exact order of everything that happens when a turn ends, which random draws each step makes, and in which order the
+empires and records are visited. This is the blueprint for the remake's turn loop (the models of the single areas are
+listed in the table; this page says where they run and in which order). Addresses are Ghidra addresses of the English
+1.31 `ORION2.EXE` (as in [`labels.csv`](labels.csv)); names are our own labels. The random stream: [`rng.md`](rng.md).
+
+**Sources and verification.** Static reading of the end-of-turn routine (`turn_end_sequence`, 0x136B3) and its callees in
+a private Ghidra copy, and **recordings of real turns in the running original** (2026-12-15, headless DOSBox Staging
+0.83.1, English 1.31 install, instance 3): the RNG hook of [`rng.md`](rng.md) records every `rnd(n)` with the address of
+the calling instruction, and a second kind of hook puts a marker (call site and first argument) in the same ring before
+every call instruction of the end-of-turn routine and of the routines it calls that draw numbers or have a label. So each
+draw is tied to the step that was running and to the routine that drew. **Verified (9 complete recorded turns from
+7 different saves (plus one that stops in the battle dialog of step 25), 2 to 5 empires, stardates 3500.1 to 3530.0):** the draws of a whole turn form an unbroken
+chain (every recorded state is the previous one stepped by `rnd(n)`, so no draw is missing), every draw was made by a
+routine that lies in the static call tree of the step it ran in, and the 54 step runs came in the order of the table.
+Tools: [`turn_seq_record.py`](../../original/tools/turn_seq_record.py) (hook and recorder),
+[`turn_seq_annotate.py`](../../original/tools/turn_seq_annotate.py) (annotation and checks),
+[`turn_seq_steps.py`](../../original/tools/turn_seq_steps.py) (the step table as data),
+[`turn_seq_tables.py`](../../original/tools/turn_seq_tables.py) and
+[`turn-sequence-routines.csv`](turn-sequence-routines.csv) (address ranges of the routines that draw).
+
+## 1. What runs around the turn routine
+
+The TURN button leads to `turn_advance` (0x13870, see [`council.md`](council.md) and `endgame` in `labels.csv`):
+
+1. Game modes 0 and 1: the **auto-save** routine (0x13822): when auto-save is on and the stardate counter is a multiple of
+   4 (1 in the network modes 2 and 3) the current game is written to the auto-save slot. *Static.*
+2. A routine that shows the "processing" state (0x78E67). *Static.*
+3. **`turn_end_sequence`** (0x136B3): the 51 call sites of the table below, in this order, each run once per turn (the
+   per-empire loops are inside the steps, except step 47, which is a loop of the routine itself).
+4. After it, in modes 0 and 1 with the end suppression byte 0: the end-of-game checks (no human left, one empire left,
+   council winner, Antares: [`council.md`](council.md), `turn_advance` in `labels.csv`, model `endgame.py`), then the
+   score screen. Finally the per-empire "message shown" bytes (+0x2D) are cleared.
+5. The new turn starts: the research choice dialog, the news and the leader offer dialogs of the next player.
+
+Everything that changes the game state in a turn happens inside item 3. **All steps draw from the one stream; there is no
+other random source** (the recordings show no draw before the first step of the routine; the only draws after the last
+step are the news text and a screen effect of the next turn's dialogs, section 3).
+
+## 2. The steps
+
+Columns: **#** call number in the routine, **site** the address of the call instruction, **routine** the called routine,
+**label** our name, **runs when** the condition of the call (empty = always), **order** how the step visits empires and
+records (verified in the recordings where the sections below say so, otherwise read from the code), **draws seen** the
+number of `rnd` calls per turn in the recordings (a range when it varies), **draw routines** which routines drew with
+which `n`, **static** the number of routines in the step's call tree that contain a draw (a step can draw there in turns
+the recordings did not cover), **model** the file under `original/tools/` that models the step. *Hypothesis* in a note
+means the role was read from the code only.
+
+| # | site | routine | label | runs when | order | draws seen | draw routines | static | model | note |
+|---|---|---|---|---|---|---|---|---|---|---|
+| 1 | `0x136c7` | `0x1191ca` | `screen_callback_assign` | game mode <= 1 |  | 0 |  | 0 |  | installs the progress callback |
+| 2 | `0x136cc` | `0xeeb3a` | `turn_progress_slices` |  | players ascending | 0 |  | 0 |  | hypothesis: share of the progress bar per living empire |
+| 3 | `0x136e3` | `0x63d92` | `fn_invader_turn` | race 13 option on and no custom-game flag |  | 0 |  | 5 | `invaders.py` |  |
+| 4 | `0x136e8` | `0xdcbb0` | `player_picks_restore` |  | players descending | 0 |  | 0 |  | hypothesis: copies the 31 race pick bytes from +0x8BE to +0x89F once (flag +0x8DE) |
+| 5 | `0x136ed` | `0xd3d34` | `ai_compute_data` |  | colonies, stars, empires | 8..100 | `ai_empire_ratings` n=2 | 1 |  | AI data pass; 100 draws rnd(2) through ai_empire_ratings |
+| 6 | `0x136f2` | `0x1ffed` | `diplomacy_pending_actions` |  | ordered pairs | 0 |  | 4 | `diplomacy.py` |  |
+| 7 | `0x136f7` | `0x1fd80` | `diplomacy_war_memory_update` |  | AI outer, human inner | 0 |  | 1 |  | hypothesis: stores or clears the AI war target/memory (+0x837/+0x847/+0x857) per AI/human pair |
+| 8 | `0x136fc` | `0x5090c` | `diplomacy_turn_begin` |  | ordered pairs | 16..100 | `diplomacy_relax_relations` n=5 | 1 | `diplomacy.py` |  |
+| 9 | `0x13701` | `0x252a7` | `diplomacy_ai_planner_pass` |  | AIs and pairs, see diplomacy.md 6 | 1..16 | `diplomacy_ai_ai_treaties` n=170,250, `diplomacy_ai_war_planner` n=100 | 19 | `diplomacy_ai.py` |  |
+| 10 | `0x13706` | `0x4dd6b` | `diplomacy_attitude_drift` |  | pairs i < j, then ordered pairs | 11..70 | `diplomacy_attitude_drift` n=2,4,105 | 3 | `diplomacy.py` |  |
+| 11 | `0x1370b` | `0xd7439` | `ai_leader_turn` |  | AIs descending (V) | 0 |  | 4 | `leaders.py` |  |
+| 12 | `0x13710` | `0xcfcb6` | `ai_empire_needs` |  | empires, then ships descending (V) | 2..9 | `ai_compute_needs` n=2,9,10,100 | 1 | `ai_colonies.py` |  |
+| 13 | `0x13715` | `0xd6f67` | `ai_colony_planner_pass` | personality byte not 100 | AIs descending (V) | 5..15 | `ai_extra_farmers` n=10, `ai_empire_building_planner` n=700, `weighted_pick` n=333,933,1533, `weighted_choice_u16` n=1, `weighted_pick_u8` n=55, `ai_freighter_top_up` n=50 | 10 | `ai_colonies.py` |  |
+| 14 | `0x1371a` | `0xdbb29` | `ai_fleet_pass` |  | AIs descending (V) | 0 |  | 8 |  | hypothesis: AI fleet planner and move orders |
+| 15 | `0x1371f` | `0xe67f6` | `ai_star_conquest_pass` |  | AIs descending (V) | 0 |  | 4 |  | hypothesis: stars held by one empire alone: defence buildings removed, treasury gain |
+| 16 | `0x13724` | `0xdca69` | `ai_research_pass` |  | AIs descending (V) | 8..100 | `ai_empire_ratings` n=2 | 3 | `research.py` | ai_empire_ratings (100 draws rnd(2)), then ai_tech_select per AI |
+| 17 | `0x13729` | `0xedf92` | `ships_remove_dead` |  | ships descending | 0 |  | 0 |  | removes ships in mode 7 and 8 |
+| 18 | `0x1372e` | `0xfd81c` | `reports_clear` |  |  | 0 |  | 0 |  | hypothesis: empties the turn report queue |
+| 19 | `0x13733` | `0x101e77` | `treaty_values_step` |  | empires descending, partners descending | 0 |  | 2 |  | hypothesis: trade / research treaty values grow, then colony counts per empire |
+| 20 | `0x13738` | `0xffeea` | `fleet_movement_pass` |  | ships ascending | 0 |  | 0 |  |  |
+| 21 | `0x1373d` | `0x10192b` | `spy_turn` |  | empires descending, then shuffled (V) | 4..22 | `shuffle_bytes` n=1,2,3,4,5, `spy_contest` n=100, `spy_steal_tech` n=5,15,50,100,150,200,250,330 | 17 | `espionage.py` |  |
+| 22 | `0x13742` | `0xe3fdc` | `turn_colony_step` |  | colonies ascending (V) | 4..36 | `util_shuffle16` n=1,2,3,4 | 10 | `economy.py` |  |
+| 23 | `0x13747` | `0xe4dc9` | `absorb_pass` |  | stars, empires | 0 |  | 8 | `council.py` |  |
+| 24 | `0x1374c` | `0xd574d` | `frame_stack_pop` |  |  | 0 |  | 0 |  | hypothesis: pops one saved pointer frame, no game effect |
+| 25 | `0x13751` | `0xe9d62` | `turn_battle_search` |  | stars descending, opponents by shuffle (V) | 8..20 | `shuffle_bytes` n=1,2,3,4,5,6,7,8, `battle_pick_opponent` n=1,2, `weighted_pick_u8` n=1 | 79 | `combat.py` |  |
+| 26 | `0x13756` | `0x2230a` | `fn_determine_event` |  |  | 1..5 | `fn_determine_event` n=29,40,512, `weighted_pick` n=4, `event_pick_colony_any` n=1 | 7 | `events.py` |  |
+| 27 | `0x1375b` | `0x14a27` | `leader_crew_training_step` |  | empires | 0 |  | 0 | `leaders.py` |  |
+| 28 | `0x13760` | `0x206a2` | `event_turn_effects` |  | event slots | 0 |  | 18 | `events.py` |  |
+| 29 | `0x13765` | `0xed8bf` | `monster_pass` |  | ships | 0 |  | 11 |  | hypothesis: monster / stray ship movement and removal |
+| 30 | `0x1376a` | `0xe2b31` | `econ_colony_pass` |  | colonies descending, empires ascending (food), colonies descending, empires ascending (sums) (V) | 0 |  | 0 | `economy.py` | first of two passes |
+| 31 | `0x1376f` | `0xe4f49` | `turn_player_economy_step` |  | empires descending (V) | 2..47 | `research_turn_check` n=100, `routine_05fa87` n=20, `routine_0616a5` n=8, `routine_060b59` n=100 | 10 | `economy.py` | includes research_turn_check (research.py) |
+| 32 | `0x13774` | `0xe5097` | `star_blockade_pass` |  | stars, ships | 0 |  | 2 |  | hypothesis: rebuilds the blockade masks, relation events |
+| 33 | `0x13779` | `0xff212` | `pop_transports_step` |  | empires descending | 0 |  | 0 |  | hypothesis: pop transports in flight: countdown, arrival |
+| 34 | `0x1377e` | `0xe2b31` | `econ_colony_pass` |  | as above | 0 |  | 0 | `economy.py` | second pass |
+| 35 | `0x13783` | `0x10011b` | `ship_slots_reserve` |  | colonies, ships | 0 |  | 0 |  | hypothesis: assigns free ship slots to queued ship builds |
+| 36 | `0x13788` | `0x92fda` | `leader_experience_pass` |  | leader records | 0 |  | 0 | `leaders.py` |  |
+| 37 | `0x1378d` | `0x934cf` | `leader_timers` |  | leader records | 0 |  | 0 | `leaders.py` |  |
+| 38 | `0x13792` | `0xed44a` | `colony_ground_pass` |  | colonies ascending (V) | 0 |  | 13 |  | hypothesis: newly integrated colonies: ground fights and messages |
+| 39 | `0x13797` | `0x580f5` | `ships_drive_upgrade` |  | ships ascending | 0 |  | 0 |  | hypothesis: ships take the best known drive of the owner |
+| 40 | `0x1379c` | `0xe64f4` | `star_controller_pass` |  | stars descending (V) | 0 |  | 0 |  | hypothesis: star controller byte +0x37 |
+| 41 | `0x137a1` | `0xeb192` | `contact_recalc` |  | empires descending, stars descending (V) | 0 |  | 0 | `espionage.py` |  |
+| 42 | `0x137a6` | `0x50b57` | `diplomacy_first_contact` |  | humans | 0 |  | 1 | `diplomacy.py` |  |
+| 43 | `0x137ab` | `0x10087d` | `star_hold_mask_update` |  | stars descending, empires descending | 0 |  | 0 |  |  |
+| 44 | `0x137b0` | `0x4eb06` | `diplomacy_ai_messages` |  | AIs | 0 |  | 16 | `diplomacy_talk.py` |  |
+| 45 | `0x137b5` | `0x4dab2` | `diplomacy_turn_end` |  | pairs | 0 |  | 1 | `diplomacy.py` |  |
+| 46 | `0x137cc` | `0x168af` | `council_trigger` | game mode 0 and end suppression 0 |  | 0 |  | 15 | `council.py` |  |
+| 47 | `0x137d8` | `0x97a66` | `leader_offer_roll` | loop over all empires | empires ascending (V) | 0..11 | `leader_offer_roll` n=100, `leader_offer_pick` n=18,21,28,31,35,45,67 | 2 | `leaders.py` |  |
+| 48 | `0x137e9` | `0xef827` | `event_messages` |  | colonies descending, stars descending (V) | 0 |  | 0 |  | hypothesis: messages for the events of the turn (no draws) |
+| 49 | `0x137f8` | `0x92c87` | `leader_stranded_marks` | data word 0x17C374 == 0 | stars | 0 |  | 0 |  | hypothesis: clears stranded-leader star marks |
+| 50 | `0x137fd` | `0x10208a` | `history_record` |  | empires | 0 |  | 0 |  | hypothesis: per-turn graph history block |
+| 51 | `0x1381b` | `0x123e6c` | `mouse_field_table_set` | data byte 0x194196 == 0 |  | 0 |  | 0 |  | UI only |
+
+The steps 30 and 34 are the **same routine** called twice, with the economy step 31, the blockade pass 32 and the transport
+pass 33 in between. Step 47 is a loop of the turn routine over the empires (index 0 up), each iteration one call.
+
+**1.40b23** moves `turn_player_economy_step` (31) to the front of the ten calls of steps 22 to 31 (the credit cheat fix,
+[`fixes-140b23.md`](fixes-140b23.md) item 12); everything else in the table is the same (not re-recorded in 1.40b23).
+
+## 3. Random draws of a turn
+
+A quiet turn of five empires (no battle, no event, no tech breakthrough) makes **about 460 to 500 draws**; the counts of
+the steps are the same in every such turn (the numbers below are for five empires; a save with two empires gave 8 draws
+for each ratings block and 16 for the relaxing of relations), which makes a port easy to check:
+
+| Step | Draws | What |
+|---|---|---|
+| 5 `ai_compute_data` | 92 to 100 | `rnd(2)` from `ai_empire_ratings`: five sites, one per rating byte, each run for every living empire; the count depends on the records (92 in saves with fewer rating cases, 100 otherwise) |
+| 8 `diplomacy_turn_begin` | 100 | `rnd(5)` of `relax_relations` ([`diplomacy.md`](diplomacy.md) 2a), four components of 25 ordered pairs |
+| 9 `diplomacy_ai_planner_pass` | 16 | 12 x `rnd(250)` (the AI-AI treaty gate, `250 - 40 x difficulty`: 170 in a save with a higher difficulty) and 4 x `rnd(100)` (war planner), [`diplomacy.md`](diplomacy.md) 6.3 and 6.4 |
+| 10 `diplomacy_attitude_drift` | 63 to 70 | `rnd(105)`, `rnd(4)`, `rnd(2)` per ordered pair ([`diplomacy.md`](diplomacy.md) 3.1 c) |
+| 12 `ai_empire_needs` | 6 to 9 | `ai_compute_needs`: `rnd(2)`, `rnd(9)`, `rnd(10)`, `rnd(100)` |
+| 13 `ai_colony_planner_pass` | 6 to 15 | extra farmers `rnd(10)`, freighter top-up `rnd(50)`, building planner `rnd(700)`, weighted picks ([`ai-colonies.md`](ai-colonies.md)) |
+| 16 `ai_research_pass` | 92 to 100 | `ai_empire_ratings` again (the same block as step 5), then `ai_tech_select` ([`research.md`](research.md) 4.2) draws only when a pick is needed |
+| 21 `spy_turn` | 10 to 22 | `shuffle_bytes` over the empire lists, then the contests `rnd(100)` and the stealing picks ([`espionage.md`](espionage.md)) |
+| 22 `turn_colony_step` | 4 per colony | the shuffle of four items per colony: `rnd(4)`, `rnd(3)`, `rnd(2)`, `rnd(1)`, colonies ascending |
+| 25 `turn_battle_search` | 13 to 20 | `shuffle_bytes` of the battle list and `battle_pick_opponent` draws; **a real battle adds thousands of draws** ([`combat.md`](combat.md); not recorded here, the ring holds about 15,000 entries) |
+| 26 `fn_determine_event` | 1, or 5 on a turn with an event | `rnd(512)`, the event gate; when an event is rolled the type `rnd(29)`, a second pick `rnd(40)`, a weighted pick and the victim pick (`event_pick_colony_any`) follow ([`events.md`](events.md)) |
+| 31 `turn_player_economy_step` | 5 per turn plus | `research_turn_check` `rnd(100)` per empire; an AI that gains a technology draws the ship design rolls (`rnd(20)`, `rnd(8)`, 32 x `rnd(100)`, the AI ship design routines, issue #131) right there |
+| 47 `leader_offer_roll` | 1 to 3 per empire | `rnd(100)`, then `leader_offer_pick` `rnd(n)` when an offer is made ([`leaders.md`](leaders.md)) |
+
+**After the routine** (the next turn's dialogs, not part of the routine): the event news text draws `rnd(4)`
+(`event_news_build`, 0x21371, when an event is announced) and the screen of the next turn five `rnd(1000)` (a routine at
+0x147E9F, hypothesis: a screen effect); they came after step 51 in the recordings.
+
+Steps 17 to 20, 23, 24, 27 to 30, 32 to 46 (45 not even with the pressure rule, it is for difficulty 3 and 4 only), 48 to 51 made no draw in the recorded turns. Static reading shows
+where they could draw: pending actions (6, a declaration of war), the fleet and conquest passes (14, 15), events (28, the
+damage events), the council (46), messages (44), the invader routine (3). These need a turn that triggers them.
+
+## 4. Order of empires and records
+
+Verified (V) = the marker arguments of the recordings show the order (record numbers of the visited empire, colony, star
+and ship records, saves with 5 empires and 5 to 9 colonies); the other orders of the table are read from the loops of
+the code.
+
+- **AIs only, highest index first (V):** `ai_leader_turn` (11), `ai_colony_planner_pass` (13), `ai_fleet_pass` (14),
+  `ai_star_conquest_pass` (15), `ai_research_pass` (16). The human is empire 0, so it never takes part and the loops end
+  with empire 1.
+- **All empires, highest index first (V):** `turn_player_economy_step` (31, the human is last), the first pass of
+  `spy_turn` (21, then a shuffled order for the second pass and for the contests), `contact_recalc` (41). Static:
+  `player_picks_restore` (4), `treaty_values_step` (19), `pop_transports_step` (33).
+- **Empires ascending (V):** the leader offer roll (47, one call per empire from the turn routine itself), the food
+  shipping and the empire sums inside `econ_colony_pass` (30, 34).
+- **Colonies ascending (V):** `turn_colony_step` (22), `colony_ground_pass` (38). **Colonies descending (V):** the colony
+  step and growth parts of `econ_colony_pass` (30, 34), the colony part of `event_messages` (48). The loops walk the
+  whole slot table to its end pointer (a save had colonies in slots 0 to 4 and 6 while the count word said 5), free slots
+  are skipped.
+- **Stars descending (V):** `turn_battle_search` (25, the battle list is shuffled first, then every star is visited from
+  the highest number), `star_controller_pass` (40), the star part of `contact_recalc` (41), the star part of
+  `event_messages` (48). **Ships descending (V):** the per-ship strength sums of `ai_empire_needs` (12). Ships ascending
+  (static): `fleet_movement_pass` (20), `ships_drive_upgrade` (39).
+- **`turn_battle_search` (25):** when the human has a possible battle the routine **waits inside this step** for the
+  human's choice (a dialog; verified with a battle save: the recording ends after 25 step runs, the turn continues after
+  the choice); per star with ships of several empires the opponent is chosen by `battle_pick_opponent`
+  (every set bit of the opponent mask is taken with the chance 1/k: a reservoir pick); a real battle then runs
+  ([`combat.md`](combat.md)).
+
+## 5. Blueprint for the remake's turn loop
+
+1. `begin`: progress slices (2); race 13 routine if the option is on (3); restore picks (4).
+2. **AI data and planners:** `ai_compute_data` (5), diplomacy: pending actions (6), war memory (7), turn begin (8), the AI
+   planner pass (9), attitude drift (10); AI leaders (11), needs (12), colony planner (13), fleets (14), star conquest
+   (15), research (16).
+3. **Housekeeping and movement:** dead ships out (17), report queue (18), treaty values (19), fleet movement (20).
+4. **Spies and colonies:** `spy_turn` (21), `turn_colony_step` (22), absorb pass (23).
+5. **Battles and events:** `turn_battle_search` (25), `fn_determine_event` (26), crew training (27), `event_turn_effects`
+   (28), monsters (29).
+6. **Economy:** `econ_colony_pass` (30), `turn_player_economy_step` (31), blockades (32), transports (33),
+   `econ_colony_pass` again (34), ship slots (35).
+7. **Leaders and contacts:** experience and timers (36, 37), colony ground events (38), drive upgrade (39), star
+   controllers (40), `contact_recalc` (41), first contact (42), hold masks (43).
+8. **Messages and closing:** AI messages (44), diplomacy turn end (45), council (46, mode 0 only), leader offers per empire
+   (47), event messages (48), history (50), then the turn counter is increased by one (the stardate x 10 word, 0x18AFD8).
+9. After the routine: end-of-game checks, then the next player's dialogs.
+
+Port rule from the recordings: keep one random stream and call the steps in exactly this order; a step that only reads
+the state (no draw) can be moved without changing the draws, but not without changing the results of later steps.
+
+## 6. Method (for the next agents)
+
+```
+py -3 -I original/tools/turn_seq_record.py record 3 SAVE.GAM TAG --turns 1 --sites SITES.csv --funcs CALLGRAPH.csv
+py -3 -I original/tools/turn_seq_annotate.py local/tmp/turn-sequence/rec/TAG-t1.txt --check      # summary
+py -3 -I original/tools/turn_seq_annotate.py REC.txt --order | --full | --states | --json
+```
+
+`SITES.csv` / `CALLGRAPH.csv` come from the Ghidra helpers `CallSites.java` / `CallGraph.java` in
+`original/tools/ghidra/` (run with `run.ps1` on a private project copy; they stay local). The recorder writes stubs to
+conventional memory 0x60000 to 0x70000 and a ring 0x70000 to 0x9F000 (checked zero first): the marker stub is placed
+over the 5-byte call (`E8` kept, the stub saves three registers, appends marker, EAX and the state, jumps to the real
+target). Other places did not work: memory above 1 MB crashed the game (not mapped), and a `jmp` instead of the `call`
+loses the return address. A turn needs fewer than 3,000 ring entries; battles will need the ring emptied during the turn.
+Saves that show a dialog after the turn change time out in the harness; the recorder still reads the ring.
+
+## 7. Open points
+
+- Turns with a battle, a fired event, a council meeting, a tech breakthrough of a human and a first contact were not
+  recorded; the steps they involve are in the table (static draw routines). Next: record them with the marker hook and
+  a ring emptied in pieces.
+- The roles marked *hypothesis* (about 25 routines, labels with `#134` in `labels.csv`) need a live check each.
+- 1.40b23 and 1.50 not recorded.

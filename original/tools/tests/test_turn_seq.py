@@ -48,6 +48,7 @@ def synthetic(draw_in_wrong_step: bool = False, break_chain: bool = False) -> li
     st = rng.state ^ (1 if break_chain else 0)
     caller = 0x50dac + 0x10 if draw_in_wrong_step else 0xe44e0 + 0x20
     lines.append(f'R 100 {caller:x} {st:08x}')
+    lines.append('M 1381b 1')
     return lines
 
 
@@ -62,7 +63,7 @@ class AnnotateTest(unittest.TestCase):
 
     def test_steps_and_routines(self):
         head, ev, runs, draws = self.run_check(synthetic())
-        self.assertEqual([r['step'] for r in runs], [8, 31])
+        self.assertEqual([r['step'] for r in runs], [8, 31, 51])
         self.assertEqual([d['routine'] for d in draws], ['diplomacy_relax_relations', 'research_turn_check'])
         self.assertEqual(A.check(head, ev, runs, draws), [])
 
@@ -71,6 +72,18 @@ class AnnotateTest(unittest.TestCase):
         errs = A.check(head, ev, runs, draws)
         self.assertEqual(len(errs), 1)
         self.assertIn('not in the static call tree', errs[0])
+
+    def test_draw_after_the_last_step_is_not_an_error(self):
+        lines = synthetic()
+        rng = Moo2Rng(0)
+        # a draw of a routine outside every step tree (the news screen) after the last step marker
+        probe = Moo2Rng(int(lines[-2].split()[-1], 16))
+        probe.rnd(4)
+        lines.append(f'R 4 {0x21371 + 0x10:x} {probe.state:08x}')
+        head, ev, runs, draws = self.run_check(lines)
+        self.assertTrue(draws[-1]['after_turn'])
+        self.assertEqual(A.check(head, ev, runs, draws), [])
+        del rng
 
     def test_broken_chain_is_reported(self):
         head, ev, runs, draws = self.run_check(synthetic(break_chain=True))
