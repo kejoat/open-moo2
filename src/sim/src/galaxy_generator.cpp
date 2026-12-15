@@ -348,6 +348,7 @@ private:
     int companion_ = 0;
     bool make_food_ = false;
     int wormhole_count_ = 0, hero_count_ = 0, monster_count_ = 0;
+    int monster_ships_ = 0;  // ship records the monsters and the Orion guardian take in the ship table
     std::vector<int> leader_state_;
     std::vector<std::pair<int, int>> stranded_;
 
@@ -1797,6 +1798,7 @@ private:
     }
 
     void monsters_into_ships() {
+        monster_ships_ = 0;
         for (int s = star_total_ - 1; s >= 0; --s) {
             if (sget(s, S_SPECIAL) != SPECIAL_MONSTER) {
                 continue;
@@ -1813,6 +1815,7 @@ private:
             }
             const int p = orbit(s, o);
             rnd(5);  // placement of the monster ship
+            ++monster_ships_;
             sset(s, S_SPECIAL, sget(s, S_SAVED_SPECIAL));
             sset(s, S_SAVED_SPECIAL, 0);
             upgrade_guarded(p, kind);
@@ -1820,6 +1823,7 @@ private:
         for (int s = 0; s < star_total_; ++s) {
             if (sget(s, S_SPECIAL) == SPECIAL_ORION) {
                 rnd(5);  // placement of the Orion guardian ship
+                ++monster_ships_;
                 break;
             }
         }
@@ -2054,6 +2058,7 @@ private:
             g.stranded.emplace_back(h, s);
         }
         g.draws = rng_.calls();
+        g.monster_ships = static_cast<std::uint8_t>(monster_ships_);
         return g;
     }
 };

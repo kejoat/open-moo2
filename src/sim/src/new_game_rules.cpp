@@ -1,0 +1,32 @@
+#include "openmoo2/sim/new_game_rules.hpp"
+
+#include "rule_read.hpp"
+
+namespace openmoo2::sim {
+
+using namespace rule_read;
+
+Expected<NewGameRules, std::string> NewGameRules::from_rule_file(const RuleFile& f) {
+    NewGameRules r;
+    OPENMOO2_TRY(scalar(f, "newgame.races", r.races, 1, static_cast<std::int32_t>(kRaceRows)));
+    OPENMOO2_TRY(scalar(f, "newgame.banners", r.banners, 1, 8));
+    OPENMOO2_TRY(scalar(f, "newgame.names_per_race", r.names_per_race, 1, 64));
+    OPENMOO2_TRY(scalar(f, "newgame.custom_first_difficulty", r.custom_first_difficulty, 0, 4));
+    OPENMOO2_TRY(scalar(f, "newgame.custom_variants", r.custom_variants, 1, 5));
+    OPENMOO2_TRY(scalar(f, "newgame.leader_tech_range", r.leader_tech_range, 1, 255));
+    OPENMOO2_TRY(scalar(f, "newgame.start_stardate_x10", r.start_stardate_x10, 0, 65535));
+    OPENMOO2_TRY(row(f, "newgame.fleet_average", r.fleet_average, 0, 5));
+    OPENMOO2_TRY(scalar(f, "newgame.advanced_cap", r.advanced_cap, 0, 5));
+    OPENMOO2_TRY(scalar(f, "newgame.advanced_cap_tech", r.advanced_cap_tech, 0, 5));
+    OPENMOO2_TRY(scalar(f, "newgame.advanced_tech", r.advanced_tech, 0, 255));
+    OPENMOO2_TRY(scalar(f, "newgame.advanced_treasury_add", r.advanced_treasury_add, -128, 127));
+    OPENMOO2_TRY(scalar(f, "newgame.advanced_treasury_unit", r.advanced_treasury_unit, 0, 10000));
+    OPENMOO2_TRY(row(f, "newgame.skill_mask", r.skill_mask, 0, 2147483647));
+    OPENMOO2_TRY(row(f, "newgame.skill_kind", r.skill_kind, 0, 2));
+    OPENMOO2_TRY(row(f, "newgame.pick_remap", r.pick_remap, -128, 127));
+    OPENMOO2_TRY(matrix(f, "newgame.race_custom", r.race_custom, -128, 127));
+    OPENMOO2_TRY(matrix(f, "newgame.race_extra", r.race_extra, -128, 127));
+    return r;
+}
+
+}  // namespace openmoo2::sim

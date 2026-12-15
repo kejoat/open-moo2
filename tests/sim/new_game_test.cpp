@@ -74,27 +74,15 @@ TEST_CASE("new game: race traits come from the pick bytes", "[sim][newgame]") {
     CHECK_FALSE(t.artifacts);
 }
 
-TEST_CASE("new game: the other empires get different races, the same on every run", "[sim][newgame]") {
-    const auto a = sim::assign_races(6, 8, 1234);
-    const auto b = sim::assign_races(6, 8, 1234);
-    REQUIRE(a.size() == 8);
-    CHECK(a == b);
-    CHECK(a.front() == 6);
-    CHECK(std::set<std::uint8_t>(a.begin(), a.end()).size() == 8);
-    CHECK(*std::max_element(a.begin(), a.end()) < sim::kRaceCount);
-    CHECK(sim::assign_races(3, 2, 99).size() == 2);
-    CHECK(sim::assign_races(200, 2, 99).front() == 0);  // a race number out of range counts as race 0
-}
-
 TEST_CASE("new game: the generator settings carry the choices and the race traits", "[sim][newgame]") {
     sim::NewGameSettings s;
     s.galaxy_size = 3;
     s.galaxy_age = 2;
     s.players = 3;
     s.difficulty = 4;
-    std::vector<sim::RaceTraits> traits(sim::kRaceCount);
-    traits[1].aquatic = true;
-    const sim::GalaxySettings g = sim::make_galaxy_settings(s, {1, 0, 2}, traits, 0xABCD);
+    std::vector<sim::RaceTraits> traits(3);
+    traits[0].aquatic = true;
+    const sim::GalaxySettings g = sim::make_galaxy_settings(s, traits, 0xABCD);
     CHECK(g.seed == 0xABCD);
     CHECK(g.size == 3);
     CHECK(g.age == 2);

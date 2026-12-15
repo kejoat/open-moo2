@@ -16,6 +16,7 @@ inline constexpr std::size_t kRulerNamesPerRace = 8;
 
 struct NewGameData {
     std::vector<sim::RaceTraits> traits{};       // per premade race (13)
+    std::vector<sim::PickBlock> picks{};         // the 31 pick bytes of each premade race (13)
     std::vector<std::string> home_star_names{};  // STARNAME.LBX entry 0, per race
     std::vector<std::string> ruler_names{};      // RACENAME.LBX records, kRulerNamesPerRace per race
 };

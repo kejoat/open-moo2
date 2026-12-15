@@ -19,6 +19,7 @@
 #include "openmoo2/sim/galaxy_rules.hpp"
 #include "openmoo2/sim/leader_rules.hpp"
 #include "openmoo2/sim/movement_rules.hpp"
+#include "openmoo2/sim/new_game_rules.hpp"
 #include "openmoo2/sim/research_rules.hpp"
 
 namespace openmoo2::content {
@@ -52,6 +53,7 @@ struct GameRules {
     sim::MovementRules movement{};
     sim::AiRules ai{};
     sim::DesignRules design{};
+    sim::NewGameRules new_game{};
 };
 [[nodiscard]] Expected<GameRules, std::string> load_game_rules(const std::filesystem::path& root,
                                                                std::string_view base = kClassicRuleSet,

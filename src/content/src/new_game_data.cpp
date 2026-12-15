@@ -55,6 +55,7 @@ Expected<NewGameData, std::string> load_new_game_data(DataFiles& data) {
         std::array<std::int8_t, 31> rec{};
         std::memcpy(rec.data(), picks->bytes.data() + 4 + r * picks->size, rec.size());
         out.traits.push_back(sim::race_traits_from_picks(rec));
+        out.picks.push_back(rec);
     }
     const auto homes = read_table(data, "STARNAME.LBX", 0);
     if (!homes) {

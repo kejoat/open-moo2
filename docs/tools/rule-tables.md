@@ -135,6 +135,14 @@ map units of the zone around a rival's flagged star that slows a ship), `movemen
 nebula) and `movement.black_hole_radius` (map units within which a path counts as passing a black hole). The geometry (30 map units = 1
 parsec, cells of 3 units) stays in the code. The tables are the values of the 1.31 build; 1.30 and 1.31 are equal. Typed by
 `sim/movement_rules.hpp`.
+## New-game set-up tables (area `newgame`)
+
+The numbers of the new-game set-up ([`../re/new-game-sim.md`](../re/new-game-sim.md)): counts (races, banner colours, ruler
+names per race), the leader skill roll tables (`skill_mask`, `skill_kind`, one entry per skill), the pick re-map of the
+computer players (`pick_remap`), the race customisation of the hard levels (`race_custom`, `race_extra`: per race, level and
+variant a count and pairs "pick index, value"), the start fleet (`fleet_average` design slots, the advanced start's class caps
+and technology, the treasury formula numbers) and the build date of the start ships. The draw order and the budget rule stay in
+the code. Changing a table changes the opponents a seed produces ("modified rules").
 
 ## Where the program looks
 

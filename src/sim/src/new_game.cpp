@@ -1,9 +1,5 @@
 #include "openmoo2/sim/new_game.hpp"
 
-#include <algorithm>
-
-#include "openmoo2/sim/rng.hpp"
-
 namespace openmoo2::sim {
 
 std::uint8_t option_value_count(OptionKind kind) noexcept {
@@ -72,43 +68,16 @@ RaceTraits race_traits_from_picks(const std::array<std::int8_t, 31>& p) noexcept
     return t;
 }
 
-std::vector<std::uint8_t> assign_races(std::uint8_t human, std::uint8_t players, std::uint32_t seed) {
-    std::vector<std::uint8_t> out;
-    std::array<bool, kRaceCount> used{};
-    const std::uint8_t first = human < kRaceCount ? human : 0;
-    out.push_back(first);
-    used[first] = true;
-    Rng rng(seed);
-    while (out.size() < players) {
-        // The k-th unused race, k drawn from the number of unused races.
-        const auto free_count = static_cast<std::uint32_t>(std::count(used.begin(), used.end(), false));
-        if (free_count == 0) {
-            out.push_back(static_cast<std::uint8_t>(rng.rnd(kRaceCount) - 1));
-            continue;
-        }
-        std::uint32_t k = rng.rnd(free_count) - 1;
-        for (std::uint8_t r = 0; r < kRaceCount; ++r) {
-            if (!used[r] && k-- == 0) {
-                used[r] = true;
-                out.push_back(r);
-                break;
-            }
-        }
-    }
-    return out;
-}
-
-GalaxySettings make_galaxy_settings(const NewGameSettings& s, const std::vector<std::uint8_t>& player_races,
-                                    const std::vector<RaceTraits>& race_traits, std::uint32_t seed) {
+GalaxySettings make_galaxy_settings(const NewGameSettings& s, const std::vector<RaceTraits>& traits,
+                                    std::uint32_t seed) {
     GalaxySettings g;
     g.seed = seed;
     g.size = s.galaxy_size;
     g.age = s.galaxy_age;
     g.players = s.players;
     g.difficulty = s.difficulty;
-    for (const std::uint8_t r : player_races) {
-        g.races.push_back(r < race_traits.size() ? race_traits[r] : RaceTraits{});
-    }
+    g.races = traits;
+    g.races.resize(s.players);
     return g;
 }
 
