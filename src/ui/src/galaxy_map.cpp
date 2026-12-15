@@ -398,7 +398,24 @@ void draw_galaxy_map(Surface& surface, const GalaxyMapArt& art, const sim::Galax
 }
 
 GalaxyMapScreen::GalaxyMapScreen(sim::GalaxyView view, MapViewport viewport, std::shared_ptr<const GalaxyMapArt> art)
-    : view_(std::move(view)), viewport_(viewport), art_(std::move(art)) {}
+    : view_(std::move(view)), viewport_(viewport), art_(std::move(art)) {
+    // The icon rectangles of the fleets (#108) stop a click from picking the star below (#117).
+    icon_hit_ = [this](render::Point at) {
+        if (!art_) {
+            return false;
+        }
+        const std::size_t step = viewport_.sprite_step();
+        return std::any_of(view_.fleets.begin(), view_.fleets.end(), [&](const sim::FleetSight& f) {
+            if (f.picture >= kFleetPictures || !art_->fleet_icons[f.picture][step]) {
+                return false;
+            }
+            const render::Sprite& icon = *art_->fleet_icons[f.picture][step];
+            const auto pos = fleet_icon_pos(*art_, view_, viewport_, f, icon);
+            return pos && at.x >= pos->x && at.x < pos->x + icon.size.w && at.y >= pos->y &&
+                   at.y < pos->y + icon.size.h;
+        });
+    };
+}
 
 Transition GalaxyMapScreen::handle(const InputEvent& event) {
     if (event.type == InputEvent::Type::key_down && event.key == Key::escape) {
