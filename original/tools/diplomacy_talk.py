@@ -17,6 +17,7 @@ from galaxygen import watcom_qsort
 O_PICK_B2 = 0x8B2         # u8: race pick that never talks to others (kept from diplomacy.py)
 O_COUNCIL_VOTE = 0xE72    # s8: empire this one votes for / follows (-1 none; hypothesis: Galactic Council vote)
 O_APP_STATE = 0x117
+CONTROL = 0               # the oracle check's negative control sets 1: three rule values change and the check must fail
 O_TECH_GOV = 0x89F       # u8: government byte the research model reads
 
 
@@ -139,7 +140,7 @@ def peace_partner(d: Dip, a: int) -> int:
     bp = 0
     for i in range(n):
         if d.u8(a, O_CONTACT, i) == 1 and i != a and d.u8(i, O_ELIM) == 0 and council_free(d, a, i) \
-                and not _human(d, i) and s8(d.u8(a, O_TREATY, i)) < 4 and d.i16(i, O_POP) >= bp:
+                and not _human(d, i) and s8(d.u8(a, O_TREATY, i)) < 4 and d.i16(i, O_POP) >= bp + CONTROL:
             best, bp = i, d.i16(i, O_POP)
     if best == -1:
         bp = 0
@@ -279,7 +280,7 @@ def offer_assembly(d: Dip, a: int, b: int, level: int, kind4: int, tech_ok: int,
             return 1
         return 0
     if choice == 2:
-        x = cdiv(count * lvl, s16(ratio)) + d.rnd(3) - 2
+        x = cdiv(count * lvl, s16(ratio)) + d.rnd(3) - 2 + CONTROL
         idx = s16(count - 1 - x)
         if idx < 0:
             idx = 0
@@ -312,7 +313,7 @@ def war_talk(d: Dip, a: int, b: int) -> None:
     v = d.u8(a, O_V717, b)
     if v < 10:
         return
-    w = v - 9
+    w = v - 9 + CONTROL
     seen = d.seen_systems
     e = s16(war_partners(d, a, b)) * 5 - s16(war_partners(d, b, a)) * 5
     e += cdiv(strength_ratio(d, a, b), 10)

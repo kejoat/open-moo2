@@ -22,6 +22,7 @@ sys.path.insert(0, str(HERE.parent))
 sys.path.insert(0, str(HERE))
 import diplomacy as D  # noqa: E402
 import diplomacy_talk as T  # noqa: E402
+import diplomacy_ai as A  # noqa: E402
 import check_diplomacy as C  # noqa: E402
 import check_diplomacy_ai as AI  # noqa: E402
 import check_research as CR  # noqa: E402
@@ -30,7 +31,7 @@ from moo2rng import Moo2Rng  # noqa: E402
 from galaxygen import watcom_qsort  # noqa: E402
 from oracle.emu import OracleError  # noqa: E402
 
-ADDR = dict(swap=0x252C5, partner=0x27A3D, offer=0x4F93B, wartalk=0x4F694, wish=0x501CA, gift=0x2720F, gate=0x2736E, will=0x26FBA)
+ADDR = dict(swap=0x252C5, partner=0x27A3D, offer=0x4F93B, wartalk=0x4F694, messages=0x4EB06, wish=0x501CA, gift=0x2720F, gate=0x2736E, will=0x26FBA)
 STUB_SEEN, STUB_STAR, STUB_STAR_OK, STUB_QUEUE, STUB_QSORT = 0xDBDB8, 0xE5BE3, 0xE4A09, 0x54CC0, 0x133EF4
 G_OFFER_BC, G_OFFER_STAR, G_OFFER_KIND, G_OFFER_TECH = 0x193580, 0x193582, 0x193584, 0x193587
 G_RIVALS = 0x1A310C
@@ -53,6 +54,7 @@ class TalkCheck(C.Check):
         self.galaxy = 0
         self.mlog: list = []
         self.mmodel: list = []
+        self.offer_chance = tuple(int.from_bytes(self.o.read(0x178D54 + 2 * i, 2), 'little', signed=True) for i in range(8))
         self.tier_rank = tuple(self.o.r8(0x17591A + 0x17 * f) for f in range(-1, 83))
         self.seen: dict = {}
         self.stars: tuple = (-1,)
@@ -101,6 +103,7 @@ class TalkCheck(C.Check):
 
     def model(self, t, n, state, stardate, diff, mode):
         d = super().model(t, n, state, stardate, diff, mode)
+        T.CONTROL = int(self.control)
         rt = self.rt
         if self.control:                                    # one changed rule value: the check has to notice
             rt = dataclasses.replace(rt, cost=tuple(c + (i % 3) * 1000 for i, c in enumerate(rt.cost)))
@@ -108,7 +111,7 @@ class TalkCheck(C.Check):
         d.research = (rt, self.ai)
         d.tech_options = self.opts
         tier = tuple(x + 1 if (self.control and i == 5) else x for i, x in enumerate(self.tier_rank))
-        d.tables = dataclasses.replace(d.tables, tier_rank=tier)
+        d.tables = dataclasses.replace(d.tables, tier_rank=tier, offer_chance=self.offer_chance)
         self.mmodel = []
 
         def seen(a, b):
@@ -237,6 +240,14 @@ class TalkCheck(C.Check):
            case=(wa, wb))
         go("gift", lambda: o.call(ADDR["gift"], eax=wa, edx=wb), lambda d: T.gift_tech(d, wa, wb), case=(wa, wb))
         go("wish", lambda: o.call(ADDR["wish"], eax=wa, edx=wb), lambda d: _wish_model(d, self, wa, wb), case=(wa, wb))
+        # the whole message chooser of part 2 with every routine real (war talk, wishes, offers) instead of stand-ins
+        tm = AI.message_table(rng, t, n)
+        for p in range(D.SLOTS):
+            base = p * D.REC
+            for o2 in range(8):
+                tm[base + 0x817 + 2 * o2:base + 0x819 + 2 * o2] = t[base + 0x817 + 2 * o2:base + 0x819 + 2 * o2]
+                tm[base + 0x717 + o2] = t[base + 0x717 + o2]
+        go("messages", lambda: o.call(ADDR["messages"]), lambda d: A.ai_messages(d), case=n, t=tm)
         a = rng.randrange(n)
         sd2 = rng.choice([35150, 35151, 36000, 40000, 35149, stardate])
         go("partner", lambda: _call_partner(o, a), lambda d: _partner_model(d, a, self), case=a, stardate=sd2)

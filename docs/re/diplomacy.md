@@ -93,9 +93,9 @@ step (0x50AD1).
 | 1 | `pending_actions` 1FFED | for every ordered pair of non-eliminated empires: pending 0 -> `declare_war`, 1 -> `make_peace`, 2 -> `break_treaty`; the byte becomes 0xFF | verified (oracle), (run) |
 | 2 | `turn_begin` 5090C | `relax_relations`; moves `event_amount` to `last_event` and clears the event and message arrays; ticks `bond` (> 0 -> -1, both sides); a **peace treaty whose bond reached 0 ends** (treaty 0); ticks the war length counter (limited war and war, stops at 250) | verified (oracle) |
 | 2a | `relax_relations` 50DAC | per pair (not in total war) and per component: `if < 0: += rnd(5)`, then `if < 50: += rnd(5)`; component 3 clamped to -200..200 | verified (oracle) |
-| 3 | AI planners 252A7 | AI asks the human (53EDB), scare events, event reaction, AI-AI treaties (2552D), the war planner (25DF1), peace ending (2670A); section 6 | verified (oracle) except 53EDB (static) |
+| 3 | AI planners 252A7 | AI asks the human (53EDB), scare events, event reaction, AI-AI treaties (2552D), the war planner (25DF1), peace ending (2670A), the tech swap (252C5); sections 6 and 6.8 | verified (oracle) except 53EDB (static) |
 | 4 | `attitude_drift` 4DD6B | section 3.1 | verified (oracle) |
-| 5 | AI messages to the human 4EB06 | chooses `message` per AI; section 6.6 | verified (oracle) with stand-ins |
+| 5 | AI messages to the human 4EB06 | chooses `message` per AI; sections 6.6 and 6.7 | verified (oracle), also with the war talk, wishes and offer assembly real (stand-ins only for galaxy lookups) |
 | 6 | `turn_end` 4DAB2 | clears unmet pairs, `pressure_on_humans`, change notices, saves `treaty_prev`, food-deficit counter (+1 per turn with negative food, else 0), **all four components +10 (capped at 0)**, countdowns, the turns-in-contact counters | verified (oracle) |
 
 **3.1 Attitude drift (`attitude_drift`).** (a) For every pair `i < j` with at least one AI: with 50% and `att[i][j] < -50` and `bond[i][j] > 0` a
@@ -172,8 +172,10 @@ Model: [`original/tools/diplomacy_ai.py`](../../original/tools/diplomacy_ai.py);
 (*verified (oracle)* 2026-12-15: whole eight-record table, random state and, in the second pass, the argument of every draw equal for
 3,000 random tables per routine and pass; negative control fails). The per-turn AI planner pass (0x252A7, between `turn_begin` and
 `attitude_drift`) runs, in this order: ask of the human (0x53EDB, static, not ported), scare events (0x25C7C), reaction to events (0x252D5), AI-AI
-treaties (0x2552D, which ends with the alliance clean-up 0x25BC6), war planner (0x25DF1), peace ending (0x2670A); after them a tech
-swap between AIs that trade (the loop at the end of 0x252A7; *hypothesis*, not ported).
+treaties (0x2552D, which ends with the alliance clean-up 0x25BC6), war planner (0x25DF1), peace ending (0x2670A); after them the tech
+swap between AIs (the loop at the end of 0x252A7, entry 0x252C5; ported in part 3, 6.8). Part 3 (#110, sections 6.5 to 6.8) adds
+[`original/tools/diplomacy_talk.py`](../../original/tools/diplomacy_talk.py) and its check
+[`original/tools/oracle/check_diplomacy_talk.py`](../../original/tools/oracle/check_diplomacy_talk.py).
 
 **6.1 Reaction to events (`ai_react_events`, 0x252D5, verified (oracle)).** Per ordered pair of AIs (neither human) whose strongest event
 of the turn exists (`event_amount` not 0 and not 10000, `event_kind` not 0): `step` = 2 when a treaty 1..3, a trade or research treaty or a
@@ -232,15 +234,16 @@ components -190 / -120 after the +10 recovery).
 
 **6.5 Peace ending (`ai_peace`, 0x2670A, verified (oracle)).** For two AIs at (limited) war that have met: with `c` = the number of
 humans the first AI is at war with (besides the other), the war ends when `90 - 15 x difficulty - 20 c` is below the war length (`+0x717`).
-The choice of a partner who brokers the peace (0x27A3D, *not ported*) returns -1 (human, or earlier than turn 150) for a plain
-`make_peace(j, i)`; otherwise two message screens open instead (stubbed in the check). **verified (run)** (2026-12-15): two AIs at war with war length 200
+The choice of a partner who brokers the peace (`peace_partner`, 0x27A3D, ported in part 3, 6.8) returns -1 (human, earlier than turn 150, or a failed
+roll) for a plain `make_peace(j, i)`; otherwise two message screens open instead (stubbed in the check). **verified (run)** (2026-12-15): two AIs at war with war length 200
 made peace in the next turn end (treaty 3 on both sides, bond 30, war length 201 from the turn-begin tick).
 
-**6.6 AI messages to the human (`ai_messages`, 0x4EB06, verified (oracle) with four stand-ins).** The model ports the chooser 0x4EB06
+**6.6 AI messages to the human (`ai_messages`, 0x4EB06, verified (oracle)).** The model ports the chooser 0x4EB06
 and the routines 0x4F0DC (`react_to_event`), 0x4F59B (`war_counter_message`), 0x4FE25 (`pact_event_message`), 0x2689D and 0x4FD30
 (`ally_war_message`, `ally_peace_message`); whole table, random state, the order and arguments of the stand-in calls and the draw
-arguments are equal in the oracle check. Stand-ins (emulator and model, not ported): the offer assembly 0x4F93B (what an AI offers: a
-tech, BC, a treaty), the offer queue 0x54CC0, the war-time talk 0x4F694 and the AI's own wishes 0x501CA.
+arguments are equal in the oracle check of part 2 (`check_diplomacy_ai.py`, with the offer assembly 0x4F93B, the offer queue 0x54CC0, the war-time talk
+0x4F694 and the AI's own wishes 0x501CA as stand-ins). Part 3 ported those (6.7) and checks the chooser again with all of them real
+(`check_diplomacy_talk.py`, case `messages`: only the offer queue and three galaxy lookups are replaced).
 Per AI `i` and human `j` that have met, with no message queued yet (`message` = 0) and not both at total war after total war:
 
 - **Total-war mode** (0x1920E2 = 3): event kinds 1..11 give message 0x7B with chance `|amount / 10|` percent.
@@ -261,11 +264,60 @@ Per AI `i` and human `j` that have met, with no message queued yet (`message` = 
 - The messages themselves are texts of the diplomacy archive (numbers only here); what the AI offers is decided by the offer assembly
   (open, section 7).
 
+**6.7 Offers, war talk and wishes (part 3, #110; all verified (oracle) 2026-12-15: whole table, random state and draw arguments).**
+
+- **Offer assembly `build_offer` (0x4F93B)**: `(taker, giver, level, treaty ok; stack: tech ok, BC ok, system ok)`, level 1..10 (clamped, 0 = nothing).
+  Four kinds can be offered: *treaty* (only level <= 6; the treaty byte 0x193584 = 2 from level 3, else 1), *BC* (upkeep of the taker x 10 x level, at
+  most the giver's treasury, rounded down to tens below 100 and hundreds above, at most 32000; the level must not exceed treasury / upkeep / 10, at most 10),
+  *system* (level >= 6; one injected lookup for the system, one for its fitness) and *tech*: the techs the giver knows, valued by the AI value routine of
+  the taker ([`research.md`](research.md) 4.2), sorted by value (the C library sort, ties in its order), usable when the level does not exceed the
+  ratio of the best research tiers (10 when the giver's best tier is at least the taker's, else 10 x giver / taker, at least 1). The choice among the
+  allowed kinds draws rnd(3) for the system, rnd(3) for the tech, rnd(2) for the treaty (a draw of 1, or no other kind left, picks it), else BC. The tech is
+  position `count - 1 - (count x level / ratio + rnd(3) - 2)` of the sorted list, clamped. Results go to four globals (0x193580 BC word, 0x193582 system word,
+  0x193584 treaty byte, 0x193587 tech byte) that the callers copy into the record.
+- **War talk `war_talk` (0x4F694)**, called while an AI is at war with a human: needs the war length counter (+0x717) >= 10. Score `e` = 5 x (the AI's war partners -
+  the human's) + strength ratio / 10 - 10 + 40 x (systems with an AI fleet that the human sees) - 20 x (systems with a human fleet that the AI sees) + byte +0x7EE +
+  reputation / 2 + trade volume ratio / 10 - personality bias / 5 + 20 x (for every third empire: its systems that the human sees). The chance to talk is
+  (counter - 9) / sqrt(e + 3) percent for e >= 0 and -e x (counter - 9) percent (16 bit) below; if rnd(100) is above it nothing happens and the counter stays.
+  Then e < -10: an offer is built from the human's side at level (-e - 10) / 5 + 2 (message 0x55 and the offer queued when it works, else 0x53);
+  e > 10: an offer from the AI at level (e - 10) / 5 + 2 (0x54 and queued, else 0x53); otherwise 0x53. The counter is reset in all three cases.
+- **Wishes `ai_wish` (0x501CA)**, from the message chooser when nothing else was chosen, not at war: first the **gate** (0x2736E): score
+  10 - relation0 / 20 - reputation / 20 + attitude / 20 - officer / 15 + 3 x (+0x827) + 4 x difficulty - personality bias / 5, minus 4 / 8 when the other side
+  has a pact / an alliance with the AI, minus 5 for the other's government 3, clamped to 0..40; the wish is voiced when rnd(100) <= (+0x817 wish pressure) /
+  (score^2 / 50 + 1). Then three draws of rnd(20), each can set the wish, the last one stays: 1..5 tech swap offer, 6..9 alliance request (only without any treaty),
+  10..12 trade (attitude >= 0, none yet), 13..15 research treaty (attitude >= 0, none yet), 16..18 upgrade of a non-aggression pact, 19..20 (not allied, 1 in 3,
+  attitude >= 0) a wish that has no handler. Outcomes: the alliance request (message 0x61) and the pact upgrade (0x62) come when rnd(500 - 50 x difficulty + 2 x
+  bias) (350 for the pact) is at least the strength ratio; trade (0x63) and research treaty (0x64) when ratio + 1 + 50 x difficulty - 2 x bias (16 bit, minus 25 with a
+  pact, 50 with an alliance) is at most rnd(300) (ratio = upkeep of the AI x 100 / (the other's upkeep + 1), resp. the same with the empire scores); the tech swap
+  offer (`gift_tech`, 0x2720F, message 0x65): the AI picks one of the better half of the techs the other knows (value x 2, one draw), asks value x willingness / 100
+  (0x26FBA: a draw 1..150 + reputation - 25 x difficulty + 50 (pick +0x8B3) + 50 (government 3) + bias; positive: +100, negative: 10000 / (100 - v)) and only
+  offers when it has a tech that the other values at most at that price (price in +0x78F, tech in +0x7AF). A trade wish that fails tries an offer about a third
+  empire (message 0x7D, BC word / tech byte / third empire in +0x7CC / +0x7DC / +0x7E4): candidates are met by both, not at war with the other, disliked
+  (attitude <= -50), with the AI's war counter against them >= 20 and a positive +0x6EF value larger than theirs; the original then divides the +0x6EF values of the record
+  **after the last empire** (a stray register holds the loop end instead of the chosen empire), so the level is `+0x6EF[n] / (+0x6EF[n] + 1)` of that empty slot, at most 6.
+  Every wish path ends by clearing the wish pressure (+0x817) of both sides (0x27507).
+
+**6.8 Tech swap and peace partner (part 3, #110; verified (oracle) 2026-12-15).**
+
+- **Tech swap (0x252C5)**: for each AI i (not human, no race pick +0x8B2) on the turn where `stardate mod empires = i`, and every other AI j that i has met: with
+  rnd(100) < attitude + 50 and then rnd(4) <= difficulty both give the other the **most valuable** tech that they have and the other lacks and may get; the
+  value is the cost of the tech's research field (x 1000 for techs of kind 0x27), higher wins, equal values keep the first; both sides need one. The gain routine is the
+  research model's. **verified (run)** (2026-12-15, start save, difficulty poked to 4, attitude 0x7F, contact and one tech per AI poked): AIs 1 and 2 (stardate 35001 mod 5 = 1)
+  swapped their techs in the next turn end; the pair 3/4 did not (not their index).
+- **Peace partner `peace_partner` (0x27A3D)**: -1 for humans and before turn 150 (stardate - 35000 < 150). Two ratios: the AI's population in percent of the largest other
+  population, and its mean power value about the empires it knows in percent of it; when either is below 26 the score starts at 5 and is scaled by (26 - ratio) / 12
+  per ratio; the other score is s^2 x 100 / (pop + s)^2 with s = the sum of +0x6FF of the AI (16 bit); the larger counts. The AI looks for a partner only when rnd(100) is not
+  above the score: the largest-population AI it has met, not at war with it, no human, and not tied by the council vote relation (+0xE72, *hypothesis*: Galactic Council
+  vote); then fall-backs that look for a *smaller* population starting from 0 (so only a negative one could win; kept) and, on difficulty below 3, the largest of all it has met.
+
 ## 7. Open points
 
-- Not ported: the offer assembly 0x4F93B and its tech-value helpers, the war-time talk 0x4F694 and the AI wishes 0x501CA (stand-ins in the
-  check), the AI-asks-the-human step 0x53EDB, the partner choice 0x27A3D, the tech swap at the end of 0x252A7 and the audience answer
-  routine 0x5272D (section 5.3 only lists the hardness numbers).
+- Not ported: the AI-asks-the-human step 0x53EDB (with its helper 0x544A1) and the audience answer routine 0x5272D (section 5.3 only lists the hardness numbers);
+  the galaxy lookups the offers use (0xDBDB8 systems seen, 0xE5BE3 / 0xE4A09 a system to offer) are injected stand-ins in the check. The original's C library sort runs
+  segment-register moves that the emulator does not execute, so the check replaces it by the ported library sort (`galaxygen.watcom_qsort`, verified there against recorded
+  games) on both sides.
+- Live: an AI wish towards a human (wish pressure and contact poked, one turn) produced no message and left the pressure unchanged (2026-12-15), so the message chooser's own
+  trigger conditions (when the original calls it) are still open; the offers and wishes are checked in the emulator only.
 - Per-turn recovery in a war: the human-side components after one war turn read -185 (model of the routines checked here: -190 + the rnd(5) pair of
   `relax_relations`, **verified (run)** to within that random pair).
 - What +0x6CF, +0x6E7, +0x757..+0x777, +0x7DC..+0x7CC (AI plan fields) and +0x60C / +0x60E mean beyond the way the planners use them.

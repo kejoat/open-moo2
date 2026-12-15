@@ -6,8 +6,8 @@ Second part of `diplomacy.py` (rules: docs/re/diplomacy.md section 6). Same conv
 Routines that start screens or messages are not part of the model; the choice of a peace partner is ported in
 `diplomacy_talk.py` (#110) and may be replaced by a stand-in that the caller injects (`Dip.peace_partner`).
 
-Routine order of the AI planner pass (`ai_planners`): asks of the human (not ported), tech swap of trading partners,
-scare events, reaction to events, AI-AI treaties, war planner, peace ending.
+Routine order of the AI planner pass (`ai_planners`): asks of the human (not ported), scare events, reaction to events,
+AI-AI treaties, war planner, peace ending, tech swap (`diplomacy_talk.tech_swap`).
 """
 from __future__ import annotations
 
@@ -23,6 +23,22 @@ O_FLUX_FLAG = 0x8BC    # u8 per record: while the hyperspace flux event runs onl
 O_MIL = 0x60C          # s16 per record: a strength count the AI compares in `scare_events` (hypothesis: fleet size)
 O_WAR_CAUSE = 0x787    # u8[8]: the third empire whose attack made a pact partner declare war
 EV_MESSAGE_ONLY = 10000
+
+
+# The routines of part 3 (#110) are ported in diplomacy_talk.py; a caller (the part-2 check) may still inject a stand-in.
+def _offer(d: Dip, eax: int, edx: int, ecx: int, ebx: int, stack: tuple) -> int:
+    from diplomacy_talk import build_offer_call
+    return d.build_offer(eax, edx, ecx, ebx, stack) if d.build_offer else build_offer_call(d, eax, edx, ecx, ebx, stack)
+
+
+def _war_talk(d: Dip, a: int, b: int) -> None:
+    from diplomacy_talk import war_talk
+    d.war_talk(a, b) if d.war_talk else war_talk(d, a, b)
+
+
+def _wishes(d: Dip, a: int, b: int) -> None:
+    from diplomacy_talk import ai_wish
+    d.wishes(a, b) if d.wishes else ai_wish(d, a, b)
 
 
 def _human(d: Dip, p: int) -> bool:
@@ -349,6 +365,22 @@ def _mark_strong_neighbours(d: Dip, i: int, kind: list, why: list) -> None:
                     why[k] = 0x71
 
 
+# --- the whole planner pass -----------------------------------------------------------------------------------------
+def ai_planners(d: Dip, ask_human=None) -> list:
+    """0x252A7: the per-turn AI planner pass in the original's order. The AI's ask of the human (0x53EDB) is not ported; a caller
+    may pass a stand-in. Returns the log of the peace ending."""
+    from diplomacy_talk import tech_swap
+    if ask_human:
+        ask_human(d)
+    scare_events(d)
+    ai_react_events(d)
+    ai_treaties(d)
+    war_planner(d)
+    log = ai_peace(d)
+    tech_swap(d)
+    return log
+
+
 # --- AI messages to the human -------------------------------------------------------------------------------------------
 # `message` (+0x657) is the number of the message the AI wants to show the human; numbers only, texts are the player's data.
 O_WAR_PLAN_BYTE = 0x7CB   # u8 per record: the empire an AI plans to attack (0xFF none); cleared by the event handler
@@ -386,7 +418,7 @@ def react_to_event(d: Dip, a: int, b: int) -> None:
     if amt == 0:
         return
     if s8(d.u8(a, O_TREATY, b)) >= 4:
-        d.war_talk(a, b)
+        _war_talk(d, a, b)
         return
     if not ((d.u8(b, O_PICK_B2) != 1 and d.u8(a, O_PICK_B2) != 1) or amt == -10000):
         return
@@ -422,7 +454,7 @@ def react_to_event(d: Dip, a: int, b: int) -> None:
     if ref == 2 and has_deal:
         pv = 6 if (d.u8(a, O_PERS) == 4 and d.u8(a, O_V727, b) == 1) else d.u8(a, O_PERS)
         if d.rnd(100) <= d.tables.offer_chance[pv]:
-            if d.build_offer(a, b, 1, 6, (1, 1, 1)):
+            if _offer(d, a, b, 1, 6, (1, 1, 1)):
                 d.set8(a, O_EV_POOL, b, kind + 0x1B)
                 d.effects.append(("queue_offer", a, b))
                 return
@@ -458,7 +490,7 @@ def pact_event_message(d: Dip, a: int, b: int) -> None:
             d.set8(a, O_EV_POOL, b, 0x5E)
             return
         if d.rnd(3) == 1:
-            ok = d.build_offer(b, a, 0, 4, (1, 1, 0))
+            ok = _offer(d, b, a, 0, 4, (1, 1, 0))
             if ok:
                 w, by = d.offer_globals
                 d.set16(a, O_OFFER_WORD, b, w)
@@ -468,7 +500,7 @@ def pact_event_message(d: Dip, a: int, b: int) -> None:
                 return
         d.set8(a, O_EV_POOL, b, 0x5C)
     elif kind == 0x10:
-        if d.rnd(4) == 1 and d.build_offer(b, a, 0, 4, (1, 1, 0)):
+        if d.rnd(4) == 1 and _offer(d, b, a, 0, 4, (1, 1, 0)):
             d.set8(a, O_EV_POOL, b, 0x60)
             d.effects.append(("queue_offer", a, b))
         else:
@@ -563,13 +595,13 @@ def ai_messages(d: Dip) -> None:
                 elif kind == 0x17:
                     d.set8(i, O_EV_POOL, j, 0x6F)
                 if d.u8(i, O_EV_POOL, j) == 0 and s8(d.u8(i, O_TREATY, j)) > 3:
-                    d.war_talk(i, j)
+                    _war_talk(d, i, j)
                 if d.u8(i, O_EV_POOL, j) == 0:
                     ally_peace_message(d, i, j)
                 if d.u8(i, O_EV_POOL, j) == 0:
                     ally_war_message(d, i, j)
                 if d.u8(i, O_EV_POOL, j) == 0:
-                    d.wishes(i, j)
+                    _wishes(d, i, j)
             m = d.u8(i, O_EV_POOL, j)
             if ((0x12 < m < 0x39) or (0x55 < m < 0x6C) or (0x7B < m < 0x7E)) and (d.u8(i, O_PICK_B2) == 1 or d.u8(j, O_PICK_B2) == 1):
                 d.set8(i, O_EV_POOL, j, 0)
