@@ -29,6 +29,11 @@
 - **Mouse:** the game sees relative motion only; the tool homes the pointer into the corner, then moves in mickeys.
   Default gain 0.645 (`--gx/--gy`) measured on the installer and the game menu: 1 X pixel moves the pointer about
   1.55 game pixels here.
+  **Narrow targets need `--exact`** (2026-12-15, #146): inside the 1.31 game the default gain leaves the pointer 1.5 %
+  short (7 px at x = 427) and the homing leaves y a few pixels low, so 11-pixel scroll arrows and 5 x 5 map stars were
+  missed (that was the "clicks do not register" problem of #114 / #133; the game's own mouse code is fine). `mouse X Y
+  left --exact` uses gain 0.6548 and reads the game's pointer variable back over REST to correct it (ORION2.EXE 1.31
+  only: data VA 0x1B3A36 + 0x21E000, y then x as s16).
 - **Timing:** key presses before the game reads input are lost; `boot` waits 20 s after the start, then presses ESC
   every 4 s until the main menu's green panel is detected (two ESC are needed: logo + intro).
 - A DOS-prompt session needs a few seconds after `run ... dos` before keys are accepted (the autoexec still prints).

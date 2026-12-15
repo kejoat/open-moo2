@@ -570,6 +570,31 @@ def click(x: X11, right=False):
     x.sync()
 
 
+# ORION2.EXE 1.31 (DOS4GW): the game's own pointer position (two s16, y then x); linear address = data VA + 0x21E000
+MOO2_POINTER_LINEAR = 0x1B3A36 + 0x21E000
+EXACT_GAIN = 0.6548  # mickeys per game pixel measured inside the game (0.645 lands 1.5 % short: 7 px at x = 427)
+
+
+def game_pointer(inst):
+    y, px = struct.unpack('<hh', inst.api(f'memory/{hex(MOO2_POINTER_LINEAR)}/4'))
+    return px, y
+
+
+def exact_correct(inst, x, a):
+    """Reads the game's pointer back and nudges it onto X,Y with relative moves (the homing leaves y a few pixels off)."""
+    for _ in range(3):
+        px, py = game_pointer(inst)
+        dx, dy = a.x - px, a.y - py
+        if dx == 0 and dy == 0:
+            return
+        x.move(round(dx * a.gx), round(dy * a.gy))
+        x.sync()
+        time.sleep(0.25)
+    px, py = game_pointer(inst)
+    if (px, py) != (a.x, a.y):
+        log.warning('pointer at %d,%d after the correction, wanted %d,%d', px, py, a.x, a.y)
+
+
 def cmd_mouse(a):
     """The game only reads relative motion (mickeys): slam the pointer into the top-left corner with big relative
     moves, then move X,Y mickeys in small steps (1 mickey = 1 game pixel, as tools/dosbox/mouse.ps1).
@@ -604,6 +629,8 @@ def cmd_mouse(a):
             x.sync()
         else:
             goto(0, 0, a.x, a.y)
+            if a.exact and a.action != 'drag':
+                exact_correct(inst, x, a)
         if a.action in ('left', 'right'):
             click(x, a.action == 'right')
         elif a.action in ('down', 'drag'):
@@ -784,6 +811,9 @@ def main():
                    help='down = press and keep it, up = release (X Y ignored), drag = press at X Y, move to --to, keep')
     m.add_argument('--to', type=int, nargs=2, metavar=('X2', 'Y2'), default=(0, 0), help='drag target')
     m.add_argument('--rel', action='store_true', help='no homing: X Y are mickey deltas from the current pointer')
+    m.add_argument('--exact', action='store_true',
+                   help='MOO2 1.31 only: gain %s and a read-back of the game pointer (REST) so that narrow targets '
+                        '(scroll arrows, 5 x 5 map stars) hit; the default gain misses them by up to 7 px' % EXACT_GAIN)
     m.add_argument('--gx', type=float, default=0.645, help='mickeys per pixel, x')
     m.add_argument('--gy', type=float, default=0.645, help='mickeys per pixel, y')
     add('click').add_argument('button', nargs='?', default='left', choices=('left', 'right'))
@@ -798,6 +828,8 @@ def main():
     add('stop').add_argument('--all', action='store_true')
     sub.add_parser('list')
     a = ap.parse_args()
+    if getattr(a, 'exact', False):
+        a.gx = a.gy = EXACT_GAIN
     logging.basicConfig(level=[logging.WARNING, logging.INFO, logging.DEBUG][min(a.verbose, 2)],
                         format='%(name)s: %(levelname)s: %(message)s')
     if sys.platform != 'linux':
