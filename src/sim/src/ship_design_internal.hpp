@@ -1,0 +1,50 @@
+#pragma once
+// Offsets and helpers shared by the ship design sources (not part of the public interface). Own names; layouts in
+// docs/re/ship-design.md and docs/re/formats/save.md.
+#include <cstdint>
+
+#include "economy_internal.hpp"
+#include "openmoo2/sim/record_table.hpp"
+
+namespace openmoo2::sim::dsg {
+
+using econ::s16;
+using econ::s8;
+
+// Player record.
+inline constexpr int kPlControl = 0x28, kPlEmpireFlag = 0x24, kPlFieldState = 0xC4, kPlTechState = 0x117,
+                     kPlRepeat = 0x21C, kPlHullSpaceTech = 0x170, kPlGovernment = 0x89F, kPlOfficerFtl = 0x8BC,
+                     kPlTheme = 0x205, kPlTheme2 = 0x206, kPlAcc1 = 0x8A5, kPlAcc2 = 0x8A6, kPlSpecialBlock = 0x8BB,
+                     kPlShieldSpecialTech = 0x168;
+// Design record (and the start of a ship record).
+inline constexpr int kDHull = 0x10, kDShield = 0x12, kDDrive = 0x13, kDFtl = 0x14, kDComputer = 0x15, kDArmour = 0x16,
+                     kDSpecials = 0x17, kDWeapons = 0x1C, kDPicture = 0x5C, kDOwner = 0x5D, kDCost = 0x5E,
+                     kDSpeed = 0x60, kDStardate = 0x61;
+// Ship record.
+inline constexpr int kShOwner = 0x63, kShMode = 0x64;
+// Template.
+inline constexpr int kTShield = 0x11, kTShieldCost = 0x13, kTShieldSpace = 0x15, kTDrive = 0x1B, kTParsecs = 0x1D,
+                     kTDriveCost = 0x1F, kTDriveSpace = 0x21, kTSpeed = 0x25, kTArmourSpace = 0x29, kTComputer = 0x2B,
+                     kTComputerCost = 0x2D, kTFuel = 0x2F, kTArmour = 0x31, kTArmourCost = 0x33, kTWId = 0x35,
+                     kTWCount = 0x45, kTWArc = 0x55, kTWMods = 0x5D, kTWCost = 0x6D, kTWSpace = 0x8D, kTWAmmo = 0xAD,
+                     kTSId = 0xB5, kTSCost = 0xC5, kTSSpace = 0xD5, kTHull = 0xE5, kTPicture = 0xE7, kTHullSpace = 0xE9,
+                     kTSpaceUsed = 0xED, kTCost = 0xF1, kTNWeapons = 0xF6, kTNSpecials = 0xF8;
+inline constexpr int kSlots = 8;
+
+[[nodiscard]] constexpr std::int64_t s32(std::int64_t v) noexcept {
+    return static_cast<std::int32_t>(static_cast<std::uint32_t>(static_cast<std::uint64_t>(v)));
+}
+[[nodiscard]] inline int g16(const RecordTable& t, int o) noexcept {
+    return t.i16(0, o);
+}
+[[nodiscard]] inline std::int64_t g32(const RecordTable& t, int o) noexcept {
+    return static_cast<std::int32_t>(t.u32(0, o));
+}
+inline void p16(RecordTable& t, int o, std::int64_t v) noexcept {
+    t.w16(0, o, v);
+}
+inline void p32(RecordTable& t, int o, std::int64_t v) noexcept {
+    t.w32(0, o, v);
+}
+
+}  // namespace openmoo2::sim::dsg

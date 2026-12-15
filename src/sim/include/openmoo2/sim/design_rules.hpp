@@ -1,0 +1,65 @@
+#pragma once
+// Typed rule values of the ship design, built from data/rules/<set>/design.rules plus the research chain of
+// research.rules (docs/re/ship-design.md, docs/tools/rule-tables.md). Plain data, no I/O; see economy_rules.hpp for the
+// pattern. Components are rows (hull class, weapon id, special bit, shield / computer / drive / armour type); which
+// technology gives which component is in the tables, the arithmetic stays in the code.
+#include <array>
+#include <cstdint>
+#include <string>
+
+#include "openmoo2/core/expected.hpp"
+#include "openmoo2/core/rule_file.hpp"
+#include "openmoo2/sim/galaxy_rules.hpp"
+#include "openmoo2/sim/research_rules.hpp"
+
+namespace openmoo2::sim {
+
+inline constexpr int kDesignHulls = 9;
+inline constexpr int kDesignWeapons = 46;
+inline constexpr int kDesignSpecials = 40;
+inline constexpr int kDesignShields = 6;
+inline constexpr int kDesignComputers = 6;
+inline constexpr int kDesignDrives = 7;
+inline constexpr int kDesignArmours = 7;
+inline constexpr int kDesignWeaponMods = 15;
+inline constexpr int kDesignFuels = 6;
+inline constexpr int kDesignAiWeightRows = 48;
+inline constexpr int kDesignAiDevices = 12;
+inline constexpr int kDesignAiWishes = 83;
+
+struct DesignRules {
+    // columns: cost, space, hit points, combat scale, beam / missile / special / bomb counts, auto-resolve hit points
+    RuleMatrix<kDesignHulls, 9> hull{};
+    // columns: technology, kind, base space, base cost, rank, top damage
+    RuleMatrix<kDesignWeapons, 6> weapon{};
+    // columns: technology, space x6, cost x6, exclusion list x5, a sixth word, effect kind, effect value
+    RuleMatrix<kDesignSpecials, 21> special{};
+    // columns: technology, space x6, cost x6, level
+    RuleMatrix<kDesignShields, 14> shield{};
+    // columns: technology, cost x6, attack percent
+    RuleMatrix<kDesignComputers, 8> computer{};
+    // columns: technology, space x6, cost x6, combat speed full hull x6, empty hull x6, parsecs per turn
+    RuleMatrix<kDesignDrives, 26> drive{};
+    // columns: technology, hit point bonus percent, cost percent
+    RuleMatrix<kDesignArmours, 3> armour{};
+    // columns: group, cost percent change, space percent change
+    RuleMatrix<kDesignWeaponMods, 3> weapon_mod{};
+    // columns: technology, range in parsecs
+    RuleMatrix<kDesignFuels, 2> fuel{};
+    RuleMatrix<kDesignAiWeightRows, 12> ai_weights{};  // row = 6 x table + hull class
+    RuleMatrix<kDesignAiDevices, 2> ai_devices{};      // id, kind (0 special bit, 1 other)
+    RuleMatrix<kDesignWeapons, 3> weapon_flags{};      // flag byte A, flag byte B, allowed modifier mask
+    RuleMatrix<kDesignAiWishes, 3> ai_wish{};          // list, id, kind
+    std::array<std::int32_t, 6> ai_hull_min{};
+    std::int32_t unmapped_next = 0;
+    // The research chain the miniaturization level follows (research.rules).
+    std::array<std::int32_t, kResearchFields> field_next{};
+    std::array<std::int32_t, kResearchFields> field_tier{};
+    std::array<std::int32_t, kResearchApps> app_field{};
+    std::array<std::int32_t, kResearchApps> app_kind{};
+
+    // Reads and validates every design.* entry; the error names the entry, file and line.
+    [[nodiscard]] static Expected<DesignRules, std::string> from_rule_file(const RuleFile& file);
+};
+
+}  // namespace openmoo2::sim

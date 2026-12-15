@@ -10,6 +10,7 @@
 #include "openmoo2/core/rule_file.hpp"
 #include "openmoo2/sim/combat_rules.hpp"
 #include "openmoo2/sim/council_rules.hpp"
+#include "openmoo2/sim/design_rules.hpp"
 #include "openmoo2/sim/diplomacy_rules.hpp"
 #include "openmoo2/sim/economy_rules.hpp"
 #include "openmoo2/sim/espionage_rules.hpp"
@@ -48,6 +49,7 @@ struct GameRules {
     sim::DiplomacyRules diplomacy{};
     sim::EspionageRules espionage{};
     sim::MovementRules movement{};
+    sim::DesignRules design{};
 };
 [[nodiscard]] Expected<GameRules, std::string> load_game_rules(const std::filesystem::path& root,
                                                                std::string_view base = kClassicRuleSet,
