@@ -249,3 +249,68 @@ TEST_CASE("economy: a pop that the empire cannot feed starves, the last pop of t
     econ.apply_colony_changes(0, false);
     CHECK(s.colonies.u8(0, 0x0A) == 1);  // the last pop of the owner is protected
 }
+
+TEST_CASE("economy: the turn with production reproduces the model", "[economy]") {
+    const EconomyRules rules = classic_economy_rules();
+    for (const auto& c : economy_cases::all()) {
+        const EconomyState start = make_state(c);
+        EconomyState s = start;
+        Economy econ(s, rules);
+        econ.all_colony_calculations();
+        s.rng.set_seed(c.seed);
+        econ.apply_all_colony_changes(c.spy_added);
+        const auto compare_effects = [&s](const economy_cases::Stage& stage, const std::string& tag) {
+            REQUIRE(s.effects.size() == stage.effects.size());
+            for (std::size_t i = 0; i < s.effects.size(); ++i) {
+                CHECK(static_cast<int>(s.effects[i].kind) == stage.effects[i].kind);
+                CHECK(s.effects[i].colony == stage.effects[i].colony);
+                CHECK(s.effects[i].value == stage.effects[i].value);
+            }
+            static_cast<void>(tag);
+        };
+        expect_tables(start, s, c.apply, std::string(c.name) + " apply");
+        CHECK(s.rng.seed() == c.apply.rng);
+        compare_effects(c.apply, c.name);
+        econ.all_colony_calculations();
+        expect_tables(start, s, c.turn, std::string(c.name) + " turn");
+        CHECK(s.faults() == 0);
+    }
+}
+
+TEST_CASE("economy: a finished building is added, its upkeep value goes to the treasury", "[economy]") {
+    const EconomyRules rules = classic_economy_rules();
+    EconomyState s = make_state(economy_cases::all().front());
+    Economy econ(s, rules);
+    econ.all_colony_calculations();  // industry 11, no industry upkeep
+    s.colonies.w16(0, 0x115, 7);     // building 7: cost 60, upkeep 1
+    s.colonies.w16(0, 0x117, 0xFFFF);
+    s.colonies.w16(0, 0x125, 55);  // 55 + 11 = 66
+    econ.apply_colony_changes(0, true);
+    CHECK(s.colonies.u16(0, 0x115) == 0xFFFF);  // the queue head is empty again
+    CHECK(s.colonies.i16(0, 0x125) == 6);       // 66 - 60 carried on
+    CHECK(s.colonies.u16(0, 0x123) == 7);       // last completed item
+    CHECK(s.players.u32(0, 0x32) == 1);
+    bool added = false;
+    for (const auto& e : s.effects) {
+        added = added || (e.kind == EffectKind::add_building && e.colony == 0 && e.value == 7);
+    }
+    CHECK(added);
+}
+
+TEST_CASE("economy: freighters add capacity and an unfinished item only stores its progress", "[economy]") {
+    const EconomyRules rules = classic_economy_rules();
+    EconomyState s = make_state(economy_cases::all().front());
+    Economy econ(s, rules);
+    econ.all_colony_calculations();
+    s.colonies.w16(0, 0x115, 0xFFF1);  // freighters: cost 50
+    s.colonies.w16(0, 0x117, 0xFFFF);
+    s.colonies.w16(0, 0x125, 10);  // 10 + 11 = 21: not enough
+    econ.apply_colony_changes(0, true);
+    CHECK(s.colonies.u16(0, 0x115) == 0xFFF1);
+    CHECK(s.colonies.i16(0, 0x125) == 21);
+    s.colonies.w16(0, 0x125, 45);  // 45 + 11 = 56: done
+    econ.apply_colony_changes(0, true);
+    CHECK(s.players.u16(0, 0x36) == 5);
+    CHECK(s.players.u32(0, 0x32) == 5);
+    CHECK(s.colonies.i16(0, 0x125) == 6);
+}

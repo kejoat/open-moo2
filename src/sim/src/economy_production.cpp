@@ -1,0 +1,309 @@
+// Economy: completion of the first queue item at the turn step (docs/re/economy.md "Production"): cost, progress,
+// buildings, freighters, spies and special pops. Not modelled (listed as effects): ship completion, queue editing, the
+// automatic builder and the building routine's own changes.
+#include <algorithm>
+#include <array>
+#include <tuple>
+
+#include "economy_internal.hpp"
+#include "openmoo2/sim/economy.hpp"
+
+namespace openmoo2::sim {
+using namespace econ;
+
+namespace {
+constexpr std::uint32_t kPopRace = 0xF;
+constexpr std::uint32_t kPopWorking = 0x200;
+constexpr std::uint32_t kPopFlagged = 0x400;
+constexpr int kQueueNone = 0xFFFF;
+constexpr int kQueueHousing = 0xFFFD;
+}  // namespace
+
+// Governments 0 and 1 pay two thirds / one third (rounded up) of the base cost of some products.
+int Economy::govt_cost_reduction(int player, int cost) const {
+    const int gov = s_.players.u8(player, pGovernment);
+    if (gov == 0) {
+        return td(static_cast<std::int64_t>(cost) * 2 + 2, 3);
+    }
+    if (gov == 1) {
+        return td(cost + 2, 3);
+    }
+    return cost;
+}
+
+// BC a queue item costs the colony (q = the s16 queue code): buildings with their discounts, ship and design costs
+// from their records, the fixed costs of the special items.
+int Economy::product_cost(int c, int q) const {
+    const int own = owner(c);
+    if (q >= 1 && q <= 0x30) {
+        const int cost = r_.building_cost[static_cast<std::size_t>(q)];
+        if (q == 8) {
+            return has_building(c, 40) ? cost - 400 : cost;
+        }
+        if (q == 0x17) {
+            if (has_building(c, 24)) {
+                return cost - 200;
+            }
+        } else if (q != 0x18) {
+            if (q == 0x29) {
+                if (has_building(c, 8)) {
+                    return cost - 1000;
+                }
+                return has_building(c, 40) ? cost - 400 : cost;
+            }
+            return q == 0x2C ? cost + s_.planets.u8(planet_of(c), 0x0C) * 250 : cost;
+        }
+        return has_building(c, 28) ? cost - 80 : cost;
+    }
+    if (q < -99) {
+        return s_.ships.i16(-(q + 100), 0x5E);
+    }
+    if (q > -100 && q < -0x31) {
+        return s_.players.i16(own, (q + 0x32) * -99 + 900);
+    }
+    const int u = q & 0xFFFF;
+    if (u < 0xFFF4) {
+        if (u < 0xFFEF) {
+            return 0;
+        }
+        if (u < 0xFFF0) {
+            return govt_cost_reduction(own, 100);
+        }
+        return u == 0xFFF1 ? 0x32 : 0;
+    }
+    if (u < 0xFFF5) {
+        return govt_cost_reduction(own, 500);
+    }
+    if (u < 0xFFF9) {
+        return u == 0xFFF5 ? govt_cost_reduction(own, 100) : 0;
+    }
+    if (u < 0xFFFA) {
+        return 100;
+    }
+    return u <= 0xFFFC ? 0x32 : 0;
+}
+
+// Largest population a planet can hold for a player: the racial limit of an empty or uncolonised planet, else the
+// largest limit of the races living there.
+int Economy::max_pop_for_player(int planet, int player) const {
+    const int idx = s_.planets.i16(planet, 0);
+    if (idx == -1 || s_.colonies.u8(idx, cInactive) != 0) {
+        const int v = s16(race_max_pop(s_.planets.u8(planet, 5), s_.planets.u8(planet, 8), player));
+        return knows(player, techPopPlus5) ? v + 5 : v;
+    }
+    if (s_.colonies.u8(idx, cPops) == 0) {
+        return colony_race_max_pop(idx, player);
+    }
+    std::array<bool, 16> present{};
+    for (int k = 0; k < s_.colonies.u8(idx, cPops); ++k) {
+        present[pop_word(idx, k) & kPopRace] = true;
+    }
+    int best = 0;
+    for (int r = 0; r < 10; ++r) {
+        if (present[static_cast<std::size_t>(r)]) {
+            best = std::max(best, colony_race_max_pop(idx, r));
+        }
+    }
+    return best;
+}
+
+// Whether one more pop of `race` fits: for every population level from the race's limit up, the pops whose race
+// limit is at or below that level must stay below the level.
+bool Economy::room_for_another(int c, int race) const {
+    constexpr int kLevels = 0x2A;
+    std::array<int, 16> limit{};
+    std::array<bool, 16> known{};
+    std::array<bool, kLevels> present{};
+    std::array<int, 16> count{};
+    const auto note = [&](int r) {
+        limit[static_cast<std::size_t>(r)] = colony_race_max_pop(c, r);
+        known[static_cast<std::size_t>(r)] = true;
+        const int l = limit[static_cast<std::size_t>(r)];
+        if (l >= 0 && l < kLevels) {
+            present[static_cast<std::size_t>(l)] = true;
+        }
+    };
+    note(race);
+    for (int k = s_.colonies.u8(c, cPops) - 1; k >= 0; --k) {
+        const int r = static_cast<int>(pop_word(c, k) & kPopRace);
+        ++count[static_cast<std::size_t>(r)];
+        if (!known[static_cast<std::size_t>(r)]) {
+            note(r);
+        }
+    }
+    bool full = false;
+    for (int level = std::max(limit[static_cast<std::size_t>(race)], 0); level < kLevels; ++level) {
+        if (present[static_cast<std::size_t>(level)]) {
+            int below = 0;
+            for (int r = 0; r < 10; ++r) {
+                const auto i = static_cast<std::size_t>(r);
+                if (count[i] > 0 && (known[i] ? limit[i] : -1) <= level) {
+                    below += count[i];
+                }
+            }
+            if (level <= below) {
+                full = true;
+            }
+        }
+    }
+    return !full;
+}
+
+// Queue items 0xFFFA..0xFFFC create a special pop of race 8 (job scientist / worker / farmer). Without room it replaces
+// another pop (kind 9 first, then a flagged pop, a foreign pop, an own pop); when that cannot be done the item is
+// refunded. Returns (refund, replaced): the item was not built; the no-room branch was taken.
+std::pair<bool, bool> Economy::complete_troop(int c, int q) {
+    auto& col = s_.colonies;
+    const int own = owner(c);
+    bool ok = true;
+    bool replaced = false;
+    int have = 0;
+    for (int k = 0; k < col.u8(c, cPops); ++k) {
+        if ((pop_word(c, k) & kPopRace) == 8) {
+            ++have;
+        }
+    }
+    if (colony_race_max_pop(c, 8) > have) {
+        if (!room_for_another(c, 8)) {
+            replaced = true;
+            int cat9 = -1;
+            int flagged = -1;
+            int foreign = -1;
+            int mine = -1;
+            for (int k = col.u8(c, cPops) - 1; k >= 0; --k) {  // the lowest index of each kind wins
+                const std::uint32_t w = pop_word(c, k);
+                const int race = static_cast<int>(w & kPopRace);
+                if (race == 9) {
+                    cat9 = k;
+                } else if (race == 8) {
+                    continue;
+                } else if ((w & kPopFlagged) != 0) {
+                    flagged = k;
+                } else if (race == own) {
+                    mine = k;
+                } else {
+                    foreign = k;
+                }
+            }
+            int pick_k = -1;
+            for (const int cand : {cat9, flagged, foreign, mine}) {
+                if (cand != -1) {
+                    pick_k = cand;
+                    break;
+                }
+            }
+            if (pick_k == -1) {
+                ok = false;
+            } else {
+                s_.effects.push_back({EffectKind::pop_replaced, c, 0});
+                remove_pop(c, pick_k);
+            }
+        }
+    } else {
+        ok = false;
+    }
+    if (!ok) {
+        s_.effects.push_back({EffectKind::no_room, c, 0});
+        return {true, replaced};
+    }
+    const int job = q == 0xFFFA ? 2 : (q == 0xFFFB ? 1 : 0);
+    const int n = col.u8(c, cPops);
+    set_pop_word(
+        c, n, 8U | kPopWorking | (static_cast<std::uint32_t>(own & 7) << 4) | (static_cast<std::uint32_t>(job) << 7));
+    col.w8(c, cPops, n + 1);
+    return {false, replaced};
+}
+
+void Economy::treasury_add(int player, int amount) {
+    s_.players.w32(player, pTreasury, static_cast<std::int64_t>(s_.players.u32(player, pTreasury)) + amount);
+}
+
+// Turn step 4: the colony adds its production surplus to the stored progress of the first queue item; when the cost is
+// reached the item is completed (buildings, freighters, spies, special pops; ships are not modelled) and the cost taken
+// off. Queue editing, building effects and messages are listed in the effects only.
+void Economy::apply_production(int c, bool spy_added) {
+    auto& col = s_.colonies;
+    auto& pl = s_.players;
+    if (production_blackout(c)) {
+        return;
+    }
+    const int own = owner(c);
+    const int q = col.u16(c, cQueue0);
+    if (col.u8(c, cAutobuild) != 0 && q >= kQueueHousing) {
+        s_.effects.push_back({EffectKind::autobuild, c, 0});
+    }
+    const int cost = s16(product_cost(c, col.i16(c, cQueue0)));
+    col.w16(c, cBuilt, 0xFFFF);
+    if (q >= kQueueHousing) {
+        if (q > kQueueHousing) {
+            return;
+        }
+        if (col.u8(c, cPops) != (s16(max_pop_for_player(planet_of(c), own)) & 0xFFFF)) {
+            return;
+        }
+        col.w16(c, cBuilt, kQueueHousing);
+        col.w16(c, cQueue0, kQueueNone);
+        s_.effects.push_back({EffectKind::fix_queue, c, 0});
+        return;
+    }
+    int progress = col.i16(c, cProgress) + col.i16(c, cCarry);
+    col.w16(c, cCarry, 0);
+    if (col.u8(c, cIndustryUpkeep) < col.i16(c, cIndustry)) {
+        progress += col.i16(c, cIndustry) - col.u8(c, cIndustryUpkeep);
+    }
+    if (cost <= progress) {
+        const int qs = col.i16(c, cQueue0);
+        if (col.i16(c, cQueue1) == -1) {
+            col.w16(c, cBuilt, q);
+        }
+        bool refund = false;
+        if (qs > 0 && qs < 0x31) {
+            s_.effects.push_back({EffectKind::add_building, c, qs});
+            treasury_add(own, s16(r_.building_upkeep[static_cast<std::size_t>(qs)]));
+            if (col.i16(c, cQueue1) == -10) {
+                s_.notes.push_back("completion of a repeated building is not modelled");
+            } else {
+                col.w16(c, cQueue0, kQueueNone);
+            }
+            if (qs == 0x2C) {
+                s_.effects.push_back({EffectKind::check_can_build, c, 0x2C});
+            } else if (qs == 0x30) {
+                s_.effects.push_back({EffectKind::delete_obsolete_planets, c, 0});
+            }
+        } else if (qs < -99) {
+            s_.notes.push_back("completion of a ship is not modelled");
+            s_.effects.push_back({EffectKind::ship_completion, c, 0});
+        } else {
+            bool replaced = false;
+            if (q == 0xFFF1) {
+                pl.w16(own, 0x36, pl.u16(own, 0x36) + 5);
+                treasury_add(own, 5);
+            } else if (q == 0xFFF9) {
+                if (!spy_added) {
+                    treasury_add(own, 100);
+                    s_.effects.push_back({EffectKind::delete_from_queue, c, -7});
+                }
+                treasury_add(own, 1);
+            } else if (q >= 0xFFFA && q <= 0xFFFC) {
+                std::tie(refund, replaced) = complete_troop(c, q);
+            }
+            if (refund) {
+                progress += cost;
+            }
+            if (col.i16(c, cQueue1) != -10) {
+                col.w16(c, cQueue0, kQueueNone);
+            } else if (replaced) {
+                col.w16(c, cQueue0, kQueueNone);
+                col.w16(c, cQueue1, kQueueNone);
+            }
+        }
+        progress -= cost;
+        s_.effects.push_back({EffectKind::fix_queue, c, 0});
+        if (col.i16(c, cQueue0) == -1 && col.u8(c, cAutobuild) != 0) {
+            s_.effects.push_back({EffectKind::autobuild, c, 0});
+        }
+    }
+    col.w16(c, cProgress, progress < 0x7FFF ? progress : 0x7FFF);
+}
+
+}  // namespace openmoo2::sim
