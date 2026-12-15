@@ -32,7 +32,8 @@ OP = {name: i for i, name in enumerate((
     "selectable", "hyper_app", "rival_tiers", "tech_value", "choose", "select", "human_choices", "own_best_tier"))}
 EFFECT = {"recalc_design_lists": 0, "all_colonies_update": 1, "recalc_colonies": 2, "extra_recalc": 3}
 ENABLED = {"cost", "chance", "turns", "known_cost", "may_get", "advance_chain", "reveal_app", "gain_app",
-           "complete_field", "check_breakthrough"}   # operations the generator writes (the port grows step by step)
+           "complete_field", "check_breakthrough", "selectable", "hyper_app", "rival_tiers", "tech_value", "choose",
+           "select", "human_choices", "own_best_tier"}   # operations the generator writes (the port grows step by step)
 
 
 def rand_rec(rng: random.Random, t: R.Tables, ai_bytes: bool) -> bytearray:
