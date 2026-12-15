@@ -149,6 +149,21 @@ do nothing (read-only). Data-gated test `tests/ui/planets_list_data_test.cpp` (`
 `<save> <capture.png> [key=c] [click=x,y] [hover=x,y] [ignore=x,y,w,h]`, steps replayed in order). Not drawn: ship orders
 and their markers and lines, the travel-time text, the message box for a map star without planets.
 
+## The leaders screen (#151)
+
+`ui::LeadersScreen`, built like the planets list: RE in [`../re/leaders-screen.md`](../re/leaders-screen.md); player view
+`sim::LeadersView` (filled by `save::to_leaders_view`: the viewer's first four hired or offered ship officers and colony
+leaders in record order with level, cost, upkeep, place and skill lines, the stars of the small map, the star line data; level,
+cost and upkeep come from the C++ leader and economy rules); the 54-row skill table is the published rule table
+`leaders.skill` (`sim::LeaderRules::skills`: kind, mask, value, divisor, E string number of the name, print format); loader
+`load_leaders_art`, free draw function `draw_leaders` with the presentation state `LeadersState` (page, shown star, hovered panel,
+flash value). Opening: the galaxy map's LEADERS button (`set_leaders_handler`) or `--leaders`; it opens on the colony page. Keys: `s`
+ship officers page, `c` colony page, Escape and the RETURN button leave (Enter does nothing, as in the original); a click on a tab switches the page. HIRE, POOL, DISMISS, the
+assignment of a leader, the star arrows and the scroll bar are drawn in their state but do nothing (read-only). Data-gated test
+`tests/ui/leaders_screen_data_test.cpp` (`OPENMOO2_LEADERS_SCREEN_CASES`: lines `<save> <capture.png> [key=c] [click=x,y]
+[hover=x,y] [ignore=x,y,w,h]`). Not drawn: the star system display of the colony page, the ship icon grid of the ship page, the
+fleet icons on the small map, the flash animation of the chosen star box.
+
 ## Open points
 
 - Text drawing is there (`render::draw_text` with `render::FontSet`, `ui::Assets::fonts()`; the galaxy map draws star

@@ -2,7 +2,7 @@
 
 The leader records (67 x 59 bytes, [`formats/save.md`](formats/save.md) part 2 and 4), their hire cost and upkeep
 ([`economy.md`](economy.md) "Officer upkeep"), and the bonuses they give in combat, ground combat and espionage
-([`combat.md`](combat.md), [`espionage.md`](espionage.md)) are documented elsewhere. This page is the rest: **when leaders
+([`combat.md`](combat.md), [`espionage.md`](espionage.md)) are documented elsewhere. The screen that lists and hires leaders is described in [`leaders-screen.md`](leaders-screen.md). This page is the rest: **when leaders
 are offered, how they are hired, gain experience, leave and die, what the AI does with them, and what every skill does.**
 The Python model is [`original/tools/leaders.py`](../../original/tools/leaders.py), checked against the original with the routine
 oracle ([`routine-oracle.md`](routine-oracle.md)) by `original/tools/oracle/check_leaders.py`. No leader names or texts appear
