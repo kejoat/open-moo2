@@ -1,4 +1,4 @@
-# Diplomacy (1.31) - issue #90
+# Diplomacy (1.31) - issues #90 and #101
 
 Own names throughout; no game texts (diplomacy messages are named by number only, races as `race K`). Model:
 [`original/tools/diplomacy.py`](../../original/tools/diplomacy.py) (tests `original/tools/tests/test_diplomacy.py`); routine check against
@@ -166,29 +166,92 @@ most 800, halved for each other war a fights; `score_ratio` (50164), `upkeep_rat
 `trade_gap` (51FE5), `war_partners` (50028: other empires a is at war with, a human counts 2), `contacts_plus_one` (5008B),
 `worst_relation` (50FDF: smallest component), `can_change_treaty` (5265E: which of proposals 0..8 are available in the current state).
 
-## 6. AI initiative (hypothesis, static; not ported)
+## 6. AI initiative (#101)
 
-- **AI proposals and messages to the human** (4EB06 and 4F0DC, 4F59B, 4F694, 4FD30, 4FE25, 501CA, 2689D): per AI and human with contact the
-  routine picks `message` (0x657) from the strongest event kind (`event_kind`), the AI's personality (message number base +1, +7 or +13 per
-  personality), treaty state and counters. Offers (gifts of tech, BC or a treaty) are assembled by 4F93B from the relative tech level
-  (`kind weight` of known techs), treasury and the personality; chances `rnd(100) <= table` use `temper_*`.
-  Messages numbered 0x13..0x38 and 0x56..0x6B are dropped when either side has race pick +0x8B2 (the human never hears them).
-- **AI against AI** (2552D): every `rnd(250 - 40 x difficulty) == 1` pair with `relation[0] > -31` and no war gets, from sums of attitude, personality
-  and war partners, a non-aggression pact / alliance (5232E), a trade treaty (flag set when `rnd(100) + ... > 80`), a research treaty (> 110) or
-  a tribute (a random `rnd(20)` gate with the strength ratio below 100). 25AD2 ends alliances whose partner is at war with an ally.
-- **War planner** (25DF1, per AI, hypothesis): per other empire it builds a candidate list with kinds 0 (none), 1 (candidate) and 2 (certain):
-  weights are `strength_ratio`, the personality, the chance numbers 20, 68, 113 and 22, and kind 2 comes from `relation` penalties (a
-  positive `taken_value`) or an earlier plan; the plan is executed with `declare_war` (some candidates first lose pact standing via
-  an `rnd` pick over the candidates, one war per turn unless nothing else is planned). Difficulty 3+ removes candidates the AI's allies already
-  fight.
-- **Peace** (2670A): an AI at war with b and a contact ends it with peace when `90 - 15 x difficulty - 20 x others_at_war < war length`
-  (counter +0x717) and nobody else offers.
-- **AI asks the human** (53EDB): per AI with no war: demands and offers (message 0x69 / 0x6A / 0x7C), with a 20-turn wait (`+0x816`).
+Model: [`original/tools/diplomacy_ai.py`](../../original/tools/diplomacy_ai.py); check: [`original/tools/oracle/check_diplomacy_ai.py`](../../original/tools/oracle/check_diplomacy_ai.py)
+(*verified (oracle)* 2026-12-15: whole eight-record table, random state and, in the second pass, the argument of every draw equal for
+2,000+ random tables per routine; negative control fails). The per-turn AI planner pass (0x252A7, between `turn_begin` and
+`attitude_drift`) runs, in this order: ask of the human (0x53EDB, 6.6), scare events (0x25C7C), reaction to events (0x252D5), AI-AI
+treaties (0x2552D, which ends with the alliance clean-up 0x25BC6), war planner (0x25DF1), peace ending (0x2670A); after them a tech
+swap between AIs that trade (the loop at the end of 0x252A7; *hypothesis*, not ported).
+
+**6.1 Reaction to events (`ai_react_events`, 0x252D5, verified (oracle)).** Per ordered pair of AIs (neither human) whose strongest event
+of the turn exists (`event_amount` not 0 and not 10000, `event_kind` not 0): `step` = 2 when a treaty 1..3, a trade or research treaty or a
+tribute owed exists, else 1. *Bad news* (amount < 0): chance `threat_bias[personality value] - 2 x amount` percent (the table is
+data 0x178CDC, see [`rule-tables.md`](rule-tables.md)); on success, or always when `step` is 2, the refusal counter `+0x71F` of the pair
+grows by `step` (both sides equal); otherwise the event is forgotten (`event_kind` = 0). *Good news*: chance `2 x amount` percent to lower
+the counter by 1 (at least 0, both sides), else the event is forgotten. The counter feeds the audience answers and the AI's own
+messages (6.6).
+
+**6.2 Scare events (`scare_events`, 0x25C7C, verified (oracle)).** Only on turns where `stardate - 35000` is even. For two AIs `i`, `j`
+without peace or alliance, with `+0x60C` of `j` above 0 and `+0x60C` of `i` above `3 x (galaxy size + 1)` (a strength count that the
+planners compare; *hypothesis*: fleet size): on 1 draw in 4 an event of kind 8 about `i` on `j` with amount
+`(rnd(4) x ((limit - count) / (galaxy size + 6 - difficulty)) / 3) x 4 / 2` (negative; integer division toward zero).
+
+**6.3 AI-AI treaties (`ai_treaties`, 0x2552D, verified (oracle)).** Per ordered pair of AIs without race pick `+0x8B2`: a 1-in-
+`250 - 40 x difficulty` draw, with contact, starts the check (otherwise nothing, not even the penalties below). When the pair is not
+at war and `relation[0]` is at least -30, `S = reputation + attitude` plus 20 for a non-aggression pact, 40 for an alliance, 10 + 10
+for a trade treaty (the original tests the trade flag twice, the research flag was probably meant) and, for each third empire `k`: 10 if
+`i` is at war with `k`, 20 if `j` is, 5 if `j`'s refusal counter for `k` is above 0. Wars with humans count 50 each (`H`), wars with AIs are
+counted (`W`). Three scores follow, each with a fresh `rnd(100)` and the relation bias of the personalities (data 0x178CCC):
+`T1 = relation[0] + rnd + S + 50 H + bias(i) + bias(j)`: at least 200 with a non-aggression pact and `W = 0` makes an alliance, else at
+least 100 without pact or alliance (a peace treaty too) makes a non-aggression pact; `T2 = relation[1] + rnd + S + bias(j)`: above 110
+sets the research treaty on both sides, else above 80 the trade treaty; `T3 = relation[0] + rnd + S + bias(j) + bias(i)`: above 150, no
+tribute owed, strength ratio of `i` over `j` below 100, `i`'s gross income below `j`'s and `rnd(20) <= difficulty + 1`: `i` pays tribute
+kind 2 to `j` (one unused draw `rnd(4)` first) and a positive event `3 + rnd(3)` of kind 14 follows. Whether or not any of that
+happened, every chosen pair then runs the alliance cascade (`ally_attacked`, 0x25AD2: allies of `i`'s ally `b` that are at war with a third
+empire `k` which `i` knows and is not at war with: `i` declares war on `k`, a human `k` first gets a message record (event kind 19),
+`+0x787[b]` records `k`) and **three** `refusal_penalty` (-30 on every component), a likely oversight of the original. At the end
+`ally_conflict` (0x25BC6) cancels both alliances of an AI that is allied with `j` and with `i + 1` while `j` is at war with `i + 1` (the
+original's loop never advances the second partner, which stays `i + 1`). **verified (run)** (2026-12-15, start save, forced contact and
+treaties): an AI allied with two AIs that were at war with each other lost both alliances in the next turn end (treaty 0 on both sides,
+components -190 after the +10 recovery, refusal counter +1 on the partners' side).
+
+**6.4 War planner (`war_planner`, 0x25DF1, verified (oracle)).** Per AI (while the hyperspace flux event, event slot 9, is running (state 2, 4
+or 6, byte 0x192BF6), only when `+0x8BC` of the AI is 1). Per other empire `k` a plan `kind` (0 none, 1 candidate, 2 certain, 3 already at war) and a reason code; targets are
+never humans (the human-target branches of the original are dead code in 1.31). In order, only for `k` without a bond (`bond < 1`) and with
+`kind = 0` (unless stated):
+
+- **A** personality 3: strength ratio at least 100 and an AI, `rnd((difficulty^2 + 1) x 30) = 1`: candidate.
+- **B** `stardate mod empires = k`, ratio at least 100, contact and `+0x595`: `rnd(100) <= (-attitude - 5) / (2 x difficulty + 1)`: candidate.
+- **C** `+0x60E` of the AI is 1, **D** `rnd(100) < food deficit counter (+0x7EC)`: every known AI of ratio at least 100: candidate.
+- **E** `taken_value[k] > 0` (`+0x6FF`): *certain* target.
+- **F** an AI `k` that a human is at war with (the human's own treaty value >= 4) is dropped (kind 0).
+- **G** `stardate mod empires = k`: score `3 x bias(i) + rnd(200) + 125 + 25 x difficulty`, +50 for a non-aggression pact, +100 for an
+  alliance, +200 for a peace treaty, +50 trade, +50 research, +50 / +100 for tribute 1 / 2, minus the strength ratio of every human over
+  the AI when that is above 100; candidate when the AI's ratio over `k` reaches the score (16-bit arithmetic). The personality value comes
+  from a call that leaves its second argument at a stray register, so it is the plain personality except in a rare provoked case; the
+  oracle check injects it.
+- **H** difficulty 3 and 4: every AI that another AI is at war with is dropped.
+
+Then every certain target gets war at once (`declare_war`; a human would first get a message record); and only when the AI is at war with
+nobody (counting `+0x7C7` as a war) one random candidate (`rnd(count)`, the n-th in index order) gets war. Reason codes: 0x14 (A),
+0x44 (B), 0x71 (C, D), 0x16 (E), 0x17 (G). **verified (run)** (2026-12-15, start save, pinned random state): a positive taken value
+(`+0x6FF`) with contact, `+0x595` and no bond made AI 2 declare war on AI 4 in the next turn end (treaty 4 on both sides, attitude -90,
+components -190 / -120 after the +10 recovery).
+
+**6.5 Peace ending (`ai_peace`, 0x2670A, verified (oracle)).** For two AIs at (limited) war that have met: with `c` = the number of
+humans the first AI is at war with (besides the other), the war ends when `90 - 15 x difficulty - 20 c` is below the war length (`+0x717`).
+The choice of a partner who brokers the peace (0x27A3D, *not ported*) returns -1 (human, or earlier than turn 150) for a plain
+`make_peace(j, i)`; otherwise two message screens open instead (stubbed in the check). **verified (run)** (2026-12-15): two AIs at war with war length 200
+made peace in the next turn end (treaty 3 on both sides, bond 30, war length 201 from the turn-begin tick).
+
+**6.6 AI offers and messages to the human (static, not ported).** The routines 0x4EB06 (chooser), 0x4F0DC, 0x4F59B, 0x4F694, 0x4FD30,
+0x4FE25, 0x501CA, 0x2689D, 0x2736E, 0x4F93B (offer assembly), 0x53EDB (the AI asks the human) pick `message` (`+0x657`) from the
+strongest event kind, personality, treaty state, refusal counter and the war-length counter; message numbers 0x13..0x38, 0x56..0x6B,
+0x7C and 0x7D are dropped when either side has race pick `+0x8B2`. Structure (all *hypothesis*, static): event kinds 1..9 go to 0x4F0DC,
+which draws three chances from `|2 x amount| - relation bias - reputation - opinion` (plus the attitude when negative) and raises the
+refusal counter per success; kinds 10 and 11 start a war (message 0x50 / 0x51, or 0x42 for the provoked personality 4); kinds 12..16 go to
+0x4FE25 (messages 0x59..0x60); kind 17 gives message `personality + 1`; kind 18 `personality + 7` (disliked) or `+ 13`; kind 19 message
+0x46; 20 -> 0x6C, 21 -> 0x52, 22 -> 0x50, 23 -> 0x6F. With nothing chosen, an AI at war goes to 0x4F694, then 0x4FD30 / 0x2689D (an ally's
+war: messages 0x56 / 0x46) and 0x501CA (the AI's own wishes: messages 0x61, 0x62, 0x63, 0x64, 0x7D). `message` is used by the diplomacy
+screens, which are not part of the rule model.
 
 ## 7. Open points
 
-- The planners above are described, not ported or checked; they are the next step for the remake (M8) together with the exact message
-  numbers of the diplomacy archive (the entries are named by number only).
+- Not ported: the message layer of 6.6 (it needs the offer assembly 0x4F93B and tech-value helpers), the AI-asks-the-human step 0x53EDB,
+  the partner choice 0x27A3D, the tech swap at the end of 0x252A7 and the audience answer routine 0x5272D (section 5.3 only lists the
+  hardness numbers).
 - Per-turn recovery in a war: the human-side components after one war turn read -185 (model of the routines checked here: -190 + the rnd(5) pair of
   `relax_relations`, **verified (run)** to within that random pair).
-- What +0x6CF, +0x6E7, +0x757..+0x777 and +0x7DC..+0x7CC (AI plan fields) mean is left to the planner port.
+- What +0x6CF, +0x6E7, +0x757..+0x777, +0x7DC..+0x7CC (AI plan fields) and +0x60C / +0x60E mean beyond the way the planners use them.

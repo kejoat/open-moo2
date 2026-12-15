@@ -13,9 +13,12 @@ from __future__ import annotations
 
 from diplomacy import (  # noqa: F401
     Dip, O_ATT, O_BOND, O_CONTACT, O_CTL, O_ELIM, O_EV_AMT, O_EV_KIND, O_GROSS, O_OWN, O_PERS, O_PICK_B2, O_REFUSALS,
-    O_REL, O_REP, O_RESEARCH, O_TRADE, O_TREATY, O_TRIBUTE, O_V717, O_V727, O_V816, break_treaty, declare_war,
+    O_REL, O_REP, O_V6FF, O_RESEARCH, O_TRADE, O_TREATY, O_TRIBUTE, O_V717, O_V727, O_V7EC, O_V816, break_treaty, declare_war,
     make_peace, refusal_penalty, relation_event, s8, s16, set_tribute, set_treaty, strength_ratio, cdiv)
 
+O_MOOD = 0x60E         # u8 per record: flag the war planner tests (hypothesis: the empire is in a crisis / starving)
+O_PLAN = 0x7C7         # s16 per record: AI plan target (-1 none); counts as a running war for the planner
+O_FLUX_FLAG = 0x8BC    # u8 per record: while the hyperspace flux event runs only empires with 1 here plan wars (hypothesis)
 O_MIL = 0x60C          # s16 per record: a strength count the AI compares in `scare_events` (hypothesis: fleet size)
 O_WAR_CAUSE = 0x787    # u8[8]: the third empire whose attack made a pact partner declare war
 EV_MESSAGE_ONLY = 10000
@@ -219,3 +222,123 @@ def ai_peace(d: Dip) -> list:
                 else:
                     log.append(("peace_talk", i, third))
     return log
+
+
+# --- war planner ------------------------------------------------------------------------------------------------------
+PLAN_NONE, PLAN_CANDIDATE, PLAN_CERTAIN = 0, 1, 2
+
+
+def war_planner(d: Dip) -> None:
+    """Per AI: collect for every other empire a plan kind (0 none, 1 candidate, 2 certain, 3 already at war) and a reason
+    code, then declare at most one war: a certain target first, else a random candidate (only when the AI is not at war
+    already). Wars on humans first send the "attack announced" message record (kind = the reason code)."""
+    tb = d.tables.temper_relation
+    for i in range(d.n):
+        if _human(d, i) or d.u8(i, O_ELIM) != 0:
+            continue
+        if d.flux_state in (2, 4, 6) and d.u8(i, O_FLUX_FLAG) != 1:
+            continue
+        kind = [0] * 8
+        why = [0] * 8
+        for k in range(d.n):
+            kind[k] = 3 if (s8(d.u8(i, O_TREATY, k)) >= 4 and d.u8(i, O_CONTACT, k) == 1 and i != k) else 0
+            why[k] = 0
+        if d.u8(i, O_PERS) == 3:
+            for k in range(d.n):
+                if d.u8(i, O_OWN, k) == 1 and s8(d.u8(i, O_BOND, k)) < 1 and d.u8(k, O_ELIM) == 0 and kind[k] == 0 \
+                        and i != k:
+                    if strength_ratio(d, i, k) >= 100 and not _human(d, k):
+                        if d.rnd((d.difficulty * d.difficulty + 1) * 30) == 1:
+                            kind[k] = PLAN_CANDIDATE
+                            why[k] = 0x14
+        for k in range(d.n):
+            if not _human(d, k) and d.u8(k, O_ELIM) == 0 and i != k:
+                if d.u8(i, O_CONTACT, k) == 1 and d.u8(i, O_OWN, k) == 1 and s8(d.u8(i, O_BOND, k)) < 1:
+                    if strength_ratio(d, i, k) >= 100 and kind[k] == 0 and d.stardate % d.n == k:
+                        thr = _cdiv(-d.i8(i, O_ATT, k) - 5, 2 * d.difficulty + 1)
+                        if d.rnd(100) <= thr:
+                            kind[k] = PLAN_CANDIDATE
+                            why[k] = 0x44
+        if d.u8(i, O_MOOD) == 1:
+            _mark_strong_neighbours(d, i, kind, why)
+        if d.rnd(100) < d.i16(i, O_V7EC):
+            _mark_strong_neighbours(d, i, kind, why)
+        for k in range(d.n):
+            if not _human(d, k) and d.u8(k, O_ELIM) == 0 and i != k:
+                if d.u8(i, O_CONTACT, k) == 1 and d.u8(i, O_OWN, k) == 1 and s8(d.u8(i, O_BOND, k)) < 1 and kind[k] == 0 \
+                        and d.i16(i, O_V6FF, k) > 0:
+                    kind[k] = PLAN_CERTAIN
+                    why[k] = 0x16
+        for k in range(d.n):
+            if not _human(d, k) and k != i and d.u8(k, O_ELIM) == 0:
+                for m in range(d.n):
+                    if _human(d, m) and m != i and d.u8(m, O_ELIM) == 0 and s8(d.u8(m, O_TREATY, k)) >= 4:
+                        kind[k] = PLAN_NONE
+        for k in range(d.n):
+            if not _human(d, k) and d.u8(k, O_ELIM) == 0 and i != k:
+                if d.u8(i, O_OWN, k) == 1 and kind[k] == 0 and d.stardate % d.n == k and s8(d.u8(i, O_BOND, k)) < 1:
+                    pers = d.temper_call(i) if d.temper_call else d.u8(i, O_PERS)
+                    v = s16(tb[pers] * 3)
+                    v = v + d.rnd(200) + 0x7D + d.difficulty * 0x19
+                    if d.u8(i, O_TREATY, k) == 1:
+                        v += 0x32
+                    if d.u8(i, O_TREATY, k) == 2:
+                        v += 0x64
+                    if d.u8(i, O_TREATY, k) == 3:
+                        v += 0xC8
+                    if d.u8(i, O_TRADE, k) != 0:
+                        v += 0x32
+                    if d.u8(i, O_RESEARCH, k) != 0:
+                        v += 0x32
+                    if d.i16(i, O_TRIBUTE, k) == 1:
+                        v += 0x32
+                    if d.i16(i, O_TRIBUTE, k) == 2:
+                        v += 0x64
+                    for m in range(d.n):
+                        if _human(d, m) and d.u8(m, O_ELIM) == 0 and m != k and m != i and d.u8(m, O_OWN, k) == 1:
+                            r = strength_ratio(d, m, i)
+                            if r > 100:
+                                v -= strength_ratio(d, m, i)
+                    if strength_ratio(d, i, k) >= s16(v):
+                        kind[k] = PLAN_CANDIDATE
+                        why[k] = 0x17
+        if d.difficulty >= 3:
+            for m in range(d.n):
+                if not _human(d, m) and m != i and d.u8(m, O_ELIM) == 0:
+                    for q in range(d.n):
+                        if not _human(d, q) and q != i and q != m and d.u8(q, O_ELIM) == 0 and s8(d.u8(q, O_TREATY, m)) >= 4:
+                            kind[m] = PLAN_NONE
+        for k in range(d.n):
+            if kind[k] == PLAN_CERTAIN and s8(d.u8(i, O_BOND, k)) < 1 and k != i:
+                if _human(d, k):
+                    relation_event(d, -10000, k, i, why[k], 0, 0)
+                declare_war(d, i, k)
+        wars = cand = 0
+        for k in range(d.n):
+            if s8(d.u8(i, O_BOND, k)) < 1 and i != k:
+                if s8(d.u8(i, O_TREATY, k)) >= 4:
+                    wars += 1
+                if d.i16(i, O_PLAN) != -1:
+                    wars += 1
+                if kind[k] == PLAN_CANDIDATE:
+                    cand += 1
+        if wars == 0 and cand > 0:
+            r = d.rnd(cand)
+            for m in range(d.n):
+                if kind[m] == PLAN_CANDIDATE and i != m:
+                    r = (r - 1) & 0xFFFF
+                    if r == 0:
+                        if _human(d, m):
+                            relation_event(d, -10000, m, i, why[m], 0, 0)
+                        declare_war(d, i, m)
+                        break
+
+
+def _mark_strong_neighbours(d: Dip, i: int, kind: list, why: list) -> None:
+    """Every known AI that is at least as strong as i and not protected by a bond becomes a candidate (reason 0x71)."""
+    for k in range(d.n):
+        if not _human(d, k) and d.u8(k, O_ELIM) == 0 and i != k:
+            if d.u8(i, O_CONTACT, k) == 1 and d.u8(i, O_OWN, k) == 1:
+                if strength_ratio(d, i, k) >= 100 and s8(d.u8(i, O_BOND, k)) < 1 and kind[k] == 0:
+                    kind[k] = PLAN_CANDIDATE
+                    why[k] = 0x71
