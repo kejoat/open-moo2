@@ -20,7 +20,7 @@ empire, in this order:
 | 4 | freighter top-up (section 4) | verified (oracle) |
 | 5 | ship upgrade cheat: after stardate 0x88DB a draw (rnd(900) against a per-empire value, only with a data-pass value of at least 2 and rnd(population) of 9 or more) refits queued ships | static, not modelled |
 | 6 | buying outright (section 5) | verified (oracle) |
-| 7 | job assignment (section 2), with the building choices between its steps | jobs verified (oracle); building choices not modelled (section 6) |
+| 7 | job assignment (section 2), with the building choices between its steps | jobs verified (oracle); the colony building choice verified (section 6), the empire building planner not modelled |
 
 After all empires, every colony whose first queue item is 0xFFDB gets 0xFFFE (trade goods). The AI never changes its tax
 rate (the tax popup is human only): the AI's bonus is the per-difficulty tax rate and production bonus of
@@ -50,7 +50,7 @@ gravity factor; food halved):
    + isqrt(-net BC) when net BC is negative (+2 for personality 4). While research x factor < industry x factor (unsigned
    32-bit compare): the entry with the largest first-pop value gets a scientist; otherwise the entry with the smallest
    last-pop value gets a worker; the colony and the empire are recalculated after each move. Ends when no entry is left.
-5. **Building choices** (not modelled, section 6).
+5. **Building choices**: the empire planner (not modelled), then the colony choice (section 6) for each entry from the last.
 6. **Industry sanity**: for a colony with trade goods in production (and no research fallback) or under a research event, the
    trailing workers become scientists.
 7. **Extra farmers** (unblockaded colonies with food per farmer and a free farm slot): candidates are re-sorted by food worth.
@@ -91,12 +91,45 @@ weight. One weighted draw picks the colony; the treasury pays and the carry beco
 extra progress). Repeats until no candidate remains. The priority flags (byte 5 of 7-byte per-colony records) are written by the
 AI data pass (not modelled; the model takes them as input, default none).
 
-## 6. Not modelled (open)
+## 6. Colony building choice (verified (oracle)) and what is still open
 
-- **Colony building choice**: weights of every buildable building from a jump table over the 47 building ids (`ai_building_score`,
-  needs the per-colony records of the AI data pass), scaled by difficulty (a weight whose value times (6 - difficulty) is below the best is dropped), plus housing and trade goods options, one weighted draw; applied to colonies with an empty, housing, trade or 0xFFDA item.
-- **Empire building planner** and the **needs** it uses (ship strength, colony ship, freighter, transport and spy needs), the **AI
-  data pass** (planet worth, ranges, refit desirability) and the **ship upgrade cheat**.
+Model: [`original/tools/ai_buildings.py`](../../original/tools/ai_buildings.py), check:
+[`original/tools/oracle/check_ai_buildings.py`](../../original/tools/oracle/check_ai_buildings.py) (`--only score|choose`).
+
+**Who runs it.** A colony that is not blockaded, has pops and whose first queue item is "nothing yet" (0xFFDA), housing, trade
+goods or empty gets a choice (`ai_assign_colony_building`); the empire planner (below) first sets such items.
+
+**Weights.** Every id 1..48 the colony can build (`econ_can_build`) starts with weight 1, then `ai_building_score` replaces it
+(ids 1, 11, 14, 18 and everything above 47 weigh 0; the weight is clamped to 1..1000, 0 when not positive). The score reads: n = 0
+below a treasury of 1500, else isqrt(bc net / 64) capped at 10; four per-(star, empire) counters of the AI data pass (s0..s3) and the
+7-byte colony record (r1 = worth, r2 = flag, r3 + r4 = a count, r5 = priority); the personality byte as five 0/1 flags (1, 3, 4, 5); a
+pressure flag Z (hypothesis: a wanted building's tech is known while the colony or its neighbours are weak; when Z holds and the
+priority flag is 0 many weights are 0); the population, the colony's industry and food net, the planet's gravity class and kind.
+The formulas are listed in the model (one branch per id; ids with equal formulas share it: 8 and 41; 23 and 24; 26, 27, 42, 47; 5, 13
+and 32; 20 and 31; 29 and 39; 21 and 43; 37 and 46). Typical shapes: weighted sums of the four counters (x1..x16) plus 10 x priority,
+plus 1 x the empire's "freighter shortfall" for the transport ids, plus n, plus personality bonuses (2 for flag 5 at kind-1 planets,
+etc.), constants for a few (5, 10, 11, 16, 100 for the capital planet).
+
+**Draw.** Best = largest weight (at least 1); trade goods (index 50) gets 1; every weight with (6 - difficulty) x weight < best is
+set to 0 (difficulty 4 is used for the human player's colonies); housing (index 49) gets isqrt(3 x (worth - pops)) when
+3 x pops <= worth; one weighted draw over the 51 entries (sum of u16, rnd(sum), an entry equal to the rest is taken). A building index
+deletes that item from every queue slot and becomes the queue head; 49 gives 0xFFFD (housing), 50 gives 0xFFFE (trade goods).
+Verified with the can-build test and the deletion as stand-ins on both sides: whole colony table, call list and generator state equal
+in 404 random cases (4 saves x 100 variations + the base) for the draw and 404 x 6 colonies x 50 ids for the weights; negative
+controls (changed weight of one id, a flipped queue head) fail.
+
+**Open (#127 stays open):**
+- The AI data pass (`ai_compute_data`, about 1000 lines of the decompiler plus planet worth and move helpers): fills the per-colony 7-byte
+  records, the per-star-and-empire counters, the per-empire 0x3A-byte info and the planet worth tables. Not modelled, so the weights can
+  only be checked with random tables and a turn pair cannot use the choice yet.
+- `econ_can_build` (the can-build test, 400 instructions with its own jump tables): stand-in in the check, not ported.
+- The empire building planner (`ai_empire_building_planner`) and its needs (`ai_compute_needs`, `ai_empire_needs`,
+  `ai_mean_ship_strength`, colony ship and freighter need): read in the disassembly (queue forcing of ids 0x1A, 0x1B, 0x28, 8, 0x29, 0x1C,
+  0x18, 0x17 in a fixed preference order, colony ship / freighter / spy / transport items drawn with a six-way weight draw, refits of ships
+  at the star, the war-level and treasury scaling) but not ported: it creates ships (designs, the ship creation routine, refit costs), which needs the ship
+  design routines first.
+- The ship upgrade cheat and the design refresh of queued ships (section 1 steps 3 and 5).
+- The address alignment of the colony table (section 7) is still a hypothesis.
 - The generator draws of the planner cannot be placed between the saves of a turn pair (AI fleet moves and other steps draw too).
 
 ## 7. The library sort (verified (oracle))
@@ -110,7 +143,7 @@ with ties between pops of different flags would show a difference).
 
 ## 8. Checks
 
-`check_ai_colonies.py --only qsort|compare|queues|buy|jobs` (`-n`, `--control`): library sort (record sizes 4 and 13, every address
+`check_ai_colonies.py --only qsort|compare|queues|buy|jobs` and `check_ai_buildings.py --only score|choose` (`-n`, `--control`): library sort (record sizes 4 and 13, every address
 modulo 4, 10,000 cases), the five pop comparators, new-tech queues + freighter top-up, buying (random treasuries, progress, flags) and the whole job
 assignment of one empire (building choices stubbed in both), each on random variations of real saves (4 saves x 400 variations: 0
 mismatches in every stage, 2026-12-15); the negative controls (a changed buy rate, a different pivot rule) fail. Segment register pushes of the library
