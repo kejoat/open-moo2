@@ -4,6 +4,7 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include "openmoo2/content/data_files.hpp"
+#include "openmoo2/ui/screen_stack.hpp"
 #include "popup_fixture.hpp"
 
 using namespace openmoo2;
@@ -215,4 +216,37 @@ TEST_CASE("star system popup: own colony opens its screen, CLOSE and Escape clos
     s.set_palette(test_palette());
     popup.draw(s);
     CHECK(s.pixels().at({0, 0}) == 3);  // a popup draws only its own box
+}
+
+namespace {
+struct DummyScreen final : ui::Screen {
+    [[nodiscard]] std::string_view name() const noexcept override { return "dummy"; }
+    [[nodiscard]] bool opaque() const noexcept override { return true; }
+    ui::Transition handle(const ui::InputEvent& e) override {
+        return e.type == ui::InputEvent::Type::key_down ? ui::Transition::pop() : ui::Transition::stay();
+    }
+    void draw(ui::Surface&) override {}
+};
+}  // namespace
+
+TEST_CASE("star system popup: the colony screen replaces the popup, so leaving it shows the map (#106)",
+          "[ui][popup]") {
+    const auto art = load(test_view(true), "popup-replace");
+    ui::ScreenStack stack;
+    stack.push(std::make_unique<DummyScreen>());  // the galaxy map
+    stack.push(std::make_unique<ui::StarSystemPopup>(art, kOrigin, [](std::uint16_t) {
+        return ui::Transition::replace(std::make_unique<DummyScreen>());  // the colony screen
+    }));
+    REQUIRE(stack.size() == 2);
+    ui::InputEvent click;
+    click.type = ui::InputEvent::Type::mouse_down;
+    click.button = ui::MouseButton::left;
+    click.pos = {kOrigin.x + 120, kOrigin.y + 135};
+    stack.handle(click);
+    CHECK(stack.size() == 2);  // map + colony screen, no popup
+    CHECK(stack.top()->name() == "dummy");
+    ui::InputEvent key;
+    key.type = ui::InputEvent::Type::key_down;
+    stack.handle(key);  // RETURN / Escape on the colony screen
+    CHECK(stack.size() == 1);
 }

@@ -468,7 +468,9 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_galaxy_map(const Options
                     OPENMOO2_LOG_WARN("app", "{}", screen.error());
                     return ui::Transition::stay();
                 }
-                return ui::Transition::push(std::move(*screen));
+                // The popup is gone once a planet was picked: RETURN leaves the colony screen for the map
+                // (docs/re/colony-screen.md).
+                return ui::Transition::replace(std::move(*screen));
             }));
     });
     return std::unique_ptr<ui::Screen>{std::move(map)};
