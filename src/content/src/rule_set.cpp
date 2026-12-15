@@ -147,6 +147,11 @@ Expected<GameRules, std::string> load_game_rules(const std::filesystem::path& ro
         return Unexpected{endgame.error()};
     }
     out.endgame = *endgame;
+    auto ai = sim::AiRules::from_rule_file(*set);
+    if (!ai) {
+        return Unexpected{ai.error()};
+    }
+    out.ai = *ai;
     return out;
 }
 
