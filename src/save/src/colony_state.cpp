@@ -101,11 +101,11 @@ Expected<sim::ColonyView, SaveError> to_colony_view(const SaveFile& save, std::u
         v.pops.push_back(p);
     }
     for (std::size_t k = 0; k < sim::kProductionKinds; ++k) {
-        const auto net = static_cast<std::int16_t>(le16(raw, kColonyNetOffset + 2 * k));
         v.production[k] = {.total = le16(raw, kColonyProductionOffset + 2 * k),
                            .spent = raw[kColonySpentOffset + k],
-                           .net = static_cast<std::uint16_t>(net < 0 ? -static_cast<int>(net) : net)};
+                           .net = static_cast<std::int16_t>(le16(raw, kColonyNetOffset + 2 * k))};
     }
+    v.pollution = static_cast<std::int16_t>(le16(raw, kColonyPollutionOffset));
     if (planet.star < save.star_count && planet.star < save.stars.size()) {
         const std::size_t at = kStarOfficerOffset + viewer;
         v.officer_assigned = at < kStarSize && save.stars[planet.star].raw[at] != 0xFF;

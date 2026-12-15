@@ -2,14 +2,17 @@
 // The picture a screen draws into: the original's 640x480 screen memory with its 256-colour screen palette and clip
 // rectangle (docs/design/ui-screens.md). Screens always draw at the original's coordinates; how the 640x480 picture is
 // shown (Classic, Modern) is the app's job.
+#include <array>
 #include <cstdint>
 #include <memory>
 #include <optional>
 #include <utility>
 
+#include "openmoo2/formats/font.hpp"
 #include "openmoo2/formats/palette.hpp"
 #include "openmoo2/formats/palette_entry.hpp"
 #include "openmoo2/formats/picture.hpp"
+#include "openmoo2/render/blend.hpp"
 #include "openmoo2/render/framebuffer.hpp"
 #include "openmoo2/render/geometry.hpp"
 #include "openmoo2/render/sprite.hpp"
@@ -28,7 +31,10 @@ public:
 
     // Screen palette in 6-bit VGA values, as the original's DAC.
     [[nodiscard]] const formats::Vga6Palette& palette() const noexcept { return palette_; }
-    void set_palette(const formats::Vga6Palette& palette) noexcept { palette_ = palette; }
+    void set_palette(const formats::Vga6Palette& palette) noexcept {
+        palette_ = palette;
+        table_.reset();
+    }
     // A picture's palette part: replaces colours start .. start + count - 1 (what the original does when it draws it).
     void apply(const formats::PalettePart& part) noexcept;
     // 8-bit palette for presentation (round(v * 255 / 63)).
@@ -49,6 +55,15 @@ public:
     void clear_clip() noexcept { clip_.reset(); }
     [[nodiscard]] const std::optional<render::ClipRect>& clip() const noexcept { return clip_; }
 
+    // The 16 blend colours of the font archive: translucent pictures (blend classes 0xF0..0xFF) then replace the pixel
+    // underneath through the blend tables, which follow the current palette (render/blend.hpp). Without them the
+    // blend values are drawn as plain indices.
+    void set_blend_colours(const std::array<formats::BlendColour, formats::kFontBlendCount>& colours) noexcept {
+        blend_colours_ = colours;
+        table_.reset();
+    }
+    [[nodiscard]] const render::BlendTable* blend_table();
+
     // Draws with the original's rules and the current clip (render/sprite.hpp).
     void draw(const render::Sprite& sprite, render::Point at) noexcept;
     void fill(std::uint8_t index) noexcept { pixels_.fill(index); }
@@ -58,6 +73,8 @@ private:
     formats::Vga6Palette palette_{};
     std::shared_ptr<const formats::PaletteEntry> pointer_images_;
     std::optional<render::ClipRect> clip_;
+    std::optional<std::array<formats::BlendColour, formats::kFontBlendCount>> blend_colours_;
+    std::optional<render::BlendTable> table_;  // built when first needed after a palette or colour change
 };
 
 }  // namespace openmoo2::ui

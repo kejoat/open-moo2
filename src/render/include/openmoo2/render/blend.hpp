@@ -1,0 +1,33 @@
+#pragma once
+// The original's blend tables (docs/re/formats/lbx-images.md "Translucent pixels"): translucent pictures hold the pixel
+// values 0xF0..0xFF, each a blend class; the screen pixel under it becomes `map[class][old colour]`. A table is built
+// from the 16 blend colours of the font archive and the screen palette, and rebuilt whenever the palette changes.
+#include <array>
+#include <cstdint>
+
+#include "openmoo2/formats/font.hpp"
+#include "openmoo2/formats/palette_entry.hpp"
+
+namespace openmoo2::render {
+
+inline constexpr std::size_t kBlendClasses = 16;
+
+struct BlendTable {
+    std::array<std::uint8_t, kBlendClasses * 256> map{};  // [class * 256 + old colour]
+
+    [[nodiscard]] std::uint8_t apply(std::uint8_t blend_class, std::uint8_t old_colour) const noexcept {
+        return map[static_cast<std::size_t>(blend_class) * 256 + old_colour];
+    }
+};
+
+// Palette index the original's closest-colour search picks for the 6-bit colour (r, g, b): colour 0 is never chosen;
+// the search looks at a box around the colour that grows by 10 per pass (up to 25 passes, then 0) and takes the
+// smallest squared distance inside it, the first one in (red, index) order winning a tie.
+[[nodiscard]] std::uint8_t closest_colour(const formats::Vga6Palette& palette, int r, int g, int b);
+
+// Class 0 is always 50 % black whatever the font file holds; percent 0 keeps the colour, 100 maps every colour to the
+// one closest to the blend colour, anything else to the one closest to (old * (100 - p) + blend * p) / 100 per channel.
+[[nodiscard]] BlendTable make_blend_table(const formats::Vga6Palette& palette,
+                                          const std::array<formats::BlendColour, formats::kFontBlendCount>& colours);
+
+}  // namespace openmoo2::render

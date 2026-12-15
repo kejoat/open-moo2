@@ -9,8 +9,8 @@
 //     or after the right limit is dropped, together with the rest of its row (see draw_sprite);
 //   * partly outside, raw: a plain inclusive clip, value 0 transparent.
 //
-// Translucent pictures (blend classes 0xF0..0xFF) are drawn as plain indices for now (not checked against the
-// original).
+// Translucent pictures (blend classes 0xF0..0xFF): with a blend table (render/blend.hpp) such a pixel is replaced by
+// the table's colour for the pixel underneath; without one the values stay plain indices.
 #include <cstddef>
 #include <cstdint>
 #include <span>
@@ -20,6 +20,7 @@
 #include "openmoo2/core/expected.hpp"
 #include "openmoo2/formats/gfx_error.hpp"
 #include "openmoo2/formats/picture.hpp"
+#include "openmoo2/render/blend.hpp"
 #include "openmoo2/render/framebuffer.hpp"
 #include "openmoo2/render/geometry.hpp"
 
@@ -57,9 +58,15 @@ struct Sprite {
                                                               const formats::Picture& picture, std::size_t frame,
                                                               std::string_view name = "<entry>");
 
+// A raw sprite of size `canvas` (blank, value 0) that holds `src` with its corner at `offset`, then outlined like the
+// original's bitmap outline: every blank pixel next to an opaque one (left, right, above, below) takes `colour`. The
+// colony screen's shortage icons are made this way (picture at (1,1) of a 30 x 30 canvas, colour 0xED).
+[[nodiscard]] Sprite make_outlined_sprite(const Sprite& src, Point offset, Size canvas, std::uint8_t colour);
+
 // Draws the sprite with its top-left corner at `at`. `clip` = nullptr: no clipping by the original's rules (the frame
 // buffer bounds still apply). The right and bottom screen limits of the original (639, 479) are the frame buffer's
 // last column and row here.
-void draw_sprite(Framebuffer8& fb, const Sprite& sprite, Point at, const ClipRect* clip) noexcept;
+void draw_sprite(Framebuffer8& fb, const Sprite& sprite, Point at, const ClipRect* clip,
+                 const BlendTable* blend = nullptr) noexcept;
 
 }  // namespace openmoo2::render
