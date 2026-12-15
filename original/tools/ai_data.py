@@ -7,7 +7,7 @@ empire (colony counts, contact counts and the contact flag matrix) and the clear
 
 Not ported (they feed only the AI fleet and design routines, not the colony choices): ship strength tables, travel
 turn tables, base planet worths and stage weight tables, the refit lists. The surrender step and the neighbourhood planet worth are ported
-(`may_surrender_star`, `surrender_star`, `contextual_planet_values`; `compute` runs them when given `may_surrender`).
+(`may_surrender_star`, `surrender_star`, `neighbourhood_planet_worth`; `compute` runs them when given `may_surrender`).
 Checked against the routine oracle by `oracle/check_ai_data.py`; see docs/re/ai-colonies.md section 6.
 """
 from __future__ import annotations
@@ -180,7 +180,7 @@ def surrender_star(g: "E.Game", s: int, p: int, other: int) -> None:
                 st.w8(s, S_MARK + e, st.u8(s, S_MARK + d))
 
 
-def contextual_planet_values(g: "E.Game", base: bytes, planet_count: int) -> bytearray:
+def neighbourhood_planet_worth(g: "E.Game", base: bytes, n_planets: int) -> bytearray:
     """0xD3125: the planet worth per empire (360 u16 each) corrected for the neighbourhood from the base worths: the
     other planets of the star add an eighth of their free worth (and own colonies a quarter of theirs) to a colonised
     planet; a free planet next to an own colony gets (size + 1) / 10 of its worth, one next to foreign colonies is
@@ -192,7 +192,7 @@ def contextual_planet_values(g: "E.Game", base: bytes, planet_count: int) -> byt
         return struct.unpack_from("<H", base, e * 0x2D0 + 2 * i)[0]
 
     for e in range(g.num_players - 1, -1, -1):
-        for i in range(planet_count - 1, -1, -1):
+        for i in range(n_planets - 1, -1, -1):
             if b16(e, i) == 0:
                 continue
             free = own_sum = own_n = foreign = 0

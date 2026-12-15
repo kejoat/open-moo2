@@ -127,7 +127,7 @@ class Surrender(unittest.TestCase):
         g = T.synthetic([T.FARMER] * 2)
         base = bytearray(8 * 0x2D0)
         base[0:2] = (700).to_bytes(2, "little")
-        out = D.contextual_planet_values(g, bytes(base), 1)
+        out = D.neighbourhood_planet_worth(g, bytes(base), 1)
         self.assertEqual(int.from_bytes(out[0:2], "little"), 700)
 
 

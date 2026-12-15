@@ -410,7 +410,7 @@ def worth_cases(o: Oracle, st: SaveState, base: bytes, rng: random.Random, n_cas
         o.write(base_buf, basev)
         o.write(mem["worth"], bytes(8 * 0x2D0))
         o.call(FN_CONTEXT, max_insn=50_000_000)
-        want = D.contextual_planet_values(g, basev, pc)
+        want = D.neighbourhood_planet_worth(g, basev, pc)
         if control == "table":
             want[0] ^= 1
         got = o.read(mem["worth"], 8 * 0x2D0)

@@ -226,7 +226,7 @@ table) are not ported. Both routines checked by the routine oracle with random l
 
 ## 6e. Surrender step and neighbourhood planet worth (verified (oracle))
 
-Model: `ai_data.may_surrender_star`, `surrender_star`, `contextual_planet_values`; check stages `surrender` and `worth` of `check_ai_planner.py`. The data pass clears surrender marks (6a); a mark above 7 is a request of empire p
+Model: `ai_data.may_surrender_star`, `surrender_star`, `neighbourhood_planet_worth`; check stages `surrender` and `worth` of `check_ai_planner.py`. The data pass clears surrender marks (6a); a mark above 7 is a request of empire p
 to hand a star to empire mark - 8. When both are alive, `may_surrender_star` decides: p's capital is not at the star, neither empire's mark at the star already names the other, p's own mark is free, the star is in the normal range of the
 receiver (a colonised star of the receiver within 30 x range level map units over an open lane, or the star's wormhole partner under the same test, or the same for an empire the receiver shares range with (treaty class 2)) and p keeps another
 colonised star. `surrender_star` writes the marks (p's mark and every mark naming p now name the receiver; marks naming the receiver take over its own mark). Verified: 2,014 true and 4,046 false answers and the star tables equal in 202 random
