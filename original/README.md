@@ -471,6 +471,17 @@ in two passes, also with a biased stand-in RNG whose draw arguments are compared
 over 3 turns behave as modelled. Open (stand-ins in the model): assembling the AI's offers, the partner choice, the
 tech swap and the audience answer.
 
+## Leaders (#112, [`docs/re/leaders.md`](../docs/re/leaders.md))
+
+*Verified 2026-12-15:* `tools/leaders.py` models the offer chance, pick and roll, experience and levels, release,
+timers, death, hiring (at most four per kind, gift techs), hire cost, the AI's hire decision, rescue of marooned
+leaders, start offers and assignment; the routine oracle (26 checks, 3 seeds x 4,000 random worlds) shows 0
+mismatches, the negative control and 7 single rule mutations are caught. Live: at turn 100 the model's 10 RNG draws
+equal the recorded calls; a staged turn matches except that the AI assigned new hires to ships in the same turn (not
+modelled); the human's hire cost equals the model. `leaders.md` has the state machine, the formulas and a table of
+the roles of all 54 skills. Open: the AI's choice of ship or colony for idle leaders, combat experience amounts, the
+human screens, and a few skill roles traced from code only (*hypothesis*).
+
 ## Espionage (#102, [`docs/re/espionage.md`](../docs/re/espionage.md))
 
 *Verified 2026-12-15:* the espionage step (about 35 routines) is modelled in `tools/espionage.py` and oracle-checked
