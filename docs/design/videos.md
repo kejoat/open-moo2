@@ -163,8 +163,10 @@ LGPL-2.1, result of a source security review).
   sound of each frame into an `audio::AudioSink` (`audio/stream.hpp`; real device `platform::AudioStream`, SDL3 audio
   stream, 8-bit PCM; silent `audio::NullSink` for `--mute` and headless runs). Clock: the sink's played position when
   it is a device clock, else the screen clock (60 ticks per second); a frame is shown when its time `i * frame time` is
-  reached, late frames are skipped.
-- `ui::VideoSequenceScreen`: a list of clips, one after the other. Any key or mouse click ends the current clip (a
+  reached, late frames are skipped. A device that stops consuming (no progress of the position for 1 s, e.g. the dummy driver)
+  stops being the clock and the screen clock takes over; a clip also ends at most 2 s after its nominal length in screen
+  time (#97).
+- `ui::VideoSequenceScreen`: a list of clips, one after the other. Any key or the left mouse button (not right or middle, as in the original; #98) ends the current clip (a
   step with `skip_rest` ends all later ones too); a clip that cannot be opened is logged and skipped.
 - Start-up (`ui::startup_steps`, `app::open_startup_videos`): `SIMTEX` (only when the data has it), then `INTRO`,
   before the screen the main menu will take over. `--skip-intro` plays none (as the original's `/skipintro`); a data

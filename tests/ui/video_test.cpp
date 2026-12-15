@@ -166,7 +166,7 @@ TEST_CASE("video: a sink that is a device clock drives the timing", "[ui][video]
     sink.clock = true;
     auto p = open_clip(make_clip(20, true), sink);
     sink.played = 11025 / 2;              // half a second of sound has been played
-    p->advance(999'999'999);              // the screen time is ignored while the sound runs
+    p->advance(900'000);                  // the screen time is ignored while the sound runs
     CHECK(p->clock_micros() == 499'954);  // 5512 bytes at 11025 bytes per second
     CHECK(p->frame_index() == 6);         // 500000 / 76920
     sink.played = 11025 * 3 / 4;
@@ -195,6 +195,20 @@ TEST_CASE("video: a clip plays on when the sound is unavailable or has run out",
     dead.played = dead.queued_total;
     q->advance(3 * kFrame + 10);  // no unplayed sound: the time given is used
     CHECK(q->frame_index() == 3);
+}
+
+TEST_CASE("video: a device clock that stops advancing does not hold the clip forever", "[ui][video]") {
+    FakeSink sink;
+    sink.clock = true;  // never consumes: played stays 0 while bytes stay queued (dummy driver, paused device)
+    auto p = open_clip(make_clip(20, true), sink);
+    std::uint64_t t = 0;
+    while (!p->finished() && t < 10'000'000) {
+        p->advance(16'666);
+        t += 16'666;
+    }
+    CHECK(p->finished());
+    CHECK(t < 20 * kFrame + 2'000'000 + 100'000);  // by frame count after the stall, never later than the overrun cap
+    CHECK(p->frame_index() == 19);
 }
 
 TEST_CASE("video: errors name the clip", "[ui][video]") {
@@ -271,6 +285,12 @@ TEST_CASE("video sequence: a key or click ends only the current clip", "[ui][vid
     CHECK(screen.current()->name() == "C");
     ui::InputEvent click;
     click.type = ui::InputEvent::Type::mouse_down;
+    click.button = ui::MouseButton::right;  // only the left button skips (#98)
+    CHECK(screen.handle(click).kind == ui::Transition::Kind::stay);
+    click.button = ui::MouseButton::middle;
+    CHECK(screen.handle(click).kind == ui::Transition::Kind::stay);
+    CHECK(screen.current()->name() == "C");
+    click.button = ui::MouseButton::left;
     CHECK(screen.handle(click).kind == ui::Transition::Kind::pop);
     CHECK(screen.finished_clips() == 2);
 }
