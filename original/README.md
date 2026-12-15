@@ -583,7 +583,13 @@ pass and the supply recall are modelled (oracle 0 mismatches): ships parked beyo
 range without one special) are recalled every turn, ships in flight are never stopped for range; retreating groups go
 to the nearest own colony star or are lost with their leaders. A move order given by scripted clicks matched the
 model over two turns. **Interception does not exist:** an AI ship and human ships ended a turn at the same point
-between stars without a stop or battle (live). A colony ship arriving opens the planet choice for the human. `tools/ship_design.py` models miniaturization, weapon cost and space with mods, arcs and ammo, hull
+between stars without a stop or battle (live). A colony ship arriving opens the planet choice for the human. **In the
+remake (#139):** the whole movement model (step, arrival, pass, supply range, black hole path, officers, planner,
+orders, arrival times, retreat, recall) is ported to C++ (`sim`) with `data/rules/classic-1.31/movement.rules`; it
+equals the model on ~5,600 generated operations (60 worlds, negative controls) and on 124 local saves (868 stages;
+fails with changed drive values). The galaxy-event switch that refuses trips lies outside the save (data offset
+0x192BF6), so a loaded save cannot restore it. The extra map-point record after the stars is kept as a zero record;
+planner loops are bounded and an endless loop of the original is reported as an error. `tools/ship_design.py` models miniaturization, weapon cost and space with mods, arcs and ammo, hull
 space, totals, the government discount, speed, structure, the default designs, equipment refresh and the AI's class
 choice (27 oracle checks, 0 mismatches; values in `data/rules/classic-1.31/design.rules`); five design-screen values
 are reproduced exactly. **AI design (#131 part 2, verified 2026-12-15):** the AI's design routine, the screen's
