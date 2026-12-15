@@ -236,7 +236,7 @@ take the best drive and armour (section 6), then the five classes are designed a
   routine.
 - **The AI's late-game refit cheat** (0xd5e19, called once per AI empire in the colony planner, issue #122; oracle-verified, 3 seeds x
   2,500 worlds, whole queue block, ship table, player table and random state equal; `--control` fails):
-  `ship_design_ai.ai_ship_upgrade_cheat`. It acts only when the stardate (x10) is above 0x88DB and the empire's waiting-ship queue
+  `ship_design_ai.ai_ship_upgrade_cheat` (the one model; `ai_planner.upgrade_cheat` only wraps it and supplies the class 5 design). It acts only when the stardate (x10) is above 0x88DB and the empire's waiting-ship queue
   (block of 0xBBA bytes per empire: s16 count, then 6-byte entries: ship index and two words) is not empty. Random numbers in order:
   `rnd(900)` against `2 x (table[difficulty] + the last entry's 32-bit value from its second word)` (table `design.ai_refit_chance`,
   difficulty 0..4 = 2, 10, 35, 50, 115); then, only when the empire has at least two colonies, `rnd(total population)` must exceed 8.

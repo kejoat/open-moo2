@@ -678,14 +678,15 @@ REFIT_SAFE_TURNS = 3              # no human ship may arrive at the ship's star 
 
 def ai_ship_upgrade_cheat(w: S.World, rng, p: int, queue: bytearray, ships: bytearray, stars: bytearray,
                           enroute_human: bytearray, empire_colonies: int, difficulty: int, stardate: int,
-                          no_design_global: int = 0, hull_names: list | None = None) -> int:
+                          no_design_global: int = 0, hull_names: list | None = None, design_hook=None) -> int:
     """0xd5e19 (empire `p`): late in the game an AI empire may bring ONE waiting ship up to date for free. `queue` is the
     empire's block (s16 count at +0, entries of three s16 from +2: ship index, then two words of which the first is added to
     the roll limit), `ships` the ship table (0x81 bytes each), `stars` the star table (0x71 bytes each), `enroute_human` 10
     bytes per star. Order of the random numbers: rnd(900) when the queue is not empty, then rnd(total population) when the
     empire has two colonies. A ship at a star where no human ship arrives within 3 turns and no other empire is present takes
     the empire's design of its class (classes 0..4: copy of design slot, class 5: designed anew, then the hull's name is copied over the name once more),
-    and its entry leaves the queue. Returns the number of refitted ships (0 or 1)."""
+    and its entry leaves the queue. Returns the number of refitted ships (0 or 1). `design_hook(p, record)` replaces the
+    class 5 design (it fills a fresh 99-byte record, name included): for callers that supply that routine themselves."""
     count = s16(int.from_bytes(queue[0:2], "little"))
     if stardate <= REFIT_MIN_STARDATE or count == 0:
         return 0
@@ -714,6 +715,10 @@ def ai_ship_upgrade_cheat(w: S.World, rng, p: int, queue: bytearray, ships: byte
         if hull < 5:
             o = S.slot_off(p, hull)
             ships[rec:rec + S.DESIGN_REC] = w.p[o:o + S.DESIGN_REC]
+        elif design_hook is not None:
+            d = bytearray(S.DESIGN_REC)
+            design_hook(p, d)
+            ships[rec:rec + S.DESIGN_REC] = d
         else:
             d = bytearray(0x100)
             d[:S.SHIP_REC] = ships[rec:rec + S.SHIP_REC]
