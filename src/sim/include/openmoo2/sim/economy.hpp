@@ -114,6 +114,11 @@ public:
     [[nodiscard]] int officer_level(int leader) const;
     [[nodiscard]] int colony_race_max_pop(int c, int race) const;
 
+    // ---- read-outs of the colonies list (docs/re/colonies-list.md) ----
+    // BC a queue code costs colony `c` and the largest population `player`'s race can have on `planet`.
+    [[nodiscard]] int item_cost(int c, int q) const { return product_cost(c, q); }
+    [[nodiscard]] int max_population(int planet, int player) const { return max_pop_for_player(planet, player); }
+
     // ---- officers (docs/re/economy.md "Officer upkeep") ----
     [[nodiscard]] int officer_upkeep(int player, int leader) const;
 

@@ -1,0 +1,129 @@
+#pragma once
+// The colonies list screen, read-only (issue #114, milestone M3), Classic presentation: what the original draws, in its
+// order, verified against DOSBox captures (docs/re/colonies-list.md): the background picture (which carries the column
+// headings, the panels and the dimmed BUY buttons), per row the colony's pop icons by job, its name and its queue
+// item, the scroll thumb, the sort buttons, RETURN, the selected colony's scan text and production icon rows, and the
+// empire readout. Not drawn yet: the star map box, morale faces, colony events, the planet summary of a right click.
+// The screen never changes the game: colonist moves, BUY and the queue popup of the original are not offered.
+#include <array>
+#include <cstddef>
+#include <cstdint>
+#include <functional>
+#include <map>
+#include <memory>
+#include <optional>
+#include <string>
+#include <string_view>
+#include <vector>
+
+#include "openmoo2/core/expected.hpp"
+#include "openmoo2/formats/palette_entry.hpp"
+#include "openmoo2/render/paragraph.hpp"
+#include "openmoo2/render/sprite.hpp"
+#include "openmoo2/sim/colonies_list_view.hpp"
+#include "openmoo2/ui/assets.hpp"
+#include "openmoo2/ui/screen.hpp"
+
+namespace openmoo2::ui {
+
+// Positions of the Classic colonies list (640x480), the original's coordinates.
+inline constexpr std::size_t kListRows = 10;
+inline constexpr std::int32_t kListRowTop = 38;    // top of the text and icons of row 0
+inline constexpr std::int32_t kListRowPitch = 31;  // rows are 31 pixels apart
+inline constexpr std::int32_t kListFieldTop = 35;  // mouse field of row 0: y 35..65, 30 pixels high
+inline constexpr std::int32_t kListFieldHeight = 31;
+inline constexpr render::Rect kListNameField{12, 35, 90, 31};    // x 12..101
+inline constexpr render::Rect kListQueueField{512, 35, 86, 31};  // x 512..597
+inline constexpr render::Point kListReturnAt{531, 445};
+inline constexpr render::Point kListScrollUpAt{619, 15};
+inline constexpr render::Point kListScrollDownAt{619, 316};
+inline constexpr std::array<std::int32_t, kListRows> kListBuyY{35, 65, 96, 128, 159, 190, 221, 251, 283, 314};
+inline constexpr std::int32_t kListBuyX = 599;
+inline constexpr std::array<std::int32_t, 7> kListSortX{89, 140, 219, 262, 326, 393, 480};
+inline constexpr std::int32_t kListSortY = 446;
+inline constexpr std::array<std::int32_t, 3> kListPopX{101, 236, 378};      // columns: farmers, workers, scientists
+inline constexpr std::array<std::int32_t, 3> kListPopLimit{236, 378, 512};  // start of the next column
+
+enum class ColoniesSort : std::uint8_t { name, population, food, industry, science, producing, bc };
+inline constexpr std::size_t kSortCount = 7;
+
+// Texts the screen needs from the player's data: string numbers of the E table, tech names.
+struct ColoniesListTexts {
+    std::shared_ptr<const formats::StringTable> e{};
+    std::shared_ptr<const std::vector<std::string>> tech{};
+
+    [[nodiscard]] std::string e_string(std::size_t number) const;
+    // The name of a queue item: a building (tech name table), a special item (E strings), a ship or design (the save).
+    [[nodiscard]] std::string item_name(const sim::ColoniesListRow& row) const;
+};
+
+// The production text of a row (empty when the row shows none), the name paragraph, the scan text and the readout
+// paragraph, as the original builds them from the E string formats.
+[[nodiscard]] std::string colonies_list_queue_text(const ColoniesListTexts& texts, const sim::ColoniesListRow& row);
+[[nodiscard]] std::string colonies_list_name_text(const ColoniesListTexts& texts, const sim::ColoniesListRow& row);
+[[nodiscard]] std::string colonies_list_scan_text(const ColoniesListTexts& texts, const sim::ColoniesListRow& row);
+[[nodiscard]] std::string colonies_list_empire_text(const ColoniesListTexts& texts, const sim::EmpireReadout& empire);
+
+// The order of the rows after sorting (indices into view.rows): name ascending (case blind), the number columns
+// descending, producing by item kind (descending), then item name (descending), then turns (ascending); equal rows keep
+// their slot order.
+[[nodiscard]] std::vector<std::size_t> colonies_list_order(const sim::ColoniesListView& view,
+                                                           const ColoniesListTexts& texts, ColoniesSort sort);
+// The first visible row on entering: the list scrolled to its end (the original's scroll bar starts at its bottom).
+[[nodiscard]] std::size_t colonies_list_first_row(std::size_t colony_count) noexcept;
+
+struct ColoniesListArt {
+    std::optional<formats::PalettePart> palette{};  // part of the background picture: all 256 colours
+    std::array<formats::BlendColour, formats::kFontBlendCount> blend_colours{};
+    std::shared_ptr<const render::Sprite> background{};  // COLSUM.LBX 0
+    std::shared_ptr<const render::Sprite> return_button{};
+    std::shared_ptr<const render::Sprite> scroll_up{};
+    std::shared_ptr<const render::Sprite> scroll_down{};
+    std::array<std::shared_ptr<const render::Sprite>, kSortCount> sort_normal{};
+    std::array<std::shared_ptr<const render::Sprite>, kSortCount> sort_selected{};
+    std::array<std::shared_ptr<const render::Sprite>, kListRows> buy{};
+    std::map<std::size_t, std::shared_ptr<const render::Sprite>> race_icons{};  // RACEICON.LBX entries used by the rows
+    std::array<std::shared_ptr<const render::Sprite>, 16> wee_icons{};          // COLONY2.LBX 27..42
+    std::shared_ptr<const render::FontSet> fonts{};
+    ColoniesListTexts texts{};
+};
+
+// Loads the art for `view`. Errors name the archive, the entry and the problem.
+[[nodiscard]] Expected<std::shared_ptr<const ColoniesListArt>, std::string> load_colonies_list_art(
+    Assets& assets, const sim::ColoniesListView& view);
+
+// What changes while the screen is open (presentation state, not simulation).
+struct ColoniesListState {
+    std::vector<std::size_t> order{};  // row indices, best first
+    std::size_t first = 0;             // index into `order` of the first visible row
+    ColoniesSort sort = ColoniesSort::name;
+    std::int32_t selected = -1;  // colony slot of the selected (hovered) colony, -1 none
+};
+
+// Draws the whole screen (separate from the screen class so tests and the comparison with captures can call it).
+void draw_colonies_list(Surface& surface, const ColoniesListArt& art, const sim::ColoniesListView& view,
+                        const ColoniesListState& state);
+
+class ColoniesListScreen final : public Screen {
+public:
+    // `open_colony` is called with the colony slot of a clicked row's name; the app pushes the colony screen.
+    using OpenColony = std::function<Transition(std::uint16_t colony)>;
+    ColoniesListScreen(sim::ColoniesListView view, std::shared_ptr<const ColoniesListArt> art, OpenColony open_colony);
+
+    [[nodiscard]] std::string_view name() const noexcept override { return "colonies-list"; }
+    Transition handle(const InputEvent& event) override;
+    void draw(Surface& surface) override;
+
+    [[nodiscard]] const ColoniesListState& state() const noexcept { return state_; }
+
+private:
+    void sort_by(ColoniesSort sort);
+    void scroll(std::int32_t rows);
+
+    sim::ColoniesListView view_;
+    std::shared_ptr<const ColoniesListArt> art_;
+    OpenColony open_colony_;
+    ColoniesListState state_{};
+};
+
+}  // namespace openmoo2::ui

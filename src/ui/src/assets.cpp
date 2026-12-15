@@ -114,4 +114,32 @@ Expected<std::shared_ptr<const formats::StringTable>, std::string> Assets::h_str
     return h_strings_;
 }
 
+Expected<std::shared_ptr<const formats::StringTable>, std::string> Assets::e_strings() {
+    if (e_strings_) {
+        return e_strings_;
+    }
+    auto bytes = files_->entry(kEStringArchive, 0);
+    if (!bytes) {
+        return Unexpected<std::string>{bytes.error()};
+    }
+    auto table = formats::parse_string_table(*bytes, std::format("{}:0", kEStringArchive));
+    if (!table) {
+        return Unexpected<std::string>{table.error().message};
+    }
+    e_strings_ = std::make_shared<const formats::StringTable>(std::move(*table));
+    return e_strings_;
+}
+
+Expected<std::shared_ptr<const std::vector<std::string>>, std::string> Assets::tech_names() {
+    if (tech_names_) {
+        return tech_names_;
+    }
+    auto bytes = files_->entry(kTechNameArchive, 0);
+    if (!bytes) {
+        return Unexpected<std::string>{bytes.error()};
+    }
+    tech_names_ = std::make_shared<const std::vector<std::string>>(formats::packed_strings(*bytes));
+    return tech_names_;
+}
+
 }  // namespace openmoo2::ui

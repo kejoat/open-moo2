@@ -25,7 +25,10 @@ namespace openmoo2::ui {
 // Layout of the Classic galaxy map (640x480).
 inline constexpr render::ClipRect kMapArea{22, 22, 527, 421};  // the map window inside the frame, inclusive
 inline constexpr std::int32_t kMapOrigin = 21;                 // screen x and y of the view's top-left galaxy corner
-inline constexpr std::size_t kSpriteSteps = 4;                 // star sprite / nebula picture sizes (zoom steps)
+// The COLONIES button of the bottom bar (a picture part of the frame; the original's mouse field was not examined, the
+// rectangle is the button as it looks in captures): a left click opens the colonies list.
+inline constexpr render::Rect kColoniesButton{6, 428, 76, 46};
+inline constexpr std::size_t kSpriteSteps = 4;  // star sprite / nebula picture sizes (zoom steps)
 inline constexpr std::size_t kStarfieldLayers = 3;
 
 // Which part of the galaxy the map shows and how large (presentation state, not simulation).
@@ -88,9 +91,13 @@ public:
     // popup. Without a handler a click on a star only logs it.
     using StarHandler = std::function<Transition(std::size_t star, render::Point star_screen)>;
     void set_star_handler(StarHandler handler) { star_handler_ = std::move(handler); }
+    // What a left click on the COLONIES button does (the app pushes the colonies list); without a handler nothing.
+    using ColoniesHandler = std::function<Transition()>;
+    void set_colonies_handler(ColoniesHandler handler) { colonies_handler_ = std::move(handler); }
 
 private:
     StarHandler star_handler_{};
+    ColoniesHandler colonies_handler_{};
     sim::GalaxyView view_;
     MapViewport viewport_;
     Parallax parallax_{};

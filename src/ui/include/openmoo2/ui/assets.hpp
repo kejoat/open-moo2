@@ -7,6 +7,7 @@
 #include <string>
 #include <string_view>
 #include <tuple>
+#include <vector>
 
 #include "openmoo2/content/data_files.hpp"
 #include "openmoo2/core/expected.hpp"
@@ -20,6 +21,8 @@ namespace openmoo2::ui {
 
 inline constexpr std::string_view kFontArchive = "FONTS.LBX";
 inline constexpr std::string_view kHStringArchive = "HESTRNGS.LBX";
+inline constexpr std::string_view kEStringArchive = "ESTRINGS.LBX";
+inline constexpr std::string_view kTechNameArchive = "TECHNAME.LBX";
 
 class Assets {
 public:
@@ -42,6 +45,10 @@ public:
     [[nodiscard]] Expected<std::array<formats::BlendColour, formats::kFontBlendCount>, std::string> blend_colours();
     // The game's H strings (HESTRNGS.LBX, entry 0), addressed by number like the original's message routine.
     [[nodiscard]] Expected<std::shared_ptr<const formats::StringTable>, std::string> h_strings();
+    // The game's E strings (ESTRINGS.LBX, entry 0): UI texts and printf formats, addressed by number.
+    [[nodiscard]] Expected<std::shared_ptr<const formats::StringTable>, std::string> e_strings();
+    // The tech and building names (TECHNAME.LBX, entry 0 = English): packed strings, addressed by number.
+    [[nodiscard]] Expected<std::shared_ptr<const std::vector<std::string>>, std::string> tech_names();
 
 private:
     using Key = std::tuple<std::string, std::size_t, std::size_t>;
@@ -51,6 +58,8 @@ private:
     std::map<std::size_t, std::shared_ptr<const formats::PaletteEntry>> palettes_;
     std::shared_ptr<const render::FontSet> fonts_;
     std::shared_ptr<const formats::StringTable> h_strings_;
+    std::shared_ptr<const formats::StringTable> e_strings_;
+    std::shared_ptr<const std::vector<std::string>> tech_names_;
 };
 
 }  // namespace openmoo2::ui
