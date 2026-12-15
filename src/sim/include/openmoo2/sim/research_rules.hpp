@@ -1,0 +1,41 @@
+#pragma once
+// Typed rule values of the research system, built from data/rules/<set>/research.rules (docs/re/research.md,
+// docs/tools/rule-tables.md). Plain data, no I/O; see economy_rules.hpp for the pattern. A field is one research slot,
+// an app one concrete technology; the tables only hold numbers (ids), never texts.
+#include <array>
+#include <cstdint>
+#include <string>
+
+#include "openmoo2/core/expected.hpp"
+#include "openmoo2/core/rule_file.hpp"
+
+namespace openmoo2::sim {
+
+inline constexpr int kResearchFields = 83;      // field ids 0..82
+inline constexpr int kResearchApps = 212;       // app ids 0..211
+inline constexpr int kResearchKinds = 42;       // technology kinds 0..41
+inline constexpr int kResearchTiers = 23;       // tier weights 0..22
+inline constexpr int kFirstRepeatField = 0x4B;  // fields 0x4B..0x52 are the repeatable ones that end every chain
+inline constexpr int kResearchColumns = 8;      // branches of the human choice dialog
+
+struct ResearchRules {
+    std::array<std::int32_t, kResearchFields> field_cost{};  // research points
+    std::array<std::int32_t, kResearchFields> field_next{};  // next field of the chain
+    std::array<std::int32_t, kResearchFields> field_tier{};
+    std::array<std::int32_t, kResearchApps> app_field{};  // -1 = never researchable, 0 = start tech
+    std::array<std::int32_t, kResearchApps> app_flag{};   // 1 = also available with Tactical Combat off
+    std::array<std::int32_t, kResearchApps> app_kind{};
+    std::array<std::int32_t, kResearchKinds> kind_weight{};
+    std::array<std::int32_t, kResearchKinds> kind_stack{};  // 1 = no "better than what I have" scaling
+    std::array<std::int32_t, kResearchTiers> tier_factor{};
+    std::array<std::int32_t, kResearchColumns> column_chain_start{};  // first field of the chain of branch 1..8
+    std::array<std::int32_t, kResearchColumns> column_order{};        // branch shown at screen position 1..8
+    std::int32_t hyper_step = 0;                                      // extra cost of a repeatable field per completion
+    // Derived like the original's start-up code: the apps of every field in ascending app id order, 4 slots, 0 = empty.
+    std::array<std::array<std::int32_t, 4>, kResearchFields> field_apps{};
+
+    // Reads and validates every research.* entry; the error names the entry, file and line.
+    [[nodiscard]] static Expected<ResearchRules, std::string> from_rule_file(const RuleFile& file);
+};
+
+}  // namespace openmoo2::sim

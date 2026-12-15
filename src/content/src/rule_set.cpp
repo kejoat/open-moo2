@@ -110,6 +110,11 @@ Expected<GameRules, std::string> load_game_rules(const std::filesystem::path& ro
         return Unexpected{combat.error()};
     }
     out.combat = *combat;
+    auto research = sim::ResearchRules::from_rule_file(*set);
+    if (!research) {
+        return Unexpected{research.error()};
+    }
+    out.research = *research;
     return out;
 }
 
