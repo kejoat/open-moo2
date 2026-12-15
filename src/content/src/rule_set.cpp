@@ -117,6 +117,16 @@ Expected<GameRules, std::string> load_game_rules(const std::filesystem::path& ro
         return Unexpected{research.error()};
     }
     out.research = *research;
+    auto diplomacy = sim::DiplomacyRules::from_rule_file(*set);
+    if (!diplomacy) {
+        return Unexpected{diplomacy.error()};
+    }
+    out.diplomacy = *diplomacy;
+    auto espionage = sim::EspionageRules::from_rule_file(*set);
+    if (!espionage) {
+        return Unexpected{espionage.error()};
+    }
+    out.espionage = *espionage;
     return out;
 }
 

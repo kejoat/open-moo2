@@ -361,3 +361,33 @@ control fails). Stand-ins: the colony value sum of an empire (0xE5B17), the star
 - Per-turn recovery in a war: the human-side components after one war turn read -185 (model of the routines checked here: -190 + the rnd(5) pair of
   `relax_relations`, **verified (run)** to within that random pair).
 - What +0x6CF, +0x6E7, +0x757..+0x777, +0x7DC..+0x7CC (AI plan fields) and +0x60C / +0x60E mean beyond the way the planners use them.
+
+## 8. C++ port (issue #128)
+
+The three models are implemented in `src/sim` (pure integer, no I/O) on the eight player records as bytes
+(`sim/record_table.hpp`), so every byte can be compared with the models:
+
+| File | Content |
+|---|---|
+| `sim/diplomacy_rules.hpp`, `src/diplomacy_rules.cpp` | `DiplomacyRules`: the personality tables (relation bias, threat bias, tracked threats, offer chance, break-peace chance, ask bias, treaty protection unit), the race-pair start attitudes and the wish start values, read from `data/rules/classic-1.31/diplomacy.rules` and validated |
+| `sim/diplomacy.hpp`, `src/diplomacy.cpp` | `Diplomacy`: the helpers (5.4), `relation_event` (2), the treaty changes (4), the turn steps `pending_actions`, `turn_begin`, `turn_start`, `attitude_drift`, `pressure_on_humans`, the answer class (5.1) and the new-game set-up |
+| `src/diplomacy_ai.cpp` | the AI initiative of section 6: event reactions, scare events, AI-AI treaties, alliance cascade, peace ending, war planner, the messages to the human, `ai_planners` |
+| `src/diplomacy_talk.cpp` | sections 6.7 to 6.9: tech swap, peace partner, offer assembly, war talk, wishes, the ask of the human, the audience answer |
+
+What needs the galaxy tables (a colony near an AI, systems seen, a system to offer, the colony value sum, the star overlap,
+the officer value) is injected through `DiplomacyHooks`; an unset hook answers 0 or nothing. The messages are numbers only.
+The C library sort of the offer lists is `src/watcom_sort.hpp` (the same algorithm as the galaxy generator's). Quirks of the
+original that the model keeps are kept (the trade flag tested twice, the stray register of the third-empire offer, the
+unadvanced second partner of the alliance clean-up). A research call that the original would not leave (a gain that never
+ends) sets `Diplomacy::failed()`.
+
+**Tests.** `tests/sim/diplomacy_test.cpp` (core), `diplomacy_ai_test.cpp`, `diplomacy_talk_test.cpp` replay generated cases
+(`diplomacy_core_cases.inc`, `diplomacy_ai_cases.inc`, `diplomacy_talk_cases.inc`, written by
+`original/tools/diplomacy_unit_cases.py` from the models: random worlds of 2 to 6 empires with invented records and the
+answers of the galaxy lookups as a table of numbers, plus worlds built for the rare branches; each operation carries the
+result, the generator state, the changed record bytes and the queued offers) and have negative controls (a changed rule
+value makes the cases fail). Data-gated (`tests/sim/diplomacy_save_parity_test.cpp`): `original/tools/diplomacy_save_cases.py
+--save-dir DIR --out FILE` writes, for every 1.31 save, the model's result of the diplomacy turn (pending actions, turn begin,
+AI planners, attitude drift, AI messages, turn start) and of the espionage step; `OPENMOO2_DIPLOMACY_CASES=FILE
+MOO2_SAVE_DIR=DIR` runs the C++ port on the same saves.
+

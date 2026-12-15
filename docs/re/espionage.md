@@ -164,3 +164,16 @@ espionage step, reproduces the exact `(n, result)` sequence of the original's ca
 - The screens (spy screen pages, races screen buttons) are only described by their writes, not modelled.
 - What the s16 at +10 of the 0x1A2204 table is (the AI-start test), what `+0x806[c]` counts down (`hypothesis`: a spy ban after an incident).
 - Messages and news record kinds are numbered, their texts not documented (game texts).
+
+## 14. C++ port (issue #128)
+
+`sim/espionage.hpp` / `src/espionage.cpp` port `espionage.py` (pure integer, no I/O) on the player records, the leader table
+(67 x 59 bytes) and the colony table as bytes. `sim/espionage_rules.hpp` reads `data/rules/classic-1.31/espionage.rules` (the
+five technology bonuses and the defence value by government; the building weights of the sabotage pick are the economy
+table `economy.building_cost`). What the original does with screens and messages is reported as effects (`EspEffect`: a
+technology gained, news records, a building destroyed, messages; numbers only); the leader on a blacked-out star is an
+injected lookup. Tests: `tests/sim/espionage_test.cpp` replays `diplomacy_espionage_cases.inc` (written by
+`original/tools/diplomacy_unit_cases.py --part espionage`: 24 random worlds with invented records, every function of this
+page and the whole turn step, with a negative control) and the data-gated `diplomacy_save_parity_test.cpp` runs the turn step
+on the player's saves.
+

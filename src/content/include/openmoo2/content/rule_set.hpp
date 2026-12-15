@@ -9,7 +9,9 @@
 #include "openmoo2/core/expected.hpp"
 #include "openmoo2/core/rule_file.hpp"
 #include "openmoo2/sim/combat_rules.hpp"
+#include "openmoo2/sim/diplomacy_rules.hpp"
 #include "openmoo2/sim/economy_rules.hpp"
+#include "openmoo2/sim/espionage_rules.hpp"
 #include "openmoo2/sim/galaxy_rules.hpp"
 #include "openmoo2/sim/research_rules.hpp"
 
@@ -35,6 +37,8 @@ struct GameRules {
     sim::ResearchRules research{};
     std::string ruleset{};     // base set id ("classic-1.31")
     std::string rules_hash{};  // rule_set_hash of the resolved set, for the save sidecar
+    sim::DiplomacyRules diplomacy{};
+    sim::EspionageRules espionage{};
 };
 [[nodiscard]] Expected<GameRules, std::string> load_game_rules(const std::filesystem::path& root,
                                                                std::string_view base = kClassicRuleSet,

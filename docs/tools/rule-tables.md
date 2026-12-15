@@ -89,6 +89,16 @@ empty hull by hull class, parsecs per turn), `design.armour` (7 x 3), `design.we
 by mod bit), `design.fuel` (6 x 2), `design.ai_weights` (48 x 12: the AI's design weights, 8 tables x 6 hull classes),
 `design.ai_devices` (12 x 2) and the single value `design.unmapped_next`. Ids only, no texts. The file is written by
 `original/tools/ship_design_gen.py`; 1.30 and 1.31 have the same numbers.
+## Diplomacy and espionage tables (areas `diplomacy` and `espionage`)
+
+The numbers of diplomacy ([`../re/diplomacy.md`](../re/diplomacy.md)): `diplomacy.personality` (8 x 7: one row per
+personality value 0..7, 6 = the value used instead of 4 while a pair is provoked, 7 unused; columns relation bias, threat
+bias, tracked threats, offer chance percent, break-peace chance percent, ask bias, treaty protection unit in turns),
+`diplomacy.race_attitude` (14 x 14: start attitude by the races of the holder and the other empire) and
+`diplomacy.wish_start` (start value of the wish pressure factor by personality 0..5). The espionage tables
+([`../re/espionage.md`](../re/espionage.md)): `espionage.tech_bonus` (5 x 2: technology id and the value it adds to both skill
+values) and `espionage.gov_defence` (defence bonus by government 0..7). Ids and numbers only, no texts. The files are written
+by `original/tools/diplomacy_rules.py`; 1.30 and 1.31 have the same numbers.
 
 ## Where the program looks
 
@@ -100,7 +110,7 @@ message (exit code 1); the message of a missing folder lists every place that wa
 ## For programmers
 
 - `core/rule_file.hpp`: `RuleFile::parse`, `add_base`, `apply_overlay` (text in, no I/O).
-- `sim/galaxy_rules.hpp`, `sim/economy_rules.hpp`, `sim/combat_rules.hpp`, `sim/research_rules.hpp`: `GalaxyRules::from_rule_file`, `EconomyRules::from_rule_file`, `CombatRules::from_rule_file`, `ResearchRules::from_rule_file` (typed,
+- `sim/galaxy_rules.hpp`, `sim/economy_rules.hpp`, `sim/combat_rules.hpp`, `sim/research_rules.hpp`, `sim/diplomacy_rules.hpp`, `sim/espionage_rules.hpp`: `GalaxyRules::from_rule_file`, `EconomyRules::from_rule_file`, `CombatRules::from_rule_file`, `ResearchRules::from_rule_file`, `DiplomacyRules::from_rule_file`, `EspionageRules::from_rule_file` (typed,
   validated); the simulation only ever sees these structs.
 - `content/rule_set.hpp`: `load_rule_set`, `load_galaxy_rules`, `load_game_rules(root, base, overlays)` (all typed rules
   at once) read the folders; `find_rule_root` is the search above.
