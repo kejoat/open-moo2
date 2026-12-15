@@ -551,7 +551,12 @@ model over two turns. **Interception does not exist:** an AI ship and human ship
 between stars without a stop or battle (live). A colony ship arriving opens the planet choice for the human. `tools/ship_design.py` models miniaturization, weapon cost and space with mods, arcs and ammo, hull
 space, totals, the government discount, speed, structure, the default designs, equipment refresh and the AI's class
 choice (27 oracle checks, 0 mismatches; values in `data/rules/classic-1.31/design.rules`); five design-screen values
-are reproduced exactly. Open (#131): the AI's main design routine, other validity rules, refits.
+are reproduced exactly. **AI design (#131 part 2, verified 2026-12-15):** the AI's design routine, the screen's
+modifier masks per weapon kind, the refit price and the per-technology refresh of an AI empire are in
+`tools/ship_design_ai.py` (16 oracle checks, 0 mismatches); in a live turn all five new AI designs and the RNG state
+equal the model. Finding: each technology's type byte is zero in the program file and set at game start, so the model
+derives it from the rule tables (equal to the running game for all 212). Open: the screen's preview routines, an
+over-full design, the AI's late refit cheat.
 
 ## Galaxy generator (#70, [`docs/re/galaxy-generator.md`](../docs/re/galaxy-generator.md))
 
