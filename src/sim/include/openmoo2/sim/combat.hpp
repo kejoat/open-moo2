@@ -120,9 +120,11 @@ struct CombatState {
     int nebula = 0;
     int attacker_player = 0;  // the two sides (values above 8 are non-player sides)
     int defender_player = 1;
-    int colony_slot = -1;  // colony in the planet slot, -1 = none
-    int ground_level = 0;  // the game difficulty byte read by the ground troop block
-    int turn = 0;          // auto-resolve round counter
+    int colony_slot = -1;      // colony in the planet slot, -1 = none
+    int num_stars = 0;         // the star count (the Antaran home has this number)
+    int ship_damage_mode = 0;  // byte 0x191cb4: 1 = the campaign ship takes the record's damage as it is
+    int ground_level = 0;      // the game difficulty byte read by the ground troop block
+    int turn = 0;              // auto-resolve round counter
     int attacker_count = 0;
     int defender_count = 0;
     int colony_flags = 0;  // colony defence bits still standing
@@ -186,6 +188,33 @@ struct CombatHooks {
     std::function<int(int, int)> remove_building = [](int, int) { return 40; };  // (colony, kind) -> its strength
 };
 
+// Which side a record loader is asked to load.
+enum class SideKind : std::uint8_t { attacker, defender, antaran_home };
+
+// Routines that the auto-resolve battle as a whole (0x40148) calls outside the rounds: leader bonuses, the two record
+// loaders, the net tests, the ship helper, officers, relations, monsters, the end-of-combat message, colony
+// destruction and the removal of Antaran fleets. The campaign layer wires them; the defaults do nothing.
+struct StrategicHooks {
+    std::function<void(int)> kill_ship = [](int) {};  // remove a campaign ship
+    // (fleet, count, owner) -> the four bonus values and the owner counter
+    std::function<std::array<int, 5>(const std::vector<int>&, int, int)> bonuses =
+        [](const std::vector<int>&, int, int) { return std::array<int, 5>{}; };
+    // Appends the records of one side (fleet, count, the bonus result of `bonuses`); sets the record count.
+    std::function<void(SideKind, const std::vector<int>&, int, const std::array<int, 5>&)> load =
+        [](SideKind, const std::vector<int>&, int, const std::array<int, 5>&) {};
+    std::function<int(int, int)> has_artemis = [](int, int) { return 0; };  // (player, star)
+    std::function<int(int)> apply_artemis = [](int) { return 0; };
+    std::function<int(int, int)> ship_structure = [](int, int) { return 0; };  // (campaign ship, damage percent)
+    std::function<void(int)> officer_pool = [](int) {};
+    std::function<void(int)> officer_kill = [](int) {};
+    std::function<void(int, int, int, int, int, int)> relations = [](int, int, int, int, int, int) {};
+    std::function<void(int, int, int)> monster = [](int, int, int) {};
+    std::function<void(int, int, int, int, int)> message = [](int, int, int, int, int) {};
+    std::function<void(int)> destroy_colony = [](int) {};
+    std::function<void(int)> kill_antaran_defence = [](int) {};
+    std::function<void(int)> kill_antaran_offence = [](int) {};
+};
+
 class Combat {
 public:
     Combat(CombatState& state, const CombatRules& rules);
@@ -193,6 +222,7 @@ public:
     Combat& operator=(const Combat&) = delete;
 
     CombatHooks hooks;
+    StrategicHooks strategic;
 
     // Out-of-range table accesses and divisions by zero met (the original would fault or read other memory); a
     // valid state never raises it.
@@ -265,6 +295,11 @@ public:
     [[nodiscard]] int colony_hit_points();
     // The loader of one side (0x416cf); `ships` = campaign ship indices (`n` of them), empty for a colony-only side.
     void q_load_side(const std::vector<int>& ships, int n, int bonus_a, int bonus_b, int stack1);
+    // The auto-resolve battle as a whole (0x40148): fleets are campaign ship numbers (`fd` empty: the colony in slot
+    // `colony` defends), `star` = the star count is the Antaran home. Returns the 16-bit result (attacker count minus
+    // defender count); see section 7f.
+    int strategic_combat(const std::vector<int>& fa, int na, const std::vector<int>& fd, int nd, int star, int colony,
+                         int arg3, int arg4);
     // Leader fleet bonuses (0x40034): keeps the largest of the five skill bonuses in `best` (helm, ordnance,
     // engineering, weapons, lore).
     void leader_combat_bonuses(const std::vector<int>& fleet, int n, std::array<int, 5>& best) const;

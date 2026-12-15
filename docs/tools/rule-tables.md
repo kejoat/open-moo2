@@ -58,6 +58,17 @@ The per-class, per-size, per-government and per-difficulty numbers of the colony
 `building_cost` (per building id 0..48), `size_pop_base`, `climate_pop_percent`, `integration_rate`,
 `ground_force_base`. Which building or technology gives which bonus is structure and stays in the code.
 
+## Combat tables (areas `combat` and `ground`)
+
+The numbers of the combat rules ([`../re/combat.md`](../re/combat.md)): `combat.range_to_hit` and `combat.range_damage`
+(by range band 0..8), `combat.crew` (5 x 4: experience, attack, defence and boarding column by crew level),
+`combat.weapons` (46 x 5: kind, reload, combat flags, minimum and maximum damage by weapon id), `combat.shield_level`,
+`combat.computer_attack`, `combat.armour_bonus`, `combat.hull` (9 x 6: beams, missiles, specials, bombs, beam defence and hit
+points by hull class for the auto-resolve battle), `combat.component` (39 x 2: kind and value by ship component) and the ground
+fight tables `ground.armour` (7 x 3), `ground.rifle` (6 x 3), `ground.shield` (2 x 3: technology number and two stat bytes by
+level) and `ground.no_player`. Weapons are addressed by id, specials by bit, technologies by number: which weapon or special
+does what stays in the code. `original/tools/combat_rules_gen.py` writes the file from the official 1.31 program (numbers only).
+
 ## Where the program looks
 
 `openmoo2` reads the base set once at start: `--rules DIR` (a folder that holds `classic-1.31/`), else the variable
@@ -68,7 +79,7 @@ message (exit code 1); the message of a missing folder lists every place that wa
 ## For programmers
 
 - `core/rule_file.hpp`: `RuleFile::parse`, `add_base`, `apply_overlay` (text in, no I/O).
-- `sim/galaxy_rules.hpp`, `sim/economy_rules.hpp`: `GalaxyRules::from_rule_file`, `EconomyRules::from_rule_file` (typed,
+- `sim/galaxy_rules.hpp`, `sim/economy_rules.hpp`, `sim/combat_rules.hpp`: `GalaxyRules::from_rule_file`, `EconomyRules::from_rule_file`, `CombatRules::from_rule_file` (typed,
   validated); the simulation only ever sees these structs.
 - `content/rule_set.hpp`: `load_rule_set`, `load_galaxy_rules`, `load_game_rules(root, base, overlays)` (all typed rules
   at once) read the folders; `find_rule_root` is the search above.

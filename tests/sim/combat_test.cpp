@@ -76,6 +76,13 @@ TEST_CASE("combat: fighters, special weapons and the energy store reproduce the 
     INFO(failures);
 }
 
+TEST_CASE("combat: the whole auto-resolve battle (loaders, losses, leaders, hooks) reproduces the model", "[combat]") {
+    const CombatRules rules = classic_combat_rules();
+    std::string failures;
+    CHECK(run_group(combat_cases::kStrategic, rules, &failures) == 0);
+    INFO(failures);
+}
+
 TEST_CASE("combat: negative control, a changed rule table makes the comparison fail", "[combat]") {
     const CombatRules base = classic_combat_rules();
     CombatRules shifted = base;
@@ -95,6 +102,9 @@ TEST_CASE("combat: negative control, a changed rule table makes the comparison f
     shifted.ground_rifle[1][1] += 3;
     shifted.crew[3][3] += 2;
     CHECK(run_group(combat_cases::kGround, shifted) > 0);
+    shifted.hull[2][5] += 5;
+    shifted.hull[1][0] += 1;
+    CHECK(run_group(combat_cases::kStrategic, shifted) > 0);
     shifted.weapons[23][4] += 2;
     shifted.weapons[5][4] += 1;
     shifted.weapons[34][4] += 3;
@@ -111,4 +121,5 @@ TEST_CASE("combat: negative control, a changed rule table makes the comparison f
     CHECK(run_group(combat_cases::kAuto, base, nullptr, 1) > 0);
     CHECK(run_group(combat_cases::kGround, base, nullptr, 1) > 0);
     CHECK(run_group(combat_cases::kFighter, base, nullptr, 1) > 0);
+    CHECK(run_group(combat_cases::kStrategic, base, nullptr, 1) > 0);
 }
