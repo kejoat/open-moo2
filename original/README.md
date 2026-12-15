@@ -542,9 +542,13 @@ relation. Open: the spy and races screen logic, two inputs of the AI start test 
 ceiling rounding), arrival, the trip planner (arrival turn, speed, supply range incl. allies, lanes, wormholes, gates,
 officer bonus, refusal during one galaxy event), move orders and the per-empire speed and range; oracle-checked (3
 seeds x 1,500 worlds, 0 mismatches); in turn pairs every human ship and every unmodified AI ship matches. Corrections:
-ship +0x6C is the speed in parsecs per turn, +0x6B "ignores nebulae", player +0x324 the supply range. Open (#136): the
-black hole path test for trips that start between stars; no meeting test between ships was found (interception,
-*hypothesis*). `tools/ship_design.py` models miniaturization, weapon cost and space with mods, arcs and ammo, hull
+ship +0x6C is the speed in parsecs per turn, +0x6B "ignores nebulae", player +0x324 the supply range. The black hole
+path test for trips that start between stars is ported too (#136). **Part 2 (#137, verified 2026-12-15):** the retreat
+pass and the supply recall are modelled (oracle 0 mismatches): ships parked beyond 1.5 x the supply range (or beyond
+range without one special) are recalled every turn, ships in flight are never stopped for range; retreating groups go
+to the nearest own colony star or are lost with their leaders. A move order given by scripted clicks matched the
+model over two turns. **Interception does not exist:** an AI ship and human ships ended a turn at the same point
+between stars without a stop or battle (live). A colony ship arriving opens the planet choice for the human. `tools/ship_design.py` models miniaturization, weapon cost and space with mods, arcs and ammo, hull
 space, totals, the government discount, speed, structure, the default designs, equipment refresh and the AI's class
 choice (27 oracle checks, 0 mismatches; values in `data/rules/classic-1.31/design.rules`); five design-screen values
 are reproduced exactly. Open (#131): the AI's main design routine, other validity rules, refits.
