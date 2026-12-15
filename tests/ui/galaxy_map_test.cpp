@@ -293,3 +293,31 @@ TEST_CASE("galaxy map: the first fleet is on top, icons are cut by the map windo
     CHECK(s.pixels().at({21, 154}) != 20 + (207 - 205));   // outside the window (x < 22): not drawn
     CHECK(s.pixels().at({22, 154}) == 20 + (207 - 205));
 }
+
+// #117: a click inside a fleet icon's rectangle does not pick the star below it.
+TEST_CASE("galaxy map screen: a click on a fleet icon does not pick the star (#117)", "[ui][galaxy][fleets]") {
+    content::DataFiles files(test::make_galaxy_data("openmoo2-galaxy-fleets-click"));
+    ui::Assets assets(files);
+    sim::GalaxyView view;
+    view.width = 759;
+    view.height = 600;
+    view.stars.push_back({.x = 150, .y = 150, .size = 0, .spectral = sim::StarClass::yellow});
+    view.fleets.push_back(
+        {.owner = 0, .picture = 0, .spot = sim::FleetSpot::star_primary, .star = 0, .x = 150, .y = 150});
+    auto art = ui::load_galaxy_map_art(assets, view);
+    REQUIRE(art);
+    ui::GalaxyMapScreen screen(view, ui::MapViewport::whole_galaxy(15, 1), *art);
+    std::size_t picked = 99;
+    screen.set_star_handler([&](std::size_t star, render::Point) {
+        picked = star;
+        return ui::Transition::pop();
+    });
+    ui::InputEvent click;
+    click.type = ui::InputEvent::Type::mouse_down;
+    click.pos = {136, 108};  // inside the 5x5 icon at (134, 106), within the star's pick radius
+    CHECK(screen.handle(click).kind == ui::Transition::Kind::stay);
+    CHECK(picked == 99);
+    click.pos = {121 + 3, 121 - 2};  // on the star, outside the icon
+    CHECK(screen.handle(click).kind == ui::Transition::Kind::pop);
+    CHECK(picked == 0);
+}
