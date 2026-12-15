@@ -81,7 +81,7 @@ def cmd_compare(d: Path, save: Path) -> int:
     b.q_buf[:len(q1)] = q1[:len(b.q_buf)]
     b.count, b.attacker_count, b.turn = n, g(0x1918A2), g(0x191890)
     b.attacker_player, b.defender_player = g(0x1918AC), g(0x19188E)
-    b.colony_flags, b.colony_slot = g2[0x16], -1
+    b.colony_flags, b.colony_slot = g2[0x16], int(__import__("os").environ.get("SPOT_COLONY", "-1"))
     b.remove_building = lambda c, k: 40
     res = C.s16(b.q_rounds(w.rules.weapons[38].dmax))
     ok = (res == C.s16(ring[1]["result"] & 0xFFFF) and b.rng.state == ring[1]["rng"]
