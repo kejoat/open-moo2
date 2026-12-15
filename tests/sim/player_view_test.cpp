@@ -216,3 +216,26 @@ TEST_CASE("fleets: racial stealth, damaged cloaking bits and monsters hide ships
     g.ships[1].shield = 1;                              // a shield puts it on the stealth path: in range, seen
     CHECK(sim::galaxy_view(g, 0).fleets.size() == 2);
 }
+
+TEST_CASE("fleets: movement line and eta of own and foreign fleets (#113)", "[sim][view][fleets]") {
+    sim::GameState g = fleet_state();
+    g.empires[0].omniscient = true;
+    g.ships = {
+        {.owner = 0, .mode = 1, .star_or_trip = 502, .x = 120, .y = 60, .trip_turns_left = 4},  // own, in transit
+        {.owner = 0, .mode = 2, .star_or_trip = 1003, .x = 100, .y = 50},                       // own, ordered
+        {.owner = 2, .mode = 1, .star_or_trip = 501, .x = 130, .y = 70, .trip_turns_left = 2},  // foreign, in transit
+        {.owner = 3, .mode = 1, .star_or_trip = 500, .x = 150, .y = 70, .trip_turns_left = 1},  // foreign, in transit
+        {.owner = 4, .mode = 0, .star_or_trip = 0, .x = 0, .y = 50},                            // in orbit: no line
+    };
+    g.colonies = {{.owner = 0, .star = 1}, {.owner = 5, .star = 0, .outpost = true}};
+    const sim::GalaxyView v = sim::galaxy_view(g, 0);
+    REQUIRE(v.fleets.size() == 5);
+    CHECK(v.fleets[0].line_to == 2);
+    CHECK(v.fleets[0].eta == 4);
+    CHECK(v.fleets[1].line_to == 3);
+    CHECK(v.fleets[1].eta == -1);     // ordered, not yet moving: no text
+    CHECK(v.fleets[2].line_to == 1);  // foreign, the viewer has a colony at the destination
+    CHECK(v.fleets[2].eta == 2);
+    CHECK(v.fleets[3].line_to == 0);  // foreign, an outpost at the destination
+    CHECK(v.fleets[4].line_to == sim::kNoStar);
+}
