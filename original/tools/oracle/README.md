@@ -30,6 +30,7 @@ The EXE defaults to `original/install/1.31-en/ORION2.EXE` of this checkout or a 
 
       buf = o.alloc(12 * 0x139)          # zeroed heap block (guard page after it) for tables behind pointers
       o.replace(0x2885A, lambda o, regs: 5, ret_pop=0)   # a callee answers from Python instead of running
+      ebp = o.run(0x40410, 0x40648)                       # run the middle of a routine; locals at ebp + k
 
   Memory persists between calls (set up what the routine reads, read back what it writes); registers are reset on
   every call. A divide error, any interrupt, an access outside the mapped objects or no return within `max_insn`
@@ -44,8 +45,10 @@ The EXE defaults to `original/install/1.31-en/ORION2.EXE` of this checkout or a 
   pass) and the model on the same input and compares every byte of the colony and player tables; officer upkeep is
   taken from the original (not modelled). Example:
       local\tools\oracle-venv\Scripts\python.exe -I original\tools\oracle\check_economy.py SAVE.GAM --cases 2000 --stage all
-- `check_combat.py` (#71): 18 checks of the combat model `original/tools/combat.py` against 50 combat routines
-  (`--only NAME`, `-n COUNT`); results in `docs/re/combat.md`.
+- `check_combat.py` (#71, #82): 24 checks of the combat model `original/tools/combat.py` against about 60 combat
+  routines (`--only NAME[,NAME]`, `-n COUNT`); results in `docs/re/combat.md`. `Oracle.run(start, until)` runs the middle
+  of a routine on a fresh frame (used for the auto-resolve round loop), and `replace` stand-ins may return a dict of
+  registers (`{"ecx": v}`) for callees that answer in more than EAX.
 
 ## Adding a routine check
 

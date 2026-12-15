@@ -149,6 +149,49 @@ class AutoResolve(unittest.TestCase):
         self.assertEqual((q.damage, q.state), (22, 1))
 
 
+class PlanetAndRounds(unittest.TestCase):
+    def test_colony_damage_removes_defences_in_order(self):
+        b = battle(3)
+        b.colony_slot = 1
+        b.colony_flags = 0b0111                       # defences 1, 2 and 4 standing
+        b.q[0].state, b.q[0].damage, b.q[0].missile_defence = 0, 130, 50
+        strengths = {0x2A: 30, 0x1A: 40, 0x1B: 20}
+        b.remove_building = lambda colony, kind: strengths[kind]
+        b.q_colony_damage()
+        # 130 -> 100 (bit 4, kind 0x2a), -> 60 (bit 1), -> 40 (bit 2, defence -10), remainder 40 % 20 = 0
+        self.assertEqual((b.q[0].damage, b.colony_flags, b.q[0].missile_defence, b.q[0].state), (0, 0, 40, 1))
+
+    def test_round_loop_ends_when_a_side_is_gone(self):
+        b = battle(3)
+        b.count, b.attacker_count = 3, 1
+        b.attacker_player = 0
+        for i, q in enumerate(b.q):
+            q.owner, q.state, q.hit_points, q.damage = i % 2, 0, 10, 0
+        b.q[0].owner = 1
+        b.q[0].state = 2
+        b.q[1].owner, b.q[2].owner = 0, 1
+        b.q[1].state = b.q[2].state = 0
+        b.q[2].damage = 10                                # already at its hit points: dies after the first round
+        b.q[2].state = 1
+        self.assertEqual(b.q_rounds(5), 1)                # attacker 1, defender 0 after the round
+        self.assertEqual((b.turn, b.q[2].state), (1, 2))
+
+    def test_planet_hit_through_defences(self):
+        b = battle(3)
+        P = b.ships[0]
+        P.owner, P.shield_facing[0], P.shield_facing[1], P.structure_damage = 0, 4, 2, 0
+        b.best_armour = lambda owner: 1
+        b.armour_bonus = [0, 0, 0, 0, 0, 0, 0]            # 100 points per defence kind destroyed
+        b.colony_slot = -1
+        b.planet_defences = lambda: 1                     # defences standing: reduced by the barrier (4)
+        P.shield_type = 1
+        self.assertEqual(b.planet_damage_real(10, 0, 0), (6, 1))
+        self.assertEqual(P.structure_damage, 6)
+        b.planet_defences = lambda: 0                     # no defences: the shield (2) takes its part, no structure hit
+        P.shield_type = 0
+        self.assertEqual(b.planet_damage_real(10, 0, 0), (8, 0))
+
+
 class OracleCheck(unittest.TestCase):
     def test_against_original(self):
         try:

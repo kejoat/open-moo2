@@ -11,7 +11,8 @@ weapon modifiers by their **modifier bit** (bit n = record n of the weapon modif
 [`original/tools/oracle/check_combat.py`](../../original/tools/oracle/check_combat.py) runs the original routine in the
 routine oracle ([`routine-oracle.md`](routine-oracle.md)) on random states and compares the return value, **every byte**
 of the ship, missile, player, leader and auto-resolve blocks and the random number state. Routines outside a check
-(grid geometry, planet damage, tech and leader lookups, animations) are replaced by the same small stand-in in both.
+(grid geometry, tech and leader lookups, animations, the colony tables) are replaced by the same small stand-in in both;
+the second batch of #82 (the last six rows below) also checks the planet slot's damage with the colony reaction replaced.
 Status of each section: **oracle-verified** (bit-exact against the original routine; a model of the code, not yet seen in
 a played battle) or **static** (read from the code only, hypothesis).
 
@@ -29,7 +30,15 @@ a played battle) or **static** (read from the code only, hypothesis).
 | `turn_effects`, `missile_killer` | 0x4a790, 0x4a4e4, 0x4a5ce, 0x3b627, 0xaba09 | 10,000 each | 0 |
 | `auto_resolve` | 0x41e88, 0x41f20, 0x40c2a, 0x4221f, 0x41f80, 0x4215c, 0x420c0 | 10,000 | 0 |
 | `retreat` | 0x42a61, 0x45964 (with 0x4588c) | 10,000 | 0 |
+| `auto_rounds` (#82) | the auto-resolve round loop 0x40410..0x40648 of 0x40148 (run in the middle of the routine, with the real target, damage and four volley routines) and the colony damage step 0x423f6 | 10,000 | 0 |
+| `planet` (#82) | 0x3a3c3 (hit on the planet slot), 0x3a6ca (a weapon slot's shots at it) | 10,000 | 0 |
+| `point_defence` (#82) | 0x36c9c, 0x36ed1, 0x37173 | 10,000 | 0 |
+| `turn_start` (#82) | 0x42b70 (with the real retreat 0x45964 and speed 0x4528f) | 10,000 | 0 |
+| `energy` (#82) | 0x3b077 (with the real beam modifiers, facing, ship damage, dead test) | 10,000 | 0 |
+| `load_side` (#82) | 0x416cf (auto-resolve loader), 0x42371 (colony hit points) | 10,000 | 0 |
 
+The rows of #82 were run 2026-12-15 (`-n 10000`, one seed). Every check also ran with deliberate mistakes in the model
+(constants shifted by one, a branch swapped, a quirk removed): each was caught, so a zero is not an empty comparison.
 Integer rules everywhere: fields are 16-bit and wrap; divisions truncate toward zero (C `IDIV`); "1..100" is the game's
 `rnd(100)` ([`rng.md`](rng.md)), so "rnd(100) < 30" is a 29 % chance and "rnd(100) <= 30" 30 %.
 
@@ -150,6 +159,15 @@ One call fires all shots of one weapon slot (`combat_beam_fire`):
   counts up and the ship is destroyed at 3, i.e. two turns after the hit (not while in stasis).
 - **Web (field +0x43):** at the end of the owner's turn the full value hits all four facings as normal damage, then
   fades by 5 per turn.
+- **Start of a ship's turn** (0x42b70, oracle-verified 2026-12-15): the boarding flag (+0x48) and +0x49 are cleared (a
+  ship being boarded is marked by the routine at 0x388e7). A ship with an ordered retreat (+0x4b = 1) leaves now
+  (section 8; in a network game the routine first waits for the opponent). A departed ship gets 0 movement, cloak state
+  2 and 0 shots. Otherwise: speed and movement points = the current speed; cloak state 2 becomes 3 and 6 becomes 7;
+  per weapon slot the shots are the slot's count, except for weapon 0x20 slots: the number H of ships this ship holds
+  in stasis is shared out slot by slot (a slot with fewer units than H is switched off and H drops by its units; the
+  first slot with at least H keeps count minus the number of boarders); a slot not switched off (state 0xFF) is switched
+  on (state 1); special 16 lets kind-0 slots fire again and special 12 kind-1 slots (fired flag 2 unless it is 1); a
+  kind-2 weapon (torpedo) with stored ammunition uses up one.
 
 ## 7. Missiles, fighters, point defence (oracle-verified unless marked)
 
@@ -178,8 +196,50 @@ One call fires all shots of one weapon slot (`combat_beam_fire`):
      modifier 0x100; modifier 0x2000 sends it to the drive first).
 - **Anti-missile weapon (0x21):** every remaining shot of the slot uses one shot and one ammunition and kills one unit
   when rnd(100) < 71 - (range + 2) x 10 / 3 (range in 3-square units): 64, 60, 57, 54, 50, 47, 44 % at 0..6.
-- Static, not modelled: the fighter branch of the volley (beams and bombs of fighters, capture), the point-defence
-  routine, the spherical and other special weapons (0x3a82f), the energy-store attack (0x3b077).
+- **Point defence at a stack** (0x36c9c, oracle-verified 2026-12-15): the target ship fires at the stack unless its weapon
+  is of kind 2, the stack is empty or the ship cannot damage it. The slot states are saved and set to "off"; slots are
+  walked in order while the stack lives: a slot fires when it holds a kind-0 weapon with modifier bit 4 (defence
+  mount), or weapon 0x21 (anti-missile), or the sphere weapon 13 when it passes the safety test, had a state, and the
+  target position is a multiple of 20 that equals the ship's own grid cell times 20. All states are restored at the end.
+- **Defensive fire at a moving ship** (0x36ed1): when ship M moves from (x1, y1) to (x2, y2) every other ship of another
+  side that is present, not cloaked (states 1, 4) and has a defence range byte (+0xb1) above 0 may fire once: if the
+  mover starts at range R1 (at least 1) of at most 8 and ends no closer (R1 <= R2), the chance is (9 - R1) x 100 /
+  (9 - (range byte + 2) / 3) per cent (rnd(100) <= chance). The shooter's usable slots (kind 0, not modifier bits 2 or 4,
+  state not off, expected damage at that range above 0) are switched on, the rest off, the weapons fire once, then the
+  shooter's range byte is recomputed and the states restored. A dead mover ends the loop; a cloaked-4 mover is ignored.
+- **Defence range of a ship** (0x37173): 24 if it has a kind-0 slot without modifier bits 2 or 4 that still has shots
+  (else -1); lowered, over every present enemy, to (turns the enemy needs to reach this ship's cell - the enemy's
+  current speed), at least 1.
+- **Energy store discharge** (0x3b077, oracle-verified): the stored energy E (field +0x45) is released as one hit:
+  damage = (E x (ordnance percent - 100 + the beam damage percent of a shot with weapon 3 at the current range band) +
+  50) / 100; against a target with special 8 the hit does nothing with 69 % (rnd(100) > 30); halved on the planet
+  slot. The hit is a normal ship damage with the **attacker's** specials 1 (armour bypass) and 32 passed on; a dead
+  target is removed; E is cleared.
+- Static, not modelled: the fighter branch of the volley (beams and bombs of fighters, capture), the spherical and other
+  special weapons (0x3a82f), the fire routine's animation and effects.
+
+## 7a. Damage to the planet slot (oracle-verified 2026-12-15)
+
+Ship slot 0 stands for the planet; its fields are reused: shield facings 0 and 1 hold the colony's **barrier** and
+**shield**, the structure field is a running total of colony damage points, field +0x26 a shield type (0x17 stops
+biological attacks). One hit (0x3a3c3, damage, weapon flags):
+
+- **Weapon flag 0x80 (biological):** the hit is halved if the defender player's byte +0x182 is 3, else quartered if byte
+  +0x1d8 is 3; then it hits with probability damage per cent (rnd(100) <= damage) and then counts as **1 point** of colony
+  damage (a colony damage record is handed to the colony routine at 0xdd2f2 when the global at 0x1918f6 is set and a colony takes part).
+  Planet shield type 0x17 stops it.
+- **Other weapons:** special 7 on the planet slot quarters the hit and takes one more. With colony defences standing
+  (mask of four kinds from the colony record, 0x3a142) the hit minus the **barrier** (facing 0) goes to the structure
+  total, otherwise the hit minus the **shield** (facing 1) goes to the colony itself. Weapon flag 8 stops both, flag 0x20
+  doubles both. The structure total grows by that damage; for every (armour bonus of the planet owner's best armour +
+  100) points the colony **loses a defence kind** (0x3a19e) and the total keeps the remainder. Damage to the colony
+  adds to a second total (field +0xaa, stops growing at 32000); above 100 a colony damage record is handed to the colony
+  routine (when the global at 0x1918f6 is set), which may name a loss (three byte results) taking points off the planet shield and
+  barrier and switching the planet shield type to 0, and says how many points it used (x 100 taken off the total).
+- **Result** = damage to the structure + damage to the colony (16 bit); flag 1 when the planet has a shield type.
+- **A weapon slot at the planet** (0x3a6ca): each of the slot's remaining shots rolls damage uniform between the weapon's
+  minimum and maximum scaled by the owner's ordnance percent, and goes through the step above; the sum is returned.
+
 
 ## 8. Retreat (oracle-verified unless marked)
 
@@ -192,7 +252,7 @@ One call fires all shots of one weapon slot (`combat_beam_fire`):
   space-flux event kills withdrawing ships of a side without the fast-ship trait. A computer player may only retreat when
   it owns another colony (0xe7303).
 
-## 9. Auto-resolve: Tactical Combat off (oracle-verified volleys; round loop static)
+## 9. Auto-resolve: Tactical Combat off (oracle-verified volleys, loader and round loop)
 
 Each side becomes a list of 0x21-byte records (pointer 0x18a844; slot 0 = the colony): owner, hull class, state (0
 alive, 1 just died, 2 dead), shield type (7 = quartering special), best missile/beam/bomb/special weapon of the side,
@@ -208,13 +268,40 @@ missile defence, beam defence, beam attack, beam and missile damage bonus percen
   rnd(100) >= missile defence - scanner (as tactical, but **70** for non-player sides), a roll above 95 always hits.
 - **Special volley:** hull table +20 shots (weapon 0x25: half, 0x26: a quarter, rounded up), uniform damage.
 - **Bombs:** hull table +22 bombs on the colony slot from round 4, attacker side only.
-- **Round loop** (0x40148, static): up to 50 rounds; each record not yet counted dead, in slot order, picks one target
+- **Round loop** (0x40148, oracle-verified 2026-12-15 for the part from the counter set-up to the result): up to 50 rounds; each record not yet counted dead, in slot order, picks one target
   at the start of its turn (a ship destroyed earlier in the same round still fires: it is counted dead only after the
   round); rounds 1..3 (bases and the colony always) fire missiles (side 8 fires beams instead), from round 3 specials
   and beams; the colony with defence flag 4 also hits the strongest enemy 4 times with the damage of weapon 38. The
   target chosen at the start of the turn is passed to every volley (the volley routines keep it), so a later volley
   starts with a ship that may have died in the earlier one. After each round dead records are counted off. Result =
-  attacker count - defender count (after 50 rounds: 0 if no defender is left, else -1).
+  attacker count - defender count (after 50 rounds: 0 if no defender is left, else -1). The defender count starts as
+  records - attackers, minus 1 when the colony has no defence bit set. The colony record is not counted among the dead
+  until its defences are gone (below). A colony with defence bit 4 may find **no living enemy** for the 4 strongest-target
+  hits while the plain target routine returned the colony slot: the original then hits the record before the table (a
+  fault in the oracle; our model raises).
+- **Colony damage after every round** (0x423f6, oracle-verified): while the colony record is alive (state 0 or 1) and its
+  damage / 40 is positive, the standing defences go in the order bits 4, 1, 2, 8: the colony routine at 0x145ea removes
+  the building and returns its strength S; the record's damage drops by S (bit 2 also lowers its missile defence by 10);
+  the damage left is kept modulo the last S (40 if none went); a colony with no defence bit left and state 0 becomes
+  "just died" (1).
+- **Loading a side** (0x416cf, oracle-verified 2026-12-15, tech lookups replaced by functions of the player): the side is
+  the owner of the first ship (or of the colony when there are no ships). Its best known missile, beam, bomb, shield and
+  computer attack, drive and armour come from the tech routines. For every ship whose byte +0x11 is 0 a record gets: state 0, the
+  ship's owner and hull class, the side's weapons, the special weapon for the hull class, hit points = hull table +26 x
+  (armour bonus + 100) / 100 (hull value alone for sides above 9), beam defence = hull table +24 + (drive - 1) x 10 +
+  the race defence byte (players only), beam attack = the computer attack, bonuses 0; then every component of the ship
+  (bit in +0x17 and not in +0x76, component kinds 1..7 of the component table 0x176f0c, 39 records of 47 bytes, kind
+  byte +0, value s16 +1) raises one of five **running maxima**: kind 1 beam attack, 2 and 7 beam bonus percent, 3 and 6 beam defence,
+  4 and 6 missile defence, 5 and 7 missile bonus percent; the record gets the maxima plus the leader bonuses (first
+  bonus to beam defence, second to both bonus percents, the stacked one to beam attack).
+  **The maxima are not reset between ships of a side** (a later ship inherits earlier components). The owner's leader
+  (+0x74) and damage (+0x7d) are copied. The colony record (slot 0): hull class 4, hit points from 0x42371 (40 x
+  (population byte + two counters + buildings present except three kinds)), defence bits +1 missile (record byte +0x150,
+  the best missile), +2 beam (+0x151), +4 (+0x160), +8 (+0x165, the special weapon of hull class 5); the three
+  colony bytes +0x152, +0x14d, +0x14e multiply its (zero) beam defence and add 10, 30, 20 to its missile defence; the
+  colony is dead (2) when no bit is set. One planetary base record (hull class 6, 7 or 8, in that priority by colony
+  bytes +0x15e, +0x13e, +0x15f) follows when the colony takes part. Without a colony of the defending side the colony
+  record is dead.
 
 ## 10. Weapon flags and modifier bits used above
 
@@ -270,10 +357,25 @@ vortex victim down there). None of the oracle-checked routines changed. **Classi
 - The missile defence ignores the speed modifier (section 7).
 - The fighter speed and fighter attack read the owner's player record without a range check (an owner of -1 reads the
   record before the array); the stack hit loop never ends for a unit with 0 hit points.
+- Loading an auto-resolve side keeps the component maxima across ships (section 9); a side whose owner byte is 255
+  reads the player record before the table; a colony with defence bit 4 can damage record -1 (section 9).
+- The planet slot with defences standing takes the hit against the **barrier** into the structure total only; the shield
+  is used only when the defences are gone (section 7a). The weapon routine for a slot at the planet adds the low 16 bits
+  of the damage stored back (the upper half of the roll stays).
+- A defensive-fire chance divides by 9 - (range byte + 2) / 3, which is zero for range bytes 25..27 (a divide fault;
+  unreachable, the range byte is at most 24).
 
 ## 14. Open points
 
-Point-defence fire (0x36c9c / 0x36ed1), fighters (beams, bombs, capture), the special weapon routine (spherical
-weapons, net, gravity and teleport effects), the energy-store attack, planet damage (0x3a3c3), raids and capture
-(0x37308, 0x37da8), turn start (0x42b70: shots per turn, hold-weapon shot sharing, torpedo reload), the auto-resolve
-loader (0x416cf) and colony damage (0x423f6), and a check of a few results in a played battle (headless DOSBox).
+Done in #82 (2026-12-15): point-defence fire (0x36c9c, 0x36ed1, 0x37173), the energy-store attack (0x3b077), planet damage
+(0x3a3c3, 0x3a6ca), turn start (0x42b70), colony damage (0x423f6), the auto-resolve loader (0x416cf, 0x42371) and the
+round loop (0x40148, middle part).
+
+Still open (follow-up issues): fighters (launch, movement, beams, bombs, capture), the special weapon routine (0x3a82f:
+spherical weapons, net, gravity and teleport effects), raids and capture (0x37308, 0x37da8), the rest of 0x40148 (side
+set-up, the artemis-net shortcut, leaders after the battle, officer handling, the end-of-combat message), the leader
+combat bonuses (0x40034), the static callees of the checks above (tech lookups 0x56b26..0x5eb39, 0x56d3a; colony
+defence buildings 0x145ea, 0x3a142, 0x3a19e, 0xdd2f2; boarding 0x388ce, 0x388e7; the weapon animation 0x38b5e) and the
+**spot check in a played battle**: it needs a hostile fleet pair on a prepared save, a way to read the records and the
+random state at the start of the combat (the auto-resolve records live on a freed heap block; the REST API has no
+breakpoint), and, for auto-resolve, the leader bonus routine above; for tactical combat a scripted battle UI.

@@ -21,6 +21,8 @@ our ports. Usage and API: [`original/tools/oracle/README.md`](../../original/too
 | colony pass 0xe2b31 and its steps (per-colony step 0xe1d59, food shipping 0xdf8f0, growth 0xe1839, specialty 0xe1e1f, officer upkeep 0x94a9d as model input) | `economy.py` via `check_economy.py`: saves loaded like the original's load routine (`save_state.py`) plus random variations of every input (#68) | stage colony 15,003 cases, growth 9,003, whole pass 8,005: every byte of the colony and player tables equal (2026-12-14) |
 | 50 combat routines (`check_combat.py`, #71) | `combat.py`: beam fire, ship damage chain, shields, speed, attack/defence, initiative, missiles, turn effects, retreat, auto-resolve volleys; 18 checks x 10,000 random states | 0 mismatches in results and every written byte (2026-12-14); table in [`combat.md`](combat.md) |
 
+| 11 more combat routines (#82): auto-resolve round loop 0x40410..0x40648 and colony damage 0x423f6, planet slot damage 0x3a3c3 / 0x3a6ca, point defence 0x36c9c / 0x36ed1 / 0x37173, ship turn start 0x42b70, energy discharge 0x3b077, auto-resolve loader 0x416cf / 0x42371 | `combat.py`, `check_combat.py` (checks `auto_rounds`, `planet`, `point_defence`, `turn_start`, `energy`, `load_side`) | 10,000 random states each: results, every byte of the ship / missile / player / auto-resolve blocks, the extra globals the routines write, the random state and the call lists of the replaced callees equal (2026-12-15); model mutations caught |
+
 **Finding:** the original divides `0xFFFFFFFF` by `n` before it tests `n`, so `rnd(0)` raises a divide error (#DE) and
 never returns 1; the "n = 0 returns 1" rule in `moo2rng.py` and `rng.hpp` is our own safe choice, not the original's
 behaviour (no known caller passes 0). The state is untouched by the fault.
@@ -28,7 +30,9 @@ behaviour (no known caller passes 0). The state is untouched by the fault.
 **Isolating a routine (#71):** `Oracle.alloc(size)` maps zeroed heap blocks for tables reached through pointers
 (the combat ship array, stacks, players, leaders); `Oracle.replace(addr, fn, ret_pop)` runs a Python stand-in instead of
 a callee (emulator memory only, the EXE is untouched), so geometry, planet damage, tech lookups and animations do not
-need their own setup. The same stand-in is plugged into the model, so the check still compares the routine itself.
+need their own setup. The same stand-in is plugged into the model, so the check still compares the routine itself. A stand-in may answer
+in several registers (`return {"ecx": v}`), and `Oracle.run(start, until)` runs the middle of a routine (the auto-resolve
+round loop of 0x40148) on a fresh frame, so a loop inside a large routine can be checked without its set-up and clean-up.
 
 ## Adding a check
 
