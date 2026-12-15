@@ -132,6 +132,21 @@ Expected<GameRules, std::string> load_game_rules(const std::filesystem::path& ro
         return Unexpected{leaders.error()};
     }
     out.leaders = *leaders;
+    auto events = sim::EventRules::from_rule_file(*set);
+    if (!events) {
+        return Unexpected{events.error()};
+    }
+    out.events = *events;
+    auto council = sim::CouncilRules::from_rule_file(*set);
+    if (!council) {
+        return Unexpected{council.error()};
+    }
+    out.council = *council;
+    auto endgame = sim::EndgameRules::from_rule_file(*set);
+    if (!endgame) {
+        return Unexpected{endgame.error()};
+    }
+    out.endgame = *endgame;
     return out;
 }
 

@@ -1,0 +1,354 @@
+#include "openmoo2/sim/endgame.hpp"
+
+#include <algorithm>
+
+#include "economy_internal.hpp"
+
+namespace openmoo2::sim {
+namespace {
+
+using econ::s16;
+using econ::s8;
+using econ::td;
+
+constexpr int starMark = 0x14, starOrbit = 0x4A, starMask = 0x38, starAux = 0x37, starLeader = 0x42, starHand = 0x67,
+              starPresent = 0x33;
+constexpr int stars_orbits = 5;
+constexpr int plColony = 0, plStar = 2;
+constexpr int colOwner = 0, colPlanet = 2, colFlag6 = 6, colPop = 0x0A;
+constexpr int shOwner = 0x63, shLeader = 0x74;
+constexpr int ldRef = 0x35, ldState = 0x39, ldOwner = 0x3A, ldKind = 0x23, ldAux = 0x37;
+constexpr int leaders_count = 67;
+constexpr int pElim = 0x24, pContact = 0x584, pTreaty = 0x627, pTreaty2 = 0x62F, pTreaty3 = 0x637, pTreaty4 = 0x63F,
+              pSeeAll = 0xE75, pSeeAll2 = 0x8BA, pTreasury = 0x32, pTotalA = 0x36, pTotalB = 0x40, pKiller = 0x204,
+              pMaster = 0xE72, pSpies = 0xE57, pAreas = 0xC4, pFlags8 = 0x21C, pOrion = 0x1EF, pAntares = 0x1F0,
+              pCouncil = 0x1F1, pConquered = 0x1F2, pCaptured = 0x202, pPicks = 0x89F, pTechFlag = 0x155,
+              pTechState = 0x117;
+constexpr int areas = 0x53, flags8 = 8;
+constexpr int costTotalAt = 0x1B, costFlagsAt = 0x1F;
+
+[[nodiscard]] constexpr int u16(std::int64_t v) noexcept {
+    return static_cast<int>(static_cast<std::uint16_t>(static_cast<std::uint64_t>(v)));
+}
+
+}  // namespace
+
+std::array<int, 10> Endgame::pick_states(const std::array<std::uint8_t, 31>& picks) const {
+    std::array<int, 10> st{};
+    for (std::size_t i = 0; i < 9; ++i) {
+        const int b = picks[i + 1];
+        for (std::size_t k = 0; k < 3; ++k) {
+            if (b == (r_.pick_codes[i][k] & 0xFF)) {
+                st[i] = static_cast<int>(k) + 1;
+                break;
+            }
+        }
+    }
+    st[9] = td(s8(picks[0]), 2);
+    return st;
+}
+
+std::array<int, 32> Endgame::pick_flags(const std::array<std::uint8_t, 31>& picks) {
+    std::array<int, 32> a{};
+    int off = 0;
+    for (int j = 10; j < 31; ++j) {
+        a[static_cast<std::size_t>(off + j)] = s8(picks[static_cast<std::size_t>(j)]);
+        if (j == 15) {
+            if (a[15] == -1) {
+                a[15] = 0;
+                a[16] = 1;
+            } else {
+                a[16] = 0;
+            }
+            off = 1;
+        }
+    }
+    return a;
+}
+
+int Endgame::race_modifier(int e) const {
+    auto& pl = s_.players;
+    std::array<std::uint8_t, 31> picks{};
+    for (int i = 0; i < 31; ++i) {
+        picks[static_cast<std::size_t>(i)] = static_cast<std::uint8_t>(pl.u8(e, pPicks + i));
+    }
+    const auto st = pick_states(picks);
+    const auto fl = pick_flags(picks);
+    const auto& rec = s_.race_costs;
+    const auto cost = [&rec](int idx) { return idx >= 0 && idx < 64 ? s8(rec[static_cast<std::size_t>(idx)]) : 0; };
+    int left = r_.pick_budget;
+    for (int i = 0; i < 9; ++i) {
+        if (st[static_cast<std::size_t>(i)] != 0) {
+            left -= cost(3 * i + st[static_cast<std::size_t>(i)] - 1);
+        }
+    }
+    left -= cost(st[9] + costTotalAt);
+    for (int i = 0; i < 22; ++i) {
+        if (fl[static_cast<std::size_t>(10 + i)] == 1) {
+            left -= cost(costFlagsAt + i);
+        }
+    }
+    left = s16(left);
+    if (pl.u8(e, pTechFlag) == 3) {
+        left = s16(left + r_.pick_bonus);
+    }
+    if (left > 0) {
+        return r_.pick_unit * left + r_.pick_flat;
+    }
+    return r_.pick_flat;
+}
+
+int Endgame::colony_population(int e) const {
+    int t = 0;
+    for (int c = 0; c < s_.num_colonies; ++c) {
+        if (s_.colonies.i8(c, colOwner) == s16(e)) {
+            t = u16(t + s_.colonies.u8(c, colPop));
+        }
+    }
+    return t;
+}
+
+int Endgame::conquest_points(int e) const {
+    int t = 0;
+    for (int k = 0; k < s_.num_players; ++k) {
+        if (s_.players.u16(e, pConquered + 2 * k) != 0) {
+            t += r_.conquest_points;
+        }
+    }
+    return t;
+}
+
+std::array<int, 2> Endgame::tech_counts(int e) const {
+    int a = 0;
+    int b = 0;
+    for (int i = 0; i < areas; ++i) {
+        a += s_.players.u8(e, pAreas + i) == 3 ? 1 : 0;
+    }
+    for (int i = 0; i < flags8; ++i) {
+        b += s_.players.u8(e, pFlags8 + i) != 0 ? 1 : 0;
+    }
+    return {a, b};
+}
+
+FinalScore Endgame::final_score(int e) const {
+    auto& pl = s_.players;
+    FinalScore f;
+    f.conquest = u16(conquest_points(e));
+    const auto [a, b] = tech_counts(e);
+    f.tech = u16(r_.area_points * a + r_.flag_points * b);
+    f.antares = pl.u8(e, pAntares) != 0 ? r_.antares_points : 0;
+    f.orion = pl.u8(e, pOrion) != 0 ? r_.orion_points : 0;
+    f.council = pl.u8(e, pCouncil) != 0 ? r_.council_points : 0;
+    const int cap = pl.u16(e, pCaptured);
+    f.captured = u16(td(cap * 2, (s_.galaxy_size & 0xFF) + 1));
+    const int pop = colony_population(e);
+    f.people = pop;
+    std::int64_t t = static_cast<std::int64_t>((s_.galaxy_size & 0xFF) + 1) * r_.time_per_size + r_.time_base;
+    t = t * s_.num_players - s16(s_.stardate - r_.start_stardate);
+    f.time = pop == 0 ? 0 : u16(t);
+    int total = 0;
+    for (const int part : {f.orion, f.time, f.conquest, f.tech, f.antares, f.council, f.captured, f.people}) {
+        total = u16(total + part);
+    }
+    f.total = total;
+    f.percent = race_modifier(e);
+    f.score = u16(td(static_cast<std::int64_t>(s16(total)) * s16(f.percent) + r_.score_round, 100));
+    return f;
+}
+
+std::array<int, 8> Endgame::star_colony_counts(int star, bool restrict_to_visible) const {
+    std::array<int, 8> arr{};
+    for (int j = 0; j < stars_orbits; ++j) {
+        const int pi = s_.stars.i16(star, starOrbit + 2 * j);
+        if (pi <= -1) {
+            continue;
+        }
+        const int ci = s_.planets.i16(pi, plColony);
+        if (ci <= -1) {
+            continue;
+        }
+        const int own = s_.colonies.i8(ci, colOwner);
+        if (own <= -1) {
+            continue;
+        }
+        bool vis = false;
+        if (!restrict_to_visible || own == s_.current) {
+            vis = true;
+        } else if (own >= s_.num_players) {
+            vis = false;
+        } else {
+            vis = s_.players.u8(s_.current, pContact + own) != 0;
+        }
+        if (vis && own < 8) {
+            ++arr[static_cast<std::size_t>(own)];
+        }
+    }
+    return arr;
+}
+
+int Endgame::star_mark(int star) const {
+    auto& pl = s_.players;
+    const bool restrict_to_visible = !(pl.u8(s_.current, pSeeAll) != 0 || pl.u8(s_.current, pSeeAll2) != 0);
+    const auto arr = star_colony_counts(star, restrict_to_visible);
+    if (arr[static_cast<std::size_t>(s_.current & 7)] > 0) {
+        return s_.current;
+    }
+    int best = 0;
+    int who = -1;
+    for (int k = 0; k < s_.num_players; ++k) {
+        if (best < arr[static_cast<std::size_t>(k & 7)]) {
+            best = arr[static_cast<std::size_t>(k & 7)];
+            who = k;
+        }
+    }
+    return who;
+}
+
+void Endgame::ship_icons_update() {
+    for (int s = 0; s < s_.num_stars; ++s) {
+        s_.stars.w8(s, starMark, star_mark(s) & 0xFF);
+    }
+    push(EndEffectKind::fleet_update_a);
+    push(EndEffectKind::fleet_update_b);
+}
+
+int Endgame::marked_stars() const {
+    int n = 0;
+    for (int s = 0; s < s_.num_stars; ++s) {
+        n += s_.stars.u8(s, starMark) != 0xFF ? 1 : 0;
+    }
+    return n;
+}
+
+void Endgame::spy_set_count(int p, int o, int n) {
+    s_.players.w8(p, pSpies + o, (s_.players.u8(p, pSpies + o) & 0xC0) | (n & 0x3F));
+}
+
+void Endgame::spy_return_home(int a, int b) {
+    int n = spy_count(a, b);
+    if (n != 0) {
+        n += spy_count(a, a);
+        spy_set_count(a, a, std::min(n, static_cast<int>(r_.max_spies)));
+        spy_set_count(a, b, 0);
+    }
+}
+
+void Endgame::empire_eliminate(int e) {
+    auto& pl = s_.players;
+    pl.w8(e, pElim, 1);
+    for (int c = s_.num_colonies - 1; c >= 0; --c) {
+        if (s_.colonies.i8(c, colOwner) == s16(e) && s_.colonies.u8(c, colFlag6) != 0) {
+            push(EndEffectKind::colony_destroy, {c, -1});
+        }
+    }
+    for (int k = leaders_count - 1; k >= 0; --k) {
+        if (s_.leaders.i8(k, ldOwner) == s16(e)) {
+            s_.leaders.w8(k, ldState, 0xFE);
+            const int ref = s_.leaders.i16(k, ldRef);
+            s_.leaders.w8(k, ldAux, 0);
+            if (ref != -1) {
+                if (s_.leaders.u8(k, ldKind) == 0) {
+                    s_.ships.w16(ref, shLeader, 0xFFFF);
+                } else {
+                    s_.stars.w8(ref, starLeader + e, 0xFF);
+                }
+                s_.leaders.w16(k, ldRef, 0xFFFF);
+            }
+            s_.leaders.w8(k, ldOwner, 0xFF);
+        }
+    }
+    for (int i = s_.num_ships - 1; i >= 0; --i) {
+        if (s_.ships.i8(i, shOwner) == s16(e)) {
+            push(EndEffectKind::ship_remove, {i});
+        }
+    }
+    ship_icons_update();
+    for (int k = s_.num_players - 1; k >= 0; --k) {
+        spy_set_count(e, k, 0);
+        if (k != e) {
+            spy_return_home(k, e);
+        }
+        for (const int base : {pTreaty, pTreaty2, pTreaty3}) {
+            pl.w8(k, base + e, 0);
+            pl.w8(e, base + k, 0);
+        }
+        pl.w16(k, pTreaty4 + 2 * e, 0);
+        pl.w16(e, pTreaty4 + 2 * k, 0);
+    }
+    pl.w16(e, pTotalA, 0);
+    pl.w16(e, pTotalB, 0);
+    pl.w32(e, pTreasury, 0);
+    const int killer = pl.u8(e, pKiller);
+    if (killer < 8) {
+        pl.w16(killer, pConquered + 2 * e, s_.stardate);
+    }
+}
+
+void Endgame::absorb_empire(int e, int master) {
+    auto& pl = s_.players;
+    for (int i = s_.num_ships - 1; i >= 0; --i) {
+        if (s_.ships.i8(i, shOwner) == s16(e)) {
+            s_.ships.w8(i, shOwner, master);
+            const int lead = s_.ships.i16(i, shLeader);
+            if (lead != -1) {
+                push(EndEffectKind::leader_release, {lead});
+                s_.ships.w16(i, shLeader, 0xFFFF);
+            }
+        }
+    }
+    ship_icons_update();
+    for (int t = areas - 1; t >= 0; --t) {
+        if (pl.u8(e, pTechState + t) == 3) {
+            if (!s_.may_get || s_.may_get(master, t)) {
+                push(EndEffectKind::gain_tech, {master, t});
+            }
+        }
+    }
+    for (int c = s_.num_colonies - 1; c >= 0; --c) {
+        if (s_.colonies.i8(c, colOwner) == s16(e)) {
+            push(EndEffectKind::colony_transfer, {c, master});
+            const int star = s_.planets.u8(s_.colonies.i16(c, colPlanet), plStar);
+            push(EndEffectKind::star_refresh, {star});
+        }
+    }
+    int total = spy_count(master, master);
+    for (int k = s_.num_players; k > 0; --k) {
+        total += s16(spy_count(e, k - 1));
+    }
+    spy_set_count(master, master, std::min(total, static_cast<int>(r_.max_spies)));
+    pl.w16(master, pTotalA, pl.u16(master, pTotalA) + pl.u16(e, pTotalA));
+    pl.w32(master, pTreasury, static_cast<std::int64_t>(pl.u32(master, pTreasury)) + pl.u32(e, pTreasury));
+    pl.w8(e, pMaster, 0xFF);
+    empire_eliminate(e);
+}
+
+void Endgame::star_handover(int star, int e, int new_owner) {
+    auto& st = s_.stars;
+    for (int j = stars_orbits - 1; j >= 0; --j) {
+        const int pi = st.i16(star, starOrbit + 2 * j);
+        if (pi == -1) {
+            continue;
+        }
+        const int ci = s_.planets.i16(pi, plColony);
+        if (ci == -1) {
+            continue;
+        }
+        if (s_.colonies.i8(ci, colOwner) == s16(e)) {
+            push(EndEffectKind::colony_transfer, {ci, new_owner});
+        }
+    }
+    int m = st.u8(star, starMask) & ~((1 << (e & 31)) & 0xFF) & 0xFF;
+    m |= (1 << (new_owner & 31)) & 0xFF;
+    st.w8(star, starMask, m);
+    st.w8(star, starPresent, st.u8(star, starPresent) | ((1 << (new_owner & 31)) & 0xFF));
+    push(EndEffectKind::star_refresh, {star});
+    st.w8(star, starAux, 0xFF);
+    const int lead = st.i8(star, starLeader + e);
+    if (lead != -1) {
+        push(EndEffectKind::leader_to_pool, {lead});
+        st.w8(star, starLeader + e, 0xFF);
+    }
+    st.w8(star, starHand + e, 0xFF);
+}
+
+}  // namespace openmoo2::sim
