@@ -177,9 +177,11 @@ Expected<sim::ColoniesListView, SaveError> to_colonies_list_view(const SaveFile&
                 kPlayerDesignNamesOffset + static_cast<std::size_t>(kFirstDesignCode - q) * kDesignRecordSize;
             if (at + kDesignRecordSize <= kPlayerSize) {
                 const auto* begin = player.raw.data() + at;
+                const auto length =
+                    static_cast<std::size_t>(std::find(begin, begin + kDesignRecordSize, std::uint8_t{0}) - begin);
                 row.item_label.assign(
                     reinterpret_cast<const char*>(begin),  // NOLINT(cppcoreguidelines-pro-type-reinterpret-cast)
-                    std::find(begin, begin + kDesignRecordSize, std::uint8_t{0}) - begin);
+                    length);
             }
         }
         // Turns until the item is done (the original's turn count: 1 once bought, "never" without industry).
