@@ -26,7 +26,9 @@ OPS = ["isqrt32", "parsecs_between", "step", "in_nebula", "in_zone", "arrive", "
        "near_supply", "star_supplied", "range_ok", "path_near_black_hole", "nearest_colony_star", "officer_level",
        "officer_bonus", "star_at", "best_drive", "update_range", "empire_speed", "update_empires", "plan_trip", "order",
        "recompute_etas", "remove_ship", "retreat_pass", "recall_pass"]
-ENABLED = {"isqrt32", "step", "in_nebula", "in_zone", "arrive", "movement_pass"}   # operations the generator writes (the port grows step by step)
+ENABLED = {"isqrt32", "parsecs_between", "step", "in_nebula", "in_zone", "arrive", "movement_pass", "ship_range",
+           "near_supply", "star_supplied", "range_ok", "path_near_black_hole", "nearest_colony_star", "officer_level",
+           "officer_bonus", "best_drive", "update_range", "empire_speed", "update_empires"}   # operations the generator writes (the port grows step by step)
 EFFECT = {"special_star": 0, "ship_refresh": 1, "leader_post_cleared": 2, "monster_left": 3, "owner_left": 4, "message": 5}
 NSHIPS, NNEB, NEB_REC, NEB_MAX = 18, 4, 6 + 256, 16
 NCOLONIES = 12
@@ -290,6 +292,10 @@ def rand_world(rng: random.Random):
             lb = lid * M.REC_LEADER
             leaders[lb + M.LD_KIND] = 0
             put(leaders, lb + M.LD_LOC, i, 2)
+            if rng.random() < 0.8:
+                leaders[lb + M.LD_TIMER] = 0
+            leaders[lb + M.LD_SPECIAL + 1] = rng.choice([1, 2, 3, 0, 2])
+            leaders[lb + M.LD_EMPLOYER] = rng.randrange(n)
     # nebula pictures
     for k in range(NNEB):
         if rng.random() < (0.7 if k == 0 else 0.4):
@@ -370,7 +376,15 @@ def pick_ops(rng: random.Random, params, tables) -> list:
         add("officer_level", rng.randrange(67))
         add("officer_bonus", ship())
         add("star_at", coord(), coord())
-    for _ in range(2):
+    holes = [k for k in range(ns) if tables[2][k * M.REC_STAR + M.T_COLOR] == M.BLACK_HOLE_CLASS]
+    for _ in range(4):
+        if holes:                     # a path across or near a black hole
+            hx, hy = (int.from_bytes(tables[2][holes[0] * M.REC_STAR + o:holes[0] * M.REC_STAR + o + 2], "little")
+                      for o in (M.T_X, M.T_Y))
+            reach = rng.choice([30, 44, 46, 90, 200])
+            ang = rng.randrange(-reach, reach + 1)
+            add("path_near_black_hole", (hx - reach * 2) & 0xFFFF, (hy + ang) & 0xFFFF, (hx + reach * 2) & 0xFFFF,
+                (hy - ang // 2) & 0xFFFF)
         add("path_near_black_hole", *[rng.randrange(0, 500) for _ in range(4)])
     for _ in range(2):
         add("best_drive", pl())

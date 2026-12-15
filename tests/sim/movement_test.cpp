@@ -93,6 +93,9 @@ struct MovementAdapter {
             case 0:
                 out.result = Movement::isqrt32(op.a);
                 break;
+            case 1:
+                out.result = Movement::parsecs_between(a, b, c, d);
+                break;
             case 2: {
                 const StepResult r =
                     m.step_position(s.ships.i8(a, 0x63), s.ships.u16(a, 0x67), s.ships.u16(a, 0x69), b, c, d != 0);
@@ -110,6 +113,42 @@ struct MovementAdapter {
                 break;
             case 6:
                 m.movement_pass();
+                break;
+            case 7:
+                out.result = m.ship_range(a);
+                break;
+            case 8:
+                out.result = m.near_supply(a, b, c) ? 1 : 0;
+                break;
+            case 9:
+                out.result = m.star_supplied(a, b, c) ? 1 : 0;
+                break;
+            case 10:
+                out.result = m.range_ok(a, b, c) ? 1 : 0;
+                break;
+            case 11:
+                out.result = m.path_near_black_hole(a, b, c, d) ? 1 : 0;
+                break;
+            case 12:
+                out.result = m.nearest_colony_star(a, b);
+                break;
+            case 13:
+                out.result = m.officer_level(a);
+                break;
+            case 14:
+                out.result = m.officer_bonus(a);
+                break;
+            case 16:
+                out.result = m.best_drive(a);
+                break;
+            case 17:
+                m.update_range(a);
+                break;
+            case 18:
+                out.result = m.empire_speed(a);
+                break;
+            case 19:
+                m.update_empires();
                 break;
             default:
                 FAIL("movement operation " << static_cast<int>(op.code) << " is not ported");
@@ -179,4 +218,11 @@ TEST_CASE("movement: a changed rule value is noticed by the cases (negative cont
     };
     CHECK(changed([](Rules& r) { r.movement.zone_radius_sq -= 1000; }) > 0);
     CHECK(changed([](Rules& r) { r.movement.nebula_solid += 1; }) > 0);
+    CHECK(changed([](Rules& r) { r.movement.black_hole_radius -= 5; }) > 0);
+    CHECK(changed([](Rules& r) { r.movement.fast_ships_bonus += 1; }) > 0);
+    CHECK(changed([](Rules& r) { r.movement.drive_parsecs[2] += 1; }) > 0);
+    CHECK(changed([](Rules& r) { r.movement.drive_tech[1] += 1; }) > 0);
+    CHECK(changed([](Rules& r) { r.movement.fuel_range[1] += 1; }) > 0);
+    CHECK(changed([](Rules& r) { r.movement.fuel_tech[3] += 1; }) > 0);
+    CHECK(changed([](Rules& r) { r.leaders.level_start[2] += 1; }) > 0);
 }
