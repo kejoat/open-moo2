@@ -478,8 +478,8 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_galaxy_map(const Options
             return ui::Transition::stay();
         }
         // The fleet strip of the box needs the galaxy map's visibility rules: derive the view from the save again.
-        if (auto state = save::to_game_state(*session.save, name)) {
-            sim::fill_system_fleets(*system, sim::galaxy_view(*state, session.viewer));
+        if (auto now = save::to_game_state(*session.save, name)) {
+            sim::fill_system_fleets(*system, sim::galaxy_view(*now, session.viewer));
         }
         auto popup_art = ui::load_star_system_popup_art(*session.assets, *system);
         if (!popup_art) {
