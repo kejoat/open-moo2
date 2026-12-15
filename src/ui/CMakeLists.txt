@@ -6,6 +6,7 @@ openmoo2_add_module(ui
     SOURCES
         src/assets.cpp
         src/galaxy_map.cpp
+        src/pointer.cpp
         src/screen_stack.cpp
         src/surface.cpp
     DEPS openmoo2::core openmoo2::formats openmoo2::sim openmoo2::content openmoo2::render)

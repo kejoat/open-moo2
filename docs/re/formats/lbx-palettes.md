@@ -44,6 +44,7 @@ Palette per screen (static: constant arguments of the palette-load calls; *verif
 | 0 | 256 x 4 | colours: per colour one byte (1 in every file; the run-time "changed" mark), then red, green, blue as 6-bit VGA values 0..63 |
 | 1024 | 20 x 576 | 20 mouse cursors of 24 x 24 pixels, row by row; value 0 = transparent, other values = colour indices |
 
+- Drawing rules (top-left on the mouse, no hot spot, 0 transparent, clipped at the screen edge; screens choose a cursor number 1..20 through their mouse-field tables): [`../mouse-pointer.md`](../mouse-pointer.md) (verified).
 - Cursor 0 is the normal pointer (verified: main menu and race selection show cursor 0 of the screen's palette at the
   mouse position, 226 of 226 pixels). The other cursors are mode cursors (*hypothesis*: move, target, wait ...).
 - Every palette entry carries its own copy of the cursors, so a cursor always fits its palette (*hypothesis* for the
@@ -77,4 +78,4 @@ run time and are not stored in the files; their details are open.
 
 - Which screens use the 4 palettes of `IFONTS.LBX` (*hypothesis*: the installer/setup program or the multiplayer
   lobby).
-- Cursor numbers per game mode; colour cycling ranges and speeds.
+- Colour cycling ranges and speeds. (The cursor number per screen and mode, the hot spot and how the pointer is drawn: [`../mouse-pointer.md`](../mouse-pointer.md), #84.)

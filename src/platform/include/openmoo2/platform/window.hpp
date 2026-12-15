@@ -85,6 +85,8 @@ public:
                  const render::Presentation& presentation);
 
     void toggle_fullscreen();
+    // Shows or hides the system mouse pointer over the window (hidden while the game draws the original's own pointer).
+    void set_system_pointer_visible(bool visible);
     [[nodiscard]] const std::string& renderer_name() const noexcept;
 
 private:

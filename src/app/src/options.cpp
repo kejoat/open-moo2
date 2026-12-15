@@ -42,6 +42,18 @@ ParseResult parse_options(std::span<const std::string_view> args) {
             o.presentation = Presentation::classic;
         } else if (a == "--modern") {
             o.presentation = Presentation::modern;
+        } else if (a == "--pointer") {
+            const std::string_view v = value();
+            if (!result.error.empty()) {
+                break;
+            }
+            if (v == "original") {
+                o.pointer = PointerStyle::original;
+            } else if (v == "system") {
+                o.pointer = PointerStyle::system;
+            } else {
+                result.error = std::format("--pointer needs 'original' or 'system', got '{}'", v);
+            }
         } else if (a == "--headless") {
             o.headless = true;
         } else if (a == "--fullscreen") {
@@ -82,6 +94,13 @@ ParseResult parse_options(std::span<const std::string_view> args) {
     return result;
 }
 
+PointerStyle pointer_style(const Options& options) noexcept {
+    if (options.pointer) {
+        return *options.pointer;
+    }
+    return options.presentation == Presentation::classic ? PointerStyle::original : PointerStyle::system;
+}
+
 std::string_view usage_text() noexcept {
     return "usage: openmoo2 [options]\n"
            "  --load SAVE.GAM  show the galaxy map of this save (read-only; 1.31 saves)\n"
@@ -91,6 +110,8 @@ std::string_view usage_text() noexcept {
            "  --snap PATH      write the 640x480 screen as PNG when the program ends\n"
            "  --classic        Classic presentation: exactly 640x480, whole-number scaling, no extras\n"
            "  --modern         Modern presentation (the default)\n"
+           "  --pointer STYLE  mouse pointer: original (the game's own pictures; the default in Classic) or system\n"
+           "                   (the default in Modern)\n"
            "  --window WxH     window size in pixels (default: largest multiple of 640x480 that fits)\n"
            "  --fullscreen     borderless fullscreen\n"
            "  --no-vsync       do not wait for the display refresh\n"

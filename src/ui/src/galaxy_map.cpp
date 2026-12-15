@@ -138,6 +138,7 @@ Expected<std::shared_ptr<const GalaxyMapArt>, std::string> load_galaxy_map_art(A
         return Unexpected<std::string>{std::format("galaxy map: {}", palette.error())};
     }
     art->base_palette = (*palette)->colours;
+    art->pointer_images = *palette;
     auto frame_pic = assets.picture(kBuffer0, kFrameEntry);
     if (!frame_pic) {
         return Unexpected<std::string>{std::format("galaxy map: {}", frame_pic.error())};
@@ -179,6 +180,7 @@ void draw_galaxy_map(Surface& surface, const GalaxyMapArt& art, const sim::Galax
     surface.clear_clip();
     surface.fill(0);
     surface.set_palette(art.base_palette);
+    surface.set_pointer_images(art.pointer_images);
     // Starfield (three layers, each tiled to follow its parallax offset), clipped to the map window.
     surface.set_clip(kMapArea);
     for (std::size_t k = 0; k < kStarfieldLayers; ++k) {

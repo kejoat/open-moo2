@@ -3,7 +3,9 @@
 // rectangle (docs/design/ui-screens.md). Screens always draw at the original's coordinates; how the 640x480 picture is
 // shown (Classic, Modern) is the app's job.
 #include <cstdint>
+#include <memory>
 #include <optional>
+#include <utility>
 
 #include "openmoo2/formats/palette.hpp"
 #include "openmoo2/formats/palette_entry.hpp"
@@ -32,6 +34,15 @@ public:
     // 8-bit palette for presentation (round(v * 255 / 63)).
     [[nodiscard]] formats::Palette rgb_palette() const noexcept;
 
+    // The mouse pointer images that fit the screen palette (the FONTS.LBX palette entry the screen loaded); null =
+    // the screen has none, no original pointer is drawn (ui/pointer.hpp). Like the palette, a screen sets it in draw().
+    [[nodiscard]] const std::shared_ptr<const formats::PaletteEntry>& pointer_images() const noexcept {
+        return pointer_images_;
+    }
+    void set_pointer_images(std::shared_ptr<const formats::PaletteEntry> images) noexcept {
+        pointer_images_ = std::move(images);
+    }
+
     // Clip rectangle for the following draws, inclusive; limited to the screen like the original's. clear_clip()
     // switches clipping off (sprites are then only kept inside the frame buffer).
     void set_clip(render::ClipRect clip) noexcept;
@@ -45,6 +56,7 @@ public:
 private:
     render::Framebuffer8 pixels_;
     formats::Vga6Palette palette_{};
+    std::shared_ptr<const formats::PaletteEntry> pointer_images_;
     std::optional<render::ClipRect> clip_;
 };
 

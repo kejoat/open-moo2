@@ -1,0 +1,88 @@
+# Mouse pointer (issue #84)
+
+Status 2026-12-15. Own words, own names; no game data. *Verified* = observed in the running original (DOSBox Staging
+0.83.1 headless, 1.31 English install, 2026-12-15); *static* = read from the 1.31 EXE (Ghidra); *hypothesis* = guess.
+Code: `src/ui/pointer.*`, `ui::Screen::pointer_cursor`, app main loop. Format of the images:
+[`formats/lbx-palettes.md`](formats/lbx-palettes.md) (20 images of 24 x 24 per palette entry of the font archive).
+
+## How the original shows the pointer
+
+- **The game never uses the DOS mouse driver's own cursor.** It reads the mouse position from the driver and draws one
+  of the 20 images itself. The images come from the palette entry the current screen loaded (`palette_load` keeps a
+  pointer to entry + 0x400), so every screen's pointer uses that screen's palette indices (*static*).
+- **Position and hot spot (verified):** the image's top-left pixel sits on the mouse position; there is no hot-spot
+  offset for any of the 20 images. The galaxy map with the mouse at (98, 374): all 576 pixels of the 24 x 24 box equal
+  "image 0 through palette 0 where the image index is not 0, the frame behind it elsewhere".
+- **Transparency (verified):** image index 0 is transparent; every other index is written as the palette colour.
+- **Clipping (verified):** only the part inside the 640 x 480 screen is drawn (width = min(24, 640 - x), height =
+  min(24, 480 - y)); with the mouse at (626, 463) exactly 14 x 17 = 238 pixels matched. The driver range keeps the
+  position inside the screen, so the original never draws at negative positions.
+- **Overlay, not part of the picture (static):** the frame is composed in a clean
+  buffer, a copy of it receives the pointer and goes to the screen; the pointer is never stored in the picture. The
+  remake draws it on the presented canvas after the screen picture, so `--snap` stays pointer-free.
+- Start position (static): the centre of the screen, (320, 240).
+
+## Which image where: the mouse-field tables
+
+A screen registers a **table of mouse fields** with a routine that takes (table pointer, record count); all screens
+call it (124 call sites, 24 distinct static tables; 3 callers build the table at run time). Record, 12 bytes:
+
+| Offset | Size | Content |
+|---|---|---|
+| 0 | u16 | **cursor number**: 1..20 = image number - 1 of the palette entry, 0 = no pointer drawn |
+| 2 | s16 | field id (what a click reports; 0 for most) |
+| 4, 6, 8, 10 | s16 | x1, y1, x2, y2 inclusive screen rectangle |
+
+After every mouse move the routine at 0x123ea7 (own name `mouse_field_hit_test`) walks the table and keeps the **last**
+record that contains the position; the cursor number of that record is the pointer to draw (verified in memory:
+a table of one whole-screen record `1, 0, 0, 0, 639, 479` on the main menu, the galaxy map, the planet list and the star
+popup of the galaxy map; static: the field test adds the field-id word to both coordinates, which is 0 in every table
+seen, so it is irrelevant). No field hit = cursor number 0 = no pointer.
+
+State variables (data object, own names; DOSBox linear = VA + 0x21E000 on 1.31 English, verified):
+`pointer_x` s16 0x1b3a38, `pointer_y` s16 0x1b3a36, `mouse_cursor_number` s16 0x1b3a3c, `mouse_field_table` ptr 0x1b1204,
+`mouse_field_count` s16 0x1b1224, `mouse_cursor_images` ptr 0x1b3900.
+
+### Static tables (VA, records as `cursor number: rectangle`)
+
+| Table | Content | Used by (code addresses of the callers) |
+|---|---|---|
+| 0x174f00 | 1: whole screen | the default of nearly every screen (54 callers: main menu, galaxy map, lists, popups, ...) |
+| 0x174f82 | 1: whole screen | race selection (0x5d03c) |
+| 0x174f0c | **20 (blank image)**: whole screen | ship design (0x6b9b2), colony screen (0xc097a, 0xc0abc): pointer hidden |
+| 0x174f4a, 0x178164, 0x178178, 0x178cb0, 0x178e62, 0x178ea8, 0x178ebc, 0x17a8c0, 0x17c49a, 0x17c522 | 0: whole screen (or empty) | start-up and intro sequences, clip playback, turn end, text-only moments; the start-up default |
+| 0x179fe8, 0x17a018, 0x17a048 | 2 whole screen; 17 / 18 / 16 in one box (15,52)-(319,233); 17 or 1 in (447,383)-(517,405); 1 in (345,428)-(625,458) | one dialog family (callers 0x73980-0x75180) |
+| 0x17a175 | 6 in (22,22)-(526,420) (the galaxy map window), 1 on the frame strips around it | a galaxy-map mode (caller 0x86188) |
+| 0x17a1b1 | 2 whole screen, 18 in the map window | a galaxy-map mode (caller 0x825a8) |
+| 0x17a208 | 18 whole screen, 1 on the frame strips | a galaxy-map mode (caller 0x8ab6d) |
+| 0x17a28c | 19: whole screen | two text-entry style dialogs (callers 0x92d72-0x94c1d) |
+| 0x17a765 | 18 in (199,324)-(465,472), 16 in (476,10)-(632,306) and (10,10)-(188,471), 1 elsewhere | colony picture screen (0xb1458) |
+| 0x17a795, 0x17a7a1 | 16 / 17 whole screen | colony build queue (0xb2542) |
+| 0x17caf4 | 1 (a 1-pixel box) | the built-in fallback pointer of the start-up code |
+
+What the numbers mean (*hypothesis*, from the pictures of palette 0; all palettes carry the same 20 shapes in their own
+colours, except that palettes 0 and 4 are identical): number 1 = the normal pointer (a small spacecraft-like arrow),
+2 = prohibition sign (red circle), 3 = wait clock, 4 = a spacecraft arrow, 5 = orange arrow, 6 = blank, 7..10 = four
+more clock hands, 11 = small square, 12 = large square, 13 = crosshair, 14..19 = six pictures with a short question
+text (which ship / insert what / what / from / to / who), 20 = blank. The question-text images are probably used while
+a dialog waits for a pick (a ship, an item, a source and a target, a person).
+
+## Verified in the running original (2026-12-15, headless instance, English 1.31)
+
+| Screen | Pointer | Table |
+|---|---|---|
+| main menu (palette 5) | number 1 at the mouse position (226 of 226 pixels, earlier check) | one whole-screen record |
+| galaxy map (palette 0), planet list, star popup | number 1 everywhere | one whole-screen record |
+| galaxy map, mouse at (98,374), (626,463) | top-left on the mouse, clipped at the edge | pixel comparison with the palette image |
+
+All other numbers are *static / hypothesis*: they need the matching mode in the running game (fleet orders, ship design
+...) and are checked when those screens are built.
+
+## The remake
+
+- `ui::draw_pointer(canvas, images, number, at)` draws image `number - 1` with the rules above; `Surface` carries the
+  pointer images of the screen's palette (set in `draw`, like the palette); `Screen::pointer_cursor(pos)` returns the
+  cursor number (default 1; the galaxy map keeps the default); the app draws the pointer after the screen picture, at
+  mouse + the screen's offset in the canvas, once the mouse has been seen, and hides the system pointer meanwhile.
+- **Classic** shows the original's pointer, **Modern** the system pointer; `--pointer original|system` overrides
+  either (in Modern the original pointer also moves over the bars). Pictures always come from the player's data.

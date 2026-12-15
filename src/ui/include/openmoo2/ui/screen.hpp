@@ -8,6 +8,7 @@
 #include <string_view>
 
 #include "openmoo2/ui/input.hpp"
+#include "openmoo2/ui/pointer.hpp"
 #include "openmoo2/ui/surface.hpp"
 
 namespace openmoo2::ui {
@@ -53,6 +54,9 @@ public:
     virtual Transition handle(const InputEvent& event) = 0;
     // One step of the screen clock (ScreenStack::kTicksPerSecond); only the top screen ticks.
     virtual void tick() {}
+    // The pointer cursor number (ui/pointer.hpp: 1..20, kPointerNone = none) at a screen pixel. The original's screens
+    // register regions with a cursor number each (the last matching region wins); the default is the normal pointer.
+    [[nodiscard]] virtual int pointer_cursor(render::Point /*at*/) const noexcept { return kPointerNormal; }
     // Draws the screen at the original's coordinates. Must not fail: everything it needs is loaded before the screen
     // is created (a factory returns Expected).
     virtual void draw(Surface& surface) = 0;
