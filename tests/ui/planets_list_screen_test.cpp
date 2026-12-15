@@ -131,8 +131,14 @@ TEST_CASE("planets list: the pointer on a row selects the hover row and the scan
 TEST_CASE("planets list: a click on a map star scans it, hovering it does not", "[ui][planets]") {
     auto art = std::make_shared<ui::PlanetsListArt>();
     sim::PlanetsListView view = crowd(50);
-    view.stars.push_back({.x = 300, .y = 200});
-    view.stars.push_back({.x = 100, .y = 100});
+    sim::PlanetsMapStar far_star;
+    far_star.x = 300;
+    far_star.y = 200;
+    sim::PlanetsMapStar near_star;
+    near_star.x = 100;
+    near_star.y = 100;
+    view.stars.push_back(far_star);
+    view.stars.push_back(near_star);
     ui::PlanetsListScreen screen(view, art);
     const render::Point at = ui::map_star_at(view, 1);
     ui::InputEvent move;

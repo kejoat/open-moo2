@@ -1,6 +1,7 @@
 #include "openmoo2/ui/planets_list_screen.hpp"
 
 #include <algorithm>
+#include <cstdlib>
 #include <format>
 
 #include "openmoo2/core/game_format.hpp"

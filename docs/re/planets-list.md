@@ -184,7 +184,9 @@ click on a star's 6 x 6 field of the map (at the marker's top-left) sets it to t
 listed, scrolls the list to the star's first listed planet (the original shows a message box when it has none; *static*
 for the click: the harness' clicks on the map did not register; *verified* that the pointer resting on a map star does not
 scan it). It stays when the pointer leaves, and is cleared when a sort button is pressed or a restriction replaces the
-list. While one is set the map draws a hollow box 9 x 9 around the
+list. On opening none is set (the remake); the opening captures of the original show the star of the row the pointer last
+hovered on its way (hypothesis: the pointer moves through the screen), which is why the comparison cases move the
+pointer explicitly. While one is set the map draws a hollow box 9 x 9 around the
 marker (x and y from -4 to +4 around the centre) in colour `0xE2`, or in `0xD4 + 6 * k` when the star is the home star of
 the empire with colour `k`, and a line under the map: font 2, colours 0x40, 0xFF, 0x43 (slots 1, 3..7 = 0xFF), centre
 x 533, top `143 + (height(font 2) + 2) / 2`, with the star's name, H 0x145 in red (0xCF, 0xD3, 0xD2, 0xD3 ...) for a

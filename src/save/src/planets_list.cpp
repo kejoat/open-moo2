@@ -196,7 +196,9 @@ Expected<sim::PlanetsListView, SaveError> to_planets_list_view(const SaveFile& s
     const std::size_t star_count = std::min<std::size_t>(save.star_count, save.stars.size());
     for (std::size_t s = 0; s < star_count; ++s) {
         const Star& star = save.stars[s];
-        sim::PlanetsMapStar mark{.x = star.x, .y = star.y};
+        sim::PlanetsMapStar mark;
+        mark.x = star.x;
+        mark.y = star.y;
         mark.name = star.name;
         mark.explored = visited_by(star, viewer) || omniscient;
         mark.black_hole = star.color == kBlackHole;
@@ -252,8 +254,8 @@ Expected<sim::PlanetsListView, SaveError> to_planets_list_view(const SaveFile& s
         row.minerals = static_cast<std::int16_t>(rules.mineral_industry[std::min<std::size_t>(planet.richness, 4)]);
         row.gravity_penalty = static_cast<std::int16_t>(gravity_penalty(low_gravity, high_gravity, planet.gravity));
         const std::uint8_t special = star.raw[kStarSpecialOffset];
-        const bool planet_special = special == 4 || special == 5 || special == 6 || special == 7 || special == 10;
-        if (planet_special && planet.special == special) {
+        const bool special_kind = special == 4 || special == 5 || special == 6 || special == 7 || special == 10;
+        if (special_kind && planet.special == special) {
             row.special = special;
         }
         if (colony != nullptr) {
