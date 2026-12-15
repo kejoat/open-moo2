@@ -476,8 +476,15 @@ adds structure damage twice; a unit with 0 hit points would hang the missile hit
 2026-12-15, 0 mismatches):** the auto-resolve round loop and loader, colony and planet damage, point defence and
 defensive fire, a ship's turn start, the energy store discharge. Classic quirks: the loader does not reset the best
 component values between the ships of one side; the discharge uses the attacker's specials for the ship damage; a
-colony with defence bit 4 can address record -1. Open (#89): fighters, special weapons, raids, the rest of the
-strategic combat routine, a played-battle spot check.
+colony with defence bit 4 can address record -1. **Part 3 (#89, 2026-12-15):** leader fleet bonuses, the special
+weapon dispatch (with the effects off), fighter bomb and beam routines and one auto-resolve weapon are oracle-verified
+(10,000 cases each, 0 mismatches). **Played-battle check, *verified once*:** a stub written into the running game
+through the REST API copied the auto-resolve records and the RNG state before and after the round loop of a real
+battle (2 ships against 1, 3 rounds); the model, started from the captured state, gave byte-identical records and the
+same RNG state (`tools/oracle/combat_hook.py`, `combat_spot.py`). To get such a battle: set `war_pending` (+0x897 + o)
+to 0, end the turn, answer the combat dialog with the fleet icon (CLOSE skips the battle); settings byte 0x106 = 1
+means tactical combat off. Open: the fighter branch of the volley routine, fighter launch and movement, raids and
+capture, the position fire routine, more played battles.
 
 ## Random numbers
 
