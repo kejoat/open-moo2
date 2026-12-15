@@ -6,7 +6,7 @@ r"""Routine check of the fleet movement model: original/tools/movement.py agains
 Per case a random world is poked into the emulator (the player, ship, star, leader, colony and planet tables, the
 nebula pictures, the counts and mode bytes), one routine runs, and the whole tables, the registers or result bytes,
 the effect lists (recorded by stand-ins for the routines that leave the movement code: the first-visit effect of the
-special star, the fleet list refresh, the black hole segment test and the icon update) and the random state are
+special star, the fleet list refresh and the icon update) and the random state are
 compared with the model. `--control` changes rule values of the model on purpose; the check must then fail.
 Exit code 0 = no mismatch.
 """
@@ -31,8 +31,8 @@ GAME_MODE, RESTRICT, MOVED, RNG_STATE = 0x191F3A, 0x192BF6, 0x1A3124, 0x1B1E34
 ADDR = dict(step=0xEBB0C, arrive=0xFFDDA, mpass=0xFFEEA, plan=0xFF799, setdest=0xFFD08, etas=0x10041C,
             empires=0x10038C, srange=0xFF496, near=0xFF4E9, supplied=0xFF593, rangeok=0xFF5F8, nearest=0xE6BCD,
             parsecs=0xEBE79, nebula=0xEBA3A, zone=0xEBAC3, isqrt=0x134C92, star_at=0x7A3E3, range_upd=0x10034D,
-            speed=0x57597)
-STUBS = dict(icons=0x8A4C4, special=0x233B8, refresh=0xA1C0D, blocked=0xEB7FD)
+            speed=0x57597, bhpath=0xEB7FD)
+STUBS = dict(icons=0x8A4C4, special=0x233B8, refresh=0xA1C0D)
 NSHIPS, NSTARS, NCOL, NPLANET = 14, 12, 8, 6      # star table holds NSTARS real stars + the extra point record
 NLEAD = 67
 
@@ -43,10 +43,6 @@ def default_exe() -> Path:
         if p.is_file():
             return p
     return HERE.parents[1] / "install" / "1.31-en" / "ORION2.EXE"
-
-
-def blocked_stub(x0: int, y0: int, x1: int, y1: int) -> bool:
-    return (x0 * 7 + y0 * 3 + x1 + y1 * 5) % 3 == 0
 
 
 class Check:
@@ -76,21 +72,18 @@ class Check:
         o.replace(STUBS["icons"], lambda o, r: None)
         o.replace(STUBS["special"], self._special)
         o.replace(STUBS["refresh"], self._refresh)
-        o.replace(STUBS["blocked"], self._blocked)
         if control:
             M.FUEL_RANGE = (0, 4, 6, 8, 12, 255)
             M.DRIVE_PARSECS = (0, 2, 3, 4, 5, 6, 8)
             M.ZONE_RADIUS_SQ = 0x1FA4
             M.NEBULA_SOLID = 4
+            M.BLACK_HOLE_RADIUS = 40
 
     def _special(self, o, regs):
         self.eff.append(("special_star", M.s8(regs["eax"])))
 
     def _refresh(self, o, regs):
         self.eff.append(("ship_refresh",))
-
-    def _blocked(self, o, regs):
-        return 1 if blocked_stub(M.s32(regs["eax"]), M.s32(regs["edx"]), M.s32(regs["ebx"]), M.s32(regs["ecx"])) else 0
 
     # world generation ----------------------------------------------------------------------------------------------
     def gen(self, rng: random.Random) -> dict:
@@ -181,8 +174,7 @@ class Check:
     def world(self, s: dict) -> M.World:
         return M.World(bytearray(s["pl"]), bytearray(s["sh"]), bytearray(s["st"]), bytearray(s["ld"]),
                        bytearray(s["col"]), bytearray(s["pls"]), s["nsh"], s["ns"], s["npl"], s["nc"],
-                       list(s["nebs"]), s["mode"], s["restrict"], bytearray(s["moved"]), [],
-                       lambda w, x0, y0, x1, y1: blocked_stub(x0, y0, x1, y1))
+                       list(s["nebs"]), s["mode"], s["restrict"], bytearray(s["moved"]), [])
 
     def poke(self, s: dict) -> None:
         o = self.o
@@ -260,6 +252,25 @@ class Check:
             self.compare(name, case, w, got, want_)
 
         # single routines
+        # the black hole path test: points between stars, near and far from the holes, some with start = end
+        def pt():
+            return rng.choice([rng.randrange(-40, 460), rng.randrange(-40, 460), rng.randrange(0, 420)]), \
+                rng.choice([rng.randrange(-40, 380), rng.randrange(0, 330)])
+        bx0, by0 = pt()
+        if rng.random() < 0.7:
+            k = rng.randrange(ns)
+            bx1, by1 = int.from_bytes(s["st"][k * M.REC_STAR + M.T_X:][:2], "little"), \
+                int.from_bytes(s["st"][k * M.REC_STAR + M.T_Y:][:2], "little")
+        else:
+            bx1, by1 = pt()
+        if rng.random() < 0.05:
+            bx1, by1 = bx0, by0
+        go("bhpath", lambda: o.call(ADDR["bhpath"], eax=bx0 & 0xFFFFFFFF, edx=by0 & 0xFFFFFFFF, ebx=bx1 & 0xFFFFFFFF,
+                                    ecx=by1 & 0xFFFFFFFF),
+           lambda w: int(M.path_near_black_hole(w, bx0, by0, bx1, by1)), case=(bx0, by0, bx1, by1), ret=True, retmask=0xFF)
+        if want("bhpath"):
+            self.cover["bhpath:blocked"] = self.cover.get("bhpath:blocked", 0) + int(
+                M.path_near_black_hole(self.world(s), bx0, by0, bx1, by1))
         x, y = rng.randrange(0, 420), rng.randrange(0, 330)
         dest = rng.randrange(ns + 1)
         owner = rng.randrange(8)

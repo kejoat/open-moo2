@@ -99,6 +99,37 @@ class PassTest(unittest.TestCase):
         self.assertEqual(w.lb(0, M.S_AI_TASK), 0)
 
 
+class BlackHolePathTest(unittest.TestCase):
+    def setUp(self):
+        # star 0 = black hole at (200, 100), star 1 = ordinary star, star 2 = destination
+        self.w = world([(200, 100), (0, 0), (400, 100)])
+        self.w.stars[M.T_COLOR] = 6
+        self.w.n_stars = 3
+
+    def test_path_through_the_hole_is_blocked(self):
+        self.assertTrue(M.path_near_black_hole(self.w, 10, 100, 400, 100))
+
+    def test_path_within_45_units_is_blocked(self):
+        self.assertTrue(M.path_near_black_hole(self.w, 10, 140, 400, 140))
+
+    def test_path_beyond_45_units_is_free(self):
+        self.assertFalse(M.path_near_black_hole(self.w, 10, 150, 400, 150))
+
+    def test_segment_ending_before_the_hole_is_free(self):
+        self.assertFalse(M.path_near_black_hole(self.w, 10, 100, 100, 100))
+
+    def test_no_move_is_never_blocked(self):
+        self.assertFalse(M.path_near_black_hole(self.w, 200, 100, 200, 100))
+
+    def test_plan_from_between_stars_sets_blocked(self):
+        self.w.set16(0, M.S_X, 10)
+        self.w.set16(0, M.S_Y, 100)
+        self.w.players[M.P_SPEED] = 2
+        self.w.players[M.P_RANGE:M.P_RANGE + 2] = (255).to_bytes(2, "little")
+        tr = M.plan_trip(self.w, [0], 2)
+        self.assertEqual(tr[M.TR_BLOCKED], 1)
+
+
 class PlanTest(unittest.TestCase):
     def setUp(self):
         self.w = world([(0, 0), (100, 0), (400, 0)], [(0, 0, 0, 0, 0, 0, 0)])

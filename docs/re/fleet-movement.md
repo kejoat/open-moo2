@@ -88,7 +88,7 @@ or blocking in the movement code itself (battles are searched afterwards, see co
    have the bit of `o` in +0x3D; `lane_b` = both have it in +0x3E (the trip then goes **3 parsecs a turn faster**); a lane
    marked blocked (+0x1F bit set, a black hole near the lane) sets `blocked` unless the officer bonus, a wormhole or a gate
    applies. Between stars (the group is not on a star) `blocked` is the black-hole segment test 0xeb7fd (the path passes
-   within 45 units of a black hole; **not ported yet**, the oracle uses a stand-in on both sides).
+   within 45 units of a black hole, see below).
 6. **Eta**: with a gate or wormhole eta = 1 (0 when already there) and speed 0xFF. Otherwise, with parsecs per turn `v` of
    the empire (best drive, below; 1 for owners 8 and above): steps = v + officer bonus (+3 with `lane_b`); eta = the number of
    one-turn steps (the step above, nebula test off when the officer bonus is > 0) from the group's position until it stands on
@@ -100,6 +100,17 @@ or blocking in the movement code itself (battles are searched afterwards, see co
 and sets the mode: **0** when the eta is 0; **2** and `star_or_trip` = 1000 + star when the group is at a star
 (`star_or_trip` < 72) or already has an order (> 999); **1** and 500 + star when the group is between stars (a redirect). With
 a ship of kind 1 or 4 in the group the fleet list is refreshed.
+
+## Black hole path test (0xeb7fd; #136)
+
+For a trip that starts between stars, `blocked` is set when the straight path from the group's position to the destination star
+passes within **45 units** of any star of colour class 6 (black hole). A start equal to the destination is never blocked. The
+holes come from the list routine 0xeb7c5 (every star below the star count with class 6); each is tested with the segment-versus-
+circle test 0xeb531 (the galaxy generator's lane test, `galaxygen.lane_near`, with the same halving against 32-bit overflow);
+any hit blocks, the order of the holes does not matter. Ported as `movement.path_near_black_hole` (the former hook and the
+oracle stand-in are gone). *Verified 2026-12-15*: the routine oracle runs 0xeb7fd directly (`bhpath`, points between and around the
+map, start = end now and then; about 20 % of the cases are blocked) and through the planner, 0 mismatches over 1500 cases on two
+seeds; the negative control (radius 40 in the model) fails.
 
 ## Speed and range of an empire (0x10038c, run when a technology is gained and by one more research routine; static call sites)
 
@@ -138,8 +149,8 @@ the 1-parsec crawl is the rule above. Multi-turn comparison (`--turns`) is only 
 
 ## Not covered / open
 
-* The black-hole segment test 0xeb7fd (0xeb531, 0xeb4dd; the galaxy generator's lane test already uses the same routines, see
-  galaxy-generator.md) for trips that start between stars; stand-in in the oracle.
+* Not run live: a move order from between stars across a black hole (no GUI order harness; the older live saves were edited, not
+  ordered). The path test itself is oracle-verified (see Black hole path test).
 * What follows an arrival: battle search, exploration messages and the special-star effect (0x233b8) are other routines.
 * Monster roaming and the AI's choice of destinations (AI planners call the planner above like the human screens do).
 * Interception and retreats: the movement code has no meeting test (ships are only compared by what stands at a star after the

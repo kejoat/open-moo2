@@ -10,17 +10,17 @@ leader table and the nebula pictures. Every function mirrors one routine of the 
 with the routine oracle (original/tools/oracle/check_movement.py: whole ship / star / player tables and the random
 state compared, plus a negative control). Rules: docs/re/fleet-movement.md.
 
-Not modelled (stand-ins in the oracle, hooks here): the black hole segment test of a move that starts in deep space
-(`World.path_blocked`), the first-visit effect of the special star (`effects` entry `special_star`), the fleet list
+The black hole path test of a trip that starts between stars (`path_near_black_hole`) uses the segment-versus-circle
+test of the galaxy generator (galaxygen.lane_near). Not modelled (stand-ins in the oracle, hooks here): the first-visit effect of the special star (`effects` entry `special_star`), the fleet list
 refresh after a colony-ship move (`effects` entry `ship_refresh`) and the ship icon update.
 """
 from __future__ import annotations
 
 import math
 from dataclasses import dataclass, field
-from typing import Callable
 
 import leaders as L
+from galaxygen import lane_near
 
 REC_SHIP = 0x81
 REC_STAR = 0x71
@@ -122,7 +122,6 @@ class World:
     restrict_mode: int = 0                  # byte 0x192BF6 (2, 4, 6: moves to a star need the fast-ships trait)
     moved: bytearray = field(default_factory=lambda: bytearray(8))   # 0x1A3124: empire has a ship that arrived
     effects: list = field(default_factory=list)
-    path_blocked: Callable | None = None    # (world, x0, y0, x1, y1) -> bool, the black hole segment test
 
     # accessors
     def sb(self, i: int, off: int) -> int:
@@ -355,6 +354,22 @@ def range_ok(w: World, star: int, player: int, rng: int) -> bool:
     return False
 
 
+BLACK_HOLE_CLASS = 6
+BLACK_HOLE_RADIUS = 45
+
+
+def path_near_black_hole(w: World, x0: int, y0: int, x1: int, y1: int) -> bool:
+    """The straight path (x0, y0) -> (x1, y1) passes within 45 units of a black hole (colour class 6). Start equal to
+    end is never blocked. The original walks the list from the last hole to the first; the result is the same."""
+    if x0 == x1 and y0 == y1:
+        return False
+    for s in range(w.n_stars - 1, -1, -1):
+        if w.t8(s, T_COLOR) == BLACK_HOLE_CLASS and lane_near(w.tx(s), w.ty(s), BLACK_HOLE_RADIUS, s16(x0), s16(y0),
+                                                              s16(x1), s16(y1)):
+            return True
+    return False
+
+
 def nearest_colony_star(w: World, player: int, dest: int) -> int:
     """0xe6bcd: the star of the empire's colonies nearest to `dest` (not `dest`, not behind a blocked lane); the colony
     table is read from the last to the first and only a strictly smaller distance replaces the pick. -1 = none."""
@@ -493,8 +508,7 @@ def plan_trip(w: World, ships: list, dest: int) -> bytearray:
         tr[TR_OUT_OF_RANGE] = 1
     if owner < 8:
         if src < 0:
-            blocked = w.path_blocked(w, x0, y0, w.tx(dest), w.ty(dest)) if w.path_blocked else False
-            if blocked:
+            if path_near_black_hole(w, x0, y0, w.tx(dest), w.ty(dest)):
                 tr[TR_BLOCKED] = 1
         else:
             if s8(w.t8(src, T_WORMHOLE)) == dest:
