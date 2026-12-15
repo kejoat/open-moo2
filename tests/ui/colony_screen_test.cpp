@@ -7,7 +7,6 @@
 
 #include "colony_fixture.hpp"
 #include "openmoo2/content/data_files.hpp"
-#include "openmoo2/ui/star_system_popup.hpp"
 
 using namespace openmoo2;
 
@@ -261,38 +260,6 @@ TEST_CASE("colony screen: RETURN, Enter and Escape go back, nothing else changes
     CHECK(screen.handle(key).kind == ui::Transition::Kind::pop);
     key.key = ui::Key::space;
     CHECK(screen.handle(key).kind == ui::Transition::Kind::stay);
-}
-
-TEST_CASE("star system popup: an own colony opens its screen, anything else closes the popup", "[ui][colony]") {
-    sim::StarSystemView v;
-    v.slots[0] = {.present = true, .planet_type = 3, .colony = 4, .owner = 0, .own = true};
-    v.slots[1] = {.present = true, .planet_type = 1, .colony = 9, .owner = 2, .own = false};
-    v.slots[2] = {.present = true, .planet_type = 0, .colony = sim::kNoColony, .owner = 0, .own = false};
-    std::uint16_t opened = 0xFFFF;
-    ui::StarSystemPopup popup(v, [&](std::uint16_t colony) {
-        opened = colony;
-        return ui::Transition::stay();
-    });
-    CHECK_FALSE(popup.opaque());
-    ui::InputEvent click;
-    click.type = ui::InputEvent::Type::mouse_down;
-    const render::Rect own = ui::popup_slot_rect(0);
-    click.pos = {own.x + 5, own.y + 5};
-    CHECK(popup.handle(click).kind == ui::Transition::Kind::stay);
-    CHECK(opened == 4);
-    opened = 0xFFFF;
-    const render::Rect foreign = ui::popup_slot_rect(1);
-    click.pos = {foreign.x + 5, foreign.y + 5};
-    CHECK(popup.handle(click).kind == ui::Transition::Kind::pop);
-    CHECK(opened == 0xFFFF);
-    ui::InputEvent esc;
-    esc.key = ui::Key::escape;
-    CHECK(popup.handle(esc).kind == ui::Transition::Kind::pop);
-    ui::Surface s;
-    s.fill(3);
-    popup.draw(s);
-    CHECK(s.pixels().at({ui::kPopupBox.x + 1, ui::kPopupBox.y + 1}) != 3);
-    CHECK(s.pixels().at({0, 0}) == 3);  // a popup draws only its own box
 }
 
 TEST_CASE("colony screen: a production row of more than 8 icons is squeezed", "[ui][colony]") {

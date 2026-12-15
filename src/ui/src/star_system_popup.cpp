@@ -1,74 +1,638 @@
 #include "openmoo2/ui/star_system_popup.hpp"
 
+#include <algorithm>
+#include <cmath>
+#include <format>
 #include <limits>
+#include <optional>
+#include <span>
+
+#include "openmoo2/render/framebuffer.hpp"
 
 namespace openmoo2::ui {
 namespace {
 
-// Palette index closest to a colour (6-bit components); the popup has no art, so it picks from the screen palette.
-std::uint8_t nearest_index(const formats::Vga6Palette& palette, int r, int g, int b) {
-    int best = std::numeric_limits<int>::max();
-    std::uint8_t index = 0;
-    for (std::size_t i = 0; i < palette.size(); ++i) {
-        const int dr = palette[i].r - r;
-        const int dg = palette[i].g - g;
-        const int db = palette[i].b - b;
-        const int d = dr * dr + dg * dg + db * db;
-        if (d < best) {
-            best = d;
-            index = static_cast<std::uint8_t>(i);
+constexpr std::string_view kArchive = "BUFFER0.LBX";
+constexpr std::size_t kFrameEntry = 73;
+constexpr std::size_t kSunEntry = 83;       // + star class
+constexpr std::size_t kAsteroidEntry = 91;  // frame = orbit
+constexpr std::size_t kPlanetEntry = 92;    // + 5 * type + size
+constexpr std::size_t kGasGiantEntry = 142;
+constexpr std::size_t kMaskEntry = 143;         // + size (4 for gas giants)
+constexpr std::size_t kColonyMarkerEntry = 35;  // + empire colour
+constexpr std::size_t kOutpostMarkerEntry = 43;
+constexpr std::size_t kRingEntry = 77;  // + orbit
+constexpr std::size_t kTitleFormat = 362;
+constexpr std::size_t kTitleUnexplored = 363;
+constexpr std::size_t kDescriptionFirst = 15;  // + star class
+constexpr std::size_t kTitleFont = 4;
+constexpr std::size_t kTitleSmallFont = 3;
+constexpr std::int32_t kTitleMaxWidth = 265;
+constexpr std::array<std::uint8_t, 8> kTitleColours{60, 65, 64, 65, 65, 65, 65, 65};
+constexpr std::uint8_t kTitleShadow = 61;
+constexpr std::int32_t kTitleCentreX = 173;
+constexpr std::int32_t kDescriptionFont = 3;
+constexpr std::int32_t kDescriptionLeft = 25;
+constexpr std::int32_t kDescriptionWidth = 296;
+constexpr std::int32_t kDescriptionPitch = 15;
+constexpr std::int32_t kDescriptionAreaTop = 49;
+constexpr std::int32_t kDescriptionAreaHeight = 182;
+constexpr std::int32_t kMaskSide = 31;
+constexpr std::int32_t kPierceRadius = 2;
+constexpr std::int32_t kSearchFirst = 32;  // shading searches colours 32..255
+
+constexpr std::array<std::pair<std::int32_t, std::int32_t>, 5> kOrbitRadii{
+    {{464, 242}, {704, 372}, {949, 502}, {1199, 632}, {1423, 751}}};
+
+const std::array<std::int32_t, 91>& sine_table() {
+    static const std::array<std::int32_t, 91> table = [] {
+        std::array<std::int32_t, 91> t{};
+        for (std::size_t a = 0; a < t.size(); ++a) {
+            t[a] = static_cast<std::int32_t>(
+                std::lround(65536.0 * std::sin(static_cast<double>(a) * 3.14159265358979323846 / 180.0)));
+        }
+        return t;
+    }();
+    return table;
+}
+
+// r * sin(angle degrees) as the original computes it: table value times r, rounded, quadrant folded.
+std::int32_t scaled_sine(std::int32_t angle, std::int32_t r) {
+    if (r < 0) {
+        r = -r;
+        angle += 180;
+    }
+    angle %= 360;
+    if (angle < 0) {
+        angle += 360;
+    }
+    const auto part = [&](std::int32_t a) {
+        return static_cast<std::int32_t>(
+            (static_cast<std::int64_t>(sine_table()[static_cast<std::size_t>(a)]) * r + 0x8000) >> 16);
+    };
+    if (angle < 90) {
+        return part(angle);
+    }
+    if (angle == 90) {
+        return r;
+    }
+    if (angle < 180) {
+        return part(180 - angle);
+    }
+    if (angle < 270) {
+        return -part(angle - 180);
+    }
+    if (angle == 270) {
+        return -r;
+    }
+    return -part(360 - angle);
+}
+
+// The original's rounding of a tenth-pixel value.
+std::int32_t round_tenths(std::int32_t v) {
+    return v < 0 ? -((5 - v) / 10) : (v + 5) / 10;
+}
+
+std::vector<std::uint8_t> rasterize(const render::Sprite& sprite) {
+    render::Framebuffer8 fb(sprite.size, 0);
+    render::draw_sprite(fb, sprite, {0, 0}, nullptr);
+    return {fb.pixels().begin(), fb.pixels().end()};
+}
+
+std::int32_t colour_distance(const formats::Vga6& a, const formats::Vga6& b) {
+    const std::int32_t dr = a.r - b.r;
+    const std::int32_t dg = a.g - b.g;
+    const std::int32_t db = a.b - b.b;
+    return dr * dr + dg * dg + db * db;
+}
+
+// Colours 192..255: the 22-colour palette parts of the box's planets, in drawing order, equal colours once. More than
+// 64 different colours are merged (nearest pair first; the original runs a median-cut quantiser, not reproduced).
+// `remap[k][v]` is the screen colour of value v of planet k's sprite.
+struct PlanetPalette {
+    std::vector<formats::Vga6> colours{};
+    std::vector<std::array<std::uint8_t, 256>> remap{};
+};
+
+PlanetPalette build_planet_palette(const std::vector<PopupPlanet>& planets) {
+    PlanetPalette out;
+    std::vector<formats::Vga6> list;
+    for (const PopupPlanet& p : planets) {
+        if (p.picture && p.picture->palette) {
+            for (const formats::Vga6& c : p.picture->palette->colours) {
+                if (std::find(list.begin(), list.end(), c) == list.end()) {
+                    list.push_back(c);
+                }
+            }
         }
     }
-    return index;
+    while (list.size() > kPlanetPaletteCount) {
+        std::int32_t best = std::numeric_limits<std::int32_t>::max();
+        std::size_t bj = 1;
+        for (std::size_t i = 0; i < list.size(); ++i) {
+            for (std::size_t j = i + 1; j < list.size(); ++j) {
+                const std::int32_t d = colour_distance(list[i], list[j]);
+                if (d < best) {
+                    best = d;
+                    bj = j;
+                }
+            }
+        }
+        list.erase(list.begin() + static_cast<std::ptrdiff_t>(bj));
+    }
+    out.colours = list;
+    for (const PopupPlanet& p : planets) {
+        std::array<std::uint8_t, 256> map{};
+        for (std::size_t v = 0; v < map.size(); ++v) {
+            map[v] = static_cast<std::uint8_t>(v);
+        }
+        if (p.picture && p.picture->palette) {
+            const auto& part = *p.picture->palette;
+            for (std::size_t i = 0; i < part.colours.size(); ++i) {
+                std::int32_t best = std::numeric_limits<std::int32_t>::max();
+                std::size_t at = 0;
+                for (std::size_t k = 0; k < list.size(); ++k) {
+                    const std::int32_t d = colour_distance(part.colours[i], list[k]);
+                    if (d < best) {
+                        best = d;
+                        at = k;
+                    }
+                }
+                if (part.start + i < map.size()) {
+                    map[part.start + i] = static_cast<std::uint8_t>(kPlanetPaletteFirst + at);
+                }
+            }
+        }
+        out.remap.push_back(map);
+    }
+    return out;
+}
+
+// Shading: the colour nearest (first of equals) to `colour` scaled by (100 - percent) / 100, searched over 32..255.
+std::uint8_t shaded_index(const formats::Vga6Palette& palette, std::uint8_t colour, std::uint8_t mask) {
+    const std::int32_t percent = kShadingPercent[std::min<std::size_t>(mask - 1U, kShadingPercent.size() - 1)];
+    const formats::Vga6& c = palette[colour];
+    const formats::Vga6 target{static_cast<std::uint8_t>(c.r * (100 - percent) / 100),
+                               static_cast<std::uint8_t>(c.g * (100 - percent) / 100),
+                               static_cast<std::uint8_t>(c.b * (100 - percent) / 100)};
+    std::int32_t best = std::numeric_limits<std::int32_t>::max();
+    std::uint8_t at = static_cast<std::uint8_t>(kSearchFirst);
+    for (std::size_t i = kSearchFirst; i < palette.size(); ++i) {
+        const std::int32_t d = colour_distance(palette[i], target);
+        if (d < best) {
+            best = d;
+            at = static_cast<std::uint8_t>(i);
+        }
+    }
+    return at;
+}
+
+bool inside(const render::ClipRect& clip, std::int32_t x, std::int32_t y) {
+    return x >= clip.x1 && x <= clip.x2 && y >= clip.y1 && y <= clip.y2;
+}
+
+void put_clipped(render::Framebuffer8& fb, const render::ClipRect& clip, std::int32_t x, std::int32_t y,
+                 std::uint8_t index) {
+    if (inside(clip, x, y) && x >= 0 && y >= 0 && x < fb.width() && y < fb.height()) {
+        fb.put({x, y}, index);
+    }
+}
+
+void draw_planet(Surface& surface, const PlanetPalette& pal, std::size_t k, const PopupPlanet& p, render::Point origin,
+                 std::uint32_t frame_counter, const render::ClipRect& clip) {
+    auto& fb = surface.pixels();
+    const std::size_t count = p.frames.size();
+    if (count == 0) {
+        return;
+    }
+    const std::size_t frame = frame_counter % count;
+    const std::vector<std::uint8_t> planet = rasterize(*p.frames[frame]);
+    const std::int32_t pw = p.frames[frame]->size.w;
+    const std::int32_t ph = p.frames[frame]->size.h;
+    if (p.kind == 1) {  // asteroid field: one picture, no ring
+        for (std::int32_t y = 0; y < ph; ++y) {
+            for (std::int32_t x = 0; x < pw; ++x) {
+                const std::uint8_t v = planet[static_cast<std::size_t>(y * pw + x)];
+                if (v != 0) {
+                    put_clipped(fb, clip, origin.x + kPopupRingAt.x + x, origin.y + kPopupRingAt.y + y, v);
+                }
+            }
+        }
+        return;
+    }
+    // Ring: cut open by the planet sprite grown by two pixels in every direction.
+    if (p.ring) {
+        const std::vector<std::uint8_t> ring = rasterize(*p.ring);
+        const std::int32_t rw = p.ring->size.w;
+        const std::int32_t rh = p.ring->size.h;
+        std::vector<std::uint8_t> cut(ring.size(), 0);
+        const std::int32_t ox = p.corner.x - kPopupRingAt.x;
+        const std::int32_t oy = p.corner.y - kPopupRingAt.y;
+        for (std::int32_t y = 0; y < ph; ++y) {
+            for (std::int32_t x = 0; x < pw; ++x) {
+                if (planet[static_cast<std::size_t>(y * pw + x)] == 0) {
+                    continue;
+                }
+                for (std::int32_t dy = -kPierceRadius; dy <= kPierceRadius; ++dy) {
+                    for (std::int32_t dx = -kPierceRadius; dx <= kPierceRadius; ++dx) {
+                        const std::int32_t rx = ox + x + dx;
+                        const std::int32_t ry = oy + y + dy;
+                        if (rx >= 0 && ry >= 0 && rx < rw && ry < rh) {
+                            cut[static_cast<std::size_t>(ry * rw + rx)] = 1;
+                        }
+                    }
+                }
+            }
+        }
+        for (std::int32_t y = 0; y < rh; ++y) {
+            for (std::int32_t x = 0; x < rw; ++x) {
+                const auto i = static_cast<std::size_t>(y * rw + x);
+                if (ring[i] != 0 && cut[i] == 0) {
+                    put_clipped(fb, clip, origin.x + kPopupRingAt.x + x, origin.y + kPopupRingAt.y + y, ring[i]);
+                }
+            }
+        }
+    }
+    std::vector<std::uint8_t> mask;
+    if (!p.masks.empty()) {
+        const std::size_t mf = std::min<std::size_t>(static_cast<std::size_t>(p.place.frame), p.masks.size() - 1);
+        mask = rasterize(*p.masks[mf]);
+    }
+    const formats::Vga6Palette& palette = surface.palette();
+    std::array<std::array<std::int16_t, 256>, 11> cache;
+    for (auto& row : cache) {
+        row.fill(-1);
+    }
+    for (std::int32_t y = 0; y < ph; ++y) {
+        for (std::int32_t x = 0; x < pw; ++x) {
+            const auto i = static_cast<std::size_t>(y * pw + x);
+            const std::uint8_t v = planet[i];
+            if (v == 0) {
+                continue;
+            }
+            const std::uint8_t mapped = pal.remap[k][v];
+            const std::uint8_t m = (!mask.empty() && x < kMaskSide && y < kMaskSide) ? mask[i] : 0;
+            std::uint8_t out = mapped;
+            if (m != 0) {
+                const std::size_t row = std::min<std::size_t>(m, 10);
+                if (cache[row][mapped] < 0) {
+                    cache[row][mapped] = shaded_index(palette, mapped, m);
+                }
+                out = static_cast<std::uint8_t>(cache[row][mapped]);
+            }
+            put_clipped(fb, clip, origin.x + p.corner.x + x, origin.y + p.corner.y + y, out);
+        }
+    }
+}
+
+std::string format_title(std::string_view format, std::string_view name) {
+    std::string out{format};
+    if (const auto at = out.find("%s"); at != std::string::npos) {
+        out.replace(at, 2, name);
+    }
+    return out;
+}
+
+Expected<std::string, std::string> h_string(const formats::StringTable& table, std::size_t number) {
+    auto s = table.at(number);
+    if (!s) {
+        return Unexpected<std::string>{s.error().message};
+    }
+    return std::string{*s};
 }
 
 }  // namespace
 
-render::Rect popup_slot_rect(std::size_t slot) noexcept {
-    return {kPopupBox.x + 8 + static_cast<std::int32_t>(slot) * kPopupSlotPitch, kPopupBox.y + 15, kPopupSlotSize,
-            kPopupSlotSize};
+render::Point popup_origin(render::Point star_screen) noexcept {
+    constexpr std::int32_t kLeft = 22;
+    constexpr std::int32_t kTop = 22;
+    constexpr std::int32_t kRight = 527 - 347;
+    constexpr std::int32_t kBottom = 421 - 273;
+    if (star_screen.x < 253 && star_screen.y < 200) {
+        return {kRight, kBottom};
+    }
+    if (star_screen.x < 253 && star_screen.y > 200) {
+        return {kRight, kTop};
+    }
+    if (star_screen.x > 253 && star_screen.y < 200) {
+        return {kLeft, kBottom};
+    }
+    return {kLeft, kTop};
 }
 
-StarSystemPopup::StarSystemPopup(sim::StarSystemView view, OpenColony open_colony)
-    : view_(view), open_colony_(std::move(open_colony)) {}
+OrbitPlacement orbit_placement(std::uint32_t star, std::uint32_t orbit, std::uint32_t stardate_x10) noexcept {
+    const std::size_t o = std::min<std::size_t>(orbit, kOrbitRadii.size() - 1);
+    const auto numerator = static_cast<std::int64_t>(star * 7U + stardate_x10) * 0x14bf;
+    const std::int64_t divisor = static_cast<std::int64_t>(orbit) * 100 + 0x96 + star;
+    const auto angle = static_cast<std::int32_t>((numerator / divisor) % 360);
+    const std::int32_t c = scaled_sine(angle + 90, kOrbitRadii[o].first) + 5;
+    const std::int32_t s = scaled_sine(angle, kOrbitRadii[o].second) - 5;
+    OrbitPlacement p;
+    p.dx = round_tenths(c);
+    p.dy = -round_tenths(s);
+    p.frame = (angle * 32 + 192) / 360;
+    if (p.frame == 32) {
+        p.frame = 0;
+    }
+    return p;
+}
+
+Expected<std::shared_ptr<const StarSystemPopupArt>, std::string> load_star_system_popup_art(
+    Assets& assets, const sim::StarSystemView& view) {
+    auto art = std::make_shared<StarSystemPopupArt>();
+    art->explored = view.explored;
+    auto fonts = assets.fonts();
+    if (!fonts) {
+        return Unexpected<std::string>{fonts.error()};
+    }
+    art->fonts = *fonts;
+    auto strings = assets.h_strings();
+    if (!strings) {
+        return Unexpected<std::string>{strings.error()};
+    }
+    auto frame = assets.sprite(kArchive, kFrameEntry);
+    if (!frame) {
+        return Unexpected<std::string>{frame.error()};
+    }
+    art->frame = *frame;
+    if (view.explored || view.owner_known) {
+        auto fmt = h_string(**strings, kTitleFormat);
+        if (!fmt) {
+            return Unexpected<std::string>{fmt.error()};
+        }
+        art->title = format_title(*fmt, view.name);
+    } else {
+        auto t = h_string(**strings, kTitleUnexplored);
+        if (!t) {
+            return Unexpected<std::string>{t.error()};
+        }
+        art->title = *t;
+    }
+    if (!view.explored) {
+        auto d = h_string(**strings, kDescriptionFirst + view.star_class);
+        if (!d) {
+            return Unexpected<std::string>{d.error()};
+        }
+        art->description = *d;
+        return std::shared_ptr<const StarSystemPopupArt>{std::move(art)};
+    }
+    auto sun = assets.sprite(kArchive, kSunEntry + view.star_class);
+    if (!sun) {
+        return Unexpected<std::string>{sun.error()};
+    }
+    art->sun = *sun;
+    // The original swaps width and height in the sun's centring.
+    art->sun_corner = {(kPopupSize.w - (*sun)->size.h) / 2, (kPopupSize.h - (*sun)->size.w) / 2};
+    for (std::size_t s = 0; s < view.slots.size(); ++s) {
+        const sim::SystemSlot& slot = view.slots[s];
+        if (!slot.present) {
+            continue;
+        }
+        PopupPlanet p;
+        p.orbit = static_cast<std::uint8_t>(s);
+        p.kind = slot.kind;
+        p.place = orbit_placement(view.star, static_cast<std::uint32_t>(s), view.stardate_x10);
+        const std::size_t size = std::min<std::size_t>(slot.size, 4);
+        p.dim = kPlanetDims[p.kind == 2 ? 4 : size];
+        p.corner = {kPopupPlanetBase.x + p.place.dx - p.dim / 2, kPopupPlanetBase.y + p.place.dy - p.dim / 2};
+        std::size_t entry = 0;
+        if (p.kind == 1) {
+            entry = kAsteroidEntry;
+        } else if (p.kind == 2) {
+            entry = kGasGiantEntry;
+        } else {
+            entry = kPlanetEntry + 5U * std::min<std::size_t>(slot.planet_type, 9) + size;
+        }
+        auto pic = assets.picture(kArchive, entry);
+        if (!pic) {
+            return Unexpected<std::string>{pic.error()};
+        }
+        p.picture = *pic;
+        if (p.kind == 1) {
+            auto sprite = assets.sprite(kArchive, entry, std::min<std::size_t>(s, (*pic)->frame_count - 1U));
+            if (!sprite) {
+                return Unexpected<std::string>{sprite.error()};
+            }
+            p.frames.push_back(*sprite);
+        } else {
+            for (std::size_t f = 0; f < (*pic)->frame_count; ++f) {
+                auto sprite = assets.sprite(kArchive, entry, f);
+                if (!sprite) {
+                    return Unexpected<std::string>{sprite.error()};
+                }
+                p.frames.push_back(*sprite);
+            }
+            const std::size_t mask_entry = kMaskEntry + (p.kind == 2 ? 4 : size);
+            auto mpic = assets.picture(kArchive, mask_entry);
+            if (!mpic) {
+                return Unexpected<std::string>{mpic.error()};
+            }
+            for (std::size_t f = 0; f < (*mpic)->frame_count; ++f) {
+                auto sprite = assets.sprite(kArchive, mask_entry, f);
+                if (!sprite) {
+                    return Unexpected<std::string>{sprite.error()};
+                }
+                p.masks.push_back(*sprite);
+            }
+            auto ring = assets.sprite(kArchive, kRingEntry + s);
+            if (!ring) {
+                return Unexpected<std::string>{ring.error()};
+            }
+            p.ring = *ring;
+        }
+        if (slot.colony != sim::kNoColony) {
+            const std::size_t marker_entry =
+                (slot.outpost ? kOutpostMarkerEntry : kColonyMarkerEntry) + std::min<std::size_t>(slot.owner_colour, 7);
+            auto marker = assets.sprite(kArchive, marker_entry);
+            if (!marker) {
+                return Unexpected<std::string>{marker.error()};
+            }
+            p.marker = *marker;
+            std::int32_t mx = p.corner.x;
+            std::int32_t my = p.corner.y;
+            if (p.kind == 1) {
+                mx += p.dim / 2;
+                my += p.dim / 2;
+            }
+            p.marker_corner = {mx - (*marker)->size.w + (slot.outpost ? 0 : 2), my};
+        }
+        p.own = slot.own && !slot.outpost;
+        p.colony = slot.colony;
+        art->planets.push_back(std::move(p));
+    }
+    for (const PopupPlanet& p : art->planets) {
+        if (p.orbit == 0) {
+            const std::int32_t f = p.place.frame;
+            art->sun_after_planets = (f >= 0 && f <= 2) || (f > 11 && f < 16);
+        }
+    }
+    std::stable_sort(art->planets.begin(), art->planets.end(),
+                     [](const PopupPlanet& a, const PopupPlanet& b) { return a.corner.y < b.corner.y; });
+    return std::shared_ptr<const StarSystemPopupArt>{std::move(art)};
+}
+
+std::vector<std::string> wrap_paragraph(const render::FontSet& fonts, const render::TextStyle& style,
+                                        std::string_view text, std::int32_t max_width) {
+    std::vector<std::string> lines;
+    std::string line;
+    std::int32_t width = 0;
+    std::int32_t last_space = -1;  // index in `line` of the last break candidate
+    const auto advance = [&](char c) {
+        const std::array<std::uint8_t, 1> one{static_cast<std::uint8_t>(c)};
+        return render::text_width(fonts, style, std::span<const std::uint8_t>{one});
+    };
+    for (const char c : text) {
+        if (c == '\n' || c == '\r') {
+            lines.push_back(line);
+            line.clear();
+            width = 0;
+            last_space = -1;
+            continue;
+        }
+        if (static_cast<unsigned char>(c) < 0x20 && c != '\t') {
+            continue;
+        }
+        const char ch = c == '\t' ? ' ' : c;
+        const std::int32_t w = advance(ch);
+        if (ch != ' ' && width + w > max_width) {
+            if (last_space >= 0) {
+                std::string rest = line.substr(static_cast<std::size_t>(last_space) + 1);
+                line.erase(static_cast<std::size_t>(last_space));
+                lines.push_back(line);
+                line = rest;
+            } else {
+                lines.push_back(line);
+                line.clear();
+            }
+            width = 0;
+            for (const char r : line) {
+                width += advance(r);
+            }
+            last_space = -1;
+        }
+        if (ch == ' ') {
+            if (line.empty()) {
+                continue;
+            }
+            last_space = static_cast<std::int32_t>(line.size());
+        }
+        line.push_back(ch);
+        width += w;
+    }
+    if (!line.empty()) {
+        lines.push_back(line);
+    }
+    for (std::string& l : lines) {
+        while (l.size() > 1 && l.back() == ' ') {
+            l.pop_back();
+        }
+    }
+    return lines;
+}
+
+void draw_star_system_popup(Surface& surface, const StarSystemPopupArt& art, render::Point origin,
+                            std::uint32_t frame_counter) {
+    const std::optional<render::ClipRect> saved_clip = surface.clip();
+    surface.set_clip(kPopupClip);
+    const render::ClipRect clip = kPopupClip;
+    auto& fb = surface.pixels();
+    surface.draw(*art.frame, origin);
+    if (art.explored) {
+        const PlanetPalette pal = build_planet_palette(art.planets);
+        formats::Vga6Palette palette = surface.palette();
+        for (std::size_t i = 0; i < kPlanetPaletteCount; ++i) {
+            palette[kPlanetPaletteFirst + i] =
+                pal.colours.empty() ? formats::Vga6{} : pal.colours[std::min(i, pal.colours.size() - 1)];
+        }
+        surface.set_palette(palette);
+        const auto draw_sun = [&] {
+            if (art.sun) {
+                surface.draw(*art.sun, {origin.x + art.sun_corner.x, origin.y + art.sun_corner.y});
+            }
+        };
+        if (!art.sun_after_planets) {
+            draw_sun();
+        }
+        for (std::size_t k = 0; k < art.planets.size(); ++k) {
+            draw_planet(surface, pal, k, art.planets[k], origin, frame_counter, clip);
+        }
+        if (art.sun_after_planets) {
+            draw_sun();
+        }
+        for (const PopupPlanet& p : art.planets) {
+            if (p.marker) {
+                surface.draw(*p.marker, {origin.x + p.marker_corner.x, origin.y + p.marker_corner.y});
+            }
+        }
+    } else if (art.fonts && !art.description.empty()) {
+        render::TextStyle style;
+        style.font = kDescriptionFont;
+        style.colours = kTitleColours;
+        const std::vector<std::string> lines = wrap_paragraph(*art.fonts, style, art.description, kDescriptionWidth);
+        const auto count = static_cast<std::int32_t>(lines.size());
+        const std::int32_t top =
+            origin.y + kDescriptionAreaTop + (kDescriptionAreaHeight - count * kDescriptionPitch) / 2;
+        for (std::int32_t i = 0; i < count; ++i) {
+            render::draw_text(fb, *art.fonts, style, {origin.x + kDescriptionLeft, top + i * kDescriptionPitch},
+                              lines[static_cast<std::size_t>(i)], &clip);
+        }
+    }
+    if (art.fonts && !art.title.empty()) {
+        render::TextStyle style;
+        style.font = kTitleFont;
+        style.colours = kTitleColours;
+        std::int32_t width = render::text_width(*art.fonts, style, art.title);
+        if (width > kTitleMaxWidth) {
+            style.font = kTitleSmallFont;
+            width = render::text_width(*art.fonts, style, art.title);
+        }
+        style.hspace = width < 60 ? 4 : 2;
+        width = render::text_width(*art.fonts, style, art.title);
+        const std::int32_t left = origin.x + kTitleCentreX - width / 2;
+        const std::int32_t top = origin.y + (20 - (art.fonts->faces[style.font].height + 1)) / 2 + 17;
+        render::TextStyle shadow = style;
+        shadow.colours.fill(kTitleShadow);
+        render::draw_text(fb, *art.fonts, shadow, {left + 1, top + 1}, art.title, &clip);
+        render::draw_text(fb, *art.fonts, style, {left, top}, art.title, &clip);
+    }
+    if (saved_clip) {
+        surface.set_clip(*saved_clip);
+    } else {
+        surface.clear_clip();
+    }
+}
+
+StarSystemPopup::StarSystemPopup(std::shared_ptr<const StarSystemPopupArt> art, render::Point origin,
+                                 OpenColony open_colony)
+    : art_(std::move(art)), origin_(origin), open_colony_(std::move(open_colony)) {}
 
 Transition StarSystemPopup::handle(const InputEvent& event) {
     if (event.type == InputEvent::Type::key_down && event.key == Key::escape) {
         return Transition::pop();
     }
     if (event.type == InputEvent::Type::mouse_down && event.button == MouseButton::left) {
-        for (std::size_t s = 0; s < view_.slots.size(); ++s) {
-            const sim::SystemSlot& slot = view_.slots[s];
-            if (slot.present && slot.own && popup_slot_rect(s).contains(event.pos) && open_colony_) {
-                return open_colony_(slot.colony);
+        const render::Rect box{origin_.x, origin_.y, kPopupSize.w, kPopupSize.h};
+        if (!box.contains(event.pos)) {
+            return Transition::pop();
+        }
+        const render::Rect close{origin_.x + kPopupCloseButton.x, origin_.y + kPopupCloseButton.y, kPopupCloseButton.w,
+                                 kPopupCloseButton.h};
+        if (close.contains(event.pos)) {
+            return Transition::pop();
+        }
+        for (const PopupPlanet& p : art_->planets) {
+            const render::Rect icon{origin_.x + p.corner.x, origin_.y + p.corner.y, p.dim, p.dim};
+            if (p.own && icon.contains(event.pos) && open_colony_) {
+                return open_colony_(p.colony);
             }
         }
-        return Transition::pop();
     }
     return Transition::stay();
 }
 
 void StarSystemPopup::draw(Surface& surface) {
-    const formats::Vga6Palette& pal = surface.palette();
-    const std::uint8_t dark = nearest_index(pal, 4, 4, 12);
-    const std::uint8_t light = nearest_index(pal, 56, 56, 60);
-    const std::uint8_t own = nearest_index(pal, 10, 52, 10);
-    const std::uint8_t other = nearest_index(pal, 40, 20, 20);
-    const std::uint8_t free = nearest_index(pal, 24, 24, 32);
-    auto& px = surface.pixels();
-    px.fill_rect(kPopupBox, light);
-    px.fill_rect({kPopupBox.x + 2, kPopupBox.y + 2, kPopupBox.w - 4, kPopupBox.h - 4}, dark);
-    for (std::size_t s = 0; s < view_.slots.size(); ++s) {
-        const sim::SystemSlot& slot = view_.slots[s];
-        if (!slot.present) {
-            continue;
-        }
-        const render::Rect r = popup_slot_rect(s);
-        px.fill_rect(r, slot.own ? own : (slot.colony != sim::kNoColony ? other : free));
-        px.fill_rect({r.x + 3, r.y + 3, r.w - 6, r.h - 6}, dark);
-        // The planet itself: a block in the centre, brighter when the planet is colonised.
-        px.fill_rect({r.x + 12, r.y + 12, r.w - 24, r.h - 24}, slot.colony != sim::kNoColony ? light : free);
-    }
+    draw_star_system_popup(surface, *art_, origin_, frame_counter_);
+    frame_counter_ = (frame_counter_ + 1) % 32000;
 }
 
 }  // namespace openmoo2::ui

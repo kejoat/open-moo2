@@ -84,9 +84,9 @@ public:
 
     [[nodiscard]] const MapViewport& viewport() const noexcept { return viewport_; }
 
-    // What a left click on a star does (the star's table index): the app opens the star system popup. Without a
-    // handler a click on a star only logs it.
-    using StarHandler = std::function<Transition(std::size_t star)>;
+    // What a left click on a star does (the star's table index and its screen position): the app opens the star system
+    // popup. Without a handler a click on a star only logs it.
+    using StarHandler = std::function<Transition(std::size_t star, render::Point star_screen)>;
     void set_star_handler(StarHandler handler) { star_handler_ = std::move(handler); }
 
 private:

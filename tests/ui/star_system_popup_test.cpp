@@ -1,0 +1,215 @@
+// The star system popup (issue #88, docs/re/star-system-popup.md) with synthetic pictures (popup_fixture.hpp).
+#include "openmoo2/ui/star_system_popup.hpp"
+
+#include <catch2/catch_test_macros.hpp>
+
+#include "openmoo2/content/data_files.hpp"
+#include "popup_fixture.hpp"
+
+using namespace openmoo2;
+
+namespace {
+
+formats::Vga6Palette test_palette() {
+    formats::Vga6Palette p{};
+    for (std::size_t i = 0; i < p.size(); ++i) {
+        p[i] = {static_cast<std::uint8_t>(i % 64), static_cast<std::uint8_t>((2 * i) % 64),
+                static_cast<std::uint8_t>((3 * i) % 64)};
+    }
+    return p;
+}
+
+sim::StarSystemView test_view(bool explored) {
+    sim::StarSystemView v;
+    v.star = 7;
+    v.name = "Name";
+    v.star_class = 4;
+    v.explored = explored;
+    v.stardate_x10 = 35001;
+    v.slots[0] = {.present = true,
+                  .planet_type = 8,
+                  .kind = 3,
+                  .size = 2,
+                  .colony = 4,
+                  .owner = 0,
+                  .owner_colour = 2,
+                  .own = true,
+                  .outpost = false};
+    v.slots[2] = {.present = true, .planet_type = 4, .kind = 3, .size = 2};
+    v.slots[3] = {.present = true,
+                  .planet_type = 2,
+                  .kind = 3,
+                  .size = 2,
+                  .colony = 9,
+                  .owner = 1,
+                  .owner_colour = 3,
+                  .own = false,
+                  .outpost = true};
+    return v;
+}
+
+constexpr render::Point kOrigin{180, 148};
+
+std::shared_ptr<const ui::StarSystemPopupArt> load(const sim::StarSystemView& view, const char* name) {
+    static std::vector<std::unique_ptr<content::DataFiles>> keep;
+    static std::vector<std::unique_ptr<ui::Assets>> keep_assets;
+    keep.push_back(std::make_unique<content::DataFiles>(test::make_popup_data(name)));
+    keep_assets.push_back(std::make_unique<ui::Assets>(*keep.back()));
+    auto art = ui::load_star_system_popup_art(*keep_assets.back(), view);
+    REQUIRE(art.has_value());
+    return *art;
+}
+
+std::uint8_t at(const ui::Surface& s, std::int32_t x, std::int32_t y) {
+    return s.pixels().at({kOrigin.x + x, kOrigin.y + y});
+}
+
+}  // namespace
+
+TEST_CASE("star system popup: the box sits in the quadrant away from the star", "[ui][popup]") {
+    CHECK(ui::popup_origin({244, 104}) == render::Point{180, 148});
+    CHECK(ui::popup_origin({100, 300}) == render::Point{180, 22});
+    CHECK(ui::popup_origin({461, 130}) == render::Point{22, 148});
+    CHECK(ui::popup_origin({300, 300}) == render::Point{22, 22});
+    CHECK(ui::popup_origin({253, 100}) == render::Point{22, 22});  // the limits themselves fall into the last case
+    CHECK(ui::popup_origin({100, 200}) == render::Point{22, 22});
+}
+
+TEST_CASE("star system popup: orbit positions equal the values read from the running game", "[ui][popup]") {
+    CHECK(ui::orbit_placement(7, 0, 35001) == ui::OrbitPlacement{-45, 6, 17});
+    CHECK(ui::orbit_placement(7, 2, 35001) == ui::OrbitPlacement{-82, -25, 13});
+    CHECK(ui::orbit_placement(7, 3, 35001) == ui::OrbitPlacement{-118, -9, 15});
+    // another date moves the planet; every result stays inside the orbit's ellipse
+    const ui::OrbitPlacement later = ui::orbit_placement(7, 0, 35002);
+    CHECK(later.dx != -45);
+    CHECK(later.frame >= 0);
+    CHECK(later.frame < 32);
+}
+
+TEST_CASE("star system popup: layers, ring piercing, palette and shading", "[ui][popup]") {
+    const auto art = load(test_view(true), "popup-layers");
+    REQUIRE(art->planets.size() == 3);
+    // back to front: ascending sprite y (orbit 2, 3, 0)
+    CHECK(art->planets[0].orbit == 2);
+    CHECK(art->planets[1].orbit == 3);
+    CHECK(art->planets[2].orbit == 0);
+    CHECK(art->planets[2].corner == render::Point{116, 130});
+    ui::Surface s;
+    s.fill(3);
+    s.set_palette(test_palette());
+    ui::draw_star_system_popup(s, *art, kOrigin, 0);
+    CHECK(at(s, 0, 0) == 5);       // frame
+    CHECK(at(s, 171, 133) == 84);  // sun of class 4: swapped width / height centring
+    // markers: own colony marker left of the planet, outpost marker without the 2 pixel shift
+    CHECK(at(s, 110, 130) == 42);
+    CHECK(at(s, 35, 115) == 53);
+    // the ring of orbit 0 (row 80 of its picture = box row 139) is cut around the planet block, whole elsewhere
+    CHECK(at(s, 150, 139) == 70);
+    CHECK(at(s, 125, 139) != 70);
+    CHECK(at(s, 133, 139) != 70);
+    // the planet block (frame 0): palette colour 1 of the last planet's picture, shared colours once
+    const formats::Vga6Palette pal = s.palette();
+    CHECK(at(s, 127, 141) == 192 + 23);
+    CHECK(pal[192 + 23] ==
+          formats::Vga6{static_cast<std::uint8_t>(art->planets[2].picture->palette->colours[1].r), 3, 3});
+    // shaded pixel (10, 10): the mask value 5 darkens by 22 percent, the nearest colour of 32..255 is drawn
+    const formats::Vga6 c = pal[192 + 23];
+    const formats::Vga6 want{static_cast<std::uint8_t>(c.r * 78 / 100), static_cast<std::uint8_t>(c.g * 78 / 100),
+                             static_cast<std::uint8_t>(c.b * 78 / 100)};
+    std::size_t best = 32;
+    int best_d = 1 << 30;
+    for (std::size_t i = 32; i < 256; ++i) {
+        const int dr = pal[i].r - want.r;
+        const int dg = pal[i].g - want.g;
+        const int db = pal[i].b - want.b;
+        if (dr * dr + dg * dg + db * db < best_d) {
+            best_d = dr * dr + dg * dg + db * db;
+            best = i;
+        }
+    }
+    CHECK(at(s, 126, 140) == best);
+}
+
+TEST_CASE("star system popup: the frame counter picks the rotation frame", "[ui][popup]") {
+    const auto art = load(test_view(true), "popup-frames");
+    ui::Surface a;
+    a.fill(3);
+    a.set_palette(test_palette());
+    ui::draw_star_system_popup(a, *art, kOrigin, 0);
+    ui::Surface b;
+    b.fill(3);
+    b.set_palette(test_palette());
+    ui::draw_star_system_popup(b, *art, kOrigin, 1);
+    CHECK(at(a, 133, 142) != 192 + 23);
+    CHECK(at(b, 133, 142) == 192 + 23);
+    ui::Surface c;
+    c.fill(3);
+    c.set_palette(test_palette());
+    ui::draw_star_system_popup(c, *art, kOrigin, 3);  // 3 % 3 frames = frame 0 again
+    CHECK(at(c, 133, 142) == at(a, 133, 142));
+}
+
+TEST_CASE("star system popup: an unexplored star shows the frame and its title only", "[ui][popup]") {
+    const auto art = load(test_view(false), "popup-unexplored");
+    CHECK(art->planets.empty());
+    CHECK(art->title == "AB");
+    CHECK(art->description == "AA AA");
+    ui::Surface s;
+    s.fill(3);
+    s.set_palette(test_palette());
+    ui::draw_star_system_popup(s, *art, kOrigin, 0);
+    CHECK(at(s, 0, 0) == 5);
+    CHECK(at(s, 171, 133) == 3);  // no sun
+}
+
+TEST_CASE("star system popup: the title names the star when it is explored", "[ui][popup]") {
+    CHECK(load(test_view(true), "popup-title")->title == "AB Name");
+}
+
+TEST_CASE("star system popup: a paragraph breaks at spaces", "[ui][popup]") {
+    const auto art = load(test_view(false), "popup-wrap");
+    render::TextStyle style;
+    style.font = 0;
+    // font 0 of the fixture: 'A' is 3 wide with 1 spacing
+    const auto lines = ui::wrap_paragraph(*art->fonts, style, "AA AA", 9);
+    REQUIRE(lines.size() == 2);
+    CHECK(lines[0] == "AA");
+    CHECK(lines[1] == "AA");
+    CHECK(ui::wrap_paragraph(*art->fonts, style, "AA AA", 100).size() == 1);
+    CHECK(ui::wrap_paragraph(*art->fonts, style, "AA\nAA", 100).size() == 2);
+}
+
+TEST_CASE("star system popup: own colony opens its screen, CLOSE and Escape close, the rest stays", "[ui][popup]") {
+    const auto art = load(test_view(true), "popup-input");
+    std::uint16_t opened = 0xFFFF;
+    ui::StarSystemPopup popup(art, kOrigin, [&](std::uint16_t colony) {
+        opened = colony;
+        return ui::Transition::stay();
+    });
+    CHECK_FALSE(popup.opaque());
+    ui::InputEvent click;
+    click.type = ui::InputEvent::Type::mouse_down;
+    click.button = ui::MouseButton::left;
+    click.pos = {kOrigin.x + 120, kOrigin.y + 135};  // inside the own planet's sprite box
+    CHECK(popup.handle(click).kind == ui::Transition::Kind::stay);
+    CHECK(opened == 4);
+    opened = 0xFFFF;
+    click.pos = {kOrigin.x + 50, kOrigin.y + 120};  // the outpost's planet is no own colony
+    CHECK(popup.handle(click).kind == ui::Transition::Kind::stay);
+    CHECK(opened == 0xFFFF);
+    click.pos = {kOrigin.x + 300, kOrigin.y + 100};  // empty space inside the box
+    CHECK(popup.handle(click).kind == ui::Transition::Kind::stay);
+    click.pos = {kOrigin.x + 290, kOrigin.y + 245};  // the CLOSE button
+    CHECK(popup.handle(click).kind == ui::Transition::Kind::pop);
+    click.pos = {5, 5};  // outside the box
+    CHECK(popup.handle(click).kind == ui::Transition::Kind::pop);
+    ui::InputEvent esc;
+    esc.type = ui::InputEvent::Type::key_down;
+    esc.key = ui::Key::escape;
+    CHECK(popup.handle(esc).kind == ui::Transition::Kind::pop);
+    ui::Surface s;
+    s.fill(3);
+    s.set_palette(test_palette());
+    popup.draw(s);
+    CHECK(s.pixels().at({0, 0}) == 3);  // a popup draws only its own box
+}

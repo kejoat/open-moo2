@@ -98,4 +98,20 @@ Expected<std::array<formats::BlendColour, formats::kFontBlendCount>, std::string
     return file->blends;
 }
 
+Expected<std::shared_ptr<const formats::StringTable>, std::string> Assets::h_strings() {
+    if (h_strings_) {
+        return h_strings_;
+    }
+    auto bytes = files_->entry(kHStringArchive, 0);
+    if (!bytes) {
+        return Unexpected<std::string>{bytes.error()};
+    }
+    auto table = formats::parse_string_table(*bytes, std::format("{}:0", kHStringArchive));
+    if (!table) {
+        return Unexpected<std::string>{table.error().message};
+    }
+    h_strings_ = std::make_shared<const formats::StringTable>(std::move(*table));
+    return h_strings_;
+}
+
 }  // namespace openmoo2::ui

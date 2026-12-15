@@ -152,7 +152,9 @@ TEST_CASE("star system view: the orbit slots with their colonies", "[save][colon
     CHECK(v->star == kStar);
     CHECK_FALSE(v->slots[0].present);
     REQUIRE(v->slots[1].present);
-    CHECK(v->slots[1].planet_type == 7);
+    CHECK(v->slots[1].planet_type == 4);  // an own colony shows its effective type, not the planet record's
+    CHECK_FALSE(v->slots[1].outpost);
+    CHECK(v->name.size() <= 15);
     CHECK(v->slots[1].colony == kColony);
     CHECK(v->slots[1].own);
     auto foreign = save::to_star_system_view(s, kStar, 1, "test");

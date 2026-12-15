@@ -263,7 +263,7 @@ Transition GalaxyMapScreen::handle(const InputEvent& event) {
                 }
             }
             if (pick < view_.stars.size() && star_handler_) {
-                return star_handler_(pick);
+                return star_handler_(pick, viewport_.to_screen(view_.stars[pick].x, view_.stars[pick].y));
             }
         }
     }

@@ -206,7 +206,7 @@ TEST_CASE("galaxy map screen: a click on a star calls the star handler with its 
     sim::GalaxyView v = test_view();
     ui::GalaxyMapScreen screen(v, ui::MapViewport::whole_galaxy(15, 1), nullptr);
     std::size_t picked = 99;
-    screen.set_star_handler([&](std::size_t star) {
+    screen.set_star_handler([&](std::size_t star, render::Point) {
         picked = star;
         return ui::Transition::pop();
     });

@@ -1,31 +1,102 @@
 #pragma once
-// The star system popup of the galaxy map: opens when a star is clicked, one icon per orbit slot; the icon of one of
-// the player's own colonies opens the colony screen (docs/re/colony-screen.md "Opening and leaving the screen").
-// PLACEHOLDER (issue #86): the original's popup pictures and positions were not examined yet, so this one draws plain
-// boxes (one per slot, own colonies marked) over the map, with the same behaviour: a click on an own colony opens its
-// screen, any other click or Escape closes the popup. It owns no art and draws no texts.
+// The star system popup of the galaxy map (issue #88, docs/re/star-system-popup.md; verified against captures of the
+// original): a 347x273 box next to the clicked star showing the sun, one orbit ring per planet (cut open where the
+// planet sits), the planets with their light and colour shading and the owner markers, and the title. An unexplored
+// star shows its description paragraph instead. The icon of one of the player's own colonies opens the colony screen
+// (docs/re/colony-screen.md "Opening and leaving the screen"); the CLOSE button and Escape close the box.
+// Not drawn yet: the planet hover state (brackets and info box), fleet and gate icons, the star special line.
+#include <array>
 #include <cstdint>
 #include <functional>
+#include <memory>
+#include <string>
+#include <vector>
 
+#include "openmoo2/core/expected.hpp"
+#include "openmoo2/formats/picture.hpp"
 #include "openmoo2/render/geometry.hpp"
+#include "openmoo2/render/sprite.hpp"
+#include "openmoo2/render/text.hpp"
 #include "openmoo2/sim/colony_view.hpp"
+#include "openmoo2/ui/assets.hpp"
 #include "openmoo2/ui/screen.hpp"
+#include "openmoo2/ui/surface.hpp"
 
 namespace openmoo2::ui {
 
-inline constexpr render::Rect kPopupBox{150, 170, 250, 70};
-inline constexpr std::int32_t kPopupSlotSize = 40;
-inline constexpr std::int32_t kPopupSlotPitch = 48;
+inline constexpr render::Size kPopupSize{347, 273};
+inline constexpr render::ClipRect kPopupClip{22, 22, 527, 421};     // the galaxy map window
+inline constexpr render::Point kPopupRingAt{29, 59};                // ring and asteroid pictures, relative to the box
+inline constexpr render::Point kPopupPlanetBase{172, 135};          // planet sprite corner = base + (dx, dy) - dim / 2
+inline constexpr render::Rect kPopupCloseButton{259, 236, 74, 24};  // relative to the box (measured, hypothesis)
+inline constexpr std::array<std::int32_t, 5> kPlanetDims{19, 20, 22, 22, 24};  // drawn planet width by size 0..4
+inline constexpr std::array<std::uint8_t, 10> kShadingPercent{0, 4, 9, 15, 22, 30, 39, 48, 56, 64};
+inline constexpr std::size_t kPlanetPaletteFirst = 192;  // colours 192..255 hold the planet palettes
+inline constexpr std::size_t kPlanetPaletteCount = 64;
 
-// The box of orbit slot `s` (0..4).
-[[nodiscard]] render::Rect popup_slot_rect(std::size_t slot) noexcept;
+// Where the box sits for a star at this screen position (four quadrants around 253 / 200, clamped to the map
+// window): the top-left corner of the box.
+[[nodiscard]] render::Point popup_origin(render::Point star_screen) noexcept;
+
+// The orbit position of a planet: pixel offsets from the sun's centre and the light frame 0..31.
+struct OrbitPlacement {
+    std::int32_t dx = 0;
+    std::int32_t dy = 0;
+    std::int32_t frame = 0;
+    friend bool operator==(const OrbitPlacement&, const OrbitPlacement&) = default;
+};
+// `star` = star number, `orbit` 0..4, `stardate_x10` = stardate x 10 (35001 at 3500.1).
+[[nodiscard]] OrbitPlacement orbit_placement(std::uint32_t star, std::uint32_t orbit,
+                                             std::uint32_t stardate_x10) noexcept;
+
+// One planet of the box, everything loaded and positioned.
+struct PopupPlanet {
+    std::uint8_t orbit = 0;
+    std::uint8_t kind = 3;  // 1 asteroid field, 2 gas giant, 3 planet
+    OrbitPlacement place{};
+    std::int32_t dim = 0;                                         // drawn width (kPlanetDims)
+    render::Point corner{};                                       // sprite top-left relative to the box
+    std::shared_ptr<const formats::Picture> picture{};            // frame count and the 22-colour palette part
+    std::vector<std::shared_ptr<const render::Sprite>> frames{};  // every frame of the planet picture
+    std::vector<std::shared_ptr<const render::Sprite>> masks{};   // the 31 shading frames (empty for asteroid fields)
+    std::shared_ptr<const render::Sprite> ring{};
+    std::shared_ptr<const render::Sprite> marker{};
+    render::Point marker_corner{};
+    bool own = false;
+    std::uint16_t colony = sim::kNoColony;
+};
+
+struct StarSystemPopupArt {
+    bool explored = false;
+    std::shared_ptr<const render::Sprite> frame{};
+    std::shared_ptr<const render::Sprite> sun{};
+    render::Point sun_corner{};
+    bool sun_after_planets = false;
+    std::vector<PopupPlanet> planets{};  // back to front (ascending sprite y, as the original sorts them)
+    std::shared_ptr<const render::FontSet> fonts{};
+    std::string title{};
+    std::string description{};  // the unexplored star's paragraph
+};
+
+// Loads everything the box of `view` draws. Errors name the archive, the entry and the problem.
+[[nodiscard]] Expected<std::shared_ptr<const StarSystemPopupArt>, std::string> load_star_system_popup_art(
+    Assets& assets, const sim::StarSystemView& view);
+
+// Draws the box with its top-left corner at `origin` (clip: the map window). `frame_counter` is the original's global
+// popup frame counter: planet frame = counter % frame count. The screen palette gets colours 192..255.
+void draw_star_system_popup(Surface& surface, const StarSystemPopupArt& art, render::Point origin,
+                            std::uint32_t frame_counter);
+
+// The lines a paragraph breaks into (the original's printer: breaks at spaces, a word wider than the line is split).
+[[nodiscard]] std::vector<std::string> wrap_paragraph(const render::FontSet& fonts, const render::TextStyle& style,
+                                                      std::string_view text, std::int32_t max_width);
 
 class StarSystemPopup final : public Screen {
 public:
     // `open_colony` is called with the colony index of an own colony that was clicked; it returns the transition (the
     // app pushes the colony screen, or stays when the screen could not be built).
     using OpenColony = std::function<Transition(std::uint16_t colony)>;
-    StarSystemPopup(sim::StarSystemView view, OpenColony open_colony);
+    StarSystemPopup(std::shared_ptr<const StarSystemPopupArt> art, render::Point origin, OpenColony open_colony);
 
     [[nodiscard]] std::string_view name() const noexcept override { return "star-system-popup"; }
     [[nodiscard]] bool opaque() const noexcept override { return false; }
@@ -33,8 +104,10 @@ public:
     void draw(Surface& surface) override;
 
 private:
-    sim::StarSystemView view_;
+    std::shared_ptr<const StarSystemPopupArt> art_;
+    render::Point origin_;
     OpenColony open_colony_;
+    std::uint32_t frame_counter_ = 0;
 };
 
 }  // namespace openmoo2::ui

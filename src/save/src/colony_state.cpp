@@ -3,6 +3,8 @@
 #include <algorithm>
 #include <format>
 
+#include "openmoo2/save/game_state.hpp"
+
 namespace openmoo2::save {
 namespace {
 
@@ -21,6 +23,7 @@ std::uint32_t le32(const std::array<std::uint8_t, kColonySize>& raw, std::size_t
 }
 
 constexpr std::uint8_t kMaxPlanetType = 9;
+constexpr std::size_t kColonyOutpostOffset = 6;  // colony byte +6: non-zero = an outpost (static, #88)
 constexpr std::uint8_t kMaxScenery = 2;
 constexpr std::uint32_t kPopBits = 0x0F;   // race nibble (empire number)
 constexpr std::uint32_t kPopJobShift = 7;  // bits 7..8
@@ -120,8 +123,17 @@ Expected<sim::StarSystemView, SaveError> to_star_system_view(const SaveFile& sav
     }
     sim::StarSystemView v;
     v.star = star;
+    const Star& star_record = save.stars[star];
+    v.name = star_record.name;
+    v.star_class = star_record.color;
+    v.stardate_x10 = save.header.stardate_x10;
+    v.explored = viewer < 8 && ((star_record.raw[kStarExploredOffset] >> viewer) & 1U) != 0;
+    const auto known = [&](sim::PlayerId owner) {
+        return owner == viewer ||
+               (viewer < save.players.size() && owner < 8 && save.players[viewer].raw[kPlayerKnownOffset + owner] != 0);
+    };
     for (std::size_t s = 0; s < sim::kOrbitSlots; ++s) {
-        const std::uint16_t number = save.stars[star].orbit[s];
+        const std::uint16_t number = star_record.orbit[s];
         if (number >= save.planet_count || number >= save.planets.size()) {
             continue;
         }
@@ -129,10 +141,21 @@ Expected<sim::StarSystemView, SaveError> to_star_system_view(const SaveFile& sav
         sim::SystemSlot& slot = v.slots[s];
         slot.present = true;
         slot.planet_type = planet.type;
+        slot.kind = planet.kind;
+        slot.size = planet.size;
         if (planet.colony < save.colonies.size() && save.colonies[planet.colony].used()) {
+            const Colony& colony = save.colonies[planet.colony];
             slot.colony = planet.colony;
-            slot.owner = save.colonies[planet.colony].owner;
+            slot.owner = colony.owner;
             slot.own = slot.owner == viewer;
+            slot.outpost = colony.raw[kColonyOutpostOffset] != 0;
+            if (!slot.outpost && colony.raw[kColonyPlanetTypeOffset] <= kMaxPlanetType) {
+                slot.planet_type = colony.raw[kColonyPlanetTypeOffset];
+            }
+            if (slot.owner < save.players.size()) {
+                slot.owner_colour = save.players[slot.owner].raw[kPlayerColourOffset];
+            }
+            v.owner_known = v.owner_known || known(slot.owner);
         }
     }
     return v;

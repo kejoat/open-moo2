@@ -5,6 +5,7 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <string>
 #include <vector>
 
 #include "openmoo2/sim/building_rules.hpp"
@@ -55,17 +56,26 @@ struct ColonyView {
     std::int16_t pollution = 0;  // colony +0x08: shown as pollution icons at the end of the industry row
 };
 
-// One orbit slot of a star as the star system popup lists it.
+// One orbit slot of a star as the star system popup lists it (docs/re/star-system-popup.md).
 struct SystemSlot {
-    bool present = false;  // a planet circles in this orbit
-    std::uint8_t planet_type = 0;
+    bool present = false;          // a planet circles in this orbit
+    std::uint8_t planet_type = 0;  // climate 0..9 (the colony's effective type for a colony that is not an outpost)
+    std::uint8_t kind = 3;         // 1 asteroid field, 2 gas giant, 3 planet
+    std::uint8_t size = 0;         // 0 tiny .. 4 huge
     std::uint16_t colony = kNoColony;
     PlayerId owner = 0;
-    bool own = false;  // a colony of the viewer: its icon opens the colony screen
+    std::uint8_t owner_colour = 0;  // empire colour 0..7 of the owner (markers)
+    bool own = false;               // a colony of the viewer: its icon opens the colony screen
+    bool outpost = false;           // the colony is an outpost (colony byte +6 non-zero): a different marker
 };
 
 struct StarSystemView {
     std::uint16_t star = 0;
+    std::string name{};
+    std::uint8_t star_class = 0;     // spectral class 0..6 (sun picture, description text)
+    bool explored = false;           // the viewer explored the star: the planets are shown, else a description
+    bool owner_known = false;        // the viewer has met an empire that owns a colony here: the name is shown
+    std::uint32_t stardate_x10 = 0;  // orbit angles depend on it
     std::array<SystemSlot, kOrbitSlots> slots{};
 };
 

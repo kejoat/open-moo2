@@ -12,12 +12,14 @@
 #include "openmoo2/core/expected.hpp"
 #include "openmoo2/formats/palette_entry.hpp"
 #include "openmoo2/formats/picture.hpp"
+#include "openmoo2/formats/text.hpp"
 #include "openmoo2/render/sprite.hpp"
 #include "openmoo2/render/text.hpp"
 
 namespace openmoo2::ui {
 
 inline constexpr std::string_view kFontArchive = "FONTS.LBX";
+inline constexpr std::string_view kHStringArchive = "HESTRNGS.LBX";
 
 class Assets {
 public:
@@ -38,6 +40,8 @@ public:
 
     // The 16 blend colours of the font archive (entry 0), for translucent pictures (Surface::set_blend_colours).
     [[nodiscard]] Expected<std::array<formats::BlendColour, formats::kFontBlendCount>, std::string> blend_colours();
+    // The game's H strings (HESTRNGS.LBX, entry 0), addressed by number like the original's message routine.
+    [[nodiscard]] Expected<std::shared_ptr<const formats::StringTable>, std::string> h_strings();
 
 private:
     using Key = std::tuple<std::string, std::size_t, std::size_t>;
@@ -46,6 +50,7 @@ private:
     std::map<Key, std::shared_ptr<const render::Sprite>> sprites_;
     std::map<std::size_t, std::shared_ptr<const formats::PaletteEntry>> palettes_;
     std::shared_ptr<const render::FontSet> fonts_;
+    std::shared_ptr<const formats::StringTable> h_strings_;
 };
 
 }  // namespace openmoo2::ui

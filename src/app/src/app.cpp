@@ -450,14 +450,19 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_galaxy_map(const Options
         std::move(view), ui::MapViewport::whole_galaxy(scale, block->zoom_cap), std::move(*art));
     // A click on a star opens its system popup; the popup opens the colony screen of an own colony (as the original:
     // star, star system popup, own planet). The session outlives every screen of the stack.
-    map->set_star_handler([&session, name = options.load](std::size_t star) -> ui::Transition {
+    map->set_star_handler([&session, name = options.load](std::size_t star, render::Point at) -> ui::Transition {
         auto system = save::to_star_system_view(*session.save, static_cast<std::uint16_t>(star), session.viewer, name);
         if (!system) {
             OPENMOO2_LOG_WARN("app", "{}", system.error().message);
             return ui::Transition::stay();
         }
-        return ui::Transition::push(
-            std::make_unique<ui::StarSystemPopup>(*system, [&session](std::uint16_t colony) -> ui::Transition {
+        auto popup_art = ui::load_star_system_popup_art(*session.assets, *system);
+        if (!popup_art) {
+            OPENMOO2_LOG_WARN("app", "star system popup: {}", popup_art.error());
+            return ui::Transition::stay();
+        }
+        return ui::Transition::push(std::make_unique<ui::StarSystemPopup>(
+            std::move(*popup_art), ui::popup_origin(at), [&session](std::uint16_t colony) -> ui::Transition {
                 auto screen = open_colony_screen(session, colony);
                 if (!screen) {
                     OPENMOO2_LOG_WARN("app", "{}", screen.error());
