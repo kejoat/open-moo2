@@ -115,5 +115,145 @@ class Growth(unittest.TestCase):
         self.assertEqual(g.colonies.i16(0, 0xF3), 0)
 
 
+class Officers(unittest.TestCase):
+    def leader(self, g, lid=1, *, value=100, exp=0, skills=0, owner=0, state=0):
+        ld = g.leaders
+        ld.w8(lid, 0x3A, owner)
+        ld.w8(lid, 0x39, state)
+        ld.w16(lid, 0x32, value)
+        ld.w16(lid, 0x24, exp)
+        struct.pack_into("<I", ld.data, ld.off(lid, 0x26), skills)
+
+    def test_upkeep_from_hire_value(self):
+        g = synthetic([FARMER])
+        self.leader(g, value=100, exp=0)              # 100 x (0 + 1) x 10 = 1000 -> (1000 + 99) / 100 = 10 BC
+        self.assertEqual(E.officer_cost(g, 0, 1), 1000)
+        self.assertEqual(E.officer_upkeep(g, 0, 1), 10)
+        self.leader(g, value=100, exp=300)            # level 3: x 4
+        self.assertEqual(E.officer_upkeep(g, 0, 1), 40)
+
+    def test_upkeep_is_at_least_one_and_free_leader_costs_nothing(self):
+        g = synthetic([FARMER])
+        self.leader(g, value=0)
+        self.assertEqual(E.officer_upkeep(g, 0, 1), 1)
+        self.leader(g, E.LEADER_FREE, value=900)
+        self.assertEqual(E.officer_upkeep(g, 0, E.LEADER_FREE), 0)
+
+    def test_skills_and_famous_bonus(self):
+        g = synthetic([FARMER])
+        self.leader(g, 1, value=100, skills=E.SKILL_COST_DOUBLE)
+        self.assertEqual((E.officer_cost(g, 0, 1), E.officer_upkeep(g, 0, 1)), (2000, 0))
+        self.leader(g, 1, value=100)
+        self.leader(g, 2, value=10, skills=E.SKILL_FAMOUS_A)    # level 0: bonus 60 for the whole empire
+        self.assertEqual(E.famous_bonus(g, 0), 60)
+        self.assertEqual(E.officer_cost(g, 0, 1), 1000 - 60)
+        self.leader(g, 2, value=10, skills=E.SKILL_FAMOUS_A, state=2)   # not employed (state 2): no bonus
+        self.assertEqual(E.famous_bonus(g, 0), 0)
+
+
+class RngHelpers(unittest.TestCase):
+    def test_shuffle_uses_one_draw_per_element(self):
+        g = synthetic([FARMER])
+        g.rng.state = 1234
+        ref = E.Moo2Rng(1234)
+        values = [10, 11, 12, 13]
+        expect = list(values)
+        for i in range(4):
+            j = ref.rnd(4 - i) + i - 1
+            expect[i], expect[j] = expect[j], expect[i]
+        E.shuffle(g, values, 4)
+        self.assertEqual(values, expect)
+        self.assertEqual(g.rng.state, ref.state)
+
+    def test_weighted_choice(self):
+        g = synthetic([FARMER])
+        self.assertEqual(E.weighted_choice(g, [0, 0, 0]), -1)
+        self.assertEqual(g.rng.state, 0)                    # no draw without weight
+        self.assertEqual(E.weighted_choice(g, [0, 5, 0]), 1)
+
+
+class TurnApplication(unittest.TestCase):
+    def test_accumulator_makes_a_new_pop_with_a_job(self):
+        g = synthetic([FARMER] * 2 + [WORKER], ptype=8, size=2)
+        E.all_colony_calculations(g)
+        g.colonies.w16(0, 0xB4, 900)
+        g.colonies.w16(0, 0xC8, 150)
+        g.rng.state = 5
+        E.apply_pop_growth(g, 0)
+        self.assertEqual(g.colonies.u8(0, 0x0A), 4)
+        self.assertEqual(g.colonies.i16(0, 0xB4), 50)       # 900 + 150 - 1000
+        word = E.pop_word(g, 0, 3)
+        self.assertEqual((word & 0xF, word & E.POP_WORKING != 0), (0, True))
+
+    def test_no_room_caps_the_accumulator(self):
+        g = synthetic([FARMER] * 12, ptype=8, size=2)       # max pop 12: full
+        g.colonies.w16(0, 0xC8, 500)
+        g.colonies.w16(0, 0xB4, 800)
+        E.apply_pop_growth(g, 0)
+        self.assertEqual((g.colonies.u8(0, 0x0A), g.colonies.i16(0, 0xB4)), (12, 999))
+
+    def test_starvation_kills_a_non_farmer_first(self):
+        g = synthetic([FARMER, WORKER, FARMER], ptype=8, size=2)
+        g.colonies.w16(0, 0xC8, -1200)
+        g.colonies.w16(0, 0xB4, 0)
+        g.rng.state = 7
+        E.apply_pop_growth(g, 0)
+        # -1200: the worker dies (+1000), -200 is still below 0: a farmer dies too (+1000); the last pop is kept
+        self.assertEqual(g.colonies.u8(0, 0x0A), 1)
+        self.assertEqual(E.pop_word(g, 0, 0) & 0x180, 0)
+        self.assertEqual(g.colonies.i16(0, 0xB4), 800)
+
+    def test_assimilation_progress_and_integration(self):
+        g = synthetic([FARMER, 0x0601], ptype=8, size=2)     # a flagged pop of race 1 (bit 10) and a farmer
+        g.colonies.w8(0, E.O_ASSIMILATION, 3)
+        g.colonies.w8(0, E.O_ASSIMILATION_PROGRESS, 230)
+        g.players.w8(0, E.P_GOVERNMENT, 1)                   # rate 60
+        E.apply_assimilation(g, 0)
+        self.assertEqual(g.colonies.u8(0, E.O_ASSIMILATION_PROGRESS), (230 + 60) - 240)
+        self.assertEqual(g.colonies.u8(0, E.O_ASSIMILATION), 4)
+        self.assertEqual(E.pop_word(g, 0, 1) & E.POP_FLAGGED, 0)
+
+    def test_ground_forces_train_every_fifth_turn(self):
+        g = synthetic([FARMER] * 4, buildings=(9, 22))
+        for _ in range(5):
+            E.produce_ground_military(g, 0)
+        self.assertEqual((g.colonies.i16(0, 0x130), g.colonies.u8(0, 0x135)), (1, 0))
+
+    def test_ghost_colony_buildings_vanish_at_one_in_ten(self):
+        g = synthetic([], buildings=(9, 22))
+        g.rng.state = 99
+        ref = E.Moo2Rng(99)
+        E.ghost_colony(g, 0)
+        draws = [ref.rnd(10) for _ in range(2)]
+        self.assertEqual(sum(1 for e in g.effects if e[0] == "remove_building"), draws.count(1))
+        self.assertEqual(g.rng.state, ref.state)
+
+    def test_building_completion_takes_the_cost_and_adds_upkeep_to_the_treasury(self):
+        g = synthetic([WORKER] * 6, queue=22, buildings=(9,))
+        E.all_colony_calculations(g)
+        g.colonies.w16(0, E.O_PROGRESS, 100)
+        g.colonies.w16(0, E.O_QUEUE1, 0xFFFF)
+        t0 = g.players.u32(0, E.P_TREASURY)
+        E.apply_production(g, 0)
+        self.assertEqual(g.colonies.u16(0, E.O_QUEUE0), 0xFFFF)
+        self.assertEqual(g.colonies.u16(0, E.O_BUILT), 22)
+        self.assertEqual(g.players.u32(0, E.P_TREASURY), t0 + E.BUILDING_UPKEEP[22])
+        self.assertIn(("add_building", 0, 22), g.effects)
+        self.assertEqual(g.colonies.i16(0, E.O_PROGRESS), 100 + g.colonies.i16(0, 0xE9) - g.colonies.u8(0, 0xF0) - 60)
+
+    def test_progress_below_cost_is_stored(self):
+        g = synthetic([WORKER] * 2, queue=3, buildings=(9,))      # cost 1000
+        E.all_colony_calculations(g)
+        E.apply_production(g, 0)
+        self.assertEqual(g.colonies.u16(0, E.O_QUEUE0), 3)
+        self.assertEqual(g.colonies.i16(0, E.O_PROGRESS), g.colonies.i16(0, 0xE9) - g.colonies.u8(0, 0xF0))
+
+    def test_trade_goods_do_not_collect_progress(self):
+        g = synthetic([WORKER] * 2, queue=0xFFFE)
+        E.all_colony_calculations(g)
+        E.apply_production(g, 0)
+        self.assertEqual(g.colonies.i16(0, E.O_PROGRESS), 0)
+
+
 if __name__ == "__main__":
     unittest.main()

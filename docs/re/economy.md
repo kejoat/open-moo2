@@ -16,10 +16,13 @@ routines in the [routine oracle](routine-oracle.md)) and `economy.py SAVE...` (m
 |---|---|
 | Per-colony step (food, industry, research, BC, pop upkeep, pollution, morale, replicators, tax, building upkeep) | **verified**: the original's step and the model are byte-identical on 15,003 cases (3 saves + random variations of every input the step reads) |
 | Food shipping, starvation, growth per race, specialty | **verified**: 9,003 cases, original routines vs model |
-| Empire sums and BC upkeep (whole pass) | **verified** except officer upkeep: 6,003 + 2,002 cases of the original's whole pass vs model; the officer upkeep of each employed leader is taken from the original (leader rules, not modelled here) |
-| Saves | **verified**: the model reproduces every byte of the colony and player tables of **102 of 103** local saves (officer upkeep from the save's own +0xC2); the one other save holds stale values written before a recalculation (the original's own pass on it gives the model's result) |
+| Empire sums and BC upkeep (whole pass) | **verified**: 6,003 + 2,002 cases of the original's whole pass vs model, and (2026-12-15, #78) the whole pass again with the model's own officer upkeep, 903 + 8,000+ cases with random leader hire values, skills, experience and employers: no input is taken from the original any more |
+| Officer hire cost and upkeep (section "Officer upkeep") | **verified**: the original's hire cost, upkeep and famous-hero bonus routines vs the model for every (player, leader) pair of 903 random leader tables (5 empires x 67 leaders each, cost and upkeep per pair plus the bonus per empire) with 0 mismatches; changing one constant of the model fails 98 of 101 cases (2026-12-15, #78) |
+| Saves | **verified**: the model reproduces every byte of the colony and player tables of **108 of 116** distinct local saves, officer upkeep now computed (it needed the save's own +0xC2 before); the 8 others hold stale or hand-edited values or are of an older version (one 1.1 save); the one already known case is written right after a diplomatic action |
 | Turn income | **verified** on 21 before/after pairs (human empire): research added in a turn = the research total of the pass on the *after* state (21/21); treasury change = the net BC of that pass (20/21; the exception founded a colony at the end of the turn) |
-| Applying growth and production in a turn (new pops, deaths, completed items) | **static, hypothesis**: uses the RNG (which pop dies or assimilates, player order); not modelled yet (next step) |
+| Applying the turn: pop growth, deaths, integration, ground forces, empty colonies | **verified** (2026-12-15, #78): the original's per-colony routine vs the model with a fixed generator state: the whole colony and player tables and the generator state compared after every case (stage `apply`, 903 + 1,000+ cases on 3 saves with random variations; negative control fails 16 of 101) |
+| Applying the turn: production | **verified** for the item kinds listed in "Production", including the treasury and the generator-free completion rules (stage `production`, 2,500+ cases on 3 saves; negative control fails 34 of 151); ships, queue editing and the effects of a completed building are **not modelled** (listed as effects) |
+| Turn pairs | **verified** on 32 before/after pairs of the harness and of the experiment saves (264 colonies): 248 colonies reproduced exactly (pop list, accumulators, integration, ground forces, queue and progress), 10 skipped (automatic builder, ship items), 6 AI colonies unexplained (see "Turn pairs"); no colony of a human empire differs |
 
 Negative control: a model with one constant changed (tribute divisor 21 instead of 20, or one AI tax bonus) fails
 196 / 31 of 201 cases, so the comparison does see differences.
@@ -180,12 +183,135 @@ or when the capacity ran out: shipped - min(need, surplus) (the shortfall, negat
   turn's of higher ones.
 - **Upkeep** parts (s16): +0xB8 buildings (sum of the colonies' +0xF2), +0xBA freighters = tdiv(+0x36 - positive
   +0x38, 2), +0xBC ships over the command points: (used - points) x 10 (human) or x (12 - difficulty) (AI), +0xBE spies
-  (low 6 bits of +0xE57 + r over all empires), +0xC0 tribute paid, +0xC2 officers (leader rules; **not modelled**);
+  (low 6 bits of +0xE57 + r over all empires), +0xC0 tribute paid, +0xC2 officers (section "Officer upkeep");
   +0xB4 (u32) = their sum; **+0xB2 net BC** = gross - upkeep.
 - **Command points** (+0x3A) = 5 + colonies with building 40 + 2 per colony with building 8 + 3 per colony with
   building 41 (one per colony, in this precedence) + 3 / 2 / 1 per such colony with tech 0x5B / 0xB0 / 0xB4 + 2 per
   colony with pick +0x8BD + the best leader bonus (+0x27 bit 3: (level + 1) x 3, else bit 2: level x 2 + 2);
   government 3: + half. Used (+0x3C) = sum of hull + 1 over ships with mode ≤ 2 and +0x80 = 0.
+
+## Officer upkeep
+
+Per employed leader (employer +0x3A = the empire, state +0x39 below 3, not on a mission at a blackout star) the empire pays
+`officer_upkeep` BC per turn; the sum is player +0xC2.
+
+- Level (0..5): from experience (+0x24) with the famous option off: < 60 → 0, < 150 → 1, < 300 → 2, < 500 → 3, else 4
+  (the +0x8BD pick is not used here), at most 5.
+- **Hire cost** = s16(hire value (+0x32, a number stored in the leader record) x (level + 1) x 10); doubled (s16) when the
+  leader's skill word (u32 at +0x26) has the cost-double bit 0x100 or the no-upkeep bit 0x200; minus the **famous-hero
+  bonus** of the empire; not below 0.
+- **Famous-hero bonus** = the largest, over the empire's employed leaders (employer = the empire, state 0 or 1) that have
+  skill bit 0x40 or (if not) 0x80, of (officer level + 1) x 60 (bit 0x40) or x 90 (bit 0x80); the level is the leader's
+  own level with the employer's +0x8BD pick (level 5 at 1000 experience). 0 when none.
+- **Upkeep** = tdiv(hire cost + 99, 100), at least 1; 0 for leader id 0x41, and for leaders with bit 0x100 or 0x200.
+
+## Applying the turn (#78)
+
+In the turn sequence the colony step (`apply_colony_changes`, one colony after the other, lowest slot first, skipping
+free slots and colonies with +0x06 set) runs after the AI planning steps and the ship moves and before the second
+colony pass; the generator is used only inside it (plus other steps that come before it). Order per colony; everything is
+skipped for a colony under the production blackout event (event 25 at its star):
+
+1. integration state +0x12F: 4 → 3; the age counter +0xDC (not 0xFF) += 1.
+2. A colony with pops: **pop growth**, **integration**, **ground forces**, **production**. Without pops: **empty colony**.
+
+### Pop growth
+
+- **Unintegrated pop removal** (only when +0x12F = 0): pops of kind 9, or foreign flagged pops (race below 8, not the
+  owner, flagged), scanned from the last pop to the first; reservoir pick (`k`-th candidate kept when rnd(k) = 1). None:
+  +0x12F = 4. One: +0x12F = 4 and a message. The picked pop is removed (the last pop moves into its slot, the old last slot
+  is left as it was). Zero pops left: stop.
+- **Protected race**: if the owner has no pop, the empire (index below the player count) with the most pops, highest index
+  winning ties; none: kind 8 when it has pops, else kind 9; else the owner. One pop of the protected race can never starve.
+- **Starvation**: for each race 0..9 (below the player count, 8 and 9) with growth (+0xC8 + 2 r, s16) below 0: accumulator
+  (+0xB4 + 2 r, s16) += growth; while below 0: if the race has more pops than the protected number, one pop of that race
+  dies (random among its non-farmers, else among its farmers: reservoir picks over the pops in order, farmers and
+  non-farmers counted separately) and the accumulator gains 1000; else the accumulator is set to 0.
+- **Growth**: the race order is the owner first, the rest shuffled (shuffle of the first n - 1 entries: for i < n swap i
+  with i + rnd(n - i) - 1, one draw per entry, also the last). For each race with growth above 0: accumulator += growth
+  (s16); while at least 1000: if the pop count is below the colony's max pop of that race (s16): a new pop of that race
+  appears (origin bits = owner, working, flagged off) and the accumulator loses 1000; else the accumulator is set to 999.
+- **Job of a new pop**: a farmer when the colony makes food (+0xDD) and its food does not cover the food groups (sum of the
+  four groups - 2 x food (+0xE7) not below 1, or exactly 0 / -1 and the race without the no-food / half-upkeep picks) or
+  when it does cover them but the empire's net food (+0xB0) is below 0, or is 0, the owner has no no-food pick and a later
+  colony of the owner exists; else a worker when industry (+0xE9, s16) is below the industry upkeep (+0xF0), or equal with
+  the half-upkeep pick and an even sum of the four industry groups; else a scientist when research is stopped by an event;
+  else a worker when the colony has no workers and scientists; else one weighted draw (rnd of the sum) between workers and
+  scientists in proportion to their numbers.
+
+### Integration
+
+Only with +0x12F = 3. Pops whose origin bits (4..6) name an empire with government 0 get the owner as origin. Rate per
+turn by the owner's government (0..7): 30, 60, 30, 60, 60, 120, 12, 16; 120 with building 1; doubled with pick +0x8B3,
+else halved (integer) with pick +0x8B2. Progress (+0x12E) += rate; for every 240 one flagged pop of an empire race is
+integrated (reservoir pick over the pops in order; its flag is cleared and its origin set to the owner); when exactly one
+candidate existed, +0x12F = 4. The remainder is stored.
+
+### Ground forces
+
+Building 22 trains infantry, building 2 tanks. Infantry: limit = pops (halved without pick +0x8BD), at least 1; below it
+a byte counter (+0x135) counts up and at 5 resets and adds one unit (+0x130, s16); at or above it, if the planet limit
+(size table 5, 10, 15, 20, 25, 10, 20, 30, halved without the pick, at least 1) is below the units, one unit disbands. Tanks:
+the same with +0x134 / +0x132, limits pops / 4 and size table / 4 (both / 2 with the pick).
+
+### Empty colony
+
+For each building from id 48 down to 0 present: rnd(10) = 1 removes it (effect only here), else it counts. When none is
+left and no empire has an entry (u32 list at +0x42 of the player record, count at +0x40, byte 1 of each entry = planet)
+for the colony's planet, the colony is destroyed (effect).
+
+### Production
+
+`apply_production` for the first queue item (u16 code at +0x115; 0xFFFF empty, 0xFFFE trade goods, 0xFFFD housing,
+1..48 buildings, 0xFFF1 freighters, 0xFFF9 spy, 0xFFFA..0xFFFC special pops of kind 8 (scientist, worker, farmer), codes below
+-99 ships, -50..-99 designs). Also +0x123 = -1 (last completed item) first.
+
+- **Cost** (s16): buildings by id from a table of BC (60, 150, 1000, ... see `BUILDING_COST`), with discounts (id 8: -400 with
+  building 40; 23: -200 with building 24, else -80 with building 28; 24: -80 with building 28; 41: -1000 with building 8, else
+  -400 with building 40; 44: + 250 per terraform step); freighters / spies / pops 50 or 100; some items 100 / 500 with the
+  government discount (government 0: (2c + 2) / 3, 1: (c + 2) / 3); a ship's cost from its record, a design's from the player
+  record.
+- Trade goods and the empty code (0xFFFE, 0xFFFF) do nothing (progress stays, no cost). **Housing** (0xFFFD) completes when
+  the pop count equals the planet's max pop for the owner: +0x123 = 0xFFFD, queue cleared.
+- Otherwise `progress` = +0x125 + carry (+0x12C, then cleared; the carry is set by other code, e.g. buying) + surplus
+  industry (+0xE9 - +0xF0 when positive). Below the cost it is stored (at most 0x7FFF). At or above the cost the item
+  completes and the cost is taken off the progress:
+  - **building**: the building is added (effects of the building routine: not modelled), the empire's treasury (+0x32, s32)
+    gains the building's upkeep value (the table at `BUILDING_UPKEEP`), the queue head becomes empty (0xFFFF);
+  - **freighters**: +0x36 += 5 and treasury += 5; **spy**: if the spy routine fails treasury += 100 (cost refund) and the
+    item is deleted from the queue, treasury += 1 in either case;
+  - **special pop** (kind 8): when the colony's limit for kind 8 is above its kind-8 pops: with no room (see below) one pop
+    is replaced: kind 9 first, else a flagged pop, else a foreign pop, else an own pop (the lowest index of each kind);
+    the new pop has race 8, origin = owner, working, job by the item; without a candidate or above the limit the item is
+    refunded (progress keeps the cost) and a message is added. **Room check**: for every population level from the
+    race's limit up, count the pops whose own race limit is at or below the level; no room when that count reaches the
+    level for any level at which some race has its limit;
+  - queue heads -1 afterwards; a "repeat" marker in the second slot (+0x117 = -10) is cleared only by the special-pop
+    path, and a completed building then recalculates the colony (not modelled).
+- Not modelled: ship completion (new ship, design cost), the automatic builder (picks the next item), queue editing
+  (closing gaps, deleting items), the building routine's own effects, messages.
+
+### Checks
+
+`check_economy.py --stage apply` (stage `production` adds the production code): saves loaded into the emulated original,
+random variations of growth and accumulator values, pops (races, flags, jobs, garbage in unused slots), integration state,
+ground forces, queue codes, progress, carry, buildings, player picks and leaders; every colony is run through the
+original's `apply_colony_changes` with a random generator state and the model; the whole colony and player tables and the
+generator state must be equal. The effect routines (messages, building changes, queue editing, autobuilder, spy) are
+replaced by bare returns in the emulator and listed as effects by the model; the spy result is a flag set per case.
+(Unicorn's block cache does not see code written after its first run: switch results through data, not code.)
+
+### Turn pairs
+
+`original/tools/economy_turn.py BEFORE AFTER` tries every generator state between the states stored in the two saves (the
+generator is a plain sequence; the colony step starts somewhere inside it), runs the model (recalculation, then the colony
+step, then recalculation for several turns) on the "before" save and compares the colonies of the "after" save: pop list
+(as a sorted list, the game reorders pops elsewhere), accumulators, age, integration, ground forces, queue head, built item,
+progress. Colonies whose queue the AI planner or the player changed first are rerun from the changed queue (growth depends
+on it, e.g. the housing bonus). Result on 32 pairs (5 earlier harness pairs: 1 turn and 6 turns, 3 harness-session series of
+14 + 3 + 9 consecutive turns, one new harness run on a mid-game save, 2026-12-15): see Status. 6 pairs depend on the generator state,
+15 colonies changed their pop count; **all colonies of the human empire match**; the 6 unexplained ones are AI colonies (the AI
+planner also buys items, which sets the carry before the step, and changes jobs; not recoverable from the saves).
 
 ## Quirks found
 

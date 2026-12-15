@@ -42,8 +42,11 @@ The EXE defaults to `original/install/1.31-en/ORION2.EXE` of this checkout or a 
   event table, the settings bytes the load copies, the economy-relevant load fix-ups); `load(save)` reloads.
 - `check_economy.py`: the colony economy (#68) against `../economy.py`. Per save and per random variation it runs the
   original (`--stage colony`: per-colony step; `growth`: + food shipping, growth, specialty; `all`: the whole colony
-  pass) and the model on the same input and compares every byte of the colony and player tables; officer upkeep is
-  taken from the original (not modelled). Example:
+  pass; `officer`: hire cost, upkeep and famous-hero bonus of every (player, leader) pair; `apply`: the turn
+  application of every colony (pop growth, integration, ground forces, empty colonies) with a random generator state;
+  `production`: the same including production, with the effect routines stubbed) and the model on the same input and
+  compares every byte of the colony and player tables (and the generator state); `--control` changes model constants to
+  prove the check can fail. Example:
       local\tools\oracle-venv\Scripts\python.exe -I original\tools\oracle\check_economy.py SAVE.GAM --cases 2000 --stage all
 - `check_combat.py` (#71, #82): 24 checks of the combat model `original/tools/combat.py` against about 60 combat
   routines (`--only NAME[,NAME]`, `-n COUNT`); results in `docs/re/combat.md`. `Oracle.run(start, until)` runs the middle
