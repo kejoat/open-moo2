@@ -37,7 +37,7 @@ import savecmp  # noqa: E402
 HERE = Path(__file__).resolve()
 HEADLESS = HERE.parents[1] / 'headless' / 'moo2headless.py'
 ALLOWED_IDS = (3, 4, 5)         # instance ids reserved for this tool (other agents use other ids)
-RNG_ADDR = 0x3CFE34             # rng_state in DOSBox linear memory (docs/re/rng.md, 1.31 English install)
+RNG_ADDR = int(os.environ.get('MOO2_RNG_ADDR', '0x3CFE34'), 0)  # 1.31 English; other builds: set MOO2_RNG_ADDR # rng_state in DOSBox linear memory (docs/re/rng.md, 1.31 English install)
 SEED_OFFSET = 0x257             # RNG state inside a save file (verified 2026-12-13)
 STARDATE_OFFSET = 0x29          # stardate x10, u16 (verified 2026-12-13)
 BEFORE_SLOT, AFTER_SLOT = 4, 5  # in-game save slots used for the before / after states (the load uses slot 1)
@@ -134,7 +134,8 @@ class Instance:
 
     def hl(self, *args, check=True, timeout=240) -> str:
         env = dict(os.environ, MOO2_AGENT=f'turncmp-{self.id}')
-        env['WSLENV'] = env.get('WSLENV', '') + (':' if env.get('WSLENV') else '') + 'MOO2_AGENT'
+        fwd = ['MOO2_AGENT'] + [k for k in ('MOO2_INSTALL', 'MOO2_EXE') if k in env]
+        env['WSLENV'] = env.get('WSLENV', '') + (':' if env.get('WSLENV') else '') + ':'.join(fwd)
         r = subprocess.run(['wsl.exe', '-d', os.environ.get('MOO2_WSL_DISTRO', 'Ubuntu'), '--exec', 'python3',
                             wsl_path(HEADLESS), *map(str, args)], capture_output=True, text=True, env=env,
                            timeout=timeout)

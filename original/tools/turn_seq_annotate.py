@@ -26,6 +26,22 @@ from turn_seq_steps import BY_SITE, STEPS  # noqa: E402
 DEFAULT_ROUTINES = Path(__file__).resolve().parents[2] / 'docs' / 're' / 'turn-sequence-routines.csv'
 STRIDE = {'players': 0xEA9, 'colonies': 0x169, 'ships': 0x81, 'stars': 0x71, 'planets': 0x11, 'leaders': 0x3B}
 STEP_INDEX = {s.site: n for n, s in enumerate(STEPS, 1)}
+# 1.40b23 calls the economy step (31) first of the ten calls 22..31 at the same sites (docs/re/fixes-140b23.md item 12),
+# so the step at a site differs: site -> step number
+STEP_INDEX_140 = dict(STEP_INDEX)
+STEP_INDEX_140.update({STEPS[n - 1].site: m for n, m in zip(range(22, 32), (31, 22, 23, 24, 25, 26, 27, 28, 29, 30))})
+
+# 1.50 (read live from the loaded EXE, 2026-12-15): the same sites, other targets. The player picks restore (4) runs after
+# the battle search, the first economy pass (30) comes before the economy step (31), the crew training (27) and the leader
+# offer roll (47) are calls into the extension. Site -> step number, in call order.
+_ORDER_150 = (1, 2, 3, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 30, 31, 22, 23, 24, 25, 4, 26, 27, 28,
+              29, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, None, 49, 50, 51)
+_SITES_150 = (0x136C7, 0x136CC, 0x136E3, 0x136E8, 0x136ED, 0x136F2, 0x136F7, 0x136FC, 0x13701, 0x13706, 0x1370B, 0x13710,
+              0x13715, 0x1371A, 0x1371F, 0x13724, 0x13729, 0x1372E, 0x13733, 0x13738, 0x1373D, 0x13742, 0x13747, 0x1374C,
+              0x13751, 0x13756, 0x1375B, 0x13760, 0x13765, 0x1376A, 0x1376F, 0x13774, 0x13779, 0x1377E, 0x13783, 0x13788,
+              0x1378D, 0x13792, 0x13797, 0x1379C, 0x137A1, 0x137A6, 0x137AB, 0x137B0, 0x137B5, 0x137CC, 0x137D8, 0x137E9,
+              0x137EE, 0x137F8, 0x137FD, 0x1381B)
+STEP_INDEX_150 = {a: n for a, n in zip(_SITES_150, _ORDER_150) if n}
 
 
 class Routines:
@@ -66,12 +82,12 @@ def parse(path: Path):
     return head, events
 
 
-def annotate(head, events, routines: Routines):
+def annotate(head, events, routines: Routines, index=STEP_INDEX):
     """Returns (runs, draws): runs = list of dicts per step run; draws = list of per-draw dicts."""
     runs, draws, cur, last = [], [], None, head.get('rng')
     for ev in events:
-        if ev[0] == 'M' and ev[1] in BY_SITE:
-            cur = {'step': STEP_INDEX[ev[1]], 'site': ev[1], 'label': BY_SITE[ev[1]].label, 'arg': ev[2],
+        if ev[0] == 'M' and ev[1] in index:
+            cur = {'step': index[ev[1]], 'site': ev[1], 'label': STEPS[index[ev[1]] - 1].label, 'arg': ev[2],
                    'draws': 0, 'routines': {}, 'markers': [], 'state_in': last}
             runs.append(cur)
         elif ev[0] == 'M' and cur is not None:
@@ -143,9 +159,9 @@ def check(head, events, runs, draws) -> list[str]:
                         f"({d['label']}): routine is not in the static call tree of that step")
     last = 0
     for r in runs:
-        if r['site'] != 0x137D8 and r['step'] < last:
-            errs.append(f"step {r['step']} ({r['label']}) ran after step {last}: order differs from the routine")
-        last = max(last, r['step'])
+        if r['site'] != 0x137D8 and r['site'] < last:      # sites ascend in the routine (also in 1.40b23)
+            errs.append(f"step {r['step']} ({r['label']}) at {r['site']:x} ran after a later call site: order differs from the routine")
+        last = max(last, r['site'])
     return errs
 
 
@@ -158,10 +174,12 @@ def main() -> int:
     ap.add_argument('--states', action='store_true', help='random state at the start of every step run')
     ap.add_argument('--check', action='store_true')
     ap.add_argument('--json', action='store_true')
+    ap.add_argument('--version', choices=['131', '140b23', '150'], default='131', help='which build recorded the turn')
     a = ap.parse_args()
     try:
         head, events = parse(Path(a.rec))
-        runs, draws = annotate(head, events, Routines(Path(a.routines)))
+        runs, draws = annotate(head, events, Routines(Path(a.routines)),
+                             {'131': STEP_INDEX, '140b23': STEP_INDEX_140, '150': STEP_INDEX_150}[a.version])
     except (OSError, ValueError, KeyError) as e:
         print(f'error: {e}', file=sys.stderr)
         return 2
@@ -180,7 +198,7 @@ def main() -> int:
             print(f"{r['step']:2d} {r['label']:28s} state before: {si}  draws {r['draws']}")
     elif a.order:
         for r in runs:
-            seq = [(s, record_name(head, arg)) for s, arg in r['markers'] if s not in BY_SITE]
+            seq = [(s, record_name(head, arg)) for s, arg in r['markers'] if s not in STEP_INDEX]
             if not seq:
                 continue
             print(f"step {r['step']:2d} {r['label']}:")

@@ -138,5 +138,33 @@ class RingDrainTest(unittest.TestCase):
         self.assertIn(bytes.fromhex('FF05') + (self.R.RING + 4).to_bytes(4, 'little'), code)
 
 
+class VersionOrderTest(unittest.TestCase):
+    """Step orders of the other builds (#152): same call sites, other targets."""
+
+    def test_every_version_maps_each_step_once(self):
+        for name, idx in (('131', A.STEP_INDEX), ('140b23', A.STEP_INDEX_140), ('150', A.STEP_INDEX_150)):
+            self.assertEqual(sorted(idx.values()), list(range(1, 52)), name)
+
+    def test_140b23_runs_the_economy_step_first_of_the_ten(self):
+        order = [A.STEP_INDEX_140[s.site] for s in S.STEPS[21:31]]
+        self.assertEqual(order, [31, 22, 23, 24, 25, 26, 27, 28, 29, 30])
+
+    def test_150_moves_two_calls(self):
+        order = [A.STEP_INDEX_150[s] for s in sorted(A.STEP_INDEX_150)]
+        self.assertEqual(order[order.index(4) - 1], 25)      # picks restore after the battle search
+        self.assertEqual(order[order.index(30) + 1], 31)     # first economy pass right before the economy step
+        self.assertEqual(A.STEP_INDEX_150[0x13765], 27)
+
+    def test_annotate_uses_the_version_index(self):
+        lines = ['M 13742 1', 'M 13747 1']
+        with tempfile.TemporaryDirectory() as d:
+            p = Path(d) / 'rec.txt'
+            p.write_text('\n'.join(lines) + '\n')
+            head, ev = A.parse(p)
+        runs, _ = A.annotate(head, ev, A.Routines(ROUTINES), A.STEP_INDEX_140)
+        self.assertEqual([r['step'] for r in runs], [31, 22])
+        self.assertEqual(A.check(head, ev, runs, []), [])
+
+
 if __name__ == '__main__':
     unittest.main()

@@ -21,6 +21,7 @@ from __future__ import annotations
 
 import argparse
 import csv
+import os
 import struct
 import sys
 import threading
@@ -32,12 +33,16 @@ import turncmp as T  # noqa: E402
 import session as S  # noqa: E402
 
 CODE_DELTA = 0x224000          # Ghidra VA -> DOSBox linear (code), docs/re/rng.md
-DATA_DELTA = 0x21E000          # Ghidra VA -> DOSBox linear (data)
+# Other builds (issue #152): the 1.40b23 data object lies 0x8000 higher (code addresses are the 1.31 ones); set
+# MOO2_DATA_SHIFT=0x8000 MOO2_RNG_ADDR=0x3D7E34 MOO2_INSTALL=1.40b23-en. The rng state address must match `rng_state`.
+DATA_SHIFT = int(os.environ.get('MOO2_DATA_SHIFT', '0'), 0)
+BUILD = os.environ.get('MOO2_BUILD', '')       # '150': the community 1.50 loader (own rnd in the extension, see install)
+DATA_DELTA = 0x21E000 + DATA_SHIFT   # Ghidra VA (1.31 numbering) -> DOSBox linear (data)
 # table pointers and counts (Ghidra data VA, width): used to turn marker arguments into record numbers
 TABLES = (('players', 0x18FF98, 0x191998), ('colonies', 0x18AB18, 0x191996), ('ships', 0x18FF9C, 0x191994),
           ('stars', 0x18B06C, 0x19199A), ('planets', 0x18B0D4, None), ('leaders', 0x18B0DC, None))
 STARDATE_VA, MODE_VA = 0x18AFD8, 0x191F3A
-STATE = 0x3CFE34
+STATE = 0x3CFE34 + DATA_SHIFT
 RND_END, SRAND_MID = 0x124814, 0x12483E
 RING = 0x70000
 CAP = (0x9F000 - (RING + 0x10)) // 12
@@ -96,12 +101,39 @@ def select_sites(sites_csv: Path, cg_csv: Path, depth: int) -> list[tuple[int, i
     return sorted(set(out))
 
 
+def live_turn_sites(i: T.Instance, sites_csv: Path) -> list[tuple[int, int]]:
+    """(site, target) of the end-of-turn routine's calls as they are in memory now: the call instruction addresses come
+    from the call-site export (1.40b23), the targets are read live (1.50 reorders the calls and adds two calls into its
+    extension, so the targets differ from the export)."""
+    out = []
+    for line in open(sites_csv):
+        site, _, fn = (int(x, 16) for x in line.strip().split(','))
+        if fn == 0x136B3:
+            b = i.mem(site + CODE_DELTA, 5)
+            if b[0] == 0xE8:
+                out.append((site, site + 5 + struct.unpack('<i', b[1:])[0]))
+    return sorted(set(out))
+
+
+def find_rnd_150(i: T.Instance) -> int:
+    """Linear address of the 5 bytes `xor edx,edx; div ecx; inc eax` that end the extension's own rnd (1.50 replaces the
+    original rnd by a jump into it; same state variable, the same stream). At that point EBX = n."""
+    pat = bytes.fromhex('a3') + u32(STATE) + bytes.fromhex('31d2f7f1405b5ec3')
+    for base in range(0x440000, 0x470000, 0x8000):
+        k = i.mem(base, 0x8000).find(pat)
+        if k >= 0:
+            return base + k + 5
+    raise SystemExit('rnd of the 1.50 extension not found')
+
+
 def install(i: T.Instance, sites: list[tuple[int, int]]) -> int:
+    if BUILD == '150':
+        return install_150(i, sites)
     if any(i.mem(RING, 0x1000)) or any(i.mem(STUB, 0x800)) or any(i.mem(MSTUB, 0xF000)):
         raise SystemExit('ring/stub area not zero (hook already installed?)')
     site, site2 = RND_END + CODE_DELTA, SRAND_MID + CODE_DELTA
     assert i.mem(site, 5) == bytes.fromhex('8b45fc89ec'), i.mem(site, 5).hex()
-    assert i.mem(site2, 7) == bytes.fromhex('a334fe3c0089ec'), i.mem(site2, 7).hex()
+    assert i.mem(site2, 7) == b'\xa3' + u32(STATE) + bytes.fromhex('89ec'), i.mem(site2, 7).hex()
     # rnd: n = [ebp-0x14], caller = [ebp+0x18]
     c = rec_block(bytes.fromhex('8B45EC' '8901' '8B5518' '895104'), b'') + bytes.fromhex('8B45FC89EC')
     c += jmp(STUB + len(c), site + 5)
@@ -133,6 +165,43 @@ def install(i: T.Instance, sites: list[tuple[int, int]]) -> int:
         i.put(lin, code)
     i.put(site, jmp(site, STUB))
     i.put(site2, jmp(site2, STUB2) + b'\x90\x90')
+    return len(patches)
+
+
+def install_150(i: T.Instance, sites: list[tuple[int, int]]) -> int:
+    """Same ring and marker stubs as install(); the rnd hook goes into the extension's rnd (find_rnd_150); no srand hook
+    (the stream is only seeded by the load, the chain check shows a reseed as a broken chain)."""
+    if any(i.mem(RING, 0x1000)) or any(i.mem(STUB, 0x800)) or any(i.mem(MSTUB, 0xF000)):
+        raise SystemExit('ring/stub area not zero (hook already installed?)')
+    site = find_rnd_150(i)
+    orig = i.mem(site, 5)
+    assert orig == bytes.fromhex('31d2f7f140'), orig.hex()
+    # at the hook EBX = n x q and ECX = q (the rejection limit), so n = EBX / ECX; both were pushed by rec_block (+0xC, +8
+    # after the extra push of EAX). The game's caller is the return address under the extension's thunk ([esp+0x24]).
+    first = bytes.fromhex('50' '8B44240C' '31D2' 'F7742408' '8901' '8B542424' '895104' '58')
+    c = rec_block(first, b'') + orig
+    c += jmp(STUB + len(c), site + 5)
+    i.put(STUB, c)
+    blob, patches, at = bytearray(), [], MSTUB
+    for s, t in sites:
+        lin = s + CODE_DELTA
+        b = i.mem(lin, 5)
+        if b[0] != 0xE8 or lin + 5 + struct.unpack('<i', b[1:])[0] != t + CODE_DELTA:
+            print(f'skip site {s:x}: bytes {b.hex()} are no call to {t:x}')
+            continue
+        stub = rec_block(b'\xc7\x01' + u32(MARK | s), bytes.fromhex('894104'))
+        stub += jmp(at + len(stub), t + CODE_DELTA)
+        patches.append((lin, b'\xe8' + struct.pack('<i', at - (lin + 5))))
+        blob += stub
+        at += len(stub)
+    if at > MSTUB_END:
+        raise SystemExit(f'marker stubs too large: {at - MSTUB:#x} bytes')
+    i.put(RING, b'\0' * 16)
+    i.put(MSTUB, bytes(blob))
+    i.put(STUB, c)
+    for lin, code in patches:
+        i.put(lin, code)
+    i.put(site, jmp(site, STUB))
     return len(patches)
 
 
@@ -296,6 +365,8 @@ def main() -> int:
     dr = None
     try:
         sites = select_sites(Path(a.sites), Path(a.funcs), a.depth)
+        if BUILD == '150':      # the routine's own calls come from memory (reordered by the patch)
+            sites = [x for x in sites if not 0x136B3 < x[0] < 0x13830] + live_turn_sites(i, Path(a.sites))
         print(f'{install(i, sites)} marker stubs of {len(sites)} sites installed')
         i.hl('mouse', '--id', a.id, 300, 300, 'move')
         if a.seed is not None:

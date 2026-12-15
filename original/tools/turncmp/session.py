@@ -19,6 +19,7 @@ colony list RETURN (560,458); CHANGE production (540,132); clicking a pop icon m
 """
 from __future__ import annotations
 
+import os
 import shutil
 import sys
 import time
@@ -43,7 +44,10 @@ def load(n: int, save: Path) -> T.Instance:
     i.click((300, T.LOAD_SLOT1_Y), 1)
     i.click(T.LOAD_BUTTON, 0.5)
     saved = int.from_bytes(Path(save).read_bytes()[0x257:0x25B], 'little')
-    T.wait_until(lambda: i.rng() == saved, 40, 'the load')
+    if os.environ.get('MOO2_SKIP_RNG_WAIT'):         # 1.50 reseeds the stream while loading: wait for the map instead
+        time.sleep(25)
+    else:
+        T.wait_until(lambda: i.rng() == saved, 40, 'the load')
     time.sleep(3)
     print(f'loaded, rng 0x{i.rng():08x}')
     return i
