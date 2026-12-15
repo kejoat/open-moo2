@@ -412,13 +412,28 @@ vortex victim down there). None of the oracle-checked routines changed. **Classi
 
 Done in #82 (2026-12-15): point-defence fire (0x36c9c, 0x36ed1, 0x37173), the energy-store attack (0x3b077), planet damage
 (0x3a3c3, 0x3a6ca), turn start (0x42b70), colony damage (0x423f6), the auto-resolve loader (0x416cf, 0x42371) and the
-round loop (0x40148, middle part).
+round loop (0x40148, middle part). Done in #89 (2026-12-15): leader fleet bonuses (0x40034), the special weapon routine
+(0x3a82f with its effect-free callees), fighter bombs and beams (0x3ac20, 0x3ad57), auto-resolve weapon 38 (0x4213b)
+(section 7b), and the **first played-battle spot check** (below).
 
-Still open (follow-up issues): fighters (launch, movement, beams, bombs, capture), the special weapon routine (0x3a82f:
-spherical weapons, net, gravity and teleport effects), raids and capture (0x37308, 0x37da8), the rest of 0x40148 (side
-set-up, the artemis-net shortcut, leaders after the battle, officer handling, the end-of-combat message), the leader
-combat bonuses (0x40034), the static callees of the checks above (tech lookups 0x56b26..0x5eb39, 0x56d3a; colony
-defence buildings 0x145ea, 0x3a142, 0x3a19e, 0xdd2f2; boarding 0x388ce, 0x388e7; the weapon animation 0x38b5e) and the
-**spot check in a played battle**: it needs a hostile fleet pair on a prepared save, a way to read the records and the
-random state at the start of the combat (the auto-resolve records live on a freed heap block; the REST API has no
-breakpoint), and, for auto-resolve, the leader bonus routine above; for tactical combat a scripted battle UI.
+**Spot check in a played battle (2026-12-15, headless DOSBox, exact English 1.31 install):** a start save was edited
+(one hostile AI frigate moved to the human home star, war declared on the Races screen's field, tactical combat off)
+and the turn ended. Hooks written into the running game through the REST memory PUT
+(`original/tools/oracle/combat_hook.py`, the way `rng_record.py` hooks `rnd`: a 5-byte jump at 0x40410, the first
+instruction after the side loader returns, and at 0x4064a, after the round loop) copied the auto-resolve records, the round
+globals and the RNG state at both points into a ring in free memory (the stub code was run in the routine oracle first). The
+game shows the "select combat" dialog first; clicking the fleet icon (not CLOSE, which skips the battle) runs the
+auto-resolve. Result for that battle (2 human frigates + a dead colony record against 1 AI frigate, 3 rounds): starting
+from the captured records and RNG state, `Battle.q_rounds` returned the same result (2), ended on the **same RNG state**
+and produced **byte-identical records** (one human frigate with 2 damage, the AI frigate dead with 7). One battle with one
+colony-less side set-up only: the colony defences, bombs and the loader were not exercised (the loader's own tech lookups
+are still replaced in the model). Driver: `original/tools/oracle/combat_spot.py` (`compare` was run; `run` was
+assembled from the steps done by hand and is untested as one command).
+
+Still open (follow-up issue): the fighter branch of the volley routine 0x3d2df (glue between the verified fighter routines,
+see section 7b) and fighter launch and movement (0x3bf72, 0x3c892, 0x3ceb7, 0x3ddd8), raids and capture (0x37308, 0x37da8:
+boarding rounds use the ground combat routines and the text boxes), the rest of 0x40148 (side set-up, the shortcut,
+leaders after the battle, officer handling, the end-of-combat message), the static callees of the checks (tech lookups
+0x56b26..0x5eb39, 0x56d3a; colony defence buildings 0x145ea, 0x3a142, 0x3a19e, 0xdd2f2; boarding 0x388ce, 0x388e7;
+the position fire routine 0x38b5e with the spherical weapons' radius and damage, H26) and more played battles (with a
+colony that has defences, bombs, unequal fleets, tactical combat).
