@@ -81,3 +81,4 @@ The EXE defaults to `original/install/1.31-en/ORION2.EXE` of this checkout or a 
 3. Anything surprising the oracle shows (faults, extra state touched) is a finding: document it in `docs/re/` and the
    moo2 skill the same session (see `docs/re/rng.md`: `rnd(0)` faults).
 4. Unit tests with synthetic code only: `original/tools/tests/test_oracle.py` (skip without the venv or the EXE).
+- `check_ship_design.py` (#131): 22 checks of the ship design model `original/tools/ship_design.py` (miniaturization, weapon cost / space, the template routines, cost of a record, initial template and store, strategic designs, equipment refresh, structure points; `--only NAME[,NAME]`, `-n COUNT`, `--seed`, `--control` plants model errors and must exit 1); results in `docs/re/ship-design.md`.

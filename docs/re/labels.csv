@@ -1071,3 +1071,49 @@ address,name,comment
 0x0013a711,palette_cube_longest_axis,"code: axis of the widest range; red wins ties against green and blue, green against blue. Static (#104)."
 0x0013a4a9,palette_cube_sort,"code: stable bubble sort of the cube's colours ascending along the axis. Static (#104)."
 0x00139d7e,palette_cube_split,"code: gap weights (max of the gaps to both neighbours, 1 minimum), split where the summed weights halve; both parts shrink to their bounding boxes. Verified (#104)."
+0x0006d048,design_miniaturization_level,"(player=EAX, tech=EDX) -> level: researched successor fields of the technology's field (repeatable successor adds its completion count). Oracle-verified (#131, docs/re/ship-design.md)."
+0x0006e70a,design_tech_level,"(player=EAX, tech=EDX) -> miniaturization level; 0 for tech 0, a selectable tech (state 1) or a bad player. Oracle-verified (#131)."
+0x0006f11c,design_miniaturization_category,"(tech=EAX) -> 0 beams / missiles / bombs, 1 other, 2 never miniaturized (weapons 28..31 and five specials). Oracle-verified (#131)."
+0x0006a636,design_weapon_special_mod_percent,"(mods=EAX, &cost=EDX, &space=EBX): 100 + table percent of mod bit 1 or 2 (exclusive). Oracle-verified (#131)."
+0x0006a406,design_weapon_regular_mod_percent,"(mods=EAX, &cost=EDX, &space=EBX): sum of the table percents of the ordinary mod bits (3..13 and 14). Oracle-verified (#131)."
+0x0006a680,design_arc_bonus_percent,"(arc=EAX) -> 25 for the extended arcs, 50 for 360 degrees. Unused by the cost routines (they inline it). Static (#131)."
+0x0008e94d,lowest_set_bit_index,"(mask=EAX, limit=EDX) -> index of the lowest set bit below the limit (0 when none). Oracle-verified through the mod bonuses (#131)."
+0x0006ec74,design_weapon_cost,"(weapon id=EAX, count=EDX, arc=EBX, ammo=ECX, stack: mods) -> cost of one weapon slot of the current player, miniaturized. Oracle-verified (#131)."
+0x0006ee8e,design_weapon_space,"(player=EAX, id=EDX, count=EBX, arc=ECX, stack: ammo, mods) -> space of one weapon slot, at least 1. Oracle-verified (#131)."
+0x0006c087,design_template_costs,"(player=EAX): costs of shield, drive, armour, weapons, specials, computer into the template. Oracle-verified (#131)."
+0x0006c287,design_template_space,"(player=EAX): space of drive, weapons, shield, specials into the template (the shield uses the current player's level). Oracle-verified (#131)."
+0x0006e81f,design_hull_space,"() -> hull space of the template's hull, 125 percent when the current player knows tech #89. Oracle-verified (#131)."
+0x0006e8da,design_update_calculated,"(player=EAX): damper rule, costs, spaces, totals, screen globals of the template. Oracle-verified (#131)."
+0x0006b577,design_cost_of_record,"(player=EAX, design record=EDX) -> cost; builds the template on the stack (shield left out). Oracle-verified (#131)."
+0x0006a7c8,design_initial_template,"(player=EAX, slot=EDX): the design screen's template for a design slot with the best known drive, computer, armour, fuel and shield. Oracle-verified (#131)."
+0x0006ea48,design_store_template,"(player=EAX, slot=EDX): template -> design slot (name trimmed, shield at +0x12, parsecs at +0x14, cost, speed, stardate). Oracle-verified (#131)."
+0x0006b7cf,design_combat_speed_shown,"(template=EAX) -> base combat speed, +5 with special 2 and the global flag. Oracle-verified (#131)."
+0x0006ab4e,design_count_specials,(): template +0xF8 = number of special systems (stops at 8). Oracle-verified inside design_update_calculated (#131).
+0x0006ad3e,design_damper_removes_shield,(): a template with special 7 loses its shield. Oracle-verified inside design_update_calculated (#131).
+0x0006b7ff,design_has_special,"(template=EAX, special=EDX) -> 1 when the template carries that special. Oracle-verified (#131)."
+0x0006efeb,weapon_kind_of,"(weapon id=EAX) -> kind byte (0 beam, 1 missile, 2 torpedo, 3 bomb, 4 fighter, 5 special). Static (#131)."
+0x0006edae,weapon_needs_racks,(weapon id=EAX) -> 1 for kind 1 (missiles). Static (#131).
+0x00078d3e,weapon_index_of_tech,"(tech=EAX) -> first of the first 40 weapons with that technology, 0 when none. Oracle-verified through design_miniaturization_category (#131)."
+0x00127712,bit_set,"(bit field=EAX, bit=EDX): sets the bit. Static (#131)."
+0x0013303e,name_trim,(name=EAX): removes leading and trailing blanks. Oracle-verified through design_store_template (#131).
+0x000575d6,design_ftl_speed,"(player=EAX, drive=EDX) -> parsecs per turn (+2 with the faster-drive flag at player +0x8BC; 1 or 0 for monsters). Oracle-verified (#131)."
+0x0005709f,best_fuel_cell,(player=EAX) -> fuel cell with the largest range among the known ones; 5 for monsters. Oracle-verified (#131).
+0x000572ab,design_refresh_human_designs,"(player=EAX): the six designs follow the best armour and drive (speed, parsecs, cost updated). Oracle-verified (#131)."
+0x00057197,design_refresh_ships_in_production,(player=EAX): ships being built (mode 4 / 6) of an ordinary empire get the best drive and armour. Oracle-verified (#131).
+0x00057112,design_refresh_player,"(player=EAX): per-turn design refresh: strategic designs when Tactical Combat is off, else human refresh or the AI's design routine for the five warship classes. Called from the technology gain routine. Static; the branches are oracle-verified (#131)."
+0x000574a1,design_strategic_update_player,(player=EAX): rebuilds the six strategic designs and advances their pictures. Oracle-verified (#131).
+0x000573c7,design_strategic_update_all,(): the same for every player (no caller found). Static (#131).
+0x00057871,design_strategic_build,"(player=EAX, hull class=EDX, design=EBX): fills one strategic design (hull name, best drive / shield / computer / armour, cost = 1.5 hull costs after the government discount, weapons, picture, owner, parsecs, stardate). Oracle-verified (#131)."
+0x00057675,design_strategic_weapons,"(design=EAX, player=EDX, hull class=EBX): best beam / missile / special weapon / bomb with the hull table's counts, and the best special systems. Oracle-verified (#131)."
+0x00057566,design_strategic_cost,"(player=EAX, design=EDX) -> 1.5 hull costs after the government discount. Static (#131)."
+0x00057651,design_strategic_missile_count,(hull class=EAX) -> hull table missile count. Static (#131).
+0x0005765d,design_strategic_special_count,(hull class=EAX) -> hull table special weapon count. Static (#131).
+0x00057669,design_strategic_bomb_count,(hull class=EAX) -> hull table bomb count. Static (#131).
+0x00056e04,best_special_to_hit,(player=EAX) -> known special system of effect kind 1 with the largest value. Oracle-verified (#131).
+0x00056e72,best_special_damage,(player=EAX) -> same for effect kinds 2 and 7. Oracle-verified (#131).
+0x00056ef0,best_special_beam_defence,(player=EAX) -> same for effect kinds 3 and 6. Oracle-verified (#131).
+0x00056f6e,best_special_missile_defence,(player=EAX) -> same for effect kinds 4 and 6. Oracle-verified (#131).
+0x00056fec,best_special_missile_damage,(player=EAX) -> same for effect kinds 5 and 7; special 34 counts as none. Oracle-verified (#131).
+0x00057072,best_special_shield_flag,"(player=EAX) -> 13 when the player knows tech #81, else 0. Static (#131)."
+0x000582bf,design_structure_by_record,"(design record by value, 100 bytes of stack) -> structure points: hull points x (100 + armour percent) / 100, x3 with special bit 27; the hull's flat auto-resolve value when Tactical Combat is off. Oracle-verified (#131)."
+0x00058425,ship_armour_structure,"(ship=EAX) -> structure of a ship record by its own armour and hull, x3 with special bit 14. Oracle-verified (#131)."
