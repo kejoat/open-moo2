@@ -37,6 +37,7 @@ S_NAME, S_X, S_Y, S_SIZE, S_OWNER, S_PICTURE, S_CLASS = 0x00, 0x0F, 0x11, 0x13, 
 S_BLOCKED = 0x1F          # 9 bytes: bit j = the lane to star j passes a black hole
 S_SPECIAL, S_WORMHOLE, S_VISITED = 0x28, 0x29, 0x33
 S_FLAGS8, S_ORBITS, S_WORDS8, S_SAVED_SPECIAL, S_IN_NEBULA = 0x42, 0x4A, 0x54, 0x64, 0x6F
+S_ARTIFACT_FLAG = 0x70    # set when an empire has a colony at a star with the artifacts special
 # planet record fields
 P_COLONY, P_STAR, P_ORBIT, P_KIND, P_SIZE, P_GRAVITY, P_ZONE, P_CLIMATE = 0x0, 0x2, 0x3, 0x4, 0x5, 0x6, 0x7, 0x8
 P_PICTURE, P_MINERALS, P_FOOD, P_FARMS, P_SPECIAL = 0x9, 0xA, 0xB, 0xD, 0xF
@@ -71,6 +72,12 @@ SPECIAL_NONE_LIMIT = 64                 # rnd(100) <= 64: no special
 SPECIAL_WEIGHTS = [64, 5, 3, 2, 3, 2, 9, 4, 3, 0, 5, 0]
 STAR_CLASS = [[20, 10, 5], [25, 15, 5], [10, 16, 30], [10, 16, 21], [32, 37, 30], [1, 2, 3], [2, 4, 6]]  # [class][age]
 ORBIT_WEIGHTS = [[25, 20, 10], [18, 20, 22], [17, 20, 30], [15, 20, 33], [25, 20, 5]]                       # [orbit][age]
+# advanced start: planet worth (rule values, see docs/re/advanced-start.md)
+SIZE_POP_BASE = [5, 10, 15, 20, 25]                 # max population base by planet size
+CLIMATE_POP_PERCENT = [25, 25, 25, 25, 25, 25, 40, 60, 80, 100]
+MINERAL_YIELD = [1, 2, 3, 5, 8]                     # industry per worker by mineral class
+CLIMATE_UPKEEP = [50, 25, 0, 25, 0, 0, 0, 0, 0, 0]  # worth is reduced by a quarter of this percentage
+SPECIAL_WORTH = {4: 0x500, 5: 0xA00, 10: 0x280, 11: 0x640}
 BLACK_HOLE_TEST = 24                    # side of the square tested against nebulae
 # by galaxy size 0..3: star count, grid columns, rows, extent, whole-galaxy scale
 GALAXY = [(20, 5, 4, 506, 400, 10), (36, 6, 6, 759, 600, 15), (54, 9, 6, 1012, 800, 20), (71, 9, 8, 1518, 1200, 30)]
@@ -92,6 +99,11 @@ def c_mod(a: int, b: int) -> int:
 def s16(v: int) -> int:
     v &= 0xFFFF
     return v - 0x10000 if v & 0x8000 else v
+
+
+def s32(v: int) -> int:
+    v &= 0xFFFFFFFF
+    return v - (1 << 32) if v & 0x80000000 else v
 
 
 def isqrt_capped(v: int) -> int:
@@ -232,6 +244,26 @@ class Race:
     minerals: int = 0           # +0x8ae: -1 poor, 0 abundant, 1 rich
     artifacts: bool = False     # +0x8af
     no_food: bool = False       # +0x8b1
+    # fields the advanced start's colony step reads (planet worth to the empire)
+    growth: int = 0             # +0x8a0 (byte: 0, 0x32, 100 or 0xCE)
+    subterranean: bool = False  # +0x8ac
+    poor_food: bool = False     # +0x8b0
+    tolerant: bool = False      # +0x8b6
+    tech_pop5: bool = False     # technology state 3 at +0x11a
+    tech_food: bool = False     # technology state 3 at +0x134
+    tech_grav: bool = False     # technology state 3 at +0x19a
+
+
+class AdvEmpire:
+    """One empire's working data of the advanced start's colony step (see docs/re/advanced-start.md)."""
+
+    def __init__(self) -> None:
+        self.stars_used = self.count = self.selected = self.far = 0
+        self.listed = [0] * MAX_PLANETS
+        self.star_id = [-1] * MAX_STARS
+        self.star_dist = [9999] * MAX_STARS
+        # listed planets: [own-star flag, neighbourhood part, worth, planet, taken mark]
+        self.recs = [[0, 0, 0, -1, 0] for _ in range(MAX_PLANETS)]
 
 
 @dataclass
@@ -243,6 +275,7 @@ class Settings:
     difficulty: int = 0
     races: list = field(default_factory=list)   # Race per player (default: plain traits)
     leaders: list = field(default_factory=list)  # state byte (+0x39) of the 67 leaders before the step; -1 = free
+    tech: int = 1               # start option: 0 pre-warp, 1 average, 2 advanced (extra colonies)
 
 
 class Generator:
@@ -363,12 +396,15 @@ class Generator:
                 break
         self.limit_planets(250)
         self.mark_black_holes_visited()
+        if self.cfg.tech == 2:
+            self.advanced_colonies()
         self.place_monsters()
         self.monsters_into_ships()
         self.wormholes()
         self.maroon_heroes()
         self.block_lanes(45)
         self.nebula_flags()
+        self.settle_colony_stars()
         for s in range(self.star_total):           # at the home star name prompt only the first player's home keeps
             self.sset(s, S_OWNER, 0xFF)         # its mark (observed; set by code after the generator)
         if self.home_planets[0] > -1:
@@ -1254,6 +1290,298 @@ class Generator:
             placed.append(chosen)
         self.monster_stars = placed
 
+    # ---- advanced start: extra colonies for every empire (docs/re/advanced-start.md) ---------------------------------
+    def planet_worth(self, pl: int, player: int) -> int:
+        """Worth of a free planet to an empire (own port of the AI's free planet worth, ai_worth.uncolonized_worth,
+        reading the race traits and three technologies of the empire); the low 16 bits are what the step stores."""
+        r = self.races[player]
+        if self.pget(pl, P_KIND) != KIND_PLANET:
+            return 0
+        size, ptype = self.pget(pl, P_SIZE), self.pget(pl, P_CLIMATE)
+        pt = {4: 8, 6: 8, 5: 9, 8: 9}.get(ptype, ptype) if r.aquatic else ptype
+        pct = min(CLIMATE_POP_PERCENT[pt] + 25 * r.tolerant, 100)
+        room = c_div(pct * SIZE_POP_BASE[size] + 50, 100)
+        sub = (size + 1) * 2 if r.subterranean else 0
+        if r.subterranean:
+            room += sub
+        room = s16(room) + (5 if r.tech_pop5 else 0)
+        pops = s16(sub + (5 if r.tech_pop5 else 0) + s16(room))
+        food = self.pget(pl, P_FOOD)
+        if food == 0 and r.tech_food:
+            food = 1
+        mpm = MINERAL_YIELD[self.pget(pl, P_MINERALS)]
+        third = s16(c_div((mpm + 1) * pops, 3))
+        w = 0
+        if r.growth == 0:
+            w = mpm * 0x4B + third * 2
+        elif r.growth == 0x32:
+            w = mpm * 0x46 + third * 3
+        elif r.growth == 100:
+            w = mpm * 0x41 + (third << 2)
+        elif r.growth == 0xCE:
+            w = mpm * 0x50 + third
+        if not r.no_food:
+            w += food * (0x4B if r.poor_food else 0x96)
+        w += SPECIAL_WORTH.get(self.pget(pl, P_SPECIAL), 0)
+        w = c_div(s32((mpm + 7) * w * pops), 10)
+        wet = ptype in (5, 6)
+        if not wet or not r.aquatic:
+            w = c_div((100 - (CLIMATE_UPKEEP[ptype] >> 2)) * w, 100)
+            if wet:
+                w = c_div(w * 3, 4)
+        g = self.pget(pl, P_GRAVITY)
+        mult = div = None
+        if g == 0:
+            if not r.low_g:
+                mult, div = int(r.tech_grav) + 0x12, 0x14
+        elif g < 2:
+            if r.low_g:
+                mult, div = int(r.tech_grav) + 0x12, 0x14
+        elif g == 2 and not r.high_g:
+            mult, div = int(r.tech_grav) + 4, 6
+        if mult is not None:
+            w = c_div(mult * w, div)
+        w = c_div(w, 64)
+        return 0xFFFF if w > 0xFFFE else w
+
+    def adv_parsec_table(self) -> None:
+        n = self.star_total
+        self.adv_dist = [[0] * MAX_STARS for _ in range(MAX_STARS)]
+        for i in range(n):
+            for j in range(n):
+                if i != j:
+                    self.adv_dist[i][j] = self.parsecs(i, j)
+
+    def adv_limit(self) -> int:
+        """Colonies per empire: ((stars / 2) * 10 / empires + 9) / 10 - 1."""
+        return (c_div(self.star_total // 2 * 10, self.cfg.players) + 9) // 10 - 1
+
+    def adv_proximity(self, p: int, pl: int) -> int:
+        a, star, total = self.adv[p], self.pget(pl, P_STAR), 0
+        for k in range(self.star_total):
+            s = a.star_id[k]
+            if s > -1 and self.adv_owner[s] == p:
+                d = self.adv_dist[s][star]
+                if d <= 9:
+                    if d < 3:
+                        total += 20 if d else 0
+                    elif d <= 4:
+                        total += 10
+                    elif d == 5:
+                        total += 5
+        return total
+
+    def adv_worthiness(self, p: int, pl: int) -> tuple[int, int, int]:
+        """(worth, own-star flag, neighbourhood part) of a planet to an empire."""
+        if pl < 0:
+            return -1, 0, 0
+        star = self.pget(pl, P_STAR)
+        w = self.planet_worth(pl, p) & 0xFFFF
+        ex = s16(c_div(s16(self.adv_proximity(p, pl)) * w, 100))
+        flag = 0
+        if self.adv_owner[star] == p:
+            w = c_div(w * 0x43, 100)
+            flag = 1
+        return w + ex, flag, ex
+
+    def adv_average(self, p: int) -> int:
+        total = 0
+        for pl in range(self.bodies_used):
+            if self.adv_flag[pl] == p:
+                total += self.adv_worthiness(p, pl)[0]
+        return c_div(total * 10, s16(self.adv[p].selected))
+
+    def adv_build(self) -> None:
+        """Per empire: the stars within 9 parsecs of its colonies, the free planets there, their worth, sorted."""
+        n_pl, n_st = self.cfg.players, self.star_total
+        far = 0
+        for p in range(n_pl):
+            a = self.adv[p]
+            a.stars_used = 0
+            home = self.pget(self.home_planets[p], P_STAR)
+            for k in range(1, MAX_STARS):
+                far = max(far, self.adv_dist[home][k])
+            a.far = far
+            for c in range(1, MAX_STARS):
+                if c >= n_st or self.sget(c, S_SPECIAL) == SPECIAL_MONSTER or self.adv_owner[c] != p:
+                    continue
+                for s in range(1, n_st):
+                    d = self.adv_dist[c][s]
+                    if d > 9 or self.sget(s, S_SPECIAL) == SPECIAL_MONSTER:
+                        continue
+                    a.star_dist[s] = min(a.star_dist[s], d)
+                    a.star_id[s] = s
+        for p in range(n_pl):
+            a = self.adv[p]
+            for k in range(MAX_STARS):
+                st = a.star_id[k]
+                if a.star_dist[k] > 9 or st <= 0:
+                    continue
+                a.stars_used += 1
+                for o in range(5):
+                    pl = self.orbit(st, o)
+                    if (pl > -1 and self.pget(pl, P_KIND) == KIND_PLANET and not a.listed[pl]
+                            and struct.unpack_from('<h', self.planets, pl * PLANET_REC)[0] == -1):
+                        a.recs[a.count] = [0, 0, 0, pl, 0]
+                        a.count += 1
+                        a.listed[pl] = 1
+        for p in range(n_pl):
+            a = self.adv[p]
+            for k in range(a.count):
+                r = a.recs[k]
+                worth, flag, ex = (0, 0, 0)
+                if self.adv_flag[r[3]] == -1:
+                    worth, flag, ex = self.adv_worthiness(p, r[3])
+                r[0], r[1], r[2] = flag, ex, worth
+            watcom_qsort(a.recs, lambda x, y: y[2] - x[2], True)
+
+    def adv_next(self, p: int) -> int:
+        """Index of the best listed planet the empire may still take (-1 none)."""
+        a = self.adv[p]
+        if a.selected >= self.adv_limit():
+            return -1
+        home = self.pget(self.home_planets[p], P_STAR)
+        reach = max(c_div(s16(a.far) << 2, 10), self.cfg.size + 9)
+        for i in range(a.count):
+            pl = a.recs[i][3]
+            if pl <= -1 or self.adv_flag[pl] != -1:
+                continue
+            star = self.pget(pl, P_STAR)
+            if self.adv_owner[star] > -1 and self.adv_owner[star] != p:
+                continue
+            if s16(self.adv_dist[home][star]) <= reach:
+                return i
+        return -1
+
+    def adv_choose(self) -> None:
+        n_pl, limit = self.cfg.players, self.adv_limit()
+        order = list(range(n_pl)) + [-1] * (8 - n_pl)
+        left = n_pl
+        while True:
+            chosen = [-1] * 8
+            self.adv_build()
+            for _ in range(12):                              # shuffle of the 8 order slots
+                x, y = self.rnd(8) - 1, self.rnd(8) - 1
+                if x != y:
+                    order[x], order[y] = order[y], order[x]
+            for i in range(8):
+                p = order[i]
+                if p == -1:
+                    continue
+                idx = self.adv_next(p)
+                if idx == -1:
+                    left -= 1
+                    order[p] = -1                            # quirk: the slot of the empire's number, not of its turn
+                else:
+                    pl = self.adv[p].recs[idx][3]
+                    chosen[p] = idx
+                    self.adv_flag[pl] = p
+                    self.adv_owner[self.pget(pl, P_STAR)] = p
+            if sum(1 for p in range(n_pl) if chosen[p] != -1) == n_pl:
+                for p in range(n_pl):
+                    a, idx = self.adv[p], chosen[p]
+                    cnt = a.count
+                    a.selected += 1
+                    a.recs[idx][4] = 1
+                    a.recs[idx][2] = -32766
+                    if cnt > 1:
+                        a.recs[idx] = list(a.recs[cnt - 1])
+                    a.count -= 1
+                    if a.selected >= limit:
+                        left -= 1
+                        order[p] = -1
+            else:
+                for p in range(n_pl):                        # quirk: the list index is used as a planet number
+                    if -1 < chosen[p] < MAX_PLANETS:
+                        self.adv_flag[chosen[p]] = -1
+                left = 0
+            if left <= 0:
+                break
+
+    def adv_twiddle(self) -> None:
+        """Improves the chosen planets of the empires whose average worth is more than a tenth below the best."""
+        n_pl, nb = self.cfg.players, self.bodies_used
+        best, best_p = 0, 0
+        for p in range(n_pl):
+            v = self.adv_average(p)
+            if s16(best) < v:
+                best, best_p = v, p
+        cnt = [0] * 8
+        for p in range(n_pl):
+            for pl in range(nb):
+                if self.adv_flag[pl] == p and self.pget(pl, P_SPECIAL) in (4, 5, 10):
+                    cnt[p] += 1
+        goal = c_div(s16(best) * 0x5A, 100)
+        for p in range(n_pl):
+            if p == best_p:
+                continue
+            done = False
+            pl = 0
+            while pl < nb and not done:
+                if self.adv_flag[pl] == p:
+                    star = self.pget(pl, P_STAR)
+                    w = [(4 - self.pget(pl, P_SIZE)) & 0xFF, max(8 - self.pget(pl, P_CLIMATE), 0),
+                         (4 - self.pget(pl, P_MINERALS)) & 0xFF]
+                    stuck = False
+                    if cnt[p] < cnt[best_p] and self.pget(pl, P_SPECIAL) == 0 and self.sget(star, S_SPECIAL) == 0:
+                        sp = 0
+                        if not (pl == self.home_planets[p] and self.races[p].artifacts):
+                            t = 0
+                            while True:
+                                sp = self.pick_special(star, False, 0)
+                                if sp in (4, 5, 10):
+                                    t = 100
+                                else:
+                                    sp = 0
+                                t += 1
+                                if t >= 100:
+                                    break
+                        if sp > 0:
+                            self.pset(pl, P_SPECIAL, sp)
+                            cnt[p] += 1
+                            self.sset(star, S_SPECIAL, sp)
+                        if s16(self.adv_average(p)) >= goal:
+                            done = True
+                    tries = 0
+                    while tries < 6 and not done and not stuck:
+                        k = self.weighted(w)
+                        if k == -1:
+                            stuck = True
+                        else:
+                            if k == 0:
+                                self.pset(pl, P_SIZE, min(self.pget(pl, P_SIZE) + 1, 4))
+                            elif k == 1:
+                                self.pset(pl, P_CLIMATE, min(self.pget(pl, P_CLIMATE) + 1, 9))
+                            else:
+                                self.pset(pl, P_MINERALS, min(self.pget(pl, P_MINERALS) + 1, 4))
+                            w[k] = (w[k] - 1) & 0xFF
+                        self.secondary(star, pl)
+                        if s16(self.adv_average(p)) >= goal:
+                            done = True
+                        tries += 1
+                pl += 1
+
+    def advanced_colonies(self) -> None:
+        self.tag = 'advanced colonies'
+        n_pl = self.cfg.players
+        self.rng.seed(self.cfg.seed)
+        self.adv_parsec_table()
+        self.adv_flag = [-1] * MAX_PLANETS
+        self.adv_owner = [-1] * MAX_STARS
+        self.adv = [AdvEmpire() for _ in range(n_pl)]
+        for p in range(n_pl):
+            home_p = self.home_planets[p]
+            star = self.pget(home_p, P_STAR)
+            self.adv[p].star_id[star] = star
+            self.adv_owner[star] = p
+            self.adv[p].recs[home_p] = [1, 0, -32766, home_p, 1]
+        self.adv_choose()
+        self.adv_twiddle()
+        for pl in range(self.bodies_used):
+            if self.adv_flag[pl] != -1:
+                self.colonies.append((self.adv_flag[pl], pl))
+                struct.pack_into('<H', self.planets, pl * PLANET_REC, len(self.colonies) - 1)
+
     def colonized(self, s: int) -> bool:
         return any(self.orbit(s, o) > -1 and struct.unpack_from('<h', self.planets, self.orbit(s, o) * PLANET_REC)[0]
                    != -1 for o in range(5))
@@ -1401,6 +1729,27 @@ class Generator:
             else:
                 self.leader_state[taken] = 5
                 self.marooned[taken] = s
+
+    def settle_colony_stars(self) -> None:
+        """What the original does for every colony after the galaxy (the settling step of the start): star specials 2 and 3
+        vanish, natives and splinter colonies (6, 7) vanish with all planet specials of the star, a stranded leader (8)
+        is released, artifacts (10) set a flag at the star."""
+        for _owner, pl in self.colonies:
+            s = self.pget(pl, P_STAR)
+            sp = self.sget(s, S_SPECIAL)
+            if sp in (2, 3):
+                self.sset(s, S_SPECIAL, 0)
+            elif sp in (6, 7):
+                self.sset(s, S_SPECIAL, 0)
+                for o in range(5):
+                    if self.orbit(s, o) != -1:
+                        self.pset(self.orbit(s, o), P_SPECIAL, 0)
+            elif sp == SPECIAL_HERO:
+                for leader in [k for k, st in self.marooned.items() if st == s]:
+                    del self.marooned[leader]
+                self.sset(s, S_SPECIAL, 0)
+            elif sp == SPECIAL_ARTIFACTS:
+                self.sset(s, S_ARTIFACT_FLAG, 1)
 
     def nebula_flags(self) -> None:
         for s in range(self.star_total - 1, -1, -1):
