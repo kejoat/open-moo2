@@ -19,6 +19,8 @@ from __future__ import annotations
 import math
 from dataclasses import dataclass, field
 
+from moo2rng import Moo2Rng
+
 import leaders as L
 from galaxygen import lane_near
 
@@ -46,6 +48,10 @@ P_CONTROL, P_RANGE, P_BEST_DRIVE, P_SPEED, P_TECH = 0x28, 0x324, 0x59F, 0x5A0, 0
 P_TREATY, P_FAST_SHIPS, P_FAMOUS = 0x627, 0x8BC, 0x8BD
 # leader record
 LD_EXP, LD_SPECIAL, LD_TIMER, LD_EMPLOYER = 0x24, 0x2A, 0x37, 0x3A
+LD_KIND, LD_LOC, LD_STATE = 0x23, 0x35, 0x39    # kind 0 = on a ship (LD_LOC = ship), 1 = at a star (LD_LOC = star, slot = LD_EMPLOYER)
+S_LEADER_SLOT = 0x42                              # star record: 8 leader numbers (0xFF = free), indexed by the leader's slot
+S_RETREAT_REASON_NONE, S_RETREAT_REASON_REFUSED, S_RETREAT_REASON_LOST = 0xFF, 1, 2
+MODE_RETREAT, MODE_FREE = 9, 5
 
 # rule values (1.31): parsecs per turn of drive 0..6, supply range of fuel cell 1..5, drive and fuel cell tech numbers
 DRIVE_PARSECS = (0, 2, 3, 4, 5, 6, 7)
@@ -122,6 +128,7 @@ class World:
     restrict_mode: int = 0                  # byte 0x192BF6 (2, 4, 6: moves to a star need the fast-ships trait)
     moved: bytearray = field(default_factory=lambda: bytearray(8))   # 0x1A3124: empire has a ship that arrived
     effects: list = field(default_factory=list)
+    rng: Moo2Rng = field(default_factory=Moo2Rng)     # the game's random state (routines that draw take it from here)
 
     # accessors
     def sb(self, i: int, off: int) -> int:
@@ -588,3 +595,178 @@ def recompute_etas(w: World, skip_owner: int) -> None:
                                            w.lb(i, S_IGNORE_NEBULA) == 0)
             px, py = s16(nx), s16(ny)
         w.set8(i, S_LEFT, count)
+
+
+# --- retreat: ships ordered back after a battle or out of supply range; ships left on the extra map point ----------------------
+def leader_release(w: World, lid: int) -> None:
+    """0x944a3: a leader leaves its post (the post's pointer to it is cleared when it still points here); state 0, no timer."""
+    r = lid * REC_LEADER
+    loc = s16(w.leaders[r + LD_LOC] | w.leaders[r + LD_LOC + 1] << 8)
+    if loc != -1 and s8(w.leaders[r + LD_STATE]) != 5:
+        if w.leaders[r + LD_KIND] == 0:
+            if lid == s16(w.l16(loc, S_OFFICER)):
+                w.set16(loc, S_OFFICER, 0xFFFF)
+        elif w.leaders[r + LD_KIND] == 1:
+            w.stars[loc * REC_STAR + S_LEADER_SLOT + s8(w.leaders[r + LD_EMPLOYER])] = 0xFF
+    w.leaders[r + LD_STATE] = 0
+    w.leaders[r + LD_TIMER] = 0
+    w.leaders[r + LD_LOC:r + LD_LOC + 2] = b"\xff\xff"
+    if w.leaders[r + LD_KIND] == 1:
+        w.effects.append(("leader_post_cleared",))
+
+
+def leader_dismiss(w: World, lid: int) -> None:
+    """0x941c6: a leader is lost with its ship (state 0xFE): the ship's or star's pointer is cleared unconditionally."""
+    r = lid * REC_LEADER
+    loc = s16(w.leaders[r + LD_LOC] | w.leaders[r + LD_LOC + 1] << 8)
+    if loc >= 0:
+        if w.leaders[r + LD_KIND] == 1:
+            slot = s8(w.leaders[r + LD_EMPLOYER])
+            if -1 < slot < 8:
+                w.stars[loc * REC_STAR + S_LEADER_SLOT + slot] = 0xFF
+        else:
+            w.set16(loc, S_OFFICER, 0xFFFF)
+    w.leaders[r + LD_STATE] = 0xFE
+    w.leaders[r + LD_TIMER] = 0
+    w.leaders[r + LD_LOC:r + LD_LOC + 2] = b"\xff\xff"
+    if w.leaders[r + LD_KIND] == 1:
+        w.effects.append(("leader_post_cleared",))
+
+
+def remove_ship(w: World, slot: int) -> None:
+    """0xa163a: a ship leaves the game: the first leader posted on it that has a timer above 0 is released, the slot
+    becomes free (mode 5, no star)."""
+    for lid in range(67):
+        r = lid * REC_LEADER
+        if (w.leaders[r + LD_KIND] == 0 and (w.leaders[r + LD_LOC] | w.leaders[r + LD_LOC + 1] << 8) == slot & 0xFFFF
+                and s8(w.leaders[r + LD_TIMER]) > 0):
+            leader_release(w, lid)
+            break
+    w.set16(slot, S_TRIP, 0xFFFF)
+    w.set8(slot, S_MODE, MODE_FREE)
+
+
+def _lose_leader(w: World, ship: int, stat: list, release_first: bool) -> None:
+    """The leader of a ship that is removed: a leader with a timer above 0 is released, otherwise it is lost."""
+    lid = s16(w.l16(ship, S_OFFICER))
+    if lid == -1:
+        return
+    r = lid * REC_LEADER
+    if s8(w.leaders[r + LD_TIMER]) > 0:
+        leader_release(w, lid)
+        return
+    if release_first:                       # the extra map point case clears the leader's post before the loss
+        w.leaders[r + LD_LOC:r + LD_LOC + 2] = b"\xff\xff"
+        w.set16(ship, S_OFFICER, 0xFFFF)
+    leader_dismiss(w, lid)
+    stat[2] = (stat[2] + 1) & 0xFF
+
+
+def retreat_pass(w: World, rng: Moo2Rng) -> None:
+    """0xe6e52 (called at the end of the battle search and for every empire after the supply check): from the last ship to
+    the first,
+    * a ship standing on the extra map point (star number = star count) goes to a random star that has its empire's bit in
+      the jump mask (+0x40; reservoir choice: the k-th candidate replaces the pick when rnd(k) = 1, scanning the stars
+      from the last to the first, one pick per empire per pass); with no such star the ship is lost;
+    * a ship in mode 9 (retreat) takes every lower-numbered mode 9 ship of the same empire at the same star with it: the
+      group goes to the nearest own colony star (0xe6bcd) when the trip planner accepts it (mode 1, 500 + star), otherwise
+      the ships (and their leaders) are lost, reason 2 (nothing to go to / not allowed) or 1 (the hyperspace-flux refusal);
+    * other ships: owner 8 in orbit is removed, ships of owners 10 (always), 11, 12 and 14 (a 1 in 2 chance) in orbit with
+      the flag +0x14 are removed.
+    Then one message record per (empire, star) with losses; the ship icon update is not modelled."""
+    target = [-1] * 8
+    stats: dict = {}                                 # (owner, star) -> [reason, ships lost, leaders lost]
+    star_count = w.n_stars
+    slot = w.n_ships
+    while slot > 0:
+        slot -= 1
+        i = slot
+        star = s16(w.l16(i, S_TRIP))
+        owner = w.sb(i, S_OWNER)
+        if star == star_count:
+            if target[owner] == -1:
+                target[owner] = 72
+                n = 0
+                for k in range(star_count - 1, -1, -1):
+                    if (w.stars[k * REC_STAR + T_JUMP_MASK] >> (owner & 31)) & 1:
+                        n += 1
+                        if rng.rnd(n) == 1:
+                            target[owner] = k
+            if target[owner] != 72:
+                k = target[owner]
+                w.set16(i, S_TRIP, k)
+                w.set16(i, S_X, w.tx(k))
+                w.set16(i, S_Y, w.ty(k))
+                w.set8(i, S_MODE, 0)
+            else:
+                st = stats.setdefault((owner, star_count), [0, 0, 0])
+                _lose_leader(w, i, st, True)
+                st[1] += 1
+                st[0] = 0
+                remove_ship(w, i)
+            continue
+        if w.lb(i, S_MODE) != MODE_RETREAT:
+            if owner == 8 and w.lb(i, S_MODE) == 0:
+                w.effects.append(("monster_left", w.lb(i, 0x10)))
+                remove_ship(w, i)
+            elif owner >= 8 and w.lb(i, S_MODE) == 0 and w.lb(i, 0x14) != 0:
+                if owner < 0xB:
+                    gone = owner == 10
+                elif owner in (0xB, 0xC, 0xE):
+                    gone = rng.rnd(2) == 1
+                else:
+                    gone = False
+                if gone:
+                    remove_ship(w, i)
+                    w.effects.append(("owner_left", owner))
+            continue
+        group = [i]
+        w.set8(i, S_AI_TASK, 0)
+        for j in range(i - 1, -1, -1):
+            if w.lb(j, S_MODE) == MODE_RETREAT and s16(w.l16(j, S_TRIP)) == star and w.sb(j, S_OWNER) == owner:
+                group.append(j)
+                w.set8(j, S_AI_TASK, 0)
+        reason, kill, dest = S_RETREAT_REASON_NONE, False, nearest_colony_star(w, owner, star)
+        if dest == -1:
+            kill, reason = True, S_RETREAT_REASON_LOST
+        else:
+            tr = plan_trip(w, group, dest)
+            if tr[TR_OK] == 0:
+                kill = True
+                reason = S_RETREAT_REASON_REFUSED if tr[TR_REFUSED] else S_RETREAT_REASON_LOST
+        if not kill:
+            set_destination(w, group, dest, bytes(tr))
+            for j in reversed(group):
+                w.set8(j, S_MODE, 1)
+                w.set16(j, S_TRIP, w.l16(j, S_TRIP) - 500)
+        else:
+            st = stats.setdefault((owner, star), [0, 0, 0])
+            for j in reversed(group):
+                _lose_leader(w, j, st, False)
+                st[1] += 1
+                st[0] = reason
+                remove_ship(w, j)
+    for owner in range(w.n_players - 1, -1, -1):
+        for k in range(star_count, -1, -1):
+            st = stats.get((owner, k))
+            if st and st[1]:
+                w.effects.append(("message", owner, k, st[0], st[1], st[2]))
+
+
+def recall_pass(w: World) -> None:
+    """0xed8bf (end-of-turn sequence after the battle search): for every empire from the last to the first, the supply
+    check of its parked ships: a ship in orbit (mode 0) is ordered back (mode 9) when its star is outside 1.5 times the
+    empire's supply range (+0x324, rounded up half a unit: (3r + 1) / 2), or outside the range itself unless the ship
+    has the extended-tank special (special bit 11); then the retreat pass above takes all mode 9 ships (including those
+    of battles)."""
+    for p in range(w.n_players - 1, -1, -1):
+        r = s16(w.p16(p, P_RANGE))
+        r15 = cdiv(r * 3 + 1, 2)
+        a = [range_ok(w, k, p, r) for k in range(w.n_stars)]
+        b = [range_ok(w, k, p, r15) for k in range(w.n_stars)]
+        for i in range(w.n_ships - 1, -1, -1):
+            if w.lb(i, S_MODE) == 0 and w.sb(i, S_OWNER) == p:
+                st = s16(w.l16(i, S_TRIP))
+                if not b[st] or (not a[st] and not bit_test(w.ships, i * REC_SHIP + S_SPECIALS, 11)):
+                    w.set8(i, S_MODE, MODE_RETREAT)
+        retreat_pass(w, w.rng)
