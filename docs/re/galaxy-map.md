@@ -198,11 +198,43 @@ animation counter that moves every pass is only used by the movement lines). Ico
 last list entry to the first, so the first is on top; the clip is the map window; blitter rules as for stars. A fleet
 selected in the fleet popup is drawn only on every other pass (blinking; not reproduced, the popups are not there).
 
-**Not reproduced.** The movement line and the red "eta" text of the viewer's own fleets that are in transit or ordered
-(the line is a pattern of 8 palette indices drawn from the icon to the destination star with a phase that moves with
-the animation counter; in the captures it is green and runs from the icon to the star's centre), the small icons the
-original draws beside stars for some flags of the star record (explored-star marks), the selection blink, and the
-lines of foreign fleets for viewers with the matching flags. The data-gated test masks those pixels.
+**Not reproduced.** The small icons the original draws beside stars for some flags of the star record (explored-star
+marks), the selection blink, and the lines selected through the fleet popup.
+
+## Movement lines and "eta" texts (verified 2026-12-15, issue #113)
+
+Verified with 15 captures of the headless original (English 1.31) against the remake pixel for pixel (`phase=any` in the
+data test; the lines, the texts and the icons around them are all unmasked). The line routine runs once per redraw
+after the star marks and star names, **before the icons** (icons and stars cover the line ends; in the remake the lines
+come after the black holes and before the star sprites, which matches every capture), once per icon record from the
+last to the first. Both the line and the text of one fleet are drawn before the next fleet's line.
+
+**Which fleets.** The fleet's first ship must have a trip number from 500 to 1499 (500 + star in transit, 1000 + star
+ordered) and the star number must be a real star. Then one of: the fleet is the viewer's own; or it is foreign, its first
+ship's mode is not 0 (not in orbit) and the viewer has a colony at the destination star or any outpost (colony byte +6
+set) is there (*static* reading of the two tests; the captures show monster fleets ordered to a star with an outpost);
+or the fleet popup selected it (not reproduced).
+
+**Line.** From the icon's centre to the destination star's centre. Icon centre = icon top-left + (w/2, h/2) of picture
+BUFFER0 entry 205 + (3 - step) (the colour-0 icon of the current step; the original uses +4, +4 on other screens).
+Pattern of eight palette indices, own fleets (viewer): 110 111 114 116 116 114 111 110; all others: 73 74 77 79 79 77
+74 73 (the bytes sit in the data segment next to each other). The pixel k of the line, counted from its end with the
+smaller row (after the clip, below), gets entry (phase + k) mod 8; the counter is the animation counter 0..7 (it is driven by a
+timer, so lines of one pass can be drawn at counters one apart: seen once in flight-10 where one line differs by one step).
+Direction: for a line that runs down (to.x > from.x with to.y >= from.y, or to.x <= from.x with to.y > from.y) the pattern
+is used as it is with phase 7 - counter; otherwise the pattern is mirrored and the phase is the counter.
+Pixels: the original clips the line first (columns, then rows; the end points move, so the pattern starts at the clipped
+end), swaps the ends to put the smaller row first, then draws a vertical, horizontal or 45 degree line directly, and
+otherwise a run-length Bresenham: with major length M and minor length m, q = M / m, rem = M mod m: `last` = q/2 + 1,
+`first` = last (minus 1 when rem = 0 and q is even), error starts at rem - 2m (plus m when q is odd); the first run has `first`
+pixels, then m - 1 runs of q pixels (one more when the error, raised by 2 rem, is above 0, then lowered by 2m), then a run
+of `last` pixels; after every run the other coordinate steps by 1. Implemented in `render::draw_pattern_line`.
+
+**Text.** Only for fleets in transit (trip number below 1000): the game's text with one number (an H string, number
+307 in the English tables; the number is the ship's turns-left byte, +0x6D), drawn right aligned so that its right edge
+is at icon left + icon width and its top at icon top + icon height, in font 1 at scales 10 and 15 (sprite steps 0, 1) and
+font 0 at 20 and 30, horizontal spacing 1, no outline, the colours of the fleet owner's colour number as for star names
+(slot 0 and slot 1). The colours of monster owners and owner 8 are not verified.
 
 ## Verification (2026-12-13)
 
