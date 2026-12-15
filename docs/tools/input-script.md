@@ -45,5 +45,13 @@ at 5  click 320 240
 at 20 key escape
 ```
 
+The research box (#126): click the research readout of the map's right panel, hover a line, close it again
+
+```
+at 3  click 575 380   # opens the box (a non-opaque screen over the map)
+at 8  move 200 92     # hover: the slot outline and the bracket of the line under the pointer
+at 14 key escape      # closes the box, the map is as before
+```
+
 Test agents: check navigation (open/back, skip, hover) with this instead of reading code; read the PNGs with the
 Read tool. Never commit screenshots of game data.
