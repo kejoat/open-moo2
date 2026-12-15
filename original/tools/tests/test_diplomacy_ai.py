@@ -145,5 +145,51 @@ class AiTreaties(unittest.TestCase):
         self.assertEqual(d.i16(1, D.O_REL[0], 0), -30)
 
 
+class Messages(unittest.TestCase):
+    def setUp(self):
+        self.d = make(n=3, human=(0,))
+        self.d.war_talk = lambda a, b: None
+        self.d.wishes = lambda a, b: None
+        self.d.build_offer = lambda *args: 0
+
+    def test_kind_17_message_follows_the_personality(self):
+        self.d.set8(1, D.O_EV_KIND, 0, 17)
+        A.ai_messages(self.d)
+        self.assertEqual(self.d.u8(1, D.O_EV_POOL, 0), 3)       # personality 2 + 1
+
+    def test_kind_18_message_depends_on_the_attitude(self):
+        self.d.set8(1, D.O_EV_KIND, 0, 18)
+        self.d.set8(1, D.O_ATT, 0, (-5) & 0xFF)
+        A.ai_messages(self.d)
+        self.assertEqual(self.d.u8(1, D.O_EV_POOL, 0), 9)       # 2 + 7
+        d = make(n=3, human=(0,))
+        d.war_talk = d.wishes = lambda a, b: None
+        d.set8(1, D.O_EV_KIND, 0, 18)
+        A.ai_messages(d)
+        self.assertEqual(d.u8(1, D.O_EV_POOL, 0), 15)           # 2 + 13
+
+    def test_war_kind_declares_war_on_the_human_and_names_the_message(self):
+        self.d.set8(1, D.O_EV_KIND, 0, 10)
+        A.ai_messages(self.d)
+        self.assertEqual(self.d.u8(1, D.O_EV_POOL, 0), 0x50)
+        self.assertEqual((self.d.u8(1, D.O_TREATY, 0), self.d.u8(0, D.O_TREATY, 1)), (5, 5))
+
+    def test_numbers_are_dropped_when_a_race_pick_forbids_them(self):
+        self.d.set8(1, D.O_EV_KIND, 0, 17)
+        self.d.set8(1, 0x27, 0, 0x14)                            # personality byte 20: message 21, in the dropped range
+        self.d.set8(1, D.O_PICK_B2, 0, 1)
+        A.ai_messages(self.d)
+        self.assertEqual(self.d.u8(1, D.O_EV_POOL, 0), 0)
+
+    def test_bad_deed_first_refusal_gives_a_warning_number(self):
+        d = make(n=3, human=(0,), rng=Script(1, 100, 100))      # first chance succeeds, the others fail
+        d.war_talk = d.wishes = lambda a, b: None
+        d.set8(1, D.O_EV_KIND, 0, 5)
+        d.set16(1, D.O_EV_AMT, 0, -30)
+        A.react_to_event(d, 1, 0)
+        self.assertEqual(d.u8(1, D.O_REFUSALS, 0), 1)
+        self.assertEqual(d.u8(1, D.O_EV_POOL, 0), 5 + 0x12)
+
+
 if __name__ == "__main__":
     unittest.main()

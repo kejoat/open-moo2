@@ -12,6 +12,7 @@ scare events, reaction to events, AI-AI treaties, war planner, peace ending.
 from __future__ import annotations
 
 from diplomacy import (  # noqa: F401
+    O_V6CF, O_PREV_TREATY, O_V7E4, O_V7EE, O_POWER, O_EV_POOL, clamp_rel_all, end_research, end_trade, temper,
     Dip, O_ATT, O_BOND, O_CONTACT, O_CTL, O_ELIM, O_EV_AMT, O_EV_KIND, O_GROSS, O_OWN, O_PERS, O_PICK_B2, O_REFUSALS,
     O_REL, O_REP, O_V6FF, O_RESEARCH, O_TRADE, O_TREATY, O_TRIBUTE, O_V717, O_V727, O_V7EC, O_V816, break_treaty, declare_war,
     make_peace, refusal_penalty, relation_event, s8, s16, set_tribute, set_treaty, strength_ratio, cdiv)
@@ -342,3 +343,230 @@ def _mark_strong_neighbours(d: Dip, i: int, kind: list, why: list) -> None:
                 if strength_ratio(d, i, k) >= 100 and s8(d.u8(i, O_BOND, k)) < 1 and kind[k] == 0:
                     kind[k] = PLAN_CANDIDATE
                     why[k] = 0x71
+
+
+# --- AI messages to the human -------------------------------------------------------------------------------------------
+# `message` (+0x657) is the number of the message the AI wants to show the human; numbers only, texts are the player's data.
+O_WAR_PLAN_BYTE = 0x7CB   # u8 per record: the empire an AI plans to attack (0xFF none); cleared by the event handler
+O_OFFER_WORD = 0x7CC      # s16 per pair: offer data (first global of the offer assembly)
+O_OFFER_BYTE = 0x7DC      # u8 per pair: offer data (second global)
+O_V837 = 0x837            # s16 per pair: -1 = no entry (war plan memory)
+O_V857 = 0x857            # s32 per pair: value of that entry
+O_PLAN_BYTE9 = 0x7C9      # u8 per record
+
+
+def war_counter_message(d: Dip, a: int, b: int, kind: int) -> None:
+    """0x4F59B: the human keeps provoking `a`: remember the stored war target, else declare war when `a` is clearly
+    stronger (power ratio above 66 percent)."""
+    v837 = d.i16(a, O_V837, b)
+    if v837 != -1 and d.i32(a, O_V857, b) >= 200 and temper(d, a, b) != 4:
+        d.set16(a, O_PLAN, 0, v837)
+        d.set8(a, O_PLAN_BYTE9, 0, kind + 0x46)
+        return
+    num = s32_wrap((d.i32(a, O_POWER, b) + 1) * 100)
+    den = d.i32(b, O_POWER, a) + 1
+    if _cdiv(num, den) > 0x42:
+        declare_war(d, b, a)
+        d.set8(a, O_EV_POOL, b, kind + 0x38)
+
+
+def s32_wrap(v: int) -> int:
+    v &= 0xFFFFFFFF
+    return v - 0x100000000 if v & 0x80000000 else v
+
+
+def react_to_event(d: Dip, a: int, b: int) -> None:
+    """0x4F0DC: AI `a` reacts to the strongest event of the turn caused by human `b` (kinds 1..9): up to three chances
+    raise the refusal counter, which then picks the message (a warning, a demand, a break of the treaties, a war)."""
+    amt = d.i16(a, O_EV_AMT, b)
+    if amt == 0:
+        return
+    if s8(d.u8(a, O_TREATY, b)) >= 4:
+        d.war_talk(a, b)
+        return
+    if not ((d.u8(b, O_PICK_B2) != 1 and d.u8(a, O_PICK_B2) != 1) or amt == -10000):
+        return
+    pv = 6 if (d.u8(a, O_PERS) == 4 and d.u8(a, O_V727, b) == 1) else d.u8(a, O_PERS)
+    x = s16(abs(2 * amt) - d.tables.temper_relation[pv] - d.i8(a, O_REP, b) - d.i8(a, O_V7EE, b))
+    kind = d.u8(a, O_EV_KIND, b)
+    if kind == 9 and s8(d.u8(a, O_WAR_PLAN_BYTE)) == b:
+        x = 100
+        d.set8(a, O_WAR_PLAN_BYTE, 0, 0xFF)
+    if d.i8(a, O_ATT, b) < 0:
+        x = s16(x - d.i8(a, O_ATT, b))
+    for thr in (x, _cdiv(x, 2), _cdiv(x, 4)):
+        if d.rnd(100) <= thr:
+            d.set8(a, O_REFUSALS, b, d.u8(a, O_REFUSALS, b) + 1)
+    treaty = d.u8(a, O_TREATY, b)
+    has_deal = treaty in (1, 2) or d.u8(a, O_TRADE, b) != 0 or d.u8(a, O_RESEARCH, b) != 0
+    if 1 <= kind <= 9:
+        d.set8(a, O_V6CF, b, kind)
+    ref = s8(d.u8(a, O_REFUSALS, b))
+    if ref > 0 and temper(d, a, b) == 4 and has_deal:
+        d.set8(a, O_V727, b, 1)
+        d.set8(b, O_V727, a, 1)
+        declare_war(d, b, a)
+        d.set8(a, O_EV_POOL, b, 0x42)
+        return
+    ref = s8(d.u8(a, O_REFUSALS, b))
+    if ref >= 3 or (ref >= 2 and not has_deal):
+        war_counter_message(d, a, b, kind)
+        return
+    if ref == 1:
+        d.set8(a, O_EV_POOL, b, kind + (0x26 if has_deal else 0x12))
+        return
+    if ref == 2 and has_deal:
+        pv = 6 if (d.u8(a, O_PERS) == 4 and d.u8(a, O_V727, b) == 1) else d.u8(a, O_PERS)
+        if d.rnd(100) <= d.tables.offer_chance[pv]:
+            if d.build_offer(a, b, 1, 6, (1, 1, 1)):
+                d.set8(a, O_EV_POOL, b, kind + 0x1B)
+                d.effects.append(("queue_offer", a, b))
+                return
+        break_treaty(d, b, a)
+        end_research(d, b, a)
+        end_trade(d, b, a)
+        d.set8(a, O_EV_POOL, b, kind + 0x2F)
+
+
+def pact_event_message(d: Dip, a: int, b: int) -> None:
+    """0x4FE25: events of kinds 12..16 (trade, research, tribute, pact link, alliance request)."""
+    kind = d.u8(a, O_EV_KIND, b)
+    thr = 3
+    if kind == 0xF:
+        thr = 10
+    if kind == 0x10:
+        thr = 20
+    if d.rnd(100) > thr:
+        return
+    d.set8(a, O_REFUSALS, b, 0)
+    if kind == 0xC:
+        d.set8(a, O_EV_POOL, b, 0x59)
+    elif kind == 0xD:
+        d.set8(a, O_EV_POOL, b, 0x5A)
+    elif kind == 0xE:
+        d.set8(a, O_EV_POOL, b, 0x5B)
+    elif kind == 0xF:
+        if s8(d.u8(a, O_V7E4, b)) != -1:
+            d.set8(a, O_V7E4, b, 0xFF)
+            d.set8(a, O_EV_POOL, b, 0x5D)
+            return
+        if d.rnd(100) + d.i8(a, O_ATT, b) >= 0x4B:
+            d.set8(a, O_EV_POOL, b, 0x5E)
+            return
+        if d.rnd(3) == 1:
+            ok = d.build_offer(b, a, 0, 4, (1, 1, 0))
+            if ok:
+                w, by = d.offer_globals
+                d.set16(a, O_OFFER_WORD, b, w)
+                d.set8(a, O_EV_POOL, b, 0x5D)
+                d.set8(a, O_OFFER_BYTE, b, by)
+                d.effects.append(("queue_offer", a, b))
+                return
+        d.set8(a, O_EV_POOL, b, 0x5C)
+    elif kind == 0x10:
+        if d.rnd(4) == 1 and d.build_offer(b, a, 0, 4, (1, 1, 0)):
+            d.set8(a, O_EV_POOL, b, 0x60)
+            d.effects.append(("queue_offer", a, b))
+        else:
+            d.set8(a, O_EV_POOL, b, 0x5F)
+
+
+def ally_war_message(d: Dip, a: int, b: int) -> None:
+    """0x2689D: allied with human `b`: on 1 draw in 10, if `b` is at war with an empire `a` knows and is not at war with,
+    say so (message 0x46) and declare war on it."""
+    if d.u8(a, O_TREATY, b) != 2:
+        return
+    if d.rnd(10) != 1:
+        return
+    pick = -1
+    for k in range(d.n):
+        if k != a and k != b and d.u8(k, O_TREATY, b) in (4, 5) and d.u8(a, O_CONTACT, k) == 1 and d.u8(a, O_OWN, k) == 1 \
+                and s8(d.u8(a, O_TREATY, k)) < 4:
+            pick = k
+    if pick != -1:
+        d.set8(a, O_EV_POOL, b, 0x46)
+        d.set8(a, O_WAR_CAUSE, b, pick)
+        declare_war(d, a, pick)
+
+
+def ally_peace_message(d: Dip, a: int, b: int) -> None:
+    """0x4FD30: like `ally_war_message` but the ally of `a` is the one at war with `k` (message 0x56, no war)."""
+    if d.u8(a, O_TREATY, b) != 2:
+        return
+    if d.rnd(10) != 1:
+        return
+    pick = -1
+    for k in range(d.n):
+        if k != a and k != b and s8(d.u8(k, O_TREATY, a)) >= 4 and d.u8(b, O_CONTACT, k) == 1 and d.u8(b, O_OWN, k) == 1 \
+                and s8(d.u8(b, O_TREATY, k)) < 4:
+            pick = k
+    if pick != -1:
+        d.set8(a, O_EV_POOL, b, 0x56)
+        d.set8(a, O_WAR_CAUSE, b, pick)
+
+
+def ai_messages(d: Dip) -> None:
+    """0x4EB06: for every AI that has met a human and has no message queued, choose the message from the strongest event
+    of the turn (or a war, alliance or wish routine when there is none)."""
+    clamp_rel_all(d)
+    for i in range(d.n):
+        for j in range(d.n):
+            if not (d.u8(i, O_CONTACT, j) == 1 and d.u8(i, O_EV_POOL, j) == 0 and not _human(d, i) and _human(d, j)
+                    and d.u8(j, O_ELIM) == 0 and d.u8(i, O_ELIM) == 0
+                    and (d.u8(i, O_TREATY, j) != 6 or d.u8(i, O_PREV_TREATY, j) != 6)):
+                continue
+            kind = d.u8(i, O_EV_KIND, j)
+            if d.mode == 3:
+                if kind != 0 and kind < 12:
+                    r = d.rnd(100)
+                    if r <= abs(_cdiv(d.i16(i, O_EV_AMT, j), 10)):
+                        d.set8(i, O_EV_POOL, j, 0x7B)
+            else:
+                pers = d.u8(i, O_PERS)
+                if kind < 0x11:
+                    if kind < 10:
+                        if kind != 0:
+                            react_to_event(d, i, j)
+                    elif kind < 12:
+                        if s8(d.u8(i, O_TREATY, j)) < 4:
+                            pv = 6 if (pers == 4 and d.u8(i, O_V727, j) == 1) else pers
+                            deal = d.u8(i, O_TREATY, j) in (1, 2) or d.u8(i, O_TRADE, j) != 0 or d.u8(i, O_RESEARCH, j) != 0
+                            if pv == 4 and deal:
+                                d.set8(i, O_V727, j, 1)
+                                d.set8(j, O_V727, i, 1)
+                                d.set8(i, O_EV_POOL, j, 0x42)
+                            else:
+                                d.set8(i, O_EV_POOL, j, 0x50 if kind < 11 else 0x51)
+                            declare_war(d, j, i)
+                    else:
+                        pact_event_message(d, i, j)
+                elif kind < 0x12:
+                    d.set8(i, O_EV_POOL, j, pers + 1)
+                elif kind < 0x14:
+                    if kind < 0x13:
+                        if d.i8(i, O_ATT, j) < 0 and s8(d.u8(i, O_TREATY, j)) < 4:
+                            d.set8(i, O_EV_POOL, j, pers + 7)
+                        else:
+                            d.set8(i, O_EV_POOL, j, pers + 13)
+                    else:
+                        d.set8(i, O_EV_POOL, j, 0x46)
+                elif kind < 0x15:
+                    d.set8(i, O_EV_POOL, j, 0x6C)
+                elif kind < 0x16:
+                    d.set8(i, O_EV_POOL, j, 0x52)
+                elif kind < 0x17:
+                    d.set8(i, O_EV_POOL, j, 0x50)
+                elif kind == 0x17:
+                    d.set8(i, O_EV_POOL, j, 0x6F)
+                if d.u8(i, O_EV_POOL, j) == 0 and s8(d.u8(i, O_TREATY, j)) > 3:
+                    d.war_talk(i, j)
+                if d.u8(i, O_EV_POOL, j) == 0:
+                    ally_peace_message(d, i, j)
+                if d.u8(i, O_EV_POOL, j) == 0:
+                    ally_war_message(d, i, j)
+                if d.u8(i, O_EV_POOL, j) == 0:
+                    d.wishes(i, j)
+            m = d.u8(i, O_EV_POOL, j)
+            if ((0x12 < m < 0x39) or (0x55 < m < 0x6C) or (0x7B < m < 0x7E)) and (d.u8(i, O_PICK_B2) == 1 or d.u8(j, O_PICK_B2) == 1):
+                d.set8(i, O_EV_POOL, j, 0)
+                d.set8(j, O_EV_POOL, i, 0)

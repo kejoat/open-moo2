@@ -26,8 +26,45 @@ from oracle.emu import OracleError  # noqa: E402
 G_GALAXY = 0x191CB2
 G_FLUX = 0x192BF6
 STUB_TEMPER = 0x53E96
-ADDR = dict(planner=0x25DF1, react=0x252D5, scare=0x25C7C, cascade=0x25AD2, conflict=0x25BC6, treaties=0x2552D, peace=0x2670A)
+ADDR = dict(messages=0x4EB06, react_event=0x4F0DC, counter=0x4F59B, pact_event=0x4FE25, ally_war_msg=0x2689D, ally_peace_msg=0x4FD30, planner=0x25DF1, react=0x252D5, scare=0x25C7C, cascade=0x25AD2, conflict=0x25BC6, treaties=0x2552D, peace=0x2670A)
 STUB_PEACE_PARTNER, STUB_TALK1, STUB_TALK2 = 0x27A3D, 0xE4D06, 0x233D2
+STUB_WAR_TALK, STUB_WISHES, STUB_OFFER, STUB_QUEUE = 0x4F694, 0x501CA, 0x4F93B, 0x54CC0
+G_OFFER_W, G_OFFER_B = 0x193580, 0x193587
+
+
+def message_table(rng: random.Random, t: bytearray, n: int):
+    """A table in which AIs have met humans and have events of every kind pending."""
+    t = bytearray(t)
+    for p in range(D.SLOTS):
+        base = p * D.REC
+        t[base + D.O_CTL] = rng.choice([100, 100, 3, 4, 5, 0, 1, 2])
+        t[base + D.O_ELIM] = rng.choice([0, 0, 0, 1])
+        t[base + D.O_PERS] = rng.choice([0, 1, 2, 3, 4, 4, 5])
+        for k in range(8):
+            t[base + D.O_CONTACT + k] = rng.choice([1, 1, 1, 0])
+            t[base + D.O_OWN + k] = rng.choice([1, 1, 0])
+            t[base + D.O_EV_POOL + k] = rng.choice([0, 0, 0, 5])
+            t[base + D.O_EV_KIND + k] = rng.choice([0, 1, 2, 5, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, rng.randrange(256)])
+            a = base + D.O_EV_AMT + 2 * k
+            t[a:a + 2] = (rng.choice([-10000, 10000, 0, 5, -5, 50, -50, 300, -300, rng.randrange(-32768, 32768)]) & 0xFFFF).to_bytes(2, "little")
+            t[base + D.O_REFUSALS + k] = rng.choice([0, 1, 2, 3, 4, 0xFF])
+            t[base + D.O_TREATY + k] = rng.choice([0, 0, 1, 2, 3, 4, 5, 6])
+            t[base + D.O_PREV_TREATY + k] = rng.choice([0, 6, 3])
+            t[base + D.O_ATT + k] = rng.choice([0xCE, 0xE0, 5, 0xF0, rng.randrange(256)])
+            t[base + D.O_V7E4 + k] = rng.choice([0xFF, 0, 1])
+            t[base + D.O_V727 + k] = rng.choice([0, 1])
+            t[base + D.O_TRADE + k] = rng.choice([0, 0, 1])
+            t[base + D.O_RESEARCH + k] = rng.choice([0, 0, 1])
+            a = base + 0x837 + 2 * k
+            t[a:a + 2] = rng.choice([0xFFFF, 0, 3]).to_bytes(2, "little")
+            a = base + 0x857 + 4 * k
+            t[a:a + 4] = rng.choice([0, 199, 200, 5000]).to_bytes(4, "little")
+            pw = base + D.O_POWER + 4 * k
+            t[pw:pw + 4] = rng.choice([0, 100, 5000, 200, rng.randrange(1, 40000)]).to_bytes(4, "little")
+            t[base + D.O_BOND + k] = rng.choice([0, 0, 5])
+        t[base + 0x7CB] = rng.choice([0xFF, 0, 1, 2, 3])
+        t[base + D.O_PICK_B2] = rng.choice([0, 0, 1])
+    return t
 
 
 def planner_table(rng: random.Random, t: bytearray, n: int):
@@ -53,7 +90,7 @@ def planner_table(rng: random.Random, t: bytearray, n: int):
                 a = base + D.O_V6FF + 2 * k
                 t[a:a + 2] = rng.choice([1, 5, 0]).to_bytes(2, "little")
             pw = base + D.O_POWER + 4 * k
-            t[pw:pw + 4] = rng.choice([1000, 5000, 200, 20000]).to_bytes(4, "little")
+            t[pw:pw + 4] = rng.choice([1000, 5000, 200, 20000, rng.randrange(1, 40000), rng.randrange(1, 40000)]).to_bytes(4, "little")
             if rng.random() < 0.25:
                 t[base + D.O_TRADE + k] = 1
             if rng.random() < 0.2:
@@ -65,6 +102,15 @@ def planner_table(rng: random.Random, t: bytearray, n: int):
         t[a:a + 2] = rng.choice([0, 10, 60, 100, 1025]).to_bytes(2, "little")
     sd = 35000 + n * rng.randrange(0, 3000) + rng.randrange(n) + rng.choice([0, 0, 1])
     return t, sd
+
+
+class _Log(list):
+    def __init__(self, target):
+        super().__init__()
+        self.target = target
+
+    def append(self, x):
+        self.target.append(x)
 
 
 class ForcedRng:
@@ -96,12 +142,48 @@ class AiCheck(C.Check):
         self.partner: dict = {}
         self.galaxy = 0
         self.flux = 0
+        self.tstub_on = False
+        self.mmodel = []
+        self.offer_chance = tuple(int.from_bytes(self.o.read(0x178D54 + 2 * i, 2), 'little', signed=True) for i in range(8))
         self.tstub: dict = {}
         self.o.replace(STUB_TEMPER, self._temper_stub)
+        self.mlog: list = []
+        self.wt: dict = {}
+        self.offers: list = []
+        self.offer_glob = (0, 0)
+        self.o.replace(STUB_WAR_TALK, lambda o, r: self._msg_stub(o, r, "war_talk"))
+        self.o.replace(STUB_WISHES, lambda o, r: self._msg_stub(o, r, "wishes"))
+        self.o.replace(STUB_OFFER, self._offer_stub, ret_pop=12)
+        self.o.replace(STUB_QUEUE, self._queue_stub)
         self.talk: list = []
         self.o.replace(STUB_PEACE_PARTNER, self._partner_stub)
         self.o.replace(STUB_TALK1, self._talk_stub)
         self.o.write(STUB_TALK2, b"\xC3")
+
+    def _msg_stub(self, o, regs, name):
+        a, b = regs["eax"] & 0xFFFF, regs["edx"] & 0xFFFF
+        a = a - 0x10000 if a & 0x8000 else a
+        b = b - 0x10000 if b & 0x8000 else b
+        self.mlog.append((name, a, b))
+        v = self.wt.get((name, a, b), 0)
+        if v:
+            o.w8(self.player + a * D.REC + D.O_EV_POOL + b, v)
+        return None
+
+    def _offer_stub(self, o, regs):
+        sp = regs["esp"]
+        args = (regs["eax"] & 0xFFFF, regs["edx"] & 0xFFFF, regs["ecx"] & 0xFFFF, regs["ebx"] & 0xFFFF,
+                (o.r32(sp + 4), o.r32(sp + 8), o.r32(sp + 12)))
+        self.mlog.append(("offer",) + args)
+        ok = self.offers[len(self.mlog) % len(self.offers)] if self.offers else 0
+        if ok:
+            o.w16(G_OFFER_W, self.offer_glob[0])
+            o.w8(G_OFFER_B, self.offer_glob[1])
+        return ok
+
+    def _queue_stub(self, o, regs):
+        self.mlog.append(("queue_offer", regs["eax"] & 0xFFFF, regs["edx"] & 0xFFFF))
+        return None
 
     def _forced_rnd(self, o, regs):
         return self.frng.rnd(regs["eax"] & 0xFFFFFFFF)
@@ -110,7 +192,14 @@ class AiCheck(C.Check):
         return self.partner.get(regs["eax"] & 0xFFFF, -1) & 0xFFFFFFFF
 
     def _temper_stub(self, o, regs):
-        return self.tstub.get(regs["eax"] & 0xFFFF, 0)
+        if self.tstub_on:                       # the war planner calls it without a partner: injected value
+            return self.tstub.get(regs["eax"] & 0xFFFF, 0)
+        a, b = regs["eax"] & 0xFFFF, regs["edx"] & 0xFFFF
+        b = b - 0x10000 if b & 0x8000 else b
+        pers = o.r8(self.player + a * D.REC + D.O_PERS)
+        if pers == 4 and o.r8(self.player + a * D.REC + D.O_V727 + b) == 1:
+            return 6
+        return pers
 
     def _talk_stub(self, o, regs):
         self.talk.append((regs["eax"] & 0xFFFF, regs["edx"] & 0xFFFF))
@@ -118,6 +207,29 @@ class AiCheck(C.Check):
 
     def model(self, t, n, state, stardate, diff, mode):
         d = super().model(t, n, state, stardate, diff, mode)
+        self.mmodel = []
+
+        def war_talk(a, b):
+            self.mmodel.append(("war_talk", a, b))
+            v = self.wt.get(("war_talk", a, b), 0)
+            if v:
+                d.set8(a, D.O_EV_POOL, b, v)
+
+        def wishes(a, b):
+            self.mmodel.append(("wishes", a, b))
+            v = self.wt.get(("wishes", a, b), 0)
+            if v:
+                d.set8(a, D.O_EV_POOL, b, v)
+
+        def build_offer(eax, edx, ecx, ebx, stack):
+            self.mmodel.append(("offer", eax, edx, ecx, ebx, stack))
+            return self.offers[(len(self.mmodel)) % len(self.offers)] if self.offers else 0
+        d.war_talk, d.wishes, d.build_offer = war_talk, wishes, build_offer
+        d.offer_globals = self.offer_glob
+        real_append = d.effects.append
+        d.effects = _Log(self.mmodel)
+        d.tables = D.Tables(d.tables.race_attitude, d.tables.temper_relation, d.tables.bond_turns, d.tables.reward_pct,
+                            d.tables.threat_bias, self.offer_chance)
         if self.forced:
             self.frng = ForcedRng(self.fseed, state)
             self.calls_model = self.frng
@@ -167,6 +279,8 @@ class AiCheck(C.Check):
             if not want(name):
                 return
             self.talk = []
+            self.mlog = []
+            self.tstub_on = name == "planner"
             d = self.model(t, n, state, stardate, diff, mode)
             self.poke(t, n, state, stardate, diff, mode)
             o.w8(G_GALAXY, self.galaxy)
@@ -177,6 +291,8 @@ class AiCheck(C.Check):
                 self.bad.append((name, case, "oracle error", str(e)))
                 return
             log = fn_model(d) or []
+            if self.mlog != self.mmodel:
+                self.bad.append((name, case, "stub calls", self.mlog[:6], self.mmodel[:6]))
             if self.forced and self.frng.calls != d.rng.calls:
                 self.bad.append((name, case, "draw arguments", self.frng.calls[:12], d.rng.calls[:12]))
             if bytes(d.t) != bytes(t):
@@ -185,7 +301,23 @@ class AiCheck(C.Check):
             if self.talk != [(i, k) for (_, i, k) in [x for x in log if x[0] == "peace_talk"]] and name == "peace":
                 self.bad.append((name, case, "talk list", self.talk, log))
 
+        self.wt = {}
+        for kind_ in ("war_talk", "wishes"):
+            for x in range(8):
+                for y in range(8):
+                    if rng.random() < 0.3:
+                        self.wt[(kind_, x, y)] = rng.choice([0x53, 0x61, 0x13, 0x40])
+        self.offers = [rng.choice([0, 1]) for _ in range(5)]
+        self.offer_glob = (rng.randrange(0x10000), rng.randrange(256))
+        tm = message_table(rng, t, n)
         a, b = C.pair(rng, n)
+        kk = rng.randrange(0, 0x19)
+        go("messages", lambda: o.call(ADDR["messages"]), lambda d: A.ai_messages(d), case=n, t=tm)
+        go("react_event", lambda: o.call(ADDR["react_event"], eax=a, edx=b), lambda d: A.react_to_event(d, a, b), case=(a, b), t=tm)
+        go("pact_event", lambda: o.call(ADDR["pact_event"], eax=a, edx=b), lambda d: A.pact_event_message(d, a, b), case=(a, b), t=tm)
+        go("counter", lambda: o.call(ADDR["counter"], eax=a, edx=b, ebx=kk), lambda d: A.war_counter_message(d, a, b, kk), case=(a, b, kk), t=tm)
+        go("ally_war_msg", lambda: o.call(ADDR["ally_war_msg"], eax=a, edx=b), lambda d: A.ally_war_message(d, a, b), case=(a, b), t=tm)
+        go("ally_peace_msg", lambda: o.call(ADDR["ally_peace_msg"], eax=a, edx=b), lambda d: A.ally_peace_message(d, a, b), case=(a, b), t=tm)
         go("react", lambda: o.call(ADDR["react"]), lambda d: A.ai_react_events(d), case=n)
         go("scare", lambda: o.call(ADDR["scare"]), lambda d: A.scare_events(d), case=n)
         go("cascade", lambda: o.call(ADDR["cascade"], eax=a, edx=b), lambda d: A.ally_attacked(d, a, b), case=(a, b))

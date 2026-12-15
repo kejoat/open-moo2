@@ -106,6 +106,7 @@ class Tables:
     bond_turns: tuple = (5, 10, 20, 5, 50, 40, 5, 0, 0, 0)     # treaty protection length by personality value
     reward_pct: tuple = (0, 5, 5, 10, 15, 20, 0, 0, 0, 0)
     threat_bias: tuple = (40, 30, 20, 5, 0, -10, 50, 0)        # data 0x178cdc, by personality value (#101)
+    offer_chance: tuple = (0, 0, 0, 0, 0, 0, 0, 0)             # data 0x178d54, by personality value; values read from the data (#101)
 
 
 @dataclass
@@ -121,6 +122,10 @@ class Dip:
     galaxy_size: int = 0                     # global 0x191CB2 (byte): 0 small .. 4 huge (AI initiative, #101)
     flux_state: int = 0                      # global 0x192BF6 (byte): state of event slot 9 (hyperspace flux), 2/4/6 = running
     peace_partner: Callable | None = None    # (ai) -> empire the AI asks to broker peace, -1 none; injected (not ported)
+    build_offer: Callable | None = None      # (ai, other, kind, flag, stack args) -> 1 when an offer was built; injected (not ported)
+    offer_globals: tuple = (0, 0)            # globals 0x193580 (word) and 0x193587 (byte) set by a successful offer
+    war_talk: Callable | None = None         # (ai, human): message routine for an AI at war, 0x4F694; injected (not ported)
+    wishes: Callable | None = None           # (ai, human): the AI's own wishes, 0x501CA; injected (not ported)
     temper_call: Callable | None = None      # (ai) -> personality value of the war planner's call without a partner
     leader_bonus: Callable | None = None     # (player) -> diplomacy bonus of the best officer; injected (leader table)
     near_colony: Callable | None = None      # (a, b) -> (planet, far, value, pop) or None; injected (galaxy tables)
