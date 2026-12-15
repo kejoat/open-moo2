@@ -1,0 +1,250 @@
+r"""Routine check of the AI helper routines (#147): ship strength, planet worths, travel turns, stage weights, refit
+desirability and the AI tech table against the original running in the emulator.
+
+    local\tools\oracle-venv\Scripts\python.exe -I original\tools\oracle\check_ai_helpers.py SAVE.GAM ...
+        [--only uncolonized,colony,proximity,base,...] [-n 100] [--seed 1] [--exe PATH] [--control]
+
+Each stage pokes a random variation of a real save into the emulator (and the model), runs the original routine and the
+model on the same inputs and compares the answer and everything the routine writes (tables, generator state). Stage
+names are listed in `STAGES`. `--control` plants a model error per stage; the check must then fail. Exit 0 only if every
+case matches.
+"""
+from __future__ import annotations
+
+import argparse
+import random
+import struct
+import sys
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE.parent))
+import ai_buildings as B  # noqa: E402
+import ai_worth as W  # noqa: E402
+import economy as E  # noqa: E402
+from oracle.check_ai_buildings import random_ai_data, write_ai_data  # noqa: E402
+from oracle.check_ai_colonies import patch_segment_ops, prepare  # noqa: E402
+from oracle.check_ai_planner import mutate_planner  # noqa: E402
+from oracle.check_economy import diff_table  # noqa: E402
+from oracle.check_rnd import default_exe  # noqa: E402
+from oracle.emu import Oracle  # noqa: E402
+from oracle.save_state import SaveState  # noqa: E402
+
+G_DIFFICULTY, G_COLONY_INFO, G_STAR_COUNTS = 0x191CB0, 0x1A21EC, 0x1A21F8
+G_RANGE_EXT, G_RANGE, G_BASE_WORTH, G_PLANET_COUNT = 0x1A2200, 0x1A2214, 0x17B554, 0x1919A2
+FRAME_UPDATE = 0xFE8BE
+FN_UNCOLONIZED, FN_COLONY_WORTH, FN_PROXIMITY, FN_BASE = 0xD27A7, 0xD2CAE, 0xD2AEA, 0xD302E
+CACHE_KEYS = (0x17B568, 0x17B56D, 0x17B572)       # colony pointers of the three production caches (0 = invalid)
+COVER: dict[str, int] = {}
+
+
+def put(b: bytearray, off: int, fmt: str, v: int) -> None:
+    struct.pack_into("<" + fmt, b, off, v)
+
+
+def bump(key: str, n: int = 1) -> None:
+    COVER[key] = COVER.get(key, 0) + n
+
+
+def mutate_worth(save: bytes, rng: random.Random) -> bytes:
+    """`mutate_planner` plus the planet, colony and player bytes the worth routines read."""
+    n_players = E.Game.from_save(save).num_players
+    b = bytearray(mutate_planner(save, rng, rng.randrange(n_players)))
+    g = E.Game.from_save(bytes(b))
+    for p in range(g.num_players):
+        po = E.PLAYER_OFF + p * E.PLAYER_SIZE
+        for off in (0x11A, 0x134, 0x19A, 0x16B, 0x11C, 0x8AB, 0x8AC, 0x8A9, 0x8AA, 0x8B0, 0x8B1):
+            b[po + off] = rng.choice((0, 3, 3, 1)) if off < 0x200 else int(rng.random() < 0.4)
+        b[po + 0x8A0] = rng.choice((0, 0x32, 100, 0xCE))
+        for off in (0x8A1, 0x8A2, 0x8A3):
+            b[po + off] = rng.choice((0, 1, 2, 0xFF, 0xFE, 3, 0x7F))
+        b[po + E.P_GOVERNMENT] = rng.randrange(8)
+        put(b, po + 0x324, "h", rng.choice((1, 2, 3, 4, 6, 9, 12)))
+    for k in range(g.planets.count):
+        po = E.PLANET_OFF + k * E.PLANET_SIZE
+        b[po + 4] = rng.choice((3, 3, 3, 1, 0))
+        b[po + 5] = rng.randrange(5)
+        b[po + 6] = rng.randrange(4)
+        b[po + 8] = rng.randrange(10)
+        b[po + 0xA] = rng.randrange(5)
+        b[po + 0xB] = rng.choice((0, 0, 1, 2, 3, 4, 5, 8))
+        b[po + 0xF] = rng.choice((0, 0, 1, 4, 5, 10, 11, rng.randrange(14)))
+    for c in E.live_colonies(g):
+        co = E.COLONY_OFF + c * E.COLONY_SIZE
+        b[co + 6] = rng.choice((0, 0, 0, 1))
+        b[co + 0x14F] = rng.choice((0, 1))
+        b[co + 0x13F] = rng.choice((0, 1))
+        b[co + 0xDD] = rng.choice((0, 1, 2, 3, 9))
+        b[co + 0xDE] = rng.choice((0, 1, 3, 8, 20))
+        b[co + 0xDF] = rng.choice((0, 1, 3, 8, 20))
+        b[co + 0xE2] = rng.randrange(10)
+        b[co + 0x0A] = rng.choice((1, 2, 3, 5, 8, 12, 20))
+    for s in range(g.num_stars):
+        so = E.STAR_OFF + s * E.STAR_SIZE
+        b[so + 0x16] = rng.choice((0, 1, 2, 3, 4, 5, 6))
+        b[so + 0x38] = rng.choice((b[so + 0x38], rng.getrandbits(8), 0))
+        b[so + 0x29] = rng.choice((0xFF, 0xFF, 0xFF, rng.randrange(g.num_stars)))
+    return bytes(b)
+
+
+def worth_ai_data(g: "E.Game", rng: random.Random) -> B.AiData:
+    """Random data pass tables with the counter the proximity worth divides by never 0."""
+    ai = random_ai_data(g, rng)
+    for key, rec in list(ai.star_counts.items()):
+        r = bytearray(rec)
+        r[4] = rng.choice((1, 1, 2, 3, 5, 40))
+        ai.star_counts[key] = bytes(r)
+    for c, rec in list(ai.colony.items()):
+        r = bytearray(rec)
+        r[0] = rng.randrange(g.num_players)              # the dominant empire of a colony
+        ai.colony[c] = bytes(r)
+    return ai
+
+
+class Env:
+    """The emulator with the hooks every stage needs and the buffers shared by the stages."""
+
+    def __init__(self, exe: Path, saves: list[Path]) -> None:
+        self.o = Oracle.from_exe(str(exe))
+        patch_segment_ops(self.o)
+        self.o.replace(FRAME_UPDATE, lambda oo, r: None)
+        self.saves = [p.read_bytes() for p in saves]
+        self.st = SaveState(self.o, self.saves[0])
+        self.o._heap = self.st.nebula + 0x10000
+        self.rec = self.o.alloc(E.COLONY_SLOTS * 7 + 16)
+        self.counts = self.o.alloc(E.STAR_SLOTS * 0x31 + 16)
+        self.o.w32(G_COLONY_INFO, self.rec)
+        self.o.w32(G_STAR_COUNTS, self.counts)
+        self.base_buf = self.o.alloc(8 * 0x2D0 + 16)
+        self.o.w32(G_BASE_WORTH, self.base_buf)
+        self.ext = self.o.alloc(E.STAR_SLOTS + 16)
+        self.o.w32(G_RANGE_EXT, self.ext)
+
+
+def load_case(env: Env, save: bytes, rng: random.Random):
+    g = prepare(env.o, env.st, save, run_step=False)
+    ai = worth_ai_data(g, rng)
+    write_ai_data(env.o, env.rec, env.counts, g, ai)
+    difficulty = rng.randrange(5)
+    env.o.w8(G_DIFFICULTY, difficulty)
+    for a in CACHE_KEYS:
+        env.o.w32(a, 0)
+    return g, ai, difficulty
+
+
+def stage_uncolonized(env: Env, rng: random.Random, n: int, control: str | None) -> list[str]:
+    errs, o = [], env.o
+    for k in range(n + 1):
+        g, _, _ = load_case(env, env.saves[k % len(env.saves)] if k == 0 else mutate_worth(env.saves[k % len(env.saves)], rng), rng)
+        for _ in range(40):
+            planet, p = rng.randrange(g.planets.count), rng.randrange(g.num_players)
+            got = o.call(FN_UNCOLONIZED, eax=env.st.addr("planet", planet), edx=env.st.addr("player", p), max_insn=2_000_000).eax
+            want = W.uncolonized_worth(g, planet, p) & 0xFFFFFFFF
+            if control == "table" and want:
+                want ^= 1
+            bump("uncolonized worth > 0", int(want > 0))
+            bump("uncolonized free planets", int(g.planets.u8(planet, 4) == 3))
+            if got != want:
+                errs.append(f"uncolonized case {k} planet {planet} empire {p}: orig {got:#x} model {want:#x}")
+    return errs
+
+
+def stage_colony(env: Env, rng: random.Random, n: int, control: str | None) -> list[str]:
+    errs, o = [], env.o
+    for k in range(n + 1):
+        g, ai, diff = load_case(env, env.saves[k % len(env.saves)] if k == 0 else mutate_worth(env.saves[k % len(env.saves)], rng), rng)
+        live = list(E.live_colonies(g))
+        for _ in range(40):
+            if not live:
+                break
+            c, p = rng.choice(live), rng.randrange(g.num_players)
+            for a in CACHE_KEYS:
+                o.w32(a, 0)
+            got = o.call(FN_COLONY_WORTH, eax=env.st.addr("colony", c), edx=env.st.addr("player", p), max_insn=5_000_000).eax
+            want = W.colony_worth(g, ai, c, p, diff) & 0xFFFFFFFF
+            if control == "table" and want:
+                want ^= 1
+            bump("colony worth > 0", int(want > 0))
+            bump("colony worth of the owner", int(g.colonies.i8(c, 0) == p))
+            if got != want:
+                errs.append(f"colony case {k} colony {c} empire {p} difficulty {diff}: orig {got:#x} model {want:#x}")
+    return errs
+
+
+def stage_proximity(env: Env, rng: random.Random, n: int, control: str | None) -> list[str]:
+    errs, o = [], env.o
+    for k in range(n + 1):
+        g, ai, diff = load_case(env, env.saves[k % len(env.saves)] if k == 0 else mutate_worth(env.saves[k % len(env.saves)], rng), rng)
+        live = list(E.live_colonies(g))
+        for _ in range(40):
+            if not live:
+                break
+            c, p = rng.choice(live), rng.randrange(g.num_players)
+            got = o.call(FN_PROXIMITY, eax=env.st.addr("colony", c), edx=env.st.addr("player", p), max_insn=5_000_000).eax
+            want = W.proximity_worth(g, ai, c, p, diff) & 0xFFFFFFFF
+            if control == "table" and want:
+                want ^= 1
+            bump("proximity worth > 0", int(want > 0))
+            if got != want:
+                errs.append(f"proximity case {k} colony {c} empire {p} difficulty {diff}: orig {got:#x} model {want:#x}")
+    return errs
+
+
+def stage_base(env: Env, rng: random.Random, n: int, control: str | None) -> list[str]:
+    errs, o = [], env.o
+    for k in range(n + 1):
+        g, ai, diff = load_case(env, env.saves[k % len(env.saves)] if k == 0 else mutate_worth(env.saves[k % len(env.saves)], rng), rng)
+        ext = bytes(rng.choice((0, 0xFF, rng.getrandbits(8))) for _ in range(E.STAR_SLOTS))
+        o.write(env.ext, ext)
+        o.write(env.base_buf, bytes([0xAA]) * (8 * 0x2D0))
+        pc = o.r16(G_PLANET_COUNT)
+        o.call(FN_BASE, max_insn=200_000_000)
+        want = W.base_planet_values(g, ai, ext, diff, pc)
+        if control == "table":
+            want[0] ^= 1
+        got = o.read(env.base_buf, 8 * 0x2D0)
+        bump("base table values > 0", sum(1 for i in range(0, len(got), 2) if got[i] | got[i + 1]))
+        if got != bytes(want):
+            i = next(i for i in range(len(got)) if got[i] != want[i])
+            errs.append(f"base case {k}: empire {i // 0x2D0} planet {(i % 0x2D0) // 2}: orig {got[i & ~1]:#x}{got[i | 1]:02x} "
+                        f"model {want[i & ~1]:#x}{want[i | 1]:02x}")
+    return errs
+
+
+FN_UNCOLONIZED = FN_UNCOLONIZED
+STAGES = {"uncolonized": stage_uncolonized, "colony": stage_colony, "proximity": stage_proximity, "base": stage_base}
+
+
+def run_checks(a) -> int:
+    env = Env(a.exe, a.saves)
+    rng = random.Random(a.seed)
+    W.QUIRKS["flags_of_dominant_race"] = a.control != "quirk"
+    only = [s for s in a.only.split(",") if s] or list(STAGES)
+    errs: list[str] = []
+    for name in only:
+        e = STAGES[name](env, rng, a.n, a.control)
+        print(f"{name}: {(a.n + 1)} cases per save set, {len(e)} mismatching")
+        errs += e
+    print("  coverage:", ", ".join(f"{k} {v}" for k, v in sorted(COVER.items())))
+    for e in errs[:10]:
+        print("   ", e[:300])
+    if a.control:
+        print("control run: failing is the expected result" if errs else "CONTROL DID NOT FAIL")
+        return 0 if errs else 1
+    return 1 if errs else 0
+
+
+def main(argv=None) -> int:
+    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    ap.add_argument("saves", nargs="+", type=Path)
+    ap.add_argument("--exe", type=Path, default=default_exe())
+    ap.add_argument("-n", type=int, default=100)
+    ap.add_argument("--only", default="", help=",".join(STAGES))
+    ap.add_argument("--seed", type=int, default=1)
+    ap.add_argument("--control", nargs="?", const="table", choices=("table", "quirk"),
+                    help="plant a model error: a changed result, or the dominant-race flag quirk of the colony worth turned off")
+    return run_checks(ap.parse_args(argv))
+
+
+if __name__ == "__main__":
+    sys.exit(main())

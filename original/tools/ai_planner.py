@@ -31,6 +31,8 @@ import ai_buildings as B  # noqa: E402
 import ai_colonies as AC  # noqa: E402
 import ai_needs as N  # noqa: E402
 import economy as E  # noqa: E402
+import ship_design as S  # noqa: E402
+import ship_design_ai as SA  # noqa: E402
 from economy import s16, tdiv  # noqa: E402
 
 Q_NOTHING_YET, Q_TRADE_PENDING = 0xFFDA, 0xFFDB          # queue words: "nothing chosen yet", "trade goods once done"
@@ -83,6 +85,32 @@ class PlannerInputs:
     design_rules: object | None = None  # ship_design.Rules (the drive table)
     colony_name: bytes = bytes(16)     # name of the colony ship / transport designs (read from the game's own text table)
     transport_name: bytes = bytes(16)
+
+
+@dataclass
+class DesignContext:
+    """Globals the AI design routine reads besides the player table: the current-player global, the speed bonus flag,
+    the stardate, the difficulty, the "no design" global and the hull class names (game texts, supplied at run time)."""
+    rules: object
+    hull_names: list
+    difficulty: int = 2
+    no_design: int = 0
+    current: int = 0
+    speed_flag: int = 0
+    stardate: int = 35000
+    tactical_off: int = 0
+
+
+def top_class_design_loader(g: "E.Game", ctx: DesignContext) -> Callable[[int, bytearray], None]:
+    """The top hull class design loader (0x56460): the AI design routine for hull class 5 on the empire's technology, then
+    the class name copied over the record's name field. Draws from the generator like the original."""
+    def load(p: int, buf: bytearray) -> None:
+        w = S.World(ctx.rules, bytearray(g.players.data), ctx.current, g.num_players, ctx.speed_flag, ctx.stardate)
+        w.globals["tactical_off"] = ctx.tactical_off
+        SA.ai_design_ship(w, g.rng, p, buf, 5, ctx.no_design, ctx.difficulty, ctx.hull_names)
+        name = ctx.hull_names[5] + b"\0"
+        buf[0:len(name)] = name
+    return load
 
 
 # --- small helpers --------------------------------------------------------------------------------------------------
