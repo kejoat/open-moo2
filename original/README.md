@@ -220,7 +220,15 @@ an area map of the 273 in-place edits: [`docs/re/patch-150.md`](../docs/re/patch
   scale, monsters have their own pictures; a star has icon slots (own fleet first, ordered fleets top left). Foreign
   fleets show only within scan range against their stealth; in 1.31 only *damaged* cloak bits hide a ship (a quirk),
   shieldless monsters are visible only at explored stars, and a special player byte lets a viewer see everything.
-  Open (#113): movement lines and arrival texts, selection blink, small star flags.
+  **Movement lines and arrival texts (#113, verified 2026-12-15 on 15 captures):** own fleets get a green, all others
+  a red 8-entry dash pattern from the icon centre to the star centre, drawn before the icons and under the stars; the
+  arrival text is a string from the player's tables plus the turns left, right-aligned at the icon. When any icon is in
+  transit the original sorts its icon list with its unstable C library sort, which decides the top icon of crowded
+  stars (#130, ported). Fleet icons stop star picking (#117). Open: selected-fleet lines and blink, star flags.
+- **Colonies list** (#114, [`colonies-list.md`](../docs/re/colonies-list.md); *verified 2026-12-15*, 13 captures equal
+  except the pointer and the star map box): rows, texts, sorting by 7 keys, scrolling, hover, BUY states, blockade,
+  autobuild and squeezed pops. Colony byte +0x129 is the autobuild flag, u16 +0x12C the BC paid this turn. Open: the
+  star map box, morale faces, colony event texts.
 - **Star system popup** (#88, [`docs/re/star-system-popup.md`](../docs/re/star-system-popup.md); *verified
   2026-12-15*, the whole popup box equals two headless captures pixel for pixel, fleet icons ignored): a frame picture
   placed by a quadrant rule from the star's screen position; explored stars show the orbits, unexplored ones a title
