@@ -90,7 +90,10 @@ extracts to 352 `.LBX` files (English only: no `H?STRNGS.LBX`, no `INSTALL.LBX`)
 27 LBX plus the English 1.31 EXE, the German one 17 LBX plus the German 1.31 EXE; every LBX hash was already in the
 edition table, compression is deflate only (own inflate, no zlib). The importer takes an archive only next to a full
 source (alone: error `patch-only-source`) and takes the 1.31 English or German texts from it. Classic with only the
-1.30 English texts shows a one-time warning that points to the patch. MDS/MDF disc images are read too.
+1.30 English texts shows a one-time warning that points to the patch. MDS/MDF disc images are read too. The German
+1.30 box CD already holds the official 1.31 English string table and help file (the only two text files the English
+patch carries), so next to that CD the English archive adds nothing; the importer says so in a note (#83, verified
+2026-12-15).
 
 **1.50 patch internals (#66, *verified* live 2026-12-14 unless marked):** the patch loader reads its extension from a
 fixed EXE offset and computes the code/data bases itself; it never reads the bytes it patches (all 1,277 hook sites
@@ -431,7 +434,10 @@ taken; the home orbit pick accepts occupied orbits (homes can have fewer than 3 
 is shared by all players; monster upgrade entry 4 equals entry 1; the stranded-leader limit is compared with the map
 zoom variable; the nebula mask is read 4 bytes early; the wormhole shuffle uses 1-based values as 0-based indices;
 ties are ordered by the unstable Watcom `qsort` (ported). Open: the 250-body limit step (never hit), advanced-start
-colonies, other languages, 1.40b23/1.50.
+colonies, other languages, 1.40b23/1.50. **In the remake (#85):** the generator is ported to C++ (`sim/galaxy_generator`)
+with its rule values in our own published rule-table format (`data/rules/classic-1.31/galaxy.rules`, format in
+`docs/tools/rule-tables.md`, design in `docs/design/rule-tables.md`); all 12 recorded new games match the model in
+draw count and every field (data-gated test, case file from `tools/galaxygen_cases.py`, kept under `local/`).
 
 ## Economy (#68, [`docs/re/economy.md`](../docs/re/economy.md))
 
