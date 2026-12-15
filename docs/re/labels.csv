@@ -1248,7 +1248,6 @@ address,name,comment
 0x000d27a7,ai_free_planet_worth,"(planet, empire) -> worth/64 capped at 65535: population limit, minerals, richness, special bonuses, climate and gravity scaling. Static, not modelled (#127)."
 0x000d33d1,ai_refit_gain,"(ship=EAX) -> desirability of refitting the ship to the empire's newest design (drive, computer, armour, weapon strengths against the AI technology table), 0 when the design is the same. Static, not modelled (#127)."
 0x000d356f,ai_cmp_refit_gain,comparator of two refit list entries: desirability dwords at +2. Static (#127).
-0x000dc47c,ai_tech_levels,"(table=EAX) : fills the 0x15-byte per-empire AI technology table (best weapon, shield, armour, computer levels). Static, not modelled (#127)."
 0x000dbe84,ai_stage_weights,"() : the defensive stage weights of the AI. Static, not modelled (#127)."
 0x0005ef17,ai_strength_vs_fleet,"(ship=EAX, shield of the foe=EDX) -> strength of a ship against ships: 0x5ef4b with the best shield value. Static, not modelled; a stand-in in the data pass check (#127)."
 0x0005ef09,ai_strength_in_nebula,(ship=EAX) -> strength against ships in a nebula (0x5ef4b without shield). Static (#127).
