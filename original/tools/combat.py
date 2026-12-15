@@ -17,6 +17,7 @@ from __future__ import annotations
 import struct
 from dataclasses import dataclass, field
 
+import ground
 from moo2rng import Moo2Rng
 
 # --- numeric rule constants (1.31 data object, verified equal by check_combat.py) -----------------------------------
@@ -212,12 +213,12 @@ QSHIP_FIELDS = {"owner": (0x0, "B"), "hull_class": (0x1, "B"), "state": (0x6, "B
 QShip = _record_class("QShip", QSHIP_REC, QSHIP_FIELDS, {})
 
 # Player record fields read by combat (offsets of the 0xEA9-byte player record)
-PLAYER_FIELDS = {"race_defence": (0x8A5, "b"), "race_attack": (0x8A6, "b"), "fast_ships": (0x8BC, "B")}
+PLAYER_FIELDS = {"control": (0x28, "B"), "race_defence": (0x8A5, "b"), "race_attack": (0x8A6, "b"), "fast_ships": (0x8BC, "B")}
 Player = _record_class("Player", PLAYER_REC, PLAYER_FIELDS, {})
 
 # Leader record (0x3B bytes): skill bit fields read by the combat bonuses
 LEADER_REC = 0x3B
-LEADER_FIELDS = {"skills_a": (0x2A, "B"), "skills_b": (0x2B, "B"), "unavailable": (0x37, "B")}
+LEADER_FIELDS = {"skills_c": (0x26, "B"), "skills_a": (0x2A, "B"), "skills_b": (0x2B, "B"), "unavailable": (0x37, "B")}
 Leader = _record_class("Leader", LEADER_REC, LEADER_FIELDS, {})
 
 
@@ -303,6 +304,8 @@ class Battle:
         self.fighter_bomb_type = [0] * 9                 # s16 per player (0x191242): the bomb weapon of its fighters
         self.fighter_beam_type = [0] * 9                 # s16 per player (0x191254): the beam weapon of its fighters
         self.capture = lambda ship, target, boarders, x, y: None   # 0x37da8: boarding by a capture stack (weapon 28)
+        self.ground_rules = ground.GroundRules()        # tables of the ground fight (0xec15c family)
+        self.take_ship = lambda t, x, y, flag: None     # 0x38312: the boarders take the ship (+ texts, sounds)
         # ship fire loop (0x38b5e): the routines it calls
         self.pre_weapon_specials = lambda i, t, flag: None            # 0x3b332
         self.beam_weapon = lambda i, t, weapon, mods, flag: (0, 0, 0, 0)   # 0x394f7 family: (flags, hit total, total2, reflected)
@@ -1745,6 +1748,64 @@ class Battle:
         if bits & 2:
             return s16((self.officer_level(officer) + 1) * 3)
         return 0
+
+    # --- ground fight: boarding (0x37da8) ---------------------------------------------------------------------------
+    def _fleet_leader_bonus(self, owner: int, which: str) -> int:
+        """0x35fda (commando bonus, helper 0x36036) and 0x360aa (security bonus, helper 0x36106): the largest bonus
+        (signed 16 bit, at least 0) of the leaders of the owner's ships that take part (not departed, not removed,
+        leader >= 0). Commando: leader byte +0x26 bit 4 = (level + 1) x 2, bit 8 = (level + 1) x 3. Security: byte
+        +0x2b bit 0x10 = (level + 1) x 2, bit 0x20 = (level + 1) x 3."""
+        best = 0
+        for j in range(s16(self.count)):
+            s = self.ships[j]
+            if s.owner == (owner & 0xFFFF) and s.departed == 0 and s.removed == 0 and s16(s.leader) >= 0:
+                ld = self.leaders[s.leader]
+                bits, lo, hi = (ld.skills_c, 4, 8) if which == "commando" else (ld.skills_b, 0x10, 0x20)
+                v = 0
+                if bits & lo:
+                    v = (self.officer_level(s.leader) + 1) * 2
+                elif bits & hi:
+                    v = (self.officer_level(s.leader) + 1) * 3
+                if s16(best) < s16(v):
+                    best = v
+        return s16(best)
+
+    def resolve_capture(self, a: int, t: int, n: int, x: int, y: int) -> None:
+        """0x37da8 without texts and sounds: ship `a` sends `n` boarders at ship `t`. Nothing happens between ships of one
+        owner. The boarders fight the target's marines in rounds of ground combat (section 7c) until one side is
+        gone; the survivors become the target's marine byte; a won fight hands the ship over to `take_ship` (which
+        gets the text flag: 0 when the winner's side is a human player's, otherwise 1)."""
+        A_, T_ = self.ships[a], self.ships[t]
+        if A_.owner == T_.owner:
+            return
+        marines = T_.marines
+        n = s16(n)
+        bonus_a = self._fleet_leader_bonus(A_.owner, "commando")
+        bonus_t = s16(self._fleet_leader_bonus(T_.owner, "commando") + self._fleet_leader_bonus(T_.owner, "security")
+                      + self.has_special(t, SP_SECURITY) * 0x14)
+        sa, sb = ground.board_setup(self.ground_rules, bytes(self.player_buf), A_.owner, n, bonus_a, T_.owner,
+                                    marines, bonus_t)
+        count_a, count_b = n, marines
+        while count_a > 0 and count_b > 0:
+            ground.round_(self.rnd, sa, sb)
+            if ground.s8(sa[0x19]) > -1:
+                count_a = s16(count_a - 1)
+            if ground.s8(sb[0x19]) > -1:
+                count_b = s16(count_b - 1)
+        g10, g12 = self.extra.get(0x18AB10, (2, 0))[1], self.extra.get(0x18AB12, (2, 0))[1]
+        quiet_t = (g10 if T_.owner == self.attacker_player else g12) == 0 and self._human_slot(T_.owner)
+        quiet_a = self.extra.get(0x191900, (2, 0))[1] == 0 and self._human_slot(A_.owner)
+        flag = 0 if (quiet_t or quiet_a) else 1
+        if count_a > 0:
+            count_a = s16(count_a - count_b)
+            T_.marines = count_a
+            self.take_ship(t, x, y, flag)
+        else:
+            T_.marines = count_b
+
+    def _human_slot(self, owner: int) -> bool:
+        """Player number below 8 whose control byte (+0x28) is 0x64."""
+        return owner < 8 and self.players[owner].control == 0x64
 
     def special_gyro(self, a: int, t: int, shots: int) -> None:
         """0xac136 (effects off): the gyro weapon (weapon 34) adds to the target's structure damage directly:
