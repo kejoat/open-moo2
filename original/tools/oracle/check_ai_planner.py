@@ -38,6 +38,8 @@ from oracle.save_state import SaveState  # noqa: E402
 FN_PLANNER, FRAME_UPDATE, FN_BEST_PLANET, FN_DOOM = 0xD10EE, 0xFE8BE, 0xD8C79, 0x56460
 FN_COLONY_CALC, FN_PLAYER_CALCS, FN_MEMMOVE, FN_MEAN = 0xE2A70, 0xE2D72, 0x1399FF, 0xCFAE5
 FN_CHOICE_U16, FN_CHOICE_I32 = 0xFE92D, 0xFE96F
+FN_CHEAT, FN_REFRESH = 0xD5E19, 0xD5CEE
+G_I_AI, G_P_AI, G_OUR, G_N_OUR, G_STARDATE, G_DIFFICULTY = 0x1A2234, 0x1A221C, 0x1A222C, 0x1A2238, 0x18AFD8, 0x191CB0
 G_INFO, G_STRENGTHS, G_ENROUTE_H, G_WORTH = 0x1A2204, 0x1A21DC, 0x1A21D8, 0x17B558
 G_COLONY_INFO, G_STAR_COUNTS, G_REFIT = 0x1A21EC, 0x1A21F8, 0x1A21C4
 G_NUM_SHIPS, G_TACTICAL, G_LANG, G_ANOMALY_STATE, G_ANOMALY_STAR = 0x191994, 0x191CB4, 0x191CAE, 0x192C86, 0x192C88
@@ -245,6 +247,98 @@ def cases(o: Oracle, st: SaveState, base: bytes, rng: random.Random, n_cases: in
     return errs
 
 
+def refit_cases(o: Oracle, st: SaveState, base: bytes, rng: random.Random, n_cases: int, control: bool, mem: dict) -> list[str]:
+    """The design refresh of queued warships (0xD5CEE) and the ship upgrade cheat (0xD5E19) with random refit lists."""
+    errs = []
+    for k in range(n_cases + 1):
+        g0 = E.Game.from_save(base)
+        target = rng.randrange(g0.num_players)
+        save = base if k == 0 else mutate_planner(base, rng, target)
+        g = prepare(o, st, save, run_step=False)
+        o.call(0xE2B31, max_insn=80_000_000)
+        for name, t in (("colony", g.colonies), ("player", g.players), ("planet", g.planets), ("star", g.stars),
+                        ("ship", g.ships)):
+            t.data[:] = st.read_table(name)
+        mine = [c for c in E.live_colonies(g) if g.colonies.i8(c, 0) == target]
+        if not mine:
+            continue
+        p = target
+        for i in range(g.num_ships):                                  # hull classes and kinds of the queued ships
+            g.ships.w8(i, 0x10, rng.choice((0, 1, 2, 3, 4, 5, 5)))
+            g.ships.w8(i, 0x11, rng.choice((0, 0, 0, 1)))
+            g.ships.w16(i, 0x65, rng.randrange(g.num_stars))
+        st.write_table("ship", bytes(g.ships.data))
+        for c in mine:                                                # some queue heads hold ships
+            if g.num_ships and rng.random() < 0.5:
+                g.colonies.w16(c, 0x115, -(rng.randrange(g.num_ships) + 100))
+        st.write_table("colony", bytes(g.colonies.data))
+        info = random_info(rng)
+        enroute = bytes(int(rng.random() < 0.3) for _ in range(72 * 10))
+        o.write(mem["info"], info)
+        o.write(mem["enroute"], enroute)
+        for sidx in range(g.num_stars):                               # star masks of empires with colonies there
+            g.stars.w8(sidx, 0x38, rng.choice((0, 1 << p, 1 << p, rng.getrandbits(8))))
+        st.write_table("star", bytes(g.stars.data))
+        stardate = rng.choice((0x88DB, 0x88DC, 0x8000, 40000, 50000))
+        difficulty = rng.randrange(5)
+        o.w32(G_STARDATE, stardate)
+        o.w8(G_DIFFICULTY, difficulty)
+        n = rng.choice((0, 1, 2, 3, 5, 8, 12))
+        refit = bytearray(P.REFIT_SIZE)
+        struct.pack_into("<h", refit, 0, n)
+        for i in range(n + 2):
+            struct.pack_into("<hi", refit, 2 + 6 * i, rng.randrange(max(1, g.num_ships)) if g.num_ships else 0,
+                             rng.choice((-3, 0, 1, 20, 300, 5000, 100000, rng.randrange(1, 900))))
+        o.write(o.r32(G_REFIT) + p * P.REFIT_SIZE, bytes(refit))
+        o.w16(G_I_AI, p)
+        o.w32(G_P_AI, st.addr("player", p))
+        our = [c for c in mine if rng.random() < 0.8]
+        our_buf = b"".join(bytes([c]) + bytes(12) for c in our)
+        o.write(mem["our"], our_buf)
+        o.w32(G_OUR, mem["our"])
+        o.w16(G_N_OUR, len(our))
+        seed = rng.getrandbits(32)
+        o.w32(RNG_STATE, seed)
+        g.rng.state = seed
+        mem["doom_n"] = 0
+        mem["doom_seed"] = seed
+        doom_n = [0]
+
+        def doom_m(pp: int, buf: bytearray) -> None:
+            buf[:] = doom_record(seed, doom_n[0])
+            doom_n[0] += 1
+
+        pi = P.PlannerInputs(ai=B.AiData(), info=N.AiInfo(info), nm=N.NeedsMem(), strengths=b"", enroute_human=enroute,
+                             planet_worth=b"")
+        hooks = P.Hooks(doom_design=doom_m)
+        o.call(FN_REFRESH, max_insn=50_000_000)
+        before = bytes(g.ships.data)
+        P.refresh_queued_designs(g, hooks, p, our)
+        COVER["refresh ships changed"] = COVER.get("refresh ships changed", 0) + sum(
+            before[i * E.SHIP_SIZE:(i + 1) * E.SHIP_SIZE] != bytes(g.ships.data[i * E.SHIP_SIZE:(i + 1) * E.SHIP_SIZE])
+            for i in range(g.num_ships))
+        o.call(FN_CHEAT, max_insn=50_000_000)
+        P.upgrade_cheat(g, pi, hooks, p, refit, stardate, difficulty)
+        if control == "table":
+            refit[3] ^= 1
+        e = diff_table("ship", E.SHIP_SIZE, st.read_table("ship"), bytes(g.ships.data))[:4]
+        got = o.read(o.r32(G_REFIT) + p * P.REFIT_SIZE, P.REFIT_SIZE)
+        if got != bytes(refit):
+            i = next(i for i in range(len(got)) if got[i] != refit[i])
+            e.append(f"refit list differs at +{i:#x}: orig {got[i]:#x} model {refit[i]:#x}")
+        if o.r32(RNG_STATE) != g.rng.state:
+            e.append(f"rng orig {o.r32(RNG_STATE):#x} model {g.rng.state:#x}")
+        if mem["doom_n"] != doom_n[0]:
+            e.append(f"doom design calls orig {mem['doom_n']} model {doom_n[0]}")
+        n_after = struct.unpack_from("<h", refit, 0)[0]
+        COVER["refit entries used"] = COVER.get("refit entries used", 0) + (n - n_after if n_after < n else 0)
+        COVER["refit cases with list"] = COVER.get("refit cases with list", 0) + int(n > 0 and stardate > 0x88DB)
+        if e:
+            e.sort(key=lambda x: x.startswith("ship"))
+            errs.append(f"refit case {k} empire {p}: " + "; ".join(e[:4]))
+    return errs
+
+
 def cover(mem: dict, g: "E.Game", st: SaveState, calls: list, pi) -> None:
     """Count what the cases reached (read from the model's final state)."""
     for c in range(g.num_colonies):
@@ -317,10 +411,17 @@ def run_checks(a) -> int:
                         (G_COLONY_INFO, "rec"), (G_STAR_COUNTS, "counts")):
         o.w32(g_addr, mem[key])
     o.w32(G_REFIT, o.alloc(8 * 0xBBA + 16))
+    mem["our"] = o.alloc(250 * 13 + 16)
+    only = set(a.only.split(",")) if a.only else {"planner", "refit"}
     errs: list[str] = []
-    for sv in saves:
-        errs += cases(o, st, sv, rng, a.n, a.control, mem)
-    print(f"planner: {(a.n + 1) * len(saves)} cases, {len(errs)} mismatching")
+    for name, fn in (("planner", cases), ("refit", refit_cases)):
+        if name not in only:
+            continue
+        e = []
+        for sv in saves:
+            e += fn(o, st, sv, rng, a.n, a.control, mem)
+        print(f"{name}: {(a.n + 1) * len(saves)} cases, {len(e)} mismatching")
+        errs += e
     print("  coverage (colonies in the final state / calls):", ", ".join(f"{k} {v}" for k, v in sorted(COVER.items())))
     for e in errs[:8]:
         print("   ", e[:400])
@@ -332,6 +433,7 @@ def main(argv=None) -> int:
     ap.add_argument("saves", nargs="+", type=Path)
     ap.add_argument("--exe", type=Path, default=default_exe())
     ap.add_argument("-n", type=int, default=100)
+    ap.add_argument("--only", default="", help="planner,refit")
     ap.add_argument("--seed", type=int, default=1)
     ap.add_argument("--control", choices=("table", "cost", "record"), nargs="?", const="table",
                     help="plant a model error: a changed table byte, the first-colony cost quirk off, the list-position record quirk off")
