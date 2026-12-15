@@ -113,3 +113,31 @@ TEST_CASE("options: --input-script and --snap-at need --headless", "[app][input-
     const std::vector<std::string_view> missing{"--headless", "--snap-at", "3"};
     CHECK_FALSE(app::parse_options(missing).error.empty());
 }
+
+TEST_CASE("options: --snap-pointer needs a snapshot option", "[app][input-script]") {
+    const std::vector<std::string_view> ok{"--headless", "--snap-pointer", "--snap-at", "3", "a.png"};
+    const auto r = app::parse_options(ok);
+    REQUIRE(r.error.empty());
+    CHECK(r.options.snap_pointer);
+    const std::vector<std::string_view> alone{"--headless", "--snap-pointer"};
+    CHECK(app::parse_options(alone).error.find("--snap") != std::string::npos);
+    CHECK_FALSE(
+        app::parse_options(std::vector<std::string_view>{"--headless", "--snap", "a.png"}).options.snap_pointer);
+}
+
+TEST_CASE("headless run with --snap-pointer still writes the test picture (no pointer images there)",
+          "[app][input-script]") {
+    const auto dir = test::unique_root("openmoo2-snap-pointer");
+    std::filesystem::create_directories(dir);
+    write_text(dir / "script.txt", "at 1 move 100 100\n");
+    app::Options o;
+    o.headless = true;
+    o.mute = true;
+    o.skip_intro = true;
+    o.window_size = {640, 480};
+    o.input_script = (dir / "script.txt").string();
+    o.snap_pointer = true;
+    o.snap_at = {{3, (dir / "p.png").string()}};
+    CHECK(app::run(o) == 0);
+    CHECK(std::filesystem::file_size(dir / "p.png") > 100);
+}

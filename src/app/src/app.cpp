@@ -88,9 +88,29 @@ render::Point screen_pixel(const render::Presentation& p, render::Point window_p
     return {c.x - o.x, c.y - o.y};
 }
 
-bool write_snapshot(const ui::Surface& surface, const std::string& path) {
+// The pointer to draw into a snapshot (--snap-pointer): cursor number and screen position. The pointer is an overlay in
+// the original, so the default picture stays without it.
+struct SnapPointer {
+    int number = 0;
+    render::Point at{};
+};
+
+std::optional<SnapPointer> pointer_for_snapshot(const Options& options, const ui::ScreenStack& stack,
+                                                const std::optional<render::Point>& mouse) {
+    if (!options.snap_pointer || !mouse) {
+        return std::nullopt;
+    }
+    return SnapPointer{stack.pointer_cursor(*mouse), *mouse};
+}
+
+bool write_snapshot(const ui::Surface& surface, const std::string& path, const std::optional<SnapPointer>& pointer) {
     const formats::Palette pal = surface.rgb_palette();
-    const render::Framebuffer8& fb = surface.pixels();
+    render::Framebuffer8 with_pointer;
+    if (pointer && surface.pointer_images() != nullptr) {
+        with_pointer = surface.pixels();
+        ui::draw_pointer(with_pointer, *surface.pointer_images(), pointer->number, pointer->at);
+    }
+    const render::Framebuffer8& fb = with_pointer.width() > 0 ? with_pointer : surface.pixels();
     std::vector<std::uint8_t> rgb;
     rgb.reserve(fb.pixels().size() * 3);
     for (const std::uint8_t i : fb.pixels()) {
@@ -685,7 +705,11 @@ int run(const Options& options) {
         }
         // Scripted input of this tick, through the same path as the translated platform events.
         while (next_event < script.events.size() && script.events[next_event].tick <= frame) {
-            stack.handle(script.events[next_event++].event);
+            const ui::InputEvent& scripted = script.events[next_event++].event;
+            if (scripted.type != ui::InputEvent::Type::key_down) {
+                mouse = scripted.pos;  // like a platform mouse event: the pointer appears at the scripted position
+            }
+            stack.handle(scripted);
         }
         if (stack.finished()) {
             break;
@@ -720,8 +744,9 @@ int run(const Options& options) {
                              {mouse->x + o.x, mouse->y + o.y});
         }
         window.present(canvas, surface.rgb_palette(), p);
+        const std::optional<SnapPointer> snap_pointer = pointer_for_snapshot(options, stack, mouse);
         for (const auto& [tick, path] : options.snap_at) {
-            if (tick == frame && !write_snapshot(surface, path)) {
+            if (tick == frame && !write_snapshot(surface, path, snap_pointer)) {
                 report_error(std::format("cannot write the screenshot '{}'", path));
                 return 1;
             }
@@ -734,7 +759,7 @@ int run(const Options& options) {
     OPENMOO2_LOG_INFO("app", "left the main loop after {} frames", frame);
     // Scripted runs wait for the edition note; an interactive run that ends early does not wait for the hashing.
     session.finish_edition_check(options.headless || options.frames > 0);
-    if (!options.snap.empty() && !write_snapshot(surface, options.snap)) {
+    if (!options.snap.empty() && !write_snapshot(surface, options.snap, pointer_for_snapshot(options, stack, mouse))) {
         report_error(std::format("cannot write the screenshot '{}'", options.snap));
         return 1;
     }
