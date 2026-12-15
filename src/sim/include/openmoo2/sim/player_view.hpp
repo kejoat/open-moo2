@@ -55,6 +55,9 @@ struct FleetSight {
     // Movement line (docs/re/galaxy-map.md "Movement lines"): the star it runs to, kNoStar when the viewer sees none.
     std::uint16_t line_to = kNoStar;
     std::int16_t eta = -1;  // turns left shown as the "eta" text next to the line; -1 = no text (fleet not in transit)
+    // The ships of the fleet that the viewer sees, as indexes into `GameState::ships` (table order): the fleets screen
+    // lists them (docs/re/fleets-screen.md).
+    std::vector<std::uint16_t> members{};
 };
 
 struct GalaxyView {

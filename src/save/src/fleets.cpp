@@ -1,0 +1,151 @@
+#include "openmoo2/save/fleets.hpp"
+
+#include <algorithm>
+#include <array>
+#include <format>
+
+#include "openmoo2/save/economy_state.hpp"
+#include "openmoo2/save/game_state.hpp"
+#include "openmoo2/sim/player_view.hpp"
+
+namespace openmoo2::save {
+namespace {
+
+constexpr std::uint8_t kBlackHole = 6;
+constexpr std::uint8_t kBrownStar = 5;
+constexpr std::uint8_t kLastOrbitMode = 2;  // ship modes 0..2 are on the map
+
+// The owner mark the original stores in star byte +0x14 whenever it redraws its icons: the viewer when it has a colony
+// on a planet of the star, else the visible empire with the most colonies there (lowest number on a tie), else none
+// (docs/re/labels.csv star_mark). The mark in the file is only what was stored at the last turn.
+int star_mark(const SaveFile& save, const Star& star, sim::PlayerId viewer, bool omniscient) {
+    std::array<int, kPlayerSlots> counts{};
+    for (const std::uint16_t number : star.orbit) {
+        if (number == 0xFFFFU || number >= save.planets.size()) {
+            continue;
+        }
+        const std::uint16_t colony = save.planets[number].colony;
+        if (colony == 0xFFFFU || colony >= save.colonies.size() || !save.colonies[colony].used()) {
+            continue;
+        }
+        const std::uint8_t owner = save.colonies[colony].owner;
+        const bool visible =
+            omniscient || owner == viewer ||
+            (owner < save.players[viewer].raw.size() && save.players[viewer].raw[kPlayerKnownOffset + owner] != 0);
+        if (owner < counts.size() && visible) {
+            ++counts[owner];
+        }
+    }
+    if (counts[viewer] > 0) {
+        return viewer;
+    }
+    int best = -1;
+    for (std::size_t e = 0; e < counts.size(); ++e) {
+        if (counts[e] > 0 && (best < 0 || counts[e] > counts[static_cast<std::size_t>(best)])) {
+            best = static_cast<int>(e);
+        }
+    }
+    return best;
+}
+
+// The small star map's stars (the same markers as the planets list: docs/re/planets-list.md "Star map").
+std::vector<sim::PlanetsMapStar> map_stars(const SaveFile& save, sim::PlayerId viewer, bool omniscient) {
+    std::vector<sim::PlanetsMapStar> out;
+    const std::size_t count = std::min<std::size_t>(save.star_count, save.stars.size());
+    for (std::size_t s = 0; s < count; ++s) {
+        const Star& star = save.stars[s];
+        sim::PlanetsMapStar mark;
+        mark.x = star.x;
+        mark.y = star.y;
+        mark.name = star.name;
+        mark.explored = ((star.raw[kStarExploredOffset] >> viewer) & 1U) != 0 || omniscient;
+        mark.black_hole = star.color == kBlackHole;
+        const int home = star_mark(save, star, viewer, omniscient);
+        const std::uint8_t owner = static_cast<std::uint8_t>(home);
+        const bool has_home = home >= 0 && owner < kPlayerSlots && owner < save.players.size();
+        if (has_home) {
+            mark.home_colour = static_cast<std::int8_t>(save.players[owner].raw[kPlayerColourOffset]);
+        }
+        if (star.color == kBlackHole) {
+            mark.marker = 10;
+        } else if (star.color == kBrownStar) {
+            mark.marker = 8;
+        } else if (has_home) {
+            mark.marker = save.players[owner].raw[kPlayerColourOffset];
+        }
+        out.push_back(mark);
+    }
+    return out;
+}
+
+}  // namespace
+
+Expected<sim::FleetsView, SaveError> to_fleets_view(const SaveFile& save, sim::PlayerId viewer, std::string_view name) {
+    if (viewer >= save.player_count || viewer >= save.players.size()) {
+        return Unexpected{
+            SaveError{.code = SaveErrorCode::count_out_of_range,
+                      .file = std::string{name},
+                      .offset = kPlayerCountOffset,
+                      .message = std::format("{}: viewer {} outside the {} players", name, viewer, save.player_count)}};
+    }
+    auto game = to_game_state(save, name);
+    if (!game) {
+        return Unexpected{game.error()};
+    }
+    auto block = read_galaxy_block(save, name);
+    if (!block) {
+        return Unexpected{block.error()};
+    }
+    const sim::GalaxyView seen = sim::galaxy_view(*game, viewer);
+    const Player& me = save.players[viewer];
+    const bool omniscient = me.raw[kPlayerOmniscientOffset] != 0;
+
+    sim::FleetsView out;
+    out.viewer = viewer;
+    out.map_scale = block->whole_galaxy_scale;
+    out.stars = map_stars(save, viewer, omniscient);
+    out.icons = seen.fleets;
+
+    // The save ships that `GameState::ships` holds, in the same order.
+    std::vector<const Ship*> on_map;
+    for (const Ship& s : save.ships) {
+        if (s.mode <= kLastOrbitMode) {
+            on_map.push_back(&s);
+        }
+    }
+    for (const sim::FleetSight& icon : out.icons) {
+        std::vector<sim::FleetsShip> ships;
+        for (const std::uint16_t member : icon.members) {
+            if (member >= on_map.size()) {
+                continue;
+            }
+            const Ship& s = *on_map[member];
+            sim::FleetsShip ship;
+            ship.owner = s.owner;
+            ship.colour = s.owner < save.players.size() && s.owner < 8 ? save.players[s.owner].raw[kPlayerColourOffset]
+                                                                       : std::uint8_t{8};
+            ship.picture = s.raw[kShipPictureOffset];
+            ship.hull = s.raw[kShipHullOffset];
+            ship.kind = s.raw[kShipKindOffset];
+            ships.push_back(ship);
+        }
+        sim::sort_fleet_ships(ships);
+        out.ships.push_back(std::move(ships));
+    }
+    out.own_ships = static_cast<std::uint16_t>(
+        std::count_if(on_map.begin(), on_map.end(), [&](const Ship* s) { return s->owner == viewer; }));
+    for (std::size_t i = 0; i < kLeaderCount; ++i) {
+        const std::size_t at = kLeaderOffset - kStarGapOffset + i * kLeaderRecordSize;
+        if (at + kLeaderRecordSize > save.star_gap.size()) {
+            break;
+        }
+        if (save.star_gap[at + kLeaderOwnerOffset] == viewer &&
+            static_cast<std::int8_t>(save.star_gap[at + kLeaderStatusOffset]) >= 0) {
+            out.officers = true;
+            break;
+        }
+    }
+    return out;
+}
+
+}  // namespace openmoo2::save

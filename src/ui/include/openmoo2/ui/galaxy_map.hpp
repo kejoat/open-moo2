@@ -39,6 +39,8 @@ inline constexpr render::Rect kColoniesButton{6, 428, 76, 46};
 inline constexpr render::Rect kPlanetsButton{85, 428, 74, 46};
 // The LEADERS button of the bottom bar (same remark): a left click opens the leaders screen.
 inline constexpr render::Rect kLeadersButton{313, 428, 74, 46};
+// The FLEETS button next to it (same remark): a left click opens the fleets screen.
+inline constexpr render::Rect kFleetsButton{160, 428, 76, 46};
 inline constexpr std::size_t kSpriteSteps = 4;  // star sprite / nebula picture sizes (zoom steps)
 inline constexpr std::size_t kStarfieldLayers = 3;
 inline constexpr std::size_t kFleetPictures = 15;
@@ -135,6 +137,9 @@ public:
     // The same for the LEADERS button (the app pushes the leaders screen).
     using LeadersHandler = std::function<Transition()>;
     void set_leaders_handler(LeadersHandler handler) { leaders_handler_ = std::move(handler); }
+    // The same for the FLEETS button (the app pushes the fleets screen).
+    using FleetsHandler = std::function<Transition()>;
+    void set_fleets_handler(FleetsHandler handler) { fleets_handler_ = std::move(handler); }
 
     // A left click on the research readout of the right panel (kResearchReadout) opens the research box
     // (docs/re/research-screen.md section 5); the app installs the handler. Without one the click does nothing.
@@ -154,6 +159,7 @@ private:
     ResearchHandler research_handler_{};
     PlanetsHandler planets_handler_{};
     LeadersHandler leaders_handler_{};
+    FleetsHandler fleets_handler_{};
     sim::GalaxyView view_;
     MapViewport viewport_;
     Parallax parallax_{};

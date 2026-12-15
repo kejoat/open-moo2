@@ -36,6 +36,7 @@
 #include "openmoo2/render/test_pattern.hpp"
 #include "openmoo2/save/colonies_list.hpp"
 #include "openmoo2/save/colony_state.hpp"
+#include "openmoo2/save/fleets.hpp"
 #include "openmoo2/save/game_state.hpp"
 #include "openmoo2/save/leaders_screen.hpp"
 #include "openmoo2/save/planets_list.hpp"
@@ -46,6 +47,7 @@
 #include "openmoo2/ui/assets.hpp"
 #include "openmoo2/ui/colonies_list_screen.hpp"
 #include "openmoo2/ui/colony_screen.hpp"
+#include "openmoo2/ui/fleets_screen.hpp"
 #include "openmoo2/ui/galaxy_map.hpp"
 #include "openmoo2/ui/leaders_screen.hpp"
 #include "openmoo2/ui/planets_list_screen.hpp"
@@ -573,6 +575,15 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_galaxy_map(const Options
         }
         return ui::Transition::push(std::move(*screen));
     });
+    // The FLEETS button opens the fleets screen.
+    map->set_fleets_handler([&session]() -> ui::Transition {
+        auto screen = open_fleets_screen(session);
+        if (!screen) {
+            OPENMOO2_LOG_WARN("app", "{}", screen.error());
+            return ui::Transition::stay();
+        }
+        return ui::Transition::push(std::move(*screen));
+    });
     return std::unique_ptr<ui::Screen>{std::move(map)};
 }
 
@@ -590,6 +601,22 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_leaders_screen(Session& 
         return Unexpected<std::string>{art.error()};
     }
     return std::unique_ptr<ui::Screen>{std::make_unique<ui::LeadersScreen>(std::move(*view), std::move(*art))};
+}
+
+Expected<std::unique_ptr<ui::Screen>, std::string> open_fleets_screen(Session& session) {
+    OPENMOO2_LOG_SCOPE("app::open_fleets_screen", "viewer={}", session.viewer);
+    if (!session.save || !session.assets) {
+        return Unexpected<std::string>{"fleets screen: no save or data is loaded"};
+    }
+    auto view = save::to_fleets_view(*session.save, session.viewer);
+    if (!view) {
+        return Unexpected<std::string>{view.error().message};
+    }
+    auto art = ui::load_fleets_art(*session.assets, *view);
+    if (!art) {
+        return Unexpected<std::string>{art.error()};
+    }
+    return std::unique_ptr<ui::Screen>{std::make_unique<ui::FleetsScreen>(std::move(*view), std::move(*art))};
 }
 
 Expected<std::unique_ptr<ui::Screen>, std::string> open_planets_list(Session& session) {
@@ -821,6 +848,14 @@ int run(const Options& options) {
                 return 1;
             }
             colony = std::move(*leaders_screen);
+        }
+        if (options.fleets) {
+            auto fleets_screen = open_fleets_screen(session);
+            if (!fleets_screen) {
+                report_error(fleets_screen.error());
+                return 1;
+            }
+            colony = std::move(*fleets_screen);  // shown instead of the other lists when several are given
         }
     }
 
