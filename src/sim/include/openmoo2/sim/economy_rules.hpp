@@ -1,0 +1,37 @@
+#pragma once
+// Typed rule values of the colony and empire economy, built from data/rules/<set>/economy.rules
+// (docs/design/rule-tables.md, docs/re/economy.md). Plain data, no I/O; see galaxy_rules.hpp for the pattern.
+#include <array>
+#include <cstdint>
+#include <string>
+
+#include "openmoo2/core/expected.hpp"
+#include "openmoo2/core/rule_file.hpp"
+
+namespace openmoo2::sim {
+
+inline constexpr std::size_t kEconomyBuildingIds = 49;  // building ids 0..48
+
+struct EconomyRules {
+    std::array<std::int32_t, 5> mineral_industry{};      // by mineral class
+    std::array<std::int32_t, 10> climate_food{};         // by planet type
+    std::array<std::int32_t, 5> ai_production_bonus{};   // by difficulty, 1/20 units per pop
+    std::array<std::int32_t, 5> ai_tax_bonus{};          // by difficulty
+    std::array<std::int32_t, 5> deep_mining_bonus{};     // by mineral class
+    std::array<std::int32_t, 5> pollution_tolerance{};   // by planet size
+    std::array<std::int32_t, 8> government_morale{};     // by government
+    std::array<std::int32_t, 4> no_capital_morale{};     // by government class
+    std::array<std::int32_t, 8> barracks_morale{};       // by government
+    std::array<std::int32_t, 10> maintenance_percent{};  // by effective planet type
+    std::array<std::int32_t, kEconomyBuildingIds> building_upkeep{};
+    std::array<std::int32_t, kEconomyBuildingIds> building_cost{};
+    std::array<std::int32_t, 5> size_pop_base{};         // by planet size
+    std::array<std::int32_t, 10> climate_pop_percent{};  // by planet type
+    std::array<std::int32_t, 8> integration_rate{};      // by government
+    std::array<std::int32_t, 8> ground_force_base{};     // by planet size
+
+    // Reads and validates every economy.* entry; the error names the entry, file and line.
+    [[nodiscard]] static Expected<EconomyRules, std::string> from_rule_file(const RuleFile& file);
+};
+
+}  // namespace openmoo2::sim
