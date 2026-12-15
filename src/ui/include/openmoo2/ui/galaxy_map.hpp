@@ -1,8 +1,9 @@
 #pragma once
 // The galaxy map, read-only (issue #61, milestone M3), Classic presentation: the original's static layers drawn in the
 // original's order and with its clipping (docs/re/galaxy-map.md, verified pixel for pixel against DOSBox captures
-// 2026-12-13): starfield, frame, nebulae, star names, black holes, stars. Not drawn yet: fleets, wormhole lines, the
-// texts and buttons of the panels, the mouse cursor, star twinkling and the black-hole animation.
+// 2026-12-13): starfield, frame, nebulae, star names, black holes, stars, fleet icons (#108). Not drawn yet: wormhole
+// lines, the movement lines and "eta" texts of the viewer's fleets, the texts and buttons of the panels, the mouse
+// cursor, star twinkling and the black-hole animation.
 #include <array>
 #include <cstddef>
 #include <cstdint>
@@ -27,6 +28,11 @@ inline constexpr render::ClipRect kMapArea{22, 22, 527, 421};  // the map window
 inline constexpr std::int32_t kMapOrigin = 21;                 // screen x and y of the view's top-left galaxy corner
 inline constexpr std::size_t kSpriteSteps = 4;                 // star sprite / nebula picture sizes (zoom steps)
 inline constexpr std::size_t kStarfieldLayers = 3;
+inline constexpr std::size_t kFleetPictures = 15;  // icon pictures: colours 0..7, owner 8, monster owners 9..14
+
+// BUFFER0.LBX entry of a fleet icon: colours 0..7 -> 205 + 4 * colour + (3 - step), owner 8 -> 237 + (3 - step),
+// monster owners 9..14 -> 241 + 4 * (owner - 9) + step (docs/re/galaxy-map.md "Fleets"); `step` = sprite step.
+[[nodiscard]] std::size_t fleet_icon_entry(std::uint8_t picture, std::size_t step) noexcept;
 
 // Which part of the galaxy the map shows and how large (presentation state, not simulation).
 struct MapViewport {
@@ -59,6 +65,10 @@ struct GalaxyMapArt {
     std::array<std::array<std::shared_ptr<const render::Sprite>, 6>, 6> stars{};
     std::array<std::shared_ptr<const render::Sprite>, kSpriteSteps> black_holes{};  // BUFFER0.LBX 184 + step, frame 0
     std::shared_ptr<const render::FontSet> fonts{};                                 // FONTS.LBX entry 0 (star names)
+    // Fleet icons by picture and step (only the pictures of the view are loaded), frame 0, and the four pictures
+    // BUFFER0.LBX 205 + step whose sizes give the centring offsets of icons in transit.
+    std::array<std::array<std::shared_ptr<const render::Sprite>, kSpriteSteps>, kFleetPictures> fleet_icons{};
+    std::array<std::shared_ptr<const render::Sprite>, kSpriteSteps> fleet_anchors{};
 };
 
 // Loads the art for `view`. Errors name the archive, the entry and the problem.

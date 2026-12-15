@@ -1,8 +1,8 @@
 #pragma once
 // What one player knows about the galaxy (ADR 0005: the UI and every non-classic AI read the game through a player
 // view, never the raw state). Every star and nebula is visible to everyone, as on the original's galaxy map
-// (unexplored stars are drawn too; verified 2026-12-13). Star names, owners and fleets come with the rules that decide
-// who has seen what.
+// (unexplored stars are drawn too; verified 2026-12-13). Star names and fleets follow the rules that decide who has
+// seen what (docs/re/galaxy-map.md).
 #include <cstdint>
 #include <string>
 #include <vector>
@@ -25,12 +25,38 @@ struct StarSight {
     std::uint8_t owner_colour = 0;  // empire colour number for NameTone::owner
 };
 
+// Where a fleet's icon goes (docs/re/galaxy-map.md "Fleets"). The numbers are the original's icon-slot numbers.
+enum class FleetSpot : std::uint8_t {
+    star_primary = 0,  // top right of a star: the viewer's own fleet, else the first fleet seen there
+    star_ordered = 1,  // top left of a star: a fleet that has been ordered to move
+    star_second = 2,   // left column below the ordered slot: the second foreign fleet at a star
+    star_third = 3,    // the next one down (also used by every further fleet: they overlap)
+    in_transit = 5,    // on its position between two stars
+};
+
+inline constexpr std::uint16_t kNoStar = 0xFFFF;
+
+// One fleet icon: a group of ships of one empire with the same position and state, that the viewer sees.
+struct FleetSight {
+    std::uint8_t owner = 0;
+    // Icon picture: the empire's colour number (0..7) for empires 0..7, else the owner number itself (8 and the
+    // monster owners 9..14).
+    std::uint8_t picture = 0;
+    FleetSpot spot = FleetSpot::star_primary;
+    std::uint16_t star = kNoStar;  // star table index for the star spots
+    std::uint16_t x = 0;           // galaxy position of the ships (used for in_transit)
+    std::uint16_t y = 0;
+    std::uint16_t ships = 0;  // ships of the fleet that are seen
+};
+
 struct GalaxyView {
     PlayerId viewer = 0;
     std::uint16_t width = 0;
     std::uint16_t height = 0;
     std::vector<StarSight> stars{};  // in star-table order (the original draws them in this order)
     std::vector<Nebula> nebulae{};   // in table order
+    // Fleet icons in the original's list order; it draws them from the last to the first, so the first is on top.
+    std::vector<FleetSight> fleets{};
 };
 
 [[nodiscard]] GalaxyView galaxy_view(const GameState& state, PlayerId viewer);

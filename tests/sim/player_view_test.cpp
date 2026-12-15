@@ -84,3 +84,135 @@ TEST_CASE("player view: the star owner is derived from the colonies, not read fr
     CHECK(sim::galaxy_view(g, 0).stars[2].owner_colour == 2);
     CHECK(sim::galaxy_view(g, 0).stars[0].name_tone == sim::NameTone::hidden);
 }
+
+// ---- Fleets (#108; docs/re/galaxy-map.md "Fleets") ----
+namespace {
+
+sim::Ship ship_at_star(std::uint8_t owner, std::uint16_t star, std::uint16_t x, std::uint16_t y) {
+    return {.owner = owner, .mode = 0, .star_or_trip = star, .x = x, .y = y};
+}
+
+sim::GameState fleet_state() {
+    sim::GameState g;
+    g.empires = {{.colour = 3, .known = 0b11}, {.colour = 5, .known = 0b11}, {.colour = 1, .known = 0b111}};
+    g.empires[0].scanner_state = {1, 1, 1};
+    for (std::uint16_t i = 0; i < 4; ++i) {
+        g.galaxy.stars.push_back({.x = static_cast<std::uint16_t>(100 * i), .y = 50, .size = 1});
+    }
+    return g;
+}
+
+}  // namespace
+
+TEST_CASE("fleets: ships with the same state, position and owner form one fleet, in table order",
+          "[sim][view][fleets]") {
+    sim::GameState g = fleet_state();
+    g.ships = {ship_at_star(0, 1, 100, 50), ship_at_star(0, 2, 200, 50), ship_at_star(0, 1, 100, 50)};
+    g.ships.push_back({.owner = 0, .mode = 2, .star_or_trip = 1002, .x = 100, .y = 50});  // ordered from star 1
+    const sim::GalaxyView v = sim::galaxy_view(g, 0);
+    REQUIRE(v.fleets.size() == 3);
+    CHECK(v.fleets[0].star == 1);
+    CHECK(v.fleets[0].ships == 2);
+    CHECK(v.fleets[0].picture == 3);  // the empire's colour
+    CHECK(v.fleets[0].spot == sim::FleetSpot::star_primary);
+    CHECK(v.fleets[1].star == 2);
+    CHECK(v.fleets[2].spot == sim::FleetSpot::star_ordered);  // 1000 + destination, at the star it leaves
+    CHECK(v.fleets[2].star == 1);
+}
+
+TEST_CASE("fleets: icon slots at a star and the viewer's fleet taking the primary slot", "[sim][view][fleets]") {
+    sim::GameState g = fleet_state();
+    g.empires[0].omniscient = true;
+    g.ships = {ship_at_star(1, 0, 0, 50), ship_at_star(2, 0, 0, 50), ship_at_star(1, 3, 300, 50)};
+    g.ships.push_back(ship_at_star(2, 0, 0, 50));  // same fleet as the second ship
+    g.ships.push_back({.owner = 9, .mode = 0, .star_or_trip = 0, .x = 0, .y = 50});
+    g.ships.push_back(ship_at_star(0, 0, 0, 50));  // the viewer's fleet comes last
+    const sim::GalaxyView v = sim::galaxy_view(g, 0);
+    REQUIRE(v.fleets.size() == 5);
+    // empire 1 arrived first and held the primary slot; the viewer displaces it, which then takes the slot the
+    // counter has reached (the second foreign fleet is slot 2, the third and every later one slot 3)
+    CHECK(v.fleets[0].owner == 1);
+    CHECK(v.fleets[0].spot == sim::FleetSpot::star_third);  // demoted when the viewer's fleet came: counter was 3
+    CHECK(v.fleets[1].owner == 2);
+    CHECK(v.fleets[1].spot == sim::FleetSpot::star_second);
+    CHECK(v.fleets[2].spot == sim::FleetSpot::star_primary);  // star 3, alone
+    CHECK(v.fleets[3].owner == 9);
+    CHECK(v.fleets[3].picture == 9);  // monsters: the owner number itself
+    CHECK(v.fleets[3].spot == sim::FleetSpot::star_third);
+    CHECK(v.fleets[4].owner == 0);
+    CHECK(v.fleets[4].spot == sim::FleetSpot::star_primary);
+}
+
+TEST_CASE("fleets: a foreign ship in transit is seen within the scan range, a larger hull sees further",
+          "[sim][view][fleets]") {
+    sim::GameState g = fleet_state();
+    g.colonies.push_back({.owner = 0, .star = 0});  // range 2 parsecs from (0, 50)
+    const auto transit = [](std::uint16_t x, std::uint8_t hull) {
+        return sim::Ship{.owner = 1, .mode = 1, .star_or_trip = 502, .x = x, .y = 50, .hull = hull};
+    };
+    g.ships = {transit(60, 0), transit(61, 0), transit(61, 1), transit(90, 1), transit(91, 1)};
+    // 60 units = 2 parsecs: 2 - 2 = 0 >= stealth 0; 61 = 3 parsecs: -1; hull 1 in transit: stealth -1; 90: 3, 91: 4
+    const sim::GalaxyView v = sim::galaxy_view(g, 0);
+    REQUIRE(v.fleets.size() == 3);
+    CHECK(v.fleets[0].x == 60);
+    CHECK(v.fleets[1].x == 61);  // the hull 1 ship; the hull 0 ship at 61 is hidden
+    CHECK(v.fleets[1].ships == 1);
+    CHECK(v.fleets[2].x == 90);
+    // the best scanner tech and a range building of the colony reach further
+    g.empires[0].scanner_state = {3, 1, 1};            // range 4
+    g.colonies[0].range_bonus = 2;                     // 6
+    CHECK(sim::galaxy_view(g, 0).fleets.size() == 4);  // the two ships at 61 are one fleet
+}
+
+TEST_CASE("fleets: a ship of the viewer scans too, a working scanner special adds 2", "[sim][view][fleets]") {
+    sim::GameState g = fleet_state();
+    sim::Ship own{.owner = 0, .mode = 1, .star_or_trip = 501, .x = 0, .y = 50};
+    sim::Ship far_foreign{.owner = 1, .mode = 1, .star_or_trip = 502, .x = 150, .y = 50};  // 5 parsecs away
+    g.ships = {own, far_foreign};
+    CHECK(sim::galaxy_view(g, 0).fleets.size() == 1);  // range 2: hidden
+    g.ships[0].specials[0] = 1U << 5;
+    CHECK(sim::galaxy_view(g, 0).fleets.size() == 1);  // 2 + 2 - 5 = -1 < 0: still hidden
+    g.ships[1].x = 120;                                // 4 parsecs: 4 - 4 = 0
+    CHECK(sim::galaxy_view(g, 0).fleets.size() == 2);
+    g.ships[0].damaged[0] = 1U << 5;  // a damaged special does not count
+    CHECK(sim::galaxy_view(g, 0).fleets.size() == 1);
+    g.ships[1].x = 0;  // on the same spot: always seen
+    CHECK(sim::galaxy_view(g, 0).fleets.size() == 2);
+}
+
+TEST_CASE("fleets: racial stealth, damaged cloaking bits and monsters hide ships", "[sim][view][fleets]") {
+    sim::GameState g = fleet_state();
+    g.colonies.push_back({.owner = 0, .star = 0});
+    g.ships = {ship_at_star(1, 0, 0, 50)};
+    CHECK(sim::galaxy_view(g, 0).fleets.size() == 1);  // on the colony's spot: scan value 1000
+    g.ships = {sim::Ship{.owner = 1, .mode = 1, .star_or_trip = 501, .x = 30, .y = 50}};
+    CHECK(sim::galaxy_view(g, 0).fleets.size() == 1);
+    g.empires[1].racial_stealth = true;  // 500 > 1
+    CHECK(sim::galaxy_view(g, 0).fleets.empty());
+    g.empires[1].racial_stealth = false;
+    for (const unsigned bit : {6U, 23U, 31U}) {
+        g.ships[0].damaged = {};
+        g.ships[0].damaged[bit / 8] = static_cast<std::uint8_t>(1U << (bit % 8));
+        CHECK(sim::galaxy_view(g, 0)
+                  .fleets.empty());  // 1.31 reads the damaged bits (the 1.40b23 fix tests the installed)
+    }
+    g.ships[0].damaged = {};
+    g.ships[0].specials[0] = 1U << 6;  // installed but not damaged: no effect
+    CHECK(sim::galaxy_view(g, 0).fleets.size() == 1);
+    // the viewer that sees everything also sees what stealth hides
+    g.ships[0].damaged[0] = 1U << 6;
+    g.empires[0].omniscient = true;
+    CHECK(sim::galaxy_view(g, 0).fleets.size() == 1);
+    g.empires[0].omniscient = false;
+
+    // monsters (owner 9 and up) without a shield are seen only at a star the viewer has explored
+    g.ships = {sim::Ship{.owner = 14, .mode = 0, .star_or_trip = 2, .x = 200, .y = 50},
+               sim::Ship{.owner = 14, .mode = 1, .star_or_trip = 503, .x = 30, .y = 50}};
+    g.colonies[0].range_bonus = 6;
+    CHECK(sim::galaxy_view(g, 0).fleets.empty());
+    g.galaxy.stars[2].explored_by = 1;
+    REQUIRE(sim::galaxy_view(g, 0).fleets.size() == 1);
+    CHECK(sim::galaxy_view(g, 0).fleets[0].star == 2);  // the moving monster stays hidden
+    g.ships[1].shield = 1;                              // a shield puts it on the stealth path: in range, seen
+    CHECK(sim::galaxy_view(g, 0).fleets.size() == 2);
+}

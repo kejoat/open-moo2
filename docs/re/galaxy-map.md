@@ -54,13 +54,16 @@ on top of it every pass.
    window; animated: 16 frames, a counter advances every pass and the frame is counter / 2 (static; two black
    holes of one capture showed frames 2 and 3, so the holes are not in step; the remake draws frame 0 for now).
    They are drawn whatever the position (the clip cuts them).
-7. Gate icons, fleets, the movement line of the selected fleet, the highlighted star name (not reproduced yet).
+7. Gate icons, the movement lines and "eta" texts of the viewer's fleets, the highlighted star name (not reproduced
+   yet). The fleet icons themselves come after the stars (step 9, section "Fleets").
 8. **Stars** (classes 0..5) in star-table order: `BUFFER0.LBX` 148 + 6 * class + size + step (six sprites per class,
    sizes 33, 29, 25, 23, 21 and 17 pixels square; star size 0 = large .. 2 = small), frame 0, centred; only stars
    whose centre lies strictly inside the window border (21 < x < 527 and 21 < y < 421); clip = map window.
    Occasionally a star "twinkles": it plays its 5 frames, each for two passes, then returns to frame 0. The star to
    twinkle is picked with a random source of the drawing code, **not** the game's generator (static; the RNG state
    stays unchanged while the map is shown, which the turn harness relies on).
+
+9. **Fleet icons** (after the stars, same clip; verified 2026-12-15, issue #108, section "Fleets").
 
 ## Star names (verified 2026-12-15, issue #74)
 
@@ -123,6 +126,84 @@ starts on column 527 is not drawn although 527 is inside the window (seen in the
 Not on the map screen: the `BUFFER0.LBX` entries 92..147 (31x31 animations with a palette part 0+22) are not the
 galaxy-map stars (earlier notes said "star sprites BUFFER0 92.."; the map uses 148..187).
 
+## Fleets (verified 2026-12-15, issue #108)
+
+Method: headless runs of the English 1.31 on the corpus saves and on 24 edited variants (ships moved, owners and states
+changed, scanner and stealth fields set, three map scales), memory dumps of the original's fleet tables next to raw
+screen captures, then an exact picture match of every icon at the position its table record names. The remake draws
+the icons with `ui::draw_galaxy_map` (`draw_fleets`) from `sim::GalaxyView::fleets`; tests: `tests/sim/player_view_test.cpp`,
+`tests/ui/galaxy_map_test.cpp`, data-gated comparison in `tests/ui/galaxy_map_data_test.cpp` (cases with ignore rectangles for the not drawn parts).
+
+**Fleets are not stored.** The original groups the ship table each time it redraws after a change (a routine run at
+the load and after every ship change): every ship in mode 0, 1 or 2 (orbit, transit, move ordered; modes 5 free and 6
+queued are skipped) joins the first fleet that has the same `star_or_trip`, the same x, y and the same owner, else it
+starts a new fleet; fleets are kept in the order of their first ship. (The original keeps them as chains of ship slots:
+a 5-byte-per-ship table and a list of chain heads.) A ship ordered to move has `star_or_trip` = 1000 + destination star
+and, in transit, 500 + destination star (verified: ordered 1008, after the turn 508; the earlier note "a counter" was
+this number), so ships of one star split into an orbiting fleet and an ordered fleet.
+
+**Which fleets the viewer sees** (verified with 20 variants; own fleets are always seen). Unless the viewer's player has
+the "sees everything" byte (+0x8BA) set, every ship of another owner is tested alone and dropped when it fails; a fleet
+without ships disappears:
+
+- *Scan value* at the ship: the largest of (a) for each colony of the viewer: base range + the colony's range buildings
+  - parsecs between the colony's star and the ship; (b) for each ship of the viewer in mode 0..2: base range - parsecs
+  to it, +2 when the viewer's ship has the working special number 5 (installed bit set, damaged bit clear). When
+  the parsecs are 0 the value is 1000 (same spot). Start value -300 (no colony or ship: nothing foreign is seen).
+  Distance in galaxy units = larger axis difference + half the smaller one; parsecs = (units + 29) / 30.
+  Base range 2; the three player bytes +0x1CC, +0x18B, +0x1B7 equal to 3 give 4, 6 and 9 (the last that applies
+  wins; start games had +0x1CC..: 1, 1, 1 and a colony with building id 40, so the effective range was 4). Colony
+  range buildings: building ids 40, 8 and 41 add 2, 4 and 6 (hypothesis for the ids' meaning; the bytes are read
+  at colony +0x136 + id, seen: the start colony has id 40).
+- *Stealth value* of a ship of empire 0..8, or of a monster owner (9 and up) whose design has a shield level (ship
+  +0x14) above 0: owner 8: -5; empires 0..7 whose player byte +0x8BB is 1 (racial stealth): 500; else -hull class when the
+  ship is in transit, else 0; plus 500 for each of the three special numbers 31, 6 and 23 whose bit is set in the
+  **damaged** field (+0x76) - the 1.31 behaviour that fixes-140b23.md item 7 describes (the installed bits do nothing).
+  The ship is seen when stealth <= scan value (variants: an owner-1 ship with the racial byte hidden at 3 parsecs
+  and seen on the colony's spot; each of the three damaged bits hid a ship, the installed bit did not).
+- A monster (owner 9..14) without a shield is seen only when the viewer has explored the star whose number is in the
+  ship's `star_or_trip` (explored bit n of star +0x33 for empire n). A moving monster has a number of 500 or more,
+  so it is not seen this way (verified: ordered and in-transit monsters without shield were hidden at explored
+  stars; the original then reads far outside the star table, so a stale byte there could show one, hypothesis).
+
+**Icon records.** The icon list is rebuilt from the fleet list in its order (verified with 14 captures: kinds and
+positions of every record equal the formulas below). A fleet gets a *slot* from its first ship:
+
+| Slot | When | Position of the icon's top-left corner |
+|---|---|---|
+| 5, in transit | mode 1, or `star_or_trip` >= 500 below 1000, or not at a star | ship position on the map minus (w / 2, h / 2) of the picture BUFFER0.LBX 205 + step (the four own-colour-0 icons: 11x11, 12x11, 12x10, 16x12 give offsets (5,5), (6,5), (6,5), (8,6)) |
+| 1, ordered | `star_or_trip` >= 1000 and the ship is exactly on a star | the left slot below |
+| 0, 2, 3 at a star | `star_or_trip` < 500 (the star number) | see below |
+
+(An ordered fleet whose destination is the star it stands at gets no icon of its own in the original's list code;
+hypothesis, not seen.) For stars, with `d` = the star sprite width (33, 29, 25, 23, 21, 17 by star size + step,
+as for the names), `left, top` = the star centre minus d / 2, `c` = 1 - step, `w` = width of the fleet's own icon:
+
+- slot 0 (top right of the star): x = c + left + d - w / 2, y = top + c - 1;
+- slot 1 (top left): x = left - w / 2 - c + 2, y = top + c - 2; for owners 10 and up at map scale 10 or 15 x - 2 (seen
+  at scale 15 with owners 10, 11, 14 and not owner 9, nor at scale 20; the scale 10 case is static);
+- slots 2 and 3 (left column): x = (slot 1's x) - 1, y = (slot 1's y) + (11 - step) * (slot - 1).
+
+The slot of a fleet at a star: the per-star counter starts at 2. The first fleet seen at a star gets slot 0. Later
+fleets get slot = counter (2, then 3 for all following; they overlap) and the counter rises to at most 3, except that
+a fleet of the **viewer** arriving when the slot-0 holder is foreign takes slot 0 and sends that fleet to the slot
+the counter has reached (verified with seven fleets at one star: the own fleet in slot 0, the first foreign fleet
+demoted to slot 3, the second foreign fleet in slot 2).
+
+**Pictures.** `BUFFER0.LBX` entry for picture number `p` (the empire's colour number for empires 0..7, the owner number
+itself for 8 and the monsters 9..14; absent player records give colour 0) and sprite step `s` (0..3 as for stars):
+`p` < 8: 205 + 4p + (3 - s); `p` = 8: 237 + (3 - s); 9..14: 241 + 4 (p - 9) + s (the monster entries count the other
+way). Always **frame 0**: the original sets the frame to 0 before each draw (the 8 stored frames are not played; the
+animation counter that moves every pass is only used by the movement lines). Icons are drawn after the stars from the
+last list entry to the first, so the first is on top; the clip is the map window; blitter rules as for stars. A fleet
+selected in the fleet popup is drawn only on every other pass (blinking; not reproduced, the popups are not there).
+
+**Not reproduced.** The movement line and the red "eta" text of the viewer's own fleets that are in transit or ordered
+(the line is a pattern of 8 palette indices drawn from the icon to the destination star with a phase that moves with
+the animation counter; in the captures it is green and runs from the icon to the star's centre), the small icons the
+original draws beside stars for some flags of the star record (explored-star marks), the selection blink, and the
+lines of foreign fleets for viewers with the matching flags. The data-gated test masks those pixels.
+
 ## Verification (2026-12-13)
 
 Remake (`openmoo2 --headless --classic --load ... --snap`, or the free function `ui::draw_galaxy_map`) against raw
@@ -145,7 +226,11 @@ twinkling and the black-hole animation timing, scrolling (starfield offsets othe
 galaxy_star_names_draw 0x88cb7, galaxy_star_name_prepare 0x85c8a, galaxy_star_name_print 0x87768, font_select 0x120bb5,
 font_text_width 0x12066f, galaxy_map_draw_background 0x84a95, galaxy_map_redraw 0x84555, galaxy_starfield_draw 0x8500f, galaxy_nebulae_draw
 0x84f8f, galaxy_black_holes_draw 0x83bf9, galaxy_stars_draw 0x85550, galaxy_star_draw_one 0x83b02,
-galaxy_star_sprite_load 0x81cd3, galaxy_star_screen_pos 0x85b93, galaxy_star_visible 0x8a188,
+fleet_groups_build 0x5d41e, galaxy_map_hide_undetected 0x5d953, ship_has_working_special 0x5d393, grid_distance 0x134637,
+fleet_icons_build 0xa0305, fleet_icon_position 0xa0a5c, fleet_icon_slots 0xa0bb0, fleet_icon_picture 0xa0d78,
+fleet_icons_draw 0xa070f, fleet_lines_draw 0xa080d, galaxy_star_marks_draw 0x83741, fleet_icon_frame_reset 0x12b726,
+data fleet_chain_table 0x18f5d4, fleet_chain_heads 0x18a248, fleet_icon_records 0x1886c0 (12 bytes), fleet_icon_count
+0x1919f8, fleet_chain_head_count 0x191a02, galaxy_star_sprite_load 0x81cd3, galaxy_star_screen_pos 0x85b93, galaxy_star_visible 0x8a188,
 galaxy_starfield_scroll 0x8590a, galaxy_map_size_init 0x8cf09, galaxy_size_class 0x798d2, nebula_pictures_load
 0x8da07, map_scale_down 0x7926c, map_zoom_level 0x79917; data galaxy_view_scale 0x191992, galaxy_view_x/y
 0x19198c/0x191990, galaxy_whole_scale 0x1919a0, galaxy_zoom_cap 0x19197c, galaxy_extent_x/y 0x191a0c/0x191a0a,
