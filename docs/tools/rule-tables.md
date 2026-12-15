@@ -58,6 +58,15 @@ The per-class, per-size, per-government and per-difficulty numbers of the colony
 `building_cost` (per building id 0..48), `size_pop_base`, `climate_pop_percent`, `integration_rate`,
 `ground_force_base`. Which building or technology gives which bonus is structure and stays in the code.
 
+## Research tables (area `research`)
+
+The numbers of the research system ([`../re/research.md`](../re/research.md)): `research.field` (one row per field id
+0..82: cost, next field of the chain, tier), `research.app` (one row per app id 0..211: its field, the Tactical Combat flag,
+the kind), `research.kind` (per technology kind: base weight of the AI and the stacking flag), `research.tier_factor`
+(weight per tier), `research.column_chain_start` and `research.column_order` (the eight branches of the choice dialog) and
+the value `research.hyper_step` (extra cost per completion of a repeatable field). Ids only, no texts. The file is written
+by `original/tools/research_rules.py`; 1.30 and 1.31 have the same numbers, 1.1 differs in a few entries.
+
 ## Where the program looks
 
 `openmoo2` reads the base set once at start: `--rules DIR` (a folder that holds `classic-1.31/`), else the variable
@@ -68,7 +77,7 @@ message (exit code 1); the message of a missing folder lists every place that wa
 ## For programmers
 
 - `core/rule_file.hpp`: `RuleFile::parse`, `add_base`, `apply_overlay` (text in, no I/O).
-- `sim/galaxy_rules.hpp`, `sim/economy_rules.hpp`: `GalaxyRules::from_rule_file`, `EconomyRules::from_rule_file` (typed,
+- `sim/galaxy_rules.hpp`, `sim/economy_rules.hpp`, `sim/research_rules.hpp`: `GalaxyRules::from_rule_file`, `EconomyRules::from_rule_file`, `ResearchRules::from_rule_file` (typed,
   validated); the simulation only ever sees these structs.
 - `content/rule_set.hpp`: `load_rule_set`, `load_galaxy_rules`, `load_game_rules(root, base, overlays)` (all typed rules
   at once) read the folders; `find_rule_root` is the search above.
