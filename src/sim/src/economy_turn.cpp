@@ -352,8 +352,9 @@ void Economy::apply_colony_changes(int c, bool production, bool spy_added) {
         apply_pop_growth(c);
         apply_integration(c);
         produce_ground_military(c);
-        static_cast<void>(production);  // the production step comes with the next change
-        static_cast<void>(spy_added);
+        if (production) {
+            apply_production(c, spy_added);
+        }
     } else {
         empty_colony(c);
     }
