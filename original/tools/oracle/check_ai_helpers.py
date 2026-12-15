@@ -21,6 +21,8 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent))
 import ai_buildings as B  # noqa: E402
 import ai_tech as T  # noqa: E402
+import ai_travel as V  # noqa: E402
+import movement as M  # noqa: E402
 import ai_worth as W  # noqa: E402
 import combat_rules  # noqa: E402
 import ship_design as S  # noqa: E402
@@ -37,6 +39,7 @@ from oracle.save_state import SaveState  # noqa: E402
 G_DIFFICULTY, G_COLONY_INFO, G_STAR_COUNTS = 0x191CB0, 0x1A21EC, 0x1A21F8
 G_RANGE_EXT, G_RANGE, G_BASE_WORTH, G_PLANET_COUNT = 0x1A2200, 0x1A2214, 0x17B554, 0x1919A2
 FRAME_UPDATE = 0xFE8BE
+FN_TURNS, FN_STOP_TURNS, G_TURNS, G_STOP_CACHE, NEB_COUNT, GRID_TBL = 0xFFBD6, 0xD3576, 0x1A21E8, 0x1A21B8, 0x191F0D, 0x1882A4
 FN_RATINGS, FN_REFIT, FN_BEST_PLANET, G_AITECH, RNG_STATE = 0xDC47C, 0xD33D1, 0xD8C79, 0x1A21D0, 0x1B1E34
 FN_UNCOLONIZED, FN_COLONY_WORTH, FN_PROXIMITY, FN_BASE = 0xD27A7, 0xD2CAE, 0xD2AEA, 0xD302E
 CACHE_KEYS = (0x17B568, 0x17B56D, 0x17B572)       # colony pointers of the three production caches (0 = invalid)
@@ -325,8 +328,129 @@ def stage_refit(env: Env, rng: random.Random, n: int, control: str | None) -> li
     return errs
 
 
+def mutate_travel(save: bytes, rng: random.Random) -> bytes:
+    """`mutate_worth` plus the star and player bytes the travel routines read."""
+    b = bytearray(mutate_worth(save, rng))
+    g = E.Game.from_save(bytes(b))
+    for p in range(g.num_players):
+        po = E.PLAYER_OFF + p * E.PLAYER_SIZE
+        b[po + 0x5A0] = rng.choice((0, 1, 2, 3, 4, 6, 9))
+        b[po + 0x17A] = rng.choice((0, 3, 0, 0))
+        b[po + 0x1C1] = rng.choice((0, 3, 0, 0))
+    for s in range(g.num_stars):
+        so = E.STAR_OFF + s * E.STAR_SIZE
+        b[so + 0x3D] = rng.choice((0, 0, 0xFF, rng.getrandbits(8)))
+        b[so + 0x3E] = rng.choice((0, 0, 0xFF, rng.getrandbits(8)))
+        b[so + 0x39] = rng.choice((0, 0, rng.getrandbits(8)))
+        b[so + 0x28] = rng.choice((0, 0, 9, 3))
+        if rng.random() < 0.15:
+            b[so + 0x1F + rng.randrange(9)] = rng.getrandbits(8)
+    return bytes(b)
+
+
+def poke_nebulae(env: Env, rng: random.Random) -> list:
+    """Random nebula pictures in the emulator (same layout as the movement check) and the model's list."""
+    o = env.o
+    if not hasattr(env, "grids"):
+        env.grids = [o.alloc(0x10 + 24 * 24) for _ in range(4)]
+        for k in range(4):
+            o.w32(GRID_TBL + 16 * k, env.grids[k])
+    nebs = []
+    for _ in range(rng.choice((0, 1, 2, 3, 4))):
+        w_, h_ = rng.randrange(3, 24), rng.randrange(3, 24)
+        cells = bytes(rng.choice((0, 3, 6, 7, 9)) for _ in range(w_ * h_))
+        nebs.append(M.Nebula(rng.randrange(0, 380), rng.randrange(0, 300), w_, h_, cells))
+    o.w8(NEB_COUNT, len(nebs))
+    for k, n in enumerate(nebs):
+        o.write(env.st.nebula + 5 * k, n.x.to_bytes(2, "little") + n.y.to_bytes(2, "little") + b"\0")
+        o.write(env.grids[k], n.w.to_bytes(2, "little") + n.h.to_bytes(2, "little") + bytes(12) + n.cells)
+    return nebs
+
+
+def movement_world(g: "E.Game", nebs: list) -> "M.World":
+    return M.World(bytearray(g.players.data), bytearray(g.ships.data), bytearray(g.stars.data), bytearray(0),
+                   bytearray(g.colonies.data), bytearray(g.planets.data), g.num_ships, g.num_stars, g.num_players,
+                   g.num_colonies, list(nebs))
+
+
+def stage_turns(env: Env, rng: random.Random, n: int, control: str | None) -> list[str]:
+    errs, o = [], env.o
+    for k in range(n + 1):
+        save = env.saves[k % len(env.saves)] if k == 0 else mutate_travel(env.saves[k % len(env.saves)], rng)
+        g, _, _ = load_case(env, save, rng)
+        nebs = poke_nebulae(env, rng)
+        w = movement_world(g, nebs)
+        for _ in range(30):
+            p, a, b = rng.randrange(g.num_players), rng.randrange(g.num_stars), rng.randrange(g.num_stars)
+            try:
+                want = V.star_to_star_turns(w, p, a, b) & 0xFFFFFFFF
+            except RuntimeError:
+                continue
+            got = o.call(FN_TURNS, eax=p, edx=a, ebx=b, max_insn=20_000_000).eax
+            if control == "table" and want:
+                want ^= 1
+            bump("turns direct 1", int(want == 1))
+            bump("turns -1", int(want == 0xFFFFFFFF))
+            bump("turns > 1", int(1 < want < 0xFFFFFF))
+            bump("turns with nebulae", int(want > 1 and bool(nebs)))
+            if got != want:
+                errs.append(f"turns case {k} empire {p} stars {a}->{b}: orig {got:#x} model {want:#x}")
+    return errs
+
+
+def stage_stopturns(env: Env, rng: random.Random, n: int, control: str | None) -> list[str]:
+    errs, o = [], env.o
+    tbl = o.alloc(V.TABLE_SIZE + 16)
+    cache = o.alloc(V.CACHE_SIZE + 16)
+    ext, rngb = o.alloc(80), o.alloc(80)
+    out = o.alloc(16)
+    o.w32(G_TURNS, tbl)
+    o.w32(G_STOP_CACHE, cache)
+    o.w32(G_RANGE_EXT, ext)
+    o.w32(G_RANGE, rngb)
+    for k in range(n + 1):
+        save = env.saves[k % len(env.saves)] if k == 0 else mutate_travel(env.saves[k % len(env.saves)], rng)
+        g, _, _ = load_case(env, save, rng)
+        w = movement_world(g, [])
+        ns = g.num_stars
+        table = bytearray([0xFF]) * V.TABLE_SIZE
+        for a in range(ns):
+            for b in range(ns):
+                for p in range(8):
+                    table[a * 0x240 + b * 8 + p] = rng.choice((0xFF, 0xFF, 0, 1, 2, 3, 4, 6, 9, 12, 40))
+        extb = bytes(rng.choice((0xFF, 0xFF, rng.getrandbits(8))) for _ in range(72))
+        rngv = bytes(rng.choice((0xFF, rng.getrandbits(8), rng.getrandbits(8) & extb[i])) for i in range(72))
+        o.write(tbl, bytes(table))
+        o.write(cache, b"\xff" * V.CACHE_SIZE)
+        o.write(ext, extb)
+        o.write(rngb, rngv)
+        mcache = bytearray(b"\xff" * V.CACHE_SIZE)
+        for _ in range(60):
+            p, a, b = rng.randrange(g.num_players), rng.randrange(ns), rng.randrange(ns)
+            want_stop, any_star = rng.random() < 0.7, rng.random() < 0.5
+            o.w16(out, 0x1234)
+            got = o.call(FN_STOP_TURNS, eax=p, edx=a, ebx=b, ecx=out if want_stop else 0, stack=(int(any_star),),
+                         max_insn=5_000_000).eax & 0xFFFF
+            turns, hop = V.turns_with_stop(w, bytes(table), mcache, extb, rngv, ns, p, a, b, want_stop, any_star)
+            hop_o = o.r16(out) if want_stop else 0xFFFF
+            if not want_stop:
+                hop = 0xFFFF
+            if control == "table" and turns:
+                turns ^= 1
+            bump("stop cached answers", int(mcache[a * 0x900 + b * 0x20 + p * 4 + 1] != 0xFF))
+            bump("stop first hops", int(want_stop and hop < 0x48))
+            bump("stop direct", int(mcache[a * 0x900 + b * 0x20 + p * 4 + 3] == b))
+            if got != (turns & 0xFFFF) or hop_o != hop:
+                errs.append(f"stopturns case {k} empire {p} {a}->{b} stop {want_stop} any {any_star}: orig {got} hop {hop_o:#x} model {turns} hop {hop:#x}")
+        orig_cache = o.read(cache, V.CACHE_SIZE)
+        if orig_cache != bytes(mcache):
+            i = next(i for i in range(len(orig_cache)) if orig_cache[i] != mcache[i])
+            errs.append(f"stopturns case {k}: cache byte {i:#x} orig {orig_cache[i]:#x} model {mcache[i]:#x}")
+    return errs
+
+
 STAGES = {"uncolonized": stage_uncolonized, "colony": stage_colony, "proximity": stage_proximity, "base": stage_base,
-          "techrec": stage_techrec, "refit": stage_refit}
+          "techrec": stage_techrec, "refit": stage_refit, "turns": stage_turns, "stopturns": stage_stopturns}
 
 
 def run_checks(a) -> int:
