@@ -240,7 +240,7 @@ an area map of the 273 in-place edits: [`docs/re/patch-150.md`](../docs/re/patch
   verified 2026-12-15):** fleet strip, monster fleet and gate tooltips equal 10 captures of edited saves; the bracket
   picture has 7 frames and the draw routine advances the frame after every draw, so the pulse is only the redraw count
   (colour k's ramp = base[k] + value - 73); a hovered fleet icon plays its 8 frames the same way. Original bug: the
-  plural colony-ship line prints a leftover stack number (the remake prints the real count; Classic decision open).
+  plural colony-ship line prints a leftover stack number (the remake prints the real count; Classic keeps the bug, the fix is a Classic bug-fix menu entry, owner decision 2026-12-15).
   Open: ~11 residual bracket pixels per hover case (pointer and frame counter in the captures).
 - **Mouse pointer** (#84, [`docs/re/mouse-pointer.md`](../docs/re/mouse-pointer.md); *verified 2026-12-15* by pixel
   comparison with headless captures, 576/576 and 238/238 pixels): the game draws its own pointer as an overlay, image
@@ -382,7 +382,7 @@ colony ships cannot be selected and moved again (synthetic state); the end-of-tu
 step (treasury uses the start-of-turn income); the home-system planet minimum loops to the `/planets` value, so **the
 same galaxy seed gives a different galaxy** (first differing random draw inside that step). *Static:* the combat
 cloak update, the tech #113 step in the initiative combat branch, the repeat-build guard, the fleet-list
-guard, the multiplayer setup button, race screen and VESA checks. Classic = 1.31 at every site; Modern option list
+guard, the multiplayer setup button, race screen and VESA checks. Classic = 1.31 at every site; Remake option list
 in the doc (for #15). **1.40b23 is no seed-exact oracle at all.** Comparison install:
 `install_moo2.py --v140-data <English GOG/Steam folder>` -> `install/1.40b23-en` (`MOO2_INSTALL=1.40b23-en`).
 Memory: in-memory tables equal the save byte for byte (players from save offset 0x1AA0E, ships from 0x21F58, each
@@ -483,9 +483,46 @@ enemy at the star (colonies, or ships the viewer sees), gravity penalty, no food
 extended range (3/2 of the empire's ship range; on at start). The list is rebuilt only when its count changes; the
 three sorts (climate, mineral value, max population) are descending with the C library's unstable qsort, so ties
 come out in the original's order only with that exact sort (`sim::watcom_qsort`). Hover on a row sets the scanned
-star (it stays); a map star is scanned only on a click. Hotkeys `-`/`+` scroll. Open: send-ships orders, travel-time
-line, ship markers, the box for a star without listed planets; clicks on the scroll arrows and map stars do not
-register in headless runs (implemented from the code only).
+star (it stays); a map star is scanned only on a click. Hotkeys `-`/`+` scroll.
+**Part 2 (#146, verified 2026-12-15):** the clicks on scroll arrows and map stars that "did not register" were the
+harness' fault (pointer lands 1.5 % short; `mouse X Y left --exact` fixes it), not the game. With exact clicks: the arrows
+scroll one row, a map star click scrolls or clamps by the scroll bar pass (position P, previous Q, committed C, first row F;
+a position more than half a thumb away from C is clamped and F recomputed; a click near the top leaves F = 0), and a star
+without listed planets opens a modal warning box (picture with 7 light-strip frames, colours matched to the screen palette).
+SEND buttons (colony / outpost ship, send choice -1/0/1): the free ships (in orbit, or with a move order and no colonise
+order) light them; per star the trip planner gives the nearest ship (eta plus weight 0 / 1000 / 2000 for orbit / move order /
+on the way); the line under the map shows trip times in red / green / neutral by case (9 cases); a row with an ordered colony
+ship shows a small ship icon. Clicking a row with a SEND button chosen orders the ship (colonise order stored in the ship
+record, saved in the game: verified) after confirmation boxes; the order flow is documented, **the remake draws the buttons
+and lines but orders nothing** (read-only). Not modelled: navigation bonus, nebulae in trip times, hyperspace-flux refusal,
+animation phases of the map markers, outpost ship row icon (hypothesis: same picture).
+
+## Leaders screen (#151, [`docs/re/leaders-screen.md`](../docs/re/leaders-screen.md))
+
+*Verified 2026-12-15* (1.31-en, headless; captures of two pages with offers, idle, working, travelling and limbo leaders
+equal the remake except the pointer, the system display and the animated star box): screen id 0x1D, LEADERS button of the
+main screen, `OFFICER.LBX`. Two pages (ship officers, colony leaders; keys `s` / `c`; the page survives leaving, a new game
+opens on the colony page), four panels, buttons HIRE / POOL / DISMISS / RETURN (dull pictures when the page lists nobody
+or offers nobody). A leader is listed on the page of its kind (+0x23) when employer (+0x3A) is the viewer and status (+0x39)
+is 0..4; only the first four in record order show. Status 4 = offered (age counter +0x37, 30 minus age shown, darkened
+portrait); a leader on the way shows its arrival turns on the portrait. Skill lines: own-kind rows first, then common rows,
+value `((level + 1 + div - 1) / div) * value / 10`, print format per row (the 54-row table is `leaders.skill`). The code sets
+text colour slot 0 for the cost lines and back afterwards, so on hover only the name changes slot (verified). Right-aligned
+text starts at `x + 1 - width`. The star map is the planets list's routine in its own box. Enter does nothing (verified);
+a click on the tab fields did not switch pages in headless runs. **The remake is read-only.**
+
+## Fleets screen (#153, [`docs/re/fleets-screen.md`](../docs/re/fleets-screen.md))
+
+*Verified 2026-12-15* (1.31-en, headless; 0 differing pixels in every case, pointer parked on the title bar): screen id 4,
+FLEETS button, `FLEET.LBX` + `SHIPS.LBX`. A small star map with fleet icons, a 4 x 5 grid of ship pictures of **one fleet**
+(a scroll bar from 21 ships), a ship data panel, buttons ALL / RELOCATE / SCRAP / LEADERS / RETURN and two filter switches.
+The fleet shown first is the viewer's first icon of the galaxy map's icon list. Grid order: the stack's ships of modes 0..2
+the viewer sees, sorted by key hull class x 50 + picture (colony -1, transport -2, outpost -3) with the Watcom qsort
+(`sim::watcom_qsort`; for 16 or more ships the pivot may differ: hypothesis). Map marker colour = the empire with the most
+colonies at the star (recomputed, not the file's mark byte). Icon slots 0, 1, 2, 5 verified (3, 4 static); the shown fleet's
+icon blinks with the drawing passes. Selecting toggles a cell, ALL selects every ship, SCRAP is lit with a selection; the
+scanned ship stays when the pointer leaves. Thumb height `(4 + 234 * 5) / rows`. **The remake is read-only**; not drawn: data
+panel, name line, movement lines, damage bars.
 
 ## Diplomacy (#90, [`docs/re/diplomacy.md`](../docs/re/diplomacy.md))
 
@@ -564,11 +601,23 @@ fight, a bombed colony, a council meeting, a first contact and a human breakthro
 ran, chain check ok): the battle step draws 31-34 numbers for small fights and 538 for the bombed colony, the council
 meeting 6 x rnd(200) as in the model, first contact and the breakthrough add no draws. The recorder's ring now wraps
 and is drained while the game runs; a whole turn (2,200-2,900 entries) must fit the ring, because polling over REST
-is too slow to rescue a small one. Open: tactical battles, big fleets, a human refusing the council result (#152).
-**In the remake (#141):** `sim::run_turn` runs the 51 steps in this order on one turn state loaded from a save, with
-a draw log per step and hook points for the ported subsystems (movement, AI colony planner). Against 7 recorded
-turns the ported steps' draws match except where an unported earlier step or data missing from saves (stardate of
-the last event) changes them.
+is too slow to rescue a small one. **Part 3 (#152, verified 2026-12-15):** a played (tactical) battle (AUTO button; about
+74,300 draws in step 25), big fleets in auto-resolve (22 ships: 593 draws, 82 ships: 2,461) and a human refusing the council
+ruling (11 draws in step 46) are recorded. The recorder also runs on 1.40b23 and on the community 1.50: **the step order
+differs by build** (1.40b23 runs 31 before 22 and 30 after 29; 1.50 reorders more and calls the extension at steps 27 and
+47); the draws per step are equal for 1.31 and 1.40b23 except fights: big auto-resolve fights are far shorter in 1.40b23 / 1.50
+(82 against 81 ships: 315 / 253 draws instead of 2,461; the defender seems capped at 8 ships: hypothesis), so Classic must
+not take fight lengths from them. 1.50 adds 5 draws every turn in step 47 (a leader-offer shuffle: hypothesis), does not
+restore the saved random state on load, and its hook misses some draws in a played battle. Open: a human accepting the ruling,
+a hand-played battle, a played battle against a colony.
+**In the remake (#141, part 2):** `sim::run_turn` runs the 51 steps in this order on one turn state loaded from a save
+(`save::to_turn_state`), with a draw log per step and hook points; movement (steps 20, 25 retreat, 29 recall), the AI data
+pass and colony planners (5, 12, 13), diplomacy, leaders, research, espionage, economy (22, 30, 34), council absorb and
+trigger, events and the breakthrough step (31) are built in, the rest are no-op hooks. Against 10 recorded turns most steps
+match draw for draw (5, 8-10, 16, 21, 31, 47 in all; 12 and 13 differ because ship strengths and the empire building
+planner are not ported; the start saves differ at step 22 where a colony ship lands before it). Table bytes after a turn: leaders,
+events, colonies, planets, stars equal (except a colony founded in the turn), ship movement equal; missed: crew experience
+(step 27), compaction owner bytes (step 17), graph history (step 50), four AI treasuries in the start save (step 31).
 
 ## New game (#135, [`docs/re/new-game.md`](../docs/re/new-game.md))
 
@@ -579,9 +628,19 @@ values are written into the settings block only at accept: +0xD3 race-13 switch,
 (default 1), +0xD9 start tech 0..2, +0x02 random events (save.md had it as unknown). The age picture's palette part
 decides the screen colours. Race pick bytes go to the empire record (+0x89F+k) and from there into the galaxy
 generator's traits (low/high gravity, aquatic, large home world, minerals, artifacts world, no food). The C++
-generator gives the original's start galaxy for 2 seeds (`--seed N`). Open: ruler name and banner screens (#142,
-dialog palette unresolved), custom race screen (#143), description lines, credit roll, animations (#144), start
-fleets and the computer players' race draw (#145).
+generator gives the original's start galaxy for 2 seeds (`--seed N`).
+**Part 2 (verified 2026-12-15, remake pixel equal with captures):** (#142) ruler name dialog (`INBOX.LBX`, palette colours
+**matched** to the nearest screen colour, not loaded; the screen palette includes the chosen race's portrait colours, so the
+look depends on the race; name field limit: text width before a key below 103 pixels; Enter accepts also an empty name; default
+name = one of 8 per race, drawn at random: hypothesis) and the banner colour screen (8 emblem pictures per race; a click
+picks the colour and starts the galaxy). (#144) the race description lines (built from the 31 pick bytes: stat picks 1..9,
+abilities, government, joined with ", " and a joining word; wrap width 292..297), the idle credit roll (starts 1.8 s after the
+menu, 2 pixels per 0.165 s, text clipped to its row) and the black hole animation (16 whole-picture frames, one step every second
+timer tick, each hole one frame ahead of the previous one). The title picture does not animate. (#143) custom race screen: the
+31 pick bytes (byte 0 government, 1..9 stat groups, 10..30 abilities); picks left = 10 minus costs, score = 100 + 10 x picks
+left, shown as 0 at the lowest; a click is accepted whatever the budget (picks went to -17); costs are in `race.rules`.
+Open: home star name prompt, the fade between screens, what enables Continue / Load, the AI races' draw and the start
+fleets' numbers (#145), the custom race screen's accept check and name editing.
 
 ## Fleet movement and ship design (#132, #131)
 
