@@ -129,3 +129,39 @@ TEST_CASE("planets list: the sort buttons use climate, mineral value and populat
     list.resort(view, sim::PlanetsSort::size);
     CHECK(order_of(list) == std::vector<std::size_t>{0, 2, 1});
 }
+
+namespace {
+
+sim::PlanetsListShip ship(std::uint8_t kind, std::int16_t weight, std::vector<std::uint8_t> eta) {
+    sim::PlanetsListShip s;
+    s.kind = kind;
+    s.weight = weight;
+    s.blocked.assign(eta.size(), 0);
+    s.eta = std::move(eta);
+    return s;
+}
+
+}  // namespace
+
+TEST_CASE("planets list: the nearest ship is the smallest trip time plus weight, first of equals", "[sim][planets]") {
+    sim::PlanetsListView view;
+    view.ships = {ship(1, 1000, {2, 255}),  // has a move order: weight 1000
+                  ship(1, 0, {5, 255}),     // free, 5 turns to star 0
+                  ship(4, 0, {1, 3}),       // an outpost ship
+                  ship(1, 0, {5, 255})};    // same cost as the second: loses the tie
+    CHECK(sim::nearest_ship(view, 1, 0) == 1);
+    CHECK(sim::nearest_ship(view, 4, 0) == 2);
+    CHECK(sim::nearest_ship(view, 1, 1) == -1);  // 255 = the planner refuses
+    CHECK_FALSE(sim::star_reachable(view, 1, 1));
+    CHECK(sim::star_reachable(view, 4, 1));
+    CHECK(sim::nearest_ship(view, 1, 7) == -1);  // a star beyond the table
+}
+
+TEST_CASE("planets list: a black hole on the lane is reported only when no ship can go there", "[sim][planets]") {
+    sim::PlanetsListView view;
+    view.ships = {ship(1, 0, {255, 3})};
+    view.ships[0].blocked = {1, 0};
+    CHECK(sim::star_blocked_by_black_hole(view, 1, 0));
+    CHECK_FALSE(sim::star_blocked_by_black_hole(view, 1, 1));  // reachable
+    CHECK_FALSE(sim::star_blocked_by_black_hole(view, 4, 0));  // no outpost ship at all
+}

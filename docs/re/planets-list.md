@@ -1,6 +1,6 @@
 # The planets list screen: planets, restrictions, sorting, scrolling, star map
 
-Status 2026-12-15 (issue #133). How the 1.31 original builds its planets list (screen id 0x20 of the screen
+Status 2026-12-15 (issues #133 and #146). How the 1.31 original builds its planets list (screen id 0x20 of the screen
 dispatcher; the screen of the PLANETS button of the main screen), in own words with own names (`labels.csv`). Sources:
 static reading of the 1.31 EXE in Ghidra (a private copy of the shared project) and headless DOSBox Staging 0.83.1
 captures of the English 1.31 install (instance ids 15 and 16), compared pixel for pixel with the remake. Sibling
@@ -18,8 +18,8 @@ A table of the planets the player has explored and could still settle or study, 
 screen, with a scroll bar, three sort buttons, five switches that hide planets ("display restrictions"), a small map of
 the galaxy that frames the star of the row under the pointer, two buttons that send a colony ship or an outpost ship to
 the chosen planet, and RETURN. In the original the screen is mainly a colonisation aid: the SEND buttons and the
-row clicks order ships. **The remake is read-only**: it draws the SEND buttons in their state but does not offer them
-(see "Open points").
+row clicks order ships. **The remake is read-only**: it draws the SEND buttons, the trip times and the nearest-ship line
+but a click on a row orders nothing (see "Sending ships" and "Open points").
 
 ## Opening and leaving
 
@@ -163,6 +163,18 @@ first row, `L` = 407 track length. Rules (*verified* for the thumb picture; the 
   at 0 or below `F = 0` and `P` goes to the top; else `P += L / N`. (No scrolling when `N <= V`.) Sorting does not move
   the first row; the restrictions pull it back as above, with `P = L - ((F * 1000 / N) * L) / 1000` (not exact at the
   end of the track: *static*).
+- **The bar pass** (the generic bar routine, once per drawn pass; *verified* with arrow clicks and map-star clicks):
+  the bar record keeps the position `P`, the previous position `Q` (-1 before the first pass), the last committed position
+  `C` and the first row `F`. A pass with `Q = -1` stores `Q = C = P`. Otherwise, when `Q != P` and `|P - C| > H / 2` the
+  position is clamped to `H / 2` to `L - H / 2`, `F` is recomputed as `(L - H / 2 - P) * 10 / (L * 10 / N)` (the same
+  quantity as the thumb value of one step but in tenths: **not** an exact inverse of the one-row steps), `N - 8` at
+  the bottom end and at least 0, and `Q = C = P`. A smaller change leaves `Q` and `C` alone. A position that had to be
+  clamped always recomputes `F` and stores `Q = C = P`. The one-row routines (arrows, keys) also store `Q = C = P`, so
+  they never trigger the recomputation. A **click on a map star** sets `F` to the planet's place `i` and `P = L -
+  (L / N + 1) * i`: for a place near the top the position lies above the track end and is clamped, which gives `F = 0`
+  (the list does not move for the first few places, *verified*: 21 planets, a star whose first planet is the fourth);
+  for a far place `P` jumps by more than half a thumb and `F` becomes the recomputed row (50 planets, place 12: `P = 299`,
+  `F = 9`, *verified* from the record in memory).
 - **Keys** (*verified* by pressing them): the digits `1` to `5` switch the five restrictions top to bottom; `-` scrolls up
   one row and `+` one row down (the thumb moves as the arrow clicks do); the data also holds the letters `C` and `O` (the SEND
   buttons) and Escape (RETURN), *static*. The sort buttons have no key. The remake accepts the digits, up / down /
@@ -181,9 +193,9 @@ black hole (star class 6), 8 for a brown star (class 5), the colour number of th
 
 **Scanned star.** The pointer moving onto a row (its field) sets the scanned star to the star of the row's planet; a left
 click on a star's 6 x 6 field of the map (at the marker's top-left) sets it to that star and, when more than 8 planets are
-listed, scrolls the list to the star's first listed planet (the original shows a message box when it has none; *static*
-for the click: the harness' clicks on the map did not register; *verified* that the pointer resting on a map star does not
-scan it). It stays when the pointer leaves, and is cleared when a sort button is pressed or a restriction replaces the
+listed, scrolls the list to the star's first listed planet, with the bar pass above (*verified*; a star with no listed planet
+opens the warning box, "Warning box", *verified*; with 8 or fewer planets listed a click on a star only scans it; *verified*
+that the pointer resting on a map star does not scan it). It stays when the pointer leaves, and is cleared when a sort button is pressed or a restriction replaces the
 list. On opening none is set (the remake); the opening captures of the original show the star of the row the pointer last
 hovered on its way (hypothesis: the pointer moves through the screen), which is why the comparison cases move the
 pointer explicitly. While one is set the map draws a hollow box 9 x 9 around the
@@ -191,8 +203,8 @@ marker (x and y from -4 to +4 around the centre) in colour `0xE2`, or in `0xD4 +
 the empire with colour `k`, and a line under the map: font 2, colours 0x40, 0xFF, 0x43 (slots 1, 3..7 = 0xFF), centre
 x 533, top `143 + (height(font 2) + 2) / 2`, with the star's name, H 0x145 in red (0xCF, 0xD3, 0xD2, 0xD3 ...) for a
 black hole, H 0x94 for a star the viewer has not explored. *Verified* for a row hover (every pixel of the map and the
-line equal, own and foreign star). With a SEND button chosen the line shows the travel time of the nearest ship and a
-line is drawn from that ship to the star (not modelled).
+line equal, own and foreign star). With a SEND button chosen the line shows travel times and a route line is drawn, see
+"Sending ships".
 
 ## Buttons
 
@@ -202,7 +214,94 @@ line is drawn from that ship to the star (not modelled).
   colonise order): the colony button is chosen (frame 2) and the outpost button has frame 1 when an outpost ship (kind 4)
   exists, else frame 0; with only outpost ships the outpost button is chosen; with neither both have frame 0.
   *Verified* for "colony ship present" (frame 2 / 0) and "no ship" (0 / 0).
+- Clicking an available SEND button chooses it (frame 2; the other button gets frame 1 even when it has no ship) and sets
+  the send choice (0 colony, 1 outpost); clicking the chosen one makes it available again and the choice -1. The choice
+  decides which ships the trip times, the nearest-ship line and the row colour state 2 refer to (*static*; the choice
+  at opening is *verified*). While the hyperspace-flux event runs a click shows a message instead (not modelled).
 - RETURN leaves (*verified*).
+
+## Sending ships (static reading, order and flow observed 2026-12-15)
+
+**Choice.** `send_choice` is -1, 0 (colony ships) or 1 (outpost ships). On opening with a free colony ship it is 0 (the
+colony button chosen), with only outpost ships 1, else -1 (*verified*). Every one of the viewer's ships of kind 1 or 4 with a
+mode below 3 is in the **ship summary** (8 bytes: colony ship slot, outpost ship slot, icon id, flags); the *free* ones (in
+orbit, or with a move order and no colonise order) light the SEND buttons.
+
+**Trip planner and the nearest ship.** For every ship of the summary and every star the original runs the trip planner
+(`fleet-movement.md` "The trip planner": the eta in turns and an ok flag, plus a *blocked* flag when a black hole lane
+refuses the trip). A star with a listed planet that the ship reaches gets the ship as the **nearest** of its list records when
+`eta + weight` is smaller than the current best; the weight is 0 for a ship in orbit, 1000 for one with a move order, 2000 for a
+ship on the way, so free ships win, and the first of equals stays. The star's reach flag is set. A star nobody reaches whose
+refusal was a black hole lane marks its records *blocked*. The remake computes the same table in `save::plan_trip` (arrival
+times *verified* against the original's lines for four stars and eight rows, below). Not modelled: the officer's navigation bonus,
+nebulae and rival zones (slower trips), the black-hole segment test of a ship between stars, the hyperspace-flux refusal.
+
+**The line under the map** (scanned star `s`; font 2 unless noted; text colour sets neutral 0x40 0xFF 0x43 0xFF (then 0xFF), red
+0xCF 0xD3 0xD2 0xD3 (then 0xD3), green 0xDB 0xDE 0xDD 0xDE (then 0xDE); *verified* pixel for pixel with the pointer on each of the
+eight rows of a save with a colony ship, with a star click and for the neutral state; the strings are H numbers):
+
+| Case | Text | Colours |
+|---|---|---|
+| a SEND button is chosen, `s` has a listed planet and is *blocked* | H 0x144 with the star name, **font 1**, top = 143 + height / 2 | red |
+| the pointer is on a row whose star a ship reaches (the scan came from the row) | H 0x69 (one turn) or 0x6a with the nearest ship's eta and the star name; for an unexplored star H 0x14c with the eta | green |
+| black hole star | H 0x145 | red |
+| explored star, no send choice | the star name | neutral |
+| explored star, send choice, no ship reaches it or it has no listed planet | H 0x146 + the name | red |
+| explored star, send choice, reachable | H 0x150 (one turn) or 0x151 with the eta + the name (the name alone when the eta is 0) | green |
+| unexplored star, no send choice | H 0x94 | neutral |
+| unexplored star, send choice, unreachable | H 0x147 | red |
+| unexplored star, send choice, reachable | H 0x14b (one turn) or 0x14c with the eta | green |
+
+(The row form needs the nearest ship, so a row of a planet no ship reaches gives the star form: "cannot reach".) A row
+whose planet no ship can reach is drawn in **colour state 2** while the pointer is on it and a SEND button is chosen.
+
+**The order (click on a row with a SEND button chosen; *observed*, flow *static*).** The row's mouse field click
+(`planets_list_scan_fields`) finds the nearest ship of the chosen kind of the row's planet; with none nothing happens. Otherwise
+`planets_list_send_nearest` runs:
+
+1. a second ship for a planet that already has a colonise order of that kind asks for confirmation (H 0x134, the planet's
+   name); NO leaves everything unchanged;
+2. a ship with a move order or on the way asks to re-route it (H 0x139 or 0x13a with the ship and the stars; *observed*:
+   the confirmation box has YES and NO); a ship that already has a colonise order for the same planet gets a message instead
+   (H 0x138);
+3. the trip is planned; when it is ok and the star is guarded by a monster a confirmation names the monster (H 0x13b outpost
+   ship, 0x13c colony ship);
+4. the ships get the move order (`set_destination`: mode 2, word 1000 + star, trip fields), a message box with a CLOSE button
+   says that the ship has a course laid for the star with the eta (H 0x13d / 0x13e, *observed*), `_last_ship_moved` is set,
+   the ship's **colonise order** is stored (ship word +0x24 = 1, +0x1C = the planet number: saved in the game, *verified* by
+   saving after an order and reading the colonise order and the icon back), the summary and the icons are rebuilt;
+5. when the trip is refused a warning box says so (the hyperspace flux text H 0x13f is the one for that event).
+
+A click on a row's ship icon (`planets_list_undo_send`) cancels the order: the ship is re-routed to where it was heading
+before (its own star, or the nearest star) after a confirmation (H 0x14d / 0x14e); a ship that cannot be selected gets a
+message (H 0x149 / 0x14a). The remake **does not order**: rows are not clickable for orders; the orders belong to the
+turn loop (the colonise order and the move order are ship fields of the simulation, not of this screen).
+
+## Ship icons and map markers (*verified* for the colony ship icon; the rest *static* or approximated)
+
+- **Row icon.** `planets_list_ship_etas_update` stores in a list record's bytes +0x1A (colony ship) / +0x1B (outpost ship) the
+  trip time of every ship of the viewer with a colonise order for that record's planet; a record with a byte >= 0 and < 128 shows
+  a small ship icon: the colony ship's at the bottom of the name cell at `x = 102 - w`, `y = delta[r] + 84 - h` (`w`, `h` = the
+  picture's size, `delta[r]` the row offset), the outpost ship's at `x = 18` (*hypothesis*: the outpost icon is the same picture;
+  only the colony one was seen). The picture is `PLNTSUM.LBX` entry 76 for the first empire colour (12 x 10, an opaque 8 x 6 ship
+  symbol in its middle; entries 76 to 83 by empire colour: *hypothesis* for colours above 0). *Verified* pixel for pixel on a save
+  with an ordered colony ship (the row of the ordered planet).
+- **Map markers.** For every free ship the map shows a 5 x 7 box with the letter C (colony) or O (outpost) next to the ship's
+  star (box top-left about `(cx + 5, cy - 4)`, filled with colour 1; the letter colours step with a pass counter) and, when the
+  scanned star is reachable and more than 10 pixels away, a marching multi-colour line (palette values around 148, 150, 154,
+  228) from the box to the corner of the scanned star's frame. Both are animated; the remake draws one phase (`draw_ship_overlay`)
+  and the data test ignores the map rectangle for these cases.
+
+## Warning box (*verified* pixel for pixel)
+
+The box of a map star click without listed planets (`warning_box_show`): picture `WARNING.LBX` 0 (331 x 191, seven frames,
+the light strips at x 166 to 179 and 459 to 472 step 0..6 and back, one step per pass; our frames equal the captured ones) with
+its own palette part, remapped to the screen palette, drawn at the top-left corner (154, 144): the remap list is the identity,
+then every colour of the picture's palette part maps to the closest screen colour by the colour search of the star popup
+(`ui::ColourFinder`). The text is H 0x14f with the star name, font 4 on the remapped ramp: slot 0 = list[0xC0], slots 1 and 3 to
+7 = list[0xC2], slot 2 = list[0xC1] (0xC0 comes from the text-box base colour table, 0xA0 / 0xC0 / 0xE0 by box kind and screen
+group), wrapped to 226 pixels, each line centred as `210 + (226 - w - 1) / 2` and the paragraph's centre at y 239 (line pitch
+18). The box is modal: any click or key closes it.
 
 ## Verification (2026-12-15)
 
@@ -217,16 +316,25 @@ name, text colours), and the scroll bar through all of that (the thumb values of
 the range restriction is switched off with 21 planets and then 50). 15 captures are replayed by the data-gated test
 `tests/ui/planets_list_data_test.cpp` (`OPENMOO2_PLANETS_CASES`). The order of equal keys was checked with a list of 25
 planets (climate sort, many ties): it equals the original's, which the unit test `watcom_qsort` keeps as a known answer.
-Clicks on the scroll arrows and on map stars did not register in the headless harness, so those were not compared.
+
+**Part 2 (#146, same day).** *Why clicks on the scroll arrows and map stars did not register:* not the game. The headless
+harness' pointer lands 1.5 % short of the target (gain 0.645 mickeys per pixel: 7 pixels at x = 427) and its homing leaves y a few
+pixels off, so the 11-pixel arrows and 5 x 5 map stars were missed; the original's field code is the same for them as for RETURN
+(`mouse X Y left --exact` of the harness: gain 0.6548 and a read-back of the game's pointer variable, `original/tools/headless`).
+With exact clicks: the arrows scroll one row per click (3, 21 and 21 + 2 clicks equal the captures), a click on a map star
+scrolls or clamps as described and a click on a star without listed planets opens the warning box (equal to the captures; three of
+the seven light frames were also compared one by one). Also equal: the eight rows of a save with a colony ship hovered one by one
+(trip lines, colony button chosen), a star click with its trip line, and a save with an ordered colony ship (row icon, hovers).
+The map rectangle (route line, letter markers, animated stars) is ignored for the ship cases.
 
 ## Open points
 
-Not examined or not drawn: the ship orders (SEND buttons, clicking a row with a ship chosen, the "cannot reach" colour
-state 2, the travel time line, the line from the ship on the map, the blinking colony / outpost letters on the map and the
-colony / outpost ship icons at the rows' bottom corners of planets with ships on the way), clicking a star on the map
-(scrolls the list to its first planet; *static*), dragging the scroll thumb, the keys of the original, the event that
-blocks the SEND buttons (hyperspace flux), the exact format of the name line of the scanned star (two strings), the
-original's mouse field of the PLANETS button, the space-width reduction of the fitted font.
+Not examined or not drawn: the ship orders themselves (the remake shows the choice and the trip times but does not order; the
+confirmation and message boxes with YES / NO and CLOSE are not modelled, only the flow is documented), the animation phases
+of the map markers and of the route line, the exact marker box position and glyph colours, the outpost ship's row icon, the
+icons of other empire colours, dragging the scroll thumb, the event that blocks the SEND buttons (hyperspace flux), the
+officer's navigation bonus and nebulae in the trip times, the original's mouse field of the PLANETS button, the
+space-width reduction of the fitted font.
 
 ## Code labels (own names, `labels.csv`)
 
@@ -237,7 +345,11 @@ planets_list_ship_check 0x99e07, planets_list_pictures_load 0x9a709, planet_enem
 planet_gravity_penalty 0x9af07, planets_list_explored_flags 0x9bb40, galaxy_box_draw 0x90c4f, galaxy_box_star_xy
 0x911d5, supply_range_ok 0xff5f8 (aux 0xff4e9, 0xff593), supply_range_ok_ext 0xff68a,
 empire_range_update 0x10034d, empire_sees_all 0x79e06, star_explored_by 0x79e32, star_view_allowed 0xa44fc,
-star_monster_guard 0x7a47a, scrollbar_draw 0xa0226, scrollbar_height 0xa00f1, scrollbar_first_item 0xa0040,
+star_monster_guard 0x7a47a, planets_list_ship_summary_build 0x99afa, planets_list_eta_to_star 0x9a5e8, planets_list_nearest_ship 0x9b287,
+planets_list_send_nearest 0x9b2c7, planets_list_undo_send 0x9cd24, planets_list_ship_etas_update 0x9cfa8,
+planets_list_distances_reset 0x9af72, planets_list_colony_distances_set 0x9b7f1, planets_list_route_line_draw 0x9bc46,
+planets_list_marker_xy 0x9a4f1, planets_list_marker_print 0x9ac79, warning_box_show 0x77433, confirmation_box_show 0x77658,
+picture_remap_palette_create 0x133d16, scrollbar_draw 0xa0226, scrollbar_height 0xa00f1, scrollbar_first_item 0xa0040,
 scrollbar_clamp 0xa0125, scrollbar_down 0xa015d, scrollbar_up 0xa01c6, text_centered_print 0x1210fd, font_fit_style 0x8fda1,
 font_colors_set 0x8e5c5, owner_text_colors 0x9a04b, player_text_colors 0x99f38; data: `planets_list_sort_choice`
 0x17A306, `planets_list_filters` 0x17A308..0x17A310, `planets_list_records` (pointer to the 28-byte records) 0x1945A0,

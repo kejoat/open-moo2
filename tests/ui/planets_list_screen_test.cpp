@@ -163,3 +163,48 @@ TEST_CASE("planets list: a click on a map star scans it, hovering it does not", 
     screen.handle(click);
     CHECK(screen.state().scanned_star == 1);
 }
+
+TEST_CASE("planets list: the SEND buttons start as the original's ship check leaves them", "[ui][planets]") {
+    sim::PlanetsListView view = crowd(10);
+    ui::PlanetsListState s = ui::planets_list_initial_state(view);
+    CHECK(s.colony_button == 0);
+    CHECK(s.outpost_button == 0);
+    CHECK(s.send_choice == -1);
+    view.colony_ship = true;
+    view.outpost_ship = true;
+    s = ui::planets_list_initial_state(view);
+    CHECK(s.colony_button == 2);
+    CHECK(s.outpost_button == 1);
+    CHECK(s.send_choice == 0);
+    view.colony_ship = false;
+    s = ui::planets_list_initial_state(view);
+    CHECK(s.colony_button == 0);
+    CHECK(s.outpost_button == 2);
+    CHECK(s.send_choice == 1);
+}
+
+TEST_CASE("planets list: a map star without listed planets opens a modal warning box", "[ui][planets]") {
+    sim::PlanetsListView view = crowd(12);  // stars 0..5 have planets
+    view.map_scale = 15;
+    for (std::uint16_t i = 0; i < 8; ++i) {
+        sim::PlanetsMapStar star;
+        star.x = static_cast<std::uint16_t>(100 + i * 700);
+        star.y = static_cast<std::uint16_t>(100 + i * 300);
+        view.stars.push_back(star);
+    }
+    auto art = std::make_shared<ui::PlanetsListArt>();
+    ui::PlanetsListScreen screen(view, art);
+    const render::Point at = ui::map_star_at(view, 7);  // star 7 has no planet
+    ui::InputEvent click;
+    click.type = ui::InputEvent::Type::mouse_down;
+    click.button = ui::MouseButton::left;
+    click.pos = at;
+    screen.handle(click);
+    CHECK(screen.state().warning_open);
+    // modal: a digit does not switch a restriction, it only closes the box
+    screen.handle(key(ui::Key::character, '5'));
+    CHECK_FALSE(screen.state().warning_open);
+    CHECK(screen.state().filters.in_range);
+    screen.handle(key(ui::Key::character, '5'));
+    CHECK_FALSE(screen.state().filters.in_range);
+}

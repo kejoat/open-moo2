@@ -34,9 +34,10 @@ constexpr std::size_t kHBlockedByHole = 0x144;  // "... blocks travel to %s"
 constexpr std::size_t kHCannotReach = 0x146;
 constexpr std::size_t kHUnreachableStar = 0x147;
 constexpr std::size_t kHOutOfRange = 0x148;
-constexpr std::size_t kHTurnTo = 0x150;     // %d turn to  (0x151: turns)
-constexpr std::size_t kHTurnToName = 0x69;  // %d turn to %s (0x6a: turns)
-constexpr std::size_t kHEtaOnly = 0x14b;    // eta, %d turn, (0x14c: turns)
+constexpr std::size_t kHTurnTo = 0x150;           // %d turn to  (0x151: turns)
+constexpr std::size_t kHTurnToName = 0x69;        // %d turn to %s (0x6a: turns)
+constexpr std::size_t kHNoPlanetsInStar = 0x14f;  // H string of the warning box for a map star without listed planets
+constexpr std::size_t kHEtaOnly = 0x14b;          // eta, %d turn, (0x14c: turns)
 
 constexpr std::int32_t kColumnPlanet = 61;
 constexpr std::int32_t kColumnClimate = 140;
@@ -738,6 +739,17 @@ Expected<std::shared_ptr<const PlanetsListArt>, std::string> load_planets_list_a
     } else {
         fail(fonts.error());
     }
+    if (art->palette) {
+        formats::Vga6Palette screen{};
+        for (std::size_t i = 0; i < art->palette->colours.size() && art->palette->start + i < screen.size(); ++i) {
+            screen[art->palette->start + i] = art->palette->colours[i];
+        }
+        if (auto box = load_warning_box_art(assets, screen)) {
+            art->warning_box = *box;
+        } else {
+            fail(box.error());
+        }
+    }
     if (auto e = assets.e_strings()) {
         art->texts.e = *e;
     } else {
@@ -804,6 +816,10 @@ void draw_planets_list(Surface& surface, const PlanetsListArt& art, const sim::P
     const std::size_t outpost = state.outpost_button;
     draw_sprite(surface, art.colony_button[colony], kPlanetColonyButtonAt);
     draw_sprite(surface, art.outpost_button[outpost], kPlanetOutpostButtonAt);
+    if (state.warning_open && art.warning_box && art.fonts) {
+        draw_warning_box(surface, *art.warning_box, *art.fonts, state.warning,
+                         static_cast<std::size_t>(state.warning_frame));
+    }
 }
 
 PlanetsListScreen::PlanetsListScreen(sim::PlanetsListView view, std::shared_ptr<const PlanetsListArt> art)
@@ -816,6 +832,16 @@ Transition PlanetsListScreen::handle(const InputEvent& event) {
 }
 
 Transition PlanetsListScreen::handle_event(const InputEvent& event) {
+    if (state_.warning_open) {
+        // The warning box is modal: any key or mouse click closes it and nothing else happens.
+        if (event.type == InputEvent::Type::key_down || event.type == InputEvent::Type::mouse_down) {
+            state_.warning_open = false;
+            state_.warning.clear();
+            state_.warning_frame = 0;
+            state_.warning_step = 1;
+        }
+        return Transition::stay();
+    }
     if (event.type == InputEvent::Type::key_down) {
         if (event.key == Key::escape) {
             return Transition::pop();
@@ -874,8 +900,11 @@ Transition PlanetsListScreen::handle_event(const InputEvent& event) {
                 event.pos.y <= at.y + 3) {
                 state_.scanned_star = static_cast<std::int32_t>(i);  // a click on a star scans it ...
                 state_.scan_by_ship = false;
-                if (state_.list.order.size() > kPlanetVisible) {
-                    planets_list_show_star(state_, view_, i);  // ... and scrolls the list to it
+                if (state_.list.order.size() > kPlanetVisible && !planets_list_show_star(state_, view_, i)) {
+                    // ... and scrolls the list to it; a star without listed planets opens the warning box instead
+                    state_.warning_open = true;
+                    state_.warning = format_game_text(art_->texts.h_string(kHNoPlanetsInStar),
+                                                      std::array<FormatArg, 1>{std::string_view{view_.stars[i].name}});
                 }
                 break;
             }
@@ -917,6 +946,15 @@ Transition PlanetsListScreen::handle_event(const InputEvent& event) {
 
 void PlanetsListScreen::draw(Surface& surface) {
     draw_planets_list(surface, *art_, view_, state_);
+    if (state_.warning_open) {
+        // The original's box draws its lights once per pass and steps the frame to and fro between 0 and 6.
+        if (state_.warning_frame == 0) {
+            state_.warning_step = 1;
+        } else if (state_.warning_frame == static_cast<std::int32_t>(kWarningBoxFrames) - 1) {
+            state_.warning_step = -1;
+        }
+        state_.warning_frame += state_.warning_step;
+    }
 }
 
 }  // namespace openmoo2::ui
