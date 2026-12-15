@@ -46,6 +46,7 @@ struct Window::Impl {
     std::string renderer_name;
     bool fullscreen = false;
     bool key_repeat = false;
+    bool pointer_visible = true;
 };
 
 Window::Window(const WindowOptions& options) : impl_(std::make_unique<Impl>()) {
@@ -187,6 +188,18 @@ void Window::present(const render::Framebuffer8& canvas, const formats::Palette&
     }
     if (!SDL_RenderPresent(renderer)) {
         detail::throw_sdl_error("SDL_RenderPresent", "");
+    }
+}
+
+void Window::set_system_pointer_visible(bool visible) {
+    if (visible == impl_->pointer_visible) {
+        return;
+    }
+    const bool ok = visible ? SDL_ShowCursor() : SDL_HideCursor();
+    if (ok) {
+        impl_->pointer_visible = visible;
+    } else {
+        detail::warn_sdl_error(visible ? "SDL_ShowCursor" : "SDL_HideCursor", "");
     }
 }
 

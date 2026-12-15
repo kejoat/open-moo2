@@ -6,6 +6,7 @@
 #include <memory>
 #include <vector>
 
+#include "openmoo2/render/geometry.hpp"
 #include "openmoo2/ui/screen.hpp"
 
 namespace openmoo2::ui {
@@ -25,6 +26,8 @@ public:
 
     void handle(const InputEvent& event);
     void tick();
+    // Cursor number the top screen wants at `at` (kPointerNone with no screen).
+    [[nodiscard]] int pointer_cursor(render::Point at) const noexcept;
     // Draws into `surface`; with no screen open it is filled with index 0.
     void draw(Surface& surface);
 

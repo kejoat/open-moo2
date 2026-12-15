@@ -11,13 +11,16 @@
 namespace openmoo2::app {
 
 enum class Presentation : std::uint8_t { modern, classic };
+// Which mouse pointer the window shows: the original's own cursor pictures (drawn into the frame) or the system's.
+enum class PointerStyle : std::uint8_t { original, system };
 
 // NOLINTBEGIN(readability-redundant-member-init): GCC -Wmissing-field-initializers needs them for designated init
 struct Options {
     Presentation presentation = Presentation::modern;
-    bool headless = false;       // offscreen video, dummy audio, software renderer (tests, CI)
-    std::int64_t frames = 0;     // > 0: exit after this many frames (smoke tests); 0 = run until closed
-    render::Size window_size{};  // empty = automatic
+    std::optional<PointerStyle> pointer{};  // --pointer; empty = Classic: original, Modern: system
+    bool headless = false;                  // offscreen video, dummy audio, software renderer (tests, CI)
+    std::int64_t frames = 0;                // > 0: exit after this many frames (smoke tests); 0 = run until closed
+    render::Size window_size{};             // empty = automatic
     bool fullscreen = false;
     bool vsync = true;
     std::string log_levels{};      // e.g. "info,platform=debug"
@@ -41,6 +44,9 @@ struct ParseResult {
 
 // args excludes the program name.
 [[nodiscard]] ParseResult parse_options(std::span<const std::string_view> args);
+
+// The pointer the program really uses: --pointer, else the original's in Classic and the system's in Modern.
+[[nodiscard]] PointerStyle pointer_style(const Options& options) noexcept;
 
 [[nodiscard]] std::string_view usage_text() noexcept;
 

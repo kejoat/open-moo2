@@ -25,6 +25,16 @@ TEST_CASE("Modern is the default presentation, --classic selects Classic", "[app
     CHECK(parse({"--classic"}).options.presentation == app::Presentation::classic);
 }
 
+TEST_CASE("the pointer option picks the mouse pointer, default original in Classic and system in Modern",
+          "[app][options]") {
+    CHECK(app::pointer_style(parse({"--classic"}).options) == app::PointerStyle::original);
+    CHECK(app::pointer_style(parse({}).options) == app::PointerStyle::system);
+    CHECK(app::pointer_style(parse({"--classic", "--pointer", "system"}).options) == app::PointerStyle::system);
+    CHECK(app::pointer_style(parse({"--modern", "--pointer", "original"}).options) == app::PointerStyle::original);
+    CHECK(parse({"--pointer", "hand"}).error.find("'original' or 'system'") != std::string::npos);
+    CHECK(parse({"--pointer"}).error.find("needs a value") != std::string::npos);
+}
+
 TEST_CASE("options with values", "[app][options]") {
     const auto r = parse({"--headless", "--frames", "7", "--window", "800x600", "--log", "info,sim=trace"});
     REQUIRE(r.error.empty());

@@ -39,6 +39,10 @@ void ScreenStack::draw(Surface& surface) {
     }
 }
 
+int ScreenStack::pointer_cursor(render::Point at) const noexcept {
+    return screens_.empty() ? kPointerNone : screens_.back()->pointer_cursor(at);
+}
+
 void ScreenStack::apply(Transition t) {
     switch (t.kind) {
         case Transition::Kind::stay:

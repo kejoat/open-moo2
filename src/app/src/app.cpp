@@ -37,6 +37,7 @@
 #include "openmoo2/ui/assets.hpp"
 #include "openmoo2/ui/colony_screen.hpp"
 #include "openmoo2/ui/galaxy_map.hpp"
+#include "openmoo2/ui/pointer.hpp"
 #include "openmoo2/ui/screen_stack.hpp"
 #include "openmoo2/ui/star_system_popup.hpp"
 #include "openmoo2/ui/surface.hpp"
@@ -594,6 +595,8 @@ int run(const Options& options) {
     ui::Surface surface;
     render::Framebuffer8 canvas;
     render::Presentation p = window.layout(scaling);
+    const bool original_pointer = pointer_style(options) == PointerStyle::original;
+    std::optional<render::Point> mouse;  // last mouse position in screen pixels; none until the mouse moved
     using Clock = std::chrono::steady_clock;
     const auto tick_length = std::chrono::nanoseconds{1'000'000'000 / ui::ScreenStack::kTicksPerSecond};
     auto next_tick = Clock::now();
@@ -620,6 +623,7 @@ int run(const Options& options) {
                              : e.type == platform::EventType::mouse_down ? ui::InputEvent::Type::mouse_down
                                                                          : ui::InputEvent::Type::mouse_up;
                     m.pos = screen_pixel(p, e.pos);
+                    mouse = m.pos;
                     const auto b = mouse_button(e.button);
                     if (e.type != platform::EventType::mouse_move && !b) {
                         break;  // extra mouse buttons: no meaning yet
@@ -655,6 +659,15 @@ int run(const Options& options) {
         }
         stack.draw(surface);
         place_screen(surface.pixels(), canvas, bar_index);
+        // The original's pointer is an overlay of the displayed frame: not part of the screen picture (--snap) and
+        // drawn only once the mouse was seen. The system pointer is hidden while the game has its own pictures.
+        const bool own_pointer = original_pointer && surface.pointer_images() != nullptr;
+        window.set_system_pointer_visible(!own_pointer);
+        if (own_pointer && mouse) {
+            const render::Point o = screen_origin(canvas.size());
+            ui::draw_pointer(canvas, *surface.pointer_images(), stack.pointer_cursor(*mouse),
+                             {mouse->x + o.x, mouse->y + o.y});
+        }
         window.present(canvas, surface.rgb_palette(), p);
         ++frame;
         if (options.headless) {
