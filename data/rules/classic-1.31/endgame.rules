@@ -1,0 +1,37 @@
+# End-of-game rule values, Classic = official 1.31 (docs/re/council.md section 8, docs/re/endgame.md).
+# Numbers only. Own names. The race-pick cost record comes from the player's own data at run time, not from here.
+# Version differences: none known between 1.30 and 1.31.
+openmoo2-rules 1
+ruleset classic-1.31
+
+# final score parts: per finished research area, per set flag byte, per eliminated empire, flags of the three prizes
+value endgame.area_points 3
+value endgame.flag_points 5
+value endgame.conquest_points 50
+value endgame.antares_points 250
+value endgame.orion_points 100
+value endgame.council_points 100
+# time part: ((size + 1) x per_size + base) x empires - turns; stardate at the first turn
+value endgame.time_base 80
+value endgame.time_per_size 20
+value endgame.start_stardate 35000
+# race builder: points to spend, extra points with the flag byte, score percent = flat + unit x unspent points
+value endgame.pick_budget 10
+value endgame.pick_bonus 4
+value endgame.pick_unit 10
+value endgame.pick_flat 100
+# the final score is (total x percent + round) / 100
+value endgame.score_round 50
+# spy count field is 6 bits wide
+value endgame.max_spies 63
+# the nine pick codes (three signed values each) the first nine pick bytes are compared with; a match gives cost column 1..3
+table endgame.pick_codes 9 3
+  -50 50 100
+  -1 2 4
+  -1 1 2
+  -1 1 2
+  -1 1 2
+  -20 25 50
+  -20 20 50
+  -10 10 20
+  -10 10 20

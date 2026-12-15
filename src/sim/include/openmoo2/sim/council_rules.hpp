@@ -1,0 +1,67 @@
+#pragma once
+// Typed rule values of the galactic council and the end of the game, built from data/rules/<set>/council.rules and
+// endgame.rules (docs/re/council.md, docs/tools/rule-tables.md). Plain data, no I/O.
+#include <array>
+#include <cstdint>
+#include <string>
+
+#include "openmoo2/core/expected.hpp"
+#include "openmoo2/core/rule_file.hpp"
+
+namespace openmoo2::sim {
+
+struct CouncilRules {
+    std::int32_t start_stardate = 0;
+    std::int32_t first_turn = 0;
+    std::int32_t interval = 0;
+    std::int32_t min_empires = 0;
+    std::int32_t vote_roll = 0;
+    std::int32_t war_score = 0;
+    std::int32_t ally_score = 0;
+    std::int32_t like_plus = 0;
+    std::int32_t dislike_minus = 0;
+    std::int32_t abstain_event = 0;
+    std::int32_t event_for = 0;
+    std::int32_t event_against = 0;
+    std::int32_t vote_divisor = 0;
+    std::int32_t need_mul = 0;
+    std::int32_t need_add = 0;
+    std::int32_t need_div = 0;
+    std::int32_t opinion_weight = 0;
+    std::int32_t word_weight = 0;
+    std::int32_t war_with_other_bonus = 0;
+    std::int32_t orion_bonus = 0;
+    std::int32_t charm_bonus = 0;
+    std::int32_t pick_malus = 0;
+    std::int32_t government_bonus = 0;
+    std::int32_t last_vote_bonus = 0;
+    std::int32_t pact_bonus = 0;
+    std::int32_t trade_bonus = 0;
+    std::int32_t research_bonus = 0;
+    std::int32_t scale_above_difficulty = 0;
+    std::int32_t scale_mul = 0;
+    [[nodiscard]] static Expected<CouncilRules, std::string> from_rule_file(const RuleFile& file);
+};
+
+struct EndgameRules {
+    std::int32_t area_points = 0;
+    std::int32_t flag_points = 0;
+    std::int32_t conquest_points = 0;
+    std::int32_t antares_points = 0;
+    std::int32_t orion_points = 0;
+    std::int32_t council_points = 0;
+    std::int32_t time_base = 0;
+    std::int32_t time_per_size = 0;
+    std::int32_t start_stardate = 0;
+    std::int32_t pick_budget = 0;
+    std::int32_t pick_bonus = 0;
+    std::int32_t pick_unit = 0;
+    std::int32_t pick_flat = 0;
+    std::int32_t score_round = 0;
+    std::int32_t max_spies = 0;
+    std::array<std::array<std::int32_t, 3>, 9> pick_codes{};
+
+    [[nodiscard]] static Expected<EndgameRules, std::string> from_rule_file(const RuleFile& file);
+};
+
+}  // namespace openmoo2::sim

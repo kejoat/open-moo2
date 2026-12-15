@@ -1,0 +1,42 @@
+# Galactic council rule values, Classic = official 1.31 (docs/re/council.md; format: docs/tools/rule-tables.md).
+# Numbers only. Own names. Which player byte a term reads stays in the code; these are the amounts.
+# Version differences: none known between 1.30 and 1.31.
+openmoo2-rules 1
+ruleset classic-1.31
+
+# stardate counter at the first turn
+value council.start_stardate 35000
+# no meeting before this turn; turns to the next meeting; alive empires needed (more than this minus one)
+value council.first_turn 25
+value council.interval 25
+value council.min_empires 3
+# vote draw 1..vote_roll against the score; score against a war enemy, for an ally
+value council.vote_roll 200
+value council.war_score -1
+value council.ally_score 200
+# attitude events of a vote: for the chosen candidate, against the other, abstaining; event kinds for / against
+value council.like_plus 24
+value council.dislike_minus -12
+value council.abstain_event -6
+value council.event_for 16
+value council.event_against 9
+# votes of a population: pop / this, rounded up; election needs (total x 2 + 2) / 3
+value council.vote_divisor 10
+value council.need_mul 2
+value council.need_add 2
+value council.need_div 3
+# score terms
+value council.opinion_weight 2
+value council.word_weight 20
+value council.war_with_other_bonus 100
+value council.orion_bonus 40
+value council.charm_bonus 40
+value council.pick_malus 100
+value council.government_bonus 30
+value council.last_vote_bonus 50
+value council.pact_bonus 50
+value council.trade_bonus 25
+value council.research_bonus 25
+# a human candidate's score is scaled by 6 / (difficulty + 6) above this difficulty
+value council.scale_above_difficulty 2
+value council.scale_mul 6

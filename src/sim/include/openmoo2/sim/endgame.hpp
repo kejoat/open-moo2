@@ -1,0 +1,98 @@
+#pragma once
+// End of the game, part 2 (docs/re/council.md section 8, issue #129): the final score, the star owner mark the council
+// trigger counts, and the bodies of elimination, absorption and star hand-over. Pure integer code in the original's
+// arithmetic and order, no I/O and no clock (ADR 0005). The state is the original's record layout as bytes, compared
+// with the model (original/tools/endgame.py). Routines of other subsystems (colony hand-over, star refresh, ship and
+// colony removal, leader release, tech gain, fleet screens) are recorded as effects in call order.
+#include <array>
+#include <cstdint>
+#include <functional>
+#include <vector>
+
+#include "openmoo2/sim/council_rules.hpp"
+#include "openmoo2/sim/economy.hpp"
+#include "openmoo2/sim/record_table.hpp"
+
+namespace openmoo2::sim {
+
+enum class EndEffectKind : std::uint8_t {
+    fleet_update_a,
+    fleet_update_b,
+    colony_destroy,   // colony, -1
+    ship_remove,      // ship
+    leader_release,   // leader
+    gain_tech,        // empire, tech
+    colony_transfer,  // colony, new owner
+    star_refresh,     // star
+    leader_to_pool,   // leader
+};
+struct EndEffect {
+    EndEffectKind kind{};
+    std::vector<std::int32_t> v{};
+    friend bool operator==(const EndEffect&, const EndEffect&) = default;
+};
+
+// The parts of one empire's final score (all words 16 bits wide like the original's).
+struct FinalScore {
+    int conquest = 0, tech = 0, antares = 0, orion = 0, council = 0, captured = 0, people = 0, time = 0, total = 0,
+        percent = 0, score = 0;
+};
+
+struct EndgameState {
+    RecordTable players{kPlayerRecord, kPlayerSlotCount};
+    RecordTable colonies{kColonyRecord, kColonySlotCount};
+    RecordTable planets{kPlanetRecord, kPlanetSlotCount};
+    RecordTable stars{kStarRecord, kStarSlotCount};
+    RecordTable leaders{kLeaderRecord, kLeaderSlotCount};
+    RecordTable ships{kShipRecord, kShipSlotCount};
+    int num_players = 0;
+    int num_colonies = 0;
+    int num_ships = 0;
+    int num_stars = 0;
+    int current = 0;      // the empire whose turn it is
+    int galaxy_size = 0;  // 0 small .. 4 huge
+    std::int64_t stardate = 35000;
+    // The race-pick cost record (an entry of the race table archive, from the player's own data; 64 bytes).
+    std::array<std::uint8_t, 64> race_costs{};
+    // The absorbing empire's tech availability test (research may_get): (master, tech) -> bool.
+    std::function<bool(int, int)> may_get{};
+    std::vector<EndEffect> effects{};
+};
+
+class Endgame {
+public:
+    Endgame(EndgameState& state, const EndgameRules& rules) : s_(state), r_(rules) {}
+
+    // ---- final score ----
+    [[nodiscard]] std::array<int, 10> pick_states(const std::array<std::uint8_t, 31>& picks) const;
+    [[nodiscard]] static std::array<int, 32> pick_flags(const std::array<std::uint8_t, 31>& picks);
+    [[nodiscard]] int race_modifier(int empire) const;
+    [[nodiscard]] int colony_population(int empire) const;
+    [[nodiscard]] int conquest_points(int empire) const;
+    [[nodiscard]] std::array<int, 2> tech_counts(int empire) const;  // finished areas, set flag bytes
+    [[nodiscard]] FinalScore final_score(int empire) const;
+
+    // ---- star owner marks ----
+    [[nodiscard]] std::array<int, 8> star_colony_counts(int star, bool restrict_to_visible) const;
+    [[nodiscard]] int star_mark(int star) const;
+    void ship_icons_update();
+    [[nodiscard]] int marked_stars() const;
+
+    // ---- spies ----
+    [[nodiscard]] int spy_count(int p, int o) const { return s_.players.u8(p, 0xE57 + o) & 0x3F; }
+    void spy_set_count(int p, int o, int n);
+    void spy_return_home(int a, int b);
+
+    // ---- elimination, absorption, hand-over ----
+    void empire_eliminate(int empire);
+    void absorb_empire(int empire, int master);
+    void star_handover(int star, int empire, int new_owner);
+
+private:
+    void push(EndEffectKind k, std::vector<std::int32_t> v = {}) { s_.effects.push_back({k, std::move(v)}); }
+
+    EndgameState& s_;
+    const EndgameRules& r_;
+};
+
+}  // namespace openmoo2::sim
