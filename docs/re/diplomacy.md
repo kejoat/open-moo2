@@ -342,15 +342,22 @@ control fails). Stand-ins: the colony value sum of an empire (0xE5B17), the star
   part present is queued, the last one stays in the out kind), or class 0 with 0x8A when nothing could be built.
 - When 0x4EB06 runs: the end-of-turn routine 0x136B3 (the 40-odd steps of a turn) calls the planners 0x252A7 early and the chooser 0x4EB06 after the economy and event steps, followed by the diplomacy turn end 0x4DAB2:
   once per turn for every AI that has met a human and has no message queued. 0x53EDB is the first step of 0x252A7; 0x5272D is called by the audience screen routine (0x19997) when the human proposes.
-  *Not understood*: in the headless original (start save, human and AIs with contact, no treaty, wish pressure 32767, later 1000 / 5000 / 300 poked) the pressure stayed unchanged after one turn (the wish path
-  always resets it), so the wish path is not reached in the live game under these conditions although the model's gate passes; the cause is open (section 7).
+  *Contact is recomputed first* (#125, **verified (run)** 2026-12-15): the contact bytes (+0x584) are cleared and set again from colony range by a routine (0xEB192) that runs two steps before the chooser
+  (after the planners and the economy steps), and the chooser skips every pair without contact. Contact poked before the turn is therefore wiped (a live run with poked contact and pressure 32767 / 1000 / 5000 / 300 never reached the wish path,
+  the pressure stayed unchanged), and the start save has no colonies in range. The model, gate included, was right. With the contact bytes of the human pairs set by a stub at the chooser entry (after the recomputation) the wish path runs.
+  **Live cases** (headless, start save, human 0, treaty none, attitude 32, difficulty 0, random state pinned at the turn start; whole player table and random state at the chooser exit equal to the model run on the entry snapshot: 0 differing bytes,
+  `original/tools/turncmp/wish_live.py`): (a) pressure 32767 for all four AIs: the gate passed four times, all four pressures reset, AI 4 voiced a research treaty wish (message 0x64), the others no wish;
+  (b) pressures 1000 / 5000 / 5000 / 300: AIs 1..3 passed the gate (pressure reset, no message), AI 4 (300) failed it (pressure unchanged).
+  **Scripted audience case** (**verified (run)** 2026-12-15, start save, contact and `+0x595` poked on the human pairs before opening the races screen, pointer script: RACES, AUDIENCE, the portrait of AI `race 2`, Propose Treaty, Trade Treaty; random state 0x38C07AB4):
+  the model's `audience_answer(a = 2, h = 0, proposal 7)` gives class 3 (accepted) and changes in the AI's record exactly the bytes the live game changed there (the component pair of `answer_class`, equal values); the caller then set the trade flags of both sides (+0x62F / +0x631). The model's answer used 4 generator steps, the live
+  game 6 (the two more go to the reply text). The same audience opens only with a first AUDIENCE click and then the portrait (a second AUDIENCE click toggles it off).
 
 ## 7. Open points
 
 - Ported in part 3b: 0x53EDB, 0x544A1 and 0x5272D (6.9). The galaxy lookups the offers use (0xDBDB8 systems seen, 0xE5BE3 / 0xE4A09 a system to offer, 0xE5B17, 0xDCB47) are injected stand-ins in the check.
   The original's C library sort runs segment-register moves that the emulator does not execute, so the check replaces it by the ported library sort (`galaxygen.watcom_qsort`, verified there against
   recorded games) on both sides.
-- Live: an AI wish towards a human (wish pressure and contact poked, one turn) produced no message and left the pressure unchanged (2026-12-15), so the cause is still open (the chooser itself runs every turn end, 6.9; a repeat with pressure 1000 / 5000 / 300 left all three values unchanged, 2026-12-15); the offers and wishes are checked in the emulator only.
+- Live wishes: reached once the contact bytes are set after the contact recomputation (6.9, #125); the offer assembly and the wish outcomes besides the research treaty wish are still checked in the emulator only.
 - Per-turn recovery in a war: the human-side components after one war turn read -185 (model of the routines checked here: -190 + the rnd(5) pair of
   `relax_relations`, **verified (run)** to within that random pair).
 - What +0x6CF, +0x6E7, +0x757..+0x777, +0x7DC..+0x7CC (AI plan fields) and +0x60C / +0x60E mean beyond the way the planners use them.
