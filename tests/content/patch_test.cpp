@@ -229,6 +229,9 @@ TEST_CASE("import: a patch with nothing still needed is a note, not a failure (#
         noted = noted || n.find("none of the text files still missing") != std::string::npos;
     }
     CHECK(noted);
+    // #95: the patch was given, so the note must not suggest it again; it names the files still missing.
+    CHECK(r.english_texts_note.find("patch") == std::string::npos);
+    CHECK(r.english_texts_note.find("none of the given sources") != std::string::npos);
 }
 
 TEST_CASE("import: the German 1.31 texts from the German patch", "[content][patch]") {
