@@ -1,0 +1,90 @@
+# Random event rule values, Classic = official 1.31 (docs/re/events.md; format: docs/tools/rule-tables.md).
+# Numbers only. Own names; an event is its kind number 0..35. Which kind does what stays in the code.
+# Version differences: none known between 1.30 and 1.31.
+openmoo2-rules 1
+ruleset classic-1.31
+
+value events.start_stardate 35000
+# row = kind 0..35: 1 = good for the empire it happens to, 0 = bad (kinds 29..35 are message-only and count as good)
+table events.good 1 36
+  1 1 0 0 0 1 1 0 0 0 0 0 1 0 0 0 0 1 1 0 0 0 0 0 0 0 0 0 1 1 1 1 1 1 1 1
+# food per farmer by planet type 0..9 (a type change adds the difference)
+table events.planet_food 1 10
+  0 0 0 1 1 2 2 1 2 3
+# lucky pick: the counter is divided by this; columns = Random Events off / Race 13 attacks off, off / on, on / off, on / on
+table events.lucky_divisor 1 4
+  10 12 6 8
+value events.lucky_roll 1000
+# an event is tried when rnd(this) <= chance; no event before this many turns and while fewer evaluations than the warm-up
+value events.trigger_roll 512
+value events.first_turn 50
+value events.warmup 5
+# row = difficulty 0..4; columns = numerator, denominator of the chance (stardates since the last event)
+table events.chance_scale 5 2
+  1 2
+  2 3
+  3 4
+  4 5
+  5 6
+# kinds are rnd(this) - 1; tries per turn
+value events.random_kinds 29
+value events.tries 5
+# kinds 2 and 24 need this many turns (and kind 9 running for kind 2); columns = kinds 19..23: turns they need (or kind 9 running)
+value events.late_turn 200
+table events.star_kind_turn 1 5
+  100 200 300 150 250
+value events.min_treasury 100
+value events.min_threat 4
+value events.max_treaty 4
+# planet type below this = habitable; type above barren_type needed for kind 10; richness above / below
+value events.habitable_type 8
+value events.barren_type 1
+value events.rich_above 3
+value events.poor_below 4
+# random pick attempts; star picker attempts and the attempt count above which it gives up
+value events.pick_tries 200
+value events.star_tries 1000
+value events.star_fail 990
+# pirate strength = sum of the strengths x multiplier by difficulty / divisor; below the minimum it is 0
+table events.pirate_mul 1 5
+  1 2 3 5 4
+value events.pirate_div 5
+value events.pirate_min 5
+# impact (kind 2) amount = (rnd(impact_roll) + impact_base + difficulty) x impact_scale; timers = rnd(timer_roll) + timer_base - difficulty
+value events.impact_roll 5
+value events.impact_base 10
+value events.impact_scale 10
+value events.timer_roll 5
+value events.timer_base 10
+# kind 15: percent of the treasury = rnd(cash_roll) + cash_base, divisor cash_div
+value events.cash_roll 21
+value events.cash_base 29
+value events.cash_div 100
+# kind 6: (turns / bonus_step) x bonus_unit + bonus_unit
+value events.bonus_step 20
+value events.bonus_unit 100
+# kind 16: colony research x (research_loss_dif x difficulty + rnd(research_loss_roll))
+value events.research_loss_roll 8
+value events.research_loss_dif 2
+# kind 3: the stock must reach min_research; the loss is rnd(theft_roll) + theft_base
+value events.min_research 10
+value events.theft_roll 50
+value events.theft_base 50
+# running events: 1 in end_chance ends it after timer end_after; at max_timer it ends
+value events.end_chance 20
+value events.end_after 4
+value events.max_timer 20
+# damage: strength = (rnd(damage_roll) + rnd(damage_roll or quake_roll)) x (buildings + pops) / damage_div
+value events.damage_div 10
+value events.damage_roll 3
+value events.quake_roll 2
+# kinds 11 / 12: richness change and cap; planet types after kind 1 and kind 24
+value events.rich_loss 1
+value events.rich_gain 2
+value events.rich_max 4
+value events.flux_planet_type 8
+value events.dead_planet_type 1
+# every slot_period stardates all slots are emptied when none is free; slot 31: 1 in extra_roll after extra_turn turns
+value events.slot_period 20
+value events.extra_roll 40
+value events.extra_turn 50

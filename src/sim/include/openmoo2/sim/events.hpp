@@ -1,0 +1,172 @@
+#pragma once
+// Random events of 1.31 (docs/re/events.md, issue #129): the 36 event slots, the lucky-race roll, the creation of an
+// event once per turn, the picker routines, the domination tally and the effect of every kind per turn. Pure integer
+// code in the original's arithmetic and order (`/` is C division), no I/O and no clock (ADR 0005). The state is the
+// original's record layout as bytes (record_table.hpp), compared byte for byte with the model
+// (original/tools/events.py). Routines of other subsystems are hooks (EventHooks) and everything that leaves the event
+// code is an EventEffect. An event is its kind number 0..35; texts never appear.
+#include <array>
+#include <cstdint>
+#include <functional>
+#include <utility>
+#include <vector>
+
+#include "openmoo2/sim/economy.hpp"
+#include "openmoo2/sim/event_rules.hpp"
+#include "openmoo2/sim/record_table.hpp"
+#include "openmoo2/sim/rng.hpp"
+
+namespace openmoo2::sim {
+
+inline constexpr int kEventNone16 = 0xFFFF;
+inline constexpr int kDamageRequestSize = 0x49;
+
+// Slot states: 0 free, 1 new, 2 running, 3 done, 4 running + announcement, 5 done + announcement, 6 new + announcement.
+enum EventState : std::uint8_t {
+    ev_free = 0,
+    ev_new = 1,
+    ev_running = 2,
+    ev_done = 3,
+    ev_run_news = 4,
+    ev_done_news = 5,
+    ev_new_news = 6
+};
+
+// Side effects of the event code that are not changes of the tables. `v` holds the values named below.
+enum class EventEffectKind : std::uint8_t {
+    tech_choices,       // victim, count, tech ids...
+    max_pop,            // colony, victim, result
+    fleet_pick,         // victim, count, a, b
+    damage,             // the 0x49 request bytes
+    recalc,             // colony
+    gain_tech,          // empire, tech
+    planet_changed,     // colony, code
+    relation,           // amount, empire, other, 0
+    leader_lost,        // leader
+    ship_lost,          // ship
+    research_complete,  // empire, field, 1
+    spawn_monster,      // type, star, 1
+    colony_dies,        // colony, -1
+    ship_lost_of,       // empire
+};
+struct EventEffect {
+    EventEffectKind kind{};
+    std::vector<std::int32_t> v{};
+    friend bool operator==(const EventEffect&, const EventEffect&) = default;
+};
+
+// Routines outside the event code; an empty function gives the neutral answer (no techs, no fleet, 0, all zero bytes).
+struct EventHooks {
+    std::function<std::vector<int>(int)> tech_choices{};  // techs the empire may gain
+    std::function<std::array<int, 3>(int)> fleet_pick{};  // {found (0 = none), a, b}
+    std::function<int(int, int)> max_pop{};               // (colony, empire) -> maximum population
+    std::function<std::vector<std::uint8_t>(const std::vector<std::uint8_t>&)> damage{};  // request -> 0x49 byte answer
+};
+
+struct EventWorld {
+    RecordTable events{kEventRecord, kEventSlotCount};
+    RecordTable players{kPlayerRecord, kPlayerSlotCount};
+    RecordTable colonies{kColonyRecord, kColonySlotCount};
+    RecordTable planets{kPlanetRecord, kPlanetSlotCount};
+    RecordTable stars{kStarRecord, kStarSlotCount};
+    RecordTable ships{kShipRecord, kShipSlotCount};
+    RecordTable leaders{kLeaderRecord, kLeaderSlotCount};
+    int num_players = 0;
+    int num_colonies = 0;
+    int num_ships = 0;
+    int num_stars = 0;
+    std::int64_t stardate = 35000;
+    int difficulty = 0;
+    int opt_events = 1;               // Random Events option
+    int opt_invaders = 1;             // Race 13 attacks option
+    int mode = 0;                     // 0 normal
+    std::int64_t last_event = 35000;  // u32 stardate of the last random event
+    int delay = 5;                    // u16: evaluations since the last event
+    Rng rng{};
+    EventHooks hooks{};
+    std::vector<EventEffect> effects{};
+};
+
+class Events {
+public:
+    Events(EventWorld& world, const EventRules& rules) : w_(world), r_(rules) {}
+
+    // ---- lucky races ----
+    void lucky_tick();
+    [[nodiscard]] int lucky_divisor() const;
+    [[nodiscard]] int lucky_roll();
+
+    // ---- slot queries ----
+    [[nodiscard]] bool player_has_bad_event(int player) const;
+    [[nodiscard]] bool slot9_running() const;
+    [[nodiscard]] int colony_event(int colony) const;
+    [[nodiscard]] int star_event(int star) const;
+    void clear_events_of_colony(int colony);
+
+    // ---- pickers (reservoir sampling with rnd(count) == 1) ----
+    [[nodiscard]] int pick_colony(int player, bool need_free);
+    [[nodiscard]] int pick_colony_habitable(int player);
+    [[nodiscard]] int pick_colony_not_barren(int player);
+    [[nodiscard]] int pick_colony_rich(int player);
+    [[nodiscard]] int pick_colony_poor(int player);
+    [[nodiscard]] int pick_contact(int player);
+    [[nodiscard]] int pick_star_owned(int player);
+    [[nodiscard]] int pick_ship(int player);
+    [[nodiscard]] int pick_leader(int player);
+    [[nodiscard]] int pick_star_colonized();
+    [[nodiscard]] int ships_in_orbit(int star) const;
+    [[nodiscard]] int pirate_strength(int star) const;
+    // Weighted pick of an index; the weights are halved while their running sum reaches 0x200 (they are changed).
+    [[nodiscard]] int victim_weights_pick(std::array<int, 8>& weights, int n);
+    [[nodiscard]] int pick_victim(int good);
+
+    // ---- creation ----
+    [[nodiscard]] int trigger_chance();
+    void domination_tally();
+    void monster_event(int type, int star, int player);
+    void set_message_event(int kind, int subject, bool has_target, int target);
+    void reset_slots();
+    void periodic_reset();
+    void determine_event();
+
+    // ---- per turn ----
+    [[nodiscard]] std::vector<std::uint8_t> damage_request(int which, int colony);  // 0 impact, 1 accident, 2 quake
+    void turn_effects();
+
+private:
+    void fill_slot(int kind, int victim, const std::vector<int>& techs, int col, int other, int ship,
+                   const std::array<int, 3>& fleet);
+    void effect_of(int k);
+    std::vector<std::uint8_t> apply_damage(int which, int colony);
+    void quake_step(int k);
+    void recalc(int colony) { push(EventEffectKind::recalc, {colony}); }
+    void push(EventEffectKind k, std::vector<std::int32_t> v) { w_.effects.push_back({k, std::move(v)}); }
+
+    [[nodiscard]] int st(int k) const { return w_.events.u8(k, 1); }
+    [[nodiscard]] int subj(int k) const { return w_.events.u8(k, 0); }
+    [[nodiscard]] int timer(int k) const { return w_.events.i8(k, 2); }
+    [[nodiscard]] int tgt(int k) const { return w_.events.i16(k, 3); }
+    [[nodiscard]] int a(int k) const { return w_.events.i16(k, 5); }
+    [[nodiscard]] int b(int k) const { return w_.events.i16(k, 7); }
+    void set_st(int k, int v) { w_.events.w8(k, 1, v); }
+    void cancel(int k) {
+        set_st(k, ev_free);
+        w_.events.w8(k, 0, 0xFF);
+    }
+    [[nodiscard]] bool active(int k) const {
+        return st(k) == ev_running || st(k) == ev_run_news || st(k) == ev_new_news;
+    }
+    [[nodiscard]] int col_planet(int c) const { return w_.colonies.i16(c, 2); }
+    [[nodiscard]] int col_star(int c) const { return w_.planets.u8(col_planet(c), 2); }
+    [[nodiscard]] int star_orbit(int star, int k) const { return w_.stars.i16(star, 0x4A + 2 * k); }
+    [[nodiscard]] bool star_mask_has(int star, int p) const { return ((w_.stars.u8(star, 0x38) >> (p & 31)) & 1) != 0; }
+    [[nodiscard]] int colony_research(int c) const { return w_.colonies.u16(c, 0xEB); }
+    [[nodiscard]] int rnd(int n) { return static_cast<int>(w_.rng.rnd(static_cast<std::uint32_t>(n))); }
+    [[nodiscard]] std::int32_t treasury(int p) const { return static_cast<std::int32_t>(w_.players.u32(p, 0x32)); }
+    [[nodiscard]] int pick_colony_where(int player, bool free, const std::function<bool(int)>& pred);
+
+    EventWorld& w_;
+    const EventRules& r_;
+};
+
+}  // namespace openmoo2::sim
