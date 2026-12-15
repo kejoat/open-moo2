@@ -39,7 +39,7 @@ std::size_t ship_entry(const sim::FleetsShip& s) {
 
 // The star's position on the small map before the marker offset: x0 + (x * 1000 / S) * 10 / divisor.
 render::Point star_anchor(const sim::FleetsView& view, std::size_t index, std::int32_t divisor_x,
-                        std::int32_t divisor_y) {
+                          std::int32_t divisor_y) {
     const sim::PlanetsMapStar& star = view.stars[index];
     const std::int32_t scale = std::max<std::int32_t>(view.map_scale, 1);
     return {kFleetsMapBox.x + (star.x * 1000 / scale) * 10 / divisor_x,
@@ -250,11 +250,11 @@ void draw_fleets(Surface& surface, const FleetsArt& art, const sim::FleetsView& 
         for (std::size_t k = first; k < ships.size() && k < first + kFleetsGridColumns * kFleetsGridRows; ++k) {
             const std::int32_t cell = static_cast<std::int32_t>(k - first);
             const render::Point o = cell_origin(cell);
-            if (cell == state.hover_cell) {
+            if (static_cast<std::int32_t>(k) == state.hover_ship) {
                 draw_sprite(surface, art.scanned_box, {o.x - 3, o.y - 1});
             }
             if (k < state.selected.size() && state.selected[k]) {
-                draw_sprite(surface, art.selected_box, {o.x - 1, o.y - 1});
+                draw_sprite(surface, art.selected_box, {o.x - 2, o.y + 1});
             }
             const auto it = art.ships.find(ship_entry(ships[k]));
             if (it != art.ships.end() && it->second) {
@@ -298,7 +298,7 @@ Transition FleetsScreen::handle(const InputEvent& event) {
         return Transition::stay();
     }
     if (event.type == InputEvent::Type::mouse_move || event.type == InputEvent::Type::mouse_down) {
-        state_.hover_cell = -1;
+        // The scanned ship stays until the pointer is over another ship of the grid (the original keeps it).
         if (shows_own_fleet(view_, state_)) {
             const std::size_t count = ships_in(view_, state_);
             for (std::int32_t cell = 0; cell < kFleetsGridColumns * kFleetsGridRows; ++cell) {
@@ -306,7 +306,7 @@ Transition FleetsScreen::handle(const InputEvent& event) {
                 const std::size_t k = static_cast<std::size_t>(state_.first_row * kFleetsGridColumns + cell);
                 if (k < count && event.pos.x >= o.x && event.pos.x < o.x + kFleetsCellSize + 1 && event.pos.y >= o.y &&
                     event.pos.y < o.y + kFleetsCellSize + 1) {
-                    state_.hover_cell = cell;
+                    state_.hover_ship = static_cast<std::int32_t>(k);
                     if (event.type == InputEvent::Type::mouse_down && event.button == MouseButton::left &&
                         k < state_.selected.size()) {
                         state_.selected[k] = !state_.selected[k];
@@ -319,6 +319,11 @@ Transition FleetsScreen::handle(const InputEvent& event) {
         const render::Rect ret{kFleetsReturnAt.x, kFleetsReturnAt.y, 73, 27};
         if (ret.contains(event.pos)) {
             return Transition::pop();
+        }
+        // ALL selects every ship of the shown fleet (lit only for the viewer's own).
+        const render::Rect all{kFleetsAllAt.x, kFleetsAllAt.y, 74, 28};
+        if (all.contains(event.pos) && shows_own_fleet(view_, state_)) {
+            state_.selected.assign(ships_in(view_, state_), true);
         }
     }
     return Transition::stay();

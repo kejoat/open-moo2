@@ -71,7 +71,7 @@ struct FleetsArt {
 struct FleetsState {
     std::int32_t icon = -1;         // the fleet icon whose ships the grid shows, -1 none
     std::int32_t first_row = 0;     // first visible grid row
-    std::int32_t hover_cell = -1;   // visible grid cell under the pointer, -1 none
+    std::int32_t hover_ship = -1;   // index of the ship the pointer was on last (the original keeps it), -1 none
     std::vector<bool> selected{};   // per ship of the shown fleet
     std::uint32_t flash_frame = 0;  // frame of the shown fleet's blinking icon on the map
 };
