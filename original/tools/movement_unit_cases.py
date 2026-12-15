@@ -29,7 +29,7 @@ OPS = ["isqrt32", "parsecs_between", "step", "in_nebula", "in_zone", "arrive", "
 ENABLED = {"isqrt32", "parsecs_between", "step", "in_nebula", "in_zone", "arrive", "movement_pass", "ship_range",
            "near_supply", "star_supplied", "range_ok", "path_near_black_hole", "nearest_colony_star", "officer_level",
            "officer_bonus", "star_at", "best_drive", "update_range", "empire_speed", "update_empires", "plan_trip", "order",
-           "recompute_etas"}   # operations the generator writes (the port grows step by step)
+           "recompute_etas", "remove_ship", "retreat_pass", "recall_pass"}   # operations the generator writes (the port grows step by step)
 EFFECT = {"special_star": 0, "ship_refresh": 1, "leader_post_cleared": 2, "monster_left": 3, "owner_left": 4, "message": 5}
 NSHIPS, NNEB, NEB_REC, NEB_MAX = 18, 4, 6 + 256, 16
 NCOLONIES = 12
@@ -183,6 +183,7 @@ def rand_world(rng: random.Random):
     colonies = Strict(250 * M.REC_COLONY)
     planets = Strict(360 * M.REC_PLANET)
     blob = Strict(NNEB * NEB_REC)
+    extra_ok = rng.random() < 0.3        # only some worlds leave a ship on the extra map point (the recall pass stops there)
     wide = rng.random() < 0.15           # a few worlds with large and wrapping coordinates
 
     def put(buf, off, v, n_bytes):
@@ -260,7 +261,7 @@ def rand_world(rng: random.Random):
         sx, sy = stars[star * M.REC_STAR + M.T_X] | stars[star * M.REC_STAR + M.T_X + 1] << 8, \
             stars[star * M.REC_STAR + M.T_Y] | stars[star * M.REC_STAR + M.T_Y + 1] << 8
         if mode in (0, 9, 5, 6):
-            tripv = star if rng.random() < 0.93 else ns
+            tripv = ns if extra_ok and rng.random() < 0.2 else star
             if tripv == ns:
                 sx = stars[ns * M.REC_STAR + M.T_X] | stars[ns * M.REC_STAR + M.T_X + 1] << 8
                 sy = stars[ns * M.REC_STAR + M.T_Y] | stars[ns * M.REC_STAR + M.T_Y + 1] << 8
@@ -442,6 +443,13 @@ def emit(count: int, path: Path) -> int:
                 for n, o in offs.items():
                     flags[n] += int(run.lst[o] != 0)
     print("plan_trip flags:", flags)
+    fx = {}
+    for c in cases:
+        for code, _a, _b, run in c["ops"]:
+            if OPS[code] in ("retreat_pass", "recall_pass"):
+                for e in run.effects:
+                    fx[e[0]] = fx.get(e[0], 0) + 1
+    print("retreat / recall effects by kind (0 special, 1 refresh, 2 post, 3 monster, 4 owner, 5 message):", fx)
     print("operations (informative results / all):", ", ".join(f"{n} {k}/{t}" for n, (t, k) in stat.items()))
     return WC.emit(path, "movement_cases", "movement_unit_cases.py", "original/tools/movement.py", OPS, cases)
 
