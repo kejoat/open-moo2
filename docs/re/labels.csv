@@ -713,3 +713,4 @@ address,name,comment
 0x00037da8,combat_boarding,"(ship=EAX, target=EDX, boarders=EBX, x=ECX; stack: y): boarding by a capture stack: ground fight, marines written back, ship handed over when won. Texts / sounds are UI. Oracle-verified 2026-12-15 (#105, `capture`)."
 0x00037308,combat_raid,"(ship=EAX, target=EDX, raider count word*=EBX): a raid on a ship's parts and marines. Oracle-verified 2026-12-15 (#105, `raid`)."
 0x00038312,combat_take_ship,"(ship, x, y, text flag): hands a boarded ship over to the boarders (stand-in in the checks; arguments compared). Not ported."
+0x000ade18,combat_spherical_effect,"(ship=EAX, x=EDX, y=EBX, kind=ECX; stack: shots): animation plus the damage of the spherical weapons (kinds 0..2 = weapons 0x2c, 0x24, 0xd); radius from the effect picture width. Read from the code, hypothesis, not ported (combat.md 7d, #105)."

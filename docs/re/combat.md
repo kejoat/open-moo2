@@ -385,6 +385,33 @@ this section.
 - Quirks worth keeping in Classic: the raid divides by the internal space and faults when it is 0 while a part has points
   (unreachable: the points are part of the space); a crew level above 4 would read past the crew table.
 
+## 7d. Spherical weapon effect 0xade18 (read from the code, hypothesis; not ported, #105)
+
+The special weapon routine (section 7b) only starts this effect when the draw-effects global 0x1918f6 is 1 (that is why the oracle
+checks of 7b, which run with it 0, do not touch it). Arguments: firing ship, screen position x and y, kind (weapon 0x2c = kind 0,
+0x24 = kind 1, 0xd = kind 2; kinds 3 and 4 are the engine-explosion variants of other callers), shots. The routine draws an
+animation and **also applies the damage**; the drawing loop is skipped when global 0x1918f6 is not 1 or the fast-forward flag is set, the
+damage parts run either way.
+- **Radius:** the animation picture of the kind is loaded (kinds 0..2 from one effects archive entry each, kinds 3 and 4 from another
+  archive) and radius = half the picture width in pixels; a ship or stack is hit when the squared pixel distance from the weapon's
+  centre to its centre is at most radius squared. The radius is therefore **data of the player's graphics**, which agrees with the
+  community figure of 6 / 6 / 4 / 6 squares (120 / 120 / 80 / 120 pixels, squares of 20 pixels). The model needs the width as an input
+  from the importer, not a table.
+- **Which ships:** ships 1 .. count-1 that are not removed, not in stasis and not the firing ship, inside the radius (removed byte 5 is
+  skipped too).
+- **Damage roll:** kind 0 and 1 and 2 roll `shots` times in the weapon's own damage range (weapon 0x2c, 0x24, 0xd) and sum
+  (one random number each, minimum + roll - 1), then x the firing player's ordnance percent / 100; kinds 3 and 4 use the given damage.
+  The loss with distance applies to kinds 3 and 4 only: damage x (100 - distance squared x 100 / radius squared) / 100; at least 1.
+- **Ships:** `hull class + 1` extra rolls: roll 1..damage; a 1 is replaced by a second roll 1..damage; the rolls are summed. Kind 2 (weapon
+  0xd) adds the unrolled damage straight to the target's structure damage (+0xc0) and takes no armour or shield. The other kinds apply the
+  summed damage as a normal ship damage (0x39985) from the facing of the bearing to the firing ship. Every hit ship that is then dead
+  (0x3897a) is destroyed (0x39e15).
+- **Missile and fighter stacks inside the radius:** stacks of weapon kind 2 (torpedoes) are immune; fighters (kind 4) are skipped on a
+  50 % roll; otherwise the damage becomes damage x (100 - distance fall-off) / 100 x 25 / (hit points of one unit) as a percent chance
+  per unit: each unit rolls 1..100 and dies when the roll is at most this chance; a stack that has lost all its units is killed.
+- Not checked against the original: the drawing helpers need the screen, and the hit radius needs the player's picture sizes (a stand-in
+  returning a synthetic picture header would make an oracle check possible: a sized follow-up).
+
 ## 8. Retreat (oracle-verified unless marked)
 
 - A retreat order sets the flag +0x4b to 1; the ship leaves at the **start of its next turn** if still alive: removed
@@ -478,7 +505,7 @@ Modifier bits (bit n = record n of the modifier table): 0x2 long-range mount, 0x
 | H23 | **Confirmed** (5 x speed + -10/+15/+40/+70, speed 12 + 2 per drive level, fighter speeds 6/8/8/10, + racial + pilot) except: the +4 of modifier 0x1000 is **not** in the defence (only in the movement speed). |
 | H24 | **Confirmed**: evasion - scanner (0/20/40/70), clamped at 0, then halved by modifier 0x400; jammers 70/100/130 not cumulative; specials 25/50; crew 7/15/25/37; half the helm skill; new: a side-wide 70 from special 38 that does not stack with the ship's own jammer; non-player scanner 40 (tactical) / 70 (auto-resolve). |
 | H25 | **Confirmed** exactly (64, 60, 57, 54, 50, 47, 44 %; one unit per hit). Maximum range not checked. |
-| H26 | Open: the special weapon routine 0x3a82f (section 7b) only fires an effect for the spherical weapons (0xd, 0x24, 0x2c: effect, then the slot's shots are cleared); the radius and damage of those weapons are decided in the position fire routine 0x38b5e (not ported). |
+| H26 | Read from the code (section 7d, hypothesis, not oracle-checked): the effect routine 0xade18 decides radius (half the width of the effect picture, squared pixel distance; matches 6 / 6 / 4 / 6 squares), the `hull class + 1` extra rolls with 1s rerolled, structure-only damage of weapon 0xd (no shield or armour) and the stack kill chance. The 50 % fighter evasion and the immunity of kind 2 stacks are in the code too; the explosion damage and detonation chance of the engine variants (kinds 3 and 4) are not read yet. |
 | H27 | Field special: **confirmed** mechanism (49 % per unit while the stack shrinks, before the x 4 split). Quartering special **confirmed** (D / 4). Special 8: **confirmed** 30 % vs beams, 29 % vs missiles. Cloak vs missiles **confirmed** 49 %. Energy store **confirmed** max(1, D / 4) before shields and quartering, s16 store. Hard-shield -3 **confirmed**. Recharge 30 % / 100 %, x 1.5 strength **confirmed**. Transport survivors, system repair: open. |
 | H28 | **Confirmed** for armour piercing (not vs special 14 / armour type 6), shield piercing (not vs special 13), weapon flag 8 (internal systems only, quarter vs monsters, whose internal chance is capped at 25 %), drive first (modifier 0x2000), armour bypass special 1. **Refined:** reflection is a chance of 15 / (damage + 15). Other special weapons open. |
 | H29 | Formula **confirmed** (speed + attack / 10); tie-breaks **refuted** for the comparator (it returns "equal"). |
@@ -542,5 +569,5 @@ Still open (stays in #105): fighter launch and
 movement (0x3bf72, 0x3c892, 0x3ceb7, 0x3ddd8), the rest of 0x40148 (side set-up, the shortcut, leaders after the battle,
 officer handling, the end-of-combat message), the static callees of the checks (tech lookups 0x56b26..0x5eb39, 0x56d3a; colony
 defence buildings 0x145ea, 0x3a19e, 0xdd2f2; boarding 0x388ce, 0x388e7; pre-fire specials 0x3b332; the beam routine's
-reflection part; the spherical weapons' radius and damage, H26) and more played battles (a colony with defences, bombs, unequal
+reflection part; the engine-explosion variants and an oracle check of 0xade18 (section 7d), H26) and more played battles (a colony with defences, bombs, unequal
 fleets, tactical combat).
