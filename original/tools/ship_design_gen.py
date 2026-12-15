@@ -76,6 +76,17 @@ def build(o) -> str:
         "(-1 = unused)", [[r16(0x1792B0 + 24 * k + 2 * c) for c in range(12)] for k in range(48)])
     mat("design.ai_devices", "rows = 12 entries of the AI's special device list; columns = id, kind (0 ship special bit, 1 other)",
         [[r16(0x1791DC + 4 * k), r16(0x1791DE + 4 * k)] for k in range(12)])
+    mat("design.weapon_flags", "rows = weapon id 0..45; columns = flag byte A, flag byte B (bit meanings: docs/re/ship-design.md "
+        "section 10), allowed modifier mask used by the AI's choices",
+        [[r8(0x177815 + 28 * k), r8(0x177816 + 28 * k), r16(0x17781D + 28 * k) & 0xFFFF] for k in range(46)])
+    wish = []
+    for lst, (addr, n) in enumerate(((0x179128, 5), (0x17913C, 5), (0x179150, 3), (0x17915C, 4), (0x17916C, 8), (0x17918C, 3),
+                                     (0x179198, 3), (0x1791A4, 7), (0x1791C0, 2), (0x1791C8, 5), (0x17920C, 19), (0x179258, 19))):
+        wish += [[lst, r16(addr + 4 * i), r16(addr + 4 * i + 2)] for i in range(n)]
+    mat("design.ai_wish", "rows = entries of the AI's wish lists 0..11 (list, id, kind: 0 ship special bit, 1 weapon id); lists in "
+        "the order of the original's table", wish)
+    mat("design.ai_hull_min", "rows = hull class 0..5; column = fewest missiles of a stack the AI accepts before it cheapens "
+        "the design", [[r16(0x1792A4 + 2 * k)] for k in range(6)])
     mat("design.unmapped_next", "successor field read for a technology that no research gives (its field is -1: the "
         "original reads the bytes before the field table; the value is above 0x4B, so the level adds a byte of the "
         "player table far past the research counters)", [[r16(0x1758F5)]])

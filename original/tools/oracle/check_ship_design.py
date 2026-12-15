@@ -118,6 +118,9 @@ class Check:
             self.hull_names.append(nm[:-1])
         self.dbuf = o.alloc(0x100)
         self.rules = S.read_rules()
+        # the program assigns every technology's type byte (record +12) at game start; the file image holds zeros
+        for tech, typ in enumerate(S.tech_types(self.rules)):
+            o.w8(0x176085 + 13 * tech, typ)
         r = self.rules
         self.techs = sorted({row[0] for n in ("design.weapon", "design.special", "design.shield", "design.computer",
                                               "design.drive", "design.armour") for row in r[n] if row[0] > 0})
