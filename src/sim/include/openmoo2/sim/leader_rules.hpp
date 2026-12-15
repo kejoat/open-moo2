@@ -1,0 +1,49 @@
+#pragma once
+// Typed rule values of the leader system, built from data/rules/<set>/leaders.rules (docs/re/leaders.md,
+// docs/tools/rule-tables.md). Plain data, no I/O; see economy_rules.hpp for the pattern.
+#include <array>
+#include <cstdint>
+#include <string>
+
+#include "openmoo2/core/expected.hpp"
+#include "openmoo2/core/rule_file.hpp"
+
+namespace openmoo2::sim {
+
+struct LeaderRules {
+    std::int32_t start_stardate = 0;
+    std::array<std::int32_t, 6> level_start{};  // experience at which level 0..5 starts
+    std::int32_t max_experience = 0;
+    std::int32_t offer_lifetime = 0;
+    std::int32_t max_per_kind = 0;
+    std::int32_t max_total = 0;
+    std::int32_t first_offer_turn = 0;
+    std::int32_t chance_pick_big = 0;
+    std::int32_t chance_pick_small = 0;
+    std::int32_t chance_hero_b_x10 = 0;
+    std::int32_t offer_roll = 0;
+    std::int32_t pick_tries = 0;
+    std::int32_t range_divisor = 0;
+    std::int32_t range_base = 0;
+    std::int32_t range_pick_big = 0;
+    std::int32_t range_cap = 0;
+    std::array<std::int32_t, 2> never_offered{};
+    std::int32_t cost_scale = 0;
+    std::int32_t hero_value_a = 0;
+    std::int32_t hero_value_b = 0;
+    std::int32_t hero_divisor = 0;
+    std::int32_t gov_gift_leader = 0;
+    std::array<std::int32_t, 4> gov_gift_tech{};
+    std::int32_t no_famous_leader = 0;
+    std::int32_t ai_hire_margin = 0;
+    std::int32_t shuffle_a_swaps = 0;
+    std::int32_t shuffle_a_range = 0;
+    std::int32_t shuffle_b_swaps = 0;
+    std::int32_t shuffle_b_range = 0;
+    std::int32_t offers_per_empire = 0;
+
+    // Reads and validates every leaders.* entry; the error names the entry, file and line.
+    [[nodiscard]] static Expected<LeaderRules, std::string> from_rule_file(const RuleFile& file);
+};
+
+}  // namespace openmoo2::sim

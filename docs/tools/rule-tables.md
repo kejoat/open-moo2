@@ -78,6 +78,15 @@ the kind), `research.kind` (per technology kind: base weight of the AI and the s
 the value `research.hyper_step` (extra cost per completion of a repeatable field). Ids only, no texts. The file is written
 by `original/tools/research_rules.py`; 1.30 and 1.31 have the same numbers, 1.1 differs in a few entries.
 
+## Leader tables (area `leaders`)
+
+The amounts of the leader system ([`../re/leaders.md`](../re/leaders.md)), all in `leaders.rules`: `leaders.start_stardate`,
+`leaders.level_start` (experience at which level 0..5 starts), `leaders.max_experience`, `leaders.offer_lifetime`,
+`leaders.max_per_kind`, `leaders.max_total`, the offer roll (`first_offer_turn`, `chance_*`, `offer_roll`, `pick_tries`,
+`range_*`, `never_offered`), the hire cost (`cost_scale`, `hero_value_a/b`, `hero_divisor`), the gift of one special leader
+record (`gov_gift_leader`, `gov_gift_tech` by government class), `ai_hire_margin` and the new-game shuffles (`shuffle_*`,
+`offers_per_empire`). Which skill bit does what stays in the code. Typed by `sim/leader_rules.hpp`.
+
 ## Where the program looks
 
 `openmoo2` reads the base set once at start: `--rules DIR` (a folder that holds `classic-1.31/`), else the variable

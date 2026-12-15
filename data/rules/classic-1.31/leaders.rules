@@ -1,0 +1,53 @@
+# Leader rule values, Classic = official 1.31 (docs/re/leaders.md; format: docs/tools/rule-tables.md).
+# Numbers only. Own names. Which skill bit does what (and the record layouts) stay in the code; these are the amounts.
+# Version differences: none known between 1.30 and 1.31.
+openmoo2-rules 1
+ruleset classic-1.31
+
+# stardate counter at the first turn (turns played = stardate - this)
+value leaders.start_stardate 35000
+# experience at which level 0..5 starts (a release resets to the next one; level 5 needs the famous pick)
+table leaders.level_start 1 6
+  0 60 150 300 500 1000
+# experience cap
+value leaders.max_experience 30000
+# an offer is withdrawn when its age passes this
+value leaders.offer_lifetime 29
+# offers + hires of one kind per empire; leaders of both kinds that still allow a new offer roll
+value leaders.max_per_kind 4
+value leaders.max_total 8
+# no offer roll before this many turns have been played
+value leaders.first_offer_turn 5
+# offer chance: score bonus of the big race pick, malus of the small one, percent per level of the second hero skill
+value leaders.chance_pick_big 5
+value leaders.chance_pick_small 10
+value leaders.chance_hero_b_x10 15
+# offer roll size and tries
+value leaders.offer_roll 100
+value leaders.pick_tries 100
+# range of the leader pick: turns / divisor + base + empires (+ big pick bonus, halved with the small pick), capped
+value leaders.range_divisor 5
+value leaders.range_base 10
+value leaders.range_pick_big 10
+value leaders.range_cap 67
+# records that are never offered
+table leaders.never_offered 1 2
+  65 66
+# hire cost: hire value x (level + 1) x scale; the hero discount is (level + 1) x value / divisor
+value leaders.cost_scale 10
+value leaders.hero_value_a 600
+value leaders.hero_value_b 900
+value leaders.hero_divisor 10
+# the record whose gift is the tech of the government class, that tech by class 0..3, and the record without famous flag
+value leaders.gov_gift_leader 47
+table leaders.gov_gift_tech 1 4
+  42 92 65 77
+value leaders.no_famous_leader 66
+# an AI hires an offered leader when the cost plus this margin is below its treasury
+value leaders.ai_hire_margin 50
+# new game: swaps and range of the first and second shuffle, offers per empire in the second
+value leaders.shuffle_a_swaps 10
+value leaders.shuffle_a_range 10
+value leaders.shuffle_b_swaps 25
+value leaders.shuffle_b_range 25
+value leaders.offers_per_empire 2

@@ -11,6 +11,7 @@
 #include "openmoo2/sim/combat_rules.hpp"
 #include "openmoo2/sim/economy_rules.hpp"
 #include "openmoo2/sim/galaxy_rules.hpp"
+#include "openmoo2/sim/leader_rules.hpp"
 #include "openmoo2/sim/research_rules.hpp"
 
 namespace openmoo2::content {
@@ -33,6 +34,7 @@ struct GameRules {
     sim::EconomyRules economy{};
     sim::CombatRules combat{};
     sim::ResearchRules research{};
+    sim::LeaderRules leaders{};
     std::string ruleset{};     // base set id ("classic-1.31")
     std::string rules_hash{};  // rule_set_hash of the resolved set, for the save sidecar
 };
