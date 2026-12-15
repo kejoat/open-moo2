@@ -255,7 +255,7 @@ All with the combat effects switched off (global 0x1918f6 = 0; the draw and soun
   the shot routine of section 7 with the range band of the stack position (pixel distance: (d + 19) / 20, + 2, / 3). 0x22 (gyro):
   target not the planet slot, not a stack: every shot rolls in the weapon's damage range and counts x (target hull
   class + 1); the sum x ordnance percent / 100 is added to the target's structure damage (+0xc0), capped at the structure
-  maximum (+0xaa); this damage ignores shields and armour. 0x23 and 0x2d (web): not at the planet slot: every shot adds a
+  maximum (+0xaa); this damage goes past shields and armour. 0x23 and 0x2d (web): not at the planet slot: every shot adds a
   roll between the scaled minimum and maximum (each x ordnance percent / 100) to the target's lasting web damage (+0x43, section 6). 0x25: black hole catch
   (section 7), not at the planet slot or a stack. 0x26 (all-facings hit): damage = weapon 38 maximum x shots x ordnance
   percent / 100, one normal ship damage on every shield facing (attacker's specials 1 and 32 passed on), also allowed at
