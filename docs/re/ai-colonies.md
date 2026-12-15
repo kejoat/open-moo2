@@ -339,3 +339,36 @@ it bought and completed changes its industry in the recalculation (the building'
 question: for every AI colony whose queue head was empty, "nothing yet", housing or trade goods before the turn and holds a building, housing or trade goods
 after it, does the model (colony pass, data pass, job steps, the ported can-build test and weights) give that item a weight above zero? On the 32 pairs of the
 earlier checks and the consecutive saves of a long run: 9 new picks, all 9 with a weight. A small sample; every further pair of saves adds to it.
+
+## 9. C++ port (issue #140)
+
+The whole page except the empire building planner (6c) is implemented in `src/sim` (pure integer, no I/O) on the economy
+state's tables as bytes (`sim/record_table.hpp`), in the models' arithmetic and order, so every byte can be compared with
+them:
+
+| File | Content |
+|---|---|
+| `sim/ai_rules.hpp`, `src/ai_rules.cpp` | `AiRules`: the numeric tables read from `data/rules/classic-1.31/ai.rules` (enabling technology per building id, buy rates, hull weights, strength bias, the new-tech queue rows and the gravity row, the weight of "nothing"), validated; also in `content::GameRules::ai` |
+| `sim/ai.hpp`, `src/ai_buildings.cpp` | `Ai`: can-build test (0 / 1 / 2), `building_score` (the formula of every building id), conquered test, queue deletion, `choice_weights`, `choose_colony_building`, `room_for_another_pop` (6) |
+| `src/ai_data.cpp` | `Ai::data_pass(num_stars)`: all tables of 6a (`AiData`), clears the arrival masks and surrender marks |
+| `src/ai_needs.cpp` | `mean_ship_strength`, `compute_needs`, `compute_empire_needs`, `war_level` (6b); the ship strengths are an input (u16 per ship and empire), the needs table keeps the original's addresses (`AiNeeds`) |
+| `src/ai_colonies.cpp` | `collect`, `new_tech_queues` (3), `freighter_cheat` (4), `buy_outright` (5), the job steps and the library sort of the pop lists (2, 7), `run_planners` (data pass, then every AI empire highest first) |
+
+The library sort is `watcom_sort.hpp` (the same algorithm as the galaxy generator's); a pop list at an address that is a
+multiple of 4 keeps the pivot as a copy, any other list and the 13-byte entries swap it to the front (`COLONY_TABLE_ALIGN`
+0, as in the model). The numeric tables are rules; the weight formulas of 6 and the structure of the planner stay in the
+code, like the research quirks. Differences to the model, none of them reachable with valid data: a ship with a negative
+owner is skipped by the data pass and the needs pass (the model would index before its table), and every loop that the
+original leaves open (the blockaded job loop of section 2, the farmer and buying loops) ends after a million rounds.
+
+**Tests.** `tests/sim/ai_test.cpp` replays generated cases (`ai_cases.inc`, written by `original/tools/ai_unit_cases.py` from
+the models: 30 random worlds with invented values and no game data: stars with orbits, coordinates, lanes and wormholes,
+treaties, ranges, technologies, ships in all modes, queues) for ten stages (can-build, scores, weights, the draw, the data
+pass, the needs, the library sort with the five comparators, queue clearing + freighters + buying, the job steps, the whole
+planner with the data pass and the building choice): changed bytes of all tables, generator state and lists must equal the
+models'. Every group has a negative control (a changed rule value, a wrong sort result or data pass byte makes it fail).
+Data-gated (`tests/sim/ai_save_parity_test.cpp`): `original/tools/ai_save_cases.py --save-dir DIR --out FILE` writes, per
+save, the data pass tables, the needs (invented ship strengths, fixed seed) and the planner of one turn (pass, data pass,
+all AI empires, the generator state of the save); `OPENMOO2_AI_CASES=FILE MOO2_SAVE_DIR=DIR` runs the port on the same
+saves. Result 2026-12-15: 136 and 362 distinct local saves, 0 differences; a perturbed case file fails.
+
