@@ -1,0 +1,32 @@
+#pragma once
+// Typed rule values of diplomacy, built from data/rules/<set>/diplomacy.rules (docs/re/diplomacy.md,
+// docs/tools/rule-tables.md). Plain data, no I/O; see research_rules.hpp for the pattern. The personality value is the
+// AI's personality byte 0..5; 6 stands in for 4 while a pair is "provoked", 7 is unused.
+#include <array>
+#include <cstdint>
+#include <string>
+
+#include "openmoo2/core/expected.hpp"
+#include "openmoo2/core/rule_file.hpp"
+
+namespace openmoo2::sim {
+
+inline constexpr int kPersonalityValues = 8;
+inline constexpr int kDipRaces = 14;
+
+struct DiplomacyRules {
+    std::array<std::int32_t, kPersonalityValues> relation_bias{};
+    std::array<std::int32_t, kPersonalityValues> threat_bias{};
+    std::array<std::int32_t, kPersonalityValues> threat_cap{};    // divisor of the refusal pressure the AI asks with
+    std::array<std::int32_t, kPersonalityValues> offer_chance{};  // percent
+    std::array<std::int32_t, kPersonalityValues> break_peace_pct{};
+    std::array<std::int32_t, kPersonalityValues> ask_bias{};
+    std::array<std::int32_t, kPersonalityValues> bond_turns{};        // treaty protection unit in turns
+    std::array<std::int32_t, kDipRaces * kDipRaces> race_attitude{};  // [race of holder * 14 + race of other]
+    std::array<std::int32_t, 6> wish_start{};                         // by personality 0..5
+
+    // Reads and validates every diplomacy.* entry; the error names the entry, file and line.
+    [[nodiscard]] static Expected<DiplomacyRules, std::string> from_rule_file(const RuleFile& file);
+};
+
+}  // namespace openmoo2::sim

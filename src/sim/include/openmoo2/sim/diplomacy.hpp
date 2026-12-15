@@ -1,0 +1,224 @@
+#pragma once
+// Diplomacy of 1.31 (docs/re/diplomacy.md, issue #128): relation events, treaty changes, the per-turn steps, the AI's
+// own initiative (planners, messages, offers, wishes, the ask of the human) and the answer to a proposal. Pure integer
+// code in the original's arithmetic and order (`/` is C division), no I/O, no clock (ADR 0005). The state is the table
+// of player records of the original's layout as bytes (record_table.hpp): every empire's view of every other empire is
+// a per-pair array in its record (offsets in `dip`), so each function can be compared byte for byte with the models
+// original/tools/diplomacy.py, diplomacy_ai.py and diplomacy_talk.py. Numbers of messages are ids only; texts never
+// appear. What needs the galaxy tables (colonies near an empire, systems seen, a system to offer) is injected.
+#include <array>
+#include <cstdint>
+#include <functional>
+#include <optional>
+#include <string>
+#include <utility>
+#include <vector>
+
+#include "openmoo2/sim/diplomacy_rules.hpp"
+#include "openmoo2/sim/research.hpp"
+
+namespace openmoo2::sim {
+
+// Offsets inside a player record (own names). `x[o]` arrays are indexed by the other empire o.
+namespace dip {
+inline constexpr int kElim = 0x24, kRace = 0x25, kPers = 0x27, kCtl = 0x28, kPop = 0xA6, kGross = 0xAE, kFoodNet = 0xB0,
+                     kUpkeep = 0xB4, kTreasury = 0x32, kGov = 0x1DF, kContact = 0x584, kOwn = 0x595, kScore = 0x5E8,
+                     kPower = 0x5EC, kWarFlag = 0x60F, kAtt = 0x617, kAttTarget = 0x61F, kTreaty = 0x627,
+                     kTrade = 0x62F, kResearch = 0x637, kTribute = 0x63F, kEvKind = 0x64F, kEvPool = 0x657,
+                     kEvAmt = 0x65F, kEvX2 = 0x66F, kEvX1 = 0x67F, kRel0 = 0x68F, kV6CF = 0x6CF, kRep = 0x6D7,
+                     kV6DF = 0x6DF, kV6E7 = 0x6E7, kV6EF = 0x6EF, kV6FF = 0x6FF, kV70F = 0x70F, kV717 = 0x717,
+                     kRefusals = 0x71F, kV727 = 0x727, kBond = 0x72F, kV737 = 0x737, kV747 = 0x747, kPrevTreaty = 0x74F,
+                     kV7E4 = 0x7E4, kV7EC = 0x7EC, kV7EE = 0x7EE, kV7F6 = 0x7F6, kV7FE = 0x7FE, kV806 = 0x806,
+                     kV80E = 0x80E, kV816 = 0x816, kV817 = 0x817, kV88F = 0x88F, kPending = 0x897, kPickB2 = 0x8B2,
+                     kPickCharm = 0x8B3, kPickB8 = 0x8B8, kMood = 0x60E, kPlan = 0x7C7, kFluxFlag = 0x8BC, kMil = 0x60C,
+                     kWarCause = 0x787, kPlanByte9 = 0x7C9, kPlanWar = 0x7CB, kOfferWord = 0x7CC, kOfferByte = 0x7DC,
+                     kMemTarget = 0x837, kMemCount = 0x847, kMemValue = 0x857, kAskReason = 0x887, kV827 = 0x827,
+                     kGiftPrice = 0x78F, kGiftTech = 0x7AF, kCouncilVote = 0xE72, kAppState = 0x117, kTechGov = 0x89F,
+                     kHist = 0xB9B;
+inline constexpr int kRelStep = 0x10;  // the four components lie 0x10 apart
+inline constexpr int kEvMessageOnly = 10000;
+}  // namespace dip
+
+// What the galaxy tables answer for the diplomacy code (the callers own them; unset = 0 / nothing).
+struct NearColony {
+    int planet = -1;
+    int far = -1;
+    int value = 0;
+    int pop = 0;
+};
+struct DiplomacyHooks {
+    std::function<int(int)> leader_bonus;  // diplomacy value of the best officer of an empire
+    std::function<std::optional<NearColony>(int, int)> near_colony;
+    std::function<int(int, int)> seen_systems;         // systems with a fleet of a that b can see
+    std::function<int(int, int, int)> star_offer;      // (giver, taker, flag) -> star id or -1
+    std::function<bool(int, int, int)> star_offer_ok;  // (star, taker, giver)
+    std::function<int(int)> colony_total;              // sum of a colony value over an empire's colonies
+    std::function<int(int, int)> star_overlap;
+};
+
+enum class DipEffectKind : std::uint8_t { queue_offer };
+struct DipEffect {
+    DipEffectKind kind{};
+    int a = 0;
+    int b = 0;
+    friend bool operator==(const DipEffect&, const DipEffect&) = default;
+};
+
+struct DiplomacyState {
+    ResearchState core{};  // the player table, the player count, difficulty / stardate options, the generator
+    int mode = 0;          // 3 = every pair at total war, 1 = (ask rule, hypothesis)
+    int galaxy_size = 0;   // 0 small .. 4 huge
+    int flux_state = 0;    // state of the hyperspace flux event (2, 4, 6 = running)
+    DiplomacyHooks hooks{};
+    std::vector<DipEffect> effects{};
+    // The four globals the offer assembly fills.
+    std::int64_t offer_bc = 0, offer_tech = 0, offer_star = 0xFFFF, offer_treaty = 0;
+    // The peace talks the AI opened instead of a plain peace (AI, broker), see ai_peace.
+    std::vector<std::pair<int, int>> peace_talks{};
+};
+
+struct AskChoice {
+    int kind = 0;  // 0 nothing, 1..4 see docs/re/diplomacy.md 6.9
+    bool has_limit = false;
+    std::int64_t limit = 0;
+    std::int64_t reason = 0;
+};
+struct AudienceReply {
+    int cls = 0;
+    bool has_message = false;
+    int message = 0;
+    int out_kind = 0;
+    std::int64_t out_treaty = 0, out_bc = 0, out_star = 0, out_tech = 0;
+};
+
+class Diplomacy {
+public:
+    using I = std::int64_t;
+    Diplomacy(DiplomacyState& state, const DiplomacyRules& rules, const ResearchRules& research)
+        : s_(state), r_(rules), res_(research), tech_(state.core, research) {}
+
+    // ---- helpers (section 5.4) ----
+    [[nodiscard]] I temper(int a, int b) const;
+    [[nodiscard]] I war_partners(int a, int b) const;
+    [[nodiscard]] I contacts_plus_one(int a) const;
+    [[nodiscard]] I strength_ratio(int a, int b) const;
+    [[nodiscard]] I score_ratio(int a, int b) const;
+    [[nodiscard]] I upkeep_ratio(int a, int b) const;
+    [[nodiscard]] I power_trend(int a, int b) const;
+    [[nodiscard]] I pop_gap(int a, int b);
+    [[nodiscard]] I trade_gap(int a, int b) const;
+    [[nodiscard]] I trade_volume_ratio(int a, int b) const;
+    [[nodiscard]] I worst_relation(int a, int b) const;
+    [[nodiscard]] I can_change_treaty(int a, int b, I kind) const;
+    void clamp_rel_all();
+    void refusal_penalty(int a, int b);
+    void clear_unmet();
+
+    // ---- events and treaty changes (sections 2 and 4) ----
+    void relation_event(I amount, I other, I subj, I kind, I x1 = 0, I x2 = 0);
+    void end_research(int a, int b);
+    void end_trade(int a, int b);
+    void end_tribute(int a, int b);
+    void break_treaty(int a, int b);
+    void declare_war(int a, int b);
+    void make_peace(int a, int b);
+    void set_tribute(int a, int b, I amount);
+    void set_treaty(int a, int b, int kind);
+    void pending_actions();
+    void init_pair_state();
+
+    // ---- per-turn steps (section 3) ----
+    void pressure_on_humans();
+    void relax_relations();
+    void turn_begin();
+    void turn_start();
+    void attitude_drift();
+    // Answer class of AI a to a proposal of b: 0 flat refusal, 2 refusal, 1 reluctant, 3 accepts.
+    I answer_class(int a, int b, I hardness, int comp);
+
+    // ---- AI initiative (section 6) ----
+    void ai_react_events();
+    void scare_events();
+    void ally_attacked(int a, int b);
+    void ally_conflict();
+    void ai_treaties();
+    void ai_peace();
+    void war_planner();
+    void war_counter_message(int a, int b, I kind);
+    void react_to_event(int a, int b);
+    void pact_event_message(int a, int b);
+    void ally_war_message(int a, int b);
+    void ally_peace_message(int a, int b);
+    void ai_messages();
+    // The whole planner pass of 0x252A7 in the original's order.
+    void ai_planners();
+
+    // ---- talk (sections 6.7 to 6.9) ----
+    [[nodiscard]] bool council_free(int a, int i) const;
+    I tech_price(int app) const;
+    void tech_swap();
+    I peace_partner(int a);
+    // Techs `b` knows that `a` could get with a's value of each, kept when lo <= value <= hi, optionally sorted.
+    [[nodiscard]] std::vector<std::pair<int, I>> tech_offer_list(int a, int b, I lo, I hi, bool sort);
+    I offer_assembly(int a, int b, I level, I kind4, I tech_ok, I bc_ok, I star_ok);
+    void war_talk(int a, int b);
+    I willingness(int first, int second);
+    bool wish_gate(int a, int b);
+    void clear_wish_pressure(int a, int b);
+    void gift_tech(int a, int b);
+    void ai_wish(int a, int b);
+    AskChoice ask_choice(int a, int h);
+    void ai_ask_human();
+    AudienceReply audience_answer(int a, int h, I kind);
+
+    // True after a research call the original would not have left (the models raise there); the state is unspecified.
+    [[nodiscard]] bool failed() const noexcept { return failed_; }
+    [[nodiscard]] DiplomacyState& state() noexcept { return s_; }
+
+private:
+    // raw access: `o` indexes an array of 1, 2 or 4 byte items
+    [[nodiscard]] I u8(int p, int off, int o = 0) const { return s_.core.players.u8(p, off + o); }
+    [[nodiscard]] I i8(int p, int off, int o = 0) const { return s_.core.players.i8(p, off + o); }
+    void set8(int p, int off, int o, I v) { s_.core.players.w8(p, off + o, v); }
+    [[nodiscard]] I i16(int p, int off, int o = 0) const { return s_.core.players.i16(p, off + 2 * o); }
+    void set16(int p, int off, int o, I v) { s_.core.players.w16(p, off + 2 * o, v); }
+    [[nodiscard]] I i32(int p, int off, int o = 0) const {
+        return static_cast<std::int32_t>(s_.core.players.u32(p, off + 4 * o));
+    }
+    [[nodiscard]] I ru32(int p, int off, int o = 0) const { return s_.core.players.u32(p, off + 4 * o); }
+    void set32(int p, int off, int o, I v) { s_.core.players.w32(p, off + 4 * o, v); }
+    [[nodiscard]] int n() const { return s_.core.num_players; }
+    [[nodiscard]] I difficulty() const { return s_.core.options.difficulty; }
+    [[nodiscard]] I stardate() const { return s_.core.options.stardate_x10; }
+    [[nodiscard]] bool human(int p) const { return u8(p, dip::kCtl) == 100; }
+    I rnd(I v) { return s_.core.rng.rnd(static_cast<std::uint32_t>(v)); }
+    [[nodiscard]] I rel(int a, int j, int b) const { return i16(a, dip::kRel0 + dip::kRelStep * j, b); }
+    void set_rel(int a, int j, int b, I v) { set16(a, dip::kRel0 + dip::kRelStep * j, b, v); }
+    [[nodiscard]] I leader_bonus(int p) const { return s_.hooks.leader_bonus ? s_.hooks.leader_bonus(p) : 0; }
+    void clamp_att(int a, int b);
+    void notify_allies(I other, I subj, I x1);
+    void broken_pact_penalty(int a, int b, I old, I small, I big, I code);
+    [[nodiscard]] I bond_unit(int a, int b) const;
+    void mark_strong_neighbours(int i, std::array<int, 8>& kind, std::array<int, 8>& why);
+    void gain_tech(int p, int app);
+    void peace_all(int a);
+    void queue_offer(int a, int b) { s_.effects.push_back({DipEffectKind::queue_offer, a, b}); }
+    I build_offer(I a, I b, I ecx, I ebx, I tech_ok, I bc_ok, I star_ok) {
+        return offer_assembly(static_cast<int>(a), static_cast<int>(b), ebx, ecx, tech_ok, bc_ok, star_ok);
+    }
+    [[nodiscard]] I table(const std::array<std::int32_t, kPersonalityValues>& t, I idx) const {
+        return idx >= 0 && idx < kPersonalityValues ? t[static_cast<std::size_t>(idx)] : 0;
+    }
+    [[nodiscard]] I tier_rank(I f) const;
+    [[nodiscard]] I hist(int p, I i);
+    [[nodiscard]] I refusal_message(int a, int h);
+    bool counter_offer(int a, int h, I level, I treaty_ok, I s1, I s2, I s3, AudienceReply& out);
+
+    DiplomacyState& s_;
+    const DiplomacyRules& r_;
+    const ResearchRules& res_;
+    Research tech_;
+    bool failed_ = false;
+};
+
+}  // namespace openmoo2::sim
