@@ -51,6 +51,7 @@ struct DesignRules {
     RuleMatrix<kDesignWeapons, 3> weapon_flags{};      // flag byte A, flag byte B, allowed modifier mask
     RuleMatrix<kDesignAiWishes, 3> ai_wish{};          // list, id, kind
     std::array<std::int32_t, 6> ai_hull_min{};
+    std::array<std::int32_t, 5> ai_refit_chance{};  // by difficulty: base chance in 900 of the AI's late-game refit
     std::int32_t unmapped_next = 0;
     // The research chain the miniaturization level follows (research.rules).
     std::array<std::int32_t, kResearchFields> field_next{};

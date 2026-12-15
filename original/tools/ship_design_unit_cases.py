@@ -33,11 +33,14 @@ OPS = ["mini_level", "tech_level", "mini_category", "cost_given_m", "space_given
        "refresh_ships_in_production", "update_player_ship_designs", "refresh_ai_designs", "ai_design_class",
        "special_legal", "tier_known", "rival", "shield_space", "add_wishes", "add_theme_specials", "add_fighters",
        "bomb_choice", "add_bombs", "missile_choice", "add_missiles", "beam_favourite", "beam_choice", "add_beams",
-       "ai_design_ship", "mod_bit_allowed", "refit_price", "fill_stack"]
+       "ai_design_ship", "mod_bit_allowed", "refit_price", "fill_stack", "preview_arc_space", "preview_mod_space",
+       "build_button_exists", "count_increment_fits", "ai_ship_upgrade_cheat"]
 OP = {n: i for i, n in enumerate(OPS)}
 LOOKUPS = ("missile", "beam", "bomb", "shield", "drive", "computer", "armour", "hull_special")
 HULL_NAMES = [b"Qa0", b"Qb1", b"Qc2", b"Qd3", b"Qe4", b"Qf5"]     # invented stand-ins for the texts of the player's data
 NSHIPS = 18
+NSTARS = 6
+QUEUE = 0xBBA
 OPS_PER_CASE = 45
 NP = 8                  # the number of empires of the game (the model's bound); the case tables hold the first NT
 NT = 4
@@ -67,7 +70,7 @@ class Strict(bytearray):
 
 
 class Model:
-    """The model world of one case; tables() = [players, ships, template, design]."""
+    """The model world of one case; tables() = [players, ships, template, design, refit queue, stars, humans en route]."""
 
     def __init__(self, params, seed, tables):
         n_ships, cur, speed_flag, stardate, tactical_off = params
@@ -85,7 +88,7 @@ class Model:
 
     def run(self, name, *a):
         w, res, lst = self.w, 0, []
-        players, ships, tmpl, design = self.tabs
+        players, ships, tmpl, design, queue, stars, enroute = self.tabs
         lk = w.lookups()
         try:
             if name == "mini_level":
@@ -213,6 +216,18 @@ class Model:
                 res = int(A.mod_bit_allowed(w, None if a[0] < 0 else a[0], a[1]))
             elif name == "refit_price":
                 res = A.refit_price(w, a[0], a[1], a[2])
+            elif name == "preview_arc_space":
+                res = A.preview_arc_space(w, None if a[0] < 0 else a[0], a[1], a[2], a[3])
+            elif name == "preview_mod_space":
+                flags = [(a[2] >> i) & 1 for i in range(15)]
+                res = A.preview_mod_space(w, None if a[0] < 0 else a[0], a[1], flags, a[3] & 0xFF, a[3] >> 8)
+            elif name == "build_button_exists":
+                res = int(A.build_button_exists(tmpl))
+            elif name == "count_increment_fits":
+                res = int(A.count_increment_fits(w, tmpl, a[0]))
+            elif name == "ai_ship_upgrade_cheat":
+                res = A.ai_ship_upgrade_cheat(w, self.rng, a[0], queue, ships, stars, enroute, a[1], a[2], a[3], 0,
+                                              HULL_NAMES)
             elif name == "fill_stack":
                 ctr = [a[0]]
                 res = A.fill_stack(design, ctr, a[1], a[2], lambda i: A.put_header(design, i, 0x21, 0x10, 5, 3))
@@ -281,6 +296,7 @@ def rand_world(rng: random.Random):
         players[b + A.P_ACC1] = rng.randrange(256) if rng.random() < 0.3 else rng.randrange(0, 20)
         players[b + A.P_ACC2] = rng.randrange(256) if rng.random() < 0.3 else rng.randrange(0, 20)
         players[b + A.P_SPECIAL_BLOCK] = rng.choice([0, 0, 1])
+        put(players, b + 0xA6, rng.choice([5, 12, 80, 300, 300]), 2)
         for slot in range(6):
             o = b + S.P_DESIGNS + S.DESIGN_REC * slot
             players[o:o + S.DESIGN_REC] = rand_design(rng)
@@ -291,7 +307,25 @@ def rand_world(rng: random.Random):
         ships[o:o + S.DESIGN_REC] = d
         ships[o + S.S_OWNER] = rng.choice([rng.randrange(NT), rng.randrange(NT), rng.randrange(NT), rng.randrange(8, 15)])
         ships[o + 0x64] = rng.choice([0, 1, 4, 4, 6, 6, 9])
+        put(ships, o + 0x65, rng.randrange(NSTARS), 2)
     return players, ships
+
+
+def rand_extra(rng: random.Random, n_ships: int):
+    """The refit queue of an empire, the star table (byte +0x38) and the human arrivals (10 bytes per star)."""
+    queue = Strict(QUEUE)
+    n = rng.choice([0, 1, 2, 3, 5])
+    put(queue, 0, n, 2)
+    for k in range(n):
+        put(queue, 2 + 6 * k, rng.randrange(NSHIPS), 2)
+        put(queue, 4 + 6 * k, rng.choice([0, 100, 450, 1000, 100000]), 4)
+    stars = Strict(NSTARS * 0x71)
+    for k in range(NSTARS):
+        stars[k * 0x71 + 0x38] = rng.choice([0, 0, 1, 2, 3, 0xFF, 1 << rng.randrange(4)])
+    enroute = Strict(NSTARS * 10)
+    for k in range(NSTARS):
+        enroute[k * 10 + 3] = rng.choice([0, 0, 0, 0, 1])
+    return queue, stars, enroute
 
 
 def pick_ops(rng: random.Random, players, ships, cur):
@@ -386,6 +420,15 @@ def pick_ops(rng: random.Random, players, ships, cur):
         add("fill_stack", rng.randrange(0, 10), rng.choice([0, 1, 20, 99, 100, 150, 500]), rng.choice([20, 99, 1]))
     for _ in range(14):
         add("ai_design_ship", pl(), rng.randrange(0, 6), rng.choice([0, 0, 0, -1000]), rng.choice([1, 2, 3]))
+    for _ in range(8):
+        wid = rng.choice([-1, rng.randrange(0, 46), rng.randrange(1, 14)])
+        add("preview_arc_space", wid, rng.randrange(0, 20), rng.choice([0, 2, 5, 10, 20]), rng.randrange(0, 0x8000))
+        add("preview_mod_space", wid, rng.randrange(0, 20), rng.randrange(0, 0x8000),
+            rng.choice([0x10, 1, 2, 4, 0]) | rng.choice([0, 2, 5, 10]) << 8)
+        add("build_button_exists")
+        add("count_increment_fits", rng.randrange(0, 8))
+        for _k in range(3):
+            add("ai_ship_upgrade_cheat", pl(), rng.choice([1, 2, 5, 9]), rng.randrange(0, 5), rng.randrange(30000, 60000))
     rng.shuffle(ops)
     return ops
 
@@ -433,7 +476,8 @@ def emit(count: int, path: Path) -> int:
             except (IndexError, ValueError, ZeroDivisionError):
                 t = bytearray(S.TEMPLATE)
         edit_template(rng, t)
-        tables = [players, ships, t, design]
+        queue, stars, enroute = rand_extra(rng, n_ships)
+        tables = [players, ships, t, design, queue, stars, enroute]
         done = WC.run_ops(lambda: Model(params, seed, tables), ops, OPS)
         cases.append({"name": f"d{idx}", "params": params, "seed": seed, "tables": tables, "ops": done})
     stat = {}

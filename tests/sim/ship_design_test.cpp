@@ -31,6 +31,9 @@ struct Sim {
     DesignState st;
     RecordTable tmpl;
     RecordTable design;
+    RecordTable queue;  // refit queue of one empire
+    RecordTable stars;
+    RecordTable enroute;  // 10 bytes per star: human arrivals
 };
 
 struct DesignAdapter {
@@ -51,11 +54,17 @@ struct DesignAdapter {
         load_chunks(s.st.players, c.tables[0]);
         load_chunks(s.st.ships, c.tables[1]);
         load_chunks(s.tmpl, c.tables[2]);
+        s.queue = RecordTable(0xBBA, 1);
+        s.stars = RecordTable(0x71, 6);
+        s.enroute = RecordTable(60, 1);
         load_chunks(s.design, c.tables[3]);
+        load_chunks(s.queue, c.tables[4]);
+        load_chunks(s.stars, c.tables[5]);
+        load_chunks(s.enroute, c.tables[6]);
         return s;
     }
     static std::vector<const RecordTable*> tables(const Sim& s) {
-        return {&s.st.players, &s.st.ships, &s.tmpl, &s.design};
+        return {&s.st.players, &s.st.ships, &s.tmpl, &s.design, &s.queue, &s.stars, &s.enroute};
     }
     static std::uint32_t rng(const Sim& s) { return s.st.rng.seed(); }
     static std::vector<std::vector<std::int32_t>> effects(const Sim&) { return {}; }
@@ -315,6 +324,26 @@ struct DesignAdapter {
                 list({ctr});
                 break;
             }
+            case 57:
+                out.result = sd.preview_arc_space(a, b, c, d);
+                break;
+            case 58: {
+                std::array<int, 15> flags{};
+                for (int i = 0; i < 15; ++i) {
+                    flags[static_cast<std::size_t>(i)] = (c >> i) & 1;
+                }
+                out.result = sd.preview_mod_space(a, b, flags, d & 0xFF, d >> 8);
+                break;
+            }
+            case 59:
+                out.result = ShipDesign::build_button_exists(s.tmpl) ? 1 : 0;
+                break;
+            case 60:
+                out.result = sd.count_increment_fits(s.tmpl, a) ? 1 : 0;
+                break;
+            case 61:
+                out.result = sd.ai_ship_upgrade_cheat(a, s.queue, s.stars, s.enroute, b, c, d, 0, names);
+                break;
             default:
                 FAIL("ship design operation " << static_cast<int>(op.code) << " is not ported");
         }
@@ -407,7 +436,12 @@ TEST_CASE("ship design: a changed rule value is noticed by the cases (negative c
                   f[2] ^= 0x20;
               }
           }) > 0);
-    CHECK(changed([](DesignRules& r) { r.ai_hull_min[2] += 1; }) > 0);
+    CHECK(changed([](DesignRules& r) {
+              for (auto& m : r.ai_hull_min) {
+                  m += 4;
+              }
+          }) > 0);
+    CHECK(changed([](DesignRules& r) { r.ai_refit_chance[2] += 400; }) > 0);
     CHECK(changed([](DesignRules& r) { r.ai_devices[2][0] += 1; }) > 0);
     CHECK(changed([](DesignRules& r) { r.ai_wish[3][1] += 1; }) > 0);
     CHECK(changed([](DesignRules& r) {
