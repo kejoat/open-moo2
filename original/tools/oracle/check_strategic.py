@@ -23,16 +23,18 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent))
 sys.path.insert(0, str(HERE.parent.parent))
 import combat as C  # noqa: E402
+import combat_callees as X  # noqa: E402
 from oracle import check_combat as K  # noqa: E402
 from oracle.check_rnd import default_exe  # noqa: E402
 from oracle.emu import OracleError  # noqa: E402
 
 F_STRATEGIC = 0x40148
 F_AUTO_GET, F_AUTO_SET, F_AUTO_END, F_ALLOC, F_CLEAR = 0x107AF, 0x1191CA, 0x107BA, 0x110CEE, 0x127776
-F_KILL_SHIP, F_BONUSES, F_LOADER, F_ANTARAN_LOADER = 0xA163A, 0x40034, 0x416CF, 0x3FEF2
-F_HAS_ARTEMIS, F_APPLY_ARTEMIS, F_STRUCTURE = 0x79CF9, 0x3868F, 0x58387
-F_POOL, F_KILL_OFFICER, F_RELATIONS, F_MONSTER, F_MESSAGE = 0x944A3, 0x941C6, 0xF975C, 0xF9711, 0x40D40
-F_DESTROY_COLONY, F_KILL_ANT_DEF, F_KILL_ANT_OFF = 0xDCDAC, 0x646F9, 0x6474B
+F_BONUSES, F_LOADER, F_ANTARAN_LOADER = 0x40034, 0x416CF, 0x3FEF2
+F_APPLY_ARTEMIS, F_STRUCTURE = 0x3868F, 0x58387
+F_RELATIONS, F_MONSTER, F_MESSAGE = 0xF975C, 0xF9711, 0x40D40
+F_COLONY_UPDATE, F_SHIP_CHECK = 0xE2D72, 0x77FF5
+F_DESTROY_COLONY = 0xDCDAC
 G_NUM_STARS, G_MODE, P_STARS = 0x19199A, 0x191CB4, 0x18B06C
 CONTROL = {"on": False}
 
@@ -45,10 +47,6 @@ def bonuses(fleet0: int, n: int, owner: int) -> tuple:
 
 def structure(ship: int) -> int:
     return (ship * 37 + 5) % 300
-
-
-def has_artemis(player: int, star: int) -> int:
-    return int((player * 3 + star) % 3 != 0)
 
 
 def apply_artemis(flag: int) -> int:
@@ -87,7 +85,7 @@ def prep_world(rng: random.Random, b: C.Battle, ctx: dict) -> None:
         R = i * 0x81
         b.ship_tab[R + 0x63] = rng.choice([0, 1, 2, 3, 9, 10, 11, 8, 7])
         b.ship_tab[R + 0x13] = rng.choice([0, 1, 1])
-        b.ship_tab[R + 0x74:R + 0x76] = rng.choice([b"\xff\xff", rng.randbytes(2), (rng.randrange(K.N_LEADERS)).to_bytes(2, "little")])
+        b.ship_tab[R + 0x74:R + 0x76] = rng.choice([b"\xff\xff", (rng.randrange(K.N_LEADERS)).to_bytes(2, "little")])
     for c in range(4):
         b.colony_tab[c * 0x169] = rng.choice([0, 1, 2, 3, 8, 9])
         b.colony_tab[c * 0x169 + 0xA] = rng.choice([0, 0, 1, 20])
@@ -131,9 +129,6 @@ def check_strategic(w: K.World, n: int, rng: random.Random):
     def sh_ptr(i):
         return w.shiptab + i * 0x81
 
-    def player_of(ptr):
-        return (ptr - w.players) // C.PLAYER_REC
-
     def write_plan(which):
         k1, total, plan = ctx_["k1"], ctx_["total"], ctx_["plan"]
         lo, hi = (1, 1 + k1) if which == "attacker" else (1 + k1, total)
@@ -163,22 +158,18 @@ def check_strategic(w: K.World, n: int, rng: random.Random):
     # 0x127776 is a general memset(eax, 0, edx); the call that clears the 0x4095-byte block of records only gets the
     # bytes the test block has (the record table of this test is smaller than the original's 500 records)
     o.replace(F_CLEAR, lambda o_, r: o_.write(r["eax"], bytes(K.N_SHIPS * C.QSHIP_REC if r["edx"] == 0x4095 else r["edx"])))
-    o.replace(F_KILL_SHIP, lambda o_, r: log.append(("kill_ship", C.s16(r["eax"]))))
+    o.replace(F_SHIP_CHECK, lambda o_, r: log.append(("ship_check", C.s16(r["eax"]))))
+    o.replace(F_COLONY_UPDATE, lambda o_, r: log.append(("colony_update", C.s8(r["eax"]))))
     o.replace(F_LOADER, emu_loader, ret_pop=8)
     o.replace(F_ANTARAN_LOADER, emu_antaran)
-    o.replace(F_HAS_ARTEMIS, lambda o_, r: has_artemis(player_of(r["eax"]), (r["edx"] - starbase) // 0x71))
     o.replace(F_APPLY_ARTEMIS, lambda o_, r: (log.append(("artemis", C.s16(r["eax"]))), apply_artemis(C.s16(r["eax"])))[1])
     o.replace(F_STRUCTURE, lambda o_, r: structure(C.s16(r["eax"])))
-    o.replace(F_POOL, lambda o_, r: log.append(("pool", C.s16(r["eax"]))))
-    o.replace(F_KILL_OFFICER, lambda o_, r: log.append(("officer_kill", C.s16(r["eax"]))))
     o.replace(F_RELATIONS, lambda o_, r: log.append(("relations", C.s32(r["eax"]), C.s16(r["edx"]), C.s16(r["ebx"]), C.s16(r["ecx"]),
                                                     C.s16(o_.r32(r["esp"] + 4)), C.s16(o_.r32(r["esp"] + 8)))), ret_pop=8)
     o.replace(F_MONSTER, lambda o_, r: log.append(("monster", C.s16(r["eax"]), C.s32(r["edx"]), C.s16(r["ebx"]))))
     o.replace(F_MESSAGE, lambda o_, r: log.append(("message", C.s32(r["eax"]), C.s32(r["edx"]), C.s16(r["ebx"]), C.s16(r["ecx"]),
                                                   C.s16(o_.r32(r["esp"] + 4)))), ret_pop=4)
     o.replace(F_DESTROY_COLONY, lambda o_, r: log.append(("destroy_colony", (r["eax"] - w.colonies) // 0x169, C.s16(r["edx"]))))
-    o.replace(F_KILL_ANT_DEF, lambda o_, r: log.append(("antaran_defence", r["eax"] & 0xFF)))
-    o.replace(F_KILL_ANT_OFF, lambda o_, r: log.append(("antaran_offence", r["eax"] & 0xFF)))
 
     def building(o_, r):
         log.append(("building", C.s16(r["eax"]), C.s16(r["edx"])))
@@ -201,24 +192,20 @@ def check_strategic(w: K.World, n: int, rng: random.Random):
             if which != "attacker":
                 b.colony_flags = ctx["flags"]
         s16 = C.s16
-        b.sc_kill_ship = lambda sid: log.append(("kill_ship", sid))
+        b.sc_ship_check = lambda sid: log.append(("ship_check", sid))
+        b.sc_colony_update = lambda slot: log.append(("colony_update", slot))
         def sc_bonuses(fleet, n_, owner):
             f0 = fleet[0] if n_ > 0 else 0
             log.append(("bonus", f0, n_, owner))
             return bonuses(f0, n_, owner)
         b.sc_bonuses = sc_bonuses
         b.sc_load = sc_load
-        b.sc_has_artemis = has_artemis
         b.sc_apply_artemis = lambda flag: (log.append(("artemis", flag)), apply_artemis(flag))[1]
         b.sc_ship_structure = lambda ship, pct: structure(ship)
-        b.sc_officer_pool = lambda off: log.append(("pool", off))
-        b.sc_officer_kill = lambda off: log.append(("officer_kill", off))
         b.sc_relations = lambda v, a, d, kind, star, flag: log.append(("relations", v, a, d, kind, star, flag))
         b.sc_monster = lambda a, b_, c: log.append(("monster", a, b_, c))
         b.sc_message = lambda a3, a4, star, flags, result: log.append(("message", a3, a4, star, flags, result))
         b.sc_destroy_colony = lambda colony: log.append(("destroy_colony", colony, 1))
-        b.sc_kill_antaran_defence = lambda h: log.append(("antaran_defence", h))
-        b.sc_kill_antaran_offence = lambda h: log.append(("antaran_offence", h))
 
         def building_m(colony, kind):
             log.append(("building", colony, kind))
@@ -231,6 +218,12 @@ def check_strategic(w: K.World, n: int, rng: random.Random):
 
         def prep_(b):
             prep_world(rng, b, ctx)
+            b.star_tab = bytearray(rng.randbytes(50 * 0x71))
+            b.antaran = X.AntaranCounters(*[[rng.choice([-1, 0, 1, 3, 9]) for _ in range(9)] for _ in range(3)])
+            o.write(starbase, bytes(b.star_tab))
+            for j, arr in enumerate((b.antaran.a, b.antaran.b, b.antaran.c)):
+                for h, v in enumerate(arr):
+                    o.w16(0x19117A + 0x12 * j + 2 * h, v & 0xFFFF)
             ctx_.clear()
             ctx_.update(ctx)
             loaded["n"] = 0
@@ -248,7 +241,7 @@ def check_strategic(w: K.World, n: int, rng: random.Random):
             res = b.strategic_combat(ctx["fa"], ctx["na"], ctx["fd"], ctx["nd"], ctx["star"], ctx["colony"], 111, 222)
             for e in log:
                 seen[e[0]] = seen.get(e[0], 0) + 1
-            return res, tuple(log)
+            return res, tuple(log), bytes(b.star_tab), (tuple(b.antaran.a), tuple(b.antaran.b), tuple(b.antaran.c))
 
         def emu(b):
             log.clear()
@@ -273,7 +266,8 @@ def check_strategic(w: K.World, n: int, rng: random.Random):
             o.replace(F_BONUSES, emu_bon, ret_pop=12)
             r = o.call(F_STRATEGIC, eax=lst_a, edx=ctx["na"], ebx=lst_d, ecx=ctx["nd"],
                        stack=(ctx["star"], ctx["colony"], 111, 222))
-            return C.s16(r.eax & 0xFFFF), tuple(log)
+            cnt = tuple(tuple(C.s16(o.r16(0x19117A + 0x12 * j + 2 * h)) for h in range(9)) for j in range(3))
+            return C.s16(r.eax & 0xFFFF), tuple(log), o.read(starbase, 50 * 0x71), cnt
 
         res = _case(w, rng, prep_, model, emu)
         if res:

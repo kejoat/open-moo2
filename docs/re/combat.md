@@ -43,8 +43,9 @@ a played battle) or **static** (read from the code only, hypothesis).
 | `capture`, `raid` (#105) | 0x37da8 (boarding by a capture stack), 0x37308 (a raid) with the fleet leader bonuses 0x35fda / 0x360aa (0x36036, 0x36106), 0x35cad, 0x384a8, 0x35251, 0x3897a, 0xfe92d and the ground routines; texts, sounds, the hand-over 0x38312 and the destruction 0x39e15 are stand-ins | 10,000 each | 0 |
 | `launch`, `move` (#105 part 4b) | 0x3c892 (launch a stack, with 0x3d21d, 0x3cc9c, 0x3cd21), 0x3ceb7 (stack flight, with 0x3bbf6, 0x3bccd, 0x3bb3d): section 7e | 10,000 each | 0 |
 | `retarget`, `kill`, `coords` (#105 part 4b) | 0x3ddd8 (new target of a stack, with 0x3a142), 0x3bc80 (stack removal, with the real retarget), 0x3bf72 (formation points) | 10,000 each | 0 |
-| `strategic` (#105 part 4b) | the whole 0x40148 including the round loop with its real volley routines (section 7f, `check_strategic.py`) | 10,000 | 0 |
+| `strategic` (#105 part 4b, #119) | the whole 0x40148 including the round loop with its real volley routines and, since #119, the real officer / ship removal / Antaran counter / net presence routines (section 7f, 7g, `check_strategic.py`) | 3,000 | 0 |
 | `sphere` (#105 part 4b) | the spherical weapon effect 0xade18 with effects off, picture header a stand-in (section 7d, `check_sphere.py`) | 10,000 | 0 |
+| `tech`, `structure`, `antaran`, `net`, `officers`, `shipkill` (#119, `check_callees.py`) | the nine tech lookups 0x56b26 .. 0x5eb39 and 0x56d3a with the real EXE tables, the monster branch of 0x58387, 0x646f9 / 0x6474b, 0x79cf9, 0x944a3 / 0x941c6, 0xa163a (section 7g); `strategic` now runs them for real | 3,000 each | 0 |
 
 The rows of #82 were run 2026-12-15 (`-n 10000`, one seed). Every check also ran with deliberate mistakes in the model
 (constants shifted by one, a branch swapped, a quirk removed): each was caught, so a zero is not an empty comparison.
@@ -512,6 +513,60 @@ end-of-combat message. Result: the 16-bit attacker count minus defender count.
 Not part of the check (stand-ins, arguments compared): everything in the list above that is called outside the round loop
 (0x40034 / 0x416cf / 0x3fef2 are checked separately in `leaders` and `load_side`).
 
+## 7g. How a colony enters a fight, the ported callees, played battles with defences and bombs (verified 2026-12-15, #119)
+
+**Colony entry (static reading plus two played battles).** The fight of one side against another at a star is made by
+`combat_at_star` (0xe938c), called per picked attacker by the campaign's battle loop (0xeaaa1). Its inputs are the star, the attacker
+side, the defender side (-1 = the colony's owner) and the **target planet** (-1 = none). A planet is turned into its colony slot
+(planet record +0 colony index) and that slot is what reaches the strategic routine (section 7f) as "colony slot"; the colony
+therefore **only takes part when a planet was chosen as the target**:
+- A human attacker chooses in the select-combat dialog: clicking the own fleet icon is refused (an own fleet cannot be attacked), a click
+  **on the planet** picks the colony as the target (verified: the fight "at planet II" with the colony record present).
+- An AI attacker (0xe7dca) compares a strength score for the enemy fleets at the star with one for the best colony target; the
+  colony target (a colony index) wins when no enemy ships are there or its score is higher. With enemy ships at the star the AI picks the
+  fleet and the colony stays out (planet -1, colony slot -1): this is why editing the defence bytes of a colony whose ships
+  were at the star changed nothing in the first attempt (section 14).
+- The ships come from `combat_collect_ships` (0xe6a0c): campaign ships in orbit (mode byte 0) at the star, attacker side from the start of the
+  buffer, defender side from slot 500 downwards. `combat_choose_mode` (0xe7343) returns 0 (no fight) unless the attacker has ships and
+  the defender has ships or a colony slot is given, then runs the auto-resolve routine when Tactical Combat is off.
+- The colony **mask** is built by the side loader 0x416cf (section 7f, `Battle.q_load_side`): one bit per standing defence byte of the
+  colony record (+0x150 -> 1, +0x151 -> 2, +0x160 -> 4, +0x165 -> 8) when the colony's owner is the defender side. Verified: with all four
+  bytes set the game's mask read 15, with only +0x151 set 2, and the model's loader (fed with the saved game's tables) built the same records.
+- The base records after the colony: bytes +0x15e, +0x13e, +0x15f -> hull classes 6, 7, 8.
+
+**Ported callees** (oracle-checked, `oracle/check_callees.py`, 3000 random cases per check, all 0 mismatches, `--control` fails, mutations caught;
+code `original/tools/combat_callees.py`):
+- the nine tech lookups (best missile 0x56b26, beam 0x568eb, bomb 0x56ca2, shield 0x5679e, drive 0x56726, computer 0x5680d, armour 0x5685f,
+  computer attack 0x5eb39, special weapon of a hull class 0x56d3a): the **last known tech wins** for shield, drive, computer and armour (known = tech state 3 in
+  the player record's byte array at +0x117; indices 1..5, 1..6, 1..5, 2..6 of the EXE's own tables); weapons pick the known one with the highest top damage
+  (strictly higher wins, so the first of equals) among kind 0 (beams), 1 or 2 (missiles), 3 (bombs), 4 or 5 (specials, ranked by a byte);
+  defaults 14 / 3 / 0x15 when nothing is known; the special weapons 0x25 and 0x26 need a hull class above 3 and 4. Sides 8 and above are
+  fixed answers (e.g. beam 0xb for side 8, bomb 0x18 for every monster side, computer 5, armour 6 for sides 8 and 9). The computer attack is the table value of the
+  best computer plus the race's signed attack byte (+0x8a6) for players.
+- the net presence test 0x79cf9 (bit of the player number in the star record's byte +0x3f). The second test 0x3868f is a small battle of its own
+  (per record a percent roll decides between damage to the auto-resolve record and a tactical shield reset); it stays a stand-in.
+- the ship structure helper 0x58387 for monsters: owner 10 -> 400 or 750, 11 and 12 -> 500 or 2500, 13 -> 300 or 1000, 14 -> 500 or 1500 (the
+  larger value when the ship's byte +0x13 is non-zero); sides below 10 call the design helper (stand-in).
+- Antaran bookkeeping 0x646f9 and 0x6474b: three arrays of nine 16-bit counters (0x19117a, 0x19118c, 0x19119e), floor 0.
+- officers: return to the pool 0x944a3 (state byte +0x39 = 0, +0x37 = 0, place +0x35 = -1; the ship's leader word or the star's governor
+  slot byte (+0x42 + slot) is cleared; a governor recalculates the colonies, 0xe2d72) and removal 0x941c6 (state 0xfe); ship removal 0xa163a
+  (ship check 0x77ff5, the first officer of kind 0 with level above 0 on the ship goes to the pool, location word 0xffff, mode byte 5).
+- `check_strategic.py` now runs all of these for real in the whole routine (only the colony recalculation and the ship check remain stand-ins whose
+  calls are compared): 3000 worlds, 0 mismatches; a mutation of the pool routine and one of the Antaran counters are caught.
+
+**Still stand-ins:** the relations and monster wrappers 0xf975c / 0xf9711 (a game-type test, then the diplomacy change and the monster event;
+in a network game they send a message instead), the end message 0x40d40 (text), the colony destruction 0xdcdac (messages, leader handling, home
+planet and queue clearing), the building removal 0x145ea and the damage-record routine 0xdd2f2, the net apply 0x3868f, the design structure helper.
+
+**Played battles** (headless, exact English 1.31 install, 2026-12-15; `combat_spot.py prepare colony|bombs`, picking the planet in the select-combat dialog):
+- **Colony with all four defences** (two human frigates attack the home colony of an AI empire whose frigate had left): the game's mask read 15,
+  4 records (the colony record with 0x2a8 hit points, two ships, one base record), the defenders won (result -2). The model reproduced the result, the final
+  random state and every record byte, and its **loader reproduced the original's records** from the saved game's tables (`compare`, with the tech lookups
+  ported above).
+- **Bombs** (two human attackers on hull class 5, knowing the tech #119 bomb, against a colony with the beam defence only): the bombs hit the colony record from round 4 on (the
+  record ends with damage and state "dead"), the attackers won (result 2): result, random state and records equal, loader equal (mask 2).
+- The dumps stay in `local/tmp/combat5/` (own game data, not committed).
+
 ## 8. Retreat (oracle-verified unless marked)
 
 - A retreat order sets the flag +0x4b to 1; the ship leaves at the **start of its next turn** if still alive: removed
@@ -670,9 +725,8 @@ Done in #105 part 4b (2026-12-15): the stack routines launch 0x3c892, flight 0x3
 header as a stand-in). **Corrections:** the effect's roll rule (a first roll of 1 counts 1, otherwise a second roll replaces it) and the
 fighter shot counters (28: 1, 29: 2, 30: 1, 31: 4).
 
-Second played battle (2026-12-15, #105 part 4b): the same set-up with the human colony's four defence bytes edited in the start save (bytes +0x150, +0x160 set); the game's own mask read 0 at the round hook (the edit did not engage the colony: the defenders were the two ships), and the model again reproduced the result (2), the final random state and every record byte (`combat_spot.py compare`, environment variable `SPOT_COLONY` sets the colony slot of the model). A battle with live colony defences or bombs is still open (it needs the defence flags set by the loader, which depend on how the colony is entered into the fight).
+Second played battle (2026-12-15, #105 part 4b): the same set-up with the human colony's four defence bytes edited in the start save (bytes +0x150, +0x160 set); the game's own mask read 0 at the round hook because the colony was not entered (the AI picked the fleets: section 7g), and the model again reproduced the result (2), the final random state and every record byte (`combat_spot.py compare`, environment variable `SPOT_COLONY` sets the colony slot of the model).
 
-Still open (stays in #105): the static callees of the checks that are stand-ins (tech lookups 0x56b26..0x5eb39, 0x56d3a; colony defence buildings
-0xdd2f2; boarding 0x388ce, 0x388e7; pre-fire specials 0x3b332; the beam routine's reflection part; the callers that use the effect kinds 3 and 4 (engine explosions; the kinds themselves are checked); the animation of the effect and the launch animation 0xaf37e (they only draw); the facing arctangent 0x1384b9; the strategic
-callees 0x79cf9 / 0x3868f (net tests), 0xf975c, 0xf9711, 0x40d40, 0x944a3, 0x941c6, 0x58387's other branches, 0xa163a, 0x646f9, 0x6474b) and
-more played battles (a colony with defences, bombs, unequal fleets, tactical combat).
+Done in #119 (2026-12-15): the colony entry (section 7g), the tech lookups, officer and ship removal, Antaran counters, the net presence test and the monster structure values ported and oracle-checked (`check_callees.py`, wired into `check_strategic.py`), and two played battles with colony defences (mask 15) and with bombs whose records the model's loader and rounds reproduced exactly.
+
+Still open (stays in #105): the stand-ins listed in section 7g (relations / monster wrappers, end message, colony destruction, building removal, net apply, design structure helper), the boarding helpers 0x388ce, 0x388e7; the pre-fire specials 0x3b332; the beam routine's reflection part; the callers that use the effect kinds 3 and 4 (engine explosions; the kinds themselves are checked); the animation of the effect and the launch animation 0xaf37e (they only draw); the facing arctangent 0x1384b9; and more played battles (unequal fleets with leaders, tactical combat).

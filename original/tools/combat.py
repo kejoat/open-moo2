@@ -17,6 +17,7 @@ from __future__ import annotations
 import struct
 from dataclasses import dataclass, field
 
+import combat_callees as callees
 import ground
 from moo2rng import Moo2Rng
 
@@ -367,20 +368,27 @@ class Battle:
         self.draw_xy = lambda i: (0, 0)                   # 0x34543: draw position of a ship
         self.num_stars = 0                                # s16 at 0x19199a: the star count (the Antaran home has this number)
         self.ship_damage_mode = 0                         # u8 at 0x191cb4
-        self.sc_kill_ship = lambda sid: None              # 0xa163a: remove a campaign ship
+        self.star_tab = bytearray(callees.STAR_REC * 72)  # [0x18b06c]: star records (0x71 bytes)
+        self.antaran = callees.AntaranCounters()          # 0x19117a, 0x19118c, 0x19119e
+        self.sc_colony_update = lambda slot: None         # 0xe2d72: colony recalculation after a governor leaves
+        self.sc_ship_check = lambda ship: None            # 0x77ff5: validity check of a ship number
+        self.sc_kill_ship = self._remove_ship             # 0xa163a: remove a campaign ship
         self.sc_bonuses = lambda fleet, n, owner: (0, 0, 0, 0, 0)  # 0x40034: (+0x1e, +0x5a, +0x52, +0x62 values, owner counter)
         self.sc_load = lambda which, fleet, n, bon: None  # 0x416cf / 0x3fef2: appends the records of one side
-        self.sc_has_artemis = lambda player, star: 0      # 0x79cf9
+        self.sc_has_artemis = lambda player, star: callees.net_present(
+            self.star_tab[star * callees.STAR_REC:(star + 1) * callees.STAR_REC], player)   # 0x79cf9
         self.sc_apply_artemis = lambda flag: 0            # 0x3868f
         self.sc_ship_structure = lambda ship, pct: 0      # 0x58387: structure value of a campaign ship (AX); EDX stays
-        self.sc_officer_pool = lambda off: None           # 0x944a3
-        self.sc_officer_kill = lambda off: None           # 0x941c6
+        self.sc_officer_pool = lambda off: callees.officer_return_to_pool(   # 0x944a3
+            self.leader_buf, self.ship_tab, self.star_tab, off, self.sc_colony_update)
+        self.sc_officer_kill = lambda off: callees.officer_remove(           # 0x941c6
+            self.leader_buf, self.ship_tab, self.star_tab, off, self.sc_colony_update)
         self.sc_relations = lambda v, a, d, kind, star, flag: None   # 0xf975c
         self.sc_monster = lambda a, b, c: None            # 0xf9711
         self.sc_message = lambda a3, a4, star, flags, result: None   # 0x40d40
         self.sc_destroy_colony = lambda colony: None      # 0xdcdac
-        self.sc_kill_antaran_defence = lambda hull: None  # 0x646f9
-        self.sc_kill_antaran_offence = lambda hull: None  # 0x6474b
+        self.sc_kill_antaran_defence = lambda hull: self.antaran.defence_lost(hull)   # 0x646f9
+        self.sc_kill_antaran_offence = lambda hull: self.antaran.offence_lost(hull)   # 0x6474b
 
     def rnd(self, n: int) -> int:
         return self.rng.rnd(n)
@@ -1577,6 +1585,19 @@ class Battle:
         return 0 if self.defender_count <= 0 else -1
 
     # --- the strategic (auto-resolve) combat routine as a whole: 0x40148 (#105 part 4b) -----------------------------
+    def use_tech_lookups(self, tables: "callees.TechTables") -> None:
+        """Answers the nine tech lookups (0x56b26 .. 0x5eb39, 0x56d3a, drive, computer, armour) from the player records
+        of this battle and the component tables read from the EXE (ported, check `callees`)."""
+        look = callees.TechLookups(tables, self.player_buf)
+        self.best_missile, self.best_beam, self.best_bomb = look.missile, look.beam, look.bomb
+        self.best_shield, self.best_beam_attack, self.hull_special = look.shield, look.attack, look.hull_special
+        self.best_drive, self.best_armour = look.drive, look.armour
+
+    def _remove_ship(self, ship: int) -> None:
+        """0xa163a (ported, check `callees`): the ship validity check, then the removal."""
+        self.sc_ship_check(ship)
+        callees.remove_campaign_ship(self.leader_buf, self.ship_tab, self.star_tab, ship, self.sc_colony_update)
+
     def strategic_combat(self, fa: list, na: int, fd: list, nd: int, star: int, colony: int, arg3: int, arg4: int) -> int:
         """0x40148: the auto-resolve battle of fleet `fa` (campaign ship ids; the attacker's side is the owner of its first
         ship) against fleet `fd` (nd ships; nd = 0: the colony in slot `colony`), at star `star` (= the star count: the
