@@ -118,6 +118,21 @@ Escape and the CANCEL button pop. `openmoo2 --load SAVE --research` opens it dir
 the app installs none, so the read-only box ignores a click on a line). Not done: the advisor dialog (opaque, the same slots at x + 81 with the
 advisor picture), the detail screen of a header click, the help box, the pressed button frames.
 
+## The new-game flow (#135)
+
+Without `--load` the program opens the **main menu** of the player's data (without data: the test picture). RE and
+verification: [`../re/new-game.md`](../re/new-game.md). Screens in `ui/new_game_screens.hpp`: `MainMenuScreen`,
+`NewGameOptionsScreen`, `RaceSelectScreen`, each with a loader (`load_main_menu_art`, `load_new_game_options_art`,
+`load_race_select_art`), a free draw function (`draw_main_menu`, `draw_new_game_options`, `draw_race_select`) and a state
+struct, so the data-gated test `tests/ui/new_game_data_test.cpp` (cases in `OPENMOO2_NEWGAME_CASES`) compares each look
+with captures. Simulation side: `sim/new_game.hpp` (`NewGameSettings`, cycling, race traits from the pick bytes, race
+assignment of the other empires, generator settings, `new_game_galaxy_view`); data side: `content/new_game_data.hpp`
+(race traits, home star names, ruler names). The app (`app/new_game.cpp`, `open_main_menu`, `start_new_game`) chains
+main menu -> options (push) -> race selection (replace) -> generated galaxy map (replace); the galaxy seed is `--seed N` or
+taken from the clock. Headless navigation: `docs/tools/input-script.md` ("New game" example). The map of a new game has no
+star popup or colonies list (no game state behind it yet). Not made: ruler name and banner screens (the first banner colour
+and default name are taken), the custom race, the race description lines, the credit roll and the title animation.
+
 ## Open points
 
 - Text drawing is there (`render::draw_text` with `render::FontSet`, `ui::Assets::fonts()`; the galaxy map draws star

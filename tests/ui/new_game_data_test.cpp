@@ -1,0 +1,234 @@
+// Data-gated comparison of the new-game screens with DOSBox captures of the original (needs the player's own data,
+// owner's PC only; docs/re/new-game.md "Verification"). Runs when MOO2_LBX_DIR names the data folder and
+// OPENMOO2_NEWGAME_CASES a local text file with one case per line:
+//
+//   menu    <capture.png> [hover=n] [ignore=x,y,w,h]...
+//   options <capture.png> [settings=difficulty,size,age,players,tech,tactical,events,antarans] [pressed=n]
+//                         [ignore=x,y,w,h]...
+//   race    <capture.png> [highlight=n] [ignore=x,y,w,h]...
+//   galaxy  <capture.png> seed=N,size,age,players,difficulty races=r0,r1,... [ignore=x,y,w,h]...
+//           the galaxy map at the start of a new game: our generator + new_game_galaxy_view + draw_galaxy_map
+//
+// The mouse pointer and (race selection) the two description lines are always ignored; every other pixel of the
+// 640x480 screen must be equal.
+#include "openmoo2/content/new_game_data.hpp"
+
+#include <array>
+#include <catch2/catch_test_macros.hpp>
+#include <filesystem>
+#include <fstream>
+#include <iterator>
+#include <sstream>
+#include <string>
+#include <vector>
+
+#include "openmoo2/content/data_files.hpp"
+#include "openmoo2/content/galaxy_inputs.hpp"
+#include "openmoo2/content/paths.hpp"
+#include "openmoo2/content/rule_set.hpp"
+#include "openmoo2/formats/png.hpp"
+#include "openmoo2/sim/new_game.hpp"
+#include "openmoo2/ui/galaxy_map.hpp"
+#include "openmoo2/ui/new_game_screens.hpp"
+
+using namespace openmoo2;
+
+namespace {
+
+std::vector<int> numbers(const std::string& text) {
+    std::vector<int> out;
+    std::stringstream ss(text);
+    std::string part;
+    while (std::getline(ss, part, ',')) {
+        out.push_back(std::stoi(part));
+    }
+    return out;
+}
+
+bool inside(const std::vector<render::Rect>& rects, render::Point p) {
+    for (const render::Rect& r : rects) {
+        if (r.contains(p)) {
+            return true;
+        }
+    }
+    return false;
+}
+
+}  // namespace
+
+TEST_CASE("new game screens: the layers equal DOSBox captures of the original (needs MOO2_LBX_DIR)",
+          "[ui][newgame][data]") {
+    const std::string dir = content::environment_variable("MOO2_LBX_DIR");
+    const std::string cases_file = content::environment_variable("OPENMOO2_NEWGAME_CASES");
+    if (dir.empty() || cases_file.empty()) {
+        SKIP("MOO2_LBX_DIR or OPENMOO2_NEWGAME_CASES is not set");
+    }
+    std::ifstream cases(content::from_utf8(cases_file));
+    REQUIRE(cases);
+    content::DataFiles files{content::from_utf8(dir)};
+    ui::Assets assets(files);
+    std::string line;
+    int checked = 0;
+    while (std::getline(cases, line)) {
+        if (line.empty() || line[0] == '#') {
+            continue;
+        }
+        std::stringstream words(line);
+        std::string kind;
+        std::string capture_path;
+        words >> kind >> capture_path;
+        std::vector<render::Rect> ignore;
+        ui::Surface surface;
+        std::string word;
+        std::vector<std::string> options;
+        while (words >> word) {
+            options.push_back(word);
+        }
+        const auto value = [&](const std::string& key) -> std::string {
+            for (const std::string& o : options) {
+                if (o.starts_with(key + "=")) {
+                    return o.substr(key.size() + 1);
+                }
+            }
+            return {};
+        };
+        for (const std::string& o : options) {
+            if (o.starts_with("ignore=")) {
+                const auto v = numbers(o.substr(7));
+                REQUIRE(v.size() == 4);
+                ignore.push_back({v[0], v[1], v[2], v[3]});
+            }
+        }
+        if (kind == "menu") {
+            auto art = ui::load_main_menu_art(assets);
+            REQUIRE(art);
+            ui::MainMenuState state;
+            if (!value("hover").empty()) {
+                state.hover = static_cast<ui::MenuButton>(std::stoi(value("hover")));
+            }
+            ui::draw_main_menu(surface, **art, state);
+        } else if (kind == "options") {
+            auto art = ui::load_new_game_options_art(assets);
+            REQUIRE(art);
+            ui::NewGameOptionsState state;
+            if (!value("settings").empty()) {
+                const auto v = numbers(value("settings"));
+                REQUIRE(v.size() == 8);
+                state.settings = {static_cast<std::uint8_t>(v[0]),
+                                  static_cast<std::uint8_t>(v[1]),
+                                  static_cast<std::uint8_t>(v[2]),
+                                  static_cast<std::uint8_t>(v[3]),
+                                  static_cast<std::uint8_t>(v[4]),
+                                  v[5] != 0,
+                                  v[6] != 0,
+                                  v[7] != 0};
+            }
+            if (!value("pressed").empty()) {
+                state.pressed_button = static_cast<std::size_t>(std::stoi(value("pressed")));
+            }
+            ui::draw_new_game_options(surface, **art, state);
+        } else if (kind == "race") {
+            auto art = ui::load_race_select_art(assets);
+            REQUIRE(art);
+            ui::RaceSelectState state;
+            if (!value("highlight").empty()) {
+                state.highlight = static_cast<std::size_t>(std::stoi(value("highlight")));
+            }
+            ui::draw_race_select(surface, **art, state);
+            ignore.push_back({50, 388, 290, 32});  // the description lines are not drawn
+        } else if (kind == "galaxy") {
+            const auto v = numbers(value("seed"));
+            REQUIRE(v.size() == 5);
+            const std::string seed_text = value("seed").substr(0, value("seed").find(','));
+            std::vector<std::uint8_t> races;
+            for (const int r : numbers(value("races"))) {
+                races.push_back(static_cast<std::uint8_t>(r));
+            }
+            sim::NewGameSettings settings;
+            settings.galaxy_size = static_cast<std::uint8_t>(v[1]);
+            settings.galaxy_age = static_cast<std::uint8_t>(v[2]);
+            settings.players = static_cast<std::uint8_t>(v[3]);
+            settings.difficulty = static_cast<std::uint8_t>(v[4]);
+            const auto data = content::load_new_game_data(files);
+            REQUIRE(data);
+            const auto inputs = content::load_galaxy_inputs(files);
+            REQUIRE(inputs);
+            const auto rules =
+                content::load_galaxy_rules(std::filesystem::path(OPENMOO2_SOURCE_DIR) / "data" / "rules");
+            REQUIRE(rules);
+            const auto gs = sim::make_galaxy_settings(settings, races, data->traits,
+                                                      static_cast<std::uint32_t>(std::stoull(seed_text)));
+            const auto galaxy = sim::generate_galaxy(*rules, *inputs, gs);
+            REQUIRE(galaxy);
+            std::vector<std::string> homes;
+            for (const std::uint8_t r : races) {
+                homes.push_back(data->home_star_names[r]);
+            }
+            const sim::GalaxyView view = sim::new_game_galaxy_view(*galaxy, inputs->star_names, homes, 0);
+            auto art = ui::load_galaxy_map_art(assets, view);
+            REQUIRE(art);
+            constexpr std::array<std::uint16_t, 4> kScale{10, 15, 20, 30};
+            ui::draw_galaxy_map(surface, **art, view,
+                                ui::MapViewport::whole_galaxy(kScale[settings.galaxy_size % 4],
+                                                              static_cast<std::int16_t>(settings.galaxy_size)));
+            // The panel readouts and the TURN button are not drawn yet (as in the galaxy map test).
+            for (const render::Rect& r : std::vector<render::Rect>{{545, 25, 75, 17},
+                                                                   {545, 90, 75, 30},
+                                                                   {545, 175, 75, 20},
+                                                                   {545, 250, 75, 20},
+                                                                   {545, 325, 75, 20},
+                                                                   {545, 385, 75, 32},
+                                                                   {540, 438, 85, 35}}) {
+                ignore.push_back(r);
+            }
+        } else {
+            FAIL("unknown screen '" << kind << "' in " << cases_file);
+        }
+        std::ifstream cap(content::from_utf8(capture_path), std::ios::binary);
+        const std::vector<std::uint8_t> bytes{std::istreambuf_iterator<char>(cap), {}};
+        auto png = formats::decode_png(bytes);
+        REQUIRE(png);
+        REQUIRE(png->width == 640);
+        REQUIRE(png->height == 480);
+        const formats::Palette pal = surface.rgb_palette();
+        if (const std::string dump = content::environment_variable("OPENMOO2_NEWGAME_DUMP"); !dump.empty()) {
+            std::vector<std::uint8_t> rgb;
+            for (const std::uint8_t index : surface.pixels().pixels()) {
+                rgb.insert(rgb.end(), {pal.colors[index].r, pal.colors[index].g, pal.colors[index].b});
+            }
+            const auto file = content::from_utf8(capture_path).filename().string();
+            std::ofstream out(content::from_utf8(dump) / file, std::ios::binary);
+            const auto png_bytes = formats::encode_png_rgb(640, 480, rgb);
+            out.write(
+                reinterpret_cast<const char*>(png_bytes.data()),  // NOLINT(cppcoreguidelines-pro-type-reinterpret-cast)
+                static_cast<std::streamsize>(png_bytes.size()));
+        }
+        int equal = 0;
+        int ignored = 0;
+        int differ = 0;
+        render::Point first{-1, -1};
+        for (std::int32_t y = 0; y < 480; ++y) {
+            for (std::int32_t x = 0; x < 640; ++x) {
+                const formats::Rgb c = pal.colors[surface.pixels().at({x, y})];
+                const std::size_t at = (static_cast<std::size_t>(y) * 640 + static_cast<std::size_t>(x)) * 3;
+                if (png->rgb[at] == c.r && png->rgb[at + 1] == c.g && png->rgb[at + 2] == c.b) {
+                    ++equal;
+                } else if (inside(ignore, {x, y})) {
+                    ++ignored;
+                } else {
+                    if (differ == 0) {
+                        first = {x, y};
+                    }
+                    ++differ;
+                }
+            }
+        }
+        INFO(kind << " vs " << capture_path << ": " << equal << " equal, " << ignored << " ignored, " << differ
+                  << " differ (first at " << first.x << "," << first.y << ")");
+        CHECK(differ == 0);
+        WARN(capture_path << " (" << kind << "): " << equal << " of 307200 pixels equal, " << ignored << " ignored, "
+                          << differ << " differ (first at " << first.x << "," << first.y << ")");
+        ++checked;
+    }
+    CHECK(checked > 0);
+}

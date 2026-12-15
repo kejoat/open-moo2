@@ -180,3 +180,12 @@ TEST_CASE("edition fingerprint follows the LBX files only", "[app][edition]") {
     CHECK(app::edition_fingerprint(dir) != first);
     std::filesystem::remove_all(dir);
 }
+
+TEST_CASE("the seed option sets the galaxy seed of a new game and rejects other values", "[app][options]") {
+    CHECK_FALSE(parse({}).options.seed.has_value());
+    CHECK(parse({"--seed", "324478056"}).options.seed == 324478056U);
+    CHECK(parse({"--seed", "4294967295"}).options.seed == 4294967295U);
+    CHECK(parse({"--seed", "4294967296"}).error.find("'4294967296'") != std::string::npos);
+    CHECK(parse({"--seed", "-1"}).error.find("--seed") != std::string::npos);
+    CHECK(parse({"--seed", "abc"}).error.find("'abc'") != std::string::npos);
+}

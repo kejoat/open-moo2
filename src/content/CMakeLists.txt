@@ -7,6 +7,7 @@ openmoo2_add_module(content
         src/data_files.cpp
         src/edition.cpp
         src/galaxy_inputs.cpp
+        src/new_game_data.cpp
         src/importer.cpp
         src/prepared.cpp
         src/rule_set.cpp

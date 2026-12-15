@@ -1,0 +1,176 @@
+#pragma once
+// The first screens of a new game, Classic presentation (issue #135, docs/re/new-game.md): the main menu, the new game
+// options screen and the race selection. Positions and picture numbers are verified against DOSBox captures of the
+// original. Not drawn: the title animation (the menu shows its last frame), the credits that roll when the menu is
+// idle, the animated difficulty picture, the race description lines (they need the race pick text composer).
+#include <array>
+#include <cstddef>
+#include <cstdint>
+#include <functional>
+#include <memory>
+#include <optional>
+#include <string>
+
+#include "openmoo2/core/expected.hpp"
+#include "openmoo2/formats/palette_entry.hpp"
+#include "openmoo2/render/sprite.hpp"
+#include "openmoo2/render/text.hpp"
+#include "openmoo2/sim/new_game.hpp"
+#include "openmoo2/ui/assets.hpp"
+#include "openmoo2/ui/screen.hpp"
+
+namespace openmoo2::ui {
+
+// ---- main menu -------------------------------------------------------------------------------------------------
+
+inline constexpr std::size_t kMenuButtons = 6;  // continue, load game, new game, multi player, hall of fame, quit game
+enum class MenuButton : std::uint8_t { continue_game, load_game, new_game, multi_player, hall_of_fame, quit_game };
+inline constexpr std::int32_t kMenuButtonX = 415;
+inline constexpr std::array<std::int32_t, kMenuButtons> kMenuButtonY{172, 195, 217, 240, 262, 285};
+inline constexpr std::size_t kMenuTitleFrames = 50;  // MAINMENU.LBX entry 0: frame 0 plus 49 delta frames
+
+struct MainMenuArt {
+    formats::Vga6Palette base_palette{};  // FONTS.LBX palette 5
+    std::shared_ptr<const formats::PaletteEntry> pointer_images{};
+    std::optional<formats::PalettePart> palette_part{};                           // MAINMENU.LBX 1: all 256 colours
+    std::shared_ptr<const render::Sprite> backdrop{};                             // MAINMENU.LBX 1
+    std::array<std::shared_ptr<const render::Sprite>, kMenuTitleFrames> title{};  // MAINMENU.LBX 0, frames 0..49
+    // Per button: normal (entry 3 + 3 b), highlighted (+1), disabled (+2).
+    std::array<std::array<std::shared_ptr<const render::Sprite>, 3>, kMenuButtons> buttons{};
+    std::shared_ptr<const render::FontSet> fonts{};
+};
+
+[[nodiscard]] Expected<std::shared_ptr<const MainMenuArt>, std::string> load_main_menu_art(Assets& assets);
+
+struct MainMenuState {
+    std::optional<MenuButton> hover{};
+    std::array<bool, kMenuButtons> enabled{false, false, true, true, true, true};  // see docs/re/new-game.md
+};
+
+void draw_main_menu(Surface& surface, const MainMenuArt& art, const MainMenuState& state);
+
+class MainMenuScreen final : public Screen {
+public:
+    using Action = std::function<Transition(MenuButton)>;
+    MainMenuScreen(std::shared_ptr<const MainMenuArt> art, Action action);
+    [[nodiscard]] std::string_view name() const noexcept override { return "main-menu"; }
+    Transition handle(const InputEvent& event) override;
+    void draw(Surface& surface) override;
+    [[nodiscard]] const MainMenuState& state() const noexcept { return state_; }
+
+private:
+    [[nodiscard]] std::optional<MenuButton> button_at(render::Point p) const;
+    std::shared_ptr<const MainMenuArt> art_;
+    Action action_;
+    MainMenuState state_{};
+    std::optional<MenuButton> pressed_{};
+};
+
+// ---- new game options ------------------------------------------------------------------------------------------
+
+inline constexpr render::Point kOptionsBackdropAt{15, 5};
+inline constexpr std::array<render::Point, sim::kOptionKinds> kOptionPictureAt{
+    {{136, 124}, {291, 124}, {446, 124}, {136, 264}, {291, 264}}};
+inline constexpr std::int32_t kOptionPictureSize = 65;
+inline constexpr std::array<render::Point, 3> kOptionSwitchAt{{{395, 264}, {395, 300}, {395, 335}}};
+inline constexpr render::Point kOptionsCancelAt{115, 391};
+inline constexpr render::Point kOptionsAcceptAt{433, 392};
+
+// What the options screen needs of the player's text: E string numbers of the value names.
+struct OptionTexts {
+    std::shared_ptr<const formats::StringTable> e{};
+    [[nodiscard]] std::string value_text(const sim::NewGameSettings& settings, sim::OptionKind kind) const;
+};
+
+struct NewGameOptionsArt {
+    formats::Vga6Palette base_palette{};  // FONTS.LBX palette 9
+    std::shared_ptr<const formats::PaletteEntry> pointer_images{};
+    std::optional<formats::PalettePart> frame_palette{};  // RACEOPT.LBX 0: colours 0..127
+    std::shared_ptr<const render::Sprite> frame{};        // RACEOPT.LBX 0
+    std::shared_ptr<const render::Sprite> backdrop{};     // NEWGAME.LBX 28
+    // NEWGAME.LBX 1..3 (age), 4..8 (difficulty), 9..12 (size), 13..19 (players), 20..22 (tech level)
+    std::array<std::shared_ptr<const render::Sprite>, 22> pictures{};
+    std::array<std::optional<formats::PalettePart>, 3> age_palettes{};  // the ages' pictures carry colours 128..255
+    std::array<std::array<std::shared_ptr<const render::Sprite>, 2>, 3> switches{};  // NEWGAME.LBX 23..25, off / on
+    std::array<std::array<std::shared_ptr<const render::Sprite>, 2>, 2>
+        buttons{};  // NEWGAME.LBX 26 cancel, 27 accept: normal / pressed
+    std::shared_ptr<const render::FontSet> fonts{};
+    OptionTexts texts{};
+};
+
+[[nodiscard]] Expected<std::shared_ptr<const NewGameOptionsArt>, std::string> load_new_game_options_art(Assets& assets);
+
+struct NewGameOptionsState {
+    sim::NewGameSettings settings{};
+    std::optional<std::size_t> pressed_button{};  // 0 cancel, 1 accept while the left button is held on it
+};
+
+void draw_new_game_options(Surface& surface, const NewGameOptionsArt& art, const NewGameOptionsState& state);
+
+class NewGameOptionsScreen final : public Screen {
+public:
+    using Accept = std::function<Transition(const sim::NewGameSettings&)>;
+    NewGameOptionsScreen(std::shared_ptr<const NewGameOptionsArt> art, Accept accept);
+    [[nodiscard]] std::string_view name() const noexcept override { return "new-game-options"; }
+    Transition handle(const InputEvent& event) override;
+    void draw(Surface& surface) override;
+    [[nodiscard]] const NewGameOptionsState& state() const noexcept { return state_; }
+
+private:
+    [[nodiscard]] std::optional<std::size_t> button_at(render::Point p) const;
+    std::shared_ptr<const NewGameOptionsArt> art_;
+    Accept accept_;
+    NewGameOptionsState state_{};
+};
+
+// ---- race selection --------------------------------------------------------------------------------------------
+
+inline constexpr std::size_t kRaceButtons = 14;  // 13 premade races, then custom
+inline constexpr std::int32_t kRaceButtonLeftX = 351;
+inline constexpr std::int32_t kRaceButtonRightX = 477;
+inline constexpr std::int32_t kRaceButtonTop = 90;
+inline constexpr std::int32_t kRaceButtonPitch = 48;
+inline constexpr std::int32_t kRaceButtonWidth = 123;
+inline constexpr std::int32_t kRaceButtonHeight = 45;
+inline constexpr std::size_t kDefaultRaceHighlight = 6;  // hypothesis: the first highlight of a fresh game
+
+[[nodiscard]] render::Point race_button_origin(std::size_t button) noexcept;
+
+struct RaceSelectArt {
+    formats::Vga6Palette base_palette{};  // FONTS.LBX palette 9
+    std::shared_ptr<const formats::PaletteEntry> pointer_images{};
+    std::optional<formats::PalettePart> frame_palette{};  // RACEOPT.LBX 0
+    std::shared_ptr<const render::Sprite> frame{};
+    std::shared_ptr<const render::Sprite> title{};                                // RACESEL.LBX 33
+    std::shared_ptr<const render::Sprite> portrait_frame{};                       // RACESEL.LBX 0
+    std::array<std::shared_ptr<const render::Sprite>, kRaceButtons> portraits{};  // RACESEL.LBX 15 + n
+    std::array<std::optional<formats::PalettePart>, kRaceButtons> portrait_palettes{};
+    std::array<std::array<std::shared_ptr<const render::Sprite>, 2>, kRaceButtons> buttons{};  // RACESEL.LBX 1 + n
+};
+
+[[nodiscard]] Expected<std::shared_ptr<const RaceSelectArt>, std::string> load_race_select_art(Assets& assets);
+
+struct RaceSelectState {
+    std::size_t highlight = kDefaultRaceHighlight;  // the button last under the pointer
+};
+
+void draw_race_select(Surface& surface, const RaceSelectArt& art, const RaceSelectState& state);
+
+class RaceSelectScreen final : public Screen {
+public:
+    // Called with the premade race number 0..12; the custom button gives 13 (no custom race screen yet).
+    using Choose = std::function<Transition(std::uint8_t race)>;
+    RaceSelectScreen(std::shared_ptr<const RaceSelectArt> art, Choose choose);
+    [[nodiscard]] std::string_view name() const noexcept override { return "race-select"; }
+    Transition handle(const InputEvent& event) override;
+    void draw(Surface& surface) override;
+    [[nodiscard]] const RaceSelectState& state() const noexcept { return state_; }
+
+private:
+    [[nodiscard]] std::optional<std::size_t> button_at(render::Point p) const;
+    std::shared_ptr<const RaceSelectArt> art_;
+    Choose choose_;
+    RaceSelectState state_{};
+};
+
+}  // namespace openmoo2::ui

@@ -1,0 +1,26 @@
+#pragma once
+// What a new game reads from the player's own data files (docs/re/new-game.md "Data"): the pick bytes of the premade
+// races (race traits for the galaxy generator), the races' home star names and the ruler name lists. Read at run time,
+// never stored; the names are the player's data.
+#include <array>
+#include <string>
+#include <vector>
+
+#include "openmoo2/content/data_files.hpp"
+#include "openmoo2/core/expected.hpp"
+#include "openmoo2/sim/new_game.hpp"
+
+namespace openmoo2::content {
+
+inline constexpr std::size_t kRulerNamesPerRace = 8;
+
+struct NewGameData {
+    std::vector<sim::RaceTraits> traits{};       // per premade race (13)
+    std::vector<std::string> home_star_names{};  // STARNAME.LBX entry 0, per race
+    std::vector<std::string> ruler_names{};      // RACENAME.LBX records, kRulerNamesPerRace per race
+};
+
+// Errors name the archive, the entry and what is wrong.
+[[nodiscard]] Expected<NewGameData, std::string> load_new_game_data(DataFiles& data);
+
+}  // namespace openmoo2::content

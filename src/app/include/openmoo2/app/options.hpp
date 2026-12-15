@@ -25,11 +25,12 @@ struct Options {
     render::Size window_size{};             // empty = automatic
     bool fullscreen = false;
     bool vsync = true;
-    std::string log_levels{};    // e.g. "info,platform=debug"
-    std::string log_file{};      // empty = none
-    std::string load{};          // save to show (SAVEn.GAM); empty = the test picture (no main menu yet)
-    std::string data_dir{};      // imported data; empty = the importer's default folder
-    std::string rules_dir{};     // rule tables (data/rules); empty = next to the program
+    std::string log_levels{};             // e.g. "info,platform=debug"
+    std::string log_file{};               // empty = none
+    std::string load{};                   // save to show (SAVEn.GAM); empty = the test picture (no main menu yet)
+    std::string data_dir{};               // imported data; empty = the importer's default folder
+    std::string rules_dir{};              // rule tables (data/rules); empty = next to the program
+    std::optional<std::uint32_t> seed{};  // --seed: galaxy seed of a new game (default: from the clock; tests)
     std::int64_t colony = -1;    // >= 0: open the colony screen of this colony slot over the map (needs --load)
     bool colonies = false;       // open the colonies list over the map (needs --load)
     bool research = false;       // open the research box over the map (needs --load)

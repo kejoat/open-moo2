@@ -55,3 +55,20 @@ at 14 key escape      # closes the box, the map is as before
 
 Test agents: check navigation (open/back, skip, hover) with this instead of reading code; read the PNGs with the
 Read tool. Never commit screenshots of game data.
+
+## Example: a new game (#135)
+
+Without `--load` the program opens the main menu; with a fixed `--seed` the galaxy is the same every run:
+
+```
+openmoo2 --headless --classic --mute --skip-intro --data DIR --seed 324478056 --input-script newgame.txt \
+         --snap-at 8 options.png --snap-at 12 race.png --snap-at 20 map.png
+```
+
+```
+at 5  click 490 228     # NEW GAME
+at 10 click 480 403     # ACCEPT on the options screen
+at 15 click 410 351     # the sixth race button of the left column
+```
+
+(Pictures of game screens are game data: never commit them.)
