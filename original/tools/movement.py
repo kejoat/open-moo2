@@ -63,6 +63,7 @@ ZONE_RADIUS_SQ = 0x1FA5          # 8101: squares of distances below which a riva
 NEBULA_CELL = 3
 NEBULA_SOLID = 5                 # a picture cell above this value is part of the nebula
 UNITS_PER_PARSEC = 30
+TRIP_LOOP_LIMIT = 100000         # more steps of a trip loop count as endless (the original would hang)
 STAR_COUNT_LIMIT = 72            # star numbers below this are stars; a move order is 1000 + star, a trip 500 + star
 
 # trip structure (14 bytes) offsets
@@ -539,6 +540,8 @@ def plan_trip(w: World, ships: list, dest: int) -> bytearray:
             nx, ny, _h, _z = step_position(w, owner, px, py, dest, steps, nav == 0)
             px, py = s16(nx), s16(ny)
             count += 1
+            if count > TRIP_LOOP_LIMIT:
+                raise RuntimeError("the trip loop of the planner does not end")
         tr[TR_ETA] = count & 0xFF
     else:
         tr[TR_NO_DRIVE] = 1
@@ -591,6 +594,8 @@ def recompute_etas(w: World, skip_owner: int) -> None:
         px, py, count = s16(w.l16(i, S_X)), s16(w.l16(i, S_Y)), 0
         while px != dx or py != dy:
             count += 1
+            if count > TRIP_LOOP_LIMIT:
+                raise RuntimeError("the trip loop of the arrival times does not end")
             nx, ny, _h, _z = step_position(w, w.sb(i, S_OWNER), px, py, dest, w.lb(i, S_SPEED),
                                            w.lb(i, S_IGNORE_NEBULA) == 0)
             px, py = s16(nx), s16(ny)

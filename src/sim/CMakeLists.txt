@@ -6,4 +6,5 @@ openmoo2_add_module(sim SOURCES src/player_view.cpp src/galaxy_rules.cpp src/gal
     src/combat_special.cpp src/ground.cpp src/combat_ground.cpp src/research_rules.cpp src/research.cpp
     src/diplomacy_rules.cpp src/diplomacy.cpp src/diplomacy_ai.cpp src/diplomacy_talk.cpp src/espionage_rules.cpp
     src/espionage.cpp src/leader_rules.cpp src/leaders.cpp src/event_rules.cpp src/events.cpp src/council_rules.cpp
-    src/council.cpp src/endgame.cpp src/research_view.cpp DEPS openmoo2::core)
+    src/council.cpp src/endgame.cpp src/research_view.cpp
+    src/movement_rules.cpp src/movement.cpp DEPS openmoo2::core)

@@ -1,0 +1,32 @@
+# Fleet movement rule values, Classic = official 1.31 (docs/re/fleet-movement.md; format: docs/tools/rule-tables.md).
+# Numbers only. Own names. Values of the drive and fuel cell tables come from the 1.31 build (ruletables.py: the
+# engine and fuel cell tables); 1.30 and 1.31 have the same numbers. The geometry (30 map units = 1 parsec, nebula
+# picture cells of 3 units) is the unit system of the map and stays in the code.
+openmoo2-rules 1
+ruleset classic-1.31
+
+# row = drive 1..6 (drive 0 = none: no speed); columns = technology number that gives the drive, parsecs per turn
+table movement.drive 6 2
+  120 2
+  72 3
+  96 4
+  11 5
+  88 6
+  95 7
+
+# row = fuel cell 1..5; columns = technology number, supply range in parsecs (255 = unlimited)
+table movement.fuel_cell 5 2
+  167 4
+  51 6
+  98 9
+  194 12
+  184 255
+
+# extra parsecs per turn of an empire with the fast-ships trait
+value movement.fast_ships_bonus 2
+# squared distance (map units) below which a flagged rival colony star slows a ship (8101 = 90 units, rounded)
+value movement.zone_radius_sq 8101
+# a nebula picture cell above this value is part of the nebula
+value movement.nebula_solid 5
+# distance (map units) within which a path counts as passing a black hole
+value movement.black_hole_radius 45

@@ -1,0 +1,175 @@
+#include "openmoo2/sim/movement.hpp"
+
+#include <algorithm>
+
+#include "movement_internal.hpp"
+
+namespace openmoo2::sim {
+
+using namespace mov;
+
+int Movement::isqrt32(std::int64_t v) noexcept {
+    const std::uint64_t u = static_cast<std::uint64_t>(v) & 0xFFFFFFFFULL;
+    if (u >= 0xFFFE0001ULL) {
+        return 0xFFFF;
+    }
+    std::uint64_t lo = 0;
+    std::uint64_t hi = 0xFFFF;
+    while (lo < hi) {  // largest r with r * r <= u
+        const std::uint64_t mid = (lo + hi + 1) / 2;
+        if (mid * mid <= u) {
+            lo = mid;
+        } else {
+            hi = mid - 1;
+        }
+    }
+    return static_cast<int>(lo);
+}
+
+bool Movement::in_nebula(int x, int y) const {
+    for (const MovementNebula& neb : s_.nebulae) {
+        const int cx = (s16(x) - s16(neb.x)) / kNebulaCell;
+        if (cx < 0) {
+            continue;
+        }
+        const int cy = (s16(y) - s16(neb.y)) / kNebulaCell;
+        if (cy < 0) {
+            continue;
+        }
+        if (cx < neb.w && cy < neb.h) {
+            const std::size_t at =
+                static_cast<std::size_t>(neb.w) * static_cast<std::size_t>(cy) + static_cast<std::size_t>(cx);
+            if (at < neb.cells.size() && neb.cells[at] > r_.nebula_solid) {
+                return true;
+            }
+        }
+    }
+    return false;
+}
+
+bool Movement::in_zone(int owner, int x, int y, int star) const {
+    const std::uint32_t mask = static_cast<std::uint32_t>(s_.stars.u8(star, kStZoneMask));
+    if ((mask & ~(1U << (static_cast<unsigned>(owner) & 31U)) & 0xFFU) == 0) {
+        return false;
+    }
+    const std::int64_t dx = s16(x) - s16(s_.stars.u16(star, kStX));
+    const std::int64_t dy = s16(y) - s16(s_.stars.u16(star, kStY));
+    return dx * dx + dy * dy < r_.zone_radius_sq;
+}
+
+StepResult Movement::step_position(int owner, int x, int y, int dest, int steps, bool check_nebula) const {
+    const std::int64_t x0 = s16(x);
+    const std::int64_t y0 = s16(y);
+    const std::int64_t dxs = s16(s_.stars.u16(dest, kStX));
+    const std::int64_t dys = s16(s_.stars.u16(dest, kStY));
+    const std::int64_t dx = dxs - x0;
+    const std::int64_t dy = dys - y0;
+    const std::int64_t d2 = s32(dx * dx + dy * dy);
+    const std::int64_t dist = isqrt32(d2);
+    const int steps16 = s16(steps);
+    const int lim = (steps16 & 0xFFFF) != 0 ? steps16 : 1;
+    std::int64_t i = 1;
+    bool hit = false;
+    bool zone = false;
+    bool arrived = false;
+    std::int64_t nx = x & 0xFFFF;
+    std::int64_t ny = y & 0xFFFF;
+    for (;;) {
+        if ((check_nebula && hit) || zone || arrived || s16(static_cast<int>(i)) > lim) {
+            break;
+        }
+        if (s32(900 * i * i) >= d2) {
+            nx = dxs & 0xFFFF;
+            ny = dys & 0xFFFF;
+            arrived = true;
+        } else {
+            nx = (dx < 0 ? x0 - (i * 30 * -dx + dist - 1) / dist : x0 + (i * 30 * dx + dist - 1) / dist) & 0xFFFF;
+            ny = (dy < 0 ? y0 - (-dy * (i * 30) + dist - 1) / dist : y0 + (i * 30 * dy + dist - 1) / dist) & 0xFFFF;
+        }
+        if (check_nebula && in_nebula(static_cast<int>(nx), static_cast<int>(ny))) {
+            hit = true;
+        } else if (in_zone(owner, static_cast<int>(nx), static_cast<int>(ny), dest)) {
+            zone = true;
+        }
+        ++i;
+    }
+    return {static_cast<int>(nx), static_cast<int>(ny), hit, zone};
+}
+
+void Movement::arrive(int ship, int dest) {
+    auto& sh = s_.ships;
+    auto& st = s_.stars;
+    sh.w8(ship, kShMode, 0);
+    sh.w16(ship, kShTrip, dest);
+    sh.w16(ship, kShX, st.u16(dest, kStX));
+    sh.w16(ship, kShY, st.u16(dest, kStY));
+    sh.w8(ship, kShAiTask, 0);
+    const int star = s16(sh.u16(ship, kShTrip));
+    st.w8(star, kStHold, 0);
+    const int owner = s8(sh.u8(ship, kShOwner));
+    if (owner < 8) {
+        const auto bit = static_cast<unsigned>(owner) & 31U;
+        if (st.u8(dest, kStSpecial) == 11 && st.u8(dest, kStVisited) == 0) {
+            s_.effects.push_back({MovementEffectKind::special_star, {owner}});
+        }
+        const int kind = sh.u8(ship, kShKind);
+        if (kind == 1 || kind == 4) {
+            const int at = s16(sh.u16(ship, kShTrip));
+            st.w8(at, kStGuard, st.u8(at, kStGuard) & ~(1 << (owner & 7)) & 0xFF);
+        }
+        const int at = s16(sh.u16(ship, kShTrip));
+        if (((static_cast<unsigned>(st.u8(at, kStVisited)) >> bit) & 1U) == 0) {
+            st.w8(at, kStVisited, st.u8(at, kStVisited) | ((1 << (owner & 7)) & 0xFF));
+            st.w8(at, kStArrived, st.u8(at, kStArrived) | ((1 << (owner & 7)) & 0xFF));
+        }
+    } else if (owner == 13) {
+        sh.w16(ship, kShBuilt, 0);
+    }
+    if (owner < 8) {
+        if (owner >= 0) {
+            s_.moved[static_cast<std::size_t>(owner)] = 1;
+        }
+        if (s_.players.u8(owner, kPlControl) == 0x64) {
+            st.w8(dest, kStFlag66, 0);
+        }
+    }
+}
+
+void Movement::movement_pass() {
+    auto& sh = s_.ships;
+    if (s_.game_mode >= 2 && s_.game_mode <= 3) {
+        for (int s = 0; s < s_.num_stars; ++s) {
+            s_.stars.w8(s, kStArrived, 0);
+        }
+    }
+    for (int i = 0; i < s_.num_ships; ++i) {
+        const int mode = sh.u8(i, kShMode);
+        if (mode != 1 && mode != 2) {
+            sh.w8(i, kShAiTask, 0);
+            continue;
+        }
+        if (s16(sh.u16(i, kShTrip)) >= 1000) {
+            sh.w16(i, kShTrip, sh.u16(i, kShTrip) - 500);
+        }
+        const int dest = s16(sh.u16(i, kShTrip)) - 500;
+        const int dx = s_.stars.u16(dest, kStX);
+        const int dy = s_.stars.u16(dest, kStY);
+        if (sh.u8(i, kShSpeed) == 0xFF) {
+            sh.w16(i, kShX, dx);
+            sh.w16(i, kShY, dy);
+        } else {
+            const StepResult r = step_position(s8(sh.u8(i, kShOwner)), sh.u16(i, kShX), sh.u16(i, kShY), dest,
+                                               sh.u8(i, kShSpeed), sh.u8(i, kShIgnoreNebula) == 0);
+            sh.w16(i, kShX, r.x);
+            sh.w16(i, kShY, r.y);
+        }
+        sh.w8(i, kShLeft, sh.u8(i, kShLeft) - 1);
+        if (sh.u16(i, kShX) == dx && sh.u16(i, kShY) == dy) {
+            arrive(i, dest);
+        } else {
+            sh.w8(i, kShMode, 1);
+        }
+    }
+}
+
+}  // namespace openmoo2::sim
