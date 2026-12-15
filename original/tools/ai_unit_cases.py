@@ -121,7 +121,7 @@ def extend(case: EU.Case, rnd: random.Random) -> int:
     for sh in range(g.num_ships):
         owner = rnd.choice([0xFF] + list(range(npl)) * 3)
         w(T_SHIP, sh, 0x63, 1, owner)
-        mode = rnd.choice([0, 0, 1, 1, 2, 3, 4, 5, 6])
+        mode = rnd.choice([0, 0, 1, 1, 2, 3, 4, 5, 6]) if owner != 0xFF else 5   # a free slot is mode 5
         w(T_SHIP, sh, 0x64, 1, mode)
         if mode == 0:
             w(T_SHIP, sh, 0x65, 2, rnd.randrange(NUM_STARS))
