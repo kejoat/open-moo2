@@ -85,6 +85,35 @@ def cmd_ring(n: int, out: Path) -> None:
     print(len(ents), "snapshots")
 
 
+def _compare_loader(d: Path, save: Path, ring: list, w, g, g2) -> bool:
+    """The side loader of the model (with the ported tech lookups) against the records the original's loader built
+    in the played battle: tables of the saved game in, the records at the first hook out. Leaders are not modelled
+    here (the start game has none on the ships)."""
+    import combat as C
+    import combat_callees as X
+    from moo2rng import Moo2Rng
+    q1 = (d / "ring-1-q.bin").read_bytes()
+    n = g(0x1918C0)
+    data = save.read_bytes()
+    b = C.Battle(16, w.rules, Moo2Rng(ring[0]["rng"]), n_missiles=8, n_players=8, n_leaders=67)
+    b.ship_tab = bytearray(data[0x21F58:0x21F58 + 16 * 0x81])
+    b.colony_tab = bytearray(data[0x25D:0x25D + 4 * 0x169])
+    b.player_buf[:] = data[0x1AA0E:0x1AA0E + 8 * 0xEA9]
+    b.use_tech_lookups(X.TechTables.read(w.o.r16, w.o.r8))
+    ref = C.Battle(16, w.rules, Moo2Rng(0))
+    ref.q_buf[:len(q1)] = q1[:len(ref.q_buf)]
+    att = [ref.q[i].ship for i in range(1, 1 + g(0x1918A2))]
+    dfn = [ref.q[i].ship for i in range(1 + g(0x1918A2), n) if ref.q[i].ship != -1]
+    b.attacker_player, b.defender_player = g(0x1918AC), g(0x19188E)
+    b.colony_slot = int(__import__("os").environ.get("SPOT_COLONY", "-1"))
+    b.count = 1
+    b.q_load_side(att, len(att), 0, 0, 0)
+    b.q_load_side(dfn, len(dfn), 0, 0, 0)
+    ok = bytes(b.q_buf[:n * 0x21]) == q1[:n * 0x21] and b.colony_flags == g2[0x16]
+    print(f"loader: {n} records {'equal' if ok else 'DIFFER'} (colony flags model {b.colony_flags} original {g2[0x16]})")
+    return ok
+
+
 def cmd_compare(d: Path, save: Path) -> int:
     import combat as C
     from moo2rng import Moo2Rng
@@ -105,7 +134,8 @@ def cmd_compare(d: Path, save: Path) -> int:
     b.colony_flags, b.colony_slot = g2[0x16], int(__import__("os").environ.get("SPOT_COLONY", "-1"))
     b.remove_building = lambda c, k: 40
     res = C.s16(b.q_rounds(w.rules.weapons[38].dmax))
-    ok = (res == C.s16(ring[1]["result"] & 0xFFFF) and b.rng.state == ring[1]["rng"]
+    loader_ok = _compare_loader(d, save, ring, w, g, g2)
+    ok = loader_ok and (res == C.s16(ring[1]["result"] & 0xFFFF) and b.rng.state == ring[1]["rng"]
           and bytes(b.q_buf[:n * 0x21]) == q2[:n * 0x21])
     print(f"model result {res}, original {C.s16(ring[1]['result'] & 0xFFFF)}; rng model {b.rng.state:#x} original "
           f"{ring[1]['rng']:#x}; records {'equal' if bytes(b.q_buf[:n * 0x21]) == q2[:n * 0x21] else 'DIFFER'}")
