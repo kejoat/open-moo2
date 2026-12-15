@@ -427,6 +427,8 @@ ImportResult import_data(const ImportOptions& options, const EditionTable& table
                             join_names(lacking_german)));
         }
     }
+    const bool patch_given = std::ranges::any_of(
+        options.text_sources, [](const fs::path& src) { return to_upper_ascii(to_utf8(src.extension())) == ".ZIP"; });
     if (lacking_english.empty() && r.text_files_replaced.empty()) {
         r.english_texts_note = "the English texts are the official 1.31 ones";
     } else if (lacking_english.empty()) {
@@ -434,6 +436,12 @@ ImportResult import_data(const ImportOptions& options, const EditionTable& table
             "the English texts are the official 1.31 ones; {} file(s) were taken from {} "
             "because the main source has older ones",
             r.text_files_replaced.size(), r.text_source);
+    } else if (patch_given) {
+        // #95: do not suggest the patch archive again; what is missing is in no source given so far.
+        r.english_texts_note = std::format(
+            "the English texts are the {} ones, not the official 1.31 ones; these files are in none of the given "
+            "sources ({}); add an English install (or GOG/Steam data) with another --source to get them",
+            r.english_texts, join_names(lacking_english));
     } else {
         r.english_texts_note = std::format(
             "the English texts are the {} ones, not the official 1.31 ones ({}); add an English 1.31 source "

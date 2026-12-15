@@ -55,7 +55,7 @@ of the box (an English install holds the English texts under them), and `README.
 The result says what the data holds: `english_texts` (`1.31`, or the older level `1.30`/`1.1`/`1.2`/`unknown`),
 `english_texts_note` (a sentence), `text_files_replaced`, `text_source`; the manifest records `english_texts` and
 `text_source`. Without an English 1.31 source the CD's files are imported and the note says that the English texts are
-the 1.30 ones and how to get the exact ones. An unusable extra source is a note (`notes`), not an error. Order matters:
+the 1.30 ones and how to get the exact ones; when a patch archive was already given, the note instead names the files that are in none of the given sources and does not suggest the patch again (#95). An unusable extra source is a note (`notes`), not an error. Order matters:
 give the English install first if you want it to be the main source.
 
 ### Official 1.31 patch archives (#63)
