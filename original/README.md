@@ -632,8 +632,16 @@ Not modelled: ship completion, the automatic builder, queue editing, building ef
 verified 2026-12-15):** the planner that runs before the colony step (job assignment, clearing queues after a new
 tech, freighter top-up, buying outright, its pop comparators and the library sort, whose tie order depends on the
 array's address alignment) is in `tools/ai_colonies.py`, oracle-checked (0 mismatches); with it the turn pairs
-explain the earlier unexplained AI colonies in 30 of 32 pairs. Open (#127): the AI's building choice, the empire
-building planner and needs, the AI data pass. **In the remake (#96):** the
+explain the earlier unexplained AI colonies in 30 of 32 pairs. **AI empire planner (#127, verified 2026-12-15):**
+the empire building planner (forced items, outpost plan, six-way weighted draw, ship creation with the colony ship
+and transport designs), the design refresh, the ship upgrade cheat (constants by difficulty), the surrender step and
+the neighbourhood planet worth are in `tools/ai_planner.py` / `ai_data.py`, oracle-checked with whole records, RNG
+state and the weights of every draw (0 mismatches in 1,604 cases each); a live harness (`turncmp/planner_live.py`)
+stops the running original inside each planner call: 15 real calls equal. Quirks of 1.31 (copy, do not fix): the
+ground item costs in the warship weights are asked at colony 0, the same weights read the AI record of the list
+position, not of the colony; the refit weight is always 0 (dead branch); ship creation reuses only dead slots of
+the same owner or slots beyond the ship count. Open: ship strength, travel turns, base planet worth, stage weight,
+refit desirability and the top-class design loader are stand-ins (`docs/re/ai-colonies.md` 6f). **In the remake (#96):** the
 whole economy (colony pass, shipping, growth, specialty, empire sums, officers, turn step, production) is ported to
 C++ (`sim`) with its values in `data/rules/classic-1.31/economy.rules` (16 tables, our own format); it equals the
 Python model on 15 generated cases and on 136 local saves (data-gated test, whole pass and one turn with production).
