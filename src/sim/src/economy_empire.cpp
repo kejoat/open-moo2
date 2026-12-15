@@ -140,7 +140,7 @@ void Economy::player_upkeep(int player) {
         pl.w16(player, 0xBC, 0);
     } else {
         const int rate = pl.u8(player, pKind) == 100 ? 10 : 12 - s_.difficulty;
-        pl.w16(player, 0xBC, rate * (used - cp));
+        pl.w16(player, 0xBC, static_cast<std::int64_t>(rate) * (used - cp));
     }
     for (int r = 0; r < s_.num_players; ++r) {
         pl.w16(player, 0xBE, pl.u16(player, 0xBE) + (pl.u8(player, 0xE57 + r) & 0x3F));
@@ -207,7 +207,7 @@ void Economy::player_stats(int player) {
         if ((sk & 0x20) != 0) {
             research += td((officer_level(lid) + 1) * 75, 10);
         } else if ((sk & 0x10) != 0) {
-            research += (officer_level(lid) + 1) * 5;
+            research += static_cast<std::int64_t>(officer_level(lid) + 1) * 5;
         }
     }
     std::int64_t received = 0;

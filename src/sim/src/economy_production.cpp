@@ -261,7 +261,7 @@ void Economy::apply_production(int c, bool spy_added) {
             s_.effects.push_back({EffectKind::add_building, c, qs});
             treasury_add(own, s16(r_.building_upkeep[static_cast<std::size_t>(qs)]));
             if (col.i16(c, cQueue1) == -10) {
-                s_.notes.push_back("completion of a repeated building is not modelled");
+                s_.notes.emplace_back("completion of a repeated building is not modelled");
             } else {
                 col.w16(c, cQueue0, kQueueNone);
             }
@@ -271,7 +271,7 @@ void Economy::apply_production(int c, bool spy_added) {
                 s_.effects.push_back({EffectKind::delete_obsolete_planets, c, 0});
             }
         } else if (qs < -99) {
-            s_.notes.push_back("completion of a ship is not modelled");
+            s_.notes.emplace_back("completion of a ship is not modelled");
             s_.effects.push_back({EffectKind::ship_completion, c, 0});
         } else {
             bool replaced = false;
