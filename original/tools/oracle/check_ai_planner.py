@@ -23,6 +23,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent))
 import ai_buildings as B  # noqa: E402
+import ai_data as D  # noqa: E402
 import ai_needs as N  # noqa: E402
 import ai_planner as P  # noqa: E402
 import economy as E  # noqa: E402
@@ -38,7 +39,8 @@ from oracle.save_state import SaveState  # noqa: E402
 FN_PLANNER, FRAME_UPDATE, FN_BEST_PLANET, FN_DOOM = 0xD10EE, 0xFE8BE, 0xD8C79, 0x56460
 FN_COLONY_CALC, FN_PLAYER_CALCS, FN_MEMMOVE, FN_MEAN = 0xE2A70, 0xE2D72, 0x1399FF, 0xCFAE5
 FN_CHOICE_U16, FN_CHOICE_I32 = 0xFE92D, 0xFE96F
-FN_CHEAT, FN_REFRESH = 0xD5E19, 0xD5CEE
+FN_CHEAT, FN_REFRESH, FN_MAY_SURRENDER, FN_SURRENDER, FN_CONTEXT = 0xD5E19, 0xD5CEE, 0xE4A09, 0xE4AB3, 0xD3125
+G_BASE_WORTH, G_PLANET_COUNT = 0x17B554, 0x1919A2
 G_I_AI, G_P_AI, G_OUR, G_N_OUR, G_STARDATE, G_DIFFICULTY = 0x1A2234, 0x1A221C, 0x1A222C, 0x1A2238, 0x18AFD8, 0x191CB0
 G_INFO, G_STRENGTHS, G_ENROUTE_H, G_WORTH = 0x1A2204, 0x1A21DC, 0x1A21D8, 0x17B558
 G_COLONY_INFO, G_STAR_COUNTS, G_REFIT = 0x1A21EC, 0x1A21F8, 0x1A21C4
@@ -339,6 +341,87 @@ def refit_cases(o: Oracle, st: SaveState, base: bytes, rng: random.Random, n_cas
     return errs
 
 
+def mutate_surrender(save: bytes, rng: random.Random) -> bytes:
+    """`mutate_planner` plus the star bytes and player bytes the surrender step reads."""
+    b = bytearray(mutate_planner(save, rng, 0))
+    g = E.Game.from_save(bytes(b))
+    n = g.num_players
+    for s in range(g.num_stars):
+        so = E.STAR_OFF + s * E.STAR_SIZE
+        b[so + 0x38] = rng.choice((0, 0, rng.getrandbits(8), rng.getrandbits(8), 0xFF))
+        b[so + 0x33] = rng.getrandbits(8) if rng.random() < 0.5 else 0
+        for k in range(9):
+            b[so + 0x1F + k] = rng.choice((0, 0, 0, rng.getrandbits(8)))
+        b[so + 0x29] = rng.choice((0xFF, 0xFF, rng.randrange(max(1, g.num_stars))))
+        for e in range(n):
+            b[so + 0x67 + e] = rng.choice((0xFF, 0xFF, 0xFF, rng.randrange(n), rng.randrange(n), 8 + rng.randrange(n)))
+    for p in range(n):
+        po = E.PLAYER_OFF + p * E.PLAYER_SIZE
+        put(b, po + 0x324, "h", rng.choice((0, 1, 2, 3, 3, 5, 8)))
+        put(b, po + 0x29, "h", rng.choice((-1, rng.randrange(g.planets.count))))
+        for e in range(n):
+            b[po + 0x627 + e] = rng.choice((0, 1, 2, 2, 3, 4, 6))
+    return bytes(b)
+
+
+def surrender_cases(o: Oracle, st: SaveState, base: bytes, rng: random.Random, n_cases: int, control: bool,
+                    mem: dict) -> list[str]:
+    """The surrender test 0xE4A09 (with the range routines) and the hand-over 0xE4AB3 on random star tables."""
+    errs = []
+    for k in range(n_cases + 1):
+        g = prepare(o, st, base if k == 0 else mutate_surrender(base, rng), run_step=False)
+        for name, t in (("player", g.players), ("planet", g.planets), ("star", g.stars)):
+            t.data[:] = st.read_table(name)
+        star0 = bytes(g.stars.data)
+        for _ in range(30):
+            s, p, other = rng.randrange(g.num_stars), rng.randrange(g.num_players), rng.randrange(g.num_players)
+            got = o.call(FN_MAY_SURRENDER, eax=s, edx=p, ebx=other, max_insn=5_000_000).eax & 0xFF
+            want = int(D.may_surrender_star(g, s, p, other))
+            if control == "table" and want:
+                want = 0
+            COVER[f"may surrender {want}"] = COVER.get(f"may surrender {want}", 0) + 1
+            o.call(FN_SURRENDER, eax=s, edx=p, ebx=other, max_insn=5_000_000)
+            D.surrender_star(g, s, p, other)
+            e = []
+            if got != want:
+                e.append(f"may surrender star {s} p {p} other {other}: orig {got} model {want}")
+            e += diff_table("star", E.STAR_SIZE, st.read_table("star"), bytes(g.stars.data))[:2]
+            if e:
+                errs.append(f"surrender case {k}: " + "; ".join(e))
+            st.write_table("star", star0)
+            g.stars.data[:] = star0
+    return errs
+
+
+def worth_cases(o: Oracle, st: SaveState, base: bytes, rng: random.Random, n_cases: int, control: bool,
+                mem: dict) -> list[str]:
+    """The planet worth in its neighbourhood (0xD3125) from random base worths."""
+    errs = []
+    base_buf = o.alloc(8 * 0x2D0 + 16)
+    o.w32(G_BASE_WORTH, base_buf)
+    for k in range(n_cases + 1):
+        g = prepare(o, st, base if k == 0 else mutate_planner(base, rng, rng.randrange(8)), run_step=False)
+        for name, t in (("colony", g.colonies), ("planet", g.planets), ("star", g.stars)):
+            t.data[:] = st.read_table(name)
+        pc = o.r16(G_PLANET_COUNT)
+        vals = (0, 0, 0, 1, 7, 50, 400, 3000, 65535)
+        basev = b"".join(struct.pack("<H", rng.choice(vals) if rng.random() < 0.7 else rng.randrange(65536))
+                         for _ in range(8 * 360))
+        o.write(base_buf, basev)
+        o.write(mem["worth"], bytes(8 * 0x2D0))
+        o.call(FN_CONTEXT, max_insn=50_000_000)
+        want = D.contextual_planet_values(g, basev, pc)
+        if control == "table":
+            want[0] ^= 1
+        got = o.read(mem["worth"], 8 * 0x2D0)
+        if got != bytes(want):
+            i = next(i for i in range(len(got)) if got[i] != want[i])
+            errs.append(f"worth case {k}: differs at player {i // 0x2D0} planet {(i % 0x2D0) // 2}: orig "
+                        f"{struct.unpack_from('<H', got, i & ~1)[0]} model {struct.unpack_from('<H', bytes(want), i & ~1)[0]}")
+        COVER["worth values > 0"] = COVER.get("worth values > 0", 0) + sum(1 for i in range(0, 8 * 0x2D0, 2) if got[i] | got[i + 1])
+    return errs
+
+
 def cover(mem: dict, g: "E.Game", st: SaveState, calls: list, pi) -> None:
     """Count what the cases reached (read from the model's final state)."""
     for c in range(g.num_colonies):
@@ -412,9 +495,9 @@ def run_checks(a) -> int:
         o.w32(g_addr, mem[key])
     o.w32(G_REFIT, o.alloc(8 * 0xBBA + 16))
     mem["our"] = o.alloc(250 * 13 + 16)
-    only = set(a.only.split(",")) if a.only else {"planner", "refit"}
+    only = set(a.only.split(",")) if a.only else {"planner", "refit", "surrender", "worth"}
     errs: list[str] = []
-    for name, fn in (("planner", cases), ("refit", refit_cases)):
+    for name, fn in (("planner", cases), ("refit", refit_cases), ("surrender", surrender_cases), ("worth", worth_cases)):
         if name not in only:
             continue
         e = []
@@ -433,7 +516,7 @@ def main(argv=None) -> int:
     ap.add_argument("saves", nargs="+", type=Path)
     ap.add_argument("--exe", type=Path, default=default_exe())
     ap.add_argument("-n", type=int, default=100)
-    ap.add_argument("--only", default="", help="planner,refit")
+    ap.add_argument("--only", default="", help="planner,refit,surrender,worth")
     ap.add_argument("--seed", type=int, default=1)
     ap.add_argument("--control", choices=("table", "cost", "record"), nargs="?", const="table",
                     help="plant a model error: a changed table byte, the first-colony cost quirk off, the list-position record quirk off")
