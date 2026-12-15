@@ -208,7 +208,7 @@ QSHIP_FIELDS = {"owner": (0x0, "B"), "hull_class": (0x1, "B"), "state": (0x6, "B
                 "missile_weapon": (0xB, "h"), "beam_weapon": (0xD, "h"), "bomb_weapon": (0xF, "h"),
                 "special_weapon": (0x11, "h"), "missile_defence": (0x13, "h"), "beam_defence": (0x15, "h"),
                 "beam_attack": (0x17, "h"), "beam_bonus": (0x19, "h"), "missile_bonus": (0x1B, "h"),
-                "hit_points": (0x1D, "h"), "damage": (0x1F, "h")}
+                "hit_points": (0x1D, "h"), "damage": (0x1F, "h"), "ship": (0x2, "h"), "aux": (0x4, "h"), "leader": (0x7, "h")}
 QShip = _record_class("QShip", QSHIP_REC, QSHIP_FIELDS, {})
 
 # Player record fields read by combat (offsets of the 0xEA9-byte player record)
@@ -240,6 +240,11 @@ class Rules:
     hull_specials: list = field(default_factory=lambda: [0, 1, 1, 2, 3, 5, 1, 2, 4])
     hull_bombs: list = field(default_factory=lambda: [1, 1, 2, 4, 6, 10, 0, 0, 0])
     computer_attack: list = field(default_factory=lambda: [0, 25, 50, 75, 100, 125])  # computers +20
+    hull_defence: list = field(default_factory=lambda: [0] * 9)      # hull table +24: beam defence of the hull
+    hull_hp: list = field(default_factory=lambda: [10] * 9)          # hull table +26: hit points of the hull
+    # component table (39 records of 47 bytes): kind (byte +0) and value (s16 +1) of the ship components that matter
+    component_kind: list = field(default_factory=lambda: [0] * 39)
+    component_value: list = field(default_factory=lambda: [0] * 39)
 
 
 def bit(buf: _Array, n: int) -> int:
@@ -298,6 +303,16 @@ class Battle:
         self.being_captured = lambda i: 0                # 0x388ce: ship is being boarded (count of boarders)
         self.set_capturing = lambda i: None              # 0x388e7
         self.net_wait = lambda f: None                   # 0x3fbfe: wait for the network opponent
+        # auto-resolve loader (0x416cf): tables behind pointers and the tech lookups it calls
+        self.ship_tab = bytearray(0x81 * 12)             # [0x18ff9c]: campaign ship records (0x81 bytes)
+        self.colony_tab = bytearray(0x169 * 4)           # [0x18ab18]: colony records (0x169 bytes)
+        self.best_missile = lambda p: 0                  # 0x56b26 .. 0x5eb39: best known component of a player
+        self.best_beam = lambda p: 0
+        self.best_bomb = lambda p: 0
+        self.best_shield = lambda p: 0
+        self.best_beam_attack = lambda p: 0
+        self.hull_special = lambda p, hull: 0            # 0x56d3a: special weapon of a player for a hull class
+        self.ship_prepare = lambda idx: None             # 0x5794b
         # point defence (0x36c9c, 0x36ed1, 0x37173): outside routines they call
         self.center_offsets = lambda i: (0, 0)           # 0x49ed1: offset of a ship's centre
         self.will_damage = lambda i, m: 1                # 0x2aed2: can the ship's fire damage the stack at all
@@ -1451,6 +1466,154 @@ class Battle:
         if self.turn < 50:
             return s16(self.attacker_count - self.defender_count)
         return 0 if self.defender_count <= 0 else -1
+
+    # --- auto-resolve loader ----------------------------------------------------------------------------------------
+    def colony_hit_points(self) -> int:
+        """0x42371: hit points of the colony in the planet slot of an auto-resolve battle: 40 per (population byte
+        + two counters + each building present except three kinds)."""
+        c = s16(self.colony_slot) * 0x169
+        t = self.colony_tab
+        n = (t[c + 0xA] + struct.unpack_from("<h", t, c + 0x130)[0] + struct.unpack_from("<h", t, c + 0x132)[0]) & 0xFFFF
+        for k in range(0x31):
+            if t[c + 0x136 + k] != 0 and k not in (8, 0x28, 0x29):
+                n = (n + 1) & 0xFFFF
+        return s32(s16(n) * 0x28)        # only the low 16 bits are defined (the upper half is the caller's EDX)
+
+    def q_load_side(self, ships: list[int], n: int, bonus_a: int, bonus_b: int, stack1: int) -> None:
+        """0x416cf: builds the auto-resolve records of one side after the ones already loaded (count in the global).
+        `ships` = campaign ship indices (`n` of them), or empty for a colony-only side. The side is the owner of the
+        first ship (or of the colony). Its best known components (missile, beam, bomb, shield, computer attack, drive,
+        armour) come from the tech lookups; every ship with byte +0x11 = 0 gets a record: owner, hull class, the side's
+        weapons, its special weapon for the hull, hit points = hull points x (armour bonus + 100) / 100 (not for sides
+        above 9), beam defence = hull value + (drive - 1) x 10 + race value, attack = computer attack, then the bonuses
+        of every component it carries (bit set in +0x17, not in +0x76; component kinds: 1 attack, 2 and 7 missile
+        defence group, 3 and 6 beam defence, 4 and 6 ... see code) plus the leader bonuses; note that these maxima are
+        **not reset between ships of one side**, so a later ship inherits the best component values of earlier ones.
+        With no ships and a colony of the defending side (global colony slot, defender player) record 0 becomes the
+        colony: hit points from 0x42371, defence flags (global bits 1 missile defence building (tech #321), 2 beam,
+        4 and 8 for more defences) multiply its defence value, and up to one planetary base record (hull class 6, 7 or
+        8) follows."""
+        t, ct = self.ship_tab, self.colony_tab
+        b0 = ct[s16(self.colony_slot) * 0x169] if n == 0 else t[ships[0] * 0x81 + 0x63]
+        p = b0 - 256 if b0 >= 128 else b0
+        att_a = att_b = att_c = att_d = att_e = 0           # [ebp-0x20] attack, -4, -8, -0x10, DI
+        best_missile, best_beam, best_bomb = self.best_missile(p), self.best_beam(p), self.best_bomb(p)
+        shield, comp_att = self.best_shield(p), self.best_beam_attack(p)
+        def_base = (self.best_drive(p) - 1) * 10
+        if p < 8:
+            if p < 0:                                   # reads the record before the player table (quirk)
+                raise ModelFault("side owner below 0")
+            r = self.player_buf[p * PLAYER_REC + 0x8A5]
+            def_base += r - 256 if r >= 128 else r
+        arm = s16(self.armour_bonus[self.best_armour(p)])
+        for k in range(s16(n)):
+            idx = s16(ships[k])
+            R = idx * 0x81
+            if t[R + 0x11] != 0:
+                continue
+            hull = t[R + 0x10]
+            special = self.hull_special(p, hull)
+            self.ship_prepare(idx)
+            q = self.q[s16(self.count)]
+            q.state = 0
+            q.aux = -1
+            q.owner = t[R + 0x63]
+            q.beam_weapon = best_beam
+            q.ship = idx
+            q.hull_class = hull
+            q.missile_weapon = best_missile
+            q.bomb_weapon = best_bomb
+            q.special_weapon = special
+            q.shield = shield
+            q.hit_points = s16(tdiv((arm + 100) * self.rules.hull_hp[hull], 100)) if q.owner <= 9 \
+                else self.rules.hull_hp[hull]
+            q.missile_defence = 0
+            q.beam_bonus = 0
+            q.missile_bonus = 0
+            q.beam_attack = comp_att
+            q.beam_defence = s16(self.rules.hull_defence[hull] + def_base)
+            for c in range(0x27):
+                if t[R + 0x17 + (c >> 3)] >> (c & 7) & 1 and not t[R + 0x76 + (c >> 3)] >> (c & 7) & 1:
+                    kind, val = self.rules.component_kind[c], self.rules.component_value[c]
+                    if kind == 1:
+                        att_a = max(att_a, val)
+                    elif kind == 2:
+                        att_b = max(att_b, val)
+                    elif kind == 3:
+                        att_c = max(att_c, val)
+                    elif kind == 4:
+                        att_e = max(att_e, val)
+                    elif kind == 5:
+                        att_d = max(att_d, val)
+                    elif kind == 6:
+                        att_c = max(att_c, val)
+                        att_e = max(att_e, val)
+                    elif kind == 7:
+                        att_d = max(att_d, val)
+                        att_b = max(att_b, val)
+            q.beam_defence = s16(q.beam_defence + att_c + bonus_a)
+            q.missile_bonus = s16(q.missile_bonus + att_d + bonus_b)
+            q.beam_attack = s16(q.beam_attack + att_a + stack1)
+            q.beam_bonus = s16(q.beam_bonus + att_b + bonus_b)
+            q.missile_defence = s16(q.missile_defence + att_e)
+            q.leader = struct.unpack_from("<h", t, R + 0x74)[0]
+            q.damage = struct.unpack_from("<h", t, R + 0x7D)[0]
+            self.count = s16(self.count + 1)
+        # the colony record (slot 0)
+        base_special = self.hull_special(p, 5)
+        c0 = self.q[0]
+        c0.hull_class = 4
+        c0.ship = c0.aux = -1
+        c0.damage = 0
+        c0.hit_points = 0
+        c0.missile_weapon = c0.beam_weapon = c0.bomb_weapon = c0.special_weapon = 0
+        c0.missile_defence = 0
+        c0.beam_defence = 0
+        slot = s16(self.colony_slot)
+        if slot == -1 or p != s16(self.defender_player):
+            c0.state = 2
+            return
+        C0 = slot * 0x169
+        c0.owner = ct[C0]
+        c0.hit_points = s16(self.colony_hit_points())
+        c0.ship = -1
+        for off, mult in ((0x152, 10), (0x14D, 30), (0x14E, 20)):
+            if ct[C0 + off] != 0:
+                c0.beam_defence = s16(c0.beam_defence * mult)
+                c0.missile_defence = s16(c0.missile_defence + mult)
+        c0.missile_weapon = 0
+        if ct[C0 + 0x150] != 0:
+            self.colony_flags = (self.colony_flags + 1) & 0xFF
+            c0.missile_weapon = best_missile
+        if ct[C0 + 0x165] != 0:
+            self.colony_flags = (self.colony_flags + 8) & 0xFF
+            c0.special_weapon = base_special
+        if ct[C0 + 0x151] != 0:
+            self.colony_flags = (self.colony_flags + 2) & 0xFF
+            c0.beam_weapon = best_beam
+        if ct[C0 + 0x160] != 0:
+            self.colony_flags = (self.colony_flags + 4) & 0xFF
+        c0.state = 0 if self.colony_flags > 0 else 2
+        cnt = s16(self.count)
+        for off, hull, in ((0x15E, 6), (0x13E, 7), (0x15F, 8)):
+            if ct[C0 + off] != 0:
+                r = self.q[cnt]
+                r.ship = r.aux = -1
+                r.hull_class = hull
+                r.state = 0
+                r.owner = ct[C0]
+                r.beam_weapon = best_beam
+                r.special_weapon = base_special
+                r.missile_weapon = best_missile
+                r.bomb_weapon = best_bomb
+                r.shield = shield
+                r.hit_points = s16(tdiv((arm + 100) * self.rules.hull_hp[hull], 100))
+                r.missile_defence = 0
+                r.damage = 0
+                r.beam_defence = self.rules.hull_defence[hull]
+                r.beam_attack = comp_att
+                self.count = s16(self.count + 1)
+                break
 
     # --- energy store -----------------------------------------------------------------------------------------------
     def energy_discharge(self, a: int, t: int) -> None:

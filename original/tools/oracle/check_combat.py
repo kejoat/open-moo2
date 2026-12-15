@@ -39,6 +39,7 @@ F_Q_TARGET, F_Q_STRONGEST, F_Q_DAMAGE = 0x41E88, 0x41F20, 0x40C2A
 F_Q_BEAMS, F_Q_MISSILES, F_Q_SPECIALS, F_Q_BOMBS = 0x4221F, 0x41F80, 0x4215C, 0x420C0
 T_WEAPONS, T_SHIELDS, T_COMPUTERS = 0x177803, 0x1776A1, 0x177DEC
 T_RANGE_HIT, T_RANGE_DMG, T_CREW = 0x175855, 0x175867, 0x17516E
+T_COMPONENTS, P_SHIPTAB, P_COLONIES = 0x176F0C, 0x18FF9C, 0x18AB18
 N_SHIPS, N_MISSILES, N_PLAYERS, N_LEADERS = 12, 8, 8, 67
 
 F_DISTANCE = 0x134637
@@ -67,6 +68,10 @@ def rules_from(o: Oracle) -> C.Rules:
                                 dmax=C.s16(o.r16(b + 22)))
     r.shield_level = [C.s16(o.r16(T_SHIELDS + t * 59 + 32)) for t in range(6)]
     r.computer_attack = [o.r16(T_COMPUTERS + c * 22 + 20) for c in range(6)]
+    r.hull_defence = [C.s16(o.r16(T_HULLS + c * 36 + 24)) for c in range(9)]
+    r.hull_hp = [C.s16(o.r16(T_HULLS + c * 36 + 26)) for c in range(9)]
+    r.component_kind = [o.r8(T_COMPONENTS + c * 47) for c in range(39)]
+    r.component_value = [C.s16(o.r16(T_COMPONENTS + c * 47 + 1)) for c in range(39)]
     for name, off in (("hull_beams", 16), ("hull_missiles", 18), ("hull_specials", 20), ("hull_bombs", 22)):
         setattr(r, name, [C.s16(o.r16(T_HULLS + c * 36 + off)) for c in range(9)])
     return r
@@ -82,6 +87,10 @@ class World:
         self.players = self.o.alloc(N_PLAYERS * C.PLAYER_REC)
         self.leaders = self.o.alloc(N_LEADERS * C.LEADER_REC)
         self.qships = self.o.alloc(N_SHIPS * C.QSHIP_REC)
+        self.shiptab = self.o.alloc(12 * 0x81)
+        self.colonies = self.o.alloc(4 * 0x169)
+        self.o.w32(P_SHIPTAB, self.shiptab)
+        self.o.w32(P_COLONIES, self.colonies)
         self.o.w32(P_QSHIPS, self.qships)
         self.o.w32(P_SHIPS, self.ships)
         self.o.w32(P_MISSILES, self.missiles)
@@ -102,6 +111,8 @@ class World:
         o.write(self.players, b.player_buf)
         o.write(self.leaders, b.leader_buf)
         o.write(self.qships, b.q_buf)
+        o.write(self.shiptab, b.ship_tab)
+        o.write(self.colonies, b.colony_tab)
         o.w16(G_ATTACKER, b.attacker_player)
         o.w16(G_DEFENDER, b.defender_player)
         o.w16(G_COLONY_SLOT, b.colony_slot)
@@ -130,6 +141,9 @@ class World:
                 k = next(i for i in range(len(buf)) if got[i] != buf[i])
                 out.append(f"{name} differ first at record {k // rec} offset {k % rec:#x}: "
                            f"original {got[k]:#04x} model {buf[k]:#04x}")
+        got = C.s16(self.o.r16(G_COUNT))
+        if got != C.s16(b.count):
+            out.append(f"ship count original {got} model {C.s16(b.count)}")
         for addr, (size, want) in b.extra.items():
             got = self.o.r16(addr) if size == 2 else self.o.r8(addr)
             if got != want:
@@ -1099,6 +1113,113 @@ def check_energy_discharge(w: World, n: int, rng: random.Random):
     return n, bad
 
 
+F_LOAD_SIDE, F_COLONY_HP = 0x416CF, 0x42371
+F_BEST_MISSILE, F_BEST_BEAM, F_BEST_BOMB, F_BEST_SHIELD, F_BEST_ATTACK = 0x56B26, 0x568EB, 0x56CA2, 0x5679E, 0x5EB39
+F_HULL_SPECIAL, F_SHIP_PREPARE = 0x56D3A, 0x5794B
+
+
+def tech_missile(p):
+    return ((p * 3) & 0xFFFF) % 7 + 14
+
+
+def tech_beam(p):
+    return ((p * 5) & 0xFFFF) % 13 + 1
+
+
+def tech_bomb(p):
+    return (p & 0xFFFF) % 6 + 21
+
+
+def tech_shield(p):
+    return (p * 11 & 0xFFFF) % 6
+
+
+def tech_attack(p):
+    return ((p * 7) & 0xFFFF) % 50 - 10
+
+
+def tech_hull_special(p, hull):
+    return ((p * 3 + hull * 5) & 0xFFFF) % 40
+
+
+def check_load_side(w: World, n: int, rng: random.Random):
+    """0x416cf (builds the auto-resolve records of one side from the campaign ship and colony tables) and 0x42371
+    (colony hit points). The side's best components come from small stand-in functions of the player in both."""
+    o = w.o
+    calls = []
+    o.replace(F_BEST_MISSILE, lambda o, r: tech_missile(C.s16(r["eax"])))
+    o.replace(F_BEST_BEAM, lambda o, r: tech_beam(C.s16(r["eax"])))
+    o.replace(F_BEST_BOMB, lambda o, r: tech_bomb(C.s16(r["eax"])))
+    o.replace(F_BEST_SHIELD, lambda o, r: tech_shield(C.s16(r["eax"])))
+    o.replace(F_BEST_ATTACK, lambda o, r: tech_attack(C.s16(r["eax"])))
+    o.replace(F_HULL_SPECIAL, lambda o, r: tech_hull_special(C.s16(r["eax"]), C.s16(r["edx"])))
+    o.replace(F_SHIP_PREPARE, lambda o, r: calls.append(C.s16(r["eax"])))
+    lst = o.alloc(64)
+    bad = []
+    for k in range(n):
+        which = 0 if k % 8 == 0 else 1
+        ships = [rng.randrange(12) for _ in range(rng.choice([0, 1, 2, 3, 5]))]
+        bonus_a, bonus_b, stack1 = (rng.choice([0, 5, -3, 20, rng.randrange(-30, 100)]) for _ in range(3))
+
+        def prep(b):
+            b.count = rng.randrange(1, 6)
+            b.ship_tab[:] = rng.randbytes(len(b.ship_tab))
+            b.colony_tab[:] = rng.randbytes(len(b.colony_tab))
+            for r_ in range(12):
+                R = r_ * 0x81
+                b.ship_tab[R + 0x11] = rng.choice([0, 0, 0, 1])
+                b.ship_tab[R + 0x10] = rng.randrange(9)
+                b.ship_tab[R + 0x63] = rng.choice([rng.randrange(0, 15), rng.randrange(0, 8), 255])
+                for off in (0x17, 0x76):
+                    for j in range(5):
+                        b.ship_tab[R + off + j] = rng.choice([0, 0xFF, rng.randrange(256), rng.randrange(256) & rng.randrange(256)])
+            for c_ in range(4):
+                C0 = c_ * 0x169
+                b.colony_tab[C0] = rng.choice([0, 1, 2, 3, 8, 255])
+                for off in (0x152, 0x14D, 0x14E, 0x150, 0x165, 0x151, 0x160, 0x15E, 0x13E, 0x15F):
+                    b.colony_tab[C0 + off] = rng.choice([0, 0, 1, rng.randrange(256)])
+                for j in range(0x31):
+                    b.colony_tab[C0 + 0x136 + j] = rng.choice([0, 0, 1, 5])
+            b.colony_slot = rng.randrange(4) if not ships else rng.choice([-1, 0, 1, 2, 3])
+            first = b.ship_tab[ships[0] * 0x81 + 0x63] if ships else b.colony_tab[s16_(b.colony_slot) * 0x169]
+            p = first - 256 if first >= 128 else first
+            b.defender_player = p if rng.random() < 0.7 else rng.randrange(10)
+            b.colony_flags = rng.choice([0, 0, 1, 7])
+            b.q_buf[:] = rng.randbytes(len(b.q_buf))
+            b.armour_bonus = w.armour_bonus
+            for q in b.q:
+                q.owner = rng.randrange(256)
+            b.best_missile, b.best_beam, b.best_bomb = tech_missile, tech_beam, tech_bomb
+            b.best_shield, b.best_beam_attack, b.hull_special = tech_shield, tech_attack, tech_hull_special
+            b.ship_prepare = lambda idx: calls.append(idx)
+
+        def model(b):
+            calls.clear()
+            if which == 0:
+                b.colony_slot = b.colony_slot if b.colony_slot != -1 else 0
+                return (b.colony_hit_points() & 0xFFFF,)
+            b.q_load_side(ships, len(ships), bonus_a, bonus_b, stack1)
+            return tuple(calls)
+
+        def emu(b):
+            calls.clear()
+            if which == 0:
+                if C.s16(b.colony_slot) == -1:
+                    o.w16(G_COLONY_SLOT, 0)
+                return (o.call(F_COLONY_HP).eax & 0xFFFF,)
+            o.write(lst, b"".join(struct.pack("<h", x) for x in ships) + bytes(2))
+            o.call(F_LOAD_SIDE, eax=lst, edx=len(ships), ebx=bonus_a, ecx=bonus_b, stack=(stack1, 0))
+            return tuple(calls)
+        r = _state_case(w, rng, model, emu, prep=prep)
+        if r:
+            bad.append((which, ships, r))
+    return n, bad
+
+
+def s16_(v):
+    return C.s16(v)
+
+
 CHECKS = {
     "tables": check_tables, "distance": check_distance, "facing": check_facing,
     "range_to_hit": check_range_to_hit, "beam_modifiers": check_beam_modifiers,
@@ -1107,7 +1228,7 @@ CHECKS = {
     "bonuses": check_bonuses, "initiative": check_initiative, "missiles": check_missiles,
     "missile_hit": check_missile_hit, "missile_volley": check_missile_volley,
     "turn_effects": check_turn_effects, "missile_killer": check_missile_killer,
-    "auto_resolve": check_auto_resolve, "retreat": check_retreat, "auto_rounds": check_auto_rounds, "planet": check_planet, "energy": check_energy_discharge, "turn_start": check_turn_start, "point_defence": check_point_defence,
+    "auto_resolve": check_auto_resolve, "retreat": check_retreat, "auto_rounds": check_auto_rounds, "planet": check_planet, "load_side": check_load_side, "energy": check_energy_discharge, "turn_start": check_turn_start, "point_defence": check_point_defence,
 }
 
 
