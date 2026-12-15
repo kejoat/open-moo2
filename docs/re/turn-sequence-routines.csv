@@ -108,9 +108,9 @@ start,end,label,steps
 0x05d2bb,0x05d392,routine_05d2bb,
 0x05e3ff,0x05e480,routine_05e3ff,
 0x05e55f,0x05eae0,player_init_tech,
-0x05fa87,0x05fd8b,routine_05fa87,9 11 13 21 23 25 28 29 31 38 46
-0x060b59,0x06147e,routine_060b59,9 11 13 21 23 25 28 29 31 38 46
-0x0616a5,0x0625c9,routine_0616a5,9 11 13 21 23 25 28 29 31 38 46
+0x05fa87,0x05fd8b,ai_design_class,9 11 13 21 23 25 28 29 31 38 46
+0x060b59,0x06147e,ai_design_beam_mods,9 11 13 21 23 25 28 29 31 38 46
+0x0616a5,0x0625c9,ai_design_ship,9 11 13 21 23 25 28 29 31 38 46
 0x063d92,0x063dd9,fn_invader_turn,3
 0x063edd,0x063f9b,fn_invader_attack_test,3
 0x064311,0x064394,routine_064311,3
@@ -186,7 +186,7 @@ start,end,label,steps
 0x0bc30b,0x0bc5d7,colony_bldg_grid_build,25
 0x0c5f5c,0x0c5faf,routine_0c5f5c,
 0x0c5ff7,0x0c603c,routine_0c5ff7,
-0x0ca85c,0x0cab20,routine_0ca85c,25
+0x0ca85c,0x0cab20,bombard_strike_step,25
 0x0cf40d,0x0cfae4,ai_compute_needs,12
 0x0cfcb6,0x0cfeaa,ai_empire_needs,12
 0x0d10ee,0x0d2753,ai_empire_building_planner,13
@@ -202,7 +202,7 @@ start,end,label,steps
 0x0dc47c,0x0dca68,ai_empire_ratings,5 16
 0x0dca69,0x0dcaed,ai_research_pass,16
 0x0dcbb0,0x0dcc30,player_picks_restore,4
-0x0dcebd,0x0dd13d,routine_0dcebd,25 28
+0x0dcebd,0x0dd13d,colony_building_destroy_pick,25 28
 0x0dd13e,0x0dd2f1,routine_0dd13e,25 28
 0x0e2b31,0x0e2d08,econ_colony_pass,30 34
 0x0e2dca,0x0e3455,econ_apply_pop_growth,22
@@ -217,7 +217,7 @@ start,end,label,steps
 0x0e5be3,0x0e5cd3,diplomacy_pick_system_to_offer,9 44
 0x0e64f4,0x0e65f7,star_controller_pass,40
 0x0e67f6,0x0e6827,ai_star_conquest_pass,15
-0x0e6e52,0x0e7302,monster_ship_step,25 29
+0x0e6e52,0x0e7302,retreat_pass,25 29
 0x0e7dca,0x0e8028,combat_ai_target,25
 0x0e8029,0x0e8193,routine_0e8029,25
 0x0e8194,0x0e8230,battle_pick_opponent,25

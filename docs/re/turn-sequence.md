@@ -125,10 +125,32 @@ for each ratings block and 16 for the relaxing of relations), which makes a port
 | 16 `ai_research_pass` | 92 to 100 | `ai_empire_ratings` again (the same block as step 5), then `ai_tech_select` ([`research.md`](research.md) 4.2) draws only when a pick is needed |
 | 21 `spy_turn` | 10 to 22 | `shuffle_bytes` over the empire lists, then the contests `rnd(100)` and the stealing picks ([`espionage.md`](espionage.md)) |
 | 22 `turn_colony_step` | 4 per colony | the shuffle of four items per colony: `rnd(4)`, `rnd(3)`, `rnd(2)`, `rnd(1)`, colonies ascending |
-| 25 `turn_battle_search` | 13 to 20 | `shuffle_bytes` of the battle list and `battle_pick_opponent` draws; **a real battle adds thousands of draws** ([`combat.md`](combat.md); not recorded here, the ring holds about 15,000 entries) |
+| 25 `turn_battle_search` | 13 to 20 | `shuffle_bytes` of the battle list and `battle_pick_opponent` draws; **a real battle adds its own draws** (section 3a: 31 to 34 for a small auto-resolved battle, 538 for a colony with all defences that is bombed; [`combat.md`](combat.md)) |
 | 26 `fn_determine_event` | 1, or 5 on a turn with an event | `rnd(512)`, the event gate; when an event is rolled the type `rnd(29)`, a second pick `rnd(40)`, a weighted pick and the victim pick (`event_pick_colony_any`) follow ([`events.md`](events.md)) |
 | 31 `turn_player_economy_step` | 5 per turn plus | `research_turn_check` `rnd(100)` per empire; an AI that gains a technology draws the ship design rolls (`rnd(20)`, `rnd(8)`, 32 x `rnd(100)`, the AI ship design routines, issue #131) right there |
 | 47 `leader_offer_roll` | 1 to 3 per empire | `rnd(100)`, then `leader_offer_pick` `rnd(n)` when an offer is made ([`leaders.md`](leaders.md)) |
+
+## 3a. Turns with a battle, a council, a first contact and a breakthrough (recorded 2026-12-15, #134 part 2)
+
+Same recorder, English 1.31, instance 3; the dialogs of the turn were answered by scripted clicks through the REST
+API (`turn_seq_record.py ... --do "quiet 8;click X Y;..."`). The chain check of `turn_seq_annotate.py --check` passes for all of them
+(no draw lost, every draw in the call tree of its step, steps in table order, all 51 steps run). Start saves are edited
+start-of-game saves (local only); the draw counts are for 5 empires.
+
+| Case | What was set up | Step | Draws and result |
+|---|---|---|---|
+| Battle, ships only | a hostile AI frigate at the human home star, war pending; answer: click the own fleet icon in the "select combat" dialog (close skips it), then close the result | 25 | 34 draws (the quiet 8 to 20 plus the fight): `shuffle_bytes` x7, `battle_pick_opponent` x8, `autocombat_target` x9 (n=1,2), `autocombat_beams` x6 (n=4 and 100), `weighted_pick_u8` x4. The auto-resolve of two against one is 3 rounds: **about 20 draws** for the fight itself. 2 human ships against 1, human won |
+| Battle against a colony with all four defence flags | human fleet at the AI home star; answer: click the planet (not the fleet icon), then close the result | 25 | 31 draws: `autocombat_target` x4, `autocombat_missiles` x1 and `autocombat_beams` x6 (n=100); the human fleet lost |
+| Same colony, human attacker with bombs | as above, then the dialog asks bombard or cancel; answer: bombard, wait, cancel | 25 | **538 draws**: the 31 of a colony fight (here 103 `autocombat_beams`, 71 `autocombat_missiles`) plus 300 `autocombat_bombs` `rnd(10)`, then the bombardment screen: 14 pairs of `rnd(44)` (`bombard_strike_step`) and 12 `rnd(n)` building picks (`colony_building_destroy_pick`, n counting down 13, 12, 11 ...). The AI empire's last colony was destroyed, the news screen after the routine named its end. Steps 26 to 51 followed as usual (the human's choice is made inside step 25) |
+| Council meeting | start save at turn 30 (stardate counter 35030), the stars condition of `council_trigger` bypassed by a 2-byte code poke (the `jl` after the star count test written as two `nop`s, linear address 0x23A93C; the older address in [`council.md`](council.md) is not the live code); answer: click through the speeches, vote "yourself" in the vote dialog | 46 | **6 draws** `council_voter_leans` `rnd(200)` (three AI voters, two each), as the model in [`council.md`](council.md) predicts; the dialogs run inside step 46, the leader offers of step 47 follow after the last click. Without the poke: 0 draws |
+| First contact | AI home star moved next to the human home star (45 and 30 units away), no contact before | 41, 42 | **0 draws** in steps 41 and 42. `contact_recalc` set the contact bytes of the human pair (both directions) at step 41; the ambassador speech is shown after the routine and draws `diplomacy_text_get` `rnd(9)` x2 and `rnd(3)` (a routine at 0x1B92E) |
+| Human research breakthrough | the human's accumulated research points set above the target's cost | 31 | **no extra draw**: the five `research_turn_check` `rnd(100)` of every turn (human last) are all there is; the completion screen of the advisor comes after the routine, then the usual five `rnd(1000)` of the next screen |
+
+Findings: (1) a fight adds draws in step 25 only; the auto-resolve of a small battle costs about 20 draws, the number grows with
+bombs (10 per bomb volley, 300 for the bombed colony) and with the bombardment screen. (2) The council meeting draws only in the
+voter step (6 draws for 3 AI voters); the vote dialog and speeches are inside step 46. (3) First contact and a human tech
+completion make no draws inside the routine. (4) After the routine the news / ambassador / advisor screens of the next turn
+draw (`rnd(3)`, `rnd(9)`, `rnd(1000)`), which a port of the turn routine does not need.
 
 **After the routine** (the next turn's dialogs, not part of the routine): the event news text draws `rnd(4)`
 (`event_news_build`, 0x21371, when an event is announced) and the screen of the next turn five `rnd(1000)` (a routine at
@@ -191,6 +213,8 @@ the state (no draw) can be moved without changing the draws, but not without cha
 
 ```
 py -3 -I original/tools/turn_seq_record.py record 3 SAVE.GAM TAG --turns 1 --sites SITES.csv --funcs CALLGRAPH.csv
+    [--do "quiet 8;click 172 351;quiet 4;click 318 309"]   # scripted answers: wait S, quiet S, click X Y, snap NAME
+    [--poke 0x23A93C:9090] [--cap N]                       # bytes written before the turn; ring size (tests)
 py -3 -I original/tools/turn_seq_annotate.py local/tmp/turn-sequence/rec/TAG-t1.txt --check      # summary
 py -3 -I original/tools/turn_seq_annotate.py REC.txt --order | --full | --states | --json
 ```
@@ -200,13 +224,12 @@ py -3 -I original/tools/turn_seq_annotate.py REC.txt --order | --full | --states
 conventional memory 0x60000 to 0x70000 and a ring 0x70000 to 0x9F000 (checked zero first): the marker stub is placed
 over the 5-byte call (`E8` kept, the stub saves three registers, appends marker, EAX and the state, jumps to the real
 target). Other places did not work: memory above 1 MB crashed the game (not mapped), and a `jmp` instead of the `call`
-loses the return address. A turn needs fewer than 3,000 ring entries; battles will need the ring emptied during the turn.
+loses the return address. A quiet turn needs about 2,400 ring entries, the recorded battle and council turns 2,200 to 2,900, so the ring of about 15,700 entries holds a whole turn. The ring now **wraps** (a slot index at +0, a total counter at +4) and the recorder polls it from a background thread (`Drain`), so longer turns can be copied out; the game fills the ring faster than a REST poll can answer (a test with 1,000 entries lost the oldest 1,400 of a 2,400-entry turn, the newest 1,020 equal to the full recording), so the poll only helps when the ring is large enough for one poll interval. The recorder reports `lost` when the oldest entries were overwritten.
 Saves that show a dialog after the turn change time out in the harness; the recorder still reads the ring.
 
 ## 7. Open points
 
-- Turns with a battle, a fired event, a council meeting, a tech breakthrough of a human and a first contact were not
-  recorded; the steps they involve are in the table (static draw routines). Next: record them with the marker hook and
-  a ring emptied in pieces.
+- Recorded in part 2 (section 3a): battles (ships, colony, bombed colony), a council meeting, a first contact and a human tech
+  breakthrough. Still not recorded: a tactical (played) battle, battles with many ships, the human refusing the council result.
 - The roles marked *hypothesis* (about 25 routines, labels with `#134` in `labels.csv`) need a live check each.
 - 1.40b23 and 1.50 not recorded.

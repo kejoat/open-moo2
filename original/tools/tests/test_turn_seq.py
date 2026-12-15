@@ -96,5 +96,47 @@ class AnnotateTest(unittest.TestCase):
         self.assertEqual(A.record_name(head, 0x1234567), '1234567')
 
 
+class RingDrainTest(unittest.TestCase):
+    """The wrapping ring of turn_seq_record.py with a fake memory (no game, no DOSBox)."""
+
+    def setUp(self):
+        try:
+            import turn_seq_record as R
+        except Exception as e:      # the harness import needs the owner's install
+            self.skipTest(f'recorder not importable here: {e}')
+        self.R = R
+
+    def fake(self, n_written: int, cap: int):
+        R = self.R
+        R.CAP = cap
+        mem = bytearray(0x20 + cap * 12)
+        for s in range(n_written):
+            off = 0x10 + (s % cap) * 12
+            mem[off:off + 12] = bytes([s & 255]) * 12
+        mem[4:8] = n_written.to_bytes(4, 'little')
+
+        class Inst:
+            def mem(self, addr, n):
+                return bytes(mem[addr - R.RING:addr - R.RING + n])
+        return R.Drain(Inst())
+
+    def test_reads_the_whole_ring_in_order(self):
+        d = self.fake(10, 16)
+        self.assertEqual(d.poll(), 10)
+        self.assertEqual([e[0] & 255 for e in d.ev], list(range(10)))
+        self.assertEqual(d.lost, 0)
+
+    def test_wrapped_ring_keeps_the_newest_and_counts_lost(self):
+        d = self.fake(40, 16)
+        d.poll()
+        self.assertEqual([e[0] & 255 for e in d.ev], list(range(24, 40)))
+        self.assertEqual(d.lost, 24)
+
+    def test_stub_wraps_the_slot_index(self):
+        code = self.R.rec_block(b'', b'')
+        self.assertIn(self.R.CAP.to_bytes(4, 'little'), code)
+        self.assertIn(bytes.fromhex('FF05') + (self.R.RING + 4).to_bytes(4, 'little'), code)
+
+
 if __name__ == '__main__':
     unittest.main()

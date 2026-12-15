@@ -23,6 +23,7 @@ import argparse
 import csv
 import struct
 import sys
+import threading
 import time
 from pathlib import Path
 
@@ -56,11 +57,12 @@ def jmp(src: int, dst: int) -> bytes:
 
 
 def rec_block(first: bytes, second: bytes) -> bytes:
-    """push ebx/ecx/edx; if count < CAP: ecx = entry address, fill with `first` (sets [ecx]) and `second`; pop."""
+    """push ebx/ecx/edx; ecx = entry address of slot [RING] (entries wrap at CAP), fill it with `first` (sets [ecx])
+    and `second`; the slot index wraps, the total counter at RING+4 only grows (poller: drain() below); pop."""
     body = bytes.fromhex('8D0C5B' '8D0C8D') + u32(RING + 0x10) + first + bytes.fromhex('8B15') + u32(STATE) \
-        + bytes.fromhex('895108') + second + bytes.fromhex('43' '891D') + u32(RING)
-    return (bytes.fromhex('535152' '8B1D') + u32(RING) + bytes.fromhex('81FB') + u32(CAP) + b'\x73' + bytes([len(body)])
-            + body + bytes.fromhex('5A595B'))
+        + bytes.fromhex('895108') + second + bytes.fromhex('43' '81FB') + u32(CAP) + bytes.fromhex('7202' '31DB') \
+        + bytes.fromhex('891D') + u32(RING) + bytes.fromhex('FF05') + u32(RING + 4)
+    return bytes.fromhex('535152' '8B1D') + u32(RING) + body + bytes.fromhex('5A595B')
 
 
 def select_sites(sites_csv: Path, cg_csv: Path, depth: int) -> list[tuple[int, int]]:
@@ -134,16 +136,57 @@ def install(i: T.Instance, sites: list[tuple[int, int]]) -> int:
     return len(patches)
 
 
-def read_ring(i: T.Instance) -> list[tuple[int, int, int]]:
-    n = min(struct.unpack('<I', i.mem(RING, 4))[0], CAP)
-    raw = b''
-    for off in range(0, n * 12, 0x8000):
-        raw += i.mem(RING + 0x10 + off, min(0x8000, n * 12 - off))
-    return [struct.unpack_from('<III', raw, 12 * k) for k in range(n)]
+class Drain:
+    """Reads the ring while the game runs: events are copied out by sequence number (total counter at RING+4), the ring
+    wraps at CAP entries, so a turn of any length fits as long as it is polled before CAP new entries pile up."""
 
+    def __init__(self, i: T.Instance):
+        self.i, self.seq, self.ev, self.lost = i, 0, [], 0
+        self.lock, self.stop = threading.Lock(), threading.Event()
 
-def clear_ring(i: T.Instance) -> None:
-    i.put(RING, b'\0\0\0\0')
+    def total(self) -> int:
+        return struct.unpack('<I', self.i.mem(RING + 4, 4))[0]
+
+    def poll(self) -> int:
+        with self.lock:
+            return self._poll()
+
+    def run(self) -> None:
+        """Background loop: the harness calls (clicks, screenshots) block for seconds while the game runs on."""
+        while not self.stop.is_set():
+            try:
+                self.poll()
+            except OSError:
+                pass
+            time.sleep(0.05)
+
+    def _poll(self) -> int:
+        tot = self.total()
+        if tot <= self.seq:
+            return 0
+        first = self.seq
+        if tot - first > CAP:               # more than a ring behind: the oldest entries are gone
+            self.lost += tot - first - CAP
+            first = tot - CAP
+        raw, s0 = [], first
+        while s0 < tot:                     # chunks, never across the wrap point
+            n = min(0x2000, tot - s0, CAP - s0 % CAP)
+            raw.append((s0, self.i.mem(RING + 0x10 + (s0 % CAP) * 12, n * 12)))
+            s0 += n
+        safe_from = max(first, self.total() - CAP)      # entries written while reading may have overwritten the oldest
+        for s0, blob in raw:
+            for k in range(len(blob) // 12):
+                if s0 + k >= safe_from:
+                    self.ev.append(struct.unpack_from('<III', blob, 12 * k))
+                else:
+                    self.lost += 1
+        self.seq = tot
+        return tot - first
+
+    def reset(self) -> None:
+        with self.lock:
+            self.i.put(RING, b'\0' * 8)
+            self.seq, self.ev, self.lost = 0, [], 0
 
 
 def header(i: T.Instance) -> str:
@@ -156,7 +199,14 @@ def header(i: T.Instance) -> str:
     return ' '.join(out)
 
 
-def write_events(path: Path, ev: list[tuple[int, int, int]], head: str = '') -> None:
+def contacts(i: T.Instance) -> str:
+    """`E contact` line: the 8 contact bytes (player +0x584) of every empire, to see which first contacts a turn made."""
+    base = int.from_bytes(i.mem(0x18FF98 + DATA_DELTA, 4), 'little')
+    n = int.from_bytes(i.mem(0x191998 + DATA_DELTA, 2), 'little')
+    return 'E contact ' + ' '.join(i.mem(base + k * 0xEA9 + 0x584, 8).hex() for k in range(n))
+
+
+def write_events(path: Path, ev: list[tuple[int, int, int]], head: str = '', tail: str = '') -> None:
     with open(path, 'w', newline='\n') as f:
         if head:
             f.write(head + '\n')
@@ -167,6 +217,57 @@ def write_events(path: Path, ev: list[tuple[int, int, int]], head: str = '') -> 
                 f.write(f'S {st:08x}\n')
             else:
                 f.write(f'R {n} {caller - CODE_DELTA:x} {st:08x}\n')
+        if tail:
+            f.write(tail + '\n')
+
+
+def play_turn(i: T.Instance, dr: Drain, actions: list[str], timeout: float = 150) -> bool:
+    """Clicks TURN, then runs the scripted answers for the dialogs while draining the ring. Actions (`;`-separated in
+    --do): `wait S`, `quiet S` (until the ring got nothing new for S seconds), `click X Y`, `snap NAME`, `key NAME`.
+    Returns True when the map shows the next stardate afterwards (the turn is over), False after `timeout` s."""
+    w, rgb = i.snap('seq-t0')
+    t0, d0 = T.crop_hash(rgb, w, T.TITLE_BOX), T.crop_hash(rgb, w, T.STARDATE_BOX)
+    i.click(T.TURN_BUTTON, 0.2)
+    i.hl('mouse', '--id', i.id, 300, 440, 'move')
+    t_end = time.time() + timeout
+
+    def wait(sec: float, quiet: bool = False) -> None:
+        end, last = time.time() + sec, time.time()
+        while time.time() < min(end if not quiet else t_end, t_end):
+            if dr.poll():
+                last = time.time()
+            elif quiet and time.time() - last >= sec:
+                return
+            time.sleep(0.3)
+
+    for act in actions:
+        w_ = act.split()
+        if not w_:
+            continue
+        if w_[0] == 'wait':
+            wait(float(w_[1]))
+        elif w_[0] == 'quiet':
+            wait(float(w_[1]), True)
+        elif w_[0] == 'click':
+            dr.poll()
+            i.click((int(w_[1]), int(w_[2])), 0.2)
+            i.hl('mouse', '--id', i.id, 300, 440, 'move')
+        elif w_[0] == 'snap':
+            i.snap(w_[1])
+            print(f'  snap {i.capture / (w_[1] + ".png")}')
+        else:
+            raise SystemExit(f'unknown action {act!r}')
+    while time.time() < t_end:
+        dr.poll()
+        w, rgb = i.snap('seq-t1')
+        if T.crop_hash(rgb, w, T.TITLE_BOX) == t0 and T.crop_hash(rgb, w, T.STARDATE_BOX) != d0:
+            time.sleep(1.5)
+            dr.poll()
+            w, r2 = i.snap('seq-t1')
+            if T.crop_hash(r2, w, T.STARDATE_BOX) == T.crop_hash(rgb, w, T.STARDATE_BOX):
+                return True
+        time.sleep(0.5)
+    return False
 
 
 def main() -> int:
@@ -180,34 +281,47 @@ def main() -> int:
     ap.add_argument('--sites', required=True)
     ap.add_argument('--funcs', required=True, help='call graph csv (CallGraph.java)')
     ap.add_argument('--seed', type=lambda s: int(s, 0), help='pin the RNG state before the first turn')
+    ap.add_argument('--do', default='', help='scripted answers for dialogs of the first turn, see play_turn')
+    ap.add_argument('--poke', action='append', default=[], help='ADDR:HEX linear address and bytes written before the turn')
+    ap.add_argument('--cap', type=int, help='ring size in entries (default: the whole area; small values test the wrap)')
+    ap.add_argument('--timeout', type=float, default=150)
     ap.add_argument('--out', default=str(T.REPO / 'local' / 'tmp' / 'turn-sequence' / 'rec'))
     a = ap.parse_args()
+    if a.cap:
+        global CAP
+        CAP = a.cap
     out = Path(a.out)
     out.mkdir(parents=True, exist_ok=True)
     i = S.load(a.id, Path(a.save))
+    dr = None
     try:
         sites = select_sites(Path(a.sites), Path(a.funcs), a.depth)
         print(f'{install(i, sites)} marker stubs of {len(sites)} sites installed')
         i.hl('mouse', '--id', a.id, 300, 300, 'move')
         if a.seed is not None:
             i.put(T.RNG_ADDR, u32(a.seed))
+        for pk in a.poke:
+            ad, hx = pk.split(':')
+            i.put(int(ad, 0), bytes.fromhex(hx))
+        dr = Drain(i)
+        threading.Thread(target=dr.run, daemon=True).start()
         for k in range(1, a.turns + 1):
-            clear_ring(i)
+            dr.reset()
             start = i.rng()
             head = header(i)
-            stuck = False
-            try:
-                S.end_turn(i)
-            except T.HarnessError as e:     # a dialog after the turn change: the draws of the turn are in the ring
-                print(f'turn {k}: {e} (recording what the ring holds)')
-                stuck = True
-            time.sleep(2)
-            ev = read_ring(i)
-            write_events(out / f'{a.tag}-t{k}.txt', ev, head)
-            print(f'turn {k}: {len(ev)} events, start state {start:08x}, end state {i.rng():08x}')
-            if stuck:
+            before = contacts(i)
+            ok = play_turn(i, dr, a.do.split(';') if k == 1 else [], a.timeout)
+            if not ok:
+                print(f'turn {k}: not finished in {a.timeout:.0f} s (recording what the ring holds)')
+            time.sleep(1)
+            dr.poll()
+            write_events(out / f'{a.tag}-t{k}.txt', dr.ev, head, before.replace('E contact', 'E contact_before') + '\n' + contacts(i))
+            print(f'turn {k}: {len(dr.ev)} events (lost {dr.lost}), start state {start:08x}, end state {i.rng():08x}')
+            if not ok:
                 break
     finally:
+        if dr:
+            dr.stop.set()
         i.stop()
     return 0
 
