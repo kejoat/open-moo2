@@ -35,7 +35,7 @@ constexpr std::size_t kHUnexplored = 0x94;
 constexpr std::size_t kHBlockedByHole = 0x144;  // "... blocks travel to %s"
 constexpr std::size_t kHCannotReach = 0x146;
 constexpr std::size_t kHUnreachableStar = 0x147;
-constexpr std::size_t kHOutOfRange = 0x148;
+// 0x148 (out of range) exists in the record table but the remake's send mode does not use it yet.
 constexpr std::size_t kHTurnTo = 0x150;           // %d turn to  (0x151: turns)
 constexpr std::size_t kHTurnToName = 0x69;        // %d turn to %s (0x6a: turns)
 constexpr std::size_t kHNoPlanetsInStar = 0x14f;  // H string of the warning box for a map star without listed planets
