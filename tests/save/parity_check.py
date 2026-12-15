@@ -22,7 +22,7 @@ def load_savecmp(path):
 
 
 def cpp_dump(tool, path):
-    r = subprocess.run([tool, "--json", "save", "dump", str(path), "--all"], capture_output=True, text=True)
+    r = subprocess.run([tool, "--json", "save", "dump", str(path), "--all"], capture_output=True, text=True, encoding="utf-8")
     if r.returncode != 0:
         print(f"tool failed on {path}: {r.stdout} {r.stderr}", file=sys.stderr)
         sys.exit(2)
@@ -30,7 +30,7 @@ def cpp_dump(tool, path):
 
 
 def lookup(dump, region, index, field):
-    if region in ("planet_count", "star_count", "player_count", "ship_count"):
+    if region in ("planet_count", "star_count", "player_count", "ship_count", "report_count"):
         return dump[region]
     if region == "header":
         return dump["header"][field]

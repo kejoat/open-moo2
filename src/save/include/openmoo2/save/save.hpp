@@ -15,6 +15,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <filesystem>
+#include <optional>
 #include <span>
 #include <string>
 #include <string_view>
@@ -57,10 +58,13 @@ inline constexpr std::uint8_t kShipFreeMode = 5;
 
 // Stable identifiers (to_string); they appear in the JSON output of openmoo2-tool.
 enum class SaveErrorCode : std::uint8_t {
-    too_short,           // fewer bytes than the end of the ship table
-    count_out_of_range,  // a table count is larger than the table
-    bad_table_size,      // serialising: a table does not have its fixed number of slots
-    io,                  // the file could not be read or written
+    too_short,            // fewer bytes than the end of the ship table
+    count_out_of_range,   // a table count is larger than the table
+    bad_table_size,       // serialising: a table does not have its fixed number of slots
+    io,                   // the file could not be read or written
+    unknown_field,        // a region, index or field name that the layout does not have
+    value_out_of_range,   // a value (number or text) that does not fit its field
+    not_original_layout,  // writing for the original: the save is not a 1.31 file the original would load
 };
 [[nodiscard]] std::string_view to_string(SaveErrorCode code) noexcept;
 
@@ -74,7 +78,7 @@ struct SaveError {
 // Text fields hold the bytes as they are in the file (Latin-1), up to the first NUL.
 struct SaveHeader {
     std::uint32_t header_u32_0 = 0;
-    std::string description{};       // 30 bytes at +4: "<leader>, <race>, <n> colony"
+    std::string description{};       // 37 bytes at +4: "<leader>, <race>, <n> colony"
     std::uint16_t stardate_x10 = 0;  // 35000 = stardate 3500.0
     std::uint8_t save_counter = 0;   // slot index of the last save
     std::uint32_t rng_seed = 0;      // the generator state, restored by the game on load
@@ -185,6 +189,7 @@ struct FieldValue {
     std::int64_t number = 0;
     std::string text{};  // Latin-1 bytes; valid when is_text
     bool is_text = false;
+    bool is_hex = false;  // the text is a hex string of raw bytes (also is_text)
 };
 [[nodiscard]] std::vector<FieldValue> describe(const SaveHeader& r);
 [[nodiscard]] std::vector<FieldValue> describe(const Colony& r);
@@ -196,12 +201,27 @@ struct FieldValue {
 // `name` appears in the error messages. Any file of at least kTailOffset bytes is accepted; the rest is `tail`.
 [[nodiscard]] Expected<SaveFile, SaveError> parse_save(std::span<const std::uint8_t> data,
                                                        std::string_view name = "<memory>");
-// Writes the file back; byte-identical for an unmodified result of parse_save().
+// Writes the file back; byte-identical for an unmodified result of parse_save(). Fails (bad_table_size,
+// count_out_of_range, value_out_of_range) with the record, field and value when something cannot be written: a text
+// longer than its field or with a NUL inside, a table with the wrong number of slots, a count above its table.
 [[nodiscard]] Expected<Bytes, SaveError> serialize_save(const SaveFile& save, std::string_view name = "<memory>");
+
+// What the original 1.31 needs to load a file: exactly kStandardSize bytes, format version kFormatVersion, counts
+// within their tables, a description that fits (not_original_layout / count_out_of_range / value_out_of_range, with
+// the offset and values). parse_save() and serialize_save() accept more (any file from the end of the ship table).
+inline constexpr std::uint32_t kFormatVersion = 0xE0;
+[[nodiscard]] std::optional<SaveError> check_original_layout(const SaveFile& save, std::string_view name = "<memory>");
+// check_original_layout() + serialize_save(): the bytes of a file the original loads.
+[[nodiscard]] Expected<Bytes, SaveError> serialize_original_save(const SaveFile& save,
+                                                                 std::string_view name = "<memory>");
 
 [[nodiscard]] Expected<SaveFile, SaveError> read_save_file(const std::filesystem::path& path);
 // Writes `path` completely; the input folder's files are never touched by the reader.
 [[nodiscard]] Expected<std::uint64_t, SaveError> write_save_file(const std::filesystem::path& path,
                                                                  const SaveFile& save);
+// As write_save_file(), but only a save that check_original_layout() accepts, and through a temporary file in the same
+// folder that replaces `path` at the end (a failed write never leaves half a save behind).
+[[nodiscard]] Expected<std::uint64_t, SaveError> write_original_save_file(const std::filesystem::path& path,
+                                                                          const SaveFile& save);
 
 }  // namespace openmoo2::save

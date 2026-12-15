@@ -165,3 +165,73 @@ TEST_CASE("save: damaged links the map does not read only warn", "[save][galaxy]
     CHECK(logged("warn.GAM"));
     CHECK(logged("point past the planet table"));
 }
+
+TEST_CASE("save: apply_game_state after to_game_state changes no byte", "[save][galaxy]") {
+    const save::Bytes in = test::synthetic_galaxy_save_bytes();
+    save::SaveFile s = parsed(in);
+    const auto g = save::to_game_state(s, "test.GAM");
+    REQUIRE(g);
+    REQUIRE_FALSE(save::apply_game_state(s, *g, "test.GAM").has_value());
+    const auto out = save::serialize_save(s);
+    REQUIRE(out);
+    CHECK(*out == in);
+}
+
+TEST_CASE("save: apply_game_state writes the simulation records into the file layout", "[save][galaxy]") {
+    const save::Bytes in = test::synthetic_galaxy_save_bytes();
+    save::SaveFile s = parsed(in);
+    auto g = save::to_game_state(s, "test.GAM");
+    REQUIRE(g);
+    g->stardate_x10 = 35042;
+    g->current_player = 2;
+    g->galaxy.stars[5].name = "Renamed";
+    g->galaxy.stars[5].x = 700;
+    g->galaxy.stars[5].spectral = sim::StarClass::red;
+    g->galaxy.stars[5].explored_by = 0x05;
+    g->galaxy.nebulae.push_back({.x = 300, .y = 200, .kind = 11});
+    g->empires[1].colour = 6;
+    g->empires[1].known = 0x06;
+    REQUIRE_FALSE(save::apply_game_state(s, *g, "test.GAM").has_value());
+    CHECK(s.header.stardate_x10 == 35042);
+    CHECK(s.stars[5].name == "Renamed");
+    CHECK(s.stars[5].x == 700);
+    CHECK(s.stars[5].color == 4);
+    CHECK(s.stars[5].raw[save::kStarExploredOffset] == 0x05);
+    CHECK(s.players[1].raw[save::kPlayerColourOffset] == 6);
+    CHECK((s.players[1].raw[save::kPlayerKnownOffset + 1] != 0));
+    CHECK((s.players[1].raw[save::kPlayerKnownOffset + 2] != 0));
+    CHECK((s.players[1].raw[save::kPlayerKnownOffset + 0] == 0));
+    const auto bytes = save::serialize_save(s);
+    REQUIRE(bytes);
+    const auto back = save::to_game_state(parsed(*bytes), "test.GAM");
+    REQUIRE(back);
+    CHECK(back->current_player == 2);
+    CHECK(back->galaxy.stars[5].name == "Renamed");
+    CHECK(back->galaxy.stars[5].spectral == sim::StarClass::red);
+    REQUIRE(back->galaxy.nebulae.size() == 2);
+    CHECK(back->galaxy.nebulae[1].kind == 11);
+    CHECK(back->galaxy.nebulae[1].x == 300);
+    CHECK(back->empires[1].known == 0x06);
+}
+
+TEST_CASE("save: apply_game_state names the record and value that does not fit, and changes nothing",
+          "[save][galaxy]") {
+    const save::Bytes in = test::synthetic_galaxy_save_bytes();
+    save::SaveFile s = parsed(in);
+    auto g = save::to_game_state(s, "test.GAM");
+    REQUIRE(g);
+    auto bad_name = *g;
+    bad_name.galaxy.stars[3].name = "A star name that is too long";
+    auto e = save::apply_game_state(s, bad_name, "t.GAM");
+    REQUIRE(e.has_value());
+    CHECK(e->code == save::SaveErrorCode::value_out_of_range);
+    CHECK(e->message.find("star 3") != std::string::npos);
+    CHECK(e->message.find("at most 14") != std::string::npos);
+    auto too_many = *g;
+    too_many.galaxy.nebulae.resize(5);
+    CHECK(save::apply_game_state(s, too_many).has_value());
+    auto empires = *g;
+    empires.empires.resize(9);
+    CHECK(save::apply_game_state(s, empires).has_value());
+    CHECK(*save::serialize_save(s) == in);
+}

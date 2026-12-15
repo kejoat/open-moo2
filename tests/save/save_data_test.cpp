@@ -8,6 +8,8 @@
 #include <fstream>
 #include <iostream>
 
+#include "openmoo2/save/fields.hpp"
+#include "openmoo2/save/game_state.hpp"
 #include "openmoo2/save/save.hpp"
 
 using namespace openmoo2::save;
@@ -57,6 +59,22 @@ TEST_CASE("save: real saves parse and round-trip byte-identically (needs MOO2_SA
         const auto out = serialize_save(*parsed);
         REQUIRE(out.has_value());
         CHECK(*out == data);
+        // The writer for the original accepts it and writes the same bytes.
+        const auto original = serialize_original_save(*parsed, path.filename().generic_string());
+        REQUIRE(original.has_value());
+        CHECK(*original == data);
+        // Every region of the layout can be described.
+        for (const RegionDef& r : regions()) {
+            for (std::size_t i = 0; i < r.count; ++i) {
+                REQUIRE(describe_region(*parsed, r.name, i).has_value());
+            }
+        }
+        // Simulation records out of and back into the file change no byte.
+        auto state = to_game_state(*parsed, path.filename().generic_string());
+        REQUIRE(state.has_value());
+        SaveFile copy = *parsed;
+        REQUIRE_FALSE(apply_game_state(copy, *state).has_value());
+        CHECK(*serialize_save(copy) == data);
     }
     std::cout << files.size() << " real save(s) round-tripped\n";
 }
