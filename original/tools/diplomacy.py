@@ -715,6 +715,53 @@ def _half16(v: int) -> int:
     return (v + (1 if v < 0 else 0)) >> 1
 
 
+def relax_relations(d: Dip) -> None:
+    """Every turn each relation component below 0 climbs by rnd(5) and each below 50 by another rnd(5) (not in total war);
+    the fourth component is kept within -200..200."""
+    for a in range(d.n):
+        for b in range(d.n):
+            if d.u8(a, O_TREATY, b) == 6:
+                continue
+            for j in range(4):
+                if d.i16(a, O_REL[j], b) < 0:
+                    d.set16(a, O_REL[j], b, d.i16(a, O_REL[j], b) + d.rnd(5))
+                if d.i16(a, O_REL[j], b) < 0x32:
+                    d.set16(a, O_REL[j], b, d.i16(a, O_REL[j], b) + d.rnd(5))
+            if d.i16(a, O_REL[3], b) < -200:
+                d.set16(a, O_REL[3], b, -200)
+            if d.i16(a, O_REL[3], b) > 200:
+                d.set16(a, O_REL[3], b, 200)
+
+
+def turn_begin(d: Dip) -> None:
+    """Start of the turn: relations relax, the events of the last turn are moved to the "last turn" slot (they stop the
+    attitude drift this turn), treaty bonds tick down (an expired peace ends), the war length counters tick."""
+    relax_relations(d)
+    for a in range(d.n):
+        for b in range(d.n):
+            d.set16(a, O_V737, b, d.i16(a, O_EV_AMT, b))
+            d.set16(a, O_EV_AMT, b, 0)
+            for off in (O_EV_KIND, 0x757, 0x75F, 0x767, 0x76F, O_EV_POOL):
+                d.set8(a, off, b, 0)
+            d.set16(a, 0x777, b, 0)
+    for a in range(d.n):
+        for b in range(a + 1, d.n):
+            if d.i8(a, O_BOND, b) > 0:
+                d.set8(a, O_BOND, b, d.u8(a, O_BOND, b) - 1)
+            if d.i8(b, O_BOND, a) > 0:
+                d.set8(b, O_BOND, a, d.u8(b, O_BOND, a) - 1)
+            if d.u8(a, O_BOND, b) == 0 and d.u8(a, O_TREATY, b) == 3:
+                d.set8(a, O_TREATY, b, 0)
+                d.set8(b, O_TREATY, a, 0)
+    for a in range(d.n):
+        for b in range(a + 1, d.n):
+            if s8(d.u8(a, O_TREATY, b)) > 3:
+                if d.u8(a, O_V717, b) < 0xFA:
+                    d.set8(a, O_V717, b, d.u8(a, O_V717, b) + 1)
+                if d.u8(b, O_V717, a) < 0xFA:
+                    d.set8(b, O_V717, a, d.u8(b, O_V717, a) + 1)
+
+
 def turn_start(d: Dip, notify: Callable | None = None) -> None:
     """Start of the diplomacy step of a turn: unmet pairs cleared, pressure on humans, change notices, the treaty state
     saved, food-deficit counters, the four relation components recover by 10 (at most 0), counters tick."""

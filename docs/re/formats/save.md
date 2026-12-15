@@ -352,14 +352,14 @@ element** (the human is player 0, `o` = the other empire's index 0..7). Names ar
 | +0x5B4 + 2o | u16 | `research_rp[o]`: 6 (human side) / 4 (AI side) after the same trade treaty; the research treaty panel shows an RP value | hypothesis (meaning open) |
 | +0x60F + 8k + o | u8 x 8 | per-pair byte arrays, 8 bytes apart (k = 0, 1, 2 ...; entries of a self index o = own number are unused) | structure verified |
 | k = 0 (+0x60F + o) | u8 | `war_declared_by_me[o]`: set to 1 on the declaring side only (human declared via audience) | verified once |
-| k = 1 (+0x617 + o) | i8 | **`attitude[o]`** = the colour slider on the Races screen: 0 mid, +80 high, -97 (0x9F) low, written by hand and reopened; a war sets about -97 | verified (slider), it is **recomputed each turn** from the `relation_mod` sums below (the manually zeroed value was back at -97 after one turn) |
+| k = 1 (+0x617 + o) | i8 | **`attitude[o]`** (all names of the arrays up to +0x897: [`diplomacy.md`](../diplomacy.md) section 1) = the colour slider on the Races screen: 0 mid, +80 high, -97 (0x9F) low, written by hand and reopened; a war sets about -97 | verified (slider), it is **recomputed each turn** from the `relation_mod` sums below (the manually zeroed value was back at -97 after one turn) |
 | k = 2 (+0x61F + o) | u8 | 0xEE then 0xF6 after a war on both sides; unknown | unknown |
 | k = 3 (+0x627 + o) | u8 | **`treaty_state[o]`**: 0 none, 1 non-aggression pact, 2 alliance, 3 peace treaty, 4 limited war, 5 war (each value written by hand and read back from the panel text) | verified |
 | k = 4 (+0x62F + o) | u8 | `trade_flag[o]`: 1 = trade treaty (set on both sides when an AI accepted; panel shows the trade text with `trade_bc`) | verified |
 | k = 5 (+0x637 + o) | u8 | `research_flag[o]`: 1 = research treaty (panel text with an RP amount) | verified by writing the byte |
 | k = 25 (+0x6D7 + o) | i8 | `reputation_hit[o]`: -5 (0xFB) written at the declarer for each **third** empire when it declared war (three entries) | hypothesis (name) |
 | k = 26, 34, 36, 39 (+0x6DF / +0x71F / +0x72F / +0x747 + o) | u8 | set by war (7, 1, 5 ...) and by the trade treaty (k = 36: 0x28 on the human side, 0x14 on the AI side, cleared by the war; `trade_volume` hypothesis) | hypothesis |
-| +0x68F + 0x10 j + 2o (j = 0..3) | i16 | `relation_mod[j][o]`: four components of the AI's feeling for another empire. **Every refused proposal subtracts 10 from each**, a war sets them to -210 (human side) and -200 .. -140 (AI side), they recover by about +18 .. +20 per turn (one went back to 0) | verified (refusals, war), recovery per turn observed once |
+| +0x68F + 0x10 j + 2o (j = 0..3) | i16 | `relation_mod[j][o]`: four components of the AI's feeling for another empire. **Every answered proposal subtracts 10 from each and a random 21..80 from one of them** (corrected 2026-12-15, #90: [`diplomacy.md`](../diplomacy.md) 5), a war sets them to -200 (and -130 for the fourth), they recover by +10 (turn end) plus two random 1..5 rolls per turn | verified (run, oracle) |
 | +0x897 + o | u8 | `war_pending[o]`: 0xFF none; **declaring war on the Races screen sets it to 0 and the war starts at the turn end** (the screen says so), after which it is 0xFF again and `treaty_state` = 5 on both sides | verified |
 | +0x595 + own | u8 | 1 at the empire's own index (a self marker) | hypothesis |
 

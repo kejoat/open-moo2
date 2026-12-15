@@ -30,7 +30,7 @@ SIZE = D.SLOTS * D.REC
 ADDR = dict(event=0x4E3B5, end_trade=0x519AC, end_research=0x5175B, end_tribute=0x51C02, break_treaty=0x5138E,
             declare_war=0x51078, make_peace=0x524FB, set_tribute=0x52049, set_treaty=0x5232E,
             penalty=0x524C3, clear_unmet=0x52602, clamp_rel=0x50AD1, pending=0x1FFED, answer=0x53146,
-            turn_start=0x4DAB2, drift=0x4DD6B, init=0x4D78E, pressure=0x277CF,
+            turn_start=0x4DAB2, relax=0x50DAC, turn_begin=0x5090C, drift=0x4DD6B, init=0x4D78E, pressure=0x277CF,
             war_partners=0x50028, contacts=0x5008B, strength=0x500CF, score_ratio=0x50164, upkeep_ratio=0x5019E,
             power_trend=0x51DCE, pop_gap=0x51E98, trade_volume=0x51F0F, trade_gap=0x51FE5, worst=0x50FDF,
             temper=0x53E96, can_change=0x5265E)
@@ -225,6 +225,8 @@ class Check:
         comp = rng.choice([0, 1, 2, 3, 0, 1, 2, 3])
         go("answer", lambda: o.call(ADDR["answer"], eax=a, edx=b, ebx=hard & 0xFFFF, ecx=comp),
            lambda d: D.answer_class(d, a, b, hard, comp), retreg=True, case=(a, b, hard, comp))
+        go("relax", lambda: o.call(ADDR["relax"]), lambda d: D.relax_relations(d), case=n)
+        go("turn_begin", lambda: o.call(ADDR["turn_begin"]), lambda d: D.turn_begin(d), case=n)
         go("pressure", lambda: o.call(ADDR["pressure"]), lambda d: D.pressure_on_humans(d), case=n)
         go("turn_start", lambda: o.call(ADDR["turn_start"]), lambda d: D.turn_start(d), case=n)
         if want("drift"):

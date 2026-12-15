@@ -26,7 +26,7 @@ powershell -File original\tools\ghidra\run.ps1 -Script Survey.java              
   pipeline), `SwitchTables`, `FillFallThroughGaps`, `ApplyGameTypes`, `ApplyGameRoutines` (issue #47, own types and prototypes), `ApplyWatcomSymbols` (names from the appended Watcom debug information, see
   [`watcom-debug-info.md`](watcom-debug-info.md)) and the inspection helpers `Survey`, `Identify`, `Coverage`, `Gaps`,
   `Disasm`, `Bytes`, `Callers`, `CallArgs` (every call site of a function with the instructions before it, to read
-  constant register arguments), `RefsTo`, `DataAt`, `NoReturn`, `FixupCheck`, `ListLoaders`, `ListOptions`. Their output goes to the console / `local\tmp\ghidra\`; do not paste whole listings into the repo.
+  constant register arguments), `RefsTo`, `DataAt`, `FindDisp` (instructions whose text holds a displacement such as a record offset), `NoReturn`, `FixupCheck`, `ListLoaders`, `ListOptions`. Their output goes to the console / `local\tmp\ghidra\`; do not paste whole listings into the repo.
 
 ## The loader (third party, approved by the owner for issue #3)
 
