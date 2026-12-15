@@ -263,3 +263,18 @@ The meaning of the weapon flag bytes and of the research selector bytes (+0x205,
 waiting-ship queue's second and third words by the code that fills it (the cheat only reads them), a live turn check of the refit
 cheat, and the names the original builds (text archives). The preview and over-full rules above are verified; the tooltip texts
 themselves are not recorded (game text).
+
+## C++ port (issue #148)
+
+`sim/ship_design.hpp` (`ShipDesign`; sources `ship_design.cpp`, `ship_design_ai.cpp`) ports both models (`ship_design.py`, `ship_design_ai.py`):
+miniaturization, weapon cost and space, the template, the six design slots, strategic designs, structure points, the automatic
+refresh, the AI's class choice and design routine, the screen previews, the BUILD button test, the count limit, the refit price and
+the AI's late-game refit. Pure integer code on the original's record layout as bytes (players, ships, one design record, one
+0x125-byte template, the refit queue, stars and human arrivals); the numbers are `design.rules` and the research chain of
+`research.rules` (`sim/design_rules.hpp`, loaded into `content::GameRules::design`). Hull names are passed in by the caller (the
+player's own texts). Parity: `original/tools/ship_design_unit_cases.py` writes `tests/sim/ship_design_cases.inc` (100 invented worlds,
+4500 operations with the model's result, list, changed bytes and random state), replayed by `tests/sim/ship_design_test.cpp` with
+negative controls on the rule values; a read outside a table is counted as a fault and fails the case. Data-gated:
+`original/tools/ship_design_save_cases.py` + `tests/sim/ship_design_save_parity_test.cpp` run six stages (strategic designs, ship
+refresh, equipment refresh, the AI routine, templates of every slot, structure points) on real saves; *verified 2026-12-15*: 124 saves,
+744 stages equal. The refit queue is not in a save, so the AI refit is only covered by the generated cases.
