@@ -216,3 +216,27 @@ TEST_CASE("fleets: racial stealth, damaged cloaking bits and monsters hide ships
     g.ships[1].shield = 1;                              // a shield puts it on the stealth path: in range, seen
     CHECK(sim::galaxy_view(g, 0).fleets.size() == 2);
 }
+
+TEST_CASE("system strip: fleets orbiting the star, sorted by icon slot when a fleet is travelling",
+          "[sim][view][fleets]") {
+    sim::GalaxyView galaxy;
+    const auto fleet = [](std::uint8_t owner, sim::FleetSpot spot, std::uint16_t star) {
+        return sim::FleetSight{.owner = owner, .picture = owner, .spot = spot, .star = star};
+    };
+    galaxy.fleets = {fleet(1, sim::FleetSpot::star_primary, 7), fleet(2, sim::FleetSpot::star_second, 7),
+                     fleet(3, sim::FleetSpot::star_ordered, 7), fleet(4, sim::FleetSpot::star_primary, 8),
+                     fleet(5, sim::FleetSpot::star_primary, 7)};
+    sim::StarSystemView view;
+    view.star = 7;
+    sim::fill_system_fleets(view, galaxy);
+    REQUIRE(view.fleets.size() == 3);  // ordered and other-star fleets are not in the strip
+    CHECK(view.fleets[0].owner == 1);
+    CHECK(view.fleets[1].owner == 2);
+    CHECK(view.fleets[2].owner == 5);
+    galaxy.fleets.push_back(fleet(6, sim::FleetSpot::in_transit, sim::kNoStar));
+    sim::fill_system_fleets(view, galaxy);  // a travelling fleet sorts the list by slot, highest first
+    REQUIRE(view.fleets.size() == 3);
+    CHECK(view.fleets[0].owner == 2);
+    CHECK(view.fleets[1].owner == 1);
+    CHECK(view.fleets[2].owner == 5);
+}

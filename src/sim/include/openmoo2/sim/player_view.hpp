@@ -7,6 +7,7 @@
 #include <string>
 #include <vector>
 
+#include "openmoo2/sim/colony_view.hpp"
 #include "openmoo2/sim/galaxy.hpp"
 
 namespace openmoo2::sim {
@@ -58,6 +59,10 @@ struct GalaxyView {
     // Fleet icons in the original's list order; it draws them from the last to the first, so the first is on top.
     std::vector<FleetSight> fleets{};
 };
+
+// Fills `view.fleets` with the fleets of `galaxy` that orbit the system's star (the slots 0, 2 and 3 of the icon list:
+// ordered and moving fleets are not counted), in list order (docs/re/star-system-popup.md "Fleet strip").
+void fill_system_fleets(StarSystemView& view, const GalaxyView& galaxy);
 
 [[nodiscard]] GalaxyView galaxy_view(const GameState& state, PlayerId viewer);
 

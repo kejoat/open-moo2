@@ -223,6 +223,29 @@ std::vector<FleetSight> fleet_sights(const GameState& state, PlayerId viewer, co
 
 }  // namespace
 
+void fill_system_fleets(StarSystemView& view, const GalaxyView& galaxy) {
+    view.fleets.clear();
+    // When any fleet is on its way, the original sorts its icon list by slot number, highest first (a C qsort; ties
+    // seen in list order, verified with 14 icons): the strip follows that list.
+    std::vector<const FleetSight*> list;
+    for (const FleetSight& f : galaxy.fleets) {
+        list.push_back(&f);
+    }
+    const bool travelling =
+        std::any_of(list.begin(), list.end(), [](const FleetSight* f) { return f->spot == FleetSpot::in_transit; });
+    if (travelling) {
+        std::stable_sort(list.begin(), list.end(),
+                         [](const FleetSight* a, const FleetSight* b) { return a->spot > b->spot; });
+    }
+    for (const FleetSight* f : list) {
+        const bool at_star =
+            f->spot == FleetSpot::star_primary || f->spot == FleetSpot::star_second || f->spot == FleetSpot::star_third;
+        if (at_star && f->star == view.star && f->owner < 15) {
+            view.fleets.push_back({.owner = f->owner, .picture = f->picture});
+        }
+    }
+}
+
 GalaxyView galaxy_view(const GameState& state, PlayerId viewer) {
     GalaxyView v;
     v.viewer = viewer;
