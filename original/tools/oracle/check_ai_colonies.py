@@ -35,6 +35,9 @@ G_I_AI, G_P_AI, G_OUR, G_N_UN, G_N_ALL, G_N_BLOCK, G_OUR_BLOCK, G_OUR_UN = (
 G_SORT_COLONY, G_SORT_ENTRY = 0x1A2224, 0x1A2228
 RNG_STATE = 0x1B1E34
 PLAYER_PTR = 0x18FF98
+FN_CLEAR_QUEUES, FN_FREIGHTER_CHEAT = 0xD58D4, 0xD5D99
+QUEUE_TECHS = (0xA4, 0x87, 0xB2, 0x57, 0x16, 0x9C, 0x31, 0x9A, 0x98, 0x9B, 0x88, 0x67, 0x0E, 0x56, 0x8D, 0x3D, 0x32, 0x13,
+               0x8E, 0x83)
 # segment register pushes / pops of the library routines (qsort and its helpers); Unicorn's flat model mishandles
 # them (the stack becomes 16-bit), and the flat model needs none: they become NOPs in the emulator's memory only
 SEGMENT_OPS = ((0x133E76, 3), (0x133E9A, 1), (0x133E9E, 1), (0x133E9F, 2), (0x133EA1, 2), (0x133EEC, 2),
@@ -144,6 +147,25 @@ def mutate_ai(save: bytes, rng: random.Random) -> bytes:
         b[po + E.P_KIND] = rng.choice((0, 1, 2, 3, 3, 4, 4, 5, 100))
         b[po + 0x59D] = rng.random() < 0.3
         struct.pack_into("<h", b, po + 0x36, rng.choice((0, 3, 10, 40, 200)))
+        struct.pack_into("<h", b, po + 0x38, rng.choice((-30, -3, 0, 0, 5, 40)))
+        b[po + 0x323] = rng.random() < 0.4
+        for t in QUEUE_TECHS:
+            b[po + E.P_TECH + t] = rng.choice((3, 3, 0, 1))
+        for r in range(g.num_players):
+            b[po + 0x584 + r] = rng.random() < 0.7
+            b[po + 0x627 + r] = rng.choice((0, 1, 3, 4, 5, 6, 7))
+    for c in range(g.num_colonies):
+        co = E.COLONY_OFF + c * E.COLONY_SIZE
+        if b[co] != 0xFF:
+            q = rng.choice((0xFFFF, 0xFFFF, 0xFFFE, 0xFFFD, 0xFFF6, 5, 0x16, 0xFF9C - rng.randrange(40), 0xFFDA))
+            struct.pack_into("<H", b, co + 0x115, q)
+            if q < 0xFF9D and q >= 0xFF00:
+                ship = 0xFFFF - q - 99
+                if 0 <= ship < g.num_ships:
+                    b[E.SHIP_OFF + ship * E.SHIP_SIZE + 0x64] = rng.choice((0, 1, 4, 4, 6))
+            for bid in (2, 5, 7, 12, 13, 15, 20, 21, 22, 25, 29, 30, 31, 32, 33, 34, 35, 36, 39, 43):
+                b[co + 0x136 + bid] = rng.random() < 0.3
+            struct.pack_into("<h", b, co + 8, rng.choice((0, 3, 5, 12, 50)))
     return bytes(b)
 
 
@@ -195,11 +217,103 @@ def jobs_cases(o: Oracle, st: SaveState, base: bytes, rng: random.Random, n_case
     return errs
 
 
+def queues_cases(o: Oracle, st: SaveState, base: bytes, rng: random.Random, n_cases: int, control: bool) -> list[str]:
+    """The steps before the jobs: new-tech queue clearing (all buildings of its table) and the freighter top-up."""
+    buf = o.alloc(0x2000)
+    errs = []
+    for k in range(n_cases + 1):
+        save = base if k == 0 else mutate_ai(base, rng)
+        g = prepare(o, st, save, run_step=False)
+        o.call(0xE2B31, max_insn=80_000_000)
+        E.all_colony_calculations(g)
+        owners = sorted({g.colonies.i8(c, 0) for c in E.live_colonies(g)})
+        if not owners:
+            continue
+        p = rng.choice(owners)
+        seed = rng.getrandbits(32)
+        o.w32(RNG_STATE, seed)
+        g.rng.state = seed
+        o.w16(G_I_AI, p)
+        o.w32(G_P_AI, st.addr("player", p))
+        o.w32(G_OUR, buf)
+        o.write(buf, bytes(0x2000))
+        o.call(FN_COLLECT)
+        gained = g.players.u8(p, 0x323)
+        o.call(FN_CLEAR_QUEUES, eax=gained)
+        o.call(FN_FREIGHTER_CHEAT, eax=p)
+        ai = A.Ai(g, p)
+        ai.collect()
+        ai.new_tech_queues(gained)
+        if control:
+            g.players.w16(p, 0x36, g.players.u16(p, 0x36) ^ 1)
+        ai.freighter_cheat()
+        errs_case = diff_table("colony", E.COLONY_SIZE, st.read_table("colony"), bytes(g.colonies.data))
+        errs_case += diff_table("player", E.PLAYER_SIZE, st.read_table("player"), bytes(g.players.data))
+        errs_case += diff_table("ship", E.SHIP_SIZE, st.read_table("ship"), bytes(g.ships.data))
+        if o.r32(RNG_STATE) != g.rng.state:
+            errs_case.append(f"rng state orig {o.r32(RNG_STATE):#x} model {g.rng.state:#x}")
+        if errs_case:
+            errs.append(f"queues case {k} player {p}: " + "; ".join(errs_case[:4]))
+    return errs
+
+
+FN_BUY, AI_COLONY_INFO = 0xD0D2F, 0x1A21EC
+
+
+def buy_cases(o: Oracle, st: SaveState, base: bytes, rng: random.Random, n_cases: int, control: bool) -> list[str]:
+    """Buying items outright: the original's routine with random treasuries, queues, progress and priority flags
+    (the 7-byte per-colony records of the AI's data pass, byte 5)."""
+    info = o.alloc(0x2000)
+    o.w32(AI_COLONY_INFO, info)
+    errs = []
+    for k in range(n_cases + 1):
+        save = bytearray(base if k == 0 else mutate_ai(base, rng))
+        g0 = E.Game.from_save(bytes(save))
+        for p in range(g0.num_players):
+            po = E.PLAYER_OFF + p * E.PLAYER_SIZE
+            struct.pack_into("<i", save, po + 0x32, rng.choice((-50, 0, 40, 200, 800, 3000, 60000, rng.randrange(0, 100000))))
+            struct.pack_into("<h", save, po + 0xB4, rng.choice((0, 5, 30, 200)))
+        for c in range(g0.num_colonies):
+            co = E.COLONY_OFF + c * E.COLONY_SIZE
+            if save[co] != 0xFF:
+                struct.pack_into("<h", save, co + 0x125, rng.choice((0, 3, 20, 100, 400, 2000)))
+                struct.pack_into("<h", save, co + 0x12C, rng.choice((0, 0, 0, 10)))
+                save[co + 0x135 - 0x135 + 0xF0] = rng.choice((0, 1, 5, 12))
+        save = bytes(save)
+        g = prepare(o, st, save, run_step=False)
+        o.call(0xE2B31, max_insn=80_000_000)
+        E.all_colony_calculations(g)
+        owners = sorted({g.colonies.i8(c, 0) for c in E.live_colonies(g)})
+        if not owners:
+            continue
+        p = rng.choice(owners)
+        flags = {c: int(rng.random() < 0.3) for c in range(g.num_colonies)}
+        o.write(info, bytes(0x2000))
+        for c, f in flags.items():
+            o.w8(info + c * 7 + 5, f)
+        seed = rng.getrandbits(32)
+        o.w32(RNG_STATE, seed)
+        g.rng.state = seed
+        o.w32(G_P_AI, st.addr("player", p))
+        o.call(FN_BUY, eax=p, max_insn=200_000_000)
+        ai = A.Ai(g, p)
+        if control:
+            A.BUY_RATES = (2, 5, 11)
+        ai.buy_outright(flags)
+        errs_case = diff_table("colony", E.COLONY_SIZE, st.read_table("colony"), bytes(g.colonies.data))
+        errs_case += diff_table("player", E.PLAYER_SIZE, st.read_table("player"), bytes(g.players.data))
+        if o.r32(RNG_STATE) != g.rng.state:
+            errs_case.append(f"rng state orig {o.r32(RNG_STATE):#x} model {g.rng.state:#x}")
+        if errs_case:
+            errs.append(f"buy case {k} player {p}: " + "; ".join(errs_case[:4]))
+    return errs
+
+
 def run_checks(a) -> int:
     o = Oracle.from_exe(str(a.exe))
     patch_segment_ops(o)
     rng = random.Random(a.seed)
-    only = set(a.only.split(",")) if a.only else {"qsort", "compare", "jobs"}
+    only = set(a.only.split(",")) if a.only else {"qsort", "compare", "queues", "buy", "jobs"}
     bad = 0
     st = None
     saves = [p.read_bytes() for p in a.saves]
@@ -219,6 +333,22 @@ def run_checks(a) -> int:
         print(f"compare: {a.n * len(saves)} saves variations x 40 pairs x 5 comparators, {len(errs)} mismatching")
         for e in errs[:8]:
             print("   ", e)
+        bad += bool(errs)
+    if "queues" in only:
+        errs = []
+        for sv in saves:
+            errs += queues_cases(o, st, sv, rng, a.n, a.control)
+        print(f"queues: {(a.n + 1) * len(saves)} cases, {len(errs)} mismatching")
+        for e in errs[:8]:
+            print("   ", e[:400])
+        bad += bool(errs)
+    if "buy" in only:
+        errs = []
+        for sv in saves:
+            errs += buy_cases(o, st, sv, rng, a.n, a.control)
+        print(f"buy: {(a.n + 1) * len(saves)} cases, {len(errs)} mismatching")
+        for e in errs[:8]:
+            print("   ", e[:400])
         bad += bool(errs)
     if "jobs" in only:
         errs = []

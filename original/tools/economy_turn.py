@@ -19,6 +19,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import ai_colonies as AC  # noqa: E402
 import economy as E  # noqa: E402
 from moo2rng import Moo2Rng  # noqa: E402
 
@@ -35,6 +36,25 @@ def apply_all(g: "E.Game", spy_added: bool = False) -> None:
 QUEUE_FIELDS = (0x115, 0x123, 0x125)     # compared only when nothing but the turn changed the queue
 
 
+PLANNER = True       # run the AI planner model (jobs of the AI colonies) before the colony step (#122)
+
+
+def run_planner(g: "E.Game", freighters: "dict[int, bool] | None" = None) -> None:
+    """The AI planner of one turn for every AI empire (highest index first). Its random draws use a throw-away
+    generator (the draws between the planner and the colony step are not known); the freighter top-up, which changes
+    the food shipping, is forced from `freighters` (empire -> happened) when given."""
+    keep = g.rng.state
+    g.rng.state = 0x12345
+    for p in range(g.num_players - 1, -1, -1):
+        if g.is_ai(p):
+            ai = AC.Ai(g, p)
+            ai.freighter_hint = (freighters or {}).get(p, False)
+            ai.collect()
+            ai.before_jobs()
+            ai.jobs()
+    g.rng.state = keep
+
+
 def colony_signature(g: "E.Game", c: int, queue: bool = True) -> bytes:
     """The compared fields of a colony; the pops as a sorted list (the game reorders pops by job elsewhere; the jobs of
     AI colonies are changed by the AI planner before the step, so only their other bits are compared)."""
@@ -43,7 +63,7 @@ def colony_signature(g: "E.Game", c: int, queue: bool = True) -> bytes:
     for off, n in COMPARED:
         if queue or off not in QUEUE_FIELDS:
             out += bytes(col.data[col.off(c, off):col.off(c, off) + n])
-    mask = ~0x180 if g.is_ai(g.owner(c)) else ~0
+    mask = ~0x180 if g.is_ai(g.owner(c)) and not PLANNER else ~0
     out += b"".join((w & mask).to_bytes(4, "little") for w in sorted(g.pops(c), key=lambda w: w & mask))
     return bytes(out)
 
@@ -75,10 +95,37 @@ def skipped(model: "E.Game", after: "E.Game") -> set[int]:
     return auto | ship
 
 
-def run_turns(g: "E.Game", turns: int) -> None:
-    """`turns` turn ends of the economy: apply growth and production, then recompute the whole colony pass."""
+def freighter_hints(before: "E.Game", after: "E.Game") -> "dict[int, bool]":
+    """Whether an AI empire's freighter top-up (+5 freighters) happened this turn: its freighter count rose and no
+    colony of it completes a freighter item (which would explain the rise)."""
+    out = {}
+    for p in range(before.num_players):
+        building = any(before.owner(c) == p and before.colonies.u16(c, 0x115) == 0xFFF1 for c in range(before.num_colonies))
+        out[p] = after.players.u16(p, 0x36) > before.players.u16(p, 0x36) and not building
+    return out
+
+
+def planned(g: "E.Game", freighters: "dict[int, bool] | None" = None) -> "E.Game":
+    """The game state when the colony step starts: the whole colony pass of the loaded save, then (when modelled) the
+    AI planner of the turn. It does not depend on the generator state, so a search computes it once."""
+    g = copy.deepcopy(g)
     E.all_colony_calculations(g)    # the game recomputes the colony pass when a save is loaded
-    for _ in range(turns):
+    if PLANNER:
+        run_planner(g, freighters)
+    return g
+
+
+def run_turns(g: "E.Game", turns: int, start: "E.Game | None" = None) -> None:
+    """`turns` turn ends of the economy: the AI planner, then apply growth and production and recompute the whole
+    colony pass. `start` is the planned state of the first turn (see `planned`); `g` receives the result."""
+    if start is not None:
+        g.colonies.data[:], g.players.data[:] = start.colonies.data, start.players.data
+    else:
+        g.__dict__.update(planned(g).__dict__)
+    for t in range(turns):
+        if t:
+            if PLANNER:
+                run_planner(g)
         apply_all(g)
         E.all_colony_calculations(g)
 
@@ -99,19 +146,22 @@ def search(before: bytes, after: bytes, rng_before: int, rng_after: int, max_ste
     counted = [c for c in range(gb.num_colonies) if gb.colonies.i8(c, 0) != -1
                and ga.colonies.i8(c, 0) == gb.colonies.i8(c, 0)]
     all_exact, best = [], None
+    hints = freighter_hints(gb, ga)
+    base = planned(gb, hints)
     for k, st in enumerate(states):
         g = copy.deepcopy(gb)
         g.rng.state = st
-        run_turns(g, turns)
+        run_turns(g, turns, base)
         edited = [c for c in counted if queue_edited(gb, g, ga, c)
                   and 0xFFFD in (gb.colonies.u16(c, 0x115), ga.colonies.u16(c, 0x115))]
         if edited:      # a housing project was started / dropped first (growth depends on it): recompute from the new queue
-            g = copy.deepcopy(gb)
+            ge = copy.deepcopy(gb)
             for c in edited:
-                g.colonies.data[g.colonies.off(c, 0x115):g.colonies.off(c, 0x115) + 14] = \
+                ge.colonies.data[ge.colonies.off(c, 0x115):ge.colonies.off(c, 0x115) + 14] = \
                     ga.colonies.data[ga.colonies.off(c, 0x115):ga.colonies.off(c, 0x115) + 14]
+            g = copy.deepcopy(gb)
             g.rng.state = st
-            run_turns(g, turns)
+            run_turns(g, turns, planned(ge, hints))
         bad = diff(g, ga, gb)
         if not bad:
             all_exact.append(k)
