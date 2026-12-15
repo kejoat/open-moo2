@@ -235,8 +235,8 @@ planets_list_sort 0x9bbed, planets_list_row_print 0x9bf70, planets_list_scan_pri
 0x9caa0, planets_list_thumb_draw 0x9a1f0, planets_list_scan_fields 0x9b04d, planets_list_buttons_update 0x9a07b,
 planets_list_ship_check 0x99e07, planets_list_pictures_load 0x9a709, planet_enemy_present 0x9aaed,
 planet_gravity_penalty 0x9af07, planets_list_explored_flags 0x9bb40, galaxy_box_draw 0x90c4f, galaxy_box_star_xy
-0x911d5, star_in_ship_range 0xff5f8 (aux 0xff4e9, 0xff593), star_in_ship_range_ext 0xff68a,
-player_range_update 0x10034d, empire_sees_all 0x79e06, star_explored_by 0x79e32, star_view_allowed 0xa44fc,
+0x911d5, supply_range_ok 0xff5f8 (aux 0xff4e9, 0xff593), supply_range_ok_ext 0xff68a,
+empire_range_update 0x10034d, empire_sees_all 0x79e06, star_explored_by 0x79e32, star_view_allowed 0xa44fc,
 star_monster_guard 0x7a47a, scrollbar_draw 0xa0226, scrollbar_height 0xa00f1, scrollbar_first_item 0xa0040,
 scrollbar_clamp 0xa0125, scrollbar_down 0xa015d, scrollbar_up 0xa01c6, text_centered_print 0x1210fd, font_fit_style 0x8fda1,
 font_colors_set 0x8e5c5, owner_text_colors 0x9a04b, player_text_colors 0x99f38; data: `planets_list_sort_choice`

@@ -1251,7 +1251,7 @@ address,name,comment
 0x0009bb40,planets_list_explored_flags,"code: () -> void; clears and sets the 360-bit explored field: planets whose star the viewer may view. Static (#133)."
 0x00090c4f,galaxy_box_draw,"code: (...) -> void; the small galaxy map used by the planets list: star markers 5 x 5 at (x0 + (sx * 1000 / scale) * 10 / (1000 * 506 / w), ...), a mode argument chooses the marker pictures. Verified for the planets list mode (#133)."
 0x000911d5,galaxy_box_star_xy,"code: (star=EAX, x0=EDX, y0=EBX, w=ECX, h, ...) -> x, y; the marker's top-left on the small map (centre minus half of 4 or 6; divisors 506000 / w + 1 and 400000 / h + 1). Static (#133)."
-0x000ff68a,star_in_ship_range_ext,"code: (star=EAX, player=EDX) -> byte; star_in_ship_range with 3 * range / 2, range = player s16 +0x324. Static (#133)."
+0x000ff68a,supply_range_ok_ext,"code: (star=EAX, player=EDX) -> byte; supply_range_ok with 3 * range / 2, range = player s16 +0x324. Static (#133)."
 0x00079e06,empire_sees_all,"code: (player=EAX) -> byte; lore-skill flag (+0xE75) or byte +0x8BA. Static (#133)."
 0x00079e32,star_explored_by,"code: (player=EAX, star=EDX) -> byte; star byte +0x33 bit of the player. Verified (#133)."
 0x000a44fc,star_view_allowed,"code: (player=EAX, star=EDX) -> byte; 0 for a black hole (class 6), else visited or omniscient. Verified (#133)."
