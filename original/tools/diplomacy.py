@@ -107,7 +107,13 @@ class Tables:
     reward_pct: tuple = (0, 5, 5, 10, 15, 20, 0, 0, 0, 0)
     threat_bias: tuple = (40, 30, 20, 5, 0, -10, 50, 0)        # data 0x178cdc, by personality value (#101)
     offer_chance: tuple = (0, 0, 0, 0, 0, 0, 0, 0)             # data 0x178d54, by personality value; values read from the data (#101)
-    tier_rank: tuple = ()                                      # u8 per research field, index field + 1 (entry 0 = the byte before the table), row +4 of the research cost table (#110)
+    threat_cap: tuple = (1, 2, 3, 3, 4, 5, 2, 0)                # data 0x178cf0, by personality value: divisor of the refusal pressure the AI asks with (#110)
+    break_peace_pct: tuple = (7, 10, 1, 1, 0, 0, 5, 0)          # data 0x179070, by personality value (#110)
+    ask_bias: tuple = (-10, -5, -3, 0, 20, 20, -10, 0)          # data 0x179080, by personality value: added to the AI's wish to ask (#110)
+    threat_cap: tuple = (1, 2, 3, 3, 4, 5, 2, 0)               # data 0x178cf0, by personality value: divisor of the refusal pressure the AI asks with (#110)
+    break_peace_pct: tuple = (7, 10, 1, 1, 0, 0, 5, 0)         # data 0x179070, by personality value (#110)
+    ask_bias: tuple = (-10, -5, -3, 0, 20, 20, -10, 0)         # data 0x179080, by personality value: added to the AI's wish to ask (#110)
+    tier_rank: tuple = ()                                   # u8 per research field, index field + 1 (entry 0 = the byte before the table), row +4 of the research cost table (#110)
 
 
 @dataclass
@@ -135,6 +141,8 @@ class Dip:
     seen_systems: Callable | None = None     # (a, b) -> number of systems with a fleet of a that b can see (0xDBDB8); injected (#110)
     star_offer: Callable | None = None       # (giver, taker, flag) -> star id or -1 (0xE5BE3); injected (#110)
     star_offer_ok: Callable | None = None    # (star, taker, giver) -> bool (0xE4A09); injected (#110)
+    colony_total: Callable | None = None     # (empire) -> sum of a colony value over its colonies (0xE5B17); injected (#110)
+    star_overlap: Callable | None = None     # (a, b) -> how many systems both see / only b sees (0xDCB47); injected (#110)
     effects: list = field(default_factory=list)
 
     # raw access ------------------------------------------------------------------------------------------------------
