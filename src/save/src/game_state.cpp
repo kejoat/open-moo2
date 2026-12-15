@@ -1,6 +1,7 @@
 #include "openmoo2/save/game_state.hpp"
 
 #include <algorithm>
+#include <array>
 #include <format>
 
 #include "openmoo2/core/log.hpp"
@@ -135,14 +136,14 @@ Expected<sim::GameState, SaveError> to_game_state(const SaveFile& save, std::str
                                     std::format("star {} ('{}'): spectral class {}", i, s.name,
                                                 outside(s.color, 0, sim::kStarClasses - 1)))};
         }
-        std::uint8_t colony_owners = 0;
+        std::array<std::uint8_t, sim::kMaxPlayers> colonies{};
         for (const std::uint16_t planet : s.orbit) {
             if (planet >= save.planets.size() || save.planets[planet].colony >= save.colonies.size()) {
                 continue;
             }
             const Colony& colony = save.colonies[save.planets[planet].colony];
             if (colony.used() && colony.owner < sim::kMaxPlayers) {
-                colony_owners = static_cast<std::uint8_t>(colony_owners | (1U << colony.owner));
+                ++colonies[colony.owner];
             }
         }
         g.galaxy.stars.push_back({.name = s.name,
@@ -152,7 +153,7 @@ Expected<sim::GameState, SaveError> to_game_state(const SaveFile& save, std::str
                                   .spectral = static_cast<sim::StarClass>(s.color),
                                   .owner = s.unk20,
                                   .explored_by = s.raw[kStarExploredOffset],
-                                  .colony_owners = colony_owners});
+                                  .colonies = colonies});
     }
     const std::size_t empires = std::min<std::size_t>(save.players.size(), sim::kMaxPlayers);
     for (std::size_t i = 0; i < empires; ++i) {
