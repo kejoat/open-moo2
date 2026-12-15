@@ -27,5 +27,23 @@ constexpr std::int64_t cdiv(std::int64_t a, std::int64_t b) {
 constexpr std::int64_t iabs(std::int64_t v) {
     return v < 0 ? -v : v;
 }
+// The original's integer square root (binary search; unsigned input, result capped at 0xFFFF).
+constexpr std::int64_t int_sqrt(std::int64_t value) {
+    const std::int64_t x = u32(value);
+    if (x >= 0xFFFE0001LL) {
+        return 0xFFFF;
+    }
+    std::int64_t lo = x <= 0xFFFF ? 0 : 0x100;
+    std::int64_t hi = x <= 0xFFFF ? 0x100 : 0xFFFF;
+    while (lo + 1 < hi) {
+        const std::int64_t mid = (lo + hi) / 2;
+        if (mid * mid <= x) {
+            lo = mid;
+        } else {
+            hi = mid;
+        }
+    }
+    return lo;
+}
 
 }  // namespace openmoo2::sim::dipmath

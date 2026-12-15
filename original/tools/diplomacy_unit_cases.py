@@ -368,20 +368,109 @@ def core_ops(rng: random.Random, w: World) -> list:
     return ops
 
 
-def build_core(count: int, base_seed: int) -> list:
+def set_pairs(t: bytearray, n: int, off: int, size: int, v, only=None) -> None:
+    for a in range(n):
+        for b in range(n):
+            if a != b and (only is None or (a, b) in only):
+                put(t, a, off, size, b, v)
+
+
+def calm_world(rng: random.Random, n: int, humans=()) -> tuple:
+    """A world where the quiet branches are reachable: everybody knows everybody, friendly, no wars, no treaties."""
+    t, g = rand_world(rng, n)
+    for p in range(n):
+        put(t, p, D.O_ELIM, 1, 0, 0)
+        put(t, p, D.O_CTL, 1, 0, 100 if p in humans else 0)
+        put(t, p, D.O_PERS, 1, 0, rng.choice([1, 2, 3, 5]))
+        put(t, p, D.O_PICK_B2, 1, 0, 0)
+        put(t, p, D.O_V7EC, 2, 0, 0)
+        put(t, p, AI.O_PLAN, 2, 0, -1)
+        put(t, p, D.O_GOV, 1, 0, 0)
+    for off, size, v in ((D.O_CONTACT, 1, 1), (D.O_OWN, 1, 1), (D.O_ATT, 1, 70), (D.O_REP, 1, 40), (D.O_TREATY, 1, 0),
+                         (D.O_PREV_TREATY, 1, 0), (D.O_REFUSALS, 1, 0), (D.O_BOND, 1, 0), (D.O_TRADE, 1, 0),
+                         (D.O_RESEARCH, 1, 0), (D.O_TRIBUTE, 2, 0), (D.O_V7EE, 1, 0), (D.O_V727, 1, 0)):
+        set_pairs(t, n, off, size, v)
+    for r in D.O_REL:
+        set_pairs(t, n, r, 2, 100)
+    set_pairs(t, n, D.O_POWER, 4, 1000)
+    g["flux"] = 0
+    return t, g
+
+
+def seed_where(g: dict, first_draw: tuple) -> None:
+    """Chooses the generator seed so that the first draw rnd(n) of the case is `first_draw` = (n, value)."""
+    for s in range(1, 100000):
+        if Moo2Rng(s).rnd(first_draw[0]) == first_draw[1]:
+            g["seed"] = s
+            return
+
+
+def special_worlds(part: str, base_seed: int) -> list:
+    """Worlds built for the rare branches: (tag, World, ops) with the operations as (name, args)."""
+    out = []
+    for k in range(6):
+        rng = random.Random(base_seed + 900 + k)
+        if part == "ai":
+            n = rng.randint(3, 5)
+            t, g = calm_world(rng, n)
+            g["difficulty"] = rng.choice([2, 3, 4])
+            seed_where(g, (250 - 40 * g["difficulty"], 1))
+            out.append((f"treaty{k}", World(t, g, rand_hooks(rng), TABLES), [("ai_treaties", [])] * 2))
+            # react_to_event: the refusal counter is 2 with a trade treaty and the event is harmless: the offer branch
+            t, g = calm_world(rng, 3, humans=(1,))
+            put(t, 0, D.O_PERS, 1, 0, rng.choice([1, 2, 3]))
+            put(t, 0, D.O_REFUSALS, 1, 1, 2)
+            put(t, 0, D.O_TRADE, 1, 1, 1)
+            put(t, 0, D.O_EV_AMT, 2, 1, -5)
+            put(t, 0, D.O_EV_KIND, 1, 1, 3)
+            put(t, 0, D.O_REP, 1, 1, 100)
+            put(t, 1, D.O_UPKEEP, 4, 0, 5)
+            put(t, 0, D.O_UPKEEP, 4, 0, 50)
+            put(t, 0, 0x32, 4, 0, 3000)
+            put(t, 1, 0x32, 4, 0, 30000)
+            g["seed"] = rng.getrandbits(32)
+            out.append((f"offer{k}", World(t, g, rand_hooks(rng), TABLES),
+                        [("react_to_event", [0, 1]), ("ai_messages", []), ("pact_event_message", [0, 1])]))
+        elif part == "talk":
+            t, g = calm_world(rng, 3, humans=(1,))
+            put(t, 0, D.O_PERS, 1, 0, rng.choice([2, 5]))
+            set_pairs(t, 3, D.O_V88F, 1, 120)
+            set_pairs(t, 3, D.O_BOND, 1, rng.choice([3, 20]))
+            put(t, 1, D.O_UPKEEP, 4, 0, 5)
+            put(t, 0, 0x32, 4, 0, 30000)
+            put(t, 1, 0x32, 4, 0, 30000)
+            put(t, 0, T.O_V827, 2, 1, 2)
+            g["seed"] = rng.getrandbits(32)
+            g["stardate"] = 35200
+            out.append((f"ask{k}", World(t, g, rand_hooks(rng), TABLES),
+                        [("ai_ask_human", []), ("ask_choice", [0, 1]), ("ai_wish", [0, 1]), ("ai_wish", [2, 1]),
+                         ("gift_tech", [0, 1]), ("audience_answer", [0, 1, 1]), ("audience_answer", [0, 1, 3])]))
+    return out
+
+
+def build_part(names: list, call, argsfn, count: int, base_seed: int, tag: str, part: str = "") -> list:
     out = []
     for idx in range(count):
         rng = random.Random(base_seed + idx)
         t, g = rand_world(rng)
         w = World(t, g, rand_hooks(rng), TABLES)
         ops = []
-        for name, args in core_ops(rng, w):
-            res = run_op(w, core_call(name, args))
+        for name, args in argsfn(rng, w):
+            res = run_op(w, call(name, args))
             if res is None:
                 continue
             err, o, rstate, diffs, effects, _d = res
-            ops.append((CORE_CODE[name], args, err, o, rstate, diffs, effects, None))
-        out.append((f"c{idx}", w, ops))
+            ops.append((names.index(name), args, err, o, rstate, diffs, effects, None))
+        out.append((f"{tag}{idx}", w, ops))
+    for name, w, planned in special_worlds(part, base_seed):
+        ops = []
+        for op_name, args in planned:
+            res = run_op(w, call(op_name, args))
+            if res is None:
+                continue
+            err, o, rstate, diffs, effects, _d = res
+            ops.append((names.index(op_name), args, err, o, rstate, diffs, effects, None))
+        out.append((name, w, ops))
     return out
 
 
@@ -392,11 +481,117 @@ def extra_none(w: World) -> str:
     return "{}, {},"
 
 
+# --- part 2: the AI's initiative ---------------------------------------------------------------------------------------------
+AIOPS = ["ai_react_events", "scare_events", "ally_attacked", "ally_conflict", "ai_treaties", "ai_peace", "war_planner",
+         "war_counter_message", "react_to_event", "pact_event_message", "ally_war_message", "ally_peace_message",
+         "ai_messages", "ai_planners"]
+
+
+def log_out(log) -> list:
+    return [x for e in (log or []) for x in e[1:]]
+
+
+def ai_call(name: str, a: list):
+    return {
+        "ai_react_events": lambda d: AI.ai_react_events(d), "scare_events": lambda d: AI.scare_events(d),
+        "ally_attacked": lambda d: AI.ally_attacked(d, a[0], a[1]), "ally_conflict": lambda d: AI.ally_conflict(d),
+        "ai_treaties": lambda d: AI.ai_treaties(d), "ai_peace": lambda d: log_out(AI.ai_peace(d)),
+        "war_planner": lambda d: AI.war_planner(d), "war_counter_message": lambda d: AI.war_counter_message(d, a[0], a[1], a[2]),
+        "react_to_event": lambda d: AI.react_to_event(d, a[0], a[1]), "pact_event_message": lambda d: AI.pact_event_message(d, a[0], a[1]),
+        "ally_war_message": lambda d: AI.ally_war_message(d, a[0], a[1]), "ally_peace_message": lambda d: AI.ally_peace_message(d, a[0], a[1]),
+        "ai_messages": lambda d: AI.ai_messages(d), "ai_planners": lambda d: log_out(AI.ai_planners(d))}[name]
+
+
+def ai_ops(rng: random.Random, w: World) -> list:
+    n = w.g["n"]
+    ops = []
+
+    def pr():
+        a = rng.randrange(n)
+        return a, rng.choice([x for x in range(n) if x != a])
+    for name in AIOPS:
+        reps = 3 if name in ("ally_attacked", "war_counter_message", "react_to_event", "pact_event_message",
+                             "ally_war_message", "ally_peace_message") else 2
+        for _ in range(reps):
+            a, b = pr()
+            if name == "war_counter_message":
+                args = [a, b, rng.choice([1, 3, 5, 9])]
+            elif name in ("ally_attacked", "react_to_event", "pact_event_message", "ally_war_message", "ally_peace_message"):
+                args = [a, b]
+            else:
+                args = []
+            ops.append((name, args))
+    return ops
+
+
+# --- part 3: talk ------------------------------------------------------------------------------------------------------------
+TALK = ["council_free", "tech_price", "tech_swap", "peace_partner", "tech_offer_list", "offer_assembly", "war_talk",
+        "willingness", "wish_gate", "clear_wish_pressure", "gift_tech", "ai_wish", "ask_choice", "ai_ask_human",
+        "audience_answer"]
+
+
+def talk_call(name: str, a: list):
+    def ask(d):
+        r = T.ask_choice(d, a[0], a[1])
+        return [r[0]] + ([r[1], r[2]] if r[1] is not None else [])
+
+    def audience(d):
+        cls, msg, out = T.audience_answer(d, a[0], a[1], a[2])
+        return [cls, -1 if msg is None else msg, out["kind"], out.get("treaty", 0), out.get("bc", 0), out.get("star", 0),
+                out.get("tech", 0)]
+
+    def offer(d):
+        r = T.offer_assembly(d, a[0], a[1], a[2], a[3], a[4], a[5], a[6])
+        return [r, d.offer_globals[0], d.offer_globals[1], d.offer_extra[0], d.offer_extra[1]]
+    return {
+        "council_free": lambda d: T.council_free(d, a[0], a[1]), "tech_price": lambda d: T.tech_price(d, a[0]),
+        "tech_swap": lambda d: T.tech_swap(d), "peace_partner": lambda d: T.peace_partner(d, a[0]),
+        "tech_offer_list": lambda d: T.tech_offer_list(d, a[0], a[1], a[2], a[3], bool(a[4])), "offer_assembly": offer,
+        "war_talk": lambda d: T.war_talk(d, a[0], a[1]), "willingness": lambda d: T.willingness(d, a[0], a[1]),
+        "wish_gate": lambda d: T.wish_gate(d, a[0], a[1]), "clear_wish_pressure": lambda d: T.clear_wish_pressure(d, a[0], a[1]),
+        "gift_tech": lambda d: T.gift_tech(d, a[0], a[1]), "ai_wish": lambda d: T.ai_wish(d, a[0], a[1]),
+        "ask_choice": ask, "ai_ask_human": lambda d: T.ai_ask_human(d), "audience_answer": audience}[name]
+
+
+def talk_ops(rng: random.Random, w: World) -> list:
+    n = w.g["n"]
+    ops = []
+
+    def pr():
+        a = rng.randrange(n)
+        return a, rng.choice([x for x in range(n) if x != a])
+    for name in TALK:
+        reps = {"tech_swap": 2, "ai_ask_human": 2}.get(name, 3)
+        if name in ("offer_assembly", "audience_answer", "tech_offer_list", "ask_choice", "ai_wish", "gift_tech"):
+            reps = 5
+        for _ in range(reps):
+            a, b = pr()
+            if name in ("council_free",):
+                args = [a, b]
+            elif name == "tech_price":
+                args = [rng.randrange(1, 0xCC)]
+            elif name in ("tech_swap", "ai_ask_human"):
+                args = []
+            elif name == "peace_partner":
+                args = [a]
+            elif name == "tech_offer_list":
+                args = [a, b, rng.choice([0, 0, 100, 5000]), rng.choice([0xC343CB00, 20000, 10 ** 9, 100]), rng.randrange(2)]
+            elif name == "offer_assembly":
+                args = [a, b, rng.choice([-1, 0, 1, 2, 3, 4, 5, 6, 7, 8, 10, 12, 4, 6]), rng.randrange(2), rng.randrange(2),
+                        rng.randrange(2), rng.randrange(2)]
+            elif name == "audience_answer":
+                args = [a, b, rng.choice([1, 2, 3, 7, 8, 1, 3, 0, 4, 9])]
+            else:
+                args = [a, b]
+            ops.append((name, args))
+    return ops
+
+
 def main(argv=None) -> int:
     global RT, TABLES
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--part", default="all", choices=["core", "ai", "talk", "espionage", "all"])
-    ap.add_argument("--random", type=int, default=60, help="number of random worlds per part")
+    ap.add_argument("--random", type=int, default=24, help="number of random worlds per part")
     ap.add_argument("--outdir", type=Path, default=OUT_DIR)
     a = ap.parse_args(argv)
     RT = RR.load()
@@ -404,10 +599,19 @@ def main(argv=None) -> int:
     parts = ["core", "ai", "talk", "espionage"] if a.part == "all" else [a.part]
     for part in parts:
         if part == "core":
-            cases = build_core(min(a.random, 24), 41000)
-            n = emit_cases(a.outdir / "diplomacy_core_cases.inc", "core_cases", cases, None, extra_none,
-                           "Operation codes: " + ", ".join(f"{i} {n}" for i, n in enumerate(CORE)) + ".")
-            print(f"core: {len(cases)} worlds, {n} operations")
+            cases = build_part(CORE, core_call, core_ops, a.random, 41000, "c", "core")
+            names = CORE
+        elif part == "ai":
+            cases = build_part(AIOPS, ai_call, ai_ops, a.random, 42000, "a", "ai")
+            names = AIOPS
+        elif part == "talk":
+            cases = build_part(TALK, talk_call, talk_ops, a.random, 43000, "t", "talk")
+            names = TALK
+        else:
+            continue
+        n = emit_cases(a.outdir / f"diplomacy_{part}_cases.inc", f"{part}_cases", cases, None, extra_none,
+                       "Operation codes: " + ", ".join(f"{i} {x}" for i, x in enumerate(names)) + ".")
+        print(f"{part}: {len(cases)} worlds, {n} operations")
     return 0
 
 
