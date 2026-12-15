@@ -611,8 +611,8 @@ def best_special(w: World, p: int, kinds: tuple, skip22: bool = False) -> int:
     if p < 8:
         for k in range(0x27):
             row = w.r["design.special"][k]
-            if w.state(p, row[0]) == 3 and row[18] in kinds and top < row[19]:
-                best, top = k, row[19]
+            if w.state(p, row[0]) == 3 and row[19] in kinds and top < row[20]:
+                best, top = k, row[20]
     if skip22 and best == 0x22:
         best = 0
     return best
@@ -806,3 +806,151 @@ def update_player_ship_designs(w: World, p: int, ships: bytearray, n_ships: int,
         if ai_design is not None:
             for slot in range(5):
                 ai_design(w, p, slot)
+
+
+# --- the AI's design routine: class choice ---------------------------------------------------------------------------
+P_THEME = 0x205             # u8 design theme of the empire (0..3 or 100)
+P_TECH_100 = 0x17B          # tech #100: its state 3 pushes the choice to the default classes
+AI_CLASS_NONE = 7           # returned when the "no design" global is -1000
+
+
+def ai_fighters_available(w: World, p: int) -> bool:
+    """0x5f968: a fighter technology (tech #66, #31 or #83) is known."""
+    return any(w.state(p, t) == 3 for t in (66, 31, 83))
+
+
+def ai_special_weapons_available(w: World, p: int) -> bool:
+    """0x5f9a0: a special weapon technology (tech #80, #60, #30, #174 or #140) is known."""
+    return any(w.state(p, t) == 3 for t in (80, 60, 30, 174, 140))
+
+
+def ai_devices_available(w: World, p: int) -> bool:
+    """0x5f9ea: one of the 12 entries of the AI's device list (special bit or weapon) has its technology known."""
+    for ident, kind in w.r["design.ai_devices"]:
+        tech = w.r["design.special"][ident][0] if kind == 0 else w.r["design.weapon"][ident][0]
+        if w.state(p, tech) == 3:
+            return True
+    return False
+
+
+def ai_design_class(w: World, rng, p: int, no_design_global: int) -> int:
+    """0x5fa87: the kind of ship the AI designs next (0..6, 7 = none), chosen by rnd(20) rolls that depend on the empire's
+    theme byte and on the fighter, special weapon and device technologies. 0 = the default class, 1 and 4 need fighters,
+    5 the devices, 6 special weapons, 2 and 3 are the plain classes."""
+    fighters = ai_fighters_available(w, p)
+    specials = ai_special_weapons_available(w, p)
+    devices = ai_devices_available(w, p)
+    if s16(no_design_global) == -1000:
+        return AI_CLASS_NONE
+    a = w.state(p, 100) == 3                         # tech #100 known
+    theme = w.p[p * PLAYER_REC + P_THEME]
+
+    def fallback_a():                                # 0x5fb78: 0 when tech #100 is known, else 3
+        return 0 if a else 3
+
+    def one_or_two():                                # 0x5fc66
+        return 1 if fighters else 2
+
+    def roll_theme0() -> int:                        # themes 0 and 100
+        r = rng.rnd(20)
+        if r < 0x10:
+            if r < 1:
+                return 0
+            if r < 0xE:
+                return 0 if a else 3
+            if r == 0xE:
+                return 3
+            return 4 if fighters else fallback_a()   # 15
+        if r == 0x10:
+            return 1 if fighters else fallback_a()
+        if r < 0x12:
+            return 2
+        if r <= 0x13:
+            return 6 if specials else fallback_a()
+        if r == 0x14:
+            return 5 if devices else fallback_a()
+        return 0
+
+    def roll_theme1() -> int:
+        r = rng.rnd(20)
+        if r < 3:
+            if r < 1:
+                return 0
+            if r > 1:
+                return 3
+            return 0 if a else 3
+        if r <= 0xF:
+            if fighters:
+                return 4
+            return 0 if a else 3
+        if r < 0x13:
+            return one_or_two()
+        if r == 0x13:
+            return 6 if specials else one_or_two()
+        if r == 0x14:
+            return 5 if devices else one_or_two()
+        return 0
+
+    def second_roll(res: int) -> int:                # 0x5fcf7, themes 2 and 3
+        r = rng.rnd(20)
+        if r < 6:
+            if r < 2:
+                return (0 if a else 3) if r == 1 else res
+            if r == 2:
+                return 3
+            if r == 3:
+                return 4 if fighters else fallback_a()
+            return one_or_two()
+        if r <= 7:
+            return 2
+        if r < 0xC:
+            return 6 if specials else one_or_two()
+        if r <= 0xF:
+            return 6 if specials else 2
+        if r <= 0x11:
+            return 5 if devices else one_or_two()
+        if r <= 0x14:
+            return 5 if devices else 2
+        return res
+
+    if theme == 0 or theme == 100:
+        return roll_theme0()
+    if theme == 1:
+        return roll_theme1()
+    if theme == 2:
+        r = rng.rnd(20)
+        res = 0
+        if r < 0xF:
+            if r < 1:
+                pass
+            elif r > 1:
+                res = 3
+            else:
+                res = 0 if a else 3
+        elif r == 0xF:
+            res = 4 if fighters else 3
+        elif r < 0x13:
+            res = 2
+        elif r == 0x13:
+            res = 6 if specials else 2
+        elif r == 0x14:
+            res = 5 if devices else 2
+        return second_roll(res)
+    if theme == 3:
+        return second_roll(0)
+    return 0
+
+
+SHIELD_ONLY_SPECIALS = (13, 20, 30)     # special bits that need a shield on the design (0x5fd8c)
+
+
+def special_legal(w: World, design: bytes | bytearray, sid: int) -> bool:
+    """0x5fd8c: a special system may be added to a design when none of the design's special bits excludes it (the
+    exclusion list of each bit, 6 words) and, for bits 13, 20 and 30, when the design has a shield."""
+    for bit in range(0x27):
+        if (design[D_SPECIALS + (bit >> 3)] >> (bit & 7)) & 1:
+            if sid in w.r["design.special"][bit][13:19]:
+                return False
+    if design[0x12] == 0 and sid in SHIELD_ONLY_SPECIALS:
+        return False
+    return True

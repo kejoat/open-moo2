@@ -23,6 +23,7 @@ sys.path.insert(0, str(HERE))
 import ship_design as S  # noqa: E402
 from diplomacy import s16  # noqa: E402
 from oracle.emu import Oracle, OracleError  # noqa: E402
+from moo2rng import Moo2Rng  # noqa: E402
 
 PLAYERS_PTR, G_COUNT, G_CUR, G_TEMPLATE, G_SPEED_FLAG = 0x18FF98, 0x191998, 0x19199C, 0x18A7A8, 0x1939B8
 G_STARDATE, RNG_STATE = 0x18AFD8, 0x1B1E34
@@ -30,7 +31,7 @@ SHIPS_PTR, G_NSHIPS, G_TACTICAL_OFF, HULL_NAMES = 0x18FF9C, 0x191994, 0x191CB4, 
 BSPEC = ((0x56E04, (1,), False), (0x56E72, (2, 7), False), (0x56EF0, (3, 6), False), (0x56F6E, (4, 6), False),
          (0x56FEC, (5, 7), True))
 G_WEAPONS_FLAG, G_SPECIALS_FLAG, G_SPACE_LEFT, G_COST_SHOWN = 0x191EED, 0x191EF3, 0x1939A4, 0x193998
-ADDR = dict(refresh=0x572AB, ships_prod=0x57197, dstruct=0x582BF, hstruct=0x58330, ahits=0x58425, bspec=0x56E04, sweap=0x57675, autostrat=0x57871, updstrat=0x574A1, strship=0x5794B, initial=0x6A7C8, update=0x6EA48, mini=0x6D048, level=0x6E70A, cat=0x6F11C, cost_m=0x6B519, space_m=0x6E60E, wcost=0x6EC74, wspace=0x6EE8E,
+ADDR = dict(legal=0x5FD8C, aiclass=0x5FA87, aiavail=0x5F968, aispec=0x5F9A0, aidev=0x5F9EA, refresh=0x572AB, ships_prod=0x57197, dstruct=0x582BF, hstruct=0x58330, ahits=0x58425, bspec=0x56E04, sweap=0x57675, autostrat=0x57871, updstrat=0x574A1, strship=0x5794B, initial=0x6A7C8, update=0x6EA48, mini=0x6D048, level=0x6E70A, cat=0x6F11C, cost_m=0x6B519, space_m=0x6E60E, wcost=0x6EC74, wspace=0x6EE8E,
             smods=0x6A636, rmods=0x6A406, govt=0x6E1A0, fuel=0x5709F, design=0x6B577)
 SIZE = 8 * S.PLAYER_REC
 
@@ -59,6 +60,7 @@ def rand_players(rng: random.Random) -> bytearray:
         t[b + S.P_HULL_SPACE_TECH] = rng.choice([0, 1, 3, 3])
         t[b + S.P_GOVERNMENT] = rng.choice([0, 1, 2, 3, 4, 5, 6, 7, 8, rng.randrange(256)])
         t[b + S.P_CONTROL] = rng.choice([100, 100, 0, 1, 2])
+        t[b + S.P_THEME] = rng.choice([0, 1, 2, 3, 100, 100, 5, rng.randrange(256)])
         t[b + S.P_OFFICER_FTL] = rng.choice([0, 1])
         t[b + S.P_EMPIRE_FLAG] = rng.choice([0, 0, 0, 1])
         t[b + S.P_SHIELD_SPECIAL_TECH] = rng.choice([0, 3, 3])
@@ -304,6 +306,32 @@ class Check:
                 got = o.read(self.ships, self.nships * S.SHIP_REC)
                 self.note("ships_prod", got == bytes(ships), p, [(hex(k), got[k], ships[k]) for k in range(len(got)) if got[k] != ships[k]][:6], 0)
         w = self.world(t, cur, flag)
+        w = self.world(t, cur, flag)
+        if want("aiclass") or want("aiavail"):
+            self.poke(t, cur, flag)
+            if want("aiavail"):
+                for name, fn in (("aiavail", S.ai_fighters_available), ("aispec", S.ai_special_weapons_available),
+                                 ("aidev", S.ai_devices_available)):
+                    r = o.call(ADDR[name], eax=p).eax & 0xFF
+                    self.note("aiavail", r == int(fn(w, p)), (name, p), r, int(fn(w, p)))
+            if want("aiclass"):
+                state = rng.getrandbits(32)
+                g = rng.choice([-1000, 0, 5, 100, -999])
+                o.w16(0x1918F0, g & 0xFFFF)
+                o.w32(RNG_STATE, state)
+                r = o.call(ADDR["aiclass"], eax=p).eax & 0xFFFF
+                rg = Moo2Rng(state)
+                m = S.ai_design_class(w, rg, p, g)
+                self.note("aiclass", r == m and o.r32(RNG_STATE) == rg.state, (p, g, state, t[p * S.PLAYER_REC + S.P_THEME]),
+                          (r, hex(o.r32(RNG_STATE))), (m, hex(rg.state)))
+        if want("legal"):
+            d = rand_design(rng, w)
+            d[0x12] = rng.choice([0, 0, 1, 5])
+            o.write(self.dbuf, bytes(d))
+            sid = rng.choice([rng.randrange(1, 39), 13, 20, 30, 7, 9, 21, 38, 6, 23])
+            r = o.call(ADDR["legal"], eax=self.dbuf, edx=sid).eax & 0xFFFF
+            m = int(S.special_legal(w, d, sid))
+            self.note("legal", r == m, (bytes(d).hex(), sid), r, m)
         if want("bspec") or want("sweap") or want("autostrat") or want("updstrat") or want("strship"):
             self.strategic(rng, t, cur, flag, p, w, want)
         w = self.world(t, cur, flag)

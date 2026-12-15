@@ -82,7 +82,7 @@ by `original/tools/research_rules.py`; 1.30 and 1.31 have the same numbers, 1.1 
 
 The numbers of the ship design rules ([`../re/ship-design.md`](../re/ship-design.md)): `design.hull` (9 x 9: cost, space, hit
 points, combat scale, strategic beam / missile / special weapon / bomb counts, auto-resolve hit points by hull class),
-`design.weapon` (46 x 6: technology, kind, base space, base cost, rank, top damage by weapon id), `design.special` (40 x 20:
+`design.weapon` (46 x 6: technology, kind, base space, base cost, rank, top damage by weapon id), `design.special` (40 x 21:
 technology, space and cost by hull class, exclusion list, effect kind and value by special bit), `design.shield` (6 x 14),
 `design.computer` (6 x 8), `design.drive` (7 x 26: technology, space and cost by hull class, combat speed of a full and of an
 empty hull by hull class, parsecs per turn), `design.armour` (7 x 3), `design.weapon_mod` (15 x 3: group, cost and space percent
