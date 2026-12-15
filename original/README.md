@@ -226,6 +226,11 @@ an area map of the 273 in-place edits: [`docs/re/patch-150.md`](../docs/re/patch
   hire); 36 event slots of 9 bytes with a state machine (an injected event fired and paid out); race 13 state, council
   and event counters, message and report queues (static; race 13 values are zero in every save of the corpus). Open:
   unnamed bytes in colony/star/ship/player records, event effects, the report layout.
+- **Save part 5** (#100, `save.md` part 5; *static + checked against 98 corpus saves*, not live): unnamed bytes per
+  record went from colony 229 -> 10 (all constant 0), star 81 -> 27, ship 98 -> 0, player 1245 -> 958. The first 0x63
+  bytes of a ship record are a copy of its design (equal to an owner design slot in 1,703 of 2,518 ships); wormhole
+  partners are symmetric (692/692). Weak names are marked *hypothesis*. The C++ save reader still uses placeholder
+  names for some fields; M5 adopts these names.
 - **Determinism** (*verified 2026-12-13*): the same save + the same RNG state gives byte-identical saves after 1 and
   after 6 turns in two fresh DOSBox processes: a turn is a pure function of (save, RNG state). UI click positions for
   load/save/turn are in `tools/turncmp/turncmp.py`.
