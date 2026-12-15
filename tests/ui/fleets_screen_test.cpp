@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
 // The fleets screen without game data: the grid order of a fleet, the entering state, the small icons' places and the
 // buttons that follow the state (docs/re/fleets-screen.md). Data-gated comparison with captures: fleets_data_test.cpp.
 #include "openmoo2/ui/fleets_screen.hpp"

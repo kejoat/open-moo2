@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
 #pragma once
 // From a parsed save to the fleets screen view (docs/re/fleets-screen.md): the fleet icons the viewer sees, per fleet
 // its ships in grid order, the small star map and the facts that light the buttons. Only reads.

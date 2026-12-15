@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
 #pragma once
 // The fleets screen, read-only (issue #153, milestone M3), Classic presentation: what the original draws, in its order
 // (docs/re/fleets-screen.md): the background picture, the small star map with the fleet icons, the grid of the ships of

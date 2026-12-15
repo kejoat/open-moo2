@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
 #pragma once
 // What the fleets screen shows (docs/re/fleets-screen.md): the fleet icons of the small star map, per fleet the ships
 // in the order of the grid, and a few facts that decide which buttons are lit. Plain records with the original's field
