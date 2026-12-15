@@ -105,6 +105,7 @@ class Tables:
     temper_relation: tuple = (-50, -20, -20, 0, 20, 30, -70, 0)
     bond_turns: tuple = (5, 10, 20, 5, 50, 40, 5, 0, 0, 0)     # treaty protection length by personality value
     reward_pct: tuple = (0, 5, 5, 10, 15, 20, 0, 0, 0, 0)
+    threat_bias: tuple = (40, 30, 20, 5, 0, -10, 50, 0)        # data 0x178cdc, by personality value (#101)
 
 
 @dataclass
@@ -117,6 +118,7 @@ class Dip:
     stardate: int = 35000                    # global 0x18AFD8 (x10)
     difficulty: int = 0                      # global 0x191CB0 (byte): 0 Tutor .. 4 Impossible
     mode: int = 0                            # global 0x1920E2 (word): 3 = everybody at war with everybody
+    galaxy_size: int = 0                     # global 0x191CB2 (byte): 0 small .. 4 huge (AI initiative, #101)
     leader_bonus: Callable | None = None     # (player) -> diplomacy bonus of the best officer; injected (leader table)
     near_colony: Callable | None = None      # (a, b) -> (planet, far, value, pop) or None; injected (galaxy tables)
     effects: list = field(default_factory=list)
