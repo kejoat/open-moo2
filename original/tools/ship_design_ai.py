@@ -622,3 +622,67 @@ def refresh_ai_designs(w: S.World, rng, p: int, ships: bytearray, n_ships: int, 
 
     w.globals["tactical_off"] = 0
     S.update_player_ship_designs(w, p, ships, n_ships, hull_names, ai_design=design_slot)
+
+
+# --- the AI's late-game refit of waiting ships ------------------------------------------------------------------------------
+REFIT_MIN_STARDATE = 0x88DB       # the refit chance only exists after this stardate (x10)
+REFIT_QUEUE_BYTES = 0xBBA         # per empire: s16 count, then 6-byte entries (ship index, two more words)
+REFIT_POP_MIN = 8                 # the empire needs a roll above this in rnd(total population)
+REFIT_COLONIES_MIN = 2
+REFIT_SAFE_TURNS = 3              # no human ship may arrive at the ship's star within this many turns
+
+
+def ai_ship_upgrade_cheat(w: S.World, rng, p: int, queue: bytearray, ships: bytearray, stars: bytearray,
+                          enroute_human: bytearray, empire_colonies: int, difficulty: int, stardate: int,
+                          no_design_global: int = 0, hull_names: list | None = None) -> int:
+    """0xd5e19 (empire `p`): late in the game an AI empire may bring ONE waiting ship up to date for free. `queue` is the
+    empire's block (s16 count at +0, entries of three s16 from +2: ship index, then two words of which the first is added to
+    the roll limit), `ships` the ship table (0x81 bytes each), `stars` the star table (0x71 bytes each), `enroute_human` 10
+    bytes per star. Order of the random numbers: rnd(900) when the queue is not empty, then rnd(total population) when the
+    empire has two colonies. A ship at a star where no human ship arrives within 3 turns and no other empire is present takes
+    the empire's design of its class (classes 0..4: copy of design slot, class 5: designed anew, then the hull's name is copied over the name once more),
+    and its entry leaves the queue. Returns the number of refitted ships (0 or 1)."""
+    count = s16(int.from_bytes(queue[0:2], "little"))
+    if stardate <= REFIT_MIN_STARDATE or count == 0:
+        return 0
+    last = 2 + 6 * (count - 1)
+    extra = int.from_bytes(queue[last + 2:last + 6], "little")
+    limit = (2 * (w.r["design.ai_refit_chance"][difficulty][0] + extra)) & 0xFFFFFFFF
+    chance = 1 if rng.rnd(900) <= limit else 0
+    if empire_colonies < REFIT_COLONIES_MIN:
+        chance = 0
+    elif rng.rnd(s16(int.from_bytes(w.p[p * S.PLAYER_REC + 0xA6:p * S.PLAYER_REC + 0xA8], "little"))) <= REFIT_POP_MIN:
+        chance = 0
+    done = 0
+    cnt = count
+    i = count
+    while i != 0 and chance != 0:
+        i -= 1                                              # entry i, counting down
+        e = 2 + 6 * i
+        sh = s16(int.from_bytes(queue[e:e + 2], "little"))
+        rec = sh * S.SHIP_REC
+        star = s16(int.from_bytes(ships[rec + 0x65:rec + 0x67], "little"))
+        if enroute_human[star * 10 + REFIT_SAFE_TURNS] != 0:
+            continue
+        if stars[star * 0x71 + 0x38] & ~(1 << (p & 31)) & 0xFF:
+            continue
+        hull = ships[rec + S.D_HULL]
+        if hull < 5:
+            o = S.slot_off(p, hull)
+            ships[rec:rec + S.DESIGN_REC] = w.p[o:o + S.DESIGN_REC]
+        else:
+            d = bytearray(0x100)
+            d[:S.SHIP_REC] = ships[rec:rec + S.SHIP_REC]
+            ai_design_ship(w, rng, p, d, 5, no_design_global, difficulty, hull_names)
+            ships[rec:rec + 0x63] = d[:0x63]
+            if hull_names:                                  # the routine copies the hull's name again (after the design's own)
+                nm = hull_names[5] + b"\0"
+                ships[rec:rec + len(nm)] = nm
+        cnt -= 1
+        queue[0:2] = (cnt & 0xFFFF).to_bytes(2, "little")
+        n = (cnt - i) * 6
+        if n > 0:
+            queue[e:e + n] = queue[e + 6:e + 6 + n]
+        chance -= 1
+        done += 1
+    return done
