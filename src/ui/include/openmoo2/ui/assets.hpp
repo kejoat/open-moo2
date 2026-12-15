@@ -46,8 +46,6 @@ public:
     // The game's H strings (HESTRNGS.LBX or the data's language variant, entry 0), addressed by number like the
     // original's message routine.
     [[nodiscard]] Expected<std::shared_ptr<const formats::StringTable>, std::string> h_strings();
-    // The game's E strings (ESTRINGS.LBX, entry 0): UI texts and printf formats, addressed by number.
-    [[nodiscard]] Expected<std::shared_ptr<const formats::StringTable>, std::string> e_strings();
     // The tech and building names (TECHNAME.LBX, entry 0 = English): packed strings, addressed by number.
     [[nodiscard]] Expected<std::shared_ptr<const std::vector<std::string>>, std::string> tech_names();
 
