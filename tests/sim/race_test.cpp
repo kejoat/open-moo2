@@ -4,6 +4,7 @@
 #include <filesystem>
 
 #include "openmoo2/content/rule_set.hpp"
+#include "openmoo2/sim/custom_race.hpp"
 #include "openmoo2/sim/race_description.hpp"
 #include "openmoo2/sim/race_rules.hpp"
 
@@ -76,4 +77,59 @@ TEST_CASE("race description: amounts print with a sign and without a trailing .0
     CHECK(format_pick_amount(10, true) == "+1");
     CHECK(format_pick_amount(-5, true) == "-0.5");
     CHECK(format_pick_amount(20, true) == "+2");
+}
+
+TEST_CASE("custom race: picks, score and the clicks of the screen", "[sim][race]") {
+    const RaceRules rules = classic_race_rules();
+    CustomRace c;  // cleared: the dictatorship only
+    CHECK(c.picks_left(rules) == 10);
+    CHECK(c.score_percent(rules) == 200);
+    c.click_stat(0, 2);  // +100% growth costs 6
+    CHECK(c.picks_left(rules) == 4);
+    CHECK(c.score_percent(rules) == 140);
+    c.click_stat(0, 1);  // another option of the group replaces it
+    CHECK(c.stat[0] == 2);
+    CHECK(c.picks_left(rules) == 7);
+    c.click_stat(0, 1);  // a second click drops it
+    CHECK(c.stat[0] == 0);
+    // looks: with 4 picks left an option of 5 is not affordable, one of 4 is
+    c.click_stat(0, 2);
+    CHECK(c.ability_look(rules, 2) == PickLook::disabled);   // aquatic costs 5
+    CHECK(c.ability_look(rules, 8) == PickLook::available);  // cybernetic costs 4
+    CHECK(c.government_look(rules, 2) == PickLook::disabled);
+    CHECK(c.government_look(rules, 1) == PickLook::selected);
+    // pairs drop each other; the poor home world (a = 6) is pick 15 with value -1
+    c.click_ability(5);
+    c.click_ability(6);
+    CHECK_FALSE(c.ability[5]);
+    CHECK(c.ability[6]);
+    CHECK(c.to_picks()[15] == -1);
+    c.click_ability(13);
+    c.click_ability(12);
+    CHECK_FALSE(c.ability[13]);
+    CHECK(c.to_picks()[21] == 1);
+    // the screen lets the picks go below zero; the score stops at 0
+    for (std::size_t a : {1U, 2U, 3U, 9U, 14U}) {
+        c.click_ability(a);
+    }
+    CHECK(c.picks_left(rules) < -10);
+    CHECK(c.score_percent(rules) == 0);
+    CHECK_FALSE(c.acceptable(rules));
+    c.clear();
+    CHECK(c.picks_left(rules) == 10);
+}
+
+TEST_CASE("custom race: the pick bytes of a premade race round-trip", "[sim][race]") {
+    std::array<std::int8_t, kPickBytes> picks{};
+    picks[0] = 4;    // democracy
+    picks[3] = 3;    // industry
+    picks[15] = -1;  // poor home world
+    picks[20] = 1;   // an ability after the home world picks
+    const CustomRace c = CustomRace::from_picks(picks);
+    CHECK(c.government == 2);
+    CHECK(c.stat[2] == 3);
+    CHECK(c.ability[6]);
+    CHECK_FALSE(c.ability[5]);
+    CHECK(c.ability[11]);
+    CHECK(c.to_picks() == picks);
 }

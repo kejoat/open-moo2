@@ -293,8 +293,22 @@ Expected<std::shared_ptr<const GalaxyMapArt>, std::string> load_galaxy_map_art(A
             art->stars[c][i] = load(kBuffer0, kFirstStarEntry + kStarSpriteSizes * c + i);
         }
     }
-    for (std::size_t step = 0; step < kSpriteSteps; ++step) {
-        art->black_holes[step] = load(kBuffer0, kFirstBlackHoleEntry + step);
+    // The black hole frames are loaded only when the galaxy has a black hole.
+    bool has_black_hole = false;
+    for (const sim::StarSight& s : view.stars) {
+        has_black_hole = has_black_hole || s.spectral == sim::StarClass::black_hole;
+    }
+    for (std::size_t step = 0; step < kSpriteSteps && has_black_hole; ++step) {
+        for (std::size_t f = 0; f < kBlackHoleFrames; ++f) {
+            auto sprite = assets.sprite(kBuffer0, kFirstBlackHoleEntry + step, f);
+            if (!sprite) {
+                if (error.empty()) {
+                    error = std::format("galaxy map: {}", sprite.error());
+                }
+                continue;
+            }
+            art->black_holes[step][f] = *sprite;
+        }
     }
     for (const sim::FleetSight& f : view.fleets) {
         if (f.picture >= kFleetPictures) {
@@ -369,10 +383,16 @@ void draw_galaxy_map(Surface& surface, const GalaxyMapArt& art, const sim::Galax
         }
     }
     draw_star_names(surface, art, view, viewport);
-    // Black holes before the stars, centred on their position, frame 0 (the animation is not reproduced yet).
+    // Black holes before the stars, centred on their position. Each hole runs one frame ahead of the one before it in
+    // the star table (verified with three holes, docs/re/new-game.md); the first shows the animation counter's frame.
+    std::size_t hole_ordinal = 0;
     for (const sim::StarSight& s : view.stars) {
-        if (s.spectral == sim::StarClass::black_hole && art.black_holes[step]) {
-            const render::Sprite& sprite = *art.black_holes[step];
+        if (s.spectral != sim::StarClass::black_hole) {
+            continue;
+        }
+        const std::size_t frame = (viewport.black_hole_frame + hole_ordinal++) % kBlackHoleFrames;
+        if (art.black_holes[step][frame]) {
+            const render::Sprite& sprite = *art.black_holes[step][frame];
             surface.draw(sprite, centred(sprite, viewport.to_screen(s.x, s.y)));
         }
     }
@@ -461,6 +481,8 @@ Transition GalaxyMapScreen::tick() {
     if (++ticks_ % kTicksPerStep == 0) {
         viewport_.animation = static_cast<std::uint8_t>((viewport_.animation + 1) & 7U);
     }
+    viewport_.black_hole_frame =
+        static_cast<std::uint8_t>(ticks_ * kBlackHoleFramesPer600Ticks / 600U % kBlackHoleFrames);
     return Transition::stay();
 }
 

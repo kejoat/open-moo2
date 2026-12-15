@@ -383,6 +383,7 @@ Expected<std::shared_ptr<const RaceSelectArt>, std::string> load_race_select_art
     art->frame_palette = l.palette_part(kRaceOpt, 0);
     art->frame = l.sprite(kRaceOpt, 0);
     art->title = l.sprite(kRaceSel, 33);
+    art->picture_title = l.sprite(kRaceSel, 29);
     art->portrait_frame = l.sprite(kRaceSel, 0);
     for (std::size_t r = 0; r < kRaceButtons; ++r) {
         art->portraits[r] = l.sprite(kRaceSel, 15 + r);
@@ -430,8 +431,12 @@ void draw_race_select(Surface& surface, const RaceSelectArt& art, const RaceSele
     }
     surface.draw(*art.portraits[h], {54, 63});
     surface.draw(*art.portrait_frame, {48, 58});
-    surface.draw(*art.title, {366, 52});
-    for (std::size_t b = 0; b < kRaceButtons; ++b) {
+    if (state.picture_mode) {
+        surface.draw(*art.picture_title, kRacePictureTitleAt);
+    } else {
+        surface.draw(*art.title, {366, 52});
+    }
+    for (std::size_t b = 0; b < kRaceButtons - (state.picture_mode ? 1 : 0); ++b) {
         surface.draw(*art.buttons[b][0], race_button_origin(b));
         if (b == h) {
             surface.draw(*art.buttons[b][1], race_button_origin(b));  // the highlight is a delta over frame 0
@@ -444,17 +449,22 @@ void draw_race_select(Surface& surface, const RaceSelectArt& art, const RaceSele
     text.outline_colour = 0;
     const std::int32_t pitch = art.fonts->faces[text.font].height + art.fonts->faces[text.font].vspace;
     std::int32_t y = kRaceDescriptionAt.y;
-    for (const std::string& line : art.descriptions[h]) {
+    for (const std::string& line : state.picture_mode ? std::vector<std::string>{} : art.descriptions[h]) {
         render::draw_text(surface.pixels(), *art.fonts, text, {kRaceDescriptionAt.x, y}, line, nullptr);
         y += pitch;
     }
 }
 
-RaceSelectScreen::RaceSelectScreen(std::shared_ptr<const RaceSelectArt> art, Choose choose)
-    : art_(std::move(art)), choose_(std::move(choose)) {}
+RaceSelectScreen::RaceSelectScreen(std::shared_ptr<const RaceSelectArt> art, Choose choose, bool picture_mode)
+    : art_(std::move(art)), choose_(std::move(choose)) {
+    state_.picture_mode = picture_mode;
+    if (picture_mode) {
+        state_.highlight = kRaceButtons - 1;  // the pointer comes from the custom button: its portrait shows
+    }
+}
 
 std::optional<std::size_t> RaceSelectScreen::button_at(render::Point p) const {
-    for (std::size_t b = 0; b < kRaceButtons; ++b) {
+    for (std::size_t b = 0; b < kRaceButtons - (state_.picture_mode ? 1 : 0); ++b) {
         const render::Point o = race_button_origin(b);
         if (render::Rect{o.x, o.y, kRaceButtonWidth, kRaceButtonHeight}.contains(p)) {
             return b;
@@ -731,6 +741,291 @@ Transition BannerScreen::handle(const InputEvent& e) {
 
 void BannerScreen::draw(Surface& surface) {
     draw_banner_select(surface, *art_);
+}
+
+// ---- custom race -----------------------------------------------------------------------------------------------
+
+namespace {
+
+constexpr std::size_t kRaceOptBackground = 4;
+constexpr std::size_t kRaceNameString = 645;  // E string of the first race's name (one race per string)
+constexpr std::size_t kCustomNameFont = 4;
+constexpr std::size_t kCustomHeadingFont = 4;
+constexpr std::size_t kCustomOptionFont = 2;
+constexpr std::uint8_t kCustomShadow = 119;
+constexpr std::int32_t kCustomLabelOffset = 20;  // option text x from the box
+constexpr std::int32_t kCustomDotWidth = 4;
+constexpr std::int32_t kCustomLeaderGap = 6;  // a dot is drawn while its start is this close to the cost or closer
+constexpr render::Point kCustomPicksRight{304, 449};
+constexpr render::Point kCustomScoreRight{453, 449};
+
+// Text colour slots of an option by look: glyph value 1 (the shaded part) and 2 (the body), by palette index.
+struct CustomLook {
+    std::uint8_t shade;
+    std::uint8_t body;
+};
+constexpr CustomLook kCustomLooks[3] = {{145, 149}, {122, 157}, {137, 145}};  // available, selected, disabled
+
+std::array<CustomOption, 9 * 3 + 4 + 22> make_custom_options() {
+    std::array<CustomOption, 9 * 3 + 4 + 22> o{};
+    std::size_t n = 0;
+    for (std::size_t g = 0; g < sim::kStatGroups; ++g) {
+        const std::size_t column = g < 5 ? 0 : 1;
+        const std::size_t row = g < 5 ? g : g - 5;
+        for (std::size_t j = 0; j < 3; ++j) {
+            o[n++] = {CustomOptionKind::stat,
+                      g,
+                      j,
+                      column,
+                      {kCustomBoxX[column], kCustomFirstBoxY + kCustomGroupPitch * static_cast<std::int32_t>(row) +
+                                                kCustomOptionPitch * static_cast<std::int32_t>(j)}};
+        }
+    }
+    for (std::size_t j = 0; j < sim::kGovernments; ++j) {
+        o[n++] = {CustomOptionKind::government,
+                  0,
+                  j,
+                  1,
+                  {kCustomBoxX[1],
+                   kCustomFirstBoxY + kCustomGroupPitch * 4 + kCustomOptionPitch * static_cast<std::int32_t>(j)}};
+    }
+    for (std::size_t a = 0; a < sim::kAbilityOptions; ++a) {
+        o[n++] = {CustomOptionKind::ability,
+                  0,
+                  a,
+                  2,
+                  {kCustomBoxX[2], kCustomFirstBoxY + kCustomAbilityPitch * static_cast<std::int32_t>(a)}};
+    }
+    return o;
+}
+
+// The index of an option's text in the pick name list.
+std::size_t custom_name_index(const CustomOption& o) {
+    switch (o.kind) {
+        case CustomOptionKind::stat:
+            return 4 * o.group + 1 + o.index;
+        case CustomOptionKind::government:
+            return 37 + o.index;
+        case CustomOptionKind::ability:
+            return 42 + o.index;
+    }
+    return 0;
+}
+
+sim::PickLook custom_look(const sim::CustomRace& r, const sim::RaceRules& rules, const CustomOption& o) {
+    switch (o.kind) {
+        case CustomOptionKind::stat:
+            return r.stat_look(rules, o.group, o.index);
+        case CustomOptionKind::government:
+            return r.government_look(rules, o.index);
+        case CustomOptionKind::ability:
+            return r.ability_look(rules, o.index);
+    }
+    return sim::PickLook::available;
+}
+
+int custom_cost(const sim::RaceRules& rules, const CustomOption& o) {
+    switch (o.kind) {
+        case CustomOptionKind::stat:
+            return rules.stat_cost[o.group][o.index];
+        case CustomOptionKind::government:
+            return rules.government_cost[o.index];
+        case CustomOptionKind::ability:
+            return rules.ability_cost[o.index];
+    }
+    return 0;
+}
+
+void draw_right_aligned(Surface& surface, const render::FontSet& fonts, const render::TextStyle& style,
+                        render::Point right, const std::string& text) {
+    render::draw_text(surface.pixels(), fonts, style, {right.x - render::text_width(fonts, style, text), right.y}, text,
+                      nullptr);
+}
+
+}  // namespace
+
+const std::array<CustomOption, 9 * 3 + 4 + 22>& custom_options() {
+    static const auto options = make_custom_options();
+    return options;
+}
+
+Expected<std::shared_ptr<const CustomRaceArt>, std::string> load_custom_race_art(Assets& assets,
+                                                                                 const sim::RaceRules& rules,
+                                                                                 std::uint8_t race) {
+    auto art = std::make_shared<CustomRaceArt>();
+    art->rules = rules;
+    Loader l(assets, "custom race");
+    if (auto pal = palette_entry(l, assets, kNewGamePalette)) {
+        art->base_palette = pal->colours;
+        art->pointer_images = pal;
+    }
+    art->background_palette = l.palette_part(kRaceOpt, kRaceOptBackground);
+    art->background = l.sprite(kRaceOpt, kRaceOptBackground);
+    art->name_bar = l.sprite("PATCH13.LBX", 0);
+    art->boxes[0] = l.sprite(kRaceOpt, 1, 0);
+    art->boxes[1] = l.sprite(kRaceOpt, 1, 1);
+    art->boxes[2] = l.sprite(kRaceOpt, 5, 0);
+    art->buttons[0] = l.sprite(kRaceOpt, 2, 0);
+    art->buttons[1] = l.sprite(kRaceOpt, 3, 0);
+    auto fonts = assets.fonts();
+    if (fonts) {
+        art->fonts = *fonts;
+    } else {
+        l.note(fonts.error());
+    }
+    auto names = content::load_pick_names(assets.files(), assets.language());
+    if (names) {
+        art->names = std::move(*names);
+    } else {
+        l.note(names.error());
+    }
+    auto e = assets.e_strings();
+    if (e) {
+        auto n = (*e)->at(kRaceNameString + race % sim::kRaceCount);
+        art->race_name = n ? std::string{*n} : std::string{};
+    } else {
+        l.note(e.error());
+    }
+    if (!l.error().empty()) {
+        return Unexpected<std::string>{l.error()};
+    }
+    return std::shared_ptr<const CustomRaceArt>{std::move(art)};
+}
+
+void draw_custom_race(Surface& surface, const CustomRaceArt& art, const CustomRaceState& state) {
+    start_screen(surface, art.base_palette, art.pointer_images);
+    if (art.background_palette) {
+        surface.apply(*art.background_palette);
+    }
+    surface.draw(*art.background, {0, 0});
+    surface.draw(*art.name_bar, kCustomNameBarAt);
+    const render::FontSet& fonts = *art.fonts;
+    // Group headings.
+    render::TextStyle heading;
+    heading.font = kCustomHeadingFont;
+    heading.colours = {122, 157, 150, 150, 150, 150, 150, 150};
+    heading.outline_style = 1;
+    heading.outline_colour = kCustomShadow;
+    heading.outline_slot0 = std::uint8_t{0};  // the shade pixels cast a black shadow
+    const auto name = [&](std::size_t i) { return i < art.names.size() ? art.names[i] : std::string{}; };
+    for (std::size_t g = 0; g < 9; ++g) {
+        const std::size_t column = g < 5 ? 0 : 1;
+        const std::size_t row = g < 5 ? g : g - 5;
+        render::draw_text(
+            surface.pixels(), fonts, heading,
+            {kCustomBoxX[column] - 2, kCustomHeadingY + kCustomGroupPitch * static_cast<std::int32_t>(row)},
+            name(4 * g), nullptr);
+    }
+    render::draw_text(surface.pixels(), fonts, heading, {kCustomBoxX[1] - 2, kCustomHeadingY + kCustomGroupPitch * 4},
+                      name(36), nullptr);
+    render::draw_text(surface.pixels(), fonts, heading, {kCustomBoxX[2] - 2, kCustomHeadingY}, name(41), nullptr);
+    // The options: box, label, dotted leader, cost.
+    for (const CustomOption& o : custom_options()) {
+        const sim::PickLook look = custom_look(state.race, art.rules, o);
+        const auto k = static_cast<std::size_t>(look);
+        surface.draw(*art.boxes[look == sim::PickLook::selected ? 1 : (look == sim::PickLook::disabled ? 2 : 0)],
+                     o.box);
+        render::TextStyle text;
+        text.font = kCustomOptionFont;
+        text.colours = {kCustomLooks[k].shade, kCustomLooks[k].body, kCustomLooks[k].body, kCustomLooks[k].body,
+                        kCustomLooks[k].body,  kCustomLooks[k].body, kCustomLooks[k].body, kCustomLooks[k].body};
+        text.outline_style = 1;
+        text.outline_colour = kCustomShadow;
+        text.outline_slot0 = std::uint8_t{0};
+        const std::string label = name(custom_name_index(o));
+        const std::string cost = std::to_string(custom_cost(art.rules, o));
+        const std::int32_t x = o.box.x + kCustomLabelOffset;
+        const std::int32_t cost_x = kCustomCostRight[o.column] - render::text_width(fonts, text, cost);
+        render::draw_text(surface.pixels(), fonts, text, {x, o.box.y}, label, nullptr);
+        // The leader starts a pixel before the label's end and runs while a dot still fits before the cost.
+        for (std::int32_t dot = x + render::text_width(fonts, text, label) - 1; dot + kCustomLeaderGap <= cost_x;
+             dot += kCustomDotWidth) {
+            render::draw_text(surface.pixels(), fonts, text, {dot, o.box.y}, ".", nullptr);
+        }
+        render::draw_text(surface.pixels(), fonts, text, {cost_x, o.box.y}, cost, nullptr);
+    }
+    surface.draw(*art.buttons[0], kCustomClearAt);
+    surface.draw(*art.buttons[1], kCustomAcceptAt);
+    // The name of the race and the two counters.
+    render::TextStyle name_style;
+    name_style.font = kCustomNameFont;
+    name_style.colours = {122, 157, 150, 150, 150, 150, 150, 150};
+    render::draw_text(surface.pixels(), fonts, name_style, kCustomNameAt, state.name, nullptr);
+    render::TextStyle counter;
+    counter.font = 3;
+    counter.colours = {122, 157, 157, 157, 157, 157, 157, 157};
+    counter.outline_style = 1;
+    counter.outline_colour = kCustomShadow;
+    counter.outline_slot0 = std::uint8_t{0};
+    draw_right_aligned(surface, fonts, counter, kCustomPicksRight, std::to_string(state.race.picks_left(art.rules)));
+    // The percent sign sits a pixel further right than its advance says (verified with 100% and 200%).
+    const std::string score = std::to_string(state.race.score_percent(art.rules));
+    const std::int32_t score_x = kCustomScoreRight.x - render::text_width(fonts, counter, score + "%");
+    render::draw_text(surface.pixels(), fonts, counter, {score_x, kCustomScoreRight.y}, score, nullptr);
+    render::draw_text(surface.pixels(), fonts, counter,
+                      {score_x + render::text_width(fonts, counter, score) + 1, kCustomScoreRight.y}, "%", nullptr);
+}
+
+CustomRaceScreen::CustomRaceScreen(std::shared_ptr<const CustomRaceArt> art, const sim::CustomRace& start,
+                                   Accept accept)
+    : art_(std::move(art)), accept_(std::move(accept)) {
+    state_.race = start;
+    state_.name = art_->race_name;
+}
+
+Transition CustomRaceScreen::handle(const InputEvent& e) {
+    if (e.button != MouseButton::left) {
+        return Transition::stay();
+    }
+    const auto button_at = [&](render::Point p) -> std::optional<std::size_t> {
+        const std::array<render::Point, 2> at{kCustomClearAt, kCustomAcceptAt};
+        for (std::size_t b = 0; b < 2; ++b) {
+            if (render::Rect{at[b].x, at[b].y, art_->buttons[b]->size.w, art_->buttons[b]->size.h}.contains(p)) {
+                return b;
+            }
+        }
+        return std::nullopt;
+    };
+    if (e.type == InputEvent::Type::mouse_down) {
+        pressed_ = button_at(e.pos);
+        if (pressed_) {
+            return Transition::stay();
+        }
+        for (const CustomOption& o : custom_options()) {
+            const std::int32_t pitch = o.kind == CustomOptionKind::ability ? kCustomAbilityPitch : kCustomOptionPitch;
+            const std::int32_t right = kCustomCostRight[o.column];
+            if (!render::Rect{o.box.x, o.box.y, right - o.box.x, pitch}.contains(e.pos)) {
+                continue;
+            }
+            switch (o.kind) {
+                case CustomOptionKind::stat:
+                    state_.race.click_stat(o.group, o.index);
+                    break;
+                case CustomOptionKind::government:
+                    state_.race.click_government(o.index);
+                    break;
+                case CustomOptionKind::ability:
+                    state_.race.click_ability(o.index);
+                    break;
+            }
+            break;
+        }
+    } else if (e.type == InputEvent::Type::mouse_up) {
+        const auto pressed = pressed_;
+        pressed_.reset();
+        if (pressed && button_at(e.pos) == pressed) {
+            if (*pressed == 0) {
+                state_.race.clear();
+            } else if (accept_ && state_.race.acceptable(art_->rules)) {
+                return accept_(state_.race.to_picks(), state_.name);
+            }
+        }
+    }
+    return Transition::stay();
+}
+
+void CustomRaceScreen::draw(Surface& surface) {
+    draw_custom_race(surface, *art_, state_);
 }
 
 }  // namespace openmoo2::ui

@@ -153,6 +153,16 @@ GalaxyView new_game_galaxy_view(const GeneratedGalaxy& galaxy, const std::vector
         }
         v.stars.push_back(std::move(s));
     }
+    if (own_star >= 0) {
+        // The start fleet orbits the home star; its icon shows the empire's colour (docs/re/new-game.md).
+        FleetSight f;
+        f.owner = 0;
+        f.picture = colour;
+        f.spot = FleetSpot::star_primary;
+        f.star = static_cast<std::uint16_t>(own_star);
+        f.ships = 1;
+        v.fleets.push_back(f);
+    }
     return v;
 }
 
