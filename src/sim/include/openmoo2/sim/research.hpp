@@ -5,6 +5,7 @@
 // no I/O and no clock (ADR 0005). The state is the player record of the original's layout as bytes (record_table.hpp),
 // so every field can be compared with the model (original/tools/research.py) byte for byte. A field is one research
 // slot (ids 0..82), an app one concrete technology (ids 0..211); texts never appear, only ids.
+#include <array>
 #include <cstdint>
 #include <optional>
 #include <vector>
@@ -82,7 +83,39 @@ public:
     // original would not terminate; otherwise true on a breakthrough.
     [[nodiscard]] std::optional<bool> check_breakthrough(int player);
 
+    // ---- choices (section 4) ----
+    // Apps a player may pick as the next target: state 1, in a researchable field below 0x4B (with Tactical Combat off
+    // only apps with the flag). This is the list the AI picks from.
+    [[nodiscard]] std::vector<int> selectable_apps(int player) const;
+    // Choice when nothing is selectable: a repeatable field's app by weight, one draw of 20.
+    [[nodiscard]] int hyper_app();
+    // Highest tier among the known apps 0..0x4A of one kind.
+    [[nodiscard]] int own_best_tier(int player, int kind) const;
+    // The 12 values (best tier of the OTHER players per kind) the value routine reads, computed before each choice.
+    [[nodiscard]] std::array<int, 12> rival_tiers(int player) const;
+    // Value of selectable app `app` for the AI (0 = not wanted).
+    [[nodiscard]] std::uint32_t tech_value(int player, int app, const std::array<int, 12>& rival) const;
+    // The AI's pick of the next research app (weights, speed scaling, personality threshold, roulette). The research
+    // total of PLAYER 0 is used for every AI (a quirk of the original, kept). nullopt = the original would not return.
+    [[nodiscard]] std::optional<int> ai_choose_target_app(int player);
+    // Start-of-turn check of the AI: when its target field is done or a tech was gained, clear the flag and pick a new
+    // target. nullopt = the original would not return; true when a pick was made.
+    [[nodiscard]] std::optional<bool> ai_select_target(int player);
+    // What the human choice dialog lists: per column in screen order the first researchable field of its chain that is
+    // not the current target, with its selectable apps (a placeholder app 0 when none, the one app of a repeatable
+    // field). nullopt = a chain does not end.
+    struct HumanChoice {
+        int column = 0;
+        int field = 0;
+        std::vector<int> apps{};
+    };
+    [[nodiscard]] std::optional<std::vector<HumanChoice>> human_choices(int player) const;
+
 private:
+    [[nodiscard]] int tier_of_field(int f) const {
+        return f < 0 || f >= kResearchFields ? 0 : r_.field_tier[static_cast<std::size_t>(f)];
+    }
+    [[nodiscard]] int kind_bonus(int player, int kind, int app, int w) const;
     void set_u8(int p, int off, int v) { s_.players.w8(p, off, v); }
     [[nodiscard]] bool is_special_field(int f) const;
     void effect(ResearchEffectKind kind, int player, int value) { s_.effects.push_back({kind, player, value}); }

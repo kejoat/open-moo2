@@ -313,3 +313,553 @@ std::optional<bool> Research::check_breakthrough(int player) {
 }
 
 }  // namespace openmoo2::sim
+
+namespace openmoo2::sim {
+namespace {
+
+constexpr int kOffPersonality = 0x28, kOffGoalA = 0x205, kOffGoalB = 0x206, kOffAiDone = 0x59D;
+constexpr std::array<int, 12> kRivalOrder = {0x19, 0x12, 0x0A, 0x13, 0x0C, 0x10, 0x0F, 0x1C, 0x18, 0x1A, 0x15, 0x21};
+constexpr std::uint64_t kMask = 0xFFFFFFFFULL;
+
+constexpr int sb(int v) noexcept {  // signed byte
+    return v >= 128 ? v - 256 : v;
+}
+constexpr bool one_of(int v, std::initializer_list<int> list) noexcept {
+    return std::find(list.begin(), list.end(), v) != list.end();
+}
+
+}  // namespace
+
+std::vector<int> Research::selectable_apps(int player) const {
+    std::vector<int> out;
+    for (int a = 1; a < kResearchApps; ++a) {
+        const int f = r_.app_field[static_cast<std::size_t>(a)];
+        if (app_state(player, a) == 1 &&
+            (s_.options.tactical_combat_off == 0 || r_.app_flag[static_cast<std::size_t>(a)] != 0) && f >= 0 &&
+            f < kFirstRepeatField && field_state(player, f) == 2) {
+            out.push_back(a);
+        }
+    }
+    return out;
+}
+
+int Research::hyper_app() {
+    const int r = static_cast<int>(s_.rng.rnd(0x14));
+    if (r < 0xC) {
+        if (r > 1) {
+            return r > 6 ? 0xCE : 0xCD;
+        }
+        return r == 1 ? 0xCC : -1;
+    }
+    if (r < 0xE) {
+        return 0xCF;
+    }
+    if (r < 0x12) {
+        return 0xD0;
+    }
+    switch (r) {
+        case 0x12:
+            return 0xD1;
+        case 0x13:
+            return 0xD2;
+        case 0x14:
+            return 0xD3;
+        default:
+            return -1;
+    }
+}
+
+int Research::own_best_tier(int player, int kind) const {
+    int best = 0;
+    for (int a = 0; a < kFirstRepeatField; ++a) {
+        if (r_.app_kind[static_cast<std::size_t>(a)] == kind && app_state(player, a) == 3) {
+            best = std::max(best, tier_of_field(r_.app_field[static_cast<std::size_t>(a)]));
+        }
+    }
+    return best;
+}
+
+std::array<int, 12> Research::rival_tiers(int player) const {
+    std::array<int, 12> out{};
+    for (std::size_t i = 0; i < out.size(); ++i) {
+        int best = 0;
+        for (int q = 0; q < s_.num_players; ++q) {
+            if (q != player) {
+                best = std::max(best, own_best_tier(q, kRivalOrder[i]));
+            }
+        }
+        out[i] = best;
+    }
+    return out;
+}
+
+int Research::kind_bonus(int p, int kind, int app, int w) const {
+    const int ga = u8(p, kOffGoalA);
+    const int gb = u8(p, kOffGoalB);
+    const int pers = u8(p, kOffPersonality);
+    if (ga == 0) {
+        if (one_of(kind, {0x1A, 0x1B, 0x19})) {
+            w = 100;
+        }
+    } else if (ga == 1) {
+        if (kind == 0x1A) {
+            w = 50;
+        } else if (kind == 0x13 || kind == 0x1E) {
+            w = 100;
+        } else if (kind == 0x19) {
+            w = 20;
+        }
+    } else if (ga == 2) {
+        if (one_of(kind, {0x15, 0x1D, 0x18})) {
+            w = 100;
+        }
+    } else if (ga == 3) {
+        if (kind == 0x24) {
+            w = 50;
+        } else if (kind == 0x26) {
+            w = 100;
+        }
+    }
+    if (gb == 0) {
+        if (kind == 0x12 || kind == 0x17) {
+            w = 50;
+        }
+    } else if (gb == 1) {
+        if (kind == 0x0F || kind == 0x10) {
+            w = 20;
+        } else if (kind == 0x20) {
+            w = 50;
+        } else if (kind == 0x23) {
+            w = 100;
+        }
+    } else if (gb == 2) {
+        if (kind == 0x12) {
+            w = 50;
+        } else if (kind == 0x14) {
+            w = 100;
+        }
+    } else if (gb == 3) {
+        if (kind == 0x1C) {
+            w = 100;
+        } else if (kind == 0x1A) {
+            w = 20;
+        }
+    } else if (gb == 4) {
+        if (kind == 0x25) {
+            w = 100;
+        }
+    } else if (gb == 5) {
+        if (kind == 0x20 || kind == 0x1F) {
+            w = 100;
+        }
+    } else if (gb == 6) {
+        if (kind == 0x21 || kind == 0x22) {
+            w = 100;
+        }
+    }
+    if (pers == 0) {
+        if (one_of(kind, {0x0C, 0x03, 0x0B})) {
+            w = 100;
+        }
+    } else if (pers == 1) {
+        if (kind == 0x11 || kind == 0x21) {
+            w = 100;
+        }
+    } else if (pers == 2) {
+        if (kind == 0x27) {
+            w = 50;
+        } else if (kind == 0x09 || kind == 0x0A) {
+            w = 100;
+        }
+    } else if (pers == 3) {
+        if (kind == 0x02) {
+            w = 100;
+        }
+    } else if (pers == 4) {
+        if (kind == 0x01 || kind == 0x04) {
+            w = 100;
+        }
+    } else if (pers == 5) {
+        if (kind == 0x00 || kind == 0x04) {
+            w = 100;
+        }
+    }
+    const auto b = [&](int off) { return sb(u8(p, off)); };
+    const int gov_half = econ::td(sb(u8(p, kOffGovernment)), 2);
+    switch (kind) {
+        case 0:
+            if (b(0x8A1) < 0) {
+                w = 100;
+            } else if (b(0x8A1) > 0) {
+                w = 10;
+            }
+            if (u8(p, 0x8B1) != 0) {
+                w = 1;
+            } else if (u8(p, 0x8B0) != 0) {
+                w = 20;
+            }
+            break;
+        case 1:
+            if (b(0x8A2) < 0) {
+                w = 100;
+            }
+            break;
+        case 2:
+            if (b(0x8A3) != 0) {
+                w = 100;
+            }
+            break;
+        case 3:
+            if (b(0x8A4) < 0) {
+                w = 100;
+            } else if (b(0x8A4) > 0) {
+                w = 20;
+            }
+            break;
+        case 4:
+            if (b(0x8A2) > 0) {
+                w = 100;
+            }
+            if (u8(p, 0x8B6) != 0) {
+                w = 1;
+            }
+            break;
+        case 6:
+            if (u8(p, 0x8AC) != 0) {
+                w = 20;
+            }
+            if (b(0x8A0) < 0) {
+                w = 100;
+            } else if (b(0x8A0) > 0) {
+                w = 5;
+            }
+            break;
+        case 0x0C:
+            if (u8(p, 0x8A8) != 0) {
+                w = 50;
+            }
+            if (gov_half == 2) {
+                w = 50;
+            }
+            break;
+        case 0x10:
+            if (b(0x8A7) < 0) {
+                w = 20;
+            }
+            break;
+        case 0x12:
+            if (b(0x8A5) < 0) {
+                w = 50;
+            }
+            break;
+        case 0x19:
+            if (b(0x8A6) < 0) {
+                w = 100;
+            }
+            break;
+        case 0x1B:
+            if (b(0x8A6) > 0) {
+                w = 100;
+            }
+            break;
+        case 0x1C:
+            if (b(0x8A5) > 0) {
+                w = 100;
+            }
+            break;
+        case 0x25:
+            if (u8(p, 0x8BB) != 0) {
+                w = 1;
+            }
+            break;
+        case 0x28:
+            if (gov_half == 3) {
+                w = 1;
+            }
+            break;
+        default:
+            break;
+    }
+    if (app == 5) {
+        if (u8(p, 0x8B8) != 0) {
+            w = 1;
+        }
+    } else if (app == 0x83) {
+        if (u8(p, 0x8AA) != 0) {
+            w = 1;
+        } else if (u8(p, 0x8A9) != 0) {
+            w = 50;
+        }
+    }
+    return w;
+}
+
+std::uint32_t Research::tech_value(int p, int a, const std::array<int, 12>& g) const {
+    const int pers = u8(p, kOffPersonality);
+    if (!may_get(p, a) || app_state(p, a) == 3 || (pers != 100 && a == 0x34)) {
+        return 0;
+    }
+    const auto k = static_cast<std::size_t>(a);
+    const int kind = r_.app_kind[k];
+    const int field = r_.app_field[k];
+    const bool stack = r_.kind_stack[static_cast<std::size_t>(kind)] != 0;
+    const int tier = tier_of_field(field);
+    const int tier_c = std::min(tier, 0x16);
+    const std::int64_t ef = r_.tier_factor[static_cast<std::size_t>(tier_c)];
+    std::int64_t w = kind_bonus(p, kind, a, r_.kind_weight[static_cast<std::size_t>(kind)]);
+    if (pers == 100) {
+        w = static_cast<std::int64_t>(s_.options.difficulty) * s_.options.difficulty * 25 + 50;
+        if (one_of(kind, {0x1A, 0x1B, 0x1D, 0x1E, 0x21, 0x15})) {
+            w *= 4;
+        }
+    }
+    if (stack) {
+        w = s32(w * ef);
+    } else {
+        int prior = 0;
+        for (int i = 0; i < 0xCC; ++i) {
+            if (r_.app_kind[static_cast<std::size_t>(i)] == kind && app_state(p, i) == 3) {
+                prior = tier_of_field(r_.app_field[static_cast<std::size_t>(i)]);
+            }
+        }
+        w = s32(w * ef);
+        if (prior + 3 <= tier_c) {
+            w = econ::tdiv(s32((tier_c - prior) * w), 3);
+        } else if (one_of(kind, {0x0E, 0x10, 0x12, 0x18, 0x19, 0x20, 0x27})) {
+            w = 0;
+        } else {
+            w = econ::tdiv(s32(w * 2), prior + 3 - tier_c);
+        }
+    }
+    // The comparisons below put the tier WEIGHT against a tier of the other players: faithful to the original.
+    const auto scale = [&](int gv) {
+        if (ef < gv) {
+            w = s32(w * (gv - ef));
+        }
+    };
+    if (kind == 0x19) {
+        scale(g[1]);
+    }
+    if (kind == 0x12) {
+        scale(g[0]);
+    }
+    if (kind == 0x13) {
+        scale(g[2]);
+    }
+    if (kind == 0x0A) {
+        scale(g[3]);
+    }
+    if (kind == 0x0C) {
+        scale(g[4]);
+    }
+    if (kind == 0x0F) {
+        scale(g[6]);
+    }
+    if (kind == 8) {
+        if (own_best_tier(p, 0x0F) + own_best_tier(p, 0x10) < static_cast<std::int64_t>((g[6] * 2ULL) & kMask)) {
+            w = s32(w * 2);
+        }
+    }
+    const int ga = u8(p, kOffGoalA);
+    if (ga == 2 && kind == 0x18) {
+        scale(g[7]);
+    }
+    if (ga == 0) {
+        if (kind == 0x1A) {
+            scale(g[11]);
+        }
+    } else if (ga == 1) {
+        if (kind == 0x1A) {
+            scale(g[11]);
+        }
+        if (kind == 0x13) {
+            scale(g[11]);
+        }
+    } else if (ga == 2) {
+        if (kind == 0x15) {
+            scale(g[11]);
+        }
+    }
+    if (s32(s_.options.stardate_x10 - 35000) < 150 && kind == 0x12) {
+        w = s32(w * 2);
+    }
+    std::uint64_t u = static_cast<std::uint64_t>(w) & kMask;
+    if (field_state(p, field) == 3) {
+        u = ((u * 5) & kMask) >> 2;
+    }
+    if (u == 0 && field_state(p, field) == 2) {
+        bool other = false;
+        for (int i = 0; i < 0xCC && !other; ++i) {
+            other = i != a && r_.app_field[static_cast<std::size_t>(i)] == field && app_state(p, i) != 3;
+        }
+        if (!other) {
+            u = static_cast<std::uint64_t>(ef * 10) & kMask;
+        }
+    }
+    return static_cast<std::uint32_t>(u);
+}
+
+std::optional<int> Research::ai_choose_target_app(int p) {
+    const auto rival = rival_tiers(p);
+    bool all_done = true;
+    for (const int f : {0x16, 0x17, 0x1C, 0x1D, 0x37, 0x39}) {
+        all_done = all_done && field_state(p, f) == 3;
+    }
+    std::array<std::uint64_t, kResearchApps> base{};
+    bool any_cand = false;
+    for (int a = 1; a < kResearchApps; ++a) {
+        const int f = r_.app_field[static_cast<std::size_t>(a)];
+        if (app_state(p, a) == 1 &&
+            (s_.options.tactical_combat_off == 0 || r_.app_flag[static_cast<std::size_t>(a)] != 0) &&
+            f < kFirstRepeatField && field_state(p, f) == 2) {
+            std::int64_t v = tech_value(p, a, rival);
+            if (all_done) {
+                if (f == 4) {
+                    v = s32(v * 2);
+                }
+                if (a == 0x72) {
+                    v = s32(v * 2);
+                }
+                if (a == 0x33) {
+                    v = s32(v * 5);
+                }
+                if (f == 0x49) {
+                    v = s32(v * 2);
+                }
+                if (v == 0) {
+                    v = 1;
+                }
+            } else {
+                v = is_special_field(f) ? v + 1 : 0;
+            }
+            any_cand = true;
+            base[static_cast<std::size_t>(a)] = static_cast<std::uint64_t>(v) & kMask;
+        }
+    }
+    std::uint64_t best = 0;
+    std::array<std::uint64_t, kResearchApps> weights{};
+    if (any_cand) {
+        std::uint64_t rp = static_cast<std::uint32_t>(research_total(0));
+        if (rp == 0) {
+            rp = 1;
+        }
+        std::int64_t limit = 15;
+        int passes = 0;
+        bool found = false;
+        while (!found) {
+            if (++passes > 80) {
+                return std::nullopt;  // no tech finishable at any limit: the original would hang
+            }
+            for (int a = 1; a < kResearchApps; ++a) {
+                const auto k = static_cast<std::size_t>(a);
+                if (base[k] == 0) {
+                    weights[k] = 0;
+                    continue;
+                }
+                std::uint64_t turns =
+                    (static_cast<std::uint64_t>(r_.field_cost[static_cast<std::size_t>(r_.app_field[k])]) / rp) & kMask;
+                if (turns == 0) {
+                    turns = 1;
+                }
+                if (limit < static_cast<std::int64_t>(turns)) {
+                    weights[k] = 0;
+                    continue;
+                }
+                const std::uint64_t v = ((base[k] * static_cast<std::uint64_t>(limit)) & kMask) / turns;
+                best = std::max(best, v);
+                found = true;
+                weights[k] = v;
+            }
+            limit = econ::tdiv(limit * 3, 2);
+        }
+    }
+    if (s_.options.difficulty != 0 && best != 0) {
+        const int pers = u8(p, kOffPersonality);
+        for (int a = 1; a < kResearchApps; ++a) {
+            auto& w = weights[static_cast<std::size_t>(a)];
+            bool keep = true;
+            if (pers == 0 || pers == 5) {
+                keep = ((w * 2) & kMask) >= best;
+            } else if (pers == 1 || pers == 2) {
+                keep = ((w * 6) & kMask) >= best;
+            } else if (pers == 3 || pers == 4) {
+                keep = ((w * 5) & kMask) >= ((best << 2) & kMask);
+            }
+            if (!keep) {
+                w = 0;
+            }
+        }
+    }
+    if (best == 0) {
+        return hyper_app();
+    }
+    std::uint64_t total = 0;
+    for (const auto w : weights) {
+        total += w;
+    }
+    total &= kMask;
+    if (total == 0) {
+        return -1;
+    }
+    std::uint64_t r = s_.rng.rnd(static_cast<std::uint32_t>(total));
+    std::size_t i = 0;
+    while (i + 1 < weights.size() && weights[i] < r) {
+        r -= weights[i];
+        ++i;
+    }
+    return static_cast<int>(i);
+}
+
+std::optional<bool> Research::ai_select_target(int p) {
+    const bool again = field_state(p, u8(p, kOffTarget)) == 3 || u8(p, kOffGainFlag) != 0;
+    set_u8(p, kOffGainFlag, 0);
+    if (!again) {
+        return false;
+    }
+    const auto pick = ai_choose_target_app(p);
+    if (!pick) {
+        return std::nullopt;
+    }
+    const int app = *pick & 0xFF;
+    set_u8(p, kOffTargetApp, app);
+    set_u8(p, kOffTarget, app < kResearchApps ? r_.app_field[static_cast<std::size_t>(app)] & 0xFF : 0xFF);
+    if (u8(p, kOffTarget) > 0x4A) {
+        set_u8(p, kOffAiDone, 1);
+    }
+    return true;
+}
+
+std::optional<std::vector<Research::HumanChoice>> Research::human_choices(int p) const {
+    std::vector<HumanChoice> out;
+    const int target = u8(p, kOffTarget);
+    for (const int col : r_.column_order) {
+        int f = r_.column_chain_start[static_cast<std::size_t>(col - 1)];
+        int steps = 0;
+        while (f != 0 && !(field_state(p, f) == 2 && f != target)) {
+            f = r_.field_next[static_cast<std::size_t>(f)];
+            if (++steps > kResearchFields) {
+                return std::nullopt;
+            }
+        }
+        if (f == 0) {
+            continue;
+        }
+        HumanChoice c{col, f, {}};
+        if (f < kFirstRepeatField) {
+            for (const int a : r_.field_apps[static_cast<std::size_t>(f)]) {
+                if (app_state(p, a) == 1 && c.apps.size() < 4) {
+                    c.apps.push_back(a);
+                }
+            }
+            if (c.apps.empty()) {
+                c.apps.push_back(0);
+            }
+        } else {
+            c.apps.push_back(f + 0x81);
+        }
+        out.push_back(std::move(c));
+    }
+    return out;
+}
+
+}  // namespace openmoo2::sim

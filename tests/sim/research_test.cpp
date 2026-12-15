@@ -50,6 +50,47 @@ Outcome run_research_op(Research& r, ResearchState& s, const research_cases::Op&
             out.result = v.value_or(false) ? 1 : 0;
             break;
         }
+        case 10: {
+            const auto v = r.selectable_apps(p);
+            out.list.assign(v.begin(), v.end());
+        } break;
+        case 11:
+            out.result = r.hyper_app();
+            break;
+        case 12: {
+            const auto v = r.rival_tiers(p);
+            out.list.assign(v.begin(), v.end());
+            break;
+        }
+        case 13:
+            out.result = r.tech_value(p, static_cast<int>(op.x), r.rival_tiers(p));
+            break;
+        case 14: {
+            const auto v = r.ai_choose_target_app(p);
+            out.error = !v.has_value();
+            out.result = v.value_or(0);
+            break;
+        }
+        case 15: {
+            const auto v = r.ai_select_target(p);
+            out.error = !v.has_value();
+            out.result = v.value_or(false) ? 1 : 0;
+            break;
+        }
+        case 16: {
+            const auto v = r.human_choices(p);
+            out.error = !v.has_value();
+            for (const auto& c : v.value_or(std::vector<Research::HumanChoice>{})) {
+                out.list.push_back(c.column);
+                out.list.push_back(c.field);
+                out.list.push_back(static_cast<std::int32_t>(c.apps.size()));
+                out.list.insert(out.list.end(), c.apps.begin(), c.apps.end());
+            }
+            break;
+        }
+        case 17:
+            out.result = r.own_best_tier(p, static_cast<int>(op.x));
+            break;
         default:
             FAIL("research operation " << op.code << " is not ported yet");
     }
@@ -115,4 +156,13 @@ TEST_CASE("research: a changed rule value is noticed by the cases (negative cont
     ResearchRules c = good;
     c.field_next[3] = (good.field_next[3] + 1) % kResearchFields;
     CHECK(count_bad(c) > 0);
+    ResearchRules d = good;
+    d.kind_weight[3] += 1;
+    CHECK(count_bad(d) > 0);
+    ResearchRules e = good;
+    e.tier_factor[5] += 1;
+    CHECK(count_bad(e) > 0);
+    ResearchRules f = good;
+    f.column_chain_start[2] = good.column_chain_start[3];
+    CHECK(count_bad(f) > 0);
 }
