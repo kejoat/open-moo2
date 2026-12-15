@@ -12,6 +12,7 @@
 #include <string>
 #include <vector>
 
+#include "combat_cases_auto.inc"
 #include "combat_cases_beam.inc"
 #include "combat_cases_bonus.inc"
 #include "combat_cases_damage.inc"
@@ -134,7 +135,18 @@ inline void wire(Combat& c, CaseWorld& w) {
             return dmg;
         };
     }
+    h.best_missile = [](int p) { return 14 + (p * 5) % 7; };
+    h.best_beam = [](int p) { return 1 + (p * 3) % 13; };
+    h.best_bomb = [](int p) { return 21 + p % 6; };
+    h.best_shield = [](int p) { return (p * 2 + 1) % 6; };
+    h.best_beam_attack = [](int p) { return (p * 11) % 50; };
+    h.hull_special = [](int p, int hull) { return 32 + (p + hull) % 8; };
     auto* log = &w.log;
+    h.remove_building = [log](int colony, int kind) {
+        log->insert(log->end(), {5, colony, kind});
+        return (colony * 7 + kind * 3) % 60 + 5;
+    };
+    h.ship_prepare = [log](int idx) { log->insert(log->end(), {6, idx}); };
     h.destroy_ship = [log](int t, int how) { log->insert(log->end(), {1, t, how}); };
     h.kill_missile = [log](int m) { log->insert(log->end(), {2, m}); };
     h.retarget_missile = [log](int m) { log->insert(log->end(), {3, m}); };
@@ -206,6 +218,54 @@ inline Ret run_op(Combat& c, const std::string& op, const std::vector<std::int64
         r = {0};
     } else if (op == "missile_killer") {
         r = {c.missile_killer(I(0), I(1), I(2), I(3))};
+    } else if (op == "q_basic") {
+        r = {c.q_target(I(0)), c.q_target_strongest(I(0))};
+    } else if (op == "q_damage") {
+        c.q_damage(I(0), I(1));
+        r = {0};
+    } else if (op == "q_volley") {
+        std::optional<int> v;
+        switch (I(0)) {
+            case 0:
+                v = c.q_beams(I(1), I(2));
+                break;
+            case 1:
+                v = c.q_missiles(I(1), I(2));
+                break;
+            case 2:
+                v = c.q_specials(I(1), I(2));
+                break;
+            default:
+                c.q_bombs(I(1));
+                break;
+        }
+        r = {v ? *v : -99};
+    } else if (op == "q_special38") {
+        c.q_special38(I(0));
+        r = {0};
+    } else if (op == "q_colony_damage") {
+        c.q_colony_damage();
+        r = {0};
+    } else if (op == "q_rounds") {
+        const int res = c.q_rounds(I(0));
+        r = {s16(res), c.state().turn, c.state().attacker_count, c.state().defender_count};
+    } else if (op == "q_load") {
+        std::vector<int> ships;
+        for (std::size_t k = 4; k < a.size(); ++k) {
+            ships.push_back(I(k));
+        }
+        c.q_load_side(ships, I(0), I(1), I(2), I(3));
+        r = {c.state().count, c.state().colony_flags};
+    } else if (op == "colony_hp") {
+        r = {c.colony_hit_points() & 0xFFFF};
+    } else if (op == "leader_bonuses") {
+        std::vector<int> fleet;
+        for (std::size_t k = 6; k < a.size(); ++k) {
+            fleet.push_back(I(k));
+        }
+        std::array<int, 5> best{I(1), I(2), I(3), I(4), I(5)};
+        c.leader_combat_bonuses(fleet, I(0), best);
+        r.assign(best.begin(), best.end());
     } else {
         FAIL("unknown combat case op '" << op << "'");
     }
@@ -237,6 +297,10 @@ inline std::string run_case(const char* text, const CombatRules& rules, std::uin
     s.defender_player = static_cast<int>(w.params["def"]);
     s.colony_slot = static_cast<int>(w.params["cslot"]);
     s.count = static_cast<int>(w.params["count"]);
+    s.turn = static_cast<int>(w.params["turn"]);
+    s.attacker_count = static_cast<int>(w.params["acount"]);
+    s.defender_count = static_cast<int>(w.params["dcount"]);
+    s.colony_flags = static_cast<int>(w.params["cflags"]);
     std::vector<std::vector<std::uint8_t>> expect(7);
     for (int k = 0; k < 7; ++k) {
         apply_runs(table_of(s, k).bytes(), pc.get("in" + std::to_string(k)));

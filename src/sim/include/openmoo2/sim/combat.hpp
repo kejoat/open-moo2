@@ -46,6 +46,15 @@ inline constexpr int w_id = 0 /* s16 */, w_count = 2, w_arc = 3, w_mods = 4 /* u
 }
 }  // namespace sf
 
+// Offsets in an auto-resolve record (0x21 bytes; slot 0 is the colony).
+namespace qf {
+inline constexpr int owner = 0, hull_class = 1, ship = 2 /* s16 */, aux = 4 /* s16 */,
+                     state = 6 /* 0 alive, 1 just died, 2 dead */, leader = 7 /* s16 */, shield = 9 /* s16 */,
+                     missile_weapon = 0xB, beam_weapon = 0xD, bomb_weapon = 0xF, special_weapon = 0x11,
+                     missile_defence = 0x13, beam_defence = 0x15, beam_attack = 0x17, beam_bonus = 0x19,
+                     missile_bonus = 0x1B, hit_points = 0x1D, damage = 0x1F;  // all s16
+}  // namespace qf
+
 // Offsets in a missile / fighter stack record.
 namespace mf {
 inline constexpr int weapon = 0 /* s16 */, owner = 2 /* s16 */, ship = 4 /* s16 */, target = 6 /* s16 */,
@@ -161,6 +170,15 @@ struct CombatHooks {
     std::function<void(int)> retarget_missile = [](int) {};
     std::function<void(int, int)> destroy_ship = [](int, int) {};  // (ship, how)
     std::function<int()> planet_defences = []() { return 0; };
+    // auto-resolve loader (0x416cf): best known components of a player, outside combat
+    std::function<int(int)> best_missile = [](int) { return 0; };
+    std::function<int(int)> best_beam = [](int) { return 0; };
+    std::function<int(int)> best_bomb = [](int) { return 0; };
+    std::function<int(int)> best_shield = [](int) { return 0; };
+    std::function<int(int)> best_beam_attack = [](int) { return 0; };
+    std::function<int(int, int)> hull_special = [](int, int) { return 0; };  // special weapon of a player for a hull
+    std::function<void(int)> ship_prepare = [](int) {};                      // campaign ship about to be loaded
+    std::function<int(int, int)> remove_building = [](int, int) { return 40; };  // (colony, kind) -> its strength
 };
 
 class Combat {
@@ -225,6 +243,28 @@ public:
     int missile_damage_per_hit(int m);
     [[nodiscard]] int weakest_shield(int t) const;
     void resolve_missile(int m, int x, int y);
+
+    // ---- auto-resolve: Tactical Combat off (section 9) ----
+    [[nodiscard]] int q_target(int a);
+    [[nodiscard]] int q_target_strongest(int a) const;
+    void q_damage(int t, int dmg);
+    std::optional<int> q_beams(int a, int t);
+    int q_missiles(int a, int t);
+    int q_specials(int a, int t);
+    void q_bombs(int a);
+    void q_special38(int i);
+    void q_colony_damage();
+    // The round loop 0x40410..0x40648; `strongest_damage` = the maximum damage of weapon 38. Result = attacker count
+    // minus defender count (after 50 rounds: 0 if no defender is left, else -1).
+    int q_rounds(int strongest_damage);
+    [[nodiscard]] int colony_hit_points();
+    // The loader of one side (0x416cf); `ships` = campaign ship indices (`n` of them), empty for a colony-only side.
+    void q_load_side(const std::vector<int>& ships, int n, int bonus_a, int bonus_b, int stack1);
+    // Leader fleet bonuses (0x40034): keeps the largest of the five skill bonuses in `best` (helm, ordnance,
+    // engineering, weapons, lore).
+    void leader_combat_bonuses(const std::vector<int>& fleet, int n, std::array<int, 5>& best) const;
+    [[nodiscard]] int leader_skill_b(int officer) const;
+    [[nodiscard]] int leader_engineer(int officer) const;
 
     // ---- turn effects ----
     void recharge_shields();
