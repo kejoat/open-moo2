@@ -1,0 +1,60 @@
+#include "openmoo2/sim/research_rules.hpp"
+
+#include "rule_read.hpp"
+
+namespace openmoo2::sim {
+
+using namespace rule_read;
+
+Expected<ResearchRules, std::string> ResearchRules::from_rule_file(const RuleFile& f) {
+    ResearchRules r;
+    OPENMOO2_TRY(read_table(f, "research.field", kResearchFields, 3, 0, 1'000'000,
+                            [&r](std::uint32_t row, std::uint32_t col, std::int32_t v) {
+                                (col == 0 ? r.field_cost : col == 1 ? r.field_next : r.field_tier)[row] = v;
+                            }));
+    OPENMOO2_TRY(read_table(f, "research.app", kResearchApps, 3, -1, 255,
+                            [&r](std::uint32_t row, std::uint32_t col, std::int32_t v) {
+                                (col == 0 ? r.app_field : col == 1 ? r.app_flag : r.app_kind)[row] = v;
+                            }));
+    OPENMOO2_TRY(read_table(f, "research.kind", kResearchKinds, 2, 0, 255,
+                            [&r](std::uint32_t row, std::uint32_t col, std::int32_t v) {
+                                (col == 0 ? r.kind_weight : r.kind_stack)[row] = v;
+                            }));
+    OPENMOO2_TRY(row(f, "research.tier_factor", r.tier_factor, 0, 1'000'000));
+    OPENMOO2_TRY(row(f, "research.column_chain_start", r.column_chain_start, 0, kResearchFields - 1));
+    OPENMOO2_TRY(row(f, "research.column_order", r.column_order, 1, kResearchColumns));
+    OPENMOO2_TRY(scalar(f, "research.hyper_step", r.hyper_step, 0, 1'000'000));
+    // Cross checks: every index a rule table holds must point into a table, or a lookup would leave it.
+    const auto where = [&f](std::string_view name) { return at(*f.find(name), name); };
+    for (int i = 0; i < kResearchFields; ++i) {
+        if (r.field_next[static_cast<std::size_t>(i)] >= kResearchFields) {
+            return Unexpected{where("research.field") + " row " + std::to_string(i + 1) + ": next field " +
+                              std::to_string(r.field_next[static_cast<std::size_t>(i)]) + " is not a field"};
+        }
+    }
+    for (int a = 0; a < kResearchApps; ++a) {
+        const auto k = static_cast<std::size_t>(a);
+        if (r.app_field[k] >= kResearchFields || r.app_kind[k] < 0 || r.app_kind[k] >= kResearchKinds ||
+            r.app_flag[k] > 1) {
+            return Unexpected{where("research.app") + " row " + std::to_string(a + 1) + ": field " +
+                              std::to_string(r.app_field[k]) + ", flag " + std::to_string(r.app_flag[k]) + ", kind " +
+                              std::to_string(r.app_kind[k]) + " outside the tables"};
+        }
+        if (r.app_field[k] == 0 || r.app_field[k] == 0x4A || r.app_field[k] < 0) {
+            continue;  // start techs, the unused field and never researchable apps have no slot
+        }
+        auto& slots = r.field_apps[static_cast<std::size_t>(r.app_field[k])];
+        std::size_t free_slot = 0;
+        while (free_slot < slots.size() && slots[free_slot] != 0) {
+            ++free_slot;
+        }
+        if (free_slot == slots.size()) {
+            return Unexpected{where("research.app") + " row " + std::to_string(a + 1) + ": field " +
+                              std::to_string(r.app_field[k]) + " has more than 4 apps"};
+        }
+        slots[free_slot] = a;
+    }
+    return r;
+}
+
+}  // namespace openmoo2::sim

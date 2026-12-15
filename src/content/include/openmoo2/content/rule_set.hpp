@@ -9,6 +9,7 @@
 #include "openmoo2/core/expected.hpp"
 #include "openmoo2/core/rule_file.hpp"
 #include "openmoo2/sim/economy_rules.hpp"
+#include "openmoo2/sim/research_rules.hpp"
 #include "openmoo2/sim/galaxy_rules.hpp"
 
 namespace openmoo2::content {
@@ -29,6 +30,7 @@ inline constexpr std::string_view kClassicRuleSet = "classic-1.31";
 struct GameRules {
     sim::GalaxyRules galaxy{};
     sim::EconomyRules economy{};
+    sim::ResearchRules research{};
 };
 [[nodiscard]] Expected<GameRules, std::string> load_game_rules(const std::filesystem::path& root,
                                                                std::string_view base = kClassicRuleSet,

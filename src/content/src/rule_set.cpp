@@ -105,6 +105,11 @@ Expected<GameRules, std::string> load_game_rules(const std::filesystem::path& ro
         return Unexpected{economy.error()};
     }
     out.economy = *economy;
+    auto research = sim::ResearchRules::from_rule_file(*set);
+    if (!research) {
+        return Unexpected{research.error()};
+    }
+    out.research = *research;
     return out;
 }
 

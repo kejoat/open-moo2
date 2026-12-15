@@ -1,0 +1,372 @@
+# Research rule values, Classic = official 1.31 (docs/re/research.md; format: docs/tools/rule-tables.md).
+# Numbers only. Own names. Written by original/tools/research_rules.py from the 1.31 build; the tech tree itself
+# (which technology sits in which field) is structure of the data, not of the code, so it is a table here.
+# A field is one research slot (ids 0..82), an app one concrete technology (ids 0..211); texts never appear.
+# Version differences: the field and app tables are equal in 1.30 and 1.31 (ruletables.py diff 1.30 1.31fr); 1.1 differs
+# from 1.30 in a few entries (diff 1.1 1.30: one field entry and the flag of five apps), a later overlay set.
+openmoo2-rules 1
+ruleset classic-1.31
+
+# row = field id 0..82; columns = research cost in RP, next field of the chain, tier (the AI reads it)
+# fields 0x4B..0x52 (75..82) are the repeatable fields that end every chain
+table research.field 83 3
+  0 0 0
+  400 34 5
+  650 47 6
+  150 21 3
+  80 3 2
+  250 41 4
+  4500 32 13
+  250 36 4
+  1500 11 9
+  250 2 4
+  150 73 3
+  2000 67 10
+  2000 6 10
+  2000 46 10
+  1500 25 9
+  400 60 5
+  1150 65 8
+  4500 70 13
+  80 1 2
+  1150 8 8
+  400 62 5
+  250 20 4
+  50 9 1
+  80 5 2
+  3500 33 12
+  2750 24 11
+  3500 61 12
+  1500 72 9
+  50 56 1
+  50 4 1
+  2750 17 11
+  150 66 3
+  6000 82 14
+  4500 49 13
+  900 35 7
+  1150 44 8
+  650 45 6
+  3500 38 12
+  4500 40 13
+  6000 69 14
+  10000 76 16
+  900 13 7
+  6000 58 14
+  1150 12 8
+  1500 30 9
+  900 27 7
+  2750 37 11
+  1150 53 8
+  10000 80 16
+  6000 81 14
+  4500 48 13
+  4500 39 13
+  2000 59 10
+  2000 50 10
+  900 16 7
+  50 23 1
+  150 15 3
+  50 31 1
+  7500 78 15
+  3500 51 12
+  900 14 7
+  4500 71 13
+  650 63 6
+  900 19 7
+  2750 26 11
+  1500 52 9
+  250 54 4
+  3500 42 12
+  15000 79 17
+  15000 77 17
+  7500 75 15
+  7500 68 15
+  2000 64 10
+  650 43 6
+  15000 74 22
+  15000 0 18
+  15000 0 18
+  15000 0 18
+  15000 0 18
+  15000 0 18
+  15000 0 18
+  15000 0 18
+  15000 0 18
+
+# row = app id 0..211; columns = its field (-1 = never researchable, 0 = start tech), flag (1 = also
+# available when Tactical Combat is off), kind of the technology 0..41 (the AI weighs by it)
+table research.app 212 3
+  0 1 0
+  49 1 27
+  48 1 32
+  42 1 7
+  63 1 17
+  73 1 5
+  24 1 0
+  24 1 2
+  24 1 1
+  36 1 15
+  13 1 19
+  13 1 18
+  13 1 21
+  4 1 28
+  20 1 8
+  58 1 9
+  8 1 11
+  63 0 35
+  12 1 5
+  47 1 4
+  5 0 23
+  25 1 2
+  3 1 1
+  8 0 31
+  19 1 15
+  21 0 17
+  66 1 27
+  62 1 9
+  17 0 20
+  70 1 0
+  74 1 38
+  11 1 30
+  0 1 5
+  7 1 33
+  45 1 33
+  64 1 33
+  61 1 33
+  68 1 33
+  26 0 37
+  1 1 6
+  29 1 9
+  23 1 22
+  6 1 13
+  14 1 12
+  25 1 25
+  74 1 33
+  56 0 29
+  74 1 26
+  1 0 20
+  67 1 1
+  67 1 4
+  9 1 39
+  51 1 5
+  71 1 37
+  51 1 26
+  58 1 22
+  4 0 31
+  7 1 28
+  28 1 25
+  14 0 29
+  37 1 38
+  18 1 7
+  70 1 11
+  22 0 36
+  63 1 29
+  6 1 13
+  4 1 30
+  20 1 9
+  46 1 0
+  55 1 22
+  31 1 26
+  5 1 19
+  5 1 18
+  31 1 16
+  70 1 7
+  32 1 3
+  33 1 2
+  6 1 13
+  64 1 26
+  16 1 26
+  36 1 38
+  26 1 34
+  3 0 31
+  42 1 30
+  30 1 2
+  37 1 27
+  60 1 40
+  18 1 0
+  38 1 18
+  37 1 17
+  38 1 27
+  39 1 14
+  6 1 13
+  71 1 23
+  36 1 23
+  40 1 18
+  41 1 18
+  41 1 26
+  47 1 39
+  65 1 17
+  57 1 26
+  57 1 16
+  72 1 28
+  29 1 8
+  7 1 26
+  39 1 38
+  2 1 21
+  34 1 6
+  53 1 17
+  23 1 9
+  49 1 25
+  64 1 28
+  52 0 34
+  53 1 4
+  15 1 12
+  54 1 26
+  54 1 24
+  50 1 32
+  40 1 19
+  55 1 19
+  55 1 18
+  22 1 21
+  56 1 25
+  74 1 26
+  27 1 15
+  -1 0 38
+  68 0 37
+  52 1 26
+  52 1 16
+  68 1 10
+  61 1 10
+  16 1 1
+  3 1 9
+  19 1 9
+  45 1 10
+  43 1 3
+  60 1 2
+  59 1 26
+  59 1 16
+  40 1 21
+  59 1 38
+  49 1 40
+  2 1 4
+  60 1 25
+  62 1 15
+  0 1 16
+  38 1 21
+  30 1 12
+  72 1 28
+  47 1 21
+  74 0 17
+  14 1 27
+  8 1 1
+  74 0 34
+  11 1 1
+  56 1 2
+  62 1 1
+  57 1 24
+  15 0 36
+  15 1 36
+  39 1 24
+  41 0 34
+  1 1 0
+  10 1 5
+  20 1 3
+  74 1 28
+  0 1 12
+  22 1 39
+  29 1 9
+  42 1 9
+  69 1 17
+  26 0 38
+  27 0 37
+  27 1 12
+  69 1 9
+  25 1 27
+  65 1 14
+  71 0 36
+  44 1 0
+  21 1 17
+  66 1 14
+  66 1 24
+  34 1 12
+  35 1 0
+  48 1 39
+  69 1 17
+  19 1 22
+  22 1 32
+  16 0 35
+  23 1 22
+  46 1 35
+  9 1 32
+  21 0 35
+  17 1 6
+  50 1 39
+  33 1 40
+  45 1 36
+  72 0 5
+  44 1 0
+  61 1 28
+  73 1 11
+  74 1 32
+  50 1 21
+  53 1 32
+  75 1 41
+  76 1 41
+  77 1 41
+  78 1 41
+  79 1 41
+  80 1 41
+  81 1 41
+  82 1 41
+
+# row = technology kind 0..41; columns = base weight of the AI, stacking flag (1 = no "better than what
+# I have" scaling)
+table research.kind 42 2
+  50 1
+  50 1
+  50 1
+  50 1
+  50 1
+  20 1
+  20 1
+  20 1
+  10 1
+  50 1
+  20 0
+  5 1
+  10 1
+  50 0
+  50 0
+  10 1
+  10 0
+  50 1
+  20 0
+  20 0
+  5 0
+  20 0
+  50 1
+  10 0
+  10 0
+  10 0
+  20 0
+  5 1
+  20 0
+  5 1
+  10 0
+  10 1
+  50 0
+  50 0
+  10 1
+  5 1
+  10 0
+  5 0
+  5 0
+  50 0
+  50 1
+  5 0
+
+# columns = tier 0..22: weight of the tier in the AI value
+table research.tier_factor 1 23
+  0 1 3 6 12 22 36 62 102 172 292 492 812 1372 2372 3972 6372 9972 10400 10800 11200 11600 12000
+
+# columns = research branch 1..8 (column of the choice dialog): first field of its chain
+table research.column_chain_start 1 8
+  18 55 57 29 7 22 28 10
+
+# columns = position on the screen 1..8: the branch shown there
+table research.column_order 1 8
+  4 2 6 8 7 1 3 5
+
+# extra cost of a repeatable field per completion so far
+value research.hyper_step 10000
