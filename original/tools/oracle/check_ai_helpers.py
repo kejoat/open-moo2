@@ -21,6 +21,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent))
 import ai_buildings as B  # noqa: E402
 import ai_tech as T  # noqa: E402
+import ai_power as PW  # noqa: E402
 import ai_stage as ST  # noqa: E402
 import ai_travel as V  # noqa: E402
 import movement as M  # noqa: E402
@@ -41,6 +42,7 @@ G_DIFFICULTY, G_COLONY_INFO, G_STAR_COUNTS = 0x191CB0, 0x1A21EC, 0x1A21F8
 G_RANGE_EXT, G_RANGE, G_BASE_WORTH, G_PLANET_COUNT = 0x1A2200, 0x1A2214, 0x17B554, 0x1919A2
 FRAME_UPDATE = 0xFE8BE
 FN_TURNS, FN_STOP_TURNS, G_TURNS, G_STOP_CACHE, NEB_COUNT, GRID_TBL = 0xFFBD6, 0xD3576, 0x1A21E8, 0x1A21B8, 0x191F0D, 0x1882A4
+FN_VS_SHIPS, FN_IN_NEBULA, FN_VS_PLANET, G_TACTICAL = 0x5EF17, 0x5EF09, 0x5F379, 0x191CB4
 FN_STAGE, G_STAR_STAGE, G_BASE_STAGE = 0xDBE84, 0x1A21E0, 0x1A2210
 FN_RATINGS, FN_REFIT, FN_BEST_PLANET, G_AITECH, RNG_STATE = 0xDC47C, 0xD33D1, 0xD8C79, 0x1A21D0, 0x1B1E34
 FN_UNCOLONIZED, FN_COLONY_WORTH, FN_PROXIMITY, FN_BASE = 0xD27A7, 0xD2CAE, 0xD2AEA, 0xD302E
@@ -510,8 +512,178 @@ def stage_stage(env: Env, rng: random.Random, n: int, control: str | None) -> li
     return errs
 
 
+def mutate_power(save: bytes, rng: random.Random) -> bytes:
+    """`mutate_worth` plus ship records with weapons, leaders and the player bytes the strength routines read."""
+    b = bytearray(mutate_worth(save, rng))
+    g = E.Game.from_save(bytes(b))
+    for p in range(g.num_players):
+        po = E.PLAYER_OFF + p * E.PLAYER_SIZE
+        for t in range(0x117, 0x117 + 212):
+            if rng.random() < 0.7:
+                b[po + t] = rng.choice((0, 0, 3, 3, 3, 1, 2))
+        for off in (0x8A5, 0x8A6):
+            b[po + off] = rng.choice((0, 5, 10, 0xF6, 0xFB, 20))
+        b[po + 0x8BC] = rng.choice((0, 1))
+        b[po + 0x8BD] = rng.choice((0, 1))
+    for lid in range(E.LEADER_SLOTS):
+        lo = E.LEADER_OFF + lid * E.LEADER_SIZE
+        struct.pack_into("<H", b, lo + 0x24, rng.choice((0, 59, 60, 149, 300, 500, 1000, 5000)))
+        b[lo + 0x2B] = rng.choice((0, 0x40, 0x80, 0xC0, 0x10))
+        b[lo + 0x3A] = rng.randrange(g.num_players)
+        b[lo + 0x37] = 0
+    n_ships = g.num_ships
+    for i in range(n_ships):
+        so = E.SHIP_OFF + i * E.SHIP_SIZE
+        b[so + 0x63] = rng.choice([rng.randrange(g.num_players)] * 6 + [8, 9, 10, 11, 12, 13, 14])
+        b[so + 0x5D] = b[so + 0x63]
+        b[so + 0x10] = rng.randrange(6)
+        b[so + 0x12] = rng.randrange(6)
+        b[so + 0x13] = rng.randrange(7)
+        b[so + 0x15] = rng.randrange(6)
+        b[so + 0x16] = rng.randrange(7)
+        b[so + 0x71] = rng.randrange(5)
+        for k in range(5):
+            b[so + 0x17 + k] = rng.choice((0, 0, rng.getrandbits(8)))
+        for slot in range(8):
+            wid = rng.choice((0, 0, rng.randrange(46), 0x1F, 0x1E, 0x1D, 0x1C, 0x22, 0x0D, 0x24, rng.randrange(46)))
+            sb = so + 0x1C + 8 * slot
+            struct.pack_into("<h", b, sb, wid)
+            b[sb + 2] = rng.choice((0, 1, 2, 5, 20))
+            b[sb + 3] = rng.choice((1, 1, 2, 3, 6, 12, 30))
+            struct.pack_into("<H", b, sb + 5, rng.choice((0, 2, 4, 0x40, 0x42, rng.getrandbits(16) & 0x7FFF, 0x4000, 0x80)))
+            b[sb + 7] = rng.choice((0, 1, 2, 3))
+        struct.pack_into("<h", b, so + 0x74, rng.choice((-1, -1, rng.randrange(E.LEADER_SLOTS))))
+        struct.pack_into("<H", b, so + 0x7B, rng.choice((0, 0, 5, 40, 300, 2000)))
+        struct.pack_into("<H", b, so + 0x7D, rng.choice((0, 0, 5, 40, 300, 2000)))
+        b[so + 0x13] = rng.choice((0, 1, 2))      # also the monsters' structure flag
+    return bytes(b)
+
+
+def power_world(env: Env, g: "E.Game", tactical_off: int, control: str | None = None) -> "PW.PowerWorld":
+    crew = [list(r) for r in combat_rules.parse_tables()["combat.crew"]]
+    drive = PW.DRIVE_DEFENCE if control != "quirk" else (0, 6, 8, 10, 12, 14, 17)      # a planted table error
+    return PW.PowerWorld(g, S.read_rules(), crew, tactical_off, drive)
+
+
+def stage_strength(env: Env, rng: random.Random, n: int, control: str | None) -> list[str]:
+    errs, o = [], env.o
+    rules = S.read_rules()
+    for tech, typ in enumerate(S.tech_types(rules)):
+        o.w8(0x176085 + 13 * tech, typ)
+    for k in range(n + 1):
+        save = env.saves[k % len(env.saves)] if k == 0 else mutate_power(env.saves[k % len(env.saves)], rng)
+        g, _, _ = load_case(env, save, rng)
+        tactical_off = rng.choice((0, 0, 1))
+        o.w8(G_TACTICAL, tactical_off)
+        o.w8(0x191CB4, tactical_off)
+        pw = power_world(env, g, tactical_off, control)
+        ships0 = env.st.read_table("ship")
+        for _ in range(30):
+            if g.num_ships == 0:
+                break
+            i, foe = rng.randrange(g.num_ships), rng.choice(list(range(g.num_players)) * 3 + [8, 9, 10, 12, 14])
+            fn, model = rng.choice(((FN_VS_SHIPS, PW.strength_vs_ships), (FN_IN_NEBULA, PW.strength_in_nebula)))
+            try:
+                got = o.call(fn, eax=i, edx=foe, max_insn=5_000_000).eax
+            except Exception as e:                                      # noqa: BLE001
+                errs.append(f"strength case {k} ship {i} foe {foe}: oracle error {e}")
+                env.st.write_table("ship", ships0)
+                g.ships.data[:] = ships0[:len(g.ships.data)]
+                continue
+            orig_ships = env.st.read_table("ship")
+            try:
+                want = model(pw, i, foe)
+            except ZeroDivisionError:
+                want = -1
+            if control == "table" and want > 0:
+                want ^= 1
+            bump("strength > 0", int(want > 0))
+            bump("strength capped", int(want == 64000))
+            bump(f"strength tactical off {tactical_off}", 1)
+            if got != want & 0xFFFFFFFF or orig_ships[:len(g.ships.data)] != bytes(g.ships.data):
+                errs.append(f"strength case {k} ship {i} owner {g.ships.i8(i, 0x63)} foe {foe} off {tactical_off} fn {fn:#x}: orig {got} model {want}"
+                            + (" (ship table differs)" if orig_ships[:len(g.ships.data)] != bytes(g.ships.data) else ""))
+            env.st.write_table("ship", ships0)
+            g.ships.data[:] = ships0[:len(g.ships.data)]
+    return errs
+
+
+def stage_bombstrength(env: Env, rng: random.Random, n: int, control: str | None) -> list[str]:
+    errs, o = [], env.o
+    out = o.alloc(16)
+    for k in range(n + 1):
+        save = env.saves[k % len(env.saves)] if k == 0 else mutate_power(env.saves[k % len(env.saves)], rng)
+        g, _, _ = load_case(env, save, rng)
+        tactical_off = rng.choice((0, 0, 1))
+        o.w8(G_TACTICAL, tactical_off)
+        pw = power_world(env, g, tactical_off, control)
+        for _ in range(30):
+            if g.num_ships == 0:
+                break
+            i = rng.randrange(g.num_ships)
+            try:
+                want = tuple(PW.strength_vs_planetary_shield(pw, i))
+            except ZeroDivisionError:                       # the original divides by zero here: no real ship has 0 hits
+                bump("bomb strength skipped (0 hits)", 1)
+                continue
+            o.write(out, bytes(16))
+            o.call(FN_VS_PLANET, eax=i, edx=out, max_insn=5_000_000)
+            got = struct.unpack("<4H", o.read(out, 8))
+            if control == "table":
+                want = (want[0] ^ 1,) + want[1:]
+            bump("bomb strength > 0", int(any(want)))
+            if got != want:
+                errs.append(f"bombstrength case {k} ship {i} off {tactical_off}: orig {got} model {want}")
+    return errs
+
+
+def stage_powerparts(env: Env, rng: random.Random, n: int, control: str | None) -> list[str]:
+    """The small routines the strength rating is built from, one by one."""
+    errs, o = [], env.o
+    rules = S.read_rules()
+    for tech, typ in enumerate(S.tech_types(rules)):
+        o.w8(0x176085 + 13 * tech, typ)
+    out3 = o.alloc(16)
+    for k in range(n + 1):
+        save = env.saves[k % len(env.saves)] if k == 0 else mutate_power(env.saves[k % len(env.saves)], rng)
+        g, _, _ = load_case(env, save, rng)
+        tactical_off = rng.choice((0, 0, 1))
+        o.w8(G_TACTICAL, tactical_off)
+        pw = power_world(env, g, tactical_off, control)
+        ships0 = env.st.read_table("ship")
+        for _ in range(25):
+            if g.num_ships == 0:
+                break
+            i, foe = rng.randrange(g.num_ships), rng.choice(list(range(g.num_players)) * 2 + [8, 9, 10, 12, 14])
+            owner = g.ships.i8(i, 0x63)
+            checks = []
+            checks.append(("max_hits", o.call(0x5F2F6, eax=i, max_insn=2_000_000).eax & 0xFFFF, PW.max_hits(pw, i) & 0xFFFF))
+            checks.append(("current_hits", o.call(0x5F2C3, eax=i, max_insn=2_000_000).eax & 0xFFFF, PW.current_hits(pw, i) & 0xFFFF))
+            st = rng.choice((0, 1, 100, 5000, 40000))
+            mods = rng.getrandbits(16)
+            checks.append(("modified", o.call(0x5EE27, eax=st, edx=mods).eax, PW.modified_weapon_strength(pw, st, mods)))
+            h = rng.choice((-300, -5, 0, 1, 50, 99, 100, 101, 140, 400, 3000))
+            checks.append(("hits_modifier", o.call(0x5EED4, eax=h & 0xFFFF).eax & 0xFFFFFFFF, PW.strength_hits_modifier(h) & 0xFFFFFFFF))
+            checks.append(("base_defence", o.call(0x5EAE9, eax=foe).eax & 0xFFFF, PW.base_defence(pw, foe) & 0xFFFF))
+            if owner < 8:
+                checks.append(("point_defence", o.call(0x5699C, eax=owner).eax & 0xFFFF, PW.best_point_defence_weapon(pw, owner)))
+            checks.append(("shield_value", o.call(0x5F871, eax=foe, edx=foe).eax & 0xFFFF, PW.shield_value_of(pw, foe) & 0xFFFF))
+            if not tactical_off:
+                o.write(out3, bytes(16))
+                o.call(0x54E5B, eax=i, edx=out3, ebx=out3 + 4, ecx=out3 + 8, max_insn=2_000_000)
+                checks.append(("attack_bonus", struct.unpack("<h", o.read(out3 + 8, 2))[0], PW.attack_bonus(pw, i)))
+            for name, got, want in checks:
+                if control == "table" and name == "modified":
+                    want ^= 1
+                bump("parts " + name, 1)
+                if got != want:
+                    errs.append(f"powerparts case {k} {name} ship {i} owner {owner} foe {foe} off {tactical_off}: orig {got} model {want}")
+            env.st.write_table("ship", ships0)
+    return errs
+
+
 STAGES = {"uncolonized": stage_uncolonized, "colony": stage_colony, "proximity": stage_proximity, "base": stage_base,
-          "techrec": stage_techrec, "refit": stage_refit, "turns": stage_turns, "stopturns": stage_stopturns, "stage": stage_stage}
+          "techrec": stage_techrec, "refit": stage_refit, "turns": stage_turns, "stopturns": stage_stopturns, "stage": stage_stage, "strength": stage_strength, "powerparts": stage_powerparts, "bombstrength": stage_bombstrength}
 
 
 def run_checks(a) -> int:
