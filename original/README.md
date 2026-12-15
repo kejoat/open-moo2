@@ -471,6 +471,16 @@ in two passes, also with a biased stand-in RNG whose draw arguments are compared
 over 3 turns behave as modelled. Open (stand-ins in the model): assembling the AI's offers, the partner choice, the
 tech swap and the audience answer.
 
+## Random events (#109, [`docs/re/events.md`](../docs/re/events.md))
+
+*Verified 2026-12-15:* event creation, the per-turn effects, the victim/colony/star/ship pickers, the lucky roll, the
+monster setter and the slot reset are modelled in `tools/events.py` and oracle-checked (28 checks x 1,500 random
+worlds, creation 4,000, two seeds and two saves; whole tables, event slots, globals, RNG state and calls into other
+subsystems equal; negative control caught). Injected events of several kinds behaved live as modelled. Findings:
+slots 30 and 31 are not events but the domination tally and a timed roll; one gift event pays `rnd(50) + 50`; one
+monster's strength is research x (2 x difficulty + `rnd(8)`). Rules per kind (preconditions, effects, end) in the
+doc. Open: forced creation live (covered by the oracle only); a few callees are stand-ins.
+
 ## Leaders (#112, [`docs/re/leaders.md`](../docs/re/leaders.md))
 
 *Verified 2026-12-15:* `tools/leaders.py` models the offer chance, pick and roll, experience and levels, release,
