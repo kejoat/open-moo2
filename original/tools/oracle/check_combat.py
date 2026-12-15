@@ -85,10 +85,11 @@ def rules_from(o: Oracle) -> C.Rules:
 class World:
     """One emulator with the combat blocks allocated once; `load` copies a model state in, `diff` compares."""
 
-    def __init__(self, exe: str) -> None:
+    def __init__(self, exe: str, n_missiles: int = N_MISSILES) -> None:
         self.o = Oracle.from_exe(exe)
+        self.n_missiles = n_missiles
         self.ships = self.o.alloc(N_SHIPS * C.SHIP_REC)
-        self.missiles = self.o.alloc(N_MISSILES * C.MISSILE_REC)
+        self.missiles = self.o.alloc(n_missiles * C.MISSILE_REC)
         self.players = self.o.alloc(N_PLAYERS * C.PLAYER_REC)
         self.leaders = self.o.alloc(N_LEADERS * C.LEADER_REC)
         self.qships = self.o.alloc(N_SHIPS * C.QSHIP_REC)
@@ -184,8 +185,9 @@ def best_armour(owner: int) -> int:
 
 
 # --- random states -------------------------------------------------------------------------------------------------
-def random_battle(rng: random.Random, rules: C.Rules, *, nebula: int | None = None, w: World | None = None) -> C.Battle:
-    b = C.Battle(N_SHIPS, rules, Moo2Rng(rng.getrandbits(32)), n_missiles=N_MISSILES, n_players=N_PLAYERS,
+def random_battle(rng: random.Random, rules: C.Rules, *, nebula: int | None = None, w: World | None = None,
+                  n_missiles: int = N_MISSILES) -> C.Battle:
+    b = C.Battle(N_SHIPS, rules, Moo2Rng(rng.getrandbits(32)), n_missiles=n_missiles, n_players=N_PLAYERS,
                  n_leaders=N_LEADERS)
     b.officer_level, b.best_drive = officer_level, best_drive
     b.best_computer, b.best_armour = best_computer, best_armour
@@ -348,7 +350,7 @@ def check_facing(w: World, n: int, rng: random.Random):
 def _state_case(w: World, rng: random.Random, fn_model, fn_emu, nebula=None, prep=None):
     """Run one random state through model and original; return a mismatch description or None. `prep(b)` may
     adjust the random state before it is loaded."""
-    b = random_battle(rng, w.rules, nebula=nebula, w=w)
+    b = random_battle(rng, w.rules, nebula=nebula, w=w, n_missiles=w.n_missiles)
     if prep:
         prep(b)
     w.load(b)
