@@ -1,0 +1,179 @@
+// The research box list (docs/re/research-screen.md) with the shipped Classic research rules and hand-made player
+// records; no game data.
+#include "openmoo2/sim/research_view.hpp"
+
+#include <algorithm>
+#include <catch2/catch_test_macros.hpp>
+#include <filesystem>
+
+#include "openmoo2/content/rule_set.hpp"
+
+using namespace openmoo2;
+
+namespace {
+
+constexpr int kOffFieldState = 0xC4, kOffAppState = 0x117, kOffCompletions = 0x1D1, kOffAccumulated = 0x1EB,
+              kOffTargetField = 0x321, kOffTargetApp = 0x322, kOffCreative = 0x8B5;
+
+sim::ResearchRules classic_rules() {
+    const auto file =
+        content::load_rule_set(std::filesystem::path(OPENMOO2_SOURCE_DIR) / "data" / "rules", content::kClassicRuleSet);
+    REQUIRE(file.has_value());
+    const auto rules = sim::ResearchRules::from_rule_file(*file);
+    REQUIRE(rules.has_value());
+    return *rules;
+}
+
+// One player (record 0) with typed access to the fields the box reads.
+struct World {
+    sim::ResearchState s{};
+    sim::ResearchRules t = classic_rules();
+    World() { s.num_players = 1; }
+    void field_state(std::size_t f, int v) { s.players.w8(0, kOffFieldState + static_cast<int>(f), v); }
+    void app_state(std::size_t a, int v) { s.players.w8(0, kOffAppState + static_cast<int>(a), v); }
+    void completions(std::size_t f, int v) { s.players.w8(0, kOffCompletions + static_cast<int>(f), v); }
+    void accumulated(std::uint32_t v) { s.players.w32(0, kOffAccumulated, v); }
+    void target(int field, int app) {
+        s.players.w8(0, kOffTargetField, field);
+        s.players.w8(0, kOffTargetApp, app);
+    }
+    void creative(bool v) { s.players.w8(0, kOffCreative, v ? 1 : 0); }
+    [[nodiscard]] Expected<sim::ResearchBoxView, std::string> view(bool box_mode = true) const {
+        return sim::research_box_view(s, 0, t, box_mode);
+    }
+};
+
+// A start-like state: every chain's first researchable field is state 2 with its apps selectable.
+World start_world() {
+    World w;
+    for (const std::int32_t start : w.t.column_chain_start) {
+        w.field_state(static_cast<std::size_t>(start), 2);
+    }
+    for (std::size_t f = 1; f < sim::kResearchFields; ++f) {
+        for (const std::int32_t app : w.t.field_apps[f]) {
+            if (app != 0 && w.s.players.u8(0, kOffFieldState + static_cast<int>(f)) == 2) {
+                w.app_state(static_cast<std::size_t>(app), 1);
+            }
+        }
+    }
+    return w;
+}
+
+}  // namespace
+
+TEST_CASE("research box: the special fields and the player check", "[sim][research]") {
+    CHECK(sim::is_special_research_field(22));
+    CHECK(sim::is_special_research_field(57));
+    CHECK_FALSE(sim::is_special_research_field(4));
+    World w = start_world();
+    auto bad = sim::research_box_view(w.s, 3, w.t);
+    REQUIRE_FALSE(bad);
+    CHECK(bad.error().find("player 3") != std::string::npos);
+}
+
+TEST_CASE("research box list: one slot per column in screen order, the target field included", "[sim][research]") {
+    World w = start_world();
+    const sim::ResearchRules& t = w.t;
+    w.target(7, t.field_apps[7][1]);  // column 5's start field (not special): screen position 7
+    auto v = w.view();
+    REQUIRE(v);
+    for (std::size_t pos = 0; pos < sim::kResearchColumns; ++pos) {
+        const sim::ResearchSlot& slot = v->slots[pos];
+        REQUIRE(slot.present);
+        CHECK(slot.column == t.column_order[pos]);
+        CHECK(slot.field == t.column_chain_start[static_cast<std::size_t>(slot.column) - 1]);
+        CHECK(slot.remaining == t.field_cost[slot.field]);
+    }
+    CHECK(v->slots[7].target);
+    CHECK_FALSE(v->slots[0].target);
+    REQUIRE(v->slots[7].lines.size() >= 2);
+    CHECK_FALSE(v->slots[7].lines[0].bright);
+    CHECK(v->slots[7].lines[1].bright);        // the target app
+    CHECK_FALSE(v->slots[0].lines[0].bright);  // not the target's slot
+    CHECK_FALSE(v->slots[7].all_lines);
+    // The advisor dialog skips the target field: the chain moves on to the next researchable field of the column.
+    w.field_state(static_cast<std::size_t>(t.field_next[7]), 2);
+    auto advisor = w.view(false);
+    REQUIRE(advisor);
+    CHECK(advisor->slots[7].field == t.field_next[7]);
+}
+
+TEST_CASE("research box list: costs, empty columns, placeholder and Creative / special targets", "[sim][research]") {
+    World w = start_world();
+    const sim::ResearchRules& t = w.t;
+    w.accumulated(100);
+    auto v = w.view();
+    REQUIRE(v);
+    // Remaining cost never goes below 0.
+    for (const sim::ResearchSlot& slot : v->slots) {
+        CHECK(slot.remaining == std::max(t.field_cost[slot.field] - 100, 0));
+    }
+    // Column 8 (screen position 3) emptied: no researchable field in its chain.
+    w.field_state(static_cast<std::size_t>(t.column_chain_start[7]), 1);
+    // Column 3 (position 6): its field has no selectable app -> one placeholder line.
+    for (const std::int32_t app : t.field_apps[static_cast<std::size_t>(t.column_chain_start[2])]) {
+        if (app != 0) {
+            w.app_state(static_cast<std::size_t>(app), 0);
+        }
+    }
+    v = w.view();
+    REQUIRE(v);
+    CHECK_FALSE(v->slots[3].present);
+    REQUIRE(v->slots[6].lines.size() == 1);
+    CHECK(v->slots[6].lines[0].placeholder);
+    CHECK(v->slots[6].lines[0].app == 0);
+    // A Creative player's target slot highlights every line; so does a special field being the target.
+    w.target(t.column_chain_start[4], 0);  // column 5 (position 7)
+    w.creative(true);
+    v = w.view();
+    REQUIRE(v);
+    CHECK(v->slots[7].all_lines);
+    for (const sim::ResearchLine& line : v->slots[7].lines) {
+        CHECK(line.bright);
+    }
+    w.creative(false);
+    w.target(22, 0);  // a special field: column 6's start field (screen position 2)
+    v = w.view();
+    REQUIRE(v);
+    CHECK(v->slots[2].target);
+    CHECK(v->slots[2].all_lines);
+}
+
+TEST_CASE("research box list: a repeatable field counts one completion more while the box is open", "[sim][research]") {
+    World w = start_world();
+    const sim::ResearchRules& t = w.t;
+    // Column 1's chain is done: its first researchable field is the repeatable field 75.
+    for (std::int32_t f = t.column_chain_start[0]; f != 0 && f < 75; f = t.field_next[static_cast<std::size_t>(f)]) {
+        w.field_state(static_cast<std::size_t>(f), 3);
+    }
+    w.field_state(75, 2);
+    w.completions(75, 2);
+    w.accumulated(20000);
+    w.target(75, 75 + 0x81);
+    auto v = w.view();
+    REQUIRE(v);
+    const sim::ResearchSlot& slot = v->slots[5];  // column 1 is at screen position 5
+    REQUIRE(slot.present);
+    CHECK(slot.field == 75);
+    CHECK(slot.repeatable);
+    CHECK(slot.repeat_number == 3);
+    CHECK(slot.remaining == 15000 + 10000 * 3 - 20000);  // verified against the original: 25000
+    REQUIRE(slot.lines.size() == 1);
+    CHECK(slot.lines[0].app == 75 + 0x81);
+    CHECK_FALSE(slot.lines[0].bright);  // the numeral makes its text differ from the target app's
+    CHECK(slot.target);
+    // The advisor dialog does not bump the counter.
+    auto advisor = w.view(false);
+    REQUIRE(advisor);
+    CHECK(advisor->slots[5].present == false);  // the target field itself is skipped, the chain has no other field
+}
+
+TEST_CASE("research box list: a chain that never ends is an error", "[sim][research]") {
+    World w;
+    sim::ResearchRules& t = w.t;
+    t.field_next[18] = 1;
+    t.field_next[1] = 18;  // a loop without a researchable field
+    auto v = w.view();
+    REQUIRE_FALSE(v);
+    CHECK(v.error().find("column 1") != std::string::npos);
+}

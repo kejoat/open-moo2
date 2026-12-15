@@ -1,0 +1,149 @@
+# The research screen ("change current research" box): opening, layout, texts, colours, input
+
+Status 2026-12-15 (issue #126). How the 1.31 original shows the research choice box when the player clicks the research
+readout of the galaxy map, in own words with own names (`labels.csv`). Sources: static reading of the 1.31 EXE in Ghidra
+(a private copy of the shared project) and headless DOSBox Staging 0.83.1 captures of the English 1.31 install. The rules
+behind the boxes (which field a column shows, the cost, the points) are in [`research.md`](research.md) (sections 3 and 4);
+pictures: [`formats/lbx-images.md`](formats/lbx-images.md); fonts: [`formats/lbx-fonts.md`](formats/lbx-fonts.md); text
+tables: [`formats/lbx-text.md`](formats/lbx-text.md). No game texts here: techs appear as `tech #N` (index N of the tech
+name table).
+
+**Marks:** *verified* = reproduced pixel for pixel against raw captures by a throw-away Python compositor (all 472 x 480
+pixels of the box, three saves; only the 64 transparent corner pixels differ, they show the map below, and the pulsing
+highlight colour, section 6). *static* = read in the code, not compared with a capture. *hypothesis* = a guess.
+
+## 1. The two dialogs of one routine
+
+One routine (`research_dialog_run`) serves two dialogs; a flag selects them:
+
+| | **box** (flag 1, this document) | **advisor dialog** (flag 0, static + one capture) |
+|---|---|---|
+| opened by | a left click on the research readout of the galaxy map (the fifth box of the right panel), verified | the start of a turn when the player has no valid target (research.md 4.1), verified by one capture |
+| screen | drawn **on top of the galaxy map** (the map below is not redrawn: its frame and the right panel stay) | opaque, a full screen with the research advisor picture on the left |
+| background | `TECHSEL.LBX` 14 (472 x 480) at (80, 0), palette part 224..239 | `TECHSEL.LBX` 0 (472 x 480) at (161, 0) (palette part 149..191); the advisor picture is a race picture of the research advisor archive (not examined) |
+| headline | part of the background picture | part of the background picture |
+| header pictures | `TECHSEL.LBX` 15..22 | `TECHSEL.LBX` 1..8 |
+| bottom button | `TECHSEL.LBX` 27 (92 x 19, two frames) | `TECHSEL.LBX` 13 (24 x 24, a different control; not examined) |
+| slot table | `0x17C1D5` | `0x17C1B5` (same 8 positions, 81 pixels further right) |
+| colour sets | `0x17C26F` (palette entries 0xE1..0xE9) | `0x17C247` (0xF1..0xF9) |
+| the list | built with the **current target field set to 0 first**, so the field being researched is listed in its column | built with the real target: the target field is skipped (research.md 4.1) |
+| pick | sets target field and app, the box closes | the same |
+
+The remake implements the **box** (this document). The advisor dialog has the same eight slots and the same text rules;
+it is a follow-up (issue text in the hand-over).
+
+## 2. Layout of the box (verified)
+
+Everything in screen pixels of the 640 x 480 screen. The box is drawn once over the map and redrawn when the hover state
+changes.
+
+1. **Background** `TECHSEL.LBX` 14 at (80, 0): the frame, the eight empty slot boxes, the headline strip and the bottom
+   bar. Its palette part (colours 224..239) is applied first (colours 224..232 are the greens of the texts, 233..238 blues,
+   239 the pulsing highlight colour); the base palette stays the map's (`FONTS.LBX` palette 0 plus the map frame part).
+   64 pixels at the four corners are transparent.
+2. **Eight header pictures**, one per slot: `TECHSEL.LBX` 15 + p for the slot at screen position p (0..7), frame 0, drawn at
+   (slot x + 6, slot y). Frame 1 is the pressed look (used while a header is clicked, static).
+3. **Cancel button** `TECHSEL.LBX` 27 frame 0 at (269, 452) (frame 1 = pressed).
+4. **Texts** of the filled slots (section 3). A slot without a field (its column has nothing researchable) shows only its
+   header picture.
+
+**Slot positions** (table `0x17C1D5`, pairs of u16; the slot box is 218 x 82 pixels, its outline in the hover state is
+(x - 2, y + 18) to (x + 215, y + 99) inclusive):
+
+| position p | 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 |
+|---|---|---|---|---|---|---|---|---|
+| x | 95 | 322 | 95 | 322 | 95 | 322 | 95 | 322 |
+| y | 30 | 31 | 135 | 135 | 240 | 240 | 347 | 347 |
+
+**Which column is at which position** (table `0x17C23F`, u8[8]): position p shows column 4, 2, 6, 8, 7, 1, 3, 5 (the same
+order as in research.md 4.1); the column's first field is `tbl_research_chain_start[column]`. The header picture index
+follows the **position** (15 + p), not the column.
+
+## 3. Texts (verified; fonts of `FONTS.LBX` entry 0, glyph rules in `formats/lbx-fonts.md`)
+
+| Text | Font | Position | Colour set |
+|---|---|---|---|
+| **field title** | 4 (height 15) | (x, y + 21), left aligned | normal, or **target** set when the field is the current target |
+| **cost** = `"%i " + unit`, right aligned | 3 (height 13) | right edge: x + 212, so the first glyph at x + 212 - (width - 1); y + 2 | as the title |
+| **app line** i = 0..3 | 3 | (x + 10, y + 40 + 15 i) | target set when the slot's field is the target **and** the line is bright (below), else normal |
+
+- **Title text**: the field's name, index f of the tech name table (`TECHNAME.LBX`, entry = language number, headerless packed
+  strings: field f = string f, app a = string 83 + a, verified for the 83 + 212 ids). A **repeatable field** (f >= 0x4B) has no
+  name of its own in the box: its title is one fixed text of the E strings (number 644 counted from the first string of the
+  block) and its single line is the name of app f + 0x81 (the tech name table string 83 + app) followed by one space and the
+  **Roman numeral of the dialog's counter** (next point), no numeral when the counter is 0 or above 20.
+- **Counters are bumped while the box is open (verified):** on opening, the eight completion counters of the repeatable
+  fields (player +0x1D1 + 0x4B ..) are **saved and increased by one**, on leaving they are restored. So the box shows the
+  numeral and the cost of the **next** completion. Verified: counter 2 in the save, target field 0x4B, points 20000 -> cost
+  shown 25000 (= 15000 + 10000 x 3 - 20000) and the numeral for 3; after the pick the memory holds 2 again.
+- **Cost number**: `max(cost - accumulated, 0)` with the bumped counters (research.md 3.1 for the cost). Verified: points 100
+  against a field of cost 80 shows 0, against 250 shows 150.
+- **Unit text** (after the number and a space): chosen by the language byte of the program: 0 (English), 2, 3: the research
+  point abbreviation; 1: the German abbreviation; 4: the Italian one. It lives in the EXE (not in any data archive), so the
+  remake keeps a small own table per language (English default); the German and Italian values are *static*, English verified.
+- **Placeholder**: a field without any selectable app shows one line with the message `BILLTEXT.LBX` number 62 (message
+  archives interleave the six languages: entry = 6 x number + language, verified: entry 372 for English). Verified.
+- **Bright app lines.** With the slot's field being the current target (+0x321): the title and the cost use the **target
+  colour set**. An app line is bright when the player is **Creative** (+0x8B5 = 1) or the field is one of the six special
+  fields (22, 23, 28, 29, 55, 57) - every line, since all apps are given - or when its **name equals the target app's
+  name** (case-insensitive compare of the strings; a repeatable field's line has the numeral appended and so is *never*
+  bright, verified). Other lines and other slots use the normal set. Verified for all four cases.
+
+**Colour sets** (8 bytes each = the eight colour slots of the font, `0x17C26F`; the palette entries are of the box's part):
+
+| set | slots 0..7 |
+|---|---|
+| normal | E1 E4 E4 E4 E3 E3 E4 E5 |
+| hover | E1 E7 E7 E7 E5 E6 E7 E8 |
+| target | E1 E8 E8 E8 E7 E8 E8 E8 |
+| (two more, 0x17C287 and 0x17C28F) | E1 E5 E5 E5 E4 E5 E5 E5 / E1 E4 E4 E4 E3 E3 E4 E4: not seen in use |
+
+No outline (style 0). Slot 0 draws the dark E1 pixels that the glyphs carry at their edges.
+
+## 4. The list the box shows (verified; model `original/tools/research.py` `human_choices`)
+
+Per position p (0..7): column c = order[p]; start at `chain_start[c]` and follow the next-field links to the first field
+with state 2 (researchable). **Unlike the advisor dialog the current target is not skipped** (the dialog clears it while it
+builds the list). No such field: the slot is empty. A field below 0x4B lists its apps with state 1 in slot order (at most 4);
+none: one placeholder line. A repeatable field lists its one app. The list is built when the box opens and not again.
+
+## 5. Input (verified unless marked)
+
+- **Opening**: a left click on the research readout of the right panel (approximately (545, 346) to (615, 416), edges not
+  measured, the click at (575, 380) works). The map keeps running below.
+- **Hover**: the slot under the pointer is highlighted (below). Inside the slot box (the outline rectangle, y 49..129 of the
+  first slot) the line under the pointer is the *current line* of that slot; the current line is remembered when the pointer
+  leaves the lines but stays in the slot (a slot starts with line 0). Measured on slot 0 with two lines: pointer y 52..85 = line
+  0, y 90..129 = line 1 (the border between the lines is 85 .. 90, *hypothesis*: the lines own the rows y + 40 + 15 i ..
+  + 14).
+- **Left click on an app line**: that line is chosen: target field := the slot's field, target app := the line's app (the
+  points collected stay), the box closes (verified: line 1 of the first slot of the start save gives target 4 / app 66
+  in memory, the counters are restored). The placeholder line sets target app 0 (*static*). *Not implemented in the
+  read-only remake*: the screen offers a pick hook; without one a click on a line does nothing.
+- **Left click on a header picture**: the pressed header frame is shown and the **detail screen** of the field opens
+  (a full screen with the field's apps, not examined, *static*). Not in the remake.
+- **Right click on a line** (negative hot spot): the help box of the app opens (*static*). Not in the remake.
+- **Cancel button or Escape**: closes the box without a change (verified: Escape; the button *static*).
+- The box does not change the game by being opened or cancelled (the counters are restored).
+
+## 6. Hover look (verified apart from the exact pulse)
+
+Over a slot (every slot looks the same):
+1. the slot's **title and cost are redrawn in the hover set** (they are one colour step darker than the target set, so a
+   hovered target slot looks dimmer);
+2. a one-pixel **outline rectangle** in the highlight colour (x - 2 .. x + 215, y + 18 .. y + 99 for slot origin x, y);
+3. the **current line is redrawn in the hover set**, and a bracket in the highlight colour: a vertical line at x + 1 from
+   y + 37 down to the line's middle row r = y + 45 + 15 i, and an arrow head there: a horizontal run x + 1 .. x + 8 on row
+   r and one pixel each at (x + 7, r +- 1), (x + 6, r +- 2), (x + 5, r +- 3) (verified from the difference of a hover capture). When the slot gives **every** app (Creative player or a
+   special field being the target) the bracket is drawn for **all** lines of the slot instead of only the current one.
+
+The highlight colour is palette index 0xEF. Its box colour is blue, but the screen **pulses it in green** (six-bit values
+between about (9, 32, 0) and (39, 62, 7), a new value about every 100 ms in the captures, e.g. (31, 54, 5), (17, 40, 2)):
+a palette colour cycle (*hypothesis*: the exact curve was not measured; the remake pulses it with a triangle wave over the
+frame counter).
+
+## 7. Open
+
+- Exact hot spot rectangles of the app lines and of the research readout (see section 5).
+- The advisor dialog (flag 0), the detail screen, the help box, the pressed-frame feedback.
+- The curve of the highlight pulse (section 6).

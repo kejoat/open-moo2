@@ -53,6 +53,12 @@ public:
     // The tech / building name list of the data's language (TECHNAME.LBX, entry = language number; the building with id
     // k has the name at index 295 + k, docs/re/star-system-popup.md). Names are the player's own data.
     [[nodiscard]] Expected<std::shared_ptr<const std::vector<std::string>>, std::string> tech_names();
+    // The text language of the data: 0 English, 1 German, 2 French, 3 Spanish, 4 Italian, found by the E-string archive
+    // of the language (formats::Language).
+    [[nodiscard]] unsigned language() const;
+    // Message `number` of a message archive that interleaves the six languages (entry = 6 * number + language), e.g.
+    // BILLTEXT.LBX.
+    [[nodiscard]] Expected<std::string, std::string> language_message(std::string_view archive, std::size_t number);
 
 private:
     Expected<std::shared_ptr<const formats::StringTable>, std::string> load_strings(bool h);
