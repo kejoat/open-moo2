@@ -161,6 +161,11 @@ jobs:
           clang++ --version | head -1
       - uses: mozilla-actions/sccache-action@fc920bf0ec8de6ee65d409111f7ec508035751ba # v0.0.11
         if: runner.environment == 'github-hosted' # self-hosted: sccache is preinstalled
+      - name: Use the runner's persistent vcpkg caches
+        # self-hosted: the ephemeral container gets a fresh checkout, so local/cache must point at the per-repository
+        # cache volume ($OPENA4_LOCAL_DIR, a4 ci/runner); without it every run built all ports from source.
+        if: runner.environment == 'self-hosted'
+        run: mkdir -p "$OPENA4_LOCAL_DIR/cache" local && ln -sfn "$OPENA4_LOCAL_DIR/cache" local/cache
       - name: Restore vcpkg caches
         if: runner.environment == 'github-hosted' # self-hosted: the vcpkg caches stay on the runner's disk
         id: cache
