@@ -109,6 +109,13 @@ The amounts of the leader system ([`../re/leaders.md`](../re/leaders.md)), all i
 record (`gov_gift_leader`, `gov_gift_tech` by government class), `ai_hire_margin` and the new-game shuffles (`shuffle_*`,
 `offers_per_empire`). Which skill bit does what stays in the code. Typed by `sim/leader_rules.hpp`.
 
+## Race tables (area `race`)
+
+`race.rules` ([`../re/new-game.md`](../re/new-game.md) "Race picks"): `race.stat_amount` (9 x 4: per stat group a tenths flag and the amounts of
+pick value 1, 2, 3, as the race description prints them), `race.stat_cost` (9 x 3), `race.government_cost` (1 x 4) and
+`race.ability_cost` (1 x 22): the cost in picks of every option of the custom race screen. Numbers only; 1.30 and 1.31 are the same.
+Typed by `sim/race_rules.hpp`.
+
 ## Event, council and end-of-game tables (areas `events`, `council`, `endgame`)
 
 `events.rules`: the good / bad table of the 36 event kinds, planet food, the lucky-pick divisors, the chance scale by difficulty, turn

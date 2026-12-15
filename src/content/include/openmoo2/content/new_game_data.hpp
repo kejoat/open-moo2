@@ -9,18 +9,25 @@
 #include "openmoo2/content/data_files.hpp"
 #include "openmoo2/core/expected.hpp"
 #include "openmoo2/sim/new_game.hpp"
+#include "openmoo2/sim/race_description.hpp"
 
 namespace openmoo2::content {
 
 inline constexpr std::size_t kRulerNamesPerRace = 8;
 
 struct NewGameData {
-    std::vector<sim::RaceTraits> traits{};       // per premade race (13)
-    std::vector<std::string> home_star_names{};  // STARNAME.LBX entry 0, per race
-    std::vector<std::string> ruler_names{};      // RACENAME.LBX records, kRulerNamesPerRace per race
+    std::vector<sim::RaceTraits> traits{};                          // per premade race (13)
+    std::vector<std::array<std::int8_t, sim::kPickBytes>> picks{};  // the 31 pick bytes of each premade race
+    std::vector<std::string> home_star_names{};                     // STARNAME.LBX entry 0, per race
+    std::vector<std::string> ruler_names{};                         // RACENAME.LBX records, kRulerNamesPerRace per race
 };
 
 // Errors name the archive, the entry and what is wrong.
 [[nodiscard]] Expected<NewGameData, std::string> load_new_game_data(DataFiles& data);
+
+// The texts of the race description of the data's language (0 English .. 5 Polish, formats::Language): the label table
+// (RACESTUF.LBX entry 8 + language), the government names (entry `language`) and the joining word (message 24 of
+// KENTEXT1.LBX).
+[[nodiscard]] Expected<sim::RaceTexts, std::string> load_race_texts(DataFiles& data, unsigned language);
 
 }  // namespace openmoo2::content

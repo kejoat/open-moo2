@@ -97,9 +97,23 @@ description lines.
   (seen twice after fresh starts; another capture of an earlier session showed 3).
 - **Choosing:** one click on a button (verified with the click helper = press and release) selects the race and opens the ruler
   name screen at once. The custom button opens the custom race screen: **not examined** (issue below).
-- **Description lines:** two lines under the portrait (font 2, shadowed, around (50, 390)) list the race's strengths as game text
-  built from the race's pick bytes. Not drawn by the remake (needs the pick text composer; the comparison ignores the
-  rectangle x 50..340, y 388..420).
+- **Description lines** (issue #144, made; pixel equal for all 13 premade races, 2026-12-15): under the portrait, font 2 with a
+  lower-right shadow (outline style 1, colour 0), glyph colour slots 0 / 1 = palette colours 120 / 124 (dark and bright green),
+  the first line at **(50, 391)**, line pitch = font height + line spacing = 13, word wrap at a width between **292 and 297**
+  pixels (greedy at spaces; the 13 texts allow exactly that range, the remake uses 295). The custom button shows no text. The text
+  is built from the race's 31 pick bytes and the data's own words (all in `RACESTUF.LBX`, entry numbers per language `L` = 0 English,
+  1 German, 2 French, 3 Spanish, 4 Italian, 5 Polish):
+  1. the stat picks **1..9 in order** (growth, food, industry, science, tax, ship defense, ship attack, ground combat, spying):
+     for a value 1, 2, 3 an item = the stat's label + the amount of that value, e.g. `label` + `+25` (no space; the labels of the
+     table keep their own colon or lack it, as in the data). The amounts are in our rule table (`race.stat_amount`: percent or points,
+     tenths of a unit for food, industry, science and tax; a tenths amount prints without ".0");
+  2. then the ability picks 10..30 that are set (name from the label table; pick 15 = rich home world, value -1 = the poor home
+     world's name, label 31);
+  3. then the government (pick 0 / 2 = index 0..3 into the four government names).
+  The items are joined with ", "; the government follows with the joining word " and " (message 24 of `KENTEXT1.LBX`, entry
+  `6 * 24 + L`) when anything came before it, otherwise it stands alone. Tables: label table = `RACESTUF.LBX` entry `8 + L` (a packed
+  string list without table header, index = pick number, 31 = poor home world); the pick name list = entry `L` (index 37..40 =
+  the four government names); the pick bytes = entry 7. The rule table `race.rules` carries the amounts.
 - **Race data:** the 13 premade races' pick bytes are `RACESTUF.LBX` entry 7 (13 records of 31 signed bytes, record = race
   number). The pick byte `k` of a race is byte `+0x89F + k` of the player record, which gives the traits the galaxy generator
   reads: low gravity k 10, high gravity k 11, aquatic k 12, large home world k 14, minerals k 15 (-1 poor, 0 abundant, 1 rich),

@@ -147,6 +147,11 @@ Expected<GameRules, std::string> load_game_rules(const std::filesystem::path& ro
         return Unexpected{endgame.error()};
     }
     out.endgame = *endgame;
+    auto race = sim::RaceRules::from_rule_file(*set);
+    if (!race) {
+        return Unexpected{race.error()};
+    }
+    out.race = *race;
     return out;
 }
 

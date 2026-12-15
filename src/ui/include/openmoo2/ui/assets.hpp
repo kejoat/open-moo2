@@ -28,6 +28,9 @@ class Assets {
 public:
     explicit Assets(content::DataFiles& files) : files_(&files) {}
 
+    // The data files the assets are read from (for loaders that need entries of their own, e.g. race tables).
+    [[nodiscard]] content::DataFiles& files() const noexcept { return *files_; }
+
     // Header (size, frame count, palette part) of a picture entry. Errors name the archive, entry and problem.
     [[nodiscard]] Expected<std::shared_ptr<const formats::Picture>, std::string> picture(std::string_view archive,
                                                                                          std::size_t entry);
