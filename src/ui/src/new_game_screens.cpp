@@ -1,5 +1,6 @@
 #include "openmoo2/ui/new_game_screens.hpp"
 
+#include <algorithm>
 #include <format>
 #include <limits>
 
@@ -91,11 +92,84 @@ Expected<std::shared_ptr<const MainMenuArt>, std::string> load_main_menu_art(Ass
     } else {
         l.note(fonts.error());
     }
+    auto credits = content::load_credit_rows(assets.files());
+    if (credits) {
+        art->credit_rows = std::move(*credits);
+    } else {
+        l.note(credits.error());
+    }
     if (!l.error().empty()) {
         return Unexpected<std::string>{l.error()};
     }
     return std::shared_ptr<const MainMenuArt>{std::move(art)};
 }
+
+namespace {
+
+constexpr std::size_t kCreditFont = 3;
+constexpr std::int32_t kCreditHSpace = 1;
+// Palette indices of the orange of the roll as body / shade (glyph colour slots 2 / 1), by the top of the row: full up
+// to 410, then fading to darker oranges as the row comes in at the bottom (verified for the rows at 404, 406, 418, 420;
+// the steps in between 412..416 are *hypothesis*, taken from the colours seen there).
+std::array<std::uint8_t, 2> credit_colours(std::int32_t top) {
+    if (top <= 410) {
+        return {220, 213};
+    }
+    if (top <= 412) {
+        return {219, 211};
+    }
+    if (top <= 416) {
+        return {217, 211};
+    }
+    return top <= 418 ? std::array<std::uint8_t, 2>{215, 211} : std::array<std::uint8_t, 2>{213, 211};
+}
+
+void draw_credit_roll(Surface& surface, const MainMenuArt& art, std::int32_t step) {
+    const auto rows = static_cast<std::int32_t>(art.credit_rows.size());
+    if (rows == 0) {
+        return;
+    }
+    // The roll starts again once its last row has left the window.
+    const std::int32_t cycle = (rows * kCreditRowPitch + (kCreditFirstRowTop - kCreditClip.y1)) / 2 + 1;
+    const std::int32_t s = step % cycle;
+    surface.set_clip(kCreditClip);
+    for (std::int32_t j = 0; j < rows; ++j) {
+        const std::int32_t top = kCreditFirstRowTop + kCreditRowPitch * j - 2 * s;
+        if (top > kCreditClip.y2 || top + 14 < kCreditClip.y1) {
+            continue;
+        }
+        render::TextStyle style;
+        style.font = kCreditFont;
+        style.hspace = kCreditHSpace;
+        style.outline_style = 4;
+        style.outline_colour = 0;
+        const std::array<std::uint8_t, 2> c = credit_colours(top);
+        style.colours = {c[1], c[0], c[0], c[0], c[0], c[0], c[0], c[0]};
+        // Each text is clipped to its own top: the outline never rises above the row the text starts on (verified).
+        const render::ClipRect clip{kCreditClip.x1, std::max(kCreditClip.y1, top), kCreditClip.x2, kCreditClip.y2};
+        const auto& [left, right] = art.credit_rows[static_cast<std::size_t>(j)];
+        const auto put = [&](render::Point at, const std::string& text) {
+            render::draw_text(surface.pixels(), *art.fonts, style, at, text, &clip);
+        };
+        if (!left.empty()) {
+            put({kCreditLeftX, top}, left);
+        }
+        if (!right.empty()) {
+            // A dotted leader joins the heading to its first name.
+            if (!left.empty()) {
+                std::int32_t x = kCreditLeftX + render::text_width(*art.fonts, style, left);
+                const std::int32_t dot = render::text_width(*art.fonts, style, ".");
+                for (x += dot + 1; x + 2 * dot <= kCreditRightX + 1; x += dot) {
+                    put({x, top}, ".");
+                }
+            }
+            put({kCreditRightX, top}, right);
+        }
+    }
+    surface.clear_clip();
+}
+
+}  // namespace
 
 void draw_main_menu(Surface& surface, const MainMenuArt& art, const MainMenuState& state) {
     start_screen(surface, art.base_palette, art.pointer_images);
@@ -116,6 +190,9 @@ void draw_main_menu(Surface& surface, const MainMenuArt& art, const MainMenuStat
     version.colours[0] = 208;
     version.colours[1] = 215;
     render::draw_text(surface.pixels(), *art.fonts, version, {492, 433}, "Version 1.31", nullptr);
+    if (state.credit_step >= 0) {
+        draw_credit_roll(surface, art, state.credit_step);
+    }
 }
 
 MainMenuScreen::MainMenuScreen(std::shared_ptr<const MainMenuArt> art, Action action)
@@ -145,6 +222,15 @@ Transition MainMenuScreen::handle(const InputEvent& e) {
             return action_(*released);
         }
     }
+    return Transition::stay();
+}
+
+Transition MainMenuScreen::tick() {
+    ++ticks_;
+    state_.credit_step = ticks_ < kCreditStartTicks
+                             ? -1
+                             : static_cast<std::int32_t>(static_cast<std::int64_t>(ticks_ - kCreditStartTicks) *
+                                                         kCreditStepsPer60000Ticks / 60000);
     return Transition::stay();
 }
 

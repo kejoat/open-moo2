@@ -2,8 +2,8 @@
 // The first screens of a new game, Classic presentation (issues #135, #142, #143, #144, docs/re/new-game.md): the main
 // menu, the new game options screen, the race selection (with the race description lines), the custom race screen, the
 // ruler name dialog and the banner colour screen. Positions and picture numbers are verified against DOSBox captures of
-// the original. Not drawn: the credit roll that scrolls when the menu has been idle for a while, the fade between
-// screens (the screens switch at once).
+// the original, the credit roll of the main menu included. Not drawn: the fade between screens (the screens switch at
+// once).
 #include <array>
 #include <cstddef>
 #include <cstdint>
@@ -12,6 +12,7 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 #include "openmoo2/core/expected.hpp"
@@ -43,13 +44,26 @@ struct MainMenuArt {
     // Per button: normal (entry 3 + 3 b), highlighted (+1), disabled (+2).
     std::array<std::array<std::shared_ptr<const render::Sprite>, 3>, kMenuButtons> buttons{};
     std::shared_ptr<const render::FontSet> fonts{};
+    // The credit roll's rows (CREDITS.LBX): the left and the right text of each (the data's own words).
+    std::vector<std::pair<std::string, std::string>> credit_rows{};
 };
 
 [[nodiscard]] Expected<std::shared_ptr<const MainMenuArt>, std::string> load_main_menu_art(Assets& assets);
 
+// The credit roll (docs/re/new-game.md "Main menu"): it starts 1.8 s after the menu opens and moves 2 pixels up every
+// 0.165 s; row j of the text has its top at 422 + 14 j - 2 * step.
+inline constexpr std::int32_t kCreditStartTicks = 107;           // screen ticks (60 a second) until the first step
+inline constexpr std::int32_t kCreditStepsPer60000Ticks = 6069;  // steps per 60,000 ticks: 6.069 a second
+inline constexpr std::int32_t kCreditRowPitch = 14;
+inline constexpr std::int32_t kCreditFirstRowTop = 422;
+inline constexpr render::ClipRect kCreditClip{66, 298, 300, 422};
+inline constexpr std::int32_t kCreditLeftX = 66;
+inline constexpr std::int32_t kCreditRightX = 194;
+
 struct MainMenuState {
     std::optional<MenuButton> hover{};
     std::array<bool, kMenuButtons> enabled{false, false, true, true, true, true};  // see docs/re/new-game.md
+    std::int32_t credit_step = -1;                                                 // -1 = the roll has not started
 };
 
 void draw_main_menu(Surface& surface, const MainMenuArt& art, const MainMenuState& state);
@@ -60,6 +74,7 @@ public:
     MainMenuScreen(std::shared_ptr<const MainMenuArt> art, Action action);
     [[nodiscard]] std::string_view name() const noexcept override { return "main-menu"; }
     Transition handle(const InputEvent& event) override;
+    Transition tick() override;
     void draw(Surface& surface) override;
     [[nodiscard]] const MainMenuState& state() const noexcept { return state_; }
 
@@ -69,6 +84,7 @@ private:
     Action action_;
     MainMenuState state_{};
     std::optional<MenuButton> pressed_{};
+    std::int32_t ticks_ = 0;
 };
 
 // ---- new game options ------------------------------------------------------------------------------------------

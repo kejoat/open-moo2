@@ -36,17 +36,21 @@ buttons, the version text. The reference composition is `docs/tools/viewer-compo
 - **Highlight:** the button under the pointer shows its second entry (verified for new game and multi player). Pressed
   look: not examined (the remake uses the highlighted picture).
 - **Version text:** font 1, colours slot 0 = 208, slot 1 = 215, at (492, 433), the text of the edition's version.
-- **Idle credits** (issue #144, measured with 2 ms screen grabs, 2026-12-15; **not drawn by the remake yet**): a credit roll starts
+- **Idle credits** (issue #144, made; pixel equal at four steps, 2026-12-15; measured with 2 ms screen grabs): a credit roll starts
   **1.8 s after the menu appears** and scrolls up **2 pixels per step, one step every 0.165 s** (three BIOS timer ticks, about 6.07
-  steps a second) in the window x 66..286, y 315..422 over the picture. The text is `CREDITS.LBX` entry 0 (a table of 115 records
+  steps a second) in the window x 66..300, y 298..422 over the picture. The text is `CREDITS.LBX` entry 0 (a table of 115 records
   of 127 bytes; record 0 only holds the number of rows, 57): records 1..114 are **57 rows of two records** (record 2 r + 1 = left
-  column, 2 r + 2 = right column; empty records are blank), rows 14 pixels apart, the first row's top at y 420 at step 0
-  (row j: y = 420 + 14 j - 2 * step). The left column starts at x 66 (headings), the right column at x 194 (names); a row with both
-  texts gets a dotted leader between them. Text: an orange body colour with a thin outline on all sides, the lower rows (from about
-  y 408) fade through three darker oranges. Font and spacing not yet matched (a text of 12 characters is 80 pixels wide, wider
-  than font 2's 71: a larger letter spacing); end of the roll (the loop) not observed. The comparison keeps ignoring the rectangle.
-- **Title animation:** none to draw. The 50 frames of the title picture are composed at once when the menu opens (no change in
-  the title area during 20 s of the menu); the only moving part of the menu is the credit roll. Between screens the original fades
+  column, 2 r + 2 = right column; empty records are blank). Row j has its top at **y = 422 + 14 j - 2 * step** (step 0 = the roll
+  just started; the first grab showed step 1). Texts: font 3 with the letter spacing set to 1, outline style 4 (all sides) in
+  black; the left text at x 66, the right text at x 194; a row with both gets a leader of dots (advance 3 + 1 pixel after the left
+  text's end, one dot at x while `x + 6 <= 195`). **Each text is clipped to its own top row** (the outline does not rise above it)
+  and the window. Colours (palette indices, body / shade): 220 / 213 for rows whose top is at 410 or higher up, then darker as a
+  row comes in at the bottom: 219, 217 and 215 for tops 412, 414..416 and 418 (the 412..416 steps *hypothesis*), 213 for 420 and lower
+  (the shade 211 there). Whether the roll starts again after the last row has left (the remake loops it) and what resets the 1.8 s
+  were not observed. Frames of this roll made it look as if the title picture behind moved: that was a mismatch of the step, not an
+  animation.
+- **Title animation:** none to draw. The 50 frames of the title picture are composed at once when the menu opens (verified: the
+  window of the roll shows the same background at four steps); the only moving part of the menu is the credit roll. Between screens the original fades
   the whole picture through the palette (about 10 steps of 35 ms); the remake switches at once.
 - **Pointer:** the normal pointer (palette 5's cursor 1).
 - New game opens the options screen; quit game ends the program. The other buttons were not clicked.
@@ -254,7 +258,7 @@ pressed; difficulty 4 + huge + organic rich + 8 players + pre-warp + tactical on
 
 ## Open points
 
-- The credit roll (drawing it: font, spacing, fade, end of the roll), the fade between screens, the menu's pressed look, what enables continue / load game, whether the options
+- The end of the credit roll and what restarts it, the fade between screens, the menu's pressed look, what enables continue / load game, whether the options
   screen keeps its last values between games (and in which file), the first highlight of the race screen, the AI races' draw
   (needed for exact parity when the AI races change the home worlds), the initial fleets.
 - Keyboard use (Escape, Enter, hot keys) of these screens was not examined; the remake adds none.

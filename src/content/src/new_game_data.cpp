@@ -133,4 +133,16 @@ Expected<std::vector<std::string>, std::string> load_pick_names(DataFiles& data,
     return list;
 }
 
+Expected<std::vector<std::pair<std::string, std::string>>, std::string> load_credit_rows(DataFiles& data) {
+    const auto table = read_table(data, "CREDITS.LBX", 0);
+    if (!table) {
+        return Unexpected{table.error()};
+    }
+    std::vector<std::pair<std::string, std::string>> rows;
+    for (std::size_t r = 0; 2 * r + 2 < table->count; ++r) {
+        rows.emplace_back(record_text(*table, 2 * r + 1), record_text(*table, 2 * r + 2));
+    }
+    return rows;
+}
+
 }  // namespace openmoo2::content

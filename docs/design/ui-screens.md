@@ -131,7 +131,7 @@ assignment of the other empires, generator settings, `new_game_galaxy_view`); da
 (race traits, home star names, ruler names). The app (`app/new_game.cpp`, `open_main_menu`, `start_new_game`) chains
 main menu -> options (push) -> race selection (replace) -> ruler name (replace) -> banner colour (replace) -> generated galaxy map (replace); the galaxy seed is `--seed N` or
 taken from the clock. Headless navigation: `docs/tools/input-script.md` ("New game" example). The map of a new game has no
-star popup or colonies list (no game state behind it yet). Not made: the home star name prompt, the credit roll and the fade between screens. The custom race screen (`sim/custom_race.hpp`, `race.rules`) and the race description lines are made (#143, #144).
+star popup or colonies list (no game state behind it yet). Not made: the home star name prompt and the fade between screens. The custom race screen (`sim/custom_race.hpp`, `race.rules`) and the race description lines are made (#143, #144).
 
 ## Open points
 

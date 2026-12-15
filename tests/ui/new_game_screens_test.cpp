@@ -279,3 +279,18 @@ TEST_CASE("banner screen: a click on a banner picks its colour", "[ui][newgame]"
     screen.handle(click_up({230, 150}));
     CHECK(chosen.size() == 1);
 }
+
+TEST_CASE("main menu: the credit roll starts after 1.8 seconds and steps 6 times a second", "[ui][newgame]") {
+    ui::MainMenuScreen menu(menu_art(), nullptr);
+    CHECK(menu.state().credit_step == -1);
+    for (int i = 0; i < ui::kCreditStartTicks - 1; ++i) {
+        menu.tick();
+    }
+    CHECK(menu.state().credit_step == -1);
+    menu.tick();  // tick 107: step 0
+    CHECK(menu.state().credit_step == 0);
+    for (int i = 0; i < 60; ++i) {
+        menu.tick();
+    }
+    CHECK(menu.state().credit_step == 6);  // a second later: 6.07 steps
+}
