@@ -49,11 +49,29 @@ special weights, monster chance by difficulty, and the geometric limits (lane ra
 The draw order and the quirks stay in the code; changing a table changes the galaxy a seed produces, so a modified
 rule set is "modified rules" (ADR 0006).
 
+## Economy tables (area `economy`)
+
+The per-class, per-size, per-government and per-difficulty numbers of the colony and empire economy
+([`../re/economy.md`](../re/economy.md)), each a single row (`1 x N`); the comment above every table names the columns:
+`mineral_industry`, `climate_food`, `ai_production_bonus`, `ai_tax_bonus`, `deep_mining_bonus`, `pollution_tolerance`,
+`government_morale`, `no_capital_morale`, `barracks_morale`, `maintenance_percent`, `building_upkeep` and
+`building_cost` (per building id 0..48), `size_pop_base`, `climate_pop_percent`, `integration_rate`,
+`ground_force_base`. Which building or technology gives which bonus is structure and stays in the code.
+
+## Where the program looks
+
+`openmoo2` reads the base set once at start: `--rules DIR` (a folder that holds `classic-1.31/`), else the variable
+`OPENMOO2_RULES_DIR`, else `data/rules` next to the program or in one of its parent folders (a build inside the source
+tree, or an installed package). A missing or damaged file stops the start with the folder, file, line and value in the
+message (exit code 1); the message of a missing folder lists every place that was searched.
+
 ## For programmers
 
 - `core/rule_file.hpp`: `RuleFile::parse`, `add_base`, `apply_overlay` (text in, no I/O).
-- `sim/galaxy_rules.hpp`: `GalaxyRules::from_rule_file` (typed, validated); the simulation only ever sees this struct.
-- `content/rule_set.hpp`: `load_rule_set`, `load_galaxy_rules(root, base, overlays)` read the folders.
+- `sim/galaxy_rules.hpp`, `sim/economy_rules.hpp`: `GalaxyRules::from_rule_file`, `EconomyRules::from_rule_file` (typed,
+  validated); the simulation only ever sees these structs.
+- `content/rule_set.hpp`: `load_rule_set`, `load_galaxy_rules`, `load_game_rules(root, base, overlays)` (all typed rules
+  at once) read the folders; `find_rule_root` is the search above.
 - `sim/galaxy_generator.hpp`: `generate_galaxy(rules, inputs, settings)`; `inputs` (star names, label font, nebula
   pictures) come from the player's own data files via `content/galaxy_inputs.hpp`, never from the repo.
 

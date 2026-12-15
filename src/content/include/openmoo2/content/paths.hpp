@@ -13,6 +13,9 @@ namespace openmoo2::content {
 // Value of an environment variable ("" if unset); portable replacement for getenv.
 [[nodiscard]] std::string environment_variable(const char* name);
 
+// Folder of the running program ("" if the system cannot tell).
+[[nodiscard]] std::filesystem::path executable_dir();
+
 // Where the imported data lives: $OPENMOO2_DATA_DIR if set, else %APPDATA%\OpenMOO2\data (Windows),
 // ~/Library/Application Support/OpenMOO2/data (macOS) or $XDG_DATA_HOME/OpenMOO2/data, ~/.local/share/OpenMOO2/data.
 // Throws ImportError("io-error") if no base folder can be determined.

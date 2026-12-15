@@ -24,6 +24,7 @@ struct Options {
     std::string log_file{};        // empty = none
     std::string load{};            // save to show (SAVEn.GAM); empty = the test picture (no main menu yet)
     std::string data_dir{};        // imported data; empty = the importer's default folder
+    std::string rules_dir{};       // rule tables (data/rules); empty = next to the program
     std::int64_t colony = -1;      // >= 0: open the colony screen of this colony slot over the map (needs --load)
     std::string snap{};            // write the 640x480 screen as PNG here when the program ends; empty = no
     bool mute = false;             // no sound (headless runs are always silent)

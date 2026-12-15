@@ -22,6 +22,7 @@
 namespace openmoo2::content {
 class DataFiles;
 struct Detection;
+struct GameRules;
 }  // namespace openmoo2::content
 namespace openmoo2::ui {
 class Assets;
@@ -67,8 +68,9 @@ void check_data_edition(const std::filesystem::path& dir, const std::atomic<bool
 struct Session {
     std::unique_ptr<content::DataFiles> files;
     std::unique_ptr<ui::Assets> assets;
-    std::shared_ptr<const save::SaveFile> save;  // the loaded save, only read
-    std::uint16_t viewer = 0;                    // the player the screens show the game for
+    std::shared_ptr<const save::SaveFile> save;       // the loaded save, only read
+    std::shared_ptr<const content::GameRules> rules;  // the rule tables (Classic = the 1.31 set)
+    std::uint16_t viewer = 0;                         // the player the screens show the game for
     struct EditionCheck;
     std::unique_ptr<EditionCheck> edition_check;
     // Starts the edition check of the data folder on its own thread (warnings arrive in the log when it is done).
@@ -82,6 +84,10 @@ struct Session {
     Session& operator=(const Session&) = delete;
     ~Session();
 };
+
+// Finds and loads the rule tables (data/rules next to the program, or --rules DIR): the 1.31 base set, read once at
+// start. Errors name the folder, file, line and value, or every place that was searched.
+[[nodiscard]] Expected<std::shared_ptr<const content::GameRules>, std::string> load_rules(const Options& options);
 
 // Loads `options.load` with the data of `options.data_dir` and returns its galaxy map screen. Errors name the file and
 // the problem (no data folder, a broken save, missing pictures).

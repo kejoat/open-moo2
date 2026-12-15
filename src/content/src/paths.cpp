@@ -1,6 +1,15 @@
 #include "openmoo2/content/paths.hpp"
 
 #include <cstdlib>
+#include <vector>
+
+#if defined(_WIN32)
+#define WIN32_LEAN_AND_MEAN
+#define NOMINMAX
+#include <windows.h>
+#elif defined(__APPLE__)
+#include <mach-o/dyld.h>
+#endif
 
 #include "openmoo2/content/error.hpp"
 
@@ -66,6 +75,33 @@ std::filesystem::path default_data_dir() {
     throw ImportError("io-error",
                       "cannot find the data folder: neither XDG_DATA_HOME nor HOME is set "
                       "(use --data-dir or OPENMOO2_DATA_DIR)");
+#endif
+}
+
+}  // namespace openmoo2::content
+
+namespace openmoo2::content {
+
+std::filesystem::path executable_dir() {
+    std::error_code ec;
+#if defined(_WIN32)
+    std::wstring buffer(1024, L'\0');
+    const DWORD n = GetModuleFileNameW(nullptr, buffer.data(), static_cast<DWORD>(buffer.size()));
+    if (n == 0 || n >= buffer.size()) {
+        return {};
+    }
+    buffer.resize(n);
+    return std::filesystem::path(buffer).parent_path();
+#elif defined(__APPLE__)
+    std::uint32_t size = 0;
+    _NSGetExecutablePath(nullptr, &size);
+    std::vector<char> buffer(size + 1, '\0');
+    if (_NSGetExecutablePath(buffer.data(), &size) != 0) {
+        return {};
+    }
+    return std::filesystem::weakly_canonical(std::filesystem::path(buffer.data()), ec).parent_path();
+#else
+    return std::filesystem::read_symlink("/proc/self/exe", ec).parent_path();
 #endif
 }
 

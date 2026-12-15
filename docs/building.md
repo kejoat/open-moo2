@@ -86,6 +86,9 @@ rule. A new layer goes into both tables.
   default Modern = the canvas follows the window at a whole-number zoom, the 640x480 screen centred with filled bars.
   `--headless` (dummy video and audio drivers, software renderer) with `--frames N` for tests; `--snap PATH` writes
   the 640x480 screen as PNG at the end (game data: never commit it); `--help` lists the rest.
+  At start the program reads the rule tables (`data/rules/classic-1.31`, found next to the program or in a parent folder;
+  `--rules DIR` or `OPENMOO2_RULES_DIR` override, see [`tools/rule-tables.md`](tools/rule-tables.md)) and stops with a clear
+  message when they are missing or damaged.
   `--data DIR` is any folder that directly holds the game's `*.LBX` files: the importer's output folder (the default)
   or an installed game folder (read only, nothing is written there). The program identifies the folder with the
   importer's edition detection and logs a warning (it never refuses) when the data is not the official 1.31 that 1.31
@@ -109,7 +112,9 @@ Data-gated tests skip without the player's data: `MOO2_LBX_DIR` (LBX round trip)
 parity test against `savecmp.py`, see [`tools/save.md`](tools/save.md)) and `OPENMOO2_RNG_RECORDING` (RNG
 parity: a recording made with `original/tools/rng_record.py`, see [`re/rng.md`](re/rng.md)) and
 `OPENMOO2_GALAXY_CASES` with `MOO2_LBX_DIR` (the galaxy map against DOSBox captures, a local case file, see
-[`re/galaxy-map.md`](re/galaxy-map.md) and `tests/ui/galaxy_map_data_test.cpp`). Never on CI runners.
+[`re/galaxy-map.md`](re/galaxy-map.md) and `tests/ui/galaxy_map_data_test.cpp`) and `OPENMOO2_ECONOMY_CASES` with
+`MOO2_SAVE_DIR` (the economy on real saves against the model, see [`re/economy.md`](re/economy.md) "C++ port"). Never on
+CI runners.
 
 ## Logging and crash reports
 
