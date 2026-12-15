@@ -60,6 +60,7 @@ class Oracle:
         self.entry = 0
         self._heap = HEAP_BASE
         self._replaced: dict[int, tuple] = {}
+        self._hooked: set[int] = set()              # addresses that already have the code hook (re-replace must not add a second)
 
     @classmethod
     def from_exe(cls, path: str) -> "Oracle":
@@ -96,7 +97,8 @@ class Oracle:
         (eax, edx, ebx, ecx, esp; stack argument k is `o.r32(regs['esp'] + 4 * k)`, k = 1, 2, ...), may read and
         write memory and returns the new EAX (None keeps it). The replacement returns like the original: `ret`
         plus `ret_pop` bytes of stack arguments (Watcom callee cleanup, e.g. 0x14 for five stack words)."""
-        if addr not in self._replaced:
+        if addr not in self._hooked:
+            self._hooked.add(addr)
             self.uc.hook_add(UC_HOOK_CODE, self._on_code, None, addr, addr)  # one address: no per-insn cost
         self._replaced[addr] = (fn, ret_pop)
 
