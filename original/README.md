@@ -471,8 +471,11 @@ both sides at the turn end as modelled; a refused pact proposal cost the AI's fo
 2026-12-15):** event reactions, scare events, AI-to-AI treaties with the alliance cascade and clean-up, the war
 planner, the end of a war and the AI message chooser are modelled in `tools/diplomacy_ai.py` (3,000 cases per routine
 in two passes, also with a biased stand-in RNG whose draw arguments are compared; 0 mismatches) and three live cases
-over 3 turns behave as modelled. Open (stand-ins in the model): assembling the AI's offers, the partner choice, the
-tech swap and the audience answer.
+over 3 turns behave as modelled. **Part 3 (#110, oracle-verified 2026-12-15, 0 mismatches):** the tech swap,
+the peace partner choice, offer assembly, war talk, wishes, the AI asking the human and the audience answer are in
+`tools/diplomacy_talk.py` (2,000-2,500 random tables per routine, real and biased-RNG passes). The message chooser
+runs once per turn end (after the planners, before the next diplomacy step); the audience answer is called from the
+audience routine. Open (#125): in a live run the wish path was not reached although the model's gate passes.
 
 ## Council and the end of the game (#115, [`docs/re/council.md`](../docs/re/council.md))
 
