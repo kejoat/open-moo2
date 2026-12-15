@@ -613,7 +613,7 @@ that read them (not from an observed change).
 | +0x224 | u16 | 330 in all empires, read by the history recorder | unknown |
 | +0x229 | 5 x u32 | five stardate stamps, all 35000 at the start | hypothesis |
 | +0x89F | u8 | `government`: 0, 2, 4 or 6 (4, 2, 6, 2, 0 in the sample); selects one starting technology | hypothesis |
-| +0x8A0 | 30 x u8 | `trait_bytes`: the race's bonus bytes (food, industry, research, ship and ground combat values), read by the economy and design routines | hypothesis |
+| +0x8A0 | 30 x u8 | race picks `pick_*` (signed percent or flag bytes; named one by one in part 5) | verified by use (economy, research, combat, growth routines) |
 | +0x8DF | 4 x 350 | `history0..3` (graph data, #44) | verified (#44) |
 | +0xE6A | u16 | `last_hire_stardate` | verified (#44) |
 | +0xE71 / +0xE72 | u8 / u8 | council vote and surrender choice, 0xFF = none (255 in every save) | hypothesis |
@@ -634,6 +634,144 @@ and bookkeeping flags, 0 in all saves). The per-pair arrays of #67 explain most 
 - Event kinds without an effect description; the report record layout; the race 13 state with real values (needs a late game);
   the message record payload by kind; `galaxy_option` role; skill bit names; the options-block bytes (not game state).
 - The first change of the AI hire rules (status 1 without an offer) was only seen for the first hire per empire.
+
+## Named 2026-12-15, part 5: colony, star, ship and player record fields (issue #100)
+
+Method: the economy, combat, research and galaxy-generator models (their documents name most colony and player bytes
+in prose, but `savecmp.py` did not know them) cross-checked against the layout, then the original's own routines that
+touch the remaining bytes (local decompiler output, not published), then statistics over the **98 distinct 1.31 saves**
+of the corpus (36 turns of one game plus single-purpose saves; early game only). All names are ours (`savecmp.py`, the Ghidra
+types regenerated). *Verified* = checked on the corpus (count given) or in the running game earlier; *static* = read from
+code; *hypothesis* = name from the use only. No live run was needed for this part: nothing here changes a byte that the
+turn harness had not already compared (the economy model reproduces every colony and player byte, #68 / #78).
+
+Unnamed bytes per record after this part: colony **10** (all constant 0: +0xE1, +0xE3..+0xE6, +0xF1, +0xF7..+0xF8,
++0x12A..+0x12B; no routine found that reads them), star **27** (+0x17..+0x1E, +0x2B..+0x32, +0x3A, +0x65..+0x6E), ship **0**,
+leader 1 (+52), player **958** (was 1245; list at the end of this part).
+
+### Colony record (0x169)
+
+| Offset | Size | Name | Meaning |
+|---|---|---|---|
+| +0x01 | u8 | `reserved_for_empire` | 0xFF in every used slot; in a **free** slot the empire number the slot is reserved for (static, the slot-reservation routine of the new game; verified: the byte differs from 0xFF only in free slots, 623 of 34,000) |
+| +0x04 | u16 | `slot_marker` | set to 0xFFFF together with `planet` and `owner` when the table is cleared (0xFFFF in every slot of the corpus, also used ones); role unknown |
+| +0x06 | u8 | `disabled` | non-zero = the colony is skipped by almost every routine (41 routines test it, none sets it in the code that was read); 0 everywhere in the corpus |
+| +0x07 / +0x08 / +0x0B | s8 / u16 / u8 | `morale`, `pollution`, `specialty` | #68 |
+| +0x0C + 4k, k < **42** | 4 bytes | `pop_job[k]` | the pop list has room for 42 entries (0x0C..0xB3); the corpus never uses more than 16 |
+| +0xB4 + 2r / +0xC8 + 2r, r < **10** | u16 / s16 | `growth_acc_race[r]`, `growth_race[r]` | races 0..7 = empires, 8 and 9 = the two special pop kinds |
+| +0xDD, +0xDE, +0xDF | u8 | `food_per_farmer_x2`, `industry_per_worker`, `research_per_scientist` | #68 |
+| +0xE0 / +0xE2 | u8 | `grows_food` (0xFF / 0), `effective_planet_type` | #68 |
+| +0xEF / +0xF0 / +0xF2 | u8 | `food_upkeep`, `industry_upkeep`, `building_upkeep` | #68 |
+| +0xF3 / +0xF5 | s16 | `food_received`, `industry_consumed` | #68 |
+| +0xFB | u8 | `ai_bonus` (AI colonies: production bonus byte; others: population) | #68 |
+| +0xFC..+0xFF | 4 x u8 | `food_group[0..3]`: pop upkeep groups in half units (owner race, other races, flagged others, kind 9) | #68 |
+| +0x100..+0x103 | 4 x u8 | `industry_group[0..3]` (owner race, kind 8, other races, flagged others) | #68 |
+| +0x104 + r, +0x10C + r | 8 x u8 each | `food_upkeep_race[r]`, `industry_upkeep_race[r]` | #68 |
+| +0x114 | u8 | `replicated_food` | #68 |
+| +0x115 + 2s, s < **7** | s16 | `queue[s]` | the queue has **7** slots (the build screen loops over 7); the eighth word is the next field |
+| +0x123 | s16 | `last_completed` | -1 at the start of every production step, set to the item completed (0xFFFD = housing); the corpus shows it as 0xFFFF in 946 of 34,000 slots |
+| +0x125 / +0x127 | u16 / **u16** | `production_progress`, `tax_bc` | (the old byte width of `tax_bc` was wrong, #68) |
+| +0x129 | u8 | `auto_build` | 1 = the automatic builder picks the next item when the queue head completes; toggled by a button of the build screen and drawn as a marker on the production panel (static; the economy model lists the "autobuild" effect on it) |
+| +0x12C | s16 | `bought_production` | carry / bought amount (#44) |
+| +0x12E / +0x12F | u8 | `integration_progress` (0..239), `integration_state` (0, 3 and 4 seen; the turn turns 4 into 3, see economy.md) | #78 |
+| +0x130 / +0x132 | s16 | `ground_infantry`, `ground_tanks` | #78 |
+| +0x134 / +0x135 | u8 | `tank_counter`, `infantry_counter` | #78 (counts to 5, then adds one unit) |
+| +0x136 + id, id 0..48 | 49 x u8 | `building[id]` | non-zero = present; ids are the building table ids |
+| +0x167 | u16 | `last_scrap_stardate_x10` | stardate x 10 of the last building sale at this colony; a second sale in the same turn is refused with a message (static, build screen sale code). The stardate x 10 lives in a global that the colony pass also uses as a rotation offset |
+
+### Star record (0x71)
+
+Masks hold one bit per empire (bit n = empire n). The galaxy generator document ([`../galaxy-generator.md`](../galaxy-generator.md))
+already wrote `size`, owner mark, picture, class, lane bits, special, wormhole, the eight 0xFF leader bytes, the orbits and
+the nebula flag; `savecmp.py` now has all of them.
+
+| Offset | Size | Name | Meaning |
+|---|---|---|---|
+| +0x14 | u8 | `owner_mark` | 0xFF except at a home star (was `unk20`; galaxy generator) |
+| +0x15 / +0x16 | u8 | `picture`, `color` | 0..2 picture, 0..6 class (colour) |
+| +0x1F .. +0x27 | 9 bytes | `lane_blocked_bits` | bit = other star (4 bytes are used with 36 stars): the lane passes near a black hole (galaxy generator, verified there) |
+| +0x28 | u8 | `special` | star special code; 10 is set together with planet special 10 (artifacts), 11 is the Orion star (a routine runs when the first ship arrives while no empire has visited it), 8 and 9 are used by the map code (9 is a temporary mark); other values 2..5 seen |
+| +0x29 | u8 | `wormhole_partner` | star number at the other end, 0xFF none; **verified symmetric for 692 of 692 wormhole stars** |
+| +0x2A | u8 | `blockade_mask` | bit = empire whose ships block the star (cleared and rebuilt each turn; economy: blockaded colonies) (static) |
+| +0x33 | u8 | `visited_mask` | bit = empire that has explored the star; set by arrival and colonisation; **a superset of `colonized_mask` in 4,914 of 4,914 records**; the galaxy map draws the plain name for it |
+| +0x34 | u8 | `arrival_mask` | bit = empire whose ship arrived this turn (cleared at the start of the movement pass; not exact in 550 of 4,914 records, stale between turns) (static) |
+| +0x35 | u8 | `guard_present_mask` | bit = empire with a ship of kind 1 or 4 (`ship_kind`) in orbit; set when such a ship is built or arrives, cleared when it leaves (static) |
+| +0x36 | u8 | `hold_mask` | bit = human empire that has already been told about a ship at the star; cleared when a ship is built there and when the star is looked at (static, hypothesis) |
+| +0x37 | u8 | `controller` | the empire that alone has a ship of kind 1 or 4 at the star or a colony with building id 11 there; 8 during the scan, 0xFF = none or contested (4,638 of 4,914 are 0xFF) |
+| +0x38 | u8 | `colonized_mask` | bit = empire with a colony at the star; **verified on 4,914 of 4,914** |
+| +0x39, +0x3B, +0x3C, +0x3D, +0x3E, +0x3F, +0x40 | u8 | `mask_building45`, `mask_group_tech_b4`, `mask_group_tech_b0`, `mask_tech_aa`, `mask_tech_63`, `mask_building3`, `mask_building14` | summary masks rebuilt by one routine from the colonies at the star: bit = empire that has a colony with building id 45 (+0x39), with any of the three kinds 8, 40, 41 and knows tech #180 (+0x3B) or tech #176 (+0x3C), a colony and tech #170 (+0x3D) or tech #99 (+0x3E), a colony with building id 3 (+0x3F) or 14 (+0x40). The travel code tests +0x3D / +0x3E at both ends of a trip. All 0 in the corpus (early game) (static) |
+| +0x41 | u8 | `ai_target_mask` | bit = AI empire that has chosen this star as its next colonisation target (set together with player +0x59E) (static) |
+| +0x42 + n | 8 x u8 | `leader[n]` | colony leader record number of empire n, 0xFF none (#44) |
+| +0x54 + 2k | 8 x u16 | `extra_word[k]` | 0xFFFF everywhere (galaxy generator: eight 0xFFFF words) |
+| +0x64 | u8 | `saved_special` | 0xFF at the prompt (galaxy generator) |
+| +0x6F / +0x70 | u8 | `nebula_flag`, `artifact_flag` | 1 = the star lies in a nebula; the second is set to 1 by the routine that places artifact planets (static, 125 of 4,914) |
+
+Still unnamed: +0x17..+0x1E, +0x2B..+0x32 (8 + 8 zero bytes, probably per-empire arrays), +0x3A, +0x65..+0x6E (0xFF / 0).
+
+### Ship record (0x81): the first 0x63 bytes are a design copy
+
+The ship table's records start with a **copy of a design record** (same offsets as the six designs in the player record, part 2):
+for 1,703 of 2,518 live ship records of the corpus bytes +0x10..+0x5B are identical to one of the owner's design slots (the
+others differ through refits). The name is 16 bytes (the old 21-byte field covered the hull and the first stats). The ship
+creation routine writes them, so the layout is certain.
+
+| Offset | Size | Name | Meaning |
+|---|---|---|---|
+| +0x10 | u8 | `hull` | hull class |
+| +0x11 | u8 | `ship_kind` | 0 ordinary ship, 1 the start ship that founds the first colony (the colony ship; 427 records), 2 and 4 two more special-purpose kinds (175 and 1 records). Kinds 1 and 4 count as star guards for `controller` / `guard_present_mask`; the economy skips kinds other than 0 in the hull sum and the command points |
+| +0x12 .. +0x16 | u8 | `range_level`, `drive`, `shield`, `computer`, `armor` | as the design |
+| +0x17 | 5 x u8 | `specials` | special bits |
+| +0x1C + 8j | 8 slots | `w{j}_id`, `count`, `count2`, `arc`, `mods`, `b6`, `ammo` | as the design weapon slots; `b6` = byte +6 of a slot, role unknown (varies in slots 2 and 3) |
+| +0x5C | u8 | `picture` | picture index = hull class x 8 + a random 0..7 at creation for hull classes 0..3 (checked on the corpus), other classes differ (hypothesis); copied to the combat record's picture field |
+| +0x5D / +0x63 | u8 | `owner_copy`, `owner` | the same empire number twice (identical in 2,518 of 2,518); the routines read +0x63 |
+| +0x5E | u16 | `cost` | cost of the ship (0x64 = 100 for the start ships) |
+| +0x60 | u8 | `combat_speed` | 10 at the start |
+| +0x61 | u16 | `built_x10` | stardate x 10 of the build (35000 at the start) |
+| +0x6B | u8 | `trip_flag` | 1 on 20 records, always with `trip_turns` = 3; role unknown |
+| +0x6E / +0x6F / +0x70 | u8 | `damage_shield_pct`, `damage_drive_pct`, `damage_computer` | damage to the systems: the combat record's shield points = max x (100 - damage) / 100, drive points likewise, computer points = max - damage (static, read by the battle loader; 0 in the corpus) |
+| +0x71 | u8 | `crew_level` | the combat record's crew level; +1 when a ship is completed at a colony with building id 38, and `crew_experience` then takes the table value of the new level (static) |
+| +0x72 | u16 | `crew_experience` | 0..120 at creation (random), at least 20 with the +0x8BD race pick; replaced by a table value when the level rises (verified: 41 different values in the corpus) |
+| +0x74 | s16 | `leader` | the officer's leader record number, -1 none (#77) |
+| +0x76 | 5 x u8 | `damaged_specials` | bit set = the special named by the same bit of `specials` is damaged (a special works when its bit is in `specials` and not here) |
+| +0x7B / +0x7D | u16 | `armor_damage`, `structure_damage` | damage taken (the combat record's armour points = armour maximum - `armor_damage`, structure damage copied, kept below the structure) |
+| +0x7F | u8 | `ai_task` | AI planner task of the ship (0 none; 3 and 7 seen on moving ships of the AI, 1, 4, 6 tested by the planner: 4 marks ships grouped for the move) (static) |
+| +0x80 | u8 | `new_this_turn` | 1 when the ship was just completed; the turn pass clears it for AI empires, a ship with it set does not count as a user of command points (static) |
+
+### Player record (0xEA9)
+
+Added: `freighter_capacity` +0x36, `freighter_spare` +0x38, `command_points` +0x3A, `command_used` +0x3C, `food_shipped` +0x3E,
+`transport_count` +0x40 and the list `transport[0..24]` (25 u32 entries at +0x42 + 4k, ending at `population_total`: every entry takes 5 freighters
+of capacity, byte 1 = planet, the high nibble of byte 2 a countdown; hypothesis: pop transports in flight), the upkeep parts
+`upkeep_*` +0xB8..+0xC2 (#68), the u32 `bc_upkeep` (+0xB4, was u16), `repeat_count[0..7]` +0x21C (research.md: completions of the
+eight repeatable fields), `known_tech_cost` s32 +0x224 (the old note "330 in all empires" was its low byte), the research selectors
++0x205 / +0x206 (formerly "design theme bytes", research.md names them), `tech_gained_flag` +0x323, `ai_strength` s16 +0x324 (set at start
+from a five-row table; AI fleet planning uses its square x 900), `stamp_x10[k]` u32 at +0x229 + 4k (set to the stardate x 10 for every
+empire at the start; role unknown), `relation_tally[k]` u32 at +0x5EC + 4k (per other empire; the AI tests a 66 % ratio of two such
+tallies), `ai_target_star` +0x59E, `research_fallback_flag` +0x59D (research.md), `fields_researched` +0x5E8, `hull_size_sum` +0x5EA,
+`big_colonies` +0x60C, `tribute_received` u32 +0xE78, each design slot's `ship_kind` (+0x11) and `rating` (u16 +0x5C), and the 30 race
+picks +0x8A0 .. +0x8BD as separate signed bytes: growth, food, industry, research, tax, defence, attack, ground, then low gravity
++0x8A9, high gravity +0x8AA, aquatic +0x8AB, subterranean +0x8AC, half upkeep +0x8B0, no food upkeep +0x8B1, integration slow
++0x8B2 / fast +0x8B3, uncreative +0x8B4, creative +0x8B5, tolerant +0x8B6, trade +0x8B7, lucky +0x8B9, fast ships +0x8BC and the
+veteran / leader pick +0x8BD (names of the roles, not of any race; +0x8A8, +0x8AD..+0x8AF, +0x8B8, +0x8BA, +0x8BB are used by
+the code but their role is open).
+
+**Per-pair arrays, by access width** (static, from the load / access patterns of the routines; entries indexed by the other
+empire, 8 entries): u8 at +0x58C (bit mask) and +0x58D (counters), +0x595 (mutual contact marker, see part 3), +0x61F, +0x64F,
++0x657 (55 uses), +0x6CF, +0x6E7, +0x717, +0x71F, +0x727, +0x72F, +0x74F, +0x75F, +0x767, +0x787, +0x7AF, +0x7E4, +0x7EE ..
++0x80E; s16 at +0x63F (tribute settings), +0x65F, +0x66F, +0x67F, +0x6EF, +0x6FF, +0x737, +0x777, +0x7B7, +0x817, +0x827, +0x837,
++0x847; u32 at +0x857. Roles of these arrays are open (they are the AI diplomacy bookkeeping).
+
+**Still unnamed in the player record (958 bytes, 105 vary in the corpus)**: 0x00, 0x2B..0x2F (0x2B is an s16 tested against -1
+by the "players with a pending ..." counter), 0x1F3..0x203, 0x204, 0x207..0x21B, 0x228, 0x249..0x320, 0x337, 0x39A, 0x3FD, 0x460, 0x4C3
+(design tail bytes), 0x578..0x58C, 0x59F..0x5A3 (AI choices made at start: best known item at 0x59F), 0x5C4..0x5E7, 0x60E, the arrays
+above, 0x89C..0x89E, 0x8BE..0x8DE, 0xE5F (0x4F at the start), 0xE61..0xE6C.., 0xE76..0xEA8 and the part of the
+0x5C4..0x896 block not named in part 3.
+
+### Event effects and the report record
+
+Not finished in this part: the 36 event kinds are described in part 4 (kinds named from the effect routines); the report queue
+(50 x 19 bytes at 0x31C12) is still empty in every save (it is cleared at every turn start), so its layout can only come from the
+routine that appends a report, which was not analysed here.
 
 ## Open from the verification plan
 

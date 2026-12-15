@@ -62,26 +62,58 @@ HEADER = Region('header', 0, 0x25D, 1, (
 # Colony fields marked "verified" in save.md were checked with one-action experiments (2026-12-13); the arrays are
 # indexed by empire (race) number, so an AI colony shows its entries at other offsets than the human's.
 COLONY = Region('colony', 0x25D, 0x169, 250, (
-    Field('owner', 0, 1), Field('planet', 2, 2), Field('population', 0x0A, 1),
-    *(Field(f'pop_job{k}', 0x0C + 4 * k, 4) for k in range(16)),
-    *(Field(f'growth_acc_race{k}', 0xB4 + 2 * k, 2) for k in range(8)),
-    *(Field(f'growth_race{k}', 0xC8 + 2 * k, 2, 'i') for k in range(8)),
+    Field('owner', 0, 1), Field('reserved_for_empire', 1, 1), Field('planet', 2, 2), Field('slot_marker', 4, 2),
+    Field('disabled', 6, 1), Field('morale', 7, 1, 'i'), Field('pollution', 8, 2), Field('population', 0x0A, 1),
+    Field('specialty', 0x0B, 1),
+    # 42 pop entries of 4 bytes (0x0C .. 0xB3); the corpus never fills more than 16 (#100).
+    *(Field(f'pop_job{k}', 0x0C + 4 * k, 4) for k in range(42)),
+    # Growth accumulators / growth per turn: races 0..7 are the empires, entry 8 and 9 the two special pop kinds.
+    *(Field(f'growth_acc_race{k}', 0xB4 + 2 * k, 2) for k in range(10)),
+    *(Field(f'growth_race{k}', 0xC8 + 2 * k, 2, 'i') for k in range(10)),
     Field('age_turns', 0xDC, 1),
+    Field('food_per_farmer_x2', 0xDD, 1), Field('industry_per_worker', 0xDE, 1), Field('research_per_scientist', 0xDF, 1),
+    Field('grows_food', 0xE0, 1), Field('effective_planet_type', 0xE2, 1),
     Field('food', 0xE7, 2), Field('industry', 0xE9, 2), Field('research', 0xEB, 2), Field('bc_gross', 0xED, 2),
-    Field('bc_net_negated', 0xF9, 2, 'i'),
-    *(Field(f'queue{k}', 0x115 + 2 * k, 2, 'i') for k in range(8)),
-    # Production state (#44, 2026-12-13): progress of the first queue item, tax part of the BC, bought production.
-    Field('production_progress', 0x125, 2), Field('tax_bc', 0x127, 1), Field('bought_production', 0x12C, 2)))
+    Field('food_upkeep', 0xEF, 1), Field('industry_upkeep', 0xF0, 1), Field('building_upkeep', 0xF2, 1),
+    Field('food_received', 0xF3, 2, 'i'), Field('industry_consumed', 0xF5, 2, 'i'),
+    Field('bc_net_negated', 0xF9, 2, 'i'), Field('ai_bonus', 0xFB, 1),
+    # Pop upkeep groups in half units: food (own race, other races, flagged others, kind 9), industry (own race, kind 8,
+    # other races, flagged others), then per race (0..7) food and industry.
+    *(Field(f'food_group{k}', 0xFC + k, 1) for k in range(4)), *(Field(f'industry_group{k}', 0x100 + k, 1) for k in range(4)),
+    *(Field(f'food_upkeep_race{k}', 0x104 + k, 1) for k in range(8)),
+    *(Field(f'industry_upkeep_race{k}', 0x10C + k, 1) for k in range(8)),
+    Field('replicated_food', 0x114, 1),
+    # Production queue: 7 slots (0x115 .. 0x122), then the last completed item, progress, tax, auto-build flag, carry.
+    *(Field(f'queue{k}', 0x115 + 2 * k, 2, 'i') for k in range(7)),
+    Field('last_completed', 0x123, 2, 'i'), Field('production_progress', 0x125, 2), Field('tax_bc', 0x127, 2),
+    Field('auto_build', 0x129, 1), Field('bought_production', 0x12C, 2),
+    Field('integration_progress', 0x12E, 1), Field('integration_state', 0x12F, 1),
+    Field('ground_infantry', 0x130, 2, 'i'), Field('ground_tanks', 0x132, 2, 'i'),
+    Field('tank_counter', 0x134, 1), Field('infantry_counter', 0x135, 1),
+    *(Field(f'building{k}', 0x136 + k, 1) for k in range(49)),
+    Field('last_scrap_stardate_x10', 0x167, 2)))
 PLANET_COUNT = Region('planet_count', 0x162E7, 2, 1, (Field('planet_count', 0, 2),))
 PLANET = Region('planet', 0x162E9, 0x11, 360, (
     Field('colony', 0, 2), Field('star', 2, 1), Field('orbit', 3, 1), Field('kind', 4, 1), Field('size', 5, 1),
-    Field('gravity', 6, 1), Field('unk7', 7, 1), Field('type', 8, 1), Field('scenery', 9, 1),
+    Field('gravity', 6, 1), Field('zone', 7, 1), Field('type', 8, 1), Field('scenery', 9, 1),
     Field('richness', 10, 1), Field('base_food', 11, 1), Field('terraform', 12, 1), Field('size_value', 13, 1),
     Field('constructed', 14, 1), Field('special', 15, 1), Field('unk16', 16, 1)))
 STAR_COUNT = Region('star_count', 0x17AD1, 2, 1, (Field('star_count', 0, 2),))
+# Star record (#100): masks hold one bit per empire (bit n = empire n). Names from the galaxy generator, the lane /
+# colony-summary routines and the corpus (colonized_mask verified on 4914 of 4914 star records).
 STAR = Region('star', 0x17AD3, 0x71, 72, (
-    Field('name', 0, 15, 's'), Field('x', 15, 2), Field('y', 17, 2), Field('size', 19, 1), Field('unk20', 20, 1),
-    Field('color', 22, 1)) + tuple(Field(f'orbit{k}', 0x4A + 2 * k, 2) for k in range(5)))
+    Field('name', 0, 15, 's'), Field('x', 15, 2), Field('y', 17, 2), Field('size', 19, 1), Field('owner_mark', 20, 1),
+    Field('picture', 21, 1), Field('color', 22, 1), Field('lane_blocked_bits', 0x1F, 9, 'h'),
+    Field('special', 0x28, 1), Field('wormhole_partner', 0x29, 1), Field('blockade_mask', 0x2A, 1),
+    Field('visited_mask', 0x33, 1), Field('arrival_mask', 0x34, 1), Field('guard_present_mask', 0x35, 1),
+    Field('hold_mask', 0x36, 1), Field('controller', 0x37, 1), Field('colonized_mask', 0x38, 1),
+    Field('mask_building45', 0x39, 1), Field('mask_group_tech_b4', 0x3B, 1), Field('mask_group_tech_b0', 0x3C, 1),
+    Field('mask_tech_aa', 0x3D, 1), Field('mask_tech_63', 0x3E, 1), Field('mask_building3', 0x3F, 1),
+    Field('mask_building14', 0x40, 1), Field('ai_target_mask', 0x41, 1),
+    *(Field(f'leader{k}', 0x42 + k, 1) for k in range(8))) +
+    tuple(Field(f'orbit{k}', 0x4A + 2 * k, 2) for k in range(5)) +
+    tuple(Field(f'extra_word{k}', 0x54 + 2 * k, 2) for k in range(8)) +
+    (Field('saved_special', 0x64, 1), Field('nebula_flag', 0x6F, 1), Field('artifact_flag', 0x70, 1)))
 # Leader table (#44): 67 records of 59 bytes fill the former "unknown after the stars" block exactly (3953 bytes).
 LEADER = Region('leader', 0x19A9B, 59, 67, (
     Field('name', 0, 15, 's'), Field('title', 15, 20, 's'), Field('kind', 35, 1), Field('experience', 36, 2),
@@ -98,16 +130,17 @@ def _design_fields() -> tuple[Field, ...]:
     out: list[Field] = []
     for k in range(DESIGN_SLOTS):
         b, n = DESIGN_BASE + DESIGN_SIZE * k, f'design{k}_'
-        out += [Field(n + 'name', b, 16, 's'), Field(n + 'hull', b + 0x10, 1), Field(n + 'range_level', b + 0x12, 1),
+        out += [Field(n + 'name', b, 16, 's'), Field(n + 'hull', b + 0x10, 1), Field(n + 'ship_kind', b + 0x11, 1), Field(n + 'range_level', b + 0x12, 1),
                 Field(n + 'drive', b + 0x13, 1), Field(n + 'shield', b + 0x14, 1),
                 Field(n + 'computer', b + 0x15, 1), Field(n + 'armor', b + 0x16, 1),
-                Field(n + 'specials', b + 0x17, 5), Field(n + 'cost', b + 0x5E, 2),
+                Field(n + 'specials', b + 0x17, 5), Field(n + 'rating', b + 0x5C, 2), Field(n + 'cost', b + 0x5E, 2),
                 Field(n + 'combat_speed', b + 0x60, 1), Field(n + 'built_x10', b + 0x61, 2)]
         for j in range(8):          # 8 weapon slots of 8 bytes from +0x1C
             w = b + 0x1C + 8 * j
             out += [Field(f'{n}w{j}_id', w, 2), Field(f'{n}w{j}_count', w + 2, 1), Field(f'{n}w{j}_count2', w + 3, 1),
                     Field(f'{n}w{j}_arc', w + 4, 1),
-                    Field(f'{n}w{j}_mods', w + 5, 1), Field(f'{n}w{j}_ammo', w + 7, 1)]
+                    Field(f'{n}w{j}_mods', w + 5, 1), Field(f'{n}w{j}_b6', w + 6, 1),
+                    Field(f'{n}w{j}_ammo', w + 7, 1)]
     return tuple(out)
 
 
@@ -137,25 +170,65 @@ PLAYER = Region('player', 0x1AA0E, 0xEA9, 8, (
     Field('treasury_bc', 0x32, 4),
     Field('population_total', 0xA6, 2), Field('food_produced', 0xA8, 2), Field('industry_total', 0xAA, 2),
     Field('research_total', 0xAC, 2), Field('bc_gross', 0xAE, 2), Field('food_net', 0xB0, 2, 'i'),
-    Field('bc_net', 0xB2, 2), Field('bc_upkeep', 0xB4, 2), Field('research_accumulated', 0x1EB, 4),
+    Field('bc_net', 0xB2, 2), Field('bc_upkeep', 0xB4, 4), Field('research_accumulated', 0x1EB, 4),
     Field('research_target', 0x321, 1), Field('research_target_aux', 0x322, 1),
     Field('food_deficit_turns', 0x7EC, 1), Field('government', 0x89F, 1),
     Field('last_hire_stardate', 0xE6A, 2), Field('lucky_turns', 0xE73, 2), Field('leader_hired_flag', 0xE75, 1),
     # Score parts (hypothesis, static: the four score routines read them) and the history graph data (350 turns each).
     Field('orion_flag', 0x1EF, 1), Field('antares_flag', 0x1F0, 1), Field('council_wins', 0x1F1, 1),
-    Field('eliminations', 0x1F2, 1), Field('captured_colonists', 0x202, 2), Field('trait_bytes', 0x8A0, 30, 'h'),
+    Field('eliminations', 0x1F2, 1), Field('captured_colonists', 0x202, 2),
+    # Economy / empire sums (#68, #100): freighters, command points, pop transports, upkeep parts.
+    Field('freighter_capacity', 0x36, 2, 'i'), Field('freighter_spare', 0x38, 2, 'i'), Field('command_points', 0x3A, 2, 'i'),
+    Field('command_used', 0x3C, 2, 'i'), Field('food_shipped', 0x3E, 2, 'i'), Field('transport_count', 0x40, 2, 'i'),
+    *(Field(f'transport{k}', 0x42 + 4 * k, 4) for k in range(25)),
+    Field('upkeep_buildings', 0xB8, 2, 'i'), Field('upkeep_freighters', 0xBA, 2, 'i'), Field('upkeep_ships', 0xBC, 2, 'i'),
+    Field('upkeep_spies', 0xBE, 2, 'i'), Field('upkeep_tribute', 0xC0, 2, 'i'), Field('upkeep_officers', 0xC2, 2, 'i'),
+    # Research (research.md): repeatable-field completion counters (fields 0x4B..0x52), the cost statistic, flags.
+    *(Field(f'repeat_count{k}', 0x21C + k, 1) for k in range(8)), Field('known_tech_cost', 0x224, 4, 'i'),
+    Field('research_selector_a', 0x205, 1), Field('research_selector_b', 0x206, 1), Field('tech_gained_flag', 0x323, 1),
+    Field('ai_target_star', 0x59E, 1), Field('research_fallback_flag', 0x59D, 1),
+    Field('fields_researched', 0x5E8, 2), Field('hull_size_sum', 0x5EA, 2), Field('big_colonies', 0x60C, 2),
+    # Race picks (30 bytes): signed percent / flag bytes read by the economy, research, combat and growth routines.
+    *(Field(n, 0x8A0 + k, 1, 'i') for k, n in enumerate((
+        'pick_growth', 'pick_food', 'pick_industry', 'pick_research', 'pick_tax', 'pick_defense', 'pick_attack',
+        'pick_ground', 'pick_8a8', 'pick_low_gravity', 'pick_high_gravity', 'pick_aquatic', 'pick_subterranean',
+        'pick_8ad', 'pick_8ae', 'pick_8af', 'pick_half_upkeep', 'pick_no_food_upkeep', 'pick_integration_slow',
+        'pick_integration_fast', 'pick_uncreative', 'pick_creative', 'pick_tolerant', 'pick_trade', 'pick_8b8',
+        'pick_lucky', 'pick_8ba', 'pick_8bb', 'pick_fast_ships', 'pick_veteran'))),
+    Field('tribute_received', 0xE78, 4), Field('ai_strength', 0x324, 2),
+    *(Field(f'stamp_x10_{k}', 0x229 + 4 * k, 4) for k in range(8)),
+    *(Field(f'relation_tally_{k}', 0x5EC + 4 * k, 4) for k in range(8)),
     *(Field(f'history{k}', 0x8DF + 0x15E * k, 350, 'h') for k in range(4))) +
     tuple(Field(f'area_state{k}', 0xC4 + k, 1) for k in range(83)) +
     tuple(Field(f'tech_state{k}', 0x117 + k, 1) for k in range(212)) + _design_fields() + _diplomacy_fields())
 SHIP_COUNT = Region('ship_count', 0x21F56, 2, 1, (Field('ship_count', 0, 2),))
 # Ship table: 500 slots of 0x81 bytes (verified 2026-12-13: free slots all read mode 5 up to the last one).
-SHIP = Region('ship', 0x21F58, 0x81, 500, (
-    Field('name', 0, 21, 's'), Field('owner', 0x5D, 1), Field('mode', 0x64, 1), Field('star_or_trip', 0x65, 2),
-    Field('x', 0x67, 2), Field('y', 0x69, 2), Field('trip_turns', 0x6C, 1), Field('trip_turns_left', 0x6D, 1)))
+def _ship_design_fields() -> tuple[Field, ...]:
+    """The first 0x63 bytes of a ship record are a copy of a design record (#100: equal to one of the owner's six design
+    slots in 1703 of 2518 ship records of the corpus, the others differ by refits); same field offsets as _design_fields."""
+    out = [Field('hull', 0x10, 1), Field('ship_kind', 0x11, 1), Field('range_level', 0x12, 1), Field('drive', 0x13, 1),
+           Field('shield', 0x14, 1), Field('computer', 0x15, 1), Field('armor', 0x16, 1), Field('specials', 0x17, 5, 'h')]
+    for j in range(8):
+        w = 0x1C + 8 * j
+        out += [Field(f'w{j}_id', w, 2), Field(f'w{j}_count', w + 2, 1), Field(f'w{j}_count2', w + 3, 1),
+                Field(f'w{j}_arc', w + 4, 1), Field(f'w{j}_mods', w + 5, 1), Field(f'w{j}_b6', w + 6, 1), Field(f'w{j}_ammo', w + 7, 1)]
+    return tuple(out)
+
+
+# Ship table: 500 slots of 0x81 bytes (verified 2026-12-13: free slots all read mode 5 up to the last one). #100: the record
+# starts with a design copy (name 16 bytes, hull ... weapon slots, as the design record), then the ship's own state.
+SHIP = Region('ship', 0x21F58, 0x81, 500, (Field('name', 0, 16, 's'),) + _ship_design_fields() + (
+    Field('picture', 0x5C, 1), Field('owner_copy', 0x5D, 1), Field('cost', 0x5E, 2), Field('combat_speed', 0x60, 1),
+    Field('built_x10', 0x61, 2), Field('owner', 0x63, 1), Field('mode', 0x64, 1), Field('star_or_trip', 0x65, 2),
+    Field('x', 0x67, 2), Field('y', 0x69, 2), Field('trip_flag', 0x6B, 1), Field('trip_turns', 0x6C, 1),
+    Field('trip_turns_left', 0x6D, 1), Field('damage_shield_pct', 0x6E, 1), Field('damage_drive_pct', 0x6F, 1),
+    Field('damage_computer', 0x70, 1), Field('crew_level', 0x71, 1), Field('crew_experience', 0x72, 2),
+    Field('leader', 0x74, 2, 'i'), Field('damaged_specials', 0x76, 5, 'h'), Field('armor_damage', 0x7B, 2),
+    Field('structure_damage', 0x7D, 2), Field('ai_task', 0x7F, 1), Field('new_this_turn', 0x80, 1)))
 # Tables after the ship table (#77, 2026-12-15). The order and sizes are the loader's own read sequence (static, and the
 # sum reaches the reserved block at 0x32898 exactly); the fields come from the routines that use each table.
 POPUP_BOX = Region('popup_box', 0x31B4C, 0x1C, 5)
-POPUP_ORDER = Region('popup_order', 0x31BD8, 2, 5, tuple(Field(f'order{k}', 2 * k, 2) for k in range(5)))
+POPUP_ORDER = Region('popup_order', 0x31BD8, 10, 1, tuple(Field(f'order{k}', 2 * k, 2) for k in range(5)))
 GALAXY = Region('galaxy', 0x31BE2, 0x22, 1, (
     Field('current_player', 0, 2), Field('whole_galaxy_scale', 2, 2), Field('zoom_cap', 4, 2, 'i'),
     Field('map_background', 6, 1), Field('galaxy_width', 7, 2), Field('galaxy_height', 9, 2), Field('fleet_icon_count', 11, 2),

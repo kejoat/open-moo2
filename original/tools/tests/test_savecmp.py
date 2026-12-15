@@ -35,12 +35,12 @@ class DiffTest(unittest.TestCase):
         base = COLONY.start + 3 * COLONY.elem_size
         b[base] = 2                                   # owner
         b[base + 2:base + 4] = (88).to_bytes(2, 'little')
-        b[base + 0x60] = 0x49                         # unknown byte
+        b[base + 0xE1] = 0x49                         # unknown byte
         r = diff_saves(bytes(a), bytes(b))
         el = r['regions'][0]['elements'][0]
         self.assertEqual((r['regions'][0]['name'], el['index'], el['offset']), ('colony', 3, base))
         self.assertEqual([(f['field'], f['after']) for f in el['fields']], [('owner', 2), ('planet', 88)])
-        self.assertEqual(el['unknown'], [{'offset': 0x60, 'length': 1, 'before': '00', 'after': '49'}])
+        self.assertEqual(el['unknown'], [{'offset': 0xE1, 'length': 1, 'before': '00', 'after': '49'}])
 
     def test_planet_and_star_text(self):
         a, b = blank(), blank()
@@ -241,6 +241,33 @@ class DiffTest(unittest.TestCase):
         got = {f['field']: f['after'] for f in by['leader']['elements'][0]['fields']}
         self.assertEqual(got, {'status': 4, 'employer': 2})
         self.assertEqual(r['raw_ranges'], [])
+
+    def test_fields_fit_their_element_and_do_not_overlap(self):
+        for reg in savecmp.REGIONS:
+            used = {}
+            for f in reg.fields:
+                self.assertLessEqual(f.off + f.size, reg.elem_size, f'{reg.name}.{f.name} leaves the element')
+                for i in range(f.off, f.off + f.size):
+                    self.assertNotIn(i, used, f'{reg.name}.{f.name} overlaps {used.get(i)}')
+                    used[i] = f.name
+
+    def test_save5_colony_star_and_ship_fields(self):
+        a, b = blank(), blank()
+        c = COLONY.start + 3 * 0x169
+        b[c + 1], b[c + 0x129], b[c + 0x136 + 8], b[c + 0x4C] = 2, 1, 1, 7
+        b[c + 0x167:c + 0x169] = (35010).to_bytes(2, 'little')
+        s = STAR.start + 2 * 0x71
+        b[s + 0x29], b[s + 0x38], b[s + 0x1F] = 9, 4, 0x10
+        sh = savecmp.SHIP.start + 5 * 0x81
+        b[sh + 0x11], b[sh + 0x1C], b[sh + 0x72], b[sh + 0x80] = 1, 3, 20, 1
+        r = diff_saves(bytes(a), bytes(b))
+        by = {reg['name']: reg for reg in r['regions']}
+        names = lambda reg: {f['field'] for f in by[reg]['elements'][0]['fields']}
+        self.assertEqual(names('colony'), {'reserved_for_empire', 'auto_build', 'building8', 'pop_job16',
+                                           'last_scrap_stardate_x10'})
+        self.assertEqual(names('star'), {'wormhole_partner', 'colonized_mask', 'lane_blocked_bits'})
+        self.assertEqual(names('ship'), {'ship_kind', 'w0_id', 'crew_experience', 'new_this_turn'})
+        self.assertEqual([e['unknown'] for reg in r['regions'] for e in reg['elements']], [[], [], []])
 
 
 if __name__ == '__main__':
