@@ -72,6 +72,7 @@ class Rules:
     field_next: list = field(default_factory=list)      # research.field column 1
     app_field: list = field(default_factory=list)       # research.app column 0
     app_kind: list = field(default_factory=list)        # research.app column 2
+    field_tier: list = field(default_factory=list)      # research.field column 2
 
     def __getitem__(self, name: str) -> list:
         return self.t[name]
@@ -84,6 +85,7 @@ def read_rules(design: Path | None = None, research: Path | None = None) -> Rule
     r.field_next = [row[1] for row in rs["research.field"]]
     r.app_field = [row[0] for row in rs["research.app"]]
     r.app_kind = [row[2] for row in rs["research.app"]]
+    r.field_tier = [row[2] for row in rs["research.field"]]
     return r
 
 
@@ -149,12 +151,32 @@ def tech_level(w: World, p: int, tech: int) -> int:
     return mini_level(w, p, tech)
 
 
+TECH_TYPE_ORDER = (("design.special", 1, 40, 9), ("design.armour", 1, 7, 7), ("design.shield", 1, 6, 2),
+                   ("design.weapon", 1, 46, 3), ("design.computer", 1, 6, 8), ("design.drive", 1, 7, 5),
+                   ("design.fuel", 1, 6, 4))     # (table, first row, end row, type code): later tables overwrite earlier ones
+
+
+def tech_types(r: Rules) -> list:
+    """The type byte the original assigns to every technology when a game starts (routine 0x5e1e3, byte +12 of the technology
+    record, zero in the program file): which kind of component it gives. 9 special system, 7 armour, 2 shield, 3 weapon,
+    8 computer, 5 drive, 4 fuel cell (1 = building, not needed here). The tables are written in this order, so a technology
+    that appears in several keeps the last code."""
+    t = [0] * 212
+    for name, lo, hi, code in TECH_TYPE_ORDER:
+        for row in r[name][lo:hi]:
+            t[row[0]] = code
+    return t
+
+
 def mini_category(w: World, tech: int) -> int:
     """0x6f11c: 0 = beams, missiles and bombs (strongest space saving), 1 = everything else, 2 = never miniaturized
-    (special weapons 28..31 and five special systems)."""
-    kind = w.r.app_kind[tech]
+    (special weapons 28..31 and five special systems). Decided by the technology's type byte (see `tech_types`), which the
+    program sets at game start; the routine oracle must therefore poke the types (check_ship_design.py does)."""
     r = w.r
-    if kind == 3:
+    if not hasattr(r, "_types"):
+        r._types = tech_types(r)
+    typ = r._types[tech]
+    if typ == 3:
         if tech in [r["design.weapon"][i][0] for i in NO_MINI_WEAPONS]:
             return 2
         # first weapon whose technology matches (0x78d3e searches 40 records, answers 0 when none)
@@ -164,7 +186,7 @@ def mini_category(w: World, tech: int) -> int:
                 idx = i
                 break
         return 0 if r["design.weapon"][idx][1] in (0, 1, 3) else 1
-    if kind == 9:
+    if typ == 9:
         if tech in [r["design.special"][i][0] for i in NO_MINI_SPECIALS]:
             return 2
     return 1

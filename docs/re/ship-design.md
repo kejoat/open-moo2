@@ -22,7 +22,9 @@ model reproduces); **static** = read from the code only.
 | Strategic designs (default game): build, weapons, specials, update, ships | oracle-verified |
 | Equipment refresh (human designs, ships being built), structure points | oracle-verified |
 | AI design class choice, availability tests, special exclusion test | oracle-verified |
-| The rest of the AI's design routine (Tactical Combat on), the screen's other validity rules, refits | open, see section 10 |
+| The AI's design routine (Tactical Combat on): weights split, wish lists, fighters, missiles, bombs, beams, the per-technology refresh of an AI empire | oracle-verified, live (section 10) |
+| Design screen modifier masks per weapon kind, refit price | oracle-verified (section 11) |
+| Preview routines of the design screen, the AI's late-game refit cheat, what the screen does on an over-full design | open, see section 13 |
 
 ## 1. Records
 
@@ -54,9 +56,13 @@ component by a percent that depends on the level and on the component's **catego
 - **Space percent** by level 0, 1, 2, 3, 4, 5 and up: category 0 (beams, missiles and bombs) 100, 80, 65, 50, 35, 25; category 1
   (everything else) 100, 80, 70, 60, 50, 40; category 2 never. Rounded to the nearest (`(pct x v + 500) / 1000`, truncating), a
   positive space never drops below 1.
-- **Category**: the technology kind 3 (a weapon) is category 2 when it is the technology of weapon 28, 29, 30 or 31, otherwise 0 when the
-  first weapon with that technology is a beam, missile or bomb and 1 for the others; kind 9 (a special system) is category 2 for
-  special bits 2, 11, 14, 27 and 36, otherwise 1; everything else 1.
+- **Category** (0x6f11c) is decided by the technology's **type byte**, which the program assigns to every technology when a game starts
+  (0x5e1e3; the byte is zero in the program file, which is why the first version of this page, checked only against the file
+  image, got it wrong): 9 special system, 7 armour, 2 shield, 3 weapon, 8 computer, 5 drive, 4 fuel cell, 1 building; the tables are
+  written in this order, so a technology that two tables name keeps the last code (`tech_types` derives the bytes from the rule
+  tables; all 212 equal a running game, 2026-12-15). A weapon-type technology is category 2 when it is the technology of
+  weapon 28, 29, 30 or 31, otherwise 0 when the first weapon with that technology is a beam, missile or bomb and 1 for the
+  others; a special-system technology is category 2 for special bits 2, 11, 14, 27 and 36, otherwise 1; everything else 1.
 - The shield space uses category 0 and the **current player's** level (the player whose screen is open); drives, specials and
   weapon costs follow the same player the routine was called for (weapon costs and spaces use the current player).
 
@@ -107,7 +113,7 @@ The routine behind every technology gain (called from the research gain routine 
 - **Tactical Combat on, human:** the six designs take the best armour and drive (a new drive changes the combat speed by the difference of
   the full-hull speeds, and the parsecs) and their cost is recomputed; ships being built (mode 4 or 6) of an ordinary empire take the same
   drive and armour.
-- **Tactical Combat on, AI:** ships being built as above, then the AI designs its five warship classes (open).
+- **Tactical Combat on, AI:** ships being built as above, then the AI designs its five warship classes (hull class k into design slot k, section 10).
 
 ## 7. Strategic designs (default game)
 
@@ -137,9 +143,95 @@ with more weight on 4 / 1 / 2, themes 2 and 3 roll once more at the end (theme 3
 (`special_legal`) when no special bit already on the design excludes it (every special has an exclusion list of 5 words plus one more
 word the test also reads) and, for special bits 13, 20 and 30, when the design has a shield.
 
-## 10. Open (stays in #131)
+## 10. The AI's design routine (Tactical Combat on)
 
-The rest of the AI's design routine: the space split by the weights table (12 weights per hull class and design table, `design.ai_weights`),
-the choice and mods of beams, missiles, bombs and fighters and the special-system wish lists (routines in `labels.csv` as `ai_design_*`,
-all located and read once, not yet ported), the design screen's other validity rules (which mod bits fit which weapon kind, the size
-error), refit rules and costs, and the AI's late-game upgrade cheat. Their rule values are already in `design.rules`.
+`ship_design_ai.py`; oracle check `check_ship_design_ai.py` (16 checks, 3 seeds x 2,500 worlds, 0 mismatches, `--control` fails) and a
+live turn (section 12). The routine builds one design record for a hull class (`ai_design_ship`, 0x616a5):
+
+1. **Kind of ship** 0..7 from section 9. Then two extra rolls: with hull class 5 and tech #174 known, and again with a hull class
+   above 3 and tech #30 known, `rnd(4) < 4` (three in four) turns the kind into 6.
+2. The 99 bytes are cleared. Picture = `rnd(8) + 8 x hull - 1` (hull class 5: always 0x2B); the name comes from the text archives
+   (not modelled; no random numbers are drawn for it, which the live check confirms). Hull class, shield, drive, parsecs, computer
+   and armour are the best the empire knows.
+3. **Space to spend** = the hull table's space (+ half again with tech #25, which also sets special bit 4), minus the shield's
+   space ([`labels.csv`](labels.csv) `design_shield_space`). Kind 7 ("no design") is kind 0 with, when tech #63 is known, special bit 11
+   added and its hull-class-0 space subtracted.
+4. **Steps.** The row `6 x kind + hull class` of `design.ai_weights` has 12 weights in percent (-1 = skip the step). Each step
+   adds `weight x space / 100` (beam steps of columns 9 and 10 add 50 first, i.e. round) to the 16-bit carry, calls its helper with
+   the carry as budget and subtracts what the helper used. The carry therefore passes the leftovers on to the next step. The
+   bomb step is last and its result is not subtracted.
+
+| Kind | Steps in order (weight column) |
+|---|---|
+| 0 and 7 | theme list (0), wish list (3), list 7 (1), missiles with ammunition 2 (7), beam variant 2 (8), beam variant 1 (9), bombs (11) |
+| 1 | theme list (0), wish list (3), fighters (6), beam variant 2 (8), beam variant 1 (9), bombs (11) |
+| 2 | theme list (0), wish list (3), missiles with ammunition 5 (7), beam variant 2 (8), beam variant 1 (9), bombs (11) |
+| 3 | theme list (0), wish list (3), list 8 (2), missiles with ammunition 10 (7), beam variant 1 (9), beam variant 0 (10), bombs (11) |
+| 4 | theme list (0), wish list (3), fighters (6), beam variant 1 (9), beam variant 0 (10), bombs (11) |
+| 5 | theme list (0), the 12-entry device list (5), wish list (3), beam variant 2 (8), beam variant 1 (9), bombs (11) |
+| 6 | theme list (0), wish list (3), list 9 (4), beam variant 1 (9), beam variant 2 (8), beam variant 0 (10), bombs (11) |
+
+Helpers (all in `labels.csv`, `ai_design_*`):
+
+- **Wish lists** (0x5fe14; the lists are `design.ai_wish`, 12 lists of (id, kind 0 special system / 1 weapon)): a special system is
+  added when its technology is known, no special bit already on the design excludes it ([`section 9`](#9-the-ais-design-routine-tactical-combat-on-class-choice)),
+  it is not special 31 for an empire whose byte +0x8BB is set, and its space (miniaturized by the empire's level and the technology's
+  category) is less than the budget. A weapon entry adds as many as fit (at most `hull class x 10` of weapon id 0x21, which is
+  also never added twice), stacks of 99, arc 0x10, no mods, ammunition byte 1. **Theme list** (0x600bf): the list picked by the
+  empire's byte +0x206 (research.md calls +0x205 / +0x206 the research selectors): 0 list 3, 1 list 1, 2 list 0, 3 and 100 list 4, 4 list 2, 5
+  list 5, 6 list 6, anything else none. The **wish list** step takes list 11 when the tier of technology kind 0x1A is at least the tier
+  of kind 0x15, else list 10.
+- **Tier of a technology kind** (0x5f8d1): the highest research tier among the known technologies of that kind; **it always reads
+  empire 0's technologies, whatever player it is given** (a quirk kept in the model). The **rival** every step compares with is
+  the first empire whose byte +0x24 is 0 (the human in normal games); its shield level (0x5f871) and drive enter the beam choice.
+- **Fighters** (0x601ac): the first of weapon ids 29, 30 whose technology (tech #83, #31) is known and of which at least one fits, else
+  weapon id 31; stacks of 20. The returned space is always priced with weapon id 31.
+- **Bombs** (0x608af / 0x60a5d): bomb weapons (kind 3, not flagged 0x80) sorted by tier; the first whose tier plus
+  miniaturization level (at most 5) reaches `(2 x tier of kind 0x21 + 2) / 3 + tier of kind 10` is taken, else the highest. Stacks of 99, ammunition byte 10.
+- **Missiles** (0x60362 / 0x60779): missile and torpedo weapons known, sorted by tier. Those whose top damage is below the rival's
+  shield level + 4 are dropped. Each gets a modifier word from its level (+0x5820 from level 1, +0x400 when empire 0 knows a
+  technology of kind 0x1C, +0x300 from level 2, +0x2000 from level 2 with tech #59), masked by the weapon's allowed-mod mask
+  (`design.weapon_flags` column 3). Difficulty below 2: the highest tier, no mods. Otherwise the best (top damage minus the rival's
+  shield) x 10 / space with ammunition 5; then, if fewer than `design.ai_hull_min[hull class]` fit, ammunition is capped at 5 and,
+  if still too few, mod bits 0x800 and 0x1000 are dropped one after the other. Stacks of 20.
+- **Beams** (0x60b59 / 0x6147f): beam weapons known, sorted by tier; per weapon the modifier words A, B, C are built from the level
+  (thresholds are the group column of `design.weapon_mod`) and the expected to-hit figure of the empire against the rival
+  (computer attack + a signed byte of the empire - the rival's drive speed x 5 + a signed byte of the rival, or a fixed value for a
+  human empire). Three variants come out: variant 0 (the "favourite" beam of 0x56a78, mods with bit 2), variant 1 (best figure per space
+  with no mod, its modifier word B; doubled for weapons flagged 0x10 when the empire's byte +0x206 is 1) and variant 2 (best figure with
+  mods 2 and 1.5 x damage). Difficulty below 2 simply takes the highest tier for variants 1 and the highest with the allowed-mod
+  bits for 0 and 2. Then three `rnd(100)` draws decide the arcs from the number of arc-like mod bits and `(20 - tier of kind 0x12) x
+  hull class`: arc 1 by default, 0x10 or 2 for variant 0, 2 for variants 1 and 2. Stacks of 99. The helper's return value has stack
+  leftovers in its upper 16 bits, which the 16-bit carry discards.
+- **Flag bytes of the weapon table** (`design.weapon_flags` columns 1 and 2) enter the figures as multipliers (A bit 0x20: x 3/2,
+  bit 4: x 5/4, bit 0x10: x 2 for theme 1; B bit 4: x 5/4, bit 2: x 2; B bit 1: no shield deduction); their game meaning is open.
+
+**Per-technology refresh of an AI empire** (0x57112 with Tactical Combat on, an empire that is not human): the ships being built
+take the best drive and armour (section 6), then the five classes are designed anew (hull class k into design slot k).
+
+## 11. Design screen rules and refit
+
+- **Modifier bits** (0x6678c): the screen lets a bit be toggled only when it belongs to the selected weapon's kind: beams bits
+  1..8, missiles bits 9..13, torpedoes bits 5, 8, 10, 13 and 14, other kinds none; with no weapon slot selected nothing. The
+  preview routines 0x66810 and 0x66870 only recompute a slot's cost with one more bit for the screen (not modelled).
+- **Refit** (the REFIT button of the build list, 0xb2190; the button exists only with Tactical Combat on): the ship takes the owner's
+  design in design slot 5 (mode 4, built), and its cost field becomes the price: the larger of a quarter of the hull's cost (truncated,
+  no government discount) and twice (cost of the new design - cost field of the old one). Oracle-verified by running the middle of the
+  routine.
+
+## 12. Live check (2026-12-15, 1.31 EN, headless, instance 4)
+
+`original/tools/turncmp/design_live.py` patches the three call sites of the refresh routine in the running game with stubs that
+copy the player table and the globals before and after the call, sets Tactical Combat on (the start save has it off), pokes
+one AI's research counter so that it gains a technology at the turn end, and ends the turn. `compare` runs the model on the "before" copy.
+Results: AI empire 1 (few technologies, difficulty 0) and AI empire 2 (most technologies, difficulty 3): all five new design records
+(bytes 0x10..0x62; the names come from the text archives) and the random state **equal**, so drawing the names takes no random numbers.
+The live run found a real error of the first version of this page: the technology **type bytes** (section 2) exist only in a running
+game; with the file image's zeros the oracle had a wrong miniaturization category (the fighter of weapon id 31 was priced at 80
+percent of its space). Fixed and the whole check rerun with the types poked.
+
+## 13. Open (stays in #131)
+
+The preview routines of the design screen (0x66810, 0x66870), the screen's reaction to an over-full design (no routine found; the
+design screen shows the free space), the AI's late-game refit cheat (0xd5e19, issue #122), the meaning of the weapon flag bytes and of
+the research selector bytes (+0x205, +0x206) for a player, and the names the original builds (text archives).
