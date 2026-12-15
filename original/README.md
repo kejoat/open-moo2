@@ -545,6 +545,19 @@ and the steps run in table order; a quiet 5-empire turn makes 460-500 draws. Too
 `turn_seq_annotate.py`, `turn_seq_steps.py`. Open: turns with a real battle, a council meeting, first contact and a
 human breakthrough (a battle stops the recording at the human's combat dialog).
 
+## New game (#135, [`docs/re/new-game.md`](../docs/re/new-game.md))
+
+*Verified 2026-12-15* (1.31-en, headless; 14 captures equal the remake pixel for pixel): main menu, new-game options
+and race selection. Options: a left click on a picture cycles forward and wraps, a right click does nothing; the
+values are written into the settings block only at accept: +0xD3 race-13 switch, +0xD4 difficulty, +0xD5 players,
++0xD6 galaxy size 0..3, +0xD7 galaxy age (0 mineral-rich, 1 average, 2 organic-rich), +0xD8 tactical combat off
+(default 1), +0xD9 start tech 0..2, +0x02 random events (save.md had it as unknown). The age picture's palette part
+decides the screen colours. Race pick bytes go to the empire record (+0x89F+k) and from there into the galaxy
+generator's traits (low/high gravity, aquatic, large home world, minerals, artifacts world, no food). The C++
+generator gives the original's start galaxy for 2 seeds (`--seed N`). Open: ruler name and banner screens (#142,
+dialog palette unresolved), custom race screen (#143), description lines, credit roll, animations (#144), start
+fleets and the computer players' race draw (#145).
+
 ## Fleet movement and ship design (#132, #131)
 
 *Verified 2026-12-15:* `tools/movement.py` models the movement pass, the one-turn step (nebula and rival-zone stops,
