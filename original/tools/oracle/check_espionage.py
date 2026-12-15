@@ -325,6 +325,7 @@ class Check:
            case=lid)
         go("lev_pass", lambda: o.call(ADDR["lev_pass"]), lambda w: E.leader_pass(w), case=n)
         go("ai", lambda: o.call(ADDR["ai"], eax=pr(a)), lambda w: E.ai_spies(w, a), case=a)
+        go("lost_contacts", lambda: o.run(0xEB3FB, 0xEB4BA), lambda w: E.release_lost_contacts(w.d), case=n)
         go("turn", lambda: o.call(ADDR["turn"]), lambda w: E.turn(w), case=n)
 
 

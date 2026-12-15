@@ -55,6 +55,9 @@ The EXE defaults to `original/install/1.31-en/ORION2.EXE` of this checkout or a 
 - `check_diplomacy.py` (#90): 31 checks of the diplomacy model `original/tools/diplomacy.py` (relation events, treaty changes,
   per-turn steps, answer score, value helpers; `--only NAME[,NAME]`, `-n COUNT`, `--control`); callees into the galaxy, officer and
   notice code are replaced by `Oracle.replace` stand-ins that the model shares; results in `docs/re/diplomacy.md`.
+- `check_espionage.py` (#102): 18 checks of the espionage model `original/tools/espionage.py` (spy strength, accessors, skills, framed pick, steal,
+  sabotage, contest, leader hunt, AI plan, lost contacts, whole turn step; `--only NAME[,NAME]`, `-n COUNT`, `--control`); tech gain, building
+  destruction, messages and news are recorded by stand-ins and compared as effect lists; results in `docs/re/espionage.md`.
 
 ## Adding a routine check
 
