@@ -156,8 +156,12 @@ TEST_CASE("new game screens: the layers equal DOSBox captures of the original (n
             const auto rules =
                 content::load_galaxy_rules(std::filesystem::path(OPENMOO2_SOURCE_DIR) / "data" / "rules");
             REQUIRE(rules);
-            const auto gs = sim::make_galaxy_settings(settings, races, data->traits,
-                                                      static_cast<std::uint32_t>(std::stoull(seed_text)));
+            std::vector<sim::RaceTraits> traits;
+            for (const std::uint8_t r : races) {
+                traits.push_back(data->traits[r]);
+            }
+            const auto gs =
+                sim::make_galaxy_settings(settings, traits, static_cast<std::uint32_t>(std::stoull(seed_text)));
             const auto galaxy = sim::generate_galaxy(*rules, *inputs, gs);
             REQUIRE(galaxy);
             std::vector<std::string> homes;

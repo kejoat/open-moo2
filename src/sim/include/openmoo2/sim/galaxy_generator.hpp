@@ -90,7 +90,8 @@ struct GeneratedGalaxy {
     std::vector<std::int32_t> food_worlds{};                        // food world star of each player, -1 none
     std::vector<std::int8_t> leaders{};                             // leader states after the step (5 = stranded)
     std::vector<std::pair<std::int32_t, std::int32_t>> stranded{};  // (leader, star)
-    std::uint64_t draws = 0;                                        // rnd calls, for parity runs
+    std::uint8_t monster_ships = 0;  // ship table records of the monsters and the Orion guardian (start fleets)
+    std::uint64_t draws = 0;         // rnd calls, for parity runs
 };
 
 // Runs the generator. Errors (bad settings, data that does not fit, an internal limit reached) say what and where.

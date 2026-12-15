@@ -50,8 +50,15 @@ Expected<std::unique_ptr<ui::Screen>, std::string> start_new_game(const Options&
     }
     const std::uint32_t seed = options.seed.value_or(clock_seed());
     const std::uint8_t human = race < sim::kRaceCount ? race : 0;  // the custom race has no screen yet: race 0 traits
-    const std::vector<std::uint8_t> races = sim::assign_races(human, settings.players, seed ^ 0x5A5A5A5AU);
-    const sim::GalaxySettings gs = sim::make_galaxy_settings(settings, races, data->traits, seed);
+    constexpr std::uint8_t kBanner = 0;  // the banner screen is not made yet: the first colour
+    // The computer players' races come from the start-up stream like the original's (docs/re/new-game-sim.md).
+    const sim::NewGameStart start =
+        sim::new_game_start(session.rules->new_game, settings, human, kBanner, seed, data->picks);
+    std::vector<std::uint8_t> races;
+    for (const sim::PlayerSetup& p : start.players) {
+        races.push_back(p.race);
+    }
+    const sim::GalaxySettings gs = sim::make_galaxy_settings(settings, start.traits, seed);
     auto galaxy = sim::generate_galaxy(session.rules->galaxy, *inputs, gs);
     if (!galaxy) {
         return Unexpected<std::string>{std::format("new game: the galaxy generator failed: {}", galaxy.error())};
@@ -60,7 +67,6 @@ Expected<std::unique_ptr<ui::Screen>, std::string> start_new_game(const Options&
     for (const std::uint8_t r : races) {
         home_names.push_back(r < data->home_star_names.size() ? data->home_star_names[r] : std::string{});
     }
-    constexpr std::uint8_t kBanner = 0;  // the banner screen is not made yet: the first colour
     sim::GalaxyView view = sim::new_game_galaxy_view(*galaxy, inputs->star_names, home_names, kBanner);
     auto art = ui::load_galaxy_map_art(*session.assets, view);
     if (!art) {

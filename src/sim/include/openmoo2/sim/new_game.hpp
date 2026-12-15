@@ -9,7 +9,9 @@
 
 #include "openmoo2/sim/colony_view.hpp"
 #include "openmoo2/sim/galaxy_generator.hpp"
+#include "openmoo2/sim/new_game_rules.hpp"
 #include "openmoo2/sim/player_view.hpp"
+#include "openmoo2/sim/rng.hpp"
 
 namespace openmoo2::sim {
 
@@ -49,14 +51,111 @@ void cycle_option(NewGameSettings& settings, OptionKind kind) noexcept;
 // (docs/re/new-game.md "Race traits"); `picks` = the 13 records of 31 signed bytes, record r = race r.
 [[nodiscard]] RaceTraits race_traits_from_picks(const std::array<std::int8_t, 31>& pick_record) noexcept;
 
-// The races of all players: `human` is the player's race (0..12), the others draw different races with the given
-// seed (our own choice: the original's AI picks are part of its start-up random stream and not modelled here).
-[[nodiscard]] std::vector<std::uint8_t> assign_races(std::uint8_t human, std::uint8_t players, std::uint32_t seed);
-
-// The generator's settings for a new game. `races` = the trait record of each premade race; `seed` = galaxy seed.
+// The generator's settings for a new game. `traits` = the home world traits of each player (from the players' pick
+// bytes, `NewGameStart::players[i].picks`); `seed` = galaxy seed.
 [[nodiscard]] GalaxySettings make_galaxy_settings(const NewGameSettings& settings,
-                                                  const std::vector<std::uint8_t>& player_races,
-                                                  const std::vector<RaceTraits>& race_traits, std::uint32_t seed);
+                                                  const std::vector<RaceTraits>& traits, std::uint32_t seed);
+
+// ---- Set-up draws of a new game (docs/re/new-game-sim.md) --------------------------------------------------------
+// Everything below runs from the start-up random stream, seeded with the galaxy seed, before the galaxy is made.
+
+using PickBlock = std::array<std::int8_t, kPickCount>;  // the 31 pick bytes of a race
+
+// The leader skill roll: {kind skills (leader record +0x2A), common skills (+0x26)}. `kind` 0 common, 1 officer,
+// 2 colony leader; with `flag` a draw of 1..7 below 3 turns any roll into a common-skill roll.
+[[nodiscard]] std::array<std::uint32_t, 2> random_skills(Rng& rng, const NewGameRules& rules, std::uint8_t kind,
+                                                         std::uint8_t count, bool flag);
+
+struct LeaderStartDraws {
+    std::array<std::uint32_t, 2> colony_special{};   // leader record 0x29: {kind skills, common skills}
+    std::array<std::uint32_t, 2> officer_special{};  // leader record 0x34
+    std::uint8_t tech_a = 0;                         // leader record 0x41: two random technology numbers
+    std::uint8_t tech_b = 0;
+};
+// The draws of the leader set-up: they come first in the stream and so decide the computer players' draws.
+[[nodiscard]] LeaderStartDraws leader_init_draws(Rng& rng, const NewGameRules& rules);
+
+// One player of a new game: race, banner colour, ruler name (index among the race's names, -1 for the human) and the
+// two pick blocks of the player record (+0x89F and the copy at +0x8BE).
+struct PlayerSetup {
+    std::uint8_t race = 0;
+    std::uint8_t banner = 0;
+    std::int8_t name_index = -1;
+    PickBlock picks{};
+    PickBlock picks_copy{};
+};
+
+// Race customisation of a computer player on the hard levels (draws one variant).
+void customise_race(Rng& rng, const NewGameRules& rules, std::uint8_t race, std::uint8_t difficulty, PickBlock& picks,
+                    PickBlock& picks_copy);
+// Re-map of a computer player's picks 1..9 (0 stays 0).
+void remap_picks(const NewGameRules& rules, PickBlock& picks);
+
+// The players in player order: the human (index `human`) as given, every other player draws a race no earlier player
+// has, customises it, re-maps the picks, draws a banner colour (next free one upwards) and a ruler name.
+// `race_picks` = the 13 premade records.
+[[nodiscard]] std::vector<PlayerSetup> draw_players(Rng& rng, const NewGameRules& rules, std::uint8_t players,
+                                                    std::uint8_t human, std::uint8_t human_race,
+                                                    std::uint8_t human_banner, std::uint8_t difficulty,
+                                                    const std::vector<PickBlock>& race_picks);
+
+struct NewGameStart {
+    LeaderStartDraws leaders{};
+    std::vector<PlayerSetup> players{};
+    std::vector<RaceTraits> traits{};  // home world traits of each player, from the (customised) picks
+};
+// The whole set-up from the galaxy seed: leader draws, then the players (the human is player 0).
+[[nodiscard]] NewGameStart new_game_start(const NewGameRules& rules, const NewGameSettings& settings,
+                                          std::uint8_t human_race, std::uint8_t human_banner, std::uint32_t seed,
+                                          const std::vector<PickBlock>& race_picks);
+
+// ---- Start fleets ------------------------------------------------------------------------------------------------
+inline constexpr std::size_t kDesignBytes = 99;
+inline constexpr std::size_t kShipRecordBytes = 0x81;
+
+// Where an empire starts: its home star, in the order the home colonies are made (ascending star index).
+struct HomeStar {
+    std::uint8_t player = 0;
+    std::uint16_t star = 0;
+    std::uint16_t x = 0;
+    std::uint16_t y = 0;
+};
+// The home stars of a generated galaxy, ordered by star index (the order the original makes the home colonies in).
+[[nodiscard]] std::vector<HomeStar> home_stars(const GeneratedGalaxy& galaxy);
+// A ship of a start fleet. `slot` = ship table slot, `name_number` = the number after the design name.
+struct StartShip {
+    std::uint16_t slot = 0;
+    std::uint8_t owner = 0;
+    std::uint8_t design_slot = 0;
+    std::uint16_t star = 0;
+    std::uint16_t x = 0;
+    std::uint16_t y = 0;
+    std::uint16_t name_number = 0;
+    std::uint16_t built_x10 = 0;  // stardate x 10 (35000)
+};
+
+// The design slots of one empire's advanced start: a budget (the lowest command points of all empires) is spent from
+// the best class downwards, a ship of slot s costs s + 1.
+[[nodiscard]] std::vector<std::uint8_t> advanced_start_slots(const NewGameRules& rules, std::int32_t budget,
+                                                             bool cap_tech_known);
+
+struct FleetInputs {
+    std::uint8_t tech_level = 1;                              // 0 pre-warp, 1 average, 2 advanced
+    std::vector<HomeStar> homes{};                            // ascending star order
+    std::uint8_t monsters = 0;                                // GeneratedGalaxy::monster_ships
+    std::vector<std::array<std::uint8_t, 6>> design_hulls{};  // per player and design slot: hull class byte
+    std::vector<std::int32_t> command_points{};               // per player (advanced start)
+    std::vector<bool> cap_tech_known{};                       // per player (advanced start)
+};
+// The start ships (average start before the monsters, advanced start after them, none for pre-warp).
+[[nodiscard]] std::vector<StartShip> start_ships(const NewGameRules& rules, const FleetInputs& in);
+
+// The 0x81-byte ship table record of a start ship from the 99-byte design copy (name bytes as the design's).
+[[nodiscard]] std::array<std::uint8_t, kShipRecordBytes> ship_record(
+    const std::array<std::uint8_t, kDesignBytes>& design, const StartShip& ship);
+
+// Treasury of an advanced start (BC) from the race's pick byte 5.
+[[nodiscard]] std::int32_t advanced_treasury(const NewGameRules& rules, std::int8_t pick_money) noexcept;
 
 // The galaxy map view of the human player (player 0) at the start of a game: every star and nebula is visible; only
 // the player's own home star shows its name (in the empire colour `colour`), as on the original's map at the start.

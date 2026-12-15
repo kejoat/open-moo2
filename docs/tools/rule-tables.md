@@ -117,6 +117,15 @@ attitude events, election threshold (`council.*`). `endgame.rules`: the parts of
 pick codes (`endgame.*`). Typed by `sim/event_rules.hpp` and `sim/council_rules.hpp`. Numbers only; the race-pick cost record comes from
 the player's own data at run time.
 
+## New-game set-up tables (area `newgame`)
+
+The numbers of the new-game set-up ([`../re/new-game-sim.md`](../re/new-game-sim.md)): counts (races, banner colours, ruler
+names per race), the leader skill roll tables (`skill_mask`, `skill_kind`, one entry per skill), the pick re-map of the
+computer players (`pick_remap`), the race customisation of the hard levels (`race_custom`, `race_extra`: per race, level and
+variant a count and pairs "pick index, value"), the start fleet (`fleet_average` design slots, the advanced start's class caps
+and technology, the treasury formula numbers) and the build date of the start ships. The draw order and the budget rule stay in
+the code. Changing a table changes the opponents a seed produces ("modified rules").
+
 ## Where the program looks
 
 `openmoo2` reads the base set once at start: `--rules DIR` (a folder that holds `classic-1.31/`), else the variable

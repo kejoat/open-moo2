@@ -123,14 +123,14 @@ description lines.
 
 After the banner the game seeds the generator (see [`galaxy-generator.md`](galaxy-generator.md) "Order of the random draws"):
 settings block (difficulty, size, age, players, tech level and the switches) + the players' races + the galaxy seed. The AI
-empires' races are drawn by the game from its start-up random stream (not modelled: the remake draws the races of the other
-empires with its own seeded choice, `sim::assign_races`; in the two runs below the galaxies did not depend on them because
-the home worlds' traits of those races did not change the placement).
+empires' races are drawn by the game from its start-up random stream **after the leader set-up draws**; the draw, the race
+customisation of the hard levels, banners, ruler names and the start fleets are in [`new-game-sim.md`](new-game-sim.md) (the
+remake runs the same draws, `sim::new_game_start`, and takes the home world traits of every player from the resulting pick bytes).
 
 The galaxy map then opens with the **home star name prompt** (text field with the race's home name, ACCEPT at about (277, 259))
 over the map; after accept the map shows the stardate and the panel readouts. At the start only the player's own home star shows
 its name (in the empire's colour, banner 0 = red); every other star is unnamed; nothing else is explored. A small fleet icon
-sits at the home star (the start ships, not modelled), and the black holes animate.
+sits at the home star (the start ships, [`new-game-sim.md`](new-game-sim.md)), and the black holes animate.
 
 **Verification of the start map** (headless instance 13, seed poked into the original's seed variable before the new game):
 
@@ -154,6 +154,6 @@ pressed; difficulty 4 + huge + organic rich + 8 players + pre-warp + tactical on
 
 - Ruler name and banner screens (above), the custom race screen, the race description lines, the idle credits, the title
   animation, the difficulty picture animation, the menu's pressed look, what enables continue / load game, whether the options
-  screen keeps its last values between games (and in which file), the first highlight of the race screen, the AI races' draw
-  (needed for exact parity when the AI races change the home worlds), the initial fleets.
+  screen keeps its last values between games (and in which file), the first highlight of the race screen.
+  (The AI races' draw and the initial fleets are done: [`new-game-sim.md`](new-game-sim.md).)
 - Keyboard use (Escape, Enter, hot keys) of these screens was not examined; the remake adds none.

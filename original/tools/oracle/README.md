@@ -67,6 +67,10 @@ The EXE defaults to `original/install/1.31-en/ORION2.EXE` of this checkout or a 
 - `check_espionage.py` (#102): 18 checks of the espionage model `original/tools/espionage.py` (spy strength, accessors, skills, framed pick, steal,
   sabotage, contest, leader hunt, AI plan, lost contacts, whole turn step; `--only NAME[,NAME]`, `-n COUNT`, `--control`); tech gain, building
   destruction, messages and news are recorded by stand-ins and compared as effect lists; results in `docs/re/espionage.md`.
+- `check_newgame.py` (#145): 3 checks of the new-game model `original/tools/newgame_sim.py` (`skills` = the leader skill roll 0x93eb2,
+  `custom` = the race customisation of the hard levels 0x150fb, `ship` = a new ship's record 0xaf7b4 with ship naming off; `--only NAME[,NAME]`,
+  `-n COUNT`, `--control` plants a model error and must fail); the recorded new games are compared by the data-gated test and
+  `docs/re/new-game-sim.md`.
 - `check_leaders.py` (#112): 26 checks of the leader model `original/tools/leaders.py` (offer chance / pick / roll, experience, release, timers, hire, gift
   technologies, cost, assignment, rescue, AI offers 0xD7442..0xD762E, new-game offers; `--only NAME[,NAME]`, `-n COUNT`, `--control`); colony
   recalculation and technology gain are recorded by stand-ins and compared as effect lists; results in `docs/re/leaders.md`.
