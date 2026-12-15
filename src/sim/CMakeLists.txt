@@ -8,4 +8,4 @@ openmoo2_add_module(sim SOURCES src/player_view.cpp src/galaxy_rules.cpp src/gal
     src/diplomacy_talk.cpp src/espionage_rules.cpp src/espionage.cpp src/leader_rules.cpp src/leaders.cpp
     src/event_rules.cpp src/events.cpp src/council_rules.cpp src/council.cpp src/endgame.cpp src/research_view.cpp
     src/new_game.cpp src/planets_list.cpp src/movement_rules.cpp src/movement.cpp src/movement_supply.cpp
-    DEPS openmoo2::core)
+    src/movement_trip.cpp DEPS openmoo2::core)

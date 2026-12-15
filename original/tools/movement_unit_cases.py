@@ -28,7 +28,8 @@ OPS = ["isqrt32", "parsecs_between", "step", "in_nebula", "in_zone", "arrive", "
        "recompute_etas", "remove_ship", "retreat_pass", "recall_pass"]
 ENABLED = {"isqrt32", "parsecs_between", "step", "in_nebula", "in_zone", "arrive", "movement_pass", "ship_range",
            "near_supply", "star_supplied", "range_ok", "path_near_black_hole", "nearest_colony_star", "officer_level",
-           "officer_bonus", "best_drive", "update_range", "empire_speed", "update_empires"}   # operations the generator writes (the port grows step by step)
+           "officer_bonus", "star_at", "best_drive", "update_range", "empire_speed", "update_empires", "plan_trip", "order",
+           "recompute_etas"}   # operations the generator writes (the port grows step by step)
 EFFECT = {"special_star": 0, "ship_refresh": 1, "leader_post_cleared": 2, "monster_left": 3, "owner_left": 4, "message": 5}
 NSHIPS, NNEB, NEB_REC, NEB_MAX = 18, 4, 6 + 256, 16
 NCOLONIES = 12
@@ -395,8 +396,12 @@ def pick_ops(rng: random.Random, params, tables) -> list:
         first = ship()
         group = [first] + [s for s in (ship(), ship()) if rng.random() < 0.4]
         group += [-1] * (3 - len(group))
-        add("plan_trip", *group, star())
-        add("order", *group, star())
+        dest = star()
+        at = int.from_bytes(ships[first * M.REC_SHIP + M.S_TRIP:first * M.REC_SHIP + M.S_TRIP + 2], "little")
+        if at < ns and rng.random() < 0.4 and tables[2][at * M.REC_STAR + M.T_WORMHOLE] != 0xFF:
+            dest = tables[2][at * M.REC_STAR + M.T_WORMHOLE]       # through the wormhole of the star the group is at
+        add("plan_trip", *group, dest)
+        add("order", *group, dest)
     # ships standing at stars: group = the ships at the same star of the same owner
     for _ in range(4):
         add("order", ship(), -1, -1, star(False))
@@ -428,6 +433,15 @@ def emit(count: int, path: Path) -> int:
             lst = run.lst[2:4] if OPS[code] == "step" else (run.lst[:-8] if OPS[code] == "plan_trip" else [])
             stat[OPS[code]][1] += int(run.error or run.result != 0 or any(lst)
                                       or WC.diffs(before, run.tables) != [] or bool(run.effects))
+    flags = {n: 0 for n in ("ok", "blocked", "no_drive", "out_of_range", "nav", "wormhole", "lane_b", "gate", "refused")}
+    offs = {"ok": 5, "blocked": 0, "no_drive": 2, "out_of_range": 6, "nav": 7, "wormhole": 10, "lane_b": 11, "gate": 12,
+            "refused": 13}
+    for c in cases:
+        for code, _a, _b, run in c["ops"]:
+            if OPS[code] == "plan_trip" and not run.error:
+                for n, o in offs.items():
+                    flags[n] += int(run.lst[o] != 0)
+    print("plan_trip flags:", flags)
     print("operations (informative results / all):", ", ".join(f"{n} {k}/{t}" for n, (t, k) in stat.items()))
     return WC.emit(path, "movement_cases", "movement_unit_cases.py", "original/tools/movement.py", OPS, cases)
 

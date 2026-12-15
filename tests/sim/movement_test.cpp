@@ -138,6 +138,9 @@ struct MovementAdapter {
             case 14:
                 out.result = m.officer_bonus(a);
                 break;
+            case 15:
+                out.result = m.star_at(a, b);
+                break;
             case 16:
                 out.result = m.best_drive(a);
                 break;
@@ -149,6 +152,28 @@ struct MovementAdapter {
                 break;
             case 19:
                 m.update_empires();
+                break;
+            case 20:
+            case 21: {
+                std::vector<int> group;
+                for (const int ship : {a, b, c}) {
+                    if (ship >= 0) {
+                        group.push_back(ship);
+                    }
+                }
+                const auto trip = m.plan_trip(group, d);
+                if (!trip) {
+                    out.error = true;
+                    break;
+                }
+                out.list.assign(trip->begin(), trip->end());
+                if (op.code == 21) {
+                    m.set_destination(group, d, *trip);
+                }
+                break;
+            }
+            case 22:
+                out.error = !m.recompute_etas(a);
                 break;
             default:
                 FAIL("movement operation " << static_cast<int>(op.code) << " is not ported");
