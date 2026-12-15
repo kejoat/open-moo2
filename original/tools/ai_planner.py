@@ -558,9 +558,7 @@ def _build_ship_item(g, pi, hooks, p, lst, c, idx, war, reserve, rec_c, rec_i, d
 
 
 # --- the design refresh and the ship upgrade cheat ---------------------------------------------------------------------
-UPGRADE_STARDATE = 0x88DB                    # the cheat works only after this stardate
-UPGRADE_BASE = (2, 10, 35, 50, 115)          # by difficulty, added to the desirability of the best refit candidate
-REFIT_HEADER, REFIT_ENTRY, REFIT_SIZE = 2, 6, 0xBBA   # list per empire: s16 count, then (s16 ship, s32 desirability)
+REFIT_SIZE = 0xBBA   # list per empire: s16 count, then (s16 ship, s32 desirability)
 
 
 def refresh_queued_designs(g: "E.Game", hooks: Hooks, p: int, own_colonies: list[int]) -> None:
@@ -587,41 +585,19 @@ def refresh_queued_designs(g: "E.Game", hooks: Hooks, p: int, own_colonies: list
         ships.data[o:o + DESIGN_SIZE] = src
 
 
+_REFIT_RULES = None
+
+
 def upgrade_cheat(g: "E.Game", pi: PlannerInputs, hooks: Hooks, p: int, refit: bytearray, stardate: int,
-                  difficulty: int, population_total: int | None = None) -> None:
-    """Late in the game an AI empire with at least two colonies may refit ships in orbit to the newest designs for
-    free: a draw against the best candidate's desirability (list sorted, best last) and one against its population."""
-    n = struct.unpack_from("<h", refit, 0)[0]
-    if stardate <= UPGRADE_STARDATE or n == 0:
-        return
-    pl, ships = g.players, g.ships
-    last = struct.unpack_from("<i", refit, REFIT_HEADER + REFIT_ENTRY * (n - 1) + 2)[0]
-    limit = (2 * (UPGRADE_BASE[difficulty] + last)) & 0xFFFFFFFF
-    flag = int(g.rng.rnd(900) <= limit)
-    if pi.info.s16(p, 0) < 2 or g.rng.rnd(pl.i16(p, 0xA6)) <= 8:
-        flag = 0
-    k = n
-    while k != 0 and flag != 0:
-        k -= 1
-        base = REFIT_HEADER + REFIT_ENTRY * k
-        s = struct.unpack_from("<h", refit, base)[0]
-        star = ships.i16(s, 0x65)
-        if pi.enroute_human[star * 10 + 3] != 0:
-            continue
-        if g.stars.u8(star, 0x38) & ~(1 << p) & 0xFFFFFFFF != 0:
-            continue
-        hull = ships.u8(s, 0x10)
-        o = ships.off(s, 0)
-        if hull < 5:
-            d0 = pl.off(p, P_DESIGN0 + hull * DESIGN_SIZE)
-            ships.data[o:o + DESIGN_SIZE] = pl.data[d0:d0 + DESIGN_SIZE]
-        else:
-            buf = bytearray(DESIGN_SIZE)
-            hooks.doom_design(p, buf)
-            ships.data[o:o + DESIGN_SIZE] = buf
-        count = struct.unpack_from("<h", refit, 0)[0] - 1
-        struct.pack_into("<h", refit, 0, count)
-        flag -= 1
-        length = (count - k) * REFIT_ENTRY
-        if length > 0:
-            refit[base:base + length] = refit[base + REFIT_ENTRY:base + REFIT_ENTRY + length]
+                  difficulty: int) -> None:
+    """The AI's late-game refit of waiting ships: a thin wrapper over `ship_design_ai.ai_ship_upgrade_cheat` (the one
+    model of the routine) on this game's tables; the top class design comes from `hooks.doom_design`."""
+    global _REFIT_RULES
+    rules = pi.design_rules
+    if rules is None:
+        if _REFIT_RULES is None:
+            _REFIT_RULES = S.read_rules()
+        rules = _REFIT_RULES
+    w = S.World(rules, g.players.data, stardate=stardate)
+    SA.ai_ship_upgrade_cheat(w, g.rng, p, refit, g.ships.data, g.stars.data, pi.enroute_human, pi.info.s16(p, 0),
+                             difficulty, stardate, design_hook=hooks.doom_design)

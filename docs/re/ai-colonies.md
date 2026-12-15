@@ -219,7 +219,7 @@ calls (nothing to do; trade goods with a recalculation) were equal too. Tactical
 ## 6d. Design refresh and ship upgrade cheat (verified (oracle))
 
 `refresh_queued_designs` (step 3): every colony of the empire whose first queue item is a queued ship of kind 0 gets the empire's current design record of the ship's hull class (hull class 5 = the hull class 5 design, loaded again while its
-cost word is 0). `upgrade_cheat` (step 5): after stardate 0x88DB, with a refit list (per empire 0xBBA bytes: a count, then (ship, desirability) pairs sorted by desirability, best last): a draw `rnd(900) <= 2 x (base[difficulty] + best
+cost word is 0). `upgrade_cheat` (step 5, a thin wrapper over `ship_design_ai.ai_ship_upgrade_cheat`, the one model of the routine): after stardate 0x88DB, with a refit list (per empire 0xBBA bytes: a count, then (ship, desirability) pairs sorted by desirability, best last): a draw `rnd(900) <= 2 x (base[difficulty] + best
 desirability)` (base 2, 10, 35, 50, 115), cleared when the empire has fewer than two colonies or `rnd(total population) <= 8`; it then refits ships from the best down, each at a star with no human ship arriving within 3 turns and no
 colonised-mask bit of another empire, to the empire's current design of their hull class (free of charge), one per remaining draw point. The desirability per ship that fills the refit lists is ported (6g, `ai_tech.refit_desirability`). Both routines checked by the routine oracle with random lists (1,604 cases: ship table, list and generator state equal; control fails).
 
