@@ -5,6 +5,7 @@
 #include <cctype>
 #include <cstdlib>
 #include <filesystem>
+#include <format>
 #include <fstream>
 #include <iostream>
 
@@ -77,4 +78,51 @@ TEST_CASE("save: real saves parse and round-trip byte-identically (needs MOO2_SA
         CHECK(*serialize_save(copy) == data);
     }
     std::cout << files.size() << " real save(s) round-tripped\n";
+}
+
+// Writes changed copies of the first real saves (MOO2_SAVE_WRITE_DIR) so that the original can be asked to load them
+// (headless check of #103, run by hand). The edits: the human treasury, the first star's name and the description.
+TEST_CASE("save: saves written by the remake (needs MOO2_SAVE_DIR and MOO2_SAVE_WRITE_DIR)", "[save][data]") {
+    const std::string dir_env = env_value("MOO2_SAVE_DIR");
+    const std::string out_env = env_value("MOO2_SAVE_WRITE_DIR");
+    if (dir_env.empty() || out_env.empty()) {
+        SKIP("MOO2_SAVE_DIR or MOO2_SAVE_WRITE_DIR is not set");
+    }
+    std::vector<fs::path> files;
+    for (const auto& e : fs::recursive_directory_iterator(dir_env)) {
+        if (e.is_regular_file() && e.path().extension() == ".GAM" && fs::file_size(e.path()) == kStandardSize) {
+            files.push_back(e.path());
+        }
+    }
+    std::ranges::sort(files);
+    REQUIRE_FALSE(files.empty());
+    fs::create_directories(out_env);
+    std::size_t index = 0;
+    for (const fs::path& path : files) {
+        if (index >= 3) {
+            break;
+        }
+        auto s = read_save_file(path);
+        REQUIRE(s.has_value());
+        const auto before = serialize_save(*s);
+        REQUIRE_FALSE(set_field(*s, "player", 0, "treasury_bc", s->players[0].treasury_bc + 1000).has_value());
+        s->stars[0].name = "Remake";
+        s->header.description = "Written by the remake";
+        const fs::path target = fs::path(out_env) / std::format("W{}.GAM", index + 1);
+        const auto written = write_original_save_file(target, *s);
+        REQUIRE(written.has_value());
+        const auto back = read_save_file(target);
+        REQUIRE(back.has_value());
+        CHECK(back->players[0].treasury_bc == s->players[0].treasury_bc);
+        CHECK(back->stars[0].name == "Remake");
+        // Only the three edited fields differ from the source file.
+        const auto after = serialize_save(*back);
+        std::size_t different = 0;
+        for (std::size_t i = 0; i < before->size(); ++i) {
+            different += (*before)[i] != (*after)[i] ? 1 : 0;
+        }
+        CHECK(different > 0);
+        CHECK(different < 80);
+        ++index;
+    }
 }
