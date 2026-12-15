@@ -615,7 +615,12 @@ signed, the BUILD button exists only while hull space >= used space, a count inc
 and the shown combat speed stops at the full-hull value. The AI's late-game refit (after a stardate threshold, a
 chance by difficulty from `design.ai_refit_chance`, then a population draw) gives one waiting ship per turn its
 hull class's current design for free, unless a human ship arrives within 3 turns or another empire is at the star
-(oracle-checked, not seen live yet). Open: the meaning of the weapon flag and research selector bytes.
+(oracle-checked, not seen live yet). Open: the meaning of the weapon flag and research selector bytes. **In the
+remake (#148):** both ship design models (incl. previews, the BUILD button test, count limit and the late-game refit)
+are ported to C++ (`sim`) with `design.rules`; equal on 4,500 generated operations (100 worlds, ~19 negative
+controls) and on 124 local saves (744 stages). Research field 0x4A points to itself, so the miniaturization chain
+would loop forever if it were finished (model and original; never in real saves): the port stops after 1,000 steps
+and reports a fault. The one refit model in Python is `ship_design_ai.py` (#150).
 
 ## Galaxy generator (#70, [`docs/re/galaxy-generator.md`](../docs/re/galaxy-generator.md))
 
