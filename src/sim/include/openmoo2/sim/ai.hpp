@@ -108,6 +108,8 @@ public:
     // The data pass, then collect + before_jobs + jobs of every AI empire, highest index first (docs/re/ai-colonies.md
     // 1); the priority flags of the buying step come from the data pass.
     void run_planners(int num_stars, bool buildings);
+    // The planners of every AI empire (highest first) on the data pass tables already in data() (turn step 13).
+    void planner_pass(bool buildings);
 
     // ---- parts of the planner, public for tests
     // The library sort of the original's runtime (unstable: the order of equal items depends on the array's

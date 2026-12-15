@@ -17,6 +17,10 @@ std::uint8_t tail_u8(const SaveFile& s, std::size_t offset) {
 std::uint16_t tail_u16(const SaveFile& s, std::size_t offset) {
     return static_cast<std::uint16_t>(tail_u8(s, offset) | (tail_u8(s, offset + 1) << 8));
 }
+std::uint32_t tail_u32(const SaveFile& s, std::size_t offset) {
+    return static_cast<std::uint32_t>(tail_u16(s, offset)) |
+           (static_cast<std::uint32_t>(tail_u16(s, offset + 2)) << 16);
+}
 std::int16_t tail_s16(const SaveFile& s, std::size_t offset) {
     return static_cast<std::int16_t>(tail_u16(s, offset));
 }
@@ -54,8 +58,8 @@ Expected<sim::TurnState, SaveError> to_turn_state(const SaveFile& save, std::str
     t.event_world.opt_events = 1;
     t.event_world.opt_invaders = tail_u8(save, kInvaderOptionOffset);
     t.event_world.mode = tail_u16(save, kCouncilSessionOffset);
-    t.event_world.last_event = t.stardate - 100;
-    t.event_world.delay = 5;
+    t.event_world.last_event = tail_u32(save, kLastEventOffset);
+    t.event_world.delay = tail_u16(save, kEventDelayOffset);
 
     t.diplomacy.mode = tail_u16(save, kCouncilSessionOffset);
     t.council.session = tail_u16(save, kCouncilSessionOffset);
