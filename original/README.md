@@ -441,8 +441,12 @@ starts a war at the turn end, the AI's answer score, the per-turn relaxation, dr
 higher difficulties, the new-game start) and checked with the routine oracle (31 checks x 3,000 random 8-record
 tables, whole table + registers + RNG state, 0 mismatches; negative control caught). Live: a pending war became war on
 both sides at the turn end as modelled; a refused pact proposal cost the AI's four relation parts 10 each **plus**
-`rnd(30) + 20` on the first part (this corrects the earlier "only 10" note). Open: the AI initiative routines
-(AI-to-AI treaties, war planner, offers to the human, audience reply picking) are static reading only.
+`rnd(30) + 20` on the first part (this corrects the earlier "only 10" note). **AI initiative (#101, verified
+2026-12-15):** event reactions, scare events, AI-to-AI treaties with the alliance cascade and clean-up, the war
+planner, the end of a war and the AI message chooser are modelled in `tools/diplomacy_ai.py` (3,000 cases per routine
+in two passes, also with a biased stand-in RNG whose draw arguments are compared; 0 mismatches) and three live cases
+over 3 turns behave as modelled. Open (stand-ins in the model): assembling the AI's offers, the partner choice, the
+tech swap and the audience answer.
 
 ## Galaxy generator (#70, [`docs/re/galaxy-generator.md`](../docs/re/galaxy-generator.md))
 
