@@ -122,6 +122,30 @@ TEST_CASE("economy: the C++ pass and turn reproduce the model on the player's sa
             CHECK(s.effects[i].colony == c.turn.effects[i].colony);
             CHECK(s.effects[i].value == c.turn.effects[i].value);
         }
+        // Write the turn back (#118): the file must be one the original loads, and reading it again gives the state.
+        save::SaveFile written = *saved;
+        REQUIRE_FALSE(save::apply_economy_state(written, s, c.name));
+        const auto bytes = save::serialize_original_save(written, c.name);
+        REQUIRE(bytes.has_value());
+        const auto reread = save::parse_save(*bytes, c.name);
+        REQUIRE(reread.has_value());
+        const auto again = save::to_economy_state(*reread, c.name);
+        REQUIRE(again.has_value());
+        CHECK(again->colonies.bytes() == s.colonies.bytes());
+        CHECK(again->players.bytes() == s.players.bytes());
+        CHECK(again->planets.bytes() == s.planets.bytes());
+        CHECK(again->stars.bytes() == s.stars.bytes());
+        CHECK(again->ships.bytes() == s.ships.bytes());
+        CHECK(again->leaders.bytes() == s.leaders.bytes());
+        CHECK(again->events.bytes() == s.events.bytes());
+        CHECK(again->rng.seed() == s.rng.seed());
+        CHECK(again->num_colonies == s.num_colonies);
+        CHECK(again->num_ships == s.num_ships);
+        // Optional: keep the written saves for a load check in the original (OPENMOO2_WRITEBACK_DIR, under local/).
+        if (const std::string out_dir = env_value("OPENMOO2_WRITEBACK_DIR"); !out_dir.empty()) {
+            fs::create_directories(out_dir);
+            REQUIRE(save::write_original_save_file(fs::path(out_dir) / c.name, written).has_value());
+        }
         ++compared;
     }
     std::cout << "economy save parity: " << compared << " saves compared, colony and player tables byte for byte\n";

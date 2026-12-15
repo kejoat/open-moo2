@@ -64,4 +64,72 @@ Expected<sim::EconomyState, SaveError> to_economy_state(const SaveFile& save, st
     return s;
 }
 
+namespace {
+
+void put_u16(Bytes& bytes, std::size_t offset, std::uint32_t value) {
+    bytes[offset] = static_cast<std::uint8_t>(value & 0xFF);
+    bytes[offset + 1] = static_cast<std::uint8_t>((value >> 8) & 0xFF);
+}
+
+// Copies the bytes of `after` that differ from `before` to the file image at `offset`.
+void patch_table(Bytes& image, std::size_t offset, const sim::RecordTable& before, const sim::RecordTable& after) {
+    const auto b = before.bytes();
+    const auto a = after.bytes();
+    for (std::size_t i = 0; i < a.size() && i < b.size(); ++i) {
+        if (a[i] != b[i]) {
+            image[offset + i] = a[i];
+        }
+    }
+}
+
+}  // namespace
+
+std::optional<SaveError> apply_economy_state(SaveFile& save, const sim::EconomyState& after, std::string_view name) {
+    if (after.num_colonies < 0 || after.num_players < 0 || after.num_ships < 0 ||
+        static_cast<std::size_t>(after.num_colonies) > kColonySlots ||
+        static_cast<std::size_t>(after.num_players) > kPlayerSlots ||
+        static_cast<std::size_t>(after.num_ships) > kShipSlots) {
+        return error(
+            SaveErrorCode::count_out_of_range, name, kColonyOffset,
+            std::format("counts colonies {}, players {}, ships {} exceed the tables {}, {}, {}", after.num_colonies,
+                        after.num_players, after.num_ships, kColonySlots, kPlayerSlots, kShipSlots));
+    }
+    auto before = to_economy_state(save, name);
+    if (!before) {
+        return before.error();
+    }
+    auto image = serialize_save(save, name);
+    if (!image) {
+        return image.error();
+    }
+    Bytes& b = *image;
+    patch_table(b, kColonyOffset, before->colonies, after.colonies);
+    patch_table(b, kPlanetOffset, before->planets, after.planets);
+    patch_table(b, kStarOffset, before->stars, after.stars);
+    patch_table(b, kLeaderOffset, before->leaders, after.leaders);
+    patch_table(b, kPlayerOffset, before->players, after.players);
+    patch_table(b, kShipOffset, before->ships, after.ships);
+    patch_table(b, kEventOffset, before->events, after.events);
+    if (after.num_colonies != before->num_colonies) {
+        put_u16(b, 0x25B, static_cast<std::uint32_t>(after.num_colonies));
+    }
+    if (after.num_players != before->num_players) {
+        put_u16(b, kPlayerCountOffset, static_cast<std::uint32_t>(after.num_players));
+    }
+    if (after.num_ships != before->num_ships) {
+        put_u16(b, kShipCountOffset, static_cast<std::uint32_t>(after.num_ships));
+    }
+    if (after.rng.seed() != before->rng.seed()) {
+        const std::uint32_t seed = after.rng.seed();
+        put_u16(b, kRngSeedOffset, seed & 0xFFFF);
+        put_u16(b, kRngSeedOffset + 2, seed >> 16);
+    }
+    auto parsed = parse_save(b, name);
+    if (!parsed) {
+        return parsed.error();
+    }
+    save = std::move(*parsed);
+    return std::nullopt;
+}
+
 }  // namespace openmoo2::save

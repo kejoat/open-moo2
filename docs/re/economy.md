@@ -41,7 +41,7 @@ never undefined behaviour), so every field can be compared with the model byte f
 | `src/economy_turn.cpp` | the turn step: pop growth, integration, ground forces, empty colonies (`apply_colony_changes`) |
 | `src/economy_production.cpp` | the production step: cost, progress, completion of the first queue item |
 | `sim/economy_rules.hpp` | the numeric rule values, read from `data/rules/classic-1.31/economy.rules` ([`../tools/rule-tables.md`](../tools/rule-tables.md)) |
-| `save/economy_state.hpp` | `to_economy_state(SaveFile)`: the tables, counts, difficulty and generator state of a save, with the load fix-ups |
+| `save/economy_state.hpp` | `to_economy_state(SaveFile)`: the tables, counts, difficulty and generator state of a save, with the load fix-ups; `apply_economy_state(SaveFile&, state)` writes a computed state back (#118) |
 
 Not modelled (listed in `EconomyState::effects` / `notes`, as in the model): ship completion, the automatic builder, queue
 editing, the effects of a completed building, messages.

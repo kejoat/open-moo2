@@ -2,6 +2,7 @@
 // From a parsed save to the economy's state (docs/re/economy.md "Inputs and their encoding", issue #96): the colony,
 // planet, star, leader, player, event and ship tables as bytes, the counts, the difficulty and the generator state,
 // with the original's load fix-ups applied. Only reads.
+#include <optional>
 #include <string_view>
 
 #include "openmoo2/core/expected.hpp"
@@ -20,5 +21,14 @@ inline constexpr std::size_t kRngSeedOffset = 0x257;           // generator stat
 // colony, player or ship count above its table. The message names file, offset and value.
 [[nodiscard]] Expected<sim::EconomyState, SaveError> to_economy_state(const SaveFile& save,
                                                                       std::string_view name = "<save>");
+
+// The reverse of to_economy_state() (docs/design/save-sidecar.md, issue #118): writes the colony, planet, star, leader,
+// player, event and ship tables, the colony high-water mark, the player and ship counts and the generator state of
+// `after` into `save`. Only bytes that differ from the state read from the same save are written, so an unchanged
+// state changes nothing (the load fix-ups included). Not written: effects, notes (ship completion, messages) and the
+// stardate, which the economy does not model. Fails (count_out_of_range) when a count does not fit its table; on an
+// error `save` is unchanged.
+[[nodiscard]] std::optional<SaveError> apply_economy_state(SaveFile& save, const sim::EconomyState& after,
+                                                           std::string_view name = "<save>");
 
 }  // namespace openmoo2::save

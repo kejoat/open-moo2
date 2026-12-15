@@ -1,0 +1,52 @@
+# Save sidecar: file format and rules (issue #118)
+
+Status 2026-12-15, design note for ADR [0007](../decisions/0007-saves.md). The save stays the original's `SAVEn.GAM`
+(see [`../re/formats/save.md`](../re/formats/save.md)); everything the 1.31 layout cannot hold goes into a second
+file next to it. Implementation: `src/save/include/openmoo2/save/sidecar.hpp`; tool page: [`../tools/save.md`](../tools/save.md).
+
+## Decisions
+
+- **Name and place:** `<save file name>.openmoo2` in the same folder (`SAVE1.GAM` -> `SAVE1.GAM.openmoo2`). The original
+  never looks at it, so a save with a sidecar loads in the original, which then plays with the original's rules.
+- **Plain text, one `key value` pair per line** (UTF-8, `\n` or `\r\n`, `#` starts a comment line, blank lines
+  allowed), first line `openmoo2-sidecar 1`. Same style as the rule tables: readable, diffable, no library. Numbers
+  only in decimal; names are `[a-z0-9._-]+`. A text format is enough because the sidecar is small (a few hundred
+  bytes) and written rarely.
+- **Keys (format version 1):**
+
+| Key | Meaning | Rule |
+|---|---|---|
+| `remake` | version of the program that wrote it, `major.minor.patch` | required |
+| `mode` | `classic` or `modern` | required |
+| `ruleset` | base rule set id (`classic-1.31`) | required |
+| `overlay` | one overlay rule set per line, in the order applied | repeatable; Modern only |
+| `option` | one enabled option (`fix.<area>.<name>`, `opt.<area>.<name>`, ADR 0006) per line | repeatable; Modern only |
+| `rules-hash` | SHA-256 (64 hex digits) of the resolved rule set (`rule_set_hash`, below) | required |
+| `save-sha256` | SHA-256 of the save file it belongs to | required |
+
+- **Classic has no options:** a `classic` sidecar with `overlay` or `option` lines, or a `ruleset` other than the
+  base, is an error. A save without sidecar is Classic (the original's saves, ADR 0007).
+- **Rule-set hash:** SHA-256 over the merged rule file in a fixed form: for every table in name order the text
+  `name rows cols v0 v1 ...\n`. It does not depend on file order, comments or spacing, so the same values always give
+  the same hash. The vanilla guarantee test (ADR 0006) compares it with the Classic hash.
+- **Matching the save:** `save-sha256` is the hash of the save as written. If the save was changed afterwards (the
+  original saved over it, or the player copied an older sidecar) the hashes differ: that is reported as *stale* and the
+  sidecar is not trusted; the game loads the save as Classic and tells the player. Never a crash.
+- **Old and new files (ADR 0007):** the format version is the number on the first line. Older versions are migrated on
+  read (none yet). A **newer** version is read as far as known: unknown keys are kept (and written back unchanged),
+  the result is flagged `from_newer` so the caller warns; a newer file never fails because of keys it does not know.
+  A broken file (missing first line, bad value, repeated single key, missing required key) is an error with file, line
+  and value; callers treat it like a missing sidecar plus a warning, never lose the save.
+- **Writing:** through a temporary file in the same folder that replaces the target (as the save writer); the sidecar
+  is written after the save, so a crash between them leaves a stale sidecar, which the hash detects.
+- **Not in the sidecar:** the generator state (the save has it), the map view (the save has it). View settings and mods
+  are added as new keys later (new keys do not need a new format version, since unknown keys are kept).
+
+## Writing the economy state back
+
+`apply_economy_state(SaveFile&, EconomyState)` is the reverse of `to_economy_state`: it writes the colony, planet, star,
+leader, player, event and ship tables, the colony high-water mark, player and ship counts and the generator state
+into the save. Only bytes that differ from the state read from the same save are written, so applying an unchanged
+state changes nothing (including the load fix-ups, which the original repeats harmlessly). Not applied (the economy
+does not model them): effects such as ship completion, messages, the stardate. A turn computed by the remake and
+written this way loads in the remake and in the original.

@@ -77,7 +77,18 @@ so writing a read save reproduces the file byte for byte (`openmoo2::save::seria
 - `apply_game_state` (`save/game_state.hpp`) is the reverse of `to_game_state`: stars, nebulae, galaxy extent, stardate,
   current player and each empire's colour and contacts go back into the save; every other byte stays, so a state read
   from a save and applied to it changes nothing.
-- The remake-only data of ADR 0007 (sidecar) is a separate work package; nothing here writes a sidecar.
+- `apply_economy_state` (`save/economy_state.hpp`, #118) is the reverse of `to_economy_state`: the colony, planet, star,
+  leader, player, event and ship tables, the colony high-water mark, the player and ship counts and the generator state
+  go back into the save, but only the bytes that differ from the state read from the same save, so an unchanged state
+  changes nothing. A turn computed by the economy (`all_colony_calculations`, `apply_all_colony_changes`) can thus be
+  saved and loaded again. Not written (the economy does not model them): effects such as ship completion, messages and
+  the stardate.
+- `save/sidecar.hpp` (#118): the remake-only data of ADR 0007 in a text file `<save>.openmoo2` next to the save (mode,
+  rule set, overlays, options, rule-set hash, program version, hash of the save). `parse_sidecar` / `serialize_sidecar`
+  validate and name file, line and value in every error; `read_sidecar_file` returns nothing for a missing file (the save
+  is then Classic); `match_sidecar` reports a sidecar that no longer belongs to the save as stale. A newer format
+  version is read as far as known and keeps its unknown keys. The format is documented in
+  [`../design/save-sidecar.md`](../design/save-sidecar.md); the rule-set hash is `rule_set_hash` (`core/rule_file.hpp`).
 
 ## Tests
 
@@ -86,5 +97,5 @@ so writing a read save reproduces the file byte for byte (`openmoo2::save::seria
 to a folder with `*.GAM` files (searched recursively; nothing is copied) before configuring. They then check that every
 save round-trips byte for byte (also through `serialize_original_save` and `to_game_state` + `apply_game_state`), that
 every region can be described, and that all field values equal those of the Python reference `savecmp.py`
-(`tests/save/parity_check.py`). A save written by the remake was loaded in the original 1.31 (headless DOSBox, on a
+(`tests/save/parity_check.py`). The economy write-back is checked on every save of the folder (a turn computed in C++, written, read again: all tables and the generator state equal; `OPENMOO2_WRITEBACK_DIR` keeps the written saves for a load check in the original). A save written by the remake was loaded in the original 1.31 (headless DOSBox, on a
 copy) as the last check of #103; see the issue for the result.

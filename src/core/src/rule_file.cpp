@@ -3,6 +3,8 @@
 #include <charconv>
 #include <cstddef>
 
+#include "openmoo2/core/sha256.hpp"
+
 namespace openmoo2 {
 namespace {
 
@@ -213,6 +215,20 @@ Expected<bool, std::string> RuleFile::apply_overlay(const RuleFile& overlay) {
 const RuleTable* RuleFile::find(std::string_view name) const {
     const auto it = tables.find(name);
     return it == tables.end() ? nullptr : &it->second;
+}
+
+std::string rule_set_hash(const RuleFile& rules) {
+    Sha256 h;
+    for (const auto& [name, table] : rules.tables) {
+        std::string line = name + " " + std::to_string(table.rows) + " " + std::to_string(table.cols);
+        for (const std::int32_t v : table.values) {
+            line += ' ';
+            line += std::to_string(v);
+        }
+        line += '\n';
+        h.update(line);
+    }
+    return to_hex(h.finish());
 }
 
 }  // namespace openmoo2

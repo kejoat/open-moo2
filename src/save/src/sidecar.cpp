@@ -1,0 +1,290 @@
+#include "openmoo2/save/sidecar.hpp"
+
+#include <algorithm>
+#include <charconv>
+#include <format>
+#include <fstream>
+#include <iterator>
+#include <system_error>
+
+#include "openmoo2/core/sha256.hpp"
+
+namespace openmoo2::save {
+namespace {
+
+constexpr std::string_view kMagic = "openmoo2-sidecar";
+
+SidecarError fail(SidecarErrorCode code, std::string_view file, std::uint32_t line, const std::string& detail) {
+    return {.code = code,
+            .file = std::string{file},
+            .line = line,
+            .message = line == 0 ? std::format("{}: {}", file, detail) : std::format("{}:{}: {}", file, line, detail)};
+}
+
+std::string_view trim(std::string_view s) {
+    while (!s.empty() && (s.front() == ' ' || s.front() == '\t' || s.front() == '\r')) {
+        s.remove_prefix(1);
+    }
+    while (!s.empty() && (s.back() == ' ' || s.back() == '\t' || s.back() == '\r')) {
+        s.remove_suffix(1);
+    }
+    return s;
+}
+
+bool is_name(std::string_view s) {
+    return !s.empty() && s.size() <= 64 && std::ranges::all_of(s, [](char c) {
+        return (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '.' || c == '_' || c == '-';
+    });
+}
+
+bool is_hash(std::string_view s) {
+    return s.size() == 64 &&
+           std::ranges::all_of(s, [](char c) { return (c >= '0' && c <= '9') || (c >= 'a' && c <= 'f'); });
+}
+
+bool is_version(std::string_view s) {
+    int parts = 0;
+    std::size_t i = 0;
+    while (i <= s.size()) {
+        const std::size_t dot = std::min(s.find('.', i), s.size());
+        unsigned value = 0;
+        const auto part = s.substr(i, dot - i);
+        const auto [end, ec] = std::from_chars(part.data(), part.data() + part.size(), value);
+        if (part.empty() || ec != std::errc{} || end != part.data() + part.size()) {
+            return false;
+        }
+        ++parts;
+        i = dot + 1;
+    }
+    return parts == 3;
+}
+
+}  // namespace
+
+std::string_view to_string(SidecarErrorCode code) noexcept {
+    switch (code) {
+        case SidecarErrorCode::io:
+            return "io";
+        case SidecarErrorCode::bad_header:
+            return "bad-header";
+        case SidecarErrorCode::bad_line:
+            return "bad-line";
+        case SidecarErrorCode::unknown_value:
+            return "unknown-value";
+        case SidecarErrorCode::duplicate_key:
+            return "duplicate-key";
+        case SidecarErrorCode::missing_key:
+            return "missing-key";
+        case SidecarErrorCode::inconsistent:
+            return "inconsistent";
+    }
+    return "?";
+}
+
+Expected<Sidecar, SidecarError> parse_sidecar(std::string_view text, std::string_view name) {
+    Sidecar sc;
+    bool have_header = false;
+    bool have_remake = false;
+    bool have_mode = false;
+    bool have_ruleset = false;
+    bool have_rules_hash = false;
+    bool have_save_hash = false;
+    std::uint32_t line_no = 0;
+    std::size_t pos = 0;
+    while (pos <= text.size()) {
+        const std::size_t eol = std::min(text.find('\n', pos), text.size());
+        const std::string_view line = trim(text.substr(pos, eol - pos));
+        pos = eol + 1;
+        ++line_no;
+        if (line.empty() || line.front() == '#') {
+            continue;
+        }
+        const std::size_t sp = line.find_first_of(" \t");
+        const std::string_view key = line.substr(0, sp);
+        const std::string_view value = sp == std::string_view::npos ? std::string_view{} : trim(line.substr(sp));
+        if (!have_header) {
+            unsigned version = 0;
+            const auto [end, ec] = std::from_chars(value.data(), value.data() + value.size(), version);
+            if (key != kMagic || ec != std::errc{} || end != value.data() + value.size() || version == 0) {
+                return Unexpected{fail(SidecarErrorCode::bad_header, name, line_no,
+                                       std::format("expected \"{} <version>\", found \"{}\"", kMagic, line))};
+            }
+            sc.format_version = version;
+            sc.from_newer = version > kSidecarFormatVersion;
+            have_header = true;
+            continue;
+        }
+        const auto bad = [&](std::string_view what) {
+            return Unexpected{
+                fail(SidecarErrorCode::bad_line, name, line_no, std::format("{} \"{}\" for key {}", what, value, key))};
+        };
+        const auto single = [&](bool& seen) -> std::optional<SidecarError> {
+            if (seen) {
+                return fail(SidecarErrorCode::duplicate_key, name, line_no, std::format("key {} appears twice", key));
+            }
+            seen = true;
+            return std::nullopt;
+        };
+        if (key == "remake") {
+            if (auto e = single(have_remake)) {
+                return Unexpected{*e};
+            }
+            if (!is_version(value)) {
+                return bad("invalid version");
+            }
+            sc.remake_version = std::string{value};
+        } else if (key == "mode") {
+            if (auto e = single(have_mode)) {
+                return Unexpected{*e};
+            }
+            if (value == "classic") {
+                sc.mode = SidecarMode::classic;
+            } else if (value == "modern") {
+                sc.mode = SidecarMode::modern;
+            } else {
+                return Unexpected{fail(SidecarErrorCode::unknown_value, name, line_no,
+                                       std::format("mode \"{}\" is neither classic nor modern", value))};
+            }
+        } else if (key == "ruleset") {
+            if (auto e = single(have_ruleset)) {
+                return Unexpected{*e};
+            }
+            if (!is_name(value)) {
+                return bad("invalid name");
+            }
+            sc.ruleset = std::string{value};
+        } else if (key == "overlay" || key == "option") {
+            if (!is_name(value)) {
+                return bad("invalid name");
+            }
+            (key == "overlay" ? sc.overlays : sc.options).emplace_back(value);
+        } else if (key == "rules-hash" || key == "save-sha256") {
+            bool& seen = key == "rules-hash" ? have_rules_hash : have_save_hash;
+            if (auto e = single(seen)) {
+                return Unexpected{*e};
+            }
+            if (!is_hash(value)) {
+                return bad("invalid SHA-256 (need 64 lower-case hex digits)");
+            }
+            (key == "rules-hash" ? sc.rules_hash : sc.save_sha256) = std::string{value};
+        } else if (sc.from_newer && is_name(key)) {
+            sc.unknown.emplace_back(std::string{key}, std::string{value});
+        } else {
+            return Unexpected{fail(SidecarErrorCode::bad_line, name, line_no,
+                                   std::format("unknown key \"{}\" in format version {}", key, sc.format_version))};
+        }
+    }
+    if (!have_header) {
+        return Unexpected{
+            fail(SidecarErrorCode::bad_header, name, 0, "the file is empty (no \"openmoo2-sidecar\" line)")};
+    }
+    const std::pair<bool, std::string_view> required[] = {{have_remake, "remake"},
+                                                          {have_mode, "mode"},
+                                                          {have_ruleset, "ruleset"},
+                                                          {have_rules_hash, "rules-hash"},
+                                                          {have_save_hash, "save-sha256"}};
+    for (const auto& [present, key] : required) {
+        if (!present) {
+            return Unexpected{
+                fail(SidecarErrorCode::missing_key, name, 0, std::format("required key {} is missing", key))};
+        }
+    }
+    if (sc.mode == SidecarMode::classic &&
+        (!sc.overlays.empty() || !sc.options.empty() || sc.ruleset != kClassicRulesetId)) {
+        return Unexpected{fail(SidecarErrorCode::inconsistent, name, 0,
+                               std::format("a classic save has the rule set {} and no overlays or options, found "
+                                           "rule set {}, {} overlays, {} options",
+                                           kClassicRulesetId, sc.ruleset, sc.overlays.size(), sc.options.size()))};
+    }
+    return sc;
+}
+
+Expected<std::string, SidecarError> serialize_sidecar(const Sidecar& sidecar, std::string_view name) {
+    std::string out = std::format("{} {}\n", kMagic, sidecar.format_version);
+    const auto line = [&](std::string_view key, std::string_view value) { out += std::format("{} {}\n", key, value); };
+    line("remake", sidecar.remake_version);
+    line("mode", sidecar.mode == SidecarMode::classic ? "classic" : "modern");
+    line("ruleset", sidecar.ruleset);
+    for (const auto& o : sidecar.overlays) {
+        line("overlay", o);
+    }
+    for (const auto& o : sidecar.options) {
+        line("option", o);
+    }
+    line("rules-hash", sidecar.rules_hash);
+    line("save-sha256", sidecar.save_sha256);
+    for (const auto& [k, v] : sidecar.unknown) {
+        if (v.find_first_of("\r\n") != std::string::npos) {
+            return Unexpected{
+                fail(SidecarErrorCode::bad_line, name, 0, std::format("value of key {} contains a line break", k))};
+        }
+        line(k, v);
+    }
+    // Whatever would not parse back is an error here, not in the player's next session.
+    if (auto back = parse_sidecar(out, name); !back) {
+        return Unexpected{back.error()};
+    }
+    return out;
+}
+
+std::filesystem::path sidecar_path(const std::filesystem::path& save_path) {
+    std::filesystem::path p = save_path;
+    p += kSidecarSuffix;
+    return p;
+}
+
+Expected<std::optional<Sidecar>, SidecarError> read_sidecar_file(const std::filesystem::path& path) {
+    const std::string name = path.string();
+    std::error_code ec;
+    if (!std::filesystem::exists(path, ec)) {
+        return std::optional<Sidecar>{};
+    }
+    std::ifstream in(path, std::ios::binary);
+    if (!in) {
+        return Unexpected{fail(SidecarErrorCode::io, name, 0, "cannot open the file for reading")};
+    }
+    const std::string text{std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>()};
+    auto sc = parse_sidecar(text, name);
+    if (!sc) {
+        return Unexpected{sc.error()};
+    }
+    return std::optional<Sidecar>{std::move(*sc)};
+}
+
+std::optional<SidecarError> write_sidecar_file(const std::filesystem::path& path, const Sidecar& sidecar) {
+    const std::string name = path.string();
+    const auto text = serialize_sidecar(sidecar, name);
+    if (!text) {
+        return text.error();
+    }
+    std::filesystem::path tmp = path;
+    tmp += ".tmp";
+    {
+        std::ofstream out(tmp, std::ios::binary | std::ios::trunc);
+        out.write(text->data(), static_cast<std::streamsize>(text->size()));
+        out.flush();
+        if (!out) {
+            return fail(SidecarErrorCode::io, name, 0, std::format("cannot write the temporary file {}", tmp.string()));
+        }
+    }
+    std::error_code ec;
+    std::filesystem::rename(tmp, path, ec);
+    if (ec) {
+        std::filesystem::remove(tmp, ec);
+        return fail(SidecarErrorCode::io, name, 0, "cannot replace the file with the temporary file");
+    }
+    return std::nullopt;
+}
+
+std::string save_digest(std::span<const std::uint8_t> save_bytes) {
+    return sha256_hex(save_bytes);
+}
+
+SidecarMatch match_sidecar(const std::optional<Sidecar>& sidecar, std::span<const std::uint8_t> save_bytes) {
+    if (!sidecar) {
+        return SidecarMatch::none;
+    }
+    return sidecar->save_sha256 == save_digest(save_bytes) ? SidecarMatch::ok : SidecarMatch::stale;
+}
+
+}  // namespace openmoo2::save

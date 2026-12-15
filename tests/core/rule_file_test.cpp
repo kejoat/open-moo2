@@ -79,3 +79,19 @@ TEST_CASE("rule file: a base file cannot redefine a name", "[rules]") {
     REQUIRE_FALSE(r.has_value());
     CHECK(r.error().find("already defined in a.rules:3") != std::string::npos);
 }
+
+TEST_CASE("rule file: the rule-set hash depends on the values only", "[rules]") {
+    const auto a = RuleFile::parse(kBase, "a.rules");
+    const auto b = RuleFile::parse(
+        "openmoo2-rules 1\nruleset other-name\n# other layout\ntable a.grid 2 3\n1 2 3\n-4   5 6\nvalue a.one 7\n",
+        "b.rules");
+    const auto c = RuleFile::parse("openmoo2-rules 1\nruleset base-x\nvalue a.one 8\ntable a.grid 2 3\n1 2 3\n-4 5 6\n",
+                                   "c.rules");
+    REQUIRE(a);
+    REQUIRE(b);
+    REQUIRE(c);
+    const std::string h = openmoo2::rule_set_hash(*a);
+    CHECK(h.size() == 64);
+    CHECK(h == openmoo2::rule_set_hash(*b));
+    CHECK(h != openmoo2::rule_set_hash(*c));
+}
