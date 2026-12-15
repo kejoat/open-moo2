@@ -536,6 +536,15 @@ the best leader and (defence) the government. Theft picks a tech weighted by its
 current field excluded); sabotage picks a building weighted by its cost (one building id is immune); both worsen the
 relation. Open: the spy and races screen logic, two inputs of the AI start test (*hypothesis*).
 
+## Turn sequence (#134, [`docs/re/turn-sequence.md`](../docs/re/turn-sequence.md))
+
+*Verified 2026-12-15* on 10 recorded turns from 8 saves (2-5 empires): the end-of-turn routine makes 51 calls in a
+fixed order; the doc lists each step with its routine label, condition, per-empire order, RNG use and model file, and
+is the blueprint for the remake's C++ turn loop. Every recorded RNG draw comes from a routine in its step's call tree
+and the steps run in table order; a quiet 5-empire turn makes 460-500 draws. Tools: `tools/turn_seq_record.py`,
+`turn_seq_annotate.py`, `turn_seq_steps.py`. Open: turns with a real battle, a council meeting, first contact and a
+human breakthrough (a battle stops the recording at the human's combat dialog).
+
 ## Fleet movement and ship design (#132, #131)
 
 *Verified 2026-12-15:* `tools/movement.py` models the movement pass, the one-turn step (nebula and rival-zone stops,
