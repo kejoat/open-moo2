@@ -141,7 +141,7 @@ namespace {
 // Base value of one pop's job output before the factors (food in half units): the colony's value plus the race bonus.
 }  // namespace
 
-int Economy::pop_base(int c, int job, int race) const {
+int Economy::race_base(int c, int job, int race) const {
     int v = 0;
     const auto& col = s_.colonies;
     const auto& pl = s_.players;
@@ -181,8 +181,12 @@ int Economy::pop_base(int c, int job, int race) const {
             v = base + (race == 8 ? 3 : 0);
         }
     }
-    v = s16(v);
-    const int floor = (job != jobFood || col.u8(c, cFoodPerFarmer) != 0) ? 1 : 0;
+    return s16(v);
+}
+
+int Economy::pop_base(int c, int job, int race) const {
+    const int v = race_base(c, job, race);
+    const int floor = (job != jobFood || s_.colonies.u8(c, cFoodPerFarmer) != 0) ? 1 : 0;
     return std::max(v, floor);
 }
 

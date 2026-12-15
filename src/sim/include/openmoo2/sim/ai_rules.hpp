@@ -1,0 +1,41 @@
+#pragma once
+// Typed rule values of the classic AI's colony planning, built from data/rules/<set>/ai.rules (docs/re/ai-colonies.md,
+// docs/tools/rule-tables.md). Plain data, no I/O; see economy_rules.hpp for the pattern. The weight formulas of the
+// colony building choice stay in the code (they read the colony, the empire and the data pass), only the tables of
+// numbers are rules.
+#include <array>
+#include <cstdint>
+#include <string>
+
+#include "openmoo2/core/expected.hpp"
+#include "openmoo2/core/rule_file.hpp"
+
+namespace openmoo2::sim {
+
+inline constexpr std::size_t kAiBuildingIds = 49;  // building ids 0..48
+inline constexpr std::size_t kAiQueueRows = 19;
+
+struct AiQueueRow {
+    std::int32_t building = 0;
+    std::int32_t tech = 0;
+    std::int32_t weight = 0;
+    std::int32_t min_pop = 0;   // needs a population above this
+    std::int32_t pop_term = 0;  // 0 none, 1 + population, 2 + integer root of the pollution
+    std::int32_t group = 0;     // 0 always, 1 no research fallback, 2 government class below 3, 3 class 0/1 + neither
+                                // of the buildings 2 and 22, 4 pollution above 4 and the entry flag clear
+};
+
+struct AiRules {
+    std::array<std::int32_t, kAiBuildingIds> building_tech{};  // enabling technology by building id
+    std::array<std::int32_t, 3> buy_rate{};                    // BC per missing point, three bands
+    std::array<std::int32_t, 9> hull_weight{};                 // fleet weight of a warship by hull class
+    std::array<std::int32_t, 5> strength_bias{};               // by difficulty
+    std::array<AiQueueRow, kAiQueueRows> queue_tech{};
+    std::array<std::int32_t, 4> queue_gravity{};  // technology, weights for gravity class 0, 1, 2
+    std::int32_t queue_nothing = 0;
+
+    // Reads and validates every ai.* entry; the error names the entry, file and line.
+    [[nodiscard]] static Expected<AiRules, std::string> from_rule_file(const RuleFile& file);
+};
+
+}  // namespace openmoo2::sim
