@@ -555,8 +555,12 @@ relation. Open: the spy and races screen logic, two inputs of the AI start test 
 fixed order; the doc lists each step with its routine label, condition, per-empire order, RNG use and model file, and
 is the blueprint for the remake's C++ turn loop. Every recorded RNG draw comes from a routine in its step's call tree
 and the steps run in table order; a quiet 5-empire turn makes 460-500 draws. Tools: `tools/turn_seq_record.py`,
-`turn_seq_annotate.py`, `turn_seq_steps.py`. Open: turns with a real battle, a council meeting, first contact and a
-human breakthrough (a battle stops the recording at the human's combat dialog).
+`turn_seq_annotate.py`, `turn_seq_steps.py`. **Part 2 (verified 2026-12-15):** turns with a small battle, a colony
+fight, a bombed colony, a council meeting, a first contact and a human breakthrough are recorded too (all 51 steps
+ran, chain check ok): the battle step draws 31-34 numbers for small fights and 538 for the bombed colony, the council
+meeting 6 x rnd(200) as in the model, first contact and the breakthrough add no draws. The recorder's ring now wraps
+and is drained while the game runs; a whole turn (2,200-2,900 entries) must fit the ring, because polling over REST
+is too slow to rescue a small one. Open: tactical battles, big fleets, a human refusing the council result.
 
 ## New game (#135, [`docs/re/new-game.md`](../docs/re/new-game.md))
 
