@@ -78,7 +78,7 @@ means the role was read from the code only.
 | 26 | `0x13756` | `0x2230a` | `fn_determine_event` |  |  | 1..5 | `fn_determine_event` n=29,40,512, `weighted_pick` n=4, `event_pick_colony_any` n=1 | 7 | `events.py` |  |
 | 27 | `0x1375b` | `0x14a27` | `leader_crew_training_step` |  | empires | 0 |  | 0 | `leaders.py` |  |
 | 28 | `0x13760` | `0x206a2` | `event_turn_effects` |  | event slots | 0 |  | 18 | `events.py` |  |
-| 29 | `0x13765` | `0xed8bf` | `monster_pass` |  | ships | 0 |  | 11 |  | hypothesis: monster / stray ship movement and removal |
+| 29 | `0x13765` | `0xed8bf` | `supply_recall_pass` |  | ships | 0 |  | 11 | `movement.py` | recall of ships parked beyond supply range (#137, oracle-verified) |
 | 30 | `0x1376a` | `0xe2b31` | `econ_colony_pass` |  | colonies descending, empires ascending (food), colonies descending, empires ascending (sums) (V) | 0 |  | 0 | `economy.py` | first of two passes |
 | 31 | `0x1376f` | `0xe4f49` | `turn_player_economy_step` |  | empires descending (V) | 2..47 | `research_turn_check` n=100, `routine_05fa87` n=20, `routine_0616a5` n=8, `routine_060b59` n=100 | 10 | `economy.py` | includes research_turn_check (research.py) |
 | 32 | `0x13774` | `0xe5097` | `star_blockade_pass` |  | stars, ships | 0 |  | 2 |  | hypothesis: rebuilds the blockade masks, relation events |

@@ -56,7 +56,7 @@ STEPS: tuple[Step, ...] = (
     Step(0x13756, 0x2230A, 'fn_determine_event', '', '', 'events.py'),
     Step(0x1375B, 0x14A27, 'leader_crew_training_step', '', 'empires', 'leaders.py'),
     Step(0x13760, 0x206A2, 'event_turn_effects', '', 'event slots', 'events.py'),
-    Step(0x13765, 0xED8BF, 'monster_pass', '', 'ships', '', 'hypothesis: monster / stray ship movement and removal'),
+    Step(0x13765, 0xED8BF, 'supply_recall_pass', '', 'ships', 'movement.py', 'recall of ships parked beyond supply range (#137, oracle-verified)'),
     Step(0x1376A, 0xE2B31, 'econ_colony_pass', '', 'colonies descending, empires ascending (food), colonies descending, empires ascending (sums) (V)', 'economy.py',
          'first of two passes'),
     Step(0x1376F, 0xE4F49, 'turn_player_economy_step', '', 'empires descending (V)', 'economy.py',

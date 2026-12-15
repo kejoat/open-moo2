@@ -231,7 +231,7 @@ start,end,label,steps
 0x0ecf41,0x0ed25f,routine_0ecf41,25 38
 0x0ed260,0x0ed449,colony_ground_event,38
 0x0ed44a,0x0ed48a,colony_ground_pass,38
-0x0ed8bf,0x0ed903,monster_pass,29
+0x0ed8bf,0x0ed903,supply_recall_pass,29
 0x0edb35,0x0edcbe,routine_0edb35,31
 0x0edf92,0x0edfdf,ships_remove_dead,17
 0x0eeb3a,0x0eebf1,turn_progress_slices,2
