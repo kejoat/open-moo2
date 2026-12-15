@@ -157,6 +157,11 @@ Expected<GameRules, std::string> load_game_rules(const std::filesystem::path& ro
         return Unexpected{ai.error()};
     }
     out.ai = *ai;
+    auto design = sim::DesignRules::from_rule_file(*set);
+    if (!design) {
+        return Unexpected{design.error()};
+    }
+    out.design = *design;
     return out;
 }
 
