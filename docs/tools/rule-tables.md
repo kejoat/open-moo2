@@ -109,6 +109,14 @@ The amounts of the leader system ([`../re/leaders.md`](../re/leaders.md)), all i
 record (`gov_gift_leader`, `gov_gift_tech` by government class), `ai_hire_margin` and the new-game shuffles (`shuffle_*`,
 `offers_per_empire`). Which skill bit does what stays in the code. Typed by `sim/leader_rules.hpp`.
 
+## Event, council and end-of-game tables (areas `events`, `council`, `endgame`)
+
+`events.rules`: the good / bad table of the 36 event kinds, planet food, the lucky-pick divisors, the chance scale by difficulty, turn
+thresholds, tries and every amount of the event effects (`events.*`). `council.rules`: first turn, interval, vote roll, vote scores and
+attitude events, election threshold (`council.*`). `endgame.rules`: the parts of the final score, the race-builder percent and the nine
+pick codes (`endgame.*`). Typed by `sim/event_rules.hpp` and `sim/council_rules.hpp`. Numbers only; the race-pick cost record comes from
+the player's own data at run time.
+
 ## Where the program looks
 
 `openmoo2` reads the base set once at start: `--rules DIR` (a folder that holds `classic-1.31/`), else the variable
@@ -119,7 +127,11 @@ message (exit code 1); the message of a missing folder lists every place that wa
 ## For programmers
 
 - `core/rule_file.hpp`: `RuleFile::parse`, `add_base`, `apply_overlay` (text in, no I/O).
+<<<<<<< HEAD
 - `sim/galaxy_rules.hpp`, `sim/economy_rules.hpp`, `sim/combat_rules.hpp`, `sim/research_rules.hpp`, `sim/diplomacy_rules.hpp`, `sim/espionage_rules.hpp`: `GalaxyRules::from_rule_file`, `EconomyRules::from_rule_file`, `CombatRules::from_rule_file`, `ResearchRules::from_rule_file`, `DiplomacyRules::from_rule_file`, `EspionageRules::from_rule_file` (typed,
+=======
+- `sim/galaxy_rules.hpp`, `sim/economy_rules.hpp`, `sim/combat_rules.hpp`, `sim/research_rules.hpp`, `sim/leader_rules.hpp`, `sim/event_rules.hpp`, `sim/council_rules.hpp`: `GalaxyRules::from_rule_file`, `EconomyRules::from_rule_file`, `CombatRules::from_rule_file`, `ResearchRules::from_rule_file` (typed,
+>>>>>>> 1a7f15f (feat(sim): data-gated parity run of leaders, events, council and end of the game on real saves, docs (#129))
   validated); the simulation only ever sees these structs.
 - `content/rule_set.hpp`: `load_rule_set`, `load_galaxy_rules`, `load_game_rules(root, base, overlays)` (all typed rules
   at once) read the folders; `find_rule_root` is the search above.

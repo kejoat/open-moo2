@@ -144,3 +144,21 @@ into `a`; all six slots in state 5 afterwards. Running kinds 9, 17 and 25 (timer
 1-in-20 end roll did not hit). An announced event opens the news screen after TURN, so the harness needs a click to go on
 (a local wrapper does it). A run with a made-up old stardate and last-event stardate (to force a creation) ended the turn,
 but the after-save could not be taken; creation is covered by the oracle check only.
+
+## C++ port (issue #129)
+
+The random events are ported to C++ (`sim`, pure integer, original arithmetic and order) with the numbers in
+`data/rules/classic-1.31/events.rules` ([`../tools/rule-tables.md`](../tools/rule-tables.md)); which kind does what, the slot layout and the
+domination tally stay in the code. An event is its kind number.
+
+| File | Content |
+|---|---|
+| `sim/event_rules.hpp`, `src/event_rules.cpp` | `EventRules::from_rule_file`: good / bad table, planet food, lucky divisors, chance scale, thresholds, tries, amounts |
+| `sim/events.hpp`, `src/events.cpp` | `EventWorld` (the seven tables as bytes, counts, options, last event, evaluation counter, generator, hooks, effects) and `Events`: lucky roll, slot queries, the pickers, victim choice, creation (`determine_event`), the domination tally, monster and message setters, `turn_effects` with the effect of every kind |
+
+The routines of other subsystems are hooks (`EventHooks`: tech picker, fleet picker, maximum population, colony damage) and everything that
+leaves the event code is an `EventEffect` (recalculate a colony, gain a tech, relation event, lost ship / leader, spawned monster, dying colony, ...).
+
+**Tests.** `tests/sim/events_test.cpp` replays generated cases (`events_cases.inc`, written by `original/tools/events_unit_cases.py`:
+40 invented worlds, about 3,900 operations, about 400 created events over every kind) with fixed stand-ins for the hooks on both sides, and
+has a negative control. Data-gated: [`council.md`](council.md) "C++ port".
