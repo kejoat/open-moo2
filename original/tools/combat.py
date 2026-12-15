@@ -217,7 +217,7 @@ Player = _record_class("Player", PLAYER_REC, PLAYER_FIELDS, {})
 
 # Leader record (0x3B bytes): skill bit fields read by the combat bonuses
 LEADER_REC = 0x3B
-LEADER_FIELDS = {"skills_a": (0x2A, "B"), "skills_b": (0x2B, "B")}
+LEADER_FIELDS = {"skills_a": (0x2A, "B"), "skills_b": (0x2B, "B"), "unavailable": (0x37, "B")}
 Leader = _record_class("Leader", LEADER_REC, LEADER_FIELDS, {})
 
 
@@ -1638,6 +1638,148 @@ class Battle:
         if dead:
             self.destroy_ship(t, dead)
         A.absorbed_energy = 0
+
+    # --- leaders' fleet bonuses and the special weapon routine ------------------------------------------------------
+    def leader_combat_bonuses(self, fleet: list[int], n: int, best: list[int]) -> list[int]:
+        """0x40034: for the first `n` ship table indices of `fleet`, every ship whose leader is set (not -1) and
+        available (leader byte +0x37 is 0) offers five skill bonuses; `best` (five s16 values: helm, ordnance,
+        engineering, weaponry, galactic lore, in the order of the output pointers) keeps the largest of each (signed
+        compare). Skill bonus = (level + 1) x 5 (x 2 for engineering) for the plain skill bit, (level + 1) x 15 / 2
+        (x 3 for engineering) for the improved bit; plain wins when both bits are set."""
+        for k in range(s16(n)):
+            leader = struct.unpack_from("<h", self.ship_tab, fleet[k] * 0x81 + 0x74)[0]
+            if leader == -1 or self.leaders[leader].unavailable != 0:
+                continue
+            got = (self.leader_skill(leader, "helm"), self.leader_skill_b(leader), self.leader_engineer(leader),
+                   self.leader_skill(leader, "weapons"), self.leader_skill(leader, "lore"))
+            for j in range(5):
+                if best[j] < got[j]:
+                    best[j] = got[j]
+        return best
+
+    def leader_skill_b(self, officer: int) -> int:
+        """0x35f4d: skill bonus of the second skill pair (leader bits +0x2b 0x04 plain, 0x08 improved)."""
+        bits = self.leaders[officer].skills_b
+        if bits & 4:
+            return s16((self.officer_level(officer) + 1) * 5)
+        if bits & 8:
+            return s16(tdiv((s16(self.officer_level(officer)) + 1) * 15, 2))
+        return 0
+
+    def leader_engineer(self, officer: int) -> int:
+        """0x3607a: engineering skill bonus (leader bits +0x2a 0x01 plain: x 2, 0x02 improved: x 3)."""
+        bits = self.leaders[officer].skills_a
+        if bits & 1:
+            return s16((self.officer_level(officer) + 1) * 2)
+        if bits & 2:
+            return s16((self.officer_level(officer) + 1) * 3)
+        return 0
+
+    def special_gyro(self, a: int, t: int, shots: int) -> None:
+        """0xac136 (effects off): the gyro weapon (weapon 34) adds to the target's structure damage directly:
+        every shot rolls uniformly in the weapon's damage range and counts x (target hull class + 1); the sum x the
+        attacker's ordnance percent / 100, stopped at the target's structure maximum."""
+        W = self.rules.weapons[0x22]
+        span = s16(W.dmax - W.dmin) + 1
+        total = 0
+        mult = self.ships[t].hull_class + 1
+        for _ in range(s16(shots)):
+            total = s32(total + s32((self.rnd(span) + W.dmin - 1) * mult))
+        dmg = s16(tdiv(s16(total) * s16(self.ordnance[self.ships[a].owner]), 100))
+        T = self.ships[t]
+        if s16(T.structure_damage) + dmg > s16(T.structure_max):
+            dmg = s16(T.structure_max - T.structure_damage)
+        T.structure_damage = T.structure_damage + dmg
+
+    def special_web(self, a: int, t: int, slot: int) -> None:
+        """0xacf83 (effects off): the web weapon of slot `slot`: each shot adds a uniform amount between the
+        weapon's damage range scaled by the ordnance percent to the target's lasting web damage (+0x43)."""
+        A = self.ships[a]
+        W = self.rules.weapons[s16(A.weapon_id[slot])]
+        shots = A.weapon_shots[slot]
+        pct = s16(self.ordnance[A.owner])
+        lo, hi = s16(tdiv(W.dmin * pct, 100)), s16(tdiv(W.dmax * pct, 100))
+        span = s16(hi - lo)
+        total = 0
+        for _ in range(shots):
+            total = s32(total + lo + tdiv(s16(self.rnd(100)) * span, 100))
+        self.ships[t].web_damage = self.ships[t].web_damage + total
+
+    def special_all_facings(self, a: int, t: int, shots: int) -> None:
+        """0xad98a (effects off): weapon 0x26 hits ship `t` once on every shield facing with damage =
+        weapon 38's maximum x shots x ordnance percent / 100, normal ship damage with the attacker's specials 1 and
+        32 (a destroyed ship is not removed here)."""
+        dmg = s32(tdiv(s32(s32(s16(self.rules.weapons[38].dmax) * s16(shots)) * s16(self.ordnance[self.ships[a].owner])), 100))
+        for f in range(4):
+            self.ship_damage(t, dmg, f, 0, 0, self.has_special(a, 32), self.has_special(a, SP_ARMOUR_BYPASS), 0)
+
+    def special_hold(self, a: int, t: int) -> None:
+        """0xad3ca (effects off): ship `a` takes hold of `t`: the target's speed is recomputed with the hold."""
+        self.ships[a].tractor_target = t
+        self.ships[t].speed = self.current_speed(t)
+
+    def q_special38(self, i: int) -> None:
+        """0x4213b: the special weapon 38 in auto-resolve hits record `i` four times with weapon 38's maximum."""
+        for _ in range(4):
+            self.q_damage(i, self.rules.weapons[38].dmax)
+
+    def special_weapon(self, a: int, x: int, y: int, t: int, slot: int, at_missile: int, draw_effects: int = 0) -> None:
+        """0x3a82f: the special weapon of slot `slot` of ship `a` is used at ship (or missile stack, when `at_missile`)
+        `t` / position (x, y). With effects off (`draw_effects` 0) the rules part is: weapon 0x20 holds the target
+        in stasis (not at a missile, not at the planet slot); 0x21 shoots at an enemy missile stack; 0x22 gyro; 0x23
+        and 0x2d web (target must not be the planet slot); 0x25 catches the target in a black hole; 0x26 all-facings hit
+        hit; 0x27 takes hold with a beam; weapons 0xd, 0x24 and 0x2c have only an effect. The slot's
+        remaining shots are cleared by each branch that uses them up."""
+        a, t, slot = s16(a), s16(t), s16(slot)
+        ox, oy = self.center_offsets(a)
+        if at_missile == 0:
+            rng_units = self.range_to_ship(a, t)
+        else:
+            M = self.missiles[t]
+            d = grid_distance(s16(x + ox), s16(y + oy), s16(M.x), s16(M.y))
+            rng_units = tdiv(tdiv(s16(d) + 0x13, 0x14) + 2, 3)
+        A = self.ships[a]
+        w = A.weapon_id[slot] & 0xFFFF
+
+        def clear():
+            A.weapon_shots[slot] = 0
+        if w in (0xD, 0x24, 0x2C):
+            clear()
+        elif w == W_FREEZE:
+            if t != 0 and at_missile == 0:
+                self.ships[t].stasis_by = a
+                self.retarget_missiles_at(t)
+                A.weapon_shots[slot] = A.weapon_shots[slot] - 1
+        elif w == W_MISSILE_KILLER:
+            if at_missile != 0:
+                kind = self.rules.weapons[s16(self.missiles[t].weapon)].kind
+                if kind in (1, 4) and s16(self.missiles[t].owner) != A.owner:
+                    self.missile_killer(a, slot, t, rng_units)
+        elif w == 0x22:
+            if t != 0 and at_missile == 0:
+                self.special_gyro(a, t, A.weapon_shots[slot])
+                clear()
+        elif w in (0x23, 0x2D):
+            if t != 0:
+                self.special_web(a, t, slot)
+                clear()
+            elif draw_effects == 0:
+                clear()
+        elif w == W_VORTEX:
+            if t != 0 and at_missile == 0:
+                self.vortex_hit(a, t)
+                clear()
+        elif w == 0x26:
+            if at_missile == 0:
+                self.special_all_facings(a, t, A.weapon_shots[slot])
+                clear()
+        elif w == W_SLOWING:
+            if t != 0 and at_missile == 0 and A.tractor_target != t and A.weapon_shots[slot] > 0:
+                self.special_hold(a, t)
+                clear()
+            if (t != 0 or draw_effects != 0) and A.tractor_target == 0xFF:
+                return
+            clear()
 
     # --- start of a ship's turn -----------------------------------------------------------------------------------
     def turn_start(self, i: int) -> None:

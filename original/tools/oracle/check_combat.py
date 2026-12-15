@@ -1216,6 +1216,136 @@ def check_load_side(w: World, n: int, rng: random.Random):
     return n, bad
 
 
+F_LEADER_BONUSES, F_SPECIAL_WEAPON, F_Q_SPECIAL38, F_REFRESH_SCREEN = 0x40034, 0x3A82F, 0x4213B, 0x2C601
+
+
+def check_leaders(w: World, n: int, rng: random.Random):
+    """0x40034 (the five skill bonuses of the leaders of a fleet, with the helpers 0x3677d, 0x35f4d, 0x3607a, 0x367ae
+    and 0x367df; the leader level lookup replaced by a function of the officer number in both)."""
+    bad = []
+    fleet = w.o.alloc(16 * 2)
+    out = w.o.alloc(5 * 2)
+    for _ in range(n):
+        cnt = rng.randrange(0, 13)
+        idx = [rng.randrange(12) for _ in range(12)]
+        init = [rng.choice([-5, 0, 3, rng.randrange(-40, 40)]) for _ in range(5)]
+        leaders = [rng.choice([-1, rng.randrange(N_LEADERS), rng.randrange(N_LEADERS)]) for _ in range(12)]
+
+        def prep(b):
+            for k in range(12):
+                struct.pack_into("<h", b.ship_tab, k * 0x81 + 0x74, leaders[k])
+            for lead in b.leaders:
+                lead.skills_a = rng.choice([0, 1, 2, 3, 0x10, 0x20, 0x30, 0x40, 0x80, 0xC0, rng.randrange(256)])
+                lead.skills_b = rng.choice([0, 4, 8, 12, 0x40, 0x80, 0xC0, rng.randrange(256)])
+                lead.unavailable = rng.choice([0, 0, 0, 1, rng.randrange(256)])
+
+        def model(b):
+            return tuple(b.leader_combat_bonuses(idx, cnt, list(init)))
+
+        def emu(b):
+            w.o.write(fleet, struct.pack("<16h", *(idx + [0] * 4)))
+            w.o.write(out, struct.pack("<5h", *init))
+            w.o.call(F_LEADER_BONUSES, eax=fleet, edx=cnt, ebx=out, ecx=out + 2, stack=(out + 4, out + 6, out + 8))
+            return struct.unpack("<5h", w.o.read(out, 10))
+        r = _state_case(w, rng, model, emu, prep=prep)
+        if r:
+            bad.append((cnt, idx, leaders, init, r))
+    return n, bad
+
+
+def check_special_weapons(w: World, n: int, rng: random.Random):
+    """0x3a82f (the special weapon routine with effects off: stasis hold, anti-missile shot, gyro, web, black hole,
+    weapon 0x26 all-facings hit, weapon 0x27 hold) with its real callees 0xac136, 0xacf83, 0xad98a, 0xad3ca, 0xaba09, 0x3b627, the
+    ship damage 0x39985 and the speed 0x4528f; geometry, planet damage, the stack removal and the missile retargeting
+    are replaced in both. Plus the auto-resolve special weapon 38 0x4213b. Compared: every byte, the rng state and the
+    log of the replaced calls."""
+    bad = []
+    si = Standins(w)
+    o = w.o
+    log: list = []
+    o.w16(G_DRAW_EFFECTS, 0)
+    o.replace(F_RETARGET_AT, lambda o, r: log.append(("retarget", C.s16(r["eax"]))))
+    o.replace(F_REFRESH_SCREEN, lambda o, r: None)
+    o.replace(F_CENTER, lambda o, r: (o.w32(r["edx"], pd_center(C.s16(r["eax"]))[0] & 0xFFFFFFFF),
+                                      o.w32(r["ebx"], pd_center(C.s16(r["eax"]))[1] & 0xFFFFFFFF)) and None)
+    o.replace(F_KILL_MISSILE, lambda o, r: o.write(w.missiles + C.s16(r["eax"]) * C.MISSILE_REC, bytes(C.MISSILE_REC)))
+
+    def planet_emu(o, r):
+        log.append(("planet", C.s16(o.r16(r["eax"])), C.s16(r["edx"]), C.s16(r["ebx"])))
+        return si._planet_emu(o, r)
+    o.replace(F_PLANET_DAMAGE, planet_emu)
+    ids = [0xD, 0x20, 0x21, 0x22, 0x23, 0x24, 0x25, 0x26, 0x27, 0x2C, 0x2D]
+    for k in range(n):
+        a = rng.randrange(1, N_SHIPS)
+        flag = rng.choice([0, 0, 1])
+        t = rng.randrange(N_MISSILES) if flag else rng.choice([0, rng.randrange(N_SHIPS), rng.randrange(N_SHIPS)])
+        slot = rng.randrange(8)
+        x, y = rng.randrange(-30, 400), rng.randrange(-30, 400)
+        si.band = rng.randrange(9)
+        which = rng.randrange(12)
+        wid = ids[which] if which < len(ids) else rng.randrange(46)
+        q38_case = k % 25 == 24
+        if k % 6 == 5:                                    # the anti-missile shot is rare otherwise
+            flag, wid, t = 1, 0x21, rng.randrange(N_MISSILES)
+
+        def prep(b):
+            log.clear()
+            b.extra = {G_DRAW_EFFECTS: (2, 0)}
+            A = b.ships[a]
+            A.weapon_id[slot] = wid
+            A.weapon_shots[slot] = rng.choice([0, 1, 2, 5, 17, 255, rng.randrange(256)])
+            A.weapon_ammo[slot] = rng.choice([-1, 0, 3, 50])
+            A.tractor_target = rng.choice([0xFF, 0xFF, t & 0xFF, rng.randrange(N_SHIPS)])
+            A.owner = rng.choice([0, 1, 2, 3, 4, 5, 6, 7])
+            if rng.random() < 0.5:
+                A.structure_max = rng.randrange(1, 300)
+                A.structure_damage = rng.choice([0, A.structure_max, A.structure_max - 1, rng.randrange(0, A.structure_max)])
+            for s_ in b.ships:
+                s_.structure_max = rng.randrange(1, 300)
+                s_.structure_damage = rng.choice([0, s_.structure_max, rng.randrange(0, s_.structure_max)])
+                s_.web_damage = rng.choice([0, rng.randrange(-5, 40), 32760])
+            for m in b.missiles:
+                m.weapon = rng.choice([0, 14, 18, 20, 28, 29, 30, 31, 3, 1, rng.randrange(46)])
+                m.owner = rng.choice([A.owner, rng.randrange(0, 9), rng.randrange(0, 9)])
+                m.count = rng.randrange(-1, 8)
+                m.x, m.y = rng.randrange(-50, 500), rng.randrange(-50, 500)
+                if rng.random() < 0.6:                        # exact distances at the band edges
+                    cx, cy = pd_center(a)
+                    m.x, m.y = x + cx + rng.choice([1, 21, 41, 61, 20, 40, 19, 81, rng.randrange(0, 200)]), y + cy
+            for q in b.q:
+                q.shield = rng.choice([0, 1, 2, 3, 4, 5, 7])
+                q.hit_points = rng.randrange(1, 400)
+                q.damage = rng.randrange(0, 400)
+            b.rules.weapons[0x22] = b.rules.weapons[0x22]
+
+        def model(b):
+            log.clear()
+            si.attach(b)
+            b.center_offsets = pd_center
+            b.retarget_missiles_at = lambda i: log.append(("retarget", i))
+
+            def kill(mm):
+                b.missile_buf[mm * C.MISSILE_REC:(mm + 1) * C.MISSILE_REC] = bytes(C.MISSILE_REC)
+            b.kill_missile = kill
+            b.planet_damage = lambda dmg, mods, wflags: (log.append(("planet", dmg, mods, wflags)), (si.planet(dmg), 2))[1]
+            if q38_case:
+                b.q_special38(a)
+            else:
+                b.special_weapon(a, x, y, t, slot, flag)
+            return tuple(log)
+
+        def emu(b):
+            if q38_case:
+                o.call(F_Q_SPECIAL38, eax=a)
+            else:
+                o.call(F_SPECIAL_WEAPON, eax=a, edx=x, ebx=y, ecx=t, stack=(slot, flag))
+            return tuple(log)
+        r = _state_case(w, rng, model, emu, prep=prep)
+        if r:
+            bad.append((a, x, y, t, slot, flag, wid, r))
+    return n, bad
+
+
 def s16_(v):
     return C.s16(v)
 
@@ -1229,6 +1359,7 @@ CHECKS = {
     "missile_hit": check_missile_hit, "missile_volley": check_missile_volley,
     "turn_effects": check_turn_effects, "missile_killer": check_missile_killer,
     "auto_resolve": check_auto_resolve, "retreat": check_retreat, "auto_rounds": check_auto_rounds, "planet": check_planet, "load_side": check_load_side, "energy": check_energy_discharge, "turn_start": check_turn_start, "point_defence": check_point_defence,
+    "leaders": check_leaders, "special_weapons": check_special_weapons,
 }
 
 
