@@ -436,7 +436,7 @@ LeadersScreen::LeadersScreen(sim::LeadersView view, std::shared_ptr<const Leader
 
 Transition LeadersScreen::handle(const InputEvent& event) {
     if (event.type == InputEvent::Type::key_down) {
-        if (event.key == Key::escape || event.key == Key::enter) {
+        if (event.key == Key::escape) {
             return Transition::pop();
         }
         if (event.key == Key::character && (event.character == 's' || event.character == 'S')) {

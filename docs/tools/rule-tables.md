@@ -107,7 +107,9 @@ The amounts of the leader system ([`../re/leaders.md`](../re/leaders.md)), all i
 `leaders.max_per_kind`, `leaders.max_total`, the offer roll (`first_offer_turn`, `chance_*`, `offer_roll`, `pick_tries`,
 `range_*`, `never_offered`), the hire cost (`cost_scale`, `hero_value_a/b`, `hero_divisor`), the gift of one special leader
 record (`gov_gift_leader`, `gov_gift_tech` by government class), `ai_hire_margin` and the new-game shuffles (`shuffle_*`,
-`offers_per_empire`). Which skill bit does what stays in the code. Typed by `sim/leader_rules.hpp`.
+`offers_per_empire`), and the 54-row skill table `leaders.skill` (kind, mask, value, divisor, the number of the E string with the
+name, the print format of the value; used by the leaders screen, [`../re/leaders-screen.md`](../re/leaders-screen.md), 2026-12-15, #151).
+Which skill bit does what stays in the code. Typed by `sim/leader_rules.hpp`.
 
 ## Event, council and end-of-game tables (areas `events`, `council`, `endgame`)
 
