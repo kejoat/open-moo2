@@ -111,6 +111,44 @@ constexpr LanguageArchives kLanguages[] = {{"ESTRGERM.LBX", "HGSTRNGS.LBX"},
                                            {"ESTRITAL.LBX", "HISTRNGS.LBX"}};
 }  // namespace
 
+unsigned Assets::language() const {
+    unsigned n = 1;
+    for (const LanguageArchives& l : kLanguages) {
+        if (files_->file_path(l.e)) {
+            return n;
+        }
+        ++n;
+    }
+    return 0;
+}
+
+Expected<std::shared_ptr<const std::vector<std::string>>, std::string> Assets::tech_names() {
+    if (tech_names_) {
+        return tech_names_;
+    }
+    constexpr std::string_view kArchive = "TECHNAME.LBX";
+    auto bytes = files_->entry(kArchive, language());
+    if (!bytes) {
+        return Unexpected<std::string>{bytes.error()};
+    }
+    auto names = std::make_shared<const std::vector<std::string>>(formats::packed_strings(*bytes));
+    tech_names_ = names;
+    return names;
+}
+
+Expected<std::string, std::string> Assets::language_message(std::string_view archive, std::size_t number) {
+    const std::size_t entry = 6 * number + language();
+    auto bytes = files_->entry(archive, entry);
+    if (!bytes) {
+        return Unexpected<std::string>{bytes.error()};
+    }
+    auto text = formats::parse_message(*bytes, std::format("{}:{}", archive, entry));
+    if (!text) {
+        return Unexpected<std::string>{text.error().message};
+    }
+    return *text;
+}
+
 Expected<std::shared_ptr<const formats::StringTable>, std::string> Assets::load_strings(bool h) {
     std::string_view archive = h ? kHStringArchive : "ESTRINGS.LBX";
     for (const LanguageArchives& l : kLanguages) {

@@ -109,6 +109,11 @@ the **field of the column** in +0x321 and the chosen app in +0x322 (the points c
 one field per branch, not every researchable field; the model is `human_choices` (tests: `test_research.py`).
 The dialog opens when `research_pending` (+0x30) is set (set by a breakthrough, cleared when shown) and, once the stardate is above
 3500.0, when the target is 0.
+The same routine also serves the **box opened from the galaxy map** (a click on the research readout; layout, texts and input:
+[`research-screen.md`](research-screen.md)): it builds the list with the current target set to 0, so the target field *is* listed
+in its column, and it adds one to the eight completion counters of the repeatable fields (+0x1D1 + 0x4B ..) while it is open
+(restored on leaving), so a repeatable field shows the cost and the Roman numeral of the *next* completion (verified (run)
+2026-12-15). The skip of the target field described above holds for the advisor dialog (`human_choices`).
 
 **4.2 AI (verified (oracle): the whole routine, 6 seeds x 5000 cases, 0 mismatches).** Routine `ai_tech_select` runs at the start of
 a turn when the target field is done or `tech_gained_flag` is set (the flag is cleared); `ai_choose_target_app` then picks the app.

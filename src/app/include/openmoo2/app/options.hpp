@@ -31,6 +31,7 @@ struct Options {
     std::string data_dir{};      // imported data; empty = the importer's default folder
     std::string rules_dir{};     // rule tables (data/rules); empty = next to the program
     std::int64_t colony = -1;    // >= 0: open the colony screen of this colony slot over the map (needs --load)
+    bool research = false;       // open the research box over the map (needs --load)
     std::string snap{};          // write the 640x480 screen as PNG here when the program ends; empty = no
     std::string input_script{};  // test runs: file with scripted key/mouse events at ticks (needs --headless)
     std::vector<std::pair<std::int64_t, std::string>> snap_at{};  // test runs: PNG of the screen after tick N

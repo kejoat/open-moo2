@@ -105,6 +105,11 @@ Expected<GameRules, std::string> load_game_rules(const std::filesystem::path& ro
         return Unexpected{economy.error()};
     }
     out.economy = *economy;
+    auto tech_tree = sim::TechTree::from_rule_file(*set);
+    if (!tech_tree) {
+        return Unexpected{tech_tree.error()};
+    }
+    out.tech_tree = std::move(*tech_tree);
     return out;
 }
 

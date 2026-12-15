@@ -9,6 +9,7 @@ openmoo2_add_module(ui
         src/colony_screen.cpp
         src/galaxy_map.cpp
         src/pointer.cpp
+        src/research_screen.cpp
         src/screen_stack.cpp
         src/star_system_popup.cpp
         src/surface.cpp

@@ -322,6 +322,9 @@ Transition GalaxyMapScreen::handle(const InputEvent& event) {
     }
     if (event.type == InputEvent::Type::mouse_down && event.button == MouseButton::left) {
         const render::Point p = event.pos;
+        if (kResearchReadout.contains(p)) {
+            return research_handler_ ? research_handler_() : Transition::stay();
+        }
         if (p.x >= kMapArea.x1 && p.x <= kMapArea.x2 && p.y >= kMapArea.y1 && p.y <= kMapArea.y2) {
             // Inverse of to_screen (rounded down): a debugging aid, not the original's star picking.
             const std::int32_t gx = viewport_.x + (p.x - kMapOrigin) * viewport_.scale / 10;

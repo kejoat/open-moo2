@@ -7,6 +7,7 @@
 #include <string>
 #include <string_view>
 #include <tuple>
+#include <vector>
 
 #include "openmoo2/content/data_files.hpp"
 #include "openmoo2/core/expected.hpp"
@@ -47,6 +48,16 @@ public:
     // The game's E strings (ESTRINGS.LBX or the data's language variant, entry 0), addressed by number.
     [[nodiscard]] Expected<std::shared_ptr<const formats::StringTable>, std::string> e_strings();
 
+    // The text language of the data: 0 English, 1 German, 2 French, 3 Spanish, 4 Italian, found by the E-string archive
+    // of the language (formats::Language).
+    [[nodiscard]] unsigned language() const;
+    // The tech name table of the data's language (TECHNAME.LBX, entry = language number): research field f is string f,
+    // application a is string 83 + a (docs/re/research-screen.md).
+    [[nodiscard]] Expected<std::shared_ptr<const std::vector<std::string>>, std::string> tech_names();
+    // Message `number` of a message archive that interleaves the six languages (entry = 6 * number + language), e.g.
+    // BILLTEXT.LBX.
+    [[nodiscard]] Expected<std::string, std::string> language_message(std::string_view archive, std::size_t number);
+
 private:
     Expected<std::shared_ptr<const formats::StringTable>, std::string> load_strings(bool h);
     using Key = std::tuple<std::string, std::size_t, std::size_t>;
@@ -57,6 +68,7 @@ private:
     std::shared_ptr<const render::FontSet> fonts_;
     std::shared_ptr<const formats::StringTable> h_strings_;
     std::shared_ptr<const formats::StringTable> e_strings_;
+    std::shared_ptr<const std::vector<std::string>> tech_names_;
 };
 
 }  // namespace openmoo2::ui

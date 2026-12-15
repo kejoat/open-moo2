@@ -95,6 +95,8 @@ ParseResult parse_options(std::span<const std::string_view> args) {
             if (result.error.empty() && (!parse_int(v, o.colony) || o.colony < 0 || o.colony > 249)) {
                 result.error = std::format("--colony needs a colony slot 0..249, got '{}'", v);
             }
+        } else if (a == "--research") {
+            o.research = true;
         } else if (a == "--snap") {
             o.snap = std::string{value()};
         } else if (a == "--snap-pointer") {
@@ -146,6 +148,8 @@ std::string_view usage_text() noexcept {
            "                   the set classic-1.31\n"
            "  --colony N       open the colony screen of colony slot N over the map (needs --load; in the game:\n"
            "                   click a star, then your own planet)\n"
+           "  --research       open the research box over the map (needs --load; in the game: click the research\n"
+           "                   readout of the right panel)\n"
            "  --snap PATH      write the 640x480 screen as PNG when the program ends\n"
            "  --input-script F headless tests: scripted keys and clicks at ticks (docs/tools/input-script.md)\n"
            "  --snap-at N PATH headless tests: write the screen as PNG after tick N (repeatable)\n"

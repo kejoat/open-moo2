@@ -23,6 +23,10 @@
 
 namespace openmoo2::ui {
 
+// The research readout of the right panel (the fifth box) that opens the research box; a click at (575, 380) verified,
+// the edges were not measured (hypothesis).
+inline constexpr render::Rect kResearchReadout{545, 346, 70, 70};
+
 // Layout of the Classic galaxy map (640x480).
 inline constexpr render::ClipRect kMapArea{22, 22, 527, 421};  // the map window inside the frame, inclusive
 inline constexpr std::int32_t kMapOrigin = 21;                 // screen x and y of the view's top-left galaxy corner
@@ -99,6 +103,11 @@ public:
     using StarHandler = std::function<Transition(std::size_t star, render::Point star_screen)>;
     void set_star_handler(StarHandler handler) { star_handler_ = std::move(handler); }
 
+    // A left click on the research readout of the right panel (kResearchReadout) opens the research box
+    // (docs/re/research-screen.md section 5); the app installs the handler. Without one the click does nothing.
+    using ResearchHandler = std::function<Transition()>;
+    void set_research_handler(ResearchHandler handler) { research_handler_ = std::move(handler); }
+
     // True when a fleet or monster icon covers the screen point. A click on such a point does not open the star
     // popup (verified in the original, #117: stars whose icon covers the star centre do not open it). The fleet
     // icons of the map (#108) install the test with their rectangles; without one every click picks a star.
@@ -108,6 +117,7 @@ public:
 private:
     IconHit icon_hit_{};
     StarHandler star_handler_{};
+    ResearchHandler research_handler_{};
     sim::GalaxyView view_;
     MapViewport viewport_;
     Parallax parallax_{};

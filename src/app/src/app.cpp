@@ -34,12 +34,14 @@
 #include "openmoo2/render/test_pattern.hpp"
 #include "openmoo2/save/colony_state.hpp"
 #include "openmoo2/save/game_state.hpp"
+#include "openmoo2/save/research_state.hpp"
 #include "openmoo2/save/save.hpp"
 #include "openmoo2/sim/player_view.hpp"
 #include "openmoo2/ui/assets.hpp"
 #include "openmoo2/ui/colony_screen.hpp"
 #include "openmoo2/ui/galaxy_map.hpp"
 #include "openmoo2/ui/pointer.hpp"
+#include "openmoo2/ui/research_screen.hpp"
 #include "openmoo2/ui/screen_stack.hpp"
 #include "openmoo2/ui/star_system_popup.hpp"
 #include "openmoo2/ui/surface.hpp"
@@ -494,7 +496,38 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_galaxy_map(const Options
                 return ui::Transition::replace(std::move(*screen));
             }));
     });
+    // A click on the research readout of the right panel opens the research box.
+    map->set_research_handler([&session]() -> ui::Transition {
+        auto box = open_research_screen(session);
+        if (!box) {
+            OPENMOO2_LOG_WARN("app", "{}", box.error());
+            return ui::Transition::stay();
+        }
+        return ui::Transition::push(std::move(*box));
+    });
     return std::unique_ptr<ui::Screen>{std::move(map)};
+}
+
+Expected<std::unique_ptr<ui::Screen>, std::string> open_research_screen(Session& session) {
+    OPENMOO2_LOG_SCOPE("app::open_research_screen", "viewer={}", session.viewer);
+    if (!session.save || !session.assets || !session.rules) {
+        return Unexpected<std::string>{"research screen: no save, data or rule tables are loaded"};
+    }
+    auto state = save::to_research_state(*session.save, session.viewer);
+    if (!state) {
+        return Unexpected<std::string>{state.error().message};
+    }
+    auto view = sim::research_box_view(*state, session.rules->tech_tree);
+    if (!view) {
+        return Unexpected<std::string>{view.error()};
+    }
+    auto art = ui::load_research_box_art(*session.assets, *view);
+    if (!art) {
+        return Unexpected<std::string>{art.error()};
+    }
+    // Hook for #121: a pick handler that sends the research command (target field and app) goes here; while the game
+    // is read-only a click on a line does nothing.
+    return std::unique_ptr<ui::Screen>{std::make_unique<ui::ResearchBoxScreen>(std::move(*art), std::move(*view))};
 }
 
 Expected<std::unique_ptr<ui::Screen>, std::string> open_colony_screen(Session& session, std::uint16_t colony) {
@@ -602,7 +635,8 @@ int run(const Options& options) {
     }
     session.rules = std::move(*rules);
     std::unique_ptr<ui::Screen> base;
-    std::unique_ptr<ui::Screen> colony;  // --colony: the colony screen over the map
+    std::unique_ptr<ui::Screen> colony;    // --colony: the colony screen over the map
+    std::unique_ptr<ui::Screen> research;  // --research: the research box over the map
     std::uint8_t bar_index = 0;
     if (options.load.empty()) {
         base = std::make_unique<TestPatternScreen>();
@@ -622,6 +656,14 @@ int run(const Options& options) {
             }
             colony = std::move(*colony_screen);
         }
+        if (options.research) {
+            auto research_screen = open_research_screen(session);
+            if (!research_screen) {
+                report_error(research_screen.error());
+                return 1;
+            }
+            research = std::move(*research_screen);
+        }
     }
 
     platform::Platform platform({.app_name = "OpenMOO2", .headless = options.headless});
@@ -639,6 +681,9 @@ int run(const Options& options) {
     }
     ui::ScreenStack stack;
     stack.push(std::move(base));
+    if (research) {
+        stack.push(std::move(research));
+    }
     if (colony) {
         stack.push(std::move(colony));
     }
