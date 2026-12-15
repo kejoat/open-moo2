@@ -213,6 +213,15 @@ an area map of the 273 in-place edits: [`docs/re/patch-150.md`](../docs/re/patch
   4; the outline of colour-slot-0 pixels uses palette index 1, the others 2; empire colour -> palette index pairs are in
   the doc. In the whole-galaxy view names stick to the window edges, zoomed in they are cut per pixel. Open: the
   highlighted name under the pointer, an upper-case rule, wormhole lines.
+- **Star system popup** (#88, [`docs/re/star-system-popup.md`](../docs/re/star-system-popup.md); *verified
+  2026-12-15*, the whole popup box equals two headless captures pixel for pixel, fleet icons ignored): a frame picture
+  placed by a quadrant rule from the star's screen position; explored stars show the orbits, unexplored ones a title
+  and a description paragraph from the player's string tables. Planet angles follow a deterministic formula of the
+  star number, the stardate and the orbit; rings are cut around the planet sprite; planets are shaded through masks
+  that darken towards the nearest palette colour. The planet palettes are merged into the screen palette by a
+  quantiser that is not reproduced (the remake merges unique colours; exact while a system has at most 64 colours).
+  Leaving a colony opened from the popup returns to the galaxy map (#106). Open (#104): hover states, fleet and gate
+  icons, clicks on other empires' planets.
 - **Mouse pointer** (#84, [`docs/re/mouse-pointer.md`](../docs/re/mouse-pointer.md); *verified 2026-12-15* by pixel
   comparison with headless captures, 576/576 and 238/238 pixels): the game draws its own pointer as an overlay, image
   n - 1 of the screen palette's 20 cursor pictures with its top-left pixel at the mouse position, index 0 transparent,
@@ -447,6 +456,19 @@ planner, the end of a war and the AI message chooser are modelled in `tools/dipl
 in two passes, also with a biased stand-in RNG whose draw arguments are compared; 0 mismatches) and three live cases
 over 3 turns behave as modelled. Open (stand-ins in the model): assembling the AI's offers, the partner choice, the
 tech swap and the audience answer.
+
+## Espionage (#102, [`docs/re/espionage.md`](../docs/re/espionage.md))
+
+*Verified 2026-12-15:* the espionage step (about 35 routines) is modelled in `tools/espionage.py` and oracle-checked
+(18 checks x 3,000+ random worlds over 6 seeds, 0 mismatches; negative control caught); 4 live turns (a tech theft, a
+sabotage, a failed weak attack, an AI plan) were reproduced exactly, RNG draws included. Player +0xE57 + o: spies at
+empire o (low 6 bits count, top 2 bits mode: espionage, sabotage, hide); the own slot is the home guard pool. The step
+runs after diplomacy and before research and the colony pass. A contest compares rolls plus attack, defence and a
+strength curve of the spy counts (+ difficulty for AI against a human); espionage needs 80, sabotage 70, blaming a
+third empire 90; a second contest can kill an attacking or a home spy. Attack/defence come from techs, race picks,
+the best leader and (defence) the government. Theft picks a tech weighted by its field's research cost (the thief's
+current field excluded); sabotage picks a building weighted by its cost (one building id is immune); both worsen the
+relation. Open: the spy and races screen logic, two inputs of the AI start test (*hypothesis*).
 
 ## Galaxy generator (#70, [`docs/re/galaxy-generator.md`](../docs/re/galaxy-generator.md))
 
