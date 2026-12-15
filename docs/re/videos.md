@@ -82,7 +82,7 @@ After every branch the game computes the Hall of Fame score for that player (rou
 shows the score screen (*verified*: time in turns, population icons, players eliminated, captured colonists, technology,
 captured Orion, defeating the race 13 homeworld, total).
 
-**Council victory announcement** (*static*, not run): the council vote routine (0x1660b) selects the winner, records it
+**Council victory announcement** (rules of the vote and its answer: [`council.md`](council.md); the loser clip after an accepted AI election was *verified live* 2026-12-15, 387 frames): the council vote routine (0x1660b) selects the winner, records it
 and, if the winner is the current (human) player, plays `WININFIN` (503, 39 s) then `GENWINFN` (`video_end_council_win`,
 0xc66bd), then sets the "won by council" flag (player +0x1f1). So the council winner sees `WININFIN` + `GENWINFN` at the
 vote, the others see `LOSERFIN` at their next turn end.
