@@ -1,0 +1,59 @@
+# AI rule values, Classic = official 1.31 (docs/re/ai-colonies.md; format: docs/tools/rule-tables.md).
+# Numbers only, own names. The weights of the colony building choice (one formula per building) stay in the code:
+# they depend on the colony, the empire and the data pass tables, not on a table.
+# Version differences: none known between 1.30 and 1.31 (the AI routines are equal).
+openmoo2-rules 1
+ruleset classic-1.31
+
+# columns = building id 0..48: the technology id that enables it (column 0 unused)
+table ai.building_tech 1 49
+  0 5 14 15 18 19 21 22 27 32 39 40 49 50 52 61 68 74 75 76 86 87 103 129 130 131 132 133 134 135 136 141 142 152 154 155 156 162 163 164 168 169 174 178 183 197 198 67 16
+
+# columns = missing points of the first queue item bought above half its cost, from half to a tenth, below a tenth:
+# BC per point
+table ai.buy_rate 1 3
+  2 5 10
+
+# columns = hull class 0..8: weight of one warship of that class in the empire's fleet weight
+table ai.hull_weight 1 9
+  1 2 3 5 8 13 0 0 0
+
+# columns = difficulty 0..4: weight of the weaker side's smallest strength when humans and AIs are both met
+table ai.strength_bias 1 5
+  1 1 2 3 4
+
+# new-tech queue clearing: one row per building the AI may start after a new technology (weights of the draw).
+# columns = building id, enabling technology id, constant weight, minimum population (needs more than this),
+# population term (0 none, 1 adds the colony's population, 2 adds the integer root of its pollution), group
+# group 0 = always, 1 = only without the research fallback, 2 = only for government class below 3 (not the last),
+# 3 = government class 0 or 1 and the colony has neither of the buildings 2 and 22, 4 = pollution above 4 and the
+# working entry's flag clear
+table ai.queue_tech 19 6
+  39 164 25 4 1 0
+  29 135 20 4 1 0
+  43 178 20 -1 0 0
+  21 87 20 -1 0 0
+  7 22 35 -1 0 0
+  36 156 20 -1 0 0
+  12 49 10 -1 0 0
+  34 154 7 -1 0 0
+  33 152 15 4 1 0
+  35 155 20 4 0 1
+  30 136 10 4 0 1
+  22 103 37 -1 0 3
+  2 14 10 -1 0 3
+  20 86 25 2 1 2
+  31 141 10 2 1 2
+  15 61 30 -1 0 0
+  13 50 8 -1 2 4
+  5 19 8 -1 2 4
+  32 142 10 -1 0 4
+
+# columns = technology id of the building that offsets planet gravity (id 25), then its weight when the planet's
+# gravity class (0 low, 1 normal, 2 high) is 0 and the race is not low-gravity, 1 and the race is low-gravity, 2 and
+# the race is not high-gravity
+table ai.queue_gravity 1 4
+  131 10 10 20
+
+# weight of "nothing" in the new-tech queue draw
+value ai.queue_nothing 55

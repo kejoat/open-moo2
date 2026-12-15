@@ -1,0 +1,37 @@
+#pragma once
+// Small helpers shared by the AI sources (not part of the public interface).
+#include <cstdint>
+
+#include "economy_internal.hpp"
+
+namespace openmoo2::sim::aiu {
+
+using econ::s16;
+using econ::td;
+using econ::tdiv;
+
+// The original's integer square root (binary search; the input is taken as an unsigned 32-bit value, the result is
+// capped at 0xFFFF), so a negative argument gives the cap like in the original.
+[[nodiscard]] inline int isqrt(std::int64_t value) {
+    const auto x = static_cast<std::uint32_t>(value);
+    if (x >= 0xFFFE0001U) {
+        return 0xFFFF;
+    }
+    std::uint32_t lo = x <= 0xFFFFU ? 0U : 0x100U;
+    std::uint32_t hi = x <= 0xFFFFU ? 0x100U : 0xFFFFU;
+    while (lo + 1 < hi) {
+        const std::uint32_t mid = (lo + hi) / 2;
+        if (static_cast<std::uint64_t>(mid) * mid <= x) {
+            lo = mid;
+        } else {
+            hi = mid;
+        }
+    }
+    return static_cast<int>(lo);
+}
+
+// Player record offsets the AI reads (own names; the rest is addressed by number like in the model).
+inline constexpr int pAlive = 0x24, pRange = 0x324, pContact = 0x584, pTreaty = 0x627, pResearchFallback = 0x59D,
+                     pFoodNet = 0xB0, pBcNet = 0xB2;
+
+}  // namespace openmoo2::sim::aiu

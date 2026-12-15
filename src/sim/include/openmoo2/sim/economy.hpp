@@ -119,6 +119,14 @@ public:
     [[nodiscard]] int item_cost(int c, int q) const { return product_cost(c, q); }
     [[nodiscard]] int max_population(int planet, int player) const { return max_pop_for_player(planet, player); }
 
+    // ---- for the AI planner (docs/re/ai-colonies.md) ----
+    // Production factor in quarters (4 = no penalty) of a pop of `race` on the colony's planet.
+    [[nodiscard]] int gravity_factor(int c, int race, int fallback) const;
+    // A pop's job base before the floor (job 0 food in half units, 1 industry, 2 research), as a signed 16-bit value.
+    [[nodiscard]] int race_base(int c, int job, int race) const;
+    [[nodiscard]] std::uint32_t pop_word(int c, int k) const { return s_.colonies.u32(c, 0x0C + 4 * k); }
+    void set_pop_word(int c, int k, std::uint32_t v) { s_.colonies.w32(c, 0x0C + 4 * k, v); }
+
     // ---- officers (docs/re/economy.md "Officer upkeep") ----
     [[nodiscard]] int officer_upkeep(int player, int leader) const;
 
@@ -126,7 +134,6 @@ private:
     [[nodiscard]] bool event_active(int rec) const;
     [[nodiscard]] int event_target(int rec) const { return s_.events.u16(rec, 3); }
     [[nodiscard]] bool colony_event(int rec, int c) const { return event_active(rec) && event_target(rec) == c; }
-    [[nodiscard]] int gravity_factor(int c, int race, int fallback) const;
     [[nodiscard]] int food_per_farmer_x2(int c, int player) const;
     [[nodiscard]] int industry_per_worker(int c, int player) const;
     [[nodiscard]] int research_per_scientist(int c) const;
@@ -160,8 +167,6 @@ private:
     [[nodiscard]] int new_pop_job(int c, int race);
     [[nodiscard]] int starving_pop(int c, int race);
     void remove_pop(int c, int k);
-    [[nodiscard]] std::uint32_t pop_word(int c, int k) const { return s_.colonies.u32(c, 0x0C + 4 * k); }
-    void set_pop_word(int c, int k, std::uint32_t v) { s_.colonies.w32(c, 0x0C + 4 * k, v); }
     [[nodiscard]] int product_cost(int c, int q) const;
     [[nodiscard]] int govt_cost_reduction(int player, int cost) const;
     [[nodiscard]] int max_pop_for_player(int planet, int player) const;
