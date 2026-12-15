@@ -144,6 +144,28 @@ class Wishes(unittest.TestCase):
         self.assertEqual(d.i16(1, T.O_V817, 0), 0)          # the pressure of the pair is reset
 
 
+class WishNeedsContact(unittest.TestCase):
+    """#125: the chooser only looks at pairs with contact, and the original recomputes the contact bytes from colony range
+    right before it runs, so a wish needs real range contact (a poked flag is wiped first)."""
+
+    def run_chooser(self, contact):
+        import diplomacy_ai as A
+        d = make(3, human=(0,), rng=Script(1, 12, 12, 12, 300, 1, 1, 1))
+        d.set8(1, D.O_CONTACT, 0, contact)
+        d.set16(1, T.O_V817, 0, 32767)
+        A.ai_messages(d)
+        return d
+
+    def test_pair_with_contact_reaches_the_wish(self):
+        d = self.run_chooser(1)
+        self.assertEqual(d.i16(1, T.O_V817, 0), 0)          # the wish path ran and reset the pressure
+
+    def test_pair_without_contact_is_skipped(self):
+        d = self.run_chooser(0)
+        self.assertEqual(d.i16(1, T.O_V817, 0), 32767)
+        self.assertEqual(d.u8(1, T.O_MSG, 0), 0)
+
+
 class AudienceAnswer(unittest.TestCase):
     def test_flat_refusal_picks_the_first_reason_that_rolls(self):
         d = make(3, human=(0,), rng=Script(1))
