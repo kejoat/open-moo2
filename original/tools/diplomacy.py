@@ -107,6 +107,7 @@ class Tables:
     reward_pct: tuple = (0, 5, 5, 10, 15, 20, 0, 0, 0, 0)
     threat_bias: tuple = (40, 30, 20, 5, 0, -10, 50, 0)        # data 0x178cdc, by personality value (#101)
     offer_chance: tuple = (0, 0, 0, 0, 0, 0, 0, 0)             # data 0x178d54, by personality value; values read from the data (#101)
+    tier_rank: tuple = ()                                      # u8 per research field, index field + 1 (entry 0 = the byte before the table), row +4 of the research cost table (#110)
 
 
 @dataclass
