@@ -4,6 +4,7 @@
 #include <cstdint>
 
 #include "economy_internal.hpp"
+#include "openmoo2/sim/record_table.hpp"
 
 namespace openmoo2::sim::mov {
 
