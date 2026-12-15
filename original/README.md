@@ -471,6 +471,17 @@ in two passes, also with a biased stand-in RNG whose draw arguments are compared
 over 3 turns behave as modelled. Open (stand-ins in the model): assembling the AI's offers, the partner choice, the
 tech swap and the audience answer.
 
+## Council and the end of the game (#115, [`docs/re/council.md`](../docs/re/council.md))
+
+*Verified 2026-12-15:* trigger, set-up, the AI's vote score, vote effects, tally, the human's accept/refuse answer,
+surrender and absorption, and the end-of-game checks are modelled in `tools/council.py` and oracle-checked (19
+checks, 2,500 random worlds per seed, seeds 1-3, 0 mismatches; 8 negative controls caught). Live (a start save moved
+to turn 30, one code byte pair patched so the council convenes): three meetings (no result, accept, refuse) matched
+the model with 0 differing bytes; accepting an AI's election plays the defeat clip, refusing makes the elected empire
+absorb the other AIs and puts it at war with the human. Open: the final score routines (documented, not ported), the
+bodies of absorption/hand-over/elimination (recorded as effects), the exact star mark the trigger counts
+(*hypothesis*).
+
 ## Random events (#109, [`docs/re/events.md`](../docs/re/events.md))
 
 *Verified 2026-12-15:* event creation, the per-turn effects, the victim/colony/star/ship pickers, the lucky roll, the
