@@ -17,6 +17,7 @@
 #include "openmoo2/render/geometry.hpp"
 #include "openmoo2/render/scaling.hpp"
 #include "openmoo2/save/sidecar.hpp"
+#include "openmoo2/sim/new_game.hpp"
 #include "openmoo2/ui/input.hpp"
 #include "openmoo2/ui/screen.hpp"
 #include "openmoo2/ui/video.hpp"
@@ -118,6 +119,19 @@ struct Session {
 // errors name the record, offset and value or the missing picture. Clicking a row's name opens its colony screen over
 // it.
 [[nodiscard]] Expected<std::unique_ptr<ui::Screen>, std::string> open_colonies_list(Session& session);
+
+// The main menu of the player's data (`session.files` must be open): New Game leads through the options screen and
+// the race selection to a freshly generated galaxy map (docs/re/new-game.md); the other buttons do nothing yet.
+// Opens `session.files` / `session.assets` from the data folder when they are not open. Errors name the data problem.
+[[nodiscard]] Expected<std::unique_ptr<ui::Screen>, std::string> open_main_menu(const Options& options,
+                                                                                Session& session);
+
+// A new game: generates the galaxy of `settings` for the human's race `race` (0..12) with the C++ generator and returns
+// its galaxy map. The galaxy seed is options.seed or taken from the clock.
+[[nodiscard]] Expected<std::unique_ptr<ui::Screen>, std::string> start_new_game(const Options& options,
+                                                                                Session& session,
+                                                                                const sim::NewGameSettings& settings,
+                                                                                std::uint8_t race);
 
 // Loader of video clips from the data folder: reads the file `NAME.LBX` (any letter case) whole and opens it as a clip
 // that plays its sound into `sink`. A clip that is not there or not a supported Smacker file is an error naming it.

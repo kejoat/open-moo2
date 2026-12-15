@@ -1,0 +1,424 @@
+#include "openmoo2/ui/new_game_screens.hpp"
+
+#include <format>
+
+namespace openmoo2::ui {
+namespace {
+
+constexpr std::string_view kMainMenu = "MAINMENU.LBX";
+constexpr std::string_view kNewGame = "NEWGAME.LBX";
+constexpr std::string_view kRaceOpt = "RACEOPT.LBX";
+constexpr std::string_view kRaceSel = "RACESEL.LBX";
+constexpr std::size_t kMenuPalette = 5;
+constexpr std::size_t kNewGamePalette = 9;
+
+// Loads one sprite or records the first error.
+class Loader {
+public:
+    explicit Loader(Assets& assets, std::string screen) : assets_(&assets), screen_(std::move(screen)) {}
+    std::shared_ptr<const render::Sprite> sprite(std::string_view archive, std::size_t entry, std::size_t frame = 0) {
+        auto s = assets_->sprite(archive, entry, frame);
+        if (!s) {
+            note(s.error());
+            return nullptr;
+        }
+        return *s;
+    }
+    std::optional<formats::PalettePart> palette_part(std::string_view archive, std::size_t entry) {
+        auto p = assets_->picture(archive, entry);
+        if (!p) {
+            note(p.error());
+            return std::nullopt;
+        }
+        return (*p)->palette;
+    }
+    void note(const std::string& e) {
+        if (error_.empty()) {
+            error_ = std::format("{}: {}", screen_, e);
+        }
+    }
+    [[nodiscard]] const std::string& error() const { return error_; }
+
+private:
+    Assets* assets_;
+    std::string screen_;
+    std::string error_;
+};
+
+std::shared_ptr<const formats::PaletteEntry> palette_entry(Loader& l, Assets& assets, std::size_t n) {
+    auto p = assets.font_palette(n);
+    if (!p) {
+        l.note(p.error());
+        return nullptr;
+    }
+    return *p;
+}
+
+void start_screen(Surface& s, const formats::Vga6Palette& base,
+                  const std::shared_ptr<const formats::PaletteEntry>& pointers) {
+    s.set_palette(base);
+    s.set_pointer_images(pointers);
+    s.clear_clip();
+}
+
+}  // namespace
+
+// ---- main menu -------------------------------------------------------------------------------------------------
+
+Expected<std::shared_ptr<const MainMenuArt>, std::string> load_main_menu_art(Assets& assets) {
+    auto art = std::make_shared<MainMenuArt>();
+    Loader l(assets, "main menu");
+    if (auto pal = palette_entry(l, assets, kMenuPalette)) {
+        art->base_palette = pal->colours;
+        art->pointer_images = pal;
+    }
+    art->palette_part = l.palette_part(kMainMenu, 1);
+    art->backdrop = l.sprite(kMainMenu, 1);
+    for (std::size_t f = 0; f < kMenuTitleFrames; ++f) {
+        art->title[f] = l.sprite(kMainMenu, 0, f);
+    }
+    for (std::size_t b = 0; b < kMenuButtons; ++b) {
+        for (std::size_t k = 0; k < 3; ++k) {
+            art->buttons[b][k] = l.sprite(kMainMenu, 3 + 3 * b + k);
+        }
+    }
+    auto fonts = assets.fonts();
+    if (fonts) {
+        art->fonts = *fonts;
+    } else {
+        l.note(fonts.error());
+    }
+    if (!l.error().empty()) {
+        return Unexpected<std::string>{l.error()};
+    }
+    return std::shared_ptr<const MainMenuArt>{std::move(art)};
+}
+
+void draw_main_menu(Surface& surface, const MainMenuArt& art, const MainMenuState& state) {
+    start_screen(surface, art.base_palette, art.pointer_images);
+    if (art.palette_part) {
+        surface.apply(*art.palette_part);
+    }
+    surface.draw(*art.backdrop, {0, 0});
+    for (const auto& frame : art.title) {  // the key frame, then the delta frames up to the last one
+        surface.draw(*frame, {0, 0});
+    }
+    for (std::size_t b = 0; b < kMenuButtons; ++b) {
+        const bool hover = state.hover && static_cast<std::size_t>(*state.hover) == b;
+        const std::size_t look = !state.enabled[b] ? 2 : (hover ? 1 : 0);
+        surface.draw(*art.buttons[b][look], {kMenuButtonX, kMenuButtonY[b]});
+    }
+    render::TextStyle version;
+    version.font = 1;
+    version.colours[0] = 208;
+    version.colours[1] = 215;
+    render::draw_text(surface.pixels(), *art.fonts, version, {492, 433}, "Version 1.31", nullptr);
+}
+
+MainMenuScreen::MainMenuScreen(std::shared_ptr<const MainMenuArt> art, Action action)
+    : art_(std::move(art)), action_(std::move(action)) {}
+
+std::optional<MenuButton> MainMenuScreen::button_at(render::Point p) const {
+    for (std::size_t b = 0; b < kMenuButtons; ++b) {
+        const auto& s = *art_->buttons[b][0];
+        if (render::Rect{kMenuButtonX, kMenuButtonY[b], s.size.w, s.size.h}.contains(p) && state_.enabled[b]) {
+            return static_cast<MenuButton>(b);
+        }
+    }
+    return std::nullopt;
+}
+
+Transition MainMenuScreen::handle(const InputEvent& e) {
+    if (e.type == InputEvent::Type::mouse_move) {
+        state_.hover = button_at(e.pos);
+    } else if (e.type == InputEvent::Type::mouse_down && e.button == MouseButton::left) {
+        pressed_ = button_at(e.pos);
+        state_.hover = pressed_;
+    } else if (e.type == InputEvent::Type::mouse_up && e.button == MouseButton::left) {
+        const auto released = button_at(e.pos);
+        const auto pressed = pressed_;
+        pressed_.reset();
+        if (pressed && released && *pressed == *released && action_) {
+            return action_(*released);
+        }
+    }
+    return Transition::stay();
+}
+
+void MainMenuScreen::draw(Surface& surface) {
+    draw_main_menu(surface, *art_, state_);
+}
+
+// ---- new game options ------------------------------------------------------------------------------------------
+
+namespace {
+
+constexpr std::array<std::size_t, sim::kOptionKinds> kPictureBase{4, 9, 1, 13, 20};  // first NEWGAME.LBX entry
+constexpr std::array<std::size_t, 5> kDifficultyStrings{545, 280, 190, 318, 328};
+constexpr std::array<std::size_t, 4> kSizeStrings{480, 371, 360, 323};
+constexpr std::array<std::size_t, 3> kAgeStrings{377, 190, 402};
+constexpr std::array<std::size_t, 3> kTechStrings{429, 190, 169};
+constexpr std::size_t kPlayersString = 421;
+constexpr std::array<std::int32_t, sim::kOptionKinds> kOptionTextY{214, 214, 214, 359, 359};
+// Centre of each value plate (the plates are 101 pixels wide, x 119..219 / 275..375 / 431..531).
+constexpr std::array<std::int32_t, sim::kOptionKinds> kOptionTextCentre{169, 325, 481, 169, 325};
+
+}  // namespace
+
+std::string OptionTexts::value_text(const sim::NewGameSettings& s, sim::OptionKind kind) const {
+    if (!e) {
+        return {};
+    }
+    const auto text = [this](std::size_t number) {
+        auto t = e->at(number);
+        return t ? std::string{*t} : std::string{};
+    };
+    switch (kind) {
+        case sim::OptionKind::difficulty:
+            return text(kDifficultyStrings[s.difficulty % kDifficultyStrings.size()]);
+        case sim::OptionKind::galaxy_size:
+            return text(kSizeStrings[s.galaxy_size % kSizeStrings.size()]);
+        case sim::OptionKind::galaxy_age:
+            return text(kAgeStrings[s.galaxy_age % kAgeStrings.size()]);
+        case sim::OptionKind::players:
+            return std::format("{} {}", s.players, text(kPlayersString));
+        case sim::OptionKind::tech_level:
+            return text(kTechStrings[s.tech_level % kTechStrings.size()]);
+    }
+    return {};
+}
+
+Expected<std::shared_ptr<const NewGameOptionsArt>, std::string> load_new_game_options_art(Assets& assets) {
+    auto art = std::make_shared<NewGameOptionsArt>();
+    Loader l(assets, "new game options");
+    if (auto pal = palette_entry(l, assets, kNewGamePalette)) {
+        art->base_palette = pal->colours;
+        art->pointer_images = pal;
+    }
+    art->frame_palette = l.palette_part(kRaceOpt, 0);
+    art->frame = l.sprite(kRaceOpt, 0);
+    art->backdrop = l.sprite(kNewGame, 28);
+    for (std::size_t i = 0; i < art->pictures.size(); ++i) {
+        art->pictures[i] = l.sprite(kNewGame, 1 + i);
+    }
+    for (std::size_t a = 0; a < 3; ++a) {
+        art->age_palettes[a] = l.palette_part(kNewGame, 1 + a);
+    }
+    for (std::size_t s = 0; s < 3; ++s) {
+        for (std::size_t f = 0; f < 2; ++f) {
+            art->switches[s][f] = l.sprite(kNewGame, 23 + s, f);
+        }
+    }
+    for (std::size_t b = 0; b < 2; ++b) {
+        for (std::size_t f = 0; f < 2; ++f) {
+            art->buttons[b][f] = l.sprite(kNewGame, 26 + b, f);
+        }
+    }
+    auto fonts = assets.fonts();
+    if (fonts) {
+        art->fonts = *fonts;
+    } else {
+        l.note(fonts.error());
+    }
+    auto e = assets.e_strings();
+    if (e) {
+        art->texts.e = *e;
+    } else {
+        l.note(e.error());
+    }
+    if (!l.error().empty()) {
+        return Unexpected<std::string>{l.error()};
+    }
+    return std::shared_ptr<const NewGameOptionsArt>{std::move(art)};
+}
+
+void draw_new_game_options(Surface& surface, const NewGameOptionsArt& art, const NewGameOptionsState& state) {
+    const sim::NewGameSettings& s = state.settings;
+    start_screen(surface, art.base_palette, art.pointer_images);
+    if (art.frame_palette) {
+        surface.apply(*art.frame_palette);
+    }
+    // The age pictures carry colours 128..255; the one shown sets them for the whole screen.
+    if (const auto& part = art.age_palettes[s.galaxy_age % 3]; part) {
+        surface.apply(*part);
+    }
+    surface.draw(*art.frame, {0, 0});
+    surface.draw(*art.backdrop, kOptionsBackdropAt);
+    for (std::size_t k = 0; k < sim::kOptionKinds; ++k) {
+        const auto kind = static_cast<sim::OptionKind>(k);
+        const std::size_t entry = kPictureBase[k] + sim::option_index(s, kind);
+        surface.draw(*art.pictures[entry - 1], kOptionPictureAt[k]);
+    }
+    const std::array<bool, 3> on{s.tactical_combat, s.random_events, s.antarans};
+    for (std::size_t k = 0; k < 3; ++k) {
+        surface.draw(*art.switches[k][0], kOptionSwitchAt[k]);
+        if (on[k]) {
+            surface.draw(*art.switches[k][1], kOptionSwitchAt[k]);  // frame 1 is drawn over frame 0
+        }
+    }
+    const std::array<render::Point, 2> button_at{kOptionsCancelAt, kOptionsAcceptAt};
+    for (std::size_t b = 0; b < 2; ++b) {
+        surface.draw(*art.buttons[b][0], button_at[b]);
+        if (state.pressed_button == b) {
+            surface.draw(*art.buttons[b][1], button_at[b]);
+        }
+    }
+    render::TextStyle style;
+    style.font = 2;
+    style.colours = {121, 123, 123, 123, 123, 123, 123, 123};
+    for (std::size_t k = 0; k < sim::kOptionKinds; ++k) {
+        const std::string text = art.texts.value_text(s, static_cast<sim::OptionKind>(k));
+        // Centred on the plate by the ink width: the advance sum without the spacing after the last glyph.
+        const std::int32_t width = render::text_width(*art.fonts, style, text) - art.fonts->faces[style.font].hspace;
+        render::draw_text(surface.pixels(), *art.fonts, style, {kOptionTextCentre[k] - width / 2, kOptionTextY[k]},
+                          text, nullptr);
+    }
+}
+
+NewGameOptionsScreen::NewGameOptionsScreen(std::shared_ptr<const NewGameOptionsArt> art, Accept accept)
+    : art_(std::move(art)), accept_(std::move(accept)) {}
+
+std::optional<std::size_t> NewGameOptionsScreen::button_at(render::Point p) const {
+    const std::array<render::Point, 2> at{kOptionsCancelAt, kOptionsAcceptAt};
+    for (std::size_t b = 0; b < 2; ++b) {
+        const auto& s = *art_->buttons[b][0];
+        if (render::Rect{at[b].x, at[b].y, s.size.w, s.size.h}.contains(p)) {
+            return b;
+        }
+    }
+    return std::nullopt;
+}
+
+Transition NewGameOptionsScreen::handle(const InputEvent& e) {
+    if (e.button != MouseButton::left || e.type == InputEvent::Type::key_down ||
+        e.type == InputEvent::Type::mouse_move) {
+        return Transition::stay();
+    }
+    if (e.type == InputEvent::Type::mouse_down) {
+        state_.pressed_button = button_at(e.pos);
+        if (state_.pressed_button) {
+            return Transition::stay();
+        }
+        for (std::size_t k = 0; k < sim::kOptionKinds; ++k) {
+            const render::Rect r{kOptionPictureAt[k].x, kOptionPictureAt[k].y, kOptionPictureSize, kOptionPictureSize};
+            if (r.contains(e.pos)) {
+                sim::cycle_option(state_.settings, static_cast<sim::OptionKind>(k));
+                return Transition::stay();
+            }
+        }
+        for (std::size_t k = 0; k < 3; ++k) {
+            const auto& s = *art_->switches[k][0];
+            if (render::Rect{kOptionSwitchAt[k].x, kOptionSwitchAt[k].y, s.size.w, s.size.h}.contains(e.pos)) {
+                bool& flag = k == 0 ? state_.settings.tactical_combat
+                                    : (k == 1 ? state_.settings.random_events : state_.settings.antarans);
+                flag = !flag;
+                return Transition::stay();
+            }
+        }
+        return Transition::stay();
+    }
+    // mouse_up: a button acts when released on the button it was pressed on
+    const auto pressed = state_.pressed_button;
+    state_.pressed_button.reset();
+    if (pressed && button_at(e.pos) == pressed) {
+        if (*pressed == 0) {
+            return Transition::pop();  // cancel: back to the main menu
+        }
+        if (accept_) {
+            return accept_(state_.settings);
+        }
+    }
+    return Transition::stay();
+}
+
+void NewGameOptionsScreen::draw(Surface& surface) {
+    draw_new_game_options(surface, *art_, state_);
+}
+
+// ---- race selection --------------------------------------------------------------------------------------------
+
+render::Point race_button_origin(std::size_t button) noexcept {
+    const std::size_t column = button / 7;
+    const auto row = static_cast<std::int32_t>(button % 7);
+    return {column == 0 ? kRaceButtonLeftX : kRaceButtonRightX, kRaceButtonTop + kRaceButtonPitch * row};
+}
+
+Expected<std::shared_ptr<const RaceSelectArt>, std::string> load_race_select_art(Assets& assets) {
+    auto art = std::make_shared<RaceSelectArt>();
+    Loader l(assets, "race selection");
+    if (auto pal = palette_entry(l, assets, kNewGamePalette)) {
+        art->base_palette = pal->colours;
+        art->pointer_images = pal;
+    }
+    art->frame_palette = l.palette_part(kRaceOpt, 0);
+    art->frame = l.sprite(kRaceOpt, 0);
+    art->title = l.sprite(kRaceSel, 33);
+    art->portrait_frame = l.sprite(kRaceSel, 0);
+    for (std::size_t r = 0; r < kRaceButtons; ++r) {
+        art->portraits[r] = l.sprite(kRaceSel, 15 + r);
+        art->portrait_palettes[r] = l.palette_part(kRaceSel, 15 + r);
+        for (std::size_t f = 0; f < 2; ++f) {
+            art->buttons[r][f] = l.sprite(kRaceSel, 1 + r, f);
+        }
+    }
+    if (!l.error().empty()) {
+        return Unexpected<std::string>{l.error()};
+    }
+    return std::shared_ptr<const RaceSelectArt>{std::move(art)};
+}
+
+void draw_race_select(Surface& surface, const RaceSelectArt& art, const RaceSelectState& state) {
+    const std::size_t h = state.highlight % kRaceButtons;
+    start_screen(surface, art.base_palette, art.pointer_images);
+    if (art.frame_palette) {
+        surface.apply(*art.frame_palette);
+    }
+    surface.draw(*art.frame, {0, 0});
+    if (art.portrait_palettes[h]) {
+        surface.apply(*art.portrait_palettes[h]);
+    }
+    surface.draw(*art.portraits[h], {54, 63});
+    surface.draw(*art.portrait_frame, {48, 58});
+    surface.draw(*art.title, {366, 52});
+    for (std::size_t b = 0; b < kRaceButtons; ++b) {
+        surface.draw(*art.buttons[b][0], race_button_origin(b));
+        if (b == h) {
+            surface.draw(*art.buttons[b][1], race_button_origin(b));  // the highlight is a delta over frame 0
+        }
+    }
+}
+
+RaceSelectScreen::RaceSelectScreen(std::shared_ptr<const RaceSelectArt> art, Choose choose)
+    : art_(std::move(art)), choose_(std::move(choose)) {}
+
+std::optional<std::size_t> RaceSelectScreen::button_at(render::Point p) const {
+    for (std::size_t b = 0; b < kRaceButtons; ++b) {
+        const render::Point o = race_button_origin(b);
+        if (render::Rect{o.x, o.y, kRaceButtonWidth, kRaceButtonHeight}.contains(p)) {
+            return b;
+        }
+    }
+    return std::nullopt;
+}
+
+Transition RaceSelectScreen::handle(const InputEvent& e) {
+    if (e.type == InputEvent::Type::mouse_move) {
+        if (const auto b = button_at(e.pos)) {
+            state_.highlight = *b;
+        }
+    } else if (e.type == InputEvent::Type::mouse_down && e.button == MouseButton::left) {
+        if (const auto b = button_at(e.pos)) {
+            state_.highlight = *b;
+            if (choose_) {
+                return choose_(static_cast<std::uint8_t>(*b));
+            }
+        }
+    }
+    return Transition::stay();
+}
+
+void RaceSelectScreen::draw(Surface& surface) {
+    draw_race_select(surface, *art_, state_);
+}
+
+}  // namespace openmoo2::ui

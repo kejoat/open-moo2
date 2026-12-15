@@ -4,6 +4,7 @@ openmoo2_add_module(app
     SOURCES
         src/app.cpp
         src/input_script.cpp
+        src/new_game.cpp
         src/options.cpp
     DEPS openmoo2::core openmoo2::formats openmoo2::sim openmoo2::content openmoo2::save openmoo2::render
          openmoo2::ui openmoo2::platform)

@@ -672,8 +672,15 @@ int run(const Options& options) {
     std::unique_ptr<ui::Screen> colony;  // --colony: the colony screen over the map
     std::uint8_t bar_index = 0;
     if (options.load.empty()) {
-        base = std::make_unique<TestPatternScreen>();
-        bar_index = render::kPatternFiller;
+        // Without a save the program opens the main menu of the player's data; without data, the test picture.
+        auto menu = open_main_menu(options, session);
+        if (menu) {
+            base = std::move(*menu);
+        } else {
+            OPENMOO2_LOG_INFO("app", "no main menu: {}", menu.error());
+            base = std::make_unique<TestPatternScreen>();
+            bar_index = render::kPatternFiller;
+        }
     } else {
         auto screen = open_galaxy_map(options, session);
         if (!screen) {
@@ -727,7 +734,9 @@ int run(const Options& options) {
             OPENMOO2_LOG_INFO("app", "no start-up videos: {}", e.what());
         }
         if (!dir.empty() && !options.skip_intro) {
-            session.files = std::make_unique<content::DataFiles>(dir);
+            if (!session.files) {
+                session.files = std::make_unique<content::DataFiles>(dir);
+            }
             if (session.files->error().empty()) {
                 stack.push(open_startup_videos(options, *session.files, *sink));
             }

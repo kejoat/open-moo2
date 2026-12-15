@@ -500,15 +500,15 @@ values). Offsets are inside the block (add 0x2E for the file offset).
 | Block offset | File | Size | Name | Status |
 |---|---|---|---|---|
 | +0x00 .. +0x0D | 0x2E | 14 | option flags of the options screen (sound, music and display switches, 0 or 1) | player options, not part of the game state |
-| +0x02 | 0x30 | 1 | `options_restored`: the only option byte the load takes from the save | static + verified live |
+| +0x02 | 0x30 | 1 | `random_events`: the options screen's *random events* switch (1 = on, the default); named `options_restored` before #135: it is the only option byte the load takes from the save (the others in +0x00 .. +0x0D stay the player's) | verified live (new game options, #135) + load test |
 | +0x11 .. +0x14 | 0x3F | 4 | switch and volume pairs (volumes 50 by default; slider position = value x 155 / 100) | player options |
 | +0x15 | 0x43 | 1 | slot of the last save (255 = none); rewritten by the game on every save and load, ignore in diffs | verified |
 | +0xD2 | 0x100 | 1 | player option 0..4 (not restored, 0 in the saves seen) | player option |
 | +0xD3 | 0x101 | 1 | `invaders_enabled`: race 13 attacks option (default 1); the turn logic runs the race 13 invasion check only when it is not 0 | static, equals the earlier live note (#48) |
 | +0xD4 | 0x102 | 1 | `difficulty` 0 .. 4 (0 Tutor ... 4 Impossible, #48) | verified earlier |
 | +0xD5 | 0x103 | 1 | `player_count`: number of empires (2 and 5 seen; equals the player table count in all 98 saves) | verified |
-| +0xD6 | 0x104 | 1 | `galaxy_size`: 0 small (20 stars), 1 medium (36 stars) | verified (98 saves) |
-| +0xD7 | 0x105 | 1 | `galaxy_option`: default 1, only read by the load, save and network sync code (probably the galaxy age) | unknown role |
+| +0xD6 | 0x104 | 1 | `galaxy_size`: 0 small (20 stars), 1 medium (36 stars), 2 large (54), 3 huge (71) | verified (98 saves; 2 and 3 by the options screen, #135) |
+| +0xD7 | 0x105 | 1 | `galaxy_age`: 0 mineral rich, 1 average (the default), 2 organic rich (options screen, verified by memory reads, #135) | verified |
 | +0xD8 | 0x106 | 1 | `tactical_combat_off`: 1 = tactical combat off (the harness saves have it on, the game default is off, #48 note) | static + earlier live note |
 | +0xD9 | 0x107 | 1 | `civilization_level`: 0 pre-warp, 1 average, 2 advanced; selects the starting equipment | static, equals earlier note |
 | +0xDA | 0x108 | 4 | `galaxy_seed`: RNG state at the start of the galaxy generation (shown as the map seed) | verified earlier |
