@@ -656,7 +656,8 @@ std::uint32_t Research::tech_value(int p, int a, const std::array<int, 12>& g) c
         scale(g[6]);
     }
     if (kind == 8) {
-        if (own_best_tier(p, 0x0F) + own_best_tier(p, 0x10) < static_cast<std::int64_t>((g[6] * 2ULL) & kMask)) {
+        if (own_best_tier(p, 0x0F) + own_best_tier(p, 0x10) <
+            static_cast<std::int64_t>((static_cast<std::uint64_t>(g[6]) * 2U) & kMask)) {
             w = s32(w * 2);
         }
     }
