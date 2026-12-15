@@ -119,7 +119,9 @@ TEST_CASE("save: saves written by the remake (needs MOO2_SAVE_DIR and MOO2_SAVE_
         const auto after = serialize_save(*back);
         std::size_t different = 0;
         for (std::size_t i = 0; i < before->size(); ++i) {
-            different += (*before)[i] != (*after)[i] ? 1 : 0;
+            if ((*before)[i] != (*after)[i]) {
+                ++different;
+            }
         }
         CHECK(different > 0);
         CHECK(different < 80);
