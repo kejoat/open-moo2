@@ -129,6 +129,11 @@ class Dip:
     temper_call: Callable | None = None      # (ai) -> personality value of the war planner's call without a partner
     leader_bonus: Callable | None = None     # (player) -> diplomacy bonus of the best officer; injected (leader table)
     near_colony: Callable | None = None      # (a, b) -> (planet, far, value, pop) or None; injected (galaxy tables)
+    research: tuple | None = None            # (research.Tables, research.AiTables): tech tables for the tech swap and the offers (#110)
+    tech_options: tuple = (0, 0)             # (tactical_combat_off global 0x191CB4, invader_attacks global 0x191CAF) (#110)
+    seen_systems: Callable | None = None     # (a, b) -> number of systems with a fleet of a that b can see (0xDBDB8); injected (#110)
+    star_offer: Callable | None = None       # (giver, taker, flag) -> star id or -1 (0xE5BE3); injected (#110)
+    star_offer_ok: Callable | None = None    # (star, taker, giver) -> bool (0xE4A09); injected (#110)
     effects: list = field(default_factory=list)
 
     # raw access ------------------------------------------------------------------------------------------------------
