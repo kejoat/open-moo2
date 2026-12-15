@@ -175,6 +175,15 @@ struct MovementAdapter {
             case 22:
                 out.error = !m.recompute_etas(a);
                 break;
+            case 23:
+                m.remove_ship(a);
+                break;
+            case 24:
+                out.error = !m.retreat_pass();
+                break;
+            case 25:
+                out.error = !m.recall_pass();
+                break;
             default:
                 FAIL("movement operation " << static_cast<int>(op.code) << " is not ported");
         }
