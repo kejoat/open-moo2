@@ -12,7 +12,7 @@
 
 The hook uses a spin loop (the host sets a flag byte to let the game go on), so any amount of memory can be read while the
 game is stopped inside the routine. Instance ids 3, 4, 5 only; the snapshots hold game data and stay under local/tmp.
-Calls where a recalculation or a doom-star design happened are compared without the colony fields the recalculation
+Calls where a recalculation or a hull class 5 design happened are compared without the colony fields the recalculation
 changes (reported as such). Exit 0 only if every compared call matches.
 """
 from __future__ import annotations
@@ -88,7 +88,7 @@ def install(i) -> None:
         i.put(e, c)
         i.put(la, b"\xe9" + rel(la + 5, e))
         e += (len(c) + 15) & ~15
-    for site in SITE_DOOM:                                               # count the doom-star design loads
+    for site in SITE_DOOM:                                               # count the hull class 5 design loads
         la = site + DC
         orig = i.mem(la, 5)
         tgt = la + 5 + struct.unpack("<i", orig[1:5])[0]
