@@ -316,6 +316,11 @@ Per AI `i` and human `j` that have met, with no message queued yet (`message` = 
   the galaxy lookups the offers use (0xDBDB8 systems seen, 0xE5BE3 / 0xE4A09 a system to offer) are injected stand-ins in the check. The original's C library sort runs
   segment-register moves that the emulator does not execute, so the check replaces it by the ported library sort (`galaxygen.watcom_qsort`, verified there against recorded
   games) on both sides.
+- First reading of the audience answer 0x5272D (*hypothesis*, not ported): proposal kind 1 (pact) asks the answer score with hardness 75 (component 0), kind 2 (alliance) with reputation + 125
+  and forces class 0 when the attitude is below 50, kind 3 (peace) with a war score (partners, strength, systems seen, trade) and forces class 0 while the war is shorter than 10 turns,
+  kind 7 uses 60, kind 8 uses 40, kinds 4 to 6 give no answer; the class (0 flat refusal .. 3 accepts) then picks the reply message number through chains of `rnd(4) = 1` tests on
+  +0x6DF, personality 4 with +0x727, +0x7EE and +0x6CF, or calls the offer assembly (levels 8 and up for a counter-offer) and queues counter-offers (message 0xAA; out parameters: kind 1 BC,
+  2 system, 3 treaty, 4 tech). The two jump tables at 0x526FD / 0x5270D (class to branch) are still to decode.
 - Live: an AI wish towards a human (wish pressure and contact poked, one turn) produced no message and left the pressure unchanged (2026-12-15), so the message chooser's own
   trigger conditions (when the original calls it) are still open; the offers and wishes are checked in the emulator only.
 - Per-turn recovery in a war: the human-side components after one war turn read -185 (model of the routines checked here: -190 + the rnd(5) pair of
