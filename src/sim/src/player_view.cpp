@@ -380,6 +380,9 @@ std::vector<FleetSight> fleet_sights(const GameState& state, PlayerId viewer, co
                      .ships = static_cast<std::uint16_t>(g.ships.size()),
                      .counts = fleet_counts(state, head),
                      .head_name = head.name};
+        for (const Ship* member : g.ships) {
+            f.members.push_back(static_cast<std::uint16_t>(member - state.ships.data()));
+        }
         if (head.mode == kModeTransit) {
             f.spot = FleetSpot::in_transit;
         } else if (head.star_or_trip >= kTripBase) {

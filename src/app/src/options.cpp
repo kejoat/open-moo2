@@ -109,6 +109,8 @@ ParseResult parse_options(std::span<const std::string_view> args) {
             o.research = true;
         } else if (a == "--planets") {
             o.planets = true;
+        } else if (a == "--fleets") {
+            o.fleets = true;
         } else if (a == "--snap") {
             o.snap = std::string{value()};
         } else if (a == "--snap-pointer") {
@@ -168,6 +170,8 @@ std::string_view usage_text() noexcept {
            "                   settings give the same galaxy\n"
            "  --planets        open the planets list of the current player over the map (needs --load; in the game:\n"
            "                   the PLANETS button)\n"
+           "  --fleets         open the fleets screen of the current player over the map (needs --load; in the game:\n"
+           "                   the FLEETS button)\n"
            "  --snap PATH      write the 640x480 screen as PNG when the program ends\n"
            "  --input-script F headless tests: scripted keys and clicks at ticks (docs/tools/input-script.md)\n"
            "  --snap-at N PATH headless tests: write the screen as PNG after tick N (repeatable)\n"
