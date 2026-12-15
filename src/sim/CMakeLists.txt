@@ -1,12 +1,9 @@
 # sim: Deterministic simulation (ADR 0005): records, commands, turn processing, RNG. No I/O, no clock, no SDL.
 # So far: the RNG (header only), the galaxy records and the player view of the read-only galaxy map (#61).
-openmoo2_add_module(sim SOURCES src/player_view.cpp src/galaxy_rules.cpp src/galaxy_generator.cpp src/economy_rules.cpp
-    src/economy.cpp src/economy_growth.cpp src/economy_empire.cpp src/economy_turn.cpp src/economy_production.cpp
-    src/combat_rules.cpp src/combat_core.cpp src/combat_damage.cpp src/combat_missile.cpp src/combat_auto.cpp src/combat_strategic.cpp src/combat_special.cpp src/ground.cpp src/combat_ground.cpp
+openmoo2_add_module(sim SOURCES src/player_view.cpp src/galaxy_rules.cpp src/galaxy_generator.cpp
+    src/economy_rules.cpp src/economy.cpp src/economy_growth.cpp src/economy_empire.cpp src/economy_turn.cpp
+    src/economy_production.cpp src/combat_rules.cpp src/combat_core.cpp src/combat_damage.cpp src/combat_missile.cpp
+    src/combat_auto.cpp src/combat_strategic.cpp src/combat_special.cpp src/ground.cpp src/combat_ground.cpp
     src/research_rules.cpp src/research.cpp src/diplomacy_rules.cpp src/diplomacy.cpp src/diplomacy_ai.cpp
     src/diplomacy_talk.cpp src/espionage_rules.cpp src/espionage.cpp src/leader_rules.cpp src/leaders.cpp
-    src/event_rules.cpp src/events.cpp DEPS openmoo2::core)
-=======
-    src/leader_rules.cpp src/leaders.cpp src/event_rules.cpp src/events.cpp
-    src/council_rules.cpp src/council.cpp src/endgame.cpp DEPS openmoo2::core)
->>>>>>> 3571bb2 (feat(sim): galactic council and end of the game in C++ with rule tables and generated parity cases (#129))
+    src/event_rules.cpp src/events.cpp src/council_rules.cpp src/council.cpp src/endgame.cpp DEPS openmoo2::core)

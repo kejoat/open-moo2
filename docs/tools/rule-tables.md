@@ -127,11 +127,7 @@ message (exit code 1); the message of a missing folder lists every place that wa
 ## For programmers
 
 - `core/rule_file.hpp`: `RuleFile::parse`, `add_base`, `apply_overlay` (text in, no I/O).
-<<<<<<< HEAD
-- `sim/galaxy_rules.hpp`, `sim/economy_rules.hpp`, `sim/combat_rules.hpp`, `sim/research_rules.hpp`, `sim/diplomacy_rules.hpp`, `sim/espionage_rules.hpp`: `GalaxyRules::from_rule_file`, `EconomyRules::from_rule_file`, `CombatRules::from_rule_file`, `ResearchRules::from_rule_file`, `DiplomacyRules::from_rule_file`, `EspionageRules::from_rule_file` (typed,
-=======
-- `sim/galaxy_rules.hpp`, `sim/economy_rules.hpp`, `sim/combat_rules.hpp`, `sim/research_rules.hpp`, `sim/leader_rules.hpp`, `sim/event_rules.hpp`, `sim/council_rules.hpp`: `GalaxyRules::from_rule_file`, `EconomyRules::from_rule_file`, `CombatRules::from_rule_file`, `ResearchRules::from_rule_file` (typed,
->>>>>>> 1a7f15f (feat(sim): data-gated parity run of leaders, events, council and end of the game on real saves, docs (#129))
+- `sim/galaxy_rules.hpp`, `sim/economy_rules.hpp`, `sim/combat_rules.hpp`, `sim/research_rules.hpp`, `sim/leader_rules.hpp`, `sim/event_rules.hpp`, `sim/council_rules.hpp`, `sim/diplomacy_rules.hpp`, `sim/espionage_rules.hpp`: `GalaxyRules::from_rule_file`, `EconomyRules::from_rule_file`, `CombatRules::from_rule_file`, `ResearchRules::from_rule_file`, `DiplomacyRules::from_rule_file`, `EspionageRules::from_rule_file` (typed,
   validated); the simulation only ever sees these structs.
 - `content/rule_set.hpp`: `load_rule_set`, `load_galaxy_rules`, `load_game_rules(root, base, overlays)` (all typed rules
   at once) read the folders; `find_rule_root` is the search above.
