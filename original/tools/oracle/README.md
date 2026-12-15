@@ -52,6 +52,9 @@ The EXE defaults to `original/install/1.31-en/ORION2.EXE` of this checkout or a 
   routines (`--only NAME[,NAME]`, `-n COUNT`); results in `docs/re/combat.md`. `Oracle.run(start, until)` runs the middle
   of a routine on a fresh frame (used for the auto-resolve round loop), and `replace` stand-ins may return a dict of
   registers (`{"ecx": v}`) for callees that answer in more than EAX.
+- `check_ground.py` (#105): 6 checks of the ground fight and boarding model `original/tools/ground.py` and the boarding / raid methods
+  of `combat.py` (`troops`, `setup`, `round`, `board`, `capture`, `raid`; `--only NAME[,NAME]`, `-n COUNT`, `--control` plants a model error
+  and must exit 1); texts, sounds and the ship hand-over / destruction calls are stand-ins; results in `docs/re/combat.md` section 7c.
 - `check_diplomacy.py` (#90): 31 checks of the diplomacy model `original/tools/diplomacy.py` (relation events, treaty changes,
   per-turn steps, answer score, value helpers; `--only NAME[,NAME]`, `-n COUNT`, `--control`); callees into the galaxy, officer and
   notice code are replaced by `Oracle.replace` stand-ins that the model shares; results in `docs/re/diplomacy.md`.
