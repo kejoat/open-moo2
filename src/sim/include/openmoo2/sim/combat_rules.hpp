@@ -1,0 +1,54 @@
+#pragma once
+// Typed rule values of the combat rules, built from data/rules/<set>/combat.rules (docs/re/combat.md, issue #120).
+// Plain data, no I/O; see economy_rules.hpp for the pattern. Weapons are addressed by id (row of the weapon table),
+// the numbers of the ground fight tables by technology number; which weapon or special does what stays in the code.
+#include <array>
+#include <cstdint>
+#include <string>
+
+#include "openmoo2/core/expected.hpp"
+#include "openmoo2/core/rule_file.hpp"
+#include "openmoo2/sim/galaxy_rules.hpp"
+
+namespace openmoo2::sim {
+
+inline constexpr std::size_t kCombatWeaponCount = 46;
+inline constexpr std::size_t kCombatComponentCount = 39;
+
+// Columns of the weapon table.
+struct CombatWeapon {
+    std::int32_t kind = 0;    // 0 beam, 1 missile, 2 torpedo, 3 bomb, 4 fighter, 5 special
+    std::int32_t reload = 0;  // shots a torpedo slot holds after firing
+    std::int32_t flags = 0;   // combat flags (docs/re/combat.md section 10)
+    std::int32_t dmin = 0;
+    std::int32_t dmax = 0;
+};
+
+struct CombatRules {
+    std::array<std::int32_t, 9> range_to_hit{};   // by range band
+    std::array<std::int32_t, 9> range_damage{};   // by range band
+    RuleMatrix<5, 4> crew{};                      // by crew level: experience, attack, defence, boarding column
+    RuleMatrix<kCombatWeaponCount, 5> weapons{};  // by weapon id: kind, reload, flags, minimum, maximum
+    std::array<std::int32_t, 6> shield_level{};
+    std::array<std::int32_t, 6> computer_attack{};
+    std::array<std::int32_t, 7> armour_bonus{};  // hit point bonus percent by armour type
+    RuleMatrix<9, 6> hull{};                     // by hull class: beams, missiles, specials, bombs, defence, hit points
+    RuleMatrix<kCombatComponentCount, 2> component{};  // by ship component: kind, value
+    RuleMatrix<7, 3> ground_armour{};                  // by level: technology, two stat bytes
+    RuleMatrix<6, 3> ground_rifle{};
+    RuleMatrix<2, 3> ground_shield{};
+    std::array<std::int32_t, 6> ground_no_player{};  // armour a, b, rifle a, b, shield a, b of a side that is no player
+
+    [[nodiscard]] CombatWeapon weapon(std::int32_t id) const noexcept {
+        if (id < 0 || id >= static_cast<std::int32_t>(kCombatWeaponCount)) {
+            return {};
+        }
+        const auto& r = weapons[static_cast<std::size_t>(id)];
+        return {r[0], r[1], r[2], r[3], r[4]};
+    }
+
+    // Reads and validates every combat.* and ground.* entry; the error names the entry, file and line.
+    [[nodiscard]] static Expected<CombatRules, std::string> from_rule_file(const RuleFile& file);
+};
+
+}  // namespace openmoo2::sim

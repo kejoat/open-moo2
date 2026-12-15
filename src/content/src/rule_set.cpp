@@ -105,6 +105,11 @@ Expected<GameRules, std::string> load_game_rules(const std::filesystem::path& ro
         return Unexpected{economy.error()};
     }
     out.economy = *economy;
+    auto combat = sim::CombatRules::from_rule_file(*set);
+    if (!combat) {
+        return Unexpected{combat.error()};
+    }
+    out.combat = *combat;
     return out;
 }
 

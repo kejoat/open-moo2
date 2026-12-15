@@ -1,0 +1,362 @@
+// Combat: helpers, side bonuses, speed and turn effects (docs/re/combat.md sections 2, 3, 6). Each routine follows
+// the model original/tools/combat.py, which is checked against the original routine by the routine oracle.
+#include <algorithm>
+#include <cstdlib>
+
+#include "openmoo2/sim/combat.hpp"
+
+namespace openmoo2::sim {
+
+Combat::Combat(CombatState& state, const CombatRules& rules) : s_(state), r_(rules) {
+    // The defaults of the two hooks that are rules of this file (the tests replace them with stand-ins).
+    hooks.missile_defence = [this](int weapon, int owner) { return missile_dcv(weapon, owner); };
+    hooks.missile_damage = [this](int m, int dmg, int, int) { return missile_hit(m, dmg); };
+}
+
+std::uint32_t Combat::faults() const noexcept {
+    return faults_ + s_.ships.faults() + s_.stacks.faults() + s_.players.faults() + s_.leaders.faults() +
+           s_.q.faults() + s_.ship_tab.faults() + s_.colony_tab.faults();
+}
+
+std::int64_t Combat::tdiv(std::int64_t a, std::int64_t b) {
+    if (b == 0) {
+        fault();  // the original raises a divide error
+        return 0;
+    }
+    return a / b;  // C division truncates toward zero, like IDIV
+}
+
+std::int64_t Combat::tmod(std::int64_t a, std::int64_t b) {
+    return a - tdiv(a, b) * b;
+}
+
+int Combat::rule_at(const std::int32_t* table, std::size_t n, int index) {
+    if (index < 0 || static_cast<std::size_t>(index) >= n) {
+        fault();
+        return 0;
+    }
+    return table[index];
+}
+
+bool Combat::bit(const RecordTable& t, int rec, int off, int n) const {
+    return ((t.u8(rec, off + (n >> 3)) >> (n & 7)) & 1) != 0;
+}
+
+void Combat::set_bit(RecordTable& t, int rec, int off, int n) {
+    t.w8(rec, off + (n >> 3), t.u8(rec, off + (n >> 3)) | (1 << (n & 7)));
+}
+
+int Combat::grid_distance(int x1, int y1, int x2, int y2) noexcept {
+    const int dx = std::abs(s16(x2 - x1));
+    const int dy = std::abs(s16(y2 - y1));
+    return dx > dy ? s16(dx + dy / 2) : s16(dy + dx / 2);
+}
+
+int Combat::range_band(int distance) noexcept {
+    return (s16(distance) + 2) / 3;
+}
+
+int Combat::facing_shield(int bearing) noexcept {
+    const int b = s16(bearing);
+    if (b > 315 || b <= 45) {
+        return 0;
+    }
+    if (b <= 135) {
+        return 3;
+    }
+    if (b <= 225) {
+        return 2;
+    }
+    return 1;
+}
+
+int Combat::has_special(int i, int special) const {
+    return bit(s_.ships, i, sf::specials, special) && !bit(s_.ships, i, sf::damaged_specials, special) ? 1 : 0;
+}
+
+bool Combat::in_stasis(int i) const {
+    return s_.ships.u8(i, sf::stasis_by) != 0xFF;
+}
+bool Combat::in_black_hole(int i) const {
+    return s_.ships.u8(i, sf::black_hole_by) != 0xFF;
+}
+
+int Combat::functional(int i) const {
+    return s_.ships.u8(i, sf::removed) == 0 && s_.ships.u8(i, sf::departed) == 0 && !in_stasis(i) ? 1 : 0;
+}
+
+bool Combat::on_side(int j, int owner) const {
+    return s_.ships.u8(j, sf::owner) == (owner & 0xFFFF) && s_.ships.u8(j, sf::departed) == 0 &&
+           s_.ships.u8(j, sf::removed) == 0;
+}
+
+// ---- current speed (0x4528f) ---------------------------------------------------------------------------------------
+int Combat::current_speed(int i) {
+    RecordTable& S = s_.ships;
+    if (S.u8(i, sf::drive) != 0 && !in_black_hole(i)) {
+        int base = S.u8(i, sf::base_speed);
+        if (has_special(i, sp::speed_plus5) == 1) {
+            base += 5;
+        }
+        std::int64_t v = 0;
+        const int owner = S.u8(i, sf::owner);
+        const int drive_hp = S.i16(i, sf::drive_hp);
+        const int drive_max = S.i16(i, sf::drive_max);
+        if (owner < 10) {
+            const int half = static_cast<int>(tdiv(drive_max, 2));
+            v = tdiv(static_cast<std::int64_t>(drive_hp - half) * s16(base), drive_max - half);
+        } else {
+            v = tdiv(static_cast<std::int64_t>(s16(base)) * drive_hp, drive_max);
+        }
+        if (s16(v) < 0) {
+            v = 0;
+        }
+        if (owner < 8 && s_.players.u8(owner, pf::fast_ships) != 0) {
+            v += 4;
+        }
+        v = s16(v);
+        if (v >= 1) {
+            int beams = 0;
+            for (int j = 0; j < s_.count; ++j) {
+                if (S.u8(j, sf::tractor_target) == i && functional(j) != 0) {
+                    for (int k = 0; k < 8; ++k) {
+                        if (S.i16(j, sf::weapon(k, sf::w_id)) == kWeaponSlowing) {
+                            beams += S.u8(j, sf::weapon(k, sf::w_count));
+                        }
+                    }
+                }
+            }
+            const int need = S.u8(i, sf::hull_class) + 1;
+            if (s16(beams) < need) {
+                v = s16(v - tdiv(static_cast<std::int64_t>(s16(beams)) * v, need));
+                if (v < 1) {
+                    v = 1;
+                }
+            } else {
+                v = 0;
+            }
+        }
+        if (s16(v) < 1) {
+            S.w8(i, sf::retreating, 0);
+        }
+        return s16(v);
+    }
+    S.w8(i, sf::retreating, 0);
+    return 0;
+}
+
+// ---- beam attack, beam and missile defence, initiative (0x36266 ... 0x42e66) ---------------------------------------
+int Combat::leader_skill(int officer, int skill) const {
+    static constexpr int kField[4] = {lf::skills_a, lf::skills_b, lf::skills_a, lf::skills_a};
+    static constexpr int kNormal[4] = {0x40, 0x40, 0x10, 0x04};
+    static constexpr int kImproved[4] = {0x80, 0x80, 0x20, 0x08};
+    const int bits = s_.leaders.u8(officer, kField[skill]);
+    if ((bits & kNormal[skill]) != 0) {
+        return s16((hooks.officer_level(officer) + 1) * 5);
+    }
+    if ((bits & kImproved[skill]) != 0) {
+        return s16(((s16(hooks.officer_level(officer)) + 1) * 15) / 2);
+    }
+    return 0;
+}
+
+int Combat::fleet_attack_bonus(int owner) const {
+    const bool nonplayer = s_.attacker_player > 8 || s_.defender_player > 8;
+    int station = 0, best_w = 0, best_l = 0, extra = 0;
+    for (int j = 0; j < s_.count; ++j) {
+        if (!on_side(j, owner)) {
+            continue;
+        }
+        if (s_.ships.u8(j, sf::drive) == 0) {
+            const int h = s_.ships.u8(j, sf::hull_class);
+            station = h == 2 ? 0 : h == 3 ? 10 : h == 4 ? 20 : station;
+        }
+        const int leader = s_.ships.i16(j, sf::leader);
+        if (leader > -1) {
+            int v = leader_skill(leader, 1);
+            if (s16(v) > s16(best_w)) {
+                best_w = v;
+            }
+            if (nonplayer) {
+                v = leader_skill(leader, 2);
+                if (s16(v) > s16(best_l)) {
+                    best_l = v;
+                }
+            }
+        }
+        if (nonplayer && has_special(j, sp::nonplayer_bonus) != 0) {
+            extra = 20;
+        }
+    }
+    return s16(station + best_w + best_l + extra);
+}
+
+std::pair<int, int> Combat::fleet_defence_bonus(int owner, int missile) const {
+    int best = 0, jam = 0;
+    for (int j = 0; j < s_.count; ++j) {
+        if (!on_side(j, owner)) {
+            continue;
+        }
+        if (missile == 1 && has_special(j, sp::jammer_c) != 0) {
+            jam = 70;
+        }
+        const int leader = s_.ships.i16(j, sf::leader);
+        if (leader > -1) {
+            const int v = leader_skill(leader, 0);
+            if (s16(v) > s16(best)) {
+                best = v;
+            }
+        }
+    }
+    if (missile != 1) {
+        return {s16(best), jam};
+    }
+    return {s16(s16(best) / 2 + jam), jam};
+}
+
+std::pair<int, int> Combat::specials_defence_bonus(int i, int missile) const {
+    int v = (s_.ships.u8(i, sf::cloak_state) == 1 && missile == 0) ? 80 : 0;
+    int jam = 0;
+    static constexpr int kJammer[3][2] = {{sp::jammer_c, 130}, {sp::jammer_b, 100}, {sp::jammer_a, 70}};
+    for (const auto& j : kJammer) {
+        if (has_special(i, j[0]) != 0) {
+            if (missile == 1) {
+                v += j[1];
+                jam = j[1];
+            }
+            break;
+        }
+    }
+    if (has_special(i, sp::defence_a) != 0) {
+        v += missile == 0 ? 100 : missile == 1 ? 50 : 0;
+    }
+    if (has_special(i, sp::defence_b) != 0) {
+        v += missile == 0 ? 50 : missile == 1 ? 25 : 0;
+    }
+    return {s16(v), jam};
+}
+
+int Combat::computer_bonus(int i) const {
+    if (s_.ships.i16(i, sf::computer_hp) >= 1) {
+        const int c = s_.ships.u8(i, sf::computer);
+        return c < 6 ? r_.computer_attack[static_cast<std::size_t>(c)] : 0;
+    }
+    return 0;
+}
+
+int Combat::attack_bonus(int i) const {
+    const int crew = s_.ships.u8(i, sf::crew_level);
+    int v = (crew < 5 ? r_.crew[static_cast<std::size_t>(crew)][1] : 0) + computer_bonus(i);
+    if (has_special(i, sp::attack_plus50) != 0) {
+        v += 50;
+    }
+    const int owner = s_.ships.u8(i, sf::owner);
+    v += fleet_attack_bonus(owner);
+    if (owner < 8) {
+        v += s_.players.i8(owner, pf::race_attack);
+    }
+    return s16(v);
+}
+
+int Combat::defence_bonus(int i, int missile) const {
+    const RecordTable& S = s_.ships;
+    const int crew_level = S.u8(i, sf::crew_level);
+    int crew = crew_level < 5 ? r_.crew[static_cast<std::size_t>(crew_level)][2] : 0;
+    int base = 0;
+    if (missile == 0) {
+        const int speed = S.i16(i, sf::speed);
+        base = s16(speed * 5);
+        if (speed == 0) {
+            base -= 20;
+        }
+    } else {
+        crew = static_cast<int>(s16(crew) / 2);
+    }
+    const int owner = S.u8(i, sf::owner);
+    auto [spec, jam_s] = specials_defence_bonus(i, missile);
+    auto [side, jam_f] = fleet_defence_bonus(owner, missile);
+    if (s16(jam_f) > s16(jam_s)) {
+        spec -= jam_s;
+    } else {
+        side -= jam_f;
+    }
+    const int race = (S.u8(i, sf::drive) != 0 && owner < 8) ? s_.players.i8(owner, pf::race_defence) : 0;
+    return s16(base + crew + spec + side + race);
+}
+
+void Combat::set_attack_defence_all() {
+    for (int i = 0; i < s_.count; ++i) {
+        if ((i != 0 || s_.colony_slot != -1) && s_.ships.u8(i, sf::removed) == 0) {
+            s_.ships.w16(i, sf::beam_attack, attack_bonus(i));
+            s_.ships.w16(i, sf::beam_defence, defence_bonus(i, 0));
+            s_.ships.w16(i, sf::missile_defence, defence_bonus(i, 1));
+        }
+    }
+}
+
+int Combat::initiative(int i) const {
+    if (s16(i) == -1) {
+        return -5;
+    }
+    return s16(s_.ships.i16(i, sf::speed) + s_.ships.i16(i, sf::beam_attack) / 10);
+}
+
+// ---- turn effects (0x4a790, 0x3b627, 0x4a4e4, 0x4a5ce) -------------------------------------------------------------
+void Combat::recharge_shields() {
+    RecordTable& S = s_.ships;
+    for (int i = 1; i < s_.count; ++i) {
+        if (S.u8(i, sf::shield_type) != 0 && !in_stasis(i) && S.i16(i, sf::shield_hp) > 0) {
+            const int k = has_special(i, sp::shield_full_recharge) != 0 ? 10 : 3;
+            int pool = static_cast<int>(tdiv(static_cast<std::int64_t>(S.i16(i, sf::shield_max)) * k, 10));
+            bool more = true;
+            while (pool > 0 && more) {
+                more = false;
+                for (int f = 0; f < 4; ++f) {
+                    const int off = sf::shield_facing + 2 * f;
+                    if (S.i16(i, off) < S.i16(i, sf::shield_max) && pool > 0) {
+                        more = true;
+                        --pool;
+                        S.w16(i, off, S.i16(i, off) + 1);
+                    }
+                }
+            }
+        }
+    }
+}
+
+void Combat::vortex_hit(int a, int t) {
+    s_.ships.w8(t, sf::vortex_turns, 1);
+    s_.ships.w8(t, sf::black_hole_by, a);
+}
+
+void Combat::vortex_turn(int side) {
+    RecordTable& S = s_.ships;
+    for (int i = 1; i < s_.count; ++i) {
+        if (S.u8(i, sf::removed) == 0 && S.u8(i, sf::owner) == (side & 0xFFFF) && !in_stasis(i) && in_black_hole(i)) {
+            S.w8(i, sf::vortex_turns, S.u8(i, sf::vortex_turns) + 1);
+            if (S.u8(i, sf::vortex_turns) == 3) {
+                hooks.destroy_ship(i, 1);
+            }
+        }
+    }
+}
+
+void Combat::web_turn(int side) {
+    RecordTable& S = s_.ships;
+    for (int i = 0; i < s_.count; ++i) {
+        if (S.u8(i, sf::removed) == 0 && S.i16(i, sf::web_damage) > 0 && S.u8(i, sf::owner) == (side & 0xFFFF) &&
+            !in_stasis(i)) {
+            for (int f = 0; f < 4; ++f) {
+                ship_damage(i, S.i16(i, sf::web_damage), f, 0, 0, 0, 0, 0);
+            }
+            const int dead = is_dead(i);
+            if (dead == 0) {
+                S.w16(i, sf::web_damage, std::max(S.i16(i, sf::web_damage) - 5, 0));
+            } else {
+                hooks.destroy_ship(i, dead);
+            }
+        }
+    }
+}
+
+}  // namespace openmoo2::sim
