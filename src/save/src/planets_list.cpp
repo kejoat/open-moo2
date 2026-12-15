@@ -18,7 +18,7 @@ constexpr std::size_t kStarVisitedOffset = 0x33;    // bit n = empire n explored
 constexpr std::size_t kStarColonizedOffset = 0x38;  // bit n = empire n has a colony or outpost there
 constexpr std::size_t kStarLaneBitsOffset = 0x1F;   // 9 bytes: bit s = the lane to star s passes near a black hole
 constexpr std::size_t kColonyOutpostByte = 6;
-constexpr std::size_t kShipKindOffset = 0x11;
+// The ship kind byte offset (kShipKindOffset) comes from game_state.hpp.
 constexpr std::size_t kShipOrderWordOffset = 0x1C;
 constexpr std::size_t kShipOrderFlagOffset = 0x24;
 constexpr std::uint8_t kBlackHole = 6;
