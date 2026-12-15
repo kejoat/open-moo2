@@ -30,8 +30,9 @@ P_TECH_STATE = 0x117        # u8[212]: 3 = the technology is known
 P_REPEAT = 0x21C            # u8[8]: completions of the repeatable fields 0x4B..0x52
 P_HULL_SPACE_TECH = 0x170   # tech state byte (tech #89): with 3 the hull space is 125 percent
 P_GOVERNMENT = 0x89F
-P_CONTROL = 0x13            # race byte 0x13 of the player: 100 = human
-P_NO_RESEARCH = 0xF         # race byte 0xF: 0 = an empire that researches (monsters / specials have another value)
+P_CONTROL = 0x28            # control byte: 100 = human
+P_EMPIRE_FLAG = 0x24        # 0 = an ordinary empire (the ship refresh skips the others)
+P_OFFICER_FTL = 0x8BC       # non-zero: the player's drives are 2 parsecs per turn faster
 P_DESIGNS = 0x326           # 6 design slots of 99 bytes
 DESIGN_REC = 99
 
@@ -369,7 +370,7 @@ def template_space(w: World, p: int, t: bytearray) -> None:
     sp = s16(r["design.shield"][sh][1 + hull])
     if sh > 0 and sp == 0:
         sp = 1
-    p16(t, T_SHIELD_SPACE, space_given_m(sp, tech_level(w, p, r["design.shield"][sh][0]), 0))
+    p16(t, T_SHIELD_SPACE, space_given_m(sp, tech_level(w, w.cur, r["design.shield"][sh][0]), 0))
     for k in range(N_SPECIALS):
         sid = g16(t, T_S_ID + 2 * k)
         if sid > 0:
@@ -476,3 +477,332 @@ def cost_of_design(w: World, p: int, design: bytes | bytearray) -> tuple[int, by
     """0x6b577: the cost of a design record (and its template)."""
     t = design_template(w, p, design)
     return g32(t, T_COST), t
+
+
+# --- design slots of a player -----------------------------------------------------------------------------------------
+def slot_off(p: int, slot: int) -> int:
+    return p * PLAYER_REC + P_DESIGNS + DESIGN_REC * slot
+
+
+def ftl_speed(w: World, p: int, drive: int) -> int:
+    """0x575d6: parsecs per turn of a drive; a player with the faster-drive flag gets 2 more."""
+    if p < 8:
+        v = w.r["design.drive"][drive][25]
+        return v + 2 if w.p[p * PLAYER_REC + P_OFFICER_FTL] else v
+    return 1 if drive > 0 else 0
+
+
+def design_speed(w: World, t: bytearray) -> int:
+    """0x6b7cf: combat speed shown (and stored) for a template: the base speed, +5 with special 2 and the global flag."""
+    sp = base_speed(w, t) & 0xFF
+    if has_special(t, SPECIAL_SPEED) and w.speed_flag:
+        sp += 5
+    return sp & 0xFF
+
+
+def initial_template(w: World, p: int, slot: int) -> bytearray:
+    """0x6a7c8: the template the design screen opens for design slot `slot`: the slot's hull, weapons and specials with the
+    best known drive, computer, armour, fuel cell (player) and shield (current player)."""
+    r = w.r
+    lk = w.lookups()
+    t = bytearray(TEMPLATE)
+    d = bytes(w.p[slot_off(p, slot):slot_off(p, slot) + DESIGN_REC])
+    i = 0
+    while True:
+        t[i] = d[i]
+        i += 1
+        if d[i - 1] == 0:
+            break
+    drive = lk.drive(p)
+    p16(t, T_DRIVE, drive)
+    p16(t, T_PARSECS, r["design.drive"][drive][25])
+    hull = d[D_HULL]
+    p16(t, T_HULL, hull)
+    p32(t, T_HULL_SPACE, hull_space(w, hull))
+    p16(t, T_COMPUTER, lk.computer(p))
+    p16(t, T_PICTURE, d[D_PICTURE])
+    p16(t, T_ARMOUR, lk.armour(p))
+    p16(t, T_FUEL, best_fuel(w, p))
+    p16(t, T_SHIELD, lk.shield(w.cur))
+    n = 0
+    for j in range(N_SLOTS):
+        b = D_WEAPONS + 8 * j
+        wid = s16(d[b] | d[b + 1] << 8)
+        p16(t, T_W_ID + 2 * j, wid)
+        p16(t, T_W_COUNT + 2 * j, d[b + 2])
+        p16(t, T_W_MODS + 2 * j, d[b + 5] | d[b + 6] << 8)
+        t[T_W_ARC + j] = d[b + 4]
+        t[T_W_AMMO + j] = d[b + 7]
+        kind = r["design.weapon"][wid][1]
+        if kind == 2 or (kind == 1 and not (d[b + 4] & 0xF)):
+            t[T_W_ARC + j] = 0x10
+        if wid > 0:
+            n += 1
+    p16(t, T_N_WEAPONS, n)
+    k = 0
+    for sid in range(0x27):
+        if k >= N_SPECIALS:
+            break
+        if (d[D_SPECIALS + (sid >> 3)] >> (sid & 7)) & 1:
+            p16(t, T_S_ID + 2 * k, sid)
+            k += 1
+    p16(t, T_N_SPECIALS, k)
+    p16(t, T_SPEED, design_speed(w, t))
+    p16(t, 0x123, 0x8C)
+    update_calculated(w, p, t)
+    return t
+
+
+def update_player_design(w: World, p: int, slot: int, t: bytearray) -> None:
+    """0x6ea48: store a template into design slot `slot` of player `p` (name trimmed; an empty name is replaced by the
+    slot's old name; range byte +0x12 gets the shield, +0x14 the parsecs per turn)."""
+    # trim: leading and trailing blanks of the name
+    nm = bytes(t[:t.index(0)]).strip(b" ")
+    t[:len(nm) + 1] = nm + b"\0"
+    if t[0] == 0:
+        o = slot_off(w.cur, slot)
+        old = bytes(w.p[o:o + 16])
+        old = old[:old.index(0)] if 0 in old else old
+        t[:len(old) + 1] = old + b"\0"
+    o = slot_off(p, slot)
+    d = w.p
+    nm = bytes(t[:t.index(0)])
+    d[o:o + len(nm) + 1] = nm + b"\0"
+    d[o + D_HULL] = t[T_HULL]
+    d[o + 0x12] = t[T_SHIELD]
+    d[o + D_DRIVE] = t[T_DRIVE]
+    d[o + D_COMPUTER] = t[T_COMPUTER]
+    d[o + D_ARMOUR] = t[T_ARMOUR]
+    for k in range(5):
+        d[o + D_SPECIALS + k] = 0
+    for k in range(N_SPECIALS):
+        sid = g16(t, T_S_ID + 2 * k)
+        if sid > 0:
+            d[o + D_SPECIALS + (sid >> 3)] |= 1 << (sid & 7)
+    for j in range(N_SLOTS):
+        b = o + D_WEAPONS + 8 * j
+        d[b:b + 2] = t[T_W_ID + 2 * j:T_W_ID + 2 * j + 2]
+        d[b + 2] = t[T_W_COUNT + 2 * j]
+        d[b + 3] = t[T_W_COUNT + 2 * j]
+        d[b + 4] = t[T_W_ARC + j]
+        d[b + 5:b + 7] = t[T_W_MODS + 2 * j:T_W_MODS + 2 * j + 2]
+        d[b + 7] = t[T_W_AMMO + j]
+    d[o + D_PICTURE] = t[T_PICTURE]
+    d[o + D_COST:o + D_COST + 2] = t[T_COST:T_COST + 2]
+    d[o + D_STARDATE:o + D_STARDATE + 2] = (w.stardate & M16).to_bytes(2, "little")
+    w.speed_flag = 0
+    d[o + D_SPEED] = design_speed(w, t)
+    d[o + 0x14] = ftl_speed(w, p, g16(t, T_DRIVE)) & 0xFF
+
+
+# --- strategic designs (the default game: Tactical Combat off) ----------------------------------------------------------
+SHIP_REC = 0x81
+S_OWNER = 0x63
+SPECIAL_BEST_KINDS = {"hit": (1,), "damage": (2, 7), "beam_def": (3, 6), "missile_def": (4, 6), "missile_dmg": (5, 7)}
+P_SHIELD_SPECIAL_TECH = 0x168       # tech #81: with 3 the strategic designs carry special bit 13
+SHIELD_SPECIAL_BIT = 13
+
+
+def best_special(w: World, p: int, kinds: tuple, skip22: bool = False) -> int:
+    """0x56e04 / 0x56e72 / 0x56ef0 / 0x56f6e / 0x56fec: the known special system (bit number) of the given effect kinds
+    with the largest effect value (first of equal ones stays), 0 when none; `skip22` is the missile-damage quirk that
+    maps bit 34 to none."""
+    best, top = 0, 0
+    if p < 8:
+        for k in range(0x27):
+            row = w.r["design.special"][k]
+            if w.state(p, row[0]) == 3 and row[18] in kinds and top < row[19]:
+                best, top = k, row[19]
+    if skip22 and best == 0x22:
+        best = 0
+    return best
+
+
+def best_shield_special(w: World, p: int) -> int:
+    """The strategic design's special bit 13: only for players that know tech #81."""
+    return SHIELD_SPECIAL_BIT if p < 8 and w.p[p * PLAYER_REC + P_SHIELD_SPECIAL_TECH] == 3 else 0
+
+
+def strat_count(w: World, p: int, hull: int, col: int) -> int:
+    """0x57617 (beams, x 3/2 with tech #89 for players) / 0x57651 / 0x5765d / 0x57669: weapons of a hull class in a
+    strategic design."""
+    n = s16(w.r["design.hull"][hull][col])
+    if col == 4 and p < 8 and w.p[p * PLAYER_REC + P_HULL_SPACE_TECH] == 3:
+        n = cdiv(n * 3, 2)
+    return n
+
+
+def strategic_weapons(w: World, d: bytearray, p: int, hull: int) -> None:
+    """0x57675: fills the weapon slots of a strategic design with the best beam, missile, special weapon and bomb
+    (counts from the hull table) and sets the best special system bits."""
+    lk = w.lookups()
+    n = 0
+    for wid, count, ammo in ((lk.beam(p), strat_count(w, p, hull, 4), 5), (lk.missile(p), strat_count(w, p, hull, 5), 5),
+                             (lk.hull_special(p, hull), strat_count(w, p, hull, 6), 5),
+                             (lk.bomb(p), strat_count(w, p, hull, 7), 10)):
+        if wid > 0 and count > 0:
+            b = D_WEAPONS + 8 * n
+            d[b + 4] = 0x10
+            d[b + 7] = ammo
+            d[b + 5:b + 7] = b"\0\0"
+            d[b:b + 2] = (wid & M16).to_bytes(2, "little")
+            d[b + 2] = d[b + 3] = count & 0xFF
+            n += 1
+    for bit in (best_special(w, p, SPECIAL_BEST_KINDS["hit"]), best_special(w, p, SPECIAL_BEST_KINDS["damage"]),
+                best_special(w, p, SPECIAL_BEST_KINDS["missile_dmg"], True), best_shield_special(w, p),
+                best_special(w, p, SPECIAL_BEST_KINDS["beam_def"]), best_special(w, p, SPECIAL_BEST_KINDS["missile_def"])):
+        if bit > 0:
+            d[D_SPECIALS + (bit >> 3)] |= 1 << (bit & 7)
+
+
+def strategic_design_cost(w: World, p: int, hull: int) -> int:
+    """0x57566: one and a half hull costs after the government discount."""
+    v = cdiv(s16(w.r["design.hull"][hull][0]) * 3, 2)
+    return govt_discount(w, p, v)
+
+
+def auto_strategic_design(w: World, p: int, slot: int, hull_names: list) -> None:
+    """0x57871: builds strategic design slot `slot` of player `p` (hull class = slot): hull name, best drive, shield,
+    computer, armour, weapons from the hull table, cost, picture and stardate."""
+    lk = w.lookups()
+    o = slot_off(p, slot)
+    d = bytearray(w.p[o:o + DESIGN_REC])        # the caller clears the slot (0x574a1), this routine does not
+    nm = hull_names[slot]
+    d[:len(nm) + 1] = nm + b"\0"
+    d[D_HULL] = slot
+    d[D_DRIVE] = lk.drive(p) & 0xFF
+    d[0x12] = lk.shield(p) & 0xFF
+    d[D_COMPUTER] = lk.computer(p) & 0xFF
+    d[D_ARMOUR] = lk.armour(p) & 0xFF
+    d[D_COST:D_COST + 2] = (strategic_design_cost(w, p, slot) & M16).to_bytes(2, "little")
+    strategic_weapons(w, d, p, slot)
+    d[D_PICTURE] = 0x2B if slot == 5 else (slot << 3) & 0xFF
+    d[0x5D] = p
+    d[0x14] = ftl_speed(w, p, d[D_DRIVE]) & 0xFF
+    d[D_STARDATE:D_STARDATE + 2] = (w.stardate & M16).to_bytes(2, "little")
+    w.p[o:o + DESIGN_REC] = d
+
+
+def update_strategic_designs(w: World, p: int, hull_names: list) -> None:
+    """0x574a1: rebuilds the six strategic designs; the picture of each design advances inside its hull class."""
+    for slot in range(6):
+        old = s8(w.p[slot_off(p, slot) + D_PICTURE])
+        w.p[slot_off(p, slot):slot_off(p, slot) + DESIGN_REC] = bytes(DESIGN_REC)
+        auto_strategic_design(w, p, slot, hull_names)
+        if slot == 5:
+            pic = 0x2B
+        else:
+            pic = s16(old + 1)
+            if pic == slot * 8 + 8:
+                pic = slot << 3
+        w.p[slot_off(p, slot) + D_PICTURE] = pic & 0xFF
+
+
+def update_strategic_ship(w: World, ships: bytearray, ship: int) -> None:
+    """0x5794b: a ship of a player is brought up to the best drive, shield, computer, armour and strategic weapons
+    (strategic mode only)."""
+    o = ship * SHIP_REC
+    p = s8(ships[o + S_OWNER])
+    if p >= 8 or not w.globals.get("tactical_off", 1):
+        return
+    lk = w.lookups()
+    ships[o + D_DRIVE] = lk.drive(p) & 0xFF
+    ships[o + 0x14] = ftl_speed(w, p, ships[o + D_DRIVE]) & 0xFF
+    ships[o + 0x12] = lk.shield(p) & 0xFF
+    ships[o + D_COMPUTER] = lk.computer(p) & 0xFF
+    ships[o + D_ARMOUR] = lk.armour(p) & 0xFF
+    d = bytearray(ships[o:o + DESIGN_REC])
+    strategic_weapons(w, d, p, ships[o + D_HULL])
+    ships[o:o + DESIGN_REC] = d
+
+
+# --- structure points ----------------------------------------------------------------------------------------------------
+STRUCT_DESIGN_TRIPLE_BIT = 27       # a design with this special bit has three times the structure (0x582bf)
+STRUCT_SHIP_TRIPLE_BIT = 14         # ... and a ship record the same with bit 14 (0x58425)
+
+
+def _hp(w: World, hull: int, armour: int) -> int:
+    hp = s16(w.r["design.hull"][hull][2])
+    return cdiv(s16(w.r["design.armour"][armour][1]) * hp, 100) + hp
+
+
+def design_structure(w: World, design: bytes | bytearray, tactical_off: int) -> int:
+    """0x582bf: structure points of a design: hull hit points raised by the design's armour
+    percent (three times with special bit 27); with Tactical Combat off the hull's flat auto-resolve value."""
+    hull = design[D_HULL]
+    if tactical_off:
+        return w.r["design.hull"][hull][8] & M16
+    v = _hp(w, hull, design[D_ARMOUR])
+    if (design[D_SPECIALS + (STRUCT_DESIGN_TRIPLE_BIT >> 3)] >> (STRUCT_DESIGN_TRIPLE_BIT & 7)) & 1:
+        v *= 3
+    return v
+
+
+def hull_structure(w: World, hull: int, flag: int, p: int) -> int:
+    """0x58330: structure of a hull with the best armour the player knows (three times with `flag`)."""
+    v = _hp(w, hull, w.lookups().armour(p))
+    return v * 3 if flag & 0xFF else v
+
+
+def ship_armour_hits(w: World, ships: bytes | bytearray, ship: int) -> int:
+    """0x58425: structure of a ship record by its own armour and hull (three times with special bit 14)."""
+    o = ship * SHIP_REC
+    v = _hp(w, ships[o + D_HULL], ships[o + D_ARMOUR])
+    if (ships[o + D_SPECIALS + (STRUCT_SHIP_TRIPLE_BIT >> 3)] >> (STRUCT_SHIP_TRIPLE_BIT & 7)) & 1:
+        v *= 3
+    return v
+
+
+# --- automatic equipment of designs and ships ------------------------------------------------------------------------
+def _new_drive(w: World, p: int, rec: bytearray, o: int, spd_off: int, drive: int) -> None:
+    """Changes the drive of a record at offset `o` (design slot or ship): ftl speed and combat speed follow."""
+    full = w.r["design.drive"]
+    old_full = full[rec[o + D_DRIVE]][13 + rec[o + D_HULL]]
+    spd = (rec[o + spd_off] - s8(old_full)) & M16
+    rec[o + D_DRIVE] = drive & 0xFF
+    rec[o + 0x14] = ftl_speed(w, p, drive) & 0xFF
+    rec[o + spd_off] = (spd + full[rec[o + D_DRIVE]][13 + rec[o + D_HULL]]) & 0xFF
+
+
+def refresh_player_designs(w: World, p: int) -> None:
+    """0x572ab: a human player's six designs follow the best armour and drive; the cost is recomputed."""
+    lk = w.lookups()
+    armour, drive = lk.armour(p), lk.drive(p)
+    for j in range(6):
+        o = slot_off(p, j)
+        w.p[o + D_ARMOUR] = armour & 0xFF
+        if w.p[o + D_DRIVE] != drive & 0xFFFF:
+            _new_drive(w, p, w.p, o, D_SPEED, drive)
+        cost, _ = cost_of_design(w, p, w.p[o:o + DESIGN_REC])
+        w.p[o + D_COST:o + D_COST + 2] = (cost & M16).to_bytes(2, "little")
+
+
+def refresh_ships_in_production(w: World, ships: bytearray, n_ships: int, p: int) -> None:
+    """0x57197: ships of player `p` that are being built (mode 4 or 6) get the best drive and armour; the combat speed
+    keeps the difference to the old drive's full-hull value."""
+    if w.p[p * PLAYER_REC + P_EMPIRE_FLAG] != 0:
+        return
+    lk = w.lookups()
+    armour, drive = lk.armour(p), lk.drive(p)
+    for i in range(n_ships):
+        o = i * SHIP_REC
+        if s8(ships[o + S_OWNER]) == p and ships[o + 0x64] in (4, 6):
+            if ships[o + D_DRIVE] != drive & 0xFFFF:
+                _new_drive(w, p, ships, o, D_SPEED, drive)
+            ships[o + D_ARMOUR] = armour & 0xFF
+
+
+def update_player_ship_designs(w: World, p: int, ships: bytearray, n_ships: int, hull_names: list, ai_design=None) -> None:
+    """0x57112: the per-turn design refresh of one player. Tactical Combat off (the default): the strategic designs; on:
+    human players follow the best equipment, AI players also run their design routine for the five warship classes
+    (`ai_design(w, p, slot)`, the routine of the next section)."""
+    if w.globals.get("tactical_off", 1) == 1:
+        update_strategic_designs(w, p, hull_names)
+    elif w.p[p * PLAYER_REC + P_CONTROL] == 100:
+        refresh_player_designs(w, p)
+        refresh_ships_in_production(w, ships, n_ships, p)
+    else:
+        refresh_ships_in_production(w, ships, n_ships, p)
+        if ai_design is not None:
+            for slot in range(5):
+                ai_design(w, p, slot)

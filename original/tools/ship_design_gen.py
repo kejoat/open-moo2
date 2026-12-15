@@ -41,17 +41,20 @@ def build(o) -> str:
         out.append(f"# {comment}\ntable {name} {len(rows)} {len(rows[0])}\n" +
                    "".join("  " + " ".join(str(int(v)) for v in r) + "\n" for r in rows))
 
-    mat("design.hull", "rows = hull class 0..8; columns = cost, space, hit points, combat scale", 
-        [[r16(0x17801E + 36 * k), r16(0x178020 + 36 * k), r16(0x178024 + 36 * k), r16(0x178022 + 36 * k)] for k in range(9)])
+    mat("design.hull", "rows = hull class 0..8; columns = cost, space, hit points, combat scale, strategic beam / missile / "
+        "special weapon / bomb counts, auto-resolve hit points",
+        [[r16(0x17801E + 36 * k), r16(0x178020 + 36 * k), r16(0x178024 + 36 * k), r16(0x178022 + 36 * k),
+          r16(0x17802E + 36 * k), r16(0x178030 + 36 * k), r16(0x178032 + 36 * k), r16(0x178034 + 36 * k),
+          r16(0x178038 + 36 * k)] for k in range(9)])
     mat("design.weapon", "rows = weapon id 0..45; columns = technology, kind (0 beam, 1 missile, 2 torpedo, 3 bomb, 4 fighter, "
         "5 special), base space, base cost, rank, top damage",
         [[r16(0x17780D + 28 * k), r8(0x17780F + 28 * k), r16(0x177811 + 28 * k), r16(0x177813 + 28 * k),
           r8(0x17781C + 28 * k), r16(0x177819 + 28 * k)] for k in range(46)])
     mat("design.special", "rows = ship special bit 0..39; columns = technology, space by hull class 0..5, cost by hull class 0..5, "
-        "exclusion list (own bit first, 0 = unused) x 5",
+        "exclusion list (own bit first, 0 = unused) x 5, effect kind, effect value",
         [[r16(0x176EE6 + 47 * k)] + [r16(0x176EE8 + 47 * k + 2 * h) for h in range(6)] +
-         [r16(0x176EF4 + 47 * k + 2 * h) for h in range(6)] + [r16(0x176F00 + 47 * k + 2 * i) for i in range(5)]
-         for k in range(40)])
+         [r16(0x176EF4 + 47 * k + 2 * h) for h in range(6)] + [r16(0x176F00 + 47 * k + 2 * i) for i in range(5)] +
+         [r8(0x176F0C + 47 * k), r16(0x176F0D + 47 * k)] for k in range(40)])
     mat("design.shield", "rows = shield type 0..5; columns = technology, space by hull class 0..5, cost by hull class 0..5, level",
         [[r16(0x1776A7 + 59 * k)] + [r16(0x1776A9 + 59 * k + 2 * h) for h in range(6)] +
          [r16(0x1776B5 + 59 * k + 2 * h) for h in range(6)] + [r16(0x1776C1 + 59 * k)] for k in range(6)])

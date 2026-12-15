@@ -26,8 +26,11 @@ from oracle.emu import Oracle, OracleError  # noqa: E402
 
 PLAYERS_PTR, G_COUNT, G_CUR, G_TEMPLATE, G_SPEED_FLAG = 0x18FF98, 0x191998, 0x19199C, 0x18A7A8, 0x1939B8
 G_STARDATE, RNG_STATE = 0x18AFD8, 0x1B1E34
+SHIPS_PTR, G_NSHIPS, G_TACTICAL_OFF, HULL_NAMES = 0x18FF9C, 0x191994, 0x191CB4, 0x17803A
+BSPEC = ((0x56E04, (1,), False), (0x56E72, (2, 7), False), (0x56EF0, (3, 6), False), (0x56F6E, (4, 6), False),
+         (0x56FEC, (5, 7), True))
 G_WEAPONS_FLAG, G_SPECIALS_FLAG, G_SPACE_LEFT, G_COST_SHOWN = 0x191EED, 0x191EF3, 0x1939A4, 0x193998
-ADDR = dict(mini=0x6D048, level=0x6E70A, cat=0x6F11C, cost_m=0x6B519, space_m=0x6E60E, wcost=0x6EC74, wspace=0x6EE8E,
+ADDR = dict(refresh=0x572AB, ships_prod=0x57197, dstruct=0x582BF, hstruct=0x58330, ahits=0x58425, bspec=0x56E04, sweap=0x57675, autostrat=0x57871, updstrat=0x574A1, strship=0x5794B, initial=0x6A7C8, update=0x6EA48, mini=0x6D048, level=0x6E70A, cat=0x6F11C, cost_m=0x6B519, space_m=0x6E60E, wcost=0x6EC74, wspace=0x6EE8E,
             smods=0x6A636, rmods=0x6A406, govt=0x6E1A0, fuel=0x5709F, design=0x6B577)
 SIZE = 8 * S.PLAYER_REC
 
@@ -56,6 +59,9 @@ def rand_players(rng: random.Random) -> bytearray:
         t[b + S.P_HULL_SPACE_TECH] = rng.choice([0, 1, 3, 3])
         t[b + S.P_GOVERNMENT] = rng.choice([0, 1, 2, 3, 4, 5, 6, 7, 8, rng.randrange(256)])
         t[b + S.P_CONTROL] = rng.choice([100, 100, 0, 1, 2])
+        t[b + S.P_OFFICER_FTL] = rng.choice([0, 1])
+        t[b + S.P_EMPIRE_FLAG] = rng.choice([0, 0, 0, 1])
+        t[b + S.P_SHIELD_SPECIAL_TECH] = rng.choice([0, 3, 3])
     return t
 
 
@@ -96,6 +102,18 @@ class Check:
         self.player = o.alloc(SIZE + 0x2000)
         o.w32(PLAYERS_PTR, self.player)
         self.scratch = o.alloc(0x400)
+        self.tbuf = o.alloc(0x200)
+        self.nships = 16
+        self.ships = o.alloc(self.nships * S.SHIP_REC)
+        o.w32(SHIPS_PTR, self.ships)
+        o.w16(G_NSHIPS, self.nships)
+        self.hull_names = []
+        for k in range(9):
+            nm = bytes(97 + (k * 3 + i) % 26 for i in range(3 + k)) + b"\0"
+            a = o.alloc(32)
+            o.write(a, nm)
+            o.w32(HULL_NAMES + 36 * k, a)
+            self.hull_names.append(nm[:-1])
         self.dbuf = o.alloc(0x100)
         self.rules = S.read_rules()
         r = self.rules
@@ -127,6 +145,12 @@ class Check:
     def run_case(self, rng: random.Random, only: set | None) -> None:
         o = self.o
         t = rand_players(rng)
+        for q in range(8):
+            for sl in range(6):
+                dd = rand_design(rng, None)
+                if rng.random() < 0.5:
+                    dd[S.D_SPECIALS + 3] &= 0x0F
+                t[S.slot_off(q, sl):S.slot_off(q, sl) + S.DESIGN_REC] = dd
         cur = rng.randrange(8)
         flag = rng.choice([0, 1])
         p = rng.choice([cur, cur, rng.randrange(8)])
@@ -187,6 +211,104 @@ class Check:
         if want("fuel"):
             r = o.call(ADDR["fuel"], eax=p).eax & 0xFFFF
             self.note("fuel", r == S.best_fuel(w, p), p, r, S.best_fuel(w, p))
+        self.o.w32(G_TEMPLATE, self.tbuf)
+        slot = rng.randrange(6)
+        if want("initial") or want("update"):
+            self.poke(t, cur, flag)
+            o.w32(G_STARDATE, 35000 + rng.randrange(3000))
+            w.stardate = o.r32(G_STARDATE)
+            try:
+                o.call(ADDR["initial"], eax=p, edx=slot)
+            except OracleError as e:
+                self.bad.append(("initial", "oracle error", str(e), 0))
+                return
+            got_t = o.read(self.tbuf, S.TEMPLATE)
+            mt = S.initial_template(w, p, slot)
+            gl = (o.r8(G_WEAPONS_FLAG), o.r8(G_SPECIALS_FLAG), o.r32(G_SPACE_LEFT), o.r32(G_COST_SHOWN))
+            wg = (w.globals["weapons_flag"], w.globals["specials_flag"], w.globals["space_left"], w.globals["cost_shown"])
+            first = [(hex(i), got_t[i], mt[i]) for i in range(S.TEMPLATE) if got_t[i] != mt[i]][:8]
+            self.note("initial", got_t == bytes(mt) and gl == wg, (p, cur, slot), (gl, first), wg)
+            if want("update"):
+                if rng.random() < 0.3:
+                    nm = bytes(rng.choice(b" ab") for _ in range(rng.randrange(0, 6)))
+                    got_t = bytearray(got_t)
+                    got_t[:len(nm) + 1] = nm + b"\0"
+                    o.write(self.tbuf, bytes(got_t))
+                    mt = bytearray(got_t)
+                slot2 = rng.randrange(6)
+                try:
+                    o.call(ADDR["update"], eax=p, edx=slot2)
+                except OracleError as e:
+                    self.bad.append(("update", "oracle error", str(e), 0))
+                    return
+                S.update_player_design(w, p, slot2, mt)
+                got_p = o.read(self.player, SIZE)
+                first = [(hex(i), got_p[i], w.p[i]) for i in range(SIZE) if got_p[i] != w.p[i]][:8]
+                self.note("update", got_p == bytes(w.p) and o.r8(G_SPEED_FLAG) == 0, (p, cur, slot2), first, 0)
+            self.poke(t, cur, flag)
+        w = self.world(t, cur, flag)
+        if want("dstruct") or want("hstruct") or want("ahits"):
+            tact = rng.choice([0, 1])
+            o.w8(G_TACTICAL_OFF, tact)
+            if want("dstruct"):
+                d = rand_design(rng, w)
+                d[S.D_SPECIALS + 3] |= rng.choice([0, 8])
+                dd = bytes(d) + b"\0"
+                r = o.call(ADDR["dstruct"], stack=tuple(int.from_bytes(dd[4 * k:4 * k + 4], "little") for k in range(25))).eax
+                m = S.design_structure(w, d, tact)
+                self.note("dstruct", r == m & 0xFFFFFFFF, (tact, bytes(d).hex()), r, m)
+            if want("hstruct"):
+                hull = rng.randrange(6)
+                fl = rng.choice([0, 1, 5])
+                r = o.call(ADDR["hstruct"], eax=hull, edx=fl, ebx=p).eax
+                m = S.hull_structure(w, hull, fl, p)
+                self.note("hstruct", r == m & 0xFFFFFFFF, (hull, fl, p), r, m)
+            if want("ahits"):
+                ships = bytearray(rng.randrange(256) for _ in range(self.nships * S.SHIP_REC))
+                for i in range(self.nships):
+                    ships[i * S.SHIP_REC + S.D_HULL] = rng.randrange(6)
+                    ships[i * S.SHIP_REC + S.D_ARMOUR] = rng.randrange(7)
+                    ships[i * S.SHIP_REC + S.D_SPECIALS + 1] |= rng.choice([0, 0x40])
+                o.write(self.ships, bytes(ships))
+                i = rng.randrange(self.nships)
+                r = o.call(ADDR["ahits"], eax=i).eax
+                m = S.ship_armour_hits(w, ships, i)
+                self.note("ahits", r == m & 0xFFFFFFFF, i, r, m)
+        w = self.world(t, cur, flag)
+        if want("refresh") or want("ships_prod"):
+            o.w8(G_TACTICAL_OFF, 0)
+            w.globals["tactical_off"] = 0
+            self.poke(t, cur, flag)
+            if want("refresh"):
+                o.w32(G_TEMPLATE, self.tbuf)
+                try:
+                    o.call(ADDR["refresh"], eax=p)
+                except OracleError as e:
+                    self.bad.append(("refresh", "oracle error", str(e), 0))
+                    return
+                S.refresh_player_designs(w, p)
+                got = o.read(self.player, SIZE)
+                self.note("refresh", got == bytes(w.p), p, [(hex(i), got[i], w.p[i]) for i in range(SIZE) if got[i] != w.p[i]][:6], 0)
+                w.p[:] = t
+                self.poke(t, cur, flag)
+            if want("ships_prod"):
+                ships = bytearray(rng.randrange(256) for _ in range(self.nships * S.SHIP_REC))
+                for i in range(self.nships):
+                    ships[i * S.SHIP_REC + S.S_OWNER] = rng.choice([p, p, rng.randrange(8)])
+                    ships[i * S.SHIP_REC + 0x64] = rng.choice([4, 6, 6, 0, 1, 2, 5])
+                    ships[i * S.SHIP_REC + S.D_HULL] = rng.randrange(6)
+                    ships[i * S.SHIP_REC + S.D_DRIVE] = rng.randrange(7)
+                o.write(self.ships, bytes(ships))
+                S.refresh_ships_in_production(w, ships, self.nships, p)
+                o.call(ADDR["ships_prod"], eax=p)
+                got = o.read(self.ships, self.nships * S.SHIP_REC)
+                self.note("ships_prod", got == bytes(ships), p, [(hex(k), got[k], ships[k]) for k in range(len(got)) if got[k] != ships[k]][:6], 0)
+        w = self.world(t, cur, flag)
+        if want("bspec") or want("sweap") or want("autostrat") or want("updstrat") or want("strship"):
+            self.strategic(rng, t, cur, flag, p, w, want)
+        w = self.world(t, cur, flag)
+        self.poke(t, cur, flag)
+        self.o.w32(G_TEMPLATE, self.tbuf)
         if want("design"):
             d = rand_design(rng, w)
             o.write(self.dbuf, bytes(d))
@@ -208,6 +330,62 @@ class Check:
                 and o.read(self.player, SIZE) == bytes(w.p)
             first = [(hex(i), got_t[i], mt[i]) for i in range(S.TEMPLATE) if got_t[i] != mt[i]][:8]
             self.note("design", ok, (p, cur, bytes(d).hex()), (r.eax, gl, first), (cost, wg))
+
+
+def _strategic(self, rng, t, cur, flag, p, w, want) -> None:
+    o = self.o
+    self.poke(t, cur, flag)
+    o.w32(G_STARDATE, 35000 + rng.randrange(3000))
+    w.stardate = o.r32(G_STARDATE)
+    tact = rng.choice([0, 1, 1])
+    o.w8(G_TACTICAL_OFF, tact)
+    w.globals["tactical_off"] = tact
+    for name, fn in (("bspec", None),):
+        pass
+    if want("bspec"):
+        for addr, kinds, skip in BSPEC:
+            r = o.call(addr, eax=p).eax & 0xFFFF
+            m = S.best_special(w, p, kinds, skip)
+            self.note("bspec", r == m, (hex(addr), p), r, m)
+    hull = rng.randrange(6)
+    if want("sweap"):
+        d = rand_design(rng, w)
+        d[S.D_SPECIALS:S.D_SPECIALS + 5] = bytes(rng.choice([0, 0, 1, 0x10, 0xFF]) for _ in range(5))
+        o.write(self.dbuf, bytes(d))
+        o.call(ADDR["sweap"], eax=self.dbuf, edx=p, ebx=hull)
+        m = bytearray(d)
+        S.strategic_weapons(w, m, p, hull)
+        got = o.read(self.dbuf, S.DESIGN_REC)
+        self.note("sweap", got == bytes(m), (p, hull), [(hex(i), got[i], m[i]) for i in range(99) if got[i] != m[i]][:6], 0)
+    if want("autostrat"):
+        slot = rng.randrange(6)
+        o.call(ADDR["autostrat"], eax=p, edx=slot, ebx=self.player + S.slot_off(p, slot))
+        S.auto_strategic_design(w, p, slot, self.hull_names)
+        got = o.read(self.player, SIZE)
+        self.note("autostrat", got == bytes(w.p), (p, slot), [(hex(i), got[i], w.p[i]) for i in range(SIZE) if got[i] != w.p[i]][:6], 0)
+        self.poke(t, cur, flag)
+        w.p[:] = t
+    if want("updstrat"):
+        o.call(ADDR["updstrat"], eax=p)
+        S.update_strategic_designs(w, p, self.hull_names)
+        got = o.read(self.player, SIZE)
+        self.note("updstrat", got == bytes(w.p), p, [(hex(i), got[i], w.p[i]) for i in range(SIZE) if got[i] != w.p[i]][:6], 0)
+    if want("strship"):
+        ships = bytearray(rng.randrange(256) for _ in range(self.nships * S.SHIP_REC))
+        for i in range(self.nships):
+            ships[i * S.SHIP_REC + S.S_OWNER] = rng.choice([p, p, rng.randrange(8), rng.randrange(15)])
+            ships[i * S.SHIP_REC + S.D_HULL] = rng.randrange(6)
+        o.write(self.ships, bytes(ships))
+        self.poke(t, cur, flag)
+        i = rng.randrange(self.nships)
+        o.call(ADDR["strship"], eax=i)
+        S.update_strategic_ship(w, ships, i)
+        got = o.read(self.ships, self.nships * S.SHIP_REC)
+        self.note("strship", got == bytes(ships), (p, i), [(hex(k), got[k], ships[k]) for k in range(len(got)) if got[k] != ships[k]][:6], 0)
+
+
+Check._strategic = _strategic
+Check.strategic = _strategic
 
 
 def main() -> int:
