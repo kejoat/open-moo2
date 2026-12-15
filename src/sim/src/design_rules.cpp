@@ -25,6 +25,8 @@ Expected<DesignRules, std::string> DesignRules::from_rule_file(const RuleFile& f
     OPENMOO2_TRY(matrix(f, "design.ai_wish", r.ai_wish, 0, hi));
     OPENMOO2_TRY(read_table(f, "design.ai_hull_min", 6, 1, 0, hi,
                             [&r](std::uint32_t row, std::uint32_t, std::int32_t v) { r.ai_hull_min[row] = v; }));
+    OPENMOO2_TRY(read_table(f, "design.ai_refit_chance", 5, 1, 0, hi,
+                            [&r](std::uint32_t row, std::uint32_t, std::int32_t v) { r.ai_refit_chance[row] = v; }));
     OPENMOO2_TRY(read_table(f, "design.unmapped_next", 1, 1, 0, hi,
                             [&r](std::uint32_t, std::uint32_t, std::int32_t v) { r.unmapped_next = v; }));
     // Every id a table names must point into a table, or a lookup would leave it.

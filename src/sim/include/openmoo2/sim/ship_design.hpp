@@ -160,6 +160,20 @@ public:
                         const std::vector<std::string>& hull_names);
     [[nodiscard]] bool mod_bit_allowed(int weapon_id, int bit) const;  // weapon_id < 0: no weapon slot selected
     [[nodiscard]] std::int64_t refit_price(int ship_hull, int new_cost, int old_cost) const;
+    // The design screen's previews and limits: the space of one weapon with one extra arc / modifier bit (weapon_id <
+    // 0: no weapon slot selected, 0), whether the BUILD button exists (hull space >= space used, signed), and whether
+    // one more weapon of a slot still fits.
+    [[nodiscard]] std::int64_t preview_arc_space(int weapon_id, int bit, int ammo, int mods) const;
+    [[nodiscard]] std::int64_t preview_mod_space(int weapon_id, int bit, const std::array<int, 15>& flags, int arc,
+                                                 int ammo) const;
+    [[nodiscard]] static bool build_button_exists(const RecordTable& t);
+    [[nodiscard]] bool count_increment_fits(const RecordTable& t, int slot) const;
+    // The AI's late-game refit of one waiting ship: `queue` is the empire's block (count, then 6-byte entries), `stars`
+    // the star table, `enroute_human` 10 bytes per star. Returns the number of refitted ships (0 or 1).
+    [[nodiscard]] int ai_ship_upgrade_cheat(int p, RecordTable& queue, RecordTable& stars,
+                                            const RecordTable& enroute_human, int empire_colonies, int difficulty,
+                                            int stardate, int no_design_global,
+                                            const std::vector<std::string>& hull_names);
 
     // Copy of design slot `slot` of player `p` as a one-record table, and the way back.
     [[nodiscard]] RecordTable slot_copy(int p, int slot) const;

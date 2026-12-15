@@ -974,6 +974,115 @@ bool ShipDesign::mod_bit_allowed(int weapon_id, int bit) const {
     return ((masks[static_cast<std::size_t>(kind)] >> (static_cast<std::uint32_t>(bit) & 31U)) & 1U) != 0;
 }
 
+std::int64_t ShipDesign::preview_arc_space(int weapon_id, int bit, int ammo, int mods) const {
+    if (weapon_id < 0) {
+        return 0;
+    }
+    return weapon_space(s_.current, weapon_id, 1, s16(1 << (bit & 31)), s16(ammo), s16(mods));
+}
+
+std::int64_t ShipDesign::preview_mod_space(int weapon_id, int bit, const std::array<int, 15>& flags, int arc,
+                                           int ammo) const {
+    if (weapon_id < 0) {
+        return 0;
+    }
+    int mods = 0;
+    for (int i = 0; i < 15; ++i) {
+        if (flags[static_cast<std::size_t>(i)] == 1) {
+            mods |= 1 << i;
+        }
+    }
+    mods |= 1 << (bit & 31);
+    return weapon_space(s_.current, weapon_id, 1, arc, s16(ammo), s16(mods));
+}
+
+bool ShipDesign::build_button_exists(const RecordTable& t) {
+    return g32(t, kTHullSpace) >= g32(t, kTSpaceUsed);
+}
+
+bool ShipDesign::count_increment_fits(const RecordTable& t, int slot) const {
+    const std::int64_t one = weapon_space(s_.current, g16(t, kTWId + 2 * slot), 1, t.u8(0, kTWArc + slot),
+                                          t.u8(0, kTWAmmo + slot), g16(t, kTWMods + 2 * slot));
+    return s16(one) + g32(t, kTSpaceUsed) <= g32(t, kTHullSpace);
+}
+
+int ShipDesign::ai_ship_upgrade_cheat(int p, RecordTable& queue, RecordTable& stars, const RecordTable& enroute_human,
+                                      int empire_colonies, int difficulty, int stardate, int no_design_global,
+                                      const std::vector<std::string>& hull_names) {
+    constexpr int kMinStardate = 0x88DB;
+    constexpr int kPopMin = 8;
+    constexpr int kColoniesMin = 2;
+    constexpr int kSafeTurns = 3;
+    const int count = queue.i16(0, 0);
+    if (stardate <= kMinStardate || count == 0) {
+        return 0;
+    }
+    const int last = 2 + 6 * (count - 1);
+    const std::uint64_t extra = queue.u32(0, last + 2);
+    if (difficulty < 0 || difficulty >= 5) {
+        ++faults_;
+        return 0;
+    }
+    const std::uint64_t limit =
+        (2 * (static_cast<std::uint64_t>(r_.ai_refit_chance[static_cast<std::size_t>(difficulty)]) + extra)) &
+        0xFFFFFFFFULL;
+    int chance = s_.rng.rnd(900) <= limit ? 1 : 0;
+    if (empire_colonies < kColoniesMin) {
+        chance = 0;
+    } else if (s_.rng.rnd(static_cast<std::uint32_t>(
+                   static_cast<std::int32_t>(static_cast<std::int16_t>(s_.players.u16(p, 0xA6))))) <= kPopMin) {
+        chance = 0;
+    }
+    int done = 0;
+    int cnt = count;
+    int i = count;
+    while (i != 0 && chance != 0) {
+        --i;
+        const int e = 2 + 6 * i;
+        const int sh = queue.i16(0, e);
+        const int rec = sh * kDesignShipRecord;
+        const int star = s_.ships.i16(0, rec + 0x65);
+        if (enroute_human.u8(0, star * 10 + kSafeTurns) != 0) {
+            continue;
+        }
+        if ((stars.u8(0, star * 0x71 + 0x38) & ~(1 << (p & 31)) & 0xFF) != 0) {
+            continue;
+        }
+        const int hull = s_.ships.u8(0, rec + kDHull);
+        if (hull < 5) {
+            const int o = slot_off(p, hull);
+            for (int k = 0; k < kDesignRecord; ++k) {
+                s_.ships.w8(0, rec + k, s_.players.u8(0, o + k));
+            }
+        } else {
+            RecordTable d(0x100, 1);
+            for (int k = 0; k < kDesignShipRecord; ++k) {
+                d.w8(0, k, s_.ships.u8(0, rec + k));
+            }
+            ai_design_ship(p, d, 5, no_design_global, difficulty, hull_names);
+            for (int k = 0; k < 0x63; ++k) {
+                s_.ships.w8(0, rec + k, d.u8(0, k));
+            }
+            if (hull_names.size() > 5) {
+                const std::string& nm = hull_names[5];
+                for (std::size_t k = 0; k < nm.size(); ++k) {
+                    s_.ships.w8(0, rec + static_cast<int>(k), static_cast<unsigned char>(nm[k]));
+                }
+                s_.ships.w8(0, rec + static_cast<int>(nm.size()), 0);
+            }
+        }
+        --cnt;
+        queue.w16(0, 0, cnt & 0xFFFF);
+        const int n = (cnt - i) * 6;
+        for (int k = 0; k < n; ++k) {
+            queue.w8(0, e + k, queue.u8(0, e + 6 + k));
+        }
+        --chance;
+        ++done;
+    }
+    return done;
+}
+
 std::int64_t ShipDesign::refit_price(int ship_hull, int new_cost, int old_cost) const {
     const std::int64_t quarter = cdiv(s16(at(r_.hull, ship_hull, 0)), 4);
     const std::int64_t diff2 = (static_cast<std::int64_t>(s16(new_cost)) - s16(old_cost)) * 2;
