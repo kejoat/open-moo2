@@ -69,10 +69,6 @@ class PowerWorld:
         return self.g.players.u8(p, off)
 
 
-def ship_rec(pw: PowerWorld, i: int) -> bytearray:
-    return pw.g.ships.data
-
-
 def best_point_defence_weapon(pw: PowerWorld, p: int) -> int:
     """0x5699C: the known beam weapon (id 0..39) with the point defence flag and the largest damage (first on ties),
     3 when none (4 for sides that are no player)."""
