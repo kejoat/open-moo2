@@ -3,8 +3,9 @@ r"""Writes tests/sim/economy_cases.inc: synthetic economy cases for the C++ unit
     py -3 -I original/tools/economy_unit_cases.py [--out tests/sim/economy_cases.inc]
 
 Every case is a set of byte writes into the tables of an otherwise empty game (invented values, no game data) plus the
-results of the model (economy.py, verified against the original) for four stages: the colony step alone, the whole
-colony pass, one turn application (pass, apply, pass) and the same with the generator seed of the case. The results
+results of the model (economy.py, verified against the original) for five stages: the colony step alone, the
+colony step + food shipping + growth, the whole colony pass, the turn application alone and the turn (pass, apply,
+pass) with the generator seed of the case. The results
 are the bytes of the colony and player tables that differ from the start, the generator state and the effect list. The
 C++ test applies the writes, runs its own port and must reproduce them exactly.
 """
@@ -261,6 +262,15 @@ def results(case: Case) -> dict:
     E.all_colony_calculations(g)
     out["pass"] = (changed(g), None, [])
     g = case.initial_game()
+    for c in E.live_colonies(g):
+        E.colony_pass(g, c)
+    for p in range(g.num_players):
+        E.food_shipping(g, p)
+    for c in E.live_colonies(g):
+        E.population_growth(g, c)
+        E.specialty(g, c)
+    out["growth"] = (changed(g), None, [])
+    g = case.initial_game()
     E.all_colony_calculations(g)
     g.rng.seed(case.seed)
     for c in range(g.num_colonies):
@@ -288,7 +298,7 @@ def emit(cases: list[Case], path: Path) -> None:
              "struct EffectRec { std::uint8_t kind; std::int32_t colony; std::int32_t value; };",
              "struct Stage { std::vector<Diff> diffs; std::uint32_t rng; std::vector<EffectRec> effects; };",
              "struct Case {", "    const char* name; int players; int colonies; int ships; int difficulty;",
-             "    std::uint32_t seed; bool spy_added; std::vector<Write> writes; Stage colony, pass, apply, turn;", "};", "",
+             "    std::uint32_t seed; bool spy_added; std::vector<Write> writes; Stage colony, growth, pass, apply, turn;", "};", "",
              "// Table ids: 0 colonies, 1 planets, 2 stars, 3 leaders, 4 players, 5 events, 6 ships.",
              "inline const std::vector<Case>& all() {", "    static const std::vector<Case> cases = {"]
     for case in cases:
@@ -296,7 +306,7 @@ def emit(cases: list[Case], path: Path) -> None:
         lines.append(f'        {{"{case.name}", {case.g.num_players}, {case.g.num_colonies}, {case.g.num_ships}, '
                      f'{case.g.difficulty}, {case.seed}U, {"true" if case.spy_added else "false"},')
         lines.append("         {" + ", ".join(f"{{{t},{r},{o},{s},{v}U}}" for t, r, o, s, v in case.writes) + "},")
-        for stage in ("colony", "pass", "apply", "turn"):
+        for stage in ("colony", "growth", "pass", "apply", "turn"):
             diffs, rng, effects = res[stage]
             lines.append("         {{" + ", ".join(f"{{{t},{r},{o},{v}}}" for t, r, o, v in diffs) + "}, "
                          f"{rng if rng is not None else 0}U, {{"
