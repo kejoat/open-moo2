@@ -3,7 +3,8 @@
 // order (docs/re/colony-screen.md, verified pixel for pixel against DOSBox captures 2026-12-15): stars, backdrop
 // landscape, panel frame, building grid, satellites, population and production icons, government icon and the
 // RETURN / CHANGE / LEADERS buttons. Not drawn yet (hooks marked in colony_screen.cpp): all texts (they wait for the
-// text drawing of #74), the darkened panel background and every translucent (blend) pixel, roads and vegetation, the
+// text drawing of #74), the darkened panel background, roads and vegetation (their translucent pixels use the blend
+// tables, render/blend.hpp, which the buildings and satellites already do), the
 // system panel, military icons, officer portrait, morale faces, the current-production panel, the mouse pointer. The
 // screen never changes the save: the original compacts the production queue when it is left, we do not.
 #include <array>
@@ -36,7 +37,7 @@ inline constexpr std::int32_t kSatellitePitch = 50;
 inline constexpr std::int32_t kPopRowX = 310;
 inline constexpr std::int32_t kPopRowWidth = 200;  // a longer row is squeezed (hypothesis, see colony_screen.cpp)
 inline constexpr std::int32_t kProductionRowX = 128;
-inline constexpr std::int32_t kProductionRowWidth = 162;  // a row of more than 8 icons is squeezed
+inline constexpr std::int32_t kProductionRowWidth = 167;  // a row of more than 8 icons is squeezed (301 - 128 - 20 / 3)
 // Production rows top to bottom: BC, food, industry, research (kinds 3, 0, 1, 2 of sim::ColonyView::production).
 inline constexpr std::array<std::size_t, sim::kProductionKinds> kProductionRowKind{3, 0, 1, 2};
 inline constexpr std::array<std::int32_t, sim::kProductionKinds> kProductionRowY{32, 64, 94, 124};
@@ -61,19 +62,36 @@ struct ColonyScreenArt {
     std::vector<PlacedSprite> satellites{};
     std::vector<PlacedSprite> pops{};        // RACEICON.LBX icons of the employed pops, row by job
     std::vector<PlacedSprite> production{};  // COLONY2.LBX unit / ten icons of the four rows
+    std::array<formats::BlendColour, formats::kFontBlendCount> blend_colours{};  // FONTS.LBX entry 0
     PlacedSprite government{};
     PlacedSprite change_button{};
     PlacedSprite return_button{};
     PlacedSprite leaders_button{};  // empty sprite while an officer is assigned
 };
 
-// One slot of a production icon row: a gap, a unit icon or a ten icon.
-enum class IconSlot : std::uint8_t { gap, unit, ten };
+// One slot of a production icon row. `produced` = the kind's own unit / ten picture (COLONY2.LBX), `imported` = the
+// dim "shipped in" picture of the kind, `shortage` = that picture outlined (what is still missing). `kind` is the
+// picture kind (0 food, 1 industry, 2 research, 3 BC); the food row also holds industry icons.
+enum class IconStyle : std::uint8_t { gap, produced, imported, shortage };
 
-// The icon slots of a production row in drawing order: the part spent on the spot (tens then units), a gap when both
-// parts exist, the net part (tens then units); a row with neither shows its total. Verified for the BC row (spent 3,
-// net 12), food (spent 8), industry (6) and research (9); the general rule is a hypothesis.
-[[nodiscard]] std::vector<IconSlot> production_slots(const sim::ProductionRow& row);
+struct IconSlot {
+    IconStyle style = IconStyle::gap;
+    std::uint8_t kind = 0;
+    bool ten = false;
+    friend bool operator==(const IconSlot&, const IconSlot&) = default;
+};
+
+struct ProductionIcons {
+    std::vector<IconSlot> slots{};   // drawing order, one entry per slot incl. the gaps
+    std::int32_t squeeze_count = 0;  // the icon count the original squeezes the row for (counts its gaps differently)
+};
+
+// The icon row of production kind `kind`, from the colony record's fields as the original's row routine reads them
+// (docs/re/colony-screen.md "Production rows"): the spent part (tens then units), the pollution icons of the industry
+// row or the industry icons of the food row, a gap, a gap, and then either the left-over part as produced icons or,
+// when food is shipped in, the shipped-in icons and the icons still missing. Verified against captures for food
+// (surplus, shipped in), industry (pollution, ten icon), BC and research; the shortage picture is a hypothesis.
+[[nodiscard]] ProductionIcons production_icons(const sim::ColonyView& view, std::size_t kind);
 
 // Loads the art for `view`. Errors name the archive, the entry and the problem.
 [[nodiscard]] Expected<std::shared_ptr<const ColonyScreenArt>, std::string> load_colony_screen_art(

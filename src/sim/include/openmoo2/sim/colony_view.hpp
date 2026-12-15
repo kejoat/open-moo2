@@ -28,11 +28,12 @@ struct PopSight {
     bool conquered = false;  // shown with the conquered-pop picture
 };
 
-// One production readout: the colony's total and how the original splits it for the icon row.
+// One production readout as the colony record keeps it (the icon row is worked out from these,
+// docs/re/colony-screen.md).
 struct ProductionRow {
-    std::uint16_t total = 0;
-    std::uint8_t spent = 0;  // part used up on the spot (food eaten, BC upkeep)
-    std::uint16_t net = 0;   // part left over (absolute value as shown)
+    std::uint16_t total = 0;  // gross output of the kind
+    std::uint8_t spent = 0;   // upkeep byte of the kind (food eaten, industry upkeep, BC upkeep)
+    std::int16_t net = 0;     // signed: <= 0 = left over after the upkeep (minus its size), > 0 = food shipped in
 };
 
 struct ColonyView {
@@ -51,6 +52,7 @@ struct ColonyView {
     std::vector<PopSight> pops{};
     // Indexed by kind: 0 food, 1 industry, 2 research, 3 BC.
     std::array<ProductionRow, kProductionKinds> production{};
+    std::int16_t pollution = 0;  // colony +0x08: shown as pollution icons at the end of the industry row
 };
 
 // One orbit slot of a star as the star system popup lists it.

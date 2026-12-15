@@ -5,12 +5,25 @@
 namespace openmoo2::render {
 namespace {
 
-void put_if_inside(Framebuffer8& fb, std::int32_t x, std::int32_t y, std::uint8_t v) noexcept {
-    fb.put({x, y}, v);
+// Where the pixels go: the frame buffer, and for a translucent sprite the blend table that turns the values 0xF0..0xFF
+// into the colour that replaces the pixel underneath (null: they stay plain indices).
+struct Target {
+    Framebuffer8& fb;
+    const BlendTable* blend;
+};
+
+void put_if_inside(const Target& t, std::int32_t x, std::int32_t y, std::uint8_t v) noexcept {
+    if (t.blend != nullptr && v >= formats::kBlendFirst) {
+        if (x < 0 || y < 0 || x >= t.fb.width() || y >= t.fb.height()) {
+            return;
+        }
+        v = t.blend->apply(static_cast<std::uint8_t>(v - formats::kBlendFirst), t.fb.at({x, y}));
+    }
+    t.fb.put({x, y}, v);
 }
 
 // Unclipped RLE draw: every stored byte is written, 0 included (the original's fast blitter).
-void draw_rle_whole(Framebuffer8& fb, const Sprite& s, Point at) noexcept {
+void draw_rle_whole(const Target& fb, const Sprite& s, Point at) noexcept {
     for (const SpriteRun& r : s.runs) {
         const std::int32_t y = at.y + r.row;
         for (std::uint32_t k = 0; k < r.count; ++k) {
@@ -24,9 +37,9 @@ void draw_rle_whole(Framebuffer8& fb, const Sprite& s, Point at) noexcept {
 // does not advance, every later run of the row too); the part left of the left limit is cut; a run that reaches past
 // the right limit keeps right - x + 1 pixels only when that is more than one pixel away (a run starting exactly on the
 // right limit draws nothing); bytes of value 0 are not written.
-void draw_rle_clipped(Framebuffer8& fb, const Sprite& s, Point at, const ClipRect& c) noexcept {
-    const std::int32_t screen_right = fb.width() - 1;
-    const std::int32_t screen_bottom = fb.height() - 1;
+void draw_rle_clipped(const Target& t, const Sprite& s, Point at, const ClipRect& c) noexcept {
+    const std::int32_t screen_right = t.fb.width() - 1;
+    const std::int32_t screen_bottom = t.fb.height() - 1;
     const std::int32_t w = s.size.w;
     const std::int32_t h = s.size.h;
     const std::int32_t left = std::max(at.x, c.x1);
@@ -60,14 +73,14 @@ void draw_rle_clipped(Framebuffer8& fb, const Sprite& s, Point at, const ClipRec
         for (std::int32_t k = 0; k < n; ++k) {
             const std::uint8_t v = s.bytes[r.offset + static_cast<std::uint32_t>(src + k)];
             if (v != 0) {
-                put_if_inside(fb, x + k, y, v);
+                put_if_inside(t, x + k, y, v);
             }
         }
     }
 }
 
 // Raw frames: value 0 is transparent; `c` (inclusive) limits the drawn area.
-void draw_raw(Framebuffer8& fb, const Sprite& s, Point at, const ClipRect& c) noexcept {
+void draw_raw(const Target& fb, const Sprite& s, Point at, const ClipRect& c) noexcept {
     const std::int32_t x0 = std::max(at.x, c.x1);
     const std::int32_t y0 = std::max(at.y, c.y1);
     const std::int32_t x1 = std::min(at.x + s.size.w - 1, c.x2);
@@ -116,8 +129,77 @@ Expected<Sprite, formats::GfxError> make_sprite(std::span<const std::uint8_t> en
     return s;
 }
 
-void draw_sprite(Framebuffer8& fb, const Sprite& sprite, Point at, const ClipRect* clip) noexcept {
-    const ClipRect screen{0, 0, fb.width() - 1, fb.height() - 1};
+namespace {
+
+// One outline pass over `count` lines of `length` pixels each, `step` between pixels and `line` between lines: a blank
+// pixel (0 or the outline colour) after an opaque one, and the blank one before an opaque one, becomes the outline
+// colour. The state restarts on every line, as in the original.
+void outline_pass(std::vector<std::uint8_t>& b, std::size_t length, std::size_t count, std::size_t step,
+                  std::size_t line, std::uint8_t colour) noexcept {
+    for (std::size_t l = 0; l < count; ++l) {
+        bool after_opaque = false;
+        bool after_blank = false;
+        for (std::size_t k = 0; k < length; ++k) {
+            const std::size_t i = l * line + k * step;
+            if (b[i] != 0 && b[i] != colour) {
+                if (after_blank) {
+                    b[i - step] = colour;
+                }
+                after_blank = false;
+                after_opaque = true;
+            } else {
+                if (after_opaque) {
+                    b[i] = colour;
+                }
+                after_opaque = false;
+                after_blank = true;
+            }
+        }
+    }
+}
+
+}  // namespace
+
+Sprite make_outlined_sprite(const Sprite& src, Point offset, Size canvas, std::uint8_t colour) {
+    Sprite out;
+    out.size = canvas;
+    out.coding = Sprite::Coding::raw;
+    out.translucent = false;
+    out.bytes.assign(static_cast<std::size_t>(canvas.w) * static_cast<std::size_t>(canvas.h), 0);
+    const auto put = [&](std::int32_t x, std::int32_t y, std::uint8_t v) {
+        x += offset.x;
+        y += offset.y;
+        if (x >= 0 && y >= 0 && x < canvas.w && y < canvas.h) {
+            out.bytes[static_cast<std::size_t>(y) * static_cast<std::size_t>(canvas.w) + static_cast<std::size_t>(x)] =
+                v;
+        }
+    };
+    if (src.coding == Sprite::Coding::raw) {
+        for (std::int32_t y = 0; y < src.size.h; ++y) {
+            for (std::int32_t x = 0; x < src.size.w; ++x) {
+                put(x, y,
+                    src.bytes[static_cast<std::size_t>(y) * static_cast<std::size_t>(src.size.w) +
+                              static_cast<std::size_t>(x)]);
+            }
+        }
+    } else {
+        for (const SpriteRun& r : src.runs) {
+            for (std::uint32_t k = 0; k < r.count; ++k) {
+                put(r.column + static_cast<std::int32_t>(k), r.row, src.bytes[r.offset + k]);
+            }
+        }
+    }
+    const auto w = static_cast<std::size_t>(canvas.w);
+    const auto h = static_cast<std::size_t>(canvas.h);
+    outline_pass(out.bytes, w, h, 1, w, colour);  // along the rows
+    outline_pass(out.bytes, h, w, w, 1, colour);  // then down the columns
+    return out;
+}
+
+void draw_sprite(Framebuffer8& framebuffer, const Sprite& sprite, Point at, const ClipRect* clip,
+                 const BlendTable* blend) noexcept {
+    const Target fb{framebuffer, sprite.translucent ? blend : nullptr};
+    const ClipRect screen{0, 0, framebuffer.width() - 1, framebuffer.height() - 1};
     if (clip == nullptr) {
         if (sprite.coding == Sprite::Coding::raw) {
             draw_raw(fb, sprite, at, screen);

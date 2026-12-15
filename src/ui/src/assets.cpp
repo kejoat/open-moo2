@@ -86,4 +86,16 @@ Expected<std::shared_ptr<const render::FontSet>, std::string> Assets::fonts() {
     return fonts_;
 }
 
+Expected<std::array<formats::BlendColour, formats::kFontBlendCount>, std::string> Assets::blend_colours() {
+    auto bytes = files_->entry(kFontArchive, 0);
+    if (!bytes) {
+        return Unexpected<std::string>{bytes.error()};
+    }
+    auto file = formats::parse_font_file(*bytes, std::format("{}:0", kFontArchive));
+    if (!file) {
+        return Unexpected<std::string>{file.error().message};
+    }
+    return file->blends;
+}
+
 }  // namespace openmoo2::ui

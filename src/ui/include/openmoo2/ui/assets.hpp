@@ -36,6 +36,9 @@ public:
     // The six fonts of the font archive (entry 0), glyphs decoded once.
     [[nodiscard]] Expected<std::shared_ptr<const render::FontSet>, std::string> fonts();
 
+    // The 16 blend colours of the font archive (entry 0), for translucent pictures (Surface::set_blend_colours).
+    [[nodiscard]] Expected<std::array<formats::BlendColour, formats::kFontBlendCount>, std::string> blend_colours();
+
 private:
     using Key = std::tuple<std::string, std::size_t, std::size_t>;
     content::DataFiles* files_;

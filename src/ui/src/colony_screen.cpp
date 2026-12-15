@@ -1,6 +1,7 @@
 #include "openmoo2/ui/colony_screen.hpp"
 
 #include <algorithm>
+#include <cstdlib>
 #include <format>
 
 namespace openmoo2::ui {
@@ -18,8 +19,13 @@ constexpr std::size_t kFrameUnemployedEntry = 6;
 constexpr std::size_t kChangeEntry = 1;
 constexpr std::size_t kReturnEntry = 4;
 constexpr std::size_t kLeadersEntry = 0x15;
-constexpr std::size_t kFirstUnitIcon = 0;  // COLONY2.LBX: unit icons 0..3 = food, industry, research, BC
-constexpr std::size_t kFirstTenIcon = 4;   // tens icons 4..7 in the same order
+// COLONY2.LBX: unit icons 0..3 = food, industry, research, BC; tens icons 4..7; the dim "shipped in" pictures 8..11
+// (units) and 12..15 (tens) in the same order.
+constexpr std::size_t kFirstUnitIcon = 0;
+constexpr std::size_t kFirstImportIcon = 8;
+constexpr std::size_t kTenIconStep = 4;
+constexpr std::int32_t kShortageCanvas = 30;
+constexpr std::uint8_t kShortageOutline = 0xED;
 constexpr std::size_t kGovernmentEntry = 19;
 constexpr std::size_t kSatelliteEntry = 9;
 constexpr std::size_t kSceneryCount = 3;
@@ -55,33 +61,73 @@ std::pair<std::string, std::size_t> building_entry(std::uint8_t id, int a, int b
 }
 
 // Icons of a row are placed from the row's first x with `pitch`; a row of `count` icons that needs more than `width`
-// pixels is squeezed to width / count. Verified once: 9 research icons give pitch 18 = 162 / 9 (8 food icons keep 20);
-// the rule for other counts and for the population rows (width 200) is a hypothesis.
-std::int32_t squeezed_pitch(std::int32_t pitch, std::int32_t width, std::size_t count) {
-    if (count == 0) {
-        return pitch;
-    }
-    return std::min(pitch, std::max(1, width / static_cast<std::int32_t>(count)));
+// pixels is squeezed to width / count (production rows: the original's step 301 - 128 - 20 / 3 = 167 pixels over the
+// count; verified for 9 icons = pitch 18, 8 icons keep 20). The population rows (width 200) are a hypothesis.
+std::int32_t squeezed_pitch(std::int32_t pitch, std::int32_t width, std::int32_t count) {
+    return std::min(pitch, std::max(1, width / std::max(1, count)));
 }
 
 }  // namespace
 
-std::vector<IconSlot> production_slots(const sim::ProductionRow& row) {
-    std::vector<IconSlot> slots;
-    const auto number = [&](unsigned value) {
-        slots.insert(slots.end(), value / 10, IconSlot::ten);
-        slots.insert(slots.end(), value % 10, IconSlot::unit);
+ProductionIcons production_icons(const sim::ColonyView& view, std::size_t kind) {
+    const sim::ProductionRow& row = view.production[kind];
+    const int gross = static_cast<std::int16_t>(row.total);
+    const int net = row.net;
+    const int upkeep_industry = view.production[1].spent;
+    const bool industry = kind == 1;
+    // The original tests the low byte of the net value (signed): negative = a left-over part is recorded.
+    const bool low_negative = static_cast<std::int8_t>(static_cast<std::uint8_t>(net & 0xFF)) < 0;
+    int spent = 0;
+    if (!low_negative && (upkeep_industry == 0 || !industry)) {
+        spent = gross;  // nothing to split: the whole output as spent icons
+    } else if (!industry) {
+        spent = gross - std::abs(net);
+    } else {
+        spent = std::max(0, gross - upkeep_industry);
+    }
+    // Pollution (industry row, shown with the "shipped in" picture of industry) or the industry used up by the upkeep
+    // of the food groups (food row, industry icons).
+    int other = 0;
+    if (industry) {
+        other = view.pollution;
+    } else if (kind == 0) {
+        other = std::abs(static_cast<int>(view.production[1].net));
+    }
+    const int left = industry ? 0 : std::abs(net);
+    // What the shipped-in food does not cover of the upkeep.
+    const int short_by =
+        std::max(0, static_cast<int>(static_cast<std::int16_t>(row.spent - static_cast<std::int16_t>(net + gross))));
+
+    ProductionIcons out;
+    const auto k8 = static_cast<std::uint8_t>(kind);
+    const auto add = [&](IconStyle style, std::uint8_t pic_kind, int tens, int units) {
+        out.slots.insert(out.slots.end(), static_cast<std::size_t>(std::max(0, tens)), IconSlot{style, pic_kind, true});
+        out.slots.insert(out.slots.end(), static_cast<std::size_t>(std::max(0, units)),
+                         IconSlot{style, pic_kind, false});
     };
-    if (row.spent == 0 && row.net == 0) {
-        number(row.total);  // industry and research: the whole total, no split
-        return slots;
+    add(IconStyle::produced, k8, spent / 10, spent % 10);
+    const bool has_other = other / 10 != 0 || other % 10 != 0;
+    if (has_other && industry) {
+        add(IconStyle::imported, 1, other / 10, other % 10);
+    } else if (has_other && kind == 0) {
+        add(IconStyle::produced, 1, other / 10, other % 10);
     }
-    number(row.spent);
-    if (row.spent > 0 && row.net > 0) {
-        slots.push_back(IconSlot::gap);
+    if (has_other && (industry || kind == 0)) {
+        out.slots.push_back({});
     }
-    number(row.net);
-    return slots;
+    out.slots.push_back({});
+    if (net > 0 && !industry) {
+        add(IconStyle::imported, k8, left / 10, left % 10);
+        add(IconStyle::shortage, k8, short_by / 10, short_by % 10);
+    } else {
+        add(IconStyle::produced, k8, left / 10, left % 10);
+    }
+    // The count the original squeezes for: the same tens and units, plus one per gap it counts (a non-zero net value
+    // outside industry, and any pollution / industry icons), but not the gap it always draws.
+    out.squeeze_count = (spent / 10 + spent % 10) + (other / 10 + other % 10) + (left / 10 + left % 10) +
+                        (short_by / 10 + short_by % 10) + (net != 0 && !industry ? 1 : 0) +
+                        (other / 10 != 0 || other % 10 != 0 ? 1 : 0);
+    return out;
 }
 
 Expected<std::shared_ptr<const ColonyScreenArt>, std::string> load_colony_screen_art(Assets& assets,
@@ -114,6 +160,11 @@ Expected<std::shared_ptr<const ColonyScreenArt>, std::string> load_colony_screen
         return Unexpected<std::string>{std::format("colony screen: {}", palette.error())};
     }
     art->base_palette = (*palette)->colours;
+    if (auto blends = assets.blend_colours()) {
+        art->blend_colours = *blends;
+    } else {
+        fail(blends.error());
+    }
     art->stars_palette = palette_part(kColony2, kStarsEntry);
     art->stars = load(kColony2, kStarsEntry);
     const std::size_t backdrop = static_cast<std::size_t>(view.planet_type) * kSceneryCount + view.scenery;
@@ -153,7 +204,7 @@ Expected<std::shared_ptr<const ColonyScreenArt>, std::string> load_colony_screen
                 row.push_back(&p);
             }
         }
-        const std::int32_t pitch = squeezed_pitch(kPopRowPitch, kPopRowWidth, row.size());
+        const std::int32_t pitch = squeezed_pitch(kPopRowPitch, kPopRowWidth, static_cast<std::int32_t>(row.size()));
         for (std::size_t i = 0; i < row.size(); ++i) {
             const std::size_t entry = static_cast<std::size_t>(row[i]->race) * kRaceIconStride +
                                       (row[i]->conquered ? 12U : static_cast<std::size_t>(2 * job + 1));
@@ -163,16 +214,23 @@ Expected<std::shared_ptr<const ColonyScreenArt>, std::string> load_colony_screen
     }
     // Production rows.
     for (std::size_t r = 0; r < sim::kProductionKinds; ++r) {
-        const std::size_t kind = kProductionRowKind[r];
-        const std::vector<IconSlot> slots = production_slots(view.production[kind]);
-        const std::int32_t pitch = squeezed_pitch(kProductionPitch, kProductionRowWidth, slots.size());
-        for (std::size_t i = 0; i < slots.size(); ++i) {
-            if (slots[i] == IconSlot::gap) {
+        const ProductionIcons icons = production_icons(view, kProductionRowKind[r]);
+        const std::int32_t pitch = squeezed_pitch(kProductionPitch, kProductionRowWidth, icons.squeeze_count);
+        for (std::size_t i = 0; i < icons.slots.size(); ++i) {
+            const IconSlot& slot = icons.slots[i];
+            if (slot.style == IconStyle::gap) {
                 continue;
             }
-            const std::size_t entry = (slots[i] == IconSlot::ten ? kFirstTenIcon : kFirstUnitIcon) + kind;
-            art->production.push_back(
-                {load(kColony2, entry), {kProductionRowX + pitch * static_cast<std::int32_t>(i), kProductionRowY[r]}});
+            const std::size_t first = slot.style == IconStyle::produced ? kFirstUnitIcon : kFirstImportIcon;
+            const std::size_t entry = first + (slot.ten ? kTenIconStep : 0) + slot.kind;
+            render::Point at{kProductionRowX + pitch * static_cast<std::int32_t>(i), kProductionRowY[r]};
+            std::shared_ptr<const render::Sprite> sprite = load(kColony2, entry);
+            if (slot.style == IconStyle::shortage && sprite) {
+                // The shortage picture: the shipped-in icon at (1,1) of a 30 x 30 bitmap, outlined in colour 0xED.
+                sprite = std::make_shared<const render::Sprite>(render::make_outlined_sprite(
+                    *sprite, {1, 1}, {kShortageCanvas, kShortageCanvas}, kShortageOutline));
+            }
+            art->production.push_back({std::move(sprite), at});
         }
     }
     art->government = {load(kColony2, kGovernmentEntry + view.government), kGovernmentIconAt};
@@ -191,6 +249,7 @@ void draw_colony_backdrop(Surface& surface, const ColonyScreenArt& art) {
     surface.clear_clip();
     surface.fill(0);
     surface.set_palette(art.base_palette);
+    surface.set_blend_colours(art.blend_colours);
     // The palette parts of the pictures apply when they are drawn: the stars give colour 0, the landscape 0..79.
     if (art.stars_palette) {
         surface.apply(*art.stars_palette);

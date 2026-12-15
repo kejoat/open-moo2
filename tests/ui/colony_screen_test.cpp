@@ -88,15 +88,60 @@ TEST_CASE("colony layout: deterministic, depends on the colony index, never uses
     CHECK(ui::cell_draw_order().back() == std::array<std::uint8_t, 2>{0, 0});
 }
 
-TEST_CASE("production rows: spent part, a gap, the net part as tens and units", "[ui][colony]") {
-    using S = ui::IconSlot;
-    // BC row of the start colony: upkeep 3, net 12 (verified against the original).
-    CHECK(ui::production_slots({.total = 15, .spent = 3, .net = 12}) ==
-          std::vector<S>{S::unit, S::unit, S::unit, S::gap, S::ten, S::unit, S::unit});
-    CHECK(ui::production_slots({.total = 8, .spent = 8, .net = 0}) == std::vector<S>(8, S::unit));
-    CHECK(ui::production_slots({.total = 0, .spent = 0, .net = 0}).empty());
-    // Industry and research carry no split: the total as tens and units (verified for 6 and 9 icons).
-    CHECK(ui::production_slots({.total = 12, .spent = 0, .net = 0}) == std::vector<S>{S::ten, S::unit, S::unit});
+TEST_CASE("production rows: spent part, pollution, a gap, then the left-over part or the shipped-in food",
+          "[ui][colony]") {
+    using ui::IconSlot;
+    using ui::IconStyle;
+    const IconSlot gap{};
+    const auto icon = [](IconStyle style, std::uint8_t kind, bool ten = false) { return IconSlot{style, kind, ten}; };
+    const auto times = [](std::size_t n, IconSlot s) { return std::vector<IconSlot>(n, s); };
+    const auto cat = [](std::vector<IconSlot> a, const std::vector<IconSlot>& b) {
+        a.insert(a.end(), b.begin(), b.end());
+        return a;
+    };
+    const auto produced = [&](std::uint8_t kind, bool ten = false) { return icon(IconStyle::produced, kind, ten); };
+    // BC row of the start colony: gross 15, upkeep 3, net -12 (verified against the original).
+    sim::ColonyView v;
+    v.production[3] = {.total = 15, .spent = 3, .net = -12};
+    CHECK(ui::production_icons(v, 3).slots ==
+          cat(cat(times(3, produced(3)), {gap}), cat({produced(3, true)}, times(2, produced(3)))));
+    CHECK(ui::production_icons(v, 3).squeeze_count == 3 + 1 + 2 + 1);
+    // Surplus with a ten icon (colony of pop 15: food 16, eaten 15, kept -1) and industry 16 with 1 pollution
+    // (verified).
+    v = {};
+    v.production[0] = {.total = 16, .spent = 15, .net = -1};
+    v.production[1] = {.total = 16, .spent = 0, .net = 0};
+    v.pollution = 1;
+    CHECK(ui::production_icons(v, 0).slots ==
+          cat(cat(cat({produced(0, true)}, times(5, produced(0))), {gap}), {produced(0)}));
+    CHECK(ui::production_icons(v, 1).slots ==
+          cat(cat({produced(1, true)}, times(6, produced(1))), {icon(IconStyle::imported, 1), gap, gap}));
+    // No split recorded (industry, research): the whole output; the gap after it is always there.
+    v = {};
+    v.production[2] = {.total = 12, .spent = 0, .net = 0};
+    CHECK(ui::production_icons(v, 2).slots == std::vector<IconSlot>{produced(2, true), produced(2), produced(2), gap});
+    CHECK(ui::production_icons(v, 2).squeeze_count == 3);
+    CHECK(ui::production_icons({}, 2).slots == std::vector<IconSlot>{gap});
+    // Food short of the upkeep: only the output is bright; shipped-in food (net > 0) is drawn dim after the gap.
+    v = {};
+    v.production[0] = {.total = 2, .spent = 4, .net = 0};
+    CHECK(ui::production_icons(v, 0).slots == cat(times(2, produced(0)), {gap}));  // verified (pop 4, 2 made)
+    v.production[0] = {.total = 3, .spent = 4, .net = 1};
+    CHECK(ui::production_icons(v, 0).slots ==
+          cat(cat(times(3, produced(0)), {gap}), {icon(IconStyle::imported, 0)}));  // verified
+    // What the shipment still leaves missing is drawn outlined (hypothesis: not seen in a capture).
+    v.production[0] = {.total = 1, .spent = 4, .net = 1};
+    CHECK(
+        ui::production_icons(v, 0).slots ==
+        cat(cat(cat({produced(0), gap}, {icon(IconStyle::imported, 0)}), times(2, icon(IconStyle::shortage, 0))), {}));
+    // A race with industry upkeep: the food row shows the industry used up as industry icons, the industry row the
+    // output left after it (verified).
+    v = {};
+    v.production[0] = {.total = 5, .spent = 4, .net = -1};
+    v.production[1] = {.total = 11, .spent = 4, .net = 4};
+    CHECK(ui::production_icons(v, 0).slots ==
+          cat(cat(cat(times(4, produced(0)), times(4, produced(1))), {gap, gap}), {produced(0)}));
+    CHECK(ui::production_icons(v, 1).slots == cat(times(7, produced(1)), {gap}));
 }
 
 namespace {
@@ -111,7 +156,7 @@ sim::ColonyView drawn_colony() {
               {.race = 1, .job = 1, .employed = true, .conquered = false},
               {.race = 1, .job = 1, .employed = true, .conquered = true},
               {.race = 1, .job = 2, .employed = false, .conquered = false}};
-    v.production[3] = {.total = 15, .spent = 3, .net = 12};
+    v.production[3] = {.total = 15, .spent = 3, .net = -12};
     v.production[0] = {.total = 2, .spent = 2, .net = 0};
     return v;
 }
@@ -254,7 +299,7 @@ TEST_CASE("colony screen: a production row of more than 8 icons is squeezed", "[
     content::DataFiles files(test::make_colony_data("openmoo2-colony-squeeze"));
     ui::Assets assets(files);
     sim::ColonyView view = drawn_colony();
-    view.production[2] = {.total = 9, .spent = 0, .net = 0};  // research row (y 124): 9 icons, pitch 162 / 9 = 18
+    view.production[2] = {.total = 9, .spent = 0, .net = 0};  // research row (y 124): 9 icons, pitch 167 / 9 = 18
     view.production[1] = {.total = 8, .spent = 0, .net = 0};  // industry row (y 94): 8 icons keep pitch 20
     auto art = ui::load_colony_screen_art(assets, view);
     REQUIRE(art);

@@ -10,6 +10,17 @@ void Surface::apply(const formats::PalettePart& part) noexcept {
     for (std::size_t i = 0; i < part.colours.size() && part.start + i < palette_.size(); ++i) {
         palette_[part.start + i] = part.colours[i];
     }
+    table_.reset();
+}
+
+const render::BlendTable* Surface::blend_table() {
+    if (!blend_colours_) {
+        return nullptr;
+    }
+    if (!table_) {
+        table_ = render::make_blend_table(palette_, *blend_colours_);
+    }
+    return &*table_;
 }
 
 formats::Palette Surface::rgb_palette() const noexcept {
@@ -26,7 +37,7 @@ void Surface::set_clip(render::ClipRect clip) noexcept {
 }
 
 void Surface::draw(const render::Sprite& sprite, render::Point at) noexcept {
-    render::draw_sprite(pixels_, sprite, at, clip_ ? &*clip_ : nullptr);
+    render::draw_sprite(pixels_, sprite, at, clip_ ? &*clip_ : nullptr, sprite.translucent ? blend_table() : nullptr);
 }
 
 }  // namespace openmoo2::ui
