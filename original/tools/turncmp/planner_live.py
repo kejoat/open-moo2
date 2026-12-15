@@ -40,7 +40,9 @@ POINTERS = {"info": (0x1A2204, 8 * 0x3A), "strengths": (0x1A21DC, 500 * 16), "en
 NEEDS = (0x19F234, 0x280)
 BYTES = {"rng": (0x1B1E34, 4), "num_ships": (0x191994, 2), "num_colonies": (0x191996, 2), "num_players": (0x191998, 2),
          "num_stars": (0x19199A, 2), "difficulty": (0x191CB0, 1), "tactical": (0x191CB4, 1), "lang": (0x191CAE, 1),
-         "anomaly_state": (0x192C86, 1), "anomaly_star": (0x192C88, 1), "stardate": (0x18AFD8, 4)}
+         "anomaly_state": (0x192C86, 1), "anomaly_star": (0x192C88, 1), "stardate": (0x18AFD8, 4),
+         "current": (0x19199C, 2), "speed_flag": (0x1939B8, 1), "no_design": (0x1918F0, 2)}
+HULL_NAMES = 0x17803A                          # per hull class a record of 36 bytes that starts with a pointer to the name
 NAMES = (0x174FEE, 0x17504E)
 
 
@@ -118,6 +120,11 @@ def snapshot(i) -> dict:
     s["empire"] = read_u32(i, EMPIRE) & 0xFFFF
     s["doom_calls"] = read_u32(i, DOOMCNT)
     lang = s["lang"]
+    s["hull_names"] = []
+    for k in range(9):                                                    # the class names the top class design copies
+        ptr = read_u32(i, DD + HULL_NAMES + 36 * k)
+        raw = i.mem(ptr, 32) if ptr else b"\0"
+        s["hull_names"].append(raw.split(b"\0")[0].hex())
     s["name_colony"] = i.mem(DD + NAMES[0] + 16 * lang, 16).hex()
     s["name_transport"] = i.mem(DD + NAMES[1] + 16 * lang, 16).hex()
     return s
@@ -219,6 +226,7 @@ def compare(out: Path) -> int:
     import ai_planner as P
     import ship_design as SD
     import economy as E
+    from economy import s16
     bad = compared = 0
     for f in sorted(out.glob("call-*.json"), key=lambda p: int(p.stem.split("-")[1])):
         j = json.loads(f.read_text())
@@ -241,8 +249,10 @@ def compare(out: Path) -> int:
                              transport_name=bytes.fromhex(b["name_transport"]))
         pi.nm.m[:] = bytes.fromhex(b["needs"])
         calls: list = []
+        ctx = P.DesignContext(rules, [bytes.fromhex(n) for n in b["hull_names"]], b["difficulty"], s16(b["no_design"]),
+                              b["current"], b["speed_flag"], b["stardate"], b["tactical"])
         hooks = P.Hooks(best_planet=lambda p, v=a["best"] & 0xFFFF: v - 0x10000 if v & 0x8000 else v,
-                        doom_design=lambda p, buf: (_ for _ in ()).throw(RuntimeError("doom design")),
+                        doom_design=P.top_class_design_loader(g, ctx),
                         colony_calc=lambda c: calls.append(("cc", c)), player_calcs=lambda p: calls.append(("pc", p)))
         p = b["empire"]
         pi.nm.m[:] = bytes.fromhex(b["needs"])
@@ -279,7 +289,8 @@ def compare(out: Path) -> int:
             bad += 1
             print(f"{f.name}: empire {p} MISMATCH {diffs[:6]}")
         else:
-            print(f"{f.name}: empire {p} equal ({queued} queue heads and {made} ships changed; {note})")
+            print(f"{f.name}: empire {p} equal ({queued} queue heads and {made} ships changed; {note}; "
+                  f"{a['doom_calls'] - b['doom_calls']} top class design loads)")
     print(f"{compared} calls compared, {bad} mismatching")
     return 1 if bad else 0
 

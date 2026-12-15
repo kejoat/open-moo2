@@ -221,8 +221,7 @@ calls (nothing to do; trade goods with a recalculation) were equal too. Tactical
 `refresh_queued_designs` (step 3): every colony of the empire whose first queue item is a queued ship of kind 0 gets the empire's current design record of the ship's hull class (hull class 5 = the hull class 5 design, loaded again while its
 cost word is 0). `upgrade_cheat` (step 5): after stardate 0x88DB, with a refit list (per empire 0xBBA bytes: a count, then (ship, desirability) pairs sorted by desirability, best last): a draw `rnd(900) <= 2 x (base[difficulty] + best
 desirability)` (base 2, 10, 35, 50, 115), cleared when the empire has fewer than two colonies or `rnd(total population) <= 8`; it then refits ships from the best down, each at a star with no human ship arriving within 3 turns and no
-colonised-mask bit of another empire, to the empire's current design of their hull class (free of charge), one per remaining draw point. The refit lists themselves (a desirability per ship, built by the data pass from the AI technology
-table) are not ported. Both routines checked by the routine oracle with random lists (1,604 cases: ship table, list and generator state equal; control fails).
+colonised-mask bit of another empire, to the empire's current design of their hull class (free of charge), one per remaining draw point. The desirability per ship that fills the refit lists is ported (6g, `ai_tech.refit_desirability`). Both routines checked by the routine oracle with random lists (1,604 cases: ship table, list and generator state equal; control fails).
 
 ## 6e. Surrender step and neighbourhood planet worth (verified (oracle))
 
@@ -232,17 +231,87 @@ receiver (a colonised star of the receiver within 30 x range level map units ove
 colonised star. `surrender_star` writes the marks (p's mark and every mark naming p now name the receiver; marks naming the receiver take over its own mark). Verified: the answers (about a third true) and the star tables equal in 1,604 random star tables x 30
 requests. The neighbourhood worth (0xD3125) turns the base worth table (per empire and planet, 360 words each) into the table the planner reads: a colonised planet adds an eighth of the free worth of its neighbours at the star and a quarter of
 its own colonies' worth, a free planet next to an own colony gets (size + 1) / 10 of its worth, one next to foreign colonies is divided by (their number + 2). Checked on random base tables (1,604 cases equal; control fails). The base worths
-themselves (the worth of an uncolonised planet and of a colony to an empire) are not ported.
+themselves are ported in 6g (`ai_worth.py`).
 
-## 6f. Still open (#127 stays open)
+## 6f. What is still open
 
-- The data pass check still uses stand-ins for: the ship strengths (the strength-versus-shield routines of the AI power module with their tactical-bonus callees), the travel turn tables (ship movement routines), the base planet worths,
-  the stage weight table (defensive stage points, AI technology info) and the refit desirability that fills the refit lists. They are inputs of the needs (6b), the outpost plan (6c) and the cheat (6d), which the checks above randomise on both sides.
+- The data pass check (`check_ai_data.py`) still uses stand-ins for the helpers of 6g inside the whole pass: the pass itself
+  is not yet composed from them (the helpers are checked one by one, 6g). The table fills that call them are not ported: the
+  ship strength tables, the per-ship trip turn table, the "possible strengths" sums and the stage weight tables (the parts of the
+  data pass between the colony records and the surrender step).
 - The planner's refit weight is always 0 in 1.31 (dead code); that branch is not ported.
-- The hull class 5 design loader is a stand-in (it wraps the verified design routine of `ship_design_ai.py`).
 - The address alignment of the colony table (section 7) is still a hypothesis.
 - The generator draws of the planner cannot be placed between the saves of a turn pair (AI fleet moves and other steps draw too); the turn pairs check instead whether the picked item has a weight (section 8), and the live harness
   above checks single calls.
+
+## 6g. The planner helpers (#147, verified (oracle))
+
+Every helper below is ported in its own module and compared with the original running in the emulator by
+[`oracle/check_ai_helpers.py`](../../original/tools/oracle/check_ai_helpers.py) (`--only STAGE[,STAGE]`, `-n`, `--control`): random variations of four real
+saves (empire kinds, technologies, flags, ships with random weapon slots, leaders, stars, planets, colonies) are poked into the emulator and the
+model, the original routine runs, and answer, written tables and (where it draws) generator state are compared; every stage has a negative control (a
+planted model error must fail).
+
+| Helper (labels) | Model | Stage | What it is |
+|---|---|---|---|
+| ship strength rating (`ai_strength_*`, parts `ai_defence_value`, `ai_modified_weapon_strength`, `ai_strength_hits_modifier`, `ai_max_ship_hits`, `ai_current_ship_hits`, `ai_best_point_defence_weapon`, `ship_combat_bonuses`) | `ai_power.py` | `strength`, `powerparts` | below |
+| bomb strength against a planetary shield (`ai_strength_vs_planet_shield`) | `ai_power.py` | `bombstrength` | four u16 per ship |
+| travel turns between stars (`ai_travel_turns`, `ai_travel_turns_via`) | `ai_travel.py` | `turns`, `stopturns` | below |
+| base planet worth (`ai_free_planet_worth`, `ai_colony_worth_to_player`, `ai_proximity_worth`, `ai_planet_worth_base`) | `ai_worth.py` | `uncolonized`, `colony`, `proximity`, `base` | below |
+| stage weight (`ai_stage_weights`) | `ai_stage.py` | `stage` | the staging star choice |
+| refit desirability (`ai_refit_gain`) and the AI technology table (`ai_empire_ratings`, also run by the research pass) | `ai_tech.py` | `refit`, `techrec` | below |
+| top class design loader (`ai_make_top_class_design`) | `ai_planner.top_class_design_loader` | `check_ship_design_ai.py --only doom` | AI design routine for hull class 5, then the class name over the name field |
+
+**Ship strength rating** (`strength_vs_shield`). Inputs: ship record (weapon slots at +0x1C + 8 j: id s16, count +3, modifier word +5, ammo +7;
+shield +0x12, computer +0x15, crew level +0x71, officer +0x74, damage +0x7B / +0x7D), the foe empire and the foe's shield value. For every
+slot with id above 0: a point defence weapon (id 0x1F) becomes the empire's best one and a bomb (0x1D / 0x1E) its best bomb, with three shots per
+count (also id 0x1C, which counts as id 0x1B, and id 0x24); modifier bit 1 adds half the damage plus one, bit 2 gives half plus one instead; the damage minus the foe's shield (at
+least 0) times the count; ids 0x22 / 0x0D and modifier bit 6 skip the shield and the attack scaling. Then by weapon kind: beam (0) times clamp(attack + 50 - foe
+defence (+25 with any modifier), 10, 100) / 100; missile (1) three quarters only with ammo 2; torpedo (2) three quarters; bomb (3) nothing;
+every slot then goes through the modifier table (percent per modifier bit 1, 2, 5, 7..14, at most 64000). The sum is scaled by 100 minus 10 per shield level
+the ship's shield lacks to the empire's best (at least 10 percent) and, with Tactical Combat on, by the structure left: percent = (100 - h) / 10 + h up to 100, (h - 100) / 4 + 100
+above (h = maximum - damage), but at least 1 for a ship with any strength; capped at 64000. *Attack* = computer attack of the design (+50 with special
+bit 5) + the officer's weaponry bonus ((level + 1) x 5, or x 7.5 for the improved skill) + the crew level attack + the empire bonus (+0x8A6); with Tactical Combat
+off the owner's best computer and the empire bonus instead, after the ship has been brought up to the best equipment. *Foe defence* = 5 x the defence term of the foe's best
+drive + the foe's bonus (+0x8A5) + 20 with the fast-ships pick. *Foe shield value* = the damage the foe's best shield takes off (sides 8 / 9: 6 / 8, 10..14: 0). *Maximum
+structure* (Tactical Combat on) = design structure + armour hits, the monster values for sides 10..14; (off) the hull's flat value raised by the best armour percent. Rule tables (own names):
+
+| Table | Values |
+|---|---|
+| `ai.drive_defence` per drive type 0..6 | 0, 6, 8, 10, 12, 14, 16 (times 5 in the defence value) |
+| `ai.planet_shield_threshold` per planetary shield level 0..3 | 2, 7, 12, 22 (damage taken off a bomb; beams and torpedoes count half before) |
+| `ai.monster_structure` sides 10, 11, 12, 13, 14 (ship byte +0x13 = 0 / 1) | 400 / 750, 500 / 2500, 500 / 2500, 300 / 1000, 500 / 1500 |
+| weapon modifier percent per bit | `design.weapon_mod` column 1 (cost percent) of `design.rules` |
+| crew attack by level 0..4 | `combat.crew` column 1 (0, 15, 30, 50, 75) |
+| point defence flag | `design.weapon_flags` column 2, bit value 4; known technology, beam kind, largest damage, first on ties |
+
+Bomb strength against a planetary shield: with Tactical Combat on, per slot count x (damage - threshold[level]) (damage halved for beams and torpedoes), summed; off: hull class
+squared x 10 divided (rounded up) by the level + 1 (level 0 undivided); then x current / maximum structure, at most 64000.
+
+**Travel turns.** `star_to_star_turns(empire, a, b)`: 0 at the same star; 1 when both stars carry the empire's bit in the star byte +0x3D (lane technology) or a wormhole
+joins them; -1 when the empire has no drive speed (+0x5A0 = 0) or the lane is blocked (bit b of the 9 lane bytes at star +0x1F) unless both stars carry the bit of +0x3E (then speed + 3);
+otherwise one movement step per turn (`movement.step_position`, with nebula pictures and slow zones of rival stars) from star a to star b is counted until the star is reached.
+The data pass fills `[a][b][empire]` (bytes, 0xFF = not computed or unreachable) for the stars inside the empire's extended range. `turns_with_stop` (0xD3576) answers "turns with at most one
+intermediate star" from a four byte cache per (a, b, empire) (best total and first hop inside the normal range, best total and first hop for any star, 0x48 = none): direct
+if the table entry is within the speed ceiling, else the smallest sum of two table entries over a star of the extended range (no class 6 star, no mark 9 star, colonised by the empire or empty).
+
+**Planet worth.** A free planet (planet +4 = 3): population = maximum population + 5 (technology +0x11A) + subterranean bonus; `third = (mineral factor + 1) x pop / 3`; race trait byte +0x8A0 (0, 0x32, 100,
+0xCE): minerals x (75, 70, 65, 80) + third x (2, 3, 4, 1); plus food x 150 (x 75 with the poor food pick, none with +0x8B1); specials +0x500 (4), +0xA00 (5), +0x280 (10), +0x640 (11); times
+(mineral factor + 7) x pop / 10; climate factor (100 - maintenance percent / 4) / 100 (and three quarters for the two extreme climates unless the race is aquatic); gravity factor 18 + tech over 20 or 4 + tech over 6; then
+/ 64. A colony: production of its dominant race (+0xDD / +0xDE / +0xDF, or the per-worker values of the asking empire) plus the empire picks, x 6 (x 3 and food x 6 / 2 with the poor food
+pick), times (population room + 100 - pops) x (pops x (90, 85, 80, 95) + room x (10, 15, 20, 5)) / 100 with the same climate and gravity factors, government (x 3/2, 4/3, 6/5 for governments 0..2 with flag +0x13F),
+specials +1000 / +2000, / 64, plus the proximity worth / 8 from difficulty 2 on (at least the proximity worth). **Quirk (verified): the no-food, poor-food, aquatic and gravity flags of the colony worth are read from the player
+record of the colony's dominant race (AI colony record byte 0), not from the empire asked about.** The stale-cache behaviour of the per-race production routines is not modelled
+(the check clears the caches).
+
+**AI technology table (21 bytes per empire).** Own values: best shield / armour / computer / fuel / planetary shield / drive level, weapon strength class (research cost of the weapon's field / 100) of the
+best beam-like weapon (ids 1..13) and of the best of ids 14..20, troop ratings (byte and word from the ground troop block); then for every other living empire (descending) the lead counters
+(+1, +3, +5 for shield / armour / computer: the difference when positive, three times for an empire in contact, `rnd(2) - 1` for equal values; +8 planetary shield only in contact and when positive; +0xD, +0xF weapon classes like
+the first three; +0xA and +0x13 with contact); for every pass of that loop (also for itself and dead empires) +1 / +5 from the empire kind byte (+0x28: 1 gives both, 3 only +5) and +1 / +5 for personality 2; and +0x14 = 1 while the empire lacks the colonisation
+technology (+0x1CF) and the free planet search finds none. The refit desirability is the sum of the ship's level gaps to this table: shield x 10, computer x 7, armour x 5, beam class x 8, missile / torpedo class x 6.
+
+**Staging stars (`defensive_stage_points`).** Picks stars by descending weight (ties: highest star number), marks them in star +0x41, zeroes the weights of stars within one turn of a pick; without a pick the
+best base weight among the empire's own stars that a rival's ship range reaches (range from the empire's speed upwards in steps of 3 up to 49), else among own stars within the empire's ship range of a rival's colonised star, else among all own stars.
 
 ## 7. The library sort (verified (oracle))
 
@@ -255,7 +324,7 @@ with ties between pops of different flags would show a difference).
 
 ## 8. Checks
 
-`check_ai_colonies.py --only qsort|compare|queues|buy|jobs`, `check_ai_buildings.py --only can|score|choose|choose-real`, `check_ai_data.py`, `check_ai_needs.py` and `check_ai_planner.py --only planner,refit,surrender,worth` (`-n`, `--control`): library sort (record sizes 4 and 13, every address
+`check_ai_colonies.py --only qsort|compare|queues|buy|jobs`, `check_ai_buildings.py --only can|score|choose|choose-real`, `check_ai_data.py`, `check_ai_needs.py`, `check_ai_helpers.py` (6g) and `check_ai_planner.py --only planner,refit,surrender,worth` (`-n`, `--control`): library sort (record sizes 4 and 13, every address
 modulo 4, 10,000 cases), the five pop comparators, new-tech queues + freighter top-up, buying (random treasuries, progress, flags) and the whole job
 assignment of one empire (building choices stubbed in both), each on random variations of real saves (4 saves x 400 variations: 0
 mismatches in every stage, 2026-12-15); the negative controls (a changed buy rate, a different pivot rule) fail. Segment register pushes of the library
