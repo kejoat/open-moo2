@@ -1,0 +1,184 @@
+# Leaders: pool, offers, hiring, experience, release, death, AI (issue #112)
+
+The leader records (67 x 59 bytes, [`formats/save.md`](formats/save.md) part 2 and 4), their hire cost and upkeep
+([`economy.md`](economy.md) "Officer upkeep"), and the bonuses they give in combat, ground combat and espionage
+([`combat.md`](combat.md), [`espionage.md`](espionage.md)) are documented elsewhere. This page is the rest: **when leaders
+are offered, how they are hired, gain experience, leave and die, what the AI does with them, and what every skill does.**
+The Python model is [`original/tools/leaders.py`](../../original/tools/leaders.py), checked against the original with the routine
+oracle ([`routine-oracle.md`](routine-oracle.md)) by `original/tools/oracle/check_leaders.py`. No leader names or texts appear
+here: a leader is `leader record N` (its index 0..66), a technology `tech #N`, a skill is named by its bit.
+
+Status of the findings: **verified** = oracle (the original's routine against the model, whole leader / player / ship / star
+tables, effect lists and random state) and, where stated, a live turn of the running original; **static** = read from the
+code only.
+
+| Area | State |
+|---|---|
+| Offer chance, pick, roll, pending offer | **verified** (oracle, live) |
+| Experience gain, level up, release reset, offer timers, travel timers | **verified** (oracle, live) |
+| Hire, offer replacement, gift technologies, hire cost, AI decision to hire | **verified** (oracle, live) |
+| Release, death, unassign, assign to ship / colony, marooned leaders, start-of-game offers | **verified** (oracle) |
+| AI assignment of idle leaders (which ship / colony), combat experience amounts, human screens | static |
+| Skill table with the role of every skill | roles taken from the consumers (code), see section 9 |
+
+## 1. State of a leader record
+
+`status` (+0x39), `employer` (+0x3A), `timer` (+0x37), `assigned` (+0x35), `experience` (+0x24), `kind` (+0x23: 0 ship
+officer, 1 colony leader). The states and the routines that move a record between them:
+
+| status | meaning | entered by | left by |
+|---|---|---|---|
+| 0xFF | in the pool (not in play, no employer) | start of the game; release | offer roll sets only the employer; offer / hire sets the status |
+| 0xFF + employer set | **pending offer** (the empire's `+0x5A1` names the record) | offer roll (section 3) | the empire's decision the same turn: hire (status 0) or offer (status 4) |
+| 4 | **offered** to the employer: waits, `timer` counts its age | rejected or unaffordable offer; start of the game | hire from the leaders screen (status 0); withdrawn when `timer` passes 29 (status 0xFF) |
+| 0 | hired, idle | hire; arrival; unassign | assignment (status 1) |
+| 1 | hired, assigned or on the way (`timer` = travel turns left) | assignment | arrival (timer 0, stays 1), unassign (0), death |
+| 2 | in limbo (a leader being moved on the screen) | the move | cleared to 0 each turn start of the screen code |
+| 3 | counted like 0, 1, 4 by the limits (no writer found) | - | - |
+| 5 | marooned hero waiting at star `assigned` | new game (star special 8) | rescue (section 7) |
+| 0xFE | dead | death (ship or colony lost) | never |
+
+Counts used by every limit (`count_kind`): leaders of one kind whose employer is the empire and whose status is 0, 1, 3 or 4.
+**At most 4 of a kind per empire** (hired + offered together) and **fewer than 8 leaders in total** for a new offer roll.
+
+## 2. Order inside a turn
+
+The turn driver calls, in this order (relative to each other): the AI's offer decisions and rescues, then the other turn
+steps, then the experience pass, the timers, the AI's assignment of idle leaders (static) and **last, once per empire,
+empire 0 first, the offer roll**. The human's pending offer is shown at the end of the turn (a popup); rejecting it leaves the
+leader offered (status 4), accepting pays the cost and hires.
+
+## 3. The offer roll (empire p, once per turn)
+
+1. **Chance** (percent, `offer_chance`, routine 0x9781D): 0 in the first four turns (stardate x 10 - 35000 < 5). Otherwise
+   `score = (turns since the empire's last offer, or since the start when it never had one) + 1`, **+5** with the race
+   pick at player +0x8B3, **-10** with the pick at +0x8B2; for every employed leader (status 0 or 1) of the empire with the
+   famous-hero skill 0x40: + (level + 1); with 0x80: + (level + 1) x 15 / 10. Then `chance = score / (officers + colony leaders
+   + 1)` (counts of section 1, at least 1; 16-bit signed arithmetic, truncating). Every leader the empire already has lowers it.
+2. **Roll** (0x97A66): only when officers + colony leaders < 8 and the chance is above 0: `rnd(100) - 1 < chance` makes an
+   offer. A chance of 100 or more is certain.
+3. **Pick** (0x97B2D): range = `turns / 5 + 10 + number of empires`, **+10** with the pick +0x8B3, else halved with the pick
+   +0x8B2, at most 67. Up to 101 draws of `rnd(range) - 1` (a draw is a record number): taken when the record is in the pool
+   (status 0xFF, no employer), not record 0x41 or 0x42, and its kind still has room (fewer than 4 of that kind for the empire).
+   The range starts small, so **early offers come from the low record numbers** and the pool opens up as the game goes on.
+4. **Make** (0x97AD4): the empire's `+0x5A1` = the record, `+0xE6A` (last offer, stardate x 10) = now, the record's employer = the
+   empire. No pick found: `+0x5A1` = -1.
+5. **Decision**: the **human** sees a popup (hire price and upkeep shown); hire = pay the cost, status 0, gift technologies;
+   reject = status 4 (offered). The **AI** (control byte not 100) decides at the start of the next turn (section 6).
+
+## 4. Hiring (`commit`, 0x9718F)
+
+`commit(record, empire, hire)`: of the empire's other leaders of the same kind (status not dead / not in the pool) there may be
+at most 4: with 4 present the **oldest offer** (largest positive timer) is released to make room, and with no offer among them
+**nothing happens**. Then timer 0, employer = the empire, status 0 (hire) or 4 (offer). A hire gives the **gift technologies**
+(0x99223): the three tech ids at record +0x2E..+0x30 that the empire is allowed to get; **leader record 0x2F** brings the
+technology of the empire's government class instead (class = government / 2: 0 -> tech #42, 1 -> #92, 2 -> #65, 3 -> #77, other
+classes nothing). A hired ship officer with an officer skill bit 0x10 or 0x20 sets the empire's `+0xE75`. A colony leader
+hired or offered makes the empire's colonies recalculate.
+
+**Cost** = hire value (+0x32) x (level + 1) x 10 (level without the famous option), doubled for the cost-double / no-upkeep
+skills, minus the famous-hero discount, at least 0 ([`economy.md`](economy.md) section "Officer upkeep"; the model ports it
+again and the oracle checks it). Upkeep per turn = (cost + 99) / 100, at least 1 (0 for the two free skills and record 0x41).
+
+## 5. Experience, levels, release, death, timers
+
+- **Experience**: +1 per turn for every record with status 0 or 1 and an employer (0x92FDA). Other gains go through the
+  same routine (0x97C64, amount in BX): the battle code gives a leader on a surviving ship an amount of at least 1 after a battle
+  (static, the exact amount comes from the battle result). A 16-bit signed add, values above 30000 become 30000.
+- **Level**: below 60 -> 0, 150 -> 1, 300 -> 2, 500 -> 3, otherwise 4; 5 from 1000 with the empire's pick +0x8BD (record 66
+  never). The record's flag `level_changed` (+0x38) is set and, for a colony leader at a star, that star's colonies recalculate.
+  The roll routines use the level without the famous flag for pool leaders.
+- **Release** (0x933F2; used when an offer expires, is replaced, or a marooned hero is turned away): the leader goes back to the
+  pool: status 0xFF, employer 0xFF, assigned -1, timer 0, **experience raised to the start of its next level** (0 -> 60 -> 150
+  -> 300 -> 500 -> 1000; nothing at level 5), so a leader that was hired and let go returns stronger; the ship's officer field or
+  the star's leader slot of the employer is cleared (a marooned hero also clears the star's special).
+- **Timers** (0x934CF): status 4 -> timer +1, released when it passes 29 (offered **30 turns** at most, counting the turn it
+  appeared); status 1 with a positive timer -> -1, and a colony leader that reaches 0 recalculates its star.
+- **Death** (0x941C6): when the ship carrying an officer is lost, or the colony leader's colony: status 0xFE, the ship / star slot
+  cleared. Dead leaders are never reused. **Unassign** (0x944A3) = back to idle (status 0).
+- **Assign** (0x98DAD ship, 0x98CEB colony): the previous leader of the ship / star slot goes idle, the leader's old slot is
+  cleared; status 1 and `timer` = **travel turns** (the caller computes them: with no route table in use 0 for the empire's
+  capital star while the leader is idle, otherwise 5; static). A hired idle leader is not assigned by itself: the human
+  assigns it; the AI does (section 6).
+
+## 6. The AI
+
+At the start of the turn the AI (control byte not 100), highest empire first, decides about its pending offer: it **wants** the
+leader when the record has any of: wealth skill (common bits 0x100 / 0x200), research skill (0x1000 / 0x2000, only while the
+empire's `+0x59D` is 0), spy attack (0x4000 / 0x8000) or defence (special bits 0x10000 / 0x20000), spy hunting (0x01 / 0x02),
+famous hero (0x40 / 0x80), command points (0x400 / 0x800), the two espionage-strength bits 0x40000 / 0x80000 (only without the
+pick +0x8B2), or, for a ship officer, helm (special 0x40 / 0x80) or weapons (0x4000 / 0x8000). A wanted leader is **hired** (the
+cost is paid) when `cost + 50 < treasury`; otherwise the leader stays offered (status 4) and the AI never comes back to it.
+Then every star whose special is 0x50 + an AI empire rescues the marooned hero there (section 7). Idle hired leaders are
+assigned afterwards (static): an officer goes to the best unassigned ship of the empire (stronger hull, range, armour,
+computer and more crew experience than the others), a colony leader to the star where the leader's skill is worth most (the
+sum over the empire's colonies of the value the skill works on: industry, research, food, population, morale ...), and a
+leader on a worse ship moves to a better one.
+
+## 7. Marooned heroes and the start of a game
+
+A star with special 8 gets a **marooned hero** (status 5, `assigned` = star) at galaxy creation ([`galaxy-generator.md`](galaxy-generator.md)).
+When the star's special becomes 0x50 + an empire (a ship of that empire arrived), the empire's turn takes it (0x97F8D): with fewer
+than 4 leaders of that kind it is **hired at once, for free, with its gift technologies**, then idle; with 4 or more it is
+released into the pool instead.
+
+With the start option checked by global 0x191CB5 = 2 (the byte the new-game routine tests; its meaning is not named yet,
+hypothesis: the advanced start) the game offers leaders at the start (0x98489): two shuffles of the 67 records (10 and 25 random
+swaps among the first 10 and the first 25 positions); empires with the pick +0x8B2 get **one** record offered (status 4) from the
+first shuffle, all others **two** (the first records of the second shuffle that are still free). The ordinary start save has
+none offered.
+
+## 8. What was not found
+
+No random departure: a leader leaves only by the 30-turn expiry of an offer, by being released as the oldest offer, by dismissal
+on the screens (the same release / unassign routines), or by death with its ship or colony. No upkeep-based quitting was found.
+
+## 9. The 54 skills (table at 0x175215)
+
+Entry layout (18 bytes): index (+3), `mask` u32 (+4), `kind` (+8: 0 common, tested against the u32 at record +0x26; 1 officer and
+2 colony, tested against the u32 at +0x2A and only for leaders of that kind), `value` s16 (+9), `divisor` (+11), `points` (+12,
+the hire value adds it; skills 2 and 3 add 3 or 1 (x2 for the second) by the leader's kind), plus a text-column byte. The skill
+value of an entry in level terms is `((level + 1) + divisor - 1) / divisor x value / 10` (0x94BB2). The table lists the skills in
+pairs (plain / improved). **Role** is what the consumers do (section number of the page that has the formula):
+
+| idx | word, mask | value | pts | role |
+|---|---|---|---|---|
+| 0 | common 0x01 | 20 | 2 | spy hunting (weak; asked by the AI wish list, no other consumer found, hypothesis) |
+| 1 | common 0x02 | 30 | 4 | spy hunting: 3 x (level + 1) percent per turn to uncover an enemy spy ([`espionage.md`](espionage.md)) |
+| 2, 3 | common 0x04, 0x08 | 20, 30 | - | commando: ground combat attack (level + 1) x 2 / x 3 ([`combat.md`](combat.md) 7c) |
+| 4, 5 | common 0x10, 0x20 | 100, 150 | 1, 2 | diplomatic bonus: 10 x (level + 1) or 15 x (level + 1) added to the answer score of an AI that deals with the empire ([`diplomacy.md`](diplomacy.md), callee 0xE5E09) |
+| 10, 11 | common 0x40, 0x80 | 600, 900 | 2, 4 | famous hero: hire discount (level + 1) x 60 / x 90 and +chance of an offer (section 3) |
+| 28, 29 | common 0x100, 0x200 | 100 | 1, 2 | wealth: +10 / +15 BC gross each turn; 0x100 doubles the hire cost, 0x200 has no upkeep ([`economy.md`](economy.md)) |
+| 32, 33 | common 0x400, 0x800 | 20, 30 | 2, 4 | command points: level x 2 + 2 / (level + 1) x 3 ([`economy.md`](economy.md)) |
+| 36, 37 | common 0x1000, 0x2000 | 50, 75 | 2, 4 | research: (level + 1) x 5 / x 7.5 research points per turn ([`economy.md`](economy.md)) |
+| 44, 45 | common 0x4000, 0x8000 | 20, 30 | 3, 6 | spy attack: (level + 1) x 2 / x 3 ([`espionage.md`](espionage.md)) |
+| 48, 49 | common 0x10000, 0x20000 | 20, 30 | 2, 4 | spy defence: level x 2 / x 3 ([`espionage.md`](espionage.md)) |
+| 50, 51 | common 0x40000, 0x80000 | 100, 150 | 2, 4 | espionage strength: + (level + 1) x 10 / x 15 percent to the empire's spy strength factor (0x101BA4; static) |
+| 6, 7 | officer 0x01, 0x02 | 20, 30 | 3, 6 | engineering: combat bonus ((level + 1) x 2 / x 3) |
+| 14, 15 | officer 0x04, 0x08 | 50, 75 | 3, 6 | a combat bonus of (level + 1) x 5 / x 7.5 used by one battle routine (0x35EAE; not named in combat.md) |
+| 18, 19 | officer 0x10, 0x20 | 50, 75 | 2, 4 | galactic lore: combat bonus; hiring one sets the empire's `+0xE75` |
+| 20, 21 | officer 0x40, 0x80 | 50, 75 | 4, 8 | helm: combat bonus (level + 1) x 5 / x 7.5 |
+| 30, 31 | officer 0x100, 0x200 | 10, 15 (div 2) | 1, 2 | navigation: a fleet with the officer moves faster: level / 4 + 1 (0x100) or level / 3 + 1 (0x200) extra speed points (0xFF799; static) |
+| 34, 35 | officer 0x400, 0x800 | 50, 75 | 3, 6 | ordnance: combat bonus |
+| 40, 41 | officer 0x1000, 0x2000 | 20, 30 | 1, 2 | security: ground combat defence (level + 1) x 2 / x 3 ([`combat.md`](combat.md) 7c) |
+| 52, 53 | officer 0x4000, 0x8000 | 50, 75 | 3, 6 | weapons: combat bonus |
+| 8, 9 | colony 0x01, 0x02 | 100, 150 | 2, 4 | pollution: -10 % / -15 % per (level + 1) of the colony's pollution ([`economy.md`](economy.md)) |
+| 12, 13 | colony 0x04, 0x08 | 100, 150 | 3, 6 | food production +(level + 1) x 2 / x 3 per farmer group |
+| 16, 17 | colony 0x10, 0x20 | 100, 150 | 3, 6 | trade / tax income: +(level + 1) x 10 % / x 15 % of the colony's tax base |
+| 22, 23 | colony 0x40, 0x80 | 10, 15 | 1, 2 | ship crew training: the best value per empire (0x14915) raises the crew experience of the empire's ships each turn by the skill value (capped by a table value; static, hypothesis for the exact place) |
+| 24, 25 | colony 0x100, 0x200 | 100, 150 | 3, 6 | industry: +(level + 1) x 2 / x 3 per worker group |
+| 26, 27 | colony 0x400, 0x800 | 100, 150 | 2, 4 | population growth: +(level + 1) x 10 % / x 15 % |
+| 38, 39 | colony 0x1000, 0x2000 | 100, 150 | 3, 6 | research: +(level + 1) x 2 / x 3 per scientist group |
+| 42, 43 | colony 0x4000, 0x8000 | 50, 75 | 4, 8 | morale: level + 1 / level x 3 / 2 + 2 per colony |
+| 46, 47 | colony 0x10000, 0x20000 | 20, 30 | 2, 4 | (no consumer found yet) |
+
+(Where a row says "+(level + 1) x N" for colony skills the formula is the one of [`economy.md`](economy.md); the table's value
+column is the number the routines divide by 10.) Entries with the same mask in several words are different skills: the mask is
+tested against the common word for kind 0 and the special word for kinds 1 and 2.
+
+## 10. Verification
+
+| What | How | Result |
+|---|---|---|
+| 26 checks of leader routines: counts 0x9776C / 0x977AF / 0x9773F, level 0x94951, offer chance 0x9781D, candidate 0x97C2D, pick 0x97B2D, make 0x97AD4, roll 0x97A66, experience 0x97C64 / 0x92FDA / 0x979A0, release 0x933F2, timers 0x934CF, unassign 0x944A3, die 0x941C6, limbo 0x94376, commit 0x9718F, gift 0x99223, assign 0x98CEB / 0x98DAD, cost 0x97A2D, famous bonus 0x9488F, rescue 0x97F8D, AI decision 0xD7442..0xD762E, new game 0x98489 | `check_leaders.py`: random worlds (eight player records, 67 leader records, 12 ships, 12 stars, stardate, generator state; records linked to ships / stars), whole tables, registers, effect lists and random state compared | 0 mismatches over 3 seeds x 4,000 cases; negative control (`--control`, 6 rule values changed) fails; single mutations of the lifetime, the limits, the level starts, the reserved records, the government gift and the famous values all caught |
+| One live turn, pool refresh | `live1` (start save with the stardate raised to turn 100): the model's 10 draws (5 certain rolls, 5 picks) equal the original's recorded generator calls (ranges 45, 35, 35, 35, 35) and the leader table equals the model except the human's rejected offer (status 4) | verified 2026-12-15 |
