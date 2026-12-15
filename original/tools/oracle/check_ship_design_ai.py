@@ -391,6 +391,7 @@ def _cheat_case(self, rng, t, cur, flag, w, p, diff) -> None:
         ships[b + S.D_HULL] = rng.choice([0, 1, 2, 3, 4, 5, 5, 6, 7])
         ships[b + 0x65:b + 0x67] = rng.randrange(nst).to_bytes(2, "little")
     o.write(self.ships, bytes(ships))
+    old_sd = o.r32(C.G_STARDATE)
     sd = rng.choice([0x88DB, 0x88DC, 0x88DB + 5000, 100, 40000, 60000])
     o.w32(C.G_STARDATE, sd)
     o.w8(G_DIFFICULTY, diff)
@@ -411,6 +412,7 @@ def _cheat_case(self, rng, t, cur, flag, w, p, diff) -> None:
     mships = bytearray(ships)
     n = A.ai_ship_upgrade_cheat(w2, rg, p, mq, mships, bytearray(sbuf), hbuf, s16(int.from_bytes(sb[p * 0x3A:p * 0x3A + 2], "little")),
                                 diff, sd, g, self.hull_names)
+    o.w32(C.G_STARDATE, old_sd)                          # the later checks of the case use the world's stardate
     gq = o.read(queue_base, 8 * A.REFIT_QUEUE_BYTES)
     wq = bytearray(queue)
     wq[p * A.REFIT_QUEUE_BYTES:(p + 1) * A.REFIT_QUEUE_BYTES] = mq
