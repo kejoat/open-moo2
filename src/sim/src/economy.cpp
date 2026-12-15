@@ -2,6 +2,8 @@
 #include "openmoo2/sim/economy.hpp"
 
 #include <algorithm>
+#include <array>
+#include <ranges>
 
 #include "economy_internal.hpp"
 
@@ -216,9 +218,8 @@ int Economy::job_output(int c, int job) const {
     const int morale = s_.colonies.i8(c, cMorale);
     std::int64_t total = 0;
     const auto list = pops(c);
-    for (auto it = list.rbegin(); it != list.rend(); ++it) {
-        const std::uint32_t p = *it;
-        if (((p >> 8) & 2) == 0 || static_cast<int>((p >> 7) & 3) != job) {
+    for (const std::uint32_t p : std::views::reverse(list)) {
+        if (((p >> 8) & 2) == 0 || ((p >> 7) & 3) != static_cast<std::uint32_t>(job)) {
             continue;
         }
         const int race = static_cast<int>(p & 0xF);
@@ -229,7 +230,7 @@ int Economy::job_output(int c, int job) const {
         if (((p >> 8) & 4) != 0) {
             s -= static_cast<std::int64_t>(base) * 5;
         }
-        if (morale_applies && !(job != jobIndustry && race == 8)) {
+        if (morale_applies && (job == jobIndustry || race != 8)) {
             s += static_cast<std::int64_t>(base) * morale;
         }
         if (job <= jobIndustry) {
@@ -284,8 +285,8 @@ int Economy::mixed_race_penalty(int c) const {
     }
     int first = -1;
     const auto list = pops(c);
-    for (auto it = list.rbegin(); it != list.rend(); ++it) {
-        const int r = static_cast<int>(*it & 0xF);
+    for (const std::uint32_t word : std::views::reverse(list)) {
+        const int r = static_cast<int>(word & 0xF);
         if (r >= 8) {
             continue;
         }
@@ -478,9 +479,9 @@ void Economy::replicators(int c) {
     // Four steps feed the groups in order: owner race, + other races, + flagged, + special race; each step may only
     // use industry above the industry upkeep of the groups fed so far. ind2 shrinks by t / 2 per step, the original's
     // own bookkeeping (the final industry loss is the full `moved`); the last step does not update ind2 and food2.
-    constexpr int ind_count[4] = {1, 3, 4, 4};  // industry groups from +0x100: owner, special, other, flagged
+    constexpr std::array<int, 4> ind_count{1, 3, 4, 4};  // industry groups from +0x100: owner, special, other, flagged
     for (int k = 0; k < 4; ++k) {
-        const int avail = td(s16(ind2 - sum(0x100, ind_count[k])), 2);
+        const int avail = td(s16(ind2 - sum(0x100, ind_count[static_cast<std::size_t>(k)])), 2);
         if (avail <= 0) {
             break;
         }
@@ -583,9 +584,9 @@ void Economy::bc_upkeep(int c) {
         col.w8(c, cBcUpkeep, 0);
     } else {
         std::int64_t s = 0;
-        for (int b = 0; b < static_cast<int>(kEconomyBuildingIds); ++b) {
-            if (has_building(c, b)) {
-                s += r_.building_upkeep[static_cast<std::size_t>(b)];
+        for (std::size_t b = 0; b < kEconomyBuildingIds; ++b) {
+            if (has_building(c, static_cast<int>(b))) {
+                s += r_.building_upkeep[b];
             }
         }
         const std::int64_t v = (s * 100 + static_cast<std::int64_t>(col.u8(c, cReplicated)) * 100) *

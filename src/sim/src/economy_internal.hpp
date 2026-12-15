@@ -43,7 +43,20 @@ inline constexpr int eventPlague = 16, eventBoom = 17, eventBlackout = 25, event
 [[nodiscard]] constexpr int td(std::int64_t a, std::int64_t b) noexcept {
     return static_cast<int>(tdiv(a, b));
 }
-
+// Overloads for int arguments: the expression stays 32-bit (no implicit widening of a product); the mixed forms
+// keep calls with one 64-bit and one 32-bit argument unambiguous.
+[[nodiscard]] constexpr int td(int a, int b) noexcept {
+    return b == 0 ? 0 : a / b;
+}
+[[nodiscard]] constexpr int td(std::int64_t a, int b) noexcept {
+    return td(a, static_cast<std::int64_t>(b));
+}
+[[nodiscard]] constexpr int td(int a, std::int64_t b) noexcept {
+    return td(static_cast<std::int64_t>(a), b);
+}
+[[nodiscard]] constexpr int s16(int v) noexcept {
+    return static_cast<std::int16_t>(static_cast<std::uint16_t>(v));
+}
 // Level from experience: < 60 -> 0, < 150 -> 1, < 300 -> 2, < 500 -> 3, else 4; 5 from 1000 with the famous pick.
 [[nodiscard]] inline int leader_level(int experience, bool famous) {
     const int e = s16(experience);

@@ -15,8 +15,9 @@ SaveError error(SaveErrorCode code, std::string_view file, std::uint64_t offset,
 
 template <class Rec>
 void fill(sim::RecordTable& table, const std::vector<Rec>& records) {
-    const std::size_t size = static_cast<std::size_t>(table.record_size());
-    for (std::size_t i = 0; i < records.size() && i < static_cast<std::size_t>(table.count()); ++i) {
+    const auto size = static_cast<std::size_t>(table.record_size());
+    const auto slots = static_cast<std::size_t>(table.count());
+    for (std::size_t i = 0; i < records.size() && i < slots; ++i) {
         std::copy(records[i].raw.begin(), records[i].raw.end(),
                   table.bytes().begin() + static_cast<std::ptrdiff_t>(i * size));
     }

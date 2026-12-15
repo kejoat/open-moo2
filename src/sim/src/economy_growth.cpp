@@ -12,7 +12,7 @@ namespace {
 
 // The original's integer square root (binary search; unsigned input, result capped at 0xFFFF).
 int int_sqrt(std::int64_t value) {
-    const std::uint32_t x = static_cast<std::uint32_t>(value);
+    const auto x = static_cast<std::uint32_t>(value);
     if (x >= 0xFFFE0001U) {
         return 0xFFFF;
     }

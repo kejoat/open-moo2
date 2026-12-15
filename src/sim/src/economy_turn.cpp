@@ -37,7 +37,7 @@ int Economy::starving_pop(int c, int race) {
     int pick_job = -1;
     for (int k = 0; k < s_.colonies.u8(c, cPops); ++k) {
         const std::uint32_t w = pop_word(c, k);
-        if (static_cast<int>(w & kPopRace) != race) {
+        if ((w & kPopRace) != static_cast<std::uint32_t>(race)) {
             continue;
         }
         if ((w & 0x180) == 0) {
@@ -171,7 +171,7 @@ void Economy::apply_pop_growth(int c) {
     }
     bool starved = false;
     for (int r = 0; r < 10; ++r) {
-        if (!(r < npl || r >= 8) || col.i16(c, cGrowth + 2 * r) >= 0) {
+        if ((r >= npl && r < 8) || col.i16(c, cGrowth + 2 * r) >= 0) {
             continue;
         }
         starved = true;
@@ -201,7 +201,7 @@ void Economy::apply_pop_growth(int c) {
     const int n = npl - 1;
     for (int i = 0; i < n; ++i) {
         const int j = static_cast<int>(s_.rng.rnd(static_cast<std::uint32_t>(n - i))) + i - 1;
-        std::swap(order[static_cast<std::size_t>(1 + i)], order[static_cast<std::size_t>(1 + j)]);
+        std::swap(order[static_cast<std::size_t>(i) + 1], order[static_cast<std::size_t>(j) + 1]);
     }
     for (const int r : order) {
         const int grow = col.i16(c, cGrowth + 2 * r);
@@ -327,7 +327,7 @@ void Economy::empty_colony(int c) {
         const int planet = planet_of(c);
         for (int p = s_.num_players - 1; p >= 0; --p) {
             for (int n = s_.players.i16(p, 0x40); n > 0; --n) {  // u32 list at +0x42, byte 1 = target planet
-                if (static_cast<int>((s_.players.u32(p, 0x3E + 4 * n) & 0xFFFFU) >> 8) == planet) {
+                if (((s_.players.u32(p, 0x3E + 4 * n) & 0xFFFFU) >> 8) == static_cast<std::uint32_t>(planet)) {
                     return;
                 }
             }
