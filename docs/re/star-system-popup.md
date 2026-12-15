@@ -221,7 +221,7 @@ remake's `draw_star_system_popup` (data test, cases `ignore` / `hover` / `only`)
   whose bit is set in the star byte, joined by ", ", the last two characters cut and ")" appended: for the +0x3F gate the race names,
   for the +0x40 gate the leader names. It is wrapped as a paragraph at the width of the label + 2, line pitch = font height + line
   gap (11 px), box at (15, 49), width = widest line + 13, height = lines x pitch + 5, text at box + (5, 3).
-- Own names for the routines: see `labels.csv` (`fleet_tooltip_print`, `gate_tooltip_print`, `ship_icons_draw`, ...).
+- Own names for the routines: see `labels.csv` (`fleet_tooltip_print`, `gate_tooltip_print`, `system_ship_icons_draw`, ...).
 
 ## Interaction (static + observed)
 

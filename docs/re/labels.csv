@@ -135,7 +135,7 @@ address,name,comment
 0x00121deb,font_draw_char,"Draws one glyph of the current font at (x, y) with the 8 colour slots; returns x + width + horizontal spacing. Verified 2026-12-13."
 0x001449cc,font_glyph_blit,"Assembler glyph blitter: per row 0x80 = end, 0x81..0xFF = skip, 1..0x7F = slot v-1; a second blitter at 0x144a06 treats 0 as transparent. Static."
 0x001212eb,font_draw_styled,"Draws a string with outline passes by style (1 shadow lower right, 2 shadow upper left, 3 thick shadow, 4 outline, 5 thick outline), then the text. Style 1 verified 2026-12-13."
-0x0012a478,picture_draw,"Draws the current frame of a picture: applies its palette part (flag 0x10), dispatches by coding (flags & 3) and translucency (0x08), clipped or not, then advances the frame (loop frame, flag 0x20). Verified 2026-12-13 (docs/re/formats/lbx-images.md)."
+0x0012a478,picture_draw,"Draws the current frame of a picture: applies its palette part (flag 0x10), dispatches by coding (flags & 3) and translucency (0x08), clipped or not, then advances the frame (loop frame, flag 0x20). Verified 2026-12-13 (docs/re/formats/lbx-images.md). #138: draws the current frame, then advances the picture frame counter (wraps to the loop frame). Static (#138)."
 0x0014852c,picture_blit_rle,"Assembler RLE frame blitter: u16 ignored, u16 first row, records (count, value): count 0 = down value rows, else skip value + copy count bytes, even alignment. Verified 2026-12-13."
 0x001485b3,picture_blit_raw,"Assembler raw-bitmap blitter: width*height bytes, 0 transparent. Static."
 0x0012aca4,picture_blit_rle_translucent,"RLE blitter for translucent pictures: values 0xF0..0xFF replace the screen pixel through blend_tables. Static."
