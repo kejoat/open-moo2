@@ -1,0 +1,171 @@
+#pragma once
+// Colony and empire economy of 1.31 (docs/re/economy.md, issue #96): the colony pass (food, industry, research, BC,
+// upkeep, pollution, morale), food shipping, growth, specialty, empire sums and upkeep, officer upkeep, and the turn
+// step that applies it (pop growth, integration, ground forces, empty colonies, production). Pure integer code in the
+// original's arithmetic and order (`/` is C division, truncating toward zero, like the original's idiv), no I/O and no
+// clock (ADR 0005). The state is the original's record layout as bytes (record_table.hpp), so every field can be
+// compared with the model (original/tools/economy.py) and with the original byte for byte.
+#include <cstdint>
+#include <string>
+#include <utility>
+#include <vector>
+
+#include "openmoo2/sim/economy_rules.hpp"
+#include "openmoo2/sim/record_table.hpp"
+#include "openmoo2/sim/rng.hpp"
+
+namespace openmoo2::sim {
+
+// Table shapes of a 1.31 save.
+inline constexpr int kColonyRecord = 0x169, kColonySlotCount = 250;
+inline constexpr int kPlanetRecord = 0x11, kPlanetSlotCount = 360;
+inline constexpr int kStarRecord = 0x71, kStarSlotCount = 72;
+inline constexpr int kLeaderRecord = 0x3B, kLeaderSlotCount = 67;
+inline constexpr int kPlayerRecord = 0xEA9, kPlayerSlotCount = 8;
+inline constexpr int kShipRecord = 0x81, kShipSlotCount = 500;
+inline constexpr int kEventRecord = 9, kEventSlotCount = 36;  // +1 state, +3 u16 target
+
+// Side effects of the turn step that are not changes of the tables (messages, building changes, ship completion); the
+// callers that own those parts handle them. `colony` is the colony slot, `value` a building id or queue code.
+enum class EffectKind : std::uint8_t {
+    pop_removed,
+    pop_integrated,
+    starvation,
+    pop_replaced,
+    no_room,
+    remove_building,
+    destroy_colony,
+    add_building,
+    fix_queue,
+    autobuild,
+    check_can_build,
+    delete_obsolete_planets,
+    ship_completion,
+    delete_from_queue,
+};
+struct Effect {
+    EffectKind kind{};
+    int colony = 0;
+    int value = 0;
+    friend bool operator==(const Effect&, const Effect&) = default;
+};
+
+// The tables the economy reads and writes, as found in a 1.31 save after the original's load fix-ups.
+struct EconomyState {
+    RecordTable colonies{kColonyRecord, kColonySlotCount};
+    RecordTable planets{kPlanetRecord, kPlanetSlotCount};
+    RecordTable stars{kStarRecord, kStarSlotCount};
+    RecordTable leaders{kLeaderRecord, kLeaderSlotCount};
+    RecordTable players{kPlayerRecord, kPlayerSlotCount};
+    RecordTable events{kEventRecord, kEventSlotCount};
+    RecordTable ships{kShipRecord, kShipSlotCount};
+    int num_colonies = 0;
+    int num_players = 0;
+    int num_ships = 0;
+    int difficulty = 0;
+    Rng rng{};                         // the game's generator (turn step)
+    std::vector<Effect> effects{};     // see Effect
+    std::vector<std::string> notes{};  // unmodelled situations met (ship completion, repeated buildings, ...)
+
+    // What the original's load routine changes after reading the tables (economy-relevant part): a non-zero u16 at
+    // player +0x2E moves into the u32 research store, and the player bytes +0x897.. become 0xFF.
+    void apply_load_fixups();
+    // Sum of the out-of-range accesses of all tables (0 for every valid save).
+    [[nodiscard]] std::uint32_t faults() const noexcept;
+};
+
+class Economy {
+public:
+    Economy(EconomyState& state, const EconomyRules& rules) : s_(state), r_(rules) {}
+
+    // ---- the colony pass (docs/re/economy.md "Colony step") ----
+    // The whole pass in the original's order (colonies, food shipping, growth + specialty, empire sums + upkeep,
+    // counters); run at every turn end, after loading and after changes on the screens.
+    void all_colony_calculations();
+    // One colony's step (food, industry, research, BC, upkeep, pollution, morale).
+    void colony_pass(int c);
+    // Colony slots the pass visits, highest first: owner set and +6 clear.
+    [[nodiscard]] std::vector<int> live_colonies() const;
+
+    // ---- steps of the pass, public for tests ----
+    void food_shipping(int player);
+    void population_growth(int c);
+    void specialty(int c);
+    void player_stats(int player);
+    void player_upkeep(int player);
+
+    // ---- the turn step (docs/re/economy.md "Applying the turn") ----
+    void apply_colony_changes(int c, bool production = true, bool spy_added = false);
+    // Every colony with an owner and +6 clear, lowest slot first.
+    void apply_all_colony_changes(bool spy_added = false);
+
+    // ---- lookups ----
+    [[nodiscard]] int planet_of(int c) const { return s_.colonies.i16(c, 2); }
+    [[nodiscard]] int star_of(int c) const { return s_.planets.u8(planet_of(c), 2); }
+    [[nodiscard]] int owner(int c) const { return s_.colonies.i8(c, 0); }
+    [[nodiscard]] bool has_building(int c, int id) const { return s_.colonies.u8(c, 0x136 + id) != 0; }
+    [[nodiscard]] bool knows(int player, int tech) const { return s_.players.u8(player, 0x117 + tech) == 3; }
+    [[nodiscard]] bool is_ai(int player) const { return s_.players.u8(player, 0x28) != 100; }
+    [[nodiscard]] std::vector<std::uint32_t> pops(int c) const;
+    [[nodiscard]] bool production_blackout(int c) const;
+    [[nodiscard]] bool blockaded(int c) const;
+    [[nodiscard]] bool research_stopped(int c) const;
+    [[nodiscard]] int colony_officer(int c) const;
+    [[nodiscard]] int officer_level(int leader) const;
+    [[nodiscard]] int colony_race_max_pop(int c, int race) const;
+
+    // ---- officers (docs/re/economy.md "Officer upkeep") ----
+    [[nodiscard]] int officer_upkeep(int player, int leader) const;
+
+private:
+    [[nodiscard]] bool event_active(int rec) const;
+    [[nodiscard]] int event_target(int rec) const { return s_.events.u16(rec, 3); }
+    [[nodiscard]] bool colony_event(int rec, int c) const { return event_active(rec) && event_target(rec) == c; }
+    [[nodiscard]] int gravity_factor(int c, int race, int fallback) const;
+    [[nodiscard]] int food_per_farmer_x2(int c, int player) const;
+    [[nodiscard]] int industry_per_worker(int c, int player) const;
+    [[nodiscard]] int research_per_scientist(int c) const;
+    [[nodiscard]] int pop_base(int c, int job, int race) const;
+    [[nodiscard]] int job_output(int c, int job) const;
+    void environment(int c);
+    [[nodiscard]] int mixed_race_penalty(int c) const;
+    void morale(int c);
+    void upkeep_groups(int c, bool food);
+    void industry_production(int c);
+    void food_production(int c);
+    void replicators(int c);
+    void research_production(int c);
+    void industry_to_tax(int c);
+    void bc_production(int c);
+    void bc_upkeep(int c);
+
+    // growth and shipping
+    [[nodiscard]] int race_max_pop(int size, int ptype, int race) const;
+    [[nodiscard]] bool leader_at_blackout(int leader) const;
+    [[nodiscard]] int tribute(int to, int from) const;
+    [[nodiscard]] int famous_bonus(int player) const;
+    [[nodiscard]] int officer_cost(int player, int leader) const;
+
+    // turn step
+    void apply_pop_growth(int c);
+    void apply_integration(int c);
+    void produce_ground_military(int c);
+    void empty_colony(int c);
+    void apply_production(int c, bool spy_added);
+    [[nodiscard]] int new_pop_job(int c, int race);
+    [[nodiscard]] int starving_pop(int c, int race);
+    void remove_pop(int c, int k);
+    [[nodiscard]] std::uint32_t pop_word(int c, int k) const { return s_.colonies.u32(c, 0x0C + 4 * k); }
+    void set_pop_word(int c, int k, std::uint32_t v) { s_.colonies.w32(c, 0x0C + 4 * k, v); }
+    [[nodiscard]] int product_cost(int c, int q) const;
+    [[nodiscard]] int govt_cost_reduction(int player, int cost) const;
+    [[nodiscard]] int max_pop_for_player(int planet, int player) const;
+    [[nodiscard]] bool room_for_another(int c, int race) const;
+    [[nodiscard]] std::pair<bool, bool> complete_troop(int c, int q);
+    void treasury_add(int player, int amount);
+
+    EconomyState& s_;
+    const EconomyRules& r_;
+};
+
+}  // namespace openmoo2::sim

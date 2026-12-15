@@ -1,0 +1,63 @@
+# Colony and empire economy rule values, Classic = official 1.31 (docs/re/economy.md; format: docs/tools/rule-tables.md).
+# Numbers only. Own names. Which building or technology gives what stays in the code (structure); the per-class,
+# per-size, per-government and per-difficulty numbers are here.
+# Version differences: none known between 1.30 and 1.31 (the colony module of 1.40b23 has equal values; its turn
+# order differs, docs/re/fixes-140b23.md item 12). Later overlay sets, not this file.
+openmoo2-rules 1
+ruleset classic-1.31
+
+# ---- per-colony production ---------------------------------------------------------------------------------------
+# columns = mineral class 0 ultra poor .. 4 ultra rich: industry per worker
+table economy.mineral_industry 1 5
+  1 2 3 5 8
+# columns = planet type 0..9: food per farmer (whole food) before the farmer doubling
+table economy.climate_food 1 10
+  0 0 0 1 1 2 2 1 2 3
+# columns = difficulty 0..4: bonus per pop of an AI empire in 1/20 units
+table economy.ai_production_bonus 1 5
+  -10 0 10 20 40
+# columns = difficulty 0..4: bonus to the tax rate of an AI empire
+table economy.ai_tax_bonus 1 5
+  0 0 1 2 3
+# columns = mineral class 0..4: flat industry of the deep mining building
+table economy.deep_mining_bonus 1 5
+  5 8 10 15 20
+# columns = planet size 0..4: pollution a colony absorbs (doubled with the matching technology)
+table economy.pollution_tolerance 1 5
+  2 4 6 8 10
+
+# ---- morale and upkeep -------------------------------------------------------------------------------------------
+# columns = government 0..7: base morale in 5 percent steps
+table economy.government_morale 1 8
+  -4 -4 -4 0 0 0 0 0
+# columns = government class (government / 2) 0..3: morale without a capital
+table economy.no_capital_morale 1 4
+  -10 -7 -4 4
+# columns = government 0..7: morale of a colony with building 2 or 22 (ground force buildings)
+table economy.barracks_morale 1 8
+  4 4 4 4 0 0 0 0
+# columns = effective planet type 0..9: surcharge on the building upkeep in percent
+table economy.maintenance_percent 1 10
+  50 25 0 25 0 0 0 0 0 0
+# columns = building id 0..48: upkeep in BC per turn
+table economy.building_upkeep 1 49
+  0 1 2 5 4 3 3 1 3 0 2 0 3 8 2 1 10 0 3 3 1 2 1 5 3 2 2 2 1 2 2 3 1 3 3 1 2 0 2 1 2 4 6 4 0 3 3 2 0
+# columns = building id 0..48: cost in BC
+table economy.building_cost 1 49
+  0 60 150 1000 200 150 200 60 1000 200 100 200 250 200 500 60 200 500 250 250 120 60 60 500 200 120 120 200 80 150 150 250 80 200 200 60 150 120 100 80 400 2500 1000 150 250 300 200 150 800
+
+# ---- population --------------------------------------------------------------------------------------------------
+# columns = planet size 0..4: base of the maximum population
+table economy.size_pop_base 1 5
+  5 10 15 20 25
+# columns = planet type 0..9: climate percent of the maximum population
+table economy.climate_pop_percent 1 10
+  25 25 25 25 25 25 40 60 80 100
+
+# ---- integration and ground forces -------------------------------------------------------------------------------
+# columns = government 0..7: integration progress per turn (240 integrate one pop)
+table economy.integration_rate 1 8
+  30 60 30 60 60 120 12 16
+# columns = planet size 0..7: base of the ground force limit
+table economy.ground_force_base 1 8
+  5 10 15 20 25 10 20 30
