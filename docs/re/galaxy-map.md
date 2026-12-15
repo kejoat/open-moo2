@@ -198,6 +198,17 @@ animation counter that moves every pass is only used by the movement lines). Ico
 last list entry to the first, so the first is on top; the clip is the map window; blitter rules as for stars. A fleet
 selected in the fleet popup is drawn only on every other pass (blinking; not reproduced, the popups are not there).
 
+**Icon order (verified 2026-12-15, issue #130).** The icon list is not kept in fleet order: after it is built, and only
+when it holds an icon in transit (slot 5), the original sorts it by slot number, highest first, with its C library's
+`qsort` (comparison: second slot minus first slot). That sort is not stable, so the order of equal slots (and with it
+the icon that ends up on top of the overlapping slots 2 and 3, since the first icon of the list is drawn last) follows
+from the algorithm: fewer than 16 icons: a shell sort with the gaps 3 and 1 (insertion with a step of one gap);
+16 or more: a quicksort whose pivot is the middle element (30 to 42 icons: median of first, middle, last; more than 42:
+median of three medians of three, spaced n/8 apart), moved to the first place, with a partition that gathers equal
+elements at both ends and moves them to the middle afterwards, handling the smaller part first. Reproduced in
+`sim::sort_icons`; the order of a 19-icon capture (ten fleets at one star) comes out exactly, and the home-star icons
+of that capture match pixel for pixel (before, the list was kept in ship order).
+
 **Not reproduced.** The small icons the original draws beside stars for some flags of the star record (explored-star
 marks), the selection blink, and the lines selected through the fleet popup.
 

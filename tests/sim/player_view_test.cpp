@@ -230,12 +230,44 @@ TEST_CASE("fleets: movement line and eta of own and foreign fleets (#113)", "[si
     g.colonies = {{.owner = 0, .star = 1}, {.owner = 5, .star = 0, .outpost = true}};
     const sim::GalaxyView v = sim::galaxy_view(g, 0);
     REQUIRE(v.fleets.size() == 5);
-    CHECK(v.fleets[0].line_to == 2);
-    CHECK(v.fleets[0].eta == 4);
-    CHECK(v.fleets[1].line_to == 3);
-    CHECK(v.fleets[1].eta == -1);     // ordered, not yet moving: no text
-    CHECK(v.fleets[2].line_to == 1);  // foreign, the viewer has a colony at the destination
-    CHECK(v.fleets[2].eta == 2);
-    CHECK(v.fleets[3].line_to == 0);  // foreign, an outpost at the destination
-    CHECK(v.fleets[4].line_to == sim::kNoStar);
+    // The list is sorted by slot (transit first), so look the fleets up by owner; the ordered fleet of the viewer is
+    // the one that is not in transit.
+    const auto of = [&](std::uint8_t owner, bool in_transit) -> const sim::FleetSight& {
+        const auto it = std::find_if(v.fleets.begin(), v.fleets.end(), [&](const sim::FleetSight& f) {
+            return f.owner == owner && (f.spot == sim::FleetSpot::in_transit) == in_transit;
+        });
+        REQUIRE(it != v.fleets.end());
+        return *it;
+    };
+    CHECK(of(0, true).line_to == 2);
+    CHECK(of(0, true).eta == 4);
+    CHECK(of(0, false).line_to == 3);
+    CHECK(of(0, false).eta == -1);    // ordered, not yet moving: no text
+    CHECK(of(2, true).line_to == 1);  // foreign, the viewer has a colony at the destination
+    CHECK(of(2, true).eta == 2);
+    CHECK(of(3, true).line_to == 0);  // foreign, an outpost at the destination
+    CHECK(of(4, false).line_to == sim::kNoStar);
+}
+
+// #130: the original's icon list is sorted by slot with an unstable sort; this is the order it produced for 19 icons
+// (ids = ship numbers) in a capture with a crowded home star.
+TEST_CASE("fleets: the icon list is sorted like the original's sort (#130)", "[sim][view][fleets]") {
+    const std::pair<std::uint8_t, sim::FleetSpot> input[] = {
+        {6, sim::FleetSpot::star_second},  {9, sim::FleetSpot::star_primary},  {12, sim::FleetSpot::star_second},
+        {22, sim::FleetSpot::star_second}, {23, sim::FleetSpot::star_third},   {24, sim::FleetSpot::star_third},
+        {25, sim::FleetSpot::star_third},  {26, sim::FleetSpot::star_third},   {27, sim::FleetSpot::star_third},
+        {28, sim::FleetSpot::star_third},  {29, sim::FleetSpot::star_third},   {30, sim::FleetSpot::star_third},
+        {31, sim::FleetSpot::star_third},  {34, sim::FleetSpot::star_primary}, {35, sim::FleetSpot::star_primary},
+        {37, sim::FleetSpot::in_transit},  {38, sim::FleetSpot::in_transit},   {40, sim::FleetSpot::in_transit},
+        {41, sim::FleetSpot::in_transit}};
+    std::vector<sim::FleetSight> v;
+    for (const auto& [id, spot] : input) {
+        v.push_back({.owner = id, .spot = spot});
+    }
+    sim::sort_icons(v);
+    const std::vector<int> expected = {37, 38, 41, 40, 26, 27, 29, 30, 31, 28, 23, 24, 25, 22, 6, 12, 35, 34, 9};
+    REQUIRE(v.size() == expected.size());
+    for (std::size_t i = 0; i < v.size(); ++i) {
+        CHECK(v[i].owner == expected[i]);
+    }
 }

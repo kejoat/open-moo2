@@ -3,6 +3,8 @@
 #include <algorithm>
 #include <cstdlib>
 #include <optional>
+#include <tuple>
+#include <utility>
 
 namespace openmoo2::sim {
 namespace {
@@ -182,6 +184,143 @@ bool line_visible(const GameState& state, PlayerId viewer, const Ship& head, std
                        [&](const ColonySite& c) { return c.star == dest && (c.owner == viewer || c.outpost); });
 }
 
+// The original orders its icon list with its C library's qsort (a shell sort with the gaps 3 and 1 below 16 elements,
+// else a quicksort with median-of-3 / median-of-9 pivots and the smaller part first), by slot number, highest first
+// (docs/re/galaxy-map.md "Icon order"). It is not stable, and the icon drawn on top of overlapping slots depends on the
+// exact result, so the algorithm is reproduced as it is. `v` is sorted in place; indices stand for the pointers.
+class IconSorter {
+public:
+    explicit IconSorter(std::vector<FleetSight>& v) : v_(v) {}
+
+    void run() {
+        std::vector<std::pair<std::size_t, std::size_t>> stack;
+        std::size_t base = 0;
+        std::size_t n = v_.size();
+        for (;;) {
+            if (n > 1) {
+                if (n < 16) {
+                    shell(base, n);
+                } else {
+                    partition_step(base, n, stack);
+                    continue;
+                }
+            }
+            if (stack.empty()) {
+                return;
+            }
+            std::tie(base, n) = stack.back();
+            stack.pop_back();
+        }
+    }
+
+private:
+    // Positive when `a` has to move behind `b`: the higher slot number goes first.
+    int cmp(std::size_t a, std::size_t b) const { return static_cast<int>(v_[b].spot) - static_cast<int>(v_[a].spot); }
+    void swap_ranges(std::size_t a, std::size_t b, std::size_t len) {
+        for (std::size_t k = 0; k < len; ++k) {
+            std::swap(v_[a + k], v_[b + k]);
+        }
+    }
+    std::size_t median(std::size_t a, std::size_t b, std::size_t c) const {
+        if (cmp(a, b) > 0) {
+            if (cmp(a, c) > 0) {
+                return cmp(b, c) > 0 ? b : c;
+            }
+            return a;
+        }
+        if (cmp(a, c) >= 0) {
+            return a;
+        }
+        return cmp(b, c) > 0 ? c : b;
+    }
+    void shell(std::size_t base, std::size_t n) {
+        const std::size_t end = base + n;
+        for (std::size_t gap = 3; gap > 0; gap = gap == 3 ? 1 : 0) {
+            for (std::size_t p = base + gap; p < end; p += gap) {
+                std::size_t e = p;
+                while (e > base && cmp(e - gap, e) > 0) {
+                    std::swap(v_[e], v_[e - gap]);
+                    e -= gap;
+                }
+            }
+        }
+    }
+    void partition_step(std::size_t& base, std::size_t& n, std::vector<std::pair<std::size_t, std::size_t>>& stack) {
+        std::size_t mid = base + (n >> 1);
+        if (n > 29) {
+            std::size_t first = base;
+            std::size_t last = base + n - 1;
+            if (n > 42) {
+                const std::size_t step = n >> 3;
+                first = median(base, base + step, base + 2 * step);
+                mid = median(mid - step, mid, mid + step);
+                last = median(last - 2 * step, last - step, last);
+            }
+            mid = median(first, mid, last);
+        }
+        std::swap(v_[base], v_[mid]);
+        const std::size_t pivot = base;  // the pivot stays at the first place while the two sides are sorted out
+        std::size_t left = base;
+        std::size_t left_equal = base;
+        // Indices can run one past the ends, so the right side uses signed ones.
+        auto j = static_cast<std::ptrdiff_t>(base + n - 1);
+        auto right_equal = j;
+        const auto L = [&] { return static_cast<std::ptrdiff_t>(left); };
+        for (;;) {
+            while (L() <= j) {
+                const int r = cmp(left, pivot);
+                if (r > 0) {
+                    break;
+                }
+                if (r == 0) {
+                    std::swap(v_[left], v_[left_equal]);
+                    ++left_equal;
+                }
+                ++left;
+            }
+            while (L() <= j) {
+                const int r = cmp(static_cast<std::size_t>(j), pivot);
+                if (r < 0) {
+                    break;
+                }
+                if (r == 0) {
+                    std::swap(v_[static_cast<std::size_t>(j)], v_[static_cast<std::size_t>(right_equal)]);
+                    --right_equal;
+                }
+                --j;
+            }
+            if (L() > j) {
+                break;
+            }
+            std::swap(v_[left], v_[static_cast<std::size_t>(j)]);
+            ++left;
+            --j;
+        }
+        const std::size_t end = base + n;
+        const std::size_t left_run = std::min(left_equal - base, left - left_equal);
+        swap_ranges(base, left - left_run, left_run);
+        // Equal elements collected on the right side move to the end the same way.
+        const auto right_len = static_cast<std::size_t>(right_equal - j);
+        const auto after_equal = static_cast<std::size_t>(static_cast<std::ptrdiff_t>(end) - right_equal - 1);
+        const std::size_t k = std::min(right_len, after_equal);
+        swap_ranges(left, end - k, k);
+        const std::size_t left_size = left - left_equal;
+        const std::size_t right_base = end - right_len;
+        if (right_len >= left_size) {
+            stack.emplace_back(right_base, right_len);
+            n = left_size;
+        } else if (left_size <= 1) {
+            n = 0;
+        } else {
+            stack.emplace_back(base, left_size);
+            base = right_base;
+            n = right_len;
+        }
+    }
+
+    std::vector<FleetSight>& v_;
+};
+
 std::vector<FleetSight> fleet_sights(const GameState& state, PlayerId viewer, const Empire& me) {
     std::vector<Group> groups = group_ships(state);
     if (!me.omniscient) {
@@ -252,10 +391,18 @@ std::vector<FleetSight> fleet_sights(const GameState& state, PlayerId viewer, co
         }
         out.push_back(f);
     }
+    // Only a list with an icon in transit is sorted (by the original's own, unstable sort).
+    if (std::any_of(out.begin(), out.end(), [](const FleetSight& f) { return f.spot == FleetSpot::in_transit; })) {
+        sort_icons(out);
+    }
     return out;
 }
 
 }  // namespace
+
+void sort_icons(std::vector<FleetSight>& fleets) {
+    IconSorter(fleets).run();
+}
 
 GalaxyView galaxy_view(const GameState& state, PlayerId viewer) {
     GalaxyView v;

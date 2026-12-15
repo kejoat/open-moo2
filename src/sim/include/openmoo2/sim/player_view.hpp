@@ -62,6 +62,10 @@ struct GalaxyView {
     std::vector<FleetSight> fleets{};
 };
 
+// The original's order of the icon list: sorted by slot number, highest first, with its own unstable sort (shell sort
+// below 16 icons, quicksort above); the icon on top of overlapping slots depends on it (docs/re/galaxy-map.md).
+void sort_icons(std::vector<FleetSight>& fleets);
+
 [[nodiscard]] GalaxyView galaxy_view(const GameState& state, PlayerId viewer);
 
 }  // namespace openmoo2::sim
