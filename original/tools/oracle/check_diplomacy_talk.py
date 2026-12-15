@@ -27,9 +27,12 @@ import check_diplomacy_ai as AI  # noqa: E402
 import check_research as CR  # noqa: E402
 import check_research_ai as CRA  # noqa: E402
 from moo2rng import Moo2Rng  # noqa: E402
+from galaxygen import watcom_qsort  # noqa: E402
 from oracle.emu import OracleError  # noqa: E402
 
-ADDR = dict(swap=0x252C5, partner=0x27A3D)
+ADDR = dict(swap=0x252C5, partner=0x27A3D, offer=0x4F93B, wartalk=0x4F694)
+STUB_SEEN, STUB_STAR, STUB_STAR_OK, STUB_QUEUE, STUB_QSORT = 0xDBDB8, 0xE5BE3, 0xE4A09, 0x54CC0, 0x133EF4
+G_OFFER_BC, G_OFFER_STAR, G_OFFER_KIND, G_OFFER_TECH = 0x193580, 0x193582, 0x193584, 0x193587
 G_RIVALS = 0x1A310C
 
 
@@ -50,6 +53,48 @@ class TalkCheck(C.Check):
         self.galaxy = 0
         self.mlog: list = []
         self.mmodel: list = []
+        self.tier_rank = tuple(self.o.r8(0x17591A + 0x17 * f) for f in range(-1, 83))
+        self.seen: dict = {}
+        self.stars: tuple = (-1,)
+        self.star_ok: tuple = (0,)
+        self.o.replace(STUB_SEEN, self._seen_stub)
+        self.o.replace(STUB_STAR, self._star_stub)
+        self.o.replace(STUB_STAR_OK, self._star_ok_stub)
+        self.o.replace(STUB_QUEUE, self._queue_stub)
+        self.o.replace(STUB_QSORT, self._qsort_stub)
+
+    def _qsort_stub(self, o, regs):
+        """The C library sort of the original (0x133EF4) swaps with segment-register string moves that Unicorn does not run
+        without a descriptor table; it is replaced by the ported library sort (galaxygen.watcom_qsort, verified there against
+        recorded games) in the emulator, and the model uses the same port."""
+        base, n, size, cmp = regs["eax"], regs["edx"], regs["ebx"], regs["ecx"]
+        if cmp != 0x26D12 or size != 5:
+            raise OracleError(f"unexpected sort call {cmp:#x} size {size}")
+        items = [o.read(base + size * i, size) for i in range(n)]
+        key = lambda e: int.from_bytes(e[:4], "little")  # noqa: E731
+        watcom_qsort(items, lambda x, y: D.s32(key(y) - key(x)), True)
+        for i, e in enumerate(items):
+            o.write(base + size * i, e)
+        return None
+
+    def _seen_stub(self, o, regs):
+        a, b = regs["eax"] & 0xFFFF, regs["edx"] & 0xFFFF
+        self.mlog.append(("seen", a, b))
+        return self.seen.get((a, b), 0)
+
+    def _star_stub(self, o, regs):
+        a, b, c = regs["eax"] & 0xFFFF, regs["edx"] & 0xFFFF, regs["ebx"] & 0xFFFF
+        self.mlog.append(("star", a, b, c))
+        return self.stars[(a + 2 * b + 5 * c) % len(self.stars)] & 0xFFFFFFFF
+
+    def _star_ok_stub(self, o, regs):
+        a, b, c = D.s32(regs["eax"]), regs["edx"] & 0xFFFF, regs["ebx"] & 0xFFFF
+        self.mlog.append(("star_ok", a, b, c))
+        return self.star_ok[(a + b + c) % len(self.star_ok)]
+
+    def _queue_stub(self, o, regs):
+        self.mlog.append(("queue_offer", regs["eax"] & 0xFFFF, regs["edx"] & 0xFFFF))
+        return None
 
     def _forced_rnd(self, o, regs):
         return self.frng.rnd(regs["eax"] & 0xFFFFFFFF)
@@ -62,7 +107,23 @@ class TalkCheck(C.Check):
             d.difficulty = (diff + 1) % 5
         d.research = (rt, self.ai)
         d.tech_options = self.opts
+        tier = tuple(x + 1 if (self.control and i == 5) else x for i, x in enumerate(self.tier_rank))
+        d.tables = dataclasses.replace(d.tables, tier_rank=tier)
         self.mmodel = []
+
+        def seen(a, b):
+            self.mmodel.append(("seen", a, b))
+            return self.seen.get((a, b), 0)
+
+        def star(a, b, c):
+            self.mmodel.append(("star", a, b, c))
+            return self.stars[(a + 2 * b + 5 * c) % len(self.stars)]
+
+        def star_ok(a, b, c):
+            self.mmodel.append(("star_ok", a, b, c))
+            return bool(self.star_ok[(a + b + c) % len(self.star_ok)])
+        d.seen_systems, d.star_offer, d.star_offer_ok = seen, star, star_ok
+        d.effects = AI._Log(self.mmodel)
         if self.forced:
             self.frng = AI.ForcedRng(self.fseed, state)
             d.rng = AI.ForcedRng(self.fseed, state)
@@ -83,6 +144,8 @@ class TalkCheck(C.Check):
             base = p * D.REC
             for k in range(0xCC):
                 t[base + 0x117 + k] = rng.choice([0, 1, 3, 3, 3, rng.randrange(256)])
+                if self.rt.app_field[k] == -1:               # no real record knows an app without a field (as in check_research_ai)
+                    t[base + 0x117 + k] = 0
             t[base + T.O_GOV] = rng.choice([0, 0, 1, 2, 4, 6, rng.randrange(256)])
             t[base + T.O_PICK_B2] = rng.choice([0, 0, 0, 1])
             t[base + D.O_CTL] = rng.choice([100, 3, 4, 5, 0, 1, 2, 3, 4])
@@ -134,12 +197,56 @@ class TalkCheck(C.Check):
                 if g.rnd(100) <= 40 and g.rnd(4) <= 3:
                     break
         go("swap", lambda: o.call(ADDR["swap"]), lambda d: T.tech_swap(d), case=n, state=st2)
+        self.seen = {(x, y): rng.choice([0, 0, 1, 2, 5, 40]) for x in range(8) for y in range(8)}
+        self.stars = tuple(rng.choice([-1, 0, 5, 200, 0xFF, 0x1FF, -2, 7]) for _ in range(rng.choice([1, 3, 5])))
+        self.star_ok = tuple(rng.choice([0, 1, 1]) for _ in range(rng.choice([1, 3])))
+        for p in range(D.SLOTS):
+            base = p * D.REC
+            t[base + T.O_UPKEEP:base + T.O_UPKEEP + 4] = rng.choice([0, 5, 10, 50, 300, 5000, 100000, rng.getrandbits(32)]).to_bytes(4, "little")
+            t[base + T.O_TREASURY:base + T.O_TREASURY + 4] = (rng.choice([0, 5, 99, 100, 1000, 50000, -300, 40000000, rng.getrandbits(32)]) & 0xFFFFFFFF).to_bytes(4, "little")
+            for o2 in range(8):
+                t[base + T.O_V717 + o2] = rng.choice([0, 5, 9, 10, 11, 20, 60, 255, rng.randrange(256)])
+                t[base + T.O_V7EE + o2] = rng.choice([0, 5, 0xF0, rng.randrange(256)])
+        oa, ob = C.pair(rng, n)
+        lvl = rng.choice([-3, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 14, rng.randrange(-5, 20)])
+        k4, s1, s2, s3 = (rng.choice([0, 1, 1]) for _ in range(4))
+        go("offer", lambda: _call_offer(o, self, oa, ob, lvl, k4, s1, s2, s3), lambda d: _offer_model(d, self, oa, ob, lvl, k4, s1, s2, s3),
+           case=(oa, ob, lvl, k4, s1, s2, s3))
+        go("wartalk", lambda: o.call(ADDR["wartalk"], eax=oa, edx=ob), lambda d: _wartalk_model(d, self, oa, ob), case=(oa, ob))
         a = rng.randrange(n)
         sd2 = rng.choice([35150, 35151, 36000, 40000, 35149, stardate])
         go("partner", lambda: _call_partner(o, a), lambda d: _partner_model(d, a, self), case=a, stardate=sd2)
 
 
 _last: dict = {}
+
+
+def _wartalk_model(d, chk, a, b):
+    before = d.u8(a, T.O_MSG, b)
+    T.war_talk(d, a, b)
+    after = d.u8(a, T.O_MSG, b)
+    k = {0x53: "  wartalk message 0x53 (nothing offered)", 0x54: "  wartalk message 0x54", 0x55: "  wartalk message 0x55"}.get(after if after != before or d.u8(a, T.O_V717, b) == 0 else 0, "  wartalk no talk")
+    chk.counts[k] = chk.counts.get(k, 0) + 1
+
+
+def _call_offer(o, chk, a, b, lvl, k4, s1, s2, s3):
+    r = o.call(ADDR["offer"], eax=a, edx=b, ebx=lvl & 0xFFFF, ecx=k4, stack=(s1, s2, s3))
+    got = (r.eax & 0xFFFFFFFF, o.r16(G_OFFER_BC), o.r16(G_OFFER_STAR), o.r8(G_OFFER_KIND), o.r8(G_OFFER_TECH))
+    want = _last["offer"]
+    if got != want:
+        raise OracleError(f"offer result {got} != model {want}")
+    ret = got[0]
+    kinds = {1: "ok"}
+    chk.counts["  offer ok" if ret == 1 else "  offer none"] = chk.counts.get("  offer ok" if ret == 1 else "  offer none", 0) + 1
+    if ret == 1:
+        k = "  offer kind bc" if got[1] else "  offer kind star" if got[2] != 0xFFFF else "  offer kind treaty" if got[3] else "  offer kind tech"
+        chk.counts[k] = chk.counts.get(k, 0) + 1
+    return r
+
+
+def _offer_model(d, chk, a, b, lvl, k4, s1, s2, s3):
+    ret = T.offer_assembly(d, a, b, lvl, k4, s1, s2, s3)
+    _last["offer"] = (ret, d.offer_globals[0], d.offer_extra[0], d.offer_extra[1], d.offer_globals[1])
 
 
 def _call_partner(o, a):
