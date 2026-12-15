@@ -5,9 +5,11 @@
 //   <save.GAM> <colony slot> <capture.png> [ignore=x,y,w,h]...
 //
 // Every layer the remake draws is compared pixel for pixel with the capture where it writes a colour (index below
-// 0xF0: translucent pixels need the original's blend tables and the panel is not darkened yet). Pixels of other layers
-// that cover it later are handled by drawing the layers in the original's order into one sentinel surface per group;
-// `ignore` rectangles hold things the remake does not draw yet (texts, roads, vegetation, military icons ...).
+// 0xF0; the panel is not darkened yet). Pixels of other layers that cover it later are handled by drawing the layers
+// in the original's order into one sentinel surface per group; `ignore` rectangles hold things the remake does not
+// draw yet (texts, roads, vegetation, military icons ...). The blend tables are checked on the translucent pixels of
+// the buildings and satellites (their pads): the result over the backdrop must equal the capture wherever no road or
+// plant, which the remake does not draw yet, lay under the pad.
 #include <catch2/catch_test_macros.hpp>
 #include <fstream>
 #include <iterator>
@@ -27,6 +29,8 @@ using namespace openmoo2;
 namespace {
 
 constexpr std::uint8_t kSentinel = 0xFF;
+// Share of the blended pad pixels that must equal the capture: the rest lies over roads and plants (not drawn yet).
+constexpr int kPadEqualPercent = 80;
 
 // Text drawn by the original on every colony screen and not by the remake yet: the title, the population text, the
 // production panel's texts, the system panel (left box), the officer / military / morale readouts and the roads and
@@ -130,6 +134,54 @@ TEST_CASE("colony screen: the layers equal DOSBox captures of the original (need
                 }
             }
         }
+        // Translucent pixels: draw buildings and satellites over the backdrop and note the pixels whose last write was
+        // a blend class; they must equal the capture (roads and plants under a pad are not drawn, hence a ratio).
+        ui::Surface pad;
+        ui::draw_colony_backdrop(pad, **art);
+        std::vector<char> blended(640U * 480U, 0);
+        const auto put = [&](const render::Sprite& sprite, render::Point at) {
+            pad.draw(sprite, at);
+            if (sprite.coding != render::Sprite::Coding::rle) {
+                return;
+            }
+            for (const render::SpriteRun& run : sprite.runs) {
+                for (std::uint32_t k = 0; k < run.count; ++k) {
+                    const std::int32_t x = at.x + run.column + static_cast<std::int32_t>(k);
+                    const std::int32_t y = at.y + run.row;
+                    if (x >= 0 && x < 640 && y >= 0 && y < 480) {
+                        blended[static_cast<std::size_t>(y) * 640U + static_cast<std::size_t>(x)] =
+                            sprite.bytes[run.offset + k] >= 0xF0 ? 1 : 0;
+                    }
+                }
+            }
+        };
+        pad.set_clip(ui::kWholeScreen);
+        for (const auto& [a, b] : ui::cell_draw_order()) {
+            if ((*art)->buildings[a][b]) {
+                put(*(*art)->buildings[a][b], {0, 0});
+            }
+        }
+        for (const ui::PlacedSprite& sat : (*art)->satellites) {
+            if (sat.sprite) {
+                put(*sat.sprite, sat.at);
+            }
+        }
+        int pad_equal = 0;
+        int pad_differ = 0;
+        for (std::int32_t y = 150; y < 480; ++y) {
+            for (std::int32_t x = 0; x < 640; ++x) {
+                if (blended[static_cast<std::size_t>(y) * 640U + static_cast<std::size_t>(x)] == 0 ||
+                    inside(ignore, {x, y})) {
+                    continue;
+                }
+                const formats::Rgb c = pal.colors[pad.pixels().at({x, y})];
+                const std::size_t at = (static_cast<std::size_t>(y) * 640 + static_cast<std::size_t>(x)) * 3;
+                (png->rgb[at] == c.r && png->rgb[at + 1] == c.g && png->rgb[at + 2] == c.b ? pad_equal : pad_differ)++;
+            }
+        }
+        WARN(capture_path << ": blended pad pixels " << pad_equal << " equal, " << pad_differ << " differ");
+        CHECK(pad_equal > 0);
+        CHECK(pad_equal * 100 >= (pad_equal + pad_differ) * kPadEqualPercent);
         INFO(save_path << " colony " << colony << " vs " << capture_path << ": " << equal << " equal, " << differ
                        << " differ (first at " << first.x << "," << first.y << "), " << skipped << " skipped");
         CHECK(differ == 0);

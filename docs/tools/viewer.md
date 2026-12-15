@@ -70,7 +70,8 @@ line (the bar grows, nothing is cut off). An unknown archive name (`--open`) lis
 - Playing runs at 10 frames per second (the viewer's own choice; the game's timing is not measured). The two loop rules are
   the hypotheses of [`../re/formats/lbx-images.md`](../re/formats/lbx-images.md) ("Frame advance"), not yet seen on screen.
 - Translucent pictures (blend classes `0xF0..0xFF`) are approximated: the blend colour is mixed with the backdrop and the closest
-  palette colour is taken (marked `translucent~`); the game's own metric is not known yet.
+  palette colour is taken (marked `translucent~`); the game's own metric is described in `docs/re/formats/lbx-images.md` and used by the
+  colony screen, the viewer has not switched to it yet.
 - Videos (`*.LBX` that start with the Smacker magic) are listed but not opened.
 - **Texts** (issue #69): the view picks the layout from the archive name and the entry (`openmoo2::formats::classify_entry`):
   packed string tables (by number), record tables with text, message entries and diplomacy entries (every non-empty wording

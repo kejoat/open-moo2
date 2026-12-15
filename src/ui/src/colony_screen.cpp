@@ -62,7 +62,8 @@ std::pair<std::string, std::size_t> building_entry(std::uint8_t id, int a, int b
 
 // Icons of a row are placed from the row's first x with `pitch`; a row of `count` icons that needs more than `width`
 // pixels is squeezed to width / count (production rows: the original's step 301 - 128 - 20 / 3 = 167 pixels over the
-// count; verified for 9 icons = pitch 18, 8 icons keep 20). The population rows (width 200) are a hypothesis.
+// count; verified for 9 icons = pitch 18, 8 icons keep 20). Population rows: the same function with start 310, limit
+// 510 and pitch 30, so 190 pixels over the count (verified for 8 icons = pitch 23).
 std::int32_t squeezed_pitch(std::int32_t pitch, std::int32_t width, std::int32_t count) {
     return std::min(pitch, std::max(1, width / std::max(1, count)));
 }

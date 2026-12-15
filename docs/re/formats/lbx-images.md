@@ -110,8 +110,15 @@ font archive (first 64 bytes of entry 0, see [`lbx-fonts.md`](lbx-fonts.md)): pe
 green, blue), every palette colour `x` maps to the palette colour closest to
 `((x.r * (100 - p) + r * p) / 100, ...)` (integer division per channel); `p = 0` keeps the colour, `p = 100` maps all
 to the colour closest to (r, g, b). Blend colour 0 is forced to 50 % black at run time whatever the file holds. The
-closest-colour search uses a sorted palette list (exact metric not yet read). The reference decoder writes blend
-pixels as the blend colour with alpha = `p`.
+closest-colour search (read 2026-12-15, #93; the remake's `render::closest_colour`) works on the 6-bit palette: colour
+0 is never chosen; it looks at a box around the wanted colour that starts at +-10 per channel and grows by 10 per pass
+(low side to 0, high side up to 63; the red range excludes its upper limit, the other two include theirs), for at most 25
+passes (then it returns 0); in the first pass that has candidates it takes the one with the smallest squared distance
+(distances from 13,000 up are ignored), the first one in a palette list sorted by red winning a tie. `p = 0` keeps the
+colour, `p = 100` maps every colour to the closest one to the blend colour itself. *Verified 2026-12-15:* the remake's
+tables reproduce the shadow pads of the colony screen's buildings and satellites in 6 captures (82-97 % of the pad pixels
+equal, the rest lies over roads and plants, which are not drawn yet). The table follows the screen palette, so it is
+rebuilt after every palette change. The reference decoder writes blend pixels as the blend colour with alpha = `p`.
 
 ## Drawing and clipping (verified 2026-12-13, #61)
 
@@ -173,13 +180,13 @@ found by searching for the exact match; helper scripts stay in `local/`.
 
 The C++ viewer (`openmoo2-viewer --compose`, [`../../tools/viewer.md`](../../tools/viewer.md), issue #55) reproduces the main menu (307,200 / 307,200) and the race selection (all pixels outside the two description text lines) from the layer files in [`../../tools/viewer-compositions/`](../../tools/viewer-compositions/), with the C++ decoders of #49.
 
-Not checked on screen: raw-bitmap frames, translucent pixels, complete-frame animations, flag 0x20, the colour cycling of the
+Not checked on screen: raw-bitmap frames, complete-frame animations, flag 0x20, the colour cycling of the
 galaxy map.
 
 ## Open questions
 
-- Translucency: exact closest-colour metric; which screens use translucent pictures (2,169 pictures carry the flag, 2,077 of them
-  contain values 0xF0..0xFF; tool). In pictures without the flag those values are ordinary colours.
+- Translucency: the tie rule of the palette sort (stable by index assumed); which screens use translucent pictures (2,169
+  pictures carry the flag, 2,077 of them contain values 0xF0..0xFF; tool). In pictures without the flag those values are ordinary colours.
 - Flag 0x20 end-of-animation rule in game; coding 2 (screen background) is never used by the files, its layout is
   not described here.
 - The u16 at the start of RLE frames (1 in all but the raw frames): role unknown, ignored by the code.

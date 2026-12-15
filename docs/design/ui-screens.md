@@ -85,7 +85,7 @@ colony screen; RETURN, Enter and Escape pop. `openmoo2 --load SAVE --colony N` o
 The data-gated test reads `OPENMOO2_COLONY_CASES` (lines `<save> <colony slot> <capture.png> [ignore=x,y,w,h]...`).
 **Hooks for text drawing (#74):** `draw_colony_readouts` (title at x 320 y 0, population text right-aligned at x 638
 y 3, the production panel's texts) and the system panel's left box; the comments there say where. Not drawn yet:
-darkened panel (needs the blend tables), blend pixels, roads, vegetation, military icons, officer portrait, morale
+darkened panel (the blend tables exist now, `render/blend.hpp`), roads, vegetation, military icons, officer portrait, morale
 faces, current-production panel, the BUY button.
 
 ## Open points

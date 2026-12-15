@@ -309,3 +309,16 @@ TEST_CASE("colony screen: a production row of more than 8 icons is squeezed", "[
     CHECK(s.pixels().at({128 + 20 * 8, 124}) == 0);  // not where an unsqueezed ninth icon would be
     CHECK(s.pixels().at({128 + 20 * 7, 94}) == 41);
 }
+
+TEST_CASE("colony screen: a population row of 8 icons is squeezed to pitch 23 (verified)", "[ui][colony]") {
+    content::DataFiles files(test::make_colony_data("openmoo2-colony-pop-squeeze"));
+    ui::Assets assets(files);
+    sim::ColonyView view = drawn_colony();
+    view.pops.assign(8, {.race = 1, .job = 0, .employed = true, .conquered = false});
+    auto art = ui::load_colony_screen_art(assets, view);
+    REQUIRE(art);
+    ui::Surface s;
+    ui::draw_colony_screen(s, **art);
+    CHECK(s.pixels().at({310 + 23 * 7, 62}) == 114);  // the eighth farmer, pitch 190 / 8 = 23
+    CHECK(s.pixels().at({310 + 30 * 7, 62}) == 0);
+}
