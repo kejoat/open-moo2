@@ -1,0 +1,232 @@
+// The planets list view from a crafted save (no game data): which planets are listed, the names, the restriction flags,
+// the gravity penalty and the star map (docs/re/planets-list.md).
+#include "openmoo2/save/planets_list.hpp"
+
+#include <algorithm>
+#include <catch2/catch_test_macros.hpp>
+#include <filesystem>
+
+#include "openmoo2/content/rule_set.hpp"
+#include "openmoo2/save/economy_state.hpp"
+#include "synthetic_save.hpp"
+
+using namespace openmoo2;
+
+namespace {
+
+sim::EconomyRules classic_rules() {
+    const auto file =
+        content::load_rule_set(std::filesystem::path(OPENMOO2_SOURCE_DIR) / "data" / "rules", content::kClassicRuleSet);
+    REQUIRE(file.has_value());
+    const auto rules = sim::EconomyRules::from_rule_file(*file);
+    REQUIRE(rules.has_value());
+    return *rules;
+}
+
+void put16(save::Bytes& b, std::size_t at, std::uint16_t v) {
+    b[at] = static_cast<std::uint8_t>(v & 0xFF);
+    b[at + 1] = static_cast<std::uint8_t>(v >> 8);
+}
+
+std::size_t colony_at(std::size_t slot) {
+    return save::kColonyOffset + slot * save::kColonySize;
+}
+std::size_t planet_at(std::size_t p) {
+    return save::kPlanetOffset + p * save::kPlanetSize;
+}
+std::size_t star_at(std::size_t s) {
+    return save::kStarOffset + s * save::kStarSize;
+}
+std::size_t player_at(std::size_t p) {
+    return save::kPlayerOffset + p * save::kPlayerSize;
+}
+
+// Stars 0 (visited by empire 0, colonised by it), 1 (visited, near star 0), 2 (not visited, far), 6 (a black hole,
+// visited). Planets: 0 and 1 at star 0 (1 holds an outpost of empire 0), 2 a gas giant at star 1, 3 and 4 at star 1
+// (4 holds a colony of empire 1), 5 at star 2, 6 at star 6.
+save::Bytes crafted_save() {
+    save::Bytes b = test::synthetic_galaxy_save_bytes(11);
+    b[save::kDifficultyOffset] = 1;
+    put16(b, save::kPlanetCountOffset, 7);
+    put16(b, save::kPlayerCountOffset, 3);
+    for (std::size_t s = 0; s < 72; ++s) {
+        for (std::size_t k = 0; k < 5; ++k) {
+            put16(b, star_at(s) + 0x4A + 2 * k, 0xFFFF);
+        }
+        b[star_at(s) + 0x14] = 0xFF;  // no home star mark
+        b[star_at(s) + 0x28] = 0;
+        b[star_at(s) + 0x29] = 0xFF;
+        b[star_at(s) + 0x33] = 0;
+        b[star_at(s) + 0x38] = 0;
+        for (std::size_t k = 0x1F; k <= 0x27; ++k) {
+            b[star_at(s) + k] = 0;
+        }
+    }
+    const auto place = [&](std::size_t p, std::size_t star, std::size_t slot, std::uint8_t kind) {
+        const std::size_t at = planet_at(p);
+        put16(b, at, 0xFFFF);
+        b[at + 2] = static_cast<std::uint8_t>(star);
+        b[at + 3] = static_cast<std::uint8_t>(slot);
+        b[at + 4] = kind;
+        b[at + 5] = 2;    // size
+        b[at + 6] = 1;    // gravity
+        b[at + 8] = 4;    // type
+        b[at + 0xA] = 2;  // richness
+        b[at + 0xB] = 1;  // food
+        b[at + 0xF] = 0;
+        put16(b, star_at(star) + 0x4A + 2 * slot, static_cast<std::uint16_t>(p));
+    };
+    place(0, 0, 0, 3);
+    place(1, 0, 1, 3);
+    place(2, 1, 0, 2);
+    place(3, 1, 1, 3);
+    place(4, 1, 3, 3);
+    place(5, 2, 0, 3);
+    place(6, 6, 0, 3);
+    b[planet_at(3) + 6] = 0;  // low gravity
+    b[star_at(0) + 0x33] = 1;
+    b[star_at(1) + 0x33] = 3;  // explored by empires 0 and 1
+    b[star_at(6) + 0x33] = 1;
+    b[star_at(0) + 0x38] = 1;  // empire 0 has a colony at star 0
+    b[star_at(1) + 0x38] = 2;  // empire 1 at star 1
+    for (std::size_t c = 0; c < save::kColonySlots; ++c) {
+        b[colony_at(c)] = 0xFF;
+        put16(b, colony_at(c) + 2, 0xFFFF);
+    }
+    const auto colony = [&](std::size_t slot, std::uint8_t owner, std::uint16_t planet, std::uint8_t outpost) {
+        const std::size_t at = colony_at(slot);
+        std::fill_n(b.begin() + static_cast<std::ptrdiff_t>(at), save::kColonySize, std::uint8_t{0});
+        b[at] = owner;
+        put16(b, at + 2, planet);
+        b[at + 6] = outpost;
+        put16(b, planet_at(planet), static_cast<std::uint16_t>(slot));
+    };
+    colony(0, 0, 1, 1);
+    colony(1, 1, 4, 0);
+    put16(b, 0x25B, 2);
+    for (std::size_t s = 0; s < save::kShipSlots; ++s) {
+        b[save::kShipOffset + s * save::kShipSize + 0x64] = 5;  // free slot
+    }
+    for (std::size_t p = 0; p < 3; ++p) {
+        b[player_at(p) + 0x26] = static_cast<std::uint8_t>(p);
+        b[player_at(p) + 0x8A9] = 0;
+        b[player_at(p) + 0x8AA] = 0;
+        b[player_at(p) + 0x8BA] = 0;
+        b[player_at(p) + 0xE75] = 0;
+        put16(b, player_at(p) + 0x324, 4);
+        b[player_at(p) + 0x15] = 'R';
+        b[player_at(p) + 0x16] = static_cast<std::uint8_t>('0' + p);
+        b[player_at(p) + 0x17] = 0;
+        for (std::size_t o = 0; o < 8; ++o) {
+            b[player_at(p) + 0x627 + o] = 0;
+        }
+    }
+    return b;
+}
+
+sim::PlanetsListView view_of(const save::Bytes& bytes, sim::PlayerId viewer = 0) {
+    const auto file = save::parse_save(bytes, "crafted");
+    REQUIRE(file);
+    auto view = save::to_planets_list_view(*file, viewer, classic_rules(), "crafted");
+    if (!view) {
+        FAIL(view.error().message);
+    }
+    return *view;
+}
+
+const sim::PlanetsListPlanet* find(const sim::PlanetsListView& v, std::uint16_t planet) {
+    const auto it = std::find_if(v.planets.begin(), v.planets.end(),
+                                 [&](const sim::PlanetsListPlanet& p) { return p.planet == planet; });
+    return it == v.planets.end() ? nullptr : &*it;
+}
+
+}  // namespace
+
+TEST_CASE("planets list: the gravity penalty follows the race's gravity pick", "[save][planets]") {
+    // low-gravity race, high-gravity race, gravity: 0 low, 1 normal, 2 heavy
+    CHECK(save::gravity_penalty(false, false, 0) == 25);
+    CHECK(save::gravity_penalty(false, false, 1) == 0);
+    CHECK(save::gravity_penalty(false, false, 2) == 50);
+    CHECK(save::gravity_penalty(true, false, 0) == 0);
+    CHECK(save::gravity_penalty(true, false, 1) == 25);
+    CHECK(save::gravity_penalty(true, false, 2) == 50);
+    CHECK(save::gravity_penalty(false, true, 0) == 50);
+    CHECK(save::gravity_penalty(false, true, 1) == 0);
+    CHECK(save::gravity_penalty(false, true, 2) == 0);
+}
+
+TEST_CASE("planets list: only explored planets that are neither the viewer's nor an outpost are listed",
+          "[save][planets]") {
+    const sim::PlanetsListView v = view_of(crafted_save());
+    // 0 listed; 1 is an outpost; 2 a gas giant; 3, 4 listed; 5 at an unexplored star; 6 at a black hole.
+    std::vector<std::uint16_t> numbers;
+    for (const auto& p : v.planets) {
+        numbers.push_back(p.planet);
+    }
+    CHECK(numbers == std::vector<std::uint16_t>{0, 3, 4});
+}
+
+TEST_CASE("planets list: names, penalty, colony owner and the restriction flags", "[save][planets]") {
+    const sim::PlanetsListView v = view_of(crafted_save());
+    const auto* p0 = find(v, 0);
+    const auto* p3 = find(v, 3);
+    const auto* p4 = find(v, 4);
+    REQUIRE((p0 && p3 && p4));
+    CHECK(p0->name == "A I");
+    CHECK(p3->name == "B II");  // the second of the star's planets (orbit slots 0 and 1 are taken)
+    CHECK(p4->name == "B III");
+    CHECK(p3->gravity_penalty == 25);  // a normal race on a low-gravity planet
+    CHECK(p0->gravity_penalty == 0);
+    CHECK(p4->colony_owner == 1);
+    CHECK(p4->colony_label == "R1");
+    CHECK(p0->colony_owner == sim::kNoColonyOwner);
+    CHECK(p4->enemy_present);  // the other empire's colony is at the star
+    CHECK_FALSE(p0->enemy_present);
+    CHECK(p0->in_range);       // empire 0 colonised the star
+    CHECK(p3->in_range);       // star 1 lies 120 units from star 0: within 6 parsecs (180 units)
+    CHECK(p0->minerals == 3);  // richness 2 of the economy table (1 2 3 5 8)
+}
+
+TEST_CASE("planets list: the extended range is 3/2 of the ship range, lanes near black holes are blocked",
+          "[save][planets]") {
+    save::Bytes bytes = crafted_save();
+    put16(bytes, player_at(0) + 0x324, 2);  // 3 parsecs = 90 units: star 1 (120 units away) is out of range
+    CHECK_FALSE(find(view_of(bytes), 3)->in_range);
+    put16(bytes, player_at(0) + 0x324, 4);
+    CHECK(find(view_of(bytes), 3)->in_range);
+    bytes[star_at(0) + 0x1F] |= 2;  // the lane from star 0 to star 1 is blocked
+    CHECK_FALSE(find(view_of(bytes), 3)->in_range);
+}
+
+TEST_CASE("planets list: a hired lore officer or the omniscient pick shows every star except black holes",
+          "[save][planets]") {
+    save::Bytes bytes = crafted_save();
+    bytes[player_at(0) + 0xE75] = 1;
+    const sim::PlanetsListView v = view_of(bytes);
+    CHECK(find(v, 5) != nullptr);
+    CHECK(find(v, 6) == nullptr);
+}
+
+TEST_CASE("planets list: the star map marks home stars, brown stars and black holes", "[save][planets]") {
+    save::Bytes bytes = crafted_save();
+    bytes[star_at(2) + 0x14] = 1;  // the home star of empire 1 (colour 1)
+    const sim::PlanetsListView v = view_of(bytes);
+    REQUIRE(v.stars.size() == 36);
+    CHECK(v.stars[2].marker == 1);
+    CHECK(v.stars[2].home_colour == 1);
+    CHECK(v.stars[6].marker == 10);  // class 6
+    CHECK(v.stars[6].black_hole);
+    CHECK(v.stars[5].marker == 8);  // class 5
+    CHECK(v.stars[0].explored);
+    CHECK_FALSE(v.stars[2].explored);
+    CHECK(v.map_scale == 15);
+}
+
+TEST_CASE("planets list: a viewer outside the players is an error", "[save][planets]") {
+    const save::Bytes bytes = crafted_save();
+    const auto file = save::parse_save(bytes, "crafted");
+    REQUIRE(file);
+    const auto view = save::to_planets_list_view(*file, 9, classic_rules(), "crafted");
+    REQUIRE_FALSE(view);
+    CHECK(view.error().message.find("viewer 9") != std::string::npos);
+}

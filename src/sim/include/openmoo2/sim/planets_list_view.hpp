@@ -40,11 +40,16 @@ struct PlanetsListPlanet {
     bool in_range = false;       // within the extended ship range of the viewer's colonies (or an ally's)
 };
 
-// One star on the small star map: position in galaxy coordinates and the picture class of its marker.
+// One star on the small star map: position in galaxy coordinates, the picture class of its marker and what the line
+// under the map says about it while the pointer is on it.
 struct PlanetsMapStar {
     std::uint16_t x = 0;
     std::uint16_t y = 0;
-    std::uint8_t marker = 8;  // 0..7 = empire colour (a home star), 8 = plain, 10 = black hole
+    std::uint8_t marker = 8;       // 0..7 = empire colour (a home star), 8 = plain, 10 = black hole
+    std::string name{};            // the star's name
+    std::int8_t home_colour = -1;  // colour number of the empire whose home star it is, -1 none (frames its box)
+    bool explored = false;         // the viewer has explored it (or sees everything)
+    bool black_hole = false;
 };
 
 struct PlanetsListView {
@@ -73,8 +78,8 @@ struct PlanetsListOrder {
     std::vector<std::size_t> order{};
     // Rebuilds the list for new filters the way the original does: only when the number of matching planets differs
     // from the current list's is the list replaced (in planet order) and sorted again; the same count keeps the old
-    // list. `sort` is the sort button in force.
-    void refilter(const PlanetsListView& view, const PlanetsFilters& filters, PlanetsSort sort);
+    // list. `sort` is the sort button in force. Returns whether the list was replaced.
+    bool refilter(const PlanetsListView& view, const PlanetsFilters& filters, PlanetsSort sort);
     // Sorts the list as it is (descending by the sort key, not stable: the original's qsort).
     void resort(const PlanetsListView& view, PlanetsSort sort);
 };

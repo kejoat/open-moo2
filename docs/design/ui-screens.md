@@ -103,6 +103,22 @@ squeeze; the subset verified in the capture). Opening: the galaxy map's COLONIES
 Escape and RETURN leave. Data-gated test `tests/ui/colonies_list_data_test.cpp` (`OPENMOO2_COLONIES_CASES`: lines
 `<save> <capture.png> [keys=...] [hover=x,y] [ignore=x,y,w,h]`). Not drawn: the star map box, morale faces, colony events.
 
+## The planets list (#133)
+
+`ui::PlanetsListScreen`, built like the colonies list: RE in [`../re/planets-list.md`](../re/planets-list.md); player view
+`sim::PlanetsListView` (filled by `save::to_planets_list_view`: the explored, unsettled planets with their row facts and
+the flags of the five restrictions, the star map's stars); the restriction and sort rules are pure functions
+(`sim::planet_passes`, `sim::PlanetsListOrder::refilter / resort`, the latter on `sim::watcom_qsort`, the original's
+unstable library sort); loader `load_planets_list_art`, free draw function `draw_planets_list` with the presentation
+state `PlanetsListState` (restrictions, sort button, first row, the scroll bar's position value, hover row, scanned
+star). The row texts use E and H strings from the player's data; the E words are shared with the colonies list
+(`ui/planet_words.hpp`). Opening: the galaxy map's PLANETS button (`set_planets_handler`) or `--planets`. Keys: digits
+1 to 5 switch the restrictions, up / down / page keys scroll, Escape and RETURN leave; the sort buttons, the
+restrictions, the arrows and a click on a map star work with the mouse. The SEND buttons are drawn in their state but
+do nothing (read-only). Data-gated test `tests/ui/planets_list_data_test.cpp` (`OPENMOO2_PLANETS_CASES`: lines
+`<save> <capture.png> [key=c] [click=x,y] [hover=x,y] [ignore=x,y,w,h]`, steps replayed in order). Not drawn: ship orders
+and their markers and lines, the travel-time text, the message box for a map star without planets.
+
 ## Open points
 
 - Text drawing is there (`render::draw_text` with `render::FontSet`, `ui::Assets::fonts()`; the galaxy map draws star
