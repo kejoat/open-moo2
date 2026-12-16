@@ -294,7 +294,7 @@ def write_events(path: Path, ev: list[tuple[int, int, int]], head: str = '', tai
 
 def play_turn(i: T.Instance, dr: Drain, actions: list[str], timeout: float = 150) -> bool:
     """Clicks TURN, then runs the scripted answers for the dialogs while draining the ring. Actions (`;`-separated in
-    --do): `wait S`, `quiet S` (until the ring got nothing new for S seconds), `click X Y`, `snap NAME`, `key NAME`.
+    --do): `wait S`, `quiet S` (until the ring got nothing new for S seconds), `click X Y`, `rclick DX DY` / `rmove DX DY` (relative, no corner slam; for the tactical map), `snap NAME`.
     Returns True when the map shows the next stardate afterwards (the turn is over), False after `timeout` s."""
     w, rgb = i.snap('seq-t0')
     t0, d0 = T.crop_hash(rgb, w, T.TITLE_BOX), T.crop_hash(rgb, w, T.STARDATE_BOX)
@@ -323,6 +323,11 @@ def play_turn(i: T.Instance, dr: Drain, actions: list[str], timeout: float = 150
             dr.poll()
             i.click((int(w_[1]), int(w_[2])), 0.2)
             i.hl('mouse', '--id', i.id, 300, 440, 'move')
+        elif w_[0] in ('rclick', 'rmove'):
+            # relative pointer move (no corner slam, so a tactical map keeps its view): `rclick DX DY` clicks there
+            dr.poll()
+            i.hl('mouse', '--id', i.id, '--rel', int(w_[1]), int(w_[2]), 'left' if w_[0] == 'rclick' else 'move')
+            time.sleep(0.3)
         elif w_[0] == 'snap':
             i.snap(w_[1])
             print(f'  snap {i.capture / (w_[1] + ".png")}')
