@@ -554,7 +554,13 @@ Expected<std::unique_ptr<ui::Screen>, std::string> build_galaxy_map(Session& ses
         if (auto now = save::to_game_state(*session.save, name)) {
             sim::fill_system_fleets(*system, sim::galaxy_view(*now, session.viewer));
         }
-        auto popup_art = ui::load_star_system_popup_art(*session.assets, *system);
+        // With the bug-fix option off (Classic "None", Remake all off) the tooltip prints the original's leftover
+        // number.
+        const bool count_fix =
+            session.sidecar && std::ranges::find(session.sidecar->options, "fix.popup.colony_ship_count") !=
+                                   session.sidecar->options.end();
+        auto popup_art = ui::load_star_system_popup_art(*session.assets, *system, ui::PopupLayout::popup,
+                                                        ui::PopupOptions{.colony_ship_stack_leftover = !count_fix});
         if (!popup_art) {
             OPENMOO2_LOG_WARN("app", "star system popup: {}", popup_art.error());
             return ui::Transition::stay();
