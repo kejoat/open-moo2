@@ -722,6 +722,8 @@ static sim::TurnRules make_turn_rules(const content::GameRules& g) {
     r.council = g.council;
     r.movement = g.movement;
     r.ai = g.ai;
+    r.design = g.design;
+    r.crew = g.combat.crew;
     return r;
 }
 
@@ -773,6 +775,16 @@ std::string end_turn(Session& session) {
             return std::format("end turn: {}", nebulae.error());
         }
         state->movement_shell.nebulae = std::move(*nebulae);
+    }
+    // The texts the AI's design routines copy into designs come from the player's own data (hull class names of the
+    // six start designs; the sixth is also the colony ship's name).
+    if (session.assets) {
+        if (auto tech = session.assets->tech_names()) {
+            for (const std::size_t k : {542U, 543U, 544U, 545U, 546U, 124U}) {
+                state->hull_names.push_back(k < (*tech)->size() ? (**tech)[k] : std::string{});
+            }
+            state->colony_ship_name = state->hull_names.back();
+        }
     }
     const sim::TurnReport report = sim::run_turn(*state, rules);
     std::size_t ran = 0;

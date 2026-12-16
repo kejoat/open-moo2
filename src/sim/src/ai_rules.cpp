@@ -14,6 +14,8 @@ Expected<AiRules, std::string> AiRules::from_rule_file(const RuleFile& f) {
     OPENMOO2_TRY(row(f, "ai.buy_rate", r.buy_rate, 0, 1000));
     OPENMOO2_TRY(row(f, "ai.hull_weight", r.hull_weight, 0, 1000));
     OPENMOO2_TRY(row(f, "ai.strength_bias", r.strength_bias, 0, 1000));
+    OPENMOO2_TRY(row(f, "ai.drive_defence", r.drive_defence, 0, 100));
+    OPENMOO2_TRY(row(f, "ai.monster_structure", r.monster_structure, 0, 10000));
     OPENMOO2_TRY(read_table(f, "ai.queue_tech", kAiQueueRows, 6, -1, 1000,
                             [&r](std::uint32_t rw, std::uint32_t col, std::int32_t v) {
                                 AiQueueRow& q = r.queue_tech[rw];

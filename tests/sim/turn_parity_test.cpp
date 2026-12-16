@@ -88,12 +88,11 @@ Recording read_recording(const fs::path& path) {
     return rec;
 }
 
-// Steps whose draws the C++ loop must reproduce exactly (verified 2026-12-15 on 10 recordings of 10 saves); the
-// others are only reported: 12 and 13 (ship strengths and the empire building planner are not ported), 22 (a colony
-// founded by an unported step), 26 (the victim weights of an event) and 44 (contact recalculation, step 41), see
-// docs/re/turn-sequence.md "C++ turn loop". Grows with the ports.
+// Steps whose draws the C++ loop must reproduce exactly (verified 2026-12-15 on 10 recordings of 10 saves; 12 and 13
+// since #141 part 4a); the others are only reported: 26 (the victim weights of an event) and 44 (contact
+// recalculation, step 41), see docs/re/turn-sequence.md "C++ turn loop". Grows with the ports.
 const std::vector<int>& must_match_steps() {
-    static const std::vector<int> steps = {5, 8, 9, 10, 16, 21, 22, 26, 31, 47};
+    static const std::vector<int> steps = {5, 8, 9, 10, 12, 13, 16, 21, 22, 26, 31, 47};
     return steps;
 }
 
@@ -335,17 +334,20 @@ TEST_CASE("turn loop: the draws of every step match the original's recorded turn
         };
         // The AI ship design rolls an AI draws right after it gained a technology: everything of the recorded step 31
         // that is not the research check, from the position the C++ step has reached.
-        hooks.after_player_research = [&rec](TurnState& s, int) {
-            const auto it = rec.by_step.find(kStepTurnPlayerEconomyStep);
-            if (it == rec.by_step.end()) {
-                return;
-            }
-            std::size_t i = s.draws.size() - s.step_first_draw;
-            while (i < it->second.size() && it->second[i].routine != "research_turn_check") {
-                (void)s.rng.rnd(it->second[i].n);
-                ++i;
-            }
-        };
+        // (Built in since part 4a; OPENMOO2_TURN_REPLAY_DESIGN=1 replays the recorded rolls instead.)
+        if (env_value("OPENMOO2_TURN_REPLAY_DESIGN") == "1") {
+            hooks.after_player_research = [&rec](TurnState& s, int) {
+                const auto it = rec.by_step.find(kStepTurnPlayerEconomyStep);
+                if (it == rec.by_step.end()) {
+                    return;
+                }
+                std::size_t i = s.draws.size() - s.step_first_draw;
+                while (i < it->second.size() && it->second[i].routine != "research_turn_check") {
+                    (void)s.rng.rnd(it->second[i].n);
+                    ++i;
+                }
+            };
+        }
         const Snapshot start_tables = snapshot_of(ts);
         Snapshot prev = start_tables;
         Writers writers;

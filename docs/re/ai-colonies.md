@@ -145,7 +145,10 @@ The routine runs once per turn before the planners and fills (all cleared first)
 - Star arrival masks (+0x34) are cleared; surrender marks (above 7 at +0x67 + empire) are cleared and, for two living empires, passed to the surrender
   decision (a hook in the model, a stand-in in the check).
 
-Not ported (they feed only the AI fleet, design and planet-worth planners): ship strengths, travel turn tables, planet worths, stage weights, refit lists.
+Ported to C++ with part 4a of #141 (`Ai::strength_pass`, `Ai::planet_worth_pass`, sources `ai_power.cpp`, `ai_worth.cpp`): the ship strengths
+(u16 per ship and empire for ships in mode 0..2 against every other living empire, sums into the empire info +0x1A + 4 foe and the
+players' power block +0x5EC + 4 foe), the base and neighbourhood planet worth tables. Not ported (they feed only the AI fleet planners):
+travel turn tables, stage weights, refit lists, the strengths against nebulae and planetary shields.
 Verified by running the whole original routine with those parts as stand-ins on 404 random variations of 4 saves (ships, contacts, treaties, ranges, pop
 races, masks, wormholes, blocked lanes): all tables above and the star table equal, the negative control fails.
 
@@ -236,7 +239,8 @@ themselves are ported in 6g (`ai_worth.py`).
 ## 6f. What is still open
 
 - The data pass check (`check_ai_data.py`) still uses stand-ins for the helpers of 6g inside the whole pass: the pass itself
-  is not yet composed from them (the helpers are checked one by one, 6g). The table fills that call them are not ported: the
+  is not yet composed from them (the helpers are checked one by one, 6g). The C++ data pass composes them (#141 part 4a) and
+  matches the recorded turns draw for draw. The table fills that call them are not ported: the
   ship strength tables, the per-ship trip turn table, the "possible strengths" sums and the stage weight tables (the parts of the
   data pass between the colony records and the surrender step).
 - The planner's refit weight is always 0 in 1.31 (dead code); that branch is not ported.

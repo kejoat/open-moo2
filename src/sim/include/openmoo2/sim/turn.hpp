@@ -24,8 +24,10 @@
 #include "openmoo2/core/rule_file.hpp"
 #include "openmoo2/sim/ai.hpp"
 #include "openmoo2/sim/ai_rules.hpp"
+#include "openmoo2/sim/combat_rules.hpp"
 #include "openmoo2/sim/council.hpp"
 #include "openmoo2/sim/council_rules.hpp"
+#include "openmoo2/sim/design_rules.hpp"
 #include "openmoo2/sim/diplomacy.hpp"
 #include "openmoo2/sim/economy.hpp"
 #include "openmoo2/sim/espionage.hpp"
@@ -126,6 +128,8 @@ struct TurnRules {
     CouncilRules council;
     MovementRules movement;
     AiRules ai;
+    DesignRules design;       // the AI's ship strength rating and design routine
+    RuleMatrix<5, 4> crew{};  // combat.crew: experience, attack, defence, boarding column by crew level
 
     [[nodiscard]] static Expected<TurnRules, std::string> from_rule_file(const RuleFile& file);
 };
@@ -154,6 +158,7 @@ struct TurnState {
     int num_ships = 0;
     int num_stars = 0;
     int difficulty = 0;
+    int num_planets = 0;            // planets of the galaxy (the planet table holds more slots)
     int galaxy_size = 0;            // 0 small .. 4 huge
     int game_mode = 0;              // 0 single player, 1, 2 and 3 multiplayer
     std::int64_t stardate = 35000;  // stardate x 10; one turn adds 1
@@ -178,7 +183,16 @@ struct TurnState {
     // runtime tables of the original and not in a save.
     AiData ai_data{};
     AiNeeds ai_needs{};
-    int step = 0;  // the step that runs (set by run_turn; hooks may read it)
+    std::vector<std::uint16_t>
+        ai_strengths{};  // step 5 fills it (u16 per ship and empire, 8 per ship); step 12 reads it
+    // Texts of the player's own data the AI's design routines copy into designs (never in the rules): the hull class
+    // names (class 5 is the largest AI design) and the names of the colony ship and transport designs. Empty is fine.
+    std::vector<std::string> hull_names{};
+    std::string colony_ship_name{};
+    std::string transport_name{};
+    int no_design_global = 0;  // the global the design class routine compares with -1000
+    int current_player = 0;    // the "current player" global the design cost routines read
+    int step = 0;              // the step that runs (set by run_turn; hooks may read it)
     // "Something happened to empire k this turn" flags (save 0x31FC9..0x31FD0; step 18 clears them, the arrival of a
     // ship and a shortfall of an empire at step 31 set them).
     std::array<std::uint8_t, 8> interesting{};
@@ -217,8 +231,8 @@ struct TurnHooks {
     // The 100 draws of the AI empire ratings that open the AI data pass (step 5) and the research pass (step 16); not
     // ported. TurnState::step tells which one runs.
     StepFn ai_ratings{};
-    // Step 12: the ship strengths the needs pass reads (u16 per ship and empire, 8 per ship; the ship design routines
-    // are not ported). Without a hook all strengths are 0.
+    // Step 12: the ship strengths the needs pass reads (u16 per ship and empire, 8 per ship). Without a hook the table
+    // the data pass computed (step 5, `TurnState::ai_strengths`) is used.
     std::function<std::vector<std::uint16_t>(TurnState&)> ai_ship_strengths{};
     // Step 31, after each empire's research check (empires highest first): the AI ship design rolls of an AI that
     // gained a technology would run here. `draws_so_far` = draws of the step up to now.

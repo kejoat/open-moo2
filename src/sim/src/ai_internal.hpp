@@ -32,6 +32,9 @@ using econ::tdiv;
     return static_cast<int>(lo);
 }
 
+// Distance in parsecs between two map points, rounded up (the original's 900 units per parsec).
+[[nodiscard]] std::int64_t parsecs_xy(int x1, int y1, int x2, int y2);
+
 // Player record offsets the AI reads (own names; the rest is addressed by number like in the model).
 inline constexpr int pAlive = 0x24, pRange = 0x324, pContact = 0x584, pTreaty = 0x627, pResearchFallback = 0x59D,
                      pFoodNet = 0xB0, pBcNet = 0xB2;

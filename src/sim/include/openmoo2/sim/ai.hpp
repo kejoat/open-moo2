@@ -9,15 +9,19 @@
 #include <array>
 #include <cstdint>
 #include <functional>
+#include <string>
 #include <vector>
 
 #include "openmoo2/sim/ai_rules.hpp"
+#include "openmoo2/sim/design_rules.hpp"
 #include "openmoo2/sim/economy.hpp"
+#include "openmoo2/sim/ship_design.hpp"
 
 namespace openmoo2::sim {
 
 inline constexpr int kAiStarSlots = 72;
 inline constexpr int kAiColonyInfo = 7, kAiStarInfo = 0x31, kAiStarRec = 6, kAiEmpireInfo = 0x3A;
+inline constexpr int kAiPlanetSlots = 360;
 inline constexpr int kAiNeedsBase = 0x19F234, kAiNeedsEnd = 0x19F4B4;
 
 // The tables of the data pass (runtime only, never saved): per colony 7 bytes, per star 0x31 bytes (planet count and 6
@@ -30,6 +34,9 @@ struct AiData {
     std::array<std::uint8_t, kAiStarSlots * 10> enroute_human{};
     std::array<std::uint8_t, kAiStarSlots> range{};      // bit = empire, inner range
     std::array<std::uint8_t, kAiStarSlots> range_ext{};  // bit = empire, extended range
+    // Worth of every planet to every empire after the neighbourhood correction (the table the planners read; u16 per
+    // planet, 360 per empire; docs/re/ai-colonies.md 6e / 6g). Empty (all 0) when the planet count is unknown.
+    std::array<std::uint16_t, 8 * kAiPlanetSlots> planet_worth{};
     [[nodiscard]] const std::uint8_t* colony_rec(int c) const;
     // The 6 counters of `player` at `star` (+0..+5 of the record).
     [[nodiscard]] const std::uint8_t* counts(int star, int player) const;
@@ -58,6 +65,22 @@ struct AiEntry {
     int hi = 0, lo = 0, flag = 0;
 };
 
+// What the ship strength rating and the empire building planner read besides the economy tables: the design rules
+// and crew table, the texts of the hull classes and the two support ships (from the player's data, never in the rules)
+// and the globals of the original.
+struct AiDesignEnv {
+    const DesignRules* design = nullptr;
+    const RuleMatrix<5, 4>* crew = nullptr;  // by crew level: experience, attack, defence, boarding column
+    std::vector<std::string> hull_names{};   // texts of the hull classes (the design routine copies class 5's)
+    std::string colony_ship_name{};
+    std::string transport_name{};
+    int tactical_off = 1;      // Tactical Combat off (1): the strategic equipment update applies
+    int speed_flag = 0;        // the global that adds 5 to the combat speed with the speed special
+    int no_design_global = 0;  // the global the design class routine compares with -1000
+    int current_player = 0;    // the "current player" global the design cost routines read
+    int stardate = 35000;
+};
+
 class Ai {
 public:
     Ai(EconomyState& state, const EconomyRules& economy_rules, const AiRules& rules)
@@ -65,10 +88,48 @@ public:
 
     [[nodiscard]] Economy& economy() { return econ_; }
     [[nodiscard]] AiData& data() { return data_; }
+    [[nodiscard]] AiNeeds& needs() { return needs_; }
+    [[nodiscard]] std::vector<std::uint16_t>& strengths() { return strengths_; }
+    void set_design_env(const AiDesignEnv* env) { env_ = env; }
+    void set_num_planets(int n) { num_planets_ = n; }
+    void set_num_stars(int n) { num_stars_ = n; }
     [[nodiscard]] const AiData& data() const { return data_; }
 
     // ---- the data pass (docs/re/ai-colonies.md 6a): fills data(), clears the star arrival masks and surrender marks
     void data_pass(int num_stars);
+
+    // ---- ship strengths (docs/re/ai-colonies.md 6g; the data pass of the original fills them, turn step 5)
+    // u16 per ship and empire (8 per ship): the strength of every warship in orbit or on the way against every other
+    // living empire; also adds the sums into the empires' info (+0x1A + 4 foe) and the players' power block (+0x5EC +
+    // 4 foe). With Tactical Combat off the strategic equipment update of the ships runs on the way.
+    [[nodiscard]] std::vector<std::uint16_t> strength_pass();
+    [[nodiscard]] int strength_vs_ships(int ship, int foe);
+    [[nodiscard]] int strength_by_shield(int ship, int foe, int shield);
+    [[nodiscard]] int shield_value_of(int foe);
+    [[nodiscard]] int base_defence(int foe);
+    [[nodiscard]] int attack_bonus(int ship);
+    [[nodiscard]] int max_hits(int ship);
+    [[nodiscard]] int best_point_defence_weapon(int p) const;
+    [[nodiscard]] int modified_weapon_strength(int strength, int mods) const;
+    [[nodiscard]] static int strength_hits_modifier(int hits);
+
+    // ---- planet worth (docs/re/ai-colonies.md 6g and 6e)
+    [[nodiscard]] bool star_in_range(int a, int b, int range) const;
+    [[nodiscard]] int proximity_worth(int c, int player) const;
+    [[nodiscard]] int colony_worth(int c, int player) const;
+    // The base worth table of every empire and planet inside its extended range, then the neighbourhood correction;
+    // fills data().planet_worth.
+    void planet_worth_pass();
+    // The best uncolonised planet no ship or base is already on its way to (turn step 13's outpost plan), -1 none.
+    // Also resets the queue head of an outpost base that has no free planet at its star to "trade goods".
+    [[nodiscard]] int best_free_planet(int p);
+    // Whether a ship may still be given orders (ships on the way may not outside supply range without the technology).
+    [[nodiscard]] bool can_order_ship(int ship) const;
+
+    // ---- the empire building planner (docs/re/ai-colonies.md 6c)
+    void plan_empire(int p);
+    // Step 3 of the per-empire sequence: queued warships take the empire's current designs.
+    void refresh_queued_designs(int p);
 
     // ---- empire needs (6b); `strengths` = u16 per ship and empire (8 per ship, from the ship design routines)
     [[nodiscard]] int mean_ship_strength(const std::vector<std::uint16_t>& strengths, int ship) const;
@@ -160,6 +221,21 @@ private:
     const EconomyRules& er_;
     const AiRules& r_;
     AiData data_{};
+    AiNeeds needs_{};
+    std::vector<std::uint16_t> strengths_{};
+    const AiDesignEnv* env_ = nullptr;
+    int num_planets_ = 0;
+    int num_stars_ = 0;
+    // The design routines work on their own copy of the tables (synced before use).
+    DesignState dstate_{};
+    bool build_ship_item(int p, std::vector<int>& lst, int c, int idx, int war, int rec_c, int rec_i,
+                         std::array<std::uint8_t, kDesignRecord>& doom, std::vector<int>& weights, bool no_ships);
+    [[nodiscard]] int create_ship(int p, int slot, int c);
+    void load_support_design(int p, int kind);
+    void top_class_design(int p, std::array<std::uint8_t, kDesignRecord>& buf);
+    void sync_design(bool ships_too);
+    void design_ships_back();
+    [[nodiscard]] ShipDesign design_routines();
 };
 
 }  // namespace openmoo2::sim
