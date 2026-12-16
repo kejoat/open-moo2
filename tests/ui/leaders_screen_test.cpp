@@ -90,3 +90,58 @@ TEST_CASE("leaders screen: drawing without pictures or fonts leaves a black scre
     screen.draw(surface);
     CHECK(surface.pixels().at({100, 100}) == 0);
 }
+
+TEST_CASE("leaders screen: the flash of the chosen star's box steps up and down every fifth pass", "[ui][leaders]") {
+    ui::LeadersState s;
+    CHECK(s.flash == 2);
+    const auto after = [&](int passes) {
+        for (int i = 0; i < passes; ++i) {
+            ui::leaders_advance_flash(s);
+        }
+        return s.flash;
+    };
+    CHECK(after(4) == 2);   // nothing changes before the fifth pass
+    CHECK(after(1) == 3);   // pass 5
+    CHECK(after(5) == 4);   // pass 10
+    CHECK(after(10) == 6);  // pass 20
+    CHECK(after(5) == 5);   // pass 25: the direction turns round and the value steps back at once
+    CHECK(after(20) == 1);  // pass 45
+    CHECK(after(5) == 2);   // pass 50: turns again, the cycle repeats
+    CHECK(s.flash_dir == 1);
+    CHECK(s.flash_incr == 0);
+}
+
+TEST_CASE("leaders screen: the pointer on a star scans it, a click on a colony star shows its system and chooses it",
+          "[ui][leaders]") {
+    sim::LeadersView view = two_leaders();
+    view.map_scale = 15;
+    for (std::int32_t k = 0; k < 3; ++k) {
+        sim::LeadersStar star;
+        star.map.x = static_cast<std::int16_t>(100 + 200 * k);
+        star.map.y = 100;
+        view.stars.push_back(star);
+    }
+    view.has_colony = {true, false, true};
+    view.capital_star = 0;
+    ui::LeadersScreen screen(view, std::make_shared<ui::LeadersArt>());
+    CHECK(screen.state().star == 0);
+    CHECK(screen.state().chosen == 0);
+    CHECK(screen.state().scanned == -1);
+    const auto centre = [](std::int32_t x, std::int32_t y) {
+        return render::Point{306 + (x * 1000 / 15) * 10 / (0x7B890 / 318), 235 + (y * 1000 / 15) * 10 / (400000 / 169)};
+    };
+    const render::Point second = centre(300, 100);
+    screen.handle(mouse(ui::InputEvent::Type::mouse_move, second.x, second.y));
+    CHECK(screen.state().scanned == 1);
+    screen.handle(mouse(ui::InputEvent::Type::mouse_move, 10, 10));  // the scan stays when the pointer leaves
+    CHECK(screen.state().scanned == 1);
+    screen.handle(mouse(ui::InputEvent::Type::mouse_down, second.x, second.y));  // no colony there: nothing shown
+    CHECK(screen.state().star == 0);
+    const render::Point third = centre(500, 100);
+    screen.handle(mouse(ui::InputEvent::Type::mouse_down, third.x, third.y));
+    CHECK(screen.state().star == 2);
+    CHECK(screen.state().chosen == 2);
+    screen.handle(mouse(ui::InputEvent::Type::mouse_down, third.x, third.y));  // the chosen star again: not chosen
+    CHECK(screen.state().star == 2);
+    CHECK(screen.state().chosen == -1);
+}
