@@ -13,6 +13,7 @@
 #include <stdexcept>
 #include <utility>
 
+#include "openmoo2/core/loop_guard.hpp"
 #include "openmoo2/sim/rng.hpp"
 
 namespace openmoo2::sim {
@@ -244,11 +245,11 @@ bool lane_near(std::int64_t cx, std::int64_t cy, std::int64_t r, std::int64_t x1
     }
     std::int64_t pa = a;
     std::int64_t pb = b;
-    int guard = 0;
+    core::LoopGuard guard{"galaxy.lane_test", 100000};
     while (pa * pa + pb * pb <= r2) {
         pa += a;
         pb += b;
-        if (++guard > 100000) {
+        if (!guard.step()) {
             throw GenError("lane test does not end (two stars at the same place)");
         }
     }
@@ -1467,14 +1468,15 @@ private:
             }
         }
         if (k < n) {
-            for (int guard = 0;; ++guard) {
+            core::LoopGuard guard{"galaxy.home_reach", 10001};
+            for (;;) {
                 const auto [dx, dy] = step_toward(x(s), y(s), x(home), y(home), 10);
                 sws(s, S_X, x(s) + dx);
                 sws(s, S_Y, y(s) + dy);
                 if (parsecs(home, s) <= max_pc) {
                     break;
                 }
-                if (guard > 10000) {
+                if (!guard.step()) {
                     throw GenError("a star does not reach the home star");
                 }
             }

@@ -213,7 +213,7 @@ remake's `draw_star_system_popup` (data test, cases `ignore` / `hover` / `only`)
   (singular name = TECHNAME item 542 + class, plural item 551 + class; `"%2d %s"`), colony ships (H 356 / 357), outpost ships
   (358 / 359, ship kind 4), transports (360 / 361, kind 2). Counts: every ship of the owner at the head ship's position in modes
   0..2; kind 0 counts by hull class (classes above 5 as 5), kinds 1, 2, 4 as named, kind 3 not at all. The plural colony ship
-  line passes no count to the original's formatter and prints a stack leftover number (verified; the remake prints the count).
+  line passes no count to the original's formatter and prints a stack leftover number: the first four bytes of the previous line (the last class line, else the title) as a little-endian 32-bit integer (verified exactly, #167, [`original-bugs.md`](original-bugs.md) section 3; Classic with the fix option off reproduces it, otherwise the remake prints the count).
 - **Monster fleets (owner 8 and up, verified):** one line, the head ship's name (16 bytes), colour slot 0 = 110, slots 1..7 = 115;
   box height = font height + 5.
 - **Gate tooltip (verified):** text colour from the viewer's empire colour (slot 0 base, slots 1..7 base + 6), font 1, spacing 1.

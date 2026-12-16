@@ -1,0 +1,167 @@
+# Bugs of the 1.31 original and how Classic treats them (issues #166, #167)
+
+Status 2026-12-16. Owner rule (2026-12-15, ADR 0006): **Classic with the bug-fix menu on "None" behaves exactly like the
+original 1.31, bugs included** (endless loops, undefined values, out-of-range reads); every unintended bug gets a
+`fix.<area>.<name>` option in Classic's bug-fix menu and in Remake. A fix is **recommended** (part of Classic's
+"Recommended" preset) when it changes nothing in a game played without hitting the bug (owner's rule: "every fix
+without gameplay change"); in Remake all fixes are in "Recommended" unless the owner removes one. The flags below are
+**proposals** for the option registry; the owner decides (open-decisions 0.1 already fixes the 1.40b23 items).
+
+Sources: the RE documents of this folder (each row names its source), `fixes-140b23.md` (what 1.40b23 changes),
+`community-patches.md` section 4 (community catalogue; only entries verified or re-read here are listed, in own words),
+the ports' fault counters and loop guards (`src/sim`). **Marks:** *verified* = seen in the running original (headless
+DOSBox) or by the routine oracle; *static* = read in the code only (Ghidra); *hypothesis* = guess. No game texts, no
+original names (own labels from `labels.csv`).
+
+## 1. Endless-loop policy (issue #166)
+
+The original has loops it never leaves in some states. A remake must not freeze its window, so:
+
+1. **Only loops the original itself cannot leave get a guard**; a guard never changes the result of a state the original
+   finishes (the limit is far above any real pass count).
+2. **One tool:** `core::LoopGuard` (`src/core/include/openmoo2/core/loop_guard.hpp`): `step()` counts a pass, returns
+   false once the limit is passed and logs **one** warning (`core.loop`, site name, limit). The caller leaves through
+   its existing failure path (error value, `nullopt`, failed turn step); the game state after that is unspecified.
+3. **Classic "None" therefore differs from the original only by "reports an error instead of hanging"** at these
+   sites. The hang itself is not reproduced (a frozen window is not a behaviour worth keeping, and the tests could not
+   observe it). Modern and every Classic with the `fix.*` option on do the sensible thing instead (see the rows).
+4. **Undefined or out-of-range reads** are not loops: they use a fault counter (`Combat::faults()`,
+   `RecordTable::faults()`, `ShipDesign::faults_`) and a **deterministic stand-in** (0, or the neighbouring record where
+   the original reads a record just outside a table, `record_table.hpp`), documented per row. A valid game state never
+   raises a counter.
+5. The generator loops (galaxy) end as an error value (`GenError`) for odd rule values; same policy.
+
+Guards in the code (all log through `LoopGuard` since this change; limit = passes):
+
+| Site (file, site name) | Limit | On trip |
+|---|---|---|
+| `research.cpp` `research.field_chain` | 76 (fields + 1) | `advance_chain` returns false, turn step fails |
+| `research.cpp` `research.ai_pick_limit` | 80 passes of the limit widening | AI pick returns `nullopt`, turn step fails |
+| `movement_trip.cpp` `movement.trip`, `movement.ship_trip` | 100000 steps | trip planner `nullopt` / false, turn step fails |
+| `ship_design.cpp` `ship_design.mini_chain` | 1000 | loop ends, `faults_` + 1 |
+| `ai_colonies.cpp` `ai.colonies` (5 job loops) | 1000000 | the loop ends (the AI step goes on) |
+| `galaxy_generator.cpp` `galaxy.lane_test`, `galaxy.home_reach` | 100000 / 10001 | `GenError` |
+| `galaxy_generator.cpp` draw limit (`kDrawLimit`, 50 million draws) | - | `GenError` (counts draws, not a loop) |
+| `combat_missile.cpp` stack hit loop (fault counter instead, same effect) | - | fault, loop ends |
+
+## 2. Inventory
+
+Columns: **Where** (own label or area), **Original does**, **Mark**, **Classic None** (how the remake reproduces it),
+**Fix option**, **Rec.** (proposed "Recommended" in Classic: y = no gameplay change).
+
+### 2.1 Endless loops (hang)
+
+| ID | Where | Original does | Mark | Classic None | Fix option | Rec. |
+|---|---|---|---|---|---|---|
+| L1 | research chain walk (`research.md` 3.2) | A chain through field 0x4A (a self-loop nothing reaches) or field 0 loops for ever; no real chain does | static | guard `research.field_chain`: error instead of hang | `fix.research.chain_self_loop` (stop the walk) | y |
+| L2 | AI research target pick (`research.md` 4) | With no finishable tech at any limit the limit widens for ever | static | guard `research.ai_pick_limit`: error | `fix.research.ai_pick_nothing_finishable` (AI picks nothing) | y |
+| L3 | movement trip planner and ship ETA loop (`fleet-movement.md`, #139) | The step loop never reaches the destination if a step cannot get closer (nebula / lane rules with odd data); never seen in play | static (model) | guards `movement.trip` / `movement.ship_trip`: error | `fix.movement.endless_trip` (trip counts as impossible) | y |
+| L4 | ship design miniaturization chain (#148) | The chain follows field links; field 0x4A points to itself, so a design that asks for it never returns | static | guard `ship_design.mini_chain`: loop ends, fault + 1 | `fix.design.miniaturization_loop` | y |
+| L5 | AI colony job loops (#140: hungry colony; `ai-colonies.md`) | Five loops that move pops between farm / work / science until the colony is balanced; no iteration limit | hypothesis (a state that needs a cap was never met) | guard `ai.colonies` (1e6 passes), the loop ends | `fix.ai.colony_job_loop` | y |
+| L6 | galaxy generator lane test and home-reach loop (`galaxy-generator.md`) | Two stars at the same spot (lane test) or a star that cannot move closer to the home star never end | hypothesis | `GenError` | `fix.galaxy.endless_loops` (re-roll the star position) | y |
+| L7 | combat, missile / beam hit loop on a stack (`combat.md` 4, 7d, 13) | A stack whose unit has 0 hit points never leaves the damage loop (not reachable with armour; a divide fault in the draw routine) | static + oracle | `fault()`, loop ends | `fix.combat.zero_hp_stack` | y |
+| L8 | combat, stack following itself (`combat.md` 7e) | A stack whose target is itself never returns from the move routine | static | not guarded: the port's retarget hook (stand-in) never produces it (hypothesis) | `fix.combat.self_following_stack` | y |
+
+### 2.2 Undefined values, stack leftovers, out-of-range reads
+
+| ID | Where | Original does | Mark | Classic None | Fix option | Rec. |
+|---|---|---|---|---|---|---|
+| U1 | star popup, fleet tooltip, **plural colony ship line** (#138, #167, section 3) | passes no count to the formatter; prints the first four bytes of the line buffer as a number | **verified** (2026-12-15 captures, exact values 2026-12-16) | **exact**: `ui::stack_leftover_count(previous line)` | `fix.popup.colony_ship_count` (real count) | y |
+| U2 | combat ship fire loop (`combat.md` 13) | Returns an unset local when no weapon slot held a weapon (whatever the stack held) | static | port returns its fixed result (0 = nothing fired); the stack value is unknowable | `fix.combat.no_weapon_result` | y |
+| U3 | combat player-record reads with owner -1 / 255 (fighter speed and attack, auto-resolve loader, colony defence damaging record -1; `combat.md` 13) | read the record just before the player or ship table | static + oracle | `fault()`; `RecordTable` returns the neighbouring record bytes (deterministic stand-in, real memory unknown) | `fix.combat.out_of_range_reads` | y |
+| U4 | combat crew level above 4, defensive-fire divide by 9 - (range + 2) / 3 (zero for range bytes 25..27), raid divide by internal space 0, picture pointer for kinds above 4 (`combat.md` 7d, 13) | read past a table / divide fault; all unreachable with valid data | static | fault counter, result 0 | `fix.combat.unreachable_faults` | y |
+| U5 | random events, victim picker (`events.md` 4) | With no empire in the population range it removes a stale entry (uninitialised stack value) | static (oracle checked the avoided case) | the port's check avoids it; deterministic "no event" | `fix.events.victim_none` | y |
+| U6 | council vote, candidate bytes (`council.md` 3) | keep the previous value when nobody qualifies as second candidate; uninitialised at the first meeting | static | stand-in 0 (first meeting) | `fix.council.candidate_unset` | y |
+| U7 | galaxy generator, nebula kind repeat check (`galaxy-generator.md` step 2) | reads an uninitialised array, in practice never rejects | static | never rejects (kinds may repeat) | `fix.galaxy.nebula_kind_repeat` | n (changes maps) |
+| U8 | espionage counters (`espionage.md`) | a treaty value above 6 would overflow the seven counters | static | not reachable | none needed | - |
+| U9 | economy text paths (`economy.md` quirks) | colony screen food text adds replicated food again; research breakdown counts special bonus 10/11 twice (text only, the turn is right) | static | the colony screen port keeps the text bug | `fix.ui.colony_text_double_count` | y |
+| U10 | per-race production caches (`economy.md` quirks) | keyed by colony and empire only; stale values if the same colony is recomputed right after a change (the pass never does) | static | not modelled, not reachable | none needed | - |
+| U11 | popup layout (`star-system-popup.md`) | mixes up sprite width and height for the sun position (same result for every class) | verified | kept (identical result) | none | - |
+
+### 2.3 Logic bugs and exploits (reachable in play)
+
+Fixed by 1.40b23 (`fixes-140b23.md`; numbers are that file's; the owner's decision per item is open-decisions 0.1):
+
+| ID | 1.40b23 item | Original does | Mark | Classic None | Fix option | Rec. |
+|---|---|---|---|---|---|---|
+| B1 | 5 (claimed system special) | The turn after a ship claims a system special, the reset wipes the **planet specials** of that system (an AI looting a relic home loses its bonus; a human keeps it) | verified | exact | `fix.specials.claimed_system_keeps_planets` | y |
+| B2 | 3 + 6 (consumed colony / outpost ships) | A stale fleet list lets a ship that founded a colony fly on ("cloned") | verified (synthetic state) | exact | `fix.fleets.consumed_ship_revive` | y |
+| B3 | 4 (repeat after purchase) | Cancelling the repeat of an item bought this turn keeps the money as stored production | static | exact | `fix.colony.repeat_cancel_after_purchase` | y |
+| B4 | 12 (end-of-turn order) | The player economy step runs after the colony step ("free cash" exploits; breakthrough after combat) | verified | exact (1.31 order) | `fix.turn.economy_step_first` | n |
+| B5 | 13 (home system planets) | The generator makes `3 - count` attempts, each may re-roll an occupied orbit: 3 is a target, not a guarantee | verified | exact | `fix.galaxy.home_planet_minimum` | n |
+| B6 | 7 (cloaks on the map) | stealth value read from the damaged-specials field instead of installed specials: cloaking does nothing on the galaxy map | verified | exact | `fix.map.cloak_hides_ships` | n |
+| B7 | 1 (cloak update owner filter) | with ship initiative only player 0's cloak states advance (tech #209 never wears off for others) | static | exact | `fix.combat.cloak_update_all_players` | n |
+| B8 | 14 (tech #113 with ship initiative) | with initiative on the destroying special only holds a ship | static | exact | `fix.combat.tech113_initiative` | n |
+| B9 | 2, 10, 11, 15 (crash guards, custom race picture, VESA, multiplayer buttons) | fleet icon chain walks past a garbage head; button / picture slips | static | walks use bounds checks always; UI details as the original | `fix.ui.race_selection_custom_button`, `fix.fleets.chain_bounds` (no effect on valid data) | y |
+
+More logic quirks found by the ports (kept in Classic; none proposed as "recommended", all change results of play):
+
+| ID | Where | Original does | Mark | Fix option |
+|---|---|---|---|---|
+| Q1 | combat (`combat.md` 13) | miss special 8 tested on the ship record with the stack index; weapon flag 0x20 adds the extra structure damage twice; side defence base bonus computed and dropped; missile defence ignores the speed modifier; auto-resolve passes the first target to all volleys; planet barrier hit counted in the structure total only | static + oracle | `fix.combat.damage_quirks` |
+| Q2 | AI colony worth (`ai-colonies.md`) | the no-food / poor-food / water / gravity flags are read from the dominant race record of the colony, not the asked empire; a cost question asked at colony 0; priority byte read by list position | verified | `fix.ai.colony_worth_flags` |
+| Q3 | research (`research.md` 4.2, `ship-design.md`) | the tier WEIGHT is compared with the rival tier; player 0's research total is used for every AI; ship design uses empire 0's technologies whatever player is given | verified (oracle) | `fix.research.ai_quirks`, `fix.design.tech_of_player_zero` |
+| Q4 | advanced start (`advanced-start.md`) | stale records (planet -1) take part in the sort; the choice flag table is read at index -1; a variable is not reset between empires; the abort path uses the list index as planet number | verified (2026-12-16) | `fix.newgame.advanced_start_lists` |
+| Q5 | galaxy generator (`galaxy-generator.md`) | the non-food list is shared by all players and never cleared; the body index is used as an orbit slot; squared units are compared with squared pixels | verified | `fix.galaxy.generator_quirks` |
+| Q6 | 1.40 community list (`community-patches.md` 4 A, B), reproduced as 1.31 behaviour here only where the models run: score and relation overflows, 16-bit research clamp, population caps | the 16-bit wraps are part of Classic (a4 policy: explicit wrap helpers) | static | `fix.economy.wide_counters` (Remake only) |
+
+The community catalogue lists roughly 100 more rule bugs (combat specials, boarding, spies, build queue, AI ...) found
+by that team in 1.31; they are listed there with the ids B1-B55, C1-C14 and are **not re-verified here**. When the
+remake ports such an area, its row moves into this table with a mark; until then Classic None is 1.31 as RE'd.
+
+## 3. The plural colony ship line (issue #167)
+
+**Mechanism (verified).** The tooltip routine formats every line into one 200-byte buffer that sits at the lowest
+address of its stack frame. Colony ships use two format strings; the singular call pushes the count as third argument,
+the plural call pushes only buffer and format (the code of the plural branch has no count push, *static*). The
+formatter's `%2d` therefore reads the next stack slot, which is **the first four bytes of the same buffer**. The
+format starts with `%2d`, so the value is read before the formatter writes anything.
+
+**What the buffer holds at that moment:** the text of the previous line formatted in this call: the last class line
+(`"%2d %s"` of the highest hull class that has ships) if there was one, otherwise the **title** (owner race name + the
+fleet word). The value is the little-endian 32-bit integer of the first four bytes of that text.
+
+**Verification (2026-12-16, from the 2026-12-15 captures of the owner's PC, headless DOSBox, English 1.31, edited saves
+at a star with several fleets):** with a class line `" 2 C..."` before it the line printed 1126183456
+(= `20 32 20 43` little endian: space, digit, space, first letter of the class name); a fleet with only colony ships
+printed 1818849876 (= `54 72 69 6C`, the first four letters of its owner's race name, the title being the last text). Both equal the prediction exactly. Two lines with
+tens (`"12 C"`) would give `31 32 20 43`.
+
+**Deterministic Classic behaviour:** yes, exactly reproducible, given the player's own texts (the value depends on the
+language data: the first letters of a class name or of the race name). `ui::stack_leftover_count(previous_text)`
+returns it; `load_star_system_popup_art(..., PopupOptions{.colony_ship_stack_leftover = true})` uses it for the plural
+colony ship line (count 2 or more) with `previous` = the last class line else the title. Texts shorter than four bytes
+(never seen) take 0 for the missing bytes (stand-in; the original would show stale stack bytes). Outpost and transport
+lines get their count in the original and are unchanged. The default (`false`) prints the real count: the app sets the
+flag from the option registry as soon as it exists: Classic with `fix.popup.colony_ship_count` off = true, everything
+else = false.
+
+## 4. Fix ids for the option registry (`feat-rules-window`)
+
+Area groups for the Classic bug-fix menu, with the proposed "Recommended" flag (y = no gameplay change). Ids as in the
+rows above; one line each.
+
+y (recommended): `fix.research.chain_self_loop`, `fix.research.ai_pick_nothing_finishable`, `fix.movement.endless_trip`,
+`fix.design.miniaturization_loop`, `fix.ai.colony_job_loop`, `fix.galaxy.endless_loops`, `fix.combat.zero_hp_stack`,
+`fix.combat.self_following_stack`, `fix.popup.colony_ship_count`, `fix.combat.no_weapon_result`,
+`fix.combat.out_of_range_reads`, `fix.combat.unreachable_faults`, `fix.events.victim_none`,
+`fix.council.candidate_unset`, `fix.ui.colony_text_double_count`, `fix.specials.claimed_system_keeps_planets`,
+`fix.fleets.consumed_ship_revive`, `fix.colony.repeat_cancel_after_purchase`, `fix.fleets.chain_bounds`,
+`fix.ui.race_selection_custom_button`.
+
+n (only in "All", they change results of play or maps): `fix.galaxy.nebula_kind_repeat`, `fix.turn.economy_step_first`,
+`fix.galaxy.home_planet_minimum`, `fix.map.cloak_hides_ships`, `fix.combat.cloak_update_all_players`,
+`fix.combat.tech113_initiative`, `fix.combat.damage_quirks`, `fix.ai.colony_worth_flags`, `fix.research.ai_quirks`,
+`fix.design.tech_of_player_zero`, `fix.newgame.advanced_start_lists`, `fix.galaxy.generator_quirks`,
+`fix.economy.wide_counters`.
+
+The endless-loop ids (L1-L8) have a **trivial effect in Classic** (the guard already ends the loop with an error; the
+fix replaces the error by the sensible result); the registry can ship them as one group "Endless loops" if the owner
+prefers fewer menu lines. Only the `y` fixes that are reachable in play need to be separate lines (B1-B3, U1, U9).
+
+## 5. What is implemented in this change
+
+- `core::LoopGuard` and its use at the sites of section 1 (tests: `tests/core/loop_guard_test.cpp`).
+- `ui::stack_leftover_count`, `PopupOptions` and the plural colony ship line (test in `star_system_popup_test.cpp`).
+- Not done: the option registry wiring (another agent), a live re-run of the tooltip (the 2026-12-15 captures already
+  hold two exact cases), the unverified community catalogue entries.

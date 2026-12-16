@@ -6,6 +6,7 @@
 #include <algorithm>
 
 #include "ai_internal.hpp"
+#include "openmoo2/core/loop_guard.hpp"
 #include "openmoo2/sim/ai.hpp"
 #include "watcom_sort.hpp"
 
@@ -16,8 +17,9 @@ namespace {
 constexpr std::uint32_t kJobMask = 0x180;
 constexpr std::uint32_t kWorking = 0x200;
 constexpr std::uint32_t kFlagged = 0x400;
-constexpr int kColonyTableAlign = 0;   // the colony table's address modulo 4 in the running game (hypothesis)
-constexpr int kLoopGuard = 1'000'000;  // the original has no such guard; a state that needs it never occurs
+constexpr int kColonyTableAlign = 0;  // the colony table's address modulo 4 in the running game (hypothesis)
+constexpr std::uint64_t kLoopGuard =
+    1'000'000;  // the original has no such guard; a state that needs it never occurs (#166)
 constexpr int kQueue = 0x115;
 }  // namespace
 
@@ -394,7 +396,7 @@ void Ai::buy_outright(int p) {
     const int upkeep = pl.i16(p, 0xB4);
     int reserve = static_cast<int>(tdiv(static_cast<std::int64_t>(treasury(p)) * 3, 4));
     reserve = reserve < 0x32 ? 0x32 : (reserve > 0x5DC ? 0x5DC : reserve);
-    for (int guard = 0; guard < kLoopGuard; ++guard) {
+    for (core::LoopGuard guard{"ai.colonies", kLoopGuard}; guard.step();) {
         const int cash = treasury(p);
         std::vector<int> w(static_cast<std::size_t>(ncol), 0);
         bool any_flag = false;
@@ -529,7 +531,7 @@ void Ai::do_blockaded(AiEntry& e) {
             ++e.first;
         }
     } else {
-        for (int guard = 0; guard < kLoopGuard; ++guard) {
+        for (core::LoopGuard guard{"ai.colonies", kLoopGuard}; guard.step();) {
             econ_.colony_pass(c);
             if (e.end <= e.first) {
                 break;
@@ -560,7 +562,7 @@ void Ai::do_unblockaded(AiEntry& e) {
     if (econ_.research_stopped(c)) {
         want = 0;
     }
-    for (int guard = 0; guard < kLoopGuard; ++guard) {
+    for (core::LoopGuard guard{"ai.colonies", kLoopGuard}; guard.step();) {
         econ_.colony_pass(c);
         const int upkeep = col.u8(c, 0x101) + col.u8(c, 0x100) + col.u8(c, 0x102) + col.u8(c, 0x103);
         if (!(e.first < e.limit && (e.work_fixed < want || col.i16(c, 0xE9) * 2 < upkeep))) {
@@ -594,7 +596,7 @@ void Ai::research_industry(int p) {
         b += 2;
     }
     player_calculations(p);
-    for (int guard = 0; guard < kLoopGuard; ++guard) {
+    for (core::LoopGuard guard{"ai.colonies", kLoopGuard}; guard.step();) {
         const std::int64_t research = pl.i16(p, 0xAC);
         const std::int64_t industry = pl.i16(p, 0xAA);
         AiEntry* best = nullptr;
@@ -673,7 +675,7 @@ bool Ai::farmers(int p) {
             }
         }
         post_production(p);
-        for (int guard = 0; guard < kLoopGuard; ++guard) {
+        for (core::LoopGuard guard{"ai.colonies", kLoopGuard}; guard.step();) {
             if (!((pl.i16(p, 0xB0) < 0 || pl.i16(p, 0x38) < 0) && !cand.empty() && !done)) {
                 break;
             }

@@ -695,8 +695,16 @@ OrbitPlacement orbit_placement(std::uint32_t star, std::uint32_t orbit, std::uin
     return p;
 }
 
+std::int32_t stack_leftover_count(std::string_view previous_text) noexcept {
+    std::uint32_t v = 0;
+    for (std::size_t i = 0; i < 4 && i < previous_text.size(); ++i) {
+        v |= static_cast<std::uint32_t>(static_cast<unsigned char>(previous_text[i])) << (8 * i);
+    }
+    return static_cast<std::int32_t>(v);
+}
+
 Expected<std::shared_ptr<const StarSystemPopupArt>, std::string> load_star_system_popup_art(
-    Assets& assets, const sim::StarSystemView& view) {
+    Assets& assets, const sim::StarSystemView& view, const PopupOptions& options) {
     auto art = std::make_shared<StarSystemPopupArt>();
     art->explored = view.explored;
     auto fonts = assets.fonts();
@@ -807,18 +815,21 @@ Expected<std::shared_ptr<const StarSystemPopupArt>, std::string> load_star_syste
                     return Unexpected<std::string>{fmt.error()};
                 }
                 tip.title = format_title(*fmt, f.owner < view.races.size() ? view.races[f.owner] : std::string{});
+                // The original formats every line into one buffer; the plural colony ship line reads its "count" from
+                // the buffer's first bytes (see stack_leftover_count), so the previous text is tracked.
+                std::string previous = tip.title;
                 for (std::size_t c = 0; c < f.counts.by_hull.size(); ++c) {
                     const std::int32_t n = f.counts.by_hull[c];
                     if (n > 0) {
                         tip.lines.push_back(
                             std::format("{:2} {}", n, name_at((n == 1 ? kHullNameSingular : kHullNamePlural) + c)));
+                        previous = tip.lines.back();
                     }
                 }
-                // The original's plural colony ship line passes no count to its formatter and prints a stack leftover
-                // in its place (verified: arbitrary large numbers); the remake prints the real count.
                 if (f.counts.colony_ships > 0) {
-                    tip.lines.push_back(
-                        count_line(kHColonyShip + (f.counts.colony_ships == 1 ? 0 : 1), f.counts.colony_ships));
+                    const bool leftover = options.colony_ship_stack_leftover && f.counts.colony_ships != 1;
+                    tip.lines.push_back(count_line(kHColonyShip + (f.counts.colony_ships == 1 ? 0 : 1),
+                                                   leftover ? stack_leftover_count(previous) : f.counts.colony_ships));
                 }
                 if (f.counts.outpost_ships > 0) {
                     tip.lines.push_back(

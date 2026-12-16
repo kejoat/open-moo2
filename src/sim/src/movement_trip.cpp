@@ -4,6 +4,7 @@
 #include <algorithm>
 
 #include "movement_internal.hpp"
+#include "openmoo2/core/loop_guard.hpp"
 #include "openmoo2/sim/movement.hpp"
 
 namespace openmoo2::sim {
@@ -99,11 +100,13 @@ std::optional<std::array<std::uint8_t, kTripSize>> Movement::plan_trip(const std
         int px = x0;
         int py = y0;
         int count = 0;
+        core::LoopGuard guard{"movement.trip", kTripLimit};
         while (px != s16(s_.stars.u16(dest, kStX)) || py != s16(s_.stars.u16(dest, kStY))) {
             const StepResult r = step_position(owner, px, py, dest, steps, nav == 0);
             px = s16(r.x);
             py = s16(r.y);
-            if (++count > kTripLimit) {
+            ++count;
+            if (!guard.step()) {
                 return std::nullopt;
             }
         }
@@ -167,8 +170,10 @@ bool Movement::recompute_etas(int skip_owner) {
         int px = s16(sh.u16(i, kShX));
         int py = s16(sh.u16(i, kShY));
         int count = 0;
+        core::LoopGuard guard{"movement.ship_trip", kTripLimit};
         while (px != dx || py != dy) {
-            if (++count > kTripLimit) {
+            ++count;
+            if (!guard.step()) {
                 return false;
             }
             const StepResult r =

@@ -242,3 +242,12 @@ TEST_CASE("base maximum population: size base x climate percent (verified on scr
     CHECK(sim::base_max_population(2, 2) == 4);   // medium barren
     CHECK(sim::base_max_population(9, 4) == 25);  // huge gaia
 }
+
+TEST_CASE("star system popup: the plural colony ship number is the first four bytes of the previous line (#167)",
+          "[ui][popup]") {
+    // Verified live against the original with a class line and with a title (docs/re/original-bugs.md).
+    CHECK(ui::stack_leftover_count(" 2 Xyzzy") == 0x58203220);  // ' ', '2', ' ', 'X'
+    CHECK(ui::stack_leftover_count("12 Xyzzy") == 0x58203231);
+    CHECK(ui::stack_leftover_count("Abcd Eeee") == 0x64636241);  // a title: the first four letters
+    CHECK(ui::stack_leftover_count("ab") == 0x6261);             // a short text: the missing bytes are 0 (stand-in)
+}

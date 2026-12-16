@@ -4,6 +4,7 @@
 
 #include <algorithm>
 
+#include "openmoo2/core/loop_guard.hpp"
 #include "ship_design_internal.hpp"
 
 namespace openmoo2::sim {
@@ -60,7 +61,7 @@ std::int64_t ShipDesign::mini_level(int p, int tech) const {
     }
     int x = s16(r_.app_field[static_cast<std::size_t>(tech)]);
     std::int64_t n = 0;
-    for (int guard = 0; guard < 1000; ++guard) {
+    for (core::LoopGuard guard{"ship_design.mini_chain", 1000}; guard.step();) {
         int nxt = 0;
         if (x < 0) {
             nxt = s16(r_.unmapped_next);
