@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 kejo.at
 // Turn step 15 (docs/re/ai-colonies.md "Settling", model original/tools/ai_worth.py): at every star the AI empire holds
-// alone, a colony base (building 11) or a colony ship in orbit founds a colony on the best free planet there; with no
-// free planet left the base is refunded. Founding fills the slot the empire has reserved in the colony table.
+// alone, an id-11 building (building 11) or a colony ship in orbit founds a colony on the best free planet there; with
+// no free planet left the base is refunded. Founding fills the slot the empire has reserved in the colony table.
 #include <algorithm>
 #include <cstdint>
 
@@ -23,7 +23,6 @@ constexpr int kStColonised = 0x33, kStController = 0x37, kStMaskFirst = 0x38, kS
 constexpr int kShKind = 0x11, kShOwner = 0x63, kShMode = 0x64, kShTrip = 0x65, kShTask = 0x7F;
 constexpr int kColonyBaseBuilding = 11;
 constexpr int kColonyFlagBase = 0x136;  // building flag bytes: +0x136 + id
-constexpr int kColonyRecord = 0x169;
 
 constexpr int s32(std::int64_t v) noexcept {
     return static_cast<std::int32_t>(static_cast<std::uint32_t>(v));
@@ -210,7 +209,7 @@ void Ai::found_colony(int planet, int owner) {
     star_masks(star);
 }
 
-std::vector<int> Ai::colonise_pass() {
+std::vector<int> Ai::colonise_pass(int num_stars) {
     std::vector<int> removed;
     auto& pl = s_.planets;
     auto& st = s_.stars;
@@ -231,8 +230,8 @@ std::vector<int> Ai::colonise_pass() {
     };
     auto colony_ship = [&](int e, int star) {
         for (int i = s_.num_ships - 1; i >= 0; --i) {
-            if (sh.u8(i, kShKind) == 1 && sh.i8(i, kShOwner) == e &&
-                sh.u16(i, kShTrip) == static_cast<unsigned>(star) && sh.i8(i, kShMode) <= 4) {
+            if (sh.u8(i, kShKind) == 1 && sh.i8(i, kShOwner) == e && sh.u16(i, kShTrip) == star &&
+                sh.i8(i, kShMode) <= 4) {
                 return i;
             }
         }
@@ -242,7 +241,7 @@ std::vector<int> Ai::colonise_pass() {
         if (s_.players.u8(e, 0x28) == 100) {
             continue;
         }
-        for (int star = s_.num_stars - 1; star >= 0; --star) {
+        for (int star = num_stars - 1; star >= 0; --star) {
             if (st.i8(star, kStController) != e) {
                 continue;
             }
@@ -266,8 +265,8 @@ std::vector<int> Ai::colonise_pass() {
                 }
                 if (best == -1) {
                     while (base >= 0) {
-                        const std::int64_t t = static_cast<std::int32_t>(s_.players.u32(e, 0x32)) +
-                                               kBuildingRules[kColonyBaseBuilding].cost / 2;
+                        const std::int64_t t = std::int64_t{static_cast<std::int32_t>(s_.players.u32(e, 0x32))} +
+                                               std::int64_t{kBuildingRules[kColonyBaseBuilding].cost / 2};
                         s_.players.w32(e, 0x32, static_cast<std::uint32_t>(t));
                         col.w8(base, kColonyFlagBase + kColonyBaseBuilding, 0);
                         base = flagged_colony(e, star);
@@ -279,8 +278,7 @@ std::vector<int> Ai::colonise_pass() {
                     col.w8(base, kColonyFlagBase + kColonyBaseBuilding, 0);
                 } else {
                     for (int i = s_.num_ships - 1; i >= 0; --i) {
-                        if (sh.u8(i, kShTask) == 4 && sh.i8(i, kShOwner) == e &&
-                            sh.u16(i, kShTrip) == static_cast<unsigned>(star)) {
+                        if (sh.u8(i, kShTask) == 4 && sh.i8(i, kShOwner) == e && sh.u16(i, kShTrip) == star) {
                             sh.w8(i, kShTask, 0);
                         }
                     }

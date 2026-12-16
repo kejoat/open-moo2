@@ -120,7 +120,7 @@ public:
     void star_masks(int star);
     // The pass of every AI empire, highest first; returns the ships it took out of service (mode set to free,
     // slot 0xFFFF); the caller releases their officers.
-    [[nodiscard]] std::vector<int> colonise_pass();
+    [[nodiscard]] std::vector<int> colonise_pass(int num_stars);
 
     // ---- parts of the planner, public for tests
     // The library sort of the original's runtime (unstable: the order of equal items depends on the array's

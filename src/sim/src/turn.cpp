@@ -587,7 +587,7 @@ TurnReport run_turn(TurnState& ts, const TurnRules& rules, const TurnHooks& hook
                     break;
                 case kStepAiColonisePass: {
                     std::vector<int> removed;
-                    with_ai(c, [&removed](Ai& ai) { removed = ai.colonise_pass(); });
+                    with_ai(c, [&removed, &c](Ai& ai) { removed = ai.colonise_pass(c.ts.num_stars); });
                     if (!removed.empty()) {
                         with_movement(c, [&removed](Movement& m) {
                             for (const int ship : removed) {

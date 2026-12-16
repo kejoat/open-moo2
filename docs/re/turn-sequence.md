@@ -66,7 +66,7 @@ means the role was read from the code only.
 | 12 | `0x13710` | `0xcfcb6` | `ai_empire_needs` |  | empires, then ships descending (V) | 2..9 | `ai_compute_needs` n=2,9,10,100 | 1 | `ai_colonies.py` |  |
 | 13 | `0x13715` | `0xd6f67` | `ai_colony_planner_pass` | personality byte not 100 | AIs descending (V) | 5..15 | `ai_extra_farmers` n=10, `ai_empire_building_planner` n=700, `weighted_pick` n=333,933,1533, `weighted_choice_u16` n=1, `weighted_pick_u8` n=55, `ai_freighter_top_up` n=50 | 10 | `ai_colonies.py` |  |
 | 14 | `0x1371a` | `0xdbb29` | `ai_fleet_pass` |  | AIs descending (V) | 0 |  | 8 |  | hypothesis: AI fleet planner and move orders |
-| 15 | `0x1371f` | `0xe67f6` | `ai_star_conquest_pass` |  | AIs descending (V) | 0 |  | 4 |  | hypothesis: stars held by one empire alone: defence buildings removed, treasury gain |
+| 15 | `0x1371f` | `0xe67f6` | `ai_colonise_pass` |  | AIs descending (V) | 0 |  | 4 | `ai_colonise.cpp` | stars an AI controls alone: an id-11 building (building 11) or a colony ship in orbit founds a colony on the best free planet; no free planet: each base refunded half its cost (verified for founding, 2026-12-16; the refund is hypothesis, no recorded turn reaches it) |
 | 16 | `0x13724` | `0xdca69` | `ai_research_pass` |  | AIs descending (V) | 8..100 | `ai_empire_ratings` n=2 | 3 | `research.py` | ai_empire_ratings (100 draws rnd(2)), then ai_tech_select per AI |
 | 17 | `0x13729` | `0xedf92` | `ships_remove_dead` |  | ships descending | 0 |  | 0 |  | removes ships in mode 7 and 8 |
 | 18 | `0x1372e` | `0xfd81c` | `reports_clear` |  |  | 0 |  | 0 |  | hypothesis: empties the turn report queue |
@@ -218,7 +218,7 @@ and ship records, saves with 5 empires and 5 to 9 colonies); the other orders of
 the code.
 
 - **AIs only, highest index first (V):** `ai_leader_turn` (11), `ai_colony_planner_pass` (13), `ai_fleet_pass` (14),
-  `ai_star_conquest_pass` (15), `ai_research_pass` (16). The human is empire 0, so it never takes part and the loops end
+  `ai_colonise_pass` (15), `ai_research_pass` (16). The human is empire 0, so it never takes part and the loops end
   with empire 1.
 - **All empires, highest index first (V):** `turn_player_economy_step` (31, the human is last), the first pass of
   `spy_turn` (21, then a shuffled order for the second pass and for the contests), `contact_recalc` (41). Static:
@@ -391,6 +391,18 @@ the AI planner built in and the event fix of 0x3284A / 0x3284E. Per step (record
 | 26 | 8/9: evC fires an event; the gate roll and the kind roll match after the fix, the victim pick draws `rnd(1)` in the C++ and `rnd(4)` in the original (the victim weights read state of unported steps: hypothesis) |
 | 44 | 8/9: war1h has poked contact, which the original wipes in step 41 (contact recalculation, not ported); the C++ keeps it and draws the wish chance |
 | all other steps | no draws in the recordings and none in the C++ loop |
+
+Part 3 (2026-12-16): step 15 is not a star-conquest pass but the settling pass of the AI (`Ai::colonise_pass`, built in).
+Result on the same ten recordings (three with an after-save):
+
+| Item | Result |
+|---|---|
+| step 22 (colony step) | **10/10** (was 3/10): the colony the original founds before step 22 is the settling of step 15, a colony ship in orbit at a star its empire controls alone. Cause 1 confirmed |
+| step 26 (events) | 9/9 (was 8/9) |
+| colony 6 of the start saves | equal to the original's record byte for byte (data-gated check `check_after_turn`), with the planet link, the star mask and the colonised bit |
+| treasuries | every treasury equals the original's once the cash finds of the turn are added: a one-shot star special 2 or 3 (discovery routine, not ported) gives 50 or 100 BC to the empire whose ship arrives and becomes the marker 50 / 60 + empire. That are the "+50 / +100 / +100" of part 2 (three AIs; the markers of the three stars name exactly those empires); the "+2" case of part 2 no longer shows in the three pairs (its cause was not pinned down; hypothesis: the same input fixes) |
+| colony refund | **not confirmed**: no recorded turn has an id-11 building at a star without a free planet; the half-cost refund is from the static reading only (synthetic test) |
+| still missed | free colony slots: byte +1 (the empire a slot is reserved for) is rewritten after step 22 for every free slot (step unported); star +0x37 controller and +0x33/+0x34 masks of the stars the ships reach (step 40); ship removal and owner shift (step 17), crew experience (step 27); history block (step 50) |
 
 **Table contents after the turn** (`NAME.after.GAM` next to `NAME.GAM`, the turn pairs of `original/tools/turncmp/`: before and
 after save with the generator state of the save as the seed; the test writes per step how many bytes the C++ step changed and how
