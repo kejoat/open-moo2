@@ -1421,3 +1421,18 @@ address,name,comment
 0x00193894,adv_planet_flag,"data: pointer to 360 bytes: the empire that chose the planet, 0xFF none. Static (#149)."
 0x0019388c,adv_worth_saved,"data: pointer to 8 x 0x79 bytes: the worth saved for the chosen planets of each empire (display). Static (#149)."
 0x001919a2,planet_count,"data: s16 number of planet records in use (the generator's bodies_used). Static (#149)."
+0x0006d29c,design_screen_print,"() : prints everything of the ship design screen after the background: the drive and armour panel, the shield and computer panel, the combat bonuses, the weapon table (rows from the template's eight slots), the special systems, the ship picture, the hull space, the cost and the free space; flashing colours for the field under the pointer. Output equal to 21 captures (#175)."
+0x0006c704,design_screen_down_buttons,"() : draws the dull picture of every count button that is switched off (a plus that no longer fits, a minus at count 1) and of BUILD when it does not exist. Verified (#175)."
+0x0006c98d,design_screen_load_pictures,() : loads DESIGN.LBX 0..32 in the screen's order and the technology description strings of the ship specials. Static (#175).
+0x0006c8f9,design_screen_size_button_rect,"(size=EAX, outs) : the hull size list's field rectangle for class 0..5 (x 118 .. 227, tops 54, 70, 85, 103, 118, 133). Verified (#175)."
+0x0006e091,design_screen_size_error,"(size=EAX) : the message box of a hull size that cannot be chosen (needs an orbital base, a construction technology or a refit). Static (#175)."
+0x0006e240,design_screen_flash_colours,"(font=EAX, ...) : colour set of the hovered field: the base colours moved by a counter that runs -2..3 and turns. Static (#175)."
+0x0006c47e,design_weapon_damage_text,"(slot=EAX, out=EDX) : the damage column: minimum and maximum damage with the modifiers (bit 14 and bit 1 x 150 percent, bit 2 about half), a word for the special weapons. Verified (#175)."
+0x0006eff8,design_weapon_arc_text,"(arc=EAX, out=EDX) : the arc column: the text of the first arc bit set (bit 1, 2, 4, 8 = messages 3, 4, 6, 5 of the Ken text archive) or the all-round mark for bit 0x10. Verified (#175)."
+0x0006f07f,design_weapon_mod_text,"(mods=EAX, out=EDX) : the modifications column: the short names (tech name list 481 + bit) of the set bits joined by commas, or the no-modifications text. Verified (#175)."
+0x0006e3d3,design_shield_strength,"() -> shield strength of the design: (hull class + 1, + 2 for class 5) x shield level x 5, x 3 / 2 with special 20. Verified (#175)."
+0x00054d80,design_combat_bonuses,"(design record, outs) -> computer attack percent, beam defence, missile evasion: defence = (speed + 5 with special 2) x 5 + 100 (special 17) + 50 (18); evasion = 70 (9) + 50 (17) + 25 (18) + 100 (21) + 130 (38). Verified (#175)."
+0x0006b77b,design_armour_points,"() -> armour points of the shown design: hull hit points + armour bonus percent of them, x 3 with special 14. Verified (#175)."
+0x0006a6a1,design_record_from_template,"(out=EAX) : builds a 99-byte design record (name, hull, shield 0, drive, computer, armour, special bits, weapon slots, picture, cost, stardate, combat speed) from the screen's template. Static (#175)."
+0x0006e42e,design_screen_space_for_system,() -> 1 when a known special system fits in the free space (decides the caption of the empty special line). Static (#175).
+0x0006c897,design_screen_default_name,(out=ECX) : copies the default name of a new design from the screen's text block. Static (#175).

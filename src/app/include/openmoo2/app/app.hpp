@@ -170,6 +170,9 @@ struct NewGameChoices {
 [[nodiscard]] Expected<std::unique_ptr<ui::Screen>, std::string> open_leaders_screen(Session& session);
 // The fleets screen of the loaded save for its current player; read-only.
 [[nodiscard]] Expected<std::unique_ptr<ui::Screen>, std::string> open_fleets_screen(Session& session);
+// The ship design screen of the loaded save for its current player, opened on design slot `slot` (0..5); read-only.
+[[nodiscard]] Expected<std::unique_ptr<ui::Screen>, std::string> open_ship_design_screen(Session& session,
+                                                                                         int slot = 0);
 
 // Loader of video clips from the data folder: reads the file `NAME.LBX` (any letter case) whole and opens it as a clip
 // that plays its sound into `sink`. A clip that is not there or not a supported Smacker file is an error naming it.

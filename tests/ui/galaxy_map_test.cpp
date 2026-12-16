@@ -223,6 +223,26 @@ TEST_CASE("galaxy map screen: a click on a star calls the star handler with its 
     CHECK(picked == 99);
 }
 
+TEST_CASE("galaxy map screen: the D key calls the design handler, other keys and a missing handler do nothing",
+          "[ui][galaxy][ship_design]") {
+    ui::GalaxyMapScreen screen(test_view(), ui::MapViewport::whole_galaxy(15, 1), nullptr);
+    ui::InputEvent key;
+    key.type = ui::InputEvent::Type::key_down;
+    key.key = ui::Key::character;
+    key.character = 'd';
+    CHECK(screen.handle(key).kind == ui::Transition::Kind::stay);  // no handler yet
+    int calls = 0;
+    screen.set_design_handler([&]() {
+        ++calls;
+        return ui::Transition::pop();
+    });
+    CHECK(screen.handle(key).kind == ui::Transition::Kind::pop);
+    CHECK(calls == 1);
+    key.character = 'x';
+    CHECK(screen.handle(key).kind == ui::Transition::Kind::stay);
+    CHECK(calls == 1);
+}
+
 // #108: fleet icons. Fixture icon entry e is a square of side 3 + e % 5 and colour 20 + (e - 205).
 TEST_CASE("fleet icon pictures by colour, owner and step", "[ui][galaxy][fleets]") {
     CHECK(ui::fleet_icon_entry(0, 3) == 205);

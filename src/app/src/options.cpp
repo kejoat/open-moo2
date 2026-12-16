@@ -122,6 +122,16 @@ ParseResult parse_options(std::span<const std::string_view> args) {
             o.leaders = true;
         } else if (a == "--fleets") {
             o.fleets = true;
+        } else if (a == "--ship-design") {
+            o.ship_design = true;
+        } else if (a == "--design-slot") {
+            const std::string_view v = value();
+            std::int64_t n = 0;
+            if (result.error.empty() && (!parse_int(v, n) || n < 0 || n > 5)) {
+                result.error = std::format("--design-slot needs a design slot 0..5, got '{}'", v);
+            } else if (result.error.empty()) {
+                o.design_slot = static_cast<int>(n);
+            }
         } else if (a == "--snap") {
             o.snap = std::string{value()};
         } else if (a == "--snap-pointer") {
@@ -190,6 +200,9 @@ std::string_view usage_text() noexcept {
            "                   the LEADERS button)\n"
            "  --fleets         open the fleets screen of the current player over the map (needs --load; in the game:\n"
            "                   the FLEETS button)\n"
+           "  --ship-design    open the ship design screen of the current player over the map (needs --load; in the\n"
+           "                   game: the D key on the map; read-only, the keys 1..6 switch the design slot)\n"
+           "  --design-slot N  the design slot 0..5 --ship-design opens on (default 0)\n"
            "  --snap PATH      write the 640x480 screen as PNG when the program ends\n"
            "  --input-script F headless tests: scripted keys and clicks at ticks (docs/tools/input-script.md)\n"
            "  --snap-at N PATH headless tests: write the screen as PNG after tick N (repeatable)\n"

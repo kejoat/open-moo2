@@ -150,6 +150,11 @@ public:
     using FleetsHandler = std::function<Transition()>;
     void set_fleets_handler(FleetsHandler handler) { fleets_handler_ = std::move(handler); }
 
+    // The D key (the remake has no build list screen, which holds the original's DESIGN button): the app pushes the
+    // ship design screen of the current player.
+    using DesignHandler = std::function<Transition()>;
+    void set_design_handler(DesignHandler handler) { design_handler_ = std::move(handler); }
+
     // What a left click on the TURN button does: the app ends the turn and replaces the map by one
     // that shows the new state. Without a handler nothing happens.
     using TurnHandler = std::function<Transition()>;
@@ -175,6 +180,7 @@ private:
     PlanetsHandler planets_handler_{};
     LeadersHandler leaders_handler_{};
     FleetsHandler fleets_handler_{};
+    DesignHandler design_handler_{};
     TurnHandler turn_handler_{};
     sim::GalaxyView view_;
     MapViewport viewport_;

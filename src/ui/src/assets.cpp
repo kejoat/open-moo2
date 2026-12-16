@@ -124,6 +124,28 @@ Expected<std::shared_ptr<const std::vector<std::string>>, std::string> Assets::t
     return tech_names_;
 }
 
+Expected<std::shared_ptr<const std::vector<std::string>>, std::string> Assets::special_descriptions() {
+    if (!special_descriptions_) {
+        // The archive holds a names set and a descriptions set per language: the description set is entry 2 n + 1.
+        std::size_t entry = 2 * static_cast<std::size_t>(language()) + 1;
+        auto bytes = files_->entry("TECHDESC.LBX", entry);
+        if (!bytes) {
+            entry = 1;  // a language the archive has no set for falls back to the first (English) one
+            bytes = files_->entry("TECHDESC.LBX", entry);
+        }
+        if (!bytes) {
+            return Unexpected<std::string>{bytes.error()};
+        }
+        const std::string name = std::format("TECHDESC.LBX:{}", entry);
+        auto table = formats::parse_text_table(*bytes, name);
+        if (!table) {
+            return Unexpected<std::string>{table.error().message};
+        }
+        special_descriptions_ = std::make_shared<const std::vector<std::string>>(formats::record_strings(*table));
+    }
+    return special_descriptions_;
+}
+
 unsigned Assets::language() const {
     unsigned n = 1;
     for (const LanguageArchives& l : kLanguages) {

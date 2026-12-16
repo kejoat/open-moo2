@@ -43,6 +43,7 @@
 #include "openmoo2/save/research_state.hpp"
 #include "openmoo2/save/save.hpp"
 #include "openmoo2/save/save_with_sidecar.hpp"
+#include "openmoo2/save/ship_design_screen.hpp"
 #include "openmoo2/save/turn_state.hpp"
 #include "openmoo2/sim/player_view.hpp"
 #include "openmoo2/sim/turn.hpp"
@@ -56,6 +57,7 @@
 #include "openmoo2/ui/pointer.hpp"
 #include "openmoo2/ui/research_screen.hpp"
 #include "openmoo2/ui/screen_stack.hpp"
+#include "openmoo2/ui/ship_design_screen.hpp"
 #include "openmoo2/ui/star_system_popup.hpp"
 #include "openmoo2/ui/surface.hpp"
 
@@ -604,6 +606,16 @@ Expected<std::unique_ptr<ui::Screen>, std::string> build_galaxy_map(Session& ses
         }
         return ui::Transition::push(std::move(*screen));
     });
+    // The D key opens the ship design screen (the remake has no build list screen yet, which is where the original's
+    // DESIGN button is; docs/re/ship-design-screen.md "Opening").
+    map->set_design_handler([&session]() -> ui::Transition {
+        auto screen = open_ship_design_screen(session);
+        if (!screen) {
+            OPENMOO2_LOG_WARN("app", "{}", screen.error());
+            return ui::Transition::stay();
+        }
+        return ui::Transition::push(std::move(*screen));
+    });
     // The TURN button ends the turn and shows the map of the new state in place of this one.
     map->set_turn_handler([&session, name]() -> ui::Transition {
         if (const std::string err = end_turn(session); !err.empty()) {
@@ -707,6 +719,28 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_fleets_screen(Session& s
         return Unexpected<std::string>{art.error()};
     }
     return std::unique_ptr<ui::Screen>{std::make_unique<ui::FleetsScreen>(std::move(*view), std::move(*art))};
+}
+
+Expected<std::unique_ptr<ui::Screen>, std::string> open_ship_design_screen(Session& session, int slot) {
+    OPENMOO2_LOG_SCOPE("app::open_ship_design_screen", "viewer={} slot={}", session.viewer, slot);
+    if (!session.save || !session.assets || !session.rules) {
+        return Unexpected<std::string>{"ship design screen: no save, data or rule tables are loaded"};
+    }
+    std::vector<sim::ShipDesignView> views;
+    for (int k = 0; k < sim::kDesignScreenSlots; ++k) {
+        auto view =
+            save::to_ship_design_view(*session.save, session.viewer, k, session.rules->design, session.rules->combat);
+        if (!view) {
+            return Unexpected<std::string>{view.error().message};
+        }
+        views.push_back(std::move(*view));
+    }
+    auto art = ui::load_ship_design_art(*session.assets, views);
+    if (!art) {
+        return Unexpected<std::string>{art.error()};
+    }
+    return std::unique_ptr<ui::Screen>{std::make_unique<ui::ShipDesignScreen>(
+        std::move(views), std::move(*art), static_cast<std::size_t>(std::clamp(slot, 0, sim::kDesignScreenSlots - 1)))};
 }
 
 Expected<std::unique_ptr<ui::Screen>, std::string> open_planets_list(Session& session) {
@@ -954,6 +988,14 @@ int run(const Options& options) {
                 return 1;
             }
             colony = std::move(*leaders_screen);
+        }
+        if (options.ship_design) {
+            auto design_screen = open_ship_design_screen(session, options.design_slot);
+            if (!design_screen) {
+                report_error(design_screen.error());
+                return 1;
+            }
+            colony = std::move(*design_screen);
         }
         if (options.fleets) {
             auto fleets_screen = open_fleets_screen(session);

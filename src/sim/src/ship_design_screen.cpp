@@ -1,0 +1,195 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+#include <algorithm>
+
+#include "openmoo2/sim/ship_design_screen_view.hpp"
+
+namespace openmoo2::sim {
+namespace {
+
+// Template offsets (docs/re/ship-design.md section 1).
+constexpr int kTShield = 0x11;
+constexpr int kTDrive = 0x1B;
+constexpr int kTComputer = 0x2B;
+constexpr int kTArmour = 0x31;
+constexpr int kTWeaponId = 0x35;
+constexpr int kTWeaponCount = 0x45;
+constexpr int kTWeaponArc = 0x55;
+constexpr int kTWeaponMods = 0x5D;
+constexpr int kTWeaponCost = 0x6D;
+constexpr int kTWeaponSpace = 0x8D;
+constexpr int kTWeaponAmmo = 0xAD;
+constexpr int kTSpecialId = 0xB5;
+constexpr int kTHull = 0xE5;
+constexpr int kTPicture = 0xE7;
+constexpr int kTHullSpace = 0xE9;
+constexpr int kTSpaceUsed = 0xED;
+constexpr int kTCost = 0xF1;
+constexpr int kPlayerColour = 0x26;
+// Ship special ids the read-outs depend on (the special's table row).
+constexpr int kSpecialSpeed = 2;
+constexpr int kSpecialMissileA = 9;
+constexpr int kSpecialDamageReduce = 13;
+constexpr int kSpecialArmourTriple = 14;     // triples the armour points
+constexpr int kSpecialStructureTriple = 27;  // triples the structure points
+constexpr int kSpecialDefenceA = 0x11;
+constexpr int kSpecialDefenceB = 0x12;
+constexpr int kSpecialShieldBoost = 20;
+constexpr int kSpecialMissileB = 0x15;
+constexpr int kSpecialMissileC = 0x26;
+
+// The weapon ids whose damage column shows a word (special weapons with their own rules).
+bool word_damage(int w) {
+    switch (w) {
+        case 0x0D:
+        case 0x19:
+        case 0x1A:
+        case 0x1C:
+        case 0x1D:
+        case 0x1E:
+        case 0x1F:
+        case 0x20:
+        case 0x21:
+        case 0x22:
+        case 0x23:
+        case 0x24:
+        case 0x25:
+        case 0x27:
+            return true;
+        default:
+            return false;
+    }
+}
+
+template <typename Matrix>
+int cell(const Matrix& m, int row, std::size_t col, int rows) {
+    return static_cast<int>(m[static_cast<std::size_t>(std::clamp(row, 0, rows - 1))][col]);
+}
+
+}  // namespace
+
+DesignDamage design_weapon_damage(const CombatRules& combat, int weapon, int mods) {
+    DesignDamage d;
+    if (word_damage(weapon)) {
+        d.text = true;
+        return d;
+    }
+    const CombatWeapon w = combat.weapon(weapon);
+    d.low = w.dmin;
+    d.high = w.dmax;
+    if ((mods & 0x4000) != 0) {
+        d.low = d.low * 150 / 100;
+        d.high = d.high * 150 / 100;
+    } else if ((mods & 4) != 0) {
+        d.low = (d.low * 50 + 50) / 100;
+        d.high = std::max(d.low, w.dmax * 50 / 100);
+    } else if ((mods & 2) != 0) {
+        d.low = d.low * 150 / 100;
+        d.high = d.high * 150 / 100;
+    }
+    return d;
+}
+
+ShipDesignView make_ship_design_view(const DesignRules& design, const CombatRules& combat, DesignState state, int p,
+                                     int slot) {
+    state.current = p;
+    state.speed_flag = 1;  // the screen starts with the augmented-engine switch on
+    ShipDesign sd(design, state);
+    const RecordTable t = sd.initial_template(p, slot);
+    ShipDesignView v;
+    v.viewer = static_cast<PlayerId>(p);
+    v.slot = slot;
+    v.colour = state.players.u8(p, kPlayerColour);
+    for (int i = 0; i < 0x40 && t.u8(0, i) != 0; ++i) {
+        v.name.push_back(static_cast<char>(t.u8(0, i)));
+    }
+    v.hull = t.i16(0, kTHull);
+    v.picture = t.i16(0, kTPicture);
+    v.hull_space = static_cast<int>(t.u32(0, kTHullSpace));
+    v.space_used = static_cast<int>(t.u32(0, kTSpaceUsed));
+    v.cost = static_cast<int>(t.u32(0, kTCost));
+    v.can_build = ShipDesign::build_button_exists(t);
+    v.drive = t.i16(0, kTDrive);
+    v.parsecs = cell(design.drive, v.drive, 25, kDesignDrives);
+    v.combat_speed = static_cast<int>(sd.design_speed(t));
+    const bool triple = ShipDesign::has_special(t, kSpecialArmourTriple);
+    v.structure =
+        static_cast<int>(sd.hull_structure(v.hull, ShipDesign::has_special(t, kSpecialStructureTriple) ? 1 : 0, p));
+    v.armour = t.i16(0, kTArmour);
+    const int hp = cell(design.hull, v.hull, 2, kDesignHulls);
+    const int pct = cell(design.armour, v.armour, 1, kDesignArmours);
+    v.armour_points = hp + hp * pct / 100;
+    if (triple) {
+        v.armour_points *= 3;
+    }
+    v.shield = t.i16(0, kTShield);
+    const int level = cell(design.shield, v.shield, 13, kDesignShields);
+    v.shield_strength = (v.hull < 5 ? v.hull + 1 : v.hull + 2) * level * 5;
+    if (ShipDesign::has_special(t, kSpecialShieldBoost)) {
+        v.shield_strength = v.shield_strength * 3 / 2;
+    }
+    v.shield_blocked = level + (ShipDesign::has_special(t, kSpecialDamageReduce) ? 3 : 0);
+    v.computer = t.i16(0, kTComputer);
+    v.beam_attack = cell(design.computer, v.computer, 7, kDesignComputers);
+    // The combat bonuses: the original reads them from the design record built from the template, whose speed byte
+    // already holds the speed special's +5, and then adds the special's 5 once more before the factor 5.
+    int speed = v.combat_speed;
+    if (ShipDesign::has_special(t, kSpecialSpeed)) {
+        speed += 5;
+    }
+    int defence = speed * 5;
+    int missile = 0;
+    if (ShipDesign::has_special(t, kSpecialMissileA)) {
+        missile += 0x46;
+    }
+    if (ShipDesign::has_special(t, kSpecialDefenceA)) {
+        defence += 100;
+        missile += 50;
+    }
+    if (ShipDesign::has_special(t, kSpecialDefenceB)) {
+        defence += 50;
+        missile += 25;
+    }
+    if (ShipDesign::has_special(t, kSpecialMissileB)) {
+        missile += 100;
+    }
+    if (ShipDesign::has_special(t, kSpecialMissileC)) {
+        missile += 130;
+    }
+    v.beam_defense = defence;
+    v.missile_evasion = missile;
+    for (int k = 0; k < kDesignScreenWeaponSlots; ++k) {
+        const int id = t.i16(0, kTWeaponId + 2 * k);
+        if (id <= 0) {
+            continue;
+        }
+        DesignWeaponLine w;
+        w.weapon = id;
+        w.count = t.i16(0, kTWeaponCount + 2 * k);
+        w.arc = t.u8(0, kTWeaponArc + k);
+        w.mods = t.u16(0, kTWeaponMods + 2 * k);
+        w.ammo = t.u8(0, kTWeaponAmmo + k);
+        w.kind = cell(design.weapon, id, 1, kDesignWeapons);
+        const auto each = [&](std::uint32_t total) {
+            const int e = w.count == 0 ? 0 : static_cast<int>(static_cast<std::int32_t>(total) / w.count);
+            return e < 2 ? 1 : e;
+        };
+        w.cost_each = each(t.u32(0, kTWeaponCost + 4 * k));
+        w.space_each = each(t.u32(0, kTWeaponSpace + 4 * k));
+        const DesignDamage d = design_weapon_damage(combat, id, w.mods);
+        w.damage_low = d.low;
+        w.damage_high = d.high;
+        w.damage_text = d.text;
+        w.can_add = sd.count_increment_fits(t, k);
+        v.weapons.push_back(w);
+    }
+    for (int k = 0; k < kDesignScreenSpecialSlots; ++k) {
+        const int id = t.i16(0, kTSpecialId + 2 * k);
+        if (id > 0) {
+            v.specials.push_back(id);
+        }
+    }
+    return v;
+}
+
+}  // namespace openmoo2::sim

@@ -453,6 +453,10 @@ Transition GalaxyMapScreen::handle(const InputEvent& event) {
     if (event.type == InputEvent::Type::key_down && event.key == Key::escape) {
         return Transition::pop();
     }
+    if (event.type == InputEvent::Type::key_down && event.key == Key::character && event.character == 'd' &&
+        design_handler_) {
+        return design_handler_();
+    }
     if (event.type == InputEvent::Type::mouse_down && event.button == MouseButton::left) {
         const render::Point p = event.pos;
         if (colonies_handler_ && kColoniesButton.contains(p)) {

@@ -200,3 +200,17 @@ Keys: Escape and Enter leave; a click on a ship toggles its selection, ALL selec
 SCRAP, LEADERS), the fleet arrows and the filters are not offered. Data-gated test `tests/ui/fleets_data_test.cpp`
 (`OPENMOO2_FLEETS_CASES`: lines `<save> <capture.png> [click=x,y] [hover=x,y] [tick=N] [ignore=x,y,w,h]`). Not drawn: the name line, the
 ship data panel, the hover animation, damage bars, the movement lines.
+
+## The ship design screen (#175)
+
+`ui::ShipDesignScreen`, built like the leaders screen: RE in [`../re/ship-design-screen.md`](../re/ship-design-screen.md); player view
+`sim::ShipDesignView` (filled by `save::to_ship_design_view` through `sim::make_ship_design_view`: the design template of one of the
+viewer's six design slots as the original builds it when the screen opens, with every number of the three text panels, the weapon lines,
+the special system ids, the free space and the lit or dull state of the count buttons and of BUILD; names and descriptions stay ids, the
+screen resolves them from the player's data); loader `load_ship_design_art` (DESIGN.LBX, SHIPS.LBX, FONTS palette 4, the tech name list,
+the TECHDESC special descriptions, four KENTEXT arc messages), free draw function `draw_ship_design`. Opening: `--ship-design` with
+`--design-slot N` or the **D key** on the galaxy map (`set_design_handler`); the remake has no build list screen, which holds the
+original's DESIGN button. Keys: 1..6 switch the design slot (the app builds all six views up front), Escape and CANCEL leave.
+Read-only: the size list, the count buttons, the replacement boxes, the name field, CLEAR and BUILD are drawn but not offered. Data-gated
+test `tests/ui/ship_design_data_test.cpp` (`OPENMOO2_DESIGN_CASES`: lines `<save> <capture.png> slot=N [ignore=x,y,w,h]`), unit tests
+`tests/sim/ship_design_screen_test.cpp`, `tests/save/ship_design_screen_test.cpp`, `tests/ui/ship_design_screen_test.cpp`.
