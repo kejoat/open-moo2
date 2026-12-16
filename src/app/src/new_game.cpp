@@ -143,6 +143,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> start_new_game(const Options&
     }
     sim::GalaxyView view = sim::new_game_galaxy_view(*galaxy, inputs->star_names, home_names,
                                                      static_cast<std::uint8_t>(choices.banner % sim::kBannerCount));
+    view.stardate_x10 = static_cast<std::uint32_t>(session.rules->new_game.start_stardate_x10);
     auto art = ui::load_galaxy_map_art(*session.assets, view);
     if (!art) {
         return Unexpected<std::string>{art.error()};
@@ -173,6 +174,15 @@ Expected<std::unique_ptr<ui::Screen>, std::string> start_new_game(const Options&
                 }));
         });
     }
+    // The TURN button of a new game (issue #178): the new-game path builds the galaxy view only, not the game's tables
+    // (planets, colonies, fleets, leaders, empires; issues #149 and #171), so no turn can run yet. The button answers
+    // with a clear message instead of doing nothing; this is the hook to replace once the new-game state exists
+    // (build the save, set Session::save, then call end_turn as the loaded game's button does).
+    map->set_turn_handler([]() -> ui::Transition {
+        OPENMOO2_LOG_WARN("app",
+                          "TURN: a new game has no turn state yet (the new-game set-up stops at the galaxy map)");
+        return ui::Transition::stay();
+    });
     return std::unique_ptr<ui::Screen>{std::move(map)};
 }
 

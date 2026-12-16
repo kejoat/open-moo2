@@ -56,6 +56,9 @@ constexpr std::uint8_t kNameOutline = 2;
 constexpr std::uint8_t kNameOutlineSlot0 = 1;  // outline of the text's colour-slot-0 pixels
 constexpr unsigned kNameOutlineStyle = 4;
 constexpr std::int32_t kNameSpacing = 1;
+constexpr std::size_t kStardateFont = 2;
+constexpr std::uint8_t kStardateColours[3] = {14, 23, 15};  // slot 0, slots 1 and 3..7, slot 2
+constexpr render::Point kStardateCentre{580, 29};           // centre x and top y of the stardate text
 constexpr std::int32_t kStarSpriteWidths[6] = {33, 29, 25, 23, 21, 17};
 
 // Patterns of the movement lines (docs/re/galaxy-map.md "Movement lines"): the viewer's own fleets, all others.
@@ -218,6 +221,27 @@ void draw_fleet_lines(Surface& surface, const GalaxyMapArt& art, const sim::Gala
     }
 }
 
+// The stardate at the top of the right panel (docs/re/galaxy-map.md "Stardate readout"): "%d%c%d" of the stardate / 10,
+// the separator and the tenth, in font 2 with the colour slots 14, 23, 15 and 23 for the rest, outline style 4 (outline
+// colours 2 and 1 for slot 0), the text centred on x 580 with its top at y 29. The original draws it last, unclipped.
+void draw_stardate(Surface& surface, const GalaxyMapArt& art, const sim::GalaxyView& view) {
+    if (!art.fonts) {
+        return;
+    }
+    render::TextStyle style;
+    style.font = kStardateFont;
+    style.colours = {kStardateColours[0], kStardateColours[1], kStardateColours[2], kStardateColours[1],
+                     kStardateColours[1], kStardateColours[1], kStardateColours[1], kStardateColours[1]};
+    style.outline_style = kNameOutlineStyle;
+    style.outline_colour = kNameOutline;
+    style.outline_slot0 = kNameOutlineSlot0;
+    const std::string text =
+        std::format("{}{}{}", view.stardate_x10 / 10, art.stardate_separator, view.stardate_x10 % 10);
+    const std::int32_t width = render::text_width(*art.fonts, style, text);
+    render::draw_text(surface.pixels(), *art.fonts, style, {kStardateCentre.x - width / 2, kStardateCentre.y}, text,
+                      nullptr);
+}
+
 }  // namespace
 
 std::size_t fleet_icon_entry(std::uint8_t picture, std::size_t step) noexcept {
@@ -357,6 +381,7 @@ Expected<std::shared_ptr<const GalaxyMapArt>, std::string> load_galaxy_map_art(A
         return Unexpected<std::string>{std::format("galaxy map: {}", fonts.error())};
     }
     art->fonts = *fonts;
+    art->stardate_separator = assets.language() == 1 || assets.language() == 2 ? ',' : '.';
     if (!error.empty()) {
         return Unexpected<std::string>{error};
     }
@@ -427,6 +452,7 @@ void draw_galaxy_map(Surface& surface, const GalaxyMapArt& art, const sim::Galax
     }
     draw_fleets(surface, art, view, viewport);
     surface.clear_clip();
+    draw_stardate(surface, art, view);
 }
 
 GalaxyMapScreen::GalaxyMapScreen(sim::GalaxyView view, MapViewport viewport, std::shared_ptr<const GalaxyMapArt> art)

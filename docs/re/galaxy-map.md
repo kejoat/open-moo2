@@ -247,6 +247,22 @@ is at icon left + icon width and its top at icon top + icon height, in font 1 at
 font 0 at 20 and 30, horizontal spacing 1, no outline, the colours of the fleet owner's colour number as for star names
 (slot 0 and slot 1). The colours of monster owners and owner 8 are not verified.
 
+## Stardate readout (verified 2026-12-16, #178)
+
+The right panel's top box shows the stardate. It is drawn by the panel routine (`galaxy_panel_readouts_draw`) at the end
+of every map pass, after the fleets, with clipping off. Text = the stardate x 10 divided by 10, a separator, the
+remainder (`3500.1` for 35001): `%d%c%d`; the separator is `.` except `,` when the texts' language is German (1) or
+French (2) (the language byte of the game). The string is first measured with a fit routine (start font 2, spacing
+2, widest allowed 67 pixels, narrower fonts only below that) which never changes anything for a stardate (it is about
+36 pixels wide); then it is drawn in **font 2** with its own spacing, colour slots {14, 23, 15, 23, 23, 23, 23, 23}
+(palette indices; slot 2 = 15), **outline style 4** with the outline colours 2 (and 1 for slot 0 pixels), centred
+on x = 549 + 62 / 2 = 580 with the top of the glyph cell at y = 29. Checked with the remake's `draw_stardate`
+against raw DOSBox captures of two saves (stardate 3500.1 in five captures, 3503.3 in one): the box (x 546..616,
+y 24..42) is pixel-identical; the data-gated test no longer ignores it. The German/French comma was read from the
+code only (*static*, hypothesis). The main-loop code also has an option-dependent second stardate text at the top
+right (message 218, font 1, right edge x 639, y 0) that the captures never show: not reproduced.
+The other readouts of the panel (money, research, food, ships, commands) are not drawn yet.
+
 ## Verification (2026-12-13)
 
 Remake (`openmoo2 --headless --classic --load ... --snap`, or the free function `ui::draw_galaxy_map`) against raw

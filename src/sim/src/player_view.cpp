@@ -468,6 +468,7 @@ GalaxyView galaxy_view(const GameState& state, PlayerId viewer) {
     v.viewer = viewer;
     v.width = state.galaxy.width;
     v.height = state.galaxy.height;
+    v.stardate_x10 = state.stardate_x10;
     v.stars.reserve(state.galaxy.stars.size());
     const Empire none{};
     const Empire& me = viewer < state.empires.size() ? state.empires[viewer] : none;

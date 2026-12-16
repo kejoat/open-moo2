@@ -66,7 +66,7 @@ Expected<sim::TurnState, SaveError> to_turn_state(const SaveFile& save, std::str
                           .file = std::string{name},
                           .offset = 0,
                           .message = std::format("{}: colony slot {}: owner {} is neither -1 nor one of the {} empires",
-                                                 name, c, owner, t.num_players)}};
+                                                 name, c, static_cast<unsigned>(t.colonies.u8(c, 0)), t.num_players)}};
         }
     }
 
