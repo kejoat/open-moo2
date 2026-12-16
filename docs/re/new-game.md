@@ -281,8 +281,12 @@ typing (it keeps the race's home name until accept).
   fourth `j` does not; 14 `i` fit, a 15th does not). Typing must be slow in the headless run (one key every 150 ms): faster bursts
   lose keys. Backspace deletes. The ruler name dialog's limit (width below 103) is not the same rule.
 - The remake: `ui::HomeStarPromptScreen` pushed by the new-game map at its first tick; accept renames the player's own home star on the
-  map. *Not examined:* Enter, Escape, an empty name, a click outside the dialog, the pressed look of the button, what the map shows
-  after accept when the name is empty (the remake accepts every name and Enter).
+  map.
+- **Enter, Escape, empty name (verified 2026-12-16, issue #181, original 1.31 English, headless):** Enter (or the accept button) with a
+  name closes the prompt and renames the label. Enter with an **empty name or one of spaces only** (three Backspaces, two spaces,
+  Enter) closes the prompt and the home star **keeps its old name** (label unchanged). **Escape** closes the prompt without renaming
+  (a typed character is discarded). The remake does the same (`HomeStarPromptScreen`, unit test). *Not examined:* a click outside the
+  dialog, the pressed look of the button.
 
 ## Starting the galaxy
 
@@ -334,6 +338,6 @@ list's box, verified there) and the name field's click area (the remake uses the
 
 - The race selection's first highlight of a fresh game (the highlight follows the pointer's route: the capture after the fade-in showed
   button 3), what enables continue / load game, the menu's pressed look, whether the options screen keeps its last values between games
-  (and in which file), whether the roll restarts after returning to the menu, the home star prompt's Enter / Escape / empty name, the
+  (and in which file), whether the roll restarts after returning to the menu, the
   fade for the very first appearance of the menu after the intro, keyboard use of the other new-game screens (hot keys exist: `C`, `A`
   on the custom race screen).
