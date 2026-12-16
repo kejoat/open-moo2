@@ -86,33 +86,33 @@ TEST_CASE("custom race: picks, score and the clicks of the screen", "[sim][race]
     CustomRace c;  // cleared: the dictatorship only
     CHECK(c.picks_left(rules) == 10);
     CHECK(c.score_percent(rules) == 200);
-    c.click_stat(0, 2);  // +100% growth costs 6
+    c.click_stat(rules, 0, 2);  // +100% growth costs 6
     CHECK(c.picks_left(rules) == 4);
     CHECK(c.score_percent(rules) == 140);
-    c.click_stat(0, 1);  // another option of the group replaces it
+    c.click_stat(rules, 0, 1);  // another option of the group replaces it
     CHECK(c.stat[0] == 2);
     CHECK(c.picks_left(rules) == 7);
-    c.click_stat(0, 1);  // a second click drops it
+    c.click_stat(rules, 0, 1);  // a second click drops it
     CHECK(c.stat[0] == 0);
     // looks: with 4 picks left an option of 5 is not affordable, one of 4 is
-    c.click_stat(0, 2);
+    c.click_stat(rules, 0, 2);
     CHECK(c.ability_look(rules, 2) == PickLook::disabled);   // aquatic costs 5
     CHECK(c.ability_look(rules, 8) == PickLook::available);  // cybernetic costs 4
     CHECK(c.government_look(rules, 2) == PickLook::disabled);
     CHECK(c.government_look(rules, 1) == PickLook::selected);
     // pairs drop each other; the poor home world (a = 6) is pick 15 with value -1
-    c.click_ability(5);
-    c.click_ability(6);
+    c.click_ability(rules, 5);
+    c.click_ability(rules, 6);
     CHECK_FALSE(c.ability[5]);
     CHECK(c.ability[6]);
     CHECK(c.to_picks()[15] == -1);
-    c.click_ability(13);
-    c.click_ability(12);
+    c.click_ability(rules, 13);
+    c.click_ability(rules, 12);
     CHECK_FALSE(c.ability[13]);
     CHECK(c.to_picks()[21] == 1);
     // the screen lets the picks go below zero; the score stops at 0
     for (std::size_t a : {1U, 2U, 3U, 9U, 14U}) {
-        c.click_ability(a);
+        c.click_ability(rules, a);
     }
     CHECK(c.picks_left(rules) < -10);
     CHECK(c.score_percent(rules) == 0);

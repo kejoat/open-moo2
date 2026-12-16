@@ -29,6 +29,20 @@ formats::Palette Surface::rgb_palette() const noexcept {
     return formats::to_palette(palette_);
 }
 
+formats::Palette Surface::rgb_palette(std::int32_t level) const noexcept {
+    if (level >= 10) {
+        return rgb_palette();
+    }
+    formats::Vga6Palette faded = palette_;
+    const auto scale = static_cast<unsigned>(std::max(level, 0));
+    for (formats::Vga6& c : faded) {
+        c.r = static_cast<std::uint8_t>(c.r * scale / 10);
+        c.g = static_cast<std::uint8_t>(c.g * scale / 10);
+        c.b = static_cast<std::uint8_t>(c.b * scale / 10);
+    }
+    return formats::to_palette(faded);
+}
+
 void Surface::set_clip(render::ClipRect clip) noexcept {
     // As the original's clip setter: negative corners become 0, corners past the screen its last column / row.
     clip.x1 = std::max(clip.x1, 0);

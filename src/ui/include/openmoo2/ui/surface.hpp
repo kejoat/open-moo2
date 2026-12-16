@@ -41,6 +41,9 @@ public:
     void apply(const formats::PalettePart& part) noexcept;
     // 8-bit palette for presentation (round(v * 255 / 63)).
     [[nodiscard]] formats::Palette rgb_palette() const noexcept;
+    // The same during a fade of the whole picture (docs/re/new-game.md "Fades"): `level` 0..10, every 6-bit value is
+    // multiplied by level / 10 and rounded down, as the original's fade does; 10 = unchanged.
+    [[nodiscard]] formats::Palette rgb_palette(std::int32_t level) const noexcept;
 
     // The mouse pointer images that fit the screen palette (the FONTS.LBX palette entry the screen loaded); null =
     // the screen has none, no original pointer is drawn (ui/pointer.hpp). Like the palette, a screen sets it in draw().

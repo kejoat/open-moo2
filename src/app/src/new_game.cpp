@@ -93,7 +93,7 @@ ui::Transition choose_ruler(const Options& options, Session& session, const sim:
                         OPENMOO2_LOG_WARN("app", "{}", map.error());
                         return ui::Transition::stay();
                     }
-                    return ui::Transition::replace(std::move(*map));
+                    return ui::Transition::replace(std::move(*map)).fading(true, false);
                 }));
         }));
 }
@@ -150,10 +150,30 @@ Expected<std::unique_ptr<ui::Screen>, std::string> start_new_game(const Options&
     OPENMOO2_LOG_INFO("app", "new game: seed {:#x}, {} stars, {} nebulae, galaxy {}x{}, {} draws", seed,
                       view.stars.size(), view.nebulae.size(), view.width, view.height, galaxy->draws);
     const auto size = static_cast<std::size_t>(settings.galaxy_size % 4);
-    return std::unique_ptr<ui::Screen>{std::make_unique<ui::GalaxyMapScreen>(
+    std::string home_name;
+    for (const sim::StarSight& star : view.stars) {
+        if (star.name_tone == sim::NameTone::owner) {
+            home_name = star.name;
+        }
+    }
+    auto map = std::make_unique<ui::GalaxyMapScreen>(
         std::move(view),
         ui::MapViewport::whole_galaxy(kWholeGalaxyScale[size], static_cast<std::int16_t>(settings.galaxy_size)),
-        std::move(*art))};
+        std::move(*art));
+    // The home star name prompt opens over the map at once (docs/re/new-game.md).
+    auto prompt_art = ui::load_home_prompt_art(*session.assets);
+    if (!prompt_art) {
+        OPENMOO2_LOG_WARN("app", "{}", prompt_art.error());
+    } else {
+        map->set_start_prompt([prompt = std::move(*prompt_art), home_name](ui::GalaxyMapScreen& self) {
+            return ui::Transition::push(std::make_unique<ui::HomeStarPromptScreen>(
+                prompt, home_name, [&self](const std::string& name) -> ui::Transition {
+                    self.rename_own_star(name);
+                    return ui::Transition::pop();
+                }));
+        });
+    }
+    return std::unique_ptr<ui::Screen>{std::move(map)};
 }
 
 Expected<std::unique_ptr<ui::Screen>, std::string> open_main_menu(const Options& options, Session& session) {
@@ -203,14 +223,16 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_main_menu(const Options&
                         OPENMOO2_LOG_WARN("app", "{}", race_art.error());
                         return ui::Transition::stay();
                     }
-                    return ui::Transition::replace(std::make_unique<ui::RaceSelectScreen>(
+                    auto race_screen = std::make_unique<ui::RaceSelectScreen>(
                         std::move(*race_art), [&options, &session, settings](std::uint8_t race) -> ui::Transition {
                             if (race == sim::kRaceCount) {
                                 return choose_custom_picture(options, session, settings);
                             }
                             return choose_ruler(options, session, settings, race, std::nullopt);
-                        }));
-                }));
+                        });
+                    race_screen->hide_portrait_until_tick();
+                    return ui::Transition::replace(std::move(race_screen)).fading(true, true);
+                })).fading(true, false);
         })};
 }
 

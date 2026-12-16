@@ -501,7 +501,21 @@ Transition GalaxyMapScreen::handle(const InputEvent& event) {
     return Transition::stay();
 }
 
+void GalaxyMapScreen::rename_own_star(const std::string& name) {
+    for (sim::StarSight& star : view_.stars) {
+        if (star.name_tone == sim::NameTone::owner) {
+            star.name = name;
+            return;
+        }
+    }
+}
+
 Transition GalaxyMapScreen::tick() {
+    if (start_prompt_) {
+        const StartPrompt prompt = std::move(start_prompt_);
+        start_prompt_ = nullptr;
+        return prompt(*this);
+    }
     if (++ticks_ % kTicksPerStep == 0) {
         viewport_.animation = static_cast<std::uint8_t>((viewport_.animation + 1) & 7U);
     }

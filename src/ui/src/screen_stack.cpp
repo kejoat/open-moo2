@@ -2,6 +2,8 @@
 // SPDX-FileCopyrightText: 2026 kejo.at
 #include "openmoo2/ui/screen_stack.hpp"
 
+#include <algorithm>
+
 #include "openmoo2/core/log.hpp"
 
 namespace openmoo2::ui {
@@ -14,14 +16,48 @@ void ScreenStack::push(std::unique_ptr<Screen> screen) {
     screens_.push_back(std::move(screen));
 }
 
+std::int32_t ScreenStack::fade_step() const noexcept {
+    // Step 1 shows at once, then one more every 12 / 7 ticks (two frames of 70 Hz at 60 ticks a second).
+    return std::min(kFadeSteps, 1 + fade_ticks_ * 7 / 12);
+}
+
+std::int32_t ScreenStack::fade_level() const noexcept {
+    switch (phase_) {
+        case Phase::out:
+            return kFadeSteps - fade_step();
+        case Phase::in:
+            return fade_step();
+        case Phase::none:
+            break;
+    }
+    return kFadeSteps;
+}
+
 void ScreenStack::handle(const InputEvent& event) {
-    if (finished()) {
+    if (finished() || phase_ != Phase::none) {
         return;
     }
     apply(screens_.back()->handle(event));
 }
 
 void ScreenStack::tick() {
+    if (phase_ != Phase::none) {
+        ++fade_ticks_;
+        if (1 + fade_ticks_ * 7 / 12 > kFadeSteps) {  // the last level (black / full) has been shown for a step
+            fade_ticks_ = 0;
+            if (phase_ == Phase::out) {
+                const bool fade_in = pending_.fade_in;
+                Transition t = std::move(pending_);
+                pending_ = {};
+                phase_ = fade_in ? Phase::in : Phase::none;
+                t.fade_out = false;
+                apply(std::move(t));
+            } else {
+                phase_ = Phase::none;
+            }
+        }
+        return;
+    }
     if (!finished()) {
         apply(screens_.back()->tick());
     }
@@ -46,6 +82,12 @@ int ScreenStack::pointer_cursor(render::Point at) const noexcept {
 }
 
 void ScreenStack::apply(Transition t) {
+    if (t.fade_out && t.kind != Transition::Kind::stay && t.kind != Transition::Kind::quit) {
+        phase_ = Phase::out;
+        fade_ticks_ = 0;
+        pending_ = std::move(t);
+        return;
+    }
     switch (t.kind) {
         case Transition::Kind::stay:
             return;

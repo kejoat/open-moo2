@@ -11,6 +11,8 @@ constexpr std::size_t kRichHome = 5;
 constexpr std::size_t kPoorHome = 6;
 constexpr std::size_t kUncreative = 12;
 constexpr std::size_t kCreative = 13;
+constexpr std::size_t kLithovore = 9;
+constexpr std::size_t kFoodGroup = 1;  // stat groups: growth, food, industry, ...
 
 // The ability that cannot be taken together with `index`, or kAbilityOptions.
 std::size_t partner(std::size_t index) noexcept {
@@ -121,24 +123,69 @@ PickLook CustomRace::ability_look(const RaceRules& rules, std::size_t index) con
     return rules.ability_cost[index] - refund > picks_left(rules) ? PickLook::disabled : PickLook::available;
 }
 
-void CustomRace::click_stat(std::size_t group, std::size_t option) noexcept {
+int CustomRace::penalties(const RaceRules& rules) const noexcept {
+    int sum = 0;
+    const auto add = [&sum](int cost) {
+        if (cost < 0) {
+            sum -= cost;
+        }
+    };
+    for (std::size_t g = 0; g < kStatGroups; ++g) {
+        if (stat[g] != 0) {
+            add(stat_cost(rules, g, stat[g] - 1U));
+        }
+    }
+    add(rules.government_cost[government % kGovernments]);
+    for (std::size_t a = 0; a < kAbilityOptions; ++a) {
+        if (ability[a]) {
+            add(rules.ability_cost[a]);
+        }
+    }
+    return sum;
+}
+
+namespace {
+// The click is kept only while it does not go beyond the penalty limit; a click that lowers the sum is always kept.
+CustomRace::Click keep_or_undo(CustomRace& race, const CustomRace& before, const RaceRules& rules) noexcept {
+    const int after = race.penalties(rules);
+    if (after > kCustomRacePenaltyLimit && after > before.penalties(rules)) {
+        race = before;
+        return CustomRace::Click::refused_penalties;
+    }
+    return CustomRace::Click::done;
+}
+}  // namespace
+
+CustomRace::Click CustomRace::click_stat(const RaceRules& rules, std::size_t group, std::size_t option) noexcept {
+    if (group == kFoodGroup && ability[kLithovore]) {
+        return Click::refused_lithovore;
+    }
+    const CustomRace before = *this;
     stat[group] = stat[group] == option + 1 ? std::uint8_t{0} : static_cast<std::uint8_t>(option + 1);
+    return keep_or_undo(*this, before, rules);
 }
 
-void CustomRace::click_government(std::size_t index) noexcept {
+CustomRace::Click CustomRace::click_government(const RaceRules& rules, std::size_t index) noexcept {
+    const CustomRace before = *this;
     government = static_cast<std::uint8_t>(index);
+    return keep_or_undo(*this, before, rules);
 }
 
-void CustomRace::click_ability(std::size_t index) noexcept {
+CustomRace::Click CustomRace::click_ability(const RaceRules& rules, std::size_t index) noexcept {
+    const CustomRace before = *this;
     if (ability[index]) {
         ability[index] = false;
-        return;
+        return Click::done;
     }
     const std::size_t other = partner(index);
     if (other < kAbilityOptions) {
         ability[other] = false;
     }
     ability[index] = true;
+    if (index == kLithovore) {
+        stat[kFoodGroup] = 0;
+    }
+    return keep_or_undo(*this, before, rules);
 }
 
 void CustomRace::clear() noexcept {

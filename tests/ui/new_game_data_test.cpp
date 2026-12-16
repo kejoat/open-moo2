@@ -11,6 +11,9 @@
 //   galaxy  <capture.png> seed=N,size,age,players,difficulty races=r0,r1,... [ignore=x,y,w,h]...
 //           the galaxy map at the start of a new game: our generator + new_game_galaxy_view + draw_galaxy_map;
 //           optional banner=N (empire colour, default 0) and hole=N (black hole animation frame, default 0)
+//           prompt=TEXT [cursor=1] draws the home star name prompt over it with that field text ('_' = space;
+//           '@' = the human race's home star name)
+//           every kind takes fade=N (0..10): the picture is shown at fade level N (palette values times N / 10)
 //   ruler   <capture.png> race=N name=TEXT [cursor=1] [ignore=x,y,w,h]...   (TEXT: '_' stands for a space)
 //   banner  <capture.png> race=N [ignore=x,y,w,h]...
 //   custom  <capture.png> race=N|clear [name=TEXT] [clicks=T,T,...] [ignore=x,y,w,h]...
@@ -149,6 +152,7 @@ TEST_CASE("new game screens: the layers equal DOSBox captures of the original (n
                 state.highlight = static_cast<std::size_t>(std::stoi(value("highlight")));
             }
             state.picture_mode = value("picture") == "1";
+            state.portrait_visible = value("noportrait") != "1";
             ui::draw_race_select(surface, **art, state);
         } else if (kind == "ruler") {
             auto art = ui::load_ruler_name_art(assets, static_cast<std::uint8_t>(std::stoi(value("race"))));
@@ -177,12 +181,12 @@ TEST_CASE("new game screens: the layers equal DOSBox captures of the original (n
             while (std::getline(tokens, token, ',')) {
                 REQUIRE(token.size() >= 2);
                 if (token[0] == 's') {
-                    state.race.click_stat(static_cast<std::size_t>(token[1] - '0'),
+                    state.race.click_stat(game_rules->race, static_cast<std::size_t>(token[1] - '0'),
                                           static_cast<std::size_t>(token[3] - '0'));
                 } else if (token[0] == 'g') {
-                    state.race.click_government(static_cast<std::size_t>(std::stoi(token.substr(1))));
+                    state.race.click_government(game_rules->race, static_cast<std::size_t>(std::stoi(token.substr(1))));
                 } else {
-                    state.race.click_ability(static_cast<std::size_t>(std::stoi(token.substr(1))));
+                    state.race.click_ability(game_rules->race, static_cast<std::size_t>(std::stoi(token.substr(1))));
                 }
             }
             ui::draw_custom_race(surface, **art, state);
@@ -228,6 +232,15 @@ TEST_CASE("new game screens: the layers equal DOSBox captures of the original (n
                                                                      static_cast<std::int16_t>(settings.galaxy_size));
             viewport.black_hole_frame = static_cast<std::uint8_t>(value("hole").empty() ? 0 : std::stoi(value("hole")));
             ui::draw_galaxy_map(surface, **art, view, viewport);
+            if (!value("prompt").empty()) {
+                auto prompt_art = ui::load_home_prompt_art(assets);
+                REQUIRE(prompt_art);
+                ui::RulerNameState prompt_state;
+                prompt_state.name = value("prompt") == "@" ? homes[0] : value("prompt");
+                std::ranges::replace(prompt_state.name, '_', ' ');
+                prompt_state.cursor_on = value("cursor") == "1";
+                ui::draw_home_prompt(surface, **prompt_art, prompt_state);
+            }
             // The panel readouts and the TURN button are not drawn yet (as in the galaxy map test).
             for (const render::Rect& r : std::vector<render::Rect>{{545, 25, 75, 17},
                                                                    {545, 90, 75, 30},
@@ -247,7 +260,8 @@ TEST_CASE("new game screens: the layers equal DOSBox captures of the original (n
         REQUIRE(png);
         REQUIRE(png->width == 640);
         REQUIRE(png->height == 480);
-        const formats::Palette pal = surface.rgb_palette();
+        const formats::Palette pal =
+            surface.rgb_palette(value("fade").empty() ? 10 : std::stoi(value("fade")));
         if (const std::string dump = content::environment_variable("OPENMOO2_NEWGAME_DUMP"); !dump.empty()) {
             std::vector<std::uint8_t> rgb;
             for (const std::uint8_t index : surface.pixels().pixels()) {

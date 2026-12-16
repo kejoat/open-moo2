@@ -229,10 +229,12 @@ Transition MainMenuScreen::handle(const InputEvent& e) {
 
 Transition MainMenuScreen::tick() {
     ++ticks_;
+    // The roll loops: after kCreditCycleSteps steps (the last row has long left the window) it starts again.
     state_.credit_step = ticks_ < kCreditStartTicks
                              ? -1
                              : static_cast<std::int32_t>(static_cast<std::int64_t>(ticks_ - kCreditStartTicks) *
-                                                         kCreditStepsPer60000Ticks / 60000);
+                                                         kCreditStepsPer60000Ticks / 60000) %
+                                   kCreditCycleSteps;
     return Transition::stay();
 }
 
@@ -413,7 +415,7 @@ Transition NewGameOptionsScreen::handle(const InputEvent& e) {
     state_.pressed_button.reset();
     if (pressed && button_at(e.pos) == pressed) {
         if (*pressed == 0) {
-            return Transition::pop();  // cancel: back to the main menu
+            return Transition::pop().fading(true, false);  // cancel: back to the main menu
         }
         if (accept_) {
             return accept_(state_.settings);
@@ -517,7 +519,9 @@ void draw_race_select(Surface& surface, const RaceSelectArt& art, const RaceSele
     if (art.portrait_palettes[h]) {
         surface.apply(*art.portrait_palettes[h]);
     }
-    surface.draw(*art.portraits[h], {54, 63});
+    if (state.portrait_visible) {
+        surface.draw(*art.portraits[h], {54, 63});
+    }
     surface.draw(*art.portrait_frame, {48, 58});
     if (state.picture_mode) {
         surface.draw(*art.picture_title, kRacePictureTitleAt);
@@ -573,6 +577,14 @@ Transition RaceSelectScreen::handle(const InputEvent& e) {
                 return choose_(static_cast<std::uint8_t>(*b));
             }
         }
+    }
+    return Transition::stay();
+}
+
+Transition RaceSelectScreen::tick() {
+    if (portrait_pending_) {
+        portrait_pending_ = false;
+        state_.portrait_visible = true;
     }
     return Transition::stay();
 }
@@ -759,6 +771,122 @@ Transition RulerNameScreen::tick() {
 
 void RulerNameScreen::draw(Surface& surface) {
     draw_ruler_name(surface, *art_, state_);
+}
+
+// ---- home star name prompt -------------------------------------------------------------------------------------
+
+namespace {
+constexpr std::size_t kHomePromptTitleString = 257;  // H string "enter home star name"
+}  // namespace
+
+Expected<std::shared_ptr<const HomePromptArt>, std::string> load_home_prompt_art(Assets& assets) {
+    auto art = std::make_shared<HomePromptArt>();
+    Loader l(assets, "home star prompt");
+    art->dialog_palette = l.palette_part("INBOX.LBX", kInboxEntryDialog);
+    art->dialog = l.sprite("INBOX.LBX", kInboxEntryDialog);
+    art->accept = l.sprite("INBOX.LBX", kInboxEntryAccept);
+    auto fonts = assets.fonts();
+    if (fonts) {
+        art->fonts = *fonts;
+    } else {
+        l.note(fonts.error());
+    }
+    auto strings = assets.h_strings();
+    if (strings) {
+        auto text = (*strings)->at(kHomePromptTitleString);
+        if (text) {
+            art->title = std::string(*text);
+        } else {
+            l.note(text.error().message);
+        }
+    } else {
+        l.note(strings.error());
+    }
+    if (!l.error().empty()) {
+        return Unexpected<std::string>{l.error()};
+    }
+    return std::shared_ptr<const HomePromptArt>{std::move(art)};
+}
+
+void draw_home_prompt(Surface& surface, const HomePromptArt& art, const RulerNameState& state) {
+    const formats::PalettePart empty{};
+    const formats::PalettePart& part = art.dialog_palette ? *art.dialog_palette : empty;
+    surface.draw(remapped(*art.dialog, surface.palette(), part), kHomePromptAt);
+    surface.draw(remapped(*art.accept, surface.palette(), part), kHomePromptAcceptAt);
+    const auto dialog_colour = [&](std::size_t k) {
+        return part.colours.size() > k ? nearest_colour(surface.palette(), part.colours[k]) : std::uint8_t{116};
+    };
+    render::TextStyle title;
+    title.font = kRulerTitleFont;
+    const std::uint8_t ink = dialog_colour(kRulerTextDialogColour);
+    title.colours = {dialog_colour(10), dialog_colour(26), ink, ink, ink, ink, ink, ink};
+    const std::int32_t title_width = render::text_width(*art.fonts, title, art.title);
+    render::draw_text(surface.pixels(), *art.fonts, title, {kHomePromptTitleCentreX - title_width / 2, kHomePromptTitleY},
+                      art.title, nullptr);
+    render::TextStyle field;
+    field.font = kRulerNameFont;
+    field.colours = {nearest_colour(surface.palette(), kRulerTextShade), ink, ink, ink, ink, ink, ink, ink};
+    render::draw_text(surface.pixels(), *art.fonts, field, kHomePromptNameAt, state.name, nullptr);
+    if (state.cursor_on) {
+        const std::int32_t x = kHomePromptNameAt.x + render::text_width(*art.fonts, field, state.name);
+        for (std::int32_t dx = 0; dx < kRulerCursorWidth; ++dx) {
+            surface.pixels().put({x + dx, kHomePromptCursorY}, ink);
+        }
+    }
+}
+
+HomeStarPromptScreen::HomeStarPromptScreen(std::shared_ptr<const HomePromptArt> art, std::string default_name,
+                                           Accept accept)
+    : art_(std::move(art)), accept_(std::move(accept)) {
+    state_.name = std::move(default_name);
+}
+
+Transition HomeStarPromptScreen::handle(const InputEvent& e) {
+    const auto on_accept = [&](render::Point p) {
+        return render::Rect{kHomePromptAcceptAt.x, kHomePromptAcceptAt.y, art_->accept->size.w, art_->accept->size.h}
+            .contains(p);
+    };
+    if (e.type == InputEvent::Type::key_down) {
+        char c = 0;
+        if (e.key == Key::character) {
+            c = e.character;
+            if (e.shift && c >= 'a' && c <= 'z') {
+                c = static_cast<char>(c - 'a' + 'A');
+            }
+        } else if (e.key == Key::space) {
+            c = ' ';
+        } else if (e.key == Key::backspace) {
+            if (!state_.name.empty()) {
+                state_.name.pop_back();
+            }
+        } else if (e.key == Key::enter) {
+            return accept_ ? accept_(state_.name) : Transition::stay();
+        }
+        render::TextStyle field;
+        field.font = kRulerNameFont;
+        if (c != 0 && render::text_width(*art_->fonts, field, state_.name) < kRulerNameWidthLimit) {
+            state_.name.push_back(c);
+        }
+    } else if (e.type == InputEvent::Type::mouse_down && e.button == MouseButton::left) {
+        pressed_ = on_accept(e.pos);
+    } else if (e.type == InputEvent::Type::mouse_up && e.button == MouseButton::left) {
+        const bool act = pressed_ && on_accept(e.pos);
+        pressed_ = false;
+        if (act && accept_) {
+            return accept_(state_.name);
+        }
+    }
+    return Transition::stay();
+}
+
+Transition HomeStarPromptScreen::tick() {
+    ++ticks_;
+    state_.cursor_on = (ticks_ / kRulerCursorBlinkTicks) % 2 == 1;
+    return Transition::stay();
+}
+
+void HomeStarPromptScreen::draw(Surface& surface) {
+    draw_home_prompt(surface, *art_, state_);
 }
 
 // ---- banner colour ---------------------------------------------------------------------------------------------

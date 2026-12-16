@@ -11,7 +11,8 @@
 
 namespace openmoo2::sim {
 
-inline constexpr int kCustomRaceBudget = 10;  // picks a race starts with
+inline constexpr int kCustomRaceBudget = 10;     // picks a race starts with
+inline constexpr int kCustomRacePenaltyLimit = 10;  // the options that give picks back may give 10 in all
 
 // How an option of the custom race screen looks and acts: a box that is empty (not affordable), filled (free to take)
 // or bright (taken).
@@ -42,11 +43,18 @@ struct CustomRace {
     // choice of exactly one; an ability toggles, taking one of a pair (low / high gravity, rich / poor home world,
     // creative / uncreative) drops the other. A click is accepted whatever the budget says (verified: the screen lets
     // the picks go negative; it only greys the options that cost more than the picks left).
-    void click_stat(std::size_t group, std::size_t option) noexcept;
-    void click_government(std::size_t index) noexcept;
-    void click_ability(std::size_t index) noexcept;
+    // Two clicks are refused with a message and change nothing (verified 2026-12-16, docs/re/new-game.md "Accept
+    // checks"): one that would take the sum of the picks given back by the penalties (every taken option with a negative
+    // cost, of any column) beyond kCustomRacePenaltyLimit, and a click on a food group option while the lithovore
+    // ability is taken. Taking the lithovore ability empties the food group.
+    enum class Click : std::uint8_t { done, refused_penalties, refused_lithovore };
+    Click click_stat(const RaceRules& rules, std::size_t group, std::size_t option) noexcept;
+    Click click_government(const RaceRules& rules, std::size_t index) noexcept;
+    Click click_ability(const RaceRules& rules, std::size_t index) noexcept;
     void clear() noexcept;  // the "clear" button: nothing taken, the dictatorship
-    // Whether the race may be accepted (hypothesis: no picks overspent).
+    // The sum of the picks the taken options give back, as a positive number (0 = none).
+    [[nodiscard]] int penalties(const RaceRules& rules) const noexcept;
+    // Whether the race may be accepted: no picks overspent (verified: the accept button refuses otherwise).
     [[nodiscard]] bool acceptable(const RaceRules& rules) const noexcept { return picks_left(rules) >= 0; }
 };
 

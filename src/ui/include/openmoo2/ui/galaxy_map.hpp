@@ -127,6 +127,11 @@ public:
     void draw(Surface& surface) override;
 
     [[nodiscard]] const MapViewport& viewport() const noexcept { return viewport_; }
+    // The home star prompt of a new game names the player's own home star (the one drawn in the empire's colour).
+    void rename_own_star(const std::string& name);
+    // A screen that opens over the map once, at the first tick (the new game's home star name prompt).
+    using StartPrompt = std::function<Transition(GalaxyMapScreen&)>;
+    void set_start_prompt(StartPrompt prompt) { start_prompt_ = std::move(prompt); }
 
     // What a left click on a star does (the star's table index and its screen position): the app opens the star system
     // popup. Without a handler a click on a star only logs it.
@@ -163,6 +168,7 @@ public:
 
 private:
     IconHit icon_hit_{};
+    StartPrompt start_prompt_{};
     StarHandler star_handler_{};
     ColoniesHandler colonies_handler_{};
     ResearchHandler research_handler_{};

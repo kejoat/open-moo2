@@ -118,8 +118,9 @@ std::optional<SnapPointer> pointer_for_snapshot(const Options& options, const ui
     return SnapPointer{stack.pointer_cursor(*mouse), *mouse};
 }
 
-bool write_snapshot(const ui::Surface& surface, const std::string& path, const std::optional<SnapPointer>& pointer) {
-    const formats::Palette pal = surface.rgb_palette();
+bool write_snapshot(const ui::Surface& surface, const std::string& path, const std::optional<SnapPointer>& pointer,
+                    std::int32_t fade_level) {
+    const formats::Palette pal = surface.rgb_palette(fade_level);
     render::Framebuffer8 with_pointer;
     if (pointer && surface.pointer_images() != nullptr) {
         with_pointer = surface.pixels();
@@ -1088,10 +1089,10 @@ int run(const Options& options) {
             ui::draw_pointer(canvas, *surface.pointer_images(), stack.pointer_cursor(*mouse),
                              {mouse->x + o.x, mouse->y + o.y});
         }
-        window.present(canvas, surface.rgb_palette(), p);
+        window.present(canvas, surface.rgb_palette(stack.fade_level()), p);
         const std::optional<SnapPointer> snap_pointer = pointer_for_snapshot(options, stack, mouse);
         for (const auto& [tick, path] : options.snap_at) {
-            if (tick == frame && !write_snapshot(surface, path, snap_pointer)) {
+            if (tick == frame && !write_snapshot(surface, path, snap_pointer, stack.fade_level())) {
                 report_error(std::format("cannot write the screenshot '{}'", path));
                 return 1;
             }
@@ -1104,7 +1105,7 @@ int run(const Options& options) {
     OPENMOO2_LOG_INFO("app", "left the main loop after {} frames", frame);
     // Scripted runs wait for the edition note; an interactive run that ends early does not wait for the hashing.
     session.finish_edition_check(options.headless || options.frames > 0);
-    if (!options.snap.empty() && !write_snapshot(surface, options.snap, pointer_for_snapshot(options, stack, mouse))) {
+    if (!options.snap.empty() && !write_snapshot(surface, options.snap, pointer_for_snapshot(options, stack, mouse), stack.fade_level())) {
         report_error(std::format("cannot write the screenshot '{}'", options.snap));
         return 1;
     }

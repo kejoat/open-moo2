@@ -56,6 +56,9 @@ struct MainMenuArt {
 // 0.165 s; row j of the text has its top at 422 + 14 j - 2 * step.
 inline constexpr std::int32_t kCreditStartTicks = 107;           // screen ticks (60 a second) until the first step
 inline constexpr std::int32_t kCreditStepsPer60000Ticks = 6069;  // steps per 60,000 ticks: 6.069 a second
+// The roll runs on in a loop: two cycles measured 87.59 s apart (6.069 steps a second = 531.6 steps; the roll is blank
+// from step about 462 on); the remake restarts every 532 steps.
+inline constexpr std::int32_t kCreditCycleSteps = 532;
 inline constexpr std::int32_t kCreditRowPitch = 14;
 inline constexpr std::int32_t kCreditFirstRowTop = 422;
 inline constexpr render::ClipRect kCreditClip{66, 298, 300, 422};
@@ -192,6 +195,8 @@ struct RaceSelectState {
     // The custom button opens this variant: the title asks for a race picture, there is no custom button and no
     // description (verified 2026-12-15).
     bool picture_mode = false;
+    // The screen fades in without the portrait; the portrait is drawn right after the fade (verified 2026-12-16).
+    bool portrait_visible = true;
 };
 
 void draw_race_select(Surface& surface, const RaceSelectArt& art, const RaceSelectState& state);
@@ -205,12 +210,20 @@ public:
     Transition handle(const InputEvent& event) override;
     void draw(Surface& surface) override;
     [[nodiscard]] const RaceSelectState& state() const noexcept { return state_; }
+    // Opens the screen as the original does after the options: the portrait appears with the first tick (after the
+    // fade-in, which does not tick the screen).
+    void hide_portrait_until_tick() noexcept {
+        state_.portrait_visible = false;
+        portrait_pending_ = true;
+    }
+    Transition tick() override;
 
 private:
     [[nodiscard]] std::optional<std::size_t> button_at(render::Point p) const;
     std::shared_ptr<const RaceSelectArt> art_;
     Choose choose_;
     RaceSelectState state_{};
+    bool portrait_pending_ = false;
 };
 
 // ---- ruler name ------------------------------------------------------------------------------------------------
@@ -269,6 +282,51 @@ public:
 private:
     [[nodiscard]] bool on_accept(render::Point p) const;
     std::shared_ptr<const RulerNameArt> art_;
+    Accept accept_;
+    RulerNameState state_{};
+    bool pressed_ = false;
+    std::int32_t ticks_ = 0;
+};
+
+// ---- home star name prompt -------------------------------------------------------------------------------------
+
+// The prompt over the galaxy map at the start of a game (docs/re/new-game.md "Home star name prompt"): the ruler
+// dialog's pictures (INBOX.LBX) at another place, colours matched to the screen palette of the map. The screen is a
+// popup: the map stays drawn below (and stands still).
+inline constexpr render::Point kHomePromptAt{131, 146};
+inline constexpr render::Point kHomePromptAcceptAt{227, 246};
+inline constexpr render::Point kHomePromptNameAt{175, 207};
+inline constexpr std::int32_t kHomePromptTitleCentreX = 274;
+inline constexpr std::int32_t kHomePromptTitleY = 168;
+inline constexpr std::int32_t kHomePromptCursorY = 217;
+
+struct HomePromptArt {
+    std::optional<formats::PalettePart> dialog_palette{};  // INBOX.LBX 0: the 32 colours the dialog is drawn with
+    std::shared_ptr<const render::Sprite> dialog{};        // INBOX.LBX 0, frame 0
+    std::shared_ptr<const render::Sprite> accept{};        // INBOX.LBX 1, frame 0
+    std::shared_ptr<const render::FontSet> fonts{};
+    std::string title{};  // the data's own prompt text (H string 257)
+};
+
+[[nodiscard]] Expected<std::shared_ptr<const HomePromptArt>, std::string> load_home_prompt_art(Assets& assets);
+
+// Draws the dialog over what the surface already shows (the galaxy map).
+void draw_home_prompt(Surface& surface, const HomePromptArt& art, const RulerNameState& state);
+
+class HomeStarPromptScreen final : public Screen {
+public:
+    // Called with the finished name.
+    using Accept = std::function<Transition(const std::string& name)>;
+    HomeStarPromptScreen(std::shared_ptr<const HomePromptArt> art, std::string default_name, Accept accept);
+    [[nodiscard]] std::string_view name() const noexcept override { return "home-star-prompt"; }
+    [[nodiscard]] bool opaque() const noexcept override { return false; }
+    Transition handle(const InputEvent& event) override;
+    Transition tick() override;
+    void draw(Surface& surface) override;
+    [[nodiscard]] const RulerNameState& state() const noexcept { return state_; }
+
+private:
+    std::shared_ptr<const HomePromptArt> art_;
     Accept accept_;
     RulerNameState state_{};
     bool pressed_ = false;

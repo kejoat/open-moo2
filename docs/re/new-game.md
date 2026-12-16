@@ -9,7 +9,7 @@ picture entries against the captures, and the C++ screens compared pixel for pix
 main menu -> new game options -> race selection -> ruler name -> banner colour -> (galaxy generation)
           -> galaxy map with the home star name prompt -> galaxy map
 ```
-(the remake has every step but the home star name prompt)
+(the remake has every step, #171 added the prompt, the fades and the accept checks)
 
 The docs name no race, option or star texts (the screens take every text from the player's data); texts are referred to by
 the number of the string table that holds them. All positions are screen pixels (640x480); "frame" is the frame of a
@@ -46,12 +46,16 @@ buttons, the version text. The reference composition is `docs/tools/viewer-compo
   text's end, one dot at x while `x + 6 <= 195`). **Each text is clipped to its own top row** (the outline does not rise above it)
   and the window. Colours (palette indices, body / shade): 220 / 213 for rows whose top is at 410 or higher up, then darker as a
   row comes in at the bottom: 219, 217 and 215 for tops 412, 414..416 and 418 (the 412..416 steps *hypothesis*), 213 for 420 and lower
-  (the shade 211 there). Whether the roll starts again after the last row has left (the remake loops it) and what resets the 1.8 s
-  were not observed. Frames of this roll made it look as if the title picture behind moved: that was a mismatch of the step, not an
+  (the shade 211 there). **The roll loops** (issue #171, verified 2026-12-16 with 110 grabs one second apart and a fit of the step against the time:
+  the rate is 6.06 to 6.07 steps a second): the last row has left the window at step about 461, the window then stays empty and the
+  roll starts again at step 0 **87.59 s after the previous start** (531.6 steps; the remake restarts after 532 steps, so the
+  blank phase lasts about 11.8 s). Whether the 1.8 s of the first start is part of the cycle is not separable: the cycle length
+  (not 1.8 s plus the scroll) is what was measured. What resets the roll after leaving and re-entering the menu was not
+  examined (the remake's screen does not tick while the options screen is on top, so the roll waits). Frames of this roll made it look as if the title picture behind moved: that was a mismatch of the step, not an
   animation.
 - **Title animation:** none to draw. The 50 frames of the title picture are composed at once when the menu opens (verified: the
-  window of the roll shows the same background at four steps); the only moving part of the menu is the credit roll. Between screens the original fades
-  the whole picture through the palette (about 10 steps of 35 ms); the remake switches at once.
+  window of the roll shows the same background at four steps); the only moving part of the menu is the credit roll. Between some screens the original fades
+  the whole picture through the palette, see "Fades" below.
 - **Pointer:** the normal pointer (palette 5's cursor 1).
 - New game opens the options screen; quit game ends the program. The other buttons were not clicked.
 
@@ -174,13 +178,37 @@ A click is **accepted regardless** of the budget (verified: picks went to -17); 
 picks. Stat groups and the government are choices of one: a click on another option of the group replaces it. The *clear* button takes
 everything back and sets the dictatorship (picks 10, score 200 %). Pairs drop each other: rich / poor home world and creative /
 uncreative (verified); low / high gravity (*hypothesis*, not seen to fail). A second click on a taken stat option or ability drops
-it (stat: *hypothesis*, abilities verified). **Not examined:** the accept button (no memory check of what is written), the name field
-editing, what makes accept impossible (the remake allows it only with picks left >= 0, *hypothesis*), the pressed look of the two
-buttons, hot areas (rows of 13 / 16 pixels from the box's top, within 1 pixel), keyboard use. The screen redraws only after the next
+it (stat: *hypothesis*, abilities verified). **Accept checks and the rest** (issue #171, verified 2026-12-16): see "Custom race: checks, name and keys" below. **Not examined:** what the
+accept button writes into the settings block (no memory check), the pressed look of the two buttons, hot areas (rows of 13 / 16 pixels
+from the box's top, within 1 pixel). The screen redraws only after the next
 mouse event (captures right after a click showed the state before it).
 The remake: `sim::CustomRace` (`sim/custom_race.hpp`, tests `tests/sim/race_test.cpp`) and `ui::CustomRaceScreen`; the premade pick
 bytes of the picture are the start, the result's 31 bytes feed `sim::race_traits_from_picks` for the galaxy generator (the human's
 race), the picture's race keeps the portrait and emblem.
+
+## Custom race: checks, name and keys (issue #171, verified 2026-12-16)
+
+Three things are refused with a **message box** (the warning box of `WARNING.LBX` 0, 331 x 191 at (154, 144), red paragraph text; any click or
+key closes it; the texts are messages 73, 74 and 75 of `KENTEXT.LBX`, entry `6 * n + language`); the first two refuse a **click** and
+change nothing (the box shows while the screen momentarily displays the state with the click applied: the picks readout then shows the
+changed number, and after the box closes the old state is back):
+
+1. **Penalty limit** (message 74): the options that give picks back (a negative cost: in any column: stat options, the government, abilities) may
+   give back **10 picks in all**. A click that would take the sum beyond 10 is refused; exactly 10 is allowed (verified: a stat penalty of
+   4, one of 3 and one of 3 were taken, a fourth penalty of 3 and a penalty ability of 6 were refused). A click that does not add a penalty
+   is never refused, whatever the budget (picks 23 or -9 do not matter).
+2. **Lithovores and food** (message 73): taking the lithovore ability **empties the food group** (a taken food bonus or penalty goes, the
+   picks follow), and while it is taken a click on any food option is refused.
+3. **Accept** with picks left below 0 is refused (message 75); with 0 or more it is accepted (picks left 10 and an **empty race name** are accepted too).
+   Message 72 (a race already taken by another player) belongs to the network game.
+
+**Name field** (the bar at the top, font 4 at (258, 15)): a click on it starts editing (the text keeps its place, the typed characters are
+appended; there is no select-all); a click anywhere else ends editing (typed keys then do nothing). A character is added while the
+count is below 15 and the advance sum **including the new character** is at most **152** pixels (verified: ten of the widest letter fit,
+nine of them plus five narrow letters fit; 14 narrow letters fit, a 15th does not). Backspace deletes. **Keys when the field is not being
+edited:** `C` clears (like the clear button), `A` accepts (with the same checks); others were not tried.
+
+The remake: `sim::CustomRace::click_*` return the refusal, `ui::CustomRaceScreen` shows the box (`ui::draw_warning_box`) and edits the name.
 
 ## Ruler name and banner colour (issue #142, made in the remake)
 
@@ -213,8 +241,47 @@ instance 13, 1.31 English): the remake's screens are pixel equal with 10 capture
   purple, orange); the pictures differ by one pixel in size (84, 83, 84, 85 wide / 85, 84, 85, 86). Nothing changes under the pointer
   and nothing when the button is pressed; a click (press and release on one banner) picks the colour and starts the galaxy. The
   chosen banner is the colour of the player's home star name on the start map (verified for green and brown).
-- The galaxy map then opens with the home star name prompt (same kind of dialog, title "enter home star name", the race's home
-  name in the field, the accept button); the remake does not draw it yet.
+- The galaxy map then opens with the home star name prompt, see "Home star name prompt" below.
+
+## Fades between screens (issue #171, verified 2026-12-16)
+
+Measured with X screen grabs of the headless run (a new picture every change, timestamps) and the palette arithmetic of each grab
+(6-bit value times k / 10, rounded down, compared over 191,000 colour values: 0 differ for every step of two fades).
+
+- **Shape:** the whole picture fades through the palette: the **fade-out** shows the old picture with the 6-bit palette values
+  multiplied by 9 / 10, 8 / 10, ... 0 / 10 (ten steps, rounded down), each step lasts **two frames of the 70 Hz screen = 28.6 ms**;
+  the screen stays black while the next screen loads (0.1 s to 0.4 s, no fixed time); the **fade-in** (where there is one) shows the
+  new picture at 1 / 10 ... 10 / 10, the same step length. Pointer movement and input during a fade were not examined (the remake ignores
+  input during a fade).
+- **Where** (grabs of every step of the flow): main menu to options: fade-out only; options cancel to the main menu: fade-out only;
+  options accept to race selection: fade-out and **fade-in**; banner colour to the galaxy map: fade-out only (the map then shows at once;
+  the black time is the galaxy generation); **no fade** between race selection and the ruler name dialog, the picture choice and the custom race
+  screen, the custom race screen and the ruler name dialog, the ruler name dialog and the banner screen, and when the home star name
+  prompt opens over the map.
+- **Race selection fades in without the portrait:** the picture shows the frame, buttons and the description lines of the highlighted
+  race, the portrait window is empty (the palette part of the portrait is already loaded); the portrait is drawn right after the fade.
+- The remake: `Transition::fading(out, in)` and `ScreenStack::fade_level()` (10 = normal; 9 .. 0 out; 1 .. 10 in; one step 1.714 screen
+  ticks), `Surface::rgb_palette(level)` for the presentation and the snapshots; the data test takes `fade=N`.
+
+## Home star name prompt (issue #171, verified 2026-12-16, pixel equal)
+
+The prompt is the ruler name dialog's pictures drawn over the galaxy map at a different place, and a popup: the map (its black
+hole animation and fleet blinking) **stands still** while it is open, and the star's own label on the map does **not** change while
+typing (it keeps the race's home name until accept).
+
+- **Layout** (draw order: the map, then): `INBOX.LBX` 0 (288 x 151) at **(131, 146)**, `INBOX.LBX` 1 (the accept button, frame 0 only) at
+  **(227, 246)**; the dialog colours are matched to the screen palette of the map by the same nearest-colour rule as the ruler dialog (the
+  map's palette, so the dialog looks different from the ruler dialog); the title = H string 257 (`HESTRNGS.LBX` entry 0, our language's
+  number), font 4, centred at x 274 (the advance sum including the last spacing, integer division), y 168; the field text font 3 at
+  **(175, 207)**; the blinking cursor an 8 x 1 line at `(175 + width, 217)`; colours as in the ruler dialog.
+- **The field opens with the race's home star name** (the data's `STARNAME.LBX` entry 0, race = record), cursor behind it.
+- **Keys:** a character is added while the text width before it is **at most 112 pixels** (font 3 advance sum) and the text has fewer
+  than **14 characters** (verified at the boundary with `w` (advance 14): nine fit; seven `w` plus three `j` fit (113 pixels) and a
+  fourth `j` does not; 14 `i` fit, a 15th does not). Typing must be slow in the headless run (one key every 150 ms): faster bursts
+  lose keys. Backspace deletes. The ruler name dialog's limit (width below 103) is not the same rule.
+- The remake: `ui::HomeStarPromptScreen` pushed by the new-game map at its first tick; accept renames the player's own home star on the
+  map. *Not examined:* Enter, Escape, an empty name, a click outside the dialog, the pressed look of the button, what the map shows
+  after accept when the name is empty (the remake accepts every name and Enter).
 
 ## Starting the galaxy
 
@@ -259,12 +326,8 @@ pressed; difficulty 4 + huge + organic rich + 8 players + pre-warp + tactical on
 
 ## Open points
 
-- The custom race screen, the race description lines, the idle credits, the title
-  animation, the difficulty picture animation, the menu's pressed look, what enables continue / load game, whether the options
-  screen keeps its last values between games (and in which file), the first highlight of the race screen.
-  (The AI races' draw and the initial fleets are done: [`new-game-sim.md`](new-game-sim.md).)
-- The credit roll (drawing it: font, spacing, fade, end of the roll), the fade between screens, the menu's pressed look, what enables continue / load game, whether the options
-- The end of the credit roll and what restarts it, the fade between screens, the menu's pressed look, what enables continue / load game, whether the options
-  screen keeps its last values between games (and in which file), the first highlight of the race screen, the AI races' draw
-  (needed for exact parity when the AI races change the home worlds), the initial fleets.
-- Keyboard use (Escape, Enter, hot keys) of these screens was not examined; the remake adds none.
+- The race selection's first highlight of a fresh game (the highlight follows the pointer's route: the capture after the fade-in showed
+  button 3), what enables continue / load game, the menu's pressed look, whether the options screen keeps its last values between games
+  (and in which file), whether the roll restarts after returning to the menu, the home star prompt's Enter / Escape / empty name, the
+  fade for the very first appearance of the menu after the intro, keyboard use of the other new-game screens (hot keys exist: `C`, `A`
+  on the custom race screen).

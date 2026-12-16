@@ -29,6 +29,15 @@ struct Transition {
     };
     Kind kind = Kind::stay;
     std::unique_ptr<Screen> next{};
+    // The picture fades to black before the transition happens / fades in from black after it (the original does this
+    // between some of the new-game screens; ScreenStack::fade_level, docs/re/new-game.md "Fades").
+    bool fade_out = false;
+    bool fade_in = false;
+    [[nodiscard]] Transition&& fading(bool out, bool in) && {
+        fade_out = out;
+        fade_in = in;
+        return std::move(*this);
+    }
 
     [[nodiscard]] static Transition stay() { return {}; }
     [[nodiscard]] static Transition push(std::unique_ptr<Screen> screen) { return {Kind::push, std::move(screen)}; }
