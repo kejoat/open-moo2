@@ -40,6 +40,10 @@ G_BASE_WORTH, G_WORTH = 0x17B554, 0x17B558
 G_P, G_PREC, G_COLONISABLE, G_COLONISABLE_N, G_MARKS, G_MONSTERS = 0x1A224C, 0x1A2248, 0x1A2244, 0x1A224E, 0x1A2240, 0x1A223C
 FILE_OFF = {"colony": E.COLONY_OFF, "planet": E.PLANET_OFF, "star": E.STAR_OFF, "leader": E.LEADER_OFF,
             "player": E.PLAYER_OFF, "ship": E.SHIP_OFF}
+# the segment register moves of the library memmove (0x1399FF, used by the planner's list removals): the emulator's flat
+# segments need none of them
+MEMMOVE_SEGMENT_OPS = ((0x139A17, 2), (0x139A1A, 1), (0x139A1B, 2), (0x139A2C, 1), (0x139A36, 2), (0x139A38, 1),
+                       (0x139A39, 2), (0x139A47, 1))
 COUNT_OFF = {"colony": E.COUNT_COLONIES, "player": E.COUNT_PLAYERS, "ship": E.COUNT_SHIPS, "star": E.COUNT_STARS}
 
 
@@ -58,6 +62,8 @@ class FleetEnv:
     def __init__(self, exe: str, saves: list[bytes], tactical_off: int | None = None):
         self.o = Oracle.from_exe(str(exe))
         patch_segment_ops(self.o)
+        for addr, n in MEMMOVE_SEGMENT_OPS:
+            self.o.write(addr, b"\x90" * n)
         self.saves = saves
         self.st = SaveState(self.o, saves[0])
         self.o._heap = self.st.nebula + 0x10000
@@ -102,7 +108,8 @@ class FleetEnv:
         o = self.o
         fd = AF.FleetData()
         for name, gaddr, size in AF.DATA_TABLES:
-            fd.t[name] = bytearray(o.read(o.r32(gaddr), size))
+            if o.r32(gaddr):                      # 0 before the first data pass (the model's zero table stays)
+                fd.t[name] = bytearray(o.read(o.r32(gaddr), size))
         fd.ship_list_count = o.r16(AF.G_SHIP_LIST_COUNT)
         return fd
 
@@ -123,8 +130,10 @@ class FleetEnv:
         fd = self.read_data()
         tac = o.r8(G_TACTICAL)
         pw = PW.PowerWorld(g, self.rules, self.crew, tac)
+        def table(gaddr: int) -> bytes:
+            return o.read(o.r32(gaddr), 8 * 0x2D0) if o.r32(gaddr) else bytes(8 * 0x2D0)
         f = AF.Fleets(g, fd, pw, difficulty=o.r8(G_DIFFICULTY), num_planets=o.r16(G_PLANETS),
-                      base_worth=o.read(o.r32(G_BASE_WORTH), 8 * 0x2D0), worth=o.read(o.r32(G_WORTH), 8 * 0x2D0))
+                      base_worth=table(G_BASE_WORTH), worth=table(G_WORTH))
         return f
 
     def case(self, save: bytes) -> Case:
