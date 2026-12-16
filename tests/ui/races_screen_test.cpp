@@ -1,0 +1,100 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+// The diplomacy screen without game data: the treaty text, the mood slider hover and leaving the screen
+// (docs/re/diplomacy-screen.md). Data-gated comparison with captures: races_screen_data_test.cpp.
+#include "openmoo2/ui/races_screen.hpp"
+
+#include <catch2/catch_test_macros.hpp>
+
+using namespace openmoo2;
+
+namespace {
+
+ui::RacesTexts texts() {
+    ui::RacesTexts t;
+    t.research = "R: ";
+    t.trade = "T: ";
+    t.giving = "G \x82%";
+    t.receiving = "V \x82%";
+    t.treaties = {"none", "pact", "alliance", "peace", "limited", "war"};
+    return t;
+}
+
+sim::RacesView two_empires() {
+    sim::RacesView view;
+    for (std::uint8_t i = 0; i < 2; ++i) {
+        sim::RaceRow row;
+        row.empire = static_cast<std::uint8_t>(i + 1);
+        row.contact = true;
+        view.rows.push_back(row);
+    }
+    view.rows[1].eliminated = true;
+    return view;
+}
+
+ui::InputEvent mouse(ui::InputEvent::Type type, std::int32_t x, std::int32_t y) {
+    ui::InputEvent e;
+    e.type = type;
+    e.pos = {x, y};
+    e.button = ui::MouseButton::left;
+    return e;
+}
+
+}  // namespace
+
+TEST_CASE("races screen: treaty text lines, units and the empty first line", "[ui][races]") {
+    sim::RaceRow row;
+    CHECK(ui::races_treaty_text(texts(), row, 0) == "none");
+    row.treaty = 3;
+    CHECK(ui::races_treaty_text(texts(), row, 0) == "PEACE");
+    row.treaty = 6;  // total war reads as war
+    CHECK(ui::races_treaty_text(texts(), row, 0) == "WAR");
+    row.treaty = 2;
+    row.research = true;
+    row.research_rp = -12;
+    row.trade = true;
+    row.trade_bc = 25;
+    CHECK(ui::races_treaty_text(texts(), row, 0) == "ALLIANCE\rR: -12BC\rT: 25BC");
+    row.research_rp = 18;
+    CHECK(ui::races_treaty_text(texts(), row, 0) == "ALLIANCE\rR: 18RP\rT: 25BC");
+    CHECK(ui::races_treaty_text(texts(), row, 1) == "ALLIANCE\rR: 18FP\rT: 25MC");
+    row.tribute_taken = 2;
+    CHECK(ui::races_treaty_text(texts(), row, 0) == "ALLIANCE\rR: 18RP\rT: 25BC\rV 10%");
+    row.tribute_paid = 1;  // paying takes the first line of the two
+    CHECK(ui::races_treaty_text(texts(), row, 0) == "ALLIANCE\rR: 18RP\rT: 25BC\rG 5%");
+    row.treaty = 0;  // no treaty word: the first line stays empty
+    row.research = false;
+    row.tribute_paid = 0;
+    row.tribute_taken = 0;
+    CHECK(ui::races_treaty_text(texts(), row, 0) == "\rT: 25BC");
+}
+
+TEST_CASE("races screen: the pointer on a living met empire's slider hovers it", "[ui][races]") {
+    ui::RacesScreen screen(two_empires(), std::make_shared<ui::RacesArt>());
+    screen.handle(mouse(ui::InputEvent::Type::mouse_move, 108, 100));
+    CHECK(screen.state().hover == 0);
+    screen.handle(mouse(ui::InputEvent::Type::mouse_move, 108, 200));  // the eliminated one has no slider
+    CHECK(screen.state().hover == -1);
+    screen.handle(mouse(ui::InputEvent::Type::mouse_move, 400, 100));
+    CHECK(screen.state().hover == -1);
+}
+
+TEST_CASE("races screen: Escape and the RETURN button leave, other keys do nothing", "[ui][races]") {
+    ui::RacesScreen screen(two_empires(), std::make_shared<ui::RacesArt>());
+    ui::InputEvent escape;
+    escape.type = ui::InputEvent::Type::key_down;
+    escape.key = ui::Key::escape;
+    CHECK(screen.handle(escape).kind == ui::Transition::Kind::pop);
+    ui::InputEvent enter = escape;
+    enter.key = ui::Key::enter;
+    CHECK(screen.handle(enter).kind == ui::Transition::Kind::stay);
+    CHECK(screen.handle(mouse(ui::InputEvent::Type::mouse_down, 570, 442)).kind == ui::Transition::Kind::pop);
+    CHECK(screen.handle(mouse(ui::InputEvent::Type::mouse_down, 100, 442)).kind == ui::Transition::Kind::stay);
+}
+
+TEST_CASE("races screen: drawing without pictures or fonts leaves a black screen and does not fail", "[ui][races]") {
+    ui::RacesScreen screen(two_empires(), std::make_shared<ui::RacesArt>());
+    ui::Surface surface;
+    screen.draw(surface);
+    CHECK(surface.pixels().at({100, 100}) == 0);
+}

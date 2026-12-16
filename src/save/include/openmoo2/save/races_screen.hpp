@@ -1,0 +1,41 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+#pragma once
+// From a parsed save to the diplomacy screen view (docs/re/diplomacy-screen.md): the viewer's list of empires (met ones
+// in empire order, then eliminated ones; at most seven) with the facts of their panels, and the viewer's spy values.
+// Only reads.
+#include <string_view>
+
+#include "openmoo2/core/expected.hpp"
+#include "openmoo2/save/colony_state.hpp"
+#include "openmoo2/save/game_state.hpp"
+#include "openmoo2/save/planets_list.hpp"
+#include "openmoo2/save/save.hpp"
+#include "openmoo2/sim/diplomacy_rules.hpp"
+#include "openmoo2/sim/economy_rules.hpp"
+#include "openmoo2/sim/espionage_rules.hpp"
+#include "openmoo2/sim/races_screen_view.hpp"
+#include "openmoo2/sim/research_rules.hpp"
+
+namespace openmoo2::save {
+
+// Player record fields the screen reads (docs/re/diplomacy.md section 1, docs/re/formats/save.md).
+inline constexpr std::size_t kPlayerEliminatedOffset = 0x24;
+inline constexpr std::size_t kPlayerLeaderNameOffset = 0x01;
+inline constexpr std::size_t kPlayerContactOffset = 0x584;       // + other: met
+inline constexpr std::size_t kPlayerTradeBcOffset = 0x5A4;       // + 2 x other: s16
+inline constexpr std::size_t kPlayerResearchRpOffset = 0x5C6;    // + 2 x other: s16
+inline constexpr std::size_t kPlayerAttitudeOffset = 0x617;      // + other: s8
+inline constexpr std::size_t kPlayerTradeFlagOffset = 0x62F;     // + other
+inline constexpr std::size_t kPlayerResearchFlagOffset = 0x637;  // + other
+inline constexpr std::size_t kPlayerTributeOffset = 0x63F;       // + 2 x other: s16
+inline constexpr std::size_t kPlayerSpiesOffset = 0xE57;         // + other: count (low 6 bits) and mode (top 2 bits)
+inline constexpr std::size_t kPlayerIgnoreMaskOffset = 0xE60;
+inline constexpr std::size_t kLeaderNameFieldLength = 20;
+
+// Fails like to_turn_state for a bad table count.
+[[nodiscard]] Expected<sim::RacesView, SaveError> to_races_view(
+    const SaveFile& save, sim::PlayerId viewer, const sim::EconomyRules& economy, const sim::ResearchRules& research,
+    const sim::DiplomacyRules& diplomacy, const sim::EspionageRules& espionage, std::string_view name = "<save>");
+
+}  // namespace openmoo2::save

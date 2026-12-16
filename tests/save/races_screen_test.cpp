@@ -1,0 +1,161 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+// The diplomacy screen view from a crafted save (no game data): which empires are listed and in which order, the
+// facts of a panel (docs/re/diplomacy-screen.md).
+#include "openmoo2/save/races_screen.hpp"
+
+#include <catch2/catch_test_macros.hpp>
+#include <filesystem>
+
+#include "openmoo2/content/rule_set.hpp"
+#include "openmoo2/save/economy_state.hpp"
+#include "synthetic_save.hpp"
+
+using namespace openmoo2;
+
+namespace {
+
+struct Rules {
+    sim::EconomyRules economy;
+    sim::ResearchRules research;
+    sim::DiplomacyRules diplomacy;
+    sim::EspionageRules espionage;
+};
+
+Rules classic_rules() {
+    const auto game = content::load_game_rules(std::filesystem::path(OPENMOO2_SOURCE_DIR) / "data" / "rules");
+    REQUIRE(game.has_value());
+    return {game->economy, game->research, game->diplomacy, game->espionage};
+}
+
+void put16(save::Bytes& b, std::size_t at, std::uint16_t v) {
+    b[at] = static_cast<std::uint8_t>(v & 0xFF);
+    b[at + 1] = static_cast<std::uint8_t>(v >> 8);
+}
+
+std::size_t player_at(std::size_t p) {
+    return save::kPlayerOffset + p * save::kPlayerSize;
+}
+
+// Eight empires (the human is 0), all fields the screen reads cleared, each with its own leader name and race.
+save::Bytes crafted_save() {
+    save::Bytes b = test::synthetic_galaxy_save_bytes(11);
+    b[save::kDifficultyOffset] = 1;
+    put16(b, 0x25B, 0);  // no colonies
+    put16(b, save::kPlayerCountOffset, 8);
+    for (std::size_t p = 0; p < 8; ++p) {
+        std::fill_n(b.begin() + static_cast<std::ptrdiff_t>(player_at(p)), save::kPlayerSize, std::uint8_t{0});
+        b[player_at(p) + 1] = static_cast<std::uint8_t>('A' + p);
+        b[player_at(p) + save::kPlayerRaceOffset] = static_cast<std::uint8_t>(p + 1);
+        b[player_at(p) + save::kPlayerColourOffset] = static_cast<std::uint8_t>(p);
+    }
+    return b;
+}
+
+void meet(save::Bytes& b, std::size_t other) {
+    b[player_at(0) + save::kPlayerContactOffset + other] = 1;
+    b[player_at(other) + save::kPlayerContactOffset] = 1;
+}
+
+sim::RacesView view_of(const save::Bytes& bytes, sim::PlayerId viewer = 0) {
+    const auto file = save::parse_save(bytes, "crafted");
+    REQUIRE(file);
+    const Rules rules = classic_rules();
+    auto view =
+        save::to_races_view(*file, viewer, rules.economy, rules.research, rules.diplomacy, rules.espionage, "crafted");
+    if (!view) {
+        FAIL(view.error().message);
+    }
+    return *view;
+}
+
+}  // namespace
+
+TEST_CASE("races screen view: the met empires are listed in empire order", "[save][races]") {
+    save::Bytes b = crafted_save();
+    meet(b, 5);
+    meet(b, 2);
+    meet(b, 7);
+    const sim::RacesView v = view_of(b);
+    REQUIRE(v.rows.size() == 3);
+    CHECK(v.rows[0].empire == 2);
+    CHECK(v.rows[1].empire == 5);
+    CHECK(v.rows[2].empire == 7);
+    CHECK(v.rows[0].race == 3);
+    CHECK(v.rows[0].colour == 2);
+    CHECK(v.rows[0].leader == "C");
+    CHECK(v.rows[0].contact);
+    CHECK_FALSE(v.sees_all);
+}
+
+TEST_CASE("races screen view: eliminated empires follow the met ones, an unmet living empire is not listed",
+          "[save][races]") {
+    save::Bytes b = crafted_save();
+    meet(b, 6);
+    meet(b, 3);
+    b[player_at(3) + save::kPlayerEliminatedOffset] = 1;  // met but gone: second group
+    b[player_at(1) + save::kPlayerEliminatedOffset] = 1;  // never met and gone: second group
+    const sim::RacesView v = view_of(b);
+    REQUIRE(v.rows.size() == 3);
+    CHECK(v.rows[0].empire == 6);
+    CHECK_FALSE(v.rows[0].eliminated);
+    CHECK(v.rows[1].empire == 1);
+    CHECK(v.rows[1].eliminated);
+    CHECK_FALSE(v.rows[1].contact);
+    CHECK(v.rows[2].empire == 3);
+    CHECK(v.rows[2].eliminated);
+    CHECK(v.rows[2].contact);
+}
+
+TEST_CASE("races screen view: the lore skill lists every other empire, at most seven", "[save][races]") {
+    save::Bytes b = crafted_save();
+    meet(b, 4);
+    b[player_at(0) + save::kPlayerGalacticLoreOffset] = 1;
+    const sim::RacesView v = view_of(b);
+    CHECK(v.sees_all);
+    REQUIRE(v.rows.size() == 7);
+    CHECK(v.rows[0].empire == 4);  // the met one first
+    CHECK(v.rows[1].empire == 1);
+    CHECK_FALSE(v.rows[1].contact);
+    CHECK(v.rows[6].empire == 7);
+}
+
+TEST_CASE("races screen view: the treaty facts, the spies and the ignore mark of a panel", "[save][races]") {
+    save::Bytes b = crafted_save();
+    meet(b, 2);
+    const std::size_t me = player_at(0);
+    b[me + save::kPlayerAttitudeOffset + 2] = 0x9C;  // -100
+    b[me + save::kPlayerTreatyOffset + 2] = 3;
+    b[me + save::kPlayerTradeFlagOffset + 2] = 1;
+    put16(b, me + save::kPlayerTradeBcOffset + 4, 0xFFFC);  // -4
+    b[me + save::kPlayerResearchFlagOffset + 2] = 1;
+    put16(b, me + save::kPlayerResearchRpOffset + 4, 18);
+    put16(b, me + save::kPlayerTributeOffset + 4, 1);
+    put16(b, player_at(2) + save::kPlayerTributeOffset, 2);
+    b[me + save::kPlayerSpiesOffset + 2] = 0x40 | 5;  // five spies in sabotage mode
+    b[me + save::kPlayerIgnoreMaskOffset] = 0x04;
+    const sim::RacesView v = view_of(b);
+    REQUIRE(v.rows.size() == 1);
+    const sim::RaceRow& r = v.rows[0];
+    CHECK(r.attitude == -100);
+    CHECK(r.treaty == 3);
+    CHECK(r.trade);
+    CHECK(r.trade_bc == -4);
+    CHECK(r.research);
+    CHECK(r.research_rp == 18);
+    CHECK(r.tribute_paid == 1);
+    CHECK(r.tribute_taken == 2);
+    CHECK(r.spies == 5);
+    CHECK(r.spy_mode == 1);
+    CHECK(r.ignored);
+}
+
+TEST_CASE("races screen view: the spy values come from the espionage port (government and tech bonus)",
+          "[save][races]") {
+    save::Bytes b = crafted_save();
+    b[player_at(0) + 0x89F] = 2;  // government 2 (the espionage port's field)
+    const sim::RacesView v = view_of(b);
+    const Rules rules = classic_rules();
+    CHECK(v.spy_attack == 0);
+    CHECK(v.spy_defence == rules.espionage.gov_defence[2]);
+}
