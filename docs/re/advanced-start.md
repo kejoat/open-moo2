@@ -63,7 +63,7 @@ climate and gravity factors; the rule values are `galaxy.advanced_*`, the formul
 [`ai-colonies.md`](ai-colonies.md) as "planet worth"), as 16 bit; `ex = (proximity x w) / 100` as a signed 16 bit
 number, where the **proximity bonus** is the sum, over the empire's stars with an own colony, of 20 (1 or 2 parsecs from
 the planet's star), 10 (3 or 4) or 5 (5 parsecs); if the empire has a colony at the planet's own star, `w = w x 67 / 100`
-and the flag is 1; result `w + ex`. A planet number of -1 gives -1. The inputs from the empire are: the growth pick (+0x8A0),
+and the flag is 1; result `w + ex`. A planet number of -1 gives -1 as such, but the list build gives a record of planet -1 (unused or stale) worth 0: the original tests the choice flag table at index -1 (the byte before it), which is not 0xFF (verified 2026-12-16 by copying the unsorted record table before the sort: with worth -1 the order of equal worths differed in round 3 of a 5-player game). The inputs from the empire are: the growth pick (+0x8A0),
 subterranean, poor food, tolerant, aquatic, low and high gravity picks, no-food, and three technologies (the
 population plus technology, the food technology and the gravity technology: each known or not). For an average empire none
 of the three technologies is known (checked for all recorded empires; they come from the start technology assignment, which

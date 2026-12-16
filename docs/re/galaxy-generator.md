@@ -29,8 +29,8 @@ The new-game routine (`new_game_init`) runs, after the race, ruler name and bann
 3. **Reseed with the galaxy seed again** (first pass only), then one galaxy pass (below). A pass that fails starts
    over at step 2 without reseeding (names shuffled again, continuing the stream).
 4. Home worlds and Orion (`home_worlds_generate`); if no home group can be found, back to step 2 (without reseed).
-5. Planet limit, black hole marks; for advanced starts the colony step (reseeds with the galaxy seed, *not
-   modelled*); monsters, monster ships, wormholes, stranded leaders, lane marks, nebula flags; **reseed with the
+5. Planet limit, black hole marks; for advanced starts the colony step (reseeds with the galaxy seed;
+   [`advanced-start.md`](advanced-start.md)); monsters, monster ships, wormholes, stranded leaders, lane marks, nebula flags; **reseed with the
    galaxy seed** at the end. The galaxy of a game therefore depends only on the seed, the settings, the race traits
    of the players, the leader states and the player's data files named below.
 
@@ -221,9 +221,10 @@ model (`galaxygen.Generator` with the settings, the players' race bytes and the 
 
 ## Not covered / open
 
-- Advanced-civilisation starts: the colony step after the home worlds reseeds with the galaxy seed and changes planets;
-  the model stops being exact there. Verified with seed 0x2468ACE0 (medium, 5 players, advanced): all 5,282 draws up to
-  and including Orion are equal, the first different draw is the colony step's shuffle.
+- Advanced-civilisation starts: the colony step is modelled ([`advanced-start.md`](advanced-start.md)): 8 recorded
+  advanced-start games (2 to 8 players, all sizes and ages) equal in every random draw, star, planet and colony (2026-12-16;
+  the star bytes of the visited bit, the food +1 of some colony buildings and the star specials 2 and 3 of visited stars come
+  from later steps, not the generator).
 - The planet limit step (static only; needs more than 250 non-gas-giant bodies).
 - Other language installs (star names and font differ: positions may differ for the same seed; hypothesis).
 - 1.40b23 home minimum differs ([`fixes-140b23.md`](fixes-140b23.md) item 13); 1.50 not checked.

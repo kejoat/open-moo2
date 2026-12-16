@@ -106,12 +106,9 @@ program). Written by `newgame_gen.py`.
 
 ## Open points
 
-- **Advanced start: extra colonies not modelled.** The advanced start makes extra colonies for every empire (a reseed with the
-  galaxy seed, then a planet choice) after the home worlds and before the monsters are placed. The generator does not do this
-  step yet (as noted in [`galaxy-generator.md`](galaxy-generator.md)), so for an advanced start the galaxy after the home worlds
-  (monsters, wormholes, stranded leaders) and with it the **number of monster ship records** can differ from the original's:
-  that number only shifts the ship table slots of the advanced start fleets (the ships, owners, designs and positions are
-  right). The data-gated test takes the original's monster count for advanced starts. Tracked in issue #149.
+- **Advanced start: extra colonies are modelled** (issue #149, [`advanced-start.md`](advanced-start.md)): the generator makes
+  them after the home worlds and before the monsters, so the monster ship records and the ship table slots of the advanced
+  start fleets follow the generated galaxy; the data-gated test no longer takes the original's monster count.
 
 - The home star **order** of the average start is the order the home colonies are made in the galaxy step (ascending star
   index): verified in 9 games; the C++ takes it from the generated galaxy (`home_stars`).
