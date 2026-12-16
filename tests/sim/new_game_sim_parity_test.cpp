@@ -196,18 +196,6 @@ TEST_CASE(
         in.tech_level = s.tech_level;
         in.homes = sim::home_stars(*galaxy);
         in.monsters = galaxy->monster_ships;
-        if (c.tech == 2) {
-            // The advanced start also makes extra colonies before the monsters are placed (not modelled in the
-            // generator yet), so the monster count of the generated galaxy may differ: take the original's (first
-            // player ship slot).
-            std::size_t first = 500;
-            for (const auto& [slot, rec] : c.ships) {
-                if (rec[0x63] < c.players) {
-                    first = std::min<std::size_t>(first, static_cast<std::size_t>(slot));
-                }
-            }
-            in.monsters = static_cast<std::uint8_t>(first);
-        }
         for (const auto& e : c.player) {
             std::array<std::uint8_t, 6> hulls{};
             for (std::size_t d = 0; d < 6; ++d) {
