@@ -5,6 +5,8 @@
 #include <algorithm>
 #include <utility>
 
+#include "openmoo2/sim/building_rules.hpp"
+
 namespace openmoo2::sim {
 namespace {
 
@@ -41,7 +43,7 @@ const std::array<StepInfo, kTurnStepCount> kSteps = {{
     {14, "ai_fleet_pass", K::not_ported, "hypothesis: AI fleet planner and move orders"},
     {15, "ai_colonise_pass", K::ported, "colony bases and colony ships settle free planets (#141)"},
     {16, "ai_research_pass", K::partial, "target choice ported; the 100 rating draws are a hook (ai_ratings)"},
-    {17, "ships_remove_dead", K::not_ported, "removes ships in mode 7 and 8"},
+    {17, "ships_remove_dead", K::ported, "frees the ships in mode 7 and 8, last first (#141)"},
     {18, "reports_clear", K::partial,
      "the empire flags are cleared; the report queue and the colonize-check flags are not"},
     {19, "treaty_values_step", K::not_ported, "hypothesis: treaty values grow"},
@@ -51,9 +53,9 @@ const std::array<StepInfo, kTurnStepCount> kSteps = {{
     {23, "absorb_pass", K::ported, "star hand-over marks and absorption are effects"},
     {24, "frame_stack_pop", K::ui_only, "no game effect"},
     {25, "turn_battle_search", K::partial,
-     "only the closing retreat pass; battle list shuffle, opponent pick and battle are not"},
+     "the retreat pass and the star discoveries at the end; battle list shuffle, opponent pick and battle are not"},
     {26, "fn_determine_event", K::ported, ""},
-    {27, "leader_crew_training_step", K::not_ported, "crew training (no draws)"},
+    {27, "leader_crew_training_step", K::ported, "crew experience of the empire's ships (#141)"},
     {28, "event_turn_effects", K::ported, ""},
     {29, "supply_recall_pass", K::ported, "recall of ships beyond supply range (#139)"},
     {30, "econ_colony_pass", K::ported, "first pass"},
@@ -68,9 +70,11 @@ const std::array<StepInfo, kTurnStepCount> kSteps = {{
     {37, "leader_timers", K::ported, ""},
     {38, "colony_ground_pass", K::not_ported, "hypothesis: ground fights of new colonies"},
     {39, "ships_drive_upgrade", K::not_ported, "hypothesis: ships take the best drive"},
-    {40, "star_controller_pass", K::not_ported, "hypothesis: star controller byte"},
-    {41, "contact_recalc", K::partial, "the loss of contacts ported; the contact recalculation itself is a hook"},
-    {42, "diplomacy_first_contact", K::not_ported, "human first contact handling"},
+    {40, "star_controller_pass", K::ported,
+     "star controller bytes, base refunds and the free colony slot reservation (#141)"},
+    {41, "contact_recalc", K::ported,
+     "contacts rebuilt from the colonies and the ranges, then the loss of contacts (#141)"},
+    {42, "diplomacy_first_contact", K::ported, "first meeting and new contacts of the human empires"},
     {43, "star_hold_mask_update", K::not_ported, "star hold masks"},
     {44, "diplomacy_ai_messages", K::ported, ""},
     {45, "diplomacy_turn_end", K::ported, ""},
@@ -535,6 +539,10 @@ void player_economy_step(Ctx& c) {
 }
 
 void contact_recalc(Ctx& c) {
+    with_movement(c, [&c](Movement& m) {
+        openmoo2::sim::contact_recalc(c.ts.movement_shell, m);
+        return true;
+    });
     with_espionage(c, [](Espionage& e) { e.release_lost_contacts(); });
 }
 
@@ -589,8 +597,12 @@ Expected<TurnRules, std::string> TurnRules::from_rule_file(const RuleFile& file)
     if (!combat) {
         return Unexpected{combat.error()};
     }
-    return TurnRules{*economy, *research, *diplomacy, *espionage, *leaders,    *events,
-                     *council, *movement, *ai,        *design,    combat->crew};
+    auto small = TurnSmallRules::from_rule_file(file);
+    if (!small) {
+        return Unexpected{small.error()};
+    }
+    return TurnRules{*economy, *research, *diplomacy, *espionage, *leaders, *events,
+                     *council,  *movement, *ai,        *design,    combat->crew, *small};
 }
 
 TurnReport run_turn(TurnState& ts, const TurnRules& rules, const TurnHooks& hooks) {
@@ -689,10 +701,31 @@ TurnReport run_turn(TurnState& ts, const TurnRules& rules, const TurnHooks& hook
                         return true;
                     });
                     break;
-                case kStepTurnBattleSearch:
+                case kStepShipsRemoveDead:
+                    with_movement(c, [&ts](Movement& m) {
+                        for (int slot = ts.num_ships - 1; slot >= 0; --slot) {
+                            const int mode = ts.movement_shell.ships.i8(slot, 0x64);
+                            if (mode == 7 || mode == 8) {
+                                m.remove_ship(slot);
+                            }
+                        }
+                        return true;
+                    });
+                    break;
+                case kStepTurnBattleSearch: {
+                    // The presence of the ships is read before the battles and used after them.
+                    const StarPresence presence = star_presence(ts);
                     if (!with_movement(c, [](Movement& m) { return m.retreat_pass(); })) {
                         c.fail("movement", "a trip loop the original would not leave");
                     }
+                    star_discoveries(ts, c.r.small, presence);
+                    break;
+                }
+                case kStepLeaderCrewTrainingStep:
+                    crew_training(ts, c.r.small, c.r.leaders);
+                    break;
+                case kStepStarControllerPass:
+                    star_controller_pass(ts, static_cast<int>(kBuildingRules[11].cost / 2));
                     break;
                 case kStepSupplyRecallPass:
                     if (!with_movement(c, [](Movement& m) { return m.recall_pass(); })) {
@@ -751,6 +784,9 @@ TurnReport run_turn(TurnState& ts, const TurnRules& rules, const TurnHooks& hook
                     break;
                 case kStepContactRecalc:
                     contact_recalc(c);
+                    break;
+                case kStepDiplomacyFirstContact:
+                    with_diplomacy(c, [](Diplomacy& d) { d.first_contact(); });
                     break;
                 case kStepDiplomacyAiMessages:
                     with_diplomacy(c, [](Diplomacy& d) { d.ai_messages(); });

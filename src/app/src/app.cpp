@@ -724,6 +724,7 @@ static sim::TurnRules make_turn_rules(const content::GameRules& g) {
     r.ai = g.ai;
     r.design = g.design;
     r.crew = g.combat.crew;
+    r.small = g.turn_small;
     return r;
 }
 

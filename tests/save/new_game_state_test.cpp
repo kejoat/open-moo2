@@ -162,6 +162,7 @@ TEST_CASE("new game state: the turn loop runs on it and the result writes and re
     turn_rules.council = rules().council;
     turn_rules.movement = rules().movement;
     turn_rules.ai = rules().ai;
+    turn_rules.small = rules().turn_small;
     for (int turn = 0; turn < 3; ++turn) {
         const sim::TurnReport report = sim::run_turn(*state, turn_rules);
         INFO("turn " << turn << ": " << report.error);
