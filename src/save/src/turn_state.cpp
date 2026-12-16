@@ -108,8 +108,10 @@ std::optional<SaveError> apply_turn_state(SaveFile& save, const sim::TurnState& 
     if (after.stardate != before->stardate) {
         const auto v = static_cast<std::uint32_t>(after.stardate);
         work.header.stardate_x10 = static_cast<std::uint16_t>(v & 0xFFFF);
-        work.header.raw[kStardateHighOffset] = static_cast<std::uint8_t>((v >> 16) & 0xFF);
-        work.header.raw[kStardateHighOffset + 1] = static_cast<std::uint8_t>((v >> 24) & 0xFF);
+        // The readers take the four bytes from raw; serialisation overwrites the low half with the named field.
+        for (std::size_t i = 0; i < 4; ++i) {
+            work.header.raw[0x29 + i] = static_cast<std::uint8_t>((v >> (8 * i)) & 0xFF);
+        }
     }
     const auto put = [&](std::size_t offset, std::uint32_t value, int bytes) {
         const std::size_t i = offset - kTailOffset;
