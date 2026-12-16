@@ -43,7 +43,7 @@ TEST_CASE("sidecar: a Modern sidecar round-trips through text", "[save][sidecar]
     const Sidecar sc = modern_sidecar();
     const auto text = serialize_sidecar(sc);
     REQUIRE(text);
-    CHECK(text->starts_with("openmoo2-sidecar 1\n"));
+    CHECK(text->starts_with("openmoo2-sidecar 2\n"));
     const auto back = parse_sidecar(*text);
     REQUIRE(back);
     CHECK(back->mode == SidecarMode::modern);
@@ -240,4 +240,24 @@ TEST_CASE("sidecar: Classic may carry fix options but never rule changes or over
     CHECK(back->options == sc.options);
     sc.options = {"fix.economy.one", "opt.ui.two"};
     CHECK_FALSE(serialize_sidecar(sc));
+}
+
+TEST_CASE("sidecar: the command journal round-trips; a damaged line is an error", "[save][sidecar]") {
+    Sidecar sc = modern_sidecar();
+    sc.journal = {"35000 build-queue 0 2 0 -7 -15 -1 -1 -1 -1 -1", "35000 buy 0 2"};
+    const auto text = serialize_sidecar(sc);
+    REQUIRE(text);
+    CHECK(text->find("\ncommand 35000 buy 0 2\n") != std::string::npos);
+    const auto back = parse_sidecar(*text, "t");
+    REQUIRE(back);
+    CHECK(back->journal == sc.journal);
+    sc.journal = {"bad\tline"};
+    CHECK(serialize_sidecar(sc).error().code == SidecarErrorCode::bad_line);
+    // A version 1 file has no journal and still reads.
+    const std::string v1 = "openmoo2-sidecar 1\nremake 1.0.0\nmode classic\nruleset classic-1.31\nrules-hash " +
+                           kHashA + "\nsave-sha256 " + kHashB + "\n";
+    const auto old = parse_sidecar(v1, "t");
+    REQUIRE(old);
+    CHECK(old->journal.empty());
+    CHECK_FALSE(old->from_newer);
 }

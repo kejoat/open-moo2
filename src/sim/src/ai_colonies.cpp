@@ -343,32 +343,9 @@ int Ai::treasury(int p) const {
     return static_cast<std::int32_t>(s_.players.u32(p, 0x32));
 }
 
-// BC to buy the rest of the first queue item: 2 per missing point down to half the cost, 5 per point from half to a
-// tenth, 10 per point below a tenth; 0 for the empty, housing and trade goods codes.
+// BC to buy the rest of the first queue item (the routine the human's BUY uses as well, Economy::cost_to_buy).
 int Ai::cost_to_buy(int c) const {
-    const auto& col = s_.colonies;
-    const int q = col.i16(c, kQueue);
-    if (!(q >= 0 || q <= -39 || (q >= -36 && q <= -4))) {
-        return 0;
-    }
-    const int cost = s16(econ_.item_cost(c, q));
-    const int prog = col.i16(c, 0x125);
-    const int half = static_cast<int>(tdiv(cost, 2));
-    const int tenth = static_cast<int>(tdiv(cost, 10));
-    if (prog >= cost) {
-        return 0;
-    }
-    const int r1 = r_.buy_rate[0];
-    const int r2 = r_.buy_rate[1];
-    const int r3 = r_.buy_rate[2];
-    if (prog >= half) {
-        return (cost - prog) * r1;
-    }
-    const int total = (cost - half) * r1;
-    if (prog < tenth) {
-        return total + (half - tenth) * r2 + (tenth - prog) * r3;
-    }
-    return total + (half - prog) * r2;
+    return econ_.cost_to_buy(c);
 }
 
 int Ai::turns_to_produce(int c) const {

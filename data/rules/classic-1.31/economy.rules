@@ -63,3 +63,9 @@ table economy.integration_rate 1 8
 # columns = planet size 0..7: base of the ground force limit
 table economy.ground_force_base 1 8
   5 10 15 20 25 10 20 30
+
+# ---- buying production (docs/re/colonies-list.md "Turns and BUY", docs/design/commands.md) ------------------------
+# columns = BC per missing point of the first queue item: above half its cost, from half to a tenth, below a tenth
+# (the human's BUY and the AI's buying use the same routine)
+table economy.buy_rate 1 3
+  2 5 10

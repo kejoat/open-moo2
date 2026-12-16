@@ -12,7 +12,7 @@ file next to it. Implementation: `src/save/include/openmoo2/save/sidecar.hpp`; t
   allowed), first line `openmoo2-sidecar 1`. Same style as the rule tables: readable, diffable, no library. Numbers
   only in decimal; names are `[a-z0-9._-]+`. A text format is enough because the sidecar is small (a few hundred
   bytes) and written rarely.
-- **Keys (format version 1):**
+- **Keys (format version 2; version 1 had no `command` lines and is read as it is):**
 
 | Key | Meaning | Rule |
 |---|---|---|
@@ -23,6 +23,7 @@ file next to it. Implementation: `src/save/include/openmoo2/save/sidecar.hpp`; t
 | `option` | one enabled option (`fix.<area>.<name>`, `opt.<area>.<name>`, ADR 0006) per line | repeatable; Classic: `fix.*` only |
 | `rules-hash` | SHA-256 (64 hex digits) of the resolved rule set (`rule_set_hash`, below) | required |
 | `save-sha256` | SHA-256 of the save file it belongs to | required |
+| `command` | one applied player command: stardate x 10, a space, its text form (printable ASCII, up to 200 characters; [`commands.md`](commands.md) "Journal") | repeatable, oldest first; format version 2 (#184) |
 
 - **Classic has bug fixes only:** a `classic` sidecar with `overlay` lines, `option` lines that are not `fix.*`, or a
   `ruleset` other than the base, is an error (ADR 0006, [`rule-options.md`](rule-options.md)). A save without sidecar is Classic (the original's saves, ADR 0007).

@@ -56,12 +56,13 @@ The per-class, per-size, per-government and per-difficulty numbers of the colony
 `mineral_industry`, `climate_food`, `ai_production_bonus`, `ai_tax_bonus`, `deep_mining_bonus`, `pollution_tolerance`,
 `government_morale`, `no_capital_morale`, `barracks_morale`, `maintenance_percent`, `building_upkeep` and
 `building_cost` (per building id 0..48), `size_pop_base`, `climate_pop_percent`, `integration_rate`,
-`ground_force_base`. Which building or technology gives which bonus is structure and stays in the code.
+`ground_force_base`, `buy_rate` (BC per missing point in the three bands of buying the first queue item, used by the
+player's BUY and the AI's buying alike). Which building or technology gives which bonus is structure and stays in the code.
 
 ## AI tables (area `ai`)
 
 The numbers of the classic AI's colony planning ([`../re/ai-colonies.md`](../re/ai-colonies.md)): `ai.building_tech` (the
-enabling technology per building id 0..48), `ai.buy_rate` (BC per missing point in the three bands of buying outright),
+enabling technology per building id 0..48),
 `ai.hull_weight` (fleet weight per hull class), `ai.strength_bias` (by difficulty), `ai.drive_defence` (defence term per drive type) and `ai.monster_structure` (structure of the monster sides in the strength rating), `ai.queue_tech` (19 x 6: building,
 technology, constant weight, minimum population, population term and group of the new-tech queue draw),
 `ai.queue_gravity` (the technology and the three weights of the gravity building) and `ai.queue_nothing`. The weight

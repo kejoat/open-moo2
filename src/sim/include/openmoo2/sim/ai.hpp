@@ -196,13 +196,15 @@ public:
     [[nodiscard]] int cmp_fir(const AiEntry& e, std::uint32_t a, std::uint32_t b) const;
 
     EconomyState& state() { return s_; }
+    // The original's single-colony recalculation (the colony step, its owner's food shipping and sums), which the
+    // screens run after every change; the player commands use it too (sim/commands.hpp).
+    void colony_calculation(int c);
 
 private:
     [[nodiscard]] std::uint32_t word(int c, int k) const { return econ_.pop_word(c, k); }
     void set_word(int c, int k, std::uint32_t v) { econ_.set_pop_word(c, k, v); }
     void set_job(int c, int k, int job);
     void pass_out_imports(int player, int colony);
-    void colony_calculation(int c);
     void post_production(int p);
     void player_calculations(int p);
     void clear_queue(int c);

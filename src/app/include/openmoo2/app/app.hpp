@@ -21,6 +21,7 @@
 #include "openmoo2/render/geometry.hpp"
 #include "openmoo2/render/scaling.hpp"
 #include "openmoo2/save/sidecar.hpp"
+#include "openmoo2/sim/commands.hpp"
 #include "openmoo2/sim/galaxy.hpp"
 #include "openmoo2/sim/new_game.hpp"
 #include "openmoo2/sim/race_rules.hpp"
@@ -104,6 +105,11 @@ struct Session {
     // The rule options chosen in the Rules window for the game being started (sorted ids, ADR 0006); start_new_game
     // puts them into the sidecar.
     std::vector<std::string> new_game_rule_options{};
+    // The command journal of the game (docs/design/commands.md): "<stardate x 10> <command text>" per applied command,
+    // continued from the loaded sidecar and written into every sidecar of this session.
+    std::vector<std::string> journal{};
+    // Counts the changes of `save` (commands, turn ends): screens built from an older state refresh their view.
+    std::uint64_t revision = 0;
     struct EditionCheck;
     std::unique_ptr<EditionCheck> edition_check;
     // Starts the edition check of the data folder on its own thread (warnings arrive in the log when it is done).
@@ -138,6 +144,12 @@ struct Session {
 // that ran. Errors (a port that reports the original would not have finished, a count that does not fit, a write
 // failure) name the step or field and leave `session.save` unchanged.
 [[nodiscard]] std::string end_turn(Session& session);
+
+// Applies a player command (issue #184) to the loaded game: the sim validates it on the state of `session.save` and
+// applies it, the result replaces the session's save, the command goes into the journal and `revision` counts up.
+// Every command is logged (info when applied, warning with the reason when refused). A refused command, or one that
+// cannot be written back, changes nothing; the error then is in CommandResult::message.
+[[nodiscard]] sim::CommandResult issue_command(Session& session, const sim::Command& command);
 
 // The end-of-game checks of the original's turn_advance, run on the state after the turn (no human left, one empire
 // left, Antares, council winner; modes 0 and 1 only). Clears the per-empire "message shown" bytes as the original does.

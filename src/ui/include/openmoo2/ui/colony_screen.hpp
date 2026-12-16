@@ -11,6 +11,7 @@
 // screen never changes the save: the original compacts the production queue when it is left, we do not.
 #include <array>
 #include <cstdint>
+#include <functional>
 #include <memory>
 #include <optional>
 #include <string>
@@ -32,6 +33,8 @@ inline constexpr render::Rect kColonyPanel{0, 0, 640, 150};
 inline constexpr render::Point kReturnButtonAt{556, 459};
 inline constexpr render::Point kLeadersButtonAt{556, 427};
 inline constexpr render::Point kChangeButtonAt{519, 123};
+// BUY (COLPUPS.LBX 2, 38 x 22; part of the frame picture here): the original's mouse field.
+inline constexpr render::Rect kColonyBuyField{590, 123, 38, 22};
 inline constexpr render::Point kGovernmentIconAt{310, 32};
 inline constexpr std::int32_t kSatelliteY = 162;
 inline constexpr std::int32_t kSatelliteCentreX = 295;
@@ -112,10 +115,12 @@ void draw_colony_screen(Surface& surface, const ColonyScreenArt& art);
 
 class ColonyScreen final : public Screen {
 public:
-    ColonyScreen(sim::ColonyView view, std::shared_ptr<const ColonyScreenArt> art);
+    // `buy` is called with the colony slot when BUY is clicked (the app sends the buy command, issue #184).
+    using Buy = std::function<void(std::uint16_t colony)>;
+    ColonyScreen(sim::ColonyView view, std::shared_ptr<const ColonyScreenArt> art, Buy buy = {});
 
     [[nodiscard]] std::string_view name() const noexcept override { return "colony"; }
-    // RETURN (the button, Enter or Escape) goes back; nothing else changes anything.
+    // RETURN (the button, Enter or Escape) goes back; BUY calls `buy`.
     Transition handle(const InputEvent& event) override;
     void draw(Surface& surface) override;
 
@@ -124,6 +129,7 @@ public:
 private:
     sim::ColonyView view_;
     std::shared_ptr<const ColonyScreenArt> art_;
+    Buy buy_;
 };
 
 }  // namespace openmoo2::ui

@@ -110,6 +110,11 @@ ParseResult parse_options(std::span<const std::string_view> args) {
             if (result.error.empty() && (!parse_int(v, o.turns) || o.turns < 1 || o.turns > 10000)) {
                 result.error = std::format("--turns needs a whole number 1..10000, got '{}'", v);
             }
+        } else if (a == "--order") {
+            o.orders.emplace_back(value());
+            if (result.error.empty() && o.orders.back().empty()) {
+                result.error = "--order needs a command, e.g. \"buy 0 2\" (docs/design/commands.md)";
+            }
         } else if (a == "--save-to") {
             o.save_to = std::string{value()};
             if (result.error.empty() && o.save_to.empty()) {
@@ -165,6 +170,9 @@ ParseResult parse_options(std::span<const std::string_view> args) {
     if (result.error.empty() && o.video_letterbox && o.presentation == Presentation::classic) {
         result.error = "--video-letterbox is a Modern option; Classic shows videos unscaled, as the original";
     }
+    if (result.error.empty() && !o.orders.empty() && o.load.empty()) {
+        result.error = "--order needs --load";
+    }
     if (result.error.empty() && o.turns > 0 && o.load.empty()) {
         result.error = "--turns needs --load";
     }
@@ -195,6 +203,9 @@ std::string_view usage_text() noexcept {
            "  --colony N       open the colony screen of colony slot N over the map (needs --load; in the game:\n"
            "                   click a star, then your own planet)\n"
            "  --turns N        end N turns right after loading (needs --load; in the game: the TURN button)\n"
+           "  --order TEXT     apply a player command after loading, before --turns (repeatable; needs --load;\n"
+           "                   e.g. \"buy 0 2\" or \"build-queue 0 2 0 -7 -15 -1 -1 -1 -1 -1\", "
+           "docs/design/commands.md)\n"
            "  --save-to FILE   write the game (original save + sidecar) after every turn end (of a loaded game or of "
            "a\n"
            "                   new game started from the menu, which is also written once when it starts)\n"

@@ -115,7 +115,17 @@ class ColoniesListScreen final : public Screen {
 public:
     // `open_colony` is called with the colony slot of a clicked row's name; the app pushes the colony screen.
     using OpenColony = std::function<Transition(std::uint16_t colony)>;
-    ColoniesListScreen(sim::ColoniesListView view, std::shared_ptr<const ColoniesListArt> art, OpenColony open_colony);
+    // `buy` is called with the colony slot of a clicked BUY button (the app sends the buy command, issue #184).
+    using Buy = std::function<void(std::uint16_t colony)>;
+    // A new view and its pictures when the game changed since the screen's view was made (a command, here or on a
+    // colony screen opened over the list); nullopt when nothing changed. Asked before every drawing pass.
+    struct Update {
+        sim::ColoniesListView view{};
+        std::shared_ptr<const ColoniesListArt> art{};
+    };
+    using Refresh = std::function<std::optional<Update>()>;
+    ColoniesListScreen(sim::ColoniesListView view, std::shared_ptr<const ColoniesListArt> art, OpenColony open_colony,
+                       Buy buy = {}, Refresh refresh = {});
 
     [[nodiscard]] std::string_view name() const noexcept override { return "colonies-list"; }
     Transition handle(const InputEvent& event) override;
@@ -126,10 +136,13 @@ public:
 private:
     void sort_by(ColoniesSort sort);
     void scroll(std::int32_t rows);
+    void refresh();
 
     sim::ColoniesListView view_;
     std::shared_ptr<const ColoniesListArt> art_;
     OpenColony open_colony_;
+    Buy buy_;
+    Refresh refresh_;
     ColoniesListState state_{};
 };
 

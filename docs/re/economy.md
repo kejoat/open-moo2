@@ -318,7 +318,10 @@ for the colony's planet, the colony is destroyed (effect).
   - queue heads -1 afterwards; a "repeat" marker in the second slot (+0x117 = -10) is cleared only by the special-pop
     path, and a completed building then recalculates the colony (not modelled).
 - Not modelled: ship completion (new ship, design cost), the automatic builder (picks the next item), queue editing
-  (closing gaps, deleting items), the building routine's own effects, messages.
+  (closing gaps, deleting items), the building routine's own effects, messages. The player's queue edits and BUY are
+  the commands of [`build-queue.md`](build-queue.md) (#184). Found there (2026-12-16): after a turn the original's saves
+  hold -1 in +0x123 although this step writes the completed item (something later clears it, hypothesis: the turn
+  report); and the turn loop refunds a finished spy (100 + 1 BC) because the spy routine is not ported.
 
 ### Checks
 

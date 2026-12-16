@@ -512,8 +512,12 @@ void draw_colonies_list(Surface& surface, const ColoniesListArt& art, const sim:
 }
 
 ColoniesListScreen::ColoniesListScreen(sim::ColoniesListView view, std::shared_ptr<const ColoniesListArt> art,
-                                       OpenColony open_colony)
-    : view_(std::move(view)), art_(std::move(art)), open_colony_(std::move(open_colony)) {
+                                       OpenColony open_colony, Buy buy, Refresh refresh)
+    : view_(std::move(view)),
+      art_(std::move(art)),
+      open_colony_(std::move(open_colony)),
+      buy_(std::move(buy)),
+      refresh_(std::move(refresh)) {
     state_.order = colonies_list_order(view_, art_->texts);
     state_.first = colonies_list_first_row(state_.order.size());
     // The original selects the first colony of the sorted list when it opens.
@@ -526,6 +530,26 @@ void ColoniesListScreen::sort_by(ColoniesSort sort) {
     state_.sort = sort;
     colonies_list_sort(state_.order, view_, art_->texts, sort);
     state_.first = 0;  // the original scrolls back to the top when the order changes
+}
+
+// The game changed: take the new rows, keep the sort order, the scroll position and the selected colony (the original
+// draws the list from the game's tables on every pass).
+void ColoniesListScreen::refresh() {
+    if (!refresh_) {
+        return;
+    }
+    auto update = refresh_();
+    if (!update || !update->art) {
+        return;
+    }
+    view_ = std::move(update->view);
+    art_ = std::move(update->art);
+    state_.order = colonies_list_order(view_, art_->texts);
+    if (state_.sort != ColoniesSort::name) {
+        colonies_list_sort(state_.order, view_, art_->texts, state_.sort);
+    }
+    const std::size_t n = state_.order.size();
+    state_.first = n < kListRows ? 0 : std::min(state_.first, n - kListRows);
 }
 
 void ColoniesListScreen::scroll(std::int32_t rows) {
@@ -598,11 +622,20 @@ Transition ColoniesListScreen::handle(const InputEvent& event) {
         if (hover_row && kListNameField.contains(event.pos) && open_colony_) {
             return open_colony_(view_.rows[state_.order[*hover_row]].colony);
         }
+        // BUY: every row's button is a mouse field, also a dimmed one (the original then explains the refusal).
+        if (hover_row && buy_) {
+            const std::size_t r = *hover_row - state_.first;
+            if (rect_of(art_->buy[r], {kListBuyX, kListBuyY[r]}).contains(event.pos)) {
+                buy_(view_.rows[state_.order[*hover_row]].colony);
+                refresh();
+            }
+        }
     }
     return Transition::stay();
 }
 
 void ColoniesListScreen::draw(Surface& surface) {
+    refresh();
     draw_colonies_list(surface, *art_, view_, state_);
 }
 

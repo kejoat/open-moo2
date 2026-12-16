@@ -253,7 +253,8 @@ backdrop, panel frame (5 or 6), building grid, satellites, pop icons, the four p
 the CHANGE / RETURN / LEADERS buttons. Its data-gated test compares every colour pixel (index below 0xF0) of these layers
 with the captures above: 65,129 / 118,342 / 73,155 pixels equal, none different (base colony, variants A and B,
 2026-12-15, before the fixes below). The grid uses `sim::Rng` seeded with the colony index, a generator of its own: opening the screen never
-touches the simulation's generator, and nothing writes the save (the queue compaction on leaving is not done). The
+touches the simulation's generator, and nothing writes the save (the queue compaction on leaving is not done). BUY
+sends the buy command (#184, [`build-queue.md`](build-queue.md)); CHANGE (the build screen) is not wired yet. The
 star system popup of the remake is a placeholder (plain boxes) until its pictures are examined.
 
 **Blend pixels (#93, 2026-12-15):** buildings and satellites are translucent pictures: their ground pads are blend

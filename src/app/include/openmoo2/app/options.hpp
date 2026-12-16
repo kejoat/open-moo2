@@ -33,8 +33,9 @@ struct Options {
     std::string data_dir{};               // imported data; empty = the importer's default folder
     std::string rules_dir{};              // rule tables (data/rules); empty = next to the program
     std::optional<std::uint32_t> seed{};  // --seed: galaxy seed of a new game (default: from the clock; tests)
-    std::int64_t colony = -1;     // >= 0: open the colony screen of this colony slot over the map (needs --load)
-    std::int64_t turns = 0;       // --turns N: end N turns right after loading (needs --load; tests)
+    std::int64_t colony = -1;           // >= 0: open the colony screen of this colony slot over the map (needs --load)
+    std::int64_t turns = 0;             // --turns N: end N turns right after loading (needs --load; tests)
+    std::vector<std::string> orders{};  // --order TEXT (repeatable): player commands applied after loading (tests)
     std::string save_to{};        // --save-to FILE: write the game (original format + sidecar) after every turn end
     std::string auto_save_dir{};  // --auto-save-dir DIR: where the auto-save (every 4th turn) writes its slot 10 file
     bool colonies = false;        // open the colonies list over the map (needs --load)

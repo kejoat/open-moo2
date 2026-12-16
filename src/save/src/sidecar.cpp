@@ -169,6 +169,12 @@ Expected<Sidecar, SidecarError> parse_sidecar(std::string_view text, std::string
                 return bad("invalid SHA-256 (need 64 lower-case hex digits)");
             }
             (key == "rules-hash" ? sc.rules_hash : sc.save_sha256) = std::string{value};
+        } else if (key == "command") {
+            if (value.empty() || value.size() > kSidecarCommandMax ||
+                !std::ranges::all_of(value, [](char ch) { return ch >= 0x20 && ch <= 0x7E; })) {
+                return bad("invalid command line (printable ASCII, 1..200 characters)");
+            }
+            sc.journal.emplace_back(value);
         } else if (sc.from_newer && is_name(key)) {
             sc.unknown.emplace_back(std::string{key}, std::string{value});
         } else {
@@ -216,6 +222,9 @@ Expected<std::string, SidecarError> serialize_sidecar(const Sidecar& sidecar, st
     }
     line("rules-hash", sidecar.rules_hash);
     line("save-sha256", sidecar.save_sha256);
+    for (const auto& entry : sidecar.journal) {
+        line("command", entry);
+    }
     for (const auto& [k, v] : sidecar.unknown) {
         if (v.find_first_of("\r\n") != std::string::npos) {
             return Unexpected{

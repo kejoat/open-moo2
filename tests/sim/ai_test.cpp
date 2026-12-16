@@ -305,13 +305,12 @@ int run_planner_stage(int which, const AiRules& rules, bool report) {
 TEST_CASE("ai rules: the classic set loads and every table has its shape", "[ai]") {
     const AiRules r = classic_ai_rules();
     CHECK(r.building_tech[48] == 16);
-    CHECK(r.buy_rate[2] == 10);
     CHECK(r.queue_tech[0].building == 39);
     CHECK(r.queue_nothing == 55);
 }
 
 TEST_CASE("ai rules: a damaged table is an error that names the entry", "[ai]") {
-    auto parsed = RuleFile::parse("openmoo2-rules 1\nruleset t\ntable ai.buy_rate 1 2\n 1 2\n", "t.rules");
+    auto parsed = RuleFile::parse("openmoo2-rules 1\nruleset t\ntable ai.hull_weight 1 2\n 1 2\n", "t.rules");
     REQUIRE(parsed.has_value());
     const auto rules = AiRules::from_rule_file(*parsed);
     REQUIRE_FALSE(rules.has_value());
@@ -367,9 +366,8 @@ TEST_CASE("ai: the whole planner with the data pass and the building choice repr
     CHECK(run_planner_stage(2, classic_ai_rules(), true) == 0);
 }
 
-TEST_CASE("ai: a changed buy rate or queue weight makes the planner stages fail (negative control)", "[ai]") {
+TEST_CASE("ai: a changed queue weight makes the planner stages fail (negative control)", "[ai]") {
     AiRules r = classic_ai_rules();
-    r.buy_rate[0] += 1;
     r.queue_nothing += 7;
     r.queue_tech[0].weight += 3;
     CHECK(run_planner_stage(0, r, false) > 0);

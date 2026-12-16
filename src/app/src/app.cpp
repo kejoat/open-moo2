@@ -454,6 +454,7 @@ save::Sidecar make_sidecar(const Session& session) {
         sc.overlays = session.sidecar->overlays;
         sc.options = session.sidecar->options;
     }
+    sc.journal = session.journal;
     if (session.rules) {
         sc.ruleset = session.rules->ruleset;
         sc.rules_hash = session.rules->rules_hash;
@@ -480,6 +481,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_galaxy_map(const Options
     // No trusted sidecar = a Classic game, whatever the presentation mode (ADR 0007).
     session.game_mode = save_read->mode();
     session.sidecar = std::move(save_read->sidecar);
+    session.journal = session.sidecar ? session.sidecar->journal : std::vector<std::string>{};
     // The original's load routine resets the council winner to "none" (docs/re/council.md section 1): the word is not
     // game state of the file (the saves hold 0 there), and the end-of-game checks would read it as empire 0.
     constexpr std::size_t kWinnerAt = save::kCouncilWinnerOffset - save::kTailOffset;
@@ -752,6 +754,36 @@ static std::string auto_save(const Session& session, std::int64_t stardate_x10) 
     return {};
 }
 
+sim::CommandResult issue_command(Session& session, const sim::Command& command) {
+    const std::string text = sim::to_text(command);
+    OPENMOO2_LOG_SCOPE("app::issue_command", "command={}", text);
+    const auto failed = [&](std::string message) {
+        OPENMOO2_LOG_WARN("app", "command '{}' not applied: {}", text, message);
+        return sim::CommandResult{.refusal = sim::CommandRefusal::unsupported, .message = std::move(message)};
+    };
+    if (!session.save || !session.rules) {
+        return failed("no save or rule tables are loaded");
+    }
+    auto state = save::to_turn_state(*session.save, session.save_name);
+    if (!state) {
+        return failed(state.error().message);
+    }
+    sim::CommandResult result = sim::apply_command(*state, make_turn_rules(*session.rules), command);
+    if (!result.ok()) {
+        OPENMOO2_LOG_WARN("app", "command '{}' refused ({}): {}", text, sim::to_string(result.refusal), result.message);
+        return result;
+    }
+    auto next = std::make_shared<save::SaveFile>(*session.save);
+    if (auto err = save::apply_turn_state(*next, *state, session.save_name)) {
+        return failed(err->message);
+    }
+    session.save = std::move(next);
+    ++session.revision;
+    session.journal.push_back(std::format("{} {}", state->stardate, text));
+    OPENMOO2_LOG_INFO("app", "command '{}' applied: {}", text, result.message);
+    return result;
+}
+
 std::string end_turn(Session& session) {
     OPENMOO2_LOG_SCOPE("app::end_turn", "save={}", session.save_name);
     if (!session.save || !session.rules) {
@@ -820,6 +852,7 @@ std::string end_turn(Session& session) {
                       stardate_before / 10, stardate_before % 10, state->stardate / 10, state->stardate % 10, ran,
                       report.runs.size(), state->draws.size(), state->effects.size());
     session.save = std::move(next);
+    ++session.revision;
     if (end.over) {
         OPENMOO2_LOG_WARN("app",
                           "the game is over after this turn ({}; final score of empire {}); the score screen and the "
@@ -921,16 +954,38 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_colonies_list(Session& s
     if (!art) {
         return Unexpected<std::string>{art.error()};
     }
+    auto open = [&session](std::uint16_t colony) -> ui::Transition {
+        auto screen = open_colony_screen(session, colony);
+        if (!screen) {
+            OPENMOO2_LOG_WARN("app", "{}", screen.error());
+            return ui::Transition::stay();
+        }
+        // RETURN on the colony screen goes back to the list (docs/re/colonies-list.md "Opening and leaving").
+        return ui::Transition::push(std::move(*screen));
+    };
+    auto buy = [&session](std::uint16_t c) {
+        (void)issue_command(session, sim::Command{.player = session.viewer, .order = sim::BuyProduction{.colony = c}});
+    };
+    // The list is rebuilt from the game whenever a command or a turn changed it since the last look.
+    auto refresh = [&session, seen = session.revision]() mutable -> std::optional<ui::ColoniesListScreen::Update> {
+        if (seen == session.revision || !session.save || !session.assets || !session.rules) {
+            return std::nullopt;
+        }
+        seen = session.revision;
+        auto fresh = save::to_colonies_list_view(*session.save, session.viewer, session.rules->economy);
+        if (!fresh) {
+            OPENMOO2_LOG_WARN("app", "colonies list: {}", fresh.error().message);
+            return std::nullopt;
+        }
+        auto fresh_art = ui::load_colonies_list_art(*session.assets, *fresh);
+        if (!fresh_art) {
+            OPENMOO2_LOG_WARN("app", "colonies list: {}", fresh_art.error());
+            return std::nullopt;
+        }
+        return ui::ColoniesListScreen::Update{.view = std::move(*fresh), .art = std::move(*fresh_art)};
+    };
     return std::unique_ptr<ui::Screen>{std::make_unique<ui::ColoniesListScreen>(
-        std::move(*view), std::move(*art), [&session](std::uint16_t colony) -> ui::Transition {
-            auto screen = open_colony_screen(session, colony);
-            if (!screen) {
-                OPENMOO2_LOG_WARN("app", "{}", screen.error());
-                return ui::Transition::stay();
-            }
-            // RETURN on the colony screen goes back to the list (docs/re/colonies-list.md "Opening and leaving").
-            return ui::Transition::push(std::move(*screen));
-        })};
+        std::move(*view), std::move(*art), std::move(open), std::move(buy), std::move(refresh))};
 }
 
 Expected<std::unique_ptr<ui::Screen>, std::string> open_research_screen(Session& session) {
@@ -968,7 +1023,12 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_colony_screen(Session& s
     if (!art) {
         return Unexpected<std::string>{art.error()};
     }
-    return std::unique_ptr<ui::Screen>{std::make_unique<ui::ColonyScreen>(std::move(*view), std::move(*art))};
+    // BUY sends the buy command; a refusal is logged (the original's notice boxes are not modelled yet).
+    auto buy = [&session](std::uint16_t c) {
+        (void)issue_command(session, sim::Command{.player = session.viewer, .order = sim::BuyProduction{.colony = c}});
+    };
+    return std::unique_ptr<ui::Screen>{
+        std::make_unique<ui::ColonyScreen>(std::move(*view), std::move(*art), std::move(buy))};
 }
 
 ui::VideoLoader make_video_loader(content::DataFiles& files, audio::AudioSink& sink) {
@@ -1090,7 +1150,19 @@ int run(const Options& options) {
             return 1;
         }
         base = std::move(*screen);
-        if (options.turns > 0) {
+        for (const std::string& order : options.orders) {
+            // --order TEXT: player commands before the first frame (headless tests), as if given on the screens.
+            auto command = sim::parse_command(order);
+            if (!command) {
+                report_error(std::format("--order \"{}\": {}", order, command.error()));
+                return 1;
+            }
+            if (const sim::CommandResult r = issue_command(session, *command); !r.ok()) {
+                report_error(std::format("--order \"{}\": {} ({})", order, r.message, sim::to_string(r.refusal)));
+                return 1;
+            }
+        }
+        if (options.turns > 0 || !options.orders.empty()) {
             // --turns N: the turn button pressed N times before the first frame (headless tests).
             for (std::int64_t t = 0; t < options.turns; ++t) {
                 if (const std::string err = end_turn(session); !err.empty()) {
