@@ -212,27 +212,31 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_main_menu(const Options&
                 OPENMOO2_LOG_WARN("app", "{}", options_art.error());
                 return ui::Transition::stay();
             }
-            return ui::Transition::push(std::make_unique<ui::NewGameOptionsScreen>(
-                std::move(*options_art), [&options, &session](const sim::NewGameSettings& settings) -> ui::Transition {
-                    if (!session.rules) {
-                        OPENMOO2_LOG_WARN("app", "new game: the rule tables are not open");
-                        return ui::Transition::stay();
-                    }
-                    auto race_art = ui::load_race_select_art(*session.assets, session.rules->race);
-                    if (!race_art) {
-                        OPENMOO2_LOG_WARN("app", "{}", race_art.error());
-                        return ui::Transition::stay();
-                    }
-                    auto race_screen = std::make_unique<ui::RaceSelectScreen>(
-                        std::move(*race_art), [&options, &session, settings](std::uint8_t race) -> ui::Transition {
-                            if (race == sim::kRaceCount) {
-                                return choose_custom_picture(options, session, settings);
-                            }
-                            return choose_ruler(options, session, settings, race, std::nullopt);
-                        });
-                    race_screen->hide_portrait_until_tick();
-                    return ui::Transition::replace(std::move(race_screen)).fading(true, true);
-                })).fading(true, false);
+            return ui::Transition::push(
+                       std::make_unique<ui::NewGameOptionsScreen>(
+                           std::move(*options_art),
+                           [&options, &session](const sim::NewGameSettings& settings) -> ui::Transition {
+                               if (!session.rules) {
+                                   OPENMOO2_LOG_WARN("app", "new game: the rule tables are not open");
+                                   return ui::Transition::stay();
+                               }
+                               auto race_art = ui::load_race_select_art(*session.assets, session.rules->race);
+                               if (!race_art) {
+                                   OPENMOO2_LOG_WARN("app", "{}", race_art.error());
+                                   return ui::Transition::stay();
+                               }
+                               auto race_screen = std::make_unique<ui::RaceSelectScreen>(
+                                   std::move(*race_art),
+                                   [&options, &session, settings](std::uint8_t race) -> ui::Transition {
+                                       if (race == sim::kRaceCount) {
+                                           return choose_custom_picture(options, session, settings);
+                                       }
+                                       return choose_ruler(options, session, settings, race, std::nullopt);
+                                   });
+                               race_screen->hide_portrait_until_tick();
+                               return ui::Transition::replace(std::move(race_screen)).fading(true, true);
+                           }))
+                .fading(true, false);
         })};
 }
 

@@ -295,4 +295,85 @@ TEST_CASE("main menu: the credit roll starts after 1.8 seconds and steps 6 times
         menu.tick();
     }
     CHECK(menu.state().credit_step == 6);  // a second later: 6.07 steps
+    // the roll loops: after the cycle (87.6 seconds) it starts again at step 0
+    for (int i = 0; i < 60 * 88; ++i) {
+        menu.tick();
+    }
+    CHECK(menu.state().credit_step >= 0);
+    CHECK(menu.state().credit_step < 20);
+}
+
+namespace {
+
+std::shared_ptr<const ui::CustomRaceArt> custom_art() {
+    auto art = std::make_shared<ui::CustomRaceArt>();
+    auto fonts = std::make_shared<render::FontSet>();
+    fonts->faces[4].advance.fill(8);
+    art->fonts = fonts;
+    art->name_bar = block(378, 40);
+    art->buttons = {block(98, 28), block(98, 28)};
+    art->refusals = {"food", "limit", "picks"};
+    art->rules.ability_cost.fill(0);
+    art->rules.ability_cost[2] = -4;
+    art->rules.ability_cost[3] = -4;
+    art->rules.ability_cost[4] = -4;
+    art->rules.ability_cost[9] = 3;
+    return art;
+}
+
+render::Point ability_at(std::size_t index) {
+    for (const ui::CustomOption& o : ui::custom_options()) {
+        if (o.kind == ui::CustomOptionKind::ability && o.index == index) {
+            return {o.box.x + 2, o.box.y + 2};
+        }
+    }
+    return {0, 0};
+}
+
+}  // namespace
+
+TEST_CASE("custom race: refusals open a box that any key closes, the name field edits, C and A act", "[ui][newgame]") {
+    int accepted = 0;
+    ui::CustomRaceScreen screen(custom_art(), sim::CustomRace{}, [&](const auto&, const std::string&) {
+        ++accepted;
+        return ui::Transition::quit();
+    });
+    screen.handle(click_down(ability_at(2)));
+    screen.handle(click_down(ability_at(3)));
+    CHECK(screen.state().warning.empty());
+    // the third penalty goes beyond 10 picks given back: refused, the box shows the state with the click applied
+    screen.handle(click_down(ability_at(4)));
+    CHECK(screen.state().warning == "limit");
+    CHECK(screen.state().race.ability[4]);
+    screen.handle(click_down(ability_at(5)));  // closes the box (and does nothing else)
+    CHECK(screen.state().warning.empty());
+    CHECK_FALSE(screen.state().race.ability[4]);
+    CHECK_FALSE(screen.state().race.ability[5]);
+    // lithovore: food clicks are refused afterwards
+    screen.handle(click_down(ability_at(9)));
+    CHECK(screen.state().race.ability[9]);
+    const auto food = ui::custom_options()[3];  // a food group option
+    REQUIRE(food.group == 1);
+    screen.handle(click_down({food.box.x + 2, food.box.y + 2}));
+    CHECK(screen.state().warning == "food");
+    screen.handle(key(ui::Key::enter));
+    // C clears; the name field edits only after a click on it
+    screen.handle(key(ui::Key::character, 'c'));
+    CHECK_FALSE(screen.state().race.ability[2]);
+    const std::string before = screen.state().name;
+    screen.handle(key(ui::Key::character, 'x'));
+    CHECK(screen.state().name == before);
+    screen.handle(click_down({300, 20}));
+    CHECK(screen.state().editing_name);
+    for (int i = 0; i < 30; ++i) {
+        screen.handle(key(ui::Key::character, 'x'));
+    }
+    CHECK(screen.state().name.size() == 15);  // 15 characters at most (8 pixels each: 152 allows 19)
+    screen.handle(key(ui::Key::backspace));
+    CHECK(screen.state().name.size() == 14);
+    screen.handle(click_down({10, 200}));
+    CHECK_FALSE(screen.state().editing_name);
+    // A accepts (10 picks left here: allowed, also with any name)
+    CHECK(screen.handle(key(ui::Key::character, 'a')).kind == ui::Transition::Kind::quit);
+    CHECK(accepted == 1);
 }

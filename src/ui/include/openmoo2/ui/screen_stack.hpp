@@ -32,8 +32,9 @@ public:
     [[nodiscard]] int pointer_cursor(render::Point at) const noexcept;
     // Draws into `surface`; with no screen open it is filled with index 0.
     void draw(Surface& surface);
-    // The fade of the whole picture: 10 = normal, 9 .. 0 while the old screen fades out, 1 .. 10 while the new one fades
-    // in. A step lasts two frames of the original's 70 Hz screen = 1.714 ticks; 10 steps a fade, input is ignored.
+    // The fade of the whole picture: 10 = normal, 9 .. 0 while the old screen fades out, 1 .. 10 while the new one
+    // fades in. A step lasts two frames of the original's 70 Hz screen = 1.714 ticks; 10 steps a fade, input is
+    // ignored.
     [[nodiscard]] std::int32_t fade_level() const noexcept;
     [[nodiscard]] bool fading() const noexcept { return phase_ != Phase::none; }
     static constexpr std::int32_t kFadeSteps = 10;

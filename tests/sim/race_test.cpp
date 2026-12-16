@@ -121,6 +121,39 @@ TEST_CASE("custom race: picks, score and the clicks of the screen", "[sim][race]
     CHECK(c.picks_left(rules) == 10);
 }
 
+TEST_CASE("custom race: the penalty limit and the lithovore food rule refuse a click", "[sim][race]") {
+    const RaceRules rules = classic_race_rules();
+    CustomRace c;
+    bool refused = false;
+    for (std::size_t a = 0; a < kAbilityOptions; ++a) {
+        if (rules.ability_cost[a] >= 0) {
+            continue;
+        }
+        const CustomRace before = c;
+        CustomRace shown;
+        if (c.click_ability(rules, a, &shown) == CustomRace::Click::refused_penalties) {
+            refused = true;
+            CHECK(c.ability == before.ability);  // nothing changed
+            CHECK(shown.penalties(rules) > kCustomRacePenaltyLimit);
+            break;
+        }
+        CHECK(c.penalties(rules) <= kCustomRacePenaltyLimit);
+    }
+    // the data has enough penalty abilities to pass the limit only when their costs sum beyond it
+    if (!refused) {
+        CHECK(c.penalties(rules) <= kCustomRacePenaltyLimit);
+    }
+    // lithovore: empties the food group, then food clicks are refused
+    CustomRace l;
+    CHECK(l.click_stat(rules, 1, 1) == CustomRace::Click::done);
+    CHECK(l.stat[1] == 2);
+    CHECK(l.click_ability(rules, 9) == CustomRace::Click::done);
+    CHECK(l.stat[1] == 0);
+    CHECK(l.click_stat(rules, 1, 1) == CustomRace::Click::refused_lithovore);
+    CHECK(l.stat[1] == 0);
+    CHECK(l.click_stat(rules, 0, 1) == CustomRace::Click::done);  // other groups still work
+}
+
 TEST_CASE("custom race: the pick bytes of a premade race round-trip", "[sim][race]") {
     std::array<std::int8_t, kPickBytes> picks{};
     picks[0] = 4;    // democracy

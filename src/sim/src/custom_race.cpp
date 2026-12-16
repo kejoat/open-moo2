@@ -146,9 +146,13 @@ int CustomRace::penalties(const RaceRules& rules) const noexcept {
 
 namespace {
 // The click is kept only while it does not go beyond the penalty limit; a click that lowers the sum is always kept.
-CustomRace::Click keep_or_undo(CustomRace& race, const CustomRace& before, const RaceRules& rules) noexcept {
+CustomRace::Click keep_or_undo(CustomRace& race, const CustomRace& before, const RaceRules& rules,
+                               CustomRace* applied) noexcept {
     const int after = race.penalties(rules);
     if (after > kCustomRacePenaltyLimit && after > before.penalties(rules)) {
+        if (applied != nullptr) {
+            *applied = race;
+        }
         race = before;
         return CustomRace::Click::refused_penalties;
     }
@@ -156,22 +160,27 @@ CustomRace::Click keep_or_undo(CustomRace& race, const CustomRace& before, const
 }
 }  // namespace
 
-CustomRace::Click CustomRace::click_stat(const RaceRules& rules, std::size_t group, std::size_t option) noexcept {
+CustomRace::Click CustomRace::click_stat(const RaceRules& rules, std::size_t group, std::size_t option,
+                                         CustomRace* applied) noexcept {
     if (group == kFoodGroup && ability[kLithovore]) {
+        if (applied != nullptr) {
+            *applied = *this;
+        }
         return Click::refused_lithovore;
     }
     const CustomRace before = *this;
     stat[group] = stat[group] == option + 1 ? std::uint8_t{0} : static_cast<std::uint8_t>(option + 1);
-    return keep_or_undo(*this, before, rules);
+    return keep_or_undo(*this, before, rules, applied);
 }
 
-CustomRace::Click CustomRace::click_government(const RaceRules& rules, std::size_t index) noexcept {
+CustomRace::Click CustomRace::click_government(const RaceRules& rules, std::size_t index,
+                                               CustomRace* applied) noexcept {
     const CustomRace before = *this;
     government = static_cast<std::uint8_t>(index);
-    return keep_or_undo(*this, before, rules);
+    return keep_or_undo(*this, before, rules, applied);
 }
 
-CustomRace::Click CustomRace::click_ability(const RaceRules& rules, std::size_t index) noexcept {
+CustomRace::Click CustomRace::click_ability(const RaceRules& rules, std::size_t index, CustomRace* applied) noexcept {
     const CustomRace before = *this;
     if (ability[index]) {
         ability[index] = false;
@@ -185,7 +194,7 @@ CustomRace::Click CustomRace::click_ability(const RaceRules& rules, std::size_t 
     if (index == kLithovore) {
         stat[kFoodGroup] = 0;
     }
-    return keep_or_undo(*this, before, rules);
+    return keep_or_undo(*this, before, rules, applied);
 }
 
 void CustomRace::clear() noexcept {

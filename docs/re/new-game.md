@@ -270,10 +270,12 @@ hole animation and fleet blinking) **stands still** while it is open, and the st
 typing (it keeps the race's home name until accept).
 
 - **Layout** (draw order: the map, then): `INBOX.LBX` 0 (288 x 151) at **(131, 146)**, `INBOX.LBX` 1 (the accept button, frame 0 only) at
-  **(227, 246)**; the dialog colours are matched to the screen palette of the map by the same nearest-colour rule as the ruler dialog (the
-  map's palette, so the dialog looks different from the ruler dialog); the title = H string 257 (`HESTRNGS.LBX` entry 0, our language's
+  **(227, 246)**; the dialog pictures need no remapping on the map's screen palette (its colours 1..31 already are the dialog's grey ramp;
+  a nearest-colour search maps every colour to itself); the title = H string 257 (`HESTRNGS.LBX` entry 0, our language's
   number), font 4, centred at x 274 (the advance sum including the last spacing, integer division), y 168; the field text font 3 at
-  **(175, 207)**; the blinking cursor an 8 x 1 line at `(175 + width, 217)`; colours as in the ruler dialog.
+  **(175, 207)**; the blinking cursor an 8 x 1 line at `(175 + width, 217)`. **Text colours are fixed palette indices** (verified pixel equal
+  against two captures, 2026-12-16; not the ruler dialog's matched colours): title = ramp colour 12 (the shade, slot 0), 24 (slot 1) and
+  19 (slots 2..7); the field text and the cursor = 12 (shade) and 24 (body).
 - **The field opens with the race's home star name** (the data's `STARNAME.LBX` entry 0, race = record), cursor behind it.
 - **Keys:** a character is added while the text width before it is **at most 112 pixels** (font 3 advance sum) and the text has fewer
   than **14 characters** (verified at the boundary with `w` (advance 14): nine fit; seven `w` plus three `j` fit (113 pixels) and a
@@ -294,7 +296,6 @@ remake runs the same draws, `sim::new_game_start`, and takes the home world trai
 The galaxy map then opens with the **home star name prompt** (text field with the race's home name, ACCEPT at about (277, 259))
 over the map; after accept the map shows the stardate and the panel readouts. At the start only the player's own home star shows
 its name (in the empire's colour, banner 0 = red); every other star is unnamed; nothing else is explored. A small fleet icon
-sits at the home star (the start ships, [`new-game-sim.md`](new-game-sim.md)), and the black holes animate.
 sits at the home star in the empire's colour (the start fleet, drawn with the fleet icons of the map, pixel equal in two captures;
 the number of ships is not modelled), and the black holes animate.
 
@@ -323,6 +324,12 @@ description lines, the black holes and the fleet icon are compared since #144): 
 (normal, hover over new game, hover over multi player), options (default; difficulty 1; difficulty 0 with 2 players; cancel
 pressed; difficulty 4 + huge + organic rich + 8 players + pre-warp + tactical on + random events off + antarans off; difficulty
 4 + small + mineral rich + the same others), race selection (3 highlights: 6, 9, 0), and the two start maps above.
+
+**Added 2026-12-16 (issue #171, 1.31 English, pixel equal, 0 differ; pointer, panel readouts and black holes ignored):** the home star
+prompt over both start maps (seeds as above; the field shows the race's home name, with and without the cursor), the options screen
+fading out at levels 0, 1, 3, 6, 9 and 10 (the CANCEL button's hover highlight ignored) and the race selection fading in (levels 2, 6, 10,
+without the portrait). Not compared with a capture: the warning box on the custom race screen (its pictures and text are the planets
+list's box, verified there) and the name field's click area (the remake uses the name bar picture, *hypothesis*).
 
 ## Open points
 

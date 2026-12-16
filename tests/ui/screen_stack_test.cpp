@@ -140,3 +140,43 @@ TEST_CASE("surface: clip limited to the screen, palette parts replace colours", 
     CHECK(s.palette()[255] == formats::Vga6{0, 63, 0});
     CHECK(s.rgb_palette().colors[255] == formats::Rgb{0, 255, 0});
 }
+
+TEST_CASE("screen stack: a fading transition fades out, switches, fades in, and ignores input meanwhile",
+          "[ui][screens]") {
+    Log log;
+    ui::ScreenStack stack;
+    stack.push(std::make_unique<FakeScreen>("a", log, true, 5));
+    CHECK(stack.fade_level() == 10);
+    // a screen asking for a fade: use apply through a replace with fading
+    struct Fader final : ui::Screen {
+        [[nodiscard]] std::string_view name() const noexcept override { return "fader"; }
+        ui::Transition handle(const ui::InputEvent&) override {
+            return ui::Transition::replace(std::make_unique<FakeScreen>("b", *log, true, 6)).fading(true, true);
+        }
+        void draw(ui::Surface&) override {}
+        Log* log = nullptr;
+    };
+    auto fader = std::make_unique<Fader>();
+    fader->log = &log;
+    stack.push(std::move(fader));
+    stack.handle(key(ui::Key::space));
+    CHECK(stack.fading());
+    CHECK(stack.top()->name() == "fader");  // still the old screen while it fades out
+    CHECK(stack.fade_level() == 9);
+    stack.handle(key(ui::Key::space));  // ignored
+    int ticks = 0;
+    while (stack.top()->name() == "fader" && ticks < 100) {
+        stack.tick();
+        ++ticks;
+    }
+    CHECK(stack.top()->name() == "b");
+    CHECK(ticks >= 17);  // ten steps of 12 / 7 ticks
+    CHECK(ticks <= 19);
+    while (stack.fading() && ticks < 200) {
+        stack.tick();
+        ++ticks;
+    }
+    CHECK(stack.fade_level() == 10);
+    CHECK(ticks >= 34);
+    CHECK(ticks <= 38);
+}

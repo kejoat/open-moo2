@@ -7,6 +7,7 @@
 #include <limits>
 
 #include "openmoo2/content/new_game_data.hpp"
+#include "openmoo2/ui/colour_finder.hpp"
 
 namespace openmoo2::ui {
 namespace {
@@ -628,20 +629,29 @@ std::uint8_t nearest_colour(const formats::Vga6Palette& screen, const formats::V
 }
 
 // The sprite with every colour index < part.colours.size() replaced by the screen colour nearest to the part's colour.
-render::Sprite remapped(const render::Sprite& sprite, const formats::Vga6Palette& screen,
-                        const formats::PalettePart& part) {
+template <typename Lookup>
+render::Sprite remapped_with(const render::Sprite& sprite, const Lookup& lookup, const formats::PalettePart& part) {
     std::array<std::uint8_t, 256> table{};
     for (std::size_t i = 0; i < table.size(); ++i) {
         table[i] = static_cast<std::uint8_t>(i);
     }
     for (std::size_t i = 0; i < part.colours.size() && part.start + i < table.size(); ++i) {
-        table[part.start + i] = nearest_colour(screen, part.colours[i]);
+        table[part.start + i] = lookup(part.colours[i]);
     }
     render::Sprite out = sprite;
     for (std::uint8_t& b : out.bytes) {
         b = table[b];
     }
     return out;
+}
+
+render::Sprite remapped(const render::Sprite& sprite, const formats::Vga6Palette& screen,
+                        const formats::PalettePart& part) {
+    return remapped_with(sprite, [&](const formats::Vga6& c) { return nearest_colour(screen, c); }, part);
+}
+
+render::Sprite remapped(const render::Sprite& sprite, const ColourFinder& finder, const formats::PalettePart& part) {
+    return remapped_with(sprite, [&](const formats::Vga6& c) { return finder.closest(c); }, part);
 }
 
 }  // namespace
@@ -777,6 +787,11 @@ void RulerNameScreen::draw(Surface& surface) {
 
 namespace {
 constexpr std::size_t kHomePromptTitleString = 257;  // H string "enter home star name"
+// Text colours as indices of the map's screen palette (verified 2026-12-16 against two captures): the dialog's grey
+// ramp sits in colours 1..31 of it, so the text is not matched like the ruler dialog's but takes ramp steps directly.
+constexpr std::uint8_t kHomePromptShade = 12;
+constexpr std::uint8_t kHomePromptBody = 24;
+constexpr std::uint8_t kHomePromptTitleInk = 19;
 }  // namespace
 
 Expected<std::shared_ptr<const HomePromptArt>, std::string> load_home_prompt_art(Assets& assets) {
@@ -811,26 +826,25 @@ Expected<std::shared_ptr<const HomePromptArt>, std::string> load_home_prompt_art
 void draw_home_prompt(Surface& surface, const HomePromptArt& art, const RulerNameState& state) {
     const formats::PalettePart empty{};
     const formats::PalettePart& part = art.dialog_palette ? *art.dialog_palette : empty;
-    surface.draw(remapped(*art.dialog, surface.palette(), part), kHomePromptAt);
-    surface.draw(remapped(*art.accept, surface.palette(), part), kHomePromptAcceptAt);
-    const auto dialog_colour = [&](std::size_t k) {
-        return part.colours.size() > k ? nearest_colour(surface.palette(), part.colours[k]) : std::uint8_t{116};
-    };
+    const ColourFinder finder(surface.palette());
+    surface.draw(remapped(*art.dialog, finder, part), kHomePromptAt);
+    surface.draw(remapped(*art.accept, finder, part), kHomePromptAcceptAt);
     render::TextStyle title;
     title.font = kRulerTitleFont;
-    const std::uint8_t ink = dialog_colour(kRulerTextDialogColour);
-    title.colours = {dialog_colour(10), dialog_colour(26), ink, ink, ink, ink, ink, ink};
+    const std::uint8_t ink = kHomePromptTitleInk;
+    title.colours = {kHomePromptShade, kHomePromptBody, ink, ink, ink, ink, ink, ink};
     const std::int32_t title_width = render::text_width(*art.fonts, title, art.title);
-    render::draw_text(surface.pixels(), *art.fonts, title, {kHomePromptTitleCentreX - title_width / 2, kHomePromptTitleY},
-                      art.title, nullptr);
+    render::draw_text(surface.pixels(), *art.fonts, title,
+                      {kHomePromptTitleCentreX - title_width / 2, kHomePromptTitleY}, art.title, nullptr);
     render::TextStyle field;
     field.font = kRulerNameFont;
-    field.colours = {nearest_colour(surface.palette(), kRulerTextShade), ink, ink, ink, ink, ink, ink, ink};
+    const std::uint8_t body = kHomePromptBody;
+    field.colours = {kHomePromptShade, body, body, body, body, body, body, body};
     render::draw_text(surface.pixels(), *art.fonts, field, kHomePromptNameAt, state.name, nullptr);
     if (state.cursor_on) {
         const std::int32_t x = kHomePromptNameAt.x + render::text_width(*art.fonts, field, state.name);
         for (std::int32_t dx = 0; dx < kRulerCursorWidth; ++dx) {
-            surface.pixels().put({x + dx, kHomePromptCursorY}, ink);
+            surface.pixels().put({x + dx, kHomePromptCursorY}, body);
         }
     }
 }
@@ -966,6 +980,7 @@ namespace {
 constexpr std::size_t kRaceOptBackground = 4;
 constexpr std::size_t kRaceNameString = 645;  // E string of the first race's name (one race per string)
 constexpr std::size_t kCustomNameFont = 4;
+constexpr std::size_t kCustomRefusalMessage = 73;  // KENTEXT.LBX messages 73..75
 constexpr std::size_t kCustomHeadingFont = 4;
 constexpr std::size_t kCustomOptionFont = 2;
 constexpr std::uint8_t kCustomShadow = 119;
@@ -1102,6 +1117,27 @@ Expected<std::shared_ptr<const CustomRaceArt>, std::string> load_custom_race_art
     } else {
         l.note(e.error());
     }
+    for (std::size_t i = 0; i < art->refusals.size(); ++i) {
+        auto text = assets.language_message("KENTEXT.LBX", kCustomRefusalMessage + i);
+        if (text) {
+            art->refusals[i] = *text;
+        } else {
+            l.note(text.error());
+        }
+    }
+    // The box is remapped to the screen's palette: the base palette with the background's colours on top.
+    formats::Vga6Palette screen = art->base_palette;
+    if (art->background_palette) {
+        for (std::size_t i = 0;
+             i < art->background_palette->colours.size() && art->background_palette->start + i < screen.size(); ++i) {
+            screen[art->background_palette->start + i] = art->background_palette->colours[i];
+        }
+    }
+    if (auto box = load_warning_box_art(assets, screen)) {
+        art->warning_box = *box;
+    } else {
+        l.note(box.error());
+    }
     if (!l.error().empty()) {
         return Unexpected<std::string>{l.error()};
     }
@@ -1180,6 +1216,19 @@ void draw_custom_race(Surface& surface, const CustomRaceArt& art, const CustomRa
     render::draw_text(surface.pixels(), fonts, counter, {score_x, kCustomScoreRight.y}, score, nullptr);
     render::draw_text(surface.pixels(), fonts, counter,
                       {score_x + render::text_width(fonts, counter, score) + 1, kCustomScoreRight.y}, "%", nullptr);
+    if (!state.warning.empty() && art.warning_box) {
+        draw_warning_box(surface, *art.warning_box, fonts, state.warning,
+                         static_cast<std::size_t>(state.warning_frame));
+    }
+}
+
+bool custom_name_has_room(const CustomRaceArt& art, const std::string& name, char next) {
+    if (name.size() >= kCustomNameMaxChars) {
+        return false;
+    }
+    render::TextStyle style;
+    style.font = kCustomNameFont;
+    return render::text_width(*art.fonts, style, name + next) <= kCustomNameMaxWidth;
 }
 
 CustomRaceScreen::CustomRaceScreen(std::shared_ptr<const CustomRaceArt> art, const sim::CustomRace& start,
@@ -1189,7 +1238,59 @@ CustomRaceScreen::CustomRaceScreen(std::shared_ptr<const CustomRaceArt> art, con
     state_.name = art_->race_name;
 }
 
+void CustomRaceScreen::refuse(std::size_t message, const sim::CustomRace& shown) {
+    kept_ = state_.race;
+    state_.race = shown;
+    state_.warning = art_->refusals[message];
+    state_.warning_frame = 0;
+    state_.warning_step = 1;
+}
+
+Transition CustomRaceScreen::accept() {
+    if (!state_.race.acceptable(art_->rules)) {
+        refuse(2, state_.race);
+        return Transition::stay();
+    }
+    return accept_ ? accept_(state_.race.to_picks(), state_.name) : Transition::stay();
+}
+
 Transition CustomRaceScreen::handle(const InputEvent& e) {
+    if (!state_.warning.empty()) {
+        // Any click or key closes the box; the kept state returns.
+        if (e.type == InputEvent::Type::mouse_down || e.type == InputEvent::Type::key_down) {
+            state_.warning.clear();
+            state_.race = kept_;
+            pressed_.reset();
+        }
+        return Transition::stay();
+    }
+    if (e.type == InputEvent::Type::key_down) {
+        if (state_.editing_name) {
+            if (e.key == Key::backspace) {
+                if (!state_.name.empty()) {
+                    state_.name.pop_back();
+                }
+            } else {
+                char c = 0;
+                if (e.key == Key::character) {
+                    c = e.character;
+                    if (e.shift && c >= 'a' && c <= 'z') {
+                        c = static_cast<char>(c - 'a' + 'A');
+                    }
+                } else if (e.key == Key::space) {
+                    c = ' ';
+                }
+                if (c != 0 && custom_name_has_room(*art_, state_.name, c)) {
+                    state_.name.push_back(c);
+                }
+            }
+        } else if (e.key == Key::character && e.character == 'c') {
+            state_.race.clear();
+        } else if (e.key == Key::character && e.character == 'a') {
+            return accept();
+        }
+        return Transition::stay();
+    }
     if (e.button != MouseButton::left) {
         return Transition::stay();
     }
@@ -1203,6 +1304,10 @@ Transition CustomRaceScreen::handle(const InputEvent& e) {
         return std::nullopt;
     };
     if (e.type == InputEvent::Type::mouse_down) {
+        // A click on the name bar starts editing, a click anywhere else ends it.
+        state_.editing_name =
+            render::Rect{kCustomNameBarAt.x, kCustomNameBarAt.y, art_->name_bar->size.w, art_->name_bar->size.h}
+                .contains(e.pos);
         pressed_ = button_at(e.pos);
         if (pressed_) {
             return Transition::stay();
@@ -1213,16 +1318,23 @@ Transition CustomRaceScreen::handle(const InputEvent& e) {
             if (!render::Rect{o.box.x, o.box.y, right - o.box.x, pitch}.contains(e.pos)) {
                 continue;
             }
+            sim::CustomRace shown;
+            sim::CustomRace::Click result = sim::CustomRace::Click::done;
             switch (o.kind) {
                 case CustomOptionKind::stat:
-                    state_.race.click_stat(o.group, o.index);
+                    result = state_.race.click_stat(art_->rules, o.group, o.index, &shown);
                     break;
                 case CustomOptionKind::government:
-                    state_.race.click_government(o.index);
+                    result = state_.race.click_government(art_->rules, o.index, &shown);
                     break;
                 case CustomOptionKind::ability:
-                    state_.race.click_ability(o.index);
+                    result = state_.race.click_ability(art_->rules, o.index, &shown);
                     break;
+            }
+            if (result == sim::CustomRace::Click::refused_penalties) {
+                refuse(1, shown);
+            } else if (result == sim::CustomRace::Click::refused_lithovore) {
+                refuse(0, shown);
             }
             break;
         }
@@ -1232,8 +1344,8 @@ Transition CustomRaceScreen::handle(const InputEvent& e) {
         if (pressed && button_at(e.pos) == pressed) {
             if (*pressed == 0) {
                 state_.race.clear();
-            } else if (accept_ && state_.race.acceptable(art_->rules)) {
-                return accept_(state_.race.to_picks(), state_.name);
+            } else {
+                return accept();
             }
         }
     }
@@ -1242,6 +1354,15 @@ Transition CustomRaceScreen::handle(const InputEvent& e) {
 
 void CustomRaceScreen::draw(Surface& surface) {
     draw_custom_race(surface, *art_, state_);
+    if (!state_.warning.empty()) {
+        // The lights step 0..6 and back, one step per drawn pass (as the planets list's box).
+        if (state_.warning_frame == 0) {
+            state_.warning_step = 1;
+        } else if (state_.warning_frame == static_cast<std::int32_t>(kWarningBoxFrames) - 1) {
+            state_.warning_step = -1;
+        }
+        state_.warning_frame += state_.warning_step;
+    }
 }
 
 }  // namespace openmoo2::ui

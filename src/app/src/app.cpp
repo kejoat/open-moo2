@@ -1105,7 +1105,8 @@ int run(const Options& options) {
     OPENMOO2_LOG_INFO("app", "left the main loop after {} frames", frame);
     // Scripted runs wait for the edition note; an interactive run that ends early does not wait for the hashing.
     session.finish_edition_check(options.headless || options.frames > 0);
-    if (!options.snap.empty() && !write_snapshot(surface, options.snap, pointer_for_snapshot(options, stack, mouse), stack.fade_level())) {
+    if (!options.snap.empty() &&
+        !write_snapshot(surface, options.snap, pointer_for_snapshot(options, stack, mouse), stack.fade_level())) {
         report_error(std::format("cannot write the screenshot '{}'", options.snap));
         return 1;
     }

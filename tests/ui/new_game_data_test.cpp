@@ -260,8 +260,7 @@ TEST_CASE("new game screens: the layers equal DOSBox captures of the original (n
         REQUIRE(png);
         REQUIRE(png->width == 640);
         REQUIRE(png->height == 480);
-        const formats::Palette pal =
-            surface.rgb_palette(value("fade").empty() ? 10 : std::stoi(value("fade")));
+        const formats::Palette pal = surface.rgb_palette(value("fade").empty() ? 10 : std::stoi(value("fade")));
         if (const std::string dump = content::environment_variable("OPENMOO2_NEWGAME_DUMP"); !dump.empty()) {
             std::vector<std::uint8_t> rgb;
             for (const std::uint8_t index : surface.pixels().pixels()) {

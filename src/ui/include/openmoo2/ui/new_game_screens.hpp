@@ -25,6 +25,7 @@
 #include "openmoo2/sim/new_game.hpp"
 #include "openmoo2/sim/race_rules.hpp"
 #include "openmoo2/ui/assets.hpp"
+#include "openmoo2/ui/message_box.hpp"
 #include "openmoo2/ui/screen.hpp"
 
 namespace openmoo2::ui {
@@ -412,15 +413,30 @@ struct CustomRaceArt {
     std::vector<std::string> names{};  // the pick name list (content::load_pick_names)
     std::string race_name{};           // the picture's race (E string 645 + race)
     sim::RaceRules rules{};
+    std::shared_ptr<const WarningBoxArt> warning_box{};  // the refusal box (WARNING.LBX), on the screen's palette
+    // The refusal texts (messages 73, 74, 75 of KENTEXT.LBX in the data's language): lithovore food, penalty limit,
+    // accept with picks below 0.
+    std::array<std::string, 3> refusals{};
 };
 
 [[nodiscard]] Expected<std::shared_ptr<const CustomRaceArt>, std::string> load_custom_race_art(
     Assets& assets, const sim::RaceRules& rules, std::uint8_t race);
 
+inline constexpr std::size_t kCustomNameMaxChars = 15;    // the name field takes at most 15 characters ...
+inline constexpr std::int32_t kCustomNameMaxWidth = 152;  // ... whose advances (with the new one) sum to 152 at most
+
 struct CustomRaceState {
-    sim::CustomRace race{};
+    sim::CustomRace race{};  // what the screen shows (while a refusal box is open: the refused click applied)
     std::string name{};
+    bool editing_name = false;
+    // The refusal box: empty text = closed. The lights step 0..6 and back, one step per drawn pass.
+    std::string warning{};
+    std::int32_t warning_frame = 0;
+    std::int32_t warning_step = 1;
 };
+
+// Whether another character of `name` fits the name field.
+[[nodiscard]] bool custom_name_has_room(const CustomRaceArt& art, const std::string& name, char next);
 
 void draw_custom_race(Surface& surface, const CustomRaceArt& art, const CustomRaceState& state);
 
@@ -435,9 +451,12 @@ public:
     [[nodiscard]] const CustomRaceState& state() const noexcept { return state_; }
 
 private:
+    Transition accept();
+    void refuse(std::size_t message, const sim::CustomRace& shown);
     std::shared_ptr<const CustomRaceArt> art_;
     Accept accept_;
     CustomRaceState state_{};
+    sim::CustomRace kept_{};                // the race to return to when the refusal box closes
     std::optional<std::size_t> pressed_{};  // 0 clear, 1 accept
 };
 
