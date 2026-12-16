@@ -129,7 +129,7 @@ an area map of the 273 in-place edits: [`docs/re/patch-150.md`](../docs/re/patch
   added lines of a diff or in files; it holds no game texts itself, tests in `tools/tests/test_check_game_texts.py`.
   Run before every push: `git diff origin/main | py -3 -I original/tools/check_game_texts.py` (exit 1 on hits; replace
   names by the neutral id, e.g. `tech #N` = index in the tech name table, `hull class K`, `race K`; ordinary words that
-  also are names go into `tools/check_game_texts_ignore.txt`). Not covered: race pick/trait names and dialog texts.
+  also are names go into `tools/check_game_texts_ignore.txt`). Since #179 it also reads the 22 custom-race pick, stat-group and government names from the player's own `RACESTUF` / `CUSTMSTR` entries and reports them in lower case and inside identifiers (words of the ignore file marked `exact:` only in the capitalised spelling). Not covered: dialog texts.
 - **Texts, records, sound, music** (#51, specs [`lbx-text.md`](../docs/re/formats/lbx-text.md),
   [`lbx-sound.md`](../docs/re/formats/lbx-sound.md), tool `tools/lbxtext.py`, dumps only under `local/`). *Verified
   2026-12-13:* every text/record entry is a u16 count, a u16 record size and the records (the loader checks the size);
@@ -389,6 +389,8 @@ Memory: in-memory tables equal the save byte for byte (players from save offset 
 table preceded by a u16 count); counts at data 0x191994 (ships, colonies, players, stars, current player), stardate
 x 10 at 0x18AFD8. A fixed seed written to data 0x18B27C at the main menu reproduces a galaxy (see Random numbers).
 
+**Saves of 1.31 and 1.40b23 have the same layout (#157, verified 2026-12-16, headless):** 1.40b23 loads a 1.31 save without a prompt and its re-saved file is byte-identical (208,000 bytes, no version field or build marker), so one reader and writer serve both builds in Classic; rule edits of 1.40b23 live in the program, not in the file ([`docs/re/formats/save.md`](../docs/re/formats/save.md)).
+
 ## Rule tables
 
 Details: [`docs/re/rule-tables.md`](../docs/re/rule-tables.md), tool `tools/ruletables.py` (`locate`, `diff`, `live`).
@@ -435,6 +437,8 @@ EXE table**; in the leader file 1.31 only fixes a title and resets one flag, and
 1.30 leader file. Community claims confirmed: Free-research 8, the race 9 change, the Gyro/Ion Pulse/Plasma changes, the
 leader experience values. The two bytes found in #5 at the start of the 1.31 code are the language selector, not rule
 logic.
+
+**Own names for the 22 custom-race picks (#179, owner decision: the game's pick names are game texts and stay out of public files):** one scheme, a short descriptive `snake_case` name in code and rule tables (the same words with hyphens in prose, `kCamelCase` constants), index = pick number 0..21; table in [`docs/re/rule-tables.md`](../docs/re/rule-tables.md) section 2.2. Governments keep their order 0..3.
 
 ## Research (#73, [`docs/re/research.md`](../docs/re/research.md))
 
@@ -610,14 +614,34 @@ differs by build** (1.40b23 runs 31 before 22 and 30 after 29; 1.50 reorders mor
 not take fight lengths from them. 1.50 adds 5 draws every turn in step 47 (a leader-offer shuffle: hypothesis), does not
 restore the saved random state on load, and its hook misses some draws in a played battle. Open: a human accepting the ruling,
 a hand-played battle, a played battle against a colony.
-**In the remake (#141, part 2):** `sim::run_turn` runs the 51 steps in this order on one turn state loaded from a save
+**In the remake (#141):** `sim::run_turn` runs the 51 steps in this order on one turn state loaded from a save
 (`save::to_turn_state`), with a draw log per step and hook points; movement (steps 20, 25 retreat, 29 recall), the AI data
-pass and colony planners (5, 12, 13), diplomacy, leaders, research, espionage, economy (22, 30, 34), council absorb and
-trigger, events and the breakthrough step (31) are built in, the rest are no-op hooks. Against 10 recorded turns most steps
-match draw for draw (5, 8-10, 16, 21, 31, 47 in all; 12 and 13 differ because ship strengths and the empire building
-planner are not ported; the start saves differ at step 22 where a colony ship lands before it). Table bytes after a turn: leaders,
-events, colonies, planets, stars equal (except a colony founded in the turn), ship movement equal; missed: crew experience
-(step 27), compaction owner bytes (step 17), graph history (step 50), four AI treasuries in the start save (step 31).
+pass, the AI settling pass and colony planners (5, 12, 13, 15), diplomacy, leaders, research, espionage, economy (22, 30, 34),
+council absorb and trigger, events, the breakthrough step (31) and the history record (50) are built in, the rest are no-op
+hooks. **Part 3 (verified 2026-12-16):** step 15 is not a conquest pass but the **AI settling pass** (a colony ship in orbit
+at a star its empire controls alone founds the colony): with it the colony step 22 matches on all 10 recordings (was 3/10),
+step 26 on 9/9, and the new colony's table bytes equal the original's. The "extra" AI treasury gains of earlier parts are
+**cash finds**: a one-shot star special (2 or 3) gives 50 or 100 BC to the empire whose ship arrives and leaves a marker
+(50 / 60 + empire); with them every treasury equals the original's (the discovery routine itself is not ported; the half-cost
+refund of a colony building at a star without a free planet is from static reading only, no recording has the case). Steps 12
+and 13 still differ (ship strengths and the empire building planner are not ported). Still missed in the table bytes: free
+colony slot reservation byte (after step 22), star controller and masks of arrived-at stars (step 40), ship removal and owner
+shift (step 17), crew experience (step 27).
+**Step 50 (#177, verified 2026-12-16 on three turn pairs):** the u16 at save 0x31C06 is the **write position of the history
+graph arrays** (four 350-byte arrays per empire: population, summed building costs, ship strength, known-tech cost), not a
+turn counter as such; the step writes one byte per graph and empire there, advances it (wraps at 350), and the four u16
+after it are the graph scales (a value is stored as value / scale; the scale grows until it fits 250 and old entries are
+rescaled). Ported (`record_history`), equal on all pairs. The per-empire "something happened" report flags (save
+0x31FC9..0x31FD0) are cleared in step 18 and set by ship arrivals, a negative-balance test in step 31 and two colony routines
+(not ported); the save byte 0x31FC8 did not change in any pair.
+**Ending a turn in the program (#174, #176):** `save::apply_turn_state` writes a turn state back into a save (only differing
+bytes, stardate and the council/event tail globals included; an unchanged state gives a byte-identical file);
+`app::end_turn` assembles the rules, runs `run_turn` and replaces the session's save. The galaxy map's TURN button (rectangle
+543,436 92x36 read from captures, not from the original's mouse fields: hypothesis) and `--turns N` / `--save-to FILE` use it
+(`docs/tools/input-script.md`). Test findings (#176, #177): the stardate bytes written must be those the readers use, and a
+synthetic save with random bytes can hold colony owners outside the empires, which indexed past the turn code's tables, so
+`to_turn_state` refuses it. Gaps: unported steps stay hook points, no nebula slow-down, the original's auto-save cadence and
+the end-of-game checks are not wired.
 
 ## New game (#135, [`docs/re/new-game.md`](../docs/re/new-game.md))
 
@@ -639,8 +663,14 @@ menu, 2 pixels per 0.165 s, text clipped to its row) and the black hole animatio
 timer tick, each hole one frame ahead of the previous one). The title picture does not animate. (#143) custom race screen: the
 31 pick bytes (byte 0 government, 1..9 stat groups, 10..30 abilities); picks left = 10 minus costs, score = 100 + 10 x picks
 left, shown as 0 at the lowest; a click is accepted whatever the budget (picks went to -17); costs are in `race.rules`.
-Open: home star name prompt, the fade between screens, what enables Continue / Load, the AI races' draw and the start
-fleets' numbers (#145), the custom race screen's accept check and name editing.
+**Part 3 (#171, verified 2026-12-16, remake pixel equal):** the custom race screen refuses three things with a message box
+(a click that would take the picks given back above 10 in all; any food pick while the rock-eater ability is taken, which
+also empties the food group; accept with picks left below 0), name field limit 15 characters and an advance sum of at most
+152 pixels, keys `C` clear and `A` accept; the fades are palette fades (ten steps of 28.6 ms, values times k / 10, rounded
+down), out and in between options and race selection, out only for menu / options cancel / banner to map, none between the
+race, name and banner screens; the home star name prompt reuses the ruler dialog's pictures over the standing map (limit: text
+width at most 112 pixels and fewer than 14 characters; fixed palette colours). Open: what enables Continue / Load, the AI
+races' draw and the start fleets' numbers (#145), the prompt's Enter / Escape / empty name.
 
 ## Fleet movement and ship design (#132, #131)
 
@@ -681,12 +711,26 @@ controls) and on 124 local saves (744 stages). Research field 0x4A points to its
 would loop forever if it were finished (model and original; never in real saves): the port stops after 1,000 steps
 and reports a fault. The one refit model in Python is `ship_design_ai.py` (#150).
 
+## Ship design screen (#175, [`docs/re/ship-design-screen.md`](../docs/re/ship-design-screen.md))
+
+*Verified 2026-12-16* (1.31 EN, headless DOSBox 0.83.1; the remake is pixel equal on 21 captures: 4 saves x design slots 0..4
+and one hand-patched save). The screen the DESIGN button of the build list opens: size list, ship picture, three text panels,
+weapon table, special systems table, bottom bar. Opening: build list, DESIGN, a click on a design name (five design rows plus
+the spy item); DESIGN reacts only in saves whose byte 0x106 is 0 (hypothesis for the cause). The screen shows the **initial
+template**, i.e. the best known drive, computer, armour, shield of the viewer, so an old design can show a negative free space
+and no BUILD button. Palette = font palette entry 5 plus the hull picture's own palette part; two text colour sets, spacing 1
+for the panels and 2 from the weapon table on. Numbers: structure triples and armour points with their specials, shield
+strength times 3/2 with one special, beam defence and missile evasion from the speed and evasion specials (a speed special is
+counted twice in the beam figure). The plus button is lit iff the count still fits, minus iff count >= 2. All names come from the
+player's data (no texts in docs). The remake is read-only for now (`--ship-design`, key D on the map); editing is open (hull
+list clicks, count buttons, replacement boxes, name field, CLEAR/BUILD/CANCEL, refit mode).
+
 ## Galaxy generator (#70, [`docs/re/galaxy-generator.md`](../docs/re/galaxy-generator.md))
 
 *Verified 2026-12-15:* `tools/galaxygen.py` (driven by `moo2rng.py`) reproduces 12 recorded new games exactly: every
 random draw (850 to 17,000 per game: n and state) and every star and planet field written. Covered: all four galaxy
 sizes, all three ages, 2 to 8 players, all difficulties, pre-warp and average starts, several race picks; advanced
-starts match up to the special star, their colony step is not modelled. Order: star-name shuffle, reseed, nebulae,
+starts too (extra colonies, #149). Order: star-name shuffle, reseed, nebulae,
 stars, per-star contents, black holes, a lane connectivity test (`rnd(2)` per join), home worlds, the special star,
 monsters, wormholes, stranded leaders, final reseed. **The player's data shapes the galaxy:** the star name list and
 the label font widths decide star spacing, the nebula picture sizes decide nebula places and which black holes become
@@ -696,7 +740,7 @@ centre, never a home star and never given a special. Classic quirks: some random
 taken; the home orbit pick accepts occupied orbits (homes can have fewer than 3 planets); one food-world candidate list
 is shared by all players; monster upgrade entry 4 equals entry 1; the stranded-leader limit is compared with the map
 zoom variable; the nebula mask is read 4 bytes early; the wormhole shuffle uses 1-based values as 0-based indices;
-ties are ordered by the unstable Watcom `qsort` (ported). The advanced-start colonies are modelled (#149, `docs/re/advanced-start.md`). Open: the 250-body limit step (never hit), other languages, 1.40b23/1.50. **In the remake (#85):** the generator is ported to C++ (`sim/galaxy_generator`)
+ties are ordered by the unstable Watcom `qsort` (ported). The advanced-start colonies are modelled (#149, `docs/re/advanced-start.md`, finished 2026-12-16: the list build also gives records of planet -1 worth 0, which take part in the sort; with them the equal-worth order of a 5-player game equals the original's; C++ port and rule tables done). Open: the 250-body limit step (never hit), other languages, 1.40b23/1.50. **In the remake (#85):** the generator is ported to C++ (`sim/galaxy_generator`)
 with its rule values in our own published rule-table format (`data/rules/classic-1.31/galaxy.rules`, format in
 `docs/tools/rule-tables.md`, design in `docs/design/rule-tables.md`); all 12 recorded new games match the model in
 draw count and every field (data-gated test, case file from `tools/galaxygen_cases.py`, kept under `local/`).
@@ -785,6 +829,14 @@ special weapons) are ported to C++ (`sim`) with the values in `data/rules/classi
 generated cases equal the model (negative controls: a changed rule table or seed fails), and the four captured played
 battles end with the original's result, RNG state and record bytes (data-gated). Not ported yet: planet-slot damage,
 the tactical fire loop, stack launch and flight, the spherical effect, retreat.
+
+## Project state (2026-12-16)
+
+Phases and milestones: [`docs/roadmap/README.md`](../docs/roadmap/README.md) (state of 2026-12-16; first playable = end a
+turn from the map, #174, done in a first version). The project website is live at <https://kejoat.github.io/open-moo2/>
+(Astro Starlight, EN/DE, `website/`, plan #64; deployed by `.github/workflows/pages.yml` on pushes to `main` that touch
+`website/`). CI: pushes that change only documentation or `website/` start no CI run (`paths-ignore`); the pages workflow
+runs the game-data guard itself.
 
 ## Random numbers
 
