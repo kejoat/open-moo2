@@ -1430,7 +1430,7 @@ class Generator:
             for k in range(a.count):
                 r = a.recs[k]
                 worth, flag, ex = (0, 0, 0)
-                if self.adv_flag[r[3]] == -1:
+                if r[3] > -1 and self.adv_flag[r[3]] == -1:      # the original reads the byte before the flag table for planet -1: not 0xFF
                     worth, flag, ex = self.adv_worthiness(p, r[3])
                 r[0], r[1], r[2] = flag, ex, worth
             watcom_qsort(a.recs, lambda x, y: y[2] - x[2], True)

@@ -1928,7 +1928,8 @@ private:
             for (int k = 0; k < a.count; ++k) {
                 AdvRec& r = a.recs[uz(k)];
                 std::array<std::int32_t, 3> v{0, 0, 0};
-                if (adv_flag_[uz(r.planet)] == -1) {
+                // a record of planet -1: the original reads the byte before the flag table, which is not 0xFF
+                if (r.planet > -1 && adv_flag_[uz(r.planet)] == -1) {
                     v = adv_worthiness(p, r.planet);
                 }
                 r.worth = v[0];

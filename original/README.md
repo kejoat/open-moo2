@@ -696,8 +696,7 @@ centre, never a home star and never given a special. Classic quirks: some random
 taken; the home orbit pick accepts occupied orbits (homes can have fewer than 3 planets); one food-world candidate list
 is shared by all players; monster upgrade entry 4 equals entry 1; the stranded-leader limit is compared with the map
 zoom variable; the nebula mask is read 4 bytes early; the wormhole shuffle uses 1-based values as 0-based indices;
-ties are ordered by the unstable Watcom `qsort` (ported). Open: the 250-body limit step (never hit), advanced-start
-colonies, other languages, 1.40b23/1.50. **In the remake (#85):** the generator is ported to C++ (`sim/galaxy_generator`)
+ties are ordered by the unstable Watcom `qsort` (ported). The advanced-start colonies are modelled (#149, `docs/re/advanced-start.md`). Open: the 250-body limit step (never hit), other languages, 1.40b23/1.50. **In the remake (#85):** the generator is ported to C++ (`sim/galaxy_generator`)
 with its rule values in our own published rule-table format (`data/rules/classic-1.31/galaxy.rules`, format in
 `docs/tools/rule-tables.md`, design in `docs/design/rule-tables.md`); all 12 recorded new games match the model in
 draw count and every field (data-gated test, case file from `tools/galaxygen_cases.py`, kept under `local/`).
