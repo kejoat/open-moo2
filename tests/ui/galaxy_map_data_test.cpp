@@ -32,9 +32,8 @@ using namespace openmoo2;
 namespace {
 
 // Drawn by later work on every save: the readouts of the right panel (stardate, money, ...) and the TURN button.
-const std::vector<render::Rect> kNotDrawnYet = {{545, 25, 75, 17},  {545, 90, 75, 30},  {545, 175, 75, 20},
-                                                {545, 250, 75, 20}, {545, 325, 75, 20}, {545, 385, 75, 32},
-                                                {540, 438, 85, 35}};
+const std::vector<render::Rect> kNotDrawnYet = {{545, 90, 75, 30},  {545, 175, 75, 20}, {545, 250, 75, 20},
+                                                {545, 325, 75, 20}, {545, 385, 75, 32}, {540, 438, 85, 35}};
 
 std::vector<int> numbers(const std::string& text) {
     std::vector<int> out;

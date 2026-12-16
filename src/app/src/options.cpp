@@ -112,6 +112,14 @@ ParseResult parse_options(std::span<const std::string_view> args) {
             }
         } else if (a == "--save-to") {
             o.save_to = std::string{value()};
+            if (result.error.empty() && o.save_to.empty()) {
+                result.error = "--save-to needs a file name";
+            }
+        } else if (a == "--auto-save-dir") {
+            o.auto_save_dir = std::string{value()};
+            if (result.error.empty() && o.auto_save_dir.empty()) {
+                result.error = "--auto-save-dir needs a folder name";
+            }
         } else if (a == "--colonies") {
             o.colonies = true;
         } else if (a == "--research") {
@@ -147,8 +155,8 @@ ParseResult parse_options(std::span<const std::string_view> args) {
     if (result.error.empty() && o.video_letterbox && o.presentation == Presentation::classic) {
         result.error = "--video-letterbox is a Modern option; Classic shows videos unscaled, as the original";
     }
-    if (result.error.empty() && (o.turns > 0 || !o.save_to.empty()) && o.load.empty()) {
-        result.error = "--turns and --save-to need --load";
+    if (result.error.empty() && (o.turns > 0 || !o.save_to.empty() || !o.auto_save_dir.empty()) && o.load.empty()) {
+        result.error = "--turns, --save-to and --auto-save-dir need --load";
     }
     if (result.error.empty() && o.snap_pointer && o.snap.empty() && o.snap_at.empty()) {
         result.error = "--snap-pointer needs --snap or --snap-at";
@@ -177,7 +185,12 @@ std::string_view usage_text() noexcept {
            "  --colony N       open the colony screen of colony slot N over the map (needs --load; in the game:\n"
            "                   click a star, then your own planet)\n"
            "  --turns N        end N turns right after loading (needs --load; in the game: the TURN button)\n"
-           "  --save-to FILE   write the game (original save + sidecar) after every turn end (needs --load)\n"
+           "  --save-to FILE   write the game (original save + sidecar) after every turn end (needs --load; with no\n"
+           "                   --turns, only a TURN click writes it)\n"
+           "  --auto-save-dir DIR  folder for the auto-save: SAVE10.GAM (+ sidecar) is written there before every "
+           "turn\n"
+           "                   end whose stardate x 10 is a multiple of 4, as the original does (needs --load;\n"
+           "                   without it no auto-save is written)\n"
            "  --colonies       open the colonies list of the current player over the map (needs --load; in the game:\n"
            "                   the COLONIES button)\n"
            "  --research       open the research box over the map (needs --load; in the game: click the research\n"

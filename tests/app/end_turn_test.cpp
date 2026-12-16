@@ -35,6 +35,10 @@ void setup(Game& g, const std::string& name) {
         c.raw[0] = save::kColonyFreeOwner;
     }
     parsed->header.colony_slot_high_water = 10;
+    // The random tail must not make this a multiplayer game (the auto-save and the end checks run in modes 0 and 1).
+    if (save::kGameModeOffset - save::kTailOffset < parsed->tail.size()) {
+        parsed->tail[save::kGameModeOffset - save::kTailOffset] = 0;
+    }
     parsed->header.raw[save::kDifficultyOffset] = 2;
     parsed->header.stardate_x10 = 35000;
     parsed->header.raw[save::kStardateHighOffset] = 0;
@@ -97,4 +101,46 @@ TEST_CASE("app: end_turn refuses a colony whose owner is not an empire", "[app][
     g.session.save = bad;
     const std::string err = app::end_turn(g.session);
     CHECK(err.find("colony slot 0: owner") != std::string::npos);
+}
+
+TEST_CASE("app: a colony owner byte above 127 is reported unsigned (#176)", "[app][turn]") {
+    Game g;
+    setup(g, "openmoo2-end-turn-owner-byte");
+    REQUIRE(app::open_galaxy_map(g.options, g.session));
+    auto bad = std::make_shared<save::SaveFile>(*g.session.save);
+    bad->colonies[0].owner = 200;
+    bad->colonies[0].raw[0] = 200;
+    g.session.save = bad;
+    const std::string err = app::end_turn(g.session);
+    CHECK(err.find("owner 200 is neither") != std::string::npos);
+    CHECK(err.find("-56") == std::string::npos);
+}
+
+TEST_CASE("app: the auto-save is written before every turn end whose stardate x 10 is a multiple of 4", "[app][turn]") {
+    Game g;
+    setup(g, "openmoo2-end-turn-autosave");
+    const fs::path dir = g.path.parent_path() / "auto";
+    fs::create_directories(dir);
+    g.session.auto_save_dir = dir;
+    REQUIRE(app::open_galaxy_map(g.options, g.session));
+    REQUIRE(app::end_turn(g.session).empty());  // 35000: due
+    auto first = save::load_save_with_sidecar(dir / "SAVE10.GAM");
+    REQUIRE(first.has_value());
+    CHECK(first->save.header.stardate_x10 == 35000);  // the game before the turn
+    CHECK(first->save.header.description == "Auto-save");
+    fs::remove(dir / "SAVE10.GAM");
+    fs::remove(dir / "SAVE10.GAM.openmoo2");
+    REQUIRE(app::end_turn(g.session).empty());  // 35001: not due
+    CHECK_FALSE(fs::exists(dir / "SAVE10.GAM"));
+}
+
+TEST_CASE("app: the end-of-game checks find a game without a human empire over (#178)", "[app][turn]") {
+    Game g;
+    setup(g, "openmoo2-end-turn-over");
+    REQUIRE(app::open_galaxy_map(g.options, g.session));
+    bool hooked = false;
+    g.session.game_over_hook = [&hooked](const app::GameEnd& end) { hooked = end.over; };
+    // The synthetic empires are not human controlled: the first check hits.
+    REQUIRE(app::end_turn(g.session).empty());
+    CHECK(hooked);
 }

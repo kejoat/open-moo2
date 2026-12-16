@@ -100,6 +100,7 @@ struct GalaxyMapArt {
     std::array<std::shared_ptr<const render::Sprite>, kSpriteSteps> fleet_anchors{};
     // BUFFER0.LBX 205 + (3 - step): the picture whose size centres the end of a movement line on an icon.
     std::array<std::shared_ptr<const render::Sprite>, kSpriteSteps> line_anchors{};
+    char stardate_separator = '.';  // between the stardate's whole part and tenth: ',' in the German and French texts
     std::string eta_format{};  // the game's text with one "%d" for the turns left (H string 307), "" when not loaded
 };
 

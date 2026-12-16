@@ -33,16 +33,17 @@ struct Options {
     std::string data_dir{};               // imported data; empty = the importer's default folder
     std::string rules_dir{};              // rule tables (data/rules); empty = next to the program
     std::optional<std::uint32_t> seed{};  // --seed: galaxy seed of a new game (default: from the clock; tests)
-    std::int64_t colony = -1;    // >= 0: open the colony screen of this colony slot over the map (needs --load)
-    std::int64_t turns = 0;      // --turns N: end N turns right after loading (needs --load; tests)
-    std::string save_to{};       // --save-to FILE: write the game (original format + sidecar) after every turn end
-    bool colonies = false;       // open the colonies list over the map (needs --load)
-    bool research = false;       // open the research box over the map (needs --load)
-    bool planets = false;        // open the planets list over the map (needs --load)
-    bool leaders = false;        // open the leaders screen over the map (needs --load)
-    bool fleets = false;         // open the fleets screen over the map (needs --load)
-    std::string snap{};          // write the 640x480 screen as PNG here when the program ends; empty = no
-    std::string input_script{};  // test runs: file with scripted key/mouse events at ticks (needs --headless)
+    std::int64_t colony = -1;     // >= 0: open the colony screen of this colony slot over the map (needs --load)
+    std::int64_t turns = 0;       // --turns N: end N turns right after loading (needs --load; tests)
+    std::string save_to{};        // --save-to FILE: write the game (original format + sidecar) after every turn end
+    std::string auto_save_dir{};  // --auto-save-dir DIR: where the auto-save (every 4th turn) writes its slot 10 file
+    bool colonies = false;        // open the colonies list over the map (needs --load)
+    bool research = false;        // open the research box over the map (needs --load)
+    bool planets = false;         // open the planets list over the map (needs --load)
+    bool leaders = false;         // open the leaders screen over the map (needs --load)
+    bool fleets = false;          // open the fleets screen over the map (needs --load)
+    std::string snap{};           // write the 640x480 screen as PNG here when the program ends; empty = no
+    std::string input_script{};   // test runs: file with scripted key/mouse events at ticks (needs --headless)
     std::vector<std::pair<std::int64_t, std::string>> snap_at{};  // test runs: PNG of the screen after tick N
     bool snap_pointer = false;  // --snap/--snap-at pictures also show the original's pointer at the last mouse position
     bool mute = false;          // no sound (headless runs are always silent)

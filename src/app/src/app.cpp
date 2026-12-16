@@ -15,6 +15,7 @@
 #include <iostream>
 #include <memory>
 #include <optional>
+#include <span>
 #include <string>
 #include <thread>
 #include <vector>
@@ -44,6 +45,7 @@
 #include "openmoo2/save/save.hpp"
 #include "openmoo2/save/save_with_sidecar.hpp"
 #include "openmoo2/save/turn_state.hpp"
+#include "openmoo2/sim/council.hpp"
 #include "openmoo2/sim/player_view.hpp"
 #include "openmoo2/sim/turn.hpp"
 #include "openmoo2/ui/assets.hpp"
@@ -476,6 +478,13 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_galaxy_map(const Options
     // No trusted sidecar = a Classic game, whatever the presentation mode (ADR 0007).
     session.game_mode = save_read->mode();
     session.sidecar = std::move(save_read->sidecar);
+    // The original's load routine resets the council winner to "none" (docs/re/council.md section 1): the word is not
+    // game state of the file (the saves hold 0 there), and the end-of-game checks would read it as empire 0.
+    constexpr std::size_t kWinnerAt = save::kCouncilWinnerOffset - save::kTailOffset;
+    if (kWinnerAt + 1 < save_read->save.tail.size()) {
+        save_read->save.tail[kWinnerAt] = 0xFF;
+        save_read->save.tail[kWinnerAt + 1] = 0xFF;
+    }
     auto save = std::make_shared<const save::SaveFile>(std::move(save_read->save));
     auto state = save::to_game_state(*save, options.load);
     if (!state) {
@@ -620,6 +629,76 @@ Expected<std::unique_ptr<ui::Screen>, std::string> build_galaxy_map(Session& ses
     return std::unique_ptr<ui::Screen>{std::move(map)};
 }
 
+Expected<std::vector<sim::MovementNebula>, std::string> load_movement_nebulae(content::DataFiles& files,
+                                                                              const sim::GameState& galaxy) {
+    std::vector<sim::MovementNebula> out;
+    for (const sim::Nebula& n : galaxy.galaxy.nebulae) {
+        // The smallest picture of the kind (3 map units per cell): width and height at +0, cells from +0x10.
+        const std::size_t entry = 9 + 4 * static_cast<std::size_t>(n.kind);
+        auto bytes = files.entry("STARBG.LBX", entry);
+        if (!bytes) {
+            return Unexpected<std::string>{std::format("nebula picture: {}", bytes.error())};
+        }
+        const std::span<const std::uint8_t> b = *bytes;
+        if (b.size() < 0x10) {
+            return Unexpected<std::string>{
+                std::format("STARBG.LBX entry {} has {} bytes, a picture needs 16 for its header", entry, b.size())};
+        }
+        const int w = b[0] | (b[1] << 8);
+        const int h = b[2] | (b[3] << 8);
+        const std::size_t cells = static_cast<std::size_t>(w) * static_cast<std::size_t>(h);
+        if (b.size() < 0x10 + cells) {
+            return Unexpected<std::string>{
+                std::format("STARBG.LBX entry {}: {}x{} cells need {} bytes, the entry has {}", entry, w, h,
+                            0x10 + cells, b.size())};
+        }
+        sim::MovementNebula m;
+        m.x = n.x;
+        m.y = n.y;
+        m.w = w;
+        m.h = h;
+        m.cells.assign(b.begin() + 0x10, b.begin() + 0x10 + static_cast<std::ptrdiff_t>(cells));
+        out.push_back(std::move(m));
+    }
+    return out;
+}
+
+GameEnd check_game_end(sim::TurnState& state, const sim::TurnRules& rules) {
+    sim::CouncilState& co = state.council;
+    co.num_players = state.num_players;
+    co.mode = state.game_mode;
+    co.effects.clear();
+    // The council port works on its own copy of the player table: lend it ours for the checks.
+    std::swap(co.players, state.players);
+    const bool over = sim::Council(co, rules.council).end_check();
+    std::swap(co.players, state.players);
+    GameEnd end;
+    end.over = over;
+    for (const sim::CouncilEffect& e : co.effects) {
+        switch (e.kind) {
+            case sim::CouncilEffectKind::loser_clip:
+                end.reason = "no human empire is left, or another empire won";
+                break;
+            case sim::CouncilEffectKind::win_clip:
+                end.reason = "at most one empire is left";
+                break;
+            case sim::CouncilEffectKind::antares_clips:
+                end.reason = "an empire took the last enemy's home star";
+                break;
+            case sim::CouncilEffectKind::score:
+                end.score_empire = e.v.empty() ? -1 : e.v.front();
+                break;
+            default:
+                break;
+        }
+    }
+    if (over && end.reason.empty()) {
+        end.reason = "the council ruling is accepted";
+    }
+    co.effects.clear();
+    return end;
+}
+
 static sim::TurnRules make_turn_rules(const content::GameRules& g) {
     sim::TurnRules r;
     r.economy = g.economy;
@@ -634,6 +713,25 @@ static sim::TurnRules make_turn_rules(const content::GameRules& g) {
     return r;
 }
 
+// The original's auto-save routine: the game before the turn goes to slot 10 (SAVE10.GAM). Without a folder
+// (--auto-save-dir) only the cadence is logged.
+static std::string auto_save(const Session& session, std::int64_t stardate_x10) {
+    if (session.auto_save_dir.empty()) {
+        OPENMOO2_LOG_INFO("app", "auto-save due at stardate {}.{}; no --auto-save-dir, nothing written",
+                          stardate_x10 / 10, stardate_x10 % 10);
+        return {};
+    }
+    save::SaveFile copy = *session.save;
+    copy.header.description = "Auto-save";
+    const std::filesystem::path path = session.auto_save_dir / "SAVE10.GAM";
+    if (std::string err = write_game_save(session, copy, path); !err.empty()) {
+        return std::format("auto-save: {}", err);
+    }
+    OPENMOO2_LOG_INFO("app", "auto-save at stardate {}.{} written to {}", stardate_x10 / 10, stardate_x10 % 10,
+                      log::path_str(path));
+    return {};
+}
+
 std::string end_turn(Session& session) {
     OPENMOO2_LOG_SCOPE("app::end_turn", "save={}", session.save_name);
     if (!session.save || !session.rules) {
@@ -645,6 +743,25 @@ std::string end_turn(Session& session) {
     }
     const sim::TurnRules rules = make_turn_rules(*session.rules);
     const std::int64_t stardate_before = state->stardate;
+    // The auto-save comes first and writes the state before the turn (turn_advance of the original: game modes 0 and 1,
+    // stardate x 10 a multiple of 4, slot 10).
+    if (state->game_mode <= 1 && stardate_before % 4 == 0) {
+        if (std::string err = auto_save(session, stardate_before); !err.empty()) {
+            return err;
+        }
+    }
+    // The nebula pictures are not in a save: the movement step reads them from the player's data.
+    if (session.files) {
+        auto galaxy = save::to_game_state(*session.save, session.save_name);
+        if (!galaxy) {
+            return galaxy.error().message;
+        }
+        auto nebulae = load_movement_nebulae(*session.files, *galaxy);
+        if (!nebulae) {
+            return std::format("end turn: {}", nebulae.error());
+        }
+        state->movement_shell.nebulae = std::move(*nebulae);
+    }
     const sim::TurnReport report = sim::run_turn(*state, rules);
     std::size_t ran = 0;
     for (const sim::StepRun& run : report.runs) {
@@ -657,6 +774,8 @@ std::string end_turn(Session& session) {
     if (!report.ok) {
         return std::format("end turn: {}", report.error);
     }
+    // The end-of-game checks run after the turn routine, before the next player's dialogs (turn_advance).
+    const GameEnd end = check_game_end(*state, rules);
     auto next = std::make_shared<save::SaveFile>(*session.save);
     if (auto err = save::apply_turn_state(*next, *state, session.save_name)) {
         return err->message;
@@ -668,6 +787,15 @@ std::string end_turn(Session& session) {
                       stardate_before / 10, stardate_before % 10, state->stardate / 10, state->stardate % 10, ran,
                       report.runs.size(), state->draws.size(), state->effects.size());
     session.save = std::move(next);
+    if (end.over) {
+        OPENMOO2_LOG_WARN("app",
+                          "the game is over after this turn ({}; final score of empire {}); the score screen and the "
+                          "end clips are not ported, the game goes on",
+                          end.reason, end.score_empire);
+        if (session.game_over_hook) {
+            session.game_over_hook(end);
+        }
+    }
     if (!session.save_to.empty()) {
         if (std::string err = write_game_save(session, *session.save, session.save_to); !err.empty()) {
             return err;
@@ -894,6 +1022,13 @@ int run(const Options& options) {
         }
     } else {
         session.save_to = content::from_utf8(options.save_to);
+        session.auto_save_dir = content::from_utf8(options.auto_save_dir);
+        if (!options.save_to.empty() && options.turns == 0) {
+            OPENMOO2_LOG_WARN("app",
+                              "--save-to {} is written after every turn end; without --turns no turn runs, so nothing "
+                              "is written until a turn is ended with the TURN button",
+                              options.save_to);
+        }
         auto screen = open_galaxy_map(options, session);
         if (!screen) {
             report_error(screen.error());

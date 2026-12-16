@@ -342,9 +342,19 @@ bytes are written, so an unchanged state gives a byte-identical file. In the pro
 replaces `Session::save`; the galaxy map's TURN button (rectangle from captures, the original's mouse field was not
 examined: hypothesis) then rebuilds the map; `--turns N` and `--save-to FILE` do the same without a click and write the
 game with its sidecar. Known gaps: the unported steps stay hook points (battles, ship design rolls, council session
-dialogs); the nebula pictures are not loaded into the movement state (no nebula slow-down); the auto-save cadence of the
-original (every 4th turn) and the end-of-game checks after the routine are not wired; the AI data tables are rebuilt every
-turn (they are not in a save); the new-game map has no turn button yet.
+dialogs); the AI data tables are rebuilt every turn (they are not in a save).
+
+Playable 2 (issue #178, `app::end_turn`; no change to `turn.cpp`): the nebula pictures (STARBG entry 9 + 4 * kind, cells from
++0x10, as the galaxy generator reads them) go into `movement_shell.nebulae` before the loop, so the nebula slow-down
+runs. The **auto-save** of `turn_advance` (game modes 0 and 1, before the turn, when the stardate x 10 is a multiple of 4;
+slot 10, file `SAVE10.GAM`; the option byte is the player's setting, default on) is wired with one deviation: the remake
+has no save-folder setting yet, so it writes only with `--auto-save-dir DIR` and otherwise logs that one is due. The
+**end-of-game checks** (`Council::end_check`: no human left, at most one empire left, Antares, council winner; also
+clears the per-empire "message shown" bytes) run after the loop; a hit is logged as a warning and offered to
+`Session::game_over_hook`; the **score screen and the end clips are not ported**, so the game goes on. The load routine's reset of the council winner to "none" is applied when a game is opened
+(the save's word at 0x3283E is 0 and was read as empire 0). The new-game map has the TURN button, but a new game has no turn
+state yet (the set-up ends at the galaxy view, issues #149 and #171): the click logs that and does nothing; the hook to
+replace is the handler set in `start_new_game`.
 
 | Steps | In the loop |
 |---|---|

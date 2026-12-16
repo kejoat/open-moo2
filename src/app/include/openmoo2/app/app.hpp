@@ -5,6 +5,7 @@
 #include <atomic>
 #include <cstdint>
 #include <filesystem>
+#include <functional>
 #include <memory>
 #include <optional>
 #include <span>
@@ -20,8 +21,10 @@
 #include "openmoo2/render/geometry.hpp"
 #include "openmoo2/render/scaling.hpp"
 #include "openmoo2/save/sidecar.hpp"
+#include "openmoo2/sim/galaxy.hpp"
 #include "openmoo2/sim/new_game.hpp"
 #include "openmoo2/sim/race_rules.hpp"
+#include "openmoo2/sim/turn.hpp"
 #include "openmoo2/ui/input.hpp"
 #include "openmoo2/ui/screen.hpp"
 #include "openmoo2/ui/video.hpp"
@@ -71,6 +74,13 @@ void check_data_edition(const std::filesystem::path& dir, const std::atomic<bool
 // Cheap fingerprint of the folder's *.LBX files (name, size, modification time) for the edition check cache.
 [[nodiscard]] std::string edition_fingerprint(const std::filesystem::path& dir);
 
+// The result of the end-of-game checks that follow a turn (the original's turn_advance, docs/re/council.md section 6).
+struct GameEnd {
+    bool over = false;
+    std::string reason{};   // one sentence: which check hit
+    int score_empire = -1;  // the empire whose final score the original shows, -1 = none
+};
+
 // The game's data while a save is open: the data folder and the decoded pictures, kept for the whole session.
 struct Session {
     std::unique_ptr<content::DataFiles> files;
@@ -79,7 +89,14 @@ struct Session {
     std::shared_ptr<const content::GameRules> rules;  // the rule tables (Classic = the 1.31 set)
     std::string save_name{};                          // the loaded file's name, for messages
     std::filesystem::path save_to{};                  // --save-to: where every turn end writes the game (empty = no)
-    std::uint16_t viewer = 0;                         // the player the screens show the game for
+    // --auto-save-dir: the folder of the auto-save (SAVE10.GAM, written before the turn end when the stardate x 10 is a
+    // multiple of 4, as the original does). Empty = no auto-save: the original writes into its own game folder, the
+    // remake has no save folder setting yet, so it never writes there unasked.
+    std::filesystem::path auto_save_dir{};
+    // Called after a turn end in which the end-of-game checks found the game over (docs/re/council.md section 6). The
+    // score screen and the end clips are not ported: without a hook the program only logs it and the turns go on.
+    std::function<void(const GameEnd&)> game_over_hook{};
+    std::uint16_t viewer = 0;  // the player the screens show the game for
     // The game's mode and the trusted sidecar of the loaded save: a save without sidecar (or with a stale or broken
     // one) is Classic. Set by open_galaxy_map; a game without a save starts in the mode of the command line.
     save::SidecarMode game_mode = save::SidecarMode::modern;
@@ -118,6 +135,15 @@ struct Session {
 // that ran. Errors (a port that reports the original would not have finished, a count that does not fit, a write
 // failure) name the step or field and leave `session.save` unchanged.
 [[nodiscard]] std::string end_turn(Session& session);
+
+// The end-of-game checks of the original's turn_advance, run on the state after the turn (no human left, one empire
+// left, Antares, council winner; modes 0 and 1 only). Clears the per-empire "message shown" bytes as the original does.
+[[nodiscard]] GameEnd check_game_end(sim::TurnState& state, const sim::TurnRules& rules);
+
+// The nebula pictures the movement step needs (the cells of STARBG.LBX entry 9 + 4 * kind of every nebula of the
+// state's galaxy; not in a save), read from the player's data. Errors name the entry.
+[[nodiscard]] Expected<std::vector<sim::MovementNebula>, std::string> load_movement_nebulae(
+    content::DataFiles& files, const sim::GameState& galaxy);
 
 // The sidecar the program writes next to a save of this session: program version, the game's mode, the rule set of
 // `session.rules` and (kept from the loaded sidecar) the overlays and options. save_sha256 is set when writing.

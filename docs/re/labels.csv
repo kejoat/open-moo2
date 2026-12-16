@@ -1421,3 +1421,6 @@ address,name,comment
 0x00193894,adv_planet_flag,"data: pointer to 360 bytes: the empire that chose the planet, 0xFF none. Static (#149)."
 0x0019388c,adv_worth_saved,"data: pointer to 8 x 0x79 bytes: the worth saved for the chosen planets of each empire (display). Static (#149)."
 0x001919a2,planet_count,"data: s16 number of planet records in use (the generator's bodies_used). Static (#149)."
+0x00087bae,galaxy_panel_readouts_draw,"code: () -> void; the right panel of the main map: the stardate text at the top (\"%d%c%d\" of stardate x 10 / 10, the separator, the tenth; separator ',' for language 1 and 2) in font 2, then the money, research, food, ship and command readouts. Stardate readout verified pixel for pixel 2026-12-16 (#178, docs/re/galaxy-map.md)."
+0x00013822,autosave_if_due,"code: () -> void; called by turn_advance for game modes 0 and 1 before the turn: when the autosave option (settings byte +0x0B, default 1) is on and stardate x 10 is a multiple of 4 (1 in modes 2 and 3, never reached from here) it stores the game in slot 10 (SAVE10.GAM) with an auto-save description. Static (#178)."
+0x00191be7,opt_autosave,"data u8: the autosave option, settings block +0x0B (default 1); a player option, a load does not take it from the save. Static (#178)."

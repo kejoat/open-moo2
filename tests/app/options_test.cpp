@@ -191,3 +191,11 @@ TEST_CASE("the seed option sets the galaxy seed of a new game and rejects other 
     CHECK(parse({"--seed", "-1"}).error.find("--seed") != std::string::npos);
     CHECK(parse({"--seed", "abc"}).error.find("'abc'") != std::string::npos);
 }
+
+TEST_CASE("the save-to and auto-save-dir options need a value and --load (#176, #178)", "[app][options]") {
+    CHECK(parse({"--load", "a.GAM", "--save-to", ""}).error == "--save-to needs a file name");
+    CHECK(parse({"--load", "a.GAM", "--auto-save-dir", ""}).error == "--auto-save-dir needs a folder name");
+    CHECK(parse({"--load", "a.GAM", "--auto-save-dir", "saves"}).options.auto_save_dir == "saves");
+    CHECK(parse({"--auto-save-dir", "saves"}).error.find("need --load") != std::string::npos);
+    CHECK(parse({"--save-to", "x.GAM"}).error.find("need --load") != std::string::npos);
+}

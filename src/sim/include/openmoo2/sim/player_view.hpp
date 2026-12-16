@@ -64,6 +64,7 @@ struct GalaxyView {
     PlayerId viewer = 0;
     std::uint16_t width = 0;
     std::uint16_t height = 0;
+    std::uint32_t stardate_x10 = 0;  // the stardate x 10 the right panel shows (35000 = 3500.0)
     std::vector<StarSight> stars{};  // in star-table order (the original draws them in this order)
     std::vector<Nebula> nebulae{};   // in table order
     // Fleet icons in the original's list order; it draws them from the last to the first, so the first is on top.
