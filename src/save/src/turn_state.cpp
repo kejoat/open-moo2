@@ -49,6 +49,7 @@ Expected<sim::TurnState, SaveError> to_turn_state(const SaveFile& save, std::str
     t.num_colonies = eco->num_colonies;
     t.num_ships = eco->num_ships;
     t.num_stars = save.star_count;
+    t.num_planets = save.planet_count;
     t.difficulty = eco->difficulty;
     t.galaxy_size = save.header.raw[kGalaxySizeOffset];
     t.game_mode = tail_u8(save, kGameModeOffset);

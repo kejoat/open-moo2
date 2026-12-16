@@ -24,6 +24,14 @@ table ai.hull_weight 1 9
 table ai.strength_bias 1 5
   1 1 2 3 4
 
+# columns = drive type 0..6: defence term of a ship in the strength rating (times 5)
+table ai.drive_defence 1 7
+  0 6 8 10 12 14 16
+
+# columns = structure of a ship of the sides 10..14 in the strength rating: per side two values (ship byte +0x13 is 0, 1)
+table ai.monster_structure 1 10
+  400 750 500 2500 500 2500 300 1000 500 1500
+
 # new-tech queue clearing: one row per building the AI may start after a new technology (weights of the draw).
 # columns = building id, enabling technology id, constant weight, minimum population (needs more than this),
 # population term (0 none, 1 adds the colony's population, 2 adds the integer root of its pollution), group

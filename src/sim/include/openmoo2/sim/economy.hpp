@@ -126,6 +126,12 @@ public:
     [[nodiscard]] int gravity_factor(int c, int race, int fallback) const;
     // A pop's job base before the floor (job 0 food in half units, 1 industry, 2 research), as a signed 16-bit value.
     [[nodiscard]] int race_base(int c, int job, int race) const;
+    // Per-job bases as `player` sees the colony (food in half units, industry per worker, research per scientist).
+    [[nodiscard]] int food_per_farmer_x2(int c, int player) const;
+    [[nodiscard]] int industry_per_worker(int c, int player) const;
+    [[nodiscard]] int research_per_scientist(int c) const;
+    // Governments 0 and 1 pay two thirds / one third (rounded up) of the base cost of some products.
+    [[nodiscard]] int govt_cost_reduction(int player, int cost) const;
     [[nodiscard]] std::uint32_t pop_word(int c, int k) const { return s_.colonies.u32(c, 0x0C + 4 * k); }
     void set_pop_word(int c, int k, std::uint32_t v) { s_.colonies.w32(c, 0x0C + 4 * k, v); }
 
@@ -136,9 +142,6 @@ private:
     [[nodiscard]] bool event_active(int rec) const;
     [[nodiscard]] int event_target(int rec) const { return s_.events.u16(rec, 3); }
     [[nodiscard]] bool colony_event(int rec, int c) const { return event_active(rec) && event_target(rec) == c; }
-    [[nodiscard]] int food_per_farmer_x2(int c, int player) const;
-    [[nodiscard]] int industry_per_worker(int c, int player) const;
-    [[nodiscard]] int research_per_scientist(int c) const;
     [[nodiscard]] int pop_base(int c, int job, int race) const;
     [[nodiscard]] int job_output(int c, int job) const;
     void environment(int c);
@@ -170,7 +173,6 @@ private:
     [[nodiscard]] int starving_pop(int c, int race);
     void remove_pop(int c, int k);
     [[nodiscard]] int product_cost(int c, int q) const;
-    [[nodiscard]] int govt_cost_reduction(int player, int cost) const;
     [[nodiscard]] int max_pop_for_player(int planet, int player) const;
     [[nodiscard]] bool room_for_another(int c, int race) const;
     [[nodiscard]] std::pair<bool, bool> complete_troop(int c, int q);

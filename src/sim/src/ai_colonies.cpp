@@ -456,6 +456,7 @@ void Ai::before_jobs(int p) {
     if (s_.difficulty >= 1 && war_level(p) < 3) {
         new_tech_queues(p, s_.players.u8(p, 0x323));
     }
+    refresh_queued_designs(p);
     freighter_cheat(p);
     buy_outright(p);
 }
@@ -744,7 +745,8 @@ void Ai::jobs(int p, bool buildings) {
     }
     research_industry(p);
     if (buildings) {
-        // the empire building planner (ship designs, #131) would run here; then the colony choice for each entry
+        // the empire building planner, then the colony choice for each entry
+        plan_empire(p);
         for (auto it = entries.rbegin(); it != entries.rend(); ++it) {
             const int c = it->c;
             const int head = s_.colonies.u16(c, kQueue);
