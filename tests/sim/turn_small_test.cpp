@@ -6,6 +6,8 @@
 // turn_parity_test.cpp.
 #include "openmoo2/sim/turn_small.hpp"
 
+#include <algorithm>
+#include <array>
 #include <catch2/catch_test_macros.hpp>
 #include <filesystem>
 
@@ -116,7 +118,6 @@ TEST_CASE("turn small: a one-shot cash find goes to the empire with a ship there
 
 TEST_CASE("turn small: the controller pass gives a star to its sole settler and reserves free colony slots",
           "[sim][turn]") {
-    const TurnRules r = classic_rules();
     TurnState t = free_ships_state(2);
     t.num_stars = 2;
     t.stardate = 35001;
