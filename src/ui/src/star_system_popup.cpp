@@ -57,6 +57,10 @@ constexpr std::int32_t kShipIconBarTop = 236;
 constexpr std::int32_t kShipIconBarHeight = 25;
 constexpr std::size_t kGateFirstEntry = 33;
 constexpr std::size_t kGateSecondEntry = 21;
+constexpr render::Point kLeadersSunAt{448, 92};            // the sun's fixed top-left on the leaders screen (absolute)
+constexpr std::int32_t kLeadersShipIconX = 306 + 5 - 296;  // strip: x of the first icon (relative to the origin)
+constexpr std::int32_t kLeadersShipIconBottom = 17 + 177 + 27;  // strip: bottom edge (relative to the origin)
+constexpr render::Point kLeadersGateShift{60, -70};
 constexpr render::Point kGateAt{221, 243};  // first gate icon; the second is 12 pixels further left, one lower
 // Hover texts (docs/re/star-system-popup.md "Hover texts").
 constexpr std::size_t kHFleetTitle = 355;       // "%s Fleet"
@@ -696,8 +700,10 @@ OrbitPlacement orbit_placement(std::uint32_t star, std::uint32_t orbit, std::uin
 }
 
 Expected<std::shared_ptr<const StarSystemPopupArt>, std::string> load_star_system_popup_art(
-    Assets& assets, const sim::StarSystemView& view) {
+    Assets& assets, const sim::StarSystemView& view, PopupLayout layout) {
     auto art = std::make_shared<StarSystemPopupArt>();
+    art->layout = layout;
+    const bool embedded = layout == PopupLayout::leaders;
     art->explored = view.explored;
     auto fonts = assets.fonts();
     if (!fonts) {
@@ -708,12 +714,16 @@ Expected<std::shared_ptr<const StarSystemPopupArt>, std::string> load_star_syste
     if (!strings) {
         return Unexpected<std::string>{strings.error()};
     }
-    auto frame = assets.sprite(kArchive, kFrameEntry);
-    if (!frame) {
-        return Unexpected<std::string>{frame.error()};
+    if (!embedded) {
+        auto frame = assets.sprite(kArchive, kFrameEntry);
+        if (!frame) {
+            return Unexpected<std::string>{frame.error()};
+        }
+        art->frame = *frame;
     }
-    art->frame = *frame;
-    if (view.explored || view.owner_known) {
+    if (embedded) {
+        // no title on the leaders screen
+    } else if (view.explored || view.owner_known) {
         auto fmt = h_string(**strings, kTitleFormat);
         if (!fmt) {
             return Unexpected<std::string>{fmt.error()};
@@ -727,6 +737,9 @@ Expected<std::shared_ptr<const StarSystemPopupArt>, std::string> load_star_syste
         art->title = *t;
     }
     if (!view.explored) {
+        if (embedded) {  // the leaders screen leaves the box empty (the system cannot be viewed)
+            return std::shared_ptr<const StarSystemPopupArt>{std::move(art)};
+        }
         auto d = h_string(**strings, kDescriptionFirst + view.star_class);
         if (!d) {
             return Unexpected<std::string>{d.error()};
@@ -790,6 +803,9 @@ Expected<std::shared_ptr<const StarSystemPopupArt>, std::string> load_star_syste
                 }
             }
             icon.corner = {kShipIconX + advance, (kShipIconBarHeight - (*sprite)->size.h) / 2 + kShipIconBarTop};
+            if (embedded) {
+                icon.corner = {kLeadersShipIconX + advance, kLeadersShipIconBottom - (*sprite)->size.h};
+            }
             icon.field = {icon.corner.x, icon.corner.y, (*sprite)->size.w + 1, (*sprite)->size.h + 1};
             advance += (*sprite)->size.w + kShipIconGap;
             PopupTip tip;
@@ -854,6 +870,10 @@ Expected<std::shared_ptr<const StarSystemPopupArt>, std::string> load_star_syste
                 return Unexpected<std::string>{sprite.error()};
             }
             PopupIcon icon{.owner = 0, .sprite = *sprite, .corner = {kGateAt.x + dx, kGateAt.y + dy}};
+            if (embedded) {
+                icon.corner.x += kLeadersGateShift.x;
+                icon.corner.y += kLeadersGateShift.y;
+            }
             icon.frames.push_back(*sprite);
             icon.field = {field_right - 12, kGateFieldTop, kGateFieldWidth, kGateFieldHeight};
             field_right -= 12;
@@ -899,6 +919,7 @@ Expected<std::shared_ptr<const StarSystemPopupArt>, std::string> load_star_syste
     std::size_t rank = 0;
     // The original swaps width and height in the sun's centring.
     art->sun_corner = {(kPopupSize.w - (*sun)->size.h) / 2, (kPopupSize.h - (*sun)->size.w) / 2};
+
     for (std::size_t s = 0; s < view.slots.size(); ++s) {
         const sim::SystemSlot& slot = view.slots[s];
         if (!slot.present) {
@@ -1110,16 +1131,20 @@ std::vector<std::string> wrap_paragraph(const render::FontSet& fonts, const rend
 void draw_star_system_popup(Surface& surface, const StarSystemPopupArt& art, render::Point origin,
                             std::uint32_t frame_counter, const PopupHover& hover) {
     const std::optional<render::ClipRect> saved_clip = surface.clip();
-    surface.set_clip(kPopupClip);
-    const render::ClipRect clip = kPopupClip;
+    const render::ClipRect clip = art.layout == PopupLayout::leaders ? render::ClipRect{0, 0, 639, 479} : kPopupClip;
+    surface.set_clip(clip);
     auto& fb = surface.pixels();
-    surface.draw(*art.frame, origin);
+    if (art.frame) {
+        surface.draw(*art.frame, origin);
+    }
     if (art.explored) {
         formats::Vga6Palette palette = surface.palette();
         const PlanetPalette pal = build_planet_palette(art.planets, palette);
         surface.set_palette(palette);
         const auto draw_sun = [&] {
-            if (art.sun) {
+            if (art.sun && art.layout == PopupLayout::leaders) {
+                surface.draw(*art.sun, kLeadersSunAt);
+            } else if (art.sun) {
                 surface.draw(*art.sun, {origin.x + art.sun_corner.x, origin.y + art.sun_corner.y});
             }
         };
@@ -1204,6 +1229,51 @@ void draw_star_system_popup(Surface& surface, const StarSystemPopupArt& art, ren
     }
 }
 
+PopupHover popup_hover_at(const StarSystemPopupArt& art, render::Point origin, render::Point pos,
+                          const PopupHover& previous) {
+    PopupHover hover = previous;
+    hover.planet.reset();
+    hover.ship.reset();
+    hover.gate.reset();
+    for (std::size_t k = 0; k < art.planets.size(); ++k) {
+        const PopupPlanet& p = art.planets[k];
+        const render::Rect icon{origin.x + p.corner.x, origin.y + p.corner.y, p.dim, p.dim};
+        if (icon.contains(pos)) {
+            hover.planet = k;
+        }
+    }
+    const render::Point rel{pos.x - origin.x, pos.y - origin.y};
+    for (std::size_t k = 0; k < art.ships.size(); ++k) {
+        if (art.ships[k].field.contains(rel)) {
+            hover.ship = k;
+            hover.planet.reset();
+            break;
+        }
+    }
+    for (std::size_t k = 0; k < art.gates.size(); ++k) {
+        if (art.gates[k].field.contains(rel)) {
+            hover.gate = k;
+            hover.planet.reset();
+            break;
+        }
+    }
+    if (hover.ship != previous.ship) {
+        hover.icon_frame = 1;  // the last draw of a non-hovered icon left its frame counter at 1
+    }
+    return hover;
+}
+
+void popup_advance_animation(const StarSystemPopupArt& art, PopupHover& hover) noexcept {
+    // Drawing a picture advances its frame: the pulse of the brackets goes on while a planet is hovered, and the
+    // hovered fleet icon plays its frames (the pictures keep their frame between draws).
+    if (hover.planet && !art.brackets.empty()) {
+        hover.bracket_frame = (hover.bracket_frame + 1) % static_cast<std::uint32_t>(art.brackets.size());
+    }
+    if (hover.ship && *hover.ship < art.ships.size() && !art.ships[*hover.ship].frames.empty()) {
+        hover.icon_frame = (hover.icon_frame + 1) % static_cast<std::uint32_t>(art.ships[*hover.ship].frames.size());
+    }
+}
+
 StarSystemPopup::StarSystemPopup(std::shared_ptr<const StarSystemPopupArt> art, render::Point origin,
                                  OpenColony open_colony)
     : art_(std::move(art)), origin_(origin), open_colony_(std::move(open_colony)) {}
@@ -1212,35 +1282,7 @@ Transition StarSystemPopup::handle(const InputEvent& event) {
     if (event.type == InputEvent::Type::mouse_move) {
         // The last planet whose icon contains the pointer (the original keeps the last matching field; the icon box
         // is the planet sprite's, hypothesis). The strip and gate fields win over planets, first registered first.
-        const std::optional<std::size_t> before_ship = hover_.ship;
-        hover_.planet.reset();
-        hover_.ship.reset();
-        hover_.gate.reset();
-        for (std::size_t k = 0; k < art_->planets.size(); ++k) {
-            const PopupPlanet& p = art_->planets[k];
-            const render::Rect icon{origin_.x + p.corner.x, origin_.y + p.corner.y, p.dim, p.dim};
-            if (icon.contains(event.pos)) {
-                hover_.planet = k;
-            }
-        }
-        const render::Point rel{event.pos.x - origin_.x, event.pos.y - origin_.y};
-        for (std::size_t k = 0; k < art_->ships.size(); ++k) {
-            if (art_->ships[k].field.contains(rel)) {
-                hover_.ship = k;
-                hover_.planet.reset();
-                break;
-            }
-        }
-        for (std::size_t k = 0; k < art_->gates.size(); ++k) {
-            if (art_->gates[k].field.contains(rel)) {
-                hover_.gate = k;
-                hover_.planet.reset();
-                break;
-            }
-        }
-        if (hover_.ship != before_ship) {
-            hover_.icon_frame = 1;  // the last draw of a non-hovered icon left its frame counter at 1
-        }
+        hover_ = popup_hover_at(*art_, origin_, event.pos, hover_);
         return Transition::stay();
     }
     if (event.type == InputEvent::Type::key_down && event.key == Key::escape) {
@@ -1270,15 +1312,7 @@ Transition StarSystemPopup::handle(const InputEvent& event) {
 void StarSystemPopup::draw(Surface& surface) {
     draw_star_system_popup(surface, *art_, origin_, frame_counter_, hover_);
     frame_counter_ = (frame_counter_ + 1) % 32000;
-    // Drawing a picture advances its frame: the pulse of the brackets goes on while a planet is hovered, and the
-    // hovered fleet icon plays its frames (the pictures keep their frame between draws).
-    if (hover_.planet && !art_->brackets.empty()) {
-        hover_.bracket_frame = (hover_.bracket_frame + 1) % static_cast<std::uint32_t>(art_->brackets.size());
-    }
-    if (hover_.ship && *hover_.ship < art_->ships.size() && !art_->ships[*hover_.ship].frames.empty()) {
-        hover_.icon_frame =
-            (hover_.icon_frame + 1) % static_cast<std::uint32_t>(art_->ships[*hover_.ship].frames.size());
-    }
+    popup_advance_animation(*art_, hover_);
 }
 
 }  // namespace openmoo2::ui

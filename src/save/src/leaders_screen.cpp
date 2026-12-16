@@ -3,11 +3,15 @@
 #include "openmoo2/save/leaders_screen.hpp"
 
 #include <algorithm>
+#include <optional>
 
+#include "openmoo2/save/colony_state.hpp"
 #include "openmoo2/save/economy_state.hpp"
+#include "openmoo2/save/fleets.hpp"
 #include "openmoo2/save/game_state.hpp"
 #include "openmoo2/save/planets_list.hpp"
 #include "openmoo2/sim/leaders.hpp"
+#include "openmoo2/sim/player_view.hpp"
 
 namespace openmoo2::save {
 namespace {
@@ -148,6 +152,37 @@ Expected<sim::LeadersView, SaveError> to_leaders_view(const SaveFile& save, sim:
             out.leader_eta = leaders.i8(lid, kTimerOffset);
         }
         view.stars.push_back(std::move(out));
+    }
+    if (auto fleets = to_fleets_view(save, viewer, name)) {
+        view.fleets = std::move(*fleets);
+    }
+    // The system displays: every star with a colony of the viewer (the map click picks only those) and the capital's.
+    view.has_colony.assign(view.stars.size(), false);
+    for (const Colony& colony : save.colonies) {
+        if (!colony.used() || colony.owner != viewer || colony.planet >= save.planets.size()) {
+            continue;
+        }
+        const std::size_t star = save.planets[colony.planet].star;
+        if (star < view.has_colony.size()) {
+            view.has_colony[star] = true;
+        }
+    }
+    std::optional<sim::GalaxyView> galaxy;
+    if (auto game = to_game_state(save, name)) {
+        galaxy = sim::galaxy_view(*game, viewer);
+    }
+    for (std::size_t s = 0; s < view.stars.size(); ++s) {
+        if (!view.has_colony[s] && static_cast<std::int16_t>(s) != view.capital_star) {
+            continue;
+        }
+        auto system = to_star_system_view(save, static_cast<std::uint16_t>(s), viewer, name);
+        if (!system) {
+            return Unexpected<SaveError>{system.error()};
+        }
+        if (galaxy) {
+            sim::fill_system_fleets(*system, *galaxy);
+        }
+        view.systems.push_back(std::move(*system));
     }
     return view;
 }

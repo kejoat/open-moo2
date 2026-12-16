@@ -4,7 +4,10 @@
 // saves, owner's PC only; docs/re/leaders-screen.md "Verification"). Runs when MOO2_LBX_DIR names the data folder and
 // OPENMOO2_LEADERS_SCREEN_CASES a local text file with one case per line:
 //
-//   <save.GAM> <capture.png> [key=<c>] [click=x,y] [hover=x,y] [ignore=x,y,w,h]...
+//   <save.GAM> <capture.png> [key=<c>] [click=x,y] [hover=x,y] [star=<n>] [frame=<n>|search] [ignore=x,y,w,h]...
+//
+// `frame=` sets the system display's rotation counter (a capture shows any value); `frame=search` tries 0..1599 and
+// keeps the best.
 //
 // The steps replay in order on a fresh screen: `key=` sends a key (`s` the ship officers page, `c` the colony page,
 // `x` escape), `click=` a left click, `hover=` moves the pointer. Every pixel of the
@@ -14,6 +17,7 @@
 #include <filesystem>
 #include <fstream>
 #include <iterator>
+#include <optional>
 #include <sstream>
 #include <string>
 #include <vector>
@@ -87,6 +91,9 @@ TEST_CASE("leaders screen: the screen equals DOSBox captures of the original (ne
         std::vector<render::Rect> ignore;
         std::vector<ui::InputEvent> steps;
         std::string word;
+        std::optional<std::uint32_t> frame;
+        std::optional<std::int16_t> star;
+        bool search = false;
         while (words >> word) {
             ui::InputEvent e;
             if (word.rfind("key=", 0) == 0) {
@@ -107,6 +114,14 @@ TEST_CASE("leaders screen: the screen equals DOSBox captures of the original (ne
                 steps.push_back(e);
                 e.type = ui::InputEvent::Type::mouse_down;
                 steps.push_back(e);
+            } else if (word.rfind("star=", 0) == 0) {
+                star = static_cast<std::int16_t>(std::stoi(word.substr(5)));
+            } else if (word.rfind("frame=", 0) == 0) {
+                if (word.substr(6) == "search") {
+                    search = true;
+                } else {
+                    frame = static_cast<std::uint32_t>(std::stoul(word.substr(6)));
+                }
             } else if (word.rfind("hover=", 0) == 0) {
                 e.type = ui::InputEvent::Type::mouse_move;
                 e.pos = parse_point(word.substr(6));
@@ -132,12 +147,12 @@ TEST_CASE("leaders screen: the screen equals DOSBox captures of the original (ne
         auto art = ui::load_leaders_art(assets, *view, rules.leaders);
         REQUIRE(art);
         ui::LeadersScreen screen(*view, *art);
+        if (star) {
+            screen.show_star(*star);
+        }
         for (const ui::InputEvent& e : steps) {
             screen.handle(e);
         }
-        ui::Surface surface;
-        screen.draw(surface);
-        const formats::Palette pal = surface.rgb_palette();
         std::ifstream cap(content::from_utf8(capture_path), std::ios::binary);
         const std::vector<std::uint8_t> bytes{std::istreambuf_iterator<char>(cap), {}};
         auto png = formats::decode_png(bytes);
@@ -147,23 +162,47 @@ TEST_CASE("leaders screen: the screen equals DOSBox captures of the original (ne
         int equal = 0;
         int differ = 0;
         render::Point first{-1, -1};
-        for (std::int32_t y = 0; y < 480; ++y) {
-            for (std::int32_t x = 0; x < 640; ++x) {
-                if (inside(ignore, {x, y})) {
-                    continue;
-                }
-                const formats::Rgb c = pal.colors[surface.pixels().at({x, y})];
-                const std::size_t at = (static_cast<std::size_t>(y) * 640 + static_cast<std::size_t>(x)) * 3;
-                if (png->rgb[at] == c.r && png->rgb[at + 1] == c.g && png->rgb[at + 2] == c.b) {
-                    ++equal;
-                } else {
-                    if (differ == 0) {
-                        first = {x, y};
+        std::uint32_t best_frame = 0;
+        const auto compare = [&](std::uint32_t f) {
+            screen.set_system_frame(f);
+            ui::Surface surface;
+            screen.draw(surface);
+            const formats::Palette pal = surface.rgb_palette();
+            int eq = 0;
+            int bad = 0;
+            render::Point where{-1, -1};
+            for (std::int32_t y = 0; y < 480; ++y) {
+                for (std::int32_t x = 0; x < 640; ++x) {
+                    if (inside(ignore, {x, y})) {
+                        continue;
                     }
-                    ++differ;
+                    const formats::Rgb c = pal.colors[surface.pixels().at({x, y})];
+                    const std::size_t at = (static_cast<std::size_t>(y) * 640 + static_cast<std::size_t>(x)) * 3;
+                    if (png->rgb[at] == c.r && png->rgb[at + 1] == c.g && png->rgb[at + 2] == c.b) {
+                        ++eq;
+                    } else {
+                        if (bad == 0) {
+                            where = {x, y};
+                        }
+                        ++bad;
+                    }
                 }
             }
+            if ((differ == 0 && equal == 0) || bad < differ) {
+                equal = eq;
+                differ = bad;
+                first = where;
+                best_frame = f;
+            }
+        };
+        if (search) {
+            for (std::uint32_t f = 0; f < 1600 && !(differ == 0 && equal > 0); ++f) {
+                compare(f);
+            }
+        } else {
+            compare(frame.value_or(0));
         }
+        INFO("best frame " << best_frame);
         INFO(save_path << " vs " << capture_path << ": " << equal << " equal, " << differ << " differ (first at "
                        << first.x << "," << first.y << ")");
         CHECK(differ == 0);

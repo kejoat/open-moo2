@@ -41,6 +41,9 @@ constexpr std::size_t kHForHire = 0x10D;
 constexpr std::size_t kHEta = 0x12F;
 constexpr std::size_t kHStarLeaderEta1 = 0x92;
 constexpr std::size_t kHStarLeaderEta = 0x93;
+constexpr std::size_t kHUnknownStar = 0x94;  // the scanned star line of a star the viewer knows nothing about
+// The colour ramps of the empires' text (docs/re/star-system-popup.md): slot 0 = base, the others = base + 5.
+constexpr std::array<std::uint8_t, 8> kEmpireTextBase{73, 98, 110, 32, 62, 148, 45, 85};
 // E string numbers: the rank names (ship officers 776.., colony leaders 782..).
 constexpr std::size_t kEShipRank = 776;
 constexpr std::size_t kEColonyRank = 782;
@@ -233,36 +236,55 @@ void draw_panel_text(Surface& surface, const LeadersArt& art, const sim::LeaderR
     }
 }
 
-void draw_map(Surface& surface, const LeadersArt& art, const sim::LeadersView& view, std::int32_t chosen,
-              std::int32_t flash) {
+void draw_box(Surface& surface, render::Point centre, std::uint8_t colour) {
+    auto& fb = surface.pixels();
+    for (std::int32_t d = -5; d <= 5; ++d) {
+        fb.put({centre.x + d, centre.y - 5}, colour);
+        fb.put({centre.x + d, centre.y + 6}, colour);
+    }
+    for (std::int32_t d = -5; d <= 6; ++d) {
+        fb.put({centre.x - 5, centre.y + d}, colour);
+        fb.put({centre.x + 5, centre.y + d}, colour);
+    }
+}
+
+render::Point map_star_centre(const sim::LeadersView& view, std::size_t index) {
+    const std::int32_t scale = std::max<std::int32_t>(view.map_scale, 1);
+    const sim::LeadersStar& star = view.stars[index];
+    return {kLeaderMapBox.x + (star.map.x * 1000 / scale) * 10 / (0x7B890 / kLeaderMapBox.w),
+            kLeaderMapBox.y + (star.map.y * 1000 / scale) * 10 / (400000 / kLeaderMapBox.h)};
+}
+
+// The star's line (colony page: the displayed star; under the map: the scanned one): the name, with the viewer's
+// colony leader at the star as "name (leader)" or, while it is still on the way, the arrival text.
+std::string star_text(const LeadersArt& art, const sim::LeadersStar& star) {
+    if (star.leader.empty()) {
+        return star.map.name;
+    }
+    const std::array<FormatArg, 3> args{std::string_view{star.map.name}, std::string_view{star.leader},
+                                        star.leader_eta};
+    return star.leader_eta <= 0
+               ? std::format("{} ({})", star.map.name, star.leader)
+               : format_game_text(art.texts.h_string(star.leader_eta == 1 ? kHStarLeaderEta1 : kHStarLeaderEta), args);
+}
+
+void draw_map(Surface& surface, const LeadersArt& art, const sim::LeadersView& view) {
     surface.set_clip({kLeaderMapBox.x, kLeaderMapBox.y, kLeaderMapBox.x + kLeaderMapBox.w - 1,
                       kLeaderMapBox.y + kLeaderMapBox.h - 1});
     const std::int32_t scale = std::max<std::int32_t>(view.map_scale, 1);
     const std::int32_t divisor_x = 0x7B890 / kLeaderMapBox.w;
     const std::int32_t divisor_y = 400000 / kLeaderMapBox.h;
-    for (const sim::LeadersStar& star : view.stars) {
+    // The marker colours come from the empire marks recomputed from the colonies (as the fleets screen does; the mark
+    // byte in a save is only the last turn's).
+    const bool recomputed = view.fleets.stars.size() == view.stars.size();
+    for (std::size_t i = 0; i < view.stars.size(); ++i) {
+        const sim::LeadersStar& star = view.stars[i];
         const std::int32_t cx = kLeaderMapBox.x + (star.map.x * 1000 / scale) * 10 / divisor_x;
         const std::int32_t cy = kLeaderMapBox.y + (star.map.y * 1000 / scale) * 10 / divisor_y;
-        draw_sprite(surface, art.map_stars[std::min<std::size_t>(star.map.marker, art.map_stars.size() - 1)],
-                    {cx - 2, cy - 2});
+        const std::uint8_t marker = recomputed ? view.fleets.stars[i].marker : star.map.marker;
+        draw_sprite(surface, art.map_stars[std::min<std::size_t>(marker, art.map_stars.size() - 1)], {cx - 2, cy - 2});
     }
     surface.clear_clip();
-    // The chosen star of the colony page: a hollow box around its marker, in the flashing colour (6E + flash).
-    if (chosen >= 0 && static_cast<std::size_t>(chosen) < view.stars.size()) {
-        const sim::LeadersStar& star = view.stars[static_cast<std::size_t>(chosen)];
-        const std::int32_t cx = kLeaderMapBox.x + (star.map.x * 1000 / scale) * 10 / divisor_x;
-        const std::int32_t cy = kLeaderMapBox.y + (star.map.y * 1000 / scale) * 10 / divisor_y;
-        const auto colour = static_cast<std::uint8_t>(0x6E + flash);
-        auto& fb = surface.pixels();
-        for (std::int32_t d = -5; d <= 5; ++d) {
-            fb.put({cx + d, cy - 6}, colour);
-            fb.put({cx + d, cy + 5}, colour);
-        }
-        for (std::int32_t d = -6; d <= 5; ++d) {
-            fb.put({cx - 5, cy + d}, colour);
-            fb.put({cx + 5, cy + d}, colour);
-        }
-    }
 }
 
 }  // namespace
@@ -283,9 +305,22 @@ std::string LeadersTexts::h_string(std::size_t number) const {
     return s ? std::string{*s} : std::string{};
 }
 
+void leaders_advance_flash(LeadersState& state) noexcept {
+    ++state.flash_incr;
+    if (state.flash_incr % 25 == 0) {
+        state.flash_dir = -state.flash_dir;
+        state.flash_incr = 0;
+    }
+    if (state.flash_incr % 5 == 0) {
+        state.flash += state.flash_dir;
+    }
+}
+
 LeadersState leaders_initial_state(const sim::LeadersView& view) {
     LeadersState s;
     s.star = view.capital_star;
+    s.chosen = view.capital_star;
+    s.fleet_icon = view.fleets.first_own_icon();
     return s;
 }
 
@@ -346,6 +381,19 @@ Expected<std::shared_ptr<const LeadersArt>, std::string> load_leaders_art(Assets
     for (std::size_t i = 0; i < art->map_stars.size(); ++i) {
         art->map_stars[i] = load(kEntryMapStars + i);
     }
+    if (auto fleets = load_fleets_art(assets, view.fleets)) {
+        art->fleets = *fleets;
+    } else {
+        fail(fleets.error());
+    }
+    for (const sim::StarSystemView& system : view.systems) {
+        auto popup = load_star_system_popup_art(assets, system, PopupLayout::leaders);
+        if (popup) {
+            art->systems[system.star] = *popup;
+        } else {
+            fail(popup.error());
+        }
+    }
     if (auto fonts = assets.fonts()) {
         art->fonts = *fonts;
     } else {
@@ -392,8 +440,30 @@ void draw_leaders(Surface& surface, const LeadersArt& art, const sim::LeadersVie
     }
     draw_sprite(surface, art.background, {0, 0});
     draw_sprite(surface, page == 0 ? art.fleet_box : art.colony_box, kLeaderBoxAt);
+    if (page == 1 && state.star >= 0) {
+        if (const auto found = art.systems.find(static_cast<std::uint16_t>(state.star)); found != art.systems.end()) {
+            draw_star_system_popup(surface, *found->second, kLeadersSystemOrigin, state.system_frame,
+                                   state.system_hover);
+        }
+    }
 
-    draw_map(surface, art, view, page == 1 ? state.star : -1, state.flash);
+    if (page == 0 && art.fleets && state.fleet_icon >= 0 &&
+        static_cast<std::size_t>(state.fleet_icon) < view.fleets.ships.size()) {
+        fleets_apply_ship_palette(surface, *art.fleets, view.fleets, state.fleet_icon);
+        const auto& ships = view.fleets.ships[static_cast<std::size_t>(state.fleet_icon)];
+        const std::size_t first = static_cast<std::size_t>(state.first_row * kLeaderGridColumns);
+        for (std::size_t k = first; k < ships.size() && k < first + kLeaderGridColumns * kLeaderGridRows; ++k) {
+            const auto cell = static_cast<std::int32_t>(k - first);
+            fleets_draw_ship(surface, *art.fleets, ships[k],
+                             {kLeaderGridAt.x + (cell % kLeaderGridColumns) * kFleetsCellStepX,
+                              kLeaderGridAt.y + (cell / kLeaderGridColumns) * kFleetsCellStepY});
+        }
+    }
+    draw_map(surface, art, view);
+    if (art.fleets) {
+        fleets_draw_small_icons(surface, *art.fleets, view.fleets, kLeaderFleetMap, page == 0 ? state.fleet_icon : -1,
+                                state.fleet_flash % kFleetsSmallFrames);
+    }
 
     const std::string unit =
         "BC";  // the monetary unit of the English data (language 1 prints MC; docs/re/leaders-screen.md)
@@ -406,17 +476,43 @@ void draw_leaders(Surface& surface, const LeadersArt& art, const sim::LeadersVie
     // The star line of the colony page: the star's name and its colony leader with the turns until it arrives.
     if (page == 1 && art.fonts && state.star >= 0 && static_cast<std::size_t>(state.star) < view.stars.size()) {
         const sim::LeadersStar& star = view.stars[static_cast<std::size_t>(state.star)];
-        std::string line = star.map.name;
-        if (!star.leader.empty()) {
-            const std::array<FormatArg, 3> args{std::string_view{star.map.name}, std::string_view{star.leader},
-                                                star.leader_eta};
-            line = star.leader_eta <= 0
-                       ? std::format("{} ({})", star.map.name, star.leader)
-                       : format_game_text(art.texts.h_string(star.leader_eta == 1 ? kHStarLeaderEta1 : kHStarLeaderEta),
-                                          args);
-        }
+        const std::string line = star_text(art, star);
         const render::TextStyle style = fitted_style(*art.fonts, kNormal, line, 3, 2, 203, 1, 0);
         print_centered(surface, *art.fonts, style, kLeaderStarLineAt.x, kLeaderStarLineAt.y, line);
+    }
+
+    // The star the pointer is on: a box (colour 0x71) and its line under the map (the original keeps it after the
+    // pointer left); on the colony page then the displayed star's box, flashing while it is the chosen one.
+    if (state.scanned >= 0 && static_cast<std::size_t>(state.scanned) < view.stars.size()) {
+        const auto index = static_cast<std::size_t>(state.scanned);
+        const sim::LeadersStar& star = view.stars[index];
+        draw_box(surface, map_star_centre(view, index), 0x71);
+        if (art.fonts) {
+            std::string line = art.texts.h_string(kHUnknownStar);
+            Colours colours{0x21, 0x26, 0x26, 0x26, 0x26, 0x26, 0x26, 0x26};
+            const bool colony = index < view.has_colony.size() && view.has_colony[index];
+            // Known: visited, or a colony of an empire the viewer has met (modelled by its own colonies only).
+            if (star.map.explored || colony) {
+                line = colony ? star_text(art, star) : star.map.name;
+                // The star's holder (recomputed from the colonies like the marker colours; the colour of its empire).
+                const bool recomputed = view.fleets.stars.size() == view.stars.size();
+                const int holder = recomputed
+                                       ? (view.fleets.stars[index].marker < 8 ? view.fleets.stars[index].marker : -1)
+                                       : star.map.home_colour;
+                if (holder >= 0) {
+                    const std::uint8_t base =
+                        kEmpireTextBase[std::min<std::size_t>(static_cast<std::size_t>(holder), 7)];
+                    colours.fill(static_cast<std::uint8_t>(base + 5));
+                    colours[0] = static_cast<std::uint8_t>(base + 1);
+                }
+            }
+            const render::TextStyle style = fitted_style(*art.fonts, colours, line, 3, 2, 203, 1, 0);
+            print_centered(surface, *art.fonts, style, kLeaderScanLineAt.x, kLeaderScanLineAt.y, line);
+        }
+    }
+    if (page == 1 && state.star >= 0 && static_cast<std::size_t>(state.star) < view.stars.size()) {
+        const auto colour = static_cast<std::uint8_t>(state.chosen == state.star ? 0x6E + state.flash : 0x1E);
+        draw_box(surface, map_star_centre(view, static_cast<std::size_t>(state.star)), colour);
     }
 
     // The buttons that are not available are drawn dull over the background.
@@ -460,6 +556,33 @@ Transition LeadersScreen::handle(const InputEvent& event) {
             }
         }
     }
+    if (event.type == InputEvent::Type::mouse_move || event.type == InputEvent::Type::mouse_down) {
+        // The planets, fleet icons and gates of the system display (the pointer on them shows brackets and boxes).
+        state_.system_hover = PopupHover{.bracket_frame = state_.system_hover.bracket_frame,
+                                         .icon_frame = state_.system_hover.icon_frame};
+        if (state_.page == 1) {
+            if (const auto found = art_->systems.find(static_cast<std::uint16_t>(state_.star));
+                found != art_->systems.end()) {
+                state_.system_hover =
+                    popup_hover_at(*found->second, kLeadersSystemOrigin, event.pos, state_.system_hover);
+            }
+        }
+        // A star marker's field (5 x 5 pixels, hypothesis): the pointer on it scans the star; the scan stays.
+        for (std::size_t i = 0; i < view_.stars.size(); ++i) {
+            const render::Point at = map_star_centre(view_, i);
+            if (event.pos.x >= at.x - 2 && event.pos.x <= at.x + 2 && event.pos.y >= at.y - 2 &&
+                event.pos.y <= at.y + 2 && kLeaderMapBox.contains(event.pos)) {
+                state_.scanned = static_cast<std::int32_t>(i);
+                // A click on a star where the viewer has a colony shows its system; the click on the chosen star
+                // un-chooses it, any other chooses it (the choice is what an assigned leader would go to).
+                if (event.type == InputEvent::Type::mouse_down && event.button == MouseButton::left &&
+                    state_.page == 1 && i < view_.has_colony.size() && view_.has_colony[i]) {
+                    state_.star = static_cast<std::int16_t>(i);
+                    state_.chosen = state_.chosen == state_.star ? std::int16_t{-1} : state_.star;
+                }
+            }
+        }
+    }
     if (event.type == InputEvent::Type::mouse_down && event.button == MouseButton::left) {
         const auto rect_of = [](const std::shared_ptr<const render::Sprite>& s, render::Point at) {
             return s ? render::Rect{at.x, at.y, s->size.w, s->size.h} : render::Rect{};
@@ -478,6 +601,17 @@ Transition LeadersScreen::handle(const InputEvent& event) {
 
 void LeadersScreen::draw(Surface& surface) {
     draw_leaders(surface, *art_, view_, state_);
+    if (state_.page == 1) {
+        state_.system_frame = (state_.system_frame + 1) % 32000;
+    }
+    ++state_.fleet_flash;
+    if (state_.page == 1) {
+        if (const auto found = art_->systems.find(static_cast<std::uint16_t>(state_.star));
+            found != art_->systems.end()) {
+            popup_advance_animation(*found->second, state_.system_hover);
+        }
+    }
+    leaders_advance_flash(state_);
 }
 
 }  // namespace openmoo2::ui

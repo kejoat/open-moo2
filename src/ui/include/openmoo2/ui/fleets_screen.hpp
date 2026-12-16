@@ -47,6 +47,15 @@ inline constexpr render::Point kFleetsNextAt{283, 249};
 inline constexpr std::size_t kFleetsSmallPictures = 15;  // fleet icon pictures: colours 0..7, owner 8, monsters 9..14
 inline constexpr std::size_t kFleetsSmallFrames = 11;
 
+// Where the small star map sits and how it scales: the fleets screen and the leaders screen's ship page draw the same
+// icons on maps of their own size (the divisors are 506000 / width and 400000 / height, docs/re/fleets-screen.md).
+struct FleetsMapLayout {
+    render::Rect box{};
+    std::int32_t divisor_x = 0;
+    std::int32_t divisor_y = 0;
+};
+inline constexpr FleetsMapLayout kFleetsMapLayout{kFleetsMapBox, 506000 / 305, 400000 / 182};
+
 struct FleetsArt {
     formats::Vga6Palette base_palette{};  // FONTS.LBX palette 0
     std::shared_ptr<const formats::PaletteEntry> pointer_images{};
@@ -84,7 +93,20 @@ struct FleetsState {
 // The map position of a star's marker centre.
 [[nodiscard]] render::Point fleets_star_at(const sim::FleetsView& view, std::size_t index);
 // The top-left corner of the small icon of fleet `icon` on the map (docs/re/fleets-screen.md "Small icons").
-[[nodiscard]] render::Point fleets_icon_at(const sim::FleetsView& view, const FleetsArt& art, std::size_t icon);
+[[nodiscard]] render::Point fleets_icon_at(const sim::FleetsView& view, const FleetsArt& art, std::size_t icon,
+                                           const FleetsMapLayout& layout = kFleetsMapLayout);
+
+// The fleet icons of the small map, the last of the list first, then the icon of fleet `shown` (-1 none) again in the
+// frame `flash_frame` (it blinks).
+void fleets_draw_small_icons(Surface& surface, const FleetsArt& art, const sim::FleetsView& view,
+                             const FleetsMapLayout& layout, std::int32_t shown, std::uint32_t flash_frame,
+                             bool icons_first = true);
+
+// One ship picture centred in the grid cell whose top-left corner is `cell`.
+void fleets_draw_ship(Surface& surface, const FleetsArt& art, const sim::FleetsShip& ship, render::Point cell);
+
+// The palette part of the shown fleet's colour (a viewer's own fleet; colours 192..239).
+void fleets_apply_ship_palette(Surface& surface, const FleetsArt& art, const sim::FleetsView& view, std::int32_t icon);
 
 void draw_fleets(Surface& surface, const FleetsArt& art, const sim::FleetsView& view, const FleetsState& state);
 
