@@ -241,3 +241,15 @@ screen looks up in the **new-game palette** (FONTS.LBX palette 9) with the origi
 original's mouse pointers and fonts keep working in Classic and Modern presentation alike, and text uses the
 original's fonts (body font 2, title font 4). They are 640x480 like every screen, take input as `InputEvent`s and are
 tested with synthetic art (no game data). Details of the window: [`rule-options.md`](rule-options.md).
+
+## The tactical combat screen (#185)
+
+`ui::TacticalScreen`, read-only start state: RE in [`../re/tactical-combat-screen.md`](../re/tactical-combat-screen.md). Input is a
+`ui::TacticalSetup` (the combat records as far as the screen reads them: view, layer offsets, tick, ships with side, colour, cell,
+facing, hull class and picture, the planet's picture, the selected ship), read from a text file (`ui::parse_tactical_setup`;
+`original/tools/tactical_setup.py` writes one from a running original). Loader `load_tactical_art` (COMBAT, CMBTSHP and CMBTPLNT
+pictures, the combat palette with the two sides' ship colours; ship pictures are composed frames made once per facing, mirroring and
+side), free draw function `draw_tactical`. Opening: `--tactical FILE` (with `--data`). Keys: Escape and Enter leave; the pointer's cell
+box follows the pointer. Not offered: every order (AUTO, moves, fire), scrolling, the panel's texts, portrait and radar, the shot and
+explosion effects. Data-gated test `tests/ui/tactical_data_test.cpp` (`OPENMOO2_TACTICAL_CASES`: lines
+`<setup.txt> <capture.png> [ignore=x,y,w,h]`), unit tests `tests/ui/tactical_screen_test.cpp`.

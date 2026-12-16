@@ -1,0 +1,176 @@
+# The tactical combat screen: map, ships, panel
+
+Status 2026-12-16 (issue #185, first step). How the 1.31 original draws the screen of a played battle (Tactical Combat on),
+in own words with own names (`labels.csv`). Sources: static reading of the 1.31 EXE in Ghidra (a private copy of the shared
+project) and headless DOSBox Staging 0.83.1 captures of the English 1.31 install (instance id 3, REST API memory reads
+taken at the moment of each capture), compared pixel for pixel with the remake. The rules of the fight are in
+[`combat.md`](combat.md), the recorded draws of played battles in [`turn-sequence.md`](turn-sequence.md) section 3a.
+Pictures: [`formats/lbx-images.md`](formats/lbx-images.md). No game texts here: texts are given by their place.
+
+**Marks:** *verified* = reproduced against a raw capture (every compared pixel equal, see "Verification"); *static* = read in
+the code, not compared with a capture; *hypothesis* = a guess.
+
+## What the screen is
+
+A big scrolling map of space (a grid of 20 x 20 pixel cells) above a 129 pixel panel. The map shows the planet or colony (when
+the battle is at one), the ships of both sides and the effects of shots; the panel holds the selected ship's name and picture,
+its weapon list, its systems, the buttons and a radar of the whole map. The player moves and fires with the pointer: a click on
+empty space moves the selected ship (about 3 pixels of pointer per move point), a click on an enemy ship fires the selected
+weapon group, the buttons give orders to all ships (AUTO) or to the selected one. The pointer at the screen edge scrolls the
+view.
+
+## Entering the screen
+
+From the end-of-turn battle search (step 25 of [`turn-sequence.md`](turn-sequence.md)): the "select combat" dialog of the star
+lists the fleets and colonies at war there; a click on the enemy fleet's icon (or the planet) starts the battle, CLOSE skips it.
+The combat routine (`tactical_combat_main`, 0x47939) first resets the view to the cell (0, 0) and all layer offsets to 0, builds
+the ship records, loads the pictures (`COMBAT.LBX`, `CMBTMISL.LBX`) and then **scrolls the view to the first ship** with the same
+routine the pointer uses at the screen edge. With **Tactical Combat off** (the default) no screen is shown: the strategic
+resolver runs ([`combat.md`](combat.md) section 9). A screen redraw increments the tick (word 0x19187a, wraps at 32000).
+
+## Screen geometry (verified, Classic 640 x 480)
+
+| Part | Position | Notes |
+|---|---|---|
+| Map | x 0..639, y 0..350 (the clip rectangle of every map draw) | 32 x 18 cells of 20 x 20 pixels; the cell (x, y) has its top-left corner at ((x - view x) * 20, (y - view y) * 20) |
+| Panel | picture `COMBAT.LBX` 0 (640 x 129) at (0, 351) | frame, the tab row, the buttons and the radar background; its holes show what was drawn before |
+
+The view's top-left cell (words 0x1918f0, 0x1918f2) is clamped to 0..49 (x) and 0..50 (y) by the scroll routine (*static*). Ship
+positions are bytes (cells); the largest seen is 65. The battle grid (word array 0x1849a8, 68 words per x column) marks the
+cells that hold a ship (the value 2000 = empty).
+
+## Background: three parallax layers (verified)
+
+Drawn into the clipped map in this order, each picture at its offset (x, y) **and** at (x - 640, y), (x - 640, y - 480) and
+(x, y - 480) so the 640 x 480 picture tiles:
+
+1. `COMBAT.LBX` 46 (space: indices 1 black, 2 and 3 the two dark greys, 128 / 129 two blue greys, 0 transparent) or, inside a
+   nebula (word 0x1918ca = 1), entry 35 (an opaque 640 x 480 picture);
+2. entry 47 (stars, an RLE picture, 1,796 pixels);
+3. entry 48 (small stars).
+
+The screen is cleared to **palette index 1 (black)** first: index 0 of the combat palette is a dark red, not black. The offsets
+(words 0x191880/82, 0x191886/84, 0x19188c/8a = layer 1, 2, 3, x then y) are state: **right after the combat routine has
+centred the view they are the view cell times 20 (layer 1), 80 (layer 2) and 160 (layer 3), taken modulo 640 / 480**
+(*verified* in two battles: view (9, 25) gives 180, 20, 80, 80, 160, 160). When the player scrolls they change with the
+history, not with the view alone: after the pointer scrolled from view (9, 25) to (49, 25) the layers read 20, 20, 80, 80, 160,
+160 (the x steps are not simply +-20 / 80 / 160 per cell: the scroll routines 0x49a41 and 0x49d09 change layer 1 by 10, layer 2
+by 40 and layer 3 by 80 per step with `sign * 0x14 / 2` and friends, then wrap) and after a corner-slam to (0, 0) 230, 130, 280,
+40, 560, 80. The rule of the scroll steps is *hypothesis* (open); the remake takes the offsets as given.
+
+## Palette (verified)
+
+The screen palette is FONTS palette 0 with, on top: the combat palette (the palette part of the 1 x 1 picture `COMBAT.LBX` 11,
+all 256 colours), the **attacker's ship colour block** (palette part of `CMBTSHP.LBX` colour block entry 44: colours 32..63), the
+**defender's ship colour block** copied to colours 96..127, and the planet's palette part (`CMBTPLNT.LBX` type block entry 5:
+colours 224..255). Colour 177 is the pointer cell's box, 199 the scan lines of the panel.
+
+## Ships (verified for facings 0..4, *static* for the mirrored ones)
+
+- **Picture:** `CMBTSHP.LBX` entry `colour * 45 + picture`, `colour` = the owner's empire colour (player record +0x26, 0..7; the
+  eight colour blocks of 45 entries) and `picture` = the design's picture number (combat record s16 +0xc4); entry 44 of every
+  block is the 1 x 2 picture that carries the block's palette part. Monsters (sides 10..14) use `MONSTER.LBX` instead (*static*,
+  not reproduced). Pictures are 59 x 60 with 20 frames: 5 facing steps x 4 engine frames, key interval 4 (frame 0 of each
+  step is the key frame, 1..3 are deltas, composed as the other pictures: `formats::decode_frame`).
+- **Facing** (record byte +0x23, 0..16, steps of 22.5 degrees, 0 = to the right): quarter `q = (facing - 1) / 4` (0 for facing 0);
+  q 0: step = facing; q 1: step = 8 - facing, mirrored left-right; q 2: step = facing - 8, mirrored both ways; q 3: step =
+  16 - facing, mirrored top-bottom. The mirroring is the original's two flips (mode 0 and mode 3) of its 98 x 98 work bitmap
+  (*static*: the captures have facings 0 and 2 only; a facing of 8 that the enemy has at the start is off screen).
+- **Engine frame:** 1, 2, 3, 2 by `(tick / 2 + slot) mod 4` for sides below 10 (sides 10 and up: `(tick / 2) mod 4`). Frame
+  = `step * 4 + engine frame`. *Verified* with the two ships of a battle at their different slots.
+- **Place:** the picture's top-left corner is the cell's corner plus (dx, dy): size class `(hull + 1) / 2`: 0 gives -16, 1 gives
+  -6, 2..3 gives +4, more gives 0 for both; quarter 1 adds -2 to x, quarter 2 adds -2 to x and -1 to y, quarter 3 adds -1 to y;
+  then always -2 in x and -3 in y. *Verified*: hull class 0 facing 0 (-18, -19) and hull class 2 facing 2 (-8, -9, an orbital base).
+- **Side colours:** the attacker's ships (record side = word 0x1918ac) keep the picture's colours 32..63; the other side's ships
+  have colours 32..63 turned into 96..127 (and the palette part of their own colour block lies there). *Verified*.
+- **Transparency:** colour index 0 of a ship picture is not drawn (the game copies the frame into a bitmap and draws that).
+  *Verified* (the outline pixels of the pictures are index 0).
+- **Which ships are drawn:** every record that is not removed (byte +0x24 = 0), in slot order, the planet slot first, so ships lie
+  over the planet. A cloaked ship (byte +0x40 = 4) is drawn only for its owner (a translucent copy, *static*); beams, missiles,
+  fighters, shield flashes and explosions are drawn over the ships by their own routines (not reproduced).
+
+## Planet and colony (verified)
+
+Slot 0 is the planet or colony slot. Its picture is `CMBTPLNT.LBX` entry `type * 6 + size` (type = planet type byte +8, size = size
+byte +5 of the planet record, sizes 0..4 give 56, 80, 108, 134, 150 pixel pictures); entry `type * 6 + 5` carries the palette
+part (colours 224..255). Drawn at the cell's corner plus (9, 7) for size 2 and plus (0, 0) for the other sizes (*static* for the
+others). The slot's own hull byte is 3.
+
+## The selected ship's ring and the pointer's box (verified)
+
+- **Ring:** the selected ship (word 0x1918f8; not the planet slot) of the viewer gets a ring picture of 4 frames, frame
+  `(tick / 2) mod 4`: `COMBAT.LBX` 32 (hull class 0), 33 (1..2), 34 (3..5), at the cell's corner plus (-3, -3), (-5, -4) and (-8, -8).
+  The side of the ship must be the viewer's (or the debug flag 0x191f3a = 1).
+- **Pointer's box:** when the pointer is over a grid cell of the view (cell x < 32, y < 18) that is empty (grid value 2000) and
+  no other mode blocks it, a 20 x 20 box outline in colour 177 is drawn at the cell, clipped to the map (a pointer at y 355 shows
+  the top ten rows of the cell above the panel).
+
+## Bottom panel (verified for the picture and fills, static for the rest)
+
+The panel picture `COMBAT.LBX` 0 has five holes: the ship name (x 15..102, y 361..374), the systems title (401..489, 361..374),
+the weapon list (114..263, 378..466), the portrait window (15..102, 379..453) and the systems list (401..488, 379..467). Behind
+the holes the screen shows **scan lines**: colour 199 on every other row, black between: on the odd rows below the window's top
+row for the name, title and weapon list, on the even rows for the systems list. The portrait window shows a ship picture
+(not reproduced). Texts: the name (font, centred), the tab row (WEAPONS / SPECIALS, the active one lit blue), one line per weapon
+slot in the weapon list (count, weapon name, damage, the lit state by colour: ready / used / unusable) and the systems list
+(drive, shields, computer, structure, armour, then maximum and remaining speed; lines at 0x3459e), the radar (the map's ships as
+dots, the view as a frame). *Not reproduced.*
+
+Buttons (the stored picture holds the normal state): AUTO (273..329, 364..), SCAN (337..), BOARD, RETREAT, WAIT, DONE and OPTIONS;
+their click points (recorder, [`turn-sequence.md`](turn-sequence.md) section 6): AUTO (300, 373), WAIT (300, 429), DONE (364, 429).
+The routine 0x34921 draws the pressed or switched states from the pictures `COMBAT.LBX` 8, 1.. (the tab pictures at (114, 361) and
+(187, 361), the toggles at (273, 364) and (337, 364), frames 0 / 1).
+
+## What a played battle does after the start (from [`turn-sequence.md`](turn-sequence.md) section 3a)
+
+The AUTO button hands both sides to the computer for the rest of the battle: every ship picks a target, moves, fires; the animation
+of every shot and explosion runs through the effect routine (`combat_fx_particles`), which draws random numbers around every shot,
+so a played AUTO battle costs tens of thousands of draws (74,305 for two frigates against one) although the fight's rules need about
+300. The ported rules ([`combat.md`](combat.md) section 15) cover the beam and missile damage, shields, the fire loop pieces and the
+strategic auto-resolver; the tactical computer player (target choice, movement toward targets: `combat_chase_time`,
+`combat_expected_slot_damage`, `combat_range_to_position` are the helpers seen) and the per-ship turn loop are **not** reverse
+engineered or ported, so the remake cannot yet run a battle with AUTO and cannot reproduce the draws; see "Open points".
+
+## Set-up file (the remake's input)
+
+`ui::parse_tactical_setup` reads a text file, `#` starts a comment, one line per fact (numbers only; positions in cells):
+
+```
+viewer V              the human side
+attacker A            the attacking side
+view X Y              the view's top-left cell (0..49, 0..50)
+layers a b c d e f    optional: x and y offsets of layer 1, 2, 3 (default: view * 20, 80, 160 modulo 640 / 480)
+tick N                the screen tick
+nebula 0|1
+selected S            slot of the selected ship (-1 none)
+hover X Y             optional: grid cell under the pointer (the box)
+planet TYPE SIZE      optional: the planet slot's picture
+ship SLOT OWNER COLOUR X Y FACING HULL PICTURE REMOVED     one line per combat record, slot 0 = planet slot
+```
+
+`original/tools/tactical_setup.py ID OUT.txt` writes this file from a running original (reads the combat records and the
+globals through the REST API); the remake's own set-up of a battle from a save is **not** written yet (the placement of the ships
+on the grid is done by the combat routine at 0x47939 and not reverse engineered).
+
+## Verification
+
+Captures of the English 1.31 original (headless, pointer parked in the panel or relative moves only: any corner slam scrolls the
+view): (1) a ship battle at its start (two attacking ships in view, one defender off screen, the pointer over the map edge for the
+box), (2) a colony battle at its start (planet slot, a starbase, two attackers; the ring on the selected ship), (3) the same battle
+after the view was scrolled to the planet (planet, starbase of the defender with the colours 96..127, layer offsets read from memory).
+Each is compared with the remake's `draw_tactical` through `tests/ui/tactical_data_test.cpp` (`OPENMOO2_TACTICAL_CASES`: lines
+`<setup.txt> <capture.png> [ignore=x,y,w,h]...`; the text windows, portrait and radar of the panel and the capture's pointer are
+ignored). Result (2026-12-16): **0 differing pixels** in all three cases (258,158, 258,000 and 257,459 pixels compared). Two ignored details beyond the windows: the capture's pointer, and in case 3 one pixel of the orbital base's picture (an overlay or animation of that special hull, open); in case 1 the pointer touches the box's last rows, so its rectangle starts at y 346. The tick of a capture is taken as the value that fits (the screen keeps counting while it
+waits: a memory read taken after the capture was 1..4 ticks off).
+
+## Open points
+
+- AUTO and the tactical computer player; human orders (move, fire, wait, done, retreat, board, scan, options): they need the combat
+  turn loop, the move-point and arc rules of the ship record, the fire loop 0x38b5e with the effect routines for the animation, the
+  target legality helpers and the battle's end (result box, retreat, captured ships) and become commands (#184).
+- The placement of the ships on the grid at the start (from a save: fleets, formation by side, the planet's cell) and the choice of
+  the first view.
+- The scroll rule of the layer offsets, the pointer-at-the-edge scrolling speed, the radar, the texts, the portrait, the
+  shot / missile / fighter / explosion effects, cloaked ships, monsters (`MONSTER.LBX`), the mirrored facings (checked only by
+  the code).
+- The Antares battle (a special set-up, 0x4a8d3) and the nebula background (entry 35, not captured).

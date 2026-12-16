@@ -144,6 +144,11 @@ ParseResult parse_options(std::span<const std::string_view> args) {
             o.diplomacy = true;
         } else if (a == "--fleets") {
             o.fleets = true;
+        } else if (a == "--tactical") {
+            o.tactical = std::string(value());
+            if (result.error.empty() && o.tactical.empty()) {
+                result.error = "--tactical needs a battle set-up file";
+            }
         } else if (a == "--ship-design") {
             o.ship_design = true;
         } else if (a == "--design-slot") {
@@ -239,6 +244,8 @@ std::string_view usage_text() noexcept {
            "                   --load; in the game: the RACES button; read-only; also --races)\n"
            "  --fleets         open the fleets screen of the current player over the map (needs --load; in the game:\n"
            "                   the FLEETS button)\n"
+           "  --tactical FILE  show the tactical combat screen of a battle set-up file (read-only; needs the data,\n"
+           "                   docs/re/tactical-combat-screen.md; original/tools/tactical_setup.py writes one)\n"
            "  --ship-design    open the ship design screen of the current player over the map (needs --load; in the\n"
            "                   game: the D key on the map; read-only, the keys 1..6 switch the design slot)\n"
            "  --design-slot N  the design slot 0..5 --ship-design opens on (default 0)\n"

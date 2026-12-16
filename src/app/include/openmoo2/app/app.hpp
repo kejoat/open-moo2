@@ -217,6 +217,10 @@ struct NewGameChoices {
 [[nodiscard]] Expected<std::unique_ptr<ui::Screen>, std::string> open_leaders_screen(Session& session);
 // The fleets screen of the loaded save for its current player; read-only.
 [[nodiscard]] Expected<std::unique_ptr<ui::Screen>, std::string> open_fleets_screen(Session& session);
+// The tactical combat screen of the battle set-up file `options.tactical` (docs/re/tactical-combat-screen.md);
+// opens `session.files` / `session.assets` from the data folder when they are not open. Read-only.
+[[nodiscard]] Expected<std::unique_ptr<ui::Screen>, std::string> open_tactical_screen(const Options& options,
+                                                                                      Session& session);
 // The ship design screen of the loaded save for its current player, opened on design slot `slot` (0..5); read-only.
 [[nodiscard]] Expected<std::unique_ptr<ui::Screen>, std::string> open_ship_design_screen(Session& session,
                                                                                          int slot = 0);
