@@ -8,6 +8,7 @@
 #include "../ui/galaxy_fixture.hpp"
 #include "openmoo2/app/app.hpp"
 #include "openmoo2/content/rule_set.hpp"
+#include "openmoo2/save/economy_state.hpp"
 #include "openmoo2/save/save_with_sidecar.hpp"
 #include "openmoo2/save/turn_state.hpp"
 
