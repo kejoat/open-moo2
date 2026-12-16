@@ -1,0 +1,176 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+// Data-gated parity of the player commands with the original 1.31 (docs/design/commands.md "Verification"): the same
+// save, the same orders, then the saved records compared, right after the orders and after one turn. The cases come
+// from headless runs of the original (local/tmp/orders/drv.py: load START, give the orders on the screens, save
+// BEFORE with the generator pinned, end the turn, save AFTER). Runs only when OPENMOO2_ORDER_CASES names a case file;
+// the saves are the player's own data and never in the repository.
+//
+// Case file: blocks of
+//   case NAME START.GAM BEFORE.GAM AFTER.GAM      (paths relative to the case file)
+//   order <command text>                         (one or more, in the order given in the original)
+//   skip treasury-after <reason>                 (optional: a known gap of the turn port, named in the output)
+//
+// After the turn the last completed item (+0x123) is not compared: the original's saves after a turn hold -1 there
+// while its production step writes the item (economy.md); something after the step clears it (hypothesis: the turn
+// report of finished production, not ported yet).
+#include <catch2/catch_test_macros.hpp>
+#include <filesystem>
+#include <format>
+#include <fstream>
+#include <iostream>
+#include <set>
+#include <sstream>
+#include <string>
+#include <vector>
+
+#include "openmoo2/content/paths.hpp"
+#include "openmoo2/content/rule_set.hpp"
+#include "openmoo2/save/save.hpp"
+#include "openmoo2/save/turn_state.hpp"
+#include "openmoo2/sim/commands.hpp"
+
+using namespace openmoo2;
+namespace fs = std::filesystem;
+
+namespace {
+
+struct OrderCase {
+    std::string name;
+    fs::path start, before, after;
+    std::vector<std::string> orders;
+    std::string skip_treasury_after{};  // reason, empty = compare
+};
+
+std::vector<OrderCase> read_cases(const fs::path& file) {
+    std::ifstream in(file);
+    std::vector<OrderCase> out;
+    std::string line;
+    while (std::getline(in, line)) {
+        std::istringstream words(line);
+        std::string kind;
+        words >> kind;
+        if (kind == "case") {
+            OrderCase c;
+            std::string a, b, d;
+            words >> c.name >> a >> b >> d;
+            c.start = file.parent_path() / a;
+            c.before = file.parent_path() / b;
+            c.after = file.parent_path() / d;
+            out.push_back(std::move(c));
+        } else if (kind == "order" && !out.empty()) {
+            out.back().orders.push_back(line.substr(line.find("order") + 6));
+        } else if (kind == "skip" && !out.empty()) {
+            std::string what;
+            words >> what;
+            std::getline(words, out.back().skip_treasury_after);
+        }
+    }
+    return out;
+}
+
+sim::TurnState state_of(const fs::path& path) {
+    const auto save = save::read_save_file(path);
+    REQUIRE(save.has_value());
+    auto state = save::to_turn_state(*save, path.filename().string());
+    REQUIRE(state.has_value());
+    return std::move(*state);
+}
+
+// Offsets of record `i` whose bytes differ, as "+0xNN a/b" for the report.
+std::vector<std::string> record_diff(const sim::RecordTable& a, const sim::RecordTable& b, int i, int from = 0,
+                                     int to = -1) {
+    std::vector<std::string> out;
+    const auto ra = a.record(i);
+    const auto rb = b.record(i);
+    const int end = to < 0 ? static_cast<int>(ra.size()) : to;
+    for (int o = from; o < end && o < static_cast<int>(ra.size()); ++o) {
+        const auto k = static_cast<std::size_t>(o);
+        if (ra[k] != rb[k]) {
+            out.push_back(std::format("+0x{:X} {:02X}/{:02X}", o, ra[k], rb[k]));
+        }
+    }
+    return out;
+}
+
+std::string joined(const std::vector<std::string>& v) {
+    std::string s;
+    for (const auto& x : v) {
+        s += x + " ";
+    }
+    return s;
+}
+
+}  // namespace
+
+TEST_CASE("commands: the same orders on the same save give the original's records", "[commands][data]") {
+    const std::string cases_file = content::environment_variable("OPENMOO2_ORDER_CASES");
+    if (cases_file.empty()) {
+        SKIP("OPENMOO2_ORDER_CASES is not set");
+    }
+    const auto file =
+        content::load_rule_set(fs::path(OPENMOO2_SOURCE_DIR) / "data" / "rules", content::kClassicRuleSet);
+    REQUIRE(file.has_value());
+    const auto rules = sim::TurnRules::from_rule_file(*file);
+    REQUIRE(rules.has_value());
+    const auto cases = read_cases(cases_file);
+    REQUIRE_FALSE(cases.empty());
+    for (const OrderCase& c : cases) {
+        INFO("case " << c.name);
+        sim::TurnState ours = state_of(c.start);
+        std::set<int> colonies;
+        std::set<int> players;
+        for (const std::string& text : c.orders) {
+            const auto command = sim::parse_command(text);
+            REQUIRE(command.has_value());
+            const sim::CommandResult r = sim::apply_command(ours, *rules, *command);
+            INFO(text << ": " << r.message);
+            REQUIRE(r.ok());
+            players.insert(command->player);
+            std::visit([&](const auto& o) { colonies.insert(o.colony); }, command->order);
+        }
+        // Right after the orders: the whole colony table, the treasuries and the ships equal the original's save.
+        const sim::TurnState before = state_of(c.before);
+        for (int col = 0; col < ours.num_colonies; ++col) {
+            const auto diff = record_diff(ours.colonies, before.colonies, col);
+            INFO("colony " << col << " differs at " << joined(diff));
+            CHECK(diff.empty());
+        }
+        for (const int p : players) {
+            CHECK(ours.players.u32(p, 0x32) == before.players.u32(p, 0x32));
+        }
+        CHECK(ours.ships.bytes() == before.ships.bytes());
+        std::cout << std::format("order case {}: {} orders, records equal after the orders\n", c.name, c.orders.size());
+
+        // One turn from the same generator state: the ordered colonies' production and the treasuries.
+        ours.rng.set_seed(before.rng.seed());
+        const sim::TurnReport report = sim::run_turn(ours, *rules);
+        REQUIRE(report.ok);
+        const sim::TurnState after = state_of(c.after);
+        for (const int col : colonies) {
+            // The original shows the colony screen of a colony whose queue ran empty in the turn, and leaving that
+            // screen turns the empty head into trade goods (docs/re/build-queue.md "Leaving the colony screen").
+            if (ours.colonies.i16(col, 0x115) == sim::kQueueEmpty &&
+                after.colonies.i16(col, 0x115) == sim::kQueueTradeGoods) {
+                ours.colonies.w16(col, 0x115, static_cast<std::uint16_t>(sim::kQueueTradeGoods));
+            }
+            const auto queue = record_diff(ours.colonies, after.colonies, col, 0x115, 0x123);
+            const auto progress = record_diff(ours.colonies, after.colonies, col, 0x125, 0x12E);
+            const auto buildings = record_diff(ours.colonies, after.colonies, col, 0x136, 0x167);
+            INFO("colony " << col << " production differs at " << joined(queue) << joined(progress)
+                           << joined(buildings));
+            CHECK(queue.empty());
+            CHECK(progress.empty());
+            CHECK(buildings.empty());
+        }
+        if (!c.skip_treasury_after.empty()) {
+            std::cout << std::format("order case {}: treasury after the turn not compared:{}\n", c.name,
+                                     c.skip_treasury_after);
+            continue;
+        }
+        for (const int p : players) {
+            CHECK(ours.players.u32(p, 0x32) == after.players.u32(p, 0x32));
+        }
+        std::cout << std::format("order case {}: production and treasury equal after the turn\n", c.name);
+    }
+}

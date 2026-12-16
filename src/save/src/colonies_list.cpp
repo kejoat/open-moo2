@@ -67,28 +67,6 @@ std::int16_t item_sort_type(int q, const SaveFile& save) {
     return 0;
 }
 
-// BC to buy the rest of an item: 2 per BC up to half the cost, 5 up to a tenth, 10 below (docs/re/colonies-list.md).
-int cost_to_buy(int cost, int progress, int q) {
-    if (q == -38 || q == -37 || (q >= -3 && q <= -1)) {
-        return 0;
-    }
-    if (progress >= cost) {
-        return 0;
-    }
-    const int half = cost / 2;
-    const int tenth = cost / 10;
-    if (progress >= half) {
-        return (cost - progress) * 2;
-    }
-    int total = (cost - half) * 2;
-    if (progress < tenth) {
-        total += (half - tenth) * 5 + (tenth - progress) * 10;
-    } else {
-        total += (half - progress) * 5;
-    }
-    return total;
-}
-
 }  // namespace
 
 std::string roman_planet_number(std::size_t place) {
@@ -204,7 +182,7 @@ Expected<sim::ColoniesListView, SaveError> to_colonies_list_view(const SaveFile&
             turns = sim::kNoTurns;
         }
         row.turns = static_cast<std::int16_t>(turns);
-        const int to_buy = cost_to_buy(cost, progress, q);
+        const int to_buy = economy.cost_to_buy(static_cast<int>(slot), q, progress);
         row.bought = bought;
         row.buyable = !bought && to_buy > 0 && to_buy <= out.empire.reserve && !row.blockaded;
         out.rows.push_back(std::move(row));

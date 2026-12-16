@@ -29,7 +29,6 @@ struct AiQueueRow {
 
 struct AiRules {
     std::array<std::int32_t, kAiBuildingIds> building_tech{};  // enabling technology by building id
-    std::array<std::int32_t, 3> buy_rate{};                    // BC per missing point, three bands
     std::array<std::int32_t, 9> hull_weight{};                 // fleet weight of a warship by hull class
     std::array<std::int32_t, 5> strength_bias{};               // by difficulty
     std::array<AiQueueRow, kAiQueueRows> queue_tech{};

@@ -11,7 +11,6 @@ using namespace rule_read;
 Expected<AiRules, std::string> AiRules::from_rule_file(const RuleFile& f) {
     AiRules r;
     OPENMOO2_TRY(row(f, "ai.building_tech", r.building_tech, 0, 255));
-    OPENMOO2_TRY(row(f, "ai.buy_rate", r.buy_rate, 0, 1000));
     OPENMOO2_TRY(row(f, "ai.hull_weight", r.hull_weight, 0, 1000));
     OPENMOO2_TRY(row(f, "ai.strength_bias", r.strength_bias, 0, 1000));
     OPENMOO2_TRY(read_table(f, "ai.queue_tech", kAiQueueRows, 6, -1, 1000,

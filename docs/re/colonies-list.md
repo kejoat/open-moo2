@@ -95,7 +95,9 @@ Moving the pointer over a row's name, pop icons, queue text or BUY button select
 for the name text turning bright). A left click on the name opens its colony screen; a click on the queue text opens the
 build queue popup (screen 0x19), a click on a pop icon starts moving that colonist (a "cluster" cursor), a click on a
 usable BUY button buys the item, and a right click on a row shows the planet summary (picture + description) in the box at
-the left of the bottom bar until the next event. **The remake offers none of these actions** (read-only).
+the left of the bottom bar until the next event. The remake offers BUY (the buy command, [`build-queue.md`](build-queue.md),
+[`../design/commands.md`](../design/commands.md); without the original's notice and confirmation boxes yet); the other
+actions are not offered yet.
 
 ## Texts
 

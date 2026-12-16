@@ -339,8 +339,8 @@ void draw_colony_screen(Surface& surface, const ColonyScreenArt& art) {
     draw_colony_buttons(surface, art);
 }
 
-ColonyScreen::ColonyScreen(sim::ColonyView view, std::shared_ptr<const ColonyScreenArt> art)
-    : view_(std::move(view)), art_(std::move(art)) {}
+ColonyScreen::ColonyScreen(sim::ColonyView view, std::shared_ptr<const ColonyScreenArt> art, Buy buy)
+    : view_(std::move(view)), art_(std::move(art)), buy_(std::move(buy)) {}
 
 Transition ColonyScreen::handle(const InputEvent& event) {
     if (event.type == InputEvent::Type::key_down && (event.key == Key::escape || event.key == Key::enter)) {
@@ -352,6 +352,10 @@ Transition ColonyScreen::handle(const InputEvent& event) {
         if (render::Rect{art_->return_button.at.x, art_->return_button.at.y, s.w, s.h}.contains(event.pos)) {
             return Transition::pop();
         }
+    }
+    if (event.type == InputEvent::Type::mouse_down && event.button == MouseButton::left && buy_ &&
+        kColonyBuyField.contains(event.pos)) {
+        buy_(view_.colony);
     }
     return Transition::stay();
 }

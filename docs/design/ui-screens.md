@@ -88,7 +88,8 @@ The data-gated test reads `OPENMOO2_COLONY_CASES` (lines `<save> <colony slot> <
 **Hooks for text drawing (#74):** `draw_colony_readouts` (title at x 320 y 0, population text right-aligned at x 638
 y 3, the production panel's texts) and the system panel's left box; the comments there say where. Not drawn yet:
 darkened panel (the blend tables exist now, `render/blend.hpp`), roads, vegetation, military icons, officer portrait, morale
-faces, current-production panel, the BUY button.
+faces, current-production panel, the BUY button (its mouse field sends the buy command since #184,
+[`commands.md`](commands.md)).
 
 ## The colonies list (#114)
 
@@ -102,6 +103,8 @@ squeeze; the subset verified in the capture). Opening: the galaxy map's COLONIES
 `--colonies`; a click on a row's name pushes the colony screen. Keys: `n p f i s r b` sort, up/down/page keys scroll,
 Escape and RETURN leave. Data-gated test `tests/ui/colonies_list_data_test.cpp` (`OPENMOO2_COLONIES_CASES`: lines
 `<save> <capture.png> [keys=...] [hover=x,y] [ignore=x,y,w,h]`). Not drawn: the star map box, morale faces, colony events.
+BUY on a row sends the buy command (#184, [`commands.md`](commands.md)); the screen asks the app for a new view
+(`ColoniesListScreen::Refresh`) whenever `Session::revision` changed, and keeps sort and scroll position.
 ## The research screen (#126)
 
 `ui::ResearchBoxScreen` follows the checklist: RE in [`../re/research-screen.md`](../re/research-screen.md); player view

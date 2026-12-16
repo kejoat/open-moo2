@@ -33,6 +33,33 @@ int Economy::govt_cost_reduction(int player, int cost) const {
     return cost;
 }
 
+// BC to buy the rest of an item: buy_rate[0] per missing point down to half the cost, [1] down to a tenth, [2] below
+// (docs/re/colonies-list.md "Turns and BUY"; the human's BUY and the AI's buying share the routine).
+int Economy::cost_to_buy(int c, int q_in, int progress) const {
+    const int q = s16(q_in);
+    if (!(q >= 0 || q <= -39 || (q >= -36 && q <= -4))) {
+        return 0;
+    }
+    const int cost = s16(product_cost(c, q));
+    if (progress >= cost) {
+        return 0;
+    }
+    const int half = td(cost, 2);
+    const int tenth = td(cost, 10);
+    if (progress >= half) {
+        return (cost - progress) * r_.buy_rate[0];
+    }
+    const int total = (cost - half) * r_.buy_rate[0];
+    if (progress < tenth) {
+        return total + (half - tenth) * r_.buy_rate[1] + (tenth - progress) * r_.buy_rate[2];
+    }
+    return total + (half - progress) * r_.buy_rate[1];
+}
+
+int Economy::cost_to_buy(int c) const {
+    return cost_to_buy(c, s_.colonies.i16(c, cQueue0), s_.colonies.i16(c, cProgress));
+}
+
 // BC a queue item costs the colony (q = the s16 queue code): buildings with their discounts, ship and design costs
 // from their records, the fixed costs of the special items.
 int Economy::product_cost(int c, int q) const {

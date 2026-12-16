@@ -26,6 +26,7 @@ Expected<EconomyRules, std::string> EconomyRules::from_rule_file(const RuleFile&
     OPENMOO2_TRY(row(f, "economy.climate_pop_percent", r.climate_pop_percent, 0, 100));
     OPENMOO2_TRY(row(f, "economy.integration_rate", r.integration_rate, 0, 1000));
     OPENMOO2_TRY(row(f, "economy.ground_force_base", r.ground_force_base, 0, 1000));
+    OPENMOO2_TRY(row(f, "economy.buy_rate", r.buy_rate, 0, 1000));
     return r;
 }
 

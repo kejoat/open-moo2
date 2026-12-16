@@ -31,6 +31,7 @@ struct EconomyRules {
     std::array<std::int32_t, 10> climate_pop_percent{};  // by planet type
     std::array<std::int32_t, 8> integration_rate{};      // by government
     std::array<std::int32_t, 8> ground_force_base{};     // by planet size
+    std::array<std::int32_t, 3> buy_rate{};  // BC per missing point: above half the cost, down to a tenth, below
 
     // Reads and validates every economy.* entry; the error names the entry, file and line.
     [[nodiscard]] static Expected<EconomyRules, std::string> from_rule_file(const RuleFile& file);

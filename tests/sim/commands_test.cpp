@@ -1,0 +1,258 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+// Player commands (docs/design/commands.md): the colony production orders on a small hand-made state, their
+// refusals, the text form. The parity with the original is the data-gated commands_parity_test.cpp.
+#include "openmoo2/sim/commands.hpp"
+
+#include <catch2/catch_test_macros.hpp>
+#include <filesystem>
+
+#include "openmoo2/content/rule_set.hpp"
+
+using namespace openmoo2;
+using namespace openmoo2::sim;
+
+namespace {
+
+TurnRules classic_rules() {
+    const auto file =
+        content::load_rule_set(std::filesystem::path(OPENMOO2_SOURCE_DIR) / "data" / "rules", content::kClassicRuleSet);
+    REQUIRE(file.has_value());
+    auto rules = TurnRules::from_rule_file(*file);
+    REQUIRE(rules.has_value());
+    return *rules;
+}
+
+constexpr int kColony = 0;
+constexpr int kPlayer = 0;
+
+// One human empire with one colony of four working pops on a planet of star 0; a second, free planet at the star.
+TurnState small_state() {
+    TurnState s;
+    for (int c = 0; c < kColonySlotCount; ++c) {
+        s.colonies.w8(c, 0, 0xFF);
+    }
+    for (int st = 0; st < kStarSlotCount; ++st) {
+        for (int k = 0; k < 8; ++k) {
+            s.stars.w8(st, 0x42 + k, 0xFF);
+        }
+        for (int k = 0; k < 5; ++k) {
+            s.stars.w16(st, 0x4A + 2 * k, 0xFFFF);
+        }
+    }
+    for (int l = 0; l < kLeaderSlotCount; ++l) {
+        s.leaders.w8(l, 0x3A, 0xFF);
+    }
+    for (int sh = 0; sh < kShipSlotCount; ++sh) {
+        s.ships.w8(sh, 0x63, 0xFF);
+        s.ships.w8(sh, 0x64, 5);
+        s.ships.w16(sh, 0x74, 0xFFFF);
+    }
+    s.num_players = 2;
+    s.num_colonies = 1;
+    s.num_ships = 4;
+    s.num_stars = 1;
+    s.players.w8(kPlayer, 0x28, 100);  // human
+    s.players.w8(1, 0x28, 1);
+    s.players.w32(kPlayer, 0x32, 1000);  // treasury
+    s.stars.w16(0, 0x4A, 0);
+    s.stars.w16(0, 0x4C, 1);
+    s.planets.w16(0, 0, kColony);
+    s.planets.w8(0, 2, 0);
+    s.planets.w8(0, 4, 3);
+    s.planets.w8(0, 5, 2);
+    s.planets.w8(0, 6, 1);
+    s.planets.w16(1, 0, 0xFFFF);
+    s.planets.w8(1, 2, 0);
+    s.planets.w8(1, 4, 3);
+    s.colonies.w8(kColony, 0, kPlayer);
+    s.colonies.w16(kColony, 2, 0);
+    s.colonies.w8(kColony, 0x0A, 4);
+    for (int k = 0; k < 4; ++k) {
+        s.colonies.w32(kColony, 0x0C + 4 * k, 0x200 | (1U << 7));  // race 0, working, job 1 (worker)
+    }
+    s.colonies.w8(kColony, 0xE2, 5);
+    s.colonies.w16(kColony, 0xE9, 6);  // industry
+    for (int k = 0; k < kQueueSlots; ++k) {
+        s.colonies.w16(kColony, 0x115 + 2 * k, 0xFFFF);
+    }
+    s.colonies.w16(kColony, 0x115, static_cast<std::uint16_t>(kQueueSpy));
+    return s;
+}
+
+Command buy(int colony = kColony) {
+    return {.player = kPlayer, .order = BuyProduction{.colony = static_cast<std::uint16_t>(colony)}};
+}
+
+Command queue(std::array<std::int16_t, kQueueSlots> items, bool autobuild = false) {
+    return {.player = kPlayer, .order = SetBuildQueue{.colony = kColony, .items = items, .autobuild = autobuild}};
+}
+
+std::array<std::int16_t, kQueueSlots> queue_of(const TurnState& s) {
+    std::array<std::int16_t, kQueueSlots> q{};
+    for (int k = 0; k < kQueueSlots; ++k) {
+        q[static_cast<std::size_t>(k)] = static_cast<std::int16_t>(s.colonies.i16(kColony, 0x115 + 2 * k));
+    }
+    return q;
+}
+
+bool same_tables(const TurnState& a, const TurnState& b) {
+    return a.colonies.bytes() == b.colonies.bytes() && a.players.bytes() == b.players.bytes() &&
+           a.ships.bytes() == b.ships.bytes() && a.planets.bytes() == b.planets.bytes() &&
+           a.stars.bytes() == b.stars.bytes() && a.rng.seed() == b.rng.seed();
+}
+
+}  // namespace
+
+TEST_CASE("commands: the text form round-trips and names what does not fit", "[commands]") {
+    const Command q = queue({kQueueSpy, kQueueFreighters, -1, -1, -1, -1, -1}, true);
+    CHECK(to_text(q) == "build-queue 0 0 1 -7 -15 -1 -1 -1 -1 -1");
+    CHECK(to_text(buy(12)) == "buy 0 12");
+    for (const Command& c : {q, buy(12)}) {
+        const auto back = parse_command(to_text(c));
+        REQUIRE(back.has_value());
+        CHECK(*back == c);
+    }
+    CHECK(parse_command("  buy   3   7 ").has_value());
+    CHECK(parse_command("").error() == "empty command");
+    CHECK(parse_command("sell 0 1").error().find("unknown command \"sell\"") != std::string::npos);
+    CHECK(parse_command("buy 0").error().find("needs 2 words") != std::string::npos);
+    CHECK(parse_command("buy 9 1").error().find("player \"9\"") != std::string::npos);
+    CHECK(parse_command("buy 0 250").error().find("colony \"250\"") != std::string::npos);
+    CHECK(parse_command("build-queue 0 1 2 -1 -1 -1 -1 -1 -1 -1").error().find("automatic build flag") !=
+          std::string::npos);
+    CHECK(parse_command("build-queue 0 1 0 -1 -1 -1 x -1 -1 -1").error().find("queue slot 3") != std::string::npos);
+}
+
+TEST_CASE("commands: buying pays the cost to buy and stores the missing production as carry", "[commands]") {
+    const TurnRules rules = classic_rules();
+    TurnState s = small_state();
+    const std::uint32_t seed = s.rng.seed();
+    // The spy costs 100 (verified 2026-12-16): 2 x 50 + 5 x 40 + 10 x 10 = 400 BC from zero progress.
+    const CommandResult r = apply_command(s, rules, buy());
+    REQUIRE(r.ok());
+    CHECK(r.bc == 400);
+    CHECK(r.production == 100);
+    CHECK(s.players.u32(kPlayer, 0x32) == 600);
+    CHECK(s.colonies.u16(kColony, 0x12C) == 100);
+    CHECK(s.rng.seed() == seed);  // commands never draw
+
+    const TurnState before = s;
+    const CommandResult again = apply_command(s, rules, buy());
+    CHECK(again.refusal == CommandRefusal::already_bought);
+    CHECK(same_tables(s, before));
+}
+
+TEST_CASE("commands: buying is refused as the original refuses it", "[commands]") {
+    const TurnRules rules = classic_rules();
+    SECTION("short of money: the result names the missing BC (the original's notice says 338 here)") {
+        TurnState s = small_state();
+        s.players.w32(kPlayer, 0x32, 62);
+        const TurnState before = s;
+        const CommandResult r = apply_command(s, rules, buy());
+        CHECK(r.refusal == CommandRefusal::cannot_afford);
+        CHECK(r.bc == 338);
+        CHECK(same_tables(s, before));
+    }
+    SECTION("half done: 2 BC per missing point") {
+        TurnState s = small_state();
+        s.colonies.w16(kColony, 0x125, 60);
+        const CommandResult r = apply_command(s, rules, buy());
+        REQUIRE(r.ok());
+        CHECK(r.bc == 80);
+        CHECK(r.production == 40);
+    }
+    SECTION("housing, trade goods and an empty queue cannot be bought") {
+        for (const std::int16_t q : {kQueueHousing, kQueueTradeGoods, kQueueEmpty}) {
+            TurnState s = small_state();
+            s.colonies.w16(kColony, 0x115, static_cast<std::uint16_t>(q));
+            CHECK(apply_command(s, rules, buy()).refusal == CommandRefusal::not_buyable);
+        }
+    }
+    SECTION("a blockade of the buyer at the star") {
+        TurnState s = small_state();
+        s.stars.w8(0, 0x2A, 1U << kPlayer);
+        CHECK(apply_command(s, rules, buy()).refusal == CommandRefusal::blockaded);
+    }
+    SECTION("someone else's colony, a free slot, an outpost, an unknown empire") {
+        TurnState s = small_state();
+        CHECK(apply_command(s, rules, Command{.player = 1, .order = BuyProduction{.colony = kColony}}).refusal ==
+              CommandRefusal::not_owner);
+        CHECK(apply_command(s, rules, buy(5)).refusal == CommandRefusal::unknown_colony);
+        CHECK(apply_command(s, rules, Command{.player = 4, .order = BuyProduction{.colony = kColony}}).refusal ==
+              CommandRefusal::unknown_player);
+        s.colonies.w8(kColony, 6, 1);
+        CHECK(apply_command(s, rules, buy()).refusal == CommandRefusal::outpost);
+    }
+}
+
+TEST_CASE("commands: the build queue takes what the build screen could have put there", "[commands]") {
+    const TurnRules rules = classic_rules();
+    SECTION("gaps are closed, the flag is written") {
+        TurnState s = small_state();
+        const CommandResult r = apply_command(s, rules, queue({-1, kQueueTradeGoods, -1, kQueueSpy, -1, -1, -1}, true));
+        REQUIRE(r.ok());
+        CHECK(queue_of(s) == std::array<std::int16_t, kQueueSlots>{kQueueTradeGoods, kQueueSpy, -1, -1, -1, -1, -1});
+        CHECK(s.colonies.u8(kColony, 0x129) == 1);
+    }
+    SECTION("a building needs its technology; with it, it goes in once") {
+        TurnState s = small_state();
+        CHECK(apply_command(s, rules, queue({5, -1, -1, -1, -1, -1, -1})).refusal ==
+              CommandRefusal::item_not_available);
+        s.players.w8(kPlayer, 0x117 + rules.ai.building_tech[5], 3);
+        CHECK(apply_command(s, rules, queue({5, 5, -1, -1, -1, -1, -1})).refusal == CommandRefusal::duplicate_item);
+        CHECK(apply_command(s, rules, queue({5, kQueueRepeat, kQueueSpy, -1, -1, -1, -1})).ok());
+        CHECK(queue_of(s)[0] == 5);
+    }
+    SECTION("markers and specials") {
+        TurnState s = small_state();
+        CHECK(apply_command(s, rules, queue({kQueueRepeat, -1, -1, -1, -1, -1, -1})).refusal ==
+              CommandRefusal::misplaced_repeat);
+        CHECK(apply_command(s, rules, queue({kQueueHousing, kQueueRepeat, -1, -1, -1, -1, -1})).refusal ==
+              CommandRefusal::misplaced_repeat);
+        CHECK(apply_command(s, rules, queue({kQueueHousing, kQueueHousing, -1, -1, -1, -1, -1})).refusal ==
+              CommandRefusal::duplicate_item);
+        CHECK(apply_command(s, rules, queue({kQueueFreighters, -1, -1, -1, -1, -1, -1})).refusal ==
+              CommandRefusal::item_not_available);
+        s.players.w8(kPlayer, 0x15C, 3);
+        CHECK(apply_command(s, rules, queue({kQueueFreighters, kQueueFreighters, kQueueSpy, kQueueSpy, -1, -1, -1}))
+                  .ok());
+        CHECK(apply_command(s, rules, queue({-11, -1, -1, -1, -1, -1, -1})).refusal == CommandRefusal::unsupported);
+        CHECK(apply_command(s, rules, queue({-50, -1, -1, -1, -1, -1, -1})).refusal == CommandRefusal::unsupported);
+        CHECK(apply_command(s, rules, queue({-30, -1, -1, -1, -1, -1, -1})).refusal == CommandRefusal::bad_item);
+        CHECK(apply_command(s, rules, queue({60, -1, -1, -1, -1, -1, -1})).refusal == CommandRefusal::bad_item);
+    }
+    SECTION("building 11: no more often than free planets at the star") {
+        TurnState s = small_state();
+        s.players.w8(kPlayer, 0x117 + rules.ai.building_tech[kColonyBaseBuilding], 3);
+        CHECK(apply_command(s, rules, queue({kColonyBaseBuilding, -1, -1, -1, -1, -1, -1})).ok());
+        CHECK(apply_command(s, rules, queue({kColonyBaseBuilding, kColonyBaseBuilding, -1, -1, -1, -1, -1})).refusal ==
+              CommandRefusal::duplicate_item);
+    }
+    SECTION("ships under construction: kept, reordered or dropped (then released); never invented") {
+        TurnState s = small_state();
+        s.ships.w8(2, 0x64, 6);
+        s.ships.w16(2, 0x65, 0);
+        s.colonies.w16(kColony, 0x117, static_cast<std::uint16_t>(-102));
+        CHECK(apply_command(s, rules, queue({kQueueSpy, -103, -1, -1, -1, -1, -1})).refusal ==
+              CommandRefusal::ship_not_queued);
+        REQUIRE(apply_command(s, rules, queue({-102, kQueueSpy, -1, -1, -1, -1, -1})).ok());
+        CHECK(s.ships.u8(2, 0x64) == 6);
+        s.ships.w16(2, 0x74, 3);  // an officer on board: not modelled yet
+        CHECK(apply_command(s, rules, queue({kQueueSpy, -1, -1, -1, -1, -1, -1})).refusal ==
+              CommandRefusal::unsupported);
+        s.ships.w16(2, 0x74, 0xFFFF);
+        REQUIRE(apply_command(s, rules, queue({kQueueSpy, -1, -1, -1, -1, -1, -1})).ok());
+        CHECK(s.ships.u8(2, 0x64) == 5);
+        CHECK(s.ships.u16(2, 0x65) == 0xFFFF);
+    }
+    SECTION("a bought first item stays first; a refused order changes nothing") {
+        TurnState s = small_state();
+        REQUIRE(apply_command(s, rules, buy()).ok());
+        const TurnState before = s;
+        CHECK(apply_command(s, rules, queue({kQueueTradeGoods, kQueueSpy, -1, -1, -1, -1, -1})).refusal ==
+              CommandRefusal::bought_item_locked);
+        CHECK(same_tables(s, before));
+        CHECK(apply_command(s, rules, queue({kQueueSpy, kQueueTradeGoods, -1, -1, -1, -1, -1})).ok());
+    }
+}

@@ -17,7 +17,9 @@
 
 namespace openmoo2::save {
 
-inline constexpr std::uint32_t kSidecarFormatVersion = 1;
+// Version 2 (#184) added the `command` journal; version 1 files are read as they are (no journal).
+inline constexpr std::uint32_t kSidecarFormatVersion = 2;
+inline constexpr std::size_t kSidecarCommandMax = 200;  // longest journal line value
 inline constexpr std::string_view kSidecarSuffix = ".openmoo2";
 inline constexpr std::string_view kClassicRulesetId = "classic-1.31";
 
@@ -50,6 +52,9 @@ struct Sidecar {
     std::vector<std::string> options{};
     std::string rules_hash{};  // 64 lower-case hex digits
     std::string save_sha256{};
+    // The command journal (`command` lines): the text form of every player command the program applied to this game,
+    // each prefixed with the stardate x 10 it was given at (docs/design/commands.md "Journal"), oldest first.
+    std::vector<std::string> journal{};
     // Keys of a newer format version that this reader does not know, kept in file order and written back unchanged.
     std::vector<std::pair<std::string, std::string>> unknown{};
     bool from_newer = false;  // format_version above kSidecarFormatVersion: the caller warns

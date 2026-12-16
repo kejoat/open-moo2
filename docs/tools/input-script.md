@@ -107,3 +107,7 @@ openmoo2 --headless --classic --mute --skip-intro --data DIR --load game.GAM --t
 
 `--save-to` and `--auto-save-dir` need no `--load` (a new game from the menu); `--turns` still does.
 
+`--order TEXT` (repeatable, needs `--load`) applies a player command right after loading and before `--turns`, e.g.
+`--order "buy 0 2"` or `--order "build-queue 0 2 0 -7 -15 -1 -1 -1 -1 -1"` (text form and refusal codes:
+[`../design/commands.md`](../design/commands.md)); a refused command ends the program with exit code 1 and the reason.
+

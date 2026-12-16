@@ -120,6 +120,11 @@ public:
     // BC a queue code costs colony `c` and the largest population `player`'s race can have on `planet`.
     [[nodiscard]] int item_cost(int c, int q) const { return product_cost(c, q); }
     [[nodiscard]] int max_population(int planet, int player) const { return max_pop_for_player(planet, player); }
+    // BC to buy the rest of queue item `q` with `progress` points done (economy.buy_rate per missing point in three
+    // bands); 0 for the codes that cannot be bought (empty, trade goods, housing, -37, -38) and for a finished item.
+    [[nodiscard]] int cost_to_buy(int c, int q, int progress) const;
+    // The same for the colony's first queue item and its stored progress (+0x125).
+    [[nodiscard]] int cost_to_buy(int c) const;
 
     // ---- for the AI planner (docs/re/ai-colonies.md) ----
     // Production factor in quarters (4 = no penalty) of a pop of `race` on the colony's planet.
