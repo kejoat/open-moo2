@@ -203,6 +203,23 @@ TEST_CASE("leaders screen: the screen equals DOSBox captures of the original (ne
             compare(frame.value_or(0));
         }
         INFO("best frame " << best_frame);
+        if (const std::string dump = content::environment_variable("OPENMOO2_LEADERS_SCREEN_DUMP"); !dump.empty()) {
+            // The remake's picture of the case at its best frame, for looking at the differences by eye.
+            screen.set_system_frame(best_frame);
+            ui::Surface shown;
+            screen.draw(shown);
+            const formats::Palette palette = shown.rgb_palette();
+            std::vector<std::uint8_t> rgb;
+            for (std::int32_t y = 0; y < 480; ++y) {
+                for (std::int32_t x = 0; x < 640; ++x) {
+                    const formats::Rgb c = palette.colors[shown.pixels().at({x, y})];
+                    rgb.insert(rgb.end(), {c.r, c.g, c.b});
+                }
+            }
+            const auto encoded = formats::encode_png_rgb(640, 480, rgb);
+            std::ofstream out(content::from_utf8(dump) / ("case" + std::to_string(checked) + ".png"), std::ios::binary);
+            out.write(reinterpret_cast<const char*>(encoded.data()), static_cast<std::streamsize>(encoded.size()));
+        }
         INFO(save_path << " vs " << capture_path << ": " << equal << " equal, " << differ << " differ (first at "
                        << first.x << "," << first.y << ")");
         CHECK(differ == 0);

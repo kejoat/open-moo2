@@ -117,7 +117,7 @@ TEST_CASE("leaders screen: the pointer on a star scans it, a click on a colony s
     view.map_scale = 15;
     for (std::int32_t k = 0; k < 3; ++k) {
         sim::LeadersStar star;
-        star.map.x = static_cast<std::int16_t>(100 + 200 * k);
+        star.map.x = static_cast<std::uint16_t>(100 + 200 * k);
         star.map.y = 100;
         view.stars.push_back(star);
     }
