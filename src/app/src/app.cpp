@@ -21,7 +21,9 @@
 #include <vector>
 
 #include "openmoo2/app/input_script.hpp"
+#include "openmoo2/app/settings_store.hpp"
 #include "openmoo2/audio/stream.hpp"
+#include "openmoo2/audio/volume_sink.hpp"
 #include "openmoo2/content/data_files.hpp"
 #include "openmoo2/content/edition.hpp"
 #include "openmoo2/content/error.hpp"
@@ -59,6 +61,7 @@
 #include "openmoo2/ui/pointer.hpp"
 #include "openmoo2/ui/research_screen.hpp"
 #include "openmoo2/ui/screen_stack.hpp"
+#include "openmoo2/ui/settings_screen.hpp"
 #include "openmoo2/ui/ship_design_screen.hpp"
 #include "openmoo2/ui/star_system_popup.hpp"
 #include "openmoo2/ui/surface.hpp"
@@ -802,6 +805,19 @@ std::string end_turn(Session& session) {
             return err;
         }
     }
+    // Comfort setting (#161): an own slot before every turn end. A failure is logged, the turn goes on.
+    if (!session.turn_save_dir.empty()) {
+        save::SaveFile copy = *session.save;
+        copy.header.description = "Auto-save";
+        std::error_code ec;
+        std::filesystem::create_directories(session.turn_save_dir, ec);
+        const std::filesystem::path path = session.turn_save_dir / "AUTOSAVE.GAM";
+        if (std::string err = write_game_save(session, copy, path); !err.empty()) {
+            OPENMOO2_LOG_WARN("app", "auto-save of every turn: {}", err);
+        } else {
+            OPENMOO2_LOG_INFO("app", "auto-save of every turn written to {}", log::path_str(path));
+        }
+    }
     // The nebula pictures are not in a save: the movement step reads them from the player's data.
     if (session.files) {
         auto galaxy = save::to_game_state(*session.save, session.save_name);
@@ -1053,6 +1069,18 @@ ui::VideoLoader make_video_loader(content::DataFiles& files, audio::AudioSink& s
     };
 }
 
+Expected<std::unique_ptr<ui::Screen>, std::string> open_settings_screen(Session& session, const ComfortSettings& values,
+                                                                        ui::SettingsHandler handler) {
+    if (!session.assets) {
+        return Unexpected<std::string>{"the settings screen needs the game's fonts: no data folder is open"};
+    }
+    auto fonts = session.assets->fonts();
+    if (!fonts) {
+        return Unexpected<std::string>{fonts.error()};
+    }
+    return std::unique_ptr<ui::Screen>{std::make_unique<ui::SettingsScreen>(*fonts, values, std::move(handler))};
+}
+
 std::unique_ptr<ui::Screen> open_startup_videos(const Options& options, content::DataFiles& files,
                                                 audio::AudioSink& sink) {
     if (options.skip_intro) {
@@ -1089,7 +1117,36 @@ Expected<std::shared_ptr<const content::GameRules>, std::string> load_rules(cons
     return std::make_shared<const content::GameRules>(std::move(*rules));
 }
 
-int run(const Options& options) {
+int run(const Options& cli_options) {
+    // Comfort settings (#161): the file of the user, then the command line on top. Headless runs read no file unless
+    // --settings names one, so tests never depend on or change the user's settings.
+    std::filesystem::path settings_file;
+    if (!cli_options.settings_file.empty()) {
+        settings_file = content::from_utf8(cli_options.settings_file);
+    } else if (!cli_options.headless) {
+        settings_file = default_settings_file();
+    }
+    ComfortSettings stored = default_comfort_settings();
+    if (!settings_file.empty()) {
+        const LoadedSettings loaded = load_settings(settings_file);
+        for (const std::string& w : loaded.warnings) {
+            OPENMOO2_LOG_WARN("app", "settings: {}", w);
+        }
+        stored = loaded.settings;
+        OPENMOO2_LOG_INFO("app", "comfort settings {} '{}'", loaded.found ? "read from" : "not found, defaults;",
+                          log::path_str(settings_file));
+    }
+    const bool classic_mode = cli_options.presentation == Presentation::classic;
+    ComfortSettings comfort = effective_comfort_settings(stored, classic_mode);
+    Options options = cli_options;
+    options.skip_intro = options.skip_intro || comfort.skip_intro;
+    options.video_letterbox = options.video_letterbox || (comfort.video_letterbox && !classic_mode);
+    const auto turn_dir = [&options](const ComfortSettings& c) {
+        if (!c.auto_save_every_turn) {
+            return std::filesystem::path{};
+        }
+        return options.auto_save_dir.empty() ? default_saves_dir() : content::from_utf8(options.auto_save_dir);
+    };
     OPENMOO2_LOG_SCOPE("app::run", "mode={} headless={} frames={} load={}",
                        options.presentation == Presentation::classic ? "classic" : "modern", options.headless,
                        options.frames, options.load);
@@ -1121,6 +1178,7 @@ int run(const Options& options) {
         return 1;
     }
     session.rules = std::move(*rules);
+    session.turn_save_dir = turn_dir(comfort);
     std::unique_ptr<ui::Screen> base;
     std::unique_ptr<ui::Screen> colony;    // --colony: the colony screen over the map
     std::unique_ptr<ui::Screen> research;  // --research: the research box over the map
@@ -1243,12 +1301,19 @@ int run(const Options& options) {
                              .vsync = options.vsync && !options.headless});
     // Declared after the platform and before the stack: players close the sink when the stack goes away.
     std::unique_ptr<audio::AudioSink> sink;
-    if (options.mute || options.headless) {
-        sink = std::make_unique<audio::NullSink>();
-    } else {
-        sink = std::make_unique<platform::AudioStream>();
+    {
+        std::unique_ptr<audio::AudioSink> device;
+        if (options.mute || options.headless) {
+            device = std::make_unique<audio::NullSink>();
+        } else {
+            device = std::make_unique<platform::AudioStream>();
+        }
+        sink = std::make_unique<audio::VolumeSink>(std::move(device), comfort.effects_volume);
     }
+    auto& volume_sink = static_cast<audio::VolumeSink&>(*sink);
     ui::ScreenStack stack;
+    stack.set_fade_speed(comfort.fade_speed);
+    stack.set_animation_speed(comfort.animation_speed);
     stack.push(std::move(base));
     if (research) {
         stack.push(std::move(research));
@@ -1274,6 +1339,47 @@ int run(const Options& options) {
             }
         }
     }
+    // The settings screen (F10, Modern): live effects on the sink and the stack, the file is written when it closes.
+    const ui::SettingsHandler on_settings = [&](const ComfortSettings& values, bool final) {
+        stored = values;
+        comfort = effective_comfort_settings(stored, classic_mode);
+        volume_sink.set_volume(comfort.effects_volume);
+        stack.set_fade_speed(comfort.fade_speed);
+        stack.set_animation_speed(comfort.animation_speed);
+        session.turn_save_dir = turn_dir(comfort);
+        if (final && !settings_file.empty()) {
+            if (const std::string err = save_settings(settings_file, stored); !err.empty()) {
+                report_error(err);
+            } else {
+                OPENMOO2_LOG_INFO("app", "comfort settings written to '{}'", log::path_str(settings_file));
+            }
+        }
+    };
+    const auto open_settings = [&]() {
+        if (classic_mode || stack.fading() || stack.empty() || stack.top()->name() == "settings" ||
+            stack.top()->name() == "video") {
+            return false;
+        }
+        auto screen = open_settings_screen(session, stored, on_settings);
+        if (!screen) {
+            OPENMOO2_LOG_INFO("app", "settings screen not opened: {}", screen.error());
+            return false;
+        }
+        stack.push(std::move(*screen));
+        return true;
+    };
+    // Keys go through here: F10 opens the settings screen (also from an input script), everything else to the stack.
+    const auto deliver_key = [&](const ui::InputEvent& ev) {
+        if (ev.type == ui::InputEvent::Type::key_down && ev.key == ui::Key::function && ev.number == 10 &&
+            open_settings()) {
+            return;
+        }
+        stack.handle(ev);
+    };
+    if (options.settings_screen && !open_settings()) {
+        report_error("--settings-screen: the screen could not be opened (it needs the game's data folder)");
+        return 1;
+    }
     const render::ScalingSettings scaling = scaling_for(options.presentation);
     ui::Surface surface;
     render::Framebuffer8 canvas;
@@ -1295,7 +1401,7 @@ int run(const Options& options) {
                     if (e.key == platform::keys::f11) {
                         window.toggle_fullscreen();  // the program's key, never a screen's
                     } else {
-                        stack.handle(key_event(e.key, e.modifiers));
+                        deliver_key(key_event(e.key, e.modifiers));
                     }
                     break;
                 case platform::EventType::mouse_move:
@@ -1325,7 +1431,11 @@ int run(const Options& options) {
             if (scripted.type != ui::InputEvent::Type::key_down) {
                 mouse = scripted.pos;  // like a platform mouse event: the pointer appears at the scripted position
             }
-            stack.handle(scripted);
+            if (scripted.type == ui::InputEvent::Type::key_down) {
+                deliver_key(scripted);
+            } else {
+                stack.handle(scripted);
+            }
         }
         if (stack.finished()) {
             break;

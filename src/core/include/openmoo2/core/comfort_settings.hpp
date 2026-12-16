@@ -1,0 +1,57 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+#pragma once
+// Comfort settings (#161, docs/design/settings.md): per-user preferences that never change a game result, are never
+// stored in a save and are no rule options. This header is the pure part (values, ranges, the text file format);
+// reading and writing the file is app::settings_store.
+#include <string>
+#include <string_view>
+#include <vector>
+
+namespace openmoo2 {
+
+struct ComfortSettings {
+    // Volumes in percent, 0 (silent) .. 100 (as recorded).
+    int music_volume = 100;
+    int effects_volume = 100;
+    int voice_volume = 100;
+    // Speed in percent of the original's: 100 = as the original. Fades: 0 = no fades at all, 25 .. 400 otherwise.
+    int fade_speed = 100;
+    // Animations and the screen clock (blinking, scrolling, ...), 25 .. 400; videos always play at their own speed.
+    int animation_speed = 100;
+    bool skip_intro = false;            // no start-up videos
+    bool auto_save_every_turn = false;  // an own auto-save slot before every turn end, on top of the original's cadence
+    bool video_letterbox = false;       // Modern: scale videos to the largest size that fits
+
+    friend bool operator==(const ComfortSettings&, const ComfortSettings&) = default;
+};
+
+inline constexpr int kVolumeMin = 0;
+inline constexpr int kVolumeMax = 100;
+inline constexpr int kFadeSpeedMax = 400;
+inline constexpr int kAnimationSpeedMin = 25;
+inline constexpr int kAnimationSpeedMax = 400;
+
+// The values of a fresh install = the original's behaviour.
+[[nodiscard]] inline ComfortSettings default_comfort_settings() noexcept {
+    return {};
+}
+
+// The settings Classic really uses (ADR 0004, ADR 0006): everything that changes how the game looks or plays stays as
+// in the original (fade, animation speed, video scaling, the extra auto-save); only the device-level comforts
+// (volumes, skipping the start-up videos) are taken from the user's file.
+[[nodiscard]] ComfortSettings effective_comfort_settings(const ComfortSettings& stored, bool classic) noexcept;
+
+struct ComfortParse {
+    ComfortSettings settings{};
+    std::vector<std::string> warnings{};  // one sentence per problem line: names the line, the key and the value
+};
+
+// The text file: `key = value` lines, `#` or `;` starts a comment line, keys are case-insensitive. An unknown key, a
+// value out of range or not understood, and a line without `=` give a warning and leave that setting at its default.
+[[nodiscard]] ComfortParse parse_comfort_settings(std::string_view text);
+
+// The text of the file for `settings`, with a comment per key (what it does and the allowed values).
+[[nodiscard]] std::string format_comfort_settings(const ComfortSettings& settings);
+
+}  // namespace openmoo2

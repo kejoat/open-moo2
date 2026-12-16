@@ -66,6 +66,8 @@ public:
     // One step of the screen clock (ScreenStack::kTicksPerSecond); only the top screen ticks. A screen that ends by
     // itself (a video that has played to the end) answers with a transition.
     virtual Transition tick() { return Transition::stay(); }
+    // False for screens that keep their own time (a video): the animation speed setting does not scale their clock.
+    [[nodiscard]] virtual bool scales_with_animation_speed() const noexcept { return true; }
     // The pointer cursor number (ui/pointer.hpp: 1..20, kPointerNone = none) at a screen pixel. The original's screens
     // register regions with a cursor number each (the last matching region wins); the default is the normal pointer.
     [[nodiscard]] virtual int pointer_cursor(render::Point /*at*/) const noexcept { return kPointerNormal; }

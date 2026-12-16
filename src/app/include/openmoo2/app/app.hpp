@@ -28,6 +28,7 @@
 #include "openmoo2/sim/turn.hpp"
 #include "openmoo2/ui/input.hpp"
 #include "openmoo2/ui/screen.hpp"
+#include "openmoo2/ui/settings_screen.hpp"
 #include "openmoo2/ui/video.hpp"
 
 namespace openmoo2::content {
@@ -94,6 +95,9 @@ struct Session {
     // multiple of 4, as the original does). Empty = no auto-save: the original writes into its own game folder, the
     // remake has no save folder setting yet, so it never writes there unasked.
     std::filesystem::path auto_save_dir{};
+    // Comfort setting "auto-save every turn" (#161): the folder that gets AUTOSAVE.GAM (+ sidecar) before every turn
+    // end, on top of the cadence above. Empty = off.
+    std::filesystem::path turn_save_dir{};
     // Called after a turn end in which the end-of-game checks found the game over (docs/re/council.md section 6). The
     // score screen and the end clips are not ported: without a hook the program only logs it and the turns go on.
     std::function<void(const GameEnd&)> game_over_hook{};
@@ -214,6 +218,12 @@ struct NewGameChoices {
 // The ship design screen of the loaded save for its current player, opened on design slot `slot` (0..5); read-only.
 [[nodiscard]] Expected<std::unique_ptr<ui::Screen>, std::string> open_ship_design_screen(Session& session,
                                                                                          int slot = 0);
+
+// The comfort settings screen (F10, Modern; #161) over the open screens. `session.assets` must be open (the fonts); the
+// handler is called with the values after each change and when the screen closes. Errors name the missing data.
+[[nodiscard]] Expected<std::unique_ptr<ui::Screen>, std::string> open_settings_screen(Session& session,
+                                                                                      const ComfortSettings& values,
+                                                                                      ui::SettingsHandler handler);
 
 // Loader of video clips from the data folder: reads the file `NAME.LBX` (any letter case) whole and opens it as a clip
 // that plays its sound into `sink`. A clip that is not there or not a supported Smacker file is an error naming it.

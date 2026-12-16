@@ -20,6 +20,7 @@ openmoo2_add_module(ui
         src/research_screen.cpp
         src/rules_screen.cpp
         src/screen_stack.cpp
+        src/settings_screen.cpp
         src/ship_design_screen.cpp
         src/star_system_popup.cpp
         src/surface.cpp

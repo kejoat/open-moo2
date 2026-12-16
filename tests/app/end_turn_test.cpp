@@ -134,6 +134,22 @@ TEST_CASE("app: the auto-save is written before every turn end whose stardate x 
     CHECK_FALSE(fs::exists(dir / "SAVE10.GAM"));
 }
 
+TEST_CASE("app: the comfort setting writes AUTOSAVE.GAM before every turn end (#161)", "[app][turn][settings]") {
+    Game g;
+    setup(g, "openmoo2-end-turn-every-turn");
+    const fs::path dir = g.path.parent_path() / "every";
+    g.session.turn_save_dir = dir;  // the folder does not exist yet: the turn creates it
+    REQUIRE(app::open_galaxy_map(g.options, g.session));
+    REQUIRE(app::end_turn(g.session).empty());  // 35000
+    auto first = save::load_save_with_sidecar(dir / "AUTOSAVE.GAM");
+    REQUIRE(first.has_value());
+    CHECK(first->save.header.stardate_x10 == 35000);
+    REQUIRE(app::end_turn(g.session).empty());  // 35001: not a cadence turn, the slot is written anyway
+    auto second = save::load_save_with_sidecar(dir / "AUTOSAVE.GAM");
+    REQUIRE(second.has_value());
+    CHECK(second->save.header.stardate_x10 == 35001);
+}
+
 TEST_CASE("app: the end-of-game checks find a game without a human empire over (#178)", "[app][turn]") {
     Game g;
     setup(g, "openmoo2-end-turn-over");

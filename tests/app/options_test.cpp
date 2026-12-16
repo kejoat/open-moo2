@@ -199,3 +199,10 @@ TEST_CASE("the save-to and auto-save-dir options need a value and --load (#176, 
     CHECK(parse({"--auto-save-dir", "saves"}).error.empty());  // also for a new game started from the menu
     CHECK(parse({"--save-to", "x.GAM"}).error.empty());
 }
+
+TEST_CASE("settings options: --settings FILE and --settings-screen", "[app][options][settings]") {
+    CHECK(parse({"--settings", "s.ini"}).options.settings_file == "s.ini");
+    CHECK(parse({"--settings"}).error.find("needs a value") != std::string::npos);
+    CHECK(parse({"--settings-screen"}).options.settings_screen);
+    CHECK(parse({"--classic", "--settings-screen"}).error.find("Modern") != std::string::npos);
+}

@@ -18,7 +18,7 @@ void ScreenStack::push(std::unique_ptr<Screen> screen) {
 
 std::int32_t ScreenStack::fade_step() const noexcept {
     // Step 1 shows at once, then one more every 12 / 7 ticks (two frames of 70 Hz at 60 ticks a second).
-    return std::min(kFadeSteps, 1 + fade_ticks_ * 7 / 12);
+    return std::min(kFadeSteps, 1 + fade_ticks_ * 7 * fade_speed_ / 1200);
 }
 
 std::int32_t ScreenStack::fade_level() const noexcept {
@@ -43,7 +43,8 @@ void ScreenStack::handle(const InputEvent& event) {
 void ScreenStack::tick() {
     if (phase_ != Phase::none) {
         ++fade_ticks_;
-        if (1 + fade_ticks_ * 7 / 12 > kFadeSteps) {  // the last level (black / full) has been shown for a step
+        if (1 + fade_ticks_ * 7 * fade_speed_ / 1200 >
+            kFadeSteps) {  // the last level (black / full) has been shown for a step
             fade_ticks_ = 0;
             if (phase_ == Phase::out) {
                 const bool fade_in = pending_.fade_in;
@@ -58,8 +59,24 @@ void ScreenStack::tick() {
         }
         return;
     }
-    if (!finished()) {
+    if (finished()) {
+        return;
+    }
+    if (animation_speed_ == 100 || !screens_.back()->scales_with_animation_speed()) {
         apply(screens_.back()->tick());
+        return;
+    }
+    // Animation speed: the top screen gets animation_speed_ / 100 clock steps per tick (at most 8, so a very high
+    // setting cannot stall a frame); a transition ends the burst.
+    animation_credit_ += animation_speed_;
+    for (int n = 0; n < 8 && animation_credit_ >= 100 && !finished() && phase_ == Phase::none; ++n) {
+        animation_credit_ -= 100;
+        const std::size_t depth = screens_.size();
+        apply(screens_.back()->tick());
+        if (screens_.size() != depth) {
+            animation_credit_ = 0;
+            break;
+        }
     }
 }
 
@@ -82,6 +99,10 @@ int ScreenStack::pointer_cursor(render::Point at) const noexcept {
 }
 
 void ScreenStack::apply(Transition t) {
+    if (fade_speed_ == 0) {
+        t.fade_out = false;  // fades switched off: the transition happens at once
+        t.fade_in = false;
+    }
     if (t.fade_out && t.kind != Transition::Kind::stay && t.kind != Transition::Kind::quit) {
         phase_ = Phase::out;
         fade_ticks_ = 0;

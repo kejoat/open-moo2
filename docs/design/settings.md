@@ -1,0 +1,73 @@
+# Comfort settings (#161, owner decision C3)
+
+Per-user preferences that **never change a game result**: they are not rule options (those are chosen before a game
+starts, ADR 0006), never stored in a save or its sidecar, and never touch parity tests. The set is the owner's list of
+2026-12-15 (`open-decisions.md` C3).
+
+## The settings
+
+| Key | Values | Default | Effect | Where wired |
+|---|---|---|---|---|
+| `music_volume` | 0..100 % | 100 | music; stored now, applies when in-game music plays | `ComfortSettings` (no music playback exists yet) |
+| `effects_volume` | 0..100 % | 100 | sound effects; **videos use it for now** | `audio::VolumeSink` around the video sink (`app::run`) |
+| `voice_volume` | 0..100 % | 100 | voices; stored now, applies when voices play | `ComfortSettings` (no voice playback exists yet) |
+| `fade_speed` | 0 or 25..400 % | 100 | speed of the fades between screens (docs/re/new-game.md "Fades"); 0 = no fades, a transition happens at once | `ui::ScreenStack::set_fade_speed` |
+| `animation_speed` | 25..400 % | 100 | the screen clock (blinking, animations): the top screen gets `speed/100` clock steps per tick; videos keep their own time (`Screen::scales_with_animation_speed`) | `ui::ScreenStack::set_animation_speed` |
+| `skip_intro` | true/false | false | no start-up videos (`--skip-intro` does the same) | `Options::skip_intro` |
+| `auto_save_every_turn` | true/false | false | an own slot `AUTOSAVE.GAM` (+ sidecar) written **before every turn end**, on top of the original's slot-10 cadence (every 4th turn, `--auto-save-dir`). Folder: `--auto-save-dir`, else `.../OpenMOO2/saves` next to the data folder. A write failure is logged, the turn goes on | `Session::turn_save_dir`, `app::end_turn` |
+| `video_letterbox` | true/false | false | videos scaled to the largest size that fits (#57; `--video-letterbox` does the same) | `Options::video_letterbox` |
+
+The input extras of ADR 0004 (pointer style, key bindings) are not part of this first set: `--pointer` stays a command
+line option.
+
+## Classic
+
+Classic keeps the original's defaults (`effective_comfort_settings(stored, classic = true)`): fade speed, animation
+speed, video scaling and the extra auto-save are forced to the original's values whatever the file says. Only the
+device-level comforts apply in Classic, because the original has them too: the volumes and skipping the start-up videos
+(the original's `/skipintro`). The settings screen is not offered in Classic (the file can still be edited).
+
+## The file
+
+`settings.ini`, text, `key = value` lines, `#` or `;` comments, case-insensitive keys (`core/comfort_settings.hpp`).
+Unknown keys and invalid values are logged as warnings (naming file, line, key, value) and that setting keeps its
+default; a missing file means all defaults. It is written through a temporary file and renamed. The commented file is
+written when the settings screen closes.
+
+| Platform | Folder |
+|---|---|
+| Windows | `%APPDATA%\OpenMOO2\` |
+| Linux | `$XDG_CONFIG_HOME/OpenMOO2/`, else `~/.config/OpenMOO2/` |
+| macOS | `~/Library/Application Support/OpenMOO2/` |
+
+`OPENMOO2_CONFIG_DIR` replaces the folder; `--settings FILE` names the file itself. **Headless runs (`--headless`)
+read no file unless `--settings` is given**, so tests never depend on or change the user's settings. Command line flags
+(`--skip-intro`, `--video-letterbox`, `--mute`) are applied on top of the file and are never written back.
+
+## The settings screen
+
+`ui::SettingsScreen` (`ui/settings_screen.hpp`), **F10** in the game (Modern, not during a video or fade; also from an
+input script) or `--settings-screen` at the start (needs the data folder: it draws with the game's fonts). A remake-only
+screen in the remake's own style: no pictures of the original, a dark panel with its own palette and the game's fonts;
+it is opaque and sets no pointer images (Modern uses the system pointer). It follows the screen pattern of
+[`ui-screens.md`](ui-screens.md): a `Screen` with `handle` / `draw`, pure helper functions (`settings_step`,
+`settings_click`, `settings_row_at`) for tests, and a handler that the app installs.
+
+Keys: Up/Down/Tab move the focus, Left/Right step the value, Space/Enter switch a box, cycle a choice or press a
+button, Escape or F10 close. Mouse: click or drag a slider, click a choice or box, buttons. Volumes step by 10, speeds
+choose from Off/Slow/Normal/Fast (a hand-edited value in between steps to the next listed one). Changes apply live
+(volume of videos, fades, animation speed, the auto-save folder); skip intro and video scaling apply at the next start.
+**Defaults** restores the original's values; **Close** (and Escape) writes the file. Labels are English; German texts
+follow with the translation files (C5).
+
+## Tests
+
+`tests/core/comfort_settings_test.cpp`, `tests/audio/volume_sink_test.cpp`, `tests/ui/settings_screen_test.cpp`,
+`tests/ui/screen_stack_test.cpp` (animation and fade speed), `tests/app/settings_store_test.cpp`,
+`tests/app/options_test.cpp`. Screenshots: `openmoo2 --headless --data DIR --settings FILE --settings-screen
+--snap-at N out.png`.
+
+## Not yet
+
+Music and voice volumes have nothing to scale until music and voice playback exist (the settings are stored and
+shown). Other interface comforts of the catalogue come after 1.0 (C3).

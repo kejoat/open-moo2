@@ -38,6 +38,11 @@ public:
     [[nodiscard]] std::int32_t fade_level() const noexcept;
     [[nodiscard]] bool fading() const noexcept { return phase_ != Phase::none; }
     static constexpr std::int32_t kFadeSteps = 10;
+    // Comfort settings (#161): fade speed in percent of the original's (100 = as the original, 0 = no fades: a
+    // transition is applied at once) and animation speed in percent (scales the clock of the top screen, except for
+    // screens that keep their own time, e.g. videos).
+    void set_fade_speed(std::int32_t percent) noexcept { fade_speed_ = percent < 0 ? 0 : percent; }
+    void set_animation_speed(std::int32_t percent) noexcept { animation_speed_ = percent < 1 ? 1 : percent; }
 
 private:
     void apply(Transition transition);
@@ -50,6 +55,9 @@ private:
     Phase phase_ = Phase::none;
     std::int32_t fade_ticks_ = 0;
     Transition pending_{};  // the transition waiting for the end of the fade-out
+    std::int32_t fade_speed_ = 100;
+    std::int32_t animation_speed_ = 100;
+    std::int32_t animation_credit_ = 0;  // percent points collected towards the next screen tick
 };
 
 }  // namespace openmoo2::ui
