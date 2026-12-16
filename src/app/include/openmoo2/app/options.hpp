@@ -34,6 +34,8 @@ struct Options {
     std::string rules_dir{};              // rule tables (data/rules); empty = next to the program
     std::optional<std::uint32_t> seed{};  // --seed: galaxy seed of a new game (default: from the clock; tests)
     std::int64_t colony = -1;    // >= 0: open the colony screen of this colony slot over the map (needs --load)
+    std::int64_t turns = 0;      // --turns N: end N turns right after loading (needs --load; tests)
+    std::string save_to{};       // --save-to FILE: write the game (original format + sidecar) after every turn end
     bool colonies = false;       // open the colonies list over the map (needs --load)
     bool research = false;       // open the research box over the map (needs --load)
     bool planets = false;        // open the planets list over the map (needs --load)

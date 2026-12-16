@@ -1,0 +1,78 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+// apply_turn_state, the inverse of to_turn_state (issue #174). Synthetic data only.
+#include "openmoo2/save/turn_state.hpp"
+
+#include <catch2/catch_test_macros.hpp>
+
+#include "openmoo2/save/economy_state.hpp"
+#include "synthetic_save.hpp"
+
+using namespace openmoo2;
+
+namespace {
+
+save::SaveFile valid_save() {
+    save::Bytes b = test::synthetic_save_bytes(11);
+    b[save::kDifficultyOffset] = 2;
+    b[0x25B] = 40;  // colony high-water mark
+    b[0x25C] = 0;
+    auto parsed = save::parse_save(b, "s.gam");
+    REQUIRE(parsed.has_value());
+    return std::move(*parsed);
+}
+
+}  // namespace
+
+TEST_CASE("turn state: an unchanged state writes a byte-identical save", "[save][turn]") {
+    save::SaveFile s = valid_save();
+    const auto before = save::serialize_save(s);
+    REQUIRE(before.has_value());
+    const auto state = save::to_turn_state(s);
+    REQUIRE(state.has_value());
+    REQUIRE_FALSE(save::apply_turn_state(s, *state).has_value());
+    const auto after = save::serialize_save(s);
+    REQUIRE(after.has_value());
+    CHECK(*before == *after);
+}
+
+TEST_CASE("turn state: changed tables, stardate, generator and globals reach the save", "[save][turn]") {
+    save::SaveFile s = valid_save();
+    auto state = save::to_turn_state(s);
+    REQUIRE(state.has_value());
+    state->stardate = 35042;
+    state->colonies.w8(3, 0x10, state->colonies.u8(3, 0x10) + 1);
+    state->rng.set_seed(0xCAFEF00DU);
+    state->event_world.last_event = 35040;
+    state->event_world.delay = 4;
+    state->council.next_turn = 30;
+    REQUIRE_FALSE(save::apply_turn_state(s, *state).has_value());
+
+    const auto again = save::to_turn_state(s);
+    REQUIRE(again.has_value());
+    CHECK(again->stardate == 35042);
+    CHECK(s.header.stardate_x10 == 35042);
+    CHECK(again->colonies.u8(3, 0x10) == state->colonies.u8(3, 0x10));
+    CHECK(again->rng.seed() == 0xCAFEF00DU);
+    CHECK(again->event_world.last_event == 35040);
+    CHECK(again->event_world.delay == 4);
+    CHECK(again->council.next_turn == 30);
+}
+
+TEST_CASE("turn state: a bad count or stardate leaves the save unchanged", "[save][turn]") {
+    save::SaveFile s = valid_save();
+    const auto before = save::serialize_save(s);
+    REQUIRE(before.has_value());
+    auto state = save::to_turn_state(s);
+    REQUIRE(state.has_value());
+    state->num_ships = 9999;
+    const auto err = save::apply_turn_state(s, *state);
+    REQUIRE(err.has_value());
+    CHECK(err->code == save::SaveErrorCode::count_out_of_range);
+    CHECK(*save::serialize_save(s) == *before);
+    state->num_ships = 3;
+    state->stardate = -1;
+    const auto err2 = save::apply_turn_state(s, *state);
+    REQUIRE(err2.has_value());
+    CHECK(err2->code == save::SaveErrorCode::value_out_of_range);
+}

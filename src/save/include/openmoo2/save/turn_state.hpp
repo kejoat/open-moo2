@@ -4,6 +4,7 @@
 // From a parsed save to the state of the turn loop (docs/re/turn-sequence.md, issue #141): the seven record tables,
 // the counts, the stardate, the options and the generator state of the save, plus the globals the ports read from the
 // tail of the file (event options, council session, game mode). Only reads.
+#include <optional>
 #include <string_view>
 
 #include "openmoo2/core/expected.hpp"
@@ -20,11 +21,21 @@ inline constexpr std::size_t kCouncilWinnerOffset = 0x3283E;   // s16
 inline constexpr std::size_t kCouncilNextOffset = 0x32842;     // s16: turn of the next council
 inline constexpr std::size_t kLastEventOffset = 0x3284A;       // u32: stardate x 10 of the last random event
 inline constexpr std::size_t kEventDelayOffset = 0x3284E;      // u16: evaluations since the last event (counts up to 5)
+inline constexpr std::size_t kStardateHighOffset = 0x2B;       // u16 of the header: high half of the stardate x 10
 inline constexpr std::size_t kGalaxySizeOffset = 0x104;        // u8 of the header: 0 small .. 4 huge
 
 // Fails like to_economy_state (too short, count or difficulty out of range); the message names file, offset, value.
 // The generator state of the save is the start of the turn; the stardate of the last random event and the evaluation
 // counter come from the save's tail.
 [[nodiscard]] Expected<sim::TurnState, SaveError> to_turn_state(const SaveFile& save, std::string_view name = "<save>");
+
+// The reverse of to_turn_state() (issue #174): writes the seven record tables, the counts, the generator state (as
+// apply_economy_state), the stardate (header u32 at 0x29) and the tail globals the turn changes (last event stamp,
+// event delay, council session, winner and next council turn) of `after` into `save`. Only what differs from the state
+// read from the same save is written, so an unchanged state changes nothing (round trip: byte-identical file). Not
+// written: effects, notes and the port shells' runtime tables (AI data, nebulae), which are not in a save. Fails like
+// apply_economy_state (count_out_of_range) or when the stardate does not fit 32 bits; on an error `save` is unchanged.
+[[nodiscard]] std::optional<SaveError> apply_turn_state(SaveFile& save, const sim::TurnState& after,
+                                                        std::string_view name = "<save>");
 
 }  // namespace openmoo2::save

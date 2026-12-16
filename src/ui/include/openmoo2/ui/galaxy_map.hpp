@@ -41,6 +41,10 @@ inline constexpr render::Rect kPlanetsButton{85, 428, 74, 46};
 inline constexpr render::Rect kLeadersButton{313, 428, 74, 46};
 // The FLEETS button next to it (same remark): a left click opens the fleets screen.
 inline constexpr render::Rect kFleetsButton{160, 428, 76, 46};
+// The TURN button at the right end of the bottom bar (issue #174). The original's mouse field of it was not examined
+// and no document names its rectangle: this is the button as it looks in captures (hypothesis), a left click ends the
+// turn.
+inline constexpr render::Rect kTurnButton{543, 436, 92, 36};
 inline constexpr std::size_t kSpriteSteps = 4;  // star sprite / nebula picture sizes (zoom steps)
 inline constexpr std::size_t kStarfieldLayers = 3;
 inline constexpr std::size_t kFleetPictures = 15;
@@ -141,6 +145,11 @@ public:
     using FleetsHandler = std::function<Transition()>;
     void set_fleets_handler(FleetsHandler handler) { fleets_handler_ = std::move(handler); }
 
+    // What a left click on the TURN button does: the app ends the turn and replaces the map by one
+    // that shows the new state. Without a handler nothing happens.
+    using TurnHandler = std::function<Transition()>;
+    void set_turn_handler(TurnHandler handler) { turn_handler_ = std::move(handler); }
+
     // A left click on the research readout of the right panel (kResearchReadout) opens the research box
     // (docs/re/research-screen.md section 5); the app installs the handler. Without one the click does nothing.
     using ResearchHandler = std::function<Transition()>;
@@ -160,6 +169,7 @@ private:
     PlanetsHandler planets_handler_{};
     LeadersHandler leaders_handler_{};
     FleetsHandler fleets_handler_{};
+    TurnHandler turn_handler_{};
     sim::GalaxyView view_;
     MapViewport viewport_;
     Parallax parallax_{};

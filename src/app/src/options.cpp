@@ -105,6 +105,13 @@ ParseResult parse_options(std::span<const std::string_view> args) {
             } else if (result.error.empty()) {
                 o.seed = static_cast<std::uint32_t>(n);
             }
+        } else if (a == "--turns") {
+            const std::string_view v = value();
+            if (result.error.empty() && (!parse_int(v, o.turns) || o.turns < 1 || o.turns > 10000)) {
+                result.error = std::format("--turns needs a whole number 1..10000, got '{}'", v);
+            }
+        } else if (a == "--save-to") {
+            o.save_to = std::string{value()};
         } else if (a == "--colonies") {
             o.colonies = true;
         } else if (a == "--research") {
@@ -140,6 +147,9 @@ ParseResult parse_options(std::span<const std::string_view> args) {
     if (result.error.empty() && o.video_letterbox && o.presentation == Presentation::classic) {
         result.error = "--video-letterbox is a Modern option; Classic shows videos unscaled, as the original";
     }
+    if (result.error.empty() && (o.turns > 0 || !o.save_to.empty()) && o.load.empty()) {
+        result.error = "--turns and --save-to need --load";
+    }
     if (result.error.empty() && o.snap_pointer && o.snap.empty() && o.snap_at.empty()) {
         result.error = "--snap-pointer needs --snap or --snap-at";
     }
@@ -166,6 +176,8 @@ std::string_view usage_text() noexcept {
            "                   the set classic-1.31\n"
            "  --colony N       open the colony screen of colony slot N over the map (needs --load; in the game:\n"
            "                   click a star, then your own planet)\n"
+           "  --turns N        end N turns right after loading (needs --load; in the game: the TURN button)\n"
+           "  --save-to FILE   write the game (original save + sidecar) after every turn end (needs --load)\n"
            "  --colonies       open the colonies list of the current player over the map (needs --load; in the game:\n"
            "                   the COLONIES button)\n"
            "  --research       open the research box over the map (needs --load; in the game: click the research\n"
