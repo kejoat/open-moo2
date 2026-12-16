@@ -1,9 +1,9 @@
 # The leaders screen: panels, pages, skill lines, star map
 
-Status 2026-12-15 (issue #151). How the 1.31 original builds its leaders screen (screen id 0x1D of the screen dispatcher; the
+Status 2026-12-16 (issues #151 and #154: part 2 adds the system display, the ship grid, the small fleet icons, the scanned star and the flash). How the 1.31 original builds its leaders screen (screen id 0x1D of the screen dispatcher; the
 screen of the LEADERS button of the main screen), in own words with own names (`labels.csv`). Sources: static reading of the
 1.31 EXE in Ghidra (a private copy of the shared project) and headless DOSBox Staging 0.83.1 captures of the English 1.31 install
-(instance ids 17 and 18), compared pixel for pixel with the remake. Sibling screens: [`planets-list.md`](planets-list.md) (same
+(instance ids 17, 18 and 21), compared pixel for pixel with the remake. Sibling screens: [`planets-list.md`](planets-list.md) (same
 star map routine), [`colonies-list.md`](colonies-list.md), [`star-system-popup.md`](star-system-popup.md) (the system display of
 the colony page), [`galaxy-map.md`](galaxy-map.md). The leader rules behind it: [`leaders.md`](leaders.md). Pictures:
 [`formats/lbx-images.md`](formats/lbx-images.md); texts: [`formats/lbx-text.md`](formats/lbx-text.md),
@@ -20,7 +20,7 @@ the left (portrait, name, cost or upkeep, status line, one line per skill), on t
 (page 1: the system display of a star, with a star line and two arrow buttons; page 0: the 5 x 3 grid of ship icons with a scroll
 bar), under it the small star map, and the buttons HIRE, POOL, DISMISS and RETURN. In the original the screen is where a player
 hires an offered leader, assigns a leader to a ship or a star, sends one back to the pool or dismisses one. **The remake is
-read-only**: it draws every button in its state and offers none of the actions (see "Open").
+read-only**: it draws every button in its state and offers none of the actions that change the game (see "Actions").
 
 ## Opening and leaving
 
@@ -29,10 +29,12 @@ read-only**: it draws every button in its state and offers none of the actions (
   leave to the map; the Enter key does nothing *verified* (headless, screen id read from memory).
 - The page is a program global that survives leaving the screen. **A new game's first opening shows the colony page**
   (*verified* on a freshly loaded save). Coming from the colony screen it opens on the colony page and shows the star of that
-  colony (*static*). The remake always opens on the colony page and shows the capital's star.
-- Keys (*verified*): `s` shows the ship officers page, `c` the colony page. A click on a tab field did not switch the page in
-  the headless harness (the first click after a screen change only shows a tooltip, later clicks did not register either); the
-  fields are hidden fields at (156, 11) and (9, 11), as wide as the tab pictures.
+  colony (*static*). From the main screen it shows the star left in a game variable (editing the capital's planet in a save did not
+  change it, *verified*; the home star in every capture). The remake always opens on the colony page and shows the capital's star.
+- Keys (*verified*): `s` shows the ship officers page, `c` the colony page. A click on a tab field switches the page
+  (*verified* 2026-12-16 with `mouse X Y left --exact` on the centre of the tab; the earlier "clicks do not register" was the
+  harness missing the narrow field, see `original/tools/headless/README.md`); the fields are hidden fields at (156, 11) and
+  (9, 11), as wide as the tab pictures.
 
 ## Which leaders are listed
 
@@ -116,20 +118,106 @@ the star's name; with the viewer's colony leader at the star (star byte +0x42 + 
 arrived (+0x37 = 0), else H 0x92 / 0x93 with (name, leader, turns). *Verified* for no leader and for "one turn"; "several turns"
 static.
 
+## System display (colony page, issue #154)
+
+The box (300, 12) of the colony page is **the same drawing routine as the galaxy map's star system popup**
+([`star-system-popup.md`](star-system-popup.md)), called with the draw-border flag 0 and other base values; the box picture 2 of
+`OFFICER.LBX` replaces the popup's frame. Everything below is *verified* (pixel-equal with captures of 8 stars of two saves, among
+them a gas giant, asteroid fields, a star with wormhole text, foreign and own markers; the planet rotation counter is the only
+free input).
+
+- **Origin:** the popup's box-relative layout holds with the box origin at **(296, -27)** (outside the screen: the box picture
+  covers the rest): sun picture top-left fixed at (448, 92), rings at (325, 32), planet centres at (468 + dx, 108 + dy), marker, hover
+  bracket and info box (top-left (311, 22) = origin + (15, 49)) as in the popup.
+- **No frame, no title** (the title print is skipped on screen 0x1D), no clip rectangle (the planets stay inside the box anyway).
+- **Which star:** the displayed star (screen variable). On entering it is the star the opening screen passed (the main screen's
+  selected star; the remake: the capital's star); a click on a map star where the viewer has a colony shows that star (below).
+- **A star that cannot be viewed** (the popup's "explored" test; the saves here had colony stars without the explored bit) leaves the
+  box **empty** (the starfield of the picture only); no border, no text.
+- **Fleet strip:** the popup's strip moved to the bottom left: first icon x 311 (the original adds 5 to its running x, base 306), the
+  icon's bottom edge at y 194 (`177 - height` below base y 17); further icons follow 3 pixels apart as in the popup. *Verified* for
+  one icon; the second and later icons follow the popup's rule (static).
+- **Gate icons:** the popup's position moved by (+60, -70) (static; no capture with a gate).
+- **Hover:** the pointer on a planet icon shows the corner brackets and the darkened info box exactly as in the popup (*verified*,
+  one planet); the fleet icon's tooltip and the gate tooltip use the popup's code and fields (static).
+- **Not drawn by the remake:** the monster-sighting variant (a star the viewer cannot view but with a monster it sighted shows the
+  special-system picture in the box: static) and the **star special line** (the popup's right-aligned line at the bottom right; the
+  captures show it for a star with a wormhole: *seen*, not drawn; it is the same line as the popup's open point).
+
 ## Star map
 
 The same routine as the planets list ([`planets-list.md`](planets-list.md) "Star map") with the box x 306, y 235, w 318, h 169:
 `cx = 306 + (x * 1000 / S) * 10 / (506000 / 318)`, `cy = 235 + (y * 1000 / S) * 10 / (400000 / 169)`, the 5 x 5 marker `130 + class`
-drawn at (cx - 2, cy - 2), clipped to the box. *Verified* (every star of three saves). On page 1 the **chosen star** gets a hollow box
-(x cx - 5 .. cx + 5, y cy - 6 .. cy + 5) in colour `0x6E + flash`, where the flash value counts up and down with the frames (2 on
-entering; 4 in the captures) *verified* except the animation; a star that is displayed but not chosen is boxed in 0x1E (*static*).
-The original also draws a small fleet icon beside a star where the viewer has a fleet (a 6 x 5 picture up and right of the
-star): **not drawn by the remake**.
+drawn at (cx - 2, cy - 2), clipped to the box. *Verified* (every star of three saves). **Marker colours** come from the empire marks that the game recomputes from the colonies when the screen opens (the same as the
+fleets screen, [`fleets-screen.md`](fleets-screen.md) "Small map"), not from the mark byte of the save *verified* 2026-12-16 (a save
+whose mark bytes were stale).
+
+**Boxes** (all 11 x 12 pixels: x centre - 5 .. + 5, y centre - 5 .. + 6; *verified* 2026-12-16, this corrects the first row of
+the earlier note, which was never compared): the **scanned star** (the star the pointer was last on; it stays when the pointer
+leaves) is boxed in colour `0x71`; on the colony page the **displayed star** is boxed in `0x6E + flash` when it is also the chosen
+star, else in `0x1E` (*static*, see "Flash").
+
+**Small fleet icons:** the icons of the fleets screen's map ([`fleets-screen.md`](fleets-screen.md) "Small map": same pictures,
+same slot rule, here with the box x 306, y 235, 318 x 169 and the divisors 506000 / 318 and 400000 / 169) are drawn over the stars
+on both pages, the last icon of the list first. *Verified* positions (every icon of a 30-icon save, both pages). **Frames:** the
+captures show other frames than the fleets screen's frame 0 on several icons (a frame number per picture that grows while the
+screen is open, not reproduced: the remake draws frame 0 and lets only the shown fleet's icon blink); the data tests ignore those
+icon rectangles.
+
+## Scanned star and the click on a star (issue #154)
+
+- **Hover:** the pointer on a star marker's field (the remake: 5 x 5 pixels, *hypothesis*) scans the star: the box above and a **line
+  under the map**, centred at x 466, top 418, fitted font (start 3, spacing 2, width < 203, min 1). The line is the star's name; for a
+  star where the viewer has a colony **and a colony leader** the leader's text of the star line ("name (leader)" or H 0x92 / 0x93);
+  for a star the viewer knows nothing about (not visited, not all-seeing, no contact with an empire that has a colony there; the
+  remake models contact by the viewer's own colonies) H 0x94. *Verified* (one star, the name; the text variants are static).
+  **Colours:** the text uses the colour ramp of the star's holder (the recomputed mark, empire colour 0..7): slot 0 = ramp start + 1,
+  every other slot = ramp start + 5 (the same ramp starts as the popup's tooltips: 73, 98, 110, 32, 62, 148, 45, 85) *verified*
+  for colour 0; no holder: slots 0x21 / 0x26 (static); a holder whose ramp value is 0x20 uses 8 / 0x16 (static).
+- **Click on a star** (left button, colony page only): when the viewer has a colony at the star (a bit test of the game), that star
+  becomes the **displayed** star (its system is drawn); if it already was the **chosen** star the choice is dropped (chosen = none),
+  else it becomes the chosen one (and the selected leader panel is cleared). *Static* (the saves of the captures had no such bit
+  set, the click did nothing there; the remake sets the bit from the colonies).
+- **The two arrow buttons of the colony page do nothing** (*verified*: clicks on their centres changed nothing, and the screen's
+  field list registers no field for them on this page); they are part of the box picture. On the ship page the same two pictures
+  are fields that cycle the shown fleet (see "Ship page").
+
+## Flash
+
+`flash value` starts at 2 with a counter 0 and direction +1 when the screen opens; **every drawn pass** (both pages): counter + 1;
+at 25 the direction flips and the counter restarts at 0; whenever the counter is a multiple of 5 (0 included, so right after a flip
+too) the value changes by the direction. The sequence is 2 (passes 1-4), 3, 4, 5, 6 (pass 20), then at pass 25 the value 5, then 4, 3, 2, 1
+(pass 45) and at pass 50 back to 2: a cycle of 50 passes over the values 1..6. The box colour is `0x6E + value`. *Static* (the
+code); the remake follows it exactly (unit test), the colour of one capture (value 4 equals palette entry 0x72) is consistent.
+
+## Ship page (issue #154)
+
+The box picture 1 at (300, 12) holds the 5 x 3 cells and the scroll bar; its **thumb is part of the picture** while all ships fit
+(*verified*: no extra thumb is drawn for 3 ships; the thumb of a longer list is not measured).
+
+- **Which ships:** the ships of the **shown fleet icon** (a fleet of the viewer on the small map: the first own icon in list order when
+  the screen opens; the fleets screen's rule, [`fleets-screen.md`](fleets-screen.md) "Grid order": same order and the same pictures
+  and colour palette part). Only ships of the viewer are listed (a foreign fleet would show nothing here).
+- **Cells:** cell `i` at x 302 + 62 (i mod 5), y 19 + 60 (i / 5); the ship picture centred in the 57 x 57 cell as in the fleets
+  screen (`+ ((57 - w) / 2 + 1, (57 - h) / 2 + 2)`). Fifteen cells; with more ships a scroll bar (3 visible rows, the first row is set
+  by the bar). *Verified* (3 ships of three sizes, every pixel equal); more than 15 ships: **the remake shows the first 15 only**
+  (scrolling is not offered; the original's scroll buttons and thumb are the generic vertical scroll bar with 3 visible rows).
+- **Selection:** a click on a ship picture selects it (the selection box of the fleets screen) for assigning the selected leader
+  (see "Actions"); not offered.
+- **The two arrows** (327, 205) and (568, 205): the previous / next **fleet** of the viewer in the game's ship stack table (not the
+  icon list order), wrapping: the first stack after the current one whose owner is the viewer and whose first ship has mode below 3
+  (`ship_icons_cycle`). Static; not offered (the remake does not know the stack table's order).
+- **The flashing icon** of the shown fleet on the small map: drawn over the others each pass (*static*); the remake steps its frame
+  once per pass (the fleets screen's rule).
+- **Dull buttons, panels, tabs** as on the colony page.
+
 
 ## Verification
 
 Captures of the English 1.31 install, headless, pointer at (330, 10) (or on the panel for the hover case), compared with
-`tests/ui/leaders_screen_data_test.cpp` (`OPENMOO2_LEADERS_SCREEN_CASES`, `MOO2_LBX_DIR`):
+`tests/ui/leaders_screen_data_test.cpp` (`OPENMOO2_LEADERS_SCREEN_CASES`, `MOO2_LBX_DIR`; case words `key=`, `click=`, `hover=`,
+`star=N` (show that star), `frame=N|search` (the planet rotation counter: a capture shows any value, `search` tries 0..1599),
+`ignore=x,y,w,h`; `OPENMOO2_LEADERS_SCREEN_DUMP=<folder>` writes the remake's picture of every case):
 
 | Case | What | Result |
 |---|---|---|
@@ -140,18 +228,60 @@ Captures of the English 1.31 install, headless, pointer at (330, 10) (or on the 
 | `var` ship page | idle, working (turns 0), travelling (turns 4), offer; ranks 1, 2, 4 | 0 |
 | `start` colony / ship page | nobody listed: dull POOL, DISMISS and HIRE | 0 |
 
-Ignored regions: the capture's mouse pointer, the system display / ship icon grid box (x 300..629, y 10..199; not drawn),
-the flashing star box and the fleet marker (x 436..455, y 258..281), and one pixel of the Spy skill icon whose stored value 255
+Part 2 (2026-12-16, instance 21, a hand-made save with 25 colonies of the viewer, the displayed star set by writing the game's
+variable, the explored bit set on the colony stars):
+
+| Case | What | Result |
+|---|---|---|
+| the seven earlier cases, now with the system display | the box (300, 10 .. 199) no longer ignored | 0 differ (the live2 colony page includes the fleet strip icon) |
+| colony page, 6 stars | sun class, 1..5 planets, gas giants, asteroid fields, own and foreign markers, wormhole text | 0 differ for 4 stars; one star 1 pixel, one star 175 pixels (still under study, see "Open") |
+| colony page, hover on a planet | brackets and info box | 0 differ |
+| colony page, hover on a map star | box 0x71, line under the map in the holder's colour | 0 differ outside the fleet icon rectangles |
+| ship page, 3 ships | grid cells, ship pictures, thumb in the picture | 0 differ outside the fleet icon rectangles |
+
+Ignored regions: the capture's mouse pointer, the flashing star box (it shows any flash value), the animated small fleet icons
+(frames, see "Star map"), and one pixel of the Spy skill icon whose stored value 255
 shows as grey (138, 138, 146) in the capture where the palette 0 of `FONTS.LBX` has white (the screen palette differs from palette
 0 in index 255; the cause is not known).
 
+## Actions (documented for later, issue #154; the remake offers none of them)
+
+All actions are in `leaders_screen_fields_check` (the screen's click handler) and run through the leader rules of
+[`leaders.md`](leaders.md); the screen only chooses what to call. The mode of the three buttons is a screen variable: none, POOL
+mode, DISMISS mode (a click on POOL or DISMISS toggles the mode; leaving it again is a second click).
+
+1. **Click on a panel** (a hidden field per listed leader; the pointer on it scans the leader):
+   - a click on the selected panel again un-selects it;
+   - **HIRE** (the button, or a click on the panel of an offered leader, status 4, in no mode): calls the hire routine of the
+     leader rules (human hire: checks the treasury against the cost shown on the panel and the room for 8 leaders in total, then
+     `leader_commit`; the offer becomes status 0 for officers or 1 at the pool); afterwards the page is rebuilt;
+   - **POOL mode**: a click on a hired leader whose status is neither 0 nor 2 (not idle on the screen) sends him to the hiring pool
+     through limbo (`leader_to_limbo`, status 3 for some turns, then the pool); a click on an idle one only leaves the mode;
+     with a leader already selected the POOL button sends him at once;
+   - **DISMISS mode**: asks for confirmation in a box (the H string of the name question); on yes the leader is dismissed
+     (`leader_die` with the dismissal path of the rules) and the page is rebuilt;
+   - **no mode, ship page:** with a ship picture selected (see 3) the selected leader is assigned to that ship if he may
+     (`Leader_Can_Be_Assigned`: not already assigned there, status idle or working, the ship's owner is the viewer), via the
+     assignment routine of the rules (`leader_assign`); otherwise a box says why;
+   - **no mode, colony page:** needs a chosen star (see "Scanned star and the click on a star") where the viewer has a colony: the
+     selected leader is assigned to that star (`leader_assign` for colony leaders, a star can hold one leader per empire; the same
+     star again only un-selects). Otherwise boxes: "no star chosen" style messages (H strings).
+2. **HIRE button without a selection** takes the first offered leader of the page. **POOL / DISMISS** with nobody listed are dull.
+3. **Ship page:** a click on a ship picture toggles its selection (at most one is kept); the two arrows cycle the shown fleet (see
+   "Ship page"); the scroll bar's arrows and thumb scroll by rows.
+4. **RETURN / Escape** leave; leaving runs the housekeeping the original does (leaders in limbo go to the pool, the colony
+   calculations are redone because upkeep may have changed).
+
+What is missing for the remake: a **command** for hire, pool, dismiss and assign in the simulation's command path (the leader rules
+of `sim/leaders.*` already hold the state changes); the screen then only issues them.
+
 ## Open
 
-- **System display** of the colony page (the box (300, 12) shows the star system: sun, orbit rings, planets, ship icon) and its two
-  arrow buttons: the same widget as the star system popup but another layout; not drawn.
-- **Ship icon grid** of the ship page (15 big ship icons with the scroll bar) and the small ship icons and lines on the map: not drawn.
-- **Actions**: HIRE (the first offered leader, the hire popup), POOL (send the selected leader back), DISMISS (with a confirmation
-  box), assigning a leader to a ship (click the ship icon) or a star (click the star), the arrows' star cycling, the scroll bar: not
-  offered. The routines are `leaders_screen_run` and `leaders_screen_fields_check` (labels).
-- The flash animation of the chosen star box (the remake draws the entry value 2).
+- The planet rotation counter and the extra cases: one of six stars of the colony page differs in 175 pixels and one in 1 pixel
+  (a planet whose frame phase is not the common counter's, hypothesis; to be measured).
+- The star special line of the system display, the monster-sighting variant, the gate icons (no capture).
+- The small fleet icons' frames (see "Star map"); the movement lines of the ship page's map; the fleet icon of the ship page.
+- The ship grid beyond 15 ships (scrolling), the arrows' stack order, the selection of a ship.
+- The **initial star** of the colony page (the original: the star variable the opening screen left, the remake: the capital's);
+  a way to open the page on a star from the colony screen (previous screen 1) is not modelled.
 - Help texts of a skill (a right click on a skill line); the German monetary unit.
