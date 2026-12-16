@@ -248,20 +248,27 @@ void check_after_turn(const std::string& name, const Snapshot& before, const Tur
     }
     // The empire flags of the turn (step 18 clears them, arrivals and shortfalls set them).
     CHECK(ours.interesting == orig.interesting);
-    std::vector<std::int64_t> cash(static_cast<std::size_t>(ours.num_players), 0);
-    for (int st = 0; st < ours.num_stars; ++st) {
-        const int was = before[3][static_cast<std::size_t>(st) * 0x71 + 0x28];
-        const int now = orig.stars.u8(st, 0x28);
-        for (int e = 0; e < ours.num_players; ++e) {
-            if ((was == 2 && now == 50 + e) || (was == 3 && now == 60 + e)) {
-                cash[static_cast<std::size_t>(e)] += was == 2 ? 50 : 100;
-            }
-        }
-    }
+    // The cash finds of the star discoveries (step 25) are ported: the treasuries are equal as they are.
     for (int e = 0; e < ours.num_players; ++e) {
         INFO(name << ": treasury of empire " << e);
-        CHECK(static_cast<std::int32_t>(ours.players.u32(e, 0x32)) + cash[static_cast<std::size_t>(e)] ==
+        CHECK(static_cast<std::int32_t>(ours.players.u32(e, 0x32)) ==
               static_cast<std::int32_t>(orig.players.u32(e, 0x32)));
+    }
+    // Star controller bytes and specials (steps 40 and 25), colony slot reservations (step 40) and the crew experience
+    // of every ship (step 27) equal the original's.
+    for (int st = 0; st < ours.num_stars; ++st) {
+        INFO(name << ": star " << st);
+        CHECK(ours.stars.u8(st, 0x37) == orig.stars.u8(st, 0x37));
+        CHECK(ours.stars.u8(st, 0x28) == orig.stars.u8(st, 0x28));
+    }
+    for (int c = 0; c < ours.num_colonies && c < orig.num_colonies; ++c) {
+        INFO(name << ": colony slot " << c);
+        CHECK(ours.colonies.u8(c, 1) == orig.colonies.u8(c, 1));
+    }
+    for (int sh = 0; sh < ours.num_ships && sh < orig.num_ships; ++sh) {
+        INFO(name << ": ship " << sh);
+        CHECK(ours.ships.u16(sh, 0x72) == orig.ships.u16(sh, 0x72));
+        CHECK(ours.ships.u8(sh, 0x71) == orig.ships.u8(sh, 0x71));
     }
 }
 
@@ -317,10 +324,26 @@ TEST_CASE("turn loop: the draws of every step match the original's recorded turn
             };
         };
         for (const StepInfo& info : turn_steps()) {
-            if (info.kind == StepKind::not_ported || info.number == kStepTurnBattleSearch) {
+            if (info.kind == StepKind::not_ported) {
                 hooks.replace[static_cast<std::size_t>(info.number)] = replay(info.number);
             }
         }
+        // Step 25: the battle search is replayed; the draws of the star discoveries (the trailing weighted picks of the
+        // recording) are made by the port, which reads the ship presence the search saw.
+        hooks.replace[kStepTurnBattleSearch] = [&rec, &rules](TurnState& s) {
+            const StarPresence presence = star_presence(s);
+            const auto it = rec.by_step.find(kStepTurnBattleSearch);
+            if (it != rec.by_step.end()) {
+                std::size_t n = it->second.size();
+                while (n > 0 && it->second[n - 1].routine == "weighted_pick_u8") {
+                    --n;
+                }
+                for (std::size_t k = 0; k < n; ++k) {
+                    (void)s.rng.rnd(it->second[k].n);
+                }
+            }
+            star_discoveries(s, rules->small, presence);
+        };
         hooks.ai_ratings = [&rec](TurnState& s) {
             const auto it = rec.by_step.find(s.step);
             if (it == rec.by_step.end()) {

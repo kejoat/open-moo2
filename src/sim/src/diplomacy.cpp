@@ -768,6 +768,47 @@ void Diplomacy::turn_begin() {
     }
 }
 
+void Diplomacy::first_contact() {
+    constexpr I kFirstMeeting = 0x11, kNewContact = 0x12, kHumanCtl = 100;
+    for (int p = 0; p < n(); ++p) {
+        if (u8(p, kCtl) != kHumanCtl) {
+            continue;
+        }
+        for (int o = 0; o < n(); ++o) {
+            if (u8(p, kContact, o) != 1) {
+                continue;
+            }
+            const bool both_human = u8(o, kCtl) == kHumanCtl;
+            if (u8(p, kWarFlag, o) == 0) {
+                set8(p, kWarFlag, o, 1);
+                set8(p, kTreaty, o, 0);
+                set8(o, kTreaty, p, 0);
+                set8(p, kBond, o, u8(p, kBond, o) + bond_unit(p, o) * 2);
+                set8(o, kBond, p, u8(o, kBond, p) + bond_unit(o, p) * 2);
+                if (both_human) {
+                    if (s_.mode != 3) {
+                        set8(o, kEvPool, p, u8(o, kPers) + 1);
+                    }
+                } else {
+                    relation_event(-10000, p, o, kFirstMeeting, 0, 0);
+                }
+            } else if (((u8(p, kContactNew) >> o) & 1) != 0) {
+                if (both_human) {
+                    if (s_.mode != 3) {
+                        if (s8(u8(o, kAtt, p)) < 0 && s8(u8(o, kTreaty, p)) < 4) {
+                            set8(o, kEvPool, p, u8(o, kPers) + 7);
+                        } else {
+                            set8(o, kEvPool, p, u8(o, kPers) + 13);
+                        }
+                    }
+                } else {
+                    relation_event(-10000, p, o, kNewContact, 0, 0);
+                }
+            }
+        }
+    }
+}
+
 void Diplomacy::turn_start() {
     clear_unmet();
     pressure_on_humans();

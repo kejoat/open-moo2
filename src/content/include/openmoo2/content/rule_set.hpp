@@ -24,6 +24,7 @@
 #include "openmoo2/sim/new_game_rules.hpp"
 #include "openmoo2/sim/race_rules.hpp"
 #include "openmoo2/sim/research_rules.hpp"
+#include "openmoo2/sim/turn_small.hpp"
 
 namespace openmoo2::content {
 
@@ -55,6 +56,7 @@ struct GameRules {
     sim::EspionageRules espionage{};
     sim::MovementRules movement{};
     sim::AiRules ai{};
+    sim::TurnSmallRules turn_small{};
     sim::DesignRules design{};
     sim::NewGameRules new_game{};
     sim::RaceRules race{};

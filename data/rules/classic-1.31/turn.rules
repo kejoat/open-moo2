@@ -1,0 +1,23 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-FileCopyrightText: 2026 kejo.at
+# Values of the small turn steps, Classic = official 1.31 (docs/re/turn-sequence.md section 8).
+# Numbers only. Own names. Which step reads what stays in the code; these are the amounts.
+# Version differences: none known between 1.30 and 1.31.
+openmoo2-rules 1
+ruleset classic-1.31
+
+# crew experience at which crew level 0..4 starts, and the cap of the experience a ship gains by training
+table turn.crew_level_start 1 5
+  0 50 150 500 1000
+value turn.crew_xp_cap 500
+# building id whose flag at a colony below the ship gives one more training point per turn
+value turn.crew_training_building 38
+# the colony leader skills (plain, improved) that raise the training of the empire's ships
+table turn.crew_training_skills 1 2
+  22 23
+# BC of the star specials 2 and 3 (one-shot cash finds)
+table turn.discovery_cash 1 2
+  50 100
+# marker written into a claimed special 2, 3, 7, 8 and 10: the value plus the empire number
+table turn.discovery_marker 1 5
+  50 60 70 80 90

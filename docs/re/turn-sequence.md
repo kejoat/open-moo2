@@ -68,7 +68,7 @@ means the role was read from the code only.
 | 14 | `0x1371a` | `0xdbb29` | `ai_fleet_pass` |  | AIs descending (V) | 0 |  | 8 |  | hypothesis: AI fleet planner and move orders |
 | 15 | `0x1371f` | `0xe67f6` | `ai_colonise_pass` |  | AIs descending (V) | 0 |  | 4 | `ai_colonise.cpp` | stars an AI controls alone: an id-11 building (building 11) or a colony ship in orbit founds a colony on the best free planet; no free planet: each base refunded half its cost (verified for founding, 2026-12-16; the refund is hypothesis, no recorded turn reaches it) |
 | 16 | `0x13724` | `0xdca69` | `ai_research_pass` |  | AIs descending (V) | 8..100 | `ai_empire_ratings` n=2 | 3 | `research.py` | ai_empire_ratings (100 draws rnd(2)), then ai_tech_select per AI |
-| 17 | `0x13729` | `0xedf92` | `ships_remove_dead` |  | ships descending | 0 |  | 0 |  | removes ships in mode 7 and 8 |
+| 17 | `0x13729` | `0xedf92` | `ships_remove_dead` |  | ships descending | 0 |  | 0 | `turn_small.cpp` | frees every ship in mode 7 and 8 like the retreat pass removal does (mode 5, star word 0xFFFF, the officer back to the pool); it **does not compact** the table, the owner bytes of free slots are step 35 (verified in the code 2026-12-16, #141 part 4b) |
 | 18 | `0x1372e` | `0xfd81c` | `reports_clear` |  |  | 0 |  | 0 |  | clears the eight per-empire "interesting" flags (data 0x1a3124, save 0x31FC9) and the nine colonize-check bytes (static reading, #177; the C++ loop clears only the eight flags); hypothesis: also empties the report queue |
 | 19 | `0x13733` | `0x101e77` | `treaty_values_step` |  | empires descending, partners descending | 0 |  | 2 |  | hypothesis: trade / research treaty values grow, then colony counts per empire |
 | 20 | `0x13738` | `0xffeea` | `fleet_movement_pass` |  | ships ascending | 0 |  | 0 |  |  |
@@ -76,9 +76,9 @@ means the role was read from the code only.
 | 22 | `0x13742` | `0xe3fdc` | `turn_colony_step` |  | colonies ascending (V) | 4..36 | `util_shuffle16` n=1,2,3,4 | 10 | `economy.py` |  |
 | 23 | `0x13747` | `0xe4dc9` | `absorb_pass` |  | stars, empires | 0 |  | 8 | `council.py` |  |
 | 24 | `0x1374c` | `0xd574d` | `frame_stack_pop` |  |  | 0 |  | 0 |  | hypothesis: pops one saved pointer frame, no game effect |
-| 25 | `0x13751` | `0xe9d62` | `turn_battle_search` |  | stars descending, opponents by shuffle (V) | 8..20 | `shuffle_bytes` n=1,2,3,4,5,6,7,8, `battle_pick_opponent` n=1,2, `weighted_pick_u8` n=1 | 79 | `combat.py` |  |
+| 25 | `0x13751` | `0xe9d62` | `turn_battle_search` |  | stars descending, opponents by shuffle (V) | 8..20 | `shuffle_bytes` n=1,2,3,4,5,6,7,8, `battle_pick_opponent` n=1,2, `weighted_pick_u8` n=1 | 79 | `combat.py`, `turn_small.cpp` | builds the ship presence table (per star and empire, monsters), runs the battles and the retreat pass, and ends with the **star discoveries** (`0xe9927`, section 8) |
 | 26 | `0x13756` | `0x2230a` | `fn_determine_event` |  |  | 1..5 | `fn_determine_event` n=29,40,512, `weighted_pick` n=4, `event_pick_colony_any` n=1 | 7 | `events.py` |  |
-| 27 | `0x1375b` | `0x14a27` | `leader_crew_training_step` |  | empires | 0 |  | 0 | `leaders.py` |  |
+| 27 | `0x1375b` | `0x14a27` | `leader_crew_training_step` |  | ship slots 0..499 | 0 |  | 0 | `turn_small.cpp` | crew experience, see section 8 (verified: ship bytes +0x71 / +0x72 equal on the three turn pairs) |
 | 28 | `0x13760` | `0x206a2` | `event_turn_effects` |  | event slots | 0 |  | 18 | `events.py` |  |
 | 29 | `0x13765` | `0xed8bf` | `supply_recall_pass` |  | ships | 0 |  | 11 | `movement.py` | recall of ships parked beyond supply range (#137, oracle-verified) |
 | 30 | `0x1376a` | `0xe2b31` | `econ_colony_pass` |  | colonies descending, empires ascending (food), colonies descending, empires ascending (sums) (V) | 0 |  | 0 | `economy.py` | first of two passes |
@@ -91,9 +91,9 @@ means the role was read from the code only.
 | 37 | `0x1378d` | `0x934cf` | `leader_timers` |  | leader records | 0 |  | 0 | `leaders.py` |  |
 | 38 | `0x13792` | `0xed44a` | `colony_ground_pass` |  | colonies ascending (V) | 0 |  | 13 |  | hypothesis: newly integrated colonies: ground fights and messages |
 | 39 | `0x13797` | `0x580f5` | `ships_drive_upgrade` |  | ships ascending | 0 |  | 0 |  | hypothesis: ships take the best known drive of the owner |
-| 40 | `0x1379c` | `0xe64f4` | `star_controller_pass` |  | stars descending (V) | 0 |  | 0 |  | hypothesis: star controller byte +0x37 |
-| 41 | `0x137a1` | `0xeb192` | `contact_recalc` |  | empires descending, stars descending (V) | 0 |  | 0 | `espionage.py` |  |
-| 42 | `0x137a6` | `0x50b57` | `diplomacy_first_contact` |  | humans | 0 |  | 1 | `diplomacy.py` |  |
+| 40 | `0x1379c` | `0xe64f4` | `star_controller_pass` |  | stars descending (V) | 0 |  | 0 | `turn_small.cpp` | the controller byte of every star (claim pass `0xe6170`), refund of the building-11 colonies, then the **reservation byte +1 of the free colony slots** (section 8; verified: stars and colonies tables equal on the three pairs) |
+| 41 | `0x137a1` | `0xeb192` | `contact_recalc` |  | empires descending, stars descending (V) | 0 |  | 0 | `espionage.py`, `turn_small.cpp` | rebuilds the contact rows (+0x584) and range marks (+0x595) from the colony pairs, then the loss of contacts (section 8) |
+| 42 | `0x137a6` | `0x50b57` | `diplomacy_first_contact` |  | humans | 0 |  | 1 | `diplomacy.py` | first meeting of a human with an empire: warflag, treaty cleared, bond, a relation event of the AI subject or a memo between two humans; no draws (verified by the step 44 draws of two recordings, section 8) |
 | 43 | `0x137ab` | `0x10087d` | `star_hold_mask_update` |  | stars descending, empires descending | 0 |  | 0 |  |  |
 | 44 | `0x137b0` | `0x4eb06` | `diplomacy_ai_messages` |  | AIs | 0 |  | 16 | `diplomacy_talk.py` |  |
 | 45 | `0x137b5` | `0x4dab2` | `diplomacy_turn_end` |  | pairs | 0 |  | 1 | `diplomacy.py` |  |
@@ -444,12 +444,89 @@ replace is the handler set in `start_new_game`.
 | 26, 28 | `Events`: `determine_event`, `turn_effects` |
 | 31 | per living empire, highest first: treasury += net income (+0xB2), known-tech cost (+0x224), `Research::check_breakthrough`, then the design update (`ShipDesign::update_player_ship_designs`, once per recalculated design list effect; the `after_player_research` hook replaces it) |
 | 1, 2, 24, 51 | UI only |
-| everything else (3, 4, 7, 14, 15, 17-19, 27, 32, 33, 35, 38-40, 42, 43, 48-50) | explicit no-op hook points (the table in section 2 says what each does) |
+| 17 | the ships in mode 7 and 8 become free slots (`Movement::remove_ship`) |
+| 25 (end) | `star_presence` before the retreat pass, `star_discoveries` after it |
+| 27 | `crew_training` |
+| 40 | `star_controller_pass` (claims, refunds, the colony slot reservation) |
+| 41 | `contact_recalc` (the contact rows from the colonies), then `Espionage::release_lost_contacts` |
+| 42 | `Diplomacy::first_contact` |
+| everything else (3, 4, 7, 14, 19, 32, 33, 35, 38, 39, 43, 48, 49) | explicit no-op hook points (the table in section 2 says what each does) |
 
 Not in a save, so fixed inputs: the evaluations-since-the-event counter is in the save (u16 at 0x3284E, with the stardate of the last
 random event, u32 at 0x3284A; part 1 had wrongly fixed both and the event save evC therefore drew too little), the Random Events
 option (on: the recordings roll the gate in every turn) and the spy plan's empire statistic (empires in contact, computed from
 the contact table as the AI data pass would: hypothesis, it made the recorded spy draws match).
+
+### The small steps of part 4b (issue #141; steps 17, 25 end, 27, 40, 41, 42)
+
+All values are in `data/rules/classic-1.31/turn.rules` (the `turn` tables: crew level thresholds, the crew experience cap, the
+training building, the two training skills, the cash of the specials 2 and 3, the markers); the code is `src/sim/src/turn_small.cpp`
+(`turn_small.hpp`). Facts verified against the turn pairs 2026-12-16 unless marked.
+
+- **Step 17.** Walks the ship table from the end and frees every ship in mode 7 or 8 exactly like the retreat pass does
+  (officer of the ship back to the pool, star word 0xFFFF, mode 5). It does not move or renumber ships: the "compaction"
+  of part 3 was the owner bytes of the free slots, which are step 35 (below).
+- **Step 27, crew training.** Per colony leader (kind 1, status >= 0, timer 0, employer 0..7) the skill value of skill 22, else of
+  skill 23 (the table value `((level + 1 + divisor - 1) / divisor) x value / 10`); the best per empire. Then for every ship slot
+  0..499 with mode below 5 and owner 0..7: in orbit (mode 0) +1 for every own colony below with building 38; then experience =
+  min(experience + 1 + best of the owner, 500) and the crew level = number of thresholds 50 / 150 / 500 / 1000 reached, +1 with the
+  owner's famous pick, at most 5. Ship bytes +0x71 and +0x72 equal on all ships of the three pairs.
+- **Step 25 end, the star discoveries (`0xe9927`).** The ship presence is built before the battles (a ship in mode 0 with the star
+  word below 72 and owner 0..7 sets its empire's flag at the star, an owner of 8 and above sets a monster bit) and read after them.
+  Per star, last first: a special of 50 or more (a marker of the last turn) is cleared together with the specials of the star's
+  planets (1.31; 1.40b23 keeps them for markers from 90). Then, when the star has a special and no monster ship, the empires with a
+  ship there are the weights of one `rnd(sum)` weighted pick (a draw even for one empire, the `weighted_pick_u8 n=1` of the
+  recordings, always at the end of the step). Special 2 gives that empire 50 BC and the marker 50 + empire, special 3 gives 100 BC and
+  60 + empire, 8 only the marker 80 + empire; 1, 4, 5, 6, 9 and above 10 only draw. Special 7 (a colony joins) and 10 (ancient artifacts,
+  free technologies with their own draws) set the marker but their effects are **not ported** (a note says so). Verified: stars
+  table (+0x28) and treasuries equal on the three pairs, the draws of 8 of 10 recordings (the exceptions are below).
+- **Step 40, the star controller bytes (`0xe6170`).** All stars start at "none" (8). Ships in orbit of kind 1 or 4 (colony ship, outpost)
+  and colonies with building 11 claim a star: the first claim sets the controller, a claim of another empire sets
+  "contested" (0xFF). Then per star: a claim by a kind-1 ship or base stays only while the empire could settle a planet there (a
+  planet of kind 3 free or its own colony in state other than 0), a kind-4 claim only while a free planet is left, anything else
+  becomes 0xFF. A warship (kind 0) in orbit of an empire at war with the controller (treaty 4..6) or of an owner of 8 and above sets
+  0xFF. Last, a building-11 colony whose star is not its owner's or has nothing left to settle loses the building and the owner gets half
+  its cost (100 BC), with a message (static; no pair reaches it). **Colony slot reservation** (the rest of `0xe64f4`): every colony
+  slot's byte +1 is set to 0xFF; per empire the number of free planets at the stars it controls is its quota; the free slots (no
+  planet, or beyond the high-water mark), ascending, are handed out one at a time round robin starting at (stardate mod empires)
+  while an empire has fewer than its quota (the original reads past the list when quotas exceed the free slots: the port stops). The
+  colony table's +1 bytes and the stars' +0x37 equal on the three pairs.
+- **Step 41, contacts (`0xeb192`).** Per empire the old contact row (+0x584) is kept, the row and the range row (+0x595) cleared, the
+  own entries set and +0x58C cleared. For every colony pair (c1 descending, c2 below c1, both with a planet): contact in both
+  directions when the star of c2 is in the supply range of c1's owner at 3 range / 2 (C division) or the star of c1 in that of c2's
+  owner (the ranges of `Movement::range_ok`, allies included); the plain range sets the range mark. Per empire the first
+  differing entry from the top: a new contact sets bit k of +0x58C and counts +0x58D + k, any difference flags the empire (the
+  "interesting" byte). Then the already ported loss of contacts. Verified: the contact bytes (+0x584 .. +0x598) of the start
+  pairs are equal after the port (9 missed player bytes before, 2 after); the war recording that had poked a contact now draws
+  nothing at step 44, as recorded.
+- **Step 42, first contact (`0x50b57`).** For every human empire p and every empire o with contact row entry 1: first time (warflag
+  +0x60F still 0): warflag 1, both treaties 0, bond +0x72F += 2 x the bond unit of each side, then for two humans the memo
+  +0x657 (personality + 1, unless mode 3) else a relation event (amount -10000, kind 17) of the AI subject; a later new-contact bit
+  (+0x58C bit o) gives, for two humans, the memo personality + 7 (the other side is hostile with treaty below 4) or + 13, else the
+  relation event of kind 18. No draws. Verified by the step 44 draws of the recordings fix1 (3 draws too many without the port)
+  and war1h.
+
+**Part 4b results** (3 pairs `t-first`, `m5s-SAVE_050`, `e2-l3` with after-saves; the 10 recordings `turn-loop-2/all`):
+
+| Item | Result |
+|---|---|
+| tables stars, colonies, planets, leaders, events after the turn | identical in all three pairs (part 3: stars missed +0x37 / +0x28, colonies +0x1) |
+| treasuries | equal in all three pairs without any adjustment (the cash finds are the port's now) |
+| ships +0x71 / +0x72 (crew) | equal; +0x63 of the free slots and 7 bytes of two AI ships remain (below) |
+| players | 2 bytes missed in the start pairs (+0x5a2, +0x5c4), 77 in the mid-game pair (+0x50e..+0x5c4 region) |
+| step 25 draws | 8/10: `battle1` stops in the battle dialog so its recording has no discovery draws; `fix1`: the port draws two weighted picks (stars with a special 10 and a special 4 and own ships), the original one: cause open (hypothesis: the pick is skipped where a battle ran) |
+| step 44 draws | **9/9** (was 8/9) |
+| every other draw | unchanged: 3/3 on every step of the pairs dir except 12 and 13 (part 4a) |
+
+**Still missed after part 4b.** (1) The owner byte (+0x63) of the free ship slots (475 of 482 missed ship bytes in the start pairs, 51 in the
+mid-game pair): step 35 `ship_slots_reserve` (0x10011b, not ported). It counts the queued ship builds per empire (queue words
+above -100 of every colony in state 0) and hands the free slots (mode 5, or beyond the ship count) to the empires: the first ones
+to owner 8 (reserved), up to min(own queued builds, 20) of them to the human viewer in single player, the rest round robin from
+(stardate mod empires) while the empire's count of builds is not reached, then the remainder to the empires whose control byte
+is not 1 (static reading, hypothesis). (2) Two AI warships (kind 0, owner 3, in orbit) that the original moved to another star
+(+0x65 / +0x67 / +0x69 / +0x6a, 7 bytes in the start pairs): step 14 (AI fleet pass, not ported). (3) Players bytes at
++0x50e..+0x5c4 (mid-game 77 bytes, start pairs 2): the per-empire statistic block (probably steps 19 and 33). (4) The effects of
+the specials 7 and 10 of the discoveries.
 
 ### Turn number, history block and empire flags (issue #177)
 

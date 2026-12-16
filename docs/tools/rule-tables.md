@@ -136,6 +136,11 @@ attitude events, election threshold (`council.*`). `endgame.rules`: the parts of
 pick codes (`endgame.*`). Typed by `sim/event_rules.hpp` and `sim/council_rules.hpp`. Numbers only; the race-pick cost record comes from
 the player's own data at run time.
 
+## Small turn steps (area `turn`)
+
+`turn.rules`: the crew experience thresholds and cap, the building and the two colony leader skills of the crew training, the cash of the star specials 2 and 3 and the 
+markers a claimed special becomes (`turn.*`). Typed by `sim/turn_small.hpp`, used by steps 25 (end), 27 and 40 of the turn loop ([`../re/turn-sequence.md`](../re/turn-sequence.md) section 8).
+
 ## Movement tables (area `movement`)
 
 The numbers of fleet movement ([`../re/fleet-movement.md`](../re/fleet-movement.md)), all in `movement.rules`: `movement.drive` (one row per
