@@ -7,6 +7,13 @@ name: CI
 on:
   push:
     branches: [main]
+    # Owner rule (2026-12-16, a4 #381): pushes that change only documentation or the website start no run at all
+    # (mixed pushes still do; integration batches are dispatched manually and always run).
+    paths-ignore:
+      - "**/*.md"
+      - "docs/**"
+      - "website/**"
+      - ".github/FUNDING.yml"
   workflow_dispatch:
 
 concurrency:
