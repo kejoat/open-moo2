@@ -28,9 +28,6 @@ constexpr int kShipModeQueued = 6, kShipModeFree = 5;
 constexpr int aColonyShips = 0x19F234, aWantedFreight = 0x19F24C, aTransports = 0x19F274, aSpies = 0x19F284,
               aShip = 0x19F294, aStrength = 0x19F454;
 
-constexpr std::int32_t s32c(std::int64_t v) noexcept {
-    return static_cast<std::int32_t>(static_cast<std::uint32_t>(v & 0xFFFFFFFFU));
-}
 constexpr int u16c(std::int64_t v) noexcept {
     return static_cast<int>(v & 0xFFFF);
 }
