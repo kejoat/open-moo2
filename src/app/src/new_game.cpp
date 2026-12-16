@@ -17,12 +17,78 @@
 #include "openmoo2/content/paths.hpp"
 #include "openmoo2/content/rule_set.hpp"
 #include "openmoo2/core/log.hpp"
+#include "openmoo2/save/new_game_state.hpp"
+#include "openmoo2/save/turn_state.hpp"
 #include "openmoo2/ui/assets.hpp"
 #include "openmoo2/ui/galaxy_map.hpp"
 #include "openmoo2/ui/new_game_screens.hpp"
 
 namespace openmoo2::app {
 namespace {
+
+// The texts and records of the player's data that the state of a new game needs (docs/re/new-game-state.md): race names
+// (E strings 645 + race), the six start design names (tech name list 542..546 and 124), the monster ship names (E
+// strings), the leader pool.
+constexpr std::size_t kRaceNameString = 645;
+constexpr std::array<std::size_t, 6> kHullNameIndex{542, 543, 544, 545, 546, 124};
+constexpr std::array<std::size_t, save::kMonsterKinds> kMonsterNameString{659, 173, 246, 272, 281, 324};
+
+Expected<save::NewGameStateInput, std::string> state_input(Session& session, const content::NewGameData& data,
+                                                           const sim::NewGameSettings& settings, std::uint32_t seed,
+                                                           const sim::NewGameStart& start,
+                                                           const sim::GeneratedGalaxy& galaxy,
+                                                           const sim::GalaxyInputs& inputs, const std::string& ruler) {
+    save::NewGameStateInput in;
+    in.settings = settings;
+    in.seed = seed;
+    in.start = start;
+    in.galaxy = galaxy;
+    in.human_ruler = ruler;
+    in.star_names = inputs.star_names;
+    in.home_star_names = data.home_star_names;
+    in.ruler_names = data.ruler_names;
+    auto estr = session.assets->e_strings();
+    if (!estr) {
+        return Unexpected<std::string>{estr.error()};
+    }
+    for (std::size_t r = 0; r < sim::kRaceCount; ++r) {
+        auto n = (*estr)->at(kRaceNameString + r);
+        in.race_names.push_back(n ? std::string{*n} : std::string{});
+    }
+    for (std::size_t k = 0; k < save::kMonsterKinds; ++k) {
+        auto n = (*estr)->at(kMonsterNameString[k]);
+        in.monster_names[k] = n ? std::string{*n} : std::string{};
+    }
+    auto tech = session.assets->tech_names();
+    if (!tech) {
+        return Unexpected<std::string>{tech.error()};
+    }
+    for (const std::size_t k : kHullNameIndex) {
+        in.hull_names.push_back(k < (*tech)->size() ? (**tech)[k] : std::string{});
+    }
+    auto pool = content::load_leader_pool(*session.files);
+    if (!pool) {
+        return Unexpected<std::string>{pool.error()};
+    }
+    in.leader_pool = std::move(*pool);
+    in.new_game = &session.rules->new_game;
+    in.research = &session.rules->research;
+    in.design = &session.rules->design;
+    in.economy = &session.rules->economy;
+    in.leaders = &session.rules->leaders;
+    in.ai = &session.rules->ai;
+    return in;
+}
+
+// The renamed home star of the human also goes into the session's save (copy: the session only holds a const save).
+void rename_star(Session& session, std::size_t star, const std::string& name) {
+    if (!session.save || star >= session.save->stars.size()) {
+        return;
+    }
+    auto next = std::make_shared<save::SaveFile>(*session.save);
+    next->stars[star].name = name.substr(0, 14);
+    session.save = std::move(next);
+}
 
 // Map scale that shows the whole galaxy, by galaxy size (docs/re/galaxy-generator.md).
 constexpr std::array<std::uint16_t, 4> kWholeGalaxyScale{10, 15, 20, 30};
@@ -137,6 +203,34 @@ Expected<std::unique_ptr<ui::Screen>, std::string> start_new_game(const Options&
     if (!galaxy) {
         return Unexpected<std::string>{std::format("new game: the galaxy generator failed: {}", galaxy.error())};
     }
+    // The game state of the new game (issue #182): the same records as a loaded save, so the TURN button ends turns on
+    // it and --save-to writes it.
+    auto state = state_input(session, *data, settings, seed, start, *galaxy, *inputs, choices.ruler_name);
+    if (!state) {
+        return Unexpected<std::string>{std::format("new game: {}", state.error())};
+    }
+    auto built = save::build_new_game_save(*state, "new game");
+    if (!built) {
+        return Unexpected<std::string>{built.error().message};
+    }
+    // No council winner yet: the original's load routine and its new game both set the winner word to "none"
+    // (docs/re/council.md section 1; the file holds 0 there), or the end-of-game checks would read it as empire 0.
+    constexpr std::size_t kWinnerAt = save::kCouncilWinnerOffset - save::kTailOffset;
+    if (kWinnerAt + 1 < built->tail.size()) {
+        built->tail[kWinnerAt] = 0xFF;
+        built->tail[kWinnerAt + 1] = 0xFF;
+    }
+    session.save = std::make_shared<const save::SaveFile>(std::move(*built));
+    session.save_name = "new game";
+    session.viewer = 0;
+    session.save_to = content::from_utf8(options.save_to);
+    session.auto_save_dir = content::from_utf8(options.auto_save_dir);
+    if (!session.save_to.empty()) {
+        if (const std::string err = write_game_save(session, *session.save, session.save_to); !err.empty()) {
+            return Unexpected<std::string>{err};
+        }
+        OPENMOO2_LOG_INFO("app", "new game written to {}", log::path_str(session.save_to));
+    }
     std::vector<std::string> home_names;
     for (const std::uint8_t r : races) {
         home_names.push_back(r < data->home_star_names.size() ? data->home_star_names[r] : std::string{});
@@ -152,9 +246,11 @@ Expected<std::unique_ptr<ui::Screen>, std::string> start_new_game(const Options&
                       view.stars.size(), view.nebulae.size(), view.width, view.height, galaxy->draws);
     const auto size = static_cast<std::size_t>(settings.galaxy_size % 4);
     std::string home_name;
-    for (const sim::StarSight& star : view.stars) {
-        if (star.name_tone == sim::NameTone::owner) {
-            home_name = star.name;
+    std::size_t own_star = 0;
+    for (std::size_t s = 0; s < view.stars.size(); ++s) {
+        if (view.stars[s].name_tone == sim::NameTone::owner) {
+            home_name = view.stars[s].name;
+            own_star = s;
         }
     }
     auto map = std::make_unique<ui::GalaxyMapScreen>(
@@ -166,22 +262,29 @@ Expected<std::unique_ptr<ui::Screen>, std::string> start_new_game(const Options&
     if (!prompt_art) {
         OPENMOO2_LOG_WARN("app", "{}", prompt_art.error());
     } else {
-        map->set_start_prompt([prompt = std::move(*prompt_art), home_name](ui::GalaxyMapScreen& self) {
-            return ui::Transition::push(std::make_unique<ui::HomeStarPromptScreen>(
-                prompt, home_name, [&self](const std::string& name) -> ui::Transition {
-                    self.rename_own_star(name);
-                    return ui::Transition::pop();
-                }));
-        });
+        map->set_start_prompt(
+            [prompt = std::move(*prompt_art), home_name, &session, own_star](ui::GalaxyMapScreen& self) {
+                return ui::Transition::push(std::make_unique<ui::HomeStarPromptScreen>(
+                    prompt, home_name, [&self, &session, own_star](const std::string& name) -> ui::Transition {
+                        self.rename_own_star(name);
+                        rename_star(session, own_star, name);
+                        return ui::Transition::pop();
+                    }));
+            });
     }
-    // The TURN button of a new game (issue #178): the new-game path builds the galaxy view only, not the game's tables
-    // (planets, colonies, fleets, leaders, empires; issues #149 and #171), so no turn can run yet. The button answers
-    // with a clear message instead of doing nothing; this is the hook to replace once the new-game state exists
-    // (build the save, set Session::save, then call end_turn as the loaded game's button does).
-    map->set_turn_handler([]() -> ui::Transition {
-        OPENMOO2_LOG_WARN("app",
-                          "TURN: a new game has no turn state yet (the new-game set-up stops at the galaxy map)");
-        return ui::Transition::stay();
+    // The TURN button ends the turn on the new game's state and shows the map of the new state in place of this one,
+    // as the button of a loaded game does.
+    map->set_turn_handler([&session]() -> ui::Transition {
+        if (const std::string err = end_turn(session); !err.empty()) {
+            OPENMOO2_LOG_ERROR("app", "{}", err);
+            return ui::Transition::stay();
+        }
+        auto next = build_galaxy_map(session, session.save_name);
+        if (!next) {
+            OPENMOO2_LOG_ERROR("app", "{}", next.error());
+            return ui::Transition::stay();
+        }
+        return ui::Transition::replace(std::move(*next));
     });
     return std::unique_ptr<ui::Screen>{std::move(map)};
 }

@@ -74,6 +74,9 @@ def build(o) -> str:
     mat("newgame.race_extra", "rows = race 0..12; columns = level 0..1 x variant 0..4 x 5 bytes: count, then 2 pairs "
         "(pick index, new value) set in the second pick block only",
         [[s8(o.r8(0x178A26 + 50 * r + i)) for i in range(50)] for r in range(13)])
+    mat("newgame.ai_race_roll", "rows = race index 0..13 (13 = no race); columns = the roll rnd(10) + 1 - difficulty clamped to "
+        "0..9; value = the AI personality of a computer player (player byte +0x27)",
+        [[o.r8(0x179090 + 10 * r + i) for i in range(10)] for r in range(14)])
     return "\n".join(out)
 
 

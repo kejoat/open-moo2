@@ -6,5 +6,5 @@ openmoo2_add_module(save SOURCES src/save.cpp src/fields.cpp src/field_tables.cp
                     src/economy_state.cpp src/sidecar.cpp src/research_state.cpp src/turn_state.cpp
                     src/save_with_sidecar.cpp src/colonies_list.cpp src/planets_list.cpp src/trip_planner.cpp
                     src/leaders_screen.cpp src/ship_design_screen.cpp
-                    src/fleets.cpp
+                    src/fleets.cpp src/new_game_state.cpp
                     DEPS openmoo2::core openmoo2::sim)

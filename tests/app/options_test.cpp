@@ -196,6 +196,6 @@ TEST_CASE("the save-to and auto-save-dir options need a value and --load (#176, 
     CHECK(parse({"--load", "a.GAM", "--save-to", ""}).error == "--save-to needs a file name");
     CHECK(parse({"--load", "a.GAM", "--auto-save-dir", ""}).error == "--auto-save-dir needs a folder name");
     CHECK(parse({"--load", "a.GAM", "--auto-save-dir", "saves"}).options.auto_save_dir == "saves");
-    CHECK(parse({"--auto-save-dir", "saves"}).error.find("need --load") != std::string::npos);
-    CHECK(parse({"--save-to", "x.GAM"}).error.find("need --load") != std::string::npos);
+    CHECK(parse({"--auto-save-dir", "saves"}).error.empty());  // also for a new game started from the menu
+    CHECK(parse({"--save-to", "x.GAM"}).error.empty());
 }

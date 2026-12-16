@@ -28,6 +28,7 @@ Expected<NewGameRules, std::string> NewGameRules::from_rule_file(const RuleFile&
     OPENMOO2_TRY(row(f, "newgame.pick_remap", r.pick_remap, -128, 127));
     OPENMOO2_TRY(matrix(f, "newgame.race_custom", r.race_custom, -128, 127));
     OPENMOO2_TRY(matrix(f, "newgame.race_extra", r.race_extra, -128, 127));
+    OPENMOO2_TRY(matrix(f, "newgame.ai_race_roll", r.ai_race_roll, 0, 5));
     return r;
 }
 

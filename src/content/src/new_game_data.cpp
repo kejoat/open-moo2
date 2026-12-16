@@ -86,6 +86,23 @@ Expected<NewGameData, std::string> load_new_game_data(DataFiles& data) {
     return out;
 }
 
+Expected<std::vector<std::array<std::uint8_t, kLeaderPoolRecord>>, std::string> load_leader_pool(DataFiles& data) {
+    const auto table = read_table(data, "HERODATA.LBX", 0);
+    if (!table) {
+        return Unexpected{table.error()};
+    }
+    if (table->count != kLeaderPoolCount || table->size != kLeaderPoolRecord) {
+        return Unexpected{"HERODATA.LBX entry 0: " + std::to_string(table->count) + " records of " +
+                          std::to_string(table->size) + " bytes, expected " + std::to_string(kLeaderPoolCount) +
+                          " of " + std::to_string(kLeaderPoolRecord)};
+    }
+    std::vector<std::array<std::uint8_t, kLeaderPoolRecord>> out(kLeaderPoolCount);
+    for (std::size_t i = 0; i < kLeaderPoolCount; ++i) {
+        std::memcpy(out[i].data(), table->bytes.data() + 4 + i * table->size, kLeaderPoolRecord);
+    }
+    return out;
+}
+
 Expected<sim::RaceTexts, std::string> load_race_texts(DataFiles& data, unsigned language) {
     constexpr std::size_t kGovernmentNames = 37;  // index of the first government name in the pick name list
     constexpr std::size_t kAndMessage = 24;       // KENTEXT1.LBX: entry 6 * 24 + language
