@@ -179,7 +179,19 @@ struct TurnState {
     AiData ai_data{};
     AiNeeds ai_needs{};
     int step = 0;  // the step that runs (set by run_turn; hooks may read it)
+    // "Something happened to empire k this turn" flags (save 0x31FC9..0x31FD0; step 18 clears them, the arrival of a
+    // ship and a shortfall of an empire at step 31 set them).
+    std::array<std::uint8_t, 8> interesting{};
+    // History block (save 0x31C06..0x31C0F): the next write position of the graph arrays (the "turn number", wraps at
+    // 350) and the four graph scales (population, buildings, ships, known technology).
+    std::uint16_t history_index = 0;
+    std::array<std::uint16_t, 4> history_scale{};
 };
+
+// Step 50: appends one value per graph and empire to the history arrays of the players (+0x8DF, +0xA3D, +0xB9B,
+// +0xCF9, 350 bytes each), rescales the arrays when a value outgrows the scale, and advances `history_index`.
+// Public for the synthetic test.
+void record_history(TurnState& state, const EconomyRules& economy);
 
 struct StepRun {
     int step = 0;

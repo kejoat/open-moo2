@@ -80,6 +80,13 @@ Expected<sim::TurnState, SaveError> to_turn_state(const SaveFile& save, std::str
     t.council.session = tail_u16(save, kCouncilSessionOffset);
     t.council.winner = tail_s16(save, kCouncilWinnerOffset);
     t.council.next_turn = tail_s16(save, kCouncilNextOffset);
+    t.history_index = tail_u16(save, kHistoryIndexOffset);
+    for (std::size_t g = 0; g < t.history_scale.size(); ++g) {
+        t.history_scale[g] = tail_u16(save, kHistoryScaleOffset + 2 * g);
+    }
+    for (std::size_t k = 0; k < t.interesting.size(); ++k) {
+        t.interesting[k] = tail_u8(save, kInterestingOffset + k);
+    }
     for (int p = 0; p < t.num_players; ++p) {
         if (t.players.u8(p, 0x28) == 100) {
             t.council.current = p;
@@ -150,6 +157,19 @@ std::optional<SaveError> apply_turn_state(SaveFile& save, const sim::TurnState& 
     }
     if (after.council.next_turn != before->council.next_turn) {
         put(kCouncilNextOffset, static_cast<std::uint32_t>(after.council.next_turn), 2);
+    }
+    if (after.history_index != before->history_index) {
+        put(kHistoryIndexOffset, after.history_index, 2);
+    }
+    for (std::size_t g = 0; g < after.history_scale.size(); ++g) {
+        if (after.history_scale[g] != before->history_scale[g]) {
+            put(kHistoryScaleOffset + 2 * g, after.history_scale[g], 2);
+        }
+    }
+    for (std::size_t k = 0; k < after.interesting.size(); ++k) {
+        if (after.interesting[k] != before->interesting[k]) {
+            put(kInterestingOffset + k, after.interesting[k], 1);
+        }
     }
     save = std::move(work);
     return std::nullopt;

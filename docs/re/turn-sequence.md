@@ -69,7 +69,7 @@ means the role was read from the code only.
 | 15 | `0x1371f` | `0xe67f6` | `ai_colonise_pass` |  | AIs descending (V) | 0 |  | 4 | `ai_colonise.cpp` | stars an AI controls alone: an id-11 building (building 11) or a colony ship in orbit founds a colony on the best free planet; no free planet: each base refunded half its cost (verified for founding, 2026-12-16; the refund is hypothesis, no recorded turn reaches it) |
 | 16 | `0x13724` | `0xdca69` | `ai_research_pass` |  | AIs descending (V) | 8..100 | `ai_empire_ratings` n=2 | 3 | `research.py` | ai_empire_ratings (100 draws rnd(2)), then ai_tech_select per AI |
 | 17 | `0x13729` | `0xedf92` | `ships_remove_dead` |  | ships descending | 0 |  | 0 |  | removes ships in mode 7 and 8 |
-| 18 | `0x1372e` | `0xfd81c` | `reports_clear` |  |  | 0 |  | 0 |  | hypothesis: empties the turn report queue |
+| 18 | `0x1372e` | `0xfd81c` | `reports_clear` |  |  | 0 |  | 0 |  | clears the eight per-empire "interesting" flags (data 0x1a3124, save 0x31FC9) and the nine colonize-check bytes (static reading, #177; the C++ loop clears only the eight flags); hypothesis: also empties the report queue |
 | 19 | `0x13733` | `0x101e77` | `treaty_values_step` |  | empires descending, partners descending | 0 |  | 2 |  | hypothesis: trade / research treaty values grow, then colony counts per empire |
 | 20 | `0x13738` | `0xffeea` | `fleet_movement_pass` |  | ships ascending | 0 |  | 0 |  |  |
 | 21 | `0x1373d` | `0x10192b` | `spy_turn` |  | empires descending, then shuffled (V) | 4..22 | `shuffle_bytes` n=1,2,3,4,5, `spy_contest` n=100, `spy_steal_tech` n=5,15,50,100,150,200,250,330 | 17 | `espionage.py` |  |
@@ -82,7 +82,7 @@ means the role was read from the code only.
 | 28 | `0x13760` | `0x206a2` | `event_turn_effects` |  | event slots | 0 |  | 18 | `events.py` |  |
 | 29 | `0x13765` | `0xed8bf` | `supply_recall_pass` |  | ships | 0 |  | 11 | `movement.py` | recall of ships parked beyond supply range (#137, oracle-verified) |
 | 30 | `0x1376a` | `0xe2b31` | `econ_colony_pass` |  | colonies descending, empires ascending (food), colonies descending, empires ascending (sums) (V) | 0 |  | 0 | `economy.py` | first of two passes |
-| 31 | `0x1376f` | `0xe4f49` | `turn_player_economy_step` |  | empires descending (V) | 2..47 | `research_turn_check` n=100, `routine_05fa87` n=20, `routine_0616a5` n=8, `routine_060b59` n=100 | 10 | `economy.py` | includes research_turn_check (research.py) |
+| 31 | `0x1376f` | `0xe4f49` | `turn_player_economy_step` |  | empires descending (V) | 2..47 | `research_turn_check` n=100, `routine_05fa87` n=20, `routine_0616a5` n=8, `routine_060b59` n=100 | 10 | `economy.py` | includes research_turn_check (research.py); at the end of each living empire it sets that empire's "interesting" flag when its s16 at +0xB0 or +0x38 is negative (#177) |
 | 32 | `0x13774` | `0xe5097` | `star_blockade_pass` |  | stars, ships | 0 |  | 2 |  | hypothesis: rebuilds the blockade masks, relation events |
 | 33 | `0x13779` | `0xff212` | `pop_transports_step` |  | empires descending | 0 |  | 0 |  | hypothesis: pop transports in flight: countdown, arrival |
 | 34 | `0x1377e` | `0xe2b31` | `econ_colony_pass` |  | as above | 0 |  | 0 | `economy.py` | second pass |
@@ -101,7 +101,7 @@ means the role was read from the code only.
 | 47 | `0x137d8` | `0x97a66` | `leader_offer_roll` | loop over all empires | empires ascending (V) | 0..11 | `leader_offer_roll` n=100, `leader_offer_pick` n=18,21,23,28,31,33,35,45,67 | 2 | `leaders.py` |  |
 | 48 | `0x137e9` | `0xef827` | `event_messages` |  | colonies descending, stars descending (V) | 0 |  | 0 |  | hypothesis: messages for the events of the turn (no draws) |
 | 49 | `0x137f8` | `0x92c87` | `leader_stranded_marks` | data word 0x17C374 == 0 | stars | 0 |  | 0 |  | hypothesis: clears stranded-leader star marks |
-| 50 | `0x137fd` | `0x10208a` | `history_record` |  | empires | 0 |  | 0 |  | hypothesis: per-turn graph history block |
+| 50 | `0x137fd` | `0x10208a` | `history_record` |  | empires | 0 |  | 0 |  | `record_history` (`turn_history.cpp`): one value per graph and empire into the history arrays, rescales them, advances the history write position = the **turn number** (save 0x31C06); parity-verified on 3 pairs (#177) |
 | 51 | `0x1381b` | `0x123e6c` | `mouse_field_table_set` | data byte 0x194196 == 0 |  | 0 |  | 0 |  | UI only |
 
 The steps 30 and 34 are the **same routine** called twice, with the economy step 31, the blockade pass 32 and the transport
@@ -367,6 +367,23 @@ random event, u32 at 0x3284A; part 1 had wrongly fixed both and the event save e
 option (on: the recordings roll the gate in every turn) and the spy plan's empire statistic (empires in contact, computed from
 the contact table as the AI data pass would: hypothesis, it made the recorded spy draws match).
 
+### Turn number, history block and empire flags (issue #177)
+
+The u16 at save 0x31C06 that the test of #174 called the turn number is the **write position of the history graph
+arrays** (verified 2026-12-16: static reading of step 50 plus the three turn pairs): `record_history` (step 50) writes
+one byte per graph and empire at this index into four 350-byte arrays of the player record (+0xB9B population,
++0xCF9 summed building costs, +0x8DF ship strength, +0xA3D cost of the known technologies), then adds 1 (wrap to 0 at
+350). The four u16 after it (0x31C08..0x31C0E, same order) are the graph scales: a value is stored as value / scale;
+when a value / scale exceeds 250 the scale rises by 1 until it fits, and every old entry of the empire's arrays becomes
+old x old scale / new scale. Inputs: population = s16 at player +0xA6; buildings = sum of the catalogue cost of every
+building flag (colony +0x136 + id, ids 0..48) of the colonies of the empire whose state byte +6 is 0; ships = for each
+ship in mode 0 or 1, 10 << (size class + 1) added to its owner; tech = u32 at player +0x224 (the C++ loop recomputes it
+once more after a research completion: the pair e2-l3 shows the new value already in step 50; hypothesis). The C++ port is `record_history` in `src/sim/src/turn_history.cpp`.
+The per-empire flags at 0x31FC9..0x31FD0 are cleared in step 18 and set by ship arrivals (step 20, already in the
+movement port), by the shortfall test of step 31 and by two colony routines not ported (a ground fight pair and a
+colony event). The data-gated parity check compares index, scales, all four arrays of every empire and the flags: equal
+on all three pairs. Not ported: the colonize-check flag bytes (0x31FD1) and the two colony setters of the flags.
+
 ### Parity with the recorded turns
 
 Data-gated test `tests/sim/turn_parity_test.cpp`: `py -3 -I original/tools/turn_seq_export.py REC.txt NAME.draws` exports a
@@ -402,7 +419,7 @@ Result on the same ten recordings (three with an after-save):
 | colony 6 of the start saves | equal to the original's record byte for byte (data-gated check `check_after_turn`), with the planet link, the star mask and the colonised bit |
 | treasuries | every treasury equals the original's once the cash finds of the turn are added: a one-shot star special 2 or 3 (discovery routine, not ported) gives 50 or 100 BC to the empire whose ship arrives and becomes the marker 50 / 60 + empire. That are the "+50 / +100 / +100" of part 2 (three AIs; the markers of the three stars name exactly those empires); the "+2" case of part 2 no longer shows in the three pairs (its cause was not pinned down; hypothesis: the same input fixes) |
 | colony refund | **not confirmed**: no recorded turn has an id-11 building at a star without a free planet; the half-cost refund is from the static reading only (synthetic test) |
-| still missed | free colony slots: byte +1 (the empire a slot is reserved for) is rewritten after step 22 for every free slot (step unported); star +0x37 controller and +0x33/+0x34 masks of the stars the ships reach (step 40); ship removal and owner shift (step 17), crew experience (step 27); history block (step 50) |
+| still missed | free colony slots: byte +1 (the empire a slot is reserved for) is rewritten after step 22 for every free slot (step unported); star +0x37 controller and +0x33/+0x34 masks of the stars the ships reach (step 40); ship removal and owner shift (step 17), crew experience (step 27); history block (now ported, #177) |
 
 **Table contents after the turn** (`NAME.after.GAM` next to `NAME.GAM`, the turn pairs of `original/tools/turncmp/`: before and
 after save with the generator state of the save as the seed; the test writes per step how many bytes the C++ step changed and how

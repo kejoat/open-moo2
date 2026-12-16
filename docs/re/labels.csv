@@ -541,11 +541,11 @@ address,name,comment
 0x00191f0a,map_background_index,data: u8 background picture choice of the map; save file 0x31BE8. Live 2026-12-15 (#77).
 0x00191a0a,galaxy_height,data: s16 galaxy height in galaxy units (width at 0x191a0c); save file 0x31BEB. Live 2026-12-15 (#77).
 0x001919f0,fleet_icon_count,data: s16 number of fleet icon buttons; save file 0x31BED. Live 2026-12-15 (#77).
-0x00175634,history_block,"data: 12 bytes: u16 step (2), u16 recorded turns (the turn number, capped at 350), u16[4] per-graph maxima used to scale the history arrays; save file 0x31C04. Live 2026-12-15 (#77)."
+0x00175634,history_block,"data: 12 bytes: u16 (0x175634, unused so far), u16 write position of the history arrays = the turn number (0x175636, save 0x31C06; wraps to 0 at 350; advanced by history_record), u16[4] graph scales (0x175638 population, 0x17563a buildings, 0x17563c ships, 0x17563e known tech; save 0x31C08..0x31C0E). Live 2026-12-15 (#77); roles verified by turn pairs 2026-12-16 (#177)."
 0x001a3502,report_count,"data: u16 number of queued turn reports (at most 50); save file 0x31C10, the records follow at 0x31C12. Live 2026-12-15 (#77)."
 0x001a314c,report_queue,data: 50 x 19 bytes of turn report records (queue is emptied at the turn start); save file 0x31C12. Live 2026-12-15 (#77).
 0x001a350d,reports_done,"data: u8 flag; save file 0x31FC8, followed by u8[8] interesting-this-turn flags (0x1a3124) and u8[9] colonize-check flags (0x1a3504). Live 2026-12-15 (#77)."
-0x001a3124,interesting_flags,data: u8[8] per empire flag that something worth a message happened this turn; save file 0x31FC9. Live 2026-12-15 (#77).
+0x001a3124,interesting_flags,data: u8[8] per empire flag that something worth a message happened this turn; save file 0x31FC9. Cleared by reports_clear (step 18); set by ship_arrive_at_star, by the shortfall test at the end of turn_player_economy_step (s16 +0xB0 or +0x38 negative) and by two colony routines (0xe7343, 0xe7cdb). Live 2026-12-15 (#77); setters read statically and parity-checked 2026-12-16 (#177).
 0x001a3504,colonize_check_flags,data: u8[9] per empire flags of the colonize check; save file 0x31FD1. Live 2026-12-15 (#77).
 0x001a2414,message_queue,"data: 100 x 18 bytes of per-empire message records (empire e uses msg_first[e] .. +msg_count[e], capacity msg_capacity[e] = 20 each for 5 empires); save file 0x3211E. Live 2026-12-15 (#77)."
 0x001a240c,msg_first,"data: u8[8] first message index per empire; save file 0x32826 (msg_capacity 0x1a2b24 at 0x3282E, msg_count 0x1a2b1c at 0x32836). Live 2026-12-15 (#77)."
@@ -1234,7 +1234,7 @@ address,name,comment
 0x000ef827,event_messages,"code: () -> void; adds the messages of the turn's events (plague 0x234b8, boom 0x23509, 0x23536, 0x242cf) per colony / star and a special message at stardate 35023. No draws. Hypothesis. Static (#134)."
 0x00092c87,leader_stranded_marks,"code: () -> void; stars with special 8 or 0x50 + empire: when no leader record in state 5 is at the star the mark is cleared. Hypothesis. Static (#134)."
 0x00110b5c,option_17c374_get,"code: () -> word; returns data word 0x17c374 (role unknown). Static (#134)."
-0x0010208a,history_record,"code: () -> void; appends one value per graph and empire to the history arrays (history_block 0x175634) once per turn. Hypothesis. Static (#134)."
+0x0010208a,history_record,"code: () -> void; appends one value per graph and empire to the history arrays (player +0xB9B population, +0xCF9 building costs via the catalogue 0xe2671, +0x8DF ship strength, +0xA3D known tech cost) at the write position of history_block, rescales on overflow of 250 per scale and advances the position. Verified by turn pairs 2026-12-16 (#177)."
 0x000e8194,battle_pick_opponent,"code: (star slot=EAX) -> empire or -1; picks one of the set bits of the star's opponent mask by reservoir sampling (rnd(k) == 1). Static + live (#134)."
 0x000e84a5,battle_next_pair,"code: (...) -> void; takes the next star from the battle list and an attacker, asks battle_pick_opponent. Hypothesis. Static (#134)."
 0x0009d252,planets_list_run,"code: () -> void; screen 0x20, the planets list: setup, input loop (sort buttons, restrictions, arrows, star clicks, SEND buttons), RETURN sets the current screen to the map. Live + static (#133, docs/re/planets-list.md)."
@@ -1395,3 +1395,4 @@ address,name,comment
 0x00079b73,player_ship_count,"code: (player) -> count of the player's ships with mode < 3. Static (#153)."
 0x000734f1,fleets_destination_lines_draw,"code: () -> void; the movement lines of the fleets screen's small map (own fleets in transit or ordered, the selected fleet's preview, enemy ships heading for an own colony). Not reproduced (#153)."
 0x00075b80,fleets_big_icon_fields,"code: (...) -> void; builds the ship list of the shown fleet (fleet_screen_icon_list), the cell fields and the scroll field (only with more than 4 ships). Static (#153)."
+0x000e2671,empire_building_cost_sum,"code: (out u32[8]=EAX) -> void; zeroes the array and adds, per colony with owner != 0xFF and state byte +6 == 0, the catalogue cost (bldg_catalogue +0) of every building flag +0x136 + id (ids 0..48) to its owner; used by history_record. Static, parity-verified 2026-12-16 (#177)."

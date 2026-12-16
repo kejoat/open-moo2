@@ -156,3 +156,60 @@ TEST_CASE("turn: the ported movement and AI steps run built in, the rating and s
         CHECK_FALSE(rep.runs[static_cast<std::size_t>(step - 1)].hooked);
     }
 }
+
+TEST_CASE("turn: the history step advances the turn number, writes the graph values and rescales old entries",
+          "[sim][turn][history]") {
+    const TurnRules rules = classic_rules();
+    TurnState t = empty_state();
+    t.num_players = 1;
+    t.players.w16(0, 0xA6, 40);  // population
+    t.history_index = 32;
+    t.history_scale = {1, 1, 1, 1};
+    t.players.w8(0, 0xB9B + 31, 7);  // an older population entry
+    record_history(t, rules.economy);
+    CHECK(t.history_index == 33);
+    CHECK(t.players.u8(0, 0xB9B + 32) == 40);
+    CHECK(t.history_scale[0] == 1);
+
+    // A value above 250 per scale raises the scale and rescales the older entries (old * 1 / 2).
+    t.players.w16(0, 0xA6, 600);
+    record_history(t, rules.economy);
+    CHECK(t.history_scale[0] == 3);  // 600 / 2 = 300 > 250, 600 / 3 = 200
+    CHECK(t.history_index == 34);
+    CHECK(t.players.u8(0, 0xB9B + 33) == 200);
+    CHECK(t.players.u8(0, 0xB9B + 32) == 13);  // 40 / 3
+    CHECK(t.players.u8(0, 0xB9B + 31) == 2);   // 7 / 3
+
+    // The write position wraps at 350.
+    t.history_index = 349;
+    record_history(t, rules.economy);
+    CHECK(t.history_index == 0);
+}
+
+TEST_CASE("turn: a whole turn advances the turn number of the history block", "[sim][turn][history]") {
+    const TurnRules rules = classic_rules();
+    TurnState t = empty_state();
+    t.history_index = 32;
+    REQUIRE(run_turn(t, rules).ok);
+    CHECK(t.history_index == 33);
+}
+
+TEST_CASE("turn: the empire flags are cleared at step 18 and set by a negative income at step 31",
+          "[sim][turn][history]") {
+    const TurnRules rules = classic_rules();
+    TurnState t = empty_state();
+    t.num_players = 2;
+    t.interesting = {1, 1, 1, 0, 0, 0, 0, 1};
+    TurnHooks hooks;
+    // The economy recomputes the income of an empire without colonies; the hook runs just before the flag test.
+    hooks.after_player_research = [](TurnState& s, int p) {
+        if (p == 1) {
+            s.players.w16(1, 0xB0, static_cast<std::uint16_t>(-5));
+        }
+    };
+    REQUIRE(run_turn(t, rules, hooks).ok);
+    CHECK(t.interesting[0] == 0);
+    CHECK(t.interesting[1] == 1);
+    CHECK(t.interesting[2] == 0);
+    CHECK(t.interesting[7] == 0);
+}
