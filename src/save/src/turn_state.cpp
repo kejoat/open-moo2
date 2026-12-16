@@ -56,6 +56,20 @@ Expected<sim::TurnState, SaveError> to_turn_state(const SaveFile& save, std::str
     t.stardate = research->options.stardate_x10;
     t.rng = eco->rng;
 
+    // The turn code indexes per-empire tables by the colony's owner: refuse a save whose owner byte is out of range
+    // instead of letting the simulation read past those tables.
+    for (int c = 0; c < t.num_colonies; ++c) {
+        const int owner = t.colonies.i8(c, 0);
+        if (owner != -1 && (owner < 0 || owner >= t.num_players)) {
+            return Unexpected{
+                SaveError{.code = SaveErrorCode::value_out_of_range,
+                          .file = std::string{name},
+                          .offset = 0,
+                          .message = std::format("{}: colony slot {}: owner {} is neither -1 nor one of the {} empires",
+                                                 name, c, owner, t.num_players)}};
+        }
+    }
+
     t.event_world.opt_events = 1;
     t.event_world.opt_invaders = tail_u8(save, kInvaderOptionOffset);
     t.event_world.mode = tail_u16(save, kCouncilSessionOffset);
