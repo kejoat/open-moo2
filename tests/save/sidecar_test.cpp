@@ -82,8 +82,8 @@ TEST_CASE("sidecar: errors name file, line and value", "[save][sidecar]") {
     CHECK(error_text("openmoo2-sidecar 1\nrules-hash abc\n").find("64 lower-case hex digits") != std::string::npos);
     CHECK(error_text("openmoo2-sidecar 1\nremake 1.0.0\n").find("required key mode is missing") != std::string::npos);
     CHECK(error_text("openmoo2-sidecar 1\nremake 1.0.0\nmode classic\nruleset classic-1.31\nrules-hash " + kHashA +
-                     "\nsave-sha256 " + kHashB + "\noption fix.a.b\n")
-              .find("no overlays or options") != std::string::npos);
+                     "\nsave-sha256 " + kHashB + "\noption opt.a.b\n")
+              .find("only fix.* options") != std::string::npos);
 }
 
 TEST_CASE("sidecar: serialising refuses what would not read back", "[save][sidecar]") {
@@ -224,4 +224,20 @@ TEST_CASE("economy write-back: a count above its table is an error and leaves th
     CHECK(e->code == SaveErrorCode::count_out_of_range);
     CHECK(e->message.find("ships 501") != std::string::npos);
     CHECK(serialize_save(s).value() == before);
+}
+
+TEST_CASE("sidecar: Classic may carry fix options but never rule changes or overlays", "[save][sidecar]") {
+    Sidecar sc;
+    sc.remake_version = "1.0.0";
+    sc.mode = SidecarMode::classic;
+    sc.options = {"fix.economy.one"};
+    sc.rules_hash = kHashA;
+    sc.save_sha256 = kHashB;
+    const auto text = serialize_sidecar(sc);
+    REQUIRE(text);
+    const auto back = parse_sidecar(*text);
+    REQUIRE(back);
+    CHECK(back->options == sc.options);
+    sc.options = {"fix.economy.one", "opt.ui.two"};
+    CHECK_FALSE(serialize_sidecar(sc));
 }

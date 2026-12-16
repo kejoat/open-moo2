@@ -24,7 +24,7 @@ changed in 1.50.25 and stores the patch's config (third-party claim). The save l
   and view settings.
 - Original 1.31 and 1.40b23 saves load (1.40b23 expected to share the format: to verify). 1.50-line saves: import
   later, best effort.
-- Classic mode has no options or mods (owner, 2026-12-13, ADR 0006), so a Classic save always matches the original's
+- Classic mode has no mods and only bug-fix options (owner, 2026-12-15, ADR 0006); with none on, a Classic save matches the original's
   rules. A save made in Classic without options or mods loads in the original 1.31 under DOSBox (tested). Saves with options
   or mods load there too but play with the original's rules; data the original cannot represent marks a save
   "remake only".

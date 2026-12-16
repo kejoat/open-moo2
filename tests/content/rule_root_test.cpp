@@ -10,6 +10,7 @@
 #include "../test_tmp.hpp"
 #include "openmoo2/app/app.hpp"
 #include "openmoo2/content/rule_set.hpp"
+#include "openmoo2/sim/rule_options.hpp"
 
 using namespace openmoo2;
 namespace fs = std::filesystem;
@@ -72,4 +73,21 @@ TEST_CASE("rules: the program refuses to start with a clear message when --rules
     CHECK(rules.error().find("no-such-folder") != std::string::npos);
     options.rules_dir = (repo_rules()).string();
     CHECK(app::load_rules(options).has_value());
+}
+
+// Vanilla guarantee (ADR 0006): with no option on, in Classic ("None") and in Remake (all off), the game plays by the
+// vanilla rule set; options change no table, so the sidecar's rule-set hash is the Classic rule set hash.
+TEST_CASE("rule options: none on gives the vanilla rule-set hash", "[content][rules]") {
+    const auto vanilla = content::load_game_rules(repo_rules());
+    REQUIRE(vanilla);
+    for (const sim::RuleMode mode : {sim::RuleMode::classic, sim::RuleMode::remake}) {
+        const auto reg = sim::rule_option_registry();
+        const auto none = sim::validate_rule_options(reg, mode, sim::preset_options(reg, mode, sim::RulePreset::none));
+        REQUIRE(none);
+        CHECK_FALSE(sim::rules_modified(*none));
+        const auto again = content::load_game_rules(repo_rules());
+        REQUIRE(again);
+        CHECK(again->rules_hash == vanilla->rules_hash);
+        CHECK(vanilla->rules_hash.size() == 64);
+    }
 }

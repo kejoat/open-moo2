@@ -20,12 +20,12 @@ file next to it. Implementation: `src/save/include/openmoo2/save/sidecar.hpp`; t
 | `mode` | `classic` or `modern` | required |
 | `ruleset` | base rule set id (`classic-1.31`) | required |
 | `overlay` | one overlay rule set per line, in the order applied | repeatable; Modern only |
-| `option` | one enabled option (`fix.<area>.<name>`, `opt.<area>.<name>`, ADR 0006) per line | repeatable; Modern only |
+| `option` | one enabled option (`fix.<area>.<name>`, `opt.<area>.<name>`, ADR 0006) per line | repeatable; Classic: `fix.*` only |
 | `rules-hash` | SHA-256 (64 hex digits) of the resolved rule set (`rule_set_hash`, below) | required |
 | `save-sha256` | SHA-256 of the save file it belongs to | required |
 
-- **Classic has no options:** a `classic` sidecar with `overlay` or `option` lines, or a `ruleset` other than the
-  base, is an error. A save without sidecar is Classic (the original's saves, ADR 0007).
+- **Classic has bug fixes only:** a `classic` sidecar with `overlay` lines, `option` lines that are not `fix.*`, or a
+  `ruleset` other than the base, is an error (ADR 0006, [`rule-options.md`](rule-options.md)). A save without sidecar is Classic (the original's saves, ADR 0007).
 - **Rule-set hash:** SHA-256 over the merged rule file in a fixed form: for every table in name order the text
   `name rows cols v0 v1 ...\n`. It does not depend on file order, comments or spacing, so the same values always give
   the same hash. The vanilla guarantee test (ADR 0006) compares it with the Classic hash.
@@ -54,7 +54,7 @@ written this way loads in the remake and in the original.
 ## In the program (#124)
 
 The program writes the sidecar with every save it writes (`app::write_game_save`, also in Classic: mode `classic`, the
-base rule set, no options) and reads it on load. No sidecar, a stale one or an unreadable one means a Classic game and
+base rule set, the chosen fix options) and reads it on load. No sidecar, a stale one or an unreadable one means a Classic game and
 at most a warning in the log; a newer one is used and warned about. The game mode comes from the loaded save, not from
 the presentation mode of the command line: a Modern program that loads an original save plays it by the original's
 rules. `openmoo2-tool save sidecar FILE` shows the sidecar and its status (see [`../tools/save.md`](../tools/save.md)).

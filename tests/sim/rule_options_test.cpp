@@ -1,0 +1,95 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+// The rule option registry, presets and validation (#165, #156, docs/design/rule-options.md).
+#include "openmoo2/sim/rule_options.hpp"
+
+#include <array>
+#include <catch2/catch_test_macros.hpp>
+
+using namespace openmoo2;
+using namespace openmoo2::sim;
+
+namespace {
+
+// A test registry with implemented options: the built-in one is all stubs.
+constexpr RuleOptionDef kA{"fix.area.a", RuleOptionKind::fix, true, true, "A", "A-de", "help a", "Hilfe a"};
+constexpr RuleOptionDef kB{"fix.area.b", RuleOptionKind::fix, false, true, "B", "B-de", "help b", "Hilfe b"};
+constexpr RuleOptionDef kC{"opt.area.c", RuleOptionKind::opt, true, true, "C", "C-de", "help c", "Hilfe c"};
+constexpr RuleOptionDef kD{"opt.area.d", RuleOptionKind::opt, true, false, "D", "D-de", "help d", "Hilfe d"};  // stub
+constexpr std::array<RuleOptionDef, 4> kTest{kA, kB, kC, kD};
+
+}  // namespace
+
+TEST_CASE("rule options: the built-in registry is well formed and all stubs", "[sim][rules]") {
+    const auto reg = rule_option_registry();
+    CHECK(check_registry(reg).empty());
+    CHECK(reg.size() >= 15);
+    for (const auto& d : reg) {
+        CHECK_FALSE(d.implemented);  // enabling needs the verified Classic behaviour first (ADR 0006)
+    }
+    // Stubs are in no preset and refuse to be enabled.
+    for (const RuleMode m : {RuleMode::classic, RuleMode::remake}) {
+        for (const RulePreset p : {RulePreset::none, RulePreset::all, RulePreset::recommended}) {
+            CHECK(preset_options(reg, m, p).empty());
+        }
+        const auto r = validate_rule_options(reg, m, {"fix.galaxy.special-claim-keeps-specials"});
+        REQUIRE_FALSE(r);
+        CHECK(r.error().find("not implemented yet") != std::string::npos);
+    }
+}
+
+TEST_CASE("rule options: registry checks catch bad entries", "[sim][rules]") {
+    constexpr std::array<RuleOptionDef, 2> unsorted{kB, kA};
+    CHECK(check_registry(unsorted).find("not sorted") != std::string::npos);
+    constexpr RuleOptionDef wrong{"opt.area.x", RuleOptionKind::fix, false, true, "X", "X", "x", "x"};
+    constexpr std::array<RuleOptionDef, 1> bad_kind{wrong};
+    CHECK(check_registry(bad_kind).find("id syntax") != std::string::npos);
+    constexpr RuleOptionDef notext{"fix.area.x", RuleOptionKind::fix, false, true, "X", "", "x", "x"};
+    constexpr std::array<RuleOptionDef, 1> no_text{notext};
+    CHECK(check_registry(no_text).find("lacks") != std::string::npos);
+}
+
+TEST_CASE("rule options: Classic presets", "[sim][rules]") {
+    const std::span<const RuleOptionDef> reg{kTest};
+    CHECK(preset_options(reg, RuleMode::classic, RulePreset::none).empty());
+    CHECK(preset_options(reg, RuleMode::classic, RulePreset::all) ==
+          std::vector<std::string>{"fix.area.a", "fix.area.b"});
+    CHECK(preset_options(reg, RuleMode::classic, RulePreset::recommended) == std::vector<std::string>{"fix.area.a"});
+    CHECK(default_preset(RuleMode::classic) == RulePreset::recommended);
+    CHECK(detect_preset(reg, RuleMode::classic, {}) == RulePreset::none);
+    CHECK(detect_preset(reg, RuleMode::classic, {"fix.area.a"}) == RulePreset::recommended);
+    CHECK(detect_preset(reg, RuleMode::classic, {"fix.area.b", "fix.area.a"}) == RulePreset::all);
+    CHECK(detect_preset(reg, RuleMode::classic, {"fix.area.b"}) == RulePreset::custom);
+}
+
+TEST_CASE("rule options: Remake presets", "[sim][rules]") {
+    const std::span<const RuleOptionDef> reg{kTest};
+    // Remake Recommended = every implemented option (fixes and rule changes), the owner has removed none.
+    CHECK(preset_options(reg, RuleMode::remake, RulePreset::recommended) ==
+          std::vector<std::string>{"fix.area.a", "fix.area.b", "opt.area.c"});
+    CHECK(preset_options(reg, RuleMode::remake, RulePreset::none).empty());
+    CHECK(detect_preset(reg, RuleMode::remake, {"fix.area.a", "fix.area.b", "opt.area.c"}) == RulePreset::recommended);
+    CHECK(detect_preset(reg, RuleMode::remake, {"opt.area.c"}) == RulePreset::custom);
+    CHECK(detect_preset(reg, RuleMode::remake, {}) == RulePreset::none);
+}
+
+TEST_CASE("rule options: validation", "[sim][rules]") {
+    const std::span<const RuleOptionDef> reg{kTest};
+    const auto ok = validate_rule_options(reg, RuleMode::remake, {"opt.area.c", "fix.area.a"});
+    REQUIRE(ok);
+    CHECK(*ok == std::vector<std::string>{"fix.area.a", "opt.area.c"});  // sorted
+    const auto classic_opt = validate_rule_options(reg, RuleMode::classic, {"opt.area.c"});
+    REQUIRE_FALSE(classic_opt);
+    CHECK(classic_opt.error().find("not offered in Classic") != std::string::npos);
+    CHECK(validate_rule_options(reg, RuleMode::remake, {"fix.nope.x"}).error().find("unknown") != std::string::npos);
+    CHECK(validate_rule_options(reg, RuleMode::remake, {"fix.area.a", "fix.area.a"}).error().find("twice") !=
+          std::string::npos);
+    CHECK(validate_rule_options(reg, RuleMode::remake, {"opt.area.d"}).error().find("not implemented") !=
+          std::string::npos);
+    CHECK(validate_rule_options(reg, RuleMode::classic, {}));
+}
+
+TEST_CASE("rule options: modified rules", "[sim][rules]") {
+    CHECK_FALSE(rules_modified({}));
+    CHECK(rules_modified({"fix.area.a"}));
+}
