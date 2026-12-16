@@ -39,6 +39,8 @@ inline constexpr render::Rect kColoniesButton{6, 428, 76, 46};
 inline constexpr render::Rect kPlanetsButton{85, 428, 74, 46};
 // The LEADERS button of the bottom bar (same remark): a left click opens the leaders screen.
 inline constexpr render::Rect kLeadersButton{313, 428, 74, 46};
+// The RACES button next to it (same remark; x 420 is read from captures): a left click opens the diplomacy screen.
+inline constexpr render::Rect kRacesButton{391, 428, 74, 46};
 // The FLEETS button next to it (same remark): a left click opens the fleets screen.
 inline constexpr render::Rect kFleetsButton{160, 428, 76, 46};
 // The TURN button at the right end of the bottom bar (issue #174). The original's mouse field of it was not examined
@@ -147,6 +149,9 @@ public:
     // The same for the LEADERS button (the app pushes the leaders screen).
     using LeadersHandler = std::function<Transition()>;
     void set_leaders_handler(LeadersHandler handler) { leaders_handler_ = std::move(handler); }
+    // The same for the RACES button (the app pushes the diplomacy screen).
+    using DiplomacyHandler = std::function<Transition()>;
+    void set_diplomacy_handler(DiplomacyHandler handler) { diplomacy_handler_ = std::move(handler); }
     // The same for the FLEETS button (the app pushes the fleets screen).
     using FleetsHandler = std::function<Transition()>;
     void set_fleets_handler(FleetsHandler handler) { fleets_handler_ = std::move(handler); }
@@ -180,6 +185,7 @@ private:
     ResearchHandler research_handler_{};
     PlanetsHandler planets_handler_{};
     LeadersHandler leaders_handler_{};
+    DiplomacyHandler diplomacy_handler_{};
     FleetsHandler fleets_handler_{};
     DesignHandler design_handler_{};
     TurnHandler turn_handler_{};

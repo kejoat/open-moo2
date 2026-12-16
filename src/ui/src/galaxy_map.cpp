@@ -500,6 +500,9 @@ Transition GalaxyMapScreen::handle(const InputEvent& event) {
         if (leaders_handler_ && kLeadersButton.contains(p)) {
             return leaders_handler_();
         }
+        if (diplomacy_handler_ && kRacesButton.contains(p)) {
+            return diplomacy_handler_();
+        }
         if (fleets_handler_ && kFleetsButton.contains(p)) {
             return fleets_handler_();
         }

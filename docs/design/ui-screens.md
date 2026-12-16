@@ -164,6 +164,20 @@ assignment of a leader, the star arrows and the scroll bar are drawn in their st
 [hover=x,y] [ignore=x,y,w,h]`). Not drawn: the star system display of the colony page, the ship icon grid of the ship page, the
 fleet icons on the small map, the flash animation of the chosen star box.
 
+## The diplomacy screen (#186)
+
+`ui::RacesScreen` (the original's "race relations" screen of the RACES button, screen id 6), built like the leaders screen: RE in
+[`../re/diplomacy-screen.md`](../re/diplomacy-screen.md); player view `sim::RacesView` (filled by `save::to_races_view`: the met
+empires in empire order, then the eliminated ones and, with the lore skill, every other empire, at most seven, each with its race,
+colour, leader name, attitude, treaty, trade and research values, tribute, spies with their mode and the ignore mark; plus the
+viewer's two spy values from the espionage port); loader `load_races_art` (RACES.LBX, the BILLTEXT messages and the E strings of the
+treaty words), the treaty line text `ui::races_treaty_text`, free draw function `draw_races` with the presentation state `RacesState`
+(hovered slider). Opening: the galaxy map's RACES button (`set_diplomacy_handler`) or `--diplomacy` (`--races`); RETURN and Escape
+leave. The pointer on a slider prints the mood word. AUDIENCE, REPORT, DECLARE WAR, IGNORE, the spy mode buttons and the audience
+itself are drawn in their state but do nothing (read-only; the audience flow is described in the RE document, the proposals follow as
+commands in #184). Data-gated test `tests/ui/races_screen_data_test.cpp` (`OPENMOO2_RACES_SCREEN_CASES`: lines `<save> <capture.png>
+[key=x] [click=x,y] [hover=x,y] [ignore=x,y,w,h]`).
+
 ## Open points
 
 - Text drawing is there (`render::draw_text` with `render::FontSet`, `ui::Assets::fonts()`; the galaxy map draws star

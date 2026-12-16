@@ -352,6 +352,8 @@ control fails). Stand-ins: the colony value sum of an empire (0xE5B17), the star
   the model's `audience_answer(a = 2, h = 0, proposal 7)` gives class 3 (accepted) and changes in the AI's record exactly the bytes the live game changed there (the component pair of `answer_class`, equal values); the caller then set the trade flags of both sides (+0x62F / +0x631). The model's answer used 4 generator steps, the live
   game 6 (the two more go to the reply text). The same audience opens only with a first AUDIENCE click and then the portrait (a second AUDIENCE click toggles it off).
 
+- The screen of the RACES button and the audience flow (menu, scene, answers) are described in [`diplomacy-screen.md`](diplomacy-screen.md) (#186).
+
 ## 7. Open points
 
 - Ported in part 3b: 0x53EDB, 0x544A1 and 0x5272D (6.9). The galaxy lookups the offers use (0xDBDB8 systems seen, 0xE5BE3 / 0xE4A09 a system to offer, 0xE5B17, 0xDCB47) are injected stand-ins in the check.

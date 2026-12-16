@@ -1,0 +1,89 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+#pragma once
+// The diplomacy screen (the original's "race relations" screen of the RACES button), read-only (issue #186, milestone
+// M8), Classic presentation: what the original draws, in its order (docs/re/diplomacy-screen.md): per listed empire a
+// panel with its portrait in the empire's colour, the mood slider, the treaty lines, the viewer's spies at it and the
+// spy mode strip, the viewer's spy values at the bottom right and the buttons. The screen changes nothing: AUDIENCE,
+// REPORT, DECLARE WAR, IGNORE, the spy modes and the audience flow are drawn in their state but not offered.
+#include <array>
+#include <cstddef>
+#include <cstdint>
+#include <memory>
+#include <optional>
+#include <string>
+#include <vector>
+
+#include "openmoo2/core/expected.hpp"
+#include "openmoo2/formats/palette_entry.hpp"
+#include "openmoo2/render/sprite.hpp"
+#include "openmoo2/render/text.hpp"
+#include "openmoo2/sim/races_screen_view.hpp"
+#include "openmoo2/ui/assets.hpp"
+#include "openmoo2/ui/screen.hpp"
+
+namespace openmoo2::ui {
+
+// The player's own texts the screen prints (BILLTEXT.LBX messages, six languages interleaved; the numbers are in
+// docs/re/diplomacy-screen.md "Texts").
+struct RacesTexts {
+    std::array<std::string, 17> moods{};    // message 0x21 .. 0x31
+    std::string ignored{};                  // 0x32
+    std::string no_contact{};               // 0x33, with the diamond marks (control bytes) of the data
+    std::string spy{};                      // 0x34
+    std::string agent{};                    // 0x35
+    std::string research{};                 // 0x39
+    std::string trade{};                    // 0x3A
+    std::string giving{};                   // 0x3B, with the number code 0x82
+    std::string receiving{};                // 0x3C
+    std::array<std::string, 6> treaties{};  // the treaty words (H strings of the treaty line)
+};
+
+struct RacesArt {
+    std::optional<formats::PalettePart> palette{};
+    std::array<formats::BlendColour, formats::kFontBlendCount> blend_colours{};
+    std::shared_ptr<const render::Sprite> background{};                 // RACES.LBX 0
+    std::shared_ptr<const render::Sprite> mood_bar{};                   // 3
+    std::shared_ptr<const render::Sprite> mood_knob{};                  // 2
+    std::shared_ptr<const render::Sprite> cross{};                      // 31
+    std::array<std::shared_ptr<const render::Sprite>, 14> portraits{};  // 32 + race
+    std::array<std::shared_ptr<const render::Sprite>, 14> spy_icons{};  // 46 + race
+    std::array<std::array<std::array<std::shared_ptr<const render::Sprite>, 2>, 3>, 7>
+        mode_buttons{};  // [panel][mode][normal, chosen]
+    std::shared_ptr<const render::FontSet> fonts{};
+    RacesTexts texts{};
+    unsigned language = 0;
+};
+
+[[nodiscard]] Expected<std::shared_ptr<const RacesArt>, std::string> load_races_art(Assets& assets);
+
+// The treaty text of a panel (docs/re/diplomacy-screen.md "Treaty text"): the treaty word in capitals, then on their
+// own lines the research treaty, the trade treaty and the tribute; "no treaty" when nothing applies. A line break comes
+// before every part but the treaty word, so a missing word leaves an empty first line. `language`: 0 English, 1 German,
+// 4 Italian change the units.
+[[nodiscard]] std::string races_treaty_text(const RacesTexts& texts, const sim::RaceRow& row, unsigned language);
+
+// What changes while the screen is open (presentation state, not simulation).
+struct RacesState {
+    std::int32_t hover = -1;  // the panel under the pointer, -1 none
+};
+
+void draw_races(Surface& surface, const RacesArt& art, const sim::RacesView& view, const RacesState& state);
+
+class RacesScreen final : public Screen {
+public:
+    RacesScreen(sim::RacesView view, std::shared_ptr<const RacesArt> art);
+
+    [[nodiscard]] std::string_view name() const noexcept override { return "races"; }
+    Transition handle(const InputEvent& event) override;
+    void draw(Surface& surface) override;
+
+    [[nodiscard]] const RacesState& state() const noexcept { return state_; }
+
+private:
+    sim::RacesView view_;
+    std::shared_ptr<const RacesArt> art_;
+    RacesState state_{};
+};
+
+}  // namespace openmoo2::ui

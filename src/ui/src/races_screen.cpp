@@ -1,0 +1,399 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+#include "openmoo2/ui/races_screen.hpp"
+
+#include <algorithm>
+#include <cctype>
+#include <format>
+
+#include "openmoo2/core/game_format.hpp"
+#include "openmoo2/render/paragraph.hpp"
+
+namespace openmoo2::ui {
+namespace {
+
+constexpr std::string_view kRaces = "RACES.LBX";
+// Entries of RACES.LBX (docs/re/diplomacy-screen.md "Pictures").
+constexpr std::size_t kEntryBackground = 0;
+constexpr std::size_t kEntryKnob = 2;
+constexpr std::size_t kEntryMoodBar = 3;
+constexpr std::size_t kEntryEspionage = 10;  // + panel
+constexpr std::size_t kEntrySabotage = 17;   // + panel
+constexpr std::size_t kEntryHide = 24;       // + panel
+constexpr std::size_t kEntryCross = 31;
+constexpr std::size_t kEntryPortrait = 32;  // + race
+constexpr std::size_t kEntrySpyIcon = 46;   // + race
+
+// BILLTEXT.LBX messages.
+constexpr std::size_t kMsgMood = 0x21;
+constexpr std::size_t kMsgIgnored = 0x32;
+constexpr std::size_t kMsgNoContact = 0x33;
+constexpr std::size_t kMsgSpy = 0x34;
+constexpr std::size_t kMsgAgent = 0x35;
+constexpr std::size_t kMsgResearch = 0x39;
+constexpr std::size_t kMsgTrade = 0x3A;
+constexpr std::size_t kMsgGiving = 0x3B;
+constexpr std::size_t kMsgReceiving = 0x3C;
+constexpr unsigned char kNumberCode = 0x82;  // the number placeholder inside the messages
+constexpr std::size_t kETreaty = 0x275;      // + treaty number: the treaty words (E strings)
+
+struct PanelPlace {
+    std::int32_t portrait_x, portrait_y;  // the portrait picture
+    std::int32_t bar_x, bar_y;            // the mood bar picture
+    std::int32_t knob_x;                  // the slider knob
+    std::int32_t text_x, text_y;          // the NO CONTACT text anchor and the treaty text box origin
+    std::int32_t strip_x, strip_y;        // the spy mode strip
+    std::int32_t box_x, box_y;            // the spy icon box (x0, y0)
+};
+
+// The seven panels: four down the left, three down the right (the original's tables).
+constexpr std::array<PanelPlace, sim::kRacePanels> kPanels{{
+    {21, 49, 105, 49, 96, 125, 50, 120, 126, 121, 98},
+    {21, 156, 105, 155, 96, 125, 157, 120, 233, 121, 205},
+    {21, 262, 105, 262, 96, 125, 262, 120, 338, 121, 311},
+    {21, 369, 105, 370, 96, 125, 366, 120, 445, 121, 417},
+    {544, 50, 528, 49, 520, 333, 50, 332, 126, 333, 98},
+    {544, 157, 528, 156, 520, 333, 157, 332, 233, 333, 206},
+    {544, 262, 528, 261, 520, 333, 262, 332, 338, 333, 311},
+}};
+constexpr std::int32_t kBoxWidth = 187;  // the spy icon box and the treaty text box
+constexpr std::int32_t kIconWidth = 28;
+constexpr std::int32_t kTextBoxHeight = 43;  // the treaty text box: centred vertically, squeezed to this height
+
+// The mood slider: y of the knob above the bottom of the bar by (attitude + 100) / 8.
+constexpr std::array<std::uint8_t, 26> kKnobY{74, 72, 68, 66, 62, 60, 56, 54, 50, 48, 44, 42, 38,
+                                              36, 32, 30, 26, 24, 20, 18, 14, 12, 8,  6,  2,  0};
+// The mood word: the first of the 17 words whose limit is not below attitude + 100.
+constexpr std::array<std::uint8_t, 17> kMoodLimits{9,   21,  33,  45,  57,  69,  81,  93, 107,
+                                                   119, 131, 143, 155, 167, 179, 191, 255};
+// The portrait frame colours by empire colour: outer ring, inner ring and the four corner pixels.
+constexpr std::array<std::uint8_t, 8> kFrameOuter{67, 139, 147, 38, 61, 95, 106, 47};
+constexpr std::array<std::uint8_t, 8> kFrameInner{70, 138, 149, 35, 59, 96, 110, 49};
+constexpr std::array<std::uint8_t, 8> kFrameCorner{72, 97, 150, 26, 57, 116, 158, 73};
+
+using Colours = std::array<std::uint8_t, formats::kFontColourSlots>;
+constexpr Colours kTextColours{176, 185, 181, 182, 184, 185, 185, 186};  // treaty lines, NO CONTACT, the spy line
+constexpr Colours kNameColours{176, 191, 183, 185, 187, 188, 191, 191};  // the leader name, IGNORED
+
+render::TextStyle make_style(std::size_t font, const Colours& colours, unsigned outline = 0,
+                             std::uint8_t outline_colour = 0) {
+    render::TextStyle s;
+    s.font = font;
+    s.colours = colours;
+    s.outline_style = outline;
+    s.outline_colour = outline_colour;
+    return s;
+}
+
+void print_centered(Surface& surface, const render::FontSet& fonts, const render::TextStyle& style, std::int32_t x,
+                    std::int32_t y, std::string_view text) {
+    const auto& clip = surface.clip();
+    render::draw_text(surface.pixels(), fonts, style, {x - render::text_width(fonts, style, text) / 2, y}, text,
+                      clip ? &*clip : nullptr);
+}
+
+void draw_sprite(Surface& surface, const std::shared_ptr<const render::Sprite>& sprite, render::Point at) {
+    if (sprite) {
+        surface.draw(*sprite, at);
+    }
+}
+
+// The portrait's frame (76 x 88): two rings in the empire's colour and four corner pixels.
+void draw_frame(Surface& surface, std::int32_t x, std::int32_t y, std::size_t colour) {
+    auto& fb = surface.pixels();
+    const auto ring = [&](std::int32_t inset, std::uint8_t value) {
+        for (std::int32_t i = inset; i < 76 - inset; ++i) {
+            fb.put({x + i, y + inset}, value);
+            fb.put({x + i, y + 87 - inset}, value);
+        }
+        for (std::int32_t j = inset; j < 88 - inset; ++j) {
+            fb.put({x + inset, y + j}, value);
+            fb.put({x + 75 - inset, y + j}, value);
+        }
+    };
+    ring(0, kFrameOuter[colour]);
+    ring(1, kFrameInner[colour]);
+    for (const render::Point corner : {render::Point{0, 0}, {75, 0}, {0, 87}, {75, 87}}) {
+        fb.put({x + corner.x, y + corner.y}, kFrameCorner[colour]);
+    }
+}
+
+std::string upper(std::string text) {
+    for (char& c : text) {
+        c = static_cast<char>(std::toupper(static_cast<unsigned char>(c)));
+    }
+    return text;
+}
+
+}  // namespace
+
+// The treaty text of a panel (docs/re/diplomacy-screen.md "Treaty text"): the treaty word, the research treaty, the
+// trade treaty and the tribute, each on its own line; "no treaty" when nothing applies.
+std::string races_treaty_text(const RacesTexts& texts, const sim::RaceRow& row, unsigned language) {
+    std::string text;
+    if (row.treaty > 0) {
+        text = upper(texts.treaties[std::min<std::size_t>(row.treaty, 5)]);
+    }
+    const bool german = language == 1;
+    if (row.research) {
+        const bool negative = row.research_rp < 0;
+        std::string_view unit;
+        switch (language) {
+            case 1:
+                unit = negative ? "MC" : "FP";
+                break;
+            case 4:
+                unit = negative ? "BC" : "PR";
+                break;
+            default:
+                unit = negative ? "BC" : "RP";
+                break;
+        }
+        text += std::format("\r{}{}{}", texts.research, row.research_rp, unit);
+    }
+    if (row.trade) {
+        text += std::format("\r{}{}{}", texts.trade, row.trade_bc, german ? "MC" : "BC");
+    }
+    if (row.tribute_paid != 0 || row.tribute_taken != 0) {
+        // The message's number code (0x82) takes the percentage: 5 per step of the arrangement.
+        const std::string& message = row.tribute_paid != 0 ? texts.giving : texts.receiving;
+        const std::int32_t percent = 5 * (row.tribute_paid != 0 ? row.tribute_paid : row.tribute_taken);
+        text += '\r';
+        for (const char c : message) {
+            if (static_cast<unsigned char>(c) == kNumberCode) {
+                text += std::to_string(percent);
+            } else {
+                text += c;
+            }
+        }
+    }
+    if (text.empty()) {
+        text = texts.treaties[0];
+    }
+    return text;
+}
+
+Expected<std::shared_ptr<const RacesArt>, std::string> load_races_art(Assets& assets) {
+    auto art = std::make_shared<RacesArt>();
+    std::string error;
+    const auto fail = [&](const std::string& what) {
+        if (error.empty()) {
+            error = std::format("races screen: {}", what);
+        }
+    };
+    const auto load = [&](std::size_t entry, std::size_t frame = 0) -> std::shared_ptr<const render::Sprite> {
+        auto s = assets.sprite(kRaces, entry, frame);
+        if (!s) {
+            fail(s.error());
+            return nullptr;
+        }
+        return *s;
+    };
+    if (auto picture = assets.picture(kRaces, kEntryBackground)) {
+        art->palette = (*picture)->palette;
+    } else {
+        fail(picture.error());
+    }
+    if (auto blends = assets.blend_colours()) {
+        art->blend_colours = *blends;
+    } else {
+        fail(blends.error());
+    }
+    art->background = load(kEntryBackground);
+    art->mood_bar = load(kEntryMoodBar);
+    art->mood_knob = load(kEntryKnob);
+    art->cross = load(kEntryCross);
+    for (std::size_t race = 0; race < art->portraits.size(); ++race) {
+        art->portraits[race] = load(kEntryPortrait + race);
+        art->spy_icons[race] = load(kEntrySpyIcon + race);
+    }
+    for (std::size_t panel = 0; panel < sim::kRacePanels; ++panel) {
+        for (std::size_t frame = 0; frame < 2; ++frame) {
+            art->mode_buttons[panel][0][frame] = load(kEntryEspionage + panel, frame);
+            art->mode_buttons[panel][1][frame] = load(kEntrySabotage + panel, frame);
+            art->mode_buttons[panel][2][frame] = load(kEntryHide + panel, frame);
+        }
+    }
+    if (auto fonts = assets.fonts()) {
+        art->fonts = *fonts;
+    } else {
+        fail(fonts.error());
+    }
+    const auto message = [&](std::size_t number) -> std::string {
+        auto m = assets.language_message("BILLTEXT.LBX", number);
+        if (!m) {
+            fail(m.error());
+            return {};
+        }
+        return *m;
+    };
+    for (std::size_t i = 0; i < art->texts.moods.size(); ++i) {
+        art->texts.moods[i] = message(kMsgMood + i);
+    }
+    art->texts.ignored = message(kMsgIgnored);
+    art->texts.no_contact = message(kMsgNoContact);
+    art->texts.spy = message(kMsgSpy);
+    art->texts.agent = message(kMsgAgent);
+    art->texts.research = message(kMsgResearch);
+    art->texts.trade = message(kMsgTrade);
+    art->texts.giving = message(kMsgGiving);
+    art->texts.receiving = message(kMsgReceiving);
+    if (auto e = assets.e_strings()) {
+        for (std::size_t i = 0; i < art->texts.treaties.size(); ++i) {
+            auto text = (*e)->at(kETreaty + i);
+            art->texts.treaties[i] = text ? std::string{*text} : std::string{};
+        }
+    } else {
+        fail(e.error());
+    }
+    art->language = assets.language();
+    if (!error.empty()) {
+        return Unexpected<std::string>{error};
+    }
+    return std::shared_ptr<const RacesArt>{std::move(art)};
+}
+
+void draw_races(Surface& surface, const RacesArt& art, const sim::RacesView& view, const RacesState& state) {
+    surface.clear_clip();
+    surface.fill(0);
+    surface.set_blend_colours(art.blend_colours);
+    if (art.palette) {
+        surface.apply(*art.palette);
+    }
+    draw_sprite(surface, art.background, {0, 0});
+    const std::size_t count = std::min(view.rows.size(), sim::kRacePanels);
+
+    // The portraits with their frames, the mood sliders (an empty panel keeps its knob at the bottom).
+    for (std::size_t k = 0; k < sim::kRacePanels; ++k) {
+        const PanelPlace& place = kPanels[k];
+        if (k >= count) {
+            draw_sprite(surface, art.mood_knob, {place.knob_x, place.bar_y + 75});
+            continue;
+        }
+        const sim::RaceRow& row = view.rows[k];
+        draw_sprite(surface, art.portraits[std::min<std::size_t>(row.race, 13)], {place.portrait_x, place.portrait_y});
+        if (row.eliminated) {
+            draw_sprite(surface, art.cross, {place.portrait_x, place.portrait_y});
+        }
+        draw_frame(surface, place.portrait_x, place.portrait_y, std::min<std::size_t>(row.colour, 7));
+        if (row.eliminated || !row.contact) {  // no slider: the knob rests at the bottom like in an empty panel
+            draw_sprite(surface, art.mood_knob, {place.knob_x, place.bar_y + 75});
+            continue;
+        }
+        draw_sprite(surface, art.mood_bar, {place.bar_x, place.bar_y});
+        const std::int32_t level = std::clamp<std::int32_t>(row.attitude + 100, 0, 200);
+        draw_sprite(surface, art.mood_knob,
+                    {place.knob_x, place.bar_y + kKnobY[static_cast<std::size_t>(level >> 3)] - 6});
+    }
+    if (!art.fonts) {
+        return;
+    }
+    const render::FontSet& fonts = *art.fonts;
+    for (std::size_t k = 0; k < count; ++k) {
+        const PanelPlace& place = kPanels[k];
+        const sim::RaceRow& row = view.rows[k];
+        const render::TextStyle name_style = make_style(2, kNameColours, 4, 177);
+        if (static_cast<std::int32_t>(k) == state.hover && row.contact && !row.eliminated) {
+            // The pointer on the mood slider: the mood word over the knob.
+            const std::int32_t level = std::clamp<std::int32_t>(row.attitude + 100, 0, 200);
+            std::size_t word = 0;
+            while (word < kMoodLimits.size() - 1 && level > kMoodLimits[word]) {
+                ++word;
+            }
+            print_centered(surface, fonts, name_style, place.bar_x + 4,
+                           place.bar_y + kKnobY[static_cast<std::size_t>(level >> 3)] - 5, art.texts.moods[word]);
+        }
+        print_centered(surface, fonts, name_style, place.portrait_x + 38, place.portrait_y + 76, row.leader);
+        if (row.ignored && !row.eliminated && row.contact) {
+            print_centered(surface, fonts, make_style(1, kNameColours, 4, 177), place.portrait_x + 37,
+                           place.portrait_y + 66, art.texts.ignored);
+        }
+        if (view.sees_all && !row.contact) {  // seen through the lore skill, not met
+            print_centered(surface, fonts, make_style(4, kTextColours), place.text_x + 91, place.text_y + 10,
+                           art.texts.no_contact);
+        }
+        if (row.eliminated || !row.contact) {
+            continue;
+        }
+        // The spy mode strip: the chosen mode in its second frame.
+        for (std::size_t m = 0; m < 3; ++m) {
+            static constexpr std::array<std::int32_t, 3> dx{0, 76, 149};
+            draw_sprite(surface, art.mode_buttons[k][m][row.spy_mode == m ? 1 : 0],
+                        {place.strip_x + dx[m], place.strip_y});
+        }
+        // The spy icons: as many as spies, squeezed to the box.
+        if (row.spies > 0) {
+            const std::int32_t n = row.spies;
+            std::int32_t step = kIconWidth;
+            if (n > 1) {
+                step = std::clamp((kBoxWidth - kIconWidth) / (n - 1), 0, kIconWidth);
+            }
+            for (std::int32_t i = 0; i < n; ++i) {
+                draw_sprite(surface, art.spy_icons[std::min<std::size_t>(view.viewer_race, 13)],
+                            {place.box_x + i * step, place.box_y});
+            }
+        }
+        // The treaty lines, centred in their box.
+        render::ParagraphStyle ps;
+        ps.font = 2;
+        ps.colours[0] = kTextColours;
+        ps.outline_style = 0;
+        const std::string text = races_treaty_text(art.texts, row, art.language);
+        const auto layout = render::squeeze_paragraph(fonts, ps, text, kBoxWidth, kTextBoxHeight);
+        render::Point origin{place.text_x + 91, place.text_y + (kTextBoxHeight - layout.height()) / 2};
+        // (centring of each line is done by drawing the lines one by one)
+        for (std::size_t i = 0; i < layout.lines.size(); ++i) {
+            render::ParagraphLayout one = layout;
+            one.lines = {layout.lines[i]};
+            std::int32_t w = 0;
+            for (const auto& run : layout.lines[i].runs) {
+                render::TextStyle ts = make_style(layout.style.font, kTextColours);
+                ts.hspace = layout.style.hspace;
+                w += render::text_width(fonts, ts, run.text);
+            }
+            render::draw_paragraph(surface.pixels(), fonts, one,
+                                   {origin.x - w / 2, origin.y + static_cast<std::int32_t>(i) * layout.pitch}, nullptr);
+        }
+    }
+    // Empty panels: "no contact".
+    for (std::size_t k = count; k < sim::kRacePanels; ++k) {
+        print_centered(surface, fonts, make_style(4, kTextColours), kPanels[k].text_x + 91, kPanels[k].text_y + 10,
+                       art.texts.no_contact);
+    }
+    // The viewer's spy values.
+    const std::string spy = std::format("{}{}%", art.texts.spy, view.spy_attack);
+    const std::string agent = std::format("{}{}%", art.texts.agent, view.spy_defence);
+    print_centered(surface, fonts, make_style(3, kTextColours), 466, 372, spy);
+    print_centered(surface, fonts, make_style(3, kTextColours), 567, 372, agent);
+}
+
+RacesScreen::RacesScreen(sim::RacesView view, std::shared_ptr<const RacesArt> art)
+    : view_(std::move(view)), art_(std::move(art)) {}
+
+Transition RacesScreen::handle(const InputEvent& event) {
+    if (event.type == InputEvent::Type::mouse_move || event.type == InputEvent::Type::mouse_down) {
+        // The mood slider fields exist for the met, living empires.
+        state_.hover = -1;
+        for (std::size_t k = 0; k < std::min(view_.rows.size(), kPanels.size()); ++k) {
+            const sim::RaceRow& row = view_.rows[k];
+            if (row.contact && !row.eliminated &&
+                render::Rect{kPanels[k].bar_x - 5, kPanels[k].bar_y - 1, 16, 90}.contains(event.pos)) {
+                state_.hover = static_cast<std::int32_t>(k);
+            }
+        }
+    }
+    if (event.type == InputEvent::Type::key_down && event.key == Key::escape) {
+        return Transition::pop();
+    }
+    if (event.type == InputEvent::Type::mouse_down && event.button == MouseButton::left &&
+        render::Rect{538, 428, 80, 36}.contains(event.pos)) {
+        return Transition::pop();
+    }
+    return Transition::stay();
+}
+
+void RacesScreen::draw(Surface& surface) {
+    draw_races(surface, *art_, view_, state_);
+}
+
+}  // namespace openmoo2::ui

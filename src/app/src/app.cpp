@@ -41,6 +41,7 @@
 #include "openmoo2/save/game_state.hpp"
 #include "openmoo2/save/leaders_screen.hpp"
 #include "openmoo2/save/planets_list.hpp"
+#include "openmoo2/save/races_screen.hpp"
 #include "openmoo2/save/research_state.hpp"
 #include "openmoo2/save/save.hpp"
 #include "openmoo2/save/save_with_sidecar.hpp"
@@ -57,6 +58,7 @@
 #include "openmoo2/ui/leaders_screen.hpp"
 #include "openmoo2/ui/planets_list_screen.hpp"
 #include "openmoo2/ui/pointer.hpp"
+#include "openmoo2/ui/races_screen.hpp"
 #include "openmoo2/ui/research_screen.hpp"
 #include "openmoo2/ui/screen_stack.hpp"
 #include "openmoo2/ui/ship_design_screen.hpp"
@@ -606,6 +608,15 @@ Expected<std::unique_ptr<ui::Screen>, std::string> build_galaxy_map(Session& ses
         }
         return ui::Transition::push(std::move(*screen));
     });
+    // The RACES button opens the diplomacy screen.
+    map->set_diplomacy_handler([&session]() -> ui::Transition {
+        auto screen = open_diplomacy_screen(session);
+        if (!screen) {
+            OPENMOO2_LOG_WARN("app", "{}", screen.error());
+            return ui::Transition::stay();
+        }
+        return ui::Transition::push(std::move(*screen));
+    });
     // The FLEETS button opens the fleets screen.
     map->set_fleets_handler([&session]() -> ui::Transition {
         auto screen = open_fleets_screen(session);
@@ -834,6 +845,24 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_leaders_screen(Session& 
         return Unexpected<std::string>{art.error()};
     }
     return std::unique_ptr<ui::Screen>{std::make_unique<ui::LeadersScreen>(std::move(*view), std::move(*art))};
+}
+
+Expected<std::unique_ptr<ui::Screen>, std::string> open_diplomacy_screen(Session& session) {
+    OPENMOO2_LOG_SCOPE("app::open_diplomacy_screen", "viewer={}", session.viewer);
+    if (!session.save || !session.assets || !session.rules) {
+        return Unexpected<std::string>{"diplomacy screen: no save, data or rule tables are loaded"};
+    }
+    const auto& rules = *session.rules;
+    auto view = save::to_races_view(*session.save, session.viewer, rules.economy, rules.research, rules.diplomacy,
+                                    rules.espionage);
+    if (!view) {
+        return Unexpected<std::string>{view.error().message};
+    }
+    auto art = ui::load_races_art(*session.assets);
+    if (!art) {
+        return Unexpected<std::string>{art.error()};
+    }
+    return std::unique_ptr<ui::Screen>{std::make_unique<ui::RacesScreen>(std::move(*view), std::move(*art))};
 }
 
 Expected<std::unique_ptr<ui::Screen>, std::string> open_fleets_screen(Session& session) {
@@ -1118,6 +1147,14 @@ int run(const Options& options) {
                 return 1;
             }
             colony = std::move(*list);  // shown instead of the colonies list when both are given
+        }
+        if (options.diplomacy) {
+            auto diplomacy_screen = open_diplomacy_screen(session);
+            if (!diplomacy_screen) {
+                report_error(diplomacy_screen.error());
+                return 1;
+            }
+            colony = std::move(*diplomacy_screen);
         }
         if (options.leaders) {
             auto leaders_screen = open_leaders_screen(session);
