@@ -121,10 +121,10 @@ Before a first public release the site only needs the home, supported versions a
 
 ## 9. Owner decisions
 
-1. **Go for GitHub Pages + Astro Starlight as in a4?** (recommended) and the URL `kejoat.github.io/open-moo2/` or a custom domain.
-2. **When**: build the skeleton now (while RE continues) or after milestone M1? (recommended: skeleton now, content grows with the work.)
+1. ~~**Go for GitHub Pages + Astro Starlight as in a4?**~~ decided 2026-12-16: yes, `kejoat.github.io/open-moo2/` (a custom domain can follow).
+2. ~~**When**~~: decided 2026-12-16: build now; content grows with the work.
 3. ~~**Look**~~: decided 2026-12-16 after three mockup rounds: the base design is round 3's "02 Navy Iso Regions" (navy palette, isometric star map of irregular clickable regions with a corner legend, project status panel beside it, parallax starfield, a4-style left sidebar that never scrolls with a centred main area, no link underlines). The mockups and their builders are local (`local/website-mockups/round3/`); briefs in `website-prompt.md` and `website-prompt-round2.md`.
-4. **German pages**: translated by agents, reviewed by you for the first batch only? (recommended)
-5. **Imprint**: who is named as operator on the legal page (name and contact), or is a GitHub-only presence enough for now?
-6. **Hypothesis pages** (community-patch notes, unverified): publish with a clear "hypothesis" tag, or only verified content? (recommended: publish tagged.)
-7. **Milestone**: put the website into `1.0` (the default) or `X.X`?
+4. **German pages**: translated by agents, the owner reviews the first batch (recommendation, applied).
+5. ~~**Imprint**~~: decided 2026-12-16: the owner, Johannes Skalla, with a contact (the contact details are still to be given by the owner; placeholder until then).
+6. ~~**Hypothesis pages**~~: decided 2026-12-16: **verified content only**; hypotheses stay in the repo docs, not on the site.
+7. **Milestone**: the owner answered "all": the site starts now (milestone 1.0 for the first version) and keeps growing with every later milestone.
