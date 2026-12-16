@@ -13,6 +13,7 @@
 #include <format>
 #include <fstream>
 #include <iostream>
+#include <iterator>
 #include <memory>
 #include <optional>
 #include <span>
@@ -62,6 +63,7 @@
 #include "openmoo2/ui/ship_design_screen.hpp"
 #include "openmoo2/ui/star_system_popup.hpp"
 #include "openmoo2/ui/surface.hpp"
+#include "openmoo2/ui/tactical_screen.hpp"
 
 namespace openmoo2::app {
 namespace {
@@ -852,6 +854,42 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_fleets_screen(Session& s
     return std::unique_ptr<ui::Screen>{std::make_unique<ui::FleetsScreen>(std::move(*view), std::move(*art))};
 }
 
+Expected<std::unique_ptr<ui::Screen>, std::string> open_tactical_screen(const Options& options, Session& session) {
+    OPENMOO2_LOG_SCOPE("app::open_tactical_screen", "setup={}", options.tactical);
+    if (!session.files) {
+        std::filesystem::path dir;
+        try {
+            dir = options.data_dir.empty() ? content::default_data_dir() : content::from_utf8(options.data_dir);
+        } catch (const content::ImportError& e) {
+            return Unexpected<std::string>{std::format("no data folder: {} (give one with --data)", e.what())};
+        }
+        session.files = std::make_unique<content::DataFiles>(dir);
+        if (!session.files->error().empty()) {
+            auto error = session.files->error();
+            session.files.reset();
+            return Unexpected<std::string>{std::move(error)};
+        }
+    }
+    if (!session.assets) {
+        session.assets = std::make_unique<ui::Assets>(*session.files);
+    }
+    std::ifstream in(content::from_utf8(options.tactical), std::ios::binary);
+    if (!in) {
+        return Unexpected<std::string>{
+            std::format("tactical screen: cannot read the set-up file '{}'", options.tactical)};
+    }
+    const std::string text{std::istreambuf_iterator<char>(in), {}};
+    auto setup = ui::parse_tactical_setup(text);
+    if (!setup) {
+        return Unexpected<std::string>{std::format("{}: {}", options.tactical, setup.error())};
+    }
+    auto art = ui::load_tactical_art(*session.assets, *setup);
+    if (!art) {
+        return Unexpected<std::string>{art.error()};
+    }
+    return std::unique_ptr<ui::Screen>{std::make_unique<ui::TacticalScreen>(std::move(*setup), std::move(*art))};
+}
+
 Expected<std::unique_ptr<ui::Screen>, std::string> open_ship_design_screen(Session& session, int slot) {
     OPENMOO2_LOG_SCOPE("app::open_ship_design_screen", "viewer={} slot={}", session.viewer, slot);
     if (!session.save || !session.assets || !session.rules) {
@@ -1047,7 +1085,15 @@ int run(const Options& options) {
     std::unique_ptr<ui::Screen> colony;    // --colony: the colony screen over the map
     std::unique_ptr<ui::Screen> research;  // --research: the research box over the map
     std::uint8_t bar_index = 0;
-    if (options.load.empty()) {
+    if (!options.tactical.empty()) {
+        // --tactical FILE: the tactical combat screen of a battle set-up (read-only, docs/re/tactical-combat-screen.md)
+        auto tactical = open_tactical_screen(options, session);
+        if (!tactical) {
+            report_error(tactical.error());
+            return 1;
+        }
+        base = std::move(*tactical);
+    } else if (options.load.empty()) {
         // Without a save the program opens the main menu of the player's data; without data, the test picture.
         auto menu = open_main_menu(options, session);
         if (menu) {

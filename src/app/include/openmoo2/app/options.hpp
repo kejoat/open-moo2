@@ -42,6 +42,7 @@ struct Options {
     bool planets = false;         // open the planets list over the map (needs --load)
     bool leaders = false;         // open the leaders screen over the map (needs --load)
     bool fleets = false;          // open the fleets screen over the map (needs --load)
+    std::string tactical{};       // --tactical FILE: show the tactical combat screen of this battle set-up
     bool ship_design = false;     // open the ship design screen over the map (needs --load)
     int design_slot = 0;          // the design slot (0..5) the ship design screen opens on
     std::string snap{};           // write the 640x480 screen as PNG here when the program ends; empty = no

@@ -199,3 +199,11 @@ TEST_CASE("the save-to and auto-save-dir options need a value and --load (#176, 
     CHECK(parse({"--auto-save-dir", "saves"}).error.empty());  // also for a new game started from the menu
     CHECK(parse({"--save-to", "x.GAM"}).error.empty());
 }
+
+TEST_CASE("--tactical takes a battle set-up file and is refused without one", "[app][options]") {
+    const auto ok = parse({"--tactical", "battle.txt"});
+    CHECK(ok.error.empty());
+    CHECK(ok.options.tactical == "battle.txt");
+    CHECK(parse({}).options.tactical.empty());
+    CHECK_FALSE(parse({"--tactical"}).error.empty());
+}
