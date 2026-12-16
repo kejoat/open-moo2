@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 kejo.at
 // Turn step 15 (#141): a colony ship in orbit founds a colony on the best free planet of a star its owner controls
-// alone; a colony base founds one without a ship; with no free planet left the base is refunded.
+// alone; an id-11 building founds one without a ship; with no free planet left the base is refunded.
 #include <catch2/catch_test_macros.hpp>
 
 #include "ai_support.hpp"
@@ -18,7 +18,6 @@ EconomyState world() {
     init_base(s);
     s.num_players = 2;
     s.num_colonies = 2;
-    s.num_stars = 1;
     s.num_ships = 1;
     s.players.w8(0, 0x28, 100);
     s.players.w8(1, 0x28, 3);
@@ -49,7 +48,7 @@ TEST_CASE("colonise pass: a colony ship founds a colony and leaves service", "[a
     const EconomyRules econ = classic_economy_rules();
     const AiRules rules = classic_ai_rules();
     Ai ai(s, econ, rules);
-    const auto removed = ai.colonise_pass();
+    const auto removed = ai.colonise_pass(1);
     REQUIRE(removed == std::vector<int>{0});
     CHECK(s.ships.u8(0, 0x64) == 5);
     CHECK(s.ships.u16(0, 0x65) == 0xFFFF);
@@ -64,10 +63,10 @@ TEST_CASE("colonise pass: a colony ship founds a colony and leaves service", "[a
     CHECK((s.stars.u8(0, 0x38) & 2) != 0);
 }
 
-TEST_CASE("colonise pass: a colony base founds a colony, a spent star refunds it", "[ai][turn]") {
+TEST_CASE("colonise pass: an id-11 building founds a colony, a spent star refunds it", "[ai][turn]") {
     EconomyState s = world();
     s.num_ships = 0;
-    s.colonies.w8(0, 0, 1);  // an own colony with the colony base building, on a second planet
+    s.colonies.w8(0, 0, 1);  // an own colony with the id-11 building building, on a second planet
     s.colonies.w16(0, 2, 1);
     s.colonies.w8(0, 0x136 + 11, 1);
     s.planets.w16(1, 0, 0);
@@ -77,14 +76,14 @@ TEST_CASE("colonise pass: a colony base founds a colony, a spent star refunds it
     const AiRules rules = classic_ai_rules();
     {
         Ai ai(s, econ, rules);
-        REQUIRE(ai.colonise_pass().empty());
+        REQUIRE(ai.colonise_pass(1).empty());
         CHECK(s.planets.u16(0, 0) == 3);
         CHECK(s.colonies.u8(0, 0x136 + 11) == 0);
         CHECK(s.players.u32(1, 0x32) == 1000);  // a free planet was found: no refund
     }
     s.colonies.w8(0, 0x136 + 11, 1);
     Ai ai2(s, econ, rules);
-    REQUIRE(ai2.colonise_pass().empty());
+    REQUIRE(ai2.colonise_pass(1).empty());
     CHECK(s.colonies.u8(0, 0x136 + 11) == 0);
     CHECK(s.players.u32(1, 0x32) == 1100);  // no free planet: half of the building's cost
 }

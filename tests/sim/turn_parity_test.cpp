@@ -93,7 +93,7 @@ Recording read_recording(const fs::path& path) {
 // founded by an unported step), 26 (the victim weights of an event) and 44 (contact recalculation, step 41), see
 // docs/re/turn-sequence.md "C++ turn loop". Grows with the ports.
 const std::vector<int>& must_match_steps() {
-    static const std::vector<int> steps = {5, 8, 9, 10, 16, 21, 31, 47};
+    static const std::vector<int> steps = {5, 8, 9, 10, 16, 21, 22, 26, 31, 47};
     return steps;
 }
 
@@ -216,6 +216,40 @@ void report_tables(const std::string& name, const Snapshot& before, const TurnSt
     }
 }
 
+// Checks on the after-save that hold in every turn pair: a colony founded in the turn (slot free before, used after)
+// equals the original's record byte for byte (step 15 settling), and every treasury equals the original's once the cash
+// finds of the stars the empire claimed in the turn are added (a one-shot special 2 or 3 gives 50 or 100 BC and becomes
+// the marker 50 / 60 plus the empire; the discovery routine is not ported).
+void check_after_turn(const std::string& name, const Snapshot& before, const TurnState& ours, const TurnState& orig) {
+    const auto rec = static_cast<std::size_t>(kColonyRecord);
+    const int n = std::min(ours.num_colonies, orig.num_colonies);
+    for (int c = 0; c < n; ++c) {
+        const auto base = static_cast<std::size_t>(c) * rec;
+        if (before[1][base] == 0xFF && ours.colonies.u8(c, 0) != 0xFF) {
+            INFO(name << ": colony " << c << " founded in the turn");
+            for (std::size_t o = 0; o < rec; ++o) {
+                INFO("+0x" << std::hex << o);
+                CHECK(ours.colonies.u8(c, static_cast<int>(o)) == orig.colonies.u8(c, static_cast<int>(o)));
+            }
+        }
+    }
+    std::vector<std::int64_t> cash(static_cast<std::size_t>(ours.num_players), 0);
+    for (int st = 0; st < ours.num_stars; ++st) {
+        const int was = before[3][static_cast<std::size_t>(st) * 0x71 + 0x28];
+        const int now = orig.stars.u8(st, 0x28);
+        for (int e = 0; e < ours.num_players; ++e) {
+            if ((was == 2 && now == 50 + e) || (was == 3 && now == 60 + e)) {
+                cash[static_cast<std::size_t>(e)] += was == 2 ? 50 : 100;
+            }
+        }
+    }
+    for (int e = 0; e < ours.num_players; ++e) {
+        INFO(name << ": treasury of empire " << e);
+        CHECK(static_cast<std::int32_t>(ours.players.u32(e, 0x32)) + cash[static_cast<std::size_t>(e)] ==
+              static_cast<std::int32_t>(orig.players.u32(e, 0x32)));
+    }
+}
+
 }  // namespace
 
 TEST_CASE("turn loop: the draws of every step match the original's recorded turns", "[turn][data]") {
@@ -306,7 +340,20 @@ TEST_CASE("turn loop: the draws of every step match the original's recorded turn
             s.rng.set_seed(rec_state);
             prev = snapshot_of(s);
         };
+        std::vector<std::int64_t> treasury(static_cast<std::size_t>(ts.num_players));
+        for (int p = 0; p < ts.num_players; ++p) {
+            treasury[static_cast<std::size_t>(p)] = static_cast<std::int32_t>(ts.players.u32(p, 0x32));
+        }
+        std::ostringstream treasury_log;
         hooks.after_step = [&](TurnState& s, const StepRun& run) {
+            for (int p = 0; p < s.num_players; ++p) {
+                const std::int64_t now = static_cast<std::int32_t>(s.players.u32(p, 0x32));
+                if (now != treasury[static_cast<std::size_t>(p)]) {
+                    treasury_log << "  treasury empire " << p << " step " << run.step << ": "
+                                 << treasury[static_cast<std::size_t>(p)] << " -> " << now << "\n";
+                    treasury[static_cast<std::size_t>(p)] = now;
+                }
+            }
             {
                 const Snapshot now = snapshot_of(s);
                 auto& changed = writers.changed[run.step];
@@ -378,6 +425,7 @@ TEST_CASE("turn loop: the draws of every step match the original's recorded turn
                           << row.cpp << "/" << row.rec << " draws: " << (ok ? "match" : row.first_diff) << "\n";
             }
         }
+        std::cout << treasury_log.str();
         std::cout << "  first differing ported step: " << (first.empty() ? "none" : first) << "\n";
         const fs::path after_path = fs::path(dir) / (name + ".after.GAM");
         if (fs::exists(after_path)) {
@@ -386,6 +434,7 @@ TEST_CASE("turn loop: the draws of every step match the original's recorded turn
             auto after_state = save::to_turn_state(*after_save, name + ".after");
             REQUIRE(after_state.has_value());
             report_tables(name, start_tables, ts, *after_state, writers);
+            check_after_turn(name, start_tables, ts, *after_state);
             std::cout << "  stardate " << ts.stardate << " vs " << after_state->stardate << ", colonies "
                       << ts.num_colonies << " vs " << after_state->num_colonies << ", ships " << ts.num_ships << " vs "
                       << after_state->num_ships << "\n";
