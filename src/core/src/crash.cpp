@@ -40,6 +40,7 @@
 #endif
 #include <windows.h>
 // dbghelp.h needs windows.h first.
+#include <crtdbg.h>
 #include <dbghelp.h>
 #else
 #include <fcntl.h>
@@ -643,6 +644,13 @@ void install_platform_handlers() {
     g_previous_filter = SetUnhandledExceptionFilter(&seh_filter);
     std::signal(SIGABRT, &abort_handler);
     _set_abort_behavior(0, _WRITE_ABORT_MSG | _CALL_REPORTFAULT);  // no message box / WER from abort()
+    // Debug CRT: failed asserts and STL debug checks go to stderr instead of a "Debug Assertion Failed" message box.
+#ifdef _DEBUG  // the report functions are empty macros in release builds
+    for (const int kind : {_CRT_WARN, _CRT_ERROR, _CRT_ASSERT}) {
+        _CrtSetReportMode(kind, _CRTDBG_MODE_FILE | _CRTDBG_MODE_DEBUG);
+        _CrtSetReportFile(kind, _CRTDBG_FILE_STDERR);
+    }
+#endif
     SetErrorMode(GetErrorMode() | SEM_FAILCRITICALERRORS | SEM_NOGPFAULTERRORBOX);
     ULONG guarantee = 64U * 1024U;  // stack left for the filter after EXCEPTION_STACK_OVERFLOW (this thread)
     SetThreadStackGuarantee(&guarantee);
