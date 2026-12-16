@@ -30,7 +30,7 @@ struct ResearchSlot {
     std::uint32_t repeat_number = 0;  // repeatable fields: the completion counter + 1 the box shows (Roman numeral)
     std::int32_t remaining = 0;       // research points still needed, never below 0
     bool target = false;              // the slot's field is the current research target
-    bool all_lines = false;           // hover brackets on every line (Creative / special field being the target)
+    bool all_lines = false;           // hover brackets on every line (Free_research / special field being the target)
     std::vector<ResearchLine> lines{};
 };
 

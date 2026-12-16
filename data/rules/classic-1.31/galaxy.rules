@@ -194,13 +194,13 @@ value galaxy.advanced_order_swaps 12
 # bonus of a worth: by parsecs from a colony of the empire 0..5 (stars with the empire's colony in the list)
 table galaxy.advanced_proximity 1 6
   0 20 20 10 10 5
-# population room: percent by planet type (climate) 0..9, base room by planet size, bonus of tolerant races (percent),
-# cap (percent), rounding added before the division by 100, room per size step of subterranean races
+# population room: percent by planet type (climate) 0..9, base room by planet size, bonus of pollution_proof races (percent),
+# cap (percent), rounding added before the division by 100, room per size step of underground races
 table galaxy.advanced_climate_percent 1 10
   25 25 25 25 25 25 40 60 80 100
 table galaxy.advanced_size_room 1 5
   5 10 15 20 25
-value galaxy.advanced_tolerant_bonus 25
+value galaxy.advanced_pollution_proof_bonus 25
 value galaxy.advanced_percent_cap 100
 value galaxy.advanced_room_round 50
 value galaxy.advanced_sub_room 2
@@ -228,12 +228,12 @@ value galaxy.advanced_food_poor 75
 table galaxy.advanced_special_worth 1 12
   0 0 0 0 1280 2560 0 0 0 0 640 1600
 # upkeep percent of the climate 0..9 (a quarter of it is taken off the worth), the percent that wet climates (type 5,
-# 6) keep unless the race is aquatic
+# 6) keep unless the race is water_dweller
 table galaxy.advanced_climate_upkeep 1 10
   50 25 0 25 0 0 0 0 0 0
 value galaxy.advanced_wet_num 3
 value galaxy.advanced_wet_den 4
-# gravity factors (numerator without technology, denominator): wrong gravity for the race, unfit high gravity; the gravity
+# gravity factors (numerator without technology, denominator): wrong gravity for the race, unfit heavy gravity; the gravity
 # technology adds 1 to the numerator
 table galaxy.advanced_gravity_factor 2 2
   18 20

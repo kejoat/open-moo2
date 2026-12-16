@@ -124,7 +124,7 @@ TEST_CASE("fleets: ships with the same state, position and owner form one fleet,
 
 TEST_CASE("fleets: icon slots at a star and the viewer's fleet taking the primary slot", "[sim][view][fleets]") {
     sim::GameState g = fleet_state();
-    g.empires[0].omniscient = true;
+    g.empires[0].all_seeing = true;
     g.ships = {ship_at_star(1, 0, 0, 50), ship_at_star(2, 0, 0, 50), ship_at_star(1, 3, 300, 50)};
     g.ships.push_back(ship_at_star(2, 0, 0, 50));  // same fleet as the second ship
     g.ships.push_back({.owner = 9, .mode = 0, .star_or_trip = 0, .x = 0, .y = 50});
@@ -203,9 +203,9 @@ TEST_CASE("fleets: racial stealth, damaged cloaking bits and monsters hide ships
     CHECK(sim::galaxy_view(g, 0).fleets.size() == 1);
     // the viewer that sees everything also sees what stealth hides
     g.ships[0].damaged[0] = 1U << 6;
-    g.empires[0].omniscient = true;
+    g.empires[0].all_seeing = true;
     CHECK(sim::galaxy_view(g, 0).fleets.size() == 1);
-    g.empires[0].omniscient = false;
+    g.empires[0].all_seeing = false;
 
     // monsters (owner 9 and up) without a shield are seen only at a star the viewer has explored
     g.ships = {sim::Ship{.owner = 14, .mode = 0, .star_or_trip = 2, .x = 200, .y = 50},
@@ -221,7 +221,7 @@ TEST_CASE("fleets: racial stealth, damaged cloaking bits and monsters hide ships
 
 TEST_CASE("fleets: movement line and eta of own and foreign fleets (#113)", "[sim][view][fleets]") {
     sim::GameState g = fleet_state();
-    g.empires[0].omniscient = true;
+    g.empires[0].all_seeing = true;
     g.ships = {
         {.owner = 0, .mode = 1, .star_or_trip = 502, .x = 120, .y = 60, .trip_turns_left = 4},  // own, in transit
         {.owner = 0, .mode = 2, .star_or_trip = 1003, .x = 100, .y = 50},                       // own, ordered

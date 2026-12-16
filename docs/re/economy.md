@@ -78,8 +78,8 @@ and its research (+0xAC) to the research store (verified with the pairs above). 
   ids; names are not given here (game texts).
 - **Technologies**: player byte +0x117 + id == 3 = known (ids below). Research fields: player +0xC3 + id.
 - **Race picks** (player bytes): +0x8A0 growth (s8, percent), +0x8A1 food, +0x8A2 industry, +0x8A3 research (s8
-  per pop, food in half units), +0x8A4 tax level (s8), flags +0x8A9 low gravity, +0x8AA high gravity, +0x8AB aquatic,
-  +0x8AC subterranean, +0x8B0 half food and half industry upkeep, +0x8B1 no food upkeep, +0x8B6 tolerant (counts as
+  per pop, food in half units), +0x8A4 tax level (s8), flags +0x8A9 light gravity, +0x8AA heavy gravity, +0x8AB water-dweller,
+  +0x8AC underground, +0x8B0 half food and half industry upkeep, +0x8B1 no food upkeep, +0x8B6 pollution-proof (counts as
   pollution-free, +25 % climate), +0x8B7 trade (trade goods and sold food 1:1), +0x8BD (leaders reach level 5;
   +2 command points per colony).
 - Player +0x89F **government** 0..7 (class = government / 2), +0x31 tax rate in percent, +0x28 = 100 for a human
@@ -118,7 +118,7 @@ and its research (+0xAC) to the research store (verified with the pairs above). 
    - Pollution (none with building 13): p = jobs + deep; building 32: p = tdiv(p + 1, 2); building 5:
      p = tdiv(p + 3, 4); leader skill +0x2A bit 1: p -= tdiv((level + 1) x 15 x p, 100), else bit 0: x 10;
      tolerance = 2, 4, 6, 8, 10 by planet size, doubled with tech 0x71; p = tdiv(p - tolerance + 1, 2); if p > 0 and
-     some pops are tolerant (race with +0x8B6, or kind 8): p = tdiv(tdiv(pop, 2) + p x (pop - tolerant), pop).
+     some pops are pollution-proof (race with +0x8B6, or kind 8): p = tdiv(tdiv(pop, 2) + p x (pop - pollution-proof), pop).
      If p > 0 it is subtracted from total, else p = 0. Population 0 or blackout: industry 0.
 7. **Food** (+0xE7): jobs (farmers; 0 when food per farmer is 0) + 2 (building 21) + 4 (building 43).
 8. **Replicators** (building 16; +0x114 = food bought): surplus industry feeds the food groups in four steps (owner
@@ -147,15 +147,15 @@ Per pop of the job (bit 9 set), from the last pop to the first, in 1/20 units:
 
 - `base` = the colony's per-farmer (x2) / per-worker / per-scientist value + the race bonus: pick +0x8A1/+0x8A2/
   +0x8A3 of the pop's race; kind 8: +6 food x2, +3 industry, +3 research; kind 9: +4 food x2; research +1 for the
-  owner race with tech 0x54; aquatic races (food): tundra and swamp count as terran, ocean and terran as gaia
+  owner race with tech 0x54; water-dweller races (food): tundra and swamp count as terran, ocean and terran as gaia
   (difference of the food table x 2). At least 1 (food: only when the colony's food per farmer is not 0). Food is
   not raised when the colony's value is below 1.
 - sum = base x 20 - gravity x base x 5 + base x leader - base x 5 (flagged pop) + base x morale (not in government
   class 3; not for kind 8 on food or research) + government (food and industry: class 6 +10 x base, 7 +20 x base;
   research: 0 -10, 1 -5, 4 +10, 5 +15 x base) - 10 x base (food and industry, blockaded) + the AI bonus -10, 0, 10,
   20, 40 by difficulty (AI empires, **per pop**, not scaled by base).
-- gravity = 4 - factor; factor 4 normally; low gravity planet: 3 unless the race has the low gravity pick; normal
-  planet: 3 for low gravity races; high gravity planet: 2 unless the race has the high gravity pick; always 4 with
+- gravity = 4 - factor; factor 4 normally; light gravity planet: 3 unless the race has the light gravity pick; normal
+  planet: 3 for light gravity races; heavy gravity planet: 2 unless the race has the heavy gravity pick; always 4 with
   building 25 and for kinds 8/9.
 - leader = (level + 1) x 3 or x 2 for skill bits (food +0x2A bit 3 / 2, industry +0x2B bit 1 / 0, research +0x2B bit
   5 / 4).
@@ -190,9 +190,9 @@ or when the capacity ran out: shipped - min(need, surplus) (the shortfall, negat
   growth = tdiv(pops x 100, pop) (building 10) + tdiv(root x percent, 100) with
   root = floor(sqrt(tdiv((max - pop) x pops of the race x 2000, max))) (the original's binary-search square root,
   capped at 0xFFFF).
-- **Max population** of a race: tdiv(min(100, climate percent + 25 for tolerant races) x size base + 50, 100) with size
-  base 5, 10, 15, 20, 25 and climate percent 25 (toxic .. ocean), 40, 60, 80, 100 (swamp, arid, terran, gaia); aquatic
-  races see tundra/swamp as terran and ocean/terran as gaia; subterranean + (size + 1) x 2; +5 with tech 0x03 of the
+- **Max population** of a race: tdiv(min(100, climate percent + 25 for pollution-proof races) x size base + 50, 100) with size
+  base 5, 10, 15, 20, 25 and climate percent 25 (toxic .. ocean), 40, 60, 80, 100 (swamp, arid, terran, gaia); water-dweller
+  races see tundra/swamp as terran and ocean/terran as gaia; underground + (size + 1) x 2; +5 with tech 0x03 of the
   owner, +2 with building 15.
 - **Specialty** (+0x0B): index (0 food, 1 industry, 2 research) of the largest of the three if it is more than half of
   their sum, else 0xFF.

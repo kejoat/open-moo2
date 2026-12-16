@@ -45,7 +45,7 @@ ui::ColoniesListTexts texts() {
     table->strings[0x142] = "Housing";
     table->strings[683] = "Tiny";
     table->strings[719] = "Radiated";
-    table->strings[687] = "Low G";
+    table->strings[687] = "Light G";
     table->strings[684] = "Poor";
     t.e = table;
     auto tech = std::make_shared<std::vector<std::string>>(400);
@@ -117,10 +117,10 @@ TEST_CASE("colonies list texts: the scan text and the empire readout", "[ui][col
     r.max_population = 12;
     r.growth = 73;
     CHECK(ui::colonies_list_scan_text(t, r) ==
-          "Tiny Radiated \nLow Gravity\nMineral Poor\nPop (5/12)\n+73k " + codes(kSet0));
+          "Tiny Radiated \nLight Gravity\nMineral Poor\nPop (5/12)\n+73k " + codes(kSet0));
     r.growth = -3;
     CHECK(ui::colonies_list_scan_text(t, r) ==
-          codes(kSet2) + "Tiny Radiated \nLow Gravity\nMineral Poor\nPop (5/12)\n" + kSet2 + "-3k " + kSet0);
+          codes(kSet2) + "Tiny Radiated \nLight Gravity\nMineral Poor\nPop (5/12)\n" + kSet2 + "-3k " + kSet0);
 
     const sim::EmpireReadout empire{
         .reserve = 62, .income = -4, .population = 8, .freighters = 0, .food = 0, .research = 9};

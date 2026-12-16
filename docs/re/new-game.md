@@ -125,34 +125,33 @@ description lines.
      for a value 1, 2, 3 an item = the stat's label + the amount of that value, e.g. `label` + `+25` (no space; the labels of the
      table keep their own colon or lack it, as in the data). The amounts are in our rule table (`race.stat_amount`: percent or points,
      tenths of a unit for food, industry, science and tax; a tenths amount prints without ".0");
-  2. then the ability picks 10..30 that are set (name from the label table; pick 15 = rich home world, value -1 = the poor home
+  2. then the ability picks 10..30 that are set (name from the label table; pick 15 = rich home, value -1 = the poor home
      world's name, label 31);
   3. then the government (pick 0 / 2 = index 0..3 into the four government names).
   The items are joined with ", "; the government follows with the joining word " and " (message 24 of `KENTEXT1.LBX`, entry
   `6 * 24 + L`) when anything came before it, otherwise it stands alone. Tables: label table = `RACESTUF.LBX` entry `8 + L` (a packed
-  string list without table header, index = pick number, 31 = poor home world); the pick name list = entry `L` (index 37..40 =
+  string list without table header, index = pick number, 31 = poor home); the pick name list = entry `L` (index 37..40 =
   the four government names); the pick bytes = entry 7. The rule table `race.rules` carries the amounts.
 - **Race data:** the 13 premade races' pick bytes are `RACESTUF.LBX` entry 7 (13 records of 31 signed bytes, record = race
   number). The pick byte `k` of a race is byte `+0x89F + k` of the player record, which gives the traits the galaxy generator
-  reads: low gravity k 10, high gravity k 11, aquatic k 12, large home world k 14, minerals k 15 (-1 poor, 0 abundant, 1 rich),
-  artifacts k 16, no food world k 18 (checked: the race with the large-home trait has k 14 set, the aquatic one k 12).
+  reads: light gravity k 10, heavy gravity k 11, water-dweller k 12, big home k 14, minerals k 15 (-1 poor, 0 abundant, 1 rich),
+  artifacts k 16, no food world k 18 (checked: the race with the large-home trait has k 14 set, the water-dweller one k 12).
   The home star names are `STARNAME.LBX` entry 0 (13 records, race number = record).
 
 ## Race picks and the custom race screen (issue #143, made; pixel equal with 4 captures, 2026-12-15)
 
 **The 31 pick bytes of a race** (`RACESTUF.LBX` entry 7, 13 records): byte 0 = the government (2 * index of the four governments, so
 0, 2, 4, 6), bytes 1..9 = nine stat groups (growth, food, industry, science, tax, ship defense, ship attack, ground combat,
-spying) with 0 = normal and 1, 2, 3 = bad, good, very good; bytes 10..30 = 21 abilities (1 = has it): low gravity, high gravity,
-aquatic, subterranean, large home world, rich / poor home world (one byte, +1 / -1), artifacts, cybernetic, lithovore,
-repulsive, charismatic, uncreative, creative, tolerant, traders, telepathic, lucky, omniscient, stealthy ships, trans
-dimensional, warlord. The amounts of the stat values and the costs below are in `data/rules/classic-1.31/race.rules`
+spying) with 0 = normal and 1, 2, 3 = bad, good, very good; bytes 10..30 = 21 abilities (1 = has it): light gravity, heavy gravity,
+water-dweller, underground, big home, rich / poor home (one byte, +1 / -1), relic home, machine-body, rock-eater,
+diplomacy-malus, diplomacy-bonus, random-research, free-research, pollution-proof, trade-master, mind-reader, event-luck, all-seeing, ship-cloak, dimension-shift, war-leader. The amounts of the stat values and the costs below are in `data/rules/classic-1.31/race.rules`
 (`race.stat_amount`, `race.stat_cost`, `race.government_cost`, `race.ability_cost`); their source in the data is
 `RACESTUF.LBX` entry 6 (53 signed bytes + 4 padding: 9 x 3 stat costs, 4 government costs, 22 ability costs).
 
 **Opening the screen.** The custom button of the race selection first shows the **picture choice**: the same screen with the title
 `RACESEL.LBX` 29 at (367, 48), no custom button, no description lines, the custom race's portrait (`RACESEL.LBX` 28) under the
 frame; a click on one of the 13 buttons picks the picture and opens the custom race screen with **that race's picks** already
-taken (verified: the Human picture opens with democracy and the charismatic ability, picks left 0, score 100 %). After the
+taken (verified: the Human picture opens with democracy and the diplomacy-bonus ability, picks left 0, score 100 %). After the
 screen's accept the ruler name and banner screens follow as for a premade race.
 
 **Layout** (palette 9 plus the colour part of `RACEOPT.LBX` 4, colours 0..159; draw order): `RACEOPT.LBX` 4 (640 x 480, the
@@ -176,8 +175,8 @@ as **0 at the lowest** (picks -9 gave 10 %; deeper gave 0 %). A box is *not affo
 than the picks left (for a group option or a government: after giving back the cost of the one it would replace) and it is not taken.
 A click is **accepted regardless** of the budget (verified: picks went to -17); the original keeps the screen open with negative
 picks. Stat groups and the government are choices of one: a click on another option of the group replaces it. The *clear* button takes
-everything back and sets the dictatorship (picks 10, score 200 %). Pairs drop each other: rich / poor home world and creative /
-uncreative (verified); low / high gravity (*hypothesis*, not seen to fail). A second click on a taken stat option or ability drops
+everything back and sets the dictatorship (picks 10, score 200 %). Pairs drop each other: rich / poor home and free-research /
+random-research (verified); low / heavy gravity (*hypothesis*, not seen to fail). A second click on a taken stat option or ability drops
 it (stat: *hypothesis*, abilities verified). **Accept checks and the rest** (issue #171, verified 2026-12-16): see "Custom race: checks, name and keys" below. **Not examined:** what the
 accept button writes into the settings block (no memory check), the pressed look of the two buttons, hot areas (rows of 13 / 16 pixels
 from the box's top, within 1 pixel). The screen redraws only after the next
@@ -197,7 +196,7 @@ changed number, and after the box closes the old state is back):
    give back **10 picks in all**. A click that would take the sum beyond 10 is refused; exactly 10 is allowed (verified: a stat penalty of
    4, one of 3 and one of 3 were taken, a fourth penalty of 3 and a penalty ability of 6 were refused). A click that does not add a penalty
    is never refused, whatever the budget (picks 23 or -9 do not matter).
-2. **Lithovores and food** (message 73): taking the lithovore ability **empties the food group** (a taken food bonus or penalty goes, the
+2. **RockEaters and food** (message 73): taking the rock-eater ability **empties the food group** (a taken food bonus or penalty goes, the
    picks follow), and while it is taken a click on any food option is refused.
 3. **Accept** with picks left below 0 is refused (message 75); with 0 or more it is accepted (picks left 10 and an **empty race name** are accepted too).
    Message 72 (a race already taken by another player) belongs to the network game.

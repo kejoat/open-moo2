@@ -130,8 +130,8 @@ CONSTS = [
           "output per worker by planet mineral class 0..4 (indexed with the class byte at planet record +0xa)"),
     Const("climate_pop_percent", "code", bytes([25] * 6 + [40, 60, 80, 100]), 0, 10, "<B",
           "max population percent by planet type 0..9 (toxic..gaia), read by the max-pop routine 0xe0a18"),
-    Const("subterranean_pop", "code", bytes([2, 4, 6, 8, 10, 0, 0, 1, 2, 3, 25]), 0, 5, "<B",
-          "hypothesis: extra max population by planet size with the Subterranean pick (equals the community number)"),
+    Const("underground_pop", "code", bytes([2, 4, 6, 8, 10, 0, 0, 1, 2, 3, 25]), 0, 5, "<B",
+          "hypothesis: extra max population by planet size with the Underground pick (equals the community number)"),
     Const("setting_table", "code", bytes([0, 10, 20, 40, 5, 8, 10, 15, 20, 2, 4, 6, 8, 10]), 1, 15, "<b",
           "15 s8 values; the first five are indexed by the difficulty setting 0..4 (global byte at data 0x21cb0 = Tutor..Impossible), added once per job group of every AI colony in the production routine 0xde280; 1.1: -5 first"),
     Const("climate_table_old", "code", bytes([10, 10, 10, 20, 40, 80, 80, 90, 100, 100]), 0, 10, "<B",
@@ -377,10 +377,10 @@ def cmd_dump(a):
 
 
 # ---- LBX tables ---------------------------------------------------------------------------------------------
-PICK_NAMES = ["Low Gravity", "High Gravity", "Aquatic", "Subterranean", "Large Home World", "Rich Home World",
-              "Poor Home World", "Artifacts Home World", "Cybernetic", "Lithovore", "Repulsive", "Charismatic", "Uncreative", "Creative",
-              "Tolerant", "Expert Traders", "Telepathic", "Lucky", "Omniscient", "Stealth Ships", "Trans Dimensional",
-              "Warlord"]
+PICK_NAMES = ["Light gravity", "Heavy gravity", "Water-dweller", "Underground", "Big home", "Rich home",
+              "Poor home", "Relic home", "Machine-body", "Rock-eater", "Diplomacy-malus", "Diplomacy-bonus", "Random-research", "Free-research",
+              "Pollution-proof", "Trade-master", "Mind-reader", "Event-luck", "All-seeing", "Ship-cloak", "Dimension-shift",
+              "War-leader"]
 STATS = ["Population Growth", "Food Production", "Industrial Production", "Scientific Research", "Tax",
          "Ship Defense", "Ship Offense", "Ground Combat", "Espionage"]
 

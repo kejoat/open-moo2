@@ -33,7 +33,7 @@ PLANET_SLOTS = 360
 # player record offsets (own names)
 P_TECH_POP5, P_TECH_FOOD, P_TECH_GRAV, P_TECH_RESEARCH = 0x11A, 0x134, 0x19A, 0x16B
 P_ABOVE_WORKERS = 0x8A0                    # racial trait byte: -50 / 0 / +50 / +100 percent style factor of the worth tables
-P_LOW_G, P_HIGH_G, P_AQUATIC_FLAG, P_SUBTERRANEAN = 0x8A9, 0x8AA, 0x8AB, 0x8AC
+P_LOW_G, P_HIGH_G, P_WATER_DWELLER_FLAG, P_UNDERGROUND = 0x8A9, 0x8AA, 0x8AB, 0x8AC
 P_FOOD_PICK, P_INDUSTRY_PICK, P_RESEARCH_PICK = 0x8A1, 0x8A2, 0x8A3
 P_NO_FOOD, P_POOR_FOOD = 0x8B1, 0x8B0
 P_NO_PROXIMITY_TECH = 0x11C
@@ -64,7 +64,7 @@ def uncolonized_worth(g: "E.Game", planet: int, player: int) -> int:
     size = pl.u8(planet, 5)
     bonus5 = 5 if pp.u8(player, P_TECH_POP5) == 3 else 0
     maxpop = s16(E.max_pop_for_player(g, planet, player))
-    sub = (size + 1) * 2 if pp.u8(player, P_SUBTERRANEAN) else 0
+    sub = (size + 1) * 2 if pp.u8(player, P_UNDERGROUND) else 0
     pops = s16(sub + bonus5 + maxpop)
     ptype = pl.u8(planet, 8)
     climate_hi = ptype in (5, 6)
@@ -89,7 +89,7 @@ def uncolonized_worth(g: "E.Game", planet: int, player: int) -> int:
     special = pl.u8(planet, 0xF)
     w += {4: 0x500, 5: 0xA00, 10: 0x280, 11: 0x640}.get(special, 0)
     w = tdiv(s32((mpm + 7) * w * pops), 10)
-    if not climate_hi or pp.u8(player, P_AQUATIC_FLAG) == 0:
+    if not climate_hi or pp.u8(player, P_WATER_DWELLER_FLAG) == 0:
         w = tdiv((100 - (CLIMATE_MAINT[ptype] >> 2)) * w, 100)
         if climate_hi:
             w = tdiv(w * 3, 4)
@@ -152,7 +152,7 @@ def _race_base(g: "E.Game", c: int, player: int, race: int) -> tuple[int, int, i
         bonus = aqua = 0
         if race < 8:
             bonus = pp.i8(race, P_FOOD_PICK)
-            if pp.u8(race, P_AQUATIC_FLAG):
+            if pp.u8(race, P_WATER_DWELLER_FLAG):
                 t = col.u8(c, 0xE2)
                 if t in (4, 6):
                     aqua = (E.CLIMATE_FOOD[8] - E.CLIMATE_FOOD[t]) * 2
@@ -178,7 +178,7 @@ def _race_base(g: "E.Game", c: int, player: int, race: int) -> tuple[int, int, i
 
 
 def colony_worth(g: "E.Game", ai: B.AiData, c: int, player: int, difficulty: int) -> int:
-    """0xD2CAE: worth of colony `c` to `player`. The no-food / poor-food / aquatic / gravity flags are read from the player
+    """0xD2CAE: worth of colony `c` to `player`. The no-food / poor-food / water_dweller / gravity flags are read from the player
     record of the colony's dominant race (AI colony record byte 0), the trait byte and the gravity technology from `player`."""
     col, pp, pl = g.colonies, g.players, g.planets
     planet = g.planet_of(c)
@@ -201,7 +201,7 @@ def colony_worth(g: "E.Game", ai: B.AiData, c: int, player: int, difficulty: int
     f = {0: (0x5A, 10), 0x32: (0x55, 0xF), 100: (0x50, 0x14), 0xCE: (0x5F, 5)}.get(trait)
     base = s32(pops * f[0] + room * f[1]) if f else 0   # the original reads a stale stack word for other traits
     w = tdiv(s32((room + 100 - pops) * total * base), 100)
-    if not climate_hi or pp.u8(fl, P_AQUATIC_FLAG) == 0:
+    if not climate_hi or pp.u8(fl, P_WATER_DWELLER_FLAG) == 0:
         w = tdiv((100 - (CLIMATE_MAINT[ptype] >> 2)) * w, 100)
         if climate_hi:
             w = tdiv(w * 3, 4)

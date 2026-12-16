@@ -56,9 +56,9 @@ P_CAPITAL_PLANET = 0x29        # s16 planet id of the capital, -1 none
 P_KIND = 0x28                  # 100 = human player, otherwise AI
 P_GOVERNMENT = 0x89F
 P_FOOD_PICK, P_INDUSTRY_PICK, P_RESEARCH_PICK, P_TAX_PICK = 0x8A1, 0x8A2, 0x8A3, 0x8A4
-P_LOW_G, P_HIGH_G, P_AQUATIC = 0x8A9, 0x8AA, 0x8AB
+P_LOW_G, P_HIGH_G, P_WATER_DWELLER = 0x8A9, 0x8AA, 0x8AB
 P_HALF_UPKEEP, P_NO_FOOD = 0x8B0, 0x8B1   # pops eat half food + half industry / no food
-P_TOLERANT = 0x8B6                        # pops ignore pollution, counted as tolerant
+P_POLLUTION_PROOF = 0x8B6                        # pops ignore pollution, counted as pollution_proof
 P_TRADE_PICK = 0x8B7                      # trade goods 1:1 instead of 2:1
 P_FAMOUS = 0x8BD                          # leaders reach level 5 at 1000 experience
 
@@ -339,20 +339,20 @@ def race_food_x2(g: Game, c: int, race: int) -> int:
     base = g.colonies.u8(c, 0xDD)
     if base < 1:
         return base
-    bonus = aquatic = 0
+    bonus = water_dweller = 0
     if race == 8:
         bonus = 6
     elif race == 9:
         bonus = 4
     elif race < 8:
         bonus = g.players.i8(race, P_FOOD_PICK)
-        if g.players.u8(race, P_AQUATIC):
+        if g.players.u8(race, P_WATER_DWELLER):
             t = g.colonies.u8(c, 0xE2)
             if t in (4, 6):
-                aquatic = (CLIMATE_FOOD[8] - CLIMATE_FOOD[t]) * 2
+                water_dweller = (CLIMATE_FOOD[8] - CLIMATE_FOOD[t]) * 2
             elif t in (5, 8):
-                aquatic = (CLIMATE_FOOD[9] - CLIMATE_FOOD[t]) * 2
-    return base + bonus + aquatic
+                water_dweller = (CLIMATE_FOOD[9] - CLIMATE_FOOD[t]) * 2
+    return base + bonus + water_dweller
 
 
 def race_industry(g: Game, c: int, race: int) -> int:
@@ -547,10 +547,10 @@ def industry_production(g: Game, c: int) -> None:
             p -= tdiv(pct * p, 100)
         p = tdiv(p - tol + 1, 2)
         if p > 0:
-            tolerant = sum(1 for q in g.pops(c) if ((q & 0xF) < 8 and g.players.u8(q & 0xF, P_TOLERANT))
+            pollution_proof = sum(1 for q in g.pops(c) if ((q & 0xF) < 8 and g.players.u8(q & 0xF, P_POLLUTION_PROOF))
                            or (q & 0xF) == 8)
-            if tolerant:
-                p = tdiv(tdiv(pop, 2) + p * (pop - tolerant), pop)
+            if pollution_proof:
+                p = tdiv(tdiv(pop, 2) + p * (pop - pollution_proof), pop)
         if p > 0:
             total -= p
         else:
@@ -770,7 +770,7 @@ SIZE_POP_BASE = (5, 10, 15, 20, 25)                    # max population base by 
 CLIMATE_POP_PERCENT = (25, 25, 25, 25, 25, 25, 40, 60, 80, 100)
 EVENT_PLAGUE, EVENT_BOOM = 16, 17                      # event records whose target is a colony index
 TECH_POP_PLUS5, TECH_GROWTH_50, TECH_GROWTH_25 = 0x03, 0xC1, 0x6B
-P_GROWTH_PICK, P_SUBTERRANEAN = 0x8A0, 0x8AC
+P_GROWTH_PICK, P_UNDERGROUND = 0x8A0, 0x8AC
 
 
 def int_sqrt(x: int) -> int:
@@ -789,14 +789,14 @@ def int_sqrt(x: int) -> int:
 
 
 def race_max_pop(g: Game, size: int, ptype: int, race: int) -> int:
-    """Max population of `race` by planet size and type (tolerant races +25 % climate, aquatic races see tundra and
-    swamp as terran, ocean and terran as gaia, subterranean races + (size + 1) x 2)."""
-    tolerant = (race < 8 and g.players.u8(race, P_TOLERANT) != 0) or race == 8
-    if race < 8 and g.players.u8(race, P_AQUATIC):
+    """Max population of `race` by planet size and type (pollution_proof races +25 % climate, water_dweller races see tundra and
+    swamp as terran, ocean and terran as gaia, underground races + (size + 1) x 2)."""
+    pollution_proof = (race < 8 and g.players.u8(race, P_POLLUTION_PROOF) != 0) or race == 8
+    if race < 8 and g.players.u8(race, P_WATER_DWELLER):
         ptype = {4: 8, 6: 8, 5: 9, 8: 9}.get(ptype, ptype)
-    pct = min(CLIMATE_POP_PERCENT[ptype] + 25 * tolerant, 100)
+    pct = min(CLIMATE_POP_PERCENT[ptype] + 25 * pollution_proof, 100)
     v = tdiv(pct * SIZE_POP_BASE[size] + 50, 100)
-    if race < 8 and g.players.u8(race, P_SUBTERRANEAN):
+    if race < 8 and g.players.u8(race, P_UNDERGROUND):
         v += s16((size + 1) * 2)
     return v
 

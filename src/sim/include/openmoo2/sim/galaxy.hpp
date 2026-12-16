@@ -61,7 +61,7 @@ struct Empire {
     // 2 parsecs to 4, 6 and 9 (the last one that is 3 wins).
     std::array<std::uint8_t, 3> scanner_state{};
     bool racial_stealth = false;  // player +0x8BB == 1: the empire's ships carry a stealth value of 500
-    bool omniscient = false;      // player +0x8BA != 0: the viewer sees every fleet
+    bool all_seeing = false;      // player +0x8BA != 0: the viewer sees every fleet
 };
 
 inline constexpr std::size_t kSpecialBytes = 5;  // ship special bit fields (installed, damaged): bit n = special n

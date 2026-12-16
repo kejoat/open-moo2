@@ -173,7 +173,7 @@ Expected<sim::GameState, SaveError> to_game_state(const SaveFile& save, std::str
             empire.scanner_state[k] = raw[kPlayerScannerStateOffsets[k]];
         }
         empire.racial_stealth = raw[kPlayerRacialStealthOffset] == 1;
-        empire.omniscient = raw[kPlayerOmniscientOffset] != 0;
+        empire.all_seeing = raw[kPlayerAllSeeingOffset] != 0;
         g.empires.push_back(empire);
     }
     for (const Ship& s : save.ships) {

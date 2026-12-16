@@ -87,7 +87,7 @@ abundant, rich, ultra rich.
 | `climate_pop_percent` | code 0xdd4eb (VA) | 25, 25, 25, 25, 25, 25, 40, 60, 80, 100 | max population **percent** by planet type (toxic..ocean 25, swamp 40, arid 60, terran 80, gaia 100) |
 | `mineral_output` | code 0xdd4b5 | 1, 2, 3, 5, 8 | **industry per worker** by mineral class (read at 0xd2810; the planet record byte +0xa is the class) |
 | `climate_food` | data 0x581c | 0, 0, 0, 1, 1, 2, 2, 1, 2, 3 | **food per farmer** by planet type (toxic/radiated/barren 0, desert/tundra/arid 1, ocean/swamp/terran 2, gaia 3) |
-| `pollution_tolerance` | code 0xdd4e1 | 2, 4, 6, 8, 10 | by size: the industry a colony may produce before pollution (doubled by one technology); **verified 2026-12-14** with the routine oracle ([`economy.md`](economy.md), #68). Formerly guessed as the subterranean max population bonus: that bonus is computed in code as (size + 1) x 2 (same numbers), not read from this table |
+| `pollution_tolerance` | code 0xdd4e1 | 2, 4, 6, 8, 10 | by size: the industry a colony may produce before pollution (doubled by one technology); **verified 2026-12-14** with the routine oracle ([`economy.md`](economy.md), #68). Formerly guessed as the underground max population bonus: that bonus is computed in code as (size + 1) x 2 (same numbers), not read from this table |
 | code 0xdd4ba (not a catalogued block, 10 x s8) | code | 50, 25, 0, 25, 0, 0, 0, 0, 0, 0 | by planet type; the first value is the **maintenance penalty percent** shown for a toxic planet (+50%), the rest is hypothesis |
 | `planet_size_arrays` (+0..+14) | data 0x57f7 | [1,3,7,9,10], [2,4,5,7,10], [2,4,6,9,12] | three more u8 x5 arrays by planet size read by the generator and map code; meaning open (not the bombard planet sizes of the community) |
 | `galaxy_gen_weights` | data 0x5832 | 64, 5, 3, 2, 3, 2, 9, 4, 3, 0, 5, 0 | 12 weights of the galaxy generator, equal to the community list; the neighbouring byte blocks at 0x5680..0x57fa are the generator's other tables (bodies per star, body kind, minerals, gravity, zone, three climate weight rows at 0x577f/0x57a7/0x57cf, size limits, farms), decoded in [`galaxy-generator.md`](galaxy-generator.md) (#70) |
@@ -193,12 +193,12 @@ One decision per turn in the per-turn event routine (code 0x2230a). The 29 event
 0x192ba4 + 9 k: owner/victim byte, state byte (0 idle, 1 announced, 2/4/6 running), timers and two parameters). The random
 rolls use the ranges 512, 29 and 1000 (below). `turn` = stardate - 35000 (the start value 35000 read live).
 
-- **Gate:** no event before turn 50 (lucky races excepted); after an event the next 5 evaluations count as 0 turns.
+- **Gate:** no event before turn 50 (event-luck races excepted); after an event the next 5 evaluations count as 0 turns.
 - **Chance per turn:** `T` = turns since the last event, scaled by the difficulty byte (data 0x191cb0 = 0 Tutor, 1 Easy, 2 Average,
   3 Hard, 4 Impossible; read 2 for Average, 0 for Tutor): T x 1/2, 2/3, 3/4, 4/5, 5/6; an event happens when `rnd(512) <= T`.
 - **Which event:** `rnd(29) - 1` (0..28, uniform), up to 5 tries. A try is dropped when the type is already running; at
   Tutor when the type is not "good" (`event_type_good`: types 0, 1, 5, 6, 12, 17, 18, 28 are good; file = live); when no valid
-  victim exists (a colony, star, ship or player in contact, depending on the type); or by the conditions below. A lucky-race
+  victim exists (a colony, star, ship or player in contact, depending on the type); or by the conditions below. A event-luck-race
   victim only gets good types.
 - **Type table (own names; role guessed from the routines, hypothesis):** 0 ancient derelict (needs a derelict application),
   1 climate change on a colony, 2 comet (colony, countdown (Random + 10 + difficulty) x 10 turns-like units), 3 event needing a
@@ -228,9 +228,9 @@ rolls use the ranges 512, 29 and 1000 (below). `turn` = stardate - 35000 (the st
 - **Pirate strength** (0x2448f): the sum of the owner stat (player +0x3c) of the players present at the star, scaled by the
   difficulty: x 1/5, 2/5, 3/5, 5/5 (Hard), 4/5 (Impossible; the order looks odd but is what the code does); below 5 the
   event is cancelled.
-- **Lucky races** (the Lucky pick, player byte +0x8b9): a counter (player +0xe73) rises every turn; `rnd(1000) <= counter / D`
+- **Event-luck races** (the Event-luck pick, player byte +0x8b9): a counter (player +0xe73) rises every turn; `rnd(1000) <= counter / D`
   triggers an event for that player (counter reset, victim fixed, only good types): D = 6 with random events on, 8 with events
-  on and the option byte at data 0x191caf set, 10 / 12 with events off; lucky events also ignore the 50-turn gate.
+  on and the option byte at data 0x191caf set, 10 / 12 with events off; event-luck events also ignore the 50-turn gate.
 - **Status messages:** `rnd(40) == 1` (after turn 50, no council running) posts a general status message variant
   `rnd(4) - 1`; a separate check warns when a player holds a growing share of the stars (levels 0..2).
 
@@ -266,7 +266,7 @@ transport mover pick invasion targets at Easy (difficulty above 1 does it for ev
 building assignment (a flag that changes the build choice), by the new-colony-ship destination routine (sends colony ships to stars that
 are only in extended range, at any difficulty above Tutor), by the sneak attack evaluation (a threshold when the opponent is weak) and by the
 hostility check; objective 3 changes the research / industry split weight from 10 to 12. Objectives 4 and 5 have no direct comparison in
-the AI modules (they act through the weights only). Own names (hypothesis from these effects; the pick-weight boosts agree: Telepathic and Spying
+the AI modules (they act through the weights only). Own names (hypothesis from these effects; the pick-weight boosts agree: Mind-reader and Spying
 raise 0, ground combat picks raise 3 and 4, growth and food picks raise 5): 0 infiltrator, 1 invader, 2 settler, 3 developer,
 4 and 5 open. Pick boosts add +3 / +10 / +100 / +1000 to single weights (a pick can force a choice), Hard and Impossible add +3 / +10
 to weights 2, 3, 4.
@@ -301,15 +301,15 @@ depending on the researched weapon kinds); +0x206 (7-way) decides whether the de
 
 Compared on the custom race screen (headless, Human picture, 2026-12-13) with the `RACESTUF` pick cost entry (57 signed
 bytes): **all values match** (Population -4/3/6, Farming -3/4/7, Industry -3/3/6, Science -3/3/6, Money -4/5/8, Ship Defense
--2/3/7, Ship Attack -2/2/4, Ground Combat -2/2/4, Spying -3/3/6, governments -4/0/7/6, picks Low-G -5, High-G 6, Aquatic 5,
-Subterranean 6, Large HW 1, Rich HW 2, Poor HW -1, Artifacts 3, Cybernetic 4, Lithovore 10, Repulsive -6, Charismatic 3,
-Uncreative -4, Creative 8, Tolerant 10, Traders 4, Telepathic 6, Lucky 3, Omniscient 3, Stealth 4, Trans Dimensional 5,
-Warlord 4; a few small digits of the dimmed rows were hard to read at 640x480, the rest was unambiguous); the label order
+-2/3/7, Ship Attack -2/2/4, Ground Combat -2/2/4, Spying -3/3/6, governments -4/0/7/6, picks light-G -5, heavy-G 6, Water-dweller 5,
+Underground 6, Big home 1, Rich home 2, Poor home -1, Artifacts 3, Machine-body 4, Rock-eater 10, Diplomacy-malus -6, Diplomacy-bonus 3,
+Random-research -4, Free-research 8, Pollution-proof 10, Trade-master 4, Mind-reader 6, Event-luck 3, All-seeing 3, Ship-cloak 4, Dimension-shift 5,
+War-leader 4; a few small digits of the dimmed rows were hard to read at 640x480, the rest was unambiguous); the label order
 of section 2.2 is confirmed, and the screen starts at "Picks 0 / Score 100%" for the stock Humans. Code (static):
 the pick calculation routine (0x59053): picks = 10 - sum of the nine chosen stat level costs (`cost[3 s + level - 1]`) - the government
 cost (`cost[27 + g]`) - the sum of the toggled pick costs (`cost[31 + i]`); negative costs add to a "negative picks" counter.
-the pick cost routine (0x5af69) adds refunds for conflicting pairs: Low-G/High-G, Rich HW/Poor HW, Cybernetic/Lithovore,
-Repulsive/Charismatic, Creative/Uncreative (taking the second cancels the cost of the first), and the Lithovore cost is
+the pick cost routine (0x5af69) adds refunds for conflicting pairs: light-G/heavy-G, Rich home/Poor home, Machine-body/Rock-eater,
+Diplomacy-malus/Diplomacy-bonus, Free-research/Random-research (taking the second cancels the cost of the first), and the Rock-eater cost is
 reduced by the cost of the chosen Food level. the score modifier routine (0x58f4a): score percent = 100, or 100 + 10 x picks left
 when picks are left (4 picks are added first when player byte +0x155 = 3).
 
@@ -322,7 +322,7 @@ observed values). `turn` = stardate - 35000 (stardate 35125 shows as 3512.5).
 
 **Options (New Game dialog, copied by the routine that moves the dialog variables into globals, code 0xcd361):** data 0x191cb0
 difficulty, 0x191cb1 opponents + 2, 0x191cb2 galaxy size, 0x191cb3 galaxy age, 0x191cb4 Tactical Combat **off** flag, **0x191cb5
-civilization level (0 pre-warp, 1 average, 2 advanced)**, 0x191bde random events, **0x191caf race 13 attacks** (also feeds the lucky
+civilization level (0 pre-warp, 1 average, 2 advanced)**, 0x191bde random events, **0x191caf race 13 attacks** (also feeds the event-luck
 race event divisor, 2.1f). Live: the sample game read diff 0, civ 1, 0x191caf 1.
 
 **Per turn** (from the end-of-turn calculation, only when 0x191caf is set and the byte 0x1911b0 is 0; the writer of 0x1911b0 was not found, hypothesis: a "no more
@@ -348,7 +348,7 @@ resource points **2, 5, 12, 30, 75**; maximum offensive ships **4, 4, 3, 2, 2** 
   `rnd(200) <= counter + 1` (counter > 0). Live: counter 1 after the first purchase; with the counter poked to 199 and ships 2 small + 1 medium the
   next turn deployed them, the counter returned to 0, the deployed counts equalled the built counts and 0x1911b1 held the stardate.
 - **Target:** the victim is a weighted pick over the living players: weight = the player value at +0xa6, divided by 10 / 5 for a human at
-  Tutor / Easy, x 1.5 / x 3 at Hard / Impossible, divided by 3 for a Lucky race (byte +0x8b9); the weakest candidate is removed and the
+  Tutor / Easy, x 1.5 / x 3 at Hard / Impossible, divided by 3 for a Event-luck race (byte +0x8b9); the weakest candidate is removed and the
   rest weigh (value - weakest)^2. The target star is a uniformly picked star where the victim has a colony.
 - **Deployment (live):** largest undeployed size first, up to 6 ships per wave, created for owner 8 at a random point at the galaxy
   edge (seen at the lower edge) with the destination field +0x65 = 500 + target star, status byte +100 = 1 and +0x71 = 2.
@@ -394,12 +394,30 @@ tech id, so either that routine indexes another array of the same stride or the 
 
 | File / entry | Content | Layout |
 |---|---|---|
-| `RACESTUF.LBX` entry with 57 bytes (1.1: entry 3, 1.30+: entry 6) | **race pick costs** (signed bytes) | bytes 0..26: 9 stats x 3 levels (Population Growth, Food, Industrial, Scientific Research, Tax, Ship Defense, Ship Offense, Ground Combat, Espionage); 27..30: 4 government options; 31..52: 22 picks in the order Low Gravity, High Gravity, Aquatic, Subterranean, Large HW, Rich HW, **Poor HW (-1)**, Artifacts HW, Cybernetic, Lithovore, Repulsive, Charismatic, Uncreative, Creative, Tolerant, Expert Traders, Telepathic, Lucky, Omniscient, Stealth Ships, Trans Dimensional, Warlord; 53..56: 0. Order anchored by the changed Creative byte (index 44) and by the Poor HW byte that the 56-byte older copy lacks (below) |
+| `RACESTUF.LBX` entry with 57 bytes (1.1: entry 3, 1.30+: entry 6) | **race pick costs** (signed bytes) | bytes 0..26: 9 stats x 3 levels (Population Growth, Food, Industrial, Scientific Research, Tax, Ship Defense, Ship Offense, Ground Combat, Espionage); 27..30: 4 government options; 31..52: 22 picks in the order Light gravity, Heavy gravity, Water-dweller, Underground, Big home, Rich home, **Poor home (-1)**, Relic home, Machine-body, Rock-eater, Diplomacy-malus, Diplomacy-bonus, Random-research, Free-research, Pollution-proof, Trade-master, Mind-reader, Event-luck, All-seeing, Ship-cloak, Dimension-shift, War-leader; 53..56: 0. Order anchored by the changed Free-research byte (index 44) and by the Poor home byte that the 56-byte older copy lacks (below) |
 | `RACESTUF.LBX` entry with 407 bytes (1.1: entry 4, 1.30+: entry 7) | **stock races**: header u16 13, u16 31, then 13 records x 31 bytes (government, 9 stat levels, 21 on/off picks in the label order) | record 9 is the one that changed (the race 9, section 4) |
 | `RACESTUF.LBX` text entries | pick labels (31 names) and per-language text | not rule data |
 | `HERODATA.LBX` entry 0 | **leaders**: header u16 67, u16 59, then 67 records x 59 bytes: +0 name (15 bytes), +15 title, +35 u8 **flag**, +36 u16 **start experience** (60 / 150 / 300 in 1.30+), +40.. | static; the XP meaning matches the community statement (section 4) |
-| `PLAYSPEC.LBX` entry 0 (407 B), `CUSTMSTR.LBX` entry 3 (56 B) | **older copies** of the stock-race table (still with the pre-1.3 race 9) and of the pick-cost table (without the Poor HW slot, with the pre-1.1 food cost -5 instead of -3). Identical in all builds; probably leftovers, **hypothesis**: the game reads `RACESTUF` | compared byte for byte |
+| `PLAYSPEC.LBX` entry 0 (407 B), `CUSTMSTR.LBX` entry 3 (56 B) | **older copies** of the stock-race table (still with the pre-1.3 race 9) and of the pick-cost table (without the Poor home slot, with the pre-1.1 food cost -5 instead of -3). Identical in all builds; probably leftovers, **hypothesis**: the game reads `RACESTUF` | compared byte for byte |
 | `NDATA.LBX` (1336 B), `FIREPTS.LBX` (7060 B) | binary record tables, not decoded here | identical in every build 1.1 to 1.40b23 |
+
+**Own names for the 22 custom-race picks (owner decision, #179: the game's pick names are game texts and stay out of public files).** One scheme: a pick gets a short name that says what it does, `snake_case` in code and rule tables (`rock_eater`), the same words with hyphens in prose and tables (`rock-eater`), `CamelCase` in constants (`kRockEater`). The index is the pick number 0..21 (cost byte `31 + index`, pick byte `10 + index`, one byte more for the poor home):
+
+| # | Own name | Effect | # | Own name | Effect |
+|---|---|---|---|---|---|
+| 0 | `light_gravity` | home gravity class light | 11 | `diplomacy_bonus` | better attitudes of all other empires |
+| 1 | `heavy_gravity` | home gravity class heavy | 12 | `random_research` | no free choice among the apps of a field |
+| 2 | `water_dweller` | climate shift for food and growth | 13 | `free_research` | free choice of any app in a field |
+| 3 | `underground` | extra population room | 14 | `pollution_proof` | no pollution, +25 percent population room |
+| 4 | `big_home` | larger home planet | 15 | `trade_master` | extra trade income |
+| 5 | `rich_home` | minerals of the home planet +1 | 16 | `mind_reader` | espionage and diplomacy bonuses |
+| 6 | `poor_home` | minerals of the home planet -1 | 17 | `event_luck` | good random events (counter, see events.md) |
+| 7 | `relic_home` | home planet with an ancient artifact | 18 | `all_seeing` | sees every star and fleet |
+| 8 | `machine_body` | machine-body pop bonuses | 19 | `ship_cloak` | racial stealth value of the ships |
+| 9 | `rock_eater` | needs no food world, no food upkeep | 20 | `dimension_shift` | faster ships, better combat speed |
+| 10 | `diplomacy_malus` | worse attitudes of all other empires | 21 | `war_leader` | command and ground-combat bonus |
+
+The governments keep their order 0..3 (cost byte `27 + index`). The checker `original/tools/check_game_texts.py` reads the pick names from the player's own `RACESTUF` / `CUSTMSTR` text entries at run time and reports them, also in lower case and inside identifiers (words of its ignore file marked `exact:` only in the capitalised table spelling).
 
 ### 2.3 Not located
 
@@ -415,7 +433,7 @@ code immediates are outside this comparison.
 
 | Step | EXE data object (tables above) | LBX rule tables | Everything else in the data object |
 |---|---|---|---|
-| 1.1 to 1.30 | 6 tables changed: tech tier 1 field, tech flags 5, building 1, weapons 4 records, hulls 6, AI design 9 fields; plus 7 unnamed bytes (section 5) | pick cost 1 (Creative), stock race 1 (race 9), leaders (all 67 touched) | strings, pointer layout of weapons/hulls (4 bytes more per weapon, names removed from the EXE) |
+| 1.1 to 1.30 | 6 tables changed: tech tier 1 field, tech flags 5, building 1, weapons 4 records, hulls 6, AI design 9 fields; plus 7 unnamed bytes (section 5) | pick cost 1 (Free-research), stock race 1 (race 9), leaders (all 67 touched) | strings, pointer layout of weapons/hulls (4 bytes more per weapon, names removed from the EXE) |
 | 1.30 to 1.31 (FR) | **none** (all six tables identical) | leaders: flag +35 of 10 leaders 0 to 1, one typo fixed | sprite/frame index tables shifted by one entry (new graphics), ship type name strings |
 | 1.31 FR to 1.31 EN | none (data object byte-identical); the EXE differs in exactly **2 bytes** (language selector) | identical | - |
 | 1.31 FR to 1.31 DE (separate compile) | none (data object byte-identical, 1.6 MB of code differs, not analysed) | official DE `HERODATA` equals the **1.30** file: the 10 flags stay 0 and the typo stays | - |
@@ -429,9 +447,9 @@ The 1.31 FR/EN/DE builds also have identical `RACESTUF`, `PLAYSPEC`, `NDATA`, `F
 
 | Entry | 1.1 | 1.30 = 1.31 = 1.40b23 | Game meaning |
 |---|---|---|---|
-| pick cost "Creative" | 6 | **8** | the Creative pick costs 8 instead of 6 picks |
-| stock race 9 (the race 9): "Large Home World" | 0 | 1 | the premade race 9 gets a Large home world |
-| stock race 9: "Artifacts Home World" | 1 | 0 | and loses the Artifacts home world |
+| pick cost "Free-research" | 6 | **8** | the Free-research pick costs 8 instead of 6 picks |
+| stock race 9 (the race 9): "Big home" | 0 | 1 | the premade race 9 gets a Big home |
+| stock race 9: "Relic home" | 1 | 0 | and loses the Relic home |
 
 (Record 9 is the race 9 by the community statement; the record order was not matched to race names in the game.)
 
@@ -533,8 +551,8 @@ identical in all of these.
 
 | Claim (version) | Result |
 |---|---|
-| Creative costs 8 picks (1.3) | **confirmed** (6 to 8; stays 8 in 1.31 and 1.40b23) |
-| Base race 9 loses Artifacts home world, gains Large home world (1.3) | **confirmed** (stock race 9) |
+| Free-research costs 8 picks (1.3) | **confirmed** (6 to 8; stays 8 in 1.31 and 1.40b23) |
+| Base race 9 loses Relic home, gains Big home (1.3) | **confirmed** (stock race 9) |
 | tech #163 75 space, 50 BC, damage 1-4 (1.3) | **confirmed** (record 34) |
 | tech #180 30 space, damage 2-10 (1.3) | **confirmed** (record 6); "no Heavy mount": the flag bit that clears is consistent, meaning unverified |
 | tech #220 25 space (1.3) | **confirmed** (record 12) |
@@ -543,7 +561,7 @@ identical in all of these.
 | leader record 35 renamed (1.3) | **confirmed** (Zog to leader record 35 in HERODATA) |
 | Special leaders hireable, give their tech even later (1.3) | **not explained**: only the 10-leader flag changes, and it reverts in 1.31 (FR/EN) |
 | Fighters 50% to survive explosions, tech #100 one-shot, attacker moves first, 32,767 clamp, tactical initiative (1.3/1.31) | **not testable here**: logic in code, no table |
-| tech #145 exactly 4 points, Warlord pickable (1.2) | not testable: the 1.2 EXE is truncated; no pick-cost change between 1.1 and 1.30 other than Creative |
+| tech #145 exactly 4 points, War-leader pickable (1.2) | not testable: the 1.2 EXE is truncated; no pick-cost change between 1.1 and 1.30 other than Free-research |
 | Custom race food penalty -0.5 at cost -3, ship defence +25/+50 (1.1) | not testable (needs a 1.0 build); the older copy `CUSTMSTR` entry 3 still has food cost -5, consistent with the claim |
 | Unlisted changes found here | hull class defence modifiers, AI design table 6, tech tier 68 and 5 tech flags, weapon 18 space, leader flag, several unnamed bytes (section 5) |
 
@@ -594,7 +612,7 @@ identical in all of these.
   address = VA + 0x21e000 in DOSBox 0.83.1 with this install (verified, all six tables).
 - Skill `moo2`: LBX rule data: `RACESTUF` pick-cost entry (57 B signed: 9x3 stat levels, 4 government, 22 picks), stock races
   (13 x 31), `HERODATA` (67 x 59, start XP at +36, flag +35); `PLAYSPEC` entry 0 and `CUSTMSTR` entry 3 are older copies.
-- Skill `moo2`, differences: 1.1 to 1.30 is the only step that changes tables (Creative 6 to 8, race 9 home world,
+- Skill `moo2`, differences: 1.1 to 1.30 is the only step that changes tables (Free-research 6 to 8, race 9 home world,
   weapons 6/12/18/34, hull class defence 30..-20 to 50..15, building 11 upkeep, leaders XP 50/100/250 to 60/150/300);
   1.30 to 1.31, EN, DE and 1.40b23 change no EXE table; the official German 1.31 keeps the 1.30 `HERODATA`.
 - Correction to `exe-diff-131-140b23.md` item 9: the two edits at 0x10ca0 and 0x7a9cb are the **language selector**

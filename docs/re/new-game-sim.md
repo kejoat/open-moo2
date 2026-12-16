@@ -53,7 +53,7 @@ player**, with `earlier` = the players with a lower index:
 3. **Customisation** (`race_variant_picks`), **hard and impossible only:** `rnd(3) - 1` picks a variant. The table
    `newgame.race_custom` (per race, level = difficulty - 3, variant: a count and pairs "pick index, value") sets picks in
    both blocks; `newgame.race_extra` (same shape, shorter) sets picks in the **second block only**. Customisation can
-   change picks 10 and above, which the galaxy generator reads (low or high gravity, aquatic, large home, minerals,
+   change picks 10 and above, which the galaxy generator reads (low or heavy gravity, water-dweller, large home, minerals,
    artifacts, no food world), so a hard-level computer player's home world can differ from the plain race.
 4. **Re-map:** picks 1..9 of both blocks (value 0 stays 0): new value = `newgame.pick_remap[3 * k + old]` (old values 1..3 or
    negative; *hypothesis:* small steps that become the percentage-like values the economy reads). *The human's picks

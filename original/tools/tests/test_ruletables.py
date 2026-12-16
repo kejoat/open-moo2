@@ -13,8 +13,8 @@ import ruletables as rt  # noqa: E402
 class RuleTablesTest(unittest.TestCase):
     def test_pick_cost_labels(self):
         self.assertEqual(rt.pick_cost_label(0), "Population Growth level 1")
-        self.assertEqual(rt.pick_cost_label(44), "Creative")
-        self.assertEqual(rt.pick_cost_label(37), "Poor Home World")
+        self.assertEqual(rt.pick_cost_label(44), "Free-research")
+        self.assertEqual(rt.pick_cost_label(37), "Poor home")
         self.assertEqual(rt.pick_cost_label(53), "unused slot 53")
 
     def test_record_offsets_follow_the_layout_variant(self):

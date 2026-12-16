@@ -20,7 +20,7 @@ enum class PickLook : std::uint8_t { available, selected, disabled };
 
 // The custom race screen's options in the order of its columns: 9 stat groups (3 options each), the government (4),
 // 22 abilities. pick byte numbers: stat group g = pick 1 + g, government = pick 0 (2 * index), ability a = pick 10 + a
-// (the poor home world, a = 6, is pick 15 with the value -1).
+// (the poor home, a = 6, is pick 15 with the value -1).
 struct CustomRace {
     std::array<std::uint8_t, kStatGroups> stat{};  // 0 = none, 1..3 = the option taken
     std::uint8_t government = 1;                   // 0..3; the default after "clear" is the dictatorship (index 1)
@@ -40,14 +40,14 @@ struct CustomRace {
     [[nodiscard]] PickLook ability_look(const RaceRules& rules, std::size_t index) const noexcept;
 
     // A click: a stat option replaces the one taken in its group and is dropped by a second click; the government is a
-    // choice of exactly one; an ability toggles, taking one of a pair (low / high gravity, rich / poor home world,
-    // creative / uncreative) drops the other. A click is accepted whatever the budget says (verified: the screen lets
-    // the picks go negative; it only greys the options that cost more than the picks left).
-    // Two clicks are refused with a message and change nothing (verified 2026-12-16, docs/re/new-game.md "Accept
-    // checks"): one that would take the sum of the picks given back by the penalties (every taken option with a
-    // negative cost, of any column) beyond kCustomRacePenaltyLimit, and a click on a food group option while the
-    // lithovore ability is taken. Taking the lithovore ability empties the food group.
-    enum class Click : std::uint8_t { done, refused_penalties, refused_lithovore };
+    // choice of exactly one; an ability toggles, taking one of a pair (low / heavy gravity, rich / poor home,
+    // free_research / random_research) drops the other. A click is accepted whatever the budget says (verified: the
+    // screen lets the picks go negative; it only greys the options that cost more than the picks left). Two clicks are
+    // refused with a message and change nothing (verified 2026-12-16, docs/re/new-game.md "Accept checks"): one that
+    // would take the sum of the picks given back by the penalties (every taken option with a negative cost, of any
+    // column) beyond kCustomRacePenaltyLimit, and a click on a food group option while the rock_eater ability is taken.
+    // Taking the rock_eater ability empties the food group.
+    enum class Click : std::uint8_t { done, refused_penalties, refused_rock_eater };
     // `applied` (optional) receives the state with the refused click applied: the original's screen shows it while
     // the message box is open (picks readout), then the kept state returns.
     Click click_stat(const RaceRules& rules, std::size_t group, std::size_t option,

@@ -17,7 +17,7 @@ using namespace openmoo2;
 namespace {
 // Offsets inside the player record (docs/re/research.md section 1).
 constexpr std::size_t kFieldStateOffset = 0xC4, kAppStateOffset = 0x117, kResearchTargetOffset = 0x321,
-                      kCreativeOffset = 0x8B5;
+                      kFreeResearchOffset = 0x8B5;
 
 app::Options research_options(const std::string& name) {
     const auto data = test::make_research_data(name + "-data");
@@ -31,7 +31,7 @@ app::Options research_options(const std::string& name) {
     }
     save::Bytes bytes = test::synthetic_galaxy_save_bytes();
     const std::size_t p = save::kPlayerOffset;
-    for (std::size_t i = kFieldStateOffset; i < kCreativeOffset + 1; ++i) {
+    for (std::size_t i = kFieldStateOffset; i < kFreeResearchOffset + 1; ++i) {
         bytes[p + i] = 0;
     }
     bytes[p + kFieldStateOffset + 29] = 2;  // column 4's start field, with two selectable apps

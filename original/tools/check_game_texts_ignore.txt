@@ -43,7 +43,6 @@ research lab
 spaceport
 transport
 freighters
-warlord
 kali
 caesar
 human
@@ -62,3 +61,10 @@ pulsar
 disrupter
 opus
 no building
+# Ordinary English words that are also pick names: reported only in the table spelling (capitalised)
+exact:creative
+exact:lucky
+exact:tolerant
+exact:aquatic
+exact:subterranean
+exact:warlord

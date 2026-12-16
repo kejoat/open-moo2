@@ -37,7 +37,7 @@ but a click on a row orders nothing (see "Sending ships" and "Open points").
   1. planet kind 3 (a real planet; asteroid fields and gas giants have the kinds 1 and 2),
   2. is not a colony of the viewer (owner of the planet's colony = the viewer) and is not an outpost of anybody (colony
      byte +6 non-zero); a colony of another empire stays listed,
-  3. its star is explored by the viewer (star byte +0x33, bit of the viewer) or the viewer is **omniscient** (player byte
+  3. its star is explored by the viewer (star byte +0x33, bit of the viewer) or the viewer is **all-seeing** (player byte
      +0xE75 non-zero, set once a hired officer has the lore skill, or byte +0x8BA non-zero), and the star is not a black
      hole (star class byte +0x16 = 6), and
   4. passes the switched-on restrictions below. *Verified* (the list of a save with every star explored equals the
@@ -68,10 +68,10 @@ but a click on a row orders nothing (see "Sending ships" and "Open points").
   (`sim::watcom_qsort`: shell sort with the gaps 3 and 1 below 16 elements, else three-way partition with a pivot of
   median of 3 / 9). *Verified* for all three buttons on a list of 21 planets (capture after each button; pixel
   equal). Pressing another sort button sorts the list as it is (not from planet order) and forgets the scanned star.
-- **Gravity penalty** (the `-NN%` line below the gravity word): for the viewer's race, with low-gravity pick (player byte
-  +0x8A9), high-gravity pick (+0x8AA), else "normal" race, and the planet's gravity 0 low, 1 normal, 2 heavy:
-  50 for (low-gravity race, heavy) and (normal race, heavy) and (high-gravity race, low); 25 for (low-gravity race, normal)
-  and (normal race, low); else 0. *Verified* (a row of a normal race on a low-gravity planet shows 25).
+- **Gravity penalty** (the `-NN%` line below the gravity word): for the viewer's race, with light gravity pick (player byte
+  +0x8A9), heavy gravity pick (+0x8AA), else "normal" race, and the planet's gravity 0 low, 1 normal, 2 heavy:
+  50 for (light gravity race, heavy) and (normal race, heavy) and (heavy gravity race, low); 25 for (light gravity race, normal)
+  and (normal race, low); else 0. *Verified* (a row of a normal race on a light gravity planet shows 25).
 - **Range** (switch 5): the **extended range** is `3 * R / 2` (integer) parsecs, R = player word +0x324 (the ship range
   in parsecs; set by a routine that picks the best researched range technology; value 4 at the start). A star is in
   range of an empire when it has a colony or outpost there (star byte +0x38, bit of the empire), or some star where the

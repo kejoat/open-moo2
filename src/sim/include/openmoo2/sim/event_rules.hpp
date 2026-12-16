@@ -18,8 +18,8 @@ struct EventRules {
     std::int32_t start_stardate = 0;
     std::array<std::int32_t, kEventKinds> good{};
     std::array<std::int32_t, 10> planet_food{};
-    std::array<std::int32_t, 4> lucky_divisor{};
-    std::int32_t lucky_roll = 0;
+    std::array<std::int32_t, 4> event_luck_divisor{};
+    std::int32_t event_luck_roll = 0;
     std::int32_t trigger_roll = 0;
     std::int32_t first_turn = 0;
     std::int32_t warmup = 0;

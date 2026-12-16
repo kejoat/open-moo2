@@ -64,7 +64,7 @@ class BreakthroughTests(unittest.TestCase):
         self.assertEqual(R.acc_of(rec), 30)
         self.assertEqual(rng.asked, [100])                         # a draw even at chance 0
 
-    def test_completion_non_creative(self):
+    def test_completion_non_free_research(self):
         t, rec, rng = tables(), player(acc=95), FakeRng(1)
         self.assertTrue(R.check_breakthrough(rec, t, R.Options(), rng))   # chance (125-100)*100/100 = 25
         self.assertEqual((rec[R.OFF_PENDING], R.acc_of(rec)), (1, 0))     # the surplus is lost
@@ -74,9 +74,9 @@ class BreakthroughTests(unittest.TestCase):
         self.assertEqual(R.astate(rec, 11), 1)                     # the other app of the field is not given
         self.assertEqual(rec[R.OFF_TARGET], 1)                     # target stays until a new choice
 
-    def test_creative_gets_every_app(self):
+    def test_free_research_gets_every_app(self):
         t, rec = tables(), player(acc=95)
-        rec[R.OFF_CREATIVE] = 1
+        rec[R.OFF_FREE_RESEARCH] = 1
         R.check_breakthrough(rec, t, R.Options(), FakeRng(25))     # 25 <= 25
         self.assertEqual((R.astate(rec, 10), R.astate(rec, 11)), (3, 3))
 

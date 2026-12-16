@@ -30,18 +30,18 @@ Kinds 29, 32, 33, 34 and 35 have no creator in the EXE except small setters (`0x
 
 ## Creation (0x2230A, once per turn)
 
-1. Every living empire with the **lucky** pick (player +0x8B9) gains 1 on its lucky counter (u16 at +0xE73). Then, in
-   empire order, the first lucky empire whose `rnd(1000) <= counter / D` is the lucky one and its counter is reset
+1. Every living empire with the **event-luck** pick (player +0x8B9) gains 1 on its event-luck counter (u16 at +0xE73). Then, in
+   empire order, the first event-luck empire whose `rnd(1000) <= counter / D` is the event-luck one and its counter is reset
    (`D` = 6 / 8 with Random Events on and Race 13 attacks off / on, 10 / 12 with Random Events off).
-2. An event is attempted when a lucky empire was found after turn 50 (even with the option off), or, with Random Events on
-   and no lucky empire: `rnd(512) <= chance`. `chance` = stardate - last event stardate (0 before turn 50, and 0 while the
+2. An event is attempted when a event-luck empire was found after turn 50 (even with the option off), or, with Random Events on
+   and no event-luck empire: `rnd(512) <= chance`. `chance` = stardate - last event stardate (0 before turn 50, and 0 while the
    evaluation counter, a u16, is below 5: it is incremented instead), scaled by difficulty 0..4: 1/2, 2/3, 3/4, 4/5, 5/6.
 3. Up to 5 tries: kind = `rnd(29) - 1`. A try fails when (in this order): difficulty 0 and the kind is bad; the slot of
    the kind is not free (state 0); the victim cannot be found; or a kind precondition fails (below).
-4. Victim: with a lucky empire it is that empire and only good kinds are accepted; otherwise `0x22D57`: bad kinds pick
+4. Victim: with a event-luck empire it is that empire and only good kinds are accepted; otherwise `0x22D57`: bad kinds pick
    among living empires that have no bad event unfinished, weighted by the squared population distance to the smallest
    (the smallest is left out); good kinds pick among all living empires, weighted by the squared distance to the largest
-   (the largest is left out); lucky empires are spared from bad kinds. Weights are 16-bit and halved while their sum reaches
+   (the largest is left out); event-luck empires are spared from bad kinds. Weights are 16-bit and halved while their sum reaches
    0x200 (`0x586D4`). Kinds 9 and 24 have no victim. Good kinds: 0, 1, 5, 6, 12, 17, 18, 28; bad: the others.
 5. A successful try writes the slot (state 1, timer 0xFF, target and amounts -1, subject = victim), sets the stardate of
    the last event and the evaluation counter to 0, and fills the kind specific fields. The domination tally (slot 30) and
@@ -59,8 +59,8 @@ Kind preconditions and fields (`target` / `a` / `b` / `timer`):
 | 6 | | target = `(turn / 20) x 100 + 100` BC |
 | 7 | a free colony | target = colony |
 | 8 | a ship of the victim (mode 0 or 1) | target = ship |
-| 9 | not under lucky | timer 0 |
-| 10 | victim not tolerant (+0x8B6); a free colony on a planet of type > 1 | target = its planet |
+| 9 | not under event-luck | timer 0 |
+| 10 | victim not pollution-proof (+0x8B6); a free colony on a planet of type > 1 | target = its planet |
 | 11 | a free colony on a planet of richness > 3 | target = planet |
 | 12 | a colony on a planet of richness < 4 | target = planet |
 | 13 | never | |
@@ -153,8 +153,8 @@ domination tally stay in the code. An event is its kind number.
 
 | File | Content |
 |---|---|
-| `sim/event_rules.hpp`, `src/event_rules.cpp` | `EventRules::from_rule_file`: good / bad table, planet food, lucky divisors, chance scale, thresholds, tries, amounts |
-| `sim/events.hpp`, `src/events.cpp` | `EventWorld` (the seven tables as bytes, counts, options, last event, evaluation counter, generator, hooks, effects) and `Events`: lucky roll, slot queries, the pickers, victim choice, creation (`determine_event`), the domination tally, monster and message setters, `turn_effects` with the effect of every kind |
+| `sim/event_rules.hpp`, `src/event_rules.cpp` | `EventRules::from_rule_file`: good / bad table, planet food, event-luck divisors, chance scale, thresholds, tries, amounts |
+| `sim/events.hpp`, `src/events.cpp` | `EventWorld` (the seven tables as bytes, counts, options, last event, evaluation counter, generator, hooks, effects) and `Events`: event-luck roll, slot queries, the pickers, victim choice, creation (`determine_event`), the domination tally, monster and message setters, `turn_effects` with the effect of every kind |
 
 The routines of other subsystems are hooks (`EventHooks`: tech picker, fleet picker, maximum population, colony damage) and everything that
 leaves the event code is an `EventEffect` (recalculate a colony, gain a tech, relation event, lost ship / leader, spawned monster, dying colony, ...).

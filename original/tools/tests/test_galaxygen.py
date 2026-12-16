@@ -113,7 +113,7 @@ class FullRun(unittest.TestCase):
         self.assertEqual(a.planets, b.planets)
 
     def test_race_traits(self):
-        races = [G.Race(aquatic=True, large_home=True, minerals=1, artifacts=True, high_g=True), G.Race(), G.Race()]
+        races = [G.Race(water_dweller=True, large_home=True, minerals=1, artifacts=True, high_g=True), G.Race(), G.Race()]
         g = G.Generator(G.Settings(77, size=0, players=3, races=races), self.data).run()
         owner, p = next(c for c in g.colonies if c[0] == 0)
         self.assertEqual(g.pget(p, G.P_CLIMATE), G.CLIMATE_OCEAN)

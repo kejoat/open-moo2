@@ -111,8 +111,8 @@ struct StarSystemView {
     std::array<SystemSlot, kOrbitSlots> slots{};
     // Fleets the viewer sees orbiting the star, in the galaxy map's fleet list order (fill_system_fleets).
     std::vector<SystemFleet> fleets{};
-    // The viewer sees what is built on colonies only with a colony or a ship at the star, or as an omniscient player.
-    bool omniscient = false;
+    // The viewer sees what is built on colonies only with a colony or a ship at the star, or as an all_seeing player.
+    bool all_seeing = false;
     PlayerId viewer = 0;
     bool gate_first = false;   // star byte +0x3F: first gate icon (picture 33)
     bool gate_second = false;  // star byte +0x40: second gate icon (picture 21)

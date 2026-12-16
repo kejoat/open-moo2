@@ -1333,7 +1333,7 @@ Transition CustomRaceScreen::handle(const InputEvent& e) {
             }
             if (result == sim::CustomRace::Click::refused_penalties) {
                 refuse(1, shown);
-            } else if (result == sim::CustomRace::Click::refused_lithovore) {
+            } else if (result == sim::CustomRace::Click::refused_rock_eater) {
                 refuse(0, shown);
             }
             break;

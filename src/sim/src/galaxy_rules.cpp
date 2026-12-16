@@ -84,7 +84,7 @@ Expected<GalaxyRules, std::string> GalaxyRules::from_rule_file(const RuleFile& f
     OPENMOO2_TRY(row(f, "galaxy.advanced_proximity", a.proximity, 0, 1000));
     OPENMOO2_TRY(row(f, "galaxy.advanced_climate_percent", a.climate_percent, 0, 1000));
     OPENMOO2_TRY(row(f, "galaxy.advanced_size_room", a.size_room, 0, 1000));
-    OPENMOO2_TRY(scalar(f, "galaxy.advanced_tolerant_bonus", a.tolerant_bonus, 0, 1000));
+    OPENMOO2_TRY(scalar(f, "galaxy.advanced_pollution_proof_bonus", a.pollution_proof_bonus, 0, 1000));
     OPENMOO2_TRY(scalar(f, "galaxy.advanced_percent_cap", a.percent_cap, 1, 1000));
     OPENMOO2_TRY(scalar(f, "galaxy.advanced_room_round", a.room_round, 0, 1000));
     OPENMOO2_TRY(scalar(f, "galaxy.advanced_sub_room", a.sub_room, 0, 100));

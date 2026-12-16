@@ -61,7 +61,7 @@ Home-system switches ([M]):
 | `/hugestart`, `/richstart`, `/goodstart` | that same planet becomes huge / rich / ultra rich with the homeworld's gravity; `/richstart` is ignored if `/goodstart` is set; the four switches stack |
 | `-tflathw` | free home-system planets become abundant; sizes assigned large, large, large, medium; toxic/radiated become barren, Gaia becomes terran; gravity follows the homeworld (heavy homeworld: others normal except one heavy) |
 | `-tfixedhw` | implies `-tflathw`; fixed set: large abundant swamp, large abundant arid, large poor tundra, medium poor terran |
-| `-tgaia` | does not imply `-tfixedhw`; fifth planet becomes a small poor Gaia (medium poor terran for Creative, Aquatic, Tolerant races) |
+| `-tgaia` | does not imply `-tfixedhw`; fifth planet becomes a small poor Gaia (medium poor terran for Free-research, Water-dweller, Pollution-proof races) |
 | `-thugehw`, `-trichhw` | first free planet becomes huge / rich |
 | `-tgoodhw` | implies both and also terran (the page spells one switch as `-trichw`, probably a typo) |
 | `-bshowring=#` | planets within # parsecs of the homeworld are visible from the start (no default or range given) |

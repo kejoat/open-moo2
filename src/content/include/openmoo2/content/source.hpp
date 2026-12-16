@@ -50,7 +50,7 @@ struct UnixEnvironment {
 [[nodiscard]] Locations unix_locations(const std::filesystem::path& home, const UnixEnvironment& env, bool macos);
 
 // Game folders listed in Heroic's installed.json for the GOG product `app_id` ("appName" entries, "install_path").
-// Tolerant text scan, no full JSON parser; unknown layouts give an empty list.
+// Lenient text scan, no full JSON parser; unknown layouts give an empty list.
 [[nodiscard]] std::vector<std::filesystem::path> parse_heroic_installed(std::string_view json, std::string_view app_id);
 
 // What a Lutris game config (*.yml) says about the game: it belongs to Master of Orion II when the slug or name

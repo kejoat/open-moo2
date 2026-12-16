@@ -176,7 +176,7 @@ to "Version 1.31" and New Game in German, two runs byte-identical screenshots.
   no MIDI, no digital audio, Done. Both driver lists autodetect: in DOSBox "Sound Blaster 16 or AWE32" is found
   ("Device detected successfully") and the files hold I/O 220h with IRQ and DMA **-1** (take them from the `BLASTER`
   variable that DOSBox sets).
-- *verified:* the result of choosing digital = SB16 and music = "Creative Labs Sound Blaster 16": `DIG.INI` with
+- *verified:* the result of choosing digital = SB16 and music = "Free-research Labs Sound Blaster 16": `DIG.INI` with
   `DRIVER SB16.DIG`, `MDI.INI` with `DRIVER SBPRO2.MDI` (FM music through the emulated OPL). The install tool writes
   exactly these bytes. The digital release instead uses SB16 digital + Roland MT-32/MPU-401 music (330h, IRQ 7).
 - With no config files the sound setup shows "MIDI music: None, Digital audio: None" (*verified*).

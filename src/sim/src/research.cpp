@@ -143,7 +143,7 @@ namespace {
 
 constexpr int kOffPending = 0x30, kOffFieldState = 0xC4, kOffAppState = 0x117, kOffHyper = 0x1D1, kOffAcc = 0x1EB,
               kOffTarget = 0x321, kOffTargetApp = 0x322, kOffGainFlag = 0x323, kOffGovernment = 0x89F,
-              kOffUncreative = 0x8B4, kOffCreative = 0x8B5;
+              kOffRandomResearch = 0x8B4, kOffFreeResearch = 0x8B5;
 
 }  // namespace
 
@@ -237,7 +237,7 @@ bool Research::gain_app(int player, int a) {
     const int ta = u8(player, kOffTargetApp);
     if (a == ta && field_state(player, tf) == 2) {
         bool found = true;
-        if (u8(player, kOffCreative) != 0 || is_special_field(tf)) {
+        if (u8(player, kOffFreeResearch) != 0 || is_special_field(tf)) {
             for (int slot = 0; slot < 4 && tf < kResearchFields; ++slot) {
                 const int b = r_.field_apps[static_cast<std::size_t>(tf)][static_cast<std::size_t>(slot)];
                 if (b != a && app_state(player, b) == 1) {
@@ -256,7 +256,7 @@ bool Research::gain_app(int player, int a) {
         return true;
     }
     const int f = r_.app_field[static_cast<std::size_t>(a)];
-    if (u8(player, kOffUncreative) != 0) {
+    if (u8(player, kOffRandomResearch) != 0) {
         reveal_app(player, f);
     }
     if (f >= 0 && field_state(player, f) == 2) {
@@ -273,7 +273,7 @@ bool Research::complete_field(int player, int f, int every_in) {
     if (!advance_chain(player, f, 0)) {
         return false;
     }
-    bool every = u8(player, kOffCreative) != 0 || every_in != 0;
+    bool every = u8(player, kOffFreeResearch) != 0 || every_in != 0;
     bool extra = false;
     if (is_special_field(f)) {
         every = true;

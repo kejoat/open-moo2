@@ -16,14 +16,14 @@ namespace openmoo2::save {
 
 // Offsets inside the player record that the list reads.
 inline constexpr std::size_t kPlayerShipRangeOffset = 0x324;     // s16 parsecs; the "extended range" is 3/2 of it
-inline constexpr std::size_t kPlayerLowGravityOffset = 0x8A9;    // race pick: low-gravity world
-inline constexpr std::size_t kPlayerHighGravityOffset = 0x8AA;   // race pick: high-gravity world
+inline constexpr std::size_t kPlayerLightGravityOffset = 0x8A9;  // race pick: light gravity world
+inline constexpr std::size_t kPlayerHeavyGravityOffset = 0x8AA;  // race pick: heavy gravity world
 inline constexpr std::size_t kPlayerGalacticLoreOffset = 0xE75;  // set once a hired officer has the lore skill
 inline constexpr std::size_t kPlayerTreatyOffset = 0x627;        // + other empire: 2 = alliance
 
 // The production penalty in percent a planet of `gravity` (0 low, 1 normal, 2 heavy) costs a race, as the list shows
 // it.
-[[nodiscard]] int gravity_penalty(bool low_gravity_race, bool high_gravity_race, int gravity) noexcept;
+[[nodiscard]] int gravity_penalty(bool light_gravity_race, bool heavy_gravity_race, int gravity) noexcept;
 
 // Fails like to_economy_state for a bad table count and like read_galaxy_block for a damaged galaxy block.
 [[nodiscard]] Expected<sim::PlanetsListView, SaveError> to_planets_list_view(const SaveFile& save, sim::PlayerId viewer,

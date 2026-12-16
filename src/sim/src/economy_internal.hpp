@@ -91,8 +91,8 @@ namespace openmoo2::sim::econ {
 // Own-name offsets of the player record.
 inline constexpr int pKind = 0x28, pCapitalPlanet = 0x29, pTaxPercent = 0x31, pGovernment = 0x89F, pGrowthPick = 0x8A0,
                      pFoodPick = 0x8A1, pIndustryPick = 0x8A2, pResearchPick = 0x8A3, pTaxPick = 0x8A4,
-                     pLowGravity = 0x8A9, pHighGravity = 0x8AA, pAquatic = 0x8AB, pSubterranean = 0x8AC,
-                     pHalfUpkeep = 0x8B0, pNoFoodUpkeep = 0x8B1, pTolerant = 0x8B6, pTradePick = 0x8B7, pFamous = 0x8BD,
-                     pTech = 0x117, pTreasury = 0x32;
+                     pLightGravity = 0x8A9, pHeavyGravity = 0x8AA, pWaterDweller = 0x8AB, pUnderground = 0x8AC,
+                     pHalfUpkeep = 0x8B0, pNoFoodUpkeep = 0x8B1, pPollutionProof = 0x8B6, pTradePick = 0x8B7,
+                     pFamous = 0x8BD, pTech = 0x117, pTreasury = 0x32;
 
 }  // namespace openmoo2::sim::econ

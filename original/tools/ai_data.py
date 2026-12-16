@@ -31,7 +31,7 @@ P_CONTACT = 0x584              # + empire: contact made
 P_RANGE = 0x324                # s16 ship range level
 P_TREATY = 0x627               # + empire: treaty class towards it (0 = none, 1..3 peace side, 4..6 war side)
 P_NO_FOOD = 0x8B1
-P_TOLERANT = 0x8B6
+P_POLLUTION_PROOF = 0x8B6
 INFO_STRIDE, STAR_INFO_STRIDE, REC_STRIDE = 0x3A, 0x31, 6
 STAR_SLOTS, COLONY_SLOTS = 72, 250
 
@@ -315,7 +315,7 @@ def compute(g: "E.Game", num_stars: int | None = None,
         r[1] = E.colony_race_max_pop(g, c, dom) & 0xFF
         if pl.u8(dom, P_NO_FOOD) == 0 or pl.u8(o, P_NO_FOOD) == 0:
             r[2] = 1
-        if pl.u8(dom, P_TOLERANT) == 0:
+        if pl.u8(dom, P_POLLUTION_PROOF) == 0:
             r[4] = 1
         a.colony_info[c * 7:c * 7 + 7] = r
     for c in reversed(range(g.num_colonies)):

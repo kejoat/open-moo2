@@ -414,7 +414,7 @@ struct CustomRaceArt {
     std::string race_name{};           // the picture's race (E string 645 + race)
     sim::RaceRules rules{};
     std::shared_ptr<const WarningBoxArt> warning_box{};  // the refusal box (WARNING.LBX), on the screen's palette
-    // The refusal texts (messages 73, 74, 75 of KENTEXT.LBX in the data's language): lithovore food, penalty limit,
+    // The refusal texts (messages 73, 74, 75 of KENTEXT.LBX in the data's language): rock_eater food, penalty limit,
     // accept with picks below 0.
     std::array<std::string, 3> refusals{};
 };

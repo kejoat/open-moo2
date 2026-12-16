@@ -15,7 +15,7 @@ using namespace openmoo2;
 namespace {
 
 constexpr int kOffFieldState = 0xC4, kOffAppState = 0x117, kOffCompletions = 0x1D1, kOffAccumulated = 0x1EB,
-              kOffTargetField = 0x321, kOffTargetApp = 0x322, kOffCreative = 0x8B5;
+              kOffTargetField = 0x321, kOffTargetApp = 0x322, kOffFreeResearch = 0x8B5;
 
 sim::ResearchRules classic_rules() {
     const auto file =
@@ -39,7 +39,7 @@ struct World {
         s.players.w8(0, kOffTargetField, field);
         s.players.w8(0, kOffTargetApp, app);
     }
-    void creative(bool v) { s.players.w8(0, kOffCreative, v ? 1 : 0); }
+    void free_research(bool v) { s.players.w8(0, kOffFreeResearch, v ? 1 : 0); }
     [[nodiscard]] Expected<sim::ResearchBoxView, std::string> view(bool box_mode = true) const {
         return sim::research_box_view(s, 0, t, box_mode);
     }
@@ -100,7 +100,8 @@ TEST_CASE("research box list: one slot per column in screen order, the target fi
     CHECK(advisor->slots[7].field == t.field_next[7]);
 }
 
-TEST_CASE("research box list: costs, empty columns, placeholder and Creative / special targets", "[sim][research]") {
+TEST_CASE("research box list: costs, empty columns, placeholder and Free_research / special targets",
+          "[sim][research]") {
     World w = start_world();
     const sim::ResearchRules& t = w.t;
     w.accumulated(100);
@@ -124,16 +125,16 @@ TEST_CASE("research box list: costs, empty columns, placeholder and Creative / s
     REQUIRE(v->slots[6].lines.size() == 1);
     CHECK(v->slots[6].lines[0].placeholder);
     CHECK(v->slots[6].lines[0].app == 0);
-    // A Creative player's target slot highlights every line; so does a special field being the target.
+    // A Free_research player's target slot highlights every line; so does a special field being the target.
     w.target(t.column_chain_start[4], 0);  // column 5 (position 7)
-    w.creative(true);
+    w.free_research(true);
     v = w.view();
     REQUIRE(v);
     CHECK(v->slots[7].all_lines);
     for (const sim::ResearchLine& line : v->slots[7].lines) {
         CHECK(line.bright);
     }
-    w.creative(false);
+    w.free_research(false);
     w.target(22, 0);  // a special field: column 6's start field (screen position 2)
     v = w.view();
     REQUIRE(v);

@@ -48,8 +48,8 @@ def rand_rec(rng: random.Random, t: R.Tables, ai_bytes: bool) -> bytearray:
     rec[R.OFF_FIELD_STATE + 0x4A] = 1
     for a in range(212):
         rec[R.OFF_APP_STATE + a] = rng.choice([0, 0, 1, 1, 3]) if t.app_field[a] != -1 else 0
-    rec[R.OFF_CREATIVE] = rng.choice([0, 0, 1])
-    rec[R.OFF_UNCREATIVE] = rng.choice([0, 0, 1])
+    rec[R.OFF_FREE_RESEARCH] = rng.choice([0, 0, 1])
+    rec[R.OFF_RANDOM_RESEARCH] = rng.choice([0, 0, 1])
     rec[R.OFF_GOVERNMENT] = rng.randrange(8)
     rec[R.OFF_GAIN_FLAG] = rng.choice([0, 1])
     rec[R.OFF_PENDING] = rng.choice([0, 1])

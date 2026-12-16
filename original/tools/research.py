@@ -30,8 +30,8 @@ OFF_GOVERNMENT = 0x89F    # u8: government type (set by some techs)
 OFF_PERSONALITY = 0x28    # u8: AI personality (0..5; 100 = special value) -- weights of the AI tech choice
 OFF_GOAL_A = 0x205        # u8 0..3: first AI selector of the value routine (kinds that get a bonus)
 OFF_GOAL_B = 0x206        # u8 0..6: second AI selector of the value routine
-OFF_UNCREATIVE = 0x8B4    # u8: race pick Uncreative (hypothesis: byte order of the picks; apps are revealed one by one)
-OFF_CREATIVE = 0x8B5      # u8: race pick Creative
+OFF_RANDOM_RESEARCH = 0x8B4    # u8: race pick Random_research (hypothesis: byte order of the picks; apps are revealed one by one)
+OFF_FREE_RESEARCH = 0x8B5      # u8: race pick Free_research
 REC_SIZE = 0xEA9
 N_FIELDS, N_APPS, FIRST_HYPER_FIELD = 83, 212, 0x4B
 SPECIAL_FIELDS = frozenset({0x16, 0x17, 0x1C, 0x1D, 0x37, 0x39})   # fields that always give every app
@@ -240,7 +240,7 @@ def advance_chain(rec, t: Tables, f: int, bl: int) -> None:
 
 
 def reveal_app(rec, t: Tables, o: Options, rng, f: int) -> None:
-    """Uncreative race: when a field has no selectable app left, one hidden app of it becomes selectable
+    """Random_research race: when a field has no selectable app left, one hidden app of it becomes selectable
     (reservoir pick with rnd(k) == 1 for the k-th candidate)."""
     pick, avail, cand = -1, 0, 0
     for slot in (3, 2, 1, 0):
@@ -284,7 +284,7 @@ def gain_app(rec, t: Tables, o: Options, rng, a: int, fx: Effects) -> None:
     tf, ta = rec[OFF_TARGET], rec[OFF_TARGET_APP]
     if a == ta and fstate(rec, tf) == 2:
         found = True
-        if rec[OFF_CREATIVE] != 0 or is_special_field(tf):
+        if rec[OFF_FREE_RESEARCH] != 0 or is_special_field(tf):
             for slot in range(4):
                 b = t.apps[tf][slot]
                 if b != a and astate(rec, b) == 1:
@@ -296,7 +296,7 @@ def gain_app(rec, t: Tables, o: Options, rng, a: int, fx: Effects) -> None:
             put32(rec, OFF_ACC, 0)
         return
     f = t.app_field[a]
-    if rec[OFF_UNCREATIVE]:
+    if rec[OFF_RANDOM_RESEARCH]:
         reveal_app(rec, t, o, rng, f)
     if fstate(rec, f) == 2:
         advance_chain(rec, t, f, 1)
@@ -305,12 +305,12 @@ def gain_app(rec, t: Tables, o: Options, rng, a: int, fx: Effects) -> None:
 def complete_field(rec, t: Tables, o: Options, rng, f: int, bl: int, fx: Effects) -> None:
     """research_complete_field: a field is researched (breakthrough or reward). Repeatable fields only count up;
     others are completed (chain advances), then the player gets the target app, or every selectable app of the field
-    for Creative and for the special fields."""
+    for Free_research and for the special fields."""
     if f >= FIRST_HYPER_FIELD:
         rec[OFF_HYPER + f] = (rec[OFF_HYPER + f] + 1) & 0xFF
         return
     advance_chain(rec, t, f, 0)
-    every = rec[OFF_CREATIVE] != 0 or bl != 0
+    every = rec[OFF_FREE_RESEARCH] != 0 or bl != 0
     extra = False
     if f in SPECIAL_FIELDS:
         every = True

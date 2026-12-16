@@ -58,20 +58,20 @@ void cycle_option(NewGameSettings& s, OptionKind kind) noexcept {
 }
 
 RaceTraits race_traits_from_picks(const std::array<std::int8_t, 31>& p) noexcept {
-    // Pick byte k is player record byte +0x89F + k (galaxy generator: +0x8A9 low gravity .. +0x8B1 no food world).
+    // Pick byte k is player record byte +0x89F + k (galaxy generator: +0x8A9 light gravity .. +0x8B1 no food world).
     RaceTraits t;
-    t.low_gravity = p[10] != 0;
-    t.high_gravity = p[11] != 0;
-    t.aquatic = p[12] != 0;
+    t.light_gravity = p[10] != 0;
+    t.heavy_gravity = p[11] != 0;
+    t.water_dweller = p[12] != 0;
     t.large_home = p[14] != 0;
     t.minerals = p[15];
     t.artifacts = p[16] != 0;
     t.no_food = p[18] != 0;
     // read by the advanced start's colony step (player record +0x8A0, +0x8AC, +0x8B0, +0x8B6)
     t.growth = static_cast<std::uint8_t>(p[1]);
-    t.subterranean = p[13] != 0;
+    t.underground = p[13] != 0;
     t.poor_food = p[17] != 0;
-    t.tolerant = p[23] != 0;
+    t.pollution_proof = p[23] != 0;
     return t;
 }
 
