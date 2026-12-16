@@ -64,9 +64,27 @@ of the 1.50 Lua API ([`community-tools.md`](../community-tools.md) H-L1..H-L6).
 
 ## Version differences
 
-Only the editor page: 1.31 and 1.50 saves are supported by editor 0.65+, 1.50.25+ saves need 0.68 (so 1.50.25 changed
-the format or the meaning of fields; hypothesis). Whether 1.40, GOG/Steam or the 1.50 line keep the 1.31 offsets
-above is unknown.
+**1.31 versus 1.40b23 (verified 2026-12-16, issue #157).** Conditions: headless DOSBox Staging 0.83.1 (no window, no
+sound), exact English 1.31 install and the 1.40b23 comparison install (the build the digital releases ship), test config,
+`session.py` of the turn harness. A start save written by 1.31 (stardate 3500.1, 36 stars, 5 empires) was loaded in
+both builds, saved again with the game's own save screen, then one turn was ended with the same pinned RNG state and
+saved again; the files were compared with `savecmp.py`.
+
+- 1.40b23 **loads** the 1.31 save without any prompt (galaxy map, treasury and stardate as expected).
+- The re-saved file of 1.40b23 is **byte-identical** to the one of 1.31 (208,000 bytes, same table bases; only the RNG
+  seed field differs from the source save because the test pinned it). After one turn both builds again write
+  byte-identical files. So the **save layout of 1.40b23 equals 1.31**: same size, same offsets, no version field and no
+  build marker in the file. The 1.40b23 data segment moved by 0x8000 in memory, but the file layout did not
+  (consistent with [`../fixes-140b23.md`](../fixes-140b23.md)).
+- Consequence for Classic: **one reader and one writer serve both builds**; a 1.40b23 save needs no conversion and
+  cannot be told from a 1.31 save by its bytes. Rule edits of 1.40b23 live in the program, not in the file, so a loaded
+  save plays under the rules of the chosen Classic bug-fix preset. Limits of this check: one 36-star, 5-empire,
+  turn-1 state; states that exercise the 1.40b23 fixes (cloaked ships, artifact planets, cloned colony ships) are not
+  covered, and other 1.40 patch levels were not tested (hypothesis: same layout).
+- Still open: saves of the 1.50 line (see the editor note below; hypothesis).
+
+Editor page: 1.31 and 1.50 saves are supported by editor 0.65+, 1.50.25+ saves need 0.68 (so 1.50.25 changed the format
+or the meaning of fields; hypothesis).
 
 ## Verification plan
 
