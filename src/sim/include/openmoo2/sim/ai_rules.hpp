@@ -32,6 +32,8 @@ struct AiRules {
     std::array<std::int32_t, 3> buy_rate{};                    // BC per missing point, three bands
     std::array<std::int32_t, 9> hull_weight{};                 // fleet weight of a warship by hull class
     std::array<std::int32_t, 5> strength_bias{};               // by difficulty
+    std::array<std::int32_t, 7> drive_defence{};       // defence term of a ship drive type (times 5 in the rating)
+    std::array<std::int32_t, 10> monster_structure{};  // sides 10..14: structure of a ship (byte +0x13 = 0, 1)
     std::array<AiQueueRow, kAiQueueRows> queue_tech{};
     std::array<std::int32_t, 4> queue_gravity{};  // technology, weights for gravity class 0, 1, 2
     std::int32_t queue_nothing = 0;

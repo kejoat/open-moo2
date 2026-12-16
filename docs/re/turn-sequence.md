@@ -399,11 +399,12 @@ the first draw and the number of draws.
 `TurnHooks::replace[step]` is set; a set hook replaces the built-in step, ported or not. Since part 2 (#141) the movement
 (#139) and the AI colony planner (#140) are built in: the movement pass runs at step 20 and the supply recall at 29 (the
 recall includes the retreat pass; the retreat pass also closes step 25, where the unported battle search would leave it),
-the AI data pass at step 5, the empire needs at 12 and the colony planners (`Ai::planner_pass`) at 13. They work on the
-tables of `TurnState` and draw from `TurnState::rng`. The remaining hooks: `ai_ratings` (the up to 100 rating draws that open
-steps 5 and 16; `TurnState::step` tells which), `ai_ship_strengths` (step 12: the strengths the needs pass reads, u16 per ship
-and empire; the ship strength routines are not ported, without a hook all are 0), `after_player_research` (step 31: the AI
-ship design rolls of an AI that gained a tech), `council_session` (step 46: the session itself needs the human),
+the AI data pass at step 5 (with the planet worth tables and the ship strengths, part 4a), the empire needs at 12 and the
+colony planners with the empire building planner (`Ai::planner_pass`, `Ai::plan_empire`) at 13. They work on the tables of
+`TurnState` and draw from `TurnState::rng`. The remaining hooks: `ai_ratings` (the up to 100 rating draws that open
+steps 5 and 16; `TurnState::step` tells which), `ai_ship_strengths` (step 12: replaces the strengths of step 5,
+`TurnState::ai_strengths`, u16 per ship and empire), `after_player_research` (step 31: replaces the built-in design update
+of an empire that gained apps), `council_session` (step 46: the session itself needs the human),
 `before_step` / `after_step` (the parity test). The nebula pictures (not in a save) go into
 `TurnState::movement_shell.nebulae`; the hyperspace-flux state is `TurnState::diplomacy.flux_state`.
 
@@ -431,8 +432,8 @@ replace is the handler set in `start_new_game`.
 
 | Steps | In the loop |
 |---|---|
-| 5 | `Ai::data_pass` (the star arrival masks and surrender marks it clears are table changes), then the `ai_ratings` hook |
-| 12, 13 | `Ai::compute_empire_needs` (into `TurnState::ai_needs`), `Ai::planner_pass` (the empire building planner with the ship design draws is not ported) |
+| 5 | `Ai::data_pass` (the star arrival masks and surrender marks it clears are table changes; since part 4a it ends with the planet worth tables, `Ai::planet_worth_pass`), `Ai::strength_pass` (ship strengths), then the `ai_ratings` hook |
+| 12, 13 | `Ai::compute_empire_needs` (into `TurnState::ai_needs`, on `TurnState::ai_strengths` of step 5), `Ai::planner_pass` with `Ai::plan_empire` (empire building planner, ship design draws, part 4a) |
 | 20, 25, 29 | `Movement::movement_pass`; `Movement::retreat_pass`; `Movement::recall_pass` (messages and special-star effects land in `effects`, source `movement`) |
 | 6, 8, 9, 10, 44, 45 | `Diplomacy`: pending actions, turn begin, AI planner pass, attitude drift, AI messages, turn end (`turn_start`) |
 | 11, 36, 37, 47 | `Leaders`: AI offers and rescues, experience pass, timers, one offer roll per empire (empire 0 first) |
@@ -441,7 +442,7 @@ replace is the handler set in `start_new_game`.
 | 22, 30, 34 | `Economy`: `apply_all_colony_changes` and the two `all_colony_calculations` passes |
 | 23, 46 | `Council`: absorb pass (hand-over marks in the star records +0x67 + empire), trigger test (marked stars = stars with +0x14 set) |
 | 26, 28 | `Events`: `determine_event`, `turn_effects` |
-| 31 | per living empire, highest first: treasury += net income (+0xB2), known-tech cost (+0x224), `Research::check_breakthrough`, hook |
+| 31 | per living empire, highest first: treasury += net income (+0xB2), known-tech cost (+0x224), `Research::check_breakthrough`, then the design update (`ShipDesign::update_player_ship_designs`, once per recalculated design list effect; the `after_player_research` hook replaces it) |
 | 1, 2, 24, 51 | UI only |
 | everything else (3, 4, 7, 14, 15, 17-19, 27, 32, 33, 35, 38-40, 42, 43, 48-50) | explicit no-op hook points (the table in section 2 says what each does) |
 
@@ -503,6 +504,33 @@ Result on the same ten recordings (three with an after-save):
 | treasuries | every treasury equals the original's once the cash finds of the turn are added: a one-shot star special 2 or 3 (discovery routine, not ported) gives 50 or 100 BC to the empire whose ship arrives and becomes the marker 50 / 60 + empire. That are the "+50 / +100 / +100" of part 2 (three AIs; the markers of the three stars name exactly those empires); the "+2" case of part 2 no longer shows in the three pairs (its cause was not pinned down; hypothesis: the same input fixes) |
 | colony refund | **not confirmed**: no recorded turn has an id-11 building at a star without a free planet; the half-cost refund is from the static reading only (synthetic test) |
 | still missed | free colony slots: byte +1 (the empire a slot is reserved for) is rewritten after step 22 for every free slot (step unported); star +0x37 controller and +0x33/+0x34 masks of the stars the ships reach (step 40); ship removal and owner shift (step 17), crew experience (step 27); history block (now ported, #177) |
+
+Part 4a (2026-12-16, #141): the ship strengths (`Ai::strength_pass`, from the data pass of step 5), the planet worth tables
+(`Ai::planet_worth_pass`: base worth per empire and planet inside the extended range, then the neighbourhood correction), the
+best free planet search (`Ai::best_free_planet`), the empire building planner with its ship creation, the support ship
+designs and the hull class 5 design draws (`Ai::plan_empire`), the refresh of queued ship designs (`Ai::refresh_queued_designs`)
+and the design update of step 31 (`design_update` in `turn.cpp`) are built in. Result on the same ten recordings (the draws
+of every step with the generator set to the recorded state before it):
+
+| Step | Result |
+|---|---|
+| 12 (empire needs) | **10/10** (was 1/10): the ship strengths of step 5 are the input the original has |
+| 13 (colony planners + empire building planner) | **10/10** (was 1/10): the `rnd(700)` outpost plan, the six-way and nine-way weighted draws, the ship creation and the colony weights agree draw for draw (5 to 15 draws per turn) |
+| 31 (economy step with the AI design update) | **9/9** with the built-in design update (the 44 and 47 draws of the two turns with a breakthrough: `ai_design_class`, `ai_design_ship`, `ai_design_beam_mods` rolls of the five warship classes); `OPENMOO2_TURN_REPLAY_DESIGN=1` replays the recorded rolls instead |
+| all other steps | unchanged (see part 3); 44 is the war save with the unported contact recalculation |
+
+The test now requires 12 and 13 (`must_match_steps`). Table contents after the turn: step 13 changes players 4/4 and colonies 9/9 bytes
+equal (e2-l3). Step 31 in e2-l3: the design update writes 113 player bytes, 69 equal; the 44 others are in the five designs of
+empire 3 (the original's names of the AI designs are texts from a name list the C++ does not read, and cost / weapon bytes
+differ: not pinned down, the design routines themselves are oracle-verified, so the cause is an input such as the "current player"
+global or a name-list dependent value; hypothesis). Not ported: the AI's late-game refit ("ship upgrade cheat", draws after
+stardate 3503.5 when an empire has two colonies; its refit list of the staging data is not built), the ship strengths against
+nebulae and planetary shields (step 14 inputs), and the planet-worth quirk of stale production caches. Values the original reads
+from globals that are not in a save and that the C++ sets to 0: the "no design" global (`TurnState::no_design_global`), the
+"current player" (`TurnState::current_player`), the speed flag.
+
+Open points of the planner state: the anomaly test of the planner uses the blackout event record (hypothesis: the same event); the
+doom-design cost compare reads the empire's own design table; step 3 (queued design refresh) uses the collected colony entries.
 
 **Table contents after the turn** (`NAME.after.GAM` next to `NAME.GAM`, the turn pairs of `original/tools/turncmp/`: before and
 after save with the generator state of the save as the seed; the test writes per step how many bytes the C++ step changed and how

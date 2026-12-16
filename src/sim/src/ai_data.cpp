@@ -29,8 +29,10 @@ std::int64_t exact_isqrt(std::int64_t v) {
     return r;
 }
 
+}  // namespace
+
 // Distance in parsecs between two points, rounded up.
-std::int64_t parsecs_xy(int x1, int y1, int x2, int y2) {
+std::int64_t aiu::parsecs_xy(int x1, int y1, int x2, int y2) {
     const std::int64_t dx = static_cast<std::int64_t>(x1) - x2;
     const std::int64_t dy = static_cast<std::int64_t>(y1) - y2;
     const std::int64_t d2 = dx * dx + dy * dy;
@@ -42,10 +44,23 @@ std::int64_t parsecs_xy(int x1, int y1, int x2, int y2) {
     return q;
 }
 
-}  // namespace
+bool Ai::star_in_range(int sa, int sb, int range) const {
+    const auto& st = s_.stars;
+    const auto d = [&](int i, int j) {
+        return parsecs_xy(st.i16(i, 0xF), st.i16(i, 0x11), st.i16(j, 0xF), st.i16(j, 0x11));
+    };
+    if (range < d(sb, sa)) {
+        const int w = st.i8(sb, 0x29);
+        if (w == -1 || range < d(w, sa)) {
+            return false;
+        }
+    }
+    return true;
+}
 
 void Ai::data_pass(int num_stars) {
     data_ = AiData{};
+    num_stars_ = num_stars;
     AiData& a = data_;
     auto& pl = s_.players;
     auto& col = s_.colonies;
@@ -384,6 +399,7 @@ void Ai::data_pass(int num_stars) {
     for (int s = 0; s < num_stars; ++s) {
         st.w8(s, 0x34, 0);
     }
+    planet_worth_pass();
 }
 
 }  // namespace openmoo2::sim

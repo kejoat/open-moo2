@@ -24,16 +24,20 @@ const std::array<StepInfo, kTurnStepCount> kSteps = {{
     {2, "turn_progress_slices", K::ui_only, "progress bar shares"},
     {3, "fn_invader_turn", K::not_ported, "race 13 routine (original/tools/invaders.py, no C++ port yet)"},
     {4, "player_picks_restore", K::not_ported, "hypothesis: restores the race pick bytes once"},
-    {5, "ai_compute_data", K::partial, "the data pass tables are ported; the 100 rating draws are a hook (ai_ratings)"},
+    {5, "ai_compute_data", K::partial,
+     "the data pass tables, the planet worth tables and the ship strengths are ported; the 100 rating draws are a hook "
+     "(ai_ratings)"},
     {6, "diplomacy_pending_actions", K::ported, ""},
     {7, "diplomacy_war_memory_update", K::not_ported, "hypothesis: AI war target memory"},
     {8, "diplomacy_turn_begin", K::ported, ""},
     {9, "diplomacy_ai_planner_pass", K::ported, ""},
     {10, "diplomacy_attitude_drift", K::ported, ""},
     {11, "ai_leader_turn", K::partial, "offers and rescues ported; the per-AI assignment is not"},
-    {12, "ai_empire_needs", K::partial, "needs pass ported (#140); the ship strengths are a hook (ai_ship_strengths)"},
+    {12, "ai_empire_needs", K::ported,
+     "needs pass (#140) on the ship strengths of step 5 (hook ai_ship_strengths overrides)"},
     {13, "ai_colony_planner_pass", K::partial,
-     "colony planners ported (#140); the empire building planner (ship designs) is not"},
+     "colony planners (#140) and the empire building planner with its ship design draws; the AI's late-game refit "
+     "(ship upgrade cheat, after stardate 3503.5) is not"},
     {14, "ai_fleet_pass", K::not_ported, "hypothesis: AI fleet planner and move orders"},
     {15, "ai_colonise_pass", K::ported, "colony bases and colony ships settle free planets (#141)"},
     {16, "ai_research_pass", K::partial, "target choice ported; the 100 rating draws are a hook (ai_ratings)"},
@@ -54,7 +58,8 @@ const std::array<StepInfo, kTurnStepCount> kSteps = {{
     {29, "supply_recall_pass", K::ported, "recall of ships beyond supply range (#139)"},
     {30, "econ_colony_pass", K::ported, "first pass"},
     {31, "turn_player_economy_step", K::partial,
-     "treasury income, known-tech cost and research check; maintenance not"},
+     "treasury income, known-tech cost, research check and the design update after a gained tech (the AI design "
+     "draws); maintenance not"},
     {32, "star_blockade_pass", K::not_ported, "hypothesis: blockade masks"},
     {33, "pop_transports_step", K::not_ported, "hypothesis: transports in flight"},
     {34, "econ_colony_pass", K::ported, "second pass"},
@@ -281,10 +286,28 @@ void with_ai(Ctx& c, Fn fn) {
     lend_economy(lend, ts);
     Stream stream(ts, st.rng);
     Ai ai(st, c.r.economy, c.r.ai);
+    AiDesignEnv design_env;
+    design_env.design = &c.r.design;
+    design_env.crew = &c.r.crew;
+    design_env.hull_names = ts.hull_names;
+    design_env.colony_ship_name = ts.colony_ship_name;
+    design_env.transport_name = ts.transport_name;
+    design_env.tactical_off = ts.options.tactical_combat_off;
+    design_env.no_design_global = ts.no_design_global;
+    design_env.current_player = ts.current_player;
+    design_env.stardate = static_cast<int>(ts.stardate);
+    ai.set_design_env(&design_env);
+    ai.set_num_planets(ts.num_planets);
+    ai.set_num_stars(ts.num_stars);
     ai.data() = ts.ai_data;
+    ai.needs() = ts.ai_needs;
+    ai.strengths() = ts.ai_strengths;
     fn(ai);
     ts.ai_data = ai.data();
+    ts.ai_needs = ai.needs();
+    ts.ai_strengths = ai.strengths();
     ts.num_colonies = st.num_colonies;
+    ts.num_ships = st.num_ships;
     economy_effects(c);
 }
 
@@ -448,6 +471,25 @@ void ai_research_pass(Ctx& c) {
     });
 }
 
+// The ship design update of an empire (`update_player_ship_designs`): strategic designs with Tactical Combat off; with
+// it on a human's slots are refreshed and an AI designs its five warship classes (draws).
+void design_update(Ctx& c, int p) {
+    TurnState& ts = c.ts;
+    DesignState ds;
+    Lend lend;
+    lend.table(ds.players, ts.players);
+    lend.table(ds.ships, ts.ships);
+    ds.num_ships = ts.num_ships;
+    ds.num_players = ts.num_players;
+    ds.current = ts.current_player;
+    ds.tactical_off = ts.options.tactical_combat_off;
+    ds.stardate = static_cast<int>(ts.stardate);
+    ds.rng = ts.rng;
+    ShipDesign sd(c.r.design, ds);
+    sd.update_player_ship_designs(p, ts.hull_names, is_ai(ts, p), ts.difficulty, ts.no_design_global);
+    ts.rng = ds.rng;
+}
+
 void player_economy_step(Ctx& c) {
     TurnState& ts = c.ts;
     for (int p = ts.num_players - 1; p >= 0 && c.rep.ok; --p) {
@@ -457,6 +499,7 @@ void player_economy_step(Ctx& c) {
         // Income into the treasury (wraps like the original's 32-bit word).
         ts.players.w32(p, kTreasury,
                        static_cast<std::int64_t>(ts.players.u32(p, kTreasury)) + ts.players.i16(p, kNetIncome));
+        const std::size_t effects_before = ts.effects.size();
         with_research(c, [&c, p](Research& r) {
             c.ts.research_shell.players.w32(p, kKnownCost, static_cast<std::int64_t>(r.known_cost(p)));
             if (!r.check_breakthrough(p).has_value()) {
@@ -468,6 +511,20 @@ void player_economy_step(Ctx& c) {
         });
         if (c.hooks.after_player_research && c.rep.ok) {
             c.hooks.after_player_research(ts, p);
+        } else if (c.rep.ok) {
+            // Every app gained in this check that recomputes the design lists runs the empire's design update: with
+            // Tactical Combat on, an AI designs its five warship classes (the draws of the original's step 31).
+            int updates = 0;
+            for (std::size_t i = effects_before; i < ts.effects.size(); ++i) {
+                const TurnEffect& e = ts.effects[i];
+                if (e.source == "research" && !e.v.empty() &&
+                    e.v[0] == static_cast<std::int64_t>(ResearchEffectKind::recalc_design_lists)) {
+                    ++updates;
+                }
+            }
+            for (int k = 0; k < updates; ++k) {
+                design_update(c, p);
+            }
         }
         // Flag the empire when its net income or its freighter capacity is negative (save 0x31FC9 + p).
         if (p < static_cast<int>(ts.interesting.size()) &&
@@ -524,7 +581,16 @@ Expected<TurnRules, std::string> TurnRules::from_rule_file(const RuleFile& file)
     if (!ai) {
         return Unexpected{ai.error()};
     }
-    return TurnRules{*economy, *research, *diplomacy, *espionage, *leaders, *events, *council, *movement, *ai};
+    auto design = DesignRules::from_rule_file(file);
+    if (!design) {
+        return Unexpected{design.error()};
+    }
+    auto combat = CombatRules::from_rule_file(file);
+    if (!combat) {
+        return Unexpected{combat.error()};
+    }
+    return TurnRules{*economy, *research, *diplomacy, *espionage, *leaders,    *events,
+                     *council, *movement, *ai,        *design,    combat->crew};
 }
 
 TurnReport run_turn(TurnState& ts, const TurnRules& rules, const TurnHooks& hooks) {
@@ -582,15 +648,17 @@ TurnReport run_turn(TurnState& ts, const TurnRules& rules, const TurnHooks& hook
                     if (hooks.ai_ratings) {
                         hooks.ai_ratings(ts);
                     }
-                    with_ai(c, [&ts](Ai& ai) { ai.data_pass(ts.num_stars); });
+                    with_ai(c, [&ts](Ai& ai) {
+                        ai.data_pass(ts.num_stars);
+                        ai.strengths() = ai.strength_pass();
+                    });
                     break;
                 case kStepAiEmpireNeeds:
                     with_ai(c, [&c](Ai& ai) {
-                        std::vector<std::uint16_t> strengths;
                         if (c.hooks.ai_ship_strengths) {
-                            strengths = c.hooks.ai_ship_strengths(c.ts);
+                            ai.strengths() = c.hooks.ai_ship_strengths(c.ts);
                         }
-                        c.ts.ai_needs = ai.compute_empire_needs(strengths);
+                        ai.needs() = ai.compute_empire_needs(ai.strengths());
                     });
                     break;
                 case kStepAiColonyPlannerPass:
