@@ -41,6 +41,13 @@ inline constexpr std::array<std::uint8_t, 10> kShadingPercent{0, 4, 9, 15, 22, 3
 inline constexpr std::size_t kPlanetPaletteFirst = 192;  // colours 192..255 hold the planet palettes
 inline constexpr std::size_t kPlanetPaletteCount = 64;
 
+// The same drawing routine serves two screens: the galaxy map's popup (a framed box with a title) and the leaders
+// screen's colony page (docs/re/leaders-screen.md "System display"): no frame and no title, the sun at fixed
+// coordinates, the fleet strip at the bottom left and the gate icons moved up. Everything stays relative to `origin`;
+// on the leaders screen the origin lies outside the box (the box is cut out of the screen by the background).
+enum class PopupLayout : std::uint8_t { popup, leaders };
+inline constexpr render::Point kLeadersSystemOrigin{296, -27};
+
 // Where the box sits for a star at this screen position (four quadrants around 253 / 200, clamped to the map
 // window): the top-left corner of the box.
 [[nodiscard]] render::Point popup_origin(render::Point star_screen) noexcept;
@@ -112,6 +119,7 @@ struct PopupHover {
 };
 
 struct StarSystemPopupArt {
+    PopupLayout layout = PopupLayout::popup;
     bool explored = false;
     std::shared_ptr<const render::Sprite> frame{};
     std::vector<std::shared_ptr<const render::Sprite>> brackets{};  // the hover corner brackets, every frame
@@ -128,13 +136,21 @@ struct StarSystemPopupArt {
 
 // Loads everything the box of `view` draws. Errors name the archive, the entry and the problem.
 [[nodiscard]] Expected<std::shared_ptr<const StarSystemPopupArt>, std::string> load_star_system_popup_art(
-    Assets& assets, const sim::StarSystemView& view);
+    Assets& assets, const sim::StarSystemView& view, PopupLayout layout = PopupLayout::popup);
 
 // Draws the box with its top-left corner at `origin` (clip: the map window). `frame_counter` is the original's global
 // popup frame counter: planet frame = counter % frame count. The screen palette gets colours 192..255.
 // `hover`: the planet under the pointer (brackets and info box), the fleet or gate icon (tooltip) and the frames.
 void draw_star_system_popup(Surface& surface, const StarSystemPopupArt& art, render::Point origin,
                             std::uint32_t frame_counter, const PopupHover& hover = {});
+
+// Which planet, fleet icon or gate icon the pointer is on in a box drawn at `origin` (the original keeps the last
+// matching planet field; fleet and gate fields win over planets). Keeps the animation phases of `previous`.
+[[nodiscard]] PopupHover popup_hover_at(const StarSystemPopupArt& art, render::Point origin, render::Point pos,
+                                        const PopupHover& previous);
+
+// One drawn pass later: the pulse of the brackets of a hovered planet and the frames of a hovered fleet icon.
+void popup_advance_animation(const StarSystemPopupArt& art, PopupHover& hover) noexcept;
 
 // The lines a paragraph breaks into (the original's printer: breaks at spaces, a word wider than the line is split).
 [[nodiscard]] std::vector<std::string> wrap_paragraph(const render::FontSet& fonts, const render::TextStyle& style,

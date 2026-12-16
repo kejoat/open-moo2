@@ -98,7 +98,8 @@ render::Point fleets_star_at(const sim::FleetsView& view, std::size_t index) {
     return star_anchor(view, index, kMapDivisorX, kMapDivisorY);
 }
 
-render::Point fleets_icon_at(const sim::FleetsView& view, const FleetsArt& art, std::size_t icon) {
+render::Point fleets_icon_at(const sim::FleetsView& view, const FleetsArt& art, std::size_t icon,
+                             const FleetsMapLayout& layout) {
     const sim::FleetSight& f = view.icons[icon];
     const auto& sprite = art.small_icons[std::min<std::size_t>(f.picture, kFleetsSmallPictures - 1)][0];
     const std::int32_t w = sprite ? sprite->size.w : 0;
@@ -106,11 +107,14 @@ render::Point fleets_icon_at(const sim::FleetsView& view, const FleetsArt& art, 
     if (f.spot == sim::FleetSpot::in_transit) {
         // Between two stars: the ship's own position on the map (value * 10 / scale, then * 1000 / divisor).
         const std::int32_t scale = std::max<std::int32_t>(view.map_scale, 1);
-        return {kFleetsMapBox.x + (f.x * 10 / scale) * 1000 / kMapDivisorX - w / 2,
-                kFleetsMapBox.y + (f.y * 10 / scale) * 1000 / kMapDivisorY - h / 2};
+        return {layout.box.x + (f.x * 10 / scale) * 1000 / layout.divisor_x - w / 2,
+                layout.box.y + (f.y * 10 / scale) * 1000 / layout.divisor_y - h / 2};
     }
     // The star's anchor: its position on the map minus 3 (the original's 6 x 6 star field).
-    const render::Point base = star_anchor(view, f.star, kMapDivisorX + 1, kMapDivisorY + 1);
+    const sim::PlanetsMapStar& star = view.stars[f.star];
+    const std::int32_t star_scale = std::max<std::int32_t>(view.map_scale, 1);
+    const render::Point base{layout.box.x + (star.x * 1000 / star_scale) * 10 / (layout.divisor_x + 1),
+                             layout.box.y + (star.y * 1000 / star_scale) * 10 / (layout.divisor_y + 1)};
     const std::int32_t ax = base.x - 3;
     const std::int32_t ay = base.y - 3;
     switch (f.spot) {
@@ -122,6 +126,44 @@ render::Point fleets_icon_at(const sim::FleetsView& view, const FleetsArt& art, 
             return {ax - w, ay - 5};
         default:
             return {ax - w, ay - 5 + h};
+    }
+}
+
+void fleets_draw_small_icons(Surface& surface, const FleetsArt& art, const sim::FleetsView& view,
+                             const FleetsMapLayout& layout, std::int32_t shown, std::uint32_t flash_frame,
+                             bool icons_first) {
+    if (icons_first) {
+        for (std::size_t i = view.icons.size(); i-- > 0;) {
+            const auto& pics = art.small_icons[std::min<std::size_t>(view.icons[i].picture, kFleetsSmallPictures - 1)];
+            draw_sprite(surface, pics[0], fleets_icon_at(view, art, i, layout));
+        }
+    }
+    if (shown >= 0 && static_cast<std::size_t>(shown) < view.icons.size()) {
+        const auto& pics = art.small_icons[std::min<std::size_t>(view.icons[static_cast<std::size_t>(shown)].picture,
+                                                                 kFleetsSmallPictures - 1)];
+        const std::size_t frame = std::min<std::size_t>(flash_frame, kFleetsSmallFrames - 1);
+        draw_sprite(surface, pics[pics[frame] ? frame : 0],
+                    fleets_icon_at(view, art, static_cast<std::size_t>(shown), layout));
+    }
+}
+
+void fleets_draw_ship(Surface& surface, const FleetsArt& art, const sim::FleetsShip& ship, render::Point cell) {
+    const auto it = art.ships.find(ship_entry(ship));
+    if (it != art.ships.end() && it->second) {
+        const render::Size sz = it->second->size;
+        surface.draw(*it->second,
+                     {cell.x + (kFleetsCellSize - sz.w) / 2 + 1, cell.y + (kFleetsCellSize - sz.h) / 2 + 2});
+    }
+}
+
+void fleets_apply_ship_palette(Surface& surface, const FleetsArt& art, const sim::FleetsView& view, std::int32_t icon) {
+    if (icon < 0 || static_cast<std::size_t>(icon) >= view.icons.size() ||
+        view.icons[static_cast<std::size_t>(icon)].owner != view.viewer) {
+        return;
+    }
+    const std::uint8_t colour = view.icons[static_cast<std::size_t>(icon)].picture;
+    if (colour < art.ship_palettes.size() && art.ship_palettes[colour]) {
+        surface.apply(*art.ship_palettes[colour]);
     }
 }
 

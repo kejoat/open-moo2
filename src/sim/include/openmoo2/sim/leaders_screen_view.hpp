@@ -11,6 +11,8 @@
 #include <string>
 #include <vector>
 
+#include "openmoo2/sim/colony_view.hpp"
+#include "openmoo2/sim/fleets_view.hpp"
 #include "openmoo2/sim/galaxy.hpp"
 #include "openmoo2/sim/planets_list_view.hpp"
 
@@ -52,6 +54,12 @@ struct LeadersView {
     std::array<bool, 2> offer_waiting{};           // a leader of the kind is offered: HIRE is available
     std::int16_t capital_star = kNoLeaderStar;     // the star the colony page opens on (the capital's)
     std::vector<LeadersStar> stars{};
+    // The system displays of the colony page: one per star the viewer has a colony at, and the capital's star.
+    std::vector<StarSystemView> systems{};
+    // Star table index per star of `stars`: true when the viewer has a colony there (the map click shows only those).
+    std::vector<bool> has_colony{};
+    // The ship page: the fleet icons of the small map and the ships of each (the same view as the fleets screen's).
+    FleetsView fleets{};
     std::int32_t map_scale = 15;
 };
 
