@@ -38,7 +38,8 @@ const std::array<StepInfo, kTurnStepCount> kSteps = {{
     {15, "ai_colonise_pass", K::ported, "colony bases and colony ships settle free planets (#141)"},
     {16, "ai_research_pass", K::partial, "target choice ported; the 100 rating draws are a hook (ai_ratings)"},
     {17, "ships_remove_dead", K::not_ported, "removes ships in mode 7 and 8"},
-    {18, "reports_clear", K::not_ported, "hypothesis: empties the report queue"},
+    {18, "reports_clear", K::partial,
+     "the empire flags are cleared; the report queue and the colonize-check flags are not"},
     {19, "treaty_values_step", K::not_ported, "hypothesis: treaty values grow"},
     {20, "fleet_movement_pass", K::ported, "movement pass (#139)"},
     {21, "spy_turn", K::ported, ""},
@@ -72,7 +73,7 @@ const std::array<StepInfo, kTurnStepCount> kSteps = {{
     {47, "leader_offer_roll", K::ported, "one roll per empire, empire 0 first"},
     {48, "event_messages", K::not_ported, "messages only"},
     {49, "leader_stranded_marks", K::not_ported, "hypothesis: clears stranded-leader star marks"},
-    {50, "history_record", K::not_ported, "hypothesis: per-turn graph history"},
+    {50, "history_record", K::ported, "graph arrays, scales and the turn number of the history block"},
     {51, "mouse_field_table_set", K::ui_only, "UI only"},
 }};
 
@@ -298,6 +299,7 @@ bool with_movement(Ctx& c, Fn fn) {
     m.num_colonies = ts.num_colonies;
     m.game_mode = ts.game_mode;
     m.restrict_mode = ts.diplomacy.flux_state;
+    m.moved = ts.interesting;
     bool ok = true;
     {
         Lend lend;
@@ -320,6 +322,7 @@ bool with_movement(Ctx& c, Fn fn) {
         c.effect("movement", std::move(row));
     }
     m.effects.clear();
+    ts.interesting = m.moved;
     return ok;
 }
 
@@ -459,9 +462,17 @@ void player_economy_step(Ctx& c) {
             if (!r.check_breakthrough(p).has_value()) {
                 c.fail("research", "a research completion the original would not leave");
             }
+            // The cost of the known technologies is recomputed once more after a completion (the history step and the
+            // after-save of a turn with a gained technology read the new value; hypothesis from the turn pairs).
+            c.ts.research_shell.players.w32(p, kKnownCost, static_cast<std::int64_t>(r.known_cost(p)));
         });
         if (c.hooks.after_player_research && c.rep.ok) {
             c.hooks.after_player_research(ts, p);
+        }
+        // Flag the empire when its net income or its freighter capacity is negative (save 0x31FC9 + p).
+        if (p < static_cast<int>(ts.interesting.size()) &&
+            (ts.players.i16(p, 0xB0) < 0 || ts.players.i16(p, 0x38) < 0)) {
+            ts.interesting[static_cast<std::size_t>(p)] = 1;
         }
     }
 }
@@ -598,6 +609,12 @@ TurnReport run_turn(TurnState& ts, const TurnRules& rules, const TurnHooks& hook
                     }
                     break;
                 }
+                case kStepReportsClear:
+                    ts.interesting.fill(0);
+                    break;
+                case kStepHistoryRecord:
+                    record_history(ts, c.r.economy);
+                    break;
                 case kStepFleetMovementPass:
                     with_movement(c, [](Movement& m) {
                         m.movement_pass();

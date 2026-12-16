@@ -331,7 +331,7 @@ by turn number; one new entry per turn (15 entries over 15 turns in all empires)
 The u16 at +0xE6A is the stardate x 10 of the last leader hire (0x88C8 = 35016, verified once).
 
 **Tail after the ship table** (0x31B4C..0x32C80, 4404 bytes):
-- `u16` at **0x31C06 = turn number** (1 at 3500.1, +1 each turn up to 16): *verified*.
+- `u16` at **0x31C06 = turn number** (1 at 3500.1, +1 each turn up to 16): *verified*; it is the write position of the history graph arrays (wraps to 0 at 350), advanced by turn step 50 (#177, verified 2026-12-16 with three turn pairs, [`../turn-sequence.md`](../turn-sequence.md) section 8). The four u16 at 0x31C08..0x31C0E are the graph scales. The per-empire flags 0x31FC9..0x31FD0 are cleared and set during the turn (same section); the `reports_done` byte 0x31FC8 did not change in any pair.
 - 0x31B4C holds a `u16` 0 and then the per-empire view/state records (about 0x20-0x38 bytes each; 480 / 640 and 22 / 22
   in the first one, -1000 in the three i16 after it); not decoded further (hypothesis from #40: map view x, y).
 - 0x31FCA..0x31FD0 small per-empire flags that change every few turns (hypothesis: turn event flags).

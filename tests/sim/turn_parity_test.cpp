@@ -233,6 +233,22 @@ void check_after_turn(const std::string& name, const Snapshot& before, const Tur
             }
         }
     }
+    // History block (step 50, #177): the write position, the four scales and every graph array of every empire.
+    INFO(name << ": history block");
+    CHECK(ours.history_index == orig.history_index);
+    CHECK(ours.history_scale == orig.history_scale);
+    for (int e = 0; e < ours.num_players; ++e) {
+        for (const int base : {0x8DF, 0xA3D, 0xB9B, 0xCF9}) {
+            int wrong = 0;
+            for (int j = 0; j < 350; ++j) {
+                wrong += ours.players.u8(e, base + j) != orig.players.u8(e, base + j) ? 1 : 0;
+            }
+            INFO("empire " << e << " graph array +0x" << std::hex << base);
+            CHECK(wrong == 0);
+        }
+    }
+    // The empire flags of the turn (step 18 clears them, arrivals and shortfalls set them).
+    CHECK(ours.interesting == orig.interesting);
     std::vector<std::int64_t> cash(static_cast<std::size_t>(ours.num_players), 0);
     for (int st = 0; st < ours.num_stars; ++st) {
         const int was = before[3][static_cast<std::size_t>(st) * 0x71 + 0x28];

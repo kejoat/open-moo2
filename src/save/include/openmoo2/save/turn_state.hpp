@@ -21,8 +21,13 @@ inline constexpr std::size_t kCouncilWinnerOffset = 0x3283E;   // s16
 inline constexpr std::size_t kCouncilNextOffset = 0x32842;     // s16: turn of the next council
 inline constexpr std::size_t kLastEventOffset = 0x3284A;       // u32: stardate x 10 of the last random event
 inline constexpr std::size_t kEventDelayOffset = 0x3284E;      // u16: evaluations since the last event (counts up to 5)
-inline constexpr std::size_t kStardateHighOffset = 0x2B;       // u16 of the header: high half of the stardate x 10
-inline constexpr std::size_t kGalaxySizeOffset = 0x104;        // u8 of the header: 0 small .. 4 huge
+inline constexpr std::size_t kHistoryIndexOffset =
+    0x31C06;  // u16: next history write position = turn number (wraps at 350)
+inline constexpr std::size_t kHistoryScaleOffset =
+    0x31C08;  // u16 x 4: graph scales (population, buildings, ships, tech)
+inline constexpr std::size_t kInterestingOffset = 0x31FC9;  // u8 x 8: per empire "something happened" flags
+inline constexpr std::size_t kStardateHighOffset = 0x2B;    // u16 of the header: high half of the stardate x 10
+inline constexpr std::size_t kGalaxySizeOffset = 0x104;     // u8 of the header: 0 small .. 4 huge
 
 // Fails like to_economy_state (too short, count or difficulty out of range); the message names file, offset, value.
 // The generator state of the save is the start of the turn; the stardate of the last random event and the evaluation
