@@ -30,23 +30,26 @@ naming), [`open-decisions.md`](open-decisions.md) sections 0 and 0.1. Code: `src
   hash and the original-parity tests run with "None". The registry code that implements an option must therefore
   guard its change behind the option and leave the "off" path untouched.
 
-## The registry (stubs, owner decisions of 2026-12-15, open-decisions 0.1)
+## The registry
 
-| Id | Kind | Classic Recommended | 0.1 item |
-|---|---|---|---|
-| `fix.galaxy.special-claim-keeps-specials` | fix | yes | 4 |
-| `fix.colony.landing-ship-reuse` | fix | yes | 5 |
-| `fix.economy.cancel-repeat-refund` | fix | yes | 6 |
-| `fix.turn.economy-before-colony` | fix | no (changes turn results) | 7 |
-| `fix.galaxy.home-planet-minimum` | fix | no (changes the galaxy) | 8 |
-| `fix.ui.fleet-screen-crash-guard`, `fix.ui.redraw-bounds-checks`, `fix.ui.no-false-vesa-message`, `fix.ui.custom-race-picture-after-escape`, `fix.ui.no-last-race-button-multiplayer`, `fix.ui.modem-info-button-disabled` | fix | yes | 10 |
-| `opt.view.cloaked-ships-stay-hidden` | opt | - | 1 |
-| `opt.tech.cloak-expires-for-all-players` | opt | - | 2 |
-| `opt.combat.special-destroys-with-initiative` | opt | - | 3 |
-| `opt.newgame.extra-tech-age-and-cluster-size` | opt | - | 9 |
+Ids use `[a-z0-9_-]` words as in [`../re/original-bugs.md`](../re/original-bugs.md) section 4 (the source of the
+`fix.*` list and the proposed Recommended flags; the flags stay proposals until the owner decides). 37 entries today,
+sorted by id in `src/sim/src/rule_options.cpp`:
 
-All are stubs today. The optional 1.40b23 start switches (no wormholes, droids, ...) are not registered yet: the owner
-has not decided them.
+- **Fixes of the original-bugs list** (endless loops L1-L8, undefined values U1-U9, logic bugs B1-B9, quirks Q1-Q5):
+  `fix.research.*`, `fix.movement.endless_trip`, `fix.design.*`, `fix.ai.*`, `fix.galaxy.*`, `fix.combat.*`,
+  `fix.popup.colony_ship_count`, `fix.events.victim_none`, `fix.council.candidate_unset`, `fix.ui.*`,
+  `fix.specials.claimed_system_keeps_planets`, `fix.fleets.*`, `fix.colony.repeat_cancel_after_purchase`,
+  `fix.turn.economy_step_first` and `fix.galaxy.home_planet_minimum` (the last two not recommended: they change
+  results of play). `fix.economy.wide_counters` (Remake only in that list) is not registered.
+- **Remake rule changes** (owner, open-decisions 0.1 items 1-3 and 9, so not `fix.*` as the bug list proposes for
+  B6-B8): `opt.view.cloaked_ships_stay_hidden`, `opt.tech.cloak_expires_for_all_players`,
+  `opt.combat.special_destroys_with_initiative`, `opt.newgame.extra_tech_age_and_cluster_size`.
+
+**Implemented:** `fix.popup.colony_ship_count` only. With it off (Classic "None", Remake all off) the star system
+popup sets `PopupOptions::colony_ship_stack_leftover` (the original's leftover number in the plural colony ship line);
+on = the real count (`app.cpp`, reads the option from the session sidecar). All others are stubs (greyed in the
+window, in no preset). The optional 1.40b23 start switches (no wormholes, droids ...) are not registered: undecided.
 
 ## How to add an option
 

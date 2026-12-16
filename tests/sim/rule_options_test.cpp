@@ -20,22 +20,29 @@ constexpr std::array<RuleOptionDef, 4> kTest{kA, kB, kC, kD};
 
 }  // namespace
 
-TEST_CASE("rule options: the built-in registry is well formed and all stubs", "[sim][rules]") {
+TEST_CASE("rule options: the built-in registry is well formed, stubs refuse", "[sim][rules]") {
     const auto reg = rule_option_registry();
     CHECK(check_registry(reg).empty());
-    CHECK(reg.size() >= 15);
+    CHECK(reg.size() >= 30);
+    // Only fix.popup.colony_ship_count has code so far; every other entry is a stub (ADR 0006: enabling needs the
+    // verified Classic behaviour and the rule).
     for (const auto& d : reg) {
-        CHECK_FALSE(d.implemented);  // enabling needs the verified Classic behaviour first (ADR 0006)
+        CHECK((d.implemented == (d.id == "fix.popup.colony_ship_count")));
     }
-    // Stubs are in no preset and refuse to be enabled.
     for (const RuleMode m : {RuleMode::classic, RuleMode::remake}) {
-        for (const RulePreset p : {RulePreset::none, RulePreset::all, RulePreset::recommended}) {
-            CHECK(preset_options(reg, m, p).empty());
-        }
-        const auto r = validate_rule_options(reg, m, {"fix.galaxy.special-claim-keeps-specials"});
+        CHECK(preset_options(reg, m, RulePreset::none).empty());
+        const std::vector<std::string> only{"fix.popup.colony_ship_count"};
+        CHECK(preset_options(reg, m, RulePreset::recommended) == only);
+        CHECK(validate_rule_options(reg, m, only));
+        const auto r = validate_rule_options(reg, m, {"fix.specials.claimed_system_keeps_planets"});
         REQUIRE_FALSE(r);
         CHECK(r.error().find("not implemented yet") != std::string::npos);
     }
+    CHECK(preset_options(reg, RuleMode::classic, RulePreset::all).size() == 1);
+    // Rule changes are not offered in Classic.
+    CHECK(validate_rule_options(reg, RuleMode::classic, {"opt.view.cloaked_ships_stay_hidden"})
+              .error()
+              .find("not offered in Classic") != std::string::npos);
 }
 
 TEST_CASE("rule options: registry checks catch bad entries", "[sim][rules]") {

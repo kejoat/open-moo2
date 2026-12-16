@@ -12,82 +12,203 @@ namespace {
 constexpr auto F = RuleOptionKind::fix;
 constexpr auto O = RuleOptionKind::opt;
 
-// Sorted by id. Every entry is a stub (implemented = false) until the Classic behaviour it changes is verified in the
+// Sorted by id. An entry is a stub (implemented = false) until the Classic behaviour it changes is verified in the
 // running original and the rule is written (ADR 0006). Source of the list: open-decisions 0.1 (owner, 2026-12-15).
-constexpr std::array<RuleOptionDef, 15> kRegistry{{
-    {"fix.colony.landing-ship-reuse", F, true, false, "Landing ship cannot be reused",
-     "Gelandetes Schiff nicht wiederverwendbar",
-     "1.31: a colony or outpost ship that was used for a landing can be used again at two sites. Fix: it is used up.",
-     "1.31: Ein Kolonie- oder Außenpostenschiff, das für eine Landung genutzt wurde, kann an zwei "
-     "Stellen erneut genutzt werden. Fix: Es ist verbraucht."},
-    {"fix.economy.cancel-repeat-refund", F, true, false, "No money from cancelled repeat builds",
+constexpr std::array<RuleOptionDef, 37> kRegistry{{
+    {"fix.ai.colony_job_loop", F, true, false, "AI colony job loop limit", "Begrenzung der KI-Kolonie-Schleife",
+     "1.31: five loops that move population between farming, work and science have no iteration limit and can hang. "
+     "Fix: they end after a limit.",
+     "1.31: Fünf Schleifen, die Bevölkerung zwischen Landwirtschaft, Arbeit und Forschung verschieben, haben keine "
+     "Grenze und können hängen. Fix: Sie enden nach einer Grenze."},
+    {"fix.ai.colony_worth_flags", F, false, false, "AI colony worth uses the asked empire",
+     "KI-Kolonie-Bewertung des gefragten Imperiums",
+     "1.31: some flags of the AI colony worth are read from the colony's dominant race, not the empire asked. Fix: the "
+     "asked empire is used. Changes AI choices.",
+     "1.31: Manche Flags der KI-Kolonie-Bewertung werden von der Hauptrasse der Kolonie gelesen, nicht vom gefragten "
+     "Imperium. Fix: das gefragte Imperium. Ändert KI-Entscheidungen."},
+    {"fix.colony.repeat_cancel_after_purchase", F, true, false, "No money from cancelled repeat builds",
      "Kein Geld aus abgebrochenen Wiederholungsbauten",
-     "1.31: cancelling a bought repeating build item turns the money into production. Fix: no production from it.",
-     "1.31: Wird ein gekauftes, sich wiederholendes Bauprojekt abgebrochen, wird das Geld zu Produktion. Fix: keine "
-     "Produktion daraus."},
-    {"fix.galaxy.home-planet-minimum", F, false, false, "Guaranteed planets in home systems",
+     "1.31: cancelling the repeat of an item bought this turn keeps the money as stored production. Fix: no production "
+     "from it.",
+     "1.31: Wird die Wiederholung eines in diesem Zug gekauften Postens abgebrochen, bleibt das Geld als Produktion. "
+     "Fix: keine Produktion daraus."},
+    {"fix.combat.damage_quirks", F, false, false, "Combat damage quirks", "Kampfschaden-Eigenheiten",
+     "1.31: several combat rules misbehave (a special tested on the wrong record, extra structure damage applied "
+     "twice, a dropped defence bonus and others). Fix: they follow the intended rules. Changes battle results.",
+     "1.31: Mehrere Kampfregeln verhalten sich falsch (eine Spezialfähigkeit am falschen Datensatz geprüft, doppelter "
+     "Strukturschaden, ein verworfener Verteidigungsbonus u. a.). Fix: Sie folgen den beabsichtigten Regeln. Ändert "
+     "Kampfergebnisse."},
+    {"fix.combat.no_weapon_result", F, true, false, "Defined result when no weapon fires",
+     "Definiertes Ergebnis ohne feuernde Waffe",
+     "1.31: the ship fire loop returns an unset value when no weapon slot held a weapon. Fix: a defined result "
+     "(nothing fired).",
+     "1.31: Die Schiffs-Feuerschleife liefert einen ungesetzten Wert, wenn kein Waffenplatz eine Waffe hielt. Fix: ein "
+     "definiertes Ergebnis (nichts gefeuert)."},
+    {"fix.combat.out_of_range_reads", F, true, false, "No out-of-range combat reads",
+     "Keine Lesezugriffe außerhalb des Bereichs im Kampf",
+     "1.31: combat reads the record just before a table when an owner is -1 or 255. Fix: such reads are skipped.",
+     "1.31: Der Kampf liest den Datensatz vor einer Tabelle, wenn ein Besitzer -1 oder 255 ist. Fix: Solche "
+     "Lesezugriffe entfallen."},
+    {"fix.combat.self_following_stack", F, true, false, "Stack that follows itself", "Stapel, der sich selbst folgt",
+     "1.31: a combat stack whose target is itself never returns from the move routine. Fix: it is given a sensible "
+     "move.",
+     "1.31: Ein Kampfstapel, dessen Ziel er selbst ist, verlässt die Bewegungsroutine nie. Fix: Er bekommt eine "
+     "sinnvolle Bewegung."},
+    {"fix.combat.unreachable_faults", F, true, false, "Guard unreachable combat faults",
+     "Absicherung unerreichbarer Kampffehler",
+     "1.31: a few combat divides and table reads fail with unusual data (crew level above 4, zero divisors). Fix: they "
+     "are guarded. No effect on valid games.",
+     "1.31: Einige Kampfdivisionen und Tabellenzugriffe schlagen bei ungewöhnlichen Daten fehl (Besatzungsstufe über "
+     "4, Nullteiler). Fix: Sie sind abgesichert. Keine Wirkung in gültigen Spielen."},
+    {"fix.combat.zero_hp_stack", F, true, false, "Stack with 0 hit points", "Stapel mit 0 Trefferpunkten",
+     "1.31: a stack whose unit has 0 hit points never leaves the damage loop. Fix: the loop ends.",
+     "1.31: Ein Stapel, dessen Einheit 0 Trefferpunkte hat, verlässt die Schadensschleife nie. Fix: Die Schleife "
+     "endet."},
+    {"fix.council.candidate_unset", F, true, false, "Defined council candidate", "Definierter Ratskandidat",
+     "1.31: the second council candidate keeps an old (at the first meeting unset) value when nobody qualifies. Fix: a "
+     "defined value.",
+     "1.31: Der zweite Ratskandidat behält einen alten (beim ersten Treffen ungesetzten) Wert, wenn sich niemand "
+     "qualifiziert. Fix: ein definierter Wert."},
+    {"fix.design.miniaturization_loop", F, true, false, "Miniaturization chain loop",
+     "Schleife der Miniaturisierungskette",
+     "1.31: a ship design that asks for the self-linked research field never leaves the miniaturization chain. Fix: "
+     "the chain ends.",
+     "1.31: Ein Schiffsentwurf, der das auf sich selbst verweisende Forschungsfeld verlangt, verlässt die "
+     "Miniaturisierungskette nie. Fix: Die Kette endet."},
+    {"fix.design.tech_of_player_zero", F, false, false, "Ship design uses the right empire",
+     "Schiffsentwurf nutzt das richtige Imperium",
+     "1.31: ship design always uses the technologies of empire 0. Fix: the given empire's. Changes AI designs.",
+     "1.31: Der Schiffsentwurf nutzt immer die Technologien von Imperium 0. Fix: die des angegebenen Imperiums. Ändert "
+     "KI-Entwürfe."},
+    {"fix.events.victim_none", F, true, false, "Random event without victim", "Zufallsereignis ohne Opfer",
+     "1.31: the victim picker removes a stale entry when no empire is in the population range. Fix: no event happens.",
+     "1.31: Die Opferwahl entfernt einen veralteten Eintrag, wenn kein Imperium im Bevölkerungsbereich liegt. Fix: Es "
+     "findet kein Ereignis statt."},
+    {"fix.fleets.chain_bounds", F, true, false, "Fleet icon chain bounds", "Grenzen der Flottensymbolkette",
+     "1.31: the fleet icon chain walk can run past a garbage head and crash the fleet screen. Fix: the walk is "
+     "bounds-checked.",
+     "1.31: Die Flottensymbolkette kann über einen ungültigen Kopf hinauslaufen und das Flottenbild abstürzen lassen. "
+     "Fix: Die Kette wird geprüft."},
+    {"fix.fleets.consumed_ship_revive", F, true, false, "Used colony ship cannot fly on",
+     "Verbrauchtes Kolonieschiff fliegt nicht weiter",
+     "1.31: a stale fleet list lets a colony or outpost ship that founded a colony fly on. Fix: it is used up.",
+     "1.31: Eine veraltete Flottenliste lässt ein Kolonie- oder Außenpostenschiff, das eine Kolonie gegründet hat, "
+     "weiterfliegen. Fix: Es ist verbraucht."},
+    {"fix.galaxy.endless_loops", F, true, false, "Galaxy generator endless loops",
+     "Endlosschleifen des Galaxiegenerators",
+     "1.31: two stars at the same spot, or a star that cannot move closer to its home star, make the generator loop "
+     "for ever. Fix: the star position is re-rolled.",
+     "1.31: Zwei Sterne am selben Ort oder ein Stern, der sich seinem Heimatstern nicht nähern kann, lassen den "
+     "Generator endlos laufen. Fix: Die Sternposition wird neu gewürfelt."},
+    {"fix.galaxy.generator_quirks", F, false, false, "Galaxy generator quirks", "Eigenheiten des Galaxiegenerators",
+     "1.31: the generator shares one non-food list between players, uses the body index as orbit slot and compares "
+     "squared units with squared pixels. Fix: intended behaviour. Changes galaxies.",
+     "1.31: Der Generator teilt eine Nicht-Nahrungs-Liste zwischen Spielern, nutzt den Körperindex als Bahnplatz und "
+     "vergleicht Quadrateinheiten mit Quadratpixeln. Fix: beabsichtigtes Verhalten. Ändert Galaxien."},
+    {"fix.galaxy.home_planet_minimum", F, false, false, "Guaranteed planets in home systems",
      "Garantierte Planeten in Heimatsystemen",
-     "1.31: a home system gets planets in at most 3 attempts, so it can end up with fewer than 2. Fix: repeat until "
-     "at least 2. Changes the galaxy of every game.",
-     "1.31: Ein Heimatsystem bekommt Planeten in höchstens 3 Versuchen und kann weniger als 2 haben. Fix: "
-     "wiederholen, bis es mindestens 2 sind. Ändert die Galaxie jedes Spiels."},
-    {"fix.galaxy.special-claim-keeps-specials", F, true, false, "Claiming a special keeps other specials",
-     "Beanspruchte Besonderheit löscht keine anderen",
-     "1.31: claiming a system's special wipes the specials of its planets. Fix: they stay.",
-     "1.31: Wer die Besonderheit eines Systems beansprucht, löscht die Besonderheiten seiner Planeten. Fix: "
-     "sie bleiben."},
-    {"fix.turn.economy-before-colony", F, false, false, "Empire economy before colonies",
+     "1.31: a home system gets planets in at most 3 attempts, so it can end up with fewer than 2. Fix: repeat until at "
+     "least 2. Changes the galaxy of every game.",
+     "1.31: Ein Heimatsystem bekommt Planeten in höchstens 3 Versuchen und kann weniger als 2 haben. Fix: wiederholen, "
+     "bis es mindestens 2 sind. Ändert die Galaxie jedes Spiels."},
+    {"fix.galaxy.nebula_kind_repeat", F, false, false, "Nebula kinds do not repeat",
+     "Nebelarten wiederholen sich nicht",
+     "1.31: the check that nebula kinds do not repeat reads an uninitialised array and never rejects. Fix: it works. "
+     "Changes maps.",
+     "1.31: Die Prüfung gegen wiederholte Nebelarten liest ein nicht initialisiertes Feld und weist nie ab. Fix: Sie "
+     "funktioniert. Ändert Karten."},
+    {"fix.movement.endless_trip", F, true, false, "Endless trip planner", "Endlose Reiseplanung",
+     "1.31: the trip planner never ends if a step cannot get closer to the destination. Fix: such a trip counts as "
+     "impossible.",
+     "1.31: Die Reiseplanung endet nie, wenn ein Schritt dem Ziel nicht näherkommt. Fix: Eine solche Reise gilt als "
+     "unmöglich."},
+    {"fix.newgame.advanced_start_lists", F, false, false, "Advanced start list quirks",
+     "Eigenheiten der Erweiterten-Start-Listen",
+     "1.31: advanced start sorts stale records, reads a table at index -1 and keeps a variable between empires. Fix: "
+     "intended behaviour. Changes start choices.",
+     "1.31: Der erweiterte Start sortiert veraltete Datensätze, liest eine Tabelle an Index -1 und behält eine "
+     "Variable zwischen Imperien. Fix: beabsichtigtes Verhalten. Ändert Startwahlen."},
+    {"fix.popup.colony_ship_count", F, true, true, "Colony ship count in the fleet tooltip",
+     "Kolonieschiffzahl im Flotten-Tooltip",
+     "1.31: the plural colony ship line of the fleet tooltip prints a leftover number from the text buffer instead of "
+     "the count. Fix: it prints the real count.",
+     "1.31: Die Kolonieschiff-Mehrzahlzeile des Flotten-Tooltips zeigt eine Restzahl aus dem Textpuffer statt der "
+     "Anzahl. Fix: Sie zeigt die echte Anzahl."},
+    {"fix.research.ai_pick_nothing_finishable", F, true, false, "AI research pick with nothing finishable",
+     "KI-Forschungswahl ohne Abschließbares",
+     "1.31: with no finishable technology at any limit the AI pick widens its limit for ever. Fix: it picks nothing.",
+     "1.31: Gibt es keine abschließbare Technologie, weitet die KI-Wahl ihre Grenze endlos aus. Fix: Sie wählt "
+     "nichts."},
+    {"fix.research.ai_quirks", F, false, false, "AI research quirks", "Eigenheiten der KI-Forschung",
+     "1.31: the AI compares the tier weight with the rival tier and uses player 0's research total for every AI. Fix: "
+     "intended behaviour. Changes AI research.",
+     "1.31: Die KI vergleicht das Stufengewicht mit der Rivalenstufe und nutzt die Forschungssumme von Spieler 0 für "
+     "jede KI. Fix: beabsichtigtes Verhalten. Ändert die KI-Forschung."},
+    {"fix.research.chain_self_loop", F, true, false, "Research chain self loop", "Selbstschleife der Forschungskette",
+     "1.31: a research chain through the self-linked field (or field 0) loops for ever. Fix: the walk stops.",
+     "1.31: Eine Forschungskette über das auf sich selbst verweisende Feld (oder Feld 0) läuft endlos. Fix: Der Lauf "
+     "stoppt."},
+    {"fix.specials.claimed_system_keeps_planets", F, true, false, "Claiming a special keeps planet specials",
+     "Beanspruchte Besonderheit lässt Planetenbesonderheiten",
+     "1.31: the turn after a ship claims a system special, the reset wipes the specials of that system's planets. Fix: "
+     "they stay.",
+     "1.31: Im Zug nach der Beanspruchung einer Systembesonderheit löscht das Zurücksetzen die Besonderheiten der "
+     "Planeten des Systems. Fix: Sie bleiben."},
+    {"fix.turn.economy_step_first", F, false, false, "Empire economy before colonies",
      "Imperiumswirtschaft vor den Kolonien",
      "1.31: each empire's money is booked after its colonies are calculated, so new costs are free in their first "
      "turn. Fix: the economy step runs first. Changes the turn results of every game.",
      "1.31: Das Geld jedes Imperiums wird nach der Berechnung der Kolonien gebucht, neue Kosten fallen im ersten Zug "
      "nicht an. Fix: Der Wirtschaftsschritt läuft zuerst. Ändert die Zugergebnisse jedes Spiels."},
-    {"fix.ui.custom-race-picture-after-escape", F, true, false, "Custom race picture after Escape",
-     "Eigenes Volksbild nach Escape",
-     "1.31: leaving the custom race picture choice with Escape shows the wrong picture. Fix: the chosen picture stays.",
-     "1.31: Wird die Bildwahl des eigenen Volkes mit Escape verlassen, erscheint ein falsches Bild. Fix: Das "
-     "gewählte Bild bleibt."},
-    {"fix.ui.fleet-screen-crash-guard", F, true, false, "Fleet screen crash guard", "Absturzschutz im Flottenbild",
-     "1.31: the fleet screen can crash on some fleets. Fix: the offending reads are guarded.",
-     "1.31: Das Flottenbild kann bei manchen Flotten abstürzen. Fix: Die betroffenen Zugriffe sind gesichert."},
-    {"fix.ui.modem-info-button-disabled", F, true, false, "Modem info button disabled",
+    {"fix.ui.colony_text_double_count", F, true, false, "Colony screen text double count",
+     "Doppelzählung im Kolonie-Text",
+     "1.31: the colony screen food text adds replicated food again and the research breakdown counts a special bonus "
+     "twice (text only). Fix: the texts are right.",
+     "1.31: Der Nahrungstext des Koloniebilds addiert replizierte Nahrung erneut, die Forschungsaufschlüsselung zählt "
+     "einen Spezialbonus doppelt (nur Text). Fix: Die Texte stimmen."},
+    {"fix.ui.modem_info_button_disabled", F, true, false, "Modem info button disabled",
      "Modem-Info-Schaltfläche gesperrt",
      "1.31: the modem info button is active although modem play does not exist in the remake. Fix: disabled.",
      "1.31: Die Modem-Info-Schaltfläche ist aktiv, obwohl es Modemspiel nicht gibt. Fix: gesperrt."},
-    {"fix.ui.no-false-vesa-message", F, true, false, "No false graphics-mode message",
+    {"fix.ui.no_false_vesa_message", F, true, false, "No false graphics-mode message",
      "Keine falsche Grafikmodus-Meldung",
      "1.31: a graphics-mode warning can appear although the mode works. Fix: the warning is only shown when needed.",
      "1.31: Eine Grafikmodus-Warnung kann erscheinen, obwohl der Modus funktioniert. Fix: Sie erscheint nur, wenn "
      "nötig."},
-    {"fix.ui.no-last-race-button-multiplayer", F, true, false, "No last-race button in multiplayer",
+    {"fix.ui.no_last_race_button_multiplayer", F, true, false, "No last-race button in multiplayer",
      "Kein Letztes-Volk-Knopf im Mehrspieler",
      "1.31: the last-race button is offered in multiplayer games. Fix: it is not offered there.",
      "1.31: Der Knopf für das zuletzt gespielte Volk wird im Mehrspielerspiel angeboten. Fix: nicht dort."},
-    {"fix.ui.redraw-bounds-checks", F, true, false, "Redraw bounds checks", "Grenzprüfungen beim Neuzeichnen",
+    {"fix.ui.race_selection_custom_button", F, true, false, "Custom race button and picture",
+     "Eigenes-Volk-Knopf und -Bild",
+     "1.31: the custom race button and picture choice slip (the wrong picture after Escape). Fix: the chosen picture "
+     "stays.",
+     "1.31: Knopf und Bildwahl des eigenen Volkes rutschen (falsches Bild nach Escape). Fix: Das gewählte Bild "
+     "bleibt."},
+    {"fix.ui.redraw_bounds_checks", F, true, false, "Redraw bounds checks", "Grenzprüfungen beim Neuzeichnen",
      "1.31: 14 redraw routines do not check their bounds and can draw outside the screen. Fix: they are checked.",
-     "1.31: 14 Zeichenroutinen prüfen ihre Grenzen nicht und können außerhalb des Bildschirms "
-     "zeichnen. Fix: Sie werden geprüft."},
-    {"opt.combat.special-destroys-with-initiative", O, true, false, "Destroying specials with ship initiative",
+     "1.31: 14 Zeichenroutinen prüfen ihre Grenzen nicht und können außerhalb des Bildschirms zeichnen. Fix: Sie "
+     "werden geprüft."},
+    {"opt.combat.special_destroys_with_initiative", O, true, false, "Destroying specials with ship initiative",
      "Zerstörende Spezialwaffen mit Schiffsinitiative",
      "1.31: with ship initiative on, a ship-destroying special weapon only holds the target. Option: it destroys it.",
-     "1.31: Mit Schiffsinitiative hält eine schiffszerstörende Spezialwaffe das Ziel nur fest. Option: "
-     "Sie zerstört es."},
-    {"opt.newgame.extra-tech-age-and-cluster-size", O, true, false, "Extra start tech age and galaxy size",
+     "1.31: Mit Schiffsinitiative hält eine schiffszerstörende Spezialwaffe das Ziel nur fest. Option: Sie zerstört "
+     "es."},
+    {"opt.newgame.extra_tech_age_and_cluster_size", O, true, false, "Extra start tech age and galaxy size",
      "Zusätzliches Starttechzeitalter und Galaxiegröße",
      "1.31 has the start tech ages and galaxy sizes of the original list. Option: one more tech age and one more "
      "(cluster) galaxy size on the new game screen.",
-     "1.31 kennt die Starttechzeitalter und Galaxiegrößen der Originalliste. Option: ein weiteres "
-     "Zeitalter und eine weitere (Haufen-)Galaxiegröße im Neues-Spiel-Bild."},
-    {"opt.tech.cloak-expires-for-all-players", O, true, false, "Cloaking wears off for every player",
+     "1.31 kennt die Starttechzeitalter und Galaxiegrößen der Originalliste. Option: ein weiteres Zeitalter und eine "
+     "weitere (Haufen-)Galaxiegröße im Neues-Spiel-Bild."},
+    {"opt.tech.cloak_expires_for_all_players", O, true, false, "Cloaking wears off for every player",
      "Tarnung lässt für jeden Spieler nach",
      "1.31: a cloaking technology wears off only for player 0. Option: it wears off for every player.",
-     "1.31: Eine Tarntechnologie lässt nur für Spieler 0 nach. Option: Sie lässt für jeden "
-     "Spieler nach."},
-    {"opt.view.cloaked-ships-stay-hidden", O, true, false, "Cloaked ships stay hidden on the map",
+     "1.31: Eine Tarntechnologie lässt nur für Spieler 0 nach. Option: Sie lässt für jeden Spieler nach."},
+    {"opt.view.cloaked_ships_stay_hidden", O, true, false, "Cloaked ships stay hidden on the map",
      "Getarnte Schiffe bleiben auf der Karte verborgen",
      "1.31: cloaked, stealthy or phased ships can show on the galaxy map. Option: they stay hidden.",
-     "1.31: Getarnte, unauffällige oder phasenverschobene Schiffe können auf der Galaxiekarte "
-     "erscheinen. Option: Sie bleiben verborgen."},
+     "1.31: Getarnte, unauffällige oder phasenverschobene Schiffe können auf der Galaxiekarte erscheinen. Option: Sie "
+     "bleiben verborgen."},
 }};
 
 std::vector<std::string> collect(std::span<const RuleOptionDef> registry, RuleMode mode, bool recommended_only) {
@@ -107,7 +228,7 @@ std::vector<std::string> collect(std::span<const RuleOptionDef> registry, RuleMo
 }
 
 bool word_char(char c) noexcept {
-    return (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '-';
+    return (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '-' || c == '_';
 }
 
 // "<fix|opt>.<area>.<name>", each part non-empty words of [a-z0-9-].
