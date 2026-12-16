@@ -5,6 +5,7 @@
 #include <algorithm>
 
 #include "economy_internal.hpp"
+#include "openmoo2/core/loop_guard.hpp"
 
 namespace openmoo2::sim {
 namespace {
@@ -155,8 +156,9 @@ bool Research::advance_chain(int player, int field, int keep) {
     int f = field;
     int local = 0;
     int selectable = 0;
+    core::LoopGuard guard{"research.field_chain", kResearchFields + 1};
     for (;;) {
-        if (local > kResearchFields) {
+        if (!guard.step()) {
             return false;  // the original would loop for ever (only the self-loop field 0x4A can do that)
         }
         if (keep == 0 || local != 0) {
@@ -747,10 +749,10 @@ std::optional<int> Research::ai_choose_target_app(int p) {
             rp = 1;
         }
         std::int64_t limit = 15;
-        int passes = 0;
+        core::LoopGuard passes{"research.ai_pick_limit", 80};
         bool found = false;
         while (!found) {
-            if (++passes > 80) {
+            if (!passes.step()) {
                 return std::nullopt;  // no tech finishable at any limit: the original would hang
             }
             for (int a = 1; a < kResearchApps; ++a) {

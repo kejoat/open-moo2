@@ -15,6 +15,7 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include "openmoo2/core/expected.hpp"
@@ -134,9 +135,22 @@ struct StarSystemPopupArt {
     std::vector<PopupIcon> gates{};
 };
 
+// Options of the box. Classic with the bug-fix option `fix.popup.colony_ship_count` off sets
+// `colony_ship_stack_leftover` (docs/re/original-bugs.md, #167); the default prints the real count.
+struct PopupOptions {
+    bool colony_ship_stack_leftover = false;
+};
+
+// The number the original prints in a plural colony ship line of the fleet tooltip: its formatter gets no count, so
+// "%2d" reads the first four bytes of the line buffer, which still hold the previous text (the last class line, else
+// the title), as a little-endian 32-bit integer. Bytes missing from a text shorter than four are taken as 0
+// (stand-in: the original has stale stack bytes there; never seen). Verified live (2026-12-15, #167).
+[[nodiscard]] std::int32_t stack_leftover_count(std::string_view previous_text) noexcept;
+
 // Loads everything the box of `view` draws. Errors name the archive, the entry and the problem.
 [[nodiscard]] Expected<std::shared_ptr<const StarSystemPopupArt>, std::string> load_star_system_popup_art(
-    Assets& assets, const sim::StarSystemView& view, PopupLayout layout = PopupLayout::popup);
+    Assets& assets, const sim::StarSystemView& view, PopupLayout layout = PopupLayout::popup,
+    const PopupOptions& options = {});
 
 // Draws the box with its top-left corner at `origin` (clip: the map window). `frame_counter` is the original's global
 // popup frame counter: planet frame = counter % frame count. The screen palette gets colours 192..255.
