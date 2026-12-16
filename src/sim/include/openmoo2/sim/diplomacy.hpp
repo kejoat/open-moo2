@@ -24,19 +24,19 @@ namespace openmoo2::sim {
 // Offsets inside a player record (own names). `x[o]` arrays are indexed by the other empire o.
 namespace dip {
 inline constexpr int kElim = 0x24, kRace = 0x25, kPers = 0x27, kCtl = 0x28, kPop = 0xA6, kGross = 0xAE, kFoodNet = 0xB0,
-                     kUpkeep = 0xB4, kTreasury = 0x32, kGov = 0x1DF, kContact = 0x584, kOwn = 0x595, kScore = 0x5E8,
-                     kPower = 0x5EC, kWarFlag = 0x60F, kAtt = 0x617, kAttTarget = 0x61F, kTreaty = 0x627,
-                     kTrade = 0x62F, kResearch = 0x637, kTribute = 0x63F, kEvKind = 0x64F, kEvPool = 0x657,
-                     kEvAmt = 0x65F, kEvX2 = 0x66F, kEvX1 = 0x67F, kRel0 = 0x68F, kV6CF = 0x6CF, kRep = 0x6D7,
-                     kV6DF = 0x6DF, kV6E7 = 0x6E7, kV6EF = 0x6EF, kV6FF = 0x6FF, kV70F = 0x70F, kV717 = 0x717,
-                     kRefusals = 0x71F, kV727 = 0x727, kBond = 0x72F, kV737 = 0x737, kV747 = 0x747, kPrevTreaty = 0x74F,
-                     kV7E4 = 0x7E4, kV7EC = 0x7EC, kV7EE = 0x7EE, kV7F6 = 0x7F6, kV7FE = 0x7FE, kV806 = 0x806,
-                     kV80E = 0x80E, kV816 = 0x816, kV817 = 0x817, kV88F = 0x88F, kPending = 0x897, kPickB2 = 0x8B2,
-                     kPickCharm = 0x8B3, kPickB8 = 0x8B8, kMood = 0x60E, kPlan = 0x7C7, kFluxFlag = 0x8BC, kMil = 0x60C,
-                     kWarCause = 0x787, kPlanByte9 = 0x7C9, kPlanWar = 0x7CB, kOfferWord = 0x7CC, kOfferByte = 0x7DC,
-                     kMemTarget = 0x837, kMemCount = 0x847, kMemValue = 0x857, kAskReason = 0x887, kV827 = 0x827,
-                     kGiftPrice = 0x78F, kGiftTech = 0x7AF, kCouncilVote = 0xE72, kAppState = 0x117, kTechGov = 0x89F,
-                     kHist = 0xB9B;
+                     kUpkeep = 0xB4, kTreasury = 0x32, kGov = 0x1DF, kContact = 0x584, kContactNew = 0x58C,
+                     kOwn = 0x595, kScore = 0x5E8, kPower = 0x5EC, kWarFlag = 0x60F, kAtt = 0x617, kAttTarget = 0x61F,
+                     kTreaty = 0x627, kTrade = 0x62F, kResearch = 0x637, kTribute = 0x63F, kEvKind = 0x64F,
+                     kEvPool = 0x657, kEvAmt = 0x65F, kEvX2 = 0x66F, kEvX1 = 0x67F, kRel0 = 0x68F, kV6CF = 0x6CF,
+                     kRep = 0x6D7, kV6DF = 0x6DF, kV6E7 = 0x6E7, kV6EF = 0x6EF, kV6FF = 0x6FF, kV70F = 0x70F,
+                     kV717 = 0x717, kRefusals = 0x71F, kV727 = 0x727, kBond = 0x72F, kV737 = 0x737, kV747 = 0x747,
+                     kPrevTreaty = 0x74F, kV7E4 = 0x7E4, kV7EC = 0x7EC, kV7EE = 0x7EE, kV7F6 = 0x7F6, kV7FE = 0x7FE,
+                     kV806 = 0x806, kV80E = 0x80E, kV816 = 0x816, kV817 = 0x817, kV88F = 0x88F, kPending = 0x897,
+                     kPickB2 = 0x8B2, kPickCharm = 0x8B3, kPickB8 = 0x8B8, kMood = 0x60E, kPlan = 0x7C7,
+                     kFluxFlag = 0x8BC, kMil = 0x60C, kWarCause = 0x787, kPlanByte9 = 0x7C9, kPlanWar = 0x7CB,
+                     kOfferWord = 0x7CC, kOfferByte = 0x7DC, kMemTarget = 0x837, kMemCount = 0x847, kMemValue = 0x857,
+                     kAskReason = 0x887, kV827 = 0x827, kGiftPrice = 0x78F, kGiftTech = 0x7AF, kCouncilVote = 0xE72,
+                     kAppState = 0x117, kTechGov = 0x89F, kHist = 0xB9B;
 inline constexpr int kRelStep = 0x10;  // the four components lie 0x10 apart
 inline constexpr int kEvMessageOnly = 10000;
 }  // namespace dip
@@ -134,6 +134,9 @@ public:
     void relax_relations();
     void turn_begin();
     void turn_start();
+    // Step 42: what a human empire does with a new contact (the first meeting clears the treaty and adds the bond, an
+    // AI subject gets a relation event, a human pair a memo; a later new contact only the event or memo).
+    void first_contact();
     void attitude_drift();
     // Answer class of AI a to a proposal of b: 0 flat refusal, 2 refusal, 1 reluctant, 3 accepts.
     I answer_class(int a, int b, I hardness, int comp);

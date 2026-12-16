@@ -200,6 +200,8 @@ TEST_CASE("turn: the empire flags are cleared at step 18 and set by a negative i
     TurnState t = empty_state();
     t.num_players = 2;
     t.interesting = {1, 1, 1, 0, 0, 0, 0, 1};
+    t.players.w8(0, 0x584, 1);  // every empire knows itself (the contact recalculation of step 41 keeps its row)
+    t.players.w8(1, 0x585, 1);
     TurnHooks hooks;
     // The economy recomputes the income of an empire without colonies; the hook runs just before the flag test.
     hooks.after_player_research = [](TurnState& s, int p) {

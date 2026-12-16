@@ -36,6 +36,7 @@
 #include "openmoo2/sim/movement.hpp"
 #include "openmoo2/sim/movement_rules.hpp"
 #include "openmoo2/sim/research.hpp"
+#include "openmoo2/sim/turn_small.hpp"
 
 namespace openmoo2::sim {
 
@@ -126,6 +127,7 @@ struct TurnRules {
     CouncilRules council;
     MovementRules movement;
     AiRules ai;
+    TurnSmallRules small;
 
     [[nodiscard]] static Expected<TurnRules, std::string> from_rule_file(const RuleFile& file);
 };
