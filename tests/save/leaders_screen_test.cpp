@@ -187,3 +187,16 @@ TEST_CASE("leaders screen view: the place of a working leader and the star line"
     CHECK_FALSE(v.stars[5].leader.empty());
     CHECK(v.stars[4].leader.empty());
 }
+
+TEST_CASE("leaders screen view: the colony page's system displays cover the capital's star", "[save][leaders]") {
+    const sim::LeadersView v = view_of(crafted_save({}));
+    CHECK(v.has_colony.size() == v.stars.size());
+    // The crafted save has no colonies: the capital's star (when the save names one) is the only system to show.
+    if (v.capital_star >= 0) {
+        REQUIRE(v.systems.size() == 1);
+        CHECK(v.systems[0].star == static_cast<std::uint16_t>(v.capital_star));
+    } else {
+        CHECK(v.systems.empty());
+    }
+    CHECK(v.fleets.stars.size() == v.stars.size());
+}
