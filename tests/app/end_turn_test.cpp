@@ -29,6 +29,11 @@ void setup(Game& g, const std::string& name) {
     auto parsed = save::parse_save(test::synthetic_galaxy_save_bytes(), "s.gam");
     REQUIRE(parsed.has_value());
     parsed->header.header_u32_0 = save::kFormatVersion;
+    // The synthetic bytes are random: no colony may keep a random owner (the turn code indexes tables by it).
+    for (save::Colony& c : parsed->colonies) {
+        c.owner = save::kColonyFreeOwner;
+        c.raw[0] = save::kColonyFreeOwner;
+    }
     parsed->header.colony_slot_high_water = 10;
     parsed->header.raw[save::kDifficultyOffset] = 2;
     parsed->header.stardate_x10 = 35000;
@@ -80,4 +85,16 @@ TEST_CASE("app: the TURN button ends the turn and shows a new map; --save-to wri
 TEST_CASE("app: end_turn without rule tables fails with a clear message", "[app][turn]") {
     app::Session none;
     CHECK(app::end_turn(none).find("no save or rule tables") != std::string::npos);
+}
+
+TEST_CASE("app: end_turn refuses a colony whose owner is not an empire", "[app][turn]") {
+    Game g;
+    setup(g, "openmoo2-end-turn-owner");
+    REQUIRE(app::open_galaxy_map(g.options, g.session));
+    auto bad = std::make_shared<save::SaveFile>(*g.session.save);
+    bad->colonies[0].owner = 200;
+    bad->colonies[0].raw[0] = 200;
+    g.session.save = bad;
+    const std::string err = app::end_turn(g.session);
+    CHECK(err.find("colony slot 0: owner") != std::string::npos);
 }

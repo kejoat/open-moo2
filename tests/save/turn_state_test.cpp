@@ -17,6 +17,10 @@ save::SaveFile valid_save() {
     b[save::kDifficultyOffset] = 2;
     b[0x25B] = 40;  // colony high-water mark
     b[0x25C] = 0;
+    // random owner bytes would be refused by to_turn_state: free every colony slot
+    for (std::size_t c = 0; c < save::kColonySlots; ++c) {
+        b[save::kColonyOffset + c * save::kColonySize] = save::kColonyFreeOwner;
+    }
     auto parsed = save::parse_save(b, "s.gam");
     REQUIRE(parsed.has_value());
     return std::move(*parsed);
