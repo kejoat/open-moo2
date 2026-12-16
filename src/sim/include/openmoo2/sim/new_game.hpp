@@ -85,6 +85,12 @@ struct PlayerSetup {
     std::int8_t name_index = -1;
     PickBlock picks{};
     PickBlock picks_copy{};
+    // The AI initialisation (docs/re/new-game-state.md): personality (player +0x27), objective (+0x28, 100 for the
+    // human), ship class mix (+0x205) and special-system theme (+0x206).
+    std::uint8_t personality = 0;
+    std::uint8_t objective = 100;
+    std::uint8_t class_mix = 0;
+    std::uint8_t theme = 0;
 };
 
 // Race customisation of a computer player on the hard levels (draws one variant).
@@ -101,10 +107,16 @@ void remap_picks(const NewGameRules& rules, PickBlock& picks);
                                                     std::uint8_t human_banner, std::uint8_t difficulty,
                                                     const std::vector<PickBlock>& race_picks);
 
+// The AI initialisation of every player (the human included; its objective stays 100): four draws per player, in
+// player order, after the players' own draws: personality from the race row of the roll table, then the weighted picks
+// of the objective, the class mix and the theme (the picks and the difficulty change the weights).
+void ai_init(Rng& rng, const NewGameRules& rules, std::uint8_t difficulty, std::vector<PlayerSetup>& players);
+
 struct NewGameStart {
     LeaderStartDraws leaders{};
     std::vector<PlayerSetup> players{};
     std::vector<RaceTraits> traits{};  // home world traits of each player, from the (customised) picks
+    std::uint32_t rng_after = 0;       // the start-up stream after all of these draws
 };
 // The whole set-up from the galaxy seed: leader draws, then the players (the human is player 0).
 [[nodiscard]] NewGameStart new_game_start(const NewGameRules& rules, const NewGameSettings& settings,

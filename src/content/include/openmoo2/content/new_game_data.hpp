@@ -40,6 +40,13 @@ struct NewGameData {
 // rows, the others are the left and right text of each row in turn. Empty texts are blank.
 [[nodiscard]] Expected<std::vector<std::pair<std::string, std::string>>, std::string> load_credit_rows(DataFiles& data);
 
+// The leader pool of a new game: the 67 records of 59 bytes of HERODATA.LBX (names, titles, kinds, experience, skill
+// masks), which the new game copies into the leader table and then changes (docs/re/new-game-state.md).
+inline constexpr std::size_t kLeaderPoolCount = 67;
+inline constexpr std::size_t kLeaderPoolRecord = 59;
+[[nodiscard]] Expected<std::vector<std::array<std::uint8_t, kLeaderPoolRecord>>, std::string> load_leader_pool(
+    DataFiles& data);
+
 inline constexpr std::size_t kPickNameCount = 64;
 [[nodiscard]] Expected<std::vector<std::string>, std::string> load_pick_names(DataFiles& data, unsigned language);
 

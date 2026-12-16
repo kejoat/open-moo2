@@ -18,6 +18,8 @@ inline constexpr std::size_t kPickCount = 31;     // pick bytes per race
 inline constexpr std::size_t kCustomRow = 170;    // 2 levels x 5 variants x 17 bytes
 inline constexpr std::size_t kExtraRow = 50;      // 2 levels x 5 variants x 5 bytes
 inline constexpr std::size_t kRaceRows = 13;
+inline constexpr std::size_t kAiRaceRows = 14;  // the race rows of the AI personality roll (13 races + none)
+inline constexpr std::size_t kAiRollColumns = 10;
 
 struct NewGameRules {
     std::int32_t races = 0;
@@ -38,6 +40,7 @@ struct NewGameRules {
     std::array<std::int32_t, 31> pick_remap{};
     RuleMatrix<kRaceRows, kCustomRow> race_custom{};
     RuleMatrix<kRaceRows, kExtraRow> race_extra{};
+    RuleMatrix<kAiRaceRows, kAiRollColumns> ai_race_roll{};  // AI personality by race row and roll
 
     // Reads and validates every newgame.* entry; the error names the entry, file and line.
     [[nodiscard]] static Expected<NewGameRules, std::string> from_rule_file(const RuleFile& file);

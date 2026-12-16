@@ -788,6 +788,9 @@ std::string end_turn(Session& session) {
     }
     // The end-of-game checks run after the turn routine, before the next player's dialogs (turn_advance).
     const GameEnd end = check_game_end(*state, rules);
+    OPENMOO2_LOG_DEBUG("app", "end check: over={} winner={} current={} players={} mode={} suppress={}", end.over,
+                       state->council.winner, state->council.current, state->council.num_players, state->council.mode,
+                       state->council.suppress_end);
     auto next = std::make_shared<save::SaveFile>(*session.save);
     if (auto err = save::apply_turn_state(*next, *state, session.save_name)) {
         return err->message;

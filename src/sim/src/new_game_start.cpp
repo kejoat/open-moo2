@@ -16,7 +16,194 @@ PickBlock picks_of(const std::vector<PickBlock>& race_picks, std::uint8_t race) 
     return race < race_picks.size() ? race_picks[race] : PickBlock{};
 }
 
+// One weighted pick of the AI initialisation: halve all weights while their sum is above 1000, draw rnd(sum) and walk
+// the list (the first entry is taken when the draw does not exceed it). Out-of-list reads of the original (a draw that
+// outlives the last weight) cannot happen: the draw never exceeds the sum.
+template <std::size_t N>
+std::uint8_t weighted_ai_pick(Rng& rng, std::array<std::int32_t, N>& w) {
+    std::int32_t sum = 0;
+    for (const std::int32_t v : w) {
+        sum += v;
+    }
+    while (sum > 1000) {
+        sum = 0;
+        for (std::int32_t& v : w) {
+            v /= 2;
+            sum += v;
+        }
+    }
+    std::int32_t r = static_cast<std::int32_t>(rng.rnd(static_cast<std::uint32_t>(sum))) - w[0];
+    std::uint8_t k = 0;
+    for (std::size_t i = 0; r > 0 && i < N - 1; ++i) {
+        ++k;
+        r -= w[i + 1];
+    }
+    return k;
+}
+
 }  // namespace
+
+void ai_init(Rng& rng, const NewGameRules& rules, std::uint8_t difficulty, std::vector<PlayerSetup>& players) {
+    for (std::size_t index = 0; index < players.size(); ++index) {
+        PlayerSetup& pl = players[index];
+        const PickBlock& p = pl.picks;
+        std::int32_t roll = static_cast<std::int32_t>(rng.rnd(10)) + 1 - static_cast<std::int32_t>(difficulty);
+        roll = roll < 0 ? 0 : (roll > 9 ? 9 : roll);
+        const std::size_t row = std::min<std::size_t>(pl.race, kAiRaceRows - 1);
+        pl.personality = static_cast<std::uint8_t>(rules.ai_race_roll[row][static_cast<std::size_t>(roll)]);
+        std::array<std::int32_t, 6> objective{1, 2, 1, 2, 2, 1};
+        std::array<std::int32_t, 4> mix{2, 1, 2, 1};
+        std::array<std::int32_t, 7> theme{2, 2, 1, 2, 1, 2, 3};
+        const auto is = [&p](std::size_t k, int v) { return static_cast<int>(p[k]) == v; };
+        const auto add = [](std::int32_t& w, std::int32_t v) { w += v; };
+        if (is(1, 50)) {
+            objective[5] = 11;
+            objective[2] = 11;
+        }
+        if (is(1, 100)) {
+            add(objective[5], 100);
+            add(objective[2], 100);
+        }
+        if (is(2, 1)) {
+            add(objective[5], 3);
+            objective[4] = 5;
+            objective[3] = 5;
+        }
+        if (is(2, 2)) {
+            add(objective[5], 100);
+            add(objective[4], 100);
+            add(objective[3], 100);
+        }
+        if (is(3, 1)) {
+            add(objective[5], 3);
+            add(objective[4], 3);
+            add(objective[3], 3);
+        }
+        if (is(3, 2)) {
+            add(objective[5], 10);
+            add(objective[4], 10);
+            add(objective[3], 10);
+        }
+        if (is(4, 1)) {
+            add(objective[4], 3);
+            add(objective[3], 10);
+        }
+        if (is(4, 2)) {
+            add(objective[4], 10);
+            add(objective[3], 100);
+        }
+        if (is(6, 20)) {
+            objective[1] = 12;
+            theme[3] = 0x66;
+            mix[1] = 11;
+        }
+        if (is(6, 40)) {
+            add(objective[1], 100);
+            add(theme[3], 1000);
+            add(mix[1], 100);
+        }
+        if (is(7, 25)) {
+            add(objective[1], 10);
+            theme[4] = 4;
+            mix[0] = 0x66;
+        }
+        if (is(7, 50)) {
+            add(objective[1], 100);
+            add(theme[4], 10);
+            add(mix[0], 1000);
+        }
+        if (is(8, 10)) {
+            add(objective[2], 10);
+            theme[1] = 0x66;
+        }
+        if (is(8, 20)) {
+            add(objective[2], 100);
+            add(theme[1], 1000);
+        }
+        if (is(9, 10)) {
+            objective[0] = 4;
+        }
+        if (is(9, 20)) {
+            add(objective[0], 10);
+        }
+        if (is(10, 1)) {
+            add(objective[4], 10);
+            add(objective[5], 3);
+            add(objective[3], 3);
+        }
+        if (is(11, 1)) {
+            add(objective[2], 10);
+            add(theme[1], 1000);
+        }
+        if (is(12, 1)) {
+            add(objective[4], 3);
+            add(objective[5], 3);
+            add(objective[3], 3);
+        }
+        if (is(13, 1)) {
+            add(objective[4], 10);
+            add(objective[5], 3);
+            add(objective[3], 3);
+        }
+        if (is(14, 1)) {
+            add(objective[4], 3);
+            add(objective[5], 10);
+        }
+        if (is(15, 1)) {
+            add(objective[4], 10);
+        }
+        if (is(17, 1)) {
+            add(objective[4], 3);
+            theme[5] = 0x3EA;
+            add(mix[0], 10);
+        }
+        if (is(18, 1)) {
+            add(objective[4], 3);
+            add(objective[2], 10);
+            add(objective[3], 3);
+        }
+        if (is(20, 1)) {
+            add(objective[0], 100);
+        }
+        if (is(22, 1)) {
+            add(objective[3], 1000);
+        }
+        if (is(23, 1)) {
+            add(objective[4], 100);
+        }
+        if (is(24, 1)) {
+            add(objective[0], 100);
+        }
+        if (is(28, 1)) {
+            add(objective[1], 100);
+        }
+        if (is(30, 1)) {
+            add(objective[2], 10);
+        }
+        if (is(29, 1)) {
+            add(objective[2], 10);
+            add(objective[1], 13);
+            add(theme[3], 100);
+        }
+        if (difficulty == 3) {
+            add(objective[4], 3);
+            add(objective[2], 3);
+            add(objective[3], 3);
+        }
+        if (difficulty == 4) {
+            add(objective[4], 10);
+            add(objective[2], 10);
+            add(objective[3], 10);
+        }
+        if (pl.personality == 0) {
+            theme[2] = 4;
+        }
+        const std::uint8_t picked = weighted_ai_pick(rng, objective);
+        pl.objective = index == 0 ? std::uint8_t{100} : picked;  // the human (player 0) keeps the code 100
+        pl.class_mix = weighted_ai_pick(rng, mix);
+        pl.theme = weighted_ai_pick(rng, theme);
+    }
+}
 
 std::array<std::uint32_t, 2> random_skills(Rng& rng, const NewGameRules& rules, std::uint8_t kind, std::uint8_t count,
                                            bool flag) {
@@ -147,6 +334,8 @@ NewGameStart new_game_start(const NewGameRules& rules, const NewGameSettings& se
     start.leaders = leader_init_draws(rng, rules);
     start.players =
         draw_players(rng, rules, settings.players, 0, human_race, human_banner, settings.difficulty, race_picks);
+    ai_init(rng, rules, settings.difficulty, start.players);
+    start.rng_after = rng.seed();
     for (const PlayerSetup& p : start.players) {
         start.traits.push_back(race_traits_from_picks(p.picks));
     }
