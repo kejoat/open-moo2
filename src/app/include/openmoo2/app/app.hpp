@@ -77,6 +77,8 @@ struct Session {
     std::unique_ptr<ui::Assets> assets;
     std::shared_ptr<const save::SaveFile> save;       // the loaded save, only read
     std::shared_ptr<const content::GameRules> rules;  // the rule tables (Classic = the 1.31 set)
+    std::string save_name{};                          // the loaded file's name, for messages
+    std::filesystem::path save_to{};                  // --save-to: where every turn end writes the game (empty = no)
     std::uint16_t viewer = 0;                         // the player the screens show the game for
     // The game's mode and the trusted sidecar of the loaded save: a save without sidecar (or with a stale or broken
     // one) is Classic. Set by open_galaxy_map; a game without a save starts in the mode of the command line.
@@ -104,6 +106,18 @@ struct Session {
 // the problem (no data folder, a broken save, missing pictures).
 [[nodiscard]] Expected<std::unique_ptr<ui::Screen>, std::string> open_galaxy_map(const Options& options,
                                                                                  Session& session);
+
+// The galaxy map of `session.save` with all its button handlers (needs `session.assets`); open_galaxy_map() and
+// end_turn() use it. `name` is the file name for messages.
+[[nodiscard]] Expected<std::unique_ptr<ui::Screen>, std::string> build_galaxy_map(Session& session,
+                                                                                  const std::string& name);
+
+// Ends the turn of the loaded game (issue #174): runs sim::run_turn with the session's rule tables on the state of
+// `session.save`, writes the result back into a copy of the save and makes that the session's save (the next screen
+// opened shows it). With `session.save_to` the game is also written there (save + sidecar). Logs one line per step
+// that ran. Errors (a port that reports the original would not have finished, a count that does not fit, a write
+// failure) name the step or field and leave `session.save` unchanged.
+[[nodiscard]] std::string end_turn(Session& session);
 
 // The sidecar the program writes next to a save of this session: program version, the game's mode, the rule set of
 // `session.rules` and (kept from the loaded sidecar) the overlays and options. save_sha256 is set when writing.

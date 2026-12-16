@@ -3,6 +3,7 @@
 #include "openmoo2/save/turn_state.hpp"
 
 #include <algorithm>
+#include <format>
 
 #include "openmoo2/save/economy_state.hpp"
 #include "openmoo2/save/research_state.hpp"
@@ -72,6 +73,70 @@ Expected<sim::TurnState, SaveError> to_turn_state(const SaveFile& save, std::str
         }
     }
     return t;
+}
+
+std::optional<SaveError> apply_turn_state(SaveFile& save, const sim::TurnState& after, std::string_view name) {
+    if (after.stardate < 0 || after.stardate > 0xFFFFFFFFLL) {
+        return SaveError{
+            .code = SaveErrorCode::value_out_of_range,
+            .file = std::string{name},
+            .offset = 0x29,
+            .message = std::format("{}: at offset 0x29: stardate x 10 {} does not fit 32 bits", name, after.stardate)};
+    }
+    auto before = to_turn_state(save, name);
+    if (!before) {
+        return before.error();
+    }
+    // The economy part: tables, counts and the generator.
+    sim::EconomyState eco;
+    eco.players = after.players;
+    eco.colonies = after.colonies;
+    eco.planets = after.planets;
+    eco.stars = after.stars;
+    eco.leaders = after.leaders;
+    eco.events = after.events;
+    eco.ships = after.ships;
+    eco.num_players = after.num_players;
+    eco.num_colonies = after.num_colonies;
+    eco.num_ships = after.num_ships;
+    eco.difficulty = after.difficulty;
+    eco.rng = after.rng;
+    SaveFile work = save;
+    if (auto err = apply_economy_state(work, eco, name)) {
+        return err;
+    }
+    if (after.stardate != before->stardate) {
+        const auto v = static_cast<std::uint32_t>(after.stardate);
+        work.header.stardate_x10 = static_cast<std::uint16_t>(v & 0xFFFF);
+        work.header.raw[kStardateHighOffset] = static_cast<std::uint8_t>((v >> 16) & 0xFF);
+        work.header.raw[kStardateHighOffset + 1] = static_cast<std::uint8_t>((v >> 24) & 0xFF);
+    }
+    const auto put = [&](std::size_t offset, std::uint32_t value, int bytes) {
+        const std::size_t i = offset - kTailOffset;
+        if (i + static_cast<std::size_t>(bytes) > work.tail.size()) {
+            return;
+        }
+        for (int b = 0; b < bytes; ++b) {
+            work.tail[i + static_cast<std::size_t>(b)] = static_cast<std::uint8_t>((value >> (8 * b)) & 0xFF);
+        }
+    };
+    if (after.event_world.last_event != before->event_world.last_event) {
+        put(kLastEventOffset, static_cast<std::uint32_t>(after.event_world.last_event), 4);
+    }
+    if (after.event_world.delay != before->event_world.delay) {
+        put(kEventDelayOffset, static_cast<std::uint32_t>(after.event_world.delay), 2);
+    }
+    if (after.council.session != before->council.session) {
+        put(kCouncilSessionOffset, static_cast<std::uint32_t>(after.council.session), 2);
+    }
+    if (after.council.winner != before->council.winner) {
+        put(kCouncilWinnerOffset, static_cast<std::uint32_t>(after.council.winner), 2);
+    }
+    if (after.council.next_turn != before->council.next_turn) {
+        put(kCouncilNextOffset, static_cast<std::uint32_t>(after.council.next_turn), 2);
+    }
+    save = std::move(work);
+    return std::nullopt;
 }
 
 }  // namespace openmoo2::save

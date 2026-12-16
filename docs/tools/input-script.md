@@ -53,6 +53,15 @@ at 8  move 200 92     # hover: the slot outline and the bracket of the line unde
 at 14 key escape      # closes the box, the map is as before
 ```
 
+Ending a turn (#174): click the TURN button at the right end of the bottom bar (rectangle 543,436 92x36, read from
+captures, not from the original's mouse fields). The loop runs on the loaded game and the map is rebuilt; `--turns N`
+does the same N times before the first frame, `--save-to FILE` writes the game (original save + sidecar) after every
+turn end:
+
+```
+at 5  click 580 450   # TURN
+```
+
 Test agents: check navigation (open/back, skip, hover) with this instead of reading code; read the PNGs with the
 Read tool. Never commit screenshots of game data.
 

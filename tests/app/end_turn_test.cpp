@@ -1,0 +1,82 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+// Ending a turn in the program (issue #174): the TURN button runs the turn loop on the loaded save. Synthetic data.
+#include <catch2/catch_test_macros.hpp>
+#include <filesystem>
+
+#include "../save/synthetic_save.hpp"
+#include "../ui/galaxy_fixture.hpp"
+#include "openmoo2/app/app.hpp"
+#include "openmoo2/content/rule_set.hpp"
+#include "openmoo2/save/save_with_sidecar.hpp"
+#include "openmoo2/save/turn_state.hpp"
+
+using namespace openmoo2;
+namespace fs = std::filesystem;
+
+namespace {
+
+struct Game {
+    app::Options options;
+    fs::path path;
+    app::Session session;
+};
+
+void setup(Game& g, const std::string& name) {
+    const auto data = test::make_galaxy_data(name + "-data");
+    g.path = data / "SAVE1.GAM";
+    auto parsed = save::parse_save(test::synthetic_galaxy_save_bytes(), "s.gam");
+    REQUIRE(parsed.has_value());
+    parsed->header.header_u32_0 = save::kFormatVersion;
+    parsed->header.colony_slot_high_water = 10;
+    parsed->header.raw[save::kDifficultyOffset] = 2;
+    parsed->header.stardate_x10 = 35000;
+    parsed->header.raw[save::kStardateHighOffset] = 0;
+    parsed->header.raw[save::kStardateHighOffset + 1] = 0;
+    REQUIRE(save::write_original_save_file(g.path, *parsed).has_value());
+    g.options.load = g.path.string();
+    g.options.data_dir = data.string();
+    auto rules = content::load_game_rules(fs::path(OPENMOO2_SOURCE_DIR) / "data" / "rules");
+    REQUIRE(rules.has_value());
+    g.session.rules = std::make_shared<content::GameRules>(std::move(*rules));
+}
+
+}  // namespace
+
+TEST_CASE("app: end_turn advances the stardate and replaces the session's save", "[app][turn]") {
+    Game g;
+    setup(g, "openmoo2-end-turn");
+    REQUIRE(app::open_galaxy_map(g.options, g.session));
+    const auto first = g.session.save;
+    REQUIRE(first->header.stardate_x10 == 35000);
+    const std::string err = app::end_turn(g.session);
+    INFO(err);
+    REQUIRE(err.empty());
+    CHECK(g.session.save != first);
+    CHECK(g.session.save->header.stardate_x10 == 35001);
+    CHECK(first->header.stardate_x10 == 35000);  // the old save object stays as it was
+}
+
+TEST_CASE("app: the TURN button ends the turn and shows a new map; --save-to writes the game", "[app][turn]") {
+    Game g;
+    setup(g, "openmoo2-end-turn-button");
+    g.session.save_to = g.path.parent_path() / "AFTER.GAM";
+    auto map = app::open_galaxy_map(g.options, g.session);
+    REQUIRE(map);
+    ui::InputEvent click;
+    click.type = ui::InputEvent::Type::mouse_down;
+    click.button = ui::MouseButton::left;
+    click.pos = {580, 450};
+    const ui::Transition t = (*map)->handle(click);
+    CHECK(t.kind == ui::Transition::Kind::replace);
+    CHECK(g.session.save->header.stardate_x10 == 35001);
+    auto loaded = save::load_save_with_sidecar(g.session.save_to);
+    REQUIRE(loaded.has_value());
+    CHECK(loaded->save.header.stardate_x10 == 35001);
+    CHECK(loaded->sidecar.has_value());
+}
+
+TEST_CASE("app: end_turn without rule tables fails with a clear message", "[app][turn]") {
+    app::Session none;
+    CHECK(app::end_turn(none).find("no save or rule tables") != std::string::npos);
+}

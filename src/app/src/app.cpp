@@ -43,7 +43,9 @@
 #include "openmoo2/save/research_state.hpp"
 #include "openmoo2/save/save.hpp"
 #include "openmoo2/save/save_with_sidecar.hpp"
+#include "openmoo2/save/turn_state.hpp"
 #include "openmoo2/sim/player_view.hpp"
+#include "openmoo2/sim/turn.hpp"
 #include "openmoo2/ui/assets.hpp"
 #include "openmoo2/ui/colonies_list_screen.hpp"
 #include "openmoo2/ui/colony_screen.hpp"
@@ -482,7 +484,6 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_galaxy_map(const Options
     if (!block) {
         return Unexpected<std::string>{block.error().message};
     }
-    const std::uint16_t scale = block->whole_galaxy_scale;
     std::filesystem::path dir;
     if (!options.data_dir.empty()) {
         dir = content::from_utf8(options.data_dir);
@@ -499,21 +500,39 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_galaxy_map(const Options
     }
     session.start_edition_check(dir);
     session.assets = std::make_unique<ui::Assets>(*session.files);
+    session.save = save;
+    session.save_name = options.load;
+    return build_galaxy_map(session, options.load);
+}
+
+Expected<std::unique_ptr<ui::Screen>, std::string> build_galaxy_map(Session& session, const std::string& name) {
+    if (!session.save || !session.assets) {
+        return Unexpected<std::string>{"galaxy map: no save or data is loaded"};
+    }
+    const auto save = session.save;
+    auto state = save::to_game_state(*save, name);
+    if (!state) {
+        return Unexpected<std::string>{state.error().message};
+    }
+    auto block = save::read_galaxy_block(*save, name);
+    if (!block) {
+        return Unexpected<std::string>{block.error().message};
+    }
+    const std::uint16_t scale = block->whole_galaxy_scale;
     sim::GalaxyView view = sim::galaxy_view(*state, state->current_player);
     auto art = ui::load_galaxy_map_art(*session.assets, view);
     if (!art) {
         return Unexpected<std::string>{art.error()};
     }
-    OPENMOO2_LOG_INFO("app", "loaded {}: stardate {}.{}, {} stars, {} nebulae, galaxy {}x{}, map scale {}",
-                      options.load, state->stardate_x10 / 10, state->stardate_x10 % 10, view.stars.size(),
-                      view.nebulae.size(), view.width, view.height, scale);
-    session.save = save;
+    OPENMOO2_LOG_INFO("app", "loaded {}: stardate {}.{}, {} stars, {} nebulae, galaxy {}x{}, map scale {}", name,
+                      state->stardate_x10 / 10, state->stardate_x10 % 10, view.stars.size(), view.nebulae.size(),
+                      view.width, view.height, scale);
     session.viewer = state->current_player;
     auto map = std::make_unique<ui::GalaxyMapScreen>(
         std::move(view), ui::MapViewport::whole_galaxy(scale, block->zoom_cap), std::move(*art));
     // A click on a star opens its system popup; the popup opens the colony screen of an own colony (as the original:
     // star, star system popup, own planet). The session outlives every screen of the stack.
-    map->set_star_handler([&session, name = options.load](std::size_t star, render::Point at) -> ui::Transition {
+    map->set_star_handler([&session, name](std::size_t star, render::Point at) -> ui::Transition {
         auto system = save::to_star_system_view(*session.save, static_cast<std::uint16_t>(star), session.viewer, name);
         if (!system) {
             OPENMOO2_LOG_WARN("app", "{}", system.error().message);
@@ -584,7 +603,77 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_galaxy_map(const Options
         }
         return ui::Transition::push(std::move(*screen));
     });
+    // The TURN button ends the turn and shows the map of the new state in place of this one.
+    map->set_turn_handler([&session, name]() -> ui::Transition {
+        if (const std::string err = end_turn(session); !err.empty()) {
+            OPENMOO2_LOG_ERROR("app", "{}", err);
+            return ui::Transition::stay();
+        }
+        auto next = build_galaxy_map(session, name);
+        if (!next) {
+            OPENMOO2_LOG_ERROR("app", "{}", next.error());
+            return ui::Transition::stay();
+        }
+        return ui::Transition::replace(std::move(*next));
+    });
     return std::unique_ptr<ui::Screen>{std::move(map)};
+}
+
+static sim::TurnRules make_turn_rules(const content::GameRules& g) {
+    sim::TurnRules r;
+    r.economy = g.economy;
+    r.research = g.research;
+    r.diplomacy = g.diplomacy;
+    r.espionage = g.espionage;
+    r.leaders = g.leaders;
+    r.events = g.events;
+    r.council = g.council;
+    r.movement = g.movement;
+    r.ai = g.ai;
+    return r;
+}
+
+std::string end_turn(Session& session) {
+    OPENMOO2_LOG_SCOPE("app::end_turn", "save={}", session.save_name);
+    if (!session.save || !session.rules) {
+        return "end turn: no save or rule tables are loaded";
+    }
+    auto state = save::to_turn_state(*session.save, session.save_name);
+    if (!state) {
+        return state.error().message;
+    }
+    const sim::TurnRules rules = make_turn_rules(*session.rules);
+    const std::int64_t stardate_before = state->stardate;
+    const sim::TurnReport report = sim::run_turn(*state, rules);
+    std::size_t ran = 0;
+    for (const sim::StepRun& run : report.runs) {
+        if (run.ran) {
+            ++ran;
+        }
+        OPENMOO2_LOG_DEBUG("app", "turn step {} {}: ran={} hooked={} draws={} effects={}", run.step, run.label, run.ran,
+                           run.hooked, run.draws, run.effects);
+    }
+    if (!report.ok) {
+        return std::format("end turn: {}", report.error);
+    }
+    auto next = std::make_shared<save::SaveFile>(*session.save);
+    if (auto err = save::apply_turn_state(*next, *state, session.save_name)) {
+        return err->message;
+    }
+    for (const std::string& note : state->notes) {
+        OPENMOO2_LOG_INFO("app", "turn note: {}", note);
+    }
+    OPENMOO2_LOG_INFO("app", "turn ended: stardate {}.{} -> {}.{}, {} of {} steps ran, {} draws, {} effects",
+                      stardate_before / 10, stardate_before % 10, state->stardate / 10, state->stardate % 10, ran,
+                      report.runs.size(), state->draws.size(), state->effects.size());
+    session.save = std::move(next);
+    if (!session.save_to.empty()) {
+        if (std::string err = write_game_save(session, *session.save, session.save_to); !err.empty()) {
+            return err;
+        }
+        OPENMOO2_LOG_INFO("app", "game written to {}", log::path_str(session.save_to));
+    }
+    return {};
 }
 
 Expected<std::unique_ptr<ui::Screen>, std::string> open_leaders_screen(Session& session) {
@@ -803,12 +892,28 @@ int run(const Options& options) {
             bar_index = render::kPatternFiller;
         }
     } else {
+        session.save_to = content::from_utf8(options.save_to);
         auto screen = open_galaxy_map(options, session);
         if (!screen) {
             report_error(screen.error());
             return 1;
         }
         base = std::move(*screen);
+        if (options.turns > 0) {
+            // --turns N: the turn button pressed N times before the first frame (headless tests).
+            for (std::int64_t t = 0; t < options.turns; ++t) {
+                if (const std::string err = end_turn(session); !err.empty()) {
+                    report_error(err);
+                    return 1;
+                }
+            }
+            auto after = build_galaxy_map(session, options.load);
+            if (!after) {
+                report_error(after.error());
+                return 1;
+            }
+            base = std::move(*after);
+        }
         if (options.colony >= 0) {
             auto colony_screen = open_colony_screen(session, static_cast<std::uint16_t>(options.colony));
             if (!colony_screen) {

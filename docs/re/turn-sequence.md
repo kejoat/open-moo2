@@ -334,6 +334,18 @@ ship design rolls of an AI that gained a tech), `council_session` (step 46: the 
 `before_step` / `after_step` (the parity test). The nebula pictures (not in a save) go into
 `TurnState::movement_shell.nebulae`; the hyperspace-flux state is `TurnState::diplomacy.flux_state`.
 
+Ending a turn in the program (issue #174): `save::apply_turn_state(SaveFile&, TurnState)` is the inverse of
+`to_turn_state`: tables, counts and generator as `apply_economy_state`, the stardate (header u32 at 0x29) and the tail
+globals the turn changes (last event stamp, event delay, council session, winner, next council turn); only differing
+bytes are written, so an unchanged state gives a byte-identical file. In the program `app::end_turn(Session&)` runs
+`run_turn` with `TurnRules` assembled from the session's rule tables, applies the result to a copy of the save and
+replaces `Session::save`; the galaxy map's TURN button (rectangle from captures, the original's mouse field was not
+examined: hypothesis) then rebuilds the map; `--turns N` and `--save-to FILE` do the same without a click and write the
+game with its sidecar. Known gaps: the unported steps stay hook points (battles, ship design rolls, council session
+dialogs); the nebula pictures are not loaded into the movement state (no nebula slow-down); the auto-save cadence of the
+original (every 4th turn) and the end-of-game checks after the routine are not wired; the AI data tables are rebuilt every
+turn (they are not in a save); the new-game map has no turn button yet.
+
 | Steps | In the loop |
 |---|---|
 | 5 | `Ai::data_pass` (the star arrival masks and surrender marks it clears are table changes), then the `ai_ratings` hook |

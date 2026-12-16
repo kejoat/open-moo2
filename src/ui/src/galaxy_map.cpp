@@ -461,6 +461,9 @@ Transition GalaxyMapScreen::handle(const InputEvent& event) {
         if (kResearchReadout.contains(p)) {
             return research_handler_ ? research_handler_() : Transition::stay();
         }
+        if (turn_handler_ && kTurnButton.contains(p)) {
+            return turn_handler_();
+        }
         if (planets_handler_ && kPlanetsButton.contains(p)) {
             return planets_handler_();
         }
