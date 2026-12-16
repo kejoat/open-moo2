@@ -35,7 +35,7 @@ const std::array<StepInfo, kTurnStepCount> kSteps = {{
     {13, "ai_colony_planner_pass", K::partial,
      "colony planners ported (#140); the empire building planner (ship designs) is not"},
     {14, "ai_fleet_pass", K::not_ported, "hypothesis: AI fleet planner and move orders"},
-    {15, "ai_star_conquest_pass", K::not_ported, "hypothesis: defence buildings of lone-held stars"},
+    {15, "ai_colonise_pass", K::ported, "colony bases and colony ships settle free planets (#141)"},
     {16, "ai_research_pass", K::partial, "target choice ported; the 100 rating draws are a hook (ai_ratings)"},
     {17, "ships_remove_dead", K::not_ported, "removes ships in mode 7 and 8"},
     {18, "reports_clear", K::not_ported, "hypothesis: empties the report queue"},
@@ -283,6 +283,7 @@ void with_ai(Ctx& c, Fn fn) {
     ai.data() = ts.ai_data;
     fn(ai);
     ts.ai_data = ai.data();
+    ts.num_colonies = st.num_colonies;
     economy_effects(c);
 }
 
@@ -584,6 +585,19 @@ TurnReport run_turn(TurnState& ts, const TurnRules& rules, const TurnHooks& hook
                 case kStepAiColonyPlannerPass:
                     with_ai(c, [](Ai& ai) { ai.planner_pass(true); });
                     break;
+                case kStepAiColonisePass: {
+                    std::vector<int> removed;
+                    with_ai(c, [&removed](Ai& ai) { removed = ai.colonise_pass(); });
+                    if (!removed.empty()) {
+                        with_movement(c, [&removed](Movement& m) {
+                            for (const int ship : removed) {
+                                m.remove_ship(ship);
+                            }
+                            return true;
+                        });
+                    }
+                    break;
+                }
                 case kStepFleetMovementPass:
                     with_movement(c, [](Movement& m) {
                         m.movement_pass();
