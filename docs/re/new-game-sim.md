@@ -106,6 +106,8 @@ program). Written by `newgame_gen.py`.
 
 ## Open points
 
+- **The AI initialisation and the game state of a new game** are now ported: [`new-game-state.md`](new-game-state.md) (issue #182).
+
 - **Advanced start: extra colonies are modelled** (issue #149, [`advanced-start.md`](advanced-start.md)): the generator makes
   them after the home worlds and before the monsters, so the monster ship records and the ship table slots of the advanced
   start fleets follow the generated galaxy; the data-gated test no longer takes the original's monster count.
