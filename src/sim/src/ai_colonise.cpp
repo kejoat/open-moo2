@@ -1,0 +1,297 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+// Turn step 15 (docs/re/ai-colonies.md "Settling", model original/tools/ai_worth.py): at every star the AI empire holds
+// alone, a colony base (building 11) or a colony ship in orbit founds a colony on the best free planet there; with no
+// free planet left the base is refunded. Founding fills the slot the empire has reserved in the colony table.
+#include <algorithm>
+#include <cstdint>
+
+#include "ai_internal.hpp"
+#include "openmoo2/sim/ai.hpp"
+#include "openmoo2/sim/building_rules.hpp"
+
+namespace openmoo2::sim {
+using namespace aiu;
+
+namespace {
+// planet record (0x11 bytes)
+constexpr int kPlColony = 0, kPlStar = 2, kPlKind = 4, kPlSize = 5, kPlGravity = 6, kPlType = 8, kPlMinerals = 0xA,
+              kPlFood = 0xB, kPlSpecial = 0xF;
+// star record (0x71 bytes)
+constexpr int kStColonised = 0x33, kStController = 0x37, kStMaskFirst = 0x38, kStSpecial = 0x28, kStOrbit = 0x4A;
+// ship record (0x81 bytes)
+constexpr int kShKind = 0x11, kShOwner = 0x63, kShMode = 0x64, kShTrip = 0x65, kShTask = 0x7F;
+constexpr int kColonyBaseBuilding = 11;
+constexpr int kColonyFlagBase = 0x136;  // building flag bytes: +0x136 + id
+constexpr int kColonyRecord = 0x169;
+
+constexpr int s32(std::int64_t v) noexcept {
+    return static_cast<std::int32_t>(static_cast<std::uint32_t>(v));
+}
+}  // namespace
+
+int Ai::free_planet_worth(int planet, int player) const {
+    const auto& pl = s_.planets;
+    const auto& pp = s_.players;
+    if (pl.u8(planet, kPlKind) != 3) {
+        return 0;
+    }
+    const int size = pl.u8(planet, kPlSize);
+    const int bonus5 = pp.u8(player, 0x11A) == 3 ? 5 : 0;
+    const int maxpop = s16(econ_.max_population(planet, player));
+    const int sub = pp.u8(player, 0x8AC) != 0 ? (size + 1) * 2 : 0;
+    const int pops = s16(sub + bonus5 + maxpop);
+    const int ptype = pl.u8(planet, kPlType);
+    const bool climate_hi = ptype == 5 || ptype == 6;
+    int food = pl.u8(planet, kPlFood);
+    const bool grav_tech = pp.u8(player, 0x19A) == 3;
+    if (food == 0 && pp.u8(player, 0x134) == 3) {
+        food = 1;
+    }
+    const int trait = pp.u8(player, 0x8A0);
+    const int mpm = er_.mineral_industry[static_cast<std::size_t>(pl.u8(planet, kPlMinerals) % 5)];
+    const int third = s16(tdiv(static_cast<std::int64_t>(mpm + 1) * pops, 3));
+    std::int64_t w = 0;
+    if (trait == 0) {
+        w = mpm * 0x4B + third * 2;
+    } else if (trait == 0x32) {
+        w = mpm * 0x46 + third * 3;
+    } else if (trait == 100) {
+        w = mpm * 0x41 + (third << 2);
+    } else if (trait == 0xCE) {
+        w = mpm * 0x50 + third;
+    }
+    if (pp.u8(player, 0x8B1) == 0) {
+        w += food * (pp.u8(player, 0x8B0) != 0 ? 0x4B : 0x96);
+    }
+    switch (pl.u8(planet, kPlSpecial)) {
+        case 4:
+            w += 0x500;
+            break;
+        case 5:
+            w += 0xA00;
+            break;
+        case 10:
+            w += 0x280;
+            break;
+        case 11:
+            w += 0x640;
+            break;
+        default:
+            break;
+    }
+    w = tdiv(s32(static_cast<std::int64_t>(mpm + 7) * w * pops), 10);
+    if (!climate_hi || pp.u8(player, 0x8AB) == 0) {
+        w = tdiv((100 - (er_.maintenance_percent[static_cast<std::size_t>(ptype % 10)] >> 2)) * w, 100);
+        if (climate_hi) {
+            w = tdiv(w * 3, 4);
+        }
+    }
+    const int grav = pl.u8(planet, kPlGravity);
+    int mult = 0;
+    int div = 0;
+    if (grav == 0) {
+        if (pp.u8(player, 0x8A9) == 0) {
+            mult = static_cast<int>(grav_tech) + 0x12;
+            div = 0x14;
+        }
+    } else if (grav < 2) {
+        if (pp.u8(player, 0x8A9) != 0) {
+            mult = static_cast<int>(grav_tech) + 0x12;
+            div = 0x14;
+        }
+    } else if (grav == 2 && pp.u8(player, 0x8AA) == 0) {
+        mult = static_cast<int>(grav_tech) + 4;
+        div = 6;
+    }
+    if (div != 0) {
+        w = tdiv(mult * w, div);
+    }
+    w = tdiv(w, 64);
+    return static_cast<int>(w > 0xFFFE ? 0xFFFF : w);
+}
+
+void Ai::star_masks(int star) {
+    auto& st = s_.stars;
+    for (int k = 0; k < 9; ++k) {
+        st.w8(star, kStMaskFirst + k, 0);
+    }
+    for (int slot = 4; slot >= 0; --slot) {
+        const int planet = s16(st.u16(star, kStOrbit + 2 * slot));
+        if (planet == -1) {
+            continue;
+        }
+        const int c = s16(s_.planets.u16(planet, kPlColony));
+        if (c == -1) {
+            continue;
+        }
+        const auto& col = s_.colonies;
+        const auto& pp = s_.players;
+        const int o = col.i8(c, 0);
+        const int bit = 1 << (o & 7);
+        auto or_in = [&](int off) { st.w8(star, off, st.u8(star, off) | bit); };
+        or_in(0x38);
+        if (col.u8(c, 0x163) != 0) {
+            or_in(0x39);
+        }
+        if (col.u8(c, 0x15E) != 0 || col.u8(c, 0x13E) != 0 || col.u8(c, 0x15F) != 0) {
+            if (pp.u8(o, 0x1CB) == 3) {
+                or_in(0x3B);
+            }
+            if (pp.u8(o, 0x1C7) == 3) {
+                or_in(0x3C);
+            }
+        }
+        if (col.u8(c, 0x139) != 0) {
+            or_in(0x3F);
+        }
+        if (col.u8(c, 0x144) != 0) {
+            or_in(0x40);
+        }
+        if (pp.u8(o, 0x17A) == 3) {
+            or_in(0x3E);
+        }
+        if (pp.u8(o, 0x1C1) == 3) {
+            or_in(0x3D);
+        }
+    }
+}
+
+void Ai::found_colony(int planet, int owner) {
+    auto& col = s_.colonies;
+    auto& pl = s_.planets;
+    int c = 0;
+    while (c < kColonySlotCount && col.i8(c, 1) != owner) {
+        ++c;
+    }
+    if (c >= kColonySlotCount) {
+        s_.notes.push_back("colony founding: no slot reserved for empire " + std::to_string(owner));
+        return;
+    }
+    if (c >= s_.num_colonies) {
+        s_.num_colonies = c + 1;
+    }
+    const int star = pl.u8(planet, kPlStar);
+    for (int i = 0; i < kColonyRecord; ++i) {
+        col.w8(c, i, 0);
+    }
+    pl.w16(planet, kPlColony, c);
+    col.w16(c, 4, 0xFFFF);
+    col.w16(c, 2, planet);
+    col.w8(c, 0, owner);
+    s_.stars.w8(star, kStColonised, s_.stars.u8(star, kStColonised) | (1 << (owner & 7)));
+    for (int off = 0x115; off <= 0x121; off += 2) {
+        col.w16(c, off, 0xFFFF);
+    }
+    col.w8(c, 0x12F, 4);
+    col.w16(c, 0x123, 0xFFFF);
+    col.w8(c, 1, 0xFF);
+    col.w8(c, 0xA, 1);
+    const auto& pp = s_.players;
+    std::uint32_t w0 = 0;
+    if (pl.u8(planet, kPlFood) == 0 || pp.u8(owner, 0x8B1) != 0 || pp.u8(owner, 0x8B0) != 0) {
+        w0 |= 0x80;
+    }
+    w0 |= static_cast<std::uint32_t>(owner & 0xF);
+    w0 |= static_cast<std::uint32_t>(owner & 7) << 4;
+    w0 |= 0x200;
+    col.w32(c, 0xC, w0);
+    if (pl.u8(planet, kPlSpecial) == 6) {
+        for (int off = 0x10; off < 0x1C; off += 4) {
+            col.w32(c, off, 0x209U | (static_cast<std::uint32_t>(owner & 7) << 4));
+        }
+        col.w8(c, 0xA, 4);
+        pl.w8(planet, kPlSpecial, 0);
+        s_.stars.w8(star, kStSpecial, 0);
+    }
+    colony_calculation(c);
+    col.w16(c, 0x123, 0xFFD9);
+    col.w16(c, 0x115, 0xFFFF);
+    star_masks(star);
+}
+
+std::vector<int> Ai::colonise_pass() {
+    std::vector<int> removed;
+    auto& pl = s_.planets;
+    auto& st = s_.stars;
+    auto& col = s_.colonies;
+    auto& sh = s_.ships;
+    auto flagged_colony = [&](int e, int star) {
+        for (int slot = 4; slot >= 0; --slot) {
+            const int p = s16(st.u16(star, kStOrbit + 2 * slot));
+            if (p == -1) {
+                continue;
+            }
+            const int c = s16(pl.u16(p, kPlColony));
+            if (c != -1 && col.i8(c, 0) == e && col.u8(c, kColonyFlagBase + kColonyBaseBuilding) != 0) {
+                return c;
+            }
+        }
+        return -1;
+    };
+    auto colony_ship = [&](int e, int star) {
+        for (int i = s_.num_ships - 1; i >= 0; --i) {
+            if (sh.u8(i, kShKind) == 1 && sh.i8(i, kShOwner) == e &&
+                sh.u16(i, kShTrip) == static_cast<unsigned>(star) && sh.i8(i, kShMode) <= 4) {
+                return i;
+            }
+        }
+        return -1;
+    };
+    for (int e = s_.num_players - 1; e >= 0; --e) {
+        if (s_.players.u8(e, 0x28) == 100) {
+            continue;
+        }
+        for (int star = s_.num_stars - 1; star >= 0; --star) {
+            if (st.i8(star, kStController) != e) {
+                continue;
+            }
+            for (;;) {
+                int base = flagged_colony(e, star);
+                const int ship = colony_ship(e, star);
+                if (base < 0 && ship < 0) {
+                    break;
+                }
+                int best = -1;
+                int best_worth = 0;
+                for (int slot = 4; slot >= 0; --slot) {
+                    const int p = s16(st.u16(star, kStOrbit + 2 * slot));
+                    if (p != -1 && pl.u16(p, kPlColony) == 0xFFFF) {
+                        const int w = free_planet_worth(p, e) & 0xFFFF;
+                        if (w > best_worth) {
+                            best_worth = w;
+                            best = p;
+                        }
+                    }
+                }
+                if (best == -1) {
+                    while (base >= 0) {
+                        const std::int64_t t = static_cast<std::int32_t>(s_.players.u32(e, 0x32)) +
+                                               kBuildingRules[kColonyBaseBuilding].cost / 2;
+                        s_.players.w32(e, 0x32, static_cast<std::uint32_t>(t));
+                        col.w8(base, kColonyFlagBase + kColonyBaseBuilding, 0);
+                        base = flagged_colony(e, star);
+                    }
+                    break;
+                }
+                found_colony(best, e);
+                if (base >= 0) {
+                    col.w8(base, kColonyFlagBase + kColonyBaseBuilding, 0);
+                } else {
+                    for (int i = s_.num_ships - 1; i >= 0; --i) {
+                        if (sh.u8(i, kShTask) == 4 && sh.i8(i, kShOwner) == e &&
+                            sh.u16(i, kShTrip) == static_cast<unsigned>(star)) {
+                            sh.w8(i, kShTask, 0);
+                        }
+                    }
+                    sh.w16(ship, kShTrip, 0xFFFF);
+                    sh.w8(ship, kShMode, 5);
+                    removed.push_back(ship);
+                }
+            }
+        }
+    }
+    return removed;
+}
+
+}  // namespace openmoo2::sim

@@ -58,7 +58,7 @@ enum TurnStep : int {
     kStepAiEmpireNeeds,
     kStepAiColonyPlannerPass,
     kStepAiFleetPass,
-    kStepAiStarConquestPass,
+    kStepAiColonisePass,
     kStepAiResearchPass,
     kStepShipsRemoveDead,
     kStepReportsClear,

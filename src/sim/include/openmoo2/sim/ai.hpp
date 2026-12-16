@@ -61,7 +61,7 @@ struct AiEntry {
 class Ai {
 public:
     Ai(EconomyState& state, const EconomyRules& economy_rules, const AiRules& rules)
-        : s_(state), econ_(state, economy_rules), r_(rules) {}
+        : s_(state), econ_(state, economy_rules), er_(economy_rules), r_(rules) {}
 
     [[nodiscard]] Economy& economy() { return econ_; }
     [[nodiscard]] AiData& data() { return data_; }
@@ -111,6 +111,17 @@ public:
     // The planners of every AI empire (highest first) on the data pass tables already in data() (turn step 13).
     void planner_pass(bool buildings);
 
+    // ---- step 15: colony ships and colony bases settle free planets at stars the empire controls alone
+    // Worth of a free planet to `player` (low 16 bits are what the pass compares; docs/re/ai-colonies.md).
+    [[nodiscard]] int free_planet_worth(int planet, int player) const;
+    // Founds a colony of `owner` on `planet` in the slot reserved for the empire and recalculates it.
+    void found_colony(int planet, int owner);
+    // Rebuilds the per-empire presence masks (+0x38..+0x40) of a star from its colonies.
+    void star_masks(int star);
+    // The pass of every AI empire, highest first; returns the ships it took out of service (mode set to free,
+    // slot 0xFFFF); the caller releases their officers.
+    [[nodiscard]] std::vector<int> colonise_pass();
+
     // ---- parts of the planner, public for tests
     // The library sort of the original's runtime (unstable: the order of equal items depends on the array's
     // alignment), on pops of colony `c` from `start`, `count` items.
@@ -146,6 +157,7 @@ private:
 
     EconomyState& s_;
     Economy econ_;
+    const EconomyRules& er_;
     const AiRules& r_;
     AiData data_{};
 };
