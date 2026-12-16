@@ -1,0 +1,70 @@
+# Project website (issue #64, docs/design/website-plan.md): builds website/ with Astro Starlight and deploys it to
+# GitHub Pages (https://kejoat.github.io/open-moo2/). Runs only when the website or this file changes; pull requests
+# only build, pushes to main build and deploy. Deploying needs Pages switched on once in the repository settings
+# (source: GitHub Actions). Hosted runner: the job needs no game data and never gets any. Local equivalent:
+# website/README.md.
+name: Website
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "website/**"
+      - ".github/workflows/pages.yml"
+  pull_request:
+    branches: [main]
+    paths:
+      - "website/**"
+      - ".github/workflows/pages.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# One deployment at a time; a running deployment is not cancelled.
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: build website
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # website-only pushes start no CI run (ci.yml paths-ignore), so the game-data guard runs here too
+      - name: Guard (no game data, website pictures only own art)
+        run: python3 -I scripts/ci/check_no_game_data.py --verbose
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: website/package-lock.json
+      - name: Install (exact versions from package-lock.json)
+        working-directory: website
+        run: npm ci
+      - name: Check (types, every page in both languages)
+        working-directory: website
+        run: npm run check
+      - name: Build (fails on broken internal links)
+        working-directory: website
+        run: npm run build
+      - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
+        if: github.event_name != 'pull_request'
+        with:
+          path: website/dist
+
+  deploy:
+    name: deploy to GitHub Pages
+    if: github.event_name != 'pull_request'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1

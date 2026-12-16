@@ -1,0 +1,42 @@
+---
+title: Install and first start
+description: There is no OpenMOO2 release yet. What you will need, what the current development build can do and where it keeps the game data it imports.
+sidebar:
+  order: 1
+---
+
+:::note[No release yet]
+There is no OpenMOO2 release to download yet (state of 2026-12-16). Windows and Linux packages are planned for
+version 1.0; this page will explain them once the first release is out. Until then OpenMOO2 can only be built from
+its source code, which is meant for developers.
+:::
+
+## What you will need
+
+- **Your own copy of Master of Orion II.** OpenMOO2 contains nothing of the original game. It reads the game's data
+  files (graphics, sounds, music, texts) from your installation. Which copies work: [Supported
+  versions](/open-moo2/start/versions/).
+- **Windows or Linux.** These are the two platforms OpenMOO2 is built and tested for.
+
+## What the current build can do
+
+Developers who build OpenMOO2 from source (instructions in
+[`docs/building.md`](https://github.com/kejoat/open-moo2/blob/main/docs/building.md)) get two programs:
+
+- **`openmoo2-tool import run`** finds your copy of the game, recognises its version and copies the data files
+  OpenMOO2 needs into its own data folder. Every copy is checked after it is written. Only the game's data archives
+  are copied, never programs, saves or settings, and your installation is only read, never changed.
+- **`openmoo2 --load SAVE1.GAM`** shows the galaxy map of a save from your own game (version 1.31), read only. The
+  game itself is not playable yet; the project status on the [home page](/open-moo2/) shows how far each part is.
+
+## Where the imported data goes
+
+| System | Data folder |
+| --- | --- |
+| Windows | `%APPDATA%\OpenMOO2\data` |
+| Linux | `~/.local/share/OpenMOO2/data` (or below `$XDG_DATA_HOME`) |
+
+A different folder can be given with `--data-dir` or the environment variable `OPENMOO2_DATA_DIR`. Running the import
+a second time skips every file that is already there and correct, and `openmoo2-tool import verify` checks the folder
+against the list written during the import. The full reference of the import command, with all options and messages,
+is [`docs/tools/import.md`](https://github.com/kejoat/open-moo2/blob/main/docs/tools/import.md) in the repository.

@@ -1,0 +1,91 @@
+---
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+/*
+ * Compact left navigation (design: round 3 mockup 02, a4-style): Home, then the sections grouped like the rings of the
+ * home page map. Only the section of the current page is open (exclusive <details>), so the list fits a screen
+ * without scrolling. Sections without pages yet are listed as planned, without a link. Search, language and theme stay in the top bar, also on phones.
+ */
+import { RINGS, SECTIONS, langOf } from '../data/site';
+
+type Entry = (typeof Astro.locals.starlightRoute.sidebar)[number];
+type Link = Extract<Entry, { type: 'link' }>;
+type Group = Extract<Entry, { type: 'group' }>;
+
+const lang = langOf(Astro.locals.starlightRoute.lang);
+const { sidebar } = Astro.locals.starlightRoute;
+const home = sidebar.find((e): e is Link => e.type === 'link');
+const groups = sidebar.filter((e): e is Group => e.type === 'group');
+const links = (g: Group): Link[] => g.entries.flatMap((e) => (e.type === 'link' ? [e] : links(e)));
+
+// astro.config.mjs builds one group per section with pages, in the order of sections.json
+const live = SECTIONS.filter((s) => s.pages.length > 0);
+if (live.length !== groups.length) {
+	throw new Error(`Sidebar: ${groups.length} sidebar groups but ${live.length} sections with pages in sections.json`);
+}
+const groupOf = new Map(live.map((s, i) => [s.slot, groups[i]!]));
+const planned = lang === 'de' ? 'geplant' : 'planned';
+---
+
+<ul class="mo-nav">
+	{
+		home && (
+			<li class="mo-nav-home">
+				<a href={home.href} aria-current={home.isCurrent ? 'page' : undefined}>{home.label}</a>
+			</li>
+		)
+	}
+	{
+		RINGS.map((ring, r) => (
+			<li class="mo-nav-group">
+				<p class="mo-nav-gh" id={`mo-ng-${r}`}>{ring[lang]}</p>
+				<ul aria-labelledby={`mo-ng-${r}`}>
+					{SECTIONS.filter((s) => s.ring === r + 1).map((s) => {
+						const g = groupOf.get(s.slot);
+						if (!g) {
+							return (
+								<li class="mo-nav-sec is-planned">
+									<span class="mo-nav-plan">
+										{s[lang].title}
+										<span class="mo-nav-tag">{planned}</span>
+									</span>
+								</li>
+							);
+						}
+						const items = links(g);
+						const open = items.some((l) => l.isCurrent);
+						return (
+							<li class="mo-nav-sec">
+								<details name="mo-nav" open={open}>
+									<summary>
+										<span>{g.label}</span>
+										<span class="mo-nav-c" aria-hidden="true">{items.length}</span>
+									</summary>
+									<ul class="mo-nav-l1">
+										{items.map((l) => (
+											<li>
+												<a href={l.href} aria-current={l.isCurrent ? 'page' : undefined}>
+													{l.label}
+												</a>
+											</li>
+										))}
+									</ul>
+								</details>
+							</li>
+						);
+					})}
+				</ul>
+			</li>
+		))
+	}
+</ul>
+
+<script>
+	// one open section at a time also where <details name> is not supported yet
+	const all = [...document.querySelectorAll<HTMLDetailsElement>('.mo-nav details')];
+	all.forEach((d) =>
+		d.addEventListener('toggle', () => {
+			if (d.open) all.forEach((o) => o !== d && (o.open = false));
+		}),
+	);
+</script>

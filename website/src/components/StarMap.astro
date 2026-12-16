@@ -1,0 +1,123 @@
+---
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+/*
+ * Home page star map (design: round 3 mockup 02): an isometric galaxy of irregular regions, one per top-level section.
+ * The whole region is the link; it selects the section's panel below the map in place (SectionPanes.astro, script
+ * there). Geometry and label spots come from src/data/starmap.json (scripts/make_art.py); a system's planets are the
+ * section's pages. No own stars: the site's starfield shows through the transparent fills.
+ */
+import map from '../data/starmap.json';
+import { RINGS, SECTIONS, type Lang } from '../data/site';
+
+interface Props {
+	lang: Lang;
+}
+const { lang } = Astro.props;
+const de = lang === 'de';
+const K = map.k;
+const n = (x: number) => (Math.round(x * 10) / 10).toString();
+
+/** Same as system_size() in scripts/make_art.py. */
+const systemSize = (pages: number) => {
+	const r = 4 + Math.min(pages, 12) * 0.45;
+	return { r, o1: r + 11, o2: pages > 5 ? r + 21 : r + 11 };
+};
+const WHERE = de ? ['innen', 'Mitte', 'außen'] : ['inner', 'middle', 'outer'];
+
+const regions = SECTIONS.map((s, i) => {
+	const geo = map.regions[s.slot as keyof typeof map.regions];
+	const label = geo.labels[lang];
+	const pages = s.pages.length;
+	if (label.title !== s[lang].title.toUpperCase() || label.sizeClass !== (pages > 5 ? 1 : 0)) {
+		throw new Error(`StarMap: label spot of "${s[lang].title}" is out of date: run py -3 -I scripts/make_art.py`);
+	}
+	const { r, o1, o2 } = systemSize(pages);
+	const orbits = pages > 5 ? [o1, o2] : [o1];
+	const planets = Array.from({ length: pages }, (_, k) => {
+		const orb = orbits.length === 1 || k % 2 === 0 ? o1 : o2;
+		const t = -Math.PI / 2 + (k * 2 * Math.PI) / pages + (orb === o2 && orbits.length > 1 ? 0.35 : 0);
+		return { x: label.x + orb * Math.cos(t), y: label.y + orb * K * Math.sin(t) };
+	});
+	const count = pages ? (de ? `${pages} ${pages === 1 ? 'SEITE' : 'SEITEN'}` : `${pages} ${pages === 1 ? 'PAGE' : 'PAGES'}`) : de ? 'GEPLANT' : 'PLANNED';
+	const ring = RINGS[s.ring - 1]![lang];
+	const amount = pages ? (de ? `${pages} ${pages === 1 ? 'Seite' : 'Seiten'}.` : `${pages} ${pages === 1 ? 'page' : 'pages'}.`) : de ? 'Geplant.' : 'Planned.';
+	const aria = de
+		? `${s.de.title}: ${s.de.blurb} ${amount} Region ${i + 1} von ${SECTIONS.length}, Ring ${WHERE[s.ring - 1]} (${ring}).`
+		: `${s.en.title}: ${s.en.blurb} ${amount} Region ${i + 1} of ${SECTIONS.length}, ${WHERE[s.ring - 1]} ring (${ring}).`;
+	const [tc, tp] = geo.tint as [string, number];
+	return { s, geo, label, pages, r, orbits, planets, count, aria, fill: `color-mix(in srgb,var(--mo-${tc}) ${tp}%,transparent)` };
+});
+
+const [vx, vy, vw, vh] = map.viewBox as [number, number, number, number];
+const [lx, ly] = map.legend as [number, number];
+const legend: [string, string][] = [
+	['hint', de ? 'REGION ANKLICKEN: SEITEN UNTEN' : 'CLICK A REGION: PAGES BELOW'],
+	['', de ? 'PLANETEN = SEITEN' : 'PLANETS = PAGES'],
+	['', de ? 'SCHRAFFIERT = GEPLANT' : 'HATCHED = PLANNED'],
+	['hd', de ? 'RINGE' : 'RINGS'],
+	...RINGS.map((rg, i) => ['', `${WHERE[i]!.toUpperCase()} · ${rg[lang].toUpperCase()}`] as [string, string]).reverse(),
+];
+---
+
+<svg
+	class="mo-map"
+	viewBox={`${vx} ${vy} ${vw} ${vh}`}
+	preserveAspectRatio="xMidYMid meet"
+	role="group"
+	aria-labelledby="mo-chart-h mo-chart-keys"
+	style={`--name-fs:${map.nameSize}px;--count-fs:${map.countSize}px`}
+>
+	<defs>
+		<pattern id="mo-hatch" width="9" height="9" patternUnits="userSpaceOnUse" patternTransform="rotate(35)">
+			<line x1="0" y1="0" x2="0" y2="9" class="hatch-l"></line>
+		</pattern>
+	</defs>
+	<ellipse class="frame" aria-hidden="true" cx="0" cy="0" rx={map.frame[0]} ry={map.frame[1]}></ellipse>
+	<g class="hub" aria-hidden="true">
+		<path class="hub-disc" d={map.hub}></path>
+		<circle class="pulse" cx="0" cy="-8" r="11"></circle>
+		<circle class="core" cx="0" cy="-8" r="6"></circle>
+		<circle class="ring" cx="0" cy="-8" r="11"></circle>
+		<text x="0" y="21" text-anchor="middle">{de ? 'START' : 'HOME'}</text>
+	</g>
+	{
+		regions.map((g) => (
+			<a
+				class:list={['zone', `r${g.s.ring}`, { planned: !g.pages }]}
+				href={`#s-${g.s.slot}`}
+				data-id={g.s.slot}
+				aria-label={g.aria}
+				style={`--tint:${g.fill}`}
+			>
+				<path class="cell" d={g.geo.cell}></path>
+				{!g.pages && <path class="hatch" d={g.geo.cell}></path>}
+				<path class="fring" d={g.geo.focus}></path>
+				<g class="sysg">
+					{g.orbits.map((o) => (
+						<ellipse class="orbit" cx={g.label.x} cy={g.label.y} rx={n(o)} ry={n(o * K)}></ellipse>
+					))}
+					{g.planets.map((p) => (
+						<circle class="planet" cx={n(p.x)} cy={n(p.y)} r="2.6"></circle>
+					))}
+					<circle class="core" cx={g.label.x} cy={g.label.y} r={n(g.r)}></circle>
+				</g>
+				<text class="name" x={g.label.name[0]} y={g.label.name[1]} text-anchor={g.label.anchor}>
+					{g.label.title}
+				</text>
+				<text class="count" x={g.label.count[0]} y={g.label.count[1]} text-anchor={g.label.anchor}>
+					{g.count}
+				</text>
+			</a>
+		))
+	}
+	<g class="rkey" aria-hidden="true">
+		{
+			legend.map(([cls, t], i) => (
+				<text class={cls || undefined} x={lx} y={n(ly + i * 15)} text-anchor="end">
+					{t}
+				</text>
+			))
+		}
+	</g>
+</svg>

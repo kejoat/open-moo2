@@ -4,8 +4,13 @@
 
 Checks the files tracked by git (what a push publishes). Run: python3 -I scripts/ci/check_no_game_data.py [--verbose]
 Mirrors the safety net in .gitignore; keep both in sync.
+
+Website (#64, website-plan.md section 6): `website/` holds no pictures except the project's own art (OWN_ART), and no
+fonts, sounds or videos as files (fonts come from npm packages at build time). Screenshots of the running game live
+only in `docs/screenshots/` and each one must be listed in `docs/screenshots/LIST.md` (curated, with the credit line).
 """
 import argparse
+import functools
 import logging
 import re
 import subprocess
@@ -25,6 +30,14 @@ BAD_PREFIXES = (
     "original/imports/", "local/", ".claude/", "dumps/", "snapshots/", "extracted/", "assets-extracted/",
 )
 BAD_NAMES = {"CLAUDE.md", "STATUS.md", ".mcp.json"}
+IMAGE_EXTENSIONS = {".png", ".jpg", ".jpeg", ".gif", ".webp", ".avif", ".bmp", ".ico", ".svg", ".tif", ".tiff"}
+MEDIA_EXTENSIONS = {".woff", ".woff2", ".ttf", ".otf", ".fon", ".fnt", ".wav", ".mp3", ".ogg", ".flac", ".mp4", ".webm",
+                    ".avi", ".mov"}
+# own drawings of the project (never cut from or modelled closely on the game's art)
+OWN_ART_FILES = {"website/public/favicon.svg"}
+OWN_ART_DIRS = ("website/src/assets/art/",)
+SCREENSHOT_DIR = "docs/screenshots/"
+SCREENSHOT_LIST = "docs/screenshots/LIST.md"
 # Built from pieces so this file does not match its own pattern.
 PROVENANCE = re.compile("|".join(["exo" + "dos", "total dos" + " collection", r"\b" + "td" + "c" + r"\b", "abandon" + "ware"]), re.I)
 
@@ -46,6 +59,30 @@ def check_path(path: str) -> str | None:
             return f"forbidden folder '{prefix}'"
     if p.name in BAD_NAMES:
         return f"AI/workflow file '{p.name}' must stay local"
+    return check_media(path, suffix, listed_screenshots())
+
+
+@functools.cache
+def listed_screenshots() -> frozenset[str]:
+    """File names listed in docs/screenshots/LIST.md (any word ending in an image extension)."""
+    try:
+        with open(SCREENSHOT_LIST, encoding="utf-8") as f:
+            text = f.read()
+    except OSError:
+        return frozenset()
+    return frozenset(m.lower() for m in re.findall(r"[\w.-]+", text) if PurePosixPath(m).suffix.lower() in IMAGE_EXTENSIONS)
+
+
+def check_media(path: str, suffix: str, screenshots: frozenset[str]) -> str | None:
+    """Pictures only as own art or listed screenshots; no font, sound or video files on the website."""
+    if path.startswith("website/"):
+        if suffix in MEDIA_EXTENSIONS:
+            return f"font/sound/video file '{suffix}' in website/ (fonts come from npm packages, never from the game)"
+        if suffix in IMAGE_EXTENSIONS and path not in OWN_ART_FILES and not path.startswith(OWN_ART_DIRS):
+            return (f"picture in website/ outside the own-art places ({', '.join(sorted(OWN_ART_FILES) + list(OWN_ART_DIRS))}); "
+                    f"screenshots belong in {SCREENSHOT_DIR} and in {SCREENSHOT_LIST}")
+    if path.startswith(SCREENSHOT_DIR) and suffix in IMAGE_EXTENSIONS and PurePosixPath(path).name.lower() not in screenshots:
+        return f"screenshot not listed in {SCREENSHOT_LIST} (only curated captures with the credit line)"
     return None
 
 

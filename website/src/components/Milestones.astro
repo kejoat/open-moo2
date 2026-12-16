@@ -1,0 +1,30 @@
+---
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+/* Table of the remake milestones (same data as the status card on the home page: src/data/site.ts). */
+import { MILESTONES, STATE_LABEL, langOf } from '../data/site';
+
+const lang = langOf(Astro.locals.starlightRoute.lang);
+const de = lang === 'de';
+---
+
+<table class="mo-milestones">
+	<thead>
+		<tr>
+			<th scope="col">{de ? 'Meilenstein' : 'Milestone'}</th>
+			<th scope="col">{de ? 'Stand' : 'State'}</th>
+		</tr>
+	</thead>
+	<tbody>
+		{
+			MILESTONES.map((m) => (
+				<tr>
+					<td>
+						{m.id} {m[lang]}
+					</td>
+					<td class={`st st-${m.state}`}>{STATE_LABEL[m.state][lang]}</td>
+				</tr>
+			))
+		}
+	</tbody>
+</table>

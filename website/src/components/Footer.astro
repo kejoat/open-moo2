@@ -1,0 +1,36 @@
+---
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+/* Starlight's footer (edit link, previous/next) plus the project note: licence, not affiliated, own copy needed. */
+import Default from '@astrojs/starlight/components/Footer.astro';
+import { page } from '../lib/paths';
+import { REPO, langOf } from '../data/site';
+
+const lang = langOf(Astro.locals.starlightRoute.lang);
+const legal = page(lang, '/about/legal/');
+const imprint = page(lang, '/about/imprint/');
+const license = `${REPO}/blob/main/LICENSE`;
+---
+
+<Default />
+<div class="mo-foot">
+	{
+		lang === 'de' ? (
+			<p>
+				OpenMOO2 ist ein Fanprojekt unter der <a href={license}>AGPL-3.0</a>. Nicht mit den Rechteinhabern des
+				Originalspiels verbunden und nicht von ihnen unterstützt. Du brauchst deine eigene Kopie des Spiels; diese
+				Seite enthält keine Spieldaten.
+			</p>
+		) : (
+			<p>
+				OpenMOO2 is a fan project under the <a href={license}>AGPL-3.0</a>. Not affiliated with or endorsed by the
+				rights holders of the original game. You need your own copy of the game; this site contains no game data.
+			</p>
+		)
+	}
+	<ul class="mo-foot-links">
+		<li><a href={legal}>{lang === 'de' ? 'Rechtliches' : 'Legal'}</a></li>
+		<li><a href={imprint}>{lang === 'de' ? 'Impressum' : 'Imprint'}</a></li>
+		<li><a href={REPO}>GitHub</a></li>
+	</ul>
+</div>

@@ -1,0 +1,51 @@
+---
+title: Supported versions
+description: Which copies of Master of Orion II the OpenMOO2 import recognises, from the box CDs to the GOG and Steam versions, and what to know about each.
+sidebar:
+  order: 2
+---
+
+OpenMOO2 needs your own copy of the game. The import recognises the version of your copy by checking every data file
+against a table of known files (by their SHA-256 hash), so it does not matter where the files are or which store
+installed them. OpenMOO2's Classic mode is built to play like the last official version, 1.31. Its rules come from
+OpenMOO2's own rule tables, never from the game's program file, so the game will not depend on which supported copy
+you have.
+
+## Recognised copies
+
+| Your copy | Recognised as | What to know |
+| --- | --- | --- |
+| GOG or Steam version, English | `digital-1.40b-en` | the 1.31 data with seven revised data files |
+| GOG or Steam version, German | `digital-1.31-de` | the official German 1.31 |
+| Box CD 1.31 (copied to a folder or as a disc image) | `cd-1.31` | all text languages; the English texts on this CD are still those of 1.30 (see below) |
+| English 1.31 installation, also with the community 1.50 patch | `installed-1.31-en` | the 1.50 patch adds its own files and changes none of the original data files, so the import reads the original data |
+| Box CD 1.30 or 1.1, installation 1.2 | `cd-1.30`, `cd-1.1`, `installed-1.2-en` | imported with a warning: some data files differ from 1.31 |
+
+Disc images can be given directly: ISO, BIN/CUE, IMG/CCD and MDF/MDS. A copy that matches none of these well enough is
+not imported unless you ask for it with `--allow-unknown`.
+
+## Facts about the GOG and Steam versions
+
+Checked by comparing the files of both versions (2026-12-13):
+
+- **Both carry the same game files**, bit for bit. They differ only in the DOSBox package around the game (DOSBox
+  version, sound settings, where saves are kept).
+- **GOG's version choice "1.31" has the same game files as its choice "1.40b".** Only the DOSBox package differs. For
+  the import the choice therefore makes no difference; only the language does.
+- The English versions start a community update of the DOS program (1.40b23), the German versions the official German
+  1.31 program. OpenMOO2 never uses the game's program file, only its data files, so this does not change the game
+  OpenMOO2 plays.
+
+## Finding your copy
+
+Without a folder given, the import looks for the GOG version (Windows: GOG's registry entry; Linux: the usual Heroic,
+Lutris and Wine places) and the Steam version (Steam's list of libraries on Windows and Linux). Any other copy (a
+folder, a disc image) is given with `--source`. Several sources can be given at once; the first is the main source.
+
+## English 1.31 texts
+
+The 1.31 box CDs still carry the English texts of version 1.30. If your main source is such a CD, add an English 1.31
+installation (for example the English GOG or Steam version) as a second `--source`: the import then takes the six
+English text files from it, each checked against the hash of the official 1.31 file. The official English 1.31 patch
+archive is also accepted as a source, but it only contains two of the six files. Without an English 1.31 source the
+import keeps the 1.30 texts and says so once.

@@ -16,5 +16,27 @@ Libraries (fetched with vcpkg, not part of this repository; versions pinned by t
 Their licence texts come with the packages under `vcpkg_installed/<triplet>/share/<port>/copyright`. Release packages
 will ship them (work item of the packaging milestone).
 
+## Website (`website/`, issue #64)
+
+npm packages, installed from `website/package-lock.json` at build time (not part of this repository); only the built
+pages, the fonts and the search script are published. Checked 2026-12-16: `npm audit signatures` verified the registry
+signatures of all 374 packages, no package has an install script, publishers are the projects' own npm accounts.
+
+| Package | Version | Used for | Licence |
+|---|---|---|---|
+| [Astro](https://astro.build/) (`astro`) | 7.4.14 | static site generator | MIT |
+| [Starlight](https://starlight.astro.build/) (`@astrojs/starlight`) | 0.43.2 | documentation theme (brings [Pagefind](https://pagefind.app/) 1.6.0 for the search, MIT) | MIT |
+| [`starlight-links-validator`](https://github.com/HiDeoo/starlight-links-validator) | 0.27.1 | build fails on broken internal links | MIT |
+| [Space Grotesk](https://github.com/floriankarsten/space-grotesk) (`@fontsource-variable/space-grotesk`) | 5.3.0 | heading font, self-hosted | SIL OFL 1.1 |
+| [IBM Plex Sans](https://github.com/IBM/plex) (`@fontsource-variable/ibm-plex-sans`) | 5.3.0 | body font, self-hosted | SIL OFL 1.1 |
+| [Fira Code](https://github.com/tonsky/FiraCode) (`@fontsource-variable/fira-code`) | 5.3.0 | code font, self-hosted | SIL OFL 1.1 |
+| `@astrojs/check`, `typescript` | 0.9.12, 6.0.3 | type check (development only) | MIT, Apache-2.0 |
+
+The font licence texts are in `website/public/licenses/` and published with the site. The other packages in the
+lock file are dependencies of these (MIT, ISC, BSD, Apache-2.0 and similar; the build tools `lightningcss` (MPL-2.0)
+and `sharp`'s libvips binaries (LGPL-3.0-or-later) are used only during the build and are not published). Known
+advisory: `npm audit` reports a moderate issue in `css-what` (used through Astro's SVG optimiser at build time only,
+on the project's own files; no fixed version within Astro's range yet).
+
 Game data (graphics, sounds, music, texts) of *Master of Orion II* is not part of this project and is never
 distributed; the program uses the player's own copy.

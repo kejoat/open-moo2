@@ -1,0 +1,20 @@
+---
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+/*
+ * Starlight's early theme script, changed so that the navy (dark) look is the default (the owner's chosen design);
+ * light only when the visitor picked it with the toggle. Inlined on purpose to avoid a flash of the wrong colours.
+ */
+---
+
+<script is:inline>
+	(() => {
+		let stored = null;
+		try {
+			stored = localStorage.getItem('starlight-theme');
+		} catch {
+			// storage blocked: default look
+		}
+		document.documentElement.dataset.theme = stored === 'light' ? 'light' : 'dark';
+	})();
+</script>

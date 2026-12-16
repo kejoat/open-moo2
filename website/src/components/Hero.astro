@@ -1,0 +1,101 @@
+---
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+/*
+ * Home page (design: round 3 mockup 02): title and pitch with a facts card, then the star map with the project status
+ * card in the same row, then the panel of the selected section. The page's Markdown follows below.
+ */
+import StarMap from './StarMap.astro';
+import StatusPanel from './StatusPanel.astro';
+import SectionPanes from './SectionPanes.astro';
+import { REPO, langOf } from '../data/site';
+import { page } from '../lib/paths';
+
+const lang = langOf(Astro.locals.starlightRoute.lang);
+const de = lang === 'de';
+const { data } = Astro.locals.starlightRoute.entry;
+const { title = data.title, tagline } = data.hero || {};
+
+const T = de
+	? {
+			kicker: 'Open-Source-Remake',
+			pitch:
+				'OpenMOO2 ist ein quelloffenes Remake von Master of Orion II: Battle at Antares (1996) für Windows und Linux, in Arbeit. Es spielt mit deiner eigenen Kopie des Originals: Die Daten werden aus deiner Installation gelesen, vom Spiel ist nichts enthalten.',
+			cta: [
+				['Installation und erster Start', '/start/install/'],
+				['Unterstützte Versionen', '/start/versions/'],
+				['Projektstand', '/remake/status/'],
+			],
+			facts: 'Auf einen Blick',
+			version: 'Version',
+			none: 'noch keine',
+			platforms: 'Plattformen',
+			planned: 'Windows, Linux (geplant)',
+			licence: 'Lizenz',
+			source: 'Quellcode',
+			own: 'Du brauchst deine eigene Kopie des Originalspiels. Vom Spiel ist hier nichts enthalten.',
+			mapH: 'Bereiche',
+			keys: 'Jede Region ist ein Bereich der Seite. Klicke sie an oder drücke Enter, um ihre Seiten unter der Karte zu zeigen. Tab oder die Pfeiltasten wechseln zwischen den Regionen.',
+		}
+	: {
+			kicker: 'Open-source remake',
+			pitch:
+				'OpenMOO2 is an open-source remake of Master of Orion II: Battle at Antares (1996) for Windows and Linux, in the making. It plays with your own copy of the original: the data is read from your installation, nothing of the game is included.',
+			cta: [
+				['Install and first start', '/start/install/'],
+				['Supported versions', '/start/versions/'],
+				['Project status', '/remake/status/'],
+			],
+			facts: 'At a glance',
+			version: 'Version',
+			none: 'no release yet',
+			platforms: 'Platforms',
+			planned: 'Windows, Linux (planned)',
+			licence: 'Licence',
+			source: 'Source code',
+			own: 'You need your own copy of the original game. Nothing of the game is included here.',
+			mapH: 'Sections',
+			keys: 'Each region is a section of the site. Click it, or press Enter on it, to show its pages below the map. Tab or the arrow keys move between regions.',
+		};
+---
+
+<div class="mo-home">
+	<section class="mo-hero" aria-labelledby="_top">
+		<div>
+			<p class="kicker">{T.kicker}</p>
+			<h1 id="_top" data-page-title set:html={title} />
+			{tagline && <p class="tag" set:html={tagline} />}
+			<p class="pitch">{T.pitch}</p>
+			<div class="cta">
+				{T.cta.map(([label, path], i) => (
+					<a class:list={['mo-btn', { 'mo-btn-primary': i === 0 }]} href={page(lang, path!)}>
+						{label}
+					</a>
+				))}
+			</div>
+		</div>
+		<aside class="mo-tile mo-facts" aria-labelledby="mo-facts-h">
+			<h2 id="mo-facts-h">{T.facts}</h2>
+			<dl>
+				<div><dt>{T.version}</dt><dd>{T.none}</dd></div>
+				<div><dt>{T.platforms}</dt><dd>{T.planned}</dd></div>
+				<div><dt>{T.licence}</dt><dd>AGPL-3.0-only</dd></div>
+				<div><dt>{T.source}</dt><dd><a href={REPO}>GitHub</a></dd></div>
+			</dl>
+			<p class="own">
+				<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M12 11v6M12 7.5v.5"></path></svg>
+				<span>{T.own}</span>
+			</p>
+		</aside>
+	</section>
+
+	<div class="mo-navrow">
+		<nav class="mo-chart" aria-labelledby="mo-chart-h">
+			<h2 id="mo-chart-h" class="sr-only">{T.mapH}</h2>
+			<p class="sr-only" id="mo-chart-keys">{T.keys}</p>
+			<div class="mo-mapwrap"><StarMap lang={lang} /></div>
+		</nav>
+		<StatusPanel lang={lang} />
+	</div>
+	<SectionPanes lang={lang} />
+</div>

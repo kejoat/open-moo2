@@ -1,0 +1,151 @@
+---
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+/*
+ * The sections below the map: one panel per section, the selected one is shown in place (one grid cell, so switching
+ * never changes the height or the scroll position). The script selects a panel from a map click, the address hash
+ * (#s-<slot>, history.pushState) or the back button. Without JavaScript every panel is shown and the regions are
+ * plain links to them. Under 760 px the map and the panels give way to a plain list of all sections.
+ */
+import { getCollection } from 'astro:content';
+import { DEFAULT_SECTION, RINGS, SECTIONS, type Lang } from '../data/site';
+import { page } from '../lib/paths';
+
+interface Props {
+	lang: Lang;
+}
+const { lang } = Astro.props;
+const de = lang === 'de';
+const docs = await getCollection('docs');
+const titleOf = (slug: string) => {
+	const id = de ? `de/${slug}` : slug;
+	const entry = docs.find((d) => d.id === id);
+	if (!entry) throw new Error(`SectionPanes: no page ${id} for a section in sections.json`);
+	return entry.data.title;
+};
+const sections = SECTIONS.map((s, i) => ({
+	s,
+	n: String(i + 1).padStart(2, '0'),
+	ring: RINGS[s.ring - 1]![lang],
+	pages: s.pages.map((p) => ({ href: page(lang, `/${p}/`), title: titleOf(p) })),
+}));
+const amount = (k: number) => (de ? `${k} ${k === 1 ? 'Seite' : 'Seiten'}` : `${k} ${k === 1 ? 'page' : 'pages'}`);
+const plannedText = de
+	? 'Geplant: die Seiten folgen, sobald die Arbeit so weit ist. Auf der Seite steht nur Geprüftes.'
+	: 'Planned: the pages follow as the work gets there. The site only shows what has been checked.';
+---
+
+<section class="mo-tile mo-panes" aria-label={de ? 'Seiten des gewählten Bereichs' : 'Pages of the selected section'} data-default={DEFAULT_SECTION}>
+	<p class="sr-only" id="mo-sec-live" aria-live="polite"></p>
+	<div class="panes">
+		{
+			sections.map(({ s, n, ring, pages }) => (
+				<section
+					class:list={['sec-pane', { 'is-sel': s.slot === DEFAULT_SECTION }]}
+					id={`s-${s.slot}`}
+					data-title={s[lang].title}
+					data-count={pages.length ? amount(pages.length) : de ? 'geplant' : 'planned'}
+					aria-labelledby={`sh-${s.slot}`}
+				>
+					<div class="pane-h">
+						<p class="kicker">
+							{de ? 'Bereich' : 'Section'} {n} · {ring} · {pages.length ? amount(pages.length) : de ? 'geplant' : 'planned'}
+						</p>
+						<h3 id={`sh-${s.slot}`}>{s[lang].title}</h3>
+						<p>{s[lang].blurb}</p>
+						{pages.length > 0 && (
+							<a class="mo-btn pane-go" href={pages[0]!.href}>
+								{de ? `${s.de.title} öffnen` : `Open ${s.en.title}`} &#8594;
+							</a>
+						)}
+					</div>
+					{pages.length > 0 ? (
+						<ul class="pane-pages">
+							{pages.map((p) => (
+								<li>
+									<a href={p.href}>{p.title}</a>
+								</li>
+							))}
+						</ul>
+					) : (
+						<p class="pane-planned">{plannedText}</p>
+					)}
+				</section>
+			))
+		}
+	</div>
+</section>
+
+<h2 class="mo-list-h" id="mo-list-h">{de ? 'Bereiche' : 'Sections'}</h2>
+<ol class="mo-list" aria-labelledby="mo-list-h">
+	{
+		sections.map(({ s, pages }) => (
+			<li class:list={{ planned: !pages.length }}>
+				<h3>
+					{pages.length ? <a href={pages[0]!.href}>{s[lang].title}</a> : s[lang].title}
+					{!pages.length && <span class="mo-tag">{de ? 'geplant' : 'planned'}</span>}
+				</h3>
+				<p>{s[lang].blurb}</p>
+				{pages.length > 0 && (
+					<ul class="chips">
+						{pages.map((p) => (
+							<li>
+								<a href={p.href}>{p.title}</a>
+							</li>
+						))}
+					</ul>
+				)}
+			</li>
+		))
+	}
+</ol>
+
+<script>
+	const zones = [...document.querySelectorAll<SVGAElement>('.mo-map .zone')];
+	const panes = [...document.querySelectorAll<HTMLElement>('.mo-panes .sec-pane')];
+	const live = document.getElementById('mo-sec-live');
+	const DEF = document.querySelector<HTMLElement>('.mo-panes')?.dataset.default ?? '';
+	let cur: string | null = null;
+
+	if (zones.length && panes.length) {
+		document.documentElement.classList.add('mo-js-panes');
+		const idOf = (h: string) => {
+			const m = /^#s-([a-z]+)$/.exec(h || '');
+			return m && document.getElementById(`s-${m[1]}`) ? m[1]! : null;
+		};
+		const select = (id: string, say: boolean) => {
+			cur = id;
+			panes.forEach((p) => p.classList.toggle('is-sel', p.id === `s-${id}`));
+			zones.forEach((a) => {
+				const on = a.dataset.id === id;
+				a.classList.toggle('is-sel', on);
+				if (on) a.setAttribute('aria-current', 'true');
+				else a.removeAttribute('aria-current');
+			});
+			const p = document.getElementById(`s-${id}`);
+			if (say && live && p) live.textContent = `${p.dataset.title}: ${p.dataset.count}`;
+		};
+		zones.forEach((a, i) => {
+			a.addEventListener('click', (ev) => {
+				if (ev.button || ev.metaKey || ev.ctrlKey || ev.shiftKey || ev.altKey) return;
+				ev.preventDefault();
+				const id = a.dataset.id!;
+				if (id !== cur) history.pushState({ s: id }, '', `#s-${id}`);
+				select(id, true);
+			});
+			a.addEventListener('keydown', (ev) => {
+				let j = -1;
+				if (ev.key === 'ArrowRight' || ev.key === 'ArrowDown') j = (i + 1) % zones.length;
+				if (ev.key === 'ArrowLeft' || ev.key === 'ArrowUp') j = (i - 1 + zones.length) % zones.length;
+				if (ev.key === 'Home') j = 0;
+				if (ev.key === 'End') j = zones.length - 1;
+				if (j >= 0) {
+					ev.preventDefault();
+					zones[j]!.focus();
+				}
+			});
+		});
+		addEventListener('popstate', () => select(idOf(location.hash) ?? DEF, true));
+		select(idOf(location.hash) ?? DEF, false);
+	}
+</script>

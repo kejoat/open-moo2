@@ -1,0 +1,44 @@
+---
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+/* Project status card beside the map: the remake milestones as a track of dots and a list (src/data/site.ts). */
+import { MILESTONES, STATE_LABEL, STATUS_DATE, type Lang } from '../data/site';
+import { page } from '../lib/paths';
+
+interface Props {
+	lang: Lang;
+}
+const { lang } = Astro.props;
+const de = lang === 'de';
+const label = (s: keyof typeof STATE_LABEL) => STATE_LABEL[s][lang];
+---
+
+<section class="mo-tile mo-status" aria-labelledby="mo-st-h">
+	<h2 id="mo-st-h">{de ? 'Projektstand' : 'Project status'}</h2>
+	<p class="st-note">
+		{de ? `Meilensteine des Remakes bis Version 1.0, Stand ${STATUS_DATE}.` : `Remake milestones toward version 1.0, state of ${STATUS_DATE}.`}
+	</p>
+	<ol class="st-track" aria-hidden="true">
+		{
+			MILESTONES.map((m) => (
+				<li data-s={m.state} title={`${m.id} ${m[lang]}: ${label(m.state)}`}>
+					<span class="st-dot" />
+					<span>{m.id}</span>
+				</li>
+			))
+		}
+	</ol>
+	<ul class="st-list">
+		{
+			MILESTONES.map((m) => (
+				<li data-s={m.state}>
+					<span>
+						{m.id} {m[lang]}
+					</span>
+					<span class={`st st-${m.state}`}>{label(m.state)}</span>
+				</li>
+			))
+		}
+	</ul>
+	<a class="more" href={page(lang, '/remake/status/')}>{de ? 'Stand im Detail' : 'Status in detail'} &#8594;</a>
+</section>

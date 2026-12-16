@@ -1,7 +1,9 @@
 # Website and player wiki: plan (issue #64)
 
-Status: **proposal, the owner decides** (section 9). Model: the a4 project's site (`website/` of `kejoat/open-atrain4`,
-its ADR 0016). Nothing is built yet.
+Status: **decided** (owner decisions in section 9). Model: the a4 project's site (`website/` of `kejoat/open-atrain4`,
+its ADR 0016). **Skeleton built 2026-12-16** in [`website/`](../../website/README.md): theme from the chosen mockup,
+EN/DE, home with the star map and project status, install, supported versions, remake status, legal and imprint
+pages; deploy workflow `.github/workflows/pages.yml` (deploys once Pages is switched on in the repository settings).
 
 ## 1. Recommendation in short
 
@@ -31,6 +33,11 @@ parity), `npm run build` (fails on broken internal links). Pages must be switche
 data and must never get any (the `guard` job keeps checking).
 
 ## 3. Structure (sidebar groups)
+
+As built (2026-12-16, `website/src/data/sections.json`): nine sections = the nine regions of the home page map, in
+three rings. Play: Get started (install, supported versions), Player wiki, Game mechanics. Project: Remake, News, Fan
+tools. Build: Modding, Internals (formats, RE notes), About (legal, imprint). Sections without pages show as planned.
+The list below is the original proposal.
 
 1. **Home**: what OpenMOO2 is, status, "needs your own copy of the game", links to Download and Wiki.
 2. **Download and install**: releases (once the owner makes one), Windows and Linux packages, first start, Classic

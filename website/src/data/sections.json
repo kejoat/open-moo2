@@ -1,0 +1,65 @@
+{
+  "_comment": "Top-level sections of the site = the regions of the home page star map (issue #64). Read by src/data/site.ts and by scripts/make_art.py (label placement): after changing a title run `py -3 -I scripts/make_art.py`. `slot` is the map region, `ring` 1-3 from the home disc outwards, `pages` the slugs (without de/) in sidebar order; a section without pages is shown as planned.",
+  "rings": [
+    { "en": "Play", "de": "Spielen" },
+    { "en": "Project", "de": "Projekt" },
+    { "en": "Build", "de": "Bauen" }
+  ],
+  "default": "gs",
+  "sections": [
+    {
+      "slot": "gs", "ring": 1,
+      "en": { "title": "Get started", "blurb": "Install, your own game copy and the versions the import supports." },
+      "de": { "title": "Einstieg", "blurb": "Installation, deine eigene Spielkopie und die Versionen, die der Import unterstützt." },
+      "pages": ["start/install", "start/versions"]
+    },
+    {
+      "slot": "pl", "ring": 1,
+      "en": { "title": "Player wiki", "blurb": "How the game works for a player: colonies, ships, combat, diplomacy, tips." },
+      "de": { "title": "Spieler-Wiki", "blurb": "Wie das Spiel für Spieler funktioniert: Kolonien, Schiffe, Kampf, Diplomatie, Tipps." },
+      "pages": []
+    },
+    {
+      "slot": "gm", "ring": 1,
+      "en": { "title": "Game mechanics", "blurb": "Formulas and rules, each checked in the running original." },
+      "de": { "title": "Spielmechanik", "blurb": "Formeln und Regeln, jede im laufenden Original geprüft." },
+      "pages": []
+    },
+    {
+      "slot": "rm", "ring": 2,
+      "en": { "title": "Remake", "blurb": "What OpenMOO2 is, its two modes and where the work stands." },
+      "de": { "title": "Remake", "blurb": "Was OpenMOO2 ist, seine zwei Modi und wo die Arbeit steht." },
+      "pages": ["remake/status"]
+    },
+    {
+      "slot": "mp", "ring": 2,
+      "en": { "title": "News", "blurb": "Release notes and project news, once there are releases." },
+      "de": { "title": "Aktuelles", "blurb": "Versionshinweise und Projektnachrichten, sobald es Versionen gibt." },
+      "pages": []
+    },
+    {
+      "slot": "ft", "ring": 2,
+      "en": { "title": "Fan tools", "blurb": "The command-line tool for your own game data: import, archives, viewer." },
+      "de": { "title": "Werkzeuge", "blurb": "Das Kommandozeilen-Werkzeug für deine eigenen Spieldaten: Import, Archive, Betrachter." },
+      "pages": []
+    },
+    {
+      "slot": "md", "ring": 3,
+      "en": { "title": "Modding", "blurb": "Mods and scripting for the remake." },
+      "de": { "title": "Modding", "blurb": "Mods und Skripte für das Remake." },
+      "pages": []
+    },
+    {
+      "slot": "dv", "ring": 3,
+      "en": { "title": "Internals", "blurb": "File formats and how the original was examined." },
+      "de": { "title": "Interna", "blurb": "Dateiformate und wie das Original untersucht wurde." },
+      "pages": []
+    },
+    {
+      "slot": "ab", "ring": 3,
+      "en": { "title": "About", "blurb": "Licence, legal notes, credits and the imprint." },
+      "de": { "title": "Über", "blurb": "Lizenz, rechtliche Hinweise, Danksagungen und Impressum." },
+      "pages": ["about/legal", "about/imprint"]
+    }
+  ]
+}

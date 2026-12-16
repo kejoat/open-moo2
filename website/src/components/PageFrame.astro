@@ -1,0 +1,33 @@
+---
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+/*
+ * Starlight's page frame plus the starfield behind every page: three star layers (src/styles/sky.css) that scroll
+ * slower than the content (far = slowest). The offset wraps where the field repeats; with prefers-reduced-motion the
+ * stars stand still.
+ */
+import Default from '@astrojs/starlight/components/PageFrame.astro';
+---
+
+<div class="sky" aria-hidden="true"><div class="l l1"><i></i></div><div class="l l2"><i></i></div><div class="l l3"><i></i></div></div>
+<Default>
+	<slot name="header" slot="header" />
+	<slot name="sidebar" slot="sidebar" />
+	<slot />
+</Default>
+
+<script>
+	const layers = [...document.querySelectorAll<HTMLElement>('.sky .l')];
+	const reduce = matchMedia('(prefers-reduced-motion: reduce)');
+	const SPEED = [0.06, 0.14, 0.28];
+	const FIELD = 2200; // px after which the star field repeats (scripts/make_art.py)
+	const update = () => {
+		const y = window.scrollY;
+		layers.forEach((l, i) => {
+			l.style.transform = reduce.matches ? '' : `translate3d(0,${(-((y * SPEED[i]) % FIELD)).toFixed(1)}px,0)`;
+		});
+	};
+	addEventListener('scroll', update, { passive: true });
+	reduce.addEventListener('change', update);
+	update();
+</script>
