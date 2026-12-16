@@ -19,9 +19,11 @@
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/save/new_game_state.hpp"
 #include "openmoo2/save/turn_state.hpp"
+#include "openmoo2/sim/rule_options.hpp"
 #include "openmoo2/ui/assets.hpp"
 #include "openmoo2/ui/galaxy_map.hpp"
 #include "openmoo2/ui/new_game_screens.hpp"
+#include "openmoo2/ui/rules_screen.hpp"
 
 namespace openmoo2::app {
 namespace {
@@ -222,6 +224,14 @@ Expected<std::unique_ptr<ui::Screen>, std::string> start_new_game(const Options&
     }
     session.save = std::make_shared<const save::SaveFile>(std::move(*built));
     session.save_name = "new game";
+    // The chosen rule options go into the sidecar ("modified rules"); none = no sidecar content beyond the defaults.
+    session.sidecar.reset();
+    if (!session.new_game_rule_options.empty()) {
+        save::Sidecar sc;
+        sc.mode = session.game_mode;
+        sc.options = session.new_game_rule_options;
+        session.sidecar = std::move(sc);
+    }
     session.viewer = 0;
     session.save_to = content::from_utf8(options.save_to);
     session.auto_save_dir = content::from_utf8(options.auto_save_dir);
@@ -333,21 +343,43 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_main_menu(const Options&
                                    OPENMOO2_LOG_WARN("app", "new game: the rule tables are not open");
                                    return ui::Transition::stay();
                                }
-                               auto race_art = ui::load_race_select_art(*session.assets, session.rules->race);
-                               if (!race_art) {
-                                   OPENMOO2_LOG_WARN("app", "{}", race_art.error());
+                               auto rules_art = ui::load_rules_art(*session.assets);
+                               if (!rules_art) {
+                                   OPENMOO2_LOG_WARN("app", "{}", rules_art.error());
                                    return ui::Transition::stay();
                                }
-                               auto race_screen = std::make_unique<ui::RaceSelectScreen>(
-                                   std::move(*race_art),
-                                   [&options, &session, settings](std::uint8_t race) -> ui::Transition {
-                                       if (race == sim::kRaceCount) {
-                                           return choose_custom_picture(options, session, settings);
+                               const sim::RuleMode mode = session.game_mode == save::SidecarMode::classic
+                                                              ? sim::RuleMode::classic
+                                                              : sim::RuleMode::remake;
+                               const auto registry = sim::rule_option_registry();
+                               // The Rules window opens over the options screen; Accept goes on to the race selection.
+                               return ui::Transition::push(std::make_unique<ui::RulesScreen>(
+                                   std::move(*rules_art), registry, mode,
+                                   sim::preset_options(registry, mode, sim::default_preset(mode)),
+                                   [&options, &session, settings, mode,
+                                    registry](const std::vector<std::string>& chosen) -> ui::Transition {
+                                       auto valid = sim::validate_rule_options(registry, mode, chosen);
+                                       if (!valid) {
+                                           OPENMOO2_LOG_WARN("app", "{}", valid.error());
+                                           return ui::Transition::stay();
                                        }
-                                       return choose_ruler(options, session, settings, race, std::nullopt);
-                                   });
-                               race_screen->hide_portrait_until_tick();
-                               return ui::Transition::replace(std::move(race_screen)).fading(true, true);
+                                       session.new_game_rule_options = std::move(*valid);
+                                       auto race_art = ui::load_race_select_art(*session.assets, session.rules->race);
+                                       if (!race_art) {
+                                           OPENMOO2_LOG_WARN("app", "{}", race_art.error());
+                                           return ui::Transition::stay();
+                                       }
+                                       auto race_screen = std::make_unique<ui::RaceSelectScreen>(
+                                           std::move(*race_art),
+                                           [&options, &session, settings](std::uint8_t race) -> ui::Transition {
+                                               if (race == sim::kRaceCount) {
+                                                   return choose_custom_picture(options, session, settings);
+                                               }
+                                               return choose_ruler(options, session, settings, race, std::nullopt);
+                                           });
+                                       race_screen->hide_portrait_until_tick();
+                                       return ui::Transition::replace(std::move(race_screen)).fading(true, true);
+                                   }));
                            }))
                 .fading(true, false);
         })};

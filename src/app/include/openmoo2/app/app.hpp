@@ -101,6 +101,9 @@ struct Session {
     // one) is Classic. Set by open_galaxy_map; a game without a save starts in the mode of the command line.
     save::SidecarMode game_mode = save::SidecarMode::modern;
     std::optional<save::Sidecar> sidecar{};
+    // The rule options chosen in the Rules window for the game being started (sorted ids, ADR 0006); start_new_game
+    // puts them into the sidecar.
+    std::vector<std::string> new_game_rule_options{};
     struct EditionCheck;
     std::unique_ptr<EditionCheck> edition_check;
     // Starts the edition check of the data folder on its own thread (warnings arrive in the log when it is done).

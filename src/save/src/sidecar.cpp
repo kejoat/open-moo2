@@ -191,11 +191,12 @@ Expected<Sidecar, SidecarError> parse_sidecar(std::string_view text, std::string
                 fail(SidecarErrorCode::missing_key, name, 0, std::format("required key {} is missing", key))};
         }
     }
-    if (sc.mode == SidecarMode::classic &&
-        (!sc.overlays.empty() || !sc.options.empty() || sc.ruleset != kClassicRulesetId)) {
+    // Classic: the base rule set, no overlays, and only bug-fix options (ADR 0006: Classic has the bug-fix menu).
+    const bool only_fixes = std::ranges::all_of(sc.options, [](const std::string& o) { return o.starts_with("fix."); });
+    if (sc.mode == SidecarMode::classic && (!sc.overlays.empty() || !only_fixes || sc.ruleset != kClassicRulesetId)) {
         return Unexpected{fail(SidecarErrorCode::inconsistent, name, 0,
-                               std::format("a classic save has the rule set {} and no overlays or options, found "
-                                           "rule set {}, {} overlays, {} options",
+                               std::format("a classic save has the rule set {}, no overlays and only fix.* options, "
+                                           "found rule set {}, {} overlays, {} options (not all fix.*)",
                                            kClassicRulesetId, sc.ruleset, sc.overlays.size(), sc.options.size()))};
     }
     return sc;

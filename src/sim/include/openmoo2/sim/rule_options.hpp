@@ -1,0 +1,78 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+#pragma once
+// The rule options of ADR 0006 (issues #165, #156, docs/design/rule-options.md): named switches for fixes of
+// unintended bugs (`fix.<area>.<name>`, Classic and Remake) and for rule changes and enhancements (`opt.<area>.<name>`,
+// Remake only). All are off by default; "off" is exactly the original 1.31 behaviour. The set is chosen before a game
+// starts and stored in the save sidecar. Pure data and rules, no I/O.
+#include <cstddef>
+#include <cstdint>
+#include <span>
+#include <string>
+#include <string_view>
+#include <vector>
+
+#include "openmoo2/core/expected.hpp"
+
+namespace openmoo2::sim {
+
+enum class RuleMode : std::uint8_t { classic, remake };
+enum class RuleOptionKind : std::uint8_t { fix, opt };
+
+struct RuleOptionDef {
+    std::string_view id;  // "fix.<area>.<name>" or "opt.<area>.<name>": [a-z0-9-] words, one dot between the parts
+    RuleOptionKind kind = RuleOptionKind::fix;
+    // Classic "Recommended" = every implemented fix with this flag (fixes that do not change the gameplay). Remake
+    // "Recommended" = every implemented option minus those the owner removes (none so far): it ignores this flag.
+    bool recommended = false;
+    // False = a stub: the Classic behaviour it changes is not verified or the rule is not written yet. A stub is listed
+    // (greyed out in the Rules window) but refuses to be enabled and is in no preset.
+    bool implemented = false;
+    std::string_view name_en;
+    std::string_view name_de;
+    std::string_view help_en;  // what the original 1.31 does and what the option changes
+    std::string_view help_de;
+};
+
+// The built-in registry, sorted by id.
+[[nodiscard]] std::span<const RuleOptionDef> rule_option_registry() noexcept;
+[[nodiscard]] const RuleOptionDef* find_rule_option(std::span<const RuleOptionDef> registry,
+                                                    std::string_view id) noexcept;
+
+// Classic offers fixes only; Remake offers fixes and rule changes.
+[[nodiscard]] bool available_in(const RuleOptionDef& def, RuleMode mode) noexcept;
+// Offered in the mode and implemented: what a preset may switch on and the player may enable.
+[[nodiscard]] bool selectable_in(const RuleOptionDef& def, RuleMode mode) noexcept;
+
+// Classic: none / all / recommended. Remake: none / recommended / custom (all = recommended until the owner removes
+// something). `custom` is any other set.
+enum class RulePreset : std::uint8_t { none, all, recommended, custom };
+[[nodiscard]] std::string_view to_string(RulePreset preset) noexcept;
+[[nodiscard]] constexpr RulePreset default_preset(RuleMode) noexcept {
+    return RulePreset::recommended;
+}
+
+// The ids a preset switches on, sorted. `custom` gives the empty set (the caller keeps its own list).
+[[nodiscard]] std::vector<std::string> preset_options(std::span<const RuleOptionDef> registry, RuleMode mode,
+                                                      RulePreset preset);
+// The preset a sorted id list equals (none for the empty list, else all, recommended or custom; `all` wins over
+// `recommended` only if they differ).
+[[nodiscard]] RulePreset detect_preset(std::span<const RuleOptionDef> registry, RuleMode mode,
+                                       const std::vector<std::string>& enabled);
+
+// Checks a list of ids from the player, a save or a script: every id must be known, offered in the mode, implemented,
+// and listed once. Returns it sorted. Errors name the id and the reason.
+[[nodiscard]] Expected<std::vector<std::string>, std::string> validate_rule_options(
+    std::span<const RuleOptionDef> registry, RuleMode mode, std::vector<std::string> enabled);
+
+// "modified rules": any option on. With none on, the game has exactly the vanilla rule set (its hash is the
+// Classic rule set hash: options change no table, they are in the sidecar's option list).
+[[nodiscard]] inline bool rules_modified(const std::vector<std::string>& enabled) noexcept {
+    return !enabled.empty();
+}
+
+// Registry sanity (used by the tests): sorted and unique ids, id syntax matches the kind, all four texts present.
+// Returns the first problem or an empty string.
+[[nodiscard]] std::string check_registry(std::span<const RuleOptionDef> registry);
+
+}  // namespace openmoo2::sim

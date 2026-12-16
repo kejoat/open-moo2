@@ -214,3 +214,13 @@ original's DESIGN button. Keys: 1..6 switch the design slot (the app builds all 
 Read-only: the size list, the count buttons, the replacement boxes, the name field, CLEAR and BUILD are drawn but not offered. Data-gated
 test `tests/ui/ship_design_data_test.cpp` (`OPENMOO2_DESIGN_CASES`: lines `<save> <capture.png> slot=N [ignore=x,y,w,h]`), unit tests
 `tests/sim/ship_design_screen_test.cpp`, `tests/save/ship_design_screen_test.cpp`, `tests/ui/ship_design_screen_test.cpp`.
+
+## Remake-only screens (the Rules window, #156)
+
+Screens with no original counterpart (so far the Rules window, `ui::RulesScreen`) cannot be compared with captures and
+need not look like the original's pictures. Style decision (2026-12-16): they draw **flat panels and 1-pixel
+borders** with a small set of colours (background, panel, border, text, dim text, accent, selection, stub tag) that the
+screen looks up in the **new-game palette** (FONTS.LBX palette 9) with the original's colour search, so the
+original's mouse pointers and fonts keep working in Classic and Modern presentation alike, and text uses the
+original's fonts (body font 2, title font 4). They are 640x480 like every screen, take input as `InputEvent`s and are
+tested with synthetic art (no game data). Details of the window: [`rule-options.md`](rule-options.md).
