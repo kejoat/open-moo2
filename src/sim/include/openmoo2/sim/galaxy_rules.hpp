@@ -63,7 +63,7 @@ struct GalaxyRules {
         std::array<std::int32_t, 6> proximity{};
         std::array<std::int32_t, kClimateCount> climate_percent{};
         std::array<std::int32_t, 5> size_room{};
-        std::int32_t tolerant_bonus = 0, percent_cap = 0, room_round = 0, sub_room = 0, pop_tech_room = 0;
+        std::int32_t pollution_proof_bonus = 0, percent_cap = 0, room_round = 0, sub_room = 0, pop_tech_room = 0;
         RuleMatrix<4, 3> trait{};
         std::array<std::int32_t, 5> mine_yield{};
         std::int32_t third_add = 0, third_div = 0, mine_add = 0, mine_div = 0, food_normal = 0, food_poor = 0;

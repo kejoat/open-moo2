@@ -17,6 +17,9 @@ usage:
 --ignore FILE   extra ordinary words/phrases to skip (one per line, `#` comments); the committed list
                 `check_game_texts_ignore.txt` next to this file is always read (generic English words only)
 
+Pick names of the custom-race screen (RACESTUF, CUSTMSTR) are also reported in lower case and inside
+identifiers (`snake_case`), except the words marked `exact:word` in the ignore file (ordinary English words, #179).
+
 Matching: whole words or phrases, case-insensitive (space, `_` and `-` match each other inside a phrase). A name of
 ONE word is reported only when the text spells it exactly as the game table does (so ordinary lower-case words that
 also are names stay quiet) and when it is not on the ignore list. Exit code 1 when anything was found, 2 on setup errors.
@@ -39,10 +42,14 @@ log = logging.getLogger("check_game_texts")
 
 NAME_ARCHIVES = ("TECHNAME", "RACENAME", "STARNAME", "SHIPNAME", "SKILDESC", "TECHDESC")
 HERO_ARCHIVES = ("HERODATA", "HERODATF", "HERODATG", "HERODATI", "HERODATS")
+PICK_ARCHIVES = ("RACESTUF", "CUSTMSTR")  # custom-race screen: stat, government and pick names (#179)
 ESTRING_ARCHIVES = ("ESTRINGS", "ESTRFREN", "ESTRGERM", "ESTRITAL", "ESTRPOLI", "ESTRSPAN")
 RACE_NAMES = range(645, 660)  # race names (and the race 13/guardian names) inside the UI string block, all languages
 MAX_NAME_LEN = 40  # longer strings are descriptions, not names
 MIN_NAME_LEN = 4
+NEUTRAL_PHRASES = re.compile(r"Cr[e]ative (?:Commons|Voice)")  # licence name, not the pick of the same word
+EXACT_ONLY: set[str] = set()  # words of the ignore file marked `exact:word`: reported only in the table spelling
+LOOSE: set[str] = set()  # one-word pick names: also reported in lower case and inside identifiers
 IGNORE_FILE = Path(__file__).with_name("check_game_texts_ignore.txt")
 
 
@@ -64,7 +71,21 @@ def archive_names(stem: str, data: bytes) -> set[str]:
         return set()
     out: set[str] = set()
     for entry in arc.entries:
-        if stem in ESTRING_ARCHIVES:
+        if stem in PICK_ARCHIVES:
+            # entries mix text runs with numeric tables. Two layouts: the name block (headings, the 4 government
+            # names, a heading, then the picks) and the short block (government + 9 stat labels, then the picks).
+            # Only the picks are taken: stat labels and headings are generic words, governments are not picks.
+            runs = [r.strip() for r in re.findall(rb"[ -~]{%d,}" % MIN_NAME_LEN, bytes(entry))]
+            if len(runs) >= 50:
+                chosen = runs[30:]
+            elif len(runs) in (31, 32):
+                chosen = runs[10:]
+            else:
+                chosen = []
+            names = set(n for n in map(clean_name, chosen) if n and n[0].isalpha())
+            out.update(names)
+            LOOSE.update(n.lower() for n in names if " " not in n)
+        elif stem in ESTRING_ARCHIVES:
             strings = lbxtext.strings_of_entry(stem, entry)
             out.update(n for i in RACE_NAMES if i < len(strings) for n in [clean_name(strings[i])] if n)
         elif stem in HERO_ARCHIVES:
@@ -83,7 +104,7 @@ def load_names(install_dirs: list[Path]) -> set[str]:
     for d in install_dirs:
         for p in sorted(d.iterdir()):
             stem = p.stem.upper()
-            if p.suffix.upper() == ".LBX" and (stem in NAME_ARCHIVES or stem in HERO_ARCHIVES or stem in ESTRING_ARCHIVES):
+            if p.suffix.upper() == ".LBX" and (stem in NAME_ARCHIVES or stem in HERO_ARCHIVES or stem in ESTRING_ARCHIVES or stem in PICK_ARCHIVES):
                 names |= archive_names(stem, p.read_bytes())
     return names
 
@@ -120,13 +141,14 @@ def scan_line(line: str, rx, table: dict[str, str]) -> list[str]:
     hits: list[str] = []
     if rx is None:
         return hits
+    line = NEUTRAL_PHRASES.sub("", line)
     for m in rx.finditer(line):
         found = m.group(0)
         key = re.sub(r"[ _-]+", " ", found).lower()
         spelled = table.get(key)
         if spelled is None:
             continue
-        if " " not in key and found != spelled:
+        if " " not in key and found != spelled and (key not in LOOSE or key in EXACT_ONLY):
             continue
         hits.append(spelled)
     return hits
@@ -194,6 +216,8 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--self-check", action="store_true", help="only report how many names were loaded")
     ap.add_argument("-v", "--verbose", action="store_true")
     args = ap.parse_args(argv)
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(errors="replace")
     logging.basicConfig(level=logging.DEBUG if args.verbose else logging.WARNING, format="%(levelname)s %(message)s")
 
     installs = args.install or default_installs()
@@ -206,7 +230,9 @@ def main(argv: list[str] | None = None) -> int:
     if not names:
         print(f"check_game_texts: no names loaded from {[str(d) for d in installs]}", file=sys.stderr)
         return 2
-    rx, table = build_matcher(names, read_ignore([IGNORE_FILE, *args.ignore]))
+    ignore = read_ignore([IGNORE_FILE, *args.ignore])
+    EXACT_ONLY.update(w[len("exact:"):] for w in ignore if w.startswith("exact:"))
+    rx, table = build_matcher(names, ignore)
     log.info("%d names from %d install(s)", len(table), len(installs))
     if args.self_check:
         print(f"{len(table)} names loaded from {len(installs)} install(s)")

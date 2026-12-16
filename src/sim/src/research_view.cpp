@@ -12,7 +12,7 @@ constexpr std::uint8_t kResearchable = 2;
 constexpr std::uint8_t kSelectable = 1;
 // Offsets inside the player record (docs/re/research.md section 1).
 constexpr int kOffFieldState = 0xC4, kOffAppState = 0x117, kOffCompletions = 0x1D1, kOffAccumulated = 0x1EB,
-              kOffTargetField = 0x321, kOffTargetApp = 0x322, kOffCreative = 0x8B5;
+              kOffTargetField = 0x321, kOffTargetApp = 0x322, kOffFreeResearch = 0x8B5;
 }  // namespace
 
 Expected<ResearchBoxView, std::string> research_box_view(const ResearchState& state, int player,
@@ -29,7 +29,7 @@ Expected<ResearchBoxView, std::string> research_box_view(const ResearchState& st
             std::format("research box: player {} research target field {} / app {} is outside 0..{} / 0..{}", player,
                         target_field, target_app, kResearchFields - 1, kResearchApps - 1)};
     }
-    const bool creative = t.u8(player, kOffCreative) == 1;
+    const bool free_research = t.u8(player, kOffFreeResearch) == 1;
     const auto accumulated = static_cast<std::int32_t>(t.u32(player, kOffAccumulated));
     ResearchBoxView view;
     // The box lists the target field too (the original clears the target while it builds the list); the advisor dialog
@@ -75,7 +75,7 @@ Expected<ResearchBoxView, std::string> research_box_view(const ResearchState& st
             }
         }
         slot.remaining = std::max(cost - accumulated, 0);
-        slot.all_lines = slot.target && (creative || is_special_research_field(field));
+        slot.all_lines = slot.target && (free_research || is_special_research_field(field));
         for (ResearchLine& line : slot.lines) {
             // A repeatable field's line carries the numeral, so it never equals the target app's plain name.
             line.bright =

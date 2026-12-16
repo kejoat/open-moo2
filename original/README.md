@@ -53,7 +53,7 @@ copies (what most players own), the 1.1 EXE as the oldest baseline.
   1996; DOS and Win95 cannot play each other in multiplayer. A Mac port (MacSoft) followed ~1997. No official demo
   found.
 - **Official patch levels:** 1.1 (first retail), 1.2 (crash fixes), 1.3 (Mar 1997; rule changes, e.g. the attacker
-  moves first in combat, the Creative pick costs 8, weapon and tech #128 tweaks), 1.31 (Apr 1997; optional ship
+  moves first in combat, the Free-research pick costs 8, weapon and tech #128 tweaks), 1.31 (Apr 1997; optional ship
   initiative, off by default; diplomacy fix). The 1.31 patch covers DOS and Win95, released in English and German.
 - **Languages:** from 1.3 on, the CD holds all text sets (English default, French, German, Italian, Spanish, Polish;
   statically confirmed in `v1.30-de` and `v1.31-fr`); speech is probably English only. Also a Brazilian Portuguese
@@ -377,7 +377,7 @@ listed for testing. Consequence: Classic mode needs no data corrections for owne
 **What the unconditional edits do** (#26, details [`docs/re/fixes-140b23.md`](../docs/re/fixes-140b23.md)): 10 of the
 11 listed sites are explained (item 9 was the French CD's language bytes, not a 1.40 edit), plus 3 rule edits the
 list had filed elsewhere. *Verified 2026-12-13 in the running game (same save or seed in both builds):* cloaked and
-stealthy ships are hidden on the galaxy map in 1.40b23; claimed artifact systems keep their planet specials; consumed
+ship-cloak are hidden on the galaxy map in 1.40b23; claimed artifact systems keep their planet specials; consumed
 colony ships cannot be selected and moved again (synthetic state); the end-of-turn economy step runs before the colony
 step (treasury uses the start-of-turn income); the home-system planet minimum loops to the `/planets` value, so **the
 same galaxy seed gives a different galaxy** (first differing random draw inside that step). *Static:* the combat
@@ -427,12 +427,12 @@ split. New Game option bytes at data 0x191CAF..0x191CB5 and 0x191BDE (difficulty
 tactical combat, civilization level, random events, race 13 attacks). The hull table's remaining columns are named;
 the comet event needs another event slot running (checked in the disassembly).
 
-**Differences between versions:** only the step **1.1 -> 1.30** changes rule tables: the Creative pick costs 8
-instead of 6, the race 9 stock race gets a large home world instead of an artifacts world, four weapons change (space,
+**Differences between versions:** only the step **1.1 -> 1.30** changes rule tables: the Free-research pick costs 8
+instead of 6, the race 9 stock race gets a big home instead of an relic home, four weapons change (space,
 cost, damage, one flag), hull class defence values rise, one building's upkeep drops from 5 to 0, leader start
 experience becomes 60/150/300 instead of 50/100/250. **1.30 -> 1.31, the English, German and 1.40b23 builds change no
 EXE table**; in the leader file 1.31 only fixes a title and resets one flag, and the official German 1.31 keeps the
-1.30 leader file. Community claims confirmed: Creative 8, the race 9 change, the Gyro/Ion Pulse/Plasma changes, the
+1.30 leader file. Community claims confirmed: Free-research 8, the race 9 change, the Gyro/Ion Pulse/Plasma changes, the
 leader experience values. The two bytes found in #5 at the start of the 1.31 code are the language selector, not rule
 logic.
 
@@ -444,8 +444,8 @@ total; chance = 0 if points <= cost, else min(100, max(1, (points - cost) * 100 
 target is set (even at chance 0); breakthrough if the roll <= chance. Surplus points are lost on a breakthrough;
 changing the target keeps them. Cost = table cost (+10,000 per completion for the 8 repeatable end fields), no
 galaxy-size, difficulty, race or leader modifier. A breakthrough opens the next field of the chain and gives the
-chosen application only (Creative races and the six start fields: all). One gain routine serves trade, theft, capture,
-gifts, leaders and events; Uncreative races reveal one hidden application per gain. The option "Tactical Combat off"
+chosen application only (Free-research races and the six start fields: all). One gain routine serves trade, theft, capture,
+gifts, leaders and events; Random-research races reveal one hidden application per gain. The option "Tactical Combat off"
 (default, data byte at 0x191CB4) hides applications without the combat flag. Model: `tools/research.py`, oracle check
 `tools/oracle/check_research.py`. **AI choice and the human list (#80, verified 2026-12-15):** the AI's tech value
 routine with its personality factors is ported (`check_research_ai.py`: 6 seeds x 5,000 cases, choice, RNG state and
@@ -558,7 +558,7 @@ caught); two live score screens equal the model in every part, percent and total
 
 ## Random events (#109, [`docs/re/events.md`](../docs/re/events.md))
 
-*Verified 2026-12-15:* event creation, the per-turn effects, the victim/colony/star/ship pickers, the lucky roll, the
+*Verified 2026-12-15:* event creation, the per-turn effects, the victim/colony/star/ship pickers, the event-luck roll, the
 monster setter and the slot reset are modelled in `tools/events.py` and oracle-checked (28 checks x 1,500 random
 worlds, creation 4,000, two seeds and two saves; whole tables, event slots, globals, RNG state and calls into other
 subsystems equal; negative control caught). Injected events of several kinds behaved live as modelled. Findings:
@@ -627,7 +627,7 @@ values are written into the settings block only at accept: +0xD3 race-13 switch,
 +0xD6 galaxy size 0..3, +0xD7 galaxy age (0 mineral-rich, 1 average, 2 organic-rich), +0xD8 tactical combat off
 (default 1), +0xD9 start tech 0..2, +0x02 random events (save.md had it as unknown). The age picture's palette part
 decides the screen colours. Race pick bytes go to the empire record (+0x89F+k) and from there into the galaxy
-generator's traits (low/high gravity, aquatic, large home world, minerals, artifacts world, no food). The C++
+generator's traits (low/heavy gravity, water-dweller, big home, minerals, relic home, no food). The C++
 generator gives the original's start galaxy for 2 seeds (`--seed N`).
 **Part 2 (verified 2026-12-15, remake pixel equal with captures):** (#142) ruler name dialog (`INBOX.LBX`, palette colours
 **matched** to the nearest screen colour, not loaded; the screen palette includes the chosen race's portrait colours, so the

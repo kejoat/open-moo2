@@ -52,8 +52,8 @@ table ai.queue_tech 19 6
   32 142 10 -1 0 4
 
 # columns = technology id of the building that offsets planet gravity (id 25), then its weight when the planet's
-# gravity class (0 low, 1 normal, 2 high) is 0 and the race is not low-gravity, 1 and the race is low-gravity, 2 and
-# the race is not high-gravity
+# gravity class (0 low, 1 normal, 2 high) is 0 and the race is not light gravity, 1 and the race is light gravity, 2 and
+# the race is not heavy gravity
 table ai.queue_gravity 1 4
   131 10 10 20
 

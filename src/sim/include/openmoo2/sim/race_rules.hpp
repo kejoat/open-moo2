@@ -15,7 +15,7 @@ namespace openmoo2::sim {
 inline constexpr std::size_t kPickBytes = 31;       // pick bytes of a race
 inline constexpr std::size_t kStatGroups = 9;       // picks 1..9
 inline constexpr std::size_t kGovernments = 4;      // pick 0 holds 2 * government
-inline constexpr std::size_t kAbilityOptions = 22;  // the custom race screen's list (rich and poor home world apart)
+inline constexpr std::size_t kAbilityOptions = 22;  // the custom race screen's list (rich and poor home apart)
 
 struct RaceRules {
     // Per stat group: 1 if the amounts are tenths, the amount of pick value 1, 2 and 3.

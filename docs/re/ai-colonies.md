@@ -295,12 +295,12 @@ The data pass fills `[a][b][empire]` (bytes, 0xFF = not computed or unreachable)
 intermediate star" from a four byte cache per (a, b, empire) (best total and first hop inside the normal range, best total and first hop for any star, 0x48 = none): direct
 if the table entry is within the speed ceiling, else the smallest sum of two table entries over a star of the extended range (no class 6 star, no mark 9 star, colonised by the empire or empty).
 
-**Planet worth.** A free planet (planet +4 = 3): population = maximum population + 5 (technology +0x11A) + subterranean bonus; `third = (mineral factor + 1) x pop / 3`; race trait byte +0x8A0 (0, 0x32, 100,
+**Planet worth.** A free planet (planet +4 = 3): population = maximum population + 5 (technology +0x11A) + underground bonus; `third = (mineral factor + 1) x pop / 3`; race trait byte +0x8A0 (0, 0x32, 100,
 0xCE): minerals x (75, 70, 65, 80) + third x (2, 3, 4, 1); plus food x 150 (x 75 with the poor food pick, none with +0x8B1); specials +0x500 (4), +0xA00 (5), +0x280 (10), +0x640 (11); times
-(mineral factor + 7) x pop / 10; climate factor (100 - maintenance percent / 4) / 100 (and three quarters for the two extreme climates unless the race is aquatic); gravity factor 18 + tech over 20 or 4 + tech over 6; then
+(mineral factor + 7) x pop / 10; climate factor (100 - maintenance percent / 4) / 100 (and three quarters for the two extreme climates unless the race is water-dweller); gravity factor 18 + tech over 20 or 4 + tech over 6; then
 / 64. A colony: production of its dominant race (+0xDD / +0xDE / +0xDF, or the per-worker values of the asking empire) plus the empire picks, x 6 (x 3 and food x 6 / 2 with the poor food
 pick), times (population room + 100 - pops) x (pops x (90, 85, 80, 95) + room x (10, 15, 20, 5)) / 100 with the same climate and gravity factors, government (x 3/2, 4/3, 6/5 for governments 0..2 with flag +0x13F),
-specials +1000 / +2000, / 64, plus the proximity worth / 8 from difficulty 2 on (at least the proximity worth). **Quirk (verified): the no-food, poor-food, aquatic and gravity flags of the colony worth are read from the player
+specials +1000 / +2000, / 64, plus the proximity worth / 8 from difficulty 2 on (at least the proximity worth). **Quirk (verified): the no-food, poor-food, water-dweller and gravity flags of the colony worth are read from the player
 record of the colony's dominant race (AI colony record byte 0), not from the empire asked about.** The stale-cache behaviour of the per-race production routines is not modelled
 (the check clears the caches).
 

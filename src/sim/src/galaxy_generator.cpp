@@ -1373,7 +1373,7 @@ private:
             }
             const RaceTraits race = races_.at(uz(owner));
             three_planets(s);
-            const int p = home_climate(s, race.aquatic ? CLIMATE_OCEAN : CLIMATE_TERRAN);
+            const int p = home_climate(s, race.water_dweller ? CLIMATE_OCEAN : CLIMATE_TERRAN);
             sset(s, S_SPECIAL, 0);
             sset(s, S_WORMHOLE, 0xFF);
             for (int o = 0; o < 5; ++o) {
@@ -1399,8 +1399,8 @@ private:
                 pset(p, P_SPECIAL, SPECIAL_ARTIFACTS);
                 sset(s, S_SPECIAL, SPECIAL_ARTIFACTS);
             }
-            pset(p, P_GRAVITY, race.low_gravity ? 0 : (race.high_gravity ? 2 : 1));
-            if (pget(p, P_MINERALS) == 4 && !race.high_gravity) {
+            pset(p, P_GRAVITY, race.light_gravity ? 0 : (race.heavy_gravity ? 2 : 1));
+            if (pget(p, P_MINERALS) == 4 && !race.heavy_gravity) {
                 const int r = rnd(10) - 1;
                 pset(p, P_MINERALS, cls(s) < 6 ? R.minerals.at(uz(r)).at(uz(cls(s))) : 0xFF);
             }
@@ -1776,13 +1776,14 @@ private:
         const int size = pget(pl, P_SIZE);
         const int ptype = pget(pl, P_CLIMATE);
         int pt = ptype;
-        if (r.aquatic) {
+        if (r.water_dweller) {
             pt = (ptype == 4 || ptype == 6) ? 8 : ((ptype == 5 || ptype == 8) ? 9 : ptype);
         }
-        const int pct = std::min(A.climate_percent.at(uz(pt)) + A.tolerant_bonus * (r.tolerant ? 1 : 0), A.percent_cap);
+        const int pct = std::min(A.climate_percent.at(uz(pt)) + A.pollution_proof_bonus * (r.pollution_proof ? 1 : 0),
+                                 A.percent_cap);
         int room =
             static_cast<int>(c_div(static_cast<std::int64_t>(pct) * A.size_room.at(uz(size)) + A.room_round, 100));
-        const int sub = r.subterranean ? (size + 1) * A.sub_room : 0;
+        const int sub = r.underground ? (size + 1) * A.sub_room : 0;
         room += sub;
         const int tech_room = r.tech_pop5 ? A.pop_tech_room : 0;
         room = s16(room) + tech_room;
@@ -1807,7 +1808,7 @@ private:
         w = static_cast<std::int32_t>(static_cast<std::uint32_t>((mine + A.mine_add) * w * pops));
         w = c_div(w, A.mine_div);
         const bool wet = ptype == 5 || ptype == 6;
-        if (!wet || !r.aquatic) {
+        if (!wet || !r.water_dweller) {
             w = c_div((100 - (A.climate_upkeep.at(uz(ptype)) >> 2)) * w, 100);
             if (wet) {
                 w = c_div(w * A.wet_num, A.wet_den);
@@ -1816,10 +1817,10 @@ private:
         const int g = pget(pl, P_GRAVITY);
         int row = -1;
         if (g == 0) {
-            row = r.low_gravity ? -1 : 0;
+            row = r.light_gravity ? -1 : 0;
         } else if (g < 2) {
-            row = r.low_gravity ? 0 : -1;
-        } else if (g == 2 && !r.high_gravity) {
+            row = r.light_gravity ? 0 : -1;
+        } else if (g == 2 && !r.heavy_gravity) {
             row = 1;
         }
         if (row >= 0) {

@@ -13,10 +13,10 @@ table events.good 1 36
 # food per farmer by planet type 0..9 (a type change adds the difference)
 table events.planet_food 1 10
   0 0 0 1 1 2 2 1 2 3
-# lucky pick: the counter is divided by this; columns = Random Events off / Race 13 attacks off, off / on, on / off, on / on
-table events.lucky_divisor 1 4
+# event_luck pick: the counter is divided by this; columns = Random Events off / Race 13 attacks off, off / on, on / off, on / on
+table events.event_luck_divisor 1 4
   10 12 6 8
-value events.lucky_roll 1000
+value events.event_luck_roll 1000
 # an event is tried when rnd(this) <= chance; no event before this many turns and while fewer evaluations than the warm-up
 value events.trigger_roll 512
 value events.first_turn 50

@@ -12,8 +12,8 @@ fixed galaxy seed (data 0x18B27C written at the main menu, [`rng.md`](rng.md)) t
 random draws** (every `n` and every state, 850 to 17,000 draws per game; the long shuffles of 829, 640 and 480 not
 recorded but covered by the states after them) and the **same star and planet tables** (every field the generator
 writes, see "Fields" below) as the original at the home star name prompt. Settings covered: all four galaxy sizes,
-all three ages, 2 to 8 players, difficulties Tutor to Impossible, pre-warp and average starts, races with the aquatic,
-large home world, lithovore and other home traits (table at the end). Everything not marked otherwise below is
+all three ages, 2 to 8 players, difficulties Tutor to Impossible, pre-warp and average starts, races with the water-dweller,
+big home, rock-eater and other home traits (table at the end). Everything not marked otherwise below is
 covered by these runs; *static* = read only, not met in the runs.
 
 ## Order of the random draws
@@ -114,7 +114,7 @@ Parsecs between two points = the smallest q with `900 q^2 >= dx^2 + dy^2` (30 un
 4. Per home star in star order: at least 3 planets (`home_planet_minimum`: `3 - count` attempts, each `rnd(5)` orbit;
    an empty orbit gets a new planet, an occupied one is rolled again as a planet - a quirk tests the unused record
    after the last body, so occupied orbits are always taken; black holes become stars first); the home planet = the
-   first body with the race climate (terran, ocean for aquatic races), else a random body made so (the star class is
+   first body with the race climate (terran, ocean for water-dweller races), else a random body made so (the star class is
    re-rolled until its zones allow the climate; zone picked from the allowed ones); star and planet specials removed;
    size medium (large for the large-home trait, without updating farms), kind planet, minerals abundant (rich/poor
    races: the star class is re-rolled until it can have that class), artifacts trait, gravity by race (low/normal/
@@ -122,7 +122,7 @@ Parsecs between two points = the smallest q with `900 q^2 >= dx^2 + dy^2` (30 un
    close, the nearest non-home star (C library sort, equal distances in its order) gets 2 new planets if it has none
    (it becomes red, size/picture rolled, its old bodies stay orphaned in the table) and is moved in steps of 10 units
    toward the home until it is within 4 parsecs.
-5. A **food world within 6 parsecs** per player (not for lithovore races): if none of the near stars with planets has
+5. A **food world within 6 parsecs** per player (not for rock-eater races): if none of the near stars with planets has
    a body with food, an empty near star gets a new food planet (its class is re-rolled to 0..4 when brown or black),
    else a random entry of the non-food body list is re-rolled as a food planet. Quirk: that list is shared by all
    players and never cleared. The star found is remembered per player (Orion and monsters avoid it).
@@ -204,9 +204,9 @@ orbit +3, kind +4, size +5, gravity +6, zone +7, climate +8, picture +9, mineral
 | 0x2222 | small | mineral rich | 2 | Tutor | average | plain | 1,867 | equal |
 | 0x33333333 | large | organic rich | 8 | Tutor | average | plain | 15,440 | equal |
 | 0x44444444 | huge | average | 6 | Impossible | average | plain | 4,091 | equal (5 monsters) |
-| 0x55555555 | medium | average | 5 | Hard | average | aquatic | 2,987 | equal |
-| 0x66666666 | medium | average | 4 | Tutor | average | lithovore | 3,322 | equal |
-| 0x77777777 | small | average | 5 | Tutor | average | large home world | 1,738 | equal |
+| 0x55555555 | medium | average | 5 | Hard | average | water-dweller | 2,987 | equal |
+| 0x66666666 | medium | average | 4 | Tutor | average | rock-eater | 3,322 | equal |
+| 0x77777777 | small | average | 5 | Tutor | average | big home | 1,738 | equal |
 | 0x99999999 | medium | average | 5 | Tutor | pre-warp | plain | 6,378 | equal |
 | 0x88888888 | huge | organic rich | 8 | Tutor | average | plain | 6,096 | equal |
 | 0x0BADF00D | medium | mineral rich | 2 | Tutor | average | other race | 3,049 | equal |

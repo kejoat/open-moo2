@@ -58,10 +58,10 @@ EXCLUDE_FILES = re.compile(
 ORIONCD_INI = b'.\\'
 LANGUAGE_INI_FR = b'2\x00'
 DIG_INI = (';\r\n;Miles Design Audio Interface Library V3.02 of 18-Jan-95\r\n;\r\n\r\n'
-           'DEVICE      Creative Labs Sound Blaster 16 or AWE32\r\nDRIVER      SB16.DIG\r\nIO_ADDR     220h\r\n'
+           'DEVICE      Free_research Labs Sound Blaster 16 or AWE32\r\nDRIVER      SB16.DIG\r\nIO_ADDR     220h\r\n'
            'IRQ         -1\r\nDMA_8_BIT   -1\r\nDMA_16_BIT  -1\r\n').encode('ascii')
 MDI_INI = (';\r\n;Miles Design Audio Interface Library V3.02 of 18-Jan-95\r\n;\r\n\r\n'
-           'DEVICE      Creative Labs Sound Blaster(TM) 16\r\nDRIVER      SBPRO2.MDI\r\nIO_ADDR     220h\r\n'
+           'DEVICE      Free_research Labs Sound Blaster(TM) 16\r\nDRIVER      SBPRO2.MDI\r\nIO_ADDR     220h\r\n'
            'IRQ         -1\r\nDMA_8_BIT   -1\r\nDMA_16_BIT  -1\r\n').encode('ascii')
 
 # Text language (verified 2026-12-13, docs/re/setup.md). ORION2.EXE selects it with a byte (global at DS:0x21cae) whose

@@ -349,7 +349,7 @@ TEST_CASE("custom race: refusals open a box that any key closes, the name field 
     CHECK(screen.state().warning.empty());
     CHECK_FALSE(screen.state().race.ability[4]);
     CHECK_FALSE(screen.state().race.ability[5]);
-    // lithovore: food clicks are refused afterwards
+    // rock_eater: food clicks are refused afterwards
     screen.handle(click_down(ability_at(9)));
     CHECK(screen.state().race.ability[9]);
     const auto food = ui::custom_options()[3];  // a food group option

@@ -76,7 +76,7 @@ pixel: a zoomed-in view shows "ak" of a name whose star is left of the window).
   (bit n of star +0x33 for empire n): plain colour; otherwise nothing. Checked with save variants (colony of an unmet
   empire, explored and unexplored stars, an unset owner byte; all as expected). Not reproduced: the highlighted
   (mouse-over) variant, which brightens the colours and can show an extra line when several empires share a system,
-  and the viewer-is-omniscient case (viewer player +0xE75 or +0x8BA non-zero: every star is named, the names of stars
+  and the viewer-is-all-seeing case (viewer player +0xE75 or +0x8BA non-zero: every star is named, the names of stars
   the viewer has not explored in a different form; only static, hypothesis). An upper-case form is made for stars where
   every colony belongs to another empire than empire 0 (static reading of the preparation routine, hypothesis).
 - **Derived owner** (verified 2026-12-15, issue #91): the original does **not** use the owner byte stored in the save

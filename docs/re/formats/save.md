@@ -637,7 +637,7 @@ that read them (not from an observed change).
 | +0x5A1 | s8 | `pending_offer`: the leader record offered to the empire this turn (offer roll), -1 none; the human's popup / the AI's decision clears it | verified (oracle + live, #112, leaders.md) |
 | +0xE6A | u16 | `last_hire_stardate` = stardate x 10 of the last offer made to the empire (not of the hire); 0 = never; the offer chance counts the turns since it | verified (#44; oracle #112) |
 | +0xE71 / +0xE72 | u8 / u8 | council vote and surrender choice, 0xFF = none (255 in every save) | hypothesis |
-| +0xE73 | u16 | `lucky_turns`: turns since the last good event of an empire (events routine) | hypothesis |
+| +0xE73 | u16 | `event_luck_turns`: turns since the last good event of an empire (events routine) | hypothesis |
 | +0xE75 | u8 | `leader_hired_flag`: set by hiring a ship officer with officer skill bit 0x10 or 0x20 (leaders.md) | oracle (#112) |
 
 Still unnamed in the player record (1245 bytes): 0x00, 0x2B .. 0x31, 0x36 .. 0xA5 (counters and per-turn totals, 112
@@ -768,9 +768,9 @@ eight repeatable fields), `known_tech_cost` s32 +0x224 (the old note "330 in all
 empire at the start; role unknown), `relation_tally[k]` u32 at +0x5EC + 4k (per other empire; the AI tests a 66 % ratio of two such
 tallies), `ai_target_star` +0x59E, `research_fallback_flag` +0x59D (research.md), `fields_researched` +0x5E8, `hull_size_sum` +0x5EA,
 `big_colonies` +0x60C, `tribute_received` u32 +0xE78, each design slot's `ship_kind` (+0x11) and `rating` (u16 +0x5C), and the 30 race
-picks +0x8A0 .. +0x8BD as separate signed bytes: growth, food, industry, research, tax, defence, attack, ground, then low gravity
-+0x8A9, high gravity +0x8AA, aquatic +0x8AB, subterranean +0x8AC, half upkeep +0x8B0, no food upkeep +0x8B1, integration slow
-+0x8B2 / fast +0x8B3, uncreative +0x8B4, creative +0x8B5, tolerant +0x8B6, trade +0x8B7, lucky +0x8B9, fast ships +0x8BC and the
+picks +0x8A0 .. +0x8BD as separate signed bytes: growth, food, industry, research, tax, defence, attack, ground, then light gravity
++0x8A9, heavy gravity +0x8AA, water-dweller +0x8AB, underground +0x8AC, half upkeep +0x8B0, no food upkeep +0x8B1, integration slow
++0x8B2 / fast +0x8B3, random-research +0x8B4, free-research +0x8B5, pollution-proof +0x8B6, trade +0x8B7, event-luck +0x8B9, fast ships +0x8BC and the
 veteran / leader pick +0x8BD (names of the roles, not of any race; +0x8A8, +0x8AD..+0x8AF, +0x8B8, +0x8BA, +0x8BB are used by
 the code but their role is open).
 

@@ -90,13 +90,13 @@ int Economy::gravity_factor(int c, int race, int fallback) const {
     }
     const int grav = s_.planets.u8(planet_of(c), 6);
     if (grav == 0) {
-        return s_.players.u8(race, pLowGravity) == 0 ? 3 : 4;
+        return s_.players.u8(race, pLightGravity) == 0 ? 3 : 4;
     }
     if (grav == 1) {
-        return s_.players.u8(race, pLowGravity) != 0 ? 3 : 4;
+        return s_.players.u8(race, pLightGravity) != 0 ? 3 : 4;
     }
     if (grav == 2) {
-        return s_.players.u8(race, pHighGravity) == 0 ? 2 : 4;
+        return s_.players.u8(race, pHeavyGravity) == 0 ? 2 : 4;
     }
     return fallback;
 }
@@ -153,23 +153,23 @@ int Economy::race_base(int c, int job, int race) const {
             v = base;
         } else {
             int bonus = 0;
-            int aquatic = 0;
+            int water_dweller = 0;
             if (race == 8) {
                 bonus = 6;
             } else if (race == 9) {
                 bonus = 4;
             } else if (race < 8) {
                 bonus = pl.i8(race, pFoodPick);
-                if (pl.u8(race, pAquatic) != 0) {
+                if (pl.u8(race, pWaterDweller) != 0) {
                     const int t = col.u8(c, cEffectiveType);
                     if (t == 4 || t == 6) {
-                        aquatic = (pick(r_.climate_food, 8) - pick(r_.climate_food, t)) * 2;
+                        water_dweller = (pick(r_.climate_food, 8) - pick(r_.climate_food, t)) * 2;
                     } else if (t == 5 || t == 8) {
-                        aquatic = (pick(r_.climate_food, 9) - pick(r_.climate_food, t)) * 2;
+                        water_dweller = (pick(r_.climate_food, 9) - pick(r_.climate_food, t)) * 2;
                     }
                 }
             }
-            v = base + bonus + aquatic;
+            v = base + bonus + water_dweller;
         }
     } else if (job == jobIndustry) {
         const int base = col.u8(c, cIndustryPerWorker);
@@ -432,15 +432,15 @@ void Economy::industry_production(int c) {
         }
         p = td(p - tol + 1, 2);
         if (p > 0) {
-            int tolerant = 0;
+            int pollution_proof = 0;
             for (const std::uint32_t q : pops(c)) {
                 const int r = static_cast<int>(q & 0xF);
-                if ((r < 8 && s_.players.u8(r, pTolerant) != 0) || r == 8) {
-                    ++tolerant;
+                if ((r < 8 && s_.players.u8(r, pPollutionProof) != 0) || r == 8) {
+                    ++pollution_proof;
                 }
             }
-            if (tolerant != 0) {
-                p = td(td(pop, 2) + static_cast<std::int64_t>(p) * (pop - tolerant), pop);
+            if (pollution_proof != 0) {
+                p = td(td(pop, 2) + static_cast<std::int64_t>(p) * (pop - pollution_proof), pop);
             }
         }
         if (p > 0) {

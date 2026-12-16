@@ -869,7 +869,7 @@
      "count": 1
     },
     {
-     "name": "lucky_turns",
+     "name": "event_luck_turns",
      "offset": 3699,
      "size": 2,
      "kind": "u",
@@ -1142,28 +1142,28 @@
      "count": 1
     },
     {
-     "name": "pick_low_gravity",
+     "name": "pick_light_gravity",
      "offset": 2217,
      "size": 1,
      "kind": "i",
      "count": 1
     },
     {
-     "name": "pick_high_gravity",
+     "name": "pick_heavy_gravity",
      "offset": 2218,
      "size": 1,
      "kind": "i",
      "count": 1
     },
     {
-     "name": "pick_aquatic",
+     "name": "pick_water_dweller",
      "offset": 2219,
      "size": 1,
      "kind": "i",
      "count": 1
     },
     {
-     "name": "pick_subterranean",
+     "name": "pick_underground",
      "offset": 2220,
      "size": 1,
      "kind": "i",
@@ -1219,21 +1219,21 @@
      "count": 1
     },
     {
-     "name": "pick_uncreative",
+     "name": "pick_random_research",
      "offset": 2228,
      "size": 1,
      "kind": "i",
      "count": 1
     },
     {
-     "name": "pick_creative",
+     "name": "pick_free_research",
      "offset": 2229,
      "size": 1,
      "kind": "i",
      "count": 1
     },
     {
-     "name": "pick_tolerant",
+     "name": "pick_pollution_proof",
      "offset": 2230,
      "size": 1,
      "kind": "i",
@@ -1254,7 +1254,7 @@
      "count": 1
     },
     {
-     "name": "pick_lucky",
+     "name": "pick_event_luck",
      "offset": 2233,
      "size": 1,
      "kind": "i",

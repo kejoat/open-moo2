@@ -62,17 +62,17 @@ TEST_CASE("new game: players go 5, 6, 7, 8, then wrap to 2", "[sim][newgame]") {
 
 TEST_CASE("new game: race traits come from the pick bytes", "[sim][newgame]") {
     std::array<std::int8_t, 31> picks{};
-    CHECK(sim::race_traits_from_picks(picks).aquatic == false);
+    CHECK(sim::race_traits_from_picks(picks).water_dweller == false);
     picks[12] = 1;
     picks[14] = 1;
     picks[15] = -1;
     picks[18] = 1;
     const sim::RaceTraits t = sim::race_traits_from_picks(picks);
-    CHECK(t.aquatic);
+    CHECK(t.water_dweller);
     CHECK(t.large_home);
     CHECK(t.minerals == -1);
     CHECK(t.no_food);
-    CHECK_FALSE(t.low_gravity);
+    CHECK_FALSE(t.light_gravity);
     CHECK_FALSE(t.artifacts);
 }
 
@@ -83,7 +83,7 @@ TEST_CASE("new game: the generator settings carry the choices and the race trait
     s.players = 3;
     s.difficulty = 4;
     std::vector<sim::RaceTraits> traits(3);
-    traits[0].aquatic = true;
+    traits[0].water_dweller = true;
     const sim::GalaxySettings g = sim::make_galaxy_settings(s, traits, 0xABCD);
     CHECK(g.seed == 0xABCD);
     CHECK(g.size == 3);
@@ -91,8 +91,8 @@ TEST_CASE("new game: the generator settings carry the choices and the race trait
     CHECK(g.players == 3);
     CHECK(g.difficulty == 4);
     REQUIRE(g.races.size() == 3);
-    CHECK(g.races[0].aquatic);
-    CHECK_FALSE(g.races[1].aquatic);
+    CHECK(g.races[0].water_dweller);
+    CHECK_FALSE(g.races[1].water_dweller);
 }
 
 TEST_CASE("new game: the map view names only the player's own home star", "[sim][newgame]") {

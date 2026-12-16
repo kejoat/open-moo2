@@ -45,7 +45,7 @@ TEST_CASE("race rules: the classic table has the 1.31 picks", "[sim][race]") {
     CHECK(r.stat_cost[0] == std::array<std::int32_t, 3>{-4, 3, 6});
     CHECK(r.government_cost == std::array<std::int32_t, 4>{-4, 0, 7, 6});
     CHECK(r.ability_cost[0] == -5);
-    CHECK(r.ability_cost[6] == -1);  // poor home world
+    CHECK(r.ability_cost[6] == -1);  // poor home
     CHECK(r.ability_cost[21] == 4);
 }
 
@@ -66,7 +66,7 @@ TEST_CASE("race description: stats, abilities and the government with the joinin
     picks[1] = 3;                                             // growth +100
     picks[3] = 1;                                             // industry -1 (tenths: "-1")
     picks[12] = 1;
-    picks[15] = -1;  // poor home world uses label 31
+    picks[15] = -1;  // poor home uses label 31
     CHECK(describe_race(picks, rules, texts) == "Growth:+100, Industry-1, L12, L31 and Dictator");
     picks[15] = 1;
     picks[0] = 6;
@@ -96,11 +96,11 @@ TEST_CASE("custom race: picks, score and the clicks of the screen", "[sim][race]
     CHECK(c.stat[0] == 0);
     // looks: with 4 picks left an option of 5 is not affordable, one of 4 is
     c.click_stat(rules, 0, 2);
-    CHECK(c.ability_look(rules, 2) == PickLook::disabled);   // aquatic costs 5
-    CHECK(c.ability_look(rules, 8) == PickLook::available);  // cybernetic costs 4
+    CHECK(c.ability_look(rules, 2) == PickLook::disabled);   // water_dweller costs 5
+    CHECK(c.ability_look(rules, 8) == PickLook::available);  // machine_body costs 4
     CHECK(c.government_look(rules, 2) == PickLook::disabled);
     CHECK(c.government_look(rules, 1) == PickLook::selected);
-    // pairs drop each other; the poor home world (a = 6) is pick 15 with value -1
+    // pairs drop each other; the poor home (a = 6) is pick 15 with value -1
     c.click_ability(rules, 5);
     c.click_ability(rules, 6);
     CHECK_FALSE(c.ability[5]);
@@ -121,7 +121,7 @@ TEST_CASE("custom race: picks, score and the clicks of the screen", "[sim][race]
     CHECK(c.picks_left(rules) == 10);
 }
 
-TEST_CASE("custom race: the penalty limit and the lithovore food rule refuse a click", "[sim][race]") {
+TEST_CASE("custom race: the penalty limit and the rock_eater food rule refuse a click", "[sim][race]") {
     const RaceRules rules = classic_race_rules();
     CustomRace c;
     bool refused = false;
@@ -143,13 +143,13 @@ TEST_CASE("custom race: the penalty limit and the lithovore food rule refuse a c
     if (!refused) {
         CHECK(c.penalties(rules) <= kCustomRacePenaltyLimit);
     }
-    // lithovore: empties the food group, then food clicks are refused
+    // rock_eater: empties the food group, then food clicks are refused
     CustomRace l;
     CHECK(l.click_stat(rules, 1, 1) == CustomRace::Click::done);
     CHECK(l.stat[1] == 2);
     CHECK(l.click_ability(rules, 9) == CustomRace::Click::done);
     CHECK(l.stat[1] == 0);
-    CHECK(l.click_stat(rules, 1, 1) == CustomRace::Click::refused_lithovore);
+    CHECK(l.click_stat(rules, 1, 1) == CustomRace::Click::refused_rock_eater);
     CHECK(l.stat[1] == 0);
     CHECK(l.click_stat(rules, 0, 1) == CustomRace::Click::done);  // other groups still work
 }
@@ -158,7 +158,7 @@ TEST_CASE("custom race: the pick bytes of a premade race round-trip", "[sim][rac
     std::array<std::int8_t, kPickBytes> picks{};
     picks[0] = 4;    // democracy
     picks[3] = 3;    // industry
-    picks[15] = -1;  // poor home world
+    picks[15] = -1;  // poor home
     picks[20] = 1;   // an ability after the home world picks
     const CustomRace c = CustomRace::from_picks(picks);
     CHECK(c.government == 2);

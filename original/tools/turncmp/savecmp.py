@@ -175,7 +175,7 @@ PLAYER = Region('player', 0x1AA0E, 0xEA9, 8, (
     Field('bc_net', 0xB2, 2), Field('bc_upkeep', 0xB4, 4), Field('research_accumulated', 0x1EB, 4),
     Field('research_target', 0x321, 1), Field('research_target_aux', 0x322, 1),
     Field('food_deficit_turns', 0x7EC, 1), Field('government', 0x89F, 1),
-    Field('last_hire_stardate', 0xE6A, 2), Field('lucky_turns', 0xE73, 2), Field('leader_hired_flag', 0xE75, 1),
+    Field('last_hire_stardate', 0xE6A, 2), Field('event_luck_turns', 0xE73, 2), Field('leader_hired_flag', 0xE75, 1),
     # Score parts (hypothesis, static: the four score routines read them) and the history graph data (350 turns each).
     Field('orion_flag', 0x1EF, 1), Field('antares_flag', 0x1F0, 1), Field('council_wins', 0x1F1, 1),
     Field('eliminations', 0x1F2, 1), Field('captured_colonists', 0x202, 2),
@@ -193,10 +193,10 @@ PLAYER = Region('player', 0x1AA0E, 0xEA9, 8, (
     # Race picks (30 bytes): signed percent / flag bytes read by the economy, research, combat and growth routines.
     *(Field(n, 0x8A0 + k, 1, 'i') for k, n in enumerate((
         'pick_growth', 'pick_food', 'pick_industry', 'pick_research', 'pick_tax', 'pick_defense', 'pick_attack',
-        'pick_ground', 'pick_8a8', 'pick_low_gravity', 'pick_high_gravity', 'pick_aquatic', 'pick_subterranean',
+        'pick_ground', 'pick_8a8', 'pick_light_gravity', 'pick_heavy_gravity', 'pick_water_dweller', 'pick_underground',
         'pick_8ad', 'pick_8ae', 'pick_8af', 'pick_half_upkeep', 'pick_no_food_upkeep', 'pick_integration_slow',
-        'pick_integration_fast', 'pick_uncreative', 'pick_creative', 'pick_tolerant', 'pick_trade', 'pick_8b8',
-        'pick_lucky', 'pick_8ba', 'pick_8bb', 'pick_fast_ships', 'pick_veteran'))),
+        'pick_integration_fast', 'pick_random_research', 'pick_free_research', 'pick_pollution_proof', 'pick_trade', 'pick_8b8',
+        'pick_event_luck', 'pick_8ba', 'pick_8bb', 'pick_fast_ships', 'pick_veteran'))),
     Field('tribute_received', 0xE78, 4), Field('ai_strength', 0x324, 2),
     *(Field(f'stamp_x10_{k}', 0x229 + 4 * k, 4) for k in range(8)),
     *(Field(f'relation_tally_{k}', 0x5EC + 4 * k, 4) for k in range(8)),

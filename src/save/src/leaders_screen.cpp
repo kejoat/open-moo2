@@ -121,14 +121,14 @@ Expected<sim::LeadersView, SaveError> to_leaders_view(const SaveFile& save, sim:
             view.capital_star = static_cast<std::int16_t>(save.planets[capital].star);
         }
     }
-    const bool omniscient = viewer < save.players.size() && save.players[viewer].raw[kPlayerGalacticLoreOffset] != 0;
+    const bool all_seeing = viewer < save.players.size() && save.players[viewer].raw[kPlayerGalacticLoreOffset] != 0;
     for (std::size_t s = 0; s < star_count; ++s) {
         const Star& star = save.stars[s];
         sim::LeadersStar out;
         out.map.x = star.x;
         out.map.y = star.y;
         out.map.name = star.name;
-        out.map.explored = ((star.raw[kStarVisitedOffset] >> viewer) & 1U) != 0 || omniscient;
+        out.map.explored = ((star.raw[kStarVisitedOffset] >> viewer) & 1U) != 0 || all_seeing;
         out.map.black_hole = star.color == kBlackHole;
         const std::uint8_t owner = star.raw[kStarMarkOffset];
         const bool has_home = owner < kEmpires && owner < save.players.size();

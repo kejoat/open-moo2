@@ -38,7 +38,7 @@ COL_OWNER, COL_PLANET, COL_DEAD, COL_POP, COL_RESEARCH, COL_BUILDINGS, COL_FLAG1
 PL_COLONY, PL_STAR, PL_TYPE, PL_RICH, PL_FOOD = 0, 2, 8, 0x0A, 0x0B
 P_ELIM, P_CTL, P_TREASURY, P_THREAT, P_STRENGTH, P_POP = 0x24, 0x28, 0x32, 0x36, 0x3C, 0xA6
 P_RESEARCH_ACC, P_RESEARCH_TARGET = 0x1EB, 0x321
-P_CONTACT, P_TREATY, P_TOLERANT, P_LUCKY_PICK, P_LUCKY_COUNT = 0x584, 0x627, 0x8B6, 0x8B9, 0xE73
+P_CONTACT, P_TREATY, P_POLLUTION_PROOF, P_EVENT_LUCK_PICK, P_EVENT_LUCK_COUNT = 0x584, 0x627, 0x8B6, 0x8B9, 0xE73
 SH_OWNER, SH_MODE, SH_STAR, SH_COUNT, SH_LEADER = 0x63, 0x64, 0x65, 0x10, 0x74
 
 
@@ -154,31 +154,31 @@ def star_mask_has(w: Ev, star: int, p: int) -> bool:
     return (w.g.stars.u8(star, STAR_MASK) >> (p & 31)) & 1 != 0
 
 
-# === lucky race counter and roll (0x245c4, 0x24511) ================================================================
-def lucky_tick(w: Ev) -> None:
-    """0x245c4: every living empire with the lucky pick gains one turn on its counter."""
+# === event_luck race counter and roll (0x245c4, 0x24511) ================================================================
+def event_luck_tick(w: Ev) -> None:
+    """0x245c4: every living empire with the event_luck pick gains one turn on its counter."""
     pl = w.g.players
     for p in range(num_players(w)):
-        if pl.u8(p, P_ELIM) == 0 and pl.u8(p, P_LUCKY_PICK) == 1:
-            pl.w16(p, P_LUCKY_COUNT, pl.u16(p, P_LUCKY_COUNT) + 1)
+        if pl.u8(p, P_ELIM) == 0 and pl.u8(p, P_EVENT_LUCK_PICK) == 1:
+            pl.w16(p, P_EVENT_LUCK_COUNT, pl.u16(p, P_EVENT_LUCK_COUNT) + 1)
 
 
-def lucky_divisor(w: Ev) -> int:
+def event_luck_divisor(w: Ev) -> int:
     if w.opt_events == 0:
         return 10 if w.opt_invaders == 0 else 12
     return 6 if w.opt_invaders == 0 else 8
 
 
-def lucky_roll(w: Ev) -> int:
-    """0x24511: first lucky empire whose rnd(1000) <= counter / divisor (counter reset), else -1."""
-    d = lucky_divisor(w)
+def event_luck_roll(w: Ev) -> int:
+    """0x24511: first event_luck empire whose rnd(1000) <= counter / divisor (counter reset), else -1."""
+    d = event_luck_divisor(w)
     pl = w.g.players
     res = -1
     p = 0
     while p < num_players(w) and res == -1:
-        if pl.u8(p, P_ELIM) == 0 and pl.u8(p, P_LUCKY_PICK) == 1:
-            if w.rnd(1000) <= tdiv(pl.i16(p, P_LUCKY_COUNT), d):
-                pl.w16(p, P_LUCKY_COUNT, 0)
+        if pl.u8(p, P_ELIM) == 0 and pl.u8(p, P_EVENT_LUCK_PICK) == 1:
+            if w.rnd(1000) <= tdiv(pl.i16(p, P_EVENT_LUCK_COUNT), d):
+                pl.w16(p, P_EVENT_LUCK_COUNT, 0)
                 res = p
         p += 1
     return res
@@ -445,7 +445,7 @@ def victim_weights_pick(w: Ev, wts: list[int], n: int) -> int:
 
 def pick_victim(w: Ev, good: int) -> int:
     """0x22d57: the empire an event happens to. Bad events (good=0): empires without a bad event running, weighted by
-    the squared population distance to the smallest one (the smallest is left out); lucky empires are spared.
+    the squared population distance to the smallest one (the smallest is left out); event_luck empires are spared.
     Good events: all empires, weighted by the squared distance to the largest (the largest is left out)."""
     pl = w.g.players
     ids = [-1] * 8
@@ -483,7 +483,7 @@ def pick_victim(w: Ev, good: int) -> int:
             wts[i] = u16(ab * ab)
     k = victim_weights_pick(w, wts, n - 1)
     v = ids[k]
-    if good == 0 and pl.u8(v, P_LUCKY_PICK) == 1:
+    if good == 0 and pl.u8(v, P_EVENT_LUCK_PICK) == 1:
         return -1
     return v
 
@@ -616,13 +616,13 @@ def periodic_reset(w: Ev) -> None:
 
 
 def determine_event(w: Ev) -> None:
-    """0x2230a: the per-turn decision: a lucky empire or the random roll starts one event of a random kind."""
+    """0x2230a: the per-turn decision: a event_luck empire or the random roll starts one event of a random kind."""
     g = w.g
     pl = g.players
-    lucky_tick(w)
-    lucky = lucky_roll(w)
+    event_luck_tick(w)
+    event_luck = event_luck_roll(w)
     trig = 0
-    if lucky != -1:
+    if event_luck != -1:
         trig = 1
         if w.stardate - 35000 < 50:
             trig = 0
@@ -649,7 +649,7 @@ def determine_event(w: Ev) -> None:
             continue
         if w.st(kind) == 0:
             victim = -1
-            if lucky == -1:
+            if event_luck == -1:
                 if kind != 9 and kind != 0x18:
                     victim = pick_victim(w, GOOD[kind])
                     if victim == -1:
@@ -658,7 +658,7 @@ def determine_event(w: Ev) -> None:
                 if GOOD[kind] != 1:
                     kind = -1
                 else:
-                    victim = lucky
+                    victim = event_luck
         else:
             kind = -1
         if turn < 200 and kind in (2, 0x18):
@@ -689,7 +689,7 @@ def determine_event(w: Ev) -> None:
             if ship == -1:
                 kind = -1
         if kind == 10:
-            if pl.u8(victim, P_TOLERANT) == 1:
+            if pl.u8(victim, P_POLLUTION_PROOF) == 1:
                 kind = -1
             else:
                 col = pick_colony_not_barren(w, victim)

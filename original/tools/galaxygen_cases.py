@@ -26,10 +26,10 @@ def races_from(players: bytes, n: int) -> list:
     out = []
     for k in range(n):
         p = players[k * 0xEA9:(k + 1) * 0xEA9]
-        out.append(G.Race(race=p[0x25], low_g=bool(p[0x8A9]), high_g=bool(p[0x8AA]), aquatic=bool(p[0x8AB]),
+        out.append(G.Race(race=p[0x25], low_g=bool(p[0x8A9]), high_g=bool(p[0x8AA]), water_dweller=bool(p[0x8AB]),
                           large_home=bool(p[0x8AD]), minerals=struct.unpack_from('<b', p, 0x8AE)[0],
                           artifacts=bool(p[0x8AF]), no_food=bool(p[0x8B1]), growth=p[0x8A0],
-                          subterranean=bool(p[0x8AC]), poor_food=bool(p[0x8B0]), tolerant=bool(p[0x8B6]),
+                          underground=bool(p[0x8AC]), poor_food=bool(p[0x8B0]), pollution_proof=bool(p[0x8B6]),
                           tech_pop5=p[0x11A] == 3, tech_food=p[0x134] == 3, tech_grav=p[0x19A] == 3))
     return out
 
@@ -62,9 +62,9 @@ def write_case(out, tag: str, seed: int, s: dict, races: list, leaders: list, da
     out.write(f"case {tag} seed {seed:#x} size {s['size']} age {s['age']} players {s['players']} "
               f"difficulty {s['difficulty']} tech {s.get('tech', 1)}\n")
     for r in races:
-        out.write(f"race {int(r.low_g)} {int(r.high_g)} {int(r.aquatic)} {int(r.large_home)} {r.minerals} "
-                  f"{int(r.artifacts)} {int(r.no_food)} {r.growth} {int(r.subterranean)} {int(r.poor_food)} "
-                  f"{int(r.tolerant)} {int(r.tech_pop5)} {int(r.tech_food)} {int(r.tech_grav)}\n")
+        out.write(f"race {int(r.low_g)} {int(r.high_g)} {int(r.water_dweller)} {int(r.large_home)} {r.minerals} "
+                  f"{int(r.artifacts)} {int(r.no_food)} {r.growth} {int(r.underground)} {int(r.poor_food)} "
+                  f"{int(r.pollution_proof)} {int(r.tech_pop5)} {int(r.tech_food)} {int(r.tech_grav)}\n")
     if leaders:
         out.write('leaders ' + ' '.join(str(v) for v in leaders) + '\n')
     out.write(f'draws {len(gen.trace)}\n')

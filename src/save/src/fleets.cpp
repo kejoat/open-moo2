@@ -20,7 +20,7 @@ constexpr std::uint8_t kLastOrbitMode = 2;  // ship modes 0..2 are on the map
 // The owner mark the original stores in star byte +0x14 whenever it redraws its icons: the viewer when it has a colony
 // on a planet of the star, else the visible empire with the most colonies there (lowest number on a tie), else none
 // (docs/re/labels.csv star_mark). The mark in the file is only what was stored at the last turn.
-int star_mark(const SaveFile& save, const Star& star, sim::PlayerId viewer, bool omniscient) {
+int star_mark(const SaveFile& save, const Star& star, sim::PlayerId viewer, bool all_seeing) {
     std::array<int, kPlayerSlots> counts{};
     for (const std::uint16_t number : star.orbit) {
         if (number == 0xFFFFU || number >= save.planets.size()) {
@@ -32,7 +32,7 @@ int star_mark(const SaveFile& save, const Star& star, sim::PlayerId viewer, bool
         }
         const std::uint8_t owner = save.colonies[colony].owner;
         const bool visible =
-            omniscient || owner == viewer ||
+            all_seeing || owner == viewer ||
             (owner < save.players[viewer].raw.size() && save.players[viewer].raw[kPlayerKnownOffset + owner] != 0);
         if (owner < counts.size() && visible) {
             ++counts[owner];
@@ -51,7 +51,7 @@ int star_mark(const SaveFile& save, const Star& star, sim::PlayerId viewer, bool
 }
 
 // The small star map's stars (the same markers as the planets list: docs/re/planets-list.md "Star map").
-std::vector<sim::PlanetsMapStar> map_stars(const SaveFile& save, sim::PlayerId viewer, bool omniscient) {
+std::vector<sim::PlanetsMapStar> map_stars(const SaveFile& save, sim::PlayerId viewer, bool all_seeing) {
     std::vector<sim::PlanetsMapStar> out;
     const std::size_t count = std::min<std::size_t>(save.star_count, save.stars.size());
     for (std::size_t s = 0; s < count; ++s) {
@@ -60,9 +60,9 @@ std::vector<sim::PlanetsMapStar> map_stars(const SaveFile& save, sim::PlayerId v
         mark.x = star.x;
         mark.y = star.y;
         mark.name = star.name;
-        mark.explored = ((star.raw[kStarExploredOffset] >> viewer) & 1U) != 0 || omniscient;
+        mark.explored = ((star.raw[kStarExploredOffset] >> viewer) & 1U) != 0 || all_seeing;
         mark.black_hole = star.color == kBlackHole;
-        const int home = star_mark(save, star, viewer, omniscient);
+        const int home = star_mark(save, star, viewer, all_seeing);
         const std::uint8_t owner = static_cast<std::uint8_t>(home);
         const bool has_home = home >= 0 && owner < kPlayerSlots && owner < save.players.size();
         if (has_home) {
@@ -100,12 +100,12 @@ Expected<sim::FleetsView, SaveError> to_fleets_view(const SaveFile& save, sim::P
     }
     const sim::GalaxyView seen = sim::galaxy_view(*game, viewer);
     const Player& me = save.players[viewer];
-    const bool omniscient = me.raw[kPlayerOmniscientOffset] != 0;
+    const bool all_seeing = me.raw[kPlayerAllSeeingOffset] != 0;
 
     sim::FleetsView out;
     out.viewer = viewer;
     out.map_scale = block->whole_galaxy_scale;
-    out.stars = map_stars(save, viewer, omniscient);
+    out.stars = map_stars(save, viewer, all_seeing);
     out.icons = seen.fleets;
 
     // The save ships that `GameState::ships` holds, in the same order.

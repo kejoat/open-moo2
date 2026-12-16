@@ -5,30 +5,30 @@
 namespace openmoo2::sim {
 namespace {
 
-constexpr std::size_t kLowGravity = 0;
-constexpr std::size_t kHighGravity = 1;
+constexpr std::size_t kLightGravity = 0;
+constexpr std::size_t kHeavyGravity = 1;
 constexpr std::size_t kRichHome = 5;
 constexpr std::size_t kPoorHome = 6;
-constexpr std::size_t kUncreative = 12;
-constexpr std::size_t kCreative = 13;
-constexpr std::size_t kLithovore = 9;
+constexpr std::size_t kRandomResearch = 12;
+constexpr std::size_t kFreeResearch = 13;
+constexpr std::size_t kRockEater = 9;
 constexpr std::size_t kFoodGroup = 1;  // stat groups: growth, food, industry, ...
 
 // The ability that cannot be taken together with `index`, or kAbilityOptions.
 std::size_t partner(std::size_t index) noexcept {
     switch (index) {
-        case kLowGravity:
-            return kHighGravity;
-        case kHighGravity:
-            return kLowGravity;
+        case kLightGravity:
+            return kHeavyGravity;
+        case kHeavyGravity:
+            return kLightGravity;
         case kRichHome:
             return kPoorHome;
         case kPoorHome:
             return kRichHome;
-        case kUncreative:
-            return kCreative;
-        case kCreative:
-            return kUncreative;
+        case kRandomResearch:
+            return kFreeResearch;
+        case kFreeResearch:
+            return kRandomResearch;
         default:
             return kAbilityOptions;
     }
@@ -162,11 +162,11 @@ CustomRace::Click keep_or_undo(CustomRace& race, const CustomRace& before, const
 
 CustomRace::Click CustomRace::click_stat(const RaceRules& rules, std::size_t group, std::size_t option,
                                          CustomRace* applied) noexcept {
-    if (group == kFoodGroup && ability[kLithovore]) {
+    if (group == kFoodGroup && ability[kRockEater]) {
         if (applied != nullptr) {
             *applied = *this;
         }
-        return Click::refused_lithovore;
+        return Click::refused_rock_eater;
     }
     const CustomRace before = *this;
     stat[group] = stat[group] == option + 1 ? std::uint8_t{0} : static_cast<std::uint8_t>(option + 1);
@@ -191,7 +191,7 @@ CustomRace::Click CustomRace::click_ability(const RaceRules& rules, std::size_t 
         ability[other] = false;
     }
     ability[index] = true;
-    if (index == kLithovore) {
+    if (index == kRockEater) {
         stat[kFoodGroup] = 0;
     }
     return keep_or_undo(*this, before, rules, applied);

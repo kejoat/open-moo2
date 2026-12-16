@@ -239,16 +239,16 @@ class Race:
     race: int = 0               # index of the race picture/home name (+0x25)
     low_g: bool = False         # +0x8a9
     high_g: bool = False        # +0x8aa
-    aquatic: bool = False       # +0x8ab
+    water_dweller: bool = False       # +0x8ab
     large_home: bool = False    # +0x8ad
     minerals: int = 0           # +0x8ae: -1 poor, 0 abundant, 1 rich
     artifacts: bool = False     # +0x8af
     no_food: bool = False       # +0x8b1
     # fields the advanced start's colony step reads (planet worth to the empire)
     growth: int = 0             # +0x8a0 (byte: 0, 0x32, 100 or 0xCE)
-    subterranean: bool = False  # +0x8ac
+    underground: bool = False  # +0x8ac
     poor_food: bool = False     # +0x8b0
-    tolerant: bool = False      # +0x8b6
+    pollution_proof: bool = False      # +0x8b6
     tech_pop5: bool = False     # technology state 3 at +0x11a
     tech_food: bool = False     # technology state 3 at +0x134
     tech_grav: bool = False     # technology state 3 at +0x19a
@@ -1013,7 +1013,7 @@ class Generator:
             race = self.races[owner]
             self.tag = f'home {s}'
             self.three_planets(s)
-            p = self.home_climate(s, CLIMATE_OCEAN if race.aquatic else CLIMATE_TERRAN)
+            p = self.home_climate(s, CLIMATE_OCEAN if race.water_dweller else CLIMATE_TERRAN)
             self.sset(s, S_SPECIAL, 0)
             self.sset(s, S_WORMHOLE, 0xFF)
             for o in range(5):
@@ -1298,11 +1298,11 @@ class Generator:
         if self.pget(pl, P_KIND) != KIND_PLANET:
             return 0
         size, ptype = self.pget(pl, P_SIZE), self.pget(pl, P_CLIMATE)
-        pt = {4: 8, 6: 8, 5: 9, 8: 9}.get(ptype, ptype) if r.aquatic else ptype
-        pct = min(CLIMATE_POP_PERCENT[pt] + 25 * r.tolerant, 100)
+        pt = {4: 8, 6: 8, 5: 9, 8: 9}.get(ptype, ptype) if r.water_dweller else ptype
+        pct = min(CLIMATE_POP_PERCENT[pt] + 25 * r.pollution_proof, 100)
         room = c_div(pct * SIZE_POP_BASE[size] + 50, 100)
-        sub = (size + 1) * 2 if r.subterranean else 0
-        if r.subterranean:
+        sub = (size + 1) * 2 if r.underground else 0
+        if r.underground:
             room += sub
         room = s16(room) + (5 if r.tech_pop5 else 0)
         pops = s16(sub + (5 if r.tech_pop5 else 0) + s16(room))
@@ -1325,7 +1325,7 @@ class Generator:
         w += SPECIAL_WORTH.get(self.pget(pl, P_SPECIAL), 0)
         w = c_div(s32((mpm + 7) * w * pops), 10)
         wet = ptype in (5, 6)
-        if not wet or not r.aquatic:
+        if not wet or not r.water_dweller:
             w = c_div((100 - (CLIMATE_UPKEEP[ptype] >> 2)) * w, 100)
             if wet:
                 w = c_div(w * 3, 4)

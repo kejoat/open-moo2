@@ -126,7 +126,7 @@ Expected<sim::StarSystemView, SaveError> to_star_system_view(const SaveFile& sav
     sim::StarSystemView v;
     v.star = star;
     v.viewer = viewer;
-    v.omniscient = viewer < save.players.size() && save.players[viewer].raw[kPlayerOmniscientOffset] != 0;
+    v.all_seeing = viewer < save.players.size() && save.players[viewer].raw[kPlayerAllSeeingOffset] != 0;
     const Star& star_record = save.stars[star];
     v.name = star_record.name;
     v.star_class = star_record.color;

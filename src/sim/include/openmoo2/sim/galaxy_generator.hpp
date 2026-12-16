@@ -32,18 +32,18 @@ struct GalaxyInputs {
 
 // Home world traits of one player (player record fields that the generator reads).
 struct RaceTraits {
-    bool low_gravity = false;
-    bool high_gravity = false;
-    bool aquatic = false;
+    bool light_gravity = false;
+    bool heavy_gravity = false;
+    bool water_dweller = false;
     bool large_home = false;
     std::int8_t minerals = 0;  // -1 poor, 0 abundant, 1 rich
     bool artifacts = false;
-    bool no_food = false;  // lithovore: needs no food world
+    bool no_food = false;  // rock_eater: needs no food world
     // what the advanced start's colony step reads to value a planet for the empire (player record fields)
     std::uint8_t growth = 0;  // +0x8A0: 0, 50, 100 or 206 (-50)
-    bool subterranean = false;
+    bool underground = false;
     bool poor_food = false;
-    bool tolerant = false;
+    bool pollution_proof = false;
     bool tech_pop5 = false;  // the empire knows the population technology (state 3)
     bool tech_food = false;
     bool tech_grav = false;

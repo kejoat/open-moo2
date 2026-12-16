@@ -15,7 +15,7 @@ namespace openmoo2::sim {
 
 struct RaceTexts {
     // The label table of the picks screen: [0] unused, [1..9] stat labels, [10..30] ability names (the pick numbers),
-    // [31] the name of the poor home world.
+    // [31] the name of the poor home.
     std::vector<std::string> labels{};
     std::array<std::string, kGovernments> governments{};
     std::string and_text{};  // the joining word with its spaces, before the government

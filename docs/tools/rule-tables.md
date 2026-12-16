@@ -129,7 +129,7 @@ Typed by `sim/race_rules.hpp`.
 
 ## Event, council and end-of-game tables (areas `events`, `council`, `endgame`)
 
-`events.rules`: the good / bad table of the 36 event kinds, planet food, the lucky-pick divisors, the chance scale by difficulty, turn
+`events.rules`: the good / bad table of the 36 event kinds, planet food, the event-luck-pick divisors, the chance scale by difficulty, turn
 thresholds, tries and every amount of the event effects (`events.*`). `council.rules`: first turn, interval, vote roll, vote scores and
 attitude events, election threshold (`council.*`). `endgame.rules`: the parts of the final score, the race-builder percent and the nine
 pick codes (`endgame.*`). Typed by `sim/event_rules.hpp` and `sim/council_rules.hpp`. Numbers only; the race-pick cost record comes from

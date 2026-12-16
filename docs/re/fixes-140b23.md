@@ -94,7 +94,7 @@ default (exe-diff section 4.3).
   special, 1.40b23 keeps it. (c) Human case: closing the arrival report resets the marker, so the planet keeps its
   special in **both** builds.
 - **Player view:** in 1.31 a computer player (and, per the changelog, a LAN player whose opponent ends the turn first)
-  loses the research bonus of an artifacts world one turn after looting it; a human in single player keeps it.
+  loses the research bonus of an relic home one turn after looting it; a human in single player keeps it.
   **Mapping:** "Arti planet bug" (B5).
 
 ### 7. Cloaked ships on the galaxy map (0x5dc67)
@@ -207,7 +207,7 @@ the 1.31 end-of-turn order, `3 - count` rounds of the home planet minimum, the 1
 | Cloaking/stealth/phasing hide ships on the galaxy map (B3) | on | plain bug fix |
 | tech #209 wears off for every player (B3) | on | bug fix |
 | tech #113 destroys with ship initiative (B4) | on | bug fix (1.31 itself fixed half of it) |
-| Looted artifact worlds keep their bonus (B5) | on | bug fix |
+| Looted relic homes keep their bonus (B5) | on | bug fix |
 | Consumed colony/outpost ships cannot move (B2) | on | exploit fix |
 | No repeat-cancel after purchase (B1) | on | exploit fix |
 | Economy step before the colony step (B1, B7) | off | fixes one exploit but adds "free cash" in the first turn of new costs and moves breakthroughs before combat; better a targeted fix of the double counting |

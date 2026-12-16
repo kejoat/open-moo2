@@ -36,7 +36,7 @@ inline constexpr std::size_t kPlayerColourOffset = 0x26;  // player: colour numb
 // Fields the galaxy map's fleet icons use (docs/re/galaxy-map.md "Fleets", verified 2026-12-15, issue #108).
 inline constexpr std::size_t kPlayerScannerStateOffsets[3] = {0x1CC, 0x18B, 0x1B7};  // value 3 = range 4, 6, 9
 inline constexpr std::size_t kPlayerRacialStealthOffset = 0x8BB;                     // 1 = stealth value 500
-inline constexpr std::size_t kPlayerOmniscientOffset = 0x8BA;                        // non-zero = sees every fleet
+inline constexpr std::size_t kPlayerAllSeeingOffset = 0x8BA;                         // non-zero = sees every fleet
 inline constexpr std::size_t kColonyBuildingOffset = 0x136;                          // + building id, non-zero = built
 inline constexpr std::size_t kShipHullOffset = 0x10;
 inline constexpr std::size_t kShipKindOffset = 0x11;  // 0 ordinary, 1 colony ship, 2 transport, 4 outpost ship

@@ -891,7 +891,7 @@ Expected<std::shared_ptr<const StarSystemPopupArt>, std::string> load_star_syste
             return Unexpected<std::string>{r.error()};
         }
     }
-    const bool details = view.omniscient ||
+    const bool details = view.all_seeing ||
                          std::any_of(view.slots.begin(), view.slots.end(),
                                      [](const sim::SystemSlot& s) { return s.present && s.own; }) ||
                          std::any_of(view.fleets.begin(), view.fleets.end(),

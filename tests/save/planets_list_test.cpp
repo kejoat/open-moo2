@@ -85,7 +85,7 @@ save::Bytes crafted_save() {
     place(4, 1, 3, 3);
     place(5, 2, 0, 3);
     place(6, 6, 0, 3);
-    b[planet_at(3) + 6] = 0;  // low gravity
+    b[planet_at(3) + 6] = 0;  // light gravity
     b[star_at(0) + 0x33] = 1;
     b[star_at(1) + 0x33] = 3;  // explored by empires 0 and 1
     b[star_at(6) + 0x33] = 1;
@@ -145,7 +145,7 @@ const sim::PlanetsListPlanet* find(const sim::PlanetsListView& v, std::uint16_t 
 }  // namespace
 
 TEST_CASE("planets list: the gravity penalty follows the race's gravity pick", "[save][planets]") {
-    // low-gravity race, high-gravity race, gravity: 0 low, 1 normal, 2 heavy
+    // light gravity race, heavy gravity race, gravity: 0 low, 1 normal, 2 heavy
     CHECK(save::gravity_penalty(false, false, 0) == 25);
     CHECK(save::gravity_penalty(false, false, 1) == 0);
     CHECK(save::gravity_penalty(false, false, 2) == 50);
@@ -177,7 +177,7 @@ TEST_CASE("planets list: names, penalty, colony owner and the restriction flags"
     CHECK(p0->name == "A I");
     CHECK(p3->name == "B II");  // the second of the star's planets (orbit slots 0 and 1 are taken)
     CHECK(p4->name == "B III");
-    CHECK(p3->gravity_penalty == 25);  // a normal race on a low-gravity planet
+    CHECK(p3->gravity_penalty == 25);  // a normal race on a light gravity planet
     CHECK(p0->gravity_penalty == 0);
     CHECK(p4->colony_owner == 1);
     CHECK(p4->colony_label == "R1");
@@ -200,7 +200,7 @@ TEST_CASE("planets list: the extended range is 3/2 of the ship range, lanes near
     CHECK_FALSE(find(view_of(bytes), 3)->in_range);
 }
 
-TEST_CASE("planets list: a hired lore officer or the omniscient pick shows every star except black holes",
+TEST_CASE("planets list: a hired lore officer or the all_seeing pick shows every star except black holes",
           "[save][planets]") {
     save::Bytes bytes = crafted_save();
     bytes[player_at(0) + 0xE75] = 1;

@@ -42,7 +42,7 @@ struct Context {
     const sim::GalaxyView& view;  // the fleets the viewer sees (the original's ship stacks)
     sim::PlayerId viewer;
     const Player& me;
-    bool omniscient;
+    bool all_seeing;
     int range;  // the extended range in parsecs
     std::int64_t range_sq;
 };
@@ -151,12 +151,12 @@ bool not_colonizing(const Ship& ship) {
 
 }  // namespace
 
-int gravity_penalty(bool low_gravity_race, bool high_gravity_race, int gravity) noexcept {
-    const bool normal_race = !low_gravity_race && !high_gravity_race;
-    if ((low_gravity_race && gravity == 2) || (normal_race && gravity == 2) || (high_gravity_race && gravity == 0)) {
+int gravity_penalty(bool light_gravity_race, bool heavy_gravity_race, int gravity) noexcept {
+    const bool normal_race = !light_gravity_race && !heavy_gravity_race;
+    if ((light_gravity_race && gravity == 2) || (normal_race && gravity == 2) || (heavy_gravity_race && gravity == 0)) {
         return 50;
     }
-    if ((low_gravity_race && gravity == 1) || (normal_race && gravity == 0)) {
+    if ((light_gravity_race && gravity == 1) || (normal_race && gravity == 0)) {
         return 25;
     }
     return 0;
@@ -186,11 +186,11 @@ Expected<sim::PlanetsListView, SaveError> to_planets_list_view(const SaveFile& s
     const sim::GalaxyView seen = sim::galaxy_view(*game, viewer);
     const sim::Economy economy(*state, rules);
     const Player& me = save.players[viewer];
-    const bool omniscient = me.raw[kPlayerGalacticLoreOffset] != 0 || me.raw[kPlayerOmniscientOffset] != 0;
+    const bool all_seeing = me.raw[kPlayerGalacticLoreOffset] != 0 || me.raw[kPlayerAllSeeingOffset] != 0;
     const int range = (3 * s16_at(me.raw, kPlayerShipRangeOffset)) / 2;
-    const Context ctx{save, seen, viewer, me, omniscient, range, static_cast<std::int64_t>(range) * range * 900};
-    const bool low_gravity = me.raw[kPlayerLowGravityOffset] != 0;
-    const bool high_gravity = me.raw[kPlayerHighGravityOffset] != 0;
+    const Context ctx{save, seen, viewer, me, all_seeing, range, static_cast<std::int64_t>(range) * range * 900};
+    const bool light_gravity = me.raw[kPlayerLightGravityOffset] != 0;
+    const bool heavy_gravity = me.raw[kPlayerHeavyGravityOffset] != 0;
 
     sim::PlanetsListView out;
     out.viewer = viewer;
@@ -204,7 +204,7 @@ Expected<sim::PlanetsListView, SaveError> to_planets_list_view(const SaveFile& s
         mark.x = star.x;
         mark.y = star.y;
         mark.name = star.name;
-        mark.explored = visited_by(star, viewer) || omniscient;
+        mark.explored = visited_by(star, viewer) || all_seeing;
         mark.black_hole = star.color == kBlackHole;
         const std::uint8_t owner = star.raw[kStarMarkOffset];
         const bool has_home = owner < kPlayerSlots && owner < save.players.size();
@@ -233,7 +233,7 @@ Expected<sim::PlanetsListView, SaveError> to_planets_list_view(const SaveFile& s
         if (colony != nullptr && (colony->owner == viewer || colony->raw[kColonyOutpostByte] != 0)) {
             continue;  // the viewer's own colony, or any outpost
         }
-        if (star.color == kBlackHole || !(visited_by(star, viewer) || omniscient)) {
+        if (star.color == kBlackHole || !(visited_by(star, viewer) || all_seeing)) {
             continue;
         }
         sim::PlanetsListPlanet row;
@@ -256,7 +256,7 @@ Expected<sim::PlanetsListView, SaveError> to_planets_list_view(const SaveFile& s
         row.food = planet.base_food;
         row.max_population = static_cast<std::int16_t>(economy.max_population(static_cast<int>(p), viewer));
         row.minerals = static_cast<std::int16_t>(rules.mineral_industry[std::min<std::size_t>(planet.richness, 4)]);
-        row.gravity_penalty = static_cast<std::int16_t>(gravity_penalty(low_gravity, high_gravity, planet.gravity));
+        row.gravity_penalty = static_cast<std::int16_t>(gravity_penalty(light_gravity, heavy_gravity, planet.gravity));
         const std::uint8_t special = star.raw[kStarSpecialOffset];
         const bool special_kind = special == 4 || special == 5 || special == 6 || special == 7 || special == 10;
         if (special_kind && planet.special == special) {

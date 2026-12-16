@@ -300,14 +300,14 @@ void Ai::new_tech_queues(int p, int gained) {
         if (known(r_.queue_gravity[0]) && !has(25)) {
             const int grav = s_.planets.u8(econ_.planet_of(c), 6);
             if (grav == 0) {
-                if (pl.u8(p, econ::pLowGravity) == 0) {
+                if (pl.u8(p, econ::pLightGravity) == 0) {
                     w[25] = r_.queue_gravity[1];
                 }
             } else if (grav == 1) {
-                if (pl.u8(p, econ::pLowGravity) != 0) {
+                if (pl.u8(p, econ::pLightGravity) != 0) {
                     w[25] = r_.queue_gravity[2];
                 }
-            } else if (grav == 2 && pl.u8(p, econ::pHighGravity) == 0) {
+            } else if (grav == 2 && pl.u8(p, econ::pHeavyGravity) == 0) {
                 w[25] = r_.queue_gravity[3];
             }
         }

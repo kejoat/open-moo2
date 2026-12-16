@@ -13,8 +13,8 @@ Expected<EventRules, std::string> EventRules::from_rule_file(const RuleFile& f) 
     OPENMOO2_TRY(scalar(f, "events.start_stardate", r.start_stardate, 0, 1'000'000));
     OPENMOO2_TRY(row(f, "events.good", r.good, 0, 1));
     OPENMOO2_TRY(row(f, "events.planet_food", r.planet_food, -20, 20));
-    OPENMOO2_TRY(row(f, "events.lucky_divisor", r.lucky_divisor, 1, 1000));
-    OPENMOO2_TRY(scalar(f, "events.lucky_roll", r.lucky_roll, 1, 100000));
+    OPENMOO2_TRY(row(f, "events.event_luck_divisor", r.event_luck_divisor, 1, 1000));
+    OPENMOO2_TRY(scalar(f, "events.event_luck_roll", r.event_luck_roll, 1, 100000));
     OPENMOO2_TRY(scalar(f, "events.trigger_roll", r.trigger_roll, 1, 100000));
     OPENMOO2_TRY(scalar(f, "events.first_turn", r.first_turn, 0, 10000));
     OPENMOO2_TRY(scalar(f, "events.warmup", r.warmup, 0, 1000));

@@ -34,7 +34,7 @@ G_STARDATE, G_DIFF, G_OPT_EVENTS, G_OPT_INV, G_MODE = 0x18AFD8, 0x191CB0, 0x191B
 G_LAST, G_DELAY = 0x192CE8, 0x192CEC
 SLOTS = 0x192BA4
 A = dict(  # routine addresses
-    lucky_tick=0x245C4, lucky_roll=0x24511, victim=0x22D57, bad_event=0x230B6, slot9=0x233FA, colony_event=0x23E60,
+    event_luck_tick=0x245C4, event_luck_roll=0x24511, victim=0x22D57, bad_event=0x230B6, slot9=0x233FA, colony_event=0x23E60,
     star_event=0x242FC, clear_colony=0x2401F, colony_any=0x23D44, colony_free=0x23DA0, habitable=0x2310C,
     not_barren=0x231B4, rich=0x2325E, poor=0x232BB, contact=0x23B7D, star_owned=0x23BEC, ship=0x23CED,
     leader=0x23CA1, star_col=0x23A5F, orbit=0x23B28, research=0x23B64, pirate=0x2448F, tally=0x23563,
@@ -221,9 +221,9 @@ class Check:
             for k in range(8):
                 pl.w8(p, EV.P_CONTACT + k, rng.choice([0, 0xFF, rng.randrange(256), rng.randrange(256)]))
                 pl.w8(p, EV.P_TREATY + k, rng.choice([0, 1, 2, 3, 4, 5, 6, 3]))
-            pl.w8(p, EV.P_TOLERANT, rng.choice([0, 0, 1]))
-            pl.w8(p, EV.P_LUCKY_PICK, rng.choice([0, 0, 1]))
-            pl.w16(p, EV.P_LUCKY_COUNT, rng.choice([0, 3, 50, 700, 6000, 0x7FFF, 0xFFF0, rng.randrange(0, 20000)]))
+            pl.w8(p, EV.P_POLLUTION_PROOF, rng.choice([0, 0, 1]))
+            pl.w8(p, EV.P_EVENT_LUCK_PICK, rng.choice([0, 0, 1]))
+            pl.w16(p, EV.P_EVENT_LUCK_COUNT, rng.choice([0, 3, 50, 700, 6000, 0x7FFF, 0xFFF0, rng.randrange(0, 20000)]))
         if all(pl.u8(p, EV.P_ELIM) for p in range(n)):
             pl.w8(0, EV.P_ELIM, 0)
         # colonies on random distinct planets
@@ -383,7 +383,7 @@ class Check:
             if errs and self.verbose:
                 errs.append(f"  rnd orig {self.rnd_log} model {self.model_rnd}")
                 errs.append(f"  pops {[(w.g.players.u16(p, EV.P_POP), w.g.players.u8(p, EV.P_ELIM), EV.player_has_bad_event(w, p)) for p in range(w.g.num_players)]} slots {[(k, w.st(k), w.subj(k)) for k in range(36) if w.st(k) not in (0, 3)]}")
-                errs.append(f"  trace {w.trace} lucky-picks {[(p, w.g.players.u8(p, EV.P_LUCKY_PICK), w.g.players.u16(p, EV.P_LUCKY_COUNT)) for p in range(w.g.num_players)]} stardate {w.stardate - 35000} diff {w.difficulty} opt {w.opt_events} {w.opt_invaders}")
+                errs.append(f"  trace {w.trace} event_luck-picks {[(p, w.g.players.u8(p, EV.P_EVENT_LUCK_PICK), w.g.players.u16(p, EV.P_EVENT_LUCK_COUNT)) for p in range(w.g.num_players)]} stardate {w.stardate - 35000} diff {w.difficulty} opt {w.opt_events} {w.opt_invaders}")
             self.counts[name] = self.counts.get(name, 0) + 1
             if errs:
                 errs_total += 1
@@ -412,8 +412,8 @@ def checks(c: Check, ctl: bool) -> dict:
 
     nonelim = lambda w: [p for p in range(w.g.num_players) if w.g.players.u8(p, EV.P_ELIM) == 0]
     R = {}
-    R["lucky_tick"] = (lambda w, k: EV.lucky_tick(w), lambda w, r: case("lucky_tick", conv=lambda x: None))
-    R["lucky_roll"] = (lambda w, k: EV.lucky_roll(w), lambda w, r: case("lucky_roll"))
+    R["event_luck_tick"] = (lambda w, k: EV.event_luck_tick(w), lambda w, r: case("event_luck_tick", conv=lambda x: None))
+    R["event_luck_roll"] = (lambda w, k: EV.event_luck_roll(w), lambda w, r: case("event_luck_roll"))
     R["bad_event"] = (lambda w, k: int(EV.player_has_bad_event(w, k["eax"])),
                       lambda w, r: case("bad_event", eax=plr(w, r)))
     R["slot9"] = (lambda w, k: int(EV.slot9_running(w)), lambda w, r: case("slot9"))
@@ -456,8 +456,8 @@ def checks(c: Check, ctl: bool) -> dict:
                 w.g.events.w8(k, 1, 0)
         if r.random() < 0.15:
             p = r.randrange(w.g.num_players)
-            w.g.players.w8(p, EV.P_LUCKY_PICK, 1)
-            w.g.players.w16(p, EV.P_LUCKY_COUNT, 30000)
+            w.g.players.w8(p, EV.P_EVENT_LUCK_PICK, 1)
+            w.g.players.w16(p, EV.P_EVENT_LUCK_COUNT, 30000)
         w.stardate = 35000 + r.choice([60, 99, 120, 160, 210, 260, 310, 500, 1000])
         w.last_event = min(w.last_event, w.stardate - 1100) if r.random() < 0.8 else w.last_event
         return case("determine", conv=lambda x: None)

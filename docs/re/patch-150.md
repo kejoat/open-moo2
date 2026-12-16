@@ -300,7 +300,7 @@ equals the 1.50 file value (`EXTRACT.CFG` compared with `ruletables.py`):
 | `shield`, `computer`, `drive` (speed full/empty + parsecs), `fuel_cells`, `armor` | `shields`, `computers`, `engines`, `fuel_cells`, `armor` | equal, also vs 1.31 |
 | `weapon <name> = number tech kind sub space cost mods dmg_min dmg_max smin smax flags` | `weapons` | the last pair is our `b24`/`b25`: the patch names them strategic damage minimum/maximum (hypothesis for our column names) |
 | `tech_field <name> = id prev tech1 cost level` | `tech_tier_cost` | cost and level equal 1.50 (82 rows); 74 also equal 1.31 |
-| `pop_climate`, `production_worker_base`, `pop_bonus_subterranean`, `pop_max` | `climate_pop_percent`, `mineral_output`, `subterranean_pop`, `planet_size_arrays` (last 5) | equal |
+| `pop_climate`, `production_worker_base`, `pop_bonus_underground`, `pop_max` | `climate_pop_percent`, `mineral_output`, `underground_pop`, `planet_size_arrays` (last 5) | equal |
 | `food_farmer_base` | `climate_food` | twice our values (half-food units) |
 | `race_pick`, `race_13_fleet`, `ai_ship_design`, `ai_race_variant_table`, `race_personality` | RACESTUF pick costs, `race_13_fleet`, `ai_ship_design`, `ai_race_roll`, `temper_*` | not compared value by value yet |
 

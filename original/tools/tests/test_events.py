@@ -161,13 +161,13 @@ class Creation(unittest.TestCase):
         self.assertEqual(EV.trigger_chance(w), 0)
         self.assertEqual(w.delay, 3)
 
-    def test_lucky_divisor(self):
+    def test_event_luck_divisor(self):
         w = make()
         got = []
         for ev in (1, 0):
             for inv in (0, 1):
                 w.opt_events, w.opt_invaders = ev, inv
-                got.append(EV.lucky_divisor(w))
+                got.append(EV.event_luck_divisor(w))
         self.assertEqual(got, [6, 8, 10, 12])
 
     def test_bad_events_spare_empires_that_already_suffer_one(self):

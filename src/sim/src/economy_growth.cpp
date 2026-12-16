@@ -33,20 +33,20 @@ int int_sqrt(std::int64_t value) {
 
 }  // namespace
 
-// Max population of `race` by planet size and type: tolerant races get +25 % climate, aquatic races see tundra and
-// swamp as terran and ocean and terran as gaia, subterranean races add (size + 1) x 2.
+// Max population of `race` by planet size and type: pollution_proof races get +25 % climate, water_dweller races see
+// tundra and swamp as terran and ocean and terran as gaia, underground races add (size + 1) x 2.
 int Economy::race_max_pop(int size, int ptype, int race) const {
-    const bool tolerant = (race < 8 && s_.players.u8(race, pTolerant) != 0) || race == 8;
-    if (race < 8 && s_.players.u8(race, pAquatic) != 0) {
+    const bool pollution_proof = (race < 8 && s_.players.u8(race, pPollutionProof) != 0) || race == 8;
+    if (race < 8 && s_.players.u8(race, pWaterDweller) != 0) {
         if (ptype == 4 || ptype == 6) {
             ptype = 8;
         } else if (ptype == 5 || ptype == 8) {
             ptype = 9;
         }
     }
-    const int pct = std::min(pick(r_.climate_pop_percent, ptype) + (tolerant ? 25 : 0), 100);
+    const int pct = std::min(pick(r_.climate_pop_percent, ptype) + (pollution_proof ? 25 : 0), 100);
     int v = td(static_cast<std::int64_t>(pct) * pick(r_.size_pop_base, size) + 50, 100);
-    if (race < 8 && s_.players.u8(race, pSubterranean) != 0) {
+    if (race < 8 && s_.players.u8(race, pUnderground) != 0) {
         v += s16((size + 1) * 2);
     }
     return v;

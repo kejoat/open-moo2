@@ -22,8 +22,8 @@ makes the check fail). *verified (run)* = seen in the running original (headless
   **+0xC4 u8[83] field state** (0 unavailable, 1 locked, **2 researchable now**, 3 done); **+0x117 u8[212] app state** (0 not
   available, **1 selectable**, 3 known); +0x1D1 u8[83] completion counter of the repeatable fields (indexed by field id, only
   0x4B..0x52 used); **+0x1EB s32 `research_accumulated`**; +0x224 s32 `known_tech_cost` (statistic); **+0x321 u8 target field**;
-  **+0x322 u8 target app**; +0x323 u8 `tech_gained_flag`; +0x89F u8 government (set by some techs); +0x8B4 u8 Uncreative pick
-  (*hypothesis*: byte order of the race picks); +0x8B5 u8 Creative pick (verified by its effect). A player researches **one
+  **+0x322 u8 target app**; +0x323 u8 `tech_gained_flag`; +0x89F u8 government (set by some techs); +0x8B4 u8 Random-research pick
+  (*hypothesis*: byte order of the race picks); +0x8B5 u8 Free-research pick (verified by its effect). A player researches **one
   field at a time with one target app inside it**.
 - Globals read: `Tactical Combat off` option (0x191CB4, default 1), `Race 13 attacks` option (0x191CAF), `civilization level`
   (0x191CB5: 0 pre-warp, 1 average, 2 advanced).
@@ -34,7 +34,7 @@ makes the check fail). *verified (run)* = seen in the running original (headless
 1. Start-up builds the app list of every field: apps in ascending id order into the field's first free slot; skipped are apps with
    field 0, 0xFFFF and 0x4A (more than 4 per field is an error). The model builds the same lists; the routines that read them agree
    with it (oracle) and a real start save is consistent (the apps of the start fields are known). Not compared with live memory.
-2. Per player: field-0 apps = 3 (known); other apps = 1 when legal (section 5), but for an **Uncreative** player only apps of
+2. Per player: field-0 apps = 3 (known); other apps = 1 when legal (section 5), but for an **Random-research** player only apps of
    cost-50 fields and of field 23 start as 1, all others 0. Every field gets state 1; **a field without any non-zero app gets one
    random hidden app made selectable** (`rnd(k)` over the k empty slots).
 3. The **start fields** come from a fixed table (29, 55, 22, 57, 28, 23); the number of start techs is 1 (pre-warp), 6 (average),
@@ -78,7 +78,7 @@ if r <= chance: pending = 1; acc = 0; give the field (3.2)
   RP more (verified (run): counter 2 -> 3, target unchanged).
 - Any other field: (1) its state becomes 3, the **next field becomes 2**, and the chain keeps advancing while the new current
   field has **no selectable app (state 1)** and is below 0x4B (such fields are completed and skipped at once). (2) Apps given:
-  **Creative players and the six special fields get every app of the field that is state 1** (fields 22, 55, 57 also run one extra
+  **Free-research players and the six special fields get every app of the field that is state 1** (fields 22, 55, 57 also run one extra
   recalculation); **everybody else gets only the target app** (+0x322). The field's other apps stay 1 but, the field being done,
   can no longer be chosen; they only come from trade, theft, capture, leaders or events (verified (run)). (3) The **target is not
   cleared**: it keeps pointing at the finished field; `research_pending` = 1 and `tech_gained_flag` = 1. The human is asked at
@@ -89,10 +89,10 @@ if r <= chance: pending = 1; acc = 0; give the field (3.2)
 1. App state 3, `tech_gained_flag` 1. App effects: apps 0x2A / 0x41 / 0x4D / 0x5C set the government byte to 1 / 5 / 7 / 3;
    app 0x18 also gives app 0x0E when obtainable; apps 0x63, 0xAA, 0xB0, 0xB4 update every colony; all others recompute design
    lists; then the player's colonies are recalculated (reported by the model as `Effects`, not simulated).
-2. If the app **is the target app and the target field is still state 2** (obtained from outside while researching): for Creative
+2. If the app **is the target app and the target field is still state 2** (obtained from outside while researching): for Free-research
    players and special fields the target app moves to another selectable app of that field (the last one found); when none is
    left, and for everybody else, the field is completed (kept when an app is left) and the **target is cleared and `acc` = 0**.
-3. Otherwise: with the **Uncreative** pick one hidden app of the app's field becomes selectable when the field has none (reservoir
+3. Otherwise: with the **Random-research** pick one hidden app of the app's field becomes selectable when the field has none (reservoir
    pick: the k-th hidden app is taken when `rnd(k) == 1`; hidden = state 0, not app 0x34 unless race 13 attacks is on, not field 6,
    with Tactical Combat off only apps with the flag); and if the app's field is state 2 it is advanced like above.
 

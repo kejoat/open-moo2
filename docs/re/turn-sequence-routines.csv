@@ -33,7 +33,7 @@ start,end,label,steps
 0x023ced,0x023d43,event_pick_ship,26
 0x023d44,0x023d9f,event_pick_colony_any,26
 0x023da0,0x023dfd,event_pick_colony_free,26
-0x024511,0x0245c3,fn_lucky_player_event_roll,26
+0x024511,0x0245c3,fn_event_luck_player_event_roll,26
 0x0252a7,0x026bbc,diplomacy_ai_planner_pass,9
 0x0252d5,0x02552c,diplomacy_ai_react_events,9
 0x02552d,0x025ad1,diplomacy_ai_ai_treaties,9

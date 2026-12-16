@@ -77,10 +77,10 @@ struct EventAdapter {
         const int c = static_cast<int>(op.c);
         switch (op.code) {
             case 0:
-                e.lucky_tick();
+                e.event_luck_tick();
                 break;
             case 1:
-                out.result = e.lucky_roll();
+                out.result = e.event_luck_roll();
                 break;
             case 2:
                 out.result = e.player_has_bad_event(a) ? 1 : 0;
@@ -231,7 +231,7 @@ TEST_CASE("events: a changed rule value is noticed by the cases (negative contro
     CHECK(changed([](EventRules& r) { r.end_chance += 10; }) > 0);
     CHECK(changed([](EventRules& r) { r.damage_div += 1; }) > 0);
     CHECK(changed([](EventRules& r) { r.planet_food[8] += 1; }) > 0);
-    CHECK(changed([](EventRules& r) { r.lucky_divisor[3] += 1; }) > 0);
+    CHECK(changed([](EventRules& r) { r.event_luck_divisor[3] += 1; }) > 0);
     CHECK(changed([](EventRules& r) { r.cash_base += 20; }) > 0);
     CHECK(changed([](EventRules& r) { r.pirate_min += 30000; }) > 0);
     CHECK(changed([](EventRules& r) { r.rich_gain += 1; }) > 0);

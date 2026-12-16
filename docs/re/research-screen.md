@@ -84,7 +84,7 @@ follows the **position** (15 + p), not the column.
 - **Placeholder**: a field without any selectable app shows one line with the message `BILLTEXT.LBX` number 62 (message
   archives interleave the six languages: entry = 6 x number + language, verified: entry 372 for English). Verified.
 - **Bright app lines.** With the slot's field being the current target (+0x321): the title and the cost use the **target
-  colour set**. An app line is bright when the player is **Creative** (+0x8B5 = 1) or the field is one of the six special
+  colour set**. An app line is bright when the player is **Free-research** (+0x8B5 = 1) or the field is one of the six special
   fields (22, 23, 28, 29, 55, 57) - every line, since all apps are given - or when its **name equals the target app's
   name** (case-insensitive compare of the strings; a repeatable field's line has the numeral appended and so is *never*
   bright, verified). Other lines and other slots use the normal set. Verified for all four cases.
@@ -134,7 +134,7 @@ Over a slot (every slot looks the same):
 2. a one-pixel **outline rectangle** in the highlight colour (x - 2 .. x + 215, y + 18 .. y + 99 for slot origin x, y);
 3. the **current line is redrawn in the hover set**, and a bracket in the highlight colour: a vertical line at x + 1 from
    y + 37 down to the line's middle row r = y + 45 + 15 i, and an arrow head there: a horizontal run x + 1 .. x + 8 on row
-   r and one pixel each at (x + 7, r +- 1), (x + 6, r +- 2), (x + 5, r +- 3) (verified from the difference of a hover capture). When the slot gives **every** app (Creative player or a
+   r and one pixel each at (x + 7, r +- 1), (x + 6, r +- 2), (x + 5, r +- 3) (verified from the difference of a hover capture). When the slot gives **every** app (Free-research player or a
    special field being the target) the bracket is drawn for **all** lines of the slot instead of only the current one.
 
 The highlight colour is palette index 0xEF. Its box colour is blue, but the screen **pulses it in green** (six-bit values

@@ -353,7 +353,7 @@ FleetCounts fleet_counts(const GameState& state, const Ship& head) {
 
 std::vector<FleetSight> fleet_sights(const GameState& state, PlayerId viewer, const Empire& me) {
     std::vector<Group> groups = group_ships(state);
-    if (!me.omniscient) {
+    if (!me.all_seeing) {
         for (Group& g : groups) {
             if (g.ships.front()->owner == viewer) {
                 continue;

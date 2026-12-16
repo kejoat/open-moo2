@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 kejo.at
 #pragma once
-// Random events of 1.31 (docs/re/events.md, issue #129): the 36 event slots, the lucky-race roll, the creation of an
-// event once per turn, the picker routines, the domination tally and the effect of every kind per turn. Pure integer
+// Random events of 1.31 (docs/re/events.md, issue #129): the 36 event slots, the event_luck-race roll, the creation of
+// an event once per turn, the picker routines, the domination tally and the effect of every kind per turn. Pure integer
 // code in the original's arithmetic and order (`/` is C division), no I/O and no clock (ADR 0005). The state is the
 // original's record layout as bytes (record_table.hpp), compared byte for byte with the model
 // (original/tools/events.py). Routines of other subsystems are hooks (EventHooks) and everything that leaves the event
@@ -93,10 +93,10 @@ class Events {
 public:
     Events(EventWorld& world, const EventRules& rules) : w_(world), r_(rules) {}
 
-    // ---- lucky races ----
-    void lucky_tick();
-    [[nodiscard]] int lucky_divisor() const;
-    [[nodiscard]] int lucky_roll();
+    // ---- event_luck races ----
+    void event_luck_tick();
+    [[nodiscard]] int event_luck_divisor() const;
+    [[nodiscard]] int event_luck_roll();
 
     // ---- slot queries ----
     [[nodiscard]] bool player_has_bad_event(int player) const;

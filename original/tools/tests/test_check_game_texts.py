@@ -75,5 +75,43 @@ class MatcherTests(unittest.TestCase):
         self.assertEqual(G.clean_name(b"Foo  Cannon"), "Foo Cannon")
 
 
+class PickNameTests(unittest.TestCase):
+    """Custom-race pick names (RACESTUF text block: 30 headings, then the picks) are caught in any spelling (#179)."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        root = Path(self.tmp.name) / "inst"
+        root.mkdir()
+        head = [b"Heading %02d" % i for i in range(30)]
+        picks = [b"Zorbonite", b"Quux Blaster", b"Plainword"] + [b"Pickname %02d" % i for i in range(19)]
+        (root / "RACESTUF.LBX").write_bytes(archive([b"\0".join(head + picks) + b"\0"]))
+        self.inst = root
+        G.LOOSE.clear()
+        G.EXACT_ONLY.clear()
+        G.EXACT_ONLY.add("plainword")
+        self.rx, self.table = G.build_matcher(G.load_names([root]), set())
+
+    def tearDown(self):
+        G.LOOSE.clear()
+        G.EXACT_ONLY.clear()
+        self.tmp.cleanup()
+
+    def test_only_the_picks_are_names(self):
+        names = G.load_names([self.inst])
+        self.assertIn("Zorbonite", names)
+        self.assertNotIn("Heading 03", names)
+
+    def test_pick_in_lower_case_and_identifiers(self):
+        for text in ("a zorbonite race", "refused_zorbonite", "quux_blaster", "Zorbonite"):
+            self.assertTrue(G.scan_line(text, self.rx, self.table), text)
+
+    def test_exact_only_word_needs_table_spelling(self):
+        self.assertEqual(G.scan_line("Plainword here", self.rx, self.table), ["Plainword"])
+        self.assertEqual(G.scan_line("a plainword here", self.rx, self.table), [])
+
+    def test_licence_phrase_is_not_a_pick(self):
+        self.assertEqual(G.scan_line("Creative Commons", self.rx, self.table), [])
+
+
 if __name__ == "__main__":
     unittest.main()

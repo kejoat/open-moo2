@@ -23,7 +23,7 @@ import events as V  # noqa: E402
 import world_cases as WC  # noqa: E402
 from moo2rng import Moo2Rng  # noqa: E402
 
-OPS = ["lucky_tick", "lucky_roll", "player_has_bad_event", "slot9_running", "colony_event", "star_event",
+OPS = ["event_luck_tick", "event_luck_roll", "player_has_bad_event", "slot9_running", "colony_event", "star_event",
        "clear_events_of_colony", "pick_colony", "pick_colony_habitable", "pick_colony_not_barren", "pick_colony_rich",
        "pick_colony_poor", "pick_contact", "pick_star_owned", "pick_ship", "pick_leader", "pick_star_colonized",
        "ships_in_orbit", "pirate_strength", "pick_victim", "trigger_chance", "domination_tally", "monster_event",
@@ -99,8 +99,8 @@ class Model:
             V.set_message_event(w, a[0], a[1], a[3] if a[2] else None)
         elif name == "damage_request":
             lst = list(V.damage_request(w, ("impact", "accident", "quake")[a[0]], a[1]))
-        elif name in ("lucky_tick", "slot9_running", "domination_tally", "reset_slots", "periodic_reset",
-                      "pick_star_colonized", "trigger_chance", "lucky_roll"):
+        elif name in ("event_luck_tick", "slot9_running", "domination_tally", "reset_slots", "periodic_reset",
+                      "pick_star_colonized", "trigger_chance", "event_luck_roll"):
             r = getattr(V, name)(w)
             res = 0 if r is None else int(r)
         elif name == "pick_colony":
@@ -213,7 +213,7 @@ def pick_ops(rng, params, tables):
     def add(name, *args):
         ops.append((OPS.index(name), args))
 
-    for name in ("lucky_tick", "lucky_roll", "slot9_running", "pick_star_colonized", "trigger_chance",
+    for name in ("event_luck_tick", "event_luck_roll", "slot9_running", "pick_star_colonized", "trigger_chance",
                  "domination_tally", "reset_slots", "periodic_reset", "pick_leader"):
         if name == "pick_leader":
             add(name, rng.randrange(n))

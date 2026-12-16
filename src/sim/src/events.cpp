@@ -18,8 +18,8 @@ constexpr int starOwner = 0x14, starMask = 0x38;
 constexpr int colOwner = 0, colPlanet = 2, colDead = 6, colPop = 0x0A, colBuildings = 0x136, colFlag = 0x13F;
 constexpr int plColony = 0, plStar = 2, plType = 8, plRich = 0x0A, plFood = 0x0B;
 constexpr int pElim = 0x24, pTreasury = 0x32, pThreat = 0x36, pStrength = 0x3C, pPop = 0xA6, pResearchAcc = 0x1EB,
-              pResearchTarget = 0x321, pContact = 0x584, pTreaty = 0x627, pTolerant = 0x8B6, pLuckyPick = 0x8B9,
-              pLuckyCount = 0xE73;
+              pResearchTarget = 0x321, pContact = 0x584, pTreaty = 0x627, pPollutionProof = 0x8B6,
+              pEventLuckPick = 0x8B9, pEventLuckCount = 0xE73;
 constexpr int shOwner = 0x63, shMode = 0x64, shStar = 0x65, shCount = 0x10, shLeader = 0x74;
 
 [[nodiscard]] constexpr int u16(std::int64_t v) noexcept {
@@ -28,27 +28,28 @@ constexpr int shOwner = 0x63, shMode = 0x64, shStar = 0x65, shCount = 0x10, shLe
 
 }  // namespace
 
-// ---- lucky races ----
+// ---- event_luck races ----
 
-void Events::lucky_tick() {
+void Events::event_luck_tick() {
     for (int p = 0; p < w_.num_players; ++p) {
-        if (w_.players.u8(p, pElim) == 0 && w_.players.u8(p, pLuckyPick) == 1) {
-            w_.players.w16(p, pLuckyCount, w_.players.u16(p, pLuckyCount) + 1);
+        if (w_.players.u8(p, pElim) == 0 && w_.players.u8(p, pEventLuckPick) == 1) {
+            w_.players.w16(p, pEventLuckCount, w_.players.u16(p, pEventLuckCount) + 1);
         }
     }
 }
 
-int Events::lucky_divisor() const {
-    return r_.lucky_divisor[static_cast<std::size_t>((w_.opt_events != 0 ? 2 : 0) + (w_.opt_invaders != 0 ? 1 : 0))];
+int Events::event_luck_divisor() const {
+    return r_
+        .event_luck_divisor[static_cast<std::size_t>((w_.opt_events != 0 ? 2 : 0) + (w_.opt_invaders != 0 ? 1 : 0))];
 }
 
-int Events::lucky_roll() {
-    const int d = lucky_divisor();
+int Events::event_luck_roll() {
+    const int d = event_luck_divisor();
     int res = -1;
     for (int p = 0; p < w_.num_players && res == -1; ++p) {
-        if (w_.players.u8(p, pElim) == 0 && w_.players.u8(p, pLuckyPick) == 1) {
-            if (rnd(r_.lucky_roll) <= td(w_.players.i16(p, pLuckyCount), d)) {
-                w_.players.w16(p, pLuckyCount, 0);
+        if (w_.players.u8(p, pElim) == 0 && w_.players.u8(p, pEventLuckPick) == 1) {
+            if (rnd(r_.event_luck_roll) <= td(w_.players.i16(p, pEventLuckCount), d)) {
+                w_.players.w16(p, pEventLuckCount, 0);
                 res = p;
             }
         }
@@ -400,7 +401,7 @@ int Events::pick_victim(int good) {
     if (v == -1) {
         return -1;
     }
-    if (good == 0 && pl.u8(v, pLuckyPick) == 1) {
+    if (good == 0 && pl.u8(v, pEventLuckPick) == 1) {
         return -1;
     }
     return v;
@@ -526,10 +527,10 @@ void Events::periodic_reset() {
 
 void Events::determine_event() {
     auto& pl = w_.players;
-    lucky_tick();
-    const int lucky = lucky_roll();
+    event_luck_tick();
+    const int event_luck = event_luck_roll();
     int trig = 0;
-    if (lucky != -1) {
+    if (event_luck != -1) {
         trig = 1;
         if (w_.stardate - r_.start_stardate < r_.first_turn) {
             trig = 0;
@@ -563,7 +564,7 @@ void Events::determine_event() {
         }
         if (st(kind) == 0) {
             victim = -1;
-            if (lucky == -1) {
+            if (event_luck == -1) {
                 if (kind != 9 && kind != 0x18) {
                     victim = pick_victim(good(kind));
                     if (victim == -1) {
@@ -573,7 +574,7 @@ void Events::determine_event() {
             } else if (good(kind) != 1) {
                 kind = -1;
             } else {
-                victim = lucky;
+                victim = event_luck;
             }
         } else {
             kind = -1;
@@ -624,7 +625,7 @@ void Events::determine_event() {
             }
         }
         if (kind == 10) {
-            if (pl.u8(victim, pTolerant) == 1) {
+            if (pl.u8(victim, pPollutionProof) == 1) {
                 kind = -1;
             } else {
                 col = pick_colony_not_barren(victim);
