@@ -235,6 +235,48 @@ TEST_CASE("ruler name: typing, backspace, the width limit and accept", "[ui][new
     CHECK(accepted.back().empty());
 }
 
+TEST_CASE("home star prompt: an empty name and Escape close it without renaming (issue #181)", "[ui][newgame]") {
+    auto art = std::make_shared<ui::HomePromptArt>();
+    auto fonts = std::make_shared<render::FontSet>();
+    fonts->faces[3].advance.fill(8);
+    art->fonts = fonts;
+    art->accept = block(98, 28);
+    std::vector<std::string> accepted;
+    const auto make = [&](std::string name) {
+        return ui::HomeStarPromptScreen(art, std::move(name), [&](const std::string& n) {
+            accepted.push_back(n);
+            return ui::Transition::pop();
+        });
+    };
+    {  // a typed name is passed on
+        auto screen = make("Ab");
+        screen.handle(key(ui::Key::character, 'c'));
+        CHECK(screen.handle(key(ui::Key::enter)).kind == ui::Transition::Kind::pop);
+        REQUIRE(accepted.size() == 1);
+        CHECK(accepted[0] == "Abc");
+    }
+    {  // empty: closes, nothing accepted (the star keeps its old name)
+        auto screen = make("A");
+        screen.handle(key(ui::Key::backspace));
+        CHECK(screen.handle(key(ui::Key::enter)).kind == ui::Transition::Kind::pop);
+        CHECK(accepted.size() == 1);
+    }
+    {  // spaces only count as empty
+        auto screen = make("A");
+        screen.handle(key(ui::Key::backspace));
+        screen.handle(key(ui::Key::space));
+        screen.handle(key(ui::Key::space));
+        CHECK(screen.handle(key(ui::Key::enter)).kind == ui::Transition::Kind::pop);
+        CHECK(accepted.size() == 1);
+    }
+    {  // Escape: closes, the typed character is discarded
+        auto screen = make("Ab");
+        screen.handle(key(ui::Key::character, 'x'));
+        CHECK(screen.handle(key(ui::Key::escape)).kind == ui::Transition::Kind::pop);
+        CHECK(accepted.size() == 1);
+    }
+}
+
 TEST_CASE("ruler name: the accept button acts on release over it, the cursor blinks", "[ui][newgame]") {
     int accepted = 0;
     ui::RulerNameScreen screen(ruler_art(), "N", [&](const std::string&) {

@@ -856,6 +856,13 @@ HomeStarPromptScreen::HomeStarPromptScreen(std::shared_ptr<const HomePromptArt> 
 }
 
 Transition HomeStarPromptScreen::handle(const InputEvent& e) {
+    // An empty name, or one of spaces only, closes the prompt and keeps the old name (original 1.31, issue #181).
+    const auto finish = [&]() -> Transition {
+        if (state_.name.find_first_not_of(' ') == std::string::npos) {
+            return Transition::pop();
+        }
+        return accept_ ? accept_(state_.name) : Transition::stay();
+    };
     const auto on_accept = [&](render::Point p) {
         return render::Rect{kHomePromptAcceptAt.x, kHomePromptAcceptAt.y, art_->accept->size.w, art_->accept->size.h}
             .contains(p);
@@ -874,7 +881,9 @@ Transition HomeStarPromptScreen::handle(const InputEvent& e) {
                 state_.name.pop_back();
             }
         } else if (e.key == Key::enter) {
-            return accept_ ? accept_(state_.name) : Transition::stay();
+            return finish();
+        } else if (e.key == Key::escape) {
+            return Transition::pop();  // closes without renaming (original 1.31, issue #181)
         }
         render::TextStyle field;
         field.font = kRulerNameFont;
@@ -886,8 +895,8 @@ Transition HomeStarPromptScreen::handle(const InputEvent& e) {
     } else if (e.type == InputEvent::Type::mouse_up && e.button == MouseButton::left) {
         const bool act = pressed_ && on_accept(e.pos);
         pressed_ = false;
-        if (act && accept_) {
-            return accept_(state_.name);
+        if (act) {
+            return finish();
         }
     }
     return Transition::stay();
