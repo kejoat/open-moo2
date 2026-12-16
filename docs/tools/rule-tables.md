@@ -150,7 +150,8 @@ The numbers of the new-game set-up ([`../re/new-game-sim.md`](../re/new-game-sim
 names per race), the leader skill roll tables (`skill_mask`, `skill_kind`, one entry per skill), the pick re-map of the
 computer players (`pick_remap`), the race customisation of the hard levels (`race_custom`, `race_extra`: per race, level and
 variant a count and pairs "pick index, value"), the start fleet (`fleet_average` design slots, the advanced start's class caps
-and technology, the treasury formula numbers) and the build date of the start ships. The draw order and the budget rule stay in
+and technology, the treasury formula numbers) the build date of the start ships and the AI personality of a computer player by race row and roll (`ai_race_roll`, 14 rows of
+10). The draw order and the budget rule stay in
 the code. Changing a table changes the opponents a seed produces ("modified rules").
 
 ## Where the program looks

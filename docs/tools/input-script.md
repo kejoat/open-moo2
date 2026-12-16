@@ -82,3 +82,28 @@ at 15 click 410 351     # the sixth race button of the left column
 ```
 
 (Pictures of game screens are game data: never commit them.)
+
+## Example: a new game, three turns, save, reload (#182)
+
+A new game has a full game state, so the TURN button works and `--save-to` writes it (also once when the game starts).
+The delays are ticks of the fade between the screens (a click during a fade is lost):
+
+```
+at 5   click 490 228     # NEW GAME
+at 30  click 480 403     # ACCEPT on the options screen
+at 70  click 410 351     # a race button
+at 110 click 322 238     # the ruler name screen
+at 150 click 137 190     # a banner
+at 200 key enter         # the home star name prompt
+at 230 click 580 450     # TURN
+at 260 click 580 450
+at 290 click 580 450
+```
+
+```
+openmoo2 --headless --classic --mute --skip-intro --data DIR --seed 324478056 --save-to game.GAM --input-script newgame.txt
+openmoo2 --headless --classic --mute --skip-intro --data DIR --load game.GAM --turns 2 --frames 2
+```
+
+`--save-to` and `--auto-save-dir` need no `--load` (a new game from the menu); `--turns` still does.
+

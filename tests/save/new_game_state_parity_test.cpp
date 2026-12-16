@@ -86,8 +86,10 @@ TEST_CASE("new game state: built from the settings of recorded new games (needs 
         s.tactical_combat = hdr[0x106] == 0;
         s.tech_level = hdr[0x107];
         s.random_events = hdr[0x30] != 0;
-        const std::uint32_t seed = static_cast<std::uint32_t>(hdr[0x108] | (hdr[0x109] << 8) | (hdr[0x10A] << 16) |
-                                                              (static_cast<std::uint32_t>(hdr[0x10B]) << 24));
+        std::uint32_t seed = 0;
+        for (std::size_t k = 0; k < 4; ++k) {
+            seed |= static_cast<std::uint32_t>(hdr[0x108 + k]) << (8 * k);
+        }
         const std::uint8_t race = p0[0x25];
         const std::uint8_t banner = p0[0x26];
 

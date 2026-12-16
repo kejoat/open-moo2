@@ -30,6 +30,7 @@ constexpr int kPName = 1, kPRaceName = 0x15, kPEliminated = 0x24, kPRace = 0x25,
               kPNoPending = 0x59E, kPPendingOffer = 0x5A1, kPPicks = 0x89F, kPPicksCopy = 0x8BE, kPFixup = 0x897,
               kPDesigns = 0x326, kPCommandPoints = 0x3A, kPTech = 0x117, kPArea = 0xC4, kPTarget = 0x321,
               kPTargetApp = 0x322;
+constexpr int kDesignSize = static_cast<int>(sim::kDesignBytes);  // bytes of one design slot
 constexpr int kNameField = 20;  // text fields of the player record: 20 bytes, at most 19 characters
 constexpr std::int32_t kStartTreasury = 50;
 constexpr std::int64_t kColonyShipCost = 500;
@@ -37,7 +38,7 @@ constexpr std::int64_t kColonyShipCost = 500;
 // Colony record offsets.
 constexpr int kCOwner = 0, kCReserved = 1, kCPlanet = 2, kCMarker = 4, kCPop = 0xA, kCPopList = 0xC, kCQueue = 0x115,
               kCLast = 0x123, kCIntegration = 0x12F, kCInfantry = 0x130, kCBuilding = 0x136;
-constexpr int kPopSlots = 8;
+constexpr int kMaxPopSlots = 42;  // room of the pop list
 constexpr int kStartPop = 8;
 constexpr int kStartInfantry = 3;
 constexpr std::array<int, 3> kStartBuildings{9, 22, 40};
@@ -130,9 +131,16 @@ public:
         designs();
         colonies();
         leaders();
+        const bool advanced = in_.settings.tech_level == 2;
+        if (!advanced) {
+            ships();  // the home fleets exist before the first job planning (their upkeep is in the balance)
+        }
+        economy();
         colony_jobs();
         economy();
-        ships();
+        if (advanced) {
+            ships();  // the budget of the advanced fleets needs the command points of the colonies
+        }
         star_marks();
         economy();
         return flatten();
@@ -435,8 +443,8 @@ private:
     // The sixth design of an empire that starts without the advanced hulls is the colony ship (verified on 17 empires
     // of three recorded games: the same record for every race; its cost shows the government discount).
     void colony_ship_design(sim::DesignState& ds, const sim::ShipDesign& sd, int p) const {
-        const int base = kPDesigns + 5 * sim::kDesignBytes;
-        for (int b = 0; b < sim::kDesignBytes; ++b) {
+        const int base = kPDesigns + 5 * kDesignSize;
+        for (int b = 0; b < kDesignSize; ++b) {
             ds.players.w8(p, base + b, 0);
         }
         put_text(ds.players, p, base, in_.hull_names.size() > 5 ? in_.hull_names[5] : std::string{}, 16);
@@ -500,14 +508,20 @@ private:
         pl.w16(planet, kPlColony, c);
         const bool is_home = in_.galaxy.home_planets[static_cast<std::size_t>(owner)] == planet;
         const auto& pp = es_.players;
-        const int pops = is_home ? kStartPop : 1;
+        int pops = kStartPop;
+        if (!is_home) {
+            // A colony of the advanced start starts at the population its planet can hold for the race (hypothesis,
+            // checked on 36 colonies of two recorded games).
+            sim::Economy eco(es_, *in_.economy);
+            pops = std::clamp(eco.max_population(planet, owner) - 1, 1, kMaxPopSlots);
+        }
         co.w8(c, kCPop, pops);
         std::uint32_t word =
             0x200U | static_cast<std::uint32_t>(owner & 0xF) | (static_cast<std::uint32_t>(owner & 7) << 4);
         if (pl.u8(planet, kPlFood) == 0 || pp.u8(owner, 0x8B1) != 0 || pp.u8(owner, 0x8B0) != 0) {
             word |= 0x80;
         }
-        for (int k = 0; k < pops && k < kPopSlots; ++k) {
+        for (int k = 0; k < pops && k < kMaxPopSlots; ++k) {
             co.w32(c, kCPopList + 4 * k, word);
         }
         for (int s = 0; s < 7; ++s) {
@@ -539,14 +553,14 @@ private:
         }
         // The original keeps the pops of a colony in the order farmers, workers, scientists.
         for (int c = 0; c < es_.num_colonies; ++c) {
-            std::array<std::uint32_t, kPopSlots> words{};
-            for (int k = 0; k < kPopSlots; ++k) {
+            std::array<std::uint32_t, kMaxPopSlots> words{};
+            for (int k = 0; k < kMaxPopSlots; ++k) {
                 words[static_cast<std::size_t>(k)] = es_.colonies.u32(c, kCPopList + 4 * k);
             }
             const auto live = std::stable_partition(words.begin(), words.end(), [](std::uint32_t w) { return w != 0; });
             std::stable_sort(words.begin(), live,
                              [](std::uint32_t a, std::uint32_t b) { return ((a >> 7) & 3) < ((b >> 7) & 3); });
-            for (int k = 0; k < kPopSlots; ++k) {
+            for (int k = 0; k < kMaxPopSlots; ++k) {
                 es_.colonies.w32(c, kCPopList + 4 * k, words[static_cast<std::size_t>(k)]);
             }
         }
@@ -645,7 +659,7 @@ private:
             std::array<std::uint8_t, 6> hulls{};
             for (int d = 0; d < 6; ++d) {
                 hulls[static_cast<std::size_t>(d)] =
-                    static_cast<std::uint8_t>(es_.players.u8(p, kPDesigns + d * sim::kDesignBytes + 0x10));
+                    static_cast<std::uint8_t>(es_.players.u8(p, kPDesigns + d * kDesignSize + 0x10));
             }
             fi.design_hulls.push_back(hulls);
             fi.command_points.push_back(es_.players.i16(p, kPCommandPoints));
@@ -655,9 +669,9 @@ private:
         int next = 0;
         const auto write_start = [&](const sim::StartShip& s) {
             std::array<std::uint8_t, sim::kDesignBytes> design{};
-            for (int b = 0; b < sim::kDesignBytes; ++b) {
-                design[static_cast<std::size_t>(b)] = static_cast<std::uint8_t>(
-                    es_.players.u8(s.owner, kPDesigns + s.design_slot * sim::kDesignBytes + b));
+            for (int b = 0; b < kDesignSize; ++b) {
+                design[static_cast<std::size_t>(b)] =
+                    static_cast<std::uint8_t>(es_.players.u8(s.owner, kPDesigns + s.design_slot * kDesignSize + b));
             }
             const auto rec = sim::ship_record(design, s);
             for (std::size_t b = 0; b < rec.size(); ++b) {

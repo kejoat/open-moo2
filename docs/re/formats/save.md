@@ -794,6 +794,10 @@ routine that appends a report, which was not analysed here.
 
 ## Open from the verification plan
 
+(The remake builds the whole state of a new game in this layout, compared byte for byte with saves the original wrote after a new
+game: [`../new-game-state.md`](../new-game-state.md), issue #182.)
+
+
 Done: steps 1, 2 and 4 for colony, player, ship table, designs, BUY, tax, leaders, diplomacy and the tail tables (above). Open:
 the second research-target byte, the leader skill bit names, the history arrays' meaning, the per-turn counters at colony +0x12E, the preset specials bit field of
 designs, the remaining weapon `mods` bits, and step 5 (1.50 line).
