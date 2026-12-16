@@ -2,4 +2,4 @@
 # SPDX-FileCopyrightText: 2026 kejo.at
 # audio: sound and music logic (no SDL; the device is platform's job): PCM clips taken from WAV entries and the
 # AudioDevice interface with a silent implementation (issue #69). The real device lives in platform.
-openmoo2_add_module(audio SOURCES src/audio.cpp DEPS openmoo2::core openmoo2::formats)
+openmoo2_add_module(audio SOURCES src/audio.cpp src/volume_sink.cpp DEPS openmoo2::core openmoo2::formats)

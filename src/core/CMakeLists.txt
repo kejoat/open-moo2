@@ -14,7 +14,8 @@ openmoo2_add_module(core SOURCES
     src/crash.cpp
     src/sha256.cpp
     src/rule_file.cpp
-    src/game_format.cpp)
+    src/game_format.cpp
+    src/comfort_settings.cpp)
 
 # spdlog and cpptrace stay private: other modules log through openmoo2/core/log.hpp only (ADR 0011).
 target_link_libraries(openmoo2_core PRIVATE spdlog::spdlog cpptrace::cpptrace)

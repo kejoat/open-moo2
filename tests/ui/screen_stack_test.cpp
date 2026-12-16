@@ -180,3 +180,76 @@ TEST_CASE("screen stack: a fading transition fades out, switches, fades in, and 
     CHECK(ticks >= 34);
     CHECK(ticks <= 38);
 }
+
+namespace {
+class Counter final : public ui::Screen {
+public:
+    int ticks = 0;
+    bool scales = true;
+    [[nodiscard]] std::string_view name() const noexcept override { return "counter"; }
+    ui::Transition handle(const ui::InputEvent&) override { return ui::Transition::stay(); }
+    ui::Transition tick() override {
+        ++ticks;
+        return ui::Transition::stay();
+    }
+    [[nodiscard]] bool scales_with_animation_speed() const noexcept override { return scales; }
+    void draw(ui::Surface&) override {}
+};
+}  // namespace
+
+TEST_CASE("screen stack: animation speed scales the top screen's clock", "[ui][screens][settings]") {
+    ui::ScreenStack stack;
+    auto screen = std::make_unique<Counter>();
+    Counter* c = screen.get();
+    stack.push(std::move(screen));
+    stack.set_animation_speed(200);
+    for (int i = 0; i < 10; ++i) {
+        stack.tick();
+    }
+    CHECK(c->ticks == 20);
+    stack.set_animation_speed(50);
+    c->ticks = 0;
+    for (int i = 0; i < 10; ++i) {
+        stack.tick();
+    }
+    CHECK(c->ticks == 5);
+    c->scales = false;  // a video keeps its own time
+    c->ticks = 0;
+    for (int i = 0; i < 10; ++i) {
+        stack.tick();
+    }
+    CHECK(c->ticks == 10);
+}
+
+namespace {
+class Fader final : public ui::Screen {
+public:
+    [[nodiscard]] std::string_view name() const noexcept override { return "fader"; }
+    ui::Transition handle(const ui::InputEvent&) override {
+        return ui::Transition::replace(std::make_unique<Counter>()).fading(true, true);
+    }
+    void draw(ui::Surface&) override {}
+};
+
+// Ticks until a faded replace has finished (fade out and in), at most 1000.
+int fade_ticks(int speed) {
+    ui::ScreenStack stack;
+    stack.set_fade_speed(speed);
+    stack.push(std::make_unique<Fader>());
+    stack.handle(key(ui::Key::space));
+    int n = 0;
+    while (stack.fading() && n < 1000) {
+        stack.tick();
+        ++n;
+    }
+    return n;
+}
+}  // namespace
+
+TEST_CASE("screen stack: fade speed 0 applies transitions at once, 200 halves the fade", "[ui][screens][settings]") {
+    const int normal = fade_ticks(100);
+    CHECK(normal > 20);
+    CHECK(fade_ticks(0) == 0);
+    CHECK(fade_ticks(200) < normal * 6 / 10);
+    CHECK(fade_ticks(50) > normal * 14 / 10);
+}

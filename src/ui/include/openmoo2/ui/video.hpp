@@ -116,6 +116,7 @@ public:
     [[nodiscard]] std::string_view name() const noexcept override { return "video"; }
     Transition handle(const InputEvent& event) override;
     Transition tick() override;
+    [[nodiscard]] bool scales_with_animation_speed() const noexcept override { return false; }
     void draw(Surface& surface) override;
 
     [[nodiscard]] const VideoPlayer* current() const noexcept { return player_.get(); }

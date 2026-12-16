@@ -68,6 +68,13 @@ ParseResult parse_options(std::span<const std::string_view> args) {
             o.skip_intro = true;
         } else if (a == "--video-letterbox") {
             o.video_letterbox = true;
+        } else if (a == "--settings") {
+            o.settings_file = std::string{value()};
+            if (result.error.empty() && o.settings_file.empty()) {
+                result.error = "--settings needs a file name";
+            }
+        } else if (a == "--settings-screen") {
+            o.settings_screen = true;
         } else if (a == "--help" || a == "-h") {
             o.show_help = true;
         } else if (a == "--version") {
@@ -165,6 +172,9 @@ ParseResult parse_options(std::span<const std::string_view> args) {
     if (result.error.empty() && o.video_letterbox && o.presentation == Presentation::classic) {
         result.error = "--video-letterbox is a Modern option; Classic shows videos unscaled, as the original";
     }
+    if (result.error.empty() && o.settings_screen && o.presentation == Presentation::classic) {
+        result.error = "--settings-screen is a Modern feature; Classic keeps the original's defaults";
+    }
     if (result.error.empty() && o.turns > 0 && o.load.empty()) {
         result.error = "--turns needs --load";
     }
@@ -231,6 +241,9 @@ std::string_view usage_text() noexcept {
            "  --no-vsync       do not wait for the display refresh\n"
            "  --skip-intro     do not play the start-up videos (as the original's /skipintro)\n"
            "  --video-letterbox  Modern: scale videos up to the largest size that fits the screen\n"
+           "  --settings FILE  comfort settings file (default: settings.ini in the per-user config folder, see\n"
+           "                   docs/design/settings.md; headless runs read none unless this is given)\n"
+           "  --settings-screen  open the settings screen at the start (Modern; F10 opens it in the game)\n"
            "  --mute           no sound\n"
            "  --headless       dummy video driver, no sound, software renderer (tests)\n"
            "  --frames N       exit after N frames (smoke tests)\n"
