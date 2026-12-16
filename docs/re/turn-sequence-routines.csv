@@ -216,7 +216,7 @@ start,end,label,steps
 0x0e5097,0x0e5274,star_blockade_pass,32
 0x0e5be3,0x0e5cd3,diplomacy_pick_system_to_offer,9 44
 0x0e64f4,0x0e65f7,star_controller_pass,40
-0x0e67f6,0x0e6827,ai_star_conquest_pass,15
+0x0e67f6,0x0e6827,ai_colonise_pass,15
 0x0e6e52,0x0e7302,retreat_pass,25 29
 0x0e7dca,0x0e8028,combat_ai_target,25
 0x0e8029,0x0e8193,routine_0e8029,25

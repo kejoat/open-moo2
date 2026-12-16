@@ -41,7 +41,7 @@ STEPS: tuple[Step, ...] = (
     Step(0x13715, 0xD6F67, 'ai_colony_planner_pass', 'personality byte not 100', 'AIs descending (V)',
          'ai_colonies.py'),
     Step(0x1371A, 0xDBB29, 'ai_fleet_pass', '', 'AIs descending (V)', '', 'hypothesis: AI fleet planner and move orders'),
-    Step(0x1371F, 0xE67F6, 'ai_star_conquest_pass', '', 'AIs descending (V)', '',
+    Step(0x1371F, 0xE67F6, 'ai_colonise_pass', '', 'AIs descending (V)', '',
          'hypothesis: stars held by one empire alone: defence buildings removed, treasury gain'),
     Step(0x13724, 0xDCA69, 'ai_research_pass', '', 'AIs descending (V)', 'research.py',
          'ai_empire_ratings (100 draws rnd(2)), then ai_tech_select per AI'),
