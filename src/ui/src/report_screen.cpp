@@ -207,7 +207,8 @@ std::optional<std::pair<std::size_t, std::size_t>> chosen_entry(const ReportArt&
     if (total == 0) {
         return std::nullopt;
     }
-    std::size_t want = state.chosen[tab] < 0 ? total - 1 : std::min<std::size_t>(state.chosen[tab], total - 1);
+    std::size_t want =
+        state.chosen[tab] < 0 ? total - 1 : std::min(static_cast<std::size_t>(state.chosen[tab]), total - 1);
     for (std::size_t g = 0; g < groups.size(); ++g) {
         if (want < groups[g].entries.size()) {
             return std::pair{g, want};

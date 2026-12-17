@@ -4,8 +4,11 @@
 // saves, owner's PC only; docs/re/diplomacy-audience.md "Verification"). Runs when MOO2_LBX_DIR names the data folder
 // and OPENMOO2_AUDIENCE_CASES a local text file with one case per line:
 //
-//   <save.GAM> <capture.png> empire=<n> [selected=<entry>] [ignore=x,y,w,h]...
+//   <save.GAM> <capture.png> empire=<n> [selected=<entry>] [exchange=<take>:<give>,...] [clicks=<k>,...]
+//                [ignore=x,y,w,h]...
 //
+// `exchange` gives the audience the exchange lines the live game had (they hang on the generator at the audience's
+// opening), `clicks` are the menu entries clicked one after the other (the state of a submenu or question).
 // The picture frame the capture shows and the wording of the greeting are not known from the capture, so the test tries
 // every frame and every alternative wording and keeps the best: that one must equal the capture in every pixel except
 // the `ignore` rectangles and the few unexplained pixels above the message (the capture's mouse pointer). `selected=`
@@ -101,10 +104,27 @@ TEST_CASE("audience scene: the scene equals DOSBox captures of the original (nee
         std::vector<render::Rect> ignore;
         std::size_t empire = 0;
         std::int32_t selected = 0;
+        std::vector<std::pair<std::uint16_t, std::uint16_t>> exchange;
+        std::vector<int> clicks;
         std::string word;
         while (words >> word) {
             if (word.rfind("empire=", 0) == 0) {
                 empire = static_cast<std::size_t>(std::stoi(word.substr(7)));
+            } else if (word.rfind("exchange=", 0) == 0) {
+                std::stringstream pairs(word.substr(9));
+                std::string pair;
+                while (std::getline(pairs, pair, ',')) {
+                    const auto colon = pair.find(':');
+                    REQUIRE(colon != std::string::npos);
+                    exchange.emplace_back(static_cast<std::uint16_t>(std::stoi(pair.substr(0, colon))),
+                                          static_cast<std::uint16_t>(std::stoi(pair.substr(colon + 1))));
+                }
+            } else if (word.rfind("clicks=", 0) == 0) {
+                std::stringstream numbers(word.substr(7));
+                std::string part;
+                while (std::getline(numbers, part, ',')) {
+                    clicks.push_back(std::stoi(part));
+                }
             } else if (word.rfind("selected=", 0) == 0) {
                 selected = std::stoi(word.substr(9));
             } else {
@@ -126,8 +146,39 @@ TEST_CASE("audience scene: the scene equals DOSBox captures of the original (nee
         auto view =
             save::to_audience_view(*save, block->current_player, empire, game->diplomacy, game->research, 0, save_path);
         REQUIRE(view);
+        if (!exchange.empty()) {
+            view->offers.exchange = exchange;
+            view->enabled[4] = true;
+            view->talks = true;
+        }
         auto art = ui::load_audience_art(assets, *view);
         REQUIRE(art);
+        ui::AudienceState base;
+        if (!clicks.empty()) {
+            ui::AudienceScreen screen(*view, *art);
+            ui::AudienceHandlers handlers;
+            handlers.send = [](const sim::Command&, bool) {
+                sim::CommandResult result;
+                result.answer = 1;  // an exchange is agreed
+                return result;
+            };
+            screen.set_handlers(handlers);
+            ui::InputEvent key;
+            key.type = ui::InputEvent::Type::key_down;
+            key.key = ui::Key::space;
+            screen.handle(key);
+            for (int t = 0; t < ui::AudienceScreen::kTicksPerFrame; ++t) {
+                screen.tick();
+            }
+            for (const int entry : clicks) {
+                ui::InputEvent click;
+                click.type = ui::InputEvent::Type::mouse_down;
+                click.button = ui::MouseButton::left;
+                click.pos = {60, 139 + 21 * entry + 4};
+                screen.handle(click);
+            }
+            base = screen.state();
+        }
         std::ifstream cap(content::from_utf8(capture_path), std::ios::binary);
         const std::vector<std::uint8_t> bytes{std::istreambuf_iterator<char>(cap), {}};
         auto png = formats::decode_png(bytes);
@@ -140,8 +191,9 @@ TEST_CASE("audience scene: the scene equals DOSBox captures of the original (nee
         ui::Surface surface;
         std::int32_t best_frame = 0;
         int best_differ = std::numeric_limits<int>::max();
-        for (std::int32_t frame = 0; frame < 70; ++frame) {
-            ui::AudienceState state;
+        // menus and questions only show once the entrance is over
+        for (std::int32_t frame = (!clicks.empty() || !exchange.empty()) ? 38 : 0; frame < 70; ++frame) {
+            ui::AudienceState state = base;
             state.frame = frame;
             state.selected = selected;
             ui::draw_audience(surface, scene, *view, state);
@@ -165,7 +217,7 @@ TEST_CASE("audience scene: the scene equals DOSBox captures of the original (nee
         std::size_t best_slot = 0;
         for (std::size_t slot = 0; slot < entry->used_slots; ++slot) {
             scene.message = ui::fill_audience_text(entry->slots[slot], *view, viewer_race, other_race);
-            ui::AudienceState state;
+            ui::AudienceState state = base;
             state.frame = best_frame;
             state.selected = selected;
             ui::draw_audience(surface, scene, *view, state);
@@ -180,7 +232,7 @@ TEST_CASE("audience scene: the scene equals DOSBox captures of the original (nee
                        << best.first.y << ")");
         if (best.differ > 0) {  // where: the 32 x 32 blocks with differences
             scene.message = ui::fill_audience_text(entry->slots[best_slot], *view, viewer_race, other_race);
-            ui::AudienceState state;
+            ui::AudienceState state = base;
             state.frame = best_frame;
             state.selected = selected;
             ui::draw_audience(surface, scene, *view, state);
@@ -219,7 +271,7 @@ TEST_CASE("audience scene: the scene equals DOSBox captures of the original (nee
         // Open (docs/re/diplomacy-audience.md "Open"): a few pixels (8 to 35 in the captures) in the row right above
         // the first message line stay unequal; everything else equals the capture.
         CHECK(best.differ <= 40);
-        CHECK(best.equal > 200000);
+        CHECK(best.equal > 90000);  // (cases that ignore the hologram compare about 97000 pixels)
         WARN(capture_path << ": race " << int(view->race) << " colour " << int(view->colour) << ", frame " << best_frame
                           << ", wording " << best_slot << ": " << best.equal << " pixels equal, " << best.differ
                           << " differ, first at " << best.first.x << "," << best.first.y);

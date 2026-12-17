@@ -60,6 +60,12 @@ struct AudienceArt {
     AudienceMenuText gift_menu{};
     std::array<std::string, 3> demand_pick_headings{};  // "who should ..." of the demands 0, 1, 2
     std::string money_heading{};
+    // The exchange of technology: the picker's question, the "is it a trade" question, the offer's wording (codes 0x80
+    // the empire's leader, 0x85 the technology it gives, 0x83 the one it gets) and the answer of an agreed exchange.
+    // The system pickers' prompts (JIMTEXT2 63 and 55; codes 0x84 / 0x80 = the empire's leader): the original picks on
+    // the galaxy map, the remake lists the stars (hypothesis: the wording).
+    std::string system_demand_heading{}, system_gift_heading{};
+    std::string exchange_heading{}, exchange_question{}, exchange_offer{}, exchange_agreed{};
     std::string previous_page{}, next_page{}, cancel{};
     std::vector<std::string> tech_names{};  // the technology names, application a is entry 83 + a
     std::map<int, std::string> replies{};
@@ -73,9 +79,10 @@ enum class AudienceLevel : std::uint8_t {
     confirm_war,
     confirm_surrender,
     counter,
-    demand,  // the demand's entries
-    gift,    // the gift's entries
-    pick     // a list to pick from: an empire, a technology, an amount (state.pick)
+    demand,       // the demand's entries
+    gift,         // the gift's entries
+    pick,         // a list to pick from: an empire, a technology, an amount (state.pick)
+    exchange_ask  // "is it a trade": agree or forget it (state.pick)
 };
 
 // Loads the pictures, texts and names for the audience described by `view`.
@@ -126,6 +133,8 @@ private:
     void choose(std::size_t entry);
     void propose(std::uint8_t kind);
     void open_pick(bool demand, std::uint8_t kind);
+    void open_exchange();
+    void exchange_picked(std::size_t line);
     void fill_pick_page();
     void pick_chosen(std::size_t entry);
     void send_and_show(const sim::Command& command, bool ends);
@@ -145,6 +154,8 @@ private:
     bool closing_ = false;
     // The list being picked from: its source menu, the kind of the demand / gift, the values and the shown page.
     bool pick_is_demand_ = true;
+    bool pick_is_exchange_ = false;  // the list is the exchange's: the values are line numbers of view_.offers.exchange
+    std::size_t exchange_line_ = 0;  // the line the "is it a trade" question is about
     std::uint8_t pick_kind_ = 0;
     std::vector<std::int32_t> pick_values_{};
     std::vector<std::string> pick_labels_{};

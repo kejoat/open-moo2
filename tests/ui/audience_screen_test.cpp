@@ -294,7 +294,7 @@ TEST_CASE("audience scene: demands and gifts pick their target from a list and s
     REQUIRE(screen.state().level == ui::AudienceLevel::pick);
     CHECK(screen.state().pick.heading == "who war");
     REQUIRE(screen.state().pick.entries.size() == 3);  // B, E, cancel
-    CHECK(screen.state().pick.entries[1] == "E");
+    CHECK(screen.state().pick.entries[1] == "  E");
     screen.handle(click_at(60, entry_y(1)));
     REQUIRE(sent.size() == 1);
     CHECK(sent[0] == "demand 0 2 0 4");
@@ -322,4 +322,98 @@ TEST_CASE("audience scene: demands and gifts pick their target from a list and s
     CHECK(screen.state().pick.heading == "how much");
     screen.handle(click_at(60, 135 + 17 * 1 + 4));  // 400: the money amounts are 17 pixels apart
     CHECK(sent[3] == "gift 0 2 4 400");
+}
+
+TEST_CASE("audience scene: the exchange of technology picks a line, asks, then sends or forgets it",
+          "[ui][audience][diplomacy]") {
+    auto a = std::make_shared<ui::AudienceArt>(*art_with_menus());
+    a->exchange_heading = "what tech";
+    a->exchange_question = "a trade?";
+    a->exchange_offer = "\x80 gives \x85 for \x83.";
+    a->exchange_agreed = "agreed";
+    a->cancel = "cancel";
+    a->tech_names.assign(83 + 20, "t");
+    a->tech_names[83 + 5] = "five";
+    a->tech_names[83 + 7] = "seven";
+    sim::AudienceView v = talking_view();
+    v.offers.exchange = {{5, 7}, {6, 0}};  // the second line: the empire is not interested
+    ui::AudienceScreen screen(v, a);
+    std::vector<std::string> sent;
+    ui::AudienceHandlers h;
+    h.send = [&](const sim::Command& c, bool) {
+        sent.push_back(sim::to_text(c));
+        sim::CommandResult r;
+        r.answer = std::get<sim::ExchangeTech>(c.order).give != 0 ? 1 : 0;
+        return r;
+    };
+    h.refresh = [v] { return std::optional<sim::AudienceView>{v}; };
+    screen.set_handlers(h);
+    skip_entrance(screen);
+    screen.handle(click_at(60, entry_y(4)));  // exchange technology
+    REQUIRE(screen.state().level == ui::AudienceLevel::pick);
+    CHECK(screen.state().pick.heading == "what tech");
+    REQUIRE(screen.state().pick.entries.size() == 3);  // two lines, cancel
+    CHECK(screen.state().pick.entries[0] == "  five");
+    screen.handle(click_at(60, entry_y(0)));  // the first line: is it a trade?
+    REQUIRE(screen.state().level == ui::AudienceLevel::exchange_ask);
+    CHECK(screen.state().pick.heading == "a trade?");
+    CHECK(screen.state().message == "Speaker gives five for seven.");
+    screen.handle(click_at(60, entry_y(1)));  // forget it: nothing is sent
+    CHECK(sent.empty());
+    CHECK(screen.state().level == ui::AudienceLevel::main);
+    screen.handle(click_at(60, entry_y(4)));
+    screen.handle(click_at(60, entry_y(0)));
+    screen.handle(click_at(60, entry_y(0)));  // agree
+    REQUIRE(sent.size() == 1);
+    CHECK(sent[0] ==
+          sim::to_text(sim::Command{.player = 0, .order = sim::ExchangeTech{.other = 2, .give = 7, .take = 5}}));
+    CHECK(screen.state().message == "agreed");
+    screen.handle(click_at(60, entry_y(4)));
+    screen.handle(click_at(60, entry_y(1)));  // a line the empire is not interested in is sent at once
+    REQUIRE(sent.size() == 2);
+    CHECK(sent[1] ==
+          sim::to_text(sim::Command{.player = 0, .order = sim::ExchangeTech{.other = 2, .give = 0, .take = 6}}));
+}
+
+TEST_CASE("audience scene: the system demand and gift list the stars the save layer found",
+          "[ui][audience][diplomacy]") {
+    auto a = std::make_shared<ui::AudienceArt>(*art_with_menus());
+    a->demand_menu = {"actions",
+                      {"war on", "peace with", "break", "5%", "10%", "spying", "tech", "system", "fleet", "cancel"}};
+    a->gift_menu = {"offer", {"5%", "10%", "tech", "system", "money", "cancel"}};
+    a->system_demand_heading = "give \x84 a system";
+    a->system_gift_heading = "offer \x80 a system";
+    a->cancel = "cancel";
+    sim::AudienceView v = talking_view();
+    v.offers.demand = {false, false, false, false, false, false, false, true, false};
+    v.offers.gift = {false, false, false, true, false};
+    v.offers.demand_systems = {3, 5};
+    v.offers.gift_systems = {4};
+    v.star_names = {"s0", "s1", "s2", "s3", "s4", "s5"};
+    ui::AudienceScreen screen(v, a);
+    std::vector<std::string> sent;
+    ui::AudienceHandlers h;
+    h.send = [&](const sim::Command& c, bool) {
+        sent.push_back(sim::to_text(c));
+        return sim::CommandResult{};
+    };
+    h.refresh = [v] { return std::optional<sim::AudienceView>{v}; };
+    screen.set_handlers(h);
+    skip_entrance(screen);
+    screen.handle(click_at(60, entry_y(2)));  // demand
+    screen.handle(click_at(60, entry_y(7)));  // surrender system
+    REQUIRE(screen.state().level == ui::AudienceLevel::pick);
+    CHECK(screen.state().pick.heading == "give Speaker a system");
+    REQUIRE(screen.state().pick.entries.size() == 3);
+    CHECK(screen.state().pick.entries[1] == "  s5");
+    screen.handle(click_at(60, entry_y(1)));
+    REQUIRE(sent.size() == 1);
+    CHECK(sent[0] == "demand 0 2 7 5");
+    screen.handle(click_at(60, entry_y(3)));  // gift
+    screen.handle(click_at(60, entry_y(3)));  // system
+    REQUIRE(screen.state().level == ui::AudienceLevel::pick);
+    CHECK(screen.state().pick.heading == "offer Speaker a system");
+    screen.handle(click_at(60, entry_y(0)));
+    REQUIRE(sent.size() == 2);
+    CHECK(sent[1] == "gift 0 2 3 4");
 }

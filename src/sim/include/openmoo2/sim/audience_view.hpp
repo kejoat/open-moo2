@@ -41,6 +41,11 @@ struct AudienceOffers {
     std::array<bool, 5> gift{};
     std::vector<std::uint16_t> gift_techs{};
     std::vector<std::int32_t> gift_money{};
+    // The stars the empire may hand over to the player (demand 7) and the player to the empire (gift 3): star numbers.
+    // They need the rule tables (the supply range), so the save layer adds them (`add_system_offers`), not
+    // `audience_offers`.
+    std::vector<std::uint8_t> demand_systems{};
+    std::vector<std::uint8_t> gift_systems{};
 
     // The exchange lists (0x26D19): per line the technology the player gets and the one the empire wants for it (0: the
     // empire is not interested, 1: the original's placeholder). Built with a draw of the generator that is not kept.
@@ -67,6 +72,7 @@ struct AudienceView {
     std::array<bool, 5> treaty_enabled{};
     std::array<bool, 5> break_enabled{};
     AudienceOffers offers{};
+    std::vector<std::string> star_names{};    // the stars' names, by number (the system pickers list them)
     std::vector<std::string> empire_names{};  // the leader names of the empires, by number (the pickers list them)
     std::uint32_t pick = 0;                   // chooses the wording of the greeting among the alternatives
     friend bool operator==(const AudienceView&, const AudienceView&) = default;
