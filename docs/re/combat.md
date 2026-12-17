@@ -607,7 +607,8 @@ missile defence, beam defence, beam attack, beam and missile damage bonus percen
   fault in the oracle; our model raises).
 - **Colony damage after every round** (0x423f6, oracle-verified): while the colony record is alive (state 0 or 1) and its
   damage / 40 is positive, the standing defences go in the order bits 4, 1, 2, 8: the colony routine at 0x145ea removes
-  the building and returns its strength S; the record's damage drops by S (bit 2 also lowers its missile defence by 10);
+  the building and returns its strength S (it returns the caller's ECX, which holds 40 at every call: S is always 40,
+  found 2026-12-17, #187); the record's damage drops by S (bit 2 also lowers its missile defence by 10);
   the damage left is kept modulo the last S (40 if none went); a colony with no defence bit left and state 0 becomes
   "just died" (1).
 - **Loading a side** (0x416cf, oracle-verified 2026-12-15, tech lookups replaced by functions of the player): the side is
