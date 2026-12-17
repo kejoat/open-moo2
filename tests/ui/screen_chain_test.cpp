@@ -48,6 +48,7 @@ TEST_CASE("screen chain: stages follow each other, a null stage is skipped, fini
     ui::Surface surface;
     chain.draw(surface);
     CHECK(drawn == 1);
+    CHECK(chain.name() == "one-key");  // the music cue follows the running stage
     CHECK(chain.handle(key()).kind == ui::Transition::Kind::stay);
     chain.draw(surface);
     CHECK(drawn == 3);

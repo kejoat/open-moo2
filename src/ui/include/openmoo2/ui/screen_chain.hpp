@@ -20,7 +20,8 @@ public:
     using Finish = std::function<Transition()>;
     ScreenChain(std::vector<Stage> stages, Finish finish = {});
 
-    [[nodiscard]] std::string_view name() const noexcept override { return "chain"; }
+    // The name of the running stage (the music cues and the video checks go by screen name), "chain" when none runs.
+    [[nodiscard]] std::string_view name() const noexcept override { return current_ ? current_->name() : "chain"; }
     [[nodiscard]] bool opaque() const noexcept override;
     Transition handle(const InputEvent& event) override;
     Transition tick() override;
