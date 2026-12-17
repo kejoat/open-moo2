@@ -252,7 +252,12 @@ void Ai::plan_empire(int p) {
         const int rec_c = data_.colony_rec(c)[5];
         const int rec_i =
             data_.colony_rec(static_cast<int>(idx))[5];  // the original reads the record of the list POSITION
-        if (!(treasury + net >= upkeep || net >= 0 || s16(col.i16(c, 0xE9)) <= col.u8(c, 0xF0))) {
+        // The money test reads the player record again: the recalculations above (trade goods heads, earlier crises)
+        // change the income in between.
+        const std::int64_t now_treasury = static_cast<std::int32_t>(pl.u32(p, kPTreasury));
+        const int now_net = pl.i16(p, kPNet);
+        const std::int64_t now_upkeep = static_cast<std::int32_t>(pl.u32(p, kPUpkeep));
+        if (!(now_treasury + now_net >= now_upkeep || now_net >= 0 || s16(col.i16(c, 0xE9)) <= col.u8(c, 0xF0))) {
             col.w16(c, kQueue, kQTradePending);
             lst.pop_back();
             colony_calculation(c);

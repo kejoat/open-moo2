@@ -380,7 +380,13 @@ def plan_empire(g: "E.Game", pi: PlannerInputs, hooks: Hooks, p: int) -> None:
         c = lst[idx]
         rec_c = ai.rec(c)[5]
         rec_i = ai.rec(idx if QUIRKS["record_by_position"] else c)[5]     # the original reads the record of the list POSITION here
-        if not (treasury + net >= upkeep or net >= 0 or s16(col.i16(c, 0xE9)) <= col.u8(c, 0xF0)):
+        # the money test reads the player record again (0xD1A51): the recalculations change the income in between
+        now_t = pl.u32(p, P_TREASURY)
+        now_t = now_t - (1 << 32) if now_t & 0x80000000 else now_t
+        now_u = pl.u32(p, P_UPKEEP)
+        now_u = now_u - (1 << 32) if now_u & 0x80000000 else now_u
+        now_n = pl.i16(p, P_NET)
+        if not (now_t + now_n >= now_u or now_n >= 0 or s16(col.i16(c, 0xE9)) <= col.u8(c, 0xF0)):
             col.w16(c, 0x115, Q_TRADE_PENDING)
             hit("trade goods")
             del lst[idx]
