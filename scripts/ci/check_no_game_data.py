@@ -21,8 +21,8 @@ log = logging.getLogger("guard")
 
 # Game files and disc images, wherever they are.
 BAD_EXTENSIONS = {
-    ".lbx", ".exe", ".orig", ".gam", ".sav", ".dat", ".voc", ".mid", ".xmi", ".smk", ".flc", ".fli", ".pcx",
-    ".lbm", ".mdf", ".mds", ".ccd", ".sub", ".chd", ".iso", ".cue", ".bin", ".img", ".ima",
+    ".lbx", ".exe", ".orig", ".gam", ".omsave", ".sav", ".dat", ".voc", ".mid", ".xmi", ".smk", ".flc", ".fli",
+    ".pcx", ".lbm", ".mdf", ".mds", ".ccd", ".sub", ".chd", ".iso", ".cue", ".bin", ".img", ".ima",
 }
 ARCHIVE_EXTENSIONS = {".zip", ".7z", ".rar"}  # only forbidden under original/
 BAD_PREFIXES = (

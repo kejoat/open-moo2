@@ -1,0 +1,1211 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+#include "openmoo2/save/remake_save.hpp"
+
+#include <algorithm>
+#include <charconv>
+#include <format>
+#include <fstream>
+#include <initializer_list>
+#include <limits>
+#include <system_error>
+
+#include "openmoo2/core/sha256.hpp"
+#include "openmoo2/core/version.hpp"
+
+namespace openmoo2::save {
+namespace {
+
+using Span = std::span<const std::uint8_t>;
+using Pairs = std::vector<std::pair<std::string, std::string>>;
+
+constexpr std::size_t kStartSize = kRemakeMagic.size() + 4;  // magic + major + minor
+constexpr std::size_t kSectionHead = 8;                      // tag + u32 length
+constexpr std::size_t kMaxNameSize = 32;
+
+// Offsets of the parts of a 1.31 file that are not in save.hpp.
+constexpr std::size_t kStardateOffset = 0x29;  // u32 (save.hpp's header field is its low half)
+constexpr std::size_t kSaveSlotOffset = 0x43;
+constexpr std::size_t kRngOffset = 0x257;
+constexpr std::size_t kColonyCountOffset = 0x25B;
+constexpr std::size_t kDescriptionOffset = 0x04;
+constexpr std::size_t kDescriptionSize = 37;
+constexpr std::size_t kLeaderOffset = kStarGapOffset;
+constexpr std::size_t kLeaderSize = 0x3B;
+constexpr std::size_t kLeaderSlots = 67;
+constexpr std::size_t kEventOffset = 0x31FDA;
+constexpr std::size_t kEventSize = 9;
+constexpr std::size_t kEventSlots = 36;
+constexpr std::size_t kEventEnd = kEventOffset + kEventSize * kEventSlots;
+
+// Where each table of version 1 sits in a 1.31 file. count_at = offset of its u16 count field (0 = none: count =
+// slots).
+struct OriginalTable {
+    std::string_view name;
+    std::size_t record_size;
+    std::size_t slots;
+    std::size_t offset;
+    std::size_t count_at;
+};
+constexpr std::array<OriginalTable, 7> kOriginalTables{{
+    {"colony", kColonySize, kColonySlots, kColonyOffset, kColonyCountOffset},
+    {"planet", kPlanetSize, kPlanetSlots, kPlanetOffset, kPlanetCountOffset},
+    {"star", kStarSize, kStarSlots, kStarOffset, kStarCountOffset},
+    {"leader", kLeaderSize, kLeaderSlots, kLeaderOffset, 0},
+    {"player", kPlayerSize, kPlayerSlots, kPlayerOffset, kPlayerCountOffset},
+    {"ship", kShipSize, kShipSlots, kShipOffset, kShipCountOffset},
+    {"event", kEventSize, kEventSlots, kEventOffset, 0},
+}};
+static_assert(kRemakeTableNames.size() == kOriginalTables.size());
+
+const OriginalTable* original_table(std::string_view name) {
+    const auto it = std::ranges::find(kOriginalTables, name, &OriginalTable::name);
+    return it == kOriginalTables.end() ? nullptr : &*it;
+}
+
+RemakeError make_error(RemakeErrorCode code, std::string_view file, std::uint64_t offset, std::string detail) {
+    return {.code = code,
+            .file = std::string{file},
+            .offset = offset,
+            .message = offset == 0 ? std::format("{}: {}", file, detail)
+                                   : std::format("{}: offset 0x{:X}: {}", file, offset, detail)};
+}
+
+std::uint16_t get16(Span b, std::size_t at) {
+    return static_cast<std::uint16_t>(b[at] | (b[at + 1] << 8));
+}
+std::uint32_t get32(Span b, std::size_t at) {
+    return static_cast<std::uint32_t>(b[at]) | (static_cast<std::uint32_t>(b[at + 1]) << 8) |
+           (static_cast<std::uint32_t>(b[at + 2]) << 16) | (static_cast<std::uint32_t>(b[at + 3]) << 24);
+}
+void put16(Bytes& b, std::size_t at, std::uint16_t v) {
+    b[at] = static_cast<std::uint8_t>(v & 0xFFU);
+    b[at + 1] = static_cast<std::uint8_t>(v >> 8);
+}
+void put32(Bytes& b, std::size_t at, std::uint32_t v) {
+    for (std::size_t i = 0; i < 4; ++i) {
+        b[at + i] = static_cast<std::uint8_t>(v >> (8 * i));
+    }
+}
+void append16(Bytes& b, std::uint16_t v) {
+    b.push_back(static_cast<std::uint8_t>(v & 0xFFU));
+    b.push_back(static_cast<std::uint8_t>(v >> 8));
+}
+void append32(Bytes& b, std::uint32_t v) {
+    for (std::size_t i = 0; i < 4; ++i) {
+        b.push_back(static_cast<std::uint8_t>(v >> (8 * i)));
+    }
+}
+
+bool is_key(std::string_view s) {
+    return !s.empty() && s.size() <= 64 &&
+           std::ranges::all_of(s, [](char c) { return (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '-'; });
+}
+bool is_name(std::string_view s) {
+    return !s.empty() && s.size() <= 64 && std::ranges::all_of(s, [](char c) {
+        return (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '.' || c == '_' || c == '-';
+    });
+}
+bool is_table_name(std::string_view s) {
+    return !s.empty() && s.size() <= kMaxNameSize && is_key(s);
+}
+bool is_hash(std::string_view s) {
+    return s.size() == 64 &&
+           std::ranges::all_of(s, [](char c) { return (c >= '0' && c <= '9') || (c >= 'a' && c <= 'f'); });
+}
+bool is_version(std::string_view s) {
+    int parts = 0;
+    std::size_t i = 0;
+    while (i <= s.size()) {
+        const std::size_t dot = std::min(s.find('.', i), s.size());
+        unsigned value = 0;
+        const auto part = s.substr(i, dot - i);
+        const auto [end, ec] = std::from_chars(part.data(), part.data() + part.size(), value);
+        if (part.empty() || part.size() > 9 || ec != std::errc{} || end != part.data() + part.size()) {
+            return false;
+        }
+        ++parts;
+        i = dot + 1;
+    }
+    return parts == 3;
+}
+bool is_journal_line(std::string_view s) {
+    return !s.empty() && s.size() <= kSidecarCommandMax &&
+           std::ranges::all_of(s, [](char ch) { return ch >= 0x20 && ch <= 0x7E; });
+}
+bool is_tag_char(char c) {
+    return (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == ' ';
+}
+bool is_critical(const std::array<char, 4>& tag) {
+    return tag[0] >= 'A' && tag[0] <= 'Z';
+}
+std::string tag_text(const std::array<char, 4>& tag) {
+    return {tag.begin(), tag.end()};
+}
+
+// Strict UTF-8 (no overlong forms, no surrogates, at most U+10FFFF). Returns the code points or nullopt.
+std::optional<std::vector<std::uint32_t>> decode_utf8(std::string_view s) {
+    std::vector<std::uint32_t> out;
+    for (std::size_t i = 0; i < s.size();) {
+        const auto c = static_cast<std::uint8_t>(s[i]);
+        std::size_t n = 0;
+        std::uint32_t cp = 0;
+        std::uint32_t min = 0;
+        if (c < 0x80) {
+            n = 1;
+            cp = c;
+        } else if ((c & 0xE0U) == 0xC0U) {
+            n = 2;
+            cp = c & 0x1FU;
+            min = 0x80;
+        } else if ((c & 0xF0U) == 0xE0U) {
+            n = 3;
+            cp = c & 0x0FU;
+            min = 0x800;
+        } else if ((c & 0xF8U) == 0xF0U) {
+            n = 4;
+            cp = c & 0x07U;
+            min = 0x10000;
+        } else {
+            return std::nullopt;
+        }
+        if (i + n > s.size()) {
+            return std::nullopt;
+        }
+        for (std::size_t k = 1; k < n; ++k) {
+            const auto cc = static_cast<std::uint8_t>(s[i + k]);
+            if ((cc & 0xC0U) != 0x80U) {
+                return std::nullopt;
+            }
+            cp = (cp << 6) | (cc & 0x3FU);
+        }
+        if (cp < min || cp > 0x10FFFF || (cp >= 0xD800 && cp <= 0xDFFF)) {
+            return std::nullopt;
+        }
+        out.push_back(cp);
+        i += n;
+    }
+    return out;
+}
+
+std::string latin1_to_utf8(std::string_view latin1) {
+    std::string out;
+    for (const char ch : latin1) {
+        const auto c = static_cast<unsigned char>(ch);
+        if (c < 0x80) {
+            out += ch;
+        } else {
+            out += static_cast<char>(0xC0 | (c >> 6));
+            out += static_cast<char>(0x80 | (c & 0x3F));
+        }
+    }
+    return out;
+}
+
+// A text value is valid UTF-8 without line breaks or NUL, at most one line long.
+bool is_text_value(std::string_view s) {
+    return s.size() < kRemakeMaxLine && s.find_first_of(std::string_view{"\n\r\0", 3}) == std::string_view::npos &&
+           decode_utf8(s).has_value();
+}
+
+template <class T>
+bool parse_number(std::string_view s, T& out) {
+    if (s.empty() || s.size() > 10 || !std::ranges::all_of(s, [](char c) { return c >= '0' && c <= '9'; })) {
+        return false;
+    }
+    std::uint64_t v = 0;
+    std::from_chars(s.data(), s.data() + s.size(), v);
+    if (v > std::numeric_limits<T>::max()) {
+        return false;
+    }
+    out = static_cast<T>(v);
+    return true;
+}
+
+// ---- reading ----
+
+struct Section {
+    std::array<char, 4> tag{};
+    std::size_t at = 0;  // offset of the tag
+    Span payload{};
+};
+
+class Parser {
+public:
+    Parser(Span data, std::string_view name, RemakeReadOptions options) : data_(data), name_(name), opt_(options) {}
+
+    Expected<RemakeSave, RemakeError> run() {
+        if (data_.size() > kRemakeMaxFileSize) {
+            return fail(RemakeErrorCode::too_large, 0,
+                        std::format("{} bytes, a Remake save holds at most {}", data_.size(), kRemakeMaxFileSize));
+        }
+        if (!is_remake_save(data_)) {
+            return fail(RemakeErrorCode::not_remake_save, 0, "not a Remake save (the OPENMOO2-SAVE magic is missing)");
+        }
+        if (data_.size() < kStartSize) {
+            return fail(RemakeErrorCode::truncated, 0,
+                        std::format("the file ends after {} bytes, inside the version field", data_.size()));
+        }
+        out_.format_major = get16(data_, kRemakeMagic.size());
+        out_.format_minor = get16(data_, kRemakeMagic.size() + 2);
+        if (out_.format_major == 0) {
+            return fail(RemakeErrorCode::bad_value, kRemakeMagic.size(), "format major version 0 does not exist");
+        }
+        if (out_.format_major > kRemakeFormatMajor) {
+            return fail(RemakeErrorCode::newer_format, kRemakeMagic.size(),
+                        std::format("written by a newer OpenMOO2 (format {}.{}); this program reads format {}.x: "
+                                    "update OpenMOO2 to load it",
+                                    out_.format_major, out_.format_minor, kRemakeFormatMajor));
+        }
+        out_.from_newer = out_.format_minor > kRemakeFormatMinor;
+        if (auto e = split()) {
+            return Unexpected{*e};
+        }
+        for (const Section& s : sections_) {
+            if (auto e = section(s)) {
+                return Unexpected{*e};
+            }
+        }
+        const std::pair<bool, std::string_view> required[] = {{seen_game_, "GAME"}, {seen_rand_, "RAND"}};
+        for (const auto& [seen, tag] : required) {
+            if (!seen) {
+                return fail(RemakeErrorCode::missing, 0, std::format("the required section {} is missing", tag));
+            }
+        }
+        return std::move(out_);
+    }
+
+private:
+    Unexpected<RemakeError> fail(RemakeErrorCode code, std::uint64_t at, std::string detail) const {
+        return Unexpected{make_error(code, name_, at, std::move(detail))};
+    }
+    std::optional<RemakeError> err(RemakeErrorCode code, std::uint64_t at, std::string detail) const {
+        return make_error(code, name_, at, std::move(detail));
+    }
+
+    // Pass 1: the section heads, the place of SUMS and the checksum, before any content is interpreted (a damaged file
+    // is reported as damaged, not as whatever field the damage happened to hit).
+    std::optional<RemakeError> split() {
+        std::size_t pos = kStartSize;
+        bool sums = false;
+        while (pos < data_.size()) {
+            if (data_.size() - pos < kSectionHead) {
+                return err(RemakeErrorCode::truncated, pos,
+                           std::format("a section head needs {} bytes, {} are left", kSectionHead, data_.size() - pos));
+            }
+            Section s;
+            s.at = pos;
+            std::copy_n(data_.begin() + static_cast<std::ptrdiff_t>(pos), 4, s.tag.begin());
+            if (!std::ranges::all_of(s.tag, is_tag_char)) {
+                return err(RemakeErrorCode::bad_value, pos,
+                           std::format("section tag bytes {:02X} {:02X} {:02X} {:02X} are not letters, digits or "
+                                       "spaces",
+                                       static_cast<unsigned>(static_cast<unsigned char>(s.tag[0])),
+                                       static_cast<unsigned>(static_cast<unsigned char>(s.tag[1])),
+                                       static_cast<unsigned>(static_cast<unsigned char>(s.tag[2])),
+                                       static_cast<unsigned>(static_cast<unsigned char>(s.tag[3]))));
+            }
+            const std::uint32_t len = get32(data_, pos + 4);
+            if (len > data_.size() - pos - kSectionHead) {
+                return err(RemakeErrorCode::truncated, pos,
+                           std::format("section {} has {} bytes, the file has {} left", tag_text(s.tag), len,
+                                       data_.size() - pos - kSectionHead));
+            }
+            s.payload = data_.subspan(pos + kSectionHead, len);
+            const std::string tag = tag_text(s.tag);
+            if (sections_.empty() && tag != "META") {
+                return err(RemakeErrorCode::bad_structure, pos,
+                           std::format("the first section is {}, it must be META", tag));
+            }
+            pos += kSectionHead + len;
+            if (tag == "SUMS") {
+                if (len != 32) {
+                    return err(RemakeErrorCode::bad_value, s.at,
+                               std::format("SUMS holds {} bytes, a SHA-256 has 32", len));
+                }
+                if (pos != data_.size()) {
+                    return err(
+                        RemakeErrorCode::bad_structure, pos,
+                        std::format("{} bytes follow the SUMS section, which must be the last", data_.size() - pos));
+                }
+                if (opt_.check_integrity) {
+                    Sha256 sha;
+                    sha.update(data_.first(s.at));
+                    const Sha256Digest digest = sha.finish();
+                    if (!std::equal(digest.begin(), digest.end(), s.payload.begin())) {
+                        return err(RemakeErrorCode::checksum, s.at,
+                                   "the SHA-256 of the file does not match its SUMS section: the file is damaged");
+                    }
+                }
+                sums = true;
+                break;
+            }
+            sections_.push_back(s);
+        }
+        if (!sums) {
+            return err(RemakeErrorCode::truncated, data_.size(),
+                       "the file ends without its SUMS section (cut short or not finished writing)");
+        }
+        return std::nullopt;
+    }
+
+    // `key value` lines of a text section.
+    std::optional<RemakeError> lines(const Section& s, Pairs& out) const {
+        if (s.payload.size() > kRemakeMaxTextSection) {
+            return err(RemakeErrorCode::too_large, s.at,
+                       std::format("text section {} has {} bytes, at most {}", tag_text(s.tag), s.payload.size(),
+                                   kRemakeMaxTextSection));
+        }
+        const std::string_view text(reinterpret_cast<const char*>(s.payload.data()),  // NOLINT(*-reinterpret-cast)
+                                    s.payload.size());
+        std::size_t pos = 0;
+        int line_no = 0;
+        while (pos < text.size()) {
+            const std::size_t eol = std::min(text.find('\n', pos), text.size());
+            const std::string_view line = text.substr(pos, eol - pos);
+            pos = eol + 1;
+            ++line_no;
+            if (line.empty()) {
+                continue;
+            }
+            const std::size_t sp = line.find(' ');
+            const std::string_view key = line.substr(0, sp);
+            const std::string_view value = sp == std::string_view::npos ? std::string_view{} : line.substr(sp + 1);
+            if (!is_key(key) || !is_text_value(value)) {
+                return err(RemakeErrorCode::bad_value, s.at,
+                           std::format("section {} line {}: not a \"key value\" line of UTF-8 text (key [a-z0-9-], "
+                                       "at most {} bytes)",
+                                       tag_text(s.tag), line_no, kRemakeMaxLine - 1));
+            }
+            out.emplace_back(std::string{key}, std::string{value});
+        }
+        return std::nullopt;
+    }
+
+    std::optional<RemakeError> once(const Section& s, bool& seen) const {
+        if (seen) {
+            return err(RemakeErrorCode::bad_structure, s.at, std::format("section {} appears twice", tag_text(s.tag)));
+        }
+        seen = true;
+        return std::nullopt;
+    }
+
+    std::optional<RemakeError> section(const Section& s) {
+        const std::string tag = tag_text(s.tag);
+        if (tag == "META") {
+            if (auto e = once(s, seen_meta_)) {
+                return e;
+            }
+            return meta(s);
+        }
+        if (tag == "GAME") {
+            if (auto e = once(s, seen_game_)) {
+                return e;
+            }
+            return game(s);
+        }
+        if (tag == "RAND") {
+            if (auto e = once(s, seen_rand_)) {
+                return e;
+            }
+            return rand(s);
+        }
+        if (tag == "TABL") {
+            return table(s);
+        }
+        if (tag == "BLOB") {
+            return blob(s);
+        }
+        if (tag == "jrnl") {
+            if (auto e = once(s, seen_jrnl_)) {
+                return e;
+            }
+            return journal(s);
+        }
+        if (is_critical(s.tag)) {
+            return err(RemakeErrorCode::unknown_section, s.at,
+                       std::format("critical section {} is unknown to this program (format {}.{}): the game would be "
+                                   "incomplete; update OpenMOO2",
+                                   tag, kRemakeFormatMajor, kRemakeFormatMinor));
+        }
+        out_.unknown_sections.push_back({.tag = s.tag, .payload = Bytes(s.payload.begin(), s.payload.end())});
+        return std::nullopt;
+    }
+
+    std::optional<RemakeError> bad_key(const Section& s, std::string_view key, std::string_view value,
+                                       std::string_view what) const {
+        return err(RemakeErrorCode::bad_value, s.at,
+                   std::format("section {} key {}: {} \"{}\"", tag_text(s.tag), key, what, value));
+    }
+    std::optional<RemakeError> twice(const Section& s, std::string_view key, bool& seen) const {
+        if (seen) {
+            return err(RemakeErrorCode::bad_value, s.at,
+                       std::format("section {}: key {} appears twice", tag_text(s.tag), key));
+        }
+        seen = true;
+        return std::nullopt;
+    }
+    std::optional<RemakeError> missing_key(const Section& s, std::string_view key) const {
+        return err(RemakeErrorCode::missing, s.at,
+                   std::format("section {}: the required key {} is missing", tag_text(s.tag), key));
+    }
+
+    std::optional<RemakeError> meta(const Section& s) {
+        Pairs pairs;
+        if (auto e = lines(s, pairs)) {
+            return e;
+        }
+        RemakeMeta& m = out_.meta;
+        bool remake = false, ruleset = false, hash = false, origin = false, origin_hash = false;
+        for (const auto& [key, value] : pairs) {
+            std::optional<RemakeError> e;
+            if (key == "remake") {
+                e = twice(s, key, remake);
+                if (!e && !is_version(value)) {
+                    e = bad_key(s, key, value, "invalid version (major.minor.patch)");
+                }
+                m.remake_version = value;
+            } else if (key == "ruleset") {
+                e = twice(s, key, ruleset);
+                if (!e && !is_name(value)) {
+                    e = bad_key(s, key, value, "invalid name");
+                }
+                m.ruleset = value;
+            } else if (key == "overlay" || key == "option") {
+                if (!is_name(value)) {
+                    e = bad_key(s, key, value, "invalid name");
+                }
+                (key == "overlay" ? m.overlays : m.options).push_back(value);
+            } else if (key == "mod") {
+                const std::size_t a = value.find(' ');
+                const std::size_t b = a == std::string::npos ? a : value.find(' ', a + 1);
+                RemakeMod mod;
+                if (b != std::string::npos) {
+                    mod = {.id = value.substr(0, a),
+                           .version = value.substr(a + 1, b - a - 1),
+                           .sha256 = value.substr(b + 1)};
+                }
+                if (b == std::string::npos || !is_name(mod.id) || !is_name(mod.version) || !is_hash(mod.sha256)) {
+                    e = bad_key(s, key, value, "not \"<id> <version> <sha256>\"");
+                }
+                m.mods.push_back(std::move(mod));
+            } else if (key == "rules-hash" || key == "origin-sha256") {
+                e = twice(s, key, key == "rules-hash" ? hash : origin_hash);
+                if (!e && !is_hash(value)) {
+                    e = bad_key(s, key, value, "invalid SHA-256 (64 lower-case hex digits)");
+                }
+                (key == "rules-hash" ? m.rules_hash : m.origin_sha256) = value;
+            } else if (key == "origin") {
+                e = twice(s, key, origin);
+                if (!e && !is_name(value)) {
+                    e = bad_key(s, key, value, "invalid name");
+                }
+                m.origin = value;
+            } else {
+                m.unknown.emplace_back(key, value);
+            }
+            if (e) {
+                return e;
+            }
+        }
+        if (!remake) {
+            return missing_key(s, "remake");
+        }
+        if (!ruleset) {
+            return missing_key(s, "ruleset");
+        }
+        if (!origin) {
+            return missing_key(s, "origin");
+        }
+        return std::nullopt;
+    }
+
+    std::optional<RemakeError> game(const Section& s) {
+        Pairs pairs;
+        if (auto e = lines(s, pairs)) {
+            return e;
+        }
+        bool stardate = false, slot = false, description = false;
+        for (const auto& [key, value] : pairs) {
+            std::optional<RemakeError> e;
+            if (key == "stardate") {
+                e = twice(s, key, stardate);
+                if (!e && !parse_number(value, out_.stardate_x10)) {
+                    e = bad_key(s, key, value, "not a number 0..4294967295");
+                }
+            } else if (key == "save-slot") {
+                e = twice(s, key, slot);
+                if (!e && !parse_number(value, out_.save_slot)) {
+                    e = bad_key(s, key, value, "not a number 0..255");
+                }
+            } else if (key == "description") {
+                e = twice(s, key, description);
+                out_.description = value;
+            } else {
+                out_.game_unknown.emplace_back(key, value);
+            }
+            if (e) {
+                return e;
+            }
+        }
+        if (!stardate) {
+            return missing_key(s, "stardate");
+        }
+        return std::nullopt;
+    }
+
+    std::optional<RemakeError> rand(const Section& s) {
+        Pairs pairs;
+        if (auto e = lines(s, pairs)) {
+            return e;
+        }
+        bool generator = false, state = false;
+        for (const auto& [key, value] : pairs) {
+            std::optional<RemakeError> e;
+            if (key == "generator") {
+                e = twice(s, key, generator);
+                if (!e && value != kRemakeGenerator) {
+                    e = bad_key(s, key, value,
+                                std::format("unknown generator (this program has {})", kRemakeGenerator));
+                }
+                out_.generator = value;
+            } else if (key == "state") {
+                e = twice(s, key, state);
+                if (!e && !parse_number(value, out_.rng_state)) {
+                    e = bad_key(s, key, value, "not a number 0..4294967295");
+                }
+            } else {
+                out_.rand_unknown.emplace_back(key, value);
+            }
+            if (e) {
+                return e;
+            }
+        }
+        if (!generator) {
+            return missing_key(s, "generator");
+        }
+        if (!state) {
+            return missing_key(s, "state");
+        }
+        return std::nullopt;
+    }
+
+    // u8 name length + name; returns the bytes consumed or 0 on an error (stored in `e`).
+    std::size_t name_field(const Section& s, std::string& name, std::optional<RemakeError>& e) const {
+        const Span p = s.payload;
+        if (p.empty() || p.size() < 1U + p[0]) {
+            e = err(
+                RemakeErrorCode::truncated, s.at,
+                std::format("section {}: the name field runs past the section's {} bytes", tag_text(s.tag), p.size()));
+            return 0;
+        }
+        if (p[0] == 0 || p[0] > kMaxNameSize) {
+            e = err(RemakeErrorCode::bad_value, s.at,
+                    std::format("section {}: a name of {} bytes (1..{})", tag_text(s.tag), p[0], kMaxNameSize));
+            return 0;
+        }
+        name.assign(p.begin() + 1, p.begin() + 1 + p[0]);
+        if (!is_table_name(name)) {
+            e = err(RemakeErrorCode::bad_value, s.at,
+                    std::format("section {}: name \"{}\" is not [a-z0-9-]", tag_text(s.tag), latin1_to_utf8(name)));
+            return 0;
+        }
+        return 1U + p[0];
+    }
+
+    std::optional<RemakeError> table(const Section& s) {
+        RemakeTable t;
+        std::optional<RemakeError> e;
+        const std::size_t head = name_field(s, t.name, e);
+        if (e) {
+            return e;
+        }
+        const Span p = s.payload.subspan(head);
+        if (p.size() < 14) {
+            return err(RemakeErrorCode::truncated, s.at,
+                       std::format("table {}: the head needs 14 bytes after the name, {} are there", t.name, p.size()));
+        }
+        t.layout = get16(p, 0);
+        t.record_size = get32(p, 2);
+        const std::uint32_t slots = get32(p, 6);
+        t.count = get32(p, 10);
+        const OriginalTable* known = original_table(t.name);
+        if (known == nullptr) {
+            return err(RemakeErrorCode::unknown_section, s.at,
+                       std::format("table {} is unknown to this program (format {}.{}): update OpenMOO2", t.name,
+                                   kRemakeFormatMajor, kRemakeFormatMinor));
+        }
+        if (t.layout == 0) {
+            return err(RemakeErrorCode::bad_value, s.at,
+                       std::format("table {}: record layout 0 does not exist", t.name));
+        }
+        if (t.layout > 1) {
+            return err(RemakeErrorCode::newer_layout, s.at,
+                       std::format("table {}: record layout {} is newer than this program's (1): update OpenMOO2",
+                                   t.name, t.layout));
+        }
+        if (t.record_size != known->record_size) {
+            return err(RemakeErrorCode::bad_value, s.at,
+                       std::format("table {} layout 1: record size {} (0x{:X}), the layout has {} (0x{:X})", t.name,
+                                   t.record_size, t.record_size, known->record_size, known->record_size));
+        }
+        if (t.record_size > kRemakeMaxRecordSize || slots > kRemakeMaxSlots) {
+            return err(RemakeErrorCode::too_large, s.at,
+                       std::format("table {}: {} slots of {} bytes, at most {} slots of {} bytes", t.name, slots,
+                                   t.record_size, kRemakeMaxSlots, kRemakeMaxRecordSize));
+        }
+        const std::uint64_t need = static_cast<std::uint64_t>(slots) * t.record_size;
+        if (need != p.size() - 14) {
+            return err(p.size() - 14 < need ? RemakeErrorCode::truncated : RemakeErrorCode::bad_value, s.at,
+                       std::format("table {}: {} slots x {} bytes = {} bytes, the section holds {}", t.name, slots,
+                                   t.record_size, need, p.size() - 14));
+        }
+        if (t.count > slots) {
+            return err(RemakeErrorCode::bad_value, s.at,
+                       std::format("table {}: count {} is larger than its {} slots", t.name, t.count, slots));
+        }
+        if (out_.table(t.name) != nullptr) {
+            return err(RemakeErrorCode::bad_structure, s.at, std::format("table {} appears twice", t.name));
+        }
+        t.records.assign(p.begin() + 14, p.end());
+        out_.tables.push_back(std::move(t));
+        return std::nullopt;
+    }
+
+    std::optional<RemakeError> blob(const Section& s) {
+        RemakeBlob b;
+        std::optional<RemakeError> e;
+        const std::size_t head = name_field(s, b.name, e);
+        if (e) {
+            return e;
+        }
+        if (b.name != kBlobOriginalHeader && b.name != kBlobOriginalTail) {
+            return err(RemakeErrorCode::unknown_section, s.at,
+                       std::format("block {} is unknown to this program (format {}.{}): update OpenMOO2", b.name,
+                                   kRemakeFormatMajor, kRemakeFormatMinor));
+        }
+        if (out_.blob(b.name) != nullptr) {
+            return err(RemakeErrorCode::bad_structure, s.at, std::format("block {} appears twice", b.name));
+        }
+        b.bytes.assign(s.payload.begin() + static_cast<std::ptrdiff_t>(head), s.payload.end());
+        out_.blobs.push_back(std::move(b));
+        return std::nullopt;
+    }
+
+    std::optional<RemakeError> journal(const Section& s) {
+        if (s.payload.size() > kRemakeMaxTextSection) {
+            return err(RemakeErrorCode::too_large, s.at,
+                       std::format("journal of {} bytes, at most {}", s.payload.size(), kRemakeMaxTextSection));
+        }
+        const std::string_view text(reinterpret_cast<const char*>(s.payload.data()),  // NOLINT(*-reinterpret-cast)
+                                    s.payload.size());
+        std::size_t pos = 0;
+        int line_no = 0;
+        while (pos < text.size()) {
+            const std::size_t eol = std::min(text.find('\n', pos), text.size());
+            const std::string_view line = text.substr(pos, eol - pos);
+            pos = eol + 1;
+            ++line_no;
+            if (line.empty()) {
+                continue;
+            }
+            if (!is_journal_line(line)) {
+                return err(RemakeErrorCode::bad_value, s.at,
+                           std::format("journal line {}: not a command line (printable ASCII, 1..{} characters)",
+                                       line_no, kSidecarCommandMax));
+            }
+            out_.journal.emplace_back(line);
+        }
+        return std::nullopt;
+    }
+
+    Span data_;
+    std::string_view name_;
+    RemakeReadOptions opt_;
+    std::vector<Section> sections_{};
+    RemakeSave out_{};
+    bool seen_meta_ = false, seen_game_ = false, seen_rand_ = false, seen_jrnl_ = false;
+};
+
+// ---- writing ----
+
+class Writer {
+public:
+    explicit Writer(std::string_view name) : name_(name) {}
+
+    std::optional<RemakeError> text_line(std::string& out, std::string_view section, std::string_view key,
+                                         std::string_view value) const {
+        if (!is_key(key) || !is_text_value(value)) {
+            return make_error(RemakeErrorCode::bad_value, name_, 0,
+                              std::format("section {}: key \"{}\" or its value cannot be written (key [a-z0-9-], value "
+                                          "one line of UTF-8, at most {} bytes)",
+                                          section, latin1_to_utf8(key), kRemakeMaxLine - 1));
+        }
+        out += key;
+        out += ' ';
+        out += value;
+        out += '\n';
+        return std::nullopt;
+    }
+
+    void section(Bytes& out, std::string_view tag, std::span<const std::uint8_t> payload) const {
+        out.insert(out.end(), tag.begin(), tag.end());
+        append32(out, static_cast<std::uint32_t>(payload.size()));
+        out.insert(out.end(), payload.begin(), payload.end());
+    }
+    void section(Bytes& out, std::string_view tag, std::string_view text) const {
+        section(out, tag,
+                std::span{reinterpret_cast<const std::uint8_t*>(text.data()),  // NOLINT(*-reinterpret-cast)
+                          text.size()});
+    }
+
+    std::string_view name_;
+};
+
+std::optional<RemakeError> check(bool ok, std::string_view file, std::string detail) {
+    if (ok) {
+        return std::nullopt;
+    }
+    return make_error(RemakeErrorCode::bad_value, file, 0, std::move(detail));
+}
+
+}  // namespace
+
+std::string_view to_string(RemakeErrorCode code) noexcept {
+    switch (code) {
+        case RemakeErrorCode::io:
+            return "io";
+        case RemakeErrorCode::not_remake_save:
+            return "not-remake-save";
+        case RemakeErrorCode::newer_format:
+            return "newer-format";
+        case RemakeErrorCode::truncated:
+            return "truncated";
+        case RemakeErrorCode::checksum:
+            return "checksum";
+        case RemakeErrorCode::bad_structure:
+            return "bad-structure";
+        case RemakeErrorCode::unknown_section:
+            return "unknown-section";
+        case RemakeErrorCode::bad_value:
+            return "bad-value";
+        case RemakeErrorCode::missing:
+            return "missing";
+        case RemakeErrorCode::newer_layout:
+            return "newer-layout";
+        case RemakeErrorCode::too_large:
+            return "too-large";
+        case RemakeErrorCode::does_not_fit:
+            return "does-not-fit";
+    }
+    return "?";
+}
+
+const RemakeTable* RemakeSave::table(std::string_view name) const noexcept {
+    const auto it = std::ranges::find(tables, name, &RemakeTable::name);
+    return it == tables.end() ? nullptr : &*it;
+}
+
+const RemakeBlob* RemakeSave::blob(std::string_view name) const noexcept {
+    const auto it = std::ranges::find(blobs, name, &RemakeBlob::name);
+    return it == blobs.end() ? nullptr : &*it;
+}
+
+bool is_remake_save(std::span<const std::uint8_t> data) noexcept {
+    return data.size() >= kRemakeMagic.size() &&
+           std::equal(kRemakeMagic.begin(), kRemakeMagic.end(), data.begin(),
+                      [](char a, std::uint8_t b) { return static_cast<std::uint8_t>(a) == b; });
+}
+
+Expected<RemakeSave, RemakeError> parse_remake_save(std::span<const std::uint8_t> data, std::string_view name,
+                                                    RemakeReadOptions options) {
+    return Parser{data, name, options}.run();
+}
+
+Expected<Bytes, RemakeError> serialize_remake_save(const RemakeSave& save, std::string_view name) {
+    const Writer w{name};
+    const RemakeMeta& m = save.meta;
+    // META
+    std::string meta;
+    // Kept keys of a newer version; a known key among them would not parse back as the same value.
+    const auto pairs = [&](std::string& out, std::string_view tag, const Pairs& unknown,
+                           std::initializer_list<std::string_view> known) -> std::optional<RemakeError> {
+        for (const auto& [k, v] : unknown) {
+            if (std::ranges::find(known, std::string_view{k}) != known.end()) {
+                return make_error(RemakeErrorCode::bad_value, name, 0,
+                                  std::format("section {}: kept key {} is a known key", tag, k));
+            }
+            if (auto e = w.text_line(out, tag, k, v)) {
+                return e;
+            }
+        }
+        return std::nullopt;
+    };
+    std::optional<RemakeError> e =
+        check(is_version(m.remake_version), name,
+              std::format("remake version \"{}\" is not major.minor.patch", m.remake_version));
+    e = e ? e : check(is_name(m.ruleset), name, std::format("rule set \"{}\" is not a name", m.ruleset));
+    e = e ? e : check(is_name(m.origin), name, std::format("origin \"{}\" is not a name", m.origin));
+    e = e ? e
+          : check(m.rules_hash.empty() || is_hash(m.rules_hash), name,
+                  std::format("rules hash \"{}\" is not a SHA-256", m.rules_hash));
+    e = e ? e
+          : check(m.origin_sha256.empty() || is_hash(m.origin_sha256), name,
+                  std::format("origin SHA-256 \"{}\" is not a SHA-256", m.origin_sha256));
+    for (const std::vector<std::string>* list : {&m.overlays, &m.options}) {
+        for (const std::string& o : *list) {
+            e = e ? e : check(is_name(o), name, std::format("overlay or option \"{}\" is not a name", o));
+        }
+    }
+    for (const RemakeMod& mod : m.mods) {
+        e = e ? e
+              : check(is_name(mod.id) && is_name(mod.version) && is_hash(mod.sha256), name,
+                      std::format("mod \"{} {} {}\" is not \"<id> <version> <sha256>\"", mod.id, mod.version,
+                                  mod.sha256));
+    }
+    e = e ? e
+          : check(save.generator == kRemakeGenerator, name,
+                  std::format("generator \"{}\" is unknown (this program has {})", save.generator, kRemakeGenerator));
+    for (const std::string& line : save.journal) {
+        e = e ? e : check(is_journal_line(line), name, std::format("journal line \"{}\" is not a command line", line));
+    }
+    if (e) {
+        return Unexpected{*e};
+    }
+    (void)w.text_line(meta, "META", "remake", m.remake_version);
+    (void)w.text_line(meta, "META", "ruleset", m.ruleset);
+    for (const std::string& o : m.overlays) {
+        (void)w.text_line(meta, "META", "overlay", o);
+    }
+    for (const std::string& o : m.options) {
+        (void)w.text_line(meta, "META", "option", o);
+    }
+    for (const RemakeMod& mod : m.mods) {
+        (void)w.text_line(meta, "META", "mod", std::format("{} {} {}", mod.id, mod.version, mod.sha256));
+    }
+    if (!m.rules_hash.empty()) {
+        (void)w.text_line(meta, "META", "rules-hash", m.rules_hash);
+    }
+    (void)w.text_line(meta, "META", "origin", m.origin);
+    if (!m.origin_sha256.empty()) {
+        (void)w.text_line(meta, "META", "origin-sha256", m.origin_sha256);
+    }
+    if (auto pe = pairs(meta, "META", m.unknown,
+                        {"remake", "ruleset", "overlay", "option", "mod", "rules-hash", "origin", "origin-sha256"})) {
+        return Unexpected{*pe};
+    }
+    // GAME
+    std::string game;
+    (void)w.text_line(game, "GAME", "stardate", std::to_string(save.stardate_x10));
+    (void)w.text_line(game, "GAME", "save-slot", std::to_string(save.save_slot));
+    if (!save.description.empty()) {
+        if (auto de = w.text_line(game, "GAME", "description", save.description)) {
+            return Unexpected{*de};
+        }
+    }
+    if (auto pe = pairs(game, "GAME", save.game_unknown, {"stardate", "save-slot", "description"})) {
+        return Unexpected{*pe};
+    }
+    // RAND
+    std::string rand;
+    (void)w.text_line(rand, "RAND", "generator", save.generator);
+    (void)w.text_line(rand, "RAND", "state", std::to_string(save.rng_state));
+    if (auto pe = pairs(rand, "RAND", save.rand_unknown, {"generator", "state"})) {
+        return Unexpected{*pe};
+    }
+    for (const std::string* text : {&meta, &game, &rand}) {
+        if (text->size() > kRemakeMaxTextSection) {
+            return Unexpected{
+                make_error(RemakeErrorCode::too_large, name, 0,
+                           std::format("a text section of {} bytes, at most {}", text->size(), kRemakeMaxTextSection))};
+        }
+    }
+
+    Bytes out(kRemakeMagic.begin(), kRemakeMagic.end());
+    append16(out, kRemakeFormatMajor);
+    append16(out, kRemakeFormatMinor);
+    w.section(out, "META", meta);
+    w.section(out, "GAME", game);
+    w.section(out, "RAND", rand);
+    std::vector<std::string_view> names;
+    for (const RemakeTable& t : save.tables) {
+        const OriginalTable* known = original_table(t.name);
+        const auto bad = [&](std::string detail) {
+            return Unexpected{
+                make_error(RemakeErrorCode::bad_value, name, 0, std::format("table {}: {}", t.name, detail))};
+        };
+        if (known == nullptr) {
+            return bad("not a table of this format");
+        }
+        if (std::ranges::find(names, std::string_view{t.name}) != names.end()) {
+            return bad("appears twice");
+        }
+        names.push_back(t.name);
+        if (t.layout != 1 || t.record_size != known->record_size) {
+            return bad(std::format("layout {} record size {}: this program writes layout 1 with record size {}",
+                                   t.layout, t.record_size, known->record_size));
+        }
+        if (t.records.size() % t.record_size != 0 || t.slots() > kRemakeMaxSlots || t.count > t.slots()) {
+            return bad(
+                std::format("{} bytes of records (record size {}), count {}: not whole records, more than {} "
+                            "slots or a count above the slots",
+                            t.records.size(), t.record_size, t.count, kRemakeMaxSlots));
+        }
+        Bytes payload;
+        payload.push_back(static_cast<std::uint8_t>(t.name.size()));
+        payload.insert(payload.end(), t.name.begin(), t.name.end());
+        append16(payload, t.layout);
+        append32(payload, t.record_size);
+        append32(payload, static_cast<std::uint32_t>(t.slots()));
+        append32(payload, t.count);
+        payload.insert(payload.end(), t.records.begin(), t.records.end());
+        w.section(out, "TABL", payload);
+    }
+    std::vector<std::string_view> blob_names;
+    for (const RemakeBlob& b : save.blobs) {
+        if ((b.name != kBlobOriginalHeader && b.name != kBlobOriginalTail) ||
+            std::ranges::find(blob_names, std::string_view{b.name}) != blob_names.end()) {
+            return Unexpected{make_error(
+                RemakeErrorCode::bad_value, name, 0,
+                std::format("block \"{}\" is not a block of this format or appears twice", latin1_to_utf8(b.name)))};
+        }
+        blob_names.push_back(b.name);
+        Bytes payload;
+        payload.push_back(static_cast<std::uint8_t>(b.name.size()));
+        payload.insert(payload.end(), b.name.begin(), b.name.end());
+        payload.insert(payload.end(), b.bytes.begin(), b.bytes.end());
+        w.section(out, "BLOB", payload);
+    }
+    if (!save.journal.empty()) {
+        std::string journal;
+        for (const std::string& line : save.journal) {
+            journal += line;
+            journal += '\n';
+        }
+        if (journal.size() > kRemakeMaxTextSection) {
+            return Unexpected{
+                make_error(RemakeErrorCode::too_large, name, 0,
+                           std::format("a journal of {} bytes, at most {}", journal.size(), kRemakeMaxTextSection))};
+        }
+        w.section(out, "jrnl", journal);
+    }
+    for (const RemakeSection& s : save.unknown_sections) {
+        const std::string tag = tag_text(s.tag);
+        if (!std::ranges::all_of(s.tag, is_tag_char) || is_critical(s.tag) || tag == "jrnl") {
+            return Unexpected{make_error(RemakeErrorCode::bad_value, name, 0,
+                                         std::format("kept section \"{}\" is not an ancillary section", tag))};
+        }
+        w.section(out, tag, s.payload);
+    }
+    if (out.size() + kSectionHead + 32 > kRemakeMaxFileSize) {
+        return Unexpected{
+            make_error(RemakeErrorCode::too_large, name, 0,
+                       std::format("{} bytes, a Remake save holds at most {}", out.size(), kRemakeMaxFileSize))};
+    }
+    Sha256 sha;
+    sha.update(out);
+    const Sha256Digest digest = sha.finish();
+    w.section(out, "SUMS", digest);
+    return out;
+}
+
+Expected<RemakeSave, RemakeError> from_original_save(const SaveFile& save, const std::optional<Sidecar>& settings,
+                                                     std::string_view origin, std::string_view origin_sha256,
+                                                     std::string_view name) {
+    auto serialized = serialize_save(save, name);
+    if (!serialized) {
+        return Unexpected{
+            make_error(RemakeErrorCode::does_not_fit, name, serialized.error().offset,
+                       std::format("the original save cannot be written: {}", serialized.error().message))};
+    }
+    const Bytes& b = *serialized;
+    if (b.size() < kEventEnd) {
+        return Unexpected{make_error(RemakeErrorCode::does_not_fit, name, b.size(),
+                                     std::format("the file ends at 0x{:X}; a complete 1.31 save reaches at least "
+                                                 "0x{:X} (the end of the event table)",
+                                                 b.size(), kEventEnd))};
+    }
+    RemakeSave out;
+    const Version v = version();
+    out.meta.remake_version = std::format("{}.{}.{}", v.major, v.minor, v.patch);
+    if (settings) {
+        out.meta.ruleset = settings->ruleset;
+        out.meta.overlays = settings->overlays;
+        out.meta.options = settings->options;
+        out.meta.rules_hash = settings->rules_hash;
+        out.journal = settings->journal;
+    }
+    out.meta.origin = origin;
+    out.meta.origin_sha256 = origin_sha256;
+    out.stardate_x10 = get32(b, kStardateOffset);
+    out.save_slot = b[kSaveSlotOffset];
+    out.rng_state = get32(b, kRngOffset);
+    out.description = latin1_to_utf8(save.header.description);
+    for (const OriginalTable& t : kOriginalTables) {
+        RemakeTable table;
+        table.name = t.name;
+        table.record_size = static_cast<std::uint32_t>(t.record_size);
+        table.count = t.count_at == 0 ? static_cast<std::uint32_t>(t.slots) : get16(b, t.count_at);
+        if (table.count > t.slots) {
+            return Unexpected{make_error(
+                RemakeErrorCode::does_not_fit, name, t.count_at,
+                std::format("table {}: count {} is larger than its {} slots", t.name, table.count, t.slots))};
+        }
+        const auto first = b.begin() + static_cast<std::ptrdiff_t>(t.offset);
+        table.records.assign(first, first + static_cast<std::ptrdiff_t>(t.record_size * t.slots));
+        out.tables.push_back(std::move(table));
+    }
+    out.blobs.push_back({.name = std::string{kBlobOriginalHeader}, .bytes = Bytes(b.begin(), b.begin() + kHeaderSize)});
+    out.blobs.push_back({.name = std::string{kBlobOriginalTail}, .bytes = Bytes(b.begin() + kTailOffset, b.end())});
+    return out;
+}
+
+Expected<SaveFile, RemakeError> to_original_save(const RemakeSave& save, std::string_view name) {
+    const auto unfit = [&](std::string detail) {
+        return Unexpected{make_error(RemakeErrorCode::does_not_fit, name, 0,
+                                     std::format("does not fit the original's save: {}", detail))};
+    };
+    if (save.generator != kRemakeGenerator) {
+        return unfit(std::format("generator {} (the original has {})", save.generator, kRemakeGenerator));
+    }
+    const RemakeBlob* header = save.blob(kBlobOriginalHeader);
+    const RemakeBlob* tail = save.blob(kBlobOriginalTail);
+    if (header == nullptr || header->bytes.size() != kHeaderSize) {
+        return unfit(std::format(
+            "block {} {} (needs {} bytes)", kBlobOriginalHeader,
+            header == nullptr ? std::string{"is missing"} : std::format("has {} bytes", header->bytes.size()),
+            kHeaderSize));
+    }
+    if (tail == nullptr || tail->bytes.size() < kEventEnd - kTailOffset) {
+        return unfit(
+            std::format("block {} {} (needs at least {} bytes)", kBlobOriginalTail,
+                        tail == nullptr ? std::string{"is missing"} : std::format("has {} bytes", tail->bytes.size()),
+                        kEventEnd - kTailOffset));
+    }
+    // The description back to the original's Latin-1 text field.
+    std::string latin1;
+    const auto cps = decode_utf8(save.description);
+    if (!cps) {
+        return unfit("the description is not UTF-8");
+    }
+    for (const std::uint32_t cp : *cps) {
+        if (cp == 0 || cp > 0xFF) {
+            return unfit(
+                std::format("the description \"{}\" has the character U+{:04X}, the original's text holds "
+                            "Latin-1 only",
+                            save.description, cp));
+        }
+        latin1 += static_cast<char>(cp);
+    }
+    Bytes b(kTailOffset + tail->bytes.size(), 0);
+    std::ranges::copy(header->bytes, b.begin());
+    std::ranges::copy(tail->bytes, b.begin() + kTailOffset);
+    put32(b, kStardateOffset, save.stardate_x10);
+    b[kSaveSlotOffset] = save.save_slot;
+    put32(b, kRngOffset, save.rng_state);
+    const auto old_text = std::ranges::find(b.begin() + kDescriptionOffset,
+                                            b.begin() + kDescriptionOffset + kDescriptionSize, std::uint8_t{0});
+    // Rewritten only when changed: an original's text may fill all 37 bytes without a NUL, a new one holds 36.
+    if (!std::equal(b.begin() + kDescriptionOffset, old_text, latin1.begin(), latin1.end(),
+                    [](std::uint8_t x, char y) { return x == static_cast<std::uint8_t>(y); })) {
+        if (latin1.size() > kDescriptionSize - 1) {
+            return unfit(std::format("the description \"{}\" has {} characters, the original holds {}",
+                                     save.description, latin1.size(), kDescriptionSize - 1));
+        }
+        std::fill_n(b.begin() + kDescriptionOffset, kDescriptionSize, std::uint8_t{0});
+        std::ranges::copy(latin1, b.begin() + kDescriptionOffset);
+    }
+    for (const OriginalTable& t : kOriginalTables) {
+        const RemakeTable* table = save.table(t.name);
+        if (table == nullptr) {
+            return unfit(std::format("table {} is missing", t.name));
+        }
+        if (table->layout != 1 || table->record_size != t.record_size) {
+            return unfit(std::format("table {} has layout {} with {}-byte records, the original has {}-byte records",
+                                     t.name, table->layout, table->record_size, t.record_size));
+        }
+        if (table->slots() != t.slots) {
+            return unfit(std::format("table {} has {} slots, the original holds {}", t.name, table->slots(), t.slots));
+        }
+        if (t.count_at != 0) {
+            put16(b, t.count_at, static_cast<std::uint16_t>(table->count));  // count <= slots < 65536
+        } else if (table->count != t.slots) {
+            return unfit(std::format("table {} has count {}, the original's table has no count and {} slots", t.name,
+                                     table->count, t.slots));
+        }
+        std::ranges::copy(table->records, b.begin() + static_cast<std::ptrdiff_t>(t.offset));
+    }
+    auto parsed = parse_save(b, name);
+    if (!parsed) {
+        return Unexpected{make_error(RemakeErrorCode::does_not_fit, name, parsed.error().offset,
+                                     std::format("does not fit the original's save: {}", parsed.error().message))};
+    }
+    return std::move(*parsed);
+}
+
+Sidecar remake_settings_sidecar(const RemakeSave& save) {
+    Sidecar sc;
+    sc.remake_version = save.meta.remake_version;
+    sc.mode = SidecarMode::modern;
+    sc.ruleset = save.meta.ruleset;
+    sc.overlays = save.meta.overlays;
+    sc.options = save.meta.options;
+    sc.rules_hash = save.meta.rules_hash;
+    sc.journal = save.journal;
+    return sc;
+}
+
+Expected<RemakeSave, RemakeError> read_remake_save_file(const std::filesystem::path& path) {
+    const std::string name = path.generic_string();
+    std::ifstream in(path, std::ios::binary | std::ios::ate);
+    if (!in) {
+        return Unexpected{make_error(RemakeErrorCode::io, name, 0, "cannot open the file for reading")};
+    }
+    const std::streamoff end = in.tellg();
+    if (end < 0) {
+        return Unexpected{make_error(RemakeErrorCode::io, name, 0, "cannot determine the file size")};
+    }
+    if (static_cast<std::uint64_t>(end) > kRemakeMaxFileSize) {
+        return Unexpected{make_error(RemakeErrorCode::too_large, name, 0,
+                                     std::format("{} bytes, a Remake save holds at most {}", end, kRemakeMaxFileSize))};
+    }
+    Bytes data(static_cast<std::size_t>(end));
+    in.seekg(0);
+    in.read(reinterpret_cast<char*>(data.data()), end);  // NOLINT(cppcoreguidelines-pro-type-reinterpret-cast)
+    if (!in) {
+        return Unexpected{
+            make_error(RemakeErrorCode::io, name, 0, std::format("read failed ({} bytes expected)", end))};
+    }
+    return parse_remake_save(data, name);
+}
+
+Expected<std::uint64_t, RemakeError> write_remake_save_file(const std::filesystem::path& path, const RemakeSave& save) {
+    const std::string name = path.generic_string();
+    const auto bytes = serialize_remake_save(save, name);
+    if (!bytes) {
+        return Unexpected{bytes.error()};
+    }
+    std::filesystem::path temp = path;
+    temp += ".tmp";
+    {
+        std::ofstream out(temp, std::ios::binary | std::ios::trunc);
+        out.write(reinterpret_cast<const char*>(bytes->data()),  // NOLINT(cppcoreguidelines-pro-type-reinterpret-cast)
+                  static_cast<std::streamsize>(bytes->size()));
+        out.close();
+        if (!out) {
+            std::error_code ignore;
+            std::filesystem::remove(temp, ignore);
+            return Unexpected{make_error(RemakeErrorCode::io, temp.generic_string(), 0,
+                                         std::format("cannot write {} bytes", bytes->size()))};
+        }
+    }
+    std::error_code ec;
+    std::filesystem::rename(temp, path, ec);
+    if (ec) {
+        std::filesystem::remove(temp, ec);
+        return Unexpected{make_error(RemakeErrorCode::io, name, 0, "cannot replace the file with the written copy")};
+    }
+    return static_cast<std::uint64_t>(bytes->size());
+}
+
+}  // namespace openmoo2::save

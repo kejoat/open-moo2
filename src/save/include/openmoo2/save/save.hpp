@@ -67,6 +67,7 @@ enum class SaveErrorCode : std::uint8_t {
     unknown_field,        // a region, index or field name that the layout does not have
     value_out_of_range,   // a value (number or text) that does not fit its field
     not_original_layout,  // writing for the original: the save is not a 1.31 file the original would load
+    remake_save,          // a Remake save (remake_save.hpp) that cannot be read or does not fit the simulation
 };
 [[nodiscard]] std::string_view to_string(SaveErrorCode code) noexcept;
 

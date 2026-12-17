@@ -41,6 +41,9 @@ venv/
 *.orig
 *.GAM
 *.gam
+# Remake saves (#157): game state from the player's own data
+*.omsave
+*.OMSAVE
 *.SAV
 *.DAT
 *.VOC

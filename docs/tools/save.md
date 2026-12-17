@@ -1,12 +1,13 @@
 # openmoo2-tool save
 
-Reads the save games (`SAVEn.GAM`) of Master of Orion II 1.31 and shows their contents. Implementation:
+Reads the save games (`SAVEn.GAM`) of Master of Orion II 1.31 and the remake's own Remake saves (`.omsave`, #157,
+[`../design/remake-save.md`](../design/remake-save.md)), shows their contents and converts between the two. Implementation:
 `src/save/` (reader, writer and the named-field layer, own record types) and `src/cli/src/save_commands.cpp`; the file layout is described in
 [`../re/formats/save.md`](../re/formats/save.md). General conventions (`--json`, exit codes, no prompts):
 [`README.md`](README.md).
 
-**Copyright:** a save is game data of your own copy. The tool only reads it; never commit or publish a save or its
-dump.
+**Copyright:** a save is game data of your own copy (a Remake save too). The tool only reads it (`convert` writes a
+new file OUT); never commit or publish a save or its dump.
 
 ## Commands
 
@@ -16,10 +17,16 @@ dump.
 usage: openmoo2-tool [--json] save info FILE
 usage: openmoo2-tool [--json] save dump FILE [--region NAME] [--all]
 usage: openmoo2-tool [--json] save sidecar FILE
+usage: openmoo2-tool [--json] save convert IN OUT [--overwrite]
 ```
 
-- **info**: size (and whether it is the standard 208,000 bytes), description, stardate, last save slot, generator
-  state, numbers of stars, planets, used colonies, ships and the empires with leader, race and treasury.
+- **info**: the format (`original` or `remake`, recognised by the content, not the name), size (and whether it is the
+  standard 208,000 bytes), description, stardate, last save slot, generator state, numbers of stars, planets, used
+  colonies, ships and the empires with leader, race and treasury. For a Remake save also: format version, program
+  version, rule set, overlays, options, mods, rules hash, origin (`new-game`, `original-1.31`) and the SHA-256 of the
+  imported file, the tables (slots, count, record layout), the number of journal entries and whether the game fits the
+  original's save (`fits_original`; a larger game shows its own values and the reason). `dump` also reads a Remake save
+  that fits.
 - **dump**: every named field of every record. Regions: `header`, `colony`, `planet`, `star`, `leader`, `player`,
   `ship` and the tables after the ships (`popup_order`, `galaxy`, `history_head`, `turn_counter`, `history_max`,
   `report_flags`, `event`, `msg`, `msg_state`, `msg_flags`, `council`, `invaders`, `map_view`); `--region` shows one,
@@ -46,19 +53,40 @@ openmoo2-tool save dump SAVE1.GAM --region player
 openmoo2-tool --json save dump SAVE1.GAM --all
 ```
 
+- **convert** (#157): IN's format decides the direction. **Import** (a 1.31 save): read like the program does (its
+  sidecar `IN.openmoo2` is used when it belongs to IN), converted with `origin original-1.31` and the SHA-256 of IN.
+  **Export** (a Remake save): the 1.31 file when the game fits the original's tables (`remake-does-not-fit` names what
+  does not), byte-identical to the imported file for an unchanged import, plus `OUT.openmoo2` with the game's settings
+  (mode `modern`, rule set, options, journal) so the remake loads it as the same game; without a recorded rules hash
+  (an import the program has not saved yet) no sidecar is written. IN is never changed; OUT must not exist unless
+  `--overwrite` is given (`exists`), and IN and OUT must differ (`same-file`).
+
+```
+openmoo2-tool save convert SAVE1.GAM GAME.omsave
+openmoo2-tool --json save info GAME.omsave
+openmoo2-tool save convert GAME.omsave SAVE2.GAM
+```
+
 ## Exit codes
 
 | Code | When |
 |---|---|
 | 0 | ok |
-| 1 | the file is missing (`file-not-found`), too short (`too-short`), has an impossible table count (`count-out-of-range`) or cannot be read (`io`) |
+| 1 | the file is missing (`file-not-found`), too short (`too-short`), has an impossible table count (`count-out-of-range`) or cannot be read (`io`); a Remake save is refused (`remake-<reason>`: `not-remake-save`, `newer-format`, `truncated`, `checksum`, `bad-structure`, `unknown-section`, `bad-value`, `missing`, `newer-layout`, `too-large`, `does-not-fit`, `io`); `convert`: `exists`, `same-file` |
 | 2 | invalid command line (missing FILE, unknown option or region) |
 
 ## JSON (`--json`)
 
-`info`: `{"ok": true, "data": {"file", "size_bytes", "standard_size", "description", "stardate" (text, "3500.1"),
+`info`: `{"ok": true, "data": {"file", "format" ("original" | "remake"), "size_bytes", "standard_size", "description", "stardate" (text, "3500.1"),
 "stardate_x10", "save_slot", "rng_seed", "stars", "planets", "colonies", "players": [{"index", "leader", "race",
-"treasury_bc"}], "ships", "tail_bytes"}}`.
+"treasury_bc"}], "ships", "tail_bytes"}}`. A Remake save adds `"format_version"` ("1.0"), `"from_newer"`,
+`"remake_version"`, `"ruleset"`, `"overlays"`, `"options"`, `"mods"` (`"<id> <version> <sha256>"` each),
+`"rules_hash"`, `"origin"`, `"origin_sha256"`, `"journal_entries"`, `"tables": [{"name", "layout", "record_size",
+"slots", "count"}]`, `"fits_original"`, `"fit_error"`; when it does not fit, the size and record counts are missing
+(the game is not in the original's layout).
+
+`convert`: `{"ok": true, "data": {"in", "out", "direction" ("import" | "export"), "bytes", "sidecar", "origin"
+(import)}}`.
 
 `dump`: `{"ok": true, "data": {"file", "size_bytes", "planet_count", "star_count", "player_count", "ship_count",
 "header": {...}, "colony": [...], "planet": [...], "star": [...], "player": [...], "ship": [...]}}`. `header` is an
@@ -113,12 +141,19 @@ so writing a read save reproduces the file byte for byte (`openmoo2::save::seria
   `Session::game_mode` (a save without a usable sidecar is Classic, whatever `--classic`/Modern says) and
   `Session::sidecar`. `write_game_save(session, save, path)` is the one way the program writes a save: it adds the
   sidecar (`make_sidecar`: program version, game mode, rule set id and hash of the loaded rule tables, the loaded
-  overlays and options). The program has no save-writing screen yet; the function is what it will call.
+  overlays and options) for a Classic game; a Remake game is written as a Remake save (`save/remake_save.hpp`,
+  `write_remake_game`: the same settings plus the origin). The program has no save-writing screen yet; the function is
+  what it will call.
+- `save/remake_save.hpp` (#157): the Remake format. `parse_remake_save` / `serialize_remake_save` (no I/O, every error a
+  value with file, section offset, field and value), `from_original_save` (import) and `to_original_save` (export),
+  `remake_settings_sidecar`, `read_remake_save_file` / `write_remake_save_file` (through a temporary file).
+  `load_save_with_sidecar` reads both formats (`LoadedSave::format`, `LoadedSave::remake`).
 
 ## Tests
 
-`tests/save/`: unit tests with synthetic saves (round trip, offsets, errors, the commands), a libFuzzer target
-(`fuzz_save`, seeds from `tests/fuzz/make_save_seeds.py`) and two checks that need your own saves: set `MOO2_SAVE_DIR`
+`tests/save/`: unit tests with synthetic saves (round trip, offsets, errors, the commands; the Remake format in
+`remake_save_test.cpp`), two libFuzzer targets (`fuzz_save`, seeds from `tests/fuzz/make_save_seeds.py`;
+`fuzz_remake_save`, seeds from `tests/fuzz/make_remake_save_seeds.py`) and two checks that need your own saves: set `MOO2_SAVE_DIR`
 to a folder with `*.GAM` files (searched recursively; nothing is copied) before configuring. They then check that every
 save round-trips byte for byte (also through `serialize_original_save` and `to_game_state` + `apply_game_state`), that
 every region can be described, and that all field values equal those of the Python reference `savecmp.py`

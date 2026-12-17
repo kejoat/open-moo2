@@ -18,6 +18,7 @@
 #include "openmoo2/content/rule_set.hpp"
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/save/new_game_state.hpp"
+#include "openmoo2/save/remake_save.hpp"
 #include "openmoo2/save/turn_state.hpp"
 #include "openmoo2/sim/rule_options.hpp"
 #include "openmoo2/ui/assets.hpp"
@@ -225,6 +226,8 @@ Expected<std::unique_ptr<ui::Screen>, std::string> start_new_game(const Options&
     }
     session.save = std::make_shared<const save::SaveFile>(std::move(*built));
     session.save_name = "new game";
+    session.origin = std::string{save::kOriginNewGame};
+    session.origin_sha256.clear();
     // The chosen rule options go into the sidecar ("modified rules"); none = no sidecar content beyond the defaults.
     session.sidecar.reset();
     if (!session.new_game_rule_options.empty()) {

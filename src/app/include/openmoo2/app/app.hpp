@@ -116,6 +116,10 @@ struct Session {
     // The command journal of the game (docs/design/commands.md): "<stardate x 10> <command text>" per applied command,
     // continued from the loaded sidecar and written into every sidecar of this session.
     std::vector<std::string> journal{};
+    // Where the game came from, recorded in every Remake save (docs/design/remake-save.md, META origin): new-game, or
+    // original-1.31 with the SHA-256 of the imported file, or kept from a loaded Remake save. Empty = new-game.
+    std::string origin{};
+    std::string origin_sha256{};
     // Counts the changes of `save` (commands, turn ends): screens built from an older state refresh their view.
     std::uint64_t revision = 0;
     struct EditionCheck;
@@ -177,10 +181,15 @@ void arm_research_prompt(Session& session, ui::Screen& map);
 // `session.rules` and (kept from the loaded sidecar) the overlays and options. save_sha256 is set when writing.
 [[nodiscard]] save::Sidecar make_sidecar(const Session& session);
 
-// Writes `save` as the original's save file `path` and its sidecar `<path>.openmoo2` (make_sidecar). Returns the error
-// text (file and values), empty on success.
+// Writes `save` in the format of the game's mode (#157, docs/design/remake-save.md): Classic as the original's save
+// file `path` and its sidecar `<path>.openmoo2` (make_sidecar), Modern as a Remake save (settings of make_sidecar,
+// origin of the session). Returns the error text (file and values), empty on success.
 [[nodiscard]] std::string write_game_save(const Session& session, const save::SaveFile& save,
                                           const std::filesystem::path& path);
+
+// The file of a save slot `stem` in `dir` for the game's mode: `<stem>.GAM` (Classic) or `<stem>.omsave` (Modern).
+[[nodiscard]] std::filesystem::path game_save_path(const Session& session, const std::filesystem::path& dir,
+                                                   std::string_view stem);
 
 // The colony screen of colony slot `colony` of the loaded save (`session.save`, `session.assets`); errors name the
 // colony, offset and value or the missing picture. Read-only: the save is never changed.
