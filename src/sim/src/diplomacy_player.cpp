@@ -4,6 +4,8 @@
 // a new trade or research treaty, the AI's reaction to something the human ended, and the payment of an accepted
 // counter-offer. The rules of the proposals themselves (answer, treaty changes, penalties) are in diplomacy.cpp and
 // diplomacy_talk.cpp; the command layer (commands_diplomacy.cpp) wires them in the original's order.
+#include <utility>
+
 #include "diplomacy_math.hpp"
 #include "openmoo2/sim/diplomacy.hpp"
 
@@ -16,6 +18,15 @@ using namespace dip;
 void Diplomacy::add_treaty_bond(int a, int b) {
     set8(a, kBond, b, u8(a, kBond, b) + bond_unit(a, b));
     set8(b, kBond, a, u8(b, kBond, a) + bond_unit(b, a));
+}
+
+void Diplomacy::write_offer_queue(int a, int b) {
+    for (const auto& [x, y] : {std::pair{a, b}, std::pair{b, a}}) {
+        set8(x, 0x75F, y, s_.offer_treaty);
+        set8(x, 0x767, y, s_.offer_tech);
+        set16(x, 0x777, y, s_.offer_bc);
+        set16(x, 0x7B7, y, s_.offer_star);
+    }
 }
 
 int Diplomacy::break_reaction(int kind, int human, int ai) {
