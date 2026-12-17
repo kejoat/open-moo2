@@ -1,0 +1,130 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+#pragma once
+// In-game music and sound effects (#206): which track plays on which screen and which effect on which action, as a
+// pure decision layer. Spec and verification marks: docs/re/game-audio.md. The decisions go to an AudioBackend (the
+// app's backend reads the player's own STREAM / STREAMHD / SOUND archives and feeds the platform sinks; tests use a
+// recording fake). Nothing here touches a sound card or any audio data.
+#include <cstddef>
+#include <cstdint>
+#include <functional>
+#include <optional>
+#include <string_view>
+
+namespace openmoo2::audio {
+
+// A music track in the original's numbering: 1..100 = entry n of STREAM.LBX, 101.. = entry (n - 100) of STREAMHD.LBX.
+using TrackId = std::uint16_t;
+inline constexpr TrackId kFirstHdTrack = 101;
+[[nodiscard]] constexpr bool is_hd_track(TrackId t) noexcept {
+    return t >= kFirstHdTrack;
+}
+[[nodiscard]] constexpr std::uint16_t track_entry(TrackId t) noexcept {
+    return is_hd_track(t) ? static_cast<std::uint16_t>(t - 100) : t;
+}
+
+// What the screens ask for. `background` and `combat` pick one of three tracks at random; the others have a fixed
+// track (the diplomacy music depends on the other empire's theme).
+enum class MusicCue : std::uint8_t {
+    silence,     // no music (a video plays its own sound)
+    background,  // the everyday screens: random track 1-3, looped; a running background track is kept
+    combat,      // tactical battle: random track 4-6, looped
+    ship_design,
+    ground_combat,
+    science,  // a technology is shown: jingle (HD 17), then a random background track
+    event,
+    council,
+    antaran_room,
+    diplomacy,  // race theme of the other empire (HD 1-16), looped
+};
+
+// Sound effects by their SOUND.LBX entry number (1..68). Only effects with a known role have a name here.
+enum class Effect : std::uint8_t {
+    click = 0,  // a screen field was clicked (the original's default field sound)
+    button,     // a button field was clicked
+    new_turn,
+    main_menu_button,
+    select_ship_or_star,
+    explosion_small,
+    explosion_large,
+    beam_hit_shield,
+    missile_launch,
+    engine_start,
+    teleport,
+    boarding,
+    retreat,
+    colony_landing,
+};
+[[nodiscard]] std::uint8_t effect_entry(Effect e) noexcept;
+[[nodiscard]] std::string_view effect_name(Effect e) noexcept;
+[[nodiscard]] std::string_view cue_name(MusicCue c) noexcept;
+
+// One decision for a cue: the track to start, whether it loops, and what follows when it does not loop.
+struct MusicPlan {
+    TrackId track = 0;
+    bool loop = true;
+    bool then_background = false;  // after a one-shot track: a random background track (original: follow-up "-2")
+};
+
+// The plan of a cue; `pick(n)` returns a number in 0..n-1 (the random choice of the original, injected for tests).
+// `theme` is the diplomacy theme (the other empire's race index + 1, 1..16); other cues ignore it. Silence has no plan.
+[[nodiscard]] std::optional<MusicPlan> plan_music(MusicCue cue, int theme,
+                                                  const std::function<unsigned(unsigned)>& pick);
+
+// The cue of the screen with this name (ui::Screen::name()); nullopt = the screen keeps the current music (popups).
+[[nodiscard]] std::optional<MusicCue> cue_for_screen(std::string_view screen_name) noexcept;
+
+// What GameAudio drives. Implemented by the app (real or silent sinks) and by the tests (a recorder).
+class AudioBackend {
+public:
+    AudioBackend() = default;
+    AudioBackend(const AudioBackend&) = delete;
+    AudioBackend& operator=(const AudioBackend&) = delete;
+    virtual ~AudioBackend() = default;
+
+    // Starts the track (the old one stops); false when it cannot be played (missing data), the caller goes on.
+    virtual bool start_music(TrackId track, bool loop) = 0;
+    virtual void stop_music() = 0;
+    // True while a started track is still sounding (a looping track keeps sounding).
+    [[nodiscard]] virtual bool music_playing() const = 0;
+    virtual bool play_effect(std::uint8_t entry) = 0;
+    // Called every screen tick: the backend feeds its sinks.
+    virtual void tick() {}
+};
+
+class GameAudio {
+public:
+    // `pick` replaces the random source (default: a small generator seeded with `seed`).
+    explicit GameAudio(AudioBackend& backend, std::uint32_t seed = 1);
+    GameAudio(AudioBackend& backend, std::function<unsigned(unsigned)> pick);
+
+    // Music is off while the music volume is 0 (the original: a setting of 5 or less is off). Effects likewise.
+    void set_volumes(int music_percent, int effects_percent);
+    [[nodiscard]] int music_volume() const noexcept { return music_; }
+    [[nodiscard]] int effects_volume() const noexcept { return effects_; }
+
+    // Asks for the music of a cue; `theme` as in plan_music. The same cue again changes nothing, and a running
+    // background track is never restarted by `background`.
+    void request_music(MusicCue cue, int theme = 0);
+    void effect(Effect e);
+    // Screen clock: starts the follow-up of a one-shot track and keeps the backend fed.
+    void tick();
+
+    [[nodiscard]] MusicCue current_cue() const noexcept { return cue_; }
+    [[nodiscard]] TrackId current_track() const noexcept { return track_; }  // 0 = none
+
+private:
+    void start(const MusicPlan& plan, MusicCue cue);
+
+    AudioBackend& backend_;
+    std::function<unsigned(unsigned)> pick_;
+    int music_ = 100;
+    int effects_ = 100;
+    MusicCue cue_ = MusicCue::silence;        // what plays now
+    MusicCue requested_ = MusicCue::silence;  // what the screens asked for last
+    int theme_ = 0;
+    TrackId track_ = 0;
+    bool pending_follow_ = false;  // the current one-shot track is followed by background music
+};
+
+}  // namespace openmoo2::audio

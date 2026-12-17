@@ -8,9 +8,9 @@ starts, ADR 0006), never stored in a save or its sidecar, and never touch parity
 
 | Key | Values | Default | Effect | Where wired |
 |---|---|---|---|---|
-| `music_volume` | 0..100 % | 100 | music; stored now, applies when in-game music plays | `ComfortSettings` (no music playback exists yet) |
-| `effects_volume` | 0..100 % | 100 | sound effects; **videos use it for now** | `audio::VolumeSink` around the video sink (`app::run`) |
-| `voice_volume` | 0..100 % | 100 | voices; stored now, applies when voices play | `ComfortSettings` (no voice playback exists yet) |
+| `music_volume` | 0..100 % | 100 | the in-game music (#206); 0 = music off | `app::GameSound::set_volumes` (music sink), `audio::GameAudio::set_volumes` |
+| `effects_volume` | 0..100 % | 100 | sound effects (#206) and the sound of videos | `audio::VolumeSink` around the video sink and the effect voices (`app::run`, `app::GameSound`) |
+| `voice_volume` | 0..100 % | 100 | voices; stored now, no effect: the game has no spoken lines outside the videos (docs/re/game-audio.md) | `ComfortSettings` |
 | `fade_speed` | 0 or 25..400 % | 100 | speed of the fades between screens (docs/re/new-game.md "Fades"); 0 = no fades, a transition happens at once | `ui::ScreenStack::set_fade_speed` |
 | `animation_speed` | 25..400 % | 100 | the screen clock (blinking, animations): the top screen gets `speed/100` clock steps per tick; videos keep their own time (`Screen::scales_with_animation_speed`) | `ui::ScreenStack::set_animation_speed` |
 | `language` | `en`, `de` | `en` | language of the remake's own windows (Rules window, settings screen); `--language` overrides it and is never written back; kept in Classic | `app::run` -> `Session::language`, `ui::RulesScreen`, `ui::SettingsScreen` |
@@ -73,5 +73,5 @@ files (C5).
 
 ## Not yet
 
-Music and voice volumes have nothing to scale until music and voice playback exist (the settings are stored and
-shown). Other interface comforts of the catalogue come after 1.0 (C3).
+The voice volume has nothing to scale: the original has no spoken lines outside its videos (docs/re/game-audio.md).
+Other interface comforts of the catalogue come after 1.0 (C3).

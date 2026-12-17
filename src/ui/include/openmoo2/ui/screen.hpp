@@ -66,6 +66,9 @@ public:
     // One step of the screen clock (ScreenStack::kTicksPerSecond); only the top screen ticks. A screen that ends by
     // itself (a video that has played to the end) answers with a transition.
     virtual Transition tick() { return Transition::stay(); }
+    // The theme number of the screen's music (#206): the diplomacy screen answers with the other empire's music theme
+    // (1..16, audio::MusicCue::diplomacy); 0 = none.
+    [[nodiscard]] virtual int music_theme() const noexcept { return 0; }
     // False for screens that keep their own time (a video): the animation speed setting does not scale their clock.
     [[nodiscard]] virtual bool scales_with_animation_speed() const noexcept { return true; }
     // The pointer cursor number (ui/pointer.hpp: 1..20, kPointerNone = none) at a screen pixel. The original's screens

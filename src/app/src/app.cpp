@@ -26,8 +26,10 @@
 #include <thread>
 #include <vector>
 
+#include "game_sound.hpp"
 #include "openmoo2/app/input_script.hpp"
 #include "openmoo2/app/settings_store.hpp"
+#include "openmoo2/audio/game_audio.hpp"
 #include "openmoo2/audio/stream.hpp"
 #include "openmoo2/audio/volume_sink.hpp"
 #include "openmoo2/content/data_files.hpp"
@@ -1223,6 +1225,7 @@ std::string end_turn(Session& session) {
                       report.runs.size(), state->draws.size(), state->effects.size());
     session.save = std::move(next);
     ++session.revision;
+    session.pending_effects.push_back(audio::Effect::new_turn);
     if (end.over) {
         OPENMOO2_LOG_WARN("app",
                           "the game is over after this turn ({}; final score of empire {}); the score screen and the "
@@ -2346,6 +2349,33 @@ int run(const Options& cli_options) {
             }
         }
     }
+    // Music and sound effects of the game (#206): the screens' cues and the game's actions go to GameAudio, which tells
+    // GameSound what to play. --mute and headless runs use silent sinks (the decisions are still logged at info level).
+    // Declared after the session: it reads the music and sounds from the session's data files.
+    GameSound game_sound(session.files.get(), options.mute || options.headless, comfort.music_volume,
+                         comfort.effects_volume);
+    audio::GameAudio game_audio(game_sound);
+    game_audio.set_volumes(comfort.music_volume, comfort.effects_volume);
+    session.pending_effects.clear();
+    const auto sync_game_audio = [&]() {
+        if (const ui::Screen* top = stack.top()) {
+            if (const auto cue = audio::cue_for_screen(top->name())) {
+                game_audio.request_music(*cue, top->music_theme());
+            }
+        }
+        for (const audio::Effect e : session.pending_effects) {
+            game_audio.effect(e);
+        }
+        session.pending_effects.clear();
+        game_audio.tick();
+    };
+    // Every click of the left button on a screen makes the original's field sound (a video has none).
+    const auto click_sound = [&](const ui::InputEvent& ev) {
+        if (ev.type == ui::InputEvent::Type::mouse_down && ev.button == ui::MouseButton::left && !stack.empty() &&
+            !stack.fading() && stack.top()->name() != "video") {
+            game_audio.effect(audio::Effect::click);
+        }
+    };
     // The settings screen (F10, Modern): live effects on the sink and the stack, the file is written when it closes.
     const ui::SettingsHandler on_settings = [&](const ComfortSettings& values, bool final) {
         const Language file_language = stored.language;  // --language is never written back
@@ -2353,6 +2383,8 @@ int run(const Options& cli_options) {
         stored.language = file_language;
         comfort = effective_comfort_settings(stored, classic_mode);
         volume_sink.set_volume(comfort.effects_volume);
+        game_sound.set_volumes(comfort.music_volume, comfort.effects_volume);
+        game_audio.set_volumes(comfort.music_volume, comfort.effects_volume);
         stack.set_fade_speed(comfort.fade_speed);
         stack.set_animation_speed(comfort.animation_speed);
         session.turn_save_dir = turn_dir(comfort);
@@ -2428,6 +2460,7 @@ int run(const Options& cli_options) {
                         break;  // extra mouse buttons: no meaning yet
                     }
                     m.button = b.value_or(ui::MouseButton::left);
+                    click_sound(m);
                     stack.handle(m);
                     break;
                 }
@@ -2454,6 +2487,7 @@ int run(const Options& cli_options) {
             if (scripted.type == ui::InputEvent::Type::key_down) {
                 deliver_key(scripted);
             } else {
+                click_sound(scripted);
                 stack.handle(scripted);
             }
         }
@@ -2472,6 +2506,7 @@ int run(const Options& cli_options) {
                 next_tick = Clock::now();  // far behind (debugger, sleep): drop the missed ticks
             }
         }
+        sync_game_audio();
         p = window.layout(scaling);
         if (canvas.size() != p.logical) {
             canvas.resize(p.logical);
