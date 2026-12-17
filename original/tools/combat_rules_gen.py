@@ -75,6 +75,15 @@ def render(rules, ground, armour_bonus, tactical=None) -> str:
         row("combat.shield_tech", "columns = shield type 0..5: technology number", t["shield_tech"])
         row("combat.drive_tech", "columns = drive 0..6: technology number", t["drive_tech"])
         row("combat.computer_tech", "columns = computer 0..5: technology number", t["computer_tech"])
+        out.append("# ---- the set-up of a tactical battle (docs/re/tactical-ai.md section 13) "
+                   "---------------------------------------------")
+        mat("combat.hull_internal", "rows = hull class 0..8; columns = hit points of the computer, the drive and the "
+            "shield system (the record's internal systems; the bases 6..8 never read their own rows: their records "
+            "carry hull classes 2..4)", t["hull_internal"])
+        row("combat.net_chance", "columns = hull class 0..8: percent chance that the defender's net hits a ship of that "
+            "class at the start of a battle", t["net_chance"])
+        row("combat.planet_shield", "columns = shield points of the planet slot with the planetary shield buildings 28, "
+            "23, 24", t["planet_shield"])
     out.append("# ---- ground fights --------------------------------------------------------------------------------------")
     mat("ground.armour", "rows = armour level 0..6; columns = technology number, strength byte, hit point byte",
         [[ground.armour_tech[k], ground.armour_a[k], ground.armour_b[k]] for k in range(7)])
@@ -101,6 +110,12 @@ def tactical_tables(o) -> dict:
         "hit_radius": [w(0x175881 + 2 * k) for k in range(9)],
         "explosion_front": [[w(0xAB756 + 2 * (25 * k + f)) for f in range(25)] for k in range(5)],
         "shield_tech": tech.shield_tech, "drive_tech": tech.drive_tech, "computer_tech": tech.computer_tech,
+        # the set-up (#187 part 5): hull row words +0xA, +0xC, +0xE; the net chance by hull class; the planetary
+        # shield points are immediates of the planet slot loader (0x4AA36)
+        "hull_internal": [[w(T_HULLS + c * 36 + 10), w(T_HULLS + c * 36 + 12), w(T_HULLS + c * 36 + 14)]
+                          for c in range(9)],
+        "net_chance": [w(0x178EC8 + 2 * k) for k in range(9)],
+        "planet_shield": [o.r8(0x14AA5), o.r8(0x14AAB), o.r8(0x14AA8)],
     }
 
 
