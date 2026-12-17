@@ -77,8 +77,9 @@ refusals in the log for now (the box art is not ported).
 
 A click on the icon of an own fleet between stars opens the same panel with title and ships, but the ships start **unmarked**
 (no blue background), only CLOSE shows below (no extra buttons) and the status line (green) reads H 0x6B (one turn) or 0x6C
-(several) "ETA n turn(s)" with the turns left of the first ship (+0x6D). Marking ships and ordering from the panel while in
-transit: not tried (hypothesis: the same as for ships in orbit). Foreign fleets in transit: not checked.
+(several) "ETA n turn(s)" with the turns left of the first ship (+0x6D). **Ships in transit cannot be marked and so cannot be ordered
+from the panel** (*verified* 2026-12-17: a click on the ship cell and on ALL leaves the cells unmarked, a click on a map star with
+the panel open does nothing; the remake ignores both clicks when the first ship's mode is 1). Foreign fleets in transit: not checked.
 
 ## Not done / open
 

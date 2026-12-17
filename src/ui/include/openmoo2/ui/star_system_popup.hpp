@@ -139,7 +139,13 @@ struct StarSystemPopupArt {
 // `colony_ship_stack_leftover` (docs/re/original-bugs.md, #167); the default prints the real count.
 struct PopupOptions {
     bool colony_ship_stack_leftover = false;
+    // The star report of an arrival (docs/re/colonise-question.md): the title is this text (already formatted)
+    // instead of the system's name line.
+    std::string title_override{};
 };
+
+// Where the arrival report's box stands: centred on the screen (not at the star as the popup of a click).
+inline constexpr render::Point kArrivalReportOrigin{147, 104};
 
 // The number the original prints in a plural colony ship line of the fleet tooltip: its formatter gets no count, so
 // "%2d" reads the first four bytes of the line buffer, which still hold the previous text (the last class line, else

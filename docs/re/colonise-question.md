@@ -44,4 +44,30 @@ darker orange (202,101,8). Keys as in the other question boxes (Y / N, Enter, Es
 `ColoniseShip{ship, accept}` (text form `colonise P SHIP 1|0`, [`../design/commands.md`](../design/commands.md)): YES founds as above,
 NO clears the order; both consume the star's arrival bit once no other ship of the empire waits there. The app opens the box after
 a turn (before the research box), answers send the command and the map view is rebuilt; further questions follow on the next tick.
-Not done: the landing scene and star name prompt after YES for a colony ship, the star report popup after NO / outpost YES.
+NO and an outpost YES now end with the star report (`Session::pending_star_report`, shown by the map's next prompt; further questions
+or the research box follow when it is closed). Not done: the landing scene and star name prompt after YES for a colony ship (below).
+
+## The star report (*verified* 2026-12-17, pixel equal)
+
+After NO or an outpost YES the star system popup of the arrival opens: the same box as a click on the star (frame, system display,
+fleet strip, CLOSE), but **centred on the screen** (box top-left (147, 104), not at the star's quadrant) and with the title
+`E string 456` (remake numbering; the original's text is "<ships> arrive at the <star> system") with the star's name instead of the
+name line. Data-gated test: `star_system_popup_data_test` word `arrival` (save after the answer + capture; the NO case differs in one
+pixel under the animated planets, the outpost case in none; the pointer rectangle is ignored).
+
+## The landing scene (*verified*, not ported, #205)
+
+After YES for a colony ship (before the colony screen): a full-screen scene. Facts from captures of the English 1.31 (two runs from the
+same save and seed gave identical frames: the scene is deterministic):
+
+* A title line at the top ("colony built on <star name>", one line, font 4, light blue-grey) and, once the landers have settled, five
+  lines at the top left (planet name with the race colony line, climate word, total population, mineral word, gravity word).
+* Ground: a 640 x 480 picture of `PLANETS.LBX` (30 entries, picture with its own 80-colour palette part; for the planet type of the capture
+  entry 1: 94 % of the sampled pixels equal). Rows above the horizon are transparent in the picture: the sky is not stored in any LBX (all
+  pictures with a palette searched): a generated black field with sparse stars, drawn at run time, not reproduced.
+* Two landers animate for about three seconds, then rest at fixed positions; the final frame is static. A click advances: the name
+  prompt opens over the scene (a box titled with the "enter star name" text, the current star name in a field, an ACCEPT button), ACCEPT
+  leaves for the colony screen.
+* Not yet measured: the lander sprites' archive, the sky generator, the planet type to background mapping of the other 29 pictures, the
+  text colours.
+
