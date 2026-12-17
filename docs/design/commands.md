@@ -18,8 +18,9 @@ hotseat and network play all use the same entry point. RE of the first order typ
 
 Rules of the layer:
 
-- **Deterministic and pure:** no I/O, no clock, no random draws (the unit tests check the generator state); the same
-  state and command always give the same result. The sim does not log (ADR 0005); the app logs every command (info
+- **Deterministic and pure:** no I/O, no clock; no random draws except in the diplomacy commands, whose answers draw from
+  the state's generator as the original's do (the unit tests check the generator state of every other command); the same
+  state (generator included) and command always give the same result. The sim does not log (ADR 0005); the app logs every command (info
   when applied, warning with the refusal code and message when refused).
 - **All or nothing:** every check runs before the first write; a refused command leaves the state byte for byte
   unchanged (tested).
@@ -94,7 +95,16 @@ advisor dialog art of the research prompt, the original's confirmation and messa
 re-routing a moving ship, a guarded star, the message after the order) and its undo (a click on a row's ship icon), the
 cursor picture while colonists are carried, the crew experience that grows by one for every ship in the original's turn.
 
-Still to do: ship design and refit (design screen, build screen: ship record creation, refit price), tax rate, diplomacy,
+## Order type 5: diplomacy (2026-12-17, issue #190)
+
+`ProposeTreaty`, `BreakTreaty`, `DeclareWar`, `Surrender`, `ToggleIgnore`, `SetSpyMode`: the audience scene's proposals and the
+diplomacy screen's buttons, RE'd and compared byte for byte with the original in [`../re/diplomacy-actions.md`](../re/diplomacy-actions.md)
+(18 live cases). Results carry the reply message number, the answer and a counter-offer (`CommandResult::answer`, `reply`,
+`offer_*`); the UI asks `save::preview_command` first when it needs to know whether a counter-offer comes. Text forms:
+`propose P O KIND ACCEPT`, `break P O WHICH`, `war P O NOW`, `surrender P O`, `ignore P O`, `spy-mode P O MODE`. Gaps: demand,
+gift, exchange of technology, the hand-over of a system, audiences between humans.
+
+Still to do: ship design and refit (design screen, build screen: ship record creation, refit price), tax rate,
 espionage and leaders (their screens), the fleet panel's other orders (scrap, split, colonise from the panel).
 
 Each new order type: RE of the exact effect and validation (verified / hypothesis), a struct in the variant with its

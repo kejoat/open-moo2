@@ -148,7 +148,7 @@ The original also reacts to the pointer over the portraits while a button mode i
 - **The four buttons** (*verified* in captures, 2026-12-17, #188): a click chooses the button's mode and draws its chosen frame
   (orange lettering), a second click leaves the mode. The chosen frames are RACES.LBX 8 (AUDIENCE, at 334, 423), 7 (REPORT, 429, 423), 60
   (DECLARE WAR, 334, 444) and 6 (IGNORE, 429, 444), second frame, 87 x 17 (88 x 17 for 8 and 60); the normal frames are part of the
-  background. The remake draws the four chosen frames and acts on AUDIENCE and REPORT; DECLARE WAR and IGNORE only choose.
+  background. The remake draws the four chosen frames and acts on all four (#190, [`diplomacy-actions.md`](diplomacy-actions.md)).
 - **AUDIENCE**: in the mode a click on a panel's portrait (76 x 88 at the portrait place, met and living empires only in the remake)
   opens the **audience** with that empire ([`diplomacy-audience.md`](diplomacy-audience.md), in the remake since #188; next section). The portraits
   are listed in the same order as the panels. In multiplayer game modes 2 and 3 the audience goes to the other human instead
@@ -159,7 +159,8 @@ The original also reacts to the pointer over the portraits while a button mode i
   ([`diplomacy-report.md`](diplomacy-report.md)).
 - **DECLARE WAR**: the mode and a portrait click ask for confirmation (BILLTEX2 message 0x1A with the leader name: the war starts
   at the next turn change); on yes, and only while the treaty byte is below 4, `war_pending[o]` (+0x897 + o) is set to 0, the war
-  begins at the turn end (diplomacy.md section 4.6) *verified (run)* in #67.
+  begins at the turn end (diplomacy.md section 4.6) *verified (run)* in #67, and again byte for byte in #190 (the remake's
+  `DeclareWar{at_once = false}`).
 - **IGNORE**: the mode and a portrait click toggle bit `o` of the viewer's ignore mask (+0xE60) *verified (run)* in #67; the
   AI's proposals of an ignored empire are not shown (static, the message routine tests it).
 - The three buttons ESPIONAGE / SABOTAGE / HIDE of a panel set the spy mode; the spy count of a panel is edited on the spy screen
@@ -225,8 +226,8 @@ language's text sizes, the mood word for each of the 17 bands (one band seen), t
 
 ## Open
 
-- The audience scene's menu actions (the answers) and the race report screen's lists are not in the remake (#190 for the proposals and
-  answers, see `diplomacy-audience.md` and `diplomacy-report.md`); DECLARE WAR and IGNORE only choose their mode.
+- The audience scene's menu actions are commands since #190 ([`diplomacy-actions.md`](diplomacy-actions.md)), except demand, gift and
+  exchange of technology; the race report screen's lists are not in the remake yet (see `diplomacy-report.md`).
 - The 24 x 24 icons 4, 5 and 61..63 and the 28 x 28 icon of the viewer's race for the bonus box (field rectangle x 332..613, y 392..415
   in the data) are loaded by the original but nothing of them showed in the captures (*hypothesis*: tooltips or an unused box).
 - The exact hot rectangles of the mood slider fields (x 101..115 seen) and of the portraits; the screen's tab order for the keys.

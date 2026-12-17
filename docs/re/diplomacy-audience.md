@@ -15,8 +15,9 @@ the running original without a pixel comparison; *static* = read in the code onl
 The player asks an empire for an audience: the diplomacy screen's AUDIENCE button chooses a mode and a click on the empire's
 portrait opens the scene (REPORT, DECLARE WAR and IGNORE are the same kind of mode, see `diplomacy-screen.md`). A full-screen
 picture of a hall shows the ambassador of the other empire as a translucent hologram; at the top the header, at the left the menu
-of what the viewer may do, at the bottom the ambassador's greeting. **The remake shows it read-only**: no entry of the menu sends
-anything (proposals are commands, issue #190); "good bye" and Escape leave, a click or a key skips the entrance.
+of what the viewer may do, at the bottom the ambassador's greeting. Since #190 the menu entries send commands (treaty proposals, ending treaties, war, surrender;
+[`diplomacy-actions.md`](diplomacy-actions.md)); demand, gift and exchange of technology do nothing yet. "Good bye" and Escape leave,
+a click or a key skips the entrance.
 It opens with the AUDIENCE mode of the diplomacy screen (`--diplomacy`, then the button and the portrait) and with the start
 option `--audience N` (the empire number N, needs `--load`).
 
