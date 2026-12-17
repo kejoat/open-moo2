@@ -111,7 +111,7 @@ const legend: [string, string][] = [
 			</a>
 		))
 	}
-	<g class="rkey" aria-hidden="true">
+	<g class="rkey" aria-hidden="true" style={`transform-origin:${lx}px ${ly}px`}>
 		{
 			legend.map(([cls, t], i) => (
 				<text class={cls || undefined} x={lx} y={n(ly + i * 15)} text-anchor="end">
