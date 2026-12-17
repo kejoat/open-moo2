@@ -320,6 +320,6 @@ TEST_CASE("audience scene: demands and gifts pick their target from a list and s
     screen.handle(click_at(60, entry_y(4)));  // money -> amounts
     REQUIRE(screen.state().level == ui::AudienceLevel::pick);
     CHECK(screen.state().pick.heading == "how much");
-    screen.handle(click_at(60, entry_y(1)));  // 400
+    screen.handle(click_at(60, 135 + 17 * 1 + 4));  // 400: the money amounts are 17 pixels apart
     CHECK(sent[3] == "gift 0 2 4 400");
 }
