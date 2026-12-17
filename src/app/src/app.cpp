@@ -1675,7 +1675,8 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_report_screen(Session& s
     if (!art) {
         return Unexpected<std::string>{art.error()};
     }
-    return std::unique_ptr<ui::Screen>{std::make_unique<ui::ReportScreen>(std::move(*view), std::move(*art))};
+    return std::unique_ptr<ui::Screen>{
+        std::make_unique<ui::ReportScreen>(std::move(*view), std::move(*art), session.report_tab)};
 }
 
 Expected<std::unique_ptr<ui::Screen>, std::string> open_audience_screen(Session& session, std::size_t empire) {

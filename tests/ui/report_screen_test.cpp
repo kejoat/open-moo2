@@ -88,3 +88,22 @@ TEST_CASE("race report: the chosen entry follows the pointer and defaults to the
     CHECK(screen.state().chosen[0] == 1);
     CHECK(ui::entry_at(*art, screen.state(), {240, 130}) == 2);
 }
+
+TEST_CASE("race report: the last tab is remembered between openings", "[ui][report]") {
+    auto art = std::make_shared<ui::ReportArt>();
+    const render::Sprite tab{.size = {40, 16}};
+    for (auto& t : art->tabs) {
+        t[0] = std::make_shared<const render::Sprite>(tab);
+    }
+    const auto remembered = std::make_shared<std::size_t>(0);
+    ui::ReportScreen first(sim::ReportView{}, art, remembered);
+    CHECK(first.state().tab == 0);
+    ui::InputEvent click;
+    click.type = ui::InputEvent::Type::mouse_down;
+    click.button = ui::MouseButton::left;
+    click.pos = {380, 430};  // the third tab (x 373)
+    first.handle(click);
+    CHECK(first.state().tab == 2);
+    ui::ReportScreen second(sim::ReportView{}, art, remembered);
+    CHECK(second.state().tab == 2);
+}

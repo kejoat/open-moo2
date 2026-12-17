@@ -92,7 +92,10 @@ void draw_report(Surface& surface, const ReportArt& art, const sim::ReportView& 
 
 class ReportScreen final : public Screen {
 public:
-    ReportScreen(sim::ReportView view, std::shared_ptr<const ReportArt> art);
+    // `remembered` (optional) holds the tab the screen opens on and gets the chosen tab (the original keeps it between
+    // openings).
+    ReportScreen(sim::ReportView view, std::shared_ptr<const ReportArt> art,
+                 std::shared_ptr<std::size_t> remembered = nullptr);
 
     [[nodiscard]] std::string_view name() const noexcept override { return "report"; }
     Transition handle(const InputEvent& event) override;
@@ -105,6 +108,7 @@ private:
     sim::ReportView view_;
     std::shared_ptr<const ReportArt> art_;
     ReportState state_{};
+    std::shared_ptr<std::size_t> remembered_{};
     int pulse_ = 0;  // position in the pulse of the chosen entry's colour
     static constexpr int kPulsePeriod = 120;
 };

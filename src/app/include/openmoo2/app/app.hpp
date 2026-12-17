@@ -98,7 +98,9 @@ struct Session {
     std::shared_ptr<const save::SaveFile> save;       // the loaded save, only read
     std::shared_ptr<const content::GameRules> rules;  // the rule tables (Classic = the 1.31 set)
     std::string save_name{};                          // the loaded file's name, for messages
-    std::filesystem::path save_to{};                  // --save-to: where every turn end writes the game (empty = no)
+    // The race report's last tab: the original keeps it between openings (also for another empire).
+    std::shared_ptr<std::size_t> report_tab = std::make_shared<std::size_t>(0);
+    std::filesystem::path save_to{};  // --save-to: where every turn end writes the game (empty = no)
     // --auto-save-dir: the folder of the auto-save (SAVE10.GAM, written before the turn end when the stardate x 10 is a
     // multiple of 4, as the original does). Empty = no auto-save: the original writes into its own game folder, the
     // remake has no save folder setting yet, so it never writes there unasked.

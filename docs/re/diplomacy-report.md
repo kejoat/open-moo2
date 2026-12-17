@@ -141,7 +141,7 @@ detail box (`tests/ui/report_screen_data_test.cpp`, cases with `select=` and `pa
 
 ## Open
 
-- The first-open choice on tab ACHIEVEMENTS with the pointer outside the list (captures show entries 0 to 9, no rule found; the remake takes the first), the pulse period of entry 191, the tab the original remembers between openings (the remake opens on ACHIEVEMENTS).
+- The first-open choice on tab ACHIEVEMENTS with the pointer outside the list (captures show entries 0 to 9, no rule found; the remake takes the first), the pulse period of entry 191.
 - The active spies line with spies (the routine that counts them, messages 0x4A and 0x4B with the number), the exact wrap width of the title,
   the vertical centring of the alliances block for more than five lines, the empires counted for alliances and wars (which treaty values,
   whether unmet empires are listed) and the German and other languages.
@@ -154,7 +154,7 @@ Captures of save d1 (empire 1), headless, English 1.31, instance 96. *Verified* 
 - **Default choice:** after a tab click (pointer on the tab row, outside the list) the first entry of the tab is chosen. A second report opened later also chose the first entry
   of the tab it showed. Only the first opening on tab ACHIEVEMENTS showed other entries (0 to 9 over 12 captures; no rule found, *hypothesis*: a leftover field id).
   The remake defaults to the first entry.
-- **The original remembers the chosen tab** between report openings (opening the report of another empire after leaving on EQUIPMENT showed EQUIPMENT again). The remake still opens on ACHIEVEMENTS.
+- **The original remembers the chosen tab** between report openings (opening the report of another empire after leaving on EQUIPMENT showed EQUIPMENT again). The remake does the same (`Session::report_tab`, shared by every opening of the report, also for another empire; unit test).
 - **Name centring:** the name is centred in 178 pixels with the left margin rounded **up** for an odd text width (`(178 - w + 1) / 2`), seen with two names (widths 79 and 111).
 - **Pulse:** palette entry 191 shows (VGA 6-bit) red 9..39, green = red + 23, blue = (red - 9) * 7 / 30 over seven captures (8-bit: 36,130,0 to 158,251,28); the remake runs a triangle wave
   over this range (`ReportScreen::tick`, period 120 ticks = 2 s, *hypothesis*: the original's speed is not measured).

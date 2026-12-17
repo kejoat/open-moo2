@@ -487,8 +487,13 @@ void draw_report(Surface& surface, const ReportArt& art, const sim::ReportView& 
     draw_report_list(surface, art, state);
 }
 
-ReportScreen::ReportScreen(sim::ReportView view, std::shared_ptr<const ReportArt> art)
-    : view_(std::move(view)), art_(std::move(art)) {}
+ReportScreen::ReportScreen(sim::ReportView view, std::shared_ptr<const ReportArt> art,
+                           std::shared_ptr<std::size_t> remembered)
+    : view_(std::move(view)), art_(std::move(art)), remembered_(std::move(remembered)) {
+    if (remembered_ && *remembered_ < kReportTabs) {
+        state_.tab = *remembered_;
+    }
+}
 
 Transition ReportScreen::handle(const InputEvent& event) {
     if (event.type == InputEvent::Type::key_down && event.key == Key::escape) {
@@ -517,6 +522,9 @@ Transition ReportScreen::handle(const InputEvent& event) {
             const auto size = art_->tabs[t][0] ? art_->tabs[t][0]->size : render::Size{0, 0};
             if (render::Rect{kTabX[t], kTabY, size.w, size.h}.contains(event.pos)) {
                 state_.tab = t;
+                if (remembered_) {
+                    *remembered_ = t;
+                }
             }
         }
     }
