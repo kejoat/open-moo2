@@ -471,8 +471,8 @@ int AiFleets::land_troops(int c, int ship) {  // 0xED6B7 with a list of one ship
 }
 
 void AiFleets::transport_order(int ship, std::vector<std::uint8_t>& buf) {
-    const int kA6 = fd_.stars;
-    const int kDst = 2 * fd_.stars;
+    const int a6_row = fd_.stars;
+    const int dst_row = 2 * fd_.stars;
     const int buf_size = 3 * fd_.stars;
     auto& s = st();
     const auto& sh = s.ships;
@@ -492,12 +492,12 @@ void AiFleets::transport_order(int ship, std::vector<std::uint8_t>& buf) {
         return;
     }
     const std::vector<int> one{ship};
-    const int dst_byte = b(kDst, loc);  // a star number, 0xFF none (unsigned: stars from 128 on in a larger galaxy)
+    const int dst_byte = b(dst_row, loc);  // a star number, 0xFF none (unsigned: stars from 128 on in a larger galaxy)
     const int d = dst_byte == 0xFF ? -1 : dst_byte;
     if (d != -1) {
         const auto [stop, turns] = best_stop(one, d);
         if (stop != -1) {
-            if (b(kA6, d) - 1 > turns) {
+            if (b(a6_row, d) - 1 > turns) {
                 if (b(kA1, d) - 1 == turns) {
                     move_to(one, stop);
                 }
@@ -509,14 +509,14 @@ void AiFleets::transport_order(int ship, std::vector<std::uint8_t>& buf) {
     }
     int best = 0x7FFF, flag = 0, pick = -1;
     for (int star = env_.num_stars - 1; star >= 0; --star) {
-        const int a1 = b(kA1, star), a6 = b(kA6, star);
+        const int a1 = b(kA1, star), a6 = b(a6_row, star);
         if (a1 == 0 && a6 == 0) {
             continue;
         }
         if (!(a1 >= 11 || b(kA1, loc) < 2 || mark(star * 10 + a1 - 1) == 0)) {
             continue;
         }
-        if (!(a6 >= 11 || b(kA6, loc) < 2 || mark(star * 10 + a6 - 1) == 0)) {
+        if (!(a6 >= 11 || b(a6_row, loc) < 2 || mark(star * 10 + a6 - 1) == 0)) {
             continue;
         }
         const auto [stop, t] = best_stop(one, star);
@@ -588,11 +588,11 @@ void AiFleets::transport_order(int ship, std::vector<std::uint8_t>& buf) {
 void AiFleets::transports() {
     auto& s = st();
     auto& sh = s.ships;
-    const int kA6 = fd_.stars;
-    const int kDst = 2 * fd_.stars;
+    const int a6_row = fd_.stars;
+    const int dst_row = 2 * fd_.stars;
     const int buf_size = 3 * fd_.stars;
     std::vector<std::uint8_t> buf(static_cast<std::size_t>(buf_size), 0);
-    std::fill(buf.begin() + kDst, buf.end(), std::uint8_t{0xFF});
+    std::fill(buf.begin() + dst_row, buf.end(), std::uint8_t{0xFF});
     const auto at = [this, buf_size](int base, int star) {
         const int k = base + star;
         if (k < 0 || k >= buf_size) {
@@ -614,14 +614,14 @@ void AiFleets::transports() {
             if (task == kTaskAttack) {
                 base = kA1;
             } else if (task == kTaskInvade) {
-                base = kA6;
+                base = a6_row;
             } else {
                 continue;
             }
             const int loc = sh.i16(i, kShLoc);
             if (loc < fd_.stars) {
                 buf[at(base, loc)] = 1;
-                buf[at(kDst, loc)] = static_cast<std::uint8_t>(loc);
+                buf[at(dst_row, loc)] = static_cast<std::uint8_t>(loc);
             } else {
                 const auto k = at(base, dest_star(i));
                 const int left = sh.u8(i, kShLeft);
