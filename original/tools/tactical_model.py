@@ -1278,3 +1278,122 @@ class Tactical:
     def turn_to_face(self, ship: int, x: int, y: int) -> None:
         """0x3fa61 (not in the model yet)."""
         self._orig(0x3FA61, ship, x, y)
+
+    # --- the computer player's ship turn ------------------------------------------------------------------------
+    def ai_ship_turn(self) -> None:
+        """0x29837: the computer player's turn of the current ship (docs/re/tactical-ai.md 4)."""
+        m = self.m
+        cur = m.g16(G_CUR)
+        if self.in_stasis(cur):
+            return
+        rc = m.rec(cur)
+        if not s16(self._orig(0x339A7, cur)):          # the view is centred on a ship not fully on screen (view only)
+            self._orig(0x49D09, m.u8(rc + 0x21), m.u8(rc + 0x22))
+        owner = m.u8(rc + 0x20)
+        if (self.out_of_ammo(cur) or m.g8(0x191B4B + owner) == 0xFF) and m.u8(rc + 0x31) != 0 and \
+                not self.dissipator_present(owner) and owner < 8 and m.g16(0x1918C8) == 1:
+            m.w8(rc + 0x4B, 1)
+            m.w8(rc + 0x47, 0xFF)
+        self.stasis_count(owner)
+        self.fill_grid(cur)
+        toggle = 0
+        while True:
+            acted = 0
+            t = self.choose_target(cur)
+            if t == -1:
+                toggle = 0
+            else:
+                m.w8(rc + 0xB1, self.role(cur, t))
+                acted = self.ai_move(cur, t)
+                if acted:
+                    toggle = 0
+                else:
+                    toggle = 1 - toggle
+                    m.p16(0x1918DA, 2)
+            if m.u8(rc + 0x24) == 0 and m.u8(rc + 0xB0) == 0:
+                for k in range(8):
+                    m.w8(self.slot(cur, k) + 8, 0xFF)
+                prev = -1
+                k = 0
+                while True:
+                    sl = self.slot(cur, k)
+                    w = m.i16(sl)
+                    if (w == 0xD and self.stacks_incoming(cur)) or \
+                            (w in (0x24, 0xD) and not self.sphere_safe(cur, k)) or \
+                            (w == 0x20 and s16(self.stasis_count(owner)) < 2):
+                        tgt = -1
+                    else:
+                        m.w8(sl + 8, 1)
+                        tgt = self.fire_target(cur, prev)
+                        if m.u8(rc + 0x3F) == 0:
+                            if tgt != -1:
+                                prev = tgt
+                            bk = s16(self.board_kind(cur, tgt))
+                            if bk:
+                                self.ai_board(cur, tgt, bk)
+                                tgt = self.fire_target(cur, tgt)
+                        # (the original computes the beam modifiers of the slot here; the result is not used)
+                    if tgt == -1:
+                        m.w8(sl + 8, 0xFF)
+                        k += 1
+                    elif m.u8(rc + 0x3F) == 1:
+                        st = m.stack(tgt)
+                        acted = self.fire_ship(cur, m.u8(rc + 0x21) * 20, m.u8(rc + 0x22) * 20, tgt,
+                                               m.i16(st + 9), m.i16(st + 0xB), 1)
+                    else:
+                        rt = m.rec(tgt)
+                        acted = self.fire_ship(cur, m.u8(rc + 0x21) * 20, m.u8(rc + 0x22) * 20, tgt,
+                                               m.u8(rt + 0x21) * 20, m.u8(rt + 0x22) * 20, 0)
+                        if owner == 0xB:
+                            self._orig(0x29790, tgt)
+                    self.stasis_count(owner)
+                    if k >= 8 or self.ship_dead(cur):
+                        break
+                for k in range(8):
+                    m.w8(self.slot(cur, k) + 8, 1)
+            if not (m.i16(rc + 0x3D) > 0 and (s16(acted) != 0 or toggle != 0)):
+                break
+        if self.functional(cur):
+            for c in range(m.count()):
+                bk = s16(self.board_kind(cur, c))
+                if bk:
+                    self.ai_board(cur, c, bk)
+        if self.self_destruct(cur) & 0xFF:
+            drive = m.u8(rc + 0x31)
+            m.w16(rc + 0x100, 0)
+            m.w8(rc + 0x31, 1)
+            how = s16(self.ship_dead(cur))
+            self.destroy_ship(cur, m.u8(rc + 0x21) * 20, m.u8(rc + 0x22) * 20, how)
+            m.w8(rc + 0x31, drive)
+            m.w16(0x18A96C + DATA_DELTA + 2 * m.g16(0x1918D8), 0xFFFF)
+
+    # routines of the ship turn that still run as original code in the checks
+    def out_of_ammo(self, i: int) -> int:
+        return s16(self._orig(0x294DF, i))
+
+    def stasis_count(self, side: int) -> int:
+        return self._orig(0x2864A, side)
+
+    def stacks_incoming(self, i: int) -> int:
+        return self._orig(0x27F26, i) & 0xFF
+
+    def sphere_safe(self, i: int, k: int) -> int:
+        return self._orig(0x27F9F, i, k) & 0xFF
+
+    def board_kind(self, a: int, t: int) -> int:
+        return self._orig(0x2C129, a, t)
+
+    def ai_board(self, a: int, t: int, kind: int) -> None:
+        self._orig(0x2BF73, a, t, kind)
+
+    def fire_ship(self, i: int, x: int, y: int, t: int, tx: int, ty: int, flag: int) -> int:
+        return s16(self._orig(0x38B5E, i, x, y, t, stack=(tx & 0xFFFFFFFF, ty & 0xFFFFFFFF, flag)))
+
+    def ship_dead(self, i: int) -> int:
+        return self._orig(0x3897A, i)
+
+    def self_destruct(self, i: int) -> int:
+        return self._orig(0x28168, i)
+
+    def destroy_ship(self, i: int, x: int, y: int, how: int) -> None:
+        self._orig(0x39E15, i, x, y, how)

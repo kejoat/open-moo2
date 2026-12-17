@@ -99,6 +99,7 @@ def _checks():
         'fill_grid': (0x46CC8, 1, 0, None, lambda t, a, s: t.fill_grid(a[0])),
         'legal_moves': (0x4752F, 3, 0, None, lambda t, a, s: t.legal_moves(a[0], a[1], a[2])),
         'ai_move': (0x2A9A5, 2, 0, ret16, lambda t, a, s: t.ai_move(a[0], a[1])),
+        'ai_ship_turn': (0x29837, 0, 0, None, lambda t, a, s: t.ai_ship_turn()),
     }
 
 
