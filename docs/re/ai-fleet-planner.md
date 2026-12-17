@@ -600,18 +600,21 @@ are *verified* by the lockstep turns that complete buildings.
 | no contact (`long-t01` + continuation), main 36122b7 | 13 (first run only) | 11 of 13 | turn 7 (command points), turn 11 (design name) |
 | no contact, fixes 1 and 2 | 123 | the first 15 turns; 71 of 123 | turn 16 (a building completed) |
 | no contact, with the building routine | 123 | **the first 68 turns**; 87 of 123 | turn 69: a random event of kind 0 (technology found) |
+| no contact, with events and the leader assignment (#210, #211) | 123 | **the first 78 turns**; 88 of 123 (83 with equal ship and leader records, before 76) | turn 79: step 13, the colony building choice of one AI (below) |
 | with contact (an early save, 4 AI, 14 contact pairs; 91 turns from its second save) | 91 | 11 of 91 | turn 1 |
 
 Open causes found on the way (not fixed here):
 
-- **Events (steps 26 and 28)**: the turn loop sets none of the event hooks (technology picker 0x58853, fleet picker
-  0x100519, maximum population, colony damage) and applies none of the event effects (technology gain with the AI's design
-  update, colony recalculation, relation events, lost ships and leaders, research completion, monsters). Turn 69 of the
-  no-contact run: the original makes a kind 0 event for an AI (its draws `rnd(512)`, `rnd(29)`, the victim pick, then the
-  1-in-40 roll), the remake rejects kind 0 without the picker and draws `rnd(29)` again; in step 28 the original gains the
-  technology and draws the 86 design rolls. Recorded pair `n55` (local).
+- **Events (steps 26 and 28)**: wired in #210 ([`events.md`](events.md) "In the turn loop"); turn 69 of the no-contact
+  run is now byte-equal.
 - **AI assignment of idle leaders** (step 11, 0xD73D4 with 0xD6FDA / 0xD7078 / 0xD7171, travel turns 0x98E4B): ported
   in #211 ([`leaders.md`](leaders.md) section 11); the hire of `oN-t48` now ends on the same ship as in the original.
+- **Turn 79 (no contact, save `oN-t65`, recorded turn `et-n65`, local)**: the next divergence after #210 / #211. Step 13
+  differs at the first computer empire of the pass (empire 4, 20 BC in the treasury): after its empire building planner
+  (`rnd(700)`, `rnd(5)`) the C++ makes colony building choices (the gate 0xD2754: queue head "nothing yet", housing, trade
+  goods or empty) with `rnd(380)`, `rnd(380)`, `rnd(1)`, `rnd(1)` where the original draws nothing, and the jobs and industry
+  of its colony 8 differ afterwards (hypothesis: the planner leaves other queue heads in the original, e.g. its six-way
+  choice or the forced items). Every other step of that turn matches draw for draw. Not analysed further.
 - **With contact**: most differences are the human side of the original run: the harness answers the AI's audiences and
   messages (player +0x657 message, +0x827 / +0x828 gift memory of the pair with the human), which the headless remake never
   sees; then treasury differences from tributes and battles. Not analysed further.
