@@ -180,7 +180,7 @@ class MemBattle(C.Battle):
         self.kill_missile = self.kill_missile_real
         self.retarget_missile = self.retarget_real
         self.beam_weapon = self.beam_fire
-        self.fire_bomb = self.planet_salvo
+        self.fire_bomb = lambda i, t, k: self.planet_salvo(i, k)   # 0x3a6ca (ship, slot)
         self.fire_at = self.fire_ship
         self.rules.explosion_front = [[s16(self._m.u16(0xAB756 + 0x6000 + 2 * (25 * k + f) + DATA_DELTA)) for f in range(25)]
                                       for k in range(5)]
@@ -192,11 +192,22 @@ class MemBattle(C.Battle):
         self.fire_missile = self.launch_missile              # 0x3c892 from the fire loop
         self.launch_fx = self.launch_fx_real
         self.will_damage = t.will_damage
-        self.safe_to_fire = lambda i, sphere, w, saved: t._orig(0x27F9F, i, sphere, w, saved) & 0xFF
+        # 0x27f9f (the safety test of a sphere weapon) is asked for every slot, its answer only used for weapon 13
+        self.safe_to_fire = lambda i, sphere, w, saved: t._orig(0x27F9F, i, sphere, w, saved) & 0xFF if sphere else 0
         self.target_alive = self.target_alive_real
         self.take_ship = self.take_ship_real
         self.capture = self.resolve_capture                  # 0x37da8: boarding by fighters of weapon 28
+        self.destroy_defences = self._destroy_defences
+        self.bomb_hits = self._bomb_hits
         self.net_wait = lambda f: t._orig(0x3FBFE, f)
+
+    @staticmethod
+    def _destroy_defences(n: int) -> None:
+        raise NotImplementedError('a colony losing defences to planet-slot damage (0x3a19e) is not in the model yet')
+
+    @staticmethod
+    def _bomb_hits(record) -> None:
+        raise NotImplementedError('colony damage records of planet-slot hits (0xdd2f2) are not in the model yet')
 
     def officer_level_real(self, officer: int) -> int:
         """0x94951: a leader's level 0..5 from its experience (+0x24; 1000 gives 5 only for an empire with the famous
@@ -454,6 +465,14 @@ class MemBattle(C.Battle):
                 self.kill_missile(m_)
             elif M.target == 0 and M.target_is_missile == 0 and s16(self.planet_defences()) == 0:
                 self.retarget_missile(m_)
+
+    def special_all_facings(self, a: int, t: int, shots: int) -> None:
+        """0xad98a: with the effects on the view first snaps to the target when it is not fully on screen (which fills
+        the grid again); then the hit of combat.Battle.special_all_facings."""
+        if self.effects_on() and not self.completely_on_screen(t):
+            T = self.ships[t]
+            self.snap_view(T.grid_x, T.grid_y)
+        C.Battle.special_all_facings(self, a, t, shots)
 
     def _fighter_attack_fx(self, m_: int, t: int, x: int, y: int, facing: int) -> None:
         """The fighter part of 0x3d2df: boarding (28), beams (29 without using a shot, 31), bombs while shots are left
