@@ -501,6 +501,21 @@ record, saved in the game: verified) after confirmation boxes; the order flow is
 and lines but orders nothing** (read-only). Not modelled: navigation bonus, nebulae in trip times, hyperspace-flux refusal,
 animation phases of the map markers, outpost ship row icon (hypothesis: same picture).
 
+## Landing scene and notice boxes (#205, [`docs/re/colonise-question.md`](../docs/re/colonise-question.md))
+
+*Verified 2026-12-17* (1.31-en, headless DOSBox, four landings on edited copies of one save): after YES for a colony
+ship the landing scene (screen id 0x21) shows; its backdrop is **not generated**: the colony screen's stars picture
+(COLONY2.LBX 49, whose palette part holds only colour 0, so a search over pictures with a palette misses it) under the
+planet's landscape picture, in the colony screen's palette. It draws no random numbers (Classic parity unaffected). The
+landers are COLONY.LBX 6 (73 translucent frames, one per BIOS timer tick = 18.2 per second, measured); the planet facts
+appear from frame 70; SOUND.LBX 58 plays at the descent, 57 at the touchdown. Any click or key ends the scene. The star
+name prompt opens only when the new colony is the star's only colonised body (box corner 177,125, colours remapped to
+the colony palette); then the colony screen with the "new colony" notice, and after RETURN the arrival star report. The
+options switch "animations" (settings block +0x06, default on) skips the scene when off; the remake always shows it.
+Notice and question boxes take their text colour ramp from a base per box kind (0xA0/0xC0/0xE0) plus 3 x a group of the
+screen under the box (planets list and galaxy map: group 0 -> 0xA0; colony screens: 0xA6). The closest-colour search
+sorts only palette entries 0..254 by red; a red value no entry has starts at the entry of the next lower red.
+
 ## Leaders screen (#151, [`docs/re/leaders-screen.md`](../docs/re/leaders-screen.md))
 
 *Verified 2026-12-15* (1.31-en, headless; captures of two pages with offers, idle, working, travelling and limbo leaders
