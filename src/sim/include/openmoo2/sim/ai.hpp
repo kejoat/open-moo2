@@ -37,6 +37,8 @@ struct AiData {
     // Worth of every planet to every empire after the neighbourhood correction (the table the planners read; u16 per
     // planet, 360 per empire; docs/re/ai-colonies.md 6e / 6g). Empty (all 0) when the planet count is unknown.
     std::array<std::uint16_t, 8 * kAiPlanetSlots> planet_worth{};
+    // The base worth before that correction (the original's table 0x17B554; the fleet data pass reads it).
+    std::array<std::uint16_t, 8 * kAiPlanetSlots> planet_base_worth{};
     [[nodiscard]] const std::uint8_t* colony_rec(int c) const;
     // The 6 counters of `player` at `star` (+0..+5 of the record).
     [[nodiscard]] const std::uint8_t* counts(int star, int player) const;
@@ -90,6 +92,10 @@ public:
     [[nodiscard]] AiData& data() { return data_; }
     [[nodiscard]] AiNeeds& needs() { return needs_; }
     [[nodiscard]] std::vector<std::uint16_t>& strengths() { return strengths_; }
+    // Filled by strength_pass next to the strength table (the same ships and foes): the strength in a nebula (0x5EF09,
+    // u16 [ship][8]) and the four bomb strengths against planetary shield levels 0..3 (0x5F379, u16 [ship][4]).
+    [[nodiscard]] const std::vector<std::uint16_t>& nebula_strengths() const { return nebula_; }
+    [[nodiscard]] const std::vector<std::uint16_t>& bomb_strengths() const { return bombs_; }
     void set_design_env(const AiDesignEnv* env) { env_ = env; }
     void set_num_planets(int n) { num_planets_ = n; }
     void set_num_stars(int n) { num_stars_ = n; }
@@ -112,6 +118,8 @@ public:
     [[nodiscard]] int best_point_defence_weapon(int p) const;
     [[nodiscard]] int modified_weapon_strength(int strength, int mods) const;
     [[nodiscard]] static int strength_hits_modifier(int hits);
+    // 0x5F379: bomb strength of a ship against a planetary shield of level 0..3 (on the design copy of the tables).
+    [[nodiscard]] std::array<int, 4> strength_vs_planet_shields(int ship);
 
     // ---- planet worth (docs/re/ai-colonies.md 6g and 6e)
     [[nodiscard]] bool star_in_range(int a, int b, int range) const;
@@ -225,6 +233,8 @@ private:
     AiData data_{};
     AiNeeds needs_{};
     std::vector<std::uint16_t> strengths_{};
+    std::vector<std::uint16_t> nebula_{};
+    std::vector<std::uint16_t> bombs_{};
     const AiDesignEnv* env_ = nullptr;
     int num_planets_ = 0;
     int num_stars_ = 0;
