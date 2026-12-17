@@ -83,7 +83,10 @@ level) and `ground.no_player`. The tactical battle ([`../re/tactical-ai.md`](../
 `combat.hull_tactical` (9 x 2: structure points and explosion value by hull class), `combat.range_tail` (the four words after
 the range damage table, which the computer player's estimate at range 12 reads), `combat.hit_radius` (by hull class),
 `combat.explosion_front` (5 x 25: blast front radius by explosion kind and frame) and `combat.shield_tech`,
-`combat.drive_tech`, `combat.computer_tech` (technology numbers by level). Weapons are addressed by id, specials by bit,
+`combat.drive_tech`, `combat.computer_tech` (technology numbers by level); the set-up of a battle
+(`sim/tactical_rules.hpp` `TacticalSetupRules`, section 13 there) adds `combat.hull_internal` (9 x 3: computer, drive and
+shield hit points by hull class), `combat.net_chance` (by hull class) and `combat.planet_shield` (the three planetary
+shield buildings). Weapons are addressed by id, specials by bit,
 technologies by number: which weapon or special does what stays in the code. `original/tools/combat_rules_gen.py` writes the
 file from the official 1.31 program (numbers only).
 
