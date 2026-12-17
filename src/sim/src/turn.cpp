@@ -47,7 +47,9 @@ const std::array<StepInfo, kTurnStepCount> kSteps = {{
     {17, "ships_remove_dead", K::ported, "frees the ships in mode 7 and 8, last first (#141)"},
     {18, "reports_clear", K::partial,
      "the empire flags are cleared; the report queue and the colonize-check flags are not"},
-    {19, "treaty_values_step", K::not_ported, "hypothesis: treaty values grow"},
+    {19, "treaty_values_step", K::ported,
+     "treaty trade and research values grow toward their targets (hypothesis, no recorded treaty); the citizen "
+     "counters +0x5A2 and +0x5C4 are recounted (verified)"},
     {20, "fleet_movement_pass", K::ported, "movement pass (#139)"},
     {21, "spy_turn", K::ported, ""},
     {22, "turn_colony_step", K::partial, "growth, integration, production; ship completion is an effect"},
@@ -66,7 +68,7 @@ const std::array<StepInfo, kTurnStepCount> kSteps = {{
     {32, "star_blockade_pass", K::not_ported, "hypothesis: blockade masks"},
     {33, "pop_transports_step", K::not_ported, "hypothesis: transports in flight"},
     {34, "econ_colony_pass", K::ported, "second pass"},
-    {35, "ship_slots_reserve", K::not_ported, "hypothesis: free ship slots for queued builds"},
+    {35, "ship_slots_reserve", K::ported, "owner bytes of the free ship slots (#141)"},
     {36, "leader_experience_pass", K::ported, ""},
     {37, "leader_timers", K::ported, ""},
     {38, "colony_ground_pass", K::not_ported, "hypothesis: ground fights of new colonies"},
@@ -785,6 +787,28 @@ TurnReport run_turn(TurnState& ts, const TurnRules& rules, const TurnHooks& hook
                 }
                 case kStepLeaderCrewTrainingStep:
                     crew_training(ts, c.r.small, c.r.leaders);
+                    break;
+                case kStepTreatyValuesStep: {
+                    // The leader levels come from the economy port, which borrows the tables: read them first.
+                    std::array<int, kLeaderSlotCount> levels{};
+                    std::array<bool, kLeaderSlotCount> employed{};
+                    for (int l = 0; l < kLeaderSlotCount; ++l) {
+                        const int employer = ts.leaders.i8(l, 0x3A);
+                        employed[static_cast<std::size_t>(l)] = employer >= 0 && employer < ts.num_players;
+                    }
+                    with_economy(c, [&levels, &employed](Economy& e) {
+                        for (int l = 0; l < kLeaderSlotCount; ++l) {
+                            if (employed[static_cast<std::size_t>(l)]) {
+                                levels[static_cast<std::size_t>(l)] = e.officer_level(l);
+                            }
+                        }
+                    });
+                    treaty_values_step(ts, c.r.small,
+                                       [&levels](int leader) { return levels[static_cast<std::size_t>(leader)]; });
+                    break;
+                }
+                case kStepShipSlotsReserve:
+                    ship_slots_reserve(ts, c.r.small, ts.current_player);
                     break;
                 case kStepStarControllerPass:
                     star_controller_pass(ts, static_cast<int>(kBuildingRules[11].cost / 2));

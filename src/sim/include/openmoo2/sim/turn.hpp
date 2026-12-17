@@ -203,6 +203,9 @@ struct TurnState {
     std::string ship_name_format_short{};
     int no_design_global = 0;  // the global the design class routine compares with -1000
     int current_player = 0;    // the "current player" global the design cost routines read
+    // The nine counters of invader ships built (save 0x32868, the global the invader routine keeps): free ship slots are
+    // reserved for them at step 35.
+    std::array<std::uint16_t, 9> invader_built{};
     int step = 0;              // the step that runs (set by run_turn; hooks may read it)
     // "Something happened to empire k this turn" flags (save 0x31FC9..0x31FD0; step 18 clears them, the arrival of a
     // ship and a shortfall of an empire at step 31 set them).

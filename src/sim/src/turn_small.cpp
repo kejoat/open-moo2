@@ -28,6 +28,13 @@ Expected<TurnSmallRules, std::string> TurnSmallRules::from_rule_file(const RuleF
     OPENMOO2_TRY(row(f, "turn.crew_training_skills", r.crew_training_skills, 0, 53));
     OPENMOO2_TRY(row(f, "turn.discovery_cash", r.discovery_cash, 0, 10000));
     OPENMOO2_TRY(row(f, "turn.discovery_marker", r.discovery_marker, 0, 200));
+    OPENMOO2_TRY(row(f, "turn.treaty_trade_pct", r.treaty_trade_pct, 0, 1000));
+    OPENMOO2_TRY(row(f, "turn.treaty_research_pct", r.treaty_research_pct, 0, 1000));
+    OPENMOO2_TRY(scalar(f, "turn.treaty_trade_famous_pct", r.treaty_trade_famous_pct, 0, 1000));
+    OPENMOO2_TRY(row(f, "turn.treaty_leader_pct", r.treaty_leader_pct, 0, 1000));
+    OPENMOO2_TRY(scalar(f, "turn.ship_slot_reserved_owner", r.ship_slot_reserved_owner, 0, 15));
+    OPENMOO2_TRY(scalar(f, "turn.ship_slot_cap", r.ship_slot_cap, 0, 500));
+    OPENMOO2_TRY(scalar(f, "turn.ship_slot_invader_extra", r.ship_slot_invader_extra, 0, 500));
     return r;
 }
 
@@ -332,6 +339,172 @@ void crew_training(TurnState& ts, const TurnSmallRules& r, const LeaderRules& lr
             ++level;
         }
         ts.ships.w8(i, kShLevel, std::min(level, 5));
+    }
+}
+
+namespace {
+
+// The base of both treaty values: half the smaller of the two empires' counters (the original's "a screen shows
+// this star" halving is a UI global and stays off).
+int treaty_base(const TurnState& ts, int a, int b, int counter) {
+    const int x = static_cast<std::int16_t>(ts.players.u16(a, counter));
+    const int y = static_cast<std::int16_t>(ts.players.u16(b, counter));
+    return std::min(x, y) / 2;
+}
+
+// Moves the current value toward the target the original's way: a fifth of the target plus the empire's own value,
+// plus one when a roll of 1..5 is not above the target's remainder.
+void grow_treaty(TurnState& ts, int p, int q, int cur_off, int tgt_off, int target) {
+    const int cur = ts.players.i16(p, cur_off + 2 * q);
+    int next = target;
+    if (cur < target) {
+        const int rem = target % 5;
+        const int bump = rem == 0 ? 0 : (rem >= static_cast<int>(ts.rng.rnd(5)) ? 1 : 0);
+        next = std::min(target / 5 + cur + bump, target);
+    }
+    ts.players.w16(p, tgt_off + 2 * q, static_cast<std::uint16_t>(target));
+    ts.players.w16(p, cur_off + 2 * q, static_cast<std::uint16_t>(next));
+}
+
+}  // namespace
+
+void treaty_values_step(TurnState& ts, const TurnSmallRules& rules, const std::function<int(int)>& officer_level) {
+    constexpr int kTradeFlag = 0x62F, kResearchFlag = 0x637, kTrade = 0x5A4, kTradeTarget = 0x5B4, kResearch = 0x5C6,
+                  kResearchTarget = 0x5D6, kCitizens = 0x5A2, kCitizensAll = 0x5C4, kPick = 0x89F, kFamous = 0x8B7;
+    for (int p = ts.num_players - 1; p >= 0; --p) {
+        for (int q = ts.num_players - 1; q >= 0; --q) {
+            const int pick = std::clamp<int>(ts.players.u8(p, kPick), 0, 5);
+            if (ts.players.u8(p, kTradeFlag + q) != 0) {
+                int pct = rules.treaty_trade_pct[static_cast<std::size_t>(pick)];
+                if (ts.players.u8(p, kFamous) != 0) {
+                    pct += rules.treaty_trade_famous_pct;
+                }
+                int best = 0;
+                for (int l = 0; l < kLeaderSlotCount; ++l) {
+                    if (ts.leaders.i8(l, kLdEmployer) != p || ts.leaders.u8(l, kLdStatus) >= 3) {
+                        continue;
+                    }
+                    const int flags = ts.leaders.u8(l, 0x28);
+                    int v = 0;
+                    if ((flags & 8) != 0) {
+                        v = (officer_level(l) + 1) * rules.treaty_leader_pct[0];
+                    } else if ((flags & 4) != 0) {
+                        v = (officer_level(l) + 1) * rules.treaty_leader_pct[1];
+                    }
+                    best = std::max(best, v);
+                }
+                grow_treaty(ts, p, q, kTrade, kTradeTarget,
+                            treaty_base(ts, p, q, kCitizens) * (pct + best) / 100);
+            }
+            if (ts.players.u8(p, kResearchFlag + q) != 0) {
+                grow_treaty(ts, p, q, kResearch, kResearchTarget,
+                            treaty_base(ts, p, q, kCitizensAll) *
+                                rules.treaty_research_pct[static_cast<std::size_t>(pick)] / 100);
+            }
+        }
+    }
+    // The recount: pop entries of every colony (own citizens: kind below 8; captured ones: kind 8 with the bit 0x100
+    // and not 0x80 set).
+    for (int p = 0; p < ts.num_players; ++p) {
+        ts.players.w16(p, kCitizens, 0);
+        ts.players.w16(p, kCitizensAll, 0);
+    }
+    for (int c = ts.num_colonies - 1; c >= 0; --c) {
+        const int owner = ts.colonies.i8(c, kCoOwner);
+        if (owner < 0 || owner >= ts.num_players) {
+            continue;
+        }
+        const int n = std::clamp<int>(ts.colonies.u8(c, 0x0A), 0, 25);
+        int own = 0, all = 0;
+        for (int k = 0; k < n; ++k) {
+            const std::uint32_t e = ts.colonies.u32(c, 0x0C + 4 * k);
+            if ((e & 0xF) < 8) {
+                ++own;
+                ++all;
+            } else if ((e & 0x180) == 0x100 && (e & 0xF) == 8) {
+                ++all;
+            }
+        }
+        ts.players.w16(owner, kCitizens, static_cast<std::uint16_t>(ts.players.u16(owner, kCitizens) + own));
+        ts.players.w16(owner, kCitizensAll, static_cast<std::uint16_t>(ts.players.u16(owner, kCitizensAll) + all));
+    }
+}
+
+void ship_slots_reserve(TurnState& ts, const TurnSmallRules& rules, int viewer) {
+    constexpr int kQueueWords = 7, kQueueFirst = 0x115, kQueueFree = -100, kPlControl = 0x24;
+    std::array<int, 8> queued{};
+    for (int c = 0; c < ts.num_colonies; ++c) {
+        const int owner = ts.colonies.i8(c, kCoOwner);
+        if (owner < 0 || owner >= 8 || ts.colonies.u8(c, kCoState) != 0) {
+            continue;
+        }
+        for (int k = 0; k < kQueueWords; ++k) {
+            if (static_cast<std::int16_t>(ts.colonies.u16(c, kQueueFirst + 2 * k)) > kQueueFree) {
+                ++queued[static_cast<std::size_t>(owner)];
+            }
+        }
+    }
+    int reserve = 0;  // slots for the invaders
+    for (const std::uint16_t n : ts.invader_built) {
+        reserve += static_cast<std::int16_t>(n);
+    }
+    reserve = reserve > rules.ship_slot_cap ? rules.ship_slot_cap : reserve + rules.ship_slot_invader_extra;
+    const bool viewer_ok = viewer >= 0 && viewer < 8;
+    int viewer_cap = 0;
+    if (ts.game_mode == 0 && viewer_ok) {
+        viewer_cap = std::min(queued[static_cast<std::size_t>(viewer)], rules.ship_slot_cap);
+    }
+    int reserved = 0, viewer_got = 0;
+    std::vector<int> rest;
+    for (int i = 0; i < kShipSlotCount; ++i) {
+        if (i < ts.num_ships && ts.ships.i8(i, kShMode) != 5) {
+            continue;
+        }
+        if (reserved < reserve) {
+            ++reserved;
+            ts.ships.w8(i, kShOwner, rules.ship_slot_reserved_owner);
+        } else if (viewer_got < viewer_cap) {
+            ++viewer_got;
+            ts.ships.w8(i, kShOwner, viewer);
+        } else {
+            rest.push_back(i);
+        }
+    }
+    const int empires = ts.num_players;
+    if (empires <= 0) {
+        return;
+    }
+    std::array<int, 8> given{};
+    if (viewer_ok) {
+        given[static_cast<std::size_t>(viewer)] = viewer_got;
+    }
+    int e = static_cast<int>(ts.stardate % empires);
+    std::size_t next = 0;
+    int streak = 0;
+    while (next < rest.size() && streak < empires) {
+        if (given[static_cast<std::size_t>(e)] < queued[static_cast<std::size_t>(e)]) {
+            ts.ships.w8(rest[next++], kShOwner, e);
+            ++given[static_cast<std::size_t>(e)];
+            streak = 0;
+        } else {
+            ++streak;
+        }
+        if (++e == empires) {
+            e = 0;
+        }
+    }
+    // The remainder goes round the empires whose control byte is 0 (a full round without one ends it: the original
+    // would loop forever).
+    for (int idle = 0; next < rest.size() && idle < empires;) {
+        if (ts.players.u8(e, kPlControl) == 0) {
+            ts.ships.w8(rest[next++], kShOwner, e);
+            idle = 0;
+        } else {
+            ++idle;
+        }
+        if (++e == empires) {
+            e = 0;
+        }
     }
 }
 
