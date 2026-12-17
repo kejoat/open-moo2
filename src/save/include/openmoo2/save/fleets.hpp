@@ -17,6 +17,11 @@ inline constexpr std::size_t kLeaderCount = 67;
 inline constexpr std::size_t kLeaderOwnerOffset = 0x3A;   // empire that hired the officer
 inline constexpr std::size_t kLeaderStatusOffset = 0x39;  // signed; below 0 = not an officer of that empire
 
+// The owner mark of a star as the original recomputes it whenever it redraws its icons (docs/re/labels.csv star_mark): the
+// viewer when it has a colony there, else the visible empire with the most colonies (lowest number on a tie), else -1.
+// The mark byte stored in the file is stale data: the fleets screen and the planets list both show this value (#155).
+[[nodiscard]] int star_mark(const SaveFile& save, const Star& star, sim::PlayerId viewer, bool all_seeing);
+
 // Fails like to_game_state for a damaged galaxy block and for a viewer outside the players.
 [[nodiscard]] Expected<sim::FleetsView, SaveError> to_fleets_view(const SaveFile& save, sim::PlayerId viewer,
                                                                   std::string_view name = "<save>");

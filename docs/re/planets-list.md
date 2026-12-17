@@ -188,8 +188,12 @@ The box x 443..622, y 17..132 shows every star: the 5 x 5 marker `15 + class` ce
     cy = 17 + (y * 1000 / S) * 10 / 3448       (y = star word +0x11)
 
 with S = the whole-galaxy scale of the save (15 for 36 stars), drawn at `(cx - 2, cy - 2)` in star order. Class: 10 for a
-black hole (star class 6), 8 for a brown star (class 5), the colour number of the empire whose home star it is (star byte
-+0x14 below 8, colour = player byte +0x26), else 8. *Verified* (every star of the map equal).
+black hole (star class 6), 8 for a brown star (class 5), the colour number of the empire that the star mark says holds the star
+(colour = player byte +0x26), else 8. The mark is **not** the stored byte +0x14 of the file but the colony-derived `star_mark` (the viewer when it has a
+colony at the star, else the visible empire with the most colonies, `docs/re/labels.csv`), the same as the fleets screen. *Verified* (every star
+of the map equal) and *verified 2026-12-17* (1.31 EN, headless): a save whose stored marks were edited (two stars given an empire mark, the viewer's
+home star cleared) opens the planets list with a byte-identical picture to the unedited save, i.e. the original redraws the marks from the colonies
+before the list shows them (#155). The remake recomputes them too.
 
 **Scanned star.** The pointer moving onto a row (its field) sets the scanned star to the star of the row's planet; a left
 click on a star's 6 x 6 field of the map (at the marker's top-left) sets it to that star and, when more than 8 planets are

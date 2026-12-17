@@ -49,7 +49,7 @@ struct Options {
     bool diplomacy = false;       // open the diplomacy screen (the RACES button) over the map (needs --load)
     std::string tactical{};       // --tactical FILE: show the tactical combat screen of this battle set-up
     bool ship_design = false;     // open the ship design screen over the map (needs --load)
-    int design_slot = 0;          // the design slot (0..5) the ship design screen opens on
+    int design_slot = 0;          // the design slot (0..4) the ship design screen opens on
     std::string snap{};           // write the 640x480 screen as PNG here when the program ends; empty = no
     std::string input_script{};   // test runs: file with scripted key/mouse events at ticks (needs --headless)
     std::vector<std::pair<std::int64_t, std::string>> snap_at{};  // test runs: PNG of the screen after tick N

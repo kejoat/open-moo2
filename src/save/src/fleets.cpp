@@ -17,6 +17,38 @@ constexpr std::uint8_t kBlackHole = 6;
 constexpr std::uint8_t kBrownStar = 5;
 constexpr std::uint8_t kLastOrbitMode = 2;  // ship modes 0..2 are on the map
 
+// The small star map's stars (the same markers as the planets list: docs/re/planets-list.md "Star map").
+std::vector<sim::PlanetsMapStar> map_stars(const SaveFile& save, sim::PlayerId viewer, bool all_seeing) {
+    std::vector<sim::PlanetsMapStar> out;
+    const std::size_t count = std::min<std::size_t>(save.star_count, save.stars.size());
+    for (std::size_t s = 0; s < count; ++s) {
+        const Star& star = save.stars[s];
+        sim::PlanetsMapStar mark;
+        mark.x = star.x;
+        mark.y = star.y;
+        mark.name = star.name;
+        mark.explored = ((star.raw[kStarExploredOffset] >> viewer) & 1U) != 0 || all_seeing;
+        mark.black_hole = star.color == kBlackHole;
+        const int home = star_mark(save, star, viewer, all_seeing);
+        const std::uint8_t owner = static_cast<std::uint8_t>(home);
+        const bool has_home = home >= 0 && owner < kPlayerSlots && owner < save.players.size();
+        if (has_home) {
+            mark.home_colour = static_cast<std::int8_t>(save.players[owner].raw[kPlayerColourOffset]);
+        }
+        if (star.color == kBlackHole) {
+            mark.marker = 10;
+        } else if (star.color == kBrownStar) {
+            mark.marker = 8;
+        } else if (has_home) {
+            mark.marker = save.players[owner].raw[kPlayerColourOffset];
+        }
+        out.push_back(mark);
+    }
+    return out;
+}
+
+}  // namespace
+
 // The owner mark the original stores in star byte +0x14 whenever it redraws its icons: the viewer when it has a colony
 // on a planet of the star, else the visible empire with the most colonies there (lowest number on a tie), else none
 // (docs/re/labels.csv star_mark). The mark in the file is only what was stored at the last turn.
@@ -49,38 +81,6 @@ int star_mark(const SaveFile& save, const Star& star, sim::PlayerId viewer, bool
     }
     return best;
 }
-
-// The small star map's stars (the same markers as the planets list: docs/re/planets-list.md "Star map").
-std::vector<sim::PlanetsMapStar> map_stars(const SaveFile& save, sim::PlayerId viewer, bool all_seeing) {
-    std::vector<sim::PlanetsMapStar> out;
-    const std::size_t count = std::min<std::size_t>(save.star_count, save.stars.size());
-    for (std::size_t s = 0; s < count; ++s) {
-        const Star& star = save.stars[s];
-        sim::PlanetsMapStar mark;
-        mark.x = star.x;
-        mark.y = star.y;
-        mark.name = star.name;
-        mark.explored = ((star.raw[kStarExploredOffset] >> viewer) & 1U) != 0 || all_seeing;
-        mark.black_hole = star.color == kBlackHole;
-        const int home = star_mark(save, star, viewer, all_seeing);
-        const std::uint8_t owner = static_cast<std::uint8_t>(home);
-        const bool has_home = home >= 0 && owner < kPlayerSlots && owner < save.players.size();
-        if (has_home) {
-            mark.home_colour = static_cast<std::int8_t>(save.players[owner].raw[kPlayerColourOffset]);
-        }
-        if (star.color == kBlackHole) {
-            mark.marker = 10;
-        } else if (star.color == kBrownStar) {
-            mark.marker = 8;
-        } else if (has_home) {
-            mark.marker = save.players[owner].raw[kPlayerColourOffset];
-        }
-        out.push_back(mark);
-    }
-    return out;
-}
-
-}  // namespace
 
 Expected<sim::FleetsView, SaveError> to_fleets_view(const SaveFile& save, sim::PlayerId viewer, std::string_view name) {
     if (viewer >= save.player_count || viewer >= save.players.size()) {

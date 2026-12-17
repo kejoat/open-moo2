@@ -200,7 +200,7 @@ Not stored: the farmer/worker/scientist counts as numbers (they follow from `pop
 | +0x1EB | u32 | `research_accumulated`: research points collected for the current target; 0 at 3500.1, 9 after one turn at 9 RP, 18 after the next, 18 after one turn with 4 scientists, 14 in a starving turn | verified for the first turns (a 6-turn run showed 36, i.e. less than 6 x 9: unexplained, perhaps the target changed) |
 | +0x321 | 2 bytes | `research_target`: first byte = tech id (see part 2), second byte unknown: `04 0d` at the start, `1f 46` after choosing a physics tech, `12 3d` after a biology tech; choosing the already selected target changes nothing; `00 00` before the first choice | first byte verified (#44), second open |
 | +0x7EC | u8 | `food_deficit_turns`: 0 -> 1 after a turn with food net below zero (human, two experiments), AI 1 -> 2 while its food net was -1 | verified for the first deficit turn, hypothesis as a counter |
-| +0x515 .. +0x580 | ~0x6C | the sixth ship design slot (colony ship) and the bytes after it, rebuilt whenever the production screen is opened (no game effect, see part 2) | verified (no game effect), ignore it in diffs |
+| +0x515 .. +0x580 | ~0x6C | the sixth ship design slot (the colony ship design; never shown by the design screen in the original, #183) and the bytes after it, rebuilt whenever the production screen is opened (no game effect, see part 2) | verified (no game effect), ignore it in diffs |
 
 **Ship table (the former "tail from 0x22B70" hypothesis, now verified)**: **500 slots of 0x81 bytes from 0x21F58 to
 0x31B4C** (u16 count at 0x21F56); they are **ships (also queued ones), not designs**. Evidence: every empire starts with three records (two
