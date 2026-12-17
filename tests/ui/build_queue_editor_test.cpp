@@ -148,3 +148,28 @@ TEST_CASE("build queue editor: a new ship item needs a free ship record (the not
     f.click_slot(0);  // pick and click again: removed
     CHECK(f.click_ship(sim::kQueueColonyShip) == ui::BuildNotice::none);
 }
+
+TEST_CASE("build queue editor: a refit takes a slot, needs no ship record and goes with the command while queued",
+          "[ui][build]") {
+    sim::BuildScreenView v = view_with({kTG, kE, kE, kE, kE, kE, kE});
+    v.free_ship_records = 0;
+    ui::BuildQueueEditor e(v);
+    const sim::RefitOrder refit{.ship = 6, .design_slot = 2, .officer_to_pool = true};
+    CHECK(e.add_refit(refit) == ui::BuildNotice::none);
+    CHECK(e.queue() == Queue{kTG, -106, kE, kE, kE, kE, kE});
+    REQUIRE(e.command().refits.size() == 1);
+    CHECK(e.command().refits[0] == refit);
+    // A new ship still has no record to take, the refit did not use one.
+    CHECK(e.click_ship(sim::kQueueColonyShip) == ui::BuildNotice::no_free_ship);
+    // Taking the item out of the queue drops the order.
+    e.click_slot(1);
+    e.click_slot(1);
+    CHECK(e.queue() == Queue{kTG, kE, kE, kE, kE, kE, kE});
+    CHECK(e.command().refits.empty());
+}
+
+TEST_CASE("build queue editor: a refit with a full queue answers with its own notice", "[ui][build]") {
+    ui::BuildQueueEditor e(view_with({kTG, kSpy, kHouse, 5, 6, 7, 8}));
+    CHECK(e.add_refit({.ship = 1, .design_slot = 0, .officer_to_pool = false}) == ui::BuildNotice::refit_queue_full);
+    CHECK(e.command().refits.empty());
+}

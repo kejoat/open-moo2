@@ -156,10 +156,12 @@ Built right after the building grid with the same generator (seeded with the col
   family 1 = entry `42 + 7a + b` (a 0..5, b 0..6). For every cell `(a,b)` row-major with a building: `rnd(2)` = 1 sets
   family 0 at node (a,b), else family 1 at (a,b); then `rnd(2)` != 1 sets family 0 at (a+1,b); then `rnd(2)` != 1 sets
   family 1 at (a,b+1). Empty cells draw nothing (their bridge handling never fires). *Verified:* the flags equal the original's
-  memory (11 set segments on the start colony), pictures equal on three saves. Drawing: the 49 nodes by falling `a + b`
-  (a rising within a diagonal), family 0 before 1, each entry a full-screen picture at (0,0), after the backdrop and before
-  the panel. **Quirk (unexplained):** entry 75 (node (4,5), family 1) has its flag set but is never visible on any capture; the
-  remake does not draw it.
+  memory (11 set segments on the start colony), pictures equal on three saves. Drawing: the 49 nodes in the order of a fixed table in the
+  code (`kRoadDrawOrder`, 49 pairs (a, b): the anti-diagonals of a + b falling, a rising), family 0 before 1, each entry a full-screen
+  picture at (0,0), after the backdrop and before the panel. **The table has a slip (found 2026-12-17, #208):** the sum-9 diagonal reads
+  (3,6) (4,3) (5,4) (6,3) instead of (3,6) (4,5) (5,4) (6,3), so node (4,5) (entry 75 of family 1, entry 29 of family 0) is **never drawn**
+  although its flag may be set, and node (4,3) is drawn **twice** (once early, once with the sum-7 diagonal). The remake draws by the
+  table as it is (translucent road pixels of node (4,3) are blended twice).
 - **Plants** (`COLVEGGI.LBX`, 104 entries = 13 families x 8 sizes). For every **empty** cell row-major: `r = rnd(7)`; the cell
   gets plants when `r - 2 < roads around the cell` (the four edge segments of the cell: (a,b) both families, (a,b+1) family 0,
   (a+1,b) family 1), or when it has none and `rnd(buildings + 2)` (a draw whose result does not matter; buildings = ids
