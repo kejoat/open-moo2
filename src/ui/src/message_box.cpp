@@ -7,6 +7,7 @@
 
 #include "openmoo2/render/paragraph.hpp"
 #include "openmoo2/ui/colour_finder.hpp"
+#include "openmoo2/ui/wrapped_text.hpp"
 
 namespace openmoo2::ui {
 namespace {
@@ -17,7 +18,270 @@ constexpr std::int32_t kTextWidth = 226;
 constexpr std::int32_t kTextCentreY = 239;
 constexpr std::size_t kTextFont = 4;
 
+constexpr std::string_view kConfirmArchive = "CONFIRM.LBX";
+constexpr std::string_view kTextBoxArchive = "TEXTBOX.LBX";
+constexpr std::uint8_t kConfirmTextBase = 0xE6;
+constexpr std::uint8_t kNoticeTextBase = 0xA6;
+constexpr std::int32_t kNoticeTopHeight = 42;
+constexpr std::int32_t kNoticeTextInset = 8;
+constexpr std::int32_t kNoticeInner = 362;
+constexpr std::int32_t kNoticeCloseX = 158;
+constexpr std::int32_t kNoticeCloseDown = 58;  // CLOSE: box top + text height + 58
+
+using Remap = std::array<std::uint8_t, 256>;
+
+// The picture's palette part looked up in the palette the box is drawn over (identity for the other values).
+Remap make_remap(const std::optional<formats::PalettePart>& part, const formats::Vga6Palette& screen) {
+    Remap remap{};
+    for (std::size_t i = 0; i < remap.size(); ++i) {
+        remap[i] = static_cast<std::uint8_t>(i);
+    }
+    if (!part) {
+        return remap;
+    }
+    const ColourFinder finder(screen);
+    for (std::size_t i = 0; i < part->colours.size() && part->start + i < remap.size(); ++i) {
+        remap[part->start + i] = finder.closest(part->colours[i]);
+    }
+    return remap;
+}
+
+render::Sprite remapped(const render::Sprite& sprite, const Remap& remap) {
+    render::Sprite copy = sprite;
+    for (std::uint8_t& value : copy.bytes) {
+        value = remap[value];
+    }
+    return copy;
+}
+
+std::array<std::uint8_t, formats::kFontColourSlots> text_ramp(const Remap& remap, std::uint8_t base) {
+    const std::uint8_t light = remap[static_cast<std::uint8_t>(base + 2)];
+    return {remap[base], light, remap[static_cast<std::uint8_t>(base + 1)], light, light, light, light, light};
+}
+
+void draw_centred_lines(Surface& surface, const render::FontSet& fonts, const render::ParagraphLayout& layout,
+                        std::int32_t left, std::int32_t width, std::int32_t top,
+                        const std::array<std::uint8_t, formats::kFontColourSlots>& colours, std::size_t font) {
+    for (std::size_t i = 0; i < layout.lines.size(); ++i) {
+        for (const render::ParagraphRun& run : layout.lines[i].runs) {
+            render::TextStyle ts;
+            ts.font = font;
+            ts.colours = colours;
+            ts.outline_style = 0;
+            const std::int32_t w = render::text_width(fonts, ts, run.text);
+            render::draw_text(surface.pixels(), fonts, ts,
+                              {left + (width - w - 1) / 2, top + static_cast<std::int32_t>(i) * layout.pitch}, run.text,
+                              nullptr);
+        }
+    }
+}
+
 }  // namespace
+
+NoticeLayout notice_layout(std::int32_t text_height) noexcept {
+    const std::int32_t total = text_height + kNoticeExtra;
+    NoticeLayout out;
+    out.at = {kNoticeBoxX, (kScreenSize.h - total) / 2};
+    out.close_at = {kNoticeBoxX + kNoticeCloseX, out.at.y + text_height + kNoticeCloseDown};
+    out.body_height = text_height;
+    return out;
+}
+
+Expected<std::shared_ptr<const ConfirmBoxArt>, std::string> load_confirm_box_art(Assets& assets) {
+    auto art = std::make_shared<ConfirmBoxArt>();
+    auto picture = assets.picture(kConfirmArchive, 0);
+    if (!picture) {
+        return Unexpected<std::string>{picture.error()};
+    }
+    art->palette = (*picture)->palette;
+    const auto load = [&](std::size_t entry,
+                          std::size_t frame) -> Expected<std::shared_ptr<const render::Sprite>, std::string> {
+        return assets.sprite(kConfirmArchive, entry, frame);
+    };
+    for (std::size_t entry = 0; entry < 3; ++entry) {
+        for (std::size_t frame = 0; frame < (entry == 0 ? 1U : 2U); ++frame) {
+            auto s = load(entry, frame);
+            if (!s) {
+                return Unexpected<std::string>{s.error()};
+            }
+            if (entry == 0) {
+                art->box = *s;
+            } else if (entry == 1) {
+                art->yes[frame] = *s;
+            } else {
+                art->no[frame] = *s;
+            }
+        }
+    }
+    return std::shared_ptr<const ConfirmBoxArt>{std::move(art)};
+}
+
+Expected<std::shared_ptr<const NoticeBoxArt>, std::string> load_notice_box_art(Assets& assets) {
+    auto art = std::make_shared<NoticeBoxArt>();
+    auto picture = assets.picture(kTextBoxArchive, 0);
+    if (!picture) {
+        return Unexpected<std::string>{picture.error()};
+    }
+    art->palette = (*picture)->palette;
+    const auto load = [&](std::size_t entry,
+                          std::size_t frame) -> Expected<std::shared_ptr<const render::Sprite>, std::string> {
+        return assets.sprite(kTextBoxArchive, entry, frame);
+    };
+    auto top = load(0, 0);
+    auto body = load(1, 0);
+    auto bottom = load(2, 0);
+    auto close0 = load(3, 0);
+    auto close1 = load(3, 1);
+    for (const auto* r : {&top, &body, &bottom, &close0, &close1}) {
+        if (!*r) {
+            return Unexpected<std::string>{r->error()};
+        }
+    }
+    art->top = *top;
+    art->body = *body;
+    art->bottom = *bottom;
+    art->close = {*close0, *close1};
+    return std::shared_ptr<const NoticeBoxArt>{std::move(art)};
+}
+
+void draw_confirm_box(Surface& surface, const ConfirmBoxArt& art, const render::FontSet& fonts, std::string_view text) {
+    surface.clear_clip();
+    const Remap remap = make_remap(art.palette, surface.palette());
+    if (art.box) {
+        surface.draw(remapped(*art.box, remap), kConfirmBoxAt);
+    }
+    if (art.yes[0]) {
+        surface.draw(remapped(*art.yes[0], remap), kConfirmYesAt);
+    }
+    if (art.no[0]) {
+        surface.draw(remapped(*art.no[0], remap), kConfirmNoAt);
+    }
+    // The text: font 4 (17 pixels apart), each line centred in a 224 wide column, the block centred in the text area.
+    render::ParagraphStyle style;
+    style.font = 4;
+    style.colours[0] = text_ramp(remap, kConfirmTextBase);
+    style.outline_style = 0;
+    const render::ParagraphLayout layout = render::layout_paragraph(fonts, style, text, kConfirmTextWidth);
+    draw_centred_lines(surface, fonts, layout, kConfirmTextX, kConfirmTextWidth,
+                       kConfirmTextArea + (kConfirmTextMaxHeight - layout.height()) / 2, style.colours[0], style.font);
+}
+
+void draw_notice_box(Surface& surface, const NoticeBoxArt& art, const render::FontSet& fonts, std::string_view text) {
+    surface.clear_clip();
+    const Remap remap = make_remap(art.palette, surface.palette());
+    render::ParagraphStyle style;
+    style.font = kNoticeFont;
+    style.colours[0] = text_ramp(remap, kNoticeTextBase);
+    style.outline_style = 0;
+    // Standard printing of font 3 (spacing 2 after every glyph, the space included), lines centred in the box.
+    const render::ParagraphLayout layout = render::layout_paragraph(fonts, style, text, kNoticeTextWidth);
+    const std::int32_t pitch = layout.pitch;
+    // The box is sized for lines x pitch - 1 pixels of text.
+    const std::int32_t text_height = static_cast<std::int32_t>(layout.lines.size()) * pitch - 1;
+    const NoticeLayout geo = notice_layout(text_height);
+    // The interior is a three-row pattern of dark greys (the original fills it with three colour bytes of its screen
+    // group; the remake picks the closest colours of the screen palette to the ones captured over the colonies list).
+    {
+        const ColourFinder finder(surface.palette());
+        const std::array<std::uint8_t, 3> pattern{finder.closest({5, 5, 5}), finder.closest({5, 5, 8}),
+                                                  finder.closest({9, 9, 9})};
+        const std::int32_t total = text_height + kNoticeExtra;
+        for (std::int32_t y = geo.at.y + 5; y <= geo.at.y + total - 5; ++y) {
+            for (std::int32_t x = geo.at.x + 5; x <= geo.at.x + 375; ++x) {
+                surface.pixels().put({x, y}, pattern[static_cast<std::size_t>((y - (geo.at.y + 5)) % 3)]);
+            }
+        }
+    }
+    if (art.top) {
+        surface.draw(remapped(*art.top, remap), geo.at);
+    }
+    if (art.body) {
+        surface.set_clip(
+            {geo.at.x, geo.at.y + kNoticeTopHeight, geo.at.x + 379, geo.at.y + kNoticeTopHeight + geo.body_height - 1});
+        surface.draw(remapped(*art.body, remap), {geo.at.x, geo.at.y + kNoticeTopHeight});
+        surface.clear_clip();
+    }
+    if (art.bottom) {
+        surface.draw(remapped(*art.bottom, remap), {geo.at.x, geo.at.y + kNoticeTopHeight + geo.body_height});
+    }
+    if (art.close[0]) {
+        surface.draw(remapped(*art.close[0], remap), geo.close_at);
+    }
+    // The lines are left aligned; the block sits centred (by its widest line) in the box's 362 pixels from x + 8.
+    std::int32_t widest = 0;
+    render::TextStyle ts;
+    ts.font = style.font;
+    ts.colours = style.colours[0];
+    ts.outline_style = 0;
+    for (const render::ParagraphLine& line : layout.lines) {
+        for (const render::ParagraphRun& run : line.runs) {
+            widest = std::max(widest, render::text_width(fonts, ts, run.text));
+        }
+    }
+    const std::int32_t left = geo.at.x + kNoticeTextInset + (kNoticeInner - widest + 1) / 2;
+    for (std::size_t i = 0; i < layout.lines.size(); ++i) {
+        for (const render::ParagraphRun& run : layout.lines[i].runs) {
+            render::draw_text(surface.pixels(), fonts, ts,
+                              {left, geo.at.y + 33 + static_cast<std::int32_t>(i) * layout.pitch}, run.text, nullptr);
+        }
+    }
+}
+
+ConfirmBoxScreen::ConfirmBoxScreen(std::shared_ptr<const ConfirmBoxArt> art,
+                                   std::shared_ptr<const render::FontSet> fonts, std::string text, Answer answer)
+    : art_(std::move(art)), fonts_(std::move(fonts)), text_(std::move(text)), answer_(std::move(answer)) {}
+
+Transition ConfirmBoxScreen::answer(bool yes) {
+    if (answer_) {
+        answer_(yes);
+    }
+    return Transition::pop();
+}
+
+Transition ConfirmBoxScreen::handle(const InputEvent& event) {
+    if (event.type == InputEvent::Type::key_down) {
+        if (event.key == Key::enter || (event.key == Key::character && event.character == 'y')) {
+            return answer(true);
+        }
+        if (event.key == Key::escape || (event.key == Key::character && event.character == 'n')) {
+            return answer(false);
+        }
+        return Transition::stay();
+    }
+    if (event.type == InputEvent::Type::mouse_down && event.button == MouseButton::left) {
+        if (kConfirmYesField.contains(event.pos)) {
+            return answer(true);
+        }
+        if (kConfirmNoField.contains(event.pos)) {
+            return answer(false);
+        }
+    }
+    return Transition::stay();
+}
+
+void ConfirmBoxScreen::draw(Surface& surface) {
+    if (art_ && fonts_) {
+        draw_confirm_box(surface, *art_, *fonts_, text_);
+    }
+}
+
+NoticeBoxScreen::NoticeBoxScreen(std::shared_ptr<const NoticeBoxArt> art, std::shared_ptr<const render::FontSet> fonts,
+                                 std::string text)
+    : art_(std::move(art)), fonts_(std::move(fonts)), text_(std::move(text)) {}
+
+Transition NoticeBoxScreen::handle(const InputEvent& event) {
+    if (event.type == InputEvent::Type::key_down ||
+        (event.type == InputEvent::Type::mouse_down && event.button == MouseButton::left)) {
+        return Transition::pop();
+    }
+    return Transition::stay();
+}
+
+void NoticeBoxScreen::draw(Surface& surface) {
+    if (art_ && fonts_) {
+        draw_notice_box(surface, *art_, *fonts_, text_);
+    }
+}
 
 Expected<std::shared_ptr<const WarningBoxArt>, std::string> load_warning_box_art(
     Assets& assets, const formats::Vga6Palette& screen_palette, std::uint8_t base_colour) {

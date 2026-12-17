@@ -1,0 +1,186 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+// The build screen's view of a colony: the two item lists as the original builds them (docs/re/build-screen.md "Lists")
+// and the costs of every item shown.
+#include "openmoo2/sim/build_screen_view.hpp"
+
+#include <algorithm>
+#include <format>
+
+#include "command_support.hpp"
+#include "openmoo2/sim/ai.hpp"
+#include "openmoo2/sim/building_rules.hpp"
+
+namespace openmoo2::sim {
+using namespace econ;
+using namespace cmd;
+
+namespace {
+
+constexpr int kEliminated = 0x24;
+constexpr int kStarBlockade = 0x2A;
+constexpr int kPlayerDesignCount = 0x324;  // s16
+constexpr int kPlayerShipyardFlag = 0x5A0;
+constexpr int kPlayerTechColonyShip = 0x140;
+constexpr int kPlayerTechOutpostShip = 0x184;
+constexpr int kPlayerTechTransport = 0x1D4;
+constexpr int kPlayerTechLargestHull = 0x14E;
+constexpr int kPlayerTechTitan = 0x1D1;
+constexpr int kPlayerTechFreighter = 0x15C;
+constexpr int kPlayerDesignBase = 0x326;
+constexpr int kDesignRecordBytes = 99;
+constexpr int kDesignHullClass = 0x10;  // inside a design record; docs/re/ship-design.md
+constexpr int kDesignNameLength = 0x1E;
+constexpr int kColonyTransportBuilding = 0x14C;  // colony byte: the transport's enabling building
+constexpr int kTechDone = 3;
+
+}  // namespace
+
+Expected<BuildScreenView, std::string> build_screen_view(TurnState& state, const TurnRules& rules, PlayerId viewer,
+                                                         std::uint16_t colony, bool tactical_off) {
+    EconomyLoan loan(state);
+    EconomyState& st = state.economy_shell;
+    const int c = colony;
+    if (static_cast<int>(viewer) >= st.num_players || st.players.u8(viewer, kEliminated) != 0) {
+        return Unexpected<std::string>{std::format("build screen: empire {} is not in the game", viewer)};
+    }
+    if (c >= st.num_colonies || st.colonies.u8(c, cOwner) == 0xFF) {
+        return Unexpected<std::string>{std::format("build screen: colony slot {} holds no colony", c)};
+    }
+    const int owner = st.colonies.i8(c, cOwner);
+    if (owner != static_cast<int>(viewer)) {
+        return Unexpected<std::string>{
+            std::format("build screen: colony {} belongs to empire {}, not to empire {}", c, owner, viewer)};
+    }
+    Ai ai(st, rules.economy, rules.ai);
+    Economy economy(st, rules.economy);
+    BuildScreenView v;
+    v.viewer = viewer;
+    v.colony = colony;
+    const int planet = st.colonies.i16(c, cPlanet);
+    v.star = static_cast<std::uint8_t>(st.planets.u8(planet, 2));
+    int place = 0;
+    for (int k = 0; k < 5; ++k) {
+        const int number = st.stars.i16(v.star, kStarOrbits + 2 * k);
+        if (number != -1) {
+            ++place;
+        }
+        if (number == planet) {
+            break;
+        }
+    }
+    v.planet_place = static_cast<std::uint8_t>(std::max(place, 1));
+    for (int k = 0; k < kQueueSlots; ++k) {
+        v.queue[static_cast<std::size_t>(k)] = static_cast<std::int16_t>(st.colonies.i16(c, cQueue0 + 2 * k));
+    }
+    v.autobuild = st.colonies.u8(c, cAutobuild) != 0;
+    v.bought = static_cast<std::uint16_t>(st.colonies.u16(c, cCarry));
+    v.treasury = static_cast<std::int32_t>(st.players.u32(viewer, pTreasury));
+    v.industry = static_cast<std::int16_t>(st.colonies.i16(c, cIndustry));
+    v.industry_upkeep = static_cast<std::int16_t>(st.colonies.u8(c, cIndustryUpkeep));
+    v.progress = static_cast<std::int16_t>(st.colonies.i16(c, cProgress));
+    v.blockaded = ((st.stars.u8(v.star, kStarBlockade) >> viewer) & 1) != 0;
+    v.free_planets = free_planets_at_star(st, c);
+
+    // Building list: every id 1..48 except building 11 for which the check answers "yes" (1).
+    for (int id = 1; id <= 0x30; ++id) {
+        if (id != kColonyBaseBuilding && ai.can_build(c, id) == 1) {
+            v.building_ids.push_back(static_cast<std::int16_t>(id));
+        }
+    }
+    v.building11_listed = ai.can_build(c, kColonyBaseBuilding) == 1;
+    // The separators below count building 11 as listed when it is offered for the queue as it is now.
+    const int queued_bases =
+        static_cast<int>(std::ranges::count(v.queue, static_cast<std::int16_t>(kColonyBaseBuilding)));
+    const bool base_listed = v.building11_listed && v.free_planets > queued_bases;
+
+    // Ship list (docs/re/build-screen.md "Ship list"): freighters, the automatic designs by technology, the design
+    // slots with a name, the largest-hull item (code -16), then the special pops and the spy.
+    const auto flag = [&](int off) { return st.players.u8(owner, off) == kTechDone; };
+    const auto add = [&](int code, bool dim = false) { v.ships.push_back({static_cast<std::int16_t>(code), dim}); };
+    if (flag(kPlayerTechFreighter) && ai.can_build(c, kQueueFreighters) != 0) {
+        add(kQueueFreighters);
+    }
+    const bool designs =
+        st.players.i16(owner, kPlayerDesignCount) > 0 && st.players.u8(owner, kPlayerShipyardFlag) != 0;
+    v.design_buttons = !tactical_off;
+    if (designs) {
+        if (flag(kPlayerTechColonyShip)) {
+            add(kQueueColonyShip);
+        }
+        if (flag(kPlayerTechOutpostShip)) {
+            add(kQueueOutpostShip);
+        }
+        if (flag(kPlayerTechTransport) && st.colonies.u8(c, kColonyTransportBuilding) != 0) {
+            add(kQueueTransport);
+        }
+        if (!v.ships.empty() || base_listed) {
+            add(kQueueGap);
+        }
+        for (int k = 0; k < 5; ++k) {
+            const int base = kPlayerDesignBase + kDesignRecordBytes * k;
+            // A slot without a name is not listed. (Tactical combat off: the original also hides hull class 4
+            // designs until the titan technology is known.)
+            if (st.players.u8(owner, base) == 0) {
+                continue;
+            }
+            std::string name;
+            for (int i = 0; i < kDesignNameLength && st.players.u8(owner, base + i) != 0; ++i) {
+                name.push_back(static_cast<char>(st.players.u8(owner, base + i)));
+            }
+            v.design_names[static_cast<std::size_t>(k)] = name;
+            const int code = -50 - k;
+            const bool hidden =
+                tactical_off && st.players.u8(owner, base + kDesignHullClass) == 4 && !flag(kPlayerTechTitan);
+            if (hidden) {
+                continue;
+            }
+            add(code, ai.can_build(c, code) != 1);
+        }
+        if (flag(kPlayerTechLargestHull) && tactical_off) {
+            add(kQueueLargestHull);
+        }
+    }
+    if (!v.ships.empty() || base_listed) {
+        add(kQueueGap);
+    }
+    for (const int code : {-4, -5, -6, -7}) {
+        if (ai.can_build(c, code) != 0) {
+            add(code);
+        }
+    }
+
+    // Facts of every code the lists and the queue show.
+    const auto fact = [&](int code) {
+        if (v.find_facts(static_cast<std::int16_t>(code)) != nullptr || code == -1 || code == kQueueGap) {
+            return;
+        }
+        BuildItemFacts f;
+        f.code = static_cast<std::int16_t>(code);
+        f.cost = economy.item_cost(c, code);
+        if (code >= 1 && code <= 0x30) {
+            f.upkeep = static_cast<std::int32_t>(rules.economy.building_upkeep[static_cast<std::size_t>(code)]);
+        }
+        v.facts.push_back(f);
+    };
+    fact(kQueueTradeGoods);
+    fact(kQueueHousing);
+    for (const std::int16_t id : v.building_ids) {
+        fact(id);
+    }
+    fact(kColonyBaseBuilding);
+    for (const BuildListEntry& e : v.ships) {
+        fact(e.code);
+    }
+    for (const std::int16_t q : v.queue) {
+        fact(q);
+    }
+    return v;
+}
+
+CommandResult preview_buy(TurnState& state, const TurnRules& rules, PlayerId viewer, std::uint16_t colony) {
+    TurnState copy = state;
+    return apply_command(copy, rules, Command{.player = viewer, .order = BuyProduction{.colony = colony}});
+}
+
+}  // namespace openmoo2::sim

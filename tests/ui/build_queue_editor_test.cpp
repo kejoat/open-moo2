@@ -1,0 +1,127 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+// The build screen's working copy of the queue (docs/re/build-screen.md "Editing"): the clicks of the original's input
+// handler, verified there against the running game (appending, toggling buildings, moving, deleting, the bought slot).
+#include "openmoo2/ui/build_queue_editor.hpp"
+
+#include <catch2/catch_test_macros.hpp>
+
+using namespace openmoo2;
+using Queue = ui::BuildQueueEditor::Queue;
+
+namespace {
+
+sim::BuildScreenView view_with(Queue queue, std::uint16_t bought = 0) {
+    sim::BuildScreenView v;
+    v.colony = 3;
+    v.queue = queue;
+    v.bought = bought;
+    v.free_planets = 2;
+    v.ships = {{sim::kQueueFreighters, false}, {-50, true}, {sim::kQueueColonyShip, false}};
+    return v;
+}
+
+constexpr std::int16_t kE = sim::kQueueEmpty;
+constexpr std::int16_t kTG = sim::kQueueTradeGoods;
+constexpr std::int16_t kHouse = sim::kQueueHousing;
+constexpr std::int16_t kSpy = sim::kQueueSpy;
+constexpr std::int16_t kRep = sim::kQueueRepeat;
+
+}  // namespace
+
+TEST_CASE("build queue editor: a building entry is appended and removed again (toggle)", "[ui][build]") {
+    ui::BuildQueueEditor e(view_with({kTG, kE, kE, kE, kE, kE, kE}));
+    CHECK(e.click_building(kHouse) == ui::BuildNotice::none);
+    CHECK(e.queue() == Queue{kTG, kHouse, kE, kE, kE, kE, kE});
+    CHECK(e.click_building(5) == ui::BuildNotice::none);
+    CHECK(e.queue() == Queue{kTG, kHouse, 5, kE, kE, kE, kE});
+    CHECK(e.click_building(kHouse) == ui::BuildNotice::none);  // in the queue: removed, the rest moves up
+    CHECK(e.queue() == Queue{kTG, 5, kE, kE, kE, kE, kE});
+}
+
+TEST_CASE("build queue editor: ship list entries repeat; a full queue gives a notice", "[ui][build]") {
+    ui::BuildQueueEditor e(view_with({kSpy, kE, kE, kE, kE, kE, kE}));
+    for (int i = 0; i < 6; ++i) {
+        CHECK(e.click_ship(sim::kQueueFreighters) == ui::BuildNotice::none);
+    }
+    CHECK(e.queue()[6] == sim::kQueueFreighters);
+    CHECK(e.click_ship(kSpy) == ui::BuildNotice::queue_full);
+    CHECK(e.first_empty() == -1);
+}
+
+TEST_CASE("build queue editor: slots are moved before another slot or deleted by two clicks", "[ui][build]") {
+    ui::BuildQueueEditor e(view_with({kSpy, 7, 9, kE, kE, kE, kE}));
+    CHECK(e.click_slot(2) == ui::BuildNotice::none);
+    CHECK(e.picked() == 2);
+    CHECK(e.click_slot(0) == ui::BuildNotice::none);  // slot 2 moved before slot 0
+    CHECK(e.queue() == Queue{9, kSpy, 7, kE, kE, kE, kE});
+    CHECK(e.picked() == -1);
+    CHECK(e.click_slot(1) == ui::BuildNotice::none);
+    CHECK(e.click_slot(1) == ui::BuildNotice::none);  // the same slot twice: removed
+    CHECK(e.queue() == Queue{9, 7, kE, kE, kE, kE, kE});
+    // an empty slot cannot be picked up
+    CHECK(e.click_slot(4) == ui::BuildNotice::none);
+    CHECK(e.picked() == -1);
+}
+
+TEST_CASE("build queue editor: a repeat marker follows its item and is removed with it", "[ui][build]") {
+    ui::BuildQueueEditor e(view_with({kSpy, kRep, 7, kE, kE, kE, kE}));
+    e.click_slot(0);
+    e.click_slot(0);  // delete the spy: its marker goes with it
+    CHECK(e.queue() == Queue{7, kE, kE, kE, kE, kE, kE});
+
+    ui::BuildQueueEditor m(view_with({kSpy, kRep, 7, kE, kE, kE, kE}));
+    m.click_slot(2);
+    m.click_slot(0);  // 7 before the spy
+    CHECK(m.queue() == Queue{7, kSpy, kRep, kE, kE, kE, kE});
+    m.click_slot(1);
+    m.click_slot(0);  // the spy with its marker before 7
+    CHECK(m.queue() == Queue{kSpy, kRep, 7, kE, kE, kE, kE});
+}
+
+TEST_CASE("build queue editor: REPEAT BUILD adds the next item followed by a marker", "[ui][build]") {
+    ui::BuildQueueEditor e(view_with({kE, kE, kE, kE, kE, kE, kE}));
+    e.start_repeat();
+    CHECK(e.repeat_mode());
+    CHECK(e.click_ship(kSpy) == ui::BuildNotice::none);
+    CHECK(e.queue() == Queue{kSpy, kRep, kE, kE, kE, kE, kE});
+    CHECK(!e.repeat_mode());
+}
+
+TEST_CASE("build queue editor: the bought first item cannot be changed", "[ui][build]") {
+    ui::BuildQueueEditor e(view_with({kSpy, 7, kE, kE, kE, kE, kE}, 100));
+    CHECK(e.click_slot(0) == ui::BuildNotice::bought_locked);
+    CHECK(e.click_building(7) == ui::BuildNotice::none);  // not first: removed (toggle) ...
+    CHECK(e.click_building(7) == ui::BuildNotice::none);  // ... and appended again
+    CHECK(e.click_slot(1) == ui::BuildNotice::none);
+    CHECK(e.picked() == 1);
+    CHECK(e.click_slot(0) == ui::BuildNotice::bought_locked);  // nothing may move before it
+    CHECK(e.picked() == -1);
+    CHECK(e.queue() == Queue{kSpy, 7, kE, kE, kE, kE, kE});
+    ui::BuildQueueEditor b(view_with({5, 7, kE, kE, kE, kE, kE}, 10));
+    CHECK(b.click_building(5) == ui::BuildNotice::bought_locked);  // removing building 5 = slot 0
+}
+
+TEST_CASE("build queue editor: building 11 is limited by the free planets; new ships are not modelled", "[ui][build]") {
+    ui::BuildQueueEditor e(view_with({kE, kE, kE, kE, kE, kE, kE}));
+    CHECK(e.click_ship(sim::kColonyBaseBuilding) == ui::BuildNotice::none);
+    CHECK(e.click_ship(sim::kColonyBaseBuilding) == ui::BuildNotice::none);
+    CHECK(e.click_ship(sim::kColonyBaseBuilding) == ui::BuildNotice::enough_bases);  // 2 free planets
+    CHECK(e.count_of(sim::kColonyBaseBuilding) == 2);
+    CHECK(e.click_ship(sim::kQueueColonyShip) == ui::BuildNotice::new_ship);
+    CHECK(e.click_ship(-50) == ui::BuildNotice::not_buildable);  // dim design slot
+    CHECK(e.click_ship(sim::kQueueGap) == ui::BuildNotice::none);
+}
+
+TEST_CASE("build queue editor: OK asks about markers that stand before another item", "[ui][build]") {
+    ui::BuildQueueEditor e(view_with({kTG, kHouse, kSpy, kE, kE, kE, kE}));
+    CHECK(e.first_marker_before_item() == 0);
+    e.delete_markers_before_items();
+    CHECK(e.queue() == Queue{kSpy, kE, kE, kE, kE, kE, kE});
+    CHECK(e.first_marker_before_item() == -1);
+    ui::BuildQueueEditor last(view_with({kSpy, kTG, kE, kE, kE, kE, kE}));
+    CHECK(last.first_marker_before_item() == -1);  // trade goods last: nothing stands behind it
+    const sim::SetBuildQueue c = e.command();
+    CHECK(c.colony == 3);
+    CHECK(c.items == Queue{kSpy, kE, kE, kE, kE, kE, kE});
+}

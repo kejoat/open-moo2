@@ -8,8 +8,11 @@ openmoo2_add_module(ui
     SOURCES
         src/assets.cpp
         src/colonies_list_screen.cpp
+        src/build_queue_editor.cpp
         src/planets_list_screen.cpp
         src/message_box.cpp
+        src/build_screen.cpp
+        src/wrapped_text.cpp
         src/leaders_screen.cpp
         src/audience_screen.cpp
         src/races_screen.cpp

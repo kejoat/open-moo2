@@ -1,0 +1,160 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+#pragma once
+// The build screen behind CHANGE (the original's screen 0x19, docs/re/build-screen.md, issue #193), Classic
+// presentation: the colony's landscape under the COLBLDG frame, the building list at the left, the ship list at the
+// right, the seven queue slots at the bottom, the selection panel at the top (title, cost lines, description) and the
+// buttons. The screen edits a working copy of the queue (BuildQueueEditor); OK sends it as a SetBuildQueue command,
+// CANCEL drops it. Not drawn yet: the animated item preview in the grid box at the top, the mouse pointer.
+#include <array>
+#include <cstdint>
+#include <functional>
+#include <map>
+#include <memory>
+#include <optional>
+#include <string>
+#include <string_view>
+
+#include "openmoo2/core/expected.hpp"
+#include "openmoo2/formats/palette_entry.hpp"
+#include "openmoo2/render/sprite.hpp"
+#include "openmoo2/sim/build_screen_view.hpp"
+#include "openmoo2/sim/colony_view.hpp"
+#include "openmoo2/ui/assets.hpp"
+#include "openmoo2/ui/build_queue_editor.hpp"
+#include "openmoo2/ui/colony_screen.hpp"
+#include "openmoo2/ui/message_box.hpp"
+#include "openmoo2/ui/screen.hpp"
+
+namespace openmoo2::ui {
+
+// Positions of the 640 x 480 screen, the original's coordinates.
+inline constexpr std::int32_t kBuildListTop = 20;
+inline constexpr std::int32_t kBuildListPitch = 19;
+inline constexpr std::int32_t kBuildListBottom = 469;  // the pitch shrinks so that a long list ends here
+inline constexpr std::int32_t kBuildLeftX = 13;
+inline constexpr std::int32_t kBuildLeftWidth = 171;
+inline constexpr std::int32_t kBuildRightX = 485;
+inline constexpr std::int32_t kBuildRightWidth = 138;
+inline constexpr std::int32_t kBuildQueueSlotX = 207;
+inline constexpr std::int32_t kBuildQueueSlotWidth = 252;
+inline constexpr std::int32_t kBuildQueueSlotTop = 329;  // mouse field of slot 0: 22 high, 20 apart
+inline constexpr std::int32_t kBuildQueueSlotPitch = 20;
+inline constexpr std::int32_t kBuildQueueTextTop = 335;
+inline constexpr std::int32_t kBuildQueueCentreX = 332;
+inline constexpr std::int32_t kBuildQueueTextWidth = 251;
+inline constexpr render::Point kBuildCancelAt{493, 447};
+inline constexpr render::Point kBuildOkAt{560, 447};
+inline constexpr render::Point kBuildAutoAt{490, 342};
+inline constexpr render::Point kBuildRepeatAt{503, 411};
+inline constexpr render::Point kBuildRefitAt{492, 379};
+inline constexpr render::Point kBuildDesignAt{561, 379};
+inline constexpr render::Rect kBuildDarkRect{202, 304, 262, 167};  // x 202..463, y 304..470 darkened to 50 %
+inline constexpr render::Point kBuildItemPictureAt{235, 54};
+inline constexpr std::int32_t kBuildPanelX = 306;   // title and cost lines
+inline constexpr std::int32_t kBuildPanelTop = 21;  // first line; 13 pixels apart
+inline constexpr std::int32_t kBuildPanelTitleWidth = 156;
+inline constexpr render::Point kBuildDescriptionAt{209, 119};
+inline constexpr std::int32_t kBuildDescriptionWidth = 248;
+inline constexpr std::int32_t kBuildTitleCentreX = 332;
+inline constexpr std::int32_t kBuildTitleTop = 311;
+inline constexpr std::int32_t kBuildTitleWidth = 194;
+
+// Texts the screen needs from the player's data.
+struct BuildScreenTexts {
+    std::shared_ptr<const formats::StringTable> e{};
+    std::shared_ptr<const formats::StringTable> h{};
+    std::shared_ptr<const std::vector<std::string>> tech{};
+
+    [[nodiscard]] std::string e_string(std::size_t number) const;
+    [[nodiscard]] std::string h_string(std::size_t number) const;
+    // Name of a queue code: a building (tech name table), a special item (E strings), a design (the player's design
+    // name) or a ship under construction (the ship record's name).
+    [[nodiscard]] std::string item_name(const sim::BuildScreenView& view, std::int16_t code) const;
+    // The planet name of the title: the star's name and the numeral, "I" shown as the word of H string 160.
+    [[nodiscard]] std::string planet_name(const sim::BuildScreenView& view) const;
+};
+
+// E string number of the name of special queue codes (0 = none).
+[[nodiscard]] std::size_t build_item_name_string(std::int16_t code) noexcept;
+// The help record of the description of an item (building: its record, special items: their record), or -1.
+[[nodiscard]] int build_item_help_record(std::int16_t code) noexcept;
+
+// Turns the original shows for a new item: cost / industry + 1, 1 when the industry covers the cost, "never" (10000)
+// without industry (docs/re/build-screen.md "Selection panel").
+[[nodiscard]] std::int32_t build_time_turns(std::int32_t cost, std::int32_t industry) noexcept;
+
+struct BuildScreenArt {
+    std::shared_ptr<const ColonyScreenArt> colony{};  // the landscape layers under the frame
+    std::optional<formats::PalettePart> frame_palette{};
+    std::shared_ptr<const render::Sprite> frame{};  // COLBLDG.LBX 0
+    std::shared_ptr<const render::Sprite> cancel{};
+    std::shared_ptr<const render::Sprite> auto_build{};  // two frames: off, on
+    std::shared_ptr<const render::Sprite> auto_build_on{};
+    std::shared_ptr<const render::Sprite> ok{};
+    std::shared_ptr<const render::Sprite> refit{};
+    std::shared_ptr<const render::Sprite> design{};
+    std::shared_ptr<const render::Sprite> repeat{};
+    std::shared_ptr<const render::Sprite> repeat_on{};
+    std::shared_ptr<const render::Sprite> trade_goods_picture{};  // COLONY2.LBX 7
+    std::shared_ptr<const render::FontSet> fonts{};
+    std::array<formats::BlendColour, formats::kFontBlendCount> blend_colours{};
+    BuildScreenTexts texts{};
+    std::map<std::int16_t, std::string> descriptions{};  // by queue code: the item descriptions, preloaded
+    std::shared_ptr<const ConfirmBoxArt> confirm{};
+    std::shared_ptr<const NoticeBoxArt> notice{};
+};
+
+// Loads the art and the texts for `view` over the colony `colony_view` (its landscape). Errors name the archive, the
+// entry and the problem.
+[[nodiscard]] Expected<std::shared_ptr<const BuildScreenArt>, std::string> load_build_screen_art(
+    Assets& assets, const sim::ColonyView& colony_view, const sim::BuildScreenView& view);
+
+// What changes while the screen is open (presentation state).
+struct BuildScreenState {
+    static constexpr std::int32_t kNoHover = 0x7FFF;
+    std::int32_t hover_code = kNoHover;  // item under the pointer; kNoHover = none (the selection shows queue slot 0)
+};
+
+// The sorted building list of the screen: trade goods, housing, then the ids sorted by name.
+[[nodiscard]] std::vector<std::int16_t> build_building_list(const BuildScreenTexts& texts,
+                                                            const sim::BuildScreenView& view);
+// The ship list: building 11 first while fewer are queued than there are free planets, then the view's list.
+[[nodiscard]] std::vector<sim::BuildListEntry> build_ship_list(const sim::BuildScreenView& view,
+                                                               const BuildQueueEditor& editor);
+
+// Draws the whole screen (separate from the screen class so tests and the comparison with captures can call it).
+void draw_build_screen(Surface& surface, const BuildScreenArt& art, const sim::BuildScreenView& view,
+                       const BuildQueueEditor& editor, const BuildScreenState& state);
+
+class BuildScreen final : public Screen {
+public:
+    // OK: the app sends the command and the screen closes. A refusal is shown by the app as a notice.
+    using Commit = std::function<void(const sim::SetBuildQueue&)>;
+    // BUY (the hot key 'b'): commits the queue and runs the checked buy; returns the box to show, if any.
+    using Buy = std::function<Transition(std::uint16_t colony)>;
+    BuildScreen(sim::BuildScreenView view, std::shared_ptr<const BuildScreenArt> art, Commit commit, Buy buy = {});
+
+    [[nodiscard]] std::string_view name() const noexcept override { return "build"; }
+    Transition handle(const InputEvent& event) override;
+    Transition tick() override;
+    void draw(Surface& surface) override;
+
+    [[nodiscard]] const BuildQueueEditor& editor() const noexcept { return editor_; }
+    [[nodiscard]] const BuildScreenState& state() const noexcept { return state_; }
+
+private:
+    Transition on_ok();
+    Transition notice(BuildNotice notice);
+    void finish(bool commit);
+
+    sim::BuildScreenView view_;
+    std::shared_ptr<const BuildScreenArt> art_;
+    Commit commit_;
+    Buy buy_;
+    BuildQueueEditor editor_;
+    BuildScreenState state_{};
+    bool leaving_ = false;
+};
+
+}  // namespace openmoo2::ui

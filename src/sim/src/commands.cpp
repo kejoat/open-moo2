@@ -14,6 +14,7 @@
 #include <utility>
 #include <vector>
 
+#include "command_support.hpp"
 #include "economy_internal.hpp"
 #include "movement_internal.hpp"
 #include "openmoo2/sim/ai.hpp"
@@ -22,6 +23,7 @@
 
 namespace openmoo2::sim {
 using namespace econ;
+using namespace cmd;
 
 namespace {
 
@@ -31,45 +33,6 @@ constexpr int kShipMode = 0x64;
 constexpr int kShipDestination = 0x65;
 constexpr int kShipOfficer = 0x74;
 constexpr int kShipModeFree = 5;
-constexpr int kPlanetKind = 4;
-constexpr int kPlanetKindPlanet = 3;
-constexpr int kStarOrbits = 0x4A;  // five s16 planet numbers, -1 empty
-
-// The economy shell borrows the turn state's tables (no copy) for the scope of one command; the generator travels
-// with them although no command draws.
-class EconomyLoan {
-public:
-    explicit EconomyLoan(TurnState& ts) : ts_(ts) {
-        EconomyState& st = ts.economy_shell;
-        swap_all(st);
-        st.num_colonies = ts.num_colonies;
-        st.num_players = ts.num_players;
-        st.num_ships = ts.num_ships;
-        st.difficulty = ts.difficulty;
-        std::swap(st.rng, ts.rng);
-    }
-    EconomyLoan(const EconomyLoan&) = delete;
-    EconomyLoan& operator=(const EconomyLoan&) = delete;
-    ~EconomyLoan() {
-        EconomyState& st = ts_.economy_shell;
-        std::swap(st.rng, ts_.rng);
-        swap_all(st);
-        st.effects.clear();
-        st.notes.clear();
-    }
-
-private:
-    void swap_all(EconomyState& st) {
-        std::swap(st.colonies, ts_.colonies);
-        std::swap(st.planets, ts_.planets);
-        std::swap(st.stars, ts_.stars);
-        std::swap(st.leaders, ts_.leaders);
-        std::swap(st.players, ts_.players);
-        std::swap(st.events, ts_.events);
-        std::swap(st.ships, ts_.ships);
-    }
-    TurnState& ts_;
-};
 
 CommandResult refuse(CommandRefusal why, std::string message, std::int32_t bc = 0) {
     return {.refusal = why, .message = std::move(message), .bc = bc, .production = 0};
@@ -106,25 +69,6 @@ CommandResult check_colony(const EconomyState& st, PlayerId player, int c) {
         return refuse(CommandRefusal::outpost, std::format("colony {} is an outpost and has no production", c));
     }
     return {};
-}
-
-// Planets of the colony's star that building 11 could settle: kind "planet" without a colony, or with an outpost
-// (the build screen offers building 11 while fewer are queued).
-int free_planets_at_star(const EconomyState& st, int c) {
-    const int star = st.planets.u8(st.colonies.i16(c, cPlanet), 2);
-    int n = 0;
-    for (int k = 0; k < 5; ++k) {
-        const int planet = st.stars.i16(star, kStarOrbits + 2 * k);
-        if (planet == -1) {
-            continue;
-        }
-        const int col = st.planets.i16(planet, 0);
-        if ((col == -1 || st.colonies.u8(col, cInactive) != 0) &&
-            st.planets.u8(planet, kPlanetKind) == kPlanetKindPlanet) {
-            ++n;
-        }
-    }
-    return n;
 }
 
 std::array<std::int16_t, kQueueSlots> current_queue(const EconomyState& st, int c) {

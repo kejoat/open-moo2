@@ -157,6 +157,46 @@ unsigned Assets::language() const {
     return 0;
 }
 
+Expected<std::string, std::string> Assets::help_text(std::size_t record) {
+    constexpr std::string_view kHelpArchives[] = {"HELP.LBX", "GER_HELP.LBX", "FRE_HELP.LBX", "SPA_HELP.LBX",
+                                                  "ITA_HELP.LBX"};
+    constexpr std::size_t kHeader = 4;
+    constexpr std::size_t kRecordSize = 1403;
+    constexpr std::size_t kTextOffset = 103;
+    const unsigned n = language();
+    std::string_view archive = n < std::size(kHelpArchives) ? kHelpArchives[n] : kHelpArchives[0];
+    auto bytes = files_->entry(archive, 0);
+    if (!bytes && n != 0) {
+        archive = kHelpArchives[0];
+        bytes = files_->entry(archive, 0);
+    }
+    if (!bytes) {
+        return Unexpected<std::string>{bytes.error()};
+    }
+    const std::size_t at = kHeader + record * kRecordSize + kTextOffset;
+    if (bytes->size() < 4 || at >= bytes->size()) {
+        return Unexpected<std::string>{
+            std::format("{}:0: help record {} lies outside the entry ({} bytes)", archive, record, bytes->size())};
+    }
+    std::string text;
+    for (std::size_t i = at; i < bytes->size() && i < at + kRecordSize - kTextOffset && (*bytes)[i] != 0; ++i) {
+        text.push_back(static_cast<char>((*bytes)[i]));
+    }
+    return text;
+}
+
+Expected<std::string, std::string> Assets::main_text(std::size_t entry) {
+    auto bytes = files_->entry("MAINTEXT.LBX", entry);
+    if (!bytes) {
+        return Unexpected<std::string>{bytes.error()};
+    }
+    auto text = formats::parse_message(*bytes, std::format("MAINTEXT.LBX:{}", entry));
+    if (!text) {
+        return Unexpected<std::string>{text.error().message};
+    }
+    return *text;
+}
+
 Expected<std::string, std::string> Assets::language_message(std::string_view archive, std::size_t number) {
     const std::size_t entry = 6 * number + language();
     auto bytes = files_->entry(archive, entry);

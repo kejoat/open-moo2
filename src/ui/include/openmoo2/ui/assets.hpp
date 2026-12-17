@@ -64,6 +64,11 @@ public:
     // The text language of the data: 0 English, 1 German, 2 French, 3 Spanish, 4 Italian, found by the E-string archive
     // of the language (formats::Language).
     [[nodiscard]] unsigned language() const;
+    // The text of help record `record` (HELP.LBX or the data's language variant, entry 0: records of 1403 bytes, the
+    // page text from offset 103): the item descriptions of the build screen. The text is the player's own data.
+    [[nodiscard]] Expected<std::string, std::string> help_text(std::size_t record);
+    // Message entry `entry` of MAINTEXT.LBX (600-byte descriptions, docs/re/formats/lbx-text.md).
+    [[nodiscard]] Expected<std::string, std::string> main_text(std::size_t entry);
     // Message `number` of a message archive that interleaves the six languages (entry = 6 * number + language), e.g.
     // BILLTEXT.LBX.
     [[nodiscard]] Expected<std::string, std::string> language_message(std::string_view archive, std::size_t number);

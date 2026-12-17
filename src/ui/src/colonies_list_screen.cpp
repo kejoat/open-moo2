@@ -512,11 +512,12 @@ void draw_colonies_list(Surface& surface, const ColoniesListArt& art, const sim:
 }
 
 ColoniesListScreen::ColoniesListScreen(sim::ColoniesListView view, std::shared_ptr<const ColoniesListArt> art,
-                                       OpenColony open_colony, Buy buy, Refresh refresh)
+                                       OpenColony open_colony, Buy buy, Refresh refresh, OpenBuild open_build)
     : view_(std::move(view)),
       art_(std::move(art)),
       open_colony_(std::move(open_colony)),
       buy_(std::move(buy)),
+      open_build_(std::move(open_build)),
       refresh_(std::move(refresh)) {
     state_.order = colonies_list_order(view_, art_->texts);
     state_.first = colonies_list_first_row(state_.order.size());
@@ -626,9 +627,14 @@ Transition ColoniesListScreen::handle(const InputEvent& event) {
         if (hover_row && buy_) {
             const std::size_t r = *hover_row - state_.first;
             if (rect_of(art_->buy[r], {kListBuyX, kListBuyY[r]}).contains(event.pos)) {
-                buy_(view_.rows[state_.order[*hover_row]].colony);
+                Transition next = buy_(view_.rows[state_.order[*hover_row]].colony);
                 refresh();
+                return next;
             }
+        }
+        // The queue text opens the build screen (docs/re/build-screen.md "Opening").
+        if (hover_row && kListQueueField.contains(event.pos) && open_build_) {
+            return open_build_(view_.rows[state_.order[*hover_row]].colony);
         }
     }
     return Transition::stay();

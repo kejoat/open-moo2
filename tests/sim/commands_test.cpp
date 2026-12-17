@@ -8,6 +8,7 @@
 #include <filesystem>
 
 #include "openmoo2/content/rule_set.hpp"
+#include "openmoo2/sim/build_screen_view.hpp"
 
 using namespace openmoo2;
 using namespace openmoo2::sim;
@@ -438,4 +439,50 @@ TEST_CASE("commands: a move order goes through the trip planner", "[commands]") 
         CHECK(*parsed == go({7}, 1, 4));
         CHECK(!parse_command("move 0 1 4").has_value());
     }
+}
+
+TEST_CASE("build screen view: the lists, the facts and the numbers of a colony", "[commands][build]") {
+    const TurnRules rules = classic_rules();
+    TurnState s = small_state();
+    s.colonies.w16(kColony, 0x125, 40);  // progress
+    s.colonies.w8(kColony, 0xF0, 1);     // industry upkeep
+    const auto v = build_screen_view(s, rules, kPlayer, kColony);
+    REQUIRE(v.has_value());
+    CHECK(v->colony == kColony);
+    CHECK(v->planet_place == 1);
+    CHECK(v->queue[0] == kQueueSpy);
+    CHECK(v->industry == 6);
+    CHECK(v->industry_upkeep == 1);
+    CHECK(v->progress == 40);
+    CHECK(!v->autobuild);
+    CHECK(v->bought == 0);
+    CHECK(v->treasury == 1000);
+    CHECK(v->free_planets == 1);  // the second planet of the star
+    // The spy costs 100 here; trade goods and housing nothing; the spy and the freighters are offered.
+    REQUIRE(v->find_facts(kQueueSpy) != nullptr);
+    CHECK(v->find_facts(kQueueSpy)->cost == 100);
+    CHECK(v->find_facts(kQueueTradeGoods)->cost == 0);
+    bool spy = false;
+    for (const BuildListEntry& e : v->ships) {
+        spy = spy || e.code == kQueueSpy;
+        CHECK(e.code != kQueueFreighters);  // no freighter technology in the hand-made state
+    }
+    CHECK(spy);
+    CHECK(v->design_buttons == false);
+    CHECK(v->building_ids.empty());  // no building technology
+}
+
+TEST_CASE("build screen view: refusals name the colony; the buy preview changes nothing", "[commands][build]") {
+    const TurnRules rules = classic_rules();
+    TurnState s = small_state();
+    CHECK(!build_screen_view(s, rules, 1, kColony).has_value());  // not the viewer's colony
+    CHECK(!build_screen_view(s, rules, kPlayer, 7).has_value());  // no such colony
+    const TurnState before = s;
+    const CommandResult r = preview_buy(s, rules, kPlayer, kColony);
+    REQUIRE(r.ok());
+    CHECK(r.bc == 400);
+    CHECK(r.production == 100);
+    CHECK(same_tables(s, before));
+    s.players.w32(kPlayer, 0x32, 62);
+    CHECK(preview_buy(s, rules, kPlayer, kColony).bc == 338);
 }

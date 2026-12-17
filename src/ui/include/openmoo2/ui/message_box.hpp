@@ -3,12 +3,14 @@
 #pragma once
 // The original's warning box (a picture of the player's own data with a centred paragraph, drawn over a screen): the
 // picture is remapped to the screen palette with the original's colour search, the text uses colours of the remapped
-// ramp (docs/re/planets-list.md "Warning box"). The remake draws it for a map star without listed planets; other box
-// kinds (message with CLOSE, confirmation with YES / NO) are not modelled.
+// ramp (docs/re/planets-list.md "Warning box"). The remake draws it for a map star without listed planets; the notice
+// box with CLOSE and the question box with YES / NO of the colony screens follow below.
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <functional>
 #include <memory>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -19,6 +21,7 @@
 #include "openmoo2/render/sprite.hpp"
 #include "openmoo2/render/text.hpp"
 #include "openmoo2/ui/assets.hpp"
+#include "openmoo2/ui/screen.hpp"
 #include "openmoo2/ui/surface.hpp"
 
 namespace openmoo2::ui {
@@ -39,5 +42,95 @@ struct WarningBoxArt {
 // Draws the box at kWarningBoxAt in light frame `frame` with `text` centred in it.
 void draw_warning_box(Surface& surface, const WarningBoxArt& art, const render::FontSet& fonts, std::string_view text,
                       std::size_t frame);
+
+}  // namespace openmoo2::ui
+
+// ---- the notice and confirmation boxes of the colony screens (docs/re/build-screen.md "Boxes", issue #193) ----------
+namespace openmoo2::ui {
+
+// CONFIRM.LBX: the question box (entry 0, 313 x 227) with YES (entry 1) and NO (entry 2) buttons of two frames.
+struct ConfirmBoxArt {
+    std::optional<formats::PalettePart> palette{};
+    std::shared_ptr<const render::Sprite> box{};
+    std::array<std::shared_ptr<const render::Sprite>, 2> yes{};
+    std::array<std::shared_ptr<const render::Sprite>, 2> no{};
+};
+// TEXTBOX.LBX: the message box of variable height: top (entry 0), body (entry 1, clipped to the text), bottom
+// (entry 2) and the CLOSE button (entry 3, two frames).
+struct NoticeBoxArt {
+    std::optional<formats::PalettePart> palette{};
+    std::shared_ptr<const render::Sprite> top{};
+    std::shared_ptr<const render::Sprite> body{};
+    std::shared_ptr<const render::Sprite> bottom{};
+    std::array<std::shared_ptr<const render::Sprite>, 2> close{};
+};
+
+[[nodiscard]] Expected<std::shared_ptr<const ConfirmBoxArt>, std::string> load_confirm_box_art(Assets& assets);
+[[nodiscard]] Expected<std::shared_ptr<const NoticeBoxArt>, std::string> load_notice_box_art(Assets& assets);
+
+// Geometry of the original's boxes (640 x 480), compared with captures (docs/re/build-screen.md "Boxes").
+inline constexpr render::Point kConfirmBoxAt{161, 117};
+inline constexpr render::Point kConfirmYesAt{235, 302};
+inline constexpr render::Point kConfirmNoAt{345, 302};
+inline constexpr render::Rect kConfirmYesField{235, 302, 52, 22};
+inline constexpr render::Rect kConfirmNoField{345, 302, 52, 22};
+inline constexpr std::int32_t kConfirmTextX = 206;  // the lines are centred in x 206 .. 429
+inline constexpr std::int32_t kConfirmTextWidth = 224;
+inline constexpr std::int32_t kConfirmTextArea = 152;  // the text block is centred in 126 pixels from here
+inline constexpr std::int32_t kConfirmTextMaxHeight = 126;
+inline constexpr std::int32_t kNoticeBoxX = 130;  // over a full-width screen; the galaxy map's box sits at x 84
+inline constexpr std::int32_t kNoticeTextWidth = 339;
+inline constexpr std::size_t kNoticeFont = 3;     // 13 high, lines 15 apart
+inline constexpr std::int32_t kNoticeExtra = 85;  // box height = text height + 85 (top 42 + bottom 43)
+
+// The notice box for a wrapped text of `text_height` pixels: the box's top-left and the position of the CLOSE button.
+struct NoticeLayout {
+    render::Point at{};
+    render::Point close_at{};
+    std::int32_t body_height = 0;  // rows of the body picture between the top and the bottom picture
+};
+[[nodiscard]] NoticeLayout notice_layout(std::int32_t text_height) noexcept;
+
+// The question: YES / NO (the hot keys Y and N, Enter = YES, Escape = NO). `answer` is called once with the choice and
+// the box closes.
+class ConfirmBoxScreen final : public Screen {
+public:
+    using Answer = std::function<void(bool yes)>;
+    ConfirmBoxScreen(std::shared_ptr<const ConfirmBoxArt> art, std::shared_ptr<const render::FontSet> fonts,
+                     std::string text, Answer answer);
+    [[nodiscard]] std::string_view name() const noexcept override { return "confirm-box"; }
+    [[nodiscard]] bool opaque() const noexcept override { return false; }
+    Transition handle(const InputEvent& event) override;
+    void draw(Surface& surface) override;
+
+private:
+    Transition answer(bool yes);
+    std::shared_ptr<const ConfirmBoxArt> art_;
+    std::shared_ptr<const render::FontSet> fonts_;
+    std::string text_;
+    Answer answer_;
+    bool pressed_yes_ = false;
+    bool pressed_no_ = false;
+};
+
+// A notice with a CLOSE button (any click or key closes it).
+class NoticeBoxScreen final : public Screen {
+public:
+    NoticeBoxScreen(std::shared_ptr<const NoticeBoxArt> art, std::shared_ptr<const render::FontSet> fonts,
+                    std::string text);
+    [[nodiscard]] std::string_view name() const noexcept override { return "notice-box"; }
+    [[nodiscard]] bool opaque() const noexcept override { return false; }
+    Transition handle(const InputEvent& event) override;
+    void draw(Surface& surface) override;
+
+private:
+    std::shared_ptr<const NoticeBoxArt> art_;
+    std::shared_ptr<const render::FontSet> fonts_;
+    std::string text_;
+};
+
+// Draws the boxes without a screen (tests, comparison with captures): `palette` is what the box is drawn over.
+void draw_confirm_box(Surface& surface, const ConfirmBoxArt& art, const render::FontSet& fonts, std::string_view text);
+void draw_notice_box(Surface& surface, const NoticeBoxArt& art, const render::FontSet& fonts, std::string_view text);
 
 }  // namespace openmoo2::ui
