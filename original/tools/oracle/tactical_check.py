@@ -86,6 +86,16 @@ def _checks():
         'target_value': (0x2A239, 3, 0, ret32, lambda t, a, s: t.target_value(a[0], a[1], a[2])),
         'pick_ship_target': (0x2A46A, 1, 0, ret16, lambda t, a, s: t.pick_ship_target(a[0])),
         'choose_target': (0x2A4E8, 1, 0, ret16, lambda t, a, s: t.choose_target(a[0])),
+        'dissipator': (0x42A61, 1, 0, ret16, lambda t, a, s: t.dissipator_present(a[0])),
+        'beam_strength': (0x2BA5E, 1, 0, ret16, lambda t, a, s: t.beam_strength(a[0])),
+        'long_beam_strength': (0x2BE25, 1, 0, ret16, lambda t, a, s: t.long_beam_strength(a[0])),
+        'stack_strength': (0x2B1FD, 2, 0, ret16, lambda t, a, s: _out16(t, a[1], t.stack_strength(a[0]))),
+        'retreat_check': (0x2BBA1, 1, 0, ret16, lambda t, a, s: t.retreat_check(a[0])),
+        'side_mode': (0x2C43A, 1, 0, lambda v: v & 0xFF, lambda t, a, s: t.side_mode(a[0])),
+        'role': (0x2A545, 2, 0, ret16, lambda t, a, s: t.role(a[0], a[1])),
+        'ship_fire_target': (0x2ACF9, 3, 0, ret16, lambda t, a, s: _out32(t, a[2], t.ship_fire_target(a[0], a[1]))),
+        'stack_fire_target': (0x2AFA9, 2, 0, ret16, lambda t, a, s: _out32(t, a[1], t.stack_fire_target(a[0]))),
+        'fire_target': (0x2B09E, 2, 0, ret16, lambda t, a, s: t.fire_target(a[0], a[1])),
     }
 
 
@@ -93,6 +103,16 @@ def _beam_mods(t: TM.Tactical, a: list[int], s: list[int]) -> None:
     hit, pct = t.beam_modifiers(TM.s16(a[0]), a[1], a[2] & 0xFFFF, TM.s16(a[3]))
     t.m.w16(s[0], hit)
     t.m.w16(s[1], pct)
+
+
+def _out16(t: TM.Tactical, ptr: int, rv: tuple[int, int]) -> int:
+    t.m.w16(ptr, rv[1])
+    return rv[0]
+
+
+def _out32(t: TM.Tactical, ptr: int, rv: tuple[int, int]) -> int:
+    t.m.w32(ptr, rv[1])
+    return rv[0]
 
 
 def _offsets(t: TM.Tactical, a: list[int]) -> None:
