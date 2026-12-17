@@ -218,6 +218,33 @@ Expected<sim::ReportView, SaveError> to_report_view(const SaveFile& save, std::s
     return view;
 }
 
+std::optional<SaveError> add_system_offers(sim::AudienceView& view, const SaveFile& save, const sim::TurnRules& rules,
+                                           std::string_view name) {
+    auto turn = to_turn_state(save, name);
+    if (!turn) {
+        return turn.error();
+    }
+    view.star_names.clear();
+    for (const Star& star : save.stars) {
+        view.star_names.push_back(star.name);
+    }
+    view.offers.demand_systems.clear();
+    view.offers.gift_systems.clear();
+    if (view.empire == view.viewer || view.empire >= static_cast<std::size_t>(turn->num_players)) {
+        return std::nullopt;
+    }
+    const bool war = save.players[view.viewer].raw[kPlayerTreatyOffset + view.empire] >= 4;
+    for (const int s : sim::systems_to_hand_over(*turn, rules, view.empire, view.viewer)) {
+        view.offers.demand_systems.push_back(static_cast<std::uint8_t>(s));
+    }
+    for (const int s : sim::systems_to_hand_over(*turn, rules, view.viewer, view.empire)) {
+        view.offers.gift_systems.push_back(static_cast<std::uint8_t>(s));
+    }
+    view.offers.demand[7] = !war && !view.offers.demand_systems.empty();
+    view.offers.gift[3] = !view.offers.gift_systems.empty();
+    return std::nullopt;
+}
+
 Expected<sim::CommandResult, SaveError> preview_command(const SaveFile& save, const sim::TurnRules& rules,
                                                         const sim::Command& command, std::string_view name) {
     auto state = to_turn_state(save, name);

@@ -9,21 +9,21 @@ The screen that opens it: [`diplomacy-screen.md`](diplomacy-screen.md); the sibl
 **Marks:** *verified* = reproduced against raw captures (every pixel of the left panel equal in 8 captures of 3 saves, see "Verification"); *static* = read
 in the code only; *hypothesis* = a guess.
 
+**Part 5 (2026-12-17, #189): the list and the detail box are drawn** (section "The list and the detail box", pixel-equal with 8 captures of 3 saves).
+
 **Part 3 (2026-12-17, #189): the panel fill is drawn** and pixel-equal with 8 captures of 3 saves everywhere except the list text and the detail box
 (section "Panel fill"); what remains of the right half: the list text, the detail box (name, picture, description).
 
 **What the remake does today:** the whole **left panel** (portrait with its frame, leader name, title, active spies line, alliances and
-wars block) is pixel-equal to the captures; the header, the arrows and the tabs are drawn at the verified places; **the right half
-(the panel's fill, the technology list, the detail box with its picture and description) is not drawn**: that part is the tech
-review proper and needs the technology tables (categories, names, tree marks, pictures, descriptions) and the rule for which
-technologies are listed; see "Open". The screen opens from the AUDIENCE-like REPORT mode (a click on REPORT, then on a portrait) and
+wars block) is pixel-equal to the captures; the header, the arrows and the tabs are drawn at the verified places; **the right half is drawn too since part 5** (the technology list of the tab, the detail box with its picture and description).
+The screen opens from the AUDIENCE-like REPORT mode (a click on REPORT, then on a portrait) and
 with the start option `--report N` (empire number N, needs `--load`); RETURN, Escape leave, a click on a tab chooses it.
 
 ## Pictures (`RACERPRT.LBX` and `RACES.LBX`, verified unless marked)
 
 - `RACERPRT.LBX` **0**: 640 x 480, palette part 0 + 256 (the screen's palette), drawn at (0, 0); it has **holes** (transparent index 0)
   where the original paints the right panel with filled rectangles in four greens (indices 176 to 179) before the picture
-  (static: the routine fills rectangles, then draws the picture; the rectangles are not reproduced yet).
+  (the routine fills rectangles, then draws the picture; reproduced, see "Panel fill").
 - **1**: 106 x 47, two frames (the RETURN button's frames; the normal one is part of the background; *static*). **2** and **3**:
   13 x 15, the scroll arrows, drawn at (410, 65) and (410, 395) (exact in captures); **4** and **5**: two-frame variants (*static*,
   probably the pressed arrows). **6..9**: the four tabs (100, 53, 63, 76 x 16 pixels, two frames: normal, chosen) at x 216, 318, 373, 438
@@ -99,8 +99,7 @@ Not yet checked: the other three tabs, other saves.
 box from x 222 to 416 and y 60 to 410 with the headings (bright green, larger) and the technologies (dim green, indented by 10 pixels), the
 selected technology brighter and marked with a small tree mark at its left; the detail box on the right (x 434 to 612): the name centred at
 x 523 (top 70) in a framed band, below it a 136 x 120 picture of the technology on a green grid, below that its description wrapped to
-about 170 pixels; the up and down arrows (410, 65) and (410, 395). The panel fill, the exact fonts and colours of the list, the picture's
-place and the description source are **not** measured yet (the right half is not drawn by the remake).
+about 170 pixels; the up and down arrows (410, 65) and (410, 395). (All measured and built in part 5, see below.)
 
 ## Panel fill (verified, 2026-12-17, part 3)
 
@@ -114,18 +113,34 @@ The picture `RACERPRT.LBX` 0 has holes (index 0) over the whole right half; the 
 - **Edges:** the dark right edge 176 at `right + 1` (178 in the rows that are off), the left edge at `left - 1` is 178 (180 in the rows that are off); the
   rows next to the inset rows (the row above the box and the row two above its last one) use the inset position; the row after the last has none.
 
-**Measured for the text (not built yet; captures rp1, r3a: d2 empire 1, d3 empire 1):** the heading of a group starts at x 223 (glyph top at y 64 for the
-first, a taller bold font), entries start at x 233 with a pitch of 13 (first glyph row at 80); a tree mark (a vertical line with a corner arrow) sits left
-of a technology that builds on another one; the glyph colours are 185 (normal), 190 (bright; seen on the entries of a group after the chosen one in r3a)
-and a white that is not in the palette's first 255 (the chosen entry, its group's heading); the scroll arrows are at (410, 65) and (410, 395). The tech
-**description** is in `HELP.LBX` (a help text per technology, the first words are the text under the picture); the picture is `APP_PICS.LBX` entry
-`bVar` of the chosen list record (0x108073 loads `APP_PICS` and draws it at 433, 115, the name at the top of the right half).
+## The list and the detail box (verified, 2026-12-17, part 5)
+
+Pixel-equal with the 8 captures of the saves d1, d2, d3 (all four panels, except the capture's pointer): `ui::draw_report` draws the chosen tab's list and the
+detail box (`tests/ui/report_screen_data_test.cpp`, cases with `select=` and `pal191=`). Only tab ACHIEVEMENTS was captured; the other three tabs use the
+same code and tables (*not captured*: switching the tab with an injected click did not take effect in the headless run).
+
+- **Layout** (`tech_review_page_groups`): the groups follow each other from y 64; a group is a heading line of 16 pixels, 13 per entry and a gap of 6; a group
+  that would end below y 409 starts the next page (the arrows at (410, 65) and (410, 395) turn the pages; *static*, the remake follows). Headings start at x 223,
+  entries at x 233 (indent 10), the entry's click field is 13 pixels high up to x 400.
+- **Fonts and colours** (palette indices): heading font 3, entries font 2, glyph slot colours from three tables: normal `178 185 183 182 184 185 185 186`,
+  chosen `178 191 183 185 187 188 191 191` (heading of the chosen group, the chosen entry and the tree mark), and the same shape with 190 in slot 1 for an
+  application the **viewing (human) empire does not know** (its state byte is not 3). Palette entry 191 pulses (the original cycles three colours over it:
+  captures show (36,130,0), (93,186,12), (101,194,16), (125,219,20), (134,227,24), (158,251,28)); the remake draws it with the screen palette's entry and does not pulse.
+- **Tree mark** of the chosen entry: a vertical line at x 225 from group y + 13 down to the entry's y + 6, a horizontal stroke to x 231 and an arrow head (three
+  pixels up and down, tip at x 231), all in colour 191.
+- **Choosing:** the original chooses the entry **under the pointer** (a hover callback), a click on a tab switches the list. With the pointer outside the list the
+  captures show varying entries (first entry of a group, the last of another: not the last one overall as first assumed); the rule is not understood
+  (the routine selects by click-field ids, which collide with the previous screen's). The remake chooses by pointer and defaults to the **last** entry.
+- **Detail box** (the chosen application): a black 180 x 139 field with the grid picture (`APP_PICS.LBX` 0) at (433, 115) and the application's picture
+  (`APP_PICS.LBX` entry = application number, its palette part 192..255 applied) over it; a fourth fill box (434..611, y 115..254, like the other three);
+  the name (font 4, centred in 176 pixels from x 434, text top y 72, glyph slots as above); the description (`HELP.LBX` record = application number, text from
+  offset 103, font 2, left-aligned from (436, 268), lines 13 apart, wrapped at about 176 pixels, a blank advances by the font's space, a double blank is
+  two spaces). The name is TECHNAME 83 + application, the category headings BILLTEX2 messages.
+- Not drawn / not understood: the pulsing of entry 191, the arrows' enabled look, a tab without any entry (the box would stay empty).
 
 ## Open
 
-- **The right half** (the panel fill is done, see above): the list box with category headings, names, tree marks and highlight, the scroll arrows' use,
-  the detail box (the technology's name, picture and description). Which technologies each tab lists is now known (section above: the reported empire's known technologies, by the fixed category
-  tables); not yet built into the remake. The default selection is the last listed entry (captures).
+- Tabs COLONY, WEAPONS and EQUIPMENT have no capture (the tab click did not register in the headless run); the default choice with the pointer outside the list.
 - The active spies line with spies (the routine that counts them, messages 0x4A and 0x4B with the number), the exact wrap width of the title,
   the vertical centring of the alliances block for more than five lines, the empires counted for alliances and wars (which treaty values,
   whether unmet empires are listed) and the German and other languages.

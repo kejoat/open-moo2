@@ -4,6 +4,7 @@
 // From a parsed save to the diplomacy screen view (docs/re/diplomacy-screen.md): the viewer's list of empires (met ones
 // in empire order, then eliminated ones; at most seven) with the facts of their panels, and the viewer's spy values.
 // Only reads.
+#include <optional>
 #include <string_view>
 
 #include "openmoo2/core/expected.hpp"
@@ -58,6 +59,12 @@ inline constexpr std::size_t kLeaderNameFieldLength = 20;
 [[nodiscard]] Expected<sim::CommandResult, SaveError> preview_command(const SaveFile& save, const sim::TurnRules& rules,
                                                                       const sim::Command& command,
                                                                       std::string_view name = "<save>");
+
+// Fills the system pickers of `view` (the stars the empire may hand over, the stars the player may hand over, the
+// stars' names) and the demand 7 / gift 3 entries' flags; needs the rule tables for the supply range. Only reads the
+// save. Returns the error when the save cannot be turned into a game state.
+[[nodiscard]] std::optional<SaveError> add_system_offers(sim::AudienceView& view, const SaveFile& save,
+                                                         const sim::TurnRules& rules, std::string_view name = "<save>");
 
 // The race report of the empire `empire`: its portrait data, title words and the races it is allied or at war with
 // (docs/re/diplomacy-report.md). Only reads.

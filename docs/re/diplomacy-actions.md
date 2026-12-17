@@ -217,8 +217,23 @@ in a 5 x 5 neighbourhood of the star; an unexplained global `0x192A3E` had to be
 files have the lines `setstar`, `setcolony`, `setship`, `expectstar` for such cases. The AI's own choice of a system for a counter-offer (two lookups in the
 offer assembly, `star_offer` hooks) is still not ported: an AI never asks for a system in the remake.
 
+## Menus of the exchange and the system pickers (part 5, 2026-12-17)
+
+- **Exchange technology** (*verified* by captures of the picker, the question and the answer, three cases pixel-equal in the menu and message areas): the main
+  menu's entry (message 35) opens a picker "what tech interests you?" (JIMTEXT2 message 3) that lists the technologies the empire gives (`take` of every line,
+  the lists above) with "cancel"; picking a line the empire wants something for asks "is it a trade?" (JIMTEXT2 5, entries Agree / Forget It as the counter-offer's) and
+  shows at the bottom the offer (JIMTEXT2 47: leader of the empire, the technology it gives, the one it gets; codes 0x80, 0x85, 0x83 as in this message);
+  Agree sends `ExchangeTech` and shows "the exchange is agreed upon" (JIMTEXT2 49); Forget It sends nothing (*verified*: the player table is unchanged) and returns to
+  the main menu with an empty message line; a line with `give` 0 sends the command at once (the reply 0xAE / 0xAF). Every submenu click clears the greeting
+  at the bottom (captures of the demand menu and the pickers show none); picker items start with two blanks like the menu texts.
+- **System pickers** (demand 7, gift 3, the counter-offer for a system): the original picks on the galaxy map. The remake lists the stars instead (`save::add_system_offers`
+  gives the candidates of `systems_to_hand_over` and the star names; prompts JIMTEXT2 63 / 55, *hypothesis*) and sends `Demand` kind 7 / `OfferGift` kind 3 with the star.
+  The map picker was **not captured**: "Surrender System" stayed dim in the live game shaped for the exchange (the empire has too few colonies / the supply-range condition),
+  so neither the picker's look nor the hand-over could be verified live in this part either.
+
 ## Not done
-- Menu wiring of the exchange, the system pickers and the AI's system counter-offers in the UI (the commands exist).
+- The AI's system counter-offers in the UI (the commands exist) and the map look of the system pickers.
+- Live verification of the system hand-over, a counter-offer for BC and an accepted demand 8 (no shaped state found in this session).
 - The counter-offer question's heading draws one more number from the generator in the original (a coin for the wording):
   not drawn, so the generator state after a counter-offer differs by one step from the original's (and by the reply text's
   two draws after every answer, as in #110).

@@ -25,6 +25,9 @@ constexpr std::size_t kHeaderFont = 4;
 constexpr std::size_t kMsgTreatyHeading = 40, kMsgBreakHeading = 47, kMsgCancel = 46, kMsgCounterHeading = 74;
 constexpr std::size_t kMsgAgree = 69, kMsgForgetIt = 70;
 constexpr std::size_t kMsgDemandHeading = 53, kMsgGiftHeading = 63;
+constexpr std::size_t kMsgExchangeHeading = 3, kMsgExchangeQuestion = 5, kMsgExchangeOffer = 47,
+                      kMsgExchangeAgreed = 49;                     // JIMTEXT2 (the exchange of technology)
+constexpr std::size_t kMsgSystemDemand = 63, kMsgSystemGift = 55;  // JIMTEXT2
 constexpr std::size_t kMsgPreviousPage = 76, kMsgNextPage = 77, kMsgMoneyHeading = 8;  // JIMTEXT2: 8
 constexpr std::size_t kFirstAppName = 83;  // TECHNAME: application a is string 83 + a
 constexpr std::size_t kPickPage = 11;
@@ -120,6 +123,7 @@ const AudienceMenuText* menu_text(const AudienceArt& art, const AudienceState& s
         case AudienceLevel::gift:
             return &art.gift_menu;
         case AudienceLevel::pick:
+        case AudienceLevel::exchange_ask:
             return &state.pick;
         case AudienceLevel::treaty:
             return &art.treaty_menu;
@@ -272,6 +276,24 @@ Expected<std::shared_ptr<const AudienceArt>, std::string> load_audience_art(Asse
     if (auto t = message(jim2, kMsgMoneyHeading)) {
         art->money_heading = *t;
     }
+    if (auto t = message(jim2, kMsgSystemDemand)) {
+        art->system_demand_heading = *t;
+    }
+    if (auto t = message(jim2, kMsgSystemGift)) {
+        art->system_gift_heading = *t;
+    }
+    if (auto t = message(jim2, kMsgExchangeHeading)) {
+        art->exchange_heading = *t;
+    }
+    if (auto t = message(jim2, kMsgExchangeQuestion)) {
+        art->exchange_question = *t;
+    }
+    if (auto t = message(jim2, kMsgExchangeOffer)) {
+        art->exchange_offer = *t;
+    }
+    if (auto t = message(jim2, kMsgExchangeAgreed)) {
+        art->exchange_agreed = *t;
+    }
     if (auto t = message(jim, kMsgPreviousPage)) {
         art->previous_page = *t;
     }
@@ -416,6 +438,11 @@ void AudienceScreen::reset_menu() {
 }
 
 void AudienceScreen::show_reply(const sim::CommandResult& result) {
+    if (std::holds_alternative<sim::ExchangeTech>(last_order_) && result.answer == 1) {
+        state_.message = art_->exchange_agreed;
+        shown_message_ = 0;
+        return;
+    }
     int number = result.reply;
     const bool direct =
         std::holds_alternative<sim::Demand>(last_order_) || std::holds_alternative<sim::OfferGift>(last_order_);
@@ -485,6 +512,7 @@ void AudienceScreen::propose(std::uint8_t kind) {
 // The list of a demand (an empire, a technology) or gift (a technology, an amount): the values and their labels.
 void AudienceScreen::open_pick(bool demand, std::uint8_t kind) {
     pick_is_demand_ = demand;
+    pick_is_exchange_ = false;
     pick_kind_ = kind;
     pick_values_.clear();
     pick_labels_.clear();
@@ -493,7 +521,33 @@ void AudienceScreen::open_pick(bool demand, std::uint8_t kind) {
         const std::size_t at = kFirstAppName + app;
         return at < art_->tech_names.size() ? art_->tech_names[at] : std::format("#{}", app);
     };
-    if (demand && kind <= 2) {
+    const auto system_label = [&](std::uint8_t star) {
+        return star < view_.star_names.size() ? view_.star_names[star] : std::format("#{}", star);
+    };
+    const auto with_leader = [&](const std::string& text) {
+        std::string out;
+        for (const char c : text) {
+            if (static_cast<unsigned char>(c) == 0x80 || static_cast<unsigned char>(c) == 0x84) {
+                out += view_.leader;
+            } else if (static_cast<unsigned char>(c) < 0x80) {
+                out += c;
+            }
+        }
+        return out;
+    };
+    if (demand && kind == 7) {
+        pick_heading_ = with_leader(art_->system_demand_heading);
+        for (const std::uint8_t s : view_.offers.demand_systems) {
+            pick_values_.push_back(s);
+            pick_labels_.push_back(system_label(s));
+        }
+    } else if (!demand && kind == 3) {
+        pick_heading_ = with_leader(art_->system_gift_heading);
+        for (const std::uint8_t s : view_.offers.gift_systems) {
+            pick_values_.push_back(s);
+            pick_labels_.push_back(system_label(s));
+        }
+    } else if (demand && kind <= 2) {
         pick_heading_ = art_->demand_pick_headings[kind];
         for (const std::uint8_t e : view_.offers.demand_empires[kind]) {
             pick_values_.push_back(e);
@@ -523,6 +577,69 @@ void AudienceScreen::open_pick(bool demand, std::uint8_t kind) {
     fill_pick_page();
 }
 
+// The exchange of technology: the picker lists the technologies the empire gives (view_.offers.exchange, in the
+// original's order); a pick with a partner technology asks "is it a trade", a line the empire is not interested in is
+// sent at once.
+void AudienceScreen::open_exchange() {
+    pick_is_demand_ = false;
+    pick_is_exchange_ = true;
+    pick_values_.clear();
+    pick_labels_.clear();
+    pick_page_ = 0;
+    pick_heading_ = art_->exchange_heading;
+    for (std::size_t k = 0; k < view_.offers.exchange.size(); ++k) {
+        const std::size_t at = kFirstAppName + view_.offers.exchange[k].first;
+        pick_values_.push_back(static_cast<std::int32_t>(k));
+        pick_labels_.push_back(at < art_->tech_names.size() ? art_->tech_names[at]
+                                                            : std::format("#{}", view_.offers.exchange[k].first));
+    }
+    state_.level = AudienceLevel::pick;
+    state_.money_pick = false;
+    fill_pick_page();
+}
+
+void AudienceScreen::exchange_picked(std::size_t line) {
+    if (line >= view_.offers.exchange.size()) {
+        return;
+    }
+    const auto [take, give] = view_.offers.exchange[line];
+    const sim::Command command{.player = view_.viewer,
+                               .order = sim::ExchangeTech{.other = view_.empire, .give = give, .take = take}};
+    if (give == 0) {  // the empire has nothing it wants for it: its reply comes at once
+        send_and_show(command, false);
+        return;
+    }
+    const auto name = [&](std::uint16_t app) {
+        const std::size_t at = kFirstAppName + app;
+        return at < art_->tech_names.size() ? art_->tech_names[at] : std::format("#{}", app);
+    };
+    std::string text;
+    for (const char c : art_->exchange_offer) {
+        switch (static_cast<unsigned char>(c)) {
+            case 0x80:
+                text += view_.leader;
+                break;
+            case 0x85:
+                text += name(take);
+                break;
+            case 0x83:
+                text += name(give);
+                break;
+            default:
+                if (static_cast<unsigned char>(c) < 0x80) {
+                    text += c;
+                }
+                break;
+        }
+    }
+    exchange_line_ = line;
+    state_.message = text;
+    shown_message_ = 0;
+    state_.pick = {art_->exchange_question, art_->counter_menu.entries};  // agree, forget it
+    state_.level = AudienceLevel::exchange_ask;
+    reset_menu();
+}
+
 // One page of the list: "previous page" first (after the first page), the items, "next page", then cancel.
 void AudienceScreen::fill_pick_page() {
     AudienceMenuText& menu = state_.pick;
@@ -535,7 +652,7 @@ void AudienceScreen::fill_pick_page() {
         page_values_.push_back(-1);
     }
     for (std::size_t k = first; k < std::min(first + kPickPage, pick_values_.size()); ++k) {
-        menu.entries.push_back(pick_labels_[k]);
+        menu.entries.push_back("  " + pick_labels_[k]);  // the menu texts start with two blanks, so do the items
         page_values_.push_back(pick_values_[k]);
     }
     if (first + kPickPage < pick_values_.size()) {
@@ -559,8 +676,13 @@ void AudienceScreen::pick_chosen(std::size_t entry) {
     }
     if (value == -3) {
         state_.money_pick = false;
-        state_.level = pick_is_demand_ ? AudienceLevel::demand : AudienceLevel::gift;
+        state_.level =
+            pick_is_exchange_ ? AudienceLevel::main : (pick_is_demand_ ? AudienceLevel::demand : AudienceLevel::gift);
         reset_menu();
+        return;
+    }
+    if (pick_is_exchange_) {
+        exchange_picked(static_cast<std::size_t>(value));
         return;
     }
     const std::uint8_t other = view_.empire;
@@ -578,6 +700,7 @@ void AudienceScreen::pick_chosen(std::size_t entry) {
 }
 
 void AudienceScreen::choose(std::size_t entry) {
+    state_.message = " ";  // any click on a menu entry clears the message line (captured: submenus show none)
     const std::uint8_t other = view_.empire;
     const auto player = view_.viewer;
     switch (state_.level) {
@@ -611,8 +734,11 @@ void AudienceScreen::choose(std::size_t entry) {
                 case 43:  // the restricted menu's peace treaty
                     propose(3);
                     break;
+                case 35:
+                    open_exchange();
+                    break;
                 default:
-                    break;  // exchange of technology is not wired yet
+                    break;
             }
             break;
         }
@@ -653,7 +779,7 @@ void AudienceScreen::choose(std::size_t entry) {
             if (entry >= art_->demand_menu.entries.size() - 1) {
                 state_.level = AudienceLevel::main;
                 reset_menu();
-            } else if (entry <= 2 || entry == 6) {
+            } else if (entry <= 2 || entry == 6 || entry == 7) {
                 open_pick(true, static_cast<std::uint8_t>(entry));
             } else {
                 send_and_show(
@@ -665,7 +791,7 @@ void AudienceScreen::choose(std::size_t entry) {
             if (entry >= art_->gift_menu.entries.size() - 1) {
                 state_.level = AudienceLevel::main;
                 reset_menu();
-            } else if (entry == 2 || entry == 4) {
+            } else if (entry == 2 || entry == 3 || entry == 4) {
                 open_pick(false, static_cast<std::uint8_t>(entry));
             } else {
                 send_and_show({.player = player,
@@ -675,6 +801,17 @@ void AudienceScreen::choose(std::size_t entry) {
             break;
         case AudienceLevel::pick:
             pick_chosen(entry);
+            break;
+        case AudienceLevel::exchange_ask:
+            if (entry == 0 && exchange_line_ < view_.offers.exchange.size()) {
+                const auto [take, give] = view_.offers.exchange[exchange_line_];
+                send_and_show(
+                    {.player = player, .order = sim::ExchangeTech{.other = other, .give = give, .take = take}}, false);
+            } else {
+                state_.message = " ";  // "forget it": nothing changes, the message line is empty
+                state_.level = AudienceLevel::main;
+                reset_menu();
+            }
             break;
         case AudienceLevel::counter:
             if (pending_) {

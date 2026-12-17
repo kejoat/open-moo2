@@ -1672,6 +1672,9 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_audience_screen(Session&
     if (!view) {
         return Unexpected<std::string>{view.error().message};
     }
+    if (const auto error = save::add_system_offers(*view, *session.save, make_turn_rules(rules), session.save_name)) {
+        return Unexpected<std::string>{error->message};
+    }
     auto art = ui::load_audience_art(*session.assets, *view);
     if (!art) {
         return Unexpected<std::string>{art.error()};
@@ -1693,7 +1696,8 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_audience_screen(Session&
     handlers.refresh = [&session, empire, pick]() -> std::optional<sim::AudienceView> {
         auto fresh = save::to_audience_view(*session.save, session.viewer, empire, session.rules->diplomacy,
                                             session.rules->research, pick);
-        if (!fresh) {
+        if (!fresh ||
+            save::add_system_offers(*fresh, *session.save, make_turn_rules(*session.rules), session.save_name)) {
             return std::nullopt;
         }
         return std::move(*fresh);
