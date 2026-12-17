@@ -133,6 +133,9 @@ public:
     // index and the job (0 farmers, 1 workers, 2 scientists) of the drop.
     using Jobs = std::function<void(std::uint16_t colony, std::uint8_t pop, std::uint8_t job)>;
     void set_jobs_handler(Jobs jobs) { jobs_ = std::move(jobs); }
+    // The screen is leaving: the app applies the original's rule for an empty queue (issue #199).
+    using Closed = std::function<void(std::uint16_t colony)>;
+    void set_close_handler(Closed closed) { closed_ = std::move(closed); }
     // After a command the app hands over the colony's new view and pictures (nullopt = nothing changed since).
     struct Update {
         sim::ColonyView view;
@@ -144,10 +147,12 @@ public:
     [[nodiscard]] std::optional<std::uint8_t> carried() const noexcept { return carried_; }
 
 private:
+    Transition close();
     sim::ColonyView view_;
     std::shared_ptr<const ColonyScreenArt> art_;
     Buy buy_;
     Jobs jobs_{};
+    Closed closed_{};
     Refresh refresh_{};
     std::optional<std::uint8_t> carried_{};
     Change change_;

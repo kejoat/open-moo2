@@ -163,7 +163,10 @@ TEST_CASE("build screen and boxes: equal to DOSBox captures of the original (nee
             auto art = ui::load_build_screen_art(assets, *colony_view, *view);
             REQUIRE(art);
             std::optional<sim::SetBuildQueue> sent;
-            ui::BuildScreen screen(*view, *art, [&](const sim::SetBuildQueue& c) { sent = c; });
+            ui::BuildScreen screen(*view, *art, [&](const sim::SetBuildQueue& c) -> std::optional<std::size_t> {
+                sent = c;
+                return std::nullopt;
+            });
             std::stringstream list(clicks);
             std::string pair;
             while (std::getline(list, pair, ';')) {

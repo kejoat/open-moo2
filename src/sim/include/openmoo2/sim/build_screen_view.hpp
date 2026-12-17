@@ -59,6 +59,8 @@ struct BuildScreenView {
     // Building 11 is offered while fewer than `free_planets` are queued and the check allows it.
     bool building11_listed = false;
     int free_planets = 0;
+    // Ship records of the viewer that are free now (a new ship item takes one at the click, E 0x21A when none is left).
+    int free_ship_records = 0;
     // The ship list below building 11, in the original's order, gaps as kQueueGap.
     std::vector<BuildListEntry> ships{};
     std::array<std::string, 5> design_names{};  // design slots -50 .. -54 (filled by the save layer)

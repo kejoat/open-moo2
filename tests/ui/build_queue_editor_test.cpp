@@ -17,6 +17,7 @@ sim::BuildScreenView view_with(Queue queue, std::uint16_t bought = 0) {
     v.queue = queue;
     v.bought = bought;
     v.free_planets = 2;
+    v.free_ship_records = 10;
     v.ships = {{sim::kQueueFreighters, false}, {-50, true}, {sim::kQueueColonyShip, false}};
     return v;
 }
@@ -127,4 +128,23 @@ TEST_CASE("build queue editor: OK asks about markers that stand before another i
     const sim::SetBuildQueue c = e.command();
     CHECK(c.colony == 3);
     CHECK(c.items == Queue{kSpy, kE, kE, kE, kE, kE, kE});
+}
+
+TEST_CASE("build queue editor: a new ship item needs a free ship record (the notice at the click, #198)",
+          "[ui][build]") {
+    sim::BuildScreenView v = view_with({kE, kE, kE, kE, kE, kE, kE});
+    v.free_ship_records = 1;
+    ui::BuildQueueEditor e(v);
+    CHECK(e.click_ship(sim::kQueueColonyShip) == ui::BuildNotice::none);
+    CHECK(e.click_ship(sim::kQueueColonyShip) == ui::BuildNotice::no_free_ship);
+    CHECK(e.count_of(sim::kQueueColonyShip) == 1);
+    CHECK(e.click_ship(kSpy) == ui::BuildNotice::none);  // not a ship record
+    // A ship that already holds a record gives it back when the item is dropped.
+    sim::BuildScreenView full = view_with({-120, kE, kE, kE, kE, kE, kE});
+    full.free_ship_records = 0;
+    ui::BuildQueueEditor f(full);
+    CHECK(f.click_ship(sim::kQueueColonyShip) == ui::BuildNotice::no_free_ship);
+    f.click_slot(0);
+    f.click_slot(0);  // pick and click again: removed
+    CHECK(f.click_ship(sim::kQueueColonyShip) == ui::BuildNotice::none);
 }

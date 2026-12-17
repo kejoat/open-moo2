@@ -129,8 +129,9 @@ void draw_build_screen(Surface& surface, const BuildScreenArt& art, const sim::B
 
 class BuildScreen final : public Screen {
 public:
-    // OK: the app sends the command and the screen closes. A refusal is shown by the app as a notice.
-    using Commit = std::function<void(const sim::SetBuildQueue&)>;
+    // OK: the app sends the command and the screen closes. A refused command returns the number of the E string of
+    // the notice to show; the screen then stays open with the edits (issue #198).
+    using Commit = std::function<std::optional<std::size_t>(const sim::SetBuildQueue&)>;
     // BUY (the hot key 'b'): commits the queue and runs the checked buy; returns the box to show, if any.
     using Buy = std::function<Transition(std::uint16_t colony)>;
     BuildScreen(sim::BuildScreenView view, std::shared_ptr<const BuildScreenArt> art, Commit commit, Buy buy = {});
@@ -146,7 +147,7 @@ public:
 private:
     Transition on_ok();
     Transition notice(BuildNotice notice);
-    void finish(bool commit);
+    bool finish(bool commit);  // false: the command was refused, the screen stays open
 
     sim::BuildScreenView view_;
     std::shared_ptr<const BuildScreenArt> art_;
@@ -155,6 +156,7 @@ private:
     BuildQueueEditor editor_;
     BuildScreenState state_{};
     bool leaving_ = false;
+    std::optional<std::size_t> pending_notice_{};
 };
 
 }  // namespace openmoo2::ui

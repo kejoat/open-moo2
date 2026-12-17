@@ -77,7 +77,8 @@ the colony record holds spy, freighters and five empty slots, everything else of
 When the colony screen closes (or switches to another colony) its queue is compacted and an **empty slot 0 becomes
 trade goods** (*verified 2026-12-16*: after a turn that completed the only item, the original opened the colony screen
 by itself with an empty queue; RETURN turned -1 into -2). The colonies list and the build screen opened from it do not
-do this.
+do this. The remake (#199) applies it when the colony screen closes (RETURN, Enter, Escape) on the viewer's own colony: the queue
+is compacted and an empty slot 0 becomes trade goods, through a `SetBuildQueue` command (so it is in the journal).
 
 ## BUY (`colony_buy_checked`, 0xbfc0b)
 

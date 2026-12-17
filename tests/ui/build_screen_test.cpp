@@ -71,9 +71,10 @@ TEST_CASE("build screen: names and descriptions of queue codes", "[ui][build]") 
 TEST_CASE("build screen: OK sends the working copy, CANCEL and a right click send nothing", "[ui][build]") {
     int sent = 0;
     sim::SetBuildQueue last;
-    ui::BuildScreen ok(view(), synthetic_art(), [&](const sim::SetBuildQueue& c) {
+    ui::BuildScreen ok(view(), synthetic_art(), [&](const sim::SetBuildQueue& c) -> std::optional<std::size_t> {
         ++sent;
         last = c;
+        return std::nullopt;
     });
     // a click on the building list entry 2 (id 5 after trade goods and housing; names are equal, order by id)
     ok.handle(click(20, 20 + 19 * 2));
@@ -96,11 +97,17 @@ TEST_CASE("build screen: OK sends the working copy, CANCEL and a right click sen
     CHECK(ok.tick().kind == ui::Transition::Kind::pop);
 
     int cancelled = 0;
-    ui::BuildScreen cancel(view(), synthetic_art(), [&](const sim::SetBuildQueue&) { ++cancelled; });
+    ui::BuildScreen cancel(view(), synthetic_art(), [&](const sim::SetBuildQueue&) -> std::optional<std::size_t> {
+        ++cancelled;
+        return std::nullopt;
+    });
     cancel.handle(click(20, 20 + 19 * 2));
     cancel.handle(click(500, 455));  // CANCEL
     CHECK(cancel.tick().kind == ui::Transition::Kind::pop);
-    ui::BuildScreen right(view(), synthetic_art(), [&](const sim::SetBuildQueue&) { ++cancelled; });
+    ui::BuildScreen right(view(), synthetic_art(), [&](const sim::SetBuildQueue&) -> std::optional<std::size_t> {
+        ++cancelled;
+        return std::nullopt;
+    });
     right.handle(click(100, 100, ui::MouseButton::right));
     CHECK(right.tick().kind == ui::Transition::Kind::pop);
     CHECK(cancelled == 0);

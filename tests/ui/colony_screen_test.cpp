@@ -264,6 +264,29 @@ TEST_CASE("colony screen: RETURN, Enter and Escape go back, nothing else changes
     CHECK(screen.handle(key).kind == ui::Transition::Kind::stay);
 }
 
+TEST_CASE("colony screen: leaving tells the app, once per way out (the empty-queue rule, #199)", "[ui][colony]") {
+    content::DataFiles files(test::make_colony_data("openmoo2-colony-close"));
+    ui::Assets assets(files);
+    auto art = ui::load_colony_screen_art(assets, drawn_colony());
+    REQUIRE(art);
+    ui::ColonyScreen screen(drawn_colony(), *art);
+    std::vector<std::uint16_t> closed;
+    screen.set_close_handler([&closed](std::uint16_t colony) { closed.push_back(colony); });
+    ui::InputEvent key;
+    key.key = ui::Key::space;
+    (void)screen.handle(key);
+    CHECK(closed.empty());
+    key.key = ui::Key::enter;
+    (void)screen.handle(key);
+    key.key = ui::Key::escape;
+    (void)screen.handle(key);
+    ui::InputEvent click;
+    click.type = ui::InputEvent::Type::mouse_down;
+    click.pos = {560, 464};
+    (void)screen.handle(click);
+    CHECK(closed.size() == 3);
+}
+
 TEST_CASE("colony screen: a production row of more than 8 icons is squeezed", "[ui][colony]") {
     content::DataFiles files(test::make_colony_data("openmoo2-colony-squeeze"));
     ui::Assets assets(files);

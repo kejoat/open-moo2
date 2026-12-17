@@ -160,6 +160,14 @@ the lane flags): the old statement "ships are never stopped for range" holds onl
 * **Colony ship landing**: arrival does not colonize. A colony ship that arrives at a star with a free planet makes the game open a
   planet-selection popup (title names the colony ship and the system) for the human at the next refresh (*verified live 2026-12-15*, the turn click does not
   finish before the popup is closed); the AI lands its colony ships from its own fleet planner (0x10192b, not read).
+  **With a colonise order** (planets list, ship word +0x24 = 1, +0x1C = planet; #202, *verified live 2026-12-17*, English 1.31): a ship
+  that is **on its way** and arrives in the turn gets no planet popup; after the turn the game asks a question naming the
+  preselected planet (YES / NO). YES founds the colony on that planet at once (colony slot reserved for the empire, planet and star
+  marks, the ship record freed: mode 5, +0x1C = 0xFFFF, +0x24 = 0, star word 0xFFFF), the colony screen opens on the new colony and
+  leaves it with an empty queue (trade goods, last-completed item -1). A ship that **already sits at the star** when the order is
+  given never arrives: three turns later the colony ship still had the order and no colony existed. NO was not tried.
+  The remake (`run_turn`, after the last step) counts the question as YES for a human colony ship (ship kind 1) that was in mode 1 or
+  2 before the turn and is in orbit at the planet's star after it; the outpost ship's order is not modelled (not verified).
 * **Contact**: not an arrival effect. The pair contact and the "known" markers are recomputed every turn from the colonies and their
   ranges (0xeb192, `contact_recalc`; diplomacy.md); fleets meeting at a star do not create contact (hypothesis from the code, not
   tested live).

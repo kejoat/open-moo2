@@ -282,6 +282,11 @@ verified in the headless remake (`move 0 7 87 8`: the start colony ship to a pla
 steps 1 to 3 and 5 and the message after the order (the confirmations count as YES, a refused trip is only logged), the
 rebuilt icons are drawn from the new game state.
 
+**When the order is carried out (#202, *verified live* 2026-12-17).** Not in the turn that gives it when the ship is already at the
+star (no arrival, no colony after three turns). A ship that flies to the star arrives, and after that turn the original asks
+whether to colonise the preselected planet; YES founds the colony (details: [`fleet-movement.md`](fleet-movement.md) "Colony ship
+landing"). The remake founds it after the turn without asking.
+
 A click on a row's ship icon (`planets_list_undo_send`) cancels the order: the ship is re-routed to where it was heading
 before (its own star, or the nearest star) after a confirmation (H 0x14d / 0x14e); a ship that cannot be selected gets a
 message (H 0x149 / 0x14a). The remake **does not order**: rows are not clickable for orders; the orders belong to the
