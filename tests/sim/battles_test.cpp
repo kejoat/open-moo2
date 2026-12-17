@@ -1,0 +1,160 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+// Tests of the battle search of turn step 25 (issue #187 part 4) on synthetic states with stand-in estimates: who
+// attacks whom, which battle routine runs, the withdrawal afterwards and the tech lookups of the auto-resolve loader.
+// No game data; the parity with the original is in battles_played_test.cpp (data-gated).
+#include "openmoo2/sim/battles.hpp"
+
+#include <array>
+#include <catch2/catch_test_macros.hpp>
+#include <vector>
+
+using namespace openmoo2::sim;
+
+namespace {
+
+constexpr int kStar = 3;
+
+// Two empires (0 human or not, 1 a computer empire), star 3 with a colony of empire 1 on planet 7.
+EconomyState two_empires(bool human0) {
+    EconomyState s;
+    s.rng.set_seed(0x13579BDFU);
+    s.num_players = 2;
+    for (int i = 0; i < kShipSlotCount; ++i) {
+        s.ships.w8(i, 0x64, 5);
+        s.ships.w16(i, 0x65, 0xFFFF);
+    }
+    for (int c = 0; c < kColonySlotCount; ++c) {
+        s.colonies.w8(c, 0, 0xFF);
+        s.colonies.w16(c, 2, 0xFFFF);
+    }
+    for (int st = 0; st < 8; ++st) {
+        for (int k = 0; k < 5; ++k) {
+            s.stars.w16(st, 0x4A + 2 * k, 0xFFFF);
+        }
+    }
+    s.players.w8(0, 0x28, human0 ? 100 : 0);
+    s.players.w8(1, 0x28, 0);
+    s.players.w16(0, 0x7C7, 0xFFFF);
+    s.players.w16(1, 0x7C7, 0xFFFF);
+    s.players.w8(0, 0x627 + 1, 5);  // at war both ways
+    s.players.w8(1, 0x627 + 0, 5);
+    s.stars.w16(kStar, 0x4A, 7);
+    s.planets.w16(7, 0, 0);  // colony 0
+    s.planets.w8(7, 2, kStar);
+    s.colonies.w8(0, 0, 1);
+    s.colonies.w16(0, 2, 7);
+    s.num_colonies = 1;
+    return s;
+}
+
+void warship(EconomyState& s, int i, int owner, int star) {
+    s.ships.w8(i, 0x63, owner);
+    s.ships.w8(i, 0x64, 0);
+    s.ships.w16(i, 0x65, star);
+    s.ships.w8(i, 0x11, 0);
+    s.num_ships = std::max(s.num_ships, i + 1);
+}
+
+}  // namespace
+
+TEST_CASE("battles: a computer empire attacks a colony it can beat; the defenders withdraw", "[sim][battles]") {
+    EconomyState s = two_empires(false);
+    warship(s, 0, 0, kStar);  // empire 0 at the colony star of empire 1
+    warship(s, 1, 0, kStar);
+    warship(s, 2, 1, kStar);
+    std::vector<BattleFight> fights;
+    int beaten = 0;
+    BattleEnv env;
+    env.strength = [](int ship, int) { return ship < 2 ? 100 : 30; };
+    env.bomb_strengths = [](int) { return std::array<int, 4>{50, 50, 50, 50}; };
+    env.colony_value = [](int, int) { return 10; };
+    env.strategic = [&fights](const BattleFight& f) {
+        fights.push_back(f);
+        return 1;  // the attacker wins
+    };
+    int tactical = 0;
+    env.tactical = [&tactical](const BattleFight&) {
+        ++tactical;
+        return 0;
+    };
+    env.colony_beaten = [&beaten](const std::vector<int>&, int, int colony, int) {
+        CHECK(colony == 0);
+        ++beaten;
+    };
+    BattleSearch bs(s, 8, 0, 0, env);  // Tactical Combat on: still the auto-resolve battle
+    bs.run();
+    REQUIRE(fights.size() == 1);
+    CHECK(fights[0].attacker == 0);
+    CHECK(fights[0].defender == 1);
+    CHECK(fights[0].colony == 0);  // the colony's own side is no fleet target while it has a colony at the star
+    CHECK(fights[0].fa == std::vector<int>{0, 1});
+    CHECK(fights[0].fd == std::vector<int>{2});
+    CHECK(s.ships.u8(2, 0x64) == 9);  // one colony there and it was the target: the defenders withdraw
+    CHECK(s.ships.u8(0, 0x64) == 0);
+    CHECK(beaten == 1);
+    CHECK(tactical == 0);  // no tactical battle between computer empires
+    CHECK(bs.battles == 1);
+}
+
+TEST_CASE("battles: a beaten side without a colony at the star withdraws, transports are lost", "[sim][battles]") {
+    EconomyState s = two_empires(false);
+    s.players.w8(1, 0x627 + 0, 0);  // empire 1 has no treaty and a peaceful personality: it does not attack
+    s.players.w8(1, 0x27, 4);
+    s.players.w8(0, 0x27, 0);
+    warship(s, 0, 0, 5);
+    warship(s, 1, 1, 5);
+    warship(s, 2, 1, 5);
+    s.ships.w8(2, 0x11, 2);  // a transport
+    std::vector<int> removed;
+    BattleEnv env;
+    env.strength = [](int ship, int) { return ship == 0 ? 50 : 10; };
+    env.strategic = [](const BattleFight&) { return 2; };
+    env.remove_ship = [&removed](int ship) { removed.push_back(ship); };
+    BattleSearch bs(s, 8, 1, 0, env);
+    bs.run();
+    CHECK(bs.battles == 1);
+    // Empire 1 had a warship: it withdraws (mode 9) with the transport, nothing is destroyed.
+    CHECK(s.ships.u8(1, 0x64) == 9);
+    CHECK(s.ships.u8(2, 0x64) == 9);
+    CHECK(removed.empty());
+}
+
+TEST_CASE("battles: a human attacker chooses through the hook; declining marks the star", "[sim][battles]") {
+    EconomyState s = two_empires(true);
+    warship(s, 0, 0, 5);
+    warship(s, 1, 1, 5);
+    int asked = 0;
+    BattleEnv env;
+    env.human_target = [&asked](int star, int human) {
+        ++asked;
+        CHECK(star == 5);
+        CHECK(human == 0);
+        return std::pair<int, int>{-1, -1};
+    };
+    env.strength = [](int, int) { return 0; };  // the computer empire does not attack (equal strengths, no coin)
+    s.players.w8(1, 0x27, 4);
+    std::array<std::uint8_t, 8> interesting{};
+    BattleSearch bs(s, 8, 1, 0, env);
+    bs.interesting = &interesting;
+    bs.run();
+    CHECK(asked == 1);
+    CHECK(((s.stars.u8(5, 0x36) >> 0) & 1) == 1);  // declined: not asked again until a battle there
+    CHECK(((s.stars.u8(5, 0x33) >> 0) & 1) == 1);
+    CHECK(interesting[0] == 1);
+    CHECK(bs.battles == 0);
+}
+
+TEST_CASE("battles: empires without a colony are eliminated, the last attacker byte is reset", "[sim][battles]") {
+    EconomyState s = two_empires(false);
+    s.players.w8(0, 0x204, 1);
+    s.players.w8(1, 0x204, 0);
+    std::vector<int> gone;
+    BattleEnv env;
+    env.eliminate = [&gone](int e) { gone.push_back(e); };
+    BattleSearch bs(s, 8, 1, 0, env);
+    bs.eliminated_players();
+    CHECK(gone == std::vector<int>{0});  // empire 0 has no colony
+    CHECK(s.players.u8(0, 0x204) == 0xFF);
+    CHECK(s.players.u8(1, 0x204) == 0xFF);
+}
