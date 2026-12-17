@@ -118,6 +118,9 @@ public:
 
     // ---- retreat and supply recall ----
     void remove_ship(int slot);
+    // An officer goes back to the hire pool (0x944A3) or leaves the game (0x941C6).
+    void leader_release(int lid);
+    void leader_dismiss(int lid);
     // false = a trip loop of the planner would not end.
     [[nodiscard]] bool retreat_pass();
     [[nodiscard]] bool recall_pass();
@@ -130,8 +133,6 @@ private:
     const MovementRules& r_;
     const LeaderRules& lr_;
 
-    void leader_release(int lid);
-    void leader_dismiss(int lid);
     void lose_leader(int ship, std::array<int, 3>& stat, bool release_first);
     [[nodiscard]] bool known(int player, int tech) const;
 };

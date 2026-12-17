@@ -5,7 +5,7 @@
 openmoo2_add_module(sim SOURCES src/player_view.cpp src/galaxy_rules.cpp src/galaxy_generator.cpp
     src/economy_rules.cpp src/economy.cpp src/economy_growth.cpp src/economy_empire.cpp src/economy_turn.cpp
     src/economy_production.cpp src/commands.cpp src/commands_diplomacy.cpp src/diplomacy_player.cpp src/build_screen_view.cpp src/combat_rules.cpp src/combat_core.cpp src/combat_damage.cpp src/combat_missile.cpp
-    src/combat_auto.cpp src/combat_strategic.cpp src/combat_special.cpp src/ground.cpp src/combat_ground.cpp
+    src/combat_auto.cpp src/combat_strategic.cpp src/battles.cpp src/combat_special.cpp src/ground.cpp src/combat_ground.cpp
     src/tactical_geometry.cpp src/tactical_ai.cpp src/tactical_play.cpp src/tactical_turn.cpp src/tactical_text.cpp
     src/research_rules.cpp src/research.cpp src/diplomacy_rules.cpp src/diplomacy.cpp src/diplomacy_ai.cpp
     src/diplomacy_talk.cpp src/espionage_rules.cpp src/espionage.cpp src/leader_rules.cpp src/leaders.cpp

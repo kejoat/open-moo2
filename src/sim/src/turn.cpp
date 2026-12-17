@@ -56,7 +56,9 @@ const std::array<StepInfo, kTurnStepCount> kSteps = {{
     {23, "absorb_pass", K::ported, "star hand-over marks and absorption are effects"},
     {24, "frame_stack_pop", K::ui_only, "no game effect"},
     {25, "turn_battle_search", K::partial,
-     "the retreat pass and the star discoveries at the end; battle list shuffle, opponent pick and battle are not"},
+     "battles (#187): targets, the auto-resolve battle on the campaign tables, retreats, discoveries; the tactical "
+     "battle and the human's choice are hooks; the attack on a beaten colony, colony destruction and the recalculation "
+     "after a lost defence building are not ported"},
     {26, "fn_determine_event", K::ported, ""},
     {27, "leader_crew_training_step", K::ported, "crew experience of the empire's ships (#141)"},
     {28, "event_turn_effects", K::ported, ""},
@@ -663,6 +665,149 @@ void land_colony_ships(Ctx& c, const std::vector<int>& candidates) {
     }
 }
 
+// ---- step 25: the battles, the retreat pass, the star discoveries, eliminated empires (#187) ----
+// Effects of source "battles": kind 1 a battle (attacker, defender, star, colony, result), 2 an attack on a beaten
+// colony (not ported: colony, result), 3 the end-of-combat message (star, colony flags, result), 4 a lost defence
+// building (colony, kind; the colony recalculation is not ported), 5 a colony destroyed after the battle (not
+// ported), 6 a monster's state update (side, other), 7 Antaran bookkeeping (hull, defence), 8 the beaten guardian
+// of the extra star (empire), 9 an eliminated empire (not ported beyond the flag), 10 a tactical battle fought by the
+// auto-resolve (no hook).
+void battle_relations(Ctx& c, EconomyState& st, int amount, int a, int b, int kind, int star, int flag) {
+    TurnState& ts = c.ts;
+    std::swap(ts.diplomacy.core.players, st.players);
+    std::swap(ts.diplomacy.core.rng, st.rng);
+    {
+        Diplomacy d(ts.diplomacy, c.r.diplomacy, c.r.research);
+        d.relation_event(amount, a, b, kind, star, flag);
+    }
+    std::swap(ts.diplomacy.core.rng, st.rng);
+    std::swap(ts.diplomacy.core.players, st.players);
+    for (const auto& e : ts.diplomacy.effects) {
+        c.effect("diplomacy", {static_cast<std::int64_t>(e.kind), e.a, e.b});
+    }
+    ts.diplomacy.effects.clear();
+}
+
+void battle_step(Ctx& c) {
+    TurnState& ts = c.ts;
+    StarPresence presence;
+    with_ai(c, [&c, &ts, &presence](Ai& ai) {
+        EconomyState& st = ai.state();
+        AiFleetEnv env = fleet_env(c);
+        ts.movement_shell.restrict_mode = ts.diplomacy.flux_state;
+        AiFleets fl(ai, ts.movement_shell, c.r.movement, c.r.leaders, ts.ai_fleet_data, env);
+        const bool flux = ts.diplomacy.flux_state == 2 || ts.diplomacy.flux_state == 4 || ts.diplomacy.flux_state == 6;
+        CampaignCombatEnv ce;
+        ce.remove_ship = [&fl](int ship) { fl.remove_campaign_ship(ship); };
+        ce.officer_pool = [&fl](int l) { fl.officer_to_pool(l); };
+        ce.officer_remove = [&fl](int l) { fl.officer_dismiss(l); };
+        ce.relations = [&c, &st](int amount, int a, int b, int kind, int star, int flag) {
+            battle_relations(c, st, amount, a, b, kind, star, flag);
+        };
+        ce.refresh_ship = [&ai](int ship) { ai.refresh_strategic_ship(ship); };
+        ce.design_structure = [&ai](int ship) { return ai.ship_design_structure(ship); };
+        ce.officer_level = [&ai](int l) { return ai.economy().officer_level(l); };
+        ce.building_lost = [&c, &ts](int colony, int kind) {
+            c.effect("battles", {4, colony, kind});
+            ts.notes.emplace_back("colony " + std::to_string(colony) +
+                                  " lost a defence building in a battle: its recalculation is not ported");
+        };
+        ce.message = [&c](int, int, int star, int flags, int result) { c.effect("battles", {3, star, flags, result}); };
+        ce.destroy_colony = [&c, &ts](int colony) {
+            c.effect("battles", {5, colony});
+            ts.notes.emplace_back("colony " + std::to_string(colony) + " was destroyed in a battle: not ported");
+        };
+        ce.monster = [&c](int side, int, int other) { c.effect("battles", {6, side, other}); };
+        ce.antaran = [&c](int hull, bool defence) { c.effect("battles", {7, hull, defence ? 1 : 0}); };
+        BattleEnv be;
+        be.strength = [&ai](int ship, int foe) { return ai.strength_now(ship, foe, false); };
+        be.bomb_strengths = [&ai](int ship) { return ai.bomb_strengths_now(ship); };
+        be.orbital_base = [&ai](int col, int p) { return ai.orbital_base(col, p); };
+        be.ground_defence = [&ai](int col, int p) { return ai.planet_defence(col, p); };
+        be.colony_value = [&fl](int col, int p) { return fl.target_colony_value(col, p); };
+        be.remove_ship = ce.remove_ship;
+        be.officer_pool = ce.officer_pool;
+        be.officer_remove = ce.officer_remove;
+        be.flux_running = [flux] { return flux; };
+        be.human_target = [&c, &ts, &st](int star, int human) {
+            return c.hooks.battle_target ? c.hooks.battle_target(ts, st, star, human) : std::pair<int, int>{-1, -1};
+        };
+        const auto strategic = [&c, &ts, &st, ce](const BattleFight& f) {
+            const int r = campaign_strategic_combat(st, f, ts.num_stars, ts.options.tactical_combat_off, c.r.combat,
+                                                    c.r.design, ce);
+            c.effect("battles", {1, f.attacker, f.defender, f.star, f.colony, r});
+            return r;
+        };
+        be.strategic = strategic;
+        be.tactical = [&c, &ts, &st, strategic](const BattleFight& f) {
+            if (c.hooks.tactical_battle) {
+                const int r = c.hooks.tactical_battle(ts, st, f);
+                c.effect("battles", {1, f.attacker, f.defender, f.star, f.colony, r});
+                return r;
+            }
+            c.effect("battles", {10, f.attacker, f.defender, f.star});
+            ts.notes.emplace_back("a tactical battle at star " + std::to_string(f.star) +
+                                  " was fought by the auto-resolve (no tactical battle hook)");
+            return strategic(f);
+        };
+        be.colony_beaten = [&c, &ts](const std::vector<int>&, int, int colony, int result) {
+            c.effect("battles", {2, colony, result});
+            ts.notes.emplace_back("the attack on beaten colony " + std::to_string(colony) + " is not ported");
+        };
+        be.orion_leader = [&c](int empire) { c.effect("battles", {8, empire}); };
+        BattleSearch bs(st, ts.num_stars, ts.options.tactical_combat_off, ts.game_mode, be);
+        bs.interesting = &ts.interesting;
+        bs.current_player = &ts.current_player;
+        bs.run();
+        // The star discoveries read the presence marks as the battles left them.
+        const auto n = static_cast<std::size_t>(std::max(ts.num_stars, 0));
+        presence.ship.assign(n, {});
+        presence.monsters.assign(n, 0);
+        for (std::size_t s = 0; s < n && s < bs.presence.player.size(); ++s) {
+            for (std::size_t e = 0; e < 8; ++e) {
+                presence.ship[s][e] = bs.presence.player[s][e * kBattlePresenceBytes + 6];
+            }
+            presence.monsters[s] = bs.presence.nonplayer[s];
+        }
+    });
+    std::vector<int> withdrawing;
+    for (int i = 0; i < ts.num_ships; ++i) {
+        if (ts.ships.u8(i, kShModeByte) == 9) {
+            withdrawing.push_back(i);
+        }
+    }
+    if (!with_movement(c, [](Movement& m) { return m.retreat_pass(); })) {
+        c.fail("movement", "a trip loop the original would not leave");
+    }
+    // The move order of a withdrawing group with a colony or outpost ship (kind 1 or 4) also clears their target
+    // planet (0xA1C0D; the movement port only reports it), as AiFleets::set_destination does.
+    for (const int i : withdrawing) {
+        const int kind = ts.ships.u8(i, kShKindByte);
+        const int mode = ts.ships.u8(i, kShModeByte);
+        if ((kind == 1 || kind == 4) && mode <= 2) {
+            ts.ships.w16(i, kShColoniseWord, 0xFFFF);
+            ts.ships.w16(i, kShColoniseFlag, 0);
+        }
+    }
+    DiscoveryEffects fx;
+    fx.join = [&c](int star, int empire) {
+        bool ok = false;
+        with_ai(c, [&](Ai& ai) { ok = ai.join_colony(star, empire); });
+        return ok;
+    };
+    fx.artifacts = [&c](int empire) { with_research(c, [empire](Research& r) { r.artifact_technologies(empire); }); };
+    star_discoveries(ts, c.r.small, presence, fx);
+    with_ai(c, [&c, &ts](Ai& ai) {
+        BattleEnv be;
+        be.eliminate = [&c, &ts](int empire) {
+            c.effect("battles", {9, empire});
+            ts.notes.emplace_back("empire " + std::to_string(empire) + " has no colony left: elimination not ported");
+        };
+        BattleSearch bs(ai.state(), ts.num_stars, ts.options.tactical_combat_off, ts.game_mode, be);
+        bs.eliminated_players();
+    });
+}
+
 }  // namespace
 
 const std::array<StepInfo, kTurnStepCount>& turn_steps() {
@@ -834,24 +979,9 @@ TurnReport run_turn(TurnState& ts, const TurnRules& rules, const TurnHooks& hook
                         return true;
                     });
                     break;
-                case kStepTurnBattleSearch: {
-                    // The presence of the ships is read before the battles and used after them.
-                    const StarPresence presence = star_presence(ts);
-                    if (!with_movement(c, [](Movement& m) { return m.retreat_pass(); })) {
-                        c.fail("movement", "a trip loop the original would not leave");
-                    }
-                    DiscoveryEffects fx;
-                    fx.join = [&c](int star, int empire) {
-                        bool ok = false;
-                        with_ai(c, [&](Ai& ai) { ok = ai.join_colony(star, empire); });
-                        return ok;
-                    };
-                    fx.artifacts = [&c](int empire) {
-                        with_research(c, [empire](Research& r) { r.artifact_technologies(empire); });
-                    };
-                    star_discoveries(ts, c.r.small, presence, fx);
+                case kStepTurnBattleSearch:
+                    battle_step(c);
                     break;
-                }
                 case kStepLeaderCrewTrainingStep:
                     crew_training(ts, c.r.small, c.r.leaders);
                     break;

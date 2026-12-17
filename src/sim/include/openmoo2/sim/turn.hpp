@@ -25,6 +25,7 @@
 #include "openmoo2/sim/ai.hpp"
 #include "openmoo2/sim/ai_fleets.hpp"
 #include "openmoo2/sim/ai_rules.hpp"
+#include "openmoo2/sim/battles.hpp"
 #include "openmoo2/sim/combat_rules.hpp"
 #include "openmoo2/sim/council.hpp"
 #include "openmoo2/sim/council_rules.hpp"
@@ -263,6 +264,13 @@ struct TurnHooks {
     std::function<void(TurnState&, int player)> after_player_research{};
     // Step 46: a council convenes. The session (speeches, votes) needs the human; without a hook nothing happens.
     StepFn council_session{};
+    // Step 25, the battles (docs/re/turn-sequence.md section 9). The tables of the step are those of `tables` (lent
+    // for the step). The select-combat dialog of a human who may attack at a star: (side, colony) to attack, (-1, -1)
+    // none; without a hook the human does not attack (the AI's and the monsters' attacks on the human still happen).
+    std::function<std::pair<int, int>(TurnState&, EconomyState& tables, int star, int human)> battle_target{};
+    // A battle with a human side while Tactical Combat is on: returns the original's 16-bit result (> 0 the attacker
+    // won). Without a hook the auto-resolve battle is fought instead and a note is made.
+    std::function<int(TurnState&, EconomyState& tables, const BattleFight&)> tactical_battle{};
     // Called before and after every step that runs (the parity test compares draws and resyncs the generator there).
     std::function<void(TurnState&, int step)> before_step{};
     std::function<void(TurnState&, const StepRun&)> after_step{};

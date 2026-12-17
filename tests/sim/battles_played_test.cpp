@@ -1,0 +1,218 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+// Data-gated test of the battles of turn step 25 (issue #187 part 4, docs/re/turn-sequence.md section 9): the cases of
+// original/tools/oracle/battle_search_ref.py hold a save, the save after the original's steps 5 and 25 (run in the
+// routine oracle) and the draws and stand-in calls of the original. The C++ loop runs the same two steps (the human's
+// answers in the select-combat dialog and the results of tactical battles are replayed from the case) and must end
+// with the same draws, random state and tables. Runs only when OPENMOO2_BATTLE_CASES names a folder of cases (the
+// player's data: never in the repository).
+#include <algorithm>
+#include <array>
+#include <catch2/catch_test_macros.hpp>
+#include <cstdlib>
+#include <deque>
+#include <filesystem>
+#include <fstream>
+#include <iostream>
+#include <sstream>
+#include <string>
+#include <vector>
+
+#include "openmoo2/content/rule_set.hpp"
+#include "openmoo2/save/turn_state.hpp"
+#include "openmoo2/sim/turn.hpp"
+
+using namespace openmoo2;
+using namespace openmoo2::sim;
+namespace fs = std::filesystem;
+
+namespace {
+
+std::string env_value(const char* name) {
+#ifdef _WIN32
+    char* buffer = nullptr;
+    std::size_t length = 0;
+    std::string value;
+    if (_dupenv_s(&buffer, &length, name) == 0 && buffer != nullptr) {
+        value = buffer;
+        std::free(buffer);  // NOLINT(cppcoreguidelines-no-malloc,cppcoreguidelines-owning-memory)
+    }
+    return value;
+#else
+    const char* v = std::getenv(name);  // NOLINT(concurrency-mt-unsafe): read once in a test
+    return v == nullptr ? std::string{} : std::string{v};
+#endif
+}
+
+struct BattleCase {
+    std::string fight;
+    int tactical_off = 1;
+    std::uint32_t end = 0;
+    std::vector<std::uint32_t> draws;
+    std::deque<std::array<int, 4>> human;  // star, player, side, colony
+    std::deque<int> tactical;
+    std::vector<std::vector<std::string>> calls;
+};
+
+BattleCase read_case(const fs::path& path) {
+    BattleCase c;
+    std::ifstream in(path);
+    std::string line;
+    while (std::getline(in, line)) {
+        std::istringstream ls(line);
+        std::string key;
+        ls >> key;
+        if (key == "tactical_off") {
+            ls >> c.tactical_off;
+        } else if (key == "fight") {
+            ls >> c.fight;
+        } else if (key == "end") {
+            std::string hex;
+            ls >> hex;
+            c.end = static_cast<std::uint32_t>(std::stoul(hex, nullptr, 16));
+        } else if (key == "draw") {
+            std::uint32_t n = 0;
+            ls >> n;
+            c.draws.push_back(n);
+        } else if (key == "human_answer") {
+            std::array<int, 4> a{};
+            ls >> a[0] >> a[1] >> a[2] >> a[3];
+            c.human.push_back(a);
+        } else if (key == "tactical_result") {
+            int r = 0;
+            ls >> r;
+            c.tactical.push_back(r);
+        } else if (key == "call") {
+            std::vector<std::string> v;
+            std::string w;
+            while (ls >> w) {
+                v.push_back(w);
+            }
+            c.calls.push_back(v);
+        }
+    }
+    return c;
+}
+
+constexpr int kTables = 7;
+const char* const kTableNames[kTables] = {"players", "colonies", "planets", "stars", "leaders", "events", "ships"};
+
+std::array<const RecordTable*, kTables> tables_of(const TurnState& t) {
+    return {&t.players, &t.colonies, &t.planets, &t.stars, &t.leaders, &t.events, &t.ships};
+}
+
+// Bytes that differ, with the first few printed.
+std::size_t compare_tables(const std::string& name, const TurnState& ours, const TurnState& orig) {
+    std::size_t total = 0;
+    const auto a = tables_of(ours);
+    const auto b = tables_of(orig);
+    for (std::size_t t = 0; t < static_cast<std::size_t>(kTables); ++t) {
+        const auto& x = a[t]->bytes();
+        const auto& y = b[t]->bytes();
+        const auto rec = static_cast<std::size_t>(a[t]->record_size());
+        std::size_t shown = 0;
+        for (std::size_t i = 0; i < std::min(x.size(), y.size()); ++i) {
+            if (x[i] != y[i]) {
+                ++total;
+                if (shown++ < 6) {
+                    std::cout << "  " << name << ": " << kTableNames[t] << " record " << i / rec << " +0x" << std::hex
+                              << i % rec << std::dec << ": C++ " << int(x[i]) << " original " << int(y[i]) << "\n";
+                }
+            }
+        }
+    }
+    return total;
+}
+
+}  // namespace
+
+TEST_CASE("battles: step 25 equals the original's battle search on the oracle cases", "[turn][battles][data]") {
+    const std::string dir = env_value("OPENMOO2_BATTLE_CASES");
+    if (dir.empty()) {
+        SKIP("OPENMOO2_BATTLE_CASES is not set");
+    }
+    const auto file =
+        content::load_rule_set(fs::path(OPENMOO2_SOURCE_DIR) / "data" / "rules", content::kClassicRuleSet);
+    REQUIRE(file.has_value());
+    const auto rules = TurnRules::from_rule_file(*file);
+    REQUIRE(rules.has_value());
+    std::vector<fs::path> cases;
+    for (const auto& e : fs::directory_iterator(dir)) {
+        if (e.path().extension() == ".case") {
+            cases.push_back(e.path());
+        }
+    }
+    std::sort(cases.begin(), cases.end());
+    REQUIRE_FALSE(cases.empty());
+    int equal = 0, run = 0, battles = 0;
+    for (const auto& path : cases) {
+        const std::string name = path.stem().string();
+        BattleCase bc = read_case(path);
+        if (bc.fight != "real") {
+            continue;  // the cases with a stand-in battle routine are for the search alone (not this test)
+        }
+        const auto before = save::read_save_file(fs::path(dir) / (name + ".GAM"));
+        const auto after = save::read_save_file(fs::path(dir) / (name + ".after.GAM"));
+        REQUIRE(before.has_value());
+        REQUIRE(after.has_value());
+        auto loaded = save::to_turn_state(*before, name);
+        auto wanted = save::to_turn_state(*after, name + ".after");
+        REQUIRE(loaded.has_value());
+        REQUIRE(wanted.has_value());
+        TurnState ts = std::move(*loaded);
+        const TurnState orig = std::move(*wanted);
+        ts.options.tactical_combat_off = bc.tactical_off;  // the reference run sets the option, not the save
+        TurnHooks hooks;
+        for (int k = 1; k <= kTurnStepCount; ++k) {
+            if (k != 5 && k != kStepTurnBattleSearch) {
+                hooks.replace[static_cast<std::size_t>(k)] = [](TurnState&) {};
+            }
+        }
+        hooks.battle_target = [&bc](TurnState&, EconomyState&, int star, int human) {
+            if (bc.human.empty()) {
+                return std::pair<int, int>{-1, -1};
+            }
+            const auto a = bc.human.front();
+            bc.human.pop_front();
+            CHECK(a[0] == star);
+            CHECK(a[1] == human);
+            return std::pair<int, int>{a[2], a[3]};
+        };
+        hooks.tactical_battle = [&bc](TurnState&, EconomyState&, const BattleFight&) {
+            if (bc.tactical.empty()) {
+                return 0;
+            }
+            const int r = bc.tactical.front();
+            bc.tactical.pop_front();
+            return r;
+        };
+        const TurnReport rep = run_turn(ts, *rules, hooks);
+        ++run;
+        std::vector<std::uint32_t> got;
+        for (const Draw& d : ts.draws) {
+            got.push_back(d.n);
+        }
+        std::size_t first = 0;
+        while (first < got.size() && first < bc.draws.size() && got[first] == bc.draws[first]) {
+            ++first;
+        }
+        const std::size_t diff = compare_tables(name, ts, orig);
+        const bool same =
+            rep.ok && got == bc.draws && ts.rng.seed() == bc.end && diff == 0 && ts.interesting == orig.interesting;
+        int fights = 0;
+        for (const auto& e : ts.effects) {
+            fights += e.source == "battles" && !e.v.empty() && e.v[0] == 1 ? 1 : 0;
+        }
+        battles += fights;
+        std::cout << "battle case " << name << ": " << (same ? "EQUAL" : "differs") << ", draws " << got.size() << "/"
+                  << bc.draws.size() << " (first difference at " << first << "), table bytes " << diff << ", battles "
+                  << fights << (rep.ok ? "" : ", " + rep.error) << "\n";
+        if (!same && first < bc.draws.size()) {
+            std::cout << "  draw " << first << ": C++ " << (first < got.size() ? static_cast<long>(got[first]) : -1L)
+                      << " original " << bc.draws[first] << "\n";
+        }
+        equal += same ? 1 : 0;
+        CHECK(same);
+    }
+    std::cout << "battle cases: " << equal << " of " << run << " equal, " << battles << " battles\n";
+}
