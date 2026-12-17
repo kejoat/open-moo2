@@ -6,6 +6,7 @@
 #include <format>
 
 #include "openmoo2/core/game_format.hpp"
+#include "openmoo2/ui/colour_finder.hpp"
 
 namespace openmoo2::ui {
 namespace {
@@ -147,6 +148,33 @@ Expected<std::shared_ptr<const ScoreArt>, std::string> load_score_art(Assets& as
         return fail(background.error());
     }
     art->background = *background;
+    // The race icons are pictures of the colony screens' palette (FONTS.LBX palette 1); on this screen their colours
+    // are looked up in the screen palette, as the original does for pictures made for another palette.
+    std::array<std::uint8_t, 256> icon_remap{};
+    for (std::size_t i = 0; i < icon_remap.size(); ++i) {
+        icon_remap[i] = static_cast<std::uint8_t>(i);
+    }
+    if (art->palette) {
+        formats::Vga6Palette screen{};
+        for (std::size_t i = 0; i < art->palette->colours.size() && art->palette->start + i < screen.size(); ++i) {
+            screen[art->palette->start + i] = art->palette->colours[i];
+        }
+        if (auto colony_palette = assets.font_palette(1)) {
+            const ColourFinder finder(screen);
+            for (std::size_t i = 1; i < icon_remap.size(); ++i) {
+                icon_remap[i] = finder.closest((*colony_palette)->colours[i]);
+            }
+        } else {
+            return fail(colony_palette.error());
+        }
+    }
+    const auto remapped = [&](const std::shared_ptr<const render::Sprite>& sprite) {
+        render::Sprite copy = *sprite;
+        for (std::uint8_t& value : copy.bytes) {
+            value = icon_remap[value];
+        }
+        return std::make_shared<const render::Sprite>(std::move(copy));
+    };
     auto cross = assets.sprite(kScoreArchive, kScoreCross);
     if (!cross) {
         return fail(cross.error());
@@ -164,14 +192,14 @@ Expected<std::shared_ptr<const ScoreArt>, std::string> load_score_art(Assets& as
             if (!icon) {
                 return fail(icon.error());
             }
-            jobs[job] = *icon;
+            jobs[job] = remapped(*icon);
         }
         art->pop_icons.push_back(jobs);
         auto gold = assets.sprite(kRaceIconArchive, r * 13 + 12);
         if (!gold) {
             return fail(gold.error());
         }
-        art->gold_icons.push_back(*gold);
+        art->gold_icons.push_back(remapped(*gold));
     }
     auto estrings = assets.e_strings();
     if (!estrings) {
@@ -264,9 +292,20 @@ void draw_score(Surface& surface, const ScoreArt& art, const sim::ScoreView& vie
     y += 67;
     const std::string& cap = view.captured_colonists == 1 ? art.one_captured : art.many_captured;
     row(surface, fonts, y, with_number(cap, view.captured_colonists), view.parts.captured);
+    // The gold icons show the races the colonists were taken from: the eliminated empires' races side by side (the
+    // original counts them per race), else the own race.
     const int icons = std::min(sim::kScoreMaxIcons, view.captured_colonists);
+    std::vector<std::size_t> sources;
+    for (const sim::ScoreEliminated& e : view.eliminated) {
+        sources.push_back(static_cast<std::size_t>(e.race));
+    }
+    if (sources.empty()) {
+        sources.push_back(static_cast<std::size_t>(view.race));
+    }
     for (int i = 0; i < icons; ++i) {
-        const std::size_t race = std::min<std::size_t>(static_cast<std::size_t>(view.race), art.gold_icons.size() - 1);
+        const std::size_t race =
+            std::min(sources[static_cast<std::size_t>(i) * sources.size() / static_cast<std::size_t>(icons)],
+                     art.gold_icons.size() - 1);
         if (race < art.gold_icons.size() && art.gold_icons[race]) {
             surface.draw(*art.gold_icons[race], {kLeft - 3 + i * 22, y + 15});
         }

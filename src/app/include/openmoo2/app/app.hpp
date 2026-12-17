@@ -24,6 +24,7 @@
 #include "openmoo2/render/scaling.hpp"
 #include "openmoo2/save/sidecar.hpp"
 #include "openmoo2/sim/commands.hpp"
+#include "openmoo2/sim/council_view.hpp"
 #include "openmoo2/sim/galaxy.hpp"
 #include "openmoo2/sim/hall_of_fame.hpp"
 #include "openmoo2/sim/new_game.hpp"
@@ -124,6 +125,9 @@ struct Session {
     // The sound sink and the video fit for the ending clips (set by run(); null = no clips are played).
     audio::AudioSink* audio_sink = nullptr;
     ui::VideoFit video_fit = ui::VideoFit::native;
+    // The human's decisions at a council that convenes in the next turn end (from the council screen): end_turn hands
+    // them to the turn and clears them. Without one a convened council is skipped (the headless paths).
+    std::optional<sim::CouncilPlan> council_plan{};
     // What follows the end of the game: the main menu (set by run(); empty = the end screens just close).
     std::function<ui::Transition()> main_menu{};
     std::uint16_t viewer = 0;  // the player the screens show the game for
@@ -205,6 +209,24 @@ void arm_research_prompt(Session& session, ui::Screen& map);
 // The end-of-game checks of the original's turn_advance, run on the state after the turn (no human left, one empire
 // left, Antares, council winner; modes 0 and 1 only). Clears the per-empire "message shown" bytes as the original does.
 [[nodiscard]] GameEnd check_game_end(sim::TurnState& state, const sim::TurnRules& rules);
+
+// A galactic council that convenes at the next turn end, as the screens show it: the view after the AI votes and the
+// state the outcome for each choice of the human is computed from.
+struct CouncilPreview {
+    sim::CouncilView view;
+    sim::CouncilState snapshot;
+    sim::CouncilRules rules;
+};
+
+// Runs the next turn end on a copy of the game up to the AI votes of a council and returns what the human sees there;
+// nullopt when no council convenes or the human takes no part. The game itself is not changed (same random draws as the
+// real turn, so the shown votes are the ones the turn will count).
+[[nodiscard]] Expected<std::optional<CouncilPreview>, std::string> preview_council(Session& session);
+
+// The council screen for `preview`; when the human has answered, his plan goes into `session.council_plan` and `then`
+// supplies the transition that ends the turn (the screen is replaced by what it returns).
+[[nodiscard]] Expected<std::unique_ptr<ui::Screen>, std::string> open_council_screen(
+    Session& session, CouncilPreview preview, std::function<ui::Transition()> then);
 
 // The screen sequence of the end of the game for `session.game_end` (clips of its ending, the score screen of every
 // empire in `session.end_scores`, then the hall of fame), entering each score into the hall file. `finish` is what

@@ -76,6 +76,7 @@
 #include "openmoo2/ui/build_screen.hpp"
 #include "openmoo2/ui/colonies_list_screen.hpp"
 #include "openmoo2/ui/colony_screen.hpp"
+#include "openmoo2/ui/council_screen.hpp"
 #include "openmoo2/ui/fleet_panel.hpp"
 #include "openmoo2/ui/fleets_screen.hpp"
 #include "openmoo2/ui/galaxy_map.hpp"
@@ -721,8 +722,9 @@ Expected<std::unique_ptr<ui::Screen>, std::string> build_galaxy_map(Session& ses
         }
         return ui::Transition::push(std::move(*screen));
     });
-    // The TURN button ends the turn and shows the map of the new state in place of this one.
-    map->set_turn_handler([&session, name]() -> ui::Transition {
+    // The TURN button ends the turn and shows the map of the new state in place of this one. When a galactic council
+    // convenes in this turn end, the council screen comes first (the human's vote and answer go into the turn).
+    const auto run_turn = [&session, name]() -> ui::Transition {
         if (const std::string err = end_turn(session); !err.empty()) {
             OPENMOO2_LOG_ERROR("app", "{}", err);
             return ui::Transition::stay();
@@ -742,6 +744,19 @@ Expected<std::unique_ptr<ui::Screen>, std::string> build_galaxy_map(Session& ses
             OPENMOO2_LOG_ERROR("app", "{}", flow.error());
         }
         return ui::Transition::replace(std::move(*next));
+    };
+    map->set_turn_handler([&session, run_turn]() -> ui::Transition {
+        auto preview = preview_council(session);
+        if (!preview) {
+            OPENMOO2_LOG_WARN("app", "{}", preview.error());
+        } else if (*preview) {
+            auto council = open_council_screen(session, std::move(**preview), run_turn);
+            if (council) {
+                return ui::Transition::replace(std::move(*council));
+            }
+            OPENMOO2_LOG_WARN("app", "{}", council.error());
+        }
+        return run_turn();
     });
     return std::unique_ptr<ui::Screen>{std::move(map)};
 }
@@ -827,7 +842,10 @@ GameEnd check_game_end(sim::TurnState& state, const sim::TurnRules& rules) {
     }
     if (over && end.reason.empty()) {
         end.reason = "the council ruling is accepted";
-        end.ending = ui::EndingCase::council_self_turn_end;
+        // The accepted ruling: the winner's clips play at the answer, the other empires get the loser clip at the next
+        // turn end (docs/re/videos.md "Endings").
+        end.ending =
+            co.winner == co.current ? ui::EndingCase::council_won_by_self : ui::EndingCase::council_won_by_other;
     }
     // The Antares clips play only for a human empire that took the star.
     if (end.ending == ui::EndingCase::antaran_homeworld) {
@@ -1249,16 +1267,86 @@ void prepare_end_of_game(Session& session, const sim::TurnState& state, const Ga
 
 }  // namespace
 
-std::string end_turn(Session& session) {
-    OPENMOO2_LOG_SCOPE("app::end_turn", "save={}", session.save_name);
+namespace {
+
+// The turn state of the loaded save with everything the turn needs from the player's data (nebula pictures, the texts
+// of the AI's designs); shared by the turn and by the council preview.
+struct PreparedTurn {
+    std::unique_ptr<sim::TurnState> state;
+    sim::TurnRules rules;
+};
+
+Expected<PreparedTurn, std::string> prepare_turn(Session& session) {
     if (!session.save || !session.rules) {
-        return "end turn: no save or rule tables are loaded";
+        return Unexpected<std::string>{"end turn: no save or rule tables are loaded"};
     }
     auto state = save::to_turn_state(*session.save, session.save_name);
     if (!state) {
-        return state.error().message;
+        return Unexpected<std::string>{state.error().message};
     }
-    const sim::TurnRules rules = make_turn_rules(*session.rules, active_rule_options(session));
+    PreparedTurn prepared{std::make_unique<sim::TurnState>(std::move(*state)),
+                          make_turn_rules(*session.rules, active_rule_options(session))};
+    sim::TurnState& ts = *prepared.state;
+    // The nebula pictures are not in a save: the movement step reads them from the player's data.
+    if (session.files) {
+        auto galaxy = save::to_game_state(*session.save, session.save_name);
+        if (!galaxy) {
+            return Unexpected<std::string>{galaxy.error().message};
+        }
+        auto nebulae = load_movement_nebulae(*session.files, *galaxy);
+        if (!nebulae) {
+            return Unexpected<std::string>{std::format("end turn: {}", nebulae.error())};
+        }
+        ts.movement_shell.nebulae = std::move(*nebulae);
+    }
+    // The texts the AI's design routines copy into designs come from the player's own data (hull class names of the
+    // six start designs; the sixth is also the colony ship's name).
+    fill_ship_texts(session, ts);
+    if (session.files) {
+        if (auto names = content::load_ship_names(*session.files)) {
+            ts.ship_names = std::move(*names);
+        }
+    }
+    return prepared;
+}
+
+}  // namespace
+
+Expected<std::optional<CouncilPreview>, std::string> preview_council(Session& session) {
+    OPENMOO2_LOG_SCOPE("app::preview_council", "save={}", session.save_name);
+    auto prepared = prepare_turn(session);
+    if (!prepared) {
+        return Unexpected<std::string>{prepared.error()};
+    }
+    sim::TurnState& state = *prepared->state;
+    state.council_preview = true;
+    const sim::TurnReport report = sim::run_turn(state, prepared->rules);
+    if (!report.ok) {
+        return Unexpected<std::string>{std::format("council preview: {}", report.error)};
+    }
+    if (!state.council_snapshot) {
+        return std::optional<CouncilPreview>{};
+    }
+    const sim::CouncilState& snap = *state.council_snapshot;
+    // The meeting needs the human only when he is alive and takes part (a voter or a candidate).
+    const bool alive = snap.players.u8(snap.current, 0x24) == 0 && snap.players.u8(snap.current, kControlByte) == 100;
+    if (!alive) {
+        return std::optional<CouncilPreview>{};
+    }
+    return std::optional<CouncilPreview>{CouncilPreview{sim::council_view(snap, prepared->rules.council),
+                                                        *state.council_snapshot, prepared->rules.council}};
+}
+
+std::string end_turn(Session& session) {
+    OPENMOO2_LOG_SCOPE("app::end_turn", "save={}", session.save_name);
+    auto prepared = prepare_turn(session);
+    if (!prepared) {
+        return prepared.error();
+    }
+    auto state = std::move(prepared->state);
+    const sim::TurnRules rules = std::move(prepared->rules);
+    state->council_plan = session.council_plan;
+    session.council_plan.reset();
     const std::int64_t stardate_before = state->stardate;
     // The auto-save comes first and writes the state before the turn (turn_advance of the original: game modes 0 and 1,
     // stardate x 10 a multiple of 4, slot 10).
@@ -1278,26 +1366,6 @@ std::string end_turn(Session& session) {
             OPENMOO2_LOG_WARN("app", "auto-save of every turn: {}", err);
         } else {
             OPENMOO2_LOG_INFO("app", "auto-save of every turn written to {}", log::path_str(path));
-        }
-    }
-    // The nebula pictures are not in a save: the movement step reads them from the player's data.
-    if (session.files) {
-        auto galaxy = save::to_game_state(*session.save, session.save_name);
-        if (!galaxy) {
-            return galaxy.error().message;
-        }
-        auto nebulae = load_movement_nebulae(*session.files, *galaxy);
-        if (!nebulae) {
-            return std::format("end turn: {}", nebulae.error());
-        }
-        state->movement_shell.nebulae = std::move(*nebulae);
-    }
-    // The texts the AI's design routines copy into designs come from the player's own data (hull class names of the
-    // six start designs; the sixth is also the colony ship's name).
-    fill_ship_texts(session, *state);
-    if (session.files) {
-        if (auto names = content::load_ship_names(*session.files)) {
-            state->ship_names = std::move(*names);
         }
     }
     const sim::TurnReport report = sim::run_turn(*state, rules);
@@ -2131,6 +2199,28 @@ void save_hall(const Session& session, const sim::HallOfFame& hall) {
 }
 
 }  // namespace
+
+Expected<std::unique_ptr<ui::Screen>, std::string> open_council_screen(Session& session, CouncilPreview preview,
+                                                                       std::function<ui::Transition()> then) {
+    OPENMOO2_LOG_SCOPE("app::open_council_screen", "candidates={},{}", preview.view.candidate[0],
+                       preview.view.candidate[1]);
+    if (!session.assets) {
+        return Unexpected<std::string>{"council screen: no data folder is open"};
+    }
+    auto art = ui::load_council_art(*session.assets, preview.view);
+    if (!art) {
+        return Unexpected<std::string>{art.error()};
+    }
+    auto shared = std::make_shared<const CouncilPreview>(std::move(preview));
+    return std::unique_ptr<ui::Screen>{std::make_unique<ui::CouncilScreen>(
+        shared->view, std::move(*art),
+        [shared](int vote) { return sim::council_outcome(shared->snapshot, shared->rules, vote); },
+        [&session, then = std::move(then)](int vote, int answer) -> ui::Transition {
+            session.council_plan = sim::CouncilPlan{vote, answer};
+            OPENMOO2_LOG_INFO("app", "council: the human votes {} and answers {}", vote, answer);
+            return then();
+        })};
+}
 
 Expected<std::unique_ptr<ui::Screen>, std::string> open_hall_of_fame(Session& session) {
     OPENMOO2_LOG_SCOPE("app::open_hall_of_fame", "file={}", log::path_str(session.hall_file));
