@@ -218,3 +218,69 @@ TEST_CASE("leaders: a changed rule value is noticed by the cases (negative contr
     CHECK(changed([](LeaderRules& r) { r.shuffle_a_swaps += 1; }) > 0);
     CHECK(changed([](LeaderRules& r) { r.range_base += 1; }) > 0);
 }
+
+TEST_CASE("leaders: a computer empire sends its idle leaders to the best ship and the best star (#211)", "[leaders]") {
+    const LeaderRules rules = classic_leader_rules();
+    LeaderState s;
+    s.num_players = 2;
+    s.num_stars = 3;
+    for (int st = 0; st < 3; ++st) {
+        for (int p = 0; p < 8; ++p) {
+            s.stars.w8(st, 0x42 + p, 0xFF);
+        }
+    }
+    for (int l = 0; l < kLeaderSlotCount; ++l) {
+        s.leaders.w8(l, 0x3A, 0xFF);
+        s.leaders.w16(l, 0x35, 0xFFFF);
+    }
+    for (int sh = 0; sh < 4; ++sh) {
+        s.ships.w8(sh, 0x63, 1);
+        s.ships.w16(sh, 0x74, 0xFFFF);
+        s.ships.w16(sh, 0x67, 100 + (sh == 3 ? 50 : 0));
+        s.ships.w16(sh, 0x69, 100);
+    }
+    // Ship 2 is the best: as good in every design byte and the larger value word; ship 1 belongs to empire 0.
+    s.ships.w16(0, 0x72, 10);
+    s.ships.w16(1, 0x72, 90);
+    s.ships.w8(1, 0x63, 0);
+    s.ships.w16(2, 0x72, 20);
+    s.ships.w8(2, 0x10, 1);
+    s.ships.w16(3, 0x72, 30);
+    // Officer 5 is idle, officer 6 is on ship 0 (a better ship 3 is elsewhere); colony leader 7 is idle with the
+    // population skill.
+    for (const int l : {5, 6, 7}) {
+        s.leaders.w8(l, 0x3A, 1);
+        s.leaders.w8(l, 0x39, 0);
+    }
+    s.leaders.w8(7, 0x23, 1);
+    s.leaders.w32(7, 0x2A, 0x10);
+    RecordTable colonies{kColonyRecord, kColonySlotCount};
+    RecordTable planets{kPlanetRecord, kPlanetSlotCount};
+    for (int c = 0; c < 2; ++c) {
+        colonies.w8(c, 0, 1);
+        colonies.w16(c, 2, c);
+        planets.w8(c, 2, c == 0 ? 0 : 2);
+        colonies.w8(c, 0xA, c == 0 ? 4 : 7);
+    }
+    s.players.w16(1, 0x29, 0);
+    LeaderAssignTables t;
+    t.colonies = &colonies;
+    t.planets = &planets;
+    t.num_colonies = 2;
+    t.num_ships = 4;
+    Leaders l(s, rules);
+    // Officer 6 on ship 0 first: it is the scan's choice for the idle officer 5 otherwise.
+    s.leaders.w8(6, 0x39, 1);
+    s.leaders.w16(6, 0x35, 0);
+    s.ships.w16(0, 0x74, 6);
+    l.ai_assign(1, t);
+    CHECK(s.leaders.i16(7, 0x35) == 2);  // the star with the larger population
+    CHECK(s.leaders.u8(7, 0x39) == 1);
+    CHECK(s.leaders.u8(7, 0x37) == 5);  // not the capital's star
+    CHECK(s.stars.u8(2, 0x42 + 1) == 7);
+    CHECK(s.leaders.i16(6, 0x35) == 2);  // moved to the better ship at the same place, no travel
+    CHECK(s.leaders.u8(6, 0x37) == 0);
+    CHECK(s.ships.i16(0, 0x74) == -1);
+    CHECK(s.leaders.i16(5, 0x35) == 3);  // the idle officer takes the best ship left
+    CHECK(s.leaders.u8(5, 0x37) == 5);
+}

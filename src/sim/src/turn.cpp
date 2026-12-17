@@ -35,7 +35,7 @@ const std::array<StepInfo, kTurnStepCount> kSteps = {{
     {8, "diplomacy_turn_begin", K::ported, ""},
     {9, "diplomacy_ai_planner_pass", K::ported, ""},
     {10, "diplomacy_attitude_drift", K::ported, ""},
-    {11, "ai_leader_turn", K::partial, "offers and rescues ported; the per-AI assignment is not"},
+    {11, "ai_leader_turn", K::ported, "offers, rescues and the per-AI assignment of idle leaders (#211)"},
     {12, "ai_empire_needs", K::ported,
      "needs pass (#140) on the ship strengths of step 5 (hook ai_ship_strengths overrides)"},
     {13, "ai_colony_planner_pass", K::partial,
@@ -1175,9 +1175,26 @@ TurnReport run_turn(TurnState& ts, const TurnRules& rules, const TurnHooks& hook
                 case kStepDiplomacyAttitudeDrift:
                     with_diplomacy(c, [](Diplomacy& d) { d.attitude_drift(); });
                     break;
-                case kStepAiLeaderTurn:
-                    with_leaders(c, [](Leaders& l) { l.ai_offers(); });
+                case kStepAiLeaderTurn: {
+                    // Offers and rescues, then per computer empire (highest first) the assignment of its idle leaders
+                    // on the AI data pass's tables of step 5 (#211).
+                    LeaderAssignTables t;
+                    t.colonies = &ts.colonies;
+                    t.planets = &ts.planets;
+                    t.num_colonies = ts.num_colonies;
+                    t.num_ships = ts.num_ships;
+                    t.colony_info = ts.ai_data.colony;
+                    t.star_counts = ts.ai_data.star;
+                    with_leaders(c, [&ts, &t](Leaders& l) {
+                        l.ai_offers();
+                        for (int p = ts.num_players - 1; p >= 0; --p) {
+                            if (ts.leader_state.players.u8(p, kCtl) != kHumanCtl) {
+                                l.ai_assign(p, t);
+                            }
+                        }
+                    });
                     break;
+                }
                 case kStepAiResearchPass:
                     ai_research_pass(c);
                     break;

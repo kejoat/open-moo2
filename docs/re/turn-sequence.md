@@ -437,7 +437,7 @@ replace is the handler set in `start_new_game`.
 | 12, 13 | `Ai::compute_empire_needs` (into `TurnState::ai_needs`, on `TurnState::ai_strengths` of step 5), `Ai::planner_pass` with `Ai::plan_empire` (empire building planner, ship design draws, part 4a) |
 | 20, 25, 29 | `Movement::movement_pass`; `Movement::retreat_pass`; `Movement::recall_pass` (messages and special-star effects land in `effects`, source `movement`) |
 | 6, 8, 9, 10, 44, 45 | `Diplomacy`: pending actions, turn begin, AI planner pass, attitude drift, AI messages, turn end (`turn_start`) |
-| 11, 36, 37, 47 | `Leaders`: AI offers and rescues, experience pass, timers, one offer roll per empire (empire 0 first) |
+| 11, 36, 37, 47 | `Leaders`: AI offers and rescues followed by the AI's assignment of idle leaders (`ai_assign`, #211), experience pass, timers, one offer roll per empire (empire 0 first) |
 | 16 | the empire rating table again (`AiFleets::empire_ratings`, up to 100 `rnd(2)`; the `ai_ratings` hook replaces it), then `Research::ai_select_target` per living AI, highest first |
 | 21, 41 | `Espionage::turn`; after the contact hook point `release_lost_contacts` |
 | 22, 30, 34 | `Economy`: `apply_all_colony_changes` and the two `all_colony_calculations` passes; in step 22 a completed building runs the building routine (`Economy::add_building`, 0x13FD9) and every completion closes the queue's gaps (`close_queue_gaps`, 0xBAA3B), a completed building id 45 recounts the other empires' fleet travel times (`Movement::recompute_etas`) after the step (#192 part 3) |

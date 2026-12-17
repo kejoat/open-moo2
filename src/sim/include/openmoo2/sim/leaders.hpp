@@ -8,6 +8,7 @@
 // (original/tools/leaders.py) byte for byte. A leader is `leader record N` (0..66); texts never appear.
 #include <cstdint>
 #include <functional>
+#include <span>
 #include <vector>
 
 #include "openmoo2/sim/economy.hpp"
@@ -25,6 +26,17 @@ struct LeaderEffect {
     int a = 0;
     int b = 0;
     friend bool operator==(const LeaderEffect&, const LeaderEffect&) = default;
+};
+
+// What the AI's assignment of its idle leaders (end of turn step 11, #211) reads besides the leader state: the colony
+// and planet tables and the AI data pass's tables of step 5 (7 bytes per colony, 0x31 bytes per star).
+struct LeaderAssignTables {
+    const RecordTable* colonies = nullptr;
+    const RecordTable* planets = nullptr;
+    int num_colonies = 0;
+    int num_ships = 0;
+    std::span<const std::uint8_t> colony_info{};
+    std::span<const std::uint8_t> star_counts{};
 };
 
 struct LeaderState {
@@ -83,6 +95,10 @@ public:
     [[nodiscard]] bool ai_wants_leader(int player, int lid) const;
     bool rescue_marooned(int star, int player);
     void ai_offers();
+    // The computer empire `player` sends its idle leaders (leader records from the highest down): an idle officer to
+    // the best of its ships without an officer, an officer on a ship to a better ship at the same place, an idle colony
+    // leader to the star where its skills count most (docs/re/leaders.md section 11).
+    void ai_assign(int player, const LeaderAssignTables& t);
     void initial_offers();
     // One turn's leader steps in the original's order.
     void turn();
@@ -99,6 +115,11 @@ private:
     [[nodiscard]] bool famous_of(int player) const;
     void effect(LeaderEffectKind k, int a, int b = 0) { s_.effects.push_back({k, a, b}); }
     [[nodiscard]] bool may_gain(int player, int tech) const { return !s_.tech_gate || s_.tech_gate(player, tech); }
+    [[nodiscard]] bool better_ship(int best, int ship) const;
+    [[nodiscard]] int ship_travel(int lid, int ship) const;
+    void ai_assign_officer(int player, int lid, const LeaderAssignTables& t);
+    void ai_move_officer(int player, int lid, const LeaderAssignTables& t);
+    void ai_assign_colony_leader(int player, int lid, const LeaderAssignTables& t);
 
     LeaderState& s_;
     const LeaderRules& r_;

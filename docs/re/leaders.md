@@ -18,7 +18,8 @@ code only.
 | Experience gain, level up, release reset, offer timers, travel timers | **verified** (oracle, live) |
 | Hire, offer replacement, gift technologies, hire cost, AI decision to hire | **verified** (oracle, live) |
 | Release, death, unassign, assign to ship / colony, marooned leaders, start-of-game offers | **verified** (oracle) |
-| AI assignment of idle leaders (which ship / colony), combat experience amounts, human screens | static |
+| AI assignment of idle leaders (which ship / colony, section 11) | static, ported; turn-verified by the AI lockstep (2026-12-17) |
+| Combat experience amounts, human screens | static |
 | Skill table with the role of every skill | roles taken from the consumers (code), see section 9 |
 
 ## 1. State of a leader record
@@ -43,9 +44,9 @@ Counts used by every limit (`count_kind`): leaders of one kind whose employer is
 
 ## 2. Order inside a turn
 
-The turn driver calls, in this order (relative to each other): the AI's offer decisions and rescues, then the other turn
-steps, then the experience pass, the timers, the AI's assignment of idle leaders (static) and **last, once per empire,
-empire 0 first, the offer roll**. The human's pending offer is shown at the end of the turn (a popup); rejecting it leaves the
+The turn driver calls, in this order (relative to each other): the AI's offer decisions and rescues followed by the AI's
+assignment of idle leaders (both turn step 11, section 11), then the other turn steps, then the experience pass, the timers
+and **last, once per empire, empire 0 first, the offer roll**. The human's pending offer is shown at the end of the turn (a popup); rejecting it leaves the
 leader offered (status 4), accepting pays the cost and hires.
 
 ## 3. The offer roll (empire p, once per turn)
@@ -202,3 +203,25 @@ hook (`tech_gate`, the research port's `may_get`).
 `original/tools/leaders_unit_cases.py` from the model: 40 invented worlds, about 2,350 operations covering every function above, with the
 result, generator state, all changed table bytes and effects) and has a negative control (changed rule values make the cases fail).
 Data-gated: see section 4 of [`council.md`](council.md) "C++ port" (one case file and one test for all four ports).
+
+## 11. AI assignment of idle leaders (turn step 11, issue #211)
+
+The routine of turn step 11 (`ai_leader_turn`, 0xD7439) ends, after the offer decisions and the rescues, with one pass per
+computer empire (empires from the highest down, the human skipped) over the leader records from 66 down to 0
+(`ai_leader_assign`, 0xD73D4). For every leader the empire employs (+0x3A):
+
+| Status, kind | What happens |
+|---|---|
+| idle (0), officer (kind 0) | **best ship** (0xD6FDA): over the ship slots from the highest down, every ship of the empire with mode 0..2 (signed byte), kind 0 and no officer (+0x74 = -1); the first one found is kept unless a later one is at least as large in each of the four bytes +0x10 (hull), +0x12, +0x16, +0x15 (unsigned; the labels read them as range, armour and computer) and has a larger word +0x72 (signed; crew experience). The officer is sent there (`leader_send_to_ship`). |
+| idle (0), colony leader (kind not 0) | **best star** (0xD7171): a sum per star over the empire's active colonies (+6 = 0, slots from the highest down) at stars where the empire has no colony leader yet (star +0x42 + empire = -1), by the leader's skill word +0x2A: pollution skill (0x3) adds the colony's word +0x8 when the AI colony table's byte +4 is set; food (0xC) adds the food word +0xE7 when +0xDD is set; trade (0x30) the population +0xA; industry (0x300) the industry word +0xE9; research (0x3000) the research word +0xEB; morale (0xC000) the population again unless the government (+0x89F) / 2 is 3; growth (0xC00) the room `AI target population (colony table byte +1) - population` when positive; 0x30000 the two AI star counters (star table bytes `2 + 6 x empire` and `3 + 6 x empire`). The highest sum wins (ties: the higher star); a sum of 0 sends nobody (`leader_send_to_colony`). |
+| assigned (1), officer | **better ship** (0xD7078): the same scan as for an idle officer, but only ships at the officer's ship's position (0x97287: same x and y) and starting from the officer's own ship; when another ship wins, the officer moves there. |
+
+Travel turns (without the route table of the leaders screen, which is not set during the turn): to a ship (0x98E4B) 0 when the
+leader's place word +0x35 (500.. and 1000.. codes reduced first, then read as a ship number) is a ship at the new ship's position,
+otherwise 5; to a colony (0x98F42) 0 when the star is the capital's star (player +0x29 -> planet -> star) and the leader is idle,
+otherwise 5. The assignment itself is the ported `assign_ship` / `assign_colony` (0x98DAD / 0x98CEB). No draws.
+
+Verified (2026-12-17, 1.31 EN, AI lockstep of the no-contact series, `original/tools/ai_lockstep.py`): with the pass the
+officer an AI hires in the turn that ends with the save `oN-t48` is on the same ship with the same travel turns as in the
+original (ship and leader records equal; before, the leader stayed idle). C++: `Leaders::ai_assign` (`src/leaders_ai.cpp`),
+called by the turn loop in step 11 with the AI data pass's tables of step 5; unit test in `tests/sim/leaders_test.cpp`.
