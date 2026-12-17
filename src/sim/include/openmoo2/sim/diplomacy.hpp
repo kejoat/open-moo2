@@ -187,6 +187,9 @@ public:
     // offer is a system (the hand-over of a system is not ported); nothing is changed then.
     bool apply_counter_offer(int human, int ai, const AudienceReply& reply);
     void gain_tech(int p, int app);
+    // The offer the last offer assembly built, copied into both empires' records (0x54CC0): the treaty and technology
+    // bytes at +0x75F / +0x767 and the BC and system words at +0x777 / +0x7B7, each indexed by the other empire.
+    void write_offer_queue(int a, int b);
 
     // True after a research call the original would not have left (the models raise there); the state is unspecified.
     [[nodiscard]] bool failed() const noexcept { return failed_; }

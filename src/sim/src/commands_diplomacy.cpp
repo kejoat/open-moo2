@@ -243,6 +243,7 @@ CommandResult propose_treaty(TurnState& ts, const TurnRules& rules, PlayerId pla
         bool accepted = plain_accept;
         out.reply = reply.has_message ? reply.message : 0;
         if (counter) {
+            dip.write_offer_queue(other, a);  // the empire queued its offer in both records before it asked
             out.offer_kind = reply.out_kind;
             out.offer_bc = static_cast<std::int32_t>(dipmath::s16(reply.out_bc));
             out.offer_tech = static_cast<std::int32_t>(reply.out_tech);
@@ -354,10 +355,7 @@ CommandResult break_treaty(TurnState& ts, const TurnRules& rules, PlayerId playe
         }
         out.reply = dip.break_reaction(o.which, a, other);
     }
-    // Ending a trade or research treaty changes what both empires get.
-    if (o.which == 7 || o.which == 8) {
-        recalc_empires(ts, rules, a, other);
-    }
+    // The sums of the two empires are not recalculated here: the original does it with its next economy pass.
     out.message = std::format("empire {} ended {} with empire {}", a, o.which, other);
     return out;
 }

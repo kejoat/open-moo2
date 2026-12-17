@@ -1,0 +1,138 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+// Data-gated parity of the diplomacy commands with the original 1.31 (docs/re/diplomacy-actions.md "Verification"): the
+// same save, the same proposal with the generator pinned to the same state, then the player table compared byte for
+// byte with the original's memory after the answer. The cases come from headless runs of the original (the audience
+// opened on the diplomacy screen, the generator pinned, the player table read over the REST API right before and right
+// after the click on the entry, plus the reply message). Runs only when OPENMOO2_DIPLOMACY_ORDER_CASES names a case
+// file; the saves and dumps are the player's own data and never in the repository.
+//
+// Case file: blocks of
+//   case NAME START.GAM BEFORE.bin AFTER.bin SEED MSG_BEFORE MSG_AFTER   (paths relative to the case file; SEED
+//   decimal) order <command text>                                                 (one or more) ignore <offset> ...
+//   (optional: record offsets known to differ)
+//
+// The remake does not copy the original's UI-side effects: the reply message is compared by the original's rule (no new
+// message, or the same one as before, shows the "not interested" reply).
+#include <catch2/catch_test_macros.hpp>
+#include <filesystem>
+#include <format>
+#include <fstream>
+#include <iostream>
+#include <iterator>
+#include <set>
+#include <sstream>
+#include <string>
+#include <vector>
+
+#include "openmoo2/content/paths.hpp"
+#include "openmoo2/content/rule_set.hpp"
+#include "openmoo2/save/save.hpp"
+#include "openmoo2/save/turn_state.hpp"
+#include "openmoo2/sim/commands.hpp"
+
+using namespace openmoo2;
+namespace fs = std::filesystem;
+
+namespace {
+
+struct DipCase {
+    std::string name;
+    fs::path start, before, after;
+    std::uint32_t seed = 0;
+    int msg_before = 0, msg_after = 0;
+    std::vector<std::string> orders;
+    std::set<int> ignore;
+};
+
+std::vector<DipCase> read_cases(const fs::path& file) {
+    std::ifstream in(file);
+    std::vector<DipCase> out;
+    std::string line;
+    while (std::getline(in, line)) {
+        std::istringstream words(line);
+        std::string kind;
+        words >> kind;
+        if (kind == "case") {
+            DipCase c;
+            std::string a, b, d;
+            words >> c.name >> a >> b >> d >> c.seed >> c.msg_before >> c.msg_after;
+            c.start = fs::path(a).is_absolute() ? fs::path(a) : file.parent_path() / a;
+            c.before = file.parent_path() / b;
+            c.after = file.parent_path() / d;
+            out.push_back(std::move(c));
+        } else if (kind == "order" && !out.empty()) {
+            out.back().orders.push_back(line.substr(line.find("order") + 6));
+        } else if (kind == "ignore" && !out.empty()) {
+            int off = 0;
+            while (words >> std::hex >> off) {
+                out.back().ignore.insert(off);
+            }
+        }
+    }
+    return out;
+}
+
+std::vector<std::uint8_t> read_bytes(const fs::path& path) {
+    std::ifstream in(path, std::ios::binary);
+    REQUIRE(in.good());
+    return {std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>()};
+}
+
+}  // namespace
+
+TEST_CASE("diplomacy commands: the same proposals on the same save give the original's records",
+          "[commands][diplomacy][data]") {
+    const std::string cases_file = content::environment_variable("OPENMOO2_DIPLOMACY_ORDER_CASES");
+    if (cases_file.empty()) {
+        SKIP("OPENMOO2_DIPLOMACY_ORDER_CASES is not set");
+    }
+    const auto file =
+        content::load_rule_set(fs::path(OPENMOO2_SOURCE_DIR) / "data" / "rules", content::kClassicRuleSet);
+    REQUIRE(file.has_value());
+    const auto rules = sim::TurnRules::from_rule_file(*file);
+    REQUIRE(rules.has_value());
+    const auto cases = read_cases(cases_file);
+    REQUIRE_FALSE(cases.empty());
+    for (const DipCase& c : cases) {
+        INFO("case " << c.name);
+        const auto save = save::read_save_file(c.start);
+        REQUIRE(save.has_value());
+        auto state = save::to_turn_state(*save, c.start.filename().string());
+        REQUIRE(state.has_value());
+        sim::TurnState ours = std::move(*state);
+        const auto before = read_bytes(c.before);
+        const auto after = read_bytes(c.after);
+        REQUIRE(before.size() == ours.players.bytes().size());
+        REQUIRE(after.size() == before.size());
+        ours.players.bytes() = before;
+        ours.rng.set_seed(c.seed);
+        sim::CommandResult last;
+        for (const std::string& text : c.orders) {
+            const auto command = sim::parse_command(text);
+            REQUIRE(command.has_value());
+            last = sim::apply_command(ours, *rules, *command);
+            INFO(text << ": " << last.message);
+            REQUIRE(last.ok());
+        }
+        const int record = ours.players.record_size();
+        std::vector<std::string> wrong;
+        const auto& mine = ours.players.bytes();
+        for (std::size_t k = 0; k < mine.size(); ++k) {
+            if (mine[k] != after[k] && c.ignore.count(static_cast<int>(k % static_cast<std::size_t>(record))) == 0) {
+                wrong.push_back(std::format("p{} +0x{:X} ours {:02X} original {:02X}",
+                                            k / static_cast<std::size_t>(record), k % static_cast<std::size_t>(record),
+                                            mine[k], after[k]));
+            }
+        }
+        for (const std::string& w : wrong) {
+            std::cout << "  [" << c.name << "] " << w << "\n";
+        }
+        CHECK(wrong.empty());
+        // The reply: no new message, or the one shown before, becomes the "not interested" reply.
+        const int shown = (last.reply == 0 || last.reply == c.msg_before) ? 0x8A : last.reply;
+        CHECK(shown == c.msg_after);
+        std::cout << "[" << c.name << "] reply " << std::hex << last.reply << " shown " << shown << " original "
+                  << c.msg_after << std::dec << ", " << wrong.size() << " byte(s) differ\n";
+    }
+}
