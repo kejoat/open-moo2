@@ -252,6 +252,9 @@ struct ColoniseQuestion {
 // The questions the empire has to answer now, in ship slot order. Changes nothing.
 [[nodiscard]] std::vector<ColoniseQuestion> colonise_questions(const TurnState& state, PlayerId player);
 
+// True for the orders of the diplomacy screen and the audience (they draw from the generator and may change designs).
+[[nodiscard]] bool is_diplomacy_order(const Command& command);
+
 // What the trip planner says about sending ships to a star (the fleet panel's hover readout, docs/re/fleet-panel.md
 // "Status line"): the original's 14-byte planner result without the order. Changes nothing.
 struct MovePlan {

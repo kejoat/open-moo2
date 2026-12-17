@@ -1129,6 +1129,7 @@ void star_marks(TurnState& ts, int star) {
 }  // namespace
 
 void apply_tech_gain_effects(TurnState& ts, const TurnRules& rules, const std::vector<ResearchEffect>& effects) {
+    sync_shells(ts);
     TurnReport report;
     const TurnHooks hooks;
     Ctx c{ts, rules, hooks, report};

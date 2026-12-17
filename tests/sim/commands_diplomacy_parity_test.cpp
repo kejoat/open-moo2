@@ -25,9 +25,12 @@
 #include <string>
 #include <vector>
 
+#include "openmoo2/content/data_files.hpp"
+#include "openmoo2/content/new_game_data.hpp"
 #include "openmoo2/content/paths.hpp"
 #include "openmoo2/content/rule_set.hpp"
 #include "openmoo2/save/save.hpp"
+#include "openmoo2/ui/assets.hpp"
 #include "openmoo2/save/turn_state.hpp"
 #include "openmoo2/sim/commands.hpp"
 
@@ -94,6 +97,23 @@ TEST_CASE("diplomacy commands: the same proposals on the same save give the orig
     REQUIRE(rules.has_value());
     const auto cases = read_cases(cases_file);
     REQUIRE_FALSE(cases.empty());
+    // The texts the design routines copy into ship records come from the player's own data (MOO2_LBX_DIR); without
+    // them the design lists of an empire that gained a technology differ in their names only.
+    std::vector<std::string> hull_names;
+    std::vector<std::string> ship_names;
+    const std::string lbx_dir = content::environment_variable("MOO2_LBX_DIR");
+    if (!lbx_dir.empty()) {
+        content::DataFiles files{content::from_utf8(lbx_dir)};
+        ui::Assets assets(files);
+        if (auto tech = assets.tech_names()) {
+            for (const std::size_t k : {542U, 543U, 544U, 545U, 546U, 547U}) {
+                hull_names.push_back(k < (*tech)->size() ? (**tech)[k] : std::string{});
+            }
+        }
+        if (auto names = content::load_ship_names(files)) {
+            ship_names = std::move(*names);
+        }
+    }
     for (const DipCase& c : cases) {
         INFO("case " << c.name);
         const auto save = save::read_save_file(c.start);
@@ -101,6 +121,9 @@ TEST_CASE("diplomacy commands: the same proposals on the same save give the orig
         auto state = save::to_turn_state(*save, c.start.filename().string());
         REQUIRE(state.has_value());
         sim::TurnState ours = std::move(*state);
+        ours.hull_names = hull_names;
+
+        ours.ship_names = ship_names;
         const auto before = read_bytes(c.before);
         const auto after = read_bytes(c.after);
         REQUIRE(before.size() == ours.players.bytes().size());
