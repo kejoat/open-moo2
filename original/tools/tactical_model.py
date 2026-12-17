@@ -1393,7 +1393,7 @@ class Tactical:
         return self.cb.board_kind(a, t)
 
     def ai_board(self, a: int, t: int, kind: int) -> None:
-        self._orig(0x2BF73, a, t, kind)
+        self.cb.ai_board(a, t, kind)
 
     def fire_ship(self, i: int, x: int, y: int, t: int, tx: int, ty: int, flag: int) -> int:
         return s16(self.cb.fire_ship(i, x, y, t, tx, ty, flag))
@@ -1402,7 +1402,7 @@ class Tactical:
         return self.cb.is_dead(s16(i))
 
     def self_destruct(self, i: int) -> int:
-        return self._orig(0x28168, i)
+        return self.cb.self_destruct(i)
 
     def destroy_ship(self, i: int, x: int, y: int, how: int) -> None:
         self.cb.destroy_ship(s16(i), s16(x), s16(y), s16(how))
@@ -1540,7 +1540,7 @@ class Tactical:
                         (opt != 0 or m.u8(r + 0x20) == side & 0xFFFF):
                     m.w16(r + 0x45, 0)
             if phase == 0:
-                self._orig(0x44EA4, side)               # the side's stacks fly
+                self.cb.move_stacks(side)               # the side's stacks fly
             for i in range(m.count()):
                 r = m.rec(i)
                 if m.u8(r + 0x24) or m.u8(r + 0xB0) or self.in_stasis(i) or m.u8(r + 0x20) != side & 0xFFFF:
@@ -1567,11 +1567,11 @@ class Tactical:
                 m.w8(r + 0xB1, self.cb.max_defence_range(i))
 
     def end_of_round(self) -> None:
-        """0x4a575: shields recharge (0x4a790), repairs (0x4cfe7, still original code), and every 10th round the
+        """0x4a575: shields recharge (0x4a790), repairs (0x4cfe7), and every 10th round the
         planet slot's fighter slots (weapon kind 4) get ammunition 1 while the slot is present."""
         m = self.m
         self.cb.recharge_shields()
-        self._orig(0x4CFE7)
+        self.cb.repair_all()
         r0 = m.rec(0)
         if m.u8(r0 + 0x24) == 0 and m.g16(G_ROUND) % 10 == 0:
             for k in range(8):

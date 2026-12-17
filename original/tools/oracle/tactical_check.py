@@ -131,6 +131,15 @@ def _checks():
         'pre_specials': (0x3B332, 3, 0, None, lambda t, a, s: t.cb.pre_weapon_specials_real(a[0], a[1], a[2])),
         'board_kind': (0x2C129, 2, 0, ret16, lambda t, a, s: t.cb.board_kind(a[0], a[1])),
         'on_screen': (0x339A7, 1, 0, ret16, lambda t, a, s: t.cb.completely_on_screen(a[0])),
+        'self_destruct': (0x28168, 1, 0, lambda v: v & 0xFF, lambda t, a, s: t.cb.self_destruct(a[0])),
+        'ai_board': (0x2BF73, 3, 0, None, lambda t, a, s: t.cb.ai_board(a[0], a[1], a[2])),
+        'take_ship': (0x38312, 4, 0, None, lambda t, a, s: t.cb.take_ship_real(a[0], a[1], a[2], a[3])),
+        'engineer_bonus': (0x35E0C, 1, 0, ret16, lambda t, a, s: t.cb.engineer_bonus(a[0])),
+        'repair_all': (0x4CFE7, 0, 0, None, lambda t, a, s: t.cb.repair_all()),
+        'repair_ship': (0x35821, 2, 0, None, lambda t, a, s: t.cb.repair_ship(TM.s16(a[0]), TM.s16(a[1]))),
+        'retreat': (0x45964, 1, 0, None, lambda t, a, s: t.cb.retreat_ship_real(a[0])),
+        'move_stacks': (0x44EA4, 1, 0, None, lambda t, a, s: t.cb.move_stacks(a[0])),
+        'partly_on_screen': (0x33B19, 1, 0, ret16, lambda t, a, s: t.cb.partly_on_screen(a[0])),
     }
 
 
@@ -190,8 +199,9 @@ def _stack_word(blk: bytes, k: int) -> bool:
 
 # animation, sound and timer state of the screen (the explosion animation, the frame tick 0x19187a, the frame timer);
 # the model does not draw, nothing in the rules reads them (Ghidra VAs)
-SCREEN_ONLY = ((0x17A48E, 2), (0x180FC0, 0x30), (0x1955D0, 0x20), (0x19187A, 2), (0x1B42A8, 4), (0x17C5D8, 1),
-               (0x1977C0, 0x10), (0x1A56C8, 4), (0x1B3900, 8), (0x1B3A6B, 1))
+SCREEN_ONLY = ((0x17A48E, 2), (0x180FC0, 0x30), (0x1955D0, 0x30), (0x19187A, 2), (0x1B42A8, 4), (0x17C5D8, 1),
+               (0x1977C0, 0x10), (0x1A56C8, 0x10), (0x1B3900, 8), (0x1B3A6B, 1),
+               (0x1B4294, 8), (0x1A4F20, 0x50))   # + the clip rectangle of the drawing routines, the argument table of the text formatter
 
 
 def _screen_only(lin: int) -> bool:
@@ -329,7 +339,7 @@ class Checker:
                 print(f'MISMATCH {name} args {[hex(x) for x in args]} stack {[hex(x) for x in stk]}: ' + '; '.join(bad))
 
 
-def vary(ref: TacticalRef, rnd: random.Random) -> None:
+def vary(ref: TacticalRef, rnd: random.Random, mutate: bool = False) -> None:
     """Moves the ships of the dump to random free cells and facings (same sides, designs and state)."""
     o = ref.o
     taken = set()
@@ -345,8 +355,43 @@ def vary(ref: TacticalRef, rnd: random.Random) -> None:
         o.w8(rec + 0x21, x)
         o.w8(rec + 0x22, y)
         o.w8(rec + 0x23, rnd.randrange(16))
+    if mutate:
+        _mutate(ref, rnd)
 
 
+# specials that the mutated variants hand out: repairs (3), transporter (35), boarding defence (7), the destroying
+# special (24), security (29), and the player trait bytes of repairs (+0x8b0) and boarding (+0x8b8)
+MUTATE_SPECIALS = (3, 0x23, 7, 0x18, 0x1D)
+
+
+def _mutate(ref: TacticalRef, rnd: random.Random) -> None:
+    """Changes the dump's ships and players so that the rarer routines run: random specials of MUTATE_SPECIALS,
+    marines, a crew level, half of the ships without speed (immobile, boarding targets), the ships moved close
+    together, and the repair and boarding trait bytes of the two players."""
+    o = ref.o
+    for p in (ref.g16(0x1918AC), ref.g16(0x19188E)):
+        if 0 <= p < 8:
+            pl = o.r32(0x18FF98 + DD) + p * 0xEA9
+            o.w8(pl + 0x8B0, rnd.randrange(2))
+            o.w8(pl + 0x8B8, rnd.randrange(2))
+    base_x, base_y = rnd.randrange(10, 60), rnd.randrange(10, 50)
+    for i in range(1, ref.g16(0x1918C0)):
+        rec = o.r32(TM.G_COMBAT + DD) + i * TM.REC
+        if o.r8(rec + 0x24):
+            continue
+        for sp in MUTATE_SPECIALS:
+            if rnd.random() < 0.4:
+                o.w8(rec + 0x4C + (sp >> 3), o.r8(rec + 0x4C + (sp >> 3)) | 1 << (sp & 7))
+        o.w8(rec + 0xAF, rnd.randrange(0, 40))
+        o.w8(rec + 0xAC, rnd.randrange(5))
+        o.w8(rec + 0x21, base_x + 4 * i + rnd.randrange(3))
+        o.w8(rec + 0x22, base_y + rnd.randrange(6))
+        if rnd.random() < 0.5:
+            o.w8(rec + 0x3A, 0)
+        if rnd.random() < 0.5:
+            o.w16(rec + 0xC0, rnd.randrange(0, 60))
+            for k in range(8):
+                o.w16(rec + 0x104 + 2 * k, o.r16(rec + 0x104 + 2 * k) * rnd.randrange(2))
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('dump', type=Path)
@@ -356,11 +401,12 @@ def main() -> int:
     ap.add_argument('--variants', type=int, default=0)
     ap.add_argument('--seed', type=int, default=1)
     ap.add_argument('--battle', action='store_true', help='play whole battles with the model and compare the ends')
+    ap.add_argument('--mutate', action='store_true', help='variants also get specials, marines, damage and traits')
     a = ap.parse_args()
     if a.battle:
         bad = model_battle(a.dump, a.rounds)
         for v in range(a.variants):
-            bad |= model_battle(a.dump, a.rounds, a.seed * 1000 + v)
+            bad |= model_battle(a.dump, a.rounds, a.seed * 1000 + v, a.mutate)
         return bad
     names = [n for n in a.only.split(',') if n]
     rnd = random.Random(a.seed)
@@ -368,8 +414,12 @@ def main() -> int:
     for v in range(1 + a.variants):
         ck = Checker(a.dump, names, a.max_calls)
         if v:
-            vary(ck.ref, rnd)
-        result, rounds = ck.ref.play(a.rounds)
+            vary(ck.ref, rnd, a.mutate)
+        try:
+            result, rounds = ck.ref.play(a.rounds)
+        except RuntimeError as e:        # a mutated state the original itself does not finish (endless loop)
+            print(f'battle {v}: skipped, the original did not finish: {str(e).splitlines()[0]}')
+            continue
         for n, (k, bad) in ck.counts.items():
             t = totals.setdefault(n, [0, 0])
             t[0] += k
@@ -383,15 +433,19 @@ def main() -> int:
 
 
 
-def model_battle(dump: Path, rounds: int, vary_seed: int | None = None) -> int:
+def model_battle(dump: Path, rounds: int, vary_seed: int | None = None, mutate: bool = False) -> int:
     """Plays a whole battle with the model (the routines not in the model run as original code on its memory) and
     compares the random state and every record byte at the end with the reference executor's battle."""
     ref = TacticalRef(dump)
     rnd = random.Random(vary_seed) if vary_seed is not None else None
     if rnd:
-        vary(ref, rnd)
+        vary(ref, rnd, mutate)
     image = bytearray(ref.o.read(0, MEM))
-    res_ref = ref.play(rounds)
+    try:
+        res_ref = ref.play(rounds)
+    except RuntimeError as e:          # a mutated state the original itself does not finish (endless loop)
+        print(f'variant {vary_seed}: skipped, the original did not finish: {str(e).splitlines()[0]}')
+        return 0
     end_ref = snap(ref.o.uc, regions(ref.o.uc))
     ck = Checker.__new__(Checker)
     ck.dump, ck.b = dump, None
@@ -400,7 +454,10 @@ def model_battle(dump: Path, rounds: int, vary_seed: int | None = None) -> int:
     t.orig = ck._hybrid(m, full=True)
     res = t.play(rounds)
     end_model = [bytes(m.b[a:a + n]) for a, n in regions(ref.o.uc)]
-    same = not any(differs(x, y, a) for x, y, (a, _n) in zip(end_model, end_ref, regions(ref.o.uc)))
+    diffs = [a + k for x, y, (a, _n) in zip(end_model, end_ref, regions(ref.o.uc)) for k in differs(x, y, a)]
+    same = not diffs
+    if diffs:
+        print('  memory differs at', ', '.join(f'{d:#x}' for d in diffs[:8]))
     print(f'reference: result {res_ref[0]} after {res_ref[1]} rounds, state {ref.rng():08x}; '
           f'model: result {res[0]} after {res[1]} rounds, state {m.g32(TM.G_RNG):08x}; '
           f'memory {"equal" if same else "differs"}')
