@@ -45,6 +45,12 @@ TEST_CASE("rule fixes: no option on leaves every switch off, each id sets its ow
     CHECK_FALSE(none.research.fix_ai_pick_nothing_finishable);
     CHECK_FALSE(none.design.fix_miniaturization_loop);
     CHECK_FALSE(none.small.fix_claimed_system_keeps_planets);
+    CHECK_FALSE(none.small.fix_repeat_cancel_after_purchase);
+    CHECK_FALSE(none.small.fix_economy_step_first);
+    CHECK(with({"fix.colony.repeat_cancel_after_purchase"}).small.fix_repeat_cancel_after_purchase);
+    CHECK_FALSE(with({"fix.colony.repeat_cancel_after_purchase"}).small.fix_economy_step_first);
+    CHECK(with({"fix.turn.economy_step_first"}).small.fix_economy_step_first);
+    CHECK_FALSE(with({"fix.turn.economy_step_first"}).small.fix_repeat_cancel_after_purchase);
 
     const TurnRules a = with({"fix.research.chain_self_loop"});
     CHECK(a.research.fix_chain_self_loop);

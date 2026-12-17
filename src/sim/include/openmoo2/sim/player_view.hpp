@@ -80,6 +80,14 @@ void sort_icons(std::vector<FleetSight>& fleets);
 // ordered and moving fleets are not counted), in list order (docs/re/star-system-popup.md "Fleet strip").
 void fill_system_fleets(StarSystemView& view, const GalaxyView& galaxy);
 
-[[nodiscard]] GalaxyView galaxy_view(const GameState& state, PlayerId viewer);
+// Rule options of the galaxy view (off = the 1.31 view). `cloaked_ships_stay_hidden` =
+// opt.view.cloaked_ships_stay_hidden: a ship with an installed stealth, cloaking or phasing special also gets its
+// stealth value of 500 (1.31 only counts a damaged one, so a working device hides nothing).
+struct ViewOptions {
+    bool cloaked_ships_stay_hidden = false;
+};
+[[nodiscard]] ViewOptions view_options_from(const std::vector<std::string>& enabled);
+
+[[nodiscard]] GalaxyView galaxy_view(const GameState& state, PlayerId viewer, const ViewOptions& options = {});
 
 }  // namespace openmoo2::sim

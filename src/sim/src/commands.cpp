@@ -230,6 +230,12 @@ CommandResult set_build_queue(TurnState& ts, const TurnRules& rules, PlayerId pl
             CommandRefusal::bought_item_locked,
             std::format("colony {}: the first item {} was bought this turn and must stay first", c, old_queue.front()));
     }
+    if (rules.small.fix_repeat_cancel_after_purchase && st.colonies.u16(c, cCarry) != 0 &&
+        old_queue[1] == kQueueRepeat && (items.size() < 2 || items[1] != kQueueRepeat)) {
+        return refuse(CommandRefusal::bought_item_locked,
+                      std::format("colony {}: the repeat of the item {} bought this turn cannot be cancelled", c,
+                                  old_queue.front()));
+    }
     std::vector<int> released;  // ships under construction that the new queue drops
     for (const std::int16_t q : old_queue) {
         if (is_queued_ship(q) && std::ranges::find(items, q) == items.end()) {

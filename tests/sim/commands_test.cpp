@@ -328,6 +328,26 @@ TEST_CASE("commands: the build queue takes what the build screen could have put 
         CHECK(same_tables(s, before));
         CHECK(apply_command(s, rules, queue({kQueueSpy, kQueueTradeGoods, -1, -1, -1, -1, -1})).ok());
     }
+    SECTION("fix.colony.repeat_cancel_after_purchase: the repeat of a bought item cannot be cancelled") {
+        TurnState s = small_state();
+        REQUIRE(apply_command(s, rules, queue({kQueueSpy, kQueueRepeat, -1, -1, -1, -1, -1})).ok());
+        REQUIRE(apply_command(s, rules, buy()).ok());
+        TurnRules fixed = rules;
+        fixed.small.fix_repeat_cancel_after_purchase = true;
+        // Classic "None": cancelling the repeat is allowed (the original's exploit).
+        TurnState none = s;
+        CHECK(apply_command(none, rules, queue({kQueueSpy, -1, -1, -1, -1, -1, -1})).ok());
+        // With the fix the order is refused and changes nothing; keeping the repeat is still fine.
+        const TurnState before = s;
+        CHECK(apply_command(s, fixed, queue({kQueueSpy, -1, -1, -1, -1, -1, -1})).refusal ==
+              CommandRefusal::bought_item_locked);
+        CHECK(same_tables(s, before));
+        CHECK(apply_command(s, fixed, queue({kQueueSpy, kQueueRepeat, kQueueTradeGoods, -1, -1, -1, -1})).ok());
+        // Without a purchase the repeat can be cancelled with the fix on too.
+        TurnState fresh = small_state();
+        REQUIRE(apply_command(fresh, fixed, queue({kQueueSpy, kQueueRepeat, -1, -1, -1, -1, -1})).ok());
+        CHECK(apply_command(fresh, fixed, queue({kQueueSpy, -1, -1, -1, -1, -1, -1})).ok());
+    }
 }
 
 // ---- colony jobs ----

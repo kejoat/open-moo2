@@ -279,3 +279,30 @@ TEST_CASE("turn: a colony ship that arrives with a colonise order waits for the 
     CHECK(t.ships.u8(0, 0x64) == 0);
     CHECK(t.ships.u16(0, 0x24) == 1);
 }
+
+TEST_CASE("turn: fix.turn.economy_step_first runs the economy step before the colony step", "[sim][turn][fixes]") {
+    // Classic "None": the call order of 1.31. With the fix: step 31 before step 22, the ten steps keep their order.
+    for (const bool fix : {false, true}) {
+        TurnRules rules = classic_rules();
+        rules.small.fix_economy_step_first = fix;
+        TurnState t = empty_state();
+        const TurnReport rep = run_turn(t, rules);
+        REQUIRE(rep.ok);
+        REQUIRE(rep.runs.size() == 51);
+        std::vector<int> order;
+        for (const auto& run : rep.runs) {
+            order.push_back(run.step);
+        }
+        std::vector<int> expected(51);
+        for (int i = 0; i < 51; ++i) {
+            expected[static_cast<std::size_t>(i)] = i + 1;
+        }
+        if (fix) {
+            std::rotate(expected.begin() + (kStepTurnColonyStep - 1),
+                        expected.begin() + (kStepTurnPlayerEconomyStep - 1),
+                        expected.begin() + kStepTurnPlayerEconomyStep);
+        }
+        CHECK(order == expected);
+        CHECK(t.stardate == 35011);
+    }
+}

@@ -207,6 +207,19 @@ TEST_CASE("fleets: racial stealth, damaged cloaking bits and monsters hide ships
     CHECK(sim::galaxy_view(g, 0).fleets.size() == 1);
     g.empires[0].all_seeing = false;
 
+    // opt.view.cloaked_ships_stay_hidden: an installed device hides the ship (the 1.40b23 view); off keeps 1.31
+    g.ships[0].damaged = {};
+    for (const unsigned bit : {6U, 23U, 31U}) {
+        g.ships[0].specials = {};
+        g.ships[0].specials[bit / 8] = static_cast<std::uint8_t>(1U << (bit % 8));
+        CHECK(sim::galaxy_view(g, 0).fleets.size() == 1);
+        CHECK(sim::galaxy_view(g, 0, sim::ViewOptions{}).fleets.size() == 1);
+        CHECK(sim::galaxy_view(g, 0, sim::view_options_from({"opt.view.cloaked_ships_stay_hidden"})).fleets.empty());
+    }
+    CHECK_FALSE(sim::view_options_from({"fix.popup.colony_ship_count"}).cloaked_ships_stay_hidden);
+    g.ships[0].specials = {};
+    g.ships[0].specials[0] = 1U << 6;  // keep the earlier setup for the monster checks below
+
     // monsters (owner 9 and up) without a shield are seen only at a star the viewer has explored
     g.ships = {sim::Ship{.owner = 14, .mode = 0, .star_or_trip = 2, .x = 200, .y = 50},
                sim::Ship{.owner = 14, .mode = 1, .star_or_trip = 503, .x = 30, .y = 50}};

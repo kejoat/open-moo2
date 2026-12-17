@@ -32,6 +32,7 @@ GalaxyOptions galaxy_options_from(const std::vector<std::string>& enabled) {
     o.rich_neighbour_planet = on("opt.galaxy.rich_neighbour_planet");
     o.richer_home_systems = on("opt.galaxy.richer_home_systems");
     o.double_stars = on("opt.galaxy.double_stars");
+    o.home_planet_minimum = on("fix.galaxy.home_planet_minimum");
     return o;
 }
 
@@ -1377,6 +1378,9 @@ private:
         if (count >= target) {
             return;
         }
+        // After the attempts of the original, go on (bounded) until `minimum` planets exist; 0 = never (the 1.31 rule).
+        const int minimum = cfg_.options.richer_home_systems ? 4 : (cfg_.options.home_planet_minimum ? 2 : 0);
+        const bool keep_trying = minimum > 0;
         while (cls(s) >= 6) {
             sset(s, S_CLASS, star_class());
         }
@@ -1398,8 +1402,7 @@ private:
                 fill_planet(s, p);
                 bodies_used_ = saved;
             }
-            if (cfg_.options.richer_home_systems && k + 1 == attempts && attempts < 60 &&
-                planets_of_kind3(s) < target) {
+            if (keep_trying && k + 1 == attempts && attempts < 60 && planets_of_kind3(s) < minimum) {
                 ++attempts;  // an attempt that only re-rolled an existing planet does not count: go on (bounded)
             }
         }

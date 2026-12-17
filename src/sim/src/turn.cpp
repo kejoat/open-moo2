@@ -888,7 +888,18 @@ TurnReport run_turn(TurnState& ts, const TurnRules& rules, const TurnHooks& hook
         ts.espionage.star_stat[static_cast<std::size_t>(p)] = in_contact;
     }
 
-    for (const StepInfo& info : kSteps) {
+    // Call order. fix.turn.economy_step_first moves the player economy step before the colony step (1.40b23).
+    std::array<const StepInfo*, kTurnStepCount> order{};
+    for (std::size_t i = 0; i < order.size(); ++i) {
+        order[i] = &kSteps[i];
+    }
+    if (rules.small.fix_economy_step_first) {
+        const auto first = order.begin() + (kStepTurnColonyStep - 1);
+        const auto econ = order.begin() + (kStepTurnPlayerEconomyStep - 1);
+        std::rotate(first, econ, econ + 1);
+    }
+    for (const StepInfo* step : order) {
+        const StepInfo& info = *step;
         StepRun run;
         run.step = info.number;
         run.label = info.label;
