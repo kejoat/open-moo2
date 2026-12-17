@@ -1,0 +1,196 @@
+# Remake save format (issue #157)
+
+Status 2026-12-17, design note for ADR [0007](../decisions/0007-saves.md) (amendment of 2026-12-17). Owner decision
+of 2026-12-15 (open-decisions A6): **Classic** plays with the original's save files (`SAVEn.GAM` + the sidecar of
+[`save-sidecar.md`](save-sidecar.md)); **Remake (Modern)** gets its own save format, loads original and
+community-patch saves and can give a game back to the original when it fits. Implementation:
+`src/save/include/openmoo2/save/remake_save.hpp`; tool page: [`../tools/save.md`](../tools/save.md).
+
+## Goals
+
+- One file per game that holds everything the Remake needs: the game state, the random generator state, the rule set
+  with its options and hash, the mods (none yet), the program version and the command journal.
+- Grows beyond the original's limits (#163: more stars, players, ships): no table has a fixed slot count in the format.
+- Old saves never break (ADR 0007): versioned container, versioned record layouts, migrations, a compatibility test.
+- Damage is detected (integrity check), never played.
+- Our own format: own section names and keys; no layout taken from community patches.
+
+## The container
+
+All numbers little-endian. A file is a fixed start, a list of sections and a checksum section at the end.
+
+| Offset | Size | Content |
+|---|---|---|
+| 0 | 16 | magic `OPENMOO2-SAVE` followed by `\r\n\x1A` (catches text-mode transfers and lets `type` stop early) |
+| 16 | 2 | format major version (1) |
+| 18 | 2 | format minor version (0) |
+| 20 | ... | sections: 4-byte tag (ASCII letters, digits, space), u32 payload length, payload |
+
+- **Tags:** an upper-case first letter marks a **critical** section (a reader that does not know it refuses the file:
+  the game would be incomplete without it), a lower-case first letter an **ancillary** one (a reader that does not
+  know it keeps it and writes it back unchanged). The idea comes from PNG's chunk naming.
+- **Order:** `META` first (exactly once), `SUMS` last (exactly once, nothing after it); the rest in any order. The
+  writer uses: `META GAME RAND TABL... BLOB... jrnl SUMS`.
+- **Integrity:** `SUMS` holds the SHA-256 (32 bytes) of every byte before its tag. A file whose sum does not match is
+  refused (`checksum`, "the file is damaged"); there is no "load anyway". SHA-256 is already in `core` (rule-set and
+  sidecar hashes); the cost is irrelevant for a file of about 200 KB.
+- **Limits** (so a damaged or hostile file cannot make the reader allocate without bound): a file of at most 256 MiB,
+  a record of at most 64 KiB, a table of at most 1,000,000 slots, a text section of at most 1 MiB, a text line of at
+  most 4,096 bytes. Every length is checked against the bytes that are left before it is used.
+- No compression in version 1 (a 1.31-sized game is 208 KB; a later minor version can add a compressed ancillary
+  section kind, a compressed state would need a major version).
+
+## Sections of version 1.0
+
+Text sections are UTF-8, one `key value` line each (`\n` ends a line, the value is the rest of the line after the
+first space), the same style as the sidecar and the rule tables: readable in a hex viewer, easy to diff. Numbers are
+decimal. Keys a reader does not know are kept in file order and written back unchanged.
+
+| Tag | Kind | Content |
+|---|---|---|
+| `META` | text, critical | who wrote the game and with which rules (below) |
+| `GAME` | text, critical | named scalars of the game: `stardate` (stardate x 10, u32, required), `save-slot` (u8), `description` (the save's name, UTF-8) |
+| `RAND` | text, critical | the generator: `generator lcg-1.31` (the original's LCG, docs/re/rng.md; another name is refused) and `state` (u32) |
+| `TABL` | binary, critical, repeated | one record table (below) |
+| `BLOB` | binary, critical, repeated | one block of the original's file that the remake does not model as named data yet (below) |
+| `jrnl` | text, ancillary | the command journal: one `<stardate x 10> <command text>` per line, oldest first ([`commands.md`](commands.md)) |
+| `SUMS` | binary, critical | SHA-256 of everything before |
+
+**`META` keys:**
+
+| Key | Meaning | Rule |
+|---|---|---|
+| `remake` | version of the program that wrote the file (`major.minor.patch`) | required |
+| `ruleset` | base rule set id (`classic-1.31`) | required |
+| `overlay` | one overlay rule set per line, in the order applied | repeatable |
+| `option` | one enabled rule option (`fix.*`, `opt.*`, ADR 0006, [`rule-options.md`](rule-options.md)) | repeatable |
+| `mod` | `<id> <version> <sha256>` of one active mod (ADR 0009); none exist yet, so no file has this key | repeatable |
+| `rules-hash` | SHA-256 of the resolved rule set (as the sidecar) | optional: an import without a sidecar does not know it; the program writes it with the next save |
+| `origin` | where the game came from: `new-game` (started in the remake), `original-1.31` (imported from an original save of the 1.31 layout, which 1.40b23 shares) | required |
+| `origin-sha256` | SHA-256 of the imported file | only for imports |
+
+There is no `mode` key: the format is the Remake mode's (Classic keeps the original's files). A Remake game is a
+Remake game for good; [Export](#export-to-the-original) gives the original a copy.
+
+**`TABL` payload:** u8 name length, name (`[a-z0-9-]`, 1-32 bytes), u16 record layout version, u32 record size, u32
+slot count, u32 count, then slot count x record size bytes. The name says which table; the count is the table's
+count field (the used part, or the high-water mark for colonies; equal to the slot count for tables that have none).
+The slot count is free: a Remake game with 1,000 stars is the same format, only the slot count differs.
+
+Version 1 tables, layout 1:
+
+| Table | Record size | Slots of a 1.31 game | Count |
+|---|---|---|---|
+| `colony` | 0x169 | 250 | the high-water mark of the colony table |
+| `planet` | 0x11 | 360 | planets of the galaxy |
+| `star` | 0x71 | 72 | stars of the galaxy |
+| `leader` | 0x3B | 67 | 67 (no count field) |
+| `player` | 0xEA9 | 8 | empires in the game |
+| `ship` | 0x81 | 500 | the ship table's count field |
+| `event` | 9 | 36 | 36 (no count field) |
+
+**Record layout 1** is the record layout of the simulation (`sim::RecordTable`, the tables of `sim::TurnState`):
+the remake's ports work on these bytes and every field has an own name in the save layer (`src/save/src/fields.cpp`,
+[`../re/formats/save.md`](../re/formats/save.md)). Today it equals the 1.31 record layout, because Classic parity
+needs exactly that layout in memory. When the simulation gets records of its own (wider counters
+`fix.economy.wide_counters`, more empires than eight bits allow, #163), they become layout 2 of that table with a
+migration from layout 1; the format around them does not change.
+
+**`BLOB` payload:** u8 name length, name, then the bytes. Version 1 has two:
+
+- `original-header`: the 0x25D bytes before the colony table of the original's file (format word, settings block,
+  options; the named values of `GAME`, `RAND` and the colony count are also in there, see the precedence rule below).
+- `original-tail`: every byte after the ship table (map popups, galaxy block, history, reports, messages, council,
+  race 13 state, the reserved block; the `event` table is also in there).
+
+These blocks keep the parts of a game that the remake reads and writes in the original's layout and has not given a
+named section yet; they make the export byte-exact. **Precedence:** the named values (`GAME`, `RAND`, the table counts)
+and the `event` table are the game; the blob bytes at the same places are what the original file held when it was
+last exported and are overwritten on export. A later version moves more of the blobs into named sections (new
+section or key, minor version) without breaking older files: an older file still has the blob, and its values are
+read from there.
+
+## Compatibility
+
+- **Major version** higher than the reader's: refused (`newer_format`), the message names both versions ("written by
+  a newer OpenMOO2 (format 2.0); this program reads format 1.x"). A major version changes only when a file of it
+  cannot be read correctly by an older program.
+- **Minor version** higher: read, flagged `from_newer` (the program warns once); unknown ancillary sections and text
+  keys are kept and written back. A minor version may only add things an older reader can ignore; anything it must
+  understand is a critical section (refused by older readers) or a major version.
+- **Older versions** (major or layout): migrated on read, oldest first, one step per version; the writer always
+  writes the newest. Version 1.0 is the first, so there are no migrations yet.
+- **Record layout** per table: a layout above the reader's is refused (the state would be misread); a lower one is
+  migrated. The record size must equal the layout's record size.
+- **Compatibility suite:** `tests/save/remake_save_test.cpp` builds a fixed synthetic game, writes it with a fixed
+  program version and checks the SHA-256 of the file against a pinned value (any change of the writer's output for the
+  same game is seen and must come with a format or layout version); a hand-written version 1.0 file in the test
+  source must load in every later release. From the first release on, each release adds its own file to the suite.
+- **Never a crash:** every error is a value naming the file, the section (tag and offset), the field and the value.
+
+## Import of an original or community-patch save
+
+1. The file is read with the existing reader (`parse_save`, any 1.31-layout file) and, if present, its sidecar
+   (`load_save_with_sidecar`; a stale or broken one is ignored with a warning, as for Classic).
+2. `from_original_save` converts: the seven tables are cut out at the 1.31 offsets, the header and the tail become the
+   two blobs, the named values are read from the header (stardate as u32 at 0x29, save slot at 0x43, generator state
+   at 0x257, description at 0x04 as Latin-1 converted to UTF-8).
+3. The rules: a trusted sidecar gives the rule set, overlays, options, rules hash and journal; without one the game
+   gets the base rule set `classic-1.31` and no options (that is how the original played it), the hash is filled in
+   by the program on the next save.
+4. The origin is recorded: `origin original-1.31` and `origin-sha256` of the file read. The original file is never
+   changed.
+
+**Which saves:** 1.31 and 1.40b23 saves (one layout, verified 2026-12-16, [`../re/formats/save.md`](../re/formats/save.md)
+"Version differences"). Saves of the community 1.50 line before 1.50.25 are expected to share the layout
+(hypothesis) and then import the same way, recorded as `original-1.31` because the bytes cannot tell them apart. The
+1.50.25+ layout is not known (#157, owner decision C4 of 2026-12-15: the 1.50 line is ignored for now, later best
+effort); its import becomes an own origin value (`community-1.50.25`) and converter once its layout is decoded.
+
+**In the program:** `--load` takes either format (by the magic, not the file name). An original save still loads as
+the game it is: Classic, unless its sidecar says Modern (ADR 0007 as before); the Remake format is written for Remake
+games only. Converting a Classic game into a Remake game is the explicit `openmoo2-tool save convert SAVE1.GAM
+GAME.omsave`. Open for the owner: whether Remake mode should also offer this conversion in the load screen (once the
+remake has one).
+
+## Export to the original
+
+`to_original_save` builds a `SaveFile` from a Remake save when it **fits the original's limits**: every one of the
+seven tables at layout 1 with the 1.31 record size and slot count, counts within the original's fields (u16), both
+blobs present with the header at 0x25D bytes and the tail long enough for the event table, the generator
+`lcg-1.31`. Otherwise the error names the first thing that does not fit ("table ship has 600 slots, the original holds
+500"). The file is then the 1.31 bytes: tables at their offsets, the counts before the planet, star, player and ship
+tables, the colony count and the named values written into the header, the event table into the tail. A Remake save
+imported from an original save and exported unchanged gives the original file **byte for byte** (tested with
+synthetic saves and, data-gated, with real ones).
+
+The options, overlays, rules hash and journal go into a sidecar next to the exported file (mode `modern`), so the
+remake loads the export as the same Remake game; the original ignores the sidecar and plays with its own rules (as
+ADR 0007 says for sidecar saves). Tool: `openmoo2-tool save convert GAME.omsave SAVE1.GAM`.
+
+## In the program
+
+- **Writing:** `app::write_game_save` writes the Remake format when the game's mode is Modern and the original's file
+  plus sidecar when it is Classic. The auto-saves of a Remake game are `SAVE10.omsave` and `AUTOSAVE.omsave`;
+  `--save-to PATH` writes the format of the game's mode at the path given (a warning when a Remake game goes to a
+  `.GAM` name, since the original cannot load it). Writing goes through a temporary file in the same folder that
+  replaces the target.
+- **Loading:** `load_save_with_sidecar` recognises the format by its magic; a Remake save gives the same `LoadedSave`
+  (the state as a `SaveFile`, the settings as a trusted sidecar with mode Modern and the journal) plus its `META`, so
+  the session keeps the origin when it saves again. A Remake save whose tables are larger than the simulation can hold
+  today (only the 1.31 sizes until #163) is refused with that reason.
+- **File extension** `.omsave`; it is game data of the player's own copy (the state comes from the player's data), so
+  `.omsave` is in `.gitignore` and in the CI game-data guard.
+
+## Verification
+
+- Unit tests (`tests/save/remake_save_test.cpp`): container round trip, every refusal (magic, versions, checksum,
+  critical unknown section, bad lengths, layouts, limits), unknown ancillary sections and keys kept, original save ->
+  Remake save -> original save byte-equal, state equal (`to_turn_state` of both), export refusals, the pinned
+  compatibility hash and the hand-written 1.0 file.
+- Data-gated (`MOO2_SAVE_DIR`): every real save converts to a Remake save and back byte for byte.
+- App tests: a Modern game writes and reloads the Remake format (mode, options, journal, origin), Classic keeps the
+  original's file and sidecar.
+- Fuzzing: `fuzz_remake_save` (`tests/fuzz/remake_save_fuzz.cpp`, seeds from `tests/fuzz/make_remake_save_seeds.py`):
+  arbitrary bytes never crash; with the checksum check off as well, so the fuzzer gets past it; an accepted file
+  serialises to a file that parses to the same content.
