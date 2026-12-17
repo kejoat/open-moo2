@@ -87,9 +87,15 @@ public:
 private:
     [[nodiscard]] RecordTable& R() { return cs_.ships; }
     [[nodiscard]] const DesignRules& dr() const { return *c_.design; }
-    [[nodiscard]] int wkind(int w) const { return w >= 0 && w < kDesignWeapons ? dr().weapon[w][1] : 0; }
-    [[nodiscard]] int wtech(int w) const { return w >= 0 && w < kDesignWeapons ? dr().weapon[w][0] : 0; }
-    [[nodiscard]] int wmask(int w) const { return w >= 0 && w < kDesignWeapons ? dr().weapon_flags[w][2] : 0; }
+    [[nodiscard]] int wkind(int w) const {
+        return w >= 0 && w < kDesignWeapons ? dr().weapon[static_cast<std::size_t>(w)][1] : 0;
+    }
+    [[nodiscard]] int wtech(int w) const {
+        return w >= 0 && w < kDesignWeapons ? dr().weapon[static_cast<std::size_t>(w)][0] : 0;
+    }
+    [[nodiscard]] int wmask(int w) const {
+        return w >= 0 && w < kDesignWeapons ? dr().weapon_flags[static_cast<std::size_t>(w)][2] : 0;
+    }
     [[nodiscard]] int mod_level(int k) const { return dr().weapon_mod[static_cast<std::size_t>(k)][0]; }
     [[nodiscard]] bool knows(int p, int col) const { return p >= 0 && p < 8 && t_.players.u8(p, col) == 3; }
     [[nodiscard]] int has_special(int i, int sp) const {
@@ -622,9 +628,9 @@ void Setup::load_base(int kind) {
         S.w8(i, slot_field(slot, sf::w_arc), 0xF);
         S.w16(i, slot_field(slot, sf::w_mods), mods);
     };
-    const auto count = [&S, i](int slot, int n) {
-        S.w8(i, slot_field(slot, sf::w_count), n);
-        S.w8(i, slot_field(slot, sf::w_shots), n);
+    const auto count = [&S, i](int slot, int units) {
+        S.w8(i, slot_field(slot, sf::w_count), units);
+        S.w8(i, slot_field(slot, sf::w_shots), units);
     };
     // heavy beams
     const int beam = tech_.beam(def);
