@@ -227,6 +227,9 @@ public:
     void run_planners(int num_stars, bool buildings);
     // The planners of every AI empire (highest first) on the data pass tables already in data() (turn step 13).
     void planner_pass(bool buildings);
+    // The end of turn step 13 after the last empire (0xD6F9C): every colony (any slot, any owner) whose first queue
+    // item is 0xFFDB ("trade goods once done", a money crisis in the planner) gets trade goods (0xFFFE).
+    void trade_goods_after_pass();
 
     // ---- step 15: colony ships and colony bases settle free planets at stars the empire controls alone
     // Worth of a free planet to `player` (low 16 bits are what the pass compares; docs/re/ai-colonies.md).
