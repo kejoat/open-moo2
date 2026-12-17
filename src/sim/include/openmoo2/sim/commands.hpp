@@ -236,6 +236,11 @@ struct CommandResult {
 [[nodiscard]] AudienceOffers audience_offers(TurnState& state, const DiplomacyRules& diplomacy,
                                              const ResearchRules& research, PlayerId player, int other);
 
+// The stars empire `giver` may hand over to empire `taker` (the original's test 0xE4A09 on every star the giver has a
+// colony at): the demand "give me a system" (giver = the empire, taker = the player) and the gift of a system. Changes
+// nothing.
+[[nodiscard]] std::vector<int> systems_to_hand_over(TurnState& state, const TurnRules& rules, int giver, int taker);
+
 // Validates `command` against `state` and, when it is valid, applies it (then recalculates the colony and its empire's
 // sums as the original's screens do). A refused command leaves `state` unchanged. Never draws random numbers.
 [[nodiscard]] CommandResult apply_command(TurnState& state, const TurnRules& rules, const Command& command);

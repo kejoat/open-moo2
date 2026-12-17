@@ -46,6 +46,12 @@ struct DipCase {
     int msg_before = 0, msg_after = 0;
     std::vector<std::string> orders;
     std::set<int> ignore;
+    // "swaplists SEED COUNT TAKE,.. GIVE,.. [EXTRA]": the exchange lists the original built when the audience opened with the
+    // generator at SEED (checked on the player table before the click).
+    bool has_lists = false;
+    std::uint32_t lists_seed = 0;
+    int lists_extra = 0;  // draws the audience made before the lists beyond the two of the greeting (it varies)
+    std::vector<std::pair<int, int>> lists;
 };
 
 std::vector<DipCase> read_cases(const fs::path& file) {
@@ -66,6 +72,29 @@ std::vector<DipCase> read_cases(const fs::path& file) {
             out.push_back(std::move(c));
         } else if (kind == "order" && !out.empty()) {
             out.back().orders.push_back(line.substr(line.find("order") + 6));
+        } else if (kind == "swaplists" && !out.empty()) {
+            std::string take;
+            std::string give;
+            std::size_t count = 0;
+            words >> out.back().lists_seed >> count >> take >> give;
+            if (!(words >> out.back().lists_extra)) {
+                out.back().lists_extra = 0;
+            }
+            const auto split = [](const std::string& s) {
+                std::vector<int> v;
+                std::istringstream part(s);
+                std::string item;
+                while (std::getline(part, item, ',')) {
+                    v.push_back(std::stoi(item));
+                }
+                return v;
+            };
+            const auto t = count == 0 ? std::vector<int>{} : split(take);
+            const auto g = count == 0 ? std::vector<int>{} : split(give);
+            out.back().has_lists = true;
+            for (std::size_t k = 0; k < t.size() && k < g.size(); ++k) {
+                out.back().lists.emplace_back(t[k], g[k]);
+            }
         } else if (kind == "ignore" && !out.empty()) {
             int off = 0;
             while (words >> std::hex >> off) {
@@ -130,6 +159,34 @@ TEST_CASE("diplomacy commands: the same proposals on the same save give the orig
         REQUIRE(after.size() == before.size());
         ours.players.bytes() = before;
         ours.rng.set_seed(c.seed);
+        if (c.has_lists) {
+            const auto first = sim::parse_command(c.orders.front());
+            REQUIRE(first.has_value());
+            const auto& ex = std::get<sim::ExchangeTech>(first->order);
+            sim::TurnState probe = ours;
+            probe.rng.set_seed(c.lists_seed);
+            for (int s = 0; s < c.lists_extra; ++s) {
+                (void)probe.rng.rnd(1);
+            }
+            const auto offers = sim::audience_offers(probe, rules->diplomacy, rules->research, first->player, ex.other);
+            std::vector<std::pair<int, int>> got;
+            for (const auto& [take, give] : offers.exchange) {
+                got.emplace_back(take, give);
+            }
+            if (got != c.lists) {
+                for (const auto& [t, g] : got) {
+                    std::cout << " ours " << t << "->" << g;
+                }
+                std::cout << "\n";
+                for (const auto& [t, g] : c.lists) {
+                    std::cout << " orig " << t << "->" << g;
+                }
+                std::cout << "\n";
+            }
+            CHECK(got == c.lists);
+            std::cout << "[" << c.name << "] exchange lists: " << got.size() << " lines, original " << c.lists.size()
+                      << (got == c.lists ? ", equal" : ", DIFFER") << "\n";
+        }
         sim::CommandResult last;
         for (const std::string& text : c.orders) {
             const auto command = sim::parse_command(text);
