@@ -82,8 +82,9 @@ openmoo2-tool save convert GAME.omsave SAVE2.GAM
 "treasury_bc"}], "ships", "tail_bytes"}}`. A Remake save adds `"format_version"` ("1.0"), `"from_newer"`,
 `"remake_version"`, `"ruleset"`, `"overlays"`, `"options"`, `"mods"` (`"<id> <version> <sha256>"` each),
 `"rules_hash"`, `"origin"`, `"origin_sha256"`, `"journal_entries"`, `"tables": [{"name", "layout", "record_size",
-"slots", "count"}]`, `"fits_original"`, `"fit_error"`; when it does not fit, the size and record counts are missing
-(the game is not in the original's layout).
+"slots", "count"}]`, `"fits_original"`, `"fit_error"`; `size_bytes`, `standard_size` and `tail_bytes` then describe the
+game in the original's layout (what an export would write), not the `.omsave` file. When it does not fit, the size and
+record counts are missing (the game is not in the original's layout).
 
 `convert`: `{"ok": true, "data": {"in", "out", "direction" ("import" | "export"), "bytes", "sidecar", "origin"
 (import)}}`.
