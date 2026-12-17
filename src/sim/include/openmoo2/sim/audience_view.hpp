@@ -41,6 +41,10 @@ struct AudienceOffers {
     std::array<bool, 5> gift{};
     std::vector<std::uint16_t> gift_techs{};
     std::vector<std::int32_t> gift_money{};
+
+    // The exchange lists (0x26D19): per line the technology the player gets and the one the empire wants for it (0: the
+    // empire is not interested, 1: the original's placeholder). Built with a draw of the generator that is not kept.
+    std::vector<std::pair<std::uint16_t, std::uint16_t>> exchange{};
     friend bool operator==(const AudienceOffers&, const AudienceOffers&) = default;
 };
 

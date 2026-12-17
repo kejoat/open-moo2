@@ -896,6 +896,7 @@ AudienceOffers audience_offers(TurnState& ts, const DiplomacyRules& diplomacy, c
     }
     {
         const OfficerBonuses officers;  // the lists do not depend on the officers
+        const Rng saved = ts.rng;
         DiplomacyLoan loan(ts, officers);
         Diplomacy dip(ts.diplomacy, diplomacy, research);
         for (const auto& e : dip.tech_offer_list(h, other, 0, kTechMax, true)) {
@@ -904,7 +905,16 @@ AudienceOffers audience_offers(TurnState& ts, const DiplomacyRules& diplomacy, c
         for (const auto& e : dip.tech_offer_list(other, h, 0, kTechMax, true)) {
             out.gift_techs.push_back(static_cast<std::uint16_t>(e.first));
         }
+        // The audience that opened drew two numbers (the greeting) before it built the lists (verified live).
+        dip.swap_list_draw();
+        dip.swap_list_draw();
+        for (const auto& e : dip.swap_lists(h, other)) {
+            out.exchange.emplace_back(static_cast<std::uint16_t>(e.take), static_cast<std::uint16_t>(e.give));
+        }
+        (void)dip.take_tech_effects();
+        ts.diplomacy.core.rng = saved;  // the lists are built with a draw that the game state does not keep
     }
+
     out.demand = {!war && !out.demand_empires[0].empty(),
                   !war && !out.demand_empires[1].empty(),
                   !war && !out.demand_empires[2].empty(),
@@ -955,6 +965,13 @@ CommandResult apply_diplomacy_command(TurnState& ts, const TurnRules& rules, con
             }
         },
         command.order);
+}
+
+std::vector<int> systems_to_hand_over(TurnState& ts, const TurnRules& rules, int giver, int taker) {
+    if (giver < 0 || taker < 0 || giver >= ts.num_players || taker >= ts.num_players || giver == taker) {
+        return {};
+    }
+    return hand_over_stars(ts, rules, giver, taker);
 }
 
 }  // namespace openmoo2::sim

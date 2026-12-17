@@ -157,18 +157,15 @@ Expected<sim::AudienceView, SaveError> to_audience_view(const SaveFile& save, si
         s16_at(me, kPlayerTributeOffset + 2 * other) > 0 || treaty == 1 || treaty == 2;
     e[static_cast<std::size_t>(sim::AudienceEntry::demand)] = !war_running;
     e[static_cast<std::size_t>(sim::AudienceEntry::offer_gift)] = true;
-    // The tech swap needs techs on both sides that the other may receive (hypothesis: the original builds two lists of
-    // tradable techs and the entry is usable when both have something; checked against the captures).
-    constexpr std::int64_t kAnyValue = 0x7FFFFFFF;
-    e[static_cast<std::size_t>(sim::AudienceEntry::exchange_tech)] =
-        !dip.tech_offer_list(a, b, 0, kAnyValue, false).empty() &&
-        !dip.tech_offer_list(b, a, 0, kAnyValue, false).empty();
+
     e[static_cast<std::size_t>(sim::AudienceEntry::declare_war)] = !war_running;
     const auto vote_me = static_cast<std::int8_t>(me.raw[kPlayerCouncilVoteOffset]);
     const auto vote_them = static_cast<std::int8_t>(them.raw[kPlayerCouncilVoteOffset]);
     e[static_cast<std::size_t>(sim::AudienceEntry::surrender)] = vote_me == -1 && vote_them != static_cast<int>(viewer);
     e[static_cast<std::size_t>(sim::AudienceEntry::good_bye)] = true;
     view.offers = sim::audience_offers(*turn, diplomacy, research, viewer, static_cast<int>(other));
+    // The tech exchange is usable while the exchange lists built when the audience opened are not empty (0x17847).
+    e[static_cast<std::size_t>(sim::AudienceEntry::exchange_tech)] = !view.offers.exchange.empty();
     for (std::size_t k = 0; k < count; ++k) {
         view.empire_names.push_back(save.players[k].leader);
     }
