@@ -24,8 +24,7 @@ buttons CLEAR, CANCEL and BUILD. In the original this is where a design is edite
   list opens the screen on that design slot (slots 0..4 are the five ship designs; **no sixth entry opens the screen**). CANCEL (or the
   escape key) goes back to the build list, BUILD stores the design into its slot first. *Verified* (click path in the headless original,
   slots 0..4 of four saves). **Slot 5 is unreachable (verified 2026-12-17, 1.31 EN, headless, a Tactical-on save, positive control: a click on the
-  fifth design name opens the screen):** with the DESIGN mode armed a click on every other entry of the right list (the colony base, freighter,
-  colony ship, outpost ship and transport items, the gap rows, the spy item) does nothing. The sixth design record of the player (save offset
+  fifth design name opens the screen):** with the DESIGN mode armed a click on every other entry of the right list (the upper group of fixed items with the colony ship and the other special ships, the gap rows, the last item for spying) does nothing. The sixth design record of the player (save offset
   +0x515) is the start colony ship design that the game itself uses when it creates colony ships (it is not the spy item, which has no design
   record); the original never shows it in this screen and its pixels were never compared. The DESIGN button reacts only in saves whose byte 0x106 is 0 (the Tactical Combat setting *on*, the four
   test saves); with the byte 1 the click did nothing in the first tests (*hypothesis* for the cause).
