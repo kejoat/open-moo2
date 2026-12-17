@@ -677,6 +677,12 @@ or asteroid field turned into a planet, star masks, refunds); the queue is then 
 all of these. Results: a 123-turn series without contact stays byte-equal for 68 turns; the next divergence is the
 random-event step (#210); AI officers and colony leaders are not yet assigned (#211). The original's idle warships and
 rare wars are its own behaviour as well (two original series of 92 and 125 turns).
+**Events and AI leaders (#210/#211, 2026-12-17, lockstep-verified):** at the end of turn step 11 every computer empire
+(highest first) places its idle leaders: an officer on its best ship without one (or a better ship at the same spot), a
+colony leader at the star where its skill helps the empire's colonies most; no random draws. The random-event steps
+pick their victims' technology (strongest beam weapon or best shield another empire has) and fleets as the original
+does, and apply the effects in the original's order. With both ported the 123-turn series without contact stays
+byte-equal for 78 turns; the next divergence is in the AI colony planner of step 13 (turn 79).
 
 ## New game (#135, [`docs/re/new-game.md`](../docs/re/new-game.md))
 
