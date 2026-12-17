@@ -669,7 +669,7 @@ CommandResult apply_command(TurnState& state, const TurnRules& rules, const Comm
         [&](const auto& order) -> CommandResult {
             using T = std::decay_t<decltype(order)>;
             if constexpr (std::is_same_v<T, SetBuildQueue>) {
-                return set_build_queue(st, rules, command.player, order);
+                return set_build_queue(state, rules, command.player, order);
             } else if constexpr (std::is_same_v<T, BuyProduction>) {
                 return buy_production(st, rules, command.player, order);
             } else if constexpr (std::is_same_v<T, MoveColonists>) {
