@@ -7,6 +7,8 @@
 // generator of its own (sim::Rng), so the simulation's stream is never touched.
 #include <array>
 #include <cstdint>
+#include <functional>
+#include <utility>
 #include <vector>
 
 #include "openmoo2/sim/colony_view.hpp"
@@ -18,13 +20,27 @@ inline constexpr int kGridSide = 6;
 inline constexpr std::array<std::uint8_t, 4> kHouseIds{3, 0x0E, 0x28, 0x29};
 inline constexpr std::uint8_t kGridFiller = 8;  // the picture the original's id -1 stands for
 
+// A plant of the landscape: the COLVEGGI.LBX entry and the point its picture is drawn bottom-centred at.
+struct Plant {
+    std::uint16_t entry = 0;
+    std::int16_t x = 0;
+    std::int16_t y = 0;
+};
+
+// Width and height of a COLVEGGI.LBX picture (the original draws its random plant offsets from them); without it no
+// plants are placed.
+using PlantSizeFn = std::function<std::pair<int, int>(std::size_t entry)>;
+
 struct ColonyLayout {
     // cell[a][b]: 0 = empty, else a picture id (building id 1..48; houses are the ids of kHouseIds).
     std::array<std::array<std::uint8_t, kGridSide>, kGridSide> cell{};
     std::vector<std::uint8_t> satellites{};  // building ids of the satellite pictures, in drawing order
+    std::vector<std::uint16_t> roads{};      // COLROADS.LBX entries of the road segments, in drawing order
+    // Up to two plants per cell, drawn right before the cell's building (docs/re/colony-screen.md "Decoration").
+    std::array<std::array<std::vector<Plant>, kGridSide>, kGridSide> plants{};
 };
 
-[[nodiscard]] ColonyLayout build_colony_layout(const sim::ColonyView& view);
+[[nodiscard]] ColonyLayout build_colony_layout(const sim::ColonyView& view, const PlantSizeFn& plant_size = {});
 
 // The fixed back-to-front order in which the cells are drawn (36 pairs (a, b)).
 [[nodiscard]] const std::array<std::array<std::uint8_t, 2>, 36>& cell_draw_order() noexcept;

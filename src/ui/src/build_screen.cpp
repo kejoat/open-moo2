@@ -496,6 +496,7 @@ void draw_build_screen(Surface& surface, const BuildScreenArt& art, const sim::B
     // The colony screen's landscape layers first (backdrop and buildings; no stars, no satellites) in the colony's
     // palette ...
     draw_landscape(surface, *art.colony);
+    draw_colony_roads(surface, *art.colony);
     draw_colony_buildings(surface, *art.colony);
     // ... turned into an interlaced gray ramp, then the frame's own 256 colours replace the palette (they colour the
     // ramp), the queue box is darkened and the frame laid over it.

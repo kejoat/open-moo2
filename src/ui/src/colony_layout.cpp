@@ -17,9 +17,23 @@ struct Pos {
     int b = -1;
 };
 
+// The 7 x 7 corner points (x, y) of the ground grid; cell (a, b) lies between corner (a, b) and (a + 1, b + 1).
+constexpr std::array<std::array<std::array<int, 2>, 7>, 7> kCorners{{
+    {{{316, 492}, {225, 461}, {153, 428}, {96, 401}, {50, 379}, {10, 361}, {-21, 348}}},
+    {{{406, 461}, {316, 430}, {242, 404}, {182, 381}, {130, 363}, {88, 346}, {53, 333}}},
+    {{{480, 430}, {391, 403}, {317, 381}, {255, 362}, {204, 348}, {158, 334}, {121, 322}}},
+    {{{539, 403}, {454, 382}, {380, 363}, {319, 348}, {264, 335}, {219, 322}, {180, 312}}},
+    {{{587, 382}, {505, 363}, {434, 348}, {372, 334}, {318, 323}, {271, 312}, {232, 303}}},
+    {{{629, 364}, {549, 349}, {479, 335}, {419, 323}, {367, 314}, {318, 303}, {277, 295}}},
+    {{{666, 351}, {586, 336}, {517, 324}, {459, 313}, {409, 304}, {360, 295}, {320, 288}}},
+}};
+constexpr int kInvisibleRoad = 75;
+constexpr int kNodeSide = kGridSide + 1;  // road nodes: the corners of the cells
+
 class Builder {
 public:
-    explicit Builder(const sim::ColonyView& view) : view_(view), rng_(view.colony) {}
+    Builder(const sim::ColonyView& view, const PlantSizeFn& plant_size)
+        : view_(view), rng_(view.colony), plant_size_(plant_size) {}
 
     ColonyLayout run() {
         ColonyLayout out;
@@ -52,6 +66,11 @@ public:
             std::swap(at(1, 1), at(pos.a, pos.b));
         }
         out.cell = cell_;
+        build_roads();
+        out.roads = road_pictures();
+        if (plant_size_) {
+            build_plants(out);
+        }
         return out;
     }
 
@@ -195,6 +214,137 @@ private:
         }
     }
 
+    // Road segments of the corner nodes: [a][b][d] with d 0 = one picture family, 1 = the other (the original has two
+    // more directions that nothing ever sets in 1.31: its "link the buildings" step is empty).
+    void build_roads() {
+        for (int a = 0; a < kGridSide; ++a) {
+            for (int b = 0; b < kGridSide; ++b) {
+                if (at(a, b) == 0) {
+                    continue;  // the empty cells' bridge handling never fires (no bridges are set)
+                }
+                road_[a][b][rng_.rnd(2) == 1 ? 0 : 1] = true;
+                if (rng_.rnd(2) != 1) {
+                    road_[a + 1][b][0] = true;
+                }
+                if (rng_.rnd(2) != 1) {
+                    road_[a][b + 1][1] = true;
+                }
+            }
+        }
+    }
+
+    // COLROADS.LBX entry of a segment: family 0 = 6 a + b (a 0..6, b 0..5), family 1 = 42 + 7 a + b (a 0..5, b 0..6).
+    // Drawn node by node from the far corner (anti-diagonals of a + b falling, a rising), family 0 before 1.
+    [[nodiscard]] std::vector<std::uint16_t> road_pictures() const {
+        std::vector<std::uint16_t> out;
+        for (int sum = 2 * kGridSide; sum >= 0; --sum) {
+            for (int a = std::max(0, sum - kGridSide); a <= std::min(kGridSide, sum); ++a) {
+                const int b = sum - a;
+                if (road_[a][b][0]) {
+                    out.push_back(static_cast<std::uint16_t>(6 * a + b));
+                }
+                // The original keeps the flag of entry 75 (node (4, 5)) but shows no road there on any capture.
+                if (road_[a][b][1] && 42 + 7 * a + b != kInvisibleRoad) {
+                    out.push_back(static_cast<std::uint16_t>(42 + 7 * a + b));
+                }
+            }
+        }
+        return out;
+    }
+
+    // Present segments around the cell's edge: (a,b) both families, (a,b+1) family 0, (a+1,b) family 1.
+    [[nodiscard]] int roads_around(int a, int b) const {
+        return (road_[a][b][0] ? 1 : 0) + (road_[a][b][1] ? 1 : 0) + (road_[a][b + 1][0] ? 1 : 0) +
+               (road_[a + 1][b][1] ? 1 : 0);
+    }
+
+    // The plant family of the planet type; some types draw for it (the original's order of draws).
+    [[nodiscard]] int plant_type() {
+        switch (view_.planet_type) {
+            case 0:
+                return rng_.rnd(2) == 1 ? 5 : 9;
+            case 1:
+            case 2:
+                return rng_.rnd(2) == 1 ? 6 : 4;
+            case 3:
+                return 8;
+            case 5:
+                switch (rng_.rnd(4)) {
+                    case 1:
+                        return 7;
+                    case 2:
+                        return 9;
+                    case 3:
+                        return 11;
+                    default:
+                        return 4;
+                }
+            case 6:
+                return 10;
+            case 7:
+                return 1;
+            case 8:
+            case 9:
+                switch (rng_.rnd(4)) {
+                    case 1:
+                        return 12;
+                    case 2:
+                        return 3;
+                    case 3:
+                        return 0;
+                    default:
+                        return 2;
+                }
+            default:
+                return 4;
+        }
+    }
+
+    // COLVEGGI.LBX entry of a plant: family * 8 + size, the size a random 0..7 minus half of a + b (not below 0).
+    [[nodiscard]] int plant_entry(int a, int b) {
+        const int roll = static_cast<int>(rng_.rnd(8));
+        const int type = plant_type();
+        return type * 8 + std::max(0, roll - 1 - (a + b) / 2);
+    }
+
+    // The plants of every empty cell, after the roads (the draws follow each other in this order). The chance grows
+    // with the roads around the cell; a cell with a road segment on its first two edges stays bare (never, here).
+    void build_plants(ColonyLayout& out) {
+        int building_count = 0;
+        for (std::size_t id = 1; id < sim::kBuildingFlagCount; ++id) {
+            building_count += view_.buildings[id] ? 1 : 0;
+        }
+        for (int a = 0; a < kGridSide; ++a) {
+            for (int b = 0; b < kGridSide; ++b) {
+                if (at(a, b) != 0) {
+                    continue;
+                }
+                const int roads = roads_around(a, b);
+                const int roll = static_cast<int>(rng_.rnd(7));
+                if (!(roll - 2 < roads)) {
+                    if (roads != 0) {
+                        continue;
+                    }
+                    static_cast<void>(rng_.rnd(static_cast<std::uint32_t>(building_count + 2)));
+                }
+                for (int k = 0; k < 2; ++k) {
+                    if (rng_.rnd(3) != 1) {
+                        continue;
+                    }
+                    const int entry = plant_entry(a, b);
+                    const auto [w, h] = plant_size_(static_cast<std::size_t>(entry));
+                    const int cx = (kCorners[a][b][0] + kCorners[a + 1][b + 1][0]) / 2;
+                    const int cy = (kCorners[a][b][1] + kCorners[a + 1][b + 1][1]) / 2;
+                    const int x = cx + static_cast<int>(rng_.rnd(static_cast<std::uint32_t>(w))) - w / 2;
+                    const int y = cy + static_cast<int>(rng_.rnd(static_cast<std::uint32_t>(h))) - h / 4;
+                    out.plants[static_cast<std::size_t>(a)][static_cast<std::size_t>(b)].push_back(
+                        {static_cast<std::uint16_t>(entry), static_cast<std::int16_t>(x),
+                         static_cast<std::int16_t>(y)});
+                }
+            }
+        }
+    }
+
     [[nodiscard]] std::uint8_t& at(int a, int b) {
         return cell_[static_cast<std::size_t>(a)][static_cast<std::size_t>(b)];
     }
@@ -204,13 +354,15 @@ private:
 
     const sim::ColonyView& view_;
     sim::Rng rng_;
+    const PlantSizeFn& plant_size_;
     std::array<std::array<std::uint8_t, kGridSide>, kGridSide> cell_{};
+    bool road_[kNodeSide][kNodeSide][2]{};
 };
 
 }  // namespace
 
-ColonyLayout build_colony_layout(const sim::ColonyView& view) {
-    return Builder(view).run();
+ColonyLayout build_colony_layout(const sim::ColonyView& view, const PlantSizeFn& plant_size) {
+    return Builder(view, plant_size).run();
 }
 
 const std::array<std::array<std::uint8_t, 2>, 36>& cell_draw_order() noexcept {

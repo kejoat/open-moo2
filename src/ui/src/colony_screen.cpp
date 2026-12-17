@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <cstdlib>
 #include <format>
+#include <map>
 
 namespace openmoo2::ui {
 namespace {
@@ -13,6 +14,8 @@ constexpr std::string_view kColonyArchive = "COLONY.LBX";
 constexpr std::string_view kColony2 = "COLONY2.LBX";
 constexpr std::string_view kPlanets = "PLANETS.LBX";
 constexpr std::string_view kPanels = "COLPUPS.LBX";
+constexpr std::string_view kRoads = "COLROADS.LBX";
+constexpr std::string_view kPlants = "COLVEGGI.LBX";
 constexpr std::string_view kRaceIcons = "RACEICON.LBX";
 constexpr std::size_t kColonyPalette = 1;  // FONTS.LBX palette 1 (the galaxy map uses 0)
 constexpr std::size_t kStarsEntry = 49;
@@ -178,7 +181,32 @@ Expected<std::shared_ptr<const ColonyScreenArt>, std::string> load_colony_screen
     art->frame_palette = palette_part(kPanels, frame);
     art->frame = load(kPanels, frame);
 
-    art->layout = build_colony_layout(view);
+    std::map<std::size_t, std::shared_ptr<const render::Sprite>> plant_sprites;
+    const auto plant_sprite = [&](std::size_t entry) {
+        auto [it, added] = plant_sprites.try_emplace(entry);
+        if (added) {
+            it->second = load(kPlants, entry);
+        }
+        return it->second;
+    };
+    art->layout = build_colony_layout(view, [&](std::size_t entry) -> std::pair<int, int> {
+        const auto sprite = plant_sprite(entry);
+        return sprite ? std::pair<int, int>{sprite->size.w, sprite->size.h} : std::pair<int, int>{1, 1};
+    });
+    for (const std::uint16_t road : art->layout.roads) {
+        art->roads.push_back(load(kRoads, road));
+    }
+    for (int a = 0; a < kGridSide; ++a) {
+        for (int b = 0; b < kGridSide; ++b) {
+            for (const Plant& plant : art->layout.plants[static_cast<std::size_t>(a)][static_cast<std::size_t>(b)]) {
+                if (auto sprite = plant_sprite(plant.entry)) {
+                    const render::Point at{plant.x - sprite->size.w / 2, plant.y - sprite->size.h};
+                    art->plants[static_cast<std::size_t>(a)][static_cast<std::size_t>(b)].push_back(
+                        {std::move(sprite), at});
+                }
+            }
+        }
+    }
     for (int a = 0; a < kGridSide; ++a) {
         for (int b = 0; b < kGridSide; ++b) {
             const std::uint8_t id = art->layout.cell[static_cast<std::size_t>(a)][static_cast<std::size_t>(b)];
@@ -266,7 +294,46 @@ void draw_colony_backdrop(Surface& surface, const ColonyScreenArt& art) {
     if (art.backdrop) {
         surface.draw(*art.backdrop, {0, 0});
     }
-    // Hook: roads (COLROADS.LBX) belong here, before the panel; they are mostly blend pixels and not reproduced yet.
+}
+
+namespace {
+
+// A blend table that leaves the pixel as it is: drawing with it skips the translucent values (the original's "no
+// glass" draw).
+const render::BlendTable& skip_blend_table() {
+    static const render::BlendTable table = [] {
+        render::BlendTable t;
+        for (std::size_t c = 0; c < render::kBlendClasses; ++c) {
+            for (std::size_t i = 0; i < 256; ++i) {
+                t.map[c * 256 + i] = static_cast<std::uint8_t>(i);
+            }
+        }
+        return t;
+    }();
+    return table;
+}
+
+// The plants of one cell: the original draws them twice while no building is under the pointer, first with the
+// translucent shadows, then once more without them, so a shadow darkens the ground but not the cell's other plant.
+void draw_plants(Surface& surface, const std::vector<PlacedSprite>& plants) {
+    for (const PlacedSprite& plant : plants) {
+        surface.draw(*plant.sprite, plant.at);
+    }
+    const render::ClipRect* clip = surface.clip() ? &*surface.clip() : nullptr;
+    for (const PlacedSprite& plant : plants) {
+        render::draw_sprite(surface.pixels(), *plant.sprite, plant.at, clip, &skip_blend_table());
+    }
+}
+
+}  // namespace
+
+void draw_colony_roads(Surface& surface, const ColonyScreenArt& art) {
+    surface.set_clip(kWholeScreen);
+    for (const auto& road : art.roads) {
+        if (road) {
+            surface.draw(*road, {0, 0});
+        }
+    }
 }
 
 void draw_colony_panel(Surface& surface, const ColonyScreenArt& art) {
@@ -284,7 +351,7 @@ void draw_colony_panel(Surface& surface, const ColonyScreenArt& art) {
 void draw_colony_buildings(Surface& surface, const ColonyScreenArt& art) {
     surface.set_clip(kWholeScreen);
     for (const auto& [a, b] : cell_draw_order()) {
-        // Hook: the vegetation of this cell is drawn here, right before its building (not reproduced yet).
+        draw_plants(surface, art.plants[a][b]);
         const auto& sprite = art.buildings[a][b];
         if (sprite) {
             surface.draw(*sprite, {0, 0});
@@ -332,6 +399,7 @@ void draw_colony_buttons(Surface& surface, const ColonyScreenArt& art) {
 
 void draw_colony_screen(Surface& surface, const ColonyScreenArt& art) {
     draw_colony_backdrop(surface, art);
+    draw_colony_roads(surface, art);
     draw_colony_panel(surface, art);
     draw_colony_buildings(surface, art);
     draw_colony_satellites(surface, art);
