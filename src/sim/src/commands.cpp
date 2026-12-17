@@ -33,7 +33,6 @@ constexpr int kShipMode = 0x64;
 constexpr int kShipDestination = 0x65;
 constexpr int kShipOfficer = 0x74;
 constexpr int kShipOwnerByte = 0x63;
-constexpr int kShipModeRefit = 4;
 constexpr int kShipKindByte = 0x11;
 constexpr int kShipPictureByte =
     0x5C;                              // the design's picture byte; 0x2C marks the special unit that cannot be refitted
@@ -367,7 +366,7 @@ CommandResult set_build_queue(TurnState& ts, const TurnRules& rules, PlayerId pl
             officer_to_pool(st, st.ships.i16(r.ship, kShipOfficer));
             st.ships.w16(r.ship, kShipOfficer, 0xFFFF);
         }
-        ai.refit_ship(player, r.ship, r.design_slot);
+        ai.refit_target_ship(player, r.ship, r.design_slot);
     }
     for (int k = 0; k < kQueueSlots; ++k) {
         const std::size_t i = static_cast<std::size_t>(k);

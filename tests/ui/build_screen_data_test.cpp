@@ -211,7 +211,7 @@ TEST_CASE("build screen and boxes: equal to DOSBox captures of the original (nee
         std::string planet_name;
         std::optional<std::int16_t> committed;  // the colony's own first queue item (the "turns left" line)
         std::size_t ship_index = 0;
-        std::size_t first_ship = 0;
+        std::size_t first_ship_slot = 0;
         std::string word;
         while (words >> word) {
             if (word.rfind("queue=", 0) == 0) {
@@ -225,7 +225,7 @@ TEST_CASE("build screen and boxes: equal to DOSBox captures of the original (nee
             } else if (word.rfind("ship=", 0) == 0) {
                 ship_index = static_cast<std::size_t>(std::stoi(word.substr(5)));
             } else if (word.rfind("first=", 0) == 0) {
-                first_ship = static_cast<std::size_t>(std::stoi(word.substr(6)));
+                first_ship_slot = static_cast<std::size_t>(std::stoi(word.substr(6)));
             } else if (word.rfind("rtext=", 0) == 0) {
                 rtext = static_cast<std::size_t>(std::stoi(word.substr(6)));
             } else if (word.rfind("planet=", 0) == 0) {
@@ -315,7 +315,7 @@ TEST_CASE("build screen and boxes: equal to DOSBox captures of the original (nee
                 REQUIRE(popup_art);
                 if (kind == "refit1") {
                     ui::RefitShipState rs;
-                    rs.first = first_ship;
+                    rs.first = first_ship_slot;
                     rs.hover = hover ? static_cast<int>(*hover) : -1;
                     ui::draw_refit_ship_popup(surface, **popup_art, *view, rs);
                 } else {

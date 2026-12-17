@@ -53,8 +53,8 @@ inline constexpr std::int32_t kRefitDesignColonX = 320;
 inline constexpr std::int32_t kRefitDesignHullX = 458;  // right edge of the hull class name
 
 struct RefitPopupArt {
-    std::shared_ptr<const render::Sprite> ship_frame{};    // REFITPUP.LBX 0
-    std::shared_ptr<const render::Sprite> design_frame{};  // REFITPUP.LBX 4
+    std::shared_ptr<const render::Sprite> ship_box_frame{};  // REFITPUP.LBX 0
+    std::shared_ptr<const render::Sprite> design_frame{};    // REFITPUP.LBX 4
     std::array<std::shared_ptr<const render::Sprite>, 2> cancel{};
     std::map<std::size_t, std::shared_ptr<const render::Sprite>> ships{};  // by SHIPS.LBX entry, colours remapped
     std::shared_ptr<const render::FontSet> fonts{};

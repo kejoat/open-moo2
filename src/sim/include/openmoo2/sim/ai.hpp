@@ -274,7 +274,7 @@ public:
     // The build screen's refit of one ship (docs/re/build-screen.md "REFIT"): the design of slot `slot` is copied into
     // the ship record (the 99 design bytes) and into design slot 5, the ship's mode becomes 4 (being refitted) and its
     // cost field the refit price.
-    void refit_ship(int p, int ship, int slot);
+    void refit_target_ship(int p, int ship, int slot);
 
     // What the deficit sale needs from outside the economy tables.
     struct DeficitHooks {

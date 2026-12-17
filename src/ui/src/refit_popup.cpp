@@ -86,7 +86,7 @@ Expected<std::shared_ptr<const RefitPopupArt>, std::string> load_refit_popup_art
         }
         return *s;
     };
-    art->ship_frame = load(kRefitArchive, kShipFrameEntry);
+    art->ship_box_frame = load(kRefitArchive, kShipFrameEntry);
     art->design_frame = load(kRefitArchive, kDesignFrameEntry);
     art->cancel[0] = load(kRefitArchive, kCancelEntry, 0);
     art->cancel[1] = load(kRefitArchive, kCancelEntry, 1);
@@ -209,8 +209,8 @@ void draw_scroll_bar(Surface& surface, std::size_t count, std::size_t first) {
 void draw_refit_ship_popup(Surface& surface, const RefitPopupArt& art, const sim::BuildScreenView& view,
                            const RefitShipState& state) {
     surface.clear_clip();
-    if (art.ship_frame) {
-        surface.draw(*art.ship_frame, kRefitFrameAt);
+    if (art.ship_box_frame) {
+        surface.draw(*art.ship_box_frame, kRefitFrameAt);
     }
     if (art.cancel[state.cancel_hover ? 1 : 0]) {
         surface.draw(*art.cancel[state.cancel_hover ? 1 : 0], kRefitCancelAt);

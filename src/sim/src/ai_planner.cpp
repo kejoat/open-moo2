@@ -484,7 +484,7 @@ int Ai::create_ship(int p, int slot, int c) {
     return econ_.create_ship(p, slot, c, env_->tactical_off != 0);
 }
 
-void Ai::refit_ship(int p, int ship, int slot) {
+void Ai::refit_target_ship(int p, int ship, int slot) {
     sync_design(false);
     ShipDesign sd = design_routines();
     const RecordTable design = sd.slot_copy(p, slot);
