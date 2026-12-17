@@ -403,8 +403,8 @@ the first draw and the number of draws.
 recall includes the retreat pass; the retreat pass also closes step 25, where the unported battle search would leave it),
 the AI data pass at step 5 (with the planet worth tables and the ship strengths, part 4a), the empire needs at 12 and the
 colony planners with the empire building planner (`Ai::planner_pass`, `Ai::plan_empire`) at 13. They work on the tables of
-`TurnState` and draw from `TurnState::rng`. The remaining hooks: `ai_ratings` (the up to 100 rating draws that open
-steps 5 and 16; `TurnState::step` tells which), `ai_ship_strengths` (step 12: replaces the strengths of step 5,
+`TurnState` and draw from `TurnState::rng`. The remaining hooks: `ai_ratings` (replaces the rating draws that open
+step 16, which the loop now makes itself with `AiFleets::empire_ratings`, #192), `ai_ship_strengths` (step 12: replaces the strengths of step 5,
 `TurnState::ai_strengths`, u16 per ship and empire), `after_player_research` (step 31: replaces the built-in design update
 of an empire that gained apps), `council_session` (step 46: the session itself needs the human),
 `before_step` / `after_step` (the parity test). The nebula pictures (not in a save) go into
@@ -439,7 +439,7 @@ replace is the handler set in `start_new_game`.
 | 20, 25, 29 | `Movement::movement_pass`; `Movement::retreat_pass`; `Movement::recall_pass` (messages and special-star effects land in `effects`, source `movement`) |
 | 6, 8, 9, 10, 44, 45 | `Diplomacy`: pending actions, turn begin, AI planner pass, attitude drift, AI messages, turn end (`turn_start`) |
 | 11, 36, 37, 47 | `Leaders`: AI offers and rescues, experience pass, timers, one offer roll per empire (empire 0 first) |
-| 16 | `Research::ai_select_target` per living AI, highest first, after the `ai_ratings` hook |
+| 16 | the empire rating table again (`AiFleets::empire_ratings`, up to 100 `rnd(2)`; the `ai_ratings` hook replaces it), then `Research::ai_select_target` per living AI, highest first |
 | 21, 41 | `Espionage::turn`; after the contact hook point `release_lost_contacts` |
 | 22, 30, 34 | `Economy`: `apply_all_colony_changes` and the two `all_colony_calculations` passes |
 | 23, 46 | `Council`: absorb pass (hand-over marks in the star records +0x67 + empire), trigger test (marked stars = stars with +0x14 set) |

@@ -476,8 +476,66 @@ choice itself is oracle-checked (the ship item weights and the empire needs), th
 steps before it. Not chased further here: an exact draw-for-draw comparison needs the original's recorded draw sequence of
 this save (`turn_seq_export.py`), which does not exist for this run.
 
-**Open points:** (1) the first-turn research and design difference above (#141); (2) the original run needs a handler for
-the remaining dialogs (it stopped at turn 20 of the save); (3) a galaxy started in the original with the same seed has
-not been compared (the new-game screen of the original is not scripted); (4) idle warships stay in orbit for 100 turns
-in the remake without a war: the original's AI is expected to do the same (the planner only sends fleets on missions),
-unverified beyond 20 turns.
+**Open points of the first round:** (1) the first-turn research and design difference above (#141, explained in 9.2); (2) the
+original run needs a handler for the remaining dialogs (it stopped at turn 20 of the save, done in 9.1); (3) a galaxy started
+in the original with the same seed has not been compared (the new-game screen of the original is not scripted); (4) idle
+warships stay in orbit for 100 turns in the remake without a war: the original's AI is expected to do the same (answered
+in 9.1).
+
+### 9.1 The original over 92 to 125 turns (2026-12-17, #192 part 2)
+
+`ai_turns_original.py` now dismisses every dialog that blocked the earlier run: a leader offer (REJECT), the "research
+completed" screen and the research choice of the human (first field), ambassador messages (a click), tech-trade offers
+("Forget It"), treaty offers ("Reject"), colony screens that open behind them (RETURN) and the home star name of a first
+turn (Enter). It tells a map overlay from a full screen by the hash of the map's title and button bar and finds the research
+choice by its header; the human does nothing else. Two starting points, original and remake from the same save:
+
+| Start | Empires / colonies | Original (turns) | Remake (same turns) |
+|---|---|---|---|
+| `long-t01` (no empire meets another) | 4 AI, 4 -> 8 colonies | 125 turns: contacts 0, wars 0, colonies 8, warships 8 start frigates + 6 destroyers, 1 cruiser, 1 battleship, 9 other ships (outposts, transports), 4 to 6 ships queued; fleets in transit 5 to 8 in turns 1 to 15, then 0 to 2; first destroyer turn 8 | 110 turns: contacts 0, wars 0, colonies 9, 6 destroyers, 2 cruisers, 1 battleship, 15 other ships; same shape (idle from turn 15, first destroyer turn 8) |
+| an early save with 14 contact pairs (4 AI, 16 colonies, 2 start fleets each) | 4 AI, 16 -> 19 colonies | 92 turns: 1 war pair in turn 2, 2 from turn 3 on and no new war; 8 battleships and 4 frigates idle in orbit, "other" ships 0 -> 12 (transports), 2 to 7 queued, fleets in transit 4 -> 0 from turn 15; **first attack in turns 52 to 56** (5 to 6 fleets in transit, battleships 9 -> 5, frigates 4 -> 2, three transports lost, one cruiser appears), afterwards idle again | 100 turns: war pairs 1 (turn 2), 2 (turn 5), 3 at times, 4 declarations in 100 turns, battleships 8 -> 10, other ships 0 -> 25, fleets in transit 0 to 2 except a spike of 32 and 16 at turns 93 to 98 (an attack: **no losses**, the battle search is not ported) |
+
+Result: **the original behaves the same way**. Without contact (the first start) no empire ever sees another, the planner's
+needs stay 0 and no war is declared in 125 turns; with contact the AI empires pair up in two wars in the first turns and keep
+them, build transports (invasion plan) but almost no warships, and leave the warships in orbit for about 50 turns until an
+attack mission finds a hostile colony inside the supply range that the fleet beats (section 3; the defence missions need a
+threatened star, section 5, the gathering mission only an own fleet elsewhere). So the idle warships and the single war per
+100 turns are not a missing part of the planner. What differs: the original's attacks end in battles with losses (turns 52 to
+56), the remake's arrive (turns 93 to 98, a different draw sequence) and nothing happens, because the battle search of turn step
+25 is not ported (9.2); the timing of the first attack is chance in both.
+
+### 9.2 Differences found and fixed (same session)
+
+Method: one turn of the remake from each consecutive original save (`original/tools/ai_lockstep.py`: turn k of the remake
+from the original's save k, compared with the original's save k + 1 on the AI player records and the ship classes), and the
+recorded draws of single original turns (`turn_seq_record.py`, `--states` per step) against the remake's generator state at
+the start of every step. On the first start (14 turns of the original) the AI records of all four empires were byte-equal in 3 turns before the
+fixes and in 6 after them (turns 2 to 5, 7 and 13); the turns that still differ are turn 1 (the artifact, below), turns 10 to 12
+(one AI empire's research completion and redesign, the same kind of shifted draw) and a few single bytes of the history block
+(+0x5A1, +0xE6A). The differences found were:
+
+1. **The app's turn rules had no combat tables** (`make_turn_rules` did not copy `TurnRules::combat`): the empire rating
+   table of the data pass (step 5 and, since 9.2.2, step 16) reads the ground armour levels from them and so rated every
+   empire as level 0. The pair terms then drew `rnd(2)` for more pairs: 64 draws in a 5-empire game where the original
+   draws 56, and the table fed the fleet planner's refit gains. Fixed (`r.combat = g.combat`); the standalone test of the
+   data pass used the complete rules, which is why no check saw it. After it the generator states at steps 6 to 25 equal
+   the original's recorded ones.
+2. **Step 16 drew nothing** in the real turn loop (the 100 / 56 `rnd(2)` of the rating table that open the research pass
+   existed only as the test hook). `ai_research_pass` now builds the table again (`AiFleets::empire_ratings`), exactly as
+   the original does after the planners, with the same draws. Without them every research choice, event and design of the
+   rest of the turn ran on a shifted stream: this was the divergence of the first turn noted for `long-t01` (AI research
+   choice and a redesign differ).
+3. **Artifact stars (special 10)**: the original runs the empire's ship design update inside every gained technology (the
+   AI's design rolls follow each pick, 44 or 47 draws per gain), not at the research check of step 31. The port gained all
+   technologies first and ran the updates later. `Research::artifact_count` / `artifact_gain_one` let the turn loop run the
+   update between the gains (`design_updates_for_gains`, shared with step 31). Checked: the recorded turn of `long-t01`
+   (an AI empire gains two technologies from an artifact star) gives, with the draws of the battle search added by hand,
+   the original's two technologies, all five designs and the generator state byte for byte.
+
+Left in the first turn of `long-t01` (and the cause of every other residual draw difference): **the battle search of step
+25 is not ported**. Its list shuffle and the opponent picks (`rnd(k)` ... `rnd(1)` for the k stars with ships of several
+empires, then k times `rnd(1)` for a single opponent, 22 draws for k = 11, 16 for k = 8) are missing from the turn loop, so
+the generator is short of them in every turn, and a real battle (wars between AI empires) is not played at all. That is
+the work of the battle port (turn step 25, `combat_ai_target` and the battle list); until then the remake matches the
+original in distribution, not draw for draw, from the second step 25 on. Smaller leftovers: the cached strength value of an
+empire (`ai_strength`) after gains from an artifact, and the news records of a discovery.
