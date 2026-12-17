@@ -476,7 +476,8 @@ class MemBattle(C.Battle):
 
     def _fighter_attack_fx(self, m_: int, t: int, x: int, y: int, facing: int) -> None:
         """The fighter part of 0x3d2df: boarding (28), beams (29 without using a shot, 31), bombs while shots are left
-        (not 31); the attack animation (effects on) changes no rule state."""
+        (not 31); then (not after a boarding) the attack animation 0x3e1a4 with the effects on, which first snaps the view
+        to the target when it is not on screen (a ship not fully on screen, or the cell of a target stack)."""
         M = self.missiles[m_]
         w = s16(M.weapon)
         M.state = 0
@@ -491,6 +492,17 @@ class MemBattle(C.Battle):
         if M.shots != 0 and w != 31:
             self.fighter_bomb(m_, facing)
             M.shots = M.shots - 1
+        if self.effects_on():         # 0x3e1a4, the attack animation, first centres the view on the target
+            M = self.missiles[m_]
+            if M.target_is_missile == 0:
+                if not self.completely_on_screen(M.target):
+                    T = self.ships[M.target]
+                    self.snap_view(T.grid_x, T.grid_y)
+            else:
+                st = self.missiles[M.target]
+                gx, gy = tdiv(s16(st.x), 20), tdiv(s16(st.y), 20)
+                if not self.on_screen(gx, gy):
+                    self.snap_view(gx, gy)
 
     def partly_on_screen(self, i: int) -> int:
         """0x33b19: the ship's corner cell or its far corner (by planet size or hull class, as in 0x339a7) is on

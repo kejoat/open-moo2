@@ -1498,7 +1498,11 @@ class Tactical:
                     m.w8(self.slot(cur, k) + 8, 0xFF)
                 prev = -1
                 k = 0
+                passes = 0
                 while True:
+                    passes += 1
+                    if passes > 10000:     # the original never leaves the loop (a target that is dead but not removed)
+                        raise NotImplementedError('an endless fire loop of a ship turn')
                     sl = self.slot(cur, k)
                     w = m.i16(sl)
                     if (w == 0xD and self.stacks_incoming(cur)) or \

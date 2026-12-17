@@ -1301,7 +1301,11 @@ void TacticalBattle::ai_ship_turn() {
             }
             int prev = -1;
             int k = 0;
-            while (true) {
+            for (int passes = 0;; ++passes) {
+                if (passes > 10000) {  // the original never leaves the loop (a target that is dead but not removed)
+                    unsupported("an endless fire loop of a ship turn");
+                    return;
+                }
                 const int w = S.i16(cur, slot_off(k, sf::w_id));
                 int tgt = -1;
                 if (w == 0xD) {

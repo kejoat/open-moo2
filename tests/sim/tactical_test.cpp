@@ -122,6 +122,7 @@ TEST_CASE("tactical: pure helpers match the model", "[tactical]") {
 TEST_CASE("tactical: the computer player's estimates and whole battles match the model", "[tactical]") {
     const Rules& rules = classic();
     int played = 0;
+    int stack_played = 0;
     for (const auto& battle : tactical_cases::kBattles) {
         auto file = parse_tactical_state(battle.state);
         REQUIRE(file.has_value());
@@ -160,14 +161,26 @@ TEST_CASE("tactical: the computer player's estimates and whole battles match the
                     }
                 }
                 got = std::to_string(total);
-            } else if (op.name == "play") {
+            } else if (op.name == "play" || op.name == "play_stacks") {
+                const bool with_stacks = op.name == "play_stacks";
                 const auto out = b.play(arg(op, 0));
                 CHECK(b.unsupported().empty());
-                REQUIRE(op.want.size() == 4);
+                REQUIRE(op.want.size() == (with_stacks ? 5U : 4U));
                 CHECK(std::to_string(out.result) == op.want[0]);
                 CHECK(std::to_string(out.rounds) == op.want[1]);
                 CHECK(std::to_string(s.combat.rng.seed()) == op.want[2]);
                 CHECK(hex_of(s.combat.ships, s.combat.count) == op.want[3]);
+                if (with_stacks) {  // the stack records, as a position-weighted byte sum
+                    std::uint32_t sum = 0;
+                    std::uint32_t pos = 0;
+                    for (int k = 0; k < kTacticalStacks; ++k) {
+                        for (int j = 0; j < kCombatStackRecord; ++j) {
+                            sum += (++pos) * static_cast<std::uint32_t>(s.combat.stacks.u8(k, j));
+                        }
+                    }
+                    CHECK(std::to_string(sum) == op.want[4]);
+                    ++stack_played;
+                }
                 ++played;
                 continue;
             } else {
@@ -180,6 +193,7 @@ TEST_CASE("tactical: the computer player's estimates and whole battles match the
         CHECK(b.unsupported().empty());
     }
     CHECK(played > 0);
+    CHECK(stack_played > 0);
 }
 
 TEST_CASE("tactical: the rule tables load and the options switch the fixes", "[tactical]") {

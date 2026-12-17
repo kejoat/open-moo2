@@ -462,8 +462,10 @@ stack; then it is the position of the stack with the target's number. Then the t
 plus: the step word 0x1918da is cleared first; after a missile or torpedo volley that did damage to a ship (damage done
 + shield damage above 0) the view snaps to the aim point when the target is not fully on screen (which fills the grid
 again, section 10); a destroyed target explodes at its cell. Fighters use their shots as in 7b; a boarding stack
-(weapon 28) captures through the ground fight of 7c (0x37da8). The attack animations change no rule state (their screen
-words are listed in `SCREEN_ONLY` of the check).
+(weapon 28) captures through the ground fight of 7c (0x37da8). After the beams and bombs of other fighters the attack
+animation (`tactical_fighter_attack_fx` 0x3e1a4) first snaps the view to the target when it is not on screen (a ship not
+fully on screen; for a target stack its cell), which fills the grid again; otherwise the animations change no rule
+state (their screen words, the damage-number queue at 0x1955d0 among them, are listed in `SCREEN_ONLY` of the check).
 
 **The weapon 0x26 hit with the effects on** (`combat_special_all_facings` 0xad98a): the view first snaps to a target not
 fully on screen (grid filled again), then the hit of 7b.
