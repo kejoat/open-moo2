@@ -1,0 +1,158 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+#pragma once
+// The fleet panel of the galaxy map (issue #184, docs/re/fleet-panel.md; verified against captures of the original):
+// a click on a fleet icon opens a box with the fleet's ships. The viewer's own ships start marked; a click on a ship
+// toggles its mark, ALL marks them all. With ships marked, moving the pointer over a star plans the trip (a dashed line
+// on the map, the status line shows the arrival time or the reason the trip is refused) and a click on the star sends
+// the marked ships (the `MoveShips` command). CLOSE and Escape close the panel. The extra buttons of the original
+// (colonise, outpost, ...) are drawn but do nothing yet.
+#include <array>
+#include <cstddef>
+#include <cstdint>
+#include <functional>
+#include <map>
+#include <memory>
+#include <optional>
+#include <string>
+#include <vector>
+
+#include "openmoo2/core/expected.hpp"
+#include "openmoo2/formats/palette.hpp"
+#include "openmoo2/formats/picture.hpp"
+#include "openmoo2/render/geometry.hpp"
+#include "openmoo2/render/sprite.hpp"
+#include "openmoo2/render/text.hpp"
+#include "openmoo2/sim/commands.hpp"
+#include "openmoo2/sim/fleet_panel_view.hpp"
+#include "openmoo2/ui/assets.hpp"
+#include "openmoo2/ui/screen.hpp"
+#include "openmoo2/ui/surface.hpp"
+
+namespace openmoo2::ui {
+
+inline constexpr std::size_t kPanelSmallMax = 9;  // more ships need the large box with a scroll bar
+inline constexpr std::int32_t kPanelColumns = 3;
+inline constexpr std::int32_t kPanelCellPitchX = 58;
+inline constexpr std::int32_t kPanelCellPitchY = 56;
+inline constexpr render::Point kPanelCellAt{15, 38};  // first cell, relative to the box
+inline constexpr std::int32_t kPanelButtonHeight = 32;
+inline constexpr std::int32_t kPanelNameHeight = 35;
+inline constexpr std::int32_t kPanelBottomHeight = 37;
+
+// The extra buttons below CLOSE in the order the original adds and draws them.
+enum class PanelButton : std::uint8_t { close, outpost, colonize, engage, transport, attack };
+
+struct FleetPanelLayout {
+    bool large = false;
+    std::int32_t rows = 1;               // grid rows shown (large box: 3)
+    std::int32_t grid_h = 56;            // height of the grid piece
+    render::Rect box{};                  // the whole panel including the buttons
+    std::vector<PanelButton> buttons{};  // close first, then the lit extra buttons in drawing order
+    [[nodiscard]] render::Point cell(std::int32_t index) const noexcept;
+    [[nodiscard]] render::Rect button(std::size_t k) const noexcept;
+    [[nodiscard]] render::Rect all_button() const noexcept;
+    [[nodiscard]] render::Rect scroll_up() const noexcept;  // large box only
+    [[nodiscard]] render::Rect scroll_down() const noexcept;
+    [[nodiscard]] render::Point scroll_bar_at() const noexcept;
+};
+
+// Where the box goes: the star popup's quadrant rule on the fleet's star position, pushed against the map window's
+// borders (x 22 / 527 - width, y 22 / 421 - height).
+[[nodiscard]] FleetPanelLayout fleet_panel_layout(const sim::FleetPanelView& view, render::Point anchor);
+
+struct FleetPanelArt {
+    std::shared_ptr<const render::Sprite> name_small, name_large, grid_small, grid_large, bottom_small, bottom_large;
+    std::shared_ptr<const render::Sprite> scroll_bar, selection;
+    std::array<std::shared_ptr<const render::Sprite>, 2> all{};  // frames: normal, pressed
+    std::shared_ptr<const render::Sprite> arrow_up, arrow_down;  // BUFFER0.LBX 58, 59 (frame 0)
+    // [large][PanelButton][frame]
+    std::array<std::array<std::array<std::shared_ptr<const render::Sprite>, 2>, 6>, 2> buttons{};
+    std::map<std::size_t, std::shared_ptr<const render::Sprite>> ships{};  // SHIPS.LBX entry -> picture
+    std::optional<formats::PalettePart> ship_palette{};                    // the viewer's colour block (192..239)
+    std::shared_ptr<const render::FontSet> fonts{};
+    std::shared_ptr<const formats::StringTable> h_strings{};
+};
+
+[[nodiscard]] Expected<std::shared_ptr<const FleetPanelArt>, std::string> load_fleet_panel_art(
+    Assets& assets, const sim::FleetPanelView& view, std::uint8_t viewer_colour);
+
+// What the status line says (the string number into the H table and its arguments are chosen by
+// `fleet_panel_status`; the text is formatted from the player's own table).
+struct PanelStatus {
+    std::string text{};
+    bool green = true;  // the trip can be ordered (or it just names the place); red = the planner refuses
+};
+struct PanelStar {
+    std::string name{};
+    bool explored = false;
+};
+// `hover` is the star under the pointer with the planner's answer; none = no star hovered.
+[[nodiscard]] PanelStatus fleet_panel_status(const FleetPanelArt& art, const sim::FleetPanelView& view,
+                                             const std::vector<PanelStar>& stars, bool any_marked,
+                                             std::optional<std::size_t> hover_star,
+                                             const std::optional<sim::MovePlan>& plan);
+
+// Whether the trip line is drawn and in which colour (docs/re/fleet-panel.md "Trip line").
+enum class TripLineKind : std::uint8_t { none, green, red };
+[[nodiscard]] TripLineKind fleet_panel_line(const std::optional<sim::MovePlan>& plan) noexcept;
+
+struct PanelState {
+    std::vector<bool> marked{};
+    std::int32_t first_row = 0;   // large box: first visible grid row
+    std::int32_t total_rows = 0;  // rows of ships (large box scrolls when above 3)
+};
+
+// Draws the box (not the map) for a state; `status` is the status line, `title` the title text.
+void draw_fleet_panel(Surface& surface, const FleetPanelArt& art, const sim::FleetPanelView& view,
+                      const FleetPanelLayout& layout, const PanelState& state, const PanelStatus& status,
+                      const std::string& title);
+
+// The title: "%s Fleet" with the race name of an empire's fleet, the first ship's name for the others.
+[[nodiscard]] std::string fleet_panel_title(const FleetPanelArt& art, const sim::FleetPanelView& view);
+
+// What the screen needs from the app. Everything optional; without a handler the panel only marks and closes.
+struct FleetPanelHooks {
+    // The map star under a screen point (nullopt when none), the stars' names and explored flags, their screen points.
+    std::function<std::optional<std::size_t>(render::Point)> star_at{};
+    std::function<std::optional<sim::MovePlan>(const std::vector<std::uint16_t>& ships, std::size_t star)> plan{};
+    // Sends the ships; `remaining` is the first ship that stays (the first unmarked one in grid order). Returns the
+    // panel of the ships that remain, or nullopt to close.
+    std::function<std::optional<sim::FleetPanelView>(const std::vector<std::uint16_t>& ships, std::size_t star,
+                                                     std::optional<std::uint16_t> remaining)>
+        order{};
+    // The map draws the planned trip as a dashed line from the fleet icon to the star.
+    std::function<void(TripLineKind kind, std::size_t star)> set_line{};
+    std::function<void(std::string)> message{};  // a refused order's explanation (the original's message box)
+    std::vector<PanelStar> stars{};
+};
+
+class FleetPanel final : public Screen {
+public:
+    FleetPanel(sim::FleetPanelView view, std::shared_ptr<const FleetPanelArt> art, render::Point anchor,
+               FleetPanelHooks hooks);
+
+    [[nodiscard]] std::string_view name() const noexcept override { return "fleet-panel"; }
+    [[nodiscard]] bool opaque() const noexcept override { return false; }
+    Transition handle(const InputEvent& event) override;
+    void draw(Surface& surface) override;
+
+    [[nodiscard]] const PanelState& state() const noexcept { return state_; }
+    [[nodiscard]] const FleetPanelLayout& layout() const noexcept { return layout_; }
+    [[nodiscard]] std::vector<std::uint16_t> marked_slots() const;
+
+private:
+    void set_view(sim::FleetPanelView view);
+    void hover(std::optional<std::size_t> star);
+    sim::FleetPanelView view_;
+    std::shared_ptr<const FleetPanelArt> art_;
+    render::Point anchor_{};
+    FleetPanelHooks hooks_{};
+    FleetPanelLayout layout_{};
+    PanelState state_{};
+    std::optional<std::size_t> hover_star_{};
+    std::optional<sim::MovePlan> plan_{};
+    std::int32_t pressed_ = -1;  // button held down: 0 = ALL, 1.. = layout buttons
+};
+
+}  // namespace openmoo2::ui

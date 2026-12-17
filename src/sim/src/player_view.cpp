@@ -476,6 +476,7 @@ GalaxyView galaxy_view(const GameState& state, PlayerId viewer) {
         StarSight sight{.x = s.x, .y = s.y, .size = s.size, .spectral = s.spectral, .name = s.name};
         // An owner's colour needs a colony of the viewer or of an empire it has met; otherwise an explored star shows
         // its name in the plain colour (verified with save variants 2026-12-15, issues #74 and #91).
+        sight.explored = viewer < kMaxPlayers && ((s.explored_by >> viewer) & 1U) != 0;
         const std::uint8_t owner = visible_owner(s, me, viewer);
         if (owner < state.empires.size()) {
             sight.name_tone = NameTone::owner;

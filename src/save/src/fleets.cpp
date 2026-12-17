@@ -110,9 +110,11 @@ Expected<sim::FleetsView, SaveError> to_fleets_view(const SaveFile& save, sim::P
 
     // The save ships that `GameState::ships` holds, in the same order.
     std::vector<const Ship*> on_map;
-    for (const Ship& s : save.ships) {
-        if (s.mode <= kLastOrbitMode) {
-            on_map.push_back(&s);
+    std::vector<std::uint16_t> slots;
+    for (std::size_t k = 0; k < save.ships.size(); ++k) {
+        if (save.ships[k].mode <= kLastOrbitMode) {
+            on_map.push_back(&save.ships[k]);
+            slots.push_back(static_cast<std::uint16_t>(k));
         }
     }
     for (const sim::FleetSight& icon : out.icons) {
@@ -123,11 +125,13 @@ Expected<sim::FleetsView, SaveError> to_fleets_view(const SaveFile& save, sim::P
             }
             const Ship& s = *on_map[member];
             sim::FleetsShip ship;
+            ship.slot = slots[member];
             ship.owner = s.owner;
             ship.colour = s.owner < save.players.size() && s.owner < 8 ? save.players[s.owner].raw[kPlayerColourOffset]
                                                                        : std::uint8_t{8};
             ship.picture = s.raw[kShipPictureOffset];
             ship.hull = s.raw[kShipHullOffset];
+            ship.name = s.name;
             ship.kind = s.raw[kShipKindOffset];
             ships.push_back(ship);
         }

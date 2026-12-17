@@ -26,6 +26,7 @@ struct StarSight {
     std::string name{};
     NameTone name_tone = NameTone::hidden;
     std::uint8_t owner_colour = 0;  // empire colour number for NameTone::owner
+    bool explored = false;          // the viewer has visited the star (the fleet panel's readouts)
 };
 
 // Where a fleet's icon goes (docs/re/galaxy-map.md "Fleets"). The numbers are the original's icon-slot numbers.
