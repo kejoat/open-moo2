@@ -1,0 +1,24 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+#pragma once
+// Turns the chosen rule options of a game into the switches of the rule structs (#194, docs/design/rule-options.md
+// "Implemented fixes"). The tables are never changed: only flags that default to "off" = the original 1.31 behaviour,
+// so with no option on the rules are exactly the vanilla ones (the rule set hash does not include the flags).
+#include <span>
+#include <string>
+#include <string_view>
+
+#include "openmoo2/sim/council_rules.hpp"
+#include "openmoo2/sim/turn.hpp"
+
+namespace openmoo2::sim {
+
+// Sets the flag of every implemented `fix.*` id in `enabled` that works through the turn rules; unknown ids and ids
+// that act elsewhere (e.g. `fix.popup.colony_ship_count` in the user interface, `opt.galaxy.*` in the generator) are
+// ignored.
+void apply_rule_fixes(TurnRules& rules, std::span<const std::string> enabled) noexcept;
+// The final score has its own rule struct (the score screen is not ported yet; its caller must call this): with
+// `opt.galaxy.no_orion` there is no Orion score entry.
+void apply_rule_fixes(EndgameRules& rules, std::span<const std::string> enabled) noexcept;
+
+}  // namespace openmoo2::sim

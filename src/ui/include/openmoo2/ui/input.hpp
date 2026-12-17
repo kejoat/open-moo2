@@ -32,7 +32,9 @@ enum class Key : std::uint8_t {
 enum class MouseButton : std::uint8_t { left, right, middle };
 
 struct InputEvent {
-    enum class Type : std::uint8_t { key_down, mouse_move, mouse_down, mouse_up };
+    // mouse_wheel (#197): `wheel` rows scrolled (positive = up, away from the user), `pos` the pointer; it is delivered
+    // with button = middle, so screens that only look for left button events never mistake it for a release.
+    enum class Type : std::uint8_t { key_down, mouse_move, mouse_down, mouse_up, mouse_wheel };
     Type type = Type::key_down;
     Key key = Key::other;
     char character = 0;       // Key::character
@@ -42,6 +44,7 @@ struct InputEvent {
     bool alt = false;
     render::Point pos{};  // mouse events: screen pixel (outside 0..639 / 0..479 on the bars of Modern presentation)
     MouseButton button = MouseButton::left;  // mouse_down / mouse_up
+    std::int32_t wheel = 0;                  // mouse_wheel: rows (positive = up)
 };
 
 }  // namespace openmoo2::ui

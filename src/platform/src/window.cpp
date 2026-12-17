@@ -5,6 +5,7 @@
 #include <SDL3/SDL.h>
 
 #include <algorithm>
+#include <cmath>
 #include <cstdint>
 #include <format>
 #include <string>
@@ -127,6 +128,20 @@ std::vector<Event> Window::poll_events() {
                     out.button = e.button.button;
                 }
                 events.push_back(out);
+                break;
+            }
+            case SDL_EVENT_MOUSE_WHEEL: {
+                SDL_ConvertEventToRenderCoordinates(impl_->renderer.get(), &e);
+                // A flipped wheel (natural scrolling) reports the opposite sign: undo it so "up" always means up.
+                float rows = e.wheel.direction == SDL_MOUSEWHEEL_FLIPPED ? -e.wheel.y : e.wheel.y;
+                const auto n = static_cast<std::int32_t>(std::lround(rows));
+                Event out;
+                out.type = EventType::mouse_wheel;
+                out.pos = {static_cast<std::int32_t>(e.wheel.mouse_x), static_cast<std::int32_t>(e.wheel.mouse_y)};
+                out.wheel = n != 0 ? n : (rows > 0 ? 1 : (rows < 0 ? -1 : 0));
+                if (out.wheel != 0) {
+                    events.push_back(out);
+                }
                 break;
             }
             case SDL_EVENT_WINDOW_PIXEL_SIZE_CHANGED:

@@ -39,6 +39,7 @@
 #include "openmoo2/platform/platform.hpp"
 #include "openmoo2/platform/window.hpp"
 #include "openmoo2/render/test_pattern.hpp"
+#include "openmoo2/render/text.hpp"
 #include "openmoo2/save/build_screen.hpp"
 #include "openmoo2/save/colonies_list.hpp"
 #include "openmoo2/save/colony_state.hpp"
@@ -56,6 +57,7 @@
 #include "openmoo2/sim/council.hpp"
 #include "openmoo2/sim/map_overlay.hpp"
 #include "openmoo2/sim/player_view.hpp"
+#include "openmoo2/sim/rule_fixes.hpp"
 #include "openmoo2/sim/turn.hpp"
 #include "openmoo2/ui/assets.hpp"
 #include "openmoo2/ui/audience_screen.hpp"
@@ -755,7 +757,15 @@ GameEnd check_game_end(sim::TurnState& state, const sim::TurnRules& rules) {
     return end;
 }
 
-static sim::TurnRules make_turn_rules(const content::GameRules& g) {
+// The rule options of the running game: from its sidecar (a loaded save or a new game with options), else none.
+static std::span<const std::string> active_rule_options(const Session& session) {
+    if (session.sidecar) {
+        return session.sidecar->options;
+    }
+    return {};
+}
+
+static sim::TurnRules make_turn_rules(const content::GameRules& g, std::span<const std::string> options = {}) {
     sim::TurnRules r;
     r.economy = g.economy;
     r.research = g.research;
@@ -769,6 +779,7 @@ static sim::TurnRules make_turn_rules(const content::GameRules& g) {
     r.design = g.design;
     r.crew = g.combat.crew;
     r.small = g.turn_small;
+    sim::apply_rule_fixes(r, options);  // the chosen fixes (#194); none = the original 1.31 rules
     return r;
 }
 
@@ -840,7 +851,8 @@ sim::CommandResult issue_command(Session& session, const sim::Command& command) 
         }
     }
     fill_ship_texts(session, *state);
-    sim::CommandResult result = sim::apply_command(*state, make_turn_rules(*session.rules), command);
+    sim::CommandResult result =
+        sim::apply_command(*state, make_turn_rules(*session.rules, active_rule_options(session)), command);
     if (!result.ok()) {
         OPENMOO2_LOG_WARN("app", "command '{}' refused ({}): {}", text, sim::to_string(result.refusal), result.message);
         return result;
@@ -967,7 +979,7 @@ std::string end_turn(Session& session) {
     if (!state) {
         return state.error().message;
     }
-    const sim::TurnRules rules = make_turn_rules(*session.rules);
+    const sim::TurnRules rules = make_turn_rules(*session.rules, active_rule_options(session));
     const std::int64_t stardate_before = state->stardate;
     // The auto-save comes first and writes the state before the turn (turn_advance of the original: game modes 0 and 1,
     // stardate x 10 a multiple of 4, slot 10).
@@ -1347,8 +1359,8 @@ ui::Transition buy_flow(Session& session, std::uint16_t colony) {
         OPENMOO2_LOG_WARN("app", "buy: no save, data or rule tables are loaded");
         return ui::Transition::stay();
     }
-    auto preview =
-        save::preview_buy(*session.save, make_turn_rules(*session.rules), session.viewer, colony, session.save_name);
+    auto preview = save::preview_buy(*session.save, make_turn_rules(*session.rules, active_rule_options(session)),
+                                     session.viewer, colony, session.save_name);
     auto notice_art = ui::load_notice_box_art(*session.assets);
     auto confirm_art = ui::load_confirm_box_art(*session.assets);
     auto fonts = session.assets->fonts();
@@ -1415,8 +1427,8 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_build_screen(Session& se
     if (!session.save || !session.assets || !session.rules) {
         return Unexpected<std::string>{"build screen: no save, data or rule tables are loaded"};
     }
-    auto view = save::to_build_screen_view(*session.save, make_turn_rules(*session.rules), session.viewer, colony,
-                                           session.save_name);
+    auto view = save::to_build_screen_view(*session.save, make_turn_rules(*session.rules, active_rule_options(session)),
+                                           session.viewer, colony, session.save_name);
     if (!view) {
         return Unexpected<std::string>{view.error().message};
     }
@@ -1521,7 +1533,12 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_settings_screen(Session&
     if (!fonts) {
         return Unexpected<std::string>{fonts.error()};
     }
-    return std::unique_ptr<ui::Screen>{std::make_unique<ui::SettingsScreen>(*fonts, values, std::move(handler))};
+    // The remake's own windows draw German umlauts with composed glyphs (render::with_composed_umlauts).
+    auto composed = std::make_shared<const render::FontSet>(render::with_composed_umlauts(**fonts));
+    ComfortSettings shown = values;
+    shown.language = session.language;  // --language over the file
+    return std::unique_ptr<ui::Screen>{
+        std::make_unique<ui::SettingsScreen>(std::move(composed), shown, std::move(handler))};
 }
 
 std::unique_ptr<ui::Screen> open_startup_videos(const Options& options, content::DataFiles& files,
@@ -1623,6 +1640,20 @@ int run(const Options& cli_options) {
     session.rules = std::move(*rules);
     session.turn_save_dir = turn_dir(comfort);
     session.overlays = comfort.overlays;
+    session.language = options.language.value_or(comfort.language);
+    session.last_rules_classic = comfort.last_rules_classic;
+    session.last_rules_remake = comfort.last_rules_remake;
+    session.remember_rules = [&](bool classic, const std::vector<std::string>& ids) {
+        (classic ? stored.last_rules_classic : stored.last_rules_remake) = ids;
+        (classic ? session.last_rules_classic : session.last_rules_remake) = ids;
+        if (!settings_file.empty()) {
+            if (const std::string err = save_settings(settings_file, stored); !err.empty()) {
+                report_error(err);
+            } else {
+                OPENMOO2_LOG_INFO("app", "rule choice remembered in '{}'", log::path_str(settings_file));
+            }
+        }
+    };
     std::unique_ptr<ui::Screen> base;
     std::unique_ptr<ui::Screen> colony;    // --colony: the colony screen over the map
     std::unique_ptr<ui::Screen> research;  // --research: the research box over the map
@@ -1820,7 +1851,9 @@ int run(const Options& cli_options) {
     }
     // The settings screen (F10, Modern): live effects on the sink and the stack, the file is written when it closes.
     const ui::SettingsHandler on_settings = [&](const ComfortSettings& values, bool final) {
+        const Language file_language = stored.language;  // --language is never written back
         stored = values;
+        stored.language = file_language;
         comfort = effective_comfort_settings(stored, classic_mode);
         volume_sink.set_volume(comfort.effects_volume);
         stack.set_fade_speed(comfort.fade_speed);
@@ -1898,6 +1931,16 @@ int run(const Options& cli_options) {
                         break;  // extra mouse buttons: no meaning yet
                     }
                     m.button = b.value_or(ui::MouseButton::left);
+                    stack.handle(m);
+                    break;
+                }
+                case platform::EventType::mouse_wheel: {
+                    ui::InputEvent m;
+                    m.type = ui::InputEvent::Type::mouse_wheel;
+                    m.pos = screen_pixel(p, e.pos);
+                    mouse = m.pos;
+                    m.button = ui::MouseButton::middle;  // screens that only react to the left button ignore it
+                    m.wheel = e.wheel;
                     stack.handle(m);
                     break;
                 }

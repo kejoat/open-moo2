@@ -139,7 +139,7 @@ FinalScore Endgame::final_score(int e) const {
     const auto [a, b] = tech_counts(e);
     f.tech = u16(r_.area_points * a + r_.flag_points * b);
     f.antares = pl.u8(e, pAntares) != 0 ? r_.antares_points : 0;
-    f.orion = pl.u8(e, pOrion) != 0 ? r_.orion_points : 0;
+    f.orion = !r_.no_orion && pl.u8(e, pOrion) != 0 ? r_.orion_points : 0;
     f.council = pl.u8(e, pCouncil) != 0 ? r_.council_points : 0;
     const int cap = pl.u16(e, pCaptured);
     f.captured = u16(td(cap * 2, (s_.galaxy_size & 0xFF) + 1));

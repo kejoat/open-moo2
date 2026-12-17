@@ -4,6 +4,7 @@
 // Comfort settings (#161, docs/design/settings.md): per-user preferences that never change a game result, are never
 // stored in a save and are no rule options. This header is the pure part (values, ranges, the text file format);
 // reading and writing the file is app::settings_store.
+#include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -25,7 +26,12 @@ struct OverlaySettings {
     friend bool operator==(const OverlaySettings&, const OverlaySettings&) = default;
 };
 
+// The language of the remake's own windows (Rules window, settings screen; #194). The game's texts come from the
+// player's data and follow its language; this only picks the remake's own texts.
+enum class Language : unsigned char { english, german };
+
 struct ComfortSettings {
+    Language language = Language::english;
     // Volumes in percent, 0 (silent) .. 100 (as recorded).
     int music_volume = 100;
     int effects_volume = 100;
@@ -38,6 +44,11 @@ struct ComfortSettings {
     bool auto_save_every_turn = false;  // an own auto-save slot before every turn end, on top of the original's cadence
     bool video_letterbox = false;       // Modern: scale videos to the largest size that fits
     OverlaySettings overlays{};         // Modern: information layers on the original screens (off = original look)
+    // The rule options of the player's last new game, per mode (sorted ids; an empty list = "None"), offered again in
+    // the next Rules window (open-decisions A1). Unset = never chosen: the mode's default preset. This only
+    // pre-selects; the rules of a game are still chosen in the window and stored in its sidecar.
+    std::optional<std::vector<std::string>> last_rules_classic{};
+    std::optional<std::vector<std::string>> last_rules_remake{};
 
     friend bool operator==(const ComfortSettings&, const ComfortSettings&) = default;
 };

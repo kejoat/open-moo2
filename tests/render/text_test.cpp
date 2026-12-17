@@ -104,3 +104,37 @@ TEST_CASE("text: zero-width glyphs can advance by nothing", "[render][text]") {
     CHECK(skipped.at({6, 1}) == 12);
     CHECK(render::text_width(f, t, "AZB") == render::text_width(f, style(), "AZB"));
 }
+
+TEST_CASE("text: composed umlauts are the base letter plus two dots above it, existing glyphs stay", "[render][text]") {
+    const render::FontSet plain = test_fonts();
+    const render::FontSet f = render::with_composed_umlauts(plain);
+    const auto& a = f.faces[0].glyphs['A'];
+    const auto& a_umlaut = f.faces[0].glyphs[0xC4];  // A with a diaeresis
+    REQUIRE(plain.faces[0].glyphs[0xC4].empty());
+    CHECK(f.faces[0].advance[0xC4] == f.faces[0].advance['A']);
+    REQUIRE(a_umlaut.size() == a.size() + 2);
+    // The base pixels come first, unchanged; the two dots sit two rows above the glyph's top row, side by side.
+    for (std::size_t i = 0; i < a.size(); ++i) {
+        CHECK(a_umlaut[i].x == a[i].x);
+        CHECK(a_umlaut[i].y == a[i].y);
+    }
+    const auto d1 = a_umlaut[a.size()];
+    const auto d2 = a_umlaut[a.size() + 1];
+    CHECK(d1.y == -2);
+    CHECK(d2.y == -2);
+    CHECK(d2.x > d1.x);
+    // A letter without a base glyph in the font (here o, u) stays empty rather than inventing a shape.
+    CHECK(f.faces[0].glyphs[0xF6].empty());
+    // Drawing works through the normal text path.
+    CHECK(render::text_width(f, style(), "\xC4") == render::text_width(f, style(), "A"));
+}
+
+TEST_CASE("text: UTF-8 becomes font codes, the sharp s becomes ss", "[render][text]") {
+    CHECK(render::utf8_to_font_text("plain text") == "plain text");
+    CHECK(render::utf8_to_font_text("\xC3\xA4\xC3\xB6\xC3\xBC\xC3\x84\xC3\x96\xC3\x9C") == "\xE4\xF6\xFC\xC4\xD6\xDC");
+    CHECK(render::utf8_to_font_text("Gro\xC3\x9F") == "Gross");
+    CHECK(render::utf8_to_font_text("a\xE2\x80\x93"
+                                    "b") == "a-b");           // en dash
+    CHECK(render::utf8_to_font_text("\xE2\x82\xAC") == "?");  // euro: no glyph
+    CHECK(render::utf8_to_font_text("\xC3") == "?");          // truncated sequence
+}

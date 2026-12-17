@@ -1,0 +1,212 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+// The implemented fixes of the rule options (#194, docs/design/rule-options.md "Implemented fixes"): each test proves
+// that Classic "None" keeps the original's behaviour and that the fix changes exactly the documented thing.
+#include "openmoo2/sim/rule_fixes.hpp"
+
+#include <catch2/catch_test_macros.hpp>
+#include <filesystem>
+
+#include "openmoo2/content/rule_set.hpp"
+#include "openmoo2/sim/council.hpp"
+#include "openmoo2/sim/endgame.hpp"
+#include "openmoo2/sim/research.hpp"
+#include "openmoo2/sim/ship_design.hpp"
+#include "openmoo2/sim/turn_small.hpp"
+
+using namespace openmoo2;
+using namespace openmoo2::sim;
+
+namespace {
+
+TurnRules classic_rules() {
+    const auto file =
+        content::load_rule_set(std::filesystem::path(OPENMOO2_SOURCE_DIR) / "data" / "rules", content::kClassicRuleSet);
+    REQUIRE(file.has_value());
+    const auto rules = TurnRules::from_rule_file(*file);
+    REQUIRE(rules.has_value());
+    return *rules;
+}
+
+TurnRules with(std::vector<std::string> ids) {
+    TurnRules r = classic_rules();
+    apply_rule_fixes(r, ids);
+    return r;
+}
+
+constexpr int kFieldState = 0xC4;  // player record: research state of every field (2 = current, 3 = done)
+constexpr int kAppState = 0x117;   // player record: state of every technology (1 = can be researched)
+
+}  // namespace
+
+TEST_CASE("rule fixes: no option on leaves every switch off, each id sets its own", "[sim][rules][fixes]") {
+    const TurnRules none = with({});
+    CHECK_FALSE(none.research.fix_chain_self_loop);
+    CHECK_FALSE(none.research.fix_ai_pick_nothing_finishable);
+    CHECK_FALSE(none.design.fix_miniaturization_loop);
+    CHECK_FALSE(none.small.fix_claimed_system_keeps_planets);
+
+    const TurnRules a = with({"fix.research.chain_self_loop"});
+    CHECK(a.research.fix_chain_self_loop);
+    CHECK_FALSE(a.research.fix_ai_pick_nothing_finishable);
+    CHECK_FALSE(a.design.fix_miniaturization_loop);
+    CHECK_FALSE(a.small.fix_claimed_system_keeps_planets);
+    CHECK(with({"fix.research.ai_pick_nothing_finishable"}).research.fix_ai_pick_nothing_finishable);
+    CHECK(with({"fix.design.miniaturization_loop"}).design.fix_miniaturization_loop);
+    CHECK(with({"fix.specials.claimed_system_keeps_planets"}).small.fix_claimed_system_keeps_planets);
+    // Ids that act elsewhere or are unknown change nothing here.
+    const TurnRules other = with({"fix.popup.colony_ship_count", "opt.galaxy.no_orion", "fix.nope.x"});
+    CHECK_FALSE(other.research.fix_chain_self_loop);
+    CHECK_FALSE(other.small.fix_claimed_system_keeps_planets);
+}
+
+TEST_CASE("rule fixes: a research chain that loops on itself ends instead of failing", "[sim][rules][fixes]") {
+    for (const bool fix : {false, true}) {
+        TurnRules rules =
+            with(fix ? std::vector<std::string>{"fix.research.chain_self_loop"} : std::vector<std::string>{});
+        rules.research.field_next[0x4A] = 0x4A;  // the self-linked field the original's chain walk cannot leave
+        ResearchState s;
+        s.num_players = 1;
+        Research r(s, rules.research);
+        const bool ended = r.advance_chain(0, 0x4A, 0);
+        // None: the guard reports the endless loop as an error; fix: the walk simply ends there.
+        CHECK(ended == fix);
+        CHECK(s.players.u8(0, kFieldState + 0x4A) == 2);
+    }
+}
+
+TEST_CASE("rule fixes: the AI research pick with nothing finishable picks nothing", "[sim][rules][fixes]") {
+    // A researchable tech in a field that is neither special nor reachable by the weights: every weight is 0 at
+    // every limit, so the original's widening loop never finds a finishable tech.
+    const TurnRules base = classic_rules();
+    int app = -1;
+    for (int a = 1; a < kResearchApps && app < 0; ++a) {
+        const int f = base.research.app_field[static_cast<std::size_t>(a)];
+        if (f > 0 && f < kFirstRepeatField && f != 0x16 && f != 0x17 && f != 0x1C && f != 0x1D && f != 0x37 &&
+            f != 0x39) {
+            app = a;
+        }
+    }
+    REQUIRE(app > 0);
+    const int field = base.research.app_field[static_cast<std::size_t>(app)];
+    for (const bool fix : {false, true}) {
+        const TurnRules rules = with(fix ? std::vector<std::string>{"fix.research.ai_pick_nothing_finishable"}
+                                         : std::vector<std::string>{});
+        ResearchState s;
+        s.num_players = 1;
+        s.players.w8(0, kAppState + app, 1);
+        s.players.w8(0, kFieldState + field, 2);
+        Research r(s, rules.research);
+        const auto pick = r.ai_choose_target_app(0);
+        if (fix) {
+            REQUIRE(pick.has_value());
+            CHECK(*pick == -1);  // the same "nothing to pick" result as when no tech has a weight
+        } else {
+            CHECK_FALSE(pick.has_value());  // the guard's error (the original hangs here)
+        }
+    }
+}
+
+TEST_CASE("rule fixes: a miniaturization chain that loops counts each field once", "[sim][rules][fixes]") {
+    int app = -1;
+    {
+        const TurnRules base = classic_rules();
+        for (int a = 1; a < kResearchApps && app < 0; ++a) {
+            const int f = base.design.app_field[static_cast<std::size_t>(a)];
+            if (f > 0 && f < kResearchFields && f < 0x4B) {
+                app = a;
+            }
+        }
+    }
+    REQUIRE(app > 0);
+    for (const bool fix : {false, true}) {
+        TurnRules rules =
+            with(fix ? std::vector<std::string>{"fix.design.miniaturization_loop"} : std::vector<std::string>{});
+        const int field = rules.design.app_field[static_cast<std::size_t>(app)];
+        rules.design.field_next[static_cast<std::size_t>(field)] = field;  // a field that links to itself
+        DesignState ds;
+        ds.players = RecordTable{kDesignPlayerRecord, 8};
+        ds.players.w8(0, kFieldState + field, 3);  // researched, so the chain goes on
+        ShipDesign sd(rules.design, ds);
+        const std::int64_t n = sd.mini_level(0, app);
+        if (fix) {
+            CHECK(n == 1);
+            CHECK(sd.faults() == 0);
+        } else {
+            CHECK(n == 1000);  // the guard's limit: the original would count for ever
+            CHECK(sd.faults() == 1);
+        }
+    }
+}
+
+TEST_CASE("rule fixes: claiming a system special keeps or wipes the planet specials", "[sim][rules][fixes]") {
+    for (const bool fix : {false, true}) {
+        const TurnRules rules = with(fix ? std::vector<std::string>{"fix.specials.claimed_system_keeps_planets"}
+                                         : std::vector<std::string>{});
+        TurnState t;
+        t.rng.set_seed(0x2468ACE1U);
+        t.num_players = 2;
+        t.num_stars = 2;
+        for (int s = 0; s < 2; ++s) {
+            t.stars.w16(s, 0x4A, s);  // the star's first orbit holds planet s
+            for (int k = 1; k < 5; ++k) {
+                t.stars.w16(s, 0x4A + 2 * k, 0xFFFF);
+            }
+            t.planets.w8(s, 0xF, 5);  // a planet special
+        }
+        t.stars.w8(0, 0x28, 51);  // star 0: a claimed marker of an earlier turn
+        t.stars.w8(1, 0x28, 0);   // star 1: nothing claimed (the control)
+        star_discoveries(t, rules.small, StarPresence{});
+        CHECK(t.stars.u8(0, 0x28) == 0);               // the marker goes away in both modes
+        CHECK(t.planets.u8(0, 0xF) == (fix ? 5 : 0));  // the planet special survives only with the fix
+        CHECK(t.planets.u8(1, 0xF) == 5);              // a star without marker is never touched
+    }
+}
+
+TEST_CASE("rule fixes: without the Orion system the council bonus and the Orion score do not apply",
+          "[sim][rules][fixes]") {
+    const auto file =
+        content::load_rule_set(std::filesystem::path(OPENMOO2_SOURCE_DIR) / "data" / "rules", content::kClassicRuleSet);
+    REQUIRE(file.has_value());
+    const auto council_rules = CouncilRules::from_rule_file(*file);
+    const auto endgame_rules = EndgameRules::from_rule_file(*file);
+    REQUIRE(council_rules.has_value());
+    REQUIRE(endgame_rules.has_value());
+    REQUIRE(council_rules->orion_bonus != 0);
+    REQUIRE(endgame_rules->orion_points != 0);
+
+    // Council: voter 1 looks at candidate 0, who "owns the Orion planet" (the state's owner byte).
+    CouncilState state;
+    state.num_players = 2;
+    state.orion_owner = 0;
+    CouncilState without = state;
+    without.orion_owner = 0xFF;
+    const std::vector<std::string> no_orion{"opt.galaxy.no_orion"};
+    CouncilRules off = *council_rules;  // Classic None / the option off
+    CouncilRules on = *council_rules;
+    TurnRules turn = classic_rules();
+    apply_rule_fixes(turn, no_orion);
+    on.no_orion = turn.council.no_orion;
+    REQUIRE(on.no_orion);
+    REQUIRE_FALSE(off.no_orion);
+    const int base = Council(without, off).leaning_score(0, 1, 1);
+    CHECK(Council(state, off).leaning_score(0, 1, 1) == base + council_rules->orion_bonus);  // 1.31: the bonus applies
+    CHECK(Council(state, on).leaning_score(0, 1, 1) == base);                                // no Orion: no bonus
+    CHECK(Council(without, on).leaning_score(0, 1, 1) == base);
+
+    // Score: the Orion flag of the player record gives the points only when there is an Orion system.
+    EndgameState es;
+    es.num_players = 1;
+    es.players.w8(0, 0x1EF, 1);
+    EndgameRules score_off = *endgame_rules;
+    EndgameRules score_on = *endgame_rules;
+    apply_rule_fixes(score_on, no_orion);
+    REQUIRE(score_on.no_orion);
+    CHECK(Endgame(es, score_off).final_score(0).orion == endgame_rules->orion_points);
+    CHECK(Endgame(es, score_on).final_score(0).orion == 0);
+    // The other entries and the total do not depend on the switch except through the Orion part.
+    const FinalScore a = Endgame(es, score_off).final_score(0);
+    const FinalScore b = Endgame(es, score_on).final_score(0);
+    CHECK(a.antares == b.antares);
+    CHECK(a.total - b.total == endgame_rules->orion_points);
+}

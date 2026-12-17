@@ -84,3 +84,44 @@ TEST_CASE("comfort settings: overlays are off by default, round-trip and are for
     CHECK(bad.settings.overlays.scan_range);
     CHECK_FALSE(bad.settings.overlays.arrivals);
 }
+
+TEST_CASE("comfort settings: the language and the remembered rule choice round-trip", "[core][settings]") {
+    ComfortSettings s;
+    CHECK(s.language == Language::english);
+    CHECK_FALSE(s.last_rules_classic);
+    CHECK_FALSE(s.last_rules_remake);
+    // Unset values write no rule lines at all.
+    CHECK(format_comfort_settings(s).find("last_rules") == std::string::npos);
+    s.language = Language::german;
+    s.last_rules_classic = std::vector<std::string>{"fix.a.b", "fix.c.d"};
+    s.last_rules_remake = std::vector<std::string>{};  // chosen "None": an empty list is a choice too
+    const ComfortParse p = parse_comfort_settings(format_comfort_settings(s));
+    CHECK(p.warnings.empty());
+    CHECK(p.settings == s);
+    REQUIRE(p.settings.last_rules_remake);
+    CHECK(p.settings.last_rules_remake->empty());
+}
+
+TEST_CASE("comfort settings: rule ids are trimmed, lower-cased, sorted and listed once; a bad language warns",
+          "[core][settings]") {
+    const ComfortParse p =
+        parse_comfort_settings("last_rules_remake =  Fix.B.b , fix.a.a,, fix.B.b\nlanguage = klingon\n");
+    REQUIRE(p.settings.last_rules_remake);
+    CHECK(*p.settings.last_rules_remake == std::vector<std::string>{"fix.a.a", "fix.b.b"});
+    CHECK(p.settings.language == Language::english);
+    REQUIRE(p.warnings.size() == 1);
+    CHECK(p.warnings[0].find("language") != std::string::npos);
+    CHECK(p.warnings[0].find("klingon") != std::string::npos);
+    CHECK(parse_comfort_settings("language = de\n").settings.language == Language::german);
+}
+
+TEST_CASE("comfort settings: Classic keeps the language and the remembered choice", "[core][settings]") {
+    ComfortSettings s;
+    s.language = Language::german;
+    s.last_rules_classic = std::vector<std::string>{"fix.a.b"};
+    s.last_rules_remake = std::vector<std::string>{"opt.x.y"};
+    const ComfortSettings c = effective_comfort_settings(s, true);
+    CHECK(c.language == Language::german);
+    CHECK(c.last_rules_classic == s.last_rules_classic);
+    CHECK(c.last_rules_remake == s.last_rules_remake);
+}

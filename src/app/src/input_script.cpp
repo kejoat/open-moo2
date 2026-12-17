@@ -171,8 +171,22 @@ Expected<InputScript, std::string> parse_input_script(std::string_view text, std
                 }
             }
             se.event.type = ui::InputEvent::Type::mouse_move;
+        } else if (cmd == "wheel") {
+            if (w.size() != 6) {
+                return fail("'wheel' takes x y and the rows (positive = up)");
+            }
+            err = parse_point(w[3], w[4], se.event.pos);
+            int rows = 0;
+            const auto [ptr, ec] = std::from_chars(w[5].data(), w[5].data() + w[5].size(), rows);
+            if (err.empty() &&
+                (ec != std::errc{} || ptr != w[5].data() + w[5].size() || rows == 0 || rows < -100 || rows > 100)) {
+                err = std::format("wheel rows must be a whole number from -100 to 100 (not 0), got '{}'", w[5]);
+            }
+            se.event.type = ui::InputEvent::Type::mouse_wheel;
+            se.event.button = ui::MouseButton::middle;
+            se.event.wheel = rows;
         } else {
-            return fail(std::format("unknown command '{}' (key, click, move)", cmd));
+            return fail(std::format("unknown command '{}' (key, click, move, wheel)", cmd));
         }
         if (!err.empty()) {
             return fail(err);

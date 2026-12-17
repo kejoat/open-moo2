@@ -3,6 +3,7 @@
 #include "openmoo2/sim/ship_design.hpp"
 
 #include <algorithm>
+#include <array>
 
 #include "openmoo2/core/loop_guard.hpp"
 #include "ship_design_internal.hpp"
@@ -61,7 +62,16 @@ std::int64_t ShipDesign::mini_level(int p, int tech) const {
     }
     int x = s16(r_.app_field[static_cast<std::size_t>(tech)]);
     std::int64_t n = 0;
+    // fix.design.miniaturization_loop: a chain that comes back to a field it has been through ends there (each field
+    // counts once) instead of running until the guard gives up. Without it the walk is the original's.
+    std::array<bool, kResearchFields> seen{};
     for (core::LoopGuard guard{"ship_design.mini_chain", 1000}; guard.step();) {
+        if (r_.fix_miniaturization_loop && x >= 0 && x < kResearchFields) {
+            if (seen[static_cast<std::size_t>(x)]) {
+                return n;
+            }
+            seen[static_cast<std::size_t>(x)] = true;
+        }
         int nxt = 0;
         if (x < 0) {
             nxt = s16(r_.unmapped_next);

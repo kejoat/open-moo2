@@ -143,3 +143,18 @@ TEST_CASE("headless run with --snap-pointer still writes the test picture (no po
     CHECK(app::run(o) == 0);
     CHECK(std::filesystem::file_size(dir / "p.png") > 100);
 }
+
+TEST_CASE("input script: wheel takes a position and rows", "[app][input_script]") {
+    auto ok = app::parse_input_script("at 3 wheel 100 200 -2\nat 5 wheel 10 20 1\n", "t.txt");
+    REQUIRE(ok);
+    REQUIRE(ok->events.size() == 2);
+    CHECK(ok->events[0].event.type == ui::InputEvent::Type::mouse_wheel);
+    CHECK(ok->events[0].event.pos.x == 100);
+    CHECK(ok->events[0].event.pos.y == 200);
+    CHECK(ok->events[0].event.wheel == -2);
+    CHECK(ok->events[0].event.button == ui::MouseButton::middle);  // screens that look for left button events skip it
+    CHECK(ok->events[1].event.wheel == 1);
+    CHECK_FALSE(app::parse_input_script("at 3 wheel 100 200 0\n", "t.txt"));
+    CHECK_FALSE(app::parse_input_script("at 3 wheel 100 200\n", "t.txt"));
+    CHECK_FALSE(app::parse_input_script("at 3 wheel 100 200 x\n", "t.txt"));
+}

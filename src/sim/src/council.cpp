@@ -90,7 +90,7 @@ int Council::leaning_score(int cand, int voter, int other) const {
     if (s8(u8(voter, oTreaty + other)) >= 4) {
         s += r_.war_with_other_bonus;
     }
-    if (s8(s_.orion_owner) == cand) {
+    if (!r_.no_orion && s8(s_.orion_owner) == cand) {
         s += r_.orion_bonus;
     }
     if (u8(cand, oPickCharm) == 1) {

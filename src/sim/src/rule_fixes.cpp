@@ -1,0 +1,22 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+#include "openmoo2/sim/rule_fixes.hpp"
+
+#include <algorithm>
+
+namespace openmoo2::sim {
+
+void apply_rule_fixes(TurnRules& rules, std::span<const std::string> enabled) noexcept {
+    const auto on = [&](std::string_view id) { return std::find(enabled.begin(), enabled.end(), id) != enabled.end(); };
+    rules.research.fix_chain_self_loop = on("fix.research.chain_self_loop");
+    rules.research.fix_ai_pick_nothing_finishable = on("fix.research.ai_pick_nothing_finishable");
+    rules.design.fix_miniaturization_loop = on("fix.design.miniaturization_loop");
+    rules.small.fix_claimed_system_keeps_planets = on("fix.specials.claimed_system_keeps_planets");
+    rules.council.no_orion = on("opt.galaxy.no_orion");
+}
+
+void apply_rule_fixes(EndgameRules& rules, std::span<const std::string> enabled) noexcept {
+    rules.no_orion = std::find(enabled.begin(), enabled.end(), "opt.galaxy.no_orion") != enabled.end();
+}
+
+}  // namespace openmoo2::sim

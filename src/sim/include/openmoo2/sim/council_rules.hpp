@@ -33,6 +33,9 @@ struct CouncilRules {
     std::int32_t word_weight = 0;
     std::int32_t war_with_other_bonus = 0;
     std::int32_t orion_bonus = 0;
+    // opt.galaxy.no_orion (set per game, not read from files, #197): the galaxy has no Orion system, so star 0 is an
+    // ordinary star and its planets never give the Orion bonus.
+    bool no_orion = false;
     std::int32_t charm_bonus = 0;
     std::int32_t pick_malus = 0;
     std::int32_t government_bonus = 0;
@@ -51,6 +54,7 @@ struct EndgameRules {
     std::int32_t conquest_points = 0;
     std::int32_t antares_points = 0;
     std::int32_t orion_points = 0;
+    bool no_orion = false;  // opt.galaxy.no_orion (set per game, #197): no Orion score entry
     std::int32_t council_points = 0;
     std::int32_t time_base = 0;
     std::int32_t time_per_size = 0;

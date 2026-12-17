@@ -355,10 +355,26 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_main_menu(const Options&
                                                               ? sim::RuleMode::classic
                                                               : sim::RuleMode::remake;
                                const auto registry = sim::rule_option_registry();
+                               // The last choice of this mode is offered again (#194); ids that no longer exist or
+                               // cannot be enabled any more are dropped, and the default preset is the fallback.
+                               const auto& remembered = mode == sim::RuleMode::classic ? session.last_rules_classic
+                                                                                       : session.last_rules_remake;
+                               std::vector<std::string> initial;
+                               if (remembered) {
+                                   std::size_t dropped = 0;
+                                   initial = sim::sanitize_rule_options(registry, mode, *remembered, &dropped);
+                                   if (dropped > 0) {
+                                       OPENMOO2_LOG_INFO("app",
+                                                         "remembered rule choice: {} option(s) no longer "
+                                                         "available were dropped",
+                                                         dropped);
+                                   }
+                               } else {
+                                   initial = sim::preset_options(registry, mode, sim::default_preset(mode));
+                               }
                                // The Rules window opens over the options screen; Accept goes on to the race selection.
                                return ui::Transition::push(std::make_unique<ui::RulesScreen>(
-                                   std::move(*rules_art), registry, mode,
-                                   sim::preset_options(registry, mode, sim::default_preset(mode)),
+                                   std::move(*rules_art), registry, mode, std::move(initial),
                                    [&options, &session, settings, mode,
                                     registry](const std::vector<std::string>& chosen) -> ui::Transition {
                                        auto valid = sim::validate_rule_options(registry, mode, chosen);
@@ -367,6 +383,10 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_main_menu(const Options&
                                            return ui::Transition::stay();
                                        }
                                        session.new_game_rule_options = std::move(*valid);
+                                       if (session.remember_rules) {
+                                           session.remember_rules(mode == sim::RuleMode::classic,
+                                                                  session.new_game_rule_options);
+                                       }
                                        auto race_art = ui::load_race_select_art(*session.assets, session.rules->race);
                                        if (!race_art) {
                                            OPENMOO2_LOG_WARN("app", "{}", race_art.error());
@@ -382,7 +402,8 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_main_menu(const Options&
                                            });
                                        race_screen->hide_portrait_until_tick();
                                        return ui::Transition::replace(std::move(race_screen)).fading(true, true);
-                                   }));
+                                   },
+                                   session.language));
                            }))
                 .fading(true, false);
         })};

@@ -113,6 +113,13 @@ struct Session {
     // The rule options chosen in the Rules window for the game being started (sorted ids, ADR 0006); start_new_game
     // puts them into the sidecar.
     std::vector<std::string> new_game_rule_options{};
+    // Language of the remake's own windows and the player's remembered rule choice per mode (#194, comfort settings
+    // `language`, `last_rules_*`). `remember_rules` is called when the Rules window is accepted: it stores the choice
+    // in the settings (and writes the file when there is one). Unset in tests: nothing is remembered.
+    Language language = Language::english;
+    std::optional<std::vector<std::string>> last_rules_classic{};
+    std::optional<std::vector<std::string>> last_rules_remake{};
+    std::function<void(bool classic, const std::vector<std::string>&)> remember_rules{};
     // The command journal of the game (docs/design/commands.md): "<stardate x 10> <command text>" per applied command,
     // continued from the loaded sidecar and written into every sidecar of this session.
     std::vector<std::string> journal{};

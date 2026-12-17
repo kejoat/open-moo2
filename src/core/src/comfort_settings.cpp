@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 kejo.at
 #include "openmoo2/core/comfort_settings.hpp"
 
+#include <algorithm>
 #include <charconv>
 #include <format>
 
@@ -58,6 +59,9 @@ ComfortSettings effective_comfort_settings(const ComfortSettings& stored, bool c
     s.effects_volume = stored.effects_volume;
     s.voice_volume = stored.voice_volume;
     s.skip_intro = stored.skip_intro;
+    s.language = stored.language;
+    s.last_rules_classic = stored.last_rules_classic;
+    s.last_rules_remake = stored.last_rules_remake;
     s.overlays = {};  // Classic shows the original's pictures only
     return s;
 }
@@ -98,7 +102,35 @@ ComfortParse parse_comfort_settings(std::string_view text) {
                 warn("true or false");
             }
         };
-        if (key == "music_volume") {
+        const auto rules = [&](std::optional<std::vector<std::string>>& field) {
+            std::vector<std::string> ids;
+            std::string_view rest = value;
+            while (!rest.empty()) {
+                const auto comma = rest.find(',');
+                const std::string_view id = trim(rest.substr(0, comma));
+                rest = comma == std::string_view::npos ? std::string_view{} : rest.substr(comma + 1);
+                if (!id.empty()) {
+                    ids.emplace_back(lower(id));
+                }
+            }
+            std::sort(ids.begin(), ids.end());
+            ids.erase(std::unique(ids.begin(), ids.end()), ids.end());
+            field = std::move(ids);
+        };
+        if (key == "language") {
+            const std::string v = lower(value);
+            if (v == "en" || v == "english") {
+                s.language = Language::english;
+            } else if (v == "de" || v == "german" || v == "deutsch") {
+                s.language = Language::german;
+            } else {
+                warn("en or de");
+            }
+        } else if (key == "last_rules_classic") {
+            rules(s.last_rules_classic);
+        } else if (key == "last_rules_remake") {
+            rules(s.last_rules_remake);
+        } else if (key == "music_volume") {
             number(s.music_volume, kVolumeMin, kVolumeMax);
         } else if (key == "effects_volume") {
             number(s.effects_volume, kVolumeMin, kVolumeMax);
@@ -138,9 +170,33 @@ ComfortParse parse_comfort_settings(std::string_view text) {
 
 std::string format_comfort_settings(const ComfortSettings& s) {
     const auto b = [](bool v) { return v ? "true" : "false"; };
+    const auto join = [](const std::vector<std::string>& ids) {
+        std::string out;
+        for (const std::string& id : ids) {
+            out += out.empty() ? "" : ", ";
+            out += id;
+        }
+        return out;
+    };
+    std::string remembered;
+    if (s.last_rules_classic || s.last_rules_remake) {
+        remembered =
+            "\n# The rule options of your last new game, offered again in the next Rules window (comma separated ids; "
+            "empty = none).\n# Written by the game when you accept the Rules window; deleting a line forgets the "
+            "choice.\n";
+        if (s.last_rules_classic) {
+            remembered += std::format("last_rules_classic = {}\n", join(*s.last_rules_classic));
+        }
+        if (s.last_rules_remake) {
+            remembered += std::format("last_rules_remake = {}\n", join(*s.last_rules_remake));
+        }
+    }
     return std::format(
         "# OpenMOO2 comfort settings (never part of a save, never a rule). Edit here or in the game (F10, Modern).\n"
         "# Unknown or invalid lines are reported in the log and ignored.\n"
+        "\n"
+        "# Language of the game's own windows (Rules window, settings): en or de.\n"
+        "language = {}\n"
         "\n"
         "# Volumes in percent, 0 (silent) to 100. Videos play with the effects volume until music and voices play.\n"
         "music_volume = {}\n"
@@ -166,10 +222,12 @@ std::string format_comfort_settings(const ComfortSettings& s) {
         "overlay_fleet_ships = {}\n"
         "overlay_arrivals = {}\n"
         "# Colonies list: population / maximum and growth under every colony name.\n"
-        "overlay_list_growth = {}\n",
-        s.music_volume, s.effects_volume, s.voice_volume, s.fade_speed, s.animation_speed, b(s.skip_intro),
-        b(s.auto_save_every_turn), b(s.video_letterbox), b(s.overlays.scan_range), b(s.overlays.colony_badges),
-        b(s.overlays.fleet_ships), b(s.overlays.arrivals), b(s.overlays.list_growth));
+        "overlay_list_growth = {}\n"
+        "{}",
+        s.language == Language::german ? "de" : "en", s.music_volume, s.effects_volume, s.voice_volume, s.fade_speed,
+        s.animation_speed, b(s.skip_intro), b(s.auto_save_every_turn), b(s.video_letterbox), b(s.overlays.scan_range),
+        b(s.overlays.colony_badges), b(s.overlays.fleet_ships), b(s.overlays.arrivals), b(s.overlays.list_growth),
+        remembered);
 }
 
 }  // namespace openmoo2

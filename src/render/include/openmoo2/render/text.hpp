@@ -11,6 +11,7 @@
 #include <cstdint>
 #include <optional>
 #include <span>
+#include <string>
 #include <string_view>
 #include <vector>
 
@@ -44,6 +45,18 @@ struct FontSet {
 // Code 255 is never drawn by the original (its font selection copies only codes 0..254).
 [[nodiscard]] Expected<FontSet, formats::GfxError> make_font_set(const formats::FontFile& file,
                                                                  std::string_view name = "<font>");
+
+// The remake's own windows write German with umlauts (#194). The original's fonts have no umlaut glyphs (the German
+// edition's language font replaces ASCII symbol codes instead, docs/re/formats/lbx-text.md), and the game's own texts
+// never use codes 128 and up as letters, so these Latin-1 codes are free: `with_composed_umlauts` fills the codes of
+// A, O, U and a, o, u with a diaeresis in every font that has no glyph there, composed from the base letter and two
+// dots two rows above its top (fonts that already have a glyph there are untouched). The original's font data is never
+// changed; this works on the decoded copy and needs no German data folder.
+[[nodiscard]] FontSet with_composed_umlauts(FontSet fonts);
+
+// UTF-8 to the codes of the fonts above: the six umlauts become their Latin-1 codes (0xC4 0xD6 0xDC 0xE4 0xF6 0xFC),
+// the sharp s becomes "ss", dashes and quotes become ASCII, any other non-ASCII character becomes '?'.
+[[nodiscard]] std::string utf8_to_font_text(std::string_view utf8);
 
 struct TextStyle {
     std::size_t font = 0;                                           // 0..5
