@@ -27,8 +27,8 @@ const std::array<StepInfo, kTurnStepCount> kSteps = {{
     {3, "fn_invader_turn", K::not_ported, "race 13 routine (original/tools/invaders.py, no C++ port yet)"},
     {4, "player_picks_restore", K::not_ported, "hypothesis: restores the race pick bytes once"},
     {5, "ai_compute_data", K::partial,
-     "the data pass tables, the planet worth tables and the ship strengths are ported; the 100 rating draws are a hook "
-     "(ai_ratings)"},
+     "the data pass tables, the planet worth tables, the ship strengths, the fleet planner's tables and the empire "
+     "ratings (100 draws) are ported (#192); the surrender decision is not"},
     {6, "diplomacy_pending_actions", K::ported, ""},
     {7, "diplomacy_war_memory_update", K::not_ported, "hypothesis: AI war target memory"},
     {8, "diplomacy_turn_begin", K::ported, ""},
@@ -40,7 +40,8 @@ const std::array<StepInfo, kTurnStepCount> kSteps = {{
     {13, "ai_colony_planner_pass", K::partial,
      "colony planners (#140) and the empire building planner with its ship design draws; the AI's late-game refit "
      "(ship upgrade cheat, after stardate 3503.5) is not"},
-    {14, "ai_fleet_pass", K::not_ported, "hypothesis: AI fleet planner and move orders"},
+    {14, "ai_fleet_pass", K::ported,
+     "AI fleet planner (missions, colony ships, defence, transports) and monsters (#192)"},
     {15, "ai_colonise_pass", K::ported, "colony bases and colony ships settle free planets (#141)"},
     {16, "ai_research_pass", K::partial, "target choice ported; the 100 rating draws are a hook (ai_ratings)"},
     {17, "ships_remove_dead", K::ported, "frees the ships in mode 7 and 8, last first (#141)"},
@@ -313,6 +314,50 @@ void with_ai(Ctx& c, Fn fn) {
     ts.num_colonies = st.num_colonies;
     ts.num_ships = st.num_ships;
     economy_effects(c);
+}
+
+// ---- AI fleet pass (#192): the data pass tables (step 5) and the fleet planner (step 14) ----
+AiFleetEnv fleet_env(Ctx& c) {
+    const TurnState& ts = c.ts;
+    AiFleetEnv e;
+    e.difficulty = ts.difficulty;
+    e.num_planets = ts.num_planets;
+    e.num_stars = ts.num_stars;
+    e.event9_running = ts.diplomacy.flux_state == 2 || ts.diplomacy.flux_state == 4 || ts.diplomacy.flux_state == 6;
+    e.design = &c.r.design;
+    e.combat = &c.r.combat;
+    e.research = &c.r.research;
+    e.stardate = static_cast<int>(ts.stardate);
+    e.monster_name = ts.monster_name;
+    return e;
+}
+
+// Step 14 inside with_ai: the economy shell holds the tables. A war the planner declares runs at once on the same
+// player table (the next empire's planner reads the new treaties), with the generator of the step.
+void fleet_pass(Ctx& c, Ai& ai) {
+    TurnState& ts = c.ts;
+    EconomyState& st = ai.state();
+    AiFleetEnv env = fleet_env(c);
+    env.declare_war = [&c, &ts, &st](int a, int b) {
+        std::swap(ts.diplomacy.core.players, st.players);
+        std::swap(ts.diplomacy.core.rng, st.rng);
+        {
+            Diplomacy d(ts.diplomacy, c.r.diplomacy, c.r.research);
+            d.declare_war(a, b);
+        }
+        std::swap(ts.diplomacy.core.rng, st.rng);
+        std::swap(ts.diplomacy.core.players, st.players);
+        for (const auto& e : ts.diplomacy.effects) {
+            c.effect("diplomacy", {static_cast<std::int64_t>(e.kind), e.a, e.b});
+        }
+        ts.diplomacy.effects.clear();
+    };
+    ts.movement_shell.restrict_mode = ts.diplomacy.flux_state;
+    AiFleets fl(ai, ts.movement_shell, c.r.movement, c.r.leaders, ts.ai_fleet_data, env);
+    fl.fleet_pass();
+    for (const auto& e : fl.effects) {
+        c.effect("ai_fleets", {static_cast<std::int64_t>(e.kind), e.a, e.b});
+    }
 }
 
 // ---- movement (#139): the shell has one extra star record (the free map point) ----
@@ -601,8 +646,8 @@ Expected<TurnRules, std::string> TurnRules::from_rule_file(const RuleFile& file)
     if (!small) {
         return Unexpected{small.error()};
     }
-    return TurnRules{*economy, *research, *diplomacy, *espionage, *leaders,     *events,
-                     *council, *movement, *ai,        *design,    combat->crew, *small};
+    return TurnRules{*economy,  *research, *diplomacy, *espionage,   *leaders, *events, *council,
+                     *movement, *ai,       *design,    combat->crew, *combat,  *small};
 }
 
 TurnReport run_turn(TurnState& ts, const TurnRules& rules, const TurnHooks& hooks) {
@@ -657,13 +702,17 @@ TurnReport run_turn(TurnState& ts, const TurnRules& rules, const TurnHooks& hook
         } else {
             switch (info.number) {
                 case kStepAiComputeData:
-                    if (hooks.ai_ratings) {
-                        hooks.ai_ratings(ts);
-                    }
-                    with_ai(c, [&ts](Ai& ai) {
-                        ai.data_pass(ts.num_stars);
+                    // the empire ratings of the data pass draw inside AiFleets::data_tables (#192)
+                    with_ai(c, [&c](Ai& ai) {
+                        ai.data_pass(c.ts.num_stars);
                         ai.strengths() = ai.strength_pass();
+                        const AiFleetEnv env = fleet_env(c);
+                        AiFleets fl(ai, c.ts.movement_shell, c.r.movement, c.r.leaders, c.ts.ai_fleet_data, env);
+                        fl.data_tables();
                     });
+                    break;
+                case kStepAiFleetPass:
+                    with_ai(c, [&c](Ai& ai) { fleet_pass(c, ai); });
                     break;
                 case kStepAiEmpireNeeds:
                     with_ai(c, [&c](Ai& ai) {

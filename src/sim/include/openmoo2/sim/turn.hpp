@@ -23,6 +23,7 @@
 #include "openmoo2/core/expected.hpp"
 #include "openmoo2/core/rule_file.hpp"
 #include "openmoo2/sim/ai.hpp"
+#include "openmoo2/sim/ai_fleets.hpp"
 #include "openmoo2/sim/ai_rules.hpp"
 #include "openmoo2/sim/combat_rules.hpp"
 #include "openmoo2/sim/council.hpp"
@@ -131,6 +132,7 @@ struct TurnRules {
     AiRules ai;
     DesignRules design;       // the AI's ship strength rating and design routine
     RuleMatrix<5, 4> crew{};  // combat.crew: experience, attack, defence, boarding column by crew level
+    CombatRules combat;       // the AI ratings of the data pass read the ground troop rules
     TurnSmallRules small;
 
     [[nodiscard]] static Expected<TurnRules, std::string> from_rule_file(const RuleFile& file);
@@ -187,6 +189,10 @@ struct TurnState {
     AiNeeds ai_needs{};
     std::vector<std::uint16_t>
         ai_strengths{};  // step 5 fills it (u16 per ship and empire, 8 per ship); step 12 reads it
+    // The data pass tables only the fleet planner reads (step 5 fills them, step 14 reads them; #192).
+    AiFleetData ai_fleet_data{};
+    // The text the monster design routine copies into a new monster's design (player's data, never in the rules).
+    std::string monster_name{};
     // Texts of the player's own data the AI's design routines copy into designs (never in the rules): the hull class
     // names (class 5 is the largest AI design) and the names of the colony ship and transport designs. Empty is fine.
     std::vector<std::string> hull_names{};
@@ -239,8 +245,8 @@ struct TurnHooks {
     using StepFn = std::function<void(TurnState&)>;
     // Index = step number (1..51): replaces the built-in step completely.
     std::array<StepFn, kTurnStepCount + 1> replace{};
-    // The 100 draws of the AI empire ratings that open the AI data pass (step 5) and the research pass (step 16); not
-    // ported. TurnState::step tells which one runs.
+    // The 100 draws of the AI empire ratings that open the research pass (step 16); not ported there. The data pass
+    // (step 5) runs its own ratings since #192 and does not call the hook.
     StepFn ai_ratings{};
     // Step 12: the ship strengths the needs pass reads (u16 per ship and empire, 8 per ship). Without a hook the table
     // the data pass computed (step 5, `TurnState::ai_strengths`) is used.
