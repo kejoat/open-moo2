@@ -325,7 +325,20 @@ I Diplomacy::offer_assembly(int a, int b, I level, I kind4, I tech_ok, I bc_ok, 
         return 1;
     }
     if (choice == 3) {
-        const I star = s_.hooks.star_offer ? s16(s_.hooks.star_offer(b, a, lvl > 6 ? 1 : 0)) : -1;
+        // 0xE5BE3: the giver's candidate stars by population; a high level takes one of the most populated half, else
+        // one of the least populated half.
+        I star = -1;
+        if (s_.hooks.star_offer) {
+            star = s16(s_.hooks.star_offer(b, a, lvl > 6 ? 1 : 0));
+        } else if (s_.hooks.star_candidates) {
+            const std::vector<int> candidates = s_.hooks.star_candidates(b, a);
+            const auto n = static_cast<I>(candidates.size());
+            if (n > 0) {
+                const I half = (n + 1) / 2;
+                const I at = lvl > 6 ? n - rnd(static_cast<int>(half)) : rnd(static_cast<int>(half)) - 1;
+                star = candidates[static_cast<std::size_t>(at)];
+            }
+        }
         if (star != -1 && s_.hooks.star_offer_ok && s_.hooks.star_offer_ok(static_cast<int>(star), b, a)) {
             s_.offer_star = s8(star & 0xFF) & 0xFFFF;
             s_.offer_treaty = 0;

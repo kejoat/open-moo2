@@ -51,9 +51,12 @@ struct NearColony {
 struct DiplomacyHooks {
     std::function<int(int)> leader_bonus;  // diplomacy value of the best officer of an empire
     std::function<std::optional<NearColony>(int, int)> near_colony;
-    std::function<int(int, int)> seen_systems;         // systems with a fleet of a that b can see
-    std::function<int(int, int, int)> star_offer;      // (giver, taker, flag) -> star id or -1
-    std::function<bool(int, int, int)> star_offer_ok;  // (star, taker, giver)
+    std::function<int(int, int)> seen_systems;  // systems with a fleet of a that b can see
+    std::function<int(int, int, int)>
+        star_offer;  // (giver, taker, flag) -> star id or -1 (injected by the oracle checks)
+    std::function<std::vector<int>(int, int)>
+        star_candidates;                               // (giver, taker) -> stars the giver may offer, by population
+    std::function<bool(int, int, int)> star_offer_ok;  // (star, giver, taker)
     std::function<int(int)> colony_total;              // sum of a colony value over an empire's colonies
     std::function<int(int, int)> star_overlap;
 };

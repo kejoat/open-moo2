@@ -61,6 +61,14 @@ struct DipCase {
     };
     std::vector<Poke> pokes;
     std::vector<Poke> expect_stars;
+    // "table KIND BEFORE.bin AFTER.bin" (stars, planets, colonies, ships): the whole table as the original had it
+    // before and after the order; ours starts from "before" and must equal "after" byte for byte (the whole-save
+    // parity).
+    struct WholeTable {
+        std::string kind;
+        fs::path before, after;
+    };
+    std::vector<WholeTable> tables;
     int lists_extra = 0;  // draws the audience made before the lists beyond the two of the greeting (it varies)
     std::vector<std::pair<int, int>> lists;
 };
@@ -112,6 +120,13 @@ std::vector<DipCase> read_cases(const fs::path& file) {
             p.table = kind == "setcolony" ? 1 : (kind == "setship" ? 2 : 0);
             words >> p.index >> p.offset >> p.value;
             (kind == "expectstar" ? out.back().expect_stars : out.back().pokes).push_back(p);
+        } else if (kind == "table" && !out.empty()) {
+            DipCase::WholeTable t;
+            std::string a, b;
+            words >> t.kind >> a >> b;
+            t.before = file.parent_path() / a;
+            t.after = file.parent_path() / b;
+            out.back().tables.push_back(std::move(t));
         } else if (kind == "ignore" && !out.empty()) {
             int off = 0;
             while (words >> std::hex >> off) {
@@ -120,6 +135,10 @@ std::vector<DipCase> read_cases(const fs::path& file) {
         }
     }
     return out;
+}
+
+sim::RecordTable& whole_table(sim::TurnState& ts, const std::string& kind) {
+    return kind == "stars" ? ts.stars : (kind == "planets" ? ts.planets : (kind == "ships" ? ts.ships : ts.colonies));
 }
 
 std::vector<std::uint8_t> read_bytes(const fs::path& path) {
@@ -175,6 +194,12 @@ TEST_CASE("diplomacy commands: the same proposals on the same save give the orig
         REQUIRE(before.size() == ours.players.bytes().size());
         REQUIRE(after.size() == before.size());
         ours.players.bytes() = before;
+        for (const auto& t : c.tables) {
+            const auto bytes = read_bytes(t.before);
+            auto& table = whole_table(ours, t.kind);
+            REQUIRE(bytes.size() == table.bytes().size());
+            table.bytes() = bytes;
+        }
         for (const auto& p : c.pokes) {
             (p.table == 0 ? ours.stars : (p.table == 1 ? ours.colonies : ours.ships)).w8(p.index, p.offset, p.value);
         }
@@ -217,6 +242,26 @@ TEST_CASE("diplomacy commands: the same proposals on the same save give the orig
         }
         for (const auto& p : c.expect_stars) {
             CHECK(ours.stars.u8(p.index, p.offset) == p.value);
+        }
+        std::size_t table_diffs = 0;
+        for (const auto& t : c.tables) {
+            const auto original = read_bytes(t.after);
+            const auto& table = whole_table(ours, t.kind);
+            std::size_t diff = 0;
+            for (std::size_t k = 0; k < original.size() && k < table.bytes().size(); ++k) {
+                if (original[k] != table.bytes()[k]) {
+                    std::cout << "  [" << c.name << "] " << t.kind << " +0x" << std::hex << k << " ours "
+                              << static_cast<int>(table.bytes()[k]) << " original " << static_cast<int>(original[k])
+                              << std::dec << "\n";
+                    ++diff;
+                }
+            }
+            CHECK(diff == 0);
+            table_diffs += diff;
+        }
+        if (!c.tables.empty()) {
+            std::cout << "[" << c.name << "] whole tables (" << c.tables.size() << "): " << table_diffs
+                      << " byte(s) differ\n";
         }
         const int record = ours.players.record_size();
         std::vector<std::string> wrong;

@@ -232,7 +232,8 @@ std::optional<SaveError> add_system_offers(sim::AudienceView& view, const SaveFi
     view.star_dots.clear();
     if (const auto state = to_game_state(save, name); state && state->galaxy.width > 0 && state->galaxy.height > 0) {
         // The picker's box: 180 x 110 pixels from (9, 170) for the whole galaxy (verified on one galaxy, 36 stars).
-        for (const Star& star : save.stars) {
+        for (std::size_t k = 0; k < save.stars.size() && k < save.star_count; ++k) {
+            const Star& star = save.stars[k];
             sim::AudienceStarDot dot;
             dot.x = static_cast<std::int16_t>(9 + star.x * 180 / state->galaxy.width);
             dot.y = static_cast<std::int16_t>(170 + star.y * 110 / state->galaxy.height);

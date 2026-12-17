@@ -113,7 +113,11 @@ std::shared_ptr<const ui::AudienceArt> art_with_menus() {
     a->war_confirm = {"sure?", {"yes", "cancel"}};
     a->surrender_confirm = {"sure?", {"yes", "cancel"}};
     a->counter_menu = {"think", {"agree", "forget"}};
-    a->replies = {{0x82, "leave"}, {0x83, "pact signed"}, {0x85, "trade signed"}, {0x8A, "no"}, {0xAA, "pay 400"}};
+    a->replies = {{0x82, "leave"}, {0x83, "pact signed"}, {0x85, "trade signed"}, {0x8A, "no"}, {0xAA, "pay \x90 now"}};
+    a->offer_tribute_text = "\x82% tribute";
+    a->offer_system_text = "\x81 system";
+    a->tech_names.assign(90, "tech");
+    a->tech_names[85] = "drive";
     return a;
 }
 
@@ -198,7 +202,7 @@ TEST_CASE("audience scene: a counter-offer is asked before it is sent", "[ui][au
     screen.handle(click_at(60, entry_y(3)));  // the pact
     CHECK(sent.empty());
     CHECK(screen.state().level == ui::AudienceLevel::counter);
-    CHECK(screen.state().message == "pay 400");
+    CHECK(screen.state().message == "pay 400 BC now");
     screen.handle(click_at(60, entry_y(1)));  // forget it
     REQUIRE(sent.size() == 1);
     CHECK(sent[0] == "propose 0 2 1 0");
@@ -452,4 +456,35 @@ TEST_CASE("audience scene: with star dots the system picker is a map, a click ne
     REQUIRE(sent.size() == 1);
     CHECK(sent[0] == "demand 0 2 7 1");
     CHECK_FALSE(screen.state().map_pick);
+}
+
+TEST_CASE("audience scene: the counter-offer names its item (BC, tribute, technology, system)",
+          "[ui][audience][diplomacy]") {
+    const auto text_for = [](std::int32_t kind, std::int32_t bc, std::int32_t tech, std::int32_t star,
+                             std::int32_t tribute) {
+        sim::AudienceView v = talking_view();
+        v.star_names = {"star-a", "star-b", "star-c"};
+        ui::AudienceScreen screen(v, art_with_menus());
+        ui::AudienceHandlers h;
+        h.send = [=](const sim::Command&, bool) {
+            sim::CommandResult r;
+            r.offer_kind = kind;
+            r.offer_bc = bc;
+            r.offer_tech = tech;
+            r.offer_star = star;
+            r.offer_tribute = tribute;
+            return r;
+        };
+        h.refresh = [v] { return std::optional<sim::AudienceView>{v}; };
+        screen.set_handlers(h);
+        skip_entrance(screen);
+        screen.handle(click_at(60, entry_y(0)));
+        screen.handle(click_at(60, entry_y(3)));
+        return screen.state().message;
+    };
+    CHECK(text_for(1, 800, 0, 0, 0) == "pay 800 BC now");
+    CHECK(text_for(3, 0, 0, 0, 2) == "pay 10% tribute now");
+    CHECK(text_for(3, 0, 0, 0, 1) == "pay 5% tribute now");
+    CHECK(text_for(4, 0, 2, 0, 0) == "pay drive now");
+    CHECK(text_for(2, 0, 0, 1, 0) == "pay star-b system now");
 }

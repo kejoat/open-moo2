@@ -7,6 +7,9 @@
 //   <save.GAM> <capture.png> empire=<n> [selected=<entry>] [exchange=<take>:<give>,...] [clicks=<k>,...]
 //                [ignore=x,y,w,h]...
 //
+// `star=S:HEX` (the star byte +0x38: which empires hold star S), `colour=E:C` (the empire colour byte +0x26) and
+// `range=E:V` (the supply range word +0x324) are the pokes made in the live game before the audience opened, applied
+// to the loaded save (the system picker's map shows them).
 // `exchange` gives the audience the exchange lines the live game had (they hang on the generator at the audience's
 // opening), `clicks` are the menu entries clicked one after the other (the state of a submenu or question).
 // The picture frame the capture shows and the wording of the greeting are not known from the capture, so the test tries
@@ -15,7 +18,9 @@
 // is the highlighted menu entry (0 when absent).
 #include <catch2/catch_test_macros.hpp>
 #include <filesystem>
+#include <format>
 #include <fstream>
+#include <iostream>
 #include <iterator>
 #include <limits>
 #include <map>
@@ -30,6 +35,7 @@
 #include "openmoo2/formats/text.hpp"
 #include "openmoo2/save/game_state.hpp"
 #include "openmoo2/save/races_screen.hpp"
+#include "openmoo2/sim/commands.hpp"
 #include "openmoo2/ui/audience_screen.hpp"
 
 using namespace openmoo2;
@@ -106,6 +112,12 @@ TEST_CASE("audience scene: the scene equals DOSBox captures of the original (nee
         std::int32_t selected = 0;
         std::vector<std::pair<std::uint16_t, std::uint16_t>> exchange;
         std::vector<int> clicks;
+        struct Poke {
+            char kind;
+            std::size_t index;
+            int value;
+        };
+        std::vector<Poke> pokes;
         std::string word;
         while (words >> word) {
             if (word.rfind("empire=", 0) == 0) {
@@ -125,6 +137,12 @@ TEST_CASE("audience scene: the scene equals DOSBox captures of the original (nee
                 while (std::getline(numbers, part, ',')) {
                     clicks.push_back(std::stoi(part));
                 }
+            } else if (word.rfind("star=", 0) == 0 || word.rfind("colour=", 0) == 0 || word.rfind("range=", 0) == 0) {
+                const auto eq = word.find('=');
+                const auto colon = word.find(':');
+                REQUIRE(colon != std::string::npos);
+                pokes.push_back({word[0], static_cast<std::size_t>(std::stoi(word.substr(eq + 1, colon - eq - 1))),
+                                 std::stoi(word.substr(colon + 1), nullptr, word[0] == 's' ? 16 : 10)});
             } else if (word.rfind("selected=", 0) == 0) {
                 selected = std::stoi(word.substr(9));
             } else {
@@ -141,11 +159,29 @@ TEST_CASE("audience scene: the scene equals DOSBox captures of the original (nee
         }
         auto save = save::read_save_file(content::from_utf8(save_path));
         REQUIRE(save);
+        for (const Poke& poke : pokes) {
+            if (poke.kind == 's') {
+                save->stars.at(poke.index).raw.at(0x38) = static_cast<std::uint8_t>(poke.value);
+            } else if (poke.kind == 'c') {
+                save->players.at(poke.index).raw.at(0x26) = static_cast<std::uint8_t>(poke.value);
+            } else {
+                save->players.at(poke.index).raw.at(0x324) = static_cast<std::uint8_t>(poke.value & 255);
+                save->players.at(poke.index).raw.at(0x325) = static_cast<std::uint8_t>(poke.value >> 8);
+            }
+        }
         auto block = save::read_galaxy_block(*save, save_path);
         REQUIRE(block);
         auto view =
             save::to_audience_view(*save, block->current_player, empire, game->diplomacy, game->research, 0, save_path);
         REQUIRE(view);
+        {
+            const auto rule_file = content::load_rule_set(std::filesystem::path(OPENMOO2_SOURCE_DIR) / "data" / "rules",
+                                                          content::kClassicRuleSet);
+            REQUIRE(rule_file);
+            const auto turn_rules = sim::TurnRules::from_rule_file(*rule_file);
+            REQUIRE(turn_rules);
+            REQUIRE_FALSE(save::add_system_offers(*view, *save, *turn_rules, save_path));
+        }
         if (!exchange.empty()) {
             view->offers.exchange = exchange;
             view->enabled[4] = true;
@@ -178,6 +214,8 @@ TEST_CASE("audience scene: the scene equals DOSBox captures of the original (nee
                 screen.handle(click);
             }
             base = screen.state();
+            WARN("state level " << int(base.level) << " map " << base.map_pick << " dots " << view->star_dots.size()
+                                << " gift systems " << view->offers.gift_systems.size());
         }
         std::ifstream cap(content::from_utf8(capture_path), std::ios::binary);
         const std::vector<std::uint8_t> bytes{std::istreambuf_iterator<char>(cap), {}};
@@ -266,6 +304,49 @@ TEST_CASE("audience scene: the scene equals DOSBox captures of the original (nee
                         ++shown;
                     }
                 }
+            }
+        }
+        if (const std::string map_rect = content::environment_variable("OPENMOO2_AUDIENCE_DIFFMAP");
+            !map_rect.empty()) {
+            // OPENMOO2_AUDIENCE_DIFFMAP=x,y,w,h prints that part of the picture: '.' equal, 'X' differs
+            int x0 = 0, y0 = 0, w = 0, h = 0;
+            char c1 = 0, c2 = 0, c3 = 0;
+            std::istringstream in(map_rect);
+            in >> x0 >> c1 >> y0 >> c2 >> w >> c3 >> h;
+            scene.message = ui::fill_audience_text(entry->slots[best_slot], *view, viewer_race, other_race);
+            ui::AudienceState state = base;
+            state.frame = best_frame;
+            state.selected = selected;
+            ui::draw_audience(surface, scene, *view, state);
+            const formats::Palette pal = surface.rgb_palette();
+            for (int y = y0; y < y0 + h; ++y) {
+                std::string row;
+                for (int x = x0; x < x0 + w; ++x) {
+                    const formats::Rgb c = pal.colors[surface.pixels().at({x, y})];
+                    const std::size_t at = (static_cast<std::size_t>(y) * 640 + static_cast<std::size_t>(x)) * 3;
+                    row += (png->rgb[at] == c.r && png->rgb[at + 1] == c.g && png->rgb[at + 2] == c.b) ? '.' : 'X';
+                }
+                std::cout << std::format("{:3} {}\n", y, row);
+            }
+        }
+        if (const std::string rgb_at = content::environment_variable("OPENMOO2_AUDIENCE_RGB"); !rgb_at.empty()) {
+            // OPENMOO2_AUDIENCE_RGB=x,y,n prints n pixels from (x, y) to the right: ours (index and rgb) / capture
+            int x0 = 0, y0 = 0, n = 0;
+            char c1 = 0, c2 = 0;
+            std::istringstream in(rgb_at);
+            in >> x0 >> c1 >> y0 >> c2 >> n;
+            scene.message = ui::fill_audience_text(entry->slots[best_slot], *view, viewer_race, other_race);
+            ui::AudienceState state = base;
+            state.frame = best_frame;
+            state.selected = selected;
+            ui::draw_audience(surface, scene, *view, state);
+            const formats::Palette pal = surface.rgb_palette();
+            for (int x = x0; x < x0 + n; ++x) {
+                const formats::Rgb c = pal.colors[surface.pixels().at({x, y0})];
+                const std::size_t at = (static_cast<std::size_t>(y0) * 640 + static_cast<std::size_t>(x)) * 3;
+                std::cout << std::format("({},{}) ours #{} {},{},{} capture {},{},{}\n", x, y0,
+                                         int(surface.pixels().at({x, y0})), int(c.r), int(c.g), int(c.b),
+                                         int(png->rgb[at]), int(png->rgb[at + 1]), int(png->rgb[at + 2]));
             }
         }
         // Open (docs/re/diplomacy-audience.md "Open"): a few pixels (8 to 35 in the captures) in the row right above
