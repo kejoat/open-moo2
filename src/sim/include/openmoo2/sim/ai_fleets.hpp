@@ -91,6 +91,14 @@ public:
 
     // ---- defence (ai_fleet_defence.py) ----
     void defence();
+    // Sign of a/b - c/d for unsigned 32-bit values (0xFEB70; b, d not 0 where reached).
+    [[nodiscard]] static int compare_ratios(std::uint32_t a, std::uint32_t b, std::uint32_t c, std::uint32_t d);
+    // The 72 stack bytes the original reads as "first covered turn" of a record it never covers while the empire is
+    // weak (an undefined value of the original; docs/re/ai-fleet-planner.md section 5). Default 0xFF: defenders go.
+    void set_defence_stale_bytes(const std::array<std::uint8_t, 72>& b) { defence_stale_ = b; }
+    // The planner's empire and star marks, for running one part alone (tests, case comparisons).
+    void set_empire(int p) { p_ = p; }
+    [[nodiscard]] std::array<std::uint8_t, 72 * 10>& star_marks() { return star_marks_; }
 
     // ---- the rest (ai_fleet_misc.py) ----
     void mark_enemy_stars();
@@ -173,6 +181,25 @@ private:
     [[nodiscard]] int staging_compare(int a, int b) const;
 
     // ---- defence part (ai_fleet_defence.cpp) ----
+    struct Threat {  // the original's 0x3F-byte record
+        int star = 0;
+        int mask = 0;  // bit = threatening empire, bit 8 + k = monster class k
+        int first = 0xFF;
+        std::array<std::uint32_t, 10> threat{};
+        std::array<std::uint8_t, 8> foe_flag{};
+        std::array<std::uint8_t, 8> foe_turn{};
+    };
+    using StarIndex = std::array<std::uint8_t, 72>;  // star -> record (0xFF none)
+    [[nodiscard]] std::vector<Threat> defence_threats(StarIndex& index);
+    [[nodiscard]] std::vector<int> defence_ships(const StarIndex& index);
+    void drop_hopeless(std::vector<Threat>& recs, bool weak);
+    void assign_defenders(std::vector<Threat>& recs, const StarIndex& index, bool weak);
+    [[nodiscard]] int fleet_strength_at(int ship, int mask, int star);
+    [[nodiscard]] std::pair<int, int> turns_with_stop(int owner, int a, int b, bool any_star);
+    [[nodiscard]] std::pair<int, int> ship_turns(int ship, int star);
+    [[nodiscard]] int ship_destination(int ship) const;
+    [[nodiscard]] std::uint32_t at_star(int star, int e, int foe, int turn) const;
+    [[nodiscard]] std::uint32_t reach(int star, int e, int foe, int turn) const;
 
     // ---- misc part (ai_fleet_misc.cpp) ----
 
@@ -186,6 +213,12 @@ private:
     std::vector<Colonisable> colonisable_{};
     std::array<std::uint8_t, 72 * 10> star_marks_{};
     std::array<std::uint8_t, 72> monster_at_{};
+    std::array<std::uint8_t, 72> defence_stale_ = filled_ff();
+    [[nodiscard]] static std::array<std::uint8_t, 72> filled_ff() {
+        std::array<std::uint8_t, 72> a{};
+        a.fill(0xFF);
+        return a;
+    }
 };
 
 }  // namespace openmoo2::sim

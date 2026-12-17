@@ -116,6 +116,9 @@ public:
     // 4 foe). With Tactical Combat off the strategic equipment update of the ships runs on the way.
     [[nodiscard]] std::vector<std::uint16_t> strength_pass();
     [[nodiscard]] int strength_vs_ships(int ship, int foe);
+    // A strength outside the strength pass (0x5EF17, or 0x5EF09 without shields with `nebula`) on the current ship
+    // table: with Tactical Combat off the ships' strategic equipment update is written back, as in the original.
+    [[nodiscard]] int live_strength(int ship, int foe, bool nebula);
     [[nodiscard]] int strength_by_shield(int ship, int foe, int shield);
     [[nodiscard]] int shield_value_of(int foe);
     [[nodiscard]] int base_defence(int foe);
