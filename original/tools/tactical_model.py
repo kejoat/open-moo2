@@ -1486,7 +1486,7 @@ class Tactical:
         for i in range(m.count()):
             r = m.rec(i)
             if m.u8(r + 0x24) == 0 and m.u8(r + 0xB0) == 0 and not self.in_stasis(i) and takes_part(i):
-                self._orig(0x42B70, i)                  # turn start (combat.md 6, oracle-verified in the combat model)
+                self.cb.turn_start(i)                   # turn start (combat.md 6)
         LIST = 0x18A96C + DATA_DELTA
         n = dep = 0
         for i in range(m.count()):
@@ -1563,8 +1563,20 @@ class Tactical:
                     for k in range(300):
                         st = m.stack(k)
                         if m.i16(st) > 0 and m.i16(st + 6) == i and m.i16(st + 4) != i:
-                            self._orig(0x3DDD8, k)
-                m.w8(r + 0xB1, self._orig(0x37173, i))
+                            self.cb.retarget_real(k)
+                m.w8(r + 0xB1, self.cb.max_defence_range(i))
+
+    def end_of_round(self) -> None:
+        """0x4a575: shields recharge (0x4a790), repairs (0x4cfe7, still original code), and every 10th round the
+        planet slot's fighter slots (weapon kind 4) get ammunition 1 while the slot is present."""
+        m = self.m
+        self.cb.recharge_shields()
+        self._orig(0x4CFE7)
+        r0 = m.rec(0)
+        if m.u8(r0 + 0x24) == 0 and m.g16(G_ROUND) % 10 == 0:
+            for k in range(8):
+                if self.w_kind(m.i16(self.slot(0, k))) == 4:
+                    m.w16(self.slot(0, k) + 6, 1)
 
     # --- the round loop -----------------------------------------------------------------------------------------
     def play(self, max_rounds: int = 100) -> tuple[int, int]:
@@ -1583,10 +1595,10 @@ class Tactical:
                 if i == 0 and m.g16(G_COLONY) == -1:
                     continue
                 r = m.rec(i)
-                m.w16(r + 0x3B, self._orig(0x4528F, i))          # speed (combat.md 6)
-                m.w16(r + 0x34, self._orig(0x366DD, i, 0))       # beam attack (combat.md 3)
-                m.w16(r + 0x36, self._orig(0x35D0D, i, 0))       # beam defence
-                m.w16(r + 0x38, self._orig(0x35D0D, i, 1))       # missile defence
+                m.w16(r + 0x3B, self.cb.current_speed(i))        # speed (combat.md 6)
+                m.w16(r + 0x34, self.cb.attack_bonus(i))         # beam attack (combat.md 3)
+                m.w16(r + 0x36, self.cb.defence_bonus(i, 0))     # beam defence
+                m.w16(r + 0x38, self.cb.defence_bonus(i, 1))     # missile defence
             for k in range(300):
                 st = m.stack(k)
                 if m.i16(st) > 0:
@@ -1596,21 +1608,21 @@ class Tactical:
             m.p16(0x193540, -1)
             self.side_turn(first, 0)
             self.winner()
-            self._orig(0x4A5CE, second)                           # lasting damage
+            self.cb.web_turn(second)                              # lasting damage
             if self.winner() == 0:
                 m.p16(0x193540, -1)
                 self.side_turn(second, 0)
-            self._orig(0x4A5CE, first)
+            self.cb.web_turn(first)
             if self.winner() == 0:
                 m.p16(0x193540, -1)
                 self.side_turn(first, 1)
-                self._orig(0x4A4E4, first)                        # vortex step
+                self.cb.vortex_turn(first)                        # vortex step
             if self.winner() == 0:
                 m.p16(0x193540, -1)
                 self.side_turn(second, 1)
-                self._orig(0x4A4E4, second)
+                self.cb.vortex_turn(second)
             result = self.winner()
             m.p16(G_ROUND, m.g16(G_ROUND) + 1)
-            self._orig(0x4A575)                                   # end of round: recharge, repairs
+            self.end_of_round()
             rounds += 1
         return result, rounds

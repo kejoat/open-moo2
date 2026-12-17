@@ -59,5 +59,30 @@ class RngTest(unittest.TestCase):
         self.assertEqual(m.g32(TM.G_RNG), (1 * 0x41C64E6D + 0x3039) & 0xFFFFFFFF)
 
 
+class PlayHelpersTest(unittest.TestCase):
+    """Pure helpers of tactical_play.MemBattle (flight line and turning direction)."""
+
+    def setUp(self):
+        import tactical_play as TP
+        self.TP = TP
+
+    def test_interpolate_moves_along_the_longer_axis(self):
+        f = self.TP.MemBattle.interpolate
+        self.assertEqual(f(0, 0, 0, 0, 100, 50, 2), (2, 1))
+        self.assertEqual(f(0, 0, 0, 0, 30, 100, 12), (3, 12))
+        self.assertEqual(f(99, 49, 0, 0, 100, 50, 2), (100, 50))      # never beyond the end
+        self.assertEqual(f(0, 0, 0, 0, -40, 0, 6), (-6, 0))
+        self.assertEqual(f(5, 5, 0, 0, 5, 5, 2), (5, 5))             # at the end: unchanged
+
+    def test_turn_direction_takes_the_shorter_way(self):
+        d = self.TP.MemBattle.turn_direction
+        self.assertEqual(d(2, 0), -1)
+        self.assertEqual(d(0, 2), 1)
+        self.assertEqual(d(0, 8), 1)                                  # 8 apart: facing - target = -8
+        self.assertEqual(d(8, 0), -1)
+        self.assertEqual(d(15, 1), 1)
+        self.assertEqual(d(1, 15), -1)
+
+
 if __name__ == '__main__':
     unittest.main()

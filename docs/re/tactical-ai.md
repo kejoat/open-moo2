@@ -180,8 +180,8 @@ best shield type).
 - **Moving** (`tactical_move_ship` 0x3ee0f): the ship flies along the line in pixel steps; the move cost is paid; every
   enemy with point-defence range fires at it as it passes (`combat_overwatch_fire`, [`combat.md`](combat.md) 7 — the 13
   and 3 point-defence rolls of the recorded battle come from the two moves of the AI frigate, *verified* by their
-  position in the draw order); ships it holds with its slowing beams (weapon 0x27) move with it; stacks aimed at it fly on while it
-  moves and turns.
+  position in the draw order); slowing beams (weapon 0x27) it holds or that hold it let go when the range grows above 4
+  (the held ships do not move); stacks aimed at it fly on while it moves and turns. Details: section 10.
 - **Retreat flight:** a ship that leaves (start of its turn, [`combat.md`](combat.md) 8) flies off the map in the
   routine that draws it (0x32d94), with point-defence fire from the enemies on the way (*verified*: the last 16 draws
   of the recorded battle; replacing that routine by a no-op loses them).
@@ -213,13 +213,17 @@ captured save, `--variants 2`, up to 300 calls per routine):
 | AI estimates and decisions: 100-roll damage average, beam / slot damage, overkill, target value, move target, side strengths, retreat check, side mode, role, fire targets | 0xec0de, 0x290da, 0x289c4, 0x293d8, 0x2a239, 0x2a46a, 0x2a4e8, 0x42a61, 0x2ba5e, 0x2be25, 0x2b1fd (no-missile branch), 0x2bba1, 0x2c43a, 0x2a545, 0x2acf9, 0x2afa9, 0x2b09e | model, **0 mismatches** |
 | Grid, legal moves, AI move choice | 0x46cc8, 0x4752f, 0x2a9a5 (+ 0x2a77d) | model, **0 mismatches** (flight and turn run as original code) |
 | AI ship turn, next ship, side turn, round loop | 0x29837, 0x455a4, 0x42f7f (computer ships), 0x48afe..0x48d1d | model, **0 mismatches**; whole battles: the captured battle ends with the recorded state 0c74e1d9 and equal memory, 2 of 3 variants too |
-| Still original code in the model | flight 0x3ee0f, turn 0x3fa61 / 0x3f628, fire 0x38b5e, turn start 0x42b70, speed and bonuses, stack flight 0x44ea4, boarding 0x2c129 / 0x2bf73, stasis 0x2864a, ammunition 0x294df, self-destruct 0x28168, destruction 0x39e15, lasting damage, vortex, end of round, point-defence range | several are in the combat model (`combat.py`, oracle-verified routine by routine, combat.md 15) and need their memory form; the rest are next |
-| Stacks (missiles, fighters) as AI targets and in the strength, teleporters, monsters, the initiative option, network | 0x29f1b, 0x2aed2, 0x2b1fd missile branch, 0x3b004 | not in the model (they raise an error; no captured battle has them) |
-| C++ (`sim`) | all of the above | **not started**: the next step is the C++ port of the verified model, on `CombatState` with rule tables, tested by cases the model writes |
+| Ship actions with the effects on (`tactical_play.py`, section 10): fire loop, destruction and explosion (with the animation draws), the view and its snap, flight with point defence, turning, out of ammunition, stasis count and release, energy store before firing, stacks aimed at a destroyed ship | 0x38b5e, 0x39e15, 0xaec7b, 0xade18, 0x38656, 0x3d259, 0x339a7, 0x49d09, 0x3ee0f, 0x1344b0, 0x3fa61, 0x3f628, 0x294df, 0x2864a, 0x285c6, 0x3b332, 0x3891e | model, **0 mismatches** where met (fire 78, flight 23, turn 141, rotate 137 calls ...); 0xade18 / 0xaec7b checked through whole battles |
+| The oracle-checked combat model (`combat.py`) bound to the image: speed, beam attack and defence, beam shot, damage, internal damage, turn start, point defence and its range, shield recharge, lasting damage, vortex | 0x4528f, 0x366dd, 0x35d0d, 0x394f7, 0x39985, 0x3897a, 0x42b70, 0x36ed1, 0x37173, 0x4a790, 0x4a5ce, 0x4a4e4 | model, **0 mismatches** (lasting damage and vortex: not met in the battles, checked by the combat oracle only) |
+| Whole battles | the round loop with all of the above | the captured battle and 6 variants (one with a self-destructing ship and its explosion): same random state and memory at the end as the original |
+| Still original code in the model | boarding check and boarding (0x2c129, 0x2bf73), self-destruct check (0x28168), end of round's repairs (0x4cfe7 with 0x35821), retreat with its flight off the map (0x45964, 0x32d94), stack flight (0x44ea4), monster control (0x29790) | next; screen-only routines (click fields 0x465d0, cloak pictures 0xacb4a) stay original code in the checks |
+| Stacks (missiles, fighters) as AI targets and in the strength, teleporters, monsters, the initiative option, network, the missile impact test of a move (0x3eaa5) | 0x29f1b, 0x2aed2, 0x2b1fd missile branch, 0x3b004, 0x3eaa5, 0x3bb50 | not in the model (they raise an error; no captured battle has them) |
+| C++ (`sim`) | all of the above | **not started** |
 
 ## 8. Open points
 
-- The rest of the model (table above), then the C++ port and the tactical screen's AUTO run (`--tactical FILE`).
+- The rest of the model (table in section 7: boarding, self-destruct check, repairs, retreat flight, stack flight), then
+  the C++ port and the tactical screen's AUTO run (`--tactical FILE`).
 - Solved 2026-12-17: the variant battle with a self-destructing ship (seed 1000) diverged because the reference executor
   replaced the picture loader by a no-op, so the explosion animation read its frame count from linear address 6 (112
   frames instead of 12) and ran past its radius table into stack data. See section 9.
@@ -260,3 +264,35 @@ self-destruct when the headers are real, and diverges when the frame count is wr
 effects protect the stream, the explosion does not): Classic reproduces it (the port needs the frame counts and the
 radius table), Remake can draw the shaking from a separate stream (`docs/re/original-bugs.md` Q8,
 `fix.combat.explosion_draws`).
+
+## 10. Rules that depend on the screen (verified by the per-routine check, 2026-12-17)
+
+The played game runs with the combat effects on (word 0x1918f6 = 1, fast-forward word 0x1918e0 = 0). Then:
+
+- **Weapon arcs apply only with the effects on.** The fire loop (`combat_fire_ship` 0x38b5e) masks the slots with the arc
+  of the bearing to the target (`tactical_arc_of_bearing` of the bearing to a ship, or to a stack's position); with the
+  effects off the mask is 0xf (every arc), which is what the combat oracle checked ([`combat.md`](combat.md) 7b).
+- **The view is game state.** Before a beam slot fires at a ship that is not fully on screen (0x339a7: its corner cell
+  and its far corner by hull class inside the 32 x 18 view; stacks: their cell), the view snaps to the target
+  (0x49d09: top-left = cell - (16, 9), clamped to 0..49 / 0..50), and the snap **fills the grid again for the current
+  ship** (0x46cc8). So after a kill the cells of the destroyed ship become legal moves at once, which the computer
+  player's next move in the same turn reads; without the snap they stay blocked until the next move or turn. The ship
+  turn and the turn order snap to a ship not fully on screen as well (sections 3, 4), and so do the destruction and the
+  explosion (section 9).
+- **Flight** (`tactical_move_ship` 0x3ee0f): the target cell must be marked legal (2000), else nothing happens. The move
+  cost is the move cost of section 5; the ship first turns into the flight direction (0x3f628: one facing step at a time
+  the shorter way, at 8 apart counter-clockwise; at every step the enemies' point defence may fire with start = end =
+  its position), then flies from its cell corner to the target corner in steps of 2 pixels (6 in network play, 12 with
+  word 0x19187e = 1) along the line (0x1344b0: the longer axis moves by the step, the other is on the line, truncated).
+  At steps 0, 3, 6, ... the enemies' point defence may fire (0x36ed1 from the new position to the end; not while the
+  ship is cloaked, state 4). Stacks aimed at the ship follow it at every step. The new cell is written at the end; the
+  ship becomes the current ship; slowing beams it holds or that hold it let go when the range grows above 4.
+- **Turning to the target** (`tactical_turn_to_face` 0x3fa61): with move points left the ship turns toward the target cell
+  at the turn cost of section 5 per step; with too few points it turns `ceil(points / cost)` steps and its points become 0.
+  Then the grid is filled again.
+- **Energy store** (0x3b332): before a ship fires at a ship within range band 7, a charged energy store (special 10,
+  energy +0x45 above 0, its special slot working: byte +0xb8 + slot index = 1) discharges at the target
+  ([`combat.md`](combat.md) 7b).
+- Screen-only words that these routines also write (layer offsets, the frame tick 0x19187a, animation, sound and timer
+  state, the moving-ship word 0x1918fc) are kept where the model needs them to compare memory and are otherwise ignored by
+  the check (`SCREEN_ONLY` in `oracle/tactical_check.py`).
