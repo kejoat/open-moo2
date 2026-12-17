@@ -658,6 +658,19 @@ synthetic save with random bytes can hold colony owners outside the empires, whi
 `to_turn_state` refuses it. Gaps: unported steps stay hook points, no nebula slow-down, the original's auto-save cadence and
 the end-of-game checks are not wired.
 
+## Computer empires' turn and the lockstep check (#192, [`docs/re/ai-fleet-planner.md`](../docs/re/ai-fleet-planner.md))
+
+`original/tools/ai_lockstep.py` plays one remake turn from each save of an original series and compares the computer
+empires' records with the original's next save. *Verified 2026-12-17* (recorded turns, lockstep): turn step 31 ends by
+clearing the "new this turn" flag of every computer empire's ship, so step 34 already counts a ship finished that turn
+in the command points used; inside every technology gain the AI design update (with its random rolls) runs before the
+random-research empire's reveal draw. *Static, confirmed by the lockstep:* the routine that adds a finished building
+to a colony has per-building side effects (buildings that replace others, the new capital, terraforming, a gas giant
+or asteroid field turned into a planet, star masks, refunds); the queue is then tidied in one pass. The remake ports
+all of these. Results: a 123-turn series without contact stays byte-equal for 68 turns; the next divergence is the
+random-event step (#210); AI officers and colony leaders are not yet assigned (#211). The original's idle warships and
+rare wars are its own behaviour as well (two original series of 92 and 125 turns).
+
 ## New game (#135, [`docs/re/new-game.md`](../docs/re/new-game.md))
 
 *Verified 2026-12-15* (1.31-en, headless; 14 captures equal the remake pixel for pixel): main menu, new-game options
