@@ -96,6 +96,9 @@ def _checks():
         'ship_fire_target': (0x2ACF9, 3, 0, ret16, lambda t, a, s: _out32(t, a[2], t.ship_fire_target(a[0], a[1]))),
         'stack_fire_target': (0x2AFA9, 2, 0, ret16, lambda t, a, s: _out32(t, a[1], t.stack_fire_target(a[0]))),
         'fire_target': (0x2B09E, 2, 0, ret16, lambda t, a, s: t.fire_target(a[0], a[1])),
+        'fill_grid': (0x46CC8, 1, 0, None, lambda t, a, s: t.fill_grid(a[0])),
+        'legal_moves': (0x4752F, 3, 0, None, lambda t, a, s: t.legal_moves(a[0], a[1], a[2])),
+        'ai_move': (0x2A9A5, 2, 0, ret16, lambda t, a, s: t.ai_move(a[0], a[1])),
     }
 
 
@@ -138,6 +141,7 @@ class Checker:
     def __init__(self, dump: Path, names: list[str], max_calls: int) -> None:
         self.ref = TacticalRef(dump)
         self.base = bytearray((dump / 'mem.bin').read_bytes())
+        self.dump, self.b = dump, None
         self.checks = {n: c for n, c in _checks().items() if not names or n in names}
         self.max_calls = max_calls
         self.counts = {n: [0, 0] for n in self.checks}       # calls compared, mismatches
@@ -173,12 +177,32 @@ class Checker:
                 self.pending[key] = [uc.hook_add(UC_HOOK_CODE, on_ret, None, ret, ret)]
         return hook
 
+    def _hybrid(self, m: TM.Mem):
+        """Runs an original routine that is not in the model yet on the model's memory (a second emulator)."""
+        def run(va, eax, edx, ebx, ecx, stack):
+            if self.b is None:
+                self.b = TacticalRef(self.dump)
+            o = self.b.o
+            regs = [(DATA_LO + DD, DATA_HI - DATA_LO)]
+            for ptr, n in HEAP:
+                a = int.from_bytes(m.b[ptr + DD:ptr + DD + 4], 'little')
+                if 0 < a < MEM - n:
+                    regs.append((a, n))
+            for a, n in regs:
+                o.write(a, bytes(m.b[a:a + n]))
+            eax = self.b.call(va, eax=eax, edx=edx, ebx=ebx, ecx=ecx, stack=tuple(stack))
+            for a, n in regs:
+                m.b[a:a + n] = o.read(a, n)
+            return eax
+        return run
+
     def _compare(self, name, regs, before, after, args, stk, eax, conv, model, esp) -> None:
         for (a, n), blk in zip(regs, before):
             self.base[a:a + n] = blk
         m = TM.Mem(self.base, STACK_BASE, before[-1])
         m.b = self.base                      # shared, no copy: every region the routines write is restored above
         t = TM.Tactical(m)
+        t.orig = self._hybrid(m)
         got = model(t, args, stk)
         c = self.counts[name]
         c[0] += 1
