@@ -25,6 +25,9 @@ side (a network game) takes another path (not modelled: the command is refused a
 | `Surrender{other}` | `surrender P O` | the audience entry after its question; ends the audience |
 | `ToggleIgnore{other}` | `ignore P O` | the screen's IGNORE mode |
 | `SetSpyMode{other, mode}` | `spy-mode P O M` | the three spy buttons of a panel (0 espionage, 1 sabotage, 2 hide) |
+| `Demand{other, kind, target}` | `demand P O K T` | the audience's demand, kinds in the menu's order, see "Demand" |
+| `OfferGift{other, kind, amount}` | `gift P O K A` | the audience's gift: 0 tribute 5%, 1 tribute 10%, 2 technology, 3 system, 4 money, see "Gift" |
+| `ExchangeTech{other, give, take}` | `exchange P O G T` | declared, refused as `unsupported` (not ported) |
 
 Every audience command needs: the empire met (`+0x584`), an AI partner, and a partner that talks (the worst of the four
 relation components of the human about it is above -100 and the diplomacy mode is not 2 or 3, *verified*: the audience ends
@@ -92,6 +95,69 @@ tells (a bug kept, Classic "None"); the effects happen.
   for the human) the human's master byte (+0xE72) becomes the AI (the council port's surrender: everybody who served the
   human follows). The audience ends. *Verified*.
 
+## Demand (*verified*, except the system)
+
+The entry is usable while no war runs between the pair. Nine entries (JIMTEXT messages 54..62, heading 53), in the order of the
+command's `kind`: **0** the partner declares war on an empire (list: empires that both parties have met and that are not at war
+with the partner), **1** makes peace with one (list: at war with the partner), **2** breaks its alliance with one (list: allied
+with the partner), **3 / 4** pays a tribute of 5% / 10% (usable only while no tribute runs in either direction), **5** stops spying,
+**6** gives a technology (list: what the partner knows and the human may get, valued by the human, best first, the heading
+is 53), **7** gives a system (list from the map, *not ported*), **8** removes its fleets from the human's systems (usable while a
+ship of the partner is in orbit at a star of the human that the partner does not share). Pickers show eleven items a page,
+"previous page" first after the first page and "next page" last, then cancel.
+
+Order of effects: the answer routine (below) with five refusal penalties of the human's view at its start (-50 on every
+component), then **one more** refusal penalty by the handler (so -60 even when accepted), then the effect when accepted:
+
+| Kind | Effect |
+|---|---|
+| 0, 1, 2 | the partner's pending-war byte (+0x897 + the empire) is set to 0, 1 or 2 (what the turn change does with it: [`diplomacy.md`](diplomacy.md)) |
+| 3, 4 | `set_tribute(partner, human, 1 or 2)`: the partner pays the human (the human's screen reads "receiving") |
+| 5 | none in the handler; the answer itself writes a counter `10 + rnd(50) + rnd(50)` into `+0x806` of the partner, indexed by empire **0** (the handler passes 0, not the asker: kept) |
+| 6 | the human gains the technology (`gain_tech`) |
+| 8 | the partner's counter for the human (+0x80E + human) = `10 + rnd(50) + rnd(50)` |
+
+**The answer** (`Diplomacy::demand_answer`): `score = rnd(200) + (power_trend + pop_gap + tech_gap) / 3 + worst_relation +
+2 x bias` (`bias` = the temper table at the partner's personality, 6 while the partner is personality 4 and the **human** has the
+provoked flag +0x727 about it; the draws come in this order: the population gap's draw, then `rnd(200)`). Per kind: 0 minus
+(75 when the partner has a pact with the target, 150 for an alliance, else 25) minus half the partner's reputation of the target minus a quarter of
+the power trend (partner against target) minus 25 more when the target is no human; 1 minus (the temper table of the target + 80) (0 when the target is human); 2
+minus twice the partner's reputation of the target; 3, 5, 8 minus 50; 4 minus 150; 6 minus 100 x the value of the technology for the
+human / its best finished field cost; 7 minus the share of the partner's population at the star in 1000ths (at most 300). The
+`tech_gap` is the percent by which the other's best finished field (`best_field_cost`, the dearest finished field's cost / 25) is above one's own.
+Then the ladder, by the human's treaty with the partner:
+
+| | pact or alliance | other |
+|---|---|---|
+| score below -100 / -150, or the partner is provoked (temper 6) | declare war on the human (0xA5) | same |
+| below -50 / -75 | refusal counters +1 both, pact and trade and research ended (0xA6) | bad mood: counters +1, the human's attitude target -10 (mirrored, floor -100), 0xA7 |
+| below -25 / 0 | bad mood (0xA7) | dislike (0xA8) when below 0 |
+| below 0 | dislike (0xA8) | (score exactly 0: nothing is written) |
+| 0 and above | accepted (0xA9) | accepted (0xA9) when above 0 |
+
+(first number: pact or alliance, second: no pact). 29 live cases (below) match the whole player table. **Verified:** kinds 0..6 (6 with
+the recalculation gap below), every reply class, both ladders; **not covered:** 7, 8 (the fleet condition needs a ship in orbit),
+the war ladder reached from a demand for a technology.
+
+**Gap (kind 6, technology gifts and exchanges):** the original's `player_gain_tech` recalculates the empire's colonies, sums and
+ship design lists at once (the table differs by about 50 bytes: `+0xA6..+0xC0`, the design records from `+0x324`); `gain_tech`
+only sets the state, the government byte and the flags (the effects are listed in `ResearchState::effects` for the turn change).
+The cases of these routines ignore the offsets that the recalculation changes.
+
+## Gift (*verified*, except the system)
+
+Five entries (JIMTEXT 64..68, heading 63): **0 / 1** a tribute of 5% / 10% (usable while no tribute runs in either direction):
+`set_tribute(human, partner, 1 or 2)`; **2** a technology (list: what the human knows and the partner may get, valued by the partner,
+best first): the partner gains it; **3** a system (*not ported*); **4** money: the treasury must be above 100 BC and five amounts
+are offered, `s = min(treasury, 32000) / 20 x 20`: below 100 the multiples of 20 up to `s`; else `s / 100 x 20`, then `s x 2/5`, `x 3/5`,
+`x 4/5` (each cut to a multiple of 20) and `s` itself. The amount moves from the human to the partner. Then the **thanks**
+(`gift_thanks`): the pair's grudge counters (+0x817) are divided by the gift's weight, the human's reputation and attitude
+target about the partner grow (the weight x (`rnd(4)` + 4), capped 100) and are copied into the partner's record; weight: money
+`amount / max(upkeep, 10) / 10` (at most 8), tribute 2, technology `tier x 5 / best own tier` (the tiers of the research fields),
+system half the population + 1. The gift memory counter (+0x827, `remember_gift`) rises (for money only when the amount reaches
+`(stardate x 10 - 35000) x 5`). A technology gift rebuilds the exchange lists in the original (one `rnd(150)` draw: made).
+The reply is 0xA3 (money), 0xA2 (tribute), 0xA1 (technology), 0xA4 (system).
+
 ## Screen buttons
 
 IGNORE flips bit `o` of the ignore mask (+0xE60; *verified*). The spy mode buttons set the top two bits of the spy byte
@@ -109,10 +175,13 @@ peace proposal directly (*hypothesis*).
 
 ## Not done
 
-- **Demand** (11 entries: join a war, stop a treaty, tribute, a technology, a system ... , `0x18B79`), **offer gift** (5% / 10%
-  tribute, technology, system, money, `0x194C5`; the AI's thanks `0x53723` is read: attitude and a value grow) and **exchange
-  technology** (`0x1CB4D`): the entries stay without action. The answer routine of the demand (`0x539D9`) is not read yet.
-- The hand-over of a system (counter-offer kind 2, gift, demand): the star's marks (`0xE4A09`, `0xE4AB3`) are not ported.
+- **Exchange technology** (`0x1CB4D`): the entry stays without action. The original builds the two lists (what the human gives,
+  what the partner gives for each) with `0x26D19` (starts with one `rnd(150)` draw, uses `0x26BBD`, the research values and a sort);
+  after choosing, the partner answers "not interested" when it has nothing for the pick, otherwise the human picks (agree / forget it),
+  both gain the technology, the lists are rebuilt, the human's view of the partner gets the refusal penalty and one component -20.
+  Not ported, not verified (the audience flag of the menu stays the earlier hypothesis).
+- The hand-over of a system (counter-offer kind 2, gift, demand): the star's marks (`0xE4A09` may-hand-over test, `0xE4AB3` writes
+  the marks) are not ported; the entries are dim in the remake's menu.
 - The counter-offer question's heading draws one more number from the generator in the original (a coin for the wording):
   not drawn, so the generator state after a counter-offer differs by one step from the original's (and by the reply text's
   two draws after every answer, as in #110).
@@ -128,7 +197,15 @@ the "before" bytes, applies the command and compares the whole table with the "a
 rule. 2026-12-17, 18 cases of one edited start save (7 empires, the human, four AIs met), all **0 bytes differ** and the
 same reply: pact refused / accepted, trade refused / accepted, research accepted, alliance accepted, counter-offer for a
 pact (400 BC) agreed, counter-offer for an alliance forgotten, trade, research, alliance and tribute ended (reactions
-without war), war at once, surrender, war at the turn change, ignore. Not covered by a case: the reaction with war, peace
-proposals, the break of a pact (only the alliance), a counter-offer for a technology or tribute, the spy mode buttons,
-the German and other languages' texts. The pokes into the live game (attitudes, relation components, treasury) only shaped
+without war), war at once, surrender, war at the turn change, ignore. Added 2026-12-17 (issue #190, the second session; 56 more cases, all 0 bytes differ): 29 demands, 5 gifts (both tributes, two money
+amounts, a technology), 17 peace proposals (the refusal, an agreed counter-offer for a 10% tribute, counter-offers for a technology
+agreed twice, an accepted peace), 2 breaks of a **pact** (one with the AI's reaction going to war: reply 0x99 and the war records), and the
+three spy buttons (*verified*: the original writes the mode into `+0xE57 + o` (top two bits) only when the screen is left with RETURN; the
+remake writes at once, the table after RETURN is equal). Not covered by a case: a counter-offer for BC (the live search found a tribute and
+a technology), a system, the German and other languages' texts. Counter-offer cases that end with the audience leaving
+(reply 0x82 afterwards) skip the reply check: the UI decides that from the relations.
+
+The demand and gift cases come from three shaped situations: a tribute and stop-spying run (kinds 3, 4, 5: accepted, bad mood 0xA7, war 0xA5),
+a pact with the partner (the ladder's pact column: break 0xA6, dislike 0xA8, bad mood 0xA7, accept 0xA9), and a
+state with a third and a fourth empire in contact and at war / allied (kinds 0, 1, 2 with their lists). The pokes into the live game (attitudes, relation components, treasury) only shaped
 the situation; the comparison always uses the memory read right before the click.

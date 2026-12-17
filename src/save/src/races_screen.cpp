@@ -183,7 +183,7 @@ Expected<sim::AudienceView, SaveError> to_audience_view(const SaveFile& save, si
     return view;
 }
 
-Expected<sim::ReportView, SaveError> to_report_view(const SaveFile& save, std::size_t empire, std::string_view) {
+Expected<sim::ReportView, SaveError> to_report_view(const SaveFile& save, std::size_t empire, std::string_view name) {
     const std::size_t count = std::min<std::size_t>(save.player_count, std::min(save.players.size(), kMaxEmpires));
     sim::ReportView view;
     if (empire >= count) {
@@ -195,6 +195,11 @@ Expected<sim::ReportView, SaveError> to_report_view(const SaveFile& save, std::s
     view.colour = p.raw[kPlayerColourOffset];
     view.leader = p.leader;
     view.objective = p.raw[kPlayerObjectiveOffset];
+    if (auto turn = to_turn_state(save, name)) {
+        for (int tab = 0; tab < sim::kReportTabs; ++tab) {
+            view.tabs[static_cast<std::size_t>(tab)] = sim::report_tab(turn->players, static_cast<int>(empire), tab);
+        }
+    }
     view.personality = p.raw[kPlayerPersonalityOffset];
     for (std::size_t j = 0; j < count; ++j) {
         if (j == empire || save.players[j].raw[kPlayerEliminatedOffset] != 0) {
