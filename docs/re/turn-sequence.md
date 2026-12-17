@@ -735,8 +735,14 @@ human's battle with Tactical Combat on with AUTO for both sides (`run_tactical_b
 tables, the C++ round loop and the end of combat ([`tactical-ai.md`](tactical-ai.md) section 13, verified against the
 original's whole combat routine in the routine oracle). Where the battle reaches a path that is not ported (missiles or
 fighters in flight, sphere weapons, monsters' control step, the battle at the extra star, the initiative option) the
-tables are left unchanged and the auto-resolve fights it instead, with a note. The app keeps the hook to show the
-screen. The end of a tactical battle also removes lost stations and bases with the colony recalculation, destroys an
+tables are left unchanged and the auto-resolve fights it instead, with a note. **In the program** the TURN button runs
+the turn on a worker thread with the hook `TurnHooks::tactical_play` (`src/app/src/turn_run.cpp`): the turn pauses after
+the set-up, the tactical screen shows the battle, the human presses AUTO and the screen plays it with the same C++ round
+loop; the end state goes back to the turn, which writes the result into the tables and goes on (the next battle, or the
+rest of the turn). Checked headless: a turn whose step 25 has a monster attack on the human gives the same save with the
+screen and AUTO as with the turn's own AUTO battle (`--turns 1`). Not wired in the program yet (hooks with defaults): the
+select-combat dialog of a human attacker (`battle_target`: the human does not attack), the colony popups
+(`colony_choice`: the colony is left alone), the human's own battle orders (only AUTO). The end of a tactical battle also removes lost stations and bases with the colony recalculation, destroys an
 emptied colony and applies the biological weapon penalty (0x4B11E) through `ColonyLoss`. Not ported: network games.
 
 **The beaten colony** (2026-12-17, #187 part 5): see [`combat.md`](combat.md) 7h. **Verified:** with

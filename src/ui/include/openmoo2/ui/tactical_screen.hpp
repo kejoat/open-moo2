@@ -129,6 +129,11 @@ struct TacticalRun {
     const sim::TacticalRules* rules = nullptr;
     sim::TacticalOptions options{};
     std::function<void(const TacticalRun& run, int result, int rounds, std::string_view unsupported)> on_end{};
+    int max_rounds = kTacticalMaxRounds;
+    // A battle of the turn (#187 part 5): the screen cannot be left before the battle has ended, and it closes by
+    // itself `close_after` ticks after the end (or at a click or key once the battle is over).
+    bool in_turn = false;
+    int close_after = 0;
 };
 
 // The set-up the screen draws for a battle state (viewer = the human side): sides, view, layer offsets, nebula, the
@@ -165,6 +170,7 @@ private:
     bool auto_on_ = false;
     bool ended_ = false;
     std::int32_t wait_ = 0;
+    std::int32_t since_end_ = 0;
     int result_ = 0;
     int rounds_ = 0;
 };

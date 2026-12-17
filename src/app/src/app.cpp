@@ -85,6 +85,7 @@
 #include "openmoo2/ui/star_system_popup.hpp"
 #include "openmoo2/ui/surface.hpp"
 #include "openmoo2/ui/tactical_screen.hpp"
+#include "turn_run.hpp"
 
 namespace openmoo2::app {
 namespace {
@@ -702,19 +703,8 @@ Expected<std::unique_ptr<ui::Screen>, std::string> build_galaxy_map(Session& ses
         return ui::Transition::push(std::move(*screen));
     });
     // The TURN button ends the turn and shows the map of the new state in place of this one.
-    map->set_turn_handler([&session, name]() -> ui::Transition {
-        if (const std::string err = end_turn(session); !err.empty()) {
-            OPENMOO2_LOG_ERROR("app", "{}", err);
-            return ui::Transition::stay();
-        }
-        auto next = build_galaxy_map(session, name);
-        if (!next) {
-            OPENMOO2_LOG_ERROR("app", "{}", next.error());
-            return ui::Transition::stay();
-        }
-        arm_research_prompt(session, **next);
-        return ui::Transition::replace(std::move(*next));
-    });
+    // The turn pauses for the human's tactical battles (turn_run.hpp, #187).
+    map->set_turn_handler([&session, name]() -> ui::Transition { return turn_button(session, name); });
     return std::unique_ptr<ui::Screen>{std::move(map)};
 }
 
@@ -809,6 +799,10 @@ static sim::TurnRules make_turn_rules(const content::GameRules& g, std::span<con
     r.ai = g.ai;
     r.design = g.design;
     r.crew = g.combat.crew;
+    // The battles of step 25 and the AI ratings of the data pass read the combat tables (#187).
+    r.combat = g.combat;
+    r.tactical = g.tactical;
+    r.tactical_setup = g.tactical_setup;
     r.small = g.turn_small;
     sim::apply_rule_fixes(r, options);  // the chosen fixes (#194); none = the original 1.31 rules
     return r;
@@ -1001,7 +995,7 @@ void arm_research_prompt(Session& session, ui::Screen& map) {
     });
 }
 
-std::string end_turn(Session& session) {
+std::string end_turn(Session& session, const sim::TurnHooks& hooks) {
     OPENMOO2_LOG_SCOPE("app::end_turn", "save={}", session.save_name);
     if (!session.save || !session.rules) {
         return "end turn: no save or rule tables are loaded";
@@ -1052,7 +1046,17 @@ std::string end_turn(Session& session) {
             state->ship_names = std::move(*names);
         }
     }
-    const sim::TurnReport report = sim::run_turn(*state, rules);
+    // The tactical battles of step 25 (#187): the rule options, the explosion picture sizes of the player's data. The
+    // option bytes of the game settings (flight speed, missile warning, initiative) are not in a save and keep the
+    // defaults (0).
+    {
+        const std::span<const std::string> active = active_rule_options(session);
+        state->tactical_options = sim::tactical_options_from(std::vector<std::string>(active.begin(), active.end()));
+    }
+    if (session.files) {
+        state->effect_pictures = load_effect_pictures(*session.files);
+    }
+    const sim::TurnReport report = sim::run_turn(*state, rules, hooks);
     std::size_t ran = 0;
     for (const sim::StepRun& run : report.runs) {
         if (run.ran) {

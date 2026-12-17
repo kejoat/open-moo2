@@ -1,0 +1,29 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+#pragma once
+// The TURN button with tactical battles (issue #187 part 5). The turn runs on a worker thread and pauses when step 25
+// has set up a tactical battle with a human side (Tactical Combat on): the tactical screen shows the battle, the human
+// presses AUTO, the C++ computer player fights it round by round, and the end state goes back to the turn, which writes
+// the result into the campaign tables and goes on. A turn without such a battle ends before the button's handler
+// returns, exactly as before.
+#include <string>
+
+#include "openmoo2/app/app.hpp"
+#include "openmoo2/sim/tactical_rules.hpp"
+#include "openmoo2/ui/screen.hpp"
+
+namespace openmoo2::content {
+class DataFiles;
+}
+
+namespace openmoo2::app {
+
+// Width and frame count of the explosion pictures by kind (the player's own graphics; the tactical battle's explosion
+// draws depend on them, docs/re/tactical-ai.md section 9). A picture that cannot be read stays 0 x 0 (logged).
+[[nodiscard]] sim::EffectPictures load_effect_pictures(content::DataFiles& files);
+
+// The TURN button: ends the turn and returns the next galaxy map, or, when the turn pauses for a tactical battle, a
+// screen that shows the turn's battles one after the other and then the next map.
+[[nodiscard]] ui::Transition turn_button(Session& session, const std::string& name);
+
+}  // namespace openmoo2::app

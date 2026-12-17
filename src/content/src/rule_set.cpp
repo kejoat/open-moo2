@@ -119,6 +119,11 @@ Expected<GameRules, std::string> load_game_rules(const std::filesystem::path& ro
         return Unexpected{tactical.error()};
     }
     out.tactical = *tactical;
+    auto tactical_setup = sim::TacticalSetupRules::from_rule_file(*set);
+    if (!tactical_setup) {
+        return Unexpected{tactical_setup.error()};
+    }
+    out.tactical_setup = *tactical_setup;
     auto research = sim::ResearchRules::from_rule_file(*set);
     if (!research) {
         return Unexpected{research.error()};
