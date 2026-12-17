@@ -1,0 +1,78 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+#pragma once
+// Helpers the command layer and the build screen's view share (not part of the public interface): the loan of a turn
+// state's tables to the economy shell and the free-planet count of a colony's star.
+#include <algorithm>
+#include <cstdint>
+#include <utility>
+
+#include "economy_internal.hpp"
+#include "openmoo2/sim/turn.hpp"
+
+namespace openmoo2::sim {
+using namespace econ;
+
+namespace cmd {
+
+constexpr int kPlanetKind = 4;
+constexpr int kPlanetKindPlanet = 3;
+constexpr int kStarOrbits = 0x4A;  // five s16 planet numbers, -1 empty
+
+// The economy shell borrows the turn state's tables (no copy) for the scope of one command; the generator travels
+// with them although no command draws.
+class EconomyLoan {
+public:
+    explicit EconomyLoan(TurnState& ts) : ts_(ts) {
+        EconomyState& st = ts.economy_shell;
+        swap_all(st);
+        st.num_colonies = ts.num_colonies;
+        st.num_players = ts.num_players;
+        st.num_ships = ts.num_ships;
+        st.difficulty = ts.difficulty;
+        std::swap(st.rng, ts.rng);
+    }
+    EconomyLoan(const EconomyLoan&) = delete;
+    EconomyLoan& operator=(const EconomyLoan&) = delete;
+    ~EconomyLoan() {
+        EconomyState& st = ts_.economy_shell;
+        std::swap(st.rng, ts_.rng);
+        swap_all(st);
+        st.effects.clear();
+        st.notes.clear();
+    }
+
+private:
+    void swap_all(EconomyState& st) {
+        std::swap(st.colonies, ts_.colonies);
+        std::swap(st.planets, ts_.planets);
+        std::swap(st.stars, ts_.stars);
+        std::swap(st.leaders, ts_.leaders);
+        std::swap(st.players, ts_.players);
+        std::swap(st.events, ts_.events);
+        std::swap(st.ships, ts_.ships);
+    }
+    TurnState& ts_;
+};
+
+// Planets of the colony's star that building 11 could settle: kind "planet" without a colony, or with an outpost
+// (the build screen offers building 11 while fewer are queued).
+inline int free_planets_at_star(const EconomyState& st, int c) {
+    const int star = st.planets.u8(st.colonies.i16(c, cPlanet), 2);
+    int n = 0;
+    for (int k = 0; k < 5; ++k) {
+        const int planet = st.stars.i16(star, kStarOrbits + 2 * k);
+        if (planet == -1) {
+            continue;
+        }
+        const int col = st.planets.i16(planet, 0);
+        if ((col == -1 || st.colonies.u8(col, cInactive) != 0) &&
+            st.planets.u8(planet, kPlanetKind) == kPlanetKindPlanet) {
+            ++n;
+        }
+    }
+    return n;
+}
+
+}  // namespace cmd
+}  // namespace openmoo2::sim

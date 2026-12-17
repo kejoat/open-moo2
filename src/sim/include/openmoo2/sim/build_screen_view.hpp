@@ -1,0 +1,91 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+#pragma once
+// What the build screen (the original's screen 0x19, behind CHANGE on the colony screen) shows of one colony
+// (docs/re/build-screen.md, issue #193): the colony's queue and flags, the items the two lists offer, the costs of
+// every item shown and the numbers of the build-time lines. Plain records with the original's field meanings; the save
+// layer fills the names. Read-only: the screen edits a working copy and sends SetBuildQueue (sim/commands.hpp).
+#include <array>
+#include <cstdint>
+#include <string>
+#include <utility>
+#include <vector>
+
+#include "openmoo2/core/expected.hpp"
+#include "openmoo2/sim/commands.hpp"
+#include "openmoo2/sim/galaxy.hpp"
+#include "openmoo2/sim/turn.hpp"
+
+namespace openmoo2::sim {
+
+inline constexpr std::int16_t kQueueGap = -9;  // an empty line of the ship list (separator)
+inline constexpr std::int16_t kQueueSpecialPopFirst = -4;
+inline constexpr std::int16_t kQueueColonyShip = -12;
+inline constexpr std::int16_t kQueueOutpostShip = -17;
+inline constexpr std::int16_t kQueueTransport = -11;
+inline constexpr std::int16_t kQueueLargestHull = -16;
+
+struct BuildItemFacts {
+    std::int16_t code = 0;
+    std::int32_t cost = 0;    // "cost here": the colony's price of the item
+    std::int32_t upkeep = 0;  // buildings: BC per turn
+    friend bool operator==(const BuildItemFacts&, const BuildItemFacts&) = default;
+};
+
+struct BuildListEntry {
+    std::int16_t code = 0;
+    bool dim = false;  // drawn in the second colour set: the colony cannot build it now
+    friend bool operator==(const BuildListEntry&, const BuildListEntry&) = default;
+};
+
+struct BuildScreenView {
+    PlayerId viewer = 0;
+    std::uint16_t colony = 0;
+    std::uint8_t star = 0;
+    std::uint8_t planet_place = 1;  // 1-based place among the star's planets
+    std::string star_name{};        // filled by the save layer
+    std::string planet_numeral{};   // "I" .. "V" (the screen shows the word for "I" instead on its title)
+    std::array<std::int16_t, kQueueSlots> queue{};
+    bool autobuild = false;
+    std::uint16_t bought = 0;   // colony +0x12C: production bought this turn
+    std::int32_t treasury = 0;  // the viewer's BC
+    std::int16_t industry = 0;  // colony +0xE9
+    std::int16_t industry_upkeep = 0;
+    std::int16_t progress = 0;  // colony +0x125
+    bool blockaded = false;
+    // Building ids 1..48 (except 11) the build check allows, in id order (the screen sorts them by name), with trade
+    // goods and housing added by the screen.
+    std::vector<std::int16_t> building_ids{};
+    // Building 11 is offered while fewer than `free_planets` are queued and the check allows it.
+    bool building11_listed = false;
+    int free_planets = 0;
+    // The ship list below building 11, in the original's order, gaps as kQueueGap.
+    std::vector<BuildListEntry> ships{};
+    std::array<std::string, 5> design_names{};  // design slots -50 .. -54 (filled by the save layer)
+    std::vector<std::pair<std::int16_t, std::string>> ship_names{};  // ships under construction (codes <= -100)
+    std::vector<BuildItemFacts> facts{};                             // every code of the lists and of the queue
+    bool design_buttons = false;                                     // REFIT and DESIGN exist (tactical combat on)
+
+    [[nodiscard]] const BuildItemFacts* find_facts(std::int16_t code) const noexcept {
+        for (const BuildItemFacts& f : facts) {
+            if (f.code == code) {
+                return &f;
+            }
+        }
+        return nullptr;
+    }
+};
+
+// Works the view out of the game state (borrows the state's tables for the call, like apply_command). `tactical_off` is
+// the game option "Tactical Combat off" (the default): it hides the DESIGN and REFIT buttons and changes which design
+// slots and the largest-hull item (code -16) the ship list offers. Errors name the colony and what is wrong.
+[[nodiscard]] Expected<BuildScreenView, std::string> build_screen_view(TurnState& state, const TurnRules& rules,
+                                                                       PlayerId viewer, std::uint16_t colony,
+                                                                       bool tactical_off = true);
+
+// What BUY would do, for the original's boxes: the refusal and its numbers, or the confirmation's cost and the
+// production bought (`bc` and `production` as in CommandResult). Changes nothing.
+[[nodiscard]] CommandResult preview_buy(TurnState& state, const TurnRules& rules, PlayerId viewer,
+                                        std::uint16_t colony);
+
+}  // namespace openmoo2::sim

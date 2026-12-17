@@ -1,0 +1,683 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+#include "openmoo2/ui/build_screen.hpp"
+
+#include <algorithm>
+#include <cstring>
+#include <format>
+
+#include "openmoo2/core/game_format.hpp"
+#include "openmoo2/render/paragraph.hpp"
+#include "openmoo2/sim/building_rules.hpp"
+#include "openmoo2/ui/wrapped_text.hpp"
+
+namespace openmoo2::ui {
+namespace {
+
+constexpr std::string_view kBuildArchive = "COLBLDG.LBX";
+constexpr std::size_t kFrameEntry = 0;
+constexpr std::size_t kCancelEntry = 1;
+constexpr std::size_t kAutoEntry = 2;
+constexpr std::size_t kOkEntry = 3;
+constexpr std::size_t kRefitEntry = 4;
+constexpr std::size_t kDesignEntry = 5;
+constexpr std::size_t kRepeatEntry = 6;
+
+using Colours = std::array<std::uint8_t, formats::kFontColourSlots>;
+// The original's two colour tables (slots 0, 1, 2 of the font; the glyph bodies use slot 1).
+constexpr Colours kBright{0xB8, 0xBB, 0xBA, 0, 0, 0, 0, 0};
+constexpr Colours kDim{0xB7, 0xCB, 0xCA, 0, 0, 0, 0, 0};  // items not in the queue, items the colony cannot build
+constexpr std::uint8_t kShadow = 0;
+
+// E strings.
+constexpr std::size_t kTitleFormat = 0xD2;  // "Build List for %s"
+constexpr std::size_t kCostFormat = 0xF2;
+constexpr std::size_t kUpkeepFormat = 0x16F;
+constexpr std::size_t kBuildTimeFormat = 0xD3;
+constexpr std::size_t kTurnsLeftFormat = 0x220;
+constexpr std::size_t kPrimeWord = 0xA0;  // H string: shown instead of the numeral "I"
+constexpr int kMainTextTradeGoods = 12;
+constexpr int kMainTextHousing = 13;
+
+constexpr std::int32_t kPanelLinePitch = 13;
+constexpr std::int32_t kBuildTimeNever = 10000;
+
+render::TextStyle make_style(const render::FontSet& fonts, std::size_t font, const Colours& colours) {
+    render::TextStyle ts;
+    ts.font = font;
+    ts.colours = colours;
+    ts.outline_style = 1;
+    ts.outline_colour = kShadow;
+    static_cast<void>(fonts);  // the font's own horizontal spacing is what the captures show
+    return ts;
+}
+
+// Left aligned, squeezed to `width` by the spacing and then cut at the box.
+void draw_left(Surface& surface, const render::FontSet& fonts, render::TextStyle ts, render::Point at,
+               std::string_view text, std::int32_t width) {
+    while (render::text_width(fonts, ts, text) > width && ts.hspace && *ts.hspace > 0) {
+        ts.hspace = *ts.hspace - 1;
+    }
+    const render::ClipRect clip{at.x, 0, at.x + width - 1 + 1, 479};
+    render::draw_text(surface.pixels(), fonts, ts, at, text, &clip);
+}
+
+void draw_centred(Surface& surface, const render::FontSet& fonts, render::TextStyle ts, std::int32_t centre,
+                  std::int32_t top, std::string_view text, std::int32_t width) {
+    while (render::text_width(fonts, ts, text) > width && ts.hspace && *ts.hspace > 0) {
+        ts.hspace = *ts.hspace - 1;
+    }
+    const std::int32_t w = render::text_width(fonts, ts, text);
+    render::draw_text(surface.pixels(), fonts, ts, {centre - w / 2, top}, text, nullptr);
+}
+
+void darken(Surface& surface, const render::Rect& r) {
+    const render::BlendTable* table = surface.blend_table();
+    if (table == nullptr) {
+        return;
+    }
+    for (std::int32_t y = r.y; y < r.y + r.h; ++y) {
+        for (std::int32_t x = r.x; x < r.x + r.w; ++x) {
+            const std::uint8_t old = surface.pixels().at({x, y});
+            surface.pixels().put({x, y}, table->apply(0, old));
+        }
+    }
+}
+
+// The original's interlaced gray scale of the off page: every pixel becomes a step of a ramp by the brightness of its
+// colour in the palette at that time (red + green + half of blue, 6-bit values, scaled to 0 .. levels - 1); even rows
+// use 9 steps from palette index 0xF6, odd rows 10 steps from 0xF4. The frame's own palette then shows the ramp
+// (docs/re/build-screen.md "Landscape").
+void interlaced_gray(Surface& surface) {
+    constexpr std::int32_t kMaxBrightness = 158;
+    const formats::Vga6Palette& palette = surface.palette();
+    std::array<std::uint8_t, 256> even{};
+    std::array<std::uint8_t, 256> odd{};
+    for (std::size_t i = 0; i < 256; ++i) {
+        const auto lum =
+            static_cast<std::int32_t>(static_cast<std::uint8_t>(palette[i].r + palette[i].g + palette[i].b / 2));
+        even[i] = static_cast<std::uint8_t>(0xF6 + (9 * lum) / kMaxBrightness);
+        odd[i] = static_cast<std::uint8_t>(0xF4 + (10 * lum) / kMaxBrightness);
+    }
+    for (std::int32_t y = 0; y < kScreenSize.h; ++y) {
+        const auto& table = (y % 2 == 0) ? even : odd;
+        for (std::uint8_t& value : surface.pixels().row(y)) {
+            value = table[value];
+        }
+    }
+}
+
+// The colony's landscape on black: the backdrop with its palette part (the colony screen's stars are not drawn here).
+void draw_landscape(Surface& surface, const ColonyScreenArt& colony) {
+    surface.clear_clip();
+    surface.fill(0);
+    surface.set_palette(colony.base_palette);
+    surface.set_blend_colours(colony.blend_colours);
+    if (colony.backdrop_palette) {
+        surface.apply(*colony.backdrop_palette);
+    }
+    if (colony.backdrop) {
+        surface.draw(*colony.backdrop, {0, 0});
+    }
+}
+
+std::int32_t list_pitch(std::size_t count) {
+    // The original's list fit: the space between the first row and the bottom edge over the number of rows, at most
+    // the normal pitch.
+    const std::int32_t space = kBuildListBottom - 13 - kBuildListPitch / 3;
+    const std::int32_t rows = std::max<std::int32_t>(static_cast<std::int32_t>(count), 1);
+    const std::int32_t fit = space / rows;
+    return fit > 1 ? std::min(fit, kBuildListPitch) : 1;
+}
+
+std::size_t list_font(std::int32_t pitch) {
+    const std::int32_t shrink = kBuildListPitch - pitch;
+    return 4 - (shrink == 0 ? 0 : (shrink < 5 ? 2 : 3));
+}
+
+}  // namespace
+
+std::size_t build_item_name_string(std::int16_t code) noexcept {
+    switch (code) {
+        case -2:
+            return 0x21D;
+        case -3:
+            return 0x142;
+        case -4:
+            return 0xB0;
+        case -5:
+            return 0xB2;
+        case -6:
+            return 0xB1;
+        case -7:
+            return 0x1EC;
+        case -8:
+            return 0x1BD;
+        case -10:
+            return 0x88;
+        case -11:
+            return 0x21E;
+        case -12:
+            return 0xE6;
+        case -13:
+            return 0xFA;
+        case -15:
+            return 0x12D;
+        case -16:
+            return 0x10F;
+        case -17:
+            return 0x195;
+        default:
+            return 0;
+    }
+}
+
+int build_item_help_record(std::int16_t code) noexcept {
+    if (code >= 1 && code <= 0x30) {
+        return sim::kBuildingHelpRecord[static_cast<std::size_t>(code)];
+    }
+    switch (code) {
+        case -4:
+            return 6;
+        case -5:
+            return 8;
+        case -6:
+            return 7;
+        case -7:
+            return 166;
+        case -11:
+            return 189;
+        case -12:
+            return 41;
+        case -15:
+            return 69;
+        case -17:
+            return 109;
+        default:
+            return -1;
+    }
+}
+
+std::int32_t build_time_turns(std::int32_t cost, std::int32_t industry) noexcept {
+    if (industry >= cost) {
+        return 1;
+    }
+    if (industry <= 0) {
+        return kBuildTimeNever;
+    }
+    return cost / industry + 1;
+}
+
+std::string BuildScreenTexts::e_string(std::size_t number) const {
+    if (e) {
+        if (auto s = e->at(number)) {
+            return std::string{*s};
+        }
+    }
+    return {};
+}
+
+std::string BuildScreenTexts::h_string(std::size_t number) const {
+    if (h) {
+        if (auto s = h->at(number)) {
+            return std::string{*s};
+        }
+    }
+    return {};
+}
+
+std::string BuildScreenTexts::item_name(const sim::BuildScreenView& view, std::int16_t code) const {
+    if (code >= 1 && code <= 0x30) {
+        const std::size_t index = sim::kBuildingNameBase + static_cast<std::size_t>(code);
+        return tech && index < tech->size() ? (*tech)[index] : std::string{};
+    }
+    if (code <= -100) {
+        for (const auto& [c, name] : view.ship_names) {
+            if (c == code) {
+                return name;
+            }
+        }
+        return {};
+    }
+    if (code <= -50) {
+        const auto slot = static_cast<std::size_t>(-50 - code);
+        return slot < view.design_names.size() ? view.design_names[slot] : std::string{};
+    }
+    const std::size_t special = build_item_name_string(code);
+    return special != 0 ? e_string(special) : std::string{};
+}
+
+std::string BuildScreenTexts::planet_name(const sim::BuildScreenView& view) const {
+    const std::string place = view.planet_numeral == "I" ? h_string(kPrimeWord) : view.planet_numeral;
+    return std::format("{} {}", view.star_name, place);
+}
+
+std::vector<std::int16_t> build_building_list(const BuildScreenTexts& texts, const sim::BuildScreenView& view) {
+    std::vector<std::int16_t> rest = view.building_ids;
+    std::ranges::stable_sort(rest, [&](std::int16_t a, std::int16_t b) {
+        return std::strcmp(texts.item_name(view, a).c_str(), texts.item_name(view, b).c_str()) < 0;
+    });
+    std::vector<std::int16_t> out{sim::kQueueTradeGoods, sim::kQueueHousing};
+    out.insert(out.end(), rest.begin(), rest.end());
+    return out;
+}
+
+std::vector<sim::BuildListEntry> build_ship_list(const sim::BuildScreenView& view, const BuildQueueEditor& editor) {
+    std::vector<sim::BuildListEntry> out;
+    if (view.building11_listed && editor.count_of(sim::kColonyBaseBuilding) < view.free_planets) {
+        out.push_back({sim::kColonyBaseBuilding, false});
+    }
+    out.insert(out.end(), view.ships.begin(), view.ships.end());
+    return out;
+}
+
+Expected<std::shared_ptr<const BuildScreenArt>, std::string> load_build_screen_art(Assets& assets,
+                                                                                   const sim::ColonyView& colony_view,
+                                                                                   const sim::BuildScreenView& view) {
+    auto art = std::make_shared<BuildScreenArt>();
+    std::string error;
+    const auto fail = [&](const std::string& what) {
+        if (error.empty()) {
+            error = std::format("build screen: {}", what);
+        }
+    };
+    const auto load = [&](std::string_view archive, std::size_t entry,
+                          std::size_t frame = 0) -> std::shared_ptr<const render::Sprite> {
+        auto s = assets.sprite(archive, entry, frame);
+        if (!s) {
+            fail(s.error());
+            return nullptr;
+        }
+        return *s;
+    };
+    auto colony = load_colony_screen_art(assets, colony_view);
+    if (!colony) {
+        return Unexpected<std::string>{std::format("build screen: {}", colony.error())};
+    }
+    art->colony = *colony;
+    art->blend_colours = (*colony)->blend_colours;
+    if (auto p = assets.picture(kBuildArchive, kFrameEntry)) {
+        art->frame_palette = (*p)->palette;
+    } else {
+        fail(p.error());
+    }
+    art->frame = load(kBuildArchive, kFrameEntry);
+    art->cancel = load(kBuildArchive, kCancelEntry);
+    art->auto_build = load(kBuildArchive, kAutoEntry, 0);
+    art->auto_build_on = load(kBuildArchive, kAutoEntry, 1);
+    art->ok = load(kBuildArchive, kOkEntry);
+    art->refit = load(kBuildArchive, kRefitEntry);
+    art->design = load(kBuildArchive, kDesignEntry);
+    art->repeat = load(kBuildArchive, kRepeatEntry, 0);
+    art->repeat_on = load(kBuildArchive, kRepeatEntry, 1);
+    art->trade_goods_picture = load("COLONY2.LBX", 7);
+    if (auto f = assets.fonts()) {
+        art->fonts = *f;
+    } else {
+        fail(f.error());
+    }
+    if (auto e = assets.e_strings()) {
+        art->texts.e = *e;
+    } else {
+        fail(e.error());
+    }
+    if (auto h = assets.h_strings()) {
+        art->texts.h = *h;
+    } else {
+        fail(h.error());
+    }
+    if (auto t = assets.tech_names()) {
+        art->texts.tech = *t;
+    } else {
+        fail(t.error());
+    }
+    // Descriptions of every item the screen can show: the lists and the queue.
+    const auto describe = [&](std::int16_t code) {
+        if (art->descriptions.contains(code)) {
+            return;
+        }
+        if (code == sim::kQueueTradeGoods || code == sim::kQueueHousing) {
+            const int entry = code == sim::kQueueTradeGoods ? kMainTextTradeGoods : kMainTextHousing;
+            if (auto t = assets.main_text(static_cast<std::size_t>(entry))) {
+                art->descriptions.emplace(code, *t);
+            }
+            return;
+        }
+        const int record = build_item_help_record(code);
+        if (record >= 0) {
+            if (auto t = assets.help_text(static_cast<std::size_t>(record))) {
+                art->descriptions.emplace(code, *t);
+            }
+        }
+    };
+    describe(sim::kQueueTradeGoods);
+    describe(sim::kQueueHousing);
+    for (const std::int16_t id : view.building_ids) {
+        describe(id);
+    }
+    describe(sim::kColonyBaseBuilding);
+    for (const sim::BuildListEntry& e : view.ships) {
+        describe(e.code);
+    }
+    for (const std::int16_t q : view.queue) {
+        describe(q);
+    }
+    if (auto confirm = load_confirm_box_art(assets)) {
+        art->confirm = *confirm;
+    } else {
+        fail(confirm.error());
+    }
+    if (auto notice = load_notice_box_art(assets)) {
+        art->notice = *notice;
+    } else {
+        fail(notice.error());
+    }
+    if (!error.empty()) {
+        return Unexpected<std::string>{error};
+    }
+    return std::shared_ptr<const BuildScreenArt>{std::move(art)};
+}
+
+namespace {
+
+void draw_lists(Surface& surface, const BuildScreenArt& art, const sim::BuildScreenView& view,
+                const BuildQueueEditor& editor) {
+    const render::FontSet& fonts = *art.fonts;
+    const auto buildings = build_building_list(art.texts, view);
+    {
+        const std::int32_t pitch = list_pitch(buildings.size());
+        const std::size_t font = list_font(pitch);
+        for (std::size_t i = 0; i < buildings.size(); ++i) {
+            const std::int16_t code = buildings[i];
+            // Items in the queue use the bright set, the others the dim one.
+            const render::TextStyle ts = make_style(fonts, font, editor.in_queue(code) ? kBright : kDim);
+            draw_left(surface, fonts, ts, {kBuildLeftX, kBuildListTop + pitch * static_cast<std::int32_t>(i)},
+                      art.texts.item_name(view, code), kBuildLeftWidth);
+        }
+    }
+    const auto ships = build_ship_list(view, editor);
+    const std::int32_t pitch = list_pitch(ships.size());
+    const std::size_t font = list_font(pitch);
+    for (std::size_t i = 0; i < ships.size(); ++i) {
+        if (ships[i].code == sim::kQueueGap) {
+            continue;
+        }
+        const render::TextStyle ts = make_style(fonts, font, ships[i].dim ? kDim : kBright);
+        draw_left(surface, fonts, ts, {kBuildRightX, kBuildListTop + pitch * static_cast<std::int32_t>(i)},
+                  art.texts.item_name(view, ships[i].code), kBuildRightWidth);
+    }
+}
+
+void draw_queue(Surface& surface, const BuildScreenArt& art, const sim::BuildScreenView& view,
+                const BuildQueueEditor& editor) {
+    const render::TextStyle ts = make_style(*art.fonts, 3, kBright);
+    for (std::size_t i = 0; i < sim::kQueueSlots; ++i) {
+        const std::int16_t code = editor.queue()[i];
+        if (code == sim::kQueueEmpty) {
+            continue;
+        }
+        draw_centred(surface, *art.fonts, ts, kBuildQueueCentreX,
+                     kBuildQueueTextTop + kBuildQueueSlotPitch * static_cast<std::int32_t>(i),
+                     art.texts.item_name(view, code), kBuildQueueTextWidth);
+    }
+}
+
+void draw_selection(Surface& surface, const BuildScreenArt& art, const sim::BuildScreenView& view,
+                    const BuildQueueEditor& editor, const BuildScreenState& state) {
+    const std::int16_t code = state.hover_code != BuildScreenState::kNoHover
+                                  ? static_cast<std::int16_t>(state.hover_code)
+                                  : editor.queue()[0];
+    if (code == sim::kQueueEmpty || code == sim::kQueueGap) {
+        return;
+    }
+    const render::FontSet& fonts = *art.fonts;
+    std::int32_t line = 0;
+    const auto line_y = [&]() { return kBuildPanelTop + kPanelLinePitch * line; };
+    draw_left(surface, fonts, make_style(fonts, 4, kBright), {kBuildPanelX, line_y()}, art.texts.item_name(view, code),
+              kBuildPanelTitleWidth);
+    line += 2;
+    const render::TextStyle ts = make_style(fonts, 4, kBright);
+    const sim::BuildItemFacts* facts = view.find_facts(code);
+    const std::int32_t cost = facts != nullptr ? facts->cost : 0;
+    const auto put = [&](std::size_t format, std::int32_t value) {
+        const std::string text = format_game_text(art.texts.e_string(format), std::array<FormatArg, 1>{value});
+        draw_left(surface, fonts, ts, {kBuildPanelX, line_y()}, text, kBuildPanelTitleWidth);
+        ++line;
+    };
+    put(kCostFormat, cost);
+    if (code >= 1 && code <= 0x30 && facts != nullptr) {
+        put(kUpkeepFormat, facts->upkeep);
+    }
+    put(kBuildTimeFormat, build_time_turns(cost, view.industry));
+    // "Turns left" only for the item the colony itself builds now.
+    if (code == view.queue[0]) {
+        const std::int32_t net = view.industry - view.industry_upkeep;
+        std::int32_t turns = 1;
+        if (view.bought == 0 && view.progress < cost) {
+            turns = net < 1 ? kBuildTimeNever : std::max<std::int32_t>(1, (cost - view.progress + net - 1) / net);
+        }
+        put(kTurnsLeftFormat, turns);
+    }
+    if (code == sim::kQueueTradeGoods && art.trade_goods_picture) {
+        surface.set_clip(kWholeScreen);
+        surface.draw(*art.trade_goods_picture, kBuildItemPictureAt);
+    }
+    if (const auto it = art.descriptions.find(code); it != art.descriptions.end()) {
+        // Font 3 with one pixel between glyphs, lines 15 apart, justified (checked against captures).
+        render::TextStyle text_style = make_style(fonts, 3, kBright);
+        text_style.hspace = 1;
+        draw_wrapped_text(surface, fonts, text_style, kBuildDescriptionAt, kBuildDescriptionWidth,
+                          fonts.faces[3].height + fonts.faces[3].vspace, it->second, TextAlign::justified);
+    }
+}
+
+void draw_buttons(Surface& surface, const BuildScreenArt& art, const sim::BuildScreenView& view,
+                  const BuildQueueEditor& editor) {
+    surface.clear_clip();
+    const auto put = [&](const std::shared_ptr<const render::Sprite>& s, render::Point at) {
+        if (s) {
+            surface.draw(*s, at);
+        }
+    };
+    put(editor.autobuild() ? art.auto_build_on : art.auto_build, kBuildAutoAt);
+    put(editor.repeat_mode() ? art.repeat_on : art.repeat, kBuildRepeatAt);
+    put(art.cancel, kBuildCancelAt);
+    put(art.ok, kBuildOkAt);
+    if (view.design_buttons) {
+        put(art.refit, kBuildRefitAt);
+        put(art.design, kBuildDesignAt);
+    }
+}
+
+}  // namespace
+
+void draw_build_screen(Surface& surface, const BuildScreenArt& art, const sim::BuildScreenView& view,
+                       const BuildQueueEditor& editor, const BuildScreenState& state) {
+    // The colony screen's landscape layers first (backdrop and buildings; no stars, no satellites) in the colony's
+    // palette ...
+    draw_landscape(surface, *art.colony);
+    draw_colony_buildings(surface, *art.colony);
+    // ... turned into an interlaced gray ramp, then the frame's own 256 colours replace the palette (they colour the
+    // ramp), the queue box is darkened and the frame laid over it.
+    interlaced_gray(surface);
+    if (art.frame_palette) {
+        surface.apply(*art.frame_palette);
+    }
+    surface.clear_clip();
+    darken(surface, kBuildDarkRect);
+    if (art.frame) {
+        surface.draw(*art.frame, {0, 0});
+    }
+    const std::string title = format_game_text(art.texts.e_string(kTitleFormat),
+                                               std::array<FormatArg, 1>{std::string_view{art.texts.planet_name(view)}});
+    draw_centred(surface, *art.fonts, make_style(*art.fonts, 3, kBright), kBuildTitleCentreX, kBuildTitleTop, title,
+                 kBuildTitleWidth);
+    draw_lists(surface, art, view, editor);
+    draw_queue(surface, art, view, editor);
+    draw_selection(surface, art, view, editor, state);
+    draw_buttons(surface, art, view, editor);
+}
+
+BuildScreen::BuildScreen(sim::BuildScreenView view, std::shared_ptr<const BuildScreenArt> art, Commit commit, Buy buy)
+    : view_(std::move(view)), art_(std::move(art)), commit_(std::move(commit)), buy_(std::move(buy)), editor_(view_) {}
+
+void BuildScreen::finish(bool commit) {
+    if (commit && commit_) {
+        commit_(editor_.command());
+    }
+    leaving_ = true;
+}
+
+Transition BuildScreen::tick() {
+    return leaving_ ? Transition::pop() : Transition::stay();
+}
+
+Transition BuildScreen::notice(BuildNotice n) {
+    if (n == BuildNotice::none || !art_ || !art_->notice) {
+        return Transition::stay();
+    }
+    std::size_t number = 0;
+    switch (n) {
+        case BuildNotice::queue_full:
+            number = 0x188;
+            break;
+        case BuildNotice::bought_locked:
+            number = 0x23A;
+            break;
+        case BuildNotice::enough_bases:
+            number = 0x232;
+            break;
+        case BuildNotice::not_buildable:
+            number = 0x188;
+            break;
+        case BuildNotice::new_ship:
+            number = 0x244;
+            break;
+        case BuildNotice::none:
+            break;
+    }
+    return Transition::push(std::make_unique<NoticeBoxScreen>(art_->notice, art_->fonts, art_->texts.e_string(number)));
+}
+
+Transition BuildScreen::on_ok() {
+    const int marker = editor_.first_marker_before_item();
+    if (marker < 0 || !art_ || !art_->confirm) {
+        finish(true);
+        return Transition::stay();
+    }
+    const std::int16_t code = editor_.queue()[static_cast<std::size_t>(marker)];
+    const std::string name = art_->texts.item_name(view_, code);
+    const std::string text = format_game_text(art_->texts.e_string(0x3B),
+                                              std::array<FormatArg, 2>{std::string_view{name}, std::string_view{name}});
+    // YES deletes the markers, NO keeps the queue; the screen closes with the queue either way.
+    return Transition::push(std::make_unique<ConfirmBoxScreen>(art_->confirm, art_->fonts, text, [this](bool yes) {
+        if (yes) {
+            editor_.delete_markers_before_items();
+        }
+        finish(true);
+    }));
+}
+
+Transition BuildScreen::handle(const InputEvent& event) {
+    if (!art_) {
+        return Transition::stay();
+    }
+    if (event.type == InputEvent::Type::mouse_move) {
+        state_.hover_code = BuildScreenState::kNoHover;
+        const std::int32_t x = event.pos.x;
+        const std::int32_t y = event.pos.y;
+        if (x >= kBuildLeftX && x < kBuildLeftX + kBuildLeftWidth && y >= kBuildListTop) {
+            const auto list = build_building_list(art_->texts, view_);
+            const std::int32_t pitch = list_pitch(list.size());
+            const auto row = static_cast<std::size_t>((y - kBuildListTop) / pitch);
+            if (row < list.size()) {
+                state_.hover_code = list[row];
+            }
+        } else if (x >= kBuildRightX && x < kBuildRightX + kBuildRightWidth && y >= kBuildListTop) {
+            const auto list = build_ship_list(view_, editor_);
+            const std::int32_t pitch = list_pitch(list.size());
+            const auto row = static_cast<std::size_t>((y - kBuildListTop) / pitch);
+            if (row < list.size() && list[row].code != sim::kQueueGap) {
+                state_.hover_code = list[row].code;
+            }
+        } else if (x >= kBuildQueueSlotX && x < kBuildQueueSlotX + kBuildQueueSlotWidth && y >= kBuildQueueSlotTop) {
+            const auto row = static_cast<std::size_t>((y - kBuildQueueSlotTop) / kBuildQueueSlotPitch);
+            if (row < sim::kQueueSlots && editor_.queue()[row] != sim::kQueueEmpty &&
+                (y - kBuildQueueSlotTop) % kBuildQueueSlotPitch < 22) {
+                state_.hover_code = editor_.queue()[row];
+            }
+        }
+        return Transition::stay();
+    }
+    if (event.type == InputEvent::Type::key_down) {
+        if (event.key == Key::escape) {
+            finish(false);
+            return Transition::stay();
+        }
+        if (event.key == Key::character && event.character == 'b' && buy_) {
+            finish(true);
+            return buy_(view_.colony);
+        }
+        return Transition::stay();
+    }
+    if (event.type != InputEvent::Type::mouse_down) {
+        return Transition::stay();
+    }
+    if (event.button == MouseButton::right) {
+        finish(false);
+        return Transition::stay();
+    }
+    if (event.button != MouseButton::left) {
+        return Transition::stay();
+    }
+    const render::Point p = event.pos;
+    const auto inside = [&](const std::shared_ptr<const render::Sprite>& s, render::Point at) {
+        return s && render::Rect{at.x, at.y, s->size.w, s->size.h}.contains(p);
+    };
+    if (inside(art_->ok, kBuildOkAt)) {
+        return on_ok();
+    }
+    if (inside(art_->cancel, kBuildCancelAt)) {
+        finish(false);
+        return Transition::stay();
+    }
+    if (inside(art_->auto_build, kBuildAutoAt)) {
+        editor_.toggle_autobuild();
+        return Transition::stay();
+    }
+    if (inside(art_->repeat, kBuildRepeatAt)) {
+        editor_.start_repeat();
+        return Transition::stay();
+    }
+    const std::int32_t x = p.x;
+    const std::int32_t y = p.y;
+    if (x >= kBuildLeftX && x < kBuildLeftX + kBuildLeftWidth && y >= kBuildListTop) {
+        const auto list = build_building_list(art_->texts, view_);
+        const std::int32_t pitch = list_pitch(list.size());
+        const auto row = static_cast<std::size_t>((y - kBuildListTop) / pitch);
+        if (row < list.size()) {
+            return notice(editor_.click_building(list[row]));
+        }
+    } else if (x >= kBuildRightX && x < kBuildRightX + kBuildRightWidth && y >= kBuildListTop) {
+        const auto list = build_ship_list(view_, editor_);
+        const std::int32_t pitch = list_pitch(list.size());
+        const auto row = static_cast<std::size_t>((y - kBuildListTop) / pitch);
+        if (row < list.size()) {
+            return notice(editor_.click_ship(list[row].code));
+        }
+    } else if (x >= kBuildQueueSlotX && x < kBuildQueueSlotX + kBuildQueueSlotWidth && y >= kBuildQueueSlotTop) {
+        const auto row = static_cast<std::size_t>((y - kBuildQueueSlotTop) / kBuildQueueSlotPitch);
+        if (row < sim::kQueueSlots && (y - kBuildQueueSlotTop) % kBuildQueueSlotPitch < 22) {
+            return notice(editor_.click_slot(static_cast<int>(row)));
+        }
+    }
+    return Transition::stay();
+}
+
+void BuildScreen::draw(Surface& surface) {
+    if (art_) {
+        draw_build_screen(surface, *art_, view_, editor_, state_);
+    }
+}
+
+}  // namespace openmoo2::ui

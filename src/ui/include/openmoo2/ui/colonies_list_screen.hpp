@@ -115,8 +115,11 @@ class ColoniesListScreen final : public Screen {
 public:
     // `open_colony` is called with the colony slot of a clicked row's name; the app pushes the colony screen.
     using OpenColony = std::function<Transition(std::uint16_t colony)>;
-    // `buy` is called with the colony slot of a clicked BUY button (the app sends the buy command, issue #184).
-    using Buy = std::function<void(std::uint16_t colony)>;
+    // `buy` is called with the colony slot of a clicked BUY button; the app checks, asks and sends the buy command
+    // (issues #184, #193) and answers with the box to show, if any.
+    using Buy = std::function<Transition(std::uint16_t colony)>;
+    // A click on a row's queue text opens the build screen of that colony (issue #193).
+    using OpenBuild = std::function<Transition(std::uint16_t colony)>;
     // A new view and its pictures when the game changed since the screen's view was made (a command, here or on a
     // colony screen opened over the list); nullopt when nothing changed. Asked before every drawing pass.
     struct Update {
@@ -125,7 +128,7 @@ public:
     };
     using Refresh = std::function<std::optional<Update>()>;
     ColoniesListScreen(sim::ColoniesListView view, std::shared_ptr<const ColoniesListArt> art, OpenColony open_colony,
-                       Buy buy = {}, Refresh refresh = {});
+                       Buy buy = {}, Refresh refresh = {}, OpenBuild open_build = {});
 
     [[nodiscard]] std::string_view name() const noexcept override { return "colonies-list"; }
     Transition handle(const InputEvent& event) override;
@@ -143,6 +146,7 @@ private:
     OpenColony open_colony_;
     Buy buy_;
     Refresh refresh_;
+    OpenBuild open_build_;
     ColoniesListState state_{};
 };
 

@@ -28,6 +28,7 @@
 #include "openmoo2/content/paths.hpp"
 #include "openmoo2/content/rule_set.hpp"
 #include "openmoo2/core/crash.hpp"
+#include "openmoo2/core/game_format.hpp"
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/core/version.hpp"
 #include "openmoo2/formats/png.hpp"
@@ -35,6 +36,7 @@
 #include "openmoo2/platform/platform.hpp"
 #include "openmoo2/platform/window.hpp"
 #include "openmoo2/render/test_pattern.hpp"
+#include "openmoo2/save/build_screen.hpp"
 #include "openmoo2/save/colonies_list.hpp"
 #include "openmoo2/save/colony_state.hpp"
 #include "openmoo2/save/fleets.hpp"
@@ -50,6 +52,7 @@
 #include "openmoo2/sim/player_view.hpp"
 #include "openmoo2/sim/turn.hpp"
 #include "openmoo2/ui/assets.hpp"
+#include "openmoo2/ui/build_screen.hpp"
 #include "openmoo2/ui/colonies_list_screen.hpp"
 #include "openmoo2/ui/colony_screen.hpp"
 #include "openmoo2/ui/fleets_screen.hpp"
@@ -963,8 +966,14 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_colonies_list(Session& s
         // RETURN on the colony screen goes back to the list (docs/re/colonies-list.md "Opening and leaving").
         return ui::Transition::push(std::move(*screen));
     };
-    auto buy = [&session](std::uint16_t c) {
-        (void)issue_command(session, sim::Command{.player = session.viewer, .order = sim::BuyProduction{.colony = c}});
+    auto buy = [&session](std::uint16_t c) { return buy_flow(session, c); };
+    auto open_build = [&session](std::uint16_t c) -> ui::Transition {
+        auto screen = open_build_screen(session, c);
+        if (!screen) {
+            OPENMOO2_LOG_WARN("app", "{}", screen.error());
+            return ui::Transition::stay();
+        }
+        return ui::Transition::push(std::move(*screen));
     };
     // The list is rebuilt from the game whenever a command or a turn changed it since the last look.
     auto refresh = [&session, seen = session.revision]() mutable -> std::optional<ui::ColoniesListScreen::Update> {
@@ -985,7 +994,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_colonies_list(Session& s
         return ui::ColoniesListScreen::Update{.view = std::move(*fresh), .art = std::move(*fresh_art)};
     };
     return std::unique_ptr<ui::Screen>{std::make_unique<ui::ColoniesListScreen>(
-        std::move(*view), std::move(*art), std::move(open), std::move(buy), std::move(refresh))};
+        std::move(*view), std::move(*art), std::move(open), std::move(buy), std::move(refresh), std::move(open_build))};
 }
 
 Expected<std::unique_ptr<ui::Screen>, std::string> open_research_screen(Session& session) {
@@ -1010,6 +1019,105 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_research_screen(Session&
     return std::unique_ptr<ui::Screen>{std::make_unique<ui::ResearchBoxScreen>(std::move(*art), std::move(*view))};
 }
 
+ui::Transition buy_flow(Session& session, std::uint16_t colony) {
+    OPENMOO2_LOG_SCOPE("app::buy_flow", "colony={}", colony);
+    if (!session.save || !session.assets || !session.rules) {
+        OPENMOO2_LOG_WARN("app", "buy: no save, data or rule tables are loaded");
+        return ui::Transition::stay();
+    }
+    auto preview =
+        save::preview_buy(*session.save, make_turn_rules(*session.rules), session.viewer, colony, session.save_name);
+    auto notice_art = ui::load_notice_box_art(*session.assets);
+    auto confirm_art = ui::load_confirm_box_art(*session.assets);
+    auto fonts = session.assets->fonts();
+    auto e_strings = session.assets->e_strings();
+    if (!preview || !notice_art || !confirm_art || !fonts || !e_strings) {
+        OPENMOO2_LOG_WARN("app", "buy: {}",
+                          !preview       ? preview.error().message
+                          : !notice_art  ? notice_art.error()
+                          : !confirm_art ? confirm_art.error()
+                          : !fonts       ? fonts.error()
+                                         : e_strings.error());
+        return ui::Transition::stay();
+    }
+    const auto text = [&](std::size_t number, std::int32_t value = 0) {
+        auto s = (*e_strings)->at(number);
+        return format_game_text(s ? std::string{*s} : std::string{}, std::array<FormatArg, 1>{value});
+    };
+    const sim::CommandResult& r = *preview;
+    std::size_t number = 0;
+    std::int32_t value = 0;
+    switch (r.refusal) {
+        case sim::CommandRefusal::none: {
+            auto format = (*e_strings)->at(0x10D);
+            const std::string question = format_game_text(format ? std::string{*format} : std::string{},
+                                                          std::array<FormatArg, 2>{r.bc, r.production});
+            auto answer = [&session, colony](bool yes) {
+                if (yes) {
+                    (void)issue_command(
+                        session, sim::Command{.player = session.viewer, .order = sim::BuyProduction{.colony = colony}});
+                }
+            };
+            return ui::Transition::push(
+                std::make_unique<ui::ConfirmBoxScreen>(*confirm_art, *fonts, question, std::move(answer)));
+        }
+        case sim::CommandRefusal::already_bought:
+            number = 0x24A;
+            break;
+        case sim::CommandRefusal::blockaded:
+            number = 0x239;
+            break;
+        case sim::CommandRefusal::not_buyable: {
+            // The first queue item decides which notice the original shows.
+            const int item = colony < session.save->colonies.size()
+                                 ? static_cast<std::int16_t>(session.save->colonies[colony].raw[0x115] |
+                                                             (session.save->colonies[colony].raw[0x116] << 8))
+                                 : -1;
+            number = item == sim::kQueueTradeGoods || item == sim::kQueueHousing ? 0x238 : (item == -1 ? 0x24B : 0x242);
+            break;
+        }
+        case sim::CommandRefusal::cannot_afford:
+            number = 0x234;
+            value = r.bc;
+            break;
+        default:
+            number = 0x1B0;
+            break;
+    }
+    OPENMOO2_LOG_INFO("app", "buy of colony {} refused ({}): notice {:#x}", colony, sim::to_string(r.refusal), number);
+    return ui::Transition::push(std::make_unique<ui::NoticeBoxScreen>(*notice_art, *fonts, text(number, value)));
+}
+
+Expected<std::unique_ptr<ui::Screen>, std::string> open_build_screen(Session& session, std::uint16_t colony) {
+    OPENMOO2_LOG_SCOPE("app::open_build_screen", "colony={}", colony);
+    if (!session.save || !session.assets || !session.rules) {
+        return Unexpected<std::string>{"build screen: no save, data or rule tables are loaded"};
+    }
+    auto view = save::to_build_screen_view(*session.save, make_turn_rules(*session.rules), session.viewer, colony,
+                                           session.save_name);
+    if (!view) {
+        return Unexpected<std::string>{view.error().message};
+    }
+    auto colony_view = save::to_colony_view(*session.save, colony, session.viewer, session.save_name);
+    if (!colony_view) {
+        return Unexpected<std::string>{colony_view.error().message};
+    }
+    auto art = ui::load_build_screen_art(*session.assets, *colony_view, *view);
+    if (!art) {
+        return Unexpected<std::string>{art.error()};
+    }
+    auto commit = [&session](const sim::SetBuildQueue& order) {
+        const sim::CommandResult r = issue_command(session, sim::Command{.player = session.viewer, .order = order});
+        if (!r.ok()) {
+            OPENMOO2_LOG_WARN("app", "the build screen's queue was not applied ({}): {}", sim::to_string(r.refusal),
+                              r.message);
+        }
+    };
+    auto buy = [&session](std::uint16_t c) { return buy_flow(session, c); };
+    return std::unique_ptr<ui::Screen>{
+        std::make_unique<ui::BuildScreen>(std::move(*view), std::move(*art), std::move(commit), std::move(buy))};
+}
+
 Expected<std::unique_ptr<ui::Screen>, std::string> open_colony_screen(Session& session, std::uint16_t colony) {
     OPENMOO2_LOG_SCOPE("app::open_colony_screen", "colony={}", colony);
     if (!session.save || !session.assets) {
@@ -1023,12 +1131,17 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_colony_screen(Session& s
     if (!art) {
         return Unexpected<std::string>{art.error()};
     }
-    // BUY sends the buy command; a refusal is logged (the original's notice boxes are not modelled yet).
-    auto buy = [&session](std::uint16_t c) {
-        (void)issue_command(session, sim::Command{.player = session.viewer, .order = sim::BuyProduction{.colony = c}});
+    auto buy = [&session](std::uint16_t c) { return buy_flow(session, c); };
+    auto change = [&session](std::uint16_t c) -> ui::Transition {
+        auto screen = open_build_screen(session, c);
+        if (!screen) {
+            OPENMOO2_LOG_WARN("app", "{}", screen.error());
+            return ui::Transition::stay();
+        }
+        return ui::Transition::push(std::move(*screen));
     };
     return std::unique_ptr<ui::Screen>{
-        std::make_unique<ui::ColonyScreen>(std::move(*view), std::move(*art), std::move(buy))};
+        std::make_unique<ui::ColonyScreen>(std::move(*view), std::move(*art), std::move(buy), std::move(change))};
 }
 
 ui::VideoLoader make_video_loader(content::DataFiles& files, audio::AudioSink& sink) {

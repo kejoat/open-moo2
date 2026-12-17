@@ -1,0 +1,79 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+#pragma once
+// The working copy of a colony's seven queue slots that the build screen edits (docs/re/build-screen.md "Editing"):
+// what a click on a list entry or on a queue slot does to the copy, as the original's input handler does it. No art,
+// no texts, no game access: the screen asks it, and OK sends the result as a SetBuildQueue command.
+#include <array>
+#include <cstdint>
+#include <vector>
+
+#include "openmoo2/sim/build_screen_view.hpp"
+#include "openmoo2/sim/commands.hpp"
+
+namespace openmoo2::ui {
+
+// The original's refusal notices of an edit (E string numbers in build_screen.cpp), or none.
+enum class BuildNotice : std::uint8_t {
+    none,
+    queue_full,     // no empty slot left
+    bought_locked,  // the first item was bought this turn and cannot be changed
+    enough_bases,   // building 11 queued for every free planet already
+    not_buildable,  // the colony cannot build the item now
+    new_ship,       // the remake does not create ship records yet (docs/re/build-screen.md "Ships")
+};
+
+class BuildQueueEditor {
+public:
+    using Queue = std::array<std::int16_t, sim::kQueueSlots>;
+
+    explicit BuildQueueEditor(const sim::BuildScreenView& view);
+
+    [[nodiscard]] const Queue& queue() const noexcept { return queue_; }
+    [[nodiscard]] bool autobuild() const noexcept { return autobuild_; }
+    [[nodiscard]] int picked() const noexcept { return picked_; }  // queue slot picked up, -1 none
+    [[nodiscard]] bool repeat_mode() const noexcept { return repeat_mode_; }
+    [[nodiscard]] bool in_queue(std::int16_t code) const noexcept;
+    [[nodiscard]] int count_of(std::int16_t code) const noexcept;
+    [[nodiscard]] int first_empty() const noexcept;  // -1 when full
+
+    // A click on an entry of the building list: not queued = appended, queued = removed (toggle).
+    BuildNotice click_building(std::int16_t code);
+    // A click on an entry of the ship list: appended (repeatable).
+    BuildNotice click_ship(std::int16_t code);
+    // A click on queue slot `slot`: the first click picks the item up, a click on another slot moves it before that
+    // slot, a click on the picked slot removes it.
+    BuildNotice click_slot(int slot);
+    // REPEAT BUILD: the next item added is followed by a repeat marker.
+    void start_repeat() { repeat_mode_ = true; }
+    void toggle_autobuild() { autobuild_ = !autobuild_; }
+    void drop_pick() noexcept { picked_ = -1; }
+
+    // Items that never finish because another item stands behind them: trade goods, housing and repeat markers
+    // before a real item (the original asks whether to delete them on OK). The first such slot, or -1.
+    [[nodiscard]] int first_marker_before_item() const noexcept;
+    // Deletes every such marker item.
+    void delete_markers_before_items();
+
+    [[nodiscard]] sim::SetBuildQueue command() const;
+
+private:
+    [[nodiscard]] bool marker_code(std::int16_t code) const noexcept;
+    [[nodiscard]] bool bought_first() const noexcept { return bought_ != 0; }
+    void squish(int slot);  // removes the slot, later ones move up
+    void defragment();
+    BuildNotice add(std::int16_t code);
+    void remove_slot(int slot);
+    void move_before(int from, int to);
+
+    std::vector<sim::BuildListEntry> ships_{};
+    int free_planets_ = 0;
+    Queue queue_{};
+    bool autobuild_ = false;
+    std::uint16_t colony_ = 0;
+    std::uint16_t bought_ = 0;
+    int picked_ = -1;
+    bool repeat_mode_ = false;
+};
+
+}  // namespace openmoo2::ui

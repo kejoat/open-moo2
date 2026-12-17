@@ -174,6 +174,16 @@ struct Session {
 [[nodiscard]] Expected<std::unique_ptr<ui::Screen>, std::string> open_colony_screen(Session& session,
                                                                                     std::uint16_t colony);
 
+// The build screen (behind CHANGE, issue #193) of colony slot `colony` of the loaded save. OK sends SetBuildQueue
+// through issue_command(); the hot key B commits and then runs the checked buy of buy_flow().
+[[nodiscard]] Expected<std::unique_ptr<ui::Screen>, std::string> open_build_screen(Session& session,
+                                                                                   std::uint16_t colony);
+
+// BUY of colony slot `colony` as the original's screens do it (docs/re/build-screen.md "Buy"): a notice box with the
+// reason when the colony cannot buy, else a question box that sends the BuyProduction command on YES. Returns the box
+// to push (stay when the game cannot be asked, e.g. no data is loaded; the reason is logged).
+[[nodiscard]] ui::Transition buy_flow(Session& session, std::uint16_t colony);
+
 // The colonies list of the loaded save for its current player (`session.save`, `session.assets`, `session.rules`);
 // errors name the record, offset and value or the missing picture. Clicking a row's name opens its colony screen over
 // it.

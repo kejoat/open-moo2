@@ -115,9 +115,11 @@ void draw_colony_screen(Surface& surface, const ColonyScreenArt& art);
 
 class ColonyScreen final : public Screen {
 public:
-    // `buy` is called with the colony slot when BUY is clicked (the app sends the buy command, issue #184).
-    using Buy = std::function<void(std::uint16_t colony)>;
-    ColonyScreen(sim::ColonyView view, std::shared_ptr<const ColonyScreenArt> art, Buy buy = {});
+    // `buy` is called with the colony slot when BUY is clicked; the app checks, asks and sends the buy command
+    // (issues #184, #193) and answers with the box to show, if any. `change` opens the build screen (CHANGE).
+    using Buy = std::function<Transition(std::uint16_t colony)>;
+    using Change = std::function<Transition(std::uint16_t colony)>;
+    ColonyScreen(sim::ColonyView view, std::shared_ptr<const ColonyScreenArt> art, Buy buy = {}, Change change = {});
 
     [[nodiscard]] std::string_view name() const noexcept override { return "colony"; }
     // RETURN (the button, Enter or Escape) goes back; BUY calls `buy`.
@@ -130,6 +132,7 @@ private:
     sim::ColonyView view_;
     std::shared_ptr<const ColonyScreenArt> art_;
     Buy buy_;
+    Change change_;
 };
 
 }  // namespace openmoo2::ui

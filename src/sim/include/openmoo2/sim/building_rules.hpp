@@ -31,4 +31,12 @@ inline constexpr std::array<BuildingRule, kBuildingIds> kBuildingRules{{
 // data): 83 technology names and 212 application names come first (docs/re/colonies-list.md "Names").
 inline constexpr std::size_t kBuildingNameBase = 295;
 
+// The help record (HELP.LBX entry 0, docs/re/formats/lbx-text.md "Help records") that describes building id `i` on the
+// build screen: the u16 at +6 of the original's building table (docs/re/rule-tables.md); 0 for id 0 and the unused
+// id 49.
+inline constexpr std::array<std::uint16_t, kBuildingIds> kBuildingHelpRecord{
+    0,   5,   14,  15,  18,  19,  21,  22,  27,  32,  39,  40,  49,  50,  52,  61,  68,
+    74,  75,  76,  86,  87,  103, 129, 130, 131, 132, 133, 134, 135, 136, 141, 142, 152,
+    154, 155, 156, 162, 163, 164, 168, 169, 174, 178, 183, 197, 198, 67,  16,  0};
+
 }  // namespace openmoo2::sim
