@@ -135,7 +135,7 @@ TEST_CASE("turn: the council step is skipped outside game mode 0", "[sim][turn]"
     CHECK_FALSE(rep.runs[kStepCouncilTrigger - 1].ran);
 }
 
-TEST_CASE("turn: the ported movement and AI steps run built in, the rating and strength hooks see their step",
+TEST_CASE("turn: the ported movement and AI steps run built in, the research rating and strength hooks see their step",
           "[sim][turn]") {
     const TurnRules rules = classic_rules();
     TurnState t = empty_state();
@@ -149,7 +149,7 @@ TEST_CASE("turn: the ported movement and AI steps run built in, the rating and s
     };
     const TurnReport rep = run_turn(t, rules, hooks);
     REQUIRE(rep.ok);
-    CHECK(rating_steps == std::vector<int>{kStepAiComputeData, kStepAiResearchPass});
+    CHECK(rating_steps == std::vector<int>{kStepAiResearchPass});  // the data pass draws its own ratings (#192)
     CHECK(strength_calls == 1);
     for (const int step : {kStepAiComputeData, kStepAiEmpireNeeds, kStepAiColonyPlannerPass, kStepFleetMovementPass,
                            kStepTurnBattleSearch, kStepSupplyRecallPass}) {
