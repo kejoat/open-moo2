@@ -301,3 +301,95 @@ TEST_CASE("planets list: the notice box after an order equals DOSBox captures (n
     }
     CHECK(checked > 0);
 }
+
+// The questions the SEND flow asks before an order (#205): the second ship for a planet, the re-route, the monster guard,
+// and the message for the same planet. OPENMOO2_PLANETS_QUESTION_CASES (local) holds lines
+// `<save.GAM> <capture.png> <q|n> <H string> [argument...]` (`q` = YES / NO question, `n` = notice box; arguments
+// 1 to 3: a number or a text with spaces written as `_`). The list is drawn in its start state, the box over it, and
+// every pixel of the box area is compared.
+TEST_CASE("planets list: the SEND questions equal DOSBox captures (needs OPENMOO2_PLANETS_QUESTION_CASES)",
+          "[ui][planets][data]") {
+    const std::string dir = content::environment_variable("MOO2_LBX_DIR");
+    const std::string cases_file = content::environment_variable("OPENMOO2_PLANETS_QUESTION_CASES");
+    if (dir.empty() || cases_file.empty()) {
+        SKIP("MOO2_LBX_DIR or OPENMOO2_PLANETS_QUESTION_CASES is not set");
+    }
+    std::ifstream cases(content::from_utf8(cases_file));
+    REQUIRE(cases);
+    content::DataFiles files{content::from_utf8(dir)};
+    ui::Assets assets(files);
+    const sim::EconomyRules rules = classic_rules();
+    auto confirm_art = ui::load_confirm_box_art(assets);
+    auto notice_art = ui::load_notice_box_art(assets);
+    auto fonts = assets.fonts();
+    auto h_strings = assets.h_strings();
+    REQUIRE(confirm_art);
+    REQUIRE(notice_art);
+    REQUIRE(fonts);
+    REQUIRE(h_strings);
+    std::string line;
+    int checked = 0;
+    while (std::getline(cases, line)) {
+        if (line.empty() || line[0] == '#') {
+            continue;
+        }
+        INFO(line);
+        std::stringstream words(line);
+        std::string save_path;
+        std::string capture_path;
+        std::string kind;
+        std::string number;
+        words >> save_path >> capture_path >> kind >> number;
+        std::vector<FormatArg> args;
+        std::string word;
+        while (words >> word) {
+            if (std::ranges::all_of(word, [](char c) { return c >= '0' && c <= '9'; })) {
+                args.emplace_back(static_cast<std::int32_t>(std::stoi(word)));
+            } else {
+                std::ranges::replace(word, '_', ' ');
+                args.emplace_back(word);
+            }
+        }
+        auto save = save::read_save_file(content::from_utf8(save_path));
+        REQUIRE(save);
+        auto block = save::read_galaxy_block(*save, save_path);
+        REQUIRE(block);
+        auto view = save::to_planets_list_view(*save, block->current_player, rules, save_path);
+        REQUIRE(view);
+        auto art = ui::load_planets_list_art(assets, *view);
+        REQUIRE(art);
+        ui::PlanetsListScreen screen(*view, *art);
+        ui::Surface surface;
+        screen.draw(surface);
+        const std::string text = format_game_text(std::string{(*h_strings)->at(std::stoul(number, nullptr, 0)).value()}, args);
+        if (kind == "q") {
+            ui::draw_confirm_box(surface, **confirm_art, **fonts, text, ui::box_text_base(ui::kQuestionKindBase, 0));
+        } else {
+            ui::draw_notice_box(surface, **notice_art, **fonts, text, ui::kNoticeTextBaseMap);
+        }
+        const formats::Palette pal = surface.rgb_palette();
+        std::ifstream cap(content::from_utf8(capture_path), std::ios::binary);
+        const std::vector<std::uint8_t> bytes{std::istreambuf_iterator<char>(cap), {}};
+        auto png = formats::decode_png(bytes);
+        REQUIRE(png);
+        const render::Rect box = kind == "q" ? render::Rect{161, 117, 312, 224} : render::Rect{ui::kNoticeBoxX, 183, 380, 114};
+        int differ = 0;
+        render::Point first{-1, -1};
+        for (std::int32_t y = box.y; y < box.y + box.h; ++y) {
+            for (std::int32_t x = box.x; x < box.x + box.w; ++x) {
+                const formats::Rgb c = pal.colors[surface.pixels().at({x, y})];
+                const std::size_t at = (static_cast<std::size_t>(y) * 640 + static_cast<std::size_t>(x)) * 3;
+                if (png->rgb[at] != c.r || png->rgb[at + 1] != c.g || png->rgb[at + 2] != c.b) {
+                    if (differ == 0) {
+                        first = {x, y};
+                    }
+                    ++differ;
+                }
+            }
+        }
+        INFO("differing pixels " << differ << ", first at " << first.x << "," << first.y);
+        CHECK(differ == 0);
+        ++checked;
+    }
+    CHECK(checked > 0);
+}
