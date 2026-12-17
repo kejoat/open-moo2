@@ -256,6 +256,14 @@ std::int64_t ShipDesign::weapon_space(int p, int wid, int count, int arc, int am
     return n > 1 ? n : 1;
 }
 
+std::int64_t ShipDesign::weapon_space_no_mini(int wid, int arc, int ammo, int mods) const {
+    // unlike the design screen's space, the ammunition adds for every kind and both steps truncate
+    const int kind = static_cast<int>(at(r_.weapon, wid, 1));
+    const std::int64_t base = at(r_.weapon, wid, 2) + ammo_add(ammo);
+    const std::int64_t v = static_cast<std::int64_t>(special_mods(mods).second) * base / 100;
+    return (arc_bonus(kind, arc) + 100 + regular_mods(mods).second) * v / 100;
+}
+
 // ---- the template -------------------------------------------------------------------------------------------------
 int ShipDesign::best_fuel(int p) const {
     if (p >= 8) {

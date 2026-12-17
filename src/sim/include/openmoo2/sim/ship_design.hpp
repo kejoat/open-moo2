@@ -84,6 +84,8 @@ public:
     [[nodiscard]] static int arc_bonus(int kind, int arc) noexcept;
     [[nodiscard]] std::int64_t weapon_cost(int wid, int count, int arc, int ammo, int mods) const;
     [[nodiscard]] std::int64_t weapon_space(int p, int wid, int count, int arc, int ammo, int mods) const;
+    // 0x6D1B4: the space of one weapon before miniaturization (the combat records' internal hit points read it)
+    [[nodiscard]] std::int64_t weapon_space_no_mini(int wid, int arc, int ammo, int mods) const;
 
     // ---- the template (record 0 of a 0x125-byte table) ----
     [[nodiscard]] int best_fuel(int p) const;

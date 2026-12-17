@@ -1,0 +1,397 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-FileCopyrightText: 2026 kejo.at
+r"""Runs the original's whole tactical combat routine (0x47939: set-up, round loop with AUTO for both sides, end of
+combat) on a save in the routine oracle and writes test cases for the C++ port (issue #187 part 5,
+docs/re/tactical-ai.md section 13).
+
+    local\tools\oracle-venv\Scripts\python.exe -I original\tools\oracle\tactical_setup_ref.py OUTDIR SAVE.GAM [...]
+        [--fights N] [--seed S] [--viewer attacker|defender|other|random]
+
+Per case: OUTDIR/NAME.GAM (the save the battle starts from: the input with ships moved to a star, colony defences and
+treaties changed), OUTDIR/NAME.after.GAM (the same save with the tables and globals as the routine left them) and
+OUTDIR/NAME.case (text): the fight (`fight ATTACKER DEFENDER STAR COLONY AI_RETREAT`, `fa N ships...`, `fd N
+ships...`, `viewer P`, `settings` = the option bytes 0x191C90..94 and 0x191BE9), the outcome (`result R`, `rounds N`,
+`shortcut 0|1`: the battle was decided without the screen), the stand-in calls, then `=== setup` and the battle state
+at the loop head (docs/tools/tactical-state.md) and `=== end` and the state when the loop has ended (both absent for a
+shortcut).
+
+A battle that does not end within the instruction budget (--max-insn) keeps only its set-up (`result none`, no
+after-save). The routine runs as original code with everything it calls, except: the screen (pictures, palettes, music, fades, the
+mouse, the film of the extra star, message boxes, frame updates; the LBX loader returns the entry of the player's
+installed data in a block of its own, the picture loader writes only the header of the asked picture from it like
+oracle/tactical_ref.py; per round the random state is written as `round_rng N STATE`) and these logged stand-ins, which the C++ port turns into hooks: the colony destruction (0xDCDAC), the removal of a defence
+building (0x145EA: the building byte is cleared, it keeps the caller's ECX like the original), the monster update
+(0xF9711) and the Antaran counters (0x646F9, 0x6474B). The record word +0xC6 (the ship picture pointer) stays 0 and
+the planet slot's name (0x77B42, screen text) stays empty.
+At the loop head both AUTO words (0x18AB10, 0x18AB12) are set to 1, as oracle/tactical_ref.py does. Nothing of the
+game leaves the machine: the cases hold the player's data and stay under local/.
+"""
+from __future__ import annotations
+
+import argparse
+import logging
+import random
+import struct
+import sys
+from pathlib import Path
+
+from unicorn import UC_HOOK_CODE
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE.parent))
+sys.path.insert(0, str(HERE.parent.parent))
+import tactical_cases  # noqa: E402
+import tactical_data  # noqa: E402
+from oracle.check_ai_colonies import patch_segment_ops  # noqa: E402
+from oracle.check_rnd import default_exe  # noqa: E402
+from oracle.emu import Oracle, OracleError  # noqa: E402
+from oracle.fleet_harness import MEMMOVE_SEGMENT_OPS  # noqa: E402
+from oracle.save_state import TABLES, TAIL, TAIL_START, SaveState  # noqa: E402
+from oracle.tactical_ref import NOOP as LOOP_NOOP  # noqa: E402
+
+log = logging.getLogger("tactical_setup_ref")
+
+F_COMBAT, LOOP_HEAD, LOOP_EXIT, END_CALL = 0x47939, 0x48AFE, 0x48D22, 0x48D52
+RNG_STATE, G_PLAYER_NUM, G_GAME_TYPE = 0x1B1E34, 0x19199C, 0x191F3A
+G_AUTO_A, G_AUTO_D = 0x18AB10, 0x18AB12
+SETTINGS = (0x191C90, 0x191C91, 0x191C92, 0x191C93, 0x191C94, 0x191BE9)
+F_ALLOC_FIRST, F_ALLOC_NEXT, F_LBX, F_PICTURE = 0x110CEE, 0x110D3C, 0x126B42, 0x127C27
+F_GLASS, F_BITMAP_SIZE = 0x132065, 0x12DAA4
+F_REMOVE_BUILDING, F_DESTROY_COLONY = 0x145EA, 0xDCDAC
+F_PLANET_NAME, G_NAME_BUFFER = 0x77B42, 0x187F78
+F_NUMBERS_DONE = 0xA929A
+G_COLONIES_PTR, REC_COLONY, REC_SHIP = 0x18AB18, 0x169, 0x81
+DD = tactical_cases.DD
+# screen, sound, film and timing routines of the set-up and the end: nothing to simulate (Ghidra VA: role)
+NOOP = {
+    0xC657B: "film of the extra star", 0xFE8BE: "frame update", 0x58F1E: "text copy", 0x131F7B: "palette refresh",
+    0x77423: "message box", 0x107AF: "callback get", 0x107BA: "callback set", 0x128BE7: "window reset",
+    0x2496C: "combat music", 0x11C2F0: "clear fields", 0x119281: "auto function off", 0x1196F7: "help list off",
+    0x123E6C: "mouse list", 0x8A159: "fleet box palette", 0xC5BB9: "fade out", 0xC5B94: "fade percent",
+    0x1205E6: "palette load", 0x13209C: "glass remap save", 0x1320E9: "glass remap restore", 0x49F99: "ship palette",
+    0x34286: "darken map", 0xA7518: "beam pictures", 0x131ACB: "glass remap colour", 0x1319E4: "palette gradient",
+    0x1318D4: "palette changes", 0x133237: "glass remap update", 0x12B79D: "palette draw",
+    0x4A12A: "ship pictures (record +0xC6 stays 0)", 0x465D0: "click fields", 0x1191CA: "auto function set",
+    0x112C96: "sound fade", 0x2484F: "background music", 0x8A4C4: "ship icons", 0x8F1C4: "fade into screen",
+    0x82348: "screen segment", 0x124DEC: "page copy", 0x11E718: "screen timer", 0x1172D4: "frame wait",
+    0x128EDE: "screen area", 0x30062: "ship picture draw", 0x12C2C6: "frame timer wait (the tick never moves here)",
+    0x124E36: "page copy", 0x138CE0: "screen blit", 0x1112EC: "picture heap mark", 0x1113CC: "picture heap release",
+    0x12DFB2: "picture flip", 0xA93AA: "damage number added", 0xA9867: "damage numbers drawn",
+}
+# stand-ins whose calls are logged: address -> (name, argument registers)
+LOGGED = {0xF9711: ("monster_update", ("eax", "edx", "ebx")), 0x646F9: ("antaran_defence", ("eax",)),
+          0x6474B: ("antaran_offence", ("eax",))}
+
+
+def s16(v: int) -> int:
+    v &= 0xFFFF
+    return v - 0x10000 if v & 0x8000 else v
+
+
+def s32(v: int) -> int:
+    v &= 0xFFFFFFFF
+    return v - 0x100000000 if v & 0x80000000 else v
+
+
+class Runner:
+    def __init__(self, exe: Path, save: bytes):
+        o = self.o = Oracle.from_exe(str(exe))
+        patch_segment_ops(o)
+        for addr, n in MEMMOVE_SEGMENT_OPS:
+            o.write(addr, b"\x90" * n)
+        self.st = SaveState(o, save)
+        o.map(0, b"", 0x1000)                   # the BIOS data area: the screen's timer reads its tick (0x46C) there
+        o._heap = self.st.nebula + 0x10000
+        self.blocks = [o.alloc(0x30000) for _ in range(12)]
+        self.dummy = o.alloc(0x20000)
+        self.fleets = o.alloc(0x1000)
+        self.calls: list[tuple] = []
+        self.used = 0
+        self.snap: dict[str, str] = {}
+        self.keep = None
+        self.heads = 0
+        self.rounds = 0
+        self.pictures = {k: tactical_data.effect_picture(*v) for k, v in tactical_cases.EFFECTS.items()}
+        self._lbx: dict[str, object] = {}
+        self._loaded: dict[tuple[str, int], int] = {}
+        self.round_rng: list[int] = []
+        self._stubs()
+        for a in (LOOP_HEAD, LOOP_EXIT):
+            o.uc.hook_add(UC_HOOK_CODE, self._on_mark, None, a, a)
+
+    def _read(self, linear: int, n: int) -> bytes:
+        """state_text reads globals at Ghidra VA + DD (the DOSBox layout) and tables through their pointers; here the
+        globals sit at their VA and the tables on the oracle's heap (far above 16 MB)."""
+        return self.o.read(linear - DD if linear < 0x1000000 else linear, n)
+
+    def _on_mark(self, uc, address, size, _):
+        if address == LOOP_HEAD:
+            if self.heads == 0:
+                self.snap["setup"], self.keep = tactical_cases.state_text(self._read, self.pictures)
+                self.o.w16(G_AUTO_A, 1)
+                self.o.w16(G_AUTO_D, 1)
+            else:
+                self.rounds += 1
+                self.round_rng.append(self.o.r32(RNG_STATE))
+            self.heads += 1
+        elif address == LOOP_EXIT:
+            self.snap["end"], _ = tactical_cases.state_text(self._read, None, self.keep)
+
+    def _const(self, addr: int, value: int) -> None:
+        """Patches `mov eax, value; ret` over the routine in the emulator's memory (the EXE file is not touched): a code
+        hook per replaced routine would slow every instruction down."""
+        self.o.write(addr, b"\xB8" + struct.pack("<I", value & 0xFFFFFFFF) + b"\xC3")
+
+    def _stubs(self) -> None:
+        o = self.o
+        for a in list(NOOP) + list(LOOP_NOOP):
+            if a != F_PICTURE:
+                self._const(a, 0)
+        for a, (name, regs) in LOGGED.items():
+            def fn(oo, r, name=name, regs=regs):
+                self.calls.append((name, *[s32(r[x]) for x in regs]))
+            o.replace(a, fn)
+
+        def alloc(oo, r):
+            if self.used >= len(self.blocks):
+                raise RuntimeError("out of heap blocks")
+            a = self.blocks[self.used]
+            self.used += 1
+            oo.write(a, bytes(0x30000))
+            return a
+        o.replace(F_ALLOC_FIRST, alloc)
+        o.replace(F_ALLOC_NEXT, alloc)
+        o.replace(F_LBX, self._lbx_load)
+        self._const(F_GLASS, self.dummy)
+        self._const(F_BITMAP_SIZE, 0x100)
+        o.replace(F_PICTURE, self._picture_header)
+        self._const(F_NUMBERS_DONE, 1)              # the damage numbers on the screen have run out
+
+        def planet_name(oo, r):            # the planet slot's name (text of the screen): left empty
+            oo.w8(G_NAME_BUFFER, 0)
+            return G_NAME_BUFFER
+        o.replace(F_PLANET_NAME, planet_name)
+
+        def building(oo, r):
+            colony, kind = s16(r["eax"]), s16(r["edx"])
+            oo.w8(oo.r32(G_COLONIES_PTR) + colony * REC_COLONY + 0x136 + kind, 0)
+            self.calls.append(("building_lost", colony, kind))
+        o.replace(F_REMOVE_BUILDING, building)       # keeps the caller's ECX like the original
+
+        def destroy(oo, r):
+            self.calls.append(("destroy_colony", (r["eax"] - oo.r32(G_COLONIES_PTR)) // REC_COLONY, s32(r["edx"])))
+        o.replace(F_DESTROY_COLONY, destroy)
+
+    def _archive(self, name: str):
+        if name not in self._lbx:
+            import lbx
+            data = tactical_data.install_dir()
+            path = data / name if data is not None else None
+            self._lbx[name] = lbx.parse_lbx(path.read_bytes(), name) if path is not None and path.is_file() else None
+        return self._lbx[name]
+
+    def _lbx_load(self, o, r) -> int:
+        """The LBX loader (archive name EAX, entry EDX): the entry of the player's installed data in a block of its
+        own (some rules read picture headers, e.g. frame counts); a zeroed block without the data."""
+        name = o.read(r["eax"], 16).split(b"\0")[0].decode("ascii", "replace").upper()
+        key = (name, r["edx"] & 0xFFFF)
+        if key not in self._loaded:
+            arc = self._archive(name)
+            body = bytes(arc.entries[key[1]]) if arc is not None and key[1] < len(arc.entries) else b""
+            addr = o.alloc(len(body) + 0x100)
+            o.write(addr, body)
+            self._loaded[key] = addr
+        return self._loaded[key]
+
+    def _picture_header(self, o, r) -> int:
+        """The picture loader writes only the 16-byte header of the asked picture (the explosion frame counts are
+        rules, oracle/tactical_ref.py); 0 without the player's data."""
+        buf = r["ebx"]
+        data = tactical_data.install_dir()
+        if data is None or buf < 0x1000:
+            return 0
+        name = o.read(r["eax"], 16).split(b"\0")[0].decode("ascii", "replace")
+        arc = self._archive(name)
+        k = r["edx"] & 0xFFFF
+        if arc is None or k >= len(arc.entries):
+            return 0
+        o.write(buf, bytes(arc.entries[k][:16]))
+        return buf
+
+    def run(self, save: bytes, fight: dict, max_insn: int = 3_000_000_000) -> tuple[bytes, dict]:
+        o = self.o
+        self.st.load(save)
+        o.w8(0x191F0D, 0)                       # no nebula pictures (not in a save)
+        o.w8(G_GAME_TYPE, 0)
+        o.w32(RNG_STATE, struct.unpack_from("<I", save, 0x257)[0])
+        o.w16(G_PLAYER_NUM, fight["viewer"])
+        for a, v in zip(SETTINGS, fight["settings"]):
+            o.w8(a, v)
+        self.calls, self.snap, self.keep, self.heads, self.rounds, self.used = [], {}, None, 0, 0, 0
+        self.round_rng = []
+        fa, fd = fight["fa"], fight["fd"]
+        o.write(self.fleets, struct.pack(f"<{len(fa)}h", *fa))
+        o.write(self.fleets + 0x800, struct.pack(f"<{len(fd)}h", *fd))
+        seed = o.r32(RNG_STATE)
+        try:
+            r = o.call(F_COMBAT, eax=self.fleets, edx=len(fa), ebx=self.fleets + 0x800, ecx=len(fd),
+                       stack=(fight["star"], fight["colony"] & 0xFFFF, fight["ai_retreat"]), max_insn=max_insn)
+        except OracleError as e:
+            if "setup" not in self.snap:
+                raise
+            # the battle did not end within the budget (or ran into a path the stand-ins break): the set-up stands
+            return save, dict(seed=seed, end=0, result=None, rounds=self.rounds, shortcut=0, calls=list(self.calls),
+                              snap=dict(self.snap), error=str(e))
+        after = bytearray(save)
+        for name, (off, size, n, _ptr, cnt, cnt_off) in TABLES.items():
+            after[off:off + size * n] = self.st.read_table(name)
+            if cnt:
+                after[cnt_off:cnt_off + 2] = o.read(cnt, 2)
+        off = TAIL_START
+        for dest, size in TAIL:
+            after[off:off + size] = o.read(self.st.nebula if dest == "nebula" else dest, size)
+            off += size
+        after[0x257:0x25B] = struct.pack("<I", o.r32(RNG_STATE))
+        info = dict(seed=seed, end=o.r32(RNG_STATE), result=s16(r.eax), rounds=self.rounds, round_rng=self.round_rng,
+                    shortcut=0 if self.heads else 1, calls=list(self.calls), snap=dict(self.snap))
+        return bytes(after), info
+
+
+# colony building ids (+0x136 + id) the set-up reads: the three orbital stations 40, 8, 41; the beam, missile and
+# fighter defences 27, 26, 47; building 42 (one more planet weapon); the three planetary shields 28, 23, 24
+DEFENCES = (40, 8, 41, 27, 26, 47, 42, 28, 23, 24)
+
+
+def make_fight(save: bytes, rng: random.Random, viewer: str) -> tuple[bytes, dict] | None:
+    """A battle at a random colony (or between two fleets at a star): ships of the attacker and the defender moved
+    into orbit there, war between them, colony defences toggled at random."""
+    b = bytearray(save)
+    n_players = struct.unpack_from("<H", b, TABLES["player"][5])[0]
+    n_ships = struct.unpack_from("<H", b, TABLES["ship"][5])[0]
+    n_colonies = struct.unpack_from("<H", b, TABLES["colony"][5])[0]
+    n_stars = struct.unpack_from("<H", b, TABLES["star"][5])[0]
+    so, po, co, plo, sto = (TABLES[k][0] for k in ("ship", "player", "colony", "planet", "star"))
+    owned = [c for c in range(n_colonies) if b[co + c * REC_COLONY] < n_players]
+    ships_of: dict[int, list[int]] = {}
+    for i in range(n_ships):
+        r = so + i * REC_SHIP
+        if b[r + 0x64] < 3 and b[r + 0x63] < 15:
+            ships_of.setdefault(b[r + 0x63], []).append(i)
+    players = [p for p in range(n_players) if ships_of.get(p)]
+    if not players:
+        return None
+    a = rng.choice(players)
+    colony = -1
+    if owned and rng.random() < 0.65:
+        cands = [c for c in owned if b[co + c * REC_COLONY] != a]
+        if not cands:
+            return None
+        colony = rng.choice(cands)
+        d = b[co + colony * REC_COLONY]
+        planet = struct.unpack_from("<h", b, co + colony * REC_COLONY + 2)[0]
+        star = b[plo + planet * 0x11 + 2]
+        for k in DEFENCES:
+            b[co + colony * REC_COLONY + 0x136 + k] = 1 if rng.random() < 0.25 else 0
+    else:
+        others = [p for p in ships_of if p != a]
+        if not others:
+            return None
+        d = rng.choice(others)
+        star = rng.randrange(n_stars)
+    for x, y in ((a, d), (d, a)):
+        if x < n_players and y < n_players:
+            b[po + x * 0xEA9 + 0x627 + y] = rng.choice((4, 5, 6))
+            b[po + x * 0xEA9 + 0x80E + y] = 0
+
+    def move(i: int) -> None:
+        r = so + i * REC_SHIP
+        b[r + 0x64] = 0
+        struct.pack_into("<h", b, r + 0x65, star)
+        struct.pack_into("<h", b, r + 0x67, struct.unpack_from("<h", b, sto + star * 0x71 + 0xF)[0])
+        struct.pack_into("<h", b, r + 0x69, struct.unpack_from("<h", b, sto + star * 0x71 + 0x11)[0])
+    fa = rng.sample(ships_of[a], min(len(ships_of[a]), rng.choice((1, 1, 2, 3, 5, 8))))
+    pool = ships_of.get(d, [])
+    fd = rng.sample(pool, min(len(pool), rng.choice((0, 1, 2, 4) if colony >= 0 else (1, 2, 3, 5))))
+    if not fd and colony < 0:
+        return None
+    for i in fa + fd:
+        move(i)
+    if viewer == "random":
+        viewer = rng.choice(("attacker", "defender", "other"))
+    v = a if viewer == "attacker" else d if viewer == "defender" else next(
+        (p for p in range(n_players) if p not in (a, d)), a)
+    settings = [rng.randrange(2) for _ in range(5)] + [0]
+    fight = dict(attacker=a, defender=d, star=star, colony=colony, ai_retreat=rng.randrange(2), fa=fa, fd=fd,
+                 viewer=min(v, 7), settings=settings)
+    return bytes(b), fight
+
+
+def write_case(out: Path, name: str, before: bytes, after: bytes, fight: dict, info: dict) -> None:
+    (out / f"{name}.GAM").write_bytes(before)
+    if info["result"] is not None:
+        (out / f"{name}.after.GAM").write_bytes(after)
+    f = fight
+    lines = ["# tactical set-up case (original 0x47939 in the routine oracle; local data, never commit)",
+             f"fight {f['attacker']} {f['defender']} {f['star']} {f['colony']} {f['ai_retreat']}",
+             f"fa {len(f['fa'])} " + " ".join(map(str, f["fa"])), f"fd {len(f['fd'])} " + " ".join(map(str, f["fd"])),
+             f"viewer {f['viewer']}", "settings " + " ".join(map(str, f["settings"])),
+             f"seed {info['seed']:#010x}", f"end_rng {info['end']:#010x}",
+             f"result {'none' if info['result'] is None else info['result']}", f"rounds {info['rounds']}",
+             f"shortcut {info['shortcut']}"]
+    lines += [f"round_rng {k + 1} {v:#010x}" for k, v in enumerate(info.get("round_rng", []))]
+    lines += ["call " + " ".join(str(x) for x in c) for c in info["calls"]]
+    text = "\n".join(lines) + "\n"
+    for key in ("setup", "end"):
+        if key in info["snap"]:
+            text += f"=== {key}\n" + info["snap"][key]
+    (out / f"{name}.case").write_text(text, encoding="ascii", newline="\n")
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    ap.add_argument("out", type=Path)
+    ap.add_argument("saves", type=Path, nargs="+")
+    ap.add_argument("--exe", type=Path, default=None)
+    ap.add_argument("--fights", type=int, default=4, help="battles per save")
+    ap.add_argument("--seed", type=int, default=1)
+    ap.add_argument("--viewer", choices=("attacker", "defender", "other", "random"), default="random")
+    ap.add_argument("--max-insn", type=int, default=1_500_000_000, help="instruction budget of one battle")
+    ap.add_argument("--verbose", action="store_true")
+    a = ap.parse_args()
+    logging.basicConfig(level=logging.DEBUG if a.verbose else logging.INFO, format="%(message)s")
+    exe = a.exe or default_exe()
+    a.out.mkdir(parents=True, exist_ok=True)
+    rng = random.Random(a.seed)
+    for sp in a.saves:
+        save = sp.read_bytes()
+        runner = Runner(exe, save)
+        k = tries = 0
+        while k < a.fights and tries < a.fights * 10:
+            tries += 1
+            made = make_fight(save, rng, a.viewer)
+            if made is None:
+                continue
+            before, fight = made
+            name = f"{sp.stem}-s{a.seed}-{k}"
+            try:
+                after, info = runner.run(before, fight, a.max_insn)
+            except OracleError as e:
+                log.warning("%s: the original did not finish: %s", name, e)
+                runner = Runner(exe, save)           # the emulator is left in an unusable state
+                k += 1
+                continue
+            write_case(a.out, name, before, after, fight, info)
+            if info["result"] is None:
+                log.info("%s: set-up only, the battle did not end: %s", name, info["error"].splitlines()[0])
+                runner = Runner(exe, save)
+                k += 1
+                continue
+            log.info("%s: %s, result %d after %d rounds%s", name,
+                     f"{fight['attacker']} vs {fight['defender']} colony {fight['colony']}", info["result"],
+                     info["rounds"], " (shortcut)" if info["shortcut"] else "")
+            k += 1
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

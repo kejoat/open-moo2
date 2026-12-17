@@ -17,6 +17,7 @@
 #include <array>
 #include <cstdint>
 #include <functional>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -40,9 +41,12 @@
 #include "openmoo2/sim/movement.hpp"
 #include "openmoo2/sim/movement_rules.hpp"
 #include "openmoo2/sim/research.hpp"
+#include "openmoo2/sim/tactical_rules.hpp"
 #include "openmoo2/sim/turn_small.hpp"
 
 namespace openmoo2::sim {
+
+struct TacticalSetup;  // tactical_campaign.hpp
 
 inline constexpr int kTurnStepCount = 51;
 
@@ -135,6 +139,8 @@ struct TurnRules {
     RuleMatrix<5, 4> crew{};  // combat.crew: experience, attack, defence, boarding column by crew level
     CombatRules combat;       // the AI ratings of the data pass read the ground troop rules
     TurnSmallRules small;
+    TacticalRules tactical;  // the tactical battle of a human with Tactical Combat on (step 25)
+    TacticalSetupRules tactical_setup;
 
     [[nodiscard]] static Expected<TurnRules, std::string> from_rule_file(const RuleFile& file);
 };
@@ -205,6 +211,12 @@ struct TurnState {
     std::vector<std::string> ship_names{};  // the ship name list (SHIPNAME entry 0) the AI's designs are named from
     int no_design_global = 0;               // the global the design class routine compares with -1000
     int current_player = 0;                 // the "current player" global the design cost routines read
+    // The tactical battle with AUTO (step 25 without TurnHooks::tactical_battle): the option bytes of the game
+    // settings, the explosion picture sizes of the player's data and the rule options (not in a save; the app sets
+    // them).
+    TacticalSettings tactical_settings{};
+    EffectPictures effect_pictures{};
+    TacticalOptions tactical_options{};
     // The nine counters of invader ships built (save 0x32868, the global the invader routine keeps): free ship slots
     // are reserved for them at step 35.
     std::array<std::uint16_t, 9> invader_built{};
@@ -269,8 +281,12 @@ struct TurnHooks {
     // none; without a hook the human does not attack (the AI's and the monsters' attacks on the human still happen).
     std::function<std::pair<int, int>(TurnState&, EconomyState& tables, int star, int human)> battle_target{};
     // A battle with a human side while Tactical Combat is on: returns the original's 16-bit result (> 0 the attacker
-    // won). Without a hook the auto-resolve battle is fought instead and a note is made.
+    // won). Without a hook the battle is played with AUTO for both sides (run_tactical_battle); where that reaches a
+    // path that is not ported, the auto-resolve battle is fought instead and a note is made.
     std::function<int(TurnState&, EconomyState& tables, const BattleFight&)> tactical_battle{};
+    // Called by run_tactical_battle after the set-up (phase 0) and after the round loop (phase 1; tests compare them).
+    // False stops the battle there (it is then fought by the auto-resolve, as a path that is not ported).
+    std::function<bool(TurnState&, const TacticalSetup&, int phase)> tactical_probe{};
     // Called before and after every step that runs (the parity test compares draws and resyncs the generator there).
     std::function<void(TurnState&, int step)> before_step{};
     std::function<void(TurnState&, const StepRun&)> after_step{};
@@ -280,5 +296,13 @@ struct TurnHooks {
 // state.draws; the generator's log pointer is reset on return. Steps whose condition is not met are listed with
 // ran = false.
 TurnReport run_turn(TurnState& state, const TurnRules& rules, const TurnHooks& hooks = {});
+
+// The tactical battle with AUTO for both sides on the turn's tables, as step 25 fights it without
+// TurnHooks::tactical_battle: set-up (viewer = state.current_player), TacticalBattle::play, end of combat with the
+// campaign routines of the turn (ship and officer removal, relations, leader experience). Empty, with nothing changed,
+// when the battle reaches a path that is not ported (`why` names it). Public for tests and for a screen that plays
+// the battle itself and needs the set-up.
+std::optional<int> run_tactical_battle(TurnState& state, const TurnRules& rules, const TurnHooks& hooks,
+                                       const BattleFight& fight, std::string* why = nullptr);
 
 }  // namespace openmoo2::sim
