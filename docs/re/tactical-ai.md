@@ -220,7 +220,7 @@ captured save, `--variants 2`, up to 300 calls per routine):
 | Still original code in the model | none of the rules; screen-only routines (click fields 0x465d0, cloak pictures 0xacb4a) and the safety test of a sphere weapon (0x27f9f, asked only for weapon 13) stay original code in the checks | monster control (0x29790) raises (not met) |
 | Stacks: launch, launch animation, flight, the volley with the effects on, point defence at a stack, fighter boarding, the missile impact test of a move, stacks as AI targets and in the side's missile strength, the planet slot's hits and bombs (section 14) | 0x3c892, 0xaf37e, 0x44ea4, 0x3ceb7, 0x3d2df, 0x3d299, 0x3bc80, 0x3ddd8, 0x36c9c, 0x37da8, 0x3eaa5, 0x3e7a9, 0x3ea09, 0x2aed2, 0x29f1b, 0x2afa9, 0x2b1fd, 0x2b7cc, 0x3dfe0, 0x3b332 stack part, 0x29480, 0xad98a with the effects on | model, **0 mismatches** (2026-12-17, the seven captures of section 14: launch 5, launch animation 5, stack moves 268, volleys 2..5, impact test 2..4, cell test 400, strength 24..36, stack values 105, kills 34, stack defence 50 calls per battle ...); whole battles: all seven end with the original's random state and memory |
 | Teleporters, monsters, the initiative option, network; colony damage beyond the first loss of a defence (0x3a19e) and the colony damage records (0xdd2f2) | 0x3b004 (teleporter cells), 0x29790, 0x3a19e, 0xdd2f2 | not in the model (they raise an error; no captured battle has them) |
-| C++ (`sim`) | all of the above (`sim/tactical.hpp`: `TacticalState`, `TacticalBattle::play`; paths the model lacks stop the battle with `unsupported()`) | **0 differences** in whole battles (2026-12-17): the captured battle, its 6 variants (seeds 1000..1005) and 13 mutated variants (seeds 2000..2007, 3000..3007 without the 3 the original itself does not finish) end with the original's result, rounds, random state, records, grid and globals (`tests/sim/tactical_played_test.cpp`, data-gated); unit cases of the model with invented values (`tests/sim/tactical_test.cpp`). Stacks and colonies (section 14): the seven new captures and 15 variants (seeds 5000/5001, mutated 6000/6001) equal as well, also with both fixes on and off |
+| C++ (`sim`) | all of the above (`sim/tactical.hpp`: `TacticalState`, `TacticalBattle::play`; paths the model lacks stop the battle with `unsupported()`) | **0 differences** in whole battles (2026-12-17): the captured battle, its 6 variants (seeds 1000..1005) and 13 mutated variants (seeds 2000..2007, 3000..3007 without the 3 the original itself does not finish) end with the original's result, rounds, random state, records, grid and globals (`tests/sim/tactical_played_test.cpp`, data-gated); unit cases of the model with invented values (`tests/sim/tactical_test.cpp`). Stacks and colonies (section 14): the seven new captures and 22 variants (seeds 5000/5001, mutated 6000/6001) equal as well, also with both fixes on and off and played on the tactical screen with AUTO |
 
 ## 8. Open points
 
@@ -434,8 +434,11 @@ state. Its draws never reach the main stream; this was the "seed set to a new va
 (`tactical_model.py`, `tactical_play.py`) plays all seven captures (the four above and the missile, fighter and mixed
 battles again with hull class 3 ships, 1 to 3 rounds each) to the original's end: same result, rounds, random state and
 memory; the per-routine check (`tactical_check.py`) finds 0 mismatches in every routine called, also on variants with
-moved ships and on mutated ones (`--variants`, `--mutate`). The C++ port reproduces the seven battles and 15 variants
-(`tactical_cases.py --variants 2 --seed 5`, `--mutate --seed 6`).
+moved ships and on mutated ones (`--variants`, `--mutate`). The C++ port reproduces the seven battles and their variants
+(`tactical_cases.py --variants 2 --seed 5`, `--mutate --seed 6`), also played on the tactical screen with AUTO
+(`--tactical CASE`, headless). Without game data, the generated unit cases (`tactical_unit_cases.py`) add four invented
+battles with missiles, torpedoes and fighters played to the end by the model and the port (ship records, stack records and
+the random state compared).
 
 **Launch** (`combat_launch_missile` 0x3c892, [`combat.md`](combat.md) 7e): the fire loop launches a slot of kind 1, 2 or
 4 at its target (a torpedo's ammunition becomes the weapon's reload value, the others lose one; the shots are cleared).
