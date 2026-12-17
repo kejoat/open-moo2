@@ -216,13 +216,13 @@ captured save, `--variants 2`, up to 300 calls per routine):
 | Ship actions with the effects on (`tactical_play.py`, section 10): fire loop, destruction and explosion (with the animation draws), the view and its snap, flight with point defence, turning, out of ammunition, stasis count and release, energy store before firing, stacks aimed at a destroyed ship | 0x38b5e, 0x39e15, 0xaec7b, 0xade18, 0x38656, 0x3d259, 0x339a7, 0x49d09, 0x3ee0f, 0x1344b0, 0x3fa61, 0x3f628, 0x294df, 0x2864a, 0x285c6, 0x3b332, 0x3891e | model, **0 mismatches** where met (fire 78, flight 23, turn 141, rotate 137 calls ...); 0xade18 / 0xaec7b checked through whole battles |
 | The oracle-checked combat model (`combat.py`) bound to the image: speed, beam attack and defence, beam shot, damage, internal damage, turn start, point defence and its range, shield recharge, lasting damage, vortex | 0x4528f, 0x366dd, 0x35d0d, 0x394f7, 0x39985, 0x3897a, 0x42b70, 0x36ed1, 0x37173, 0x4a790, 0x4a5ce, 0x4a4e4 | model, **0 mismatches** (lasting damage and vortex: not met in the battles, checked by the combat oracle only) |
 | Whole battles | the round loop with all of the above | the captured battle and 6 variants (one with a self-destructing ship and its explosion): same random state and memory at the end as the original |
-| Still original code in the model | boarding check and boarding (0x2c129, 0x2bf73), self-destruct check (0x28168), end of round's repairs (0x4cfe7 with 0x35821), retreat with its flight off the map (0x45964, 0x32d94), stack flight (0x44ea4), monster control (0x29790) | next; screen-only routines (click fields 0x465d0, cloak pictures 0xacb4a) stay original code in the checks |
+| Still original code in the model | the strength comparison of the boarding check (0x2c129 after its conditions, which are modelled: 996 calls, 0 mismatches), boarding (0x2bf73), self-destruct check (0x28168), end of round's repairs (0x4cfe7 with 0x35821), retreat with its flight off the map (0x45964, 0x32d94), stack flight (0x44ea4), monster control (0x29790) | next; screen-only routines (click fields 0x465d0, cloak pictures 0xacb4a) stay original code in the checks |
 | Stacks (missiles, fighters) as AI targets and in the strength, teleporters, monsters, the initiative option, network, the missile impact test of a move (0x3eaa5) | 0x29f1b, 0x2aed2, 0x2b1fd missile branch, 0x3b004, 0x3eaa5, 0x3bb50 | not in the model (they raise an error; no captured battle has them) |
 | C++ (`sim`) | all of the above | **not started** |
 
 ## 8. Open points
 
-- The rest of the model (table in section 7: boarding, self-destruct check, repairs, retreat flight, stack flight), then
+- The rest of the model (table in section 7: boarding strengths, self-destruct check, repairs, retreat flight, stack flight), then
   the C++ port and the tactical screen's AUTO run (`--tactical FILE`).
 - Solved 2026-12-17: the variant battle with a self-destructing ship (seed 1000) diverged because the reference executor
   replaced the picture loader by a no-op, so the explosion animation read its frame count from linear address 6 (112
