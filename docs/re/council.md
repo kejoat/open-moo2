@@ -137,7 +137,7 @@ proposing something); the diplomacy audience screen (0x16C4E) picks its mood tex
 
 ## 8. Not ported / open
 
-* The hall of fame table (section 9c, static) and the score screen itself (screens, texts, clips, the ceremony of the winner).
+* The score screen, the hall of fame and the clips are ported ([`hall-of-fame.md`](hall-of-fame.md), #207); not yet: the council screens, the ceremony of the winner.
 * The galaxy bodies the end-of-game bodies call (colony hand-over 0xE481F, star recalculation 0xE5296, colony destruction 0xDCDAC, ship removal
   0xA163A, leader release 0x933F2 (ported in `leaders.py`), tech gain 0xE4204 (ported in `research.py`), the two fleet screen updates): recorded as
   effects in the model and replaced by stand-ins in the oracle.
@@ -195,7 +195,7 @@ percent 240, total 9238. Both equal the model (11 words each).
   to the pool; the hand-over mark (+0x67 + empire) is cleared.
 * `star_mark` / `ship_icons_update`: section 2 point 4.
 
-### 9c. Hall of fame (static, hypothesis, not ported)
+### 9c. Hall of fame (static; the screens and the file are in [`hall-of-fame.md`](hall-of-fame.md), issue #207)
 
 The score screen routine keeps ten entries (name, score word, race number, difficulty byte, race name) in ascending score order in memory and in a file in
 the save folder. It sorts a copy of (score, index) pairs through the C sort, takes the last sorted entry whose score is at most the new score and, when

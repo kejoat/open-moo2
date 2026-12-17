@@ -9,7 +9,7 @@ openmoo2_add_module(sim SOURCES src/player_view.cpp src/galaxy_rules.cpp src/gal
     src/tactical_geometry.cpp src/tactical_ai.cpp src/tactical_play.cpp src/tactical_turn.cpp src/tactical_text.cpp
     src/research_rules.cpp src/research.cpp src/diplomacy_rules.cpp src/diplomacy.cpp src/diplomacy_ai.cpp
     src/diplomacy_talk.cpp src/espionage_rules.cpp src/espionage.cpp src/leader_rules.cpp src/leaders.cpp
-    src/event_rules.cpp src/events.cpp src/council_rules.cpp src/council.cpp src/endgame.cpp src/research_view.cpp
+    src/event_rules.cpp src/events.cpp src/council_rules.cpp src/council.cpp src/endgame.cpp src/hall_of_fame.cpp src/score_view.cpp src/research_view.cpp
     src/new_game.cpp src/planets_list.cpp src/fleets_view.cpp src/movement_rules.cpp src/movement.cpp src/movement_supply.cpp
     src/movement_trip.cpp src/movement_retreat.cpp src/turn.cpp src/turn_history.cpp src/turn_small.cpp src/ai_rules.cpp src/ai_buildings.cpp src/ai_data.cpp
     src/ai_needs.cpp src/ai_colonies.cpp src/ai_colonise.cpp src/ai_power.cpp src/ai_planet_defence.cpp src/ai_worth.cpp src/ai_planner.cpp src/ai_fleets.cpp src/ai_fleet_data.cpp src/ai_fleet_attack.cpp src/ai_fleet_colony.cpp src/ai_fleet_defence.cpp src/ai_fleet_misc.cpp src/design_rules.cpp src/ship_design.cpp src/ship_design_ai.cpp src/ship_design_screen.cpp

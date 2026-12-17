@@ -1,0 +1,45 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+#pragma once
+// Screens shown one after the other as one unit (issue #207: the ending clips, the score screen, the hall of fame).
+// Each stage is made when it is due (a factory returns null to skip it); when a stage pops itself the next one takes
+// its place; when the last one is done the chain answers with `finish` (default: pop). Pushes, replaces and quits of
+// a stage are passed on to the stack unchanged.
+#include <functional>
+#include <memory>
+#include <string_view>
+#include <vector>
+
+#include "openmoo2/ui/screen.hpp"
+
+namespace openmoo2::ui {
+
+class ScreenChain final : public Screen {
+public:
+    using Stage = std::function<std::unique_ptr<Screen>()>;
+    using Finish = std::function<Transition()>;
+    ScreenChain(std::vector<Stage> stages, Finish finish = {});
+
+    [[nodiscard]] std::string_view name() const noexcept override { return "chain"; }
+    [[nodiscard]] bool opaque() const noexcept override;
+    Transition handle(const InputEvent& event) override;
+    Transition tick() override;
+    [[nodiscard]] bool scales_with_animation_speed() const noexcept override;
+    [[nodiscard]] int pointer_cursor(render::Point at) const noexcept override;
+    void draw(Surface& surface) override;
+
+    [[nodiscard]] const Screen* current() const noexcept { return current_.get(); }
+    [[nodiscard]] std::size_t stages_started() const noexcept { return started_; }
+
+private:
+    Transition advance();
+    Transition after(Transition t);
+
+    std::vector<Stage> stages_;
+    Finish finish_;
+    std::size_t next_ = 0;
+    std::size_t started_ = 0;
+    std::unique_ptr<Screen> current_;
+};
+
+}  // namespace openmoo2::ui
