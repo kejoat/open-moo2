@@ -575,6 +575,12 @@ hand-over are in `tools/endgame.py`, oracle-checked (7 checks x 1,500 random wor
 caught); two live score screens equal the model in every part, percent and total. Open: the hall of fame update
 (static *hypothesis*; ties depend on the C library sort).
 
+**Part 2 (#207/#209, verified 2026-12-17, live captures):** the council screen's texts (head line, messages, menus:
+fonts, outline, colour slots, positions) are pixel-equal in the remake; the other empires vote one at a time, each vote
+a message waiting for a click, the human's menu comes after them. The message texts fill the vote number, leader and
+race names and the year from text codes of the player's tables. The video player ends every clip by starting random
+background music. A refused ruling hands colonies, ships, officers and technologies to the new owner and eliminates the
+absorbed empire (remake: ported; leftover colonies and the recalculation chain still open).
 ## Random events (#109, [`docs/re/events.md`](../docs/re/events.md))
 
 *Verified 2026-12-15:* event creation, the per-turn effects, the victim/colony/star/ship pickers, the event-luck roll, the
