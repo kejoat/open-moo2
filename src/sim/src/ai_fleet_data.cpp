@@ -22,9 +22,9 @@ namespace {
 
 constexpr int kHuman = 100;
 // player record
-constexpr int kPAlive = 0x24, kPPersonality = 0x27, kPKind = 0x28, kPTech = 0x117, kPLanes = 0x172, kPRange = 0x324,
-              kPDesigns = 0x326, kPContact = 0x584, kPMainStage = 0x59E, kPSpeed = 0x5A0, kPTreaty = 0x627,
-              kPNoSighting = 0x8BB, kPColonyTech = 0x1CF;
+constexpr int kPAlive = 0x24, kPPersonality = 0x27, kPKind = 0x28, kPTech = 0x117, kPRange = 0x324, kPDesigns = 0x326,
+              kPContact = 0x584, kPMainStage = 0x59E, kPSpeed = 0x5A0, kPTreaty = 0x627, kPNoSighting = 0x8BB,
+              kPColonyTech = 0x1CF;
 // star record
 constexpr int kSX = 0xF, kSY = 0x11, kSColor = 0x16, kSLane = 0x1F, kSSpecial = 0x28, kSWormhole = 0x29,
               kSColonized = 0x38, kSGateA = 0x3D, kSGateB = 0x3E, kSStageMark = 0x41, kSPlanets = 0x4A, kSNebula = 0x6F;
