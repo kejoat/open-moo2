@@ -217,15 +217,18 @@ captured save, `--variants 2`, up to 300 calls per routine):
 | The oracle-checked combat model (`combat.py`) bound to the image: speed, beam attack and defence, beam shot, damage, internal damage, turn start, point defence and its range, shield recharge, lasting damage, vortex | 0x4528f, 0x366dd, 0x35d0d, 0x394f7, 0x39985, 0x3897a, 0x42b70, 0x36ed1, 0x37173, 0x4a790, 0x4a5ce, 0x4a4e4 | model, **0 mismatches** (lasting damage and vortex: not met in the battles, checked by the combat oracle only) |
 | Whole battles | the round loop with all of the above | the captured battle and 6 variants (one with a self-destructing ship and its explosion): same random state and memory at the end as the original |
 | Boarding, self-destruct, repairs, retreat, stack turn counters (section 11) | 0x2c129 (with the ground set-up 0xec767), 0x2bf73, 0x38312, 0x28168, 0x4cfe7, 0x35821, 0x35e0c, 0x45964 with 0x32d94 and 0x33b19, 0x44ea4 (without stacks in flight) | model, **0 mismatches** (2026-12-17: the captured battle and 6 variants: board_kind 2596, self-destruct 260, repairs 89 rounds, retreat 7, stack counters 171 calls; 12 mutated variants with specials, marines, damage and traits (`tactical_check.py --mutate --seed 7`): board_kind 1013, self-destruct 170, repairs 68 ship calls, boarding 16, take ship 3, destruction 18, explosion 9 calls); whole battles: the captured battle and 6 variants end with the original's random state and memory with **no original routine left** except the screen-only click fields 0x465d0 |
-| Still original code in the model | none of the rules; screen-only routines (click fields 0x465d0, cloak pictures 0xacb4a) stay original code in the checks | monster control (0x29790) and stacks in flight raise (not met) |
-| Stacks (missiles, fighters) as AI targets and in the strength, teleporters, monsters, the initiative option, network, the missile impact test of a move (0x3eaa5) | 0x29f1b, 0x2aed2, 0x2b1fd missile branch, 0x3b004, 0x3eaa5, 0x3bb50 | not in the model (they raise an error; no captured battle has them) |
-| C++ (`sim`) | all of the above (`sim/tactical.hpp`: `TacticalState`, `TacticalBattle::play`; paths the model lacks stop the battle with `unsupported()`) | **0 differences** in whole battles (2026-12-17): the captured battle, its 6 variants (seeds 1000..1005) and 13 mutated variants (seeds 2000..2007, 3000..3007 without the 3 the original itself does not finish) end with the original's result, rounds, random state, records, grid and globals (`tests/sim/tactical_played_test.cpp`, data-gated); unit cases of the model with invented values (`tests/sim/tactical_test.cpp`) |
+| Still original code in the model | none of the rules; screen-only routines (click fields 0x465d0, cloak pictures 0xacb4a) and the safety test of a sphere weapon (0x27f9f, asked only for weapon 13) stay original code in the checks | monster control (0x29790) raises (not met) |
+| Stacks: launch, launch animation, flight, the volley with the effects on, point defence at a stack, fighter boarding, the missile impact test of a move, stacks as AI targets and in the side's missile strength, the planet slot's hits and bombs (section 14) | 0x3c892, 0xaf37e, 0x44ea4, 0x3ceb7, 0x3d2df, 0x3d299, 0x3bc80, 0x3ddd8, 0x36c9c, 0x37da8, 0x3eaa5, 0x3e7a9, 0x3ea09, 0x2aed2, 0x29f1b, 0x2afa9, 0x2b1fd, 0x2b7cc, 0x3dfe0, 0x3b332 stack part, 0x29480, 0xad98a with the effects on | model, **0 mismatches** (2026-12-17, the seven captures of section 14: launch 5, launch animation 5, stack moves 268, volleys 2..5, impact test 2..4, cell test 400, strength 24..36, stack values 105, kills 34, stack defence 50 calls per battle ...); whole battles: all seven end with the original's random state and memory |
+| Teleporters, monsters, the initiative option, network; colony damage beyond the first loss of a defence (0x3a19e) and the colony damage records (0xdd2f2) | 0x3b004 (teleporter cells), 0x29790, 0x3a19e, 0xdd2f2 | not in the model (they raise an error; no captured battle has them) |
+| C++ (`sim`) | all of the above (`sim/tactical.hpp`: `TacticalState`, `TacticalBattle::play`; paths the model lacks stop the battle with `unsupported()`) | **0 differences** in whole battles (2026-12-17): the captured battle, its 6 variants (seeds 1000..1005) and 13 mutated variants (seeds 2000..2007, 3000..3007 without the 3 the original itself does not finish) end with the original's result, rounds, random state, records, grid and globals (`tests/sim/tactical_played_test.cpp`, data-gated); unit cases of the model with invented values (`tests/sim/tactical_test.cpp`). Stacks and colonies (section 14): the seven new captures and 15 variants (seeds 5000/5001, mutated 6000/6001) equal as well, also with both fixes on and off |
 
 ## 8. Open points
 
 - Done 2026-12-17: the tactical screen plays a battle state with AUTO (`--tactical FILE`, section 12).
-- Stacks in flight, launches, teleporters, monsters, colonies (hits on the planet slot), sphere weapons with the effects on,
-  the initiative option and network play are not in the model: the C++ port stops there (`unsupported()`).
+- Teleporters, monsters, sphere weapons with the effects on, the initiative option, network play, the colony losing a
+  defence or reporting damage (0x3a19e, 0xdd2f2) and point defence with a sphere weapon are not in the model: the C++
+  port stops there (`unsupported()`). Special weapons other than 0x26 run as checked with the effects off (combat.md 7b);
+  with the effects on only 0x26 is checked.
 - Solved 2026-12-17: the variant battle with a self-destructing ship (seed 1000) diverged because the reference executor
   replaced the picture loader by a no-op, so the explosion animation read its frame count from linear address 6 (112
   frames instead of 12) and ran past its radius table into stack data. See section 9.
@@ -351,8 +354,8 @@ player trait bytes, so that the rare paths run).
   ([`combat.md`](combat.md) 8).
 - **Stack flight** (`tactical_move_stacks` 0x44ea4): without a stack in flight only the turn counters +0x17 change (a live
   non-fighter stack aimed at a ship counts up when its target belongs to the side, or, in the defender's turn, when it was
-  fired by its own target ship of another side; a counter of 0xff of any other stack becomes 0). Stacks in flight: open
-  (no captured battle has them).
+  fired by its own target ship of another side; a counter of 0xff of any other stack becomes 0). Stacks in flight:
+  section 14.
 - The reference executor replaces the screen rebuild 0x2c601 by a no-op; it also fills the grid for the current ship, but
   always right after the same fill, so the rules do not change.
 
@@ -426,3 +429,82 @@ read (answers 0; only the stack drawing routine reads it, see below).
 **The stack drawing routine reseeds** (0x3dbd1): every third frame tick it saves the random state, seeds the generator with
 the time of day + the stack number + the frame tick, draws two `rnd(3)` offsets for the picture, and restores the saved
 state. Its draws never reach the main stream; this was the "seed set to a new value" of the colony recording.
+
+**Results (verified 2026-12-17).** The colony battle reproduces its recording draw for draw (above). The model
+(`tactical_model.py`, `tactical_play.py`) plays all seven captures (the four above and the missile, fighter and mixed
+battles again with hull class 3 ships, 1 to 3 rounds each) to the original's end: same result, rounds, random state and
+memory; the per-routine check (`tactical_check.py`) finds 0 mismatches in every routine called, also on variants with
+moved ships and on mutated ones (`--variants`, `--mutate`). The C++ port reproduces the seven battles and 15 variants
+(`tactical_cases.py --variants 2 --seed 5`, `--mutate --seed 6`).
+
+**Launch** (`combat_launch_missile` 0x3c892, [`combat.md`](combat.md) 7e): the fire loop launches a slot of kind 1, 2 or
+4 at its target (a torpedo's ammunition becomes the weapon's reload value, the others lose one; the shots are cleared).
+With the effects on (word 0x1918f6 = 1; with the fast-forward word set not for weapons 19 and 40) the launch animation
+runs instead of an immediate volley.
+
+**Launch animation** (`tactical_launch_fx` 0xaf37e): the stack moves toward the aim point in steps of 12 pixels (36 in
+network play or with word 0x19187e = 1) **for 3 steps** only (the loop counts 0, 3, 6 against 8); weapons 19 and 40 move
+until they arrive and their flight points become 10000 (the "f" of the torpedo damage loss of combat.md 7). After each
+step a target that is gone (a target stack without units, a removed ship) makes the stack look for a new one; an
+arrival resolves it at the aim point. Most missiles therefore start flying and arrive in the stack flight of a later turn.
+
+**Stack flight** (`tactical_move_stacks` 0x44ea4, phase 0 at the end of a side's turn): passes over the 300 records are
+repeated until a pass leaves every flying stack at its aim point. A stack aimed at a ship with weapon and flight points
+flies when its target belongs to the side whose turn ends (fighters returning to a launcher of the other side fly in the
+defender's turn; with the initiative option every stack whose counter is not 0xff); it moves by its speed byte toward the
+target's centre (`combat_move_missile`, followers move with it). Arrivals (fighters only in flight state 1) are noted
+with their target and resolved after the pass when the target did not change; a removed target or a ship of the stack's
+own side (except the launcher: fighters coming home reload it) removes the stack instead. **Quirk:** the aim point of
+that volley is the target ship's centre unless the stack record **with the note's index** (not the stack's) is aimed at a
+stack; then it is the position of the stack with the target's number. Then the turn counters (section 11).
+
+**The volley with the effects on** (`combat_resolve_missile` 0x3d2df): the rules of [`combat.md`](combat.md) 7 and 7b,
+plus: the step word 0x1918da is cleared first; after a missile or torpedo volley that did damage to a ship (damage done
++ shield damage above 0) the view snaps to the aim point when the target is not fully on screen (which fills the grid
+again, section 10); a destroyed target explodes at its cell. Fighters use their shots as in 7b; a boarding stack
+(weapon 28) captures through the ground fight of 7c (0x37da8). The attack animations change no rule state (their screen
+words are listed in `SCREEN_ONLY` of the check).
+
+**The weapon 0x26 hit with the effects on** (`combat_special_all_facings` 0xad98a): the view first snaps to a target not
+fully on screen (grid filled again), then the hit of 7b.
+
+**Missile impact warning of a move** (`tactical_move_test` 0x3eaa5, with the option word 0x1918c4 = 1, word 0x1918c2 =
+0 and the step word not 2): the move is tried first: a turn to the flight direction step by step
+(`tactical_rotate_until_blocked` 0x3e7a9: the stacks aimed at the ship, not its own, follow with a step of 5 x their
+speed / the ship's speed, at least 2), then the line in steps of 2 pixels (12) with the stacks following (step 2 x speed /
+ship speed). When a stack that can harm the ship (0x2aed2) and is in flight arrives, the move ends at the last point whose
+cell was legal for the current ship (`tactical_cell_free` 0x3ea09; rounded to its cell toward the end point; the start
+when it never left it), or the turn stops one facing before. The stacks' positions and flight points are put back (their
+facings, and anything a follower's volley did, stay). A stopped turn costs the turn points to the facing reached and the
+ship does not fly; a shortened move flies to the new end. The step word becomes 1 when the move was changed.
+
+**The computer player and stacks:**
+- `combat_can_damage_stack` (0x2aed2): a stack can harm ship i when its rated damage (the weapon's maximum; fighters 28:
+  100, 29 and 30 the bomb weapon, 31 the fighter beam of the **launcher's** side) is above the shield level of i's
+  shield type (0 while i's shield system is down).
+- `tactical_ai_stack_target_value` (0x29f1b): units killed = the slots' expected damage at the stack (with range) / hit
+  points of a unit (at most the count; a quarter with special 7), x (the rated damage - the ship's own shield level; the
+  planet slot: its barrier), the fighters rated with the bomb or beam weapon of the **firing ship's** side; halved for
+  missiles; -10000 when not above 0 or when the stack cannot harm its target. `tactical_ai_fire_stack_target` (0x2afa9)
+  takes the best stack with units of another side that can harm the ship and is a missile or fighter stack.
+- `tactical_stack_strength` (0x2b1fd) for the side mode (section 3): the side's units by type in the order 14, 15, 16, 17,
+  29, 30, 31 (x 4), 18, 20 (slots with ammunition, torpedo slots, fighter stacks under way). With missiles or fighters
+  the enemy's beam slots that can fire at stacks shoot them down in that order (`tactical_ai_stack_kills` 0x2b7cc at
+  range 2: to-hit 40 - range penalty + the stack's defence - the beam attack, at most 95; damage (minimum + maximum) x 5
+  less the range loss unless long-range; shots per kill = ceil(hit points x 10 / (damage x (100 - to-hit) / 100))), the
+  second value being the beam units left x the beam's maximum; without them the enemy's beam strength. The strength is
+  the sum over the types of units x (maximum - the enemy's best shield level; a quarter of the maximum against shield
+  type 7). Torpedoes count in the strength but are never shot down and alone do not make a "missile side".
+- **Quirk:** the expected damage of a slot at a stack is quartered by special 7 of the **ship with the stack's number**
+  (the record block is cleared at the set-up, so numbers past the last ship read 0;
+  [`original-bugs.md`](original-bugs.md) Q10).
+- `tactical_ai_fighters_out` (0x29480): fighters under way count as ammunition in the out-of-ammunition check.
+
+**Point defence at a stack** (`combat_point_defence_fire` 0x36c9c, combat.md 7) runs as checked by the combat oracle;
+it asks the sphere weapon's safety test (0x27f9f) for every slot but uses the answer only for weapon 13 (the C++ port
+stops at a sphere weapon in point defence).
+
+**The planet slot** (colony battles): its hits and the bombs (`combat_planet_damage`, `combat_planet_salvo`, combat.md
+7a) as checked by the combat oracle. A colony that loses a defence kind to the structure total (0x3a19e) or gets a damage
+record with the effects on (0xdd2f2) is not modelled yet (the captured colony battle took 2 hits); the C++ port stops
+there.

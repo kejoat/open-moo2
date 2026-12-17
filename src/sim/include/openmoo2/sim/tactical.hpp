@@ -13,8 +13,8 @@
 // combat rules of combat.hpp, bound to this state. The model this follows is original/tools/tactical_model.py and
 // tactical_play.py (checked against the original routine by routine and in whole battles).
 //
-// Paths the model does not have yet (missiles and fighters in flight or launched, teleporters, monsters, the ship
-// initiative option, network play, sphere weapons) are not guessed: they set unsupported() and the battle stops.
+// Paths the model does not have yet (teleporters, monsters, the ship initiative option, network play, sphere weapons,
+// colony damage beyond the first defence loss) are not guessed: they set unsupported() and the battle stops.
 #include <array>
 #include <cstdint>
 #include <string>
@@ -248,6 +248,10 @@ private:
     [[nodiscard]] int beam_strength(int side) const;
     [[nodiscard]] int long_beam_strength(int side) const;
     [[nodiscard]] std::pair<int, int> stack_strength(int side);
+    [[nodiscard]] int avg_kills(int e, int c, int n, int w, int& left, int k);
+    [[nodiscard]] int stack_damage_value(int w, int owner) const;
+    [[nodiscard]] int will_damage(int i, int k) const;
+    [[nodiscard]] int stack_target_value(int a, int k, int with_range);
     [[nodiscard]] std::pair<int, int> ship_fire_target(int a, int prev);
     [[nodiscard]] std::pair<int, int> stack_fire_target(int a);
     void legal_moves(int ship, int points, int flag);
@@ -294,6 +298,26 @@ private:
     void repair_ship(int i, int pct);
     [[nodiscard]] int self_destruct(int i);
     void move_stacks(int side);
+    // missile, torpedo and fighter stacks of the played game (docs/re/tactical-ai.md 14)
+    [[nodiscard]] int target_alive(int m) const;
+    void launch_missile(int a, int t, int k, int flag);
+    void launch_fx(int m, int x, int y, int flag);
+    void resolve_stack(int m, int x, int y);
+    void fighter_attack(int m, int t, int x, int y, int facing);
+    void point_defence(int i, int x, int y, int m);
+    [[nodiscard]] int launched_fighters(int i) const;
+    [[nodiscard]] int legal_square(int ship, int x, int y, int ex, int ey) const;
+    struct SavedStack {
+        int x = 0, y = 0, flight = 0;
+        bool saved = false;
+    };
+    int follow_saved(int i, int cx, int cy, int base, std::vector<SavedStack>& saved);
+    void restore_saved(const std::vector<SavedStack>& saved);
+    std::pair<int, int> rotate_until_impact(int i, int f);
+    struct Impact {
+        int stopped = 0, x = 0, y = 0, facing = 0;
+    };
+    Impact impact_test(int i, int ex, int ey);
 
     TacticalState& s_;
     const CombatRules& r_;

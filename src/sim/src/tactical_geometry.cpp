@@ -131,11 +131,8 @@ TacticalBattle::TacticalBattle(TacticalState& state, const CombatRules& rules, c
     h.bearing_xy = [this](int i, int x, int y) { return bearing_xy(i, x, y); };
     h.center_offsets = [this](int i) { return center_offsets(i); };
     h.planet_damage = [this](int dmg, int mods, int wflags) { return planet_damage(dmg, mods, wflags); };
-    h.final_fire = [this](int, int, int, int) { unsupported("point defence at a missile or fighter stack"); };
-    h.target_alive = [this](int) {
-        unsupported("the target test of a stack");
-        return 1;
-    };
+    h.final_fire = [this](int t, int x, int y, int m) { point_defence(t, x, y, m); };
+    h.target_alive = [this](int m) { return target_alive(m); };
     h.kill_missile = [this](int m) { kill_missile(m); };
     h.retarget_missile = [this](int m) { retarget_missile(m); };
     h.destroy_ship = [this](int t, int how) {
