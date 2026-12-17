@@ -272,7 +272,7 @@ reason; every `labels.csv` comment says which.
 | `council_speech_pick` | hypothesis revised: 5 draws on refusal and on acceptance, none without a result (section 3a) |
 | `colony_ground_pass` / `colony_ground_event` | hypothesis. Static: acts when the integration state is **not** 4 (older text said 4), pop entries with bit 4 in their last byte, race record byte +0xF = 0, then a weighted pick and `rnd(1000)`; two live pokes gave no draw in step 38 |
 | `ships_drive_upgrade` | hypothesis: speed bytes poked to 1 stayed 1 after a normal turn, so the pass does not rewrite every ship every turn (probably only when a drive is gained: not set up) |
-| `ai_fleet_pass`, `ai_fleet_planner`, `ai_fleet_orders` | hypothesis: planner called for AIs 4, 3, 2, 1 and the order routine once in step 14 of the 1.31 recordings (1.40b23 of the same save makes no planner call), but no AI ship was ordered in the 5 before/after pairs |
+| `ai_fleet_pass`, `ai_fleet_planner`, `ai_monster_moves` | hypothesis: planner called for AIs 4, 3, 2, 1 and the order routine once in step 14 of the 1.31 recordings (1.40b23 of the same save makes no planner call), but no AI ship was ordered in the 5 before/after pairs |
 | `treaty_values_step` | the recount part: the counters `+0x5A2` and `+0x5C4` of an empire rise together by 1 when it gains a colony (3 pairs: 8 to 9, 11 to 12); the treaty growth part was not seen (no trade or research treaty in the saves); hypothesis |
 | `diplomacy_war_memory_update` | hypothesis: `+0x837`, `+0x847`, `+0x857` unchanged in all pairs (no war in them); needs a war setup |
 | `event_messages` | hypothesis: the event pair appends one message and moves the event slots 1 to 5, but the routine's own part is not separable |
