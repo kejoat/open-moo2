@@ -40,6 +40,10 @@ def ret16(v: int) -> int:
     return TM.s16(v)
 
 
+def ret32(v: int) -> int:
+    return TM.s32(v)
+
+
 # name: (routine VA, number of register args, number of stack args, result conversion or None, model call)
 def _checks():
     T = TM.Tactical
@@ -60,7 +64,35 @@ def _checks():
         'facing16': (0x3F5F1, 4, 0, ret16, lambda t, a, s: t.facing16(a[0], a[1], a[2], a[3])),
         'grid_distance': (0x134637, 4, 0, ret16, lambda t, a, s: t.grid_distance(a[0], a[1], a[2], a[3])),
         'range_to_ship': (0x2885A, 2, 0, ret16, lambda t, a, s: t.range_to_ship(a[0], a[1])),
+        'range_to_xy': (0x286E8, 3, 0, ret16, lambda t, a, s: t.range_to_xy(a[0], a[1], a[2])),
+        'range_to_stack': (0x28836, 2, 0, ret16, lambda t, a, s: t.range_to_stack(a[0], a[1])),
+        'move_cost': (0x3F95F, 3, 0, ret16, lambda t, a, s: t.move_cost(a[0], a[1], a[2])),
+        'weapon_is_on': (0x4584C, 2, 0, lambda v: v & 0xFF, lambda t, a, s: t.weapon_is_on(a[0], a[1])),
+        'weapon_in_range': (0x39F1D, 4, 1, ret16, lambda t, a, s: t.weapon_in_range(a[0], a[1], a[2], a[3], s[0])),
+        'target_legal': (0x389E8, 4, 0, ret16, lambda t, a, s: t.target_legal(a[0], a[1], a[2], a[3])),
+        'range_to_hit': (0x39406, 2, 0, ret16, lambda t, a, s: t.range_to_hit(a[0], a[1])),
+        'beam_modifiers': (0x39434, 4, 2, None, lambda t, a, s: _beam_mods(t, a, s)),
+        'facing_shield': (0x39DE0, 1, 0, ret16, lambda t, a, s: t.facing_shield(a[0])),
+        'bearing_xy': (0x329A4, 3, 0, ret16, lambda t, a, s: t.bearing_xy(a[0], a[1], a[2])),
+        'best_ship_shield': (0x5679E, 1, 0, ret16, lambda t, a, s: t.best_ship_shield(a[0])),
+        'actual_expected': (0xEC0DE, 4, 1, ret32, lambda t, a, s: t.actual_expected_damage(
+            TM.s32(a[0]), TM.s32(a[1]), TM.s32(a[2]), TM.s32(a[3]), TM.s32(s[0]))),
+        'expected_beam': (0x290DA, 4, 2, ret32, lambda t, a, s: t.expected_beam_damage(
+            TM.s16(a[0]), a[1], a[2], a[3], s[0], s[1])),
+        'expected_stack': (0x28EAE, 4, 1, ret16, lambda t, a, s: t.expected_stack_damage(a[0], a[1], a[2], a[3], s[0])),
+        'expected_slot': (0x289C4, 4, 1, ret32, lambda t, a, s: t.expected_slot_damage(a[0], a[1], a[2], a[3], s[0])),
+        'being_captured': (0x388CE, 1, 0, ret16, lambda t, a, s: t.being_captured(a[0])),
+        'overkill': (0x293D8, 1, 0, ret16, lambda t, a, s: t.overkill(a[0])),
+        'target_value': (0x2A239, 3, 0, ret32, lambda t, a, s: t.target_value(a[0], a[1], a[2])),
+        'pick_ship_target': (0x2A46A, 1, 0, ret16, lambda t, a, s: t.pick_ship_target(a[0])),
+        'choose_target': (0x2A4E8, 1, 0, ret16, lambda t, a, s: t.choose_target(a[0])),
     }
+
+
+def _beam_mods(t: TM.Tactical, a: list[int], s: list[int]) -> None:
+    hit, pct = t.beam_modifiers(TM.s16(a[0]), a[1], a[2] & 0xFFFF, TM.s16(a[3]))
+    t.m.w16(s[0], hit)
+    t.m.w16(s[1], pct)
 
 
 def _offsets(t: TM.Tactical, a: list[int]) -> None:
@@ -111,7 +143,7 @@ class Checker:
             key = (ret, esp)
 
             def on_ret(uc2, _a2, _s2, _u2):
-                if uc2.reg_read(X.UC_X86_REG_ESP) != esp + 4:
+                if not esp + 4 <= uc2.reg_read(X.UC_X86_REG_ESP) <= esp + 4 + 4 * nstk:   # callee pops its stack args
                     return
                 uc2.hook_del(self.pending.pop(key)[0])
                 eax = uc2.reg_read(X.UC_X86_REG_EAX)
