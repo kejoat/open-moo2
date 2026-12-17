@@ -21,6 +21,14 @@ constexpr std::size_t kMsgHeading = 30;        // JIMTEXT: the question, then th
 constexpr std::size_t kEStringRaceName = 645;  // E string of the first race's name
 constexpr std::size_t kGreeting = 0x80;        // DIPLOMS entries: greeting (+1 when the empire dislikes the viewer)
 constexpr std::size_t kHeaderFont = 4;
+// JIMTEXT messages of the submenus; JIMTEXT2 messages of the confirmations (docs/re/diplomacy-actions.md).
+constexpr std::size_t kMsgTreatyHeading = 40, kMsgBreakHeading = 47, kMsgCancel = 46, kMsgCounterHeading = 74;
+constexpr std::size_t kMsgAgree = 69, kMsgForgetIt = 70;
+constexpr std::size_t kMsgWarAsk = 60, kMsgWarYes = 59, kMsgSurrenderAsk = 7, kMsgSurrenderYes = 6;
+constexpr int kReplyEnds = 0x82;     // "the empire has to leave": the relations are at the bottom
+constexpr int kReplyRefusal = 0x8A;  // the plain refusal, also when the same message would be shown twice
+constexpr std::array<std::uint8_t, 5> kTreatyKinds{7, 8, 3, 1, 2};  // the treaty submenu's order
+constexpr std::array<std::uint8_t, 5> kBreakKinds{7, 8, 9, 1, 2};   // the break submenu's order
 
 // Colour index of the header by the empire's colour 0..7 (the palette part's text colours).
 constexpr std::array<std::uint8_t, 8> kHeaderColour{0xF3, 0xF0, 0xFD, 0xE3, 0xF5, 0xEB, 0xF4, 0xF1};
@@ -95,6 +103,40 @@ std::string fill_audience_text(std::string_view text, const sim::AudienceView& v
     return out;
 }
 
+namespace {
+
+// The texts of a submenu level (null for the main menu).
+const AudienceMenuText* menu_text(const AudienceArt& art, AudienceLevel level) {
+    switch (level) {
+        case AudienceLevel::treaty:
+            return &art.treaty_menu;
+        case AudienceLevel::break_treaty:
+            return &art.break_menu;
+        case AudienceLevel::confirm_war:
+            return &art.war_confirm;
+        case AudienceLevel::confirm_surrender:
+            return &art.surrender_confirm;
+        case AudienceLevel::counter:
+            return &art.counter_menu;
+        case AudienceLevel::main:
+            break;
+    }
+    return nullptr;
+}
+
+// Which entries of a submenu are usable: the proposals and endings the state allows, always the last (cancel).
+bool level_entry_enabled(const sim::AudienceView& view, AudienceLevel level, std::size_t i) {
+    if (level == AudienceLevel::treaty) {
+        return i >= view.treaty_enabled.size() || view.treaty_enabled[i];
+    }
+    if (level == AudienceLevel::break_treaty) {
+        return i >= view.break_enabled.size() || view.break_enabled[i];
+    }
+    return true;
+}
+
+}  // namespace
+
 Expected<std::shared_ptr<const AudienceArt>, std::string> load_audience_art(Assets& assets,
                                                                             const sim::AudienceView& view) {
     auto art = std::make_shared<AudienceArt>();
@@ -162,6 +204,29 @@ Expected<std::shared_ptr<const AudienceArt>, std::string> load_audience_art(Asse
         art->entries[i] = *entry;
     }
 
+    // The submenus and confirmations (a missing text only leaves that level empty).
+    const auto menu_of = [&](std::string_view archive, std::size_t ask,
+                             const std::vector<std::pair<std::string_view, std::size_t>>& items) {
+        AudienceMenuText menu;
+        if (auto h = message(archive, ask)) {
+            menu.heading = *h;
+        }
+        for (const auto& [from, n] : items) {
+            if (auto t = message(from, n)) {
+                menu.entries.push_back(*t);
+            }
+        }
+        return menu;
+    };
+    const std::string_view jim = "JIMTEXT.LBX", jim2 = "JIMTEXT2.LBX";
+    art->treaty_menu =
+        menu_of(jim, kMsgTreatyHeading, {{jim, 41}, {jim, 42}, {jim, 43}, {jim, 44}, {jim, 45}, {jim, kMsgCancel}});
+    art->break_menu =
+        menu_of(jim, kMsgBreakHeading, {{jim, 48}, {jim, 49}, {jim, 50}, {jim, 51}, {jim, 52}, {jim, kMsgCancel}});
+    art->war_confirm = menu_of(jim2, kMsgWarAsk, {{jim2, kMsgWarYes}, {jim, kMsgCancel}});
+    art->surrender_confirm = menu_of(jim2, kMsgSurrenderAsk, {{jim2, kMsgSurrenderYes}, {jim, kMsgCancel}});
+    art->counter_menu = menu_of(jim, kMsgCounterHeading, {{jim, kMsgAgree}, {jim, kMsgForgetIt}});
+
     // The greeting (or the refusal): one of the alternative wordings of a diplomacy message entry.
     const std::size_t number = view.talks ? kGreeting + (view.dislikes ? 1 : 0) : view.refusal_message;
     const std::string archive = std::format("DIPLOMS{}.LBX", letter_of_language(assets.language()));
@@ -175,6 +240,21 @@ Expected<std::shared_ptr<const AudienceArt>, std::string> load_audience_art(Asse
     }
     if (entry->used_slots > 0) {
         art->message = fill_audience_text(entry->slots[view.pick % entry->used_slots], view, viewer_race, other_race);
+    }
+    // The replies the proposals and answers can have: the messages 0x42 and 0x82..0xAB, one wording each.
+    for (std::size_t n = 0x42; n <= 0xAB; ++n) {
+        if (n > 0x42 && n < 0x82) {
+            continue;
+        }
+        auto bytes_n = assets.files().entry(archive, n);
+        if (!bytes_n) {
+            continue;
+        }
+        auto parsed = formats::parse_diplomacy(*bytes_n, std::format("{}:{}", archive, n));
+        if (parsed && parsed->used_slots > 0) {
+            art->replies[static_cast<int>(n)] =
+                fill_audience_text(parsed->slots[view.pick % parsed->used_slots], view, viewer_race, other_race);
+        }
     }
     return std::shared_ptr<const AudienceArt>{std::move(art)};
 }
@@ -209,16 +289,20 @@ void draw_audience(Surface& surface, const AudienceArt& art, const sim::Audience
     const render::TextStyle header = style_of(colours_of(0, kHeaderColour[std::min<std::size_t>(view.colour, 7)]), 1);
     print_at(surface, fonts, header, 320 - render::text_width(fonts, header, art.header) / 2, kHeaderY, art.header);
 
-    if (view.talks) {
+    if (view.talks || state.level != AudienceLevel::main) {
         const render::TextStyle normal = style_of(colours_of(0xF8, 0xFD));
         const render::TextStyle chosen = style_of(colours_of(0xFA, 0xFF));
         const render::TextStyle dim = style_of(colours_of(0xF8, 0xFA));
-        print_at(surface, fonts, normal, kHeadingX, kHeadingY, art.heading);
-        for (std::size_t i = 0; i < std::min(view.entry_count, sim::kAudienceEntries); ++i) {
+        const AudienceMenuText* sub = menu_text(art, state.level);
+        print_at(surface, fonts, normal, kHeadingX, kHeadingY, sub != nullptr ? sub->heading : art.heading);
+        const std::size_t count =
+            sub != nullptr ? sub->entries.size() : std::min(view.entry_count, sim::kAudienceEntries);
+        for (std::size_t i = 0; i < count; ++i) {
+            const bool usable = sub != nullptr ? level_entry_enabled(view, state.level, i) : view.enabled[i];
             const render::TextStyle& style =
-                !view.enabled[i] ? dim : (static_cast<std::int32_t>(i) == state.selected ? chosen : normal);
+                !usable ? dim : (static_cast<std::int32_t>(i) == state.selected ? chosen : normal);
             print_at(surface, fonts, style, kHeadingX, kEntryY + static_cast<std::int32_t>(i) * kEntryPitch,
-                     art.entries[i]);
+                     sub != nullptr ? sub->entries[i] : art.entries[i]);
         }
     }
 
@@ -228,7 +312,8 @@ void draw_audience(Surface& surface, const AudienceArt& art, const sim::Audience
     ps.colours[0] = colours_of(0xF8, 0xFD);
     ps.outline_style = 4;
     ps.outline_colour = 0;
-    const auto layout = render::layout_paragraph(fonts, ps, art.message, kMessageWidth);
+    const std::string& message = state.message.empty() ? art.message : state.message;
+    const auto layout = render::layout_paragraph(fonts, ps, message, kMessageWidth);
     const std::int32_t top = kMessageCentreY - (layout.height() + 1) / 2;
     for (std::size_t i = 0; i < layout.lines.size(); ++i) {
         render::ParagraphLayout one = layout;
@@ -246,38 +331,203 @@ void draw_audience(Surface& surface, const AudienceArt& art, const sim::Audience
 
 AudienceScreen::AudienceScreen(sim::AudienceView view, std::shared_ptr<const AudienceArt> art)
     : view_(std::move(view)), art_(std::move(art)) {
-    // The first usable entry is highlighted.
-    for (std::size_t i = 0; i < std::min(view_.entry_count, sim::kAudienceEntries); ++i) {
-        if (view_.enabled[i]) {
+    shown_message_ = view_.talks ? static_cast<int>(kGreeting) + (view_.dislikes ? 1 : 0) : view_.refusal_message;
+    reset_menu();
+}
+
+std::size_t AudienceScreen::entry_count() const {
+    if (const AudienceMenuText* sub = menu_text(*art_, state_.level)) {
+        return sub->entries.size();
+    }
+    return std::min(view_.entry_count, sim::kAudienceEntries);
+}
+
+bool AudienceScreen::entry_enabled(std::size_t i) const {
+    return state_.level == AudienceLevel::main ? view_.enabled[i] : level_entry_enabled(view_, state_.level, i);
+}
+
+// The first usable entry of the shown menu is highlighted.
+void AudienceScreen::reset_menu() {
+    state_.selected = 0;
+    for (std::size_t i = 0; i < entry_count(); ++i) {
+        if (entry_enabled(i)) {
             state_.selected = static_cast<std::int32_t>(i);
             break;
         }
     }
 }
 
+void AudienceScreen::show_reply(const sim::CommandResult& result) {
+    int number = result.reply;
+    if (number == 0 || number == shown_message_) {
+        number = kReplyRefusal;  // no new message, or the one on screen again
+    }
+    const auto it = art_->replies.find(number);
+    if (it != art_->replies.end()) {
+        state_.message = it->second;
+        shown_message_ = number;
+    }
+}
+
+// Sends a command and shows what came of it. `ends`: the audience is over afterwards (war, surrender).
+void AudienceScreen::send_and_show(const sim::Command& command, bool ends) {
+    const sim::CommandResult result = handlers_.send(command, false);
+    pending_.reset();
+    state_.level = AudienceLevel::main;
+    if (!result.ok()) {
+        reset_menu();
+        return;
+    }
+    show_reply(result);
+    if (handlers_.refresh) {
+        if (auto view = handlers_.refresh()) {
+            view_ = std::move(*view);
+        }
+    }
+    if (!view_.talks && !ends) {  // the relations fell to the bottom: the empire leaves
+        const auto it = art_->replies.find(kReplyEnds);
+        if (it != art_->replies.end()) {
+            state_.message = it->second;
+            shown_message_ = kReplyEnds;
+        }
+        ends = true;
+    }
+    closing_ = ends;
+    reset_menu();
+}
+
+// A treaty proposal: when the empire answers with a counter-offer the question comes first.
+void AudienceScreen::propose(std::uint8_t kind) {
+    const sim::Command command{
+        .player = view_.viewer,
+        .order = sim::ProposeTreaty{.other = view_.empire, .kind = kind, .accept_counter = false}};
+    const sim::CommandResult preview = handlers_.send(command, true);
+    if (preview.ok() && preview.offer_kind != 0 && !art_->counter_menu.entries.empty()) {
+        pending_ = command;
+        const auto it = art_->replies.find(0xAA);  // "we will agree if you ..."
+        if (it != art_->replies.end()) {
+            state_.message = it->second;
+            shown_message_ = 0xAA;
+        }
+        state_.level = AudienceLevel::counter;
+        reset_menu();
+        return;
+    }
+    send_and_show(command, false);
+}
+
+void AudienceScreen::choose(std::size_t entry) {
+    const std::uint8_t other = view_.empire;
+    const auto player = view_.viewer;
+    switch (state_.level) {
+        case AudienceLevel::main: {
+            // The entries are told apart by their message: the restricted menu has fewer and other ones.
+            switch (view_.messages[entry]) {
+                case 31:
+                    state_.level = AudienceLevel::treaty;
+                    reset_menu();
+                    break;
+                case 32:
+                    state_.level = AudienceLevel::break_treaty;
+                    reset_menu();
+                    break;
+                case 36:
+                    state_.level = AudienceLevel::confirm_war;
+                    reset_menu();
+                    break;
+                case 37:
+                    state_.level = AudienceLevel::confirm_surrender;
+                    reset_menu();
+                    break;
+                case 43:  // the restricted menu's peace treaty
+                    propose(3);
+                    break;
+                default:
+                    break;  // demand, gift and exchange of technology are not wired yet
+            }
+            break;
+        }
+        case AudienceLevel::treaty:
+            if (entry < kTreatyKinds.size()) {
+                propose(kTreatyKinds[entry]);
+            } else {
+                state_.level = AudienceLevel::main;
+                reset_menu();
+            }
+            break;
+        case AudienceLevel::break_treaty:
+            if (entry < kBreakKinds.size()) {
+                send_and_show(
+                    {.player = player, .order = sim::BreakTreaty{.other = other, .which = kBreakKinds[entry]}}, false);
+            } else {
+                state_.level = AudienceLevel::main;
+                reset_menu();
+            }
+            break;
+        case AudienceLevel::confirm_war:
+            if (entry == 0) {
+                send_and_show({.player = player, .order = sim::DeclareWar{.other = other, .at_once = true}}, true);
+            } else {
+                state_.level = AudienceLevel::main;
+                reset_menu();
+            }
+            break;
+        case AudienceLevel::confirm_surrender:
+            if (entry == 0) {
+                send_and_show({.player = player, .order = sim::Surrender{.other = other}}, true);
+            } else {
+                state_.level = AudienceLevel::main;
+                reset_menu();
+            }
+            break;
+        case AudienceLevel::counter:
+            if (pending_) {
+                sim::Command command = *pending_;
+                std::get<sim::ProposeTreaty>(command.order).accept_counter = entry == 0;
+                send_and_show(command, false);
+            }
+            break;
+    }
+}
+
 Transition AudienceScreen::handle(const InputEvent& event) {
     const auto entrance = static_cast<std::int32_t>(kAudienceEntranceFrames);
+    if (closing_ && (event.type == InputEvent::Type::key_down ||
+                     (event.type == InputEvent::Type::mouse_down && event.button == MouseButton::left))) {
+        return Transition::pop();  // the audience was announced to be over
+    }
     if (event.type == InputEvent::Type::key_down) {
         if (state_.frame < entrance - 1) {
             state_.frame = entrance - 1;  // a key skips the entrance
             return Transition::stay();
         }
         if (event.key == Key::escape) {
+            if (state_.level != AudienceLevel::main && state_.level != AudienceLevel::counter) {
+                state_.level = AudienceLevel::main;  // back out of a submenu
+                reset_menu();
+                return Transition::stay();
+            }
             return Transition::pop();
         }
     }
     if (event.type == InputEvent::Type::mouse_move || event.type == InputEvent::Type::mouse_down) {
-        const bool menu = view_.talks && state_.frame >= entrance;
-        const std::size_t count = std::min(view_.entry_count, sim::kAudienceEntries);
+        const bool menu = (view_.talks || state_.level != AudienceLevel::main) && state_.frame >= entrance;
+        const std::size_t count = entry_count();
         for (std::size_t i = 0; menu && i < count; ++i) {
             const render::Rect field{kHeadingX, kEntryY + static_cast<std::int32_t>(i) * kEntryPitch - 2, 180, 19};
-            if (!field.contains(event.pos) || !view_.enabled[i]) {
+            if (!field.contains(event.pos) || !entry_enabled(i)) {
                 continue;
             }
             state_.selected = static_cast<std::int32_t>(i);
-            if (event.type == InputEvent::Type::mouse_down && event.button == MouseButton::left &&
-                i + 1 == count) {          // the last entry of both menus is "good bye"
-                return Transition::pop();  // the other entries would send a proposal: not in the read-only scene
+            if (event.type == InputEvent::Type::mouse_down && event.button == MouseButton::left) {
+                if (state_.level == AudienceLevel::main &&
+                    i + 1 == count) {  // the last entry of both menus: "good bye"
+                    return Transition::pop();
+                }
+                if (handlers_.send) {
+                    choose(i);
+                }
+                return Transition::stay();
             }
         }
         if (event.type == InputEvent::Type::mouse_down && state_.frame < entrance - 1) {

@@ -3,6 +3,7 @@
 #include "openmoo2/save/races_screen.hpp"
 
 #include <algorithm>
+#include <array>
 
 #include "openmoo2/save/colony_state.hpp"
 #include "openmoo2/save/game_state.hpp"
@@ -114,6 +115,7 @@ Expected<sim::AudienceView, SaveError> to_audience_view(const SaveFile& save, si
     }
     const Player& me = save.players[viewer];
     const Player& them = save.players[other];
+    view.viewer = static_cast<std::uint8_t>(viewer);
     view.empire = static_cast<std::uint8_t>(other);
     view.race = them.raw[kPlayerRaceOffset];
     view.colour = them.raw[kPlayerColourOffset];
@@ -143,6 +145,12 @@ Expected<sim::AudienceView, SaveError> to_audience_view(const SaveFile& save, si
         propose = propose || dip.can_change_treaty(a, b, kind) != 0;
     }
     e[static_cast<std::size_t>(sim::AudienceEntry::propose_treaty)] = propose;
+    constexpr std::array<int, 5> kTreatyKinds{7, 8, 3, 1, 2};  // the submenu's order
+    for (std::size_t k = 0; k < kTreatyKinds.size(); ++k) {
+        view.treaty_enabled[k] = dip.can_change_treaty(a, b, kTreatyKinds[k]) != 0;
+    }
+    view.break_enabled = {me.raw[kPlayerTradeFlagOffset + other] == 1, me.raw[kPlayerResearchFlagOffset + other] == 1,
+                          s16_at(me, kPlayerTributeOffset + 2 * other) > 0, treaty == 1, treaty == 2};
     e[static_cast<std::size_t>(sim::AudienceEntry::break_treaty)] =
         me.raw[kPlayerTradeFlagOffset + other] == 1 || me.raw[kPlayerResearchFlagOffset + other] == 1 ||
         s16_at(me, kPlayerTributeOffset + 2 * other) > 0 || treaty == 1 || treaty == 2;
@@ -195,6 +203,15 @@ Expected<sim::ReportView, SaveError> to_report_view(const SaveFile& save, std::s
         }
     }
     return view;
+}
+
+Expected<sim::CommandResult, SaveError> preview_command(const SaveFile& save, const sim::TurnRules& rules,
+                                                        const sim::Command& command, std::string_view name) {
+    auto state = to_turn_state(save, name);
+    if (!state) {
+        return Unexpected<SaveError>{state.error()};
+    }
+    return sim::apply_command(*state, rules, command);
 }
 
 }  // namespace openmoo2::save
