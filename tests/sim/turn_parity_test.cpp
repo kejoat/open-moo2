@@ -232,6 +232,10 @@ void check_after_turn(const std::string& name, const Snapshot& before, const Tur
             }
         }
     }
+    // Report probe (#191): where the original's after-save has the bit of an empire set, ours has it set too (the
+    // original sets it in the turn only once no report is pending; the remake never has pending ones).
+    INFO(name << ": reports_done");
+    CHECK((ours.reports_done & orig.reports_done) == orig.reports_done);
     // History block (step 50, #177): the write position, the four scales and every graph array of every empire.
     INFO(name << ": history block");
     CHECK(ours.history_index == orig.history_index);

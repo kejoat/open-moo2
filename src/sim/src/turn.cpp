@@ -821,9 +821,30 @@ TurnReport run_turn(TurnState& ts, const TurnRules& rules, const TurnHooks& hook
     ts.rng.set_log(nullptr);
     if (rep.ok) {
         ++ts.stardate;
+        update_reports_done(ts);
         sync_shells(ts);
     }
     return rep;
+}
+
+void update_reports_done(TurnState& ts) {
+    if (ts.stardate == 35000) {
+        return;  // the probe does nothing at the start of the game
+    }
+    for (int p = 0; p < ts.num_players && p < 8; ++p) {
+        const std::uint8_t bit = static_cast<std::uint8_t>(1U << p);
+        if ((ts.reports_done & bit) != 0 || ts.players.u8(p, kCtl) != kHumanCtl) {
+            continue;
+        }
+        // The research-target check of the original (state 3 of tech 0 and no target chosen) is left out: the
+        // remake has no research choice screen yet and its new games start without a target, which would keep the
+        // bit 0 forever and make the original refuse the save's random state.
+        const bool pending = ts.players.u8(p, 0x30) != 0 || ts.players.u8(p, 0x5A1) != 0xFF ||
+                             (ts.players.u8(p, 0x155) == 3 && ts.players.u8(p, 0x8DD) == 0);
+        if (!pending) {
+            ts.reports_done = static_cast<std::uint8_t>(ts.reports_done | bit);
+        }
+    }
 }
 
 }  // namespace openmoo2::sim

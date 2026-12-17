@@ -215,3 +215,23 @@ TEST_CASE("turn: the empire flags are cleared at step 18 and set by a negative i
     CHECK(t.interesting[2] == 0);
     CHECK(t.interesting[7] == 0);
 }
+
+TEST_CASE("turn: the report probe sets the bit of a human empire once nothing is pending (#191)",
+          "[sim][turn][reports]") {
+    TurnState t = empty_state();
+    t.num_players = 2;
+    t.players.w8(0, 0x28, 100);  // human
+    t.players.w8(1, 0x28, 3);    // AI
+    t.players.w8(0, 0x5A1, 0xFF);
+    t.players.w8(1, 0x5A1, 0xFF);
+    t.stardate = 35000;
+    update_reports_done(t);
+    CHECK(t.reports_done == 0);  // not at the start of the game
+    t.stardate = 35001;
+    t.players.w8(0, 0x5A1, 2);  // a leader offer is pending
+    update_reports_done(t);
+    CHECK(t.reports_done == 0);
+    t.players.w8(0, 0x5A1, 0xFF);
+    update_reports_done(t);
+    CHECK(t.reports_done == 1);  // only the human empire
+}
