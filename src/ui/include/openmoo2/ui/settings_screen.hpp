@@ -79,6 +79,8 @@ public:
 private:
     Transition close();
     void changed();
+    // The original's values for everything on the screen; the language and the remembered rule choice stay.
+    void reset_to_defaults();
 
     std::shared_ptr<const render::FontSet> fonts_;
     ComfortSettings values_;

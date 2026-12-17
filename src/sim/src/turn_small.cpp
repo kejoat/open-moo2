@@ -209,7 +209,9 @@ void star_discoveries(TurnState& ts, const TurnSmallRules& r, const StarPresence
     for (int s = ts.num_stars - 1; s >= 0; --s) {
         // A claimed marker of an earlier turn goes away together with the planet specials of the star.
         if (ts.stars.u8(s, kStSpecial) >= 50) {
-            for (int slot = 4; slot >= 0; --slot) {
+            // 1.31 wipes the planet specials of the star here too (fix.specials.claimed_system_keeps_planets keeps
+            // them).
+            for (int slot = 4; slot >= 0 && !r.fix_claimed_system_keeps_planets; --slot) {
                 const int p = ts.stars.i16(s, kStOrbit + 2 * slot);
                 if (p != -1) {
                     ts.planets.w8(p, kPlSpecial, 0);

@@ -32,7 +32,11 @@ struct ResearchRules {
     std::array<std::int32_t, kResearchTiers> tier_factor{};
     std::array<std::int32_t, kResearchColumns> column_chain_start{};  // first field of the chain of branch 1..8
     std::array<std::int32_t, kResearchColumns> column_order{};        // branch shown at screen position 1..8
-    std::int32_t hyper_step = 0;                                      // extra cost of a repeatable field per completion
+    // Rule fixes (#194, docs/design/rule-options.md): off = the original 1.31; set per game by apply_rule_fixes, never
+    // read from the rule files (so they are not part of the rule set hash).
+    bool fix_chain_self_loop = false;             // fix.research.chain_self_loop
+    bool fix_ai_pick_nothing_finishable = false;  // fix.research.ai_pick_nothing_finishable
+    std::int32_t hyper_step = 0;                  // extra cost of a repeatable field per completion
     // Derived like the original's start-up code: the apps of every field in ascending app id order, 4 slots, 0 = empty.
     std::array<std::array<std::int32_t, 4>, kResearchFields> field_apps{};
 

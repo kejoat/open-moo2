@@ -69,7 +69,7 @@ constexpr std::array<RuleOptionDef, 45> kRegistry{{
      "defined value.",
      "1.31: Der zweite Ratskandidat behält einen alten (beim ersten Treffen ungesetzten) Wert, wenn sich niemand "
      "qualifiziert. Fix: ein definierter Wert."},
-    {"fix.design.miniaturization_loop", F, true, false, "Miniaturization chain loop",
+    {"fix.design.miniaturization_loop", F, true, true, "Miniaturization chain loop",
      "Schleife der Miniaturisierungskette",
      "1.31: a ship design that asks for the self-linked research field never leaves the miniaturization chain. Fix: "
      "the chain ends.",
@@ -134,7 +134,7 @@ constexpr std::array<RuleOptionDef, 45> kRegistry{{
      "the count. Fix: it prints the real count.",
      "1.31: Die Kolonieschiff-Mehrzahlzeile des Flotten-Tooltips zeigt eine Restzahl aus dem Textpuffer statt der "
      "Anzahl. Fix: Sie zeigt die echte Anzahl."},
-    {"fix.research.ai_pick_nothing_finishable", F, true, false, "AI research pick with nothing finishable",
+    {"fix.research.ai_pick_nothing_finishable", F, true, true, "AI research pick with nothing finishable",
      "KI-Forschungswahl ohne Abschließbares",
      "1.31: with no finishable technology at any limit the AI pick widens its limit for ever. Fix: it picks nothing.",
      "1.31: Gibt es keine abschließbare Technologie, weitet die KI-Wahl ihre Grenze endlos aus. Fix: Sie wählt "
@@ -144,11 +144,11 @@ constexpr std::array<RuleOptionDef, 45> kRegistry{{
      "intended behaviour. Changes AI research.",
      "1.31: Die KI vergleicht das Stufengewicht mit der Rivalenstufe und nutzt die Forschungssumme von Spieler 0 für "
      "jede KI. Fix: beabsichtigtes Verhalten. Ändert die KI-Forschung."},
-    {"fix.research.chain_self_loop", F, true, false, "Research chain self loop", "Selbstschleife der Forschungskette",
+    {"fix.research.chain_self_loop", F, true, true, "Research chain self loop", "Selbstschleife der Forschungskette",
      "1.31: a research chain through the self-linked field (or field 0) loops for ever. Fix: the walk stops.",
      "1.31: Eine Forschungskette über das auf sich selbst verweisende Feld (oder Feld 0) läuft endlos. Fix: Der Lauf "
      "stoppt."},
-    {"fix.specials.claimed_system_keeps_planets", F, true, false, "Claiming a special keeps planet specials",
+    {"fix.specials.claimed_system_keeps_planets", F, true, true, "Claiming a special keeps planet specials",
      "Beanspruchte Besonderheit lässt Planetenbesonderheiten",
      "1.31: the turn after a ship claims a system special, the reset wipes the specials of that system's planets. Fix: "
      "they stay.",
@@ -369,6 +369,26 @@ Expected<std::vector<std::string>, std::string> validate_rule_options(std::span<
         }
     }
     return enabled;
+}
+
+std::vector<std::string> sanitize_rule_options(std::span<const RuleOptionDef> registry, RuleMode mode,
+                                               std::vector<std::string> remembered, std::size_t* dropped) {
+    std::sort(remembered.begin(), remembered.end());
+    remembered.erase(std::unique(remembered.begin(), remembered.end()), remembered.end());
+    std::vector<std::string> kept;
+    std::size_t gone = 0;
+    for (std::string& id : remembered) {
+        const RuleOptionDef* d = find_rule_option(registry, id);
+        if (d != nullptr && selectable_in(*d, mode)) {
+            kept.push_back(std::move(id));
+        } else {
+            ++gone;
+        }
+    }
+    if (dropped != nullptr) {
+        *dropped = gone;
+    }
+    return kept;
 }
 
 std::string check_registry(std::span<const RuleOptionDef> registry) {

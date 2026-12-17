@@ -109,7 +109,42 @@ bool inside(const render::Rect& r, render::Point p) {
     return p.x >= r.x && p.y >= r.y && p.x < r.x + r.w && p.y < r.y + r.h;
 }
 
-std::string_view row_label(SettingsRow r) {
+std::string_view row_label(SettingsRow r, Language lang) {
+    if (lang == Language::german) {
+        switch (r) {
+            case SettingsRow::music_volume:
+                return "Musiklautstärke";
+            case SettingsRow::effects_volume:
+                return "Lautstärke der Effekte";
+            case SettingsRow::voice_volume:
+                return "Sprachlautstärke";
+            case SettingsRow::fade_speed:
+                return "Überblendungen";
+            case SettingsRow::animation_speed:
+                return "Animationstempo";
+            case SettingsRow::skip_intro:
+                return "Intro überspringen";
+            case SettingsRow::auto_save_every_turn:
+                return "Automatisch speichern";
+            case SettingsRow::video_letterbox:
+                return "Videos vergrößern";
+            case SettingsRow::overlay_scan_range:
+                return "Karte: Scanreichweite";
+            case SettingsRow::overlay_colony_badges:
+                return "Karte: Kolonieanzahl";
+            case SettingsRow::overlay_fleet_ships:
+                return "Karte: Schiffszahlen";
+            case SettingsRow::overlay_arrivals:
+                return "Karte: Ankunftsrunden";
+            case SettingsRow::overlay_list_growth:
+                return "Liste: Wachstum";
+            case SettingsRow::defaults:
+                return "Standard";
+            case SettingsRow::close:
+                return "Schließen";
+        }
+        return {};
+    }
     switch (r) {
         case SettingsRow::music_volume:
             return "Music volume";
@@ -259,6 +294,14 @@ SettingsScreen::SettingsScreen(std::shared_ptr<const render::FontSet> fonts, Com
                                SettingsHandler handler)
     : fonts_(std::move(fonts)), values_(initial), handler_(std::move(handler)) {}
 
+void SettingsScreen::reset_to_defaults() {
+    ComfortSettings fresh = default_comfort_settings();
+    fresh.language = values_.language;
+    fresh.last_rules_classic = values_.last_rules_classic;
+    fresh.last_rules_remake = values_.last_rules_remake;
+    values_ = std::move(fresh);
+}
+
 void SettingsScreen::changed() {
     if (handler_) {
         handler_(values_, false);
@@ -305,7 +348,7 @@ Transition SettingsScreen::handle(const InputEvent& e) {
                     return close();
                 }
                 if (selected_ == SettingsRow::defaults) {
-                    values_ = default_comfort_settings();
+                    reset_to_defaults();
                     changed();
                 } else if (is_box(selected_)) {
                     bool* f = flag_of(values_, selected_);
@@ -353,7 +396,7 @@ Transition SettingsScreen::handle(const InputEvent& e) {
             return close();
         }
         if (*row == SettingsRow::defaults) {
-            values_ = default_comfort_settings();
+            reset_to_defaults();
             changed();
             return Transition::stay();
         }
@@ -399,18 +442,21 @@ void SettingsScreen::draw(Surface& s) {
     };
     frame(kSettingsPanel, kBorder);
 
+    const bool de = values_.language == Language::german;
+    // The remake's own texts are UTF-8; the fonts get Latin-1 codes with composed umlauts
+    // (render::with_composed_umlauts).
     const auto text = [&](render::Point at, std::string_view str, std::uint8_t colour) {
         render::TextStyle ts;
         ts.font = kFont;
         ts.colours.fill(colour);
-        render::draw_text(fb, *fonts_, ts, at, str, nullptr);
+        render::draw_text(fb, *fonts_, ts, at, render::utf8_to_font_text(str), nullptr);
     };
     const auto width = [&](std::string_view str) {
         render::TextStyle ts;
         ts.font = kFont;
-        return render::text_width(*fonts_, ts, str);
+        return render::text_width(*fonts_, ts, render::utf8_to_font_text(str));
     };
-    const std::string_view title = "Settings";
+    const std::string_view title = de ? "Einstellungen" : "Settings";
     text({kSettingsPanel.x + (kSettingsPanel.w - width(title)) / 2, kSettingsPanel.y + 14}, title, kAccent);
     fb.fill_rect({kSettingsPanel.x + 20, kSettingsPanel.y + 38, kSettingsPanel.w - 40, 1}, kBorder);
 
@@ -421,7 +467,7 @@ void SettingsScreen::draw(Surface& s) {
         if (row == SettingsRow::defaults || row == SettingsRow::close) {
             fb.fill_rect(band, focus ? kFocus : kButton);
             frame(band, focus ? kAccent : kBorder);
-            const std::string_view label = row_label(row);
+            const std::string_view label = row_label(row, values_.language);
             text({band.x + (band.w - width(label)) / 2, band.y + 7}, label, kText);
             continue;
         }
@@ -429,7 +475,7 @@ void SettingsScreen::draw(Surface& s) {
             fb.fill_rect(band, kFocus);
         }
         const int ty = band.y + 6;
-        text({kLabelX, ty}, row_label(row), focus ? kText : kTextDim);
+        text({kLabelX, ty}, row_label(row, values_.language), focus ? kText : kTextDim);
         if (is_slider(row)) {
             const int v = volume_of(values_, row);
             const render::Rect track = settings_volume_track();
@@ -445,7 +491,10 @@ void SettingsScreen::draw(Surface& s) {
             for (std::size_t c = 0; c < kFadeChoices.size(); ++c) {
                 render::Rect r = settings_choice_rect(c);
                 r.y = band.y + 4;
-                const std::string_view label = fade ? kFadeChoices[c].label : kAnimationChoices[c].label;
+                static constexpr std::array<std::string_view, 4> kFadeDe{"Aus", "Ruhig", "Normal", "Flott"};
+                static constexpr std::array<std::string_view, 4> kAnimationDe{"Ruhig", "Normal", "Flott", "Rasant"};
+                const std::string_view label = de ? (fade ? kFadeDe[c] : kAnimationDe[c])
+                                                  : (fade ? kFadeChoices[c].label : kAnimationChoices[c].label);
                 fb.fill_rect(r, c == sel ? kFill : kTrack);
                 text({r.x + (r.w - width(label)) / 2, r.y + 3}, label, c == sel ? kBackdrop : kTextDim);
             }
@@ -458,11 +507,16 @@ void SettingsScreen::draw(Surface& s) {
             if (on) {
                 fb.fill_rect({box.x + 4, box.y + 4, 8, 8}, kFill);
             }
-            text({box.x + 26, ty}, on ? "On" : "Off", on ? kText : kTextDim);
+            text({box.x + 26, ty}, on ? (de ? "An" : "On") : (de ? "Aus" : "Off"), on ? kText : kTextDim);
         }
     }
-    text({kLabelX, kButtonY - 24}, "Overlays show more information and never change a result.", kTextDim);
-    text({kLabelX, kButtonY - 12}, "Intro and video scaling apply at the next start.", kTextDim);
+    text({kLabelX, kButtonY - 24},
+         de ? "Überlagerungen zeigen mehr Informationen und ändern nie ein Ergebnis."
+            : "Overlays show more information and never change a result.",
+         kTextDim);
+    text({kLabelX, kButtonY - 12},
+         de ? "Intro und Videogröße gelten ab dem nächsten Start." : "Intro and video scaling apply at the next start.",
+         kTextDim);
 }
 
 }  // namespace openmoo2::ui

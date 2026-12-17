@@ -67,6 +67,13 @@ enum class RulePreset : std::uint8_t { none, all, recommended, custom };
 [[nodiscard]] Expected<std::vector<std::string>, std::string> validate_rule_options(
     std::span<const RuleOptionDef> registry, RuleMode mode, std::vector<std::string> enabled);
 
+// A remembered choice for the next game (#194): keeps the ids that are selectable in `mode` (known, offered,
+// implemented), sorted and without duplicates; drops the others (an option that was removed, became a stub or belongs
+// to the other mode) and counts them in `dropped`.
+[[nodiscard]] std::vector<std::string> sanitize_rule_options(std::span<const RuleOptionDef> registry, RuleMode mode,
+                                                             std::vector<std::string> remembered,
+                                                             std::size_t* dropped = nullptr);
+
 // "modified rules": any option on. With none on, the game has exactly the vanilla rule set (its hash is the
 // Classic rule set hash: options change no table, they are in the sidecar's option list).
 [[nodiscard]] inline bool rules_modified(const std::vector<std::string>& enabled) noexcept {

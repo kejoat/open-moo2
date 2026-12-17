@@ -15,6 +15,7 @@
 #include <string>
 #include <vector>
 
+#include "openmoo2/core/comfort_settings.hpp"
 #include "openmoo2/core/expected.hpp"
 #include "openmoo2/formats/palette_entry.hpp"
 #include "openmoo2/render/text.hpp"
@@ -42,7 +43,8 @@ struct RulesArt {
     std::shared_ptr<const formats::PaletteEntry> pointer_images{};
     std::array<std::uint8_t, rc_count> colours{
         {0, 1, 2, 3, 4, 5, 6, 7}};  // nearest palette entries of the wanted colours
-    std::shared_ptr<const render::FontSet> fonts{};
+    std::shared_ptr<const render::FontSet>
+        fonts{};  // the game's fonts plus composed umlauts (render::with_composed_umlauts)
 };
 
 [[nodiscard]] Expected<std::shared_ptr<const RulesArt>, std::string> load_rules_art(Assets& assets);
@@ -61,6 +63,8 @@ struct RulesState {
     std::optional<std::size_t> cursor{};          // row (index into the page's list) that the help line describes
     std::optional<std::size_t> pressed_button{};  // 0 back, 1 accept
     std::string note{};                           // one line under the list (why a click did nothing)
+    bool dragging_thumb = false;                  // the scroll bar's thumb follows the pointer (#197)
+    std::int32_t drag_offset = 0;                 // pointer y minus thumb top at the press
 };
 
 class RulesScreen final : public Screen {
@@ -68,7 +72,7 @@ public:
     using Accept = std::function<Transition(const std::vector<std::string>&)>;
     // `registry` must outlive the screen (the built-in one is static). `initial` is validated by the caller.
     RulesScreen(std::shared_ptr<const RulesArt> art, std::span<const sim::RuleOptionDef> registry, sim::RuleMode mode,
-                std::vector<std::string> initial, Accept accept);
+                std::vector<std::string> initial, Accept accept, Language language = Language::english);
     [[nodiscard]] std::string_view name() const noexcept override { return "rules"; }
     Transition handle(const InputEvent& event) override;
     void draw(Surface& surface) override;
@@ -78,12 +82,16 @@ public:
     [[nodiscard]] std::vector<const sim::RuleOptionDef*> page_rows() const;
     void set_preset(sim::RulePreset preset);
     void toggle(const sim::RuleOptionDef& def);
+    // Scrolls the list by `rows` (positive = down), clamped; the mouse wheel and the scroll bar use it.
+    void scroll_by(std::int32_t rows);
+    [[nodiscard]] Language language() const noexcept { return language_; }
 
 private:
     Transition click(render::Point p);
     std::shared_ptr<const RulesArt> art_;
     std::span<const sim::RuleOptionDef> registry_;
     Accept accept_;
+    Language language_ = Language::english;
     RulesState state_{};
 };
 
@@ -92,5 +100,11 @@ private:
 [[nodiscard]] render::Rect rules_tab_rect(std::size_t index);     // 0 bug fixes, 1 rule changes
 [[nodiscard]] render::Rect rules_row_rect(std::size_t visible_row);
 [[nodiscard]] render::Rect rules_button_rect(std::size_t index);  // 0 back, 1 accept
+// The scroll bar at the right edge of the list (#197): the track, and the thumb for `first` of `total` rows (the whole
+// track when everything is visible). `rules_first_for_thumb_top` maps a thumb top back to the first visible row.
+[[nodiscard]] render::Rect rules_scroll_track_rect();
+[[nodiscard]] render::Rect rules_scroll_thumb_rect(std::size_t first, std::size_t total);
+[[nodiscard]] std::size_t rules_first_for_thumb_top(std::int32_t thumb_top, std::size_t total);
+inline constexpr std::int32_t kRulesWheelRows = 3;  // rows per wheel notch
 
 }  // namespace openmoo2::ui

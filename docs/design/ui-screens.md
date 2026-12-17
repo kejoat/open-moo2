@@ -254,6 +254,9 @@ screen looks up in the **new-game palette** (FONTS.LBX palette 9) with the origi
 original's mouse pointers and fonts keep working in Classic and Modern presentation alike, and text uses the
 original's fonts (body font 2, title font 4). They are 640x480 like every screen, take input as `InputEvent`s and are
 tested with synthetic art (no game data). Details of the window: [`rule-options.md`](rule-options.md).
+Their texts exist in English and German (UTF-8 in the source; umlauts are composed glyphs, see "Language and umlauts" there);
+the mouse wheel is an input event of its own (`InputEvent::Type::mouse_wheel`, delivered with the middle button so that
+screens that only look for the left button ignore it; input script command `wheel`).
 
 ## The tactical combat screen (#185)
 

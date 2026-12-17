@@ -3,6 +3,7 @@
 // The rule option registry, presets and validation (#165, #156, docs/design/rule-options.md).
 #include "openmoo2/sim/rule_options.hpp"
 
+#include <algorithm>
 #include <array>
 #include <catch2/catch_test_macros.hpp>
 
@@ -24,21 +25,25 @@ TEST_CASE("rule options: the built-in registry is well formed, stubs refuse", "[
     const auto reg = rule_option_registry();
     CHECK(check_registry(reg).empty());
     CHECK(reg.size() >= 30);
-    // fix.popup.colony_ship_count and the map generator options (opt.galaxy.*) have code so far; every other entry
-    // is a stub (ADR 0006: enabling needs the verified Classic behaviour and the rule).
+    // These fixes and the map generator options (opt.galaxy.*) have code so far; every other entry is a stub (ADR
+    // 0006: enabling needs the verified Classic behaviour and the rule).
+    const std::vector<std::string> implemented_fixes{
+        "fix.design.miniaturization_loop", "fix.popup.colony_ship_count", "fix.research.ai_pick_nothing_finishable",
+        "fix.research.chain_self_loop", "fix.specials.claimed_system_keeps_planets"};
     for (const auto& d : reg) {
-        CHECK((d.implemented == (d.id == "fix.popup.colony_ship_count" || d.id.starts_with("opt.galaxy."))));
+        const bool listed =
+            std::find(implemented_fixes.begin(), implemented_fixes.end(), d.id) != implemented_fixes.end();
+        CHECK((d.implemented == (listed || d.id.starts_with("opt.galaxy."))));
     }
     for (const RuleMode m : {RuleMode::classic, RuleMode::remake}) {
         CHECK(preset_options(reg, m, RulePreset::none).empty());
-        const std::vector<std::string> only{"fix.popup.colony_ship_count"};
-        CHECK(preset_options(reg, m, RulePreset::recommended) == only);
-        CHECK(validate_rule_options(reg, m, only));
-        const auto r = validate_rule_options(reg, m, {"fix.specials.claimed_system_keeps_planets"});
+        CHECK(preset_options(reg, m, RulePreset::recommended) == implemented_fixes);
+        CHECK(validate_rule_options(reg, m, implemented_fixes));
+        const auto r = validate_rule_options(reg, m, {"fix.combat.damage_quirks"});
         REQUIRE_FALSE(r);
         CHECK(r.error().find("not implemented yet") != std::string::npos);
     }
-    CHECK(preset_options(reg, RuleMode::classic, RulePreset::all).size() == 1);
+    CHECK(preset_options(reg, RuleMode::classic, RulePreset::all) == implemented_fixes);
     // The map generator options are game setup, not enhancements: in no preset, but selectable in Remake only.
     const auto gal = validate_rule_options(reg, RuleMode::remake, {"opt.galaxy.no_orion", "opt.galaxy.no_wormholes"});
     REQUIRE(gal);
@@ -48,6 +53,19 @@ TEST_CASE("rule options: the built-in registry is well formed, stubs refuse", "[
     CHECK(validate_rule_options(reg, RuleMode::classic, {"opt.view.cloaked_ships_stay_hidden"})
               .error()
               .find("not offered in Classic") != std::string::npos);
+}
+
+TEST_CASE("rule options: a remembered choice keeps what can still be enabled", "[sim][rules]") {
+    const std::span<const RuleOptionDef> reg{kTest};
+    std::size_t dropped = 99;
+    // Known ids stay (sorted, once); unknown, stub and wrong-mode ids go.
+    const auto kept = sanitize_rule_options(
+        reg, RuleMode::classic, {"opt.area.c", "fix.area.b", "fix.nope.x", "fix.area.a", "fix.area.b", "opt.area.d"},
+        &dropped);
+    CHECK(kept == std::vector<std::string>{"fix.area.a", "fix.area.b"});
+    CHECK(dropped == 3);
+    CHECK(sanitize_rule_options(reg, RuleMode::remake, {"opt.area.c"}) == std::vector<std::string>{"opt.area.c"});
+    CHECK(sanitize_rule_options(reg, RuleMode::remake, {}).empty());
 }
 
 TEST_CASE("rule options: registry checks catch bad entries", "[sim][rules]") {

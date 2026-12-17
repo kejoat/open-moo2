@@ -73,6 +73,15 @@ ParseResult parse_options(std::span<const std::string_view> args) {
             if (result.error.empty() && o.settings_file.empty()) {
                 result.error = "--settings needs a file name";
             }
+        } else if (a == "--language") {
+            const std::string_view v = value();
+            if (v == "en") {
+                o.language = Language::english;
+            } else if (v == "de") {
+                o.language = Language::german;
+            } else if (result.error.empty()) {
+                result.error = std::format("--language needs 'en' or 'de', got '{}'", v);
+            }
         } else if (a == "--settings-screen") {
             o.settings_screen = true;
         } else if (a == "--help" || a == "-h") {
@@ -290,6 +299,8 @@ std::string_view usage_text() noexcept {
            "  --video-letterbox  Modern: scale videos up to the largest size that fits the screen\n"
            "  --settings FILE  comfort settings file (default: settings.ini in the per-user config folder, see\n"
            "                   docs/design/settings.md; headless runs read none unless this is given)\n"
+           "  --language L     language of the game's own windows (Rules window, settings): en or de\n"
+           "                   (default: the language setting of the settings file, else en)\n"
            "  --settings-screen  open the settings screen at the start (Modern; F10 opens it in the game)\n"
            "  --mute           no sound\n"
            "  --headless       dummy video driver, no sound, software renderer (tests)\n"

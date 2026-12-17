@@ -31,6 +31,9 @@ struct TurnSmallRules {
     std::array<std::int32_t, 2> discovery_cash{};
     // Marker base of a claimed special: specials 2, 3, 7, 8 and 10 become base + empire.
     std::array<std::int32_t, 5> discovery_marker{};
+    // fix.specials.claimed_system_keeps_planets (set per game, not read from files): the reset of a claimed marker
+    // leaves the planet specials of the star alone.
+    bool fix_claimed_system_keeps_planets = false;
 
     [[nodiscard]] static Expected<TurnSmallRules, std::string> from_rule_file(const RuleFile& file);
 };

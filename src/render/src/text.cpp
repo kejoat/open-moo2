@@ -77,6 +77,102 @@ Expected<FontSet, formats::GfxError> make_font_set(const formats::FontFile& file
     return set;
 }
 
+FontSet with_composed_umlauts(FontSet fonts) {
+    struct Composed {
+        std::uint8_t code;
+        std::uint8_t base;
+    };
+    constexpr std::array<Composed, 6> kCodes{
+        {{0xC4, 'A'}, {0xD6, 'O'}, {0xDC, 'U'}, {0xE4, 'a'}, {0xF6, 'o'}, {0xFC, 'u'}}};
+    for (FontFace& face : fonts.faces) {
+        for (const Composed& c : kCodes) {
+            const std::vector<GlyphPixel>& base = face.glyphs[c.base];
+            if (face.advance[c.code] != 0 || !face.glyphs[c.code].empty() || base.empty()) {
+                continue;
+            }
+            std::int16_t top = base.front().y;
+            std::int16_t left = base.front().x;
+            std::int16_t right = base.front().x;
+            std::uint8_t slot = base.front().slot;
+            for (const GlyphPixel& p : base) {
+                if (p.y < top) {
+                    top = p.y;
+                    slot = p.slot;
+                }
+                left = std::min(left, p.x);
+                right = std::max(right, p.x);
+            }
+            std::vector<GlyphPixel> glyph = base;
+            const auto dot_y = static_cast<std::int16_t>(top - 2);
+            const auto mid = static_cast<std::int16_t>((left + right) / 2);
+            const auto gap = static_cast<std::int16_t>(right - left >= 5 ? 2 : 1);
+            glyph.push_back({static_cast<std::int16_t>(mid - gap), dot_y, slot});
+            glyph.push_back({static_cast<std::int16_t>(mid + gap), dot_y, slot});
+            face.glyphs[c.code] = std::move(glyph);
+            face.advance[c.code] = face.advance[c.base];
+        }
+    }
+    return fonts;
+}
+
+std::string utf8_to_font_text(std::string_view utf8) {
+    std::string out;
+    for (std::size_t i = 0; i < utf8.size();) {
+        const auto b = static_cast<std::uint8_t>(utf8[i]);
+        if (b < 0x80) {
+            out += static_cast<char>(b);
+            ++i;
+            continue;
+        }
+        const std::size_t len = b >= 0xF0 ? 4 : b >= 0xE0 ? 3 : b >= 0xC0 ? 2 : 1;
+        std::uint32_t cp = len == 4 ? (b & 0x07U) : len == 3 ? (b & 0x0FU) : len == 2 ? (b & 0x1FU) : 0xFFFDU;
+        for (std::size_t k = 1; k < len && i + k < utf8.size(); ++k) {
+            cp = (cp << 6) | (static_cast<std::uint8_t>(utf8[i + k]) & 0x3FU);
+        }
+        i += len;
+        switch (cp) {
+            case 0xC4:
+                out += static_cast<char>(0xC4);
+                break;
+            case 0xD6:
+                out += static_cast<char>(0xD6);
+                break;
+            case 0xDC:
+                out += static_cast<char>(0xDC);
+                break;
+            case 0xE4:
+                out += static_cast<char>(0xE4);
+                break;
+            case 0xF6:
+                out += static_cast<char>(0xF6);
+                break;
+            case 0xFC:
+                out += static_cast<char>(0xFC);
+                break;
+            case 0xDF:
+                out += "ss";
+                break;
+            case 0x2013:
+            case 0x2014:
+                out += '-';
+                break;
+            case 0x2018:
+            case 0x2019:
+                out += '\'';
+                break;
+            case 0x201C:
+            case 0x201D:
+            case 0x201E:
+                out += '"';
+                break;
+            default:
+                out += '?';
+                break;
+        }
+    }
+    return out;
+}
+
 std::int32_t text_width(const FontSet& fonts, const TextStyle& style, std::span<const std::uint8_t> text) noexcept {
     const FontFace& face = fonts.faces[std::min<std::size_t>(style.font, formats::kFontCount - 1)];
     const std::int32_t hspace = hspace_of(face, style);

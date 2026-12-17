@@ -13,6 +13,8 @@ starts, ADR 0006), never stored in a save or its sidecar, and never touch parity
 | `voice_volume` | 0..100 % | 100 | voices; stored now, applies when voices play | `ComfortSettings` (no voice playback exists yet) |
 | `fade_speed` | 0 or 25..400 % | 100 | speed of the fades between screens (docs/re/new-game.md "Fades"); 0 = no fades, a transition happens at once | `ui::ScreenStack::set_fade_speed` |
 | `animation_speed` | 25..400 % | 100 | the screen clock (blinking, animations): the top screen gets `speed/100` clock steps per tick; videos keep their own time (`Screen::scales_with_animation_speed`) | `ui::ScreenStack::set_animation_speed` |
+| `language` | `en`, `de` | `en` | language of the remake's own windows (Rules window, settings screen); `--language` overrides it and is never written back; kept in Classic | `app::run` -> `Session::language`, `ui::RulesScreen`, `ui::SettingsScreen` |
+| `last_rules_classic`, `last_rules_remake` | comma separated rule option ids (empty = none) | absent | the player's last rule choice per mode, written when the Rules window is accepted and offered again next time (#194, `rule-options.md`); only pre-selects, never part of a save; kept in Classic | `Session::remember_rules`, `app/new_game.cpp` |
 | `skip_intro` | true/false | false | no start-up videos (`--skip-intro` does the same) | `Options::skip_intro` |
 | `auto_save_every_turn` | true/false | false | an own slot `AUTOSAVE.GAM` (+ sidecar) written **before every turn end**, on top of the original's slot-10 cadence (every 4th turn, `--auto-save-dir`). Folder: `--auto-save-dir`, else `.../OpenMOO2/saves` next to the data folder. A write failure is logged, the turn goes on | `Session::turn_save_dir`, `app::end_turn` |
 | `video_letterbox` | true/false | false | videos scaled to the largest size that fits (#57; `--video-letterbox` does the same) | `Options::video_letterbox` |
@@ -58,8 +60,9 @@ Keys: Up/Down/Tab move the focus, Left/Right step the value, Space/Enter switch 
 button, Escape or F10 close. Mouse: click or drag a slider, click a choice or box, buttons. Volumes step by 10, speeds
 choose from Off/Slow/Normal/Fast (a hand-edited value in between steps to the next listed one). Changes apply live
 (volume of videos, fades, animation speed, the auto-save folder); skip intro and video scaling apply at the next start.
-**Defaults** restores the original's values; **Close** (and Escape) writes the file. Labels are English; German texts
-follow with the translation files (C5).
+**Defaults** restores the original's values; **Close** (and Escape) writes the file. Labels are English or German
+(`language`, below; the umlaut mechanism is described in `rule-options.md`); more languages follow with the translation
+files (C5).
 
 ## Tests
 

@@ -10,6 +10,7 @@
 #include <utility>
 #include <vector>
 
+#include "openmoo2/core/comfort_settings.hpp"
 #include "openmoo2/render/geometry.hpp"
 
 namespace openmoo2::app {
@@ -58,6 +59,7 @@ struct Options {
     bool video_letterbox = false;  // Modern only: scale videos to the largest size that fits the screen
     std::string settings_file{};   // --settings FILE: the comfort settings file (default: the user's config folder;
                                    // headless runs read none unless this is given)
+    std::optional<Language> language{};  // --language en|de: the language of the remake's own windows (over the file)
     bool settings_screen = false;  // --settings-screen: open the settings screen at the start (Modern; needs data)
     bool show_help = false;
     bool show_version = false;

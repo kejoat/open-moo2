@@ -61,7 +61,7 @@ the same seed without it: that is intended and not a parity matter.
 |---|---|---|
 | `opt.galaxy.no_black_holes` | black hole stars appear in every galaxy; none | the class weight of the black hole is 0 for every class pick (also the home re-rolls) |
 | `opt.galaxy.no_nebulae` | up to four nebulae; none | the nebula count is 0 (no draw), so the nebula steps and the black-hole-in-nebula step do nothing |
-| `opt.galaxy.no_orion` | star 0 is the Orion system with its guardian; no Orion system, star 0 stays an ordinary star | the Orion step is skipped (no draws, no guardian ship). The council Orion bonus and the Orion score are not adapted yet: they read star 0's planet |
+| `opt.galaxy.no_orion` | star 0 is the Orion system with its guardian; no Orion system, star 0 stays an ordinary star | the Orion step is skipped (no draws, no guardian ship). The council Orion bonus and the Orion score do not apply either (`CouncilRules::no_orion`, `EndgameRules::no_orion`, #197) |
 | `opt.galaxy.no_space_monsters` | the difficulty rolls space monsters; none | the monster count is not increased (the rolls stay) |
 | `opt.galaxy.no_splinter_worlds` | planets with a splinter colony special; none | the special is excluded from the weighted pick (also for monster-guarded planets) |
 | `opt.galaxy.no_wormholes` | wormhole pairs; none | the wormhole special is excluded from the pick, so none is counted or placed |
@@ -78,7 +78,7 @@ next to galaxy size, handled in `NewGameSettings`/`GalaxyRules` (the size table 
 Tests: `tests/sim/galaxy_generator_test.cpp` ("galaxy options: ..."), one per option on synthetic seeds, each also
 proving that the feature exists without the option; `tests/sim/rule_options_test.cpp`.
 
-**Implemented:** `fix.popup.colony_ship_count` and the eight `opt.galaxy.*` options. With it off (Classic "None", Remake all off) the star system
+**Implemented:** `fix.popup.colony_ship_count`, the four fixes of "Implemented fixes" below and the eight `opt.galaxy.*` options. With it off (Classic "None", Remake all off) the star system
 popup sets `PopupOptions::colony_ship_stack_leftover` (the original's leftover number in the plural colony ship line);
 on = the real count (`app.cpp`, reads the option from the session sidecar). All others are stubs (greyed in the
 window, in no preset). The other optional 1.40b23 start switches (droids, no housing, no reports, no scanning, race points 10-14) are not registered: undecided.
@@ -98,9 +98,49 @@ window, in no preset). The other optional 1.40b23 start switches (droids, no hou
 
 Remake-only screen, so there is no original picture to match: see [`ui-screens.md`](ui-screens.md) "Remake-only
 screens". Parts: preset row, tabs "Bug fixes" and (Remake only) "Rule changes", the list with a checkbox per option,
-a help panel under the list (hovered or selected row; English text for now: the program has no language switch yet and
-the original's fonts have no umlauts), a status line ("Original 1.31 rules" or "Modified rules: N option(s) on"),
+a help panel under the list (hovered or selected row; English or German, see "Language and umlauts"), a status line ("Original 1.31 rules" or "Modified rules: N option(s) on"),
 Back and Accept. Keys: Up/Down select, Space toggles, Tab switches the page, Enter accepts, Escape goes back.
+Mouse (#197): the wheel scrolls the list by 3 rows per notch, and a scroll bar at the right edge of the list (shown when
+a page has more than the 11 visible rows) can be dragged or clicked (a press on the track centres the thumb there).
 
-Not done yet: remembering the last choice between games (open-decisions A1 wording), German texts in the window, a
-"changes gameplay" hint beyond the Classic list tag, scrolling beyond 11 rows with the mouse.
+**Language and umlauts (#194)**: the window's own texts (and the registry's `name_de` / `help_de`) are UTF-8 in the
+source. The language is the comfort setting `language = en|de` (settings file, default `en`) or `--language en|de` on
+the command line (the command line is never written back). The game's fonts have no umlaut glyphs (the German
+edition's language font puts them on ASCII symbol codes, `docs/re/formats/lbx-text.md`, and the remake's own texts
+never use those), so the window draws them the way the font allows: `render::with_composed_umlauts` fills the Latin-1
+codes of A/O/U/a/o/u with a diaeresis in every font that has no glyph there, composed from the base letter and two dots
+two rows above its top; `render::utf8_to_font_text` maps the text to those codes (the sharp s becomes "ss": the fonts
+have no glyph and it is not composed). It works with any edition's data, English or German, and never changes the
+original's font data. The settings screen uses the same mechanism (its labels are translated; a language row is not on
+it yet: the language is set in the file or on the command line).
+
+**Remembered choice (#194)**: accepting the Rules window stores the chosen set in the settings file: `last_rules_classic`
+or `last_rules_remake` (comma separated ids; an empty value means "None"; the line is absent until a game was started
+in that mode). The next Rules window of that mode starts with it instead of the default preset; ids that no longer
+exist, are stubs or belong to the other mode are dropped (`sim::sanitize_rule_options`, logged). It is a comfort
+setting in the sense of `settings.md`: it only pre-selects and is never part of a save (the game's own set is in its
+sidecar); Classic keeps it (`effective_comfort_settings`), the "Defaults" button of the settings screen keeps it and the
+language. Headless runs write it only when `--settings FILE` is given.
+
+Not done yet: a "changes gameplay" hint beyond the Classic list tag, a language row on the settings screen.
+
+## Implemented fixes (#194)
+
+A fix is a flag in the rule struct it acts on (`ResearchRules`, `DesignRules`, `TurnSmallRules`), set per game by
+`sim::apply_rule_fixes(TurnRules&, ids)` (`src/sim/src/rule_fixes.cpp`) from the sidecar's option list when the app
+builds the turn rules (`make_turn_rules`); the tables and the rule set hash are untouched, and every flag defaults to
+"off" = the original. Tests: `tests/sim/rule_fixes_test.cpp`, each with Classic None and the fix side by side.
+
+| Id | 1.31 behaviour (Classic None) | With the fix | Mark of the 1.31 behaviour |
+|---|---|---|---|
+| `fix.research.chain_self_loop` | the chain walk through the self-linked field never ends; the port's loop guard reports an error (`advance_chain` false) | the walk ends where it stands (true) | static (original-bugs L1) |
+| `fix.research.ai_pick_nothing_finishable` | the AI target pick widens its limit for ever when no candidate has a weight; the guard gives `nullopt` | the AI picks nothing (the result of "no weights", -1) | static (L2) |
+| `fix.design.miniaturization_loop` | a field chain that comes back to itself is walked until the guard stops it (1000 steps, `faults` + 1) | the chain ends at the first repeated field, each field counts once, no fault | static (L4) |
+| `fix.specials.claimed_system_keeps_planets` | the turn after a ship claims a system special, the reset also wipes the planet specials of that system | only the claim marker is reset, planet specials stay | verified (B1, 2026-12-16 synthetic state; original-bugs 2.3) |
+
+All four are `recommended` (no gameplay change in a game played without the bug). Not implemented, still stubs:
+`fix.movement.endless_trip` (the trip loop cannot be reached with consistent data, so there is nothing to test), and
+every other id of `original-bugs.md` section 4 whose 1.31 behaviour is not verified or whose code is not ported yet.
+`opt.galaxy.no_orion` also acts through the council and score rules (#197): `CouncilRules::no_orion` makes the Orion
+bonus of the vote leaning not apply, and `EndgameRules::no_orion` (via the overload `apply_rule_fixes(EndgameRules&,
+ids)`, to be called where the score is computed once the score screen exists) removes the Orion score entry.

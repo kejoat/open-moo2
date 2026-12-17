@@ -159,7 +159,9 @@ bool Research::advance_chain(int player, int field, int keep) {
     core::LoopGuard guard{"research.field_chain", kResearchFields + 1};
     for (;;) {
         if (!guard.step()) {
-            return false;  // the original would loop for ever (only the self-loop field 0x4A can do that)
+            // The original would loop for ever (only the self-loop field 0x4A can do that). Fix: the walk ends where
+            // it stands; without it the caller gets the error.
+            return r_.fix_chain_self_loop;
         }
         if (keep == 0 || local != 0) {
             set_u8(player, kOffFieldState + f, 3);
@@ -753,7 +755,12 @@ std::optional<int> Research::ai_choose_target_app(int p) {
         bool found = false;
         while (!found) {
             if (!passes.step()) {
-                return std::nullopt;  // no tech finishable at any limit: the original would hang
+                // No tech finishable at any limit: the original would hang. Fix: the AI picks nothing (as when no
+                // tech has a weight, below); without it the caller gets the error.
+                if (r_.fix_ai_pick_nothing_finishable) {
+                    return -1;
+                }
+                return std::nullopt;
             }
             for (int a = 1; a < kResearchApps; ++a) {
                 const auto k = static_cast<std::size_t>(a);

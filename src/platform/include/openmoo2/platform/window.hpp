@@ -29,7 +29,7 @@ struct WindowOptions {
 };
 // NOLINTEND(readability-redundant-member-init)
 
-enum class EventType : std::uint8_t { quit, key_down, resized, mouse_move, mouse_down, mouse_up };
+enum class EventType : std::uint8_t { quit, key_down, resized, mouse_move, mouse_down, mouse_up, mouse_wheel };
 
 // Modifier bits of Event::modifiers (either side of the keyboard).
 inline constexpr std::uint8_t kModShift = 1;
@@ -42,6 +42,7 @@ struct Event {
     std::uint8_t modifiers = 0;  // key_down: kMod* bits
     render::Point pos{};         // mouse events: position in window pixels (the same units as output_size())
     std::uint8_t button = 0;     // mouse_down / mouse_up: 1 left, 2 middle, 3 right
+    std::int32_t wheel = 0;      // mouse_wheel: rows scrolled, positive = up (away from the user)
 };
 
 namespace keys {
