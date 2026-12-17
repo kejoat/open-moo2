@@ -42,10 +42,24 @@ NOOP = {
     0x2F4EE: 'combat screen draw', 0x2C6BA: 'full combat screen redraw', 0x2C555: 'screen refresh',
     0x2C601: 'full screen refresh', 0x2E2CD: 'weapon list panel', 0x3459E: 'systems panel', 0x1077D: 'page toggle',
     0x124D41: 'page off', 0xFE8BE: 'frame update', 0x1191CA: 'redraw callback', 0x112399: 'play a sound',
-    0x127C27: 'picture reload', 0x46F42: 'mouse pictures', 0x29616: 'AUTO toggle (no input: AUTO stays on)',
+    0x12A478: 'picture draw (only the header of a picture is loaded)', 0x46F42: 'mouse pictures', 0x29616: 'AUTO toggle (no input: AUTO stays on)',
     0x249F9: 'text copy from the LBX files (shown only)', 0xA62E0: 'text box set-up (boarding result)',
     0xA5EBF: 'text box (boarding result)', 0xA94A1: 'damage numbers drawn until done', 0xA9223: 'damage numbers drawn', 0x1171AB: 'input poll (nothing pressed)', 0x12C2A0: 'frame timer start', 0xA8197: 'beam effect (saves and restores the random state)',
 }
+
+
+PICTURE_LOAD = 0x127C27          # loads an LBX picture into a buffer: replaced by a header-only stand-in (see below)
+
+
+def install_dir() -> Path | None:
+    """The installed game whose pictures the header stand-in reads (the player's data, local only)."""
+    import os
+    root = Path(os.environ.get('MOO2_REPO_ROOT') or HERE.parents[2])
+    for name in ('1.31-en', '1.31-de', '1.31-fr', '1.31-es'):
+        d = root / 'original' / 'install' / name
+        if d.is_dir():
+            return d
+    return None
 
 
 def labels() -> tuple[list[int], list[str]]:
@@ -67,9 +81,33 @@ class TacticalRef:
         o.uc.hook_add(UC_HOOK_CODE, self._on_rnd, None, RND + DC, RND + DC)
         for va in NOOP:
             o.replace(va + DC, lambda o, r: 0)
+        self.data = install_dir()
+        self._lbx: dict[str, object] = {}
+        o.replace(PICTURE_LOAD + DC, self._picture_header)
 
     def _on_rnd(self, uc, _addr, _size, _):
         self.draws.append((uc.reg_read(X.UC_X86_REG_EAX), self.o.r32(uc.reg_read(X.UC_X86_REG_ESP)) - DC))
+
+    def _picture_header(self, o, r) -> int:
+        """Stand-in of the picture loader (archive name EAX, entry EDX, buffer EBX): only the 16-byte header of the
+        picture (width, height, frame, frame count, ...) is written to the buffer and the buffer returned. The effects
+        read the width (radius) and the frame count from it, and the explosion animation of 0xade18 draws from the game's
+        random stream once per frame and ship (docs/re/tactical-ai.md 8): without the real frame count the draws differ.
+        Without the player's data (or a bad buffer) it returns 0 like a no-op."""
+        buf = r['ebx']
+        if self.data is None or not 0x1000 <= buf < (16 << 20) - 16:
+            return 0
+        name = o.read(r['eax'], 16).split(b'\0')[0].decode('ascii', 'replace')
+        if name not in self._lbx:
+            import lbx
+            path = self.data / name
+            self._lbx[name] = lbx.parse_lbx(path.read_bytes(), name) if path.is_file() else None
+        arc = self._lbx[name]
+        k = r['edx'] & 0xFFFF
+        if arc is None or k >= len(arc.entries):
+            return 0
+        o.write(buf, bytes(arc.entries[k][:16]))
+        return buf
 
     # --- memory by Ghidra data address ----------------------------------------------------------------------
     def g16(self, va: int) -> int:
