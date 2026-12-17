@@ -11,7 +11,7 @@ hotseat and network play all use the same entry point. RE of the first order typ
 |---|---|---|
 | `sim::Command` | `src/sim/include/openmoo2/sim/commands.hpp` | the empire that orders (`player`) and one order (a `std::variant` of plain structs) |
 | `sim::apply_command(TurnState&, const TurnRules&, const Command&)` | `src/sim/src/commands.cpp` | validates against the state and the rule tables; applies only a valid order; returns `CommandResult` (refusal code, one-sentence message with the values, BC and production for BUY) |
-| text form | `sim::to_text` / `sim::parse_command` | one line per command, e.g. `buy 0 2`, `build-queue 0 2 0 -7 -15 -1 -1 -1 -1 -1` |
+| text form | `sim::to_text` / `sim::parse_command` | one line per command, e.g. `buy 0 2`, `build-queue 0 2 0 -7 -15 -1 -1 -1 -1 -1`; refits follow the seven items as `refit <ship> <design slot> <leader to pool 0/1>` groups (#208) |
 | `app::issue_command(Session&, const Command&)` | `src/app` | runs the command on the session's game (`to_turn_state` of the loaded save, `apply_command`, `apply_turn_state` into a copy that becomes the session's save), logs it, appends it to the journal, counts `Session::revision` up |
 | journal | save sidecar, key `command` (format version 2); in a Remake save the `jrnl` section ([`remake-save.md`](remake-save.md)) | `"<stardate x 10> <command text>"` per applied command, oldest first ([`save-sidecar.md`](save-sidecar.md)) |
 | `--order TEXT` | command line | applies a command after `--load`, before `--turns` (headless tests, the independent test agent) |

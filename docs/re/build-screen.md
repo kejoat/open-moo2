@@ -76,11 +76,23 @@ housing = entry 13; buildings, the spy and the special pops = **help record** n 
 49 numbers), special pops -4 / -5 / -6 = records 6 / 8 / 7, the spy 166, the freighters 69, the automatic designs -12 / -17 /
 -11 = 41 / 109 / 189 (*static*).
 
-**Item picture** in the grid box (x 203..290, y 9..109): trade goods draw `COLONY2.LBX` 7 at (235, 54) (*verified*); the
-the **spy** draws `RACEICON.LBX` entry `race * 13 + 11` (race = the player's race byte +0x25) centred at (244, 56) (half the
-width / height off the point; *verified*, frame 0, every pixel of the screen equal, #196). Special pops (-4 / -5 / -6) use
-the same archive through the people picture routine (entries 0xA9 / 0xAA / a race-based number), housing and the buildings
-the building picture centred in the grid box, ships their segment pictures (*static*, not drawn by the remake yet).
+**Item picture** in the grid box (x 203..290, y 9..109), *verified* pixel for pixel with captures (2026-12-17, #208) unless noted:
+trade goods draw `COLONY2.LBX` 7 at (235, 54); the **spy** draws `RACEICON.LBX` entry `race * 13 + 11` (race = the player's race byte
++0x25) centred at (244, 56) (half the width / height off the point; frame 0). **Buildings** draw their sprite of the grid cell (5, 5)
+(`BLDG<(id-1)/10>.LBX` entry `((id-1) mod 10) * 36 + 30`, the 640 x 480 per-cell sprite of the colony screen) with the bottom centre of
+its drawn pixels at **(244, 93)**, clipped to x 203..289, y 9..108; the centre column is `x1 + (x2 - x1 + 1) / 2` of the pixels below the
+translucent class (values 0xF0 and up are left out), the bottom row the lowest of those. The **automatic designs and the freighters**
+draw `SHIPS.LBX` entry `colour * 50 + n` (the viewer's colour; same gray remap as the REFIT popups) centred at (244, 56) with
+n = 45 colony ship (-12), 46 outpost ship (-17), 47 transport (-11), 48 freighter fleet (-15). A **design slot** (-50 .. -54) or a **ship
+in the queue** draws the picture byte (+0x5C) of its design the same way and, under the panel (x 212, y 114, the paragraph of the REFIT
+popups, font 1, colour set of the lists), the design paragraph with "cost to build" = the item's "cost here" (a design in the build
+screen shows 30 where the REFIT popup shows its stored 105). The cost lines of the panel: trade goods, housing and the spy in the
+large font (4); design slots and ships in the queue in font 3 with a **one-pixel** gap and the wrapped-text printer (a space advances by
+its glyph only); every other item in font 3 with the font's normal gap. The title of a queue ship is its name; a ship being refitted
+reads "refit ship <name>" in the queue slot only. **Housing** draws a house sprite (the ids 3 / 14 / 40 / 41 of the colony screen's
+houses; 14, 40 and 41 share one silhouette) bottom-centred the same way: the remake's picture is one pixel off the capture (*hypothesis*:
+the original centres it on a box that includes the translucent column; not resolved). **Special pops** (-4 .. -6) use the people picture
+routine of the same archive (*static*; not drawn, no capture without the technologies).
 
 ## The lists (*static*, the contents *verified* for the start colony)
 
@@ -126,8 +138,8 @@ buttons equal); *static*: the field rectangles (the remake's clicks were checked
   one). The remake: `save::next_colony_of_owner`, the screen commits and replaces itself.
 - **Escape / CANCEL / right click** first leave a mode (picked slot, REPEAT BUILD, DESIGN) and only leave the screen when no mode
   is active (*static*); the remake does the same.
-- **Not modelled:** the confirmation for special pops above the population limit, the REFIT popups. Ship items: see "Ships in the
-  queue" (#195).
+- **Not modelled:** the confirmation for special pops above the population limit, the design-screen path of REFIT. Ship items: see
+  "Ships in the queue" (#195).
 
 ## REFIT and DESIGN (Tactical Combat on; #196)
 
@@ -139,11 +151,56 @@ buttons equal); *static*: the field rectangles (the remake's clicks were checked
   screen with the mode gone. Clicks on other ship entries and on the building list do nothing in the mode. The remake opens
   its read-only design screen the same way (`BuildScreen::OpenDesign`).
 - **REFIT** needs the technologies at player +0xDA and +0xDB (both researched, value 3): without them the notice E 0x244
-  appears (*static*). With them it opens the popup "select ship to refit" (*verified*: a 5 x 3 grid of the ships at the star with
-  a scroll bar and CANCEL; second step *static*: a list of the empire's design slots with the ship's hull class, or straight to
-  the design screen on the scratch slot 5 when there is none). The chosen ship goes into the queue as a refit (mode 4, price
-  `build_refit_price`). The popups are **not modelled**; the remake shows the notice without the technologies and does nothing
-  with them (follow-up issue).
+  appears (*static*). With them it opens two popups in turn (#208, *verified* pixel for pixel with captures of the original,
+  headless, 2026-12-17: plain and hovering states of both, see below).
+
+**Popup 1, "select ship"** (`REFITPUP.LBX` entry 0, 348 x 470 at **(147, 6)**; CANCEL entry 3 at (274, 440), two frames). The list is
+every ship record of the viewer with owner byte +0x63 = the viewer, mode +0x64 < 3 (in orbit), star +0x65 = the colony's star and
+kind +0x11 = 0 (not a colony, outpost or transport ship), up to 500, in record order. Grid of 5 x 3 cells (fields x 161 + 60 c,
+y 49 + 61 r, 55 x 56), scroll arrows at (468, 46) / (469, 407) scroll by one row (5 ships); with 15 or more ships a thumb is drawn at
+x 468..478 over the track from y 69 (height 335; thumb top `69 + first * 335 / n`, bottom `69 + (first + 15) * 335 / ((n + 5) / 5 * 5)`,
+fill colour 0xE5, light edge 0xE6 top / left, dark edge 0xE4 bottom / right; *static*, no capture had 15 ships). Every ship shows its
+picture centred at (188 + 60 c, 77 + 61 r): `SHIPS.LBX` entry `colour * 50 + picture byte (+0x5C)` with the colour of the empire in
+byte +0x5D (8 when that is 8 or more), every colour 1..31 and the two 16-colour ranges at 0xC0 and 0xD0 replaced by the gray ramp
+from 0x51 (`c + 0x50`, `0x51 + 2 (c - 0xC0)`, `0x51 + 2 (c - 0xD0)`) before drawing. A ship that cannot be refitted says why in its
+cell, in the red set of font 2 (*static*): the colony's build check for the ship's hull class fails (the yard rule: hull class 2 and
+up need a yard building) -> E 0x18B; built by another empire (+0x5D differs) -> E 0xD8; the special unit (+0x5C = 0x2C) -> E 0x16A.
+Hovering a cell draws a pulsing box (not drawn by the remake) and the **design paragraph** below (x 168, y 248): first the line
+"ship name : crew" (+ a blank line; with a leader "name : leader - crew", crew = H string 138 + crew level +0x71; a leader index of 0
+counts as none, as in the original), then one line per fact, label at the paragraph's left edge and value at the tab stop **+124**
+(stops at 5, 124, 243): cost (the ship's own field +0x5E), shield (+0x12), computer (+0x15), armour (+0x16), drive (+0x13), a blank
+line, the weapon header and one line per used weapon slot (8 slots of 8 bytes from +0x1C: id u16, count; text = count and the
+weapon's name, plural when the count is 2 or more; indented 5 px; the original puts two short ones on a line, mods and arcs are
+not shown by the remake), then the specials (39 bits from +0x17) the same way. Font 1 in the light blue of colour set 1, lines
+`height + spacing` apart. A click on a ship checks in this order: special unit -> notice E 0x23F; yard rule -> E 0x23E; captured ->
+E 0x23D; a ship with a leader (+0x74 not -1) -> the question E 0x212 (the leader's name): YES sends the leader to the pool (the ship
+keeps leader -1), NO leaves him aboard, **both continue** with the ship. CANCEL / Escape / right click leave.
+
+**Popup 2, "pick design"** (entry 4 of the same archive, same position and CANCEL). Without a design slot of the ship's hull class
+(design byte +0x10 = ship byte +0x10) the original skips it and opens the design screen on the scratch slot 5 (not modelled: the
+remake closes the popup). Otherwise: title "pick design for <ship name>" (E 0x321) in font 4, colour set 1, centred at x 320, y 20;
+one row per **named** slot at y `(row + 1) * 179 / 8 + 49` (fields x 161..478, height to `(row + 2) * 179 / 8 + 48`): the design name
+left at x 183, a colon centred at 320 and the hull class name right-aligned to 458 (technology name list 542 + class), font 4;
+colour set 0 (dim) for another hull class, set 1 for the same one, set 2 (bright) when hovering a same-class row (a hovered
+other-class row stays dim); the "design screen" line (E 0x320) centred at (320, 205), set 1, set 2 when hovered. Hovering a row
+shows the paragraph above with the slot's own bytes (no header; the cost is the stored field +0x5E of the slot); hovering the design
+screen line shows the hint E 0x322 wrapped to the box (x 168..473, 305 wide) in font 4, lines centred (centre x 322), the block
+centred in the 169 pixels from y 248. A click on a same-class row copies the slot into the scratch slot 5 and returns; another class
+answers with the notice E 0x323; the design screen line returns "go to the design screen"; CANCEL leaves both popups.
+
+**The refit item.** The ship goes into the queue as the code `-(ship + 100)` (the ship **itself**, no new record; no empty slot ->
+E 0x189 "ship not refitted"; the repeat flag applies as for any item). The original then rewrites the ship **at once**: the 99 design
+bytes are overwritten with the design (name included), mode +0x64 becomes **4**, and the cost field +0x5E becomes the **refit price**
+`max(hull cost / 4, (new cost - old cost) * 2)` with the hull base cost (hull table +0, rounded toward zero) and the new cost the
+design routine's cost of the chosen design (*not* the stored field of the slot: the saved slot held 105 where the routine gave
+about 30) and the old cost the ship's own field before the change; the chosen design is also left in design slot 5. The queue line
+reads E 0x1BD, a space and the ship's (now the design's) name; the selection panel shows the ship's name, the price as "cost here" and
+the build time. When the item **finishes** the ship returns to mode 0 and the cost field is recomputed from its new design (*verified*:
+32 where the refit price was 5). Taking a refit out of the queue deletes the ship for good, so the original asks first (E 0x213; E 0x1DC
+at the exit when refits are queued). *Verified*: the sim's `RefitOrder` (a list in `SetBuildQueue`) applied to the saved start state gives
+the same whole-table records as the original right after the orders (ship, player and colony tables equal) and after one turn
+(`tests/sim/commands_parity_test.cpp`, case "refit"; headless run 2026-12-17). The remake changes the ship at OK (not at the click), so
+CANCEL needs no undo; the other difference is the missing design-screen path (no design of the hull class, "design screen").
 
 ## Landscape (roads, plants; #196)
 
@@ -151,7 +208,9 @@ The roads and plants of the colony screen are drawn first, in the colony palette
 Compared with the captures of the build screen, **every pixel is equal except 498 of 307,000 (0.16 %)**, all of them on
 translucent pixels (shadows of plants, road edges, ground pads of buildings; the tests ignore exactly the translucent
 pixels). *Hypothesis:* the original maps them through the blend table it had built earlier (from another palette state) and a
-few colours land on a neighbour; palettes tried: the colony palette with the panel part (identical), the build frame's,
+few colours land on a neighbour; the remaining 498 pixels (reproduced exactly again on 2026-12-17) are **one step of the gray ramp too dark in
+the remake in 431 cases, too light in 43** (the rest differ by two or more steps); they sit on shadows and pad edges under the buildings and
+plants, not at the screen margins; palettes tried: the colony palette with the panel part (identical), the build frame's,
 the base without the backdrop part, the colonies list's, faded versions (all worse).
 
 ## Ships in the queue (#195)
