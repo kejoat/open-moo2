@@ -192,7 +192,8 @@ it leaves alone go to the colony building choice (section 6).
    what it owns) and no more colony ships than that, the best colony with worth of at least 20 builds a colony ship when `rnd(100)` exceeds the empire's colony gap + 50: the ship is
    created at once (design slot 5 loaded with the colony ship design) and its queue code goes into the colony's head. A failed creation sets the "no ships" flag.
 4. **Main loop**, best colony first. A colony in a money crisis (treasury + income below upkeep, income negative, industry above its upkeep) gets 0xFFDB and a
-   recalculation. Otherwise a six-way integer weight array is drawn from: [0] warships = wanted strength x 1000 / (total + wanted) (doubled at war level above 0), [1] freighters
+   recalculation. The three player words are read again for every colony (0xD1A51), so the recalculation of a trade goods head in step 1
+   or of an earlier crisis colony counts (*verified*, AI lockstep 2026-12-17: turn 79 of the no-contact run). Otherwise a six-way integer weight array is drawn from: [0] warships = wanted strength x 1000 / (total + wanted) (doubled at war level above 0), [1] freighters
    (only without the priority byte and with the freighter technology, at most two per turn: (wanted + 5) x 100 - 200 x already made, divided by the war level squared at war), [2] a refit
    (always 0: the original's refit branch is dead code, not ported), [3] spies ((wanted + 10) x 100, divided by the war level squared), [4] transports ((wanted + 5) x 100, x 3/2 at war,
    needs the technology and no "no ships" flag), [5] nothing (333 at peace, 350 - 100 x war level at war). The draw repeats until the list shrinks (a failed branch zeroes its
