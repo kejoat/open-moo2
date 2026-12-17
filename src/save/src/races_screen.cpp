@@ -196,6 +196,12 @@ Expected<sim::ReportView, SaveError> to_report_view(const SaveFile& save, std::s
         for (int tab = 0; tab < sim::kReportTabs; ++tab) {
             view.tabs[static_cast<std::size_t>(tab)] = sim::report_tab(turn->players, static_cast<int>(empire), tab);
         }
+        if (turn->current_player >= 0 && static_cast<std::size_t>(turn->current_player) < count) {
+            for (int app = 0; app < 204; ++app) {
+                view.viewer_knows[static_cast<std::size_t>(app)] =
+                    turn->players.u8(turn->current_player, sim::kReportAppState + app) == 3;
+            }
+        }
     }
     view.personality = p.raw[kPlayerPersonalityOffset];
     for (std::size_t j = 0; j < count; ++j) {

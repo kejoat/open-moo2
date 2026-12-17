@@ -8,8 +8,6 @@ namespace openmoo2::sim {
 
 namespace {
 
-constexpr int kAppState = 0x117;  // player record: state byte of every application, 3 = known
-
 struct TableGroup {
     std::uint8_t heading;
     std::vector<std::uint8_t> techs;
@@ -69,7 +67,7 @@ std::vector<ReportGroup> report_tab(const RecordTable& players, int empire, int 
         ReportGroup shown;
         shown.heading = g.heading;
         for (const std::uint8_t app : g.techs) {
-            if (players.u8(empire, kAppState + app) == 3) {
+            if (players.u8(empire, kReportAppState + app) == 3) {
                 shown.techs.push_back(app);
             }
         }

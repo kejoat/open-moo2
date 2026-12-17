@@ -4,15 +4,17 @@
 // owner's PC only; docs/re/diplomacy-report.md "Verification"). Runs when MOO2_LBX_DIR names the data folder and
 // OPENMOO2_REPORT_CASES a local text file with one case per line:
 //
-//   <save.GAM> <capture.png> empire=<n> [tab=<t>] [ignore=x,y,w,h]...
+//   <save.GAM> <capture.png> empire=<n> [tab=<t>] [select=<k>] [pal191=r,g,b] [ignore=x,y,w,h]...
 //
-// Every pixel of the 640x480 screen is compared with the capture except the `ignore` rectangles: the capture's mouse
-// pointer and the technology list and detail box, which the remake does not draw yet.
+// Every pixel of the 640x480 screen is compared with the capture except the `ignore` rectangles (the capture's mouse
+// pointer). `select` is the chosen entry counted over the tab's groups (the original chooses the entry under the
+// pointer; default the last), `pal191` the colour the pulsing palette entry 191 had in the capture.
 #include <catch2/catch_test_macros.hpp>
 #include <filesystem>
 #include <fstream>
 #include <iterator>
 #include <map>
+#include <optional>
 #include <sstream>
 #include <string>
 #include <vector>
@@ -50,10 +52,24 @@ TEST_CASE("race report: the static parts equal DOSBox captures of the original (
         std::vector<render::Rect> ignore;
         std::size_t empire = 0;
         std::size_t tab = 0;
+        int select = -1;
+        std::optional<formats::Rgb> pulse;
         std::string word;
         while (words >> word) {
             if (word.rfind("empire=", 0) == 0) {
                 empire = static_cast<std::size_t>(std::stoi(word.substr(7)));
+            } else if (word.rfind("select=", 0) == 0) {
+                select = std::stoi(word.substr(7));
+            } else if (word.rfind("pal191=", 0) == 0) {
+                std::stringstream numbers(word.substr(7));
+                std::string part;
+                std::vector<int> v;
+                while (std::getline(numbers, part, ',')) {
+                    v.push_back(std::stoi(part));
+                }
+                REQUIRE(v.size() == 3);
+                pulse = formats::Rgb{static_cast<std::uint8_t>(v[0]), static_cast<std::uint8_t>(v[1]),
+                                     static_cast<std::uint8_t>(v[2])};
             } else if (word.rfind("tab=", 0) == 0) {
                 tab = static_cast<std::size_t>(std::stoi(word.substr(4)));
             } else {
@@ -77,6 +93,7 @@ TEST_CASE("race report: the static parts equal DOSBox captures of the original (
         ui::Surface surface;
         ui::ReportState state;
         state.tab = tab;
+        state.chosen[tab] = select;
         ui::draw_report(surface, **art, *view, state);
         std::ifstream cap(content::from_utf8(capture_path), std::ios::binary);
         const std::vector<std::uint8_t> bytes{std::istreambuf_iterator<char>(cap), {}};
@@ -84,7 +101,10 @@ TEST_CASE("race report: the static parts equal DOSBox captures of the original (
         REQUIRE(png);
         REQUIRE(png->width == 640);
         REQUIRE(png->height == 480);
-        const formats::Palette pal = surface.rgb_palette();
+        formats::Palette pal = surface.rgb_palette();
+        if (pulse) {
+            pal.colors[191] = *pulse;
+        }
         int equal = 0;
         int differ = 0;
         int shown = 0;

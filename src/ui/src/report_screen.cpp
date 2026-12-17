@@ -6,6 +6,7 @@
 #include <format>
 
 #include "openmoo2/render/paragraph.hpp"
+#include "openmoo2/ui/wrapped_text.hpp"
 
 namespace openmoo2::ui {
 namespace {
@@ -31,7 +32,33 @@ constexpr render::Rect kReturnField{540, 430, 80, 40};
 constexpr std::array<std::uint8_t, 8> kFrameOuter{67, 139, 147, 38, 61, 95, 106, 47};
 constexpr std::array<std::uint8_t, 8> kFrameInner{70, 138, 149, 35, 59, 96, 110, 49};
 
+// The list (docs/re/diplomacy-report.md "The list", verified on captures): its first group at y 64, a heading line of
+// 16 pixels, 13 per entry, a gap of 6, headings at x 223 and entries at x 233; the page ends at y 409.
+constexpr std::int32_t kListX = 223;
+constexpr std::int32_t kListTop = 64;
+constexpr std::int32_t kListBottom = 409;
+constexpr std::int32_t kHeadingHeight = 16;
+constexpr std::int32_t kEntryPitch = 13;
+constexpr std::int32_t kGroupGap = 6;
+constexpr std::int32_t kEntryIndent = 10;
+constexpr std::int32_t kEntryRight = 400;  // the right edge of an entry's click field
+constexpr std::size_t kHeadingFont = 3;
+constexpr std::size_t kEntryFont = 2;
+constexpr std::size_t kNameFont = 4;
+constexpr std::size_t kDescriptionFont = 2;
+constexpr std::uint8_t kSelectedColour = 191;  // the chosen heading, entry and the tree mark (its palette entry pulses)
+constexpr render::Rect kArrowUp{410, 65, 13, 15};
+constexpr render::Rect kArrowDown{410, 395, 13, 15};
+constexpr render::Point kPictureAt{433, 115};
+constexpr std::size_t kMsgListHeading = 0;
+constexpr std::size_t kFirstAppName = 83;  // TECHNAME: application a is string 83 + a
+
 using Colours = std::array<std::uint8_t, formats::kFontColourSlots>;
+
+// The three colour tables of the list texts (palette indices per glyph slot).
+constexpr Colours kNormalColours{178, 185, 183, 182, 184, 185, 185, 186};
+constexpr Colours kChosenColours{178, 191, 183, 185, 187, 188, 191, 191};
+constexpr Colours kUnknownColours{178, 190, 183, 185, 187, 188, 189, 189};
 
 // Slot 0 of the glyphs is the grey of the plates (index 20), the others two greens.
 Colours green() {
@@ -74,6 +101,28 @@ void print_block(Surface& surface, const render::FontSet& fonts, std::size_t fon
     }
 }
 
+render::TextStyle list_style(std::size_t font, const Colours& colours) {
+    render::TextStyle s;
+    s.font = font;
+    s.colours = colours;
+    return s;
+}
+
+void draw_tree_mark(Surface& surface, std::int32_t group_y, std::int32_t entry_y) {
+    auto& fb = surface.pixels();
+    const std::int32_t tip_y = entry_y + 6;
+    for (std::int32_t y = group_y + 13; y <= tip_y; ++y) {
+        fb.put({kListX + 2, y}, kSelectedColour);
+    }
+    for (std::int32_t x = kListX + 2; x <= kListX + 8; ++x) {
+        fb.put({x, tip_y}, kSelectedColour);
+    }
+    for (std::int32_t d = 1; d <= 3; ++d) {  // the arrow head
+        fb.put({kListX + 8 - d, tip_y - d}, kSelectedColour);
+        fb.put({kListX + 8 - d, tip_y + d}, kSelectedColour);
+    }
+}
+
 // The fill behind the holes of the screen's picture (verified on the captures of three saves): the right half is a
 // scanline texture of the greens 178 and 179 (a bright row, then two dark ones), and the list box, the name band and
 // the description box are bands of 177 with a dark edge 176 on the right, two rows on, one row off, with rounded
@@ -101,6 +150,7 @@ void draw_panel_fill(Surface& surface) {
     };
     box(219, 424, 61, 413);   // the list
     box(434, 611, 61, 104);   // the name of the technology
+    box(434, 611, 115, 254);  // its picture (black over it while one is shown)
     box(434, 611, 265, 413);  // its description
 }
 
@@ -121,6 +171,72 @@ void draw_frame(Surface& surface, std::int32_t x, std::int32_t y, std::size_t co
 }
 
 }  // namespace
+
+ReportPaging page_report_groups(const std::vector<std::size_t>& entry_counts) {
+    ReportPaging out;
+    std::int32_t y = kListTop;
+    for (const std::size_t n : entry_counts) {
+        const std::int32_t height = kHeadingHeight + kEntryPitch * static_cast<std::int32_t>(n) + kGroupGap;
+        if (y + height > kListBottom && !out.groups.empty()) {
+            ++out.pages;
+            y = kListTop;
+        }
+        out.groups.push_back({out.pages, y});
+        y += height;
+    }
+    return out;
+}
+
+namespace {
+std::vector<std::size_t> counts_of(const std::vector<ReportListGroup>& groups) {
+    std::vector<std::size_t> counts;
+    for (const ReportListGroup& g : groups) {
+        counts.push_back(g.entries.size());
+    }
+    return counts;
+}
+}  // namespace
+
+std::optional<std::pair<std::size_t, std::size_t>> chosen_entry(const ReportArt& art, const ReportState& state,
+                                                                std::size_t tab) {
+    const auto& groups = art.lists[tab];
+    std::size_t total = 0;
+    for (const ReportListGroup& g : groups) {
+        total += g.entries.size();
+    }
+    if (total == 0) {
+        return std::nullopt;
+    }
+    std::size_t want = state.chosen[tab] < 0 ? total - 1 : std::min<std::size_t>(state.chosen[tab], total - 1);
+    for (std::size_t g = 0; g < groups.size(); ++g) {
+        if (want < groups[g].entries.size()) {
+            return std::pair{g, want};
+        }
+        want -= groups[g].entries.size();
+    }
+    return std::nullopt;
+}
+
+int entry_at(const ReportArt& art, const ReportState& state, render::Point pos) {
+    const auto& groups = art.lists[state.tab];
+    const ReportPaging paging = page_report_groups(counts_of(groups));
+    int counted = 0;
+    for (std::size_t g = 0; g < groups.size(); ++g) {
+        const ReportGroupPlace& place = paging.groups[g];
+        for (std::size_t i = 0; i < groups[g].entries.size(); ++i, ++counted) {
+            if (place.page != state.page[state.tab]) {
+                continue;
+            }
+            const render::Rect field{kListX + kEntryIndent,
+                                     place.y + kHeadingHeight + static_cast<std::int32_t>(i) * kEntryPitch,
+                                     kEntryRight - kListX - kEntryIndent, kEntryPitch};
+            if (field.contains(pos)) {
+                return counted;
+            }
+        }
+    }
+    return -1;
+}
 
 Expected<std::shared_ptr<const ReportArt>, std::string> load_report_art(Assets& assets, const sim::ReportView& view) {
     auto art = std::make_shared<ReportArt>();
@@ -205,11 +321,136 @@ Expected<std::shared_ptr<const ReportArt>, std::string> load_report_art(Assets& 
     };
     art->allies = message(kMsgAlliances) + "\r" + races(view.allies, message(kMsgNoAllies)) + "\r\r" +
                   message(kMsgWars) + "\r" + races(view.wars, message(kMsgNoWars));
+    if (auto grid = assets.sprite("APP_PICS.LBX", 0)) {
+        art->grid = *grid;
+    } else {
+        keep(grid.error());
+    }
+    auto names = assets.tech_names();
+    if (!names) {
+        return fail(names.error());
+    }
+    for (std::size_t t = 0; t < kReportTabs; ++t) {
+        for (const sim::ReportGroup& group : view.tabs[t]) {
+            ReportListGroup out;
+            if (auto heading = assets.language_message("BILLTEX2.LBX", group.heading)) {
+                out.heading = *heading;
+            } else {
+                keep(heading.error());
+            }
+            for (const std::uint8_t app : group.techs) {
+                ReportEntry entry;
+                entry.app = app;
+                entry.viewer_knows = view.viewer_knows[app];
+                if (kFirstAppName + app < (*names)->size()) {
+                    entry.name = (**names)[kFirstAppName + app];
+                } else {
+                    keep(std::format("TECHNAME.LBX has {} names, name {} is missing", (*names)->size(),
+                                     kFirstAppName + app));
+                }
+                if (auto help = assets.help_text(app)) {
+                    entry.help = *help;
+                }
+                if (auto picture = assets.picture("APP_PICS.LBX", app)) {
+                    entry.palette = (*picture)->palette;
+                }
+                if (auto sprite = assets.sprite("APP_PICS.LBX", app)) {
+                    entry.picture = *sprite;
+                }
+                out.entries.push_back(std::move(entry));
+            }
+            art->lists[t].push_back(std::move(out));
+        }
+    }
     if (!error.empty()) {
         return fail(error);
     }
     return std::shared_ptr<const ReportArt>{std::move(art)};
 }
+
+namespace {
+// The description under the picture: left-aligned words, a space advances like any glyph, wrapped at 176 pixels, lines
+// 13 apart, from (436, 268).
+void draw_description(Surface& surface, const render::FontSet& fonts, const std::string& text) {
+    const render::TextStyle style = list_style(kDescriptionFont, kNormalColours);
+    constexpr std::int32_t kWidth = 176;
+    const std::int32_t space = render::text_width(fonts, style, " ");
+    std::int32_t x = 0;
+    std::int32_t y = 268;
+    std::size_t pos = 0;
+    while (pos < text.size()) {
+        const std::size_t end = std::min(text.find(' ', pos), text.size());
+        const std::string word = text.substr(pos, end - pos);
+        std::size_t after = end;
+        while (after < text.size() && text[after] == ' ') {
+            ++after;
+        }
+        const std::int32_t gap = static_cast<std::int32_t>(after - end) * space;  // every blank advances by a space
+        pos = after;
+        if (word.empty()) {
+            x += gap;
+            continue;
+        }
+        const std::int32_t w = render::text_width(fonts, style, word);
+        if (x > 0 && x + w > kWidth) {
+            x = 0;
+            y += kEntryPitch;
+        }
+        render::draw_text(surface.pixels(), fonts, style, {436 + x, y}, word, nullptr);
+        x += w + gap;
+    }
+}
+
+void draw_report_list(Surface& surface, const ReportArt& art, const ReportState& state) {
+    const render::FontSet& fonts = *art.fonts;
+    const auto& groups = art.lists[state.tab];
+    const auto chosen = chosen_entry(art, state, state.tab);
+    const ReportPaging paging = page_report_groups(counts_of(groups));
+    auto& fb = surface.pixels();
+    for (std::size_t g = 0; g < groups.size(); ++g) {
+        const ReportGroupPlace& place = paging.groups[g];
+        if (place.page != state.page[state.tab]) {
+            continue;
+        }
+        const bool group_chosen = chosen && chosen->first == g;
+        render::draw_text(fb, fonts, list_style(kHeadingFont, group_chosen ? kChosenColours : kNormalColours),
+                          {kListX, place.y}, groups[g].heading, nullptr);
+        for (std::size_t i = 0; i < groups[g].entries.size(); ++i) {
+            const ReportEntry& e = groups[g].entries[i];
+            const bool is_chosen = group_chosen && chosen->second == i;
+            const Colours& colours = is_chosen ? kChosenColours : (e.viewer_knows ? kNormalColours : kUnknownColours);
+            const std::int32_t y = place.y + kHeadingHeight + static_cast<std::int32_t>(i) * kEntryPitch;
+            render::draw_text(fb, fonts, list_style(kEntryFont, colours), {kListX + kEntryIndent, y}, e.name, nullptr);
+            if (is_chosen) {
+                draw_tree_mark(surface, place.y, y);
+            }
+        }
+    }
+    if (!chosen) {
+        return;
+    }
+    const ReportEntry& e = groups[chosen->first].entries[chosen->second];
+    if (e.palette) {
+        surface.apply(*e.palette);
+    }
+    for (std::int32_t y = 0; y < 139; ++y) {  // black behind the grid's lines
+        for (std::int32_t x = 0; x < 180; ++x) {
+            fb.put({kPictureAt.x + x, kPictureAt.y + y}, 0);
+        }
+    }
+    if (art.grid) {
+        surface.draw(*art.grid, kPictureAt);
+    }
+    if (e.picture) {
+        surface.draw(*e.picture, kPictureAt);
+    }
+    const render::TextStyle name_style = list_style(kNameFont, kNormalColours);
+    render::draw_text(fb, fonts, name_style, {434 + (178 - render::text_width(fonts, name_style, e.name)) / 2, 72},
+                      e.name, nullptr);
+    draw_description(surface, fonts, e.help);
+}
+
+}  // namespace
 
 void draw_report(Surface& surface, const ReportArt& art, const sim::ReportView& view, const ReportState& state) {
     surface.clear_clip();
@@ -244,6 +485,7 @@ void draw_report(Surface& surface, const ReportArt& art, const sim::ReportView& 
     print_block(surface, fonts, 4, 106, 188, 128, art.title);
     centred(3, 106, 222, art.spies);
     print_block(surface, fonts, 4, 107, 376, 150, art.allies);
+    draw_report_list(surface, art, state);
 }
 
 ReportScreen::ReportScreen(sim::ReportView view, std::shared_ptr<const ReportArt> art)
@@ -253,9 +495,24 @@ Transition ReportScreen::handle(const InputEvent& event) {
     if (event.type == InputEvent::Type::key_down && event.key == Key::escape) {
         return Transition::pop();
     }
+    if (event.type == InputEvent::Type::mouse_move) {
+        if (const int hit = entry_at(*art_, state_, event.pos); hit >= 0) {
+            state_.chosen[state_.tab] = hit;  // the original chooses the entry under the pointer
+        }
+    }
     if (event.type == InputEvent::Type::mouse_down && event.button == MouseButton::left) {
         if (kReturnField.contains(event.pos)) {
             return Transition::pop();
+        }
+        if (kArrowDown.contains(event.pos) &&
+            state_.page[state_.tab] < page_report_groups(counts_of(art_->lists[state_.tab])).pages) {
+            ++state_.page[state_.tab];
+        }
+        if (kArrowUp.contains(event.pos) && state_.page[state_.tab] > 1) {
+            --state_.page[state_.tab];
+        }
+        if (const int hit = entry_at(*art_, state_, event.pos); hit >= 0) {
+            state_.chosen[state_.tab] = hit;
         }
         for (std::size_t t = 0; t < kReportTabs; ++t) {
             const auto size = art_->tabs[t][0] ? art_->tabs[t][0]->size : render::Size{0, 0};
