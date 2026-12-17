@@ -116,7 +116,7 @@ TEST_CASE("diplomacy commands: a trade treaty is accepted and signed", "[command
     CHECK(r.reply == 0x85);
     CHECK(r.offer_kind == 0);
     CHECK(s.rng.seed() != before.seed());  // the answer drew numbers
-    for (const auto [p, q] : {std::pair{kHuman, kAi}, std::pair{kAi, kHuman}}) {
+    for (const auto& [p, q] : {std::pair{kHuman, kAi}, std::pair{kAi, kHuman}}) {
         CHECK(s.players.u8(p, dip::kTrade + q) == 1);
         CHECK(s.players.i16(p, 0x5A4 + 2 * q) == -3);  // min(6, 6) / 2, negated
         CHECK(s.players.i16(p, 0x5B4 + 2 * q) == 3);   // government 0: factor 100
