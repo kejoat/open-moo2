@@ -341,3 +341,511 @@ class Tactical:
         x2 = max(tx - tlow, x1) if tx > x1 else min(tx + thigh, x1)
         y2 = max(ty - tlow, y1) if ty > y1 else min(ty + thigh, y1)
         return tdiv(s16(self.grid_distance(x1, y1, x2, y2)) + 2, 3)
+
+    def range_to_xy(self, i: int, px: int, py: int) -> int:
+        """0x286e8: range band from ship i (its nearest cell) to the cell of pixel position (px, py)."""
+        m, r = self.m, self.m.rec(i)
+        ox = tdiv(s16(self.center_offsets(i)[0]), 20)
+        oy = ox
+        sx, sy = m.u8(r + 0x21), m.u8(r + 0x22)
+        tx, ty = tdiv(s16(px), 20), tdiv(s16(py), 20)
+        x1 = max(sx - ox, tx) if sx > tx else min(sx + ox, tx)
+        y1 = max(sy - oy, ty) if sy > ty else min(sy + oy, ty)
+        return tdiv(s16(self.grid_distance(x1, y1, tx, ty)) + 2, 3)
+
+    def range_to_stack(self, i: int, k: int) -> int:
+        """0x28836: range band from ship i to stack k."""
+        s = self.m.stack(k)
+        return self.range_to_xy(i, self.m.i16(s + 9), self.m.i16(s + 0xB))
+
+    def move_cost(self, i: int, x: int, y: int) -> int:
+        """0x3f95f: move points of a move to cell (x, y): the rounded-up straight distance plus the turn into the move
+        direction (2 points per facing step, 1 with special 18, 0 with special 17)."""
+        m, r = self.m, self.m.rec(i)
+        f, sx, sy = m.u8(r + 0x23), m.u8(r + 0x21), m.u8(r + 0x22)
+        x, y = s16(x), s16(y)
+        if x == sx and y == sy:
+            return 0
+        d2 = s16((x - sx) * (x - sx) + (y - sy) * (y - sy))
+        k = d2
+        if d2 != 0:
+            k = 1
+            while k < 81 and not d2 < k * k + 1:
+                k += 1
+        diff = abs(self.facing16(sx, sy, x, y) - f)
+        if diff > 8:
+            diff = abs(diff - 16)
+        per = 1 if self.has_special(i, 18) else 0 if self.has_special(i, 17) else 2
+        return s32(k + per * diff)
+
+    # --- weapons ------------------------------------------------------------------------------------------------
+    W_BASE = 0x177803           # weapon table: 0x1c bytes per weapon; +12 kind, +13 reload, +18 flags, +20 / +22 damage
+
+    def w_kind(self, w: int) -> int:
+        return self.m.g8(self.W_BASE + 12 + s16(w) * 0x1C)
+
+    def w_flags(self, w: int) -> int:
+        return self.m.u16(self.W_BASE + 18 + s16(w) * 0x1C + DATA_DELTA)
+
+    def w_dmin(self, w: int) -> int:
+        return self.m.g16(self.W_BASE + 20 + s16(w) * 0x1C)
+
+    def w_dmax(self, w: int) -> int:
+        return self.m.g16(self.W_BASE + 22 + s16(w) * 0x1C)
+
+    def slot(self, i: int, k: int) -> int:
+        return self.m.rec(i) + 0x52 + s16(k) * 0xB
+
+    def weapon_is_on(self, i: int, k: int) -> int:
+        """0x4584c: the slot's state byte is 1."""
+        return 1 if self.m.u8(self.slot(i, k) + 8) == 1 else 0
+
+    def can_fire_at_stacks(self, weapon: int, mods: int) -> int:
+        """0x3a7aa (combat.md 7)."""
+        w = s16(weapon)
+        if w == 0:
+            return 0
+        kind = self.w_kind(w)
+        if kind == 0:
+            return 0 if mods & 2 else 1
+        if kind < 4 or kind > 5:
+            return 0
+        if kind == 4:
+            return 1 if w == 0x1F else 0
+        return 1 if w in (0x24, 0xD, 0x21) else 0
+
+    def weapon_in_range(self, k: int, i: int, t: int, flag: int, rng: int = 0) -> int:
+        """0x39f1d (combat.md 7b)."""
+        m, sl = self.m, self.slot(i, k)
+        mods, w = m.u16(sl + 4), m.i16(sl)
+        r = s16(rng)
+        if r == 0:
+            r = self.range_to_stack(i, t) if s16(flag) == 1 else self.range_to_ship(i, t)
+        if mods & 4:
+            r = r * 2
+        if mods & 2:
+            r = tdiv(s16(r), 2)
+        r = s16(r)
+        kind = self.w_kind(w)
+        if kind == 0:
+            return 0 if r > 8 else 1
+        if kind in (1, 2, 4):
+            if w == 0x13 and r > 8:
+                return 0
+            if w != 0x28:
+                return 1
+            return 0 if r > 5 else 1
+        if kind == 3:
+            ok = 0 if (r > 4 if self.has_special(i, 0x23) else r > 1) else 1
+            return 0 if s16(t) != 0 else ok
+        if kind == 5:
+            reach = {0x27: 4, 0x20: 1, 0x21: 5, 0x22: 5, 0x23: 5, 0x24: 1, 0x25: 5, 0xD: 1, 0x2C: 1, 0x2D: 5}
+            if w == 0x26:
+                return 1
+            return 1 if w in reach and r <= reach[w] else 0
+        return 0
+
+    def target_legal(self, weapon: int, mods: int, t: int, flag: int) -> int:
+        """0x389e8 (combat.md 7b)."""
+        m = self.m
+        w = weapon & 0xFFFF
+        if s16(flag) == 1:
+            r = self.can_fire_at_stacks(w, mods)
+            mw = m.i16(m.stack(t))
+            if self.w_kind(mw) == 4 and w == 0x21:
+                r = 0
+            if self.w_kind(mw) == 2:
+                return 0
+            return r
+        rt = m.rec(t)
+        kind, flags = self.w_kind(s16(w)), self.w_flags(s16(w))
+        orig_owner, owner = m.u8(rt + 0x138), m.u8(rt + 0x20)
+        r = 1
+        if (self.in_stasis(t) or (flags & 8 and orig_owner >= 8 and orig_owner != 9) or
+                (kind == 3 and s16(t) != 0) or w == 0x21):
+            r = 0
+        elif s16(t) == 0:
+            if w == 0x1C:
+                r = 0
+            if kind == 5 and (w == 0xD or w == 0x20 or 0x22 <= w <= 0x25 or w == 0x27 or w in (0x2C, 0x2D)):
+                r = 0
+        elif w == 0x1C and owner >= 9:
+            r = 0
+        if m.u8(rt + 0x136) != 0 and w == 0x25:
+            return 0
+        return r
+
+    def range_to_hit(self, i: int, band: int) -> int:
+        """0x39406: to-hit change of a range band (table 0x175855); special 25 divides the band by 3 first."""
+        b = tdiv(s16(band), 3) if self.has_special(i, 25) == 1 else s16(band)
+        return self.m.g16(0x175855 + 2 * b)
+
+    def beam_modifiers(self, i: int, band: int, mods: int, weapon: int) -> tuple[int, int]:
+        """0x39434: (to-hit change, damage percent) of a beam at a range band (combat.md 4)."""
+        band = s16(band)
+        if mods & 2:
+            band = tdiv(band, 2)
+        elif mods & 4:
+            band = min(band * 2, 8)
+        hit = s16(self.range_to_hit(i, band))
+        wflags = self.w_flags(weapon)
+        if wflags & 2:
+            hit = s16(hit << 1)
+        pct = 100
+        if self.has_special(i, 15):
+            pct += 50
+        if not mods & 0x20 and not wflags & 4:
+            pct += self.m.g16(0x175867 + 2 * band)
+        if mods & 4:
+            hit = s16(hit + 25)
+            pct -= 50
+        elif mods & 2:
+            pct += 50
+        return hit, s16(pct)
+
+    @staticmethod
+    def facing_shield(bearing: int) -> int:
+        """0x39de0: shield facing hit for a relative bearing: 0 front, 3, 2 rear, 1."""
+        b = s16(bearing)
+        if b > 315 or b <= 45:
+            return 0
+        if b <= 135:
+            return 3
+        if b <= 225:
+            return 2
+        return 1
+
+    # --- expected damage (the computer player's estimates) ------------------------------------------------------
+    def bearing_xy(self, i: int, px: int, py: int) -> int:
+        """0x329a4: bearing of pixel position (px, py) seen from ship i relative to its facing, 0..359."""
+        m, r = self.m, self.m.rec(i)
+        o = self.center_offsets(i)[0]
+        sx, sy = o + m.u8(r + 0x21) * 20, o + m.u8(r + 0x22) * 20
+        ang = self.angle(s16(px - sx), s16(sy - py))
+        f = m.u8(r + 0x23)
+        v = s16(ang - (f * 22 + f // 2))
+        return v + 360 if v < 0 else v
+
+    def shield_level(self, typ: int) -> int:
+        return self.m.g16(0x1776C1 + s16(typ) * 0x3B)
+
+    def best_ship_shield(self, owner: int) -> int:
+        """0x5679e: best shield type a side knows (0..5); side 8: 7, side 9: 3, others 0."""
+        m = self.m
+        owner = s16(owner)
+        if owner < 8:
+            best = 0
+            p = m.g32(0x18FF98) + owner * 0xEA9
+            for k in range(1, 6):
+                if m.u8(p + m.g16(0x1776A7 + k * 0x3B) + 0x117) == 3:
+                    best = k
+            return best
+        return 7 if owner == 8 else 3 if owner == 9 else 0
+
+    @staticmethod
+    def actual_expected_damage(dmin: int, dmax: int, threshold: int, diff: int, shield: int) -> int:
+        """0xec0de: damage summed over the 100 rolls of a beam shot (combat.md 4) minus the shield per hit."""
+        total = 0
+        if dmax <= shield:
+            return 0
+        span, den = dmax + 1 - dmin, 100 - threshold
+        for roll in range(1, 101):
+            v = 100 if roll >= 96 else min(roll + diff, 100)
+            if v < threshold:
+                continue
+            if v == 100:
+                d = dmax
+            elif dmin < dmax:
+                d = tdiv((v - threshold) * span, den) + dmin
+            else:
+                d = dmin
+            d -= shield
+            if d > 0:
+                total += d
+        return s32(total)
+
+    def ordnance(self, owner: int) -> int:
+        return self.m.g16(0x191224 + 2 * (owner & 0xFF))
+
+    def expected_beam_damage(self, a: int, k: int, t: int, units: int, rng: int, is_stack: int) -> int:
+        """0x290da: expected damage of a beam or bomb slot (x units) at a ship, the planet slot or a stack."""
+        m = self.m
+        sl = self.slot(a, k)
+        mods, w = m.u16(sl + 4), m.i16(sl)
+        t, is_stack = s16(t), s16(is_stack)
+        planet = 0
+        if is_stack != 0:
+            shield = 0
+        elif not self.has_special(t, 13) and mods & 0x40:
+            shield = 0
+        else:
+            cx = 0
+            if t == 0:
+                planet, cx = 1, m.u16(m.rec(0) + 0x27)
+            else:
+                if m.i16(m.rec(t) + 0x134) > 0:
+                    cx = self.shield_level(m.u8(m.rec(t) + 0x26))
+                if self.has_special(t, 13):
+                    cx += 3
+                if self.w_flags(w) & 0x100:
+                    cx = 0
+                elif mods & 0x40 and (is_stack == 1 or not self.has_special(t, 13)):
+                    cx = 0
+            shield = s16(cx)
+        if self.w_kind(w) == 0:
+            hit, pct = self.beam_modifiers(a, rng, mods, w)
+            thr = min(40 - hit, 95)
+            att = m.i16(m.rec(a) + 0x34)
+            if is_stack:
+                st = m.stack(t)
+                diff = att - s16(self.missile_dcv(m.i16(st), m.u8(m.rec(m.i16(st + 4)) + 0x20)))
+            else:
+                diff = att - m.i16(m.rec(t) + 0x36)
+        else:
+            hit, diff, pct, thr = 0, 0, 100, 0
+        owner = m.u8(m.rec(a) + 0x20)
+        factor = self.ordnance(owner) - 100 + pct
+        lo = max(tdiv(self.w_dmin(w) * factor + 50, 100), 1)
+        hi = tdiv(self.w_dmax(w) * factor + 50, 100)
+        hi = max(hi, lo)
+        if planet and self.w_kind(w) == 0:
+            lvl = self.best_ship_shield(m.g16(G_DEFENDER))
+            lo, hi = tdiv(lo, 2), tdiv(hi, 2)
+            if s16(lvl) == 7:
+                lo, hi = tdiv(lo, 4), tdiv(hi, 4)
+            else:
+                lv = self.shield_level(lvl)
+                lo, hi = lo - lv, hi - lv
+            lo, hi = max(lo, 0), max(hi, 0)
+        return s32(self.actual_expected_damage(lo, hi, thr, diff, shield) * s16(units))
+
+    def missile_hits(self, weapon: int, owner: int, mods: int) -> int | None:
+        """0x3e095 (combat.md 7)."""
+        w = weapon & 0xFFFF
+        if 0xE <= w <= 0x11:
+            v = (w - 0xD) * 4
+        elif 0x12 <= w <= 0x14 or w == 0x28:
+            v = 5
+        elif 0x1C <= w <= 0x1F:
+            k = {0x1C: 6, 0x1D: 10, 0x1E: 8, 0x1F: 4}[w]
+            v = tdiv((self.m.g16(0x177642 + self.best_armour(owner) * 0xF) + 100) * k, 200)
+        else:
+            return None
+        if mods & 0x800:
+            v *= 2
+        return v
+
+    def missile_dcv(self, weapon: int, owner: int) -> int:
+        """0x3dfe0: not needed by beam battles; stacks are modelled later (docs/re/tactical-ai.md 7)."""
+        raise NotImplementedError('stack defence (0x3dfe0) is not in the model yet')
+
+    def expected_stack_damage(self, t: int, w: int, units: int, mods: int, owner: int) -> int:
+        """0x28eae: expected damage of missiles, torpedoes or fighters (x units) at a ship or the planet slot."""
+        m = self.m
+        t, w, owner = s16(t), s16(w), s16(owner)
+        if t != 0:
+            r = m.rec(t)
+            s = self.shield_level(m.u8(r + 0x26)) if m.i16(r + 0x134) > 0 else 0
+            if self.has_special(t, 13):
+                s += 3
+        else:
+            s = m.i16(m.rec(0) + (0x29 if self.colony_defences() else 0x2B))
+        s = s16(s)
+        if self.w_kind(w) == 4:
+            if w == 0x1C:
+                d = 100
+            elif w in (0x1D, 0x1E):
+                d = self.w_dmax(m.g16(0x191242 + 2 * owner))
+            elif w == 0x1F:
+                d = self.w_dmax(m.g16(0x191254 + 2 * owner))
+            else:
+                raise NotImplementedError(f'fighter weapon {w} leaves a register undefined in the original')
+            v = (tdiv(s16(d) * self.ordnance(owner), 100) - s) * s16(units)
+            return s16(v + v) if s16(v + v) > 0 else 0
+        d = self.w_dmax(w)
+        if mods & 0x4000:
+            d = tdiv(s16(d) * 3, 2)
+        if mods & 0x200:
+            d <<= 2
+        d = tdiv(s16(d) * self.ordnance(owner), 100)
+        md = m.i16(m.rec(t) + 0x38)
+        if owner < 8:
+            p = m.g32(0x18FF98) + owner * 0xEA9
+            if m.u8(p + 0x1B7) == 3:
+                md -= 70
+            elif m.u8(p + 0x18B) == 3:
+                md -= 40
+            elif m.u8(p + 0x1CC) == 3:
+                md -= 20
+        else:
+            md -= 40
+        if w == 0x28:
+            md = 0
+        md = s16(md)
+        if md < 0:
+            md = 0
+        elif mods & 0x400:
+            md = tdiv(md, 2)
+        if w == 0x14 or (w == 0x28 and not mods & 0x20):
+            d = tdiv(s16(d), 2)
+        d = s16((d - s) * s16(units))
+        d = s16(tdiv((100 - md) * d, 100))
+        if m.u8(m.rec(t) + 0x40) == 1:
+            d = tdiv(d, 2)
+        return d if d > 0 else 0
+
+    def expected_slot_damage(self, a: int, k: int, t: int, is_stack: int, rng: int) -> int:
+        """0x289c4: expected damage of slot k of ship a at a target (with rng > 0 only when it is armed, in its arc
+        and in range, counting its shots left; rng 0 = all units at range 1)."""
+        m = self.m
+        a, k, t, is_stack = s16(a), s16(k), s16(t), s16(is_stack)
+        sl = self.slot(a, k)
+        w, mods, units = m.i16(sl), m.u16(sl + 4), m.u8(sl + 2)
+        total = 0
+        kind = self.w_kind(w) if w > 0 else 0
+        if w > 0 and self.target_legal(w, mods, t, is_stack):
+            if s16(rng) != 0:
+                b = (self.bearing_xy(a, m.i16(m.stack(t) + 9), m.i16(m.stack(t) + 0xB)) if is_stack
+                     else self.bearing(a, t))
+                arc = self.arc_of_bearing(b)
+                r = s16(rng)
+                units = 0
+                ammo = m.i16(sl + 6)
+                if (self.weapon_is_on(a, k) and m.u8(sl + 3) & arc and
+                        ((kind != 2 and ammo != 0) or (kind == 2 and ammo == 0)) and
+                        self.weapon_in_range(k, a, t, is_stack, r)):
+                    units = m.u8(sl + 9)
+            else:
+                r = 1
+            if s16(units) > 0:
+                if kind in (1, 4, 2):
+                    total = s16(self.expected_stack_damage(t, w, units, mods, m.u8(m.rec(a) + 0x20)))
+                elif kind in (0, 3):
+                    total = self.expected_beam_damage(a, k, t, units, r, is_stack)
+                elif kind == 5:
+                    total = self._expected_special(a, t, w, units, r, is_stack)
+        total &= 0xFFFFFFFF
+        if self.has_special(t, 7):
+            total >>= 2
+        if kind in (0, 3):
+            total = (total + 99) // 100 & 0xFFFFFFFF
+        return s32(total)
+
+    def _expected_special(self, a: int, t: int, w: int, units: int, r: int, is_stack: int) -> int:
+        m = self.m
+        avg = tdiv(self.w_dmin(w) + self.w_dmax(w), 2)
+        if w == 0x21:
+            if not is_stack:
+                return 0
+            st = m.stack(t)
+            pct = tdiv((70 - (r - 1) * 10) * units + 50, 100)
+            hits = self.missile_hits(m.i16(st), m.u8(m.rec(m.i16(st + 4)) + 0x20), m.i16(st + 0x11))
+            return s32(pct * s16(hits))
+        if w in (0x20, 0x25):
+            return 1000
+        if w == 0x27:
+            return 50 if m.i16(m.rec(t) + 0x3B) > 0 else 0
+        rt = m.rec(t)
+        hull1 = m.u8(rt + 0x25) + 1
+        lvl = self.shield_level(m.u8(rt + 0x26))
+        if w in (0xD, 0x22):
+            return s32(units * avg * hull1)
+        if w == 0x24:
+            return s32(units * (avg - lvl) * hull1)
+        if w == 0x2C:
+            return s32(units * (avg - lvl) * hull1 * 4)
+        if w in (0x23, 0x26, 0x2D):
+            return s32((avg - lvl) * units * 4)
+        return 0
+
+    # --- the computer player's targets --------------------------------------------------------------------------
+    def being_captured(self, i: int) -> int:
+        """0x388ce: bit 4 of the flag bytes at +0x48."""
+        return (self.m.u8(self.m.rec(i) + 0x48) >> 4) & 1
+
+    def overkill(self, t: int) -> int:
+        """0x293d8: 1 when the stacks flying at t would do more than its hit points (x1.5 for the planet slot)."""
+        m = self.m
+        t = s16(t)
+        total = 0
+        for k in range(300):
+            st = m.stack(k)
+            if m.i16(st + 6) == t and m.i16(st + 4) != t and m.i16(st) > 0:
+                owner = m.u8(m.rec(m.i16(st + 4)) + 0x20)
+                total += self.expected_stack_damage(t, m.i16(st), m.i16(st + 0xF), m.i16(st + 0x11), owner)
+        total = s16(total)
+        h = s16(self.total_hits(t))
+        if t != 0:
+            return 1 if total > h else 0
+        return 1 if total > tdiv(h * 3, 2) else 0
+
+    def target_value(self, a: int, t: int, with_range: int) -> int:
+        """0x2a239: the computer player's value of ship t as a target for ship a (docs/re/tactical-ai.md 4)."""
+        m = self.m
+        a, t = s16(a), s16(t)
+        h = self.total_hits(t)
+        if self.in_stasis(t):
+            return -20000
+        rng = 0
+        if s16(with_range) > 0:
+            rng = max(s16(self.range_to_ship(a, t)), 1)
+        s_sum = t_sum = 0
+        for k in range(8):
+            d = self.expected_slot_damage(a, k, t, 0, rng)
+            if t != 0 and self.w_kind(m.i16(self.slot(a, k))) == 4:
+                d *= 2
+            s_sum += d
+            if m.u8(m.rec(t) + 0xB0) == 0:
+                t_sum += self.expected_slot_damage(t, k, a, 0, 0)
+        S, T, H = s16(s_sum), s16(t_sum), s16(h)
+        if S == 0:
+            return -10000
+        v = ((T * S * 3) & 0xFFFFFFFF) // (H & 0xFFFFFFFF)
+        v = s32(v)
+        if s16(with_range) != 0 and t != 0 and m.i16(m.rec(t) + 0x134) > 0:
+            f = self.facing_shield(self.bearing(t, a))
+            sh = m.i16(m.rec(t) + 0x29 + 2 * f)
+            if S < tdiv(sh, 4):
+                v = 1
+            elif S < sh:
+                v = tdiv(v, 2)
+                if v < 2:
+                    v = 2
+        if t == 0:
+            if S > H:
+                v += T * 3
+        elif S > tdiv(H, 3):
+            v += T * 5
+        if self.in_black_hole(t):
+            v = tdiv(v, 2)
+        if self.overkill(t) == 1:
+            v -= 1000
+        if T == 0:
+            v -= 2000
+        if self.being_captured(t):
+            v -= 5000
+        return s32(v)
+
+    def pick_ship_target(self, a: int) -> int:
+        """0x2a46a: the enemy ship with the highest target value (no range)."""
+        m = self.m
+        a = s16(a)
+        best, best_v = -1, -5000
+        own = m.u8(m.rec(a) + 0x20)
+        for c in range(1, m.count()):
+            r = m.rec(c)
+            if m.u8(r + 0x24) or m.u8(r + 0x20) == own or m.u8(r + 0x40) == 4 or self.in_stasis(c):
+                continue
+            v = self.target_value(a, c, 0)
+            if v > best_v:
+                best, best_v = c, v
+        return best
+
+    def choose_target(self, a: int) -> int:
+        """0x2a4e8: the ship's move target; the planet slot for an attacker without a ship target."""
+        m = self.m
+        m.w8(m.rec(a) + 0x3F, 0)
+        t = self.pick_ship_target(a)
+        if t == -1 and m.u8(m.rec(0) + 0x24) == 0 and m.u8(m.rec(a) + 0x20) == m.g16(G_ATTACKER) & 0xFFFF:
+            t = 0
+        return t
