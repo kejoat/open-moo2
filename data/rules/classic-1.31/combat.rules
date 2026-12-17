@@ -141,6 +141,47 @@ table combat.component 39 2
   0 0
   4 100
 
+# ---- the tactical battle (docs/re/tactical-ai.md) ------------------------------------------------------
+# rows = hull class 0..8; columns = structure points (repairs; classes 6..8 = the base structures), explosion value (x 5 = the blast of a destroyed ship)
+table combat.hull_tactical 9 2
+  4 2
+  10 5
+  30 10
+  50 15
+  80 20
+  150 40
+  60 0
+  90 0
+  120 0
+
+# columns = the four words after the range damage table (the computer player's estimate at range 12 reads both range tables past their end: bands 9..12)
+table combat.range_tail 1 4
+  -30335 -30327 -30327 -30327
+
+# columns = hull class 0..8: pixels within which a stack reaches a ship
+table combat.hit_radius 1 9
+  12 20 26 28 30 30 132 23 0
+
+# rows = explosion kind 0..4; columns = frame 0..24: radius of the blast front (pixels)
+table combat.explosion_front 5 25
+  0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+  0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+  0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+  13 13 22 46 61 61 86 95 107 114 118 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+  13 16 25 30 35 35 35 35 35 35 0 0 11 21 45 64 65 85 97 108 115 115 0 0 0
+
+# columns = shield type 0..5: technology number
+table combat.shield_tech 1 6
+  0 33 34 35 36 37
+
+# columns = drive 0..6: technology number
+table combat.drive_tech 1 7
+  0 120 72 96 11 88 95
+
+# columns = computer 0..5: technology number
+table combat.computer_tech 1 6
+  0 58 122 143 44 110
+
 # ---- ground fights --------------------------------------------------------------------------------------
 # rows = armour level 0..6; columns = technology number, strength byte, hit point byte
 table ground.armour 7 3
