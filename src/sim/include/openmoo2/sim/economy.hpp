@@ -7,6 +7,7 @@
 // original's arithmetic and order (`/` is C division, truncating toward zero, like the original's idiv), no I/O and no
 // clock (ADR 0005). The state is the original's record layout as bytes (record_table.hpp), so every field can be
 // compared with the model (original/tools/economy.py) and with the original byte for byte.
+#include <array>
 #include <cstdint>
 #include <string>
 #include <utility>
@@ -140,6 +141,26 @@ public:
     [[nodiscard]] std::uint32_t pop_word(int c, int k) const { return s_.colonies.u32(c, 0x0C + 4 * k); }
     void set_pop_word(int c, int k, std::uint32_t v) { s_.colonies.w32(c, 0x0C + 4 * k, v); }
 
+    // ---- ships (docs/re/build-screen.md "Ships in the queue") ----
+    // The ship table's first slot of `player` that is free (mode 5) or beyond the ship count becomes a copy of the
+    // empire's design slot `design_slot`: owner, the star of colony `colony`, its position, mode 0, no officer; with
+    // `count_names` the ship is named design name + counter (the empire's per-hull-class counter, then it grows). -1
+    // when the table has no such slot. Callers set the mode (queued ships: 6).
+    [[nodiscard]] int create_ship(int player, int design_slot, int colony, bool count_names);
+    // What a completed ship item needs besides the tables: the crew table's experience column by level (the colony
+    // with building 38 trains the new ship one level up) and the game's ship-name option (names on: the repeated ship
+    // grows the name counter).
+    void set_ship_completion(const std::array<int, 5>& crew_experience, bool count_names) {
+        crew_experience_ = crew_experience;
+        count_names_ = count_names;
+    }
+    // The two printf-style formats of the ship name option (the player's own texts: name and counter, with and without
+    // a space between); empty keeps the defaults "%s %d" and "%s%d". Only %s and %d are understood.
+    void set_ship_name_formats(std::string first, std::string second) {
+        name_format_ = std::move(first);
+        name_format_short_ = std::move(second);
+    }
+
     // ---- officers (docs/re/economy.md "Officer upkeep") ----
     [[nodiscard]] int officer_upkeep(int player, int leader) const;
 
@@ -182,9 +203,14 @@ private:
     [[nodiscard]] bool room_for_another(int c, int race) const;
     [[nodiscard]] std::pair<bool, bool> complete_troop(int c, int q);
     void treasury_add(int player, int amount);
+    void complete_ship(int c, int code);
 
     EconomyState& s_;
     const EconomyRules& r_;
+    std::array<int, 5> crew_experience_{};
+    bool count_names_ = false;
+    std::string name_format_{};
+    std::string name_format_short_{};
 };
 
 }  // namespace openmoo2::sim

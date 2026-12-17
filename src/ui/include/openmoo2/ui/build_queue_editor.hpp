@@ -20,7 +20,6 @@ enum class BuildNotice : std::uint8_t {
     bought_locked,  // the first item was bought this turn and cannot be changed
     enough_bases,   // building 11 queued for every free planet already
     not_buildable,  // the colony cannot build the item now
-    new_ship,       // the remake does not create ship records yet (docs/re/build-screen.md "Ships")
 };
 
 class BuildQueueEditor {

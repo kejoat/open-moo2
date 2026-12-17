@@ -791,6 +791,32 @@ static std::string auto_save(const Session& session, std::int64_t stardate_x10) 
     return {};
 }
 
+// The texts the design routines copy into ship records come from the player's own data (hull class names of the six
+// start designs, the sixth is also the colony ship's name; the outpost ship and the transport follow it in the table).
+static void fill_ship_texts(const Session& session, sim::TurnState& state) {
+    if (!session.assets) {
+        return;
+    }
+    if (auto tech = session.assets->tech_names()) {
+        const auto text = [&](std::size_t k) { return k < (*tech)->size() ? (**tech)[k] : std::string{}; };
+        state.hull_names.clear();
+        for (const std::size_t k : {542U, 543U, 544U, 545U, 546U, 124U}) {
+            state.hull_names.push_back(text(k));
+        }
+        state.colony_ship_name = state.hull_names.back();
+        state.outpost_ship_name = text(192);
+        state.transport_name = text(272);
+    }
+    if (auto e = session.assets->e_strings()) {
+        const auto format = [&](std::size_t k) {
+            const auto s = (*e)->at(k);
+            return s ? std::string{*s} : std::string{};
+        };
+        state.ship_name_format = format(0x2A);
+        state.ship_name_format_short = format(0x48);
+    }
+}
+
 sim::CommandResult issue_command(Session& session, const sim::Command& command) {
     const std::string text = sim::to_text(command);
     OPENMOO2_LOG_SCOPE("app::issue_command", "command={}", text);
@@ -813,6 +839,7 @@ sim::CommandResult issue_command(Session& session, const sim::Command& command) 
             }
         }
     }
+    fill_ship_texts(session, *state);
     sim::CommandResult result = sim::apply_command(*state, make_turn_rules(*session.rules), command);
     if (!result.ok()) {
         OPENMOO2_LOG_WARN("app", "command '{}' refused ({}): {}", text, sim::to_string(result.refusal), result.message);
@@ -976,14 +1003,7 @@ std::string end_turn(Session& session) {
     }
     // The texts the AI's design routines copy into designs come from the player's own data (hull class names of the
     // six start designs; the sixth is also the colony ship's name).
-    if (session.assets) {
-        if (auto tech = session.assets->tech_names()) {
-            for (const std::size_t k : {542U, 543U, 544U, 545U, 546U, 124U}) {
-                state->hull_names.push_back(k < (*tech)->size() ? (**tech)[k] : std::string{});
-            }
-            state->colony_ship_name = state->hull_names.back();
-        }
-    }
+    fill_ship_texts(session, *state);
     const sim::TurnReport report = sim::run_turn(*state, rules);
     std::size_t ran = 0;
     for (const sim::StepRun& run : report.runs) {

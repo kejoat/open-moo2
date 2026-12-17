@@ -112,6 +112,7 @@ enum class CommandRefusal : std::uint8_t {
     bad_star,            // no such star
     trip_refused,        // the trip planner says no (range, drive, black hole lane, hyperspace flux)
     bad_planet,          // the colonise order names a planet that is not a target (not at the star, not free)
+    no_free_ship,        // the ship table has no free record left for a new ship item
 };
 [[nodiscard]] std::string_view to_string(CommandRefusal refusal) noexcept;
 

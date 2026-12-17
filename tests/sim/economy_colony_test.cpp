@@ -316,3 +316,63 @@ TEST_CASE("economy: freighters add capacity and an unfinished item only stores i
     CHECK(s.players.u32(0, 0x32) == 5);
     CHECK(s.colonies.i16(0, 0x125) == 6);
 }
+
+TEST_CASE("economy: a finished ship item leaves construction, a repeat marker queues a copy", "[economy]") {
+    const EconomyRules rules = classic_economy_rules();
+    EconomyState s = make_state(economy_cases::all().front());
+    Economy econ(s, rules);
+    econ.set_ship_completion({0, 10, 20, 30, 40}, false);
+    econ.all_colony_calculations();  // industry 11
+    const int owner = s.colonies.i8(0, 0);
+    for (int i = 0; i < kShipSlotCount; ++i) {
+        s.ships.w8(i, 0x64, 5);
+        s.ships.w8(i, 0x63, 0xFF);
+        s.ships.w16(i, 0x74, 0xFFFF);
+    }
+    s.num_ships = 3;
+    for (int k = 0; k < 7; ++k) {
+        s.colonies.w16(0, 0x115 + 2 * k, 0xFFFF);
+    }
+    s.ships.w8(3, 0x63, s.colonies.i8(0, 0));  // a free record beyond the ship count
+    const int star = s.planets.u8(s.colonies.i16(0, 2), 2);
+    const auto queue_ship = [&](int slot, int kind) {
+        s.ships.w8(slot, 0x63, owner);
+        s.ships.w8(slot, 0x64, 6);
+        s.ships.w8(slot, 0x11, kind);
+        s.ships.w16(slot, 0x5E, 50);
+        s.ships.w16(slot, 0x65, star);
+    };
+    s.players.w16(owner, 0x326 + 0x5E, 50);
+    queue_ship(1, 1);  // a colony ship under construction
+    s.colonies.w16(0, 0x115, static_cast<std::uint16_t>(-101));
+    s.colonies.w16(0, 0x117, 0xFFF9);  // the spy behind it
+    s.colonies.w16(0, 0x125, 45);      // 45 + 11 = 56 >= 50
+    s.stars.w8(star, 0x36, 9);
+    econ.apply_colony_changes(0, true);
+    CHECK(s.ships.u8(1, 0x64) == 0);
+    CHECK(s.ships.u8(1, 0x80) == 1);
+    CHECK(s.stars.u8(star, 0x36) == 0);
+    CHECK((s.stars.u8(star, 0x35) & (1 << owner)) != 0);  // a colony ship marks its star for the empire
+    CHECK(s.colonies.u16(0, 0x115) == 0xFFF9);            // the queue closed up behind the finished ship
+    CHECK(s.colonies.u16(0, 0x117) == 0xFFFF);
+    CHECK(s.colonies.i16(0, 0x125) == 6);
+
+    // With a repeat marker the same design is queued again in a new record and the marker stays behind it.
+    queue_ship(2, 0);
+    s.colonies.w16(0, 0x115, static_cast<std::uint16_t>(-102));
+    s.colonies.w16(0, 0x117, 0xFFF6);
+    s.colonies.w16(0, 0x125, 45);
+    s.ships.w8(2, 0x10, 2);
+    s.ships.w8(2, 0x71, 1);
+    s.colonies.w8(0, 0x15C, 1);  // the colony trains its new ships
+    econ.apply_colony_changes(0, true);
+    CHECK(s.ships.u8(2, 0x64) == 0);
+    CHECK(s.ships.u8(2, 0x71) == 2);
+    CHECK(s.ships.u16(2, 0x72) == 20);
+    const int fresh = -(s.colonies.i16(0, 0x115) + 100);
+    CHECK(fresh == 3);  // the first ship is in orbit; the copy takes the free record beyond the count
+    CHECK(s.ships.u8(3, 0x64) == 6);
+    CHECK(s.ships.u8(3, 0x10) == 2);
+    CHECK(s.colonies.u16(0, 0x117) == 0xFFF6);
+    CHECK(s.num_ships == 4);
+}

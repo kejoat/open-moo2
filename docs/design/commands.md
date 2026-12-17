@@ -38,7 +38,7 @@ Rules of the layer:
 
 | Command | Original | Validation (refusal code) | Effect |
 |---|---|---|---|
-| `SetBuildQueue{colony, items[7], autobuild}` | OK of the build screen (screen 0x19) | empire in the game, own colony, not an outpost; empty slots are closed up; buildings, trade goods and housing at most once; a building or special item must pass the build check (or already be queued); building 11 no more often than free planets at the star; a repeat marker only after a real item; ships under construction only from the colony's own queue; a bought first item stays first; new ship items: `unsupported` | dropped ships under construction are released (mode 5, destination none), the seven codes and the flag are written, the colony recalculated |
+| `SetBuildQueue{colony, items[7], autobuild}` | OK of the build screen (screen 0x19) | empire in the game, own colony, not an outpost; empty slots are closed up; buildings, trade goods and housing at most once; a building or special item must pass the build check (or already be queued); building 11 no more often than free planets at the star; a repeat marker only after a real item; ships under construction only from the colony's own queue; a bought first item stays first; new ship items (design slots -50..-54 with the build check, -12 / -11 / -17 with their technology, -16 with the largest-hull technology; -13 is `bad_item`) need a free ship record of the empire (`no_free_ship`) | dropped ships under construction are released (mode 5, destination none, an officer back to the pool), new ship items take ship records (mode 6) and are written as `-(slot + 100)`, the seven codes and the flag are written, the colony recalculated |
 | `BuyProduction{colony}` | BUY on the colony screen, the colonies list and the build screen | as above plus: not bought this turn (`already_bought`), no blockade of the buyer at the star, item not housing / trade goods and cost to buy above 0 (`not_buyable`), treasury enough (`cannot_afford`, the result's `bc` = missing BC) | treasury - cost to buy; +0x12C = cost - progress; the colony recalculated |
 
 **UI wiring (2026-12-17, issue #193):** CHANGE on the colony screen and the queue text of a colonies list row open the
@@ -50,10 +50,8 @@ notice box for a refusal or the question box that sends `BuyProduction` on YES. 
 `Session::revision` changed, keeping sort and scroll position. The boxes and the build screen are compared pixel for
 pixel with captures of the original (build-screen.md "Verification").
 
-**Known gaps (follow-ups):** new ships in the queue (the original takes a ship record in mode 6 when a design is
-added; the record creation is not ported: the screen shows the list entries and answers a click with the original's
-"not enough technology" notice, `SetBuildQueue` refuses the codes as `unsupported`), dropping a ship under construction
-with an officer on board, the animated item pictures of the build screen, REFIT / DESIGN, the next / previous colony arrows.
+**Known gaps (follow-ups):** the animated item pictures of the build screen, REFIT / DESIGN, the next / previous colony
+arrows, the ship names with a counter (the text part of the name option), the refit price of a finished refit.
 
 ## Journal
 

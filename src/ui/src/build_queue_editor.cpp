@@ -11,12 +11,6 @@ bool is_building(int q) {
     return q >= 1 && q <= 0x30;
 }
 
-// Items that need a ship record (a new design or automatic design): not created by the remake yet.
-bool is_new_ship(int q) {
-    return (q <= -50 && q >= -99) || q == sim::kQueueColonyShip || q == -13 || q == sim::kQueueTransport ||
-           q == sim::kQueueLargestHull || q == sim::kQueueOutpostShip;
-}
-
 }  // namespace
 
 BuildQueueEditor::BuildQueueEditor(const sim::BuildScreenView& view)
@@ -74,11 +68,6 @@ BuildNotice BuildQueueEditor::add(std::int16_t code) {
     }
     if (code == sim::kColonyBaseBuilding && count_of(code) >= free_planets_) {
         return BuildNotice::enough_bases;
-    }
-    if (is_new_ship(code)) {
-        // A design or automatic design needs a ship record taken at once (mode 6): not modelled.
-        repeat_mode_ = false;
-        return BuildNotice::new_ship;
     }
     queue_[static_cast<std::size_t>(slot)] = code;
     if (picked_ != -1 && !repeat_mode_) {
