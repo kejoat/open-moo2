@@ -23,6 +23,7 @@ constexpr std::size_t kEntryHide = 24;       // + panel
 constexpr std::size_t kEntryCross = 31;
 constexpr std::size_t kEntryPortrait = 32;  // + race
 constexpr std::size_t kEntrySpyIcon = 46;   // + race
+constexpr std::array<std::size_t, 4> kEntryChosenButton{8, 7, 60, 6};
 
 // BILLTEXT.LBX messages.
 constexpr std::size_t kMsgMood = 0x21;
@@ -214,6 +215,9 @@ Expected<std::shared_ptr<const RacesArt>, std::string> load_races_art(Assets& as
             art->mode_buttons[panel][2][frame] = load(kEntryHide + panel, frame);
         }
     }
+    for (std::size_t b = 0; b < kEntryChosenButton.size(); ++b) {
+        art->chosen_buttons[b] = load(kEntryChosenButton[b], 1);
+    }
     if (auto fonts = assets.fonts()) {
         art->fonts = *fonts;
     } else {
@@ -284,6 +288,10 @@ void draw_races(Surface& surface, const RacesArt& art, const sim::RacesView& vie
         const std::int32_t level = std::clamp<std::int32_t>(row.attitude + 100, 0, 200);
         draw_sprite(surface, art.mood_knob,
                     {place.knob_x, place.bar_y + kKnobY[static_cast<std::size_t>(level >> 3)] - 6});
+    }
+    if (state.mode != RacesMode::none) {  // the chosen button's second frame
+        const auto b = static_cast<std::size_t>(state.mode) - 1;
+        draw_sprite(surface, art.chosen_buttons[b], {kRacesButtons[b].x, kRacesButtons[b].y});
     }
     if (!art.fonts) {
         return;
@@ -367,6 +375,11 @@ void draw_races(Surface& surface, const RacesArt& art, const sim::RacesView& vie
     print_centered(surface, fonts, make_style(3, kTextColours), 567, 372, agent);
 }
 
+render::Rect races_portrait_rect(std::size_t panel) noexcept {
+    const PanelPlace& p = kPanels[std::min(panel, kPanels.size() - 1)];
+    return {p.portrait_x, p.portrait_y, 76, 88};
+}
+
 RacesScreen::RacesScreen(sim::RacesView view, std::shared_ptr<const RacesArt> art)
     : view_(std::move(view)), art_(std::move(art)) {}
 
@@ -385,9 +398,28 @@ Transition RacesScreen::handle(const InputEvent& event) {
     if (event.type == InputEvent::Type::key_down && event.key == Key::escape) {
         return Transition::pop();
     }
-    if (event.type == InputEvent::Type::mouse_down && event.button == MouseButton::left &&
-        render::Rect{538, 428, 80, 36}.contains(event.pos)) {
-        return Transition::pop();
+    if (event.type == InputEvent::Type::mouse_down && event.button == MouseButton::left) {
+        if (render::Rect{538, 428, 80, 36}.contains(event.pos)) {
+            return Transition::pop();
+        }
+        // The four buttons choose a mode (a second click leaves it); only AUDIENCE and REPORT act in the remake.
+        for (std::size_t b = 0; b < kRacesButtons.size(); ++b) {
+            if (kRacesButtons[b].contains(event.pos)) {
+                const auto mode = static_cast<RacesMode>(b + 1);
+                state_.mode = state_.mode == mode ? RacesMode::none : mode;
+                return Transition::stay();
+            }
+        }
+        // A portrait in the chosen mode: the scene of that empire.
+        const EmpireHandler& handler = state_.mode == RacesMode::audience ? audience_handler_ : report_handler_;
+        if (state_.mode == RacesMode::audience || state_.mode == RacesMode::report) {
+            for (std::size_t k = 0; handler && k < std::min(view_.rows.size(), kPanels.size()); ++k) {
+                const sim::RaceRow& row = view_.rows[k];
+                if (row.contact && !row.eliminated && races_portrait_rect(k).contains(event.pos)) {
+                    return handler(row);
+                }
+            }
+        }
     }
     return Transition::stay();
 }

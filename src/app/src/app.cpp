@@ -54,6 +54,7 @@
 #include "openmoo2/sim/player_view.hpp"
 #include "openmoo2/sim/turn.hpp"
 #include "openmoo2/ui/assets.hpp"
+#include "openmoo2/ui/audience_screen.hpp"
 #include "openmoo2/ui/colonies_list_screen.hpp"
 #include "openmoo2/ui/colony_screen.hpp"
 #include "openmoo2/ui/fleets_screen.hpp"
@@ -961,7 +962,38 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_diplomacy_screen(Session
     if (!art) {
         return Unexpected<std::string>{art.error()};
     }
-    return std::unique_ptr<ui::Screen>{std::make_unique<ui::RacesScreen>(std::move(*view), std::move(*art))};
+    auto screen = std::make_unique<ui::RacesScreen>(std::move(*view), std::move(*art));
+    screen->set_audience_handler([&session](const sim::RaceRow& row) -> ui::Transition {
+        auto scene = open_audience_screen(session, row.empire);
+        if (!scene) {
+            OPENMOO2_LOG_WARN("app", "{}", scene.error());
+            return ui::Transition::stay();
+        }
+        return ui::Transition::push(std::move(*scene));
+    });
+    return std::unique_ptr<ui::Screen>{std::move(screen)};
+}
+
+Expected<std::unique_ptr<ui::Screen>, std::string> open_audience_screen(Session& session, std::size_t empire) {
+    OPENMOO2_LOG_SCOPE("app::open_audience_screen", "viewer={} empire={}", session.viewer, empire);
+    if (!session.save || !session.assets || !session.rules) {
+        return Unexpected<std::string>{"audience scene: no save, data or rule tables are loaded"};
+    }
+    const auto& rules = *session.rules;
+    // The original draws the wording of the greeting from the game's generator; the read-only scene must not disturb
+    // it, so the wording follows the stardate and the pair (a different one every turn, the same one while it is
+    // shown).
+    auto turn = save::to_turn_state(*session.save);
+    const auto pick = static_cast<std::uint32_t>((turn ? turn->stardate : 0) * 7 + session.viewer * 3 + empire);
+    auto view = save::to_audience_view(*session.save, session.viewer, empire, rules.diplomacy, rules.research, pick);
+    if (!view) {
+        return Unexpected<std::string>{view.error().message};
+    }
+    auto art = ui::load_audience_art(*session.assets, *view);
+    if (!art) {
+        return Unexpected<std::string>{art.error()};
+    }
+    return std::unique_ptr<ui::Screen>{std::make_unique<ui::AudienceScreen>(std::move(*view), std::move(*art))};
 }
 
 Expected<std::unique_ptr<ui::Screen>, std::string> open_fleets_screen(Session& session) {
@@ -1437,6 +1469,14 @@ int run(const Options& cli_options) {
                 return 1;
             }
             colony = std::move(*diplomacy_screen);
+        }
+        if (options.audience >= 0) {
+            auto scene = open_audience_screen(session, static_cast<std::size_t>(options.audience));
+            if (!scene) {
+                report_error(scene.error());
+                return 1;
+            }
+            colony = std::move(*scene);  // shown instead of the diplomacy screen
         }
         if (options.leaders) {
             auto leaders_screen = open_leaders_screen(session);

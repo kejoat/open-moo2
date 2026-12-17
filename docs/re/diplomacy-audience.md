@@ -1,0 +1,120 @@
+# The audience scene (diplomacy: asking an empire for an audience)
+
+Status 2026-12-17 (issue #188). How the 1.31 original draws the audience with another empire, in own words with own names
+(`labels.csv`). Sources: static reading of the 1.31 EXE in Ghidra (a private copy of the shared project) and headless DOSBox
+Staging 0.83.1 captures of the English 1.31 install (instance id 93), compared pixel for pixel with the remake (`tests/ui/
+audience_screen_data_test.cpp`). The screen that opens it and the rules behind it: [`diplomacy-screen.md`](diplomacy-screen.md),
+[`diplomacy.md`](diplomacy.md); pictures: [`formats/lbx-images.md`](formats/lbx-images.md); texts:
+[`formats/lbx-text.md`](formats/lbx-text.md). No game texts here: texts are given as message numbers, races as numbers 0..12.
+
+**Marks:** *verified* = reproduced against raw captures (13 captures of 3 saves, see "Verification"); *verified (run)* = seen in
+the running original without a pixel comparison; *static* = read in the code only; *hypothesis* = a guess.
+
+## What the scene is
+
+The player asks an empire for an audience: the diplomacy screen's AUDIENCE button chooses a mode and a click on the empire's
+portrait opens the scene (REPORT, DECLARE WAR and IGNORE are the same kind of mode, see `diplomacy-screen.md`). A full-screen
+picture of a hall shows the ambassador of the other empire as a translucent hologram; at the top the header, at the left the menu
+of what the viewer may do, at the bottom the ambassador's greeting. **The remake shows it read-only**: no entry of the menu sends
+anything (proposals are commands, issue #190); "good bye" and Escape leave, a click or a key skips the entrance.
+It opens with the AUDIENCE mode of the diplomacy screen (`--diplomacy`, then the button and the portrait) and with the start
+option `--audience N` (the empire number N, needs `--load`).
+
+## Pictures (`DIPLOMAT.LBX`, verified)
+
+Entries 0..12 are 24 x 24 pictures of the races 0..12 whose **palette part (0 + 256 colours) is the scene's palette**: the pictures
+of the scene have no palette of their own, the audience of race `r` uses the palette part of entry `r` (found by matching the
+palette against a capture: 33 of 43,886 sampled pixels differ for the entry of the race, thousands for every other entry).
+For the race `r` of the other empire (0..12, the player record's race byte +0x25; race 13 has no scene) entries
+
+- **`13 + 2 r`**: 640 x 480, 38 frames, key interval 0: the room. The frames are drawn over each other from frame 0 (a frame
+  alone is a delta); the entrance is the 38 frames played once, frame 37 is the finished room.
+- **`14 + 2 r`**: 480 x 480 (558 x 480 for race 11), 32 frames, flag 0x20: the hologram. **Drawn at (0, 0)** over the finished room
+  (not centred), frames again drawn over each other from frame 0 up to the shown one (*verified*: the capture equals the composition
+  of the room's frame 37 and the hologram frames 0..k for one k; every other k differs in thousands of pixels). The loop shows
+  frames 0..31 and starts again with frame 0 on the empty room. The hologram's stripes are part of the pictures, no blending.
+
+The text never covers the entrance: the header, menu and message appear when the room is finished (*verified (run)*: no text in
+the early captures). The original picks a random start frame of the loop (static: a random number in front of the loop); the remake
+starts with frame 0. The pace is not measured (*hypothesis*: ten pictures a second, `AudienceScreen::kTicksPerFrame`).
+
+## Texts (verified)
+
+All texts use **font 4** and are drawn without a clip. Colours are palette indices of the scene palette (the part's last 32 colours
+hold the greens and the empire colours); the glyphs' colour slots 0..7 map to them:
+
+| Item | Slot 0 | Slots 1..7 | Outline | Position |
+|---|---|---|---|---|
+| header | 0 | the empire's colour (table below) | style 1 in colour 0 | centred at x 320, top 10 |
+| menu question | 0xF8 | 0xFD | none | left edge 10, top 118 |
+| menu entry (usable) | 0xF8 | 0xFD | none | left edge 10, top 139 + 21 i |
+| menu entry (highlighted) | 0xFA | 0xFF | none | same |
+| menu entry (dim) | 0xF8 | 0xFA | none | same |
+| message | 0xF8 | 0xFD | style 4 in colour 0 | wrapped to 470, lines centred at x 316, block centred at y 440 |
+
+Header colour by the empire's colour 0..7 (player byte +0x26): 0xF3 0xF0 0xFD 0xE3 0xF5 0xEB 0xF4 0xF1 (the original's switch in
+the redraw routine; the captures show several different colours, all equal to the table). The message block is vertically centred as
+`top = 440 - (height + 1) / 2` with `height = pitch * (lines - 1) + glyph height` (pitch 17, height 15: two lines start at 424, one
+line at 432). The entries carry two leading spaces in the data (so the text starts at 18).
+
+Texts: the header is JIMTEXT2 message 68 (race name code 0x86 and a title word); the question is JIMTEXT message 30 and the entries
+JIMTEXT messages 31..38 (propose, break, demand, gift, exchange technology, declare war, surrender, good bye); JIMTEXT messages
+are six languages interleaved (entry `6 n + language`). The greeting is an alternative of DIPLOMS? entry `0x80 + (attitude <
+-12)` (`DIPLOMSE` for English; E, G, F, S, I by language): the used slots are alternative wordings of the message and the original
+draws one with the game's generator (static). The placeholders the greetings use are **0x80 the viewer's leader name, 0x81 the
+viewer's race name, 0x82 the other race's name, 0x83 the other leader's name** (race names are E strings `645 + race`; the leader
+names are the player records' names); *verified* in 8 different greeting wordings of the captures. The remake picks the wording
+without touching the game's generator (`pick`, the app uses stardate, viewer and empire so a turn keeps its wording).
+The wording the capture shows is not known, so the test tries every alternative.
+
+## The menu (verified, hypothesis where marked)
+
+Flags per entry (the original's flag routine, static, checked against all captures):
+
+| Entry | Usable when |
+|---|---|
+| propose a treaty | any of the five kinds (pact 1, alliance 2, peace 3, trade 7, research 8) passes `diplomacy_can_change` |
+| break a treaty | the viewer has a trade treaty, a research treaty, pays tribute (`tribute > 0`) or the treaty byte is 1 or 2 |
+| demand, declare war | no war runs (treaty byte below 4) |
+| offer a gift | always |
+| exchange technology | *hypothesis, 13 of 13 captures agree*: both empires know something the other may receive (`tech_offer_list` both ways non-empty); the original builds two lists of tradable techs with a value window whose bounds were not read |
+| surrender | the council-free test: the other empire does not vote for the viewer and the viewer votes for nobody (+0xE72 of both) |
+| good bye | always |
+
+Dim entries are drawn but do nothing. **The highlighted entry** is the last usable entry the pointer was over; before any move it
+is the **first usable entry** (*verified*: with "propose" dim the second entry starts highlighted; the highlight stays when the pointer
+leaves or moves over a dim entry). The hot rectangle of an entry is not known (*hypothesis*: x 10..190, 19 pixels from 2 above the
+text).
+
+**The restricted menu** (*verified*, one save): when either empire has the race pick +0x8B2 (the pick that also drops most
+diplomatic messages, `diplomacy.md`) the menu has **four entries**: JIMTEXT message 43 (a peace treaty, usable only while a war runs),
+36 (declare war, usable only while none runs), 37 (surrender, as above), 38 (good bye). The question and the greeting are the same.
+
+**Refusals** (static, not seen in a capture): when the worst relation component of the pair is below -99 (or the game's diplomacy
+mode is 2 or 3) the empire does not talk: the message is DIPLOMS entry `0x7E + (treaty byte < 4)` and the scene has no menu. The remake
+draws it (the header and the message, no menu) from `AudienceView::talks`; the mode global is not read from the save yet. An attitude
+of -100 alone did not trigger it (a capture with a war and attitude -100 shows the normal menu).
+
+## Layout notes
+
+Entry flags and the leaving flow of the original (static): "good bye" or a refusal fades the scene out, plays the farewell message and
+returns to the diplomacy screen, which draws again from the changed records. The remake pops to the diplomacy screen at once.
+
+## Verification
+
+13 captures of three edited saves (`local/tmp/audience/`, the saves of the diplomacy screen work: d1, d2, d3) compared with
+`tests/ui/audience_screen_data_test.cpp` (`OPENMOO2_AUDIENCE_CASES`, `MOO2_LBX_DIR`): the test finds the frame and the greeting
+wording that fit best and requires every pixel to be equal except the pointer rectangle and a few pixels (below).
+
+| Save | Capture | Shows | Result |
+|---|---|---|---|
+| d2 | 2 entrance frames | race 9, no text | 0 pixels differ |
+| d2 | 6 loop frames | races 9, 0, 2, 3, 12; peace + trade, none, alliance, limited war; both greeting kinds | 8..35 pixels differ |
+| d1 | 2 loop frames | races 2, 12; peace + research + trade, war with attitude -100 | 9..16 differ |
+| d3 | 3 loop frames | race 6 (exchange technology usable, "propose" dim) and race 10 (restricted menu) | 20..31 differ |
+
+**Open:** in the loop frames 8 to 35 pixels in the **row right above the first message line** differ (the black upper outline of some
+glyph tops is missing in the capture while it is present for others; no rule found; not seen in the entrance frames, which have no
+text). Everything else in the 307,200 pixels is equal. Not covered by a capture: the refusal scene, the pointer-over-entry hot
+rectangles, races 1, 4, 5, 7, 8, 11 (the scene code is the same for every race), the German and other languages, the entrance
+pace and the loop's start frame, the farewell fade, the other menu entries' dialogs (#190), the network audience.

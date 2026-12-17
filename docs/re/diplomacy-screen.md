@@ -145,8 +145,12 @@ The original also reacts to the pointer over the portraits while a button mode i
 
 *Static* unless marked; the buttons act on the viewer's `players_ptr` record.
 
-- **AUDIENCE**: a click chooses the audience mode (the button's chosen frame, orange) *verified (run)*; a second click leaves the
-  mode again. In the mode a click on a panel's portrait opens the **audience** with that empire (next section). The portraits
+- **The four buttons** (*verified* in captures, 2026-12-17, #188): a click chooses the button's mode and draws its chosen frame
+  (orange lettering), a second click leaves the mode. The chosen frames are RACES.LBX 8 (AUDIENCE, at 334, 423), 7 (REPORT, 429, 423), 60
+  (DECLARE WAR, 334, 444) and 6 (IGNORE, 429, 444), second frame, 87 x 17 (88 x 17 for 8 and 60); the normal frames are part of the
+  background. The remake draws the four chosen frames and acts on AUDIENCE and REPORT; DECLARE WAR and IGNORE only choose.
+- **AUDIENCE**: in the mode a click on a panel's portrait (76 x 88 at the portrait place, met and living empires only in the remake)
+  opens the **audience** with that empire ([`diplomacy-audience.md`](diplomacy-audience.md), in the remake since #188; next section). The portraits
   are listed in the same order as the panels. In multiplayer game modes 2 and 3 the audience goes to the other human instead
   (static).
 - **REPORT**: the same mode with the portrait click opening the **race report** (a separate screen, the tech review of that
@@ -160,7 +164,7 @@ The original also reacts to the pointer over the portraits while a button mode i
 - The three buttons ESPIONAGE / SABOTAGE / HIDE of a panel set the spy mode; the spy count of a panel is edited on the spy screen
   (screen id 9), not here.
 
-## The audience flow (static, with captures)
+## The audience flow (static, with captures; the scene itself: [`diplomacy-audience.md`](diplomacy-audience.md))
 
 The audience routine (`audience_run`) is entered with the other empire and does:
 
@@ -169,9 +173,9 @@ The audience routine (`audience_run`) is entered with the other empire and does:
    state" / "recalled when war was declared" kinds) and the scene is the short refusal. Otherwise the empire talks and the first
    message is entry `0x80 + (attitude < -12)` (a greeting, the second kind when the empire dislikes the viewer). Network games with a
    remote human use the network audience (static).
-2. **The scene** (*verified (run)*): a full-screen picture, `DIPLOMAT.LBX` entries `13 + 2 r` (640 x 480, 38 frames, the entrance
-   played once) and `14 + 2 r` (480 x 480, 32 frames, the translucent hologram of the race that loops), `r` the race (0..12); the
-   header (JIMTEXT2 message 68, the race name code 0x86 and a title word, orange, top centre), the menu at the left, the message at the bottom (centred,
+2. **The scene** (*verified*, details and corrections in `diplomacy-audience.md`): a full-screen picture, `DIPLOMAT.LBX` entries `13 + 2 r` (640 x 480, 38 frames, the entrance
+   played once) and `14 + 2 r` (480 x 480, 32 frames, the hologram of the race that loops, drawn at (0, 0)), `r` the race (0..12); the
+   header (JIMTEXT2 message 68, the race name code 0x86 and a title word, in the empire's colour, top centre), the menu at the left, the message at the bottom (centred,
    green, with the placeholder codes 0x80..0x95 filled by `diplomacy_text_get`, `diplomacy.md`). The entrance is skipped by a click
    or key.
 3. **The menu** (*verified (run)*): the heading (JIMTEXT message 30) and eight entries (JIMTEXT messages 31..38): propose a treaty
@@ -220,8 +224,8 @@ language's text sizes, the mood word for each of the 17 bands (one band seen), t
 
 ## Open
 
-- The audience scene itself (the entrance animation, the hologram, the menu, the answers), the race report screen and the button
-  modes are not in the remake (issues follow, #184 for the proposals).
+- The audience scene's menu actions (the answers) and the race report screen's lists are not in the remake (#190 for the proposals and
+  answers, see `diplomacy-audience.md` and `diplomacy-report.md`); DECLARE WAR and IGNORE only choose their mode.
 - The 24 x 24 icons 4, 5 and 61..63 and the 28 x 28 icon of the viewer's race for the bonus box (field rectangle x 332..613, y 392..415
   in the data) are loaded by the original but nothing of them showed in the captures (*hypothesis*: tooltips or an unused box).
 - The exact hot rectangles of the mood slider fields (x 101..115 seen) and of the portraits; the screen's tab order for the keys.

@@ -1,0 +1,49 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+#pragma once
+// What the audience scene shows (docs/re/diplomacy-audience.md): the other empire's ambassador as a hologram, the menu
+// of what the viewer may do with that empire and the empire's greeting. Plain records with the original's field
+// meanings; the save layer fills them from the viewer's records. Read-only: no entry of the menu changes anything.
+#include <array>
+#include <cstddef>
+#include <cstdint>
+#include <string>
+
+namespace openmoo2::sim {
+
+// The eight menu entries in the original's order.
+enum class AudienceEntry : std::uint8_t {
+    propose_treaty,
+    break_treaty,
+    demand,
+    offer_gift,
+    exchange_tech,
+    declare_war,
+    surrender,
+    good_bye,
+};
+inline constexpr std::size_t kAudienceEntries = 8;
+// JIMTEXT messages of the entries of the full menu (the question is message 30) and of the restricted menu an empire
+// with the race pick +0x8B2 gets: peace treaty (only while a war runs), declare war (only while none runs), surrender,
+// good bye.
+inline constexpr std::array<std::uint8_t, kAudienceEntries> kFullMenuMessages{31, 32, 33, 34, 35, 36, 37, 38};
+inline constexpr std::array<std::uint8_t, kAudienceEntries> kRestrictedMenuMessages{43, 36, 37, 38, 0, 0, 0, 0};
+
+struct AudienceView {
+    std::uint8_t empire = 0;                     // the other empire
+    std::uint8_t race = 0;                       // its race: the scene is DIPLOMAT.LBX 13 + 2 race and 14 + 2 race
+    std::uint8_t colour = 0;                     // its colour 0..7: the colour of the header
+    std::string leader{};                        // its leader's name (placeholder 0x83 of the greeting)
+    std::uint8_t viewer_race = 0;                // the viewer's race (placeholders 0x81 of the greeting)
+    std::string viewer_leader{};                 // the viewer's leader (placeholder 0x80)
+    bool talks = true;                           // false: the empire refuses the audience (a short scene, no menu)
+    std::uint8_t refusal_message = 0x7E;         // DIPLOMS entry of the refusal when it does not talk (0x7E or 0x7F)
+    bool dislikes = false;                       // the empire's attitude is below -12: the second kind of greeting
+    std::size_t entry_count = kAudienceEntries;  // the menu has 8 entries, the restricted one 4; the last is "good bye"
+    std::array<std::uint8_t, kAudienceEntries> messages = kFullMenuMessages;  // JIMTEXT message of every entry
+    std::array<bool, kAudienceEntries> enabled{};                             // usable entries (the others are dim)
+    std::uint32_t pick = 0;  // chooses the wording of the greeting among the alternatives
+    friend bool operator==(const AudienceView&, const AudienceView&) = default;
+};
+
+}  // namespace openmoo2::sim

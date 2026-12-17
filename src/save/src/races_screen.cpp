@@ -8,6 +8,7 @@
 #include "openmoo2/save/game_state.hpp"
 #include "openmoo2/save/planets_list.hpp"
 #include "openmoo2/save/turn_state.hpp"
+#include "openmoo2/sim/diplomacy.hpp"
 #include "openmoo2/sim/espionage.hpp"
 
 namespace openmoo2::save {
@@ -93,6 +94,78 @@ Expected<sim::RacesView, SaveError> to_races_view(const SaveFile& save, sim::Pla
     if (esp.skills_of(static_cast<int>(viewer), attack, defence)) {
         view.spy_attack = static_cast<std::int16_t>(attack);
         view.spy_defence = static_cast<std::int16_t>(defence);
+    }
+    return view;
+}
+
+Expected<sim::AudienceView, SaveError> to_audience_view(const SaveFile& save, sim::PlayerId viewer, std::size_t other,
+                                                        const sim::DiplomacyRules& diplomacy,
+                                                        const sim::ResearchRules& research, std::uint32_t pick,
+                                                        std::string_view name) {
+    auto turn = to_turn_state(save, name);
+    if (!turn) {
+        return Unexpected<SaveError>{turn.error()};
+    }
+    const std::size_t count = std::min<std::size_t>(save.player_count, std::min(save.players.size(), kMaxEmpires));
+    sim::AudienceView view;
+    view.pick = pick;
+    if (viewer >= count || other >= count || other == viewer) {
+        return view;
+    }
+    const Player& me = save.players[viewer];
+    const Player& them = save.players[other];
+    view.empire = static_cast<std::uint8_t>(other);
+    view.race = them.raw[kPlayerRaceOffset];
+    view.colour = them.raw[kPlayerColourOffset];
+    view.leader = them.leader;
+    view.viewer_race = me.raw[kPlayerRaceOffset];
+    view.viewer_leader = me.leader;
+
+    sim::DiplomacyState state;
+    state.core.players = turn->players;
+    state.core.num_players = turn->num_players;
+    sim::Diplomacy dip(state, diplomacy, research);
+    const int a = static_cast<int>(viewer);
+    const int b = static_cast<int>(other);
+    const std::uint8_t treaty = me.raw[kPlayerTreatyOffset + other];
+    view.refusal_message = static_cast<std::uint8_t>(0x7E + (treaty < 4 ? 1 : 0));
+    view.talks = dip.worst_relation(a, b) >= -99;
+    view.dislikes = static_cast<std::int8_t>(me.raw[kPlayerAttitudeOffset + other]) < -12;
+
+    // The usable entries (the original's flag routine): treaty proposals when any of the five kinds may change the
+    // treaty; break when a treaty, trade, research or tribute exists; demand, gift and declare war stay usable unless a
+    // war runs; the tech swap needs techs to give and to get; surrender needs a viewer that votes for nobody and an
+    // other empire that does not vote for the viewer (the council-free test); good bye always.
+    auto& e = view.enabled;
+    const bool war_running = treaty >= 4;
+    bool propose = false;
+    for (const int kind : {1, 2, 3, 7, 8}) {
+        propose = propose || dip.can_change_treaty(a, b, kind) != 0;
+    }
+    e[static_cast<std::size_t>(sim::AudienceEntry::propose_treaty)] = propose;
+    e[static_cast<std::size_t>(sim::AudienceEntry::break_treaty)] =
+        me.raw[kPlayerTradeFlagOffset + other] == 1 || me.raw[kPlayerResearchFlagOffset + other] == 1 ||
+        s16_at(me, kPlayerTributeOffset + 2 * other) > 0 || treaty == 1 || treaty == 2;
+    e[static_cast<std::size_t>(sim::AudienceEntry::demand)] = !war_running;
+    e[static_cast<std::size_t>(sim::AudienceEntry::offer_gift)] = true;
+    // The tech swap needs techs on both sides that the other may receive (hypothesis: the original builds two lists of
+    // tradable techs and the entry is usable when both have something; checked against the captures).
+    constexpr std::int64_t kAnyValue = 0x7FFFFFFF;
+    e[static_cast<std::size_t>(sim::AudienceEntry::exchange_tech)] =
+        !dip.tech_offer_list(a, b, 0, kAnyValue, false).empty() &&
+        !dip.tech_offer_list(b, a, 0, kAnyValue, false).empty();
+    e[static_cast<std::size_t>(sim::AudienceEntry::declare_war)] = !war_running;
+    const auto vote_me = static_cast<std::int8_t>(me.raw[kPlayerCouncilVoteOffset]);
+    const auto vote_them = static_cast<std::int8_t>(them.raw[kPlayerCouncilVoteOffset]);
+    e[static_cast<std::size_t>(sim::AudienceEntry::surrender)] = vote_me == -1 && vote_them != static_cast<int>(viewer);
+    e[static_cast<std::size_t>(sim::AudienceEntry::good_bye)] = true;
+    if (me.raw[kPlayerRestrictedPickOffset] == 1 || them.raw[kPlayerRestrictedPickOffset] == 1) {
+        // The restricted menu (an empire with the race pick +0x8B2 talks): peace treaty only while a war runs, declare
+        // war only while none runs, surrender as above, good bye.
+        view.entry_count = 4;
+        view.messages = sim::kRestrictedMenuMessages;
+        const bool surrender = e[static_cast<std::size_t>(sim::AudienceEntry::surrender)];
+        e = {war_running, !war_running, surrender, true, false, false, false, false};
     }
     return view;
 }

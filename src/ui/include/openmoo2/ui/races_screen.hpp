@@ -9,6 +9,7 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <functional>
 #include <memory>
 #include <optional>
 #include <string>
@@ -50,6 +51,9 @@ struct RacesArt {
     std::array<std::shared_ptr<const render::Sprite>, 14> spy_icons{};  // 46 + race
     std::array<std::array<std::array<std::shared_ptr<const render::Sprite>, 2>, 3>, 7>
         mode_buttons{};  // [panel][mode][normal, chosen]
+    // The chosen frames of the four buttons at the bottom right (RACES.LBX 8, 7, 60, 6: AUDIENCE, REPORT, DECLARE WAR,
+    // IGNORE); the normal frames are part of the background.
+    std::array<std::shared_ptr<const render::Sprite>, 4> chosen_buttons{};
     std::shared_ptr<const render::FontSet> fonts{};
     RacesTexts texts{};
     unsigned language = 0;
@@ -64,9 +68,20 @@ struct RacesArt {
 [[nodiscard]] std::string races_treaty_text(const RacesTexts& texts, const sim::RaceRow& row, unsigned language);
 
 // What changes while the screen is open (presentation state, not simulation).
+// The button chosen at the bottom right: a click on a portrait then acts on that empire (docs/re/diplomacy-screen.md).
+enum class RacesMode : std::uint8_t { none, audience, report, declare_war, ignore };
+
 struct RacesState {
     std::int32_t hover = -1;  // the panel under the pointer, -1 none
+    RacesMode mode = RacesMode::none;
 };
+
+// The bottom right buttons (their pictures' rectangles) in the order of RacesMode without `none`.
+inline constexpr std::array<render::Rect, 4> kRacesButtons{
+    render::Rect{334, 423, 87, 17}, render::Rect{429, 423, 87, 17}, render::Rect{334, 444, 88, 17},
+    render::Rect{429, 444, 87, 17}};
+// The portrait picture of panel k (76 x 88).
+[[nodiscard]] render::Rect races_portrait_rect(std::size_t panel) noexcept;
 
 void draw_races(Surface& surface, const RacesArt& art, const sim::RacesView& view, const RacesState& state);
 
@@ -80,10 +95,18 @@ public:
 
     [[nodiscard]] const RacesState& state() const noexcept { return state_; }
 
+    // A portrait click in the AUDIENCE / REPORT mode opens the scene of that listed empire (row of the view); the app
+    // supplies the screens. No handler: the click does nothing.
+    using EmpireHandler = std::function<Transition(const sim::RaceRow&)>;
+    void set_audience_handler(EmpireHandler handler) { audience_handler_ = std::move(handler); }
+    void set_report_handler(EmpireHandler handler) { report_handler_ = std::move(handler); }
+
 private:
     sim::RacesView view_;
     std::shared_ptr<const RacesArt> art_;
     RacesState state_{};
+    EmpireHandler audience_handler_{};
+    EmpireHandler report_handler_{};
 };
 
 }  // namespace openmoo2::ui
