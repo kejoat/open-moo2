@@ -114,7 +114,7 @@ TEST_CASE("app: a colony owner byte above 127 is reported unsigned (#176)", "[ap
     g.session.save = bad;
     const std::string err = app::end_turn(g.session);
     CHECK(err.find("owner 200 is neither") != std::string::npos);
-    CHECK(err.find("-56") == std::string::npos);
+    CHECK(err.find("owner -56") == std::string::npos);  // not "-56" alone: the message may name a temp path with digits
 }
 
 TEST_CASE("app: the auto-save is written before every turn end whose stardate x 10 is a multiple of 4", "[app][turn]") {
