@@ -9,6 +9,8 @@ The screen that opens it: [`diplomacy-screen.md`](diplomacy-screen.md); the sibl
 **Marks:** *verified* = reproduced against raw captures (every pixel of the left panel equal in 8 captures of 3 saves, see "Verification"); *static* = read
 in the code only; *hypothesis* = a guess.
 
+**Part 6 (2026-12-17, #189): all four tabs verified** (the tab click works with the tab row at y 427..443, click y 435; the earlier try missed the row), the default choice is the first entry, the name centring rounds up, entry 191 pulses (section "Part 6").
+
 **Part 5 (2026-12-17, #189): the list and the detail box are drawn** (section "The list and the detail box", pixel-equal with 8 captures of 3 saves).
 
 **Part 3 (2026-12-17, #189): the panel fill is drawn** and pixel-equal with 8 captures of 3 saves everywhere except the list text and the detail box
@@ -57,7 +59,7 @@ The REPORT mode of the diplomacy screen opens the report for a clicked portrait 
 technology list (ACHIEVEMENTS, COLONY, WEAPONS, EQUIPMENT); a click on a technology shows its detail on the right (the name, a picture of the
 technology on a grid and a description); the up and down arrows scroll the list (static). Captures show: the list is grouped by category
 headings (the first group, the ground combat group and so on), a technology that builds on another carries a tree mark, the chosen one is
-highlighted and shown in the detail box, and on opening the last entry is chosen.
+highlighted and shown in the detail box, and the entry under the pointer is chosen (see "Part 6" for the default).
 
 ## Verification
 
@@ -79,7 +81,7 @@ Captures of the English 1.31 install, headless, of edited saves (d2 and d3 of th
 flags 2 = a technology (the id is the application number), flags 8 = the end. A technology is listed when the **reported empire's**
 state byte of that application (`+0x117 + id`) is 3 (known); a heading is listed with its technologies and dropped when none of them is known; the
 order is the table's order (not sorted by name or cost); a technology's name is TECHNAME entry 83 + id (as on the research screen). The entry that
-is selected when the report opens is the last listed one (captures); the lists scroll with the arrows (410, 65 and 410, 395, *static*).
+is selected with the pointer outside the list is the first listed one (Part 6); the lists scroll with the arrows (410, 65 and 410, 395, *static*).
 **The tables** (read from the running original's memory, numbers only; heading message 0 is the last group of the first and of the other tabs
 (the capture names it "Miscellaneous"), the order of the headings is the table's):
 
@@ -116,8 +118,7 @@ The picture `RACERPRT.LBX` 0 has holes (index 0) over the whole right half; the 
 ## The list and the detail box (verified, 2026-12-17, part 5)
 
 Pixel-equal with the 8 captures of the saves d1, d2, d3 (all four panels, except the capture's pointer): `ui::draw_report` draws the chosen tab's list and the
-detail box (`tests/ui/report_screen_data_test.cpp`, cases with `select=` and `pal191=`). Only tab ACHIEVEMENTS was captured; the other three tabs use the
-same code and tables (*not captured*: switching the tab with an injected click did not take effect in the headless run).
+detail box (`tests/ui/report_screen_data_test.cpp`, cases with `select=` and `pal191=`). Tab ACHIEVEMENTS was compared in part 5, the other three tabs in part 6.
 
 - **Layout** (`tech_review_page_groups`): the groups follow each other from y 64; a group is a heading line of 16 pixels, 13 per entry and a gap of 6; a group
   that would end below y 409 starts the next page (the arrows at (410, 65) and (410, 395) turn the pages; *static*, the remake follows). Headings start at x 223,
@@ -136,11 +137,24 @@ same code and tables (*not captured*: switching the tab with an injected click d
   the name (font 4, centred in 176 pixels from x 434, text top y 72, glyph slots as above); the description (`HELP.LBX` record = application number, text from
   offset 103, font 2, left-aligned from (436, 268), lines 13 apart, wrapped at about 176 pixels, a blank advances by the font's space, a double blank is
   two spaces). The name is TECHNAME 83 + application, the category headings BILLTEX2 messages.
-- Not drawn / not understood: the pulsing of entry 191, the arrows' enabled look, a tab without any entry (the box would stay empty).
+- Not drawn / not understood: the arrows' enabled look, a tab without any entry (the box would stay empty).
 
 ## Open
 
-- Tabs COLONY, WEAPONS and EQUIPMENT have no capture (the tab click did not register in the headless run); the default choice with the pointer outside the list.
+- The first-open choice on tab ACHIEVEMENTS with the pointer outside the list (captures show entries 0 to 9, no rule found; the remake takes the first), the pulse period of entry 191, the tab the original remembers between openings (the remake opens on ACHIEVEMENTS).
 - The active spies line with spies (the routine that counts them, messages 0x4A and 0x4B with the number), the exact wrap width of the title,
   the vertical centring of the alliances block for more than five lines, the empires counted for alliances and wars (which treaty values,
   whether unmet empires are listed) and the German and other languages.
+
+## Part 6 (2026-12-17, #189): tabs, default choice, pulse
+
+Captures of save d1 (empire 1), headless, English 1.31, instance 96. *Verified* (pixel-equal in the remake test, `tab=` cases):
+- **Tabs COLONY, WEAPONS, EQUIPMENT** use the same list/detail code and the tables above: all three captures are pixel-equal (every pixel outside the capture's pointer). The
+  earlier "tab click did not register" was a wrong y: the tab row is y 427..443, the click must land inside it (y 435 works with the normal `mouse X Y` click).
+- **Default choice:** after a tab click (pointer on the tab row, outside the list) the first entry of the tab is chosen. A second report opened later also chose the first entry
+  of the tab it showed. Only the first opening on tab ACHIEVEMENTS showed other entries (0 to 9 over 12 captures; no rule found, *hypothesis*: a leftover field id).
+  The remake defaults to the first entry.
+- **The original remembers the chosen tab** between report openings (opening the report of another empire after leaving on EQUIPMENT showed EQUIPMENT again). The remake still opens on ACHIEVEMENTS.
+- **Name centring:** the name is centred in 178 pixels with the left margin rounded **up** for an odd text width (`(178 - w + 1) / 2`), seen with two names (widths 79 and 111).
+- **Pulse:** palette entry 191 shows (VGA 6-bit) red 9..39, green = red + 23, blue = (red - 9) * 7 / 30 over seven captures (8-bit: 36,130,0 to 158,251,28); the remake runs a triangle wave
+  over this range (`ReportScreen::tick`, period 120 ticks = 2 s, *hypothesis*: the original's speed is not measured).

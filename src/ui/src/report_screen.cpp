@@ -206,8 +206,7 @@ std::optional<std::pair<std::size_t, std::size_t>> chosen_entry(const ReportArt&
     if (total == 0) {
         return std::nullopt;
     }
-    std::size_t want =
-        state.chosen[tab] < 0 ? total - 1 : std::min(static_cast<std::size_t>(state.chosen[tab]), total - 1);
+    std::size_t want = state.chosen[tab] < 0 ? 0 : std::min(static_cast<std::size_t>(state.chosen[tab]), total - 1);
     for (std::size_t g = 0; g < groups.size(); ++g) {
         if (want < groups[g].entries.size()) {
             return std::pair{g, want};
@@ -445,7 +444,7 @@ void draw_report_list(Surface& surface, const ReportArt& art, const ReportState&
         surface.draw(*e.picture, kPictureAt);
     }
     const render::TextStyle name_style = list_style(kNameFont, kNormalColours);
-    render::draw_text(fb, fonts, name_style, {434 + (178 - render::text_width(fonts, name_style, e.name)) / 2, 72},
+    render::draw_text(fb, fonts, name_style, {434 + (178 - render::text_width(fonts, name_style, e.name) + 1) / 2, 72},
                       e.name, nullptr);
     draw_description(surface, fonts, e.help);
 }
@@ -524,8 +523,22 @@ Transition ReportScreen::handle(const InputEvent& event) {
     return Transition::stay();
 }
 
+Transition ReportScreen::tick() {
+    pulse_ = (pulse_ + 1) % kPulsePeriod;
+    return Transition::stay();
+}
+
 void ReportScreen::draw(Surface& surface) {
     draw_report(surface, *art_, view_, state_);
+    // The chosen entry's colour (palette entry 191) pulses between the two ends seen in captures (a triangle wave; the
+    // original's period is not measured, hypothesis).
+    const int half = kPulsePeriod / 2;
+    const int phase = pulse_ < half ? pulse_ : kPulsePeriod - pulse_;
+    const int r = 9 + 30 * phase / half;
+    formats::Vga6Palette pal = surface.palette();
+    pal[kSelectedColour] = {static_cast<std::uint8_t>(r), static_cast<std::uint8_t>(r + 23),
+                            static_cast<std::uint8_t>((r - 9) * 7 / 30)};
+    surface.set_palette(pal);
 }
 
 }  // namespace openmoo2::ui
