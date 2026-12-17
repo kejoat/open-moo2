@@ -77,6 +77,7 @@ Columns: **Where** (own label or area), **Original does**, **Mark**, **Classic N
 | U9 | economy text paths (`economy.md` quirks) | colony screen food text adds replicated food again; research breakdown counts special bonus 10/11 twice (text only, the turn is right) | static | the colony screen port keeps the text bug | `fix.ui.colony_text_double_count` | y |
 | U10 | per-race production caches (`economy.md` quirks) | keyed by colony and empire only; stale values if the same colony is recomputed right after a change (the pass never does) | static | not modelled, not reachable | none needed | - |
 | U11 | popup layout (`star-system-popup.md`) | mixes up sprite width and height for the sun position (same result for every class) | verified | kept (identical result) | none | - |
+| U12 | AI fleet planner (`ai-fleet-planner.md` 6, 7; #192) | fraction compare 0xFEB70 divides by zero when a star's threat is 0 in one branch (idle fleets; 2 of 4,700 oracle variations); transports read the star mark one byte before a star's marks (the planner's stack); the monster target reads an unset value for a colony of a dead empire | verified (oracle) / static | fault counter `AiFleets::misc_faults()`: the star counts as not better, the byte as 0, the colony is skipped | `fix.ai.fleet_zero_threat` (no effect on valid data) | y |
 
 ### 2.3 Logic bugs and exploits (reachable in play)
 
@@ -104,6 +105,7 @@ More logic quirks found by the ports (kept in Classic; none proposed as "recomme
 | Q4 | advanced start (`advanced-start.md`) | stale records (planet -1) take part in the sort; the choice flag table is read at index -1; a variable is not reset between empires; the abort path uses the list index as planet number | verified (2026-12-16) | `fix.newgame.advanced_start_lists` |
 | Q5 | galaxy generator (`galaxy-generator.md`) | the non-food list is shared by all players and never cleared; the body index is used as an orbit slot; squared units are compared with squared pixels | verified | `fix.galaxy.generator_quirks` |
 | Q6 | 1.40 community list (`community-patches.md` 4 A, B), reproduced as 1.31 behaviour here only where the models run: score and relation overflows, 16-bit research clamp, population caps | the 16-bit wraps are part of Classic (a4 policy: explicit wrap helpers) | static | `fix.economy.wide_counters` (Remake only) |
+| Q7 | AI fleet planner (`ai-fleet-planner.md` 6, 7; #192) | idle fleets drop the last star instead of the unreachable one; transports subtract the 24-turn bonus as a byte (wraps below 24 turns); the next-stop search compares the trip's ok byte with the best sum; gathering orders moves whose trip plan failed; a breeder is born without a target and the breeder count is then not redone | verified (oracle) | `fix.ai.fleet_planner_quirks` |
 
 The community catalogue lists roughly 100 more rule bugs (combat specials, boarding, spies, build queue, AI ...) found
 by that team in 1.31; they are listed there with the ids B1-B55, C1-C14 and are **not re-verified here**. When the
