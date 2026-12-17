@@ -134,6 +134,7 @@ class Tactical:
     def __init__(self, m: Mem) -> None:
         self.m = m
         self._cb = None
+        self.orig_calls: dict[int, int] = {}     # routines run as original code (checks only), by address
 
     @property
     def cb(self):
@@ -645,8 +646,67 @@ class Tactical:
         return v
 
     def missile_dcv(self, weapon: int, owner: int) -> int:
-        """0x3dfe0: not needed by beam battles; stacks are modelled later (docs/re/tactical-ai.md 7)."""
-        raise NotImplementedError('stack defence (0x3dfe0) is not in the model yet')
+        """0x3dfe0: defence of a missile or fighter stack against beams (combat.md 7, the combat model's rule)."""
+        return self.cb.missile_dcv(s16(weapon), s16(owner))
+
+    def stack_damage_value(self, w: int, owner: int) -> int:
+        """The damage the computer player rates a stack of weapon w with (0x2aed2, 0x29f1b): the weapon's maximum; for
+        fighters the maximum of the bomb weapon (28: 100; 29, 30: the bomb weapon of `owner`; 31: its fighter beam)."""
+        w = s16(w)
+        if self.w_kind(w) != 4:
+            return self.w_dmax(w)
+        if w == 0x1C:
+            return 100
+        if w in (0x1D, 0x1E):
+            return self.w_dmax(self.m.g16(0x191242 + 2 * (owner & 0xFF)))
+        if w == 0x1F:
+            return self.w_dmax(self.m.g16(0x191254 + 2 * (owner & 0xFF)))
+        return 0
+
+    def will_damage(self, i: int, k: int) -> int:
+        """0x2aed2: 1 when stack k can harm ship i: its rated damage (the bomb or beam weapon of the launcher's owner for
+        fighters) is above the shield level of i's shield type (0 while i's shield system is down)."""
+        m = self.m
+        st = m.stack(k)
+        d = s16(self.stack_damage_value(m.i16(st), m.u8(m.rec(m.i16(st + 4)) + 0x20)))
+        r = m.rec(i)
+        sh = s16(self.shield_level(m.u8(r + 0x26))) if m.i16(r + 0x134) > 0 else 0
+        return 1 if d > sh else 0
+
+    def stack_target_value(self, a: int, k: int, with_range: int) -> int:
+        """0x29f1b: the computer player's value of stack k as a fire target for ship a: the units its slots would kill
+        (expected damage at the stack / hit points of one unit, at most the stack's count; a quarter with special 7 on
+        a) x the damage per unit above a's shield (fighters rated with the bomb or beam weapon of a's own side), halved
+        for missiles; -10000 when not above 0 or when the stack cannot harm its target."""
+        m = self.m
+        a, k = s16(a), s16(k)
+        st = m.stack(k)
+        rng = 0
+        if s16(with_range) > 0:
+            rng = max(s16(self.range_to_xy(a, m.i16(st + 9), m.i16(st + 0xB))), 1)
+        total = 0
+        for j in range(8):
+            total = s32(total + self.expected_slot_damage(a, j, k, 1, rng))
+        hits = self.missile_hits(m.i16(st), m.u8(m.rec(m.i16(st + 4)) + 0x20), m.i16(st + 0x11))
+        units = s16(tdiv(s16(total), s16(hits)))
+        units = min(units, m.i16(st + 0xF))
+        w = m.i16(st)
+        d = self.stack_damage_value(w, m.u8(m.rec(a) + 0x20))
+        if a == 0:
+            d = s16(d - m.i16(m.rec(0) + 0x29))
+        else:
+            d = s16(d - self.shield_level(m.u8(m.rec(a) + 0x26)))
+        if self.has_special(a, 7):
+            units = tdiv(s16(units), 4)
+        v = s16(units * d)
+        if self.w_kind(w) != 4:
+            v = tdiv(v, 2)
+        v = s32(v)
+        if v < 1:
+            v = -10000
+        if not self.will_damage(m.i16(st + 6), k):
+            v = -10000
+        return v
 
     def expected_stack_damage(self, t: int, w: int, units: int, mods: int, owner: int) -> int:
         """0x28eae: expected damage of missiles, torpedoes or fighters (x units) at a ship or the planet slot."""
@@ -907,29 +967,136 @@ class Tactical:
                     v += m.u8(sl + 2)
         return s32(v)
 
+    STACK_ORDER = (0xE, 0xF, 0x10, 0x11, 0x1D, 0x1E, 0x1F, 0x12, 0x14, 0x26)    # 0x2b191: ordinal -> weapon
+
     def stack_strength(self, side: int) -> tuple[int, int]:
-        """0x2b1fd: (missile and fighter strength of a side, second value). Without missiles or fighters: (0, beam
-        strength of the other side). The branch with missiles is not in the model yet."""
+        """0x2b1fd: (missile strength of a side, the enemy's beam strength left). The side's units by type: slots of
+        missiles 14..17 and fighters 29..31 (x 4) with ammunition and of torpedoes 18 and 20, plus its fighter stacks
+        29..31 under way. With missiles or fighters (torpedoes alone do not count) the enemy's beam slots that can fire
+        at stacks shoot them down in type order (`avg_kills`, at range 2) and the second value sums the units left over
+        x the beam's maximum damage, while units of types 0..6 remain; without them it is the enemy's beam strength.
+        The strength is the sum over the types of the units left x (maximum damage - the shield level of the enemy's
+        best shield; a quarter of the maximum against the best shield type 7)."""
         m = self.m
-        enemy = m.g16(G_DEFENDER) if s16(side) == m.g16(G_ATTACKER) else m.g16(G_ATTACKER)
+        side = s16(side)
+        enemy = m.g16(G_DEFENDER) if side == m.g16(G_ATTACKER) else m.g16(G_ATTACKER)
+        best = s16(self.best_ship_shield(enemy))
+        shield = 100 if best == 7 else s16(self.shield_level(best))
+        units = [0] * 11
         n = 0
-        for i in self._side_ships(side):
+        idx = {0xE: 0, 0xF: 1, 0x10: 2, 0x11: 3, 0x1D: 4, 0x1E: 5, 0x1F: 6}
+        for i in range(m.count()):
+            r = m.rec(i)
+            if m.u8(r + 0x24) or m.u8(r + 0xB0) or m.u8(r + 0x20) != side & 0xFFFF:
+                continue
             for k in range(8):
                 sl = self.slot(i, k)
                 w = m.i16(sl)
-                kind = self.w_kind(w) if w > 0 else -1
-                if w > 0 and m.u8(sl + 2) and ((kind in (1, 4) and m.i16(sl + 6) > 0) or kind == 2):
-                    if w in (0xE, 0xF, 0x10, 0x11, 0x1D, 0x1E, 0x1F):
-                        n += m.u8(sl + 2)
+                kind = self.w_kind(w)
+                c = m.u8(sl + 2)
+                if w <= 0 or c == 0 or kind not in (1, 2, 4):
+                    continue
+                if not ((kind in (1, 4) and m.i16(sl + 6) > 0) or kind == 2):
+                    continue
+                if w in idx:
+                    o = idx[w]
+                    units[o] = s16(units[o] + (c * 4 if o >= 4 else c))
+                    n = s16(n + c)
+                elif w == 0x12:
+                    units[7] = s16(units[7] + c)
+                elif w == 0x14:
+                    units[8] = s16(units[8] + c)
         for k in range(300):
             st = m.stack(k)
             w = m.i16(st)
             if w > 0 and self.w_kind(w) == 4 and m.u8(m.rec(m.i16(st + 4)) + 0x20) == side & 0xFFFF and \
                     w in (0x1D, 0x1E, 0x1F):
-                n += m.i16(st + 0xF)
-        if s16(n) >= 1:
-            raise NotImplementedError('missile strength of a side with missiles or fighters (0x2b1fd)')
-        return 0, self.beam_strength(enemy)
+                o = idx[w]
+                units[o] = s16(units[o] + m.i16(st + 0xF))
+                n = s16(n + m.i16(st + 0xF))
+        out = 0
+        if n < 1:
+            out = s16(self.beam_strength(enemy))
+        else:
+            o = 0
+            while units[o] == 0 and o <= 6:
+                o += 1
+            typ = self.STACK_ORDER[o]
+            e = 0
+            while e < m.count() and o <= 6:
+                r = m.rec(e)
+                if not (m.u8(r + 0x24) or m.u8(r + 0xB0) or m.u8(r + 0x20) == side & 0xFFFF):
+                    c = 0
+                    while c < 8 and o <= 6:
+                        sl = self.slot(e, c)
+                        w = m.i16(sl)
+                        left = [0]
+                        if self.can_fire_at_stacks(w, m.i16(sl + 4)) and self.w_kind(w) == 0:
+                            left[0] = m.u8(sl + 2)
+                            while True:
+                                kills = self.avg_kills(e, c, units[o], typ, left, -1)
+                                units[o] = s16(units[o] - kills)
+                                while units[o] == 0 and o <= 6:
+                                    o += 1
+                                typ = self.STACK_ORDER[o] if o <= 9 else 0
+                                if not (units[o] != 0 and o <= 6 and s16(left[0]) > 0):
+                                    break
+                        if self.w_kind(w) == 0:
+                            out = s16(out + s16(left[0]) * self.w_dmax(w))
+                        c += 1
+                e += 1
+        v = 0
+        for o in range(10):
+            dmax = s16(self.w_dmax(self.STACK_ORDER[o]))
+            if shield == 100:
+                d = tdiv(dmax, 4)
+            else:
+                d = max(dmax - shield, 0)
+            v = s32(s16(v) + d * units[o])
+        return v, out
+
+    def avg_kills(self, e: int, c: int, n: int, w: int, left: list[int], k: int) -> int:
+        """0x2b7cc: how many of n units of stack type w slot c of ship e shoots down (at the range to stack k, or range 2
+        for k = -1) with the shots left[0]: to-hit x = 40 - the range penalty + the stack's defence - e's beam attack
+        (at most 95); damage per shot = (minimum + maximum) x 5, less the range damage penalty unless the slot is
+        long-range; shots per kill = ceil(hits of a unit x 10 / (damage x (100 - x) / 100)), 1 when the damage is above
+        it, 1000 for no damage. Kills = shots / shots per kill, at most n (the shots used are taken off left[0], else it
+        becomes 0). Torpedoes (kind 2) are never shot down here (0)."""
+        m = self.m
+        e, c, n, w = s16(e), s16(c), s16(n), s16(w)
+        sl = self.slot(e, c)
+        sw, smods = m.i16(sl), m.u16(sl + 4)
+        if k > -1:
+            st = m.stack(k)
+            rng = s16(self.range_to_xy(e, m.i16(st + 9), m.i16(st + 0xB)))
+        else:
+            rng = 2
+        enemy = m.g16(G_DEFENDER) if m.u8(m.rec(e) + 0x20) == m.g16(G_ATTACKER) & 0xFFFF else m.g16(G_ATTACKER)
+        u = s16(left[0])
+        if self.w_kind(w) == 2:
+            return 0
+        pen = m.g16(0x175855 + 2 * rng)
+        x = 40 - pen + s16(self.missile_dcv(w, enemy)) - m.i16(m.rec(e) + 0x34)
+        if x >= 95:
+            x = 95
+        dmg = s16((self.w_dmin(sw) + self.w_dmax(sw)) * 5)
+        if not smods & 0x20 and not self.w_flags(sw) & 4 and not self.has_special(e, 0xF):
+            p = abs(m.g16(0x175867 + 2 * rng))
+            dmg = s16(dmg - tdiv(p * dmg, 100))
+        hits = s16(self.missile_hits(w, 0, 0) * 10)
+        eff = s16(tdiv(dmg * (100 - s16(x)), 100))
+        if eff > hits:
+            per = 1
+        elif eff == 0:
+            per = 1000
+        else:
+            per = tdiv(hits + eff - 1, eff)
+        kills = s16(tdiv(u, s16(per)))
+        if kills > n:
+            left[0] = s16(u - per * n)
+            return n
+        left[0] = 0
+        return kills
 
     def retreat_check(self, side: int) -> int:
         """0x2bba1: 1 when an AI player side should retreat (docs/re/tactical-ai.md 6)."""
@@ -1093,15 +1260,21 @@ class Tactical:
         return best, (-20000 if best == -1 else best_v)
 
     def stack_fire_target(self, a: int) -> tuple[int, int]:
-        """0x2afa9: (best enemy missile or fighter stack, its value); clears the stack flag +0x3f."""
+        """0x2afa9: (best enemy missile or fighter stack, its value: -20000 without one); clears the stack flag +0x3f.
+        Only stacks with units, of another side, that can harm ship a and are missiles (kind 1) or fighters (kind 4)."""
         m = self.m
+        a = s16(a)
         m.w8(m.rec(a) + 0x3F, 0)
+        best, best_v = -1, -5000
+        own = m.u8(m.rec(a) + 0x20)
         for k in range(300):
             st = m.stack(k)
-            if m.i16(st) > 0 and m.i16(st + 0xF) > 0 and \
-                    m.u8(m.rec(m.i16(st + 4)) + 0x20) != m.u8(m.rec(a) + 0x20):
-                raise NotImplementedError('stack targets (0x2afa9, 0x29f1b, 0x2aed2) are not in the model yet')
-        return -1, -20000
+            if m.i16(st) > 0 and m.i16(st + 0xF) > 0 and m.u8(m.rec(m.i16(st + 4)) + 0x20) != own and \
+                    self.will_damage(a, k) and self.w_kind(m.i16(st)) in (1, 4):
+                v = self.stack_target_value(a, k, 1)
+                if v > best_v:
+                    best, best_v = k, v
+        return best, (-20000 if best == -1 else best_v)
 
     def fire_target(self, a: int, prev: int) -> int:
         """0x2b09e: the fire target of the current slot: a ship or a stack (stack flag +0x3f) by the side mode."""
@@ -1277,6 +1450,7 @@ class Tactical:
     def _orig(self, va: int, *regs: int, stack: tuple[int, ...] = ()) -> int:
         if self.orig is None:
             raise NotImplementedError(f'routine {va:#x} is not in the model yet')
+        self.orig_calls[va] = self.orig_calls.get(va, 0) + 1
         r = list(regs) + [0] * (4 - len(regs))
         return self.orig(va, r[0] & 0xFFFFFFFF, r[1] & 0xFFFFFFFF, r[2] & 0xFFFFFFFF, r[3] & 0xFFFFFFFF, stack)
 
