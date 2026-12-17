@@ -208,3 +208,29 @@ TEST_CASE("audience view: the menu flags follow the treaties, the greeting kind 
     b[player_at(0) + save::kPlayerCouncilVoteOffset] = 1;
     CHECK_FALSE(flag(audience(), sim::AudienceEntry::surrender));
 }
+
+TEST_CASE("race report view: title bytes, allies and wars come from the empire's record", "[save][report]") {
+    save::Bytes b = crafted_save();
+    b[player_at(3) + save::kPlayerPersonalityOffset] = 4;
+    b[player_at(3) + save::kPlayerObjectiveOffset] = 2;
+    b[player_at(3) + save::kPlayerTreatyOffset + 1] = 2;  // alliance with empire 1 (race 2)
+    b[player_at(3) + save::kPlayerTreatyOffset + 4] = 5;  // war with empire 4 (race 5)
+    b[player_at(3) + save::kPlayerTreatyOffset + 6] = 5;  // war with the eliminated empire 6: not listed
+    b[player_at(6) + save::kPlayerEliminatedOffset] = 1;
+    b[player_at(3) + save::kPlayerTreatyOffset + 7] = 3;  // peace: in neither list
+    const auto file = save::parse_save(b, "crafted");
+    REQUIRE(file);
+    auto v = save::to_report_view(*file, 3, "crafted");
+    REQUIRE(v);
+    CHECK(v->empire == 3);
+    CHECK(v->race == 4);
+    CHECK(v->colour == 3);
+    CHECK(v->leader == "D");
+    CHECK(v->personality == 4);
+    CHECK(v->objective == 2);
+    REQUIRE(v->allies.size() == 1);
+    CHECK(v->allies[0] == 2);
+    REQUIRE(v->wars.size() == 1);
+    CHECK(v->wars[0] == 5);
+    CHECK(save::to_report_view(*file, 9, "crafted")->leader.empty());  // an empire outside the game: an empty view
+}

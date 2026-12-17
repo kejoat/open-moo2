@@ -220,9 +220,9 @@ TEST_CASE("audience scene: the scene equals DOSBox captures of the original (nee
         // the first message line stay unequal; everything else equals the capture.
         CHECK(best.differ <= 40);
         CHECK(best.equal > 200000);
-        WARN(capture_path << ": race " << int(view->race) << " colour " << int(view->colour) << ", frame " << best_frame << ", wording " << best_slot << ": " << best.equal
-                          << " pixels equal, " << best.differ << " differ, first at " << best.first.x << ","
-                          << best.first.y);
+        WARN(capture_path << ": race " << int(view->race) << " colour " << int(view->colour) << ", frame " << best_frame
+                          << ", wording " << best_slot << ": " << best.equal << " pixels equal, " << best.differ
+                          << " differ, first at " << best.first.x << "," << best.first.y);
         ++checked;
     }
     CHECK(checked > 0);

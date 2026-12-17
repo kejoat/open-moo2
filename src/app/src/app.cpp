@@ -63,6 +63,7 @@
 #include "openmoo2/ui/planets_list_screen.hpp"
 #include "openmoo2/ui/pointer.hpp"
 #include "openmoo2/ui/races_screen.hpp"
+#include "openmoo2/ui/report_screen.hpp"
 #include "openmoo2/ui/research_screen.hpp"
 #include "openmoo2/ui/screen_stack.hpp"
 #include "openmoo2/ui/settings_screen.hpp"
@@ -971,7 +972,31 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_diplomacy_screen(Session
         }
         return ui::Transition::push(std::move(*scene));
     });
+    screen->set_report_handler([&session](const sim::RaceRow& row) -> ui::Transition {
+        auto report = open_report_screen(session, row.empire);
+        if (!report) {
+            OPENMOO2_LOG_WARN("app", "{}", report.error());
+            return ui::Transition::stay();
+        }
+        return ui::Transition::push(std::move(*report));
+    });
     return std::unique_ptr<ui::Screen>{std::move(screen)};
+}
+
+Expected<std::unique_ptr<ui::Screen>, std::string> open_report_screen(Session& session, std::size_t empire) {
+    OPENMOO2_LOG_SCOPE("app::open_report_screen", "empire={}", empire);
+    if (!session.save || !session.assets) {
+        return Unexpected<std::string>{"race report: no save or data is loaded"};
+    }
+    auto view = save::to_report_view(*session.save, empire);
+    if (!view) {
+        return Unexpected<std::string>{view.error().message};
+    }
+    auto art = ui::load_report_art(*session.assets, *view);
+    if (!art) {
+        return Unexpected<std::string>{art.error()};
+    }
+    return std::unique_ptr<ui::Screen>{std::make_unique<ui::ReportScreen>(std::move(*view), std::move(*art))};
 }
 
 Expected<std::unique_ptr<ui::Screen>, std::string> open_audience_screen(Session& session, std::size_t empire) {
@@ -1469,6 +1494,14 @@ int run(const Options& cli_options) {
                 return 1;
             }
             colony = std::move(*diplomacy_screen);
+        }
+        if (options.report >= 0) {
+            auto report = open_report_screen(session, static_cast<std::size_t>(options.report));
+            if (!report) {
+                report_error(report.error());
+                return 1;
+            }
+            colony = std::move(*report);  // shown instead of the diplomacy screen
         }
         if (options.audience >= 0) {
             auto scene = open_audience_screen(session, static_cast<std::size_t>(options.audience));

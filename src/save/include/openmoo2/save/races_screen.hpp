@@ -16,6 +16,7 @@
 #include "openmoo2/sim/economy_rules.hpp"
 #include "openmoo2/sim/espionage_rules.hpp"
 #include "openmoo2/sim/races_screen_view.hpp"
+#include "openmoo2/sim/report_view.hpp"
 #include "openmoo2/sim/research_rules.hpp"
 
 namespace openmoo2::save {
@@ -35,6 +36,8 @@ inline constexpr std::size_t kPlayerIgnoreMaskOffset = 0xE60;
 inline constexpr std::size_t kPlayerCouncilVoteOffset =
     0xE72;  // s8: the empire this one votes for in the council, -1 nobody
 inline constexpr std::size_t kPlayerRestrictedPickOffset = 0x8B2;  // race pick: the audience menu is the restricted one
+inline constexpr std::size_t kPlayerPersonalityOffset = 0x27;      // 0..6: the first word of the title
+inline constexpr std::size_t kPlayerObjectiveOffset = 0x28;        // 0..5: the second word of the title (100 = human)
 inline constexpr std::size_t kLeaderNameFieldLength = 20;
 
 // Fails like to_turn_state for a bad table count.
@@ -48,5 +51,10 @@ inline constexpr std::size_t kLeaderNameFieldLength = 20;
 [[nodiscard]] Expected<sim::AudienceView, SaveError> to_audience_view(
     const SaveFile& save, sim::PlayerId viewer, std::size_t other, const sim::DiplomacyRules& diplomacy,
     const sim::ResearchRules& research, std::uint32_t pick = 0, std::string_view name = "<save>");
+
+// The race report of the empire `empire`: its portrait data, title words and the races it is allied or at war with
+// (docs/re/diplomacy-report.md). Only reads.
+[[nodiscard]] Expected<sim::ReportView, SaveError> to_report_view(const SaveFile& save, std::size_t empire,
+                                                                  std::string_view name = "<save>");
 
 }  // namespace openmoo2::save

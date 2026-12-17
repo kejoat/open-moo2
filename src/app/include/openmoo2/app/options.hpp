@@ -43,6 +43,7 @@ struct Options {
     bool planets = false;         // open the planets list over the map (needs --load)
     bool leaders = false;         // open the leaders screen over the map (needs --load)
     bool fleets = false;          // open the fleets screen over the map (needs --load)
+    int report = -1;              // open the race report of this empire over the diplomacy screen (needs --load)
     int audience = -1;            // open the audience scene with this empire over the diplomacy screen (needs --load)
     bool diplomacy = false;       // open the diplomacy screen (the RACES button) over the map (needs --load)
     std::string tactical{};       // --tactical FILE: show the tactical combat screen of this battle set-up

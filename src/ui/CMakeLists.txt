@@ -13,6 +13,7 @@ openmoo2_add_module(ui
         src/leaders_screen.cpp
         src/audience_screen.cpp
         src/races_screen.cpp
+        src/report_screen.cpp
         src/fleets_screen.cpp
         src/tactical_screen.cpp
         src/colony_layout.cpp

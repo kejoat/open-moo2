@@ -170,4 +170,31 @@ Expected<sim::AudienceView, SaveError> to_audience_view(const SaveFile& save, si
     return view;
 }
 
+Expected<sim::ReportView, SaveError> to_report_view(const SaveFile& save, std::size_t empire, std::string_view) {
+    const std::size_t count = std::min<std::size_t>(save.player_count, std::min(save.players.size(), kMaxEmpires));
+    sim::ReportView view;
+    if (empire >= count) {
+        return view;
+    }
+    const Player& p = save.players[empire];
+    view.empire = static_cast<std::uint8_t>(empire);
+    view.race = p.raw[kPlayerRaceOffset];
+    view.colour = p.raw[kPlayerColourOffset];
+    view.leader = p.leader;
+    view.objective = p.raw[kPlayerObjectiveOffset];
+    view.personality = p.raw[kPlayerPersonalityOffset];
+    for (std::size_t j = 0; j < count; ++j) {
+        if (j == empire || save.players[j].raw[kPlayerEliminatedOffset] != 0) {
+            continue;
+        }
+        const std::uint8_t treaty = p.raw[kPlayerTreatyOffset + j];
+        if (treaty == 2) {
+            view.allies.push_back(save.players[j].raw[kPlayerRaceOffset]);
+        } else if (treaty >= 4) {
+            view.wars.push_back(save.players[j].raw[kPlayerRaceOffset]);
+        }
+    }
+    return view;
+}
+
 }  // namespace openmoo2::save
