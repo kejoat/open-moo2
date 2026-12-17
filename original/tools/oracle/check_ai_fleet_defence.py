@@ -147,6 +147,49 @@ def mutate_tables(env: FleetEnv, f, rng: random.Random, p: int) -> None:
             o.write(o.r32(gaddr), bytes(fd.t[name]))
 
 
+CASE_TABLES = ("turns", "stop_cache", "ship_turns", "ship_turns2", "reach", "at_star", "visible", "ship_list", "fleet",
+               "strength", "strength_neb", "enroute", "range", "range_ext", "info")
+
+
+def fnv64(b: bytes) -> int:
+    h = 0xCBF29CE484222325
+    for x in b:
+        h = (h ^ x) * 0x100000001B3 & 0xFFFFFFFFFFFFFFFF
+    return h
+
+
+def save_image(save: bytes, f) -> bytes:
+    """The save with the model's game tables (the state after the data pass) patched in."""
+    from oracle.fleet_harness import COUNT_OFF, FILE_OFF
+    from oracle.save_state import TABLES
+    g = f.g
+    b = bytearray(save)
+    mine = {"ship": g.ships, "player": g.players, "star": g.stars, "colony": g.colonies, "planet": g.planets,
+            "leader": g.leaders}
+    for name, off in FILE_OFF.items():
+        n = TABLES[name][1] * TABLES[name][2]
+        b[off:off + n] = bytes(mine[name].data[:n])
+    put(b, COUNT_OFF["ship"], "H", g.num_ships)
+    return bytes(b)
+
+
+def write_case(out, name: str, p: int, tactical: int, f, stale: bytes, marks: bytes) -> None:
+    """Inputs of one case for the C++ comparison (tests/sim/ai_fleet_defence_parity_test.cpp); the save image itself
+    goes next to the case file (local only, never committed)."""
+    out.write(f"case {name} {p} {tactical} {f.g.num_stars} {f.fd.ship_list_count}\n")
+    out.write(f"stale {stale.hex()}\nmarks {marks.hex()}\n")
+    for t in CASE_TABLES:
+        out.write(f"t {t} {bytes(f.fd.t[t]).hex()}\n")
+
+
+def write_want(out, f) -> None:
+    g, fd = f.g, f.fd
+    out.write(f"want ships {bytes(g.ships.data[:g.num_ships * 0x81]).hex()}\n")
+    out.write(f"want fleet {bytes(fd.t['fleet']).hex()}\n")
+    out.write(f"want marks {bytes(f.star_marks).hex()}\n")
+    out.write(f"want hashes {fnv64(bytes(fd.t['ship_turns2']))} {fnv64(bytes(fd.t['stop_cache']))}\nend\n")
+
+
 def check_ratios(env: FleetEnv, rng: random.Random, n: int, control: bool) -> int:
     o, bad = env.o, 0
     pick = (0, 1, 2, 3, 5, 7, 10, 100, 1000, 65535, 70000, 0x7FFFFFFF, 0xFFFFFFFF)
@@ -177,6 +220,8 @@ def main() -> int:
     ap.add_argument("--only", choices=("defence", "ratios"), default=None)
     ap.add_argument("--control", action="store_true")
     ap.add_argument("-v", "--verbose", action="store_true")
+    ap.add_argument("--write-cases", metavar="DIR", help="also write the matching cases for the C++ comparison here "
+                    "(cases.txt plus one save image per case; local only)")
     a = ap.parse_args()
     saves = [Path(s).read_bytes() for s in a.saves]
     env = FleetEnv(a.exe or default_exe(), saves)
@@ -204,6 +249,10 @@ def main() -> int:
         FD.MISSION_DEFEND = 4
     FD.COVER.clear()
     cases = 0
+    out = None
+    if a.write_cases:
+        Path(a.write_cases).mkdir(parents=True, exist_ok=True)
+        out = open(Path(a.write_cases) / "cases.txt", "w", encoding="ascii")
     for si, base in enumerate(saves):
         g0 = E.Game.from_save(base)
         owners = [q for q in range(g0.num_players) if any(g0.stars.u8(s, 0x38) >> q & 1 for s in range(g0.num_stars))]
@@ -238,6 +287,13 @@ def main() -> int:
                 continue
             f.p = p
             f.star_marks = bytearray(init)
+            pending = None
+            if out is not None:
+                import io
+                pending = io.StringIO()
+                name = f"case-{si}-{k}.GAM"
+                (Path(a.write_cases) / name).write_bytes(save_image(save, f))
+                write_case(pending, name, p, o.r8(0x191CB4), f, stale.get("b", b"\xff" * 72), init)
             try:
                 FD.defence(f, stale.get("b"))
             except Exception as e:  # noqa: BLE001
@@ -250,10 +306,15 @@ def main() -> int:
                 i = next(j for j in range(720) if got[j] != f.star_marks[j])
                 errs.append(f"star marks star {i // 10} turn {i % 10}: orig {got[i]} model {f.star_marks[i]}")
             cases += 1
+            if pending is not None and not errs:
+                write_want(pending, f)
+                out.write(pending.getvalue())
             if errs:
                 bad += 1
                 if bad <= 10:
                     print(f"save {si} case {k} p {p}: " + "; ".join(errs[:4]))
+    if out is not None:
+        out.close()
     print(f"defence: {cases} cases, {bad} mismatching")
     print("coverage: " + ", ".join(f"{k} {v}" for k, v in sorted(FD.COVER.items())))
     return 1 if bad else 0

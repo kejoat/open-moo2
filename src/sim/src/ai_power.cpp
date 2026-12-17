@@ -268,6 +268,18 @@ int Ai::strength_vs_ships(int ship, int foe) {
     return strength_by_shield(ship, foe, shield_value_of(foe));
 }
 
+int Ai::live_strength(int ship, int foe, bool nebula) {
+    if (env_ == nullptr || env_->design == nullptr || env_->crew == nullptr) {
+        return 0;
+    }
+    sync_design(true);
+    const int v = nebula ? strength_by_shield(ship, foe, 0) : strength_vs_ships(ship, foe);
+    if (env_->tactical_off != 0) {
+        design_ships_back();
+    }
+    return v;
+}
+
 std::vector<std::uint16_t> Ai::strength_pass() {
     std::vector<std::uint16_t> out(static_cast<std::size_t>(s_.num_ships) * 8, 0);
     if (env_ == nullptr || env_->design == nullptr || env_->crew == nullptr) {

@@ -1,10 +1,553 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 kejo.at
-// Defence moves of the fleet planner (docs/re/ai-fleet-planner.md; model original/tools/ai_fleet_defence.py).
+// Defence moves of the fleet planner (docs/re/ai-fleet-planner.md section 5; model original/tools/ai_fleet_defence.py):
+// the threatened own stars, the stars given up, the defenders' choice and their moves.
+#include <algorithm>
+#include <cstdint>
+#include <utility>
+#include <vector>
+
 #include "openmoo2/sim/ai_fleets.hpp"
 
 namespace openmoo2::sim {
 
-void AiFleets::defence() {}
+namespace {
+
+constexpr int kTurns = 10;
+constexpr int kMonsterClasses = 7;
+constexpr int kMissionDefend = 5;
+constexpr int kNoStop = 0x48;
+constexpr int kTripEta = 4;
+
+constexpr int s8c(int v) noexcept {
+    return static_cast<std::int8_t>(static_cast<std::uint8_t>(v & 0xFF));
+}
+constexpr int s16c(int v) noexcept {
+    return static_cast<std::int16_t>(static_cast<std::uint16_t>(v & 0xFFFF));
+}
+// Missions (+0x7F) a movable warship may have (the jump table of the original's defender list).
+constexpr bool movable_mission(int m) noexcept {
+    return m == 0 || m == 2 || m == 3 || m == 5 || m == 7;
+}
+
+}  // namespace
+
+int AiFleets::compare_ratios(std::uint32_t a, std::uint32_t b, std::uint32_t c, std::uint32_t d) {
+    for (;;) {
+        if (a == 0) {
+            return c != 0 ? -1 : 0;
+        }
+        if (c == 0) {
+            return 1;
+        }
+        if (a < b) {
+            if (c >= d) {
+                return -1;
+            }
+            const std::uint32_t q1 = d / c;
+            const std::uint32_t q2 = b / a;
+            if (q2 != q1) {
+                return q2 > q1 ? -1 : 1;
+            }
+            const std::uint32_t na = d % c;
+            const std::uint32_t nc = b % a;
+            d = a;
+            b = c;
+            a = na;
+            c = nc;
+        } else {
+            if (d > c) {
+                return 1;
+            }
+            const std::uint32_t q1 = a / b;
+            const std::uint32_t q2 = c / d;
+            if (q2 != q1) {
+                return q2 > q1 ? -1 : 1;
+            }
+            a %= b;
+            c %= d;
+        }
+    }
+}
+
+std::uint32_t AiFleets::at_star(int star, int e, int foe, int turn) const {
+    return rd32(fd_.at_star, static_cast<std::size_t>(star * 0xA00 + e * 0x140 + foe * 0x28 + turn * 4));
+}
+
+std::uint32_t AiFleets::reach(int star, int e, int foe, int turn) const {
+    return rd32(fd_.reach, static_cast<std::size_t>(star * 0xA00 + e * 0x140 + foe * 0x28 + turn * 4));
+}
+
+int AiFleets::ship_destination(int ship) const {
+    auto& sh = ai_.state().ships;
+    int loc = sh.u16(ship, 0x65);
+    const int mode = sh.u8(ship, 0x64);
+    if (mode == 1) {
+        loc -= 500;
+    } else if (mode == 2) {
+        loc -= 1000;
+    }
+    return s16c(loc);
+}
+
+int AiFleets::fleet_strength_at(int ship, int mask, int star) {
+    const bool neb = st().stars.u8(star, 0x6F) != 0;
+    int best = 0x7FFF;
+    if ((mask & 0xFF) != 0) {
+        for (int foe = st().num_players - 1; foe >= 0; --foe) {
+            if (((mask >> foe) & 1) == 0) {
+                continue;
+            }
+            const auto at = static_cast<std::size_t>(ship * 8 + foe);
+            const auto& table = ai_.strengths();
+            const int plain = at < table.size() ? static_cast<int>(table[at]) : 0;
+            const int v = neb ? (fd_.strength_neb[at * 2] | fd_.strength_neb[at * 2 + 1] << 8) : plain;
+            if (v < s16c(best)) {
+                best = v;
+            }
+        }
+    }
+    if (((mask >> 8) & 0xFF) != 0) {
+        for (int k = 8; k < 15; ++k) {
+            if (((mask >> k) & 1) == 0) {
+                continue;
+            }
+            const int v = ai_.live_strength(ship, k, neb) & 0xFFFF;
+            if (v < s16c(best)) {
+                best = v;
+            }
+        }
+    }
+    return best;
+}
+
+std::pair<int, int> AiFleets::turns_with_stop(int owner, int a, int b, bool any_star) {
+    // 0xD3576 with the output word requested: (turns, first hop or 0xFFFF); cache [a][b][owner] 4 bytes.
+    auto& cache = fd_.stop_cache;
+    const auto& turns = fd_.turns;
+    const auto& range = ai_.data().range;
+    const auto& ext = ai_.data().range_ext;
+    const auto& stars = st().stars;
+    const auto& pl = st().players;
+    const auto c = static_cast<std::size_t>(a * 0x900 + b * 0x20 + owner * 4);
+    const auto tt = [&turns](int x, int y, int e) {
+        return static_cast<int>(turns[static_cast<std::size_t>(x * 0x240 + y * 8 + e)]);
+    };
+    if (cache[c + 1] == 0xFF) {
+        const int speed = pl.u8(owner, 0x5A0);
+        if (speed != 0 && pl.u8(owner, 0x17A) != 3 && pl.u8(owner, 0x1C1) != 3) {
+            if (stars.i8(a, 0x29) == -1 && stars.i8(b, 0x29) == -1) {
+                const int direct = tt(a, b, owner);
+                if (direct != 0xFF) {
+                    const int pc = Movement::parsecs_between(stars.u16(a, 0xF), stars.u16(a, 0x11), stars.u16(b, 0xF),
+                                                             stars.u16(b, 0x11));
+                    const int t = (speed + pc - 1) / speed;
+                    if (direct <= t) {
+                        if (((range[static_cast<std::size_t>(b)] >> owner) & 1) != 0) {
+                            cache[c] = static_cast<std::uint8_t>(t);
+                            cache[c + 1] = static_cast<std::uint8_t>(b);
+                        } else {
+                            cache[c + 1] = kNoStop;
+                        }
+                        cache[c + 2] = static_cast<std::uint8_t>(t);
+                        cache[c + 3] = static_cast<std::uint8_t>(b);
+                    }
+                }
+            }
+        }
+        if (cache[c + 1] == 0xFF) {
+            for (int k = env_.num_stars - 1; cache[c] > 1 && k >= 0; --k) {
+                const int col = stars.u8(k, 0x38);
+                if (((ext[static_cast<std::size_t>(k)] >> owner) & 1) == 0 ||
+                    !(k == b ||
+                      (stars.u8(k, 0x16) != 6 && stars.u8(k, 0x28) != 9 && (((col >> owner) & 1) != 0 || col == 0)))) {
+                    continue;
+                }
+                const int u = tt(a, k, owner) + tt(k, b, owner);
+                const int hop = k == a ? b : k;
+                if (((range[static_cast<std::size_t>(k)] >> owner) & 1) != 0 && u < cache[c]) {
+                    cache[c] = static_cast<std::uint8_t>(u);
+                    cache[c + 1] = static_cast<std::uint8_t>(hop);
+                }
+                if (u < cache[c + 2]) {
+                    cache[c + 2] = static_cast<std::uint8_t>(u);
+                    cache[c + 3] = static_cast<std::uint8_t>(hop);
+                }
+            }
+        }
+        if (cache[c + 1] == 0xFF) {
+            cache[c + 1] = kNoStop;
+            if (cache[c + 3] == 0xFF) {
+                cache[c + 3] = kNoStop;
+            }
+        }
+    }
+    const int hop_byte = any_star ? cache[c + 3] : cache[c + 1];
+    return {any_star ? cache[c + 2] : cache[c], hop_byte < kNoStop ? hop_byte : 0xFFFF};
+}
+
+std::pair<int, int> AiFleets::ship_turns(int ship, int star) {
+    // 0xD383F: cache [ship][star] (turns, hop): hop 0xFF = not computed yet, 0x48 = none.
+    auto& t2 = fd_.ship_turns2;
+    auto& sh = st().ships;
+    const auto e = static_cast<std::size_t>(ship * 0x90 + star * 2);
+    const bool any_star = ((sh.u8(ship, 0x17 + 1) >> 3) & 1) != 0;
+    if (t2[e + 1] == 0xFF) {
+        const int loc = sh.i16(ship, 0x65);
+        const int owner = sh.i8(ship, 0x63);
+        if (loc < 0x48 || loc >= 1000) {
+            int from = loc;
+            if (loc >= 0x48) {
+                Movement mv(ms_, mr_, lr_);
+                from = mv.star_at(sh.i16(ship, 0x67), sh.i16(ship, 0x69));
+            }
+            if (from < 0) {
+                // the original reads outside the cache; a ship with a fresh order stands at a star
+                return {0xFF, 0xFFFF};
+            }
+            const auto [turns, hop] = turns_with_stop(owner, from, star, any_star);
+            t2[e] = static_cast<std::uint8_t>(turns);
+            t2[e + 1] = static_cast<std::uint8_t>(hop);
+        } else {
+            const int dest = loc - 500;
+            const int sx = sh.i16(ship, 0x67);
+            const int sy = sh.i16(ship, 0x69);
+            const auto& stars = st().stars;
+            const auto& range = ai_.data().range;
+            const auto& ext = ai_.data().range_ext;
+            Movement mv(ms_, mr_, lr_);
+            for (int k = env_.num_stars - 1; t2[e] > 1 && k >= 0; --k) {
+                const auto ku = static_cast<std::size_t>(k);
+                const bool in = ((range[ku] >> owner) & 1) != 0 || (((ext[ku] >> owner) & 1) != 0 && any_star);
+                const int col = stars.u8(k, 0x38);
+                const bool allowed =
+                    k == star || k == dest ||
+                    (stars.u8(k, 0x16) != 6 && stars.u8(k, 0x28) != 9 && (((col >> owner) & 1) != 0 || col == 0));
+                if (!in || !allowed || mv.path_near_black_hole(sx, sy, stars.i16(k, 0xF), stars.i16(k, 0x11))) {
+                    continue;
+                }
+                const int u = fd_.ship_turns[static_cast<std::size_t>(ship * 0x48 + k)] +
+                              fd_.turns[static_cast<std::size_t>(k * 0x240 + star * 8 + owner)];
+                if (u < t2[e]) {
+                    t2[e] = static_cast<std::uint8_t>(u);
+                    t2[e + 1] = static_cast<std::uint8_t>(k);
+                }
+            }
+            if (t2[e + 1] == 0xFF) {
+                t2[e + 1] = kNoStop;
+            }
+        }
+    }
+    return {t2[e], t2[e + 1] < kNoStop ? t2[e + 1] : 0xFFFF};
+}
+
+std::vector<int> AiFleets::defence_ships(const StarIndex& index) {
+    // 0xD99D8
+    std::vector<int> out;
+    const auto& sh = st().ships;
+    for (int k = fd_.ship_list_count - 1; k >= 0; --k) {
+        const int ship = ship_at(k);
+        if (sh.i8(ship, 0x63) != p_) {
+            continue;
+        }
+        if (ai_.can_order_ship(ship)) {
+            if (movable_mission(sh.u8(ship, 0x7F))) {
+                out.push_back(ship);
+            }
+        } else {
+            const int dest = ship_destination(ship);
+            if (dest >= 0 && dest < 72 && index[static_cast<std::size_t>(dest)] != 0xFF) {
+                out.push_back(ship);
+            }
+        }
+    }
+    return out;
+}
+
+void AiFleets::drop_hopeless(std::vector<Threat>& recs, bool weak) {
+    // 0xD983F
+    for (int r = static_cast<int>(recs.size()) - 1; r >= 0; --r) {
+        const Threat rec = recs[static_cast<std::size_t>(r)];
+        bool ok = false;
+        for (int t = 0; !ok && t < kTurns; ++t) {
+            std::uint32_t least = 0xFFFFFFFFU;
+            std::uint32_t total = 0;
+            for (int foe = st().num_players - 1; foe >= 0; --foe) {
+                if (rec.foe_flag[static_cast<std::size_t>(foe)] == 0) {
+                    continue;
+                }
+                least = std::min(least, reach(rec.star, p_, foe, t));
+                total += at_star(rec.star, foe, p_, t);
+            }
+            ok = total < least;
+        }
+        if (ok || (weak && recs.size() <= 1)) {
+            continue;
+        }
+        recs.erase(recs.begin() + r);
+        for (int i = 0; i < kTurns; ++i) {
+            star_marks_[static_cast<std::size_t>(rec.star * kTurns + i)] = 1;
+        }
+    }
+}
+
+void AiFleets::assign_defenders(std::vector<Threat>& recs, const StarIndex& index, bool weak) {
+    // 0xD9A7E
+    auto& sh = st().ships;
+    const std::vector<int> ships = defence_ships(index);
+    drop_hopeless(recs, weak);
+    std::array<std::uint8_t, 72> first_cover = defence_stale_;
+    std::array<std::uint8_t, 72> need{};
+    std::array<int, 72> str_at{};
+    bool done = false;
+    while (!done && !recs.empty()) {
+        std::array<std::uint8_t, kFleetShipSlots> rec_star{};
+        std::array<std::uint8_t, kFleetShipSlots> via{};
+        std::array<std::uint8_t, kFleetShipSlots> best_turn{};
+        rec_star.fill(0xFF);
+        via.fill(0xFF);
+        std::vector<std::array<std::uint32_t, kTurns>> assigned(72);
+        for (auto it = ships.rbegin(); it != ships.rend(); ++it) {
+            const int ship = *it;
+            const auto su = static_cast<std::size_t>(ship);
+            const bool any_star = ((sh.u8(ship, 0x17 + 1) >> 3) & 1) != 0;
+            best_turn[su] = kTurns;
+            int best = -1;
+            for (int r = static_cast<int>(recs.size()) - 1; r >= 0; --r) {
+                const Threat& rec = recs[static_cast<std::size_t>(r)];
+                const auto rs = static_cast<std::size_t>(rec.star);
+                str_at[rs] = fleet_strength_at(ship, rec.mask, rec.star) & 0xFFFF;
+                std::pair<int, int> th;
+                if (sh.i16(ship, 0x65) < 0x48) {
+                    th = turns_with_stop(p_, sh.i16(ship, 0x65), rec.star, any_star);
+                } else {
+                    th = ship_turns(ship, rec.star);
+                }
+                const int turns = s16c(th.first);
+                if (turns >= kTurns) {
+                    continue;
+                }
+                bool better = false;
+                const int bt = best_turn[su];
+                if (bt > turns) {
+                    better = true;
+                } else if (bt == turns) {
+                    if (best == -1) {
+                        better = true;
+                    } else {
+                        const Threat& b = recs[static_cast<std::size_t>(best)];
+                        int t = bt;
+                        while (t < kTurns - 1 && rec.threat[static_cast<std::size_t>(t)] == 0 &&
+                               b.threat[static_cast<std::size_t>(t)] == 0) {
+                            ++t;
+                        }
+                        const auto tu = static_cast<std::size_t>(t);
+                        if (rec.threat[tu] != 0) {
+                            better = b.threat[tu] == 0 ||
+                                     compare_ratios(assigned[rs][tu], rec.threat[tu],
+                                                    assigned[static_cast<std::size_t>(b.star)][tu], b.threat[tu]) < 0;
+                        }
+                    }
+                }
+                if (better) {
+                    best = r;
+                    best_turn[su] = static_cast<std::uint8_t>(turns);
+                    rec_star[su] = static_cast<std::uint8_t>(rec.star);
+                    via[su] = static_cast<std::uint8_t>(th.second);
+                }
+            }
+            if (best != -1) {
+                const auto bs = static_cast<std::size_t>(recs[static_cast<std::size_t>(best)].star);
+                const auto add = static_cast<std::uint32_t>(s16c(str_at[bs]));
+                for (int i = best_turn[su]; i < kTurns; ++i) {
+                    assigned[bs][static_cast<std::size_t>(i)] += add;
+                }
+            }
+        }
+        bool drop = false;
+        for (int r = static_cast<int>(recs.size()) - 1; r >= 0; --r) {
+            const Threat& rec = recs[static_cast<std::size_t>(r)];
+            const auto s = static_cast<std::size_t>(rec.star);
+            bool covered = false;
+            need[s] = kTurns;
+            for (int t = 0; need[s] == kTurns && t < kTurns; ++t) {
+                const auto tu = static_cast<std::size_t>(t);
+                if ((rec.threat[tu] != 0 || rec.threat[kTurns - 1] == 0) && rec.threat[tu] <= assigned[s][tu]) {
+                    if (!covered) {
+                        first_cover[s] = static_cast<std::uint8_t>(t);
+                    }
+                    covered = true;
+                    if ((rec.threat[tu] + 2U) * 4U < assigned[s][tu]) {
+                        need[s] = static_cast<std::uint8_t>(t);
+                    }
+                }
+            }
+            if (!covered && !weak) {
+                drop = true;
+                first_cover[s] = 0xFF;
+            }
+        }
+        if (drop) {
+            recs.pop_back();
+            continue;
+        }
+        done = true;
+        for (auto it = ships.rbegin(); it != ships.rend(); ++it) {
+            const int ship = *it;
+            const auto su = static_cast<std::size_t>(ship);
+            if (via[su] == 0xFF || !ai_.can_order_ship(ship)) {
+                continue;
+            }
+            const int dest = s8c(via[su]);
+            const auto trip = plan_trip({ship}, dest);
+            const auto rs = static_cast<std::size_t>(rec_star[su]);
+            const int eta = trip[kTripEta];
+            if (s8c(need[rs]) < eta) {
+                continue;
+            }
+            int pt = -1;
+            {
+                Movement mv(ms_, mr_, lr_);
+                pt = mv.star_at(sh.i16(ship, 0x67), sh.i16(ship, 0x69));
+            }
+            sh.w8(ship, 0x7F, kMissionDefend);
+            if (s8c(first_cover[rs]) > eta) {
+                const int mode = sh.u8(ship, 0x64);
+                if (mode == 2) {
+                    sh.w16(ship, 0x65, pt);
+                    sh.w8(ship, 0x64, 0);
+                }
+                if (mode != 1) {
+                    continue;
+                }
+            }
+            set_destination({ship}, dest, trip);
+            // a defender between stars (pt -1) clears the previous empire's last entry; empire 0 would write in
+            // front of the table (left out)
+            if (p_ * 0x92 + pt * 2 >= 0) {
+                wr16(fd_.fleet, static_cast<std::size_t>(p_ * 0x92 + pt * 2), -1);
+            }
+        }
+    }
+}
+
+std::vector<AiFleets::Threat> AiFleets::defence_threats(StarIndex& index) {
+    std::vector<Threat> recs;
+    index.fill(0xFF);
+    const auto& stars = st().stars;
+    const auto& enroute = ai_.data().enroute;
+    const int np = st().num_players;
+    for (int s = env_.num_stars - 1; s >= 0; --s) {
+        if (((stars.u8(s, 0x38) >> p_) & 1) == 0) {
+            continue;
+        }
+        const auto su = static_cast<std::size_t>(s);
+        for (int foe = np - 1; foe >= 0; --foe) {
+            if (foe == p_) {
+                continue;
+            }
+            const auto base = static_cast<std::size_t>(s * 0x50 + foe * kTurns);
+            if (enroute[base + 9] == 0 ||
+                (enroute[base] == 0 && fd_.visible[static_cast<std::size_t>(s * 8 + foe)] == 0)) {
+                continue;
+            }
+            int t = 0;
+            while (enroute[base + static_cast<std::size_t>(t)] == 0) {
+                ++t;
+            }
+            if (index[su] == 0xFF) {
+                index[su] = static_cast<std::uint8_t>(recs.size());
+                recs.push_back(Threat{});
+                recs.back().star = s;
+            }
+            Threat& rec = recs[index[su]];
+            rec.mask = (rec.mask | 1 << foe) & 0xFFFF;
+            rec.first = std::min(rec.first, t);
+            for (int i = t; i < kTurns; ++i) {
+                rec.threat[static_cast<std::size_t>(i)] += at_star(s, foe, p_, i);
+            }
+            rec.foe_flag[static_cast<std::size_t>(foe)] = 1;
+            rec.foe_turn[static_cast<std::size_t>(foe)] = static_cast<std::uint8_t>(t);
+        }
+        if (index[su] != 0xFF) {
+            Threat& rec = recs[index[su]];
+            for (int i = rec.first; i < kTurns; ++i) {
+                if (rec.threat[static_cast<std::size_t>(i)] == 0) {
+                    rec.threat[static_cast<std::size_t>(i)] = 1;
+                }
+            }
+        }
+    }
+    // monsters in orbit of or flying to own colonised stars: [star][class] turn and strength
+    struct Mon {
+        int turn = 0;
+        std::uint32_t strength = 0;
+    };
+    std::vector<std::array<Mon, kMonsterClasses>> mon(72);
+    bool seen = false;
+    auto& sh = st().ships;
+    for (int i = st().num_ships - 1; i >= 0; --i) {
+        const int owner = sh.i8(i, 0x63);
+        if (owner < 8 || owner >= 8 + kMonsterClasses || sh.u8(i, 0x14) == 0) {
+            continue;
+        }
+        const int mode = sh.u8(i, 0x64);
+        int s = 0;
+        if (mode == 0) {
+            s = sh.i16(i, 0x65);
+        } else if (mode == 1 || mode == 2) {
+            s = s16c(sh.i16(i, 0x65) - (mode == 1 ? 500 : 1000));
+        } else {
+            continue;
+        }
+        if (s < 0 || s >= 72 || ((stars.u8(s, 0x38) >> p_) & 1) == 0) {
+            continue;
+        }
+        Mon& e = mon[static_cast<std::size_t>(s)][static_cast<std::size_t>(owner - 8)];
+        e.strength += static_cast<std::uint32_t>(ai_.live_strength(i, p_, false) & 0xFFFF);
+        if (e.strength == 0) {
+            e.strength = 1;
+        }
+        if (mode == 0) {
+            e.turn = 0;
+        } else {
+            e.turn = std::min(e.turn, sh.u8(i, 0x6D));
+        }
+        seen = true;
+    }
+    if (seen) {
+        for (int cls = kMonsterClasses - 1; cls >= 0; --cls) {
+            const int bit = 1 << (cls + 8);
+            for (int s = env_.num_stars - 1; s >= 0; --s) {
+                const Mon& e = mon[static_cast<std::size_t>(s)][static_cast<std::size_t>(cls)];
+                if (e.strength == 0) {
+                    continue;
+                }
+                const auto su = static_cast<std::size_t>(s);
+                if (index[su] == 0xFF) {
+                    index[su] = static_cast<std::uint8_t>(recs.size());
+                    recs.push_back(Threat{});
+                    recs.back().star = s;
+                }
+                Threat& rec = recs[index[su]];
+                rec.mask = (rec.mask | bit) & 0xFFFF;
+                rec.first = std::min(rec.first, e.turn);
+                for (int k = rec.first; k < kTurns; ++k) {
+                    rec.threat[static_cast<std::size_t>(k)] += e.strength;
+                }
+            }
+        }
+    }
+    return recs;
+}
+
+void AiFleets::defence() {
+    // 0xD9F85
+    StarIndex index{};
+    std::vector<Threat> recs = defence_threats(index);
+    if (!recs.empty()) {
+        assign_defenders(recs, index, ai_.data().empire_s16(p_, 6) <= 3);
+    }
+}
 
 }  // namespace openmoo2::sim
