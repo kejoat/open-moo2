@@ -116,7 +116,6 @@ TEST_CASE("turn small: a one-shot cash find goes to the empire with a ship there
 
 TEST_CASE("turn small: the controller pass gives a star to its sole settler and reserves free colony slots",
           "[sim][turn]") {
-    const TurnRules r = classic_rules();
     TurnState t = free_ships_state(2);
     t.num_stars = 2;
     t.stardate = 35001;
