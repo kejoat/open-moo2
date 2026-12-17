@@ -1390,7 +1390,7 @@ class Tactical:
         return self._orig(0x27F9F, i, k) & 0xFF
 
     def board_kind(self, a: int, t: int) -> int:
-        return self._orig(0x2C129, a, t)
+        return self.cb.board_kind(a, t)
 
     def ai_board(self, a: int, t: int, kind: int) -> None:
         self._orig(0x2BF73, a, t, kind)

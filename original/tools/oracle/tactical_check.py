@@ -129,6 +129,7 @@ def _checks():
         'out_of_ammo': (0x294DF, 1, 0, ret16, lambda t, a, s: t.cb.out_of_ammo(a[0])),
         'stasis_count': (0x2864A, 1, 0, ret16, lambda t, a, s: t.cb.stasis_count(a[0])),
         'pre_specials': (0x3B332, 3, 0, None, lambda t, a, s: t.cb.pre_weapon_specials_real(a[0], a[1], a[2])),
+        'board_kind': (0x2C129, 2, 0, ret16, lambda t, a, s: t.cb.board_kind(a[0], a[1])),
         'on_screen': (0x339A7, 1, 0, ret16, lambda t, a, s: t.cb.completely_on_screen(a[0])),
     }
 

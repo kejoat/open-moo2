@@ -404,6 +404,38 @@ class MemBattle(C.Battle):
             if (m.u8(r + 0x4C + (b >> 3)) >> (b & 7)) & 1:
                 slot += 1
 
+    def board_kind(self, a: int, t: int) -> int:
+        """0x2c129: whether the current ship should board target `t` with ship `a`'s marines (0 no, 1 / 2 the kind of
+        boarding). The target must be a functional player ship (not the planet slot, not cloaked, state 4) of another
+        side than the current ship, `a` a player ship that has not boarded yet (flag +0x48 bit 1), the current ship must
+        have marines, the range at most 1 (4 with the transporter special 35); without the transporter the target must
+        be immobile (speed 0; computing it clears a stopped ship's retreat order); with it the target must be at range
+        1 and immobile or have its facing shield down (special 13 keeps it up). Only this test is modelled; the strength
+        comparison after it (boarding info 0xec767) still runs as original code."""
+        m = self._m
+        a, t = s16(a), s16(t)
+        if t == -1:
+            return 0
+        rng = s16(self.t.range_to_ship(a, t))
+        reach = 4 if self.has_special(a, 0x23) else 1
+        T, A = self.ships[t], self.ships[a]
+        C_ = self.ships[m.g16(0x1918F8)]
+        ok = not (T.owner > 8 or A.owner > 8 or not self.t.functional(t) or T.cloak_state == 4 or
+                  self.t.flag48(a, 1) or t == 0 or T.owner == C_.owner or rng > reach)
+        if ok and reach != 4 and s16(self.current_speed(t)) > 0:
+            ok = False
+        if ok and C_.marines == 0:
+            ok = False
+        if ok and reach == 4 and not (rng == 1 and T.speed <= 0):
+            f = self.facing_shield(self.t.bearing(t, a))
+            if T.shield_facing[f] > 0 or self.has_special(t, 0xD):
+                ok = False
+        if not ok:
+            return 0
+        if self.t.orig is None:
+            raise NotImplementedError('the boarding strength test of 0x2c129 is not in the model yet')
+        return s16(self.t._orig(0x2C129, a, t))
+
     # --- movement: flight (0x3ee0f), turning (0x3fa61, 0x3f628) ------------------------------------------------------
     @staticmethod
     def interpolate(cx: int, cy: int, sx: int, sy: int, ex: int, ey: int, step: int) -> tuple[int, int]:
