@@ -15,6 +15,7 @@
 #include "openmoo2/sim/diplomacy.hpp"
 #include "openmoo2/sim/economy.hpp"
 #include "openmoo2/sim/leaders.hpp"
+#include "openmoo2/sim/movement.hpp"
 
 namespace openmoo2::sim {
 
@@ -99,6 +100,20 @@ public:
     }
     DiplomacyLoan(const DiplomacyLoan&) = delete;
     DiplomacyLoan& operator=(const DiplomacyLoan&) = delete;
+    // The technologies `dip` gave an empire since the last call take effect now: the design lists, the star marks and the
+    // empire's colonies and sums (0xE4204). The table and the generator go back to the turn state for it.
+    void gained(const TurnRules& rules, Diplomacy& dip) {
+        const std::vector<ResearchEffect> effects = dip.take_tech_effects();
+        if (effects.empty()) {
+            return;
+        }
+        DiplomacyState& d = ts_.diplomacy;
+        ts_.rng = d.core.rng;
+        std::swap(d.core.players, ts_.players);
+        apply_tech_gain_effects(ts_, rules, effects);
+        std::swap(d.core.players, ts_.players);
+        d.core.rng = ts_.rng;
+    }
     ~DiplomacyLoan() {
         DiplomacyState& d = ts_.diplomacy;
         ts_.rng = d.core.rng;
@@ -208,6 +223,8 @@ void recalc_empires(TurnState& ts, const TurnRules& rules, int a, int b) {
     economy.player_stats(b);
 }
 
+bool may_hand_over(TurnState& ts, const TurnRules& rules, int star, int giver, int taker);
+void hand_over(TurnState& ts, int star, int giver, int taker);
 constexpr std::array<int, 5> kProposals{1, 2, 3, 7, 8};
 
 CommandResult propose_treaty(TurnState& ts, const TurnRules& rules, PlayerId player, const ProposeTreaty& o) {
@@ -227,6 +244,7 @@ CommandResult propose_treaty(TurnState& ts, const TurnRules& rules, PlayerId pla
     const int a = static_cast<int>(player);
     CommandResult out;
     bool bond_pair = false;
+    int offered_star = -1;  // a counter-offer for a system: the star the player hands over
     {
         DiplomacyLoan loan(ts, officers);
         Diplomacy dip(ts.diplomacy, rules.diplomacy, rules.research);
@@ -254,12 +272,14 @@ CommandResult propose_treaty(TurnState& ts, const TurnRules& rules, PlayerId pla
                     // Nothing may change on a refusal: the loan hands the restored table and generator back.
                     ts.diplomacy.core.players = players_before;
                     ts.diplomacy.core.rng = rng_before;
-                    return refuse(
-                        CommandRefusal::unsupported,
-                        std::format("empire {} asks for a system in exchange; the hand-over of a system is not "
-                                    "modelled yet",
-                                    other));
+                    return refuse(CommandRefusal::unsupported, std::format("empire {} asks for something the command "
+                                                                           "cannot give (offer kind {})",
+                                                                           other, reply.out_kind));
                 }
+                if (reply.out_kind == 2) {
+                    offered_star = static_cast<int>(reply.out_star & 0xFF);
+                }
+                loan.gained(rules, dip);
                 accepted = true;
                 static constexpr std::array<int, 9> kAccepted{0, 0x83, 0x84, 0x87, 0, 0, 0, 0x85, 0x86};
                 out.reply = kAccepted[o.kind];
@@ -285,6 +305,9 @@ CommandResult propose_treaty(TurnState& ts, const TurnRules& rules, PlayerId pla
         if (dip.failed()) {
             out.message = "a research call the original would not leave";
         }
+    }
+    if (offered_star >= 0 && offered_star < ts.num_stars && may_hand_over(ts, rules, offered_star, a, other)) {
+        hand_over(ts, offered_star, a, other);
     }
     if (bond_pair) {
         if (o.kind == 7) {
@@ -495,6 +518,93 @@ bool partner_ship_in_my_system(const TurnState& ts, int human, int ai) {
     return false;
 }
 
+// ---- the hand-over of a system (0xE4A09, 0xE4AB3, 0xE5B69, 0xFF666) ----
+constexpr int kStarClaim = 0x67;  // s8 per empire: the empire that gets this empire's share of the system (-1 none)
+constexpr int kStarColonized = 0x38;
+constexpr int kStarOrbitsOff = 0x4A;
+constexpr int kStarsPlanetColony = 0, kPlanetStar = 2, kColonyPop = 0xA, kPlayerCapital = 0x29, kPlayerRange = 0x324;
+
+// 0xE5B69: the population of `owner`'s colonies at a star.
+int star_population(const TurnState& ts, int owner, int star) {
+    int sum = 0;
+    for (int k = 4; k >= 0; --k) {
+        const int planet = ts.stars.i16(star, kStarOrbitsOff + 2 * k);
+        if (planet == -1) {
+            continue;
+        }
+        const int colony = ts.planets.i16(planet, kStarsPlanetColony);
+        if (colony != -1 && ts.colonies.i8(colony, 0) == owner) {
+            sum += ts.colonies.u8(colony, kColonyPop);
+        }
+    }
+    return sum;
+}
+
+// 0xFF666: the star is within the supply of the empire (or of an ally), range = the empire's ship range.
+bool star_in_range(TurnState& ts, const TurnRules& rules, int star, int player) {
+    MovementState& m = ts.movement_shell;
+    m.num_stars = ts.num_stars;
+    m.num_players = ts.num_players;
+    std::swap(m.players, ts.players);
+    std::copy(ts.stars.bytes().begin(), ts.stars.bytes().end(), m.stars.bytes().begin());
+    bool ok = false;
+    {
+        const Movement mv(m, rules.movement, rules.leaders);
+        ok = mv.star_supplied(star, player, static_cast<int>(dipmath::s16(m.players.u16(player, kPlayerRange))));
+    }
+    std::swap(m.players, ts.players);
+    return ok;
+}
+
+// 0xE4A09: the empire `giver` may hand the star over to `taker`: it is not the giver's home system, nothing is marked
+// between the two yet, the star is in the taker's range and the giver keeps a colony somewhere else.
+bool may_hand_over(TurnState& ts, const TurnRules& rules, int star, int giver, int taker) {
+    const int capital = ts.players.i16(giver, kPlayerCapital);
+    if (capital != -1 && ts.planets.u8(capital, kPlanetStar) == star) {
+        return false;
+    }
+    if (ts.stars.i8(star, kStarClaim + taker) == giver || ts.stars.i8(star, kStarClaim + giver) != -1) {
+        return false;
+    }
+    if (!star_in_range(ts, rules, star, taker)) {
+        return false;
+    }
+    for (int s = ts.num_stars - 1; s >= 0; --s) {
+        if (s != star && ((ts.stars.u8(s, kStarColonized) >> giver) & 1) != 0) {
+            return true;
+        }
+    }
+    return false;
+}
+
+// 0xE4AB3: marks the star as handed over from `giver` to `taker` (the turn change moves the colonies).
+void hand_over(TurnState& ts, int star, int giver, int taker) {
+    const auto claim = [&](int k) { return kStarClaim + k; };
+    ts.stars.w8(star, claim(giver), taker);
+    for (int k = ts.num_players - 1; k >= 0; --k) {
+        if (ts.stars.i8(star, claim(k)) == giver) {
+            ts.stars.w8(star, claim(k), taker);
+        }
+    }
+    if (ts.stars.i8(star, claim(taker)) != -1) {
+        for (int k = ts.num_players - 1; k >= 0; --k) {
+            if (ts.stars.i8(star, claim(k)) == taker) {
+                ts.stars.w8(star, claim(k), ts.stars.u8(star, claim(taker)));
+            }
+        }
+    }
+}
+
+// 0x1C417 and the system picker: the stars `giver` may hand over to `taker` (those with a colony of the giver).
+std::vector<int> hand_over_stars(TurnState& ts, const TurnRules& rules, int giver, int taker) {
+    std::vector<int> out;
+    for (int s = 0; s < ts.num_stars; ++s) {
+        if (((ts.stars.u8(s, kStarColonized) >> giver) & 1) != 0 && may_hand_over(ts, rules, s, giver, taker)) {
+            out.push_back(s);
+        }
+    }
+    return out;
+}
 CommandResult demand(TurnState& ts, const TurnRules& rules, PlayerId player, const Demand& o) {
     const int other = o.other;
     if (auto r = check_audience(ts, player, other); !r.ok()) {
@@ -531,9 +641,16 @@ CommandResult demand(TurnState& ts, const TurnRules& rules, PlayerId player, con
             break;
         case 6:
             break;  // checked below with the tech list
-        case 7:
-            return refuse(CommandRefusal::unsupported,
-                          "demanding a system is not modelled yet (the hand-over of a system)");
+        case 7: {
+            const auto stars = hand_over_stars(ts, rules, other, h);
+            if (std::ranges::find(stars, static_cast<int>(o.target)) == stars.end()) {
+                return refuse(CommandRefusal::not_possible,
+                              std::format("star {} is not one empire {} may hand over to empire {} ({} stars listed)",
+                                          o.target, other, h, stars.size()));
+            }
+            third = o.target;
+            break;
+        }
         case 8:
             if (!partner_ship_in_my_system(ts, h, other)) {
                 return refuse(CommandRefusal::not_possible,
@@ -561,7 +678,8 @@ CommandResult demand(TurnState& ts, const TurnRules& rules, PlayerId player, con
             }
             third = o.target;
         }
-        const DemandAnswer answer = dip.demand_answer(h, other, o.kind, third);
+        const DemandAnswer answer =
+            dip.demand_answer(h, other, o.kind, third, o.kind == 7 ? star_population(ts, other, third) : 0);
         dip.refusal_penalty(h, other);  // the handler's own penalty after the answer
         out.answer = answer.accepted ? 1 : 0;
         out.reply = answer.message;
@@ -578,6 +696,7 @@ CommandResult demand(TurnState& ts, const TurnRules& rules, PlayerId player, con
                     break;
                 case 6:
                     dip.gain_tech(h, third);
+                    loan.gained(rules, dip);
                     break;
                 case 8:
                     dip.start_leave_timer(other, h);
@@ -586,6 +705,9 @@ CommandResult demand(TurnState& ts, const TurnRules& rules, PlayerId player, con
                     break;
             }
         }
+    }
+    if (o.kind == 7 && out.answer == 1 && may_hand_over(ts, rules, third, other, h)) {
+        hand_over(ts, third, other, h);
     }
     out.message = std::format("empire {} demanded {} (target {}) of empire {}: {}", h, o.kind, o.target, other,
                               out.answer == 1 ? "accepted" : "refused");
@@ -645,7 +767,12 @@ CommandResult offer_gift(TurnState& ts, const TurnRules& rules, PlayerId player,
                                       o.kind));
     }
     if (o.kind == 3) {
-        return refuse(CommandRefusal::unsupported, "giving a system is not modelled yet (the hand-over of a system)");
+        const auto stars = hand_over_stars(ts, rules, h, other);
+        if (std::ranges::find(stars, static_cast<int>(o.amount)) == stars.end()) {
+            return refuse(CommandRefusal::not_possible,
+                          std::format("star {} is not one empire {} may hand over to empire {} ({} stars listed)",
+                                      o.amount, h, other, stars.size()));
+        }
     }
     const OfficerBonuses officers = officer_bonuses(ts, rules);
     CommandResult out;
@@ -667,11 +794,16 @@ CommandResult offer_gift(TurnState& ts, const TurnRules& rules, PlayerId player,
                                               o.amount, h, other));
                 }
                 dip.gain_tech(other, o.amount);
+                loan.gained(rules, dip);
                 out.reply = dip.gift_thanks(h, other, 3, o.amount);
                 dip.remember_gift(other, h, true);
                 dip.swap_list_draw();  // the swap list rebuilt after a gift draws once
                 break;
             }
+            case 3:
+                out.reply = dip.gift_thanks(h, other, 4, o.amount, star_population(ts, h, o.amount));
+                dip.remember_gift(other, h, true);
+                break;
             default: {
                 ts.diplomacy.core.players.w32(
                     h, dip::kTreasury,
@@ -687,11 +819,64 @@ CommandResult offer_gift(TurnState& ts, const TurnRules& rules, PlayerId player,
             }
         }
     }
+    if (o.kind == 3 && may_hand_over(ts, rules, o.amount, h, other)) {
+        hand_over(ts, o.amount, h, other);
+    }
     out.answer = 1;
     out.message = std::format("empire {} gave empire {} a gift of kind {} ({})", h, other, o.kind, o.amount);
     return out;
 }
 
+
+// The audience's "exchange technology" after the player agreed (0x1CB4D): `take` is a technology of the empire that the
+// player may get, `give` the technology the empire wants for it (0 = nothing of the player's is worth as much: the
+// empire is not interested). The lists the menu shows are built with a draw (`Diplomacy::swap_lists`), so the command
+// carries the chosen line and checks only that both technologies can change hands.
+CommandResult exchange_tech(TurnState& ts, const TurnRules& rules, PlayerId player, const ExchangeTech& o) {
+    const int other = o.other;
+    if (auto r = check_audience(ts, player, other); !r.ok()) {
+        return r;
+    }
+    const int h = static_cast<int>(player);
+    const OfficerBonuses officers = officer_bonuses(ts, rules);
+    CommandResult out;
+    {
+        DiplomacyLoan loan(ts, officers);
+        Diplomacy dip(ts.diplomacy, rules.diplomacy, rules.research);
+        const auto takes = dip.tech_offer_list(h, other, 0, kTechMax, false);
+        if (std::ranges::none_of(takes, [&](const auto& e) { return e.first == static_cast<int>(o.take); })) {
+            return refuse(CommandRefusal::not_possible,
+                          std::format("technology {} is not one empire {} may get from empire {}", o.take, h, other));
+        }
+        if (o.give == 0) {
+            Diplomacy::I message = 0xAE;  // "not interested"
+            dip.grumpy_reply(other, h, message);
+            out.answer = 0;
+            out.reply = static_cast<std::int32_t>(message);
+        } else {
+            const auto gives = dip.tech_offer_list(other, h, 0, kTechMax, false);
+            if (o.give != 1 &&
+                std::ranges::none_of(gives, [&](const auto& e) { return e.first == static_cast<int>(o.give); })) {
+                return refuse(CommandRefusal::not_possible,
+                              std::format("technology {} is not one empire {} may give to empire {}", o.give, h, other));
+            }
+            dip.relation_event(12, h, other, 0);
+            dip.gain_tech(h, o.take);
+            loan.gained(rules, dip);
+            dip.gain_tech(other, o.give);
+            loan.gained(rules, dip);
+            dip.swap_list_draw();  // the exchange lists are rebuilt
+            dip.refusal_penalty(h, other);
+            constexpr int kComponent = dip::kRel0 + dip::kRelStep * 2;
+            ts.diplomacy.core.players.w16(h, kComponent + 2 * other,
+                                          ts.diplomacy.core.players.i16(h, kComponent + 2 * other) - 20);
+            out.answer = 1;
+        }
+    }
+    out.message = std::format("empire {} exchanged technology {} for {} with empire {}: {}", h, o.give, o.take, other,
+                              out.answer == 1 ? "done" : "not interested");
+    return out;
+}
 }  // namespace
 
 AudienceOffers audience_offers(TurnState& ts, const DiplomacyRules& diplomacy, const ResearchRules& research,
@@ -764,8 +949,7 @@ CommandResult apply_diplomacy_command(TurnState& ts, const TurnRules& rules, con
             } else if constexpr (std::is_same_v<T, OfferGift>) {
                 return offer_gift(ts, rules, command.player, order);
             } else if constexpr (std::is_same_v<T, ExchangeTech>) {
-                return refuse(CommandRefusal::unsupported,
-                              "exchanging technology is not modelled yet (the swap lists of the audience)");
+                return exchange_tech(ts, rules, command.player, order);
             } else {
                 return refuse(CommandRefusal::unsupported, "not a diplomacy order");
             }

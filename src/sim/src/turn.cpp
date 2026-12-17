@@ -1077,4 +1077,104 @@ void update_reports_done(TurnState& ts) {
     }
 }
 
+// The part of the technology gain routine that is not a change of the player record (0xE4204): the design lists and the
+// empires' drive and range bytes (0x57112, 0x10038C), the star marks of an empire that gained a technology that shows
+// on every system (0xE5296 per star) and the recalculation of the empire's colonies and sums (0xE2D72). The effects
+// come from `Research::gain_app` in the order the original runs them.
+namespace {
+void star_marks(TurnState& ts, int star) {
+    constexpr int kStarOrbitsAt = 0x4A;
+    for (const int off : {0x38, 0x39, 0x3E, 0x3D, 0x3B, 0x3C, 0x3F, 0x40}) {
+        ts.stars.w8(star, off, 0);
+    }
+    for (int k = 4; k >= 0; --k) {
+        const int planet = ts.stars.i16(star, kStarOrbitsAt + 2 * k);
+        if (planet == -1) {
+            continue;
+        }
+        const int colony = ts.planets.i16(planet, 0);
+        if (colony == -1) {
+            continue;
+        }
+        const int owner = ts.colonies.i8(colony, 0);
+        const int bit = 1 << (owner & 31);
+        const auto set_bit = [&](int off) { ts.stars.w8(star, off, ts.stars.u8(star, off) | bit); };
+        set_bit(0x38);
+        if (ts.colonies.u8(colony, 0x163) != 0) {
+            set_bit(0x39);
+        }
+        if (ts.colonies.u8(colony, 0x15E) != 0 || ts.colonies.u8(colony, 0x13E) != 0 ||
+            ts.colonies.u8(colony, 0x15F) != 0) {
+            if (ts.players.u8(owner, 0x1CB) == 3) {
+                set_bit(0x3B);
+            }
+            if (ts.players.u8(owner, 0x1C7) == 3) {
+                set_bit(0x3C);
+            }
+        }
+        if (ts.colonies.u8(colony, 0x139) != 0) {
+            set_bit(0x3F);
+        }
+        if (ts.colonies.u8(colony, 0x144) != 0) {
+            set_bit(0x40);
+        }
+        if (ts.players.u8(owner, 0x17A) == 3) {
+            set_bit(0x3E);
+        }
+        if (ts.players.u8(owner, 0x1C1) == 3) {
+            set_bit(0x3D);
+        }
+    }
+}
+}  // namespace
+
+void apply_tech_gain_effects(TurnState& ts, const TurnRules& rules, const std::vector<ResearchEffect>& effects) {
+    TurnReport report;
+    const TurnHooks hooks;
+    Ctx c{ts, rules, hooks, report};
+    c.step = 1;
+    const std::size_t effects_before = ts.effects.size();
+    const std::size_t notes_before = ts.notes.size();
+    for (const ResearchEffect& e : effects) {
+        switch (e.kind) {
+            case ResearchEffectKind::recalc_design_lists:
+                design_update(c, e.player);
+                with_movement(c, [](Movement& m) {
+                    m.update_empires();
+                    return true;
+                });
+                break;
+            case ResearchEffectKind::all_colonies_update:
+                for (int s = ts.num_stars - 1; s >= 0; --s) {
+                    star_marks(ts, s);
+                }
+                break;
+            case ResearchEffectKind::recalc_colonies:
+                with_economy(c, [&e](Economy& eco) {
+                    std::vector<int> mine;
+                    for (const int col : eco.live_colonies()) {
+                        if (eco.owner(col) == e.player) {
+                            mine.push_back(col);
+                        }
+                    }
+                    for (const int col : mine) {
+                        eco.colony_pass(col);
+                    }
+                    eco.food_shipping(e.player);
+                    for (const int col : mine) {
+                        eco.population_growth(col);
+                        eco.specialty(col);
+                    }
+                    eco.player_stats(e.player);
+                });
+                break;
+            case ResearchEffectKind::extra_recalc:
+                break;
+        }
+    }
+    ts.effects.resize(effects_before);
+    ts.notes.resize(notes_before);
+}
+
+
 }  // namespace openmoo2::sim

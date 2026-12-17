@@ -341,7 +341,7 @@ TEST_CASE("diplomacy commands: demands and gifts", "[commands][diplomacy]") {
         CHECK(apply_command(s, rules, cmd(Demand{.other = kAi, .kind = 4})).refusal == CommandRefusal::not_possible);
     }
     CHECK(apply_command(s, rules, cmd(Demand{.other = kAi, .kind = 9})).refusal == CommandRefusal::bad_proposal);
-    CHECK(apply_command(s, rules, cmd(Demand{.other = kAi, .kind = 7})).refusal == CommandRefusal::unsupported);
+    CHECK(apply_command(s, rules, cmd(Demand{.other = kAi, .kind = 7})).refusal == CommandRefusal::not_possible);
     // a target that is not on the list is refused without a change
     TurnState t = diplomacy_state();
     const auto before = t.players.bytes();
@@ -364,5 +364,62 @@ TEST_CASE("diplomacy commands: demands and gifts", "[commands][diplomacy]") {
     REQUIRE(paid.ok());
     CHECK(paid.reply == 0xA3);
     CHECK(m.players.u32(kHuman, 0x32) == 600);
-    CHECK(apply_command(m, rules, cmd(OfferGift{.other = kAi, .kind = 3})).refusal == CommandRefusal::unsupported);
+    CHECK(apply_command(m, rules, cmd(OfferGift{.other = kAi, .kind = 3})).refusal == CommandRefusal::not_possible);
+}
+
+namespace {
+
+// Four stars on a line 100 units (3.3 parsecs) apart: star 0 holds a colony of empire 1 (the AI), stars 1 and 2 colonies of the human; empire
+// 1 has a ship range of 5 parsecs (so star 1 is inside its supply).
+void add_stars(TurnState& s) {
+    s.num_stars = 4;
+    for (int st = 0; st < 4; ++st) {
+        for (int k = 0; k < 0x10; ++k) {
+            s.stars.w8(st, 0x4A + k, 0xFF);
+        }
+        for (int k = 0; k < 8; ++k) {
+            s.stars.w8(st, 0x67 + k, 0xFF);
+        }
+        s.stars.w16(st, 0x0F, 100 * st);
+        s.stars.w16(st, 0x11, 0);
+    }
+    s.stars.w8(0, 0x38, 1 << kAi);
+    s.stars.w8(1, 0x38, 1 << kHuman);
+    s.stars.w8(2, 0x38, 1 << kHuman);
+    for (int p = 0; p < 3; ++p) {
+        s.players.w16(p, 0x29, 0xFFFF);  // no capital planet
+    }
+    s.players.w16(kAi, 0x324, 5);
+}
+
+}  // namespace
+
+TEST_CASE("diplomacy commands: a system gift marks the star for the hand-over", "[commands][diplomacy]") {
+    const TurnRules rules = classic_rules();
+    TurnState s = diplomacy_state();
+    add_stars(s);
+    // a star the human has no colony at, or the human's last one, is not on the list
+    CHECK(apply_command(s, rules, cmd(OfferGift{.other = kAi, .kind = 3, .amount = 3})).refusal ==
+          CommandRefusal::not_possible);
+    CHECK(apply_command(s, rules, cmd(OfferGift{.other = kAi, .kind = 3, .amount = 2})).refusal ==
+          CommandRefusal::not_possible);  // too far from the empire's colonies (6.7 parsecs, range 5)
+    const CommandResult gift = apply_command(s, rules, cmd(OfferGift{.other = kAi, .kind = 3, .amount = 1}));
+    REQUIRE(gift.ok());
+    CHECK(gift.reply == 0xA4);
+    CHECK(s.stars.i8(1, 0x67 + kHuman) == kAi);
+    // the star is marked now: it cannot be handed over a second time
+    CHECK(apply_command(s, rules, cmd(OfferGift{.other = kAi, .kind = 3, .amount = 1})).refusal ==
+          CommandRefusal::not_possible);
+}
+
+TEST_CASE("diplomacy commands: an exchange of technology names what cannot change hands", "[commands][diplomacy]") {
+    const TurnRules rules = classic_rules();
+    TurnState s = diplomacy_state();
+    const auto before = s.players.bytes();
+    Rng rng_before = s.rng;
+    // nobody knows anything: the technology asked for is not on the empire's list
+    CHECK(apply_command(s, rules, cmd(ExchangeTech{.other = kAi, .give = 12, .take = 130})).refusal ==
+          CommandRefusal::not_possible);
+    CHECK(s.players.bytes() == before);
+    CHECK(s.rng.rnd(1000) == rng_before.rnd(1000));  // no draw was made
 }
