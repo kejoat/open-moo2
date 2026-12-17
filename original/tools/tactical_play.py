@@ -18,6 +18,7 @@ import struct
 import combat as C
 import combat_callees as CC
 import combat_rules
+import ground
 from tactical_model import DATA_DELTA, G_RNG, Mem, s16, s32, tdiv
 
 G_PLAYERS, G_LEADERS = 0x18FF98, 0x18B0DC
@@ -182,14 +183,14 @@ class MemBattle(C.Battle):
                                       for k in range(5)]
         self.being_captured = t.being_captured
         self.sphere_effect = lambda a, x, y, kind, shots: self.sphere_fx(a, x, y, kind, shots)
-        self.retreat_ship = lambda i: t._orig(0x45964, i)
+        self.retreat_ship = self.retreat_ship_real
         self.set_capturing = self.set_capturing_real
         self.pre_weapon_specials = self.pre_weapon_specials_real
         self.fire_missile = lambda i, tt, k, f: t._orig(0x3BF72, i, tt, k, f)
         self.will_damage = lambda i, mm: t._orig(0x2AED2, i, mm) & 0xFF
         self.safe_to_fire = lambda i, sphere, w, saved: t._orig(0x27F9F, i, sphere, w, saved) & 0xFF
         self.target_alive = lambda mm: t._orig(0x3D299, mm) & 0xFF
-        self.take_ship = lambda tt, x, y, f: t._orig(0x38312, tt, x, y, f)
+        self.take_ship = self.take_ship_real
         self.net_wait = lambda f: t._orig(0x3FBFE, f)
 
     def officer_level_real(self, officer: int) -> int:
@@ -245,6 +246,83 @@ class MemBattle(C.Battle):
         elif 3 <= hull <= 5:
             v = self.on_screen(x + 2, y + 2)
         return v
+
+    def move_stacks(self, side: int) -> None:
+        """0x44ea4 (phase 0 of a side's turn): the side's missile and fighter stacks fly. Only the part without a stack
+        in flight is modelled (no captured battle has stacks, docs/re/tactical-ai.md 8): a stack that would fly
+        (weapon > 0, flight distance +0x13 > 0, aimed at a ship) raises. Afterwards every stack's turn counter +0x17:
+        a live non-fighter stack whose counter is not 0xff and that is aimed at a ship counts up when it belongs to
+        `side` or (without the initiative option) is the defender's turn and the stack's firing ship and its target
+        ship are one ship of another side; a counter of 0xff of any other stack becomes 0."""
+        m = self._m
+        side = s16(side)
+        for k in range(300):
+            st = m.stack(k)
+            if m.i16(st) > 0 and m.i16(st + 0x13) > 0 and m.u8(st + 8) == 0:
+                raise NotImplementedError('stack flight (0x44ea4 with a stack in flight) is not in the model yet')
+        init = m.g16(0x175853)
+        for k in range(300):
+            st = m.stack(k)
+            w = m.i16(st)
+            tgt = m.i16(st + 6)
+            if w > 0 and self.t.w_kind(w) != 4 and m.u8(st + 0x17) != 0xFF and m.u8(st + 8) == 0:
+                if init != 0 or self.ships[tgt].owner == (side & 0xFFFF):
+                    m.w8(st + 0x17, m.u8(st + 0x17) + 1)
+                elif side == m.g16(0x19188E) and m.i16(st + 4) == tgt and self.ships[m.i16(st + 4)].owner != (side & 0xFFFF):
+                    m.w8(st + 0x17, m.u8(st + 0x17) + 1)
+            elif m.u8(st + 0x17) == 0xFF:
+                m.w8(st + 0x17, 0)
+
+    def partly_on_screen(self, i: int) -> int:
+        """0x33b19: the ship's corner cell or its far corner (by planet size or hull class, as in 0x339a7) is on
+        screen."""
+        m = self._m
+        i = s16(i)
+        r = m.rec(i)
+        x, y = m.u8(r + 0x21), m.u8(r + 0x22)
+        v = self.on_screen(x, y)
+        if i == 0:
+            if m.g16(0x19188E) == 8:
+                size = 2
+            else:
+                col = m.g16(0x191878)
+                planet = m.i16(m.g32(0x18AB18) + col * 0x169 + 2)
+                size = m.u8(m.g32(0x18B0D4) + planet * 0x11 + 5)
+            if size > 4:
+                return v
+            d = (2, 3, 5, 6, 7)[size]
+        else:
+            hull = m.u8(r + 0x25)
+            if 1 <= hull <= 2:
+                d = 1
+            elif 3 <= hull <= 5:
+                d = 2
+            else:
+                return v
+        return v | self.on_screen(x + d, y + d)
+
+    def retreat_ship_real(self, i: int) -> None:
+        """0x45964: a ship that ordered a retreat leaves at the start of its turn. With the effects on (and not fast
+        forward) the view snaps to it when no corner is on screen, and it flies off the map (0x32d94): the view snaps
+        to it again, it turns towards its side's edge (facing 8 for the attacker, 0 for the defender) one step at a
+        time with the enemies' point defence firing at every step (0x3f628), and when it survives the departure
+        animation runs (no rules). Then the state part (combat.Battle.retreat_ship): unless it is dead it is removed
+        (5), its retreat flag becomes 2, stacks aimed at it look for new targets and what it held is let go."""
+        m = self._m
+        i = s16(i)
+        if self.effects_on():
+            S = self.ships[i]
+            if not self.partly_on_screen(i):
+                self.snap_view(S.grid_x, S.grid_y)
+            self.snap_view(S.grid_x, S.grid_y)
+            facing = 8 if S.owner == (m.g16(0x1918AC) & 0xFFFF) else 0
+            if m.u8(m.rec(i) + 0x23) != facing:
+                px = s16(S.grid_x * 20 - s16(self.cur_x * 20))
+                py = s16(S.grid_y * 20 - s16(self.cur_y * 20))
+                self.rotate(i, facing, px, py)
+            if self.is_dead(i) == 0:
+                m.p16(0x1918FC, i)
+        C.Battle.retreat_ship(self, i)
 
     def snap_view(self, x: int, y: int) -> None:
         """0x49d09: the view is centred on cell (x, y) (top-left = x - 16, y - 9, clamped to 0..49 / 0..50); the layer
@@ -432,9 +510,323 @@ class MemBattle(C.Battle):
                 ok = False
         if not ok:
             return 0
-        if self.t.orig is None:
-            raise NotImplementedError('the boarding strength test of 0x2c129 is not in the model yet')
-        return s16(self.t._orig(0x2C129, a, t))
+        own = A.owner
+        enemy = m.g16(0x19188E) if own == (m.g16(0x1918AC) & 0xFFFF) else m.g16(0x1918AC)
+        if m.g16(0x1918AC) > 8 or m.g16(0x19188E) > 8 or self.t.flag48(a, 1):
+            return 0
+        if own == 8:
+            return 1
+        mine, theirs = self.boarding_strengths(own, 1, 0, enemy, 1, 0)
+        ours = s16(mine + self._fleet_leader_bonus(own, 'commando') + self.crew_boarding_bonus(a))
+        defence = s16(self._fleet_leader_bonus(enemy, 'commando') + self._fleet_leader_bonus(enemy, 'security')
+                      + self.has_special(t, 0x1D) * 0x14 + self.crew_boarding_bonus(t) + theirs)
+        if ours <= defence - 20:
+            return 0
+        if self.player_buf[own * C.PLAYER_REC + 0x8B8] != 0:
+            return 2
+        if A.marines < T.marines or ours <= defence - 10:
+            return 1
+        return 2
+
+    def boarding_strengths(self, a_player: int, a_count: int, a_bonus: int, b_player: int, b_count: int,
+                           b_bonus: int) -> tuple[int, int]:
+        """The strength word of troop class 1 of both side blocks of a boarding set up by 0xec767 (`ground.py`)."""
+        sa, sb = ground.board_setup(self.ground_rules, bytes(self.player_buf), a_player, a_count, a_bonus, b_player,
+                                    b_count, b_bonus)
+        return s16(sa[4] | sa[5] << 8), s16(sb[4] | sb[5] << 8)
+
+    def ai_board(self, a: int, t: int, kind: int) -> None:
+        """0x2bf73: ship `a` boards ship `t` (kind 1 = a raid, 2 = a capture, from `board_kind`). Half the marines of
+        `a` (at least 1) leave the ship; with the transporter special 35 and the target not at range 1 and immobile,
+        a target with special 7 lets only a third of them through (none: no boarding). A raid gives the survivors
+        back; a capture marks `a` as having boarded (flag bit 1) and `t` as being captured (bit 4). The network
+        message of a network battle is not modelled (it raises)."""
+        m = self._m
+        a, t, kind = s16(a), s16(t), s16(kind)
+        if kind == 0:
+            return
+        rng = s16(self.t.range_to_ship(a, t))
+        tp = 4 if self.has_special(a, 0x23) else 1
+        A = self.ships[a]
+        n = s16(A.marines // 2) or 1
+        A.marines = (A.marines - n) & 0xFF
+        if tp == 4 and not (rng == 1 and self.ships[t].speed <= 0) and self.has_special(t, 7):
+            n = tdiv(n, 3)
+            if n <= 0:
+                kind = 0
+        if m.g16(0x1918CE) and kind in (1, 2) and m.g16(0x191908) != m.g16(0x19199C):
+            raise NotImplementedError('the boarding message of a network battle (0x42b0f) is not modelled')
+        if kind == 1:
+            self._set_flag48(a, 1)
+            n = self.resolve_raid(a, t, n)
+            A.marines = (A.marines + n) & 0xFF
+        elif kind == 2:
+            self._set_flag48(a, 1)
+            self._set_flag48(t, 4)
+            T = self.ships[t]
+            self.resolve_capture(a, t, n, T.grid_x * 20, T.grid_y * 20)
+        m.p16(0x1918E8, 0)
+        if m.g16(0x1918CE):
+            raise NotImplementedError('the network wait of a network battle (0x3fbfe) is not modelled')
+
+    def _set_flag48(self, i: int, bit: int) -> None:
+        r = self._m.rec(i) + 0x48 + (bit >> 3)
+        self._m.w8(r, self._m.u8(r) | 1 << (bit & 7))
+
+    def take_ship_real(self, t: int, x: int, y: int, _flag: int) -> None:
+        """0x38312: the boarders take ship `t`. Its officer leaves the game (0x941c6: the leader record is freed and
+        the campaign ship loses its officer); the being-captured bit is cleared. A ship with the destroying special 24
+        blows up (destruction how 4) on rnd(10) below 6. Otherwise it changes sides (the other side of the battle),
+        stacks aimed at it look for new targets, what it held is let go (0x4588c), and it leaves the battle (departed)
+        unless the new owner is a player with the trait byte +0x8b8; retreat order and slowing beam end. The ship turn
+        list moves one entry down (a -1 in front) and the list pointer and word 0x1918ea count up."""
+        m = self._m
+        t = s16(t)
+        r = m.rec(t)
+        ld = m.i16(r + 0xAD)
+        if ld > -1:
+            L = m.g32(G_LEADERS) + ld * 0x3B
+            place = m.i16(L + 0x35)
+            if place > -1:
+                if m.u8(L + 0x23) == 1:
+                    raise NotImplementedError('a governor as a ship officer (0x941c6 colony branch)')
+                m.w16(m.g32(0x18FF9C) + place * 0x81 + 0x74, 0xFFFF)
+            m.w8(L + 0x39, 0xFE)
+            m.w8(L + 0x37, 0)
+            m.w16(L + 0x35, 0xFFFF)
+            m.w16(r + 0xAD, 0xFFFF)
+            cs = m.i16(r + 0x1E)
+            if cs != -1:
+                m.w16(m.g32(0x18FF9C) + cs * 0x81 + 0x74, 0xFFFF)
+        m.w8(r + 0x48, m.u8(r + 0x48) & ~0x10)
+        if self.has_special(t, 0x18) and self.rnd(10) < 6:
+            self.destroy_ship(t, s16(x), s16(y), 4)
+            return
+        new = m.g16(0x19188E) if m.u8(r + 0x20) == (m.g16(0x1918AC) & 0xFFFF) else m.g16(0x1918AC)
+        m.w8(r + 0x20, new)
+        self.retarget_missiles_at(t)
+        self.end_held_effects(t)
+        if s16(new) >= 8 or self.player_buf[s16(new) * C.PLAYER_REC + 0x8B8] == 0:
+            m.w8(r + 0xB0, 1)
+        m.w8(r + 0x4B, 0)
+        m.w8(r + 0x42, 0xFF)
+        lst = 0x18A96C + DATA_DELTA
+        n = 0
+        while m.i16(lst + 2 * n) != -10:
+            n += 1
+        for d in range(n, -1, -1):
+            m.w16(lst + 2 * d + 2, m.u16(lst + 2 * d))
+        m.w16(lst, 0xFFFF)
+        m.p16(0x1918D8, m.g16(0x1918D8) + 1)
+        m.p16(0x1918EA, m.g16(0x1918EA) + 1)
+
+    def engineer_bonus(self, side: int) -> int:
+        """0x35e0c: the best engineering bonus (0x3607a) of the officers of the side's ships that take part."""
+        best = 0
+        for j in range(s16(self.count)):
+            S = self.ships[j]
+            if S.owner == (side & 0xFFFF) and S.departed == 0 and S.removed == 0 and s16(S.leader) > -1:
+                v = s16(self.leader_engineer(S.leader))
+                if v > best:
+                    best = v
+        return best
+
+    def repair_all(self) -> None:
+        """0x4cfe7 (end of round): every present ship not in stasis repairs a percentage: the best engineering bonus of
+        its side (+10 for a player with the trait byte +0x8b0) plus 20 with special 3."""
+        m = self._m
+        att, dfd = m.g16(0x1918AC), m.g16(0x19188E)
+        pa, pd = self.engineer_bonus(att), self.engineer_bonus(dfd)
+        if att < 8 and self.player_buf[att * C.PLAYER_REC + 0x8B0]:
+            pa += 10
+        if dfd < 8 and self.player_buf[dfd * C.PLAYER_REC + 0x8B0]:
+            pd += 10
+        for i in range(s16(self.count)):
+            S = self.ships[i]
+            if S.removed or S.departed or self.t.in_stasis(i):
+                continue
+            b = 20 if self.has_special(i, 3) else 0
+            b = s16(b + (pa if S.owner == (att & 0xFFFF) else pd))
+            if b > 0:
+                self.repair_ship(i, b)
+
+    def repair_ship(self, i: int, pct: int) -> None:
+        """0x35821: ship `i` repairs `pct` percent. The planet slot lowers its structure damage by pct % of it (at least
+        1), or with no damage its structure word +0xaa. A ship: pct % (at least 1) of its full structure (its own hull
+        and armour: from the campaign ship 0x58425, or the hull table; bases by base kind) comes off the structure
+        damage, a rest off the armour damage (capped by the structure value); then pct / 2 % of its full internal space
+        (at least 1) repairs drive, computer, weapons, shield and specials in this order (a special slot that gets
+        any repair is set to full: original behaviour)."""
+        m = self._m
+        r = m.rec(i)
+        if i == 0:
+            for off in (0xC0, 0xAA):
+                v = m.i16(r + off)
+                if v > 0:
+                    d = max(tdiv(pct * v, 100), 1)
+                    m.w16(r + off, v - d)
+                    return
+            return
+        cs = m.i16(r + 0x1E)
+        total = m.i16(r + 0xAA)
+        arm = m.i16(0x177642 + DATA_DELTA + m.u8(r + 0x33) * 0xF)
+        if cs > -1:
+            ship = m.g32(0x18FF9C) + cs * 0x81
+            hp = m.i16(0x178024 + DATA_DELTA + m.u8(ship + 0x10) * 0x24)
+            a2 = m.i16(0x177642 + DATA_DELTA + m.u8(ship + 0x16) * 0xF)
+            cx = s16(tdiv(a2 * hp, 100) + hp)
+            if (m.u8(ship + 0x17 + 1) >> 6) & 1:
+                cx = s16(cx * 3)
+        else:
+            if m.u8(r + 0x31) == 0:
+                hull = m.u8(r + 0x25)
+                base = m.i16(0x1780FC + DATA_DELTA)
+                if hull == 2:
+                    cx = tdiv(arm * base, 100) + base
+                elif hull == 3:
+                    cx = tdiv(arm * base, 100) + m.i16(0x178120 + DATA_DELTA)
+                elif hull == 4:
+                    cx = tdiv(arm * base, 100) + m.i16(0x178144 + DATA_DELTA)
+                else:
+                    cx = i                      # the original leaves the caller's register (the ship index)
+            else:
+                hp = m.i16(0x178024 + DATA_DELTA + m.u8(r + 0x25) * 0x24)
+                cx = tdiv(arm * hp, 100) + hp
+            if self.has_special(i, 0xE):
+                cx *= 3
+            cx = s16(cx)
+        total = s16(total + cx)
+        d = s16(tdiv(pct * total, 100))
+        if d < 1:
+            d = 1
+        m.w16(r + 0xC0, m.i16(r + 0xC0) - d)
+        if m.i16(r + 0xC0) < 0:
+            over = m.i16(r + 0xC0)
+            m.w16(r + 0xC0, 0)
+            m.w16(r + 0xC2, m.i16(r + 0xC2) - over)
+            if cx < m.i16(r + 0xC2):
+                m.w16(r + 0xC2, cx)
+        space = s16(tdiv(m.i16(r + 0xCA), 2) + m.i16(r + 0xCC)
+                    + sum(m.i16(r + 0xCE + 2 * k) for k in range(8))
+                    + sum(m.i16(r + 0xEE + 2 * k) for k in range(8)) + m.i16(r + 0xFE))
+        left = tdiv(pct * space, 200)
+        if left <= 1:
+            left = 1
+        left = s16(left)
+
+        def fix(cur: int, mx: int, full: bool = False) -> None:
+            nonlocal left
+            hp, top = m.i16(r + cur), m.i16(r + mx)
+            if hp < top:
+                c = s16(top - hp)
+                if c > left:
+                    c = left
+                left = s16(left - c)
+                m.w16(r + cur, top if full else hp + c)
+        if left > 0:
+            fix(0x100, 0xCA)
+        if left > 0:
+            fix(0x102, 0xCC)
+        k = 0
+        while k < 8 and left > 0:
+            fix(0x104 + 2 * k, 0xCE + 2 * k)
+            k += 1
+        if left > 0:
+            fix(0x134, 0xFE)
+        k = 0
+        while k < 8 and left > 0:
+            fix(0x124 + 2 * k, 0xEE + 2 * k, True)
+            k += 1
+
+    def self_destruct(self, i: int) -> int:
+        """0x28168: whether the computer player blows up ship `i` (1) at the end of its turn, so that it cannot be
+        captured. Only a player ship (not the planet slot) with a drive. The score adds up the threats: enemy ships at
+        range 1 (20 each) or 2 (10), own ships near by (-20 / -10), enemy missiles (+1 each) and fighters (+5) within
+        range band 2 against own ones; enemy marines that can reach the ship (half of each ship's marines: at range 1..2
+        when it is immobile or the enemy has the transporter special 35, at range 3..6 with that special) weigh in when
+        they outnumber the ship's marines, scaled by the boarding strength difference. One roll rnd(100) below the score
+        blows the ship up when its speed is 0."""
+        m = self._m
+        i = s16(i)
+        S = self.ships[i]
+        if S.owner > 8 or i == 0 or S.drive == 0:
+            return 0
+        own = S.owner
+        enemy = m.g16(0x19188E) if own == (m.g16(0x1918AC) & 0xFFFF) else m.g16(0x1918AC)
+        theirs = mine = 0
+        n_players = m.g16(0x191998)
+        if s16(enemy) < n_players:
+            bonus_e = s16(self._fleet_leader_bonus(enemy, 'commando'))
+            bonus_o = s16(self._fleet_leader_bonus(own, 'commando') + self._fleet_leader_bonus(own, 'security')
+                          + self.has_special(i, 0x1D) * 0x14 + self.crew_boarding_bonus(i))
+            theirs, mine = self.boarding_strengths(enemy, 5, bonus_e, own, 5, bonus_o)
+        near_own = near_enemy = marines = 0
+        for j in range(1, s16(self.count)):
+            J = self.ships[j]
+            if J.removed or j == i or self.t.in_stasis(j):
+                continue
+            r = s16(self.t.range_to_ship(i, j))
+            theirs += self.crew_boarding_bonus(j)
+            if J.owner == own:
+                near_own += 2 if r <= 1 else 1 if r == 2 else 0
+                continue
+            tp = self.has_special(j, 0x23) & 0xFF
+            if r <= 2:
+                near_enemy += 2 if r <= 1 else 1
+                if tp == 0 and S.speed != 0:
+                    continue
+            elif r >= 7 or tp == 0:
+                continue
+            marines += J.marines // 2
+        mis_own = fig_own = mis_enemy = fig_enemy = 0
+        for k in range(300):
+            st = m.stack(k)
+            w = m.i16(st)
+            if w <= 0 or self.t.w_kind(w) == 2:
+                continue
+            if s16(self.t.range_to_xy(i, m.i16(st + 9), m.i16(st + 0xB))) >= 3:
+                continue
+            n = m.u16(st + 0xF)
+            fighters = self.t.w_kind(w) == 4
+            if m.u16(st + 2) == own:
+                if fighters:
+                    fig_own += n
+                else:
+                    mis_own += n
+            elif fighters:
+                fig_enemy += n
+            else:
+                mis_enemy += n
+        score = mis_enemy + fig_enemy * 5 - fig_own * 5 - mis_own + near_enemy * 20 - near_own * 10
+        if marines > 0 and s16(enemy) < n_players:
+            diff = s16(theirs - mine)
+            mine_m = S.marines
+            if diff > 50:
+                marines *= 10
+            elif diff >= 40:
+                marines *= 7
+            elif diff >= 30:
+                marines *= 4
+            elif diff >= 20:
+                marines *= 3
+            elif diff >= 10:
+                marines *= 2
+            elif diff < -50:
+                mine_m *= 10
+            elif diff <= -40:
+                mine_m *= 7
+            elif diff <= -30:
+                mine_m *= 4
+            elif diff <= -20:
+                mine_m *= 3
+            elif diff <= -10:
+                mine_m *= 2
+            if marines > s16(mine_m):
+                score += (marines - mine_m) * (10 if self.player_buf[s16(enemy) * C.PLAYER_REC + 0x8B8] else 5)
+        score = s16(score)
+        if score > 0 and self.rnd(100) < score and S.speed == 0:
+            return 1
+        return 0
 
     # --- movement: flight (0x3ee0f), turning (0x3fa61, 0x3f628) ------------------------------------------------------
     @staticmethod
@@ -709,7 +1101,11 @@ class MemBattle(C.Battle):
             raise NotImplementedError('the explosion of a monster (0xaec7b, 0xaef91) is not in the model yet')
         if s16(how) == 1:
             m.p16(0x1918FC, m.g16(0x1918FC))
-            S.removed = 5
+            self.rnd(3)                   # 0xaec0b: the sound of the small explosion (from the game's stream)
+            S.removed = 5                 # (during the small explosion, from half its frames on)
+            # the grid is filled again for the current ship; the screen rebuild after it (0x2c601: click fields, the
+            # same grid again, redraw words) changes no rule state
+            self.t.fill_grid(m.g16(0x1918F8))
             return
         self.sphere_fx(i, x, y, s16(how), self.explosion_shots(i))
         S.removed = 5
@@ -759,7 +1155,14 @@ class MemBattle(C.Battle):
             step = 2 if (m.g16(0x1918CE) != 0 or m.g16(0x19187E) == 1) else 1
             front = self.rules.explosion_front
             f = 0
+            A = self.ships[a]
             while f <= s16(frames):
+                if kind in (3, 4) and A.removed != 5:
+                    # 0xadd40 draws the exploding ship fading out; at 1 % or less it is removed (5) during the
+                    # animation, so explosions it sets off later in this one do not hit it again
+                    pct = s16(100 - 10 * f if kind == 3 else 100 - 8 * (f - 4))
+                    if min(pct, 99) <= 1:
+                        A.removed = 5
                 r = front[kind][f] if 0 <= kind <= 4 and f < 25 else 0
                 rr = s32(r * r)
                 for i, d2, stage in hits:
