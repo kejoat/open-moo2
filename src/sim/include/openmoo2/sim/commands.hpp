@@ -89,6 +89,16 @@ struct ColoniseShip {
     friend bool operator==(const ColoniseShip&, const ColoniseShip&) = default;
 };
 
+// The star name prompt that follows the landing scene of a colony ship (docs/re/colonise-question.md "The star name
+// prompt"): the empire names the star of a colony when that colony is the only colonised body there (the original asks
+// only then). Leading and trailing spaces are dropped; an empty name is refused (the original keeps the old name).
+inline constexpr std::size_t kStarNameMax = 14;  // characters; the star record's name field holds 15 bytes with the NUL
+struct NameStar {
+    std::uint8_t star = 0;
+    std::string name{};
+    friend bool operator==(const NameStar&, const NameStar&) = default;
+};
+
 // ---- diplomacy (docs/re/diplomacy-actions.md, issue #190): the audience scene's proposals and the diplomacy screen's
 // buttons. `other` is the empire the player talks to (an AI that the player has met). They draw random numbers from the
 // state's generator, as the original's answers do; the answer is a function of the state, so the same command on the
@@ -172,7 +182,8 @@ struct ExchangeTech {
 struct Command {
     PlayerId player = 0;  // the empire that gives the order
     std::variant<SetBuildQueue, BuyProduction, MoveColonists, ChooseResearch, MoveShips, ProposeTreaty, BreakTreaty,
-                 DeclareWar, Surrender, ToggleIgnore, SetSpyMode, Demand, OfferGift, ExchangeTech, ColoniseShip>
+                 DeclareWar, Surrender, ToggleIgnore, SetSpyMode, Demand, OfferGift, ExchangeTech, ColoniseShip,
+                 NameStar>
         order{};
     friend bool operator==(const Command&, const Command&) = default;
 };
@@ -210,6 +221,8 @@ enum class CommandRefusal : std::uint8_t {
     will_not_talk,       // diplomacy: the empire refuses an audience (relations at the bottom, or total war)
     not_possible,        // diplomacy: the original's menu would show the entry dim (nothing to change, a war runs ...)
     bad_proposal,        // diplomacy: a proposal or break number the audience does not have
+    not_allowed,         // the star may not be named by this empire now (not its only colony there)
+    bad_name,            // an empty name, one longer than kStarNameMax or with a character the fonts cannot print
 };
 [[nodiscard]] std::string_view to_string(CommandRefusal refusal) noexcept;
 

@@ -73,7 +73,7 @@ creation calls with a constant: 41 on about 100 of them (area fields), 40 on the
 | 55 | teleporting ship | *static* |
 | 67 | boarding / capture resolution | *static* |
 | 52 | retreating ship | *static* |
-| 57, 58 | colony landing screen | *static* |
+| 58, 57 | colony landing screen: 58 the two landers' descent (frames 1 and 2), 57 each touchdown (frames 57, 62; the descent voice fades first) | *static* (#205); `audio::Effect::colony_landing` / `colony_touchdown` |
 | 3, 4, 8, 10, 11, 20, 25, 27, 47, 68 | special combat effects (about ten different ship specials) | *static*, per-special mapping not worked out |
 
 Entries in `audio::Effect` are the ones with a known role. A sound is **not** tied to a language: all five 1.31

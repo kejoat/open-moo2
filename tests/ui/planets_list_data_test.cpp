@@ -14,6 +14,8 @@
 // colony ship (trip lines per hovered row, the colony button chosen) and with an ordered colony ship (row icon); for
 // the ship cases ignore the map rectangle 443,17,180,116 (route line and letter markers are drawn in one animation
 // phase only).
+#include <algorithm>
+#include <array>
 #include <catch2/catch_test_macros.hpp>
 #include <filesystem>
 #include <fstream>
@@ -25,9 +27,11 @@
 #include "openmoo2/content/data_files.hpp"
 #include "openmoo2/content/paths.hpp"
 #include "openmoo2/content/rule_set.hpp"
+#include "openmoo2/core/game_format.hpp"
 #include "openmoo2/formats/png.hpp"
 #include "openmoo2/save/game_state.hpp"
 #include "openmoo2/save/planets_list.hpp"
+#include "openmoo2/ui/message_box.hpp"
 #include "openmoo2/ui/planets_list_screen.hpp"
 
 using namespace openmoo2;
@@ -213,6 +217,87 @@ TEST_CASE("planets list: the trip planner's arrival times equal the original's (
             CHECK(got == turns);
             ++checked;
         }
+    }
+    CHECK(checked > 0);
+}
+
+// The notice box after a SEND order over this screen (#205): its text ramp starts at 0xA0 (the screen group of the map,
+// docs/re/planets-list.md "Open points"), the shades 0xDC / 0x34 of the original. OPENMOO2_PLANETS_NOTICE_CASES (local)
+// holds lines `<save.GAM> <capture.png> <H string> <ship name> <star name> <eta>` (spaces in names written as `_`); the
+// list is drawn in its start state and the box over it; every pixel of the box is compared.
+TEST_CASE("planets list: the notice box after an order equals DOSBox captures (needs OPENMOO2_PLANETS_NOTICE_CASES)",
+          "[ui][planets][data]") {
+    const std::string dir = content::environment_variable("MOO2_LBX_DIR");
+    const std::string cases_file = content::environment_variable("OPENMOO2_PLANETS_NOTICE_CASES");
+    if (dir.empty() || cases_file.empty()) {
+        SKIP("MOO2_LBX_DIR or OPENMOO2_PLANETS_NOTICE_CASES is not set");
+    }
+    std::ifstream cases(content::from_utf8(cases_file));
+    REQUIRE(cases);
+    content::DataFiles files{content::from_utf8(dir)};
+    ui::Assets assets(files);
+    const sim::EconomyRules rules = classic_rules();
+    auto notice_art = ui::load_notice_box_art(assets);
+    auto fonts = assets.fonts();
+    auto h_strings = assets.h_strings();
+    REQUIRE(notice_art);
+    REQUIRE(fonts);
+    REQUIRE(h_strings);
+    std::string line;
+    int checked = 0;
+    while (std::getline(cases, line)) {
+        if (line.empty() || line[0] == '#') {
+            continue;
+        }
+        INFO(line);
+        std::stringstream words(line);
+        std::string save_path;
+        std::string capture_path;
+        std::string number;
+        std::string ship;
+        std::string star;
+        int eta = 0;
+        words >> save_path >> capture_path >> number >> ship >> star >> eta;
+        std::ranges::replace(ship, '_', ' ');
+        std::ranges::replace(star, '_', ' ');
+        auto save = save::read_save_file(content::from_utf8(save_path));
+        REQUIRE(save);
+        auto block = save::read_galaxy_block(*save, save_path);
+        REQUIRE(block);
+        auto view = save::to_planets_list_view(*save, block->current_player, rules, save_path);
+        REQUIRE(view);
+        auto art = ui::load_planets_list_art(assets, *view);
+        REQUIRE(art);
+        ui::PlanetsListScreen screen(*view, *art);
+        ui::Surface surface;
+        screen.draw(surface);
+        const std::string text = format_game_text(
+            std::string{(*h_strings)->at(std::stoul(number, nullptr, 0)).value()},
+            std::array<FormatArg, 3>{std::string_view{ship}, std::string_view{star}, static_cast<std::int32_t>(eta)});
+        ui::draw_notice_box(surface, **notice_art, **fonts, text, ui::kNoticeTextBaseMap);
+        const formats::Palette pal = surface.rgb_palette();
+        std::ifstream cap(content::from_utf8(capture_path), std::ios::binary);
+        const std::vector<std::uint8_t> bytes{std::istreambuf_iterator<char>(cap), {}};
+        auto png = formats::decode_png(bytes);
+        REQUIRE(png);
+        const render::Rect box{ui::kNoticeBoxX, 183, 380, 114};  // two lines of text
+        int differ = 0;
+        render::Point first{-1, -1};
+        for (std::int32_t y = box.y; y < box.y + box.h; ++y) {
+            for (std::int32_t x = box.x; x < box.x + box.w; ++x) {
+                const formats::Rgb c = pal.colors[surface.pixels().at({x, y})];
+                const std::size_t at = (static_cast<std::size_t>(y) * 640 + static_cast<std::size_t>(x)) * 3;
+                if (png->rgb[at] != c.r || png->rgb[at + 1] != c.g || png->rgb[at + 2] != c.b) {
+                    if (differ == 0) {
+                        first = {x, y};
+                    }
+                    ++differ;
+                }
+            }
+        }
+        INFO("differing pixels " << differ << ", first at " << first.x << "," << first.y);
+        CHECK(differ == 0);
+        ++checked;
     }
     CHECK(checked > 0);
 }

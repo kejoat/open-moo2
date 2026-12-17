@@ -20,7 +20,6 @@ constexpr std::size_t kTextFont = 4;
 
 constexpr std::string_view kConfirmArchive = "CONFIRM.LBX";
 constexpr std::string_view kTextBoxArchive = "TEXTBOX.LBX";
-constexpr std::uint8_t kNoticeTextBase = 0xA6;
 constexpr std::int32_t kNoticeTopHeight = 42;
 constexpr std::int32_t kNoticeTextInset = 8;
 constexpr std::int32_t kNoticeInner = 362;
@@ -167,12 +166,13 @@ void draw_confirm_box(Surface& surface, const ConfirmBoxArt& art, const render::
                        style.font);
 }
 
-void draw_notice_box(Surface& surface, const NoticeBoxArt& art, const render::FontSet& fonts, std::string_view text) {
+void draw_notice_box(Surface& surface, const NoticeBoxArt& art, const render::FontSet& fonts, std::string_view text,
+                     std::uint8_t text_base) {
     surface.clear_clip();
     const Remap remap = make_remap(art.palette, surface.palette());
     render::ParagraphStyle style;
     style.font = kNoticeFont;
-    style.colours[0] = text_ramp(remap, kNoticeTextBase);
+    style.colours[0] = text_ramp(remap, text_base);
     style.outline_style = 0;
     // Standard printing of font 3 (spacing 2 after every glyph, the space included), lines centred in the box.
     const render::ParagraphLayout layout = render::layout_paragraph(fonts, style, text, kNoticeTextWidth);
@@ -278,8 +278,8 @@ void ConfirmBoxScreen::draw(Surface& surface) {
 }
 
 NoticeBoxScreen::NoticeBoxScreen(std::shared_ptr<const NoticeBoxArt> art, std::shared_ptr<const render::FontSet> fonts,
-                                 std::string text)
-    : art_(std::move(art)), fonts_(std::move(fonts)), text_(std::move(text)) {}
+                                 std::string text, std::uint8_t text_base)
+    : art_(std::move(art)), fonts_(std::move(fonts)), text_(std::move(text)), text_base_(text_base) {}
 
 Transition NoticeBoxScreen::handle(const InputEvent& event) {
     if (event.type == InputEvent::Type::key_down ||
@@ -291,7 +291,7 @@ Transition NoticeBoxScreen::handle(const InputEvent& event) {
 
 void NoticeBoxScreen::draw(Surface& surface) {
     if (art_ && fonts_) {
-        draw_notice_box(surface, *art_, *fonts_, text_);
+        draw_notice_box(surface, *art_, *fonts_, text_, text_base_);
     }
 }
 

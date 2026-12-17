@@ -1,0 +1,149 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+// The landing scene (issue #205, docs/re/colonise-question.md "The landing scene") without game data: the frame clock,
+// the sounds, the end by click or key with the star name prompt as an overlay; plus the colour search's start rule and
+// the text ramp table of the boxes found with it. The pictures are compared with captures in landing_data_test.cpp.
+#include "openmoo2/ui/landing_screen.hpp"
+
+#include <catch2/catch_test_macros.hpp>
+#include <memory>
+#include <vector>
+
+#include "openmoo2/ui/colour_finder.hpp"
+#include "openmoo2/ui/message_box.hpp"
+
+using namespace openmoo2;
+using namespace openmoo2::ui;
+
+namespace {
+
+std::shared_ptr<LandingArt> art_with_frames(std::size_t count) {
+    auto art = std::make_shared<LandingArt>();
+    art->landers.resize(count);  // no pictures: the clock and the flow only
+    art->loop_frame = count - 1;
+    return art;
+}
+
+// A popup that closes itself on any key.
+class Closing final : public Screen {
+public:
+    [[nodiscard]] std::string_view name() const noexcept override { return "closing"; }
+    Transition handle(const InputEvent& event) override {
+        return event.type == InputEvent::Type::key_down ? Transition::pop() : Transition::stay();
+    }
+    void draw(Surface& /*surface*/) override {}
+};
+
+InputEvent click() {
+    InputEvent e;
+    e.type = InputEvent::Type::mouse_down;
+    e.button = MouseButton::left;
+    e.pos = {320, 240};
+    return e;
+}
+
+InputEvent key() {
+    InputEvent e;
+    e.type = InputEvent::Type::key_down;
+    e.key = Key::enter;
+    return e;
+}
+
+}  // namespace
+
+TEST_CASE("landing scene: one lander frame per timer tick of the original, held at the loop frame", "[ui][landing]") {
+    const auto art = art_with_frames(73);
+    CHECK(landing_frame_at(*art, 0) == 0);
+    CHECK(landing_frame_at(*art, 3) == 0);
+    CHECK(landing_frame_at(*art, 4) == 1);  // 4 screen ticks = 0.067 s > one 18.2 Hz tick
+    CHECK(landing_frame_at(*art, 60) == 18);
+    CHECK(landing_frame_at(*art, 237) == 71);
+    CHECK(landing_frame_at(*art, 238) == 72);  // the last frame after about four seconds
+    CHECK(landing_frame_at(*art, 100000) == 72);
+    const auto empty = art_with_frames(1);
+    empty->landers.clear();
+    CHECK(landing_frame_at(*empty, 500) == 0);
+}
+
+TEST_CASE("landing scene: the landers' sounds at the original's frames", "[ui][landing]") {
+    std::vector<audio::Effect> heard;
+    LandingScreen screen(art_with_frames(73), {}, nullptr, nullptr, [&](audio::Effect e) { heard.push_back(e); });
+    REQUIRE(heard.size() == 1);
+    CHECK(heard[0] == audio::Effect::colony_landing);
+    for (int t = 0; t < 400; ++t) {
+        (void)screen.tick();
+    }
+    CHECK(screen.frame() == 72);
+    REQUIRE(heard.size() == 4);
+    CHECK(heard[1] == audio::Effect::colony_landing);
+    CHECK(heard[2] == audio::Effect::colony_touchdown);
+    CHECK(heard[3] == audio::Effect::colony_touchdown);
+}
+
+TEST_CASE("landing scene: a click ends it; a pushed prompt stays over the still scene until it closes",
+          "[ui][landing]") {
+    int done = 0;
+    int after = 0;
+    LandingScreen screen(
+        art_with_frames(73), {},
+        [&]() {
+            ++done;
+            return Transition::push(std::make_unique<Closing>());
+        },
+        [&]() {
+            ++after;
+            return Transition::replace(std::make_unique<Closing>());
+        });
+    for (int t = 0; t < 20; ++t) {
+        (void)screen.tick();
+    }
+    const std::size_t frame = screen.frame();
+    CHECK(screen.handle(click()).kind == Transition::Kind::stay);
+    CHECK(done == 1);
+    REQUIRE(screen.overlay() != nullptr);
+    for (int t = 0; t < 100; ++t) {
+        (void)screen.tick();
+    }
+    CHECK(screen.frame() == frame);                                // the scene stands still under the prompt
+    CHECK(screen.handle(click()).kind == Transition::Kind::stay);  // the prompt takes the input
+    CHECK(done == 1);
+    const Transition next = screen.handle(key());  // the prompt closes: what follows comes from `after`
+    CHECK(next.kind == Transition::Kind::replace);
+    CHECK(after == 1);
+    CHECK(screen.overlay() == nullptr);
+}
+
+TEST_CASE("landing scene: without a prompt the transition of `done` is passed on", "[ui][landing]") {
+    LandingScreen screen(art_with_frames(73), {}, [] { return Transition::replace(std::make_unique<Closing>()); });
+    CHECK(screen.handle(key()).kind == Transition::Kind::replace);
+    CHECK(screen.handle(key()).kind == Transition::Kind::stay);  // only once
+}
+
+TEST_CASE("landing scene: the text style is font 4 with a shadow below in colour 0x50", "[ui][landing]") {
+    const render::TextStyle s = landing_text_style();
+    CHECK(s.font == 4);
+    CHECK(s.outline_style == 1);
+    CHECK(s.outline_colour == 0x50);
+    CHECK(s.colours[0] == 0xF5);
+    CHECK(s.colours[1] == 0xFD);
+    CHECK(s.colours[2] == 0xFC);
+}
+
+TEST_CASE("colour search: the original's red window and the never sorted colour 255", "[ui][colour]") {
+    formats::Vga6Palette palette{};
+    palette[5] = {35, 30, 30};    // nearest, but no colour has the reds 36..40: the run ends before red 35
+    palette[6] = {22, 30, 30};    // inside the run
+    palette[255] = {30, 30, 30};  // exact, but colour 255 is never a candidate
+    const ColourFinder finder(palette);
+    CHECK(finder.closest({30, 30, 30}) == 6);
+    palette[40] = {40, 0, 0};  // a colour with red 40 ends the run after red 39: 35 is a candidate again
+    const ColourFinder with_end(palette);
+    CHECK(with_end.closest({30, 30, 30}) == 5);
+}
+
+TEST_CASE("boxes: the text ramp by box kind and screen group", "[ui][colour]") {
+    CHECK(kNoticeTextBase == 0xA6);     // colony screens (verified over the colonies list)
+    CHECK(kNoticeTextBaseMap == 0xA0);  // planets list, galaxy map (#205: shades 0xDC / 0x34 there)
+    CHECK(kConfirmTextBase == 0xE6);
+    CHECK(box_text_base(kQuestionKindBase, 0) == 0xE0);
+}

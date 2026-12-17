@@ -77,7 +77,10 @@
 #include "openmoo2/ui/fleet_panel.hpp"
 #include "openmoo2/ui/fleets_screen.hpp"
 #include "openmoo2/ui/galaxy_map.hpp"
+#include "openmoo2/ui/landing_screen.hpp"
 #include "openmoo2/ui/leaders_screen.hpp"
+#include "openmoo2/ui/message_box.hpp"
+#include "openmoo2/ui/new_game_screens.hpp"
 #include "openmoo2/ui/planets_list_screen.hpp"
 #include "openmoo2/ui/pointer.hpp"
 #include "openmoo2/ui/races_screen.hpp"
@@ -1049,6 +1052,7 @@ ui::Transition star_popup(Session& session, std::size_t star, render::Point orig
 // opens over the same map.
 ui::Transition colonise_question(Session& session, ui::GalaxyMapScreen& map, const sim::ColoniseQuestion& q);
 ui::Transition arrival_report(Session& session, std::uint16_t star);
+ui::Transition landing_scene(Session& session, std::uint16_t planet);
 
 constexpr std::size_t kRStringColoniseQuestion = 175;  // "colonise the preselected planet of <star>?"
 constexpr std::size_t kRStringOutpostQuestion = 176;
@@ -1084,6 +1088,13 @@ std::string planet_display_name(Session& session, std::uint16_t star_number, std
 ui::Transition turn_prompt(Session& session, ui::GalaxyMapScreen& map) {
     if (!session.save) {
         return ui::Transition::stay();
+    }
+    if (session.pending_landing) {
+        const std::uint16_t planet = *session.pending_landing;
+        session.pending_landing.reset();
+        // The arrival's star report (and further questions) follow when the colony screen is left.
+        map.set_start_prompt([&session](ui::GalaxyMapScreen& self) { return turn_prompt(session, self); });
+        return landing_scene(session, planet);
     }
     if (session.pending_star_report) {
         const std::uint16_t star = *session.pending_star_report;
@@ -1148,7 +1159,8 @@ ui::Transition colonise_question(Session& session, ui::GalaxyMapScreen& map, con
     const std::string planet_name = planet_display_name(session, q.star, q.planet);
     const std::string question = format_game_text(format ? std::string{*format} : std::string{},
                                                   std::array<FormatArg, 1>{std::string_view{planet_name}});
-    auto answer = [&session, &map, ship = q.ship, star_number = q.star, outpost = q.outpost](bool yes) {
+    auto answer = [&session, &map, ship = q.ship, star_number = q.star, planet = q.planet,
+                   outpost = q.outpost](bool yes) {
         (void)issue_command(
             session, sim::Command{.player = session.viewer, .order = sim::ColoniseShip{.ship = ship, .accept = yes}});
         if (session.save) {
@@ -1156,15 +1168,125 @@ ui::Transition colonise_question(Session& session, ui::GalaxyMapScreen& map, con
                 map.set_view(sim::galaxy_view(*now, now->current_player));
             }
         }
-        // NO and an outpost YES end with the arrival's star report (a colony YES with the landing scene instead).
-        if (!yes || outpost) {
-            session.pending_star_report = star_number;
+        // Every answer ends with the arrival's star report; a colony YES shows the landing scene, the star name prompt
+        // and the colony screen first (the report follows when the colony screen is left, verified 2026-12-17).
+        session.pending_star_report = star_number;
+        if (yes && !outpost) {
+            session.pending_landing = planet;
         }
         // The question after this one (or the research box) follows on the next tick of the map.
         map.set_start_prompt([&session](ui::GalaxyMapScreen& self) { return turn_prompt(session, self); });
     };
     return ui::Transition::push(std::make_unique<ui::ConfirmBoxScreen>(*confirm_art, *fonts, question,
                                                                        std::move(answer), ui::kQuestionTextBase));
+}
+
+// The notice after the landing scene and the prompt's title (docs/re/colonise-question.md "The landing scene").
+constexpr std::size_t kEJustColonised = 0x40;    // the new colony notice, with the planet name
+constexpr std::size_t kHStarNamePrompt = 0x100;  // the star name prompt's title for a colony's star
+constexpr std::size_t kColonyClimateOffset = 0xE2;
+
+// The colony screen of a colony just founded, with the original's notice on entry over it (the colony's pending
+// notice code -39, which the ColoniseShip command already cleared like the original's screen does).
+ui::Transition new_colony_screen(Session& session, std::uint16_t colony, const std::string& planet_name) {
+    auto screen = open_colony_screen(session, colony);
+    if (!screen) {
+        OPENMOO2_LOG_WARN("app", "landing: {}", screen.error());
+        return ui::Transition::pop();
+    }
+    if (auto* colony_screen = dynamic_cast<ui::ColonyScreen*>(screen->get())) {
+        colony_screen->set_opening([&session, planet_name]() -> ui::Transition {
+            auto art = ui::load_notice_box_art(*session.assets);
+            auto fonts = session.assets->fonts();
+            auto e = session.assets->e_strings();
+            if (!art || !fonts || !e) {
+                OPENMOO2_LOG_WARN("app", "new colony notice: {}",
+                                  !art     ? art.error()
+                                  : !fonts ? fonts.error()
+                                           : e.error());
+                return ui::Transition::stay();
+            }
+            auto format = (*e)->at(kEJustColonised);
+            const std::string text = format_game_text(format ? std::string_view{*format} : std::string_view{},
+                                                      std::array<FormatArg, 1>{std::string_view{planet_name}});
+            return ui::Transition::push(std::make_unique<ui::NoticeBoxScreen>(*art, *fonts, text, ui::kNoticeTextBase));
+        });
+    }
+    return ui::Transition::replace(std::move(*screen));
+}
+
+// The landing scene of the colony on `planet` (docs/re/colonise-question.md "The landing scene"): the scene, then,
+// when this colony is the only colonised body of the star, the star name prompt (ACCEPT sends NameStar), then the
+// colony screen with the notice of the new colony. The original's "animations" option (off: no scene, the prompt at
+// once) is not modelled: the remake always shows the scene, the original's default.
+ui::Transition landing_scene(Session& session, std::uint16_t planet) {
+    if (!session.save || !session.assets || planet >= session.save->planets.size()) {
+        return ui::Transition::stay();
+    }
+    const save::Planet& p = session.save->planets[planet];
+    if (p.colony >= session.save->colonies.size() || p.star >= session.save->stars.size()) {
+        OPENMOO2_LOG_WARN("app", "landing: planet {} has no colony (colony word {:#06x})", planet, p.colony);
+        return ui::Transition::stay();
+    }
+    const std::uint16_t colony = p.colony;
+    const std::uint8_t star = p.star;
+    const save::Colony& c = session.save->colonies[colony];
+    const std::uint8_t climate = c.raw[kColonyClimateOffset];
+    auto art = ui::load_landing_art(*session.assets, climate, p.scenery);
+    auto e = session.assets->e_strings();
+    if (!art || !e) {
+        OPENMOO2_LOG_WARN("app", "landing: {}", !art ? art.error() : e.error());
+        return new_colony_screen(session, colony, planet_display_name(session, star, planet));
+    }
+    const std::string planet_name = planet_display_name(session, star, planet);
+    ui::LandingFacts facts{.planet_name = planet_name,
+                           .race = c.owner < session.save->players.size() ? session.save->players[c.owner].race : "",
+                           .size = p.size,
+                           .climate = climate,
+                           .richness = p.richness,
+                           .gravity = p.gravity,
+                           .special = p.special,
+                           .max_population = 0};
+    if (session.rules) {
+        if (auto list = save::to_colonies_list_view(*session.save, c.owner, session.rules->economy)) {
+            for (const auto& row : list->rows) {
+                if (row.colony == colony) {
+                    facts.max_population = row.max_population;
+                }
+            }
+        }
+    }
+    ui::LandingTexts texts = ui::landing_texts(**e, facts);
+    // The original asks for a name only when the new colony is the star's only colonised body.
+    int colonised = 0;
+    for (const std::uint16_t number : session.save->stars[star].orbit) {
+        colonised += number < session.save->planets.size() && session.save->planets[number].colony != 0xFFFFU ? 1 : 0;
+    }
+    const auto to_colony = [&session, colony, planet_name]() {
+        return new_colony_screen(session, colony, planet_name);
+    };
+    auto done = [&session, star, colonised, to_colony]() -> ui::Transition {
+        if (colonised != 1) {
+            return to_colony();
+        }
+        auto prompt_art = ui::load_home_prompt_art(*session.assets, kHStarNamePrompt);
+        if (!prompt_art || !session.save) {
+            OPENMOO2_LOG_WARN("app", "star name prompt: {}", prompt_art ? "no save" : prompt_art.error());
+            return to_colony();
+        }
+        auto accept = [&session, star, to_colony](const std::string& name) -> ui::Transition {
+            (void)issue_command(
+                session, sim::Command{.player = session.viewer, .order = sim::NameStar{.star = star, .name = name}});
+            return to_colony();
+        };
+        return ui::Transition::push(std::make_unique<ui::HomeStarPromptScreen>(
+            *prompt_art, session.save->stars[star].name, std::move(accept), ui::kLandingPromptPlace));
+    };
+    auto sound = [&session](audio::Effect effect) { session.pending_effects.push_back(effect); };
+    OPENMOO2_LOG_INFO("app", "landing scene: colony {} on planet {} (climate {}, scenery {}), name prompt {}", colony,
+                      planet, climate, p.scenery, colonised == 1 ? "yes" : "no");
+    return ui::Transition::push(
+        std::make_unique<ui::LandingScreen>(*art, std::move(texts), std::move(done), to_colony, std::move(sound)));
 }
 
 }  // namespace
@@ -1639,7 +1761,8 @@ ui::Transition notice(Session& session, const std::string& text) {
         OPENMOO2_LOG_WARN("app", "notice box: {}", !art ? art.error() : fonts.error());
         return ui::Transition::stay();
     }
-    return ui::Transition::push(std::make_unique<ui::NoticeBoxScreen>(*art, *fonts, text));
+    // Over the planets list: the screen group of the galaxy map, the text ramp from 0xA0 (#205).
+    return ui::Transition::push(std::make_unique<ui::NoticeBoxScreen>(*art, *fonts, text, ui::kNoticeTextBaseMap));
 }
 
 ui::Transition send_order(Session& session, std::uint16_t ship, std::uint16_t star, std::uint16_t planet) {
@@ -1720,7 +1843,9 @@ ui::Transition send_flow(Session& session, std::uint16_t ship, std::uint16_t sta
     auto ask = std::make_shared<std::function<ui::Transition(std::size_t)>>();
     *ask = [&session, confirm_art = *confirm_art, fonts = *fonts, questions, ask, ship, star,
             planet](std::size_t index) -> ui::Transition {
-        auto box = std::make_unique<ui::ConfirmBoxScreen>(confirm_art, fonts, questions[index], nullptr);
+        // Over the planets list (screen group 0): the question ramp from 0xE0 (box_text_base; static, not seen yet).
+        auto box = std::make_unique<ui::ConfirmBoxScreen>(confirm_art, fonts, questions[index], nullptr,
+                                                          ui::box_text_base(ui::kQuestionKindBase, 0));
         box->set_follow_up([&session, questions, ask, ship, star, planet, index](bool yes) -> ui::Transition {
             if (!yes) {
                 return ui::Transition::stay();

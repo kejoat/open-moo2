@@ -301,24 +301,39 @@ inline constexpr std::int32_t kHomePromptTitleCentreX = 274;
 inline constexpr std::int32_t kHomePromptTitleY = 168;
 inline constexpr std::int32_t kHomePromptCursorY = 217;
 
+// Where the star name prompt sits (the original's input box takes its corner as an argument; every other position
+// follows from it: ACCEPT at +(96, 100), the name at +(44, 61), the title centred on x + 143 at y + 22). Over a screen
+// whose palette differs from the map's (the landing scene) the original remaps the text colours like the pictures:
+// dialog colours 12, 24 and 19 looked up in the screen palette with its colour search.
+struct StarPromptPlace {
+    render::Point at{131, 146};
+    bool remap_text = false;
+};
+inline constexpr StarPromptPlace kHomePromptPlace{{131, 146}, false};
+inline constexpr StarPromptPlace kLandingPromptPlace{{177, 125}, true};  // after a landing (issue #205)
+
 struct HomePromptArt {
     std::optional<formats::PalettePart> dialog_palette{};  // INBOX.LBX 0: the 32 colours the dialog is drawn with
     std::shared_ptr<const render::Sprite> dialog{};        // INBOX.LBX 0, frame 0
     std::shared_ptr<const render::Sprite> accept{};        // INBOX.LBX 1, frame 0
     std::shared_ptr<const render::FontSet> fonts{};
-    std::string title{};  // the data's own prompt text (H string 257)
+    std::string title{};  // the data's own prompt text (H string 257, or 256 for a colony's star)
 };
 
-[[nodiscard]] Expected<std::shared_ptr<const HomePromptArt>, std::string> load_home_prompt_art(Assets& assets);
+// `title_string` is the H string of the title: 257 "home star" (default), 256 for the star of a new colony.
+[[nodiscard]] Expected<std::shared_ptr<const HomePromptArt>, std::string> load_home_prompt_art(
+    Assets& assets, std::size_t title_string = 257);
 
-// Draws the dialog over what the surface already shows (the galaxy map).
-void draw_home_prompt(Surface& surface, const HomePromptArt& art, const RulerNameState& state);
+// Draws the dialog over what the surface already shows (the galaxy map, or the landing scene).
+void draw_home_prompt(Surface& surface, const HomePromptArt& art, const RulerNameState& state,
+                      const StarPromptPlace& place = kHomePromptPlace);
 
 class HomeStarPromptScreen final : public Screen {
 public:
     // Called with the finished name.
     using Accept = std::function<Transition(const std::string& name)>;
-    HomeStarPromptScreen(std::shared_ptr<const HomePromptArt> art, std::string default_name, Accept accept);
+    HomeStarPromptScreen(std::shared_ptr<const HomePromptArt> art, std::string default_name, Accept accept,
+                         StarPromptPlace place = kHomePromptPlace);
     [[nodiscard]] std::string_view name() const noexcept override { return "home-star-prompt"; }
     [[nodiscard]] bool opaque() const noexcept override { return false; }
     Transition handle(const InputEvent& event) override;
@@ -329,6 +344,7 @@ public:
 private:
     std::shared_ptr<const HomePromptArt> art_;
     Accept accept_;
+    StarPromptPlace place_{};
     RulerNameState state_{};
     bool pressed_ = false;
     std::int32_t ticks_ = 0;
