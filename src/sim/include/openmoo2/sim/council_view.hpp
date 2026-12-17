@@ -34,6 +34,9 @@ struct CouncilView {
     int needed = 0;                          // votes a candidate needs: (total * 2 + 2) / 3
     int human = 0;                           // the empire of the human
     int human_votes = 0;                     // his weight
+    int human_race = 0;                      // his race number
+    std::string human_leader{};              // his leader's name
+    std::int64_t stardate_x10 = 0;           // stardate x 10 of the meeting (the year in the ruling's message)
     bool human_is_candidate = false;
 };
 

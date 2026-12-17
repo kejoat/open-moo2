@@ -117,3 +117,24 @@ TEST_CASE("council screen: drawing without pictures or fonts does not fail", "[u
     ui::draw_council(surface, ui::CouncilArt{}, view(), ui::CouncilState{});
     SUCCEED();
 }
+
+TEST_CASE("council screen: message placeholders are filled from the meeting (issue #209)", "[ui][council]") {
+    ui::CouncilArt art;
+    art.race_names = {"Ra", "Rb", "Rc"};
+    sim::CouncilView v = view();
+    v.candidate_race = {1, 2};
+    v.human_race = 0;
+    v.human_leader = "H";
+    v.stardate_x10 = 35017;
+    ui::CouncilTextArgs a;
+    a.first = 2;
+    a.second = 1;
+    a.number = 7;
+    // 0x82 number, 0x80 / 0x86 leader and race of the first empire, 0x84 / 0x87 of the second, 0x88 the year.
+    CHECK(ui::fill_council_text(art, v, "\x82 v \x80 of \x86, \x84 \x87 in \x88.", a) ==
+          "7 v B of Rc, A Rb in 3501.7.");
+    art.decimal_comma = true;
+    CHECK(ui::fill_council_text(art, v, "\x88", a) == "3501,7");
+    a.first = 0;  // the human, who is no candidate
+    CHECK(ui::fill_council_text(art, v, "\x80 \x86", a) == "H Ra");
+}

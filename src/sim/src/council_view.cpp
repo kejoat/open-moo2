@@ -45,6 +45,9 @@ CouncilView council_view(const CouncilState& s, const CouncilRules& rules) {
     v.total = s.total;
     v.needed = (s.total * rules.need_mul + rules.need_add) / rules.need_div;
     v.human = s.current;
+    v.human_race = s.players.u8(s.current, pRaceId);
+    v.human_leader = name_of(s.players, s.current);
+    v.stardate_x10 = s.stardate;
     v.human_is_candidate = s.cand[0] == s.current || s.cand[1] == s.current;
     // The human's weight: population / divisor rounded up, as the vote routine counts it.
     CouncilState copy = s;

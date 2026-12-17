@@ -38,8 +38,8 @@ inline constexpr std::array<std::int32_t, 2> kCouncilBannerAt{115, 225};  // + 2
 // JIMTEXT message numbers.
 inline constexpr std::size_t kJimOpening = 0x0F, kJimSpeech = 0x10, kJimVoted = 0x11, kJimAbstained = 0x12,
                              kJimResult = 0x13, kJimNoResult = 0x14, kJimRefused = 0x15, kJimVoteTitle = 0x17,
-                             kJimYou = 0x18, kJimAbstain = 0x19, kJimAnswerTitle = 0x1A, kJimAccept = 0x1B,
-                             kJimRefuse = 0x1C;
+                             kJimYou = 0x18, kJimAbstain = 0x19, kJimAccept = 0x1A, kJimRefuse = 0x1B,
+                             kJimAnswerTitle = 0x1C;
 
 struct CouncilArt {
     std::optional<formats::PalettePart> palette{};
@@ -49,8 +49,21 @@ struct CouncilArt {
     std::shared_ptr<const render::FontSet> fonts{};
     // JIMTEXT messages by number (formats with %s and %d).
     std::vector<std::string> text{};
+    std::vector<std::string> race_names{};  // by race number (E strings), for the race placeholders
+    bool decimal_comma = false;             // the year's separator (hypothesis: the languages other than English)
     [[nodiscard]] const std::string& message(std::size_t n) const;
 };
+
+// The placeholders of a message (the original's text decoder): 0x80 and 0x86 = leader and race of empire `first`,
+// 0x84 and 0x87 = those of empire `second`, 0x82 = `number`, 0x88 = the year of `stardate_x10` ("3501.2"). Codes
+// above 0x7F that are not listed print nothing.
+struct CouncilTextArgs {
+    int first = -1;
+    int second = -1;
+    int number = 0;
+};
+[[nodiscard]] std::string fill_council_text(const CouncilArt& art, const sim::CouncilView& view,
+                                            const std::string& text, const CouncilTextArgs& args);
 
 [[nodiscard]] Expected<std::shared_ptr<const CouncilArt>, std::string> load_council_art(Assets& assets,
                                                                                         const sim::CouncilView& view);
