@@ -360,13 +360,14 @@ CommandResult set_build_queue(TurnState& ts, const TurnRules& rules, PlayerId pl
             st.ships.w8(ship, kShipMode, kShipModeQueued);
             q = static_cast<std::int16_t>(-(ship + 100));
         }
-    }
-    for (const RefitOrder& r : refits) {
-        if (r.officer_to_pool && st.ships.i16(r.ship, kShipOfficer) != -1) {
-            officer_to_pool(st, st.ships.i16(r.ship, kShipOfficer));
-            st.ships.w16(r.ship, kShipOfficer, 0xFFFF);
+        // Inside the block: the design routines keep a pointer to `texts`.
+        for (const RefitOrder& r : refits) {
+            if (r.officer_to_pool && st.ships.i16(r.ship, kShipOfficer) != -1) {
+                officer_to_pool(st, st.ships.i16(r.ship, kShipOfficer));
+                st.ships.w16(r.ship, kShipOfficer, 0xFFFF);
+            }
+            ai.refit_target_ship(player, r.ship, r.design_slot);
         }
-        ai.refit_target_ship(player, r.ship, r.design_slot);
     }
     for (int k = 0; k < kQueueSlots; ++k) {
         const std::size_t i = static_cast<std::size_t>(k);
