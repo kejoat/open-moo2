@@ -353,7 +353,7 @@ void Ai::ship_upgrade_cheat(int p) {
     for (std::size_t i = 0; i < kBlock; ++i) {
         queue.w8(0, static_cast<int>(i), list[base + i]);
     }
-    RecordTable enroute(kAiStarSlots * 10, 1);
+    RecordTable enroute(data_.star_slots * 10, 1);
     for (std::size_t i = 0; i < data_.enroute_human.size(); ++i) {
         enroute.w8(0, static_cast<int>(i), data_.enroute_human[i]);
     }

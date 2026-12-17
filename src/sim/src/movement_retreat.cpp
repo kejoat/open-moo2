@@ -17,7 +17,9 @@ namespace {
 constexpr int kNoShipLeader = 0xFFFF;
 constexpr int kStateDead = 0xFE;
 constexpr int kStateMarooned = 5;
-constexpr int kExtraPointTarget = 72;  // "no star has the jump bit" marker of the pick
+// "No star has the jump bit" marker of the pick (the original uses 72, which is no star there; a larger Remake galaxy
+// has a star 72, so the marker is a value that is never a star).
+constexpr int kExtraPointTarget = -2;
 }  // namespace
 
 void Movement::leader_release(int lid) {

@@ -168,6 +168,10 @@ struct RemakeReadOptions {
 // For an import that was not changed the bytes equal the imported file.
 [[nodiscard]] Expected<SaveFile, RemakeError> to_original_save(const RemakeSave& save,
                                                                std::string_view name = "<save>");
+// The game a Remake save holds, as the program plays it: as to_original_save, but the star and planet tables may have
+// more slots (a larger Remake galaxy, #163; at most kMaxGameStarSlots stars and five planets per star slot). Such a
+// SaveFile exists in memory only: check_original_layout() refuses it.
+[[nodiscard]] Expected<SaveFile, RemakeError> to_game_save(const RemakeSave& save, std::string_view name = "<save>");
 // The sidecar that carries a Remake game's settings next to an exported original file (mode modern; save_sha256 is set
 // when it is written).
 [[nodiscard]] Sidecar remake_settings_sidecar(const RemakeSave& save);

@@ -398,13 +398,11 @@ bool with_movement(Ctx& c, Fn fn) {
         lend.table(m.leaders, ts.leaders);
         lend.table(m.colonies, ts.colonies);
         lend.table(m.planets, ts.planets);
-        std::copy(ts.stars.bytes().begin(), ts.stars.bytes().end(), m.stars.bytes().begin());
+        m.take_stars(ts.stars);
         Stream stream(ts, m.rng);
         Movement mv(m, c.r.movement, c.r.leaders);
         ok = fn(mv);
-        std::copy(m.stars.bytes().begin(),
-                  m.stars.bytes().begin() + static_cast<std::ptrdiff_t>(ts.stars.bytes().size()),
-                  ts.stars.bytes().begin());
+        m.give_back_stars(ts.stars);
     }
     for (const auto& e : m.effects) {
         std::vector<std::int64_t> row{static_cast<std::int64_t>(e.kind)};

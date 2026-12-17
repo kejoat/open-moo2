@@ -66,7 +66,7 @@ int AiFleets::colony_value(int c, int p) const {
         --wo;
     }
     const auto bw = [&](int emp) {
-        const auto off = static_cast<std::size_t>(emp * 0x2D0 + planet * 2);
+        const auto off = static_cast<std::size_t>(emp * fd_.worth_row() + planet * 2);
         return fd_.base_worth[off] | fd_.base_worth[off + 1] << 8;
     };
     return static_cast<int>(tdiv(static_cast<std::int64_t>(bw(o)) * wo + static_cast<std::int64_t>(bw(p)) * wp, 6));
@@ -128,7 +128,7 @@ std::vector<int> AiFleets::fleet_group(int star) const {
     const auto& e = ai_.state();
     int idx = fleet(p_, star);
     std::vector<int> out{ship_at(idx)};
-    const int stage = e.players.i8(p_, 0x59E);
+    const int stage = econ::star_byte(e.players.u8(p_, 0x59E));
     for (;;) {
         idx = s16(idx + 1);
         if (idx == s16(fd_.ship_list_count)) {
@@ -312,7 +312,7 @@ void AiFleets::attack_from(int star, std::array<std::uint8_t, 10>* target, int k
     if (target != nullptr) {
         local = *target;
     }
-    std::array<bool, 72> weak{};
+    std::vector<bool> weak(static_cast<std::size_t>(fd_.stars), false);
     std::vector<int> scores(kScoreSlots, 0);
     std::vector<int> cats(kScoreSlots, -1);
     const std::vector<int> group = fleet_group(star);

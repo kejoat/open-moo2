@@ -32,8 +32,7 @@ constexpr int kSX = 0xF, kSY = 0x11, kSColor = 0x16, kSLane = 0x1F, kSSpecial = 
 constexpr int kShHull = 0x10, kShKind = 0x11, kShShield = 0x12, kShComputer = 0x15, kShArmour = 0x16,
               kShSpecials = 0x17, kShWeapons = 0x1C, kShDesignOwner = 0x5D, kShOwner = 0x63, kShMode = 0x64,
               kShLoc = 0x65, kShX = 0x67, kShY = 0x69, kShLeft = 0x6D, kShDamaged = 0x76, kShMission = 0x7F;
-constexpr int kNoStop = 0x48;
-constexpr int kRefitBlock = 0xBBA, kRefitRec = 6, kFleetRow = 0x92, kRatingRec = 0x15;
+constexpr int kRefitBlock = 0xBBA, kRefitRec = 6, kRatingRec = 0x15;
 constexpr int kAnyStopSpecial = 0xB;
 constexpr std::array<int, 3> kHidingSpecials{0x1F, 6, 0x17};
 constexpr std::array<int, 3> kPlanetaryShieldTech{0x198, 0x199, 0x19D};  // player record bytes, best first
@@ -99,7 +98,7 @@ int AiFleets::travel_turns(const Movement& mv, int p, int a, int b) {
     if (((gate_a >> p) & 1) != 0 && ((sr.u8(b, kSGateA) >> p) & 1) != 0) {
         return 1;
     }
-    if (sr.i8(a, kSWormhole) == b) {
+    if (econ::star_byte(sr.u8(a, kSWormhole)) == b) {
         return 1;
     }
     int speed = ms_.players.u8(p, kPSpeed);
@@ -138,9 +137,9 @@ int AiFleets::turns_with_stop(int p, int a, int b, bool any_star) {
     const auto& rx = ai_.data().range_ext;
     const auto& sr = st().stars;
     const auto& pl = st().players;
-    const auto c = static_cast<std::size_t>(a * 0x900 + b * 0x20 + p * 4);
-    const auto tb = [&table](int x, int y, int e) {
-        return static_cast<int>(table[static_cast<std::size_t>(x * 0x240 + y * 8 + e)]);
+    const auto c = static_cast<std::size_t>(a * fd_.stop_row() + b * 0x20 + p * 4);
+    const auto tb = [&table, row = fd_.turns_row()](int x, int y, int e) {
+        return static_cast<int>(table[static_cast<std::size_t>(x * row + y * 8 + e)]);
     };
     const auto in = [](const auto& mask, int s, int e) { return ((mask[static_cast<std::size_t>(s)] >> e) & 1) != 0; };
     if (cache[c + 1] == 0xFF) {
@@ -157,7 +156,7 @@ int AiFleets::turns_with_stop(int p, int a, int b, bool any_star) {
                             cache[c] = static_cast<std::uint8_t>(t);
                             cache[c + 1] = static_cast<std::uint8_t>(b);
                         } else {
-                            cache[c + 1] = kNoStop;
+                            cache[c + 1] = no_stop();
                         }
                         cache[c + 2] = static_cast<std::uint8_t>(t);
                         cache[c + 3] = static_cast<std::uint8_t>(b);
@@ -187,9 +186,9 @@ int AiFleets::turns_with_stop(int p, int a, int b, bool any_star) {
             }
         }
         if (cache[c + 1] == 0xFF) {
-            cache[c + 1] = kNoStop;
+            cache[c + 1] = no_stop();
             if (cache[c + 3] == 0xFF) {
-                cache[c + 3] = kNoStop;
+                cache[c + 3] = no_stop();
             }
         }
     }
@@ -221,7 +220,7 @@ void AiFleets::stage_points(int p) {
     for (int s = n - 1; s >= 0; --s) {
         sr.w8(s, kSStageMark, sr.u8(s, kSStageMark) & ~bitp);
     }
-    std::array<bool, 72> done{};
+    std::vector<bool> done(static_cast<std::size_t>(fd_.stars), false);
     int picks = 0;
     for (;;) {
         std::uint32_t best = 0;
@@ -243,7 +242,7 @@ void AiFleets::stage_points(int p) {
         done[static_cast<std::size_t>(bs)] = true;
         for (int s = n - 1; s >= 0; --s) {
             if (s != bs && w(weights, s, p) != 0 && ((sr.u8(s, kSStageMark) >> p) & 1) == 0 &&
-                fd_.turns[static_cast<std::size_t>(bs * 0x240 + s * 8 + p)] < 2) {
+                fd_.turns[static_cast<std::size_t>(bs * fd_.turns_row() + s * 8 + p)] < 2) {
                 wr32(weights, static_cast<std::size_t>(s * 0x20 + p * 4), 0);
                 done[static_cast<std::size_t>(s)] = true;
             }
@@ -513,13 +512,13 @@ int AiFleets::cmp_ships(int a, int b) const {
     }
     const int la = sh.i16(a, kShLoc);
     const int lb = sh.i16(b, kShLoc);
-    if (la < lb && la < 0x48) {
+    if (la < lb && la < fd_.stars) {
         return -1;
     }
-    if (lb < la && lb < 0x48) {
+    if (lb < la && lb < fd_.stars) {
         return 1;
     }
-    if (la < 0x48 && lb < 0x48) {
+    if (la < fd_.stars && lb < fd_.stars) {
         return 0;
     }
     for (const int off : {kShX, kShY}) {
@@ -581,7 +580,7 @@ void AiFleets::at_star_and_sighting() {
         if (star >= env_.num_stars) {
             continue;
         }
-        const bool ok_star = star >= 0 && star < kAiStarSlots;
+        const bool ok_star = star >= 0 && star < fd_.stars;
         const bool neb = ok_star && stars.u8(star, kSNebula) != 0;
         for (int foe = st().num_players - 1; foe >= 0; --foe) {
             if (foe == owner || pl.u8(foe, kPAlive) != 0) {
@@ -628,7 +627,7 @@ void AiFleets::ship_turns_table() {
             continue;
         }
         const int dest = s16v(sh.u16(i, kShLoc) - 500);
-        const int flat = i * 0x48 + dest;  // flat index as in the original
+        const int flat = i * fd_.ship_row() + dest;  // flat index as in the original
         if (flat >= 0 && flat < static_cast<int>(t.size())) {
             t[static_cast<std::size_t>(flat)] = static_cast<std::uint8_t>(sh.u8(i, kShLeft));
         }
@@ -638,7 +637,7 @@ void AiFleets::ship_turns_table() {
         const int mask = (1 << (sh.u8(i, kShOwner) & 31)) & 0xFF;
         for (int c = env_.num_stars - 1; c >= 0; --c) {
             if ((rx[static_cast<std::size_t>(c)] & mask) != 0 && c != dest) {
-                t[static_cast<std::size_t>(i * 0x48 + c)] = plan_trip({i}, c)[4];
+                t[static_cast<std::size_t>(i * fd_.ship_row() + c)] = plan_trip({i}, c)[4];
             }
         }
     }
@@ -709,7 +708,7 @@ void AiFleets::ship_list_and_refits() {
     for (std::size_t k = 0; k < lst.size(); ++k) {
         const int i = lst[k];
         const int loc = sh.i16(i, kShLoc);
-        const int off = sh.i8(i, kShOwner) * kFleetRow + 2 * (loc < 0x48 ? loc : env_.num_stars);
+        const int off = sh.i8(i, kShOwner) * fd_.fleet_row() + 2 * (loc < fd_.stars ? loc : env_.num_stars);
         if (off >= 0 && off + 1 < static_cast<int>(fd_.fleet.size()) &&
             rd16(fd_.fleet, static_cast<std::size_t>(off)) == -1) {
             wr16(fd_.fleet, static_cast<std::size_t>(off), static_cast<int>(k));
@@ -739,7 +738,7 @@ void AiFleets::reach_table() {
             star = loc - 500;
             left = sh.u8(i, kShLeft);
         }
-        if (star < 0 || star >= kAiStarSlots || owner < 0) {
+        if (star < 0 || star >= fd_.stars || owner < 0) {
             continue;  // star -1 (a place away from stars): the original indexes before the tables
         }
         const bool neb = st().stars.u8(star, kSNebula) != 0;
@@ -769,13 +768,13 @@ void AiFleets::star_value_and_threat() {
     const auto& col = st().colonies;
     const auto& pl = st().players;
     const int npl = st().num_players;
-    const int np = std::min(env_.num_planets, kAiPlanetSlots);
+    const int np = std::min(env_.num_planets, fd_.planets);
     auto& sv = fd_.star_value;
     auto& sthr = fd_.star_threat;
     std::fill(sv.begin(), sv.end(), std::uint8_t{0});
     std::fill(sthr.begin(), sthr.end(), std::uint8_t{0});
-    std::array<std::array<int, 8>, kAiStarSlots> best_pl{};
-    std::array<std::array<int, 8>, kAiStarSlots> best_w{};
+    std::vector<std::array<int, 8>> best_pl(static_cast<std::size_t>(fd_.stars), std::array<int, 8>{});
+    std::vector<std::array<int, 8>> best_w(static_cast<std::size_t>(fd_.stars), std::array<int, 8>{});
     for (auto& row : best_pl) {
         row.fill(-1);
     }
@@ -880,7 +879,7 @@ void AiFleets::data_tables() {
                 }
                 for (int b = ns - 1; b >= 0; --b) {
                     if (((rx[static_cast<std::size_t>(b)] >> p) & 1) != 0) {
-                        fd_.turns[static_cast<std::size_t>(a * 0x240 + b * 8 + p)] =
+                        fd_.turns[static_cast<std::size_t>(a * fd_.turns_row() + b * 8 + p)] =
                             static_cast<std::uint8_t>(travel_turns(mv, p, a, b));
                     }
                 }
@@ -901,7 +900,7 @@ void AiFleets::data_tables() {
     reach_table();
     // 7. colony worth, star value and threat, stage weights
     std::fill(fd_.colony_worth.begin(), fd_.colony_worth.end(), std::uint8_t{0});
-    for (int k = std::min(env_.num_planets, kAiPlanetSlots) - 1; k >= 0; --k) {
+    for (int k = std::min(env_.num_planets, fd_.planets) - 1; k >= 0; --k) {
         const int c = st().planets.i16(k, 0);
         if (c == -1) {
             continue;
@@ -911,7 +910,7 @@ void AiFleets::data_tables() {
             continue;
         }
         wr16(fd_.colony_worth, static_cast<std::size_t>(k * 16 + o * 2),
-             ai_.data().planet_base_worth[static_cast<std::size_t>(o * kAiPlanetSlots + k)]);
+             ai_.data().planet_base_worth[static_cast<std::size_t>(o * fd_.planets + k)]);
     }
     star_value_and_threat();
     for (int p = npl - 1; p >= 0; --p) {

@@ -189,8 +189,11 @@ void remake_info(const save::RemakeSave& rs, const std::string& fit_error, Comma
             tables_json.empty() ? "" : ", ", json_quote(t.name), t.layout, t.record_size, t.slots(), t.count);
     }
     if (!fit_error.empty()) {
-        r.text += std::format("Does not fit the original's save (no export, the program cannot load it yet): {}\n",
-                              fit_error);
+        // a larger Remake galaxy (#163) loads in the program; anything else that does not fit cannot be played yet
+        const bool playable = save::to_game_save(rs).has_value();
+        r.text += std::format(
+            "Does not fit the original's save (no export{}): {}\n",
+            playable ? "; a larger Remake galaxy, the program plays it" : ", the program cannot load it", fit_error);
     }
     if (rs.from_newer) {
         r.text += "Written by a newer program (newer minor format version): unknown parts are kept.\n";

@@ -18,12 +18,10 @@ Expected<LoadedSave, SaveError> load_remake(const Bytes& bytes, const std::files
     if (!remake) {
         return Unexpected{remake_error(remake.error())};
     }
-    // The simulation holds the 1.31 tables today: a larger game is refused here with the table that does not fit.
-    auto state = to_original_save(*remake, path.string());
+    // The tables of the original's size, or larger star and planet tables (a larger Remake galaxy, #163).
+    auto state = to_game_save(*remake, path.string());
     if (!state) {
-        RemakeError e = state.error();
-        e.message += " (this version of the program plays games of the original's size only)";
-        return Unexpected{remake_error(e)};
+        return Unexpected{remake_error(state.error())};
     }
     LoadedSave out;
     out.save = std::move(*state);

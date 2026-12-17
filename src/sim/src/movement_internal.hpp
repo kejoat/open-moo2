@@ -6,6 +6,7 @@
 #include <cstdint>
 
 #include "economy_internal.hpp"
+#include "openmoo2/sim/galaxy_generator.hpp"
 #include "openmoo2/sim/record_table.hpp"
 
 namespace openmoo2::sim::mov {
@@ -34,7 +35,6 @@ inline constexpr int kTrBlocked = 0, kTrNoDrive = 2, kTrEta = 4, kTrOk = 5, kTrO
 
 inline constexpr int kUnitsPerParsec = 30;
 inline constexpr int kNebulaCell = 3;
-inline constexpr int kStarLimit = 72;  // star numbers below this are stars
 inline constexpr int kBlackHoleClass = 6;
 inline constexpr int kModeRetreat = 9, kModeFree = 5;
 inline constexpr int kReasonNone = 0xFF, kReasonRefused = 1, kReasonLost = 2;
@@ -45,6 +45,25 @@ inline constexpr int kReasonNone = 0xFF, kReasonRefused = 1, kReasonLost = 2;
 // Bit n of the bit field at record `i` offset `base` (0x1276f0).
 [[nodiscard]] inline int bit_test(const RecordTable& t, int i, int base, int n) noexcept {
     return (t.u8(i, base + (n >> 3)) >> (n & 7)) & 1;
+}
+// Star numbers below this are stars: the shell's star table has one record more than the game's (72 in the original,
+// more in a larger Remake galaxy, #163).
+[[nodiscard]] inline int star_limit(const RecordTable& shell_stars) noexcept {
+    return shell_stars.count() - 1;
+}
+// The black hole mark of the lane from star `from` to star `to` (1 = blocked): the record's bit for the original's 72
+// slots; stars from 72 on have no bit, so their lane is tested with the generator's geometry (the same answer the bit
+// would hold, docs/design/large-galaxies.md).
+[[nodiscard]] inline int lane_blocked(const RecordTable& stars, int num_stars, int from, int to, int radius) noexcept {
+    if (to < kOriginalStarSlots) {
+        return bit_test(stars, from, kStLane, to);
+    }
+    return lane_marked(
+               num_stars, from, to, radius, [&](int s) { return static_cast<std::int64_t>(s16(stars.u16(s, kStX))); },
+               [&](int s) { return static_cast<std::int64_t>(s16(stars.u16(s, kStY))); },
+               [&](int s) { return stars.u8(s, kStColor) == kBlackHoleClass; })
+               ? 1
+               : 0;
 }
 
 }  // namespace openmoo2::sim::mov

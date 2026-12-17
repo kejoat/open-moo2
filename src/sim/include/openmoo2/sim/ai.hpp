@@ -19,26 +19,34 @@
 
 namespace openmoo2::sim {
 
+// The original's star and planet slots; a larger Remake galaxy (#163) sizes the per-star and per-planet tables with its
+// own slot counts (AiData::size_for), so these are only the defaults.
 inline constexpr int kAiStarSlots = 72;
 inline constexpr int kAiColonyInfo = 7, kAiStarInfo = 0x31, kAiStarRec = 6, kAiEmpireInfo = 0x3A;
 inline constexpr int kAiPlanetSlots = 360;
 inline constexpr int kAiNeedsBase = 0x19F234, kAiNeedsEnd = 0x19F4B4;
 
 // The tables of the data pass (runtime only, never saved): per colony 7 bytes, per star 0x31 bytes (planet count and 6
-// bytes per empire), per empire 0x3A bytes, ships en route per star / empire / turn, star range masks.
+// bytes per empire), per empire 0x3A bytes, ships en route per star / empire / turn, star range masks. The per-star and
+// per-planet tables have one entry per slot of the game's star and planet tables (72 and 360 in the original).
 struct AiData {
+    int star_slots = kAiStarSlots;
+    int planet_slots = kAiPlanetSlots;
     std::array<std::uint8_t, kColonySlotCount * kAiColonyInfo> colony{};
-    std::array<std::uint8_t, kAiStarSlots * kAiStarInfo> star{};
+    std::vector<std::uint8_t> star = std::vector<std::uint8_t>(kAiStarSlots * kAiStarInfo);
     std::array<std::uint8_t, 8 * kAiEmpireInfo> empire{};
-    std::array<std::uint8_t, kAiStarSlots * 80> enroute{};  // [star][empire][turn]
-    std::array<std::uint8_t, kAiStarSlots * 10> enroute_human{};
-    std::array<std::uint8_t, kAiStarSlots> range{};      // bit = empire, inner range
-    std::array<std::uint8_t, kAiStarSlots> range_ext{};  // bit = empire, extended range
+    std::vector<std::uint8_t> enroute = std::vector<std::uint8_t>(kAiStarSlots * 80);  // [star][empire][turn]
+    std::vector<std::uint8_t> enroute_human = std::vector<std::uint8_t>(kAiStarSlots * 10);
+    std::vector<std::uint8_t> range = std::vector<std::uint8_t>(kAiStarSlots);      // bit = empire, inner range
+    std::vector<std::uint8_t> range_ext = std::vector<std::uint8_t>(kAiStarSlots);  // bit = empire, extended range
     // Worth of every planet to every empire after the neighbourhood correction (the table the planners read; u16 per
-    // planet, 360 per empire; docs/re/ai-colonies.md 6e / 6g). Empty (all 0) when the planet count is unknown.
-    std::array<std::uint16_t, 8 * kAiPlanetSlots> planet_worth{};
+    // planet, one row of planet_slots per empire; docs/re/ai-colonies.md 6e / 6g). Empty (all 0) when the planet count
+    // is unknown.
+    std::vector<std::uint16_t> planet_worth = std::vector<std::uint16_t>(8 * kAiPlanetSlots);
     // The base worth before that correction (the original's table 0x17B554; the fleet data pass reads it).
-    std::array<std::uint16_t, 8 * kAiPlanetSlots> planet_base_worth{};
+    std::vector<std::uint16_t> planet_base_worth = std::vector<std::uint16_t>(8 * kAiPlanetSlots);
+    // Sizes the per-star and per-planet tables for a game with these slot counts (cleared when they change).
+    void size_for(int stars, int planets);
     [[nodiscard]] const std::uint8_t* colony_rec(int c) const;
     // The 6 counters of `player` at `star` (+0..+5 of the record).
     [[nodiscard]] const std::uint8_t* counts(int star, int player) const;

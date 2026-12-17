@@ -10,6 +10,7 @@
 #include <array>
 #include <cstdint>
 #include <functional>
+#include <span>
 #include <string>
 #include <utility>
 #include <vector>
@@ -27,8 +28,12 @@ namespace openmoo2::sim {
 inline constexpr int kFleetShipSlots = 500;
 
 // The data pass tables the fleet planner reads (runtime only, never saved), in the original's layout; the names are
-// those of `DATA_TABLES` in original/tools/ai_fleets.py.
+// those of `DATA_TABLES` in original/tools/ai_fleets.py. The default sizes are the original's 72 star and 360 planet
+// slots; a larger Remake galaxy (#163) resizes the star and planet dimensions with size_for (the layout stays: only the
+// dimension grows, so every row stride below is computed from `stars` / `planets`).
 struct AiFleetData {
+    int stars = 72;                                                               // star slots of the game
+    int planets = 360;                                                            // planet slots of the game
     std::vector<std::uint8_t> strength_neb = std::vector<std::uint8_t>(8000);     // [ship][empire] u16, no shields
     std::vector<std::uint8_t> bomb = std::vector<std::uint8_t>(4000);             // [ship][level 0..3] u16
     std::vector<std::uint8_t> colony_worth = std::vector<std::uint8_t>(0x1680);   // [planet][owner] u16
@@ -49,6 +54,16 @@ struct AiFleetData {
     std::vector<std::uint8_t> base_worth = std::vector<std::uint8_t>(8 * 0x2D0);  // [empire][planet] u16 (0x17B554)
     int ship_list_count = 0;
     friend bool operator==(const AiFleetData&, const AiFleetData&) = default;
+
+    // Resizes the star and planet dimensions (contents cleared) when the slot counts differ.
+    void size_for(int star_slots, int planet_slots);
+    // Row strides (0x900, 0x240, 0x48, 0x90, 0x92 and 0x2D0 in the original).
+    [[nodiscard]] int stop_row() const noexcept { return stars * 0x20; }      // stop_cache [a]
+    [[nodiscard]] int turns_row() const noexcept { return stars * 8; }        // turns [a]
+    [[nodiscard]] int ship_row() const noexcept { return stars; }             // ship_turns [ship]
+    [[nodiscard]] int ship_row2() const noexcept { return stars * 2; }        // ship_turns2 [ship]
+    [[nodiscard]] int fleet_row() const noexcept { return (stars + 1) * 2; }  // fleet [empire]
+    [[nodiscard]] int worth_row() const noexcept { return planets * 2; }      // base_worth [empire]
 };
 
 // Globals of the original the fleet routines read besides the tables.
@@ -111,12 +126,13 @@ public:
     void defence();
     // Sign of a/b - c/d for unsigned 32-bit values (0xFEB70; b, d not 0 where reached).
     [[nodiscard]] static int compare_ratios(std::uint32_t a, std::uint32_t b, std::uint32_t c, std::uint32_t d);
-    // The 72 stack bytes the original reads as "first covered turn" of a record it never covers while the empire is
-    // weak (an undefined value of the original; docs/re/ai-fleet-planner.md section 5). Default 0xFF: defenders go.
-    void set_defence_stale_bytes(const std::array<std::uint8_t, 72>& b) { defence_stale_ = b; }
+    // The 72 stack bytes (one per star slot) the original reads as "first covered turn" of a record it never covers
+    // while the empire is weak (an undefined value of the original; docs/re/ai-fleet-planner.md section 5). Default
+    // 0xFF: defenders go.
+    void set_defence_stale_bytes(std::span<const std::uint8_t> b) { copy_padded(defence_stale_, b, 0xFF); }
     // The planner's empire and star marks, for running one part alone (tests, case comparisons).
     void set_empire(int p) { p_ = p; }
-    [[nodiscard]] std::array<std::uint8_t, 72 * 10>& star_marks() { return star_marks_; }
+    [[nodiscard]] std::vector<std::uint8_t>& star_marks() { return star_marks_; }
 
     // ---- the rest (ai_fleet_misc.py) ----
     void mark_enemy_stars();
@@ -131,7 +147,7 @@ public:
 
     // ---- state for tests and the case comparison ----
     [[nodiscard]] std::vector<Colonisable>& colonisable() { return colonisable_; }
-    [[nodiscard]] std::array<std::uint8_t, 72>& monster_at() { return monster_at_; }
+    [[nodiscard]] std::vector<std::uint8_t>& monster_at() { return monster_at_; }
     // attack part: one fleet's target choice (0xD94B3); `target` = the invasion plan's 10-byte structure or null
     void attack_from(int star, std::array<std::uint8_t, 10>* target, int kind, int x);
 
@@ -140,17 +156,18 @@ public:
     // state seen in play; docs/re/original-bugs.md).
     [[nodiscard]] int misc_faults() const { return misc_faults_; }
     // Test access to the per-empire working state the planner sets before its steps.
-    void set_planner_state(int p, const std::array<std::uint8_t, 72 * 10>& marks,
-                           const std::array<std::uint8_t, 72>& monsters) {
+    void set_planner_state(int p, std::span<const std::uint8_t> marks, std::span<const std::uint8_t> monsters) {
         p_ = p;
-        star_marks_ = marks;
-        monster_at_ = monsters;
+        copy_padded(star_marks_, marks, 0);
+        copy_padded(monster_at_, monsters, 0);
     }
-    [[nodiscard]] const std::array<std::uint8_t, 72 * 10>& star_marks() const { return star_marks_; }
+    [[nodiscard]] const std::vector<std::uint8_t>& star_marks() const { return star_marks_; }
 
 private:
     // ---- shared helpers (ai_fleets.cpp) ----
     [[nodiscard]] EconomyState& st() { return ai_.state(); }
+    // The "no stop" marker of the stop caches: the star slot count (0x48 in the original), never a star.
+    [[nodiscard]] std::uint8_t no_stop() const { return static_cast<std::uint8_t>(fd_.stars); }
     [[nodiscard]] std::array<std::uint8_t, kTripSize> plan_trip(const std::vector<int>& ships, int dest);
     void set_destination(const std::vector<int>& ships, int dest, const std::array<std::uint8_t, kTripSize>& trip);
     [[nodiscard]] int fleet(int p, int star) const;
@@ -218,7 +235,7 @@ private:
         std::array<std::uint8_t, 8> foe_flag{};
         std::array<std::uint8_t, 8> foe_turn{};
     };
-    using StarIndex = std::array<std::uint8_t, 72>;  // star -> record (0xFF none)
+    using StarIndex = std::vector<std::uint8_t>;  // star -> record (0xFF none), one per star slot
     [[nodiscard]] std::vector<Threat> defence_threats(StarIndex& index);
     [[nodiscard]] std::vector<int> defence_ships(const StarIndex& index);
     void drop_hopeless(std::vector<Threat>& recs, bool weak);
@@ -247,11 +264,11 @@ private:
     void move_to(const std::vector<int>& ships, int dest);
     [[nodiscard]] int infantry_limit(int c) const;
     int land_troops(int c, int ship);
-    [[nodiscard]] int monster_target(int ship, const std::array<std::uint8_t, 72>& marked);
+    [[nodiscard]] int monster_target(int ship, const std::vector<std::uint8_t>& marked);
     [[nodiscard]] std::array<std::uint8_t, 0x63> monster_design() const;
     int create_ship(int owner, const std::array<std::uint8_t, 0x63>& design, int x, int y);
     void idle_one(int dest, std::vector<int>& free, bool slowed);
-    void transport_order(int ship, std::array<std::uint8_t, 216>& buf);
+    void transport_order(int ship, std::vector<std::uint8_t>& buf);
     int misc_faults_ = 0;
 
     Ai& ai_;
@@ -262,13 +279,15 @@ private:
     AiFleetEnv env_;
     int p_ = 0;
     std::vector<Colonisable> colonisable_{};
-    std::array<std::uint8_t, 72 * 10> star_marks_{};
-    std::array<std::uint8_t, 72> monster_at_{};
-    std::array<std::uint8_t, 72> defence_stale_ = filled_ff();
-    [[nodiscard]] static std::array<std::uint8_t, 72> filled_ff() {
-        std::array<std::uint8_t, 72> a{};
-        a.fill(0xFF);
-        return a;
+    // Per star slot (sized in the constructor from the game's star table).
+    std::vector<std::uint8_t> star_marks_{};  // 10 per star
+    std::vector<std::uint8_t> monster_at_{};
+    std::vector<std::uint8_t> defence_stale_{};
+    // Copies `from` into `to` (keeping to's size) and fills the rest with `fill`.
+    static void copy_padded(std::vector<std::uint8_t>& to, std::span<const std::uint8_t> from, std::uint8_t fill) {
+        for (std::size_t i = 0; i < to.size(); ++i) {
+            to[i] = i < from.size() ? from[i] : fill;
+        }
     }
 };
 

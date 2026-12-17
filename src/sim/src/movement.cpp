@@ -8,6 +8,23 @@
 
 namespace openmoo2::sim {
 
+void MovementState::take_stars(const RecordTable& game_stars, bool clear_rest) {
+    if (stars.count() != game_stars.count() + 1 || stars.record_size() != game_stars.record_size()) {
+        stars = RecordTable(game_stars.record_size(), game_stars.count() + 1);
+    }
+    auto& to = stars.bytes();
+    if (clear_rest) {
+        std::fill(to.begin(), to.end(), std::uint8_t{0});
+    }
+    std::copy(game_stars.bytes().begin(), game_stars.bytes().end(), to.begin());
+}
+
+void MovementState::give_back_stars(RecordTable& game_stars) const {
+    const auto& from = stars.bytes();
+    const std::size_t n = std::min(from.size(), game_stars.bytes().size());
+    std::copy(from.begin(), from.begin() + static_cast<std::ptrdiff_t>(n), game_stars.bytes().begin());
+}
+
 using namespace mov;
 
 int Movement::isqrt32(std::int64_t v) noexcept {

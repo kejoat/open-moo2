@@ -39,8 +39,9 @@ std::uint8_t visible_owner(const Star& star, const Empire& viewer_empire, Player
 constexpr std::uint8_t kModeTransit = 1;
 constexpr std::uint16_t kTripBase = 500;      // star_or_trip: 500 + destination star while in transit
 constexpr std::uint16_t kOrderedBase = 1000;  // 1000 + destination star when ordered to move
-constexpr std::uint16_t kOrderedEnd = 1072;   // the original maps only 1000..1071 to a star number
-constexpr std::uint16_t kLineLimit = 1500;    // star_or_trip values from here on get no movement line
+// The original maps only 1000..1071 to a star number (its 72 slots); a larger Remake galaxy maps all of its stars.
+constexpr std::size_t kOriginalSlots = 72;
+constexpr std::uint16_t kLineLimit = 1500;  // star_or_trip values from here on get no movement line
 constexpr int kStealthRacial = 500;
 constexpr int kStealthSpecial = 500;
 constexpr int kNoScanner = -300;
@@ -168,8 +169,10 @@ std::uint16_t heading_for(const GameState& state, const Ship& head) {
     if (head.star_or_trip < kTripBase || head.star_or_trip >= kLineLimit) {
         return kNoStar;
     }
+    const auto ordered_end =
+        static_cast<std::uint16_t>(kOrderedBase + std::max(kOriginalSlots, state.galaxy.stars.size()));
     const std::uint16_t star = head.star_or_trip < kOrderedBase  ? head.star_or_trip - kTripBase
-                               : head.star_or_trip < kOrderedEnd ? head.star_or_trip - kOrderedBase
+                               : head.star_or_trip < ordered_end ? head.star_or_trip - kOrderedBase
                                                                  : head.star_or_trip;
     return star < state.galaxy.stars.size() ? star : kNoStar;
 }

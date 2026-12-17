@@ -6,6 +6,7 @@
 #include <cmath>
 
 #include "openmoo2/save/planets_list.hpp"
+#include "openmoo2/sim/galaxy_generator.hpp"
 
 namespace openmoo2::save {
 namespace {
@@ -28,15 +29,14 @@ bool bit(std::uint8_t byte, std::size_t n) {
     return ((byte >> n) & 1U) != 0;
 }
 
-bool lane_blocked(const Star& from, std::size_t to) {
-    return bit(from.raw[kStarLaneBitsOffset + (to >> 3)], to & 7U);
-}
+constexpr std::int64_t kLaneBlockRadius = 45;  // galaxy.lane_block_radius / movement.black_hole_radius of 1.31
+constexpr std::uint8_t kBlackHoleClass = 6;
 
 // An own colony star lies within `range` parsecs of `star` and the lane between them is not blocked (0xff4e9).
 bool near_supply(const SaveFile& save, std::size_t star, std::size_t empire, std::int32_t range) {
     const std::int64_t limit = static_cast<std::int64_t>(range) * 900 * range;
     for (std::size_t s = save.star_count; s-- > 0;) {
-        if (!bit(save.stars[s].raw[kStarColonizedOffset], empire) || lane_blocked(save.stars[s], star)) {
+        if (!bit(save.stars[s].raw[kStarColonizedOffset], empire) || star_lane_blocked(save, s, star)) {
             continue;
         }
         const std::int64_t dx = s16(save.stars[star].x) - s16(save.stars[s].x);
@@ -107,6 +107,18 @@ void step_position(std::int32_t& px, std::int32_t& py, std::int32_t dest_x, std:
 
 }  // namespace
 
+bool star_lane_blocked(const SaveFile& save, std::size_t from, std::size_t to) {
+    if (to < static_cast<std::size_t>(sim::kOriginalStarSlots)) {
+        return from < save.stars.size() && bit(save.stars[from].raw[kStarLaneBitsOffset + (to >> 3)], to & 7U);
+    }
+    const auto count = static_cast<int>(std::min<std::size_t>(save.star_count, save.stars.size()));
+    return sim::lane_marked(
+        count, static_cast<int>(from), static_cast<int>(to), kLaneBlockRadius,
+        [&](int i) { return static_cast<std::int64_t>(s16(save.stars[static_cast<std::size_t>(i)].x)); },
+        [&](int i) { return static_cast<std::int64_t>(s16(save.stars[static_cast<std::size_t>(i)].y)); },
+        [&](int i) { return save.stars[static_cast<std::size_t>(i)].color == kBlackHoleClass; });
+}
+
 TripPlan plan_trip(const SaveFile& save, std::size_t ship_slot, std::size_t dest) {
     TripPlan plan;
     const Ship& ship = save.ships[ship_slot];
@@ -144,7 +156,7 @@ TripPlan plan_trip(const SaveFile& save, std::size_t ship_slot, std::size_t dest
         gate = bit(save.stars[from].raw[kStarGateAOffset], owner) && bit(save.stars[dest].raw[kStarGateAOffset], owner);
         lane_b =
             bit(save.stars[from].raw[kStarGateBOffset], owner) && bit(save.stars[dest].raw[kStarGateBOffset], owner);
-        if (lane_blocked(save.stars[from], dest) && !wormhole && !gate && !lane_b) {
+        if (star_lane_blocked(save, from, dest) && !wormhole && !gate && !lane_b) {
             plan.blocked = true;
         }
     }

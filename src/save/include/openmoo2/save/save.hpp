@@ -34,6 +34,9 @@ inline constexpr std::size_t kPlanetSlots = 360;
 inline constexpr std::size_t kStarSlots = 72;
 inline constexpr std::size_t kPlayerSlots = 8;
 inline constexpr std::size_t kShipSlots = 500;
+// The most star slots a game can have: star numbers are bytes in the records (0xFF = none), so a larger Remake galaxy
+// (#163) has at most 254 stars plus the free map point record.
+inline constexpr std::size_t kMaxGameStarSlots = 255;
 
 inline constexpr std::size_t kHeaderSize = 0x25D;
 inline constexpr std::size_t kColonySize = 0x169;
@@ -169,6 +172,37 @@ struct Ship {
     [[nodiscard]] bool used() const noexcept { return mode != kShipFreeMode; }
 };
 
+struct SaveFile;
+
+// Where the tables sit in the flat image of a SaveFile. An original file has the 1.31 slot counts. A game of a larger
+// Remake galaxy (#163, docs/design/large-galaxies.md) has more star and planet slots: its image exists only in memory
+// (the program saves such a game in the Remake format, remake_save.hpp), and every offset from the star count on moves
+// by the extra bytes. The colony, player and ship tables keep the original's slot counts.
+struct SaveLayout {
+    std::size_t planet_slots = kPlanetSlots;
+    std::size_t star_slots = kStarSlots;
+
+    // The layout of a SaveFile's tables (their sizes).
+    [[nodiscard]] static SaveLayout of(const SaveFile& save) noexcept;
+    [[nodiscard]] bool original() const noexcept { return planet_slots == kPlanetSlots && star_slots == kStarSlots; }
+    // A 1.31 file offset in this layout: offsets from the star count on move by the extra planet records, offsets from
+    // the end of the star table on also by the extra star records.
+    [[nodiscard]] std::size_t at(std::size_t original_offset) const noexcept {
+        std::size_t o = original_offset;
+        if (original_offset >= kStarCountOffset) {
+            o += (planet_slots - kPlanetSlots) * kPlanetSize;
+        }
+        if (original_offset >= kStarGapOffset) {
+            o += (star_slots - kStarSlots) * kStarSize;
+        }
+        return o;
+    }
+    [[nodiscard]] std::size_t star_count_offset() const noexcept { return at(kStarCountOffset); }
+    [[nodiscard]] std::size_t star_offset() const noexcept { return at(kStarOffset); }
+    [[nodiscard]] std::size_t star_gap_offset() const noexcept { return at(kStarGapOffset); }
+    [[nodiscard]] std::size_t tail_offset() const noexcept { return at(kTailOffset); }
+};
+
 struct SaveFile {
     SaveHeader header{};
     std::vector<Colony> colonies{};  // kColonySlots
@@ -183,7 +217,10 @@ struct SaveFile {
     std::vector<Ship> ships{};  // kShipSlots
     Bytes tail{};               // everything after the ship table, not described yet
 
-    [[nodiscard]] std::uint64_t file_size() const noexcept { return kTailOffset + tail.size(); }
+    // Bytes of the flat image (a 1.31 file's size; larger for a larger Remake galaxy, SaveLayout).
+    [[nodiscard]] std::uint64_t file_size() const noexcept;
+    // The end of the tail in 1.31 offsets: what the readers of tail fields compare their 1.31 offsets with.
+    [[nodiscard]] std::uint64_t original_end() const noexcept { return kTailOffset + tail.size(); }
 };
 
 // One named field of a record, for dumps: a number (all integers, signed ones as such) or a text.
@@ -202,11 +239,13 @@ struct FieldValue {
 [[nodiscard]] std::vector<FieldValue> describe(const Ship& r);
 
 // `name` appears in the error messages. Any file of at least kTailOffset bytes is accepted; the rest is `tail`.
+// `layout` = the slot counts of the image (the original's unless an in-memory image of a larger galaxy is read back).
 [[nodiscard]] Expected<SaveFile, SaveError> parse_save(std::span<const std::uint8_t> data,
-                                                       std::string_view name = "<memory>");
+                                                       std::string_view name = "<memory>", SaveLayout layout = {});
 // Writes the file back; byte-identical for an unmodified result of parse_save(). Fails (bad_table_size,
 // count_out_of_range, value_out_of_range) with the record, field and value when something cannot be written: a text
-// longer than its field or with a NUL inside, a table with the wrong number of slots, a count above its table.
+// longer than its field or with a NUL inside, a table with the wrong number of slots (star and planet tables may be
+// larger than the original's, SaveLayout; check_original_layout refuses those), a count above its table.
 [[nodiscard]] Expected<Bytes, SaveError> serialize_save(const SaveFile& save, std::string_view name = "<memory>");
 
 // What the original 1.31 needs to load a file: exactly kStandardSize bytes, format version kFormatVersion, counts

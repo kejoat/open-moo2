@@ -58,6 +58,17 @@ constexpr std::array<OriginalTable, 7> kOriginalTables{{
 }};
 static_assert(kRemakeTableNames.size() == kOriginalTables.size());
 
+// Slots of a table in a layout: the star and planet tables grow with a larger galaxy, the others never.
+std::size_t table_slots(const OriginalTable& t, const SaveLayout& layout) {
+    if (t.name == "star") {
+        return layout.star_slots;
+    }
+    if (t.name == "planet") {
+        return layout.planet_slots;
+    }
+    return t.slots;
+}
+
 const OriginalTable* original_table(std::string_view name) {
     const auto it = std::ranges::find(kOriginalTables, name, &OriginalTable::name);
     return it == kOriginalTables.end() ? nullptr : &*it;
@@ -1019,11 +1030,13 @@ Expected<RemakeSave, RemakeError> from_original_save(const SaveFile& save, const
                        std::format("the original save cannot be written: {}", serialized.error().message))};
     }
     const Bytes& b = *serialized;
-    if (b.size() < kEventEnd) {
-        return Unexpected{make_error(RemakeErrorCode::does_not_fit, name, b.size(),
+    // A larger Remake galaxy (#163) has more star and planet slots: its tables are cut at their own offsets.
+    const SaveLayout layout = SaveLayout::of(save);
+    if (save.original_end() < kEventEnd) {
+        return Unexpected{make_error(RemakeErrorCode::does_not_fit, name, save.original_end(),
                                      std::format("the file ends at 0x{:X}; a complete 1.31 save reaches at least "
                                                  "0x{:X} (the end of the event table)",
-                                                 b.size(), kEventEnd))};
+                                                 save.original_end(), kEventEnd))};
     }
     RemakeSave out;
     const Version v = version();
@@ -1045,26 +1058,50 @@ Expected<RemakeSave, RemakeError> from_original_save(const SaveFile& save, const
         RemakeTable table;
         table.name = t.name;
         table.record_size = static_cast<std::uint32_t>(t.record_size);
-        table.count = t.count_at == 0 ? static_cast<std::uint32_t>(t.slots) : get16(b, t.count_at);
-        if (table.count > t.slots) {
-            return Unexpected{make_error(
-                RemakeErrorCode::does_not_fit, name, t.count_at,
-                std::format("table {}: count {} is larger than its {} slots", t.name, table.count, t.slots))};
+        const std::size_t slots = table_slots(t, layout);
+        const std::size_t count_at = t.count_at == 0 ? 0 : layout.at(t.count_at);
+        table.count = t.count_at == 0 ? static_cast<std::uint32_t>(slots) : get16(b, count_at);
+        if (table.count > slots) {
+            return Unexpected{
+                make_error(RemakeErrorCode::does_not_fit, name, count_at,
+                           std::format("table {}: count {} is larger than its {} slots", t.name, table.count, slots))};
         }
-        const auto first = b.begin() + static_cast<std::ptrdiff_t>(t.offset);
-        table.records.assign(first, first + static_cast<std::ptrdiff_t>(t.record_size * t.slots));
+        const auto first = b.begin() + static_cast<std::ptrdiff_t>(layout.at(t.offset));
+        table.records.assign(first, first + static_cast<std::ptrdiff_t>(t.record_size * slots));
         out.tables.push_back(std::move(table));
     }
+    const auto tail_at = static_cast<std::ptrdiff_t>(layout.tail_offset());
     out.blobs.push_back({.name = std::string{kBlobOriginalHeader}, .bytes = Bytes(b.begin(), b.begin() + kHeaderSize)});
-    out.blobs.push_back({.name = std::string{kBlobOriginalTail}, .bytes = Bytes(b.begin() + kTailOffset, b.end())});
+    out.blobs.push_back({.name = std::string{kBlobOriginalTail}, .bytes = Bytes(b.begin() + tail_at, b.end())});
     return out;
 }
 
-Expected<SaveFile, RemakeError> to_original_save(const RemakeSave& save, std::string_view name) {
-    const auto unfit = [&](std::string detail) {
-        return Unexpected{make_error(RemakeErrorCode::does_not_fit, name, 0,
-                                     std::format("does not fit the original's save: {}", detail))};
+namespace {
+
+// The game state of a Remake save as the SaveFile the program plays with. `larger` allows star and planet tables with
+// more slots than the original's (a larger Remake galaxy, #163: an in-memory image only); without it the result is the
+// original's file (export).
+Expected<SaveFile, RemakeError> to_save_file(const RemakeSave& save, std::string_view name, bool larger) {
+    const auto unfit = [&](const std::string& detail) {
+        return Unexpected{
+            make_error(RemakeErrorCode::does_not_fit, name, 0,
+                       std::format("does not fit the {}: {}", larger ? "game's tables" : "original's save", detail))};
     };
+    SaveLayout layout;
+    if (larger) {
+        const RemakeTable* planets = save.table("planet");
+        const RemakeTable* stars = save.table("star");
+        if (planets != nullptr && planets->record_size == kPlanetSize && planets->slots() > kPlanetSlots) {
+            layout.planet_slots = planets->slots();
+        }
+        if (stars != nullptr && stars->record_size == kStarSize && stars->slots() > kStarSlots) {
+            layout.star_slots = stars->slots();
+        }
+        if (layout.star_slots > kMaxGameStarSlots || layout.planet_slots > kMaxGameStarSlots * 5) {
+            return unfit(std::format("{} star and {} planet slots (the game holds at most {} stars)", layout.star_slots,
+                                     layout.planet_slots, kMaxGameStarSlots));
+        }
+    }
     if (save.generator != kRemakeGenerator) {
         return unfit(std::format("generator {} (the original has {})", save.generator, kRemakeGenerator));
     }
@@ -1097,9 +1134,9 @@ Expected<SaveFile, RemakeError> to_original_save(const RemakeSave& save, std::st
         }
         latin1 += static_cast<char>(cp);
     }
-    Bytes b(kTailOffset + tail->bytes.size(), 0);
+    Bytes b(layout.tail_offset() + tail->bytes.size(), 0);
     std::ranges::copy(header->bytes, b.begin());
-    std::ranges::copy(tail->bytes, b.begin() + kTailOffset);
+    std::ranges::copy(tail->bytes, b.begin() + static_cast<std::ptrdiff_t>(layout.tail_offset()));
     put32(b, kStardateOffset, save.stardate_x10);
     b[kSaveSlotOffset] = save.save_slot;
     put32(b, kRngOffset, save.rng_state);
@@ -1124,23 +1161,35 @@ Expected<SaveFile, RemakeError> to_original_save(const RemakeSave& save, std::st
             return unfit(std::format("table {} has layout {} with {}-byte records, the original has {}-byte records",
                                      t.name, table->layout, table->record_size, t.record_size));
         }
-        if (table->slots() != t.slots) {
-            return unfit(std::format("table {} has {} slots, the original holds {}", t.name, table->slots(), t.slots));
+        const std::size_t slots = table_slots(t, layout);
+        if (table->slots() != slots) {
+            return unfit(std::format("table {} has {} slots, the {} holds {}", t.name, table->slots(),
+                                     larger ? "game" : "original", slots));
         }
         if (t.count_at != 0) {
-            put16(b, t.count_at, static_cast<std::uint16_t>(table->count));  // count <= slots < 65536
-        } else if (table->count != t.slots) {
+            put16(b, layout.at(t.count_at), static_cast<std::uint16_t>(table->count));  // count <= slots < 65536
+        } else if (table->count != slots) {
             return unfit(std::format("table {} has count {}, the original's table has no count and {} slots", t.name,
-                                     table->count, t.slots));
+                                     table->count, slots));
         }
-        std::ranges::copy(table->records, b.begin() + static_cast<std::ptrdiff_t>(t.offset));
+        std::ranges::copy(table->records, b.begin() + static_cast<std::ptrdiff_t>(layout.at(t.offset)));
     }
-    auto parsed = parse_save(b, name);
+    auto parsed = parse_save(b, name, layout);
     if (!parsed) {
         return Unexpected{make_error(RemakeErrorCode::does_not_fit, name, parsed.error().offset,
                                      std::format("does not fit the original's save: {}", parsed.error().message))};
     }
     return std::move(*parsed);
+}
+
+}  // namespace
+
+Expected<SaveFile, RemakeError> to_original_save(const RemakeSave& save, std::string_view name) {
+    return to_save_file(save, name, false);
+}
+
+Expected<SaveFile, RemakeError> to_game_save(const RemakeSave& save, std::string_view name) {
+    return to_save_file(save, name, true);
 }
 
 Sidecar remake_settings_sidecar(const RemakeSave& save) {

@@ -1,0 +1,105 @@
+# Larger galaxies and more players (issue #163)
+
+Status 2026-12-17. Owner decision D3 of 2026-12-15 ([`open-decisions.md`](open-decisions.md), ADR
+[0013](../decisions/0013-scope-and-phases.md)): **larger galaxies and more players than the original are Remake
+(Modern) options in 1.0**; Classic keeps the original's limits. This note lists the limits of the original and of the
+ported simulation, which of them a Remake option may raise and what each raise touches, and the plan in steps. Step 1
+(more stars on a larger map) is implemented; the later steps are proposals.
+
+Related: ADR [0005](../decisions/0005-architecture-and-determinism.md) (records with the original's fields and
+capacities), ADR [0006](../decisions/0006-rule-set-and-options.md) and [`rule-options.md`](rule-options.md) (options,
+the map generator options of #169), [`remake-save.md`](remake-save.md) (the Remake save format with free slot counts),
+[`../re/galaxy-generator.md`](../re/galaxy-generator.md), [`../re/formats/save.md`](../re/formats/save.md).
+
+## The limits
+
+The simulation is a port of the original that works on the original's record layouts (ADR 0005), so the limits of the
+original are limits of the port too, unless a step lifts them. "Where" names the places a raise must change.
+
+| Limit | Original | Where it is built in |
+|---|---|---|
+| Stars | 72 star slots, at most 71 stars (huge); the record after the last star is the free map point the movement code uses | star table slots; the star record's lane bits (+0x1F..+0x27: one bit per slot, 72 bits); star numbers are **bytes** in records (planet +2, wormhole partner +0x29 with 0xFF = none, the staging star of an empire at player +0x59E) and in the AI's caches (a hop byte, 0x48 = "no stop"); the AI tables with a star dimension (`AiData`, `AiFleetData`: rows of 72, 0x48, 0x90, 0x92, 0x240, 0x900 bytes); ship locations as words (star, 500 + star in transit, 1000 + star ordered), so stars must stay below 500; the movement shell's star table (slots + 1); the map's ordered-move lines (1000..1071) |
+| Planets | 360 slots (5 per star slot) | planet table; per-planet AI tables (worth u16 x 8 empires, colony worth); the planets list holds one record per slot. Planet numbers are words, so the table can grow freely |
+| Colonies | 250 slots; the generator removes bodies (other than gas giants) above 250 (`galaxy.planet_limit`), so every colonisable body can get a slot | colony table; AI tables per colony (`colony` info, `priority`, the attack score table); colony numbers are bytes in some places (hypothesis, not audited) |
+| Ships | 500 slots | ship table; the AI tables per ship (strengths 8 x u16 per ship, `ship_turns` [ship][star], the defence lists); the ship slot cap of turn step 35 (`turn.ship_slot_cap`) |
+| Leaders | 67 records (the player's leader file) | fixed by the data |
+| Players | 8 empires | **bytes with one bit per empire** in star records (+0x33 explored, +0x38 colonised, +0x39, +0x3B/+0x3C, +0x41) and in the AI range masks; per-empire arrays of 8 in the player record (treaties +0x627, contacts +0x584, AI bookkeeping +0x7E4, +0x7F6, +0x837), in the star record (+0x42 eight bytes, +0x54 eight words) and in the AI tables; the ship owner byte uses 8 and up for the special owners (8 the invaders, 9 the guardian, 10..14 monsters); the message queue (100 records split between the empires); the council; the eight banner colours of the player's data (fleet icons, star name colours) and the screens that show one row per empire (races, council) |
+| Map size | extent up to 1518 x 1200 galaxy units; the whole map is 506 x 400 pixels at the scales 10, 15, 20, 30; sprite steps 0..3 | galaxy block of the save (u16 fields); the generator's pixel constants (506 x 400 map, the 640 x 480 shuffles of the nebula placement, the fallback placement 393 x 341); the map screen (no zoom or scroll yet in the remake: it shows the whole galaxy) |
+| Save | the original's file is always 208,000 bytes | Classic plays with that file, so **Classic and the export to the original refuse anything larger**; the Remake save format has free slot counts per table and record layout versions ([`remake-save.md`](remake-save.md)) |
+
+## What may be raised, and to what
+
+| Raise | Step | To | What it touches |
+|---|---|---|---|
+| Stars and map size | 1 (done) | twice the stars of each size (40, 72, 108, 142) on a map 1.4 times as wide and high; technically up to 254 stars | generator, slot counts of the star and planet tables at run time, lane marks of stars from 72 on, byte reads of star numbers, AI table strides, save layer and Remake save, map scale |
+| A free star count | 2 | a numeric choice up to 254 stars (Remake new game screen) | the step-1 code takes any count; the choice needs a Remake-only row on the new game screen (own texts) and a map that can zoom and scroll |
+| Colonies and ships | 3 | colony slots in proportion to the planets, more ship slots | colony references held in bytes (audit), AI tables per colony and per ship, the planet limit of the generator, `turn.ship_slot_cap` |
+| More players | 4 | up to 16 empires (proposal; the owner decides the number) | record layout 2 of the star, player and ship tables (a wider bit per empire, per-empire arrays, new owner codes for the special owners), every AI loop over 8 empires, diplomacy and council, the message queue, banner colours and the screens with one row per empire, the new game screen; Remake save layout 2 with a migration from layout 1 |
+| More than 254 stars | 5 (only if wanted) | star numbers as words | layout 2 of the planet and star records, the AI caches, the ship location encoding (500 / 1000 bases) |
+
+A raise is always a Remake option (or a Remake new game setting), never Classic. With the option off the game is the
+original's: the same tables, the same draws, the same saves (the parity tests run with all options off).
+
+## Step 1: twice the stars (implemented)
+
+**Option** `opt.galaxy.double_stars` ("Twice the stars"): Remake only, in no preset, chosen in the Rules window before
+the game starts and stored like every option (save sidecar, Remake save `META option`). A boolean option for this step;
+a numeric star count is step 2 (`rule-options.md` "Map generator options").
+
+**Size** (`sim::galaxy_dimensions`, `galaxy_generator.hpp`): the size row of the rule set gives the original's
+galaxy; with the option the star count doubles, both extents and the whole-map scale grow by 1.4 (10/15/20/30 become
+14/21/28/42; the map shows the whole galaxy, smaller), the grid gets about 1.41 times the columns and the rows the
+stars need, and the planet limit doubles. Stars are placed at the row's own scale, so they keep the original's spacing
+in map pixels (label distance, black hole distance); the map pixel constants of the generator (506 x 400, the nebula
+shuffle of 640 x 480, the fallback area) become the larger map's. The values are code constants next to the option
+(as for the other `opt.galaxy.*` options), not rule table entries: the vanilla rule set and its hash stay unchanged.
+
+| Size | Stars | Extent (units) | Whole-map scale | Star / planet slots |
+|---|---|---|---|---|
+| small | 40 | 708 x 560 | 14 | 72 / 360 |
+| medium | 72 | 1062 x 840 | 21 | 73 / 365 |
+| large | 108 | 1416 x 1120 | 28 | 109 / 545 |
+| huge | 142 | 2125 x 1680 | 42 | 143 / 715 |
+
+**Slots**: the star table has `max(72, stars + 1)` slots, the planet table five per star slot. Colonies (250), ships
+(500), leaders (67) and players (8) keep the original's tables. With 142 stars an empire may therefore meet the end of
+the colony table late in a game (the original's refusal applies: no new colony when no slot is free); step 3 lifts it.
+
+**Simulation** (all of it behind the slot counts; with 72 slots every value is the original's):
+- The slot counts are read from the tables (`RecordTable::count()`), not from constants: turn step 35's claims, the
+  movement's star limit (the shell has one record more), the AI's per-star and per-planet tables (`AiData::size_for`,
+  `AiFleetData::size_for` and the row strides there), the planner's per-star working arrays, the "no stop" marker of the
+  stop caches (the slot count, 0x48 in the original), the retreat pick's "none" marker.
+- **Lane marks**: the star record has room for 72 bits. Stars from 72 on have none: their lane is tested with the
+  generator's own test (`sim::lane_marked`: no black hole at either end and the segment within 45 units of a black
+  hole), which gives what the bit would hold, since stars and black holes do not move after the generator. The test
+  `large galaxy: the geometric lane test equals the generator's lane bits` compares both for every pair that has a bit.
+- **Star numbers in bytes** are read unsigned with 0xFF as "none" (`econ::star_byte`): the wormhole partner, the staging
+  star, the transport destinations. For the original's stars (below 72) the value equals the signed read.
+- Command texts accept star numbers up to 254 and planets up to 1274 (the command checks them against the game).
+
+**Saves**: the program's game state is a `SaveFile` in the original's layout. `SaveLayout` gives the offsets of a
+`SaveFile` whose star and planet tables have more slots: every 1.31 offset from the star count on moves by the extra
+planet records, from the end of the star table on also by the extra star records; the tail keeps its 1.31-relative
+offsets. Such an image exists only in memory: `check_original_layout` refuses it, so Classic cannot write it and the
+export to the original (`to_original_save`, `openmoo2-tool save convert`) says which table does not fit. The Remake
+save stores the tables with their slot counts (`from_original_save` cuts them at the layout's offsets); loading uses
+`to_game_save`, which accepts larger star and planet tables (at most 255 star slots). The galaxy block accepts the
+scales 14/21/28/42 and the larger extents only for such a game.
+
+**Map**: the map shows the whole galaxy at the larger scale with the smallest sprites. Star names can come closer than in
+the original (placed for the row's scale, drawn at 1.4 times that scale): zoom and scroll are step 2.
+
+**Tests** (`tests/save/large_galaxy_test.cpp`, no game data): the option and its registry entry; the dimensions with and
+without the option; every size with two seeds (star count, extent, distinct positions, homes, the same seed without the
+option gives the original's count); the lane test against the generator's bits; a new game of 8 empires in a huge
+galaxy with the option (143 star and 715 planet slots), 20 turns, the Remake save round trip, the export refusal and one
+more turn after loading; `SaveLayout` offsets and a round trip of a larger image. The galaxy parity tests (1.31 draws
+and tables, data-gated) and the turn parity test run unchanged.
+
+## Open for the owner
+
+- Step 2: a numeric star count (for example 1x, 1.5x, 2x, 3x) on a Remake new game row instead of the boolean option,
+  and zoom and scroll on the galaxy map.
+- Step 4: how many players (the proposal is up to 16) and which colours the extra empires get (the player's data has
+  eight banner colours).

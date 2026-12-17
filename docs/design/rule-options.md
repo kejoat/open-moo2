@@ -34,7 +34,7 @@ naming), [`open-decisions.md`](open-decisions.md) sections 0 and 0.1. Code: `src
 
 Ids use `[a-z0-9_-]` words as in [`../re/original-bugs.md`](../re/original-bugs.md) section 4 (the source of the
 `fix.*` list and the proposed Recommended flags; the flags stay proposals until the owner decides). 37 entries today,
-sorted by id in `src/sim/src/rule_options.cpp` (45 with the map generator options below):
+sorted by id in `src/sim/src/rule_options.cpp` (46 with the map generator options below):
 
 - **Fixes of the original-bugs list** (endless loops L1-L8, undefined values U1-U9, logic bugs B1-B9, quirks Q1-Q5):
   `fix.research.*`, `fix.movement.endless_trip`, `fix.design.*`, `fix.ai.*`, `fix.galaxy.*`, `fix.combat.*`,
@@ -59,6 +59,7 @@ the same seed without it: that is intended and not a parity matter.
 
 | Id | Effect (1.31 behaviour first) | How |
 |---|---|---|
+| `opt.galaxy.double_stars` | 20, 36, 54 or 71 stars on maps up to 1518 x 1200; twice the stars (40, 72, 108, 142) on maps 1.4 times as wide and high, the map shown whole at a smaller scale (#163) | `galaxy_dimensions`: twice the size row's stars, 1.4 times its extents and whole-map scale, a wider grid, placement at the row's scale, twice the planet limit; more star and planet slots, so the game is Remake-save only ([`large-galaxies.md`](large-galaxies.md)) |
 | `opt.galaxy.no_black_holes` | black hole stars appear in every galaxy; none | the class weight of the black hole is 0 for every class pick (also the home re-rolls) |
 | `opt.galaxy.no_nebulae` | up to four nebulae; none | the nebula count is 0 (no draw), so the nebula steps and the black-hole-in-nebula step do nothing |
 | `opt.galaxy.no_orion` | star 0 is the Orion system with its guardian; no Orion system, star 0 stays an ordinary star | the Orion step is skipped (no draws, no guardian ship). The council Orion bonus and the Orion score do not apply either (`CouncilRules::no_orion`, `EndgameRules::no_orion`, #197) |
@@ -71,14 +72,16 @@ the same seed without it: that is intended and not a parity matter.
 The first six are the 1.40b23 start switches ("no wormholes / black holes / nebulae / Orion / splinter worlds", plus the
 monster switch of the community map generator list) re-derived from our own generator model; the last two are
 modelled on its "stronger neighbour planets" and "home planets 2-5" switches in a simplified form (one option each;
-values other than "4 planets" and the four separate strength switches are not offered). **Extending to larger
-galaxies and more players (#163):** more options are further fields of `GalaxyOptions` and entries
-`opt.galaxy.<name>`; numeric choices (star count, player count) are not boolean options and will be new-game settings
-next to galaxy size, handled in `NewGameSettings`/`GalaxyRules` (the size table is data), not here.
+values other than "4 planets" and the four separate strength switches are not offered). `opt.galaxy.double_stars` is
+step 1 of larger galaxies (#163, [`large-galaxies.md`](large-galaxies.md)); its sizes are code constants next to the
+option, so the vanilla rule set stays unchanged. **Further steps (#163):** numeric choices (a free star count, the
+player count) are not boolean options and will be new-game settings next to galaxy size, handled in
+`NewGameSettings`/`galaxy_dimensions`, not here.
 Tests: `tests/sim/galaxy_generator_test.cpp` ("galaxy options: ..."), one per option on synthetic seeds, each also
-proving that the feature exists without the option; `tests/sim/rule_options_test.cpp`.
+proving that the feature exists without the option; `tests/sim/rule_options_test.cpp`; `tests/save/large_galaxy_test.cpp`
+for `double_stars` (sizes, lanes, a 20-turn game, the Remake save round trip).
 
-**Implemented:** `fix.popup.colony_ship_count`, the four fixes of "Implemented fixes" below, the eight `opt.galaxy.*` options and the two tactical battle fixes `fix.combat.explosion_draws` and `fix.combat.screen_independent_rules` (`sim::TacticalOptions`, [`../re/original-bugs.md`](../re/original-bugs.md) Q8, Q9; not in Classic "Recommended": they change battle results). With it off (Classic "None", Remake all off) the star system
+**Implemented:** `fix.popup.colony_ship_count`, the four fixes of "Implemented fixes" below, the nine `opt.galaxy.*` options and the two tactical battle fixes `fix.combat.explosion_draws` and `fix.combat.screen_independent_rules` (`sim::TacticalOptions`, [`../re/original-bugs.md`](../re/original-bugs.md) Q8, Q9; not in Classic "Recommended": they change battle results). With it off (Classic "None", Remake all off) the star system
 popup sets `PopupOptions::colony_ship_stack_leftover` (the original's leftover number in the plural colony ship line);
 on = the real count (`app.cpp`, reads the option from the session sidecar). All others are stubs (greyed in the
 window, in no preset). The other optional 1.40b23 start switches (droids, no housing, no reports, no scanning, race points 10-14) are not registered: undecided.

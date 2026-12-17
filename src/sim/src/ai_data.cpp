@@ -50,7 +50,7 @@ bool Ai::star_in_range(int sa, int sb, int range) const {
         return parsecs_xy(st.i16(i, 0xF), st.i16(i, 0x11), st.i16(j, 0xF), st.i16(j, 0x11));
     };
     if (range < d(sb, sa)) {
-        const int w = st.i8(sb, 0x29);
+        const int w = econ::star_byte(st.u8(sb, 0x29));
         if (w == -1 || range < d(w, sa)) {
             return false;
         }
@@ -60,6 +60,7 @@ bool Ai::star_in_range(int sa, int sb, int range) const {
 
 void Ai::data_pass(int num_stars) {
     data_ = AiData{};
+    data_.size_for(s_.stars.count(), s_.planets.count());
     num_stars_ = num_stars;
     AiData& a = data_;
     auto& pl = s_.players;
@@ -258,7 +259,7 @@ void Ai::data_pass(int num_stars) {
     // Star `b` can be reached from star `a` within `range` parsecs, directly or through b's wormhole partner.
     const auto star_in_range = [&](int sa, int sb, int range) {
         if (range < d_stars(sb, sa)) {
-            const int w = st.i8(sb, 0x29);
+            const int w = econ::star_byte(st.u8(sb, 0x29));
             if (w == -1 || range < d_stars(w, sa)) {
                 return false;
             }

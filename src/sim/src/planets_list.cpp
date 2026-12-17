@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 kejo.at
+#include <algorithm>
 #include <utility>
 
 #include "openmoo2/sim/planets_list_view.hpp"
@@ -83,7 +84,9 @@ void PlanetsListOrder::resort(const PlanetsListView& view, PlanetsSort sort) {
 
 bool PlanetsListOrder::refilter(const PlanetsListView& view, const PlanetsFilters& filters, PlanetsSort sort) {
     std::vector<std::size_t> next;
-    for (std::size_t i = 0; i < view.planets.size() && next.size() < kPlanetsListCapacity; ++i) {
+    // one record per planet slot: 360 in the original, more in a larger Remake galaxy (#163)
+    const std::size_t capacity = std::max(kPlanetsListCapacity, view.planets.size());
+    for (std::size_t i = 0; i < view.planets.size() && next.size() < capacity; ++i) {
         if (planet_passes(view.planets[i], filters)) {
             next.push_back(i);
         }

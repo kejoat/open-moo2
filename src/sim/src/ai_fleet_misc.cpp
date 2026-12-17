@@ -13,8 +13,6 @@ namespace openmoo2::sim {
 
 namespace {
 
-constexpr int kStars = 72;
-constexpr int kMarks = kStars * 10;
 // ship record
 constexpr int kShKind = 0x11, kShRoam = 0x14, kShSpecials = 0x17, kShBuilt = 0x61, kShOwner = 0x63, kShMode = 0x64;
 constexpr int kShLoc = 0x65, kShX = 0x67, kShY = 0x69, kShLeft = 0x6D, kShOfficer = 0x74, kShTask = 0x7F;
@@ -27,9 +25,9 @@ constexpr int kTaskAttack = 1, kTaskIdle = 3, kTaskInvade = 6, kTaskGather = 7;
 constexpr int kBreeder = 13, kBreedTurns = 30, kBreedLimit = 4, kMonsterReach = 15, kMonsterPicks = 7;
 constexpr int kFreeSlotOwner = 8;
 constexpr int kEventSlowFleets = 26;  // event record whose running state (2/4/6) is read by 0x234E5
-constexpr int kNoStop = 0x48;
-// transport arrays (three neighbours on the original's stack)
-constexpr int kA1 = 0, kA6 = kStars, kDst = 2 * kStars;
+// transport arrays: three neighbours on the original's stack, one entry per star slot each (A1 at 0, A6 at one row,
+// the destinations at two rows)
+constexpr int kA1 = 0;
 
 [[nodiscard]] int s8(int v) {
     return static_cast<std::int8_t>(static_cast<std::uint8_t>(v));
@@ -68,7 +66,7 @@ int AiFleets::mark(int idx) {
     if (idx == -1) {
         return 0;  // the byte before the table is on the planner's stack (0 in practice)
     }
-    if (idx < 0 || idx >= kMarks) {
+    if (idx < 0 || idx >= fd_.stars * 10) {
         ++misc_faults_;
         return 0;
     }
@@ -111,7 +109,7 @@ bool AiFleets::can_order(int ship) const {  // 0xFF6BE
 }
 
 int AiFleets::fleet_slot(int p, int star) {
-    const int off = p * 0x92 + star * 2;
+    const int off = p * fd_.fleet_row() + star * 2;
     if (off < 0 || off + 1 >= static_cast<int>(fd_.fleet.size())) {
         ++misc_faults_;
         return -1;
@@ -123,7 +121,7 @@ std::vector<int> AiFleets::collect_fleet(int p, int star) {  // 0xD93F8 (shared 
     const auto& sh = st().ships;
     int k = fleet_slot(p, star);
     std::vector<int> out{ship_at(k)};
-    const int staging = st().players.i8(p_, 0x59E);
+    const int staging = econ::star_byte(st().players.u8(p_, 0x59E));
     for (;;) {
         k = s16(k + 1);
         if (k == s16(fd_.ship_list_count)) {
@@ -271,8 +269,10 @@ std::pair<int, int> AiFleets::turns_via(int a, int b, bool any_star) {
     const auto& d = ai_.data();
     auto& cache = fd_.stop_cache;
     const auto& table = fd_.turns;
-    const auto c = static_cast<std::size_t>(a * 0x900 + b * 0x20 + p_ * 4);
-    const auto tb = [&table, this](int x, int y) { return table[static_cast<std::size_t>(x * 0x240 + y * 8 + p_)]; };
+    const auto c = static_cast<std::size_t>(a * fd_.stop_row() + b * 0x20 + p_ * 4);
+    const auto tb = [&table, this](int x, int y) {
+        return table[static_cast<std::size_t>(x * fd_.turns_row() + y * 8 + p_)];
+    };
     if (c + 3 >= cache.size()) {
         ++misc_faults_;
         return {0xFF, -1};
@@ -291,7 +291,7 @@ std::pair<int, int> AiFleets::turns_via(int a, int b, bool any_star) {
                         cache[c] = static_cast<std::uint8_t>(t);
                         cache[c + 1] = static_cast<std::uint8_t>(b);
                     } else {
-                        cache[c + 1] = kNoStop;
+                        cache[c + 1] = no_stop();
                     }
                     cache[c + 2] = static_cast<std::uint8_t>(t);
                     cache[c + 3] = static_cast<std::uint8_t>(b);
@@ -318,16 +318,16 @@ std::pair<int, int> AiFleets::turns_via(int a, int b, bool any_star) {
             }
         }
         if (cache[c + 1] == 0xFF) {
-            cache[c + 1] = kNoStop;
+            cache[c + 1] = no_stop();
             if (cache[c + 3] == 0xFF) {
-                cache[c + 3] = kNoStop;
+                cache[c + 3] = no_stop();
             }
         }
     }
     int hop = -1;
-    if (any_star && cache[c + 3] < kNoStop) {
+    if (any_star && cache[c + 3] < no_stop()) {
         hop = cache[c + 3];
-    } else if (!any_star && cache[c + 1] < kNoStop) {
+    } else if (!any_star && cache[c + 1] < no_stop()) {
         hop = cache[c + 1];
     }
     return {any_star ? cache[c + 2] : cache[c], hop};
@@ -420,7 +420,7 @@ void AiFleets::invasion_plan() {
     const int owner = pl.i8(p_, 0x7CA);
     const int c = s.planets.i16(t, 0);
     if (c != -1 && s.colonies.i8(c, 0) == owner) {
-        const int staging = pl.i8(p_, 0x59E);
+        const int staging = econ::star_byte(pl.u8(p_, 0x59E));
         if (fleet_slot(p_, staging) != -1) {
             const int dest = s.planets.u8(t, 2);
             const auto ships = collect_fleet(p_, staging);
@@ -470,12 +470,15 @@ int AiFleets::land_troops(int c, int ship) {  // 0xED6B7 with a list of one ship
     return n;
 }
 
-void AiFleets::transport_order(int ship, std::array<std::uint8_t, 216>& buf) {
+void AiFleets::transport_order(int ship, std::vector<std::uint8_t>& buf) {
+    const int kA6 = fd_.stars;
+    const int kDst = 2 * fd_.stars;
+    const int buf_size = 3 * fd_.stars;
     auto& s = st();
     const auto& sh = s.ships;
-    const auto at = [this](int base, int star) {
+    const auto at = [this, buf_size](int base, int star) {
         const int k = base + star;
-        if (k < 0 || k >= 216) {
+        if (k < 0 || k >= buf_size) {
             ++misc_faults_;
             return 0;
         }
@@ -485,11 +488,12 @@ void AiFleets::transport_order(int ship, std::array<std::uint8_t, 216>& buf) {
         return static_cast<int>(buf[static_cast<std::size_t>(at(base, star))]);
     };
     const int loc = sh.i16(ship, kShLoc);
-    if (loc >= 0x48) {
+    if (loc >= fd_.stars) {
         return;
     }
     const std::vector<int> one{ship};
-    const int d = s8(b(kDst, loc));
+    const int dst_byte = b(kDst, loc);  // a star number, 0xFF none (unsigned: stars from 128 on in a larger galaxy)
+    const int d = dst_byte == 0xFF ? -1 : dst_byte;
     if (d != -1) {
         const auto [stop, turns] = best_stop(one, d);
         if (stop != -1) {
@@ -541,7 +545,7 @@ void AiFleets::transport_order(int ship, std::array<std::uint8_t, 216>& buf) {
         }
         return;
     }
-    const int staging = s.players.i8(p_, 0x59E);
+    const int staging = econ::star_byte(s.players.u8(p_, 0x59E));
     if (staging < 0) {
         ++misc_faults_;
         return;
@@ -584,11 +588,14 @@ void AiFleets::transport_order(int ship, std::array<std::uint8_t, 216>& buf) {
 void AiFleets::transports() {
     auto& s = st();
     auto& sh = s.ships;
-    std::array<std::uint8_t, 216> buf{};
+    const int kA6 = fd_.stars;
+    const int kDst = 2 * fd_.stars;
+    const int buf_size = 3 * fd_.stars;
+    std::vector<std::uint8_t> buf(static_cast<std::size_t>(buf_size), 0);
     std::fill(buf.begin() + kDst, buf.end(), std::uint8_t{0xFF});
-    const auto at = [this](int base, int star) {
+    const auto at = [this, buf_size](int base, int star) {
         const int k = base + star;
-        if (k < 0 || k >= 216) {
+        if (k < 0 || k >= buf_size) {
             ++misc_faults_;
             return std::size_t{0};
         }
@@ -612,7 +619,7 @@ void AiFleets::transports() {
                 continue;
             }
             const int loc = sh.i16(i, kShLoc);
-            if (loc < 0x48) {
+            if (loc < fd_.stars) {
                 buf[at(base, loc)] = 1;
                 buf[at(kDst, loc)] = static_cast<std::uint8_t>(loc);
             } else {
@@ -628,7 +635,7 @@ void AiFleets::transports() {
             continue;
         }
         const int loc = sh.i16(i, kShLoc);
-        if (loc < 0x48 && env_.difficulty >= 1 && bit(s.stars.u8(loc, kStColonised), p_) &&
+        if (loc < fd_.stars && env_.difficulty >= 1 && bit(s.stars.u8(loc, kStColonised), p_) &&
             (env_.difficulty >= 2 || s.players.u8(p_, 0x28) == 1)) {
             for (int k = 4; k >= 0; --k) {
                 const int planet = s.stars.i16(loc, kStOrbits + 2 * k);
@@ -666,7 +673,8 @@ void AiFleets::idle_one(int dest, std::vector<int>& free, bool slowed) {
     for (auto j = static_cast<std::ptrdiff_t>(free.size()) - 1; j >= 0; --j) {
         const int ship = free[static_cast<std::size_t>(j)];
         const int loc = sh.i16(ship, kShLoc);
-        const int stop = loc < 0x48 ? turns_via(loc, dest, has_special11(ship)).second : best_stop({ship}, dest).first;
+        const int stop =
+            loc < fd_.stars ? turns_via(loc, dest, has_special11(ship)).second : best_stop({ship}, dest).first;
         if (stop == -1) {
             continue;
         }
@@ -683,8 +691,7 @@ void AiFleets::idle_fleets() {
     auto& sh = s.ships;
     const auto ev = s.events.u8(kEventSlowFleets, 1);
     const bool slowed = (ev == 2 || ev == 4 || ev == 6) && s.players.u8(p_, 0x8B9) == 0;
-    std::array<std::uint8_t, kStars> index_of{};
-    index_of.fill(0xFF);
+    std::vector<std::uint8_t> index_of(static_cast<std::size_t>(fd_.stars), 0xFF);
     struct Entry {
         int star = 0;
         std::uint32_t value = 0;
@@ -699,8 +706,10 @@ void AiFleets::idle_fleets() {
             total += rd32(fd_.star_threat, threat_off(star));
         }
     }
-    const int staging = s.players.i8(p_, 0x59E);
-    if (staging < 0 || staging >= kStars) {
+    // a star number byte, 0xFF = none (read unsigned: a larger galaxy has stars from 128 on)
+    const int staging_byte = s.players.u8(p_, 0x59E);
+    const int staging = staging_byte == 0xFF ? -1 : staging_byte;
+    if (staging < 0 || staging >= fd_.stars) {
         ++misc_faults_;
         return;
     }
@@ -720,7 +729,7 @@ void AiFleets::idle_fleets() {
             continue;
         }
         const int d = dest_star(i);
-        if (d < 0 || d >= kStars) {
+        if (d < 0 || d >= fd_.stars) {
             ++misc_faults_;
             continue;
         }
@@ -769,7 +778,7 @@ void AiFleets::idle_fleets() {
                 limit = 0;
                 pick_stop = dest;
                 pick = static_cast<int>(j);
-            } else if (loc < 0x48) {
+            } else if (loc < fd_.stars) {
                 const auto [t, stop] = turns_via(loc, dest, has_special11(ship));
                 if (t < limit) {
                     pick = static_cast<int>(j);
@@ -806,9 +815,9 @@ void AiFleets::gather_fleets() {
     auto& s = st();
     auto& sh = s.ships;
     const auto& d = ai_.data();
-    std::array<std::uint8_t, kStars> occupied{};
+    std::vector<std::uint8_t> occupied(static_cast<std::size_t>(fd_.stars), 0);
     const auto occ = [&occupied, this](int star) {
-        if (star < 0 || star >= kStars) {
+        if (star < 0 || star >= fd_.stars) {
             ++misc_faults_;
             return;
         }
@@ -851,7 +860,7 @@ void AiFleets::gather_fleets() {
             if (!has_special11(ship) && !bit(d.range[si], p_)) {
                 continue;
             }
-            const auto off = static_cast<std::size_t>(sh.i16(ship, kShLoc) * 0x240 + star * 8 + p_);
+            const auto off = static_cast<std::size_t>(sh.i16(ship, kShLoc) * fd_.turns_row() + star * 8 + p_);
             const int t = off < fd_.turns.size() ? fd_.turns[off] : 0xFF;
             if (t < best_t && t < 10 && arr[static_cast<std::size_t>(t)] == 0) {
                 best_t = t;
@@ -871,7 +880,7 @@ void AiFleets::gather_fleets() {
 
 // ---- 0xDB8D8 --------------------------------------------------------------------------------------------------------
 
-int AiFleets::monster_target(int ship, const std::array<std::uint8_t, 72>& marked) {  // 0xDB6D2
+int AiFleets::monster_target(int ship, const std::vector<std::uint8_t>& marked) {  // 0xDB6D2
     auto& s = st();
     const auto& pl = s.players;
     const int loc = s.ships.i16(ship, kShLoc);
@@ -894,7 +903,7 @@ int AiFleets::monster_target(int ship, const std::array<std::uint8_t, 72>& marke
         std::uint32_t val_a = 0;
         std::uint32_t val_b = 0;
     };
-    std::vector<Rec> rec(static_cast<std::size_t>(kStars));
+    std::vector<Rec> rec(static_cast<std::size_t>(fd_.stars));
     for (int c = s.num_colonies - 1; c >= 0; --c) {
         const int owner = s.colonies.i8(c, 0);
         if (owner == -1) {
@@ -922,7 +931,7 @@ int AiFleets::monster_target(int ship, const std::array<std::uint8_t, 72>& marke
                                               s.stars.u16(star, kStY)) &
                     0xFF;
     }
-    rec.resize(static_cast<std::size_t>(std::clamp(env_.num_stars, 0, kStars)));
+    rec.resize(static_cast<std::size_t>(std::clamp(env_.num_stars, 0, fd_.stars)));
     watcom_qsort(rec, [](const Rec& a, const Rec& b) {
         int r = (a.seen_a - a.seen_b) - (b.seen_a - b.seen_b);
         if (r != 0) {
@@ -1020,10 +1029,10 @@ int AiFleets::create_ship(int owner, const std::array<std::uint8_t, 0x63>& desig
 void AiFleets::monster_moves() {
     auto& s = st();
     auto& sh = s.ships;
-    std::array<std::uint8_t, kStars> seen{};
-    std::array<std::uint8_t, kStars> marked{};
+    std::vector<std::uint8_t> seen(static_cast<std::size_t>(fd_.stars), 0);
+    std::vector<std::uint8_t> marked(static_cast<std::size_t>(fd_.stars), 0);
     const auto idx = [this](int v) {
-        if (v < 0 || v >= kStars) {
+        if (v < 0 || v >= fd_.stars) {
             ++misc_faults_;
             return -1;
         }

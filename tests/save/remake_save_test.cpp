@@ -402,15 +402,23 @@ TEST_CASE("remake save: files and loading through the program's entry", "[save][
     CHECK(loaded->sidecar->journal == settings().journal);
     CHECK(original_bytes(loaded->save) == original_bytes(original_save()));
 
-    // A game larger than the simulation holds today (#163) is refused with the reason, never half loaded.
+    // More star slots (a larger Remake galaxy, #163 step 1) load; a table the game cannot hold yet (more ship slots) is
+    // refused with the reason, never half loaded.
     RemakeSave big = imported();
     auto& stars = *std::ranges::find(big.tables, std::string{"star"}, &RemakeTable::name);
     stars.records.resize(stars.records.size() + kStarSize * 8);
     REQUIRE(write_remake_save_file(dir / "BIG.omsave", big).has_value());
-    const auto refused = load_save_with_sidecar(dir / "BIG.omsave");
+    const auto larger = load_save_with_sidecar(dir / "BIG.omsave");
+    REQUIRE(larger.has_value());
+    CHECK(larger->save.stars.size() == 80);
+    CHECK(check_original_layout(larger->save, "BIG").has_value());
+    auto& ships = *std::ranges::find(big.tables, std::string{"ship"}, &RemakeTable::name);
+    ships.records.resize(ships.records.size() + kShipSize * 10);
+    REQUIRE(write_remake_save_file(dir / "WIDE.omsave", big).has_value());
+    const auto refused = load_save_with_sidecar(dir / "WIDE.omsave");
     REQUIRE_FALSE(refused.has_value());
     CHECK(refused.error().code == SaveErrorCode::remake_save);
-    CHECK(refused.error().message.find("table star has 80 slots") != std::string::npos);
+    CHECK(refused.error().message.find("table ship has 510 slots") != std::string::npos);
 
     // write_remake_game: the program's writer (settings + origin).
     REQUIRE(write_remake_game(dir / "NEW.omsave", original_save(), settings(), kOriginNewGame, "").empty());
