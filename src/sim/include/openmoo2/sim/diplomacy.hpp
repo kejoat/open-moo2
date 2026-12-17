@@ -203,8 +203,9 @@ public:
     // 0x26BBD: how much empire `x` asks of `y` in an exchange of technologies, in percent (one draw rnd(150)); `mode` 1
     // is the variant the other callers use. 0x26D19 (`swap_lists`) scales the values with it.
     I swap_ratio(int x, int y, int mode = 0);
-    // One line of the exchange lists: `take` is a technology of `y` that `x` may get, `give` the technology `x` gives for
-    // it (0: `y` does not want anything of `x`, 1: the original's placeholder when nothing of `x` is worth as much).
+    // One line of the exchange lists: `take` is a technology of `y` that `x` may get, `give` the technology `x` gives
+    // for it (0: `y` does not want anything of `x`, 1: the original's placeholder when nothing of `x` is worth as
+    // much).
     struct SwapEntry {
         int take = 0;
         int give = 0;

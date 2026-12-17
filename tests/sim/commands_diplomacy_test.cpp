@@ -369,8 +369,8 @@ TEST_CASE("diplomacy commands: demands and gifts", "[commands][diplomacy]") {
 
 namespace {
 
-// Four stars on a line 100 units (3.3 parsecs) apart: star 0 holds a colony of empire 1 (the AI), stars 1 and 2 colonies of the human; empire
-// 1 has a ship range of 5 parsecs (so star 1 is inside its supply).
+// Four stars on a line 100 units (3.3 parsecs) apart: star 0 holds a colony of empire 1 (the AI), stars 1 and 2
+// colonies of the human; empire 1 has a ship range of 5 parsecs (so star 1 is inside its supply).
 void add_stars(TurnState& s) {
     s.num_stars = 4;
     for (int st = 0; st < 4; ++st) {

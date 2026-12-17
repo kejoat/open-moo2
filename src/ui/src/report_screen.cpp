@@ -74,9 +74,10 @@ void print_block(Surface& surface, const render::FontSet& fonts, std::size_t fon
     }
 }
 
-// The fill behind the holes of the screen's picture (verified on the captures of three saves): the right half is a scanline
-// texture of the greens 178 and 179 (a bright row, then two dark ones), and the list box, the name band and the
-// description box are bands of 177 with a dark edge 176 on the right, two rows on, one row off, with rounded corners.
+// The fill behind the holes of the screen's picture (verified on the captures of three saves): the right half is a
+// scanline texture of the greens 178 and 179 (a bright row, then two dark ones), and the list box, the name band and
+// the description box are bands of 177 with a dark edge 176 on the right, two rows on, one row off, with rounded
+// corners.
 void draw_panel_fill(Surface& surface) {
     auto& fb = surface.pixels();
     for (std::int32_t y = 23; y < 463; ++y) {
@@ -98,8 +99,8 @@ void draw_panel_fill(Surface& surface) {
             fb.put({left - 1 + inset, y}, band ? 178 : 180);
         }
     };
-    box(219, 424, 61, 413);  // the list
-    box(434, 611, 61, 104);  // the name of the technology
+    box(219, 424, 61, 413);   // the list
+    box(434, 611, 61, 104);   // the name of the technology
     box(434, 611, 265, 413);  // its description
 }
 

@@ -1103,5 +1103,4 @@ void apply_tech_gain_effects(TurnState& ts, const TurnRules& rules, const std::v
     ts.notes.resize(notes_before);
 }
 
-
 }  // namespace openmoo2::sim
