@@ -27,6 +27,7 @@ PARK = (300, 300)
 # click, the first field of the research choice, the RETURN button of a colony screen.
 OVERLAY = (T.TURN_BUTTON, (250, 346), "enter")      # TURN first: a choice screen before the turn eats the first click
 FULLSCREEN = ((320, 240), (60, 313), (45, 166), (590, 468))      # (60, 313) "Forget It" of a tech-trade offer, (45, 166) "Reject" of a treaty offer
+SAVE_BLOCK = ((250, 346), (320, 240), (45, 166), (60, 313), (590, 468))   # tried in turn when a save times out
 RESEARCH_BOX = (318, 10, 462, 28)       # header of the research choice screen
 RESEARCH_HASH = "33f6bcb5f204926a1f36fa9608a6974e32a05162"
 
@@ -93,14 +94,14 @@ if __name__ == "__main__":
             try:
                 end_turn(inst, n, map_hash, lambda m: print("turn", k, m, flush=True))
                 time.sleep(2)
-                for attempt in range(4):
+                for attempt in range(8):
                     try:
                         T.save_slot(inst, 4, print)
                         break
                     except T.HarnessError as e:
                         print("turn", k, "save failed:", e, flush=True)
                         # the leader offer is an overlay on the map: the map title still matches, only the save fails
-                        act(inst, n, (250, 346) if attempt % 2 == 0 else (60, 313))
+                        act(inst, n, SAVE_BLOCK[attempt % len(SAVE_BLOCK)])
                         time.sleep(1)
                 else:
                     raise T.HarnessError("save never succeeded", 4)
