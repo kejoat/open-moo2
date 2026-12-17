@@ -20,7 +20,10 @@ disassembly), not yet checked one routine at a time. *Hypothesis* = a guess.
 - **Reference executor** (`original/tools/oracle/tactical_ref.py`): maps the dump 1:1 into Unicorn and runs the round loop
   of the combat routine (section 2; a dozen calls, written in Python) with every routine it calls running as original
   code. Replaced by no-ops: drawing, page flips, frame updates, the input poll (nothing pressed), the AUTO toggle (AUTO
-  stays on), sounds, picture reloads, the mouse pictures and the beam effect. Both sides get the AUTO flag at the start
+  stays on), sounds, the mouse pictures, picture drawing and the beam effect. The picture loader (0x127c27) is a
+  stand-in that writes only the 16-byte header of the asked picture (width, height, frame count) from the player's own
+  installed data (`original/install`, local only) into the buffer: the explosion animation reads its frame count there
+  (section 9). Both sides get the AUTO flag at the start
   (words 0x18ab10 attacker, 0x18ab12 defender).
 - **Main stream** (`original/tools/turn_seq_mainstream.py`): the effect routines of the screen save the random state at
   their start and write it back at their end (the lightning-bolt line `combat_fx_particles` 0x13bec4, the beam effect
@@ -217,11 +220,43 @@ captured save, `--variants 2`, up to 300 calls per routine):
 ## 8. Open points
 
 - The rest of the model (table above), then the C++ port and the tactical screen's AUTO run (`--tactical FILE`).
-- One variant battle (seed 1000: a ship blows itself up) diverges inside the destruction 0x39e15 / spherical effect
-  0xade18 even when the whole ship turn runs as original code from a fresh call; the reference (one call of the side
-  turn) draws `rnd(10)` where the fresh call loops over `rnd(5)`: the effect probably reads a stack value or register
-  its caller does not set (hypothesis: an uninitialised local). To be located before porting the destruction.
+- Solved 2026-12-17: the variant battle with a self-destructing ship (seed 1000) diverged because the reference executor
+  replaced the picture loader by a no-op, so the explosion animation read its frame count from linear address 6 (112
+  frames instead of 12) and ran past its radius table into stack data. See section 9.
 - More captured battles: colony battles (planet slot, bases, the colony recording colT of [`turn-sequence.md`](turn-sequence.md)
   3a has a draw that continues no earlier state: a seed set to a new value, not located), missiles and fighters (stacks),
   monsters (sides 10..14), the initiative option, the Antares battle.
 - The deployment of the ships at the start (0x49043) and the first view.
+
+## 9. Explosions draw from the game's stream (verified by the reference executor, 2026-12-17)
+
+A ship that is destroyed with **how 3** (its drive destroyed, the self-destruct of section 4 step 6) or **how 4** (the
+destroying special 24) explodes: `combat_destroy_ship` (0x39e15) calls, when the screen effects are on (word 0x1918f6 =
+1), the destruction animation 0xaec7b, which hands `how` as the kind to the spherical effect 0xade18
+([`combat.md`](combat.md) 7d: kind 3 = engine explosion, 4 = death blast; the number of shots comes from 0x38656). How 1
+(structure gone) plays a small explosion without draws.
+
+With the effects on, the spherical effect first runs its **animation loop**, which is not bracketed by a save / restore of
+the random state (unlike the beam effect, section 1):
+
+- Kind 3 draws `rnd(10)` (the sound variant) before the picture is loaded, with effects on or off.
+- The animation picture (kinds 0, 1: effects archive A entry 0x34; kind 2: A entry 6; kind 3: archive B entry 0; kind 4:
+  B entry 1) gives the radius (half its width) and the **frame count** f (word +6 of the picture header). The frame loop
+  runs for frames 0..f (step 1; 2 in network play or with word 0x19187e = 1).
+- Per frame, for every ship inside the radius (in the order of the hit list: slots 1..count-1, not removed, not in stasis,
+  not the exploding ship), the ship is drawn **shaken**: `rnd(5)` for x and `rnd(5)` for y (offset roll - 3) when the
+  ship's ring distance (larger axis distance from the blast centre / 20) matches the frame band (distance 1 in frames
+  0..4, 2 in 1..6, 3 in 5..12, 4 from frame 9) for kinds 0..2 (kind 2 also by the front rule); for kinds 3 and 4 the blast front r of the frame comes
+  from a radius table (0xab756: 25 words per kind, copied to the stack at entry) and the ship is shaken when its squared
+  distance d2 is at most r^2 + 25 x hull class and either r is at most 0x54 or d2 is at most r^2 - 625; otherwise it is
+  unshaken (no draw).
+- Then the rules part of [`combat.md`](combat.md) 7d (stacks, damage rolls, destruction of dead ships) follows; its draws
+  are the same with effects on or off.
+
+So **with effects on the main stream gets 2 draws per shaken ship per frame**, and the number of draws depends on the
+frame count of the player's explosion pictures and on the positions. The recorded battles have no explosion; the
+reference executor (original code, picture headers from the player's data) reproduces the variant battle with the
+self-destruct when the headers are real, and diverges when the frame count is wrong. This is an original quirk (the beam
+effects protect the stream, the explosion does not): Classic reproduces it (the port needs the frame counts and the
+radius table), Remake can draw the shaking from a separate stream (`docs/re/original-bugs.md` Q7,
+`fix.combat.explosion_draws`).

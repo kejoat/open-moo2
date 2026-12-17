@@ -136,6 +136,20 @@ def regions(uc) -> list[tuple[int, int]]:
     return out
 
 
+def _stack_word(blk: bytes, k: int) -> bool:
+    """The aligned dword at offset k holds an address of the emulated stack (a saved stack pointer of the screen code:
+    its value depends on the call depth of the emulation, not on the game)."""
+    k &= ~3
+    return k + 4 <= len(blk) and STACK_BASE <= int.from_bytes(blk[k:k + 4], 'little') < STACK_BASE + STACK_SIZE
+
+
+def differs(a: bytes, b: bytes) -> list[int]:
+    """Offsets where two memory blocks differ, ignoring dwords that hold emulated stack addresses in both."""
+    if a == b:
+        return []
+    return [k for k in range(len(a)) if a[k] != b[k] and not (_stack_word(a, k) and _stack_word(b, k))]
+
+
 def snap(uc, regs) -> list[bytes]:
     return [bytes(uc.mem_read(a, n)) for a, n in regs] + [bytes(uc.mem_read(STACK_BASE, STACK_SIZE))]
 
@@ -239,9 +253,7 @@ class Checker:
             bad.append(f'result {conv(got)} != original {conv(eax)}')
         diff = []
         for (a, n), blk in zip(regs, after):
-            cur = bytes(m.b[a:a + n])
-            if cur != blk:
-                diff += [a + k for k in range(n) if cur[k] != blk[k]][:8]
+            diff += [a + k for k in differs(bytes(m.b[a:a + n]), blk)][:8]
         esp_off = esp - STACK_BASE
         if m.hi[esp_off:] != after[-1][esp_off:]:
             diff += [STACK_BASE + k for k in range(esp_off, STACK_SIZE) if m.hi[k] != after[-1][k]][:8]
@@ -325,7 +337,7 @@ def model_battle(dump: Path, rounds: int, vary_seed: int | None = None) -> int:
     t.orig = ck._hybrid(m, full=True)
     res = t.play(rounds)
     end_model = [bytes(m.b[a:a + n]) for a, n in regions(ref.o.uc)]
-    same = end_model == end_ref[:-1]
+    same = not any(differs(x, y) for x, y in zip(end_model, end_ref))
     print(f'reference: result {res_ref[0]} after {res_ref[1]} rounds, state {ref.rng():08x}; '
           f'model: result {res[0]} after {res[1]} rounds, state {m.g32(TM.G_RNG):08x}; '
           f'memory {"equal" if same else "differs"}')
