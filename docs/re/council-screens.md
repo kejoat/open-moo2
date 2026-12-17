@@ -44,8 +44,14 @@ The council's session needs the human in the middle of the turn, so the remake s
    and the hall of fame follow ([`hall-of-fame.md`](hall-of-fame.md)).
 
 Without a plan (the scripted `--turns` runs) a convened council is skipped with a note, as before. A refused ruling
-records the surrender, hand-over and war effects; the bodies that move colonies and ships ([`council.md`](council.md)
-section 9b) are not applied by the turn yet.
+records the surrender, hand-over and war effects, and the turn runs the bodies behind them ([`council.md`](council.md)
+sections 5 and 9b, `apply_council_bodies`): absorbed empires and handed-over stars give their colonies to the new owner,
+absorbed ships change owner (officers back to the pool), technologies go to the master, the empire is eliminated.
+**Texts (#209):** the messages carry placeholder codes the original's text decoder fills: 0x82 a number, 0x80 / 0x86 the
+leader and race of the first empire, 0x84 / 0x87 of the second, 0x88 the year (stardate / 10, a separator and the last
+digit; the separator is a comma in the other languages, *hypothesis*). Vote title: the human's votes; statements: the two
+candidates; vote message: the empire voted for and the votes; abstain message: the human's race and votes; result: the
+winner and the year. The answer menu uses message 0x1C as the title and 0x1A / 0x1B as rows (accept, refuse).
 
 **Not exact / open:** the layout is not compared with captures; the voters' speaking animation, the banners' animation and
 the chamber's 10 frames are not played; the menus are plain panels, not the original's menu pictures; the winner's

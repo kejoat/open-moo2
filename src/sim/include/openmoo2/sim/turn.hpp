@@ -135,6 +135,7 @@ struct TurnRules {
     RuleMatrix<5, 4> crew{};  // combat.crew: experience, attack, defence, boarding column by crew level
     CombatRules combat;       // the AI ratings of the data pass read the ground troop rules
     TurnSmallRules small;
+    EndgameRules endgame;  // the bodies of the council's hand-over and absorption (spies cap)
 
     [[nodiscard]] static Expected<TurnRules, std::string> from_rule_file(const RuleFile& file);
 };
@@ -295,6 +296,12 @@ struct TurnHooks {
 // `Research::gain_app` listed (design lists, star marks, the empire's colonies and sums). `state.players` must hold the
 // empire table; the generator is used by the design lists of an AI empire.
 void apply_tech_gain_effects(TurnState& state, const TurnRules& rules, const std::vector<ResearchEffect>& effects);
+
+// Runs the bodies behind the council's `star_handover` and `absorb` effects (docs/re/council.md sections 5 and 9b): the
+// colonies of an absorbed empire and of a handed-over star pass to the new owner, its ships change owner (the officers
+// go back to the pool), it gives its technologies and is eliminated. Other effects in the list are ignored. The turn
+// runs this itself after the absorb pass and the council session; it is public for the tests.
+void apply_council_bodies(TurnState& state, const TurnRules& rules, const std::vector<CouncilEffect>& effects);
 
 // Runs one end-of-turn on `state`: the 51 steps in order, then the stardate counter + 1. Every draw is logged in
 // state.draws; the generator's log pointer is reset on return. Steps whose condition is not met are listed with

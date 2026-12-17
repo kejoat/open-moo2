@@ -32,6 +32,9 @@ TurnState empty_state() {
     TurnState t;
     t.rng.set_seed(0x12345678U);
     t.stardate = 35010;
+    for (int p = 0; p < kPlayerSlotCount; ++p) {
+        t.players.w8(p, 0xE72, 0xFF);  // no empire has a master (a zeroed table would read "master = empire 0")
+    }
     return t;
 }
 
