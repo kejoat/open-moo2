@@ -1,0 +1,70 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+// The chain of screens of the end of the game (issue #207): stages follow each other, a null stage is skipped, the
+// finish step answers after the last one.
+#include "openmoo2/ui/screen_chain.hpp"
+
+#include <catch2/catch_test_macros.hpp>
+
+using namespace openmoo2;
+
+namespace {
+
+// Pops on any key; counts draws.
+class OneKey final : public ui::Screen {
+public:
+    OneKey(int id, int* drawn) : id_(id), drawn_(drawn) {}
+    [[nodiscard]] std::string_view name() const noexcept override { return "one-key"; }
+    ui::Transition handle(const ui::InputEvent& e) override {
+        return e.type == ui::InputEvent::Type::key_down ? ui::Transition::pop() : ui::Transition::stay();
+    }
+    void draw(ui::Surface&) override { *drawn_ = id_; }
+
+private:
+    int id_;
+    int* drawn_;
+};
+
+ui::InputEvent key() {
+    ui::InputEvent e;
+    e.type = ui::InputEvent::Type::key_down;
+    e.key = ui::Key::space;
+    return e;
+}
+
+}  // namespace
+
+TEST_CASE("screen chain: stages follow each other, a null stage is skipped, finish answers last", "[ui][chain]") {
+    int drawn = 0;
+    int finished = 0;
+    std::vector<ui::ScreenChain::Stage> stages;
+    stages.push_back([&drawn] { return std::make_unique<OneKey>(1, &drawn); });
+    stages.push_back([]() -> std::unique_ptr<ui::Screen> { return nullptr; });
+    stages.push_back([&drawn] { return std::make_unique<OneKey>(3, &drawn); });
+    ui::ScreenChain chain(std::move(stages), [&finished] {
+        ++finished;
+        return ui::Transition::quit();
+    });
+    ui::Surface surface;
+    chain.draw(surface);
+    CHECK(drawn == 1);
+    CHECK(chain.handle(key()).kind == ui::Transition::Kind::stay);
+    chain.draw(surface);
+    CHECK(drawn == 3);
+    CHECK(chain.stages_started() == 2);
+    CHECK(finished == 0);
+    CHECK(chain.handle(key()).kind == ui::Transition::Kind::quit);
+    CHECK(finished == 1);
+}
+
+TEST_CASE("screen chain: without a finish step the chain pops itself; an empty chain pops at the first key",
+          "[ui][chain]") {
+    int drawn = 0;
+    std::vector<ui::ScreenChain::Stage> stages;
+    stages.push_back([&drawn] { return std::make_unique<OneKey>(1, &drawn); });
+    ui::ScreenChain chain(std::move(stages));
+    CHECK(chain.handle(key()).kind == ui::Transition::Kind::pop);
+    ui::ScreenChain empty({});
+    CHECK(empty.current() == nullptr);
+    CHECK(empty.handle(key()).kind == ui::Transition::Kind::pop);
+}

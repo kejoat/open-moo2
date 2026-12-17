@@ -25,8 +25,10 @@
 #include "openmoo2/save/sidecar.hpp"
 #include "openmoo2/sim/commands.hpp"
 #include "openmoo2/sim/galaxy.hpp"
+#include "openmoo2/sim/hall_of_fame.hpp"
 #include "openmoo2/sim/new_game.hpp"
 #include "openmoo2/sim/race_rules.hpp"
+#include "openmoo2/sim/score_view.hpp"
 #include "openmoo2/sim/turn.hpp"
 #include "openmoo2/ui/input.hpp"
 #include "openmoo2/ui/screen.hpp"
@@ -83,6 +85,9 @@ struct GameEnd {
     bool over = false;
     std::string reason{};   // one sentence: which check hit
     int score_empire = -1;  // the empire whose final score the original shows, -1 = none
+    // The clips the original plays before the score screen (docs/re/videos.md "Endings"); empty = none.
+    std::optional<ui::EndingCase> ending{};
+    std::vector<int> score_empires{};  // every empire whose score screen follows, in order (several with Antares)
 };
 
 // The game's data while a save is open: the data folder and the decoded pictures, kept for the whole session.
@@ -108,6 +113,19 @@ struct Session {
     std::function<void(const GameEnd&)> game_over_hook{};
     // Sound effects that game actions asked for (a turn end): the main loop plays and clears them every frame (#206).
     std::vector<audio::Effect> pending_effects{};
+    // The end of the game (issue #207): end_turn leaves the outcome here (and the score screens' numbers in
+    // `end_scores`) for the screen that ended the turn, which shows the ending clips, the score screens and the hall of
+    // fame (open_end_of_game) and clears it. Null = the game goes on.
+    std::optional<GameEnd> game_end{};
+    std::vector<sim::ScoreView> end_scores{};
+    // The hall of fame file (the original's HOF.M2, 452 bytes); empty = kept in memory only. The program keeps it
+    // next to its settings file.
+    std::filesystem::path hall_file{};
+    // The sound sink and the video fit for the ending clips (set by run(); null = no clips are played).
+    audio::AudioSink* audio_sink = nullptr;
+    ui::VideoFit video_fit = ui::VideoFit::native;
+    // What follows the end of the game: the main menu (set by run(); empty = the end screens just close).
+    std::function<ui::Transition()> main_menu{};
     std::uint16_t viewer = 0;  // the player the screens show the game for
     // The star whose arrival report the original shows next (after NO or an outpost YES of the colonise question,
     // docs/re/colonise-question.md): consumed by the map's next prompt.
@@ -187,6 +205,16 @@ void arm_research_prompt(Session& session, ui::Screen& map);
 // The end-of-game checks of the original's turn_advance, run on the state after the turn (no human left, one empire
 // left, Antares, council winner; modes 0 and 1 only). Clears the per-empire "message shown" bytes as the original does.
 [[nodiscard]] GameEnd check_game_end(sim::TurnState& state, const sim::TurnRules& rules);
+
+// The screen sequence of the end of the game for `session.game_end` (clips of its ending, the score screen of every
+// empire in `session.end_scores`, then the hall of fame), entering each score into the hall file. `finish` is what
+// follows the last screen (the main menu in the program). Clears `session.game_end`. Errors name the missing data.
+[[nodiscard]] Expected<std::unique_ptr<ui::Screen>, std::string> open_end_of_game(
+    Session& session, std::function<ui::Transition()> finish);
+
+// The hall of fame table of the file `session.hall_file` (HALL OF FAME button of the main menu). A missing file is an
+// empty table; a broken one is an error naming the file.
+[[nodiscard]] Expected<std::unique_ptr<ui::Screen>, std::string> open_hall_of_fame(Session& session);
 
 // The nebula pictures the movement step needs (the cells of STARBG.LBX entry 9 + 4 * kind of every nebula of the
 // state's galaxy; not in a save), read from the player's data. Errors name the entry.

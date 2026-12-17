@@ -64,6 +64,8 @@
 #include "openmoo2/save/ship_design_screen.hpp"
 #include "openmoo2/save/turn_state.hpp"
 #include "openmoo2/sim/council.hpp"
+#include "openmoo2/sim/endgame.hpp"
+#include "openmoo2/sim/hall_of_fame.hpp"
 #include "openmoo2/sim/map_overlay.hpp"
 #include "openmoo2/sim/player_view.hpp"
 #include "openmoo2/sim/rule_fixes.hpp"
@@ -83,6 +85,8 @@
 #include "openmoo2/ui/races_screen.hpp"
 #include "openmoo2/ui/report_screen.hpp"
 #include "openmoo2/ui/research_screen.hpp"
+#include "openmoo2/ui/score_screen.hpp"
+#include "openmoo2/ui/screen_chain.hpp"
 #include "openmoo2/ui/screen_stack.hpp"
 #include "openmoo2/ui/settings_screen.hpp"
 #include "openmoo2/ui/ship_design_screen.hpp"
@@ -92,6 +96,8 @@
 
 namespace openmoo2::app {
 namespace {
+
+constexpr int kControlByte = 0x28;  // player record: 100 = human, else the kind of computer player
 
 // Placeholder until the main menu exists: the skeleton's test picture; Escape quits.
 class TestPatternScreen final : public ui::Screen {
@@ -727,6 +733,14 @@ Expected<std::unique_ptr<ui::Screen>, std::string> build_galaxy_map(Session& ses
             return ui::Transition::stay();
         }
         arm_research_prompt(session, **next);
+        if (session.game_end) {
+            // The game is over: clips, score screens and the hall of fame take the map's place (issue #207).
+            auto flow = open_end_of_game(session, session.main_menu);
+            if (flow) {
+                return ui::Transition::replace(std::move(*flow));
+            }
+            OPENMOO2_LOG_ERROR("app", "{}", flow.error());
+        }
         return ui::Transition::replace(std::move(*next));
     });
     return std::unique_ptr<ui::Screen>{std::move(map)};
@@ -773,30 +787,56 @@ GameEnd check_game_end(sim::TurnState& state, const sim::TurnRules& rules) {
     co.effects.clear();
     // The council port works on its own copy of the player table: lend it ours for the checks.
     std::swap(co.players, state.players);
+    const bool no_human = sim::Council(co, rules.council).humans_alive() < 1;
     const bool over = sim::Council(co, rules.council).end_check();
+    // The empires of the human players (control byte 100) decide whose clips play (docs/re/videos.md "Endings").
+    std::vector<bool> human(static_cast<std::size_t>(std::max(0, co.num_players)), false);
+    for (int p = 0; p < co.num_players; ++p) {
+        human[static_cast<std::size_t>(p)] = co.players.u8(p, kControlByte) == 100;
+    }
     std::swap(co.players, state.players);
     GameEnd end;
     end.over = over;
     for (const sim::CouncilEffect& e : co.effects) {
         switch (e.kind) {
             case sim::CouncilEffectKind::loser_clip:
-                end.reason = "no human empire is left, or another empire won";
+                end.reason = no_human ? "no human empire is left" : "another empire won";
+                end.ending = no_human ? ui::EndingCase::no_human_left : ui::EndingCase::council_won_by_other;
                 break;
             case sim::CouncilEffectKind::win_clip:
                 end.reason = "at most one empire is left";
+                end.ending = ui::EndingCase::last_player_standing;
                 break;
             case sim::CouncilEffectKind::antares_clips:
                 end.reason = "an empire took the last enemy's home star";
+                end.ending = ui::EndingCase::antaran_homeworld;
                 break;
-            case sim::CouncilEffectKind::score:
-                end.score_empire = e.v.empty() ? -1 : e.v.front();
+            case sim::CouncilEffectKind::score: {
+                const int who = e.v.empty() ? -1 : e.v.front();
+                if (end.score_empire < 0) {
+                    end.score_empire = who;
+                }
+                if (who >= 0) {
+                    end.score_empires.push_back(who);
+                }
                 break;
+            }
             default:
                 break;
         }
     }
     if (over && end.reason.empty()) {
         end.reason = "the council ruling is accepted";
+        end.ending = ui::EndingCase::council_self_turn_end;
+    }
+    // The Antares clips play only for a human empire that took the star.
+    if (end.ending == ui::EndingCase::antaran_homeworld) {
+        const bool any_human = std::any_of(end.score_empires.begin(), end.score_empires.end(), [&](int who) {
+            return who >= 0 && static_cast<std::size_t>(who) < human.size() && human[static_cast<std::size_t>(who)];
+        });
+        if (!any_human) {
+            end.ending.reset();
+        }
     }
     co.effects.clear();
     return end;
@@ -1187,6 +1227,28 @@ void arm_research_prompt(Session& session, ui::Screen& map) {
     }
 }
 
+namespace {
+
+// The numbers of the score screens for the empires that ended the game (docs/re/council.md section 9a); the race-pick
+// cost record is the player's own data (RACESTUF entry 6), zero costs without a data folder.
+void prepare_end_of_game(Session& session, const sim::TurnState& state, const GameEnd& end) {
+    session.game_end = end;
+    session.end_scores.clear();
+    std::array<std::uint8_t, 64> costs{};
+    if (session.files) {
+        if (auto entry = session.files->entry("RACESTUF.LBX", 6)) {
+            std::copy_n(entry->begin(), std::min<std::size_t>(entry->size(), costs.size()), costs.begin());
+        } else {
+            OPENMOO2_LOG_WARN("app", "score: race cost record not read ({}), the score uses zero costs", entry.error());
+        }
+    }
+    for (const int who : end.score_empires) {
+        session.end_scores.push_back(sim::make_score_view(state, session.rules->endgame, costs, who));
+    }
+}
+
+}  // namespace
+
 std::string end_turn(Session& session) {
     OPENMOO2_LOG_SCOPE("app::end_turn", "save={}", session.save_name);
     if (!session.save || !session.rules) {
@@ -1269,10 +1331,9 @@ std::string end_turn(Session& session) {
     ++session.revision;
     session.pending_effects.push_back(audio::Effect::new_turn);
     if (end.over) {
-        OPENMOO2_LOG_WARN("app",
-                          "the game is over after this turn ({}; final score of empire {}); the score screen and the "
-                          "end clips are not ported, the game goes on",
-                          end.reason, end.score_empire);
+        OPENMOO2_LOG_WARN("app", "the game is over after this turn ({}; final score of empire {})", end.reason,
+                          end.score_empire);
+        prepare_end_of_game(session, *state, end);
         if (session.game_over_hook) {
             session.game_over_hook(end);
         }
@@ -2032,6 +2093,123 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_colony_screen(Session& s
     return std::unique_ptr<ui::Screen>{std::move(screen)};
 }
 
+namespace {
+
+// The hall of fame of the session's file: a missing file (or no file) is an empty table, a broken one is logged and
+// also an empty table, so a damaged file never keeps the player from the end of the game.
+sim::HallOfFame load_hall(const Session& session) {
+    sim::HallOfFame hall;
+    if (session.hall_file.empty()) {
+        return hall;
+    }
+    std::ifstream in(session.hall_file, std::ios::binary);
+    if (!in) {
+        return hall;
+    }
+    const std::vector<std::uint8_t> bytes{std::istreambuf_iterator<char>(in), {}};
+    auto parsed = sim::HallOfFame::parse(bytes);
+    if (!parsed) {
+        OPENMOO2_LOG_WARN("app", "'{}' is ignored: {}", log::path_str(session.hall_file), parsed.error());
+        return hall;
+    }
+    return std::move(*parsed);
+}
+
+void save_hall(const Session& session, const sim::HallOfFame& hall) {
+    if (session.hall_file.empty()) {
+        return;
+    }
+    std::error_code ec;
+    std::filesystem::create_directories(session.hall_file.parent_path(), ec);
+    const std::vector<std::uint8_t> bytes = hall.serialize();
+    std::ofstream out(session.hall_file, std::ios::binary | std::ios::trunc);
+    out.write(reinterpret_cast<const char*>(bytes.data()),  // NOLINT(cppcoreguidelines-pro-type-reinterpret-cast)
+              static_cast<std::streamsize>(bytes.size()));
+    if (!out) {
+        OPENMOO2_LOG_WARN("app", "hall of fame: cannot write '{}'", log::path_str(session.hall_file));
+    }
+}
+
+}  // namespace
+
+Expected<std::unique_ptr<ui::Screen>, std::string> open_hall_of_fame(Session& session) {
+    OPENMOO2_LOG_SCOPE("app::open_hall_of_fame", "file={}", log::path_str(session.hall_file));
+    if (!session.assets) {
+        return Unexpected<std::string>{"hall of fame: no data folder is open"};
+    }
+    auto art = ui::load_hall_art(*session.assets);
+    if (!art) {
+        return Unexpected<std::string>{art.error()};
+    }
+    return std::unique_ptr<ui::Screen>{std::make_unique<ui::HallScreen>(load_hall(session), std::move(*art))};
+}
+
+Expected<std::unique_ptr<ui::Screen>, std::string> open_end_of_game(Session& session,
+                                                                    std::function<ui::Transition()> finish) {
+    OPENMOO2_LOG_SCOPE("app::open_end_of_game", "scores={}", session.end_scores.size());
+    if (!session.game_end) {
+        return Unexpected<std::string>{"end of the game: the game is not over"};
+    }
+    if (!session.assets || !session.files) {
+        session.game_end.reset();
+        return Unexpected<std::string>{"end of the game: no data folder is open"};
+    }
+    const GameEnd end = *session.game_end;
+    const std::vector<sim::ScoreView> scores = std::move(session.end_scores);
+    session.game_end.reset();
+    session.end_scores.clear();
+    auto score_art = ui::load_score_art(*session.assets);
+    if (!score_art) {
+        return Unexpected<std::string>{score_art.error()};
+    }
+    auto hall_art = ui::load_hall_art(*session.assets);
+    if (!hall_art) {
+        return Unexpected<std::string>{hall_art.error()};
+    }
+    std::vector<ui::ScreenChain::Stage> stages;
+    // 1. The ending clips of the outcome (docs/re/videos.md "Endings"), when the program has a sound sink.
+    if (end.ending && session.audio_sink != nullptr) {
+        auto steps = ui::ending_steps(*end.ending);
+        if (!steps.empty()) {
+            content::DataFiles& files = *session.files;
+            audio::AudioSink& sink = *session.audio_sink;
+            const ui::VideoFit fit = session.video_fit;
+            stages.push_back([steps = std::move(steps), &files, &sink, fit]() -> std::unique_ptr<ui::Screen> {
+                return std::make_unique<ui::VideoSequenceScreen>(steps, make_video_loader(files, sink), fit);
+            });
+        }
+    }
+    // 2. A score screen per empire, each entered into the hall of fame first (the original enters it before it shows
+    // the message that follows the first click).
+    sim::HallOfFame hall = load_hall(session);
+    for (const sim::ScoreView& view : scores) {
+        sim::HallEntry entry;
+        entry.leader = view.leader;
+        entry.score = static_cast<std::int16_t>(view.parts.score);
+        entry.race = static_cast<std::int16_t>(view.race);
+        entry.difficulty = static_cast<std::uint8_t>(std::clamp(view.difficulty, 0, 4));
+        entry.race_name = view.race_name;
+        const sim::HallOfFame::Outcome outcome = hall.insert(entry, view.cheated);
+        OPENMOO2_LOG_INFO("app", "hall of fame: empire {} scored {}: {}", view.empire, entry.score,
+                          outcome.inserted ? "entered" : "not entered");
+        std::string message;
+        if (outcome.message != sim::HallMessage::none) {
+            const std::string& format =
+                outcome.message == sim::HallMessage::best ? (*score_art)->best_message : (*score_art)->good_message;
+            message = format_game_text(format, std::array<FormatArg, 1>{std::string_view{view.leader}});
+        }
+        stages.push_back([view, art = *score_art, message]() -> std::unique_ptr<ui::Screen> {
+            return std::make_unique<ui::ScoreScreen>(view, art, std::function<ui::Transition()>{}, message);
+        });
+    }
+    save_hall(session, hall);
+    // 3. The table.
+    stages.push_back([hall, art = *hall_art]() -> std::unique_ptr<ui::Screen> {
+        return std::make_unique<ui::HallScreen>(hall, art);
+    });
+    return std::unique_ptr<ui::Screen>{std::make_unique<ui::ScreenChain>(std::move(stages), std::move(finish))};
+}
+
 ui::VideoLoader make_video_loader(content::DataFiles& files, audio::AudioSink& sink) {
     return [&files, &sink](std::string_view clip) -> Expected<std::unique_ptr<ui::VideoPlayer>, std::string> {
         const auto path = files.file_path(std::format("{}.LBX", clip));
@@ -2160,6 +2338,17 @@ int run(const Options& cli_options) {
     }
     std::size_t next_event = 0;
     Session session;
+    if (!settings_file.empty()) {
+        session.hall_file = settings_file.parent_path() / "HOF.M2";  // the hall of fame lives next to the settings
+    }
+    session.main_menu = [&options, &session]() -> ui::Transition {
+        auto menu = open_main_menu(options, session);
+        if (!menu) {
+            OPENMOO2_LOG_WARN("app", "no main menu after the end of the game: {}", menu.error());
+            return ui::Transition::quit();
+        }
+        return ui::Transition::replace(std::move(*menu));
+    };
     session.game_mode =
         options.presentation == Presentation::classic ? save::SidecarMode::classic : save::SidecarMode::modern;
     auto rules = load_rules(options);
@@ -2351,10 +2540,25 @@ int run(const Options& cli_options) {
         sink = std::make_unique<audio::VolumeSink>(std::move(device), comfort.effects_volume);
     }
     auto& volume_sink = static_cast<audio::VolumeSink&>(*sink);
+    session.audio_sink = sink.get();
+    session.video_fit = options.presentation == Presentation::modern && options.video_letterbox
+                            ? ui::VideoFit::letterbox
+                            : ui::VideoFit::native;
     ui::ScreenStack stack;
     stack.set_fade_speed(comfort.fade_speed);
     stack.set_animation_speed(comfort.animation_speed);
     stack.push(std::move(base));
+    if (session.game_end) {
+        // A scripted run (--turns) that ended the game: the end screens come up at once.
+        auto flow = open_end_of_game(session, session.main_menu);
+        if (flow) {
+            stack.push(std::move(*flow));
+            research.reset();
+            colony.reset();
+        } else {
+            report_error(flow.error());
+        }
+    }
     if (research) {
         stack.push(std::move(research));
     }

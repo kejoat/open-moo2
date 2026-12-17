@@ -315,6 +315,14 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_main_menu(const Options&
             if (button == ui::MenuButton::quit_game) {
                 return ui::Transition::quit();
             }
+            if (button == ui::MenuButton::hall_of_fame) {
+                auto hall = open_hall_of_fame(session);
+                if (!hall) {
+                    OPENMOO2_LOG_WARN("app", "{}", hall.error());
+                    return ui::Transition::stay();
+                }
+                return ui::Transition::push(std::move(*hall));
+            }
             if (button != ui::MenuButton::new_game) {
                 return ui::Transition::stay();  // the other buttons are not made yet
             }

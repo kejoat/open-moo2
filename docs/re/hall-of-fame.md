@@ -1,0 +1,80 @@
+# Score screen, hall of fame and the end-of-game sequence (issue #207)
+
+Status 2026-12-17, 1.31 English `ORION2.EXE`. Marks: *live* = seen in the running original (headless DOSBox, saves
+with the end state written into the player record, captures compared pixel by pixel); *static* = read from the code.
+Rules and numbers of the score: [`council.md`](council.md) section 9. Clips: [`videos.md`](videos.md). Names are ours
+([`labels.csv`](labels.csv)); no texts of the game are given here, the screens read them from the player's data.
+
+## 1. The sequence after a game-ending turn (static + live)
+
+The turn routine's end check ([`council.md`](council.md) section 6) hits; for the outcome the original plays its
+clips (the remake: `ui::ending_steps`), then runs the score routine for the empire named by the check (`score_screen`
+0x9F712): it builds the score screen, shows it and waits for a click (*live*), enters the score into the hall of fame,
+shows one message in a box over the score screen (the box of the planets list's warnings, *live*) and, after the next
+click, the hall of fame table; a last click ends it and the game returns to the main menu. The remake builds the same
+sequence as one `ui::ScreenChain` (`app::open_end_of_game`): clips (only when a sound sink exists), one score screen per
+empire in the end check's score list, the table, then the main menu.
+
+## 2. The score screen (SCORE.LBX, live)
+
+Entry 0 = the picture with its palette (640 x 480; the title plate "hall of fame" is part of it), entry 1 = the red cross
+(42 x 48), entries 2 .. 14 = the portraits of the 13 races (40 x 46), entry 15 = the table's picture, entry 16 = the
+pointer. Rows (font 4, text colours = font colour set 4 with palette colours 0xD0 (slot 0), 0xD2 (slots 1, 3..7) and
+0xD1 (slot 2), horizontal spacing 1 where the font table says 2; the dots use the set (0xD0, 0xD1), i.e. the dimmer
+orange), left edge x 144, values right-aligned at x 500, a dot every 3 pixels from 4 pixels after the label up to the
+number:
+
+| Row | H string | Value | Condition |
+|---|---|---|---|
+| turns | 0x15E ("%d" = stardate - 35000) | time part | always |
+| people | 0x15C ("%d" = inhabitants) | people part | always; below it up to 16 icons |
+| eliminated | 0x158 none, 0x159 one, 0x15A "%d" | conquest part | always; one box per eliminated empire |
+| captured | 0x154 one, 0x155 "%d" | captured part | always; below it up to 16 icons |
+| technology | 0x15D | tech part | always |
+| Orion | 0x15B | Orion part | always |
+| Antares | 0x153 | Antares part | always |
+| council | 0x156 | council part | only when the part is above 0 |
+| total | 0x157 | the final score (after the race modifier) | always; a three-row rule over the number |
+
+Row tops (pixels): 143, +22, +45, +67, +45, +17, +17, +17, (+17 when the council row shows), then +23 for the total.
+The H strings are the game's message pool ([`labels.csv`](labels.csv) `message_text`), the same table the HStrings
+reader serves.
+
+* **People icons:** `RACEICON.LBX` entry `race * 13 + 2 * job + 1` (28 x 28, the colony screen's population icons),
+  22 pixels apart from x 141; per race `(n * 160 / people + 5) / 10` icons, at most 16 in all (a race below a tenth of
+  the people gets none), the icon list is shuffled with the game's random generator (so a capture is never equal
+  twice) and each icon is a farmer, worker or scientist picture. The remake groups by race and cycles the jobs.
+* **Captured icons:** the gold icons (`RACEICON.LBX` entry `race * 13 + 12`) of the conquered inhabitants; the original
+  mixes races, the remake draws its own race's icon.
+* **Eliminated boxes:** the portrait of the empire's race (40 x 46) at +2, +2 in a box of 43 x 49 pixels at x 140 + 44 k
+  (outer ring (27, 26, 22), inner ring (13, 13, 12), 6-bit colours), the red cross at +1, +1, the stardate word
+  as `stamp / 10 "." stamp % 10` at the top and the empire's leader name at the bottom, small font (1), bright orange.
+
+*Verification* (live 2026-12-17; the capture and the save are local files, never committed): 640 x 480 pixels,
+7 of 10 rows exact; the data-gated test `tests/ui/score_screen_data_test.cpp` (`OPENMOO2_SCORE_CASES`) compares with
+`max_differ`: about 640 of 307,200 pixels differ in the eliminated boxes (the dark ground the original draws behind the
+small texts) and the icon rows are excluded.
+
+## 3. The hall of fame table (SCORE.LBX entry 15, live)
+
+Ten rows, the highest score first: row k at y 135 + 29 k; leader name at x 164, race name at x 292 (1 pixel lower),
+difficulty word at x 364 (1 pixel lower; E strings 545, 280, 190, 318, 328 for difficulty 0 .. 4), score right-aligned
+at x 501; font 4, colour set (0xEF, 0xF4); the rank numbers are part of the picture. The original pulses the colour of the
+row just entered (not drawn). *Live*: 99.5 percent of the pixels equal, the rest are one-pixel row differences.
+
+## 4. The file `HOF.M2` (static + live)
+
+452 bytes in the game folder (the original writes it when the score screen ends; it was found there after a run):
+word 0x82 (the marker), 10 leader names (20 bytes each, from +2), 10 score words (+202), 10 race words (+222),
+10 difficulty bytes (+242), 10 race names (20 bytes each, +252). The table is kept in ascending score order
+(a load sorts it through the C library's sort; the tie order is not known, the remake uses a stable sort). A missing or
+broken file makes the original fill the table with ten default entries drawn at random from a name list of its own
+program: the remake shows an empty table (no name list of the game is copied) and a score enters as in the rule below.
+
+**Entering a score** (`sim::HallOfFame::insert`): the last entry (ascending order) whose score is at most the new one
+is the place; every entry below it moves down one place (the lowest drops out) and the new one is stored there; a score
+below every entry changes nothing. The message after the first click is H string 39 when the score is not below the
+best entry (a new best), else 40; both take the leader's name. A set cheat byte (player +0xE69) enters nothing and shows
+no message. The main menu's HALL OF FAME button shows the same table (`app::open_hall_of_fame`).
+
+Remake file: `HOF.M2` next to the settings file (headless runs without a settings file keep it in memory only).
