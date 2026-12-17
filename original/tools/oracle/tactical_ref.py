@@ -47,7 +47,7 @@ NOOP = {
     0x249F9: 'text copy from the LBX files (shown only)', 0xA62E0: 'text box set-up (boarding result)',
     0xA5EBF: 'text box (boarding result)', 0xA94A1: 'damage numbers drawn until done', 0xA9223: 'damage numbers drawn', 0x1171AB: 'input poll (nothing pressed)', 0x12C2A0: 'frame timer start', 0xA8197: 'beam effect (saves and restores the random state)',
     0x12B79D: 'palette from a picture', 0x131F7B: 'palette refresh (waits for the display retrace)',
-    0x30062: 'one combat record drawn', 0x12F578: 'picture frame into a bitmap', 0x130098: 'bitmap drawn line by line', 0x1320E9: 'colour remap table set',
+    0x30062: 'one combat record drawn', 0x32B26: 'one ship drawn into a bitmap', 0x12F578: 'picture frame into a bitmap', 0x130098: 'bitmap drawn line by line', 0x1320E9: 'colour remap table set',
 }
 
 
