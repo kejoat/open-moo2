@@ -421,7 +421,8 @@ void treaty_values_step(TurnState& ts, const TurnSmallRules& rules, const std::f
         if (owner < 0 || owner >= ts.num_players) {
             continue;
         }
-        const int n = std::clamp<int>(ts.colonies.u8(c, 0x0A), 0, 25);
+        // every pop counts (the list has room for 42; a colony can hold more than 25, turn 99 of the no-contact run)
+        const int n = std::clamp<int>(ts.colonies.u8(c, 0x0A), 0, 42);
         int own = 0, all = 0;
         for (int k = 0; k < n; ++k) {
             const std::uint32_t e = ts.colonies.u32(c, 0x0C + 4 * k);
