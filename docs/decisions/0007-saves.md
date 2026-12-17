@@ -63,4 +63,6 @@ changed in 1.50.25 and stores the patch's config (third-party claim). The save l
   original's limits is written back as a 1.31 file (byte-identical for an unchanged import) plus a sidecar with its
   settings. The 1.50.25+ layout stays a later, best-effort import (owner, C4).
 - **In the program:** Modern games are written in the Remake format, Classic games as the original's file plus sidecar;
-  `--load` reads both by content. An original save without a sidecar still loads as Classic.
+  `--load` reads both by content. In a Classic run an original save stays an original save; in a Remake run it is
+  imported on load (rule choice offered once if it has no sidecar; first save is a `.omsave` of its own, never over the
+  original; a file of another size, e.g. 1.50.25+, is refused with a message; #203, docs/design/remake-save.md).
