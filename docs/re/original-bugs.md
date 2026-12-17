@@ -61,6 +61,7 @@ Columns: **Where** (own label or area), **Original does**, **Mark**, **Classic N
 | L6 | galaxy generator lane test and home-reach loop (`galaxy-generator.md`) | Two stars at the same spot (lane test) or a star that cannot move closer to the home star never end | hypothesis | `GenError` | `fix.galaxy.endless_loops` (re-roll the star position) | y |
 | L7 | combat, missile / beam hit loop on a stack (`combat.md` 4, 7d, 13) | A stack whose unit has 0 hit points never leaves the damage loop (not reachable with armour; a divide fault in the draw routine) | static + oracle | `fault()`, loop ends | `fix.combat.zero_hp_stack` | y |
 | L8 | combat, stack following itself (`combat.md` 7e) | A stack whose target is itself never returns from the move routine | static | not guarded: the port's retarget hook (stand-in) never produces it (hypothesis) | `fix.combat.self_following_stack` | y |
+| L9 | tactical combat, the computer player's fire loop (`tactical-ai.md` 4) | a fire target that is dead but not removed (only an invented state, a ship dead from the start, has one) is chosen again and again and the slot loop never ends | static (model on invented states) | guard: the battle stops (`unsupported`) after 10000 passes | none needed | - |
 
 ### 2.2 Undefined values, stack leftovers, out-of-range reads
 
