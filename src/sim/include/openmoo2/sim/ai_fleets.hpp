@@ -61,8 +61,8 @@ struct AiFleetEnv {
     const DesignRules* design = nullptr;
     const CombatRules* combat = nullptr;
     const ResearchRules* research = nullptr;
-    int stardate = 35000;         // 0x18AFD8: a new monster's +0x61 takes its low word
-    std::string monster_name{};   // the text the monster design copies (player's data, never in the rules)
+    int stardate = 35000;        // 0x18AFD8: a new monster's +0x61 takes its low word
+    std::string monster_name{};  // the text the monster design copies (player's data, never in the rules)
     std::function<void(int, int)> declare_war{};  // Diplomacy::declare_war(a, b); empty: only the effect is recorded
 };
 
@@ -130,9 +130,7 @@ public:
     using Colonisable = AiFreePlanet;
 
     // ---- state for tests and the case comparison ----
-    void set_empire(int p) { p_ = p; }
     [[nodiscard]] std::vector<Colonisable>& colonisable() { return colonisable_; }
-    [[nodiscard]] std::array<std::uint8_t, 72 * 10>& star_marks() { return star_marks_; }
     [[nodiscard]] std::array<std::uint8_t, 72>& monster_at() { return monster_at_; }
     // attack part: one fleet's target choice (0xD94B3); `target` = the invasion plan's 10-byte structure or null
     void attack_from(int star, std::array<std::uint8_t, 10>* target, int kind, int x);
@@ -226,7 +224,7 @@ private:
     void drop_hopeless(std::vector<Threat>& recs, bool weak);
     void assign_defenders(std::vector<Threat>& recs, const StarIndex& index, bool weak);
     [[nodiscard]] int fleet_strength_at(int ship, int mask, int star);
-    [[nodiscard]] std::pair<int, int> turns_with_stop(int owner, int a, int b, bool any_star);
+    [[nodiscard]] std::pair<int, int> turns_and_hop(int owner, int a, int b, bool any_star);
     [[nodiscard]] std::pair<int, int> ship_turns(int ship, int star);
     [[nodiscard]] int ship_destination(int ship) const;
     [[nodiscard]] std::uint32_t at_star(int star, int e, int foe, int turn) const;
