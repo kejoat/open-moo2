@@ -156,7 +156,7 @@ Expected<BuildScreenView, std::string> build_screen_view(TurnState& state, const
     }
 
     // The REFIT popups: the ships waiting at the star and the design slots they can take.
-    if (v.design_buttons) {
+    {
         DesignState ds;
         ds.players = st.players;
         ds.ships = st.ships;
@@ -181,7 +181,7 @@ Expected<BuildScreenView, std::string> build_screen_view(TurnState& state, const
                     static_cast<std::int32_t>(sd.cost_of_design(owner, sd.slot_copy(owner, k)));
             }
         }
-        for (int s = 0; s < st.num_ships && s < kShipSlotCount; ++s) {
+        for (int s = 0; v.design_buttons && s < st.num_ships && s < kShipSlotCount; ++s) {
             if (st.ships.i8(s, 0x63) != owner || st.ships.u8(s, 0x64) >= 3 || st.ships.i16(s, 0x65) != v.star ||
                 st.ships.u8(s, 0x11) != 0) {
                 continue;
@@ -216,6 +216,22 @@ Expected<BuildScreenView, std::string> build_screen_view(TurnState& state, const
     {
         const int colour = st.players.u8(owner, 0x26);
         v.viewer_colour = static_cast<std::uint8_t>(colour);
+    }
+    for (const std::int16_t q : v.queue) {
+        const int s = -(q + 100);
+        if (q > -100 || s >= kShipSlotCount) {
+            continue;
+        }
+        QueueShip qs;
+        qs.code = q;
+        for (int i = 0; i < kDesignRecordBytes; ++i) {
+            qs.design[static_cast<std::size_t>(i)] = static_cast<std::uint8_t>(st.ships.u8(s, i));
+        }
+        qs.picture = static_cast<std::uint8_t>(st.ships.u8(s, 0x5C));
+        const int origin = st.ships.i8(s, 0x5D);
+        qs.colour = static_cast<std::uint8_t>(origin >= 8 || origin < 0 ? 8 : st.players.u8(origin, 0x26));
+        qs.refit = st.ships.u8(s, 0x64) == 4;
+        v.queue_ships.push_back(qs);
     }
 
     // Facts of every code the lists and the queue show.

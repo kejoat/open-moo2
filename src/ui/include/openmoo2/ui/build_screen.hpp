@@ -71,6 +71,8 @@ struct BuildScreenTexts {
     // Name of a queue code: a building (tech name table), a special item (E strings), a design (the player's design
     // name) or a ship under construction (the ship record's name).
     [[nodiscard]] std::string item_name(const sim::BuildScreenView& view, std::int16_t code) const;
+    // The text of a queue slot: like item_name, a ship being refitted reads "refit ship <name>".
+    [[nodiscard]] std::string queue_name(const sim::BuildScreenView& view, std::int16_t code) const;
     // The planet name of the title: the star's name and the numeral, "I" shown as the word of H string 160.
     [[nodiscard]] std::string planet_name(const sim::BuildScreenView& view) const;
 };
@@ -106,6 +108,7 @@ struct BuildScreenArt {
     std::map<std::int16_t, std::string> descriptions{};  // by queue code: the item descriptions, preloaded
     std::shared_ptr<const ConfirmBoxArt> confirm{};
     std::shared_ptr<const NoticeBoxArt> notice{};
+    std::map<std::size_t, std::shared_ptr<const render::Sprite>> ship_icons{};  // SHIPS.LBX entries, remapped gray
     std::shared_ptr<const RefitPopupArt> refit_popups{};  // the REFIT popups (loaded when the screen has the buttons)
 };
 
@@ -168,6 +171,7 @@ private:
     void cancel();
 
     sim::BuildScreenView view_;
+    std::vector<std::int16_t> committed_refits_{};  // refit items that were in the queue when the screen opened
     std::shared_ptr<const sim::BuildScreenView> popup_view_{};  // the view the REFIT popups read (a copy)
     std::shared_ptr<const BuildScreenArt> art_;
     Commit commit_;

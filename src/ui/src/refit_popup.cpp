@@ -29,7 +29,7 @@ constexpr std::size_t kEGotoDesign = 0x320;
 constexpr std::size_t kEPickDesign = 0x321;
 constexpr std::size_t kEGotoHint = 0x322;
 constexpr std::size_t kEWrongSize = 0x323;
-constexpr std::size_t kEShortNoYard = 0x18B;    // text in a cell: no yard
+constexpr std::size_t kEShortNoYard = 0x18B;       // text in a cell: no yard
 constexpr std::size_t kEShortCaptured = 0xD8;      // text in a cell: captured ship
 constexpr std::size_t kEShortSpecialUnit = 0x16A;  // text in a cell: the special unit
 constexpr std::size_t kHCrewFirst = 138;           // + crew level
@@ -55,6 +55,20 @@ render::Rect refit_design_row_rect(int row) noexcept {
     const std::int32_t top = ((row + 1) * 179) / 8 + 49;
     const std::int32_t bottom = ((row + 2) * 179) / 8 + 48;
     return {kRefitDesignRowX, top, 478 - kRefitDesignRowX + 1, bottom - top + 1};
+}
+
+render::Sprite ship_icon_sprite(const render::Sprite& raw) {
+    render::Sprite copy = raw;
+    for (std::uint8_t& v : copy.bytes) {
+        if (v >= 1 && v <= 31) {
+            v = static_cast<std::uint8_t>(0x50 + v);
+        } else if (v >= 0xC0 && v < 0xD0) {
+            v = static_cast<std::uint8_t>(0x51 + 2 * (v - 0xC0));
+        } else if (v >= 0xD0 && v < 0xE0) {
+            v = static_cast<std::uint8_t>(0x51 + 2 * (v - 0xD0));
+        }
+    }
+    return copy;
 }
 
 Expected<std::shared_ptr<const RefitPopupArt>, std::string> load_refit_popup_art(Assets& assets,
@@ -84,16 +98,7 @@ Expected<std::shared_ptr<const RefitPopupArt>, std::string> load_refit_popup_art
             continue;
         }
         if (auto sprite = load(kShipsArchive, entry)) {
-            render::Sprite copy = *sprite;
-            for (std::uint8_t& v : copy.bytes) {
-                if (v >= 1 && v <= 31) {
-                    v = static_cast<std::uint8_t>(0x50 + v);
-                } else if (v >= 0xC0 && v < 0xD0) {
-                    v = static_cast<std::uint8_t>(0x51 + 2 * (v - 0xC0));
-                } else if (v >= 0xD0 && v < 0xE0) {
-                    v = static_cast<std::uint8_t>(0x51 + 2 * (v - 0xD0));
-                }
-            }
+            render::Sprite copy = ship_icon_sprite(*sprite);
             art->ships.emplace(entry, std::make_shared<const render::Sprite>(std::move(copy)));
         }
     }

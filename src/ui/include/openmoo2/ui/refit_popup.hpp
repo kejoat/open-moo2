@@ -68,6 +68,10 @@ struct RefitPopupArt {
 [[nodiscard]] Expected<std::shared_ptr<const RefitPopupArt>, std::string> load_refit_popup_art(
     Assets& assets, const sim::BuildScreenView& view);
 
+// The small ship picture the original draws (REFIT popup cells, the build screen's item picture): the picture's colours
+// 1..31 and the two 16-colour ranges at 0xC0 and 0xD0 are replaced by the gray ramp from 0x51 on.
+[[nodiscard]] render::Sprite ship_icon_sprite(const render::Sprite& raw);
+
 // SHIPS.LBX entry of a ship picture: its empire's colour * 50 + the picture byte.
 [[nodiscard]] std::size_t refit_ship_entry(std::uint8_t colour, std::uint8_t picture) noexcept;
 

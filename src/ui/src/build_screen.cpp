@@ -9,6 +9,7 @@
 #include "openmoo2/core/game_format.hpp"
 #include "openmoo2/render/paragraph.hpp"
 #include "openmoo2/sim/building_rules.hpp"
+#include "openmoo2/ui/design_info.hpp"
 #include "openmoo2/ui/refit_popup.hpp"
 #include "openmoo2/ui/wrapped_text.hpp"
 
@@ -16,7 +17,8 @@ namespace openmoo2::ui {
 namespace {
 
 constexpr render::Point kBuildSpyCentre{244, 56};
-constexpr std::int16_t kDesignSlotFirst = -50;  // queue codes -50 .. -99 are the empire's design slots
+constexpr render::Point kBuildInfoAt{212, 114};  // the design data of a ship item
+constexpr std::int16_t kDesignSlotFirst = -50;   // queue codes -50 .. -99 are the empire's design slots
 
 constexpr std::string_view kBuildArchive = "COLBLDG.LBX";
 constexpr std::size_t kFrameEntry = 0;
@@ -39,7 +41,9 @@ constexpr std::size_t kCostFormat = 0xF2;
 constexpr std::size_t kUpkeepFormat = 0x16F;
 constexpr std::size_t kBuildTimeFormat = 0xD3;
 constexpr std::size_t kTurnsLeftFormat = 0x220;
-constexpr std::size_t kPrimeWord = 0xA0;  // H string: shown instead of the numeral "I"
+constexpr std::size_t kRefitDeleteQuestion = 0x213;  // taking a refit out of the queue deletes the ship
+constexpr std::size_t kRefitShipWord = 0x1BD;        // "refit ship", before the ship's name in the queue
+constexpr std::size_t kPrimeWord = 0xA0;             // H string: shown instead of the numeral "I"
 constexpr int kMainTextTradeGoods = 12;
 constexpr int kMainTextHousing = 13;
 
@@ -251,6 +255,16 @@ std::string BuildScreenTexts::item_name(const sim::BuildScreenView& view, std::i
     return special != 0 ? e_string(special) : std::string{};
 }
 
+std::string BuildScreenTexts::queue_name(const sim::BuildScreenView& view, std::int16_t code) const {
+    const std::string name = item_name(view, code);
+    for (const sim::QueueShip& s : view.queue_ships) {
+        if (s.code == code && s.refit) {
+            return std::format("{} {}", e_string(kRefitShipWord), name);
+        }
+    }
+    return name;
+}
+
 std::string BuildScreenTexts::planet_name(const sim::BuildScreenView& view) const {
     const std::string place = view.planet_numeral == "I" ? h_string(kPrimeWord) : view.planet_numeral;
     return std::format("{} {}", view.star_name, place);
@@ -367,6 +381,23 @@ Expected<std::shared_ptr<const BuildScreenArt>, std::string> load_build_screen_a
     for (const std::int16_t q : view.queue) {
         describe(q);
     }
+    const auto icon = [&](std::uint8_t colour, std::uint8_t picture) {
+        const std::size_t entry = refit_ship_entry(colour, picture);
+        if (art->ship_icons.contains(entry)) {
+            return;
+        }
+        if (auto sprite = assets.sprite("SHIPS.LBX", entry)) {
+            art->ship_icons.emplace(entry, std::make_shared<const render::Sprite>(ship_icon_sprite(**sprite)));
+        }
+    };
+    for (const sim::RefitDesign& d : view.refit_designs) {
+        if (d.named) {
+            icon(view.viewer_colour, d.record[0x5C]);
+        }
+    }
+    for (const sim::QueueShip& s : view.queue_ships) {
+        icon(s.colour, s.picture);
+    }
     if (view.design_buttons && view.refit_known) {
         if (auto refit = load_refit_popup_art(assets, view)) {
             art->refit_popups = *refit;
@@ -433,7 +464,7 @@ void draw_queue(Surface& surface, const BuildScreenArt& art, const sim::BuildScr
         }
         draw_centred(surface, *art.fonts, ts, kBuildQueueCentreX,
                      kBuildQueueTextTop + kBuildQueueSlotPitch * static_cast<std::int32_t>(i),
-                     art.texts.item_name(view, code), kBuildQueueTextWidth);
+                     art.texts.queue_name(view, code), kBuildQueueTextWidth);
     }
 }
 
@@ -451,12 +482,22 @@ void draw_selection(Surface& surface, const BuildScreenArt& art, const sim::Buil
     draw_left(surface, fonts, make_style(fonts, 4, kBright), {kBuildPanelX, line_y()}, art.texts.item_name(view, code),
               kBuildPanelTitleWidth);
     line += 2;
-    const render::TextStyle ts = make_style(fonts, 4, kBright);
+    // The lines of a ship item are set in the smaller font (seen on the captures).
+    const bool ship_item = code <= kDesignSlotFirst && code > kDesignSlotFirst - 5 || code <= -100;
+    render::TextStyle ts = make_style(fonts, ship_item ? 3 : 4, kBright);
+    if (ship_item) {
+        ts.hspace = 1;
+    }
     const sim::BuildItemFacts* facts = view.find_facts(code);
     const std::int32_t cost = facts != nullptr ? facts->cost : 0;
     const auto put = [&](std::size_t format, std::int32_t value) {
         const std::string text = format_game_text(art.texts.e_string(format), std::array<FormatArg, 1>{value});
-        draw_left(surface, fonts, ts, {kBuildPanelX, line_y()}, text, kBuildPanelTitleWidth);
+        if (ship_item) {  // the wrapped-text printer: a space advances by its glyph only
+            draw_wrapped_text(surface, fonts, ts, {kBuildPanelX, line_y()}, kBuildPanelTitleWidth, 13, text,
+                              TextAlign::justified);
+        } else {
+            draw_left(surface, fonts, ts, {kBuildPanelX, line_y()}, text, kBuildPanelTitleWidth);
+        }
         ++line;
     };
     put(kCostFormat, cost);
@@ -482,6 +523,35 @@ void draw_selection(Surface& surface, const BuildScreenArt& art, const sim::Buil
         surface.set_clip(kWholeScreen);
         surface.draw(*art.spy_picture, {kBuildSpyCentre.x - art.spy_picture->size.w / 2,
                                         kBuildSpyCentre.y - art.spy_picture->size.h / 2});
+    }
+    // A design slot or a ship in the queue: its small picture and the design data (cost = the item's cost here).
+    {
+        const std::array<std::uint8_t, 99>* record = nullptr;
+        std::uint8_t colour = view.viewer_colour;
+        if (code <= kDesignSlotFirst && code > kDesignSlotFirst - 5) {
+            const sim::RefitDesign& d = view.refit_designs[static_cast<std::size_t>(kDesignSlotFirst - code)];
+            record = d.named ? &d.record : nullptr;
+        } else if (code <= -100) {
+            for (const sim::QueueShip& s : view.queue_ships) {
+                if (s.code == code) {
+                    record = &s.design;
+                    colour = s.colour;
+                }
+            }
+        }
+        if (record != nullptr) {
+            if (const auto icon = art.ship_icons.find(refit_ship_entry(colour, (*record)[0x5C]));
+                icon != art.ship_icons.end()) {
+                surface.set_clip(kWholeScreen);
+                surface.draw(*icon->second, {kBuildSpyCentre.x - icon->second->size.w / 2,
+                                             kBuildSpyCentre.y - icon->second->size.h / 2});
+            }
+            std::array<std::uint8_t, 99> shown = *record;
+            shown[0x5E] = static_cast<std::uint8_t>(cost & 0xFF);
+            shown[0x5F] = static_cast<std::uint8_t>((cost >> 8) & 0xFF);
+            surface.set_clip(kWholeScreen);
+            draw_design_info(surface, fonts, art.texts, shown, kBuildInfoAt, nullptr, kBright);
+        }
     }
     if (const auto it = art.descriptions.find(code); it != art.descriptions.end()) {
         // Font 3 with one pixel between glyphs, lines 15 apart, justified (checked against captures).
@@ -548,7 +618,13 @@ BuildScreen::BuildScreen(sim::BuildScreenView view, std::shared_ptr<const BuildS
       buy_(std::move(buy)),
       other_colony_(std::move(other_colony)),
       open_design_(std::move(open_design)),
-      editor_(view_) {}
+      editor_(view_) {
+    for (const sim::QueueShip& q : view_.queue_ships) {
+        if (q.refit) {
+            committed_refits_.push_back(q.code);
+        }
+    }
+}
 
 void BuildScreen::cancel() {
     if (state_.design_mode || editor_.repeat_mode() || editor_.picked() >= 0) {
@@ -653,6 +729,13 @@ Transition BuildScreen::design_chosen(std::size_t ship, bool officer_to_pool, in
         view_.ship_names.emplace_back(code, popup_view_->refit_designs[static_cast<std::size_t>(slot)].name);
         std::erase_if(view_.facts, [&](const sim::BuildItemFacts& f) { return f.code == code; });
         view_.facts.push_back({.code = code, .cost = s.price[static_cast<std::size_t>(slot)], .upkeep = 0});
+        std::erase_if(view_.queue_ships, [&](const sim::QueueShip& q) { return q.code == code; });
+        const sim::RefitDesign& d = popup_view_->refit_designs[static_cast<std::size_t>(slot)];
+        view_.queue_ships.push_back({.code = code,
+                                     .picture = d.record[0x5C],
+                                     .colour = view_.viewer_colour,
+                                     .refit = true,
+                                     .design = d.record});
     } else {
         pending_notice_ = 0x189;
     }
@@ -794,6 +877,19 @@ Transition BuildScreen::handle(const InputEvent& event) {
     } else if (x >= kBuildQueueSlotX && x < kBuildQueueSlotX + kBuildQueueSlotWidth && y >= kBuildQueueSlotTop) {
         const auto row = static_cast<std::size_t>((y - kBuildQueueSlotTop) / kBuildQueueSlotPitch);
         if (row < sim::kQueueSlots && (y - kBuildQueueSlotTop) % kBuildQueueSlotPitch < 22) {
+            // Taking a refit that is already committed out of the queue deletes the ship: the original asks first.
+            const std::int16_t item = editor_.queue()[row];
+            if (editor_.picked() == static_cast<int>(row) &&
+                std::ranges::find(committed_refits_, item) != committed_refits_.end() && art_->confirm) {
+                return Transition::push(std::make_unique<ConfirmBoxScreen>(
+                    art_->confirm, art_->fonts, art_->texts.e_string(kRefitDeleteQuestion), [this, row](bool yes) {
+                        if (yes) {
+                            static_cast<void>(editor_.click_slot(static_cast<int>(row)));
+                        } else {
+                            editor_.drop_pick();
+                        }
+                    }));
+            }
             return notice(editor_.click_slot(static_cast<int>(row)));
         }
     }

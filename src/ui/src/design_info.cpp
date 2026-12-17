@@ -110,10 +110,11 @@ std::vector<DesignInfoLine> design_info_lines(const BuildScreenTexts& texts, con
 }
 
 void draw_design_info(Surface& surface, const render::FontSet& fonts, const BuildScreenTexts& texts,
-                      const std::array<std::uint8_t, 99>& design, render::Point at, const DesignInfoHeader* header) {
+                      const std::array<std::uint8_t, 99>& design, render::Point at, const DesignInfoHeader* header,
+                      const std::array<std::uint8_t, 8>& colours) {
     render::TextStyle ts;
     ts.font = kInfoFont;
-    ts.colours = {0xF5, 0xFD, 0xFC, 0, 0, 0, 0, 0};
+    ts.colours = colours;
     ts.outline_style = 1;
     ts.outline_colour = 0;
     const std::int32_t pitch = fonts.faces[kInfoFont].height + fonts.faces[kInfoFont].vspace;

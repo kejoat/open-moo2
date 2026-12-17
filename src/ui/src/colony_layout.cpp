@@ -27,7 +27,15 @@ constexpr std::array<std::array<std::array<int, 2>, 7>, 7> kCorners{{
     {{{629, 364}, {549, 349}, {479, 335}, {419, 323}, {367, 314}, {318, 303}, {277, 295}}},
     {{{666, 351}, {586, 336}, {517, 324}, {459, 313}, {409, 304}, {360, 295}, {320, 288}}},
 }};
-constexpr int kInvisibleRoad = 75;
+// The original's draw order of the 49 road nodes (a, b): the anti-diagonals of a + b falling, a rising. The table has a
+// slip: the third node of the sum-9 diagonal is (4, 3) instead of (4, 5), so node (4, 5) is never drawn (its segment
+// of entry 75 stays invisible) and node (4, 3) is drawn twice (the second time with the sum-7 diagonal).
+constexpr std::array<std::array<int, 2>, 49> kRoadDrawOrder{{
+    {6, 6}, {5, 6}, {6, 5}, {4, 6}, {5, 5}, {6, 4}, {3, 6}, {4, 3}, {5, 4}, {6, 3}, {2, 6}, {3, 5}, {4, 4},
+    {5, 3}, {6, 2}, {1, 6}, {2, 5}, {3, 4}, {4, 3}, {5, 2}, {6, 1}, {0, 6}, {1, 5}, {2, 4}, {3, 3}, {4, 2},
+    {5, 1}, {6, 0}, {0, 5}, {1, 4}, {2, 3}, {3, 2}, {4, 1}, {5, 0}, {0, 4}, {1, 3}, {2, 2}, {3, 1}, {4, 0},
+    {0, 3}, {1, 2}, {2, 1}, {3, 0}, {0, 2}, {1, 1}, {2, 0}, {0, 1}, {1, 0}, {0, 0},
+}};
 
 constexpr int corner(int a, int b, int axis) {
     return kCorners[static_cast<std::size_t>(a)][static_cast<std::size_t>(b)][static_cast<std::size_t>(axis)];
@@ -238,19 +246,15 @@ private:
     }
 
     // COLROADS.LBX entry of a segment: family 0 = 6 a + b (a 0..6, b 0..5), family 1 = 42 + 7 a + b (a 0..5, b 0..6).
-    // Drawn node by node from the far corner (anti-diagonals of a + b falling, a rising), family 0 before 1.
+    // Drawn node by node in the original's fixed order (kRoadDrawOrder), family 0 before 1.
     [[nodiscard]] std::vector<std::uint16_t> road_pictures() const {
         std::vector<std::uint16_t> out;
-        for (int sum = 2 * kGridSide; sum >= 0; --sum) {
-            for (int a = std::max(0, sum - kGridSide); a <= std::min(kGridSide, sum); ++a) {
-                const int b = sum - a;
-                if (road_[a][b][0]) {
-                    out.push_back(static_cast<std::uint16_t>(6 * a + b));
-                }
-                // The original keeps the flag of entry 75 (node (4, 5)) but shows no road there on any capture.
-                if (road_[a][b][1] && 42 + 7 * a + b != kInvisibleRoad) {
-                    out.push_back(static_cast<std::uint16_t>(42 + 7 * a + b));
-                }
+        for (const auto& [a, b] : kRoadDrawOrder) {
+            if (road_[a][b][0]) {
+                out.push_back(static_cast<std::uint16_t>(6 * a + b));
+            }
+            if (road_[a][b][1]) {
+                out.push_back(static_cast<std::uint16_t>(42 + 7 * a + b));
             }
         }
         return out;
