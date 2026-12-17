@@ -1,11 +1,17 @@
 # OpenMOO2
 
+<p align="center"><img src="docs/screenshots/remake-galaxy-map.png" alt="OpenMOO2 showing the galaxy map of a game loaded from an original save: stars, nebulae, a black hole, the side panels and the TURN button" width="800"></p>
+<p align="center"><sub>Screenshot: Master of Orion II: Battle at Antares (c) 1996 Simtex / MicroProse (English 1.31 data, running in OpenMOO2)</sub></p>
+
 <p align="center">
 <a href="https://github.com/sponsors/kejoat"><img src="https://img.shields.io/badge/Sponsor-GitHub-EA4AAA?logo=githubsponsors&logoColor=white" alt="Sponsor on GitHub"></a>
 <a href="https://ko-fi.com/kejoat"><img src="https://img.shields.io/badge/Support%20on-Ko--fi-FF5E5B?logo=ko-fi&logoColor=white" alt="Support on Ko-fi"></a>
 <a href="https://paypal.me/kejoat"><img src="https://img.shields.io/badge/Donate-PayPal-00457C?logo=paypal&logoColor=white" alt="Donate via PayPal"></a>
 </p>
 <p align="center"><sub>Donations (GitHub Sponsors, Ko-fi, PayPal) are voluntary and support development. The project stays free.</sub></p>
+
+<h3 align="center"><sub>Project website: status, guides and documentation (English and German)</sub><br>
+<a href="https://kejoat.github.io/open-moo2/">kejoat.github.io/open-moo2</a></h3>
 
 Reverse engineering of **Master of Orion II: Battle at Antares** (Simtex/MicroProse, 1996), the DOS space strategy
 game, and later an open-source remake that runs on current systems.
@@ -24,8 +30,12 @@ rules in our own words: no extracted assets, texts or code listings.
 
 ## Status
 
-Reverse-engineering phase with the remake's skeleton in place (milestone M0: build system, layers, logging and crash
-handling, window with an indexed canvas, CI). The planning research and decisions are in
+In development, no release yet. The remake already plays from an original save or a new game: turns with the
+original's rules (computer empires byte-equal with the original over long test runs), colony, build and research
+orders, colonising, diplomacy, battles in the turn (AUTO), the galactic council and the end of the game, music and
+sound, and a Rules window with Classic and Remake modes and optional bug fixes. Still missing for 1.0 among others:
+giving orders in tactical battles by hand, some animations and screens, packaging. Details on the
+[website](https://kejoat.github.io/open-moo2/); planning and decisions in
 [`docs/design/remake-planning.md`](docs/design/remake-planning.md) and [`docs/decisions/`](docs/decisions/).
 
 | Where | What |
