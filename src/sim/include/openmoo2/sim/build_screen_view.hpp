@@ -38,6 +38,32 @@ struct BuildListEntry {
     friend bool operator==(const BuildListEntry&, const BuildListEntry&) = default;
 };
 
+// A ship of the viewer at the colony's star that the REFIT popup lists (docs/re/build-screen.md "REFIT"): in orbit
+// (mode 0 to 2), kind 0. The flags are the popup's own checks in the order the original makes them.
+struct RefitShip {
+    std::uint16_t ship = 0;
+    std::string name{};
+    std::uint8_t hull = 0;
+    std::uint8_t picture = 0;  // the design picture byte (+0x5C); 0x2C = the special unit
+    std::uint8_t colour = 0;   // colour number of the empire that built it (the ship picture's palette)
+    bool special_unit = false;
+    bool buildable = true;        // the colony's build check for the ship's hull class (the yard rule)
+    bool captured = false;        // built by another empire
+    std::uint8_t crew_level = 0;  // ship +0x71: 0 green .. 4 ultra elite
+    std::int16_t officer = -1;
+    std::string officer_name{};             // filled by the save layer
+    std::array<std::uint8_t, 99> design{};  // the ship's 99 design bytes (the hover paragraph shows them)
+    std::array<std::int32_t, 5> price{};    // refit price to design slot k (-1: another hull class or empty slot)
+};
+
+// A design slot of the viewer as the second REFIT popup lists it.
+struct RefitDesign {
+    bool named = false;
+    std::string name{};
+    std::uint8_t hull = 0;
+    std::array<std::uint8_t, 99> record{};
+};
+
 struct BuildScreenView {
     PlayerId viewer = 0;
     std::uint16_t colony = 0;
@@ -68,6 +94,9 @@ struct BuildScreenView {
     std::vector<BuildItemFacts> facts{};                             // every code of the lists and of the queue
     bool design_buttons = false;                                     // REFIT and DESIGN exist (tactical combat on)
     bool refit_known = false;  // both technologies behind REFIT (player +0xDA, +0xDB) are researched
+    std::vector<RefitShip> refit_ships{};
+    std::array<RefitDesign, 5> refit_designs{};
+    std::uint8_t viewer_colour = 0;
 
     [[nodiscard]] const BuildItemFacts* find_facts(std::int16_t code) const noexcept {
         for (const BuildItemFacts& f : facts) {

@@ -292,6 +292,18 @@ void with_economy(Ctx& c, Fn fn) {
     Economy e(st, c.r.economy);
     e.set_ship_completion(crew_experience(c.r.crew), ts.options.tactical_combat_off != 0);
     e.set_ship_name_formats(ts.ship_name_format, ts.ship_name_format_short);
+    e.set_design_cost([&c, &st](int player, const std::array<std::uint8_t, 99>& design) {
+        DesignState ds;
+        ds.players = st.players;
+        ds.num_players = st.num_players;
+        ds.current = player;
+        ShipDesign sd(c.r.design, ds);
+        RecordTable d(kDesignRecord, 1);
+        for (int k = 0; k < kDesignRecord; ++k) {
+            d.w8(0, k, design[static_cast<std::size_t>(k)]);
+        }
+        return static_cast<int>(sd.cost_of_design(player, d));
+    });
     e.use_spy_routine(true);
     fn(e);
     economy_effects(c);

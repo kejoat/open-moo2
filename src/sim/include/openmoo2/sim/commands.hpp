@@ -37,12 +37,26 @@ inline constexpr std::int16_t kQueueRepeat = -10;  // "repeat the item before me
 inline constexpr std::int16_t kQueueFreighters = -15;
 inline constexpr std::int16_t kColonyBaseBuilding = 11;  // offered in the ship list, limited by the free planets
 
+// One refit the build screen's REFIT popups chose (docs/re/build-screen.md "REFIT"): the ship (a record of the empire
+// in orbit at the colony's star) takes the design of `design_slot` (0..4, the same hull class) and waits in the queue
+// as the item `-(ship + 100)`; `officer_to_pool` = the player answered the question about the ship's leader with "send
+// to the pool".
+struct RefitOrder {
+    std::uint16_t ship = 0;
+    std::uint8_t design_slot = 0;
+    bool officer_to_pool = false;
+    friend bool operator==(const RefitOrder&, const RefitOrder&) = default;
+};
+
 // The build screen's OK: the colony's whole queue (empty slots are closed up) and its automatic-build flag (+0x129).
+// `refits` lists the ships whose refit item stands in the queue and is new (the original changes the ship record at the
+// click; the remake does it here, so CANCEL leaves everything alone).
 struct SetBuildQueue {
     std::uint16_t colony = 0;
     std::array<std::int16_t, kQueueSlots> items{kQueueEmpty, kQueueEmpty, kQueueEmpty, kQueueEmpty,
                                                 kQueueEmpty, kQueueEmpty, kQueueEmpty};
     bool autobuild = false;
+    std::vector<RefitOrder> refits{};
     friend bool operator==(const SetBuildQueue&, const SetBuildQueue&) = default;
 };
 
@@ -206,6 +220,7 @@ enum class CommandRefusal : std::uint8_t {
     trip_refused,        // the trip planner says no (range, drive, black hole lane, hyperspace flux)
     bad_planet,          // the colonise order names a planet that is not a target (not at the star, not free)
     no_free_ship,        // the ship table has no free record left for a new ship item
+    bad_refit,           // a refit the popups would not have allowed (technology, ship, design slot, yard rule)
     no_contact,          // diplomacy: the player has not met that empire
     will_not_talk,       // diplomacy: the empire refuses an audience (relations at the bottom, or total war)
     not_possible,        // diplomacy: the original's menu would show the entry dim (nothing to change, a war runs ...)

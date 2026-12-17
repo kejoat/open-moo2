@@ -8,6 +8,8 @@
 //   confirm <save.GAM> <colony slot> <capture.png> queue=a,b,... [ignore=...]...
 //   notice <save.GAM> <colony slot> <capture.png> missing=<BC> [ignore=...]...
 //   colonise <save.GAM> <colony slot> <capture.png> rtext=<R string number> planet=<name, _ for blanks> [ignore=...]...
+//   refit1 <save.GAM> <colony slot> <capture.png> [first=n] [hover=ship index] [ignore=...]...   (REFIT popup 1)
+//   refit2 <save.GAM> <colony slot> <capture.png> ship=<ship index> [hover=row] [ignore=...]...   (REFIT popup 2)
 //   clicks <save.GAM> <colony slot> <expected command text> <x,y;x,y;...>
 //
 // The `clicks` case plays the clicks into the build screen (the question of OK is answered YES) and compares the
@@ -42,6 +44,7 @@
 #include "openmoo2/ui/build_screen.hpp"
 #include "openmoo2/ui/colonies_list_screen.hpp"
 #include "openmoo2/ui/galaxy_map.hpp"
+#include "openmoo2/ui/refit_popup.hpp"
 
 using namespace openmoo2;
 
@@ -206,6 +209,8 @@ TEST_CASE("build screen and boxes: equal to DOSBox captures of the original (nee
         std::int32_t missing = 0;
         std::size_t rtext = 0;
         std::string planet_name;
+        std::size_t ship_index = 0;
+        std::size_t first_ship = 0;
         std::string word;
         while (words >> word) {
             if (word.rfind("queue=", 0) == 0) {
@@ -214,6 +219,10 @@ TEST_CASE("build screen and boxes: equal to DOSBox captures of the original (nee
                 hover = std::stoi(word.substr(6));
             } else if (word.rfind("auto=", 0) == 0) {
                 autobuild = word.substr(5) == "1";
+            } else if (word.rfind("ship=", 0) == 0) {
+                ship_index = static_cast<std::size_t>(std::stoi(word.substr(5)));
+            } else if (word.rfind("first=", 0) == 0) {
+                first_ship = static_cast<std::size_t>(std::stoi(word.substr(6)));
             } else if (word.rfind("rtext=", 0) == 0) {
                 rtext = static_cast<std::size_t>(std::stoi(word.substr(6)));
             } else if (word.rfind("planet=", 0) == 0) {
@@ -294,6 +303,22 @@ TEST_CASE("build screen and boxes: equal to DOSBox captures of the original (nee
             ui::draw_build_screen(surface, **art, *view, editor, state);
             if (kind == "screen") {
                 skip = ui::blend_cover(*(*art)->colony);
+            }
+            if (kind == "refit1" || kind == "refit2") {
+                auto popup_art = ui::load_refit_popup_art(assets, *view);
+                REQUIRE(popup_art);
+                if (kind == "refit1") {
+                    ui::RefitShipState rs;
+                    rs.first = first_ship;
+                    rs.hover = hover ? static_cast<int>(*hover) : -1;
+                    ui::draw_refit_ship_popup(surface, **popup_art, *view, rs);
+                } else {
+                    ui::RefitDesignState rs;
+                    rs.ship = ship_index;
+                    rs.hover = hover ? static_cast<int>(*hover) : -1;
+                    ui::draw_refit_design_popup(surface, **popup_art, *view, rs);
+                }
+                only = render::Rect{147, 6, 348, 470};
             }
             if (kind == "confirm") {
                 const int marker = editor.first_marker_before_item();

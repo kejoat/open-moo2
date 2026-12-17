@@ -268,6 +268,10 @@ public:
     // design written into the empire's design slot 5 (the build screen and the AI planner use both).
     [[nodiscard]] int create_ship(int p, int slot, int c);
     void load_support_design(int p, int kind);
+    // The build screen's refit of one ship (docs/re/build-screen.md "REFIT"): the design of slot `slot` is copied into
+    // the ship record (the 99 design bytes) and into design slot 5, the ship's mode becomes 4 (being refitted) and its
+    // cost field the refit price.
+    void refit_ship(int p, int ship, int slot);
 
 private:
     [[nodiscard]] std::uint32_t word(int c, int k) const { return econ_.pop_word(c, k); }

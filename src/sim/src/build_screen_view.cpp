@@ -10,6 +10,7 @@
 #include "command_support.hpp"
 #include "openmoo2/sim/ai.hpp"
 #include "openmoo2/sim/building_rules.hpp"
+#include "openmoo2/sim/ship_design.hpp"
 
 namespace openmoo2::sim {
 using namespace econ;
@@ -152,6 +153,69 @@ Expected<BuildScreenView, std::string> build_screen_view(TurnState& state, const
         if (ai.can_build(c, code) != 0) {
             add(code);
         }
+    }
+
+    // The REFIT popups: the ships waiting at the star and the design slots they can take.
+    if (v.design_buttons) {
+        DesignState ds;
+        ds.players = st.players;
+        ds.ships = st.ships;
+        ds.num_ships = st.num_ships;
+        ds.num_players = st.num_players;
+        ds.current = owner;
+        ShipDesign sd(rules.design, ds);
+        std::array<std::int32_t, 5> cost{};
+        for (int k = 0; k < 5; ++k) {
+            const int base = kPlayerDesignBase + kDesignRecordBytes * k;
+            RefitDesign& d = v.refit_designs[static_cast<std::size_t>(k)];
+            d.named = st.players.u8(owner, base) != 0;
+            for (int i = 0; i < kDesignRecordBytes; ++i) {
+                d.record[static_cast<std::size_t>(i)] = static_cast<std::uint8_t>(st.players.u8(owner, base + i));
+            }
+            for (int i = 0; i < kDesignNameLength && d.record[static_cast<std::size_t>(i)] != 0; ++i) {
+                d.name.push_back(static_cast<char>(d.record[static_cast<std::size_t>(i)]));
+            }
+            d.hull = d.record[static_cast<std::size_t>(kDesignHullClass)];
+            if (d.named) {
+                cost[static_cast<std::size_t>(k)] =
+                    static_cast<std::int32_t>(sd.cost_of_design(owner, sd.slot_copy(owner, k)));
+            }
+        }
+        for (int s = 0; s < st.num_ships && s < kShipSlotCount; ++s) {
+            if (st.ships.i8(s, 0x63) != owner || st.ships.u8(s, 0x64) >= 3 || st.ships.i16(s, 0x65) != v.star ||
+                st.ships.u8(s, 0x11) != 0) {
+                continue;
+            }
+            RefitShip r;
+            r.ship = static_cast<std::uint16_t>(s);
+            for (int i = 0; i < kDesignRecordBytes; ++i) {
+                r.design[static_cast<std::size_t>(i)] = static_cast<std::uint8_t>(st.ships.u8(s, i));
+            }
+            for (int i = 0; i < kDesignNameLength && r.design[static_cast<std::size_t>(i)] != 0; ++i) {
+                r.name.push_back(static_cast<char>(r.design[static_cast<std::size_t>(i)]));
+            }
+            r.hull = static_cast<std::uint8_t>(st.ships.u8(s, kDesignHullClass));
+            r.picture = static_cast<std::uint8_t>(st.ships.u8(s, 0x5C));
+            const int origin = st.ships.i8(s, 0x5D);
+            r.colour = static_cast<std::uint8_t>(origin >= 8 || origin < 0 ? 8 : st.players.u8(origin, 0x26));
+            r.crew_level = static_cast<std::uint8_t>(st.ships.u8(s, 0x71));
+            r.special_unit = r.picture == 0x2C;
+            r.captured = origin != owner;
+            r.buildable = ai.can_build(c, -(s + 100)) == 1;
+            r.officer = static_cast<std::int16_t>(st.ships.i16(s, 0x74));
+            for (int k = 0; k < 5; ++k) {
+                const RefitDesign& d = v.refit_designs[static_cast<std::size_t>(k)];
+                r.price[static_cast<std::size_t>(k)] =
+                    d.named && d.hull == r.hull ? static_cast<std::int32_t>(sd.refit_price(
+                                                      r.hull, cost[static_cast<std::size_t>(k)], st.ships.i16(s, 0x5E)))
+                                                : -1;
+            }
+            v.refit_ships.push_back(std::move(r));
+        }
+    }
+    {
+        const int colour = st.players.u8(owner, 0x26);
+        v.viewer_colour = static_cast<std::uint8_t>(colour);
     }
 
     // Facts of every code the lists and the queue show.
