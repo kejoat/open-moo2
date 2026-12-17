@@ -152,7 +152,6 @@ private:
     PanelState state_{};
     std::optional<std::size_t> hover_star_{};
     std::optional<sim::MovePlan> plan_{};
-    std::int32_t pressed_ = -1;  // button held down: 0 = ALL, 1.. = layout buttons
 };
 
 }  // namespace openmoo2::ui
