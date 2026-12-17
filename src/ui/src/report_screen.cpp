@@ -50,7 +50,6 @@ constexpr std::uint8_t kSelectedColour = 191;  // the chosen heading, entry and 
 constexpr render::Rect kArrowUp{410, 65, 13, 15};
 constexpr render::Rect kArrowDown{410, 395, 13, 15};
 constexpr render::Point kPictureAt{433, 115};
-constexpr std::size_t kMsgListHeading = 0;
 constexpr std::size_t kFirstAppName = 83;  // TECHNAME: application a is string 83 + a
 
 using Colours = std::array<std::uint8_t, formats::kFontColourSlots>;
