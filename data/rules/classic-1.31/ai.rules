@@ -67,3 +67,8 @@ table ai.queue_gravity 1 4
 
 # weight of "nothing" in the new-tech queue draw
 value ai.queue_nothing 55
+
+# columns = orbital base kind 0..3 (hull classes 5..8): hit points the AI's strength of a base uses with Tactical
+# Combat on (docs/re/ai-fleet-planner.md section 3)
+table ai.base_hits 1 4
+  150 60 90 120

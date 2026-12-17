@@ -303,27 +303,28 @@ bool Ai::can_order_ship(int ship) const {
     return false;
 }
 
-int Ai::best_free_planet(int p) {
+std::vector<AiFreePlanet> Ai::free_planets(int p) const {
     const auto& pln = s_.planets;
-    auto& col = s_.colonies;
-    struct Entry {
-        int planet = 0;
-        std::uint32_t worth = 0;
-    };
-    std::vector<Entry> list;
+    std::vector<AiFreePlanet> list;
     for (int k = std::min(num_planets_, kAiPlanetSlots) - 1; k >= 0; --k) {
         if (pln.u16(k, kPlColony) == 0xFFFF && pln.u8(k, kPlKind) == 3 &&
             ((data_.range_ext[static_cast<std::size_t>(pln.u8(k, kPlStar) % kAiStarSlots)] >> (p & 31)) & 1) != 0) {
             list.push_back({k, data_.planet_worth[static_cast<std::size_t>(p * kAiPlanetSlots + k)]});
         }
     }
-    watcom_sort<Entry>(
+    watcom_sort<AiFreePlanet>(
         list,
-        [](const Entry& a, const Entry& b) {
+        [](const AiFreePlanet& a, const AiFreePlanet& b) {
             const std::int32_t d = static_cast<std::int32_t>(a.worth - b.worth);
             return d > 0 ? 1 : d < 0 ? -1 : 0;
         },
         true);
+    return list;
+}
+
+void Ai::drop_claimed_planets(int p, std::vector<AiFreePlanet>& list) {
+    const auto& pln = s_.planets;
+    auto& col = s_.colonies;
     const auto remove_at = [&list](std::ptrdiff_t i) { list.erase(list.begin() + i); };
     if (s_.players.u8(p, 0x172) != 3) {
         for (int i = s_.num_ships - 1; i >= 0; --i) {
@@ -357,6 +358,11 @@ int Ai::best_free_planet(int p) {
             }
         }
     }
+}
+
+int Ai::best_free_planet(int p) {
+    std::vector<AiFreePlanet> list = free_planets(p);
+    drop_claimed_planets(p, list);
     return list.empty() ? -1 : list.back().planet;
 }
 

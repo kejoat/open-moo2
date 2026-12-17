@@ -28,6 +28,7 @@ Expected<AiRules, std::string> AiRules::from_rule_file(const RuleFile& f) {
                             }));
     OPENMOO2_TRY(row(f, "ai.queue_gravity", r.queue_gravity, 0, 1000));
     OPENMOO2_TRY(scalar(f, "ai.queue_nothing", r.queue_nothing, 0, 1000));
+    OPENMOO2_TRY(row(f, "ai.base_hits", r.base_hits, 0, 10000));
     for (std::size_t i = 0; i < kAiQueueRows; ++i) {
         const AiQueueRow& q = r.queue_tech[i];
         if (q.building < 1 || q.building > 48 || q.tech > 255 || q.pop_term > 2 || q.group > 4 || q.tech < 0 ||

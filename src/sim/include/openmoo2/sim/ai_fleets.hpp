@@ -9,6 +9,7 @@
 // layout so it can be compared with them byte for byte.
 #include <array>
 #include <cstdint>
+#include <utility>
 #include <vector>
 
 #include "openmoo2/sim/ai.hpp"
@@ -88,10 +89,15 @@ public:
     void monster_moves();
 
     // the planner's per-empire working tables (the original's globals 0x1A223C..0x1A224E)
-    struct Colonisable {
-        int planet = 0;
-        std::uint32_t worth = 0;
-    };
+    using Colonisable = AiFreePlanet;
+
+    // ---- state for tests and the case comparison ----
+    void set_empire(int p) { p_ = p; }
+    [[nodiscard]] std::vector<Colonisable>& colonisable() { return colonisable_; }
+    [[nodiscard]] std::array<std::uint8_t, 72 * 10>& star_marks() { return star_marks_; }
+    [[nodiscard]] std::array<std::uint8_t, 72>& monster_at() { return monster_at_; }
+    // attack part: one fleet's target choice (0xD94B3); `target` = the invasion plan's 10-byte structure or null
+    void attack_from(int star, std::array<std::uint8_t, 10>* target, int kind, int x);
 
 private:
     // ---- shared helpers (ai_fleets.cpp) ----
@@ -109,8 +115,35 @@ private:
     // ---- data pass part (ai_fleet_data.cpp) ----
 
     // ---- attack part (ai_fleet_attack.cpp) ----
+    struct Score {
+        std::uint32_t score = 0;
+        int category = -1;  // -1 = not written
+        bool weak = false;
+    };
+    [[nodiscard]] bool hostile(int a, int b) const;
+    [[nodiscard]] int attitude(int p, int o) const;
+    [[nodiscard]] int colony_value(int c, int p) const;
+    [[nodiscard]] int rival_stars_near(int p, int o, int star) const;
+    [[nodiscard]] int shield_level(int c) const;
+    [[nodiscard]] int buy_cost(int c, int q, int prog) const;
+    [[nodiscard]] std::vector<int> fleet_group(int star) const;
+    [[nodiscard]] Score target_score(int c, const std::vector<int>& group, int turns, int x,
+                                     std::array<std::uint8_t, 10>* target);
+    [[nodiscard]] int weighted_choice(const std::vector<int>& weights);
 
     // ---- colony part (ai_fleet_colony.cpp) ----
+    [[nodiscard]] int table_strength(int ship, int foe, bool nebula) const;  // data pass strength (u16)
+    [[nodiscard]] std::uint32_t reach_at(int star, int p, int foe, int turn) const;
+    [[nodiscard]] int colony_star(int c) const;
+    [[nodiscard]] bool monster_in_orbit(int star) const;
+    [[nodiscard]] int other_ship_to(const std::vector<int>& others, int star) const;
+    [[nodiscard]] std::pair<int, int> trip_via_colony(const std::vector<int>& ships, int dest);
+    void nearest_colony_ship(std::vector<int>& own, int star);
+    void threat_at(int star, std::array<std::uint32_t, 10>& tmp, std::array<std::uint32_t, 10>& cum) const;
+    [[nodiscard]] std::uint32_t ship_strength_at(int ship, int star);
+    [[nodiscard]] bool same_place(int a, int b) const;
+    bool escort(std::vector<int>& own, int star, int eta_limit);
+    [[nodiscard]] int staging_compare(int a, int b) const;
 
     // ---- defence part (ai_fleet_defence.cpp) ----
 

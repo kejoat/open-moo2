@@ -11,6 +11,6 @@ openmoo2_add_module(sim SOURCES src/player_view.cpp src/galaxy_rules.cpp src/gal
     src/event_rules.cpp src/events.cpp src/council_rules.cpp src/council.cpp src/endgame.cpp src/research_view.cpp
     src/new_game.cpp src/planets_list.cpp src/fleets_view.cpp src/movement_rules.cpp src/movement.cpp src/movement_supply.cpp
     src/movement_trip.cpp src/movement_retreat.cpp src/turn.cpp src/turn_history.cpp src/turn_small.cpp src/ai_rules.cpp src/ai_buildings.cpp src/ai_data.cpp
-    src/ai_needs.cpp src/ai_colonies.cpp src/ai_colonise.cpp src/ai_power.cpp src/ai_worth.cpp src/ai_planner.cpp src/ai_fleets.cpp src/ai_fleet_data.cpp src/ai_fleet_attack.cpp src/ai_fleet_colony.cpp src/ai_fleet_defence.cpp src/ai_fleet_misc.cpp src/design_rules.cpp src/ship_design.cpp src/ship_design_ai.cpp src/ship_design_screen.cpp
+    src/ai_needs.cpp src/ai_colonies.cpp src/ai_colonise.cpp src/ai_power.cpp src/ai_planet_defence.cpp src/ai_worth.cpp src/ai_planner.cpp src/ai_fleets.cpp src/ai_fleet_data.cpp src/ai_fleet_attack.cpp src/ai_fleet_colony.cpp src/ai_fleet_defence.cpp src/ai_fleet_misc.cpp src/design_rules.cpp src/ship_design.cpp src/ship_design_ai.cpp src/ship_design_screen.cpp
     src/new_game_rules.cpp src/new_game_start.cpp src/race_rules.cpp src/race_description.cpp src/custom_race.cpp
     DEPS openmoo2::core)

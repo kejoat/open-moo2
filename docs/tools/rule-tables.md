@@ -64,7 +64,8 @@ The numbers of the classic AI's colony planning ([`../re/ai-colonies.md`](../re/
 enabling technology per building id 0..48), `ai.buy_rate` (BC per missing point in the three bands of buying outright),
 `ai.hull_weight` (fleet weight per hull class), `ai.strength_bias` (by difficulty), `ai.drive_defence` (defence term per drive type) and `ai.monster_structure` (structure of the monster sides in the strength rating), `ai.queue_tech` (19 x 6: building,
 technology, constant weight, minimum population, population term and group of the new-tech queue draw),
-`ai.queue_gravity` (the technology and the three weights of the gravity building) and `ai.queue_nothing`. The weight
+`ai.queue_gravity` (the technology and the three weights of the gravity building), `ai.queue_nothing` and `ai.base_hits`
+(hit points of the orbital base kinds 0..3 in the fleet planner's planet defence strength, [`../re/ai-fleet-planner.md`](../re/ai-fleet-planner.md)). The weight
 formulas of the colony building choice depend on the colony, the empire and the data pass and stay in the code.
 
 ## Combat tables (areas `combat` and `ground`)

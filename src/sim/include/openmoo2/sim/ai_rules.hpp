@@ -37,6 +37,7 @@ struct AiRules {
     std::array<AiQueueRow, kAiQueueRows> queue_tech{};
     std::array<std::int32_t, 4> queue_gravity{};  // technology, weights for gravity class 0, 1, 2
     std::int32_t queue_nothing = 0;
+    std::array<std::int32_t, 4> base_hits{};  // hit points of the orbital base kinds 0..3 (planet defence strength)
 
     // Reads and validates every ai.* entry; the error names the entry, file and line.
     [[nodiscard]] static Expected<AiRules, std::string> from_rule_file(const RuleFile& file);

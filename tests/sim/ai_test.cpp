@@ -308,6 +308,7 @@ TEST_CASE("ai rules: the classic set loads and every table has its shape", "[ai]
     CHECK(r.buy_rate[2] == 10);
     CHECK(r.queue_tech[0].building == 39);
     CHECK(r.queue_nothing == 55);
+    CHECK(r.base_hits[3] == 120);
 }
 
 TEST_CASE("ai rules: a damaged table is an error that names the entry", "[ai]") {

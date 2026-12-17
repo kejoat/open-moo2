@@ -47,6 +47,12 @@ struct AiData {
     friend bool operator==(const AiData&, const AiData&) = default;
 };
 
+// One entry of the colonisable list: a free planet and its worth to the empire.
+struct AiFreePlanet {
+    int planet = 0;
+    std::uint32_t worth = 0;
+};
+
 // The needs table (0x19F234..0x19F4B4 of the running game), addressed by those addresses.
 struct AiNeeds {
     std::array<std::uint8_t, kAiNeedsEnd - kAiNeedsBase> m{};
@@ -112,6 +118,13 @@ public:
     [[nodiscard]] int best_point_defence_weapon(int p) const;
     [[nodiscard]] int modified_weapon_strength(int strength, int mods) const;
     [[nodiscard]] static int strength_hits_modifier(int hits);
+    // The strength of a ship against a foe computed now (0x5EF17; 0x5EF09 in a nebula, no shields), low 16 bits: the
+    // design tables are synced first and the strategic equipment update (Tactical Combat off) is written back.
+    [[nodiscard]] int strength_now(int ship, int foe, bool nebula);
+    // The colony's ground defences (buildings 26, 27, 42, 47) and its orbital base against a foe (16 bits, at most
+    // 0xFA00; docs/re/ai-fleet-planner.md 3).
+    [[nodiscard]] int planet_defence(int c, int foe);
+    [[nodiscard]] int orbital_base(int c, int foe);
 
     // ---- planet worth (docs/re/ai-colonies.md 6g and 6e)
     [[nodiscard]] bool star_in_range(int a, int b, int range) const;
@@ -123,6 +136,11 @@ public:
     // The best uncolonised planet no ship or base is already on its way to (turn step 13's outpost plan), -1 none.
     // Also resets the queue head of an outpost base that has no free planet at its star to "trade goods".
     [[nodiscard]] int best_free_planet(int p);
+    // Its two parts (also the fleet planner's list): every free planet (kind 3) at a star of the extended range with
+    // its worth, sorted by worth (best last); then the planets claimed by own colony ships on the way that cannot be
+    // re-ordered and by own outpost bases leave the list (a base without a free planet at its star: queue head -2).
+    [[nodiscard]] std::vector<AiFreePlanet> free_planets(int p) const;
+    void drop_claimed_planets(int p, std::vector<AiFreePlanet>& list);
     // Whether a ship may still be given orders (ships on the way may not outside supply range without the technology).
     [[nodiscard]] bool can_order_ship(int ship) const;
 
@@ -236,6 +254,12 @@ private:
     void sync_design(bool ships_too);
     void design_ships_back();
     [[nodiscard]] ShipDesign design_routines();
+    // planet defence parts (ai_planet_defence.cpp)
+    [[nodiscard]] int best_missile_only(int o) const;
+    [[nodiscard]] int ground_missiles(int o, int foe);
+    [[nodiscard]] int ground_beams(int o, int foe);
+    [[nodiscard]] int ground_pd(int o, int foe);
+    [[nodiscard]] int base_strength(int kind, int o, int foe);
 };
 
 }  // namespace openmoo2::sim

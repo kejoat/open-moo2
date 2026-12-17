@@ -73,6 +73,62 @@ def mutate_attack(save: bytes, rng: random.Random) -> bytes:
     return bytes(b)
 
 
+def gather_fleet(save: bytes, rng: random.Random, p: int) -> bytes:
+    """Most warships of `p` in orbit of one star (a big fleet), claim marks of the stars (+0x2A, +0x2B + empire)."""
+    b = bytearray(save)
+    g = E.Game.from_save(save)
+    war = [i for i in range(g.num_ships) if b[E.SHIP_OFF + i * E.SHIP_SIZE + 0x64] < 3
+           and b[E.SHIP_OFF + i * E.SHIP_SIZE + 0x11] == 0 and b[E.SHIP_OFF + i * E.SHIP_SIZE + 0x63] == p]
+    if war and rng.random() < 0.6:
+        s = rng.randrange(g.num_stars)
+        sx, sy = (struct.unpack_from("<h", b, E.STAR_OFF + s * E.STAR_SIZE + o)[0] for o in (0xF, 0x11))
+        for i in war:
+            if rng.random() < 0.8:
+                so = E.SHIP_OFF + i * E.SHIP_SIZE
+                b[so + 0x64] = 0
+                put(b, so + 0x65, "h", s)
+                put(b, so + 0x67, "h", sx)
+                put(b, so + 0x69, "h", sy)
+                b[so + 0x7F] = rng.choice((0, 0, 5))
+    for s in range(g.num_stars):
+        to = E.STAR_OFF + s * E.STAR_SIZE
+        if rng.random() < 0.2:
+            b[to + 0x2A] = rng.getrandbits(8)
+            for k in range(8):
+                b[to + 0x2B + k] = rng.choice((0, 1 << p, rng.getrandbits(8)))
+    return bytes(b)
+
+
+def boost(env: FleetEnv, f: "AF.Fleets", p: int, rng: random.Random) -> None:
+    """Changes of data pass tables on both sides that make targets likelier: the normal range, no rival reach, bomb
+    strengths and strengths of the empire's ships."""
+    o, g = env.o, f.g
+    if rng.random() < 0.7:                  # targets inside the normal range (both sides)
+        t = f.fd["range"]
+        for s in range(len(t)):
+            if rng.random() < 0.8:
+                t[s] |= 1 << p
+        o.write(o.r32(AF.DATA_TABLES[[x[0] for x in AF.DATA_TABLES].index("range")][1]), bytes(t))
+    if rng.random() < 0.4:                  # no rival strength can reach any star (both sides)
+        f.fd.t["reach"] = bytearray(len(f.fd["reach"]))
+        o.write(o.r32(AF.DATA_TABLES[[x[0] for x in AF.DATA_TABLES].index("reach")][1]), bytes(f.fd["reach"]))
+    if rng.random() < 0.5:                  # bomb strengths of the empire's ships (both sides)
+        t = f.fd["bomb"]
+        for i in range(g.num_ships):
+            if g.ships.i8(i, 0x63) == p:
+                for lv in range(4):
+                    struct.pack_into("<H", t, i * 8 + lv * 2, rng.choice((0, 5, 40, 300)))
+        o.write(o.r32(AF.DATA_TABLES[[x[0] for x in AF.DATA_TABLES].index("bomb")][1]), bytes(t))
+    if rng.random() < 0.5:                  # strengths of the empire's ships (both sides)
+        for name in ("strength", "strength_neb"):
+            t = f.fd[name]
+            for i in range(g.num_ships):
+                if g.ships.i8(i, 0x63) == p:
+                    for foe in range(8):
+                        struct.pack_into("<H", t, i * 16 + foe * 2, rng.choice((0, 100, 2000, 30000)))
+            o.write(o.r32(AF.DATA_TABLES[[x[0] for x in AF.DATA_TABLES].index(name)][1]), bytes(t))
+
+
 def run(env: FleetEnv, saves: list, n: int, seed: int, only: str | None, control: bool) -> list[str]:
     rng = random.Random(seed)
     o = env.o
@@ -92,18 +148,13 @@ def run(env: FleetEnv, saves: list, n: int, seed: int, only: str | None, control
             continue
         p = rng.choice(ais)
         env.tactical_off = rng.choice((0, 1))
-        case = env.case(save)
+        case = env.case(gather_fleet(save, rng, p))
         f = case.f
         g = f.g
         env.refreshes.clear()
         f.world.effects.clear()
         setup(env, f, p, rng.randrange(5), rng.getrandbits(32), mem)
-        if rng.random() < 0.7:                  # targets inside the normal range (both sides)
-            t = f.fd["range"]
-            for s in range(len(t)):
-                if rng.random() < 0.8:
-                    t[s] |= 1 << p
-            o.write(o.r32(AF.DATA_TABLES[[x[0] for x in AF.DATA_TABLES].index("range")][1]), bytes(t))
+        boost(env, f, p, rng)
         e = []
         if stage == "defence":
             for _ in range(20):
@@ -124,7 +175,7 @@ def run(env: FleetEnv, saves: list, n: int, seed: int, only: str | None, control
             x = rng.choice((0, 2))
             tgt = None
             if stage == "attack":
-                kind = rng.choice((1, 2, 6))
+                kind = rng.choice((1, 1, 2, 6))
                 o.call(FN_ATTACK, eax=kind, edx=x, max_insn=1_500_000_000)
                 FA.attack_fleets(f, kind, x)
             else:
