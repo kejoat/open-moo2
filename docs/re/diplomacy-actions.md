@@ -1,6 +1,6 @@
 # The player's diplomacy actions (audience proposals and screen buttons)
 
-Status 2026-12-17 (issue #190, milestone M8). What the 1.31 original does when the player proposes, ends or declares
+Status 2026-12-17 (issue #190, milestone M8; part 4 added the technology exchange, the hand-over of a system and the recalculation after a gained technology). What the 1.31 original does when the player proposes, ends or declares
 something in the audience scene or presses a button of the diplomacy screen, and how the remake does it as commands.
 In own words with own names (`labels.csv`); no game texts: messages are given as numbers (an index into the player's own
 diplomacy texts). The scene itself: [`diplomacy-audience.md`](diplomacy-audience.md); the screen:
@@ -27,7 +27,7 @@ side (a network game) takes another path (not modelled: the command is refused a
 | `SetSpyMode{other, mode}` | `spy-mode P O M` | the three spy buttons of a panel (0 espionage, 1 sabotage, 2 hide) |
 | `Demand{other, kind, target}` | `demand P O K T` | the audience's demand, kinds in the menu's order, see "Demand" |
 | `OfferGift{other, kind, amount}` | `gift P O K A` | the audience's gift: 0 tribute 5%, 1 tribute 10%, 2 technology, 3 system, 4 money, see "Gift" |
-| `ExchangeTech{other, give, take}` | `exchange P O G T` | declared, refused as `unsupported` (not ported) |
+| `ExchangeTech{other, give, take}` | `exchange P O G T` | the audience's exchange of technology after the player agreed: `take` is the empire's technology the player gets, `give` the one the empire wants for it (0: it is not interested), see "Exchange technology" |
 
 Every audience command needs: the empire met (`+0x584`), an AI partner, and a partner that talks (the worst of the four
 relation components of the human about it is above -100 and the diplomacy mode is not 2 or 3, *verified*: the audience ends
@@ -43,8 +43,7 @@ Usable only when `diplomacy_can_change` (kind) allows it (the submenu shows the 
 1. The AI's answer (`Diplomacy::audience_answer`, [`diplomacy.md`](diplomacy.md) 6.9) gives a class 0 refuse, 3 accept, or 1 / 2
    with a **counter-offer**. A counter-offer is a question (agree / forget it); on agree the human pays the offer *before*
    anything else: BC (the treasury moves to the AI), a tribute (the human's word `+0x63F` about the AI is set to the offered
-   value, without bonds), a technology (the AI gains it); a system (*static*: the star's hand-over marks) is not modelled
-   and the command is refused with `unsupported` (nothing changes). The AI's offer is also written into both records
+   value, without bonds), a technology (the AI gains it); a system (the star's hand-over marks, see "Hand-over of a system") is marked for the turn change. The AI's offer is also written into both records
    (`+0x75F` treaty, `+0x767` technology, `+0x777` BC, `+0x7B7` system, each indexed by the other empire) whether or not
    the human agrees (*verified*, kind 1 BC).
 2. The human's view of the AI loses 10 on all four relation components, and 20 more on one component by the kind: trade and
@@ -102,7 +101,7 @@ command's `kind`: **0** the partner declares war on an empire (list: empires tha
 with the partner), **1** makes peace with one (list: at war with the partner), **2** breaks its alliance with one (list: allied
 with the partner), **3 / 4** pays a tribute of 5% / 10% (usable only while no tribute runs in either direction), **5** stops spying,
 **6** gives a technology (list: what the partner knows and the human may get, valued by the human, best first, the heading
-is 53), **7** gives a system (list from the map, *not ported*), **8** removes its fleets from the human's systems (usable while a
+is 53), **7** gives a system (the stars the empire may hand over, picked on the map), **8** removes its fleets from the human's systems (usable while a
 ship of the partner is in orbit at a star of the human that the partner does not share). Pickers show eleven items a page,
 "previous page" first after the first page and "next page" last, then cancel.
 
@@ -135,20 +134,24 @@ Then the ladder, by the human's treaty with the partner:
 | below 0 | dislike (0xA8) | (score exactly 0: nothing is written) |
 | 0 and above | accepted (0xA9) | accepted (0xA9) when above 0 |
 
-(first number: pact or alliance, second: no pact). 29 live cases (below) match the whole player table. **Verified:** kinds 0..6 (6 with
-the recalculation gap below), every reply class, both ladders; **not covered:** 7, 8 (the fleet condition needs a ship in orbit),
-the war ladder reached from a demand for a technology.
+(first number: pact or alliance, second: no pact). 29 live cases (below) match the whole player table. **Verified:** kinds 0..6, every reply class, both ladders, and kind 8
+refused twice (an AI ship put in orbit at a star of the human); **not covered:** 7 live (see "Hand-over of a system"), 8 accepted, the war
+ladder reached from a demand for a technology.
 
-**Gap (kind 6, technology gifts and exchanges):** the original's `player_gain_tech` recalculates the empire's colonies, sums and
-ship design lists at once (the table differs by about 50 bytes: `+0xA6..+0xC0`, the design records from `+0x324`); `gain_tech`
-only sets the state, the government byte and the flags (the effects are listed in `ResearchState::effects` for the turn change).
-The cases of these routines ignore the offsets that the recalculation changes.
+**Technology gain (kinds 6 of the demand, the gift, the exchange and the counter-offer for a technology, *verified*):** the original's
+`player_gain_tech` (0xE4204) recalculates at once what a new technology changes: the empire's ship design lists and the empires' drive and
+range bytes (0x57112, 0x10038C), the star marks of an empire that gained a technology that shows on every system (0xE5296 per star) and
+all colonies and the sums of the empire (0xE2D72: the colony step of each colony, food shipping, growth and specialty, the empire sums).
+`Research::gain_app` lists these as effects in the order the original runs them; the diplomacy commands apply them with
+`apply_tech_gain_effects` right after the gain (`DiplomacyLoan::gained`), so the AI empire that gains a technology designs its ships
+(draws) before the next step of the command. The five technology cases that earlier ignored 50 offsets now match byte for byte
+without an ignore list (the design names come from the player's own data: the sixth hull class name is the one of slot 5).
 
 ## Gift (*verified*, except the system)
 
 Five entries (JIMTEXT 64..68, heading 63): **0 / 1** a tribute of 5% / 10% (usable while no tribute runs in either direction):
 `set_tribute(human, partner, 1 or 2)`; **2** a technology (list: what the human knows and the partner may get, valued by the partner,
-best first): the partner gains it; **3** a system (*not ported*); **4** money: the treasury must be above 100 BC and five amounts
+best first): the partner gains it; **3** a system (marked for the hand-over, *static*); **4** money: the treasury must be above 100 BC and five amounts
 are offered, `s = min(treasury, 32000) / 20 x 20`: below 100 the multiples of 20 up to `s`; else `s / 100 x 20`, then `s x 2/5`, `x 3/5`,
 `x 4/5` (each cut to a multiple of 20) and `s` itself. The amount moves from the human to the partner. Then the **thanks**
 (`gift_thanks`): the pair's grudge counters (+0x817) are divided by the gift's weight, the human's reputation and attitude
@@ -173,15 +176,49 @@ question (74, 69 agree, 70 forget it). The treaty submenu looks like the origina
 entries); the submenus and dialogs were compared by eye only, not pixel for pixel. The restricted menu's peace entry (message 43) sends a
 peace proposal directly (*hypothesis*).
 
-## Not done
+## Exchange technology (*verified*, part 4)
 
-- **Exchange technology** (`0x1CB4D`): the entry stays without action. The original builds the two lists (what the human gives,
-  what the partner gives for each) with `0x26D19` (starts with one `rnd(150)` draw, uses `0x26BBD`, the research values and a sort);
-  after choosing, the partner answers "not interested" when it has nothing for the pick, otherwise the human picks (agree / forget it),
-  both gain the technology, the lists are rebuilt, the human's view of the partner gets the refusal penalty and one component -20.
-  Not ported, not verified (the audience flag of the menu stays the earlier hypothesis).
-- The hand-over of a system (counter-offer kind 2, gift, demand): the star's marks (`0xE4A09` may-hand-over test, `0xE4AB3` writes
-  the marks) are not ported; the entries are dim in the remake's menu.
+The menu entry is usable while the exchange lists are not empty (0x17847). The lists (`Diplomacy::swap_lists`, 0x26D19, labels
+`diplomacy_swap_list_build`, `diplomacy_swap_ratio`) are built when the audience opens (after two draws of the greeting; the number of
+draws varies, one case of four had seven), and again after every accepted exchange or technology gift, which is the single
+`rnd(150)` draw the earlier commands already made. One line = a technology of the empire the player gets (`take`) and the technology the
+empire gets for it (`give`):
+
+1. the ratio `w` (percent): `20 x gift memory + attitude + reputation + best officer bonus - 50 x difficulty + 150 (+ 50 race pick, + 50
+   government 3) + the personality bias + relation component 2 + draw - 1`, `value + 100` when it is not negative, else `10000 / (100 - value)`;
+   the lists stay empty when `w <= 0`;
+2. list A: the techs the player knows that the empire may get, valued by the empire (the research value routine), times `w` / 100, sorted
+   ascending (the C library sort); `top` = the largest;
+3. list B: the techs the empire knows that the player may get, valued by the player, kept while the value is at most `top`, sorted descending;
+4. each B line gets the first A line whose value is not below its own (search from the middle of A when its value is at least the middle's);
+   `give` = that line's technology, 1 when none, 0 when the B value is above `top` (cannot happen by construction).
+
+The command `ExchangeTech{other, take, give}` checks that `take` is on the empire's list and `give` one of the player's (it cannot
+recompute the lists: they hang on a draw of the audience's opening); the lines the menu offers come from
+`audience_offers(...).exchange` (it takes the draw from a copy of the generator, after two skipped draws). `give = 0` answers "not
+interested": reply 0xAE, or 0xAF when the empire's gift memory about the player is below -3 (0x2755F, the memory is redrawn by personality;
+`diplomacy_grumpy_reply`), nothing else changes. Agreed: `relation_event(12, player, empire)` first (the empire's view of the player
+improves), the player gains `take`, the empire gains `give` (each with its recalculation, see above), the rebuild draw, the refusal penalty
+of the player's view of the empire and `-20` on its component 2. Four live cases of one edited start save (the empire knows 184 techs, the player 19;
+lists of 2, 5, 6 and 8 lines) match the whole player table byte for byte including the design lists of the empire that gained a technology and the sums,
+and the lists equal the original's memory (`0x1922DC`, `0x1923B0`) for the same generator seed. Not seen live: a line with `give` 0 (it
+cannot occur), a second exchange in the same audience.
+
+## Hand-over of a system (*static*)
+
+`0xE4A09` (`diplomacy_system_offer_ok`) and `0xE4AB3` (`ai_hand_over_star`, also used by the AI's surrender) are ported for the player's
+commands: the giver may hand a star over when it is not its home system, the star's mark `+0x67 + taker` does not name the giver, its own mark
+`+0x67 + giver` is empty, the star is in the taker's supply range (the ship range `+0x324`) and the giver has a colony at another star;
+`hand_over` then writes the marks (the turn change moves the colonies). `Demand` kind 7 (the empire gives the player a star, the answer's share is the
+empire's population at the star in thousandths of its total, at most 300), `OfferGift` kind 3 (thanks weight = half the player's population at
+the star + 1) and an agreed counter-offer for a system (kind 2, the player gives the star) use it; `systems_to_hand_over` lists the candidates. **Not
+verified live**: the picker is a map of the galaxy that did not react to injected clicks in the headless runs (the click and hover tests found no hit
+in a 5 x 5 neighbourhood of the star; an unexplained global `0x192A3E` had to be reset), so the unit test and the static reading are all there is; the case
+files have the lines `setstar`, `setcolony`, `setship`, `expectstar` for such cases. The AI's own choice of a system for a counter-offer (two lookups in the
+offer assembly, `star_offer` hooks) is still not ported: an AI never asks for a system in the remake.
+
+## Not done
+- Menu wiring of the exchange, the system pickers and the AI's system counter-offers in the UI (the commands exist).
 - The counter-offer question's heading draws one more number from the generator in the original (a coin for the wording):
   not drawn, so the generator state after a counter-offer differs by one step from the original's (and by the reply text's
   two draws after every answer, as in #110).
@@ -209,3 +246,9 @@ The demand and gift cases come from three shaped situations: a tribute and stop-
 a pact with the partner (the ladder's pact column: break 0xA6, dislike 0xA8, bad mood 0xA7, accept 0xA9), and a
 state with a third and a fourth empire in contact and at war / allied (kinds 0, 1, 2 with their lists). The pokes into the live game (attitudes, relation components, treasury) only shaped
 the situation; the comparison always uses the memory read right before the click.
+
+Part 4 (2026-12-17, issue #190): the 117 earlier cases run **without any ignore list** now (the recalculation after a gained technology is ported and
+matches: sums, colony counters, design lists with their names), plus six new cases: four exchanges (lists of 8, 2, 6 and 5 lines; table and the lists
+checked against the original's memory) and two refusals of demand 8 (an AI ship moved into orbit at a star of the human before the audience opened).
+All 123 cases: 0 bytes differ. The case files (`tests/sim/commands_diplomacy_parity_test.cpp`) take the lines `swaplists SEED COUNT TAKE,.. GIVE,.. [EXTRA]`, `setstar`,
+`setcolony`, `setship` (the pokes made in the live game) and `expectstar` (star bytes after the order); `MOO2_LBX_DIR` supplies the design names.
