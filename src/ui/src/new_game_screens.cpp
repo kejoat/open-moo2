@@ -848,10 +848,11 @@ void draw_home_prompt(Surface& surface, const HomePromptArt& art, const RulerNam
     render::TextStyle title;
     title.font = kRulerTitleFont;
     title.colours = {shade, body, ink, ink, ink, ink, ink, ink};
+    // Centred in the dialog picture as the original does: left = corner + (picture width - text width) / 2 (for the
+    // home prompt's title the same column as the verified centre 274, which is off by one for an even width).
     const std::int32_t title_width = render::text_width(*art.fonts, title, art.title);
     render::draw_text(surface.pixels(), *art.fonts, title,
-                      {at.x + kHomePromptTitleCentreX - kHomePromptAt.x - title_width / 2,
-                       at.y + kHomePromptTitleY - kHomePromptAt.y},
+                      {at.x + (art.dialog->size.w - title_width) / 2, at.y + kHomePromptTitleY - kHomePromptAt.y},
                       art.title, nullptr);
     render::TextStyle field;
     field.font = kRulerNameFont;

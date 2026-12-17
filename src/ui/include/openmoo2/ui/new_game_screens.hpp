@@ -302,9 +302,9 @@ inline constexpr std::int32_t kHomePromptTitleY = 168;
 inline constexpr std::int32_t kHomePromptCursorY = 217;
 
 // Where the star name prompt sits (the original's input box takes its corner as an argument; every other position
-// follows from it: ACCEPT at +(96, 100), the name at +(44, 61), the title centred on x + 143 at y + 22). Over a screen
-// whose palette differs from the map's (the landing scene) the original remaps the text colours like the pictures:
-// dialog colours 12, 24 and 19 looked up in the screen palette with its colour search.
+// follows from it: ACCEPT at +(96, 100), the name at +(44, 61), the title centred in the dialog's 288 pixels at y +
+// 22). Over a screen whose palette differs from the map's (the landing scene) the original remaps the text colours like
+// the pictures: dialog colours 12, 24 and 19 looked up in the screen palette with its colour search.
 struct StarPromptPlace {
     render::Point at{131, 146};
     bool remap_text = false;
