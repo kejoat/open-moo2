@@ -56,6 +56,16 @@ struct RefitShip {
     std::array<std::int32_t, 5> price{};    // refit price to design slot k (-1: another hull class or empty slot)
 };
 
+// A ship under construction (or being refitted) in the queue, as the selection panel shows it: its design bytes and
+// picture. `refit` = mode 4: the queue line reads "refit ship <name>".
+struct QueueShip {
+    std::int16_t code = 0;
+    std::uint8_t picture = 0;
+    std::uint8_t colour = 0;
+    bool refit = false;
+    std::array<std::uint8_t, 99> design{};
+};
+
 // A design slot of the viewer as the second REFIT popup lists it.
 struct RefitDesign {
     bool named = false;
@@ -94,6 +104,7 @@ struct BuildScreenView {
     std::vector<BuildItemFacts> facts{};                             // every code of the lists and of the queue
     bool design_buttons = false;                                     // REFIT and DESIGN exist (tactical combat on)
     bool refit_known = false;  // both technologies behind REFIT (player +0xDA, +0xDB) are researched
+    std::vector<QueueShip> queue_ships{};
     std::vector<RefitShip> refit_ships{};
     std::array<RefitDesign, 5> refit_designs{};
     std::uint8_t viewer_colour = 0;

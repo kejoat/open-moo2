@@ -209,6 +209,7 @@ TEST_CASE("build screen and boxes: equal to DOSBox captures of the original (nee
         std::int32_t missing = 0;
         std::size_t rtext = 0;
         std::string planet_name;
+        std::optional<std::int16_t> committed;  // the colony's own first queue item (the "turns left" line)
         std::size_t ship_index = 0;
         std::size_t first_ship = 0;
         std::string word;
@@ -219,6 +220,8 @@ TEST_CASE("build screen and boxes: equal to DOSBox captures of the original (nee
                 hover = std::stoi(word.substr(6));
             } else if (word.rfind("auto=", 0) == 0) {
                 autobuild = word.substr(5) == "1";
+            } else if (word.rfind("committed=", 0) == 0) {
+                committed = static_cast<std::int16_t>(std::stoi(word.substr(10)));
             } else if (word.rfind("ship=", 0) == 0) {
                 ship_index = static_cast<std::size_t>(std::stoi(word.substr(5)));
             } else if (word.rfind("first=", 0) == 0) {
@@ -288,6 +291,9 @@ TEST_CASE("build screen and boxes: equal to DOSBox captures of the original (nee
             REQUIRE(colony_view);
             auto art = ui::load_build_screen_art(assets, *colony_view, *view);
             REQUIRE(art);
+            if (committed) {
+                view->queue[0] = *committed;
+            }
             sim::BuildScreenView edit_view = *view;
             if (queue) {
                 for (std::size_t i = 0; i < edit_view.queue.size(); ++i) {

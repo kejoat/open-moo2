@@ -41,7 +41,10 @@ struct DesignInfoLine {
                                                             const std::array<std::uint8_t, 99>& design,
                                                             const DesignInfoHeader* header);
 
+// `colours`: the colour slots of the text (the popups' light blue by default).
+inline constexpr std::array<std::uint8_t, 8> kDesignInfoColours{0xF5, 0xFD, 0xFC, 0, 0, 0, 0, 0};
 void draw_design_info(Surface& surface, const render::FontSet& fonts, const BuildScreenTexts& texts,
-                      const std::array<std::uint8_t, 99>& design, render::Point at, const DesignInfoHeader* header);
+                      const std::array<std::uint8_t, 99>& design, render::Point at, const DesignInfoHeader* header,
+                      const std::array<std::uint8_t, 8>& colours = kDesignInfoColours);
 
 }  // namespace openmoo2::ui
