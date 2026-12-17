@@ -345,6 +345,13 @@ The map rectangle (route line, letter markers, animated stars) is ignored for th
 
 ## Open points
 
+**Notice text shade over this screen (#205, 2026-12-17, still open).** The original's notice box text over the planets list uses the
+palette entries 0x34 (RGB 61,154,49, the light shade) and 0xDC (4,49,4, the dark shade). The remake maps the box's ramp colours with the
+colour search over the screen palette and gets 0xE0 (32,158,28) for the light shade (0xDC for the dark one is equal). The screen's
+palette in the original's memory (a 4 byte per entry table, 6-bit RGB) is identical to the background picture's palette part and no other
+picture of the archive has a palette part, so the difference lies in the colour search's input; which colour the original searches for
+the light shade is not found (no entry of the box's own palette maps to 0x34).
+
 Not examined or not drawn: the ship orders themselves (the remake shows the choice and the trip times but does not order; the
 confirmation and message boxes with YES / NO and CLOSE are not modelled, only the flow is documented), the animation phases
 of the map markers and of the route line, the exact marker box position and glyph colours, the outpost ship's row icon, the

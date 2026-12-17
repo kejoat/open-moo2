@@ -7,14 +7,15 @@
 //   <save.GAM> <star number> <star screen x> <star screen y> <capture.png> [ignore=x,y,w,h]... [maxdiff=n]
 //                                                                          [hover=planet index] [ship=strip index]
 //                                                                          [gate=gate index] [only=x,y,w,h]
-//                                                                          [counter=n] [phases]
+//                                                                          [counter=n] [phases] [arrival]
 //
-// `hover` draws the hover state of that planet (index in the drawing order), `ship` / `gate` the tooltip of that strip
-// or gate icon; `only` limits the comparison to a rectangle (the info box of a hover capture: the pointer and the
-// turning planets are elsewhere). The pulse of the brackets and the frame of a hovered fleet icon are arbitrary at the
-// time of a capture: every phase is tried (unless `only` limits the comparison to the tooltip); `counter` fixes the
-// planets' frame counter (from an earlier run) so that the phases can be searched alone; `phases` searches the bracket
-// and icon phases although `only` limits the comparison (a rectangle round the planet and its brackets).
+// `arrival` is the arrival report (title = E string 456 with the star's name, box centred; the star position is
+// unused). `hover` draws the hover state of that planet (index in the drawing order), `ship` / `gate` the tooltip of
+// that strip or gate icon; `only` limits the comparison to a rectangle (the info box of a hover capture: the pointer
+// and the turning planets are elsewhere). The pulse of the brackets and the frame of a hovered fleet icon are arbitrary
+// at the time of a capture: every phase is tried (unless `only` limits the comparison to the tooltip); `counter` fixes
+// the planets' frame counter (from an earlier run) so that the phases can be searched alone; `phases` searches the
+// bracket and icon phases although `only` limits the comparison (a rectangle round the planet and its brackets).
 //
 // The box is drawn on a sentinel surface (main-screen palette) and every pixel it writes is compared with the capture.
 // The rotation phase of the planets is an arbitrary value of the original's global frame counter, so the test tries
@@ -96,8 +97,13 @@ TEST_CASE("star system popup: the box equals DOSBox captures of the original (ne
         std::optional<render::Rect> only;
         std::optional<std::uint32_t> fixed_counter;
         bool try_phases = false;
+        bool arrival = false;
         std::string word;
         while (words >> word) {
+            if (word == "arrival") {
+                arrival = true;
+                continue;
+            }
             if (word.rfind("hover=", 0) == 0) {
                 hover.planet = static_cast<std::size_t>(std::stoi(word.substr(6)));
                 continue;
@@ -155,9 +161,21 @@ TEST_CASE("star system popup: the box equals DOSBox captures of the original (ne
             REQUIRE(state);
             sim::fill_system_fleets(*view, sim::galaxy_view(*state, block->current_player));
         }
-        auto art = ui::load_star_system_popup_art(assets, *view);
+        ui::PopupOptions options;
+        if (arrival) {
+            auto estrings = assets.e_strings();
+            REQUIRE(estrings);
+            auto format = (*estrings)->at(456);
+            REQUIRE(format);
+            const std::string text{*format};
+            INFO("E 455 = " << text);
+            const auto at = text.find("%s");
+            REQUIRE(at != std::string::npos);
+            options.title_override = text.substr(0, at) + view->name + text.substr(at + 2);
+        }
+        auto art = ui::load_star_system_popup_art(assets, *view, ui::PopupLayout::popup, options);
         REQUIRE(art);
-        const render::Point origin = ui::popup_origin({sx, sy});
+        const render::Point origin = arrival ? ui::kArrivalReportOrigin : ui::popup_origin({sx, sy});
         std::ifstream cap(content::from_utf8(capture_path), std::ios::binary);
         const std::vector<std::uint8_t> bytes{std::istreambuf_iterator<char>(cap), {}};
         auto png = formats::decode_png(bytes);

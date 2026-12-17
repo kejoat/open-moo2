@@ -613,6 +613,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_galaxy_map(const Options
 namespace {
 ui::Transition open_fleet_panel(Session& session, const std::string& name, ui::GalaxyMapScreen& map, std::size_t icon,
                                 render::Point anchor);
+ui::Transition star_popup(Session& session, std::size_t star, render::Point origin, ui::PopupOptions options);
 }  // namespace
 
 Expected<std::unique_ptr<ui::Screen>, std::string> build_galaxy_map(Session& session, const std::string& name) {
@@ -644,38 +645,8 @@ Expected<std::unique_ptr<ui::Screen>, std::string> build_galaxy_map(Session& ses
     map->set_overlays(&session.overlays, std::move(overlay_data));
     // A click on a star opens its system popup; the popup opens the colony screen of an own colony (as the original:
     // star, star system popup, own planet). The session outlives every screen of the stack.
-    map->set_star_handler([&session, name](std::size_t star, render::Point at) -> ui::Transition {
-        auto system = save::to_star_system_view(*session.save, static_cast<std::uint16_t>(star), session.viewer, name);
-        if (!system) {
-            OPENMOO2_LOG_WARN("app", "{}", system.error().message);
-            return ui::Transition::stay();
-        }
-        // The fleet strip of the box needs the galaxy map's visibility rules: derive the view from the save again.
-        if (auto now = save::to_game_state(*session.save, name)) {
-            sim::fill_system_fleets(*system, sim::galaxy_view(*now, session.viewer));
-        }
-        // With the bug-fix option off (Classic "None", Remake all off) the tooltip prints the original's leftover
-        // number.
-        const bool count_fix =
-            session.sidecar && std::ranges::find(session.sidecar->options, "fix.popup.colony_ship_count") !=
-                                   session.sidecar->options.end();
-        auto popup_art = ui::load_star_system_popup_art(*session.assets, *system, ui::PopupLayout::popup,
-                                                        ui::PopupOptions{.colony_ship_stack_leftover = !count_fix});
-        if (!popup_art) {
-            OPENMOO2_LOG_WARN("app", "star system popup: {}", popup_art.error());
-            return ui::Transition::stay();
-        }
-        return ui::Transition::push(std::make_unique<ui::StarSystemPopup>(
-            std::move(*popup_art), ui::popup_origin(at), [&session](std::uint16_t colony) -> ui::Transition {
-                auto screen = open_colony_screen(session, colony);
-                if (!screen) {
-                    OPENMOO2_LOG_WARN("app", "{}", screen.error());
-                    return ui::Transition::stay();
-                }
-                // The popup is gone once a planet was picked: RETURN leaves the colony screen for the map
-                // (docs/re/colony-screen.md).
-                return ui::Transition::replace(std::move(*screen));
-            }));
+    map->set_star_handler([&session](std::size_t star, render::Point at) -> ui::Transition {
+        return star_popup(session, star, ui::popup_origin(at), {});
     });
     // A click on a fleet icon opens the fleet panel.
     map->set_fleet_handler([&session, name](ui::GalaxyMapScreen& galaxy, std::size_t icon, render::Point anchor) {
@@ -1033,14 +1004,55 @@ ui::Transition open_fleet_panel(Session& session, const std::string& name, ui::G
 
 namespace {
 
+// The star system popup of a star (a click on the map, or the arrival report with a title of its own and a centred
+// box). A click on an own planet opens its colony screen (as the original: star, star system popup, own planet).
+ui::Transition star_popup(Session& session, std::size_t star, render::Point origin, ui::PopupOptions options) {
+    if (!session.save || !session.assets) {
+        return ui::Transition::stay();
+    }
+    auto system =
+        save::to_star_system_view(*session.save, static_cast<std::uint16_t>(star), session.viewer, session.save_name);
+    if (!system) {
+        OPENMOO2_LOG_WARN("app", "{}", system.error().message);
+        return ui::Transition::stay();
+    }
+    // The fleet strip of the box needs the galaxy map's visibility rules: derive the view from the save again.
+    if (auto now = save::to_game_state(*session.save, session.save_name)) {
+        sim::fill_system_fleets(*system, sim::galaxy_view(*now, session.viewer));
+    }
+    // With the bug-fix option off (Classic "None", Remake all off) the tooltip prints the original's leftover number.
+    const bool count_fix =
+        session.sidecar &&
+        std::ranges::find(session.sidecar->options, "fix.popup.colony_ship_count") != session.sidecar->options.end();
+    options.colony_ship_stack_leftover = !count_fix;
+    auto popup_art = ui::load_star_system_popup_art(*session.assets, *system, ui::PopupLayout::popup, options);
+    if (!popup_art) {
+        OPENMOO2_LOG_WARN("app", "star system popup: {}", popup_art.error());
+        return ui::Transition::stay();
+    }
+    return ui::Transition::push(std::make_unique<ui::StarSystemPopup>(
+        std::move(*popup_art), origin, [&session](std::uint16_t colony) -> ui::Transition {
+            auto screen = open_colony_screen(session, colony);
+            if (!screen) {
+                OPENMOO2_LOG_WARN("app", "{}", screen.error());
+                return ui::Transition::stay();
+            }
+            // The popup is gone once a planet was picked: RETURN leaves the colony screen for the map
+            // (docs/re/colony-screen.md).
+            return ui::Transition::replace(std::move(*screen));
+        }));
+}
+
 // The colonise or outpost question the original asks when a ship has arrived with a colonise order
 // (docs/re/colonise-question.md): the R strings 175 and 176 with the star's name, YES / NO in the confirmation box.
 // The answer is a ColoniseShip command; afterwards the next prompt of the turn (another question, the research box)
 // opens over the same map.
 ui::Transition colonise_question(Session& session, ui::GalaxyMapScreen& map, const sim::ColoniseQuestion& q);
+ui::Transition arrival_report(Session& session, std::uint16_t star);
 
 constexpr std::size_t kRStringColoniseQuestion = 175;  // "colonise the preselected planet of <star>?"
 constexpr std::size_t kRStringOutpostQuestion = 176;
+constexpr std::size_t kEStringArrivalReport = 456;  // "<ships> arrive at the <star> system"
 constexpr std::size_t kHStringPrime =
     0xA0;  // the word shown instead of the numeral "I"   // "build an outpost on the preselected planet of <star>?"
 
@@ -1073,6 +1085,13 @@ ui::Transition turn_prompt(Session& session, ui::GalaxyMapScreen& map) {
     if (!session.save) {
         return ui::Transition::stay();
     }
+    if (session.pending_star_report) {
+        const std::uint16_t star = *session.pending_star_report;
+        session.pending_star_report.reset();
+        // Further questions (or the research box) follow when the report is closed.
+        map.set_start_prompt([&session](ui::GalaxyMapScreen& self) { return turn_prompt(session, self); });
+        return arrival_report(session, star);
+    }
     if (auto state = save::to_turn_state(*session.save, session.save_name)) {
         const auto questions = sim::colonise_questions(*state, session.viewer);
         if (!questions.empty()) {
@@ -1090,6 +1109,25 @@ ui::Transition turn_prompt(Session& session, ui::GalaxyMapScreen& map) {
         return ui::Transition::stay();
     }
     return ui::Transition::push(std::move(*box));
+}
+
+// The star report of an arrival: the system popup with the title "<ships> arrive at the <star> system" (E string 455),
+// centred on the screen.
+ui::Transition arrival_report(Session& session, std::uint16_t star) {
+    if (!session.save || !session.assets || star >= session.save->stars.size()) {
+        return ui::Transition::stay();
+    }
+    auto estrings = session.assets->e_strings();
+    if (!estrings) {
+        OPENMOO2_LOG_WARN("app", "arrival report: {}", estrings.error());
+        return ui::Transition::stay();
+    }
+    auto format = (*estrings)->at(kEStringArrivalReport);
+    ui::PopupOptions options;
+    options.title_override =
+        format_game_text(format ? std::string{*format} : std::string{},
+                         std::array<FormatArg, 1>{std::string_view{session.save->stars[star].name}});
+    return star_popup(session, star, ui::kArrivalReportOrigin, std::move(options));
 }
 
 ui::Transition colonise_question(Session& session, ui::GalaxyMapScreen& map, const sim::ColoniseQuestion& q) {
@@ -1110,13 +1148,17 @@ ui::Transition colonise_question(Session& session, ui::GalaxyMapScreen& map, con
     const std::string planet_name = planet_display_name(session, q.star, q.planet);
     const std::string question = format_game_text(format ? std::string{*format} : std::string{},
                                                   std::array<FormatArg, 1>{std::string_view{planet_name}});
-    auto answer = [&session, &map, ship = q.ship](bool yes) {
+    auto answer = [&session, &map, ship = q.ship, star_number = q.star, outpost = q.outpost](bool yes) {
         (void)issue_command(
             session, sim::Command{.player = session.viewer, .order = sim::ColoniseShip{.ship = ship, .accept = yes}});
         if (session.save) {
             if (auto now = save::to_game_state(*session.save, session.save_name)) {
                 map.set_view(sim::galaxy_view(*now, now->current_player));
             }
+        }
+        // NO and an outpost YES end with the arrival's star report (a colony YES with the landing scene instead).
+        if (!yes || outpost) {
+            session.pending_star_report = star_number;
         }
         // The question after this one (or the research box) follows on the next tick of the map.
         map.set_start_prompt([&session](ui::GalaxyMapScreen& self) { return turn_prompt(session, self); });

@@ -424,7 +424,10 @@ Transition FleetPanel::handle(const InputEvent& event) {
                 state_.first_row = std::clamp(state_.first_row + step, 0, std::max(state_.total_rows - 3, 0));
                 return Transition::stay();
             }
-            if (view_.own() && layout_.all_button().contains(p)) {
+            // Ships between stars cannot be marked: clicks on the cells and ALL change nothing (verified 2026-12-17,
+            // docs/re/fleet-panel.md).
+            const bool markable = view_.own() && view_.first_mode != 1;
+            if (markable && layout_.all_button().contains(p)) {
                 state_.marked.assign(view_.ships.size(), true);
                 hover(std::nullopt);
                 return Transition::stay();
@@ -432,7 +435,7 @@ Transition FleetPanel::handle(const InputEvent& event) {
             for (std::int32_t i = 0; i < kPanelColumns * 3; ++i) {
                 const auto index = static_cast<std::size_t>(state_.first_row * kPanelColumns + i);
                 const render::Point c = layout_.cell(i);
-                if (index < view_.ships.size() && view_.own() && p.x >= c.x && p.x < c.x + 54 && p.y >= c.y &&
+                if (index < view_.ships.size() && markable && p.x >= c.x && p.x < c.x + 54 && p.y >= c.y &&
                     p.y < c.y + 53) {
                     state_.marked[index] = !state_.marked[index];
                     hover(std::nullopt);

@@ -109,6 +109,9 @@ struct Session {
     // Sound effects that game actions asked for (a turn end): the main loop plays and clears them every frame (#206).
     std::vector<audio::Effect> pending_effects{};
     std::uint16_t viewer = 0;  // the player the screens show the game for
+    // The star whose arrival report the original shows next (after NO or an outpost YES of the colonise question,
+    // docs/re/colonise-question.md): consumed by the map's next prompt.
+    std::optional<std::uint16_t> pending_star_report{};
     // The game's mode and the trusted sidecar of the loaded save: a save without sidecar (or with a stale or broken
     // one) is Classic. Set by open_galaxy_map; a game without a save starts in the mode of the command line.
     save::SidecarMode game_mode = save::SidecarMode::modern;

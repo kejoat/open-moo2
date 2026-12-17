@@ -731,6 +731,8 @@ Expected<std::shared_ptr<const StarSystemPopupArt>, std::string> load_star_syste
     }
     if (embedded) {
         // no title on the leaders screen
+    } else if (!options.title_override.empty()) {
+        art->title = options.title_override;
     } else if (view.explored || view.owner_known) {
         auto fmt = h_string(**strings, kTitleFormat);
         if (!fmt) {
