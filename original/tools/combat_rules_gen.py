@@ -32,7 +32,7 @@ ruleset classic-1.31
 """
 
 
-def render(rules, ground, armour_bonus) -> str:
+def render(rules, ground, armour_bonus, tactical=None) -> str:
     out = [HEADER]
 
     def row(name, comment, vals):
@@ -61,6 +61,20 @@ def render(rules, ground, armour_bonus) -> str:
           rules.hull_defence[c], rules.hull_hp[c]] for c in range(9)])
     mat("combat.component", "rows = ship component 0..38; columns = kind (1 beam attack .. 7), value",
         [[rules.component_kind[c], rules.component_value[c]] for c in range(39)])
+    if tactical is not None:
+        t = tactical
+        out.append("# ---- the tactical battle (docs/re/tactical-ai.md) ------------------------------------------------------")
+        mat("combat.hull_tactical", "rows = hull class 0..8; columns = structure points (repairs; classes 6..8 = the "
+            "base structures), explosion value (x 5 = the blast of a destroyed ship)", t["hull_tactical"])
+        row("combat.range_tail", "columns = the four words after the range damage table (the computer player's "
+            "estimate at range 12 reads both range tables past their end: bands 9..12)", t["range_tail"])
+        row("combat.hit_radius", "columns = hull class 0..8: pixels within which a stack reaches a ship",
+            t["hit_radius"])
+        mat("combat.explosion_front", "rows = explosion kind 0..4; columns = frame 0..24: radius of the blast front "
+            "(pixels)", t["explosion_front"])
+        row("combat.shield_tech", "columns = shield type 0..5: technology number", t["shield_tech"])
+        row("combat.drive_tech", "columns = drive 0..6: technology number", t["drive_tech"])
+        row("combat.computer_tech", "columns = computer 0..5: technology number", t["computer_tech"])
     out.append("# ---- ground fights --------------------------------------------------------------------------------------")
     mat("ground.armour", "rows = armour level 0..6; columns = technology number, strength byte, hit point byte",
         [[ground.armour_tech[k], ground.armour_a[k], ground.armour_b[k]] for k in range(7)])
@@ -72,6 +86,22 @@ def render(rules, ground, armour_bonus) -> str:
         [ground.other_armour_a, ground.other_armour_b, ground.other_rifle_a, ground.other_rifle_b,
          ground.other_shield_a, ground.other_shield_b])
     return "\n".join(out)
+
+
+def tactical_tables(o) -> dict:
+    """The numeric tables of the tactical battle (Ghidra VAs of the 1.31 program; issue #187)."""
+    from oracle.check_combat import T_HULLS
+    import combat as C
+    import combat_callees as CC
+    w = lambda va: C.s16(o.r16(va))   # noqa: E731
+    tech = CC.TechTables.read(o.r16, o.r8)
+    return {
+        "hull_tactical": [[w(T_HULLS + c * 36 + 6), w(T_HULLS + c * 36 + 12)] for c in range(9)],
+        "range_tail": [w(0x175879 + 2 * k) for k in range(4)],
+        "hit_radius": [w(0x175881 + 2 * k) for k in range(9)],
+        "explosion_front": [[w(0xAB756 + 2 * (25 * k + f)) for f in range(25)] for k in range(5)],
+        "shield_tech": tech.shield_tech, "drive_tech": tech.drive_tech, "computer_tech": tech.computer_tech,
+    }
 
 
 def main() -> int:
@@ -89,7 +119,7 @@ def main() -> int:
     rules = rules_from(o)
     ground = ground_rules_from(o)
     armour_bonus = [C.s16(o.r16(T_ARMOUR + k * 15 + 10)) for k in range(7)]
-    Path(a.out).write_text(render(rules, ground, armour_bonus), encoding="utf-8", newline="\n")
+    Path(a.out).write_text(render(rules, ground, armour_bonus, tactical_tables(o)), encoding="utf-8", newline="\n")
     print("wrote", a.out)
     return 0
 

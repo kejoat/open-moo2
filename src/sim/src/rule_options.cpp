@@ -14,7 +14,7 @@ constexpr auto O = RuleOptionKind::opt;
 
 // Sorted by id. An entry is a stub (implemented = false) until the Classic behaviour it changes is verified in the
 // running original and the rule is written (ADR 0006). Source of the list: open-decisions 0.1 (owner, 2026-12-15).
-constexpr std::array<RuleOptionDef, 45> kRegistry{{
+constexpr std::array<RuleOptionDef, 47> kRegistry{{
     {"fix.ai.colony_job_loop", F, true, false, "AI colony job loop limit", "Begrenzung der KI-Kolonie-Schleife",
      "1.31: five loops that move population between farming, work and science have no iteration limit and can hang. "
      "Fix: they end after a limit.",
@@ -38,6 +38,15 @@ constexpr std::array<RuleOptionDef, 45> kRegistry{{
      "1.31: Mehrere Kampfregeln verhalten sich falsch (eine Spezialfähigkeit am falschen Datensatz geprüft, doppelter "
      "Strukturschaden, ein verworfener Verteidigungsbonus u. a.). Fix: Sie folgen den beabsichtigten Regeln. Ändert "
      "Kampfergebnisse."},
+    {"fix.combat.explosion_draws", F, false, true, "Explosions without random draws",
+     "Explosionen ohne Zufallsziehungen",
+     "1.31: with the combat effects on, the explosion of a ship shakes the ships near it with draws from the game's "
+     "random numbers, so a battle plays differently with effects on or off and with other explosion pictures. Fix: no "
+     "draws; the exploding ship is gone before its blast hits. Changes battle results.",
+     "1.31: Bei eingeschalteten Kampfeffekten schüttelt die Explosion eines Schiffs die Schiffe in der Nähe mit "
+     "Ziehungen aus den Zufallszahlen des Spiels, daher verläuft ein Kampf mit und ohne Effekte und mit anderen "
+     "Explosionsbildern verschieden. Fix: keine Ziehungen; das explodierende Schiff ist weg, bevor seine Druckwelle "
+     "trifft. Ändert Kampfergebnisse."},
     {"fix.combat.no_weapon_result", F, true, false, "Defined result when no weapon fires",
      "Definiertes Ergebnis ohne feuernde Waffe",
      "1.31: the ship fire loop returns an unset value when no weapon slot held a weapon. Fix: a defined result "
@@ -49,6 +58,15 @@ constexpr std::array<RuleOptionDef, 45> kRegistry{{
      "1.31: combat reads the record just before a table when an owner is -1 or 255. Fix: such reads are skipped.",
      "1.31: Der Kampf liest den Datensatz vor einer Tabelle, wenn ein Besitzer -1 oder 255 ist. Fix: Solche "
      "Lesezugriffe entfallen."},
+    {"fix.combat.screen_independent_rules", F, false, true, "Combat rules independent of the screen",
+     "Kampfregeln unabhängig vom Bildschirm",
+     "1.31: weapon arcs, explosions and the retreat flight apply only with the combat effects on, and moving the view "
+     "frees the cells of a destroyed ship for the computer player's next move. Fix: the rules are those of the effects "
+     "on in any case, and the cells are freed after every destroyed ship. Changes battle results.",
+     "1.31: Feuerwinkel, Explosionen und der Rückzugsflug gelten nur mit eingeschalteten Kampfeffekten, und erst das "
+     "Verschieben der Ansicht gibt die Felder eines zerstörten Schiffs für den nächsten Zug des Computerspielers frei. "
+     "Fix: Es gelten immer die Regeln mit Effekten, und die Felder werden nach jedem zerstörten Schiff frei. Ändert "
+     "Kampfergebnisse."},
     {"fix.combat.self_following_stack", F, true, false, "Stack that follows itself", "Stapel, der sich selbst folgt",
      "1.31: a combat stack whose target is itself never returns from the move routine. Fix: it is given a sensible "
      "move.",

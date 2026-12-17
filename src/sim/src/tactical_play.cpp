@@ -1,0 +1,1481 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+// Tactical battle: the ship actions of the played game (docs/re/tactical-ai.md sections 9, 10): the view and its
+// snap, the fire loop, destruction and explosions, flight with point defence, turning, turn start, boarding, repairs,
+// self-destruct and retreat. The model is original/tools/tactical_play.py and the routines of combat.py it uses.
+#include <algorithm>
+#include <cstdlib>
+#include <tuple>
+
+#include "openmoo2/sim/ground.hpp"
+#include "openmoo2/sim/tactical.hpp"
+
+namespace openmoo2::sim {
+
+namespace {
+constexpr int kSlot = 11;
+int slot_off(int k, int field) {
+    return sf::weapon_base + kSlot * s16(k) + field;
+}
+constexpr int kFacing = 0x23, kSpecialSlotOk = 0xB8, kShipIndex = 0x1E, kSpTransporter = 0x23;
+constexpr int kSpRepair = 3, kSpFastMissiles = 12, kSpBeamRecharge = 16, kSpCrystal = 0xB;
+}  // namespace
+
+int TacticalBattle::officer_level(int officer) const {
+    const int lid = s16(officer);
+    bool famous = false;
+    if (lid != t_.no_famous_leader) {
+        const int owner = s_.combat.leaders.i8(lid, lf::owner);
+        famous = s_.combat.players.u8(owner, 0x8BD) != 0;
+    }
+    const int e = s_.combat.leaders.i16(lid, 0x24);
+    int level = 4;
+    for (int k = 0; k < 4; ++k) {
+        if (e < t_.officer_level[static_cast<std::size_t>(k + 1)]) {
+            level = k;
+            break;
+        }
+    }
+    if (level == 4 && e >= t_.officer_level[5] && famous) {
+        level = 5;
+    }
+    return level;
+}
+
+// ---- the view (0x3d259, 0x339a7, 0x33b19, 0x49d09) -----------------------------------------------------------------
+int TacticalBattle::on_screen(int x, int y) const {
+    x = s16(x);
+    y = s16(y);
+    return s_.view_x <= x && x < s_.view_x + 0x20 && s_.view_y <= y && y < s_.view_y + 0x12 ? 1 : 0;
+}
+
+int TacticalBattle::completely_on_screen(int i) const {
+    i = s16(i);
+    const int x = ships().u8(i, sf::grid_x);
+    const int y = ships().u8(i, sf::grid_y);
+    int v = on_screen(x, y);
+    if (v == 0) {
+        return 0;
+    }
+    if (i == 0) {
+        const int size = s_.combat.defender_player == 8 ? 2 : planet_size();
+        if (size <= 4) {
+            static constexpr std::array<int, 5> kFar = {2, 3, 5, 6, 7};
+            const int d = kFar[static_cast<std::size_t>(size)];
+            v &= on_screen(x + d, y + d);
+        }
+    }
+    const int hull = ships().u8(i, sf::hull_class);
+    if (hull >= 1 && hull <= 2) {
+        v &= on_screen(x + 1, y + 1);
+    } else if (hull >= 3 && hull <= 5) {
+        v = on_screen(x + 2, y + 2);
+    }
+    return v;
+}
+
+int TacticalBattle::partly_on_screen(int i) const {
+    i = s16(i);
+    const int x = ships().u8(i, sf::grid_x);
+    const int y = ships().u8(i, sf::grid_y);
+    const int v = on_screen(x, y);
+    int d = 0;
+    if (i == 0) {
+        const int size = s_.combat.defender_player == 8 ? 2 : planet_size();
+        if (size > 4) {
+            return v;
+        }
+        static constexpr std::array<int, 5> kFar = {2, 3, 5, 6, 7};
+        d = kFar[static_cast<std::size_t>(size)];
+    } else {
+        const int hull = ships().u8(i, sf::hull_class);
+        if (hull >= 1 && hull <= 2) {
+            d = 1;
+        } else if (hull >= 3 && hull <= 5) {
+            d = 2;
+        } else {
+            return v;
+        }
+    }
+    return v | on_screen(x + d, y + d);
+}
+
+void TacticalBattle::snap_view(int x, int y) {
+    const int nx = std::min(std::max(s16(x - 0x10), 0), 0x31);
+    const int ny = std::min(std::max(s16(y - 9), 0), 0x32);
+    const int dx = s16(s_.view_x - nx);
+    const int dy = s16(s_.view_y - ny);
+    const std::array<std::pair<int, int>, 6> moves = {{{dx * 0xA0, 0x280},
+                                                       {dy * 0xA0, 0x1E0},
+                                                       {dx * 0x50, 0x280},
+                                                       {dy * 0x50, 0x1E0},
+                                                       {dx * 0x14, 0x280},
+                                                       {dy * 0x14, 0x1E0}}};
+    for (std::size_t k = 0; k < moves.size(); ++k) {
+        int v = s16(s_.layer[k] - moves[k].first);
+        while (v < 0) {
+            v = s16(v + moves[k].second);
+        }
+        s_.layer[k] = v % moves[k].second;
+    }
+    s_.view_x = nx;
+    s_.view_y = ny;
+    if (!options_.screen_independent_rules) {
+        fill_grid(s_.current);  // Q9: the snap fills the move grid again for the current ship
+    }
+}
+
+// ---- the fire loop (0x38b5e with the effects on, 0x3b332) ----------------------------------------------------------
+void TacticalBattle::pre_weapon_specials(int i, int t, int flag) {
+    if (s16(flag) != 0) {
+        unsupported("the stack part of the energy store before firing");
+        return;
+    }
+    const int rng = s16(range_to_ship(i, t));
+    int slot = 0;
+    for (int b = 0; b < 0x27; ++b) {
+        if (b == sp::energy_store && rng < 8 && ships().i16(i, sf::absorbed_energy) > 0 &&
+            ships().u8(i, kSpecialSlotOk + slot) == 1) {
+            c_.energy_discharge(i, t);
+        }
+        if (((ships().u8(i, sf::specials + (b >> 3)) >> (b & 7)) & 1) != 0) {
+            ++slot;
+        }
+    }
+}
+
+int TacticalBattle::fire_ship(int i, int dx, int dy, int t, int x, int y, int flag) {
+    RecordTable& S = ships();
+    i = s16(i);
+    t = s16(t);
+    flag = s16(flag);
+    const bool screen = effects_on();
+    const bool fx = rules_effects();
+    int arc = flag != 0 ? arc_of_bearing(bearing_xy(i, stacks().i16(t, mf::x), stacks().i16(t, mf::y)))
+                        : arc_of_bearing(bearing(i, t));
+    if (arc_mask_effects() == 0) {
+        arc = 0xF;  // Q9: with the effects off every slot fires in every direction
+    }
+    int acted = 0;
+    int done = 0;
+    pre_weapon_specials(i, t, flag);
+    bool ok = false;
+    if (flag == 1 || !c_.in_stasis(t)) {
+        ok = (flag != 0 && stacks().i16(t, mf::count) > 0) || (flag == 0 && c_.is_dead(t) == 0);
+    }
+    if (ok) {
+        int k = 0;
+        while (k < 8 && done == 0 && c_.is_dead(i) == 0 && !stopped()) {
+            int total = 0;
+            const int wid = S.i16(i, slot_off(k, sf::w_id));
+            if (wid != 0) {
+                const int kind = w_kind(wid);
+                acted = 0;
+                const int ammo = S.i16(i, slot_off(k, sf::w_ammo));
+                const int mods = S.u16(i, slot_off(k, sf::w_mods));
+                if (S.u8(i, slot_off(k, sf::w_state)) == 1 && (S.u8(i, slot_off(k, sf::w_arc)) & arc) != 0 &&
+                    ((kind != 2 && ammo != 0) || (kind == 2 && ammo == 0)) && weapon_in_range(k, i, t, flag, 0) != 0 &&
+                    target_legal(wid, mods, t, flag) != 0) {
+                    if (S.u8(i, slot_off(k, sf::w_shots)) == 0 && S.u8(i, slot_off(k, sf::w_fired)) == 1) {
+                        S.w8(i, slot_off(k, sf::w_fired), 0);
+                        S.w8(i, slot_off(k, sf::w_shots), S.u8(i, slot_off(k, sf::w_count)));
+                    }
+                    if (S.u8(i, sf::cloak_state) == 1) {
+                        S.w8(i, sf::cloak_state, 2);
+                    } else if (S.u8(i, sf::cloak_state) == 4) {
+                        S.w8(i, sf::cloak_state, 6);
+                    }
+                    if (screen && kind == 0) {
+                        if (flag != 0) {
+                            if (on_screen(s16(x) / 20, s16(y) / 20) == 0) {
+                                snap_view(s16(x) / 20, s16(y) / 20);
+                            }
+                        } else if (completely_on_screen(t) == 0) {
+                            snap_view(S.u8(t, sf::grid_x), S.u8(t, sf::grid_y));
+                        }
+                    }
+                    int more = 1;
+                    while (done == 0 && S.u8(i, slot_off(k, sf::w_shots)) != 0 && more == 1 && !stopped()) {
+                        if (c_.is_dead(i) != 0) {
+                            break;
+                        }
+                        if (kind == 0) {
+                            const BeamResult b = c_.beam_fire(i, t, wid, mods, flag);
+                            if (s16(b.reflected) > 0) {
+                                const int fac = Combat::facing_shield(bearing(t, i));
+                                (void)c_.ship_damage(i, b.reflected, fac, 0, w_flags(wid), 0, 0, 0);
+                            }
+                            total = s16(total + b.total);
+                            S.w8(i, slot_off(k, sf::w_shots), S.u8(i, slot_off(k, sf::w_shots)) - 1);
+                        } else if (kind == 1 || kind == 2 || kind == 4) {
+                            unsupported("launching missiles, torpedoes or fighters");
+                            break;
+                        } else if (kind == 3) {
+                            unsupported("bombs at the planet slot");
+                            break;
+                        } else if (kind == 5) {
+                            if (fx && (wid == 0xD || wid == 0x24 || wid == 0x2C)) {
+                                unsupported("a sphere weapon with the effects on");
+                                break;
+                            }
+                            c_.special_weapon(i, dx, dy, t, k, flag, fx ? 1 : 0);
+                            if (S.i16(i, slot_off(k, sf::w_id)) == kWeaponFreeze) {
+                                more = 0;
+                            }
+                        }
+                        acted = 1;
+                        s_.fired = 1;
+                        if (S.u8(i, slot_off(k, sf::w_fired)) == 2) {
+                            S.w8(i, slot_off(k, sf::w_fired), 0);
+                        }
+                        if (flag != 0) {
+                            if (s16(stacks().i16(t, mf::count) - total) <= 0 || stacks().i16(t, mf::weapon) == 0) {
+                                done = 1;
+                            }
+                        } else {
+                            done = c_.is_dead(t) & 0xFF;
+                        }
+                    }
+                    if (S.u8(i, sf::cloak_state) == 3) {
+                        S.w8(i, sf::cloak_state, 2);
+                    }
+                    if (S.u8(i, sf::cloak_state) == 7) {
+                        S.w8(i, sf::cloak_state, 6);
+                    }
+                }
+            }
+            ++k;
+        }
+    }
+    const int dead = s16(c_.is_dead(i));
+    if (dead > 0) {
+        destroy_ship(i, dx, dy, dead);
+    }
+    if (done != 0 && flag == 0 && S.u8(t, sf::removed) == 0) {
+        destroy_ship(t, x, y, done);
+    }
+    s_.fire_word = -1;
+    return acted;
+}
+
+// ---- stacks (0x3891e, 0x3bc80, 0x3ddd8, 0x3ceb7) -------------------------------------------------------------------
+void TacticalBattle::retarget_missiles_at(int i) {
+    i = s16(i);
+    for (int k = 0; k < kTacticalStacks; ++k) {
+        const RecordTable& K = stacks();
+        if (K.i16(k, mf::weapon) > 0 && K.u8(k, mf::target_is_stack) == 0) {
+            if (K.i16(k, mf::ship) == i && K.i16(k, mf::target) == i) {
+                kill_missile(k);
+            } else if (K.i16(k, mf::target) == i) {
+                retarget_missile(k);
+            }
+        }
+    }
+}
+
+void TacticalBattle::kill_missile(int m) {
+    for (int j = 0; j < kCombatStackRecord; ++j) {
+        stacks().w8(m, j, 0);
+    }
+    for (int j = 0; j < kTacticalStacks; ++j) {
+        if (stacks().i16(j, mf::target) == m && stacks().u8(j, mf::target_is_stack) == 1) {
+            retarget_missile(j);
+        }
+    }
+}
+
+void TacticalBattle::retarget_missile(int m) {
+    RecordTable& K = stacks();
+    const RecordTable& S = ships();
+    const int weapon = K.i16(m, mf::weapon);
+    const int owner = S.u8(K.i16(m, mf::ship), sf::owner);
+    int best = -1;
+    if (w_kind(weapon) == 4 || (owner < 8 && s_.combat.players.u8(owner, pf::mode_145) == 3)) {
+        int bestd = 30000;
+        const int other = owner == s_.combat.attacker_player ? s_.combat.defender_player : s_.combat.attacker_player;
+        for (int j = 0; j < count(); ++j) {
+            if (s16(target_legal(weapon, 0, j, 0)) != 0 && (j != 0 || colony_defences() != 0)) {
+                if (S.u8(j, sf::owner) == other && S.u8(j, sf::departed) == 0 && S.u8(j, sf::cloak_state) != 4 &&
+                    S.u8(j, sf::stasis_by) == 0xFF && S.u8(j, sf::removed) == 0 && j != K.i16(m, mf::target)) {
+                    const int d = s16(range_to_stack(j, m));
+                    if (d < bestd) {
+                        bestd = d;
+                        best = j;
+                    }
+                }
+            }
+        }
+    }
+    if (best == -1) {
+        if (w_kind(weapon) != 4 || S.u8(K.i16(m, mf::ship), sf::removed) != 0) {
+            kill_missile(m);
+            return;
+        }
+        best = K.i16(m, mf::ship);
+    }
+    K.w8(m, mf::target_is_stack, 0);
+    K.w16(m, mf::target, best);
+}
+
+int TacticalBattle::move_missile(int m, int x, int y, int step) {
+    RecordTable& K = stacks();
+    x = s16(x);
+    y = s16(y);
+    step = s16(step);
+    const int weapon = K.i16(m, mf::weapon);
+    if (w_kind(weapon) == 4 && K.u8(m, mf::target_is_stack) == 0) {
+        const int hull = ships().u8(K.i16(m, mf::target), sf::hull_class);
+        x = s16(x + t_.hit_radius[static_cast<std::size_t>(std::min(hull, 8))] / 2);
+    }
+    if (x == K.i16(m, mf::x) && y == K.i16(m, mf::y)) {
+        return 1;
+    }
+    int hit = 0;
+    if (weapon > 0) {
+        if (K.i16(m, mf::flight) < step) {
+            step = K.i16(m, mf::flight);
+        }
+        const int mx = K.i16(m, mf::x);
+        const int my = K.i16(m, mf::y);
+        const int sy = s16(y - my);
+        const int sx = s16(x - mx);
+        int ddx = 0;
+        int ddy = 0;
+        if (std::abs(sx) < std::abs(sy)) {
+            ddy = s16((sy >= 0 ? 1 : -1) * (step & 0xFF));
+            ddx = s16(ddy * sx / sy);
+        } else if (sx != 0) {
+            ddx = s16((sx >= 0 ? 1 : -1) * (step & 0xFF));
+            ddy = s16(ddx * sy / sx);
+        } else {
+            ++faults_;  // the original divides by zero here
+        }
+        K.w16(m, mf::x, K.i16(m, mf::x) + ddx);
+        K.w16(m, mf::y, K.i16(m, mf::y) + ddy);
+        for (int j = 0; j < kTacticalStacks; ++j) {
+            if (K.i16(j, mf::weapon) > 0 && K.u8(j, mf::target_is_stack) == 1 && K.i16(j, mf::target) == m) {
+                if ((move_missile(j, K.i16(m, mf::x), K.i16(m, mf::y), step) & 0xFF) != 0) {
+                    c_.resolve_missile(j, K.i16(m, mf::x), K.i16(m, mf::y));
+                }
+            }
+        }
+        if (ddx > 0 && K.i16(m, mf::x) > x - 3) {
+            K.w16(m, mf::x, x - 3);
+        }
+        if (ddx < 0 && K.i16(m, mf::x) < x + 3) {
+            K.w16(m, mf::x, x + 3);
+        }
+        if (ddy > 0 && K.i16(m, mf::y) > y - 3) {
+            K.w16(m, mf::y, y - 3);
+        }
+        if (ddy < 0 && K.i16(m, mf::y) < y + 3) {
+            K.w16(m, mf::y, y + 3);
+        }
+        const std::int64_t ex = s16(x) - K.i16(m, mf::x);
+        const std::int64_t ey = s16(y) - K.i16(m, mf::y);
+        const std::int64_t d2 = ex * ex + ey * ey;
+        std::int64_t lim = 0x40;
+        if (K.u8(m, mf::target_is_stack) != 1) {
+            const int hull = ships().u8(K.i16(m, mf::target), sf::hull_class);
+            const std::int64_t r = t_.hit_radius[static_cast<std::size_t>(std::min(hull, 8))];
+            lim = r * r;
+        }
+        hit = static_cast<std::int32_t>(d2) < lim ? 1 : 0;
+        K.w16(m, mf::flight, K.i16(m, mf::flight) - step);
+        K.w8(m, mf::facing, facing16(K.i16(m, mf::x), K.i16(m, mf::y), x, y) & 0xFF);
+    }
+    const int w = K.i16(m, mf::weapon);
+    if ((w == 0x14 || w == 0x28) && hit == 0 && (K.u16(m, mf::mods) & 0x20) == 0) {
+        const int sp = c_.missile_speed(w, K.u16(m, mf::mods), K.i16(m, mf::owner));
+        const int remaining = s16(s16((K.u8(m, mf::shots) + 1) * sp * 20) - K.i16(m, mf::flight));
+        int pct = ordnance(K.i16(m, mf::owner));
+        if ((K.u16(m, mf::mods) & 0x4000) != 0) {
+            pct += 0x32;
+        }
+        const int dmg = s16(static_cast<std::int64_t>(w_dmax(w)) * s16(pct) / 100);
+        const int cost = remaining / 20 * (w == 0x14 ? 5 : 15);
+        if (s16(dmg - cost) <= 0) {
+            kill_missile(m);
+        }
+    }
+    return hit;
+}
+
+// ---- destruction and explosions (0x39e15, 0xaec7b, 0x38656, 0xade18) -----------------------------------------------
+void TacticalBattle::destroy_ship(int i, int x, int y, int how) {
+    RecordTable& S = ships();
+    i = s16(i);
+    const int other = S.u8(i, sf::owner) == (s_.combat.attacker_player & 0xFFFF) ? s_.combat.defender_player
+                                                                                 : s_.combat.attacker_player;
+    S.w8(i, sf::retreating, 0);
+    retarget_missiles_at(i);
+    end_held_effects(i);
+    if (rules_effects()) {
+        if (S.u8(i, sf::removed) == 0) {
+            destroy_fx(i, x, y, how);
+        }
+    } else {
+        S.w8(i, sf::removed, 5);
+    }
+    if (S.u8(i, sf::original_owner) == kSpCrystal) {
+        for (int j = 1; j < count(); ++j) {
+            if (S.u8(j, sf::owner) == kSpCrystal && j != i) {
+                S.w8(j, sf::owner, other);
+            }
+        }
+    }
+    if (options_.screen_independent_rules) {
+        fill_grid(s_.current);  // Q9 fix: a destroyed ship's cells are free at once
+    }
+}
+
+void TacticalBattle::destroy_fx(int i, int x, int y, int how) {
+    RecordTable& S = ships();
+    if (effects_on() && completely_on_screen(i) == 0) {
+        snap_view(s16(x) / 20, s16(y) / 20);
+    }
+    if (S.u8(i, sf::original_owner) > 9) {
+        unsupported("the explosion of a monster");
+        return;
+    }
+    if (s16(how) == 1) {
+        if (!options_.explosion_draws) {
+            (void)rnd(3);  // Q8: the sound of the small explosion is picked from the game's stream
+        }
+        S.w8(i, sf::removed, 5);
+        fill_grid(s_.current);
+        return;
+    }
+    sphere_fx(i, x, y, s16(how), explosion_shots(i));
+    S.w8(i, sf::removed, 5);
+}
+
+int TacticalBattle::explosion_shots(int i) const {
+    const int hull = ships().u8(i, sf::hull_class);
+    const int base = hull < 9 ? t_.hull_tactical[static_cast<std::size_t>(hull)][1] : 0;
+    const int v = s16(base * 5);
+    return c_.has_special(i, sp::death_blast) != 0 ? s16(v * 3) : v;
+}
+
+void TacticalBattle::sphere_fx(int a, int x, int y, int kind, int shots) {
+    RecordTable& S = ships();
+    a = s16(a);
+    if (effects_on() && completely_on_screen(a) == 0) {
+        snap_view(S.u8(a, sf::grid_x), S.u8(a, sf::grid_y));
+    }
+    const auto [ox, oy] = center_offsets(a);
+    const int cx = s16(s16(x + ox) - s16(s_.view_x * 20));
+    const int cy = s16(s16(y + oy) - s16(s_.view_y * 20));
+    if (kind == 3) {
+        (void)rnd(10);
+    }
+    const EffectPicture pic = kind >= 0 && kind <= 4 ? pictures_[static_cast<std::size_t>(kind)] : EffectPicture{};
+    const std::int64_t half = s16(pic.width / 2);
+    const std::int64_t r2 = static_cast<std::int32_t>(half * half);
+    struct Hit {
+        int ship;
+        std::int64_t d2;
+        int stage;
+    };
+    std::vector<Hit> hits;
+    for (int i = 1; i < count(); ++i) {
+        if (S.u8(i, sf::removed) == 0 && !c_.in_stasis(i) && i != a && S.u8(i, sf::removed) != 5) {
+            const auto [ox2, oy2] = center_offsets(i);
+            const int px = s16((S.u8(i, sf::grid_x) - s_.view_x) * 20 + ox2);
+            const int py = s16((S.u8(i, sf::grid_y) - s_.view_y) * 20 + oy2);
+            const int ax = std::abs(s16(px - cx));
+            const int ay = std::abs(s16(py - cy));
+            const std::int64_t d2 = static_cast<std::int32_t>(static_cast<std::int64_t>(s16(ax)) * s16(ax) +
+                                                              static_cast<std::int64_t>(s16(ay)) * s16(ay));
+            if (d2 <= r2) {
+                hits.push_back({i, d2, (ax != ay ? std::max(ax, ay) : ax) / 20});
+            }
+        }
+    }
+    if (rules_effects()) {
+        if (options_.explosion_draws) {
+            // Q8 fix: no shaking draws; the exploding ship is gone before its blast hits (the end of the animation)
+            if (kind == 3 || kind == 4) {
+                S.w8(a, sf::removed, 5);
+            }
+        } else {
+            s_.moving = a;
+            const int step = s_.network != 0 || s_.super_fast == 1 ? 2 : 1;
+            for (int f = 0; f <= s16(pic.frames); f += step) {
+                if ((kind == 3 || kind == 4) && S.u8(a, sf::removed) != 5) {
+                    // the exploding ship fades out; at 1 % or less it is removed during the animation
+                    const int pct = s16(kind == 3 ? 100 - 10 * f : 100 - 8 * (f - 4));
+                    if (std::min(pct, 99) <= 1) {
+                        S.w8(a, sf::removed, 5);
+                    }
+                }
+                const std::int64_t r =
+                    kind >= 0 && kind <= 4 && f < 25
+                        ? t_.explosion_front[static_cast<std::size_t>(kind)][static_cast<std::size_t>(f)]
+                        : 0;
+                const std::int64_t rr = static_cast<std::int32_t>(r * r);
+                for (const Hit& h : hits) {
+                    const int hull = S.u8(h.ship, sf::hull_class);
+                    bool shake = false;
+                    if (kind >= 0 && kind <= 2) {
+                        shake = (f < 5 && h.stage == 1) || (f > 0 && f < 7 && h.stage == 2) ||
+                                (f > 4 && f < 13 && h.stage == 3) || (f > 8 && h.stage == 4);
+                    }
+                    if (!shake && kind != 0 && kind != 1) {
+                        shake = h.d2 <= rr + hull * 25 && (r <= 0x54 || h.d2 <= rr - 625);
+                    }
+                    if (shake) {
+                        (void)rnd(5);
+                        (void)rnd(5);
+                    }
+                }
+            }
+            s_.moving = -1;
+        }
+    }
+    // the rules part (combat.md 7d)
+    static constexpr std::array<int, 3> kSphereWeapon = {0x2C, 0x24, 0x0D};
+    const auto damage = [&](std::int64_t d2) -> std::pair<int, int> {
+        if (kind < 3) {
+            const CombatWeapon wp = r_.weapon(kind >= 0 ? kSphereWeapon[static_cast<std::size_t>(kind)] : 0);
+            int tot = 0;
+            for (int n = 0; n < s16(shots); ++n) {
+                tot = s16(tot + rnd(wp.dmax - wp.dmin + 1) + wp.dmin - 1);
+            }
+            return {s16(static_cast<std::int64_t>(s16(ordnance(S.u8(a, sf::owner)))) * tot / 100), 0};
+        }
+        if (r2 == 0) {
+            ++faults_;  // the original divides by zero
+            return {s16(shots), 0};
+        }
+        return {s16(shots), s16(d2 * 100 / r2)};
+    };
+    for (int j = 0; j < kTacticalStacks; ++j) {
+        RecordTable& K = stacks();
+        const int mw = K.i16(j, mf::weapon);
+        if (mw > 0 && w_kind(mw) != 2) {
+            if (w_kind(mw) == 4 && rnd(2) == 1) {
+                continue;
+            }
+            const int mx = s16(s16(K.i16(j, mf::x) - s16(s_.view_x * 20)) - cx);
+            const int my = s16(s16(K.i16(j, mf::y) - s16(s_.view_y * 20)) - cy);
+            const std::int64_t d2 = static_cast<std::int64_t>(s16(std::abs(mx))) * s16(std::abs(mx)) +
+                                    static_cast<std::int64_t>(s16(std::abs(my))) * s16(std::abs(my));
+            if (d2 <= r2) {
+                const auto [dmg, loss] = damage(d2);
+                const std::int64_t eff = static_cast<std::int64_t>(dmg) * (100 - s16(loss)) / 100;
+                const auto hp = c_.missile_hits(mw, K.i16(j, mf::owner), s16(K.u16(j, mf::mods)));
+                if (!hp || s16(*hp) == 0) {
+                    unsupported("a blast at a stack whose hit points the original leaves undefined");
+                    return;
+                }
+                const std::int64_t chance = s16(eff) * 0x19 / s16(*hp);
+                const int n = s16(K.i16(j, mf::count));
+                for (int u = 0; u < n; ++u) {
+                    if (rnd(100) <= s16(chance)) {
+                        K.w16(j, mf::count, K.i16(j, mf::count) - 1);
+                    }
+                }
+                if (K.i16(j, mf::count) == 0) {
+                    kill_missile(j);
+                }
+            }
+        }
+    }
+    for (const Hit& h : hits) {
+        const auto [dmg, loss] = damage(h.d2);
+        int dd = static_cast<int>(static_cast<std::int64_t>(dmg) * (100 - s16(loss)) / 100);
+        if (dd < 2) {
+            dd = 1;
+        }
+        int tot = 0;
+        for (int n = 0; n < S.u8(h.ship, sf::hull_class) + 1; ++n) {
+            const int first = rnd(s16(dd));
+            const int v = first < 2 ? 1 : rnd(s16(dd));
+            tot = s16(tot + v);
+        }
+        if (kind == 2) {
+            S.w16(h.ship, sf::structure_damage, S.i16(h.ship, sf::structure_damage) + s16(dd));
+        } else {
+            const int fac = Combat::facing_shield(bearing(h.ship, a));
+            (void)c_.ship_damage(h.ship, tot, fac, 0, 0, 0, 0, 0);
+        }
+    }
+    for (const Hit& h : hits) {
+        if (S.u8(h.ship, sf::removed) == 0) {
+            const int dead = c_.is_dead(h.ship);
+            if (dead != 0) {
+                destroy_ship(h.ship, S.u8(h.ship, sf::grid_x) * 20, S.u8(h.ship, sf::grid_y) * 20, dead);
+            }
+        }
+    }
+}
+
+void TacticalBattle::end_held_effects(int i) {
+    RecordTable& S = ships();
+    for (int j = 0; j < count(); ++j) {
+        if (S.u8(j, sf::stasis_by) == (i & 0xFFFF)) {
+            c_.release_stasis(j);
+        }
+        if (S.u8(j, sf::black_hole_by) == (i & 0xFFFF)) {
+            S.w8(j, sf::vortex_turns, 0);
+            S.w8(j, sf::black_hole_by, 0xFF);
+        }
+        if (S.u8(j, sf::tractor_target) == (i & 0xFFFF)) {
+            S.w8(j, sf::tractor_target, 0xFF);
+        }
+    }
+}
+
+void TacticalBattle::retreat_ship(int i) {
+    RecordTable& S = ships();
+    i = s16(i);
+    if (rules_effects()) {
+        // the flight off the map: the ship turns towards its side's edge with the enemies' point defence firing
+        if (effects_on()) {
+            if (partly_on_screen(i) == 0) {
+                snap_view(S.u8(i, sf::grid_x), S.u8(i, sf::grid_y));
+            }
+            snap_view(S.u8(i, sf::grid_x), S.u8(i, sf::grid_y));
+        }
+        const int facing = S.u8(i, sf::owner) == (s_.combat.attacker_player & 0xFFFF) ? 8 : 0;
+        if (S.u8(i, kFacing) != facing) {
+            const int px = s16(S.u8(i, sf::grid_x) * 20 - s16(s_.view_x * 20));
+            const int py = s16(S.u8(i, sf::grid_y) * 20 - s16(s_.view_y * 20));
+            rotate(i, facing, px, py);
+        }
+        if (c_.is_dead(i) == 0) {
+            s_.moving = i;
+        }
+    }
+    if (c_.is_dead(i) == 0) {
+        S.w8(i, sf::removed, 5);
+        S.w8(i, sf::retreating, 2);
+        retarget_missiles_at(i);
+        end_held_effects(i);
+    }
+}
+
+// ---- small checks of the ship turn (0x294df, 0x2864a, 0x285c6) -----------------------------------------------------
+int TacticalBattle::out_of_ammo(int i) {
+    const RecordTable& S = ships();
+    i = s16(i);
+    if (c_.has_special(i, 0x25) != 0 || c_.has_special(i, 0x26) != 0) {
+        return 0;
+    }
+    int out = 1;
+    for (int k = 0; k < 8 && out == 1; ++k) {
+        const int w = S.i16(i, slot_off(k, sf::w_id));
+        if (w == 0 || S.u8(i, slot_off(k, sf::w_count)) == 0) {
+            continue;
+        }
+        const int kind = w_kind(w);
+        const int ammo = S.i16(i, slot_off(k, sf::w_ammo));
+        if (kind == 1 || (kind == 5 && w == 0x21)) {
+            if (ammo > 0) {
+                out = 0;
+            }
+        } else if (kind == 3) {
+            if (ammo > 0 && S.u8(i, sf::owner) == (s_.combat.attacker_player & 0xFFFF)) {
+                out = 0;
+            }
+        } else if (kind == 4) {
+            if (ammo > 0) {
+                out = 0;
+            } else {
+                unsupported("the launched-fighter test of the out-of-ammunition check");
+                return 0;
+            }
+        } else if (kind == 0 || kind == 2 || kind == 5) {
+            out = 0;
+        }
+    }
+    return out;
+}
+
+int TacticalBattle::stasis_count(int side) {
+    const RecordTable& S = ships();
+    side = s16(side);
+    const int enemy = side == s_.combat.attacker_player ? s_.combat.defender_player : s_.combat.attacker_player;
+    int n = 0;
+    int held = 0;
+    for (int j = s16(colony_defences()) > 0 ? 0 : 1; j < count(); ++j) {
+        if (S.u8(j, sf::removed) == 0 && S.u8(j, sf::departed) == 0 && S.u8(j, sf::owner) != (side & 0xFFFF)) {
+            ++n;
+            if (c_.in_stasis(j)) {
+                ++held;
+            }
+        }
+    }
+    if (s16(n) - s16(held) < 1) {
+        release_smallest(enemy);
+    }
+    return s16(n - held);
+}
+
+void TacticalBattle::release_smallest(int owner) {
+    const RecordTable& S = ships();
+    int best = -1;
+    int low = 100;
+    for (int j = 1; j < count(); ++j) {
+        if (S.u8(j, sf::removed) == 0 && S.u8(j, sf::departed) == 0 && S.u8(j, sf::owner) == (owner & 0xFFFF) &&
+            c_.in_stasis(j) && S.u8(j, sf::hull_class) < low) {
+            low = S.u8(j, sf::hull_class);
+            best = j;
+        }
+    }
+    if (best != -1) {
+        c_.release_stasis(best);
+    }
+}
+
+// ---- movement: flight (0x3ee0f), turning (0x3fa61, 0x3f628) --------------------------------------------------------
+int TacticalBattle::turn_cost(int i) const {
+    return c_.has_special(i, 0x12) != 0 ? 1 : c_.has_special(i, 0x11) != 0 ? 0 : 2;
+}
+
+std::vector<int> TacticalBattle::stacks_follow(int i, int cx, int cy, int base_step) {
+    std::vector<int> hit;
+    for (int k = 0; k < kTacticalStacks; ++k) {
+        if (stacks().i16(k, mf::weapon) > 0 && stacks().i16(k, mf::target) == i) {
+            const int speed = ships().i16(i, sf::speed);
+            int stp = speed != 0 ? base_step * stacks().u8(k, mf::speed) / speed : 5;
+            stp = std::max(s16(stp), 2);
+            if ((move_missile(k, cx, cy, stp) & 0xFF) != 0) {
+                hit.push_back(k);
+            }
+        }
+    }
+    return hit;
+}
+
+void TacticalBattle::rotate(int i, int facing, int px, int py) {
+    RecordTable& S = ships();
+    i = s16(i);
+    facing = s16(facing);
+    int f = S.i8(i, kFacing);
+    const auto [ox, oy] = center_offsets(i);
+    const int cx = s16(ox + S.u8(i, sf::grid_x) * 20);
+    const int cy = s16(oy + S.u8(i, sf::grid_y) * 20);
+    const int d = turn_direction(f, facing);
+    const int saved = s_.moving;
+    s_.moving = i;
+    for (int guard = 0; S.u8(i, kFacing) != (facing & 0xFFFF) && S.u8(i, sf::removed) == 0; ++guard) {
+        if (guard > 64 || stopped()) {
+            unsupported("a turn to a facing outside 0..15");
+            break;
+        }
+        f = f + d;
+        if (f < 0) {
+            f += 16;
+        }
+        f = f - 16 * (f / 16);
+        S.w8(i, kFacing, f);
+        for (const int k : stacks_follow(i, cx, cy, 5)) {
+            if (S.u8(i, sf::removed) == 0 && stacks().i16(k, mf::target) == i) {
+                c_.resolve_missile(k, cx, cy);
+            }
+        }
+        if (c_.is_dead(i) == 0) {
+            const int x = s16(s_.view_x * 20 + px);
+            const int y = s16(s_.view_y * 20 + py);
+            overwatch(i, x, y, x, y);
+        }
+    }
+    s_.moving = saved;
+}
+
+void TacticalBattle::turn_to_face(int i, int x, int y) {
+    RecordTable& S = ships();
+    i = s16(i);
+    if (S.i16(i, sf::moves_left) == 0) {
+        return;
+    }
+    const int per = turn_cost(i);
+    int f = facing16(S.u8(i, sf::grid_x), S.u8(i, sf::grid_y), s16(x), s16(y));
+    const int cur = S.u8(i, kFacing);
+    const int d = turn_direction(cur, f);
+    int n = s16(cur - f);
+    if (n < 0) {
+        n += 16;
+    }
+    if (n > 8) {
+        n = 16 - n;
+    }
+    const int left = S.i16(i, sf::moves_left);
+    if (left < n * per) {
+        int v = 0;
+        if (per == 0) {
+            ++faults_;  // the original divides by zero (only with negative move points)
+        } else {
+            v = (left + per - 1) / per * d + cur;
+        }
+        if (s16(v) < 0) {
+            v += 16;
+        }
+        v = s16(v);
+        f = v - 16 * (v / 16);
+        S.w16(i, sf::moves_left, 0);
+    } else {
+        S.w16(i, sf::moves_left, left - n * per);
+    }
+    rotate(i, f, (S.u8(i, sf::grid_x) - s_.view_x) * 20, (S.u8(i, sf::grid_y) - s_.view_y) * 20);
+    fill_grid(i);
+}
+
+int TacticalBattle::move_ship(int i, int x, int y) {
+    RecordTable& S = ships();
+    i = s16(i);
+    x = s16(x);
+    y = s16(y);
+    const bool warn = s_.step_word > 0;
+    const int saved_cc = s_.saved_cc;
+    const int ex = s16(x * 20);
+    const int ey = s16(y * 20);
+    if ((c_.has_special(i, 0x21) != 0 || c_.has_special(i, 0x16) != 0) && flag48(i, 0) == 0) {
+        unsupported("teleporting");
+        return 0;
+    }
+    const auto [ox, oy] = center_offsets(i);
+    std::vector<int> held;
+    if (S.u8(i, sf::tractor_target) != 0xFF) {
+        held.push_back(i);
+    }
+    for (int j = 0; j < count(); ++j) {
+        if (S.u8(j, sf::tractor_target) == (i & 0xFFFF) && S.u8(j, sf::removed) == 0) {
+            held.push_back(j);
+        }
+    }
+    s_.saved_cc = 0;
+    if (grid(x, y) != kGridLegal) {
+        return 0;
+    }
+    const int sx = s16(S.u8(i, sf::grid_x) * 20);
+    const int sy = s16(S.u8(i, sf::grid_y) * 20);
+    const int step = s_.network != 0 ? 6 : s_.super_fast == 1 ? 12 : 2;
+    s_.moving = i;
+    if (s_.fast_forward == 0) {  // the screen pass before the flight leaves these two words set
+        s_.fire_word = 0x29A;
+        s_.moved_word = 1;
+    }
+    int facing = S.u8(i, kFacing);
+    if (s_.impact_test == 1 && s_.move_c2 == 0 && s_.step_word != 2) {
+        for (int k = 0; k < kTacticalStacks; ++k) {
+            if (stacks().i16(k, mf::weapon) > 0 && stacks().i16(k, mf::target) == i) {
+                unsupported("the missile impact test of a move");
+                return 0;
+            }
+        }
+    }
+    const int cost = s16(move_cost(i, ex / 20, ey / 20));
+    if (cost > 0) {
+        facing = facing16(S.u8(i, sf::grid_x), S.u8(i, sf::grid_y), ex / 20, ey / 20);
+        if (warn) {
+            s_.step_word = 0;
+        }
+    }
+    if (S.u8(i, kFacing) != (facing & 0xFFFF)) {
+        rotate(i, facing, s16(sx - s_.view_x * 20), s16(sy - s_.view_y * 20));
+    }
+    if (S.u8(i, sf::removed) == 0 && (sx != ex || sy != ey)) {
+        int cx = sx;
+        int cy = sy;
+        for (int n = 0; cx != ex || cy != ey; ++n) {
+            if (c_.is_dead(i) != 0 || stopped()) {
+                break;
+            }
+            std::tie(cx, cy) = interpolate(cx, cy, sx, sy, ex, ey, step);
+            for (const int k : stacks_follow(i, s16(cx + ox), s16(cy + oy), step)) {
+                if (S.u8(i, sf::removed) == 0 && stacks().i16(k, mf::target) == i) {
+                    c_.resolve_missile(k, s16(cx + ox), s16(cy + oy));
+                }
+            }
+            if (c_.is_dead(i) == 0 && S.u8(i, sf::cloak_state) != 4 && n % 3 == 0) {
+                overwatch(i, cx, cy, ex, ey);
+            }
+        }
+    }
+    S.w8(i, sf::grid_x, (ex / 20) & 0xFF);
+    S.w8(i, sf::grid_y, (ey / 20) & 0xFF);
+    s_.moving = -1;
+    s_.current = i;
+    s_.saved_cc = saved_cc;
+    for (const int j : held) {
+        if (S.u8(j, sf::removed) == 0 && s16(range_to_ship(j, S.u8(j, sf::tractor_target))) > 4) {
+            S.w8(j, sf::tractor_target, 0xFF);
+        }
+    }
+    return cost;
+}
+
+// ---- turn start and point defence (0x42b70, 0x37173, 0x36ed1) ------------------------------------------------------
+void TacticalBattle::turn_start(int i) {
+    RecordTable& S = ships();
+    i = s16(i);
+    const int capt = s16(being_captured(i));
+    S.w8(i, sf::flag_48, 0);
+    if (capt != 0) {
+        S.w8(i, sf::flag_48, S.u8(i, sf::flag_48) | 0x10);
+    }
+    S.w8(i, sf::flag_49, 0);
+    if (S.u8(i, sf::retreating) == 1) {
+        if (s_.network != 0 && s_.initiative != 0) {
+            unsupported("network battles");
+            return;
+        }
+        retreat_ship(i);
+    } else if (S.u8(i, sf::departed) == 1) {
+        S.w16(i, sf::moves_left, 0);
+        S.w8(i, sf::cloak_state, 2);
+        for (int k = 0; k < 8; ++k) {
+            S.w8(i, slot_off(k, sf::w_shots), 0);
+            S.w8(i, slot_off(k, sf::w_fired), 0);
+        }
+    } else {
+        int held = 0;
+        for (int j = 1; j < count(); ++j) {
+            if (S.u8(j, sf::stasis_by) == (i & 0xFFFF)) {
+                ++held;
+            }
+        }
+        const int spd = s16(c_.current_speed(i));
+        S.w16(i, sf::speed, spd);
+        S.w16(i, sf::moves_left, spd);
+        if (S.u8(i, sf::cloak_state) == 2) {
+            S.w8(i, sf::cloak_state, 3);
+        }
+        if (S.u8(i, sf::cloak_state) == 6) {
+            S.w8(i, sf::cloak_state, 7);
+        }
+        for (int k = 0; k < 8; ++k) {
+            const int w = S.i16(i, slot_off(k, sf::w_id));
+            const int cnt = S.u8(i, slot_off(k, sf::w_count));
+            if (w == kWeaponFreeze) {
+                if (cnt < s16(held)) {
+                    S.w8(i, slot_off(k, sf::w_shots), 0);
+                    held -= cnt;
+                } else {
+                    S.w8(i, slot_off(k, sf::w_shots), (cnt - capt) & 0xFF);
+                }
+            } else {
+                S.w8(i, slot_off(k, sf::w_shots), cnt);
+            }
+            if (S.u8(i, slot_off(k, sf::w_state)) != 0xFF) {
+                S.w8(i, slot_off(k, sf::w_state), 1);
+            }
+            const int kind = w_kind(w);
+            if (c_.has_special(i, kSpBeamRecharge) != 0 && kind == 0 && S.u8(i, slot_off(k, sf::w_fired)) != 1) {
+                S.w8(i, slot_off(k, sf::w_fired), 2);
+            }
+            if (c_.has_special(i, kSpFastMissiles) != 0 && kind == 1 && S.u8(i, slot_off(k, sf::w_fired)) != 1) {
+                S.w8(i, slot_off(k, sf::w_fired), 2);
+            }
+            if (w > 0 && kind == 2 && S.i16(i, slot_off(k, sf::w_ammo)) > 0) {
+                S.w16(i, slot_off(k, sf::w_ammo), S.i16(i, slot_off(k, sf::w_ammo)) - 1);
+            }
+        }
+    }
+}
+
+int TacticalBattle::max_defence_range(int i) {
+    const RecordTable& S = ships();
+    int best = -1;
+    for (int k = 0; k < 8; ++k) {
+        const int w = S.i16(i, slot_off(k, sf::w_id));
+        const int mods = S.u16(i, slot_off(k, sf::w_mods));
+        if (w > 0 && w_kind(w) == 0 && (mods & 2) == 0 && (mods & 4) == 0 && S.u8(i, slot_off(k, sf::w_shots)) > 0) {
+            best = 24;
+        }
+    }
+    if (best > 0) {
+        for (int j = 1; j < count(); ++j) {
+            if (S.u8(i, sf::owner) != S.u8(j, sf::owner) && S.u8(j, sf::departed) == 0 && S.u8(j, sf::removed) == 0) {
+                int d = move_cost(j, S.u8(i, sf::grid_x), S.u8(i, sf::grid_y)) - c_.current_speed(j);
+                if (s16(d) <= 0) {
+                    d = 1;
+                }
+                if (s16(d) < s16(best)) {
+                    best = d;
+                }
+            }
+        }
+    }
+    return best;
+}
+
+void TacticalBattle::overwatch(int mover, int x1, int y1, int x2, int y2) {
+    RecordTable& S = ships();
+    mover = s16(mover);
+    if (S.u8(mover, sf::cloak_state) == 4) {
+        return;
+    }
+    for (int si = 0; si < count(); ++si) {
+        if (c_.is_dead(mover) != 0 || stopped()) {
+            return;
+        }
+        if (S.u8(si, sf::owner) != S.u8(mover, sf::owner) && c_.functional(si) != 0 && S.u8(si, sf::cloak_state) != 1 &&
+            S.u8(si, sf::cloak_state) != 4 && S.u8(si, sf::defence_range) > 0) {
+            const auto [ox, oy] = center_offsets(mover);
+            int d1 = s16(range_to_xy(si, s16(x1 + ox), s16(y1 + oy)));
+            const int d2 = s16(range_to_xy(si, s16(x2 + ox), s16(y2 + oy)));
+            d1 = std::max(d1, 1);
+            if (d1 < 9 && d1 <= d2) {
+                const int k = (S.u8(si, sf::defence_range) + 2) / 3;
+                if (9 - k == 0) {
+                    ++faults_;  // the original divides by zero
+                    continue;
+                }
+                const int chance = s16((9 - d1) * 100 / (9 - k));
+                if (rnd(100) <= chance) {
+                    std::array<int, 8> saved{};
+                    for (int k2 = 0; k2 < 8; ++k2) {
+                        const int st = S.u8(si, slot_off(k2, sf::w_state));
+                        saved[static_cast<std::size_t>(k2)] = st;
+                        const int w = S.i16(si, slot_off(k2, sf::w_id));
+                        const int mods = S.u16(si, slot_off(k2, sf::w_mods));
+                        if (w_kind(w) == 0 && st != 0xFF && (mods & 2) == 0 && (mods & 4) == 0) {
+                            S.w8(si, slot_off(k2, sf::w_state),
+                                 s16(expected_slot_damage(si, k2, mover, 0, d1)) > 0 ? 1 : 0xFF);
+                        } else {
+                            S.w8(si, slot_off(k2, sf::w_state), 0xFF);
+                        }
+                    }
+                    (void)fire_ship(si, S.u8(si, sf::grid_x) * 20, S.u8(si, sf::grid_y) * 20, mover, x1, y1, 0);
+                    S.w8(si, sf::defence_range, max_defence_range(si));
+                    for (int k2 = 0; k2 < 8; ++k2) {
+                        S.w8(si, slot_off(k2, sf::w_state), saved[static_cast<std::size_t>(k2)]);
+                    }
+                }
+            }
+        }
+    }
+}
+
+std::pair<int, int> TacticalBattle::planet_damage(int dmg, int, int) {
+    unsupported("hits on the planet slot (battles at a colony)");
+    return {dmg, 0};
+}
+
+// ---- boarding (0x2c129, 0x2bf73, 0x38312) --------------------------------------------------------------------------
+std::pair<int, int> TacticalBattle::boarding_strengths(int a_player, int a_count, int a_bonus, int b_player,
+                                                       int b_count, int b_bonus) const {
+    const auto [sa, sb] = ground::board_setup(r_, s_.combat.players, s_.combat.ground_level, a_player, a_count, a_bonus,
+                                              b_player, b_count, b_bonus);
+    return {s16(sa[4] | sa[5] << 8), s16(sb[4] | sb[5] << 8)};
+}
+
+int TacticalBattle::board_kind(int a, int t) {
+    RecordTable& S = ships();
+    a = s16(a);
+    t = s16(t);
+    if (t == -1) {
+        return 0;
+    }
+    const int rng = s16(range_to_ship(a, t));
+    const int reach = c_.has_special(a, kSpTransporter) != 0 ? 4 : 1;
+    const int cur = s_.current;
+    bool ok =
+        !(S.u8(t, sf::owner) > 8 || S.u8(a, sf::owner) > 8 || c_.functional(t) == 0 || S.u8(t, sf::cloak_state) == 4 ||
+          flag48(a, 1) != 0 || t == 0 || S.u8(t, sf::owner) == S.u8(cur, sf::owner) || rng > reach);
+    if (ok && reach != 4 && s16(c_.current_speed(t)) > 0) {
+        ok = false;
+    }
+    if (ok && S.u8(cur, sf::marines) == 0) {
+        ok = false;
+    }
+    if (ok && reach == 4 && !(rng == 1 && S.i16(t, sf::speed) <= 0)) {
+        const int f = Combat::facing_shield(bearing(t, a));
+        if (S.i16(t, sf::shield_facing + 2 * f) > 0 || c_.has_special(t, sp::shield_hard) != 0) {
+            ok = false;
+        }
+    }
+    if (!ok) {
+        return 0;
+    }
+    const int own = S.u8(a, sf::owner);
+    const int enemy =
+        own == (s_.combat.attacker_player & 0xFFFF) ? s_.combat.defender_player : s_.combat.attacker_player;
+    if (s_.combat.attacker_player > 8 || s_.combat.defender_player > 8 || flag48(a, 1) != 0) {
+        return 0;
+    }
+    if (own == 8) {
+        return 1;
+    }
+    const auto [mine, theirs] = boarding_strengths(own, 1, 0, enemy, 1, 0);
+    const int ours = s16(mine + c_.fleet_leader_bonus(own, true) + c_.crew_boarding_bonus(a));
+    const int defence = s16(c_.fleet_leader_bonus(enemy, true) + c_.fleet_leader_bonus(enemy, false) +
+                            c_.has_special(t, sp::security) * 0x14 + c_.crew_boarding_bonus(t) + theirs);
+    if (ours <= defence - 20) {
+        return 0;
+    }
+    if (s_.combat.players.u8(own, 0x8B8) != 0) {
+        return 2;
+    }
+    if (S.u8(a, sf::marines) < S.u8(t, sf::marines) || ours <= defence - 10) {
+        return 1;
+    }
+    return 2;
+}
+
+void TacticalBattle::ai_board(int a, int t, int kind) {
+    RecordTable& S = ships();
+    a = s16(a);
+    t = s16(t);
+    kind = s16(kind);
+    if (kind == 0) {
+        return;
+    }
+    const int rng = s16(range_to_ship(a, t));
+    const int tp = c_.has_special(a, 0x23) != 0 ? 4 : 1;
+    int n = s16(S.u8(a, sf::marines) / 2);
+    if (n == 0) {
+        n = 1;
+    }
+    S.w8(a, sf::marines, (S.u8(a, sf::marines) - n) & 0xFF);
+    if (tp == 4 && !(rng == 1 && S.i16(t, sf::speed) <= 0) && c_.has_special(t, sp::damage_quarter) != 0) {
+        n = n / 3;
+        if (n <= 0) {
+            kind = 0;
+        }
+    }
+    if (s_.network != 0 && (kind == 1 || kind == 2)) {
+        unsupported("network battles");
+        return;
+    }
+    if (kind == 1) {
+        set_flag48(a, 1);
+        n = c_.resolve_raid(a, t, n);
+        S.w8(a, sf::marines, (S.u8(a, sf::marines) + n) & 0xFF);
+    } else if (kind == 2) {
+        set_flag48(a, 1);
+        set_flag48(t, 4);
+        c_.resolve_capture(a, t, n, S.u8(t, sf::grid_x) * 20, S.u8(t, sf::grid_y) * 20);
+    }
+    s_.boarding = 0;
+    if (s_.network != 0) {
+        unsupported("network battles");
+    }
+}
+
+void TacticalBattle::take_ship(int t, int x, int y) {
+    RecordTable& S = ships();
+    RecordTable& L = s_.combat.leaders;
+    RecordTable& CS = s_.combat.ship_tab;
+    t = s16(t);
+    const int ld = S.i16(t, sf::leader);
+    if (ld > -1) {
+        const int place = L.i16(ld, lf::ship);
+        if (place > -1) {
+            if (L.u8(ld, 0x23) == 1) {
+                unsupported("a governor as a ship officer");
+                return;
+            }
+            CS.w16(place, 0x74, 0xFFFF);
+        }
+        L.w8(ld, 0x39, 0xFE);
+        L.w8(ld, lf::unavailable, 0);
+        L.w16(ld, lf::ship, 0xFFFF);
+        S.w16(t, sf::leader, 0xFFFF);
+        const int cs = S.i16(t, kShipIndex);
+        if (cs != -1) {
+            CS.w16(cs, 0x74, 0xFFFF);
+        }
+    }
+    S.w8(t, sf::flag_48, S.u8(t, sf::flag_48) & ~0x10);
+    if (c_.has_special(t, sp::death_blast) != 0 && rnd(10) < 6) {
+        destroy_ship(t, s16(x), s16(y), 4);
+        return;
+    }
+    const int nw = S.u8(t, sf::owner) == (s_.combat.attacker_player & 0xFFFF) ? s_.combat.defender_player
+                                                                              : s_.combat.attacker_player;
+    S.w8(t, sf::owner, nw);
+    retarget_missiles_at(t);
+    end_held_effects(t);
+    if (s16(nw) >= 8 || s_.combat.players.u8(s16(nw), 0x8B8) == 0) {
+        S.w8(t, sf::departed, 1);
+    }
+    S.w8(t, sf::retreating, 0);
+    S.w8(t, sf::tractor_target, 0xFF);
+    int n = 0;
+    while (n < kTacticalTurnList && s_.turn_list[static_cast<std::size_t>(n)] != -10) {
+        ++n;
+    }
+    for (int d = n; d >= 0; --d) {
+        set_turn_entry(d + 1, turn_entry(d));
+    }
+    set_turn_entry(0, -1);
+    s_.turn_ptr = s16(s_.turn_ptr + 1);
+    s_.taken = s16(s_.taken + 1);
+}
+
+// ---- repairs (0x35e0c, 0x4cfe7, 0x35821) ---------------------------------------------------------------------------
+int TacticalBattle::engineer_bonus(int side) const {
+    const RecordTable& S = ships();
+    int best = 0;
+    for (int j = 0; j < count(); ++j) {
+        if (S.u8(j, sf::owner) == (side & 0xFFFF) && S.u8(j, sf::departed) == 0 && S.u8(j, sf::removed) == 0 &&
+            S.i16(j, sf::leader) > -1) {
+            const int v = s16(c_.leader_engineer(S.i16(j, sf::leader)));
+            best = std::max(best, v);
+        }
+    }
+    return best;
+}
+
+void TacticalBattle::repair_all() {
+    const RecordTable& S = ships();
+    const int att = s_.combat.attacker_player;
+    const int dfd = s_.combat.defender_player;
+    int pa = engineer_bonus(att);
+    int pd = engineer_bonus(dfd);
+    if (att < 8 && s_.combat.players.u8(att, pf::f8b0) != 0) {
+        pa += 10;
+    }
+    if (dfd < 8 && s_.combat.players.u8(dfd, pf::f8b0) != 0) {
+        pd += 10;
+    }
+    for (int i = 0; i < count(); ++i) {
+        if (S.u8(i, sf::removed) != 0 || S.u8(i, sf::departed) != 0 || c_.in_stasis(i)) {
+            continue;
+        }
+        int b = c_.has_special(i, kSpRepair) != 0 ? 20 : 0;
+        b = s16(b + (S.u8(i, sf::owner) == (att & 0xFFFF) ? pa : pd));
+        if (b > 0) {
+            repair_ship(i, b);
+        }
+    }
+}
+
+void TacticalBattle::repair_ship(int i, int pct) {
+    RecordTable& S = ships();
+    const auto structure = [this](int hull) {
+        if (hull < 0 || hull >= 9) {
+            ++faults_;
+            return 0;
+        }
+        return s16(t_.hull_tactical[static_cast<std::size_t>(hull)][0]);
+    };
+    if (i == 0) {
+        for (const int off : {sf::structure_damage, sf::structure_max}) {
+            const int v = S.i16(0, off);
+            if (v > 0) {
+                const int d = std::max(pct * v / 100, 1);
+                S.w16(0, off, v - d);
+                return;
+            }
+        }
+        return;
+    }
+    const int cs = S.i16(i, kShipIndex);
+    int total = S.i16(i, sf::structure_max);
+    const int arm = armour_bonus(S.u8(i, sf::armour_type));
+    int cx = 0;
+    if (cs > -1) {
+        const RecordTable& CS = s_.combat.ship_tab;
+        const int hp = structure(CS.u8(cs, 0x10));
+        const int a2 = armour_bonus(CS.u8(cs, 0x16));
+        cx = s16(a2 * hp / 100 + hp);
+        if (((CS.u8(cs, 0x18) >> 6) & 1) != 0) {
+            cx = s16(cx * 3);
+        }
+    } else {
+        if (S.u8(i, sf::drive) == 0) {
+            const int hull = S.u8(i, sf::hull_class);
+            const int base = structure(6);
+            if (hull == 2) {
+                cx = arm * base / 100 + base;
+            } else if (hull == 3) {
+                cx = arm * base / 100 + structure(7);
+            } else if (hull == 4) {
+                cx = arm * base / 100 + structure(8);
+            } else {
+                cx = i;  // the original leaves the caller's register (the ship index)
+            }
+        } else {
+            const int hp = structure(S.u8(i, sf::hull_class));
+            cx = arm * hp / 100 + hp;
+        }
+        if (c_.has_special(i, sp::pierce_immune) != 0) {
+            cx *= 3;
+        }
+        cx = s16(cx);
+    }
+    total = s16(total + cx);
+    int d = s16(pct * total / 100);
+    if (d < 1) {
+        d = 1;
+    }
+    S.w16(i, sf::structure_damage, S.i16(i, sf::structure_damage) - d);
+    if (S.i16(i, sf::structure_damage) < 0) {
+        const int over = S.i16(i, sf::structure_damage);
+        S.w16(i, sf::structure_damage, 0);
+        S.w16(i, sf::armour, S.i16(i, sf::armour) - over);
+        if (cx < S.i16(i, sf::armour)) {
+            S.w16(i, sf::armour, cx);
+        }
+    }
+    std::int64_t space = S.i16(i, sf::drive_max) / 2 + S.i16(i, sf::computer_max) + S.i16(i, sf::shield_hp_max);
+    for (int k = 0; k < 8; ++k) {
+        space += S.i16(i, 0xCE + 2 * k) + S.i16(i, 0xEE + 2 * k);
+    }
+    int left = static_cast<int>(static_cast<std::int64_t>(pct) * s16(space) / 200);
+    if (left <= 1) {
+        left = 1;
+    }
+    left = s16(left);
+    const auto fix = [&](int cur, int mx, bool full) {
+        const int hp = S.i16(i, cur);
+        const int top = S.i16(i, mx);
+        if (hp < top) {
+            int c = s16(top - hp);
+            c = std::min(c, left);
+            left = s16(left - c);
+            S.w16(i, cur, full ? top : hp + c);
+        }
+    };
+    if (left > 0) {
+        fix(sf::drive_hp, sf::drive_max, false);
+    }
+    if (left > 0) {
+        fix(sf::computer_hp, sf::computer_max, false);
+    }
+    for (int k = 0; k < 8 && left > 0; ++k) {
+        fix(sf::weapon_hp + 2 * k, 0xCE + 2 * k, false);
+    }
+    if (left > 0) {
+        fix(sf::shield_hp, sf::shield_hp_max, false);
+    }
+    for (int k = 0; k < 8 && left > 0; ++k) {
+        fix(sf::special_hp + 2 * k, 0xEE + 2 * k, true);
+    }
+}
+
+// ---- self-destruct (0x28168) ---------------------------------------------------------------------------------------
+int TacticalBattle::self_destruct(int i) {
+    const RecordTable& S = ships();
+    i = s16(i);
+    if (S.u8(i, sf::owner) > 8 || i == 0 || S.u8(i, sf::drive) == 0) {
+        return 0;
+    }
+    const int own = S.u8(i, sf::owner);
+    const int enemy =
+        own == (s_.combat.attacker_player & 0xFFFF) ? s_.combat.defender_player : s_.combat.attacker_player;
+    std::int64_t theirs = 0;
+    std::int64_t mine = 0;
+    const int n_players = s_.n_players;
+    if (s16(enemy) < n_players) {
+        const int bonus_e = s16(c_.fleet_leader_bonus(enemy, true));
+        const int bonus_o = s16(c_.fleet_leader_bonus(own, true) + c_.fleet_leader_bonus(own, false) +
+                                c_.has_special(i, sp::security) * 0x14 + c_.crew_boarding_bonus(i));
+        const auto [t0, m0] = boarding_strengths(enemy, 5, bonus_e, own, 5, bonus_o);
+        theirs = t0;
+        mine = m0;
+    }
+    std::int64_t near_own = 0;
+    std::int64_t near_enemy = 0;
+    std::int64_t marines = 0;
+    for (int j = 1; j < count(); ++j) {
+        if (S.u8(j, sf::removed) != 0 || j == i || c_.in_stasis(j)) {
+            continue;
+        }
+        const int r = s16(range_to_ship(i, j));
+        theirs += c_.crew_boarding_bonus(j);
+        if (S.u8(j, sf::owner) == own) {
+            near_own += r <= 1 ? 2 : r == 2 ? 1 : 0;
+            continue;
+        }
+        const int tp = c_.has_special(j, 0x23) & 0xFF;
+        if (r <= 2) {
+            near_enemy += r <= 1 ? 2 : 1;
+            if (tp == 0 && S.i16(i, sf::speed) != 0) {
+                continue;
+            }
+        } else if (r >= 7 || tp == 0) {
+            continue;
+        }
+        marines += S.u8(j, sf::marines) / 2;
+    }
+    std::int64_t mis_own = 0;
+    std::int64_t fig_own = 0;
+    std::int64_t mis_enemy = 0;
+    std::int64_t fig_enemy = 0;
+    for (int k = 0; k < kTacticalStacks; ++k) {
+        const RecordTable& K = stacks();
+        const int w = K.i16(k, mf::weapon);
+        if (w <= 0 || w_kind(w) == 2) {
+            continue;
+        }
+        if (s16(range_to_xy(i, K.i16(k, mf::x), K.i16(k, mf::y))) >= 3) {
+            continue;
+        }
+        const int n = K.u16(k, mf::count);
+        const bool fighters = w_kind(w) == 4;
+        if (K.u16(k, mf::owner) == own) {
+            (fighters ? fig_own : mis_own) += n;
+        } else {
+            (fighters ? fig_enemy : mis_enemy) += n;
+        }
+    }
+    std::int64_t score = mis_enemy + fig_enemy * 5 - fig_own * 5 - mis_own + near_enemy * 20 - near_own * 10;
+    if (marines > 0 && s16(enemy) < n_players) {
+        const int diff = s16(theirs - mine);
+        std::int64_t mine_m = S.u8(i, sf::marines);
+        if (diff > 50) {
+            marines *= 10;
+        } else if (diff >= 40) {
+            marines *= 7;
+        } else if (diff >= 30) {
+            marines *= 4;
+        } else if (diff >= 20) {
+            marines *= 3;
+        } else if (diff >= 10) {
+            marines *= 2;
+        } else if (diff < -50) {
+            mine_m *= 10;
+        } else if (diff <= -40) {
+            mine_m *= 7;
+        } else if (diff <= -30) {
+            mine_m *= 4;
+        } else if (diff <= -20) {
+            mine_m *= 3;
+        } else if (diff <= -10) {
+            mine_m *= 2;
+        }
+        if (marines > s16(mine_m)) {
+            score += (marines - mine_m) * (s_.combat.players.u8(s16(enemy), 0x8B8) != 0 ? 10 : 5);
+        }
+    }
+    const int sc = s16(score);
+    if (sc > 0 && rnd(100) < sc && S.i16(i, sf::speed) == 0) {
+        return 1;
+    }
+    return 0;
+}
+
+// ---- stack flight of a side (0x44ea4) ------------------------------------------------------------------------------
+void TacticalBattle::move_stacks(int side) {
+    RecordTable& K = stacks();
+    side = s16(side);
+    for (int k = 0; k < kTacticalStacks; ++k) {
+        if (K.i16(k, mf::weapon) > 0 && K.i16(k, mf::flight) > 0 && K.u8(k, mf::target_is_stack) == 0) {
+            unsupported("the flight of missile and fighter stacks");
+            return;
+        }
+    }
+    for (int k = 0; k < kTacticalStacks; ++k) {
+        const int w = K.i16(k, mf::weapon);
+        const int tgt = K.i16(k, mf::target);
+        if (w > 0 && w_kind(w) != 4 && K.u8(k, mf::shots) != 0xFF && K.u8(k, mf::target_is_stack) == 0) {
+            if (s_.initiative != 0 || ships().u8(tgt, sf::owner) == (side & 0xFFFF)) {
+                K.w8(k, mf::shots, K.u8(k, mf::shots) + 1);
+            } else if (side == s_.combat.defender_player && K.i16(k, mf::ship) == tgt &&
+                       ships().u8(K.i16(k, mf::ship), sf::owner) != (side & 0xFFFF)) {
+                K.w8(k, mf::shots, K.u8(k, mf::shots) + 1);
+            }
+        } else if (K.u8(k, mf::shots) == 0xFF) {
+            K.w8(k, mf::shots, 0);
+        }
+    }
+}
+
+}  // namespace openmoo2::sim
