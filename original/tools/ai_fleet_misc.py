@@ -332,6 +332,7 @@ def invasion_plan(f: "AF.Fleets") -> None:
     star = g.planets.u8(t, 2)
     if fd.at_star(star, p, owner, 1) != 0:
         cover("invade.war")
+        f.effects.append(("war_declared", p, owner))
         d = DP.Dip(pl.data, g.num_players, g.rng, difficulty=f.difficulty)
         DP.declare_war(d, p, owner)
         f.effects.extend(d.effects)

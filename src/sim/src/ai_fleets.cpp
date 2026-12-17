@@ -66,9 +66,26 @@ std::array<std::uint8_t, kTripSize> AiFleets::plan_trip(const std::vector<int>& 
 
 void AiFleets::set_destination(const std::vector<int>& ships, int dest,
                                const std::array<std::uint8_t, kTripSize>& trip) {
+    {
+        MoveScope scope(ai_.state(), ms_);
+        Movement mv(ms_, mr_, lr_);
+        mv.set_destination(ships, dest, trip);
+    }
+    // The original's move order then calls 0xA1C0D when the list holds a colony or outpost ship (kind 1 / 4; the
+    // movement port only records the effect `ship_refresh`): their target planet (+0x1C) becomes -1 and +0x24 0.
+    auto& sh = st().ships;
+    for (const int i : ships) {
+        if (sh.u8(i, 0x11) == 1 || sh.u8(i, 0x11) == 4) {
+            sh.w16(i, 0x1C, 0xFFFF);
+            sh.w16(i, 0x24, 0);
+        }
+    }
+}
+
+void AiFleets::remove_ship(int slot) {
     MoveScope scope(ai_.state(), ms_);
     Movement mv(ms_, mr_, lr_);
-    mv.set_destination(ships, dest, trip);
+    mv.remove_ship(slot);
 }
 
 std::uint32_t AiFleets::rd32(const std::vector<std::uint8_t>& t, std::size_t off) {
