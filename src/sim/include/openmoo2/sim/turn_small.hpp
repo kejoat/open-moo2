@@ -6,6 +6,7 @@
 // integer code on the TurnState tables; the amounts are in turn.rules.
 #include <array>
 #include <cstdint>
+#include <functional>
 #include <string>
 #include <vector>
 
@@ -31,6 +32,16 @@ struct TurnSmallRules {
     std::array<std::int32_t, 2> discovery_cash{};
     // Marker base of a claimed special: specials 2, 3, 7, 8 and 10 become base + empire.
     std::array<std::int32_t, 5> discovery_marker{};
+    // Step 19: percent of the base treaty value by the science pick (trade, research), the trade percent added by the
+    // famous byte, and the percent per leader level (leader flag 8, flag 4).
+    std::array<std::int32_t, 6> treaty_trade_pct{};
+    std::array<std::int32_t, 6> treaty_research_pct{};
+    std::int32_t treaty_trade_famous_pct = 0;
+    std::array<std::int32_t, 2> treaty_leader_pct{};
+    // Step 35: the owner byte of a free ship slot kept for the invaders, and the cap of the slots reserved, and the extra slots of a count within the cap.
+    std::int32_t ship_slot_reserved_owner = 0;
+    std::int32_t ship_slot_cap = 0;
+    std::int32_t ship_slot_invader_extra = 0;
 
     [[nodiscard]] static Expected<TurnSmallRules, std::string> from_rule_file(const RuleFile& file);
 };
@@ -60,6 +71,20 @@ void crew_training(TurnState& state, const TurnSmallRules& rules, const LeaderRu
 // (colony bases refunded), the reservation of the free colony slots for the empires by their free planets, in
 // turn order of `state.stardate` modulo the number of empires. `base_refund` = half the cost of building 11.
 void star_controller_pass(TurnState& state, int base_refund);
+
+// Step 19: the treaty values grow toward their targets (trade BC +0x5A4, research RP +0x5C6, targets +0x5B4 and
+// +0x5D6; empires and partners descending, one draw rnd(5) when the value is below the target and the target is not a
+// multiple of 5), then the per-empire counters +0x5A2 (own citizens) and +0x5C4 (those plus the captured ones) are
+// recounted from the colonies. `officer_level(leader)` = the leader's level, at most 5. Hypothesis for the treaty
+// part (no recorded turn has a treaty); the recount is verified on the turn pairs.
+void treaty_values_step(TurnState& state, const TurnSmallRules& rules, const std::function<int(int)>& officer_level);
+
+// Step 35: hands the free ship slots (mode 5, or beyond the ship count) to the empires as owner bytes, in the order the
+// original reserves them: the first as many as the invaders have built (the nine counters of `invader_built`, plus two
+// while within the cap) get the reserved owner, then the viewer (the current player, single player only) up to its queued builds (cap), then round
+// robin from stardate mod empires up to each empire's queued builds, the rest to the human-controlled empires.
+// `viewer` = the current player global.
+void ship_slots_reserve(TurnState& state, const TurnSmallRules& rules, int viewer);
 
 // Step 41, first half: the contact table of every empire (+0x584) and its range marks (+0x595) are rebuilt from the
 // colonies: two empires are in contact when a colony of one lies within 1.5 times the supply range of the other, a

@@ -85,6 +85,9 @@ Expected<sim::TurnState, SaveError> to_turn_state(const SaveFile& save, std::str
     for (std::size_t g = 0; g < t.history_scale.size(); ++g) {
         t.history_scale[g] = tail_u16(save, kHistoryScaleOffset + 2 * g);
     }
+    for (std::size_t k = 0; k < t.invader_built.size(); ++k) {
+        t.invader_built[k] = tail_u16(save, kInvaderBuiltOffset + 2 * k);
+    }
     t.reports_done = tail_u8(save, kReportsDoneOffset);
     for (std::size_t k = 0; k < t.interesting.size(); ++k) {
         t.interesting[k] = tail_u8(save, kInterestingOffset + k);
