@@ -105,6 +105,7 @@ More logic quirks found by the ports (kept in Classic; none proposed as "recomme
 | Q5 | galaxy generator (`galaxy-generator.md`) | the non-food list is shared by all players and never cleared; the body index is used as an orbit slot; squared units are compared with squared pixels | verified | `fix.galaxy.generator_quirks` |
 | Q6 | 1.40 community list (`community-patches.md` 4 A, B), reproduced as 1.31 behaviour here only where the models run: score and relation overflows, 16-bit research clamp, population caps | the 16-bit wraps are part of Classic (a4 policy: explicit wrap helpers) | static | `fix.economy.wide_counters` (Remake only) |
 | Q7 | tactical combat, explosion of a ship whose drive is destroyed or that carries the destroying special (`tactical-ai.md` 9) | with the combat effects on, the explosion animation shakes the ships near the blast with `rnd(5)` draws from the game's random stream (2 per ship per frame; the beam effects save and restore the stream, this one does not): the same battle plays differently with effects on and off, and depends on the frame count of the player's explosion pictures | verified (reference executor, original code) | `fix.combat.explosion_draws` (shake from a separate stream) |
+| Q8 | tactical combat, rules that depend on the screen (`tactical-ai.md` 10) | weapon arcs are checked only with the combat effects on (off: every slot fires in every direction); the view snap before a beam shot at a ship not fully on screen fills the move grid again, so a destroyed ship's cells become free for the computer player's next move only when the view had to move | verified (per-routine oracle check) | `fix.combat.screen_independent_rules` (arcs always, grid refreshed after every destruction) |
 
 The community catalogue lists roughly 100 more rule bugs (combat specials, boarding, spies, build queue, AI ...) found
 by that team in 1.31; they are listed there with the ids B1-B55, C1-C14 and are **not re-verified here**. When the
@@ -154,7 +155,7 @@ n (only in "All", they change results of play or maps): `fix.galaxy.nebula_kind_
 `fix.galaxy.home_planet_minimum`, `fix.map.cloak_hides_ships`, `fix.combat.cloak_update_all_players`,
 `fix.combat.tech113_initiative`, `fix.combat.damage_quirks`, `fix.ai.colony_worth_flags`, `fix.research.ai_quirks`,
 `fix.design.tech_of_player_zero`, `fix.newgame.advanced_start_lists`, `fix.galaxy.generator_quirks`,
-`fix.economy.wide_counters`, `fix.combat.explosion_draws`.
+`fix.economy.wide_counters`, `fix.combat.explosion_draws`, `fix.combat.screen_independent_rules`.
 
 The endless-loop ids (L1-L8) have a **trivial effect in Classic** (the guard already ends the loop with an error; the
 fix replaces the error by the sensible result); the registry can ship them as one group "Endless loops" if the owner

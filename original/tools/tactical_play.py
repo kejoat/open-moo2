@@ -183,8 +183,8 @@ class MemBattle(C.Battle):
         self.being_captured = t.being_captured
         self.sphere_effect = lambda a, x, y, kind, shots: self.sphere_fx(a, x, y, kind, shots)
         self.retreat_ship = lambda i: t._orig(0x45964, i)
-        self.set_capturing = lambda i: t._orig(0x388E7, i)
-        self.pre_weapon_specials = lambda i, tt, f: t._orig(0x3B332, i, tt, f)
+        self.set_capturing = self.set_capturing_real
+        self.pre_weapon_specials = self.pre_weapon_specials_real
         self.fire_missile = lambda i, tt, k, f: t._orig(0x3BF72, i, tt, k, f)
         self.will_damage = lambda i, mm: t._orig(0x2AED2, i, mm) & 0xFF
         self.safe_to_fire = lambda i, sphere, w, saved: t._orig(0x27F9F, i, sphere, w, saved) & 0xFF
@@ -380,6 +380,29 @@ class MemBattle(C.Battle):
                     self.kill_missile(k)
                 elif M.target == i:
                     self.retarget_missile(k)
+
+    def set_capturing_real(self, i: int) -> None:
+        """0x388e7: bit 4 of the flag bytes +0x48 (being captured) is set (hypothesis from the call pattern: a shared
+        bit-set routine with bit 4; not yet met in a checked battle)."""
+        r = self._m.rec(i)
+        self._m.w8(r + 0x48, self._m.u8(r + 0x48) | 0x10)
+
+    def pre_weapon_specials_real(self, i: int, t: int, flag: int) -> None:
+        """0x3b332: before a ship fires at a ship within range band 7, its energy store (special 10) discharges at the
+        target (0x3b077) when it holds energy (+0x45) and the store's special slot works (byte +0xb8 + slot = 1; the slot
+        is the number of installed specials with a lower bit)."""
+        m = self._m
+        i, t, flag = s16(i), s16(t), s16(flag)
+        if flag != 0:
+            raise NotImplementedError('the stack part of 0x3b332 (0x3bb50) is not in the model yet')
+        rng = s16(self.t.range_to_ship(i, t))
+        r = m.rec(i)
+        slot = 0
+        for b in range(0x27):
+            if b == 10 and rng < 8 and m.i16(r + 0x45) > 0 and m.u8(r + 0xB8 + slot) == 1:
+                self.energy_discharge(i, t)
+            if (m.u8(r + 0x4C + (b >> 3)) >> (b & 7)) & 1:
+                slot += 1
 
     # --- movement: flight (0x3ee0f), turning (0x3fa61, 0x3f628) ------------------------------------------------------
     @staticmethod

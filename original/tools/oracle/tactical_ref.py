@@ -42,6 +42,7 @@ NOOP = {
     0x2F4EE: 'combat screen draw', 0x2C6BA: 'full combat screen redraw', 0x2C555: 'screen refresh',
     0x2C601: 'full screen refresh', 0x2E2CD: 'weapon list panel', 0x3459E: 'systems panel', 0x1077D: 'page toggle',
     0x124D41: 'page off', 0xFE8BE: 'frame update', 0x1191CA: 'redraw callback', 0x112399: 'play a sound',
+    0x147D7: 'play a sound effect', 0xADCFF: 'engine sound start', 0xADD24: 'engine sound end',
     0x12A478: 'picture draw (only the header of a picture is loaded)', 0x46F42: 'mouse pictures', 0x29616: 'AUTO toggle (no input: AUTO stays on)',
     0x249F9: 'text copy from the LBX files (shown only)', 0xA62E0: 'text box set-up (boarding result)',
     0xA5EBF: 'text box (boarding result)', 0xA94A1: 'damage numbers drawn until done', 0xA9223: 'damage numbers drawn', 0x1171AB: 'input poll (nothing pressed)', 0x12C2A0: 'frame timer start', 0xA8197: 'beam effect (saves and restores the random state)',

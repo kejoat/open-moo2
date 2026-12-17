@@ -128,6 +128,7 @@ def _checks():
         'rotate': (0x3F628, 4, 0, None, lambda t, a, s: t.cb.rotate(a[0], a[1], TM.s16(a[2]), TM.s16(a[3]))),
         'out_of_ammo': (0x294DF, 1, 0, ret16, lambda t, a, s: t.cb.out_of_ammo(a[0])),
         'stasis_count': (0x2864A, 1, 0, ret16, lambda t, a, s: t.cb.stasis_count(a[0])),
+        'pre_specials': (0x3B332, 3, 0, None, lambda t, a, s: t.cb.pre_weapon_specials_real(a[0], a[1], a[2])),
         'on_screen': (0x339A7, 1, 0, ret16, lambda t, a, s: t.cb.completely_on_screen(a[0])),
     }
 
@@ -188,7 +189,8 @@ def _stack_word(blk: bytes, k: int) -> bool:
 
 # animation, sound and timer state of the screen (the explosion animation, the frame tick 0x19187a, the frame timer);
 # the model does not draw, nothing in the rules reads them (Ghidra VAs)
-SCREEN_ONLY = ((0x17A48E, 2), (0x180FC0, 0x30), (0x1955D0, 0x20), (0x19187A, 2), (0x1B42A8, 4), (0x17C5D8, 1))
+SCREEN_ONLY = ((0x17A48E, 2), (0x180FC0, 0x30), (0x1955D0, 0x20), (0x19187A, 2), (0x1B42A8, 4), (0x17C5D8, 1),
+               (0x1977C0, 0x10), (0x1A56C8, 4), (0x1B3900, 8), (0x1B3A6B, 1))
 
 
 def _screen_only(lin: int) -> bool:
