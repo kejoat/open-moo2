@@ -411,3 +411,23 @@ redone in that pass; an unset owner value is read for a colony of a dead empire 
 fault); the creation routine only reuses slots whose owner byte is 8.
 
 ## 8. C++ port and checks
+
+**Whole pass (verified (oracle)).** [`check_ai_fleets.py`](../../original/tools/oracle/check_ai_fleets.py) runs the original's
+turn step 14 (0xDBB29) or one planner (0xDB47E) after the real data pass and the model (`ai_fleets.fleet_pass` /
+`planner`, composed from the part models) on the same state: 600 cases of 6 saves (difficulty 0..4, hyperspace flux on and
+off, the mutations of the part checks); every game table, the fleet index, both trip caches, the generator state and the
+monster messages equal (2026-12-17). The defence planner's read of unwritten stack bytes (section 5) is the only input
+taken from the original: the check captures them at each call of 0xD9A7E. One case was skipped: a mode-2 ship away from
+every star makes the data pass index star -1 (original bug, section 2). Control: without the colony ship dispatch the
+check fails.
+
+**C++.** `AiFleets` (`ai_fleets.hpp`) works on the economy tables of `Ai` with the movement port for trips and move
+orders; one file per part (`ai_fleet_data.cpp`, `ai_fleet_attack.cpp`, `ai_fleet_colony.cpp`, `ai_fleet_defence.cpp`,
+`ai_fleet_misc.cpp`, planet defences in `ai_planet_defence.cpp`), each compared with its model by a data-gated test
+(sections 2 to 7). In the turn loop (`turn.cpp`): step 5 runs `Ai::data_pass`, `Ai::strength_pass`, then
+`AiFleets::data_tables` (which also draws the 100 empire ratings, so step 5 no longer calls the `ai_ratings` hook); the
+tables live in `TurnState::ai_fleet_data` until step 14, which runs `AiFleets::fleet_pass`. A war the invasion plan
+declares goes through `Diplomacy::declare_war` at once (same player table and generator); monster messages and wars are
+turn effects (source `ai_fleets`). The event the pass tests is the hyperspace flux (`diplomacy.flux_state` 2, 4 or 6).
+Recorded turn pairs (`turn_parity_test.cpp`, the three recordings with after-saves): the step-5 draws match natively
+(100/100, 92/92), step 14 draws nothing there (as recorded) and changes no byte the original does not.
