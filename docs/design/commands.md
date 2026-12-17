@@ -101,8 +101,10 @@ cursor picture while colonists are carried, the crew experience that grows by on
 diplomacy screen's buttons, RE'd and compared byte for byte with the original in [`../re/diplomacy-actions.md`](../re/diplomacy-actions.md)
 (18 live cases). Results carry the reply message number, the answer and a counter-offer (`CommandResult::answer`, `reply`,
 `offer_*`); the UI asks `save::preview_command` first when it needs to know whether a counter-offer comes. Text forms:
-`propose P O KIND ACCEPT`, `break P O WHICH`, `war P O NOW`, `surrender P O`, `ignore P O`, `spy-mode P O MODE`. Gaps: demand,
-gift, exchange of technology, the hand-over of a system, audiences between humans.
+`propose P O KIND ACCEPT`, `break P O WHICH`, `war P O NOW`, `surrender P O`, `ignore P O`, `spy-mode P O MODE`, `demand P O KIND
+TARGET`, `gift P O KIND AMOUNT` (second session, 24 more cases). Gaps: exchange of technology, the hand-over of a system (demand
+7, gift 3), the recalculation after a gained technology, audiences between humans. `audience_offers` gives the UI the usable
+entries and the lists of the pickers.
 
 Still to do: ship design and refit (design screen, build screen: ship record creation, refit price), tax rate,
 espionage and leaders (their screens), the fleet panel's other orders (scrap, split, colonise from the panel).

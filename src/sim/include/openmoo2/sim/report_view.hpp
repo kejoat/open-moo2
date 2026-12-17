@@ -4,11 +4,13 @@
 // What the race report screen shows about one empire (docs/re/diplomacy-report.md): its portrait and name, its
 // personality and objective, how many spies it has active, the races it is allied with and at war with. Plain records
 // with the original's field meanings; the save layer fills them. Read-only.
+#include <array>
 #include <cstdint>
 #include <string>
 #include <vector>
 
 #include "openmoo2/sim/galaxy.hpp"
+#include "openmoo2/sim/report_tabs.hpp"
 
 namespace openmoo2::sim {
 
@@ -23,6 +25,8 @@ struct ReportView {
     std::uint8_t active_spies = 0;
     std::vector<std::uint8_t> allies{};  // races of the empires it has an alliance with
     std::vector<std::uint8_t> wars{};    // races of the empires it is at war with
+    // The technology lists of the four tabs (what the right half of the screen shows; not drawn yet).
+    std::array<std::vector<ReportGroup>, kReportTabs> tabs{};
     friend bool operator==(const ReportView&, const ReportView&) = default;
 };
 

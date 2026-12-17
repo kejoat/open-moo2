@@ -69,12 +69,42 @@ Captures of the English 1.31 install, headless, of edited saves (d2 and d3 of th
 | d3 | 3 | race 1 | 0 |
 | d1 | 1, 2, 3, 4 | four empires: an alliance with the human, a war with the human (the wars list names the viewer's race), a pact | 0 |
 
+## Which technologies each tab lists (2026-12-17, issue #189, second step)
+
+*Rule (static, routine 0x108611 of the tech review, shared with the player's own review):* every tab has a fixed table of byte pairs
+(id, flags) in the program's data (four pointers at 0x17BB0E); flags 4 = a **category heading** (the id is a BILLTEX2 message number),
+flags 2 = a technology (the id is the application number), flags 8 = the end. A technology is listed when the **reported empire's**
+state byte of that application (`+0x117 + id`) is 3 (known); a heading is listed with its technologies and dropped when none of them is known; the
+order is the table's order (not sorted by name or cost); a technology's name is TECHNAME entry 83 + id (as on the research screen). The entry that
+is selected when the report opens is the last listed one (captures); the lists scroll with the arrows (410, 65 and 410, 395, *static*).
+**The tables** (read from the running original's memory, numbers only; heading message 0 is the last group of the first and of the other tabs
+(the capture names it "Miscellaneous"), the order of the headings is the table's):
+
+**ACHIEVEMENTS** (tab 1): heading 1: 55 16 186 189 109 69 41 40; heading 2: 43 173 147 182 114 166; heading 3: 170 99 195 29 8 7 6 3 113 108 193 107; heading 5: 89 46 59 4 179; heading 4: 24 144 124 9 138 128 73 101 145; heading 0: 91 176 180 92 77 65 42 200 84 62 32
+
+**COLONY** (tab 2): heading 6: 198 68 162 87 74 178 183; heading 7: 50 19 142; heading 9: 49 154 152 156 22; heading 11: 76 136 21 155; heading 12: 75 135 164; heading 10: 15 129 130 134 169 27 168 133 132 67 14 103; heading 8: 141 86; heading 0: 61 197 52 5 131 39 163 18
+
+**WEAPONS** (tab 3): heading 13: 174 47 123 105 54 137 79 127 97 115 78 70 104 100; heading 14: 139 146 12 202 149 106 121; heading 15: 28 48 118 10 71 119; heading 16: 83 31 66 17; heading 17: 165 30 171 148 140 80 13
+
+**EQUIPMENT** (tab 4): heading 18: 81 112 161 37 36 35 34 33; heading 19: 56 82 201 2 117 203 191 187; heading 20: 20 95 88 11 96 72 120; heading 22: 63 184 194 98 51 167; heading 21: 110 44 143 122 58; heading 24: 160 116 181 157; heading 23: 45 153 60 53 102 126 38 93 94 199 111 57; heading 25: 1 175 85 151 26; heading 0: 150 125 185 90 177 190 188 23 172 159 64 196 158 25 192
+
+*Check (verified on one capture):* the edited save d2 gives every empire the same 19 known technologies; intersecting them with the ACHIEVEMENTS
+table gives 9 entries in four groups (5 + 1 + 2 + 1), exactly the 9 entries and the four group headings of the capture, in the table's order.
+Not yet checked: the other three tabs, other saves.
+
+*Seen in a capture (d2, report of an AI empire, tab ACHIEVEMENTS, English):* the header "TECH REVIEW" (BILLTEXT 6) centred at x 416; the list
+box from x 222 to 416 and y 60 to 410 with the headings (bright green, larger) and the technologies (dim green, indented by 10 pixels), the
+selected technology brighter and marked with a small tree mark at its left; the detail box on the right (x 434 to 612): the name centred at
+x 523 (top 70) in a framed band, below it a 136 x 120 picture of the technology on a green grid, below that its description wrapped to
+about 170 pixels; the up and down arrows (410, 65) and (410, 395). The panel fill, the exact fonts and colours of the list, the picture's
+place and the description source are **not** measured yet (the right half is not drawn by the remake).
+
 ## Open
 
 - **The right half**: the panel fill (rectangles in the greens 176..179 behind the transparent holes of picture 0), the header band, the list
   box with category headings, names, tree marks and highlight, the scroll arrows' use, the detail box (the technology's name, picture and
-  description) and which technologies each tab lists (the original lists, for the reported empire, the technologies it has that the viewer
-  knows about; the rule and the category tables were not read). The default selection is the last listed entry (captures).
+  description). Which technologies each tab lists is now known (section above: the reported empire's known technologies, by the fixed category
+  tables); not yet built into the remake. The default selection is the last listed entry (captures).
 - The active spies line with spies (the routine that counts them, messages 0x4A and 0x4B with the number), the exact wrap width of the title,
   the vertical centring of the alliances block for more than five lines, the empires counted for alliances and wars (which treaty values,
   whether unmet empires are listed) and the German and other languages.
