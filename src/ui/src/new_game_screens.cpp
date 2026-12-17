@@ -786,7 +786,6 @@ void RulerNameScreen::draw(Surface& surface) {
 // ---- home star name prompt -------------------------------------------------------------------------------------
 
 namespace {
-constexpr std::size_t kHomePromptTitleString = 257;  // H string "enter home star name"
 // Text colours as indices of the map's screen palette (verified 2026-12-16 against two captures): the dialog's grey
 // ramp sits in colours 1..31 of it, so the text is not matched like the ruler dialog's but takes ramp steps directly.
 constexpr std::uint8_t kHomePromptShade = 12;
@@ -794,7 +793,8 @@ constexpr std::uint8_t kHomePromptBody = 24;
 constexpr std::uint8_t kHomePromptTitleInk = 19;
 }  // namespace
 
-Expected<std::shared_ptr<const HomePromptArt>, std::string> load_home_prompt_art(Assets& assets) {
+Expected<std::shared_ptr<const HomePromptArt>, std::string> load_home_prompt_art(Assets& assets,
+                                                                                 std::size_t title_string) {
     auto art = std::make_shared<HomePromptArt>();
     Loader l(assets, "home star prompt");
     art->dialog_palette = l.palette_part("INBOX.LBX", kInboxEntryDialog);
@@ -808,7 +808,7 @@ Expected<std::shared_ptr<const HomePromptArt>, std::string> load_home_prompt_art
     }
     auto strings = assets.h_strings();
     if (strings) {
-        auto text = (*strings)->at(kHomePromptTitleString);
+        auto text = (*strings)->at(title_string);
         if (text) {
             art->title = std::string(*text);
         } else {
@@ -823,35 +823,51 @@ Expected<std::shared_ptr<const HomePromptArt>, std::string> load_home_prompt_art
     return std::shared_ptr<const HomePromptArt>{std::move(art)};
 }
 
-void draw_home_prompt(Surface& surface, const HomePromptArt& art, const RulerNameState& state) {
+void draw_home_prompt(Surface& surface, const HomePromptArt& art, const RulerNameState& state,
+                      const StarPromptPlace& place) {
     const formats::PalettePart empty{};
     const formats::PalettePart& part = art.dialog_palette ? *art.dialog_palette : empty;
     const ColourFinder finder(surface.palette());
-    surface.draw(remapped(*art.dialog, finder, part), kHomePromptAt);
-    surface.draw(remapped(*art.accept, finder, part), kHomePromptAcceptAt);
+    const render::Point at = place.at;
+    const render::Point accept_at{at.x + kHomePromptAcceptAt.x - kHomePromptAt.x,
+                                  at.y + kHomePromptAcceptAt.y - kHomePromptAt.y};
+    const render::Point name_at{at.x + kHomePromptNameAt.x - kHomePromptAt.x,
+                                at.y + kHomePromptNameAt.y - kHomePromptAt.y};
+    surface.draw(remapped(*art.dialog, finder, part), at);
+    surface.draw(remapped(*art.accept, finder, part), accept_at);
+    // A dialog colour as the text uses it: as it is over the map, else looked up like the pictures' colours.
+    const auto colour = [&](std::uint8_t c) -> std::uint8_t {
+        if (!place.remap_text || c < part.start || c >= part.start + part.colours.size()) {
+            return c;
+        }
+        return finder.closest(part.colours[c - part.start]);
+    };
+    const std::uint8_t shade = colour(kHomePromptShade);
+    const std::uint8_t body = colour(kHomePromptBody);
+    const std::uint8_t ink = colour(kHomePromptTitleInk);
     render::TextStyle title;
     title.font = kRulerTitleFont;
-    const std::uint8_t ink = kHomePromptTitleInk;
-    title.colours = {kHomePromptShade, kHomePromptBody, ink, ink, ink, ink, ink, ink};
+    title.colours = {shade, body, ink, ink, ink, ink, ink, ink};
     const std::int32_t title_width = render::text_width(*art.fonts, title, art.title);
     render::draw_text(surface.pixels(), *art.fonts, title,
-                      {kHomePromptTitleCentreX - title_width / 2, kHomePromptTitleY}, art.title, nullptr);
+                      {at.x + kHomePromptTitleCentreX - kHomePromptAt.x - title_width / 2,
+                       at.y + kHomePromptTitleY - kHomePromptAt.y},
+                      art.title, nullptr);
     render::TextStyle field;
     field.font = kRulerNameFont;
-    const std::uint8_t body = kHomePromptBody;
-    field.colours = {kHomePromptShade, body, body, body, body, body, body, body};
-    render::draw_text(surface.pixels(), *art.fonts, field, kHomePromptNameAt, state.name, nullptr);
+    field.colours = {shade, body, body, body, body, body, body, body};
+    render::draw_text(surface.pixels(), *art.fonts, field, name_at, state.name, nullptr);
     if (state.cursor_on) {
-        const std::int32_t x = kHomePromptNameAt.x + render::text_width(*art.fonts, field, state.name);
+        const std::int32_t x = name_at.x + render::text_width(*art.fonts, field, state.name);
         for (std::int32_t dx = 0; dx < kRulerCursorWidth; ++dx) {
-            surface.pixels().put({x + dx, kHomePromptCursorY}, body);
+            surface.pixels().put({x + dx, at.y + kHomePromptCursorY - kHomePromptAt.y}, body);
         }
     }
 }
 
 HomeStarPromptScreen::HomeStarPromptScreen(std::shared_ptr<const HomePromptArt> art, std::string default_name,
-                                           Accept accept)
-    : art_(std::move(art)), accept_(std::move(accept)) {
+                                           Accept accept, StarPromptPlace place)
+    : art_(std::move(art)), accept_(std::move(accept)), place_(place) {
     state_.name = std::move(default_name);
 }
 
@@ -864,7 +880,9 @@ Transition HomeStarPromptScreen::handle(const InputEvent& e) {
         return accept_ ? accept_(state_.name) : Transition::stay();
     };
     const auto on_accept = [&](render::Point p) {
-        return render::Rect{kHomePromptAcceptAt.x, kHomePromptAcceptAt.y, art_->accept->size.w, art_->accept->size.h}
+        return render::Rect{place_.at.x + kHomePromptAcceptAt.x - kHomePromptAt.x,
+                            place_.at.y + kHomePromptAcceptAt.y - kHomePromptAt.y, art_->accept->size.w,
+                            art_->accept->size.h}
             .contains(p);
     };
     if (e.type == InputEvent::Type::key_down) {
@@ -909,7 +927,7 @@ Transition HomeStarPromptScreen::tick() {
 }
 
 void HomeStarPromptScreen::draw(Surface& surface) {
-    draw_home_prompt(surface, *art_, state_);
+    draw_home_prompt(surface, *art_, state_, place_);
 }
 
 // ---- banner colour ---------------------------------------------------------------------------------------------

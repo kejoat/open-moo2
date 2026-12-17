@@ -83,13 +83,15 @@ Classic games keep a journal too (it is not a rule option).
 | `MoveShips{ships, star, colonise_planet}` | a ship icon of the fleet panel marked and a click on a star ([`fleet-movement.md`](../re/fleet-movement.md)); the planets list's SEND buttons | the empire plays; `no_ships`, `bad_star`, `bad_ship` (free slot, other empire, mode above 2, listed twice, not at one place, colonise order for several ships or a non-colony ship), `bad_planet` (not a planet of the star), `trip_refused` (the planner: range, black hole lane, no drive, hyperspace flux; its message names the reason and the range gap) | the planner's trip is stored in every ship (`set_destination`: mode 2, 1000 + star, speed, turns left); a colony ship's target-planet word becomes 0xFFFF, or the colonise order (+0x24 = 1, +0x1C = planet) is stored |
 
 | `ColoniseShip{ship, accept}` | YES / NO of the colonise or outpost question after an arrival ([`../re/colonise-question.md`](../re/colonise-question.md)) | the empire plays; `bad_ship` (not in orbit at the order's star after an arrival, no colonise order), `bad_planet` (YES and the planet is taken), `unsupported` (YES and no colony slot reserved) | YES: colony (colony ship) or bare outpost record (outpost ship) on the planet, ship freed; NO: the ship's colonise order is cleared; the star's arrival bit is consumed |
+| `NameStar{star, name}` (text form `name-star P STAR NAME`, the name is the rest of the line) | ACCEPT / Enter of the star name prompt after a colony ship's landing scene ([`../re/colonise-question.md`](../re/colonise-question.md), #205) | the empire plays; `bad_star`; `not_allowed` (the star has not exactly one colonised body, or it is not the empire's colony: the original asks only then); `bad_name` (after dropping the spaces at both ends: empty, longer than 14 characters or a character outside 32..126) | the star's name field (15 bytes, the rest zero) |
 
 **UI wiring (2026-12-17):** the colony screen sends `MoveColonists` after the two clicks (click on a row icon, click on a
 row; the screen rebuilds itself from the game when `Session::revision` changed); the research box's pick sends
 `ChooseResearch` and closes; after a turn (`TURN`, also `--turns N`) the box opens over the map when the viewer has no target
 or a finished one (`arm_research_prompt`; the original shows its advisor dialog, a different frame around the same lists,
 see `research-screen.md`); a row click of the planets list with a SEND button chosen sends `MoveShips` with the colonise
-order for the nearest ship of that kind (after the original's questions and with its message box, #204); after a turn the question box of the colonise order opens over the map and its answer sends `ColoniseShip`.
+order for the nearest ship of that kind (after the original's questions and with its message box, #204); after a turn the question box of the colonise order opens over the map and its answer sends `ColoniseShip`. A colony YES then shows the landing scene and, for a star with one colonised body, the star name prompt
+whose ACCEPT sends `NameStar` (#205).
 
 **Known gaps (follow-ups):** the colonies list's colonist drag (also to other colonies' rows: transport, settling check,
 boxes), the galaxy map's fleet panel (marking ships, clicking a star: the panel is not drawn by the remake yet), the

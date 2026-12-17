@@ -673,3 +673,57 @@ TEST_CASE("commands: the colonise question after an arrival", "[commands]") {
         CHECK(*parsed == answer(true));
     }
 }
+
+// ---- the star name prompt after a landing (issue #205, docs/re/colonise-question.md "The star name prompt") ----
+
+TEST_CASE("commands: naming the star of a new colony", "[commands]") {
+    const TurnRules rules = classic_rules();
+    TurnState s = small_state();  // star 0: the empire's colony on planet 0 and the free planet 1
+    for (int k = 0; k < 15; ++k) {
+        s.stars.w8(0, k, k < 3 ? 'O' : 0);
+    }
+    const auto name = [&](std::string text) {
+        return Command{.player = kPlayer, .order = NameStar{.star = 0, .name = std::move(text)}};
+    };
+    const auto star_name = [&]() {
+        std::string out;
+        for (int k = 0; k < 15 && s.stars.u8(0, k) != 0; ++k) {
+            out.push_back(static_cast<char>(s.stars.u8(0, k)));
+        }
+        return out;
+    };
+    SECTION("the only colony of the star: the name is stored, spaces at the ends dropped, the rest of the field 0") {
+        const auto r = apply_command(s, rules, name("  New Hope "));
+        REQUIRE(r.ok());
+        CHECK(star_name() == "New Hope");
+        CHECK(s.stars.u8(0, 8) == 0);
+        CHECK(s.stars.u8(0, 14) == 0);
+    }
+    SECTION("a name of 14 characters fits, 15 do not; empty and non-printable names are refused") {
+        CHECK(apply_command(s, rules, name("ABCDEFGHIJKLMN")).ok());
+        CHECK(apply_command(s, rules, name("ABCDEFGHIJKLMNO")).refusal == CommandRefusal::bad_name);
+        CHECK(apply_command(s, rules, name("   ")).refusal == CommandRefusal::bad_name);
+        CHECK(apply_command(s, rules, name("A\tB")).refusal == CommandRefusal::bad_name);
+        CHECK(star_name() == "ABCDEFGHIJKLMN");
+    }
+    SECTION("a second colonised body, another empire's colony or a bad star: refused, nothing changes") {
+        s.planets.w16(1, 0, 1);
+        s.colonies.w8(1, 0, kPlayer);
+        CHECK(apply_command(s, rules, name("Two")).refusal == CommandRefusal::not_allowed);
+        s.planets.w16(1, 0, 0xFFFF);
+        s.colonies.w8(kColony, 0, 1);
+        CHECK(apply_command(s, rules, name("Theirs")).refusal == CommandRefusal::not_allowed);
+        CHECK(apply_command(s, rules, Command{.player = kPlayer, .order = NameStar{.star = 7, .name = "X"}}).refusal ==
+              CommandRefusal::bad_star);
+        CHECK(star_name() == "OOO");
+    }
+    SECTION("text form: the name is the rest of the line") {
+        CHECK(to_text(name("New Hope")) == "name-star 0 0 New Hope");
+        const auto back = parse_command("name-star 0 3 Two  Words ");
+        REQUIRE(back.has_value());
+        const auto& order = std::get<NameStar>(back->order);
+        CHECK(order.star == 3);
+        CHECK(order.name == "Two  Words");
+        CHECK(parse_command("name-star 0 3").error().find("needs 3 words") != std::string::npos);
+    }
+}

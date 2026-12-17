@@ -183,7 +183,12 @@ remake's `draw_star_system_popup` (data test, cases `ignore` / `hover` / `only`)
   64 colours are used as they are. The remap of a picture colour and the shading use the original's colour search:
   palette entries ordered by red (equal reds by index), colour 0 skipped, candidates inside a window of the red, green and
   blue values (first +-10, widening by 10 per round, up to 25 rounds), nearest by squared distance below 13000, first of
-  equals; this equals the earlier "nearest of 32..255" in the verified cases and fixes the rest.
+  equals; this equals the earlier "nearest of 32..255" in the verified cases and fixes the rest. The red window is not
+  tested per entry (*static* 2026-12-17, #205): only the entries 0..254 are sorted (255 is never a candidate), each red value
+  1..63 has a start pointer = its first entry or, when no entry has that red, the start pointer of the red below; the
+  candidates are the run from the start of the window's low red to the start of its high red (red 64 = the end). So the run
+  can begin below the window and end before the last red inside it (with the planets list's palette 9 of 2486 picture
+  colours of the boxes and planets get another colour than a plain window test would give). `ui::ColourFinder` does this.
 
 ## Hover texts and the pulse (issue #138, 2026-12-15, headless DOSBox 0.83.1, English 1.31, edited saves)
 

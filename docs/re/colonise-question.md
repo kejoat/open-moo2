@@ -26,10 +26,11 @@ darker orange (202,101,8). Keys as in the other question boxes (Y / N, Enter, Es
 ## The answers
 
 * **YES, colony ship** (*verified*): the colony is founded on the planet in the empire's reserved colony slot; the landing scene
-  opens ("colony built on ...", the founding facts in the corner, a name prompt for the star with ACCEPT), then the colony screen
+  opens (title with the planet name, the planet facts in the corner, a name prompt for the star with ACCEPT), then the colony screen
   of the new colony; RETURN leaves it for the map. The ship record is freed (mode 5, +0x1C = 0xFFFF, +0x24 = 0, star word 0xFFFF).
-  No star report popup follows. The remake founds the same colony record (checked field for field against the original's save,
-  data-gated parity case `colony-yes`) but does not show the landing scene or the name prompt yet (follow-up).
+  The arrival's star report popup follows when the colony screen is left (*verified* 2026-12-17; an earlier note said none
+  follows: it comes only after the colony screen). The remake founds the same colony record (checked field for field against the original's save,
+  data-gated parity case `colony-yes`) and shows the landing scene and the name prompt (#205, below).
 * **YES, outpost ship** (*verified* 2026-12-17): no landing scene. A bare colony record in the reserved slot: owner, reserved byte
   +1 = 0xFF, planet word +2, +4 = 0xFFFF, **outpost byte +6 = 1**, no colonists (+0x0A = 0), queue words +0x115..+0x124 = 0xFFFF,
   +0x12F = 4, everything else 0; planet colony word = the slot; star: owner mark +0x14 and controller +0x37 = the empire if they
@@ -45,7 +46,7 @@ darker orange (202,101,8). Keys as in the other question boxes (Y / N, Enter, Es
 NO clears the order; both consume the star's arrival bit once no other ship of the empire waits there. The app opens the box after
 a turn (before the research box), answers send the command and the map view is rebuilt; further questions follow on the next tick.
 NO and an outpost YES now end with the star report (`Session::pending_star_report`, shown by the map's next prompt; further questions
-or the research box follow when it is closed). Not done: the landing scene and star name prompt after YES for a colony ship (below).
+or the research box follow when it is closed). A colony YES opens the landing scene, the star name prompt and the colony screen first (below), the report after it.
 
 ## The star report (*verified* 2026-12-17, pixel equal)
 
@@ -55,19 +56,65 @@ fleet strip, CLOSE), but **centred on the screen** (box top-left (147, 104), not
 name line. Data-gated test: `star_system_popup_data_test` word `arrival` (save after the answer + capture; the NO case differs in one
 pixel under the animated planets, the outpost case in none; the pointer rectangle is ignored).
 
-## The landing scene (*verified*, not ported, #205)
+## The landing scene (*verified* 2026-12-17, pixel equal, #205)
 
-After YES for a colony ship (before the colony screen): a full-screen scene. Facts from captures of the English 1.31 (two runs from the
-same save and seed gave identical frames: the scene is deterministic):
+After YES for a colony ship the turn routine of the questions (`colonisation_after_arrival` 0xfdb01) sets the screen to the
+landing screen (id 0x21, `landing_screen_run` 0xb9802) with the star and orbit of the planet as the screen arguments, when the
+options screen's **animations** switch (settings block +0x06, `opt_animations`, default on) is on. With the switch off there is no
+scene: the star name prompt opens at once (when no body of the star had a colony before) and the map goes on (*static*).
+Facts from the code (Ghidra, 1.31) checked against captures of four landings (headless DOSBox, English 1.31, one save with the
+target planet edited to four climate / scenery / size / gravity / mineral / special combinations):
 
-* A title line at the top ("colony built on <star name>", one line, font 4, light blue-grey) and, once the landers have settled, five
-  lines at the top left (planet name with the race colony line, climate word, total population, mineral word, gravity word).
-* Ground: a 640 x 480 picture of `PLANETS.LBX` (30 entries, picture with its own 80-colour palette part; for the planet type of the capture
-  entry 1: 94 % of the sampled pixels equal). Rows above the horizon are transparent in the picture: the sky is not stored in any LBX (all
-  pictures with a palette searched): a generated black field with sparse stars, drawn at run time, not reproduced.
-* Two landers animate for about three seconds, then rest at fixed positions; the final frame is static. A click advances: the name
-  prompt opens over the scene (a box titled with the "enter star name" text, the current star name in a field, an ACCEPT button), ACCEPT
-  leaves for the colony screen.
-* Not yet measured: the lander sprites' archive, the sky generator, the planet type to background mapping of the other 29 pictures, the
-  text colours.
+* **Picture:** the colony screen's backdrop, nothing generated: black, the stars picture `COLONY2.LBX` 49 (640 x 480, its palette
+  part is colour 0 only) and the landscape `PLANETS.LBX` climate x 3 + scenery (the colony's climate byte +0xE2, the planet's
+  scenery byte +9; the sky rows of the landscape are transparent, the stars show through). The palette is the colony screen's
+  (`FONTS.LBX` palette 1 with the landscape's colours 0..79). No random numbers are drawn: the scene is a pure function of the
+  colony, so Classic parity is not touched. (An earlier note called the sky "generated at run time": it is the stars picture,
+  which has no palette of its own and was missed by a search over pictures with a palette.)
+* **Title:** E string 0xE5 with the planet's name (star name and place, "I" as the H 0xA0 word), font 4, centred on x 319
+  (left = 319 - width / 2), y 10. Text style: the colony screens' (`colony_font_style_set` 0xbb04e): shadow below in colour 0x50,
+  colour slots 0xF5, 0xFD, 0xFC.
+* **Landers:** `COLONY.LBX` 6, 73 complete frames of 640 x 480 (flags 0x0C: every frame stands alone, pixels 0xF0.. are the
+  translucent shadows through the blend tables), loop frame 72. One frame per pass, one pass per timer tick (the BIOS tick,
+  18.2 a second: 24 frames in 24 ticks measured), so the landers settle after about four seconds; then the last frame stays.
+* **Facts** (`landing_planet_facts_print` 0xb953e), drawn from the pass whose following frame number is at least frame count - 2,
+  i.e. with the frames 70, 71 and 72: at x 20, y 40 + 20 k, same style: E 0x28 (planet name, owner race), E 0x2D (size word,
+  climate word; the original takes a fixed two-word format for language 4), E 0x1F (the owner's maximum population of the
+  planet, the economy routine 0xe0b4f), E 0x176 (mineral word), the gravity word, and for a planet special E 0x46 with the
+  special's word (y 140). The word numbers are those of `ui/planet_words.hpp`.
+* **Sounds:** `SOUND.LBX` 58 when the following frame number is 1 and 2 (the two landers' descent), 57 at 57 and 62 (touchdown;
+  the matching descent voice is faded out first). On leaving all four voices fade (*static*).
+* **End:** one hidden field over the screen: any click (or key) ends the scene, also in the middle of the animation (the prompt
+  then shows over that frame).
 
+## The star name prompt (*verified* 2026-12-17, pixel equal)
+
+When the landing ends and the new colony is the **only colonised body of the star** (`star_colonised_body_count` = 1; a colony or
+outpost already there means no prompt) and the animations switch is on, `star_name_prompt` 0x92281 opens the input box of the
+home star prompt (`INBOX.LBX` 0 and 1) with H string 0x100 as its title, the box's corner at **(177, 125)** (the home star prompt:
+(131, 146); every other position follows from the corner, see `ui::StarPromptPlace`), the star's name in the field. Over the
+landing scene the box runs in its *remapped* mode: the pictures and the text colours (dialog colours 12 / 24 / 19 of the ramp)
+go through the picture's remap list, i.e. the colour search over the colony palette. ACCEPT or Enter stores the trimmed name
+(an empty name keeps the old one), Escape keeps the old one. The cursor blinks as in the home star prompt (both phases equal).
+
+## After the prompt: the colony screen (*verified*)
+
+The screen switches to the colony screen of the new colony (no fade: it comes from the landing screen). On entry
+(`colony_entry_notices` 0xc035e) the colony's notice code in queue slot 7 (+0x123) is shown and cleared: -39 for a colony just
+founded = the notice box (`TEXTBOX.LBX`, ramp 0xA6) with E 0x40 and the planet name; -40 / -41 are the conquered / liberated
+variants (E 0x41 / 0x42), an item number the "item done" notice (E 0x39). RETURN leaves for the map, where the arrival's star
+report opens (as after NO).
+
+## In the remake (#205)
+
+`ui::LandingScreen` (`src/ui/src/landing_screen.cpp`) draws the scene with the colony screen's pictures, the 73 frames at the
+original's rate (`landing_frame_at`: screen ticks x 18.2 / 60), the facts from frame 70 and the sounds (`audio::Effect::
+colony_landing` 58, `colony_touchdown` 57; the fades are not modelled); `ui::landing_texts` formats the texts. The app
+(`landing_scene`) opens it after a colony YES (`Session::pending_landing`), then the star name prompt as an overlay of the still
+scene (`ui::HomeStarPromptScreen` at `kLandingPromptPlace`, remapped colours) when the star has one colonised body; ACCEPT sends
+the command **`NameStar{star, name}`** (text form `name-star P STAR NAME`, refused unless the star's only colonised body is the
+empire's colony, the trimmed name 1..14 printable characters). Then the colony screen replaces the scene and opens the notice of
+the new colony on its first tick (the ColoniseShip command has already cleared the code, as the original's screen does); after
+RETURN the star report of the arrival follows (`Session::pending_star_report`, set for every answer). The animations switch is not modelled (the remake always shows the scene, the original's default).
+Tests: `tests/ui/landing_screen_test.cpp` (clock, sounds, prompt overlay), `tests/sim/commands_test.cpp` (`NameStar`), data-gated
+`tests/ui/landing_data_test.cpp` (`OPENMOO2_LANDING_CASES`: the still scene, the prompt and frames of the animation, four landings).

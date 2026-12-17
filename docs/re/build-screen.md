@@ -208,7 +208,10 @@ the top at the box's top, the body clipped to the text height from y + 42, the b
 (x + 158, y + text height + 58). The text is **left aligned**, the block centred by its widest line in 362 pixels from
 x + 8 (`left = x + 8 + (362 - widest + 1) / 2`), the first line's glyph top at y + 33, font 3 with its standard spacing
 (2 pixels after every glyph, the space included), colour slots = the box palette's ramp 0xA6, 0xA8, 0xA7 looked up in the
-screen palette (the picture's colours are mapped to the closest screen colours). Any click or key closes it (the
+screen palette (the picture's colours are mapped to the closest screen colours). The ramp's base depends on the screen under the
+box (`box_text_colours` 0xa64ab): 0xA0 for a notice (0xC0, 0xE0 for the other two box kinds) + 3 x the screen group, group 2 =
+the colony screen, the colonies list, the build queue popup and the landing scene (so 0xA6 here), 1 = screen 10, 3 = screen 9,
+0 = the rest (galaxy map, planets list: 0xA0, *verified* #205). Any click or key closes it (the
 original's box is modal; over the galaxy map the box sits at x 84). Compared over the colonies list with the BUY refusal
 with 338 BC missing: **every pixel of the box equal**.
 

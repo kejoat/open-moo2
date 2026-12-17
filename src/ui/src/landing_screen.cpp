@@ -1,0 +1,253 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+#include "openmoo2/ui/landing_screen.hpp"
+
+#include <algorithm>
+#include <format>
+#include <string_view>
+#include <utility>
+
+#include "openmoo2/core/game_format.hpp"
+#include "openmoo2/ui/planet_words.hpp"
+
+namespace openmoo2::ui {
+namespace {
+
+constexpr std::size_t kColonyPalette = 1;  // FONTS.LBX palette 1, as the colony screen
+constexpr std::string_view kColony = "COLONY.LBX";
+constexpr std::string_view kColony2 = "COLONY2.LBX";
+constexpr std::string_view kPlanets = "PLANETS.LBX";
+constexpr std::size_t kLandersEntry = 6;
+constexpr std::size_t kStarsEntry = 49;
+constexpr std::size_t kSceneryCount = 3;
+constexpr std::size_t kTextFont = 4;
+constexpr std::uint8_t kShadowColour = 0x50;
+// The colony screen's text colours (a table of the original's data, colour slots 0..2; the rest stay 0).
+constexpr std::array<std::uint8_t, formats::kFontColourSlots> kTextColours{0xF5, 0xFD, 0xFC, 0, 0, 0, 0, 0};
+// Sounds by the frame just drawn (the original tests the following frame number: 1, 2, 57, 62); frame 0's sound
+// plays when the scene opens.
+constexpr std::size_t kDescentSecond = 1;
+constexpr std::size_t kTouchdownFirst = 56;
+constexpr std::size_t kTouchdownSecond = 61;
+
+constexpr std::size_t kETitle = 0xE5;
+constexpr std::size_t kEColony = 0x28;
+constexpr std::size_t kEClimate = 0x2D;
+constexpr std::size_t kEPopulation = 0x1F;
+constexpr std::size_t kEMinerals = 0x176;
+constexpr std::size_t kEPlain = 0x46;
+
+}  // namespace
+
+LandingTexts landing_texts(const formats::StringTable& e_strings, const LandingFacts& facts) {
+    const auto text = [&](std::size_t number) {
+        auto s = e_strings.at(number);
+        return s ? std::string{*s} : std::string{};
+    };
+    const auto word = [&](const auto& table, std::size_t index) {
+        return index < table.size() ? text(table[index]) : std::string{};
+    };
+    LandingTexts out;
+    out.title = format_game_text(text(kETitle), std::array<FormatArg, 1>{std::string_view{facts.planet_name}});
+    out.facts.push_back(format_game_text(
+        text(kEColony), std::array<FormatArg, 2>{std::string_view{facts.planet_name}, std::string_view{facts.race}}));
+    const std::string size_word = word(kPlanetSizeWords, facts.size);
+    const std::string climate_word = word(kPlanetClimateWords, facts.climate);
+    out.facts.push_back(format_game_text(
+        text(kEClimate), std::array<FormatArg, 2>{std::string_view{size_word}, std::string_view{climate_word}}));
+    out.facts.push_back(format_game_text(text(kEPopulation), std::array<FormatArg, 1>{facts.max_population}));
+    const std::string mineral_word = word(kPlanetMineralWords, facts.richness);
+    out.facts.push_back(format_game_text(text(kEMinerals), std::array<FormatArg, 1>{std::string_view{mineral_word}}));
+    out.facts.push_back(word(kPlanetGravityWords, facts.gravity));
+    if (facts.special != 0) {
+        const std::string special = text(kPlanetSpecialWordBase + facts.special);
+        out.facts.push_back(format_game_text(text(kEPlain), std::array<FormatArg, 1>{std::string_view{special}}));
+    }
+    return out;
+}
+
+Expected<std::shared_ptr<const LandingArt>, std::string> load_landing_art(Assets& assets, std::uint8_t planet_type,
+                                                                          std::uint8_t scenery) {
+    auto art = std::make_shared<LandingArt>();
+    std::string error;
+    const auto fail = [&](const std::string& what) {
+        if (error.empty()) {
+            error = std::format("landing scene: {}", what);
+        }
+    };
+    const auto load = [&](std::string_view archive, std::size_t entry,
+                          std::size_t frame) -> std::shared_ptr<const render::Sprite> {
+        auto s = assets.sprite(archive, entry, frame);
+        if (!s) {
+            fail(s.error());
+            return nullptr;
+        }
+        return *s;
+    };
+    const auto palette_part = [&](std::string_view archive, std::size_t entry) -> std::optional<formats::PalettePart> {
+        auto p = assets.picture(archive, entry);
+        if (!p) {
+            fail(p.error());
+            return std::nullopt;
+        }
+        return (*p)->palette;
+    };
+    auto palette = assets.font_palette(kColonyPalette);
+    if (!palette) {
+        return Unexpected<std::string>{std::format("landing scene: {}", palette.error())};
+    }
+    art->base_palette = (*palette)->colours;
+    art->pointer_images = *palette;
+    if (auto blends = assets.blend_colours()) {
+        art->blend_colours = *blends;
+    } else {
+        fail(blends.error());
+    }
+    art->stars_palette = palette_part(kColony2, kStarsEntry);
+    art->stars = load(kColony2, kStarsEntry, 0);
+    const std::size_t backdrop = static_cast<std::size_t>(planet_type) * kSceneryCount + scenery;
+    art->backdrop_palette = palette_part(kPlanets, backdrop);
+    art->backdrop = load(kPlanets, backdrop, 0);
+    if (auto landers = assets.picture(kColony, kLandersEntry)) {
+        const std::size_t count = (*landers)->frame_count;
+        if (count == 0) {
+            fail(std::format("{} entry {} has no frames", kColony, kLandersEntry));
+        }
+        art->loop_frame = std::min<std::size_t>((*landers)->loop_frame, count == 0 ? 0 : count - 1);
+        for (std::size_t f = 0; f < count; ++f) {
+            art->landers.push_back(load(kColony, kLandersEntry, f));
+        }
+    } else {
+        fail(landers.error());
+    }
+    if (auto fonts = assets.fonts()) {
+        art->fonts = *fonts;
+    } else {
+        fail(fonts.error());
+    }
+    if (!error.empty()) {
+        return Unexpected<std::string>{error};
+    }
+    return std::shared_ptr<const LandingArt>{std::move(art)};
+}
+
+std::size_t landing_frame_at(const LandingArt& art, std::int64_t screen_ticks) noexcept {
+    if (art.landers.empty() || screen_ticks <= 0) {
+        return 0;
+    }
+    const std::int64_t timer_ticks = screen_ticks * kTimerTicksPer100Seconds / (kScreenTicksPerSecond * 100);
+    const auto count = static_cast<std::int64_t>(art.landers.size());
+    if (timer_ticks < count) {
+        return static_cast<std::size_t>(timer_ticks);
+    }
+    return art.loop_frame;  // a loop frame of the last frame: the scene stands still
+}
+
+render::TextStyle landing_text_style() noexcept {
+    render::TextStyle style;
+    style.font = kTextFont;
+    style.colours = kTextColours;
+    style.outline_style = 1;  // shadow below
+    style.outline_colour = kShadowColour;
+    return style;
+}
+
+void draw_landing_scene(Surface& surface, const LandingArt& art, const LandingTexts& texts, std::size_t frame) {
+    surface.clear_clip();
+    surface.fill(0);
+    surface.set_palette(art.base_palette);
+    surface.set_blend_colours(art.blend_colours);
+    surface.set_pointer_images(art.pointer_images);
+    if (art.stars_palette) {
+        surface.apply(*art.stars_palette);
+    }
+    if (art.stars) {
+        surface.draw(*art.stars, {0, 0});
+    }
+    if (art.backdrop_palette) {
+        surface.apply(*art.backdrop_palette);
+    }
+    if (art.backdrop) {
+        surface.draw(*art.backdrop, {0, 0});
+    }
+    const render::TextStyle style = landing_text_style();
+    if (art.fonts) {
+        const std::int32_t width = render::text_width(*art.fonts, style, texts.title);
+        render::draw_text(surface.pixels(), *art.fonts, style, {kLandingTitleCentreX - width / 2, kLandingTitleY},
+                          texts.title, nullptr);
+    }
+    if (frame < art.landers.size() && art.landers[frame]) {
+        surface.draw(*art.landers[frame], {0, 0});
+    }
+    if (frame >= kLandingFactsFrame && art.fonts) {
+        std::int32_t y = kLandingFactsFirstY;
+        for (const std::string& line : texts.facts) {
+            render::draw_text(surface.pixels(), *art.fonts, style, {kLandingFactsX, y}, line, nullptr);
+            y += kLandingFactsPitch;
+        }
+    }
+}
+
+LandingScreen::LandingScreen(std::shared_ptr<const LandingArt> art, LandingTexts texts, Done done, Done after,
+                             Sound sound)
+    : art_(std::move(art)),
+      texts_(std::move(texts)),
+      done_(std::move(done)),
+      after_(std::move(after)),
+      sound_(std::move(sound)) {
+    if (sound_) {
+        sound_(audio::Effect::colony_landing);  // frame 0 is drawn first
+    }
+}
+
+Transition LandingScreen::pass_on(Transition t) {
+    if (t.kind == Transition::Kind::pop) {
+        overlay_.reset();
+        return after_ ? after_() : Transition::pop();
+    }
+    return t;
+}
+
+Transition LandingScreen::handle(const InputEvent& event) {
+    if (overlay_) {
+        return pass_on(overlay_->handle(event));
+    }
+    const bool ends = event.type == InputEvent::Type::key_down ||
+                      (event.type == InputEvent::Type::mouse_down && event.button == MouseButton::left);
+    if (!ends || finished_) {
+        return Transition::stay();
+    }
+    finished_ = true;
+    Transition next = done_ ? done_() : Transition::pop();
+    if (next.kind == Transition::Kind::push && next.next) {
+        overlay_ = std::move(next.next);
+        return Transition::stay();
+    }
+    return next;
+}
+
+Transition LandingScreen::tick() {
+    if (overlay_) {
+        return pass_on(overlay_->tick());  // the scene stands still under the prompt
+    }
+    ++ticks_;
+    const std::size_t next = landing_frame_at(*art_, ticks_);
+    if (next != frame_ && sound_) {
+        if (next == kDescentSecond) {
+            sound_(audio::Effect::colony_landing);
+        } else if (next == kTouchdownFirst || next == kTouchdownSecond) {
+            sound_(audio::Effect::colony_touchdown);
+        }
+    }
+    frame_ = next;
+    return Transition::stay();
+}
+
+void LandingScreen::draw(Surface& surface) {
+    draw_landing_scene(surface, *art_, texts_, frame_);
+    if (overlay_) {
+        overlay_->draw(surface);
+    }
+}
+
+}  // namespace openmoo2::ui

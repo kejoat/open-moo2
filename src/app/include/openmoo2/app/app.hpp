@@ -131,9 +131,12 @@ struct Session {
     // What follows the end of the game: the main menu (set by run(); empty = the end screens just close).
     std::function<ui::Transition()> main_menu{};
     std::uint16_t viewer = 0;  // the player the screens show the game for
-    // The star whose arrival report the original shows next (after NO or an outpost YES of the colonise question,
-    // docs/re/colonise-question.md): consumed by the map's next prompt.
+    // The star whose arrival report the original shows next (after any answer of the colonise question; after a colony
+    // YES only once the colony screen is left, docs/re/colonise-question.md): consumed by the map's next prompt.
     std::optional<std::uint16_t> pending_star_report{};
+    // The planet of a colony just founded by a colony ship (YES of the colonise question): the landing scene, the star
+    // name prompt and the colony screen follow on the map's next prompt (docs/re/colonise-question.md, #205).
+    std::optional<std::uint16_t> pending_landing{};
     // The game's mode and the trusted sidecar of the loaded save: a save without sidecar (or with a stale or broken
     // one) is Classic. Set by open_galaxy_map; a game without a save starts in the mode of the command line.
     save::SidecarMode game_mode = save::SidecarMode::modern;

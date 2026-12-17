@@ -19,26 +19,35 @@ inline std::int32_t colour_distance(const formats::Vga6& a, const formats::Vga6&
     return dr * dr + dg * dg + db * db;
 }
 
-// The original's colour search for remapping: palette entries sorted by red (equal reds by index), the colour 0
-// skipped, a window of the red, green and blue values that widens by 10 until it holds a candidate; the nearest
-// candidate (squared distance below 13000) wins, the first of equals.
+// The original's colour search for remapping (picture_remap_palette_create 0x133d16, palette_sort_by_red 0x13372a,
+// palette_closest_colour 0x1338c9): the palette entries 0..254 sorted by red (equal reds by index; entry 255 is never
+// sorted in, so it is never a candidate), the colour 0 skipped, a window of the red, green and blue values that widens
+// by 10 until it holds a candidate; the nearest candidate (squared distance below 13000) wins, the first of equals. The
+// red window is not tested per entry: it is the run of the sorted list between the start pointers of its two ends, and
+// the start pointer of a red value that no entry has is the one of the next lower red value present (so the run can
+// begin below the window and end before the last red value inside it; docs/re/star-system-popup.md "Palette
+// quantiser").
 class ColourFinder {
 public:
     explicit ColourFinder(const formats::Vga6Palette& palette) : palette_(&palette) {
-        for (std::size_t i = 0; i < order_.size(); ++i) {
+        for (std::size_t i = 0; i < kSorted; ++i) {
             order_[i] = static_cast<std::uint8_t>(i);
         }
-        std::stable_sort(order_.begin(), order_.end(),
+        std::stable_sort(order_.begin(), order_.begin() + kSorted,
                          [&](std::uint8_t a, std::uint8_t b) { return palette[a].r < palette[b].r; });
-        std::size_t k = 0;
-        for (std::int32_t red = 0; red <= 64; ++red) {
-            while (k < order_.size() && palette[order_[k]].r < red) {
-                ++k;
+        start_[0] = 0;
+        for (std::int32_t red = 1; red < 64; ++red) {
+            std::size_t first = start_[static_cast<std::size_t>(red - 1)];
+            for (std::size_t k = 0; k < kSorted; ++k) {
+                if (palette[order_[k]].r == red) {
+                    first = k;
+                    break;
+                }
             }
-            start_[static_cast<std::size_t>(red)] = k;
+            start_[static_cast<std::size_t>(red)] = first;
         }
+        start_[64] = kSorted;
     }
-
     [[nodiscard]] std::uint8_t closest(const formats::Vga6& want) const {
         std::int32_t lo_r = want.r;
         std::int32_t hi_r = want.r;
@@ -75,6 +84,7 @@ public:
     }
 
 private:
+    static constexpr std::size_t kSorted = 255;  // entries 0..254
     const formats::Vga6Palette* palette_;
     std::array<std::uint8_t, 256> order_{};
     std::array<std::size_t, 65> start_{};

@@ -280,7 +280,7 @@ whose planet no ship can reach is drawn in **colour state 2** while the pointer 
 steps 1 and 2 (confirmation boxes with H 0x134 / 0x135, 0x139 / 0x13a; the refusal message 0x138 for the same planet; *static*, a
 ship with a course cannot be set up with the SEND buttons dark, so they were not seen), then `MoveShips{ship, star,
 colonise_planet}` (step 4) and the message box after the order (H 0x13d / 0x13e with ship name, star name and eta: *verified*, the
-colony screens' notice box, green text; the text shade over this screen's palette differs in the remake, see Open points) or, for
+colony screens' notice box, green text; over this screen its text ramp starts at 0xA0, see Open points) or, for
 the hyperspace flux, H 0x13f. Not modelled: the monster guard question (step 3).
 
 **When the order is carried out (#202, *verified live* 2026-12-17).** Not in the turn that gives it when the ship is already at the
@@ -345,12 +345,14 @@ The map rectangle (route line, letter markers, animated stars) is ignored for th
 
 ## Open points
 
-**Notice text shade over this screen (#205, 2026-12-17, still open).** The original's notice box text over the planets list uses the
-palette entries 0x34 (RGB 61,154,49, the light shade) and 0xDC (4,49,4, the dark shade). The remake maps the box's ramp colours with the
-colour search over the screen palette and gets 0xE0 (32,158,28) for the light shade (0xDC for the dark one is equal). The screen's
-palette in the original's memory (a 4 byte per entry table, 6-bit RGB) is identical to the background picture's palette part and no other
-picture of the archive has a palette part, so the difference lies in the colour search's input; which colour the original searches for
-the light shade is not found (no entry of the box's own palette maps to 0x34).
+**Notice text shade over this screen (#205, solved 2026-12-17).** The original's notice box text over the planets list uses the
+palette entries 0x34 (the light shade) and 0xDC (the dark shade); the remake used to take 0xE0 for the light one. The input of the
+colour search differs, not the search: the box's text ramp is a base colour of the box's own palette that depends on the screen
+under the box (`box_text_colours` 0xa64ab: 0xA0 for a notice + 3 x the screen group; the planets list is in group 0 like the
+galaxy map, the colony screens in group 2, hence 0xA6 there). Ramp 0xA0..0xA2 of `TEXTBOX.LBX` looked up in this screen's palette
+gives exactly 0xDC / 0x34. The remake's SEND notice now passes `ui::kNoticeTextBaseMap` (0xA0) and the SEND questions the question
+ramp 0xE0 (group 0; *static*, those boxes were not seen). Found with the same palette (memory dump of the running original):
+the light shade of 0xA6..0xA8 is 0xE0, of 0xA0..0xA2 0x34.
 
 Not examined or not drawn: the ship orders themselves (the remake shows the choice and the trip times but does not order; the
 confirmation and message boxes with YES / NO and CLOSE are not modelled, only the flow is documented), the animation phases

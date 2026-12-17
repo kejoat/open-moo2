@@ -472,6 +472,15 @@ Transition ColonyScreen::handle(const InputEvent& event) {
     return Transition::stay();
 }
 
+Transition ColonyScreen::tick() {
+    if (!opening_) {
+        return Transition::stay();
+    }
+    const Opening opening = std::move(opening_);
+    opening_ = nullptr;
+    return opening();
+}
+
 void ColonyScreen::draw(Surface& surface) {
     if (refresh_) {
         if (auto fresh = refresh_()) {

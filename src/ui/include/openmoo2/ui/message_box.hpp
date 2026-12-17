@@ -74,9 +74,22 @@ inline constexpr render::Point kConfirmYesAt{235, 302};
 inline constexpr render::Point kConfirmNoAt{345, 302};
 inline constexpr render::Rect kConfirmYesField{235, 302, 52, 22};
 inline constexpr render::Rect kConfirmNoField{345, 302, 52, 22};
-inline constexpr std::uint8_t kConfirmTextBase = 0xE6;   // the colour ramp of the colony screens' questions
+// The text ramp of a box: the first of three colours of the box's own palette (box_text_colours 0xa64ab): a base by box
+// kind (0xA0 notice, 0xE0 question) plus 3 x the group of the screen under the box: 2 for the colony screen, the
+// colonies list, the build-queue popup and the landing scene, 1 for screen 10, 3 for screen 9, 0 for the others (the
+// galaxy map, the planets list, ...).
+[[nodiscard]] constexpr std::uint8_t box_text_base(std::uint8_t kind_base, std::uint8_t screen_group) noexcept {
+    return static_cast<std::uint8_t>(kind_base + 3 * screen_group);
+}
+inline constexpr std::uint8_t kNoticeKindBase = 0xA0;
+inline constexpr std::uint8_t kQuestionKindBase = 0xE0;
+inline constexpr std::uint8_t kColonyScreenGroup = 2;
+inline constexpr std::uint8_t kConfirmTextBase = box_text_base(kQuestionKindBase, kColonyScreenGroup);  // 0xE6
 inline constexpr std::uint8_t kQuestionTextBase = 0xE3;  // the ramp of the colonise / outpost question (R strings)
-inline constexpr std::int32_t kConfirmTextX = 206;       // the lines are centred in x 206 .. 429
+inline constexpr std::uint8_t kNoticeTextBase = box_text_base(kNoticeKindBase, kColonyScreenGroup);  // 0xA6
+// Over the galaxy map and the planets list (group 0): the notice box's dark and light shades there (#205).
+inline constexpr std::uint8_t kNoticeTextBaseMap = box_text_base(kNoticeKindBase, 0);  // 0xA0
+inline constexpr std::int32_t kConfirmTextX = 206;  // the lines are centred in x 206 .. 429
 inline constexpr std::int32_t kConfirmTextWidth = 224;
 inline constexpr std::int32_t kConfirmTextArea = 152;  // the text block is centred in 126 pixels from here
 inline constexpr std::int32_t kConfirmTextMaxHeight = 126;
@@ -123,7 +136,7 @@ private:
 class NoticeBoxScreen final : public Screen {
 public:
     NoticeBoxScreen(std::shared_ptr<const NoticeBoxArt> art, std::shared_ptr<const render::FontSet> fonts,
-                    std::string text);
+                    std::string text, std::uint8_t text_base = kNoticeTextBase);
     [[nodiscard]] std::string_view name() const noexcept override { return "notice-box"; }
     [[nodiscard]] bool opaque() const noexcept override { return false; }
     Transition handle(const InputEvent& event) override;
@@ -133,11 +146,13 @@ private:
     std::shared_ptr<const NoticeBoxArt> art_;
     std::shared_ptr<const render::FontSet> fonts_;
     std::string text_;
+    std::uint8_t text_base_ = kNoticeTextBase;
 };
 
 // Draws the boxes without a screen (tests, comparison with captures): `palette` is what the box is drawn over.
 void draw_confirm_box(Surface& surface, const ConfirmBoxArt& art, const render::FontSet& fonts, std::string_view text,
                       std::uint8_t text_base = kConfirmTextBase);
-void draw_notice_box(Surface& surface, const NoticeBoxArt& art, const render::FontSet& fonts, std::string_view text);
+void draw_notice_box(Surface& surface, const NoticeBoxArt& art, const render::FontSet& fonts, std::string_view text,
+                     std::uint8_t text_base = kNoticeTextBase);
 
 }  // namespace openmoo2::ui

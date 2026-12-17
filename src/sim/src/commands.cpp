@@ -698,6 +698,57 @@ CommandResult colonise_ship(TurnState& ts, const TurnRules& rules, PlayerId play
         .production = 0};
 }
 
+constexpr int kStarName = 0x00;   // 15 bytes, NUL terminated
+constexpr int kStarOrbit = 0x4A;  // five s16 planet numbers, -1 = empty orbit
+
+CommandResult name_star(TurnState& ts, PlayerId player, const NameStar& o) {
+    if (static_cast<int>(player) >= ts.num_players || ts.players.u8(player, kEliminated) != 0) {
+        return refuse(CommandRefusal::unknown_player,
+                      std::format("empire {} is not in the game ({} empires)", player, ts.num_players));
+    }
+    if (o.star >= ts.num_stars) {
+        return refuse(CommandRefusal::bad_star, std::format("star {} does not exist ({} stars)", o.star, ts.num_stars));
+    }
+    // The original's condition (landing scene): exactly one colonised body at the star, and it is the empire's.
+    int colonised = 0;
+    bool own = false;
+    for (int k = 0; k < 5; ++k) {
+        const int planet = ts.stars.i16(o.star, kStarOrbit + 2 * k);
+        if (planet < 0 || planet >= ts.planets.count()) {
+            continue;
+        }
+        const int colony = ts.planets.i16(planet, 0);
+        if (colony >= 0) {
+            ++colonised;
+            own = own || ts.colonies.i8(colony, 0) == static_cast<int>(player);
+        }
+    }
+    if (colonised != 1 || !own) {
+        return refuse(CommandRefusal::not_allowed,
+                      std::format("star {} has {} colonised bodies, {} of the empire {}: it may not be named", o.star,
+                                  colonised, own ? "one" : "none", player));
+    }
+    const std::size_t first = o.name.find_first_not_of(' ');
+    const std::size_t last = o.name.find_last_not_of(' ');
+    const std::string name = first == std::string::npos ? std::string{} : o.name.substr(first, last - first + 1);
+    const bool printable = std::ranges::all_of(name, [](char c) { return c >= 32 && c < 127; });
+    if (name.empty() || name.size() > kStarNameMax || !printable) {
+        return refuse(CommandRefusal::bad_name,
+                      std::format("the star name \"{}\" is empty, longer than {} characters or holds a character "
+                                  "outside 32..126",
+                                  o.name, kStarNameMax));
+    }
+    for (int k = 0; k <= static_cast<int>(kStarNameMax); ++k) {
+        ts.stars.w8(
+            o.star, kStarName + k,
+            k < static_cast<int>(name.size()) ? static_cast<unsigned char>(name[static_cast<std::size_t>(k)]) : 0);
+    }
+    return {.refusal = CommandRefusal::none,
+            .message = std::format("star {} is named \"{}\"", o.star, name),
+            .bc = 0,
+            .production = 0};
+}
+
 }  // namespace
 
 std::vector<ColoniseQuestion> colonise_questions(const TurnState& ts, PlayerId player) {
@@ -768,6 +819,9 @@ CommandResult apply_command(TurnState& state, const TurnRules& rules, const Comm
     }
     if (const auto* colonise = std::get_if<ColoniseShip>(&command.order)) {
         return colonise_ship(state, rules, command.player, *colonise);
+    }
+    if (const auto* naming = std::get_if<NameStar>(&command.order)) {
+        return name_star(state, command.player, *naming);
     }
     if (is_diplomacy_order(command)) {
         return apply_diplomacy_command(state, rules, command);
@@ -856,6 +910,10 @@ std::string_view to_string(CommandRefusal refusal) noexcept {
             return "not-possible";
         case CommandRefusal::bad_proposal:
             return "bad-proposal";
+        case CommandRefusal::not_allowed:
+            return "not-allowed";
+        case CommandRefusal::bad_name:
+            return "bad-name";
     }
     return "?";
 }
@@ -890,6 +948,8 @@ std::string to_text(const Command& command) {
                 return std::format("ignore {} {}", command.player, order.other);
             } else if constexpr (std::is_same_v<T, ColoniseShip>) {
                 return std::format("colonise {} {} {}", command.player, order.ship, order.accept ? 1 : 0);
+            } else if constexpr (std::is_same_v<T, NameStar>) {
+                return std::format("name-star {} {} {}", command.player, order.star, order.name);
             } else if constexpr (std::is_same_v<T, SetSpyMode>) {
                 return std::format("spy-mode {} {} {}", command.player, order.other, order.mode);
             } else if constexpr (std::is_same_v<T, Demand>) {
@@ -976,6 +1036,10 @@ Expected<Command, std::string> parse_command(std::string_view text) {
         if (words.size() != 4) {
             return bad_count(3);
         }
+    } else if (kind == "name-star") {
+        if (words.size() < 4) {
+            return bad_count(3);
+        }
     } else if (kind == "propose" || kind == "demand" || kind == "gift" || kind == "exchange") {
         if (words.size() != 5) {
             return bad_count(4);
@@ -989,10 +1053,11 @@ Expected<Command, std::string> parse_command(std::string_view text) {
             return bad_count(2);
         }
     } else {
-        return Unexpected<std::string>{std::format(
-            "unknown command \"{}\" (known: build-queue, buy, jobs, research, move, colonise, propose, break, war, "
-            "surrender, ignore, spy-mode, demand, gift, exchange)",
-            kind)};
+        return Unexpected<std::string>{
+            std::format("unknown command \"{}\" (known: build-queue, buy, jobs, research, move, colonise, name-star, "
+                        "propose, break, "
+                        "war, surrender, ignore, spy-mode, demand, gift, exchange)",
+                        kind)};
     }
     auto player = number(words[1], "player", 0, 7);
     if (!player) {
@@ -1078,6 +1143,21 @@ Expected<Command, std::string> parse_command(std::string_view text) {
         }
         out.player = static_cast<PlayerId>(*player);
         out.order = ColoniseShip{.ship = static_cast<std::uint16_t>(*ship), .accept = *yes == 1};
+        return out;
+    }
+    if (kind == "name-star") {
+        auto star = number(words[2], "star", 0, 254);
+        if (!star) {
+            return Unexpected<std::string>{star.error()};
+        }
+        // The name is the rest of the line from its first word on (it may hold spaces).
+        std::string_view name = text.substr(static_cast<std::size_t>(words[3].data() - text.data()));
+        while (!name.empty() &&
+               (name.back() == ' ' || name.back() == '\t' || name.back() == '\r' || name.back() == '\n')) {
+            name.remove_suffix(1);
+        }
+        out.player = static_cast<PlayerId>(*player);
+        out.order = NameStar{.star = static_cast<std::uint8_t>(*star), .name = std::string{name}};
         return out;
     }
     if (kind == "move") {

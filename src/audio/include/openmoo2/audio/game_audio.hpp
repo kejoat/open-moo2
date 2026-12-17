@@ -53,7 +53,8 @@ enum class Effect : std::uint8_t {
     teleport,
     boarding,
     retreat,
-    colony_landing,
+    colony_landing,    // the landers' descent (entry 58)
+    colony_touchdown,  // a lander touches down (entry 57)
 };
 [[nodiscard]] std::uint8_t effect_entry(Effect e) noexcept;
 [[nodiscard]] std::string_view effect_name(Effect e) noexcept;

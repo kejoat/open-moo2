@@ -147,6 +147,11 @@ public:
     };
     using Refresh = std::function<std::optional<Update>()>;
     void set_refresh(Refresh refresh) { refresh_ = std::move(refresh); }
+    // A box the screen opens over itself on its first tick: the original's notice on entry (a new colony's "place
+    // your orders" after the landing scene, docs/re/colonise-question.md).
+    using Opening = std::function<Transition()>;
+    void set_opening(Opening opening) { opening_ = std::move(opening); }
+    Transition tick() override;
     // The picked-up colonist (pop index) while the next click chooses the job, else nullopt.
     [[nodiscard]] std::optional<std::uint8_t> carried() const noexcept { return carried_; }
 
@@ -158,6 +163,7 @@ private:
     Jobs jobs_{};
     Closed closed_{};
     Refresh refresh_{};
+    Opening opening_{};
     std::optional<std::uint8_t> carried_{};
     Change change_;
 };
