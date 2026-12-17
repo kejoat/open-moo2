@@ -146,3 +146,48 @@ TEST_CASE("council: the preview run and the planned run of a save agree (needs O
     }
     CHECK(view.voters.size() <= 6);
 }
+
+TEST_CASE("council: absorbing an empire and a star hand-over move colonies and ships (issue #207)",
+          "[sim][council][bodies]") {
+    const auto file =
+        content::load_rule_set(std::filesystem::path(OPENMOO2_SOURCE_DIR) / "data" / "rules", content::kClassicRuleSet);
+    REQUIRE(file.has_value());
+    const auto rules = TurnRules::from_rule_file(*file);
+    REQUIRE(rules.has_value());
+    TurnState ts;
+    ts.num_players = 2;
+    ts.num_colonies = 1;
+    ts.num_ships = 2;
+    ts.num_stars = 1;
+    ts.stardate = 35100;
+    for (int k = 0; k < 67; ++k) {
+        ts.leaders.w8(k, 0x3A, 0xFF);  // no officer belongs to anybody
+    }
+    ts.stars.w16(0, 0x4A, 0);       // orbit slot 0: planet 0
+    ts.planets.w16(0, 0, 0);        // planet 0 carries colony 0
+    ts.planets.w8(0, 2, 0);         // at star 0
+    ts.colonies.w8(0, 0, 0);        // owned by empire 0
+    ts.colonies.w16(0, 2, 0);       // on planet 0
+    ts.colonies.w8(0, 0x0A, 1);     // one colonist ...
+    ts.colonies.w8(0, 0x0C, 0x05);  // ... of empire 0 (bits 4 to 6), job bits 5
+    ts.ships.w8(0, 0x63, 0);        // ship 0 belongs to empire 0
+    ts.ships.w16(0, 0x74, 0xFFFF);  // no officer on board
+    ts.ships.w8(1, 0x63, 1);
+    ts.ships.w16(1, 0x74, 0xFFFF);
+
+    SECTION("a star hand-over gives the colony and the presence to the taker") {
+        apply_council_bodies(ts, *rules, {{CouncilEffectKind::star_handover, {0, 0, 1}}});
+        CHECK(ts.colonies.i8(0, 0) == 1);
+        CHECK(ts.colonies.u8(0, 0x0C) == 0x15);  // the colonist's owner bits follow
+        CHECK((ts.stars.u8(0, 0x33) & 2) != 0);
+        CHECK(ts.ships.i8(0, 0x63) == 0);  // ships are not part of a hand-over
+    }
+    SECTION("an absorbed empire gives colonies and ships to its master and is eliminated") {
+        apply_council_bodies(ts, *rules, {{CouncilEffectKind::absorb, {0, 1}}});
+        CHECK(ts.colonies.i8(0, 0) == 1);
+        CHECK(ts.ships.i8(0, 0x63) == 1);
+        CHECK(ts.ships.i8(1, 0x63) == 1);
+        CHECK(ts.players.u8(0, 0x24) == 1);      // eliminated
+        CHECK(ts.players.u8(0, 0xE72) == 0xFF);  // no master any more
+    }
+}

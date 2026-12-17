@@ -6,6 +6,7 @@
 #include <utility>
 
 #include "openmoo2/sim/building_rules.hpp"
+#include "openmoo2/sim/endgame.hpp"
 
 namespace openmoo2::sim {
 namespace {
@@ -457,13 +458,128 @@ void with_events(Ctx& c, Fn fn) {
 }
 
 // ---- council ----
+void star_marks(TurnState& ts, int star);
+
+// 0xE481F, the part that changes records: the colony passes to `owner` (the pending order and transfer bytes are
+// cleared, the colonists that belong to the old owner change their owner bits, the star's present mask gains the new
+// owner). The recalculations the original runs at the end (colony figures, star marks of other systems) come with the
+// next turn's colony passes.
+void colony_to_empire(TurnState& ts, int colony, int owner) {
+    constexpr int kColOwner = 0, kColPlanet = 2, kColCount = 0x0A, kColPops = 0x0C, kColTransfer = 0x13F,
+                  kColOrder = 0x129, kColFlag = 0xDC, kPlanetStarAt = 2, kStarPresent = 0x33;
+    const int old = ts.colonies.i8(colony, kColOwner);
+    if (ts.colonies.u8(colony, kColTransfer) != 0) {
+        ts.colonies.w8(colony, kColTransfer, 0);
+    }
+    ts.colonies.w8(colony, kColOrder, 0);
+    ts.colonies.w8(colony, kColOwner, owner & 0xFF);
+    for (int k = ts.colonies.u8(colony, kColCount) - 1; k >= 0; --k) {
+        const int at = kColPops + 4 * k;
+        const int b = ts.colonies.u8(colony, at);
+        if (((b & 0x7F) >> 4) == old) {
+            ts.colonies.w8(colony, at, (b & 0x8F) | ((owner & 7) << 4));
+        }
+    }
+    const int planet = ts.colonies.i16(colony, kColPlanet);
+    star_marks(ts, ts.planets.u8(planet, kPlanetStarAt));
+    ts.colonies.w8(colony, kColFlag, 0);
+    const int star = ts.planets.u8(planet, kPlanetStarAt);
+    ts.stars.w8(star, kStarPresent, ts.stars.u8(star, kStarPresent) | ((1 << (owner & 31)) & 0xFF));
+}
+
+// The bodies behind the council's hand-over and absorption effects (docs/re/council.md sections 5 and 9b): the star
+// hand-over and the absorption of an empire run on a copy of the records (`Endgame`, the original's order); what they
+// leave to other routines (colonies, ships, officers, technologies) is applied here from their effect lists.
+void apply_end_bodies(Ctx& c, const std::vector<CouncilEffect>& fx) {
+    TurnState& ts = c.ts;
+    for (const CouncilEffect& x : fx) {
+        const bool hand_over = x.kind == CouncilEffectKind::star_handover && x.v.size() == 3;
+        const bool absorb = x.kind == CouncilEffectKind::absorb && x.v.size() == 2 && x.v[0] != x.v[1];
+        if (!hand_over && !absorb) {
+            continue;
+        }
+        EndgameState es;
+        es.players = ts.players;
+        es.colonies = ts.colonies;
+        es.planets = ts.planets;
+        es.stars = ts.stars;
+        es.leaders = ts.leaders;
+        es.ships = ts.ships;
+        es.num_players = ts.num_players;
+        es.num_colonies = ts.num_colonies;
+        es.num_ships = ts.num_ships;
+        es.num_stars = ts.num_stars;
+        es.current = ts.council.current;
+        es.galaxy_size = ts.galaxy_size;
+        es.stardate = ts.stardate;
+        Endgame body(es, c.r.endgame);
+        if (hand_over) {
+            body.star_handover(x.v[0], x.v[1], x.v[2]);
+        } else {
+            body.absorb_empire(x.v[0], x.v[1]);
+        }
+        ts.players = std::move(es.players);
+        ts.leaders = std::move(es.leaders);
+        ts.ships = std::move(es.ships);
+        ts.stars = std::move(es.stars);
+        for (const EndEffect& e : es.effects) {
+            switch (e.kind) {
+                case EndEffectKind::colony_transfer:
+                    colony_to_empire(ts, e.v[0], e.v[1]);
+                    break;
+                case EndEffectKind::star_refresh:
+                    star_marks(ts, e.v[0]);
+                    break;
+                case EndEffectKind::ship_remove:
+                    with_movement(c, [&e](Movement& m) {
+                        m.remove_ship(e.v[0]);
+                        return true;
+                    });
+                    break;
+                case EndEffectKind::leader_release:
+                case EndEffectKind::leader_to_pool:
+                    with_movement(c, [&e](Movement& m) {
+                        m.leader_release(e.v[0]);
+                        return true;
+                    });
+                    break;
+                case EndEffectKind::gain_tech: {
+                    std::vector<ResearchEffect> gained;
+                    {
+                        ResearchState& st = ts.research_shell;
+                        Lend lend;
+                        lend.table(st.players, ts.players);
+                        Stream stream(ts, st.rng);
+                        Research r(st, c.r.research);
+                        if (r.may_get(e.v[0], e.v[1]) && r.gain_app(e.v[0], e.v[1])) {
+                            gained = std::move(st.effects);
+                        }
+                        st.effects.clear();
+                    }
+                    apply_tech_gain_effects(ts, c.r, gained);
+                    break;
+                }
+                case EndEffectKind::colony_destroy:
+                    ts.notes.emplace_back("colony " + std::to_string(e.v[0]) +
+                                          " of an eliminated empire was not destroyed: not ported");
+                    break;
+                case EndEffectKind::fleet_update_a:
+                case EndEffectKind::fleet_update_b:
+                    break;
+            }
+        }
+    }
+}
+
 void council_effects(Ctx& c) {
-    for (const auto& x : c.ts.council.effects) {
+    const std::vector<CouncilEffect> fx = std::move(c.ts.council.effects);
+    c.ts.council.effects.clear();
+    for (const auto& x : fx) {
         std::vector<std::int64_t> row{static_cast<std::int64_t>(x.kind)};
         row.insert(row.end(), x.v.begin(), x.v.end());
         c.effect("council", std::move(row));
     }
-    c.ts.council.effects.clear();
+    apply_end_bodies(c, fx);
 }
 
 void absorb_pass(Ctx& c) {
@@ -865,8 +981,12 @@ Expected<TurnRules, std::string> TurnRules::from_rule_file(const RuleFile& file)
     if (!small) {
         return Unexpected{small.error()};
     }
+    auto endgame = EndgameRules::from_rule_file(file);
+    if (!endgame) {
+        return Unexpected{endgame.error()};
+    }
     return TurnRules{*economy,  *research, *diplomacy, *espionage,   *leaders, *events, *council,
-                     *movement, *ai,       *design,    combat->crew, *combat,  *small};
+                     *movement, *ai,       *design,    combat->crew, *combat,  *small,  *endgame};
 }
 
 TurnReport run_turn(TurnState& ts, const TurnRules& rules, const TurnHooks& hooks) {
@@ -1181,6 +1301,15 @@ void star_marks(TurnState& ts, int star) {
     }
 }
 }  // namespace
+
+void apply_council_bodies(TurnState& ts, const TurnRules& rules, const std::vector<CouncilEffect>& effects) {
+    sync_shells(ts);
+    TurnReport report;
+    const TurnHooks hooks;
+    Ctx c{ts, rules, hooks, report};
+    c.step = 1;
+    apply_end_bodies(c, effects);
+}
 
 void apply_tech_gain_effects(TurnState& ts, const TurnRules& rules, const std::vector<ResearchEffect>& effects) {
     sync_shells(ts);

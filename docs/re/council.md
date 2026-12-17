@@ -137,7 +137,8 @@ proposing something); the diplomacy audience screen (0x16C4E) picks its mood tex
 
 ## 8. Not ported / open
 
-* The score screen, the hall of fame and the clips are ported ([`hall-of-fame.md`](hall-of-fame.md), #207); not yet: the council screens, the ceremony of the winner.
+* The score screen, the hall of fame, the clips and the council screens are ported ([`hall-of-fame.md`](hall-of-fame.md), [`council-screens.md`](council-screens.md), #207); not yet: the ceremony of the winner.
+* The turn applies the hand-over and absorption bodies (`apply_council_bodies`): colony hand-over (data part of 0xE481F: owner, colonists' owner bits, present mask; its recalculations come with the next colony pass), star marks (0xE5296), ship owner change and removal (movement port), officers to the pool, technology gain (research port). Still open: colony destruction (0xDCDAC) for colonies of an eliminated empire, the recalculation chain at the end of 0xE481F.
 * The galaxy bodies the end-of-game bodies call (colony hand-over 0xE481F, star recalculation 0xE5296, colony destruction 0xDCDAC, ship removal
   0xA163A, leader release 0x933F2 (ported in `leaders.py`), tech gain 0xE4204 (ported in `research.py`), the two fleet screen updates): recorded as
   effects in the model and replaced by stand-ins in the oracle.
