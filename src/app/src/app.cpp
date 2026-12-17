@@ -97,6 +97,7 @@
 #include "openmoo2/ui/star_system_popup.hpp"
 #include "openmoo2/ui/surface.hpp"
 #include "openmoo2/ui/tactical_screen.hpp"
+#include "turn_run.hpp"
 
 namespace openmoo2::app {
 namespace {
@@ -733,28 +734,10 @@ Expected<std::unique_ptr<ui::Screen>, std::string> build_galaxy_map(Session& ses
         return ui::Transition::push(std::move(*screen));
     });
     // The TURN button ends the turn and shows the map of the new state in place of this one. When a galactic council
-    // convenes in this turn end, the council screen comes first (the human's vote and answer go into the turn).
-    const auto run_turn = [&session, name]() -> ui::Transition {
-        if (const std::string err = end_turn(session); !err.empty()) {
-            OPENMOO2_LOG_ERROR("app", "{}", err);
-            return ui::Transition::stay();
-        }
-        auto next = build_galaxy_map(session, name);
-        if (!next) {
-            OPENMOO2_LOG_ERROR("app", "{}", next.error());
-            return ui::Transition::stay();
-        }
-        arm_research_prompt(session, **next);
-        if (session.game_end) {
-            // The game is over: clips, score screens and the hall of fame take the map's place (issue #207).
-            auto flow = open_end_of_game(session, session.main_menu);
-            if (flow) {
-                return ui::Transition::replace(std::move(*flow));
-            }
-            OPENMOO2_LOG_ERROR("app", "{}", flow.error());
-        }
-        return ui::Transition::replace(std::move(*next));
-    };
+    // convenes in this turn end, the council screen comes first (the human's vote and answer go into the turn). The
+    // turn pauses for the human's tactical battles (turn_run.hpp, #187); a game end opens the end-of-game screens
+    // (#207).
+    const auto run_turn = [&session, name]() -> ui::Transition { return turn_button(session, name); };
     map->set_turn_handler([&session, run_turn]() -> ui::Transition {
         auto preview = preview_council(session);
         if (!preview) {
@@ -891,8 +874,10 @@ static sim::TurnRules make_turn_rules(const content::GameRules& g, std::span<con
     r.ai = g.ai;
     r.design = g.design;
     r.crew = g.combat.crew;
-    r.combat =
-        g.combat;  // the AI ratings of the data pass read the ground troop tables (empty: wrong ratings and draws)
+    // The battles of step 25 and the AI ratings of the data pass read the combat tables (#187).
+    r.combat = g.combat;
+    r.tactical = g.tactical;
+    r.tactical_setup = g.tactical_setup;
     r.small = g.turn_small;
     r.endgame = g.endgame;
     sim::apply_rule_fixes(r, options);  // the chosen fixes (#194); none = the original 1.31 rules
@@ -1469,7 +1454,7 @@ Expected<std::optional<CouncilPreview>, std::string> preview_council(Session& se
                                                         *state.council_snapshot, prepared->rules.council}};
 }
 
-std::string end_turn(Session& session) {
+std::string end_turn(Session& session, const sim::TurnHooks& hooks) {
     OPENMOO2_LOG_SCOPE("app::end_turn", "save={}", session.save_name);
     auto prepared = prepare_turn(session);
     if (!prepared) {
@@ -1500,7 +1485,37 @@ std::string end_turn(Session& session) {
             OPENMOO2_LOG_INFO("app", "auto-save of every turn written to {}", log::path_str(path));
         }
     }
-    const sim::TurnReport report = sim::run_turn(*state, rules);
+    // The nebula pictures are not in a save: the movement step reads them from the player's data.
+    if (session.files) {
+        auto galaxy = save::to_game_state(*session.save, session.save_name);
+        if (!galaxy) {
+            return galaxy.error().message;
+        }
+        auto nebulae = load_movement_nebulae(*session.files, *galaxy);
+        if (!nebulae) {
+            return std::format("end turn: {}", nebulae.error());
+        }
+        state->movement_shell.nebulae = std::move(*nebulae);
+    }
+    // The texts the AI's design routines copy into designs come from the player's own data (hull class names of the
+    // six start designs; the sixth is also the colony ship's name).
+    fill_ship_texts(session, *state);
+    if (session.files) {
+        if (auto names = content::load_ship_names(*session.files)) {
+            state->ship_names = std::move(*names);
+        }
+    }
+    // The tactical battles of step 25 (#187): the rule options, the explosion picture sizes of the player's data. The
+    // option bytes of the game settings (flight speed, missile warning, initiative) are not in a save and keep the
+    // defaults (0).
+    {
+        const std::span<const std::string> active = active_rule_options(session);
+        state->tactical_options = sim::tactical_options_from(std::vector<std::string>(active.begin(), active.end()));
+    }
+    if (session.files) {
+        state->effect_pictures = load_effect_pictures(*session.files);
+    }
+    const sim::TurnReport report = sim::run_turn(*state, rules, hooks);
     std::size_t ran = 0;
     for (const sim::StepRun& run : report.runs) {
         if (run.ran) {

@@ -201,7 +201,8 @@ void arm_research_prompt(Session& session, ui::Screen& map);
 // opened shows it). With `session.save_to` the game is also written there (save + sidecar). Logs one line per step
 // that ran. Errors (a port that reports the original would not have finished, a count that does not fit, a write
 // failure) name the step or field and leave `session.save` unchanged.
-[[nodiscard]] std::string end_turn(Session& session);
+// `hooks` are handed to run_turn (the TURN button sets the tactical play hook, turn_run.hpp).
+[[nodiscard]] std::string end_turn(Session& session, const sim::TurnHooks& hooks = {});
 
 // Applies a player command (issue #184) to the loaded game: the sim validates it on the state of `session.save` and
 // applies it, the result replaces the session's save, the command goes into the journal and `revision` counts up.

@@ -370,6 +370,18 @@ ship has the ring. At the end the state can be written (`--tactical-dump PATH`) 
 original's end (logged). Result (headless, `--input-script` clicking AUTO): the captured battle and its 6 variants played
 on the screen end with the original's result, rounds, random state, records, grid and globals.
 
+**Battles of the turn (2026-12-17, #187 part 5).** When step 25 sets up a tactical battle with a human side (Tactical
+Combat on), the program's turn pauses (`TurnHooks::tactical_play`, `src/app/src/turn_run.cpp`; the turn runs on a worker
+thread that waits for the screen) and the tactical screen opens with the set-up state (section 13). The human's only
+order is AUTO: the screen then plays the rounds with the C++ port (at most 1000 rounds, as the turn's own AUTO battle),
+the battle cannot be left before its end, and the screen closes two seconds after it (or at a click) and hands the end
+state back; the turn writes it into the campaign tables (end of combat) and goes on. A battle the port stops
+(`unsupported()`) or that reaches the initiative option is fought by the auto-resolve instead (logged). The human's own
+move, fire, WAIT, DONE, RETREAT, BOARD and SCAN orders are not commands yet (#184): their rules (the human ship turn of
+the round loop) are not reverse engineered. The view is the state's view (the set-up leaves it at (0, 0), so the first
+picture may show no ship until the first round snaps the view). Options of the game settings that are not in a save
+(flight speed, missile warning, initiative) keep their default 0.
+
 ## 13. The set-up of a battle and its end (verified, 2026-12-17, #187 part 5)
 
 What `tactical_combat_main` (0x47939; arguments: attacker fleet and count, defender fleet and count; stack: star, colony,
@@ -446,7 +458,7 @@ loss and the result (winner = the defender for a negative result, nobody for 666
 1. Per record (from 1): special devices reset. A record without a drive (a base) that was destroyed or is no longer the
    defender's: the colony loses its station building (0x145EA, building 40, 8 or 41). Else a record destroyed (removed 5
    and not retreating 2), departed but not the winner's, or a monster side's ship taken over: removed 5, its hull class
-   + 1 and `2 << hull class` count for its side's losses; its officer, unless unavailable, goes to the hire pool, else
+   plus 1 and `2 << hull class` count for its side's losses; its officer, unless unavailable, goes to the hire pool, else
    stays with the empire when it knows the technology of player byte +0x1CA (kept for re-housing, the ship's officer
    word cleared) or leaves the game. Else (a surviving ship) it is fully repaired when it has special 3, an officer with
    an engineering bonus, or its empire has the repair technology (+0x11B) or trait (+0x8B0); then it is written back
@@ -480,7 +492,10 @@ tables after the end. Result (2026-12-17, 97 battles from
 set-up leaves to the round loop, the screen's picture pointer and the base names are taken from the original's
 state); 54 battles ended within the budget: **24 of them played by the C++ AUTO battle with the same result, the same
 state at the loop end and the same campaign tables and random state after the end**; the other 30 reach a path the
-round loop does not model (missiles or fighters in flight, sphere weapons) and fall back to the auto-resolve. The DOSBox capture of the recorded battle (cap-tac3, section 1) gives
+round loop does not model (missiles or fighters in flight, sphere weapons) and fall back to the auto-resolve. With the
+stack battles of section 14 merged (2026-12-17): **43 of the 54 played by the C++ with the same result, loop-end state,
+campaign tables and random state**; the other 11 stop at the incoming-stack test of the sphere weapon slot (not
+modelled) and fall back to the auto-resolve. The DOSBox capture of the recorded battle (cap-tac3, section 1) gives
 the same records, deployment and globals as the C++ set-up from its save, except the screen's picture pointer (+0xC6)
 and the tables the turn's earlier steps change.
 
@@ -544,7 +559,7 @@ stack; then it is the position of the stack with the target's number. Then the t
 
 **The volley with the effects on** (`combat_resolve_missile` 0x3d2df): the rules of [`combat.md`](combat.md) 7 and 7b,
 plus: the step word 0x1918da is cleared first; after a missile or torpedo volley that did damage to a ship (damage done
-+ shield damage above 0) the view snaps to the aim point when the target is not fully on screen (which fills the grid
+plus shield damage above 0) the view snaps to the aim point when the target is not fully on screen (which fills the grid
 again, section 10); a destroyed target explodes at its cell. Fighters use their shots as in 7b; a boarding stack
 (weapon 28) captures through the ground fight of 7c (0x37da8). After the beams and bombs of other fighters the attack
 animation (`tactical_fighter_attack_fx` 0x3e1a4) first snaps the view to the target when it is not on screen (a ship not

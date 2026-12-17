@@ -62,12 +62,12 @@ struct TacticalSetupRules {
 
 // The option bytes of the game settings the battle copies (0 / 1 each).
 struct TacticalSettings {
-    int speed = 0;            // the faster flight (word "super fast")
-    int legal_boxes = 0;      // the move boxes on the grid (screen only)
-    int missile_warning = 0;  // the missile impact test of a move
-    int shields = 0;          // the shield pictures (screen only, kept in a word the rules leave alone)
-    int grid = 0;             // the grid lines (screen only)
-    int initiative = 0;       // the ship initiative option (its round loop is not modelled)
+    int speed = 0;           // the faster flight (word "super fast")
+    int legal_boxes = 0;     // the move boxes on the grid (screen only)
+    int impact_warning = 0;  // the missile impact test of a move
+    int shields = 0;         // the shield pictures (screen only, kept in a word the rules leave alone)
+    int grid = 0;            // the grid lines (screen only)
+    int initiative = 0;      // the ship initiative option (its round loop is not modelled)
 };
 
 }  // namespace openmoo2::sim

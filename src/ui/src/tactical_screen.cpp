@@ -491,7 +491,7 @@ void TacticalScreen::play_round() {
     result_ = battle_->play_round();
     ++rounds_;
     const std::string unsupported = battle_->unsupported();
-    ended_ = result_ != 0 || rounds_ >= kTacticalMaxRounds || !unsupported.empty();
+    ended_ = result_ != 0 || rounds_ >= r.max_rounds || !unsupported.empty();
     // The drawn set-up follows the state; the screen's own words (tick, pointer box) stay.
     TacticalSetup next = tactical_setup_from_state(r.state, setup_.viewer);
     next.tick = setup_.tick;
@@ -509,11 +509,18 @@ Transition TacticalScreen::tick() {
         wait_ = 0;
         play_round();
     }
+    if (ended_ && run_ && run_->in_turn && ++since_end_ >= run_->close_after) {
+        return Transition::pop();  // the turn goes on
+    }
     return Transition::stay();
 }
 
 Transition TacticalScreen::handle(const InputEvent& event) {
-    if (event.type == InputEvent::Type::key_down && (event.key == Key::escape || event.key == Key::enter)) {
+    const bool locked = run_ && run_->in_turn && !ended_;  // a battle of the turn must be fought to its end
+    if (event.type == InputEvent::Type::key_down && (event.key == Key::escape || event.key == Key::enter) && !locked) {
+        return Transition::pop();
+    }
+    if (event.type == InputEvent::Type::mouse_down && run_ && run_->in_turn && ended_) {
         return Transition::pop();
     }
     if (event.type == InputEvent::Type::mouse_move) {

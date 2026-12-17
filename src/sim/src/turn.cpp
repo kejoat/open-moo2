@@ -1316,15 +1316,26 @@ std::optional<int> tactical_auto(Ctx& c, Ai& ai, AiFleets& fl, EconomyState& st,
     }
     int result = setup.result;
     if (setup.screen && result == 0) {  // the winner check before the loop may end it at once
-        TacticalBattle battle(setup.state, *tc.combat, *tc.tactical, tc.pictures, tc.options);
-        const TacticalBattle::Outcome out = battle.play(1000);
-        if (!battle.unsupported().empty() || out.result == 0) {
-            if (why != nullptr) {
-                *why = battle.unsupported().empty() ? std::string{"the battle did not end"} : battle.unsupported();
+        if (c.hooks.tactical_play) {
+            const std::optional<int> played = c.hooks.tactical_play(ts, setup);
+            if (!played || *played == 0) {
+                if (why != nullptr) {
+                    *why = "the battle on the screen did not end";
+                }
+                return std::nullopt;
             }
-            return std::nullopt;
+            result = *played;
+        } else {
+            TacticalBattle battle(setup.state, *tc.combat, *tc.tactical, tc.pictures, tc.options);
+            const TacticalBattle::Outcome out = battle.play(1000);
+            if (!battle.unsupported().empty() || out.result == 0) {
+                if (why != nullptr) {
+                    *why = battle.unsupported().empty() ? std::string{"the battle did not end"} : battle.unsupported();
+                }
+                return std::nullopt;
+            }
+            result = out.result;
         }
-        result = out.result;
     }
     if (c.hooks.tactical_probe && !c.hooks.tactical_probe(ts, setup, 1)) {
         if (why != nullptr) {
@@ -1540,8 +1551,8 @@ Expected<TurnRules, std::string> TurnRules::from_rule_file(const RuleFile& file)
     if (!tactical_setup) {
         return Unexpected{tactical_setup.error()};
     }
-    return TurnRules{*economy, *research, *diplomacy, *espionage, *leaders, *events, *council, *movement,
-                     *ai, *design, combat->crew, *combat, *small, *endgame, *tactical, *tactical_setup};
+    return TurnRules{*economy, *research, *diplomacy,   *espionage, *leaders, *events,  *council,  *movement,
+                     *ai,      *design,   combat->crew, *combat,    *small,   *endgame, *tactical, *tactical_setup};
 }
 
 std::optional<int> run_tactical_battle(TurnState& ts, const TurnRules& rules, const TurnHooks& hooks,
