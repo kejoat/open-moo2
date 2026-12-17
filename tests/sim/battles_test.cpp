@@ -78,7 +78,7 @@ TEST_CASE("battles: a computer empire attacks a colony it can beat; the defender
         ++tactical;
         return 0;
     };
-    env.colony_beaten = [&beaten](const std::vector<int>&, int, int colony, int) {
+    env.colony_beaten = [&beaten](const std::vector<int>&, int colony, BattlePresence&, int) {
         CHECK(colony == 0);
         ++beaten;
     };

@@ -27,6 +27,7 @@
 #include "openmoo2/sim/ai_fleets.hpp"
 #include "openmoo2/sim/ai_rules.hpp"
 #include "openmoo2/sim/battles.hpp"
+#include "openmoo2/sim/colony_attack.hpp"
 #include "openmoo2/sim/combat_rules.hpp"
 #include "openmoo2/sim/council.hpp"
 #include "openmoo2/sim/council_rules.hpp"
@@ -300,6 +301,9 @@ struct TurnHooks {
     // won). Without a hook the battle is played with AUTO for both sides (run_tactical_battle); where that reaches a
     // path that is not ported, the auto-resolve battle is fought instead and a note is made.
     std::function<int(TurnState&, EconomyState& tables, const BattleFight&)> tactical_battle{};
+    // A human attacker beat a colony (the original's popups): -1 leave it, 1 destroy the planet, 2 bomb, 3 invade,
+    // 4 mind control (ColonyChoice; stage 2 asks again after a bombing). Without a hook the colony is left alone.
+    std::function<int(TurnState&, EconomyState& tables, const ColonyChoice&)> colony_choice{};
     // Called by run_tactical_battle after the set-up (phase 0) and after the round loop (phase 1; tests compare them).
     // False stops the battle there (it is then fought by the auto-resolve, as a path that is not ported).
     std::function<bool(TurnState&, const TacticalSetup&, int phase)> tactical_probe{};
