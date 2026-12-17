@@ -112,6 +112,18 @@ void AiFleets::remove_ship(int slot) {
     mv.remove_ship(slot);
 }
 
+void AiFleets::officer_to_pool(int leader) {
+    MoveScope scope(ai_.state(), ms_);
+    Movement mv(ms_, mr_, lr_);
+    mv.leader_release(leader);
+}
+
+void AiFleets::officer_dismiss(int leader) {
+    MoveScope scope(ai_.state(), ms_);
+    Movement mv(ms_, mr_, lr_);
+    mv.leader_dismiss(leader);
+}
+
 std::uint32_t AiFleets::rd32(const std::vector<std::uint8_t>& t, std::size_t off) {
     return static_cast<std::uint32_t>(t[off]) | static_cast<std::uint32_t>(t[off + 1]) << 8 |
            static_cast<std::uint32_t>(t[off + 2]) << 16 | static_cast<std::uint32_t>(t[off + 3]) << 24;

@@ -16,8 +16,11 @@ C++ port must make the same calls with the same arguments):
   the first enemy colony) and written to the case, the C++ test replays it;
 - the tactical battle (0x47939, a human with Tactical Combat on): a result drawn by this tool, no table changes;
 - what an attacker does to a colony it beat (0xE87D2: bombing, invasion, ...): not ported, logged;
-- message queue entries (0xEF629), popups, the colony recalculation of a governor (0xE2D72), the monster and relation
-  wrappers (0xF9711, 0xF975C) and the end-of-combat message (0x40D40);
+- message queue entries (0xEF629), popups, the colony recalculation of a governor (0xE2D72), the monster wrapper
+  (0xF9711), the end-of-combat message (0x40D40), colony destruction (0xDCDAC), the defender's net (0x3868F, answers
+  "no net"), the Antaran counters, the elimination of an empire (0xE45FF, 0x233AB);
+- the removal of a defence building (0x145EA): only the building byte is cleared (the colony recalculation is not
+  ported); it keeps the caller's ECX (40) as the original does;
 - with --fight stub also the auto-resolve battle 0x40148 itself (a drawn result, no table changes).
 The variants move ships to other stars and set treaties (fleet_harness.mutate_fleets), so that battles happen. The AI data pass of
 step 5 (0xD3D34) runs first, as in a turn (the AI's target choice reads its tables); the case covers both steps. Nothing
@@ -60,9 +63,13 @@ LOGGED = {0x77423: ("message_box", (), 0), 0x3FDAA: ("message_box_titled", (), 0
           0xE87D2: ("colony_beaten", ("eax", "edx", "ebx", "ecx"), 0), 0xE4AB3: ("surrender", ("eax",), 0),
           0x980DB: ("orion_leader", ("eax",), 0),
           0xE2D72: ("colony_recalc", ("eax",), 0), 0xF9711: ("monster_update", ("eax", "edx", "ebx"), 0),
-          0xF975C: ("relations", ("eax", "edx", "ebx", "ecx"), 2), 0x40D40: ("combat_message", ("eax", "edx", "ebx", "ecx"), 2)}
+          0x40D40: ("combat_message", ("eax", "edx", "ebx", "ecx"), 1),
+          0x646F9: ("antaran_defence", ("eax",), 0), 0x6474B: ("antaran_offence", ("eax",), 0),
+          0xE45FF: ("eliminate", ("eax",), 0), 0x233AB: ("eliminated_event", ("eax",), 0)}
 F_HUMAN_TARGET, F_DRAGON_POPUP, F_TACTICAL, F_STRATEGIC = 0xE7CDB, 0xCC735, 0x47939, 0x40148
 F_MESSAGE, F_ALLOC_FIRST, F_ALLOC_NEXT = 0xEF629, 0x110CEE, 0x110D3C
+F_REMOVE_BUILDING, F_DESTROY_COLONY, F_NET_APPLY = 0x145EA, 0xDCDAC, 0x3868F
+G_INTERESTING, G_STARS, G_COLONIES_PTR, REC_STAR, REC_COLONY = 0x1A3124, 0x18B06C, 0x18AB18, 0x71, 0x169
 TABLE_FILE_OFF = {name: v[0] for name, v in TABLES.items()}
 
 
@@ -118,6 +125,21 @@ class Runner:
             self.calls.append(("message", *[oo.r32(sp + 4 * k) for k in range(1, 7)]))
         o.replace(F_MESSAGE, message, ret_pop=0x18)
 
+        def building(oo, r):
+            colony, kind = s16(r["eax"]), s16(r["edx"])
+            oo.w8(oo.r32(G_COLONIES_PTR) + colony * REC_COLONY + 0x136 + kind, 0)
+            self.calls.append(("building_lost", colony, kind))
+        o.replace(F_REMOVE_BUILDING, building)      # keeps the caller's ECX (the strength 40) like the original
+
+        def destroy(oo, r):
+            self.calls.append(("destroy_colony", (r["eax"] - oo.r32(G_COLONIES_PTR)) // REC_COLONY, s32(r["edx"])))
+        o.replace(F_DESTROY_COLONY, destroy)
+
+        def net(oo, r):
+            self.calls.append(("net_apply", s32(r["eax"])))
+            return 0
+        o.replace(F_NET_APPLY, net)
+
         def human(oo, r):
             star, player = s16(r["eax"]), s16(r["edx"])
             oo.w16(r["ebx"], 0xFFFF)
@@ -126,6 +148,11 @@ class Runner:
             if nc <= 0 and ns <= 0:
                 self.calls.append(("human_target", star, player, -1, -1))
                 return
+            # what the dialog routine does before it asks: the empire flag, the star's visit bit, the current player
+            oo.w8(G_INTERESTING + player, 1)
+            star_rec = oo.r32(G_STARS) + star * REC_STAR
+            oo.w8(star_rec + 0x33, oo.r8(star_rec + 0x33) | (1 << player))
+            oo.w16(G_PLAYER_NUM, player)
             choice = rng.choice(["skip", "side", "side", "colony", "colony"])
             side, colony = -1, -1
             if choice == "side" and ns > 0:
@@ -194,6 +221,35 @@ class Runner:
         return bytes(after), info
 
 
+def provoke_battles(save: bytes, rng: random.Random) -> bytes:
+    """Moves warships of every empire to a star with a colony of another empire and sets war between the two."""
+    b = bytearray(save)
+    n_players = struct.unpack_from("<H", b, TABLES["player"][5])[0]
+    n_ships = struct.unpack_from("<H", b, TABLES["ship"][5])[0]
+    n_colonies = struct.unpack_from("<H", b, TABLES["colony"][5])[0]
+    so, po, co, plo, sto = (TABLES[k][0] for k in ("ship", "player", "colony", "planet", "star"))
+    colonies = [c for c in range(n_colonies) if b[co + c * 0x169] < n_players]
+    for p in range(n_players):
+        targets = [c for c in colonies if b[co + c * 0x169] != p]
+        if not targets:
+            continue
+        c = rng.choice(targets)
+        q = b[co + c * 0x169]
+        planet = struct.unpack_from("<h", b, co + c * 0x169 + 2)[0]
+        star = b[plo + planet * 0x11 + 2]
+        for x, y in ((p, q), (q, p)):
+            b[po + x * 0xEA9 + 0x627 + y] = rng.choice((4, 5, 6))
+            b[po + x * 0xEA9 + 0x80E + y] = 0
+        for i in range(n_ships):
+            r = so + i * 0x81
+            if b[r + 0x63] == p and b[r + 0x11] == 0 and b[r + 0x64] < 3 and rng.random() < 0.5:
+                b[r + 0x64] = 0
+                struct.pack_into("<h", b, r + 0x65, star)
+                struct.pack_into("<h", b, r + 0x67, struct.unpack_from("<h", b, sto + star * 0x71 + 0xF)[0])
+                struct.pack_into("<h", b, r + 0x69, struct.unpack_from("<h", b, sto + star * 0x71 + 0x11)[0])
+    return bytes(b)
+
+
 def write_case(out: Path, name: str, before: bytes, after: bytes, info: dict, fight: str) -> None:
     (out / f"{name}.GAM").write_bytes(before)
     (out / f"{name}.after.GAM").write_bytes(after)
@@ -215,6 +271,7 @@ def main() -> int:
     ap.add_argument("--seed", type=int, default=1)
     ap.add_argument("--tactical", choices=("on", "off", "save"), default="off")
     ap.add_argument("--fight", choices=("real", "stub"), default="real")
+    ap.add_argument("--provoke", action="store_true", help="also move warships to enemy colonies and set war")
     ap.add_argument("--verbose", action="store_true")
     a = ap.parse_args()
     logging.basicConfig(level=logging.DEBUG if a.verbose else logging.INFO, format="%(message)s")
@@ -227,7 +284,9 @@ def main() -> int:
         runner = Runner(exe, save)
         for k in range(max(1, a.variants + (0 if a.variants else 1))):
             before = save if a.variants == 0 else mutate_fleets(save, rng)
-            name = f"{sp.stem}-{a.tactical}-{a.fight}-{a.seed}-{k}"
+            if a.provoke:
+                before = provoke_battles(before, rng)
+            name = f"{sp.stem}-{a.tactical}-{a.fight}-{a.seed}{'p' if a.provoke else ''}-{k}"
             try:
                 after, info = runner.run(before, rng, a.tactical, a.fight)
             except OracleError as e:

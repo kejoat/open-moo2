@@ -114,6 +114,12 @@ public:
     void fleet_pass();
     void planner(int p);
 
+    // ---- helpers the battle search of turn step 25 uses (docs/re/turn-sequence.md section 9) ----
+    [[nodiscard]] int target_colony_value(int c, int p) const { return colony_value(c, p); }
+    void remove_campaign_ship(int slot) { remove_ship(slot); }
+    void officer_to_pool(int leader);  // 0x944A3 through the movement port
+    void officer_dismiss(int leader);  // 0x941C6 through the movement port
+
     // ---- attack missions (ai_fleet_attack.py) ----
     void attack_fleets(int kind, int x);
 

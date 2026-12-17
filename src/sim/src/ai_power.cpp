@@ -394,4 +394,32 @@ std::vector<std::uint16_t> Ai::strength_pass() {
     return out;
 }
 
+std::array<int, 4> Ai::bomb_strengths_now(int ship) {
+    sync_design(true);
+    const std::array<int, 4> v = strength_vs_planet_shields(ship);
+    design_ships_back();
+    return v;
+}
+
+void Ai::refresh_strategic_ship(int ship) {
+    if (env_ == nullptr || env_->design == nullptr) {
+        return;
+    }
+    sync_design(true);
+    design_routines().update_strategic_ship(ship);
+    design_ships_back();
+}
+
+int Ai::ship_design_structure(int ship) {
+    if (env_ == nullptr || env_->design == nullptr) {
+        return 0;
+    }
+    sync_design(false);
+    RecordTable d(kDesignRecord, 1);
+    for (int k = 0; k < kDesignRecord; ++k) {
+        d.w8(0, k, s_.ships.u8(ship, k));
+    }
+    return static_cast<int>(design_routines().design_structure(d, env_->tactical_off) & 0xFFFF);
+}
+
 }  // namespace openmoo2::sim

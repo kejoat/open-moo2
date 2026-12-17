@@ -145,6 +145,14 @@ public:
     [[nodiscard]] static int strength_hits_modifier(int hits);
     // 0x5F379: bomb strength of a ship against a planetary shield of level 0..3 (on the design copy of the tables).
     [[nodiscard]] std::array<int, 4> strength_vs_planet_shields(int ship);
+    // The same on the current ship table (0x5F379 called outside the strength pass, as the battle search does).
+    [[nodiscard]] std::array<int, 4> bomb_strengths_now(int ship);
+    // 0x5794B: before a ship is loaded into an auto-resolve battle it takes the best known equipment (Tactical
+    // Combat off only, empires only).
+    void refresh_strategic_ship(int ship);
+    // 0x58387 for an empire's ship: the structure points of its design (the auto-resolve value with Tactical Combat
+    // off).
+    [[nodiscard]] int ship_design_structure(int ship);
     // The strength of a ship against a foe computed now (0x5EF17; 0x5EF09 in a nebula, no shields), low 16 bits: the
     // design tables are synced first and the strategic equipment update (Tactical Combat off) is written back.
     [[nodiscard]] int strength_now(int ship, int foe, bool nebula);
