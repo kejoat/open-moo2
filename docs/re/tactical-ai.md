@@ -218,12 +218,14 @@ captured save, `--variants 2`, up to 300 calls per routine):
 | Whole battles | the round loop with all of the above | the captured battle and 6 variants (one with a self-destructing ship and its explosion): same random state and memory at the end as the original |
 | Still original code in the model | the strength comparison of the boarding check (0x2c129 after its conditions, which are modelled: 996 calls, 0 mismatches), boarding (0x2bf73), self-destruct check (0x28168), end of round's repairs (0x4cfe7 with 0x35821), retreat with its flight off the map (0x45964, 0x32d94), stack flight (0x44ea4), monster control (0x29790) | next; screen-only routines (click fields 0x465d0, cloak pictures 0xacb4a) stay original code in the checks |
 | Stacks (missiles, fighters) as AI targets and in the strength, teleporters, monsters, the initiative option, network, the missile impact test of a move (0x3eaa5) | 0x29f1b, 0x2aed2, 0x2b1fd missile branch, 0x3b004, 0x3eaa5, 0x3bb50 | not in the model (they raise an error; no captured battle has them) |
-| C++ (`sim`) | all of the above | **not started** |
+| C++ (`sim`) | all of the above (`sim/tactical.hpp`: `TacticalState`, `TacticalBattle::play`; paths the model lacks stop the battle with `unsupported()`) | **0 differences** in whole battles (2026-12-17): the captured battle, its 6 variants (seeds 1000..1005) and 13 mutated variants (seeds 2000..2007, 3000..3007 without the 3 the original itself does not finish) end with the original's result, rounds, random state, records, grid and globals (`tests/sim/tactical_played_test.cpp`, data-gated); unit cases of the model with invented values (`tests/sim/tactical_test.cpp`) |
 
 ## 8. Open points
 
-- The rest of the model (table in section 7: boarding strengths, self-destruct check, repairs, retreat flight, stack flight), then
-  the C++ port and the tactical screen's AUTO run (`--tactical FILE`).
+- The tactical screen's AUTO run (`--tactical FILE`) on the C++ port; the battle state is a text file
+  ([`../tools/tactical-state.md`](../tools/tactical-state.md)) written from a capture by `original/tools/tactical_cases.py`.
+- Stacks in flight, launches, teleporters, monsters, colonies (hits on the planet slot), sphere weapons with the effects on,
+  the initiative option and network play are not in the model: the C++ port stops there (`unsupported()`).
 - Solved 2026-12-17: the variant battle with a self-destructing ship (seed 1000) diverged because the reference executor
   replaced the picture loader by a no-op, so the explosion animation read its frame count from linear address 6 (112
   frames instead of 12) and ran past its radius table into stack data. See section 9.

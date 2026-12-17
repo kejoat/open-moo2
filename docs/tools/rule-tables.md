@@ -77,8 +77,14 @@ The numbers of the combat rules ([`../re/combat.md`](../re/combat.md)): `combat.
 `combat.computer_attack`, `combat.armour_bonus`, `combat.hull` (9 x 6: beams, missiles, specials, bombs, beam defence and hit
 points by hull class for the auto-resolve battle), `combat.component` (39 x 2: kind and value by ship component) and the ground
 fight tables `ground.armour` (7 x 3), `ground.rifle` (6 x 3), `ground.shield` (2 x 3: technology number and two stat bytes by
-level) and `ground.no_player`. Weapons are addressed by id, specials by bit, technologies by number: which weapon or special
-does what stays in the code. `original/tools/combat_rules_gen.py` writes the file from the official 1.31 program (numbers only).
+level) and `ground.no_player`. The tactical battle ([`../re/tactical-ai.md`](../re/tactical-ai.md), `sim/tactical.hpp`
+`TacticalRules::from_rule_file`, which also reads `leaders.level_start` and `leaders.no_famous_leader`) adds
+`combat.hull_tactical` (9 x 2: structure points and explosion value by hull class), `combat.range_tail` (the four words after
+the range damage table, which the computer player's estimate at range 12 reads), `combat.hit_radius` (by hull class),
+`combat.explosion_front` (5 x 25: blast front radius by explosion kind and frame) and `combat.shield_tech`,
+`combat.drive_tech`, `combat.computer_tech` (technology numbers by level). Weapons are addressed by id, specials by bit,
+technologies by number: which weapon or special does what stays in the code. `original/tools/combat_rules_gen.py` writes the
+file from the official 1.31 program (numbers only).
 
 ## Research tables (area `research`)
 
