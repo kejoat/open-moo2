@@ -269,6 +269,19 @@ public:
     [[nodiscard]] int create_ship(int p, int slot, int c);
     void load_support_design(int p, int kind);
 
+    // What the deficit sale needs from outside the economy tables.
+    struct DeficitHooks {
+        std::function<void(int)> release_leader{};  // 0x933F2: the leader goes back to the pool
+        std::function<int(int)> app_kind{};         // the kind byte of a technology (tech_flags +9)
+        // (player, {kind, a, b, c}): kind 0 a building sold (planet byte, building, BC), 6 a ship scrapped (star, BC,
+        // ship), 0x16 a leader dismissed (leader)
+        std::function<void(int, const std::array<int, 4>&)> message{};
+    };
+    // Turn step 31, before an empire's income is added (0xEE0B0, docs/re/economy.md "Deficit sale"): an empire with
+    // the research-fallback flag sells four research buildings; while treasury + income is negative it scraps ships,
+    // sells buildings, sends spies home and dismisses leaders in the original's fixed order.
+    void cover_deficit(int p, const DeficitHooks& hooks);
+
 private:
     [[nodiscard]] std::uint32_t word(int c, int k) const { return econ_.pop_word(c, k); }
     void set_word(int c, int k, std::uint32_t v) { econ_.set_pop_word(c, k, v); }

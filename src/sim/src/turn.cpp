@@ -73,7 +73,7 @@ const std::array<StepInfo, kTurnStepCount> kSteps = {{
     {30, "econ_colony_pass", K::ported, "first pass"},
     {31, "turn_player_economy_step", K::partial,
      "treasury income, known-tech cost, research check with the design update inside every gain (the AI design "
-     "draws), the cleared new-ship flags of the computer empires; maintenance not"},
+     "draws), the cleared new-ship flags of the computer empires, the deficit sale (0xEE0B0) and the empire sums"},
     {32, "star_blockade_pass", K::not_ported, "hypothesis: blockade masks"},
     {33, "pop_transports_step", K::not_ported, "hypothesis: transports in flight"},
     {34, "econ_colony_pass", K::ported, "second pass"},
@@ -959,15 +959,68 @@ void event_step(Ctx& c, bool create) {
     h = EventHooks{};
 }
 
+// The deficit sale of one empire before its income is added (0xEE0B0, `Ai::cover_deficit`). The research-fallback flag
+// sells buildings even without a deficit, so the Ai only starts when either holds. Leaders go back to the pool through
+// the leader port on the same tables; a sold building id 45 recounts the other empires' fleet travel times afterwards.
+void deficit_sale(Ctx& c, int p) {
+    TurnState& ts = c.ts;
+    const std::int64_t sum = static_cast<std::int64_t>(static_cast<std::int32_t>(ts.players.u32(p, kTreasury))) +
+                             ts.players.i16(p, kNetIncome);
+    const bool deficit = static_cast<std::int32_t>(static_cast<std::uint32_t>(sum & 0xFFFFFFFF)) < 0;
+    if (!deficit && ts.players.u8(p, 0x59D) == 0) {
+        return;
+    }
+    const std::size_t first = ts.effects.size();
+    with_ai(c, [&c, p](Ai& ai) {
+        TurnState& t = c.ts;
+        EconomyState& st = ai.state();
+        Ai::DeficitHooks h;
+        h.release_leader = [&c, &t, &st](int lid) {
+            LeaderState& ls = t.leader_state;
+            std::swap(ls.players, st.players);
+            std::swap(ls.leaders, st.leaders);
+            std::swap(ls.ships, st.ships);
+            std::swap(ls.stars, st.stars);
+            {
+                Leaders l(ls, c.r.leaders);
+                l.release(lid);
+            }
+            std::swap(ls.stars, st.stars);
+            std::swap(ls.ships, st.ships);
+            std::swap(ls.leaders, st.leaders);
+            std::swap(ls.players, st.players);
+        };
+        h.app_kind = [&c](int app) {
+            const auto& kinds = c.r.research.app_kind;
+            return app >= 0 && static_cast<std::size_t>(app) < kinds.size() ? kinds[static_cast<std::size_t>(app)] : 0;
+        };
+        h.message = [&c](int player, const std::array<int, 4>& m) {
+            c.effect("deficit", {player, m[0], m[1], m[2], m[3]});
+        };
+        ai.cover_deficit(p, h);
+    });
+    for (std::size_t i = first; i < ts.effects.size(); ++i) {
+        const TurnEffect& e = ts.effects[i];
+        if (e.source == "economy" && e.v.size() == 3 && e.v[0] == static_cast<std::int64_t>(EffectKind::fleet_etas)) {
+            const int skip = static_cast<int>(e.v[2]);
+            if (!with_movement(c, [skip](Movement& m) { return m.recompute_etas(skip); })) {
+                c.fail("movement", "a fleet travel time the original would not finish");
+            }
+        }
+    }
+}
+
 void player_economy_step(Ctx& c) {
     TurnState& ts = c.ts;
     for (int p = ts.num_players - 1; p >= 0 && c.rep.ok; --p) {
         if (eliminated(ts, p)) {
             continue;
         }
-        // Income into the treasury (wraps like the original's 32-bit word).
+        deficit_sale(c, p);
+        // Income into the treasury (wraps like the original's 32-bit word), then the empire sums again (0xE2710).
         ts.players.w32(p, kTreasury,
                        static_cast<std::int64_t>(ts.players.u32(p, kTreasury)) + ts.players.i16(p, kNetIncome));
+        with_economy(c, [p](Economy& e) { e.player_stats(p); });
         const auto check = [&c, p](Research& r) {
             c.ts.research_shell.players.w32(p, kKnownCost, static_cast<std::int64_t>(r.known_cost(p)));
             if (!r.check_breakthrough(p).has_value()) {

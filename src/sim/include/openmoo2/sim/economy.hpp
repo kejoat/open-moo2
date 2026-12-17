@@ -114,6 +114,13 @@ public:
     // capital, the ground units, the planet changes (terraforming and building a planet draw numbers) and the star
     // marks.
     void add_building(int c, int id);
+    // The building removal routine (0x145EA): the presence byte goes; 3, 14 rebuild the star marks; 8, 40, 41 first
+    // release the queued ships of hull class 2 and above; 45 also recounts the other empires' fleet travel times
+    // (effect fleet_etas); 22 releases the queued transports (kind 2). Returns true for 15, 23, 24 and 28 (23, 24, 28
+    // on a planet whose byte +8 is below 2 also drop item 0x2C from the queue): the original then recalculates the
+    // colony (0xE2A70), which the caller runs. Not ported: the lost capital (9, 0xECB65) and the pop limit check after
+    // 15, 23, 24, 28 (0xEC97C); both leave a note.
+    bool remove_building(int c, int id);
     // Production queue: empty slots are closed up (each from the slot on, once), then leading repeat markers dropped.
     void close_queue_gaps(int c);
 

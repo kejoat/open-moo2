@@ -234,6 +234,51 @@ Per employed leader (employer +0x3A = the empire, state +0x39 below 3, not on a 
   own level with the employer's +0x8BD pick (level 5 at 1000 experience). 0 when none.
 - **Upkeep** = tdiv(hire cost + 99, 100), at least 1; 0 for leader id 0x41, and for leaders with bit 0x100 or 0x200.
 
+## Deficit sale (turn step 31, 0xEE0B0)
+
+Turn step 31 runs, for every living empire (highest first), **before** the income is added: the deficit sale (0xEE0B0),
+then treasury += net income, the empire sums again (0xE2710), the research check and the known-tech cost. Every empire
+runs it, the human one too. *Static* (read from the code 2026-12-17, #192 part 4); *verified* by the AI lockstep of the
+no-contact run (the nine turns with a computer empire in deficit, ships scrapped and buildings sold, are byte-equal with
+the port).
+
+1. **Research fallback** (player +0x59D set, before the deficit test): every colony of the empire (owner only, any
+   +0x06) loses the buildings 35, 19, 30 and 6 (in this order) for half their cost (+ the difficulty level for a
+   computer empire, see below); a first queue item equal to one of these ids becomes 0xFFFE (trade goods), sold or not.
+   After a sale the empire's colonies are recalculated (0xE2D72).
+2. Nothing more happens when treasury (+0x32) + net income (+0xB2) is not negative (32-bit sum).
+3. **Ship order:** each warship (kind 0, mode below 5) gets a value = sum over the chosen foes of its strength against
+   that foe (0x5EF17, low 16 bits) divided by (number of foes x (hull class + 1)). Foes: the empires it is in contact
+   with (+0x584 + k); none: the living human empires; none: every living empire. Other ships have value 0.
+4. **Scrap pass** (0xEDDF7: paying, idle, kind): while in deficit, the ship of the empire with that kind (+0x11) and mode
+   below 3 with the lowest value (low 16 bits signed, below 0x7FFF; on equal values the highest slot) is scrapped:
+   with "paying" only ships whose scrap brings money (0xEDD73: mode 0 or 4 at the star +0x65, or mode 2 at the star at
+   its x / y, where the empire's bit of the star's +0x38 colonised mask is set), with "idle" only ships whose byte +0x7F
+   is 0, 3 or 7. The scrap brings tdiv(design cost +0x5E, 4) when it pays, else 0; the colonies' food shipping, growth,
+   specialty and the sums are recalculated (0xE2D09); message kind 6 (star, BC, ship); mode 7; an officer goes back to
+   idle without a post (0x944A3).
+5. **Building sale** (0xEDB35 with a filter): while in deficit, over the empire's colonies (highest first) and building
+   ids 48..0 the present building with the lowest worth is sold; on equal worth a draw `rnd(count of equal ones so far)
+   == 1` takes the later one. Worth (0xED9EC) = cost, x 8 for 7 and 15, x 7 for 12, x 6 for 21, x 4 for 25, x 7 for 20
+   and 31 unless government / 2 is 3, x 8 for 2 (22) when government / 2 is 0 or 1 and the colony lacks 22 (2). The
+   sale brings half the cost, removes the building (0x145EA), recalculates the colony (0xE2A70); message kind 0.
+6. **A computer empire** gets the difficulty level (0..4) in BC on top of every scrap and every sale.
+7. **Order:** when the command points used (+0x3C) exceed tdiv(4 x points (+0x3A), 3): scrap passes (paying, idle, kind)
+   (1,1,4) (1,0,4) (1,1,2) (1,1,0) (0,1,4) (0,0,4) (0,1,2) (0,1,0). Then: sale of buildings with upkeep whose enabling
+   technology is not of kind 1 or 3 (tech_flags +9) and not the capital (9); scrap (1,1,4) (1,0,4) (0,1,4) (0,0,4) (1,1,2)
+   (1,1,0) (0,1,2) (0,1,0); sale of buildings with upkeep; scrap (1,0,2) (0,0,2) (1,1,1) (0,1,1) (1,0,1) (0,0,1); spies
+   come home (0xEDCBF: over the empires 0..n-1 that are alive, the empire's own pool included, the spy counts of
+   +0xE57 + k are lowered until their sum covers the deficit; then 0xE2D09); scrap (1,0,0) (0,0,0); leaders with upkeep
+   are dismissed (0xEDFE0: records 66..0 employed by the empire with officer upkeep above 0, one at a time, each back to
+   the pool by 0x933F2, then 0xE2D72, message kind 0x16); last a sale of every building but the capital.
+
+The building removal routine (0x145EA) clears the presence byte; 3, 14 rebuild the star masks; 8, 40, 41 first release
+queued ships of hull class 2 and above (0xB1E19) and rebuild the masks; 45 rebuilds them and recounts the other empires'
+fleet travel times (0x10041C); 22 releases the queued transports (kind 2); 9 calls the capital routine (0xECB65, not
+ported: a note); 23, 24, 28 on a planet whose byte +8 is below 2 drop item 0x2C from the queue, then like 15: environment
+(0xE1CED), a pop limit check (0xEC97C, not ported: a note) and the colony recalculation. C++: `Ai::cover_deficit`
+(`ai_deficit.cpp`), `Economy::remove_building`.
+
 ## Applying the turn (#78)
 
 In the turn sequence the colony step (`apply_colony_changes`, one colony after the other, lowest slot first, skipping
