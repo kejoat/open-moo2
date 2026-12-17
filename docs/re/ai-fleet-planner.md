@@ -41,7 +41,7 @@ After all empires the monsters move (section 7).
 
 ## 3. Attack missions
 
-*Verified (oracle) 2026-12-17*: `check_ai_fleet_attack.py` (stages `defence`, `attack`, `target`), 2,400 random cases of
+*Verified (oracle) 2026-12-17*: `check_ai_fleet_attack.py` (stages `defence`, `attack`, `target`: 800, 800, 699 random cases) on
 4 saves, 0 mismatches; C++ `ai_fleet_attack.cpp` + `Ai::planet_defence` / `Ai::orbital_base` (`ai_planet_defence.cpp`)
 equal to the model on 146 generated cases (`ai_fleet_attackcolony_test.cpp`, data-gated).
 
