@@ -78,6 +78,9 @@ class _Globals(dict):
     def __getitem__(self, va: int) -> tuple[int, int]:
         return 2, self.m.u16(va + DATA_DELTA)
 
+    def get(self, va: int, default=None) -> tuple[int, int]:
+        return self[va]
+
 
 def _word(va: int, signed: bool = True, size: int = 2):
     def get(self):
@@ -186,11 +189,13 @@ class MemBattle(C.Battle):
         self.retreat_ship = self.retreat_ship_real
         self.set_capturing = self.set_capturing_real
         self.pre_weapon_specials = self.pre_weapon_specials_real
-        self.fire_missile = lambda i, tt, k, f: t._orig(0x3BF72, i, tt, k, f)
-        self.will_damage = lambda i, mm: t._orig(0x2AED2, i, mm) & 0xFF
+        self.fire_missile = self.launch_missile              # 0x3c892 from the fire loop
+        self.launch_fx = self.launch_fx_real
+        self.will_damage = t.will_damage
         self.safe_to_fire = lambda i, sphere, w, saved: t._orig(0x27F9F, i, sphere, w, saved) & 0xFF
-        self.target_alive = lambda mm: t._orig(0x3D299, mm) & 0xFF
+        self.target_alive = self.target_alive_real
         self.take_ship = self.take_ship_real
+        self.capture = self.resolve_capture                  # 0x37da8: boarding by fighters of weapon 28
         self.net_wait = lambda f: t._orig(0x3FBFE, f)
 
     def officer_level_real(self, officer: int) -> int:
@@ -248,30 +253,225 @@ class MemBattle(C.Battle):
         return v
 
     def move_stacks(self, side: int) -> None:
-        """0x44ea4 (phase 0 of a side's turn): the side's missile and fighter stacks fly. Only the part without a stack
-        in flight is modelled (no captured battle has stacks, docs/re/tactical-ai.md 8): a stack that would fly
-        (weapon > 0, flight distance +0x13 > 0, aimed at a ship) raises. Afterwards every stack's turn counter +0x17:
-        a live non-fighter stack whose counter is not 0xff and that is aimed at a ship counts up when it belongs to
-        `side` or (without the initiative option) is the defender's turn and the stack's firing ship and its target
-        ship are one ship of another side; a counter of 0xff of any other stack becomes 0."""
+        """0x44ea4 (phase 0 of a side's turn): the side's missile and fighter stacks fly. Passes are repeated until a pass
+        leaves every flying stack at its aim point: a stack aimed at a ship (target kind 0) with weapon and flight points
+        flies (without the initiative option) when its target belongs to `side`, or in the defender's turn when it is
+        aimed at its own launcher of another side (fighters coming home); with the option when its turn counter is not
+        0xff. It moves by its speed byte toward the target's centre (0x3ceb7); a stack that arrives (fighters only in
+        state 1) is noted with its target. After the pass the noted stacks whose target did not change resolve (0x3d2df)
+        when the target is present and belongs to another side or is the stack's own launcher; else they are removed.
+        The aim point of a resolve is the target ship's centre, or the position of the stack with the target's number when
+        the stack record with the **note's index** is aimed at a stack (a quirk: the index of the wrong table is read).
+        Afterwards every stack's turn counter +0x17: a live non-fighter stack whose counter is not 0xff and that is aimed
+        at a ship counts up when it belongs to `side` or (without the initiative option) is the defender's turn and the
+        stack's firing ship and its target ship are one ship of another side; a counter of 0xff of any other stack
+        becomes 0."""
         m = self._m
         side = s16(side)
-        for k in range(300):
-            st = m.stack(k)
-            if m.i16(st) > 0 and m.i16(st + 0x13) > 0 and m.u8(st + 8) == 0:
-                raise NotImplementedError('stack flight (0x44ea4 with a stack in flight) is not in the model yet')
+        side16 = side & 0xFFFF
         init = m.g16(0x175853)
+        defender = m.g16(0x19188E)
+        settled = 0
+        while not settled:
+            settled = 1
+            arrived: list[tuple[int, int]] = []
+            for k in range(300):
+                M = self.missiles[k]
+                tgt = M.target
+                if not (M.weapon > 0 and M.flight > 0 and M.target_is_missile == 0):
+                    continue
+                if init != 0:
+                    fly = M.shots != 0xFF
+                else:
+                    fly = self.ships[tgt].owner == side16 or (
+                        side == defender and M.ship == tgt and self.ships[M.ship].owner != side16)
+                if not fly:
+                    continue
+                if M.target_is_missile == 0:
+                    ox, oy = self.center_offsets(tgt)
+                    S = self.ships[tgt]
+                    x, y = s16(ox + S.grid_x * 20), s16(oy + S.grid_y * 20)
+                else:
+                    x, y = self.missiles[tgt].x, self.missiles[tgt].y
+                hit = self.move_missile(k, x, y, M.speed & 0xFF) & 0xFF
+                if x != M.x or y != M.y:
+                    settled = 0
+                if hit == 1 and (self.rules.weapons[s16(M.weapon)].kind != 4 or M.state == 1):
+                    arrived.append((k, M.target))
+            for c, (k, tgt) in enumerate(arrived):
+                M = self.missiles[k]
+                t = M.target
+                if t != tgt:
+                    continue
+                T = self.ships[t]
+                if T.removed != 0 or (M.owner == T.owner and t != M.ship):
+                    self.kill_missile(k)
+                    continue
+                if self.missiles[c].target_is_missile == 0:
+                    ox, oy = self.center_offsets(t)
+                    x, y = s16(ox + T.grid_x * 20), s16(oy + T.grid_y * 20)
+                else:
+                    x, y = self.missiles[t].x, self.missiles[t].y
+                self.resolve_missile(k, x, y)
         for k in range(300):
             st = m.stack(k)
             w = m.i16(st)
             tgt = m.i16(st + 6)
             if w > 0 and self.t.w_kind(w) != 4 and m.u8(st + 0x17) != 0xFF and m.u8(st + 8) == 0:
-                if init != 0 or self.ships[tgt].owner == (side & 0xFFFF):
+                if init != 0 or self.ships[tgt].owner == side16:
                     m.w8(st + 0x17, m.u8(st + 0x17) + 1)
-                elif side == m.g16(0x19188E) and m.i16(st + 4) == tgt and self.ships[m.i16(st + 4)].owner != (side & 0xFFFF):
+                elif side == defender and m.i16(st + 4) == tgt and self.ships[m.i16(st + 4)].owner != side16:
                     m.w8(st + 0x17, m.u8(st + 0x17) + 1)
             elif m.u8(st + 0x17) == 0xFF:
                 m.w8(st + 0x17, 0)
+
+    # --- missile, torpedo and fighter stacks with the effects on (docs/re/tactical-ai.md 14) -------------------------
+    def target_alive_real(self, k: int) -> int:
+        """0x3d299: the target of stack k is alive: a stack with units, the planet slot, or a ship that is not dead."""
+        M = self.missiles[k]
+        if M.target_is_missile != 0:
+            return 1 if self.missiles[M.target].count > 0 else 0
+        if M.target == 0:
+            return 1
+        return 1 if self.is_dead(M.target) == 0 else 0
+
+    def launch_fx_real(self, k: int, x: int, y: int, flag: int) -> None:
+        """0xaf37e: the launch animation of stack k (effects on) moves it toward the aim point (x, y) in steps of 12
+        pixels (36 in network play or with word 0x19187e = 1) for 3 steps (weapons 19 and 40: until it arrives, and
+        their flight points become 10000); a target that is gone (a stack without units, a removed ship) makes the
+        stack look for a new one; an arrival resolves the stack at (x, y) (0x3d2df)."""
+        m = self._m
+        M = self.missiles[k]
+        first = M.target
+        step = 9 if m.g16(0x19187E) == 1 or m.g16(0x1918CE) != 0 else 3
+        limit = 8
+        if M.weapon in (0x13, 0x28):
+            limit = 10000
+            M.flight = 10000
+        i = 0
+        hit = 0
+        while s16(i) < limit and hit == 0:
+            hit = self.move_missile(k, x, y, step * 4) & 0xFF
+            if s16(flag) == 1:
+                if self.missiles[first].count <= 0:
+                    self.retarget_missile(k)
+                    hit = 0
+            elif self.ships[M.target].removed != 0:
+                self.retarget_missile(k)
+                hit = 0
+            if hit:
+                self.resolve_missile(k, x, y)
+            i += step
+
+    def resolve_missile(self, m_: int, x: int, y: int) -> None:
+        """0x3d2df with the effects on (the rules of combat.Battle.resolve_missile, checked by the combat oracle with the
+        effects off, plus the screen parts that change rule state): the step word 0x1918da is cleared first; after a
+        missile or torpedo volley that did damage (damage done + shield damage above 0) to a ship the view snaps to the
+        aim point when the target is not fully on screen, which fills the grid again; a destroyed target is destroyed at
+        its own cell. The animations (missile field, fighter attack, damage numbers) change no rule state."""
+        m = self._m
+        m.p16(0x1918DA, 0)
+        M = self.missiles[m_]
+        if M.state != 1:
+            return
+        t = M.target
+        if M.ship == t and M.target_is_missile == 0:
+            units = tdiv(M.count, 4)
+            k = 0
+            while units != 0 and k < 8:
+                sh = self.ships[M.ship]
+                if sh.weapon_id[k] == M.weapon and sh.weapon_ammo[k] == 0:
+                    sh.weapon_ammo[k] = 1
+                    sh.weapon_shots[k] = 0
+                    if units < sh.weapon_count[k]:
+                        sh.weapon_count[k] = units
+                        units = 0
+                    else:
+                        units = s16(units - sh.weapon_count[k])
+                k += 1
+            self.kill_missile(m_)
+            return
+        if not self.target_alive(m_):
+            return
+        flag = M.target_is_missile
+        ev = 0
+        facing = 0
+        fighter = self.rules.weapons[s16(M.weapon)].kind == 4
+        if flag == 0:
+            if self.has_special(t, C.SP_MISSILE_FIELD):
+                i = 0
+                while i < M.count:
+                    if self.rnd(100) < 50:
+                        M.count = M.count - 1
+                    i += 1
+            self.final_fire(t, x, y, m_)
+            if fighter:
+                facing = self.weakest_shield(t)
+            else:
+                facing = self.facing_shield(self.bearing_xy(t, M.x, M.y))
+                ev = self.missile_evasion(t, M.owner, M.mods, M.weapon)
+        if M.count <= 0:
+            self.kill_missile(m_)
+            return
+        if M.mods & 0x200:
+            M.count = M.count << 2
+        done = shield_done = 0
+        if fighter:
+            self._fighter_attack_fx(m_, t, x, y, facing)
+        else:
+            dmg = self.missile_damage_per_hit(m_)
+            mods = s16(M.mods)
+            drive_first = M.mods & 0x2000
+            i = 0
+            while i < M.count:
+                roll = self.rnd(100)
+                if self.has_special(t, C.SP_MISS_CHANCE) and self.rnd(100) < 30:
+                    roll = -1000
+                if self.ships[t].cloak_state == 1 and self.rnd(100) < 50:
+                    roll = -1000
+                if s16(roll) > ev:
+                    for f in (range(4) if M.mods & 0x100 else (facing,)):
+                        r = self.ship_damage(t, dmg, f, mods, 0, 0, 0, drive_first)
+                        done, shield_done = s16(done + r[1]), s16(shield_done + r[2])
+                i += 1
+            self.kill_missile(m_)
+        if done + shield_done > 0 and flag == 0 and self.effects_on():
+            if not self.completely_on_screen(t):
+                self.snap_view(tdiv(s16(x), 20), tdiv(s16(y), 20))
+        if flag == 0:
+            dead = self.is_dead(t)
+            if dead:
+                ox, oy = self.center_offsets(t)
+                self.t.destroy_ship(t, s16(x - ox), s16(y - oy), dead)
+        if fighter:
+            M = self.missiles[m_]
+            if M.shots == 0:
+                if self.ships[M.ship].owner == (M.owner & 0xFFFF) and self.functional(M.ship) and M.weapon != 0x1C:
+                    M.target_is_missile = 0
+                    M.state = 1
+                    M.target = M.ship
+                    return
+                self.kill_missile(m_)
+            elif M.target == 0 and M.target_is_missile == 0 and s16(self.planet_defences()) == 0:
+                self.retarget_missile(m_)
+
+    def _fighter_attack_fx(self, m_: int, t: int, x: int, y: int, facing: int) -> None:
+        """The fighter part of 0x3d2df: boarding (28), beams (29 without using a shot, 31), bombs while shots are left
+        (not 31); the attack animation (effects on) changes no rule state."""
+        M = self.missiles[m_]
+        w = s16(M.weapon)
+        M.state = 0
+        if w == 28:
+            self.capture(M.ship, t, s16(M.count), x, y)
+            M.shots = M.shots - 1
+            return
+        if w != 30:
+            self.fighter_beam(m_, facing, M.target_is_missile)
+            if w != 29:
+                M.shots = M.shots - 1
+        if M.shots != 0 and w != 31:
+            self.fighter_bomb(m_, facing)
+            M.shots = M.shots - 1
 
     def partly_on_screen(self, i: int) -> int:
         """0x33b19: the ship's corner cell or its far corner (by planet size or hull class, as in 0x339a7) is on
@@ -471,8 +671,8 @@ class MemBattle(C.Battle):
         is the number of installed specials with a lower bit)."""
         m = self._m
         i, t, flag = s16(i), s16(t), s16(flag)
-        if flag != 0:
-            raise NotImplementedError('the stack part of 0x3b332 (0x3bb50) is not in the model yet')
+        if flag != 0:          # at a stack: the range to it is taken but nothing discharges
+            return
         rng = s16(self.t.range_to_ship(i, t))
         r = m.rec(i)
         slot = 0
@@ -963,10 +1163,12 @@ class MemBattle(C.Battle):
         facing = m.u8(m.rec(i) + 0x23)
         impact = 0
         if m.g16(0x1918C4) == 1 and m.g16(0x1918C2) == 0 and m.g16(0x1918DA) != 2:
-            if any(self.missiles[k].weapon > 0 and self.missiles[k].target == i for k in range(300)):
-                raise NotImplementedError('the missile impact test of a move (0x3eaa5) is not in the model yet')
+            impact, ex, ey, facing = self.impact_test(i, ex, ey, facing)
+            if impact == 1 or ex != s16(x * 20) or ey != s16(y * 20):
+                m.p16(0x1918DA, 1)
         if impact:
-            cost = 0
+            per = self.turn_cost(i)
+            cost = s16(per * ((s16(facing) + 0x10 - m.u8(m.rec(i) + 0x23)) % 16))
         else:
             cost = s16(self.t.move_cost(i, tdiv(ex, 20), tdiv(ey, 20)))
         if cost > 0:
@@ -999,6 +1201,112 @@ class MemBattle(C.Battle):
                 J.tractor_target = 0xFF
         return cost
 
+    # --- the missile impact test of a move (0x3eaa5 with 0x3e7a9, 0x3ea09) --------------------------------------------
+    def legal_square(self, ship: int, x: int, y: int, ex: int, ey: int) -> int:
+        """0x3ea09: the cell of pixel point (x, y), rounded toward the end point (ex, ey), is a legal move (2000) or holds
+        `ship` itself."""
+        m = self._m
+        x, y = s16(x), s16(y)
+        gx = (x + 20 if x > s16(ex) else x) - (x - 20 * int(x / 20))
+        gy = (y + 20 if y > s16(ey) else y) - (y - 20 * int(y / 20))
+        v = m.grid(tdiv(s16(gx), 20), tdiv(s16(gy), 20))
+        return 1 if v == 2000 or v == s16(ship) else 0
+
+    def _follow_saved(self, i: int, cx: int, cy: int, base: int, saved: dict) -> int:
+        """Stacks aimed at ship i (not its own) fly toward (cx, cy) with a step of base x their speed / the ship's speed
+        (5 without speed, at least 2); their position and flight points are saved first. 1 when one that can harm the
+        ship and is in flight (state 1) arrives."""
+        I = self.ships[i]
+        hit = 0
+        for k in range(300):
+            M = self.missiles[k]
+            if M.weapon > 0 and M.target == i and M.ship != i:
+                stp = s16(tdiv(base * (M.speed & 0xFF), I.speed)) if I.speed != 0 else 5
+                if stp < 2:
+                    stp = 2
+                if k not in saved:
+                    saved[k] = (M.x, M.y, M.flight)
+                if self.move_missile(k, cx, cy, stp) & 0xFF and self.t.will_damage(i, k) and self.missiles[k].state == 1:
+                    hit = 1
+        return hit
+
+    def _restore_saved(self, saved: dict) -> None:
+        for k in range(300):
+            if k in saved:
+                M = self.missiles[k]
+                M.x, M.y, M.flight = saved[k]
+
+    def rotate_until_impact(self, i: int, f: int) -> tuple[int, int]:
+        """0x3e7a9: the turn of ship i to facing f is tried step by step (the shorter way) with the stacks aimed at it
+        following (step 5 x their speed / the ship's speed); when one that would harm it arrives the turn stops one step
+        before. Returns (1 when stopped, the facing reached). The stacks' positions and flight points are put back
+        (their facings and anything a follow-up resolve did stay)."""
+        m = self._m
+        i = s16(i)
+        cur = struct.unpack('<b', bytes([m.u8(m.rec(i) + 0x23)]))[0]
+        ox, oy = self.center_offsets(i)
+        I = self.ships[i]
+        cx, cy = s16(ox + I.grid_x * 20), s16(oy + I.grid_y * 20)
+        d = s16(cur - f)
+        if d < 0:
+            dr = 1 if abs(d) <= 8 else -1
+        else:
+            dr = 1 if d > 8 else -1
+        saved: dict = {}
+        hit = 0
+        while cur != s16(f) and hit == 0:
+            cur = (cur + dr) & 0xFF
+            cur = struct.unpack('<b', bytes([cur]))[0]
+            if cur < 0:
+                cur += 16
+            cur = cur - 16 * int(cur / 16)
+            hit = self._follow_saved(i, cx, cy, 5, saved)
+        if hit:
+            cur -= dr
+            if cur < 0:
+                cur += 16
+            cur = cur - 16 * int(cur / 16)
+            f = cur
+        self._restore_saved(saved)
+        return hit, f
+
+    def impact_test(self, i: int, ex: int, ey: int, facing: int) -> tuple[int, int, int, int]:
+        """0x3eaa5 (the missile impact warning of a move): the move of ship i to the cell corner (ex, ey) is tried
+        first as a turn to the flight direction (0x3e7a9), then along the line in steps of 2 pixels (12 in network play
+        or with word 0x19187e) with the stacks aimed at it following; the last point whose cell is legal for the
+        current ship is kept. When a stack that would harm it arrives, the move ends at that last point (rounded to its
+        cell toward the end point; the start when it never left it). The stacks' positions and flight points are put
+        back. Returns (1 when the turn was stopped, else 0; end x, end y; facing reached)."""
+        m = self._m
+        i = s16(i)
+        ex, ey = s16(ex), s16(ey)
+        ox, oy = self.center_offsets(i)
+        I = self.ships[i]
+        sx, sy = s16(I.grid_x * 20), s16(I.grid_y * 20)
+        step = 12 if m.g16(0x19187E) == 1 or m.g16(0x1918CE) != 0 else 2
+        cx, cy = sx, sy
+        f = self.t.facing16(sx, sy, ex, ey)
+        impact = ret = 0
+        if f != m.u8(m.rec(i) + 0x23):
+            impact, f = self.rotate_until_impact(i, f)
+            ret = impact
+        lx, ly = cx, cy
+        saved: dict = {}
+        while impact == 0 and (cx, cy) != (ex, ey):
+            if self.legal_square(m.g16(0x1918F8), cx, cy, ex, ey):
+                lx, ly = cx, cy
+            cx, cy = self.interpolate(cx, cy, sx, sy, ex, ey, step)
+            if self._follow_saved(i, s16(cx + ox), s16(cy + oy), step, saved):
+                impact = 1
+        if impact:
+            if (lx, ly) == (sx, sy):
+                cx, cy = lx, ly
+            else:
+                cx = s16((lx + 20 if lx > ex else lx) - (lx - 20 * int(lx / 20)))
+                cy = s16((ly + 20 if ly > ey else ly) - (ly - 20 * int(ly / 20)))
+        self._restore_saved(saved)
+        return ret, cx, cy, f
+
     # --- small checks of the computer player's ship turn ----------------------------------------------------------
     def out_of_ammo(self, i: int) -> int:
         """0x294df: 1 when no slot can still fire (beams, torpedoes and specials always can; missiles, bombs of the
@@ -1026,8 +1334,9 @@ class MemBattle(C.Battle):
                 elif kind == 4:
                     if ammo > 0:
                         out = 0
-                    else:
-                        raise NotImplementedError('launched-fighter test of 0x294df is not in the model yet')
+                    else:            # 0x29480: fighters of the ship under way count as ammunition
+                        out = 0 if any(self.missiles[q].ship == i and self.rules.weapons[s16(self.missiles[q].weapon)]
+                                       .kind == 4 for q in range(300)) else 1
                 elif kind in (0, 2, 5):
                     out = 0
             k += 1
