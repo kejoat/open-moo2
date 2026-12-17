@@ -431,3 +431,53 @@ declares goes through `Diplomacy::declare_war` at once (same player table and ge
 turn effects (source `ai_fleets`). The event the pass tests is the hyperspace flux (`diplomacy.flux_state` 2, 4 or 6).
 Recorded turn pairs (`turn_parity_test.cpp`, the three recordings with after-saves): the step-5 draws match natively
 (100/100, 92/92), step 14 draws nothing there (as recorded) and changes no byte the original does not.
+
+## 9. Long runs (2026-12-17, #192)
+
+Tool: [`original/tools/ai_turn_counts.py`](../../original/tools/ai_turn_counts.py) prints per turn, for the computer
+empires only, the colonies, war pairs (treaty class 4..6 either way), ships in transit or ordered (`mov`), warships by
+hull class, colony ships, other ships (outposts, transports, scouts), ships queued or under construction (`que`, mode 6)
+and ships created since the previous row (`new`). It works on any save (`stats SAVE...`), runs a new remake game through
+the menus (`new`) or a save (`load`) for N headless turns, and the original is driven by
+[`ai_turns_original.py`](../../original/tools/ai_turns_original.py) (turncmp harness, headless DOSBox, the human does
+nothing; a leader offer that blocks the map is rejected by a click). Local main with the fleet planner (#192), ship
+creation (#195) and step 35's slot reservation (#141 part 5); classic mode, `--headless`, one save per turn.
+
+**Remake, 100 turns, five remake-started galaxies and the original save `long-t01` (4 computer empires):**
+
+| Run | Computer empires | Colonies at turn 0 / 50 / 100 | Ships created in 100 turns | Warships at turn 100 (destroyer / cruiser; frigates are the start ships) | War pairs | Ships in transit, summed over turns 1-50 / 1-100 |
+|---|---|---|---|---|---|---|
+| wA (3 empires) | 3 | 3 / 6 / 6 | 0 | 0 / 0 | 0 | 5 / 5 |
+| wB (7 empires) | 7 | 7 / 14 / 14 | 2 (queued 3) | 0 / 0 | 0 | 37 / 37 |
+| wC (6 empires) | 6 | 6 / 12 / 16 | 24 | 7 / 1 (+13 transports etc.) | 0 | 65 / 88 |
+| wD (4 empires) | 4 | 4 / 10 / 17 | 31 | 13 / 2 | 1 (turn 20) | 58 / 90 |
+| wE (2 empires) | 2 | 2 / 4 / 5 | 8 | 1 / 0 | 0 | 29 / 30 |
+| rL (`long-t01`) | 4 | 4 / 8 / 9 | 10 | 6 / 2 | 0 | 88 / 99 |
+
+Result: **new warships, transports and colony ships do appear** (wC, wD, wE, rL: first destroyers between turns 8 and 40,
+cruisers from turn 50, kind-2 transports at the home stars); colony ships found their colonies within 1 to 4 turns as
+before. Two galaxies (wA, wB) create nothing: there the treaty table of every empire stays all 0 for 100 turns (no
+empire ever met another, scouts are not built), so the empire needs of the planner (`ai_needs`: wanted strength > 0 only
+against empires that are contacted, humans excepted at aggression 0) stay 0 and no warship is queued; with the
+contact-less state this is the planner's rule, not a missing step (verified by reading the needs routine and the empty
+queues; hypothesis that the original behaves the same, no identical galaxy was run there). Idle warships stay in orbit
+(mission 0): the attack, defence and gathering missions need a war level or a threatened star, so over 100 turns only
+colony ships and early scouts move (`mov` is 0 from about turn 15 on) and one war was declared (wD, turn 20).
+
+**Original, same save `long-t01` (19 turns, the run stops where a dialog the harness does not know appears):** no warship
+and no colony ship is completed in 19 turns (one other ship at turn 7); queued ships: 1, 4, 4, 4, 4, 4, 4, 3, 4, 5, 5, 5,
+6, 6 over the first 14 turns, then 6 (turns 15-19). The remake from the same save: 1, 1, 2 queued from turn 2, then 2
+(10 ships created in 100 turns). Shape equal: ships appear in the queues from the second turn and are not finished
+within 20 turns, colonies grow 4 -> 8 in turn 1 in both, the number of moving ships per turn matches (the original 1 to
+8, the remake 1 to 8 until turn 15), no wars, no warship done. Differences: the original queues 4 to 6 ships at the homes
+of its four empires, the remake 1 to 2; in the first turn already the saves differ (AI research choice and a redesign
+of one empire's ships, the generator state ends differently), so every later draw of the planner differs: the planner's
+choice itself is oracle-checked (the ship item weights and the empire needs), the divergence starts in the research / design
+steps before it. Not chased further here: an exact draw-for-draw comparison needs the original's recorded draw sequence of
+this save (`turn_seq_export.py`), which does not exist for this run.
+
+**Open points:** (1) the first-turn research and design difference above (#141); (2) the original run needs a handler for
+the remaining dialogs (it stopped at turn 20 of the save); (3) a galaxy started in the original with the same seed has
+not been compared (the new-game screen of the original is not scripted); (4) idle warships stay in orbit for 100 turns
+in the remake without a war: the original's AI is expected to do the same (the planner only sends fleets on missions),
+unverified beyond 20 turns.
