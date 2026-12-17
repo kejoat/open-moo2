@@ -38,3 +38,53 @@ TEST_CASE("race report: RETURN and escape leave, a click on a tab chooses it", "
     escape.key = ui::Key::escape;
     CHECK(screen.handle(escape).kind == ui::Transition::Kind::pop);
 }
+
+TEST_CASE("race report: groups are paged like the original's list", "[ui][report]") {
+    // 16 pixels of heading, 13 per entry, a gap of 6, from y 64; a group that would end below y 409 opens the next
+    // page.
+    const ui::ReportPaging one = ui::page_report_groups({5, 1, 2, 1});
+    REQUIRE(one.groups.size() == 4);
+    CHECK(one.pages == 1);
+    CHECK(one.groups[0].y == 64);
+    CHECK(one.groups[1].y == 151);
+    CHECK(one.groups[2].y == 186);
+    CHECK(one.groups[3].y == 234);
+    const ui::ReportPaging two =
+        ui::page_report_groups({10, 10, 3});  // 152 + 152 high, the third would end at 64+304+61
+    CHECK(two.pages == 2);
+    CHECK(two.groups[1].page == 1);
+    CHECK(two.groups[2].page == 2);
+    CHECK(two.groups[2].y == 64);
+    CHECK(ui::page_report_groups({}).pages == 1);
+}
+
+TEST_CASE("race report: the chosen entry follows the pointer and defaults to the last one", "[ui][report]") {
+    auto art = std::make_shared<ui::ReportArt>();
+    const render::Sprite tab{.size = {60, 16}};
+    for (auto& t : art->tabs) {
+        t[0] = std::make_shared<const render::Sprite>(tab);
+    }
+    ui::ReportListGroup a;
+    a.entries.resize(2);
+    ui::ReportListGroup b;
+    b.entries.resize(1);
+    art->lists[0] = {a, b};
+    ui::ReportScreen screen(sim::ReportView{}, art);
+    const auto last = ui::chosen_entry(*art, screen.state(), 0);
+    REQUIRE(last);
+    CHECK(last->first == 1);
+    CHECK(last->second == 0);
+    // group 0 at y 64: its entries at y 80 and 93; group 1 at y 64 + 16 + 26 + 6 = 112
+    ui::InputEvent move;
+    move.type = ui::InputEvent::Type::mouse_move;
+    move.pos = {240, 85};
+    CHECK(screen.handle(move).kind == ui::Transition::Kind::stay);
+    CHECK(screen.state().chosen[0] == 0);
+    move.pos = {240, 100};
+    screen.handle(move);
+    CHECK(screen.state().chosen[0] == 1);
+    move.pos = {240, 300};  // no entry there: the choice stays
+    screen.handle(move);
+    CHECK(screen.state().chosen[0] == 1);
+    CHECK(ui::entry_at(*art, screen.state(), {240, 130}) == 2);
+}

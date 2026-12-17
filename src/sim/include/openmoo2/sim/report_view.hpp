@@ -25,8 +25,10 @@ struct ReportView {
     std::uint8_t active_spies = 0;
     std::vector<std::uint8_t> allies{};  // races of the empires it has an alliance with
     std::vector<std::uint8_t> wars{};    // races of the empires it is at war with
-    // The technology lists of the four tabs (what the right half of the screen shows; not drawn yet).
+    // The technology lists of the four tabs (what the right half of the screen shows).
     std::array<std::vector<ReportGroup>, kReportTabs> tabs{};
+    // The applications the viewing (human) empire knows: the list shows the others in the brighter colour.
+    std::array<bool, 256> viewer_knows{};
     friend bool operator==(const ReportView&, const ReportView&) = default;
 };
 

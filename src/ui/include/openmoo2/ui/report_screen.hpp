@@ -5,14 +5,16 @@
 // read-only, Classic presentation (docs/re/diplomacy-report.md): the empire's portrait with its leader, its title
 // (personality and objective), the active spies line, the alliances and wars lists, the four tabs and the RETURN
 // button.
-// **Not drawn yet:** the technology lists of the tabs and the detail box (names, picture and description of the chosen
-// technology): the area stays empty (docs/re/diplomacy-report.md "Open").
+// The right half shows the chosen tab's technology list (category headings and names, paged with the arrows) and the
+// detail box of the chosen technology (name, picture, description); the list follows the pointer like the original's.
 #include <array>
 #include <cstddef>
 #include <cstdint>
 #include <memory>
 #include <optional>
 #include <string>
+#include <utility>
+#include <vector>
 
 #include "openmoo2/core/expected.hpp"
 #include "openmoo2/formats/palette_entry.hpp"
@@ -26,6 +28,32 @@ namespace openmoo2::ui {
 
 inline constexpr std::size_t kReportTabs = 4;  // achievements, colony, weapons, equipment
 
+// One listed technology: its name, help text and picture, all from the player's own data.
+struct ReportEntry {
+    std::uint8_t app = 0;
+    bool viewer_knows = false;  // the viewing empire knows it too (normal colour; otherwise the brighter one)
+    std::string name{};
+    std::string help{};
+    std::shared_ptr<const render::Sprite> picture{};
+    std::optional<formats::PalettePart> palette{};  // the picture's own palette part
+};
+struct ReportListGroup {
+    std::string heading{};
+    std::vector<ReportEntry> entries{};
+};
+
+// Where the groups of a tab stand (the original's paging, docs/re/diplomacy-report.md "The list"): a group is 16 pixels
+// of heading plus 13 per entry plus a gap of 6, from y 64; a group that would end below y 409 starts the next page.
+struct ReportGroupPlace {
+    int page = 1;
+    int y = 64;
+};
+struct ReportPaging {
+    std::vector<ReportGroupPlace> groups{};
+    int pages = 1;
+};
+[[nodiscard]] ReportPaging page_report_groups(const std::vector<std::size_t>& entry_counts);
+
 struct ReportArt {
     std::optional<formats::PalettePart> palette{};
     std::shared_ptr<const render::Sprite> background{};                                    // RACERPRT.LBX 0
@@ -38,6 +66,8 @@ struct ReportArt {
     std::string title{};   // "<personality> <objective>" (the human has the objective only)
     std::string spies{};   // the active spies line
     std::string allies{};  // "<label>\r<races>\r\r<label>\r<races>" block at the bottom left
+    std::array<std::vector<ReportListGroup>, kReportTabs> lists{};  // the four tabs' technology lists
+    std::shared_ptr<const render::Sprite> grid{};                   // APP_PICS.LBX 0: the grid behind the pictures
 };
 
 // Loads the pictures and texts for the report described by `view`; `viewer_race` is unused for now.
@@ -46,7 +76,17 @@ struct ReportArt {
 
 struct ReportState {
     std::size_t tab = 0;  // the chosen tab
+    std::array<int, kReportTabs> chosen{-1, -1, -1,
+                                        -1};        // per tab: the chosen entry counted over all groups; -1 = the last
+    std::array<int, kReportTabs> page{1, 1, 1, 1};  // per tab: the shown page of the list
 };
+
+// The chosen entry of tab `tab` as (group, entry), or nullopt when the tab lists nothing.
+[[nodiscard]] std::optional<std::pair<std::size_t, std::size_t>> chosen_entry(const ReportArt& art,
+                                                                              const ReportState& state,
+                                                                              std::size_t tab);
+// The entry under the pointer in the list (the original chooses on pointer movement), as a counted index, or -1.
+[[nodiscard]] int entry_at(const ReportArt& art, const ReportState& state, render::Point pos);
 
 void draw_report(Surface& surface, const ReportArt& art, const sim::ReportView& view, const ReportState& state);
 
