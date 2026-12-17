@@ -9,6 +9,7 @@
 #include "openmoo2/save/game_state.hpp"
 #include "openmoo2/save/planets_list.hpp"
 #include "openmoo2/save/turn_state.hpp"
+#include "openmoo2/sim/commands.hpp"
 #include "openmoo2/sim/diplomacy.hpp"
 #include "openmoo2/sim/espionage.hpp"
 
@@ -167,6 +168,10 @@ Expected<sim::AudienceView, SaveError> to_audience_view(const SaveFile& save, si
     const auto vote_them = static_cast<std::int8_t>(them.raw[kPlayerCouncilVoteOffset]);
     e[static_cast<std::size_t>(sim::AudienceEntry::surrender)] = vote_me == -1 && vote_them != static_cast<int>(viewer);
     e[static_cast<std::size_t>(sim::AudienceEntry::good_bye)] = true;
+    view.offers = sim::audience_offers(*turn, diplomacy, research, viewer, static_cast<int>(other));
+    for (std::size_t k = 0; k < count; ++k) {
+        view.empire_names.push_back(save.players[k].leader);
+    }
     if (me.raw[kPlayerRestrictedPickOffset] == 1 || them.raw[kPlayerRestrictedPickOffset] == 1) {
         // The restricted menu (an empire with the race pick +0x8B2 talks): peace treaty only while a war runs, declare
         // war only while none runs, surrender as above, good bye.

@@ -8,6 +8,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <string>
+#include <vector>
 
 namespace openmoo2::sim {
 
@@ -29,6 +30,20 @@ inline constexpr std::size_t kAudienceEntries = 8;
 inline constexpr std::array<std::uint8_t, kAudienceEntries> kFullMenuMessages{31, 32, 33, 34, 35, 36, 37, 38};
 inline constexpr std::array<std::uint8_t, kAudienceEntries> kRestrictedMenuMessages{43, 36, 37, 38, 0, 0, 0, 0};
 
+// What the demand and gift menus offer now (docs/re/diplomacy-actions.md): which entries are usable and the lists the
+// pickers show. Entries in the original's order: demand 0 war on, 1 peace with, 2 break alliance with, 3 and 4 tribute
+// 5% and 10%, 5 stop spying, 6 technology, 7 system, 8 remove fleet; gift 0 and 1 tribute 5% and 10%, 2 technology, 3
+// system, 4 money. Technology lists are in the original's order (best first).
+struct AudienceOffers {
+    std::array<bool, 9> demand{};
+    std::array<std::vector<std::uint8_t>, 3> demand_empires{};  // the empires of demands 0, 1, 2
+    std::vector<std::uint16_t> demand_techs{};
+    std::array<bool, 5> gift{};
+    std::vector<std::uint16_t> gift_techs{};
+    std::vector<std::int32_t> gift_money{};
+    friend bool operator==(const AudienceOffers&, const AudienceOffers&) = default;
+};
+
 struct AudienceView {
     std::uint8_t viewer = 0;                     // the empire that asks for the audience (the commands' player)
     std::uint8_t empire = 0;                     // the other empire
@@ -47,7 +62,9 @@ struct AudienceView {
     // tribute, pact, alliance) that are usable now; the other entries of both are dim (docs/re/diplomacy-actions.md).
     std::array<bool, 5> treaty_enabled{};
     std::array<bool, 5> break_enabled{};
-    std::uint32_t pick = 0;  // chooses the wording of the greeting among the alternatives
+    AudienceOffers offers{};
+    std::vector<std::string> empire_names{};  // the leader names of the empires, by number (the pickers list them)
+    std::uint32_t pick = 0;                   // chooses the wording of the greeting among the alternatives
     friend bool operator==(const AudienceView&, const AudienceView&) = default;
 };
 

@@ -133,7 +133,7 @@ TEST_CASE("diplomacy commands: the same proposals on the same save give the orig
         // Demands, gifts and exchanges write their answer straight into the message word: no comparison with the last
         // one.
         const bool direct = c.orders.back().starts_with("demand") || c.orders.back().starts_with("gift") ||
-                            c.orders.back().starts_with("exchange");
+                            c.orders.back().starts_with("exchange") || c.orders.back().starts_with("spy-mode");
         const int shown = direct ? (last.reply == 0 ? c.msg_before : last.reply)
                                  : ((last.reply == 0 || last.reply == c.msg_before) ? 0x8A : last.reply);
         CHECK(shown == c.msg_after);

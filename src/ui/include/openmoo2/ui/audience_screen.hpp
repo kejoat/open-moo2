@@ -56,11 +56,27 @@ struct AudienceArt {
     AudienceMenuText war_confirm{};
     AudienceMenuText surrender_confirm{};
     AudienceMenuText counter_menu{};
+    AudienceMenuText demand_menu{};  // the demand and gift menus: heading, entries, cancel
+    AudienceMenuText gift_menu{};
+    std::array<std::string, 3> demand_pick_headings{};  // "who should ..." of the demands 0, 1, 2
+    std::string money_heading{};
+    std::string previous_page{}, next_page{}, cancel{};
+    std::vector<std::string> tech_names{};  // the technology names, application a is entry 83 + a
     std::map<int, std::string> replies{};
 };
 
 // Which menu is shown.
-enum class AudienceLevel : std::uint8_t { main, treaty, break_treaty, confirm_war, confirm_surrender, counter };
+enum class AudienceLevel : std::uint8_t {
+    main,
+    treaty,
+    break_treaty,
+    confirm_war,
+    confirm_surrender,
+    counter,
+    demand,  // the demand's entries
+    gift,    // the gift's entries
+    pick     // a list to pick from: an empire, a technology, an amount (state.pick)
+};
 
 // Loads the pictures, texts and names for the audience described by `view`.
 [[nodiscard]] Expected<std::shared_ptr<const AudienceArt>, std::string> load_audience_art(
@@ -71,7 +87,8 @@ struct AudienceState {
     std::int32_t frame = 0;     // 0 .. 37: the entrance; then 38 + n: loop frame n (the loop repeats)
     std::int32_t selected = 0;  // the highlighted menu entry
     AudienceLevel level = AudienceLevel::main;
-    std::string message{};  // replaces the greeting once the empire answered something
+    std::string message{};    // replaces the greeting once the empire answered something
+    AudienceMenuText pick{};  // the list of the pick level (one page)
 };
 
 // What the app gives the scene: `send` applies a command (or, with `preview`, only says what it would do), `refresh`
@@ -107,6 +124,9 @@ public:
 private:
     void choose(std::size_t entry);
     void propose(std::uint8_t kind);
+    void open_pick(bool demand, std::uint8_t kind);
+    void fill_pick_page();
+    void pick_chosen(std::size_t entry);
     void send_and_show(const sim::Command& command, bool ends);
     void show_reply(const sim::CommandResult& result);
     void reset_menu();
@@ -118,9 +138,18 @@ private:
     AudienceState state_{};
     std::int32_t ticks_ = 0;
     AudienceHandlers handlers_{};
-    std::optional<sim::Command> pending_{};  // the proposal a counter-offer is about
-    int shown_message_ = 0;                  // the number of the message on screen (a repeat becomes the plain refusal)
+    decltype(sim::Command::order) last_order_{};  // the order whose reply is shown (demands and gifts write directly)
+    std::optional<sim::Command> pending_{};       // the proposal a counter-offer is about
+    int shown_message_ = 0;  // the number of the message on screen (a repeat becomes the plain refusal)
     bool closing_ = false;
+    // The list being picked from: its source menu, the kind of the demand / gift, the values and the shown page.
+    bool pick_is_demand_ = true;
+    std::uint8_t pick_kind_ = 0;
+    std::vector<std::int32_t> pick_values_{};
+    std::vector<std::string> pick_labels_{};
+    std::string pick_heading_{};
+    std::size_t pick_page_ = 0;
+    std::vector<std::int32_t> page_values_{};  // per shown entry: the value, or -1 / -2 previous / next page, -3 cancel
 };
 
 }  // namespace openmoo2::ui
