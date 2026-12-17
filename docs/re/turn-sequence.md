@@ -162,6 +162,8 @@ bombs (10 per bomb volley, 300 for the bombed colony) and with the bombardment s
 voter step (6 draws for 3 AI voters); the vote dialog and speeches are inside step 46. (3) First contact and a human tech
 completion make no draws inside the routine. (4) After the routine the news / ambassador / advisor screens of the next turn
 draw (`rnd(3)`, `rnd(9)`, `rnd(1000)`), which a port of the turn routine does not need.
+(5) The effect draws of a played battle (`combat_fx_particles`, the beam effect) sit inside a saved and restored random state, so
+only 76 of the 74,305 draws of the AUTO battle change the stream (2026-12-17, #187: `turn_seq_mainstream.py`, [`tactical-ai.md`](tactical-ai.md)).
 
 **After the routine** (the next turn's dialogs, not part of the routine): the event news text draws `rnd(4)`
 (`event_news_build`, 0x21371, when an event is announced) and the screen of the next turn five `rnd(1000)` (a routine at
