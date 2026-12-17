@@ -65,6 +65,7 @@ struct AudienceArt {
     // The system pickers' prompts (JIMTEXT2 63 and 55; codes 0x84 / 0x80 = the empire's leader): the original picks on
     // the galaxy map, the remake lists the stars (hypothesis: the wording).
     std::string system_demand_heading{}, system_gift_heading{};
+    std::string map_heading{};  // JIMTEXT2 2: the map picker's heading
     std::string exchange_heading{}, exchange_question{}, exchange_offer{}, exchange_agreed{};
     std::string previous_page{}, next_page{}, cancel{};
     std::vector<std::string> tech_names{};  // the technology names, application a is entry 83 + a
@@ -97,6 +98,7 @@ struct AudienceState {
     std::string message{};    // replaces the greeting once the empire answered something
     AudienceMenuText pick{};  // the list of the pick level (one page)
     bool money_pick = false;  // the pick level shows the money amounts (a tighter line pitch)
+    bool map_pick = false;    // the pick level is the map of the stars (system pickers): draw the box with the dots
 };
 
 // What the app gives the scene: `send` applies a command (or, with `preview`, only says what it would do), `refresh`
@@ -137,6 +139,7 @@ private:
     void exchange_picked(std::size_t line);
     void fill_pick_page();
     void pick_chosen(std::size_t entry);
+    void map_clicked(render::Point at);
     void send_and_show(const sim::Command& command, bool ends);
     void show_reply(const sim::CommandResult& result);
     void reset_menu();

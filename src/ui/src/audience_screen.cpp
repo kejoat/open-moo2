@@ -3,9 +3,11 @@
 #include "openmoo2/ui/audience_screen.hpp"
 
 #include <algorithm>
+#include <cstdlib>
 #include <format>
 
 #include "openmoo2/formats/text.hpp"
+#include "openmoo2/render/blend.hpp"
 #include "openmoo2/render/paragraph.hpp"
 #include "openmoo2/render/sprite.hpp"
 
@@ -26,8 +28,8 @@ constexpr std::size_t kMsgTreatyHeading = 40, kMsgBreakHeading = 47, kMsgCancel 
 constexpr std::size_t kMsgAgree = 69, kMsgForgetIt = 70;
 constexpr std::size_t kMsgDemandHeading = 53, kMsgGiftHeading = 63;
 constexpr std::size_t kMsgExchangeHeading = 3, kMsgExchangeQuestion = 5, kMsgExchangeOffer = 47,
-                      kMsgExchangeAgreed = 49;                     // JIMTEXT2 (the exchange of technology)
-constexpr std::size_t kMsgSystemDemand = 63, kMsgSystemGift = 55;  // JIMTEXT2
+                      kMsgExchangeAgreed = 49;  // JIMTEXT2 (the exchange of technology)
+constexpr std::size_t kMsgSystemDemand = 63, kMsgSystemGift = 55, kMsgMapHeading = 2;  // JIMTEXT2
 constexpr std::size_t kMsgPreviousPage = 76, kMsgNextPage = 77, kMsgMoneyHeading = 8;  // JIMTEXT2: 8
 constexpr std::size_t kFirstAppName = 83;  // TECHNAME: application a is string 83 + a
 constexpr std::size_t kPickPage = 11;
@@ -164,6 +166,53 @@ std::int32_t entry_top(const AudienceState& state, std::size_t i) {
     return state.money_pick ? kMoneyEntryY + k * kMoneyEntryPitch : kEntryY + k * kEntryPitch;
 }
 
+// The system picker's map (docs/re/diplomacy-actions.md "The map picker"): a box with a green outline at (9, 170),
+// 182 x 112 pixels, its inside dimmed to half (blend class 0), the stars as small crosses.
+constexpr render::Rect kMapBox{9, 170, 182, 112};
+constexpr std::int32_t kMapHitRadius =
+    4;  // a click takes the candidate star within this many pixels (hypothesis: 3 seen)
+
+// Colours of the stars (6-bit values) by the empire colour number; -1 = held by nobody. Seen in captures of the picker
+// (numbers 0, 1, 2, 5, 7 and the white star; 3, 4 and 6 are from one reading each, hypothesis).
+constexpr std::array<std::array<int, 3>, 9> kMapStarColours{{{63, 0, 0},
+                                                             {63, 60, 0},
+                                                             {0, 63, 0},
+                                                             {60, 60, 62},
+                                                             {26, 35, 44},
+                                                             {58, 50, 30},
+                                                             {38, 24, 35},
+                                                             {63, 34, 0},
+                                                             {41, 41, 43}}};
+
+void draw_map_box(Surface& surface, const sim::AudienceView& view) {
+    render::Framebuffer8& fb = surface.pixels();
+    if (const render::BlendTable* table = surface.blend_table()) {
+        for (std::int32_t y = kMapBox.y + 1; y < kMapBox.y + kMapBox.h - 1; ++y) {
+            for (std::int32_t x = kMapBox.x + 1; x < kMapBox.x + kMapBox.w - 1; ++x) {
+                fb.put({x, y}, table->apply(0, fb.at({x, y})));
+            }
+        }
+    }
+    const std::uint8_t outline = render::closest_colour(surface.palette(), 0, 27, 0);
+    for (std::int32_t x = kMapBox.x; x < kMapBox.x + kMapBox.w; ++x) {
+        fb.put({x, kMapBox.y}, outline);
+        fb.put({x, kMapBox.y + kMapBox.h - 1}, outline);
+    }
+    for (std::int32_t y = kMapBox.y; y < kMapBox.y + kMapBox.h; ++y) {
+        fb.put({kMapBox.x, y}, outline);
+        fb.put({kMapBox.x + kMapBox.w - 1, y}, outline);
+    }
+    for (const sim::AudienceStarDot& dot : view.star_dots) {
+        const auto& c = kMapStarColours[dot.colour < 0 ? 8 : static_cast<std::size_t>(dot.colour) % 8];
+        const std::uint8_t centre = render::closest_colour(surface.palette(), c[0], c[1], c[2]);
+        const std::uint8_t arm = render::closest_colour(surface.palette(), c[0] / 2, c[1] / 2, c[2] / 2);
+        fb.put({dot.x, dot.y}, centre);
+        for (const render::Point d : {render::Point{1, 0}, {-1, 0}, {0, 1}, {0, -1}}) {
+            fb.put({dot.x + d.x, dot.y + d.y}, arm);
+        }
+    }
+}
+
 }  // namespace
 
 Expected<std::shared_ptr<const AudienceArt>, std::string> load_audience_art(Assets& assets,
@@ -276,6 +325,9 @@ Expected<std::shared_ptr<const AudienceArt>, std::string> load_audience_art(Asse
     if (auto t = message(jim2, kMsgMoneyHeading)) {
         art->money_heading = *t;
     }
+    if (auto t = message(jim2, kMsgMapHeading)) {
+        art->map_heading = *t;
+    }
     if (auto t = message(jim2, kMsgSystemDemand)) {
         art->system_demand_heading = *t;
     }
@@ -384,6 +436,10 @@ void draw_audience(Surface& surface, const AudienceArt& art, const sim::Audience
             print_at(surface, fonts, style, kHeadingX, entry_top(state, i),
                      sub != nullptr ? sub->entries[i] : art.entries[i]);
         }
+    }
+
+    if (state.map_pick) {
+        draw_map_box(surface, view);
     }
 
     // The message at the bottom: wrapped, every line centred, the block centred vertically.
@@ -574,7 +630,44 @@ void AudienceScreen::open_pick(bool demand, std::uint8_t kind) {
     }
     state_.level = AudienceLevel::pick;
     state_.money_pick = !demand && kind == 4;
+    state_.map_pick = false;
+    if (((demand && kind == 7) || (!demand && kind == 3)) && !view_.star_dots.empty()) {
+        // The original picks the system on a map of the galaxy: the question is the heading, the prompt the message.
+        state_.map_pick = true;
+        state_.message = pick_heading_;
+        pick_heading_ = art_->map_heading;
+        pick_page_ = 0;
+        AudienceMenuText& menu = state_.pick;
+        menu.heading = pick_heading_;
+        menu.entries = {"  " + art_->cancel};
+        page_values_ = {-3};
+        reset_menu();
+        return;
+    }
     fill_pick_page();
+}
+
+// A click on the map: the candidate star within reach of the pointer is picked (the others do nothing).
+void AudienceScreen::map_clicked(render::Point at) {
+    std::int32_t best = -1;
+    std::int32_t best_distance = kMapHitRadius + 1;
+    for (const std::int32_t star : pick_values_) {
+        if (star < 0 || static_cast<std::size_t>(star) >= view_.star_dots.size()) {
+            continue;
+        }
+        const sim::AudienceStarDot& dot = view_.star_dots[static_cast<std::size_t>(star)];
+        const std::int32_t d = std::max(std::abs(dot.x - at.x), std::abs(dot.y - at.y));
+        if (d < best_distance) {
+            best_distance = d;
+            best = star;
+        }
+    }
+    if (best < 0) {
+        return;
+    }
+    state_.map_pick = false;
+    page_values_ = {best};
+    pick_chosen(0);
 }
 
 // The exchange of technology: the picker lists the technologies the empire gives (view_.offers.exchange, in the
@@ -676,6 +769,7 @@ void AudienceScreen::pick_chosen(std::size_t entry) {
     }
     if (value == -3) {
         state_.money_pick = false;
+        state_.map_pick = false;
         state_.level =
             pick_is_exchange_ ? AudienceLevel::main : (pick_is_demand_ ? AudienceLevel::demand : AudienceLevel::gift);
         reset_menu();
@@ -837,6 +931,7 @@ Transition AudienceScreen::handle(const InputEvent& event) {
         if (event.key == Key::escape) {
             if (state_.level != AudienceLevel::main && state_.level != AudienceLevel::counter) {
                 state_.money_pick = false;
+                state_.map_pick = false;
                 state_.level = AudienceLevel::main;  // back out of a submenu
                 reset_menu();
                 return Transition::stay();
@@ -863,6 +958,11 @@ Transition AudienceScreen::handle(const InputEvent& event) {
                 }
                 return Transition::stay();
             }
+        }
+        if (event.type == InputEvent::Type::mouse_down && event.button == MouseButton::left && state_.map_pick &&
+            handlers_.send && kMapBox.contains(event.pos)) {
+            map_clicked(event.pos);
+            return Transition::stay();
         }
         if (event.type == InputEvent::Type::mouse_down && state_.frame < entrance - 1) {
             state_.frame = entrance - 1;  // a click skips the entrance

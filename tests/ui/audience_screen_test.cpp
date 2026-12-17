@@ -417,3 +417,39 @@ TEST_CASE("audience scene: the system demand and gift list the stars the save la
     REQUIRE(sent.size() == 2);
     CHECK(sent[1] == "gift 0 2 3 4");
 }
+
+TEST_CASE("audience scene: with star dots the system picker is a map, a click near a candidate star picks it",
+          "[ui][audience][diplomacy]") {
+    auto a = std::make_shared<ui::AudienceArt>(*art_with_menus());
+    a->demand_menu = {"actions",
+                      {"war on", "peace with", "break", "5%", "10%", "spying", "tech", "system", "fleet", "cancel"}};
+    a->system_demand_heading = "give \x84 a system";
+    a->map_heading = "choose";
+    a->cancel = "cancel";
+    sim::AudienceView v = talking_view();
+    v.offers.demand = {false, false, false, false, false, false, false, true, false};
+    v.offers.demand_systems = {1};
+    v.star_names = {"s0", "s1", "s2"};
+    v.star_dots = {{20, 200, -1}, {100, 220, 2}, {102, 222, -1}};
+    ui::AudienceScreen screen(v, a);
+    std::vector<std::string> sent;
+    ui::AudienceHandlers h;
+    h.send = [&](const sim::Command& c, bool) {
+        sent.push_back(sim::to_text(c));
+        return sim::CommandResult{};
+    };
+    h.refresh = [v] { return std::optional<sim::AudienceView>{v}; };
+    screen.set_handlers(h);
+    skip_entrance(screen);
+    screen.handle(click_at(60, entry_y(2)));  // demand
+    screen.handle(click_at(60, entry_y(7)));  // system
+    REQUIRE(screen.state().map_pick);
+    CHECK(screen.state().pick.heading == "choose");
+    CHECK(screen.state().message == "give Speaker a system");
+    screen.handle(click_at(20, 200));  // a star that is no candidate: nothing happens
+    CHECK(sent.empty());
+    screen.handle(click_at(102, 222));  // that one neither (the nearest candidate is 2 pixels away: the pick takes it)
+    REQUIRE(sent.size() == 1);
+    CHECK(sent[0] == "demand 0 2 7 1");
+    CHECK_FALSE(screen.state().map_pick);
+}

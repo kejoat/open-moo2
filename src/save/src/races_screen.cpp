@@ -17,6 +17,7 @@ namespace openmoo2::save {
 namespace {
 
 constexpr std::size_t kMaxEmpires = 8;
+constexpr std::size_t kStarColonizedOffset = 0x38;  // star record: bit e = empire e has a colony here
 
 std::int16_t s16_at(const Player& p, std::size_t offset) {
     return static_cast<std::int16_t>(static_cast<std::uint16_t>(p.raw[offset]) |
@@ -227,6 +228,22 @@ std::optional<SaveError> add_system_offers(sim::AudienceView& view, const SaveFi
     view.star_names.clear();
     for (const Star& star : save.stars) {
         view.star_names.push_back(star.name);
+    }
+    view.star_dots.clear();
+    if (const auto state = to_game_state(save, name); state && state->galaxy.width > 0 && state->galaxy.height > 0) {
+        // The picker's box: 180 x 110 pixels from (9, 170) for the whole galaxy (verified on one galaxy, 36 stars).
+        for (const Star& star : save.stars) {
+            sim::AudienceStarDot dot;
+            dot.x = static_cast<std::int16_t>(9 + star.x * 180 / state->galaxy.width);
+            dot.y = static_cast<std::int16_t>(170 + star.y * 110 / state->galaxy.height);
+            const std::uint8_t holders = star.raw[kStarColonizedOffset];
+            for (std::size_t e = 0; e < 8; ++e) {  // the highest empire that holds it shows (hypothesis)
+                if (((holders >> e) & 1U) != 0 && e < save.players.size()) {
+                    dot.colour = static_cast<std::int8_t>(save.players[e].raw[kPlayerColourOffset] & 7U);
+                }
+            }
+            view.star_dots.push_back(dot);
+        }
     }
     view.offers.demand_systems.clear();
     view.offers.gift_systems.clear();
