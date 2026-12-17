@@ -798,7 +798,7 @@ Transition BuildScreen::refit_chosen(std::size_t ship, bool officer_to_pool) {
     return Transition::replace(std::make_unique<RefitDesignScreen>(
         popup_view_, art_->refit_popups, ship,
         [this, ship, officer_to_pool](int slot) { return design_chosen(ship, officer_to_pool, slot); },
-        [this]() { return Transition::pop(); }));
+        []() { return Transition::pop(); }));
 }
 
 // The second popup chose a design: the refit item goes into the queue (the sim applies it at OK).
