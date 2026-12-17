@@ -2,9 +2,28 @@
 
 Status 2026-12-17, 1.31 English `ORION2.EXE`. Rules and the numbers of the vote: [`council.md`](council.md). Marks:
 *static* = read from the screen routines (set-up 0x156D4, draw 0x15421, wait 0x153A0, state text 0x15BE9, human vote
-0x1633C, answer 0x1660B, ceremony 0x169C9); *live* = seen in the remake's headless run of a save. The original's
-layout was **not compared with captures** here (the layout is read from the code; the remake's screen is approximate).
-No game texts below: they are messages of the player's data, named by number.
+0x1633C, answer 0x1660B, ceremony 0x169C9); *verified* = compared pixel by pixel with captures of the running original
+(headless, 2026-12-17, one meeting of five empires: opening, statements, an abstaining and a voting empire, the human's
+menu, his vote, the no-result message; the same save in the remake). No game texts below: they are messages of the
+player's data, named by number.
+
+## 0. The screen's layout (*verified*, text pixel-equal)
+
+* Head line, font 2 with the full outline (outline style 4), at y 30: the first candidate's text at x 30, the second's at
+  x 451, the total centred at x 320. The candidate text is message 0x0B (no votes), 0x0C (one vote) or 0x0D (more) with
+  the leader and the votes counted so far; the total is the number and message 0x0E. The leader name is the empire's own
+  also for the human (only the menu has an own entry text for him).
+* Message at the bottom, font 4 with outline style 4: lines centred at x 330, wrapped in 534 pixels, **bottom-anchored**
+  (the last line's top at y 455, line pitch 17, so a single line sits where the last of two lines does). No panel.
+* Menus (the human's vote, the answer), font 4 **without outline**: left edge x 214, pitch 21, the last row's top at
+  y 451, the title one pitch above the first row; the rows are the player's messages with their leading blanks and the
+  leader names formatted with two leading blanks; the selected row (the first one until the pointer moves) is bright.
+* Colours: every text uses the same set of the council palette: the glyph body normal orange (59, 40, 3 on the 6-bit
+  scale), its highlight pixels (font colour slot 2) bright (63, 44, 2) and its shadow pixels (slot 0) dark brown (17, 11,
+  1); the selected menu row has the bright colour for the body (slot 1).
+* The votes are counted as the voters speak: the head line shows 0 at the opening and the statements, then each vote of
+  a voter or candidate is added when its message appears; the human's menu comes after all of them; his vote is added
+  when his message appears.
 
 ## 1. Pictures (COUNCIL.LBX, static)
 
@@ -35,7 +54,8 @@ The council's session needs the human in the middle of the turn, so the remake s
    trigger runs, and when a council convenes the set-up and the AI votes run (the same random draws as in the real turn) and a
    snapshot of the council state is kept (`TurnState::council_snapshot`); the copy is thrown away. No council = the turn
    runs as before.
-2. The council screen (`sim::council_view`) shows the candidates, the seats and the counted votes; the human's choice
+2. The council screen (`sim::council_view`) shows the candidates, the seats and the votes as the other empires cast them
+   one after the other (a click for each); the human's choice
    (`sim::council_outcome` on a copy of the snapshot) shows the count at once and decides whether the answer menu follows.
 3. His vote and answer go into `Session::council_plan` and the real turn runs with `TurnState::council_plan`: the
    council session runs completely (`Council::hold_council`) and counts what the screen showed (data-gated test
@@ -53,6 +73,9 @@ digit; the separator is a comma in the other languages, *hypothesis*). Vote titl
 candidates; vote message: the empire voted for and the votes; abstain message: the human's race and votes; result: the
 winner and the year. The answer menu uses message 0x1C as the title and 0x1A / 0x1B as rows (accept, refuse).
 
-**Not exact / open:** the layout is not compared with captures; the voters' speaking animation, the banners' animation and
-the chamber's 10 frames are not played; the menus are plain panels, not the original's menu pictures; the winner's
-ceremony (0x169C9) is not shown.
+**Not exact / open:** the chamber's 10 frames, the speaking heads' and the banners' animation are not played (frame 0 is
+drawn, so a few background pixels differ from a capture; the speaking voter shows the speaking head's first frame); the
+click zones of the menu rows are the rows' text boxes (the original's zones looked shifted in two probes: a click a few
+pixels below a row's text took the first row); the answer menu and the result message use the same routines but were not
+captured; the refusal message (0x15) and the winner's ceremony (0x169C9) are not shown. What each empire votes depends on
+the generator state, so a remake run shows other votes than a capture of the original from another state.

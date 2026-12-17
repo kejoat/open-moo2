@@ -13,9 +13,15 @@ namespace {
 
 constexpr std::string_view kCouncilArchive = "COUNCIL.LBX";
 constexpr std::string_view kJimArchive = "JIMTEXT.LBX";
-constexpr std::size_t kTextFont = 3;
-constexpr std::int32_t kMenuX = 170, kMenuW = 300, kMenuRow = 24;
-constexpr std::size_t kFirstText = 0x0F, kLastText = 0x1C;
+// Layout read from captures of the original (headless, 2026-12-17): the head line in font 2, the messages and menus in
+// font 4, both with the full outline, in the orange of the council palette (bright for the selected menu row).
+constexpr std::size_t kHeadFont = 2, kBodyFont = 4;
+constexpr unsigned kOutline = 4;
+constexpr std::int32_t kHeadX = 30, kHeadStep = 421, kHeadY = 30, kTotalCx = 320;
+constexpr std::int32_t kBodyCx = 330, kBodyW = 534, kBodyPitch = 17, kBodyLastTop = 455;
+constexpr std::int32_t kMenuX = 214, kMenuPitch = 21, kMenuLastTop = 451;
+constexpr std::size_t kFirstText = 0x0B, kLastText = 0x1C;
+constexpr std::size_t kJimNoVotes = 0x0B, kJimOneVote = 0x0C, kJimVotes = 0x0D, kJimTotal = 0x0E;
 constexpr std::size_t kEStringRaceName = 645;  // + race number
 
 std::uint8_t nearest(const Surface& surface, std::uint8_t r, std::uint8_t g, std::uint8_t b) {
@@ -32,19 +38,53 @@ std::uint8_t nearest(const Surface& surface, std::uint8_t r, std::uint8_t g, std
     return best;
 }
 
-render::TextStyle style_of(const Surface& surface, bool bright) {
-    render::TextStyle s;
-    s.font = kTextFont;
-    s.colours.fill(bright ? nearest(surface, 63, 63, 63) : nearest(surface, 44, 44, 44));
-    s.outline_style = 1;
-    s.outline_colour = 0;
-    return s;
+// All text: the glyph's body in the normal orange (bright for the selected menu row), its highlight pixels bright and
+// its shadow pixels dark brown (colour slots 1, 2 and 0 of the original's colour set).
+render::TextStyle style_of(const Surface& surface, std::size_t font, bool lit, unsigned outline = kOutline) {
+    render::TextStyle t;
+    t.font = font;
+    t.colours.fill(lit ? nearest(surface, 63, 44, 2) : nearest(surface, 59, 40, 3));
+    t.colours[0] = nearest(surface, 17, 11, 1);
+    t.colours[2] = nearest(surface, 63, 44, 2);
+    t.outline_style = outline;
+    t.outline_colour = 0;
+    return t;
 }
 
-void centred(Surface& surface, const render::FontSet& fonts, std::int32_t cx, std::int32_t y, const std::string& text,
-             bool bright = true) {
-    const render::TextStyle s = style_of(surface, bright);
-    render::draw_text(surface.pixels(), fonts, s, {cx - render::text_width(fonts, s, text) / 2, y}, text, nullptr);
+void draw_line(Surface& surface, const render::FontSet& fonts, std::size_t font, std::int32_t x, std::int32_t y,
+               const std::string& text, bool bright = false, unsigned outline = kOutline) {
+    render::draw_text(surface.pixels(), fonts, style_of(surface, font, bright, outline), {x, y}, text, nullptr);
+}
+
+void centred(Surface& surface, const render::FontSet& fonts, std::size_t font, std::int32_t cx, std::int32_t y,
+             const std::string& text) {
+    const render::TextStyle t = style_of(surface, font, false);
+    render::draw_text(surface.pixels(), fonts, t, {cx - render::text_width(fonts, t, text) / 2, y}, text, nullptr);
+}
+
+// The lines a message wraps to in the message box.
+std::vector<std::string> wrapped(const CouncilArt& art, const std::string& text) {
+    std::vector<std::string> lines;
+    if (!art.fonts || text.empty()) {
+        return lines;
+    }
+    render::ParagraphStyle ps;
+    ps.font = kBodyFont;
+    ps.outline_style = kOutline;
+    const render::ParagraphLayout layout = render::layout_paragraph(*art.fonts, ps, text, kBodyW);
+    for (const render::ParagraphLine& line : layout.lines) {
+        std::string one;
+        for (const render::ParagraphRun& run : line.runs) {
+            one += run.text;
+        }
+        lines.push_back(std::move(one));
+    }
+    return lines;
+}
+
+// Top of the first menu row: the title is one pitch above, the last row sits at the bottom.
+std::int32_t first_row_top(std::size_t rows) {
+    return kMenuLastTop - kMenuPitch * (static_cast<std::int32_t>(rows) - 1);
 }
 
 struct Who {
@@ -69,6 +109,43 @@ Who who_is(const sim::CouncilView& view, int empire) {
     return {};
 }
 
+std::vector<CouncilVoteStep> vote_steps(const sim::CouncilView& view) {
+    std::vector<CouncilVoteStep> steps;
+    for (std::size_t k = 0; k < view.voters.size(); ++k) {
+        const sim::CouncilVoterView& v = view.voters[k];
+        if (v.empire != view.human) {
+            steps.push_back({static_cast<int>(k), v.empire, std::max(v.vote, 0), v.votes});
+        }
+    }
+    for (std::size_t side = 0; side < 2; ++side) {
+        if (view.candidate[side] != view.human) {
+            const int weight = view.candidate_votes[side];
+            steps.push_back({-1, view.candidate[side], weight != 0 ? static_cast<int>(side) + 1 : 0, weight});
+        }
+    }
+    return steps;
+}
+
+// The votes counted at this moment of the meeting (the original counts them as the voters speak).
+std::array<int, 2> shown_tally(const sim::CouncilView& view, const CouncilState& state) {
+    std::array<int, 2> t{};
+    if (state.stage >= CouncilStage::vote_cast && state.stage != CouncilStage::finished) {
+        return state.outcome.tally;
+    }
+    if (state.stage == CouncilStage::vote_menu) {
+        return view.tally;
+    }
+    if (state.stage == CouncilStage::ai_vote) {
+        for (std::size_t i = 0; i <= state.step && i < state.steps.size(); ++i) {
+            const CouncilVoteStep& s = state.steps[i];
+            if (s.choice != 0) {
+                t[static_cast<std::size_t>(s.choice - 1)] += s.weight;
+            }
+        }
+    }
+    return t;
+}
+
 std::string stage_text(const CouncilArt& art, const sim::CouncilView& view, const CouncilState& state) {
     CouncilTextArgs args;
     std::size_t message = 0;
@@ -80,6 +157,19 @@ std::string stage_text(const CouncilArt& art, const sim::CouncilView& view, cons
             message = kJimSpeech;
             args.first = view.candidate[0];
             args.second = view.candidate[1];
+            break;
+        case CouncilStage::ai_vote:
+            if (state.step < state.steps.size()) {
+                const CouncilVoteStep& step = state.steps[state.step];
+                args.number = step.weight;
+                if (step.choice == 0) {
+                    message = kJimAbstained;
+                    args.first = step.empire;
+                } else {
+                    message = kJimVoted;
+                    args.first = view.candidate[static_cast<std::size_t>(step.choice - 1)];
+                }
+            }
             break;
         case CouncilStage::vote_menu:
             message = kJimVoteTitle;
@@ -109,24 +199,6 @@ std::string stage_text(const CouncilArt& art, const sim::CouncilView& view, cons
             return {};
     }
     return fill_council_text(art, view, art.message(message), args);
-}
-
-struct MenuGeometry {
-    render::Rect box{};
-    std::int32_t first_row = 0;
-    render::ParagraphLayout layout{};
-};
-
-MenuGeometry geometry(const CouncilArt& art, const std::string& text, std::size_t rows) {
-    MenuGeometry g;
-    render::ParagraphStyle ps;
-    ps.font = kTextFont;
-    ps.outline_style = 1;
-    g.layout = render::layout_paragraph(*art.fonts, ps, text, kMenuW - 20);
-    const std::int32_t height = g.layout.height() + static_cast<std::int32_t>(rows) * kMenuRow + 16;
-    g.box = {kMenuX, 120, kMenuW, std::max(height, 40)};
-    g.first_row = g.box.y + 8 + g.layout.height() + 6;
-    return g;
 }
 
 }  // namespace
@@ -196,6 +268,10 @@ Expected<std::shared_ptr<const CouncilArt>, std::string> load_council_art(Assets
             return fail(idle.error());
         }
         art->idle[k] = *idle;
+        auto speaking = assets.sprite(kCouncilArchive, race * 6 + kCouncilSpeaking + k);
+        if (speaking) {
+            art->speaking[k] = *speaking;
+        }
     }
     for (std::size_t side = 0; side < 2; ++side) {
         const std::size_t race = static_cast<std::size_t>(std::clamp(view.candidate_race[side], 0, 12));
@@ -232,7 +308,7 @@ Expected<std::shared_ptr<const CouncilArt>, std::string> load_council_art(Assets
 std::vector<std::string> council_menu_rows(const CouncilArt& art, const sim::CouncilView& view, CouncilStage stage) {
     if (stage == CouncilStage::vote_menu) {
         const auto who = [&](std::size_t side) {
-            return view.candidate[side] == view.human ? art.message(kJimYou) : view.candidate_leader[side];
+            return view.candidate[side] == view.human ? art.message(kJimYou) : "  " + view.candidate_leader[side];
         };
         return {who(0), who(1), art.message(kJimAbstain)};
     }
@@ -251,9 +327,13 @@ void draw_council(Surface& surface, const CouncilArt& art, const sim::CouncilVie
     if (art.chamber) {
         surface.draw(*art.chamber, {0, 0});
     }
+    // The voter who speaks now shows the speaking head (frame 0; the original animates it).
+    const bool speaking = state.stage == CouncilStage::ai_vote && state.step < state.steps.size();
+    const int speaker = speaking ? state.steps[state.step].voter : -1;
     for (std::size_t k = 0; k < view.voters.size() && k < kCouncilSeats; ++k) {
-        if (art.idle[k]) {
-            surface.draw(*art.idle[k], {kCouncilSeatAt[k][0], kCouncilSeatAt[k][1]});
+        const auto& head = static_cast<int>(k) == speaker && art.speaking[k] ? art.speaking[k] : art.idle[k];
+        if (head) {
+            surface.draw(*head, {kCouncilSeatAt[k][0], kCouncilSeatAt[k][1]});
         }
     }
     for (std::size_t side = 0; side < 2; ++side) {
@@ -266,50 +346,45 @@ void draw_council(Surface& surface, const CouncilArt& art, const sim::CouncilVie
         return;
     }
     const render::FontSet& fonts = *art.fonts;
-    // The candidates' names with the votes counted for them; the total in the middle.
-    const bool counted = state.stage >= CouncilStage::vote_cast && state.stage != CouncilStage::finished;
-    const std::array<int, 2>& tally = counted ? state.outcome.tally : view.tally;  // with the human's vote once cast
+    // The head line: the candidates with the votes counted for them so far, the total in the middle.
+    const std::array<int, 2> tally = shown_tally(view, state);
     for (std::size_t side = 0; side < 2; ++side) {
-        const std::string name =
-            view.candidate[side] == view.human ? art.message(kJimYou) : view.candidate_leader[side];
-        centred(surface, fonts, 30 + 70 + static_cast<std::int32_t>(side) * 421, 30,
-                std::format("{}  {}", name, tally[side]));
+        const int votes = tally[side];
+        CouncilTextArgs args;
+        args.first = view.candidate[side];
+        args.number = votes;
+        const std::string line = fill_council_text(
+            art, view, art.message(votes < 1 ? kJimNoVotes : (votes == 1 ? kJimOneVote : kJimVotes)), args);
+        draw_line(surface, fonts, kHeadFont, kHeadX + static_cast<std::int32_t>(side) * kHeadStep, kHeadY, line);
     }
-    centred(surface, fonts, 320, 30, std::format("{}", view.total));
+    centred(surface, fonts, kHeadFont, kTotalCx, kHeadY, std::format("{} {}", view.total, art.message(kJimTotal)));
+    // The message at the bottom, or the menu: the last line sits at a fixed place and the others above it.
     const std::string text = stage_text(art, view, state);
     const auto rows = council_menu_rows(art, view, state.stage);
-    const MenuGeometry g = geometry(art, text, rows.size());
-    const render::Rect box = g.box;
-    const render::ParagraphLayout& layout = g.layout;
-    render::ParagraphStyle ps;
-    ps.font = kTextFont;
-    ps.colours[0].fill(nearest(surface, 63, 63, 63));
-    ps.outline_style = 1;
-    surface.pixels().fill_rect(box, 0);
-    const std::uint8_t edge = nearest(surface, 40, 30, 20);
-    for (std::int32_t x = box.x; x < box.x + box.w; ++x) {
-        surface.pixels().put({x, box.y}, edge);
-        surface.pixels().put({x, box.y + box.h - 1}, edge);
+    if (!rows.empty()) {
+        const std::int32_t top = first_row_top(rows.size());
+        render::draw_text(surface.pixels(), fonts, style_of(surface, kBodyFont, false, 0), {kMenuX, top - kMenuPitch},
+                          text, nullptr);
+        const std::int32_t lit = state.hover >= 0 ? state.hover : 0;
+        for (std::size_t i = 0; i < rows.size(); ++i) {
+            render::draw_text(surface.pixels(), fonts,
+                              style_of(surface, kBodyFont, static_cast<std::int32_t>(i) == lit, 0),
+                              {kMenuX, top + static_cast<std::int32_t>(i) * kMenuPitch}, rows[i], nullptr);
+        }
+        return;
     }
-    for (std::int32_t y = box.y; y < box.y + box.h; ++y) {
-        surface.pixels().put({box.x, y}, edge);
-        surface.pixels().put({box.x + box.w - 1, y}, edge);
-    }
-    for (std::size_t i = 0; i < layout.lines.size(); ++i) {
-        render::ParagraphLayout one = layout;
-        one.lines = {layout.lines[i]};
-        one.style.colours = ps.colours;
-        render::draw_paragraph(surface.pixels(), fonts, one,
-                               {box.x + 10, box.y + 8 + static_cast<std::int32_t>(i) * layout.pitch}, nullptr);
-    }
-    for (std::size_t i = 0; i < rows.size(); ++i) {
-        const std::int32_t y = g.first_row + static_cast<std::int32_t>(i) * kMenuRow;
-        centred(surface, fonts, 320, y, rows[i], static_cast<std::int32_t>(i) == state.hover);
+    const std::vector<std::string> lines = wrapped(art, text);
+    for (std::size_t i = 0; i < lines.size(); ++i) {
+        const std::int32_t y =
+            kBodyLastTop - kBodyPitch * (static_cast<std::int32_t>(lines.size()) - 1 - static_cast<std::int32_t>(i));
+        centred(surface, fonts, kBodyFont, kBodyCx, y, lines[i]);
     }
 }
 
 CouncilScreen::CouncilScreen(sim::CouncilView view, std::shared_ptr<const CouncilArt> art, Outcome outcome, Done done)
-    : view_(std::move(view)), art_(std::move(art)), outcome_(std::move(outcome)), done_(std::move(done)) {}
+    : view_(std::move(view)), art_(std::move(art)), outcome_(std::move(outcome)), done_(std::move(done)) {
+    state_.steps = vote_steps(view_);
+}
 
 Transition CouncilScreen::choose(std::size_t row) {
     if (state_.stage == CouncilStage::vote_menu) {
@@ -332,7 +407,13 @@ Transition CouncilScreen::advance() {
             state_.stage = CouncilStage::speech;
             break;
         case CouncilStage::speech:
-            state_.stage = CouncilStage::vote_menu;
+            state_.step = 0;
+            state_.stage = state_.steps.empty() ? CouncilStage::vote_menu : CouncilStage::ai_vote;
+            break;
+        case CouncilStage::ai_vote:
+            if (++state_.step >= state_.steps.size()) {
+                state_.stage = CouncilStage::vote_menu;
+            }
             break;
         case CouncilStage::vote_cast:
             state_.stage = state_.outcome.winner >= 0 ? CouncilStage::result : CouncilStage::no_result;
@@ -353,8 +434,8 @@ Transition CouncilScreen::handle(const InputEvent& event) {
     const auto rows = council_menu_rows(*art_, view_, state_.stage);
     const bool menu = !rows.empty();
     if (event.type == InputEvent::Type::mouse_move && menu) {
-        const MenuGeometry g = geometry(*art_, stage_text(*art_, view_, state_), rows.size());
-        state_.hover = event.pos.y >= g.first_row ? (event.pos.y - g.first_row) / kMenuRow : -1;
+        const std::int32_t rel = event.pos.y - first_row_top(rows.size()) + 2;
+        state_.hover = rel >= 0 ? rel / kMenuPitch : -1;
         if (state_.hover >= static_cast<std::int32_t>(rows.size())) {
             state_.hover = -1;
         }

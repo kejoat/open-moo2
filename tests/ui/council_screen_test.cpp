@@ -29,6 +29,7 @@ ui::InputEvent digit(char c) {
 sim::CouncilView view() {
     sim::CouncilView v;
     v.candidate = {1, 2};
+    v.candidate_votes = {5, 3};
     v.candidate_leader = {"A", "B"};
     v.human = 0;
     return v;
@@ -40,7 +41,7 @@ struct Fixture {
     int answer = -1;
     std::shared_ptr<ui::CouncilArt> art = std::make_shared<ui::CouncilArt>();
     ui::CouncilScreen make(sim::CouncilOutcome outcome) {
-        art->text.assign(0x1C - 0x0F + 1, "x");
+        art->text.assign(0x1C - 0x0B + 1, "x");
         return ui::CouncilScreen(
             view(), art, [outcome](int) { return outcome; },
             [this](int v, int a) {
@@ -61,6 +62,11 @@ TEST_CASE("council screen: no result ends the meeting after the vote and one mor
     CHECK(screen.handle(click()).kind == ui::Transition::Kind::stay);
     CHECK(screen.state().stage == ui::CouncilStage::speech);
     screen.handle(click());
+    // The two candidates vote for themselves (or abstain) one after the other, the head line counts as they speak.
+    CHECK(screen.state().stage == ui::CouncilStage::ai_vote);
+    CHECK(screen.state().steps.size() == 2);
+    screen.handle(click());
+    screen.handle(click());
     CHECK(screen.state().stage == ui::CouncilStage::vote_menu);
     screen.handle(digit('3'));  // abstain
     CHECK(screen.state().stage == ui::CouncilStage::vote_cast);
@@ -79,8 +85,10 @@ TEST_CASE("council screen: a result asks for the answer; refusing is reported wi
     sim::CouncilOutcome win;
     win.winner = 1;
     auto screen = f.make(win);
-    screen.handle(click());
-    screen.handle(click());
+    for (int i = 0; i < 4; ++i) {  // opening, statements, two votes
+        screen.handle(click());
+    }
+    CHECK(screen.state().stage == ui::CouncilStage::vote_menu);
     screen.handle(digit('1'));  // the first candidate
     CHECK(screen.state().vote == 0);
     screen.handle(click());
@@ -98,15 +106,15 @@ TEST_CASE("council screen: a result asks for the answer; refusing is reported wi
 
 TEST_CASE("council screen: the menu rows name the candidates, the human is called by the 'you' text", "[ui][council]") {
     ui::CouncilArt art;
-    art.text.assign(0x1C - 0x0F + 1, "t");
-    art.text[ui::kJimYou - 0x0F] = "you";
-    art.text[ui::kJimAbstain - 0x0F] = "abstain";
+    art.text.assign(0x1C - 0x0B + 1, "t");
+    art.text[ui::kJimYou - 0x0B] = "you";
+    art.text[ui::kJimAbstain - 0x0B] = "abstain";
     sim::CouncilView v = view();
     v.candidate = {0, 2};
     const auto rows = ui::council_menu_rows(art, v, ui::CouncilStage::vote_menu);
     REQUIRE(rows.size() == 3);
     CHECK(rows[0] == "you");
-    CHECK(rows[1] == "B");
+    CHECK(rows[1] == "  B");  // the leader name with two leading blanks
     CHECK(rows[2] == "abstain");
     CHECK(ui::council_menu_rows(art, v, ui::CouncilStage::answer_menu).size() == 2);
     CHECK(ui::council_menu_rows(art, v, ui::CouncilStage::opening).empty());
