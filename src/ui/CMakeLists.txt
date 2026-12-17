@@ -12,6 +12,8 @@ openmoo2_add_module(ui
         src/planets_list_screen.cpp
         src/message_box.cpp
         src/build_screen.cpp
+        src/design_info.cpp
+        src/refit_popup.cpp
         src/wrapped_text.cpp
         src/leaders_screen.cpp
         src/audience_screen.cpp

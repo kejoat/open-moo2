@@ -9,6 +9,7 @@
 #include "openmoo2/core/game_format.hpp"
 #include "openmoo2/render/paragraph.hpp"
 #include "openmoo2/sim/building_rules.hpp"
+#include "openmoo2/ui/refit_popup.hpp"
 #include "openmoo2/ui/wrapped_text.hpp"
 
 namespace openmoo2::ui {
@@ -366,6 +367,13 @@ Expected<std::shared_ptr<const BuildScreenArt>, std::string> load_build_screen_a
     for (const std::int16_t q : view.queue) {
         describe(q);
     }
+    if (view.design_buttons && view.refit_known) {
+        if (auto refit = load_refit_popup_art(assets, view)) {
+            art->refit_popups = *refit;
+        } else {
+            fail(refit.error());
+        }
+    }
     if (auto confirm = load_confirm_box_art(assets)) {
         art->confirm = *confirm;
     } else {
@@ -597,10 +605,58 @@ Transition BuildScreen::notice(BuildNotice n) {
         case BuildNotice::no_refit:
             number = 0x244;
             break;
+        case BuildNotice::refit_queue_full:
+            number = 0x189;
+            break;
         case BuildNotice::none:
             break;
     }
     return Transition::push(std::make_unique<NoticeBoxScreen>(art_->notice, art_->fonts, art_->texts.e_string(number)));
+}
+
+Transition BuildScreen::open_refit() {
+    if (!art_ || !art_->refit_popups) {
+        return Transition::stay();
+    }
+    state_.design_mode = false;
+    editor_.stop_repeat();
+    popup_view_ = std::make_shared<const sim::BuildScreenView>(view_);
+    return Transition::push(std::make_unique<RefitShipScreen>(
+        popup_view_, art_->refit_popups, [this](std::size_t ship, bool pool) { return refit_chosen(ship, pool); }));
+}
+
+// The first popup chose a ship: the second lists the designs of its hull class; without one the original goes to the
+// design screen (not modelled: the popup closes).
+Transition BuildScreen::refit_chosen(std::size_t ship, bool officer_to_pool) {
+    const sim::RefitShip& s = popup_view_->refit_ships[ship];
+    const bool any = std::ranges::any_of(popup_view_->refit_designs,
+                                         [&](const sim::RefitDesign& d) { return d.named && d.hull == s.hull; });
+    if (!any) {
+        return Transition::pop();
+    }
+    return Transition::replace(std::make_unique<RefitDesignScreen>(
+        popup_view_, art_->refit_popups, ship,
+        [this, ship, officer_to_pool](int slot) { return design_chosen(ship, officer_to_pool, slot); },
+        [this]() { return Transition::pop(); }));
+}
+
+// The second popup chose a design: the refit item goes into the queue (the sim applies it at OK).
+Transition BuildScreen::design_chosen(std::size_t ship, bool officer_to_pool, int slot) {
+    const sim::RefitShip& s = popup_view_->refit_ships[ship];
+    const sim::RefitOrder order{
+        .ship = s.ship, .design_slot = static_cast<std::uint8_t>(slot), .officer_to_pool = officer_to_pool};
+    const BuildNotice n = editor_.add_refit(order);
+    if (n == BuildNotice::none) {
+        const auto code = static_cast<std::int16_t>(-(static_cast<int>(s.ship) + 100));
+        // The queue shows the design's name now (the ship takes it) and the refit price as its cost.
+        std::erase_if(view_.ship_names, [&](const auto& p) { return p.first == code; });
+        view_.ship_names.emplace_back(code, popup_view_->refit_designs[static_cast<std::size_t>(slot)].name);
+        std::erase_if(view_.facts, [&](const sim::BuildItemFacts& f) { return f.code == code; });
+        view_.facts.push_back({.code = code, .cost = s.price[static_cast<std::size_t>(slot)], .upkeep = 0});
+    } else {
+        pending_notice_ = 0x189;
+    }
+    return Transition::pop();
 }
 
 Transition BuildScreen::on_ok() {
@@ -695,9 +751,8 @@ Transition BuildScreen::handle(const InputEvent& event) {
         return Transition::stay();
     }
     if (view_.design_buttons && inside(art_->refit, kBuildRefitAt)) {
-        // The refit itself (two popups to pick the ship and the new design) is not modelled; without the technologies
-        // the original answers with its notice.
-        return view_.refit_known ? Transition::stay() : notice(BuildNotice::no_refit);
+        // Without the technologies the original answers with its notice, else the two popups open.
+        return view_.refit_known ? open_refit() : notice(BuildNotice::no_refit);
     }
     if (view_.design_buttons && inside(art_->design, kBuildDesignAt)) {
         state_.design_mode = true;

@@ -126,7 +126,14 @@ void Economy::complete_ship(int c, int code) {
         ships.w8(s, kShipMode, 0);
         bool repeated = false;
         if (mode == kShipModeRefit) {
-            s_.notes.emplace_back("the refit price of a finished refit is not modelled");
+            // The refit is done: the cost field becomes the cost of the ship's (new) design again.
+            if (design_cost_) {
+                std::array<std::uint8_t, 99> design{};
+                for (int k = 0; k < 99; ++k) {
+                    design[static_cast<std::size_t>(k)] = static_cast<std::uint8_t>(ships.u8(s, k));
+                }
+                ships.w16(s, 0x5E, static_cast<std::uint16_t>(design_cost_(ships.i8(s, kShipOwner), design) & 0xFFFF));
+            }
         } else if (col.i16(c, cQueue1) == -10) {
             const int n = create_ship(owner(c), 0, c, count_names_);
             if (n != -1) {

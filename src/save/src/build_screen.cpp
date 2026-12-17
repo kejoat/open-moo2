@@ -12,6 +12,7 @@ namespace openmoo2::save {
 namespace {
 
 constexpr int kFirstShipCode = -100;
+constexpr std::size_t kLeaderNameBytes = 15;  // the leader record starts with the name text
 
 SaveError failure(std::string_view name, std::string message) {
     return SaveError{.code = SaveErrorCode::value_out_of_range,
@@ -43,6 +44,14 @@ Expected<sim::BuildScreenView, SaveError> to_build_screen_view(const SaveFile& s
     }
     const Planet& planet = save.planets[save.colonies[colony].planet];
     view->star_name = save.stars[planet.star].name;
+    for (sim::RefitShip& ship : view->refit_ships) {
+        if (ship.officer >= 0 && ship.officer < sim::kLeaderSlotCount) {
+            const auto record = state->leaders.record(ship.officer);
+            for (std::size_t i = 0; i < kLeaderNameBytes && i < record.size() && record[i] != 0; ++i) {
+                ship.officer_name.push_back(static_cast<char>(record[i]));
+            }
+        }
+    }
     view->planet_numeral = roman_planet_number(view->planet_place);
     for (const std::int16_t q : view->queue) {
         if (q <= kFirstShipCode) {

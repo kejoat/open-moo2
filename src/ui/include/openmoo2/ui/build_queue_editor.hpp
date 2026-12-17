@@ -16,12 +16,13 @@ namespace openmoo2::ui {
 // The original's refusal notices of an edit (E string numbers in build_screen.cpp), or none.
 enum class BuildNotice : std::uint8_t {
     none,
-    queue_full,     // no empty slot left
-    bought_locked,  // the first item was bought this turn and cannot be changed
-    enough_bases,   // building 11 queued for every free planet already
-    not_buildable,  // the colony cannot build the item now
-    no_free_ship,   // the empire has no free ship record for another new ship item
-    no_refit,       // REFIT before the technologies behind it are researched
+    queue_full,        // no empty slot left
+    bought_locked,     // the first item was bought this turn and cannot be changed
+    enough_bases,      // building 11 queued for every free planet already
+    not_buildable,     // the colony cannot build the item now
+    no_free_ship,      // the empire has no free ship record for another new ship item
+    no_refit,          // REFIT before the technologies behind it are researched
+    refit_queue_full,  // no empty slot for a refit (a different text than the other items)
 };
 
 class BuildQueueEditor {
@@ -50,6 +51,9 @@ public:
     void stop_repeat() noexcept { repeat_mode_ = false; }
     void toggle_autobuild() { autobuild_ = !autobuild_; }
     void drop_pick() noexcept { picked_ = -1; }
+    // A refit the popups chose: its item goes into the queue like any other (repeat mode applies); the order goes
+    // with the command while the item stays in the queue.
+    BuildNotice add_refit(const sim::RefitOrder& refit);
 
     // Items that never finish because another item stands behind them: trade goods, housing and repeat markers
     // before a real item (the original asks whether to delete them on OK). The first such slot, or -1.
@@ -77,6 +81,8 @@ private:
     std::uint16_t bought_ = 0;
     int free_ship_records_ = 0;
     int committed_ships_ = 0;  // queue items that already hold a ship record when the screen opens
+    std::vector<std::int16_t> committed_codes_{};
+    std::vector<sim::RefitOrder> refits_{};
     int picked_ = -1;
     bool repeat_mode_ = false;
 };

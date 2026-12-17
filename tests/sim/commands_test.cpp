@@ -319,6 +319,61 @@ TEST_CASE("commands: the build queue takes what the build screen could have put 
         CHECK(s.ships.u8(5, 0x11) == 4);
         CHECK(s.ships.u16(5, 0x5E) == 67);
     }
+    SECTION("a refit takes the design into the ship, marks it being refitted and needs the popups' conditions") {
+        TurnState s = small_state();
+        s.players.w16(kPlayer, 0x324, 1);  // one design, a shipyard
+        s.players.w8(kPlayer, 0x5A0, 1);
+        const char name[] = "Raider";
+        for (std::size_t i = 0; i < sizeof(name); ++i) {
+            s.players.w8(kPlayer, 0x326 + static_cast<int>(i), static_cast<std::uint8_t>(name[i]));
+        }
+        s.players.w8(kPlayer, 0x326 + 0x10, 1);  // hull class 1
+        s.players.w8(kPlayer, 0x326 + 0x5C, 7);
+        s.ships.w8(4, 0x63, kPlayer);  // an old ship of the empire in orbit at the colony's star (star 0)
+        s.ships.w8(4, 0x5D, kPlayer);
+        s.ships.w8(4, 0x64, 0);
+        s.ships.w16(4, 0x65, 0);
+        s.ships.w8(4, 0x10, 1);
+        s.ships.w8(4, 0x5C, 3);
+        s.ships.w16(4, 0x5E, 50);
+        s.ships.w16(4, 0x74, 0xFFFF);
+        const auto refit_queue = [&](int ship, int slot, bool pool = false) {
+            SetBuildQueue order{.colony = kColony,
+                                .items = {static_cast<std::int16_t>(-(ship + 100)), -1, -1, -1, -1, -1, -1},
+                                .autobuild = false,
+                                .refits = {{.ship = static_cast<std::uint16_t>(ship),
+                                            .design_slot = static_cast<std::uint8_t>(slot),
+                                            .officer_to_pool = pool}}};
+            return Command{.player = kPlayer, .order = order};
+        };
+        // Without the two technologies behind REFIT the order is refused and nothing changes.
+        const TurnState before = s;
+        CHECK(apply_command(s, rules, refit_queue(4, 0)).refusal == CommandRefusal::bad_refit);
+        CHECK(same_tables(s, before));
+        s.players.w8(kPlayer, 0xDA, 3);
+        s.players.w8(kPlayer, 0xDB, 3);
+        s.ships.w8(4, 0x5C, 0x2C);  // the special unit cannot be refitted
+        CHECK(apply_command(s, rules, refit_queue(4, 0)).refusal == CommandRefusal::bad_refit);
+        s.ships.w8(4, 0x5C, 3);
+        s.ships.w8(4, 0x5D, kPlayer + 1);  // a captured ship cannot either
+        CHECK(apply_command(s, rules, refit_queue(4, 0)).refusal == CommandRefusal::bad_refit);
+        s.ships.w8(4, 0x5D, kPlayer);
+        CHECK(apply_command(s, rules, refit_queue(4, 1)).refusal == CommandRefusal::bad_refit);  // empty slot
+        s.ships.w8(4, 0x10, 0);                                                                  // another hull class
+        CHECK(apply_command(s, rules, refit_queue(4, 0)).refusal == CommandRefusal::bad_refit);
+        s.ships.w8(4, 0x10, 1);
+        s.ships.w8(4, 0x64, 6);  // already waiting in a queue
+        CHECK(apply_command(s, rules, refit_queue(4, 0)).refusal == CommandRefusal::bad_refit);
+        s.ships.w8(4, 0x64, 0);
+        REQUIRE(apply_command(s, rules, refit_queue(4, 0)).ok());
+        CHECK(queue_of(s)[0] == -104);
+        CHECK(s.ships.u8(4, 0x64) == 4);  // being refitted
+        CHECK(s.ships.u8(4, 0x00) == 'R');
+        CHECK(s.ships.u8(4, 0x5C) == 7);             // the design's bytes
+        CHECK(s.players.u8(kPlayer, 0x515) == 'R');  // design slot 5 holds the chosen design
+        CHECK(s.ships.u16(4, 0x63) == kPlayer);
+        CHECK(s.ships.u16(4, 0x5E) >= 0);
+    }
     SECTION("a bought first item stays first; a refused order changes nothing") {
         TurnState s = small_state();
         REQUIRE(apply_command(s, rules, buy()).ok());

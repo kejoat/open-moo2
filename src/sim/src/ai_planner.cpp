@@ -484,6 +484,23 @@ int Ai::create_ship(int p, int slot, int c) {
     return econ_.create_ship(p, slot, c, env_->tactical_off != 0);
 }
 
+void Ai::refit_ship(int p, int ship, int slot) {
+    sync_design(false);
+    ShipDesign sd = design_routines();
+    const RecordTable design = sd.slot_copy(p, slot);
+    const int old_cost = s_.ships.i16(ship, 0x5E);
+    const std::int64_t new_cost = sd.cost_of_design(p, design);
+    for (int k = 0; k < kDesignSize; ++k) {  // the popup copies the chosen design into the scratch slot first
+        s_.players.w8(p, kPDesign5 + k, design.u8(0, k));
+    }
+    for (int k = 0; k < kDesignSize; ++k) {
+        s_.ships.w8(ship, k, design.u8(0, k));
+    }
+    s_.ships.w8(ship, 0x64, 4);
+    s_.ships.w16(ship, 0x5E,
+                 static_cast<int>(sd.refit_price(s_.ships.u8(ship, 0x10), static_cast<int>(new_cost), old_cost)));
+}
+
 // The colony ship (kind 1) or transport (kind 2) design the planner builds goes into the empire's design slot 5.
 void Ai::load_support_design(int p, int kind) {
     auto& pl = s_.players;

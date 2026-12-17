@@ -1,0 +1,487 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+#include "openmoo2/ui/refit_popup.hpp"
+
+#include <algorithm>
+#include <format>
+
+#include "openmoo2/core/game_format.hpp"
+#include "openmoo2/ui/design_info.hpp"
+
+namespace openmoo2::ui {
+namespace {
+
+constexpr std::string_view kRefitArchive = "REFITPUP.LBX";
+constexpr std::size_t kShipFrameEntry = 0;
+constexpr std::size_t kScrollUpEntry = 1;
+constexpr std::size_t kScrollDownEntry = 2;
+constexpr std::size_t kCancelEntry = 3;
+constexpr std::size_t kDesignFrameEntry = 4;
+constexpr std::string_view kShipsArchive = "SHIPS.LBX";
+constexpr std::size_t kShipsPerColour = 50;
+constexpr std::size_t kTechHullName = 542;
+
+constexpr std::size_t kEOfficerQuestion = 0x212;
+constexpr std::size_t kECapturedShip = 0x23D;
+constexpr std::size_t kENoYard = 0x23E;
+constexpr std::size_t kESpecialUnit = 0x23F;
+constexpr std::size_t kEGotoDesign = 0x320;
+constexpr std::size_t kEPickDesign = 0x321;
+constexpr std::size_t kEGotoHint = 0x322;
+constexpr std::size_t kEWrongSize = 0x323;
+constexpr std::size_t kEShortNoYard = 0x18B;    // text in a cell: no yard
+constexpr std::size_t kEShortCaptured = 0xD8;      // text in a cell: captured ship
+constexpr std::size_t kEShortSpecialUnit = 0x16A;  // text in a cell: the special unit
+constexpr std::size_t kHCrewFirst = 138;           // + crew level
+
+constexpr std::int32_t kRefitCells = kRefitColumns * kRefitRows;
+constexpr std::int32_t kRefitStep = 5;  // a click on an arrow scrolls one row of the grid
+
+}  // namespace
+
+std::size_t refit_ship_entry(std::uint8_t colour, std::uint8_t picture) noexcept {
+    return static_cast<std::size_t>(colour) * kShipsPerColour + picture;
+}
+
+render::Rect refit_cell_rect(int k) noexcept {
+    const std::int32_t col = k % kRefitColumns;
+    const std::int32_t row = k / kRefitColumns;
+    return {kRefitGridAt.x + col * kRefitCellPitchX, kRefitGridAt.y + row * kRefitCellPitchY, kRefitCellWidth,
+            kRefitCellHeight};
+}
+
+render::Rect refit_design_row_rect(int row) noexcept {
+    // The fields split a 179 / 8 pixel pitch (the original's integer arithmetic).
+    const std::int32_t top = ((row + 1) * 179) / 8 + 49;
+    const std::int32_t bottom = ((row + 2) * 179) / 8 + 48;
+    return {kRefitDesignRowX, top, 478 - kRefitDesignRowX + 1, bottom - top + 1};
+}
+
+Expected<std::shared_ptr<const RefitPopupArt>, std::string> load_refit_popup_art(Assets& assets,
+                                                                                 const sim::BuildScreenView& view) {
+    auto art = std::make_shared<RefitPopupArt>();
+    std::string error;
+    const auto load = [&](std::string_view archive, std::size_t entry,
+                          std::size_t frame = 0) -> std::shared_ptr<const render::Sprite> {
+        auto s = assets.sprite(archive, entry, frame);
+        if (!s) {
+            if (error.empty()) {
+                error = std::format("refit popups: {}", s.error());
+            }
+            return nullptr;
+        }
+        return *s;
+    };
+    art->ship_frame = load(kRefitArchive, kShipFrameEntry);
+    art->design_frame = load(kRefitArchive, kDesignFrameEntry);
+    art->cancel[0] = load(kRefitArchive, kCancelEntry, 0);
+    art->cancel[1] = load(kRefitArchive, kCancelEntry, 1);
+    // Ship pictures: the picture's colours 1..31 and the two 16-colour ranges at 0xC0 and 0xD0 are replaced by the
+    // gray ramp from 0x51 on (the original's remap before it draws the small ship).
+    for (const sim::RefitShip& s : view.refit_ships) {
+        const std::size_t entry = refit_ship_entry(s.colour, s.picture);
+        if (art->ships.contains(entry)) {
+            continue;
+        }
+        if (auto sprite = load(kShipsArchive, entry)) {
+            render::Sprite copy = *sprite;
+            for (std::uint8_t& v : copy.bytes) {
+                if (v >= 1 && v <= 31) {
+                    v = static_cast<std::uint8_t>(0x50 + v);
+                } else if (v >= 0xC0 && v < 0xD0) {
+                    v = static_cast<std::uint8_t>(0x51 + 2 * (v - 0xC0));
+                } else if (v >= 0xD0 && v < 0xE0) {
+                    v = static_cast<std::uint8_t>(0x51 + 2 * (v - 0xD0));
+                }
+            }
+            art->ships.emplace(entry, std::make_shared<const render::Sprite>(std::move(copy)));
+        }
+    }
+    if (auto f = assets.fonts()) {
+        art->fonts = *f;
+    } else if (error.empty()) {
+        error = std::format("refit popups: {}", f.error());
+    }
+    if (auto e = assets.e_strings()) {
+        art->texts.e = *e;
+    } else if (error.empty()) {
+        error = std::format("refit popups: {}", e.error());
+    }
+    if (auto h = assets.h_strings()) {
+        art->texts.h = *h;
+    } else if (error.empty()) {
+        error = std::format("refit popups: {}", h.error());
+    }
+    if (auto t = assets.tech_names()) {
+        art->texts.tech = *t;
+        for (std::size_t k = 0; k < 5; ++k) {
+            art->hull_names.push_back(kTechHullName + k < (*t)->size() ? (**t)[kTechHullName + k] : std::string{});
+        }
+    } else if (error.empty()) {
+        error = std::format("refit popups: {}", t.error());
+    }
+    if (auto confirm = load_confirm_box_art(assets)) {
+        art->confirm = *confirm;
+    } else if (error.empty()) {
+        error = confirm.error();
+    }
+    if (auto notice = load_notice_box_art(assets)) {
+        art->notice = *notice;
+    } else if (error.empty()) {
+        error = notice.error();
+    }
+    static_cast<void>(kScrollUpEntry);
+    static_cast<void>(kScrollDownEntry);
+    if (!error.empty()) {
+        return Unexpected<std::string>{error};
+    }
+    return std::shared_ptr<const RefitPopupArt>{std::move(art)};
+}
+
+namespace {
+
+using Colours = std::array<std::uint8_t, formats::kFontColourSlots>;
+// The colour sets of the colony font (slots 0..2; the glyph bodies use slot 1): the original's three tables.
+constexpr Colours kSetDim{0xF4, 0xF9, 0xF8, 0, 0, 0, 0, 0};
+constexpr Colours kSetNormal{0xF5, 0xFD, 0xFC, 0, 0, 0, 0, 0};
+constexpr Colours kSetBright{0xF4, 0x85, 0x84, 0, 0, 0, 0, 0};
+constexpr Colours kSetRed{0xF4, 0x85, 0x84, 0, 0, 0, 0, 0};
+
+render::TextStyle style_of(std::size_t font, const Colours& colours) {
+    render::TextStyle ts;
+    ts.font = font;
+    ts.colours = colours;
+    ts.outline_style = 1;
+    ts.outline_colour = 0;
+    return ts;
+}
+
+void put(Surface& surface, const render::FontSet& fonts, const render::TextStyle& ts, render::Point at,
+         std::string_view text) {
+    render::draw_text(surface.pixels(), fonts, ts, at, text, nullptr);
+}
+void put_centred(Surface& surface, const render::FontSet& fonts, const render::TextStyle& ts, std::int32_t centre,
+                 std::int32_t top, std::string_view text) {
+    put(surface, fonts, ts, {centre - render::text_width(fonts, ts, text) / 2, top}, text);
+}
+void put_right(Surface& surface, const render::FontSet& fonts, const render::TextStyle& ts, std::int32_t right,
+               std::int32_t top, std::string_view text) {
+    put(surface, fonts, ts, {right - render::text_width(fonts, ts, text), top}, text);
+}
+
+void draw_scroll_bar(Surface& surface, std::size_t count, std::size_t first) {
+    if (count < static_cast<std::size_t>(kRefitCells)) {
+        return;
+    }
+    const auto n = static_cast<std::int32_t>(count);
+    const auto f = static_cast<std::int32_t>(first);
+    const std::int32_t rounded = (n + 5) / 5 * 5;
+    const std::int32_t y1 = kRefitBarTop + f * kRefitBarSpan / n;
+    const std::int32_t y2 = kRefitBarTop + (f + kRefitCells) * kRefitBarSpan / rounded;
+    auto& fb = surface.pixels();
+    for (std::int32_t y = y1; y <= y2; ++y) {
+        for (std::int32_t x = kRefitBarX1; x <= kRefitBarX2; ++x) {
+            fb.put({x, y}, 0xE5);
+        }
+    }
+    for (std::int32_t x = kRefitBarX1; x <= kRefitBarX2; ++x) {
+        fb.put({x, y1}, 0xE6);
+        fb.put({x, y2}, 0xE4);
+    }
+    for (std::int32_t y = y1; y <= y2; ++y) {
+        fb.put({kRefitBarX1, y}, 0xE6);
+        fb.put({kRefitBarX2, y}, 0xE4);
+    }
+    for (const std::int32_t y : {kRefitBarTop, 0x194}) {
+        for (const std::int32_t x : {kRefitBarX1, kRefitBarX2}) {
+            fb.put({x, y}, 0x50);
+        }
+    }
+}
+
+}  // namespace
+
+void draw_refit_ship_popup(Surface& surface, const RefitPopupArt& art, const sim::BuildScreenView& view,
+                           const RefitShipState& state) {
+    surface.clear_clip();
+    if (art.ship_frame) {
+        surface.draw(*art.ship_frame, kRefitFrameAt);
+    }
+    if (art.cancel[state.cancel_hover ? 1 : 0]) {
+        surface.draw(*art.cancel[state.cancel_hover ? 1 : 0], kRefitCancelAt);
+    }
+    const render::FontSet& fonts = *art.fonts;
+    draw_scroll_bar(surface, view.refit_ships.size(), state.first);
+    for (int k = 0; k < kRefitCells; ++k) {
+        const std::size_t index = state.first + static_cast<std::size_t>(k);
+        if (index >= view.refit_ships.size()) {
+            break;
+        }
+        const sim::RefitShip& s = view.refit_ships[index];
+        const render::Rect cell = refit_cell_rect(k);
+        if (const auto it = art.ships.find(refit_ship_entry(s.colour, s.picture)); it != art.ships.end()) {
+            const render::Sprite& sprite = *it->second;
+            surface.draw(sprite, {cell.x + 27 - sprite.size.w / 2, cell.y + 28 - sprite.size.h / 2});
+        }
+        // A ship that cannot be refitted says why in the cell: the yard rule first, then captured ships, then the
+        // special unit.
+        std::size_t why = 0;
+        if (!s.buildable) {
+            why = kEShortNoYard;
+        } else if (s.captured) {
+            why = kEShortCaptured;
+        } else if (s.special_unit) {
+            why = kEShortSpecialUnit;
+        }
+        if (why != 0) {
+            const std::string text = art.texts.e_string(why);
+            const render::TextStyle ts = style_of(2, kSetRed);
+            put_centred(surface, fonts, ts, cell.x + cell.w / 2, cell.y + cell.h / 2 - fonts.faces[2].height / 2, text);
+        }
+    }
+    if (state.hover >= 0 && static_cast<std::size_t>(state.hover) < view.refit_ships.size() &&
+        static_cast<std::size_t>(state.hover) >= state.first) {
+        const sim::RefitShip& s = view.refit_ships[static_cast<std::size_t>(state.hover)];
+        DesignInfoHeader header;
+        std::string crew = art.texts.h_string(kHCrewFirst + std::min<std::size_t>(s.crew_level, 4));
+        header.text = s.officer < 1 ? std::format("{} : {}", s.name, crew)
+                                    : std::format("{} : {} - {}", s.name, s.officer_name, crew);
+        draw_design_info(surface, *art.fonts, art.texts, s.design, kRefitInfoAt, &header);
+    }
+}
+
+void draw_refit_design_popup(Surface& surface, const RefitPopupArt& art, const sim::BuildScreenView& view,
+                             const RefitDesignState& state) {
+    surface.clear_clip();
+    if (art.design_frame) {
+        surface.draw(*art.design_frame, kRefitFrameAt);
+    }
+    if (art.cancel[state.cancel_hover ? 1 : 0]) {
+        surface.draw(*art.cancel[state.cancel_hover ? 1 : 0], kRefitCancelAt);
+    }
+    const render::FontSet& fonts = *art.fonts;
+    const sim::RefitShip* ship = state.ship < view.refit_ships.size() ? &view.refit_ships[state.ship] : nullptr;
+    const auto set_of = [&](int row) -> const Colours& {
+        const bool match = ship != nullptr && view.refit_designs[static_cast<std::size_t>(row)].hull == ship->hull;
+        const bool hover = state.hover == row;
+        return match ? (hover ? kSetBright : kSetNormal) : kSetDim;
+    };
+    // Title: "pick design for <ship>".
+    if (ship != nullptr) {
+        const std::string title =
+            format_game_text(art.texts.e_string(kEPickDesign), std::array<FormatArg, 1>{std::string_view{ship->name}});
+        put_centred(surface, fonts, style_of(4, kSetNormal), kRefitDesignColonX, 20, title);
+    }
+    for (int row = 0; row < 5; ++row) {
+        const sim::RefitDesign& d = view.refit_designs[static_cast<std::size_t>(row)];
+        if (!d.named) {
+            continue;
+        }
+        const render::TextStyle ts = style_of(4, set_of(row));
+        const std::int32_t y = ((row + 1) * 179) / 8 + 49;
+        put(surface, fonts, ts, {kRefitDesignNameX, y}, d.name);
+        put_centred(surface, fonts, ts, kRefitDesignColonX, y, ":");
+        const std::string hull = d.hull < art.hull_names.size() ? art.hull_names[d.hull] : std::string{};
+        put_right(surface, fonts, ts, kRefitDesignHullX, y, hull);
+    }
+    {
+        const render::TextStyle ts = style_of(4, state.hover == 5 ? kSetBright : kSetNormal);
+        put_centred(surface, fonts, ts, kRefitDesignColonX, (7 * 179) / 8 + 49, art.texts.e_string(kEGotoDesign));
+    }
+    if (state.hover >= 0 && state.hover < 5 && view.refit_designs[static_cast<std::size_t>(state.hover)].named) {
+        draw_design_info(surface, fonts, art.texts, view.refit_designs[static_cast<std::size_t>(state.hover)].record,
+                         kRefitInfoAt, nullptr);
+    } else if (state.hover == 5) {
+        // The hint: wrapped to the box, every line centred, the block centred in the box (font 4).
+        const render::TextStyle ts = style_of(4, kSetNormal);
+        std::vector<std::string> lines;
+        std::string current;
+        std::string rest = art.texts.e_string(kEGotoHint);
+        std::size_t pos = 0;
+        while (pos < rest.size()) {
+            const std::size_t end = std::min(rest.find(' ', pos), rest.size());
+            const std::string word = rest.substr(pos, end - pos);
+            const std::string trial = current.empty() ? word : current + " " + word;
+            if (!current.empty() && render::text_width(fonts, ts, trial) > kRefitInfoWidth) {
+                lines.push_back(current);
+                current = word;
+            } else {
+                current = trial;
+            }
+            pos = end + 1;
+        }
+        if (!current.empty()) {
+            lines.push_back(current);
+        }
+        const render::FontFace& face = fonts.faces[4];
+        const std::int32_t pitch = face.height + face.vspace;
+        const std::int32_t height = pitch * (static_cast<std::int32_t>(lines.size()) - 1) + face.height;
+        std::int32_t y = kRefitInfoAt.y + (kRefitInfoHeight - height) / 2;
+        for (const std::string& line : lines) {
+            put_centred(surface, fonts, ts, kRefitInfoAt.x + kRefitInfoWidth / 2 + 2, y, line);
+            y += pitch;
+        }
+    }
+}
+
+// ---- the screens -----------------------------------------------------------------------------------------------
+
+RefitShipScreen::RefitShipScreen(std::shared_ptr<const sim::BuildScreenView> view,
+                                 std::shared_ptr<const RefitPopupArt> art, Chosen chosen)
+    : view_(std::move(view)), art_(std::move(art)), chosen_(std::move(chosen)) {}
+
+void RefitShipScreen::draw(Surface& surface) {
+    draw_refit_ship_popup(surface, *art_, *view_, state_);
+}
+
+Transition RefitShipScreen::handle(const InputEvent& event) {
+    const auto notice = [&](std::size_t number) {
+        return Transition::push(
+            std::make_unique<NoticeBoxScreen>(art_->notice, art_->fonts, art_->texts.e_string(number)));
+    };
+    const auto cancel_rect = [&] {
+        return art_->cancel[0]
+                   ? render::Rect{kRefitCancelAt.x, kRefitCancelAt.y, art_->cancel[0]->size.w, art_->cancel[0]->size.h}
+                   : render::Rect{};
+    };
+    if (event.type == InputEvent::Type::mouse_move) {
+        state_.hover = -1;
+        state_.cancel_hover = cancel_rect().contains(event.pos);
+        for (int k = 0; k < kRefitCells; ++k) {
+            const std::size_t index = state_.first + static_cast<std::size_t>(k);
+            if (index < view_->refit_ships.size() && refit_cell_rect(k).contains(event.pos)) {
+                state_.hover = static_cast<int>(index);
+            }
+        }
+        return Transition::stay();
+    }
+    if (event.type == InputEvent::Type::key_down) {
+        return event.key == Key::escape ? Transition::pop() : Transition::stay();
+    }
+    if (event.type != InputEvent::Type::mouse_down) {
+        return Transition::stay();
+    }
+    if (event.button == MouseButton::right) {
+        return Transition::pop();
+    }
+    if (event.button != MouseButton::left) {
+        return Transition::stay();
+    }
+    if (cancel_rect().contains(event.pos)) {
+        return Transition::pop();
+    }
+    const auto count = view_->refit_ships.size();
+    if (kRefitScrollDown.contains(event.pos)) {
+        if (state_.first + 15 < count) {
+            state_.first = std::min(state_.first + kRefitStep, (count + 4) / 5 * 5 - 15);
+        }
+        return Transition::stay();
+    }
+    if (kRefitScrollUp.contains(event.pos)) {
+        state_.first = state_.first >= kRefitStep ? state_.first - kRefitStep : 0;
+        return Transition::stay();
+    }
+    for (int k = 0; k < kRefitCells; ++k) {
+        const std::size_t index = state_.first + static_cast<std::size_t>(k);
+        if (index >= count || !refit_cell_rect(k).contains(event.pos)) {
+            continue;
+        }
+        const sim::RefitShip& s = view_->refit_ships[index];
+        // The original's order: the special unit, the yard rule, captured ships; then the question about a leader.
+        if (s.special_unit) {
+            return notice(kESpecialUnit);
+        }
+        if (!s.buildable) {
+            return notice(kENoYard);
+        }
+        if (s.captured) {
+            return notice(kECapturedShip);
+        }
+        if (s.officer >= 0 && art_->confirm) {
+            const std::string text = format_game_text(art_->texts.e_string(kEOfficerQuestion),
+                                                      std::array<FormatArg, 1>{std::string_view{s.officer_name}});
+            return Transition::push(std::make_unique<ConfirmBoxScreen>(
+                art_->confirm, art_->fonts, text, [this, index](bool yes) { pending_ = {index, yes}; }));
+        }
+        return chosen_(index, false);
+    }
+    return Transition::stay();
+}
+
+Transition RefitShipScreen::tick() {
+    if (pending_) {
+        const auto [index, pool] = *pending_;
+        pending_.reset();
+        return chosen_(index, pool);
+    }
+    return Transition::stay();
+}
+
+RefitDesignScreen::RefitDesignScreen(std::shared_ptr<const sim::BuildScreenView> view,
+                                     std::shared_ptr<const RefitPopupArt> art, std::size_t ship, Chosen chosen,
+                                     std::function<Transition()> design_screen)
+    : view_(std::move(view)),
+      art_(std::move(art)),
+      chosen_(std::move(chosen)),
+      design_screen_(std::move(design_screen)) {
+    state_.ship = ship;
+}
+
+void RefitDesignScreen::draw(Surface& surface) {
+    draw_refit_design_popup(surface, *art_, *view_, state_);
+}
+
+Transition RefitDesignScreen::handle(const InputEvent& event) {
+    const auto cancel_rect = [&] {
+        return art_->cancel[0]
+                   ? render::Rect{kRefitCancelAt.x, kRefitCancelAt.y, art_->cancel[0]->size.w, art_->cancel[0]->size.h}
+                   : render::Rect{};
+    };
+    if (event.type == InputEvent::Type::mouse_move) {
+        state_.hover = -1;
+        state_.cancel_hover = cancel_rect().contains(event.pos);
+        for (int row = 0; row < 5; ++row) {
+            if (view_->refit_designs[static_cast<std::size_t>(row)].named &&
+                refit_design_row_rect(row).contains(event.pos)) {
+                state_.hover = row;
+            }
+        }
+        if (refit_design_row_rect(5).contains(event.pos)) {
+            state_.hover = 5;
+        }
+        return Transition::stay();
+    }
+    if (event.type == InputEvent::Type::key_down) {
+        return event.key == Key::escape ? Transition::pop() : Transition::stay();
+    }
+    if (event.type != InputEvent::Type::mouse_down) {
+        return Transition::stay();
+    }
+    if (event.button == MouseButton::right) {
+        return Transition::pop();
+    }
+    if (event.button != MouseButton::left) {
+        return Transition::stay();
+    }
+    if (cancel_rect().contains(event.pos)) {
+        return Transition::pop();
+    }
+    if (refit_design_row_rect(5).contains(event.pos)) {
+        return design_screen_ ? design_screen_() : Transition::pop();
+    }
+    const sim::RefitShip& ship = view_->refit_ships[state_.ship];
+    for (int row = 0; row < 5; ++row) {
+        const sim::RefitDesign& d = view_->refit_designs[static_cast<std::size_t>(row)];
+        if (!d.named || !refit_design_row_rect(row).contains(event.pos)) {
+            continue;
+        }
+        if (d.hull == ship.hull) {
+            return chosen_(row);
+        }
+        return Transition::push(
+            std::make_unique<NoticeBoxScreen>(art_->notice, art_->fonts, art_->texts.e_string(kEWrongSize)));
+    }
+    return Transition::stay();
+}
+
+}  // namespace openmoo2::ui

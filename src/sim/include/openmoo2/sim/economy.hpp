@@ -9,6 +9,7 @@
 // compared with the model (original/tools/economy.py) and with the original byte for byte.
 #include <array>
 #include <cstdint>
+#include <functional>
 #include <string>
 #include <utility>
 #include <vector>
@@ -178,6 +179,10 @@ public:
         crew_experience_ = crew_experience;
         count_names_ = count_names;
     }
+    // The ship design routine's cost of a 99-byte design for an empire (the original recomputes the cost field of a
+    // ship whose refit is done); without it that field stays as it is.
+    using DesignCost = std::function<int(int player, const std::array<std::uint8_t, 99>& design)>;
+    void set_design_cost(DesignCost cost) { design_cost_ = std::move(cost); }
     // The two printf-style formats of the ship name option (the player's own texts: name and counter, with and without
     // a space between); empty keeps the defaults "%s %d" and "%s%d". Only %s and %d are understood.
     void set_ship_name_formats(std::string first, std::string second) {
@@ -239,6 +244,7 @@ private:
     std::string name_format_short_{};
     bool spy_routine_ = false;
     bool building_routines_ = false;
+    DesignCost design_cost_{};
 };
 
 // Removes every queue slot of colony `c` that holds `item` (0xB206F; building items): the slots behind move up, the

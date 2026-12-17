@@ -84,6 +84,8 @@ struct BuildScreenTexts {
 // without industry (docs/re/build-screen.md "Selection panel").
 [[nodiscard]] std::int32_t build_time_turns(std::int32_t cost, std::int32_t industry) noexcept;
 
+struct RefitPopupArt;
+
 struct BuildScreenArt {
     std::shared_ptr<const ColonyScreenArt> colony{};  // the landscape layers under the frame
     std::optional<formats::PalettePart> frame_palette{};
@@ -104,6 +106,7 @@ struct BuildScreenArt {
     std::map<std::int16_t, std::string> descriptions{};  // by queue code: the item descriptions, preloaded
     std::shared_ptr<const ConfirmBoxArt> confirm{};
     std::shared_ptr<const NoticeBoxArt> notice{};
+    std::shared_ptr<const RefitPopupArt> refit_popups{};  // the REFIT popups (loaded when the screen has the buttons)
 };
 
 // Loads the art and the texts for `view` over the colony `colony_view` (its landscape). Errors name the archive, the
@@ -156,12 +159,16 @@ public:
 
 private:
     Transition on_ok();
+    Transition open_refit();
+    Transition refit_chosen(std::size_t ship, bool officer_to_pool);
+    Transition design_chosen(std::size_t ship, bool officer_to_pool, int slot);
     Transition notice(BuildNotice notice);
     bool finish(bool commit);  // false: the command was refused, the screen stays open
     // CANCEL, Escape and a right click: first leave a mode (design / repeat / picked slot), then the screen.
     void cancel();
 
     sim::BuildScreenView view_;
+    std::shared_ptr<const sim::BuildScreenView> popup_view_{};  // the view the REFIT popups read (a copy)
     std::shared_ptr<const BuildScreenArt> art_;
     Commit commit_;
     Buy buy_;

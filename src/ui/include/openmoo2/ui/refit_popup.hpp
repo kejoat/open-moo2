@@ -1,0 +1,139 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+#pragma once
+// The two popups of the build screen's REFIT button (docs/re/build-screen.md "REFIT"), Classic presentation: "select
+// ship to refit" (a 5 x 3 grid of the ships waiting at the star, a scroll bar, CANCEL) and "pick design" (the empire's
+// design slots with their hull class names, "go to design screen", CANCEL). Both show the design data of the thing
+// under the pointer in the text box below. The popups only choose; the choice becomes a sim::RefitOrder in the build
+// queue editor and the SetBuildQueue command applies it.
+#include <array>
+#include <cstdint>
+#include <functional>
+#include <map>
+#include <memory>
+#include <optional>
+#include <string>
+#include <string_view>
+#include <vector>
+
+#include "openmoo2/core/expected.hpp"
+#include "openmoo2/render/geometry.hpp"
+#include "openmoo2/render/sprite.hpp"
+#include "openmoo2/sim/build_screen_view.hpp"
+#include "openmoo2/ui/assets.hpp"
+#include "openmoo2/ui/build_screen.hpp"
+#include "openmoo2/ui/message_box.hpp"
+#include "openmoo2/ui/screen.hpp"
+
+namespace openmoo2::ui {
+
+// Positions of the popups (640 x 480, the original's coordinates).
+inline constexpr render::Point kRefitFrameAt{147, 6};
+inline constexpr render::Point kRefitCancelAt{274, 440};
+inline constexpr render::Point kRefitGridAt{161, 49};  // first cell
+inline constexpr std::int32_t kRefitCellPitchX = 60;
+inline constexpr std::int32_t kRefitCellPitchY = 61;
+inline constexpr std::int32_t kRefitCellWidth = 55;
+inline constexpr std::int32_t kRefitCellHeight = 56;
+inline constexpr std::int32_t kRefitColumns = 5;
+inline constexpr std::int32_t kRefitRows = 3;
+inline constexpr render::Point kRefitShipCentre{188, 77};  // centre of the picture in the first cell
+inline constexpr render::Rect kRefitScrollUp{468, 46, 11, 20};
+inline constexpr render::Rect kRefitScrollDown{469, 407, 9, 19};
+inline constexpr std::int32_t kRefitBarX1 = 468;  // the bar's thumb x range
+inline constexpr std::int32_t kRefitBarX2 = 478;
+inline constexpr std::int32_t kRefitBarTop = 69;
+inline constexpr std::int32_t kRefitBarSpan = 335;
+inline constexpr render::Point kRefitInfoAt{168, 248};
+inline constexpr std::int32_t kRefitInfoWidth = 305;
+inline constexpr std::int32_t kRefitInfoHeight = 169;
+inline constexpr std::int32_t kRefitDesignRowX = 161;  // mouse field x range 161..478
+inline constexpr std::int32_t kRefitDesignNameX = 183;
+inline constexpr std::int32_t kRefitDesignColonX = 320;
+inline constexpr std::int32_t kRefitDesignHullX = 458;  // right edge of the hull class name
+
+struct RefitPopupArt {
+    std::shared_ptr<const render::Sprite> ship_frame{};    // REFITPUP.LBX 0
+    std::shared_ptr<const render::Sprite> design_frame{};  // REFITPUP.LBX 4
+    std::array<std::shared_ptr<const render::Sprite>, 2> cancel{};
+    std::map<std::size_t, std::shared_ptr<const render::Sprite>> ships{};  // by SHIPS.LBX entry, colours remapped
+    std::shared_ptr<const render::FontSet> fonts{};
+    BuildScreenTexts texts{};
+    std::vector<std::string> hull_names{};  // the five hull class names (player data)
+    std::shared_ptr<const ConfirmBoxArt> confirm{};
+    std::shared_ptr<const NoticeBoxArt> notice{};
+};
+
+// Loads the art for the ships and designs `view` lists. Errors name the archive, entry and problem.
+[[nodiscard]] Expected<std::shared_ptr<const RefitPopupArt>, std::string> load_refit_popup_art(
+    Assets& assets, const sim::BuildScreenView& view);
+
+// SHIPS.LBX entry of a ship picture: its empire's colour * 50 + the picture byte.
+[[nodiscard]] std::size_t refit_ship_entry(std::uint8_t colour, std::uint8_t picture) noexcept;
+
+struct RefitShipState {
+    std::size_t first = 0;  // index of the first ship shown (a multiple of 5)
+    int hover = -1;         // index into the view's ship list (the pointer is over its cell), -1 none
+    bool cancel_hover = false;
+};
+struct RefitDesignState {
+    std::size_t ship = 0;  // index into the view's ship list
+    int hover = -1;        // 0..4 a design row, 5 the "design screen" line, -1 none
+    bool cancel_hover = false;
+};
+
+// Draws a popup over what is on the surface (the build screen); separate from the screens for tests and captures.
+void draw_refit_ship_popup(Surface& surface, const RefitPopupArt& art, const sim::BuildScreenView& view,
+                           const RefitShipState& state);
+void draw_refit_design_popup(Surface& surface, const RefitPopupArt& art, const sim::BuildScreenView& view,
+                             const RefitDesignState& state);
+
+// The field of grid cell `k` (0..14) of the page.
+[[nodiscard]] render::Rect refit_cell_rect(int k) noexcept;
+// The mouse field of design row `row` (0..4) or of the "design screen" line (5).
+[[nodiscard]] render::Rect refit_design_row_rect(int row) noexcept;
+
+// First popup: a click on a ship runs the original's checks (notices, the question about the ship's leader) and then
+// calls `chosen(ship index, officer_to_pool)`; the popup closes. CANCEL / Escape / right click close it too.
+class RefitShipScreen final : public Screen {
+public:
+    using Chosen = std::function<Transition(std::size_t ship, bool officer_to_pool)>;
+    RefitShipScreen(std::shared_ptr<const sim::BuildScreenView> view, std::shared_ptr<const RefitPopupArt> art,
+                    Chosen chosen);
+    [[nodiscard]] std::string_view name() const noexcept override { return "refit-ships"; }
+    [[nodiscard]] bool opaque() const noexcept override { return false; }
+    Transition handle(const InputEvent& event) override;
+    Transition tick() override;
+    void draw(Surface& surface) override;
+    [[nodiscard]] const RefitShipState& state() const noexcept { return state_; }
+
+private:
+    std::shared_ptr<const sim::BuildScreenView> view_;
+    std::shared_ptr<const RefitPopupArt> art_;
+    Chosen chosen_;
+    RefitShipState state_{};
+    std::optional<std::pair<std::size_t, bool>> pending_{};  // the answer to the question about the ship's leader
+};
+
+// Second popup: a click on a design of the ship's hull class calls `chosen(slot)`; another hull class answers with the
+// notice; the "design screen" line calls `design_screen()`.
+class RefitDesignScreen final : public Screen {
+public:
+    using Chosen = std::function<Transition(int slot)>;
+    RefitDesignScreen(std::shared_ptr<const sim::BuildScreenView> view, std::shared_ptr<const RefitPopupArt> art,
+                      std::size_t ship, Chosen chosen, std::function<Transition()> design_screen = {});
+    [[nodiscard]] std::string_view name() const noexcept override { return "refit-designs"; }
+    [[nodiscard]] bool opaque() const noexcept override { return false; }
+    Transition handle(const InputEvent& event) override;
+    void draw(Surface& surface) override;
+    [[nodiscard]] const RefitDesignState& state() const noexcept { return state_; }
+
+private:
+    std::shared_ptr<const sim::BuildScreenView> view_;
+    std::shared_ptr<const RefitPopupArt> art_;
+    Chosen chosen_;
+    std::function<Transition()> design_screen_;
+    RefitDesignState state_{};
+};
+
+}  // namespace openmoo2::ui
