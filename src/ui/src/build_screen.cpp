@@ -14,6 +14,9 @@
 namespace openmoo2::ui {
 namespace {
 
+constexpr render::Point kBuildSpyCentre{244, 56};
+constexpr std::int16_t kDesignSlotFirst = -50;  // queue codes -50 .. -99 are the empire's design slots
+
 constexpr std::string_view kBuildArchive = "COLBLDG.LBX";
 constexpr std::size_t kFrameEntry = 0;
 constexpr std::size_t kCancelEntry = 1;
@@ -311,6 +314,7 @@ Expected<std::shared_ptr<const BuildScreenArt>, std::string> load_build_screen_a
     art->repeat = load(kBuildArchive, kRepeatEntry, 0);
     art->repeat_on = load(kBuildArchive, kRepeatEntry, 1);
     art->trade_goods_picture = load("COLONY2.LBX", 7);
+    art->spy_picture = load("RACEICON.LBX", static_cast<std::size_t>(colony_view.owner_race) * 13 + 11);
     if (auto f = assets.fonts()) {
         art->fonts = *f;
     } else {
@@ -381,7 +385,7 @@ Expected<std::shared_ptr<const BuildScreenArt>, std::string> load_build_screen_a
 namespace {
 
 void draw_lists(Surface& surface, const BuildScreenArt& art, const sim::BuildScreenView& view,
-                const BuildQueueEditor& editor) {
+                const BuildScreenState& state, const BuildQueueEditor& editor) {
     const render::FontSet& fonts = *art.fonts;
     const auto buildings = build_building_list(art.texts, view);
     {
@@ -402,7 +406,10 @@ void draw_lists(Surface& surface, const BuildScreenArt& art, const sim::BuildScr
         if (ships[i].code == sim::kQueueGap) {
             continue;
         }
-        const render::TextStyle ts = make_style(fonts, font, ships[i].dim ? kDim : kBright);
+        // In DESIGN mode every design slot is bright, buildable or not (seen on the original).
+        const bool design_slot = ships[i].code <= kDesignSlotFirst && ships[i].code > kDesignSlotFirst - 50;
+        const render::TextStyle ts =
+            make_style(fonts, font, ships[i].dim && !(state.design_mode && design_slot) ? kDim : kBright);
         draw_left(surface, fonts, ts, {kBuildRightX, kBuildListTop + pitch * static_cast<std::int32_t>(i)},
                   art.texts.item_name(view, ships[i].code), kBuildRightWidth);
     }
@@ -462,6 +469,12 @@ void draw_selection(Surface& surface, const BuildScreenArt& art, const sim::Buil
         surface.set_clip(kWholeScreen);
         surface.draw(*art.trade_goods_picture, kBuildItemPictureAt);
     }
+    if (code == sim::kQueueSpy && art.spy_picture) {
+        // Centred at (244, 56) (the original's centred draw: half the width and height off the point).
+        surface.set_clip(kWholeScreen);
+        surface.draw(*art.spy_picture, {kBuildSpyCentre.x - art.spy_picture->size.w / 2,
+                                        kBuildSpyCentre.y - art.spy_picture->size.h / 2});
+    }
     if (const auto it = art.descriptions.find(code); it != art.descriptions.end()) {
         // Font 3 with one pixel between glyphs, lines 15 apart, justified (checked against captures).
         render::TextStyle text_style = make_style(fonts, 3, kBright);
@@ -513,14 +526,31 @@ void draw_build_screen(Surface& surface, const BuildScreenArt& art, const sim::B
                                                std::array<FormatArg, 1>{std::string_view{art.texts.planet_name(view)}});
     draw_centred(surface, *art.fonts, make_style(*art.fonts, 3, kBright), kBuildTitleCentreX, kBuildTitleTop, title,
                  kBuildTitleWidth);
-    draw_lists(surface, art, view, editor);
+    draw_lists(surface, art, view, state, editor);
     draw_queue(surface, art, view, editor);
     draw_selection(surface, art, view, editor, state);
     draw_buttons(surface, art, view, editor);
 }
 
-BuildScreen::BuildScreen(sim::BuildScreenView view, std::shared_ptr<const BuildScreenArt> art, Commit commit, Buy buy)
-    : view_(std::move(view)), art_(std::move(art)), commit_(std::move(commit)), buy_(std::move(buy)), editor_(view_) {}
+BuildScreen::BuildScreen(sim::BuildScreenView view, std::shared_ptr<const BuildScreenArt> art, Commit commit, Buy buy,
+                         Switch other_colony, OpenDesign open_design)
+    : view_(std::move(view)),
+      art_(std::move(art)),
+      commit_(std::move(commit)),
+      buy_(std::move(buy)),
+      other_colony_(std::move(other_colony)),
+      open_design_(std::move(open_design)),
+      editor_(view_) {}
+
+void BuildScreen::cancel() {
+    if (state_.design_mode || editor_.repeat_mode() || editor_.picked() >= 0) {
+        state_.design_mode = false;
+        editor_.stop_repeat();
+        editor_.drop_pick();
+        return;
+    }
+    finish(false);
+}
 
 bool BuildScreen::finish(bool commit) {
     if (commit && commit_) {
@@ -563,6 +593,9 @@ Transition BuildScreen::notice(BuildNotice n) {
             break;
         case BuildNotice::no_free_ship:
             number = 0x21A;
+            break;
+        case BuildNotice::no_refit:
+            number = 0x244;
             break;
         case BuildNotice::none:
             break;
@@ -622,8 +655,15 @@ Transition BuildScreen::handle(const InputEvent& event) {
     }
     if (event.type == InputEvent::Type::key_down) {
         if (event.key == Key::escape) {
-            finish(false);
+            cancel();
             return Transition::stay();
+        }
+        if (event.key == Key::character && (event.character == '<' || event.character == '>') && other_colony_) {
+            // The original's '<' steps to the next colony index and '>' to the previous one (its colony search).
+            if (!finish(true)) {
+                return Transition::stay();
+            }
+            return other_colony_(view_.colony, event.character == '<');
         }
         if (event.key == Key::character && event.character == 'b' && buy_) {
             if (!finish(true)) {
@@ -637,7 +677,7 @@ Transition BuildScreen::handle(const InputEvent& event) {
         return Transition::stay();
     }
     if (event.button == MouseButton::right) {
-        finish(false);
+        cancel();
         return Transition::stay();
     }
     if (event.button != MouseButton::left) {
@@ -651,7 +691,17 @@ Transition BuildScreen::handle(const InputEvent& event) {
         return on_ok();
     }
     if (inside(art_->cancel, kBuildCancelAt)) {
-        finish(false);
+        cancel();
+        return Transition::stay();
+    }
+    if (view_.design_buttons && inside(art_->refit, kBuildRefitAt)) {
+        // The refit itself (two popups to pick the ship and the new design) is not modelled; without the technologies
+        // the original answers with its notice.
+        return view_.refit_known ? Transition::stay() : notice(BuildNotice::no_refit);
+    }
+    if (view_.design_buttons && inside(art_->design, kBuildDesignAt)) {
+        state_.design_mode = true;
+        editor_.stop_repeat();
         return Transition::stay();
     }
     if (inside(art_->auto_build, kBuildAutoAt)) {
@@ -659,6 +709,7 @@ Transition BuildScreen::handle(const InputEvent& event) {
         return Transition::stay();
     }
     if (inside(art_->repeat, kBuildRepeatAt)) {
+        state_.design_mode = false;
         editor_.start_repeat();
         return Transition::stay();
     }
@@ -668,14 +719,21 @@ Transition BuildScreen::handle(const InputEvent& event) {
         const auto list = build_building_list(art_->texts, view_);
         const std::int32_t pitch = list_pitch(list.size());
         const auto row = static_cast<std::size_t>((y - kBuildListTop) / pitch);
-        if (row < list.size()) {
+        if (row < list.size() && !state_.design_mode) {
             return notice(editor_.click_building(list[row]));
         }
     } else if (x >= kBuildRightX && x < kBuildRightX + kBuildRightWidth && y >= kBuildListTop) {
         const auto list = build_ship_list(view_, editor_);
         const std::int32_t pitch = list_pitch(list.size());
         const auto row = static_cast<std::size_t>((y - kBuildListTop) / pitch);
-        if (row < list.size()) {
+        if (row < list.size() && state_.design_mode) {
+            // DESIGN mode: only a design slot (codes -50 .. -99) does anything: it opens the design screen.
+            const std::int16_t code = list[row].code;
+            if (code <= kDesignSlotFirst && code > kDesignSlotFirst - 50 && open_design_) {
+                state_.design_mode = false;
+                return open_design_(kDesignSlotFirst - code);
+            }
+        } else if (row < list.size()) {
             return notice(editor_.click_ship(list[row].code));
         }
     } else if (x >= kBuildQueueSlotX && x < kBuildQueueSlotX + kBuildQueueSlotWidth && y >= kBuildQueueSlotTop) {

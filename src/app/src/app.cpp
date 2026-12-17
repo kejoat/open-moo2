@@ -1953,8 +1953,26 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_build_screen(Session& se
         return r.refusal == sim::CommandRefusal::no_free_ship ? 0x21A : 0x1B0;
     };
     auto buy = [&session](std::uint16_t c) { return buy_flow(session, c); };
-    return std::unique_ptr<ui::Screen>{
-        std::make_unique<ui::BuildScreen>(std::move(*view), std::move(*art), std::move(commit), std::move(buy))};
+    auto other = [&session](std::uint16_t from, bool forward) -> ui::Transition {
+        auto screen =
+            open_build_screen(session, session.save ? save::next_colony_of_owner(*session.save, from, forward) : from);
+        if (!screen) {
+            OPENMOO2_LOG_WARN("app", "{}", screen.error());
+            return ui::Transition::pop();
+        }
+        return ui::Transition::replace(std::move(*screen));
+    };
+    // DESIGN: the design screen (read-only) over the build screen, on the slot that was clicked.
+    auto design = [&session](int slot) -> ui::Transition {
+        auto screen = open_ship_design_screen(session, slot);
+        if (!screen) {
+            OPENMOO2_LOG_WARN("app", "{}", screen.error());
+            return ui::Transition::stay();
+        }
+        return ui::Transition::push(std::move(*screen));
+    };
+    return std::unique_ptr<ui::Screen>{std::make_unique<ui::BuildScreen>(
+        std::move(*view), std::move(*art), std::move(commit), std::move(buy), std::move(other), std::move(design))};
 }
 
 Expected<std::unique_ptr<ui::Screen>, std::string> open_colony_screen(Session& session, std::uint16_t colony) {

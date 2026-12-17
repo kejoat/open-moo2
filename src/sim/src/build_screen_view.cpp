@@ -27,6 +27,8 @@ constexpr int kPlayerTechTransport = 0x1D4;
 constexpr int kPlayerTechLargestHull = 0x14E;
 constexpr int kPlayerTechTitan = 0x1D1;
 constexpr int kPlayerTechFreighter = 0x15C;
+constexpr int kPlayerTechRefitA = 0xDA;  // REFIT needs both of these two technologies
+constexpr int kPlayerTechRefitB = 0xDB;
 constexpr int kPlayerDesignBase = 0x326;
 constexpr int kDesignRecordBytes = 99;
 constexpr int kDesignHullClass = 0x10;  // inside a design record; docs/re/ship-design.md
@@ -105,6 +107,7 @@ Expected<BuildScreenView, std::string> build_screen_view(TurnState& state, const
     const bool designs =
         st.players.i16(owner, kPlayerDesignCount) > 0 && st.players.u8(owner, kPlayerShipyardFlag) != 0;
     v.design_buttons = !tactical_off;
+    v.refit_known = flag(kPlayerTechRefitA) && flag(kPlayerTechRefitB);
     if (designs) {
         if (flag(kPlayerTechColonyShip)) {
             add(kQueueColonyShip);

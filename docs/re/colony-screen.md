@@ -147,27 +147,32 @@ the first at (295,162) on the colony's centre line, the next one 50 px left, the
 ids have none; a dark pulsing version replaces the picture while the mouse scans the satellite, static). *Verified:*
 id 40 -> `COLONY.LBX` 11 at (295,162), 239 / 239 colour pixels equal; variant A (ids 3, 8, 40, 41 all present: 40 and 8 are hidden, the list is [3, 41]) -> entry 16 at (295,162) 391 / 391 and entry 9 at (245,162) 820 / 820.
 
-## Decoration: roads and vegetation (numbering verified, placement not reproduced)
+## Decoration: roads and vegetation (verified #196)
 
-- **Roads** (`COLROADS.LBX`, 156 entries). Corner nodes `(a,b)` of the 7 x 7 grid (a,b = 0..6) have up to four road
-  segments (direction `d` = 0..3). The picture index is `d=0: 6a + b` (b 0..5), `d=1: 42 + 7a + b` (a 0..5),
-  `d=2: 84 + 6a + b`, `d=3: 120 + 6a + b` (a,b 0..5); a node/direction outside those ranges has no picture. Each node
-  has 29 bytes: u16 picture index per direction, a "present" byte per direction (the flags set below), a "used by the
-  path search" byte. Drawing: the 49 nodes in the back-to-front table at 0xb4d5b ((6,6), (6,5), (5,6), (6,4), ...,
-  (0,0)), for each node the directions in the order 3, 2, 0, 1, a present segment draws `COLROADS[pic]` at (0,0).
-  *Verified:* entries 42 and 49 (d=1, nodes (0,0) and (1,0)) equal the capture; the rest of the roads are mostly blend
-  pixels, which were not compared.
-- **Road flags (`colony_roads_build`, static):** the "link the buildings" step is empty in 1.31 (its path routine is a
-  stub). For every cell `(a,b)` with a building: `rnd(2)` picks which of the two segments at the cell's corner `(a,b)`
-  is set, then two more `rnd(2)`: a result other than 1 sets a segment on the neighbouring corner (a+1,b) /
-  (a,b+1); the two "bridge" flags of the cell are cleared. For every empty cell: if both bridge flags are set, `rnd(2)`
-  clears one; if the corner then has all 4 surrounding segments and a bridge flag, one random segment of those is
-  cleared. A reproduction needs `rnd` calls in exactly this order, **before** the vegetation draws.
-- **Vegetation** (`COLVEGGI.LBX`, 104 entries = 13 types x 8 sizes, 6x15 .. 19x30): for every empty cell a chance
-  depends on the number of surrounding roads and buildings; up to two plants per cell, each with a random place around
-  the cell's centre (`rnd` offsets, bottom-centred drawing). The type follows the planet type (byte +8): types 0, 1, 2,
-  3, 5, 6, 7, 8 and 9 map to fixed or randomly chosen ones of the 13 (code `colony_veggie_type`). Entry = `type * 8 +
-  size`. The vegetation of a cell is drawn right before the building of that cell (see Drawing). Not reproduced.
+Built right after the building grid with the same generator (seeded with the colony index): first the roads, then the plants.
+
+- **Roads** (`COLROADS.LBX`, 156 entries). Corner nodes `(a,b)` of the 7 x 7 grid have two segment families that are ever set
+  in 1.31 (the "link the buildings" step is empty and nothing sets the other two): family 0 = entry `6a + b` (a 0..6, b 0..5),
+  family 1 = entry `42 + 7a + b` (a 0..5, b 0..6). For every cell `(a,b)` row-major with a building: `rnd(2)` = 1 sets
+  family 0 at node (a,b), else family 1 at (a,b); then `rnd(2)` != 1 sets family 0 at (a+1,b); then `rnd(2)` != 1 sets
+  family 1 at (a,b+1). Empty cells draw nothing (their bridge handling never fires). *Verified:* the flags equal the original's
+  memory (11 set segments on the start colony), pictures equal on three saves. Drawing: the 49 nodes by falling `a + b`
+  (a rising within a diagonal), family 0 before 1, each entry a full-screen picture at (0,0), after the backdrop and before
+  the panel. **Quirk (unexplained):** entry 75 (node (4,5), family 1) has its flag set but is never visible on any capture; the
+  remake does not draw it.
+- **Plants** (`COLVEGGI.LBX`, 104 entries = 13 families x 8 sizes). For every **empty** cell row-major: `r = rnd(7)`; the cell
+  gets plants when `r - 2 < roads around the cell` (the four edge segments of the cell: (a,b) both families, (a,b+1) family 0,
+  (a+1,b) family 1), or when it has none and `rnd(buildings + 2)` (a draw whose result does not matter; buildings = ids
+  1..48 of the colony) was made; otherwise nothing. Then for k = 0, 1: `rnd(3) == 1` places a plant: entry =
+  `family * 8 + max(0, rnd(8) - 1 - (a + b) / 2)` (the `rnd(8)` first, then the family: planet type 0: `rnd(2)` 1 -> 5 else 9;
+  1, 2: `rnd(2)` 1 -> 6 else 4; 3: 8; 4: 4; 5: `rnd(4)` 1 -> 7, 2 -> 9, 3 -> 11, else 4; 6: 10; 7: 1; 8, 9: `rnd(4)` 1 -> 12,
+  2 -> 3, 3 -> 0, else 2); the point is the cell centre (mean of corner (a,b) and corner (a+1,b+1), corner table below) plus
+  `rnd(width) - width / 2` in x and `rnd(height) - height / 4` in y. The picture is drawn **bottom-centred** (left = x - width / 2,
+  top = y - height). Drawing: right before the cell's building, **twice** while no building is under the pointer: first with the
+  translucent shadows, then once more skipping the translucent values, so a shadow darkens the ground but not the other
+  plant of the cell. *Verified* pixel for pixel on three saves (all plants of the start colony and of a 28-building colony).
+- **Corner table** (7 x 7 points x, y; 0x17ae24): row a = 0: (316,492) (225,461) (153,428) (96,401) (50,379) (10,361) (-21,348);
+  a = 6: (666,351) (586,336) (517,324) (459,313) (409,304) (360,295) (320,288); the remake's `colony_layout.cpp` holds all 49.
 
 ## Readouts of the top panel (positions verified unless marked)
 

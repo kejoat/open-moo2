@@ -64,4 +64,25 @@ Expected<sim::CommandResult, SaveError> preview_buy(const SaveFile& save, const 
     return sim::preview_buy(*state, rules, viewer, colony);
 }
 
+std::uint16_t next_colony_of_owner(const SaveFile& save, std::uint16_t from, bool forward) {
+    const auto count = static_cast<int>(save.header.colony_slot_high_water);
+    const auto& colonies = save.colonies;
+    if (count <= 0 || from >= colonies.size()) {
+        return from;
+    }
+    const std::uint8_t owner = colonies[from].raw[0];
+    int at = from;
+    for (int guard = 0; guard <= count + 1; ++guard) {
+        at = forward ? (at + 1) % count : (at - 1 < 0 ? count : at - 1);
+        if (at == from) {
+            return from;
+        }
+        if (static_cast<std::size_t>(at) < colonies.size() && colonies[static_cast<std::size_t>(at)].raw[0] == owner &&
+            colonies[static_cast<std::size_t>(at)].raw[6] == 0) {
+            return static_cast<std::uint16_t>(at);
+        }
+    }
+    return from;
+}
+
 }  // namespace openmoo2::save

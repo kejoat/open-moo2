@@ -21,6 +21,7 @@ enum class BuildNotice : std::uint8_t {
     enough_bases,   // building 11 queued for every free planet already
     not_buildable,  // the colony cannot build the item now
     no_free_ship,   // the empire has no free ship record for another new ship item
+    no_refit,       // REFIT before the technologies behind it are researched
 };
 
 class BuildQueueEditor {
@@ -46,6 +47,7 @@ public:
     BuildNotice click_slot(int slot);
     // REPEAT BUILD: the next item added is followed by a repeat marker.
     void start_repeat() { repeat_mode_ = true; }
+    void stop_repeat() noexcept { repeat_mode_ = false; }
     void toggle_autobuild() { autobuild_ = !autobuild_; }
     void drop_pick() noexcept { picked_ = -1; }
 

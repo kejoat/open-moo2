@@ -563,7 +563,13 @@ TEST_CASE("build screen view: the lists, the facts and the numbers of a colony",
     }
     CHECK(spy);
     CHECK(v->design_buttons == false);
+    CHECK(!v->refit_known);
     CHECK(v->building_ids.empty());  // no building technology
+    // REFIT needs both technologies at player +0xDA and +0xDB.
+    s.players.w8(kPlayer, 0xDA, 3);
+    CHECK(!build_screen_view(s, rules, kPlayer, kColony)->refit_known);
+    s.players.w8(kPlayer, 0xDB, 3);
+    CHECK(build_screen_view(s, rules, kPlayer, kColony)->refit_known);
 }
 
 TEST_CASE("build screen view: refusals name the colony; the buy preview changes nothing", "[commands][build]") {
