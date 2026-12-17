@@ -17,6 +17,15 @@ namespace openmoo2::ui {
 namespace {
 
 constexpr render::Point kBuildSpyCentre{244, 56};
+constexpr std::uint8_t kPictureColonyShip =
+    45;  // SHIPS.LBX picture numbers of the automatic designs and the freighters
+constexpr std::uint8_t kPictureOutpostShip = 46;
+constexpr std::uint8_t kPictureTransport = 47;
+constexpr std::uint8_t kPictureFreighter = 48;
+constexpr std::size_t kItemBuildingFrame = 30;  // the per-cell sprite of cell (5, 5): row 5 is odd, so 6 * 5 + 5 - 5
+constexpr int kItemHouseId = 41;                // the house picture the housing item shows
+constexpr render::Point kItemBuildingBottom{244, 93};
+constexpr render::ClipRect kItemWindow{203, 9, 289, 108};
 constexpr render::Point kBuildInfoAt{212, 114};  // the design data of a ship item
 constexpr std::int16_t kDesignSlotFirst = -50;   // queue codes -50 .. -99 are the empire's design slots
 
@@ -398,6 +407,30 @@ Expected<std::shared_ptr<const BuildScreenArt>, std::string> load_build_screen_a
     for (const sim::QueueShip& s : view.queue_ships) {
         icon(s.colour, s.picture);
     }
+    for (const std::uint8_t n : {kPictureColonyShip, kPictureOutpostShip, kPictureTransport, kPictureFreighter}) {
+        icon(view.viewer_colour, n);
+    }
+    // Building pictures of the grid box: the building's sprite of the cell (5, 5) (the housing item uses a house).
+    const auto building = [&](std::int16_t code, int id) {
+        if (art->item_buildings.contains(code)) {
+            return;
+        }
+        const int idv = id - 1;
+        const std::size_t entry = static_cast<std::size_t>(idv % 10) * 36 + kItemBuildingFrame;
+        if (auto sprite = assets.sprite(std::format("BLDG{}.LBX", idv / 10), entry)) {
+            art->item_buildings.emplace(code, *sprite);
+        }
+    };
+    building(sim::kQueueHousing, kItemHouseId);
+    for (const std::int16_t id : view.building_ids) {
+        building(id, id);
+    }
+    building(sim::kColonyBaseBuilding, sim::kColonyBaseBuilding);
+    for (const std::int16_t q : view.queue) {
+        if (q >= 1 && q <= 0x30) {
+            building(q, q);
+        }
+    }
     if (view.design_buttons && view.refit_known) {
         if (auto refit = load_refit_popup_art(assets, view)) {
             art->refit_popups = *refit;
@@ -468,6 +501,35 @@ void draw_queue(Surface& surface, const BuildScreenArt& art, const sim::BuildScr
     }
 }
 
+// The sprite with the bottom centre of its drawn pixels at `at`, translucent values left out, clipped to `window`.
+void draw_bottom_centred(Surface& surface, const render::Sprite& sprite, render::Point at,
+                         const render::ClipRect& window) {
+    std::int32_t x1 = 0x7FFFFFFF;
+    std::int32_t x2 = -1;
+    std::int32_t y2 = -1;
+    for (const render::SpriteRun& run : sprite.runs) {
+        x1 = std::min(x1, run.column);
+        x2 = std::max(x2, run.column + static_cast<std::int32_t>(run.count) - 1);
+        y2 = std::max(y2, run.row);
+    }
+    if (x2 < 0) {
+        return;
+    }
+    const std::int32_t ox = at.x - (x1 + x2 + 1) / 2;
+    const std::int32_t oy = at.y - y2;
+    for (const render::SpriteRun& run : sprite.runs) {
+        for (std::uint32_t i = 0; i < run.count; ++i) {
+            const std::uint8_t v = sprite.bytes[run.offset + i];
+            const std::int32_t x = ox + run.column + static_cast<std::int32_t>(i);
+            const std::int32_t y = oy + run.row;
+            if (v >= 0xF0 || x < window.x1 || x > window.x2 || y < window.y1 || y > window.y2) {
+                continue;
+            }
+            surface.pixels().put({x, y}, v);
+        }
+    }
+}
+
 void draw_selection(Surface& surface, const BuildScreenArt& art, const sim::BuildScreenView& view,
                     const BuildQueueEditor& editor, const BuildScreenState& state) {
     const std::int16_t code = state.hover_code != BuildScreenState::kNoHover
@@ -482,9 +544,12 @@ void draw_selection(Surface& surface, const BuildScreenArt& art, const sim::Buil
     draw_left(surface, fonts, make_style(fonts, 4, kBright), {kBuildPanelX, line_y()}, art.texts.item_name(view, code),
               kBuildPanelTitleWidth);
     line += 2;
-    // The lines of a ship item are set in the smaller font (seen on the captures).
-    const bool ship_item = code <= kDesignSlotFirst && code > kDesignSlotFirst - 5 || code <= -100;
-    render::TextStyle ts = make_style(fonts, ship_item ? 3 : 4, kBright);
+    // The cost lines: trade goods, housing and the spy use the large font; design slots and ships in the queue the
+    // small one with a one-pixel gap and the wrapped-text printer; every other item the small one with its normal gap
+    // (seen on the captures).
+    const bool big_lines = code == sim::kQueueTradeGoods || code == sim::kQueueHousing || code == sim::kQueueSpy;
+    const bool ship_item = (code <= kDesignSlotFirst && code > kDesignSlotFirst - 5) || code <= -100;
+    render::TextStyle ts = make_style(fonts, big_lines ? 4 : 3, kBright);
     if (ship_item) {
         ts.hspace = 1;
     }
@@ -523,6 +588,26 @@ void draw_selection(Surface& surface, const BuildScreenArt& art, const sim::Buil
         surface.set_clip(kWholeScreen);
         surface.draw(*art.spy_picture, {kBuildSpyCentre.x - art.spy_picture->size.w / 2,
                                         kBuildSpyCentre.y - art.spy_picture->size.h / 2});
+    }
+    // The automatic designs and the freighters: the ship picture of their number.
+    {
+        std::uint8_t n = 0;
+        n = code == sim::kQueueColonyShip ? kPictureColonyShip : n;
+        n = code == sim::kQueueOutpostShip ? kPictureOutpostShip : n;
+        n = code == sim::kQueueTransport ? kPictureTransport : n;
+        n = code == sim::kQueueFreighters ? kPictureFreighter : n;
+        if (n != 0) {
+            if (const auto icon = art.ship_icons.find(refit_ship_entry(view.viewer_colour, n));
+                icon != art.ship_icons.end()) {
+                surface.set_clip(kWholeScreen);
+                surface.draw(*icon->second, {kBuildSpyCentre.x - icon->second->size.w / 2,
+                                             kBuildSpyCentre.y - icon->second->size.h / 2});
+            }
+        }
+    }
+    // A building or the housing item: the building's picture, bottom centred in the box.
+    if (const auto it = art.item_buildings.find(code); it != art.item_buildings.end()) {
+        draw_bottom_centred(surface, *it->second, kItemBuildingBottom, kItemWindow);
     }
     // A design slot or a ship in the queue: its small picture and the design data (cost = the item's cost here).
     {

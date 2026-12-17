@@ -108,7 +108,8 @@ struct BuildScreenArt {
     std::map<std::int16_t, std::string> descriptions{};  // by queue code: the item descriptions, preloaded
     std::shared_ptr<const ConfirmBoxArt> confirm{};
     std::shared_ptr<const NoticeBoxArt> notice{};
-    std::map<std::size_t, std::shared_ptr<const render::Sprite>> ship_icons{};  // SHIPS.LBX entries, remapped gray
+    std::map<std::int16_t, std::shared_ptr<const render::Sprite>> item_buildings{};  // by queue code (-3 = housing)
+    std::map<std::size_t, std::shared_ptr<const render::Sprite>> ship_icons{};       // SHIPS.LBX entries, remapped gray
     std::shared_ptr<const RefitPopupArt> refit_popups{};  // the REFIT popups (loaded when the screen has the buttons)
 };
 

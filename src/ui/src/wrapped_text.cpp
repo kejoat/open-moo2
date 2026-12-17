@@ -10,6 +10,8 @@ std::vector<WrappedLine> wrap_text(const render::FontSet& fonts, const render::T
                                    std::int32_t width) {
     const render::FontFace& face = fonts.faces[style.font];
     const std::int32_t space = face.advance[static_cast<std::uint8_t>(' ')];
+    // The gap after the last glyph of a line does not count against the width.
+    const std::int32_t gap = style.hspace.value_or(face.hspace);
     std::vector<std::string> words;
     for (std::size_t i = 0; i < text.size();) {
         while (i < text.size() && (text[i] == ' ' || text[i] == '\n')) {
@@ -31,7 +33,7 @@ std::vector<WrappedLine> wrap_text(const render::FontSet& fonts, const render::T
         std::size_t last = first;
         while (last + 1 < words.size()) {
             const std::int32_t next = line.width + space + render::text_width(fonts, style, words[last + 1]);
-            if (next > width) {
+            if (next - gap > width) {
                 break;
             }
             line.width = next;
