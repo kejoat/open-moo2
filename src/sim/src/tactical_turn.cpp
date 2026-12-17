@@ -300,14 +300,14 @@ int TacticalBattle::play_round() {
     const int dfd = s_.combat.defender_player;
     const int first = dfd == 8 ? dfd : att;
     const int second = dfd == 8 ? att : dfd;
-    s_.fleet_target = -1;
+    s_.fleet_aim = -1;
     side_turn(first, 0);
     if (stopped()) {
         return 0;
     }
     c_.web_turn(second);
     if (winner() == 0) {
-        s_.fleet_target = -1;
+        s_.fleet_aim = -1;
         side_turn(second, 0);
     }
     if (stopped()) {
@@ -315,7 +315,7 @@ int TacticalBattle::play_round() {
     }
     c_.web_turn(first);
     if (winner() == 0) {
-        s_.fleet_target = -1;
+        s_.fleet_aim = -1;
         side_turn(first, 1);
         c_.vortex_turn(first);
     }
@@ -323,7 +323,7 @@ int TacticalBattle::play_round() {
         return 0;
     }
     if (winner() == 0) {
-        s_.fleet_target = -1;
+        s_.fleet_aim = -1;
         side_turn(second, 1);
         c_.vortex_turn(second);
     }

@@ -57,7 +57,7 @@ const std::vector<TacticalValue>& tactical_values() {
         {"round", &T::round, nullptr},
         {"current", &T::current, nullptr},
         {"turn_ptr", &T::turn_ptr, nullptr},
-        {"fleet_target", &T::fleet_target, nullptr},
+        {"fleet_aim", &T::fleet_aim, nullptr},
         {"view_x", &T::view_x, nullptr},
         {"view_y", &T::view_y, nullptr},
         {"initiative", &T::initiative, nullptr},

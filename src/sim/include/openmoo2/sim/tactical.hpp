@@ -89,11 +89,11 @@ struct TacticalState {
     std::array<std::uint8_t, kTacticalSides> side_mode{};     // per side: 0..3, 0xff retreat
     std::array<std::int16_t, kTacticalSides> end_flags{};     // per side: its turn has ended
 
-    int round = 0;          // round counter
-    int current = 0;        // the ship whose turn it is
-    int turn_ptr = 0;       // position in the turn order list
-    int fleet_target = -1;  // the fleet's target this turn
-    int view_x = 0;         // top-left cell of the 32 x 18 view
+    int round = 0;       // round counter
+    int current = 0;     // the ship whose turn it is
+    int turn_ptr = 0;    // position in the turn order list
+    int fleet_aim = -1;  // the fleet's target this turn
+    int view_x = 0;      // top-left cell of the 32 x 18 view
     int view_y = 0;
     std::array<int, 6> layer{};  // screen layer offsets moved by the view (screen only, kept for comparisons)
     int initiative = 0;          // ship initiative option (its round loop is not modelled)
