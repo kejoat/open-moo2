@@ -1217,8 +1217,12 @@ ColonyAttackEnv colony_env(Ctx& c, Ai& ai, AiFleets& fl, EconomyState& st, Colon
             }
         });
     };
-    e.tactical_bombardment = [&c, &ts](const std::vector<int>&, int, BombRecord& rec) {
+    e.tactical_bombardment = [&c, &ts, &st](const std::vector<int>& fleet, int, BombRecord& rec) {
         c.effect("battles", {14, rec[1]});
+        if (c.hooks.tactical_bombardment) {
+            c.hooks.tactical_bombardment(ts, st, fleet, rec);
+            return;
+        }
         ts.notes.emplace_back("the tactical bombardment of colony " + std::to_string(rec[1]) +
                               " (Tactical Combat on) is not ported: no bomb hits");
     };

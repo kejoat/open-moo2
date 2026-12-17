@@ -987,10 +987,12 @@ int with_campaign_combat(EconomyState& st, int num_stars, int tactical_off, cons
     };
     h.has_artemis = [&st](int player, int star) { return (st.stars.u8(star, kStNet) >> (player & 31)) & 1; };
     h.apply_artemis = [&env](int flag) { return env.net_apply(flag); };
-    h.ship_structure = [&cs, &env](int ship, int pct) {
+    h.ship_structure = [&cs, &env, &lend](int ship, int pct) {
         const int owner = cs.ship_tab.i8(ship, kShOwner);
         if (owner <= 9) {
-            return env.design_structure(ship);
+            int v = 0;  // the design helper reads the campaign tables: lent back for the call
+            lend([&] { v = env.design_structure(ship); });
+            return v;
         }
         static constexpr std::array<std::array<int, 2>, 5> kMonster = {
             {{400, 750}, {500, 2500}, {500, 2500}, {300, 1000}, {500, 1500}}};
