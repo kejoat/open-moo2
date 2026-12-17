@@ -1050,7 +1050,8 @@ AudienceReply Diplomacy::audience_answer(int a, int h, I kind) {
     return out;
 }
 
-// ---- the exchange of technologies (0x26BBD, 0x26D19, 0x2755F; docs/re/diplomacy-actions.md "Exchange technology") ----
+// ---- the exchange of technologies (0x26BBD, 0x26D19, 0x2755F; docs/re/diplomacy-actions.md "Exchange technology")
+// ----
 I Diplomacy::swap_ratio(int x, int y, int mode) {
     const I r = rnd(150);
     I v = i16(x, kV827, y) * 20 + (i8(x, kAtt, y) + i8(x, kRep, y) + leader_bonus(x) - difficulty() * 50) + 150;
@@ -1166,6 +1167,5 @@ void Diplomacy::grumpy_reply(int ai, int human, I& message) {
     set16(ai, kV827, human, v);
     set16(human, kV827, ai, v);
 }
-
 
 }  // namespace openmoo2::sim

@@ -30,9 +30,9 @@
 #include "openmoo2/content/paths.hpp"
 #include "openmoo2/content/rule_set.hpp"
 #include "openmoo2/save/save.hpp"
-#include "openmoo2/ui/assets.hpp"
 #include "openmoo2/save/turn_state.hpp"
 #include "openmoo2/sim/commands.hpp"
+#include "openmoo2/ui/assets.hpp"
 
 using namespace openmoo2;
 namespace fs = std::filesystem;
@@ -46,12 +46,13 @@ struct DipCase {
     int msg_before = 0, msg_after = 0;
     std::vector<std::string> orders;
     std::set<int> ignore;
-    // "swaplists SEED COUNT TAKE,.. GIVE,.. [EXTRA]": the exchange lists the original built when the audience opened with the
-    // generator at SEED (checked on the player table before the click).
+    // "swaplists SEED COUNT TAKE,.. GIVE,.. [EXTRA]": the exchange lists the original built when the audience opened
+    // with the generator at SEED (checked on the player table before the click).
     bool has_lists = false;
     std::uint32_t lists_seed = 0;
-    // "setstar S OFF VAL", "setcolony C OFF VAL", "setship S OFF VAL": the pokes made in the live game before the case (applied to the saved
-    // game first); "expectstar S OFF VAL": a star byte the original has after the order (the hand-over marks).
+    // "setstar S OFF VAL", "setcolony C OFF VAL", "setship S OFF VAL": the pokes made in the live game before the case
+    // (applied to the saved game first); "expectstar S OFF VAL": a star byte the original has after the order (the
+    // hand-over marks).
     struct Poke {
         int table = 0;  // 0 star, 1 colony, 2 ship
         int index = 0;

@@ -100,8 +100,8 @@ public:
     }
     DiplomacyLoan(const DiplomacyLoan&) = delete;
     DiplomacyLoan& operator=(const DiplomacyLoan&) = delete;
-    // The technologies `dip` gave an empire since the last call take effect now: the design lists, the star marks and the
-    // empire's colonies and sums (0xE4204). The table and the generator go back to the turn state for it.
+    // The technologies `dip` gave an empire since the last call take effect now: the design lists, the star marks and
+    // the empire's colonies and sums (0xE4204). The table and the generator go back to the turn state for it.
     void gained(const TurnRules& rules, Diplomacy& dip) {
         const std::vector<ResearchEffect> effects = dip.take_tech_effects();
         if (effects.empty()) {
@@ -827,7 +827,6 @@ CommandResult offer_gift(TurnState& ts, const TurnRules& rules, PlayerId player,
     return out;
 }
 
-
 // The audience's "exchange technology" after the player agreed (0x1CB4D): `take` is a technology of the empire that the
 // player may get, `give` the technology the empire wants for it (0 = nothing of the player's is worth as much: the
 // empire is not interested). The lists the menu shows are built with a draw (`Diplomacy::swap_lists`), so the command
@@ -857,8 +856,9 @@ CommandResult exchange_tech(TurnState& ts, const TurnRules& rules, PlayerId play
             const auto gives = dip.tech_offer_list(other, h, 0, kTechMax, false);
             if (o.give != 1 &&
                 std::ranges::none_of(gives, [&](const auto& e) { return e.first == static_cast<int>(o.give); })) {
-                return refuse(CommandRefusal::not_possible,
-                              std::format("technology {} is not one empire {} may give to empire {}", o.give, h, other));
+                return refuse(
+                    CommandRefusal::not_possible,
+                    std::format("technology {} is not one empire {} may give to empire {}", o.give, h, other));
             }
             dip.relation_event(12, h, other, 0);
             dip.gain_tech(h, o.take);
