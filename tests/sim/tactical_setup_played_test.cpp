@@ -118,7 +118,9 @@ void take_unwritten(TacticalState& got, const TacticalState& want) {
     for (int TacticalState::* f :
          {&TacticalState::current, &TacticalState::turn_ptr, &TacticalState::fleet_aim, &TacticalState::side_auto,
           &TacticalState::move_c2, &TacticalState::boarding, &TacticalState::taken, &TacticalState::refresh,
-          &TacticalState::order_snap, &TacticalState::bio_flag, &TacticalState::bio_count, &TacticalState::bomb_flag}) {
+          &TacticalState::order_snap, &TacticalState::bio_flag, &TacticalState::bio_count, &TacticalState::bomb_flag,
+          // the oracle sets both AUTO words at the loop head; a battle decided before its first round keeps 0 here
+          &TacticalState::auto_attacker, &TacticalState::auto_defender}) {
         got.*f = want.*f;
     }
     got.grid = want.grid;

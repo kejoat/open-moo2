@@ -1163,7 +1163,7 @@ std::optional<int> tactical_auto(Ctx& c, Ai& ai, AiFleets& fl, EconomyState& st,
         return std::nullopt;
     }
     int result = setup.result;
-    if (setup.screen) {
+    if (setup.screen && result == 0) {  // the winner check before the loop may end it at once
         TacticalBattle battle(setup.state, *tc.combat, *tc.tactical, tc.pictures, tc.options);
         const TacticalBattle::Outcome out = battle.play(1000);
         if (!battle.unsupported().empty() || out.result == 0) {

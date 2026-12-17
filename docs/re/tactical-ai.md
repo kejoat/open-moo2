@@ -472,7 +472,12 @@ combat, and the save after it. Only the screen is replaced (no-ops patched over 
 the player's own entries, the picture loader the header) plus a few logged stand-ins. `tests/sim/
 tactical_setup_played_test.cpp` (`OPENMOO2_TACTICAL_SETUP_CASES`) runs `run_tactical_battle` on the same saves and
 compares the set-up state (records, globals, random state), the state at the loop end and every byte of the campaign
-tables after the end. Result: RESULTS_PLACEHOLDER The DOSBox capture of the recorded battle (cap-tac3, section 1) gives
+tables after the end. Result (2026-12-17, 97 battles from
+7 saves, seeds 11 and 12): **all 97 set-ups equal** (records, globals, random state; the words the
+set-up leaves to the round loop, the screen's picture pointer and the base names are taken from the original's
+state); 54 battles ended within the budget: **24 of them played by the C++ AUTO battle with the same result, the same
+state at the loop end and the same campaign tables and random state after the end**; the other 30 reach a path the
+round loop does not model (missiles or fighters in flight, sphere weapons) and fall back to the auto-resolve. The DOSBox capture of the recorded battle (cap-tac3, section 1) gives
 the same records, deployment and globals as the C++ set-up from its save, except the screen's picture pointer (+0xC6)
 and the tables the turn's earlier steps change.
 

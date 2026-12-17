@@ -325,7 +325,7 @@ std::optional<int> campaign_tactical_battle(EconomyState& tables, const BattleFi
         return std::nullopt;
     }
     int result = setup.result;
-    if (setup.screen) {
+    if (setup.screen && result == 0) {  // the winner check before the loop may end it at once
         TacticalBattle battle(setup.state, *campaign.combat, *campaign.tactical, campaign.pictures, campaign.options);
         const TacticalBattle::Outcome out = battle.play(1000);
         if (!battle.unsupported().empty() || out.result == 0) {
