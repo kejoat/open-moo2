@@ -17,6 +17,8 @@ C++ port must make the same calls with the same arguments):
 - the tactical battle (0x47939, a human with Tactical Combat on): a result drawn by this tool, no table changes;
 - the human attacker's choice over a beaten colony (the popups 0xCA6A6 and 0xCAB21 of 0xE87D2): an answer drawn by
   this tool among the options the situation allows, written to the case (`colony_answer`), the C++ test replays it;
+- the bombardment with Tactical Combat on (0x42781, the tactical fire routine against the planet, not ported): drawn
+  bomb and biological hits written to the record and to the case (`tactical_bombardment`), replayed by the test;
 - message queue entries (0xEF629), popups, screens and clips (bombing results 0xB4D02, the ground combat screen 0xB7491,
   captured technologies 0x10D0DA, two clips), the colony recalculation of a governor (0xE2D72), the monster wrapper
   (0xF9711), the end-of-combat message (0x40D40), the defender's net (0x3868F, answers "no net"), the Antaran
@@ -75,6 +77,7 @@ LOGGED = {0x77423: ("message_box", (), 0), 0x3FDAA: ("message_box_titled", (), 0
 F_HUMAN_TARGET, F_DRAGON_POPUP, F_TACTICAL, F_STRATEGIC = 0xE7CDB, 0xCC735, 0x47939, 0x40148
 F_MESSAGE, F_ALLOC_FIRST, F_ALLOC_NEXT = 0xEF629, 0x110CEE, 0x110D3C
 F_NET_APPLY, F_COLONY_POPUP, F_BOMBING_POPUP, F_APPLY_BOMB_HITS = 0x3868F, 0xCA6A6, 0xCAB21, 0xDD2F2
+F_TACTICAL_BOMBARDMENT = 0x42781
 TRAMPOLINE = 0x7E80000                  # a page of own code between the heap and the stack
 F_FIELD_APPS, F_APP_FIELD = 0x17590E, 0x17607F    # research fields (0x17 bytes, apps from +0) and apps (0xD bytes)
 HULL_NAMES = 0x17803A                              # name pointers of the hull classes (36-byte records)
@@ -224,6 +227,21 @@ class Runner:
             self.calls.append(("colony_popup", colony, 1 if first else 2, *options, choice))
             return choice
         o.replace(F_COLONY_POPUP, lambda oo, r: colony_choice(oo, r, True), ret_pop=8)
+
+        def tactical_bombardment(oo, r):
+            # Tactical Combat on: ten volleys of the tactical fire routine at the planet (not ported): a drawn
+            # result written to the record (+2 flag, +3 bomb hits, +5 flag, +6 biological hits) and to the case.
+            rec = r["ebx"]
+            bombs = rng.choice((0, 0, 1, 2, 3, 5, 8, 12))
+            bio = rng.choice((0, 0, 0, 1, 2))
+            f2, f5 = (1 if bombs or bio else 0), (1 if bio else 0)
+            oo.w8(rec + 2, f2)
+            oo.w16(rec + 3, bombs)
+            oo.w8(rec + 5, f5)
+            oo.w16(rec + 6, bio)
+            answers.append(("tactical_bombardment", oo.r8(rec + 1), f2, bombs, f5, bio))
+            self.calls.append(("tactical_bombardment", oo.r8(rec), oo.r8(rec + 1), s16(r["edx"]), bombs, bio))
+        o.replace(F_TACTICAL_BOMBARDMENT, tactical_bombardment)
         # The bombing popup applies the bomb and biological hits one by one while it animates them (with draws for
         # the explosions that the remake does not reproduce): the stand-in applies them like 0xDD2F2 (a trampoline
         # calls it with the record in EAX) and then returns the next choice.
@@ -359,8 +377,11 @@ def provoke_battles(save: bytes, rng: random.Random, weaken: bool = False) -> by
                 struct.pack_into("<h", b, r + 0x65, star)
                 struct.pack_into("<h", b, r + 0x67, struct.unpack_from("<h", b, sto + star * 0x71 + 0xF)[0])
                 struct.pack_into("<h", b, r + 0x69, struct.unpack_from("<h", b, sto + star * 0x71 + 0x11)[0])
-                if weaken and b[r + 0x11] == 0 and rng.random() < 0.1:
+                human = b[po + p * 0xEA9 + 0x28] == 0x64
+                if weaken and b[r + 0x11] == 0 and rng.random() < (0.4 if human else 0.1):
                     struct.pack_into("<H", b, r + 0x1C, 0x26)   # the planet-destroying weapon in slot 0
+                elif weaken and human and b[r + 0x11] == 0 and rng.random() < 0.4:
+                    b[r + 0x11] = 2                             # a human transport (the human's invasion)
     if weaken and colonies:
         for i in range(n_ships):     # monsters (sides 10..14) visit a colony now and then
             r = so + i * 0x81
@@ -425,6 +446,9 @@ def main() -> int:
                 after, info = runner.run(before, rng, a.tactical, a.fight)
             except OracleError as e:
                 log.warning("%s: the original did not finish: %s", name, e)
+                runner = Runner(exe, save)          # a stopped run leaves the emulator's stack behind
+                if a.trace:
+                    runner.trace([int(x, 16) for x in a.trace.split(",")])
                 continue
             n_fight = sum(1 for c in info["calls"] if c[0] in ("strategic", "tactical", "combat_message"))
             fights += n_fight

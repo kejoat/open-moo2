@@ -51,7 +51,8 @@ struct BattleCase {
     std::vector<std::uint32_t> draws;
     std::deque<std::array<int, 4>> human;  // star, player, side, colony
     std::deque<int> tactical;
-    std::deque<std::array<int, 3>> colony;  // colony, stage, choice
+    std::deque<std::array<int, 3>> colony;   // colony, stage, choice
+    std::deque<std::array<int, 5>> bombard;  // colony, flag +2, bomb hits, flag +5, biological hits
     std::vector<std::vector<std::string>> calls;
 };
 
@@ -79,6 +80,10 @@ BattleCase read_case(const fs::path& path) {
             std::array<int, 4> a{};
             ls >> a[0] >> a[1] >> a[2] >> a[3];
             c.human.push_back(a);
+        } else if (key == "tactical_bombardment") {
+            std::array<int, 5> a{};
+            ls >> a[0] >> a[1] >> a[2] >> a[3] >> a[4];
+            c.bombard.push_back(a);
         } else if (key == "colony_answer") {
             std::array<int, 3> a{};
             ls >> a[0] >> a[1] >> a[2];
@@ -211,6 +216,20 @@ TEST_CASE("battles: step 25 equals the original's battle search on the oracle ca
             CHECK(a[0] == q.colony);
             CHECK(a[1] == q.stage);
             return a[2];
+        };
+        hooks.tactical_bombardment = [&bc](TurnState&, EconomyState&, const std::vector<int>&, BombRecord& rec) {
+            if (bc.bombard.empty()) {
+                return;
+            }
+            const auto a = bc.bombard.front();
+            bc.bombard.pop_front();
+            CHECK(a[0] == rec[1]);
+            rec[2] = static_cast<std::uint8_t>(a[1]);
+            rec[3] = static_cast<std::uint8_t>(a[2] & 0xFF);
+            rec[4] = static_cast<std::uint8_t>((a[2] >> 8) & 0xFF);
+            rec[5] = static_cast<std::uint8_t>(a[3]);
+            rec[6] = static_cast<std::uint8_t>(a[4] & 0xFF);
+            rec[7] = static_cast<std::uint8_t>((a[4] >> 8) & 0xFF);
         };
         const TurnReport rep = run_turn(ts, *rules, hooks);
         ++run;
