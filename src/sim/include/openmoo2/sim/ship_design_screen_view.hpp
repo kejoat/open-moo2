@@ -17,7 +17,8 @@
 
 namespace openmoo2::sim {
 
-inline constexpr int kDesignScreenSlots = 5;  // the five named design slots; the sixth record (colony ship) never opens the screen in the original
+inline constexpr int kDesignScreenSlots =
+    5;  // the five named design slots; the sixth record (colony ship) never opens the screen in the original
 inline constexpr int kDesignScreenWeaponSlots = 8;
 inline constexpr int kDesignScreenSpecialSlots = 8;
 
