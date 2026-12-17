@@ -167,40 +167,53 @@ TEST_CASE(
         REQUIRE(png->width == 640);
         REQUIRE(png->height == 480);
         const std::size_t last = (*art)->landers.size() - 1;
-        int best = std::numeric_limits<int>::max();
-        std::size_t best_frame = 0;
-        render::Point first{-1, -1};
-        if (kind == "scene") {
-            ui::Surface surface;
-            ui::draw_landing_scene(surface, **art, texts, last);
-            best = differences(surface, *png, ignore, &first);
-            best_frame = last;
-        } else if (kind == "prompt") {
-            for (const bool cursor : {false, true}) {
-                ui::Surface surface;
-                ui::draw_landing_scene(surface, **art, texts, last);
+        const auto render_case = [&](ui::Surface& surface, std::size_t frame, bool cursor) {
+            ui::draw_landing_scene(surface, **art, texts, frame);
+            if (kind == "prompt") {
                 ui::RulerNameState state{.name = star.name, .cursor_on = cursor};
                 ui::draw_home_prompt(surface, **prompt_art, state, ui::kLandingPromptPlace);
-                render::Point at{-1, -1};
-                const int d = differences(surface, *png, ignore, &at);
-                if (d < best) {
-                    best = d;
-                    first = at;
-                }
             }
-        } else {
-            REQUIRE(kind == "frame");
-            for (std::size_t f = 0; f <= last; ++f) {
+        };
+        int best = std::numeric_limits<int>::max();
+        std::size_t best_frame = 0;
+        bool best_cursor = false;
+        render::Point first{-1, -1};
+        REQUIRE((kind == "scene" || kind == "prompt" || kind == "frame"));
+        const std::size_t from = kind == "frame" ? 0 : last;
+        for (std::size_t f = from; f <= last; ++f) {
+            for (const bool cursor : {false, true}) {
+                if (cursor && kind != "prompt") {
+                    continue;
+                }
                 ui::Surface surface;
-                ui::draw_landing_scene(surface, **art, texts, f);
+                render_case(surface, f, cursor);
                 render::Point at{-1, -1};
                 const int d = differences(surface, *png, ignore, &at);
                 if (d < best) {
                     best = d;
                     best_frame = f;
+                    best_cursor = cursor;
                     first = at;
                 }
             }
+        }
+        // OPENMOO2_LANDING_DUMP (a folder): the best picture of each case as <capture name>-remake.png, for a look.
+        if (const std::string dump = content::environment_variable("OPENMOO2_LANDING_DUMP"); !dump.empty()) {
+            ui::Surface surface;
+            render_case(surface, best_frame, best_cursor);
+            const formats::Palette pal = surface.rgb_palette();
+            std::vector<std::uint8_t> rgb(640 * 480 * 3);
+            for (std::size_t i = 0; i < 640 * 480; ++i) {
+                const formats::Rgb colour = pal.colors[surface.pixels().at(
+                    {static_cast<std::int32_t>(i % 640), static_cast<std::int32_t>(i / 640)})];
+                rgb[3 * i] = colour.r;
+                rgb[3 * i + 1] = colour.g;
+                rgb[3 * i + 2] = colour.b;
+            }
+            const auto out = formats::encode_png_rgb(640, 480, rgb);
+            const std::filesystem::path name = content::from_utf8(capture_path).stem();
+            std::ofstream(content::from_utf8(dump) / (name.string() + "-remake.png"), std::ios::binary)
+                .write(reinterpret_cast<const char*>(out.data()), static_cast<std::streamsize>(out.size()));
         }
         INFO("best frame " << best_frame << ", differing pixels " << best << ", first at " << first.x << ","
                            << first.y);
