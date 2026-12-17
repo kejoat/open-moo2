@@ -5,6 +5,9 @@
 // with the original is the data-gated commands_diplomacy_parity_test.cpp.
 #include <catch2/catch_test_macros.hpp>
 #include <filesystem>
+#include <string>
+#include <utility>
+#include <vector>
 
 #include "openmoo2/content/rule_set.hpp"
 #include "openmoo2/sim/commands.hpp"
