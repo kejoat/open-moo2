@@ -234,11 +234,11 @@ def _stack_word(blk: bytes, k: int) -> bool:
 
 # animation, sound and timer state of the screen (the explosion animation, the frame tick 0x19187a, the frame timer);
 # the model does not draw, nothing in the rules reads them (Ghidra VAs)
-SCREEN_ONLY = ((0x17A48E, 2), (0x180FC0, 0x30), (0x1955D0, 0x30), (0x19187A, 2), (0x1B42A8, 4), (0x17C5D8, 1),
+SCREEN_ONLY = ((0x17A48E, 2), (0x180FC0, 0x30), (0x1955D0, 0x1CC), (0x19187A, 2), (0x1B42A8, 4), (0x17C5D8, 1),
                (0x1977C0, 0x10), (0x1A56C8, 0x10), (0x1B3900, 8), (0x1B3A6B, 1),
                (0x1B4294, 8), (0x1A4F20, 0x50),   # + the clip rectangle of the drawing routines, the argument table of the text formatter
-               (0x17A438, 0x3C), (0x1B3598, 0x40), (0x1B3A4C, 8), (0x1B489C, 0x26),   # fighter attack animation (0x3e1a4),
-               (0x195600, 8))   # particle effect state (0x13bec4), damage-number queue (0xa93aa)
+               (0x17A438, 0x3C), (0x1B3598, 0x40), (0x1B3A4C, 8), (0x1B489C, 0x40),   # fighter attack animation (0x3e1a4),
+               )   # particle effect state (0x13bec4); 0x1955d0: the damage-number queue (35 x 13 bytes, 0xa91ad)
 
 
 def _screen_only(lin: int) -> bool:

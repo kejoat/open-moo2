@@ -7,7 +7,7 @@ r"""Writes tests/sim/tactical_cases.inc: generated cases of the tactical battle 
 
 Pure helpers (angle, facing, arcs, the 100-roll damage average, the flight line, the turn direction) get random
 arguments; the computer player's estimates get small invented battles (random ships with beam, torpedo and special
-weapons, no game data) on the memory layout of the model (`tactical_model.py`, verified against the original routine by
+weapons; the played stack battles also with missiles and fighters; no game data) on the memory layout of the model (`tactical_model.py`, verified against the original routine by
 routine), whose rule numbers come from data/rules/classic-1.31/combat.rules like the C++ code's. Each battle is written
 in the text form of the C++ state (`parse_tactical_state`) with the model's answers: ranges, bearings, move costs, hit
 points, expected slot damage, target values, roles, side modes, retreat checks and the legal-move grid.
@@ -45,6 +45,14 @@ def image(tables: dict) -> TM.Mem:
         m.w16(0x175855 + 2 * k + DD, v)
     for a, v in enumerate(tables['combat.armour_bonus'][0]):
         m.w16(0x177642 + a * 0xF + DD, v)
+    for k, v in enumerate(tables['combat.hit_radius'][0]):
+        m.w16(0x175881 + 2 * k + DD, v)
+    for h, (structure, blast) in enumerate(tables['combat.hull_tactical']):
+        m.w16(0x178024 + h * 0x24 + DD, structure)
+        m.w16(0x17802A + h * 0x24 + DD, blast)
+    for kind, row in enumerate(tables['combat.explosion_front']):
+        for f, v in enumerate(row):
+            m.w16(0xAB756 + 0x6000 + 2 * (25 * kind + f) + DD, v & 0xFFFF)
     for k in range(16):
         m.p16(0x191224 + 2 * k, 100)
     m.w32(TM.G_COMBAT + DD, REC_BASE)
@@ -59,10 +67,18 @@ def weapons_of(tables: dict, kinds: tuple) -> list[int]:
     return [w for w, row in enumerate(tables['combat.weapons']) if w > 0 and row[0] in kinds and w != 0x21]
 
 
-def make_battle(rnd: random.Random, tables: dict, near: bool = False) -> tuple[TM.Tactical, list[int]]:
+def make_battle(rnd: random.Random, tables: dict, near: bool = False, stacks: bool = False) -> \
+        tuple[TM.Tactical, list[int]]:
+    """An invented battle; with `stacks` the ships also carry missiles and fighters (with ammunition) and the sides
+    get bomb and beam weapons for their fighters."""
     m = image(tables)
     n = rnd.randrange(3, 6)
-    beams, others = weapons_of(tables, (0,)), weapons_of(tables, (2, 5))
+    beams, others = weapons_of(tables, (0,)), weapons_of(tables, (1, 2, 4, 5) if stacks else (2, 5))
+    if stacks:
+        bombs = weapons_of(tables, (3,))
+        for p in range(9):
+            m.p16(0x191242 + 2 * p, rnd.choice(bombs))
+            m.p16(0x191254 + 2 * p, rnd.choice(beams))
     m.p16(TM.G_COUNT, n)
     m.p16(TM.G_COLONY, -1)
     m.p16(TM.G_ATTACKER, 0)
@@ -115,7 +131,7 @@ def make_battle(rnd: random.Random, tables: dict, near: bool = False) -> tuple[T
                 m.w8(s + 2, cnt)
                 m.w8(s + 3, rnd.randrange(1, 16))
                 m.w16(s + 4, rnd.choice((0, 0, 2, 4, 0x20, 0x40)))
-                m.w16(s + 6, 0)
+                m.w16(s + 6, rnd.randrange(1, 4) if TM.Tactical(m).w_kind(w) in (1, 4) else 0)
                 m.w8(s + 8, rnd.choice((1, 1, 1, 0xFF)))
                 m.w8(s + 9, cnt)
         m.w16(r + 0xAA, rnd.randrange(10, 400))
@@ -184,13 +200,13 @@ def battle_ops(t: TM.Tactical, rnd: random.Random) -> list[str]:
 PICTURES = {0: (40, 8), 1: (40, 8), 2: (60, 10), 3: (150, 12), 4: (180, 20)}
 
 
-def play_case(rnd: random.Random, tables: dict) -> tuple[str, list[str]] | None:
+def play_case(rnd: random.Random, tables: dict, stacks: bool = False) -> tuple[str, list[str]] | None:
     """A whole battle played by the model (both sides AUTO, effects on) on an invented state: the result, the rounds,
-    the random state and the ship records at the end."""
+    the random state and the ship records at the end (with `stacks` also the stack records)."""
     import tactical_cases
     import tactical_play
     tactical_play.MemBattle.effect_picture = lambda self, kind: PICTURES[kind]
-    t, _cells = make_battle(rnd, tables, near=True)
+    t, _cells = make_battle(rnd, tables, near=True, stacks=stacks)
     m = t.m
     n = m.count()
     m.p16(0x1918F6, 1)
@@ -212,15 +228,24 @@ def play_case(rnd: random.Random, tables: dict) -> tuple[str, list[str]] | None:
             s = r + 0x52 + 11 * k
             if m.i16(s) in (0xD, 0x24):
                 m.w16(s, 0)
+        if stacks and m.i16(r + 0xC0) >= m.i16(r + 0xAA):
+            m.w16(r + 0xC0, 0)            # no ship that is dead from the start (the fire loop would never end)
     read = lambda lin, k: bytes(m.b[lin:lin + k])   # noqa: E731
     text, _keep = tactical_cases.state_text(read, PICTURES)
     lines = [ln for ln in text.splitlines() if not (ln.startswith('array grid ') and set(ln.split()[2:]) <= {'-1'})]
+    import combat
     try:
         result, rounds = t.play(40)
-    except NotImplementedError:
+    except (NotImplementedError, combat.ModelFault):    # a path not modelled, or invented values the original faults on
         return None
     ships = ''.join(bytes(m.b[m.rec(i):m.rec(i) + TM.REC]).hex() for i in range(n))
-    return '\n'.join(lines) + '\n', [f'play 40 = {result} {rounds} {m.g32(TM.G_RNG)} {ships}']
+    if not stacks:
+        return '\n'.join(lines) + '\n', [f'play 40 = {result} {rounds} {m.g32(TM.G_RNG)} {ships}']
+    st = bytes(m.b[m.stack(0):m.stack(0) + 300 * 0x1A])
+    if not any(st):
+        return None                       # nothing was launched: not a stack case
+    stack_sum = sum((k + 1) * b for k, b in enumerate(st)) & 0xFFFFFFFF
+    return '\n'.join(lines) + '\n', [f'play_stacks 40 = {result} {rounds} {m.g32(TM.G_RNG)} {ships} {stack_sum}']
 
 
 def pure_ops(rnd: random.Random) -> list[str]:
@@ -277,6 +302,7 @@ def main() -> int:
     ap.add_argument('--seed', type=int, default=1)
     ap.add_argument('-n', type=int, default=6, help='number of invented battles')
     ap.add_argument('--plays', type=int, default=4, help='number of invented battles played to the end')
+    ap.add_argument('--stack-plays', type=int, default=4, help='number of played invented battles with stacks')
     a = ap.parse_args()
     rnd = random.Random(a.seed)
     tables = combat_rules.parse_tables(combat_rules.DEFAULT)
@@ -293,6 +319,12 @@ def main() -> int:
     plays = 0
     while plays < a.plays:
         case = play_case(rnd, tables)
+        if case is not None:
+            battles.append(case)
+            plays += 1
+    plays = 0
+    while plays < a.stack_plays:
+        case = play_case(rnd, tables, stacks=True)
         if case is not None:
             battles.append(case)
             plays += 1
