@@ -567,6 +567,90 @@ planet and queue clearing), the building removal 0x145ea and the damage-record r
   record ends with damage and state "dead"), the attackers won (result 2): result, random state and records equal, loader equal (mask 2).
 - The dumps stay in `local/tmp/combat5/` (own game data, not committed).
 
+## 7h. The winner and a beaten colony (verified 2026-12-17, #187)
+
+`battle_colony_beaten` (0xE87D2) runs after a battle of step 25 that the attacker won against a colony it had chosen as the
+target (and only while the colony still has an owner). Its input is the attacker's ships in orbit after the battle. C++
+`ColonyAttack` / `ColonyLoss` (`src/sim/include/openmoo2/sim/colony_attack.hpp`); the routine names below are our labels.
+**Verified:** the routine and every callee run for real inside the whole step 25 in the routine oracle
+([`battle_search_ref.py`](../../original/tools/oracle/battle_search_ref.py), `--provoke --weaken`: weak colonies, transports,
+the mind-control race pick, the planet-destroying weapon, monsters and side 8 at colonies, human transports) and the C++
+step matches **717 cases** in draws, random state and every table byte (Tactical Combat off and on; 1,680 battles, 910
+colony attacks with bombing, biological hits, invasions, ownership changes with captured technologies, mind control,
+surrenders, destroyed colonies and planets, human choices). Stand-ins: the screens and clips, the two popups of the human
+attacker (an answer drawn by the tool and replayed; the bombing popup applies the hits as `colony_apply_combat_damage` does),
+the bombardment with Tactical Combat on (not ported: a drawn result, hook `TurnHooks::tactical_bombardment`), the monster
+state wrapper and the side-8 counters.
+
+- **An outpost** (colony byte +6) is destroyed (cause 1); the empire's colony count in the presence row drops.
+- **Monster sides and side 8** (owner 8 and above): sides 10..14 first update their monster state (planet, -1). The bomb
+  record (0x49 bytes: attacker, colony, hits, losses, see `BombRecord`) is filled by the bombardment and all hits are applied.
+  Side 10 first writes 20 bomb hits into the record, which the bombardment then overwrites. When the colony belongs to the
+  human and something was hit, side 10 plays its clip and, unless the colony is gone, turns the planet barren (type 0, food
+  0, environment, race limits, colony recalculated); the bombing results are shown; a colony with nothing left is destroyed.
+  Side 8 then sends all its ships home (one side-8 counter down per hull class, ships removed) and its presence bit at the
+  star goes.
+- **The bombardment** (`colony_bombardment`): the attacker's warships in orbit (all 500 slots). With Tactical Combat off the
+  auto-resolve records of the fleet and of the colony (the colony's own bases included) fire three volleys (missiles, beams,
+  bombs) at the planet record; bomb hits = the planet's damage / 40, no biological hits. With Tactical Combat on the tactical
+  records fire ten volleys and also biological weapons count (not ported).
+- **One bomb hit** (`colony_building_destroy_pick`, a budget of hits): one draw over the standing buildings (all but 8, 9,
+  26, 27, 40..42, 47), the infantry (costs 1, 2 with armour tech, +1 with race byte +0x8AA), the tanks (2, 3 with the tank tech,
+  +1), the production in progress (one place) and the pops; a target costing more than the budget ends the bombing. The
+  **last pop** dies only when nothing else is left, and only when its growth counter (+0xB4 + race) is at most 100 (else the
+  counter loses 100); the colony is then gone (record +0x42). A destroyed building runs the building removal; every killed pop
+  adds 1 (the last pop 10) to the owner's grievance against the attacker (player +0x6FF + 2 x attacker).
+- **One biological hit**: a reservoir pick among the pops that are not androids; with two or more pops `rnd(pops +
+  infantry + tanks)` decides between a pop and the troops (infantry by `rnd(infantry + tanks)`, without infantry a tank even
+  when there is none); with one pop the troops go first, the last pop as above (but a colony with buildings stays, empty).
+- **A human attacker** first sees a trial bombardment (its draws count), the planet-destroying weapon in orbit (weapon
+  0x26 in a slot of a ship in orbit) and the ground blocks of an invasion, and chooses (hook `TurnHooks::colony_choice`,
+  default: leave it): **destroy the planet** (the colony goes with cause 2, the planet becomes kind 1, a planet special and
+  the star's special go), **bomb** (a new bombardment, the hits applied, then asked again: an empty colony is destroyed;
+  without troops, weapon or mind control the choice ends), **invade** (below, the ground combat screen replays the fight from
+  the saved state), **mind control** (the ownership change with captured technologies). Every choice costs the relations
+  of both empires -10000 (kind 10). A popup answer outside these would make the original ask forever.
+- **A computer attacker:** mind control first when possible (`mind_control_possible`: race pick +0x8B8 of the attacker, a
+  ship of hull class 2 or more in orbit, the owner without the pick and without an officer having skill 0 at the star - the
+  original asks twice for the same skill). Else the bombardment; with no hits and no planet-destroying weapon it goes straight
+  to the invasion. A computer defender at difficulty 3 and above **surrenders** the star when it may (not its home star, no
+  surrender mark yet, the star in the attacker's supply range, the defender has another star) and the bombs reach twice the
+  population: the star's mark +0x67 + defender becomes attacker + 8 and the two make peace. Otherwise: with pops of the
+  attacker's own race in the colony the bombs fall one by one until a trial invasion will succeed (ten trial ground fights,
+  seven must be won, transports arriving next turn count) - a last pop of the own race is spared when the attacker has
+  transports or the mind-control pick; without own pops, when the attacker reaches two of the defender's stars or the
+  defender has only this one, the planet-destroying weapon destroys the colony (cause 2) or all hits fall at once; else the
+  same hit-by-hit bombing (which stops at the last pop). Then the biological weapons penalty (every other computer empire
+  -rnd(10), kind 6), the bombing results for a human defender, relations -10000 (kind 10, the killed pops as value), an empty
+  colony is destroyed. Last, with troops in orbit and the colony neither destroyed nor surrendered, the **invasion**.
+- **Invasion** (`colony_invade`): the ground blocks (`invasion_info`: 4 troops per transport against tanks, infantry and a
+  militia of a fifth of the free pops; the troop blocks of section 7c with the commando officer of the fleet and the colony's
+  governor) fight rounds until one side has no class left. A winning attacker takes the colony (`colony_change_owner`) and
+  lands (`invasion_landing`: the troops left minus one, one transport per four troops survives, the others are lost; infantry
+  up to the planet's limit); a winning defender keeps its survivors and the transports are lost.
+- **Ownership change** (`colony_change_owner`): the old owner's grievance +10 and + the population; the governor leaves when it
+  was the last colony there; the home planet moves; the pops of the new owner's race (and natives, androids, and with the
+  mind-control pick all) become loyal, pops formerly of the new owner lose the conquered mark, the others get it; two
+  governments sell two buildings for half their cost; buildings 1, 2, 22 and the ground troops go; the queue is cleared. With
+  an invasion or mind control the new owner may **capture up to four technologies**: per building of the colony a `rnd(1000)`
+  against 125 (computer: 115 + 5 x difficulty) divided by the number of captures + 1, then per pop one more draw against 65
+  (55 + 5 x difficulty) for a weighted pick among the old owner's technologies. A captured technology runs the gain routine
+  (design refresh, speed and range of the empire, the star masks for four technologies, the empire's colony recalculation).
+- **Building removal** (`colony_remove_defence_building`, also called by the auto-resolve and the tactical end of combat for
+  lost stations and bases): the building byte; stations (8, 40, 41) drop queued ships of hull class 2 and more, building 22
+  drops queued transports, building 9 moves the home planet, buildings 3, 8, 14, 40, 41, 45 recompute the star masks (45 also
+  the arrival times), buildings 15, 23, 24, 28 recompute the environment, the race limits and the colony (with 23, 24, 28 on
+  a planet type below 2 the queued item 0x2C goes too). The routine returns the caller's register (40 in the battles).
+- **Race limits** (`colony_population_limits`): the pops are shuffled (one draw each), then for each limit value from the
+  lowest the pops of races at that limit leave one by one while there are more than the limit (natives first, then foreign
+  pops, own pops that were conquered, androids, the owner's race; the last pop takes the free place); when nothing grows on
+  the planet the farmers become workers.
+- **Colony destruction** (`effect_destroy_colony`): the colony's events end, the governor leaves (to the pool with a level, else
+  out of the game), the message entry, a new home planet, the queue cleared (queued ships released), the planet free, the
+  record zeroed with owner -1, the star masks.
+
+Not ported: the bombardment with Tactical Combat on (0x42781), network games (they send messages instead of the screens).
+
 ## 8. Retreat (oracle-verified unless marked)
 
 - A retreat order sets the flag +0x4b to 1; the ship leaves at the **start of its next turn** if still alive: removed
@@ -730,7 +814,9 @@ Second played battle (2026-12-15, #105 part 4b): the same set-up with the human 
 
 Done in #119 (2026-12-15): the colony entry (section 7g), the tech lookups, officer and ship removal, Antaran counters, the net presence test and the monster structure values ported and oracle-checked (`check_callees.py`, wired into `check_strategic.py`), and two played battles with colony defences (mask 15) and with bombs whose records the model's loader and rounds reproduced exactly.
 
-Still open (stays in #105): the stand-ins listed in section 7g (relations / monster wrappers, end message, colony destruction, building removal, net apply, design structure helper), the boarding helpers 0x388ce, 0x388e7; the pre-fire specials 0x3b332; the beam routine's reflection part; the callers that use the effect kinds 3 and 4 (engine explosions; the kinds themselves are checked); the animation of the effect and the launch animation 0xaf37e (they only draw); the facing arctangent 0x1384b9; and more played battles (unequal fleets with leaders, tactical combat).
+Done in #187 part 5 (2026-12-17): the colony destruction, the building removal with the colony recalculation and the whole attack on a beaten colony (section 7h).
+
+Still open (stays in #105): the stand-ins listed in section 7g (relations / monster wrappers, end message, net apply, design structure helper), the boarding helpers 0x388ce, 0x388e7; the pre-fire specials 0x3b332; the beam routine's reflection part; the callers that use the effect kinds 3 and 4 (engine explosions; the kinds themselves are checked); the animation of the effect and the launch animation 0xaf37e (they only draw); the facing arctangent 0x1384b9; and more played battles (unequal fleets with leaders, tactical combat).
 
 ## 15. C++ port (issue #120)
 

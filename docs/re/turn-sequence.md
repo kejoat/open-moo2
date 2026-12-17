@@ -710,17 +710,20 @@ does not answer), and the tables after the turn of the three turn pairs stay byt
    Afterwards: a defender that did not win against a non-losing attacker withdraws (all its ships in orbit get mode 9; the
    hyperspace flux destroys them instead when the empire lacks the fast-ships trait) unless it keeps a colony there, or
    loses every ship when it had no warship and no colony was attacked; a non-winning attacker withdraws the same way; a
-   side without ships left loses its presence marks; the winner over a colony goes on to the colony (`battle_colony_beaten`:
-   bombing, invasion: **not ported**, a TurnEffect and a note). Then the must-attack bits of both sides are cleared unless
-   the side still has ships there (monster sides always: their test shifts by the side number, an original quirk).
+   side without ships left loses its presence marks; the winner over a colony goes on to the colony (`battle_colony_beaten`,
+   [`combat.md`](combat.md) 7h: outposts destroyed, monster bombing, the human's choice through `TurnHooks::colony_choice`,
+   the computer's mind control, surrender, bombing and invasion; C++ `ColonyAttack`). Then the must-attack bits of both
+   sides are cleared unless the side still has ships there (monster sides always: their test shifts by the side number, an
+   original quirk).
 5. **The auto-resolve battle on the campaign tables** (`campaign_strategic_combat`): the ported routine of combat.md with
    the tech lookups (best missile, beam, bomb, shield, drive, computer, armour, computer attack, special weapon of a hull
    class), the leader fleet bonuses (helm to beam defence, the second skill pair to both bonus percents, weapons to the
    beam attack, engineering as the side's counter), the ship refresh before loading (the best equipment, Tactical Combat
    off), the design structure for the damage write-back, officers back to the pool or removed, ships removed, the
    relations change of both empires. **The building removal returns the caller's register, which is always 40**: every
-   defence building and base costs the colony record 40 damage. Not ported (TurnEffect and note): the colony
-   recalculation after a lost defence building, colony destruction, the monster event, the Antaran counters, the
+   defence building and base costs the colony record 40 damage. The removal itself (with the colony recalculation:
+   environment, race limits, the single-colony recalculation) and the destruction of a colony left without pops and queue
+   are ported (`ColonyLoss`, combat.md 7h). Stand-ins (TurnEffect): the monster event, the Antaran counters, the
    defender's net and the end-of-combat message.
 6. **After the loop:** the retreat pass (mode 9 ships to the nearest own colony star; a colony or outpost ship of a
    withdrawing group loses its target planet, +0x1C = -1, +0x24 = 0), the star discoveries on the presence marks as the
@@ -733,5 +736,16 @@ tables, the C++ round loop and the end of combat ([`tactical-ai.md`](tactical-ai
 original's whole combat routine in the routine oracle). Where the battle reaches a path that is not ported (missiles or
 fighters in flight, sphere weapons, monsters' control step, the battle at the extra star, the initiative option) the
 tables are left unchanged and the auto-resolve fights it instead, with a note. The app keeps the hook to show the
-screen. Not ported yet: what happens to a beaten colony, network games, the biological weapon penalty after a tactical
-battle (a note).
+screen. The end of a tactical battle also removes lost stations and bases with the colony recalculation, destroys an
+emptied colony and applies the biological weapon penalty (0x4B11E) through `ColonyLoss`. Not ported: network games.
+
+**The beaten colony** (2026-12-17, #187 part 5): see [`combat.md`](combat.md) 7h. **Verified:** with
+`battle_search_ref.py` running the colony attack, the building removal and the colony destruction for real (stand-ins: the
+screens, the human's two popups with drawn answers, the bombardment with Tactical Combat on with a drawn result), steps 5
+and 25 of the C++ loop equal the original in **717 of 717 cases** (draws, random state, every table byte; Tactical Combat
+off and on; mutations with weak colonies, transports, the mind-control pick, the planet-destroying weapon, monsters and side
+8 at colonies). The reference run had to get three start-up tables the program builds when a game starts (the research
+fields' app lists, the technology type bytes, the hull name pointers: neutral names) and no longer skips the memory clear
+0x127776. The recorded turns of section 3a stay at 9 of 10 (the tables of the three turn pairs identical). A bug of the
+port found on the way: the damage write-back of an auto-resolve battle with Tactical Combat on read the design helper while
+the battle had the tables (every computer ship came back undamaged); fixed.

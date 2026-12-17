@@ -180,8 +180,9 @@ struct CampaignCombatEnv {
     std::function<void(int ship)> refresh_ship = [](int) {};                // the strategic equipment update (0x5794B)
     std::function<int(int ship)> design_structure = [](int) { return 0; };  // structure of an empire's ship
     std::function<int(int leader)> officer_level = [](int) { return 0; };
-    // not ported: a lost defence building (the colony recalculation), the end-of-combat message, colony
-    // destruction, the monster state, the Antaran counters, the defender's net
+    // a lost defence building (0x145EA after the byte: ColonyLoss::remove_building) and colony destruction (0xDCDAC:
+    // ColonyLoss::destroy_colony) on the campaign tables; stand-ins: the end-of-combat message, the monster state, the
+    // Antaran counters, the defender's net
     std::function<void(int colony, int kind)> building_lost = [](int, int) {};
     std::function<void(int a, int b, int star, int flags, int result)> message = [](int, int, int, int, int) {};
     std::function<void(int colony)> destroy_colony = [](int) {};
