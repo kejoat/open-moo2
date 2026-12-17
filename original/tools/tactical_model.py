@@ -133,6 +133,15 @@ class Tactical:
 
     def __init__(self, m: Mem) -> None:
         self.m = m
+        self._cb = None
+
+    @property
+    def cb(self):
+        """The combat model bound to this image (tactical_play.MemBattle): shots, damage, turn start, point defence."""
+        if self._cb is None:
+            import tactical_play
+            self._cb = tactical_play.MemBattle(self)
+        return self._cb
 
     # --- geometry ---------------------------------------------------------------------------------------------
     @staticmethod
@@ -1272,12 +1281,12 @@ class Tactical:
         return self.orig(va, r[0] & 0xFFFFFFFF, r[1] & 0xFFFFFFFF, r[2] & 0xFFFFFFFF, r[3] & 0xFFFFFFFF, stack)
 
     def move_ship(self, ship: int, x: int, y: int, cost: int) -> int:
-        """0x3ee0f (not in the model yet)."""
-        return self._orig(0x3EE0F, ship, x, y, cost)
+        """0x3ee0f (tactical_play.MemBattle.move_ship)."""
+        return self.cb.move_ship(ship, x, y)
 
     def turn_to_face(self, ship: int, x: int, y: int) -> None:
-        """0x3fa61 (not in the model yet)."""
-        self._orig(0x3FA61, ship, x, y)
+        """0x3fa61 (tactical_play.MemBattle.turn_to_face)."""
+        self.cb.turn_to_face(ship, x, y)
 
     # --- the computer player's ship turn ------------------------------------------------------------------------
     def ai_ship_turn(self) -> None:
@@ -1287,8 +1296,8 @@ class Tactical:
         if self.in_stasis(cur):
             return
         rc = m.rec(cur)
-        if not s16(self._orig(0x339A7, cur)):          # the view is centred on a ship not fully on screen (view only)
-            self._orig(0x49D09, m.u8(rc + 0x21), m.u8(rc + 0x22))
+        if not self.cb.completely_on_screen(cur):      # the view is centred on a ship not fully on screen
+            self.cb.snap_view(m.u8(rc + 0x21), m.u8(rc + 0x22))
         owner = m.u8(rc + 0x20)
         if (self.out_of_ammo(cur) or m.g8(0x191B4B + owner) == 0xFF) and m.u8(rc + 0x31) != 0 and \
                 not self.dissipator_present(owner) and owner < 8 and m.g16(0x1918C8) == 1:
@@ -1369,10 +1378,10 @@ class Tactical:
 
     # routines of the ship turn that still run as original code in the checks
     def out_of_ammo(self, i: int) -> int:
-        return s16(self._orig(0x294DF, i))
+        return self.cb.out_of_ammo(i)
 
     def stasis_count(self, side: int) -> int:
-        return self._orig(0x2864A, side)
+        return self.cb.stasis_count(side)
 
     def stacks_incoming(self, i: int) -> int:
         return self._orig(0x27F26, i) & 0xFF
@@ -1387,16 +1396,29 @@ class Tactical:
         self._orig(0x2BF73, a, t, kind)
 
     def fire_ship(self, i: int, x: int, y: int, t: int, tx: int, ty: int, flag: int) -> int:
-        return s16(self._orig(0x38B5E, i, x, y, t, stack=(tx & 0xFFFFFFFF, ty & 0xFFFFFFFF, flag)))
+        return s16(self.cb.fire_ship(i, x, y, t, tx, ty, flag))
 
     def ship_dead(self, i: int) -> int:
-        return self._orig(0x3897A, i)
+        return self.cb.is_dead(s16(i))
 
     def self_destruct(self, i: int) -> int:
         return self._orig(0x28168, i)
 
     def destroy_ship(self, i: int, x: int, y: int, how: int) -> None:
-        self._orig(0x39E15, i, x, y, how)
+        self.cb.destroy_ship(s16(i), s16(x), s16(y), s16(how))
+
+    def retarget_missiles_at(self, i: int) -> None:
+        self.cb.retarget_missiles_at(i)
+
+    # screen-only routines: run as original code in the checks (they write the click fields and the cloak picture state),
+    # nothing in the rules reads what they write
+    def screen_fields(self) -> None:
+        if self.orig is not None:
+            self._orig(0x465D0)
+
+    def cloak_effect(self, i: int, kind: int) -> None:
+        if self.orig is not None:
+            self._orig(0xACB4A, i, kind)
 
     # --- a side's turn and the turn order -----------------------------------------------------------------------
     def next_ship(self) -> int:
@@ -1435,10 +1457,10 @@ class Tactical:
             m.p16(G_PTR, old_ptr)
             m.p16(G_CUR, old_cur)
         else:
-            if m.g16(0x175853) != 0 or (not s16(self._orig(0x339A7, cur)) and m.g16(0x193578) != 0):
+            if m.g16(0x175853) != 0 or (not self.cb.completely_on_screen(cur) and m.g16(0x193578) != 0):
                 rc = m.rec(cur)
-                self._orig(0x49D09, m.u8(rc + 0x21), m.u8(rc + 0x22))
-            self._orig(0x465D0)                         # click fields of the screen
+                self.cb.snap_view(m.u8(rc + 0x21), m.u8(rc + 0x22))
+            self.screen_fields()
             self.fill_grid(cur)
             owner = m.u8(m.rec(cur) + 0x20)
             m.p16(0x191900, m.g16(0x18AB10 if owner == m.g16(G_ATTACKER) & 0xFFFF else 0x18AB12))
@@ -1492,8 +1514,8 @@ class Tactical:
             for i in range(1, m.count()):
                 r = m.rec(i)
                 if m.u8(r + 0x31) == 0 and m.u8(r + 0x24) == 0 and not self.in_stasis(i):
-                    self._orig(0x3F628, i, (m.u8(r + 0x23) + 2) % 16, (m.u8(r + 0x21) - m.g16(0x1918F0)) * 20,
-                               (m.u8(r + 0x22) - m.g16(0x1918F2)) * 20)
+                    self.cb.rotate(i, (m.u8(r + 0x23) + 2) % 16, (m.u8(r + 0x21) - m.g16(0x1918F0)) * 20,
+                                   (m.u8(r + 0x22) - m.g16(0x1918F2)) * 20)
             m.p16(0x193578, 0)
             while m.i16(LIST + 2 * m.g16(0x1918D8)) >= 0 and res == 0:
                 cur = m.g16(G_CUR)
@@ -1508,7 +1530,7 @@ class Tactical:
                     raise NotImplementedError('network battles are not in the model')
                 self.ai_ship_turn()
                 if m.g16(0x19194C) != 0:
-                    self._orig(0x465D0)
+                    self.screen_fields()
                     self.fill_grid(m.g16(G_CUR))
                 m.w16(LIST + 2 * m.g16(0x1918D8), 0xFFFF)
                 res = self.next_ship()
@@ -1527,16 +1549,16 @@ class Tactical:
                     if m.u8(self.slot(i, k) + 0xA) == 2:
                         m.w8(self.slot(i, k) + 0xA, 1)
                 if m.u8(r + 0x40) == 3:
-                    self._orig(0xACB4A, i, 1)
+                    self.cloak_effect(i, 1)
                     m.w8(r + 0x40, 1)
                 if m.u8(r + 0x40) == 4:
                     m.w8(r + 0x41, m.u8(r + 0x41) - 1)
                     if m.u8(r + 0x41) == 0:
-                        self._orig(0xACB4A, i, 5)
-                        self._orig(0xACB4A, i, 1)
+                        self.cloak_effect(i, 5)
+                        self.cloak_effect(i, 1)
                         m.w8(r + 0x40, 1)
                 if m.u8(r + 0x40) == 7:
-                    self._orig(0xACB4A, i, 4)
+                    self.cloak_effect(i, 4)
                     m.w8(r + 0x40, 4)
                     for k in range(300):
                         st = m.stack(k)
