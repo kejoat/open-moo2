@@ -849,3 +849,268 @@ class Tactical:
         if t == -1 and m.u8(m.rec(0) + 0x24) == 0 and m.u8(m.rec(a) + 0x20) == m.g16(G_ATTACKER) & 0xFFFF:
             t = 0
         return t
+
+    # --- side modes and retreat ---------------------------------------------------------------------------------
+    def dissipator_present(self, side: int) -> int:
+        """0x42a61: a present ship of another side has special 37 (blocks retreat)."""
+        m = self.m
+        r = 0
+        for j in range(m.count()):
+            rj = m.rec(j)
+            if (self.has_special(j, 37) and m.u8(rj + 0xB0) == 0 and m.u8(rj + 0x24) == 0 and
+                    m.u8(rj + 0x20) != side & 0xFFFF):
+                r = 1
+        return r
+
+    def _side_ships(self, side: int):
+        m = self.m
+        for i in range(m.count()):
+            r = m.rec(i)
+            if m.u8(r + 0x24) == 0 and m.u8(r + 0xB0) == 0 and m.u8(r + 0x20) == side & 0xFFFF:
+                yield i
+
+    def beam_strength(self, side: int) -> int:
+        """0x2ba5e: unit count of the side's beam slots (and weapon 19)."""
+        m = self.m
+        v = 0
+        for i in self._side_ships(side):
+            for k in range(8):
+                sl = self.slot(i, k)
+                w = m.i16(sl)
+                if self.w_kind(w) == 0 or w == 0x13:
+                    v += m.u8(sl + 2)
+        return s32(v)
+
+    def long_beam_strength(self, side: int) -> int:
+        """0x2be25: unit count of the side's long-range beams (weapon flag 4, special 15 or mount 0x20 together with
+        special 25), heavy mounts (2) and weapon 19."""
+        m = self.m
+        v = 0
+        for i in self._side_ships(side):
+            for k in range(8):
+                sl = self.slot(i, k)
+                w = m.i16(sl)
+                if not (self.w_kind(w) == 0 or w == 0x13):
+                    continue
+                mods = m.u16(sl + 4)
+                long = self.w_flags(w) & 4 or self.has_special(i, 15) or mods & 0x20
+                if (long and self.has_special(i, 0x19)) or mods & 2 or w == 0x13:
+                    v += m.u8(sl + 2)
+        return s32(v)
+
+    def stack_strength(self, side: int) -> tuple[int, int]:
+        """0x2b1fd: (missile and fighter strength of a side, second value). Without missiles or fighters: (0, beam
+        strength of the other side). The branch with missiles is not in the model yet."""
+        m = self.m
+        enemy = m.g16(G_DEFENDER) if s16(side) == m.g16(G_ATTACKER) else m.g16(G_ATTACKER)
+        n = 0
+        for i in self._side_ships(side):
+            for k in range(8):
+                sl = self.slot(i, k)
+                w = m.i16(sl)
+                kind = self.w_kind(w) if w > 0 else -1
+                if w > 0 and m.u8(sl + 2) and ((kind in (1, 4) and m.i16(sl + 6) > 0) or kind == 2):
+                    if w in (0xE, 0xF, 0x10, 0x11, 0x1D, 0x1E, 0x1F):
+                        n += m.u8(sl + 2)
+        for k in range(300):
+            st = m.stack(k)
+            w = m.i16(st)
+            if w > 0 and self.w_kind(w) == 4 and m.u8(m.rec(m.i16(st + 4)) + 0x20) == side & 0xFFFF and \
+                    w in (0x1D, 0x1E, 0x1F):
+                n += m.i16(st + 0xF)
+        if s16(n) >= 1:
+            raise NotImplementedError('missile strength of a side with missiles or fighters (0x2b1fd)')
+        return 0, self.beam_strength(enemy)
+
+    def retreat_check(self, side: int) -> int:
+        """0x2bba1: 1 when an AI player side should retreat (docs/re/tactical-ai.md 6)."""
+        m = self.m
+        side = s16(side)
+        if side >= 8 or m.u8(m.g32(0x18FF98) + side * 0xEA9 + 0x28) == 0x64 or m.g16(0x1918C8) != 1:
+            return 0
+        if self.dissipator_present(side):
+            return 0
+        n = m.count()
+        h = [0] * n
+        own = enemy = 0
+        for i in range(n):
+            if i == 0 and not self.colony_defences():
+                continue
+            r = m.rec(i)
+            if m.u8(r + 0x24) or m.u8(r + 0xB0):
+                continue
+            h[i] = s16(self.total_hits(i))
+            v = s16(h[i] * 3) if i == 0 else h[i]
+            if m.u8(r + 0x20) == side & 0xFFFF:
+                own += v
+            else:
+                enemy += v
+        ours = theirs = 0
+        for i in range(n):
+            ri = m.rec(i)
+            if m.u8(ri + 0x24) or m.u8(ri + 0xB0):
+                continue
+            best, bt = 0, -1
+            for j in range(n):
+                if j == 0 and not self.colony_defences():
+                    continue
+                rj = m.rec(j)
+                if m.u8(rj + 0x24) or m.u8(rj + 0xB0) or m.u8(rj + 0x20) == m.u8(ri + 0x20):
+                    continue
+                d = sum(self.expected_slot_damage(i, k, j, 0, 0) for k in range(8))
+                if s16(d) > h[j]:
+                    d = h[j]
+                if s16(d) > s16(best):
+                    best, bt = d, j
+            if s16(best) > 0:
+                h[bt] = s16(h[bt] - s16(best))
+                if m.u8(ri + 0x20) == side & 0xFFFF:
+                    ours += s16(best)
+                else:
+                    theirs += s16(best)
+        a = 3000000000 if enemy == 0 else tdiv(ours * 100, enemy)
+        b = 3000000000 if own == 0 else tdiv(theirs * 100, own)
+        return 1 if (b & 0xFFFFFFFF) > (a * 5 & 0xFFFFFFFF) else 0
+
+    def side_mode(self, side: int) -> int:
+        """0x2c43a: 0xff retreat; else 0..3 from both sides' missile, long-range beam and beam strength and the mode the
+        side had before (bytes at 0x191b4b)."""
+        m = self.m
+        side = s16(side)
+        enemy = m.g16(G_DEFENDER) if side == m.g16(G_ATTACKER) else m.g16(G_ATTACKER)
+        if self.retreat_check(side):
+            return 0xFF
+        ms_own, _ = self.stack_strength(side)
+        lr_own = self.long_beam_strength(side)
+        ms_enemy, other = self.stack_strength(enemy)
+        beam_own = self.beam_strength(side)
+        beam_enemy = self.beam_strength(enemy)
+        lr_enemy = self.long_beam_strength(enemy)
+        prev = m.g8(0x191B4B + side)
+        if s16(lr_enemy) + s16(ms_enemy) < s16(ms_own) + s16(lr_own) and prev not in (0, 1):
+            if s16(other) > tdiv(s16(beam_enemy) * 3, 4):
+                return 3
+            if side == m.g16(G_ATTACKER) and s16(other) > 50:
+                return 0
+            return 2
+        return 1 if s16(beam_own) <= tdiv(s16(beam_enemy) * 3, 2) else 0
+
+    # --- role and fire target -----------------------------------------------------------------------------------
+    def role(self, a: int, t: int) -> int:
+        """0x2a545: 0 close (wanted range 3), 1 middle (15), 2 far (50) from the expected damage of the slots."""
+        m = self.m
+        a, t = s16(a), s16(t)
+        close = mid = far = 0
+        esd = lambda k, r: self.expected_slot_damage(a, k, t, 0, r)   # noqa: E731
+        for k in range(8):
+            w = m.i16(self.slot(a, k))
+            if w == 0:
+                continue
+            kind = self.w_kind(w)
+            if kind == 0:
+                r1, r5, r12 = s16(esd(k, 1)), s16(esd(k, 5)), s16(esd(k, 12))
+                if r12 > tdiv(r5, 2):
+                    far += r12
+                elif tdiv(r1, 2) < r5:
+                    mid += r5
+                else:
+                    close += r1
+            elif kind == 1:
+                if m.g16(G_ROUND) == 1:
+                    mid += esd(k, 5)
+                else:
+                    far += esd(k, 12)
+            elif kind == 2:
+                if w in (0x14, 0x28):
+                    close += esd(k, 1)
+                elif w == 0x13:
+                    mid += esd(k, 5)
+                else:
+                    far += esd(k, 12)
+            elif kind == 3:
+                if t == 0:
+                    close += esd(k, 0)
+            elif kind == 4:
+                close += esd(k, 1)
+            elif kind == 5:
+                if w in (0x24, 0x2C, 0x20, 0xD, 0x27):
+                    close += esd(k, 1)
+                elif w in (0x22, 0x2D, 0x25, 0x23):
+                    mid += esd(k, 1)
+                elif w == 0x26:
+                    far += esd(k, 12)
+        cur_owner = m.u8(m.rec(m.g16(G_CUR)) + 0x20)
+        if m.g8(0x191B4B + cur_owner) in (0, 1):
+            close = close << 1
+        x = tdiv(s16(close) * 3, 2)
+        if s16(far) < x:
+            return 1 if s16(mid) >= x else 0
+        return 2 if s16(far) >= tdiv(s16(mid) * 3, 2) else 1
+
+    def ship_fire_target(self, a: int, prev: int) -> tuple[int, int]:
+        """0x2acf9: (best enemy ship a working, loaded slot can reach, its value with range)."""
+        m = self.m
+        a, prev = s16(a), s16(prev)
+        best, best_v = -1, -5000
+        own = m.u8(m.rec(a) + 0x20)
+        start = 1 if self.colony_defences() == 0 else 0
+        for c in range(start, m.count()):
+            rc = m.rec(c)
+            if m.u8(rc + 0x24) or m.u8(rc + 0x20) == own or m.u8(rc + 0x40) == 4 or self.in_stasis(c):
+                continue
+            found = False
+            for k in range(8):
+                sl = self.slot(a, k)
+                w = m.i16(sl)
+                if w == 0:
+                    continue
+                arc = self.arc_of_bearing(self.bearing(a, c))
+                kind = self.w_kind(w)
+                ammo = m.i16(sl + 6)
+                if (self.weapon_is_on(a, k) and m.u8(sl + 9) > 0 and m.u8(sl + 3) & arc and
+                        ((kind != 2 and ammo != 0) or (kind == 2 and ammo == 0)) and
+                        self.weapon_in_range(k, a, c, 0, 0)):
+                    found = True
+                    break
+            if not found:
+                continue
+            v = self.target_value(a, c, 1)
+            if c == prev and v > 0:
+                v = 60000 if v > 6000 else v * 10
+            if c == m.g16(0x193540) and v > 0:
+                v = 60000 if v > 12000 else v * 5
+            if v > best_v:
+                best, best_v = c, v
+        return best, (-20000 if best == -1 else best_v)
+
+    def stack_fire_target(self, a: int) -> tuple[int, int]:
+        """0x2afa9: (best enemy missile or fighter stack, its value); clears the stack flag +0x3f."""
+        m = self.m
+        m.w8(m.rec(a) + 0x3F, 0)
+        for k in range(300):
+            st = m.stack(k)
+            if m.i16(st) > 0 and m.i16(st + 0xF) > 0 and \
+                    m.u8(m.rec(m.i16(st + 4)) + 0x20) != m.u8(m.rec(a) + 0x20):
+                raise NotImplementedError('stack targets (0x2afa9, 0x29f1b, 0x2aed2) are not in the model yet')
+        return -1, -20000
+
+    def fire_target(self, a: int, prev: int) -> int:
+        """0x2b09e: the fire target of the current slot: a ship or a stack (stack flag +0x3f) by the side mode."""
+        m = self.m
+        r = m.rec(a)
+        mode = m.g8(0x191B4B + m.u8(r + 0x20))
+        if mode in (1, 3):
+            st, vs = self.ship_fire_target(a, prev)
+            mt, vm = self.stack_fire_target(a)
+            if tdiv(vm, 2) > vs:
+                m.w8(r + 0x3F, 1)
+                return mt
+            m.w8(r + 0x3F, 0)
+            return st
+        mt, vm = self.stack_fire_target(a)
+        st, vs = self.ship_fire_target(a, -1)
+        if tdiv(vs, 2) > vm:
+            m.w8(r + 0x3F, 0)
+            return st
+        m.w8(r + 0x3F, 1)
+        return mt
