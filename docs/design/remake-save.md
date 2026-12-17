@@ -178,7 +178,9 @@ ADR 0007 says for sidecar saves). Tool: `openmoo2-tool save convert GAME.omsave 
 - **Loading:** `load_save_with_sidecar` recognises the format by its magic; a Remake save gives the same `LoadedSave`
   (the state as a `SaveFile`, the settings as a trusted sidecar with mode Modern and the journal) plus its `META`, so
   the session keeps the origin when it saves again. A Remake save whose tables are larger than the simulation can hold
-  today (only the 1.31 sizes until #163) is refused with that reason.
+  can hold is refused with that reason: since #163 step 1 the star and planet tables may have more slots than the
+  original's (`to_game_save`, at most 255 star slots, [`large-galaxies.md`](large-galaxies.md)); the other tables keep
+  the 1.31 sizes.
 - **File extension** `.omsave`; it is game data of the player's own copy (the state comes from the player's data), so
   `.omsave` is in `.gitignore` and in the CI game-data guard.
 

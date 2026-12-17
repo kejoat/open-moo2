@@ -39,6 +39,12 @@ inline constexpr int eventPlague = 16, eventBoom = 17, eventBlackout = 25, event
 [[nodiscard]] constexpr int s16(std::int64_t v) noexcept {
     return static_cast<std::int16_t>(static_cast<std::uint16_t>(static_cast<std::uint64_t>(v)));
 }
+// A byte that holds a star number, 0xFF = none (-1). Read unsigned: a larger Remake galaxy (#163) has stars from 128
+// on; with the original's 72 stars the value equals the signed read.
+[[nodiscard]] constexpr int star_byte(std::int64_t v) noexcept {
+    const int b = static_cast<int>(v & 0xFF);
+    return b == 0xFF ? -1 : b;
+}
 [[nodiscard]] constexpr int s8(std::int64_t v) noexcept {
     return static_cast<std::int8_t>(static_cast<std::uint8_t>(static_cast<std::uint64_t>(v)));
 }

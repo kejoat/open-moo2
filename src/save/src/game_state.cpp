@@ -27,10 +27,13 @@ std::uint16_t u16_at(const SaveFile& s, std::size_t file_offset) {
     return static_cast<std::uint16_t>(u8_at(s, file_offset) | (u8_at(s, file_offset + 1) << 8));
 }
 
-// Largest galaxy of the original (72 stars): 1518 x 1200 galaxy units.
+// Largest galaxy of the original (72 stars): 1518 x 1200 galaxy units; the larger Remake galaxies (#163, more star
+// slots than the original's) reach 1.4 times that and show the whole map at the scales 14, 21, 28 and 42.
 constexpr std::size_t kColonyOutpostOffset = 6;  // colony byte +6: non-zero = an outpost
 constexpr std::uint16_t kMaxGalaxyWidth = 1518;
 constexpr std::uint16_t kMaxGalaxyHeight = 1200;
+constexpr std::uint16_t kMaxLargeGalaxyWidth = 1518 * 14 / 10;
+constexpr std::uint16_t kMaxLargeGalaxyHeight = 1200 * 14 / 10;
 
 // "value V outside A..B" text for a range error.
 std::string outside(std::int64_t value, std::int64_t lo, std::int64_t hi) {
@@ -57,11 +60,14 @@ struct Dangling {
 }  // namespace
 
 Expected<GalaxyBlock, SaveError> read_galaxy_block(const SaveFile& save, std::string_view name) {
-    if (save.file_size() < kGalaxyBlockEnd) {
-        return Unexpected{error(SaveErrorCode::too_short, name, save.file_size(),
+    if (save.original_end() < kGalaxyBlockEnd) {
+        return Unexpected{error(SaveErrorCode::too_short, name, save.original_end(),
                                 std::format("the file has {} bytes; the galaxy block needs {} (a 1.31 save has {})",
-                                            save.file_size(), kGalaxyBlockEnd, kStandardSize))};
+                                            save.original_end(), kGalaxyBlockEnd, kStandardSize))};
     }
+    const bool larger = !SaveLayout::of(save).original();
+    const std::uint16_t max_width = larger ? kMaxLargeGalaxyWidth : kMaxGalaxyWidth;
+    const std::uint16_t max_height = larger ? kMaxLargeGalaxyHeight : kMaxGalaxyHeight;
     GalaxyBlock b;
     b.current_player = u16_at(save, kCurrentPlayerOffset);
     b.whole_galaxy_scale = u16_at(save, kWholeGalaxyScaleOffset);
@@ -77,23 +83,25 @@ Expected<GalaxyBlock, SaveError> read_galaxy_block(const SaveFile& save, std::st
     b.view_x = static_cast<std::int16_t>(u16_at(save, kViewScaleOffset + 2));
     b.view_y = static_cast<std::int16_t>(u16_at(save, kViewScaleOffset + 4));
     const std::uint16_t scale = b.whole_galaxy_scale;
-    if (scale != 10 && scale != 15 && scale != 20 && scale != 30) {
+    const bool original_scale = scale == 10 || scale == 15 || scale == 20 || scale == 30;
+    const bool larger_scale = scale == 14 || scale == 21 || scale == 28 || scale == 42;
+    if (!original_scale && !(larger && larger_scale)) {
         return Unexpected{error(SaveErrorCode::count_out_of_range, name, kWholeGalaxyScaleOffset,
                                 std::format("galaxy map scale value {} is not one of 10, 15, 20, 30 (the original's "
-                                            "sizes; a 1.31 save?)",
-                                            scale))};
+                                            "sizes; a 1.31 save?){}",
+                                            scale, larger ? " or 14, 21, 28, 42 (a larger galaxy)" : ""))};
     }
     if (b.zoom_cap < 0 || b.zoom_cap > 3) {
         return Unexpected{error(SaveErrorCode::count_out_of_range, name, kZoomCapOffset,
                                 std::format("zoom cap {}", outside(b.zoom_cap, 0, 3)))};
     }
-    if (b.galaxy_width < 1 || b.galaxy_width > kMaxGalaxyWidth) {
+    if (b.galaxy_width < 1 || b.galaxy_width > max_width) {
         return Unexpected{error(SaveErrorCode::count_out_of_range, name, kGalaxyWidthOffset,
-                                std::format("galaxy width {}", outside(b.galaxy_width, 1, kMaxGalaxyWidth)))};
+                                std::format("galaxy width {}", outside(b.galaxy_width, 1, max_width)))};
     }
-    if (b.galaxy_height < 1 || b.galaxy_height > kMaxGalaxyHeight) {
+    if (b.galaxy_height < 1 || b.galaxy_height > max_height) {
         return Unexpected{error(SaveErrorCode::count_out_of_range, name, kGalaxyHeightOffset,
-                                std::format("galaxy height {}", outside(b.galaxy_height, 1, kMaxGalaxyHeight)))};
+                                std::format("galaxy height {}", outside(b.galaxy_height, 1, max_height)))};
     }
     if (b.nebula_count > sim::kMaxNebulae) {
         return Unexpected{error(SaveErrorCode::count_out_of_range, name, kNebulaCountOffset,
@@ -257,9 +265,9 @@ std::optional<SaveError> apply_game_state(SaveFile& save, const sim::GameState& 
         return error(SaveErrorCode::value_out_of_range, name, offset, detail);
     };
     const auto& g = state.galaxy;
-    if (g.stars.size() > kStarSlots) {
+    if (g.stars.size() > save.stars.size()) {
         return range_error(kStarCountOffset,
-                           std::format("{} stars do not fit the {} star slots", g.stars.size(), kStarSlots));
+                           std::format("{} stars do not fit the {} star slots", g.stars.size(), save.stars.size()));
     }
     if (g.nebulae.size() > sim::kMaxNebulae) {
         return range_error(kNebulaCountOffset, std::format("{} nebulae do not fit the {} nebula slots",

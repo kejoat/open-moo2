@@ -7,7 +7,9 @@
 // truncating toward zero), no I/O and no clock (ADR 0005). The state is the original's record layout as bytes
 // (record_table.hpp), so every field can be compared with the model (original/tools/movement.py) byte for byte.
 // Rule values come from movement.rules and leaders.rules (movement_rules.hpp, leader_rules.hpp). A star number
-// below 72 is a star; the star table has one extra record at index `num_stars`, a free point on the map.
+// below the star table's slot count (72 in the original, more in a larger Remake galaxy, #163) is a star; the shell's
+// star table has one extra record after the game's slots, and the record at index `num_stars` is a free point on the
+// map.
 #include <array>
 #include <cstdint>
 #include <optional>
@@ -66,6 +68,12 @@ struct MovementState {
     std::array<std::uint8_t, 8> moved{};  // the empire has a ship that arrived
     std::vector<MovementEffect> effects{};
     Rng rng{};
+
+    // Copies the game's star table in (the shell keeps one record more: it grows with a larger galaxy); the extra
+    // record is cleared when `clear_rest`.
+    void take_stars(const RecordTable& game_stars, bool clear_rest = false);
+    // Copies the game's part back.
+    void give_back_stars(RecordTable& game_stars) const;
 };
 
 // Where a ship stands after one turn of a trip.

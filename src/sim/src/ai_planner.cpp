@@ -168,7 +168,7 @@ void Ai::plan_empire(int p) {
         const bool go =
             data_.empire_s16(p, 10) == 0 || (war == 0 && wanted_total > 0) || wanted_str < 10 || reserve > 1;
         if (go && pl.u8(p, kTColonyShip) == 3 && !no_ships) {
-            std::int64_t v = data_.planet_worth[static_cast<std::size_t>(p * kAiPlanetSlots + best)];
+            std::int64_t v = data_.planet_worth[static_cast<std::size_t>(p * data_.planet_slots + best)];
             if (war > 0) {
                 v >>= 2;
             }

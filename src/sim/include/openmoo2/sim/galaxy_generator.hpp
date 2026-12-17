@@ -61,12 +61,41 @@ struct GalaxyOptions {
     bool no_space_monsters = false;      // no space monsters (guarded systems)
     bool rich_neighbour_planet = false;  // the planet near each home is at least large and mineral rich
     bool richer_home_systems = false;    // every home system is guaranteed 4 planets instead of 3 attempts
+    bool double_stars = false;           // twice the stars on a map of about twice the area (#163)
 
     [[nodiscard]] bool any() const noexcept {
         return no_wormholes || no_black_holes || no_nebulae || no_orion || no_splinter_worlds || no_space_monsters ||
-               rich_neighbour_planet || richer_home_systems;
+               rich_neighbour_planet || richer_home_systems || double_stars;
     }
 };
+
+// The original's star table slots: a star record holds one lane bit per slot (+0x1F..+0x27), so stars from this
+// number on (a larger Remake galaxy, #163) have no bit there and their lanes are tested from the geometry.
+inline constexpr int kOriginalStarSlots = 72;
+inline constexpr int kOrbitsPerStar = 5;
+
+// The size of the galaxy a new game gets (docs/design/large-galaxies.md): the size table's row of the rule set, or,
+// with `double_stars`, twice its stars on a map 1.4 times as wide and high. Positions are placed at the row's own map
+// scale (`scale`, so stars keep the original's spacing in pixels); the whole map is shown at `whole_scale`. The star
+// table gets `star_slots` records (the stars plus the free map point record, at least the original's 72) and the
+// planet table five per star slot.
+struct GalaxyDimensions {
+    int stars = 0;
+    int cols = 0;  // placement grid
+    int rows = 0;
+    int extent_x = 0;  // galaxy units, 30 per parsec
+    int extent_y = 0;
+    int scale = 0;        // map scale of the placement (tenths: pixels = units * 10 / scale)
+    int whole_scale = 0;  // map scale that shows the whole galaxy (= scale for the original's sizes)
+    int map_width = 0;    // the map in pixels at the placement scale (506 x 400 for the original's sizes)
+    int map_height = 0;
+    int star_slots = 0;
+    int planet_slots = 0;
+    int planet_limit = 0;  // most bodies other than gas giants (the colony table must hold them)
+    friend bool operator==(const GalaxyDimensions&, const GalaxyDimensions&) = default;
+};
+[[nodiscard]] GalaxyDimensions galaxy_dimensions(const GalaxyRules& rules, std::uint8_t size,
+                                                 const GalaxyOptions& options);
 
 // The generator options a list of enabled rule option ids switches on (other ids are ignored).
 [[nodiscard]] GalaxyOptions galaxy_options_from(const std::vector<std::string>& enabled_rule_options);
@@ -94,7 +123,7 @@ struct GeneratedStar {
     std::uint8_t special = 0;
     std::int16_t wormhole = -1;                   // partner star, 0 = none found, -1 = no wormhole
     std::array<std::int16_t, 5> orbits{};         // planet index per orbit, -1 empty
-    std::array<std::uint8_t, 9> blocked_lanes{};  // bit j of the 72 = the lane to star j passes a black hole
+    std::array<std::uint8_t, 9> blocked_lanes{};  // bit j < 72 = the lane to star j passes a black hole
     std::uint8_t visited = 0;
     std::uint8_t in_nebula = 0;
 };
@@ -118,6 +147,7 @@ struct GeneratedPlanet {
 struct GeneratedGalaxy {
     std::uint16_t width = 0;
     std::uint16_t height = 0;
+    GalaxyDimensions dimensions{};  // star count, slots and map scales the galaxy was made with
     std::vector<GeneratedStar> stars{};
     std::vector<GeneratedPlanet> planets{};
     std::vector<Nebula> nebulae{};
@@ -142,5 +172,23 @@ struct GeneratedGalaxy {
 // movement code for the black hole path test).
 [[nodiscard]] bool lane_near_circle(std::int64_t cx, std::int64_t cy, std::int64_t r, std::int64_t x1, std::int64_t y1,
                                     std::int64_t x2, std::int64_t y2);
+
+// The lane mark of the generator for two stars of a galaxy (index order as the generator tests them): true when
+// neither is a black hole and the lane passes within `radius` of one. `x`, `y` and `black_hole` give star i's position
+// and class. Used for stars from kOriginalStarSlots on, whose bits do not fit the star record.
+template <class X, class Y, class Hole>
+[[nodiscard]] bool lane_marked(int count, int a, int b, std::int64_t radius, X x, Y y, Hole black_hole) {
+    if (a == b || a < 0 || b < 0 || a >= count || b >= count || black_hole(a) || black_hole(b)) {
+        return false;
+    }
+    const int i = a > b ? a : b;  // the generator tests (later star, earlier star)
+    const int j = a > b ? b : a;
+    for (int h = 0; h < count; ++h) {
+        if (black_hole(h) && lane_near_circle(x(h), y(h), radius, x(i), y(i), x(j), y(j))) {
+            return true;
+        }
+    }
+    return false;
+}
 
 }  // namespace openmoo2::sim

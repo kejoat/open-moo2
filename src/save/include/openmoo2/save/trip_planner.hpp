@@ -32,4 +32,8 @@ inline constexpr std::size_t kPlayerSpeedOffset = 0x5A0;  // parsecs per turn of
 // `ship` is a slot of `save.ships`, `dest` a star number below `save.star_count`.
 [[nodiscard]] TripPlan plan_trip(const SaveFile& save, std::size_t ship, std::size_t dest);
 
+// The black hole mark of the lane from star `from` to star `to`: the star record's bit for the original's 72 slots; a
+// larger Remake galaxy's stars from 72 on have no bit, their lane is tested with the generator's geometry (#163).
+[[nodiscard]] bool star_lane_blocked(const SaveFile& save, std::size_t from, std::size_t to);
+
 }  // namespace openmoo2::save

@@ -42,7 +42,7 @@ bool Movement::near_supply(int star, int player, int range) const {
             0) {
             continue;
         }
-        if (bit_test(s_.stars, s, kStLane, star) != 0) {
+        if (lane_blocked(s_.stars, s_.num_stars, s, star, r_.black_hole_radius) != 0) {
             continue;
         }
         const std::int64_t dx = s16(s_.stars.u16(star, kStX)) - s16(s_.stars.u16(s, kStX));
@@ -62,7 +62,7 @@ bool Movement::star_supplied(int star, int player, int range) const {
     if (near_supply(star, player, range)) {
         return true;
     }
-    const int partner = s8(s_.stars.u8(star, kStWormhole));
+    const int partner = econ::star_byte(s_.stars.u8(star, kStWormhole));
     if (partner == -1) {
         return false;
     }
@@ -116,7 +116,7 @@ int Movement::nearest_colony_star(int player, int dest) const {
         if (star == dest || star == best) {
             continue;
         }
-        if (bit_test(s_.stars, dest, kStLane, star) != 0) {
+        if (lane_blocked(s_.stars, s_.num_stars, dest, star, r_.black_hole_radius) != 0) {
             continue;
         }
         const int dx = s_.stars.u16(star, kStX) - s_.stars.u16(dest, kStX);

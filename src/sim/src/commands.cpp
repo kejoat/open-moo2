@@ -557,7 +557,7 @@ CommandResult move_ships(TurnState& ts, const TurnRules& rules, PlayerId player,
     std::swap(m.leaders, ts.leaders);
     std::swap(m.colonies, ts.colonies);
     std::swap(m.planets, ts.planets);
-    std::copy(ts.stars.bytes().begin(), ts.stars.bytes().end(), m.stars.bytes().begin());
+    m.take_stars(ts.stars);
     CommandResult result;
     {
         Movement mv(m, rules.movement, rules.leaders);
@@ -623,7 +623,7 @@ std::optional<MovePlan> plan_move(TurnState& ts, const TurnRules& rules, PlayerI
     std::swap(m.leaders, ts.leaders);
     std::swap(m.colonies, ts.colonies);
     std::swap(m.planets, ts.planets);
-    std::copy(ts.stars.bytes().begin(), ts.stars.bytes().end(), m.stars.bytes().begin());
+    m.take_stars(ts.stars);
     std::optional<MovePlan> plan;
     {
         Movement mv(m, rules.movement, rules.leaders);
@@ -922,8 +922,9 @@ Expected<Command, std::string> parse_command(std::string_view text) {
         return out;
     }
     if (kind == "move") {
-        auto star = number(words[2], "star", 0, 71);
-        auto planet = number(words[3], "colonise planet", -1, 359);
+        // star and planet numbers up to the largest Remake galaxy (#163); the command checks them against the game
+        auto star = number(words[2], "star", 0, 254);
+        auto planet = number(words[3], "colonise planet", -1, 1274);
         if (!star || !planet) {
             return Unexpected<std::string>{!star ? star.error() : planet.error()};
         }

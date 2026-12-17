@@ -25,7 +25,9 @@ usage: openmoo2-tool [--json] save convert IN OUT [--overwrite]
   colonies, ships and the empires with leader, race and treasury. For a Remake save also: format version, program
   version, rule set, overlays, options, mods, rules hash, origin (`new-game`, `original-1.31`) and the SHA-256 of the
   imported file, the tables (slots, count, record layout), the number of journal entries and whether the game fits the
-  original's save (`fits_original`; a larger game shows its own values and the reason). `dump` also reads a Remake save
+  original's save (`fits_original`; a larger game shows its own values and the reason, and whether the program plays
+  it: a larger Remake galaxy of #163, [`../design/large-galaxies.md`](../design/large-galaxies.md), loads in the game but
+  has no export). `dump` also reads a Remake save
   that fits.
 - **dump**: every named field of every record. Regions: `header`, `colony`, `planet`, `star`, `leader`, `player`,
   `ship` and the tables after the ships (`popup_order`, `galaxy`, `history_head`, `turn_counter`, `history_max`,

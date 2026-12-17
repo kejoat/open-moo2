@@ -38,13 +38,37 @@ private:
 
 }  // namespace
 
+void AiFleetData::size_for(int star_slots, int planet_slots) {
+    if (star_slots == stars && planet_slots == planets) {
+        return;
+    }
+    stars = star_slots;
+    planets = planet_slots;
+    const auto s = static_cast<std::size_t>(star_slots);
+    const auto n = static_cast<std::size_t>(planet_slots);
+    colony_worth.assign(n * 16, 0);
+    star_value.assign(s * 0x20, 0);
+    star_threat.assign(s * 0x20, 0);
+    turns.assign(s * s * 8, 0);
+    stop_cache.assign(s * s * 0x20, 0);
+    ship_turns.assign(s * kFleetShipSlots, 0);
+    ship_turns2.assign(s * kFleetShipSlots * 2, 0);
+    reach.assign(s * 0xA00, 0);
+    at_star.assign(s * 0xA00, 0);
+    visible.assign(s * 8, 0);
+    fleet.assign((s + 1) * 2 * 8, 0);
+    base_worth.assign(n * 2 * 8, 0);
+}
+
 AiFleets::AiFleets(Ai& ai, MovementState& ms, const MovementRules& mr, const LeaderRules& lr, AiFleetData& fd,
                    const AiFleetEnv& env)
     : ai_(ai), ms_(ms), mr_(mr), lr_(lr), fd_(fd), env_(env) {
-    auto& from = ai_.state().stars.bytes();
-    auto& to = ms_.stars.bytes();
-    std::fill(to.begin(), to.end(), std::uint8_t{0});
-    std::copy(from.begin(), from.begin() + static_cast<std::ptrdiff_t>(std::min(from.size(), to.size())), to.begin());
+    ms_.take_stars(ai_.state().stars, true);
+    const int star_slots = ai_.state().stars.count();
+    fd_.size_for(star_slots, ai_.state().planets.count());
+    star_marks_.assign(static_cast<std::size_t>(star_slots) * 10, 0);
+    monster_at_.assign(static_cast<std::size_t>(star_slots), 0);
+    defence_stale_.assign(static_cast<std::size_t>(star_slots), 0xFF);
     ms_.num_stars = env_.num_stars;
     ms_.num_players = ai_.state().num_players;
     ms_.num_ships = ai_.state().num_ships;
@@ -109,11 +133,11 @@ void AiFleets::wr16(std::vector<std::uint8_t>& t, std::size_t off, int v) {
 }
 
 int AiFleets::fleet(int p, int star) const {
-    return rd16(fd_.fleet, static_cast<std::size_t>(p * 0x92 + star * 2));
+    return rd16(fd_.fleet, static_cast<std::size_t>(p * fd_.fleet_row() + star * 2));
 }
 
 void AiFleets::set_fleet(int p, int star, int v) {
-    wr16(fd_.fleet, static_cast<std::size_t>(p * 0x92 + star * 2), v);
+    wr16(fd_.fleet, static_cast<std::size_t>(p * fd_.fleet_row() + star * 2), v);
 }
 
 int AiFleets::ship_at(int k) const {
@@ -123,15 +147,15 @@ int AiFleets::ship_at(int k) const {
 void AiFleets::planner(int p) {
     p_ = p;
     colonisable_planets();
-    star_marks_.fill(0);
+    std::ranges::fill(star_marks_, std::uint8_t{0});
     mark_enemy_stars();
-    monster_at_.fill(0);
+    std::ranges::fill(monster_at_, std::uint8_t{0});
     const auto& sh = st().ships;
     for (int i = st().num_ships - 1; i >= 0; --i) {
         const int owner = sh.i8(i, 0x63);
         if (owner > 7 && sh.u8(i, 0x64) == 0) {
             const int star = sh.i16(i, 0x65);
-            if (star >= 0 && star < 72) {
+            if (star >= 0 && star < fd_.stars) {
                 monster_at_[static_cast<std::size_t>(star)] = static_cast<std::uint8_t>(owner);
             }
         }

@@ -205,33 +205,32 @@ int Ai::colony_worth(int c, int player) const {
 }
 
 void Ai::planet_worth_pass() {
-    data_.planet_worth.fill(0);
-    data_.planet_base_worth.fill(0);
-    const int n = std::min(num_planets_, kAiPlanetSlots);
+    std::ranges::fill(data_.planet_worth, std::uint16_t{0});
+    std::ranges::fill(data_.planet_base_worth, std::uint16_t{0});
+    const int slots = data_.planet_slots;
+    const int n = std::min(num_planets_, slots);
     if (n <= 0) {
         return;
     }
     const auto& pln = s_.planets;
     const int npl = std::min(s_.num_players, 8);
-    std::array<std::uint16_t, 8 * kAiPlanetSlots> base{};
+    std::vector<std::uint16_t> base(8 * static_cast<std::size_t>(slots));
     for (int p = npl - 1; p >= 0; --p) {
         for (int k = n - 1; k >= 0; --k) {
             const int star = pln.u8(k, kPlStar);
-            if (((data_.range_ext[static_cast<std::size_t>(star % kAiStarSlots)] >> (p & 31)) & 1) == 0) {
+            if (((data_.range_ext[static_cast<std::size_t>(star % data_.star_slots)] >> (p & 31)) & 1) == 0) {
                 continue;
             }
             const int idx = pln.i16(k, kPlColony);
             const int v = idx == -1 ? free_planet_worth(k, p) : colony_worth(idx, p);
-            base[static_cast<std::size_t>(p * kAiPlanetSlots + k)] = static_cast<std::uint16_t>(v & 0xFFFF);
+            base[static_cast<std::size_t>(p * slots + k)] = static_cast<std::uint16_t>(v & 0xFFFF);
         }
     }
     data_.planet_base_worth = base;
     // the neighbourhood correction (0xD3125)
     const auto& st = s_.stars;
     for (int e = npl - 1; e >= 0; --e) {
-        const auto b16 = [&](int i) {
-            return static_cast<int>(base[static_cast<std::size_t>(e * kAiPlanetSlots + i)]);
-        };
+        const auto b16 = [&](int i) { return static_cast<int>(base[static_cast<std::size_t>(e * slots + i)]); };
         for (int i = n - 1; i >= 0; --i) {
             if (b16(i) == 0) {
                 continue;
@@ -266,7 +265,7 @@ void Ai::planet_worth_pass() {
             } else {
                 val = (((val + third) & 0xFFFF) + (own_sum >> 2)) & 0xFFFF;
             }
-            data_.planet_worth[static_cast<std::size_t>(e * kAiPlanetSlots + i)] = static_cast<std::uint16_t>(val);
+            data_.planet_worth[static_cast<std::size_t>(e * slots + i)] = static_cast<std::uint16_t>(val);
         }
     }
 }
@@ -308,10 +307,10 @@ bool Ai::can_order_ship(int ship) const {
 std::vector<AiFreePlanet> Ai::free_planets(int p) const {
     const auto& pln = s_.planets;
     std::vector<AiFreePlanet> list;
-    for (int k = std::min(num_planets_, kAiPlanetSlots) - 1; k >= 0; --k) {
+    for (int k = std::min(num_planets_, data_.planet_slots) - 1; k >= 0; --k) {
         if (pln.u16(k, kPlColony) == 0xFFFF && pln.u8(k, kPlKind) == 3 &&
-            ((data_.range_ext[static_cast<std::size_t>(pln.u8(k, kPlStar) % kAiStarSlots)] >> (p & 31)) & 1) != 0) {
-            list.push_back({k, data_.planet_worth[static_cast<std::size_t>(p * kAiPlanetSlots + k)]});
+            ((data_.range_ext[static_cast<std::size_t>(pln.u8(k, kPlStar) % data_.star_slots)] >> (p & 31)) & 1) != 0) {
+            list.push_back({k, data_.planet_worth[static_cast<std::size_t>(p * data_.planet_slots + k)]});
         }
     }
     watcom_sort<AiFreePlanet>(

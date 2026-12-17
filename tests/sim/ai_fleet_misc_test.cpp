@@ -4,6 +4,7 @@
 // data-gated parity test against the model original/tools/ai_fleet_misc.py (which equals the original in the routine
 // oracle): OPENMOO2_AI_FLEET_MISC_CASES names a case file written by original/tools/ai_fleet_misc_cases.py from the
 // player's saves (never in the repository).
+#include <algorithm>
 #include <array>
 #include <catch2/catch_test_macros.hpp>
 #include <cstdint>
@@ -142,8 +143,8 @@ TEST_CASE("fleet planner: a free warship gathers at the nearest unvisited star",
     }
     w.s.stars.w8(0, 0x33, 0x01);  // star 0 visited
     Ai ai(w.s, w.r.economy, w.r.ai);
-    ai.data().range_ext.fill(0x03);
-    ai.data().range.fill(0x03);
+    std::ranges::fill(ai.data().range_ext, std::uint8_t{0x03});
+    std::ranges::fill(ai.data().range, std::uint8_t{0x03});
     w.env.difficulty = 1;
     AiFleets f(ai, w.ms, w.r.movement, w.r.leaders, w.fd, w.env);
     f.set_planner_state(0, {}, {});

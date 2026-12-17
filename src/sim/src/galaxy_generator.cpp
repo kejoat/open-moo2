@@ -31,12 +31,47 @@ GalaxyOptions galaxy_options_from(const std::vector<std::string>& enabled) {
     o.no_space_monsters = on("opt.galaxy.no_space_monsters");
     o.rich_neighbour_planet = on("opt.galaxy.rich_neighbour_planet");
     o.richer_home_systems = on("opt.galaxy.richer_home_systems");
+    o.double_stars = on("opt.galaxy.double_stars");
     return o;
+}
+
+GalaxyDimensions galaxy_dimensions(const GalaxyRules& rules, std::uint8_t size, const GalaxyOptions& options) {
+    const auto& row = rules.size.at(size < kGalaxySizes ? size : kGalaxySizes - 1);
+    GalaxyDimensions d;
+    d.stars = row[0];
+    d.cols = row[1];
+    d.rows = row[2];
+    d.extent_x = row[3];
+    d.extent_y = row[4];
+    d.scale = row[5];
+    d.whole_scale = d.scale;
+    d.planet_limit = rules.planet_limit;
+    if (options.double_stars) {
+        // Twice the stars on 1.96 times the area: both sides and the whole-map scale grow by 1.4 (10/15/20/30 become
+        // 14/21/28/42), the grid gets about 1.41 times the columns and as many rows as the stars need. Placement keeps
+        // the row's scale, so the stars keep the original's spacing in map pixels. The planet limit doubles too.
+        d.stars *= 2;
+        d.extent_x = d.extent_x * 14 / 10;
+        d.extent_y = d.extent_y * 14 / 10;
+        d.whole_scale = d.scale * 14 / 10;
+        d.cols = (d.cols * 1414 + 999) / 1000;
+        d.rows = (d.stars + d.cols - 1) / d.cols;
+        d.planet_limit *= 2;
+    }
+    // The original's map is 506 x 400 pixels whatever the size row says (the rows are made to fill it); the larger
+    // map is its extent at the placement scale.
+    d.map_width = 506;
+    d.map_height = 400;
+    if (options.double_stars && d.scale > 0) {
+        d.map_width = d.extent_x * 10 / d.scale;
+        d.map_height = d.extent_y * 10 / d.scale;
+    }
+    d.star_slots = std::max(kOriginalStarSlots, d.stars + 1);
+    d.planet_slots = d.star_slots * kOrbitsPerStar;
+    return d;
 }
 namespace {
 
-constexpr int kMaxStarSlots = 72;
-constexpr int kMaxPlanetSlots = 360;
 constexpr int kStarRec = 0x71;
 constexpr int kPlanetRec = 0x11;
 constexpr std::uint64_t kDrawLimit = 50'000'000;  // an endless retry loop (odd rule values) ends as an error
@@ -295,15 +330,20 @@ class Generator {
 public:
     Generator(const GalaxyRules& rules, const GalaxyInputs& in, const GalaxySettings& cfg)
         : R(rules), in_(in), cfg_(cfg), rng_(cfg.seed) {
-        const auto& g = R.size.at(cfg.size);
-        star_total_ = g[0];
-        cols_ = g[1];
-        rows_ = g[2];
-        ext_x_ = g[3];
-        ext_y_ = g[4];
-        scale_ = g[5];
-        stars_.assign(uz(kMaxStarSlots * kStarRec), 0);
-        planets_.assign(uz(kMaxPlanetSlots * kPlanetRec), 0);
+        dims_ = galaxy_dimensions(rules, cfg.size, cfg.options);
+        star_total_ = dims_.stars;
+        cols_ = dims_.cols;
+        rows_ = dims_.rows;
+        ext_x_ = dims_.extent_x;
+        ext_y_ = dims_.extent_y;
+        scale_ = dims_.scale;
+        star_slots_ = dims_.star_slots;
+        planet_slots_ = dims_.planet_slots;
+        stars_.assign(uz(star_slots_ * kStarRec), 0);
+        planets_.assign(uz(planet_slots_ * kPlanetRec), 0);
+        if (star_slots_ > kOriginalStarSlots) {
+            lane_ext_.assign(uz(star_slots_ * star_slots_), 0);
+        }
         races_ = cfg.races;
         if (races_.empty()) {
             races_.assign(cfg.players, RaceTraits{});
@@ -314,7 +354,7 @@ public:
         if (!cfg.leaders.empty()) {
             leader_state_.assign(cfg.leaders.begin(), cfg.leaders.end());
         }
-        name_index_.assign(kMaxStarSlots, -1);
+        name_index_.assign(uz(star_slots_), -1);
     }
 
     GeneratedGalaxy run() {
@@ -327,7 +367,7 @@ public:
                 break;
             }
         }
-        limit_planets(R.planet_limit);
+        limit_planets(dims_.planet_limit);
         for (int s = 0; s < star_total_; ++s) {
             if (cls(s) == BLACK_HOLE) {
                 sset(s, S_VISITED, 0xFF);
@@ -361,8 +401,12 @@ private:
     const GalaxyInputs& in_;
     const GalaxySettings& cfg_;
     Rng rng_;
+    GalaxyDimensions dims_{};
     int star_total_ = 0, cols_ = 0, rows_ = 0, ext_x_ = 0, ext_y_ = 0, scale_ = 0;
+    int star_slots_ = kOriginalStarSlots, planet_slots_ = kOriginalStarSlots * kOrbitsPerStar;
     std::vector<std::uint8_t> stars_, planets_;
+    // Lane marks of the stars from kOriginalStarSlots on ([i * star_slots_ + j]); empty for the original's sizes.
+    std::vector<std::uint8_t> lane_ext_;
     int bodies_used_ = 0;
     std::vector<Nebula> nebulae_;
     std::vector<int> name_order_, name_index_;
@@ -384,10 +428,15 @@ private:
     };
     struct AdvEmpire {
         int count = 0, selected = 0, far = 0;
-        std::vector<std::uint8_t> listed = std::vector<std::uint8_t>(kMaxPlanetSlots, 0);
-        std::vector<int> star_id = std::vector<int>(kMaxStarSlots, -1);
-        std::vector<int> star_dist = std::vector<int>(kMaxStarSlots, 9999);
-        std::vector<AdvRec> recs = std::vector<AdvRec>(kMaxPlanetSlots);
+        std::vector<std::uint8_t> listed;
+        std::vector<int> star_id;
+        std::vector<int> star_dist;
+        std::vector<AdvRec> recs;
+        AdvEmpire(int star_slots, int planet_slots)
+            : listed(uz(planet_slots), 0),
+              star_id(uz(star_slots), -1),
+              star_dist(uz(star_slots), 9999),
+              recs(uz(planet_slots)) {}
     };
     std::vector<AdvEmpire> adv_;
     std::vector<std::vector<int>> adv_dist_;
@@ -425,6 +474,9 @@ private:
     // ---- record access -----------------------------------------------------------------------------------------
     int sget(int s, int off) const { return stars_.at(uz(s * kStarRec + off)); }
     int sget_signed(int s, int off) const { return static_cast<std::int8_t>(sget(s, off)); }
+    // The wormhole partner byte, 0xFF = none (-1); unsigned, so a larger galaxy's stars from 128 on stay stars (the
+    // same as the signed read for the original's 72 slots).
+    int wormhole_of(int s) const { return sget(s, S_WORMHOLE) == 0xFF ? -1 : sget(s, S_WORMHOLE); }
     void sset(int s, int off, int v) { stars_.at(uz(s * kStarRec + off)) = static_cast<std::uint8_t>(v & 0xFF); }
     int sw(int s, int off) const {
         const std::size_t i = uz(s * kStarRec + off);
@@ -544,8 +596,8 @@ private:
         int margin = 20;
         const int dx_min = margin + px(165);
         const int dy_min = margin + px(130);
-        const int y_end = 400 - px(130);
-        const int x_end = 506 - px(165);
+        const int y_end = dims_.map_height - px(130);
+        const int x_end = dims_.map_width - px(165);
         int attempt = 0;
         for (;;) {
             ++attempt;
@@ -553,8 +605,8 @@ private:
                 nebulae_.resize(1);
                 return;
             }
-            const int nx = rnd(506 - in_.nebula_width);
-            const int ny = rnd(400 - in_.nebula_height);
+            const int nx = rnd(dims_.map_width - in_.nebula_width);
+            const int ny = rnd(dims_.map_height - in_.nebula_height);
             nebulae_[0] = Nebula{static_cast<std::uint16_t>(gx(nx)), static_cast<std::uint16_t>(gx(ny)),
                                  static_cast<std::uint8_t>(kinds[0])};
             if (count <= 1) {
@@ -616,12 +668,15 @@ private:
 
     std::vector<Pair> far_points(int pxv, int pyv, int x0, int y0, int x1, int y1, std::int64_t min_d2,
                                  std::size_t cap) {
-        std::vector<int> xs(640, -1);
-        std::vector<int> ys(480, -1);
-        for (int v = x0; v < std::min(x1, 640); ++v) {
+        // The original shuffles the 640 x 480 screen; a larger Remake map shuffles its own width and height.
+        const int wide = std::max(640, dims_.map_width);
+        const int high = std::max(480, dims_.map_height);
+        std::vector<int> xs(uz(wide), -1);
+        std::vector<int> ys(uz(high), -1);
+        for (int v = x0; v < std::min(x1, wide); ++v) {
             xs[uz(v)] = v;
         }
-        for (int v = y0; v < std::min(y1, 480); ++v) {
+        for (int v = y0; v < std::min(y1, high); ++v) {
             ys[uz(v)] = v;
         }
         shuffle_list(xs);
@@ -732,8 +787,8 @@ private:
                 if (tries > 150) {
                     tries = 0;
                     for (;;) {
-                        const int fx = rnd(393) + 20;
-                        const int fy = rnd(341) + 20;
+                        const int fx = rnd(dims_.map_width - 113) + 20;  // 393 and 341 on the original's map
+                        const int fy = rnd(dims_.map_height - 59) + 20;
                         sws(i, S_X, gx(fx));
                         sws(i, S_Y, gx(fy));
                         if (!position_bad(i, width, min_dist, fx)) {
@@ -1085,6 +1140,7 @@ private:
                 sset(s, S_BLOCKED + k, 0);
             }
         }
+        std::fill(lane_ext_.begin(), lane_ext_.end(), std::uint8_t{0});
         for (int i = 0; i < star_total_; ++i) {
             if (cls(i) == BLACK_HOLE) {
                 continue;
@@ -1095,8 +1151,8 @@ private:
                 }
                 for (const int b : holes) {
                     if (lane_near(x(b), y(b), radius, x(i), y(i), x(j), y(j))) {
-                        sset(i, S_BLOCKED + (j >> 3), sget(i, S_BLOCKED + (j >> 3)) | (1 << (j & 7)));
-                        sset(j, S_BLOCKED + (i >> 3), sget(j, S_BLOCKED + (i >> 3)) | (1 << (i & 7)));
+                        mark_lane(i, j);
+                        mark_lane(j, i);
                         break;
                     }
                 }
@@ -1104,7 +1160,20 @@ private:
         }
     }
 
-    bool blocked(int i, int j) const { return ((sget(i, S_BLOCKED + (j >> 3)) >> (j & 7)) & 1) != 0; }
+    // Star i's mark for the lane to star j: a bit of the record for the original's slots, else lane_ext_.
+    void mark_lane(int i, int j) {
+        if (j < kOriginalStarSlots) {
+            sset(i, S_BLOCKED + (j >> 3), sget(i, S_BLOCKED + (j >> 3)) | (1 << (j & 7)));
+        } else {
+            lane_ext_.at(uz(i * star_slots_ + j)) = 1;
+        }
+    }
+    bool blocked(int i, int j) const {
+        if (j < kOriginalStarSlots) {
+            return ((sget(i, S_BLOCKED + (j >> 3)) >> (j & 7)) & 1) != 0;
+        }
+        return lane_ext_.at(uz(i * star_slots_ + j)) != 0;
+    }
 
     bool connected() {
         std::vector<int> parent(uz(star_total_), -1);
@@ -1199,7 +1268,7 @@ private:
 
     bool home_group(std::int64_t min_d2, std::vector<int>& out) {
         const int n = star_total_;
-        std::vector<std::vector<int>> groups(kMaxStarSlots);
+        std::vector<std::vector<int>> groups(uz(star_slots_));
         const auto far = [&](int a, int b) { return dist2(a, b) >= min_d2; };
         for (int s = 1; s < n; ++s) {
             std::vector<int> g{s};
@@ -1226,7 +1295,7 @@ private:
         }
         int chosen = -1;
         int k = 1;
-        for (int gi = 0; gi < kMaxStarSlots; ++gi) {
+        for (int gi = 0; gi < star_slots_; ++gi) {
             if (static_cast<int>(groups[uz(gi)].size()) >= cfg_.players && rnd(k) == 1) {
                 chosen = gi;  // the divisor only grows when a group was taken (not a uniform pick)
                 ++k;
@@ -1667,9 +1736,9 @@ private:
     }
 
     int orion_star() {
-        const int cx = static_cast<int>(c_div(static_cast<std::int64_t>(scale_) * 253, 10)) + 21;
-        const int cy = static_cast<int>(c_div(static_cast<std::int64_t>(scale_) * 200, 10)) + 21;
-        std::vector<bool> taken(kMaxStarSlots, false);
+        const int cx = static_cast<int>(c_div(static_cast<std::int64_t>(dims_.whole_scale) * 253, 10)) + 21;
+        const int cy = static_cast<int>(c_div(static_cast<std::int64_t>(dims_.whole_scale) * 200, 10)) + 21;
+        std::vector<bool> taken(uz(star_slots_), false);
         std::vector<Pair> lst(uz(star_total_), Pair{-1, -1});
         int count = 0;
         int radius = 4;
@@ -1969,11 +2038,11 @@ private:
         for (int p = 0; p < n_pl; ++p) {
             AdvEmpire& a = adv_[uz(p)];
             const int home = pget(home_planets_[uz(p)], P_STAR);
-            for (int k = 1; k < kMaxStarSlots; ++k) {
+            for (int k = 1; k < star_slots_; ++k) {
                 far = std::max(far, adv_dist_[uz(home)][uz(k)]);
             }
             a.far = far;
-            for (int c = 1; c < kMaxStarSlots; ++c) {
+            for (int c = 1; c < star_slots_; ++c) {
                 if (c >= star_total_ || sget(c, S_SPECIAL) == SPECIAL_MONSTER || adv_owner_[uz(c)] != p) {
                     continue;
                 }
@@ -1989,7 +2058,7 @@ private:
         }
         for (int p = 0; p < n_pl; ++p) {
             AdvEmpire& a = adv_[uz(p)];
-            for (int k = 0; k < kMaxStarSlots; ++k) {
+            for (int k = 0; k < star_slots_; ++k) {
                 const int st = a.star_id[uz(k)];
                 if (a.star_dist[uz(k)] > near || st <= 0) {
                     continue;
@@ -2124,7 +2193,7 @@ private:
                 }
             } else {
                 for (int p = 0; p < n_pl; ++p) {  // quirk: the list index is used as a planet number
-                    if (chosen[uz(p)] > -1 && chosen[uz(p)] < kMaxPlanetSlots) {
+                    if (chosen[uz(p)] > -1 && chosen[uz(p)] < planet_slots_) {
                         adv_flag_[uz(chosen[uz(p)])] = -1;
                     }
                 }
@@ -2223,7 +2292,7 @@ private:
     void advanced_colonies() {
         const int n_pl = cfg_.players;
         rng_.set_seed(cfg_.seed);
-        adv_dist_.assign(uz(kMaxStarSlots), std::vector<int>(uz(kMaxStarSlots), 0));
+        adv_dist_.assign(uz(star_slots_), std::vector<int>(uz(star_slots_), 0));
         for (int i = 0; i < star_total_; ++i) {
             for (int j = 0; j < star_total_; ++j) {
                 if (i != j) {
@@ -2231,9 +2300,9 @@ private:
                 }
             }
         }
-        adv_flag_.assign(uz(kMaxPlanetSlots), -1);
-        adv_owner_.assign(uz(kMaxStarSlots), -1);
-        adv_.assign(uz(n_pl), AdvEmpire{});
+        adv_flag_.assign(uz(planet_slots_), -1);
+        adv_owner_.assign(uz(star_slots_), -1);
+        adv_.assign(uz(n_pl), AdvEmpire(star_slots_, planet_slots_));
         for (int p = 0; p < n_pl; ++p) {
             const int home_p = home_planets_.at(uz(p));
             const int star = pget(home_p, P_STAR);
@@ -2452,7 +2521,7 @@ private:
             for (;;) {
                 const int r = rnd(star_total_ - 1);
                 if (r != 0 && homes.count(r) == 0 && sget(r, S_SPECIAL) == 0 && !empty(r) && cls(r) != BLACK_HOLE &&
-                    sget_signed(r, S_WORMHOLE) == -1) {
+                    wormhole_of(r) == -1) {
                     a = r;
                 }
                 ++tries;
@@ -2471,8 +2540,8 @@ private:
         cand.fill(-1);
         int count = 0;
         for (int b = 0; b < star_total_; ++b) {
-            if (parsecs(a, b) > cfg_.size + 3 && homes.count(b) == 0 && sget_signed(b, S_WORMHOLE) == -1 &&
-                cls(b) != BLACK_HOLE && sget(b, S_SPECIAL) == 0 && b != a) {
+            if (parsecs(a, b) > cfg_.size + 3 && homes.count(b) == 0 && wormhole_of(b) == -1 && cls(b) != BLACK_HOLE &&
+                sget(b, S_SPECIAL) == 0 && b != a) {
                 cand[uz(count)] = b;
                 ++count;
                 if (count == 19) {
@@ -2485,7 +2554,7 @@ private:
             int removed = 0;
             for (int k = 0; k < count; ++k) {
                 const int b = cand[uz(k)];
-                if (sget_signed(b, S_WORMHOLE) > 0 || empty(b)) {
+                if (wormhole_of(b) > 0 || empty(b)) {
                     ++removed;
                     cand[uz(k)] = -1;
                 }
@@ -2545,6 +2614,7 @@ private:
         GeneratedGalaxy g;
         g.width = static_cast<std::uint16_t>(ext_x_);
         g.height = static_cast<std::uint16_t>(ext_y_);
+        g.dimensions = dims_;
         for (int s = 0; s < star_total_; ++s) {
             GeneratedStar st;
             st.name_index = name_index_[uz(s)];
@@ -2555,7 +2625,7 @@ private:
             st.picture = static_cast<std::uint8_t>(sget(s, S_PICTURE));
             st.spectral = static_cast<StarClass>(cls(s));
             st.special = static_cast<std::uint8_t>(sget(s, S_SPECIAL));
-            st.wormhole = static_cast<std::int16_t>(sget_signed(s, S_WORMHOLE));
+            st.wormhole = static_cast<std::int16_t>(wormhole_of(s));
             for (int o = 0; o < 5; ++o) {
                 st.orbits[uz(o)] = static_cast<std::int16_t>(orbit(s, o));
             }
@@ -2621,7 +2691,7 @@ Expected<GeneratedGalaxy, std::string> generate_galaxy(const GalaxyRules& rules,
     if (!settings.leaders.empty() && settings.leaders.size() != 67) {
         return Unexpected{"leaders: 67 states expected, " + std::to_string(settings.leaders.size()) + " given"};
     }
-    const int stars = rules.size[settings.size][0];
+    const int stars = galaxy_dimensions(rules, settings.size, settings.options).stars;
     if (inputs.star_names.size() < static_cast<std::size_t>(stars) || inputs.star_names.size() > 4096) {
         return Unexpected{"the star name list has " + std::to_string(inputs.star_names.size()) + " names, at least " +
                           std::to_string(stars) + " are needed"};

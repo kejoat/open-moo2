@@ -14,7 +14,7 @@ constexpr auto O = RuleOptionKind::opt;
 
 // Sorted by id. An entry is a stub (implemented = false) until the Classic behaviour it changes is verified in the
 // running original and the rule is written (ADR 0006). Source of the list: open-decisions 0.1 (owner, 2026-12-15).
-constexpr std::array<RuleOptionDef, 45> kRegistry{{
+constexpr std::array<RuleOptionDef, 46> kRegistry{{
     {"fix.ai.colony_job_loop", F, true, false, "AI colony job loop limit", "Begrenzung der KI-Kolonie-Schleife",
      "1.31: five loops that move population between farming, work and science have no iteration limit and can hang. "
      "Fix: they end after a limit.",
@@ -194,6 +194,12 @@ constexpr std::array<RuleOptionDef, 45> kRegistry{{
      "1.31: with ship initiative on, a ship-destroying special weapon only holds the target. Option: it destroys it.",
      "1.31: Mit Schiffsinitiative hält eine schiffszerstörende Spezialwaffe das Ziel nur fest. Option: Sie zerstört "
      "es."},
+    {"opt.galaxy.double_stars", O, false, true, "Twice the stars", "Doppelt so viele Sterne",
+     "1.31: a galaxy has 20, 36, 54 or 71 stars (small to huge). Option: twice as many (40, 72, 108, 142) on a map "
+     "1.4 times as wide and high; the map shows the whole galaxy smaller. Remake saves only.",
+     "1.31: Eine Galaxie hat 20, 36, 54 oder 71 Sterne (klein bis riesig). Option: doppelt so viele (40, 72, 108, "
+     "142) auf einer 1,4-mal so breiten und hohen Karte; die Karte zeigt die ganze Galaxie kleiner. Nur "
+     "Remake-Spielstände."},
     {"opt.galaxy.no_black_holes", O, false, true, "No black holes", "Keine Schwarzen Löcher",
      "1.31: some stars are black holes (more in organic rich galaxies). Option: no star is a black hole; the weight "
      "goes to no other class, so the galaxy differs from the same seed without it.",

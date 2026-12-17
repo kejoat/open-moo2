@@ -87,11 +87,12 @@ void put_text(sim::RecordTable& t, int record, int offset, std::string_view text
     }
 }
 
-// The flat file while it is written.
+// The flat file while it is written. Offsets are the 1.31 file's; with a larger Remake galaxy (#163) they are moved
+// into the layout of its larger star and planet tables (SaveLayout).
 class Flat {
 public:
-    Flat() : b_(kStandardSize, 0) {}
-    void w8(std::size_t off, std::uint32_t v) { b_[off] = static_cast<std::uint8_t>(v); }
+    explicit Flat(SaveLayout layout) : l_(layout), b_(layout.at(kStandardSize), 0) {}
+    void w8(std::size_t off, std::uint32_t v) { b_[l_.at(off)] = static_cast<std::uint8_t>(v); }
     void w16(std::size_t off, std::uint32_t v) {
         w8(off, v);
         w8(off + 1, v >> 8);
@@ -106,11 +107,13 @@ public:
         }
     }
     void bytes(std::size_t off, const std::vector<std::uint8_t>& v) {
-        std::copy(v.begin(), v.end(), b_.begin() + static_cast<std::ptrdiff_t>(off));
+        std::copy(v.begin(), v.end(), b_.begin() + static_cast<std::ptrdiff_t>(l_.at(off)));
     }
     [[nodiscard]] Bytes& data() { return b_; }
+    [[nodiscard]] const SaveLayout& layout() const { return l_; }
 
 private:
+    SaveLayout l_;
     Bytes b_;
 };
 
@@ -119,9 +122,19 @@ public:
     Builder(const NewGameStateInput& in, std::string_view name) : in_(in), name_(name) {}
 
     Expected<SaveFile, SaveError> run() {
+        // The table sizes of the galaxy (the original's, or more slots for a larger Remake galaxy, #163).
+        const sim::GalaxyDimensions& d = in_.galaxy.dimensions;
+        if (d.star_slots > static_cast<int>(kStarSlots)) {
+            layout_.star_slots = static_cast<std::size_t>(d.star_slots);
+        }
+        if (d.planet_slots > static_cast<int>(kPlanetSlots)) {
+            layout_.planet_slots = static_cast<std::size_t>(d.planet_slots);
+        }
         if (auto err = check()) {
             return Unexpected{*err};
         }
+        es_.stars = sim::RecordTable(sim::kStarRecord, static_cast<int>(layout_.star_slots));
+        es_.planets = sim::RecordTable(sim::kPlanetRecord, static_cast<int>(layout_.planet_slots));
         es_.num_players = in_.settings.players;
         es_.difficulty = in_.settings.difficulty;
         rng_.set_seed(in_.seed);  // the generator ends on the galaxy seed: the draws after the galaxy continue from it
@@ -157,10 +170,12 @@ private:
             return fail(SaveErrorCode::count_out_of_range, name_, kPlayerCountOffset,
                         std::format("{} players in the settings, {} in the set-up", players, in_.start.players.size()));
         }
-        if (in_.galaxy.stars.size() > kStarSlots || in_.galaxy.planets.size() > kPlanetSlots) {
+        if (in_.galaxy.stars.size() > layout_.star_slots || in_.galaxy.planets.size() > layout_.planet_slots ||
+            layout_.star_slots > kMaxGameStarSlots || layout_.planet_slots > 5 * kMaxGameStarSlots) {
             return fail(SaveErrorCode::count_out_of_range, name_, kStarCountOffset,
-                        std::format("{} stars and {} planets exceed the tables {} and {}", in_.galaxy.stars.size(),
-                                    in_.galaxy.planets.size(), kStarSlots, kPlanetSlots));
+                        std::format("{} stars and {} planets exceed the tables {} and {} (at most {} star slots)",
+                                    in_.galaxy.stars.size(), in_.galaxy.planets.size(), layout_.star_slots,
+                                    layout_.planet_slots, kMaxGameStarSlots));
         }
         if (in_.galaxy.home_planets.size() < players) {
             return fail(SaveErrorCode::count_out_of_range, name_, kPlayerOffset,
@@ -246,7 +261,7 @@ private:
         const sim::GeneratedGalaxy& g = in_.galaxy;
         auto& st = es_.stars;
         auto& pl = es_.planets;
-        for (int s = 0; s < static_cast<int>(kStarSlots); ++s) {
+        for (int s = 0; s < st.count(); ++s) {
             st.w8(s, kStMarks, 0xFF);  // every slot, used or not
             st.w8(s, kStMarks + 1, 0xFF);
         }
@@ -798,7 +813,7 @@ private:
 
     // ---- the file -----------------------------------------------------------------------------------------------
     Expected<SaveFile, SaveError> flatten() {
-        Flat f;
+        Flat f(layout_);
         const sim::GeneratedGalaxy& g = in_.galaxy;
         const auto& s = in_.settings;
         // Header (docs/re/formats/save.md "Settings block"; the player's own options are the defaults).
@@ -841,7 +856,7 @@ private:
         f.w16(kShipCountOffset, static_cast<std::uint32_t>(es_.num_ships));
         f.bytes(kShipOffset, es_.ships.bytes());
         tail(f);
-        auto parsed = parse_save(f.data(), name_);
+        auto parsed = parse_save(f.data(), name_, layout_);
         if (!parsed) {
             return Unexpected{parsed.error()};
         }
@@ -884,8 +899,12 @@ private:
         // Galaxy block (docs/re/formats/save.md #61).
         constexpr std::array<std::uint16_t, 4> kWholeScale{10, 15, 20, 30};
         const auto size = static_cast<std::size_t>(in_.settings.galaxy_size % 4);
+        // a larger Remake galaxy shows its whole map at its own scale (14, 21, 28, 42)
+        const std::uint16_t whole_scale = in_.galaxy.dimensions.whole_scale > 0
+                                              ? static_cast<std::uint16_t>(in_.galaxy.dimensions.whole_scale)
+                                              : kWholeScale[size];
         f.w16(0x31BE2, 0);
-        f.w16(0x31BE4, kWholeScale[size]);
+        f.w16(0x31BE4, whole_scale);
         f.w16(0x31BE6, static_cast<std::uint32_t>(size));
         f.w8(0x31BE8, 2);
         f.w16(0x31BE9, in_.galaxy.width);
@@ -917,13 +936,14 @@ private:
         }
         f.w16(0x32842, 25);  // the first council meets after 25 turns
         f.w32(0x3284A, static_cast<std::uint32_t>(in_.new_game->start_stardate_x10));
-        f.w16(0x32892, kWholeScale[size]);
+        f.w16(0x32892, whole_scale);
     }
 
     static constexpr std::size_t kEventOffset_ = 0x31FDA;
 
     const NewGameStateInput& in_;
     std::string_view name_;
+    SaveLayout layout_{};
     sim::EconomyState es_{};
     sim::Rng rng_{};
 };

@@ -53,7 +53,6 @@ constexpr int kLdKind = 0x23, kLdSkillsColony = 0x2A, kLdTimer = 0x37, kLdStatus
 // player record
 constexpr int kPlTreasury = 0x32, kPlPickFamous = 0x8BD, kPlTreaty = 0x627;
 
-constexpr int kStarLimit = 72;       // a ship record's star word below this is a star (above: a trip)
 constexpr int kColonyBaseId = 11;    // the id-11 building (building 11)
 constexpr int kNoController = 0xFF;  // controller byte: contested or none
 constexpr int kFreeController = 8;   // controller byte while no empire claimed the star in the pass
@@ -120,7 +119,7 @@ void controller_pass(TurnState& ts, int base_refund) {
     for (int i = ts.num_ships - 1; i >= 0; --i) {
         const int kind = ts.ships.u8(i, kShKind);
         const int star = s16(ts.ships.u16(i, kShTrip));
-        if (ts.ships.i8(i, kShMode) == 0 && (kind == 1 || kind == 4) && star >= 0 && star < kStarLimit &&
+        if (ts.ships.i8(i, kShMode) == 0 && (kind == 1 || kind == 4) && star >= 0 && star < ts.stars.count() &&
             star < stars) {
             claim(star, ts.ships.u8(i, kShOwner), kind == 4 ? &by_kind4 : &by_kind1);
         }
@@ -150,7 +149,7 @@ void controller_pass(TurnState& ts, int base_refund) {
     // Enemy warships in orbit end the claim of an empire it is at war with (or of any monster).
     for (int i = ts.num_ships - 1; i >= 0; --i) {
         const int star = s16(ts.ships.u16(i, kShTrip));
-        if (ts.ships.i8(i, kShMode) != 0 || ts.ships.u8(i, kShKind) != 0 || star < 0 || star >= kStarLimit ||
+        if (ts.ships.i8(i, kShMode) != 0 || ts.ships.u8(i, kShKind) != 0 || star < 0 || star >= ts.stars.count() ||
             star >= stars) {
             continue;
         }
@@ -199,7 +198,7 @@ StarPresence star_presence(const TurnState& ts) {
     for (int i = 0; i < ts.num_ships; ++i) {
         const int star = s16(ts.ships.u16(i, kShTrip));
         const int owner = ts.ships.i8(i, kShOwner);
-        if (ts.ships.i8(i, kShMode) != 0 || star < 0 || star >= kStarLimit || star >= ts.num_stars || owner < 0) {
+        if (ts.ships.i8(i, kShMode) != 0 || star < 0 || star >= ts.stars.count() || star >= ts.num_stars || owner < 0) {
             continue;
         }
         const auto s = static_cast<std::size_t>(star);

@@ -19,7 +19,6 @@ constexpr std::size_t kStarSpecialOffset = 0x28;    // star special code
 constexpr std::size_t kStarWormholeOffset = 0x29;   // partner star, 0xFF none
 constexpr std::size_t kStarVisitedOffset = 0x33;    // bit n = empire n explored the star
 constexpr std::size_t kStarColonizedOffset = 0x38;  // bit n = empire n has a colony or outpost there
-constexpr std::size_t kStarLaneBitsOffset = 0x1F;   // 9 bytes: bit s = the lane to star s passes near a black hole
 constexpr std::size_t kColonyOutpostByte = 6;
 // The ship kind byte offset (kShipKindOffset) comes from game_state.hpp.
 constexpr std::size_t kShipOrderWordOffset = 0x1C;
@@ -64,7 +63,7 @@ bool near_colony_of(const Context& c, std::size_t s, std::size_t empire) {
         if (!bit(other.raw[kStarColonizedOffset], empire)) {
             continue;
         }
-        if (bit(other.raw[kStarLaneBitsOffset + (s >> 3)], s & 7U)) {
+        if (star_lane_blocked(c.save, t, s)) {
             continue;
         }
         const std::int64_t dx = static_cast<std::int64_t>(from.x) - other.x;

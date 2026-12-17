@@ -1,0 +1,342 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+// Larger Remake galaxies (#163, docs/design/large-galaxies.md), step 1: the option `opt.galaxy.double_stars` with
+// synthetic inputs (no game data): the generator's sizes and lane marks, the new game state with more star and planet
+// slots, 20 turns on it, the Remake save round trip, and the refusals of the original's format.
+#include <algorithm>
+#include <array>
+#include <catch2/catch_test_macros.hpp>
+#include <filesystem>
+#include <set>
+#include <string>
+#include <utility>
+
+#include "openmoo2/content/rule_set.hpp"
+#include "openmoo2/save/game_state.hpp"
+#include "openmoo2/save/new_game_state.hpp"
+#include "openmoo2/save/remake_save.hpp"
+#include "openmoo2/save/turn_state.hpp"
+#include "openmoo2/sim/galaxy_generator.hpp"
+#include "openmoo2/sim/rule_options.hpp"
+#include "openmoo2/sim/turn.hpp"
+
+using namespace openmoo2;
+
+namespace {
+
+sim::GalaxyInputs synthetic_inputs() {
+    sim::GalaxyInputs in;
+    for (int i = 0; i < 829; ++i) {
+        in.star_names.push_back("Star" + std::to_string(i));
+    }
+    for (auto& f : in.fonts) {
+        f.spacing = 1;
+        for (std::size_t c = 0; c < 256; ++c) {
+            f.advance[c] = static_cast<std::uint8_t>(3 + (c % 4));
+        }
+    }
+    in.nebula_width = 120;
+    in.nebula_height = 100;
+    for (auto& m : in.nebula_masks) {
+        m.assign(16 + 40 * 40, 0);
+        m[0] = 40;
+        m[2] = 40;
+        for (std::size_t k = 16; k < m.size(); ++k) {
+            m[k] = (k % 3 == 0) ? 9 : 0;
+        }
+    }
+    return in;
+}
+
+const content::GameRules& rules() {
+    static const content::GameRules r = [] {
+        auto loaded = content::load_game_rules(std::filesystem::path(OPENMOO2_SOURCE_DIR) / "data" / "rules");
+        REQUIRE(loaded.has_value());
+        return *loaded;
+    }();
+    return r;
+}
+
+sim::GalaxySettings galaxy_settings(std::uint8_t size, std::uint8_t players, std::uint32_t seed, bool doubled) {
+    sim::GalaxySettings gs;
+    gs.seed = seed;
+    gs.size = size;
+    gs.players = players;
+    gs.options.double_stars = doubled;
+    return gs;
+}
+
+save::NewGameStateInput make_input(std::uint8_t players, std::uint8_t size, std::uint32_t seed) {
+    const auto inputs = synthetic_inputs();
+    sim::NewGameSettings s;
+    s.players = players;
+    s.galaxy_size = size;
+    s.tech_level = 1;
+    std::vector<sim::PickBlock> picks(13);
+    for (std::size_t r = 0; r < picks.size(); ++r) {
+        picks[r][1] = static_cast<std::int8_t>(r % 3);
+    }
+    save::NewGameStateInput in;
+    in.settings = s;
+    in.seed = seed;
+    in.start = sim::new_game_start(rules().new_game, s, 5, 0, seed, picks);
+    sim::GalaxySettings gs = sim::make_galaxy_settings(s, in.start.traits, seed);
+    gs.options = sim::galaxy_options_from({"opt.galaxy.double_stars"});
+    const auto galaxy = sim::generate_galaxy(rules().galaxy, inputs, gs);
+    if (!galaxy) {
+        FAIL(galaxy.error());
+    }
+    in.galaxy = *galaxy;
+    in.human_ruler = "Ruler";
+    in.star_names = inputs.star_names;
+    for (int r = 0; r < 13; ++r) {
+        in.home_star_names.push_back("Home" + std::to_string(r));
+        in.race_names.push_back("Race" + std::to_string(r));
+        for (int k = 0; k < 8; ++k) {
+            in.ruler_names.push_back("Ruler" + std::to_string(r) + "-" + std::to_string(k));
+        }
+    }
+    for (int d = 0; d < 6; ++d) {
+        in.hull_names.push_back("Hull" + std::to_string(d));
+    }
+    for (std::size_t k = 0; k < save::kMonsterKinds; ++k) {
+        in.monster_names[k] = "Monster" + std::to_string(k);
+    }
+    in.leader_pool.resize(save::kLeaderCount);
+    for (auto& rec : in.leader_pool) {
+        rec.fill(0);
+        rec[0] = 'L';
+        rec[0x39] = 0xFF;
+        rec[0x3A] = 0xFF;
+        rec[0x35] = 0xFF;
+        rec[0x36] = 0xFF;
+    }
+    in.new_game = &rules().new_game;
+    in.research = &rules().research;
+    in.design = &rules().design;
+    in.economy = &rules().economy;
+    in.leaders = &rules().leaders;
+    in.ai = &rules().ai;
+    return in;
+}
+
+sim::TurnRules turn_rules() {
+    sim::TurnRules t;
+    t.economy = rules().economy;
+    t.research = rules().research;
+    t.diplomacy = rules().diplomacy;
+    t.espionage = rules().espionage;
+    t.leaders = rules().leaders;
+    t.events = rules().events;
+    t.council = rules().council;
+    t.movement = rules().movement;
+    t.ai = rules().ai;
+    t.small = rules().turn_small;
+    return t;
+}
+
+}  // namespace
+
+TEST_CASE("large galaxy: the option is registered as a Remake rule change in no preset", "[galaxy][large]") {
+    const sim::RuleOptionDef* def = sim::find_rule_option(sim::rule_option_registry(), "opt.galaxy.double_stars");
+    REQUIRE(def != nullptr);
+    CHECK(def->kind == sim::RuleOptionKind::opt);
+    CHECK(sim::available_in(*def, sim::RuleMode::remake));
+    CHECK_FALSE(sim::available_in(*def, sim::RuleMode::classic));
+    CHECK(def->implemented);
+    CHECK_FALSE(def->recommended);
+    CHECK(sim::galaxy_options_from({"opt.galaxy.double_stars"}).double_stars);
+    CHECK_FALSE(sim::galaxy_options_from({}).double_stars);
+}
+
+TEST_CASE("large galaxy: without the option the dimensions are the size table's", "[galaxy][large]") {
+    for (std::uint8_t size = 0; size < 4; ++size) {
+        const auto d = sim::galaxy_dimensions(rules().galaxy, size, {});
+        const auto& row = rules().galaxy.size[size];
+        CHECK(d.stars == row[0]);
+        CHECK(d.cols == row[1]);
+        CHECK(d.rows == row[2]);
+        CHECK(d.extent_x == row[3]);
+        CHECK(d.extent_y == row[4]);
+        CHECK(d.scale == row[5]);
+        CHECK(d.whole_scale == row[5]);
+        CHECK(d.map_width == 506);
+        CHECK(d.map_height == 400);
+        CHECK(d.star_slots == 72);
+        CHECK(d.planet_slots == 360);
+        CHECK(d.planet_limit == rules().galaxy.planet_limit);
+    }
+}
+
+TEST_CASE("large galaxy: twice the stars on 1.4 times the extent, every size", "[galaxy][large]") {
+    const auto inputs = synthetic_inputs();
+    constexpr std::array<int, 4> kStars{40, 72, 108, 142};
+    constexpr std::array<int, 4> kWholeScale{14, 21, 28, 42};
+    for (std::uint8_t size = 0; size < 4; ++size) {
+        INFO("size " << int{size});
+        sim::GalaxyOptions on;
+        on.double_stars = true;
+        const auto d = sim::galaxy_dimensions(rules().galaxy, size, on);
+        CHECK(d.stars == kStars[size]);
+        CHECK(d.whole_scale == kWholeScale[size]);
+        CHECK(d.scale == rules().galaxy.size[size][5]);
+        CHECK(d.extent_x == rules().galaxy.size[size][3] * 14 / 10);
+        CHECK(d.cols * d.rows >= d.stars);
+        CHECK(d.star_slots == std::max(72, d.stars + 1));
+        CHECK(d.planet_slots == 5 * d.star_slots);
+        for (const std::uint32_t seed : {0x1234U, 0xBADF00DU}) {
+            const auto g = sim::generate_galaxy(rules().galaxy, inputs, galaxy_settings(size, 6, seed, true));
+            if (!g) {
+                FAIL(g.error());
+            }
+            CHECK(g->stars.size() == static_cast<std::size_t>(kStars[size]));
+            CHECK(g->dimensions == d);
+            CHECK(g->width == d.extent_x);
+            CHECK(g->height == d.extent_y);
+            std::set<std::pair<int, int>> spots;
+            for (const auto& st : g->stars) {
+                CHECK(st.x >= 0);
+                CHECK(st.x <= d.extent_x);
+                CHECK(st.y >= 0);
+                CHECK(st.y <= d.extent_y);
+                spots.emplace(st.x, st.y);
+            }
+            CHECK(spots.size() == g->stars.size());
+            CHECK(g->planets.size() <= static_cast<std::size_t>(d.planet_slots));
+            int homes = 0;
+            for (const int p : g->home_planets) {
+                homes += p >= 0 ? 1 : 0;
+            }
+            CHECK(homes == 6);
+            // the same seed without the option is the original's galaxy
+            const auto plain = sim::generate_galaxy(rules().galaxy, inputs, galaxy_settings(size, 6, seed, false));
+            REQUIRE(plain.has_value());
+            CHECK(plain->stars.size() == static_cast<std::size_t>(rules().galaxy.size[size][0]));
+        }
+    }
+}
+
+TEST_CASE("large galaxy: the geometric lane test equals the generator's lane bits", "[galaxy][large]") {
+    const auto inputs = synthetic_inputs();
+    int compared = 0;
+    int blocked = 0;
+    for (const std::uint32_t seed : {11U, 0x33333333U, 0x88888888U}) {
+        const auto g = sim::generate_galaxy(rules().galaxy, inputs, galaxy_settings(3, 8, seed, true));
+        REQUIRE(g.has_value());
+        const int n = static_cast<int>(g->stars.size());
+        const auto x = [&](int i) { return static_cast<std::int64_t>(g->stars[static_cast<std::size_t>(i)].x); };
+        const auto y = [&](int i) { return static_cast<std::int64_t>(g->stars[static_cast<std::size_t>(i)].y); };
+        const auto hole = [&](int i) {
+            return g->stars[static_cast<std::size_t>(i)].spectral == sim::StarClass::black_hole;
+        };
+        for (int i = 0; i < n; ++i) {
+            for (int j = 0; j < sim::kOriginalStarSlots && j < n; ++j) {
+                const auto& bits = g->stars[static_cast<std::size_t>(i)].blocked_lanes;
+                const bool bit = ((bits[static_cast<std::size_t>(j >> 3)] >> (j & 7)) & 1) != 0;
+                CHECK(bit == sim::lane_marked(n, i, j, rules().galaxy.lane_block_radius, x, y, hole));
+                ++compared;
+                blocked += bit ? 1 : 0;
+            }
+        }
+    }
+    CHECK(compared > 0);
+    CHECK(blocked > 0);  // the seeds have black holes on some lanes
+}
+
+TEST_CASE("large galaxy: a new game runs 20 turns and survives the Remake save round trip", "[galaxy][large][save]") {
+    const auto in = make_input(8, 3, 0x2468ACE0);
+    auto built = save::build_new_game_save(in, "large");
+    REQUIRE(built.has_value());
+    const save::SaveLayout layout = save::SaveLayout::of(*built);
+    CHECK(layout.star_slots == 143);
+    CHECK(layout.planet_slots == 715);
+    CHECK_FALSE(layout.original());
+    CHECK(built->star_count == 142);
+    CHECK(built->planet_count == in.galaxy.planets.size());
+    // the original cannot hold it
+    const auto refused = save::check_original_layout(*built, "large");
+    REQUIRE(refused.has_value());
+    CHECK(refused->code == save::SaveErrorCode::not_original_layout);
+    // the map reads it (whole galaxy at scale 42)
+    const auto block = save::read_galaxy_block(*built, "large");
+    REQUIRE(block.has_value());
+    CHECK(block->whole_galaxy_scale == 42);
+    CHECK(block->galaxy_width == in.galaxy.width);
+    const auto view = save::to_game_state(*built, "large");
+    REQUIRE(view.has_value());
+    CHECK(view->galaxy.stars.size() == 142);
+    // 20 turns
+    auto state = save::to_turn_state(*built, "large");
+    REQUIRE(state.has_value());
+    CHECK(state->stars.count() == 143);
+    CHECK(state->planets.count() == 715);
+    const sim::TurnRules tr = turn_rules();
+    for (int turn = 0; turn < 20; ++turn) {
+        const sim::TurnReport report = sim::run_turn(*state, tr);
+        INFO("turn " << turn << ": " << report.error);
+        REQUIRE(report.ok);
+    }
+    CHECK(state->stardate == 35020);
+    CHECK(state->stars.faults() == 0);
+    CHECK(state->planets.faults() == 0);
+    REQUIRE_FALSE(save::apply_turn_state(*built, *state, "large").has_value());
+    CHECK(built->header.stardate_x10 == 35020);
+    // Remake save: write, read, back to the game
+    const auto remake = save::from_original_save(*built, std::nullopt, save::kOriginNewGame, "", "large");
+    REQUIRE(remake.has_value());
+    CHECK(remake->table("star")->slots() == 143);
+    CHECK(remake->table("star")->count == 142);
+    CHECK(remake->table("planet")->slots() == 715);
+    const auto bytes = save::serialize_remake_save(*remake, "large");
+    REQUIRE(bytes.has_value());
+    const auto parsed = save::parse_remake_save(*bytes, "large");
+    REQUIRE(parsed.has_value());
+    CHECK(*parsed == *remake);
+    const auto game = save::to_game_save(*parsed, "large");
+    REQUIRE(game.has_value());
+    CHECK(*save::serialize_save(*game, "again") == *save::serialize_save(*built, "large"));
+    // export to the original's format is refused with the table that does not fit
+    const auto exported = save::to_original_save(*parsed, "large");
+    REQUIRE_FALSE(exported.has_value());
+    CHECK(exported.error().code == save::RemakeErrorCode::does_not_fit);
+    CHECK(exported.error().message.find("slots, the original holds") != std::string::npos);
+    // and the game goes on after loading
+    auto again = save::to_turn_state(*game, "again");
+    REQUIRE(again.has_value());
+    const sim::TurnReport report = sim::run_turn(*again, tr);
+    INFO(report.error);
+    CHECK(report.ok);
+}
+
+TEST_CASE("large galaxy: an original-size game keeps the original's layout and export", "[galaxy][large][save]") {
+    save::SaveFile s;
+    s.colonies.resize(save::kColonySlots);
+    s.planets.resize(save::kPlanetSlots);
+    s.stars.resize(save::kStarSlots);
+    s.players.resize(save::kPlayerSlots);
+    s.ships.resize(save::kShipSlots);
+    s.star_gap.resize(save::kPlayerCountOffset - save::kStarGapOffset);
+    s.tail.resize(save::kStandardSize - save::kTailOffset);
+    const auto l = save::SaveLayout::of(s);
+    CHECK(l.original());
+    CHECK(l.star_offset() == save::kStarOffset);
+    CHECK(l.tail_offset() == save::kTailOffset);
+    CHECK(s.file_size() == save::kStandardSize);
+    // two more star slots move everything after the star table by two records, the planets by ten more
+    s.stars.resize(save::kStarSlots + 2);
+    s.planets.resize(save::kPlanetSlots + 10);
+    const auto big = save::SaveLayout::of(s);
+    CHECK(big.star_count_offset() == save::kStarCountOffset + 10 * save::kPlanetSize);
+    CHECK(big.at(save::kPlayerOffset) == save::kPlayerOffset + 10 * save::kPlanetSize + 2 * save::kStarSize);
+    const auto bytes = save::serialize_save(s, "big");
+    REQUIRE(bytes.has_value());
+    CHECK(bytes->size() == s.file_size());
+    const auto back = save::parse_save(*bytes, "big", big);
+    REQUIRE(back.has_value());
+    CHECK(back->stars.size() == save::kStarSlots + 2);
+    CHECK(back->planets.size() == save::kPlanetSlots + 10);
+    CHECK(*save::serialize_save(*back, "big") == *bytes);
+    // fewer slots than the original's are refused
+    s.stars.resize(save::kStarSlots - 1);
+    CHECK_FALSE(save::serialize_save(s, "small").has_value());
+}

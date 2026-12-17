@@ -27,11 +27,27 @@ const std::uint8_t* AiData::colony_rec(int c) const {
 
 const std::uint8_t* AiData::counts(int star_id, int player) const {
     static const std::array<std::uint8_t, kAiStarRec> zero{};
-    if (star_id < 0 || star_id >= kAiStarSlots || player < 0 || player >= 8) {
+    if (star_id < 0 || star_id >= star_slots || player < 0 || player >= 8) {
         return zero.data();
     }
     return star.data() + static_cast<std::size_t>(star_id) * kAiStarInfo + 1 +
            static_cast<std::size_t>(player) * kAiStarRec;
+}
+
+void AiData::size_for(int stars, int planets) {
+    if (stars == star_slots && planets == planet_slots) {
+        return;
+    }
+    star_slots = stars;
+    planet_slots = planets;
+    const auto s = static_cast<std::size_t>(stars);
+    star.assign(s * kAiStarInfo, 0);
+    enroute.assign(s * 80, 0);
+    enroute_human.assign(s * 10, 0);
+    range.assign(s, 0);
+    range_ext.assign(s, 0);
+    planet_worth.assign(8 * static_cast<std::size_t>(planets), 0);
+    planet_base_worth.assign(8 * static_cast<std::size_t>(planets), 0);
 }
 
 int AiData::empire_s16(int p, int off) const {

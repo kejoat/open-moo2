@@ -29,10 +29,10 @@ void fill(sim::RecordTable& table, const std::vector<Rec>& records) {
 
 Expected<sim::EconomyState, SaveError> to_economy_state(const SaveFile& save, std::string_view name) {
     constexpr std::size_t kEventBytes = static_cast<std::size_t>(sim::kEventRecord) * sim::kEventSlotCount;
-    if (save.file_size() < kEventOffset + kEventBytes) {
-        return Unexpected{error(SaveErrorCode::too_short, name, save.file_size(),
+    if (save.original_end() < kEventOffset + kEventBytes) {
+        return Unexpected{error(SaveErrorCode::too_short, name, save.original_end(),
                                 std::format("the file has {} bytes; the economy needs {} (a 1.31 save has {})",
-                                            save.file_size(), kEventOffset + kEventBytes, kStandardSize))};
+                                            save.original_end(), kEventOffset + kEventBytes, kStandardSize))};
     }
     const std::uint8_t difficulty = save.header.raw[kDifficultyOffset];
     if (difficulty > 4) {
@@ -47,6 +47,13 @@ Expected<sim::EconomyState, SaveError> to_economy_state(const SaveFile& save, st
                                             kColonySlots, kPlayerSlots, kShipSlots))};
     }
     sim::EconomyState s;
+    // A larger Remake galaxy (#163) has more star and planet slots: the tables take the save's slot counts.
+    if (save.planets.size() != static_cast<std::size_t>(s.planets.count())) {
+        s.planets = sim::RecordTable(sim::kPlanetRecord, static_cast<int>(save.planets.size()));
+    }
+    if (save.stars.size() != static_cast<std::size_t>(s.stars.count())) {
+        s.stars = sim::RecordTable(sim::kStarRecord, static_cast<int>(save.stars.size()));
+    }
     fill(s.colonies, save.colonies);
     fill(s.planets, save.planets);
     fill(s.stars, save.stars);
@@ -105,28 +112,35 @@ std::optional<SaveError> apply_economy_state(SaveFile& save, const sim::EconomyS
         return image.error();
     }
     Bytes& b = *image;
+    const SaveLayout l = SaveLayout::of(save);
+    if (after.planets.count() != before->planets.count() || after.stars.count() != before->stars.count()) {
+        return error(
+            SaveErrorCode::bad_table_size, name, l.star_count_offset(),
+            std::format("the turn changed the table sizes: {} planet and {} star slots, the save has {} and {}",
+                        after.planets.count(), after.stars.count(), before->planets.count(), before->stars.count()));
+    }
     patch_table(b, kColonyOffset, before->colonies, after.colonies);
     patch_table(b, kPlanetOffset, before->planets, after.planets);
-    patch_table(b, kStarOffset, before->stars, after.stars);
-    patch_table(b, kLeaderOffset, before->leaders, after.leaders);
-    patch_table(b, kPlayerOffset, before->players, after.players);
-    patch_table(b, kShipOffset, before->ships, after.ships);
-    patch_table(b, kEventOffset, before->events, after.events);
+    patch_table(b, l.star_offset(), before->stars, after.stars);
+    patch_table(b, l.at(kLeaderOffset), before->leaders, after.leaders);
+    patch_table(b, l.at(kPlayerOffset), before->players, after.players);
+    patch_table(b, l.at(kShipOffset), before->ships, after.ships);
+    patch_table(b, l.at(kEventOffset), before->events, after.events);
     if (after.num_colonies != before->num_colonies) {
         put_u16(b, 0x25B, static_cast<std::uint32_t>(after.num_colonies));
     }
     if (after.num_players != before->num_players) {
-        put_u16(b, kPlayerCountOffset, static_cast<std::uint32_t>(after.num_players));
+        put_u16(b, l.at(kPlayerCountOffset), static_cast<std::uint32_t>(after.num_players));
     }
     if (after.num_ships != before->num_ships) {
-        put_u16(b, kShipCountOffset, static_cast<std::uint32_t>(after.num_ships));
+        put_u16(b, l.at(kShipCountOffset), static_cast<std::uint32_t>(after.num_ships));
     }
     if (after.rng.seed() != before->rng.seed()) {
         const std::uint32_t seed = after.rng.seed();
         put_u16(b, kRngSeedOffset, seed & 0xFFFF);
         put_u16(b, kRngSeedOffset + 2, seed >> 16);
     }
-    auto parsed = parse_save(b, name);
+    auto parsed = parse_save(b, name, l);
     if (!parsed) {
         return parsed.error();
     }

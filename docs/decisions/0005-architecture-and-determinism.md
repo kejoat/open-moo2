@@ -53,4 +53,7 @@ seeded from the clock at a new game.
 
 - RE phase 3 must name the turn steps in order and find every random draw site; phase 4 must decode the whole save.
 - RE check early: x87 floating point in rule code, clock or input reads that feed the rules.
-- Larger galaxies or more players than the original's capacities need a remake-only save format: decided later.
+- Larger galaxies or more players than the original's capacities need a remake-only save format: the Remake save of
+  [`../design/remake-save.md`](../design/remake-save.md) (free slot counts per table); the steps are in
+  [`../design/large-galaxies.md`](../design/large-galaxies.md) (#163, step 1 implemented 2026-12-17: more star and
+  planet slots at run time, the record layouts unchanged).

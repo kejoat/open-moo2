@@ -74,7 +74,7 @@ std::optional<std::array<std::uint8_t, kTripSize>> Movement::plan_trip(const std
                 tr[kTrBlocked] = 1;
             }
         } else {
-            if (s8(s_.stars.u8(src, kStWormhole)) == dest) {
+            if (econ::star_byte(s_.stars.u8(src, kStWormhole)) == dest) {
                 tr[kTrWormhole] = 1;
             }
             if (has(src, kStGateA) && has(dest, kStGateA)) {
@@ -83,8 +83,8 @@ std::optional<std::array<std::uint8_t, kTripSize>> Movement::plan_trip(const std
             if (has(src, kStGateB) && has(dest, kStGateB)) {
                 tr[kTrLaneB] = 1;
             }
-            if (bit_test(s_.stars, src, kStLane, dest) != 0 && nav == 0 && tr[kTrWormhole] == 0 && tr[kTrGate] == 0 &&
-                tr[kTrLaneB] == 0) {
+            if (lane_blocked(s_.stars, s_.num_stars, src, dest, r_.black_hole_radius) != 0 && nav == 0 &&
+                tr[kTrWormhole] == 0 && tr[kTrGate] == 0 && tr[kTrLaneB] == 0) {
                 tr[kTrBlocked] = 1;
             }
         }
@@ -133,7 +133,7 @@ void Movement::set_destination(const std::vector<int>& ships, int dest, const st
     const int at = s16(s_.ships.u16(ships.front(), kShTrip));
     if (tr[kTrEta] == 0) {
         mode = 0;
-    } else if (at < kStarLimit || at > 999) {
+    } else if (at < star_limit(s_.stars) || at > 999) {
         mode = 2;
         dest = (dest + 1000) & 0xFFFF;
     } else {

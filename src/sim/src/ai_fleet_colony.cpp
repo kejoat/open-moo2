@@ -278,7 +278,7 @@ bool AiFleets::escort(std::vector<int>& own, int star, int eta_limit) {
         const int cs = own[static_cast<std::size_t>(k)];
         int cnt1 = 0;
         const int loc = sh.i16(cs, 0x65);
-        if (loc < 72) {
+        if (loc < fd_.stars) {
             const int s = loc;
             const int fidx = fleet(p_, s);
             if (fidx == -1) {
