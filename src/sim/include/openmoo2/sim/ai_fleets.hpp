@@ -9,12 +9,16 @@
 // layout so it can be compared with them byte for byte.
 #include <array>
 #include <cstdint>
+#include <utility>
 #include <vector>
 
 #include "openmoo2/sim/ai.hpp"
+#include "openmoo2/sim/combat_rules.hpp"
+#include "openmoo2/sim/design_rules.hpp"
 #include "openmoo2/sim/leader_rules.hpp"
 #include "openmoo2/sim/movement.hpp"
 #include "openmoo2/sim/movement_rules.hpp"
+#include "openmoo2/sim/research_rules.hpp"
 
 namespace openmoo2::sim {
 
@@ -51,6 +55,10 @@ struct AiFleetEnv {
     int num_planets = 0;
     int num_stars = 0;
     bool event9_running = false;  // the event of slot 9 is running (the pass skips empires without the pick +0x8BC)
+    // What the empire ratings and the refit gains read (data pass); without them the rating table stays empty.
+    const DesignRules* design = nullptr;
+    const CombatRules* combat = nullptr;
+    const ResearchRules* research = nullptr;
 };
 
 class AiFleets {
@@ -62,7 +70,12 @@ public:
              const AiFleetEnv& env);
 
     // ---- the data pass tables (ai_fleet_data.py; runs in turn step 5 after Ai::data_pass and strength_pass) ----
+    // Fills every table of `AiFleetData`, the stage marks (star +0x41, player +0x59E) and draws the ratings' 100
+    // rnd(2); the best free planet search of the ratings may reset outpost bases in the queues.
     void data_tables();
+    // 0xDC47C: the empire rating table (`AiFleetData::tech`, 21 bytes per empire) with its rnd(2) draws; the data pass
+    // and the research pass (turn step 16) build it.
+    void empire_ratings();
 
     // ---- the pass and the per-empire planner (ai_fleets.py) ----
     void fleet_pass();
@@ -107,6 +120,21 @@ private:
     static void wr16(std::vector<std::uint8_t>& t, std::size_t off, int v);
 
     // ---- data pass part (ai_fleet_data.cpp) ----
+    [[nodiscard]] static std::uint16_t u16_at(const std::vector<std::uint8_t>& t, std::size_t off);
+    static void add32(std::vector<std::uint8_t>& t, std::size_t off, std::uint32_t v);
+    [[nodiscard]] int travel_turns(const Movement& mv, int p, int a, int b);  // 0xFFBD6, -1 none
+    [[nodiscard]] int turns_with_stop(int p, int a, int b, bool any_star);    // 0xD3576
+    [[nodiscard]] bool range_ok(int star, int p, int range);                  // 0xFF5F8
+    void stage_points(int p);                                                 // 0xDBE84
+    [[nodiscard]] int weapon_class(int wid) const;
+    [[nodiscard]] int refit_gain(int ship) const;     // 0xD33D1
+    [[nodiscard]] int cmp_ships(int a, int b) const;  // 0xD3318
+    [[nodiscard]] std::pair<int, int> ship_place(int ship);
+    void at_star_and_sighting();
+    void ship_turns_table();
+    void ship_list_and_refits();
+    void reach_table();
+    void star_value_and_threat();
 
     // ---- attack part (ai_fleet_attack.cpp) ----
 

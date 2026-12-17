@@ -206,6 +206,7 @@ int Ai::colony_worth(int c, int player) const {
 
 void Ai::planet_worth_pass() {
     data_.planet_worth.fill(0);
+    data_.planet_base_worth.fill(0);
     const int n = std::min(num_planets_, kAiPlanetSlots);
     if (n <= 0) {
         return;
@@ -224,6 +225,7 @@ void Ai::planet_worth_pass() {
             base[static_cast<std::size_t>(p * kAiPlanetSlots + k)] = static_cast<std::uint16_t>(v & 0xFFFF);
         }
     }
+    data_.planet_base_worth = base;
     // the neighbourhood correction (0xD3125)
     const auto& st = s_.stars;
     for (int e = npl - 1; e >= 0; --e) {
