@@ -504,6 +504,13 @@ threatened star, section 5, the gathering mission only an own fleet elsewhere). 
 56), the remake's arrive (turns 93 to 98, a different draw sequence) and nothing happens, because the battle search of turn step
 25 is not ported (9.2); the timing of the first attack is chance in both.
 
+Remake-started galaxies re-run with the fixes (100 turns each): the two without contact (3 and 7 computer empires) still
+build no ship at all (the ship queues stay empty or hold a ship that is never finished); the one with contact (6 empires)
+builds 24 ships (12 start frigates, 6 destroyers, 1 cruiser, 12 transports and others) and has one war pair at turn 100. The
+`long-t01` original does queue and finish warships without contact (the AI wants warships while its strength is below the
+strongest empire it counts, which without contact is the human), so a galaxy that builds nothing depends on the start
+fleets of that game; no original run of such a galaxy exists to compare (the new-game screen is not scripted), hypothesis.
+
 ### 9.2 Differences found and fixed (same session)
 
 Method: one turn of the remake from each consecutive original save (`original/tools/ai_lockstep.py`: turn k of the remake
