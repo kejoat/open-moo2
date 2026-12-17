@@ -34,8 +34,8 @@ struct TacticalCampaignEnv {
     std::function<void(int player, int leader, int amount)> experience = [](int, int, int) {};
     std::function<void(int amount, int a, int b, int kind, int star, int flag)> relations = [](int, int, int, int, int,
                                                                                                int) {};
-    // not ported: the biological weapon penalty (0x4B11E), a lost defence building (the colony recalculation),
-    // colony destruction, the monster state, the Antaran counters
+    // the biological weapon penalty (0x4B11E), a lost defence building with the colony recalculation (0x145EA) and
+    // colony destruction (0xDCDAC): ColonyLoss in the turn; stand-ins: the monster state, the Antaran counters
     std::function<void(int attacker, int star, int amount)> bio_penalty = [](int, int, int) {};
     std::function<void(int colony, int kind)> building_lost = [](int, int) {};
     std::function<void(int colony)> destroy_colony = [](int) {};

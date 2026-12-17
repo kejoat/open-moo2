@@ -60,9 +60,9 @@ const std::array<StepInfo, kTurnStepCount> kSteps = {{
     {23, "absorb_pass", K::ported, "star hand-over marks and absorption are effects"},
     {24, "frame_stack_pop", K::ui_only, "no game effect"},
     {25, "turn_battle_search", K::partial,
-     "battles (#187): targets, the auto-resolve battle on the campaign tables, retreats, discoveries; the tactical "
-     "battle and the human's choice are hooks; the attack on a beaten colony, colony destruction and the recalculation "
-     "after a lost defence building are not ported"},
+     "battles (#187): targets, the auto-resolve battle on the campaign tables, the tactical battle (AUTO), the attack "
+     "on a beaten colony, retreats, discoveries; the human's choices are hooks; the bombardment with Tactical Combat "
+     "on, network games and eliminations are not ported"},
     {26, "fn_determine_event", K::ported,
      "with the technology picker, the fleet picker (its draw and the arrivals) and the maximum population (#210)"},
     {27, "leader_crew_training_step", K::ported, "crew experience of the empire's ships (#141)"},
