@@ -55,7 +55,8 @@ The per-class, per-size, per-government and per-difficulty numbers of the colony
 ([`../re/economy.md`](../re/economy.md)), each a single row (`1 x N`); the comment above every table names the columns:
 `mineral_industry`, `climate_food`, `ai_production_bonus`, `ai_tax_bonus`, `deep_mining_bonus`, `pollution_tolerance`,
 `government_morale`, `no_capital_morale`, `barracks_morale`, `maintenance_percent`, `building_upkeep` and
-`building_cost` (per building id 0..48), `size_pop_base`, `climate_pop_percent`, `integration_rate`,
+`building_cost` (per building id 0..48), `size_pop_base`, `size_farms` (farm slots of a planet built by building id 48,
+by size), `climate_pop_percent`, `integration_rate`,
 `ground_force_base`, `buy_rate` (BC per missing point in the three bands of buying the first queue item, used by the
 player's BUY and the AI's buying alike). Which building or technology gives which bonus is structure and stays in the code.
 

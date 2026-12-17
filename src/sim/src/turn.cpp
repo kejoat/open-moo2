@@ -52,21 +52,26 @@ const std::array<StepInfo, kTurnStepCount> kSteps = {{
      "counters +0x5A2 and +0x5C4 are recounted (verified)"},
     {20, "fleet_movement_pass", K::ported, "movement pass (#139)"},
     {21, "spy_turn", K::ported, ""},
-    {22, "turn_colony_step", K::partial, "growth, integration, production; ship completion is an effect"},
+    {22, "turn_colony_step", K::partial,
+     "growth, integration, production with the building routine and the queue closing; the automatic builder, the "
+     "checks after building ids 44 and 48 and an empty colony's lost buildings are effects"},
     {23, "absorb_pass", K::ported, "star hand-over marks and absorption are effects"},
     {24, "frame_stack_pop", K::ui_only, "no game effect"},
     {25, "turn_battle_search", K::partial,
      "battles (#187): targets, the auto-resolve battle on the campaign tables, retreats, discoveries; the tactical "
      "battle and the human's choice are hooks; the attack on a beaten colony, colony destruction and the recalculation "
      "after a lost defence building are not ported"},
-    {26, "fn_determine_event", K::ported, ""},
+    {26, "fn_determine_event", K::partial,
+     "the pickers of other subsystems (tech, fleet, maximum population) are hooks the loop does not set yet (#192)"},
     {27, "leader_crew_training_step", K::ported, "crew experience of the empire's ships (#141)"},
-    {28, "event_turn_effects", K::ported, ""},
+    {28, "event_turn_effects", K::partial,
+     "the slots are ported; the effects on other subsystems (tech gains, recalculations, relations, losses) are "
+     "effects the loop does not apply yet (#192)"},
     {29, "supply_recall_pass", K::ported, "recall of ships beyond supply range (#139)"},
     {30, "econ_colony_pass", K::ported, "first pass"},
     {31, "turn_player_economy_step", K::partial,
-     "treasury income, known-tech cost, research check and the design update after a gained tech (the AI design "
-     "draws); maintenance not"},
+     "treasury income, known-tech cost, research check with the design update inside every gain (the AI design "
+     "draws), the cleared new-ship flags of the computer empires; maintenance not"},
     {32, "star_blockade_pass", K::not_ported, "hypothesis: blockade masks"},
     {33, "pop_transports_step", K::not_ported, "hypothesis: transports in flight"},
     {34, "econ_colony_pass", K::ported, "second pass"},
@@ -293,6 +298,7 @@ void with_economy(Ctx& c, Fn fn) {
     e.set_ship_completion(crew_experience(c.r.crew), ts.options.tactical_combat_off != 0);
     e.set_ship_name_formats(ts.ship_name_format, ts.ship_name_format_short);
     e.use_spy_routine(true);
+    e.use_building_routines(true);
     fn(e);
     economy_effects(c);
 }
@@ -596,20 +602,23 @@ void design_update(Ctx& c, int p) {
     ts.rng = ds.rng;
 }
 
-// Every app gained since effect index `first` that recomputes the design lists runs the empire's design update:
-// with Tactical Combat on, an AI designs its five warship classes (the draws of the original's gain routine).
-void design_updates_for_gains(Ctx& c, int p, std::size_t first) {
-    int updates = 0;
-    for (std::size_t i = first; i < c.ts.effects.size(); ++i) {
-        const TurnEffect& e = c.ts.effects[i];
-        if (e.source == "research" && !e.v.empty() &&
-            e.v[0] == static_cast<std::int64_t>(ResearchEffectKind::recalc_design_lists)) {
-            ++updates;
-        }
-    }
-    for (int k = 0; k < updates; ++k) {
-        design_update(c, p);
-    }
+// Research with the design update inside the gains: every gained app that recomputes the design lists runs the
+// empire's design update at that point of the gain (with Tactical Combat on an AI designs its five warship classes),
+// before the rest of the gain draws (a Random_research reveal). The original does it in this order (verified: turn
+// oL-t11 -> t12 of #192, the reveal's rnd(1) follows the design rolls).
+template <class Fn>
+void with_research_designs(Ctx& c, Fn fn) {
+    ResearchState& st = c.ts.research_shell;
+    st.on_design_lists = [&c, &st](int player) {
+        // The loop's player table and generator are lent to the research shell: hand them back for the update.
+        std::swap(st.players, c.ts.players);
+        c.ts.rng = st.rng;
+        design_update(c, player);
+        st.rng = c.ts.rng;
+        std::swap(st.players, c.ts.players);
+    };
+    with_research(c, fn);
+    st.on_design_lists = nullptr;
 }
 
 void player_economy_step(Ctx& c) {
@@ -621,8 +630,7 @@ void player_economy_step(Ctx& c) {
         // Income into the treasury (wraps like the original's 32-bit word).
         ts.players.w32(p, kTreasury,
                        static_cast<std::int64_t>(ts.players.u32(p, kTreasury)) + ts.players.i16(p, kNetIncome));
-        const std::size_t effects_before = ts.effects.size();
-        with_research(c, [&c, p](Research& r) {
+        const auto check = [&c, p](Research& r) {
             c.ts.research_shell.players.w32(p, kKnownCost, static_cast<std::int64_t>(r.known_cost(p)));
             if (!r.check_breakthrough(p).has_value()) {
                 c.fail("research", "a research completion the original would not leave");
@@ -630,18 +638,32 @@ void player_economy_step(Ctx& c) {
             // The cost of the known technologies is recomputed once more after a completion (the history step and the
             // after-save of a turn with a gained technology read the new value; hypothesis from the turn pairs).
             c.ts.research_shell.players.w32(p, kKnownCost, static_cast<std::int64_t>(r.known_cost(p)));
-        });
-        if (c.hooks.after_player_research && c.rep.ok) {
-            c.hooks.after_player_research(ts, p);
-        } else if (c.rep.ok) {
-            // Every app gained in this check that recomputes the design lists runs the empire's design update: with
-            // Tactical Combat on, an AI designs its five warship classes (the draws of the original's step 31).
-            design_updates_for_gains(c, p, effects_before);
+        };
+        if (c.hooks.after_player_research) {
+            with_research(c, check);
+            if (c.rep.ok) {
+                c.hooks.after_player_research(ts, p);
+            }
+        } else {
+            // Every app gained in this check that recomputes the design lists runs the empire's design update inside
+            // the gain: with Tactical Combat on, an AI designs its five warship classes (the draws of step 31).
+            with_research_designs(c, check);
         }
         // Flag the empire when its net income or its freighter capacity is negative (save 0x31FC9 + p).
         if (p < static_cast<int>(ts.interesting.size()) &&
             (ts.players.i16(p, 0xB0) < 0 || ts.players.i16(p, 0x38) < 0)) {
             ts.interesting[static_cast<std::size_t>(p)] = 1;
+        }
+    }
+    // After the empires, the "new this turn" flag (+0x80) of every ship of a computer empire is cleared, so the second
+    // colony pass (step 34) counts the ships completed in this turn as users of command points (+0x3C). A human's
+    // flags stay until the human's report of the new ships. Ship slots descending, owners 0..7 (verified: the
+    // original's step 31 ends with this loop; turn oL-t07 -> t08 of #192).
+    constexpr int kShipNewFlag = 0x80, kShipOwnerByte = 0x63;
+    for (int s = ts.num_ships - 1; s >= 0; --s) {
+        const int owner = ts.ships.i8(s, kShipOwnerByte);
+        if (owner >= 0 && owner < 8 && owner < ts.players.count() && is_ai(ts, owner)) {
+            ts.ships.w8(s, kShipNewFlag, 0);
         }
     }
 }
@@ -789,14 +811,8 @@ void battle_step(Ctx& c) {
     };
     fx.artifacts = [&c](int empire) {
         // The original updates the empire's ship designs inside every gain (an AI's designing draws numbers there),
-        // so the update runs between the gains, not at the research check of step 31 (#192).
-        int count = 0;
-        with_research(c, [&count](Research& r) { count = r.artifact_count(); });
-        for (; count > 0; --count) {
-            const std::size_t before = c.ts.effects.size();
-            with_research(c, [empire](Research& r) { (void)r.artifact_gain_one(empire); });
-            design_updates_for_gains(c, empire, before);
-        }
+        // so the update runs inside every gain, not at the research check of step 31 (#192).
+        with_research_designs(c, [empire](Research& r) { r.artifact_technologies(empire); });
     };
     star_discoveries(ts, c.r.small, presence, fx);
     with_ai(c, [&c, &ts](Ai& ai) {
@@ -1041,9 +1057,23 @@ TurnReport run_turn(TurnState& ts, const TurnRules& rules, const TurnHooks& hook
                         }
                     });
                     break;
-                case kStepTurnColonyStep:
+                case kStepTurnColonyStep: {
+                    const std::size_t first = ts.effects.size();
                     with_economy(c, [](Economy& e) { e.apply_all_colony_changes(); });
+                    // A completed building id 45 makes the original recount the travel turns of every other empire's
+                    // fleets in flight (0x10041C, inside the building routine; no colony step reads them).
+                    for (std::size_t i = first; i < ts.effects.size(); ++i) {
+                        const TurnEffect& e = ts.effects[i];
+                        if (e.source == "economy" && e.v.size() == 3 &&
+                            e.v[0] == static_cast<std::int64_t>(EffectKind::fleet_etas)) {
+                            const int skip = static_cast<int>(e.v[2]);
+                            if (!with_movement(c, [skip](Movement& m) { return m.recompute_etas(skip); })) {
+                                c.fail("movement", "a fleet travel time the original would not finish");
+                            }
+                        }
+                    }
                     break;
+                }
                 case kStepAbsorbPass:
                     absorb_pass(c);
                     break;
@@ -1137,48 +1167,7 @@ void update_reports_done(TurnState& ts) {
 // come from `Research::gain_app` in the order the original runs them.
 namespace {
 void star_marks(TurnState& ts, int star) {
-    constexpr int kStarOrbitsAt = 0x4A;
-    for (const int off : {0x38, 0x39, 0x3E, 0x3D, 0x3B, 0x3C, 0x3F, 0x40}) {
-        ts.stars.w8(star, off, 0);
-    }
-    for (int k = 4; k >= 0; --k) {
-        const int planet = ts.stars.i16(star, kStarOrbitsAt + 2 * k);
-        if (planet == -1) {
-            continue;
-        }
-        const int colony = ts.planets.i16(planet, 0);
-        if (colony == -1) {
-            continue;
-        }
-        const int owner = ts.colonies.i8(colony, 0);
-        const int bit = 1 << (owner & 31);
-        const auto set_bit = [&](int off) { ts.stars.w8(star, off, ts.stars.u8(star, off) | bit); };
-        set_bit(0x38);
-        if (ts.colonies.u8(colony, 0x163) != 0) {
-            set_bit(0x39);
-        }
-        if (ts.colonies.u8(colony, 0x15E) != 0 || ts.colonies.u8(colony, 0x13E) != 0 ||
-            ts.colonies.u8(colony, 0x15F) != 0) {
-            if (ts.players.u8(owner, 0x1CB) == 3) {
-                set_bit(0x3B);
-            }
-            if (ts.players.u8(owner, 0x1C7) == 3) {
-                set_bit(0x3C);
-            }
-        }
-        if (ts.colonies.u8(colony, 0x139) != 0) {
-            set_bit(0x3F);
-        }
-        if (ts.colonies.u8(colony, 0x144) != 0) {
-            set_bit(0x40);
-        }
-        if (ts.players.u8(owner, 0x17A) == 3) {
-            set_bit(0x3E);
-        }
-        if (ts.players.u8(owner, 0x1C1) == 3) {
-            set_bit(0x3D);
-        }
-    }
+    recalc_star_marks(ts.stars, ts.planets, ts.colonies, ts.players, star);
 }
 }  // namespace
 

@@ -299,6 +299,66 @@ TEST_CASE("economy: a finished building is added, its upkeep value goes to the t
     CHECK(added);
 }
 
+TEST_CASE("economy: with the building routines a finished building is present and the queue closes up", "[economy]") {
+    const EconomyRules rules = classic_economy_rules();
+    EconomyState s = make_state(economy_cases::all().front());
+    Economy econ(s, rules);
+    econ.use_building_routines(true);
+    econ.all_colony_calculations();  // industry 11
+    const int owner = s.colonies.i8(0, 0);
+    const auto queue = [&](std::initializer_list<int> items) {
+        int k = 0;
+        for (const int q : items) {
+            s.colonies.w16(0, 0x115 + 2 * k++, q);
+        }
+        for (; k < 7; ++k) {
+            s.colonies.w16(0, 0x115 + 2 * k, 0xFFFF);
+        }
+    };
+    // Building 22 (infantry): present, at once up to four units by the population (not below the units there).
+    queue({22, 7});  // the emptied head is closed up after the completion
+    s.colonies.w16(0, 0x125, 60);
+    s.colonies.w16(0, 0x130, 0);
+    s.colonies.w8(0, 0x135, 3);
+    econ.apply_colony_changes(0, true);
+    CHECK(s.colonies.u8(0, 0x136 + 22) == 1);
+    const int pops = s.colonies.u8(0, 0x0A);
+    const bool famous = s.players.u8(owner, 0x8BD) != 0;
+    CHECK(s.colonies.i16(0, 0x130) == std::min(std::max(famous ? pops : pops / 2, 1), 4));
+    CHECK(s.colonies.u8(0, 0x135) == 0);
+    CHECK(s.colonies.u16(0, 0x115) == 7);
+    CHECK(s.colonies.u16(0, 0x117) == 0xFFFF);
+    // Each slot is closed once: two empty slots in a row leave one of them (the original's loop).
+    queue({0xFFFF, 0xFFFF, 7});
+    econ.close_queue_gaps(0);
+    CHECK(s.colonies.u16(0, 0x115) == 0xFFFF);
+    CHECK(s.colonies.u16(0, 0x117) == 7);
+
+    // Building 13 replaces ids 32 and 5: both present ones are refunded with their full cost and leave the queue.
+    queue({13, 5, 32});
+    s.colonies.w16(0, 0x125, 300);
+    s.colonies.w8(0, 0x136 + 32, 1);
+    s.colonies.w8(0, 0x136 + 5, 1);
+    const auto before = static_cast<std::int64_t>(s.players.u32(owner, 0x32));
+    econ.apply_colony_changes(0, true);
+    CHECK(s.colonies.u8(0, 0x136 + 13) == 1);
+    CHECK(s.colonies.u8(0, 0x136 + 32) == 0);
+    CHECK(s.colonies.u8(0, 0x136 + 5) == 0);
+    CHECK(static_cast<std::int64_t>(s.players.u32(owner, 0x32)) ==
+          before + rules.building_cost[32] + rules.building_cost[5] + rules.building_upkeep[13]);
+    CHECK(s.colonies.u16(0, 0x115) == 0xFFFF);
+
+    // Building 37 changes the planet instead of being present: base food +1, flag bit 2.
+    const int planet = s.colonies.i16(0, 2);
+    const int food = s.planets.u8(planet, 0x0B);
+    queue({37});
+    s.colonies.w16(0, 0x125, 300);
+    econ.apply_colony_changes(0, true);
+    CHECK(s.colonies.u8(0, 0x136 + 37) == 0);
+    CHECK(s.planets.u8(planet, 0x0B) == food + 1);
+    CHECK((s.planets.u8(planet, 0x10) & 2) != 0);
+}
+
 TEST_CASE("economy: freighters add capacity and an unfinished item only stores its progress", "[economy]") {
     const EconomyRules rules = classic_economy_rules();
     EconomyState s = make_state(economy_cases::all().front());

@@ -539,10 +539,83 @@ fixes and in 6 after them (turns 2 to 5, 7 and 13); the turns that still differ 
    (an AI empire gains two technologies from an artifact star) gives, with the draws of the battle search added by hand,
    the original's two technologies, all five designs and the generator state byte for byte.
 
-Left in the first turn of `long-t01` (and the cause of every other residual draw difference): **the battle search of step
-25 is not ported**. Its list shuffle and the opponent picks (`rnd(k)` ... `rnd(1)` for the k stars with ships of several
+Left in the first turn of `long-t01` at that time (and the cause of every other residual draw difference): **the battle
+search of step 25 was not ported** (it is since #187 part 4; section 9.3 has the lockstep after it). Its list shuffle and the opponent picks (`rnd(k)` ... `rnd(1)` for the k stars with ships of several
 empires, then k times `rnd(1)` for a single opponent, 22 draws for k = 11, 16 for k = 8) are missing from the turn loop, so
 the generator is short of them in every turn, and a real battle (wars between AI empires) is not played at all. That is
 the work of the battle port (turn step 25, `combat_ai_target` and the battle list); until then the remake matches the
 original in distribution, not draw for draw, from the second step 25 on. Smaller leftovers: the cached strength value of an
 empire (`ai_strength`) after gains from an artifact, and the news records of a discovery.
+
+### 9.3 Lockstep over the whole no-contact run (2026-12-17, #192 part 3)
+
+With the battle search of step 25 ported (#187), `ai_lockstep.py` on the no-contact run (`long-t01`: 14 saves of the first
+original run, then the 110 saves of its continuation, one save per turn, 123 turn pairs) left two differences in the first 13
+turns. Both were traced with a recorded original turn (`turn_seq_record.py`) and the turn parity test:
+
+1. **Command points used one too low** (player +0x3C, the turn in which an AI completes a ship): the original ends turn step 31
+   with a pass over the ship table (0x100828) that clears the "new this turn" flag (+0x80) of every ship whose owner is a
+   computer empire, so the second colony pass (step 34) counts the new ship (hull class + 1). The remake kept the flag.
+   Fixed at the end of `player_economy_step`. *Verified* (the turn equals the original's save afterwards).
+2. **Design slot name and picture of an empire with the Random-research pick** (the turn of a breakthrough): inside the gain
+   routine (0xE4204) the design lists are recomputed, which runs the AI's design update with its rolls (`rnd(20)`, `rnd(8)`,
+   `rnd(100)`), **before** the Random-research reveal of a hidden application of the field draws its `rnd(1)`; the remake
+   gained first and updated the designs after the whole research check, so its reveal took the draw of the first design
+   roll and every roll after it was one position early (the picture roll gave 0 instead of 6, and with it the name). Fixed:
+   `ResearchState::on_design_lists` runs the design update at the point of the gain (`with_research_designs` in the turn
+   loop, used by step 31 and by the artifact gains of the star discoveries). *Verified*: all draws of the recorded turn equal,
+   the player table equal.
+
+The lockstep then showed the next difference in the third turn of the continuation, and the same pattern in many later
+turns (building upkeep +0xB8, BC +0xAE, the treasury and one history byte): **completed buildings were never added**. The
+production step reported the completion as an effect, but nothing applied the original's building routine (0x13FD9) or its
+queue closing (0xBAA3B), so the presence byte stayed 0 (no upkeep, no effect) although the item left the queue. Ported
+(`Economy::add_building`, `Economy::close_queue_gaps`, switched on by the turn loop with `use_building_routines`; the oracle
+cases of the production step keep them off because the routine oracle stubs both):
+
+- every building gets its presence byte except ids 17, 37, 44 and 48, which change the planet instead: 17 turns an
+  effective type 8 planet into type 9 (food per farmer follows the climate table) and drops id 44 from the queue; 37 raises
+  the base food by 1 and sets bit 2 of the planet's +0x10; 44 terraforms by the effective type (2 and 6 by the orbit: the two
+  inner orbits give 3, the two outer 4, the middle one `rnd(2)`: 1 gives 3, else 4; 3 -> 7; 4 -> 6; 5, 6, 7 -> 8; the food byte
+  follows the climate table and the terraform count +0xC rises); 48 turns the star's outermost gas giant (size 4), else its
+  outermost asteroid field (size 3), into a planet (kind 3, type 2, normal gravity, richness 2, picture `rnd(3) - 1`, farm
+  slots and population base by size, `economy.size_farms` / `economy.size_pop_base`);
+- replacements: 8 removes id 40, 41 removes ids 8 and 40, 23 removes 24 and 28, 24 removes 28 (presence byte cleared and the
+  item deleted from the queue); 13 removes 32 and 5 and **refunds their full cost** when present;
+- 9 makes the colony's planet the capital (player +0x29) and deletes id 9 from the queues of the empire's other colonies; 11
+  clears the empire's bit in the star's +0x35; 2 and 22 set the tanks / infantry at once to the barracks limit, at most 2 / 4
+  (never lower), and reset the training counter;
+- 3, 8, 14, 40, 41 and 45 rebuild the star's summary masks (0xE5296), 45 also recounts the travel turns of every other
+  empire's fleet in flight (0x10041C); 8, 23, 24, 26, 27, 28, 40, 41 and 42 clear the star's hold mask (+0x36);
+- the queue closing: one pass over the seven slots squeezes out each empty slot once (two empty slots in a row leave one),
+  then leading repeat markers are dropped.
+
+*Static* (read from the code, the branches for 2, 13, 22, 37 unit-tested); the presence byte, upkeep and the ground units
+are *verified* by the lockstep turns that complete buildings.
+
+**Result (Windows debug build, classic, one remake turn per original save):**
+
+| Series | Turn pairs | AI player records byte-equal | First difference |
+|---|---|---|---|
+| no contact (`long-t01` + continuation), main 36122b7 | 13 (first run only) | 11 of 13 | turn 7 (command points), turn 11 (design name) |
+| no contact, fixes 1 and 2 | 123 | the first 15 turns; 71 of 123 | turn 16 (a building completed) |
+| no contact, with the building routine | 123 | **the first 68 turns**; 87 of 123 | turn 69: a random event of kind 0 (technology found) |
+| with contact (an early save, 4 AI, 14 contact pairs; 91 turns from its second save) | 91 | 11 of 91 | turn 1 |
+
+Open causes found on the way (not fixed here):
+
+- **Events (steps 26 and 28)**: the turn loop sets none of the event hooks (technology picker 0x58853, fleet picker
+  0x100519, maximum population, colony damage) and applies none of the event effects (technology gain with the AI's design
+  update, colony recalculation, relation events, lost ships and leaders, research completion, monsters). Turn 69 of the
+  no-contact run: the original makes a kind 0 event for an AI (its draws `rnd(512)`, `rnd(29)`, the victim pick, then the
+  1-in-40 roll), the remake rejects kind 0 without the picker and draws `rnd(29)` again; in step 28 the original gains the
+  technology and draws the 86 design rolls. Recorded pair `n55` (local).
+- **AI assignment of idle leaders** (step 11, 0xD73D4 with 0xD6FDA / 0xD7078 / 0xD7171, travel turns 0x98E4B): not ported.
+  The hired officer goes to the best unassigned ship (leader +0x35 ship, +0x37 travel turns, +0x39 status 1, ship +0x74); in
+  the remake it stays idle. No player byte depends on it in the compared turns (upkeep counts hired leaders), but ship and
+  leader records differ from the first hire on (`ai_lockstep.py` now lists ship and leader records too).
+- **With contact**: most differences are the human side of the original run: the harness answers the AI's audiences and
+  messages (player +0x657 message, +0x827 / +0x828 gift memory of the pair with the human), which the headless remake never
+  sees; then treasury differences from tributes and battles. Not analysed further.
+- Leader offer rolls (+0x5A1 offered record, +0xE6A last offer stardate) differ in some late turns; a draw position or
+  candidate count, not analysed.

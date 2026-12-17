@@ -28,6 +28,7 @@ struct EconomyRules {
     std::array<std::int32_t, kEconomyBuildingIds> building_upkeep{};
     std::array<std::int32_t, kEconomyBuildingIds> building_cost{};
     std::array<std::int32_t, 5> size_pop_base{};         // by planet size
+    std::array<std::int32_t, 5> size_farms{};            // by planet size: farm slots of a built planet
     std::array<std::int32_t, 10> climate_pop_percent{};  // by planet type
     std::array<std::int32_t, 8> integration_rate{};      // by government
     std::array<std::int32_t, 8> ground_force_base{};     // by planet size

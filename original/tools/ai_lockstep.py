@@ -9,8 +9,12 @@ and the result is compared with the original's save k + 1: per computer empire t
 (first offsets listed, `RT` when its research target differs) and the number of ships whose (owner, kind, hull) multiset
 differs. A turn without any difference means the AI side of that turn is byte-equal; the first turn with a difference
 shows where the remake's generator or rules diverge (then record that turn with `turn_seq_record.py`). Human empire,
-treasury effects of the human's own choices and offers are not compared. Needs the player's own installed game; headless.
+treasury effects of the human's own choices and offers are not compared. The last column lists the ship and leader
+records (any owner) that differ, with the first differing offset. The remake finds its rule tables by walking up from
+the program's folder; for a copied program set OPENMOO2_RULES_DIR to the checkout's `data/rules` (the environment is
+passed on). Needs the player's own installed game; headless.
 """
+import os
 import subprocess
 import sys
 from collections import Counter
@@ -30,6 +34,20 @@ def ships(g):
     return c
 
 
+def record_diffs(a, b):
+    """Records that differ anywhere in the ship and leader tables (any owner): {"ships": [(slot, first offset)], ...}."""
+    out = {}
+    for name in ("ships", "leaders"):
+        ta, tb = getattr(a, name), getattr(b, name)
+        rows = []
+        for i in range(min(ta.count, tb.count)):
+            ra, rb = bytes(ta.record(i)), bytes(tb.record(i))
+            if ra != rb:
+                rows.append((i, hex(next(j for j in range(len(ra)) if ra[j] != rb[j]))))
+        out[name] = rows[:4] + ([f"+{len(rows) - 4}"] if len(rows) > 4 else [])
+    return out
+
+
 def main(argv):
     exe, data, out, files = argv[0], argv[1], Path(argv[2]), argv[3:]
     out.mkdir(parents=True, exist_ok=True)
@@ -37,7 +55,10 @@ def main(argv):
         res = out / f"ls-{k:03d}.GAM"
         subprocess.run([exe, "--headless", "--classic", "--mute", "--skip-intro", "--data", data, "--load", files[k],
                         "--turns", "1", "--frames", "2", "--save-to", str(res)], capture_output=True,
-                       env={"SDL_VIDEODRIVER": "offscreen", "SDL_AUDIODRIVER": "dummy", "SYSTEMROOT": "C:/Windows"})
+                       env=dict(os.environ, SDL_VIDEODRIVER="offscreen", SDL_AUDIODRIVER="dummy"))
+        if not res.exists():
+            print(k + 1, Path(files[k + 1]).stem, "remake turn failed", flush=True)
+            continue
         a = E.Game.from_save(Path(files[k + 1]).read_bytes())
         b = E.Game.from_save(res.read_bytes())
         diffs = []
@@ -49,7 +70,8 @@ def main(argv):
             rt = (ra[0x321], ra[0x322]) != (rb[0x321], rb[0x322])
             diffs.append((p, len(d), "RT" if rt else "", [hex(i) for i in d[:6]]))
         sa, sb = ships(a), ships(b)
-        print(k + 1, Path(files[k + 1]).stem, "ships-diff", sum(((sa - sb) + (sb - sa)).values()), diffs, flush=True)
+        print(k + 1, Path(files[k + 1]).stem, "ships-diff", sum(((sa - sb) + (sb - sa)).values()), diffs,
+              "records", record_diffs(a, b), flush=True)
     return 0
 
 

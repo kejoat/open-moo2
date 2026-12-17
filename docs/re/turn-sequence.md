@@ -441,10 +441,10 @@ replace is the handler set in `start_new_game`.
 | 11, 36, 37, 47 | `Leaders`: AI offers and rescues, experience pass, timers, one offer roll per empire (empire 0 first) |
 | 16 | the empire rating table again (`AiFleets::empire_ratings`, up to 100 `rnd(2)`; the `ai_ratings` hook replaces it), then `Research::ai_select_target` per living AI, highest first |
 | 21, 41 | `Espionage::turn`; after the contact hook point `release_lost_contacts` |
-| 22, 30, 34 | `Economy`: `apply_all_colony_changes` and the two `all_colony_calculations` passes |
+| 22, 30, 34 | `Economy`: `apply_all_colony_changes` and the two `all_colony_calculations` passes; in step 22 a completed building runs the building routine (`Economy::add_building`, 0x13FD9) and every completion closes the queue's gaps (`close_queue_gaps`, 0xBAA3B), a completed building id 45 recounts the other empires' fleet travel times (`Movement::recompute_etas`) after the step (#192 part 3) |
 | 23, 46 | `Council`: absorb pass (hand-over marks in the star records +0x67 + empire), trigger test (marked stars = stars with +0x14 set) |
 | 26, 28 | `Events`: `determine_event`, `turn_effects` |
-| 31 | per living empire, highest first: treasury += net income (+0xB2), known-tech cost (+0x224), `Research::check_breakthrough`, then the design update (`ShipDesign::update_player_ship_designs`, once per recalculated design list effect; the `after_player_research` hook replaces it) |
+| 31 | per living empire, highest first: treasury += net income (+0xB2), known-tech cost (+0x224), `Research::check_breakthrough` with the design update inside every gain that recomputes the design lists (`ShipDesign::update_player_ship_designs` through `ResearchState::on_design_lists`, before the rest of the gain such as a Random-research reveal; the `after_player_research` hook replaces it); after the empires the "new this turn" flag (+0x80) of every computer empire's ship is cleared (0x100828, #192 part 3) |
 | 1, 2, 24, 51 | UI only |
 | 17 | the ships in mode 7 and 8 become free slots (`Movement::remove_ship`) |
 | 25 | `BattleSearch` (presence tables, battle list, targets, battles on the campaign tables, withdrawals; section 9), then the retreat pass, `star_discoveries` on the presence marks the battles left, and the eliminated-empire check |

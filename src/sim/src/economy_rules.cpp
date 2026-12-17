@@ -23,6 +23,7 @@ Expected<EconomyRules, std::string> EconomyRules::from_rule_file(const RuleFile&
     OPENMOO2_TRY(row(f, "economy.building_upkeep", r.building_upkeep, 0, 255));
     OPENMOO2_TRY(row(f, "economy.building_cost", r.building_cost, 0, 30000));
     OPENMOO2_TRY(row(f, "economy.size_pop_base", r.size_pop_base, 0, 100));
+    OPENMOO2_TRY(row(f, "economy.size_farms", r.size_farms, 0, 100));
     OPENMOO2_TRY(row(f, "economy.climate_pop_percent", r.climate_pop_percent, 0, 100));
     OPENMOO2_TRY(row(f, "economy.integration_rate", r.integration_rate, 0, 1000));
     OPENMOO2_TRY(row(f, "economy.ground_force_base", r.ground_force_base, 0, 1000));
