@@ -9,6 +9,9 @@ The screen that opens it: [`diplomacy-screen.md`](diplomacy-screen.md); the sibl
 **Marks:** *verified* = reproduced against raw captures (every pixel of the left panel equal in 8 captures of 3 saves, see "Verification"); *static* = read
 in the code only; *hypothesis* = a guess.
 
+**Part 3 (2026-12-17, #189): the panel fill is drawn** and pixel-equal with 8 captures of 3 saves everywhere except the list text and the detail box
+(section "Panel fill"); what remains of the right half: the list text, the detail box (name, picture, description).
+
 **What the remake does today:** the whole **left panel** (portrait with its frame, leader name, title, active spies line, alliances and
 wars block) is pixel-equal to the captures; the header, the arrows and the tabs are drawn at the verified places; **the right half
 (the panel's fill, the technology list, the detail box with its picture and description) is not drawn**: that part is the tech
@@ -99,11 +102,29 @@ x 523 (top 70) in a framed band, below it a 136 x 120 picture of the technology 
 about 170 pixels; the up and down arrows (410, 65) and (410, 395). The panel fill, the exact fonts and colours of the list, the picture's
 place and the description source are **not** measured yet (the right half is not drawn by the remake).
 
+## Panel fill (verified, 2026-12-17, part 3)
+
+The picture `RACERPRT.LBX` 0 has holes (index 0) over the whole right half; the original paints behind them (`ui::draw_panel_fill`, compared with
+8 captures of the saves d1, d2, d3: **0 differing pixels outside the list text, the name, the picture and the description**):
+
+- **Texture:** rows 23 to 462 of x >= 212 get the greens 178 and 179 as a scanline pattern, `(y - 23) mod 3 == 0` is 178 (bright), the other two rows 179.
+- **Three boxes**, bands of 177 on the texture: the list (x 219..424, y 61..413), the name band (x 434..611, y 61..104) and the description
+  (x 434..611, y 265..413). Rows `(y - 61) mod 3 == 2` show the texture (two rows on, one off). The two first and the two last rows are inset by 2 pixels
+  on both sides (rounded corners).
+- **Edges:** the dark right edge 176 at `right + 1` (178 in the rows that are off), the left edge at `left - 1` is 178 (180 in the rows that are off); the
+  rows next to the inset rows (the row above the box and the row two above its last one) use the inset position; the row after the last has none.
+
+**Measured for the text (not built yet; captures rp1, r3a: d2 empire 1, d3 empire 1):** the heading of a group starts at x 223 (glyph top at y 64 for the
+first, a taller bold font), entries start at x 233 with a pitch of 13 (first glyph row at 80); a tree mark (a vertical line with a corner arrow) sits left
+of a technology that builds on another one; the glyph colours are 185 (normal), 190 (bright; seen on the entries of a group after the chosen one in r3a)
+and a white that is not in the palette's first 255 (the chosen entry, its group's heading); the scroll arrows are at (410, 65) and (410, 395). The tech
+**description** is in `HELP.LBX` (a help text per technology, the first words are the text under the picture); the picture is `APP_PICS.LBX` entry
+`bVar` of the chosen list record (0x108073 loads `APP_PICS` and draws it at 433, 115, the name at the top of the right half).
+
 ## Open
 
-- **The right half**: the panel fill (rectangles in the greens 176..179 behind the transparent holes of picture 0), the header band, the list
-  box with category headings, names, tree marks and highlight, the scroll arrows' use, the detail box (the technology's name, picture and
-  description). Which technologies each tab lists is now known (section above: the reported empire's known technologies, by the fixed category
+- **The right half** (the panel fill is done, see above): the list box with category headings, names, tree marks and highlight, the scroll arrows' use,
+  the detail box (the technology's name, picture and description). Which technologies each tab lists is now known (section above: the reported empire's known technologies, by the fixed category
   tables); not yet built into the remake. The default selection is the last listed entry (captures).
 - The active spies line with spies (the routine that counts them, messages 0x4A and 0x4B with the number), the exact wrap width of the title,
   the vertical centring of the alliances block for more than five lines, the empires counted for alliances and wars (which treaty values,
