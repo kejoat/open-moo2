@@ -36,7 +36,6 @@ constexpr int kShipModeFree = 5;
 constexpr int kPlayerDesignBase = 0x326;
 constexpr int kDesignRecordBytes = 99;
 constexpr int kShipModeQueued = 6;
-constexpr int kShipOwner = 0x63;
 constexpr int kPlayerDesignCount = 0x324;  // s16
 constexpr int kPlayerShipyardFlag = 0x5A0;
 constexpr int kPlayerTechColonyShip = 0x140;
