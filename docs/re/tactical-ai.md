@@ -499,9 +499,11 @@ estimates are costly to emulate) are compared up to the set-up.
 | missiles | the AUTO battle save, the human frigates with missile slot `weapon #14` x2 and torpedo `weapon #18`, the AI frigate with `weapon #15` (each with a beam) | attacker wins after 2 rounds |
 | fighters | the same with fighter slots `weapon #29`, `#30` (human) and `#31` (AI) | attacker wins after 2 rounds |
 | mixed | `weapon #16`, the anti-missile `weapon #33` and torpedo `#19` (human), boarding and interceptor fighters `#28`, `#29` (AI) | attacker wins in round 1 |
+| the last three with hull class 3 | the same ships as hull class 3 (more structure) | attacker wins after 2, 2 and 3 rounds |
 
 The reference executor needed more screen routines replaced: the palette set-up and its refresh (it waits for the display
-retrace), the bitmap drawing of an animation, the drawing of one combat record (the bases turn with a picture of their own),
+retrace), the bitmap drawing of an animation, the drawing of one combat record (the bases turn with a picture of their own)
+and of a ship into a bitmap (the fading of an exploding ship),
 the "all damage numbers drawn?" test (answers yes; with the drawing replaced the queue never empties) and the time-of-day
 read (answers 0; only the stack drawing routine reads it, see below).
 
