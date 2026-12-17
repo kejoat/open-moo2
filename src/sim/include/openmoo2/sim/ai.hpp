@@ -87,6 +87,7 @@ public:
         : s_(state), econ_(state, economy_rules), er_(economy_rules), r_(rules) {}
 
     [[nodiscard]] Economy& economy() { return econ_; }
+    [[nodiscard]] const EconomyRules& economy_rules() const { return er_; }
     [[nodiscard]] AiData& data() { return data_; }
     [[nodiscard]] AiNeeds& needs() { return needs_; }
     [[nodiscard]] std::vector<std::uint16_t>& strengths() { return strengths_; }

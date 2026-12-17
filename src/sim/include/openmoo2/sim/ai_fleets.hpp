@@ -9,9 +9,13 @@
 // layout so it can be compared with them byte for byte.
 #include <array>
 #include <cstdint>
+#include <functional>
+#include <string>
+#include <utility>
 #include <vector>
 
 #include "openmoo2/sim/ai.hpp"
+#include "openmoo2/sim/design_rules.hpp"
 #include "openmoo2/sim/leader_rules.hpp"
 #include "openmoo2/sim/movement.hpp"
 #include "openmoo2/sim/movement_rules.hpp"
@@ -51,6 +55,23 @@ struct AiFleetEnv {
     int num_planets = 0;
     int num_stars = 0;
     bool event9_running = false;  // the event of slot 9 is running (the pass skips empires without the pick +0x8BC)
+    int stardate = 35000;         // 0x18AFD8: a new monster's +0x61 takes its low word
+    std::string monster_name{};   // the text the monster design copies (player's data, never in the rules)
+    const DesignRules* design = nullptr;          // drive table of the monster design (combat speed)
+    std::function<void(int, int)> declare_war{};  // Diplomacy::declare_war(a, b); empty: only the effect is recorded
+};
+
+// What leaves the fleet pass besides the tables: messages to the players and war declarations.
+enum class AiFleetEffectKind : std::uint8_t {
+    monster_born = 0x12,  // a = star (message 0x12 to every empire)
+    monster_left = 0x13,  // a = star (message 0x13)
+    war_declared = 0x80   // a declares war on b (also passed to AiFleetEnv::declare_war)
+};
+struct AiFleetEffect {
+    AiFleetEffectKind kind{};
+    int a = 0;
+    int b = 0;
+    friend bool operator==(const AiFleetEffect&, const AiFleetEffect&) = default;
 };
 
 class AiFleets {
@@ -93,6 +114,19 @@ public:
         std::uint32_t worth = 0;
     };
 
+    std::vector<AiFleetEffect> effects{};
+    // Reads the original would make outside its tables or divisions by zero it would fault on (misc part; 0 for every
+    // state seen in play; docs/re/original-bugs.md).
+    [[nodiscard]] int misc_faults() const { return misc_faults_; }
+    // Test access to the per-empire working state the planner sets before its steps.
+    void set_planner_state(int p, const std::array<std::uint8_t, 72 * 10>& marks,
+                           const std::array<std::uint8_t, 72>& monsters) {
+        p_ = p;
+        star_marks_ = marks;
+        monster_at_ = monsters;
+    }
+    [[nodiscard]] const std::array<std::uint8_t, 72 * 10>& star_marks() const { return star_marks_; }
+
 private:
     // ---- shared helpers (ai_fleets.cpp) ----
     [[nodiscard]] EconomyState& st() { return ai_.state(); }
@@ -115,6 +149,28 @@ private:
     // ---- defence part (ai_fleet_defence.cpp) ----
 
     // ---- misc part (ai_fleet_misc.cpp) ----
+    void remove_ship(int slot);  // shared helper (ai_fleets.cpp): 0xA163A through the movement port
+    [[nodiscard]] int dest_star(int ship) const;
+    [[nodiscard]] bool has_special11(int ship) const;
+    [[nodiscard]] int mark(int idx);
+    [[nodiscard]] bool can_order(int ship) const;
+    [[nodiscard]] int fleet_slot(int p, int star);
+    [[nodiscard]] std::vector<int> collect_fleet(int p, int star);
+    [[nodiscard]] std::pair<int, int> best_stop(const std::vector<int>& ships, int star);
+    [[nodiscard]] std::uint32_t strength_at(int ship, int star);
+    [[nodiscard]] std::array<std::uint32_t, 10> enemy_by_turn(int star) const;
+    [[nodiscard]] std::pair<int, int> turns_via(int a, int b, bool any_star);
+    [[nodiscard]] int frac_cmp(std::uint32_t a, std::uint32_t b, std::uint32_t c, std::uint32_t d);
+    [[nodiscard]] std::uint16_t ship_strength(int ship, int foe, bool nebula) const;
+    void move_to(const std::vector<int>& ships, int dest);
+    [[nodiscard]] int infantry_limit(int c) const;
+    int land_troops(int c, int ship);
+    [[nodiscard]] int monster_target(int ship, const std::array<std::uint8_t, 72>& marked);
+    [[nodiscard]] std::array<std::uint8_t, 0x63> monster_design() const;
+    int create_ship(int owner, const std::array<std::uint8_t, 0x63>& design, int x, int y);
+    void idle_one(int dest, std::vector<int>& free, bool slowed);
+    void transport_order(int ship, std::array<std::uint8_t, 216>& buf);
+    int misc_faults_ = 0;
 
     Ai& ai_;
     MovementState& ms_;
