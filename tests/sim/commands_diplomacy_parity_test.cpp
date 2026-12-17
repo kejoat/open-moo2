@@ -130,7 +130,12 @@ TEST_CASE("diplomacy commands: the same proposals on the same save give the orig
         }
         CHECK(wrong.empty());
         // The reply: no new message, or the one shown before, becomes the "not interested" reply.
-        const int shown = (last.reply == 0 || last.reply == c.msg_before) ? 0x8A : last.reply;
+        // Demands, gifts and exchanges write their answer straight into the message word: no comparison with the last
+        // one.
+        const bool direct = c.orders.back().starts_with("demand") || c.orders.back().starts_with("gift") ||
+                            c.orders.back().starts_with("exchange");
+        const int shown = direct ? (last.reply == 0 ? c.msg_before : last.reply)
+                                 : ((last.reply == 0 || last.reply == c.msg_before) ? 0x8A : last.reply);
         CHECK(shown == c.msg_after);
         std::cout << "[" << c.name << "] reply " << std::hex << last.reply << " shown " << shown << " original "
                   << c.msg_after << std::dec << ", " << wrong.size() << " byte(s) differ\n";

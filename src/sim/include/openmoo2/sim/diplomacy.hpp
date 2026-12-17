@@ -93,6 +93,12 @@ struct AudienceReply {
     std::int64_t out_treaty = 0, out_bc = 0, out_star = 0, out_tech = 0;
 };
 
+// The AI's answer to a demand of the human (0x539D9): `accepted` and the reply message (0 = none written).
+struct DemandAnswer {
+    bool accepted = false;
+    int message = 0;
+};
+
 class Diplomacy {
 public:
     using I = std::int64_t;
@@ -187,6 +193,24 @@ public:
     // offer is a system (the hand-over of a system is not ported); nothing is changed then.
     bool apply_counter_offer(int human, int ai, const AudienceReply& reply);
     void gain_tech(int p, int app);
+    // The AI's answer to a demand of the human (0x539D9), docs/re/diplomacy-actions.md "Demand". `kind` 0 declare war
+    // on `third`, 1 make peace with `third`, 2 break the alliance with `third`, 3 / 4 a tribute of 5% / 10%, 5 stop
+    // spying, 6 a technology (`third` = tech id), 7 a system (`third` = star), 8 remove a fleet. The human's view of
+    // the AI already lost 50 on every relation component when it returns (five refusal penalties); the handler adds one
+    // more.
+    DemandAnswer demand_answer(int human, int ai, int kind, int third, I star_population = 0);
+    // 0x51E3B: how far b's best finished field is above a's, percent, +-300 (300 when a has none).
+    [[nodiscard]] I tech_gap(int a, int b) const;
+    // 0xDCAEE: cost of the dearest finished research field of an empire, divided by 25.
+    [[nodiscard]] I best_field_cost(int p) const;
+    // 0x53723: the AI `taker` thanks `giver` for a gift of `kind` (1 BC with `amount`, 2 a tribute with `amount` 1 or
+    // 2, 3 a technology `amount`, 4 a system): lowers the grudge counters and raises reputation and attitude; returns
+    // the reply message index. `star_population` is the giver's population at the system for kind 4.
+    int gift_thanks(int giver, int taker, int kind, I amount, I star_population = 0);
+    // An accepted "remove fleet" demand (0x1B55C): the partner's counter for the human gets 10 + rnd(50) + rnd(50).
+    void start_leave_timer(int ai, int human);
+    // 0x276E6: the gift memory counter of a pair (both records) goes up (good = true) or down.
+    void remember_gift(int a, int b, bool good);
     // The offer the last offer assembly built, copied into both empires' records (0x54CC0): the treaty and technology
     // bytes at +0x75F / +0x767 and the BC and system words at +0x777 / +0x7B7, each indexed by the other empire.
     void write_offer_queue(int a, int b);

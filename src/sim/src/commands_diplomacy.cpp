@@ -454,12 +454,152 @@ CommandResult set_spy_mode(TurnState& ts, PlayerId player, const SetSpyMode& o) 
     return out;
 }
 
+constexpr std::int64_t kTechMax =
+    0xC343CB00LL;  // the upper bound the original passes to the tech list: no limit in practice
+constexpr int kStarOwnerMask = 0x38;
+constexpr int kShipOwner = 0x63, kShipMode = 0x64, kShipPlace = 0x65;
+
+// The list the demand's first three entries pick from (0x1A44D): empires met by both parties, other than both, that
+// are not at war with the partner (kind 0), at war with it (1) or allied with it (2).
+std::vector<int> demand_empires(const TurnState& ts, int human, int ai, int kind) {
+    std::vector<int> out;
+    for (int s = 0; s < ts.num_players; ++s) {
+        if (s == human || s == ai || ts.players.u8(s, kFirstContact + ai) != 1 ||
+            ts.players.u8(s, kFirstContact + human) != 1) {
+            continue;
+        }
+        const int treaty = ts.players.i8(s, dip::kTreaty + ai);
+        const bool listed = kind == 0 ? treaty < 4 : (kind == 1 ? treaty == 4 || treaty == 5 : treaty == 2);
+        if (listed) {
+            out.push_back(s);
+        }
+    }
+    return out;
+}
+
+// "Remove fleet from my system" is usable while a ship of the partner stays in orbit at a star of the human that the
+// partner does not share (0x1009C3).
+bool partner_ship_in_my_system(const TurnState& ts, int human, int ai) {
+    for (int i = ts.num_ships - 1; i >= 0; --i) {
+        if (ts.ships.i8(i, kShipOwner) == ai && ts.ships.u8(i, kShipMode) == 0) {
+            const int star = ts.ships.i16(i, kShipPlace);
+            if (star < 0 || star >= ts.num_stars) {
+                continue;
+            }
+            const int mask = ts.stars.u8(star, kStarOwnerMask);
+            if ((mask >> human & 1) != 0 && (mask >> ai & 1) == 0) {
+                return true;
+            }
+        }
+    }
+    return false;
+}
+
+CommandResult demand(TurnState& ts, const TurnRules& rules, PlayerId player, const Demand& o) {
+    const int other = o.other;
+    if (auto r = check_audience(ts, player, other); !r.ok()) {
+        return r;
+    }
+    const int h = static_cast<int>(player);
+    if (ts.players.i8(h, dip::kTreaty + other) >= 4) {
+        return refuse(CommandRefusal::not_possible,
+                      std::format("empire {} is at war with empire {}: no demands in an audience", h, other));
+    }
+    int third = 0;
+    switch (o.kind) {
+        case 0:
+        case 1:
+        case 2: {
+            const auto list = demand_empires(ts, h, other, o.kind);
+            if (std::ranges::find(list, static_cast<int>(o.target)) == list.end()) {
+                return refuse(CommandRefusal::not_possible,
+                              std::format("empire {} is not on the list of demand {} between empire {} and empire "
+                                          "{} ({} empires listed)",
+                                          o.target, o.kind, h, other, list.size()));
+            }
+            third = o.target;
+            break;
+        }
+        case 3:
+        case 4:
+            if (ts.players.i16(other, dip::kTribute + 2 * h) > 0 || ts.players.i16(h, dip::kTribute + 2 * other) > 0) {
+                return refuse(CommandRefusal::not_possible,
+                              std::format("empires {} and {} already have a tribute arrangement", h, other));
+            }
+            break;
+        case 5:
+            break;
+        case 6:
+            break;  // checked below with the tech list
+        case 7:
+            return refuse(CommandRefusal::unsupported,
+                          "demanding a system is not modelled yet (the hand-over of a system)");
+        case 8:
+            if (!partner_ship_in_my_system(ts, h, other)) {
+                return refuse(CommandRefusal::not_possible,
+                              std::format("no ship of empire {} stays at a system of empire {} that it does not share",
+                                          other, h));
+            }
+            break;
+        default:
+            return refuse(CommandRefusal::bad_proposal,
+                          std::format("demand {} does not exist (0 war on, 1 peace with, 2 break alliance with, 3 and "
+                                      "4 tribute, 5 stop spying, 6 technology, 7 system, 8 remove fleet)",
+                                      o.kind));
+    }
+    const OfficerBonuses officers = officer_bonuses(ts, rules);
+    CommandResult out;
+    {
+        DiplomacyLoan loan(ts, officers);
+        Diplomacy dip(ts.diplomacy, rules.diplomacy, rules.research);
+        if (o.kind == 6) {
+            const auto list = dip.tech_offer_list(h, other, 0, kTechMax, true);
+            if (std::ranges::none_of(list, [&](const auto& e) { return e.first == static_cast<int>(o.target); })) {
+                return refuse(CommandRefusal::not_possible,
+                              std::format("technology {} is not on the list empire {} may demand of empire {}",
+                                          o.target, h, other));
+            }
+            third = o.target;
+        }
+        const DemandAnswer answer = dip.demand_answer(h, other, o.kind, third);
+        dip.refusal_penalty(h, other);  // the handler's own penalty after the answer
+        out.answer = answer.accepted ? 1 : 0;
+        out.reply = answer.message;
+        if (answer.accepted) {
+            switch (o.kind) {
+                case 0:
+                case 1:
+                case 2:
+                    ts.diplomacy.core.players.w8(other, dip::kPending + third, o.kind);
+                    break;
+                case 3:
+                case 4:
+                    dip.set_tribute(other, h, o.kind == 3 ? 1 : 2);
+                    break;
+                case 6:
+                    dip.gain_tech(h, third);
+                    break;
+                case 8:
+                    dip.start_leave_timer(other, h);
+                    break;
+                default:
+                    break;
+            }
+        }
+    }
+    out.message = std::format("empire {} demanded {} (target {}) of empire {}: {}", h, o.kind, o.target, other,
+                              out.answer == 1 ? "accepted" : "refused");
+    return out;
+}
+
 }  // namespace
 
 bool is_diplomacy_order(const Command& command) {
     return std::holds_alternative<ProposeTreaty>(command.order) || std::holds_alternative<BreakTreaty>(command.order) ||
            std::holds_alternative<DeclareWar>(command.order) || std::holds_alternative<Surrender>(command.order) ||
-           std::holds_alternative<ToggleIgnore>(command.order) || std::holds_alternative<SetSpyMode>(command.order);
+           std::holds_alternative<ToggleIgnore>(command.order) || std::holds_alternative<SetSpyMode>(command.order) ||
+           std::holds_alternative<Demand>(command.order) || std::holds_alternative<OfferGift>(command.order) ||
+           std::holds_alternative<ExchangeTech>(command.order);
 }
 
 CommandResult apply_diplomacy_command(TurnState& ts, const TurnRules& rules, const Command& command) {
@@ -478,6 +618,8 @@ CommandResult apply_diplomacy_command(TurnState& ts, const TurnRules& rules, con
                 return toggle_ignore(ts, command.player, order);
             } else if constexpr (std::is_same_v<T, SetSpyMode>) {
                 return set_spy_mode(ts, command.player, order);
+            } else if constexpr (std::is_same_v<T, Demand>) {
+                return demand(ts, rules, command.player, order);
             } else {
                 return refuse(CommandRefusal::unsupported, "not a diplomacy order");
             }

@@ -63,6 +63,248 @@ int Diplomacy::break_reaction(int kind, int human, int ai) {
     }
 }
 
+I Diplomacy::best_field_cost(int p) const {
+    I best = 0;
+    for (int f = 0; f < kResearchFields; ++f) {
+        if (u8(p, 0xC4, f) == 3 && best < res_.field_cost[static_cast<std::size_t>(f)]) {
+            best = res_.field_cost[static_cast<std::size_t>(f)];
+        }
+    }
+    return cdiv(best, 25);
+}
+
+I Diplomacy::tech_gap(int a, int b) const {
+    const I own = s16(best_field_cost(a));
+    if (own == 0) {
+        return 300;
+    }
+    const I r = cdiv((s16(best_field_cost(b)) - own) * 100, own);
+    return std::max<I>(-300, std::min<I>(300, r));
+}
+
+DemandAnswer Diplomacy::demand_answer(int h, int a, int kind, int third, I star_population) {
+    DemandAnswer out;
+    I score = s16(power_trend(h, a));
+    score += pop_gap(h, a);
+    score = cdiv(s16(tech_gap(h, a)) + score, 3);
+    score += rnd(200);
+    score += s16(worst_relation(h, a));
+    const bool grudge = u8(a, kPers) == 4 && u8(h, kV727, a) == 1;
+    const I bias = table(r_.relation_bias, grudge ? 6 : u8(a, kPers));
+    score += 2 * bias;
+    if (kind <= 8) {
+        const I base = score;
+        switch (kind) {
+            case 0: {
+                const I t = u8(a, kTreaty, third);
+                score = t == 1 ? base - 0x4B : (t == 2 ? base - 0x96 : base - 0x19);
+                score = s16(score) - cdiv(i8(a, kAtt, third), 2);
+                score = s16(score) - cdiv(s16(power_trend(a, third)), 4);
+                if (u8(third, kCtl) != 100) {
+                    score -= 0x19;
+                }
+                break;
+            }
+            case 1:
+                score = base - (table(r_.relation_bias, u8(third, kPers)) + 0x50);
+                if (u8(third, kCtl) == 100) {
+                    score = 0;
+                }
+                break;
+            case 2:
+                score = base - s16(i8(a, kAtt, third) * 2);
+                break;
+            case 4:
+                score = base - 0x96;
+                break;
+            case 6: {
+                const I v = static_cast<I>(tech_.tech_value(h, third, tech_.rival_tiers(h)));
+                score = base - cdiv(s32(v * 100), s16(best_field_cost(h)));
+                break;
+            }
+            case 7: {
+                I share = cdiv(s32(s16(star_population) * 1000), i16(a, kPop));
+                share = s16(share) > 300 ? 300 : s16(share);
+                score = base - share;
+                break;
+            }
+            default:  // 3, 5, 8
+                score = base - 0x32;
+                break;
+        }
+    }
+    for (int k = 0; k < 5; ++k) {
+        refusal_penalty(h, a);
+    }
+    const I s = s16(score);
+    bool accepted = false;
+    const bool pact = u8(h, kTreaty, a) == 1 || u8(h, kTreaty, a) == 2;
+    const auto mood_war = [&]() {
+        out.message = 0xA5;
+        declare_war(h, a);
+    };
+    const auto bad_mood = [&]() {  // refusal counters up, the human's attitude about the AI -10 (mirrored)
+        set8(h, kRefusals, a, u8(h, kRefusals, a) + 1);
+        set8(a, kRefusals, h, u8(a, kRefusals, h) + 1);
+        set8(h, kAttTarget, a, u8(h, kAttTarget, a) - 10);
+        if (i8(h, kAttTarget, a) < -100) {
+            set8(h, kAttTarget, a, 0x9C);
+        }
+        set8(a, kAttTarget, h, u8(h, kAttTarget, a));
+        out.message = 0xA7;
+    };
+    if (pact) {
+        if (s < -100 || temper(a, h) == 6) {
+            mood_war();
+        } else if (s < -50) {
+            set8(h, kRefusals, a, u8(h, kRefusals, a) + 1);
+            set8(a, kRefusals, h, u8(a, kRefusals, h) + 1);
+            out.message = 0xA6;
+            break_treaty(h, a);
+            end_research(h, a);
+            end_trade(h, a);
+        } else if (s < -25) {
+            bad_mood();
+        } else if (s < 0) {
+            out.message = 0xA8;
+        } else {
+            out.message = 0xA9;
+            accepted = true;
+        }
+    } else if (s < -150 || temper(a, h) == 6) {
+        mood_war();
+    } else if (s < -75) {
+        bad_mood();
+    } else if (s < 0) {
+        out.message = 0xA8;
+    } else if (s > 0) {
+        out.message = 0xA9;
+        accepted = true;
+    }
+    out.accepted = accepted;
+    if (accepted && kind == 5) {
+        const I t = 10 + rnd(50);
+        set8(a, kV806, third, t + rnd(50));
+    }
+    return out;
+}
+
+int Diplomacy::gift_thanks(int g, int t, int kind, I amount, I star_population) {
+    set8(t, kV6E7, g, kind);
+    int message = 0;
+    I x = 0;
+    switch (kind) {
+        case 1: {
+            message = 0xA3;
+            I up = i32(g, kUpkeep);
+            up = up < 10 ? 10 : up;
+            x = s16(cdiv(cdiv(s16(amount), up), 10));
+            x = x > 8 ? 8 : x;
+            break;
+        }
+        case 2:
+            message = 0xA2;
+            x = 2;
+            break;
+        case 3: {
+            message = 0xA1;
+            I best = 1;
+            for (int k = 0; k < 0xCC; ++k) {
+                if (u8(g, kAppState, k) == 3) {
+                    best = std::max(best, tier_rank(res_.app_field[static_cast<std::size_t>(k)]));
+                }
+            }
+            x = cdiv(tier_rank(res_.app_field[static_cast<std::size_t>(s16(amount))]) * 5, best);
+            break;
+        }
+        case 4:
+            message = 0xA4;
+            x = cdiv(s16(star_population), 2) + 1;
+            break;
+        default:
+            break;
+    }
+    if (x != 0) {
+        set16(g, kV817, t, cdiv(i16(g, kV817, t), s16(x)));
+        set16(t, kV817, g, cdiv(i16(t, kV817, g), s16(x)));
+    }
+    const I bonus = x * (rnd(4) + 4);
+    if (i8(g, kAtt, t) + bonus > 100) {
+        set8(g, kAtt, t, 100);
+    } else {
+        set8(g, kAtt, t, u8(g, kAtt, t) + bonus);
+    }
+    if (i8(g, kAtt, t) > 100) {
+        set8(g, kAtt, t, 100);
+    }
+    if (i8(g, kAttTarget, t) + x > 100) {
+        set8(g, kAttTarget, t, 100);
+    } else {
+        set8(g, kAttTarget, t, u8(g, kAttTarget, t) + x);
+    }
+    if (i8(g, kAttTarget, t) > 100) {
+        set8(g, kAttTarget, t, 100);
+    }
+    set8(t, kAttTarget, g, u8(g, kAttTarget, t));
+    set8(t, kAtt, g, u8(g, kAtt, t));
+    return message;
+}
+
+void Diplomacy::start_leave_timer(int ai, int human) {
+    const I t = 10 + rnd(50);
+    set8(ai, kV80E, human, t + rnd(50));
+}
+
+void Diplomacy::remember_gift(int a, int b, bool good) {
+    I v = i16(a, kV827, b);
+    if (good) {
+        if (v < 0) {
+            switch (u8(a, kPers)) {
+                case 1:
+                case 2:
+                case 3:
+                case 4:
+                case 5:
+                    v = 1;
+                    break;
+                default:
+                    break;
+            }
+            if (u8(a, kPers) == 0) {
+                v += 1;
+            }
+        } else {
+            v += 1;
+        }
+    } else if (v < 1) {
+        v -= 1;
+    } else {
+        switch (u8(a, kPers)) {
+            case 1:
+            case 2:
+            case 3:
+                v = cdiv(v, 2);
+                break;
+            case 4:
+                if (u8(a, kV727, b) != 1) {
+                    break;
+                }
+                v = -1;
+                break;
+            case 0:
+                v = -1;
+                break;
+            case 5:
+                v -= 1;
+                break;
+            default:
+                break;
+        }
+    }
+    set16(a, kV827, b, v);
+    set16(b, kV827, a, v);
+}
+
 bool Diplomacy::apply_counter_offer(int human, int ai, const AudienceReply& reply) {
     switch (reply.out_kind) {
         case 1:

@@ -128,10 +128,40 @@ struct SetSpyMode {
     friend bool operator==(const SetSpyMode&, const SetSpyMode&) = default;
 };
 
+// The audience's "demand" (docs/re/diplomacy-actions.md): `kind` 0 the empire declares war on empire `target`, 1 makes
+// peace with it, 2 breaks its alliance with it, 3 / 4 pays a tribute of 5% / 10%, 5 stops spying, 6 gives the
+// technology `target`, 7 gives the star `target`, 8 removes its fleets from the player's systems. `target` only has a
+// meaning for the kinds 0, 1, 2, 6 and 7. The answer is in `answer` and `reply`; a demand costs relations even when it
+// is accepted.
+struct Demand {
+    std::uint8_t other = 0;
+    std::uint8_t kind = 0;
+    std::uint16_t target = 0;
+    friend bool operator==(const Demand&, const Demand&) = default;
+};
+
+// The audience's "offer gift": `kind` 0 a tribute of 5%, 1 of 10%, 2 the technology `amount`, 3 the star `amount`, 4
+// the money `amount` (BC). The empire thanks (reply message); reputation and attitude of the pair grow.
+struct OfferGift {
+    std::uint8_t other = 0;
+    std::uint8_t kind = 0;
+    std::uint16_t amount = 0;
+    friend bool operator==(const OfferGift&, const OfferGift&) = default;
+};
+
+// The audience's "exchange technology": the player gives its technology `give` and takes the empire's technology
+// `take` (both from the lists the original offers).
+struct ExchangeTech {
+    std::uint8_t other = 0;
+    std::uint16_t give = 0;
+    std::uint16_t take = 0;
+    friend bool operator==(const ExchangeTech&, const ExchangeTech&) = default;
+};
+
 struct Command {
     PlayerId player = 0;  // the empire that gives the order
     std::variant<SetBuildQueue, BuyProduction, MoveColonists, ChooseResearch, MoveShips, ProposeTreaty, BreakTreaty,
-                 DeclareWar, Surrender, ToggleIgnore, SetSpyMode>
+                 DeclareWar, Surrender, ToggleIgnore, SetSpyMode, Demand, OfferGift, ExchangeTech>
         order{};
     friend bool operator==(const Command&, const Command&) = default;
 };
