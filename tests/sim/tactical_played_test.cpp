@@ -90,6 +90,31 @@ std::string replay(const Case& c, const CombatRules& rules, const TacticalRules&
     }
     return err;
 }
+
+// With both fixes (Q8, Q9) the battle must play without an unmodelled path and end the same with the effects on and
+// off; "" when it does, else the difference.
+std::string fixed_replay(const Case& c, const CombatRules& rules, const TacticalRules& tactical) {
+    auto on = parse_tactical_state(c.start);
+    auto off = parse_tactical_state(c.start);
+    if (!on || !off) {
+        return "parse";
+    }
+    off->state.effects = 0;
+    const TacticalOptions fixes{true, true};
+    TacticalBattle a(on->state, rules, tactical, on->pictures, fixes);
+    TacticalBattle b(off->state, rules, tactical, on->pictures, fixes);
+    const auto ra = a.play(100);
+    const auto rb = b.play(100);
+    if (!a.unsupported().empty() || !b.unsupported().empty() || a.faults() != 0 || b.faults() != 0) {
+        return "unsupported or faults: " + a.unsupported() + b.unsupported();
+    }
+    if (ra.result != rb.result || ra.rounds != rb.rounds ||
+        on->state.combat.rng.seed() != off->state.combat.rng.seed() ||
+        on->state.combat.ships.bytes() != off->state.combat.ships.bytes()) {
+        return "the effects setting changes the battle";
+    }
+    return {};
+}
 }  // namespace
 
 TEST_CASE("tactical: played battles of the original are reproduced (needs OPENMOO2_TACTICAL_BATTLES)",
@@ -115,6 +140,7 @@ TEST_CASE("tactical: played battles of the original are reproduced (needs OPENMO
         const std::string err = replay(c, *rules, *tactical, 0);
         INFO(entry.path().filename().string() << err);
         CHECK(err.empty());
+        CHECK(fixed_replay(c, *rules, *tactical).empty());
         // negative control: another random start state must not give the same battle
         if (!replay(c, *rules, *tactical, 1).empty()) {
             ++seed_changed_fails;

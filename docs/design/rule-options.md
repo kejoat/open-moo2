@@ -78,7 +78,7 @@ next to galaxy size, handled in `NewGameSettings`/`GalaxyRules` (the size table 
 Tests: `tests/sim/galaxy_generator_test.cpp` ("galaxy options: ..."), one per option on synthetic seeds, each also
 proving that the feature exists without the option; `tests/sim/rule_options_test.cpp`.
 
-**Implemented:** `fix.popup.colony_ship_count`, the four fixes of "Implemented fixes" below and the eight `opt.galaxy.*` options. With it off (Classic "None", Remake all off) the star system
+**Implemented:** `fix.popup.colony_ship_count`, the four fixes of "Implemented fixes" below, the eight `opt.galaxy.*` options and the two tactical battle fixes `fix.combat.explosion_draws` and `fix.combat.screen_independent_rules` (`sim::TacticalOptions`, [`../re/original-bugs.md`](../re/original-bugs.md) Q8, Q9; not in Classic "Recommended": they change battle results). With it off (Classic "None", Remake all off) the star system
 popup sets `PopupOptions::colony_ship_stack_leftover` (the original's leftover number in the plural colony ship line);
 on = the real count (`app.cpp`, reads the option from the session sidecar). All others are stubs (greyed in the
 window, in no preset). The other optional 1.40b23 start switches (droids, no housing, no reports, no scanning, race points 10-14) are not registered: undecided.

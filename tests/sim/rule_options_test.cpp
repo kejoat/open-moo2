@@ -25,11 +25,18 @@ TEST_CASE("rule options: the built-in registry is well formed, stubs refuse", "[
     const auto reg = rule_option_registry();
     CHECK(check_registry(reg).empty());
     CHECK(reg.size() >= 30);
-    // These fixes and the map generator options (opt.galaxy.*) have code so far; every other entry is a stub (ADR
-    // 0006: enabling needs the verified Classic behaviour and the rule).
-    const std::vector<std::string> implemented_fixes{
+    // These fixes (incl. the two tactical battle fixes) and the map generator options (opt.galaxy.*) have code so far;
+    // every other entry is a stub (ADR 0006: enabling needs the verified Classic behaviour and the rule).
+    const std::vector<std::string> recommended_fixes{
         "fix.design.miniaturization_loop", "fix.popup.colony_ship_count", "fix.research.ai_pick_nothing_finishable",
         "fix.research.chain_self_loop", "fix.specials.claimed_system_keeps_planets"};
+    const std::vector<std::string> implemented_fixes{"fix.combat.explosion_draws",
+                                                     "fix.combat.screen_independent_rules",
+                                                     "fix.design.miniaturization_loop",
+                                                     "fix.popup.colony_ship_count",
+                                                     "fix.research.ai_pick_nothing_finishable",
+                                                     "fix.research.chain_self_loop",
+                                                     "fix.specials.claimed_system_keeps_planets"};
     for (const auto& d : reg) {
         const bool listed =
             std::find(implemented_fixes.begin(), implemented_fixes.end(), d.id) != implemented_fixes.end();
@@ -37,7 +44,9 @@ TEST_CASE("rule options: the built-in registry is well formed, stubs refuse", "[
     }
     for (const RuleMode m : {RuleMode::classic, RuleMode::remake}) {
         CHECK(preset_options(reg, m, RulePreset::none).empty());
-        CHECK(preset_options(reg, m, RulePreset::recommended) == implemented_fixes);
+        // Classic "Recommended": the fixes without a gameplay change; Remake "Recommended": every implemented fix.
+        CHECK(preset_options(reg, m, RulePreset::recommended) ==
+              (m == RuleMode::classic ? recommended_fixes : implemented_fixes));
         CHECK(validate_rule_options(reg, m, implemented_fixes));
         const auto r = validate_rule_options(reg, m, {"fix.combat.damage_quirks"});
         REQUIRE_FALSE(r);
