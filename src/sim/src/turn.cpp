@@ -690,8 +690,7 @@ void battle_relations(Ctx& c, EconomyState& st, int amount, int a, int b, int ki
 }
 
 // The tactical battle with AUTO on the tables of the battle step (see run_tactical_battle).
-std::optional<int> tactical_auto(Ctx& c, Ai& ai, AiFleets& fl, EconomyState& st, const BattleFight& f,
-                                 std::string* why) {
+std::optional<int> tactical_auto(Ctx& c, Ai& ai, AiFleets& fl, EconomyState& st, BattleFight& f, std::string* why) {
     TurnState& ts = c.ts;
     TacticalCampaign tc;
     tc.combat = &c.r.combat;
@@ -776,7 +775,10 @@ std::optional<int> tactical_auto(Ctx& c, Ai& ai, AiFleets& fl, EconomyState& st,
         }
         return std::nullopt;
     }
-    return tactical_end_of_combat(st, setup, f, result, tc, env);
+    const int r = tactical_end_of_combat(st, setup, f, result, tc, env);
+    f.fa = setup.attackers;  // the routine's fleet arrays, sorted as the original leaves them
+    f.fd = setup.defenders;
+    return r;
 }
 
 void battle_step(Ctx& c) {
@@ -830,7 +832,7 @@ void battle_step(Ctx& c) {
             return r;
         };
         be.strategic = strategic;
-        be.tactical = [&c, &ts, &st, &ai, &fl, strategic](const BattleFight& f) {
+        be.tactical = [&c, &ts, &st, &ai, &fl, strategic](BattleFight& f) {
             if (c.hooks.tactical_battle) {
                 const int r = c.hooks.tactical_battle(ts, st, f);
                 c.effect("battles", {1, f.attacker, f.defender, f.star, f.colony, r});
@@ -981,7 +983,8 @@ std::optional<int> run_tactical_battle(TurnState& ts, const TurnRules& rules, co
         EconomyState& st = ai.state();
         AiFleetEnv env = fleet_env(c);
         AiFleets fl(ai, ts.movement_shell, c.r.movement, c.r.leaders, ts.ai_fleet_data, env);
-        result = tactical_auto(c, ai, fl, st, fight, why);
+        BattleFight f = fight;
+        result = tactical_auto(c, ai, fl, st, f, why);
     });
     return result;
 }

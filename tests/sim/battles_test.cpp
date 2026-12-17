@@ -74,7 +74,7 @@ TEST_CASE("battles: a computer empire attacks a colony it can beat; the defender
         return 1;  // the attacker wins
     };
     int tactical = 0;
-    env.tactical = [&tactical](const BattleFight&) {
+    env.tactical = [&tactical](BattleFight&) {
         ++tactical;
         return 0;
     };

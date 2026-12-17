@@ -74,7 +74,10 @@ struct BattleEnv {
     // the battle: the auto-resolve routine (Tactical Combat off, or no human side) and the tactical battle; both
     // return the 16-bit result of the original's routine (> 0 the attacker won, < 0 the defender, 0 nobody)
     std::function<int(const BattleFight&)> strategic = [](const BattleFight&) { return 0; };
-    std::function<int(const BattleFight&)> tactical = [](const BattleFight&) { return 0; };
+    // The tactical battle may reorder f.fa / f.fd: the original's combat routine sorts both arrays by hull class in
+    // place (the defenders only when the battle goes past its no-battle shortcut), and what follows the battle reads
+    // them.
+    std::function<int(BattleFight&)> tactical = [](BattleFight&) { return 0; };
     // after the battle, not ported: the attacker beat a colony (bombing, invasion: fleet, count, colony, result)
     std::function<void(const std::vector<int>&, int, int, int)> colony_beaten = [](const std::vector<int>&, int, int,
                                                                                    int) {};
@@ -120,8 +123,8 @@ private:
     // (value, colony)
     [[nodiscard]] std::pair<std::uint32_t, int> best_colony_target(const Strengths& s, int star, int player, int prev);
     void collect_ships(int star, int attacker, int defender, std::vector<int>& fa, std::vector<int>& fd) const;
-    int dispatch(int attacker, const std::vector<int>& fa, int defender, const std::vector<int>& fd, int star,
-                 int colony, int flag);
+    int dispatch(int attacker, std::vector<int>& fa, int defender, std::vector<int>& fd, int star, int colony,
+                 int flag);
     void determine_retreat(int star, int side, int colony);
     void kill_noncombat(const std::vector<int>& fleet);
     void reset_presence(int star, int side);

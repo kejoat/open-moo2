@@ -21,7 +21,8 @@ mouse, the film of the extra star, message boxes, frame updates; the LBX loader 
 installed data in a block of its own, the picture loader writes only the header of the asked picture from it like
 oracle/tactical_ref.py; per round the random state is written as `round_rng N STATE`) and these logged stand-ins, which the C++ port turns into hooks: the colony destruction (0xDCDAC), the removal of a defence
 building (0x145EA: the building byte is cleared, it keeps the caller's ECX like the original), the monster update
-(0xF9711) and the Antaran counters (0x646F9, 0x6474B). The record word +0xC6 (the ship picture pointer) stays 0 and
+(0xF9711) and the Antaran counters (0x646F9, 0x6474B). The ship picture loader runs (record +0xC6 = a pointer into the
+oracle's heap: the ship drawing draws the shaking of ships near an explosion from the game's stream, so it runs too) and
 the planet slot's name (0x77B42, screen text) stays empty.
 At the loop head both AUTO words (0x18AB10, 0x18AB12) are set to 1, as oracle/tactical_ref.py does. Nothing of the
 game leaves the machine: the cases hold the player's data and stay under local/.
@@ -59,7 +60,7 @@ F_ALLOC_FIRST, F_ALLOC_NEXT, F_LBX, F_PICTURE = 0x110CEE, 0x110D3C, 0x126B42, 0x
 F_GLASS, F_BITMAP_SIZE = 0x132065, 0x12DAA4
 F_REMOVE_BUILDING, F_DESTROY_COLONY = 0x145EA, 0xDCDAC
 F_PLANET_NAME, G_NAME_BUFFER = 0x77B42, 0x187F78
-F_NUMBERS_DONE = 0xA929A
+F_NUMBERS_DONE, F_BLOCK_SPACE = 0xA929A, 0x111499
 G_COLONIES_PTR, REC_COLONY, REC_SHIP = 0x18AB18, 0x169, 0x81
 DD = tactical_cases.DD
 # screen, sound, film and timing routines of the set-up and the end: nothing to simulate (Ghidra VA: role)
@@ -71,10 +72,10 @@ NOOP = {
     0x1205E6: "palette load", 0x13209C: "glass remap save", 0x1320E9: "glass remap restore", 0x49F99: "ship palette",
     0x34286: "darken map", 0xA7518: "beam pictures", 0x131ACB: "glass remap colour", 0x1319E4: "palette gradient",
     0x1318D4: "palette changes", 0x133237: "glass remap update", 0x12B79D: "palette draw",
-    0x4A12A: "ship pictures (record +0xC6 stays 0)", 0x465D0: "click fields", 0x1191CA: "auto function set",
+0x465D0: "click fields", 0x1191CA: "auto function set",
     0x112C96: "sound fade", 0x2484F: "background music", 0x8A4C4: "ship icons", 0x8F1C4: "fade into screen",
     0x82348: "screen segment", 0x124DEC: "page copy", 0x11E718: "screen timer", 0x1172D4: "frame wait",
-    0x128EDE: "screen area", 0x30062: "ship picture draw", 0x12C2C6: "frame timer wait (the tick never moves here)",
+    0x128EDE: "screen area", 0x12C2C6: "frame timer wait (the tick never moves here)",
     0x124E36: "page copy", 0x138CE0: "screen blit", 0x1112EC: "picture heap mark", 0x1113CC: "picture heap release",
     0x12DFB2: "picture flip", 0xA93AA: "damage number added", 0xA9867: "damage numbers drawn",
 }
@@ -164,6 +165,7 @@ class Runner:
         o.replace(F_LBX, self._lbx_load)
         self._const(F_GLASS, self.dummy)
         self._const(F_BITMAP_SIZE, 0x100)
+        self._const(F_BLOCK_SPACE, 0x100000)        # room for every ship picture
         o.replace(F_PICTURE, self._picture_header)
         self._const(F_NUMBERS_DONE, 1)              # the damage numbers on the screen have run out
 
@@ -204,17 +206,20 @@ class Runner:
         return self._loaded[key]
 
     def _picture_header(self, o, r) -> int:
-        """The picture loader writes only the 16-byte header of the asked picture (the explosion frame counts are
-        rules, oracle/tactical_ref.py); 0 without the player's data."""
-        buf = r["ebx"]
-        data = tactical_data.install_dir()
-        if data is None or buf < 0x1000:
-            return 0
-        name = o.read(r["eax"], 16).split(b"\0")[0].decode("ascii", "replace")
+        """The picture loader (archive name EAX, entry EDX, buffer EBX) writes only the 16-byte header of the asked
+        picture (the explosion frame counts are rules, oracle/tactical_ref.py) into the buffer and returns it; the
+        buffers of the screen are not allocated here, so a null buffer gets a block of its own. 0 without the data."""
+        name = o.read(r["eax"], 16).split(b"\0")[0].decode("ascii", "replace").upper()
         arc = self._archive(name)
         k = r["edx"] & 0xFFFF
         if arc is None or k >= len(arc.entries):
             return 0
+        buf = r["ebx"]
+        if buf < 0x1000:
+            key = ("header " + name, k)
+            if key not in self._loaded:
+                self._loaded[key] = o.alloc(0x100)
+            buf = self._loaded[key]
         o.write(buf, bytes(arc.entries[k][:16]))
         return buf
 
