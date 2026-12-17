@@ -167,6 +167,8 @@ class Fleets:
     base_worth: bytes = b""             # 0x17B554: [empire][planet] u16 (360 per empire), the base planet worth
     worth: bytes = b""                  # 0x17B558: the same after the neighbourhood correction
     event9_running: bool = False        # event slot 9 active (the routine 0x233FA)
+    stardate: int = 35000               # 0x18AFD8 (a new monster's +0x61 takes its low word)
+    monster_name: bytes = b""           # the text the monster design routine 0x57D14 copies (player's data)
     # per-empire working state of the planner (set by `planner`)
     p: int = 0                          # 0x1A224C
     colonisable: list = field(default_factory=list)   # 0x1A2244 / 0x1A224E: [(planet, worth)]
@@ -206,6 +208,15 @@ class Fleets:
 
     def set_destination(self, ships: list, dest: int, trip: bytes) -> None:
         M.set_destination(self.world, ships, dest, trip)
+        # the original's move order then calls 0xA1C0D when the list holds a colony ship or outpost ship (kind 1 / 4;
+        # the movement model only records it as the effect `ship_refresh`): their target planet (+0x1C) becomes -1 and
+        # +0x24 becomes 0
+        sh = self.g.ships
+        if any(sh.u8(i, M.S_KIND) in (1, 4) for i in ships):
+            for i in ships:
+                if sh.u8(i, M.S_KIND) in (1, 4):
+                    sh.w16(i, 0x1C, 0xFFFF)
+                    sh.w16(i, 0x24, 0)
 
 
 def planner(f: Fleets, p: int) -> None:
