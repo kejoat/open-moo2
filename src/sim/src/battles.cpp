@@ -920,11 +920,11 @@ int TechLookups::hull_special(int p, int hull) const {
 // ---- the auto-resolve battle on the campaign tables ---------------------------------------------------------------
 namespace {
 
-// The auto-resolve routines on the campaign tables of `st`: the tables move into a CombatState while `fn(combat,
+// The auto-resolve routines on the campaign tables of `st`: the tables move into a CombatState while `body(combat,
 // state)` runs and back afterwards; the campaign routines the combat calls get them lent back.
 template <class Fn>
 int with_campaign_combat(EconomyState& st, int num_stars, int tactical_off, const CombatRules& combat,
-                         const DesignRules& design, const CampaignCombatEnv& env, Fn fn) {
+                         const DesignRules& design, const CampaignCombatEnv& env, Fn body) {
     std::array<int, kLeaderSlotCount> levels{};
     for (int l = 0; l < kLeaderSlotCount; ++l) {
         levels[static_cast<std::size_t>(l)] = env.officer_level(l);
@@ -1011,7 +1011,7 @@ int with_campaign_combat(EconomyState& st, int num_stars, int tactical_off, cons
     h.destroy_colony = [&lend, &env](int colony) { lend([&] { env.destroy_colony(colony); }); };
     h.kill_antaran_defence = [&env](int hull) { env.antaran(hull, true); };
     h.kill_antaran_offence = [&env](int hull) { env.antaran(hull, false); };
-    const int r = fn(c, cs);
+    const int r = body(c, cs);
     swap_tables();
     return r;
 }
