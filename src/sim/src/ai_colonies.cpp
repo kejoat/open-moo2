@@ -789,4 +789,12 @@ void Ai::planner_pass(bool buildings) {
     }
 }
 
+void Ai::trade_goods_after_pass() {
+    for (int c = s_.num_colonies - 1; c >= 0; --c) {
+        if (s_.colonies.u16(c, kQueue) == 0xFFDB) {
+            s_.colonies.w16(c, kQueue, 0xFFFE);
+        }
+    }
+}
+
 }  // namespace openmoo2::sim

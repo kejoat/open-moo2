@@ -1364,7 +1364,10 @@ TurnReport run_turn(TurnState& ts, const TurnRules& rules, const TurnHooks& hook
                     });
                     break;
                 case kStepAiColonyPlannerPass:
-                    with_ai(c, [](Ai& ai) { ai.planner_pass(true); });
+                    with_ai(c, [](Ai& ai) {
+                        ai.planner_pass(true);
+                        ai.trade_goods_after_pass();
+                    });
                     break;
                 case kStepAiColonisePass: {
                     std::vector<int> removed;
