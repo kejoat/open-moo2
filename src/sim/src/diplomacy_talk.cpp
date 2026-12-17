@@ -1050,4 +1050,122 @@ AudienceReply Diplomacy::audience_answer(int a, int h, I kind) {
     return out;
 }
 
+// ---- the exchange of technologies (0x26BBD, 0x26D19, 0x2755F; docs/re/diplomacy-actions.md "Exchange technology") ----
+I Diplomacy::swap_ratio(int x, int y, int mode) {
+    const I r = rnd(150);
+    I v = i16(x, kV827, y) * 20 + (i8(x, kAtt, y) + i8(x, kRep, y) + leader_bonus(x) - difficulty() * 50) + 150;
+    if (u8(x, kPickCharm) != 0) {
+        v += 50;
+    }
+    if (u8(x, kGov) == 3) {
+        v += 50;
+    }
+    if (u8(y, kPers) == 4 && u8(y, kV727, x) == 1) {
+        v += table(r_.relation_bias, 6);
+    } else {
+        v += table(r_.relation_bias, u8(y, kPers));
+    }
+    v += mode == 1 ? 150 : rel(x, 2, y) + r - 1;
+    return s16(v >= 0 ? v + 100 : cdiv(10000, 100 - v));
+}
+
+std::vector<Diplomacy::SwapEntry> Diplomacy::swap_lists(int x, int y) {
+    const I w = swap_ratio(x, y);
+    if (w <= 0) {
+        return {};
+    }
+    using Item = std::pair<int, I>;  // technology, value
+    std::vector<Item> mine;          // what x knows and y may get, valued by y
+    const auto rival_y = tech_.rival_tiers(y);
+    for (int k = 0; k < kApps; ++k) {
+        if (u8(x, kAppState, k) == 3 && tech_.may_get(y, k)) {
+            const I v = static_cast<std::int32_t>(tech_.tech_value(y, k, rival_y));
+            if (v != 0) {
+                mine.emplace_back(k, v);
+            }
+        }
+    }
+    I top = 0;
+    for (Item& e : mine) {
+        e.second = cdiv(s32(e.second * w), 100);
+        top = std::max(top, e.second);
+    }
+    const I limit = cdiv(s32(top * w), w);
+    std::vector<Item> theirs;  // what y knows and x may get, valued by x, not above the limit
+    const auto rival_x = tech_.rival_tiers(x);
+    for (int k = 0; k < kApps; ++k) {
+        if (u8(y, kAppState, k) == 3 && tech_.may_get(x, k)) {
+            const I v = static_cast<std::int32_t>(tech_.tech_value(x, k, rival_x));
+            if (v != 0 && v <= limit) {
+                theirs.emplace_back(k, v);
+            }
+        }
+    }
+    if (mine.empty() || theirs.empty()) {
+        return {};
+    }
+    const auto order = [](bool ascending) {
+        return [ascending](const Item& p, const Item& q) {
+            const I d = ascending ? s32(p.second - q.second) : s32(q.second - p.second);
+            return d > 0 ? 1 : (d < 0 ? -1 : 0);
+        };
+    };
+    watcom_sort<Item>(mine, order(true), true);
+    watcom_sort<Item>(theirs, order(false), true);
+    const std::size_t n = mine.size();
+    const std::size_t middle = n / 2;
+    const I pivot = mine[middle].second;
+    std::vector<SwapEntry> out;
+    for (const Item& t : theirs) {
+        SwapEntry e{t.first, 0};
+        if (t.second <= top) {
+            std::size_t i = t.second >= pivot ? middle : 0;
+            while (i < n && mine[i].second < t.second) {
+                ++i;
+            }
+            e.give = i < n ? mine[i].first : 1;
+        }
+        out.push_back(e);
+    }
+    return out;
+}
+
+void Diplomacy::grumpy_reply(int ai, int human, I& message) {
+    const I memory = i16(ai, kV827, human);
+    if (memory > -4) {
+        return;
+    }
+    if (!((message >= 0x8A && message <= 0x98) || message == 0xAE)) {
+        return;
+    }
+    message = 0xAF;
+    I v = memory;
+    switch (u8(ai, kPers)) {
+        case 1:
+        case 2:
+            v = -1 - rnd(3);
+            break;
+        case 3:
+            v = -rnd(4);
+            break;
+        case 4:
+            if (u8(ai, kV727, human) != 1) {
+                v = -rnd(3);
+                break;
+            }
+            [[fallthrough]];
+        case 0:
+            v = rnd(4) - 6;
+            break;
+        case 5:
+            v = -rnd(3);
+            break;
+        default:
+            break;
+    }
+    set16(ai, kV827, human, v);
+    set16(human, kV827, ai, v);
+}
+
+
 }  // namespace openmoo2::sim

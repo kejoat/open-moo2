@@ -312,7 +312,7 @@ bool Diplomacy::apply_counter_offer(int human, int ai, const AudienceReply& repl
             set32(ai, kTreasury, 0, i32(ai, kTreasury) + reply.out_bc);
             return true;
         case 2:
-            return false;
+            return true;  // the caller hands the system over (it owns the star table)
         case 3:
             set16(human, kTribute, ai, reply.out_treaty);
             return true;

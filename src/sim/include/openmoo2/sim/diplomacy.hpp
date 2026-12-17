@@ -193,6 +193,28 @@ public:
     // offer is a system (the hand-over of a system is not ported); nothing is changed then.
     bool apply_counter_offer(int human, int ai, const AudienceReply& reply);
     void gain_tech(int p, int app);
+    // The effects of the technologies gained since the last call (design lists, colonies, star marks) in the order the
+    // original runs them; the caller applies them (`apply_tech_gain_effects`) once the player table is back.
+    [[nodiscard]] std::vector<ResearchEffect> take_tech_effects() {
+        std::vector<ResearchEffect> out;
+        out.swap(s_.core.effects);
+        return out;
+    }
+    // 0x26BBD: how much empire `x` asks of `y` in an exchange of technologies, in percent (one draw rnd(150)); `mode` 1
+    // is the variant the other callers use. 0x26D19 (`swap_lists`) scales the values with it.
+    I swap_ratio(int x, int y, int mode = 0);
+    // One line of the exchange lists: `take` is a technology of `y` that `x` may get, `give` the technology `x` gives for
+    // it (0: `y` does not want anything of `x`, 1: the original's placeholder when nothing of `x` is worth as much).
+    struct SwapEntry {
+        int take = 0;
+        int give = 0;
+        friend bool operator==(const SwapEntry&, const SwapEntry&) = default;
+    };
+    // 0x26D19: the exchange lists of `x` with `y` (draws once, in the ratio).
+    [[nodiscard]] std::vector<SwapEntry> swap_lists(int x, int y);
+    // 0x2755F: the reply `message` of AI `ai` to `human` (one of the refusals 0x8A..0x98 or 0xAE) becomes 0xAF and the
+    // pair's grudge counter is set when the AI is already angry (counter below -3).
+    void grumpy_reply(int ai, int human, I& message);
     // The AI's answer to a demand of the human (0x539D9), docs/re/diplomacy-actions.md "Demand". `kind` 0 declare war
     // on `third`, 1 make peace with `third`, 2 break the alliance with `third`, 3 / 4 a tribute of 5% / 10%, 5 stop
     // spying, 6 a technology (`third` = tech id), 7 a system (`third` = star), 8 remove a fleet. The human's view of

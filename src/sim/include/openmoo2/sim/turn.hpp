@@ -268,6 +268,11 @@ struct TurnHooks {
     std::function<void(TurnState&, const StepRun&)> after_step{};
 };
 
+// Runs what the original's technology gain routine does besides changing the player record (0xE4204): the effects that
+// `Research::gain_app` listed (design lists, star marks, the empire's colonies and sums). `state.players` must hold the
+// empire table; the generator is used by the design lists of an AI empire.
+void apply_tech_gain_effects(TurnState& state, const TurnRules& rules, const std::vector<ResearchEffect>& effects);
+
 // Runs one end-of-turn on `state`: the 51 steps in order, then the stardate counter + 1. Every draw is logged in
 // state.draws; the generator's log pointer is reset on return. Steps whose condition is not met are listed with
 // ran = false.
