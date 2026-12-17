@@ -1114,3 +1114,167 @@ class Tactical:
             return st
         m.w8(r + 0x3F, 1)
         return mt
+
+    # --- the grid and legal moves -------------------------------------------------------------------------------
+    def flag48(self, i: int, bit: int) -> int:
+        """Bits of the flag bytes at +0x48: 0 teleporter used, 1 (0x388a2), 2 (0x3883a), 4 being captured."""
+        return (self.m.u8(self.m.rec(i) + 0x48 + (bit >> 3)) >> (bit & 7)) & 1
+
+    def fill_grid(self, ship: int) -> None:
+        """0x46cc8: clears the grid and writes the slot numbers of the ships (the moving ship only at its corner cell
+        unless scanning or boarding), then the legal moves of the current ship."""
+        m = self.m
+        ship = s16(ship)
+        for x in range(GRID_W):
+            for y in range(GRID_H):
+                m.set_grid(x, y, EMPTY)
+        if m.g16(0x191876) == 1:
+            for b in range(m.count()):
+                r = m.rec(b)
+                if m.u8(r + 0x24):
+                    continue
+                x, y = m.u8(r + 0x21), m.u8(r + 0x22)
+                m.set_grid(x, y, b)
+                if b == ship and m.g16(0x1918D4) != 1 and m.g16(0x1918E8) != 1:
+                    continue
+                if b == 0:
+                    n = 6
+                    col = m.g16(G_COLONY)
+                    if col != -1:
+                        planet = m.i16(m.g32(G_COLONIES) + col * 0x169 + 2)
+                        size = m.u8(m.g32(G_PLANETS) + planet * 0x11 + 5)
+                        n = {0: 3, 1: 4, 2: 6, 3: 7, 4: 8}.get(size, 6)
+                    cells = range(n)
+                else:
+                    h2 = (m.u8(r + 0x25) + 1) // 2
+                    cells = range(2) if h2 == 1 else range(3) if 2 <= h2 <= 3 else range(0)
+                for dx in cells:
+                    for dy in cells:
+                        m.set_grid(x + dx, y + dy, b)
+        if ship == m.g16(G_CUR):
+            self.legal_moves(ship, m.i16(m.rec(ship) + 0x3D), 1)
+
+    def legal_moves(self, ship: int, points: int, flag: int) -> None:
+        """0x4752f: marks with 2000 the free cells within `points` in x and y where the ship fits and (flag 1) whose
+        move cost it can pay; the teleporter specials allow far cells (range 20) once."""
+        m = self.m
+        ship, points = s16(ship), s16(points)
+        r = m.rec(ship)
+        if (self.has_special(ship, 0x21) or self.has_special(ship, 0x16)) and not self.flag48(ship, 0) and points < 20:
+            points = 20
+        h2 = min((m.u8(r + 0x25) + 1) // 2, 2)
+        sx, sy = m.u8(r + 0x21), m.u8(r + 0x22)
+        for x in range(GRID_W):
+            for y in range(GRID_H):
+                if m.grid(x, y) != EMPTY or abs(sx - x) > points or abs(sy - y) > points:
+                    continue
+                m.set_grid(x, y, LEGAL)
+                if h2:
+                    n = 2 if h2 == 1 else 3
+                    for dx in range(n):
+                        for dy in range(n):
+                            if x + dx >= GRID_W or y + dy >= GRID_H:
+                                m.set_grid(x, y, EMPTY)
+                                continue
+                            c = m.grid(x + dx, y + dy)
+                            if c not in (EMPTY, LEGAL, ship):
+                                m.set_grid(x, y, EMPTY)
+                if GRID_W - h2 < x or GRID_H - h2 < y:
+                    m.set_grid(x, y, EMPTY)
+                if m.grid(x, y) == LEGAL and s16(flag) == 1:
+                    if s16(self.move_cost(ship, x, y)) > m.i16(r + 0x3D):
+                        m.set_grid(x, y, EMPTY)
+                    if self.has_special(ship, 0x21) and m.grid(x, y) == EMPTY and not self.flag48(ship, 0):
+                        raise NotImplementedError('teleporter cells (0x3b004) are not in the model yet')
+
+    # --- the computer player's move -----------------------------------------------------------------------------
+    WANT = {0: 3, 1: 15, 2: 50}
+
+    def move_candidates(self, ship: int, tx: int, ty: int, best: int) -> tuple[list[tuple[int, int]], int]:
+        """0x2a77d over the grid: the legal cells whose range to (tx, ty) minus the wanted range of the ship's role is
+        the smallest non-negative value (at most 20 ties, starting from `best`)."""
+        m = self.m
+        want = self.WANT.get(m.u8(m.rec(ship) + 0xB1))
+        cells: list[tuple[int, int]] = []
+        for x in range(GRID_W):
+            for y in range(GRID_H):
+                if m.grid(x, y) != LEGAL:
+                    continue
+                d = s16(self.grid_distance(x, y, tx, ty) - want)
+                if d < 0:
+                    continue
+                if d < best:
+                    cells, best = [(x, y)], d
+                elif d == best and len(cells) < 20:
+                    cells.append((x, y))
+        return cells, best
+
+    def ai_move(self, ship: int, target: int) -> int:
+        """0x2a9a5: the computer player's move toward its target (docs/re/tactical-ai.md 4); 1 when it moved."""
+        m = self.m
+        ship, target = s16(ship), s16(target)
+        cur = m.g16(G_CUR)
+        rc = m.rec(cur)
+        moved = 0
+        mode = m.g8(0x191B4B + m.u8(rc + 0x20))
+        if mode == 0xFF:
+            m.w8(rc + 0xB1, 2)
+        skip = 0
+        if m.u8(rc + 0x3F) == 0 and mode in (2, 3):
+            skip = 0 if (m.g16(G_ROUND) == 1 and self.w_kind(m.i16(rc + 0x52)) == 1) else 1
+        m.p16(0x1918C2, 0)
+        if m.u8(rc + 0x3F) == 1:
+            st = m.stack(target)
+            tx, ty = tdiv(m.i16(st + 9), 20), tdiv(m.i16(st + 0xB), 20)
+        else:
+            rt = m.rec(target)
+            tx, ty = m.u8(rt + 0x21), m.u8(rt + 0x22)
+        if not skip:
+            d = self.grid_distance(m.u8(rc + 0x21), m.u8(rc + 0x22), tx, ty)
+            want = self.WANT.get(m.u8(rc + 0xB1))
+            if want is None:
+                raise NotImplementedError('a role byte outside 0..2 leaves a register undefined in the original')
+            best = s16(d - want)
+            if best > 0:
+                cells, best = self.move_candidates(ship, tx, ty, best)
+                if cells:
+                    k = self.rnd(len(cells)) - 1
+                    x, y = cells[k]
+                    cost = self.move_cost(cur, x, y)
+                    used = s16(self.move_ship(cur, x, y, s16(cost)))
+                    if used > 0:
+                        moved = 1
+                        m.w16(rc + 0x3D, m.i16(rc + 0x3D) - used)
+        self.turn_to_face(cur, tx, ty)
+        m.p16(0x1918C2, 0)
+        return moved
+
+    # --- random numbers and routines that are not in the model yet ----------------------------------------------
+    def rnd(self, n: int) -> int:
+        """0x1247a0 on the state at 0x1b1e34 (docs/re/rng.md)."""
+        n &= 0xFFFFFFFF
+        q = 0xFFFFFFFF // n
+        limit = q * n
+        s = self.m.g32(G_RNG)
+        while True:
+            s = (s * 0x41C64E6D + 0x3039) & 0xFFFFFFFF
+            if s < limit:
+                break
+        self.m.w32(G_RNG + DATA_DELTA, s)
+        return s // q + 1
+
+    orig = None        # callable(va, eax, edx, ebx, ecx, stack) -> eax: the original routine on this memory (checks)
+
+    def _orig(self, va: int, *regs: int, stack: tuple[int, ...] = ()) -> int:
+        if self.orig is None:
+            raise NotImplementedError(f'routine {va:#x} is not in the model yet')
+        r = list(regs) + [0] * (4 - len(regs))
+        return self.orig(va, r[0] & 0xFFFFFFFF, r[1] & 0xFFFFFFFF, r[2] & 0xFFFFFFFF, r[3] & 0xFFFFFFFF, stack)
+
+    def move_ship(self, ship: int, x: int, y: int, cost: int) -> int:
+        """0x3ee0f (not in the model yet)."""
+        return self._orig(0x3EE0F, ship, x, y, cost)
+
+    def turn_to_face(self, ship: int, x: int, y: int) -> None:
+        """0x3fa61 (not in the model yet)."""
+        self._orig(0x3FA61, ship, x, y)
