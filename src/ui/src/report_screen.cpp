@@ -74,6 +74,35 @@ void print_block(Surface& surface, const render::FontSet& fonts, std::size_t fon
     }
 }
 
+// The fill behind the holes of the screen's picture (verified on the captures of three saves): the right half is a scanline
+// texture of the greens 178 and 179 (a bright row, then two dark ones), and the list box, the name band and the
+// description box are bands of 177 with a dark edge 176 on the right, two rows on, one row off, with rounded corners.
+void draw_panel_fill(Surface& surface) {
+    auto& fb = surface.pixels();
+    for (std::int32_t y = 23; y < 463; ++y) {
+        const std::uint8_t row = (y - 23) % 3 == 0 ? 178 : 179;
+        for (std::int32_t x = 212; x < 640; ++x) {
+            fb.put({x, y}, row);
+        }
+    }
+    const auto box = [&](std::int32_t left, std::int32_t right, std::int32_t top, std::int32_t bottom) {
+        for (std::int32_t y = top - 1; y <= bottom; ++y) {
+            const bool band = y >= top && (y - 61) % 3 != 2;  // every third row shows the texture
+            const std::int32_t inset = (y <= top + 1 || y >= bottom - 2) ? 2 : 0;
+            if (band) {
+                for (std::int32_t x = left + inset; x <= right - inset; ++x) {
+                    fb.put({x, y}, 177);
+                }
+            }
+            fb.put({right + 1 - inset, y}, band ? 176 : 178);  // the dark edge on the right, the left one is 178 / 180
+            fb.put({left - 1 + inset, y}, band ? 178 : 180);
+        }
+    };
+    box(219, 424, 61, 413);  // the list
+    box(434, 611, 61, 104);  // the name of the technology
+    box(434, 611, 265, 413);  // its description
+}
+
 void draw_frame(Surface& surface, std::int32_t x, std::int32_t y, std::size_t colour) {
     auto& fb = surface.pixels();
     const auto ring = [&](std::int32_t inset, std::uint8_t value) {
@@ -192,6 +221,7 @@ void draw_report(Surface& surface, const ReportArt& art, const sim::ReportView& 
             surface.draw(*s, at);
         }
     };
+    draw_panel_fill(surface);
     draw(art.background, {0, 0});
     draw(art.portrait, {kPortraitX, kPortraitY});
     draw_frame(surface, kPortraitX, kPortraitY, std::min<std::size_t>(view.colour, 7));

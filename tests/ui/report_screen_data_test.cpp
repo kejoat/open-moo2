@@ -114,6 +114,30 @@ TEST_CASE("race report: the static parts equal DOSBox captures of the original (
                 }
             }
         }
+        // OPENMOO2_REPORT_DUMP=<folder>: the capture and our drawing as palette index files (analysis of the right half).
+        if (const std::string dump = content::environment_variable("OPENMOO2_REPORT_DUMP"); !dump.empty()) {
+            std::map<std::uint32_t, std::uint8_t> index_of;
+            for (int k = 255; k >= 0; --k) {
+                const formats::Rgb& rgb = pal.colors[static_cast<std::size_t>(k)];
+                index_of[(static_cast<std::uint32_t>(rgb.r) << 16) | (static_cast<std::uint32_t>(rgb.g) << 8) | rgb.b] =
+                    static_cast<std::uint8_t>(k);
+            }
+            std::string cap_idx;
+            std::string our_idx;
+            for (std::size_t p = 0; p < 640U * 480U; ++p) {
+                const std::uint32_t key = (static_cast<std::uint32_t>(png->rgb[p * 3]) << 16) |
+                                          (static_cast<std::uint32_t>(png->rgb[p * 3 + 1]) << 8) | png->rgb[p * 3 + 2];
+                const auto it = index_of.find(key);
+                cap_idx.push_back(static_cast<char>(it == index_of.end() ? 255 : it->second));
+                our_idx.push_back(static_cast<char>(surface.pixels().at({static_cast<std::int32_t>(p % 640),
+                                                                         static_cast<std::int32_t>(p / 640)})));
+            }
+            const std::string stem = std::filesystem::path(capture_path).stem().string();
+            std::ofstream(std::filesystem::path(content::from_utf8(dump)) / (stem + ".cap.idx"), std::ios::binary)
+                .write(cap_idx.data(), static_cast<std::streamsize>(cap_idx.size()));
+            std::ofstream(std::filesystem::path(content::from_utf8(dump)) / (stem + ".ours.idx"), std::ios::binary)
+                .write(our_idx.data(), static_cast<std::streamsize>(our_idx.size()));
+        }
         std::ostringstream where;
         for (const auto& [k, v] : blocks) {
             where << " (y" << k.first << " x" << k.second << "):" << v;
