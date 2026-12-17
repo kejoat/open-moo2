@@ -775,6 +775,12 @@ std::string to_text(const Command& command) {
                 return std::format("ignore {} {}", command.player, order.other);
             } else if constexpr (std::is_same_v<T, SetSpyMode>) {
                 return std::format("spy-mode {} {} {}", command.player, order.other, order.mode);
+            } else if constexpr (std::is_same_v<T, Demand>) {
+                return std::format("demand {} {} {} {}", command.player, order.other, order.kind, order.target);
+            } else if constexpr (std::is_same_v<T, OfferGift>) {
+                return std::format("gift {} {} {} {}", command.player, order.other, order.kind, order.amount);
+            } else if constexpr (std::is_same_v<T, ExchangeTech>) {
+                return std::format("exchange {} {} {} {}", command.player, order.other, order.give, order.take);
             } else {
                 std::string out = std::format("move {} {} {}", command.player, order.star, order.colonise_planet);
                 for (const std::uint16_t ship : order.ships) {
@@ -849,7 +855,7 @@ Expected<Command, std::string> parse_command(std::string_view text) {
         if (words.size() < 5) {
             return bad_count(4);
         }
-    } else if (kind == "propose") {
+    } else if (kind == "propose" || kind == "demand" || kind == "gift" || kind == "exchange") {
         if (words.size() != 5) {
             return bad_count(4);
         }
@@ -864,12 +870,34 @@ Expected<Command, std::string> parse_command(std::string_view text) {
     } else {
         return Unexpected<std::string>{std::format(
             "unknown command \"{}\" (known: build-queue, buy, jobs, research, move, propose, break, war, surrender, "
-            "ignore, spy-mode)",
+            "ignore, spy-mode, demand, gift, exchange)",
             kind)};
     }
     auto player = number(words[1], "player", 0, 7);
     if (!player) {
         return Unexpected<std::string>{player.error()};
+    }
+    if (kind == "demand" || kind == "gift" || kind == "exchange") {
+        auto other = number(words[2], "other empire", 0, 7);
+        auto second = number(words[3], kind == "exchange" ? "technology to give" : "kind", 0, 65535);
+        auto third = number(words[4], kind == "demand" ? "target" : (kind == "gift" ? "amount" : "technology to take"),
+                            0, 65535);
+        if (!other || !second || !third) {
+            return Unexpected<std::string>{!other ? other.error() : (!second ? second.error() : third.error())};
+        }
+        out.player = static_cast<PlayerId>(*player);
+        const auto who = static_cast<std::uint8_t>(*other);
+        if (kind == "demand") {
+            out.order = Demand{
+                .other = who, .kind = static_cast<std::uint8_t>(*second), .target = static_cast<std::uint16_t>(*third)};
+        } else if (kind == "gift") {
+            out.order = OfferGift{
+                .other = who, .kind = static_cast<std::uint8_t>(*second), .amount = static_cast<std::uint16_t>(*third)};
+        } else {
+            out.order = ExchangeTech{
+                .other = who, .give = static_cast<std::uint16_t>(*second), .take = static_cast<std::uint16_t>(*third)};
+        }
+        return out;
     }
     if (kind == "propose" || kind == "break" || kind == "war" || kind == "surrender" || kind == "ignore" ||
         kind == "spy-mode") {
