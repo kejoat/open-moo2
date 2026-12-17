@@ -13,12 +13,14 @@
 // the buildings and satellites (their pads): the result over the backdrop must equal the capture wherever no road or
 // plant, which the remake does not draw yet, lay under the pad.
 #include <catch2/catch_test_macros.hpp>
+#include <format>
 #include <fstream>
 #include <iterator>
 #include <sstream>
 #include <string>
 #include <vector>
 
+#include "blend_cover.hpp"
 #include "openmoo2/content/data_files.hpp"
 #include "openmoo2/content/paths.hpp"
 #include "openmoo2/formats/png.hpp"
@@ -184,6 +186,38 @@ TEST_CASE("colony screen: the layers equal DOSBox captures of the original (need
         WARN(capture_path << ": blended pad pixels " << pad_equal << " equal, " << pad_differ << " differ");
         CHECK(pad_equal > 0);
         CHECK(pad_equal * 100 >= (pad_equal + pad_differ) * kPadEqualPercent);
+        // The whole landscape below the panel (backdrop, roads, plants, buildings, satellites) must equal the capture
+        // apart from the translucent pixels (tests/ui/blend_cover.hpp) and what is not drawn yet.
+        ui::Surface land;
+        ui::draw_colony_backdrop(land, **art);
+        ui::draw_colony_roads(land, **art);
+        ui::draw_colony_buildings(land, **art);
+        ui::draw_colony_satellites(land, **art);
+        const std::vector<char> cover = ui::blend_cover(**art);
+        const std::vector<render::Rect> not_landscape = {{0, 451, 100, 29}, {544, 351, 96, 129}};
+        int land_equal = 0;
+        int land_differ = 0;
+        render::Point land_first{-1, -1};
+        for (std::int32_t y = 195; y < 480; ++y) {  // below the panel frames (the taller one ends at y 190)
+            for (std::int32_t x = 0; x < 640; ++x) {
+                if (inside(ignore, {x, y}) || inside(not_landscape, {x, y}) ||
+                    cover[static_cast<std::size_t>(y) * 640U + static_cast<std::size_t>(x)] != 0) {
+                    continue;
+                }
+                const formats::Rgb c = pal.colors[land.pixels().at({x, y})];
+                const std::size_t at = (static_cast<std::size_t>(y) * 640 + static_cast<std::size_t>(x)) * 3;
+                if (png->rgb[at] == c.r && png->rgb[at + 1] == c.g && png->rgb[at + 2] == c.b) {
+                    ++land_equal;
+                } else {
+                    if (land_differ++ == 0) {
+                        land_first = {x, y};
+                    }
+                }
+            }
+        }
+        WARN(capture_path << ": landscape " << land_equal << " equal, " << land_differ << " differ (first at "
+                          << land_first.x << "," << land_first.y << ")");
+        CHECK(land_differ == 0);
         INFO(save_path << " colony " << colony << " vs " << capture_path << ": " << equal << " equal, " << differ
                        << " differ (first at " << first.x << "," << first.y << "), " << skipped << " skipped");
         CHECK(differ == 0);

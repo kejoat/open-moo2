@@ -70,6 +70,72 @@ TEST_CASE("colony layout: a full grid uses the replacement slots, satellites are
     CHECK(ui::build_colony_layout(view_of(0, {8, 40}, 0)).satellites == std::vector<std::uint8_t>{8});
 }
 
+TEST_CASE("colony layout: roads follow the grid, the plants need the picture sizes", "[ui][colony]") {
+    // The start colony of the sample save (buildings 9 and 22, population 8): its grid and the road pictures seen on
+    // the original's screen (the segments' flags equal the original's memory; entry 75 is set there and not shown).
+    const sim::ColonyView view = view_of(2, {9, 22}, 8);
+    const ui::ColonyLayout layout = ui::build_colony_layout(view);
+    CHECK(layout.cell == Grid{{{14, 0, 0, 0, 0, 0},
+                               {3, 0, 0, 0, 0, 0},
+                               {0, 0, 0, 0, 0, 0},
+                               {0, 0, 9, 41, 0, 0},
+                               {0, 0, 0, 0, 22, 0},
+                               {0, 0, 0, 0, 0, 0}}});
+    CHECK(layout.roads == std::vector<std::uint16_t>{34, 74, 67, 66, 26, 20, 50, 43, 6, 49, 42});
+    for (const auto& row : layout.plants) {
+        for (const auto& cell : row) {
+            CHECK(cell.empty());  // no picture sizes given: no plants
+        }
+    }
+    // With sizes the plants sit only in empty cells, at most two per cell, and the entries follow type * 8 + size.
+    const ui::ColonyLayout planted =
+        ui::build_colony_layout(view, [](std::size_t) { return std::pair<int, int>{20, 30}; });
+    CHECK(planted.roads == layout.roads);  // the road draws come first
+    int plants = 0;
+    for (std::size_t a = 0; a < 6; ++a) {
+        for (std::size_t b = 0; b < 6; ++b) {
+            CHECK(planted.plants[a][b].size() <= 2);
+            CHECK((planted.cell[a][b] == 0 || planted.plants[a][b].empty()));
+            for (const ui::Plant& plant : planted.plants[a][b]) {
+                CHECK(plant.entry < 104);
+                ++plants;
+            }
+        }
+    }
+    CHECK(plants > 0);
+}
+
+TEST_CASE("colony screen: roads and plants are drawn from the layout", "[ui][colony]") {
+    const auto dir = test::make_colony_data("colony_decoration");
+    content::DataFiles files{dir};
+    ui::Assets assets(files);
+    const sim::ColonyView view = view_of(2, {9, 22}, 8);
+    auto art = ui::load_colony_screen_art(assets, view);
+    REQUIRE(art);
+    ui::Surface surface;
+    ui::draw_colony_screen(surface, **art);
+    const ui::ColonyLayout& layout = (*art)->layout;
+    REQUIRE(!layout.roads.empty());
+    for (const std::uint16_t road : layout.roads) {
+        CHECK(surface.pixels().at({road, 460}) == 170 + road % 60);
+    }
+    // Every plant's picture (8 x 10) stands bottom-centred at its point, unless something later covers a pixel.
+    int checked = 0;
+    for (const auto& row : layout.plants) {
+        for (const auto& cell : row) {
+            for (const ui::Plant& plant : cell) {
+                const std::int32_t x = plant.x - 4 + 3;  // a pixel inside the picture
+                const std::int32_t y = plant.y - 10 + 5;
+                if (x >= 0 && x < 640 && y >= 150 && y < 480 && surface.pixels().at({x, y}) >= 30) {
+                    ++checked;
+                }
+            }
+        }
+    }
+    CHECK(checked > 0);
+    std::filesystem::remove_all(dir);
+}
+
 TEST_CASE("colony layout: deterministic, depends on the colony index, never uses the simulation's generator",
           "[ui][colony]") {
     const sim::ColonyView a = view_of(5, {1, 2, 5}, 6);

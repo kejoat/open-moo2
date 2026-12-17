@@ -11,6 +11,8 @@
 //     0x15 LEADERS (6x6, 84)
 //   RACEICON.LBX n: 5x5 of colour 100 + n % 150
 //   COLONY.LBX 9 + n satellites: 8x8 of colour 200 + n
+//   COLROADS.LBX n (156): pixel (n, 460) of colour 170 + n % 60
+//   COLVEGGI.LBX n (104): 8 x 10 picture of colour 30 + n
 //   BLDG<k>.LBX entry e: pixel (10 * (e % 36) + k, 200 + 3 * ((e / 36) % 10)) of colour 120 + id, id = 10 k + e / 36 +
 //   1
 #include <filesystem>
@@ -87,6 +89,18 @@ inline std::filesystem::path make_colony_data(const std::string& name) {
         colony[9 + n] = square_picture(8, static_cast<std::uint8_t>(200 + n));
     }
     write_galaxy_file(dir / "COLONY.LBX", make_lbx(colony));
+
+    std::vector<Bytes> roads;
+    for (std::size_t n = 0; n < 156; ++n) {
+        roads.push_back(
+            single_pixel_screen(static_cast<std::uint16_t>(n), 460, static_cast<std::uint8_t>(170 + n % 60)));
+    }
+    write_galaxy_file(dir / "COLROADS.LBX", make_lbx(roads));
+    std::vector<Bytes> plants;
+    for (std::size_t n = 0; n < 104; ++n) {
+        plants.push_back(solid_picture(8, 10, static_cast<std::uint8_t>(30 + n)));
+    }
+    write_galaxy_file(dir / "COLVEGGI.LBX", make_lbx(plants));
 
     for (std::size_t k = 0; k < 5; ++k) {
         std::vector<Bytes> bldg;

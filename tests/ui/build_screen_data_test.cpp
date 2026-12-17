@@ -28,6 +28,7 @@
 #include <string>
 #include <vector>
 
+#include "blend_cover.hpp"
 #include "openmoo2/content/data_files.hpp"
 #include "openmoo2/content/paths.hpp"
 #include "openmoo2/content/rule_set.hpp"
@@ -72,12 +73,13 @@ struct Compare {
 };
 
 Compare compare(const ui::Surface& surface, const formats::RgbImage& png, const std::vector<render::Rect>& ignore,
-                const render::Rect* only) {
+                const render::Rect* only, const std::vector<char>& skip) {
     Compare out;
     const formats::Palette pal = surface.rgb_palette();
     for (std::int32_t y = 0; y < 480; ++y) {
         for (std::int32_t x = 0; x < 640; ++x) {
-            if (inside(ignore, {x, y}) || (only != nullptr && !only->contains({x, y}))) {
+            if (inside(ignore, {x, y}) || (only != nullptr && !only->contains({x, y})) ||
+                (!skip.empty() && skip[static_cast<std::size_t>(y) * 640U + static_cast<std::size_t>(x)] != 0)) {
                 continue;
             }
             const formats::Rgb c = pal.colors[surface.pixels().at({x, y})];
@@ -239,6 +241,7 @@ TEST_CASE("build screen and boxes: equal to DOSBox captures of the original (nee
 
         ui::Surface surface;
         std::optional<render::Rect> only;
+        std::vector<char> skip;  // translucent landscape pixels (tests/ui/blend_cover.hpp)
         if (kind == "colonise") {
             // The colonise / outpost question (docs/re/colonise-question.md) over a screen: the box's inside is
             // compared (its corners show the screen behind).
@@ -289,6 +292,9 @@ TEST_CASE("build screen and boxes: equal to DOSBox captures of the original (nee
                 state.hover_code = *hover;
             }
             ui::draw_build_screen(surface, **art, *view, editor, state);
+            if (kind == "screen") {
+                skip = ui::blend_cover(*(*art)->colony);
+            }
             if (kind == "confirm") {
                 const int marker = editor.first_marker_before_item();
                 REQUIRE(marker >= 0);
@@ -302,7 +308,7 @@ TEST_CASE("build screen and boxes: equal to DOSBox captures of the original (nee
             }
         }
         dump(surface, std::format("{}-{}", index, kind));
-        const Compare c = compare(surface, *png, ignore, only ? &*only : nullptr);
+        const Compare c = compare(surface, *png, ignore, only ? &*only : nullptr, skip);
         std::string where;
         for (const auto& [cell, n] : c.cells) {
             where += std::format(" ({},{}):{}", cell.first * 32, cell.second * 32, n);

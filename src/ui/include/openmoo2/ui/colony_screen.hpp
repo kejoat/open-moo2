@@ -65,6 +65,9 @@ struct ColonyScreenArt {
     ColonyLayout layout{};
     // BLDG<n>.LBX entry of each non-empty cell: a full-screen sprite drawn at (0,0) that already holds its place.
     std::array<std::array<std::shared_ptr<const render::Sprite>, kGridSide>, kGridSide> buildings{};
+    std::vector<std::shared_ptr<const render::Sprite>> roads{};  // COLROADS.LBX segments in drawing order, at (0,0)
+    // COLVEGGI.LBX plants per cell (drawn bottom-centred: `at` is the top-left corner), before the cell's building.
+    std::array<std::array<std::vector<PlacedSprite>, kGridSide>, kGridSide> plants{};
     std::vector<PlacedSprite> satellites{};
     std::vector<PlacedSprite> pops{};        // RACEICON.LBX icons of the employed pops, row by job
     std::vector<PlacedSprite> production{};  // COLONY2.LBX unit / ten icons of the four rows
@@ -107,7 +110,8 @@ struct ProductionIcons {
 // frame (black, palette, stars, backdrop); the rest draw on top, in the original's order.
 void draw_colony_backdrop(Surface& surface, const ColonyScreenArt& art);
 void draw_colony_panel(Surface& surface, const ColonyScreenArt& art);
-void draw_colony_buildings(Surface& surface, const ColonyScreenArt& art);
+void draw_colony_roads(Surface& surface, const ColonyScreenArt& art);      // after the backdrop, before the panel
+void draw_colony_buildings(Surface& surface, const ColonyScreenArt& art);  // each cell's plants, then its building
 void draw_colony_satellites(Surface& surface, const ColonyScreenArt& art);
 void draw_colony_readouts(Surface& surface, const ColonyScreenArt& art);
 void draw_colony_buttons(Surface& surface, const ColonyScreenArt& art);
