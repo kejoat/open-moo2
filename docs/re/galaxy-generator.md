@@ -164,6 +164,14 @@ ultra rich, normal gravity, zone 2.
 - At the home star name prompt the star owner byte (+0x14) is 0xFF except 0 at the first player's home (observed,
   written by code after the generator; the generator itself uses the byte to mark the homes).
 
+## Remake options (issue #169)
+
+The remake's generator has eight optional switches (`opt.galaxy.*`, [`../design/rule-options.md`](../design/rule-options.md)):
+no black holes, nebulae, Orion, space monsters, splinter worlds, wormholes, a stronger neighbour planet and richer home
+systems. With all off the draw order is the one described here (parity unchanged); an option that is on changes the
+draws of the steps it touches (class pick, nebula count, special pick, Orion step, home planet attempts), so the
+galaxy of a seed differs by design.
+
 ## Rule tables (1.31 values; own table names)
 
 | Table | Values |

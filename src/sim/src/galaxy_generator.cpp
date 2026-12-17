@@ -11,12 +11,28 @@
 #include <functional>
 #include <set>
 #include <stdexcept>
+#include <string>
+#include <string_view>
 #include <utility>
 
 #include "openmoo2/core/loop_guard.hpp"
 #include "openmoo2/sim/rng.hpp"
 
 namespace openmoo2::sim {
+
+GalaxyOptions galaxy_options_from(const std::vector<std::string>& enabled) {
+    const auto on = [&](std::string_view id) { return std::find(enabled.begin(), enabled.end(), id) != enabled.end(); };
+    GalaxyOptions o;
+    o.no_wormholes = on("opt.galaxy.no_wormholes");
+    o.no_black_holes = on("opt.galaxy.no_black_holes");
+    o.no_nebulae = on("opt.galaxy.no_nebulae");
+    o.no_orion = on("opt.galaxy.no_orion");
+    o.no_splinter_worlds = on("opt.galaxy.no_splinter_worlds");
+    o.no_space_monsters = on("opt.galaxy.no_space_monsters");
+    o.rich_neighbour_planet = on("opt.galaxy.rich_neighbour_planet");
+    o.richer_home_systems = on("opt.galaxy.richer_home_systems");
+    return o;
+}
 namespace {
 
 constexpr int kMaxStarSlots = 72;
@@ -36,7 +52,8 @@ constexpr int P_COLONY = 0, P_STAR = 2, P_ORBIT = 3, P_KIND = 4, P_SIZE = 5, P_G
 
 constexpr int BLACK_HOLE = 6;
 constexpr int KIND_ASTEROIDS = 1, KIND_GAS_GIANT = 2, KIND_PLANET = 3;
-constexpr int SPECIAL_WORMHOLE = 1, SPECIAL_HERO = 8, SPECIAL_MONSTER = 9, SPECIAL_ARTIFACTS = 10, SPECIAL_ORION = 11;
+constexpr int SPECIAL_WORMHOLE = 1, SPECIAL_HERO = 8, SPECIAL_MONSTER = 9, SPECIAL_ARTIFACTS = 10, SPECIAL_ORION = 11,
+              SPECIAL_SPLINTER = 7;
 constexpr int CLIMATE_TERRAN = 8, CLIMATE_OCEAN = 5, CLIMATE_GAIA = 9;
 
 struct GenError : std::runtime_error {
@@ -514,7 +531,7 @@ private:
 
     void nebula_count() {
         const auto& nc = R.nebula_count.at(cfg_.size);
-        const int n = rnd(nc[0]) + nc[1];
+        const int n = cfg_.options.no_nebulae ? 0 : rnd(nc[0]) + nc[1];
         nebulae_.assign(uz(std::max(n, 0)), Nebula{});
     }
 
@@ -632,6 +649,9 @@ private:
         std::array<std::int32_t, kStarClassCount> w{};
         for (std::size_t k = 0; k < kStarClassCount; ++k) {
             w[k] = R.star_class_weights[k][cfg_.age];
+        }
+        if (cfg_.options.no_black_holes) {
+            w[BLACK_HOLE] = 0;
         }
         return weighted(w);
     }
@@ -902,7 +922,7 @@ private:
         if (rnd(100) > R.special_none_limit) {
             pick_special(s, true, 0);
         }
-        if (rnd(100) - 1 < R.monster_chance.at(cfg_.difficulty)) {
+        if (rnd(100) - 1 < R.monster_chance.at(cfg_.difficulty) && !cfg_.options.no_space_monsters) {
             ++monster_count_;
         }
     }
@@ -928,6 +948,12 @@ private:
             return std::any_of(a.begin(), a.end(), [](std::int32_t v) { return v != 0; });
         };
         std::array<std::int32_t, kSpecialKinds> weights{};
+        if (cfg_.options.no_wormholes) {
+            excluded |= 1U << SPECIAL_WORMHOLE;
+        }
+        if (cfg_.options.no_splinter_worlds) {
+            excluded |= 1U << SPECIAL_SPLINTER;
+        }
         for (int k = 1; k < 12; ++k) {
             if (((excluded >> k) & 1U) != 0U) {
                 continue;
@@ -1165,7 +1191,9 @@ private:
             sset(group[uz(k)], S_OWNER, k);
         }
         modify_homes();
-        orion();
+        if (!cfg_.options.no_orion) {
+            orion();
+        }
         return true;
     }
 
@@ -1275,13 +1303,19 @@ private:
 
     void three_planets(int s) {
         const int count = planets_of_kind3(s);
-        if (count >= 3) {
+        // richer_home_systems: keep going until 4 planets exist (the attempt loop below is the original's 3 - count)
+        const int target = cfg_.options.richer_home_systems ? 4 : 3;
+        if (count >= target) {
             return;
         }
         while (cls(s) >= 6) {
             sset(s, S_CLASS, star_class());
         }
-        for (int k = 0; k < 3 - count; ++k) {
+        int attempts = target - count;
+        for (int k = 0; k < attempts; ++k) {
+            if (cfg_.options.richer_home_systems && planets_of_kind3(s) >= target) {
+                break;
+            }
             const int o = usable_orbit(s);
             if (orbit(s, o) == -1) {
                 make_planet(s, bodies_used_, o, false);
@@ -1294,6 +1328,10 @@ private:
                 pset(p, P_ORBIT, o);
                 fill_planet(s, p);
                 bodies_used_ = saved;
+            }
+            if (cfg_.options.richer_home_systems && k + 1 == attempts && attempts < 60 &&
+                planets_of_kind3(s) < target) {
+                ++attempts;  // an attempt that only re-rolled an existing planet does not count: go on (bounded)
             }
         }
     }
@@ -1429,6 +1467,9 @@ private:
             const int d = parsecs(home, b);
             lst[uz(b)] = {d, b};
             if (has_planet(b) && d <= max_pc) {
+                if (cfg_.options.rich_neighbour_planet) {
+                    strengthen_neighbour(home, max_pc);
+                }
                 return;
             }
         }
@@ -1479,6 +1520,43 @@ private:
                 if (!guard.step()) {
                     throw GenError("a star does not reach the home star");
                 }
+            }
+        }
+        if (cfg_.options.rich_neighbour_planet) {
+            strengthen_neighbour(home, max_pc);
+        }
+    }
+
+    // Option rich_neighbour_planet: the nearest non-home star with a planet within max_pc parsecs of the home gets its
+    // first planet made at least large and mineral rich (no random draws).
+    void strengthen_neighbour(int home, int max_pc) {
+        int best = -1;
+        int best_d = 0;
+        for (int b = 1; b < star_total_; ++b) {
+            if (b == home || !has_planet(b) || std::find(home_list_.begin(), home_list_.end(), b) != home_list_.end()) {
+                continue;
+            }
+            const int d = parsecs(home, b);
+            if (d <= max_pc && (best < 0 || d < best_d)) {
+                best = b;
+                best_d = d;
+            }
+        }
+        if (best < 0) {
+            return;
+        }
+        for (int o = 0; o < 5; ++o) {
+            const int p = orbit(best, o);
+            if (p > -1 && pget(p, P_KIND) == KIND_PLANET) {
+                if (pget(p, P_SIZE) < 3) {
+                    pset(p, P_SIZE, 3);
+                    pset(p, P_FARMS, R.farms.at(3));
+                }
+                if (pget(p, P_MINERALS) < 3) {
+                    pset(p, P_MINERALS, 3);
+                }
+                pset(p, P_GRAVITY, R.gravity.at(uz(pget(p, P_MINERALS))).at(uz(pget(p, P_SIZE))));
+                return;
             }
         }
     }

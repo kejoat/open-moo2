@@ -14,7 +14,7 @@ constexpr auto O = RuleOptionKind::opt;
 
 // Sorted by id. An entry is a stub (implemented = false) until the Classic behaviour it changes is verified in the
 // running original and the rule is written (ADR 0006). Source of the list: open-decisions 0.1 (owner, 2026-12-15).
-constexpr std::array<RuleOptionDef, 37> kRegistry{{
+constexpr std::array<RuleOptionDef, 45> kRegistry{{
     {"fix.ai.colony_job_loop", F, true, false, "AI colony job loop limit", "Begrenzung der KI-Kolonie-Schleife",
      "1.31: five loops that move population between farming, work and science have no iteration limit and can hang. "
      "Fix: they end after a limit.",
@@ -194,6 +194,38 @@ constexpr std::array<RuleOptionDef, 37> kRegistry{{
      "1.31: with ship initiative on, a ship-destroying special weapon only holds the target. Option: it destroys it.",
      "1.31: Mit Schiffsinitiative hält eine schiffszerstörende Spezialwaffe das Ziel nur fest. Option: Sie zerstört "
      "es."},
+    {"opt.galaxy.no_black_holes", O, false, true, "No black holes", "Keine Schwarzen Löcher",
+     "1.31: some stars are black holes (more in organic rich galaxies). Option: no star is a black hole; the weight "
+     "goes to no other class, so the galaxy differs from the same seed without it.",
+     "1.31: Manche Sterne sind Schwarze Löcher (mehr in organisch reichen Galaxien). Option: Kein Stern ist ein "
+     "Schwarzes Loch; die Galaxie weicht von der ohne Option mit gleichem Startwert ab."},
+    {"opt.galaxy.no_nebulae", O, false, true, "No nebulae", "Keine Nebel",
+     "1.31: a galaxy has up to four nebulae. Option: none. Changes the galaxy of a seed.",
+     "1.31: Eine Galaxie hat bis zu vier Nebel. Option: keine. Ändert die Galaxie eines Startwerts."},
+    {"opt.galaxy.no_orion", O, false, true, "No Orion system", "Kein Orion-System",
+     "1.31: star 0 is always the Orion system with its guardian. Option: there is no Orion system and no guardian; "
+     "star 0 is an ordinary star. The Orion bonus of the council and the Orion score do not apply.",
+     "1.31: Stern 0 ist immer das Orion-System mit Wächter. Option: Es gibt kein Orion-System und keinen Wächter; "
+     "Stern 0 ist ein gewöhnlicher Stern. Orion-Bonus im Rat und Orion-Punkte entfallen."},
+    {"opt.galaxy.no_space_monsters", O, false, true, "No space monsters", "Keine Weltraummonster",
+     "1.31: the difficulty gives some stars a space monster that guards a planet. Option: none are placed.",
+     "1.31: Je nach Schwierigkeit bewacht ein Weltraummonster einen Planeten. Option: Es werden keine platziert."},
+    {"opt.galaxy.no_splinter_worlds", O, false, true, "No splinter worlds", "Keine Splitterwelten",
+     "1.31: some planets start as splinter colonies. Option: none are generated.",
+     "1.31: Manche Planeten beginnen als Splitterkolonien. Option: Es werden keine erzeugt."},
+    {"opt.galaxy.no_wormholes", O, false, true, "No wormholes", "Keine Wurmlöcher",
+     "1.31: stars get wormholes that link two distant systems. Option: none are generated.",
+     "1.31: Sterne bekommen Wurmlöcher, die zwei ferne Systeme verbinden. Option: Es werden keine erzeugt."},
+    {"opt.galaxy.rich_neighbour_planet", O, false, true, "Stronger neighbour planet", "Stärkerer Nachbarplanet",
+     "1.31: a star with a planet lies near each home, but it can be small and poor. Option: its first planet is made "
+     "at least large and mineral rich (no extra random draws).",
+     "1.31: Nahe jedem Heimatsystem liegt ein Stern mit Planet, der klein und arm sein kann. Option: Sein erster "
+     "Planet wird mindestens groß und mineralreich (ohne zusätzliche Zufallszahlen)."},
+    {"opt.galaxy.richer_home_systems", O, false, true, "Richer home systems", "Reichere Heimatsysteme",
+     "1.31: a home system gets planets in at most 3 attempts, so it can end with only 2. Option: attempts go on until "
+     "the home system has 4 planets.",
+     "1.31: Ein Heimatsystem bekommt Planeten in höchstens 3 Versuchen und kann bei 2 enden. Option: Die Versuche "
+     "laufen, bis das Heimatsystem 4 Planeten hat."},
     {"opt.newgame.extra_tech_age_and_cluster_size", O, true, false, "Extra start tech age and galaxy size",
      "Zusätzliches Starttechzeitalter und Galaxiegröße",
      "1.31 has the start tech ages and galaxy sizes of the original list. Option: one more tech age and one more "
@@ -217,8 +249,9 @@ std::vector<std::string> collect(std::span<const RuleOptionDef> registry, RuleMo
         if (!selectable_in(d, mode)) {
             continue;
         }
-        // Classic Recommended needs the flag; Remake Recommended = all (the owner has removed none).
-        if (recommended_only && mode == RuleMode::classic && !d.recommended) {
+        // Classic Recommended needs the flag; Remake Recommended = every fix and every option with the flag (the
+        // owner has removed none; map generator and other game-setup switches are not flagged: they stay off).
+        if (recommended_only && !d.recommended && (mode == RuleMode::classic || d.kind == RuleOptionKind::opt)) {
             continue;
         }
         out.emplace_back(d.id);

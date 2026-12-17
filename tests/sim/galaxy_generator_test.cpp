@@ -4,6 +4,8 @@
 // data-gated: galaxy_parity_test.cpp.
 #include "openmoo2/sim/galaxy_generator.hpp"
 
+#include <algorithm>
+#include <array>
 #include <catch2/catch_test_macros.hpp>
 #include <cstdlib>
 #include <filesystem>
@@ -204,4 +206,203 @@ TEST_CASE("galaxy generator: a changed rule value changes the galaxy", "[galaxy]
     REQUIRE(classic.has_value());
     REQUIRE(bare.has_value());
     CHECK(bare->planets.size() < classic->planets.size());
+}
+
+// ---- map generator options (opt.galaxy.*, issue #169) --------------------------------------------------------------
+
+namespace {
+
+constexpr std::array<std::uint32_t, 6> kOptionSeeds{0x1111, 0x2222, 0x3333, 0x4444, 0x5555, 0x6666};
+
+sim::GeneratedGalaxy make(std::uint32_t seed, const sim::GalaxyOptions& opts, std::uint8_t size = 3,
+                          std::uint8_t players = 4, std::uint8_t difficulty = 4) {
+    const auto rules = classic_rules();
+    const auto in = synthetic_inputs();
+    auto s = settings(seed, size, players);
+    s.difficulty = difficulty;
+    s.options = opts;
+    auto g = sim::generate_galaxy(rules, in, s);
+    REQUIRE(g.has_value());
+    return *g;
+}
+
+// Runs `check` on every seed with the option on; `seen_off` must be true for at least one seed with it off, so the
+// test proves that the option, not the seed, removed the feature.
+template <class Set, class Seen, class Check>
+void option_case(Set set, Seen seen_off, Check check) {
+    bool baseline_has_feature = false;
+    for (const auto seed : kOptionSeeds) {
+        baseline_has_feature = baseline_has_feature || seen_off(make(seed, {}));
+        sim::GalaxyOptions o;
+        set(o);
+        check(make(seed, o));
+    }
+    CHECK(baseline_has_feature);
+}
+
+int parsecs_between(const sim::GeneratedStar& a, const sim::GeneratedStar& b) {
+    const std::int64_t d2 =
+        static_cast<std::int64_t>(a.x - b.x) * (a.x - b.x) + static_cast<std::int64_t>(a.y - b.y) * (a.y - b.y);
+    int q = 0;
+    while (900 * static_cast<std::int64_t>(q) * q < d2) {
+        ++q;
+    }
+    return q;
+}
+
+int planets_at(const sim::GeneratedGalaxy& g, const sim::GeneratedStar& s) {
+    int n = 0;
+    for (const auto o : s.orbits) {
+        n += (o >= 0 && g.planets[static_cast<std::size_t>(o)].kind == 3) ? 1 : 0;
+    }
+    return n;
+}
+
+}  // namespace
+
+TEST_CASE("galaxy options: all off is the original generator", "[galaxy][options]") {
+    CHECK_FALSE(sim::GalaxyOptions{}.any());
+    CHECK_FALSE(sim::galaxy_options_from({"fix.popup.colony_ship_count", "opt.view.cloaked_ships_stay_hidden"}).any());
+    const auto on = sim::galaxy_options_from({"opt.galaxy.no_orion"});
+    CHECK(on.no_orion);
+    CHECK_FALSE(on.no_wormholes);
+    const auto a = make(0x1111, {});
+    const auto b = make(0x1111, sim::galaxy_options_from({}));
+    CHECK(a.draws == b.draws);
+    CHECK(a.stars.size() == b.stars.size());
+}
+
+TEST_CASE("galaxy options: no black holes", "[galaxy][options]") {
+    const auto has = [](const sim::GeneratedGalaxy& g) {
+        return std::any_of(g.stars.begin(), g.stars.end(),
+                           [](const auto& s) { return s.spectral == sim::StarClass::black_hole; });
+    };
+    option_case([](auto& o) { o.no_black_holes = true; }, has, [&](const auto& g) { CHECK_FALSE(has(g)); });
+}
+
+TEST_CASE("galaxy options: no nebulae", "[galaxy][options]") {
+    option_case([](auto& o) { o.no_nebulae = true; }, [](const auto& g) { return !g.nebulae.empty(); },
+                [](const auto& g) {
+                    CHECK(g.nebulae.empty());
+                    for (const auto& s : g.stars) {
+                        CHECK(s.in_nebula == 0);
+                    }
+                });
+}
+
+TEST_CASE("galaxy options: no Orion system", "[galaxy][options]") {
+    const auto count = [](const sim::GeneratedGalaxy& g) {
+        return std::count_if(g.stars.begin(), g.stars.end(), [](const auto& s) { return s.special == 11; });
+    };
+    option_case([](auto& o) { o.no_orion = true; }, [&](const auto& g) { return count(g) == 1; },
+                [&](const auto& g) {
+                    CHECK(count(g) == 0);
+                    CHECK(g.stars.size() == 71);
+                    CHECK(g.home_planets.size() == 4);
+                    for (const auto& m : g.monster_list) {
+                        CHECK(m.second != 9);  // no guardian ship
+                    }
+                });
+}
+
+TEST_CASE("galaxy options: no wormholes", "[galaxy][options]") {
+    const auto count = [](const sim::GeneratedGalaxy& g) {
+        return std::count_if(g.stars.begin(), g.stars.end(), [](const auto& s) { return s.wormhole >= 0; });
+    };
+    option_case([](auto& o) { o.no_wormholes = true; }, [&](const auto& g) { return count(g) > 0; },
+                [&](const auto& g) { CHECK(count(g) == 0); });
+}
+
+TEST_CASE("galaxy options: no splinter worlds", "[galaxy][options]") {
+    const auto count = [](const sim::GeneratedGalaxy& g) {
+        return std::count_if(g.planets.begin(), g.planets.end(), [](const auto& p) { return p.special == 7; });
+    };
+    option_case([](auto& o) { o.no_splinter_worlds = true; }, [&](const auto& g) { return count(g) > 0; },
+                [&](const auto& g) {
+                    CHECK(count(g) == 0);
+                    for (const auto& s : g.stars) {
+                        CHECK(s.special != 7);
+                    }
+                });
+}
+
+TEST_CASE("galaxy options: no space monsters", "[galaxy][options]") {
+    const auto count = [](const sim::GeneratedGalaxy& g) {
+        return std::count_if(g.monster_list.begin(), g.monster_list.end(),
+                             [](const auto& m) { return m.second >= 10 && m.second <= 14; });
+    };
+    option_case([](auto& o) { o.no_space_monsters = true; }, [&](const auto& g) { return count(g) > 0; },
+                [&](const auto& g) {
+                    CHECK(count(g) == 0);
+                    CHECK(g.monster_list.size() <= 1);  // at most the Orion guardian
+                });
+}
+
+TEST_CASE("galaxy options: stronger neighbour planet", "[galaxy][options]") {
+    // Every home has a non-home star within 4 parsecs whose first planet is at least large and mineral rich.
+    const auto strong_homes = [](const sim::GeneratedGalaxy& g) {
+        int n = 0;
+        for (const auto hp : g.home_planets) {
+            const auto& home = g.stars[g.planets[static_cast<std::size_t>(hp)].star];
+            bool found = false;
+            for (std::size_t i = 1; i < g.stars.size(); ++i) {
+                const auto& s = g.stars[i];
+                if (&s == &home || s.owner >= 0 || parsecs_between(home, s) > 4) {
+                    continue;
+                }
+                for (const auto o : s.orbits) {
+                    if (o >= 0) {
+                        const auto& p = g.planets[static_cast<std::size_t>(o)];
+                        found = found || (p.kind == 3 && p.size >= 3 && p.minerals >= 3);
+                    }
+                }
+            }
+            n += found ? 1 : 0;
+        }
+        return n;
+    };
+    int off = 0;
+    int on = 0;
+    int homes = 0;
+    for (const auto seed : kOptionSeeds) {
+        sim::GalaxyOptions o;
+        o.rich_neighbour_planet = true;
+        off += strong_homes(make(seed, {}));
+        const auto g = make(seed, o);
+        on += strong_homes(g);
+        homes += static_cast<int>(g.home_planets.size());
+    }
+    CHECK(on > off);
+    CHECK(on * 4 >= homes * 3);  // a later home or the food world step may still change a neighbour
+}
+
+TEST_CASE("galaxy options: richer home systems", "[galaxy][options]") {
+    const auto min_planets = [](const sim::GeneratedGalaxy& g) {
+        int m = 99;
+        for (const auto hp : g.home_planets) {
+            m = std::min(m, planets_at(g, g.stars[g.planets[static_cast<std::size_t>(hp)].star]));
+        }
+        return m;
+    };
+    int off_min = 99;
+    for (const auto seed : kOptionSeeds) {
+        sim::GalaxyOptions o;
+        o.richer_home_systems = true;
+        off_min = std::min(off_min, min_planets(make(seed, {}, 1, 5)));
+        CHECK(min_planets(make(seed, o, 1, 5)) >= 4);
+    }
+    CHECK(off_min < 4);
+}
+
+TEST_CASE("galaxy options: several together keep a valid galaxy", "[galaxy][options]") {
+    sim::GalaxyOptions o;
+    o.no_black_holes = o.no_nebulae = o.no_orion = o.no_wormholes = o.no_splinter_worlds = o.no_space_monsters = true;
+    o.rich_neighbour_planet = o.richer_home_systems = true;
+    CHECK(o.any());
+    for (const auto seed : kOptionSeeds) {
+        for (std::uint8_t size = 0; size < 4; ++size) {
+            const auto g = make(seed, o, size, size == 0 ? 2 : 5);
+            CHECK(g.home_planets.size() == (size == 0 ? 2U : 5U));
+        }
+    }
 }

@@ -200,7 +200,8 @@ Expected<std::unique_ptr<ui::Screen>, std::string> start_new_game(const Options&
     for (const sim::PlayerSetup& p : start.players) {
         races.push_back(p.race);
     }
-    const sim::GalaxySettings gs = sim::make_galaxy_settings(settings, start.traits, seed);
+    sim::GalaxySettings gs = sim::make_galaxy_settings(settings, start.traits, seed);
+    gs.options = sim::galaxy_options_from(session.new_game_rule_options);
     auto galaxy = sim::generate_galaxy(session.rules->galaxy, *inputs, gs);
     if (!galaxy) {
         return Unexpected<std::string>{std::format("new game: the galaxy generator failed: {}", galaxy.error())};

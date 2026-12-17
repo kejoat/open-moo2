@@ -24,10 +24,10 @@ TEST_CASE("rule options: the built-in registry is well formed, stubs refuse", "[
     const auto reg = rule_option_registry();
     CHECK(check_registry(reg).empty());
     CHECK(reg.size() >= 30);
-    // Only fix.popup.colony_ship_count has code so far; every other entry is a stub (ADR 0006: enabling needs the
-    // verified Classic behaviour and the rule).
+    // fix.popup.colony_ship_count and the map generator options (opt.galaxy.*) have code so far; every other entry
+    // is a stub (ADR 0006: enabling needs the verified Classic behaviour and the rule).
     for (const auto& d : reg) {
-        CHECK((d.implemented == (d.id == "fix.popup.colony_ship_count")));
+        CHECK((d.implemented == (d.id == "fix.popup.colony_ship_count" || d.id.starts_with("opt.galaxy."))));
     }
     for (const RuleMode m : {RuleMode::classic, RuleMode::remake}) {
         CHECK(preset_options(reg, m, RulePreset::none).empty());
@@ -39,6 +39,11 @@ TEST_CASE("rule options: the built-in registry is well formed, stubs refuse", "[
         CHECK(r.error().find("not implemented yet") != std::string::npos);
     }
     CHECK(preset_options(reg, RuleMode::classic, RulePreset::all).size() == 1);
+    // The map generator options are game setup, not enhancements: in no preset, but selectable in Remake only.
+    const auto gal = validate_rule_options(reg, RuleMode::remake, {"opt.galaxy.no_orion", "opt.galaxy.no_wormholes"});
+    REQUIRE(gal);
+    CHECK(detect_preset(reg, RuleMode::remake, *gal) == RulePreset::custom);
+    CHECK_FALSE(validate_rule_options(reg, RuleMode::classic, {"opt.galaxy.no_orion"}));
     // Rule changes are not offered in Classic.
     CHECK(validate_rule_options(reg, RuleMode::classic, {"opt.view.cloaked_ships_stay_hidden"})
               .error()

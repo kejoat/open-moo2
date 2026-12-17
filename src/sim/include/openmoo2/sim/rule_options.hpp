@@ -23,7 +23,9 @@ struct RuleOptionDef {
     std::string_view id;  // "fix.<area>.<name>" or "opt.<area>.<name>": [a-z0-9-] words, one dot between the parts
     RuleOptionKind kind = RuleOptionKind::fix;
     // Classic "Recommended" = every implemented fix with this flag (fixes that do not change the gameplay). Remake
-    // "Recommended" = every implemented option minus those the owner removes (none so far): it ignores this flag.
+    // "Recommended" = every implemented fix plus every implemented option with this flag, minus those the owner
+    // removes (none so far). Game-setup switches such as the map generator options (`opt.galaxy.*`) are not flagged:
+    // they change what a game is about, so they are off unless the player chooses them.
     bool recommended = false;
     // False = a stub: the Classic behaviour it changes is not verified or the rule is not written yet. A stub is listed
     // (greyed out in the Rules window) but refuses to be enabled and is in no preset.
