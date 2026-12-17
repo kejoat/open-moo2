@@ -5,8 +5,9 @@
 // their seats and the two candidates, the opening statements, the human's vote (a menu of the two candidates and
 // abstaining), the count and, when a candidate wins, the answer (accept or refuse the ruling). Texts are the player's
 // own (JIMTEXT messages as formats, the leaders' names); pictures from COUNCIL.LBX.
-// **Not exact yet:** the layout is read from the original's drawing routine but not compared with captures; the menu
-// boxes are the remake's own plain panels, and the speaking animation of the voters is not played.
+// Layout and colours of the texts equal captures of the original (docs/re/council-screens.md section 0). **Not exact:**
+// the chamber, speaking heads and banners are not animated, and the answer menu and the result message were not
+// captured.
 #include <array>
 #include <cstdint>
 #include <functional>
@@ -45,6 +46,7 @@ struct CouncilArt {
     std::optional<formats::PalettePart> palette{};
     std::shared_ptr<const render::Sprite> chamber{};
     std::array<std::shared_ptr<const render::Sprite>, kCouncilSeats> idle{};
+    std::array<std::shared_ptr<const render::Sprite>, kCouncilSeats> speaking{};
     std::array<std::shared_ptr<const render::Sprite>, 2> banner{};
     std::shared_ptr<const render::FontSet> fonts{};
     // JIMTEXT messages by number (formats with %s and %d).
@@ -71,6 +73,7 @@ struct CouncilTextArgs {
 enum class CouncilStage : std::uint8_t {
     opening,      // the chairman opens the meeting; a click goes on
     speech,       // the candidates' statements
+    ai_vote,      // the other empires vote one after the other (the head line counts as they speak)
     vote_menu,    // the human chooses: first candidate, second candidate or abstain
     vote_cast,    // what he voted; a click shows the count
     result,       // a candidate has two thirds; the answer menu follows
@@ -79,10 +82,20 @@ enum class CouncilStage : std::uint8_t {
     finished
 };
 
+// One vote of the meeting that is not the human's: who, what (0 abstained, 1 first candidate, 2 second) and the weight.
+struct CouncilVoteStep {
+    int voter = -1;  // seat of the voter in `CouncilView::voters`, -1 for a candidate voting for himself
+    int empire = 0;
+    int choice = 0;
+    int weight = 0;
+};
+
 struct CouncilState {
     CouncilStage stage = CouncilStage::opening;
-    int vote = 2;    // 0 first candidate, 1 second, 2 abstain
-    int answer = 0;  // 0 accept, 1 refuse
+    std::vector<CouncilVoteStep> steps{};  // the AI votes in the original's order
+    std::size_t step = 0;                  // the one shown now (stage ai_vote)
+    int vote = 2;                          // 0 first candidate, 1 second, 2 abstain
+    int answer = 0;                        // 0 accept, 1 refuse
     sim::CouncilOutcome outcome{};
     std::int32_t hover = -1;  // the menu row under the pointer
 };
