@@ -256,3 +256,186 @@ TEST_CASE("commands: the build queue takes what the build screen could have put 
         CHECK(apply_command(s, rules, queue({kQueueSpy, kQueueTradeGoods, -1, -1, -1, -1, -1})).ok());
     }
 }
+
+// ---- colony jobs ----
+
+Command jobs(int pop, int job, int colony = kColony) {
+    return {.player = kPlayer,
+            .order = MoveColonists{.colony = static_cast<std::uint16_t>(colony),
+                                   .pop = static_cast<std::uint8_t>(pop),
+                                   .job = static_cast<std::uint8_t>(job)}};
+}
+
+std::uint32_t pop_word(const TurnState& s, int k) {
+    return s.colonies.u32(kColony, 0x0C + 4 * k);
+}
+
+TEST_CASE("commands: colonists move between jobs as clicks on the colony screen do", "[commands]") {
+    const TurnRules rules = classic_rules();
+    TurnState s = small_state();
+    // pops: 0, 1 workers; 2, 3 scientists (identical pairs)
+    s.colonies.w32(kColony, 0x0C + 8, 0x200 | (2U << 7));
+    s.colonies.w32(kColony, 0x0C + 12, 0x200 | (2U << 7));
+    SECTION("the colonist and the identical ones after it move together") {
+        const auto result = apply_command(s, rules, jobs(2, 1));
+        REQUIRE(result.ok());
+        CHECK(pop_word(s, 2) == (0x200U | (1U << 7)));
+        CHECK(pop_word(s, 3) == (0x200U | (1U << 7)));
+        CHECK(pop_word(s, 0) == (0x200U | (1U << 7)));
+    }
+    SECTION("only identical colonists after the clicked one are taken") {
+        REQUIRE(apply_command(s, rules, jobs(1, 2)).ok());  // worker 1 (not worker 0) goes to the scientists
+        CHECK(pop_word(s, 0) == (0x200U | (1U << 7)));
+        CHECK(pop_word(s, 1) == (0x200U | (2U << 7)));
+        CHECK((pop_word(s, 2) >> 7 & 3U) == 2U);
+    }
+    SECTION("farming needs a planet that grows food") {
+        const TurnState before = s;
+        const auto result = apply_command(s, rules, jobs(2, 0));
+        CHECK(result.refusal == CommandRefusal::no_food_here);
+        CHECK(same_tables(s, before));
+        s.colonies.w8(kColony, 0xE0, 0xFF);
+        CHECK(apply_command(s, rules, jobs(2, 0)).ok());
+        CHECK((pop_word(s, 3) >> 7 & 3U) == 0U);
+    }
+    SECTION("kind 9 cannot be picked up, kind 8 keeps its job, every colonist keeps one working bit") {
+        s.colonies.w32(kColony, 0x0C, 0x200 | 9U);
+        CHECK(apply_command(s, rules, jobs(0, 1)).refusal == CommandRefusal::pop_locked);
+        s.colonies.w32(kColony, 0x0C, 0x200 | 8U);
+        CHECK(apply_command(s, rules, jobs(0, 2)).refusal == CommandRefusal::pop_locked);
+        CHECK(apply_command(s, rules, jobs(0, 0)).ok());  // its own job again: re-employed, no change
+        CHECK(pop_word(s, 0) == (0x200U | 8U));
+    }
+    SECTION("refusals") {
+        CHECK(apply_command(s, rules, jobs(4, 1)).refusal == CommandRefusal::bad_pop);
+        CHECK(apply_command(s, rules, jobs(0, 3)).refusal == CommandRefusal::bad_pop);
+        CHECK(apply_command(s, rules, jobs(0, 1, 5)).refusal == CommandRefusal::unknown_colony);
+        Command other = jobs(0, 1);
+        other.player = 1;
+        CHECK(apply_command(s, rules, other).refusal == CommandRefusal::not_owner);
+    }
+    SECTION("the text form") {
+        CHECK(to_text(jobs(2, 1)) == "jobs 0 0 2 1");
+        const auto parsed = parse_command("jobs 0 0 2 1");
+        REQUIRE(parsed.has_value());
+        CHECK(*parsed == jobs(2, 1));
+        CHECK(!parse_command("jobs 0 0 2 7").has_value());
+    }
+}
+
+// ---- research choice ----
+
+TEST_CASE("commands: the research choice offers what the box lists and nothing else", "[commands]") {
+    const TurnRules rules = classic_rules();
+    TurnState s = small_state();
+    const int field = rules.research.column_chain_start[1];  // column 2
+    const int app = rules.research.field_apps[static_cast<std::size_t>(field)][0];
+    s.players.w8(kPlayer, 0xC4 + field, 2);
+    s.players.w8(kPlayer, 0x117 + app, 1);
+    const auto choose = [&](int f, int a) {
+        return Command{
+            .player = kPlayer,
+            .order = ChooseResearch{.field = static_cast<std::uint8_t>(f), .app = static_cast<std::uint16_t>(a)}};
+    };
+    SECTION("a listed field and app becomes the target; the points stay") {
+        s.players.w32(kPlayer, 0x1EB, 777);
+        REQUIRE(apply_command(s, rules, choose(field, app)).ok());
+        CHECK(s.players.u8(kPlayer, 0x321) == field);
+        CHECK(s.players.u8(kPlayer, 0x322) == app);
+        CHECK(s.players.u32(kPlayer, 0x1EB) == 777U);
+        // the box lists the current target's field too
+        CHECK(apply_command(s, rules, choose(field, app)).ok());
+    }
+    SECTION("refusals change nothing") {
+        const TurnState before = s;
+        CHECK(apply_command(s, rules, choose(rules.research.column_chain_start[2], 1)).refusal ==
+              CommandRefusal::bad_field);
+        CHECK(apply_command(s, rules, choose(field, app + 1)).refusal == CommandRefusal::bad_app);
+        Command other = choose(field, app);
+        other.player = 7;
+        CHECK(apply_command(s, rules, other).refusal == CommandRefusal::unknown_player);
+        CHECK(same_tables(s, before));
+    }
+    SECTION("the text form") {
+        CHECK(to_text(choose(55, 66)) == "research 0 55 66");
+        const auto parsed = parse_command("research 0 55 66");
+        REQUIRE(parsed.has_value());
+        CHECK(*parsed == choose(55, 66));
+    }
+}
+
+// ---- move orders ----
+
+TEST_CASE("commands: a move order goes through the trip planner", "[commands]") {
+    const TurnRules rules = classic_rules();
+    TurnState s = small_state();
+    s.num_stars = 3;
+    s.num_planets = 2;
+    // star 0 at the origin (the empire's colony), star 1 two parsecs east, star 2 far away
+    s.stars.w16(0, 0xF, 0);
+    s.stars.w16(0, 0x11, 0);
+    s.stars.w16(1, 0xF, 60);
+    s.stars.w16(1, 0x11, 0);
+    s.stars.w16(2, 0xF, 3000);
+    s.stars.w16(2, 0x11, 0);
+    s.stars.w8(0, 0x38, 1);             // colonised by empire 0
+    s.players.w16(kPlayer, 0x324, 10);  // ship range
+    s.players.w8(kPlayer, 0x5A0, 3);    // parsecs per turn
+    s.players.w8(kPlayer, 0x59F, 1);
+    for (const int sh : {1, 2}) {
+        s.ships.w8(sh, 0x63, kPlayer);
+        s.ships.w8(sh, 0x64, 0);
+        s.ships.w16(sh, 0x65, 0);
+        s.ships.w16(sh, 0x67, 0);
+        s.ships.w16(sh, 0x69, 0);
+    }
+    s.ships.w8(3, 0x63, 1);
+    s.ships.w8(3, 0x64, 0);
+    const auto go = [&](std::vector<std::uint16_t> ships, int star, int planet = -1) {
+        return Command{.player = kPlayer,
+                       .order = MoveShips{.ships = std::move(ships),
+                                          .star = static_cast<std::uint8_t>(star),
+                                          .colonise_planet = static_cast<std::int16_t>(planet)}};
+    };
+    SECTION("the ships get the order the planner plans") {
+        const auto result = apply_command(s, rules, go({1, 2}, 1));
+        INFO(result.message);
+        REQUIRE(result.ok());
+        for (const int sh : {1, 2}) {
+            CHECK(s.ships.u8(sh, 0x64) == 2);
+            CHECK(s.ships.u16(sh, 0x65) == 1001);
+        }
+        CHECK(s.ships.u8(0, 0x64) == 5);  // untouched
+    }
+    SECTION("a trip beyond the supply range is refused and nothing changes") {
+        const TurnState before = s;
+        const auto result = apply_command(s, rules, go({1}, 2));
+        CHECK(result.refusal == CommandRefusal::trip_refused);
+        CHECK(same_tables(s, before));
+    }
+    SECTION("ships of another empire, free slots, split groups and unknown stars are refused") {
+        CHECK(apply_command(s, rules, go({3}, 1)).refusal == CommandRefusal::bad_ship);
+        CHECK(apply_command(s, rules, go({0}, 1)).refusal == CommandRefusal::bad_ship);
+        CHECK(apply_command(s, rules, go({}, 1)).refusal == CommandRefusal::no_ships);
+        CHECK(apply_command(s, rules, go({1}, 9)).refusal == CommandRefusal::bad_star);
+        s.ships.w16(2, 0x67, 30);
+        CHECK(apply_command(s, rules, go({1, 2}, 1)).refusal == CommandRefusal::bad_ship);
+        CHECK(apply_command(s, rules, go({1, 1}, 1)).refusal == CommandRefusal::bad_ship);
+    }
+    SECTION("the colonise order is stored with the planet") {
+        s.ships.w8(1, 0x11, 1);  // a colony ship
+        CHECK(apply_command(s, rules, go({1, 2}, 1, 1)).refusal == CommandRefusal::bad_ship);
+        CHECK(apply_command(s, rules, go({1}, 1, 1)).refusal == CommandRefusal::bad_planet);  // planet 1 is at star 0
+        s.planets.w8(1, 2, 1);
+        REQUIRE(apply_command(s, rules, go({1}, 1, 1)).ok());
+        CHECK(s.ships.u16(1, 0x24) == 1);
+        CHECK(s.ships.u16(1, 0x1C) == 1);
+    }
+    SECTION("the text form") {
+        CHECK(to_text(go({1, 2}, 1, -1)) == "move 0 1 -1 1 2");
+        const auto parsed = parse_command("move 0 1 4 7");
+        REQUIRE(parsed.has_value());
+        CHECK(*parsed == go({7}, 1, 4));
+        CHECK(!parse_command("move 0 1 4").has_value());
+    }
+}

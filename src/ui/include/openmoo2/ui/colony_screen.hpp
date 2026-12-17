@@ -126,10 +126,28 @@ public:
 
     [[nodiscard]] const sim::ColonyView& view() const noexcept { return view_; }
 
+    // The colonist job move (docs/re/colony-jobs.md): a click in a population row picks up the colonist under the
+    // pointer (and the identical ones after it), a click in any row drops them there. `jobs` gets the colony, the pop
+    // index and the job (0 farmers, 1 workers, 2 scientists) of the drop.
+    using Jobs = std::function<void(std::uint16_t colony, std::uint8_t pop, std::uint8_t job)>;
+    void set_jobs_handler(Jobs jobs) { jobs_ = std::move(jobs); }
+    // After a command the app hands over the colony's new view and pictures (nullopt = nothing changed since).
+    struct Update {
+        sim::ColonyView view;
+        std::shared_ptr<const ColonyScreenArt> art;
+    };
+    using Refresh = std::function<std::optional<Update>()>;
+    void set_refresh(Refresh refresh) { refresh_ = std::move(refresh); }
+    // The picked-up colonist (pop index) while the next click chooses the job, else nullopt.
+    [[nodiscard]] std::optional<std::uint8_t> carried() const noexcept { return carried_; }
+
 private:
     sim::ColonyView view_;
     std::shared_ptr<const ColonyScreenArt> art_;
     Buy buy_;
+    Jobs jobs_{};
+    Refresh refresh_{};
+    std::optional<std::uint8_t> carried_{};
 };
 
 }  // namespace openmoo2::ui

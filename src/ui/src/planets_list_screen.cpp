@@ -932,6 +932,15 @@ Transition PlanetsListScreen::handle_event(const InputEvent& event) {
                 state_.send_choice = -1;
             }
         }
+        if (send_ && (state_.send_choice == 0 || state_.send_choice == 1) && state_.hover_row >= 0) {
+            // A row click with a SEND button chosen orders the nearest ship of that kind to the row's planet.
+            const sim::PlanetsListPlanet& row =
+                view_.planets[state_.list.order[state_.first + static_cast<std::size_t>(state_.hover_row)]];
+            const std::int32_t ship = sim::nearest_ship(view_, send_kind(state_.send_choice), row.star);
+            if (ship >= 0) {
+                send_(view_.ships[static_cast<std::size_t>(ship)].slot, row.star, row.planet);
+            }
+        }
         for (std::size_t i = 0; i < sim::kPlanetsSortCount; ++i) {
             if (rect_of(art_->sort_normal[i], {kPlanetSortX[i], kPlanetSortY}).contains(event.pos)) {
                 planets_list_set_sort(state_, view_, static_cast<sim::PlanetsSort>(i));
@@ -947,6 +956,13 @@ Transition PlanetsListScreen::handle_event(const InputEvent& event) {
 }
 
 void PlanetsListScreen::draw(Surface& surface) {
+    if (refresh_) {
+        if (auto fresh = refresh_()) {
+            view_ = std::move(fresh->view);
+            art_ = std::move(fresh->art);
+            planets_list_reset_buttons(state_, view_);
+        }
+    }
     draw_planets_list(surface, *art_, view_, state_);
     if (state_.warning_open) {
         // The original's box draws its lights once per pass and steps the frame to and fro between 0 and 6.

@@ -41,7 +41,8 @@ makes the check fail). *verified (run)* = seen in the running original (headless
    25 (advanced). Of the first six each field is state 3, its next field state 2 and all legal apps known (3); entries 7.. are
    picked with the AI choice (4.2). A real start save (average) has exactly those six fields done (verified (run)).
 4. **First-turn choice:** the dialog opens when the player has no valid target (target field 0 or already done) and the stardate
-   is above 3500.0 (*hypothesis*).
+   is above 3500.0 (*verified* 2026-12-17: it opens right after the first TURN of a game without a target, after that turn's
+   research step; [`research-screen.md`](research-screen.md) 6a).
 
 ## 3. Turn processing (verified (oracle) and (run))
 

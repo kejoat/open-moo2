@@ -272,6 +272,12 @@ whose planet no ship can reach is drawn in **colour state 2** while the pointer 
    saving after an order and reading the colonise order and the icon back), the summary and the icons are rebuilt;
 5. when the trip is refused a warning box says so (the hyperspace flux text H 0x13f is the one for that event).
 
+**Remake (2026-12-17, #184):** a row click with a SEND button chosen sends the command `MoveShips{ship, star, colonise_planet}`
+for the nearest ship of that kind (steps 4: move order through the trip planner, colonise order +0x24 = 1 and +0x1C = planet);
+verified in the headless remake (`move 0 7 87 8`: the start colony ship to a planet of its own star). Not modelled: the boxes of
+steps 1 to 3 and 5 and the message after the order (the confirmations count as YES, a refused trip is only logged), the
+rebuilt icons are drawn from the new game state.
+
 A click on a row's ship icon (`planets_list_undo_send`) cancels the order: the ship is re-routed to where it was heading
 before (its own star, or the nearest star) after a confirmation (H 0x14d / 0x14e); a ship that cannot be selected gets a
 message (H 0x149 / 0x14a). The remake **does not order**: rows are not clickable for orders; the orders belong to the

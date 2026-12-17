@@ -57,6 +57,7 @@ struct PlanetsMapStar {
 // A ship of the viewer that could be sent to a planet: a colony ship (kind 1) or an outpost ship (kind 4), with the
 // trip planner's answer for every star (docs/re/planets-list.md "Sending ships").
 struct PlanetsListShip {
+    std::uint16_t slot = 0;  // the ship's slot in the ship table (a move command names it)
     std::uint8_t kind = 1;   // 1 colony ship, 4 outpost ship
     std::int16_t star = -1;  // the star it stands at, -1 between stars
     std::uint16_t x = 0;     // position in galaxy units (for the line on the star map)

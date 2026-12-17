@@ -294,6 +294,8 @@ Expected<std::unique_ptr<ui::Screen>, std::string> start_new_game(const Options&
             OPENMOO2_LOG_ERROR("app", "{}", next.error());
             return ui::Transition::stay();
         }
+        // A new game starts without a research target: the question comes right after the first turn.
+        arm_research_prompt(session, **next);
         return ui::Transition::replace(std::move(*next));
     });
     return std::unique_ptr<ui::Screen>{std::move(map)};

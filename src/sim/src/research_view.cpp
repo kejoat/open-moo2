@@ -85,4 +85,15 @@ Expected<ResearchBoxView, std::string> research_box_view(const ResearchState& st
     return view;
 }
 
+bool research_needs_choice(const ResearchState& state, int player) {
+    if (player < 0 || player >= state.num_players) {
+        return false;
+    }
+    constexpr int kTargetField = 0x321;
+    constexpr int kFieldStates = 0xC4;  // + field: 3 = researched
+    constexpr int kFieldDone = 3;
+    const int target = state.players.u8(player, kTargetField);
+    return target == 0 || state.players.u8(player, kFieldStates + target) == kFieldDone;
+}
+
 }  // namespace openmoo2::sim

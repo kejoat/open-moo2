@@ -15,7 +15,10 @@
 #include <vector>
 
 #include "economy_internal.hpp"
+#include "movement_internal.hpp"
 #include "openmoo2/sim/ai.hpp"
+#include "openmoo2/sim/movement.hpp"
+#include "openmoo2/sim/research.hpp"
 
 namespace openmoo2::sim {
 using namespace econ;
@@ -280,9 +283,268 @@ CommandResult buy_production(EconomyState& st, const TurnRules& rules, PlayerId 
             .production = bought};
 }
 
+// ---- colony jobs (docs/re/colony-jobs.md) ----
+
+constexpr std::uint32_t kPopEmployed = 0x200;
+constexpr std::uint32_t kPopConquered = 0x400;
+constexpr int kPopKindRequiredFarmer = 9;  // kinds 8 / 9: required colonists (docs/re/economy.md "Pop entries")
+constexpr int kPopKindRequiredFixed = 8;
+
+int pop_job(std::uint32_t pop) {
+    return static_cast<int>((pop >> 7) & 3U);
+}
+int pop_state(std::uint32_t pop) {  // the original's three classes: 3 = kind 9, 4 = kind 8, 2 = every other
+    const std::uint32_t kind = pop & 0xFU;
+    return kind == kPopKindRequiredFarmer ? 3 : kind == kPopKindRequiredFixed ? 4 : 2;
+}
+// Same job, class, race nibble and origin (the employed bit does not count): the colonists a click picks up together.
+bool pops_identical(std::uint32_t a, std::uint32_t b) {
+    return pop_job(a) == pop_job(b) && pop_state(a) == pop_state(b) && (a & 0xFU) == (b & 0xFU) &&
+           (a & kPopConquered) == (b & kPopConquered);
+}
+
+CommandResult move_colonists(EconomyState& st, const TurnRules& rules, PlayerId player, const MoveColonists& o) {
+    if (CommandResult r = check_colony(st, player, o.colony); !r.ok()) {
+        return r;
+    }
+    const int c = o.colony;
+    const int count = st.colonies.u8(c, cPops);
+    if (o.job > 2) {
+        return refuse(CommandRefusal::bad_pop, std::format("colony {}: job {} is not 0 (farmers), 1 (workers) or "
+                                                           "2 (scientists)",
+                                                           c, o.job));
+    }
+    if (o.pop >= count) {
+        return refuse(CommandRefusal::bad_pop,
+                      std::format("colony {}: colonist {} does not exist ({} colonists)", c, o.pop, count));
+    }
+    std::vector<std::uint32_t> pops(static_cast<std::size_t>(count));
+    for (int k = 0; k < count; ++k) {
+        pops[static_cast<std::size_t>(k)] = st.colonies.u32(c, cPopList + 4 * k);
+    }
+    const std::uint32_t picked = pops[o.pop];
+    if ((picked & 0xFU) == kPopKindRequiredFarmer) {
+        return refuse(CommandRefusal::pop_locked,
+                      std::format("colony {}: colonist {} is of a kind that cannot be moved", c, o.pop));
+    }
+    // Pick up: the colonist and every identical colonist after it stop working.
+    for (int k = o.pop; k < count; ++k) {
+        auto& pop = pops[static_cast<std::size_t>(k)];
+        if (pops_identical(picked, pop)) {
+            pop &= ~kPopEmployed;
+        }
+    }
+    // Drop: every idle colonist of the colony (also ones that were idle before) goes to the job.
+    const bool grows_food = st.colonies.u8(c, cHasFood) != 0;
+    int moved = 0;
+    for (int k = 0; k < count; ++k) {
+        auto& pop = pops[static_cast<std::size_t>(k)];
+        if ((pop & kPopEmployed) != 0) {
+            continue;
+        }
+        if (pop_job(pop) != o.job) {
+            const int state = pop_state(pop);
+            if (state == 3 && o.job != 0) {
+                return refuse(CommandRefusal::pop_locked,
+                              std::format("colony {}: colonist {} (kind 9) can only farm", c, k));
+            }
+            if (state == 4) {
+                return refuse(CommandRefusal::pop_locked,
+                              std::format("colony {}: colonist {} (kind 8) cannot change its job", c, k));
+            }
+            if (o.job == 0 && !grows_food) {
+                return refuse(CommandRefusal::no_food_here,
+                              std::format("colony {}: the planet grows no food, nobody can farm", c));
+            }
+            pop = (pop & ~(3U << 7)) | (static_cast<std::uint32_t>(o.job) << 7);
+            ++moved;
+        }
+        pop |= kPopEmployed;
+    }
+    for (int k = 0; k < count; ++k) {
+        st.colonies.w32(c, cPopList + 4 * k, pops[static_cast<std::size_t>(k)]);
+    }
+    Ai(st, rules.economy, rules.ai).colony_calculation(c);
+    return {.refusal = CommandRefusal::none,
+            .message = std::format("colony {}: {} colonist(s) now work as job {}", c, moved, o.job)};
+}
+
+// ---- research choice (docs/re/research.md 4.1) ----
+
+constexpr int kPlayerResearchField = 0x321;
+constexpr int kPlayerResearchApp = 0x322;
+
+CommandResult choose_research(TurnState& ts, const TurnRules& rules, PlayerId player, const ChooseResearch& o) {
+    if (static_cast<int>(player) >= ts.num_players || ts.players.u8(player, kEliminated) != 0) {
+        return refuse(CommandRefusal::unknown_player,
+                      std::format("empire {} is not in the game ({} empires)", player, ts.num_players));
+    }
+    ResearchState& rs = ts.research_shell;
+    std::swap(rs.players, ts.players);
+    rs.num_players = ts.num_players;
+    rs.options = ts.options;
+    const int old_field = rs.players.u8(player, kPlayerResearchField);
+    // The box lists the research target's own field too: its list is built with the target set to 0.
+    rs.players.w8(player, kPlayerResearchField, 0);
+    const auto choices = Research(rs, rules.research).human_choices(player);
+    rs.players.w8(player, kPlayerResearchField, old_field);
+    CommandResult result;
+    if (!choices) {
+        result = refuse(CommandRefusal::bad_field, "the research chains do not end: no list can be built");
+    } else {
+        const auto hit =
+            std::ranges::find_if(*choices, [&](const Research::HumanChoice& h) { return h.field == o.field; });
+        if (hit == choices->end()) {
+            result = refuse(CommandRefusal::bad_field,
+                            std::format("research field {} is not offered to empire {} now", o.field, player));
+        } else if (std::ranges::find(hit->apps, static_cast<int>(o.app)) == hit->apps.end()) {
+            result = refuse(CommandRefusal::bad_app,
+                            std::format("application {} is not offered by research field {}", o.app, o.field));
+        } else {
+            rs.players.w8(player, kPlayerResearchField, o.field);
+            rs.players.w8(player, kPlayerResearchApp, o.app);
+            result = {.refusal = CommandRefusal::none,
+                      .message = std::format("empire {}: research target is field {}, application {}", player, o.field,
+                                             o.app)};
+        }
+    }
+    std::swap(rs.players, ts.players);
+    return result;
+}
+
+// ---- move orders (docs/re/fleet-movement.md "The trip planner and the move order") ----
+
+constexpr int kShipColoniseWord = 0x1C;  // planet number of a colonise order
+constexpr int kShipColoniseFlag = 0x24;  // 1 = the ship has a colonise order
+constexpr int kShipKindColony = 1;
+constexpr int kShipKindOutpost = 4;
+
+std::string trip_reason(const std::array<std::uint8_t, kTripSize>& trip) {
+    if (trip[mov::kTrRefused] != 0) {
+        return "the hyperspace flux forbids moves to stars";
+    }
+    if (trip[mov::kTrOutOfRange] != 0) {
+        return std::format("the star is out of supply range by {} parsecs", trip[mov::kTrRangeGap]);
+    }
+    if (trip[mov::kTrBlocked] != 0) {
+        return "a black hole blocks the lane";
+    }
+    if (trip[mov::kTrNoDrive] != 0) {
+        return "the empire has no drive";
+    }
+    return "the trip planner finds no trip";
+}
+
+CommandResult move_ships(TurnState& ts, const TurnRules& rules, PlayerId player, const MoveShips& o) {
+    if (static_cast<int>(player) >= ts.num_players || ts.players.u8(player, kEliminated) != 0) {
+        return refuse(CommandRefusal::unknown_player,
+                      std::format("empire {} is not in the game ({} empires)", player, ts.num_players));
+    }
+    if (o.ships.empty()) {
+        return refuse(CommandRefusal::no_ships, "the ship list is empty");
+    }
+    if (o.star >= ts.num_stars) {
+        return refuse(CommandRefusal::bad_star, std::format("star {} does not exist ({} stars)", o.star, ts.num_stars));
+    }
+    std::vector<int> ships;
+    for (const std::uint16_t slot : o.ships) {
+        if (slot >= ts.num_ships || ts.ships.u8(slot, mov::kShMode) == mov::kModeFree) {
+            return refuse(CommandRefusal::bad_ship, std::format("ship slot {} holds no ship", slot));
+        }
+        if (ts.ships.u8(slot, mov::kShOwner) != player) {
+            return refuse(CommandRefusal::bad_ship, std::format("ship {} belongs to empire {}, not to empire {}", slot,
+                                                                ts.ships.u8(slot, mov::kShOwner), player));
+        }
+        const int mode = ts.ships.u8(slot, mov::kShMode);
+        if (mode > 2) {
+            return refuse(CommandRefusal::bad_ship,
+                          std::format("ship {} is in mode {} and cannot be ordered", slot, mode));
+        }
+        if (std::ranges::find(ships, static_cast<int>(slot)) != ships.end()) {
+            return refuse(CommandRefusal::bad_ship, std::format("ship {} is listed twice", slot));
+        }
+        if (!ships.empty() && (ts.ships.u16(slot, mov::kShX) != ts.ships.u16(ships.front(), mov::kShX) ||
+                               ts.ships.u16(slot, mov::kShY) != ts.ships.u16(ships.front(), mov::kShY))) {
+            return refuse(
+                CommandRefusal::bad_ship,
+                std::format("ship {} is not where ship {} is: a fleet moves from one place", slot, ships.front()));
+        }
+        ships.push_back(slot);
+    }
+    if (o.colonise_planet >= 0) {
+        const int planet = o.colonise_planet;
+        const int kind = ts.ships.u8(ships.front(), mov::kShKind);
+        if (ships.size() != 1 || (kind != kShipKindColony && kind != kShipKindOutpost)) {
+            return refuse(CommandRefusal::bad_ship, "a colonise order goes to one colony or outpost ship");
+        }
+        if (planet >= ts.num_planets || ts.planets.u8(planet, 2) != o.star ||
+            ts.planets.u8(planet, kPlanetKind) != kPlanetKindPlanet) {
+            return refuse(CommandRefusal::bad_planet,
+                          std::format("planet {} is not a planet of star {}", planet, o.star));
+        }
+    }
+    // The planner and the order work on the movement port's tables, which are borrowed for this command.
+    MovementState& m = ts.movement_shell;
+    m.num_ships = ts.num_ships;
+    m.num_stars = ts.num_stars;
+    m.num_players = ts.num_players;
+    m.num_colonies = ts.num_colonies;
+    m.game_mode = ts.game_mode;
+    m.restrict_mode = ts.diplomacy.flux_state;
+    m.moved = ts.interesting;
+    std::swap(m.players, ts.players);
+    std::swap(m.ships, ts.ships);
+    std::swap(m.leaders, ts.leaders);
+    std::swap(m.colonies, ts.colonies);
+    std::swap(m.planets, ts.planets);
+    std::copy(ts.stars.bytes().begin(), ts.stars.bytes().end(), m.stars.bytes().begin());
+    CommandResult result;
+    {
+        Movement mv(m, rules.movement, rules.leaders);
+        const auto trip = mv.plan_trip(ships, o.star);
+        if (!trip) {
+            result = refuse(CommandRefusal::trip_refused, "the trip planner does not end for this trip");
+        } else if ((*trip)[mov::kTrOk] == 0) {
+            result = refuse(CommandRefusal::trip_refused, std::format("ships {} cannot go to star {}: {}",
+                                                                      ships.front(), o.star, trip_reason(*trip)));
+        } else {
+            mv.set_destination(ships, o.star, *trip);
+            if (o.colonise_planet >= 0) {
+                m.ships.w16(ships.front(), kShipColoniseWord, o.colonise_planet);
+                m.ships.w16(ships.front(), kShipColoniseFlag, 1);
+            } else {
+                // Sending a colony ship anywhere else clears its target planet (verified: 0 becomes 0xFFFF).
+                for (const int slot : ships) {
+                    if (m.ships.u8(slot, mov::kShKind) == kShipKindColony) {
+                        m.ships.w16(slot, kShipColoniseWord, 0xFFFF);
+                    }
+                }
+            }
+            result = {.refusal = CommandRefusal::none,
+                      .message = std::format("{} ship(s) ordered to star {}, {} turn(s)", ships.size(), o.star,
+                                             (*trip)[mov::kTrEta]),
+                      .bc = 0,
+                      .production = (*trip)[mov::kTrEta]};
+        }
+    }
+    std::swap(m.players, ts.players);
+    std::swap(m.ships, ts.ships);
+    std::swap(m.leaders, ts.leaders);
+    std::swap(m.colonies, ts.colonies);
+    std::swap(m.planets, ts.planets);
+    m.effects.clear();
+    return result;
+}
+
 }  // namespace
 
 CommandResult apply_command(TurnState& state, const TurnRules& rules, const Command& command) {
+    if (const auto* research = std::get_if<ChooseResearch>(&command.order)) {
+        return choose_research(state, rules, command.player, *research);
+    }
+    if (const auto* move = std::get_if<MoveShips>(&command.order)) {
+        return move_ships(state, rules, command.player, *move);
+    }
     EconomyLoan loan(state);
     EconomyState& st = state.economy_shell;
     // A refused order must leave no trace: the checks run before the first write, so only the counts the loan set
@@ -292,8 +554,12 @@ CommandResult apply_command(TurnState& state, const TurnRules& rules, const Comm
             using T = std::decay_t<decltype(order)>;
             if constexpr (std::is_same_v<T, SetBuildQueue>) {
                 return set_build_queue(st, rules, command.player, order);
-            } else {
+            } else if constexpr (std::is_same_v<T, BuyProduction>) {
                 return buy_production(st, rules, command.player, order);
+            } else if constexpr (std::is_same_v<T, MoveColonists>) {
+                return move_colonists(st, rules, command.player, order);
+            } else {
+                return refuse(CommandRefusal::unsupported, "order handled before the economy loan");
             }
         },
         command.order);
@@ -333,6 +599,26 @@ std::string_view to_string(CommandRefusal refusal) noexcept {
             return "not-buyable";
         case CommandRefusal::cannot_afford:
             return "cannot-afford";
+        case CommandRefusal::bad_pop:
+            return "bad-pop";
+        case CommandRefusal::pop_locked:
+            return "pop-locked";
+        case CommandRefusal::no_food_here:
+            return "no-food-here";
+        case CommandRefusal::bad_field:
+            return "bad-field";
+        case CommandRefusal::bad_app:
+            return "bad-app";
+        case CommandRefusal::no_ships:
+            return "no-ships";
+        case CommandRefusal::bad_ship:
+            return "bad-ship";
+        case CommandRefusal::bad_star:
+            return "bad-star";
+        case CommandRefusal::trip_refused:
+            return "trip-refused";
+        case CommandRefusal::bad_planet:
+            return "bad-planet";
     }
     return "?";
 }
@@ -348,8 +634,18 @@ std::string to_text(const Command& command) {
                     out += std::format(" {}", q);
                 }
                 return out;
-            } else {
+            } else if constexpr (std::is_same_v<T, BuyProduction>) {
                 return std::format("buy {} {}", command.player, order.colony);
+            } else if constexpr (std::is_same_v<T, MoveColonists>) {
+                return std::format("jobs {} {} {} {}", command.player, order.colony, order.pop, order.job);
+            } else if constexpr (std::is_same_v<T, ChooseResearch>) {
+                return std::format("research {} {} {}", command.player, order.field, order.app);
+            } else {
+                std::string out = std::format("move {} {} {}", command.player, order.star, order.colonise_planet);
+                for (const std::uint16_t ship : order.ships) {
+                    out += std::format(" {}", ship);
+                }
+                return out;
             }
         },
         command.order);
@@ -406,12 +702,55 @@ Expected<Command, std::string> parse_command(std::string_view text) {
         if (words.size() != 3) {
             return bad_count(2);
         }
+    } else if (kind == "jobs") {
+        if (words.size() != 5) {
+            return bad_count(4);
+        }
+    } else if (kind == "research") {
+        if (words.size() != 4) {
+            return bad_count(3);
+        }
+    } else if (kind == "move") {
+        if (words.size() < 5) {
+            return bad_count(4);
+        }
     } else {
-        return Unexpected<std::string>{std::format("unknown command \"{}\" (known: build-queue, buy)", kind)};
+        return Unexpected<std::string>{
+            std::format("unknown command \"{}\" (known: build-queue, buy, jobs, research, move)", kind)};
     }
     auto player = number(words[1], "player", 0, 7);
     if (!player) {
         return Unexpected<std::string>{player.error()};
+    }
+    if (kind == "research") {
+        auto field = number(words[2], "research field", 0, 255);
+        auto app = number(words[3], "application", 0, 255);
+        if (!field || !app) {
+            return Unexpected<std::string>{!field ? field.error() : app.error()};
+        }
+        out.player = static_cast<PlayerId>(*player);
+        out.order = ChooseResearch{.field = static_cast<std::uint8_t>(*field), .app = static_cast<std::uint16_t>(*app)};
+        return out;
+    }
+    if (kind == "move") {
+        auto star = number(words[2], "star", 0, 71);
+        auto planet = number(words[3], "colonise planet", -1, 359);
+        if (!star || !planet) {
+            return Unexpected<std::string>{!star ? star.error() : planet.error()};
+        }
+        MoveShips order{.ships = {},
+                        .star = static_cast<std::uint8_t>(*star),
+                        .colonise_planet = static_cast<std::int16_t>(*planet)};
+        for (std::size_t k = 4; k < words.size(); ++k) {
+            auto ship = number(words[k], "ship slot", 0, 499);
+            if (!ship) {
+                return Unexpected<std::string>{ship.error()};
+            }
+            order.ships.push_back(static_cast<std::uint16_t>(*ship));
+        }
+        out.player = static_cast<PlayerId>(*player);
+        out.order = std::move(order);
+        return out;
     }
     auto colony = number(words[2], "colony", 0, 249);
     if (!colony) {
@@ -420,6 +759,17 @@ Expected<Command, std::string> parse_command(std::string_view text) {
     out.player = static_cast<PlayerId>(*player);
     if (kind == "buy") {
         out.order = BuyProduction{.colony = static_cast<std::uint16_t>(*colony)};
+        return out;
+    }
+    if (kind == "jobs") {
+        auto pop = number(words[3], "colonist", 0, 41);
+        auto job = number(words[4], "job", 0, 2);
+        if (!pop || !job) {
+            return Unexpected<std::string>{!pop ? pop.error() : job.error()};
+        }
+        out.order = MoveColonists{.colony = static_cast<std::uint16_t>(*colony),
+                                  .pop = static_cast<std::uint8_t>(*pop),
+                                  .job = static_cast<std::uint8_t>(*job)};
         return out;
     }
     auto autobuild = number(words[3], "automatic build flag", 0, 1);

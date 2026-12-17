@@ -7,12 +7,15 @@
 // Pure and deterministic: no I/O, no clock, no random draws. The app logs every command and keeps its text form in
 // the save sidecar's journal.
 //
-// Order types so far: the colony production orders of the 1.31 build screen and BUY (docs/re/build-queue.md).
+// Order types so far: the colony production orders of the 1.31 build screen and BUY (docs/re/build-queue.md), colony
+// jobs (docs/re/colony-jobs.md), the research choice (docs/re/research.md 4.1) and ship move orders
+// (docs/re/fleet-movement.md, docs/re/planets-list.md "Sending ships").
 #include <array>
 #include <cstdint>
 #include <string>
 #include <string_view>
 #include <variant>
+#include <vector>
 
 #include "openmoo2/core/expected.hpp"
 #include "openmoo2/sim/galaxy.hpp"
@@ -47,9 +50,36 @@ struct BuyProduction {
     friend bool operator==(const BuyProduction&, const BuyProduction&) = default;
 };
 
+// A click on a colonist icon of the colony screen followed by a click on a job row: the colonist `pop` and every
+// colonist from it on that is identical (same job, kind, race and origin) are taken off their work, then they and every
+// other unemployed colonist of the colony go to `job` (0 farmers, 1 workers, 2 scientists).
+struct MoveColonists {
+    std::uint16_t colony = 0;
+    std::uint8_t pop = 0;  // index in the colony's population list
+    std::uint8_t job = 0;
+    friend bool operator==(const MoveColonists&, const MoveColonists&) = default;
+};
+
+// A line of the research box (or of the choice dialog at the start of a turn): the next research target of the empire.
+// The points collected so far stay with the new target.
+struct ChooseResearch {
+    std::uint8_t field = 0;
+    std::uint16_t app = 0;  // 0 = the placeholder line of a field whose applications are all given or hidden
+    friend bool operator==(const ChooseResearch&, const ChooseResearch&) = default;
+};
+
+// A move order: the ships fly to `star` (a star number). With `colonise_planet` >= 0 the ship also gets the colonise
+// order for that planet (the planets list's SEND buttons). The ships must be the empire's own, all at one place.
+struct MoveShips {
+    std::vector<std::uint16_t> ships{};  // ship slots
+    std::uint8_t star = 0;
+    std::int16_t colonise_planet = -1;
+    friend bool operator==(const MoveShips&, const MoveShips&) = default;
+};
+
 struct Command {
     PlayerId player = 0;  // the empire that gives the order
-    std::variant<SetBuildQueue, BuyProduction> order{};
+    std::variant<SetBuildQueue, BuyProduction, MoveColonists, ChooseResearch, MoveShips> order{};
     friend bool operator==(const Command&, const Command&) = default;
 };
 
@@ -71,6 +101,16 @@ enum class CommandRefusal : std::uint8_t {
     blockaded,           // BUY at a star an enemy blockades
     not_buyable,         // nothing to buy: housing, trade goods, empty, or already paid in full
     cannot_afford,       // the treasury is short (CommandResult::bc = the missing BC)
+    bad_pop,             // no colonist with that index in the colony
+    pop_locked,          // the colonist cannot be taken off its work (a special kind) or may not take that job
+    no_food_here,        // the planet grows no food: nobody can farm it
+    bad_field,           // not a research field, or one the box does not list
+    bad_app,             // the application is not one the field offers now
+    no_ships,            // an empty ship list
+    bad_ship,            // no such ship, not the empire's, not a ship that can be ordered, or the group is split
+    bad_star,            // no such star
+    trip_refused,        // the trip planner says no (range, drive, black hole lane, hyperspace flux)
+    bad_planet,          // the colonise order names a planet that is not a target (not at the star, not free)
 };
 [[nodiscard]] std::string_view to_string(CommandRefusal refusal) noexcept;
 
@@ -88,6 +128,8 @@ struct CommandResult {
 
 // The text form of a command, one line, for logs, the sidecar journal and --order:
 //   build-queue <player> <colony> <autobuild 0|1> <code> x7     buy <player> <colony>
+//   jobs <player> <colony> <pop> <job 0..2>     research <player> <field> <app>
+//   move <player> <star> <colonise planet or -1> <ship> [<ship> ...]
 [[nodiscard]] std::string to_text(const Command& command);
 // Reads the text form; the error names the word and the value that do not fit.
 [[nodiscard]] Expected<Command, std::string> parse_command(std::string_view text);

@@ -142,6 +142,22 @@ between about (9, 32, 0) and (39, 62, 7), a new value about every 100 ms in the 
 a palette colour cycle (*hypothesis*: the exact curve was not measured; the remake pulses it with a triangle wave over the
 frame counter).
 
+## 6a. Orders and the first-turn question (verified 2026-12-17, English 1.31, headless)
+
+- **The pick is the command `ChooseResearch{field, app}`** (`docs/design/commands.md`). The remake's box sends it and closes;
+  a pick the sim refuses (`bad_field`, `bad_app`) leaves the box open.
+- **First-turn question.** With the human's research target cleared (field and app 0; a new game starts so), the first
+  press of TURN runs the whole turn (the research step does nothing without a target: the collected points stay 0) and the
+  original then shows the **advisor dialog** (flag 0 of section 1: opaque, advisor picture on the left, a headline asking for a new
+  research, header pictures `TECHSEL.LBX` 1..8) **before the map of the new turn is usable**; the map's
+  stardate is already the new one behind it. A pick sets the target as the box does (the first line of the first column gave
+  field 4 / app 13, the same values as the start save's own target). Without a target the dialog cannot be cancelled
+  (no CANCEL button; the bottom control is a different one, not examined).
+- **Remake:** after every turn (TURN, `--turns N`) `arm_research_prompt` opens the **box** over the map when the viewer has no
+  target or the target's field is finished (`sim::research_needs_choice`); the lists are equal (a finished field is not
+  researchable and no target means nothing to skip), the frame differs (follow-up: the advisor dialog art; the box has CANCEL
+  and Escape, which leave the question unanswered until the next turn).
+
 ## 7. Open
 
 - Exact hot spot rectangles of the app lines and of the research readout (see section 5).
