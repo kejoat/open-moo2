@@ -67,14 +67,16 @@ pass with the ships sorted by initiative (`combat.md` section 3); not reproduced
 
 `combat_turn_update(side, phase)`:
 
-1. **Side mode** of both sides (`tactical_ai_side_mode` 0x2c43a), stored per side in the bytes at 0x191b4b: 0xff = retreat
-   (section 6), else a comparison of the two sides' fire power: missile strength (`tactical_stack_strength` 0x2b1fd) and
-   long-range beam strength (`tactical_long_beam_strength` 0x2be25) against the enemy's, and beam strength
-   (`tactical_beam_strength` 0x2ba5e, the weapon counts of the beam slots) of both. Values: 0 = fight at close range,
-   1 = the enemy's beams are much stronger (own beams at most 1.5 x the enemy's: hold back), 2 / 3 = the side has the
-   stronger long-range weapons and keeps its distance (3 when its long-range power is far ahead, 2 otherwise; the
-   attacker with a small lead stays at 2). *Static*; the recorded battle gives mode 0 for the human side and 1 for the
-   AI side every turn (*verified*).
+1. **Side mode** of both sides (`tactical_ai_side_mode` 0x2c43a, *verified*: 0 mismatches against the original in three
+   battles), stored per side in the bytes at 0x191b4b: 0xff = retreat (section 6). Else, with the strengths
+   `tactical_stack_strength` (0x2b1fd, missile and fighter power; a side without them gives 0 and, as a second value, the
+   beam strength of the other side), `tactical_long_beam_strength` (0x2be25: units of beam slots that are long-range
+   (weapon flag 4, special 15 or mount bit 0x20) together with special 25, of heavy mounts (bit 2) and of weapon 19) and
+   `tactical_beam_strength` (0x2ba5e: units of all beam slots and weapon 19): when the enemy's long-range plus missile
+   strength is below the side's own and the side's previous mode was neither 0 nor 1: mode 3 when the second value of the
+   enemy's missile strength is above 3/4 of the enemy's beam strength, else 0 for the attacker when that value is above
+   50, else 2. Otherwise mode 1 when the side's beam strength is at most 1.5 x the enemy's, else 0. The recorded battle
+   gives 0 for the human side and 1 for the AI side every turn.
 2. The per-side end flags (0x191206, 15 bytes) are cleared; **turn start** (`combat_ship_turn_start` 0x42b70,
    [`combat.md`](combat.md) 6) of every ship of the side that is present, not departed and not in stasis (phase 1: only
    ships with special 34).
@@ -111,19 +113,21 @@ pass with the ships sorted by initiative (`combat.md` section 3); not reproduced
       **target value** (`tactical_ai_ship_target_value` 0x2a239, without range) among the present enemy ships that are
       not cloaked (+0x40 = 4) and not in stasis; the planet slot when no ship is left and the ship belongs to the
       attacker.
-   2. **Role** (`tactical_ai_ship_role` 0x2a545, stored in +0xb1): the expected damage of the ship's slots at the target
-      is summed in three groups by weapon kind: close (beams at range 5 when they lose more than half their damage
-      between range 1 and 5, torpedoes from the second round, some specials), mid (missiles, beams that keep their
-      damage, some specials) and stand-off (bombs, fighters, the stasis and capture weapons). The stand-off sum counts
-      double when the side's mode is 0 or 1. Role 0 (close in, want range 3) when neither close nor mid reaches
-      1.5 x the stand-off sum; role 2 (stay away, want range 50) when close is at least 1.5 x mid; else role 1 (want
-      range 15). In the recorded battle all three frigates had role 1 (*verified*).
-   3. **Move** (`tactical_ai_move` 0x2a9a5): a side in mode 2 or 3 does not move while it has a stack target, and in
-      round 1 not when its first slot is a missile launcher. Otherwise the range (`combat_grid_range`, the grid
+   2. **Role** (`tactical_ai_ship_role` 0x2a545, stored in +0xb1, *verified*): the expected damage of each slot at the
+      target is added to one of three sums. Beams: the damage at range 12 when it is more than half the damage at
+      range 5 (far), else the damage at range 5 when that is more than half the damage at range 1 (middle), else the
+      damage at range 1 (close). Missiles: middle at range 5 in round 1, else far at range 12; torpedoes 20 and 40 close
+      (range 1), 19 middle (range 5), others far; bombs close (only at the planet slot); fighters close; specials 13, 32,
+      36, 39, 44 close, 34, 35, 37, 45 middle, 38 far. The close sum counts double when the current ship's side is in
+      mode 0 or 1. Role 0 (want range 3) when far and middle are both below 1.5 x close; role 2 (want range 50) when far
+      is at least 1.5 x close and at least 1.5 x middle; else role 1 (want range 15).
+   3. **Move** (`tactical_ai_move` 0x2a9a5): a ship of a side in mode 2 or 3 aiming at a ship does not move (except in
+      round 1 when its first slot is a missile launcher); a side in mode 0xff gets role 2. Otherwise the range (`combat_grid_range`, the grid
       distance of [`combat.md`](combat.md) 2 between the cells) from the ship to the target minus the wanted range of
       the role (3, 15 or 50) must be above 0; then every cell of the 81 x 68 grid that the move grid marks legal (value
       2000) is rated by its range to the target minus the wanted range: cells with a negative result are skipped, the
-      smallest result wins, up to 20 cells with the same smallest result are kept (`tactical_ai_move_candidate`
+      smallest result wins (starting from the ship's own value, so cells only as good as staying are candidates too),
+      up to 20 cells with the same smallest result are kept (`tactical_ai_move_candidate`
       0x2a77d), and **`rnd(count)` picks one** (the `rnd(n)` draws from 0x2ac28 in the recordings: n = 1, 2, 7, 6 in the
       recorded battle, *verified*). The ship moves there (`tactical_move_ship`, section 5) and pays the move cost. Then
       it turns to face the target (`tactical_turn_to_face` 0x3fa61): a turn costs 2 move points per facing step (1 with
@@ -154,7 +158,10 @@ planet slot: 4 defence kinds x (100 + armour bonus)): value = S x T x 3 / H. Wit
 system works: value 1 when S is below a quarter of the shield points of the facing hit, half (at least 2) when below the
 full points. Then + T x 3 (planet slot, when S > H) or + T x 5 (a ship, when S > H / 3); half in a black hole; -1000
 when the stacks already flying at it will destroy it (`tactical_ai_overkill`), -2000 when it cannot hurt back (T = 0),
--5000 while it is being captured. *Static* (decompiler output, a few unsigned/signed details to be checked).
+-5000 while it is being captured (bit 4 of +0x48). *Verified* (0 mismatches against the original routine, with the
+expected damage routines `combat_expected_slot_damage`, `tactical_expected_beam_damage` and the 100-roll average 0xec0de
+below it: the same to-hit rule as a beam shot, the shield of the facing, the planet slot's shield and the defender's
+best shield type).
 
 ## 5. Movement (static unless marked)
 
@@ -190,7 +197,8 @@ its own the enemy destroys. Retreat when `ours x 5 < theirs` (no enemy hit point
 |---|---|---|
 | Round loop, winner, end of round | 0x48afe..0x48d1d, 0x4545b, 0x4a575, 0x4cfe7 | read, reproduced in the reference executor; not ported |
 | Side turn, next ship, turn start | 0x42f7f, 0x455a4, 0x42b70 | 0x42b70 ported (Python model, oracle-verified); rest read |
-| AI ship turn, target, role, move choice, fire target | 0x29837, 0x2a4e8 .. 0x2c43a | read (this document); not ported |
+| AI decisions: target value and choice, role, side mode, retreat check, fire target | 0x2a4e8 .. 0x2c43a, 0x289c4, 0x290da, 0x28eae, 0xec0de | Python model `tactical_model.py`, **0 mismatches** per routine (`oracle/tactical_check.py`, 40 routines, three battles); stack targets and missile strength not yet (no battle with stacks captured) |
+| AI ship turn, move choice | 0x29837, 0x2a9a5, 0x2a77d | read; move choice read in the disassembly (this document) |
 | Movement, legal moves, turns, stack flight during moves | 0x3ee0f, 0x4752f, 0x46cc8, 0x3f628, 0x3fa61, 0x44ea4 | read; not ported |
 | Fire loop, beams, damage, point defence | 0x38b5e, 0x394f7, 0x36ed1 | ported in the Python model (oracle-verified, [`combat.md`](combat.md) 14); C++ has the beam and damage parts |
 | Effects | 0x13bec4, 0xa8197, 0xa6b9c | not needed (seed restored, section 1) |
