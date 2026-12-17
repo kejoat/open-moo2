@@ -76,7 +76,7 @@ means the role was read from the code only.
 | 22 | `0x13742` | `0xe3fdc` | `turn_colony_step` |  | colonies ascending (V) | 4..36 | `util_shuffle16` n=1,2,3,4 | 10 | `economy.py` |  |
 | 23 | `0x13747` | `0xe4dc9` | `absorb_pass` |  | stars, empires | 0 |  | 8 | `council.py` |  |
 | 24 | `0x1374c` | `0xd574d` | `frame_stack_pop` |  |  | 0 |  | 0 |  | hypothesis: pops one saved pointer frame, no game effect |
-| 25 | `0x13751` | `0xe9d62` | `turn_battle_search` |  | stars descending, opponents by shuffle (V) | 8..20 | `shuffle_bytes` n=1,2,3,4,5,6,7,8, `battle_pick_opponent` n=1,2, `weighted_pick_u8` n=1 | 79 | `combat.py`, `turn_small.cpp` | builds the ship presence table (per star and empire, monsters), runs the battles and the retreat pass, and ends with the **star discoveries** (`0xe9927`, section 8) |
+| 25 | `0x13751` | `0xe9d62` | `turn_battle_search` |  | stars descending, opponents by shuffle (V) | 8..20 | `shuffle_bytes` n=1,2,3,4,5,6,7,8, `battle_pick_opponent` n=1,2, `weighted_pick_u8` n=1 | 79 | `combat.py`, `battles.cpp`, `turn_small.cpp` | **ported (#187 part 4, section 9)**; builds the ship presence table (per star and empire, monsters), runs the battles and the retreat pass, and ends with the **star discoveries** (`0xe9927`, section 8) |
 | 26 | `0x13756` | `0x2230a` | `fn_determine_event` |  |  | 1..5 | `fn_determine_event` n=29,40,512, `weighted_pick` n=4, `event_pick_colony_any` n=1 | 7 | `events.py` |  |
 | 27 | `0x1375b` | `0x14a27` | `leader_crew_training_step` |  | ship slots 0..499 | 0 |  | 0 | `turn_small.cpp` | crew experience, see section 8 (verified: ship bytes +0x71 / +0x72 equal on the three turn pairs) |
 | 28 | `0x13760` | `0x206a2` | `event_turn_effects` |  | event slots | 0 |  | 18 | `events.py` |  |
@@ -447,7 +447,7 @@ replace is the handler set in `start_new_game`.
 | 31 | per living empire, highest first: treasury += net income (+0xB2), known-tech cost (+0x224), `Research::check_breakthrough`, then the design update (`ShipDesign::update_player_ship_designs`, once per recalculated design list effect; the `after_player_research` hook replaces it) |
 | 1, 2, 24, 51 | UI only |
 | 17 | the ships in mode 7 and 8 become free slots (`Movement::remove_ship`) |
-| 25 (end) | `star_presence` before the retreat pass, `star_discoveries` after it |
+| 25 | `BattleSearch` (presence tables, battle list, targets, battles on the campaign tables, withdrawals; section 9), then the retreat pass, `star_discoveries` on the presence marks the battles left, and the eliminated-empire check |
 | 27 | `crew_training` |
 | 40 | `star_controller_pass` (claims, refunds, the colony slot reservation) |
 | 41 | `contact_recalc` (the contact rows from the colonies), then `Espionage::release_lost_contacts` |
@@ -651,4 +651,73 @@ a folder with the player's own `SHIPNAME.LBX`, for the AI design names).
 | late-game refit | `ShipDesign::ai_ship_upgrade_cheat` (oracle-verified in #127) is wired into the empire planner after the freighter top-up and before buying (`Ai::ship_upgrade_cheat`) on the data pass's refit list; no recorded turn is late enough (stardate above 3503.5) |
 | special 10 (artifacts) | `Research::artifact_technologies`: `rnd(4) / 4 + 1` technologies, each by reservoir pick (`rnd(k) == 1`) over the apps with `may_get` whose field state is 2 (current research), gained at once; marker 90 + empire, flag +0x70 set once. Hypothesis (no recorded turn reaches a special 10 star unclaimed) |
 | special 7 (joining colony) | `Ai::join_colony`: the first orbit planet with planet special 7, the first colony slot without a planet, up to `min(largest population, 3)` colonists with growth bits from `rnd(2)` per colonist (last first) when the planet has no food or the pick +0x8B1 is set, star masks, recalculation, last completed item 0xFFD9; marker 70 + empire. Hypothesis |
-| step 25 draws of `fix1` | explained, not fixed: the presence flag the discovery reads (byte +6 of the per-star, per-empire battle table) is cleared for the loser of a battle at the star, and the battle itself is not ported; so a star where a fight ran draws no pick |
+| step 25 draws of `fix1` | explained (fixed by the port of the battles, section 9): the presence flag the discovery reads (byte +6 of the per-star, per-empire battle table) is cleared for the loser of a battle at the star, and the battle itself is not ported; so a star where a fight ran draws no pick |
+
+## 9. The battles of step 25 (issue #187 part 4, 2026-12-17)
+
+`turn_battle_search` (0xE9D62) in own words (labels `battle_*` in [`labels.csv`](labels.csv)); C++
+`sim::BattleSearch` and `campaign_strategic_combat` (`src/sim/src/battles.cpp`), wired in `turn.cpp` (`battle_step`).
+**Verified 2026-12-17:** the original's AI data pass (step 5, 0xD3D34) and step 25 run in the routine oracle on saves
+and mutated variants ([`battle_search_ref.py`](../../original/tools/oracle/battle_search_ref.py): ships moved to other
+stars, treaties changed, `--provoke` sends warships to enemy colonies and sets war), and the C++ loop runs the same two
+steps on the same save (`tests/sim/battles_played_test.cpp`, data-gated `OPENMOO2_BATTLE_CASES`): **44 of 44 cases end
+with the same draws, random state and every table byte** (players, colonies, planets, stars, leaders, events, ships), with
+39 battles (auto-resolve between computer empires, against the human, against colonies with defences and bases, the human
+as attacker, withdrawals, transports lost; with Tactical Combat on the human's battles are a stand-in with a drawn result).
+
+1. **Presence tables** (per step, not in the save): per star and empire 11 bytes: bytes 0..4 = a ship of kind 0..4 in
+   orbit (mode 0), 5 = a transport (kind 2) in orbit, 6 = ships in orbit, 7 = number of colonies at the star, 8..9 (u16)
+   transports arriving next turn, 10 = transports on the way; per star a byte of monster sides (bit k = side 8 + k in
+   orbit) and a word of sides that **must attack** there: every empire with a warship (kind 0) in orbit and every monster
+   side. The extra star (number = star count) always has bit 0 of the monster byte.
+2. **Battle list:** stars 0 .. star count + 1 with a side that must attack and no space anomaly (event slot 25 running
+   there); `shuffle_bytes` (`rnd(n)`, `rnd(n-1)` ... `rnd(1)`, the draws at the start of the step).
+3. **Loop** (single player only; network games fight elsewhere): from the end of the list a star and an attacker
+   (`battle_pick_opponent`: reservoir pick with `rnd(k)` over the empires that must attack, or over the monster sides as
+   long as one is present); the attacker's bit is cleared and its targets are collected: colonies in orbit slots 4..0 it
+   may attack (stars below the star count), empires with ships and **no colony** at the star it may attack, monster
+   sides present. No target: the next attacker; no attacker left: the star leaves the list.
+   - May attack (`battle_may_attack`): a computer empire only at war (treaty 4..6) or, with no treaty at all, without a
+     peace wish, trade and research treaty and with personality 0 (personality 3: `rnd(10) = 1`). Humans and monsters
+     always may.
+   - **Human attacker:** unless the star's byte +0x36 has its bit (declined earlier), the select-combat dialog (hook
+     `TurnHooks::battle_target`); no choice sets the bit, a battle at the star clears the byte.
+   - **Computer attacker** (`combat_ai_target`): a pending revenge target at the star (+0x7C7 planet, +0x7CA empire) is
+     taken out of the player record; per side the summed strengths of the ships in orbit (the AI's strength routine
+     against each other; own sums scaled up for fleets of more than 150 hull units); per enemy colony a value from the
+     colony worth, own strength against defences plus orbital base and bombs against the ground defence; per enemy side
+     `own x 16 / theirs` when the own strength is higher (equal: by the star marks, the revenge empire, personality 0..1,
+     a coin `rnd(2)` for 2..3). The larger value wins (draws: one `rnd(2)` per equal side).
+   - **Monsters** (`battle_monster_target`): side 13 never attacks; a reservoir pick among the target colonies (owners
+     without the trait byte +0x8B9 first), else among the sides.
+   - The defender is the target side or the colony's owner (whose +0x204 = attacker); side 12 at a human colony asks
+     the human first (hook, default: refuses).
+4. **One battle** (`battle_outcome`): the attacker's +0x717 + defender byte is cleared; both fleets in orbit (the
+   defenders in reverse order); `combat_choose_mode` sets the empire flags of both sides and runs the **auto-resolve
+   battle** (0x40148, [`combat.md`](combat.md) 7f) when Tactical Combat is off or **no side is human** (so battles
+   between computer empires are always auto-resolved, also with Tactical Combat on), else the **tactical battle** (hook
+   `TurnHooks::tactical_battle`, with the AI retreat flag: the computer side owns another colony). Result -1/0/1.
+   Afterwards: a defender that did not win against a non-losing attacker withdraws (all its ships in orbit get mode 9; the
+   hyperspace flux destroys them instead when the empire lacks the fast-ships trait) unless it keeps a colony there, or
+   loses every ship when it had no warship and no colony was attacked; a non-winning attacker withdraws the same way; a
+   side without ships left loses its presence marks; the winner over a colony goes on to the colony (`battle_colony_beaten`:
+   bombing, invasion: **not ported**, a TurnEffect and a note). Then the must-attack bits of both sides are cleared unless
+   the side still has ships there (monster sides always: their test shifts by the side number, an original quirk).
+5. **The auto-resolve battle on the campaign tables** (`campaign_strategic_combat`): the ported routine of combat.md with
+   the tech lookups (best missile, beam, bomb, shield, drive, computer, armour, computer attack, special weapon of a hull
+   class), the leader fleet bonuses (helm to beam defence, the second skill pair to both bonus percents, weapons to the
+   beam attack, engineering as the side's counter), the ship refresh before loading (the best equipment, Tactical Combat
+   off), the design structure for the damage write-back, officers back to the pool or removed, ships removed, the
+   relations change of both empires. **The building removal returns the caller's register, which is always 40**: every
+   defence building and base costs the colony record 40 damage. Not ported (TurnEffect and note): the colony
+   recalculation after a lost defence building, colony destruction, the monster event, the Antaran counters, the
+   defender's net and the end-of-combat message.
+6. **After the loop:** the retreat pass (mode 9 ships to the nearest own colony star; a colony or outpost ship of a
+   withdrawing group loses its target planet, +0x1C = -1, +0x24 = 0), the star discoveries on the presence marks as the
+   battles left them, and the elimination check: an empire without a colony (outposts do not count) leaves the game
+   (not ported beyond a note), and +0x204 of every remaining empire becomes 0xFF.
+
+Not ported yet: the tactical battle inside the turn (the set-up of the battle from the game state and the write-back of
+its result; the C++ AUTO battle of [`tactical-ai.md`](tactical-ai.md) plays a set-up state), what happens to a beaten
+colony, network games. Without the tactical hook the turn loop fights a human's battle with Tactical Combat on by the
+auto-resolve and notes it.

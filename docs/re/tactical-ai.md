@@ -233,6 +233,10 @@ captured save, `--variants 2`, up to 300 calls per routine):
   3a has a draw that continues no earlier state: a seed set to a new value, not located), missiles and fighters (stacks),
   monsters (sides 10..14), the initiative option, the Antares battle.
 - The deployment of the ships at the start (0x49043) and the first view.
+- Battles inside the turn (2026-12-17, #187 part 4): which battles step 25 starts, the targets and the auto-resolve
+  battles are ported and verified ([`turn-sequence.md`](turn-sequence.md) section 9); battles between computer empires
+  are always auto-resolved, so the tactical battle runs only for a human side with Tactical Combat on (hook
+  `TurnHooks::tactical_battle`). Its set-up from the game state and the write-back of its result are open.
 
 ## 9. Explosions draw from the game's stream (verified by the reference executor, 2026-12-17)
 
