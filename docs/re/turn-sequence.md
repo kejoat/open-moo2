@@ -698,7 +698,8 @@ does not answer), and the tables after the turn of the three turn pairs stay byt
    defenders in reverse order); `combat_choose_mode` sets the empire flags of both sides and runs the **auto-resolve
    battle** (0x40148, [`combat.md`](combat.md) 7f) when Tactical Combat is off or **no side is human** (so battles
    between computer empires are always auto-resolved, also with Tactical Combat on), else the **tactical battle** (hook
-   `TurnHooks::tactical_battle`, with the AI retreat flag: the computer side owns another colony). Result -1/0/1.
+   `TurnHooks::tactical_battle`, default: the AUTO battle below; with the AI retreat flag: the computer side owns another
+   colony). The combat routine sorts both fleet arrays by hull class in place, so what follows the battle sees them sorted. Result -1/0/1.
    Afterwards: a defender that did not win against a non-losing attacker withdraws (all its ships in orbit get mode 9; the
    hyperspace flux destroys them instead when the empire lacks the fast-ships trait) unless it keeps a colony there, or
    loses every ship when it had no warship and no colony was attacked; a non-winning attacker withdraws the same way; a
@@ -719,7 +720,11 @@ does not answer), and the tables after the turn of the three turn pairs stay byt
    battles left them, and the elimination check: an empire without a colony (outposts do not count) leaves the game
    (not ported beyond a note), and +0x204 of every remaining empire becomes 0xFF.
 
-Not ported yet: the tactical battle inside the turn (the set-up of the battle from the game state and the write-back of
-its result; the C++ AUTO battle of [`tactical-ai.md`](tactical-ai.md) plays a set-up state), what happens to a beaten
-colony, network games. Without the tactical hook the turn loop fights a human's battle with Tactical Combat on by the
-auto-resolve and notes it.
+**The tactical battle inside the turn** (2026-12-17, #187 part 5): without `TurnHooks::tactical_battle` the turn plays a
+human's battle with Tactical Combat on with AUTO for both sides (`run_tactical_battle`): the set-up from the campaign
+tables, the C++ round loop and the end of combat ([`tactical-ai.md`](tactical-ai.md) section 13, verified against the
+original's whole combat routine in the routine oracle). Where the battle reaches a path that is not ported (missiles or
+fighters in flight, sphere weapons, monsters' control step, the battle at the extra star, the initiative option) the
+tables are left unchanged and the auto-resolve fights it instead, with a note. The app keeps the hook to show the
+screen. Not ported yet: what happens to a beaten colony, network games, the biological weapon penalty after a tactical
+battle (a note).

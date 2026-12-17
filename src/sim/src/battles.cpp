@@ -491,8 +491,8 @@ bool BattleSearch::ai_can_retreat(int p, int colony) const {
     return false;
 }
 
-int BattleSearch::dispatch(int attacker, const std::vector<int>& fa, int defender, const std::vector<int>& fd, int star,
-                           int colony, int flag) {
+int BattleSearch::dispatch(int attacker, std::vector<int>& fa, int defender, std::vector<int>& fd, int star, int colony,
+                           int flag) {
     if ((fa.empty() || (fd.empty() && colony == -1)) && star != num_stars_) {
         return 0;
     }
@@ -528,6 +528,8 @@ int BattleSearch::dispatch(int attacker, const std::vector<int>& fa, int defende
             f.ai_retreat = ai_can_retreat(attacker, -1) ? 1 : 0;
         }
         res = s16v(env_.tactical(f));
+        fa = f.fa;
+        fd = f.fd;
     }
     return res < 0 ? -1 : (res > 0 ? 1 : 0);
 }

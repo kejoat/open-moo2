@@ -152,6 +152,11 @@ void take_unwritten(TacticalState& got, const TacticalState& want) {
         }
     }
     const int n = std::min(got.combat.ships.count(), want.combat.ships.count());
+    for (int i = 0; i < n; ++i) {
+        for (int k = 0xC6; k < 0xCA; ++k) {  // the ship picture pointer of the screen
+            got.combat.ships.w8(i, k, want.combat.ships.u8(i, k));
+        }
+    }
     for (int i = 1; i < n; ++i) {
         if (got.combat.ships.i16(i, 0x1E) == -1) {
             for (int k = 0; k < 0x1E; ++k) {
@@ -209,6 +214,8 @@ TEST_CASE("tactical set-up and end equal the original's combat routine on the or
     std::sort(cases.begin(), cases.end());
     REQUIRE_FALSE(cases.empty());
     const std::string dump = env_value("OPENMOO2_TACTICAL_SETUP_DUMP");
+    const std::string only = env_value("OPENMOO2_TACTICAL_SETUP_ONLY");  // a part of the case names to run
+    const bool play_all = !env_value("OPENMOO2_TACTICAL_SETUP_PLAY_ALL").empty();
     int setups = 0;
     int setups_equal = 0;
     int ends = 0;
@@ -216,7 +223,13 @@ TEST_CASE("tactical set-up and end equal the original's combat routine on the or
     int unsupported = 0;
     for (const auto& path : cases) {
         const std::string name = path.stem().string();
+        if (!only.empty() && name.find(only) == std::string::npos) {
+            continue;
+        }
         const SetupCase sc = read_case(path);
+        if (play_all) {
+            std::cout << name << " ..." << std::endl;  // NOLINT(performance-avoid-endl): shows a battle that hangs
+        }
         const auto before = save::read_save_file(fs::path(dir) / (name + ".GAM"));
         REQUIRE(before.has_value());
         auto loaded = save::to_turn_state(*before, name);
@@ -249,15 +262,27 @@ TEST_CASE("tactical set-up and end equal the original's combat routine on the or
                     TacticalBattle b(copy, rules->combat, rules->tactical, ts.effect_pictures, ts.tactical_options);
                     copy.auto_attacker = 1;
                     copy.auto_defender = 1;
+                    std::vector<Draw> draws;
+                    copy.combat.rng.set_log(&draws);
                     for (std::size_t k = 0; k < sc.round_rng.size(); ++k) {
+                        draws.clear();
                         (void)b.play_round();
                         if (copy.combat.rng.seed() != sc.round_rng[k]) {
                             first_round = static_cast<int>(k) + 1;
+                            if (play_all) {
+                                std::cout << name << ": the draws of round " << first_round << ":";
+                                for (const Draw& d : draws) {
+                                    std::cout << " " << d.n;
+                                }
+                                std::cout << "\n";
+                            }
                             break;
                         }
                     }
+                    copy.combat.rng.set_log(nullptr);
                 }
-                return sc.ended;  // the battles the original did not end in the oracle are compared up to here
+                // the battles the original did not end in the oracle are compared up to here
+                return sc.ended || play_all;
             }
             if (phase == 1 && want_end) {
                 TacticalState got = s.state;
@@ -275,7 +300,11 @@ TEST_CASE("tactical set-up and end equal the original's combat routine on the or
                 std::cout << name << ": set-up differs: " << setup_diff << "\n";
             }
         }
-        if (!result && !sc.ended) {
+        if (!sc.ended) {
+            if (play_all) {
+                std::cout << name << ": the original's battle did not end in the oracle; C++: "
+                          << (result ? std::to_string(*result) : "not played: " + why) << "\n";
+            }
             continue;
         }
         if (!result) {

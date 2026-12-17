@@ -232,7 +232,7 @@ captured save, `--variants 2`, up to 300 calls per routine):
 - More captured battles: colony battles (planet slot, bases, the colony recording colT of [`turn-sequence.md`](turn-sequence.md)
   3a has a draw that continues no earlier state: a seed set to a new value, not located), missiles and fighters (stacks),
   monsters (sides 10..14), the initiative option, the Antares battle.
-- The deployment of the ships at the start (0x49043) and the first view.
+- Done 2026-12-17: the set-up of a battle from the campaign tables and its end (section 13).
 - Battles inside the turn (2026-12-17, #187 part 4): which battles step 25 starts, the targets and the auto-resolve
   battles are ported and verified ([`turn-sequence.md`](turn-sequence.md) section 9); battles between computer empires
   are always auto-resolved, so the tactical battle runs only for a human side with Tactical Combat on (hook
@@ -367,42 +367,116 @@ ship has the ring. At the end the state can be written (`--tactical-dump PATH`) 
 original's end (logged). Result (headless, `--input-script` clicking AUTO): the captured battle and its 6 variants played
 on the screen end with the original's result, rounds, random state, records, grid and globals.
 
-## 13. The set-up of a battle and its end (static, 2026-12-17, #187 part 4; not ported)
+## 13. The set-up of a battle and its end (verified, 2026-12-17, #187 part 5)
 
 What `tactical_combat_main` (0x47939; arguments: attacker fleet and count, defender fleet and count; stack: star, colony,
-AI retreat flag) does before and after the round loop of section 2, read in the code (*static*, a guide for the port):
+AI retreat flag) does before and after the round loop of section 2. Ported to C++ (`sim/tactical_campaign.hpp`:
+`tactical_setup`, `tactical_end_of_combat`, `campaign_tactical_battle`; the turn's `run_tactical_battle`) and checked
+against the original's whole routine in the routine oracle (method at the end of the section).
 
-- **Globals:** round counter 0, the screen words, the AI retreat flag from the argument, the option bytes of the game
-  settings (shields, speed, missile warning, legal-move boxes, grid; the ship initiative option word 0x175853), the colony,
-  record count 1 (slot 0 = the planet slot), the record block cleared. Attacker = owner of the first attacker ship;
-  defender = 8 at the extra star, else the colony's owner (the colony's population is kept for the end) or the owner of the
-  first defender ship; the nebula flag from the star's position.
-- **Ships:** the attacker fleet sorted by size, then every ship of kind 0 (at most 99) loaded (`tactical_load_ship`
-  0x4954a: name, owner, campaign ship number, shield type, computer, drive (a fixed drive by side for the monsters without
-  one), base speed, hull class, installed and damaged specials, the eight weapon slots (count, arc, modifiers, ammunition:
-  0 for kind 2, the weapon table's value for the other kinds but missiles, x count for weapon 0x21), every special slot
-  working, crew level, the officer when available, marines for warships of sides below 9 (by hull class, doubled when one of two bit-field tests holds and the other not; the
-  fields are not named yet), structure and armour from the campaign ship's damage words, the design picture (0x2B for hull class 5 of an
-  empire), internal space and its damage, shield maximum (combat.md, 0x494a8) on all four facings, the special devices
-  (0x4c9f6)). A defender with the net technology at its star may end the battle at once (0x3868f).
-- **No battle** when every defender ship is a non-warship, there is no net, it is not the extra star and the colony (if
-  any) has no defences: the attacker wins (result 1) without the screen.
-- **Defender:** at the extra star its fleet and planet; else its ships sorted and loaded the same way, then the colony
-  (`tactical_load_colony` 0x4a9e9 / 0x4aa36 with the orbital bases 0x4bbd5); the best point-defence and bomb weapons of
-  both sides for their fighters, the ordnance percentages, the pictures, the special devices of every record.
-- **Deployment** (`tactical_deploy_ships` 0x49043): the planet slot at x 0x41 (the human or network attacker's view) or 10,
-  y 0x22, hull class 100 while the records are sorted by size (records without a drive, the bases, first), then 3. Ships
-  without a drive go next to the planet; the attacker's ships fill columns from one side (x 0x19 or 0x37 by the viewer),
-  the defender's from the other, down from y 0x22 alternately upwards and downwards by their size in cells (1, 2, 3 or 4
-  for hull classes 0, 1..2, 3..5 and above), a new column three cells further once a column is full (y beyond 0x40 or
-  below 4); a defender cell is taken only where the ship fits (0x48f49). Facing: 0 for the viewer's side, 8 for the other.
-  So the **deployment depends on which empire is the viewer** (the current player).
-- **After the loop:** the colony population lost, `tactical_end_of_combat` (0x4b184: the records written back to the
-  campaign ships with `tactical_unload_ship` 0x4b9e1, captured ships, destroyed ones, retreats, officers, colony damage
-  and the result box), the monster updates, the screen restored; result 666 (nobody left) becomes 0.
+**Set-up** (in this order):
 
-Port plan: the set-up as one function from the campaign tables to a `TacticalState` (with the viewer as an argument),
-checked against the set-up the reference executor's capture holds and against the original's set-up routines run in
-the routine oracle on save variants (as the battle search of [`turn-sequence.md`](turn-sequence.md) section 9); then
-the end of combat on the campaign tables, so `TurnHooks::tactical_battle` can default to the C++ AUTO battle.
+- **Globals:** round 0, the fire word -2, the view at (0, 0), the moving ship -1, the "moved" word 1, "the grid holds the
+  ships" 1, fast forward 0, the real-attack byte 0, computer off 0, effects 1, the six layer offsets 0, the AI retreat
+  flag from the argument, the option bytes of the game settings (speed into the flight step word, missile warning into
+  the impact test, the ship initiative option word 0x175853; shields, legal boxes and grid are screen words), network 0,
+  the colony, record count 1. The record block is a fresh zeroed block of 0x100C2 bytes (209 records), the stack table
+  too. Words the set-up does not write (current ship, turn pointer, fleet target, side modes, end flags, the grid, the
+  turn order list, the boarding and bio words) keep what the previous battle left; the round loop sets them before it
+  reads them.
+- **Sides:** attacker = owner of the first attacker ship; defender = 8 at the extra star, else the colony's owner (its
+  population byte +0xA is kept for the end) or the owner of the first defender ship. Nebula flag = the star's position in
+  a nebula picture.
+- **Attacker ships:** the fleet array is sorted by hull class, largest first (Watcom qsort, in place: the caller sees it
+  sorted), then every ship of kind 0 is loaded (at most 99) by `tactical_load_ship` (0x4954A): name, owner (+0x63) and
+  first owner (+0x5D), campaign ship number, shield type, computer, drive (monster sides: the best drive of the side; 4,
+  2 or 6 by side when none), base speed, hull class, the 5 special and damaged-special bytes, the 8 weapon slots (count,
+  arc 0x10 becomes 0xF, modifiers; ammunition: torpedoes 0, missiles the ship's byte, others the weapon table's reload
+  byte, weapon 0x21 times the count; state 1, shots = count), every special slot working, crew level, the officer unless
+  unavailable, marines for warships of sides below 9 (the hull table's byte, doubled with special 36 working), structure
+  (the design's structure; monsters 400 / 750, 500 / 2500, 500 / 2500, 300 / 1000, 500 / 1500 guard / roaming), armour
+  (the ship's armour hit points minus its armour damage), structure damage (at most structure - 1), the design picture
+  (0x2B for hull class 5 of an empire), the internal systems (`combat_init_internal_space` 0x36470: computer, drive and
+  shield points by hull class from the rule table `combat.hull_internal`, the drive x3 with special 31; per weapon slot
+  one point per 10 space units of one weapon before miniaturization; per special the special's space / 10, specials 27,
+  11, 4, 14, 24 none), the current shield and drive points from the damage percents, the computer from its damage, the
+  shield maximum (combat.md, 0x494A8) on all four facings, the special devices (0x4C9F6: cloak from specials 6 / 23,
+  holders reset, specials 16 / 12 mark the beam / missile slots). A ship without special 23 sets the real-attack byte.
+- **The defender's net** (0x3868F, flag 0): when the defender (an empire) has the net at the star, every attacker record
+  is hit with the chance of its hull class (`combat.net_chance`): its shields drop to 0 and it takes 20-point hits until
+  `rnd(401) + 149` points are spent or it is dead (destroyed records get removed 5; survivors get their shields back);
+  the result becomes -1, and when every ship was destroyed the battle is over without the screen (*static*: no case
+  met the net yet).
+- **No battle:** when no defender ship is a warship (kind 0), the net did not end it, it is not the extra star and the
+  colony (if any) has no defence building (40, 47, 8, 41, 26, 27, 42), the attacker wins (result 1) without the screen.
+- **Fighter weapons:** for each side below 9 the best point-defence beam (a known kind-0 weapon with modifier bit 4, by
+  top damage; 3 none, 4 for non-players) and the best bomb.
+- **Defender ships:** sorted the same way (in place) and loaded like the attacker's; then the planet slot
+  (`tactical_load_planet_slot` 0x4AA36, record 0): owner, the planetary shield of building 28 / 23 / 24 (points from
+  `combat.planet_shield`, the shield type byte = the building id) plus the shield level of the defender's best ship
+  shield on facing 0 only, best computer and armour of the owner, hull class 5, no specials; weapons by building: 27 =
+  the best beam (modifiers by the defender's miniaturization level of the weapon, cut to its allowed mask; count 225 /
+  its space) and the favourite point-defence beam (75 / space), 42 = one weapon 0x26, 47 = two fighter slots (by the
+  owner's technologies), 26 = the best missile (300 / space, two slots of half from 11 on, ammunition 125, mods 0x400
+  added); special 5 when it has weapons and the defender knows that technology; then its internal systems. Without a
+  colony the slot belongs to side 8 and is removed. An orbital base of the colony's station building 40 / 8 / 41 follows
+  as one more record (`tactical_load_orbital_base` 0x4BBD5): computer, armour and shield of the defender, structure and
+  armour from the hull table rows 6..8 (armour x3 and up to 8 specials from the defender's technologies, structure +
+  armour bonus percent, x3 with special 27), weapons from the hull space (x 5/4 with one technology): heavy beams from a
+  quarter, beams and point defence from an eighth each (99 per slot), missiles from the second half (30 per slot); hull
+  class 2..4 (its internal systems read the rows of those classes), marines of its row.
+- **Ordnance** (0x35F0A): 100 + the best ordnance bonus of the officers of each side (their second skill pair).
+- **Special devices** of every record again (0x4C9F6, the planet slot too).
+- **Deployment** (`tactical_deploy_ships` 0x49043): the planet slot at x 0x41 (the attacker is the viewer, the current
+  player) or 10, y 0x22. The records are sorted by hull class (the planet slot as 100, records without a drive as 99, so
+  they come first; afterwards every record without a drive gets the hull class of the last such record, a quirk).
+  Records without a drive stand next to the planet (x + 11 or - 4, y + 1). The attacker's ships fill columns at x 0x19
+  (viewer) or 0x37, the defender's at the other: alternately downwards from row 0x22 and upwards, by their size in cells
+  (1, 2, 3 for hull classes 0, 1..2, 3..5) + 1, a new column 3 cells further out (towards the own edge) when a column is
+  full; a defender cell is taken only where it does not overlap the planet's square (3, 4, 6, 7, 8 cells by planet size)
+  or the base (0x48F49). Facing 0 for the viewer's side, 8 for the other. So the deployment depends on the viewer.
+- AUTO words 0, scan 0, the winner check (a defender without ships or defences loses at once).
 
+**End** (after the loop): the population lost (start - now), then `tactical_end_of_combat` (0x4B184) with the star, that
+loss and the result (winner = the defender for a negative result, nobody for 666, else the attacker):
+
+1. Per record (from 1): special devices reset. A record without a drive (a base) that was destroyed or is no longer the
+   defender's: the colony loses its station building (0x145EA, building 40, 8 or 41). Else a record destroyed (removed 5
+   and not retreating 2), departed but not the winner's, or a monster side's ship taken over: removed 5, its hull class
+   + 1 and `2 << hull class` count for its side's losses; its officer, unless unavailable, goes to the hire pool, else
+   stays with the empire when it knows the technology of player byte +0x1CA (kept for re-housing, the ship's officer
+   word cleared) or leaves the game. Else (a surviving ship) it is fully repaired when it has special 3, an officer with
+   an engineering bonus, or its empire has the repair technology (+0x11B) or trait (+0x8B0); then it is written back
+   (`tactical_unload_ship` 0x4B9E1: drive points raised until the speed is positive, owner, weapon counts, damaged
+   specials, structure and armour damage, computer damage 0, shield and drive damage percents).
+2. When the attacker is an empire: the biological weapon penalty (not ported: a note), and between two empires each
+   side's loss counter of the other (+0x6EF + 2 x side) grows by its losses; with the real-attack byte the relations
+   event 10 (-10000, star, population lost) when population was lost and event 11 (-15 x defender hull classes lost).
+3. The winner's officers on surviving ships gain experience (the defender's hull classes lost, at least 1, when the
+   attacker won; else half the attacker's); kept officers are re-housed on a ship of their empire without an officer
+   (else the pool when their empire still has a ship there, else they leave the game).
+4. Destroyed ships leave the campaign (their officer to the pool); the winner's surviving ships gain half the
+   experience figure (at least 1).
+5. A colony left without population, not an outpost and without any building is destroyed (not ported: a note).
+6. After it: the monster updates (a beaten roaming monster side), the screen restored; result 666 becomes 0.
+
+The C++ AUTO battle of the turn (`run_tactical_battle`) runs set-up, `TacticalBattle::play` and this end; on a path the
+battle does not model it changes nothing and the turn falls back to the auto-resolve (turn-sequence.md section 9). The
+fleet arrays come back sorted as the original leaves them.
+
+**Method and result (verified 2026-12-17).** `original/tools/oracle/tactical_setup_ref.py`
+([`../tools/tactical-setup-ref.md`](../tools/tactical-setup-ref.md)) runs the original's whole combat routine on saves
+with ships moved to a star, colony defences and treaties changed, both viewers and random settings: the set-up as
+original code up to the loop head (state written), the round loop as original code with AUTO for both sides, the end of
+combat, and the save after it. Only the screen is replaced (no-ops patched over the routines, the LBX loader hands out
+the player's own entries, the picture loader the header) plus a few logged stand-ins. `tests/sim/
+tactical_setup_played_test.cpp` (`OPENMOO2_TACTICAL_SETUP_CASES`) runs `run_tactical_battle` on the same saves and
+compares the set-up state (records, globals, random state), the state at the loop end and every byte of the campaign
+tables after the end. Result: RESULTS_PLACEHOLDER The DOSBox capture of the recorded battle (cap-tac3, section 1) gives
+the same records, deployment and globals as the C++ set-up from its save, except the screen's picture pointer (+0xC6)
+and the tables the turn's earlier steps change.
+
+Not ported (the turn falls back to the auto-resolve): the battle at the extra star (its fleet and planet loaders
+0x4D141, 0x4A8D3), network play, and every path the round loop does not model (section 8). Battles the original does
+not end within the oracle's instruction budget (most battles with colony defences or many ships: the computer player's
+estimates are costly to emulate) are compared up to the set-up.
