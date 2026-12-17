@@ -51,6 +51,7 @@ struct BattleCase {
     std::vector<std::uint32_t> draws;
     std::deque<std::array<int, 4>> human;  // star, player, side, colony
     std::deque<int> tactical;
+    std::deque<std::array<int, 3>> colony;  // colony, stage, choice
     std::vector<std::vector<std::string>> calls;
 };
 
@@ -78,6 +79,10 @@ BattleCase read_case(const fs::path& path) {
             std::array<int, 4> a{};
             ls >> a[0] >> a[1] >> a[2] >> a[3];
             c.human.push_back(a);
+        } else if (key == "colony_answer") {
+            std::array<int, 3> a{};
+            ls >> a[0] >> a[1] >> a[2];
+            c.colony.push_back(a);
         } else if (key == "tactical_result") {
             int r = 0;
             ls >> r;
@@ -144,6 +149,16 @@ TEST_CASE("battles: step 25 equals the original's battle search on the oracle ca
     }
     std::sort(cases.begin(), cases.end());
     REQUIRE_FALSE(cases.empty());
+    // The hull class names the design routines write (a technology captured with a colony refreshes the designs) are
+    // the player's texts; the reference run gives the original neutral names, the same as these.
+    std::vector<std::string> hull_names;
+    for (int k = 0; k < 6; ++k) {
+        std::string n;
+        for (int i = 0; i < 3 + k; ++i) {
+            n.push_back(static_cast<char>(97 + (k * 3 + i) % 26));
+        }
+        hull_names.push_back(n);
+    }
     int equal = 0, run = 0, battles = 0;
     for (const auto& path : cases) {
         const std::string name = path.stem().string();
@@ -162,6 +177,7 @@ TEST_CASE("battles: step 25 equals the original's battle search on the oracle ca
         TurnState ts = std::move(*loaded);
         const TurnState orig = std::move(*wanted);
         ts.options.tactical_combat_off = bc.tactical_off;  // the reference run sets the option, not the save
+        ts.hull_names = hull_names;
         TurnHooks hooks;
         for (int k = 1; k <= kTurnStepCount; ++k) {
             if (k != 5 && k != kStepTurnBattleSearch) {
@@ -186,6 +202,16 @@ TEST_CASE("battles: step 25 equals the original's battle search on the oracle ca
             bc.tactical.pop_front();
             return r;
         };
+        hooks.colony_choice = [&bc](TurnState&, EconomyState&, const ColonyChoice& q) {
+            if (bc.colony.empty()) {
+                return -1;
+            }
+            const auto a = bc.colony.front();
+            bc.colony.pop_front();
+            CHECK(a[0] == q.colony);
+            CHECK(a[1] == q.stage);
+            return a[2];
+        };
         const TurnReport rep = run_turn(ts, *rules, hooks);
         ++run;
         std::vector<std::uint32_t> got;
@@ -207,6 +233,22 @@ TEST_CASE("battles: step 25 equals the original's battle search on the oracle ca
         std::cout << "battle case " << name << ": " << (same ? "EQUAL" : "differs") << ", draws " << got.size() << "/"
                   << bc.draws.size() << " (first difference at " << first << "), table bytes " << diff << ", battles "
                   << fights << (rep.ok ? "" : ", " + rep.error) << "\n";
+        if (const std::string dump = env_value("OPENMOO2_BATTLE_DUMP"); !same && !dump.empty()) {
+            std::ofstream out(fs::path(dump) / (name + ".cpp.txt"));
+            for (const auto n : got) {
+                out << "draw " << n << "\n";
+            }
+            for (const auto& e : ts.effects) {
+                out << "effect " << e.step << " " << e.source;
+                for (const auto v : e.v) {
+                    out << " " << v;
+                }
+                out << "\n";
+            }
+            for (const auto& note : ts.notes) {
+                out << "note " << note << "\n";
+            }
+        }
         if (!same && first < bc.draws.size()) {
             std::cout << "  draw " << first << ": C++ " << (first < got.size() ? static_cast<long>(got[first]) : -1L)
                       << " original " << bc.draws[first] << "\n";

@@ -1,0 +1,180 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+#pragma once
+// What the winner of a battle does to a beaten colony (docs/re/turn-sequence.md section 9, docs/re/combat.md 7h,
+// issue #187): bombing, biological weapons, the planet-destroying weapon, invasion with the ground fight, mind control,
+// surrender, and what a colony loses on the way (a building with the colony recalculation, the whole colony, its
+// owner). Pure integer code in the original's order on the original's record layout (ADR 0005).
+//
+// ColonyLoss holds the colony-side routines that other parts of a battle call too (the removal of a defence building
+// after an auto-resolve or tactical battle, the destruction of an emptied colony); ColonyAttack is the routine that
+// runs after a won battle against a colony. Routines of other areas are functions of ColonyAttackEnv; screens,
+// clips, popups and message entries are stand-ins whose calls the env receives.
+#include <array>
+#include <cstdint>
+#include <functional>
+#include <vector>
+
+#include "openmoo2/sim/ai_rules.hpp"
+#include "openmoo2/sim/battles.hpp"
+#include "openmoo2/sim/combat_rules.hpp"
+#include "openmoo2/sim/design_rules.hpp"
+#include "openmoo2/sim/economy.hpp"
+#include "openmoo2/sim/ground.hpp"
+#include "openmoo2/sim/leader_rules.hpp"
+
+namespace openmoo2::sim {
+
+// The bombing record of the original (0x49 bytes, kept byte for byte): +0 attacker, +1 colony, +2 flag, +3 s16 bomb
+// hits, +6 s16 biological hits, +8 s16 infantry killed, +0xA s16 tanks killed, +0xC s16 pops killed, +0xE + id a
+// building destroyed, +0x3F s16 pops killed by biological weapons, +0x41 something was hit, +0x42 the colony is gone,
+// +0x43 s16 production lost, +0x45 s32 bomb hits used.
+using BombRecord = std::array<std::uint8_t, 0x49>;
+
+// What an invasion leaves (the original's buffer part from +0x58): both ground side blocks as the invasion info built
+// them, the generator state before the ground fight (the ground combat screen replays it) and the technologies an
+// ownership change captured.
+struct InvasionResult {
+    ground::Block attacker{};
+    ground::Block defender{};
+    std::uint32_t seed = 0;
+    std::array<int, 4> techs{};
+    int tech_count = 0;
+    int planet = -1;
+};
+
+// The human attacker's choice over a beaten colony (the original's popups): -1 leave it, 1 destroy the planet, 2 bomb,
+// 3 invade, 4 mind control. `stage` 1 = the first popup, 2 = the popup after a bombing.
+struct ColonyChoice {
+    int colony = -1;
+    int attacker = -1;
+    int stage = 1;
+    int bombs = 0;           // bomb and biological hits of the fleet (first popup only)
+    int troops = 0;          // troops in orbit (class-1 count of the attacker's ground block)
+    bool converter = false;  // a ship with the planet-destroying weapon is in orbit
+};
+
+struct ColonyAttackEnv {
+    // ---- other areas ----
+    std::function<void(int colony)> colony_calculation = [](int) {};  // 0xE2A70
+    std::function<void(int ship)> remove_ship = [](int) {};           // 0xA163A
+    std::function<void(int leader)> officer_pool = [](int) {};        // 0x944A3
+    std::function<void(int leader)> officer_remove = [](int) {};      // 0x941C6
+    std::function<void(int amount, int a, int b, int kind, int star, int flag)> relations = [](int, int, int, int, int,
+                                                                                               int) {};   // 0xF975C
+    std::function<void(int a, int b)> make_peace = [](int, int) {};                                       // 0x524FB
+    std::function<bool(int player, int app)> may_get_tech = [](int, int) { return false; };               // 0xE412B
+    std::function<void(int player, int app)> gain_tech = [](int, int) {};                                 // 0xE4204
+    std::function<bool(int star, int player, int range)> range_ok = [](int, int, int) { return false; };  // 0xFF5F8
+    std::function<void(int skip_owner)> recompute_etas = [](int) {};                                      // 0x10041C
+    // The tactical bombardment (0x42781, Tactical Combat on: ten volleys of the tactical fire routine against the
+    // planet; not ported): fills +2..+7 of the record.
+    std::function<void(const std::vector<int>& fleet, int n, BombRecord& rec)> tactical_bombardment =
+        [](const std::vector<int>&, int, BombRecord&) {};
+    // The human attacker's choice (the original's popups); -1 = leave the colony alone.
+    std::function<int(const ColonyChoice&)> human_choice = [](const ColonyChoice&) { return -1; };
+    // ---- stand-ins (their calls are what the original's stand-in log holds) ----
+    // message queue entry of a destroyed colony (kind 7): planet, cause, leader removed, outpost flag, owner
+    std::function<void(int planet, int cause, int leader, int outpost, int owner)> message = [](int, int, int, int,
+                                                                                                int) {};
+    std::function<void(int side, int x, int other)> monster_update = [](int, int, int) {};  // 0xF9711
+    std::function<void(int hull)> antaran_restock = [](int) {};                             // 0x6485F
+    // screens and clips: "bombing" (0xB4D02), "ground" (0xB7491), "captured_tech" (0x10D0DA), "monster_clip"
+    // (0xC64AB), "planet_destroyed_clip" (0xC6513)
+    std::function<void(const char* what, int a, int b)> screen = [](const char*, int, int) {};
+};
+
+struct ColonyAttackRules {
+    const EconomyRules* economy = nullptr;
+    const CombatRules* combat = nullptr;
+    const DesignRules* design = nullptr;
+    const AiRules* ai = nullptr;           // the enabling technology of each building
+    const LeaderRules* leaders = nullptr;  // the skill masks (mind control)
+};
+
+// The colony routines a battle calls (see the file comment).
+class ColonyLoss {
+public:
+    ColonyLoss(EconomyState& state, const ColonyAttackRules& rules, const ColonyAttackEnv& env);
+
+    // 0x145EA: building `kind` of the colony is gone; queued items it allowed are removed and the colony is
+    // recalculated for the kinds that change it.
+    void remove_building(int colony, int kind);
+    // 0xDCDAC: the colony is removed (`cause` -1: no message).
+    void destroy_colony(int colony, int cause);
+    // 0xECF41: the colony goes to `owner`; with `info` the new owner may capture technologies of its buildings and of
+    // the old owner (draws) and the list is written to it.
+    void change_owner(int colony, int owner, InvasionResult* info);
+    // 0xEC97C: pops above the race limits of the planet leave (draws: the pops are shuffled first).
+    void population_limits(int colony);
+    // 0xE5296: the per-empire masks of a star (+0x38..+0x40 without +0x3A) from its colonies.
+    void star_masks(int star);
+    // 0xDCEBD / 0xDD13E / 0xDD2F2: one bomb hit (returns the hits it used, 0 = none left to use), one biological hit,
+    // all hits of a record.
+    int bomb_hit(int colony, BombRecord& rec, int budget);
+    void biological_hit(int colony, BombRecord& rec);
+    void apply_bomb_hits(BombRecord& rec);
+    // 0xEC831: the two ground side blocks of an invasion of `colony` by the fleet.
+    void invasion_info(const std::vector<int>& fleet, int n, int colony, ground::Block& a, ground::Block& b) const;
+    // 0xB1E19 / 0xB20A1: a queue slot is removed (a queued ship is released), the whole queue.
+    void delete_queue_slot(int colony, int slot);
+    void clear_queue(int colony);
+    // 0x4B11E: the other computer empires dislike the use of biological weapons (relations, draws).
+    void biological_penalty(int attacker, int star, int amount);
+
+    [[nodiscard]] bool human(int p) const { return p >= 0 && p < 8 && s_.players.u8(p, 0x28) == 0x64; }
+    [[nodiscard]] int rnd(int n) { return static_cast<int>(s_.rng.rnd(static_cast<std::uint32_t>(n))); }
+
+protected:
+    [[nodiscard]] int col_planet(int c) const { return s_.colonies.i16(c, 2); }
+    void new_home_planet(int owner, int colony);         // 0xECB65
+    int leader_at_lost_colony(int colony);               // 0xDCCCC
+    void clear_colony_events(int colony);                // 0x2401F
+    void population_owner(int colony, int owner);        // 0xECBF7
+    void delete_from_queue(int colony, int item);        // 0xB206F
+    [[nodiscard]] int infantry_limit(int colony) const;  // 0xED59D
+
+    EconomyState& s_;
+    ColonyAttackRules r_;
+    const ColonyAttackEnv& env_;
+    Economy econ_;
+};
+
+// 0xE87D2: the winner's fleet `fleet` (n ships in orbit) beat `colony`. `presence` / `star` = the per-step tables of
+// the battle search and the star of the battle (the colony count bytes and the Antaran presence bit are kept there).
+class ColonyAttack : public ColonyLoss {
+public:
+    ColonyAttack(EconomyState& state, const ColonyAttackRules& rules, const ColonyAttackEnv& env,
+                 const CampaignCombatEnv& combat_env, int num_stars, int tactical_off);
+
+    void run(const std::vector<int>& fleet, int n, int colony, BattlePresence& presence, int star);
+
+    // ---- parts, public for tests ----
+    // 0x4267B: the bombs and biological weapons of the fleet's warships in orbit against the colony (record +0 / +1
+    // set by the caller): the auto-resolve volleys with Tactical Combat off, the tactical bombardment otherwise.
+    void bombardment(BombRecord& rec);
+    [[nodiscard]] bool mind_control_possible(int attacker, int colony) const;  // 0xC622A
+    [[nodiscard]] bool may_surrender(int star, int defender, int attacker);    // 0xE4A09
+    [[nodiscard]] bool invasion_will_succeed(int attacker, const std::vector<int>& fleet, int n, int colony,
+                                             const std::uint8_t* presence_row);  // 0xCF26E
+    // 0xED48B: the ground fight of an invasion; the colony changes hands when the attacker wins.
+    void invade(const std::vector<int>& fleet, int n, int colony, InvasionResult& out);
+
+private:
+    [[nodiscard]] bool converter_in_orbit(const std::vector<int>& fleet, int n) const;  // 0xE86A0
+    [[nodiscard]] int enemy_stars_in_range(int attacker, int defender);                 // 0xE86E7
+    [[nodiscard]] int stars_of(int player) const;                                       // 0xE8739
+    [[nodiscard]] bool owns_transports(int player) const;                               // 0xE8776
+    [[nodiscard]] bool leader_with_skill_at(int player, int skill, int star) const;     // 0xC6052
+    void landing(const ground::Block& a, const std::vector<int>& fleet);                // 0xECE05
+    void human_attacker(const std::vector<int>& fleet, int n, int colony, std::uint8_t* row);
+    void computer_attacker(const std::vector<int>& fleet, int n, int colony, std::uint8_t* row);
+
+    const CampaignCombatEnv& cenv_;
+    int num_stars_;
+    int tactical_off_;
+    BombRecord rec_{};
+    InvasionResult inv_{};
+};
+
+}  // namespace openmoo2::sim

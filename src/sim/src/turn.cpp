@@ -667,12 +667,14 @@ void land_colony_ships(Ctx& c, const std::vector<int>& candidates) {
 }
 
 // ---- step 25: the battles, the retreat pass, the star discoveries, eliminated empires (#187) ----
-// Effects of source "battles": kind 1 a battle (attacker, defender, star, colony, result), 2 an attack on a beaten
-// colony (not ported: colony, result), 3 the end-of-combat message (star, colony flags, result), 4 a lost defence
-// building (colony, kind; the colony recalculation is not ported), 5 a colony destroyed after the battle (not
-// ported), 6 a monster's state update (side, other), 7 Antaran bookkeeping (hull, defence), 8 the beaten guardian
-// of the extra star (empire), 9 an eliminated empire (not ported beyond the flag), 10 a tactical battle fought by the
-// auto-resolve (no hook).
+// Effects of source "battles": kind 1 a battle (attacker, defender, star, colony, result), 2 the attack on a beaten
+// colony (colony, attacker), 3 the end-of-combat message (star, colony flags, result), 4 a lost building (colony,
+// kind), 5 a destroyed colony (colony, cause), 6 a monster's state update (side, x, other), 7 Antaran bookkeeping
+// (hull, defence), 8 the beaten guardian of the extra star (empire), 9 an eliminated empire (not ported beyond the
+// flag), 10 a tactical battle fought by the auto-resolve (no hook), 11 the message of a destroyed colony (planet,
+// cause, leader, outpost, owner), 12 an Antaran ship back home (hull), 13 a screen or clip of the colony attack (code:
+// 1 bombing results, 2 ground combat, 3 captured technologies, 4 monster clip, 5 planet destroyed; two values),
+// 14 a tactical bombardment (not ported: colony).
 void battle_relations(Ctx& c, EconomyState& st, int amount, int a, int b, int kind, int star, int flag) {
     TurnState& ts = c.ts;
     std::swap(ts.diplomacy.core.players, st.players);
@@ -687,6 +689,152 @@ void battle_relations(Ctx& c, EconomyState& st, int amount, int a, int b, int ki
         c.effect("diplomacy", {static_cast<std::int64_t>(e.kind), e.a, e.b});
     }
     ts.diplomacy.effects.clear();
+}
+
+// Swaps the battle step's tables (`st`) into a movement shell for one call (as AiFleets' scopes do; the stars are
+// copied, the movement shell has the extra map point record).
+template <class Fn>
+void with_movement_tables(Ctx& c, EconomyState& st, Fn fn) {
+    MovementState& m = c.ts.movement_shell;
+    const auto swap = [&st, &m] {
+        std::swap(st.ships, m.ships);
+        std::swap(st.players, m.players);
+        std::swap(st.leaders, m.leaders);
+        std::swap(st.colonies, m.colonies);
+        std::swap(st.planets, m.planets);
+        std::swap(st.rng, m.rng);
+        std::swap(st.num_ships, m.num_ships);
+        std::swap(st.num_colonies, m.num_colonies);
+    };
+    m.num_stars = c.ts.num_stars;
+    m.num_players = c.ts.num_players;
+    std::copy(st.stars.bytes().begin(), st.stars.bytes().end(), m.stars.bytes().begin());
+    swap();
+    Movement mv(m, c.r.movement, c.r.leaders);
+    fn(mv);
+    swap();
+    for (const auto& e : m.effects) {
+        std::vector<std::int64_t> row{static_cast<std::int64_t>(e.kind)};
+        row.insert(row.end(), e.v.begin(), e.v.end());
+        c.effect("movement", std::move(row));
+    }
+    m.effects.clear();
+}
+
+// Research on the battle step's tables (the player table and the generator are lent for the call).
+template <class Fn>
+void with_research_tables(Ctx& c, EconomyState& st, Fn fn) {
+    ResearchState& r = c.ts.research_shell;
+    std::swap(r.players, st.players);
+    std::swap(r.rng, st.rng);
+    {
+        Research res(r, c.r.research);
+        fn(res);
+    }
+    std::swap(r.rng, st.rng);
+    std::swap(r.players, st.players);
+}
+
+// A technology captured with a colony (0xE4204 on the battle step's tables): the player record part
+// (Research::gain_app), then the side effects the original runs inside the routine: the design refresh and the empire
+// speed and range for most technologies, the star masks of every star for four of them; the colony recalculation of
+// the empire (0xE2D72) is an effect, as in the rest of the battle step. The research bookkeeping of the original runs
+// after the side effects, here before them (no draws in between with Tactical Combat off).
+void battle_gain_tech(Ctx& c, EconomyState& st, ColonyLoss& loss, int player, int app) {
+    TurnState& ts = c.ts;
+    bool ok = true;
+    with_research_tables(c, st, [player, app, &ok](Research& r) { ok = r.gain_app(player, app); });
+    if (!ok) {
+        c.fail("research", "a technology gain the original would not leave");
+    }
+    for (const auto& e : ts.research_shell.effects) {
+        c.effect("research", {static_cast<std::int64_t>(e.kind), e.player, e.value});
+        if (e.kind == ResearchEffectKind::recalc_design_lists) {
+            std::swap(ts.players, st.players);
+            std::swap(ts.ships, st.ships);
+            std::swap(ts.rng, st.rng);
+            design_update(c, e.player);
+            std::swap(ts.rng, st.rng);
+            std::swap(ts.ships, st.ships);
+            std::swap(ts.players, st.players);
+            with_movement_tables(c, st, [](Movement& m) { m.update_empires(); });
+        } else if (e.kind == ResearchEffectKind::all_colonies_update) {
+            for (int s = ts.num_stars - 1; s >= 0; --s) {
+                loss.star_masks(s);
+            }
+        }
+    }
+    ts.research_shell.effects.clear();
+}
+
+ColonyAttackRules colony_rules(const Ctx& c) {
+    return ColonyAttackRules{&c.r.economy, &c.r.combat, &c.r.design, &c.r.ai, &c.r.leaders};
+}
+
+// The routines of other areas the colony attack calls, on the battle step's tables.
+ColonyAttackEnv colony_env(Ctx& c, Ai& ai, AiFleets& fl, EconomyState& st, ColonyLoss*& loss) {
+    TurnState& ts = c.ts;
+    ColonyAttackEnv e;
+    e.colony_calculation = [&ai](int colony) { ai.colony_calculation(colony); };
+    e.remove_ship = [&fl](int ship) { fl.remove_campaign_ship(ship); };
+    e.officer_pool = [&fl](int l) { fl.officer_to_pool(l); };
+    e.officer_remove = [&fl](int l) { fl.officer_dismiss(l); };
+    e.relations = [&c, &st](int amount, int a, int b, int kind, int star, int flag) {
+        battle_relations(c, st, amount, a, b, kind, star, flag);
+    };
+    e.make_peace = [&c, &ts, &st](int a, int b) {
+        std::swap(ts.diplomacy.core.players, st.players);
+        {
+            Diplomacy d(ts.diplomacy, c.r.diplomacy, c.r.research);
+            d.make_peace(a, b);
+        }
+        std::swap(ts.diplomacy.core.players, st.players);
+    };
+    e.may_get_tech = [&c, &st](int player, int app) {
+        bool may = false;
+        with_research_tables(c, st, [player, app, &may](Research& r) { may = r.may_get(player, app); });
+        return may;
+    };
+    e.gain_tech = [&c, &st, &loss](int player, int app) {
+        if (loss != nullptr) {
+            battle_gain_tech(c, st, *loss, player, app);
+        }
+    };
+    e.range_ok = [&c, &st](int star, int player, int range) {
+        bool ok = false;
+        with_movement_tables(c, st, [&](Movement& m) { ok = m.range_ok(star, player, range); });
+        return ok;
+    };
+    e.recompute_etas = [&c, &st](int skip) {
+        with_movement_tables(c, st, [&c, skip](Movement& m) {
+            if (!m.recompute_etas(skip)) {
+                c.fail("movement", "a trip loop the original would not leave");
+            }
+        });
+    };
+    e.tactical_bombardment = [&c, &ts](const std::vector<int>&, int, BombRecord& rec) {
+        c.effect("battles", {14, rec[1]});
+        ts.notes.emplace_back("the tactical bombardment of colony " + std::to_string(rec[1]) +
+                              " (Tactical Combat on) is not ported: no bomb hits");
+    };
+    e.human_choice = [&c, &ts, &st](const ColonyChoice& q) {
+        return c.hooks.colony_choice ? c.hooks.colony_choice(ts, st, q) : -1;
+    };
+    e.message = [&c](int planet, int cause, int leader, int outpost, int owner) {
+        c.effect("battles", {11, planet, cause, leader, outpost, owner});
+    };
+    e.monster_update = [&c](int side, int x, int other) { c.effect("battles", {6, side, x, other}); };
+    e.antaran_restock = [&c](int hull) { c.effect("battles", {12, hull}); };
+    e.screen = [&c](const char* what, int a, int b) {
+        const std::string w = what;
+        const int code = w == "bombing"         ? 1
+                         : w == "ground"        ? 2
+                         : w == "captured_tech" ? 3
+                         : w == "monster_clip"  ? 4
+                                                : 5;
+        c.effect("battles", {13, code, a, b});
+    };
+    return e;
 }
 
 // The tactical battle with AUTO on the tables of the battle step (see run_tactical_battle).
@@ -728,22 +876,22 @@ std::optional<int> tactical_auto(Ctx& c, Ai& ai, AiFleets& fl, EconomyState& st,
         std::swap(ls.leaders, st.leaders);
         std::swap(ls.players, st.players);
     };
-    env.bio_penalty = [&c, &ts](int attacker, int star, int lost) {
-        c.effect("battles", {11, attacker, star, lost});
-        ts.notes.emplace_back("the biological weapon penalty after a tactical battle is not ported");
-    };
-    env.building_lost = [&c, &ts](int colony, int kind) {
+    ColonyLoss* loss_ptr = nullptr;
+    const ColonyAttackRules rules = colony_rules(c);
+    const ColonyAttackEnv cae = colony_env(c, ai, fl, st, loss_ptr);
+    ColonyLoss loss(st, rules, cae);
+    loss_ptr = &loss;
+    env.bio_penalty = [&loss](int attacker, int star, int lost) { loss.biological_penalty(attacker, star, lost); };
+    env.building_lost = [&c, &loss](int colony, int kind) {
         c.effect("battles", {4, colony, kind});
-        ts.notes.emplace_back("colony " + std::to_string(colony) +
-                              " lost a defence building in a battle: its recalculation is not ported");
+        loss.remove_building(colony, kind);
     };
-    env.destroy_colony = [&c, &ts](int colony) {
-        c.effect("battles", {5, colony});
-        ts.notes.emplace_back("colony " + std::to_string(colony) + " was destroyed in a battle: not ported");
+    env.destroy_colony = [&c, &loss](int colony) {
+        c.effect("battles", {5, colony, 1});
+        loss.destroy_colony(colony, 1);
     };
     env.monster = [&c](int side, int, int other) { c.effect("battles", {6, side, other}); };
     env.antaran = [&c](int hull, bool defence) { c.effect("battles", {7, hull, defence ? 1 : 0}); };
-    (void)ai;
     TacticalSetup setup = tactical_setup(st, f, tc, env);
     if (!setup.unsupported.empty()) {
         if (why != nullptr) {
@@ -800,15 +948,19 @@ void battle_step(Ctx& c) {
         ce.refresh_ship = [&ai](int ship) { ai.refresh_strategic_ship(ship); };
         ce.design_structure = [&ai](int ship) { return ai.ship_design_structure(ship); };
         ce.officer_level = [&ai](int l) { return ai.economy().officer_level(l); };
-        ce.building_lost = [&c, &ts](int colony, int kind) {
+        ColonyLoss* loss_ptr = nullptr;
+        const ColonyAttackRules rules = colony_rules(c);
+        const ColonyAttackEnv cae = colony_env(c, ai, fl, st, loss_ptr);
+        ColonyLoss loss(st, rules, cae);
+        loss_ptr = &loss;
+        ce.building_lost = [&c, &loss](int colony, int kind) {
             c.effect("battles", {4, colony, kind});
-            ts.notes.emplace_back("colony " + std::to_string(colony) +
-                                  " lost a defence building in a battle: its recalculation is not ported");
+            loss.remove_building(colony, kind);
         };
         ce.message = [&c](int, int, int star, int flags, int result) { c.effect("battles", {3, star, flags, result}); };
-        ce.destroy_colony = [&c, &ts](int colony) {
-            c.effect("battles", {5, colony});
-            ts.notes.emplace_back("colony " + std::to_string(colony) + " was destroyed in a battle: not ported");
+        ce.destroy_colony = [&c, &loss](int colony) {
+            c.effect("battles", {5, colony, 1});
+            loss.destroy_colony(colony, 1);
         };
         ce.monster = [&c](int side, int, int other) { c.effect("battles", {6, side, other}); };
         ce.antaran = [&c](int hull, bool defence) { c.effect("battles", {7, hull, defence ? 1 : 0}); };
@@ -848,9 +1000,11 @@ void battle_step(Ctx& c) {
                                   " was fought by the auto-resolve (" + why + ")");
             return strategic(f);
         };
-        be.colony_beaten = [&c, &ts](const std::vector<int>&, int, int colony, int result) {
-            c.effect("battles", {2, colony, result});
-            ts.notes.emplace_back("the attack on beaten colony " + std::to_string(colony) + " is not ported");
+        be.colony_beaten = [&c, &ts, &st, &rules, &cae, &ce](const std::vector<int>& fleet, int colony,
+                                                             BattlePresence& presence, int star) {
+            c.effect("battles", {2, colony, fleet.empty() ? -1 : st.ships.i8(fleet.front(), 0x63)});
+            ColonyAttack attack(st, rules, cae, ce, ts.num_stars, ts.options.tactical_combat_off);
+            attack.run(fleet, static_cast<int>(fleet.size()), colony, presence, star);
         };
         be.orion_leader = [&c](int empire) { c.effect("battles", {8, empire}); };
         BattleSearch bs(st, ts.num_stars, ts.options.tactical_combat_off, ts.game_mode, be);

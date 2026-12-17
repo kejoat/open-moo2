@@ -670,7 +670,7 @@ int BattleSearch::one_battle(int star, int attacker, int side, int planet, int f
                 }
             }
             if (colony != -1 && s_.colonies.i8(colony, kCoOwner) != -1) {
-                env_.colony_beaten(fa, static_cast<int>(fa.size()), colony, r);
+                env_.colony_beaten(fa, colony, presence, star);
             }
         }
     }
@@ -918,8 +918,13 @@ int TechLookups::hull_special(int p, int hull) const {
 }
 
 // ---- the auto-resolve battle on the campaign tables ---------------------------------------------------------------
-int campaign_strategic_combat(EconomyState& st, const BattleFight& f, int num_stars, int tactical_off,
-                              const CombatRules& combat, const DesignRules& design, const CampaignCombatEnv& env) {
+namespace {
+
+// The auto-resolve routines on the campaign tables of `st`: the tables move into a CombatState while `fn(combat,
+// state)` runs and back afterwards; the campaign routines the combat calls get them lent back.
+template <class Fn>
+int with_campaign_combat(EconomyState& st, int num_stars, int tactical_off, const CombatRules& combat,
+                         const DesignRules& design, const CampaignCombatEnv& env, Fn fn) {
     std::array<int, kLeaderSlotCount> levels{};
     for (int l = 0; l < kLeaderSlotCount; ++l) {
         levels[static_cast<std::size_t>(l)] = env.officer_level(l);
@@ -961,10 +966,11 @@ int campaign_strategic_combat(EconomyState& st, const BattleFight& f, int num_st
     c.hooks.best_beam_attack = [&tech](int p) { return tech.attack(p); };
     c.hooks.hull_special = [&tech](int p, int hull) { return tech.hull_special(p, hull); };
     c.hooks.ship_prepare = [&lend, &env](int ship) { lend([&] { env.refresh_ship(ship); }); };
-    // The removal routine keeps the caller's ECX, which holds 40 at every call of the battle.
-    c.hooks.remove_building = [&cs, &env](int colony, int kind) {
+    // The removal routine (0x145EA, with the colony recalculation: env.building_lost on the campaign tables) keeps
+    // the caller's ECX, which holds 40 at every call of the battle.
+    c.hooks.remove_building = [&cs, &env, &lend](int colony, int kind) {
         cs.colony_tab.w8(colony, kCoBuildings + kind, 0);
-        env.building_lost(colony, kind);
+        lend([&] { env.building_lost(colony, kind); });
         return 40;
     };
     StrategicHooks& h = c.strategic;
@@ -1003,10 +1009,51 @@ int campaign_strategic_combat(EconomyState& st, const BattleFight& f, int num_st
     h.destroy_colony = [&lend, &env](int colony) { lend([&] { env.destroy_colony(colony); }); };
     h.kill_antaran_defence = [&env](int hull) { env.antaran(hull, true); };
     h.kill_antaran_offence = [&env](int hull) { env.antaran(hull, false); };
-    const int r = c.strategic_combat(f.fa, static_cast<int>(f.fa.size()), f.fd, static_cast<int>(f.fd.size()), f.star,
-                                     f.colony, 0, 0);
+    const int r = fn(c, cs);
     swap_tables();
     return r;
+}
+
+}  // namespace
+
+int campaign_strategic_combat(EconomyState& st, const BattleFight& f, int num_stars, int tactical_off,
+                              const CombatRules& combat, const DesignRules& design, const CampaignCombatEnv& env) {
+    return with_campaign_combat(st, num_stars, tactical_off, combat, design, env, [&f](Combat& c, CombatState&) {
+        return c.strategic_combat(f.fa, static_cast<int>(f.fa.size()), f.fd, static_cast<int>(f.fd.size()), f.star,
+                                  f.colony, 0, 0);
+    });
+}
+
+int campaign_bombardment(EconomyState& st, const std::vector<int>& fleet, int n, int colony, int num_stars,
+                         int tactical_off, const CombatRules& combat, const DesignRules& design,
+                         const CampaignCombatEnv& env) {
+    return with_campaign_combat(st, num_stars, tactical_off, combat, design, env,
+                                [&fleet, n, colony](Combat& c, CombatState& cs) {
+                                    cs.colony_slot = colony;
+                                    cs.attacker_player = fleet.empty() ? 0 : cs.ship_tab.i8(fleet.front(), kShOwner);
+                                    cs.defender_count = 0;
+                                    cs.count = 1;
+                                    cs.attacker_count = n;
+                                    cs.defender_player = cs.colony_tab.i8(colony, kCoOwner);
+                                    cs.colony_flags = 0;
+                                    c.q_load_side(fleet, n, 0, 0, 0);
+                                    c.q_load_side(fleet, 0, 0, 0, 0);
+                                    // Three volleys of every record against the planet (the colony's own bases
+                                    // included), unless the planet's damage passes 30000 (which the capped damage never
+                                    // does).
+                                    for (int round = 0; round < 3; ++round) {
+                                        for (int i = 1; i < s16v(cs.count); ++i) {
+                                            (void)c.q_missiles(i, 0);
+                                            (void)c.q_beams(i, 0);
+                                            c.q_bombs(i);
+                                            if (cs.q.i16(0, qf::damage) > 30000) {
+                                                round = 6;
+                                                break;
+                                            }
+                                        }
+                                    }
+                                    return cs.q.i16(0, qf::damage) / 40;
+                                });
 }
 
 }  // namespace openmoo2::sim

@@ -87,6 +87,8 @@ public:
     void all_colony_calculations();
     // One colony's step (food, industry, research, BC, upkeep, pollution, morale).
     void colony_pass(int c);
+    // The effective planet type of a colony (+0xE2) and +0xE0 (0xE1CED; also run after a lost building).
+    void environment(int c);
     // Colony slots the pass visits, highest first: owner set and +6 clear.
     [[nodiscard]] std::vector<int> live_colonies() const;
 
@@ -173,7 +175,6 @@ private:
     [[nodiscard]] bool colony_event(int rec, int c) const { return event_active(rec) && event_target(rec) == c; }
     [[nodiscard]] int pop_base(int c, int job, int race) const;
     [[nodiscard]] int job_output(int c, int job) const;
-    void environment(int c);
     [[nodiscard]] int mixed_race_penalty(int c) const;
     void morale(int c);
     void upkeep_groups(int c, bool food);

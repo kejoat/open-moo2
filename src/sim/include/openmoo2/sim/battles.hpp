@@ -7,9 +7,8 @@
 // through a hook) and the bookkeeping after it (retreats, lost transports, the presence marks the star discoveries
 // read). Pure integer code in the original's order on the original's record layout, no I/O (ADR 0005).
 //
-// Routines of other areas are functions of BattleEnv: the AI's strength estimates, ship and officer removal, and
-// what is not ported yet (the attack on a beaten colony, colony destruction, the colony recalculation after a lost
-// defence building, the monster and Antaran bookkeeping); the turn loop wires them.
+// Routines of other areas are functions of BattleEnv: the AI's strength estimates, ship and officer removal, the
+// attack on a beaten colony (colony_attack.hpp), the monster and Antaran bookkeeping; the turn loop wires them.
 #include <array>
 #include <cstdint>
 #include <functional>
@@ -78,9 +77,10 @@ struct BattleEnv {
     // place (the defenders only when the battle goes past its no-battle shortcut), and what follows the battle reads
     // them.
     std::function<int(BattleFight&)> tactical = [](BattleFight&) { return 0; };
-    // after the battle, not ported: the attacker beat a colony (bombing, invasion: fleet, count, colony, result)
-    std::function<void(const std::vector<int>&, int, int, int)> colony_beaten = [](const std::vector<int>&, int, int,
-                                                                                   int) {};
+    // after the battle: the attacker's ships in orbit beat the colony (bombing, invasion, ...: ColonyAttack in
+    // colony_attack.hpp); the presence tables of the step and the star are passed on
+    std::function<void(const std::vector<int>& fleet, int colony, BattlePresence& presence, int star)> colony_beaten =
+        [](const std::vector<int>&, int, BattlePresence&, int) {};
     std::function<void(int empire)> orion_leader = [](int) {};  // the guardian of the extra star was beaten
     std::function<void(int empire)> eliminate = [](int) {};     // an empire without colonies leaves the game
 };
@@ -194,5 +194,12 @@ struct CampaignCombatEnv {
 // battle and back afterwards; the generator is the state's.
 int campaign_strategic_combat(EconomyState& state, const BattleFight& fight, int num_stars, int tactical_off,
                               const CombatRules& combat, const DesignRules& design, const CampaignCombatEnv& env);
+
+// The bombardment of a beaten colony with Tactical Combat off (0x4257E): the auto-resolve records of the fleet's
+// warships and of the colony, then three volleys (missiles, beams, bombs) of every record against the planet. Returns
+// the planet's damage / 40, the number of bomb hits.
+int campaign_bombardment(EconomyState& state, const std::vector<int>& fleet, int n, int colony, int num_stars,
+                         int tactical_off, const CombatRules& combat, const DesignRules& design,
+                         const CampaignCombatEnv& env);
 
 }  // namespace openmoo2::sim

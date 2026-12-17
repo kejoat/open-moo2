@@ -1,0 +1,546 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+// The winner of a battle against a colony (0xE87D2, docs/re/combat.md 7h, issue #187): outposts are destroyed, monster
+// sides bomb, a human attacker chooses (hook), a computer attacker takes the colony by mind control, accepts a
+// surrender, bombs it down to an invasion that will succeed, destroys it with the planet-destroying weapon, and invades
+// with the transports in orbit. Ported in the original's order (addresses in the comments).
+#include "openmoo2/sim/colony_attack.hpp"
+
+#include <cstdint>
+#include <string>
+
+namespace openmoo2::sim {
+
+namespace {
+
+constexpr int kCoOwner = 0, kCoPlanet = 2, kCoOutpost = 6, kCoPopulation = 0xA, kCoPops = 0xC;
+constexpr int kPlStar = 2, kPlKind = 4, kPlType = 8, kPlFood = 0xB, kPlSpecial = 0xF;
+constexpr int kStSpecial = 0x28, kStMasks = 0x38, kStSurrender = 0x67;
+constexpr int kPyControl = 0x28, kPyRange = 0x324, kPyMindPick = 0x8B8, kPyHome = 0x29;
+constexpr int kLdKind = 0x23, kLdSkills = 0x26, kLdLocation = 0x35, kLdState37 = 0x37, kLdState = 0x39, kLdOwner = 0x3A;
+constexpr int kShHull = 0x10, kShKind = 0x11, kShWeapons = 0x1C, kShOwner = 0x63, kShMode = 0x64, kShStar = 0x65;
+constexpr int kHuman = 0x64;
+constexpr int kConverterWeapon = 0x26;  // the planet-destroying weapon
+constexpr int kRelationsBattle = -10000, kRelationsKind = 10;
+
+int s16(int v) {
+    return static_cast<std::int16_t>(static_cast<std::uint16_t>(v));
+}
+int rec16(const BombRecord& r, int off) {
+    return static_cast<std::int16_t>(r[static_cast<std::size_t>(off)] | (r[static_cast<std::size_t>(off) + 1] << 8));
+}
+void set16(BombRecord& r, int off, int v) {
+    r[static_cast<std::size_t>(off)] = static_cast<std::uint8_t>(v & 0xFF);
+    r[static_cast<std::size_t>(off) + 1] = static_cast<std::uint8_t>((v >> 8) & 0xFF);
+}
+int block16(const ground::Block& b, int off) {
+    return s16(ground::word(b, off));
+}
+void block_set16(ground::Block& b, int off, int v) {
+    b[static_cast<std::size_t>(off)] = static_cast<std::uint8_t>(v & 0xFF);
+    b[static_cast<std::size_t>(off) + 1] = static_cast<std::uint8_t>((v >> 8) & 0xFF);
+}
+
+// the per-star presence bytes: +7 = colonies of the empire at the star
+void colony_count_add(std::uint8_t* row, int empire, int d) {
+    if (empire >= 0 && empire < 8) {
+        auto& b = row[static_cast<std::size_t>(empire * kBattlePresenceBytes + 7)];
+        b = static_cast<std::uint8_t>(b + d);
+    }
+}
+
+}  // namespace
+
+ColonyAttack::ColonyAttack(EconomyState& state, const ColonyAttackRules& rules, const ColonyAttackEnv& env,
+                           const CampaignCombatEnv& combat_env, int num_stars, int tactical_off)
+    : ColonyLoss(state, rules, env), cenv_(combat_env), num_stars_(num_stars), tactical_off_(tactical_off) {}
+
+// ---- 0x4267B
+// ---------------------------------------------------------------------------------------------------------
+void ColonyAttack::bombardment(BombRecord& rec) {
+    const int star = s_.planets.u8(col_planet(rec[1]), kPlStar);
+    std::vector<int> list;
+    for (int i = 0; i < kShipSlotCount; ++i) {  // every slot of the table, as the original
+        if (s_.ships.u16(i, kShStar) == star && s_.ships.u8(i, kShKind) == 0 && s_.ships.u8(i, kShMode) == 0 &&
+            s_.ships.u8(i, kShOwner) == rec[0]) {
+            list.push_back(i);
+        }
+    }
+    if (tactical_off_ == 1) {
+        const int hits = campaign_bombardment(s_, list, static_cast<int>(list.size()), rec[1], num_stars_,
+                                              tactical_off_, *r_.combat, *r_.design, cenv_);
+        rec[2] = 1;
+        rec[5] = 0;
+        set16(rec, 6, 0);
+        set16(rec, 3, hits);
+    } else {
+        env_.tactical_bombardment(list, static_cast<int>(list.size()), rec);
+    }
+}
+
+// ---- small tests of the attack
+// ----------------------------------------------------------------------------------------
+bool ColonyAttack::converter_in_orbit(const std::vector<int>& fleet, int n) const {
+    for (int k = n - 1; k >= 0; --k) {
+        const int ship = fleet.at(static_cast<std::size_t>(k));
+        if (s_.ships.u8(ship, kShMode) != 0) {
+            continue;
+        }
+        for (int w = 0; w < 8; ++w) {  // 0x58270
+            if (s_.ships.u16(ship, kShWeapons + 8 * w) == kConverterWeapon) {
+                return true;
+            }
+        }
+    }
+    return false;
+}
+
+int ColonyAttack::enemy_stars_in_range(int attacker, int defender) {
+    int n = 0;
+    for (int st = num_stars_ - 1; st >= 0; --st) {
+        if (((s_.stars.u8(st, kStMasks) >> (defender & 31)) & 1) != 0 &&
+            env_.range_ok(st, attacker, s_.players.i16(attacker, kPyRange))) {
+            ++n;
+        }
+    }
+    return n;
+}
+
+int ColonyAttack::stars_of(int player) const {
+    int n = 0;
+    for (int st = num_stars_ - 1; st >= 0; --st) {
+        n += (s_.stars.u8(st, kStMasks) >> (player & 31)) & 1;
+    }
+    return n;
+}
+
+bool ColonyAttack::owns_transports(int player) const {
+    for (int i = s_.num_ships - 1; i >= 0; --i) {
+        if (s_.ships.i8(i, kShOwner) == player && s_.ships.u8(i, kShKind) == 2 && s_.ships.i8(i, kShMode) < 5) {
+            return true;
+        }
+    }
+    return false;
+}
+
+bool ColonyAttack::leader_with_skill_at(int player, int skill, int star) const {
+    const auto mask = static_cast<std::uint32_t>(r_.leaders->skills[static_cast<std::size_t>(skill)][1]);
+    const auto& ld = s_.leaders;
+    for (int l = 0; l < 0x43; ++l) {
+        if (ld.i8(l, kLdOwner) != s16(player) || ld.u8(l, kLdState) != 1 || ld.u8(l, kLdState37) != 0) {
+            continue;
+        }
+        const bool here = (ld.u8(l, kLdKind) == 0 && s_.ships.u16(ld.i16(l, kLdLocation), kShStar) == star) ||
+                          (ld.u8(l, kLdKind) == 1 && ld.u16(l, kLdLocation) == star);
+        if (here && (ld.u32(l, kLdSkills) & mask) != 0) {  // 0x9467D
+            return true;
+        }
+    }
+    return false;
+}
+
+// 0xC622A: an empire with the race pick +0x8B8 and a ship of hull class 2 or more in orbit takes a colony of an empire
+// without it, unless one of the owner's officers at the star has skill 0 (the original asks twice for the same skill).
+bool ColonyAttack::mind_control_possible(int attacker, int colony) const {
+    if (s_.players.u8(attacker, kPyMindPick) == 0) {
+        return false;
+    }
+    const int star = s_.planets.u8(col_planet(colony), kPlStar);
+    bool ship = false;
+    for (int i = 0; i < kShipSlotCount && !ship; ++i) {  // 0xC60E9
+        ship = s_.ships.u16(i, kShStar) == star && s_.ships.u8(i, kShMode) == 0 &&
+               s_.ships.i8(i, kShOwner) == s16(attacker) && s_.ships.u8(i, kShHull) >= 2;
+    }
+    if (!ship) {
+        return false;
+    }
+    const int owner = s_.colonies.i8(colony, kCoOwner);
+    if (leader_with_skill_at(owner, 0, star) || leader_with_skill_at(owner, 0, star)) {
+        return false;
+    }
+    return s_.players.u8(owner, kPyMindPick) == 0;
+}
+
+// 0xE4A09: the defender may give up the star (not its home star, no surrender mark yet, the star in the attacker's
+// supply range, and the defender has colonies at another star).
+bool ColonyAttack::may_surrender(int star, int defender, int attacker) {
+    const int home = s_.players.i16(defender, kPyHome);
+    if (home != -1 && s_.planets.u8(home, kPlStar) == star) {
+        return false;
+    }
+    if (s_.stars.i8(star, kStSurrender + attacker) == defender || s_.stars.i8(star, kStSurrender + defender) != -1) {
+        return false;
+    }
+    if (!env_.range_ok(star, attacker, s_.players.i16(attacker, kPyRange))) {
+        return false;
+    }
+    for (int st = num_stars_ - 1; st >= 0; --st) {
+        if (((s_.stars.u8(st, kStMasks) >> (defender & 31)) & 1) != 0 && st != star) {
+            return true;
+        }
+    }
+    return false;
+}
+
+// 0x4B11E: the other computer empires dislike the use of biological weapons.
+void ColonyLoss::biological_penalty(int attacker, int star, int amount) {
+    if (attacker >= 8) {
+        return;
+    }
+    for (int p = 0; p < s_.num_players; ++p) {
+        if (s_.players.u8(p, kPyControl) != kHuman && p != attacker) {
+            const int v = -rnd(10);
+            env_.relations(v, attacker, p, 6, star, amount);
+        }
+    }
+}
+
+// 0xCF26E: ten trial ground fights (with the transports arriving next turn); the invasion will succeed when seven of
+// them can still be won.
+bool ColonyAttack::invasion_will_succeed(int attacker, const std::vector<int>& fleet, int n, int colony,
+                                         const std::uint8_t* row) {
+    ground::Block a{}, b{};
+    invasion_info(fleet, n, colony, a, b);
+    const int arriving = s16(row[static_cast<std::size_t>(attacker * kBattlePresenceBytes + 8)] |
+                             (row[static_cast<std::size_t>(attacker * kBattlePresenceBytes + 9)] << 8));
+    if (arriving > 0) {
+        block_set16(a, 0xC, block16(a, 0xC) + arriving * 4);
+        a[0x16] = 1;
+        block_set16(a, 0xC, block16(a, 0xC) - 2);
+    }
+    if (block16(a, 0xC) <= 0) {
+        return false;
+    }
+    const ground::Block keep_a = a, keep_b = b;
+    int left = 10, wins = 0;
+    while (left > 0 && wins < 7 && left + wins >= 7) {
+        --left;
+        while (a[0x16] < 4 && b[0x16] < 4) {  // 0xEC601
+            ground::fight_round(s_.rng, a, b);
+        }
+        if (a[0x16] < 4) {
+            ++wins;
+        }
+        a = keep_a;
+        b = keep_b;
+    }
+    return wins >= 7;
+}
+
+// ---- 0xED48B with 0xECE05 ------------------------------------------------------------------------------------------
+void ColonyAttack::landing(const ground::Block& a, const std::vector<int>& fleet) {
+    auto& col = s_.colonies;
+    int troops = s16(block16(a, 0xC) - 1);
+    const int c = block16(a, 0x1A);
+    const int limit = infantry_limit(c);
+    col.w16(c, 0x130, 1);
+    for (int k = block16(a, 0x20) - 1; k >= 0; --k) {
+        const int ship = fleet.at(static_cast<std::size_t>(k));
+        if (s_.ships.u8(ship, kShKind) != 2) {
+            continue;
+        }
+        if (troops < 4) {
+            env_.remove_ship(ship);
+        } else {
+            troops = s16(troops - 4);
+        }
+    }
+    col.w16(c, 0x130, col.i16(c, 0x130) + troops);
+    if (col.i16(c, 0x130) >= limit) {
+        col.w16(c, 0x130, limit);
+    }
+    star_masks(s_.planets.u8(col_planet(c), kPlStar));
+}
+
+void ColonyAttack::invade(const std::vector<int>& fleet, int n, int colony, InvasionResult& out) {
+    ground::Block a{}, b{};
+    invasion_info(fleet, n, colony, a, b);
+    out.attacker = a;
+    out.defender = b;
+    out.seed = s_.rng.seed();  // the ground combat screen replays the fight from here
+    out.tech_count = 0;
+    while (a[0x16] < 4 && b[0x16] < 4) {
+        ground::fight_round(s_.rng, a, b);
+    }
+    if (a[0x16] < 4) {
+        change_owner(colony, block16(a, 0), &out);
+        landing(a, fleet);
+    } else {
+        s_.colonies.w16(colony, 0x132, block16(b, 0xA));
+        s_.colonies.w16(colony, 0x130, block16(b, 0xC));
+        for (int k = n - 1; k >= 0; --k) {
+            if (s_.ships.u8(fleet.at(static_cast<std::size_t>(k)), kShKind) == 2) {
+                env_.remove_ship(fleet.at(static_cast<std::size_t>(k)));
+            }
+        }
+    }
+}
+
+// ---- 0xE87D2
+// ---------------------------------------------------------------------------------------------------------
+void ColonyAttack::run(const std::vector<int>& fleet, int n, int colony, BattlePresence& presence, int star) {
+    if (fleet.empty() || n <= 0) {
+        s_.notes.emplace_back("colony attack without ships in orbit");
+        return;
+    }
+    rec_.fill(0);  // the original's buffer is cleared for every battle
+    inv_ = InvasionResult{};
+    std::uint8_t* row = presence.player.at(static_cast<std::size_t>(star)).data();
+    const int attacker = s_.ships.i8(fleet.front(), kShOwner);
+    const int colony_star = s_.planets.u8(col_planet(colony), kPlStar);
+    const int defender = s_.colonies.i8(colony, kCoOwner);
+    if (s_.colonies.u8(colony, kCoOutpost) != 0) {  // an outpost is simply gone
+        destroy_colony(colony, 1);
+        colony_count_add(row, defender, -1);
+    } else if (attacker >= 8) {
+        // monster sides and side 8 bomb
+        if (attacker >= 10 && attacker <= 14) {
+            env_.monster_update(attacker, col_planet(colony), -1);
+        }
+        rec_[0] = static_cast<std::uint8_t>(attacker);
+        rec_[1] = static_cast<std::uint8_t>(colony);
+        if (attacker == 10) {
+            set16(rec_, 3, 0x14);  // overwritten by the bombardment (the original's leftover)
+            set16(rec_, 6, 0);
+        }
+        bombardment(rec_);
+        apply_bomb_hits(rec_);
+        if (human(defender) && rec_[0x41] != 0) {
+            if (attacker == 10) {
+                env_.screen("monster_clip", colony, attacker);
+                if (rec_[0x42] == 0) {  // the planet turns barren
+                    const int planet = col_planet(colony);
+                    s_.planets.w8(planet, kPlType, 0);
+                    s_.planets.w8(planet, kPlFood, 0);
+                    econ_.environment(colony);
+                    population_limits(colony);
+                    env_.colony_calculation(colony);
+                }
+            }
+            env_.screen("bombing", colony, attacker);
+        }
+        if (rec_[0x42] != 0) {
+            destroy_colony(colony, 1);
+        }
+    } else if (human(attacker)) {
+        human_attacker(fleet, n, colony, row);
+    } else {
+        computer_attacker(fleet, n, colony, row);
+    }
+    if (attacker == 8) {  // the Antaran raiders leave
+        for (int k = n - 1; k >= 0; --k) {
+            env_.antaran_restock(s_.ships.u8(fleet.at(static_cast<std::size_t>(k)), kShHull));
+            env_.remove_ship(fleet.at(static_cast<std::size_t>(k)));
+        }
+        auto& np = presence.nonplayer.at(static_cast<std::size_t>(colony_star));
+        np = static_cast<std::uint8_t>(np & 0xFE);
+    }
+}
+
+void ColonyAttack::human_attacker(const std::vector<int>& fleet, int n, int colony, std::uint8_t* row) {
+    const int attacker = s_.ships.i8(fleet.front(), kShOwner);
+    const int defender = s_.colonies.i8(colony, kCoOwner);
+    const int colony_star = s_.planets.u8(col_planet(colony), kPlStar);
+    // what the popup shows: the bombs of a trial bombardment (draws), the planet-destroying weapon, the troops
+    BombRecord trial{};
+    trial[0] = static_cast<std::uint8_t>(attacker);
+    trial[1] = static_cast<std::uint8_t>(colony);
+    bombardment(trial);
+    const int bombs = rec16(trial, 3) + rec16(trial, 6);
+    const bool converter = converter_in_orbit(fleet, n);
+    invasion_info(fleet, n, colony, inv_.attacker, inv_.defender);
+    ColonyChoice q{colony, attacker, 1, bombs, block16(inv_.attacker, 0xC), converter};
+    int choice = env_.human_choice(q);
+    for (bool done = false; !done;) {
+        switch ((choice + 1) & 0xFFFF) {
+            case 0:  // leave it
+                done = true;
+                break;
+            case 2: {  // destroy the planet
+                const int planet = col_planet(colony);
+                const int pop = s_.colonies.u8(colony, kCoPopulation);
+                destroy_colony(colony, 2);
+                env_.screen("planet_destroyed_clip", colony, attacker);
+                colony_count_add(row, defender, -1);
+                s_.planets.w8(planet, kPlKind, 1);
+                if (s_.planets.u8(planet, kPlSpecial) != 0) {
+                    s_.planets.w8(planet, kPlSpecial, 0);
+                    s_.stars.w8(s_.planets.u8(planet, kPlStar), kStSpecial, 0);
+                }
+                env_.relations(kRelationsBattle, attacker, defender, kRelationsKind, colony_star, pop);
+                done = true;
+                break;
+            }
+            case 3: {  // bomb; the popup that follows applies the hits (stand-in: as 0xDD2F2) and asks again
+                rec_.fill(0);
+                rec_[0] = static_cast<std::uint8_t>(attacker);
+                rec_[1] = static_cast<std::uint8_t>(colony);
+                bombardment(rec_);
+                invasion_info(fleet, n, colony, inv_.attacker, inv_.defender);
+                apply_bomb_hits(rec_);
+                q.stage = 2;
+                q.bombs = 0;
+                q.troops = block16(inv_.attacker, 0xC);
+                choice = env_.human_choice(q);
+                env_.relations(kRelationsBattle, attacker, defender, kRelationsKind, colony_star, rec16(rec_, 0xC));
+                if (rec_[0x42] != 0) {
+                    destroy_colony(colony, 1);
+                    done = true;
+                    colony_count_add(row, defender, -1);
+                } else if (block16(inv_.attacker, 0xC) == 0 && !converter && !mind_control_possible(attacker, colony)) {
+                    done = true;
+                }
+                break;
+            }
+            case 4: {  // invade
+                invade(fleet, n, colony, inv_);
+                env_.screen("ground", colony, attacker);  // replays the fight from inv_.seed and restores the state
+                if (inv_.tech_count != 0) {
+                    env_.screen("captured_tech", inv_.tech_count, inv_.planet);
+                }
+                env_.relations(kRelationsBattle, attacker, defender, kRelationsKind, colony_star, 0);
+                if (s_.colonies.i8(colony, kCoOwner) == attacker) {
+                    colony_count_add(row, attacker, 1);
+                    colony_count_add(row, defender, -1);
+                }
+                done = true;
+                break;
+            }
+            case 5: {  // mind control
+                change_owner(colony, attacker, &inv_);
+                if (inv_.tech_count != 0) {
+                    env_.screen("captured_tech", inv_.tech_count, s_.colonies.i16(colony, kCoPlanet));
+                }
+                env_.relations(kRelationsBattle, attacker, defender, kRelationsKind, colony_star,
+                               s_.colonies.u8(colony, kCoPopulation));
+                colony_count_add(row, attacker, 1);
+                colony_count_add(row, defender, -1);
+                done = true;
+                break;
+            }
+            default:  // the original's popup never answers these (it would ask forever)
+                s_.notes.emplace_back("colony attack: answer " + std::to_string(choice) +
+                                      " of the choice is not valid");
+                done = true;
+                break;
+        }
+    }
+    if (rec16(rec_, 0x3F) != 0) {
+        biological_penalty(attacker, colony_star, rec16(rec_, 0x3F));
+    }
+}
+
+void ColonyAttack::computer_attacker(const std::vector<int>& fleet, int n, int colony, std::uint8_t* row) {
+    auto& col = s_.colonies;
+    const int attacker = s_.ships.i8(fleet.front(), kShOwner);
+    const int defender = col.i8(colony, kCoOwner);
+    const int colony_star = s_.planets.u8(col_planet(colony), kPlStar);
+    if (mind_control_possible(attacker, colony)) {
+        change_owner(colony, attacker, &inv_);
+        colony_count_add(row, attacker, 1);
+        colony_count_add(row, defender, -1);
+        return;
+    }
+    const bool converter = converter_in_orbit(fleet, n);
+    bool destroyed = false, surrendered = false, own_pops = false;
+    for (int k = col.u8(colony, kCoPopulation) - 1; k >= 0; --k) {
+        own_pops = own_pops || static_cast<int>(col.u32(colony, kCoPops + 4 * k) & 0xF) == attacker;
+    }
+    rec_.fill(0);
+    rec_[0] = static_cast<std::uint8_t>(attacker);
+    rec_[1] = static_cast<std::uint8_t>(colony);
+    bombardment(rec_);
+    int bombs = rec16(rec_, 3);
+    int bio = rec16(rec_, 6);
+    if (bombs != 0 || bio != 0 || converter) {
+        if (!human(defender) && s_.difficulty >= 3 && may_surrender(colony_star, defender, attacker) &&
+            col.u8(colony, kCoPopulation) * 2 <= bombs) {
+            surrendered = true;
+        }
+        if (surrendered) {
+            s_.stars.w8(colony_star, kStSurrender + defender, attacker + 8);
+            env_.make_peace(defender, attacker);
+        } else {
+            const auto hit = [&] {
+                if (bio == 0) {
+                    const int used = bomb_hit(colony, rec_, bombs);
+                    bombs = used == 0 ? 0 : bombs - used;
+                } else {
+                    --bio;
+                    biological_hit(colony, rec_);
+                }
+            };
+            if (own_pops) {
+                // bombs fall until an invasion will succeed; a last pop of the attacker's own race is spared when
+                // the attacker has transports (or can take the colony by mind control)
+                bool success = false, stop = false;
+                do {
+                    if (invasion_will_succeed(attacker, fleet, n, colony, row)) {
+                        success = true;
+                    } else {
+                        bool spare = false;
+                        if (col.u8(colony, kCoPopulation) == 1 &&
+                            static_cast<int>(col.u32(colony, kCoPops) & 0xF) == attacker &&
+                            s_.players.u8(attacker, 0x27) != 1) {
+                            spare = owns_transports(attacker) || (s_.players.u8(attacker, kPyMindPick) != 0 &&
+                                                                  s_.players.u8(defender, kPyMindPick) == 0);
+                        }
+                        if (spare) {
+                            stop = true;
+                        } else {
+                            hit();
+                        }
+                    }
+                } while (!success && !stop && bombs + bio != 0);
+            } else if (enemy_stars_in_range(attacker, defender) >= 2 || stars_of(defender) == 1) {
+                if (converter) {
+                    destroyed = true;
+                    destroy_colony(colony, 2);
+                } else {
+                    apply_bomb_hits(rec_);
+                }
+            } else {
+                bool success = false, stop = false;
+                do {
+                    if (invasion_will_succeed(attacker, fleet, n, colony, row)) {
+                        success = true;
+                    } else if (col.u8(colony, kCoPopulation) == 1) {
+                        stop = true;
+                    } else {
+                        hit();
+                    }
+                } while (!success && !stop && bombs + bio != 0);
+            }
+            if (rec16(rec_, 0x3F) != 0) {
+                biological_penalty(attacker, colony_star, rec16(rec_, 0x3F));
+            }
+            if (human(defender) && rec_[0x41] != 0) {
+                env_.screen("bombing", colony, attacker);
+            }
+            env_.relations(kRelationsBattle, attacker, defender, kRelationsKind, colony_star, rec16(rec_, 0xC));
+            if (rec_[0x42] != 0) {
+                destroyed = true;
+                destroy_colony(colony, 1);
+            }
+        }
+    }
+    if (destroyed || surrendered) {
+        return;
+    }
+    ground::Block a{}, b{};
+    invasion_info(fleet, n, colony, a, b);  // 0xCF34C: troops in orbit
+    if (block16(a, 0xC) == 0) {
+        return;
+    }
+    invade(fleet, n, colony, inv_);
+    if (human(defender)) {
+        env_.screen("ground", colony, attacker);  // replays the fight and restores the generator
+    }
+    env_.relations(kRelationsBattle, attacker, defender, kRelationsKind, colony_star, 0);
+    if (col.i8(colony, kCoOwner) == attacker) {
+        colony_count_add(row, attacker, 1);
+        colony_count_add(row, defender, -1);
+    }
+}
+
+}  // namespace openmoo2::sim
