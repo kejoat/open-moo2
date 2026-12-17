@@ -28,6 +28,7 @@
 #include "openmoo2/sim/combat_rules.hpp"
 #include "openmoo2/sim/economy.hpp"
 #include "openmoo2/sim/galaxy_rules.hpp"
+#include "openmoo2/sim/tactical_rules.hpp"
 
 namespace openmoo2::sim {
 
@@ -38,44 +39,6 @@ inline constexpr int kTacticalCampaignShips = 500, kTacticalColonies = 250, kTac
 inline constexpr int kCampaignShipRecord = 0x81;  // colony and planet records: economy.hpp
 inline constexpr int kGridEmpty = -1, kGridLegal = 2000;
 inline constexpr int kTacticalSides = 15;  // side numbers 0..14 (players 0..7, 8 the extra opponent, monsters)
-
-// Rule values of the tactical battle beyond CombatRules, from the same rule files (combat.* and leaders.* entries).
-struct TacticalRules {
-    // The four words after the range damage table: the computer player's estimate at range 12 reads the two range
-    // tables past their end (bands 9..12 of the damage change; the to-hit change of bands 9..12 is the damage row).
-    std::array<std::int32_t, 4> range_tail{};
-    std::array<std::int32_t, 9> hit_radius{};     // by hull class: pixels within which a stack reaches a ship
-    RuleMatrix<9, 2> hull_tactical{};             // by hull class: structure points, explosion value
-    RuleMatrix<5, 25> explosion_front{};          // by explosion kind: blast front radius per frame
-    std::array<std::int32_t, 6> shield_tech{};    // technology number of shield type 1..5
-    std::array<std::int32_t, 7> drive_tech{};     // technology number of drive 1..6
-    std::array<std::int32_t, 6> computer_tech{};  // technology number of computer 1..5
-    std::array<std::int32_t, 6> officer_level{};  // experience at which officer level 0..5 starts
-    std::int32_t no_famous_leader = 0;            // a leader that never counts as famous
-
-    [[nodiscard]] static Expected<TacticalRules, std::string> from_rule_file(const RuleFile& file);
-};
-
-// Width and frame count of the explosion pictures by kind 0..4 (the player's own graphics, read by the caller): the
-// blast radius is half the width, and with the effects on the animation runs over the frames (Q8).
-struct EffectPicture {
-    int width = 0;
-    int frames = 0;
-};
-using EffectPictures = std::array<EffectPicture, 5>;
-
-// Rule options of the tactical battle (ADR 0006; off = the original 1.31 behaviour, docs/re/original-bugs.md Q8, Q9).
-struct TacticalOptions {
-    // fix.combat.explosion_draws: the shaking of ships near an explosion and the small explosion's sound pick draw
-    // nothing from the game's random stream, and the exploding ship is gone before its blast hits (as at the end of
-    // the animation), so the battle depends neither on the effects setting nor on the picture frame counts.
-    bool explosion_draws = false;
-    // fix.combat.screen_independent_rules: the rules are those of the played game with the effects on (weapon arcs,
-    // explosions, the retreat flight) whatever the effects setting, and the view snap no longer fills the move grid:
-    // the grid is filled again after every destroyed ship instead.
-    bool screen_independent_rules = false;
-};
-[[nodiscard]] TacticalOptions tactical_options_from(const std::vector<std::string>& enabled);
 
 // The state of one battle: the original's globals and tables as far as the battle reads or writes them. The combat
 // part (ship, stack, player and leader records, campaign ships, colonies, sides, ordnance, random state) is the

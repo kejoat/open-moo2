@@ -1,0 +1,73 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+#pragma once
+// Rule values, options and settings of the tactical battle (docs/re/tactical-ai.md, issue #187): what the turn and the
+// app hand to the battle, without the battle's state and routines (tactical.hpp, tactical_campaign.hpp).
+#include <array>
+#include <cstdint>
+#include <string>
+#include <vector>
+
+#include "openmoo2/core/expected.hpp"
+#include "openmoo2/core/rule_file.hpp"
+
+namespace openmoo2::sim {
+
+// Rule values of the tactical battle beyond CombatRules, from the same rule files (combat.* and leaders.* entries).
+struct TacticalRules {
+    // The four words after the range damage table: the computer player's estimate at range 12 reads the two range
+    // tables past their end (bands 9..12 of the damage change; the to-hit change of bands 9..12 is the damage row).
+    std::array<std::int32_t, 4> range_tail{};
+    std::array<std::int32_t, 9> hit_radius{};     // by hull class: pixels within which a stack reaches a ship
+    RuleMatrix<9, 2> hull_tactical{};             // by hull class: structure points, explosion value
+    RuleMatrix<5, 25> explosion_front{};          // by explosion kind: blast front radius per frame
+    std::array<std::int32_t, 6> shield_tech{};    // technology number of shield type 1..5
+    std::array<std::int32_t, 7> drive_tech{};     // technology number of drive 1..6
+    std::array<std::int32_t, 6> computer_tech{};  // technology number of computer 1..5
+    std::array<std::int32_t, 6> officer_level{};  // experience at which officer level 0..5 starts
+    std::int32_t no_famous_leader = 0;            // a leader that never counts as famous
+
+    [[nodiscard]] static Expected<TacticalRules, std::string> from_rule_file(const RuleFile& file);
+};
+
+// Width and frame count of the explosion pictures by kind 0..4 (the player's own graphics, read by the caller): the
+// blast radius is half the width, and with the effects on the animation runs over the frames (Q8).
+struct EffectPicture {
+    int width = 0;
+    int frames = 0;
+};
+using EffectPictures = std::array<EffectPicture, 5>;
+
+// Rule options of the tactical battle (ADR 0006; off = the original 1.31 behaviour, docs/re/original-bugs.md Q8, Q9).
+struct TacticalOptions {
+    // fix.combat.explosion_draws: the shaking of ships near an explosion and the small explosion's sound pick draw
+    // nothing from the game's random stream, and the exploding ship is gone before its blast hits (as at the end of
+    // the animation), so the battle depends neither on the effects setting nor on the picture frame counts.
+    bool explosion_draws = false;
+    // fix.combat.screen_independent_rules: the rules are those of the played game with the effects on (weapon arcs,
+    // explosions, the retreat flight) whatever the effects setting, and the view snap no longer fills the move grid:
+    // the grid is filled again after every destroyed ship instead.
+    bool screen_independent_rules = false;
+};
+[[nodiscard]] TacticalOptions tactical_options_from(const std::vector<std::string>& enabled);
+
+// Rule values of the set-up beyond the tables of combat.hpp and design_rules.hpp (combat.* entries).
+struct TacticalSetupRules {
+    RuleMatrix<9, 3> hull_internal{};             // by hull class: computer, drive and shield hit points
+    std::array<std::int32_t, 9> net_chance{};     // by hull class: percent chance that the defender's net hits a ship
+    std::array<std::int32_t, 3> planet_shield{};  // shield points of the planetary shield buildings 28, 23, 24
+
+    [[nodiscard]] static Expected<TacticalSetupRules, std::string> from_rule_file(const RuleFile& file);
+};
+
+// The option bytes of the game settings the battle copies (0 / 1 each).
+struct TacticalSettings {
+    int speed = 0;            // the faster flight (word "super fast")
+    int legal_boxes = 0;      // the move boxes on the grid (screen only)
+    int missile_warning = 0;  // the missile impact test of a move
+    int shields = 0;          // the shield pictures (screen only, kept in a word the rules leave alone)
+    int grid = 0;             // the grid lines (screen only)
+    int initiative = 0;       // the ship initiative option (its round loop is not modelled)
+};
+
+}  // namespace openmoo2::sim

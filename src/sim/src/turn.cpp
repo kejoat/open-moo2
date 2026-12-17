@@ -7,6 +7,7 @@
 
 #include "openmoo2/sim/building_rules.hpp"
 #include "openmoo2/sim/endgame.hpp"
+#include "openmoo2/sim/tactical_campaign.hpp"
 
 namespace openmoo2::sim {
 namespace {
@@ -1093,6 +1094,96 @@ void battle_relations(Ctx& c, EconomyState& st, int amount, int a, int b, int ki
     ts.diplomacy.effects.clear();
 }
 
+// The tactical battle with AUTO on the tables of the battle step (see run_tactical_battle).
+std::optional<int> tactical_auto(Ctx& c, Ai& ai, AiFleets& fl, EconomyState& st, const BattleFight& f,
+                                 std::string* why) {
+    TurnState& ts = c.ts;
+    TacticalCampaign tc;
+    tc.combat = &c.r.combat;
+    tc.tactical = &c.r.tactical;
+    tc.design = &c.r.design;
+    tc.setup = &c.r.tactical_setup;
+    tc.num_stars = ts.num_stars;
+    tc.num_players = ts.num_players;
+    tc.viewer = ts.current_player;
+    tc.tactical_off = ts.options.tactical_combat_off;
+    tc.stardate = static_cast<int>(ts.stardate);
+    tc.settings = ts.tactical_settings;
+    tc.pictures = ts.effect_pictures;
+    tc.options = ts.tactical_options;
+    TacticalCampaignEnv env;
+    const Movement mv(ts.movement_shell, c.r.movement, c.r.leaders);
+    env.in_nebula = [&mv](int x, int y) { return mv.in_nebula(x, y); };
+    env.remove_ship = [&fl](int ship) { fl.remove_campaign_ship(ship); };
+    env.officer_pool = [&fl](int l) { fl.officer_to_pool(l); };
+    env.officer_remove = [&fl](int l) { fl.officer_dismiss(l); };
+    env.relations = [&c, &st](int amount, int a, int b, int kind, int star, int flag) {
+        battle_relations(c, st, amount, a, b, kind, star, flag);
+    };
+    env.experience = [&c, &ts, &st](int player, int leader, int amount) {
+        LeaderState& ls = ts.leader_state;
+        std::swap(ls.players, st.players);
+        std::swap(ls.leaders, st.leaders);
+        std::swap(ls.ships, st.ships);
+        std::swap(ls.stars, st.stars);
+        std::swap(ls.rng, st.rng);
+        Leaders(ls, c.r.leaders).add_experience(player, leader, amount);
+        std::swap(ls.rng, st.rng);
+        std::swap(ls.stars, st.stars);
+        std::swap(ls.ships, st.ships);
+        std::swap(ls.leaders, st.leaders);
+        std::swap(ls.players, st.players);
+    };
+    env.bio_penalty = [&c, &ts](int attacker, int star, int lost) {
+        c.effect("battles", {11, attacker, star, lost});
+        ts.notes.emplace_back("the biological weapon penalty after a tactical battle is not ported");
+    };
+    env.building_lost = [&c, &ts](int colony, int kind) {
+        c.effect("battles", {4, colony, kind});
+        ts.notes.emplace_back("colony " + std::to_string(colony) +
+                              " lost a defence building in a battle: its recalculation is not ported");
+    };
+    env.destroy_colony = [&c, &ts](int colony) {
+        c.effect("battles", {5, colony});
+        ts.notes.emplace_back("colony " + std::to_string(colony) + " was destroyed in a battle: not ported");
+    };
+    env.monster = [&c](int side, int, int other) { c.effect("battles", {6, side, other}); };
+    env.antaran = [&c](int hull, bool defence) { c.effect("battles", {7, hull, defence ? 1 : 0}); };
+    (void)ai;
+    TacticalSetup setup = tactical_setup(st, f, tc, env);
+    if (!setup.unsupported.empty()) {
+        if (why != nullptr) {
+            *why = setup.unsupported;
+        }
+        return std::nullopt;
+    }
+    if (c.hooks.tactical_probe && !c.hooks.tactical_probe(ts, setup, 0)) {
+        if (why != nullptr) {
+            *why = "stopped by the probe";
+        }
+        return std::nullopt;
+    }
+    int result = setup.result;
+    if (setup.screen) {
+        TacticalBattle battle(setup.state, *tc.combat, *tc.tactical, tc.pictures, tc.options);
+        const TacticalBattle::Outcome out = battle.play(1000);
+        if (!battle.unsupported().empty() || out.result == 0) {
+            if (why != nullptr) {
+                *why = battle.unsupported().empty() ? std::string{"the battle did not end"} : battle.unsupported();
+            }
+            return std::nullopt;
+        }
+        result = out.result;
+    }
+    if (c.hooks.tactical_probe && !c.hooks.tactical_probe(ts, setup, 1)) {
+        if (why != nullptr) {
+            *why = "stopped by the probe";
+        }
+        return std::nullopt;
+    }
+    return tactical_end_of_combat(st, setup, f, result, tc, env);
+}
+
 void battle_step(Ctx& c) {
     TurnState& ts = c.ts;
     StarPresence presence;
@@ -1144,15 +1235,20 @@ void battle_step(Ctx& c) {
             return r;
         };
         be.strategic = strategic;
-        be.tactical = [&c, &ts, &st, strategic](const BattleFight& f) {
+        be.tactical = [&c, &ts, &st, &ai, &fl, strategic](const BattleFight& f) {
             if (c.hooks.tactical_battle) {
                 const int r = c.hooks.tactical_battle(ts, st, f);
                 c.effect("battles", {1, f.attacker, f.defender, f.star, f.colony, r});
                 return r;
             }
+            std::string why;
+            if (const auto r = tactical_auto(c, ai, fl, st, f, &why)) {
+                c.effect("battles", {1, f.attacker, f.defender, f.star, f.colony, *r});
+                return *r;
+            }
             c.effect("battles", {10, f.attacker, f.defender, f.star});
             ts.notes.emplace_back("a tactical battle at star " + std::to_string(f.star) +
-                                  " was fought by the auto-resolve (no tactical battle hook)");
+                                  " was fought by the auto-resolve (" + why + ")");
             return strategic(f);
         };
         be.colony_beaten = [&c, &ts](const std::vector<int>&, int, int colony, int result) {
@@ -1276,8 +1372,31 @@ Expected<TurnRules, std::string> TurnRules::from_rule_file(const RuleFile& file)
     if (!endgame) {
         return Unexpected{endgame.error()};
     }
-    return TurnRules{*economy,  *research, *diplomacy, *espionage,   *leaders, *events, *council,
-                     *movement, *ai,       *design,    combat->crew, *combat,  *small,  *endgame};
+    auto tactical = TacticalRules::from_rule_file(file);
+    if (!tactical) {
+        return Unexpected{tactical.error()};
+    }
+    auto tactical_setup = TacticalSetupRules::from_rule_file(file);
+    if (!tactical_setup) {
+        return Unexpected{tactical_setup.error()};
+    }
+    return TurnRules{*economy, *research, *diplomacy, *espionage, *leaders, *events, *council, *movement,
+                     *ai, *design, combat->crew, *combat, *small, *endgame, *tactical, *tactical_setup};
+}
+
+std::optional<int> run_tactical_battle(TurnState& ts, const TurnRules& rules, const TurnHooks& hooks,
+                                       const BattleFight& fight, std::string* why) {
+    TurnReport rep;
+    Ctx c{ts, rules, hooks, rep};
+    c.step = kStepTurnBattleSearch;
+    std::optional<int> result;
+    with_ai(c, [&c, &ts, &fight, why, &result](Ai& ai) {
+        EconomyState& st = ai.state();
+        AiFleetEnv env = fleet_env(c);
+        AiFleets fl(ai, ts.movement_shell, c.r.movement, c.r.leaders, ts.ai_fleet_data, env);
+        result = tactical_auto(c, ai, fl, st, fight, why);
+    });
+    return result;
 }
 
 TurnReport run_turn(TurnState& ts, const TurnRules& rules, const TurnHooks& hooks) {
