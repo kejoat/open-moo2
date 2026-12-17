@@ -32,6 +32,7 @@ constexpr int kLabelX = 120;
 constexpr int kControlX = 290;
 constexpr int kTrackWidth = 160;
 constexpr int kChoiceWidth = 58;
+constexpr int kLanguageWidth = 84;
 constexpr int kButtonY = 424;
 constexpr int kButtonW = 130;
 constexpr int kButtonH = 28;
@@ -41,6 +42,9 @@ bool is_slider(SettingsRow r) {
 }
 bool is_choice(SettingsRow r) {
     return r == SettingsRow::fade_speed || r == SettingsRow::animation_speed;
+}
+bool is_language(SettingsRow r) {
+    return r == SettingsRow::language;
 }
 bool is_box(SettingsRow r) {
     return r >= SettingsRow::skip_intro && r <= SettingsRow::overlay_list_growth;
@@ -138,6 +142,8 @@ std::string_view row_label(SettingsRow r, Language lang) {
                 return "Karte: Ankunftsrunden";
             case SettingsRow::overlay_list_growth:
                 return "Liste: Wachstum";
+            case SettingsRow::language:
+                return "Sprache";
             case SettingsRow::defaults:
                 return "Standard";
             case SettingsRow::close:
@@ -172,6 +178,8 @@ std::string_view row_label(SettingsRow r, Language lang) {
             return "Map: arrival turns";
         case SettingsRow::overlay_list_growth:
             return "List: pop and growth";
+        case SettingsRow::language:
+            return "Language";
         case SettingsRow::defaults:
             return "Defaults";
         case SettingsRow::close:
@@ -201,7 +209,19 @@ render::Rect settings_choice_rect(std::size_t index) noexcept {
     return {kControlX + static_cast<int>(index) * kChoiceWidth, 0, kChoiceWidth - 2, 20};
 }
 
+render::Rect settings_language_rect(std::size_t index) noexcept {
+    return {kControlX + static_cast<int>(index) * kLanguageWidth, 0, kLanguageWidth - 2, 20};
+}
+
 bool settings_step(ComfortSettings& values, SettingsRow row, int direction) noexcept {
+    if (is_language(row)) {
+        const Language want = direction > 0 ? Language::german : Language::english;
+        if (values.language == want) {
+            return false;
+        }
+        values.language = want;
+        return true;
+    }
     if (is_slider(row)) {
         int& v = volume_of(values, row);
         const int next =
@@ -279,6 +299,21 @@ bool settings_click(ComfortSettings& values, render::Point at) noexcept {
         }
         return false;
     }
+    if (is_language(*row)) {
+        for (std::size_t i = 0; i < 2; ++i) {
+            render::Rect r = settings_language_rect(i);
+            r.y = band.y + 4;
+            if (inside(r, at)) {
+                const Language next = i == 0 ? Language::english : Language::german;
+                if (values.language == next) {
+                    return false;
+                }
+                values.language = next;
+                return true;
+            }
+        }
+        return false;
+    }
     if (is_box(*row)) {
         if (at.x < kControlX - 4 || at.x > kControlX + 120) {
             return false;
@@ -296,7 +331,7 @@ SettingsScreen::SettingsScreen(std::shared_ptr<const render::FontSet> fonts, Com
 
 void SettingsScreen::reset_to_defaults() {
     ComfortSettings fresh = default_comfort_settings();
-    fresh.language = values_.language;
+    fresh.language = values_.language;  // the language is not reset: the player would lose the way back
     fresh.last_rules_classic = values_.last_rules_classic;
     fresh.last_rules_remake = values_.last_rules_remake;
     values_ = std::move(fresh);
@@ -353,6 +388,9 @@ Transition SettingsScreen::handle(const InputEvent& e) {
                 } else if (is_box(selected_)) {
                     bool* f = flag_of(values_, selected_);
                     *f = !*f;
+                    changed();
+                } else if (is_language(selected_)) {
+                    values_.language = values_.language == Language::german ? Language::english : Language::german;
                     changed();
                 } else if (is_choice(selected_)) {
                     // Space cycles; wraps from the last choice to the first.
@@ -484,6 +522,15 @@ void SettingsScreen::draw(Surface& s) {
             fb.fill_rect({bar.x, bar.y, bar.w * v / 100, bar.h}, kFill);
             fb.fill_rect({bar.x + bar.w * v / 100 - 1, bar.y - 3, 3, bar.h + 6}, kText);
             text({track.x + track.w + 14, ty}, std::format("{}%", v), kText);
+        } else if (is_language(row)) {
+            static constexpr std::array<std::string_view, 2> kNames{"English", "Deutsch"};
+            for (std::size_t c = 0; c < kNames.size(); ++c) {
+                render::Rect r = settings_language_rect(c);
+                r.y = band.y + 4;
+                const bool sel = (c == 1) == (values_.language == Language::german);
+                fb.fill_rect(r, sel ? kFill : kTrack);
+                text({r.x + (r.w - width(kNames[c])) / 2, r.y + 3}, kNames[c], sel ? kBackdrop : kTextDim);
+            }
         } else if (is_choice(row)) {
             const bool fade = row == SettingsRow::fade_speed;
             const std::size_t sel = fade ? nearest_choice(values_.fade_speed, kFadeChoices)

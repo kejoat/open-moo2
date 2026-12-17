@@ -13,7 +13,7 @@ starts, ADR 0006), never stored in a save or its sidecar, and never touch parity
 | `voice_volume` | 0..100 % | 100 | voices; stored now, no effect: the game has no spoken lines outside the videos (docs/re/game-audio.md) | `ComfortSettings` |
 | `fade_speed` | 0 or 25..400 % | 100 | speed of the fades between screens (docs/re/new-game.md "Fades"); 0 = no fades, a transition happens at once | `ui::ScreenStack::set_fade_speed` |
 | `animation_speed` | 25..400 % | 100 | the screen clock (blinking, animations): the top screen gets `speed/100` clock steps per tick; videos keep their own time (`Screen::scales_with_animation_speed`) | `ui::ScreenStack::set_animation_speed` |
-| `language` | `en`, `de` | `en` | language of the remake's own windows (Rules window, settings screen); `--language` overrides it and is never written back; kept in Classic | `app::run` -> `Session::language`, `ui::RulesScreen`, `ui::SettingsScreen` |
+| `language` | `en`, `de` | `en` | language of the remake's own windows (Rules window, settings screen); `--language` overrides it and is never written back, unless the player picks a language on the settings screen (row "Language": English / Deutsch, takes effect at once for the screen itself and for the Rules window opened afterwards, written when the screen closes); the game's own texts come from the chosen data folder and are not affected; kept in Classic | `app::run` -> `Session::language`, `ui::RulesScreen`, `ui::SettingsScreen` |
 | `last_rules_classic`, `last_rules_remake` | comma separated rule option ids (empty = none) | absent | the player's last rule choice per mode, written when the Rules window is accepted and offered again next time (#194, `rule-options.md`); only pre-selects, never part of a save; kept in Classic | `Session::remember_rules`, `app/new_game.cpp` |
 | `skip_intro` | true/false | false | no start-up videos (`--skip-intro` does the same) | `Options::skip_intro` |
 | `auto_save_every_turn` | true/false | false | an own slot `AUTOSAVE.GAM` (+ sidecar) written **before every turn end**, on top of the original's slot-10 cadence (every 4th turn, `--auto-save-dir`). Folder: `--auto-save-dir`, else `.../OpenMOO2/saves` next to the data folder. A write failure is logged, the turn goes on | `Session::turn_save_dir`, `app::end_turn` |
@@ -57,7 +57,7 @@ it is opaque and sets no pointer images (Modern uses the system pointer). It fol
 `settings_click`, `settings_row_at`) for tests, and a handler that the app installs.
 
 Keys: Up/Down/Tab move the focus, Left/Right step the value, Space/Enter switch a box, cycle a choice or press a
-button, Escape or F10 close. Mouse: click or drag a slider, click a choice or box, buttons. Volumes step by 10, speeds
+button, Escape or F10 close. Mouse: click or drag a slider, click a choice or box, buttons. The language row has two segments (English, Deutsch); Defaults does not reset it. Volumes step by 10, speeds
 choose from Off/Slow/Normal/Fast (a hand-edited value in between steps to the next listed one). Changes apply live
 (volume of videos, fades, animation speed, the auto-save folder); skip intro and video scaling apply at the next start.
 **Defaults** restores the original's values; **Close** (and Escape) writes the file. Labels are English or German

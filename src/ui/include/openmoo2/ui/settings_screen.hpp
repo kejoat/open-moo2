@@ -33,10 +33,11 @@ enum class SettingsRow : std::uint8_t {
     overlay_fleet_ships,
     overlay_arrivals,
     overlay_list_growth,
+    language,  // choice: English / German (#194)
     defaults,  // button: back to the original's values
     close,     // button: save and leave
 };
-inline constexpr int kSettingsRowCount = 15;
+inline constexpr int kSettingsRowCount = 16;
 inline constexpr int kSettingsVolumeStep = 10;
 
 struct SettingsChoice {
@@ -49,9 +50,10 @@ inline constexpr std::array<SettingsChoice, 4> kAnimationChoices{
 
 // Layout in screen pixels.
 inline constexpr render::Rect kSettingsPanel{100, 14, 440, 452};
-[[nodiscard]] render::Rect settings_row_rect(SettingsRow row) noexcept;       // the band of the row (or the button)
-[[nodiscard]] render::Rect settings_volume_track() noexcept;                  // x range of the sliders (same for all)
-[[nodiscard]] render::Rect settings_choice_rect(std::size_t index) noexcept;  // the index-th choice segment
+[[nodiscard]] render::Rect settings_row_rect(SettingsRow row) noexcept;         // the band of the row (or the button)
+[[nodiscard]] render::Rect settings_volume_track() noexcept;                    // x range of the sliders (same for all)
+[[nodiscard]] render::Rect settings_choice_rect(std::size_t index) noexcept;    // the index-th choice segment
+[[nodiscard]] render::Rect settings_language_rect(std::size_t index) noexcept;  // 0 = English, 1 = German
 
 // Steps the row's value one step down (-1) or up (+1): volumes by 10, choices to the next listed value (a hand-edited
 // value in between steps to the next listed one in that direction), booleans switch. False when nothing changed.

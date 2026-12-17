@@ -2886,9 +2886,11 @@ int run(const Options& cli_options) {
     };
     // The settings screen (F10, Modern): live effects on the sink and the stack, the file is written when it closes.
     const ui::SettingsHandler on_settings = [&](const ComfortSettings& values, bool final) {
-        const Language file_language = stored.language;  // --language is never written back
+        // --language is never written back, unless the player picks a language on the screen itself (#194).
+        const Language file_language = values.language != session.language ? values.language : stored.language;
         stored = values;
         stored.language = file_language;
+        session.language = values.language;
         comfort = effective_comfort_settings(stored, classic_mode);
         volume_sink.set_volume(comfort.effects_volume);
         game_sound.set_volumes(comfort.music_volume, comfort.effects_volume);

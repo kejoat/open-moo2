@@ -99,3 +99,21 @@ TEST_CASE("settings screen: the overlay rows switch their boxes and stay inside 
     CHECK(ui::settings_step(v, SettingsRow::overlay_arrivals, -1));
     CHECK_FALSE(v.overlays.arrivals);
 }
+
+TEST_CASE("settings screen: the language row picks English or German (#194)", "[ui][settings]") {
+    ComfortSettings v;
+    const render::Rect band = ui::settings_row_rect(SettingsRow::language);
+    CHECK(band.y + band.h <= ui::settings_row_rect(SettingsRow::defaults).y);
+    CHECK(ui::settings_row_at({band.x + 5, band.y + 5}) == SettingsRow::language);
+    CHECK(v.language == Language::english);
+    CHECK_FALSE(ui::settings_step(v, SettingsRow::language, -1));
+    CHECK(ui::settings_step(v, SettingsRow::language, +1));
+    CHECK(v.language == Language::german);
+    const render::Rect en = ui::settings_language_rect(0);
+    CHECK(ui::settings_click(v, {en.x + 3, band.y + 8}));
+    CHECK(v.language == Language::english);
+    const render::Rect de = ui::settings_language_rect(1);
+    CHECK(ui::settings_click(v, {de.x + 3, band.y + 8}));
+    CHECK(v.language == Language::german);
+    CHECK_FALSE(ui::settings_click(v, {de.x + 3, band.y + 8}));
+}
