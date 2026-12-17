@@ -8,6 +8,7 @@
 #include <utility>
 
 #include "economy_internal.hpp"
+#include "openmoo2/sim/commands.hpp"
 #include "openmoo2/sim/turn.hpp"
 
 namespace openmoo2::sim {
@@ -75,4 +76,8 @@ inline int free_planets_at_star(const EconomyState& st, int c) {
 }
 
 }  // namespace cmd
+
+// The diplomacy orders (commands_diplomacy.cpp): they work on the player table and the generator, not on the economy.
+[[nodiscard]] bool is_diplomacy_order(const Command& command);
+[[nodiscard]] CommandResult apply_diplomacy_command(TurnState& ts, const TurnRules& rules, const Command& command);
 }  // namespace openmoo2::sim

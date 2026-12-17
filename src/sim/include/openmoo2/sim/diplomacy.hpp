@@ -176,6 +176,18 @@ public:
     void ai_ask_human();
     AudienceReply audience_answer(int a, int h, I kind);
 
+    // ---- the human player's actions (docs/re/diplomacy-actions.md, issue #190) ----
+    // The bonds both empires get when a trade or research treaty is signed (the first half of 0x5223F / 0x52150).
+    void add_treaty_bond(int a, int b);
+    // What AI `ai` does after the human `human` ended something: kind 1 / 2 a pact or alliance, 7 the trade treaty, 8
+    // the research treaty, 9 the tribute (0x533F4, 0x5356C, 0x534C9, 0x5360F). Draws two numbers; returns the reply
+    // message.
+    int break_reaction(int kind, int human, int ai);
+    // The part of an accepted counter-offer that the human pays (0x19B78): BC, a tribute, a technology. False when the
+    // offer is a system (the hand-over of a system is not ported); nothing is changed then.
+    bool apply_counter_offer(int human, int ai, const AudienceReply& reply);
+    void gain_tech(int p, int app);
+
     // True after a research call the original would not have left (the models raise there); the state is unspecified.
     [[nodiscard]] bool failed() const noexcept { return failed_; }
     [[nodiscard]] DiplomacyState& state() noexcept { return s_; }
@@ -205,7 +217,6 @@ private:
     void broken_pact_penalty(int a, int b, I old, I small, I big, I code);
     [[nodiscard]] I bond_unit(int a, int b) const;
     void mark_strong_neighbours(int i, std::array<int, 8>& kind, std::array<int, 8>& why);
-    void gain_tech(int p, int app);
     void peace_all(int a);
     void queue_offer(int a, int b) { s_.effects.push_back({DipEffectKind::queue_offer, a, b}); }
     I build_offer(I a, I b, I ecx, I ebx, I tech_ok, I bc_ok, I star_ok) {

@@ -78,9 +78,61 @@ struct MoveShips {
     friend bool operator==(const MoveShips&, const MoveShips&) = default;
 };
 
+// ---- diplomacy (docs/re/diplomacy-actions.md, issue #190): the audience scene's proposals and the diplomacy screen's
+// buttons. `other` is the empire the player talks to (an AI that the player has met). They draw random numbers from the
+// state's generator, as the original's answers do; the answer is a function of the state, so the same command on the
+// same state always has the same result (the UI previews on a copy and then sends the command).
+
+// A treaty proposal in the audience: kind 1 non-aggression pact, 2 alliance, 3 peace, 7 trade treaty, 8 research
+// treaty. When the empire answers with a counter-offer (CommandResult::offer_kind), `accept_counter` says whether the
+// player takes it; without a counter-offer it has no meaning.
+struct ProposeTreaty {
+    std::uint8_t other = 0;
+    std::uint8_t kind = 0;
+    bool accept_counter = false;
+    friend bool operator==(const ProposeTreaty&, const ProposeTreaty&) = default;
+};
+
+// Ending something in the audience: 1 the pact, 2 the alliance, 7 the trade treaty, 8 the research treaty, 9 the
+// tribute the player pays. The other empire may answer with war or by ending the pact itself.
+struct BreakTreaty {
+    std::uint8_t other = 0;
+    std::uint8_t which = 0;
+    friend bool operator==(const BreakTreaty&, const BreakTreaty&) = default;
+};
+
+// Declaring war: `at_once` is the audience's entry (the war starts now), otherwise the screen's DECLARE WAR mode (the
+// war starts when the turn ends).
+struct DeclareWar {
+    std::uint8_t other = 0;
+    bool at_once = false;
+    friend bool operator==(const DeclareWar&, const DeclareWar&) = default;
+};
+
+// The audience's "surrender": the player's empire serves `other`.
+struct Surrender {
+    std::uint8_t other = 0;
+    friend bool operator==(const Surrender&, const Surrender&) = default;
+};
+
+// The screen's IGNORE mode: flips the bit of `other` in the player's ignore mask (its proposals are not shown).
+struct ToggleIgnore {
+    std::uint8_t other = 0;
+    friend bool operator==(const ToggleIgnore&, const ToggleIgnore&) = default;
+};
+
+// The three spy buttons of an empire's panel: 0 espionage, 1 sabotage, 2 hide. The spy count stays.
+struct SetSpyMode {
+    std::uint8_t other = 0;
+    std::uint8_t mode = 0;
+    friend bool operator==(const SetSpyMode&, const SetSpyMode&) = default;
+};
+
 struct Command {
     PlayerId player = 0;  // the empire that gives the order
-    std::variant<SetBuildQueue, BuyProduction, MoveColonists, ChooseResearch, MoveShips> order{};
+    std::variant<SetBuildQueue, BuyProduction, MoveColonists, ChooseResearch, MoveShips, ProposeTreaty, BreakTreaty,
+                 DeclareWar, Surrender, ToggleIgnore, SetSpyMode>
+        order{};
     friend bool operator==(const Command&, const Command&) = default;
 };
 
@@ -113,6 +165,10 @@ enum class CommandRefusal : std::uint8_t {
     trip_refused,        // the trip planner says no (range, drive, black hole lane, hyperspace flux)
     bad_planet,          // the colonise order names a planet that is not a target (not at the star, not free)
     no_free_ship,        // the ship table has no free record left for a new ship item
+    no_contact,          // diplomacy: the player has not met that empire
+    will_not_talk,       // diplomacy: the empire refuses an audience (relations at the bottom, or total war)
+    not_possible,        // diplomacy: the original's menu would show the entry dim (nothing to change, a war runs ...)
+    bad_proposal,        // diplomacy: a proposal or break number the audience does not have
 };
 [[nodiscard]] std::string_view to_string(CommandRefusal refusal) noexcept;
 
@@ -121,6 +177,16 @@ struct CommandResult {
     std::string message{};        // one sentence with the values involved (own words, never game texts)
     std::int32_t bc = 0;          // BUY: BC paid, or BC missing when refused for cannot_afford
     std::int32_t production = 0;  // BUY: production points bought
+    // Diplomacy: `answer` 1 when the other empire accepted (a treaty proposal), else 0; `reply` the number of its reply
+    // message (an index into the player's own diplomacy texts, 0 = no new message); a counter-offer shows in
+    // `offer_kind` (1 BC the player pays, 2 a system, 3 a tribute, 4 a technology) with the values it carries.
+    std::int32_t answer = 0;
+    std::int32_t reply = 0;
+    std::int32_t offer_kind = 0;
+    std::int32_t offer_bc = 0;
+    std::int32_t offer_tech = 0;
+    std::int32_t offer_star = 0;
+    std::int32_t offer_tribute = 0;
     [[nodiscard]] bool ok() const noexcept { return refusal == CommandRefusal::none; }
 };
 

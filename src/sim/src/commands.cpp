@@ -661,6 +661,9 @@ CommandResult apply_command(TurnState& state, const TurnRules& rules, const Comm
     if (const auto* move = std::get_if<MoveShips>(&command.order)) {
         return move_ships(state, rules, command.player, *move);
     }
+    if (is_diplomacy_order(command)) {
+        return apply_diplomacy_command(state, rules, command);
+    }
     EconomyLoan loan(state);
     EconomyState& st = state.economy_shell;
     // A refused order must leave no trace: the checks run before the first write, so only the counts the loan set
@@ -737,6 +740,14 @@ std::string_view to_string(CommandRefusal refusal) noexcept {
             return "bad-planet";
         case CommandRefusal::no_free_ship:
             return "no-free-ship";
+        case CommandRefusal::no_contact:
+            return "no-contact";
+        case CommandRefusal::will_not_talk:
+            return "will-not-talk";
+        case CommandRefusal::not_possible:
+            return "not-possible";
+        case CommandRefusal::bad_proposal:
+            return "bad-proposal";
     }
     return "?";
 }
@@ -758,6 +769,19 @@ std::string to_text(const Command& command) {
                 return std::format("jobs {} {} {} {}", command.player, order.colony, order.pop, order.job);
             } else if constexpr (std::is_same_v<T, ChooseResearch>) {
                 return std::format("research {} {} {}", command.player, order.field, order.app);
+            } else if constexpr (std::is_same_v<T, ProposeTreaty>) {
+                return std::format("propose {} {} {} {}", command.player, order.other, order.kind,
+                                   order.accept_counter ? 1 : 0);
+            } else if constexpr (std::is_same_v<T, BreakTreaty>) {
+                return std::format("break {} {} {}", command.player, order.other, order.which);
+            } else if constexpr (std::is_same_v<T, DeclareWar>) {
+                return std::format("war {} {} {}", command.player, order.other, order.at_once ? 1 : 0);
+            } else if constexpr (std::is_same_v<T, Surrender>) {
+                return std::format("surrender {} {}", command.player, order.other);
+            } else if constexpr (std::is_same_v<T, ToggleIgnore>) {
+                return std::format("ignore {} {}", command.player, order.other);
+            } else if constexpr (std::is_same_v<T, SetSpyMode>) {
+                return std::format("spy-mode {} {} {}", command.player, order.other, order.mode);
             } else {
                 std::string out = std::format("move {} {} {}", command.player, order.star, order.colonise_planet);
                 for (const std::uint16_t ship : order.ships) {
@@ -832,13 +856,67 @@ Expected<Command, std::string> parse_command(std::string_view text) {
         if (words.size() < 5) {
             return bad_count(4);
         }
+    } else if (kind == "propose") {
+        if (words.size() != 5) {
+            return bad_count(4);
+        }
+    } else if (kind == "break" || kind == "war" || kind == "spy-mode") {
+        if (words.size() != 4) {
+            return bad_count(3);
+        }
+    } else if (kind == "surrender" || kind == "ignore") {
+        if (words.size() != 3) {
+            return bad_count(2);
+        }
     } else {
-        return Unexpected<std::string>{
-            std::format("unknown command \"{}\" (known: build-queue, buy, jobs, research, move)", kind)};
+        return Unexpected<std::string>{std::format(
+            "unknown command \"{}\" (known: build-queue, buy, jobs, research, move, propose, break, war, surrender, "
+            "ignore, spy-mode)",
+            kind)};
     }
     auto player = number(words[1], "player", 0, 7);
     if (!player) {
         return Unexpected<std::string>{player.error()};
+    }
+    if (kind == "propose" || kind == "break" || kind == "war" || kind == "surrender" || kind == "ignore" ||
+        kind == "spy-mode") {
+        auto other = number(words[2], "other empire", 0, 7);
+        if (!other) {
+            return Unexpected<std::string>{other.error()};
+        }
+        out.player = static_cast<PlayerId>(*player);
+        const auto who = static_cast<std::uint8_t>(*other);
+        if (kind == "surrender") {
+            out.order = Surrender{.other = who};
+            return out;
+        }
+        if (kind == "ignore") {
+            out.order = ToggleIgnore{.other = who};
+            return out;
+        }
+        auto third = number(
+            words[3],
+            kind == "propose" ? "treaty kind"
+                              : (kind == "break" ? "treaty to end" : (kind == "war" ? "war at once flag" : "spy mode")),
+            0, 255);
+        if (!third) {
+            return Unexpected<std::string>{third.error()};
+        }
+        if (kind == "propose") {
+            auto accept = number(words[4], "accept counter-offer flag", 0, 1);
+            if (!accept) {
+                return Unexpected<std::string>{accept.error()};
+            }
+            out.order =
+                ProposeTreaty{.other = who, .kind = static_cast<std::uint8_t>(*third), .accept_counter = *accept == 1};
+        } else if (kind == "break") {
+            out.order = BreakTreaty{.other = who, .which = static_cast<std::uint8_t>(*third)};
+        } else if (kind == "war") {
+            out.order = DeclareWar{.other = who, .at_once = *third != 0};
+        } else {
+            out.order = SetSpyMode{.other = who, .mode = static_cast<std::uint8_t>(*third)};
+        }
+        return out;
     }
     if (kind == "research") {
         auto field = number(words[2], "research field", 0, 255);
