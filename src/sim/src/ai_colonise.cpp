@@ -209,6 +209,61 @@ void Ai::found_colony(int planet, int owner) {
     star_masks(star);
 }
 
+bool Ai::join_colony(int star, int owner) {
+    auto& col = s_.colonies;
+    auto& pl = s_.planets;
+    auto& st = s_.stars;
+    int planet = -1;
+    for (int slot = 0; slot < 5 && planet == -1; ++slot) {
+        const int p = s16(st.u16(star, kStOrbit + 2 * slot));
+        if (p != -1 && pl.u8(p, kPlSpecial) == 7) {
+            planet = p;
+        }
+    }
+    if (planet == -1) {
+        return false;
+    }
+    int c = 0;
+    while (c < s_.num_colonies && col.u16(c, 2) != 0xFFFF) {
+        ++c;
+    }
+    if (c >= kColonySlotCount) {
+        return false;
+    }
+    if (c >= s_.num_colonies) {
+        s_.num_colonies = c + 1;
+    }
+    for (int i = 0; i < kColonyRecord; ++i) {
+        col.w8(c, i, 0);
+    }
+    pl.w16(planet, kPlColony, c);
+    col.w16(c, 4, 0xFFFF);
+    col.w16(c, 2, planet);
+    col.w8(c, 0, owner);
+    st.w8(star, kStColonised, st.u8(star, kStColonised) | (1 << (owner & 7)));
+    for (int off = 0x115; off <= 0x121; off += 2) {
+        col.w16(c, off, 0xFFFF);
+    }
+    col.w8(c, 0x12F, 4);
+    col.w16(c, 0x123, 0xFFFF);
+    const int pops = std::clamp(econ_.max_population(planet, owner), 0, 3);
+    col.w8(c, 0xA, pops);
+    const auto& pp = s_.players;
+    for (int k = pops - 1; k >= 0; --k) {
+        std::uint32_t w = static_cast<std::uint32_t>(owner & 0xF) | (static_cast<std::uint32_t>(owner & 7) << 4);
+        if (pl.u8(planet, kPlFood) == 0 || pp.u8(owner, 0x8B1) != 0) {
+            w |= (static_cast<std::uint32_t>(s_.rng.rnd(2)) & 3U) << 7;
+        } else if (pp.u8(owner, 0x8B0) != 0 && k == 0) {
+            w |= 0x80;
+        }
+        col.w32(c, 0xC + 4 * k, w | 0x200);
+    }
+    star_masks(star);
+    colony_calculation(c);
+    col.w16(c, 0x123, 0xFFD9);
+    return true;
+}
+
 std::vector<int> Ai::colonise_pass(int num_stars) {
     std::vector<int> removed;
     auto& pl = s_.planets;

@@ -886,7 +886,23 @@ void ShipDesign::ai_design_ship(int p, RecordTable& d, int hull, int no_design_g
         }
         d.w8(0, static_cast<int>(nm.size()), 0);
     }
-    d.w8(0, kDPicture, hull == 5 ? 0x2B : (roll(8) + (hull << 3) - 1) & 0xFF);
+    int picture = 0x2B;
+    if (hull != 5) {
+        picture = (roll(8) + (hull << 3) - 1) & 0xFF;
+        // The name comes from the race's list: the race byte of the player times 48, plus 8 per hull class and the
+        // picture's low three bits (record text, at most 15 characters).
+        const std::size_t index = static_cast<std::size_t>(s_.players.u8(p, 0x25)) * 48 +
+                                  static_cast<std::size_t>(hull) * 8 + static_cast<std::size_t>(picture & 7);
+        if (s_.ship_names != nullptr && index < s_.ship_names->size()) {
+            const std::string& nm = (*s_.ship_names)[index];
+            const std::size_t n = std::min<std::size_t>(nm.size(), 15);
+            for (std::size_t i = 0; i < n; ++i) {
+                d.w8(0, static_cast<int>(i), static_cast<unsigned char>(nm[i]));
+            }
+            d.w8(0, static_cast<int>(n), 0);
+        }
+    }
+    d.w8(0, kDPicture, picture);
     d.w8(0, kDHull, hull);
     d.w8(0, 0x11, 0);
     d.w8(0, kDShield, look_shield(p) & 0xFF);

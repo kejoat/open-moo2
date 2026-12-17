@@ -393,6 +393,16 @@ void Economy::treasury_add(int player, int amount) {
     s_.players.w32(player, pTreasury, static_cast<std::int64_t>(s_.players.u32(player, pTreasury)) + amount);
 }
 
+bool Economy::add_spy(int player) {
+    const int slot = 0xE57 + player;
+    const int count = (s_.players.u8(player, slot) & 0x3F) + 1;
+    if (count > 0x3F) {
+        return false;
+    }
+    s_.players.w8(player, slot, count);
+    return true;
+}
+
 // Turn step 4: the colony adds its production surplus to the stored progress of the first queue item; when the cost is
 // reached the item is completed (buildings, freighters, spies, special pops; ships are not modelled) and the cost taken
 // off. Queue editing, building effects and messages are listed in the effects only.
@@ -454,7 +464,7 @@ void Economy::apply_production(int c, bool spy_added) {
                 pl.w16(own, 0x36, pl.u16(own, 0x36) + 5);
                 treasury_add(own, 5);
             } else if (q == 0xFFF9) {
-                if (!spy_added) {
+                if (!spy_added && !(spy_routine_ && add_spy(own))) {
                     treasury_add(own, 100);
                     s_.effects.push_back({EffectKind::delete_from_queue, c, -7});
                 }

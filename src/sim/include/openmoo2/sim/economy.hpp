@@ -101,6 +101,9 @@ public:
     void apply_colony_changes(int c, bool production = true, bool spy_added = false);
     // Every colony with an owner and +6 clear, lowest slot first.
     void apply_all_colony_changes(bool spy_added = false);
+    // With the routine on (the turn loop), a finished spy joins the empire's pool; without it, `spy_added` decides (the
+    // oracle checks of the production step set it per case).
+    void use_spy_routine(bool on) noexcept { spy_routine_ = on; }
 
     // ---- lookups ----
     [[nodiscard]] int planet_of(int c) const { return s_.colonies.i16(c, 2); }
@@ -195,6 +198,9 @@ private:
     void produce_ground_military(int c);
     void empty_colony(int c);
     void apply_production(int c, bool spy_added);
+    // The original's spy routine for a finished spy item: the empire's home pool (player byte +0xE57 + own number, low
+    // six bits) takes one more spy unless it holds 63; true when added.
+    [[nodiscard]] bool add_spy(int player);
     [[nodiscard]] int new_pop_job(int c, int race);
     [[nodiscard]] int starving_pop(int c, int race);
     void remove_pop(int c, int k);
@@ -211,6 +217,7 @@ private:
     bool count_names_ = false;
     std::string name_format_{};
     std::string name_format_short_{};
+    bool spy_routine_ = false;
 };
 
 }  // namespace openmoo2::sim

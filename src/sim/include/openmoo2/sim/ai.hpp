@@ -85,6 +85,10 @@ struct AiDesignEnv {
     std::string outpost_ship_name{};
     std::string ship_name_format{};  // the ship name option's formats (printf: %s name, %d counter)
     std::string ship_name_format_short{};
+    const std::vector<std::string>* ship_names = nullptr;  // the ship name list the AI's designs are named from
+    // The refit lists of the data pass (0xBBA bytes per empire: u16 count, 6-byte entries of ship and gain) the
+    // late-game refit works on; null leaves the refit off.
+    std::vector<std::uint8_t>* refit_list = nullptr;
     int tactical_off = 1;      // Tactical Combat off (1): the strategic equipment update applies
     int speed_flag = 0;        // the global that adds 5 to the combat speed with the speed special
     int no_design_global = 0;  // the global the design class routine compares with -1000
@@ -190,6 +194,9 @@ public:
     void collect(int p);
     void new_tech_queues(int p, int gained);
     void freighter_cheat(int p);
+    // Late game (stardate above 3503.5): refits queued ships to the newest design by chance (the original's "ship
+    // upgrade cheat"; ShipDesign::ai_ship_upgrade_cheat) on the empire's refit list.
+    void ship_upgrade_cheat(int p);
     [[nodiscard]] int treasury(int p) const;
     [[nodiscard]] int cost_to_buy(int c) const;
     [[nodiscard]] int turns_to_produce(int c) const;
@@ -210,6 +217,10 @@ public:
     [[nodiscard]] int free_planet_worth(int planet, int player) const;
     // Founds a colony of `owner` on `planet` in the slot reserved for the empire and recalculates it.
     void found_colony(int planet, int owner);
+    // Star special 7 (a discovery): a colony of `owner` joins on the star's first planet whose planet special is 7, in
+    // the first colony slot without a planet, with up to three colonists (the planet's largest population for the
+    // owner, at most 3) and a few random growth bits. Returns false when the star has no such planet.
+    bool join_colony(int star, int owner);
     // Rebuilds the per-empire presence masks (+0x38..+0x40) of a star from its colonies.
     void star_masks(int star);
     // The pass of every AI empire, highest first; returns the ships it took out of service (mode set to free,

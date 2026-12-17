@@ -61,6 +61,9 @@ Expected<save::NewGameStateInput, std::string> state_input(Session& session, con
         auto n = (*estr)->at(kMonsterNameString[k]);
         in.monster_names[k] = n ? std::string{*n} : std::string{};
     }
+    if (auto names = content::load_ship_names(*session.files)) {
+        in.ship_names = std::move(*names);
+    }
     auto tech = session.assets->tech_names();
     if (!tech) {
         return Unexpected<std::string>{tech.error()};

@@ -44,6 +44,7 @@ struct NewGameStateInput {
     std::vector<std::string> home_star_names{};  // per race (13): the name of the race's home star
     std::vector<std::string> ruler_names{};      // per race, names_per_race each: the computer players' ruler names
     std::vector<std::string> race_names{};       // per race (13)
+    std::vector<std::string> ship_names{};       // SHIPNAME list: the AI designs are named from it
     std::vector<std::string> hull_names{};       // the six start design names (hull classes 0..4, the colony ship)
     std::array<std::string, kMonsterKinds> monster_names{};                   // owner 9 (guardian), 10..14
     std::vector<std::array<std::uint8_t, kLeaderRecordBytes>> leader_pool{};  // the 67 records of the leader file

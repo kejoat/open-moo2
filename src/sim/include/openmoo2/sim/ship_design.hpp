@@ -37,6 +37,9 @@ struct DesignState {
     int stardate = 35000;
     int tactical_off = 1;  // the "Tactical Combat off" switch: strategic designs
     Rng rng{};
+    // The player's ship name list (SHIPNAME entry 0: 48 names per race, hull class k of a race at 8 k + picture mod 8);
+    // the AI's design routine names its designs from it. Null or short: the design keeps an empty name.
+    const std::vector<std::string>* ship_names = nullptr;
     // Globals the design screen shows after a recalculation.
     int weapons_flag = 0;
     int specials_flag = 0;

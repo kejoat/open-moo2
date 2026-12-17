@@ -290,6 +290,7 @@ void with_economy(Ctx& c, Fn fn) {
     Economy e(st, c.r.economy);
     e.set_ship_completion(crew_experience(c.r.crew), ts.options.tactical_combat_off != 0);
     e.set_ship_name_formats(ts.ship_name_format, ts.ship_name_format_short);
+    e.use_spy_routine(true);
     fn(e);
     economy_effects(c);
 }
@@ -312,6 +313,8 @@ void with_ai(Ctx& c, Fn fn) {
     design_env.outpost_ship_name = ts.outpost_ship_name;
     design_env.ship_name_format = ts.ship_name_format;
     design_env.ship_name_format_short = ts.ship_name_format_short;
+    design_env.ship_names = &ts.ship_names;
+    design_env.refit_list = &ts.ai_fleet_data.refit_list;
     design_env.tactical_off = ts.options.tactical_combat_off;
     design_env.no_design_global = ts.no_design_global;
     design_env.current_player = ts.current_player;
@@ -549,6 +552,7 @@ void design_update(Ctx& c, int p) {
     ds.tactical_off = ts.options.tactical_combat_off;
     ds.stardate = static_cast<int>(ts.stardate);
     ds.rng = ts.rng;
+    ds.ship_names = &ts.ship_names;
     ShipDesign sd(c.r.design, ds);
     sd.update_player_ship_designs(p, ts.hull_names, is_ai(ts, p), ts.difficulty, ts.no_design_global);
     ts.rng = ds.rng;
@@ -782,7 +786,16 @@ TurnReport run_turn(TurnState& ts, const TurnRules& rules, const TurnHooks& hook
                     if (!with_movement(c, [](Movement& m) { return m.retreat_pass(); })) {
                         c.fail("movement", "a trip loop the original would not leave");
                     }
-                    star_discoveries(ts, c.r.small, presence);
+                    DiscoveryEffects fx;
+                    fx.join = [&c](int star, int empire) {
+                        bool ok = false;
+                        with_ai(c, [&](Ai& ai) { ok = ai.join_colony(star, empire); });
+                        return ok;
+                    };
+                    fx.artifacts = [&c](int empire) {
+                        with_research(c, [empire](Research& r) { r.artifact_technologies(empire); });
+                    };
+                    star_discoveries(ts, c.r.small, presence, fx);
                     break;
                 }
                 case kStepLeaderCrewTrainingStep:

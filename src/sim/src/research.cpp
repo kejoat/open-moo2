@@ -209,6 +209,27 @@ void Research::reveal_app(int player, int f) {
     }
 }
 
+void Research::artifact_technologies(int player) {
+    int count = static_cast<int>(s_.rng.rnd(4)) / 4 + 1;
+    while (count != 0) {
+        int candidates = 0;
+        int pick = 0;
+        for (int a = 1; a < 0xCC; ++a) {
+            const int field = r_.app_field[static_cast<std::size_t>(a)];
+            if (u8(player, kOffFieldState + field) == 2 && may_get(player, a)) {
+                ++candidates;
+                if (s_.rng.rnd(static_cast<std::uint32_t>(candidates)) == 1) {
+                    pick = a;
+                }
+            }
+        }
+        if (candidates != 0) {
+            (void)gain_app(player, pick);
+        }
+        --count;
+    }
+}
+
 bool Research::gain_app(int player, int a) {
     if (a < 0 || a >= kResearchApps) {
         return true;

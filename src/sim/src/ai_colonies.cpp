@@ -338,6 +338,34 @@ void Ai::freighter_cheat(int p) {
     }
 }
 
+void Ai::ship_upgrade_cheat(int p) {
+    constexpr std::size_t kBlock = 0xBBA;
+    if (env_ == nullptr || env_->design == nullptr || env_->refit_list == nullptr ||
+        env_->refit_list->size() < static_cast<std::size_t>(p + 1) * kBlock) {
+        return;
+    }
+    sync_design(true);
+    dstate_.rng = s_.rng;
+    ShipDesign sd = design_routines();
+    auto& list = *env_->refit_list;
+    const auto base = static_cast<std::size_t>(p) * kBlock;
+    RecordTable queue(static_cast<int>(kBlock), 1);
+    for (std::size_t i = 0; i < kBlock; ++i) {
+        queue.w8(0, static_cast<int>(i), list[base + i]);
+    }
+    RecordTable enroute(kAiStarSlots * 10, 1);
+    for (std::size_t i = 0; i < data_.enroute_human.size(); ++i) {
+        enroute.w8(0, static_cast<int>(i), data_.enroute_human[i]);
+    }
+    (void)sd.ai_ship_upgrade_cheat(p, queue, s_.stars, enroute, data_.empire_s16(p, 0), s_.difficulty, env_->stardate,
+                                   env_->no_design_global, env_->hull_names);
+    s_.rng = dstate_.rng;
+    design_ships_back();
+    for (std::size_t i = 0; i < kBlock; ++i) {
+        list[base + i] = static_cast<std::uint8_t>(queue.u8(0, static_cast<int>(i)));
+    }
+}
+
 // ---- buying -----------------------------------------------------------------------------------------------------
 int Ai::treasury(int p) const {
     return static_cast<std::int32_t>(s_.players.u32(p, 0x32));
@@ -435,6 +463,7 @@ void Ai::before_jobs(int p) {
     }
     refresh_queued_designs(p);
     freighter_cheat(p);
+    ship_upgrade_cheat(p);
     buy_outright(p);
 }
 

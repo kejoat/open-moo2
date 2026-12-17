@@ -414,6 +414,7 @@ private:
     // ---- designs ------------------------------------------------------------------------------------------------
     void designs() {
         sim::DesignState ds;
+        ds.ship_names = &in_.ship_names;
         ds.players = es_.players;
         ds.ships = es_.ships;
         ds.num_players = players();

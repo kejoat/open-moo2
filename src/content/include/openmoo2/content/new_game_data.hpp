@@ -28,6 +28,11 @@ struct NewGameData {
 // Errors name the archive, the entry and what is wrong.
 [[nodiscard]] Expected<NewGameData, std::string> load_new_game_data(DataFiles& data);
 
+// The ship name list the AI's design routine draws from (SHIPNAME.LBX entry 0): 14 races x 48 names, hull class k of
+// a race at 8 k + picture mod 8 (kShipNamesPerRace).
+inline constexpr std::size_t kShipNamesPerRace = 48;
+[[nodiscard]] Expected<std::vector<std::string>, std::string> load_ship_names(DataFiles& data);
+
 // The texts of the race description of the data's language (0 English .. 5 Polish, formats::Language): the label table
 // (RACESTUF.LBX entry 8 + language), the government names (entry `language`) and the joining word (message 24 of
 // KENTEXT1.LBX).

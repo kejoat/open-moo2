@@ -28,6 +28,7 @@
 #include "openmoo2/content/data_files.hpp"
 #include "openmoo2/content/edition.hpp"
 #include "openmoo2/content/error.hpp"
+#include "openmoo2/content/new_game_data.hpp"
 #include "openmoo2/content/paths.hpp"
 #include "openmoo2/content/rule_set.hpp"
 #include "openmoo2/core/crash.hpp"
@@ -1016,6 +1017,11 @@ std::string end_turn(Session& session) {
     // The texts the AI's design routines copy into designs come from the player's own data (hull class names of the
     // six start designs; the sixth is also the colony ship's name).
     fill_ship_texts(session, *state);
+    if (session.files) {
+        if (auto names = content::load_ship_names(*session.files)) {
+            state->ship_names = std::move(*names);
+        }
+    }
     const sim::TurnReport report = sim::run_turn(*state, rules);
     std::size_t ran = 0;
     for (const sim::StepRun& run : report.runs) {

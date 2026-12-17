@@ -201,3 +201,120 @@ TEST_CASE("turn small: two colonies within one and a half ranges meet, a far one
     CHECK(ms.moved[0] == 1);
     CHECK(ms.moved[2] == 1);  // its row changed (the poked contact went)
 }
+
+TEST_CASE("turn small: the free ship slots go to the invaders, the viewer and the empires in the original's order",
+          "[sim][turn]") {
+    const TurnRules r = classic_rules();
+    TurnState t = free_ships_state(3);
+    t.stardate = 35001;  // 35001 mod 3 = 0: the round robin starts with empire 0
+    t.game_mode = 1;     // no slots for the viewer
+    // Empire 0 queues two ships (one item each), empire 1 one; a queue word of -100 or less is not an item.
+    for (int c = 0; c < 3; ++c) {
+        t.colonies.w8(c, 0, c == 2 ? 1 : 0);
+        t.colonies.w16(c, 2, c);
+        t.colonies.w8(c, 6, 0);
+        for (int k = 0; k < 7; ++k) {
+            t.colonies.w16(c, 0x115 + 2 * k, 0xFF00);  // -256: no item
+        }
+        t.num_colonies = c + 1;
+    }
+    t.colonies.w16(0, 0x115, 0xFFFF);
+    t.colonies.w16(1, 0x115, 0xFFFE);
+    t.colonies.w16(2, 0x115, 0xFFFD);
+    t.invader_built[0] = 1;
+    t.invader_built[8] = 1;  // two built: reserve 2 + 2 = 4
+    ship_slots_reserve(t, r.small, 0);
+    for (int i = 0; i < 4; ++i) {
+        CHECK(t.ships.u8(i, 0x63) == 8);
+    }
+    // 2 for empire 0, 1 for empire 1, from empire 0: 0, 1, 0 (empire 0 has two items).
+    CHECK(t.ships.u8(4, 0x63) == 0);
+    CHECK(t.ships.u8(5, 0x63) == 1);
+    CHECK(t.ships.u8(6, 0x63) == 0);
+    // The rest goes round the empires whose control byte is 0, from where the round robin stopped.
+    CHECK(t.ships.u8(7, 0x63) == 1);
+    CHECK(t.ships.u8(8, 0x63) == 2);
+    CHECK(t.ships.u8(9, 0x63) == 0);
+}
+
+TEST_CASE("turn small: the viewer gets slots for its queued ships in single player", "[sim][turn]") {
+    const TurnRules r = classic_rules();
+    TurnState t = free_ships_state(2);
+    t.stardate = 35001;
+    t.game_mode = 0;
+    t.num_colonies = 1;
+    t.colonies.w8(0, 0, 1);
+    t.colonies.w16(0, 2, 0);
+    for (int k = 0; k < 7; ++k) {
+        t.colonies.w16(0, 0x115 + 2 * k, 0xFFFF);  // seven items
+    }
+    ship_slots_reserve(t, r.small, 1);
+    // Two slots are always kept for the invaders (the count of built invader ships plus two), then the viewer's.
+    CHECK(t.ships.u8(0, 0x63) == 8);
+    CHECK(t.ships.u8(1, 0x63) == 8);
+    for (int i = 2; i < 9; ++i) {
+        CHECK(t.ships.u8(i, 0x63) == 1);
+    }
+}
+
+TEST_CASE("turn small: the treaty values grow by a fifth of the target and the citizen counters are recounted",
+          "[sim][turn]") {
+    const TurnRules r = classic_rules();
+    TurnState t = free_ships_state(2);
+    t.rng.set_seed(7);
+    t.num_colonies = 2;
+    for (int c = 0; c < 2; ++c) {
+        t.colonies.w8(c, 0, c);
+        t.colonies.w16(c, 2, c);
+        t.colonies.w8(c, 0xA, 3);
+        t.colonies.w32(c, 0xC, 0x0);     // kind 0: own citizen
+        t.colonies.w32(c, 0x10, 0x8);    // kind 8 without the bit: not counted
+        t.colonies.w32(c, 0x14, 0x108);  // kind 8 with 0x100: counted for the second counter
+    }
+    // Both empires have a research treaty with the other; counters 20 and 30 give base 10, science pick 2 (100 %).
+    for (int p = 0; p < 2; ++p) {
+        t.players.w8(p, 0x89F, 2);
+        t.players.w8(p, 0x637 + (1 - p), 1);
+        t.players.w16(p, 0x5C4, 20 + 10 * p);
+        t.players.w16(p, 0x5C6 + 2 * (1 - p), 0);
+    }
+    treaty_values_step(t, r.small, [](int) { return 0; });
+    // The counters are recounted first thing after the growth: 2 and 3 per empire.
+    CHECK(t.players.u16(0, 0x5A2) == 1);
+    CHECK(t.players.u16(0, 0x5C4) == 2);
+    // Target 20 / 2 = 10 for both; the growth is 10 / 5 = 2 (the remainder is 0: no draw).
+    CHECK(t.players.i16(0, 0x5D6 + 2) == 10);
+    CHECK(t.players.i16(0, 0x5C6 + 2) == 2);
+    CHECK(t.players.i16(1, 0x5C6) == 2);
+}
+
+TEST_CASE("turn small: the artifact special pays its technologies through the callback and joins a colony",
+          "[sim][turn]") {
+    const TurnRules r = classic_rules();
+    TurnState t = free_ships_state(2);
+    t.num_stars = 2;
+    t.stars.w8(0, 0x28, 10);
+    t.stars.w8(1, 0x28, 7);
+    set_ship(t, 0, 1, 0, 0);
+    set_ship(t, 1, 0, 0, 1);
+    const StarPresence presence = star_presence(t);
+    int artifacts_for = -1;
+    std::pair<int, int> joined{-1, -1};
+    DiscoveryEffects fx;
+    fx.artifacts = [&artifacts_for](int e) { artifacts_for = e; };
+    fx.join = [&joined](int star, int e) {
+        joined = {star, e};
+        return true;
+    };
+    star_discoveries(t, r.small, presence, fx);
+    CHECK(artifacts_for == 1);
+    CHECK(t.stars.u8(0, 0x28) == 91);
+    CHECK(t.stars.u8(0, 0x70) == 1);
+    CHECK(joined == std::pair<int, int>{1, 0});
+    CHECK(t.stars.u8(1, 0x28) == 70);
+    // The artifacts are found only once: a second pass leaves the star alone after the marker is cleared.
+    artifacts_for = -1;
+    t.stars.w8(0, 0x28, 10);
+    star_discoveries(t, r.small, presence, fx);
+    CHECK(artifacts_for == -1);
+}

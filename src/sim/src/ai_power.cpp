@@ -45,6 +45,7 @@ void Ai::sync_design(bool ships_too) {
         dstate_.speed_flag = env_->speed_flag;
         dstate_.current = env_->current_player;
         dstate_.stardate = env_->stardate;
+        dstate_.ship_names = env_->ship_names;
     }
 }
 

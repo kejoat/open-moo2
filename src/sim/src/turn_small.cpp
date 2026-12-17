@@ -212,7 +212,8 @@ StarPresence star_presence(const TurnState& ts) {
     return p;
 }
 
-void star_discoveries(TurnState& ts, const TurnSmallRules& r, const StarPresence& presence) {
+void star_discoveries(TurnState& ts, const TurnSmallRules& r, const StarPresence& presence,
+                      const DiscoveryEffects& effects) {
     for (int s = ts.num_stars - 1; s >= 0; --s) {
         // A claimed marker of an earlier turn goes away together with the planet specials of the star.
         if (ts.stars.u8(s, kStSpecial) >= 50) {
@@ -257,14 +258,22 @@ void star_discoveries(TurnState& ts, const TurnSmallRules& r, const StarPresence
             ts.effects.push_back({ts.step, "turn", {2, s, e, cash}});
         } else if (special == kSpecialJoinKind) {
             ts.stars.w8(s, kStSpecial, r.discovery_marker[2] + e);
-            ts.notes.emplace_back("star " + std::to_string(s) + ": the joining colony of the special is not ported");
+            if (!effects.join) {
+                ts.notes.emplace_back("star " + std::to_string(s) + ": the joining colony of the special is off");
+            } else if (!effects.join(s, e)) {
+                ts.notes.emplace_back("star " + std::to_string(s) + ": no planet of the joining colony");
+            }
         } else if (special == 8) {
             ts.stars.w8(s, kStSpecial, r.discovery_marker[3] + e);
         } else if (special == kSpecialArtifactsKind) {
             if (ts.stars.u8(s, kStArtifactDone) == 0) {
                 ts.stars.w8(s, kStSpecial, r.discovery_marker[4] + e);
                 ts.stars.w8(s, kStArtifactDone, 1);
-                ts.notes.emplace_back("star " + std::to_string(s) + ": the artifact technologies are not ported");
+                if (effects.artifacts) {
+                    effects.artifacts(e);
+                } else {
+                    ts.notes.emplace_back("star " + std::to_string(s) + ": the artifact technologies are off");
+                }
             }
         }
     }
@@ -393,8 +402,7 @@ void treaty_values_step(TurnState& ts, const TurnSmallRules& rules, const std::f
                     }
                     best = std::max(best, v);
                 }
-                grow_treaty(ts, p, q, kTrade, kTradeTarget,
-                            treaty_base(ts, p, q, kCitizens) * (pct + best) / 100);
+                grow_treaty(ts, p, q, kTrade, kTradeTarget, treaty_base(ts, p, q, kCitizens) * (pct + best) / 100);
             }
             if (ts.players.u8(p, kResearchFlag + q) != 0) {
                 grow_treaty(ts, p, q, kResearch, kResearchTarget,
