@@ -167,7 +167,8 @@ TEST_CASE("turn: the research pass (step 16) draws the empire ratings again like
     const auto& data_pass = rep.runs[static_cast<std::size_t>(kStepAiComputeData - 1)];
     const auto& research_pass = rep.runs[static_cast<std::size_t>(kStepAiResearchPass - 1)];
     CHECK(data_pass.draws > 0);
-    CHECK(research_pass.draws == data_pass.draws);  // without them every later step of the turn runs on a shifted stream
+    CHECK(research_pass.draws ==
+          data_pass.draws);  // without them every later step of the turn runs on a shifted stream
 }
 
 TEST_CASE("turn: the history step advances the turn number, writes the graph values and rescales old entries",
