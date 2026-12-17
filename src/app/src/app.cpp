@@ -3,6 +3,7 @@
 #include "openmoo2/app/app.hpp"
 
 #include <algorithm>
+#include <array>
 #include <atomic>
 #include <cctype>
 #include <charconv>
@@ -500,6 +501,22 @@ std::string write_game_save(const Session& session, const save::SaveFile& save, 
                           "(openmoo2-tool save convert exports it)",
                           log::path_str(path));
     }
+    // The Remake format never replaces an original save file of the player (#203): the first save of an imported game
+    // goes to its own file; a target that holds an original save is refused.
+    {
+        std::ifstream existing(path, std::ios::binary);
+        if (existing) {
+            std::array<std::uint8_t, 32> head{};
+            existing.read(reinterpret_cast<char*>(head.data()), static_cast<std::streamsize>(head.size()));
+            const auto got = static_cast<std::size_t>(existing.gcount());
+            if (got > 0 && !save::is_remake_save(std::span<const std::uint8_t>{head.data(), got})) {
+                return std::format(
+                    "{}: refusing to overwrite an original save with a Remake save (the original cannot load it); "
+                    "choose a '{}' file name",
+                    path.string(), std::string{save::kRemakeSuffix});
+            }
+        }
+    }
     const std::string origin = session.origin.empty() ? std::string{save::kOriginNewGame} : session.origin;
     return save::write_remake_game(path, save, make_sidecar(session), origin, session.origin_sha256);
 }
@@ -519,7 +536,30 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_galaxy_map(const Options
     for (const std::string& warning : save_read->warnings) {
         OPENMOO2_LOG_WARN("app", "{}", warning);
     }
-    // No trusted sidecar = a Classic game, whatever the presentation mode (ADR 0007).
+    // The mode the program runs in (set by the caller from the command line). An original save plays on in Classic;
+    // Remake mode imports it into the Remake format (#203, open-decisions A6).
+    const bool import_run = session.game_mode == save::SidecarMode::modern && !save_read->remake;
+    if (import_run) {
+        // The community 1.50 line changed the file layout from 1.50.25 on (a different size is the one sign the bytes
+        // give, docs/re/community-patches.md); reading such a file as the 1.31 layout would misread the whole game.
+        if (const std::uint64_t size = save_read->save.file_size(); size != save::kStandardSize) {
+            return Unexpected<std::string>{std::format(
+                "{}: cannot import this save into the Remake format: its size is {} bytes, every original 1.31/1.40 "
+                "save has {}. It may come from the community 1.50 line, whose newer save layout is not supported yet "
+                "(#157). Load it in Classic mode if it is an original save of another size, or use a 1.31/1.40 save",
+                options.load, size, save::kStandardSize)};
+        }
+        // The sidecar of an original save (Classic options or an export of a Remake game) carries over; without one
+        // the game keeps the 1.31 rules and the rule choice is offered once (A6).
+        if (!save_read->sidecar) {
+            save_read->sidecar = save::Sidecar{};
+            session.rules_choice_pending = true;
+            OPENMOO2_LOG_INFO("app", "{}: original save imported into the Remake format with the 1.31 rules",
+                              options.load);
+        }
+        save_read->sidecar->mode = save::SidecarMode::modern;
+    }
+    // No trusted sidecar = a Classic game, whatever the presentation mode (ADR 0007), except an import above.
     session.game_mode = save_read->mode();
     session.sidecar = std::move(save_read->sidecar);
     session.journal = session.sidecar ? session.sidecar->journal : std::vector<std::string>{};
@@ -2058,6 +2098,18 @@ int run(const Options& cli_options) {
     }
     if (colony) {
         stack.push(std::move(colony));
+    }
+    if (session.rules_choice_pending) {
+        // An imported original save: the rule choice comes before the game continues (A6). Scripted runs that end
+        // turns or give orders before the first frame keep the 1.31 rules.
+        session.rules_choice_pending = false;
+        if (options.turns == 0 && options.orders.empty()) {
+            if (auto rules_window = open_import_rules_screen(session)) {
+                stack.push(std::move(*rules_window));
+            } else {
+                OPENMOO2_LOG_WARN("app", "rule choice for the imported save not offered: {}", rules_window.error());
+            }
+        }
     }
     if (options.load.empty()) {
         // Start-up videos before the (not yet existing) main menu; they need the player's data, which a plain start

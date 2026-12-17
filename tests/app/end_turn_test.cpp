@@ -49,6 +49,7 @@ void setup(Game& g, const std::string& name) {
     auto rules = content::load_game_rules(fs::path(OPENMOO2_SOURCE_DIR) / "data" / "rules");
     REQUIRE(rules.has_value());
     g.session.rules = std::make_shared<content::GameRules>(std::move(*rules));
+    g.session.game_mode = save::SidecarMode::classic;  // an original save plays on in Classic (#203)
 }
 
 }  // namespace

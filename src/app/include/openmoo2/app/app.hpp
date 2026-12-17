@@ -113,6 +113,9 @@ struct Session {
     // The rule options chosen in the Rules window for the game being started (sorted ids, ADR 0006); start_new_game
     // puts them into the sidecar.
     std::vector<std::string> new_game_rule_options{};
+    // An original save was imported into the Remake format without a sidecar (#203): the Rules window is offered once
+    // before the game continues (run() pushes it, open_import_rules_screen builds it); Accept stores the choice.
+    bool rules_choice_pending = false;
     // Language of the remake's own windows and the player's remembered rule choice per mode (#194, comfort settings
     // `language`, `last_rules_*`). `remember_rules` is called when the Rules window is accepted: it stores the choice
     // in the settings (and writes the file when there is one). Unset in tests: nothing is remembered.
@@ -193,6 +196,11 @@ void arm_research_prompt(Session& session, ui::Screen& map);
 // origin of the session). Returns the error text (file and values), empty on success.
 [[nodiscard]] std::string write_game_save(const Session& session, const save::SaveFile& save,
                                           const std::filesystem::path& path);
+
+// The Rules window for an imported original save (#203, A6): the 1.31 rules are preselected (no options); Accept
+// validates the choice, puts it into the session's sidecar and remembers it, then closes the window. Needs
+// session.assets and session.rules; clears session.rules_choice_pending (the choice is offered once per load).
+[[nodiscard]] Expected<std::unique_ptr<ui::Screen>, std::string> open_import_rules_screen(Session& session);
 
 // The file of a save slot `stem` in `dir` for the game's mode: `<stem>.GAM` (Classic) or `<stem>.omsave` (Modern).
 [[nodiscard]] std::filesystem::path game_save_path(const Session& session, const std::filesystem::path& dir,

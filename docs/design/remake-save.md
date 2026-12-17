@@ -147,11 +147,29 @@ read from there.
 1.50.25+ layout is not known (#157, owner decision C4 of 2026-12-15: the 1.50 line is ignored for now, later best
 effort); its import becomes an own origin value (`community-1.50.25`) and converter once its layout is decoded.
 
-**In the program:** `--load` takes either format (by the magic, not the file name). An original save still loads as
-the game it is: Classic, unless its sidecar says Modern (ADR 0007 as before); the Remake format is written for Remake
-games only. Converting a Classic game into a Remake game is the explicit `openmoo2-tool save convert SAVE1.GAM
-GAME.omsave`. Open for the owner: whether Remake mode should also offer this conversion in the load screen (once the
-remake has one).
+**In the program (#203, owner decision A6):** `--load` takes either format (by the magic, not the file name).
+
+- **Classic run:** an original save stays an original save (GAM + sidecar as before); the Remake format is written for
+  Remake games only. Converting explicitly is `openmoo2-tool save convert SAVE1.GAM GAME.omsave`.
+- **Remake run:** an original 1.31/1.40 save is **imported on load**: the game becomes a Remake game (mode Modern),
+  `origin original-1.31` and the SHA-256 of the file are recorded, and the first save writes the Remake format. A
+  trusted sidecar next to the original (Classic options, or an export of a Remake game) carries its rule set, options and
+  journal over. **Without a sidecar** the game keeps the 1.31 rules (no option) and the **Rules window opens once over
+  the map before play continues** (nothing selected; Accept stores the chosen options in the game, they appear in the
+  next save's `META`; Back/Escape keeps the 1.31 rules). Scripted runs that give `--turns` or `--order` skip the window
+  and keep the 1.31 rules.
+- **Where the first save goes:** into the player's own save folder (the auto-save folder, or the `--save-to` path),
+  as `<stem>.omsave`: a different extension, so the original's `SAVEn.GAM` is never replaced. Reason: the original save
+  often lies in the game's install folder (read-only, or updated by a store client), and the player may want to go
+  back to it. A Remake save written to a path that holds an original save is refused ("refusing to overwrite an
+  original save"), so `--save-to SAVE1.GAM` cannot destroy it either.
+- **Community 1.50 saves:** the layout of 1.50.25 and later is not decoded (owner decision C4: the 1.50 line is
+  ignored for now), and the bytes carry no version field. The one sign is the **file size**: every 1.31/1.40 save has
+  208,000 bytes. In a Remake run a file of another size is **refused with a message** that names the size and the
+  likely cause (the community line) instead of being misread as the 1.31 layout; Classic still loads it as before. Saves
+  of the 1.50 line before 1.50.25 with the standard size import like 1.31 saves (hypothesis: same layout; recorded as
+  `original-1.31`). A real converter and an own `origin` value follow once the layout is decoded.
+- The load screen of the remake (not written yet) calls the same function, so it gets the import for free.
 
 ## Export to the original
 

@@ -4,6 +4,7 @@
 // format (#157). Synthetic data only.
 #include <catch2/catch_test_macros.hpp>
 #include <filesystem>
+#include <fstream>
 
 #include "../save/synthetic_save.hpp"
 #include "../ui/galaxy_fixture.hpp"
@@ -61,6 +62,7 @@ TEST_CASE("app: a Classic game is written as original save + sidecar and loads a
     CHECK(save::read_save_file(f.save_path).has_value());  // the original's format
 
     app::Session reader;
+    reader.game_mode = save::SidecarMode::classic;  // the command line says Classic
     auto screen = app::open_galaxy_map(f.options, reader);
     REQUIRE(screen);
     CHECK(reader.game_mode == save::SidecarMode::classic);
@@ -123,9 +125,10 @@ TEST_CASE("app: a save without a sidecar loads as Classic, a stale sidecar is ig
     Fixture f = make_fixture("openmoo2-app-sidecar-classic");
     REQUIRE(save::write_original_save_file(f.save_path, f.save).has_value());
     app::Session plain;
-    plain.game_mode = save::SidecarMode::modern;  // the command line says Modern; the save has no sidecar
+    plain.game_mode = save::SidecarMode::classic;  // Classic run: an original save stays an original save
     REQUIRE(app::open_galaxy_map(f.options, plain));
     CHECK(plain.game_mode == save::SidecarMode::classic);
+    CHECK_FALSE(plain.rules_choice_pending);
     CHECK_FALSE(plain.sidecar.has_value());
 
     const app::Session writer = session_with_rules(save::SidecarMode::classic);
@@ -133,6 +136,7 @@ TEST_CASE("app: a save without a sidecar loads as Classic, a stale sidecar is ig
     f.save.header.description = "changed";
     REQUIRE(save::write_original_save_file(f.save_path, f.save).has_value());
     app::Session stale;
+    stale.game_mode = save::SidecarMode::classic;
     REQUIRE(app::open_galaxy_map(f.options, stale));
     CHECK(stale.game_mode == save::SidecarMode::classic);
     CHECK_FALSE(stale.sidecar.has_value());
@@ -144,4 +148,77 @@ TEST_CASE("app: writing without rule tables fails with a clear message", "[app][
     const std::string err = app::write_game_save(none, f.save, f.save_path);
     CHECK(err.find("no rule tables") != std::string::npos);
     CHECK_FALSE(fs::exists(f.save_path));
+}
+
+TEST_CASE("app: Remake mode imports an original save without a sidecar and offers the rule choice once (#203)",
+          "[app][sidecar][import]") {
+    Fixture f = make_fixture("openmoo2-app-import");
+    REQUIRE(save::write_original_save_file(f.save_path, f.save).has_value());
+    const auto before = save::read_save_file(f.save_path);
+    REQUIRE(before.has_value());
+
+    app::Session session;
+    session.game_mode = save::SidecarMode::modern;
+    const auto map = app::open_galaxy_map(f.options, session);
+    INFO((map ? std::string{} : map.error()));
+    REQUIRE(map);
+    CHECK(session.game_mode == save::SidecarMode::modern);
+    CHECK(session.rules_choice_pending);
+    REQUIRE(session.sidecar.has_value());
+    CHECK(session.sidecar->options.empty());
+    CHECK(session.origin == save::kOriginOriginal131);
+    CHECK(session.origin_sha256.size() == 64);
+
+    // The first save is a Remake file of its own; the original's file is never touched.
+    session.rules = session_with_rules(save::SidecarMode::modern).rules;
+    const fs::path target = app::game_save_path(session, f.save_path.parent_path(), "SAVE1");
+    CHECK(target.extension() == ".omsave");
+    REQUIRE(app::write_game_save(session, *session.save, target).empty());
+    const auto written = save::read_remake_save_file(target);
+    REQUIRE(written.has_value());
+    CHECK(written->meta.origin == save::kOriginOriginal131);
+    CHECK(written->meta.origin_sha256 == session.origin_sha256);
+    CHECK(save::read_save_file(f.save_path).has_value());
+
+    // A Remake save over the original's file is refused.
+    const std::string err = app::write_game_save(session, *session.save, f.save_path);
+    CHECK(err.find("refusing to overwrite") != std::string::npos);
+    CHECK(save::read_save_file(f.save_path).has_value());
+}
+
+TEST_CASE("app: Remake mode keeps the sidecar of an original save and does not ask again (#203)",
+          "[app][sidecar][import]") {
+    const Fixture f = make_fixture("openmoo2-app-import-sidecar");
+    app::Session writer = session_with_rules(save::SidecarMode::classic);
+    save::Sidecar options;
+    options.mode = save::SidecarMode::classic;
+    options.options = {"fix.popup.colony_ship_count"};
+    writer.sidecar = options;
+    REQUIRE(app::write_game_save(writer, f.save, f.save_path).empty());
+
+    app::Session session;  // Remake run
+    REQUIRE(app::open_galaxy_map(f.options, session));
+    CHECK(session.game_mode == save::SidecarMode::modern);
+    CHECK_FALSE(session.rules_choice_pending);
+    REQUIRE(session.sidecar.has_value());
+    CHECK(session.sidecar->options == options.options);
+}
+
+TEST_CASE("app: Remake mode refuses an original-format save of another size with a clear message (#203)",
+          "[app][sidecar][import]") {
+    Fixture f = make_fixture("openmoo2-app-import-size");
+    const auto bytes = test::synthetic_save_bytes(1, save::kStandardSize + 64);
+    {
+        std::ofstream out(f.save_path, std::ios::binary);
+        out.write(reinterpret_cast<const char*>(bytes.data()), static_cast<std::streamsize>(bytes.size()));
+    }
+    app::Session remake;
+    const auto refused = app::open_galaxy_map(f.options, remake);
+    REQUIRE_FALSE(refused);
+    CHECK(refused.error().find("community 1.50") != std::string::npos);
+    // Classic does not apply the import check.
+    app::Session classic;
+    classic.game_mode = save::SidecarMode::classic;
+    const auto loaded = app::open_galaxy_map(f.options, classic);
+    CHECK((loaded || loaded.error().find("community 1.50") == std::string::npos));
 }
