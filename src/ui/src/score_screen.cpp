@@ -18,8 +18,6 @@ constexpr std::size_t kPlayableRaces = 13;
 constexpr std::int32_t kRight = 500;  // right edge of the numbers
 constexpr std::int32_t kDotGap = 4;   // blank before the first dot of a row
 constexpr std::int32_t kLeft = 144;   // left edge of the row labels
-constexpr std::int32_t kIconSize =
-    50;  // the people and colonist icons are drawn in a 50-pixel cell, 16 per row at most
 
 using Colours = std::array<std::uint8_t, formats::kFontColourSlots>;
 
