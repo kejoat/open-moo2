@@ -102,7 +102,50 @@ def _checks():
         'ai_ship_turn': (0x29837, 0, 0, None, lambda t, a, s: t.ai_ship_turn()),
         'next_ship': (0x455A4, 0, 0, ret16, lambda t, a, s: t.next_ship()),
         'side_turn': (0x42F7F, 2, 0, None, lambda t, a, s: t.side_turn(a[0], a[1])),
+        # the combat model (combat.py) bound to the image (tactical_play.MemBattle)
+        'speed': (0x4528F, 1, 0, ret16, lambda t, a, s: t.cb.current_speed(TM.s16(a[0]))),
+        'attack_bonus': (0x366DD, 2, 0, ret16, lambda t, a, s: t.cb.attack_bonus(TM.s16(a[0]))),
+        'defence_bonus': (0x35D0D, 2, 0, ret16, lambda t, a, s: t.cb.defence_bonus(TM.s16(a[0]), TM.s16(a[1]))),
+        'is_dead': (0x3897A, 1, 0, ret16, lambda t, a, s: t.cb.is_dead(TM.s16(a[0]))),
+        'turn_start': (0x42B70, 1, 0, None, lambda t, a, s: t.cb.turn_start(TM.s16(a[0]))),
+        'max_defence_range': (0x37173, 1, 0, ret16, lambda t, a, s: t.cb.max_defence_range(TM.s16(a[0]))),
+        'overwatch': (0x36ED1, 4, 1, None, lambda t, a, s: t.cb.overwatch(
+            TM.s16(a[0]), TM.s16(a[1]), TM.s16(a[2]), TM.s16(a[3]), TM.s16(s[0]))),
+        'fire_ship': (0x38B5E, 4, 3, None, lambda t, a, s: t.cb.fire_ship(
+            TM.s16(a[0]), TM.s16(a[1]), TM.s16(a[2]), TM.s16(a[3]), TM.s16(s[0]), TM.s16(s[1]), TM.s16(s[2]))),
+        'beam_fire': (0x394F7, 4, 4, ret16, lambda t, a, s: _beam_fire(t, a, s)),
+        'ship_damage': (0x39985, 4, 5, ret16, lambda t, a, s: _ship_damage(t, a, s)),
+        'web_turn': (0x4A5CE, 1, 0, None, lambda t, a, s: t.cb.web_turn(TM.s16(a[0]))),
+        'vortex_turn': (0x4A4E4, 1, 0, None, lambda t, a, s: t.cb.vortex_turn(TM.s16(a[0]))),
+        'recharge': (0x4A790, 0, 0, None, lambda t, a, s: t.cb.recharge_shields()),
+        'destroy_ship': (0x39E15, 4, 0, None, lambda t, a, s: t.destroy_ship(a[0], a[1], a[2], a[3])),
+        'sphere': (0xADE18, 4, 1, None, lambda t, a, s: t.cb.sphere_fx(
+            TM.s16(a[0]), TM.s16(a[1]), TM.s16(a[2]), TM.s16(a[3]), TM.s16(s[0]))),
+        'retarget_at': (0x3891E, 1, 0, None, lambda t, a, s: t.retarget_missiles_at(TM.s16(a[0]))),
+        'snap_view': (0x49D09, 2, 0, None, lambda t, a, s: t.cb.snap_view(a[0], a[1])),
+        'move_ship': (0x3EE0F, 3, 0, ret16, lambda t, a, s: t.cb.move_ship(a[0], a[1], a[2])),
+        'turn_to_face': (0x3FA61, 3, 0, None, lambda t, a, s: t.cb.turn_to_face(a[0], a[1], a[2])),
+        'rotate': (0x3F628, 4, 0, None, lambda t, a, s: t.cb.rotate(a[0], a[1], TM.s16(a[2]), TM.s16(a[3]))),
+        'out_of_ammo': (0x294DF, 1, 0, ret16, lambda t, a, s: t.cb.out_of_ammo(a[0])),
+        'stasis_count': (0x2864A, 1, 0, ret16, lambda t, a, s: t.cb.stasis_count(a[0])),
+        'on_screen': (0x339A7, 1, 0, ret16, lambda t, a, s: t.cb.completely_on_screen(a[0])),
     }
+
+
+def _beam_fire(t: TM.Tactical, a: list[int], s: list[int]) -> int:
+    fl, total, shield, refl = t.cb.beam_fire(TM.s16(a[0]), TM.s16(a[1]), TM.s16(a[2]), a[3] & 0xFFFF, TM.s16(s[0]))
+    t.m.w16(s[1], total)
+    t.m.w16(s[2], shield)
+    t.m.w16(s[3], refl)
+    return fl
+
+
+def _ship_damage(t: TM.Tactical, a: list[int], s: list[int]) -> int:
+    res, dmg, absorbed = t.cb.ship_damage(TM.s16(a[0]), TM.s16(t.m.i16(a[1])), TM.s16(a[3]), s[0] & 0xFFFF,
+                                          s[1] & 0xFFFF, TM.s16(s[2]), TM.s16(s[3]), TM.s16(s[4]))
+    t.m.w16(a[1], dmg)
+    t.m.w16(a[2], absorbed)
+    return res
 
 
 def _beam_mods(t: TM.Tactical, a: list[int], s: list[int]) -> None:
@@ -143,11 +186,22 @@ def _stack_word(blk: bytes, k: int) -> bool:
     return k + 4 <= len(blk) and STACK_BASE <= int.from_bytes(blk[k:k + 4], 'little') < STACK_BASE + STACK_SIZE
 
 
-def differs(a: bytes, b: bytes) -> list[int]:
-    """Offsets where two memory blocks differ, ignoring dwords that hold emulated stack addresses in both."""
+# animation, sound and timer state of the screen (the explosion animation, the frame tick 0x19187a, the frame timer);
+# the model does not draw, nothing in the rules reads them (Ghidra VAs)
+SCREEN_ONLY = ((0x17A48E, 2), (0x180FC0, 0x30), (0x1955D0, 0x20), (0x19187A, 2), (0x1B42A8, 4), (0x17C5D8, 1))
+
+
+def _screen_only(lin: int) -> bool:
+    return any(va + DD <= lin < va + DD + n for va, n in SCREEN_ONLY)
+
+
+def differs(a: bytes, b: bytes, base: int = -1) -> list[int]:
+    """Offsets where two memory blocks differ, ignoring dwords that hold emulated stack addresses in both and (with the
+    block's linear address `base`) the screen-only state above."""
     if a == b:
         return []
-    return [k for k in range(len(a)) if a[k] != b[k] and not (_stack_word(a, k) and _stack_word(b, k))]
+    return [k for k in range(len(a)) if a[k] != b[k] and not (_stack_word(a, k) and _stack_word(b, k))
+            and not (base >= 0 and _screen_only(base + k))]
 
 
 def snap(uc, regs) -> list[bytes]:
@@ -253,12 +307,18 @@ class Checker:
             bad.append(f'result {conv(got)} != original {conv(eax)}')
         diff = []
         for (a, n), blk in zip(regs, after):
-            diff += [a + k for k in differs(bytes(m.b[a:a + n]), blk)][:8]
+            diff += [a + k for k in differs(bytes(m.b[a:a + n]), blk, a)][:4000]
         esp_off = esp - STACK_BASE
         if m.hi[esp_off:] != after[-1][esp_off:]:
             diff += [STACK_BASE + k for k in range(esp_off, STACK_SIZE) if m.hi[k] != after[-1][k]][:8]
         if diff:
-            bad.append('memory differs at ' + ', '.join(f'{a:#x}' for a in diff[:8]))
+            vals = {}
+            for (a, n), blk in zip(regs, after):
+                for d in diff[:4]:
+                    if a <= d < a + n:
+                        vals[d] = (blk[d - a], m.b[d])
+            bad.append(f'(original, model) {[(hex(k), v) for k, v in vals.items()]}')
+            bad.append('memory differs at ' + ', '.join(f'{a:#x}' for a in diff[:int(__import__('os').environ.get('TC_SHOW', '8'))]))
         if bad:
             c[1] += 1
             if self.shown < 12:
@@ -337,7 +397,7 @@ def model_battle(dump: Path, rounds: int, vary_seed: int | None = None) -> int:
     t.orig = ck._hybrid(m, full=True)
     res = t.play(rounds)
     end_model = [bytes(m.b[a:a + n]) for a, n in regions(ref.o.uc)]
-    same = not any(differs(x, y) for x, y in zip(end_model, end_ref))
+    same = not any(differs(x, y, a) for x, y, (a, _n) in zip(end_model, end_ref, regions(ref.o.uc)))
     print(f'reference: result {res_ref[0]} after {res_ref[1]} rounds, state {ref.rng():08x}; '
           f'model: result {res[0]} after {res[1]} rounds, state {m.g32(TM.G_RNG):08x}; '
           f'memory {"equal" if same else "differs"}')

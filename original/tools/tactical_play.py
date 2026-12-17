@@ -1,0 +1,806 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-FileCopyrightText: 2026 kejo.at
+"""The ship actions of the tactical battle with AUTO (issue #187, docs/re/tactical-ai.md): firing, damage, turn start,
+speed and bonuses, point defence, lasting damage, on the memory image of the tactical model.
+
+The rules of a shot, of damage and of point defence were modelled and oracle-checked routine by routine in the combat
+model (`combat.py`, docs/re/combat.md) on its own small tables. `MemBattle` binds that model to the memory image of a
+captured battle (`tactical_model.Mem`): the ship, stack, player and leader tables are views of the image, the globals
+the model keeps as attributes are words of the image, and the hooks the combat model leaves to its caller are wired to
+the tactical model (geometry, ranges, expected damage) or to the routines below. Every routine is then compared with the
+original call by call by `oracle/tactical_check.py`. Only own names; no game data is stored here.
+"""
+from __future__ import annotations
+
+import struct
+
+import combat as C
+import combat_callees as CC
+import combat_rules
+from tactical_model import DATA_DELTA, G_RNG, Mem, s16, s32, tdiv
+
+G_PLAYERS, G_LEADERS = 0x18FF98, 0x18B0DC
+_RULES: dict = {}
+
+
+def rules(path=None):
+    """The combat rule tables (data/rules/<set>/combat.rules), read once."""
+    key = str(path)
+    if key not in _RULES:
+        _RULES[key] = combat_rules.read_rules(path) if path else combat_rules.read_rules()
+    return _RULES[key]
+
+
+class MemRng:
+    """The combat model's generator on the image's random state (0x1b1e34)."""
+
+    def __init__(self, t) -> None:
+        self.t = t
+
+    def rnd(self, n: int) -> int:
+        return self.t.rnd(n)
+
+    @property
+    def state(self) -> int:
+        return self.t.m.g32(G_RNG)
+
+
+class _Records:
+    """Record views at base + i * size of the image (any index: the original reads outside its tables, too)."""
+
+    def __init__(self, m: Mem, cls, ptr_va: int, size: int, n) -> None:
+        self.m, self.cls, self.ptr, self.size, self.n = m, cls, ptr_va, size, n
+
+    def __getitem__(self, i: int):
+        return self.cls(self.m.b, self.m.g32(self.ptr) + s16(i) * self.size)
+
+    def __len__(self) -> int:
+        return self.n() if callable(self.n) else self.n
+
+    def __iter__(self):
+        return (self[i] for i in range(len(self)))
+
+
+class _Globals(dict):
+    """`Battle.extra` on the image: address (Ghidra VA) -> (size, value)."""
+
+    def __init__(self, m: Mem) -> None:
+        super().__init__()
+        self.m = m
+
+    def __setitem__(self, va: int, sv: tuple[int, int]) -> None:
+        size, v = sv
+        a = va + DATA_DELTA
+        {1: self.m.w8, 2: self.m.w16, 4: self.m.w32}[size](a, v)
+
+    def __getitem__(self, va: int) -> tuple[int, int]:
+        return 2, self.m.u16(va + DATA_DELTA)
+
+
+def _word(va: int, signed: bool = True, size: int = 2):
+    def get(self):
+        if self._m is None:
+            return self.__dict__.get(f'_w{va}', 0)
+        v = {1: self._m.g8, 2: self._m.g16, 4: self._m.g32}[size](va)
+        return v if signed or size != 2 else v & 0xFFFF
+
+    def put(self, v):
+        if self._m is None:
+            self.__dict__[f'_w{va}'] = v
+            return
+        {1: self._m.p8, 2: self._m.p16, 4: lambda a, x: self._m.w32(a + DATA_DELTA, x)}[size](va, v)
+    return property(get, put)
+
+
+class MemBattle(C.Battle):
+    """The combat model on the image of a tactical battle (see the module text)."""
+
+    count = _word(0x1918C0)
+    nebula = _word(0x1918CA)
+    attacker_player = _word(0x1918AC)
+    defender_player = _word(0x19188E)
+    colony_slot = _word(0x191878)
+    cur_x = _word(0x1918F0)
+    cur_y = _word(0x1918F2)
+    combat_init = _word(0x175853, signed=False)
+    stardate = _word(0x18AFD8, size=4)
+    num_stars = _word(0x19199A)
+    ship_damage_mode = _word(0x191CB4, size=1)
+
+    def __init__(self, t, rules_path=None) -> None:
+        self._m = None
+        import copy
+        base, ground_rules, armour = rules(rules_path)
+        super().__init__(1, copy.copy(base), MemRng(t), n_missiles=1, n_players=1, n_leaders=1)
+        m = self._m = t.m
+        self.t = t
+        self.ground_rules, self.armour_bonus = ground_rules, list(armour)
+        self.rules.hit_radius = [m.g16(0x175881 + 2 * k) for k in range(9)]
+        self.ships = _Records(m, C.Ship, 0x18A864, C.SHIP_REC, lambda: m.count())
+        self.missiles = _Records(m, C.Missile, 0x18AB14, C.MISSILE_REC, 300)
+        self.players = _Records(m, C.Player, G_PLAYERS, C.PLAYER_REC, 8)
+        self.leaders = _Records(m, C.Leader, G_LEADERS, C.LEADER_REC, 67)
+        self.extra = _Globals(m)
+        self.ordnance = C._Array(m.b, 0x191224 + DATA_DELTA, 'h', 16, 2)
+        self.fighter_bomb_type = C._Array(m.b, 0x191242 + DATA_DELTA, 'h', 9, 2)
+        self.fighter_beam_type = C._Array(m.b, 0x191254 + DATA_DELTA, 'h', 9, 2)
+        tables = CC.TechTables.read(lambda va: m.u16(va + DATA_DELTA), lambda va: m.g8(va))
+        self.tech = CC.TechLookups(tables, _PlayerBytes(m))
+        self._wire(t)
+
+    # tables behind pointers that some routines index as flat buffers
+    @property
+    def player_buf(self):
+        return _Flat(self._m, G_PLAYERS)
+
+    @player_buf.setter
+    def player_buf(self, _v) -> None:
+        pass
+
+    @property
+    def missile_buf(self):
+        return _Flat(self._m, 0x18AB14)
+
+    @missile_buf.setter
+    def missile_buf(self, _v) -> None:
+        pass
+
+    @property
+    def leader_buf(self):
+        return _Flat(self._m, G_LEADERS)
+
+    @leader_buf.setter
+    def leader_buf(self, _v) -> None:
+        pass
+
+    def _wire(self, t) -> None:
+        """The hooks of the combat model: the tactical model's routines, this class's own ones, or (not modelled yet)
+        the original routine through `t._orig` (checks only)."""
+        for own in ('destroy_ship', 'retarget_missiles_at'):     # the class's own routines replace the stand-ins
+            self.__dict__.pop(own, None)
+        self.officer_level = self.officer_level_real
+        self.best_drive, self.best_computer, self.best_armour = self.tech.drive, self.tech.computer, self.tech.armour
+        self.range_to_ship = t.range_to_ship
+        self.range_to_missile = t.range_to_stack
+        self.bearing = t.bearing
+        self.bearing_xy = t.bearing_xy
+        self.facing16 = t.facing16
+        self.center_offsets = t.center_offsets
+        self.range_to_xy = t.range_to_xy
+        self.expected_damage = t.expected_slot_damage
+        self.chase_time = t.move_cost
+        self.planet_defences = t.colony_defences
+        self.planet_damage = self.planet_damage_real
+        self.final_fire = self.final_fire_real
+        self.kill_missile = self.kill_missile_real
+        self.retarget_missile = self.retarget_real
+        self.beam_weapon = self.beam_fire
+        self.fire_bomb = self.planet_salvo
+        self.fire_at = self.fire_ship
+        self.rules.explosion_front = [[s16(self._m.u16(0xAB756 + 0x6000 + 2 * (25 * k + f) + DATA_DELTA)) for f in range(25)]
+                                      for k in range(5)]
+        self.being_captured = t.being_captured
+        self.sphere_effect = lambda a, x, y, kind, shots: self.sphere_fx(a, x, y, kind, shots)
+        self.retreat_ship = lambda i: t._orig(0x45964, i)
+        self.set_capturing = lambda i: t._orig(0x388E7, i)
+        self.pre_weapon_specials = lambda i, tt, f: t._orig(0x3B332, i, tt, f)
+        self.fire_missile = lambda i, tt, k, f: t._orig(0x3BF72, i, tt, k, f)
+        self.will_damage = lambda i, mm: t._orig(0x2AED2, i, mm) & 0xFF
+        self.safe_to_fire = lambda i, sphere, w, saved: t._orig(0x27F9F, i, sphere, w, saved) & 0xFF
+        self.target_alive = lambda mm: t._orig(0x3D299, mm) & 0xFF
+        self.take_ship = lambda tt, x, y, f: t._orig(0x38312, tt, x, y, f)
+        self.net_wait = lambda f: t._orig(0x3FBFE, f)
+
+    def officer_level_real(self, officer: int) -> int:
+        """0x94951: a leader's level 0..5 from its experience (+0x24; 1000 gives 5 only for an empire with the famous
+        trait, player byte +0x8bd); leader 66 counts as not famous."""
+        m = self._m
+        lid = s16(officer)
+        rec = m.g32(G_LEADERS) + lid * C.LEADER_REC
+        famous = False
+        if lid != 66:
+            owner = struct.unpack('<b', bytes([m.u8(rec + 0x3A)]))[0]
+            famous = m.u8(m.g32(G_PLAYERS) + owner * C.PLAYER_REC + 0x8BD) != 0
+        e = m.i16(rec + 0x24)
+        level = 0 if e < 60 else 1 if e < 150 else 2 if e < 300 else 3 if e < 500 else (5 if e >= 1000 and famous else 4)
+        return min(level, 5)
+
+
+    # --- screen state that the rules read: the view and its snap (docs/re/tactical-ai.md 10) ------------------------
+    def effects_on(self) -> bool:
+        """Word 0x1918f6 = 1 (combat effects drawn) and not fast-forward (0x1918e0)."""
+        return self._m.g16(0x1918F6) == 1 and self._m.g16(0x1918E0) == 0
+
+    def on_screen(self, x: int, y: int) -> int:
+        """0x3d259: cell (x, y) inside the 32 x 18 cells of the view."""
+        m = self._m
+        vx, vy = m.g16(0x1918F0), m.g16(0x1918F2)
+        return 1 if vx <= s16(x) < vx + 0x20 and vy <= s16(y) < vy + 0x12 else 0
+
+    def completely_on_screen(self, i: int) -> int:
+        """0x339a7: the ship's corner cell and its far corner are on screen (planet slot: by planet size, the Antares
+        battle as size 2; ships by hull class: +1 for classes 1..2, +2 for 3..5, where the second test replaces the
+        first)."""
+        m, t = self._m, self.t
+        i = s16(i)
+        r = m.rec(i)
+        x, y = m.u8(r + 0x21), m.u8(r + 0x22)
+        v = self.on_screen(x, y)
+        if not v:
+            return 0
+        if i == 0:
+            if m.g16(0x19188E) == 8:
+                size = 2
+            else:
+                col = m.g16(0x191878)
+                planet = m.i16(m.g32(0x18AB18) + col * 0x169 + 2)
+                size = m.u8(m.g32(0x18B0D4) + planet * 0x11 + 5)
+            if size <= 4:
+                d = (2, 3, 5, 6, 7)[size]
+                v &= self.on_screen(x + d, y + d)
+        hull = m.u8(r + 0x25)
+        if 1 <= hull <= 2:
+            v &= self.on_screen(x + 1, y + 1)
+        elif 3 <= hull <= 5:
+            v = self.on_screen(x + 2, y + 2)
+        return v
+
+    def snap_view(self, x: int, y: int) -> None:
+        """0x49d09: the view is centred on cell (x, y) (top-left = x - 16, y - 9, clamped to 0..49 / 0..50); the layer
+        offsets move with it (screen only); then the click fields are rebuilt (screen only) and **the grid is filled again
+        for the current ship**, which the computer player's next move reads."""
+        m = self._m
+        nx = min(max(s16(x - 0x10), 0), 0x31)
+        ny = min(max(s16(y - 9), 0), 0x32)
+        dx, dy = s16(m.g16(0x1918F0) - nx), s16(m.g16(0x1918F2) - ny)
+        for va, mul, wrap in ((0x19188C, dx * 0xA0, 0x280), (0x19188A, dy * 0xA0, 0x1E0), (0x191886, dx * 0x50, 0x280),
+                              (0x191884, dy * 0x50, 0x1E0), (0x191880, dx * 0x14, 0x280), (0x191882, dy * 0x14, 0x1E0)):
+            v = s16(m.g16(va) - mul)
+            while v < 0:
+                v = s16(v + wrap)
+            m.p16(va, v % wrap)
+        m.p16(0x1918F0, nx)
+        m.p16(0x1918F2, ny)
+        self.t.screen_fields()
+        self.t.fill_grid(m.g16(0x1918F8))
+
+    # --- firing (0x38b5e) with the effects on (docs/re/tactical-ai.md 10) ---------------------------------------------
+    def fire_ship(self, i: int, dx: int, dy: int, t: int, x: int, y: int, flag: int) -> int:
+        """0x38b5e: ship `i` fires its armed slots at target `t` (a stack with flag 1), see combat.Battle.fire_ship. With
+        the effects on (the played game) a slot fires only when the target lies in its arc (the arc of the bearing to the
+        target; with effects off every arc), and before a beam slot fires at a target that is not fully on screen the view
+        snaps to it (which fills the grid again). Destroyed ships are removed with their positions (x, y), the firer at
+        (dx, dy). Returns 1 when the last slot holding a weapon fired (0 when none held one: the original returns an
+        unset value there, docs/re/original-bugs.md U2)."""
+        m = self._m
+        i, t, flag = s16(i), s16(t), s16(flag)
+        I = self.ships[i]
+        fx = self.effects_on()
+        if flag != 0:
+            st = self.missiles[t]
+            arc = self.t.arc_of_bearing(self.t.bearing_xy(i, st.x, st.y))
+        else:
+            arc = self.t.arc_of_bearing(self.t.bearing(i, t))
+        if m.g16(0x1918F6) == 0:
+            arc = 0xF
+        acted = 0
+        done = 0
+        self.pre_weapon_specials(i, t, flag)
+        ok = False
+        if flag == 1 or not self.in_stasis(t):
+            ok = (flag != 0 and self.missiles[t].count > 0) or (flag == 0 and self.is_dead(t) == 0)
+        if ok:
+            k = 0
+            while k < 8 and done == 0 and self.is_dead(i) == 0:
+                total = 0
+                wid = I.weapon_id[k]
+                if wid != 0:
+                    kind = self.rules.weapons[wid].kind
+                    acted = 0
+                    ammo = I.weapon_ammo[k]
+                    if (self.weapon_is_on(i, k) and I.weapon_arc[k] & arc and
+                            ((kind != 2 and ammo != 0) or (kind == 2 and ammo == 0)) and
+                            self.t.weapon_in_range(k, i, t, flag, 0) and
+                            self.t.target_legal(wid, I.weapon_mods[k], t, flag)):
+                        if I.weapon_shots[k] == 0 and I.weapon_fired[k] == 1:
+                            I.weapon_fired[k] = 0
+                            I.weapon_shots[k] = I.weapon_count[k]
+                        if I.cloak_state == 1:
+                            self.t.cloak_effect(i, 2)
+                            I.cloak_state = 2
+                        elif I.cloak_state == 4:
+                            self.t.cloak_effect(i, 5)
+                            I.cloak_state = 6
+                        if fx and kind == 0:
+                            if flag != 0:
+                                snap = not self.on_screen(tdiv(s16(x), 20), tdiv(s16(y), 20))
+                                if snap:
+                                    self.snap_view(tdiv(s16(x), 20), tdiv(s16(y), 20))
+                            elif not self.completely_on_screen(t):
+                                T = self.ships[t]
+                                self.snap_view(T.grid_x, T.grid_y)
+                        more = 1
+                        while done == 0 and I.weapon_shots[k] != 0 and more == 1:
+                            if self.is_dead(i) != 0:
+                                break
+                            if kind == 0:
+                                fl, hit_total, _shield, refl = self.beam_weapon(i, t, wid, I.weapon_mods[k], flag)
+                                if s16(refl) > 0:
+                                    fac = self.facing_shield(self.t.bearing(t, i))
+                                    self.ship_damage(i, refl, fac, 0, self.rules.weapons[wid].flags, 0, 0, 0)
+                                total = s16(total + hit_total)
+                                I.weapon_shots[k] = I.weapon_shots[k] - 1
+                            elif kind in (1, 2, 4):
+                                self.fire_missile(i, t, k, flag)
+                                if kind == 2:
+                                    I.weapon_ammo[k] = self.rules.weapons[wid].reload
+                                else:
+                                    I.weapon_ammo[k] = I.weapon_ammo[k] - 1
+                                I.weapon_shots[k] = 0
+                            elif kind == 3:
+                                total = s16(self.fire_bomb(i, t, k))
+                                I.weapon_shots[k] = 0
+                                I.weapon_ammo[k] = I.weapon_ammo[k] - 1
+                            elif kind == 5:
+                                self.special_weapon(i, dx, dy, t, k, flag, 1 if fx else 0)
+                                if I.weapon_id[k] == 0x20:
+                                    more = 0
+                            acted = 1
+                            m.p8(0x19357C, 1)
+                            if I.weapon_fired[k] == 2:
+                                I.weapon_fired[k] = 0
+                            if flag != 0:
+                                M = self.missiles[t]
+                                if s16(M.count - total) <= 0 or M.weapon == 0:
+                                    done = 1
+                            else:
+                                done = self.is_dead(t) & 0xFF
+                        if I.cloak_state == 3:
+                            I.cloak_state = 2
+                        if I.cloak_state == 7:
+                            I.cloak_state = 6
+                k += 1
+        dead = s16(self.is_dead(i))
+        if dead > 0:
+            self.t.destroy_ship(i, dx, dy, dead)
+        if done != 0 and flag == 0 and self.ships[t].removed == 0:
+            self.t.destroy_ship(t, x, y, done)
+        m.p16(0x1918F4, -1)
+        return acted
+
+    def retarget_missiles_at(self, i: int) -> None:
+        """0x3891e: stacks aimed at ship `i` (target kind 0): its own stacks aimed at itself are removed, the others pick
+        new targets."""
+        i = s16(i)
+        for k in range(300):
+            M = self.missiles[k]
+            if M.weapon > 0 and M.target_is_missile == 0:
+                if M.ship == i and M.target == i:
+                    self.kill_missile(k)
+                elif M.target == i:
+                    self.retarget_missile(k)
+
+    # --- movement: flight (0x3ee0f), turning (0x3fa61, 0x3f628) ------------------------------------------------------
+    @staticmethod
+    def interpolate(cx: int, cy: int, sx: int, sy: int, ex: int, ey: int, step: int) -> tuple[int, int]:
+        """0x1344b0: the next point of the line (sx, sy) -> (ex, ey) from the current point: `step` pixels along the
+        longer axis (not beyond the end), the other axis on the line (truncated)."""
+        if s16(step) <= 0 or (cx == ex and cy == ey):
+            return cx, cy
+        dx, dy = abs(s16(ex - sx)), abs(s16(ey - sy))
+        if s16(dx) > s16(dy):
+            cx = s16(cx + step) if ex > sx else s16(cx - step)
+            cx = min(cx, ex) if ex > sx else max(cx, ex)
+            cy = s16(sy + s16(tdiv((cx - sx) * (ey - sy), ex - sx)))
+        else:
+            cy = s16(cy + step) if ey > sy else s16(cy - step)
+            cy = min(cy, ey) if ey > sy else max(cy, ey)
+            cx = s16(sx + s16(tdiv((cy - sy) * (ex - sx), ey - sy)))
+        return cx, cy
+
+    def turn_cost(self, i: int) -> int:
+        """Move points per facing step: 1 with special 18, 0 with special 17, else 2."""
+        return 1 if self.has_special(i, 0x12) else 0 if self.has_special(i, 0x11) else 2
+
+    @staticmethod
+    def turn_direction(facing: int, target: int) -> int:
+        """+1 or -1: the shorter way from facing to target (16 steps; at 8 apart -1)."""
+        d = s16(facing - target)
+        if d < 0:
+            return 1 if abs(d) <= 8 else -1
+        return 1 if d > 8 else -1
+
+    def _stacks_follow(self, i: int, cx: int, cy: int, base_step: int) -> list[int]:
+        """Stacks aimed at ship `i` fly toward its centre (cx, cy) with a step of base_step x their speed / the ship's
+        speed (5 without speed, at least 2); returns the stacks that arrived."""
+        I = self.ships[i]
+        hit = []
+        for k in range(300):
+            M = self.missiles[k]
+            if M.weapon > 0 and M.target == i:
+                stp = tdiv(base_step * M.speed, I.speed) if I.speed != 0 else 5
+                stp = max(s16(stp), 2)
+                if self.move_missile(k, cx, cy, stp) & 0xFF:
+                    hit.append(k)
+        return hit
+
+    def rotate(self, i: int, facing: int, px: int, py: int) -> None:
+        """0x3f628: ship `i` turns one facing step at a time (the shorter way) to `facing`; at every step the stacks
+        aimed at it follow (speed step 5) and resolve when they arrive, and the enemy point defence may fire at it
+        (0x36ed1 with start = end = its position (px, py) + the view)."""
+        m = self._m
+        i, facing = s16(i), s16(facing)
+        I = self.ships[i]
+        f = struct.unpack('<b', bytes([m.u8(m.rec(i) + 0x23)]))[0]
+        ox, oy = self.center_offsets(i)
+        cx, cy = s16(ox + I.grid_x * 20), s16(oy + I.grid_y * 20)
+        d = self.turn_direction(f, facing)
+        saved = m.g16(0x1918FC)
+        m.p16(0x1918FC, i)
+        while m.u8(m.rec(i) + 0x23) != facing & 0xFFFF and I.removed == 0:
+            f = f + d
+            if f < 0:
+                f += 16
+            f = f - 16 * int(f / 16)
+            m.w8(m.rec(i) + 0x23, f)
+            hit = self._stacks_follow(i, cx, cy, 5)
+            for k in hit:
+                if I.removed == 0 and self.missiles[k].target == i:
+                    self.resolve_missile(k, cx, cy)
+            if self.is_dead(i) == 0:
+                x = s16(m.g16(0x1918F0) * 20 + px)
+                y = s16(m.g16(0x1918F2) * 20 + py)
+                self.overwatch(i, x, y, x, y)
+        m.p16(0x1918FC, saved)
+
+    def turn_to_face(self, i: int, x: int, y: int) -> None:
+        """0x3fa61: with move points left the ship turns toward cell (x, y), paying the turn cost per step; with too
+        few points it turns as far as they reach and its points become 0. Then the grid is filled again."""
+        m = self._m
+        i = s16(i)
+        I = self.ships[i]
+        if I.moves_left == 0:
+            return
+        per = self.turn_cost(i)
+        f = self.t.facing16(I.grid_x, I.grid_y, s16(x), s16(y))
+        cur = m.u8(m.rec(i) + 0x23)
+        d = self.turn_direction(cur, f)
+        n = s16(cur - f)
+        if n < 0:
+            n += 16
+        if n > 8:
+            n = 16 - n
+        if I.moves_left < n * per:
+            v = tdiv(I.moves_left + per - 1, per) * d + cur
+            if s16(v) < 0:
+                v += 16
+            v = s16(v)
+            f = v - 16 * int(v / 16)
+            I.moves_left = 0
+        else:
+            I.moves_left = I.moves_left - n * per
+        self.rotate(i, f, (I.grid_x - m.g16(0x1918F0)) * 20, (I.grid_y - m.g16(0x1918F2)) * 20)
+        self.t.fill_grid(i)
+
+    def move_ship(self, i: int, x: int, y: int) -> int:
+        """0x3ee0f: ship `i` flies to cell (x, y) (it must be marked legal, 2000, else nothing happens and 0 is
+        returned): the move cost is computed, it turns into the flight direction (0x3f628), then flies in pixel steps of
+        2 (6 in network play, 12 with word 0x19187e = 1) along the line; at every step the stacks aimed at it follow and
+        resolve, and at every third step (from the first) the enemy point defence may fire (0x36ed1, not while it is
+        cloaked, state 4). Ships it holds with slowing beams, and the ship itself, let go when the range grows above 4.
+        Returns the move cost (the caller pays it). Teleporting and the missile impact warning with stacks under way are
+        not modelled."""
+        m = self._m
+        i, x, y = s16(i), s16(x), s16(y)
+        I = self.ships[i]
+        warn = m.g16(0x1918DA) > 0
+        saved_cc = m.g16(0x1918CC)
+        ex, ey = s16(x * 20), s16(y * 20)
+        if (self.has_special(i, 0x21) or self.has_special(i, 0x16)) and not self.t.flag48(i, 0):
+            raise NotImplementedError('teleporting (0x3ee0f with specials 33 / 22) is not in the model yet')
+        ox, oy = self.center_offsets(i)
+        held = [i] if I.tractor_target != 0xFF else []
+        for j in range(self.count):
+            if self.ships[j].tractor_target == i & 0xFFFF and self.ships[j].removed == 0:
+                held.append(j)
+        m.p16(0x1918CC, 0)
+        if m.grid(x, y) != 2000:
+            return 0
+        sx, sy = s16(I.grid_x * 20), s16(I.grid_y * 20)
+        step = 6 if m.g16(0x1918CE) != 0 else 12 if m.g16(0x19187E) == 1 else 2
+        m.p16(0x1918FC, i)
+        if m.g16(0x1918E0) == 0:          # the screen pass before the flight leaves these two words set
+            m.p16(0x1918F4, 0x29A)
+            m.p16(0x191904, 1)
+        facing = m.u8(m.rec(i) + 0x23)
+        impact = 0
+        if m.g16(0x1918C4) == 1 and m.g16(0x1918C2) == 0 and m.g16(0x1918DA) != 2:
+            if any(self.missiles[k].weapon > 0 and self.missiles[k].target == i for k in range(300)):
+                raise NotImplementedError('the missile impact test of a move (0x3eaa5) is not in the model yet')
+        if impact:
+            cost = 0
+        else:
+            cost = s16(self.t.move_cost(i, tdiv(ex, 20), tdiv(ey, 20)))
+        if cost > 0:
+            facing = self.t.facing16(I.grid_x, I.grid_y, tdiv(ex, 20), tdiv(ey, 20))
+            if warn:
+                m.p16(0x1918DA, 0)
+        if m.u8(m.rec(i) + 0x23) != facing & 0xFFFF:
+            self.rotate(i, facing, s16(sx - m.g16(0x1918F0) * 20), s16(sy - m.g16(0x1918F2) * 20))
+        if I.removed == 0 and impact == 0 and (sx, sy) != (ex, ey):
+            cx, cy, n = sx, sy, 0
+            while (cx, cy) != (ex, ey):
+                if self.is_dead(i):
+                    break
+                cx, cy = self.interpolate(cx, cy, sx, sy, ex, ey, step)
+                hit = self._stacks_follow(i, s16(cx + ox), s16(cy + oy), step)
+                for k in hit:
+                    if I.removed == 0 and self.missiles[k].target == i:
+                        self.resolve_missile(k, s16(cx + ox), s16(cy + oy))
+                if self.is_dead(i) == 0 and I.cloak_state != 4 and n % 3 == 0:
+                    self.overwatch(i, cx, cy, ex, ey)
+                n += 1
+        I.grid_x = tdiv(ex, 20) & 0xFF
+        I.grid_y = tdiv(ey, 20) & 0xFF
+        m.p16(0x1918FC, -1)
+        m.p16(0x1918F8, i)
+        m.p16(0x1918CC, saved_cc)
+        for j in held:
+            J = self.ships[j]
+            if J.removed == 0 and s16(self.t.range_to_ship(j, J.tractor_target)) > 4:
+                J.tractor_target = 0xFF
+        return cost
+
+    # --- small checks of the computer player's ship turn ----------------------------------------------------------
+    def out_of_ammo(self, i: int) -> int:
+        """0x294df: 1 when no slot can still fire (beams, torpedoes and specials always can; missiles, bombs of the
+        attacker and fighters with ammunition left; the anti-missile weapon 0x21 like a missile); 0 with special 37 or
+        38. A fighter slot without ammunition asks whether fighters of the ship are under way (not modelled)."""
+        m = self._m
+        i = s16(i)
+        if self.has_special(i, 0x25) or self.has_special(i, 0x26):
+            return 0
+        out = 1
+        k = 0
+        r = m.rec(i)
+        while k < 8 and out == 1:
+            sl = r + 0x52 + 11 * k
+            w = m.i16(sl)
+            if w != 0 and m.u8(sl + 2) != 0:
+                kind = self.rules.weapons[w].kind
+                ammo = m.i16(sl + 6)
+                if kind == 1 or (kind == 5 and w == 0x21):
+                    if ammo > 0:
+                        out = 0
+                elif kind == 3:
+                    if ammo > 0 and m.u8(r + 0x20) == m.g16(0x1918AC) & 0xFFFF:
+                        out = 0
+                elif kind == 4:
+                    if ammo > 0:
+                        out = 0
+                    else:
+                        raise NotImplementedError('launched-fighter test of 0x294df is not in the model yet')
+                elif kind in (0, 2, 5):
+                    out = 0
+            k += 1
+        return out
+
+    def stasis_count(self, side: int) -> int:
+        """0x2864a: enemy ships present (the planet slot only with colony defences) minus those held in stasis; when
+        none is free the smallest held one of the enemy is released (0x285c6)."""
+        m = self._m
+        side = s16(side)
+        enemy = m.g16(0x19188E) if side == m.g16(0x1918AC) else m.g16(0x1918AC)
+        n = held = 0
+        for j in range(0 if s16(self.t.colony_defences()) > 0 else 1, self.count):
+            S = self.ships[j]
+            if S.removed == 0 and S.departed == 0 and S.owner != side & 0xFFFF:
+                n += 1
+                if self.in_stasis(j):
+                    held += 1
+        if s16(n) - s16(held) < 1:
+            self.release_smallest(enemy)
+        return s16(n - held)
+
+    def release_smallest(self, owner: int) -> None:
+        """0x285c6: the held ship of `owner` with the smallest hull class (the first on ties) is released."""
+        best, low = -1, 100
+        for j in range(1, self.count):
+            S = self.ships[j]
+            if S.removed == 0 and S.departed == 0 and S.owner == owner & 0xFFFF and self.in_stasis(j) and \
+                    S.hull_class < low:
+                low, best = S.hull_class, j
+        if best != -1:
+            self.release_stasis(best)
+
+    # --- destruction (0x39e15) and its explosion (0xaec7b, 0xade18) ---------------------------------------------------
+    EFFECT_PICTURES = {0: ('CMBTSFX.LBX', 0x34), 1: ('CMBTSFX.LBX', 0x34), 2: ('CMBTSFX.LBX', 6),
+                       3: ('SPHERSFX.LBX', 0), 4: ('SPHERSFX.LBX', 1)}
+
+    def destroy_ship(self, i: int, x: int, y: int | None = None, how: int | None = None) -> None:
+        """0x39e15: ship `i` is destroyed (how 1 structure, 3 drive, 4 with the destroying special 24): its retreat order
+        ends, stacks aimed at it pick new targets, the effects it holds end; with the effects on the destruction
+        animation runs (an explosion with damage around for how 3 and 4, docs/re/tactical-ai.md 9) and marks it removed,
+        else it is removed at once (5). A destroyed monster of side 11 hands the other side-11 ships to the enemy."""
+        m = self._m
+        i = s16(i)
+        S = self.ships[i]
+        if y is None:       # the combat model's callers pass (ship, how): the ship's own cell (hypothesis, unchecked)
+            x, y, how = S.grid_x * 20, S.grid_y * 20, x
+        other = m.g16(0x19188E) if S.owner == m.g16(0x1918AC) & 0xFFFF else m.g16(0x1918AC)
+        S.retreating = 0
+        self.t.retarget_missiles_at(i)
+        self.end_held_effects(i)
+        if self.effects_on():
+            if S.removed == 0:
+                self.destroy_fx(i, x, y, how)
+        else:
+            S.removed = 5
+        if S.original_owner == 0xB:
+            for j in range(1, self.count):
+                if self.ships[j].owner == 0xB and j != i:
+                    self.ships[j].owner = other & 0xFF
+
+    def destroy_fx(self, i: int, x: int, y: int, how: int) -> None:
+        """0xaec7b (rules part): the view snaps to a ship not fully on screen; a player ship (original owner up to 9)
+        destroyed with how 1 plays a small explosion (no draws); any other how explodes through the spherical effect
+        with kind = how and the damage of 0x38656; then the ship is removed (5). Monster explosions are not modelled."""
+        m = self._m
+        S = self.ships[i]
+        if not self.completely_on_screen(i):
+            self.snap_view(tdiv(s16(x), 20), tdiv(s16(y), 20))
+        if S.original_owner > 9:
+            raise NotImplementedError('the explosion of a monster (0xaec7b, 0xaef91) is not in the model yet')
+        if s16(how) == 1:
+            m.p16(0x1918FC, m.g16(0x1918FC))
+            S.removed = 5
+            return
+        self.sphere_fx(i, x, y, s16(how), self.explosion_shots(i))
+        S.removed = 5
+
+    def explosion_shots(self, i: int) -> int:
+        """0x38656: damage of a ship's explosion: the hull class's explosion value (hull table word +12) x 5, x 3 with the
+        destroying special 24."""
+        m = self._m
+        v = s16(m.g16(0x17802A + m.u8(m.rec(i) + 0x25) * 0x24) * 5)
+        return s16(v * 3) if self.has_special(i, 24) else v
+
+    def effect_picture(self, kind: int) -> tuple[int, int]:
+        """(width, frame count) of the effect picture of a kind: the player's own data (docs/re/tactical-ai.md 9)."""
+        import tactical_data
+        return tactical_data.effect_picture(*self.EFFECT_PICTURES[kind])
+
+    def sphere_fx(self, a: int, x: int, y: int, kind: int, shots: int) -> None:
+        """0xade18 with the effects on or off: combat.Battle.sphere_effect plus, with the effects on, the view snap to the
+        firing ship and the animation that shakes the hit ships with rnd(5) draws (docs/re/tactical-ai.md 9)."""
+        m = self._m
+        a = s16(a)
+        fx = self.effects_on()
+        if fx and not self.completely_on_screen(a):
+            A = self.ships[a]
+            self.snap_view(A.grid_x, A.grid_y)
+        ox, oy = self.center_offsets(a)
+        cx = s16(s16(x + ox) - s16(self.cur_x * 20))
+        cy = s16(s16(y + oy) - s16(self.cur_y * 20))
+        if kind == 3:
+            self.rnd(10)
+        width, frames = self.effect_picture(kind) if 0 <= kind <= 4 else (0, 0)
+        r2 = s32(s16(tdiv(width, 2)) * s16(tdiv(width, 2)))
+        hits = []
+        for i in range(1, s16(self.count)):
+            S = self.ships[i]
+            if S.removed == 0 and not self.in_stasis(i) and i != a and S.removed != 5:
+                ox2, oy2 = self.center_offsets(i)
+                px = s16((S.grid_x - self.cur_x) * 20 + ox2)
+                py = s16((S.grid_y - self.cur_y) * 20 + oy2)
+                ax, ay = abs(s16(px - cx)), abs(s16(py - cy))
+                d2 = s32(s16(ax) * s16(ax) + s16(ay) * s16(ay))
+                if d2 <= r2:
+                    stage = tdiv(max(ax, ay) if ax != ay else ax, 20)
+                    hits.append((i, d2, stage))
+        if fx:
+            m.p16(0x1918FC, a)
+            step = 2 if (m.g16(0x1918CE) != 0 or m.g16(0x19187E) == 1) else 1
+            front = self.rules.explosion_front
+            f = 0
+            while f <= s16(frames):
+                r = front[kind][f] if 0 <= kind <= 4 and f < 25 else 0
+                rr = s32(r * r)
+                for i, d2, stage in hits:
+                    hull = self.ships[i].hull_class
+                    shake = False
+                    if kind in (0, 1, 2):
+                        shake = ((f < 5 and stage == 1) or (0 < f < 7 and stage == 2) or (4 < f < 13 and stage == 3) or
+                                 (f > 8 and stage == 4))
+                    if not shake and kind not in (0, 1):
+                        shake = d2 <= rr + hull * 25 and (r <= 0x54 or d2 <= rr - 625)
+                    if shake:
+                        self.rnd(5)
+                        self.rnd(5)
+                f += step
+            m.p16(0x1918FC, -1)
+        self._sphere_rules(a, kind, shots, cx, cy, r2, hits)
+
+    def _sphere_rules(self, a, kind, shots, cx, cy, r2, hits) -> None:
+        """The damage part of 0xade18 (combat.Battle.sphere_effect, oracle-checked with the effects off)."""
+        wpn = self.SPHERE_WEAPON[kind] if kind < 3 else 0
+
+        def damage(d2: int) -> tuple[int, int]:
+            if kind < 3:
+                W = self.rules.weapons[wpn]
+                tot = 0
+                for _ in range(s16(shots)):
+                    tot = s16(tot + self.rnd(W.dmax - W.dmin + 1) + W.dmin - 1)
+                return s16(tdiv(s16(self.ordnance[self.ships[a].owner]) * tot, 100)), 0
+            return s16(shots), s16(tdiv(d2 * 100, r2))
+        for j in range(300):
+            M = self.missiles[j]
+            if M.weapon > 0 and self.rules.weapons[M.weapon].kind != 2:
+                if self.rules.weapons[M.weapon].kind == 4 and self.rnd(2) == 1:
+                    continue
+                mx = s16(s16(M.x - s16(self.cur_x * 20)) - cx)
+                my = s16(s16(M.y - s16(self.cur_y * 20)) - cy)
+                d2 = s16(abs(mx)) ** 2 + s16(abs(my)) ** 2
+                if d2 <= r2:
+                    dmg, loss = damage(d2)
+                    eff = tdiv(dmg * (100 - s16(loss)), 100)
+                    hp = self.missile_hits(M.weapon, M.owner, s16(M.mods))
+                    chance = tdiv(s16(eff) * 0x19, s16(hp))
+                    for _ in range(s16(M.count)):
+                        if self.rnd(100) <= s16(chance):
+                            M.count = M.count - 1
+                    if M.count == 0:
+                        self.kill_missile(j)
+        for i, d2, _stage in hits:
+            dmg, loss = damage(d2)
+            dd = tdiv(dmg * (100 - s16(loss)), 100)
+            if dd < 2:
+                dd = 1
+            S = self.ships[i]
+            tot = 0
+            for _ in range(S.hull_class + 1):
+                first = self.rnd(s16(dd))
+                v = 1 if first < 2 else self.rnd(s16(dd))
+                tot = s16(tot + v)
+            if kind == 2:
+                S.structure_damage = S.structure_damage + s16(dd)
+            else:
+                fac = self.facing_shield(self.t.bearing(i, a))
+                self.ship_damage(i, tot, fac, 0, 0, 0, 0, 0)
+        for i, _d2, _stage in hits:
+            S = self.ships[i]
+            if S.removed == 0:
+                dead = self.is_dead(i)
+                if dead != 0:
+                    self.t.destroy_ship(i, S.grid_x * 20, S.grid_y * 20, dead)
+
+
+class _Flat:
+    """A flat byte view of a table behind a pointer (index 0 = the pointer's target)."""
+
+    def __init__(self, m: Mem, ptr_va: int) -> None:
+        self.m, self.ptr = m, ptr_va
+
+    def __getitem__(self, k):
+        base = self.m.g32(self.ptr)
+        if isinstance(k, slice):
+            return bytes(self.m.b[base + k.start:base + k.stop])
+        return self.m.b[base + k]
+
+    def __setitem__(self, k: int, v: int) -> None:
+        self.m.b[self.m.g32(self.ptr) + k] = v & 0xFF
+
+    def __len__(self) -> int:
+        return 8 * C.PLAYER_REC
+
+    def __iter__(self):
+        return (self[k] for k in range(len(self)))
+
+
+class _PlayerBytes(_Flat):
+    def __init__(self, m: Mem) -> None:
+        super().__init__(m, G_PLAYERS)
+
+
+__all__ = ['MemBattle', 's32', 'tdiv']
