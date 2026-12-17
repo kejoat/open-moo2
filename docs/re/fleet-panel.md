@@ -1,0 +1,80 @@
+# The fleet panel of the galaxy map
+
+Status 2026-12-17 (issue #184 part 3). How the 1.31 original lets the player order fleets from the galaxy map, in own words
+with own names. Sources: static reading of the 1.31 EXE in Ghidra (private copy), headless DOSBox Staging captures of the
+English 1.31 install (start save, edited variants with 3, 6, 9 and 10 ships and fleets in other quadrants), compared pixel
+for pixel with the remake (`tests/ui/fleet_panel_data_test.cpp`). Marks: *verified* = equal to captures; *static* = read in
+the code; *hypothesis* = a guess. No game texts here: texts are given as numbers of the H string table.
+
+## Opening and closing
+
+A left click on a fleet icon of the map opens the panel (the original's fleet box). The viewer's own ships start **marked**
+(blue background); foreign fleets show the ships without marks, ALL and orders. CLOSE or Escape closes it. *Verified.*
+
+## Layout (all coordinates 640x480, *verified*)
+
+Pictures from `BUFFER0.LBX`: name piece 52 (large box 51), grid piece 54 (53), bottom piece 56 (55), scroll bar 57, arrows 58
+(up) and 59 (down), ship cell background 11, ALL button 60 (two frames), buttons 67..72 (large 61..66). Nothing is cleared
+under the pictures: the map shows through their transparent corners.
+
+| Part | Small box (1..9 ships) | Large box (10 and more) |
+|---|---|---|
+| Width | 198 | 217 |
+| Box x | 527 - 198 - 2 = 327 (right) or 22 (left) | 527 - 217 = 310 (right) or 22 |
+| Pieces from top | name 35, grid (1 row 56, 2 rows 112, 3 rows 169; the piece is cut), bottom 37, then 32 per button | name 35, grid 169, bottom 37, 32 per button |
+| Box y | 421 - height (lower) or 22 (upper) | same |
+| Cell i | x + 15 + 58 (i mod 3), y + 38 + 56 (i div 3); ship picture centred in 54 x 53 | x + 14 + ...; ship picture 1 pixel further right |
+| ALL | (x + 17, y + 35 + grid + 4) | x + 16 |
+| Buttons | at x + 2 below the bottom piece, 32 apart | |
+| Scroll bar | - | picture at (x + 189, y + 66), arrows at x + 191, y + 42 and y + 174; thumb in the track (x + 193.., y + 68, 102 high) |
+
+The quadrant is the star popup's rule on the fleet's star position (x < 253 puts the box on the right, y < 200 at the
+bottom; other fleets: the icon's position, *hypothesis*). Order of the ships: the fleets screen's grid order
+(hull class and picture, colony ships last; `sim::sort_fleet_ships`), *verified* with mixed fleets.
+Thumb of the large box (*verified* for 10 ships): height = ceil(102 x 3 / rows), eight columns of palette colours
+115, 115, 114, 114, 113, 113, 112, 112; its first row skips the outer columns.
+
+## Buttons
+
+CLOSE first, then the extra buttons in the order outpost, colonise, engage, transport, attack; each lit by a flag of the
+fleet (static): colonise = an own colony ship at an own star with a colonisable planet (the remake uses: a free planet of
+kind "planet" there; *hypothesis*), outpost likewise with an outpost ship. The pictures: small order attack, engage, colonise,
+transport, outpost, close; large order attack, colonise, engage, transport, outpost, close. The extra buttons are drawn but
+do nothing yet (their planet picking dialogs are not ported).
+Known gap: where a button meets the frame above it the original leaves black pixels in 4 to 5 rows; the remake draws the
+button's edge there (ignored by the capture test).
+
+## Texts and colours (*verified*)
+
+Title: H string 102 with the owner's race name (player record +0x15) for empires, the first ship's name for others; font 4,
+horizontal spacing 1, outline style 4 in colour 2, colour slots {111, 115, 113}. (About 25 outline pixels differ, ignored.)
+Status line: font 3, centred at x + 128 (large: x + 138), top y + 35 + grid + 10; green slots {112, 115}, red {75, 80}.
+
+## Status line (static + verified for the cases marked)
+
+No trip hovered, or nothing marked: H 103 with the star the fleet orbits (*verified*). With ships marked and the pointer
+over a star the trip planner (`sim::plan_move`, the same planner as the order) answers; ok: eta 0 gives H 103 with that star;
+otherwise a visited star H 105 / 106 (one turn / more) with eta and name (*static*), an unvisited one H 107 / 108 with eta only
+(*verified*, green). Refused (red): black hole in the lane H 109; no drive H 110; out of range: visited star H 111 / 112 with
+the gap in parsecs and the name, unvisited H 235 with the gap (*verified*, "5 parsecs"), gap 0 H 113; hyperspace flux H 115.
+Precedence as listed. A black hole star under the pointer plans nothing.
+
+## Trip line (*verified*, phase aside)
+
+While a star is hovered a dashed line runs from the fleet icon's centre (as the movement lines) to the star: green pattern
+(110 111 114 116 116 114 111 110) when the planner says ok with eta > 0; red pattern (73 74 77 79 79 77 74 73) when blocked or
+refused by flux, or out of range with a drive; none when ok with eta 0, or not ok for other reasons. The pattern moves with
+the animation counter, so a capture matches only up to its phase.
+
+## Orders
+
+A click on a star while ships are marked: planner ok: `Make ships move` for the marked ships; the panel then shows the ships
+that stayed (re-marked) or closes when none remain. Refused: boxes with H 33 (black hole), 35 (immobile) or 36 (flux); out of
+range gives no box; H 34 (fuel) has a flag the port's planner never sets. The remake sends `MoveShips` and shows the
+refusals in the log for now (the box art is not ported).
+
+## Not done / open
+
+Panel for fleets in transit (status text for a position between stars), the engage / transport / attack flags, colonise and
+outpost dialogs, damage bars of combat ships, the selected fleet's icon blinking on the map, hover over a ship cell (ship
+info in the status line), the SEND confirmation boxes of the planets list (H 329..334).

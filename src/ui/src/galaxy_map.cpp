@@ -221,6 +221,30 @@ void draw_fleet_lines(Surface& surface, const GalaxyMapArt& art, const sim::Gala
     }
 }
 
+// The fleet panel's trip line: the same dashed pattern as the movement lines, green for an order that can be given
+// and red for one the planner refuses, from the icon's centre to the star's.
+void draw_trip_line(Surface& surface, const GalaxyMapArt& art, const sim::GalaxyView& view, const MapViewport& viewport,
+                    const TripLine& trip) {
+    if (trip.icon >= view.fleets.size() || trip.star >= view.stars.size()) {
+        return;
+    }
+    const std::size_t step = viewport.sprite_step();
+    const sim::FleetSight& f = view.fleets[trip.icon];
+    if (f.picture >= kFleetPictures || !art.fleet_icons[f.picture][step]) {
+        return;
+    }
+    const auto pos = fleet_icon_pos(art, view, viewport, f, *art.fleet_icons[f.picture][step]);
+    if (!pos) {
+        return;
+    }
+    const render::Sprite* anchor = art.line_anchors[step].get();
+    const render::Point from{pos->x + (anchor ? anchor->size.w / 2 : 4), pos->y + (anchor ? anchor->size.h / 2 : 4)};
+    const render::Point to = viewport.to_screen(view.stars[trip.star].x, view.stars[trip.star].y);
+    const render::LinePattern& pattern = trip.green ? kOwnLinePattern : kForeignLinePattern;
+    render::movement_line(surface.pixels(), from, to, pattern, viewport.animation,
+                          surface.clip() ? &*surface.clip() : nullptr);
+}
+
 // The stardate at the top of the right panel (docs/re/galaxy-map.md "Stardate readout"): "%d%c%d" of the stardate / 10,
 // the separator and the tenth, in font 2 with the colour slots 14, 23, 15 and 23 for the rest, outline style 4 (outline
 // colours 2 and 1 for slot 0), the text centred on x 580 with its top at y 29. The original draws it last, unclipped.
@@ -489,7 +513,8 @@ Expected<std::shared_ptr<const GalaxyMapArt>, std::string> load_galaxy_map_art(A
 }
 
 void draw_galaxy_map(Surface& surface, const GalaxyMapArt& art, const sim::GalaxyView& view,
-                     const MapViewport& viewport, const Parallax& parallax, const MapOverlays* overlays) {
+                     const MapViewport& viewport, const Parallax& parallax, const MapOverlays* overlays,
+                     const TripLine* trip) {
     // An opaque screen: start from black (index 0), whatever the previous screen left.
     surface.clear_clip();
     surface.fill(0);
@@ -534,6 +559,9 @@ void draw_galaxy_map(Surface& surface, const GalaxyMapArt& art, const sim::Galax
         }
     }
     draw_fleet_lines(surface, art, view, viewport);
+    if (trip != nullptr) {
+        draw_trip_line(surface, art, view, viewport, *trip);
+    }
     // Stars whose centre lies strictly inside the map window border (21 < x < 527, 21 < y < 421), sprite by class
     // and size + step, frame 0.
     for (const sim::StarSight& s : view.stars) {
@@ -577,6 +605,42 @@ GalaxyMapScreen::GalaxyMapScreen(sim::GalaxyView view, MapViewport viewport, std
                    at.y < pos->y + icon.size.h;
         });
     };
+}
+
+std::optional<std::size_t> GalaxyMapScreen::icon_at(render::Point at) const {
+    if (!art_) {
+        return std::nullopt;
+    }
+    const std::size_t step = viewport_.sprite_step();
+    for (std::size_t i = 0; i < view_.fleets.size(); ++i) {
+        const sim::FleetSight& f = view_.fleets[i];
+        if (f.picture >= kFleetPictures || !art_->fleet_icons[f.picture][step]) {
+            continue;
+        }
+        const render::Sprite& icon = *art_->fleet_icons[f.picture][step];
+        const auto pos = fleet_icon_pos(*art_, view_, viewport_, f, icon);
+        if (pos && at.x >= pos->x && at.x < pos->x + icon.size.w && at.y >= pos->y && at.y < pos->y + icon.size.h) {
+            return i;  // the first icon of the list is drawn last, so it is the one on top
+        }
+    }
+    return std::nullopt;
+}
+
+std::optional<std::size_t> GalaxyMapScreen::star_at(render::Point p) const {
+    if (p.x < kMapArea.x1 || p.x > kMapArea.x2 || p.y < kMapArea.y1 || p.y > kMapArea.y2) {
+        return std::nullopt;
+    }
+    std::int32_t best = kStarPickRadius * kStarPickRadius + 1;
+    std::optional<std::size_t> pick;
+    for (std::size_t i = 0; i < view_.stars.size(); ++i) {
+        const render::Point c = viewport_.to_screen(view_.stars[i].x, view_.stars[i].y);
+        const std::int32_t d = (c.x - p.x) * (c.x - p.x) + (c.y - p.y) * (c.y - p.y);
+        if (d < best) {
+            best = d;
+            pick = i;
+        }
+    }
+    return pick;
 }
 
 Transition GalaxyMapScreen::handle(const InputEvent& event) {
@@ -627,6 +691,16 @@ Transition GalaxyMapScreen::handle(const InputEvent& event) {
                     pick = i;
                 }
             }
+            if (fleet_handler_) {
+                if (const auto icon = icon_at(p)) {
+                    const sim::FleetSight& f = view_.fleets[*icon];
+                    render::Point anchor = p;
+                    if (f.star < view_.stars.size() && f.spot != sim::FleetSpot::in_transit) {
+                        anchor = viewport_.to_screen(view_.stars[f.star].x, view_.stars[f.star].y);
+                    }
+                    return fleet_handler_(*this, *icon, anchor);
+                }
+            }
             if (icon_hit_ && icon_hit_(p)) {
                 return Transition::stay();  // the icon wins over the star below it
             }
@@ -669,7 +743,8 @@ void GalaxyMapScreen::set_overlays(const OverlaySettings* settings, sim::MapOver
 void GalaxyMapScreen::draw(Surface& surface) {
     if (art_) {
         overlays_.settings = overlay_settings_ != nullptr ? *overlay_settings_ : OverlaySettings{};
-        draw_galaxy_map(surface, *art_, view_, viewport_, parallax_, overlays_.settings.any() ? &overlays_ : nullptr);
+        draw_galaxy_map(surface, *art_, view_, viewport_, parallax_, overlays_.settings.any() ? &overlays_ : nullptr,
+                        trip_ ? &*trip_ : nullptr);
     }
 }
 

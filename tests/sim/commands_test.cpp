@@ -423,6 +423,28 @@ TEST_CASE("commands: a move order goes through the trip planner", "[commands]") 
         CHECK(apply_command(s, rules, go({1, 2}, 1)).refusal == CommandRefusal::bad_ship);
         CHECK(apply_command(s, rules, go({1, 1}, 1)).refusal == CommandRefusal::bad_ship);
     }
+    SECTION("the planner's answer without an order (the fleet panel's hover readout)") {
+        const TurnState before = s;
+        const auto near = plan_move(s, rules, kPlayer, {1, 2}, 1);
+        REQUIRE(near.has_value());
+        CHECK(near->ok);
+        CHECK(near->eta == 1);
+        const auto far = plan_move(s, rules, kPlayer, {1}, 2);
+        REQUIRE(far.has_value());
+        CHECK(!far->ok);
+        CHECK(far->out_of_range);
+        CHECK(far->range_gap > 0);
+        CHECK(!far->blocked);
+        CHECK(!plan_move(s, rules, kPlayer, {3}, 1).has_value());  // another empire's ship
+        CHECK(!plan_move(s, rules, kPlayer, {}, 1).has_value());
+        CHECK(!plan_move(s, rules, kPlayer, {1}, 9).has_value());
+        CHECK(same_tables(s, before));    // nothing was ordered
+        s.players.w8(kPlayer, 0x5A0, 0);  // no drive: not ok, and not the range's fault
+        const auto stuck = plan_move(s, rules, kPlayer, {1}, 1);
+        REQUIRE(stuck.has_value());
+        CHECK(!stuck->ok);
+        CHECK(stuck->no_drive);
+    }
     SECTION("the colonise order is stored with the planet") {
         s.ships.w8(1, 0x11, 1);  // a colony ship
         CHECK(apply_command(s, rules, go({1, 2}, 1, 1)).refusal == CommandRefusal::bad_ship);

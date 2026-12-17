@@ -42,6 +42,7 @@
 #include "openmoo2/save/build_screen.hpp"
 #include "openmoo2/save/colonies_list.hpp"
 #include "openmoo2/save/colony_state.hpp"
+#include "openmoo2/save/fleet_panel.hpp"
 #include "openmoo2/save/fleets.hpp"
 #include "openmoo2/save/game_state.hpp"
 #include "openmoo2/save/leaders_screen.hpp"
@@ -61,6 +62,7 @@
 #include "openmoo2/ui/build_screen.hpp"
 #include "openmoo2/ui/colonies_list_screen.hpp"
 #include "openmoo2/ui/colony_screen.hpp"
+#include "openmoo2/ui/fleet_panel.hpp"
 #include "openmoo2/ui/fleets_screen.hpp"
 #include "openmoo2/ui/galaxy_map.hpp"
 #include "openmoo2/ui/leaders_screen.hpp"
@@ -532,6 +534,11 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_galaxy_map(const Options
     return build_galaxy_map(session, options.load);
 }
 
+namespace {
+ui::Transition open_fleet_panel(Session& session, const std::string& name, ui::GalaxyMapScreen& map, std::size_t icon,
+                                render::Point anchor);
+}  // namespace
+
 Expected<std::unique_ptr<ui::Screen>, std::string> build_galaxy_map(Session& session, const std::string& name) {
     if (!session.save || !session.assets) {
         return Unexpected<std::string>{"galaxy map: no save or data is loaded"};
@@ -593,6 +600,10 @@ Expected<std::unique_ptr<ui::Screen>, std::string> build_galaxy_map(Session& ses
                 // (docs/re/colony-screen.md).
                 return ui::Transition::replace(std::move(*screen));
             }));
+    });
+    // A click on a fleet icon opens the fleet panel.
+    map->set_fleet_handler([&session, name](ui::GalaxyMapScreen& galaxy, std::size_t icon, render::Point anchor) {
+        return open_fleet_panel(session, name, galaxy, icon, anchor);
     });
     map->set_colonies_handler([&session]() -> ui::Transition {
         auto list = open_colonies_list(session);
@@ -817,6 +828,88 @@ sim::CommandResult issue_command(Session& session, const sim::Command& command) 
     OPENMOO2_LOG_INFO("app", "command '{}' applied: {}", text, result.message);
     return result;
 }
+
+namespace {
+
+// The trip planner's answer for ships and a star (the fleet panel's hover readout); the nebula pictures come from the
+// data files as for the order itself.
+std::optional<sim::MovePlan> plan_ships(Session& session, const std::vector<std::uint16_t>& ships, std::size_t star) {
+    if (!session.save || !session.rules) {
+        return std::nullopt;
+    }
+    auto state = save::to_turn_state(*session.save, session.save_name);
+    if (!state) {
+        return std::nullopt;
+    }
+    if (session.files) {
+        if (auto galaxy = save::to_game_state(*session.save, session.save_name)) {
+            if (auto nebulae = load_movement_nebulae(*session.files, *galaxy)) {
+                state->movement_shell.nebulae = std::move(*nebulae);
+            }
+        }
+    }
+    return sim::plan_move(*state, make_turn_rules(*session.rules), session.viewer, ships,
+                          static_cast<std::uint8_t>(star));
+}
+
+// A click on a fleet icon of the galaxy map opens the fleet panel (docs/re/fleet-panel.md).
+ui::Transition open_fleet_panel(Session& session, const std::string& name, ui::GalaxyMapScreen& map, std::size_t icon,
+                                render::Point anchor) {
+    if (!session.save || !session.assets) {
+        return ui::Transition::stay();
+    }
+    auto view = save::to_fleet_panel_view(*session.save, session.viewer, icon, name);
+    if (!view) {
+        OPENMOO2_LOG_WARN("app", "fleet panel: {}", view.error().message);
+        return ui::Transition::stay();
+    }
+    const std::uint8_t colour = session.viewer < session.save->players.size()
+                                    ? session.save->players[session.viewer].raw[save::kPlayerColourOffset]
+                                    : std::uint8_t{0};
+    auto art = ui::load_fleet_panel_art(*session.assets, *view, colour);
+    if (!art) {
+        OPENMOO2_LOG_WARN("app", "{}", art.error());
+        return ui::Transition::stay();
+    }
+    ui::FleetPanelHooks hooks;
+    for (const sim::StarSight& s : map.view().stars) {
+        hooks.stars.push_back({s.name, s.explored});
+    }
+    hooks.star_at = [&map](render::Point at) { return map.star_at(at); };
+    hooks.plan = [&session](const std::vector<std::uint16_t>& ships, std::size_t star) {
+        return plan_ships(session, ships, star);
+    };
+    hooks.set_line = [&map, icon](ui::TripLineKind kind, std::size_t star) {
+        map.set_trip_line(kind == ui::TripLineKind::none
+                              ? std::nullopt
+                              : std::optional<ui::TripLine>{ui::TripLine{icon, star, kind == ui::TripLineKind::green}});
+    };
+    hooks.message = [](std::string text) { OPENMOO2_LOG_INFO("app", "fleet panel: order refused: {}", text); };
+    hooks.order = [&session, &map, name](const std::vector<std::uint16_t>& ships, std::size_t star,
+                                         std::optional<std::uint16_t> remaining) -> std::optional<sim::FleetPanelView> {
+        const sim::CommandResult result = issue_command(
+            session, sim::Command{.player = session.viewer,
+                                  .order = sim::MoveShips{.ships = ships, .star = static_cast<std::uint8_t>(star)}});
+        if (!result.ok() || !session.save) {
+            return std::nullopt;
+        }
+        if (auto now = save::to_game_state(*session.save, name)) {
+            map.set_view(sim::galaxy_view(*now, session.viewer));
+        }
+        if (!remaining) {
+            return std::nullopt;
+        }
+        auto next = save::fleet_panel_of_ship(*session.save, session.viewer, *remaining, name);
+        if (!next || !*next) {
+            return std::nullopt;
+        }
+        return std::move(**next);
+    };
+    return ui::Transition::push(
+        std::make_unique<ui::FleetPanel>(std::move(*view), std::move(*art), anchor, std::move(hooks)));
+}
+
+}  // namespace
 
 void arm_research_prompt(Session& session, ui::Screen& map) {
     auto* galaxy = dynamic_cast<ui::GalaxyMapScreen*>(&map);

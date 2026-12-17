@@ -6,6 +6,7 @@
 // meanings; the save layer fills them. Read-only.
 #include <cstddef>
 #include <cstdint>
+#include <string>
 #include <vector>
 
 #include "openmoo2/sim/galaxy.hpp"
@@ -16,6 +17,7 @@ namespace openmoo2::sim {
 
 // One ship of a fleet as a grid cell shows it.
 struct FleetsShip {
+    std::uint16_t slot = 0;     // the ship's slot in the ship table (what a move order names)
     std::uint8_t owner = 0;     // empire number (the picture comes from the owner's colour)
     std::uint8_t colour = 0;    // picture block: the owner's colour number 0..7, 8 for every other owner
     std::uint8_t picture = 0;   // the ship's picture number inside the colour's block (ship byte +0x5C)
@@ -23,6 +25,7 @@ struct FleetsShip {
     std::uint8_t kind = 0;      // ship byte +0x11: 0 ordinary, 1 colony ship, 2 transport, 4 outpost ship
     std::int32_t hits = 0;      // current hit points (armour + structure left)
     std::int32_t max_hits = 0;  // maximum hit points; the damage bar is drawn when `hits` differs
+    std::string name{};         // the ship's own name (monster fleets show the first ship's name as the title)
 };
 
 struct FleetsView {

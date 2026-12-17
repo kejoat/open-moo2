@@ -12,6 +12,7 @@
 // (docs/re/fleet-movement.md, docs/re/planets-list.md "Sending ships").
 #include <array>
 #include <cstdint>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <variant>
@@ -125,6 +126,23 @@ struct CommandResult {
 // Validates `command` against `state` and, when it is valid, applies it (then recalculates the colony and its empire's
 // sums as the original's screens do). A refused command leaves `state` unchanged. Never draws random numbers.
 [[nodiscard]] CommandResult apply_command(TurnState& state, const TurnRules& rules, const Command& command);
+
+// What the trip planner says about sending ships to a star (the fleet panel's hover readout, docs/re/fleet-panel.md
+// "Status line"): the original's 14-byte planner result without the order. Changes nothing.
+struct MovePlan {
+    bool ok = false;
+    std::uint8_t eta = 0;        // turns (meaningful when ok)
+    bool blocked = false;        // a black hole lies in the lane
+    bool no_drive = false;       // the empire has no drive
+    bool out_of_range = false;   // the star is outside the supply range
+    std::uint8_t range_gap = 0;  // parsecs beyond the range (0 with out_of_range: a black hole blocks the range)
+    bool refused = false;        // the hyperspace flux forbids the move
+    friend bool operator==(const MovePlan&, const MovePlan&) = default;
+};
+// Plans a move of `ships` (slots, the empire's own, all at one place) to `star` without ordering it. nullopt when the
+// ships or the star do not exist or the planner does not end. The nebula pictures must be in `state.movement_shell`.
+[[nodiscard]] std::optional<MovePlan> plan_move(TurnState& state, const TurnRules& rules, PlayerId player,
+                                                const std::vector<std::uint16_t>& ships, std::uint8_t star);
 
 // The text form of a command, one line, for logs, the sidecar journal and --order:
 //   build-queue <player> <colony> <autobuild 0|1> <code> x7     buy <player> <colony>

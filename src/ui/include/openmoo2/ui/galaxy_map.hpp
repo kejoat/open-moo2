@@ -129,8 +129,17 @@ struct MapOverlays {
 
 // Draws the static layers into the surface (sets the screen palette too). Separate from the screen class so tests and
 // the comparison with captures can call it directly. `overlays` null = the original's picture.
+// The dashed trip line the fleet panel shows while the pointer is over a star (docs/re/fleet-panel.md "Trip line"):
+// from the centre of fleet icon `icon` to star `star`, green when the trip can be ordered, red when it is refused.
+struct TripLine {
+    std::size_t icon = 0;
+    std::size_t star = 0;
+    bool green = true;
+};
+
 void draw_galaxy_map(Surface& surface, const GalaxyMapArt& art, const sim::GalaxyView& view,
-                     const MapViewport& viewport, const Parallax& parallax = {}, const MapOverlays* overlays = nullptr);
+                     const MapViewport& viewport, const Parallax& parallax = {}, const MapOverlays* overlays = nullptr,
+                     const TripLine* trip = nullptr);
 
 class GalaxyMapScreen final : public Screen {
 public:
@@ -195,8 +204,22 @@ public:
     using IconHit = std::function<bool(render::Point screen)>;
     void set_icon_hit(IconHit hit) { icon_hit_ = std::move(hit); }
 
+    // A click on a fleet icon (number into the view's fleet list, the star's screen point or the icon's for a fleet
+    // between stars). The app opens the fleet panel; without a handler the click does nothing.
+    using FleetHandler = std::function<Transition(GalaxyMapScreen& map, std::size_t icon, render::Point anchor)>;
+    void set_fleet_handler(FleetHandler handler) { fleet_handler_ = std::move(handler); }
+    // The star under a screen point (the nearest within the pick radius), nullopt when none or an icon covers it.
+    [[nodiscard]] std::optional<std::size_t> star_at(render::Point at) const;
+    [[nodiscard]] std::optional<std::size_t> icon_at(render::Point at) const;
+    [[nodiscard]] const sim::GalaxyView& view() const noexcept { return view_; }
+    // Replaces the galaxy view after an order changed the ships.
+    void set_view(sim::GalaxyView view) { view_ = std::move(view); }
+    void set_trip_line(std::optional<TripLine> line) { trip_ = line; }
+
 private:
     IconHit icon_hit_{};
+    FleetHandler fleet_handler_{};
+    std::optional<TripLine> trip_{};
     StartPrompt start_prompt_{};
     StarHandler star_handler_{};
     ColoniesHandler colonies_handler_{};

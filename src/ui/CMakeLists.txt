@@ -18,6 +18,7 @@ openmoo2_add_module(ui
         src/races_screen.cpp
         src/report_screen.cpp
         src/fleets_screen.cpp
+        src/fleet_panel.cpp
         src/tactical_screen.cpp
         src/colony_layout.cpp
         src/colony_screen.cpp

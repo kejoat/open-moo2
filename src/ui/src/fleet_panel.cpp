@@ -1,0 +1,478 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+#include "openmoo2/ui/fleet_panel.hpp"
+
+#include <algorithm>
+#include <array>
+#include <format>
+
+#include "openmoo2/core/game_format.hpp"
+#include "openmoo2/core/log.hpp"
+
+namespace openmoo2::ui {
+namespace {
+
+constexpr std::string_view kBuffer0 = "BUFFER0.LBX";
+constexpr std::string_view kShips = "SHIPS.LBX";
+constexpr std::size_t kShipsPerColour = 50;
+constexpr std::size_t kShipPaletteEntry = 49;
+constexpr std::int32_t kMapLeft = 22;
+constexpr std::int32_t kMapRight = 527;
+constexpr std::int32_t kMapTop = 22;
+constexpr std::int32_t kMapBottom = 421;
+constexpr std::int32_t kSmallWidth = 198;
+constexpr std::int32_t kLargeWidth = 217;
+constexpr std::int32_t kGridHeights[3] = {56, 112, 169};
+constexpr std::int32_t kLargeGridHeight = 169;
+
+// BUFFER0.LBX entries.
+constexpr std::size_t kEntryNameLarge = 51, kEntryNameSmall = 52, kEntryGridLarge = 53, kEntryGridSmall = 54;
+constexpr std::size_t kEntryBottomLarge = 55, kEntryBottomSmall = 56, kEntryScrollBar = 57, kEntrySelection = 11;
+constexpr std::size_t kEntryAll = 60;
+// Button pictures: 61..66 large, 67..72 small, in the order attack, engage, colonise, transport, outpost, close.
+constexpr std::size_t kEntryButtonLarge = 61, kEntryButtonSmall = 67;
+// PanelButton -> offset in the entry run (the two sizes order colonise and engage differently).
+constexpr std::array<std::size_t, 6> kButtonOrderSmall = {5, 4, 2, 1, 3, 0};
+constexpr std::array<std::size_t, 6> kButtonOrderLarge = {5, 4, 1, 2, 3, 0};
+
+// H strings of the status line (HESTRNGS entry numbers, docs/re/fleet-panel.md "Status line").
+constexpr std::size_t kHFleet = 102, kHOrbiting = 103, kHTurnTo = 105, kHEta = 107, kHBlackHole = 109, kHImmobile = 110,
+                      kHParsecTo = 111, kHBlockedRange = 113, kHFlux = 115, kHParsecs = 235;
+
+// Text: font and the 8 colour slots of the green and the red sets (docs/re/fleet-panel.md "Texts").
+constexpr std::size_t kTextFont = 3;
+constexpr std::size_t kTitleFont = 4;
+// Fonts 3 and 4 use the first slots: slot 0 the dark shade, slot 1 the body, font 4 also slot 2 (an edge colour).
+constexpr std::array<std::uint8_t, 8> kGreenTitle = {111, 115, 113, 113, 113, 113, 113, 113};
+constexpr std::array<std::uint8_t, 8> kGreen = {112, 115, 115, 115, 115, 115, 115, 115};
+constexpr std::array<std::uint8_t, 8> kRed = {75, 80, 80, 80, 80, 80, 80, 80};
+
+std::string h_text(const FleetPanelArt& art, std::size_t number) {
+    if (art.h_strings) {
+        if (const auto s = art.h_strings->at(number)) {
+            return std::string{*s};
+        }
+    }
+    return {};
+}
+
+std::string format_h(const FleetPanelArt& art, std::size_t number, std::span<const FormatArg> args) {
+    return format_game_text(h_text(art, number), args);
+}
+
+void draw_centred(Surface& surface, const FleetPanelArt& art, const std::string& text, render::Point centre,
+                  const std::array<std::uint8_t, 8>& colours, std::size_t font = kTextFont,
+                  std::optional<std::int32_t> spacing = std::nullopt, unsigned outline = 0) {
+    if (!art.fonts || text.empty()) {
+        return;
+    }
+    render::TextStyle style;
+    style.font = font;
+    style.hspace = spacing;
+    style.outline_style = outline;
+    style.outline_colour = 2;
+    style.colours = colours;
+    const std::int32_t w = render::text_width(*art.fonts, style, text);
+    render::draw_text(surface.pixels(), *art.fonts, style, {centre.x - w / 2, centre.y}, text, nullptr);
+}
+
+void draw_sprite(Surface& surface, const std::shared_ptr<const render::Sprite>& sprite, render::Point at) {
+    if (sprite) {
+        surface.draw(*sprite, at);
+    }
+}
+
+}  // namespace
+
+render::Point FleetPanelLayout::cell(std::int32_t index) const noexcept {
+    return {box.x + kPanelCellAt.x - (large ? 1 : 0) + (index % kPanelColumns) * kPanelCellPitchX,
+            box.y + kPanelCellAt.y + (index / kPanelColumns) * kPanelCellPitchY};
+}
+
+render::Rect FleetPanelLayout::button(std::size_t k) const noexcept {
+    const std::int32_t top = box.y + kPanelNameHeight + grid_h + kPanelBottomHeight;
+    return {box.x + 2, top + static_cast<std::int32_t>(k) * kPanelButtonHeight, large ? kLargeWidth : kSmallWidth,
+            kPanelButtonHeight};
+}
+
+render::Rect FleetPanelLayout::all_button() const noexcept {
+    return {box.x + (large ? 16 : 17), box.y + kPanelNameHeight + grid_h + 4, 48, 21};
+}
+
+render::Rect FleetPanelLayout::scroll_up() const noexcept {
+    return {box.x + 191, box.y + 42, 14, 23};
+}
+
+render::Rect FleetPanelLayout::scroll_down() const noexcept {
+    return {box.x + 191, box.y + 174, 14, 25};
+}
+
+render::Point FleetPanelLayout::scroll_bar_at() const noexcept {
+    return {box.x + 189, box.y + 66};
+}
+
+FleetPanelLayout fleet_panel_layout(const sim::FleetPanelView& view, render::Point anchor) {
+    FleetPanelLayout l;
+    l.large = view.ships.size() > kPanelSmallMax;
+    const auto rows = static_cast<std::int32_t>((view.ships.size() + kPanelColumns - 1) / kPanelColumns);
+    l.rows = l.large ? 3 : std::clamp(rows, 1, 3);
+    l.grid_h = l.large ? kLargeGridHeight : kGridHeights[l.rows - 1];
+    l.buttons.push_back(PanelButton::close);
+    if (view.outpost) {
+        l.buttons.push_back(PanelButton::outpost);
+    }
+    if (view.colonize) {
+        l.buttons.push_back(PanelButton::colonize);
+    }
+    if (view.engage) {
+        l.buttons.push_back(PanelButton::engage);
+    }
+    if (view.transport) {
+        l.buttons.push_back(PanelButton::transport);
+    }
+    if (view.attack) {
+        l.buttons.push_back(PanelButton::attack);
+    }
+    const std::int32_t w = l.large ? kLargeWidth : kSmallWidth;
+    const std::int32_t h = kPanelNameHeight + l.grid_h + kPanelBottomHeight +
+                           static_cast<std::int32_t>(l.buttons.size()) * kPanelButtonHeight;
+    const std::int32_t right = kMapRight - w - (l.large ? 0 : 2);
+    const std::int32_t bottom = kMapBottom - h;
+    const bool star_left = anchor.x < 253;
+    const bool star_top = anchor.y < 200;
+    l.box = {star_left ? right : kMapLeft, star_top ? bottom : kMapTop, w, h};
+    return l;
+}
+
+Expected<std::shared_ptr<const FleetPanelArt>, std::string> load_fleet_panel_art(Assets& assets,
+                                                                                 const sim::FleetPanelView& view,
+                                                                                 std::uint8_t viewer_colour) {
+    auto art = std::make_shared<FleetPanelArt>();
+    std::string error;
+    const auto load = [&](std::string_view archive, std::size_t entry,
+                          std::size_t frame = 0) -> std::shared_ptr<const render::Sprite> {
+        auto s = assets.sprite(archive, entry, frame);
+        if (!s) {
+            if (error.empty()) {
+                error = std::format("fleet panel: {}", s.error());
+            }
+            return nullptr;
+        }
+        return *s;
+    };
+    art->name_small = load(kBuffer0, kEntryNameSmall);
+    art->name_large = load(kBuffer0, kEntryNameLarge);
+    art->grid_small = load(kBuffer0, kEntryGridSmall);
+    art->grid_large = load(kBuffer0, kEntryGridLarge);
+    art->bottom_small = load(kBuffer0, kEntryBottomSmall);
+    art->bottom_large = load(kBuffer0, kEntryBottomLarge);
+    art->scroll_bar = load(kBuffer0, kEntryScrollBar);
+    art->arrow_up = load(kBuffer0, 58);
+    art->arrow_down = load(kBuffer0, 59);
+    art->selection = load(kBuffer0, kEntrySelection);
+    for (std::size_t f = 0; f < 2; ++f) {
+        art->all[f] = load(kBuffer0, kEntryAll, f);
+        for (std::size_t b = 0; b < 6; ++b) {
+            art->buttons[0][b][f] = load(kBuffer0, kEntryButtonSmall + kButtonOrderSmall[b], f);
+            art->buttons[1][b][f] = load(kBuffer0, kEntryButtonLarge + kButtonOrderLarge[b], f);
+        }
+    }
+    for (const sim::FleetsShip& ship : view.ships) {
+        const std::size_t entry = static_cast<std::size_t>(ship.colour) * kShipsPerColour + ship.picture;
+        if (!art->ships.contains(entry)) {
+            art->ships[entry] = load(kShips, entry);
+        }
+    }
+    if (auto pic =
+            assets.picture(kShips, static_cast<std::size_t>(viewer_colour) * kShipsPerColour + kShipPaletteEntry)) {
+        art->ship_palette = (*pic)->palette;
+    }
+    if (auto fonts = assets.fonts()) {
+        art->fonts = *fonts;
+    } else if (error.empty()) {
+        error = std::format("fleet panel: {}", fonts.error());
+    }
+    if (auto h = assets.h_strings()) {
+        art->h_strings = *h;
+    } else if (error.empty()) {
+        error = std::format("fleet panel: {}", h.error());
+    }
+    if (!error.empty()) {
+        return Unexpected<std::string>{error};
+    }
+    return std::shared_ptr<const FleetPanelArt>{std::move(art)};
+}
+
+std::string fleet_panel_title(const FleetPanelArt& art, const sim::FleetPanelView& view) {
+    if (view.owner < 9) {
+        return format_h(art, kHFleet, std::array<FormatArg, 1>{std::string_view{view.race_name}});
+    }
+    std::string name = view.head_name;
+    for (char& c : name) {
+        c = static_cast<char>(std::toupper(static_cast<unsigned char>(c)));
+    }
+    return name;
+}
+
+TripLineKind fleet_panel_line(const std::optional<sim::MovePlan>& plan) noexcept {
+    if (!plan) {
+        return TripLineKind::none;
+    }
+    if (plan->ok && plan->eta > 0) {
+        return TripLineKind::green;
+    }
+    if (plan->blocked || plan->refused) {
+        return TripLineKind::red;
+    }
+    if (!plan->out_of_range || plan->no_drive) {
+        return TripLineKind::none;
+    }
+    return TripLineKind::red;
+}
+
+PanelStatus fleet_panel_status(const FleetPanelArt& art, const sim::FleetPanelView& view,
+                               const std::vector<PanelStar>& stars, bool any_marked,
+                               std::optional<std::size_t> hover_star, const std::optional<sim::MovePlan>& plan) {
+    PanelStatus out;
+    const auto star_name = [&](std::size_t s) { return s < stars.size() ? std::string_view{stars[s].name} : ""; };
+    const auto explored = [&](std::size_t s) { return s < stars.size() && stars[s].explored; };
+    if (!hover_star || !any_marked || !plan) {
+        // No trip: where the fleet is.
+        if (view.star != sim::kNoStar) {
+            out.text = format_h(art, kHOrbiting, std::array<FormatArg, 1>{star_name(view.star)});
+        }
+        return out;
+    }
+    const std::size_t star = *hover_star;
+    const sim::MovePlan& p = *plan;
+    const auto number = [](unsigned v) { return static_cast<std::int32_t>(v); };
+    if (p.ok) {
+        if (p.eta == 0) {
+            out.text = format_h(art, kHOrbiting, std::array<FormatArg, 1>{star_name(star)});
+        } else if (explored(star)) {
+            out.text = format_h(art, kHTurnTo + (p.eta == 1 ? 0 : 1),
+                                std::array<FormatArg, 2>{number(p.eta), star_name(star)});
+        } else {
+            out.text = format_h(art, kHEta + (p.eta == 1 ? 0 : 1), std::array<FormatArg, 1>{number(p.eta)});
+        }
+        return out;
+    }
+    out.green = false;
+    if (p.blocked) {
+        out.text = h_text(art, kHBlackHole);
+    } else if (p.no_drive) {
+        out.text = h_text(art, kHImmobile);
+    } else if (p.out_of_range) {
+        if (explored(star)) {
+            out.text = format_h(art, kHParsecTo + (p.range_gap == 1 ? 0 : 1),
+                                std::array<FormatArg, 2>{number(p.range_gap), star_name(star)});
+        } else if (p.range_gap == 0) {
+            out.text = h_text(art, kHBlockedRange);
+        } else {
+            out.text = format_h(art, kHParsecs, std::array<FormatArg, 1>{number(p.range_gap)});
+        }
+    } else if (p.refused) {
+        out.text = h_text(art, kHFlux);
+    }
+    return out;
+}
+
+void draw_fleet_panel(Surface& surface, const FleetPanelArt& art, const sim::FleetPanelView& view,
+                      const FleetPanelLayout& layout, const PanelState& state, const PanelStatus& status,
+                      const std::string& title) {
+    surface.clear_clip();
+    if (art.ship_palette) {
+        surface.apply(*art.ship_palette);
+    }
+    const render::Rect box = layout.box;
+    const bool large = layout.large;
+    // The frame: the name piece, the grid piece cut to its height (the original sets a clip window for it) and the
+    // bottom piece. Nothing is cleared under them: the map shows through the pictures' transparent corners.
+    draw_sprite(surface, large ? art.name_large : art.name_small, {box.x, box.y});
+    surface.set_clip({0, box.y + kPanelNameHeight, 639, box.y + kPanelNameHeight + layout.grid_h - 1});
+    draw_sprite(surface, large ? art.grid_large : art.grid_small, {box.x, box.y + kPanelNameHeight});
+    surface.clear_clip();
+    draw_sprite(surface, large ? art.bottom_large : art.bottom_small,
+                {box.x, box.y + kPanelNameHeight + layout.grid_h});
+    // Buttons.
+    for (std::size_t k = 0; k < layout.buttons.size(); ++k) {
+        const auto& frames = art.buttons[large ? 1 : 0][static_cast<std::size_t>(layout.buttons[k])];
+        draw_sprite(surface, frames[0], {layout.button(k).x, layout.button(k).y});
+    }
+    if (view.own()) {
+        draw_sprite(surface, art.all[0], {layout.all_button().x, layout.all_button().y});
+    }
+    if (large) {
+        // Scroll bar: the picture shows a full green track; the part below the thumb is blacked out again.
+        const render::Point bar = layout.scroll_bar_at();
+        draw_sprite(surface, art.scroll_bar, bar);
+        draw_sprite(surface, art.arrow_up, {layout.scroll_up().x, layout.scroll_up().y});
+        draw_sprite(surface, art.arrow_down, {layout.scroll_down().x, layout.scroll_down().y});
+        constexpr std::int32_t kTrackHeight = 102;
+        const std::int32_t rows = std::max(state.total_rows, 3);
+        const std::int32_t thumb = (kTrackHeight * 3 + rows - 1) / rows;
+        const std::int32_t travel = kTrackHeight - thumb;
+        const std::int32_t top = rows > 3 ? travel * state.first_row / (rows - 3) : 0;
+        const std::int32_t x0 = box.x + 193, y0 = box.y + 68;  // the track's top-left corner
+        constexpr std::array<std::uint8_t, 8> kThumb = {115, 115, 114, 114, 113, 113, 112, 112};
+        for (std::int32_t r = 0; r < thumb; ++r) {
+            for (std::int32_t c = r == 0 ? 1 : 0; c < (r == 0 ? 7 : 8); ++c) {
+                // The first row sits one column further right (the bar picture keeps its corner pixels).
+                const std::int32_t col = r == 0 && c > 0 ? c + 0 : c;
+                surface.pixels().put({x0 + col, y0 + top + r},
+                                     kThumb[static_cast<std::size_t>(r == 0 ? c - 1 + 1 : c)]);
+            }
+        }
+    }
+    draw_centred(surface, art, title, {box.x + box.w / 2, box.y + 14}, kGreenTitle, kTitleFont, 1, 4);
+    // Ships of the visible rows.
+    const std::int32_t first = state.first_row * kPanelColumns;
+    for (std::int32_t i = 0; i < kPanelColumns * 3; ++i) {
+        const auto index = static_cast<std::size_t>(first + i);
+        if (index >= view.ships.size()) {
+            break;
+        }
+        const render::Point at = layout.cell(i);
+        if (index < state.marked.size() && state.marked[index]) {
+            draw_sprite(surface, art.selection, at);
+        }
+        const sim::FleetsShip& ship = view.ships[index];
+        const auto it = art.ships.find(static_cast<std::size_t>(ship.colour) * kShipsPerColour + ship.picture);
+        if (it != art.ships.end() && it->second) {
+            const render::Size sz = it->second->size;
+            surface.draw(*it->second, {at.x + (large ? 1 : 0) + (54 - sz.w) / 2, at.y + (53 - sz.h) / 2});
+        }
+    }
+    draw_centred(surface, art, status.text,
+                 {box.x + (large ? 138 : 128), box.y + kPanelNameHeight + layout.grid_h + 10},
+                 status.green ? kGreen : kRed);
+}
+
+FleetPanel::FleetPanel(sim::FleetPanelView view, std::shared_ptr<const FleetPanelArt> art, render::Point anchor,
+                       FleetPanelHooks hooks)
+    : view_(std::move(view)), art_(std::move(art)), anchor_(anchor), hooks_(std::move(hooks)) {
+    set_view(std::move(view_));
+}
+
+void FleetPanel::set_view(sim::FleetPanelView view) {
+    view_ = std::move(view);
+    layout_ = fleet_panel_layout(view_, anchor_);
+    state_.marked.assign(view_.ships.size(), view_.own());  // the viewer's own ships start marked
+    state_.first_row = 0;
+    state_.total_rows = static_cast<std::int32_t>((view_.ships.size() + kPanelColumns - 1) / kPanelColumns);
+    hover_star_.reset();
+    plan_.reset();
+}
+
+std::vector<std::uint16_t> FleetPanel::marked_slots() const {
+    std::vector<std::uint16_t> out;
+    for (std::size_t i = 0; i < view_.ships.size(); ++i) {
+        if (i < state_.marked.size() && state_.marked[i]) {
+            out.push_back(view_.ships[i].slot);
+        }
+    }
+    return out;
+}
+
+void FleetPanel::hover(std::optional<std::size_t> star) {
+    if (star == hover_star_) {
+        return;
+    }
+    hover_star_ = star;
+    plan_.reset();
+    const std::vector<std::uint16_t> ships = marked_slots();
+    if (star && !ships.empty() && view_.own() && hooks_.plan) {
+        plan_ = hooks_.plan(ships, *star);
+    }
+    if (hooks_.set_line) {
+        hooks_.set_line(star && plan_ ? fleet_panel_line(plan_) : TripLineKind::none, star.value_or(0));
+    }
+}
+
+Transition FleetPanel::handle(const InputEvent& event) {
+    if (event.type == InputEvent::Type::key_down && event.key == Key::escape) {
+        hover(std::nullopt);
+        return Transition::pop();
+    }
+    const auto in_box = [&](render::Point p) { return layout_.box.contains(p); };
+    if (event.type == InputEvent::Type::mouse_move) {
+        hover(!in_box(event.pos) && hooks_.star_at ? hooks_.star_at(event.pos) : std::nullopt);
+        return Transition::stay();
+    }
+    if (event.type == InputEvent::Type::mouse_down && event.button == MouseButton::left) {
+        const render::Point p = event.pos;
+        if (in_box(p)) {
+            // CLOSE and the extra buttons.
+            for (std::size_t k = 0; k < layout_.buttons.size(); ++k) {
+                if (layout_.button(k).contains(p)) {
+                    if (layout_.buttons[k] == PanelButton::close) {
+                        hover(std::nullopt);
+                        return Transition::pop();
+                    }
+                    OPENMOO2_LOG_INFO("ui", "fleet panel: this button is not implemented yet");
+                    return Transition::stay();
+                }
+            }
+            if (layout_.large && (layout_.scroll_up().contains(p) || layout_.scroll_down().contains(p))) {
+                const std::int32_t step = layout_.scroll_up().contains(p) ? -1 : 1;
+                state_.first_row = std::clamp(state_.first_row + step, 0, std::max(state_.total_rows - 3, 0));
+                return Transition::stay();
+            }
+            if (view_.own() && layout_.all_button().contains(p)) {
+                state_.marked.assign(view_.ships.size(), true);
+                hover(std::nullopt);
+                return Transition::stay();
+            }
+            for (std::int32_t i = 0; i < kPanelColumns * 3; ++i) {
+                const auto index = static_cast<std::size_t>(state_.first_row * kPanelColumns + i);
+                const render::Point c = layout_.cell(i);
+                if (index < view_.ships.size() && view_.own() && p.x >= c.x && p.x < c.x + 54 && p.y >= c.y &&
+                    p.y < c.y + 53) {
+                    state_.marked[index] = !state_.marked[index];
+                    hover(std::nullopt);
+                    return Transition::stay();
+                }
+            }
+            return Transition::stay();
+        }
+        const auto star = hooks_.star_at ? hooks_.star_at(p) : std::nullopt;
+        const std::vector<std::uint16_t> ships = marked_slots();
+        if (star && !ships.empty() && view_.own() && hooks_.order) {
+            hover(star);
+            if (plan_ && plan_->ok) {
+                std::optional<std::uint16_t> remaining;
+                for (std::size_t i = 0; i < view_.ships.size() && !remaining; ++i) {
+                    if (i < state_.marked.size() && !state_.marked[i]) {
+                        remaining = view_.ships[i].slot;
+                    }
+                }
+                auto next = hooks_.order(ships, *star, remaining);
+                if (hooks_.set_line) {
+                    hooks_.set_line(TripLineKind::none, 0);
+                }
+                if (!next) {
+                    return Transition::pop();
+                }
+                set_view(std::move(*next));
+            } else if (plan_ && hooks_.message) {
+                // The original explains refusals by a black hole, immobile ships or a flux (not range) in a box.
+                if (plan_->blocked) {
+                    hooks_.message(h_text(*art_, 33));
+                } else if (plan_->no_drive) {
+                    hooks_.message(h_text(*art_, 35));
+                } else if (plan_->refused) {
+                    hooks_.message(h_text(*art_, 36));
+                }
+            }
+        }
+    }
+    return Transition::stay();
+}
+
+void FleetPanel::draw(Surface& surface) {
+    const PanelStatus status = fleet_panel_status(
+        *art_, view_, hooks_.stars, std::ranges::any_of(state_.marked, [](bool b) { return b; }), hover_star_, plan_);
+    draw_fleet_panel(surface, *art_, view_, layout_, state_, status, fleet_panel_title(*art_, view_));
+}
+
+}  // namespace openmoo2::ui

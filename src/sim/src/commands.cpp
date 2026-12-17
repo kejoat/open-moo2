@@ -482,6 +482,55 @@ CommandResult move_ships(TurnState& ts, const TurnRules& rules, PlayerId player,
 
 }  // namespace
 
+std::optional<MovePlan> plan_move(TurnState& ts, const TurnRules& rules, PlayerId player,
+                                  const std::vector<std::uint16_t>& slots, std::uint8_t star) {
+    if (static_cast<int>(player) >= ts.num_players || slots.empty() || star >= ts.num_stars) {
+        return std::nullopt;
+    }
+    std::vector<int> ships;
+    for (const std::uint16_t slot : slots) {
+        if (slot >= ts.num_ships || ts.ships.u8(slot, mov::kShMode) > 2 || ts.ships.u8(slot, mov::kShOwner) != player) {
+            return std::nullopt;
+        }
+        ships.push_back(slot);
+    }
+    MovementState& m = ts.movement_shell;
+    m.num_ships = ts.num_ships;
+    m.num_stars = ts.num_stars;
+    m.num_players = ts.num_players;
+    m.num_colonies = ts.num_colonies;
+    m.game_mode = ts.game_mode;
+    m.restrict_mode = ts.diplomacy.flux_state;
+    m.moved = ts.interesting;
+    std::swap(m.players, ts.players);
+    std::swap(m.ships, ts.ships);
+    std::swap(m.leaders, ts.leaders);
+    std::swap(m.colonies, ts.colonies);
+    std::swap(m.planets, ts.planets);
+    std::copy(ts.stars.bytes().begin(), ts.stars.bytes().end(), m.stars.bytes().begin());
+    std::optional<MovePlan> plan;
+    {
+        Movement mv(m, rules.movement, rules.leaders);
+        if (const auto trip = mv.plan_trip(ships, star)) {
+            const auto& t = *trip;
+            plan = MovePlan{.ok = t[mov::kTrOk] != 0,
+                            .eta = t[mov::kTrEta],
+                            .blocked = t[mov::kTrBlocked] != 0,
+                            .no_drive = t[mov::kTrNoDrive] != 0,
+                            .out_of_range = t[mov::kTrOutOfRange] != 0,
+                            .range_gap = t[mov::kTrRangeGap],
+                            .refused = t[mov::kTrRefused] != 0};
+        }
+    }
+    std::swap(m.players, ts.players);
+    std::swap(m.ships, ts.ships);
+    std::swap(m.leaders, ts.leaders);
+    std::swap(m.colonies, ts.colonies);
+    std::swap(m.planets, ts.planets);
+    m.effects.clear();
+    return plan;
+}
+
 CommandResult apply_command(TurnState& state, const TurnRules& rules, const Command& command) {
     if (const auto* research = std::get_if<ChooseResearch>(&command.order)) {
         return choose_research(state, rules, command.player, *research);

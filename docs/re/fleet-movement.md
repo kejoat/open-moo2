@@ -232,6 +232,8 @@ after the order byte for byte and the ships' mode, trip and position after one t
 Gap of the turn port found here: **every ship's crew experience (+0x72, u16) grows by one in the original's turn** (1 to 2 for
 the three start ships); the remake's turn leaves it.
 
+The fleet panel that issues the order is described in [`fleet-panel.md`](fleet-panel.md).
+
 ## C++ port (issue #139)
 
 `sim/movement.hpp` (`Movement`; sources `movement*.cpp`) ports the whole model (step, arrival, movement pass, supply range, black hole
