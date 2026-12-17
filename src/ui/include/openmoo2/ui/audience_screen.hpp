@@ -89,6 +89,7 @@ struct AudienceState {
     AudienceLevel level = AudienceLevel::main;
     std::string message{};    // replaces the greeting once the empire answered something
     AudienceMenuText pick{};  // the list of the pick level (one page)
+    bool money_pick = false;  // the pick level shows the money amounts (a tighter line pitch)
 };
 
 // What the app gives the scene: `send` applies a command (or, with `preview`, only says what it would do), `refresh`

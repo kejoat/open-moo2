@@ -24,7 +24,7 @@ constexpr std::size_t kHeaderFont = 4;
 // JIMTEXT messages of the submenus; JIMTEXT2 messages of the confirmations (docs/re/diplomacy-actions.md).
 constexpr std::size_t kMsgTreatyHeading = 40, kMsgBreakHeading = 47, kMsgCancel = 46, kMsgCounterHeading = 74;
 constexpr std::size_t kMsgAgree = 69, kMsgForgetIt = 70;
-constexpr std::size_t kMsgDemandHeading = 53, kMsgGiftHeading = 63, kMsgFirstGiftEntry = 64;
+constexpr std::size_t kMsgDemandHeading = 53, kMsgGiftHeading = 63;
 constexpr std::size_t kMsgPreviousPage = 76, kMsgNextPage = 77, kMsgMoneyHeading = 8;  // JIMTEXT2: 8
 constexpr std::size_t kFirstAppName = 83;  // TECHNAME: application a is string 83 + a
 constexpr std::size_t kPickPage = 11;
@@ -41,6 +41,9 @@ constexpr std::int32_t kHeadingX = 10;
 constexpr std::int32_t kHeadingY = 118;
 constexpr std::int32_t kEntryY = 139;  // the first entry; the others follow every 21 pixels
 constexpr std::int32_t kEntryPitch = 21;
+// The money picker is tighter than the other menus (captured: the entries 141, 158 ... every 17 pixels, text centres).
+constexpr std::int32_t kMoneyEntryY = 135;
+constexpr std::int32_t kMoneyEntryPitch = 17;
 constexpr std::int32_t kMessageCentreX = 316;
 constexpr std::int32_t kMessageCentreY = 440;
 constexpr std::int32_t kMessageWidth = 470;
@@ -149,6 +152,12 @@ bool level_entry_enabled(const sim::AudienceView& view, AudienceLevel level, std
         return i >= view.offers.gift.size() || view.offers.gift[i];
     }
     return true;
+}
+
+// The top of an entry's text: the menus use one pitch, the money picker a tighter one.
+std::int32_t entry_top(const AudienceState& state, std::size_t i) {
+    const auto k = static_cast<std::int32_t>(i);
+    return state.money_pick ? kMoneyEntryY + k * kMoneyEntryPitch : kEntryY + k * kEntryPitch;
 }
 
 }  // namespace
@@ -350,7 +359,7 @@ void draw_audience(Surface& surface, const AudienceArt& art, const sim::Audience
             const bool usable = sub != nullptr ? level_entry_enabled(view, state.level, i) : view.enabled[i];
             const render::TextStyle& style =
                 !usable ? dim : (static_cast<std::int32_t>(i) == state.selected ? chosen : normal);
-            print_at(surface, fonts, style, kHeadingX, kEntryY + static_cast<std::int32_t>(i) * kEntryPitch,
+            print_at(surface, fonts, style, kHeadingX, entry_top(state, i),
                      sub != nullptr ? sub->entries[i] : art.entries[i]);
         }
     }
@@ -429,6 +438,7 @@ void AudienceScreen::send_and_show(const sim::Command& command, bool ends) {
     const sim::CommandResult result = handlers_.send(command, false);
     last_order_ = command.order;
     pending_.reset();
+    state_.money_pick = false;
     state_.level = AudienceLevel::main;
     if (!result.ok()) {
         reset_menu();
@@ -509,6 +519,7 @@ void AudienceScreen::open_pick(bool demand, std::uint8_t kind) {
         }
     }
     state_.level = AudienceLevel::pick;
+    state_.money_pick = !demand && kind == 4;
     fill_pick_page();
 }
 
@@ -547,6 +558,7 @@ void AudienceScreen::pick_chosen(std::size_t entry) {
         return;
     }
     if (value == -3) {
+        state_.money_pick = false;
         state_.level = pick_is_demand_ ? AudienceLevel::demand : AudienceLevel::gift;
         reset_menu();
         return;
@@ -687,6 +699,7 @@ Transition AudienceScreen::handle(const InputEvent& event) {
         }
         if (event.key == Key::escape) {
             if (state_.level != AudienceLevel::main && state_.level != AudienceLevel::counter) {
+                state_.money_pick = false;
                 state_.level = AudienceLevel::main;  // back out of a submenu
                 reset_menu();
                 return Transition::stay();
@@ -698,7 +711,7 @@ Transition AudienceScreen::handle(const InputEvent& event) {
         const bool menu = (view_.talks || state_.level != AudienceLevel::main) && state_.frame >= entrance;
         const std::size_t count = entry_count();
         for (std::size_t i = 0; menu && i < count; ++i) {
-            const render::Rect field{kHeadingX, kEntryY + static_cast<std::int32_t>(i) * kEntryPitch - 2, 180, 19};
+            const render::Rect field{kHeadingX, entry_top(state_, i) - 2, 180, 19};
             if (!field.contains(event.pos) || !entry_enabled(i)) {
                 continue;
             }
