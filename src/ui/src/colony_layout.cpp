@@ -28,6 +28,10 @@ constexpr std::array<std::array<std::array<int, 2>, 7>, 7> kCorners{{
     {{{666, 351}, {586, 336}, {517, 324}, {459, 313}, {409, 304}, {360, 295}, {320, 288}}},
 }};
 constexpr int kInvisibleRoad = 75;
+
+constexpr int corner(int a, int b, int axis) {
+    return kCorners[static_cast<std::size_t>(a)][static_cast<std::size_t>(b)][static_cast<std::size_t>(axis)];
+}
 constexpr int kNodeSide = kGridSide + 1;  // road nodes: the corners of the cells
 
 class Builder {
@@ -333,8 +337,8 @@ private:
                     }
                     const int entry = plant_entry(a, b);
                     const auto [w, h] = plant_size_(static_cast<std::size_t>(entry));
-                    const int cx = (kCorners[a][b][0] + kCorners[a + 1][b + 1][0]) / 2;
-                    const int cy = (kCorners[a][b][1] + kCorners[a + 1][b + 1][1]) / 2;
+                    const int cx = (corner(a, b, 0) + corner(a + 1, b + 1, 0)) / 2;
+                    const int cy = (corner(a, b, 1) + corner(a + 1, b + 1, 1)) / 2;
                     const int x = cx + static_cast<int>(rng_.rnd(static_cast<std::uint32_t>(w))) - w / 2;
                     const int y = cy + static_cast<int>(rng_.rnd(static_cast<std::uint32_t>(h))) - h / 4;
                     out.plants[static_cast<std::size_t>(a)][static_cast<std::size_t>(b)].push_back(
