@@ -98,7 +98,8 @@ RulesScreen::RulesScreen(std::shared_ptr<const RulesArt> art, std::span<const si
 
 std::vector<const sim::RuleOptionDef*> RulesScreen::page_rows() const {
     std::vector<const sim::RuleOptionDef*> rows;
-    const sim::RuleOptionKind want = state_.page == RulesPage::fixes ? sim::RuleOptionKind::fix : sim::RuleOptionKind::opt;
+    const sim::RuleOptionKind want =
+        state_.page == RulesPage::fixes ? sim::RuleOptionKind::fix : sim::RuleOptionKind::opt;
     for (const sim::RuleOptionDef& d : registry_) {
         if (d.kind == want && sim::available_in(d, state_.mode)) {
             rows.push_back(&d);
