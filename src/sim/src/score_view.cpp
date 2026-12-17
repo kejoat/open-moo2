@@ -73,7 +73,7 @@ ScoreView make_score_view(const TurnState& state, const EndgameRules& rules,
     v.council_part = v.parts.council;
     v.race = es.players.u8(empire, pRaceId);
     v.difficulty = state.difficulty;
-    v.cheated = es.players.u8(empire, 0xE69) != 0;
+    v.cheated = es.players.u8(empire, pCheat) != 0;
     v.leader = text_at(es.players, empire, pLeaderName);
     v.race_name = text_at(es.players, empire, pRaceName);
     std::array<int, kScoreRaces> by_race{};

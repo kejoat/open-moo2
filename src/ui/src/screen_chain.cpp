@@ -8,7 +8,9 @@ ScreenChain::ScreenChain(std::vector<Stage> stages, Finish finish)
     : stages_(std::move(stages)), finish_(std::move(finish)) {
     while (!current_ && next_ < stages_.size()) {
         current_ = stages_[next_++]();
-        started_ += current_ ? 1 : 0;
+        if (current_) {
+            ++started_;
+        }
     }
 }
 
@@ -16,7 +18,9 @@ Transition ScreenChain::advance() {
     current_.reset();
     while (!current_ && next_ < stages_.size()) {
         current_ = stages_[next_++]();
-        started_ += current_ ? 1 : 0;
+        if (current_) {
+            ++started_;
+        }
     }
     if (current_) {
         return Transition::stay();
