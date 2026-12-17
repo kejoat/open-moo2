@@ -28,10 +28,15 @@ enum class SettingsRow : std::uint8_t {
     skip_intro,
     auto_save_every_turn,
     video_letterbox,
+    overlay_scan_range,
+    overlay_colony_badges,
+    overlay_fleet_ships,
+    overlay_arrivals,
+    overlay_list_growth,
     defaults,  // button: back to the original's values
     close,     // button: save and leave
 };
-inline constexpr int kSettingsRowCount = 10;
+inline constexpr int kSettingsRowCount = 15;
 inline constexpr int kSettingsVolumeStep = 10;
 
 struct SettingsChoice {
@@ -43,7 +48,7 @@ inline constexpr std::array<SettingsChoice, 4> kAnimationChoices{
     {{50, "Slow"}, {100, "Normal"}, {150, "Fast"}, {200, "Faster"}}};
 
 // Layout in screen pixels.
-inline constexpr render::Rect kSettingsPanel{100, 50, 440, 380};
+inline constexpr render::Rect kSettingsPanel{100, 14, 440, 452};
 [[nodiscard]] render::Rect settings_row_rect(SettingsRow row) noexcept;       // the band of the row (or the button)
 [[nodiscard]] render::Rect settings_volume_track() noexcept;                  // x range of the sliders (same for all)
 [[nodiscard]] render::Rect settings_choice_rect(std::size_t index) noexcept;  // the index-th choice segment

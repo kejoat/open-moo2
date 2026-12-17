@@ -1,0 +1,44 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+#pragma once
+// The data behind the galaxy map's quality-of-life overlays (#170, docs/design/overlays.md). Everything is derived from
+// what the viewer's own colonies and fleets know; nothing here changes the game and nothing is stored.
+#include <cstdint>
+#include <vector>
+
+#include "openmoo2/sim/player_view.hpp"
+
+namespace openmoo2::sim {
+
+inline constexpr std::int32_t kUnitsPerParsec = 30;  // galaxy units in one parsec
+
+// What the viewer's own colonies make of one star (same order as `GalaxyView::stars`).
+struct StarOverlay {
+    std::uint8_t own_colonies = 0;  // colonies of the viewer that are no outposts
+    std::uint8_t own_outposts = 0;
+    std::uint16_t scan_units = 0;  // scanner range of the star's best colony in galaxy units, 0 = no own colony
+};
+
+// An own fleet on its way: the turns until the first of the fleets heading for `star` arrives, and how many ships
+// of the viewer travel there.
+struct Arrival {
+    std::uint16_t star = kNoStar;
+    std::int16_t turns = 0;
+    std::uint16_t ships = 0;
+};
+
+struct MapOverlayView {
+    std::uint8_t viewer_colour = 0xFF;  // empire colour number 0..7 of the viewer (text colour); 0xFF = unknown
+    std::vector<StarOverlay> stars{};
+    std::vector<Arrival> arrivals{};  // one per destination star, ordered by star index
+};
+
+// Scanner range of an empire in parsecs without buildings (the visibility rule of the player view).
+[[nodiscard]] int scan_range_parsecs(const Empire& empire) noexcept;
+
+// Arrivals of the viewer's fleets that are in transit (`FleetSight::eta` >= 0), grouped by destination star.
+[[nodiscard]] std::vector<Arrival> own_arrivals(const GalaxyView& view);
+
+[[nodiscard]] MapOverlayView map_overlay_view(const GameState& state, const GalaxyView& view);
+
+}  // namespace openmoo2::sim

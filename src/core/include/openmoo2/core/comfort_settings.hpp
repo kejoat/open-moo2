@@ -10,6 +10,21 @@
 
 namespace openmoo2 {
 
+// Quality-of-life overlays (#170, docs/design/overlays.md): information drawn on top of the original screens. They
+// never change a rule or a result, so they are comfort settings, not rule options. Modern only; Classic forces all off.
+struct OverlaySettings {
+    bool scan_range = false;     // galaxy map: the scanner range of every own colony star
+    bool colony_badges = false;  // galaxy map: a count of own colonies (+ outposts) at each own star
+    bool fleet_ships = false;    // galaxy map: the ship count beside every own fleet icon
+    bool arrivals = false;       // galaxy map: the turns until the first own fleet arrives, at the destination star
+    bool list_growth = false;    // colonies list: population / maximum and growth under every colony name
+
+    [[nodiscard]] constexpr bool any() const noexcept {
+        return scan_range || colony_badges || fleet_ships || arrivals || list_growth;
+    }
+    friend bool operator==(const OverlaySettings&, const OverlaySettings&) = default;
+};
+
 struct ComfortSettings {
     // Volumes in percent, 0 (silent) .. 100 (as recorded).
     int music_volume = 100;
@@ -22,6 +37,7 @@ struct ComfortSettings {
     bool skip_intro = false;            // no start-up videos
     bool auto_save_every_turn = false;  // an own auto-save slot before every turn end, on top of the original's cadence
     bool video_letterbox = false;       // Modern: scale videos to the largest size that fits
+    OverlaySettings overlays{};         // Modern: information layers on the original screens (off = original look)
 
     friend bool operator==(const ComfortSettings&, const ComfortSettings&) = default;
 };

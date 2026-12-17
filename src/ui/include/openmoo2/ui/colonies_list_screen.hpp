@@ -18,6 +18,7 @@
 #include <string_view>
 #include <vector>
 
+#include "openmoo2/core/comfort_settings.hpp"
 #include "openmoo2/core/expected.hpp"
 #include "openmoo2/formats/palette_entry.hpp"
 #include "openmoo2/render/paragraph.hpp"
@@ -64,6 +65,9 @@ struct ColoniesListTexts {
 [[nodiscard]] std::string colonies_list_queue_text(const ColoniesListTexts& texts, const sim::ColoniesListRow& row);
 [[nodiscard]] std::string colonies_list_name_text(const ColoniesListTexts& texts, const sim::ColoniesListRow& row);
 [[nodiscard]] std::string colonies_list_scan_text(const ColoniesListTexts& texts, const sim::ColoniesListRow& row);
+// The "growth" overlay line under a colony's name (#170): population / maximum, the growth like the scan text writes it
+// ("+3k"). Not a game text: it only joins numbers of the row.
+[[nodiscard]] std::string colonies_list_growth_text(const sim::ColoniesListRow& row);
 [[nodiscard]] std::string colonies_list_empire_text(const ColoniesListTexts& texts, const sim::EmpireReadout& empire);
 
 // Sorts `order` (indices into view.rows; best first) by `sort`: name ascending (case blind), the number columns
@@ -108,8 +112,9 @@ struct ColoniesListState {
 };
 
 // Draws the whole screen (separate from the screen class so tests and the comparison with captures can call it).
+// `overlays` null = the original's picture.
 void draw_colonies_list(Surface& surface, const ColoniesListArt& art, const sim::ColoniesListView& view,
-                        const ColoniesListState& state);
+                        const ColoniesListState& state, const OverlaySettings* overlays = nullptr);
 
 class ColoniesListScreen final : public Screen {
 public:
@@ -132,6 +137,8 @@ public:
     void draw(Surface& surface) override;
 
     [[nodiscard]] const ColoniesListState& state() const noexcept { return state_; }
+    // The overlays to draw (Modern comfort settings, read at every drawing); null = none.
+    void set_overlays(const OverlaySettings* settings) noexcept { overlays_ = settings; }
 
 private:
     void sort_by(ColoniesSort sort);
@@ -144,6 +151,7 @@ private:
     Buy buy_;
     Refresh refresh_;
     ColoniesListState state_{};
+    const OverlaySettings* overlays_ = nullptr;
 };
 
 }  // namespace openmoo2::ui

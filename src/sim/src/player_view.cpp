@@ -8,6 +8,8 @@
 #include <tuple>
 #include <utility>
 
+#include "openmoo2/sim/map_overlay.hpp"
+
 namespace openmoo2::sim {
 namespace {
 
@@ -488,6 +490,57 @@ GalaxyView galaxy_view(const GameState& state, PlayerId viewer) {
     v.nebulae = state.galaxy.nebulae;
     v.fleets = fleet_sights(state, viewer, me);
     return v;
+}
+
+}  // namespace openmoo2::sim
+
+// ---- Overlays (#170) ----
+
+namespace openmoo2::sim {
+
+int scan_range_parsecs(const Empire& empire) noexcept {
+    return base_scan_range(empire);
+}
+
+std::vector<Arrival> own_arrivals(const GalaxyView& view) {
+    std::vector<Arrival> out;
+    for (const FleetSight& f : view.fleets) {
+        if (f.owner != view.viewer || f.line_to == kNoStar || f.eta < 0) {
+            continue;
+        }
+        const auto it = std::find_if(out.begin(), out.end(), [&](const Arrival& a) { return a.star == f.line_to; });
+        if (it == out.end()) {
+            out.push_back({.star = f.line_to, .turns = f.eta, .ships = f.ships});
+        } else {
+            it->turns = std::min(it->turns, f.eta);
+            it->ships = static_cast<std::uint16_t>(it->ships + f.ships);
+        }
+    }
+    std::sort(out.begin(), out.end(), [](const Arrival& a, const Arrival& b) { return a.star < b.star; });
+    return out;
+}
+
+MapOverlayView map_overlay_view(const GameState& state, const GalaxyView& view) {
+    MapOverlayView out;
+    out.stars.assign(view.stars.size(), {});
+    const Empire none{};
+    const Empire& me = view.viewer < state.empires.size() ? state.empires[view.viewer] : none;
+    if (view.viewer < state.empires.size()) {
+        out.viewer_colour = me.colour;
+    }
+    const int range = base_scan_range(me);
+    for (const ColonySite& c : state.colonies) {
+        if (c.owner != view.viewer || c.star >= out.stars.size()) {
+            continue;
+        }
+        StarOverlay& s = out.stars[c.star];
+        std::uint8_t& count = c.outpost ? s.own_outposts : s.own_colonies;
+        count = static_cast<std::uint8_t>(std::min(255, count + 1));
+        s.scan_units = std::max<std::uint16_t>(s.scan_units,
+                                               static_cast<std::uint16_t>((range + c.range_bonus) * kUnitsPerParsec));
+    }
+    out.arrivals = own_arrivals(view);
+    return out;
 }
 
 }  // namespace openmoo2::sim

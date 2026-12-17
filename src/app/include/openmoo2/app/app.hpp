@@ -15,6 +15,7 @@
 
 #include "openmoo2/app/options.hpp"
 #include "openmoo2/audio/stream.hpp"
+#include "openmoo2/core/comfort_settings.hpp"
 #include "openmoo2/core/expected.hpp"
 #include "openmoo2/formats/palette.hpp"
 #include "openmoo2/render/framebuffer.hpp"
@@ -98,6 +99,9 @@ struct Session {
     // Comfort setting "auto-save every turn" (#161): the folder that gets AUTOSAVE.GAM (+ sidecar) before every turn
     // end, on top of the cadence above. Empty = off.
     std::filesystem::path turn_save_dir{};
+    // Comfort settings "overlays" (#170): information layers on the map and the colonies list; the screens read it at
+    // every drawing. Never changes the game; all off in Classic (effective_comfort_settings).
+    OverlaySettings overlays{};
     // Called after a turn end in which the end-of-game checks found the game over (docs/re/council.md section 6). The
     // score screen and the end clips are not ported: without a hook the program only logs it and the turns go on.
     std::function<void(const GameEnd&)> game_over_hook{};

@@ -58,6 +58,7 @@ ComfortSettings effective_comfort_settings(const ComfortSettings& stored, bool c
     s.effects_volume = stored.effects_volume;
     s.voice_volume = stored.voice_volume;
     s.skip_intro = stored.skip_intro;
+    s.overlays = {};  // Classic shows the original's pictures only
     return s;
 }
 
@@ -118,6 +119,16 @@ ComfortParse parse_comfort_settings(std::string_view text) {
             flag(s.auto_save_every_turn);
         } else if (key == "video_letterbox") {
             flag(s.video_letterbox);
+        } else if (key == "overlay_scan_range") {
+            flag(s.overlays.scan_range);
+        } else if (key == "overlay_colony_badges") {
+            flag(s.overlays.colony_badges);
+        } else if (key == "overlay_fleet_ships") {
+            flag(s.overlays.fleet_ships);
+        } else if (key == "overlay_arrivals") {
+            flag(s.overlays.arrivals);
+        } else if (key == "overlay_list_growth") {
+            flag(s.overlays.list_growth);
         } else {
             result.warnings.push_back(std::format("line {}: unknown setting '{}' ignored", line_no, key));
         }
@@ -146,9 +157,19 @@ std::string format_comfort_settings(const ComfortSettings& s) {
         "# Modern only: write an auto-save slot before every turn end (the original's every-4th-turn slot stays).\n"
         "auto_save_every_turn = {}\n"
         "# Modern only: scale videos up to the largest size that fits the window.\n"
-        "video_letterbox = {}\n",
+        "video_letterbox = {}\n"
+        "\n"
+        "# Modern only: information layers on the original screens (they never change a result).\n"
+        "# Galaxy map: scanner range of own colonies, colony counts, ship counts of own fleets, arrival turns.\n"
+        "overlay_scan_range = {}\n"
+        "overlay_colony_badges = {}\n"
+        "overlay_fleet_ships = {}\n"
+        "overlay_arrivals = {}\n"
+        "# Colonies list: population / maximum and growth under every colony name.\n"
+        "overlay_list_growth = {}\n",
         s.music_volume, s.effects_volume, s.voice_volume, s.fade_speed, s.animation_speed, b(s.skip_intro),
-        b(s.auto_save_every_turn), b(s.video_letterbox));
+        b(s.auto_save_every_turn), b(s.video_letterbox), b(s.overlays.scan_range), b(s.overlays.colony_badges),
+        b(s.overlays.fleet_ships), b(s.overlays.arrivals), b(s.overlays.list_growth));
 }
 
 }  // namespace openmoo2
