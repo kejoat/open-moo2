@@ -1410,10 +1410,10 @@ void battle_step(Ctx& c) {
             return strategic(f);
         };
         be.colony_beaten = [&c, &ts, &st, &rules, &cae, &ce](const std::vector<int>& fleet, int colony,
-                                                             BattlePresence& presence, int star) {
+                                                             BattlePresence& step_tables, int star) {
             c.effect("battles", {2, colony, fleet.empty() ? -1 : st.ships.i8(fleet.front(), 0x63)});
             ColonyAttack attack(st, rules, cae, ce, ts.num_stars, ts.options.tactical_combat_off);
-            attack.run(fleet, static_cast<int>(fleet.size()), colony, presence, star);
+            attack.run(fleet, static_cast<int>(fleet.size()), colony, step_tables, star);
         };
         be.orion_leader = [&c](int empire) { c.effect("battles", {8, empire}); };
         BattleSearch bs(st, ts.num_stars, ts.options.tactical_combat_off, ts.game_mode, be);

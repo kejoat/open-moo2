@@ -728,9 +728,11 @@ void ColonyLoss::apply_bomb_hits(BombRecord& rec) {
                 bombs = 0;
             } else {
                 bombs -= used;
-                const auto sum = static_cast<std::uint32_t>(rec[0x45] | (rec[0x46] << 8) | (rec[0x47] << 16) |
-                                                            (static_cast<std::uint32_t>(rec[0x48]) << 24)) +
-                                 static_cast<std::uint32_t>(used);
+                std::uint32_t sum = 0;
+                for (int k = 3; k >= 0; --k) {
+                    sum = (sum << 8) | rec[static_cast<std::size_t>(0x45 + k)];
+                }
+                sum += static_cast<std::uint32_t>(used);
                 for (int k = 0; k < 4; ++k) {
                     rec[static_cast<std::size_t>(0x45 + k)] = static_cast<std::uint8_t>((sum >> (8 * k)) & 0xFF);
                 }
