@@ -65,7 +65,7 @@ means the role was read from the code only.
 | 11 | `0x1370b` | `0xd7439` | `ai_leader_turn` |  | AIs descending (V) | 0 |  | 4 | `leaders.py` |  |
 | 12 | `0x13710` | `0xcfcb6` | `ai_empire_needs` |  | empires, then ships descending (V) | 2..9 | `ai_compute_needs` n=2,9,10,100 | 1 | `ai_colonies.py` |  |
 | 13 | `0x13715` | `0xd6f67` | `ai_colony_planner_pass` | personality byte not 100 | AIs descending (V) | 5..15 | `ai_extra_farmers` n=10, `ai_empire_building_planner` n=700, `weighted_pick` n=333,933,1533, `weighted_choice_u16` n=1, `weighted_pick_u8` n=55, `ai_freighter_top_up` n=50 | 10 | `ai_colonies.py` |  |
-| 14 | `0x1371a` | `0xdbb29` | `ai_fleet_pass` |  | AIs descending (V) | 0 |  | 8 |  | hypothesis: AI fleet planner and move orders |
+| 14 | `0x1371a` | `0xdbb29` | `ai_fleet_pass` |  | AIs descending (V) | 0 |  | 8 | `ai_fleets.py` | the fleet planner of every AI empire (missions, colony ships, defence, transports, idle fleets) and the monster moves; oracle-verified whole (#192, [`ai-fleet-planner.md`](ai-fleet-planner.md)) |
 | 15 | `0x1371f` | `0xe67f6` | `ai_colonise_pass` |  | AIs descending (V) | 0 |  | 4 | `ai_colonise.cpp` | stars an AI controls alone: an id-11 building (building 11) or a colony ship in orbit founds a colony on the best free planet; no free planet: each base refunded half its cost (verified for founding, 2026-12-16; the refund is hypothesis, no recorded turn reaches it) |
 | 16 | `0x13724` | `0xdca69` | `ai_research_pass` |  | AIs descending (V) | 8..100 | `ai_empire_ratings` n=2 | 3 | `research.py` | ai_empire_ratings (100 draws rnd(2)), then ai_tech_select per AI |
 | 17 | `0x13729` | `0xedf92` | `ships_remove_dead` |  | ships descending | 0 |  | 0 | `turn_small.cpp` | frees every ship in mode 7 and 8 like the retreat pass removal does (mode 5, star word 0xFFFF, the officer back to the pool); it **does not compact** the table, the owner bytes of free slots are step 35 (verified in the code 2026-12-16, #141 part 4b) |
@@ -434,7 +434,7 @@ replace is the handler set in `start_new_game`.
 
 | Steps | In the loop |
 |---|---|
-| 5 | `Ai::data_pass` (the star arrival masks and surrender marks it clears are table changes; since part 4a it ends with the planet worth tables, `Ai::planet_worth_pass`), `Ai::strength_pass` (ship strengths), then the `ai_ratings` hook |
+| 5 | `Ai::data_pass` (the star arrival masks and surrender marks it clears are table changes; since part 4a it ends with the planet worth tables, `Ai::planet_worth_pass`), `Ai::strength_pass` (ship strengths), then `AiFleets::data_tables` (the fleet planner's tables and the 100 empire rating draws, #192) |
 | 12, 13 | `Ai::compute_empire_needs` (into `TurnState::ai_needs`, on `TurnState::ai_strengths` of step 5), `Ai::planner_pass` with `Ai::plan_empire` (empire building planner, ship design draws, part 4a) |
 | 20, 25, 29 | `Movement::movement_pass`; `Movement::retreat_pass`; `Movement::recall_pass` (messages and special-star effects land in `effects`, source `movement`) |
 | 6, 8, 9, 10, 44, 45 | `Diplomacy`: pending actions, turn begin, AI planner pass, attitude drift, AI messages, turn end (`turn_start`) |
@@ -452,7 +452,8 @@ replace is the handler set in `start_new_game`.
 | 40 | `star_controller_pass` (claims, refunds, the colony slot reservation) |
 | 41 | `contact_recalc` (the contact rows from the colonies), then `Espionage::release_lost_contacts` |
 | 42 | `Diplomacy::first_contact` |
-| everything else (3, 4, 7, 14, 19, 32, 33, 35, 38, 39, 43, 48, 49) | explicit no-op hook points (the table in section 2 says what each does) |
+| 14 | `AiFleets::fleet_pass` on the tables of step 5 (`TurnState::ai_fleet_data`); a war it declares runs `Diplomacy::declare_war` at once (#192) |
+| everything else (3, 4, 7, 19, 32, 33, 35, 38, 39, 43, 48, 49) | explicit no-op hook points (the table in section 2 says what each does) |
 
 Not in a save, so fixed inputs: the evaluations-since-the-event counter is in the save (u16 at 0x3284E, with the stardate of the last
 random event, u32 at 0x3284A; part 1 had wrongly fixed both and the event save evC therefore drew too little), the Random Events
