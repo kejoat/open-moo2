@@ -1602,7 +1602,8 @@ ui::Transition send_flow(Session& session, std::uint16_t ship, std::uint16_t sta
     }
     if (has_course) {
         const std::string new_star = star < session.save->stars.size() ? session.save->stars[star].name : std::string{};
-        if (rec.mode == 2 && rec.star_or_trip >= 1000 && rec.star_or_trip - 1000 < session.save->stars.size()) {
+        if (rec.mode == 2 && rec.star_or_trip >= 1000 &&
+            static_cast<std::size_t>(rec.star_or_trip - 1000) < session.save->stars.size()) {
             questions.push_back(format_game_text(
                 h_text_of(session, kHReroute),
                 std::array<FormatArg, 3>{std::string_view{ship_name},
