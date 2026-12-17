@@ -101,7 +101,135 @@ of turn step 16). Not ported: the surrender decision (`Ai::data_pass` still only
 
 ## 3. Attack missions
 
+*Verified (oracle) 2026-12-17*: `check_ai_fleet_attack.py` (stages `defence`, `attack`, `target`), 2,400 random cases of
+4 saves, 0 mismatches; C++ `ai_fleet_attack.cpp` + `Ai::planet_defence` / `Ai::orbital_base` (`ai_planet_defence.cpp`)
+equal to the model on 146 generated cases (`ai_fleet_attackcolony_test.cpp`, data-gated).
+
+**Attack missions** (`ai_attack_missions` 0xD97EE, arguments: category `kind` 1, 2 or 6 and a pop limit `x`, 2 or 0 in
+the planner's calls): for every star, highest first, where the fleet index (`fleet` table, data pass) has an entry of
+the empire, `ai_attack_from(star, no target, kind, x)`.
+
+**One fleet** (`ai_attack_from` 0xD94B3):
+1. The group (`ai_fleet_group` 0xD93F8): the ship of the fleet index and the following ships of the warship list while
+   they belong to the empire and are at that star; a ship with mission +0x7F = 5 is skipped unless the star is the
+   empire's staging star (player +0x59E). The first ship is always taken.
+2. Every colony, highest slot first, of an owner the empire treats as a target (`ai_fleet_hostile` 0xD7669: not itself,
+   treaty state 4..6 and the per-pair bytes +0x80E, +0x62F, +0x637 clear) - or, with a target structure, of the
+   owner named in its word +0: skipped when its star is marked weak in this call, is outside the empire's normal range,
+   or the group's trip there fails or takes 10 turns or more. Otherwise `ai_target_score` gives the score and writes the
+   colony's category; the score is kept for category `kind` (category 1 also copies planet, worth and value of the
+   working copy into a given target structure when the score is a new best and the copy's planet word is not -1);
+   a positive score of another of the three categories is zeroed. A score of a category other than 1, 2 and 6 would be
+   kept without counting as found (a quirk of the code; `ai_target_score` never returns one with a positive score).
+3. Nothing found, or a target structure given: done (the invasion plan of section 6 uses the call only for the scores).
+4. Scores below 2/3 of the best (`3 x score < 2 x best`) are cleared over all 250 slots, then a weighted draw
+   (0xFE92D, `rnd(sum)`) picks the colony; the fleet index entry of the star becomes -1, the group gets the trip to the
+   colony's star (`plan_trip` + `set_destination`) and every ship mission +0x7F = the picked colony's category.
+
+**Score of a colony** (`ai_target_score` 0xD8ED2; owner `o`, star `s`, trip `turns`):
+- A colony whose pop count (+0xA) is below `x`, without byte +6 and with the empire's byte +0x27 not 1, is skipped (score
+  0) when one of its pops (+0xC + 4 k, low nibble) is of the empire's own race.
+- Fleet strength `fs` = sum of the group's data pass strengths against `o` (the nebula table when the star has byte
+  +0x6F), bomb strength `bombs` = sum of the bomb table at the colony's planetary shield level (0..3: buildings 23, 24,
+  28), size = sum of `1 << hull class`. Without a target structure and with size above 150: `fs = max(fs / 150 x size,
+  fs)` (32-bit).
+- Rival power `R` = the reach table `[s][o][empire][turns]` plus the ships the colony can finish in time: up to seven
+  queue entries while treasury (player `o` +0x32) + progress (+0x125) is positive and fewer than `turns` were counted;
+  an entry -(ship + 100) of a warship (ship kind 0) counts when its cost (+0x5E) fits into the progress (the progress
+  shrinks by it) or the price to buy it (0xE1002) fits into the treasury (treasury shrinks, progress 0); it adds the
+  ship's strength against the empire computed now (0x5EF17).
+- Too weak: `bombs + fs == 0` or `4 R > 3 fs` (32-bit): the star's marks of the turns from `turns` to 9 are set
+  (`star_marks`), the call's weak flag of the star too, score 0.
+- `base` = `ai_target_colony_value` (0xD8D11): `(owner's base worth x a + own base worth x b) / 6` of the planet with
+  (a, b) by the treaty state: 6 (6, 0), 4 (4, 2), otherwise (5, 1); one step towards the own worth when the empire has
+  the pick +0x8B8 and the owner has not. `h` = `ai_target_margin` (0xD8DE1): 0 when the treaty state is outside 4..6
+  and the empire's byte +0x27 is 4 or 5, else 1.
+- `B` = orbital base strength (0x5F804) + `R`, `G` = ground defence (0x5F747), both 16 bits. If `B < fs + h` and
+  `G < bombs + h` (unsigned): category 1; `fs, B` become 3, 1 when `3 B < fs`, 1, 1 when `fs` is 0; `bombs, G` the
+  same; without a target structure category 6 when `fs` = 3 and `B` = 1; values of 0x10000 and above are shifted down
+  8 bits pairwise; score `= base x fs / B x bombs / G x isqrt(100 n) / 10` with `n` = the owner's colony stars within
+  the empire's supply range of the star (`ai_rival_stars_near` 0xD8E52, lane not blocked). With a target structure its
+  word +8 = `fs x 100 / B x bombs / G`; when the threshold word +2 is not below it the score is 0, else words +4 / +6
+  = planet and base worth.
+- Else category 2: `fs, R` become 3, 1 when `3 R < fs`, 1, 1 when `fs` is 0; score `= base x fs / (2 R)`; when the star
+  has the owner's bit in +0x2A, the owner's byte +0x2B + o must hold exactly the empire's bit, else 0.
+- Arrival in one turn or less: score + score / 6; at most 0xFFFF. All products and quotients are unsigned 32-bit.
+
+**Planet defences** (16 bits, at most 0xFA00; the foe is the attacking empire):
+- Ground defence (0x5F747): building 26 (0x5F524: 90 with Tactical Combat off, else `2 x max(0, best missile damage
+  - foe shield) x (300 / space of one launcher with 5 shots)`, best missile = the known kind-1 weapon with the largest
+  damage, 0x56BFA), building 27 (0x5F5A3: 120, else `max(0, 1.5 x best beam damage - shield) x (225 / space of one
+  heavy beam)`, x 3 with weapon flag 8), building 42 (+200 Tactical Combat off, +500 on), building 47 (0x5F64C: 120,
+  else `(max(0, point defence damage - shield) x w1 + max(0, bomb damage - shield) x w2) / 2` in 16 bits with
+  (w1, w2) = (32, 24) with technology 83, (0, 24) with technology 31, else (40, 0)); the sum is taken in 16 bits.
+- Orbital base (0x5F804, kind 1 building 40, 2 building 8, 3 building 41, none 0; 0x5EB72): hit chance = computer
+  attack (+ race bonus) + 100 - the foe's defence value, 10..100; with Tactical Combat off the beam and missile counts of
+  hull class kind + 5, else from its space: a quarter of half the space for beams, a quarter for heavy beams (1.5 x
+  damage), the other half for missiles with 20 shots; `beams x max(0, damage - shield) x chance / 100 + heavy x ... +
+  missiles x max(0, missile damage - shield)`; Tactical Combat on: x hits modifier of the base hit points (rules
+  `ai.base_hits`: 150, 60, 90, 120 for kinds 0..3) / 100 (at least 1), x 75 / 100.
+
+**Quirks** kept by the port: the target structure is copied into a local working copy whose planet word carries over
+between colonies; the first ship of a fleet is taken even with mission 5; the pop limit test reads the pops at
++0xC + 4 k.
+
 ## 4. Colony ships
+
+*Verified (oracle) 2026-12-17*: `check_ai_fleet_colony.py` (stages `list`, `dispatch`), 1,600 random cases of 4 saves
+(800 per stage), 0 mismatches, every branch reached; C++ `ai_fleet_colony.cpp` (+ `Ai::free_planets`,
+`Ai::drop_claimed_planets`) equal to the model on 146 generated cases.
+
+**The colonisable list** (0xD76B8 + the library sort with 0xD7662, then 0xD7764; C++ `Ai::free_planets` /
+`Ai::drop_claimed_planets`, shared with turn step 13's `best_free_planet`): every planet, highest index first, with
+colony -1 and kind 3 at a star of the empire's extended range, with its worth (neighbourhood worth table 0x17B558),
+sorted by worth ascending (the best last; equal worths in the library sort's order). Then, unless the empire knows the
+technology of player +0x172: each own colony ship (kind 1) on its way (mode 1) that may not be re-ordered
+(`ship_can_order` 0xFF6BE) removes the last list planet at its destination star; and for an AI empire each own colony
+with queue head 0x0B (outpost base) removes the last planet at its star, or gets queue head 0xFFFE when there is none.
+
+**Dispatch** (`ai_colony_ship_dispatch` 0xD896F): the colony ships (kind 1) are split into the own ones that may get
+orders and the others (any owner, alive). Then from the best planet down, while planets and own ships are left:
+- the star is "alone" when no other empire's extended range holds it and the empire's claim counter (star info +6 +
+  6 x empire) is 0. Alone and no monster in orbit (0xD892B): at difficulty 2 and above, at difficulty 1 for
+  personality 2, or inside the normal range, the own ship with the shortest trip goes (`ai_nearest_colony_ship`
+  0xD7B48 with `ai_trip_via_colony` 0xD7923: the direct trip, else via the own colony star with the shortest total);
+- otherwise `ai_colony_escort` (0xD7FF7) with the turns of the other colony ship that heads there (0xD87BB: one in orbit
+  at once, else the fewest turns left; 0x7FFF none); when no own ship was sent, that other ship leaves the list.
+- Own ships left over go to staging stars (star +0x41 bit of the empire, not colonised +0x2A): once per ship the list is
+  shuffled (0xFE9B5), sorted by the smallest turn-0 reach of the rivals whose normal range holds the star (0xD8847,
+  ascending), and the ship goes to the first star from the end its trip reaches.
+
+**Escort** (`ai_colony_escort` 0xD7FF7): threat per turn = strength against the empire of the other sides' ships at the
+star (turn 0) or arriving (turns left 0..9, `ai_star_threat` 0xD7C04) and its running sum; rival reach per turn = sum
+of the reach table of every empire that is not at treaty state 1..3 (humans always count). Each own colony ship, last
+first, is a candidate:
+- in orbit at a star with an own fleet: fleet ships are added one by one, each time the group's trip (via a colony
+  star) is planned; it is taken when the trip takes fewer than 10 turns and fewer than the best so far, the group's
+  strength (`ai_ship_strength_at` 0xD7D53, low 16 bits signed) is above the running threat two turns after arrival,
+  not below the arrivals of every later turn, and not below both the rival reach at arrival and the strength of the
+  whole fleet there. Without a rival colony ship within 10 turns and without a threat by turn 9, ships are added until
+  twice the group's strength reaches the fleet's and only that group is tested. The escorts get mission 4 and leave the
+  fleet index (the entry moves past them, or -1 when all go).
+- on its way to the star already (500 + star): taken when its turns left are below 10, the rival's and the best, and the
+  strength of every own ship at the same place is above the running threat at arrival and every later arrival; the
+  ship keeps its course (nothing is moved).
+- in flight elsewhere: the same with the trip via a colony star; the ship and all own ships at its place (each gets
+  mission 4) are sent.
+
+**Ship worth at a star** (`ai_ship_strength_at` 0xD7D53): against a monster in orbit the smaller of the strength now
+(0x5EF17 / 0x5EF09 in a nebula) and the weakest rival; else `((min + 2) x n + sum - 1) / (2 n)` over the rivals whose
+extended range holds the star and whose normal range does too (or human); else the same over the met empires (empire
+info +0xE + foe) with `n` = the met count +0xC; else hull class + 1.
+
+**Quirks** kept by the port: `ai_trip_via_colony` puts every ship of the group back at the first ship's place after the
+second trip plan; a group in flight contains the colony ship twice (it is also one of "the ships at its place"); the
+fleet list refresh of a colony ship order (0xA1C0D: weapon slot 0 = 0xFFFF and +0x24 = 0 for ships of kind 1 and 4) is
+a movement effect the models only record (`ship_refresh`) - the checks stub it and compare the call count.
+
+**Player view** (hypothesis from the code): a computer empire sends colony ships first to the best free planets nobody
+else can reach; contested planets only get a colony ship when an escort strong enough to beat everything that can
+arrive comes along, so planets a rival's colony ship is already heading to are often left to it. Colony ships without a
+target wait at staging stars.
 
 ## 5. Defence
 
