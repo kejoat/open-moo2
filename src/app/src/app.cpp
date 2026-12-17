@@ -833,8 +833,9 @@ static std::string auto_save(const Session& session, std::int64_t stardate_x10) 
     return {};
 }
 
-// The texts the design routines copy into ship records come from the player's own data (hull class names of the six
-// start designs, the sixth is also the colony ship's name; the outpost ship and the transport follow it in the table).
+// The texts the design routines copy into ship records come from the player's own data: the six hull class names (the
+// strategic design update names slot 5 after the sixth, verified on a live technology gift 2026-12-17) and the names of
+// the colony ship, the outpost ship and the transport.
 static void fill_ship_texts(const Session& session, sim::TurnState& state) {
     if (!session.assets) {
         return;
@@ -842,10 +843,10 @@ static void fill_ship_texts(const Session& session, sim::TurnState& state) {
     if (auto tech = session.assets->tech_names()) {
         const auto text = [&](std::size_t k) { return k < (*tech)->size() ? (**tech)[k] : std::string{}; };
         state.hull_names.clear();
-        for (const std::size_t k : {542U, 543U, 544U, 545U, 546U, 124U}) {
+        for (const std::size_t k : {542U, 543U, 544U, 545U, 546U, 547U}) {
             state.hull_names.push_back(text(k));
         }
-        state.colony_ship_name = state.hull_names.back();
+        state.colony_ship_name = text(124);
         state.outpost_ship_name = text(192);
         state.transport_name = text(272);
     }
@@ -882,6 +883,12 @@ sim::CommandResult issue_command(Session& session, const sim::Command& command) 
         }
     }
     fill_ship_texts(session, *state);
+    if (sim::is_diplomacy_order(command) && session.files) {
+        // An empire that gains a technology designs ships (AI: draws), named from the player's own data.
+        if (auto names = content::load_ship_names(*session.files)) {
+            state->ship_names = std::move(*names);
+        }
+    }
     sim::CommandResult result =
         sim::apply_command(*state, make_turn_rules(*session.rules, active_rule_options(session)), command);
     if (!result.ok()) {

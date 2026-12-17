@@ -230,6 +230,9 @@ struct CommandResult {
 // sums as the original's screens do). A refused command leaves `state` unchanged. Never draws random numbers.
 [[nodiscard]] CommandResult apply_command(TurnState& state, const TurnRules& rules, const Command& command);
 
+// True for the orders of the diplomacy screen and the audience (they draw from the generator and may change designs).
+[[nodiscard]] bool is_diplomacy_order(const Command& command);
+
 // What the trip planner says about sending ships to a star (the fleet panel's hover readout, docs/re/fleet-panel.md
 // "Status line"): the original's 14-byte planner result without the order. Changes nothing.
 struct MovePlan {
