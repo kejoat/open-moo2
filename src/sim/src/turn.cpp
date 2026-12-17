@@ -611,8 +611,7 @@ void contact_recalc(Ctx& c) {
 }
 
 // Ship record fields the battle steps read (docs/re/formats/save.md).
-constexpr int kShColoniseWord = 0x1C, kShColoniseFlag = 0x24, kShKindByte = 0x11, kShModeByte = 0x64,
-              kShStarWord = 0x65, kShOwnerByte = 0x63;
+constexpr int kShColoniseWord = 0x1C, kShColoniseFlag = 0x24, kShKindByte = 0x11, kShModeByte = 0x64;
 
 // ---- step 25: the battles, the retreat pass, the star discoveries, eliminated empires (#187) ----
 // Effects of source "battles": kind 1 a battle (attacker, defender, star, colony, result), 2 an attack on a beaten
