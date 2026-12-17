@@ -170,8 +170,7 @@ remake's `draw_star_system_popup` (data test, cases `ignore` / `hover` / `only`)
   `TECHNAME.LBX` (the entry of the data's language): the name of building id k is list item 295 + k (index 295 is the
   "no building" item; the runtime name pointers of all 49 ids form one contiguous block that starts at item 295; items 295 and 343 are the first and last in English and German).
 - **Bracket colours (verified, one capture per colour):** no brackets for asteroid fields. For a colony the owner's colour
-  decides: colour 0 draws the picture values as they are (78, 80, 81; this ramp pulses in the original: other captures showed
-  the three colours two steps lower), colours 1..7 map the values (78, 80, 81) to screen colours 102/104/105, 114/116/117,
+  decides: colour 0 draws the picture values as they are (78, 80, 81; this ramp pulses with the 7-frame bracket picture, see "Hover texts and the pulse"), colours 1..7 map the values (78, 80, 81) to screen colours 102/104/105, 114/116/117,
   37/39/40, 67/69/70, 151/152/154, 47/48/50, 90/92/93. A planet without colony: the grey ramp (11, 13, 14).
 - **Palette quantiser (verified: three systems with 66 collected colours pixel-equal):** every present planet (orbit
   order) adds all colours of its picture's palette part, duplicates kept. With more than 64, a median cut runs on the 6-bit
@@ -197,8 +196,12 @@ remake's `draw_star_system_popup` (data test, cases `ignore` / `hover` / `only`)
   colour k uses colour base + value - 73 with the base table {73, 98, 110, 32, 62, 148, 45, 85} (the earlier "ramps for the
   other colours" were single captures at arbitrary frames); a planet without colony uses 6 + value - 73. (14 snapshots of one
   hovered planet showed five frames and a 7-frame ramp; the colour bases agree with the fleet text colours.) The residual
-  bracket pixels of earlier cases are not re-measured: the capture's mouse pointer sits on the planet and covers a bracket
-  corner, and the planet frame counter of the capture is arbitrary.
+  bracket pixels of earlier cases are **explained (verified 2026-12-17, 1.31 EN, headless, #138):** they came from the game's own mouse pointer
+  (drawn into the capture) covering a bracket corner and from the arbitrary frame phase of the capture. With the pointer parked at the lower
+  right edge of the hovered colour-0 planet's field (only that corner covered and ignored) two captures of the same hover are pixel-equal in the
+  rectangle round the planet and its four brackets (0 differing pixels each, planet frame counter 24 / 16): the remake's brackets at pulse
+  frame 0 and at frame 2 respectively, so the colour-0 pulse is exactly the 7-frame picture (frames 0 and 6 brightest) and the earlier
+  "two steps lower" colour-0 captures were just other frames. The data test takes the keyword `phases` to search the bracket frame with `only`.
 - **Mouse fields:** a strip icon's field is its picture rectangle (both edges inclusive). The gate fields: starting from
   x = 239 (relative to the box) the field of the first gate (byte +0x3F) spans x-12 .. x+3 and y 249 .. 264, then x drops by
   12 for the next one (byte +0x40, the same place when the first is absent). Fields of the first gate win where they overlap;

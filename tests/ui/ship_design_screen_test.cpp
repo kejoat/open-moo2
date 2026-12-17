@@ -46,7 +46,8 @@ TEST_CASE("ship design screen: opens on the requested slot, clamped to the slots
     CHECK(far.state().shown == 5);
 }
 
-TEST_CASE("ship design screen: the keys 1 to 5 show that design slot, 6 does nothing, other keys change nothing", "[ui][ship_design]") {
+TEST_CASE("ship design screen: the keys 1 to 5 show that design slot, 6 does nothing, other keys change nothing",
+          "[ui][ship_design]") {
     ui::ShipDesignScreen screen(six_views(), std::make_shared<ui::ShipDesignArt>());
     screen.handle(key('4'));
     CHECK(screen.state().shown == 3);

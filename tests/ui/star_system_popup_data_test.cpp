@@ -7,13 +7,14 @@
 //   <save.GAM> <star number> <star screen x> <star screen y> <capture.png> [ignore=x,y,w,h]... [maxdiff=n]
 //                                                                          [hover=planet index] [ship=strip index]
 //                                                                          [gate=gate index] [only=x,y,w,h]
-//                                                                          [counter=n]
+//                                                                          [counter=n] [phases]
 //
 // `hover` draws the hover state of that planet (index in the drawing order), `ship` / `gate` the tooltip of that strip
 // or gate icon; `only` limits the comparison to a rectangle (the info box of a hover capture: the pointer and the
 // turning planets are elsewhere). The pulse of the brackets and the frame of a hovered fleet icon are arbitrary at the
 // time of a capture: every phase is tried (unless `only` limits the comparison to the tooltip); `counter` fixes the
-// planets' frame counter (from an earlier run) so that the phases can be searched alone.
+// planets' frame counter (from an earlier run) so that the phases can be searched alone; `phases` searches the bracket
+// and icon phases although `only` limits the comparison (a rectangle round the planet and its brackets).
 //
 // The box is drawn on a sentinel surface (main-screen palette) and every pixel it writes is compared with the capture.
 // The rotation phase of the planets is an arbitrary value of the original's global frame counter, so the test tries
@@ -94,10 +95,15 @@ TEST_CASE("star system popup: the box equals DOSBox captures of the original (ne
         ui::PopupHover hover;
         std::optional<render::Rect> only;
         std::optional<std::uint32_t> fixed_counter;
+        bool try_phases = false;
         std::string word;
         while (words >> word) {
             if (word.rfind("hover=", 0) == 0) {
                 hover.planet = static_cast<std::size_t>(std::stoi(word.substr(6)));
+                continue;
+            }
+            if (word == "phases") {
+                try_phases = true;
                 continue;
             }
             if (word.rfind("counter=", 0) == 0) {
@@ -163,7 +169,8 @@ TEST_CASE("star system popup: the box equals DOSBox captures of the original (ne
         int best_equal = 0;
         render::Point first{-1, -1};
         const std::uint32_t tries = (*art)->explored && !fixed_counter ? 1600 : 1;
-        const std::uint32_t phases = (hover.planet || hover.ship) && !only ? 56 : 1;  // lcm of 7 and 8 frames
+        const std::uint32_t phases =
+            (hover.planet || hover.ship) && (!only || try_phases) ? 56 : 1;  // lcm of 7 and 8 frames
         std::uint32_t best_phase = 0;
         for (std::uint32_t counter = 0; counter < tries * phases; ++counter) {
             ui::Surface surface;
