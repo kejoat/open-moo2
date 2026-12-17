@@ -140,7 +140,42 @@ def _checks():
         'retreat': (0x45964, 1, 0, None, lambda t, a, s: t.cb.retreat_ship_real(a[0])),
         'move_stacks': (0x44EA4, 1, 0, None, lambda t, a, s: t.cb.move_stacks(a[0])),
         'partly_on_screen': (0x33B19, 1, 0, ret16, lambda t, a, s: t.cb.partly_on_screen(a[0])),
+        # missile, torpedo and fighter stacks (docs/re/tactical-ai.md 14)
+        'launch': (0x3C892, 4, 0, None, lambda t, a, s: t.cb.launch_missile(
+            TM.s16(a[0]), TM.s16(a[1]), TM.s16(a[2]), TM.s16(a[3]))),
+        'launch_fx': (0xAF37E, 4, 0, None, lambda t, a, s: t.cb.launch_fx_real(
+            TM.s16(a[0]), TM.s16(a[1]), TM.s16(a[2]), TM.s16(a[3]))),
+        'move_missile': (0x3CEB7, 4, 0, lambda v: v & 0xFF, lambda t, a, s: t.cb.move_missile(
+            TM.s16(a[0]), TM.s16(a[1]), TM.s16(a[2]), TM.s16(a[3]))),
+        'resolve': (0x3D2DF, 3, 0, None, lambda t, a, s: t.cb.resolve_missile(TM.s16(a[0]), TM.s16(a[1]), TM.s16(a[2]))),
+        'kill_stack': (0x3BC80, 1, 0, None, lambda t, a, s: t.cb.kill_missile_real(TM.s16(a[0]))),
+        'retarget': (0x3DDD8, 1, 0, None, lambda t, a, s: t.cb.retarget_real(TM.s16(a[0]))),
+        'target_alive': (0x3D299, 1, 0, ret16, lambda t, a, s: t.cb.target_alive_real(TM.s16(a[0]))),
+        'will_damage': (0x2AED2, 2, 0, ret16, lambda t, a, s: t.will_damage(a[0], a[1])),
+        'stack_value': (0x29F1B, 3, 0, ret32, lambda t, a, s: t.stack_target_value(a[0], a[1], a[2])),
+        'avg_kills': (0x2B7CC, 4, 2, ret16, lambda t, a, s: _avg_kills(t, a, s)),
+        'stack_defence': (0x3DFE0, 2, 0, ret16, lambda t, a, s: t.missile_dcv(a[0], a[1])),
+        'boarding': (0x37DA8, 4, 1, None, lambda t, a, s: t.cb.resolve_capture(
+            TM.s16(a[0]), TM.s16(a[1]), TM.s16(a[2]), TM.s16(a[3]), TM.s16(s[0]))),
+        'impact_test': (0x3EAA5, 4, 0, ret16, lambda t, a, s: _impact(t, a)),
+        'legal_square': (0x3EA09, 4, 1, ret16, lambda t, a, s: t.cb.legal_square(a[0], a[1], a[2], a[3], s[0])),
     }
+
+
+def _impact(t: TM.Tactical, a: list[int]) -> int:
+    m = t.m
+    r, x, y, f = t.cb.impact_test(a[0], m.i16(a[1]), m.i16(a[2]), m.i16(a[3]))
+    m.w16(a[1], x)
+    m.w16(a[2], y)
+    m.w16(a[3], f)
+    return r
+
+
+def _avg_kills(t: TM.Tactical, a: list[int], s: list[int]) -> int:
+    left = [t.m.i16(s[0])]
+    v = t.avg_kills(a[0], a[1], a[2], a[3], left, TM.s16(s[1]))
+    t.m.w16(s[0], left[0])
+    return v
 
 
 def _beam_fire(t: TM.Tactical, a: list[int], s: list[int]) -> int:
@@ -201,7 +236,9 @@ def _stack_word(blk: bytes, k: int) -> bool:
 # the model does not draw, nothing in the rules reads them (Ghidra VAs)
 SCREEN_ONLY = ((0x17A48E, 2), (0x180FC0, 0x30), (0x1955D0, 0x30), (0x19187A, 2), (0x1B42A8, 4), (0x17C5D8, 1),
                (0x1977C0, 0x10), (0x1A56C8, 0x10), (0x1B3900, 8), (0x1B3A6B, 1),
-               (0x1B4294, 8), (0x1A4F20, 0x50))   # + the clip rectangle of the drawing routines, the argument table of the text formatter
+               (0x1B4294, 8), (0x1A4F20, 0x50),   # + the clip rectangle of the drawing routines, the argument table of the text formatter
+               (0x17A438, 0x3C), (0x1B3598, 0x40), (0x1B3A4C, 8), (0x1B489C, 0x26),   # fighter attack animation (0x3e1a4),
+               (0x195600, 8))   # particle effect state (0x13bec4), damage-number queue (0xa93aa)
 
 
 def _screen_only(lin: int) -> bool:
@@ -458,6 +495,8 @@ def model_battle(dump: Path, rounds: int, vary_seed: int | None = None, mutate: 
     same = not diffs
     if diffs:
         print('  memory differs at', ', '.join(f'{d:#x}' for d in diffs[:8]))
+    if t.orig_calls:
+        print('  original code run by the model: ' + ', '.join(f'{va:#x} x{n}' for va, n in sorted(t.orig_calls.items())))
     print(f'reference: result {res_ref[0]} after {res_ref[1]} rounds, state {ref.rng():08x}; '
           f'model: result {res[0]} after {res[1]} rounds, state {m.g32(TM.G_RNG):08x}; '
           f'memory {"equal" if same else "differs"}')
