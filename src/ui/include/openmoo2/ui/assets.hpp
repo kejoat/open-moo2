@@ -55,6 +55,10 @@ public:
     // The game's E strings (ESTRINGS.LBX or the data's language variant, entry 0), addressed by number.
     [[nodiscard]] Expected<std::shared_ptr<const formats::StringTable>, std::string> e_strings();
 
+    // The game's R strings (RSTRING<language>.LBX, entry 0): the colonise and outpost questions and similar texts
+    // (docs/re/colonise-question.md), addressed by number.
+    [[nodiscard]] Expected<std::shared_ptr<const formats::StringTable>, std::string> r_strings();
+
     // The tech / building name list of the data's language (TECHNAME.LBX, entry = language number; the building with id
     // k has the name at index 295 + k, docs/re/star-system-popup.md). Names are the player's own data.
     [[nodiscard]] Expected<std::shared_ptr<const std::vector<std::string>>, std::string> tech_names();
@@ -83,6 +87,7 @@ private:
     std::shared_ptr<const render::FontSet> fonts_;
     std::shared_ptr<const formats::StringTable> h_strings_;
     std::shared_ptr<const formats::StringTable> e_strings_;
+    std::shared_ptr<const formats::StringTable> r_strings_;
     std::shared_ptr<const std::vector<std::string>> tech_names_;
     std::shared_ptr<const std::vector<std::string>> special_descriptions_;
 };

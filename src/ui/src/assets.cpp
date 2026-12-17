@@ -251,4 +251,20 @@ Expected<std::shared_ptr<const formats::StringTable>, std::string> Assets::e_str
     return e_strings_;
 }
 
+Expected<std::shared_ptr<const formats::StringTable>, std::string> Assets::r_strings() {
+    if (!r_strings_) {
+        const std::string archive = std::format("RSTRING{}.LBX", language());
+        auto bytes = files_->entry(archive, 0);
+        if (!bytes) {
+            return Unexpected<std::string>{bytes.error()};
+        }
+        auto table = formats::parse_string_table(*bytes, std::format("{}:0", archive));
+        if (!table) {
+            return Unexpected<std::string>{table.error().message};
+        }
+        r_strings_ = std::make_shared<const formats::StringTable>(std::move(*table));
+    }
+    return r_strings_;
+}
+
 }  // namespace openmoo2::ui

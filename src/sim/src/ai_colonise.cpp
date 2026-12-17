@@ -209,6 +209,38 @@ void Ai::found_colony(int planet, int owner) {
     star_masks(star);
 }
 
+void Ai::found_outpost(int planet, int owner) {
+    auto& col = s_.colonies;
+    auto& pl = s_.planets;
+    int c = 0;
+    while (c < kColonySlotCount && col.i8(c, 1) != owner) {
+        ++c;
+    }
+    if (c >= kColonySlotCount) {
+        s_.notes.push_back("outpost founding: no slot reserved for empire " + std::to_string(owner));
+        return;
+    }
+    if (c >= s_.num_colonies) {
+        s_.num_colonies = c + 1;
+    }
+    for (int i = 0; i < kColonyRecord; ++i) {
+        col.w8(c, i, 0);
+    }
+    pl.w16(planet, kPlColony, c);
+    col.w8(c, 0, owner);
+    col.w8(c, 1, 0xFF);
+    col.w16(c, 2, planet);
+    col.w16(c, 4, 0xFFFF);
+    col.w8(c, 6, 1);
+    for (int off = 0x115; off <= 0x123; off += 2) {
+        col.w16(c, off, 0xFFFF);
+    }
+    col.w8(c, 0x12F, 4);
+    const int star = pl.u8(planet, kPlStar);
+    s_.stars.w8(star, kStColonised, s_.stars.u8(star, kStColonised) | (1 << (owner & 7)));
+    star_masks(star);
+}
+
 bool Ai::join_colony(int star, int owner) {
     auto& col = s_.colonies;
     auto& pl = s_.planets;

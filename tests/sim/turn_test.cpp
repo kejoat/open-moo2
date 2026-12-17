@@ -236,54 +236,32 @@ TEST_CASE("turn: the report probe sets the bit of a human empire once nothing is
     CHECK(t.reports_done == 1);  // only the human empire
 }
 
-TEST_CASE("turn: a human colony ship that arrives with a colonise order founds the colony after the turn (#202)",
+TEST_CASE("turn: a colony ship that arrives with a colonise order waits for the player's answer (#204)",
           "[sim][turn]") {
     const TurnRules rules = classic_rules();
-    const auto make = [](int mode_before) {
-        TurnState t = empty_state();
-        t.num_players = 1;
-        t.num_stars = 1;
-        t.num_planets = 1;
-        t.num_ships = 1;
-        t.num_colonies = 0;
-        t.players.w8(0, 0x28, 100);  // a human empire
-        t.planets.w16(0, 0, 0xFFFF);
-        t.planets.w8(0, 2, 0);
-        t.planets.w8(0, 4, 3);
-        t.planets.w8(0, 5, 2);
-        t.planets.w8(0, 8, 5);
-        t.planets.w8(0, 0xA, 2);
-        t.planets.w8(0, 0xB, 2);
-        for (int k = 0; k < 5; ++k) {
-            t.stars.w16(0, 0x4A + 2 * k, k == 0 ? 0 : 0xFFFF);
-        }
-        t.stars.w8(0, 0x14, 0xFF);
-        t.colonies.w8(0, 1, 0);  // the colony slot reserved for empire 0
-        t.ships.w8(0, 0x11, 1);  // colony ship
-        t.ships.w8(0, 0x63, 0);
-        t.ships.w8(0, 0x64, mode_before);
-        t.ships.w16(0, 0x65, 0);
-        t.ships.w16(0, 0x1C, 0);  // the planet of the order
-        t.ships.w16(0, 0x24, 1);
-        return t;
-    };
-    // The movement step is replaced by "the ship arrives" (the order's planet is at the star it reached).
+    TurnState t = empty_state();
+    t.num_players = 1;
+    t.num_stars = 1;
+    t.num_planets = 1;
+    t.num_ships = 1;
+    t.num_colonies = 0;
+    t.players.w8(0, 0x28, 100);  // a human empire
+    t.planets.w16(0, 0, 0xFFFF);
+    t.planets.w8(0, 2, 0);
+    t.planets.w8(0, 4, 3);
+    t.colonies.w8(0, 1, 0);  // the colony slot reserved for empire 0
+    t.ships.w8(0, 0x11, 1);  // colony ship
+    t.ships.w8(0, 0x63, 0);
+    t.ships.w8(0, 0x64, 2);
+    t.ships.w16(0, 0x65, 0);
+    t.ships.w16(0, 0x1C, 0);  // the planet of the order
+    t.ships.w16(0, 0x24, 1);
     TurnHooks arrive;
     arrive.replace[static_cast<std::size_t>(kStepFleetMovementPass)] = [](TurnState& s) { s.ships.w8(0, 0x64, 0); };
-    // (The empire has no supply range in this synthetic galaxy: the recall step would free the ship.)
     arrive.replace[static_cast<std::size_t>(kStepSupplyRecallPass)] = [](TurnState&) {};
-    TurnState t = make(2);
     REQUIRE(run_turn(t, rules, arrive).ok);
-    CHECK(t.planets.u16(0, 0) == 0);  // colony 0 stands on the planet
-    CHECK(t.colonies.i8(0, 0) == 0);
-    CHECK(t.ships.u8(0, 0x64) == 5);  // the ship record is free again
-    CHECK(t.ships.u16(0, 0x1C) == 0xFFFF);
-    CHECK(t.ships.u16(0, 0x24) == 0);
-    CHECK(t.stars.u8(0, 0x14) == 0);  // the star is marked as the empire's
-    CHECK(t.colonies.i16(0, 0x115) == -2);
-    // A ship that already sat at the star (no trip when the turn started) never lands.
-    TurnState parked = make(0);
-    REQUIRE(run_turn(parked, rules, arrive).ok);
-    CHECK(parked.planets.u16(0, 0) == 0xFFFF);
-    CHECK(parked.ships.u8(0, 0x64) == 0);
+    // The turn founds nothing: the original asks first (the remake's dialog sends a ColoniseShip command).
+    CHECK(t.planets.u16(0, 0) == 0xFFFF);
+    CHECK(t.ships.u8(0, 0x64) == 0);
+    CHECK(t.ships.u16(0, 0x24) == 1);
 }

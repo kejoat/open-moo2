@@ -78,6 +78,16 @@ struct MoveShips {
     friend bool operator==(const MoveShips&, const MoveShips&) = default;
 };
 
+// The answer to the question the original asks when a colony ship or outpost ship has arrived with a colonise order
+// (docs/re/colonise-question.md): YES founds the colony (colony ship) or the outpost (outpost ship) on the ordered
+// planet and frees the ship; NO clears the ship's colonise order (planet word 0xFFFF, flag 0) and leaves it in orbit.
+// Either way the star's arrival mark of the empire is consumed (the original shows the star report next).
+struct ColoniseShip {
+    std::uint16_t ship = 0;
+    bool accept = false;
+    friend bool operator==(const ColoniseShip&, const ColoniseShip&) = default;
+};
+
 // ---- diplomacy (docs/re/diplomacy-actions.md, issue #190): the audience scene's proposals and the diplomacy screen's
 // buttons. `other` is the empire the player talks to (an AI that the player has met). They draw random numbers from the
 // state's generator, as the original's answers do; the answer is a function of the state, so the same command on the
@@ -131,7 +141,7 @@ struct SetSpyMode {
 struct Command {
     PlayerId player = 0;  // the empire that gives the order
     std::variant<SetBuildQueue, BuyProduction, MoveColonists, ChooseResearch, MoveShips, ProposeTreaty, BreakTreaty,
-                 DeclareWar, Surrender, ToggleIgnore, SetSpyMode>
+                 DeclareWar, Surrender, ToggleIgnore, SetSpyMode, ColoniseShip>
         order{};
     friend bool operator==(const Command&, const Command&) = default;
 };
@@ -193,6 +203,18 @@ struct CommandResult {
 // Validates `command` against `state` and, when it is valid, applies it (then recalculates the colony and its empire's
 // sums as the original's screens do). A refused command leaves `state` unchanged. Never draws random numbers.
 [[nodiscard]] CommandResult apply_command(TurnState& state, const TurnRules& rules, const Command& command);
+
+// A question the original asks the player after a turn: a ship of the empire in orbit that arrived this turn (the
+// star's arrival mark of the empire is set) with a colonise order for a free planet of that star.
+struct ColoniseQuestion {
+    std::uint16_t ship = 0;
+    std::uint16_t planet = 0;
+    std::uint8_t star = 0;
+    bool outpost = false;  // outpost ship (kind 4) instead of colony ship (kind 1)
+    friend bool operator==(const ColoniseQuestion&, const ColoniseQuestion&) = default;
+};
+// The questions the empire has to answer now, in ship slot order. Changes nothing.
+[[nodiscard]] std::vector<ColoniseQuestion> colonise_questions(const TurnState& state, PlayerId player);
 
 // What the trip planner says about sending ships to a star (the fleet panel's hover readout, docs/re/fleet-panel.md
 // "Status line"): the original's 14-byte planner result without the order. Changes nothing.
