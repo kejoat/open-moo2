@@ -1,0 +1,376 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+// The fleet planner's misc part (docs/re/ai-fleet-planner.md sections 6 and 7): unit cases with invented states, and a
+// data-gated parity test against the model original/tools/ai_fleet_misc.py (which equals the original in the routine
+// oracle): OPENMOO2_AI_FLEET_MISC_CASES names a case file written by original/tools/ai_fleet_misc_cases.py from the
+// player's saves (never in the repository).
+#include <catch2/catch_test_macros.hpp>
+#include <cstdint>
+#include <cstdlib>
+#include <filesystem>
+#include <fstream>
+#include <map>
+#include <string>
+#include <tuple>
+#include <vector>
+
+#include "economy_support.hpp"
+#include "openmoo2/content/rule_set.hpp"
+#include "openmoo2/sim/ai_fleets.hpp"
+#include "openmoo2/sim/combat_rules.hpp"
+#include "openmoo2/sim/diplomacy.hpp"
+#include "openmoo2/sim/diplomacy_rules.hpp"
+#include "openmoo2/sim/research_rules.hpp"
+
+using namespace openmoo2;
+using namespace openmoo2::sim;
+namespace fs = std::filesystem;
+
+namespace {
+
+std::string env_value(const char* name) {
+#ifdef _WIN32
+    char* buffer = nullptr;
+    std::size_t length = 0;
+    std::string value;
+    if (_dupenv_s(&buffer, &length, name) == 0 && buffer != nullptr) {
+        value = buffer;
+        std::free(buffer);  // NOLINT(cppcoreguidelines-no-malloc,cppcoreguidelines-owning-memory)
+    }
+    return value;
+#else
+    const char* v = std::getenv(name);  // NOLINT(concurrency-mt-unsafe): read once in a test
+    return v == nullptr ? std::string{} : std::string{v};
+#endif
+}
+
+struct Rules {
+    EconomyRules economy;
+    AiRules ai;
+    MovementRules movement;
+    LeaderRules leaders;
+    DesignRules design;
+    CombatRules combat;
+    DiplomacyRules diplomacy;
+    ResearchRules research;
+};
+
+Rules classic_rules() {
+    auto file = content::load_rule_set(fs::path(OPENMOO2_SOURCE_DIR) / "data" / "rules", content::kClassicRuleSet);
+    REQUIRE(file.has_value());
+    auto economy = EconomyRules::from_rule_file(*file);
+    auto ai = AiRules::from_rule_file(*file);
+    auto movement = MovementRules::from_rule_file(*file);
+    auto leaders = LeaderRules::from_rule_file(*file);
+    auto design = DesignRules::from_rule_file(*file);
+    auto combat = CombatRules::from_rule_file(*file);
+    auto diplomacy = DiplomacyRules::from_rule_file(*file);
+    auto research = ResearchRules::from_rule_file(*file);
+    REQUIRE((economy && ai && movement && leaders && design && combat && diplomacy && research));
+    return {*economy, *ai, *movement, *leaders, *design, *combat, *diplomacy, *research};
+}
+
+// A small world: empire 0 (AI) and 1, `stars` stars on a line 60 units apart (2 parsecs), all in both ranges.
+struct World {
+    Rules r = classic_rules();
+    EconomyState s;
+    AiDesignEnv design_env;
+    MovementState ms;
+    AiFleetData fd;
+    AiFleetEnv env;
+    explicit World(int stars) {
+        test::init_base(s);
+        s.num_players = 2;
+        s.players.w8(0, 0x28, 3);
+        s.players.w8(1, 0x28, 3);
+        s.players.w8(0, 0x5A0, 3);  // speed
+        s.players.w8(1, 0x5A0, 3);
+        s.players.w16(0, 0x324, 20);  // supply range
+        s.players.w16(1, 0x324, 20);
+        for (int k = 0; k < stars; ++k) {
+            s.stars.w16(k, 0xF, 100 + 60 * k);
+            s.stars.w16(k, 0x11, 100);
+            s.stars.w8(k, 0x29, 0xFF);  // no wormhole
+        }
+        for (int k = 0; k < kShipSlotCount; ++k) {
+            s.ships.w8(k, 0x64, 5);
+        }
+        env.num_stars = stars;
+        design_env.design = &r.design;
+        design_env.crew = &r.combat.crew;
+        env.design = &r.design;
+    }
+    void add_ship(int owner, int star, int task) {
+        const int i = s.num_ships++;
+        s.ships.w8(i, 0x63, owner);
+        s.ships.w8(i, 0x64, 0);
+        s.ships.w16(i, 0x65, star);
+        s.ships.w16(i, 0x67, s.stars.u16(star, 0xF));
+        s.ships.w16(i, 0x69, s.stars.u16(star, 0x11));
+        s.ships.w8(i, 0x7F, task);
+        s.ships.w16(i, 0x74, 0xFFFF);
+    }
+};
+
+}  // namespace
+
+TEST_CASE("fleet planner: enemy stars get all ten turn marks", "[ai][fleets]") {
+    World w(4);
+    w.s.players.w8(0, 0x80E + 1, 1);  // empire 0 treats empire 1 as an enemy
+    w.s.stars.w8(2, 0x38, 0x02);      // star 2 colonised by empire 1
+    w.s.stars.w8(3, 0x38, 0x01);      // star 3 only by empire 0
+    Ai ai(w.s, w.r.economy, w.r.ai);
+    AiFleets f(ai, w.ms, w.r.movement, w.r.leaders, w.fd, w.env);
+    std::array<std::uint8_t, 720> marks{};
+    marks[3 * 10] = 1;  // a first mark already set: that star is left alone
+    w.s.stars.w8(3, 0x38, 0x03);
+    f.set_planner_state(0, marks, {});
+    f.mark_enemy_stars();
+    for (int t = 0; t < 10; ++t) {
+        CHECK(f.star_marks()[static_cast<std::size_t>(20 + t)] == 1);
+        CHECK(f.star_marks()[static_cast<std::size_t>(10 + t)] == 0);
+    }
+    CHECK(f.star_marks()[31] == 0);
+}
+
+TEST_CASE("fleet planner: a free warship gathers at the nearest unvisited star", "[ai][fleets]") {
+    World w(3);
+    w.add_ship(0, 0, 0);
+    for (int k = 0; k < 3; ++k) {
+        w.fd.turns[static_cast<std::size_t>(0 * 0x240 + k * 8 + 0)] = static_cast<std::uint8_t>(k);
+    }
+    w.s.stars.w8(0, 0x33, 0x01);  // star 0 visited
+    Ai ai(w.s, w.r.economy, w.r.ai);
+    ai.data().range_ext.fill(0x03);
+    ai.data().range.fill(0x03);
+    w.env.difficulty = 1;
+    AiFleets f(ai, w.ms, w.r.movement, w.r.leaders, w.fd, w.env);
+    f.set_planner_state(0, {}, {});
+    f.gather_fleets();
+    // stars are visited last first: star 2 takes the ship (2 turns), nothing is left for star 1
+    CHECK(w.s.ships.u8(0, 0x7F) == 7);
+    CHECK(w.s.ships.u8(0, 0x64) == 2);
+    CHECK(w.s.ships.u16(0, 0x65) == 1002);
+}
+
+TEST_CASE("fleet planner: the invasion target is dropped at war and war is declared on strength there",
+          "[ai][fleets]") {
+    World w(3);
+    w.s.num_colonies = 1;
+    w.s.colonies.w8(0, 0, 1);
+    w.s.colonies.w16(0, 2, 5);
+    w.s.planets.w16(5, 0, 0);
+    w.s.planets.w8(5, 2, 2);
+    w.s.players.w16(0, 0x7C7, 5);
+    w.s.players.w8(0, 0x7CA, 1);
+    w.s.players.w8(0, 0x59E, 0);
+    w.s.players.w8(0, 0x584 + 1, 1);  // contact, peace
+    Ai ai(w.s, w.r.economy, w.r.ai);
+    std::vector<std::pair<int, int>> wars;
+    w.env.declare_war = [&wars](int a, int b) { wars.emplace_back(a, b); };
+    w.fd.fleet[0] = 0xFF;  // no fleet at the staging star
+    w.fd.fleet[1] = 0xFF;
+    const std::size_t off = 2 * 0xA00 + 0 * 0x140 + 1 * 0x28 + 4;
+    w.fd.at_star[off] = 7;
+    AiFleets f(ai, w.ms, w.r.movement, w.r.leaders, w.fd, w.env);
+    f.set_planner_state(0, {}, {});
+    f.invasion_plan();
+    CHECK(w.s.players.i16(0, 0x7C7) == 5);
+    REQUIRE(wars.size() == 1);
+    CHECK(wars[0] == std::pair<int, int>{0, 1});
+    w.s.players.w8(0, 0x627 + 1, 5);  // war: the target is dropped, nothing else happens
+    f.invasion_plan();
+    CHECK(w.s.players.i16(0, 0x7C7) == -1);
+    CHECK(wars.size() == 1);
+}
+
+namespace {
+
+struct Blocks {
+    std::map<std::string, std::vector<std::uint8_t>> b;
+    [[nodiscard]] const std::vector<std::uint8_t>& at(const std::string& k) const {
+        const auto it = b.find(k);
+        REQUIRE(it != b.end());
+        return it->second;
+    }
+};
+
+std::uint32_t le32(const std::vector<std::uint8_t>& v, std::size_t i) {
+    return static_cast<std::uint32_t>(v[i * 4]) | static_cast<std::uint32_t>(v[i * 4 + 1]) << 8 |
+           static_cast<std::uint32_t>(v[i * 4 + 2]) << 16 | static_cast<std::uint32_t>(v[i * 4 + 3]) << 24;
+}
+
+std::vector<Blocks> read_cases(const std::string& path) {
+    std::ifstream in(path, std::ios::binary);
+    std::vector<Blocks> out;
+    for (;;) {
+        char name[16];
+        std::uint8_t len[4];
+        if (!in.read(name, 16) || !in.read(reinterpret_cast<char*>(len), 4)) {  // NOLINT: byte buffer
+            break;
+        }
+        std::string key(name, 16);
+        key.erase(key.find_last_not_of(' ') + 1);
+        const std::size_t n = static_cast<std::size_t>(len[0]) | static_cast<std::size_t>(len[1]) << 8 |
+                              static_cast<std::size_t>(len[2]) << 16 | static_cast<std::size_t>(len[3]) << 24;
+        std::vector<std::uint8_t> data(n);
+        if (n > 0) {
+            in.read(reinterpret_cast<char*>(data.data()), static_cast<std::streamsize>(n));  // NOLINT: byte buffer
+        }
+        if (key == "stage") {
+            out.emplace_back();
+        }
+        if (!out.empty()) {
+            out.back().b[key] = std::move(data);
+        }
+    }
+    return out;
+}
+
+void fill(RecordTable& t, const std::vector<std::uint8_t>& v) {
+    auto& b = t.bytes();
+    std::copy_n(v.begin(), std::min(v.size(), b.size()), b.begin());
+}
+
+template <typename A>
+void fill_arr(A& a, const std::vector<std::uint8_t>& v) {
+    std::copy_n(v.begin(), std::min(v.size(), a.size()), a.begin());
+}
+
+}  // namespace
+
+TEST_CASE("fleet planner misc part: the C++ port reproduces the model on the player's saves", "[ai][fleets][data]") {
+    const std::string path = env_value("OPENMOO2_AI_FLEET_MISC_CASES");
+    if (path.empty()) {
+        SKIP("OPENMOO2_AI_FLEET_MISC_CASES is not set");
+    }
+    const Rules r = classic_rules();
+    const auto cases = read_cases(path);
+    REQUIRE_FALSE(cases.empty());
+    int compared = 0;
+    for (std::size_t n = 0; n < cases.size(); ++n) {
+        const auto& c = cases[n];
+        if (c.b.count("after") == 0) {
+            continue;  // the model raised there (both sides fail in the original)
+        }
+        const auto& stage_raw = c.at("stage");
+        const std::string stage(stage_raw.begin(), stage_raw.end());
+        const auto& sc = c.at("scalars");
+        const int p = static_cast<int>(le32(sc, 0));
+        EconomyState s;
+        fill(s.colonies, c.at("t.colony"));
+        fill(s.planets, c.at("t.planet"));
+        fill(s.stars, c.at("t.star"));
+        fill(s.leaders, c.at("t.leader"));
+        fill(s.players, c.at("t.player"));
+        fill(s.events, c.at("t.event"));
+        fill(s.ships, c.at("t.ship"));
+        s.num_players = static_cast<int>(le32(sc, 1));
+        s.num_ships = static_cast<int>(le32(sc, 2));
+        s.num_colonies = static_cast<int>(le32(sc, 3));
+        s.difficulty = static_cast<int>(le32(sc, 5));
+        s.rng.set_seed(le32(sc, 8));
+        Ai ai(s, r.economy, r.ai);
+        AiDesignEnv de;
+        de.design = &r.design;
+        de.crew = &r.combat.crew;
+        de.tactical_off = static_cast<int>(le32(sc, 6));
+        ai.set_design_env(&de);
+        auto& d = ai.data();
+        fill_arr(d.colony, c.at("d.colony_info"));
+        fill_arr(d.star, c.at("d.star_info"));
+        fill_arr(d.empire, c.at("d.info"));
+        fill_arr(d.range, c.at("d.range"));
+        fill_arr(d.range_ext, c.at("d.range_ext"));
+        const auto& str = c.at("d.strength");
+        ai.strengths().assign(str.size() / 2, 0);
+        for (std::size_t k = 0; k < str.size() / 2; ++k) {
+            ai.strengths()[k] = static_cast<std::uint16_t>(str[2 * k] | str[2 * k + 1] << 8);
+        }
+        AiFleetData fd;
+        fd.strength_neb = c.at("d.strength_neb");
+        fd.fleet = c.at("d.fleet");
+        fd.ship_list = c.at("d.ship_list");
+        fd.turns = c.at("d.turns");
+        fd.stop_cache = c.at("d.stop_cache");
+        fd.at_star = c.at("d.at_star");
+        fd.star_threat = c.at("d.star_threat");
+        fd.ship_list_count = static_cast<int>(le32(sc, 9));
+        AiFleetEnv env;
+        env.num_stars = static_cast<int>(le32(sc, 4));
+        env.difficulty = static_cast<int>(le32(sc, 5));
+        env.stardate = static_cast<int>(le32(sc, 7));
+        const auto& nm = c.at("name");
+        env.monster_name.assign(nm.begin(), nm.end());
+        env.design = &r.design;
+        DiplomacyState ds;
+        env.declare_war = [&](int a, int b) {
+            ds.core.players = s.players;
+            ds.core.num_players = s.num_players;
+            ds.core.options.difficulty = env.difficulty;
+            ds.core.rng = s.rng;
+            Diplomacy dip(ds, r.diplomacy, r.research);
+            dip.declare_war(a, b);
+            s.players = ds.core.players;
+            s.rng = ds.core.rng;
+        };
+        MovementState ms;
+        AiFleets f(ai, ms, r.movement, r.leaders, fd, env);
+        std::array<std::uint8_t, 720> marks{};
+        std::array<std::uint8_t, 72> monsters{};
+        fill_arr(marks, c.at("marks"));
+        fill_arr(monsters, c.at("monsters"));
+        f.set_planner_state(p, marks, monsters);
+        if (stage == "marks") {
+            f.mark_enemy_stars();
+        } else if (stage == "invasion") {
+            f.invasion_plan();
+        } else if (stage == "transports") {
+            f.transports();
+        } else if (stage == "idle") {
+            f.idle_fleets();
+        } else if (stage == "gather") {
+            f.gather_fleets();
+        } else {
+            f.monster_moves();
+        }
+        const std::string tag = "case " + std::to_string(n) + " (" + stage + ")";
+        INFO(tag);
+        const std::vector<std::tuple<std::string, const RecordTable*>> tabs = {
+            {"a.colony", &s.colonies}, {"a.planet", &s.planets}, {"a.star", &s.stars},
+            {"a.leader", &s.leaders},  {"a.player", &s.players}, {"a.ship", &s.ships}};
+        for (const auto& [key, t] : tabs) {
+            const auto& want = c.at(key);
+            const auto& got = t->bytes();
+            std::size_t first = want.size();
+            for (std::size_t k = 0; k < want.size() && k < got.size(); ++k) {
+                if (want[k] != got[k]) {
+                    first = k;
+                    break;
+                }
+            }
+            INFO(key << " first difference at byte " << first);
+            CHECK(first == want.size());
+        }
+        CHECK(fd.fleet == c.at("b.fleet"));
+        CHECK(fd.star_threat == c.at("b.star_threat"));
+        CHECK(fd.stop_cache == c.at("b.stop_cache"));
+        const auto& aft = c.at("after");
+        CHECK(s.num_ships == static_cast<int>(le32(aft, 0)));
+        CHECK(s.rng.seed() == le32(aft, 1));
+        CHECK(std::vector<std::uint8_t>(f.star_marks().begin(), f.star_marks().end()) == c.at("a.marks"));
+        std::vector<std::uint8_t> eff;
+        for (const auto& e : f.effects) {
+            const bool war = e.kind == AiFleetEffectKind::war_declared;
+            for (const std::int32_t v : {war ? 1 : 0, war ? e.a : static_cast<int>(e.kind), war ? e.b : e.a}) {
+                for (int k = 0; k < 4; ++k) {
+                    eff.push_back(static_cast<std::uint8_t>(static_cast<std::uint32_t>(v) >> (8 * k)));
+                }
+            }
+        }
+        CHECK(eff == c.at("effects"));
+        CHECK(f.misc_faults() == 0);
+        ++compared;
+    }
+    CHECK(compared > 0);
+}
