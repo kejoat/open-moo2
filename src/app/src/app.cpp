@@ -644,6 +644,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> build_galaxy_map(Session& ses
             OPENMOO2_LOG_ERROR("app", "{}", next.error());
             return ui::Transition::stay();
         }
+        arm_research_prompt(session, **next);
         return ui::Transition::replace(std::move(*next));
     });
     return std::unique_ptr<ui::Screen>{std::move(map)};
@@ -768,6 +769,14 @@ sim::CommandResult issue_command(Session& session, const sim::Command& command) 
     if (!state) {
         return failed(state.error().message);
     }
+    if (std::holds_alternative<sim::MoveShips>(command.order) && session.files) {
+        // The trip planner reads the nebula pictures, which are not in a save.
+        if (auto galaxy = save::to_game_state(*session.save, session.save_name)) {
+            if (auto nebulae = load_movement_nebulae(*session.files, *galaxy)) {
+                state->movement_shell.nebulae = std::move(*nebulae);
+            }
+        }
+    }
     sim::CommandResult result = sim::apply_command(*state, make_turn_rules(*session.rules), command);
     if (!result.ok()) {
         OPENMOO2_LOG_WARN("app", "command '{}' refused ({}): {}", text, sim::to_string(result.refusal), result.message);
@@ -782,6 +791,26 @@ sim::CommandResult issue_command(Session& session, const sim::Command& command) 
     session.journal.push_back(std::format("{} {}", state->stardate, text));
     OPENMOO2_LOG_INFO("app", "command '{}' applied: {}", text, result.message);
     return result;
+}
+
+void arm_research_prompt(Session& session, ui::Screen& map) {
+    auto* galaxy = dynamic_cast<ui::GalaxyMapScreen*>(&map);
+    if (galaxy == nullptr || !session.save) {
+        return;
+    }
+    auto state = save::to_research_state(*session.save);
+    if (!state || !sim::research_needs_choice(*state, session.viewer)) {
+        return;
+    }
+    OPENMOO2_LOG_INFO("app", "empire {} has no research target: the choice box opens over the map", session.viewer);
+    galaxy->set_start_prompt([&session](ui::GalaxyMapScreen&) -> ui::Transition {
+        auto box = open_research_screen(session);
+        if (!box) {
+            OPENMOO2_LOG_WARN("app", "{}", box.error());
+            return ui::Transition::stay();
+        }
+        return ui::Transition::push(std::move(*box));
+    });
 }
 
 std::string end_turn(Session& session) {
@@ -938,7 +967,34 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_planets_list(Session& se
     if (!art) {
         return Unexpected<std::string>{art.error()};
     }
-    return std::unique_ptr<ui::Screen>{std::make_unique<ui::PlanetsListScreen>(std::move(*view), std::move(*art))};
+    auto screen = std::make_unique<ui::PlanetsListScreen>(std::move(*view), std::move(*art));
+    // SEND: a row click orders the nearest colony or outpost ship to the planet (move order + colonise order).
+    screen->set_send_handler([&session](std::uint16_t ship, std::uint16_t star, std::uint16_t planet) {
+        (void)issue_command(
+            session, sim::Command{.player = session.viewer,
+                                  .order = sim::MoveShips{.ships = {ship},
+                                                          .star = static_cast<std::uint8_t>(star),
+                                                          .colonise_planet = static_cast<std::int16_t>(planet)}});
+    });
+    // The list's ship table (free ships, trip times, colonise orders) is rebuilt after a command.
+    screen->set_refresh([&session, seen = session.revision]() mutable -> std::optional<ui::PlanetsListScreen::Update> {
+        if (seen == session.revision || !session.save || !session.assets || !session.rules) {
+            return std::nullopt;
+        }
+        seen = session.revision;
+        auto fresh = save::to_planets_list_view(*session.save, session.viewer, session.rules->economy);
+        if (!fresh) {
+            OPENMOO2_LOG_WARN("app", "planets list: {}", fresh.error().message);
+            return std::nullopt;
+        }
+        auto fresh_art = ui::load_planets_list_art(*session.assets, *fresh);
+        if (!fresh_art) {
+            OPENMOO2_LOG_WARN("app", "planets list: {}", fresh_art.error());
+            return std::nullopt;
+        }
+        return ui::PlanetsListScreen::Update{.view = std::move(*fresh), .art = std::move(*fresh_art)};
+    });
+    return std::unique_ptr<ui::Screen>{std::move(screen)};
 }
 
 Expected<std::unique_ptr<ui::Screen>, std::string> open_colonies_list(Session& session) {
@@ -1005,9 +1061,14 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_research_screen(Session&
     if (!art) {
         return Unexpected<std::string>{art.error()};
     }
-    // Hook for #121: a pick handler that sends the research command (target field and app) goes here; while the game
-    // is read-only a click on a line does nothing.
-    return std::unique_ptr<ui::Screen>{std::make_unique<ui::ResearchBoxScreen>(std::move(*art), std::move(*view))};
+    auto box = std::make_unique<ui::ResearchBoxScreen>(std::move(*art), std::move(*view));
+    // A click on a line sends the research choice; the box closes when the order was applied.
+    box->set_pick_handler([&session](std::uint8_t field, std::uint16_t app) -> ui::Transition {
+        const sim::CommandResult r = issue_command(
+            session, sim::Command{.player = session.viewer, .order = sim::ChooseResearch{.field = field, .app = app}});
+        return r.ok() ? ui::Transition::pop() : ui::Transition::stay();
+    });
+    return std::unique_ptr<ui::Screen>{std::move(box)};
 }
 
 Expected<std::unique_ptr<ui::Screen>, std::string> open_colony_screen(Session& session, std::uint16_t colony) {
@@ -1027,8 +1088,31 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_colony_screen(Session& s
     auto buy = [&session](std::uint16_t c) {
         (void)issue_command(session, sim::Command{.player = session.viewer, .order = sim::BuyProduction{.colony = c}});
     };
-    return std::unique_ptr<ui::Screen>{
-        std::make_unique<ui::ColonyScreen>(std::move(*view), std::move(*art), std::move(buy))};
+    auto screen = std::make_unique<ui::ColonyScreen>(std::move(*view), std::move(*art), std::move(buy));
+    // Colonist moves (docs/re/colony-jobs.md); the screen is rebuilt from the game after every command.
+    screen->set_jobs_handler([&session](std::uint16_t c, std::uint8_t pop, std::uint8_t job) {
+        (void)issue_command(session, sim::Command{.player = session.viewer,
+                                                  .order = sim::MoveColonists{.colony = c, .pop = pop, .job = job}});
+    });
+    screen->set_refresh(
+        [&session, colony, seen = session.revision]() mutable -> std::optional<ui::ColonyScreen::Update> {
+            if (seen == session.revision || !session.save || !session.assets) {
+                return std::nullopt;
+            }
+            seen = session.revision;
+            auto fresh = save::to_colony_view(*session.save, colony, session.viewer);
+            if (!fresh) {
+                OPENMOO2_LOG_WARN("app", "colony screen: {}", fresh.error().message);
+                return std::nullopt;
+            }
+            auto fresh_art = ui::load_colony_screen_art(*session.assets, *fresh);
+            if (!fresh_art) {
+                OPENMOO2_LOG_WARN("app", "colony screen: {}", fresh_art.error());
+                return std::nullopt;
+            }
+            return ui::ColonyScreen::Update{.view = std::move(*fresh), .art = std::move(*fresh_art)};
+        });
+    return std::unique_ptr<ui::Screen>{std::move(screen)};
 }
 
 ui::VideoLoader make_video_loader(content::DataFiles& files, audio::AudioSink& sink) {
@@ -1176,6 +1260,9 @@ int run(const Options& options) {
                 return 1;
             }
             base = std::move(*after);
+            if (options.turns > 0) {
+                arm_research_prompt(session, *base);
+            }
         }
         if (options.colony >= 0) {
             auto colony_screen = open_colony_screen(session, static_cast<std::uint16_t>(options.colony));

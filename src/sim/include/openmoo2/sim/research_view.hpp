@@ -51,4 +51,9 @@ struct ResearchBoxView {
                                                                        const ResearchRules& rules,
                                                                        bool box_mode = true);
 
+// True when the original asks the human for a research choice at the start of a turn: no research target, or the target
+// field is already finished (docs/re/research.md 4.1, observed 2026-12-17: the question comes right after the first
+// TURN of a new game, whose target is empty).
+[[nodiscard]] bool research_needs_choice(const ResearchState& state, int player);
+
 }  // namespace openmoo2::sim

@@ -120,6 +120,7 @@ TEST_CASE("commands: the same orders on the same save give the original's record
         sim::TurnState ours = state_of(c.start);
         std::set<int> colonies;
         std::set<int> players;
+        std::set<int> ordered_ships;
         for (const std::string& text : c.orders) {
             const auto command = sim::parse_command(text);
             REQUIRE(command.has_value());
@@ -127,7 +128,16 @@ TEST_CASE("commands: the same orders on the same save give the original's record
             INFO(text << ": " << r.message);
             REQUIRE(r.ok());
             players.insert(command->player);
-            std::visit([&](const auto& o) { colonies.insert(o.colony); }, command->order);
+            std::visit(
+                [&](const auto& o) {
+                    if constexpr (requires { o.colony; }) {
+                        colonies.insert(o.colony);
+                    }
+                    if constexpr (requires { o.ships; }) {
+                        ordered_ships.insert(o.ships.begin(), o.ships.end());
+                    }
+                },
+                command->order);
         }
         // Right after the orders: the whole colony table, the treasuries and the ships equal the original's save.
         const sim::TurnState before = state_of(c.before);
@@ -138,6 +148,11 @@ TEST_CASE("commands: the same orders on the same save give the original's record
         }
         for (const int p : players) {
             CHECK(ours.players.u32(p, 0x32) == before.players.u32(p, 0x32));
+        }
+        for (const int ship : ordered_ships) {
+            const auto diff = record_diff(ours.ships, before.ships, ship);
+            INFO("ship " << ship << " differs right after the order at " << joined(diff));
+            CHECK(diff.empty());
         }
         CHECK(ours.ships.bytes() == before.ships.bytes());
         std::cout << std::format("order case {}: {} orders, records equal after the orders\n", c.name, c.orders.size());
@@ -157,11 +172,23 @@ TEST_CASE("commands: the same orders on the same save give the original's record
             const auto queue = record_diff(ours.colonies, after.colonies, col, 0x115, 0x123);
             const auto progress = record_diff(ours.colonies, after.colonies, col, 0x125, 0x12E);
             const auto buildings = record_diff(ours.colonies, after.colonies, col, 0x136, 0x167);
-            INFO("colony " << col << " production differs at " << joined(queue) << joined(progress)
-                           << joined(buildings));
+            // Colonists and their output (jobs orders): job words, growth, food / industry / research.
+            const auto pops = record_diff(ours.colonies, after.colonies, col, 0x0A, 0xB4);
+            const auto output = record_diff(ours.colonies, after.colonies, col, 0xE7, 0xED);
+            INFO("colony " << col << " production differs at " << joined(queue) << joined(progress) << joined(buildings)
+                           << joined(pops) << joined(output));
+            CHECK(pops.empty());
+            CHECK(output.empty());
             CHECK(queue.empty());
             CHECK(progress.empty());
             CHECK(buildings.empty());
+        }
+        for (const int ship : ordered_ships) {
+            // Mode, trip and position (+0x64..+0x6E): the crew experience (+0x72) grows by one in the original's turn
+            // for every ship and is a gap of the turn port (found here, docs/re/fleet-movement.md).
+            const auto diff = record_diff(ours.ships, after.ships, ship, 0x64, 0x6E);
+            INFO("ship " << ship << " differs after the turn at " << joined(diff));
+            CHECK(diff.empty());
         }
         if (!c.skip_treasury_after.empty()) {
             std::cout << std::format("order case {}: treasury after the turn not compared:{}\n", c.name,

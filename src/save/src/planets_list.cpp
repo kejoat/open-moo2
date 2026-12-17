@@ -289,6 +289,7 @@ Expected<sim::PlanetsListView, SaveError> to_planets_list_view(const SaveFile& s
         out.colony_ship = out.colony_ship || (free_ship && kind == kColonyShipKind);
         out.outpost_ship = out.outpost_ship || (free_ship && kind == kOutpostShipKind);
         sim::PlanetsListShip entry;
+        entry.slot = static_cast<std::uint16_t>(slot);
         entry.kind = kind;
         entry.free = free_ship;
         entry.name = ship.name;

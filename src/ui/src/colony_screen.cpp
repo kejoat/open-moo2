@@ -357,10 +357,46 @@ Transition ColonyScreen::handle(const InputEvent& event) {
         kColonyBuyField.contains(event.pos)) {
         buy_(view_.colony);
     }
+    if (event.type == InputEvent::Type::mouse_down && jobs_) {
+        if (event.button == MouseButton::right) {
+            carried_.reset();  // the colonists were never taken off their work here: nothing to undo
+        } else if (event.button == MouseButton::left) {
+            // The three population rows are click fields (x 310..509, 30 high from y 62).
+            const std::int32_t row = (event.pos.y - kPopRowY) / kPopRowPitch;
+            if (event.pos.x >= kPopRowX && event.pos.x < kPopRowX + 200 && event.pos.y >= kPopRowY && row < 3) {
+                const auto job = static_cast<std::uint8_t>(row);
+                if (carried_) {
+                    jobs_(view_.colony, *carried_, job);
+                    carried_.reset();
+                } else {
+                    // The icon whose slot ends right of the pointer, the last one when the pointer is right of all.
+                    std::vector<std::uint8_t> in_row;
+                    for (std::size_t k = 0; k < view_.pops.size(); ++k) {
+                        if (view_.pops[k].job == job && view_.pops[k].employed) {
+                            in_row.push_back(static_cast<std::uint8_t>(k));
+                        }
+                    }
+                    if (!in_row.empty()) {
+                        const std::int32_t pitch =
+                            squeezed_pitch(kPopRowPitch, kPopRowWidth, static_cast<std::int32_t>(in_row.size()));
+                        const auto slot = std::min<std::size_t>(
+                            in_row.size() - 1, static_cast<std::size_t>((event.pos.x - kPopRowX) / pitch));
+                        carried_ = in_row[slot];
+                    }
+                }
+            }
+        }
+    }
     return Transition::stay();
 }
 
 void ColonyScreen::draw(Surface& surface) {
+    if (refresh_) {
+        if (auto fresh = refresh_()) {
+            view_ = std::move(fresh->view);
+            art_ = std::move(fresh->art);
+        }
+    }
     if (art_) {
         draw_colony_screen(surface, *art_);
     }

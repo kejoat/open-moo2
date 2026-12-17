@@ -1,6 +1,6 @@
 # Player commands: how orders reach the simulation (issue #184)
 
-Status 2026-12-16. Design note for ADR [0005](../decisions/0005-architecture-and-determinism.md) "Commands": every
+Status 2026-12-17. Design note for ADR [0005](../decisions/0005-architecture-and-determinism.md) "Commands": every
 player action is a command that the simulation validates and applies; the UI, tests, replays, later AI controllers,
 hotseat and network play all use the same entry point. RE of the first order type:
 [`../re/build-queue.md`](../re/build-queue.md).
@@ -71,15 +71,29 @@ Classic games keep a journal too (it is not a rule option).
   and buildings and the treasury are equal, except two gaps of the turn port found here (the last completed item
   +0x123, and a finished spy refunded by the turn port, whose spy routine is not ported).
 
-## What the next order types need
+## Order types 2 to 4 (2026-12-17)
 
-| Order | Original | Needs |
-|---|---|---|
-| colony jobs (move a colonist) | clicks on the pop icons of the colony screen and the colonies list | RE of the move (the pop word's job bits, the "cluster" cursor, outposts / unemployed), `SetJobs{colony, pop, job}` or a whole job list, recalculation as above; the screens' pop fields exist |
-| fleet orders | galaxy map: select a fleet, click a star; planets list | RE of the order (ship mode 2, destination, trip turns), range and supply checks (`movement` port, trip planner #146), fleet selection UI, `MoveFleet{ships, star}`; the turn's movement is ported |
-| research | the research box (#126, read-only) | RE of the choice (target field and application, `research_dialog_build_list`), `ChooseResearch{field, app}`, validation from the research port's list |
-| ship design, refit | design screen (#175, read-only), build screen | ship record creation (mode 6), design copy, refit price (`build_refit_price`) |
-| tax rate, diplomacy, espionage, leaders | their screens | RE per screen; each one a struct in the `Command` variant and a section here |
+| Command | Original | Validation (refusal code) | Effect |
+|---|---|---|---|
+| `MoveColonists{colony, pop, job}` | two clicks on the colony screen: a population row (pick up) and a job row (drop); [`colony-jobs.md`](../re/colony-jobs.md) | own non-outpost colony; `bad_pop` (index, job above 2); `pop_locked` (kind 9 picked or sent anywhere but farming, kind 8 sent to another job); `no_food_here` (farming on a planet with +0xE0 = 0) | the colonist and the identical ones after it, plus every idle colonist, get the job and the working bit; the colony is recalculated |
+| `ChooseResearch{field, app}` | a line of the research box or of the choice dialog ([`research-screen.md`](../re/research-screen.md)) | the empire plays; `bad_field` (not the first researchable field of a column, the target field included), `bad_app` (not among the field's up to 4 selectable apps, the placeholder 0, or the repeatable field's one app) | target field (+0x321) and app (+0x322); the points collected stay |
+| `MoveShips{ships, star, colonise_planet}` | a ship icon of the fleet panel marked and a click on a star ([`fleet-movement.md`](../re/fleet-movement.md)); the planets list's SEND buttons | the empire plays; `no_ships`, `bad_star`, `bad_ship` (free slot, other empire, mode above 2, listed twice, not at one place, colonise order for several ships or a non-colony ship), `bad_planet` (not a planet of the star), `trip_refused` (the planner: range, black hole lane, no drive, hyperspace flux; its message names the reason and the range gap) | the planner's trip is stored in every ship (`set_destination`: mode 2, 1000 + star, speed, turns left); a colony ship's target-planet word becomes 0xFFFF, or the colonise order (+0x24 = 1, +0x1C = planet) is stored |
+
+**UI wiring (2026-12-17):** the colony screen sends `MoveColonists` after the two clicks (click on a row icon, click on a
+row; the screen rebuilds itself from the game when `Session::revision` changed); the research box's pick sends
+`ChooseResearch` and closes; after a turn (`TURN`, also `--turns N`) the box opens over the map when the viewer has no target
+or a finished one (`arm_research_prompt`; the original shows its advisor dialog, a different frame around the same lists,
+see `research-screen.md`); a row click of the planets list with a SEND button chosen sends `MoveShips` with the colonise
+order for the nearest ship of that kind.
+
+**Known gaps (follow-ups):** the colonies list's colonist drag (also to other colonies' rows: transport, settling check,
+boxes), the galaxy map's fleet panel (marking ships, clicking a star: the panel is not drawn by the remake yet), the
+advisor dialog art of the research prompt, the original's confirmation and message boxes of SEND (second ship for a planet,
+re-routing a moving ship, a guarded star, the message after the order) and its undo (a click on a row's ship icon), the
+cursor picture while colonists are carried, the crew experience that grows by one for every ship in the original's turn.
+
+Still to do: ship design and refit (design screen, build screen: ship record creation, refit price), tax rate, diplomacy,
+espionage and leaders (their screens), the fleet panel's other orders (scrap, split, colonise from the panel).
 
 Each new order type: RE of the exact effect and validation (verified / hypothesis), a struct in the variant with its
 text form, the checks and the effect in `commands.cpp` with rule tables, the UI wiring, unit tests, a data-gated case

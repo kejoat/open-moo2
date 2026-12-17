@@ -10,6 +10,7 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <functional>
 #include <map>
 #include <memory>
 #include <optional>
@@ -157,12 +158,28 @@ public:
 
     [[nodiscard]] const PlanetsListState& state() const noexcept { return state_; }
 
+    // A click on a row while a SEND button is chosen orders the nearest ship of that kind to the row's planet
+    // (docs/re/planets-list.md "Sending ships"): the handler gets the ship's slot, the star and the planet number.
+    // The original's confirmation boxes (second ship for a planet, re-routing a moving ship, a guarded star) and the
+    // message box after the order are not modelled yet.
+    using Send = std::function<void(std::uint16_t ship, std::uint16_t star, std::uint16_t planet)>;
+    void set_send_handler(Send send) { send_ = std::move(send); }
+    // After an order the app hands over the rebuilt view and pictures (nullopt = nothing changed since).
+    struct Update {
+        sim::PlanetsListView view;
+        std::shared_ptr<const PlanetsListArt> art;
+    };
+    using Refresh = std::function<std::optional<Update>()>;
+    void set_refresh(Refresh refresh) { refresh_ = std::move(refresh); }
+
 private:
     Transition handle_event(const InputEvent& event);
 
     sim::PlanetsListView view_;
     std::shared_ptr<const PlanetsListArt> art_;
     PlanetsListState state_{};
+    Send send_{};
+    Refresh refresh_{};
 };
 
 }  // namespace openmoo2::ui

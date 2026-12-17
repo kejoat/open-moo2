@@ -138,6 +138,11 @@ struct Session {
 [[nodiscard]] Expected<std::unique_ptr<ui::Screen>, std::string> build_galaxy_map(Session& session,
                                                                                   const std::string& name);
 
+// After a turn: when the viewer has no research target (or a finished one) the original asks for a choice before the
+// map is usable (docs/re/research.md 4.1). Arms the map's start prompt to open the research choice box, whose pick
+// sends the research command. Does nothing for other screens or when a target is set.
+void arm_research_prompt(Session& session, ui::Screen& map);
+
 // Ends the turn of the loaded game (issue #174): runs sim::run_turn with the session's rule tables on the state of
 // `session.save`, writes the result back into a copy of the save and makes that the session's save (the next screen
 // opened shows it). With `session.save_to` the game is also written there (save + sidecar). Logs one line per step

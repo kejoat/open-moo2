@@ -218,6 +218,20 @@ point from which its one-turn step ends exactly at the human fleet's end point; 
 between stars**, nothing happened (no dialog, no stop, no battle), and the model equalled the game for every moving ship. Fleets
 can therefore pass or share a point in deep space unhindered; battles are only searched at stars.
 
+### Move order from the fleet panel (verified 2026-12-17, #184, English 1.31, headless)
+
+A click on the fleet icon at a star opens the fleet panel (frame, a row of ship icons with all of them **marked**: a blue
+background; a click on an icon unmarks it and darkens the background; ALL marks every ship; CLOSE; the colonise button with a
+colony ship). With ships marked, **moving the pointer over a star shows the trip**: a dashed line and the distance in the
+panel's status line ("5 parsecs"); the line and the text are **red when the planner refuses the trip** (out of range: a star
+5 parsecs away with range 4) and a click then orders nothing. A click on a star within range sends the marked ships: they
+leave the panel, the saved records show mode 2, trip word 1000 + star, speed and turns left as the planner returns
+(start save: two marked ships to a star 3.7 parsecs away: speed 2, 2 turns), and a **colony ship's word +0x1C becomes 0xFFFF**
+(its target planet was 0). CLOSE with nothing sent changes nothing. The remake's command `MoveShips` reproduces the records
+after the order byte for byte and the ships' mode, trip and position after one turn (`OPENMOO2_ORDER_CASES`, case m1).
+Gap of the turn port found here: **every ship's crew experience (+0x72, u16) grows by one in the original's turn** (1 to 2 for
+the three start ships); the remake's turn leaves it.
+
 ## C++ port (issue #139)
 
 `sim/movement.hpp` (`Movement`; sources `movement*.cpp`) ports the whole model (step, arrival, movement pass, supply range, black hole
