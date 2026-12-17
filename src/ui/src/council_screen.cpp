@@ -5,7 +5,6 @@
 #include <algorithm>
 #include <format>
 
-#include "openmoo2/core/game_format.hpp"
 #include "openmoo2/render/paragraph.hpp"
 #include "openmoo2/ui/colour_finder.hpp"
 
@@ -17,6 +16,7 @@ constexpr std::string_view kJimArchive = "JIMTEXT.LBX";
 constexpr std::size_t kTextFont = 3;
 constexpr std::int32_t kMenuX = 170, kMenuW = 300, kMenuRow = 24;
 constexpr std::size_t kFirstText = 0x0F, kLastText = 0x1C;
+constexpr std::size_t kEStringRaceName = 645;  // + race number
 
 std::uint8_t nearest(const Surface& surface, std::uint8_t r, std::uint8_t g, std::uint8_t b) {
     const formats::Vga6 want{r, g, b};
@@ -47,45 +47,68 @@ void centred(Surface& surface, const render::FontSet& fonts, std::int32_t cx, st
     render::draw_text(surface.pixels(), fonts, s, {cx - render::text_width(fonts, s, text) / 2, y}, text, nullptr);
 }
 
-std::string with(const std::string& format, std::string_view a, int n) {
-    return format_game_text(format, std::array<FormatArg, 2>{a, static_cast<std::int32_t>(n)});
+struct Who {
+    std::string leader;
+    int race = 0;
+};
+
+Who who_is(const sim::CouncilView& view, int empire) {
+    for (std::size_t i = 0; i < 2; ++i) {
+        if (view.candidate[i] == empire) {
+            return {view.candidate_leader[i], view.candidate_race[i]};
+        }
+    }
+    if (empire == view.human) {
+        return {view.human_leader, view.human_race};
+    }
+    for (const sim::CouncilVoterView& v : view.voters) {
+        if (v.empire == empire) {
+            return {v.leader, v.race};
+        }
+    }
+    return {};
 }
 
 std::string stage_text(const CouncilArt& art, const sim::CouncilView& view, const CouncilState& state) {
-    std::string text;
+    CouncilTextArgs args;
+    std::size_t message = 0;
     switch (state.stage) {
         case CouncilStage::opening:
-            text = art.message(kJimOpening);
+            message = kJimOpening;
             break;
         case CouncilStage::speech:
-            text = art.message(kJimSpeech);
+            message = kJimSpeech;
+            args.first = view.candidate[0];
+            args.second = view.candidate[1];
             break;
         case CouncilStage::vote_menu:
-            text = art.message(kJimVoteTitle);
+            message = kJimVoteTitle;
+            args.number = view.human_votes;
             break;
-        case CouncilStage::vote_cast: {
-            const std::size_t side = static_cast<std::size_t>(std::clamp(state.vote, 0, 1));
-            text = state.vote == 2 ? art.message(kJimAbstained)
-                                   : with(art.message(kJimVoted), view.candidate_leader[side], view.human_votes);
+        case CouncilStage::vote_cast:
+            args.number = view.human_votes;
+            if (state.vote == 2) {
+                message = kJimAbstained;
+                args.first = view.human;
+            } else {
+                message = kJimVoted;
+                args.first = view.candidate[static_cast<std::size_t>(std::clamp(state.vote, 0, 1))];
+            }
             break;
-        }
         case CouncilStage::result:
-            text =
-                with(art.message(kJimResult),
-                     state.outcome.winner >= 0 && state.outcome.winner == view.candidate[0] ? view.candidate_leader[0]
-                                                                                            : view.candidate_leader[1],
-                     view.needed);
+            message = kJimResult;
+            args.first = state.outcome.winner;
             break;
         case CouncilStage::answer_menu:
-            text = art.message(kJimAnswerTitle);
+            message = kJimAnswerTitle;
             break;
         case CouncilStage::no_result:
-            text = art.message(kJimNoResult);
+            message = kJimNoResult;
             break;
         case CouncilStage::finished:
-            break;
+            return {};
     }
-    return text;
+    return fill_council_text(art, view, art.message(message), args);
 }
 
 struct MenuGeometry {
@@ -107,6 +130,45 @@ MenuGeometry geometry(const CouncilArt& art, const std::string& text, std::size_
 }
 
 }  // namespace
+
+std::string fill_council_text(const CouncilArt& art, const sim::CouncilView& view, const std::string& text,
+                              const CouncilTextArgs& args) {
+    const auto race_name = [&](int empire) -> const std::string& {
+        static const std::string empty;
+        const std::size_t race = static_cast<std::size_t>(std::clamp(who_is(view, empire).race, 0, 12));
+        return race < art.race_names.size() ? art.race_names[race] : empty;
+    };
+    std::string out;
+    for (const char c : text) {
+        switch (static_cast<unsigned char>(c)) {
+            case 0x80:
+                out += who_is(view, args.first).leader;
+                break;
+            case 0x84:
+                out += who_is(view, args.second).leader;
+                break;
+            case 0x82:
+                out += std::to_string(args.number);
+                break;
+            case 0x86:
+                out += race_name(args.first);
+                break;
+            case 0x87:
+                out += race_name(args.second);
+                break;
+            case 0x88:
+                out += std::format("{}{}{}", view.stardate_x10 / 10, art.decimal_comma ? ',' : '.',
+                                   view.stardate_x10 % 10);
+                break;
+            default:
+                if (static_cast<unsigned char>(c) < 0x80) {
+                    out += c;
+                }
+                break;
+        }
+    }
+    return out;
+}
 
 const std::string& CouncilArt::message(std::size_t n) const {
     static const std::string empty;
@@ -148,6 +210,15 @@ Expected<std::shared_ptr<const CouncilArt>, std::string> load_council_art(Assets
         return fail(fonts.error());
     }
     art->fonts = *fonts;
+    auto estrings = assets.e_strings();
+    if (!estrings) {
+        return fail(estrings.error());
+    }
+    for (std::size_t r = 0; r < 13; ++r) {
+        const auto name = (*estrings)->at(kEStringRaceName + r);
+        art->race_names.push_back(name ? std::string{*name} : std::string{});
+    }
+    art->decimal_comma = assets.language() != 0;
     for (std::size_t n = kFirstText; n <= kLastText; ++n) {
         auto m = assets.language_message(kJimArchive, n);
         if (!m) {
