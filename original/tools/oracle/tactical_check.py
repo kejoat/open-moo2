@@ -100,6 +100,8 @@ def _checks():
         'legal_moves': (0x4752F, 3, 0, None, lambda t, a, s: t.legal_moves(a[0], a[1], a[2])),
         'ai_move': (0x2A9A5, 2, 0, ret16, lambda t, a, s: t.ai_move(a[0], a[1])),
         'ai_ship_turn': (0x29837, 0, 0, None, lambda t, a, s: t.ai_ship_turn()),
+        'next_ship': (0x455A4, 0, 0, ret16, lambda t, a, s: t.next_ship()),
+        'side_turn': (0x42F7F, 2, 0, None, lambda t, a, s: t.side_turn(a[0], a[1])),
     }
 
 
@@ -150,7 +152,26 @@ class Checker:
         self.pending: dict[int, list] = {}
         o = self.ref.o
         for name, (va, *_rest) in self.checks.items():
+            if name == 'side_turn':
+                self._wrap_side_turn()
+                continue
             o.uc.hook_add(UC_HOOK_CODE, self._entry(name), None, va + DC, va + DC)
+
+    def _wrap_side_turn(self) -> None:
+        """The round loop calls the side turn from Python (the emulation starts at its entry, so no entry hook):
+        compare around that call instead."""
+        ref, orig_turn = self.ref, self.ref.side_turn
+        _va, _n, _s, conv, model = self.checks['side_turn']
+
+        def wrapped(side: int, phase: int) -> None:
+            uc = ref.o.uc
+            regs = regions(uc)
+            before = snap(uc, regs)
+            orig_turn(side, phase)
+            after = snap(uc, regs)
+            from oracle.emu import STACK_SIZE as SS
+            self._compare('side_turn', regs, before, after, [side, phase], [], 0, conv, model, STACK_BASE + SS - 4)
+        ref.side_turn = wrapped
 
     def _entry(self, name: str):
         va, nreg, nstk, conv, model = self.checks[name]
@@ -178,12 +199,18 @@ class Checker:
                 self.pending[key] = [uc.hook_add(UC_HOOK_CODE, on_ret, None, ret, ret)]
         return hook
 
-    def _hybrid(self, m: TM.Mem):
-        """Runs an original routine that is not in the model yet on the model's memory (a second emulator)."""
+    def _hybrid(self, m: TM.Mem, full: bool = False):
+        """Runs an original routine that is not in the model yet on the model's memory (a second emulator); `full`
+        copies the whole memory both ways (needed when the routine uses heap blocks outside the compared regions)."""
         def run(va, eax, edx, ebx, ecx, stack):
             if self.b is None:
                 self.b = TacticalRef(self.dump)
             o = self.b.o
+            if full:
+                o.write(0, bytes(m.b))
+                eax = self.b.call(va, eax=eax, edx=edx, ebx=ebx, ecx=ecx, stack=tuple(stack))
+                m.b[:] = o.read(0, MEM)
+                return eax
             regs = [(DATA_LO + DD, DATA_HI - DATA_LO)]
             for ptr, n in HEAP:
                 a = int.from_bytes(m.b[ptr + DD:ptr + DD + 4], 'little')
@@ -253,7 +280,13 @@ def main() -> int:
     ap.add_argument('--max-calls', type=int, default=400)
     ap.add_argument('--variants', type=int, default=0)
     ap.add_argument('--seed', type=int, default=1)
+    ap.add_argument('--battle', action='store_true', help='play whole battles with the model and compare the ends')
     a = ap.parse_args()
+    if a.battle:
+        bad = model_battle(a.dump, a.rounds)
+        for v in range(a.variants):
+            bad |= model_battle(a.dump, a.rounds, a.seed * 1000 + v)
+        return bad
     names = [n for n in a.only.split(',') if n]
     rnd = random.Random(a.seed)
     totals: dict[str, list[int]] = {}
@@ -272,6 +305,31 @@ def main() -> int:
         print(f'{n:28s} {k:6d} calls, {bad} mismatches')
         ok &= bad == 0 and k > 0
     return 0 if ok else 1
+
+
+
+def model_battle(dump: Path, rounds: int, vary_seed: int | None = None) -> int:
+    """Plays a whole battle with the model (the routines not in the model run as original code on its memory) and
+    compares the random state and every record byte at the end with the reference executor's battle."""
+    ref = TacticalRef(dump)
+    rnd = random.Random(vary_seed) if vary_seed is not None else None
+    if rnd:
+        vary(ref, rnd)
+    image = bytearray(ref.o.read(0, MEM))
+    res_ref = ref.play(rounds)
+    end_ref = snap(ref.o.uc, regions(ref.o.uc))
+    ck = Checker.__new__(Checker)
+    ck.dump, ck.b = dump, None
+    m = TM.Mem(image)
+    t = TM.Tactical(m)
+    t.orig = ck._hybrid(m, full=True)
+    res = t.play(rounds)
+    end_model = [bytes(m.b[a:a + n]) for a, n in regions(ref.o.uc)]
+    same = end_model == end_ref[:-1]
+    print(f'reference: result {res_ref[0]} after {res_ref[1]} rounds, state {ref.rng():08x}; '
+          f'model: result {res[0]} after {res[1]} rounds, state {m.g32(TM.G_RNG):08x}; '
+          f'memory {"equal" if same else "differs"}')
+    return 0 if same and res == res_ref else 1
 
 
 if __name__ == '__main__':

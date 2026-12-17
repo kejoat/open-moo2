@@ -1397,3 +1397,198 @@ class Tactical:
 
     def destroy_ship(self, i: int, x: int, y: int, how: int) -> None:
         self._orig(0x39E15, i, x, y, how)
+
+    # --- a side's turn and the turn order -----------------------------------------------------------------------
+    def next_ship(self) -> int:
+        """0x455a4: moves the turn order pointer to the next ship that may act; 1 when none is left (or the battle is
+        over), 0 after selecting it (current ship, grid, the AUTO flag of its side)."""
+        m = self.m
+        G_PTR, LIST = 0x1918D8, 0x18A96C + DATA_DELTA
+        old_ptr, old_cur = m.g16(G_PTR), m.g16(G_CUR)
+        if self.winner() != 0:
+            return 1
+        planet_ok = 0
+        while True:
+            ptr = m.g16(G_PTR) + 1
+            m.p16(G_PTR, ptr)
+            if m.i16(LIST + 2 * ptr) == -10:
+                ptr = old_ptr if ptr in (0, 1) else 0
+                m.p16(G_PTR, ptr)
+            entry = m.i16(LIST + 2 * ptr)
+            if entry == 0 and self.colony_defences():
+                planet_ok = 1
+            if old_ptr == ptr:
+                break
+            if entry == 0 and not planet_ok:
+                continue
+            if entry == -1:
+                continue
+            if m.i16(0x191206 + DATA_DELTA + 2 * m.u8(m.rec(entry) + 0x20)) != 0:
+                continue
+            if self.functional(entry):
+                break
+        ptr = m.g16(G_PTR)
+        cur = -1 if ptr < 0 else m.i16(LIST + 2 * ptr)
+        m.p16(G_CUR, cur)
+        if cur < 0:
+            res = 1
+            m.p16(G_PTR, old_ptr)
+            m.p16(G_CUR, old_cur)
+        else:
+            if m.g16(0x175853) != 0 or (not s16(self._orig(0x339A7, cur)) and m.g16(0x193578) != 0):
+                rc = m.rec(cur)
+                self._orig(0x49D09, m.u8(rc + 0x21), m.u8(rc + 0x22))
+            self._orig(0x465D0)                         # click fields of the screen
+            self.fill_grid(cur)
+            owner = m.u8(m.rec(cur) + 0x20)
+            m.p16(0x191900, m.g16(0x18AB10 if owner == m.g16(G_ATTACKER) & 0xFFFF else 0x18AB12))
+            if m.g16(0x1918CE) != 0:
+                raise NotImplementedError('network battles are not in the model')
+            res = 0
+        m.p16(0x1918DA, 0)
+        return res
+
+    def side_turn(self, side: int, phase: int) -> None:
+        """0x42f7f: a side's turn (docs/re/tactical-ai.md 3); only computer-played ships are in the model."""
+        m = self.m
+        side, phase = s16(side), s16(phase)
+        opt = m.g16(0x175853)
+        att, dfd = m.g16(G_ATTACKER), m.g16(G_DEFENDER)
+        m.p8(0x191B4B + att, self.side_mode(att))
+        m.p8(0x191B4B + dfd, self.side_mode(dfd))
+        for k in range(15):
+            m.p16(0x191206 + 2 * k, 0)
+
+        def takes_part(i: int) -> bool:
+            return (phase == 0 or bool(self.has_special(i, 0x22))) and (opt != 0 or m.u8(m.rec(i) + 0x20) == side & 0xFFFF)
+        for i in range(m.count()):
+            r = m.rec(i)
+            if m.u8(r + 0x24) == 0 and m.u8(r + 0xB0) == 0 and not self.in_stasis(i) and takes_part(i):
+                self._orig(0x42B70, i)                  # turn start (combat.md 6, oracle-verified in the combat model)
+        LIST = 0x18A96C + DATA_DELTA
+        n = dep = 0
+        for i in range(m.count()):
+            r = m.rec(i)
+            if m.u8(r + 0x24) == 0 and not self.in_stasis(i) and takes_part(i):
+                if m.u8(r + 0xB0) == 0:
+                    m.w16(LIST + 2 * n, i)
+                else:
+                    dep += 1
+                    m.w16(LIST + 2 * n, -1)
+                n += 1
+        if n == dep:
+            return
+        if opt != 0:
+            raise NotImplementedError('the ship initiative option sorts the list (not in the model)')
+        m.w16(LIST + 2 * n, -10)
+        for j in range(n + 1, 0xD2):
+            m.w16(LIST + 2 * j, -1)
+        m.p16(0x1918D8, -1)
+        m.p16(0x193578, 1)
+        res = self.next_ship()
+        if res != 1:
+            m.p16(0x1918D4, 0)
+            m.p16(0x1918E8, 0)
+            for i in range(1, m.count()):
+                r = m.rec(i)
+                if m.u8(r + 0x31) == 0 and m.u8(r + 0x24) == 0 and not self.in_stasis(i):
+                    self._orig(0x3F628, i, (m.u8(r + 0x23) + 2) % 16, (m.u8(r + 0x21) - m.g16(0x1918F0)) * 20,
+                               (m.u8(r + 0x22) - m.g16(0x1918F2)) * 20)
+            m.p16(0x193578, 0)
+            while m.i16(LIST + 2 * m.g16(0x1918D8)) >= 0 and res == 0:
+                cur = m.g16(G_CUR)
+                rc = m.rec(cur)
+                m.p16(0x19194C, 0)
+                owner = m.u8(rc + 0x20)
+                human = owner < 8 and m.u8(m.g32(0x18FF98) + owner * 0xEA9 + 0x28) == 0x64
+                computer = (not human or m.g16(0x191900) == 1) and m.g16(0x1918C6) == 0
+                if not computer:
+                    raise NotImplementedError('a human ship without AUTO waits for orders (#184)')
+                if m.g16(0x1918CE) != 0:
+                    raise NotImplementedError('network battles are not in the model')
+                self.ai_ship_turn()
+                if m.g16(0x19194C) != 0:
+                    self._orig(0x465D0)
+                    self.fill_grid(m.g16(G_CUR))
+                m.w16(LIST + 2 * m.g16(0x1918D8), 0xFFFF)
+                res = self.next_ship()
+            for i in range(m.count()):
+                r = m.rec(i)
+                if m.u8(r + 0x24) == 0 and m.u8(r + 0xB0) == 0 and not self.in_stasis(i) and \
+                        (opt != 0 or m.u8(r + 0x20) == side & 0xFFFF):
+                    m.w16(r + 0x45, 0)
+            if phase == 0:
+                self._orig(0x44EA4, side)               # the side's stacks fly
+            for i in range(m.count()):
+                r = m.rec(i)
+                if m.u8(r + 0x24) or m.u8(r + 0xB0) or self.in_stasis(i) or m.u8(r + 0x20) != side & 0xFFFF:
+                    continue
+                for k in range(8):
+                    if m.u8(self.slot(i, k) + 0xA) == 2:
+                        m.w8(self.slot(i, k) + 0xA, 1)
+                if m.u8(r + 0x40) == 3:
+                    self._orig(0xACB4A, i, 1)
+                    m.w8(r + 0x40, 1)
+                if m.u8(r + 0x40) == 4:
+                    m.w8(r + 0x41, m.u8(r + 0x41) - 1)
+                    if m.u8(r + 0x41) == 0:
+                        self._orig(0xACB4A, i, 5)
+                        self._orig(0xACB4A, i, 1)
+                        m.w8(r + 0x40, 1)
+                if m.u8(r + 0x40) == 7:
+                    self._orig(0xACB4A, i, 4)
+                    m.w8(r + 0x40, 4)
+                    for k in range(300):
+                        st = m.stack(k)
+                        if m.i16(st) > 0 and m.i16(st + 6) == i and m.i16(st + 4) != i:
+                            self._orig(0x3DDD8, k)
+                m.w8(r + 0xB1, self._orig(0x37173, i))
+
+    # --- the round loop -----------------------------------------------------------------------------------------
+    def play(self, max_rounds: int = 100) -> tuple[int, int]:
+        """The round loop of the combat routine 0x47939 (0x48afe..0x48d1d, default branch) with AUTO for both sides
+        (docs/re/tactical-ai.md 2). Returns (result, rounds)."""
+        m = self.m
+        if m.g16(0x175853) != 0:
+            raise NotImplementedError('the ship initiative option is not in the model')
+        m.p16(0x18AB10, 1)
+        m.p16(0x18AB12, 1)
+        att, dfd = m.g16(G_ATTACKER), m.g16(G_DEFENDER)
+        first, second = (dfd, att) if dfd == 8 else (att, dfd)
+        result = rounds = 0
+        while result == 0 and rounds < max_rounds:
+            for i in range(m.count()):
+                if i == 0 and m.g16(G_COLONY) == -1:
+                    continue
+                r = m.rec(i)
+                m.w16(r + 0x3B, self._orig(0x4528F, i))          # speed (combat.md 6)
+                m.w16(r + 0x34, self._orig(0x366DD, i, 0))       # beam attack (combat.md 3)
+                m.w16(r + 0x36, self._orig(0x35D0D, i, 0))       # beam defence
+                m.w16(r + 0x38, self._orig(0x35D0D, i, 1))       # missile defence
+            for k in range(300):
+                st = m.stack(k)
+                if m.i16(st) > 0:
+                    if m.u16(st + 0x13) == 0:
+                        m.w16(st + 0x13, m.u8(st + 0x16) * 20)
+                    m.w8(st + 0x19, 1)
+            m.p16(0x193540, -1)
+            self.side_turn(first, 0)
+            self.winner()
+            self._orig(0x4A5CE, second)                           # lasting damage
+            if self.winner() == 0:
+                m.p16(0x193540, -1)
+                self.side_turn(second, 0)
+            self._orig(0x4A5CE, first)
+            if self.winner() == 0:
+                m.p16(0x193540, -1)
+                self.side_turn(first, 1)
+                self._orig(0x4A4E4, first)                        # vortex step
+            if self.winner() == 0:
+                m.p16(0x193540, -1)
+                self.side_turn(second, 1)
+                self._orig(0x4A4E4, second)
+            result = self.winner()
+            m.p16(G_ROUND, m.g16(G_ROUND) + 1)
+            self._orig(0x4A575)                                   # end of round: recharge, repairs
+            rounds += 1
+        return result, rounds
