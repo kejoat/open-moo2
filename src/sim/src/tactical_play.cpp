@@ -1870,6 +1870,20 @@ void TacticalBattle::fighter_attack(int m, int t, int x, int y, int facing) {
         (void)c_.fighter_bomb(m, facing);
         K.w8(m, mf::shots, K.u8(m, mf::shots) - 1);
     }
+    if (effects_on()) {  // 0x3e1a4: the attack animation first centres the view on the target
+        const int tt = K.i16(m, mf::target);
+        if (K.u8(m, mf::target_is_stack) == 0) {
+            if (completely_on_screen(tt) == 0) {
+                snap_view(ships().u8(tt, sf::grid_x), ships().u8(tt, sf::grid_y));
+            }
+        } else {
+            const int gx = K.i16(tt, mf::x) / 20;
+            const int gy = K.i16(tt, mf::y) / 20;
+            if (on_screen(gx, gy) == 0) {
+                snap_view(gx, gy);
+            }
+        }
+    }
 }
 
 void TacticalBattle::point_defence(int i, int x, int y, int m) {
