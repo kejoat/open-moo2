@@ -58,7 +58,7 @@ void draw_left(Surface& surface, const render::FontSet& fonts, render::TextStyle
     while (render::text_width(fonts, ts, text) > width && ts.hspace && *ts.hspace > 0) {
         ts.hspace = *ts.hspace - 1;
     }
-    const render::ClipRect clip{at.x, 0, at.x + width - 1 + 1, 479};
+    const render::ClipRect clip{at.x, 0, at.x + width, 479};
     render::draw_text(surface.pixels(), fonts, ts, at, text, &clip);
 }
 

@@ -517,8 +517,8 @@ ColoniesListScreen::ColoniesListScreen(sim::ColoniesListView view, std::shared_p
       art_(std::move(art)),
       open_colony_(std::move(open_colony)),
       buy_(std::move(buy)),
-      open_build_(std::move(open_build)),
-      refresh_(std::move(refresh)) {
+      refresh_(std::move(refresh)),
+      open_build_(std::move(open_build)) {
     state_.order = colonies_list_order(view_, art_->texts);
     state_.first = colonies_list_first_row(state_.order.size());
     // The original selects the first colony of the sorted list when it opens.

@@ -116,6 +116,8 @@ buttons equal); *static*: the field rectangles (the remake's clicks were checked
 - After every change the empty slots are closed up. **OK:** while trade goods, housing or a repeat marker stand before
   another item, the question of E 0x3B (a format with the item's name twice) is asked; YES deletes every such marker item, NO keeps the queue; the queue is committed either way
   (*verified* in the running original). The remake sends the working copy as `SetBuildQueue` through the command layer.
+- BUY (`B`) commits the queue and runs the checked buy; the original then stays on the screen, the remake closes it after
+  the box (its view of the colony would be stale), a deliberate difference until the screen can refresh its view.
 - **Not modelled:** the confirmation for special pops above the population limit, REFIT and DESIGN, the next / previous
   colony arrows, new ship items (below).
 
