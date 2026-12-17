@@ -595,6 +595,7 @@ current field excluded); sabotage picks a building weighted by its cost (one bui
 relation. Open: the spy and races screen logic, two inputs of the AI start test (*hypothesis*).
 
 ## Turn sequence (#134, [`docs/re/turn-sequence.md`](../docs/re/turn-sequence.md))
+  **Live role checks (#172, verified 2026-12-17, 1.31 English, start save, values poked, one turn, memory read back; `docs/re/turn-sequence.md` 3c):** `treaty_values_step` growth (flag set: target words recomputed from half the smaller counter times the government percent, value moves by a fifth of the target), `diplomacy_war_memory_update` (the three per-empire arrays are reset to -1/0/0 every turn; a real war target never showed, the helper returns -1 while world flag 0x1a21c8 is 0), `star_blockade_pass` set branch (ship of a war partner in orbit at a colony star: mask +0x2A and per-empire byte +0x2B, relation event kind 0x11 / message 3), `ships_drive_upgrade` (a differing drive byte +0x13 is reset to the owner's best known drive). Poked treaty bytes of pairs without contact are cleared by a later step. Still hypothesis: colony_ground_*, event_messages, bombard_*, frame_stack_pop, council_speech_pick.
 
 *Verified 2026-12-15* on 10 recorded turns from 8 saves (2-5 empires): the end-of-turn routine makes 51 calls in a
 fixed order; the doc lists each step with its routine label, condition, per-empire order, RNG use and model file, and
