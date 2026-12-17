@@ -411,28 +411,7 @@ bool Ai::colony_is_conquered(int c) const {
 }
 
 void Ai::delete_from_queue(int c, int item) {
-    auto& col = s_.colonies;
-    for (;;) {
-        int k = -1;
-        for (int j = 0; j < 7; ++j) {
-            if (col.i16(c, 0x115 + 2 * j) == item) {
-                k = j;
-                break;
-            }
-        }
-        if (k == -1) {
-            return;
-        }
-        for (;;) {
-            for (int j = k; j < 6; ++j) {
-                col.w16(c, 0x115 + 2 * j, col.u16(c, 0x115 + 2 * (j + 1)));
-            }
-            col.w16(c, 0x115 + 12, 0xFFFF);
-            if (col.u16(c, 0x115 + 2 * k) != 0xFFF6) {
-                break;
-            }
-        }
-    }
+    queue_delete_item(s_.colonies, c, item);
 }
 
 std::array<int, 51> Ai::choice_weights(int c) const {

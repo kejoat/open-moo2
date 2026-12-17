@@ -52,6 +52,9 @@ table economy.building_cost 1 49
 # columns = planet size 0..4: base of the maximum population
 table economy.size_pop_base 1 5
   5 10 15 20 25
+# columns = planet size 0..4: farm slots of a planet that building id 48 creates (the galaxy generator's values)
+table economy.size_farms 1 5
+  2 4 5 7 10
 # columns = planet type 0..9: climate percent of the maximum population
 table economy.climate_pop_percent 1 10
   25 25 25 25 25 25 40 60 80 100

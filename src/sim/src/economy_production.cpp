@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 kejo.at
 // Economy: completion of the first queue item at the turn step (docs/re/economy.md "Production"): cost, progress,
-// buildings, freighters, spies, special pops and ships (docs/re/build-screen.md "Ships in the queue"). Not modelled
-// (listed as effects): queue editing, the automatic builder and the building routine's own changes.
+// buildings, freighters, spies, special pops and ships (docs/re/build-screen.md "Ships in the queue"), the building
+// routine of a completed building and the closing of the queue's gaps (both only with `use_building_routines`). Not
+// modelled (listed as effects): the automatic builder, the checks after ids 44 and 48, repeated buildings.
 #include <algorithm>
 #include <array>
 #include <string>
@@ -403,6 +404,273 @@ bool Economy::add_spy(int player) {
     return true;
 }
 
+void queue_delete_item(RecordTable& colonies, int c, int item) {
+    for (;;) {
+        int k = -1;
+        for (int j = 0; j < 7; ++j) {
+            if (colonies.i16(c, cQueue0 + 2 * j) == item) {
+                k = j;
+                break;
+            }
+        }
+        if (k == -1) {
+            return;
+        }
+        for (;;) {
+            for (int j = k; j < 6; ++j) {
+                colonies.w16(c, cQueue0 + 2 * j, colonies.u16(c, cQueue0 + 2 * (j + 1)));
+            }
+            colonies.w16(c, cQueue0 + 12, 0xFFFF);
+            if (colonies.u16(c, cQueue0 + 2 * k) != 0xFFF6) {
+                break;
+            }
+        }
+    }
+}
+
+void recalc_star_marks(RecordTable& stars, const RecordTable& planets, const RecordTable& colonies,
+                       const RecordTable& players, int star) {
+    constexpr int kStarOrbitsAt = 0x4A;
+    for (const int off : {0x38, 0x39, 0x3E, 0x3D, 0x3B, 0x3C, 0x3F, 0x40}) {
+        stars.w8(star, off, 0);
+    }
+    for (int k = 4; k >= 0; --k) {
+        const int planet = stars.i16(star, kStarOrbitsAt + 2 * k);
+        if (planet == -1) {
+            continue;
+        }
+        const int colony = planets.i16(planet, 0);
+        if (colony == -1) {
+            continue;
+        }
+        const int owner = colonies.i8(colony, 0);
+        const int bit = 1 << (owner & 31);
+        const auto set_bit = [&](int off) { stars.w8(star, off, stars.u8(star, off) | bit); };
+        set_bit(0x38);
+        if (colonies.u8(colony, 0x163) != 0) {
+            set_bit(0x39);
+        }
+        if (colonies.u8(colony, 0x15E) != 0 || colonies.u8(colony, 0x13E) != 0 || colonies.u8(colony, 0x15F) != 0) {
+            if (players.u8(owner, 0x1CB) == 3) {
+                set_bit(0x3B);
+            }
+            if (players.u8(owner, 0x1C7) == 3) {
+                set_bit(0x3C);
+            }
+        }
+        if (colonies.u8(colony, 0x139) != 0) {
+            set_bit(0x3F);
+        }
+        if (colonies.u8(colony, 0x144) != 0) {
+            set_bit(0x40);
+        }
+        if (players.u8(owner, 0x17A) == 3) {
+            set_bit(0x3E);
+        }
+        if (players.u8(owner, 0x1C1) == 3) {
+            set_bit(0x3D);
+        }
+    }
+}
+
+void Economy::close_queue_gaps(int c) {
+    auto& col = s_.colonies;
+    const auto squeeze = [&col, c](int from) {
+        for (int j = from; j < 6; ++j) {
+            col.w16(c, cQueue0 + 2 * j, col.u16(c, cQueue0 + 2 * (j + 1)));
+        }
+        col.w16(c, cQueue0 + 12, kQueueNone);
+    };
+    // One pass over the seven slots: an empty slot is closed once (an empty slot moved into it stays).
+    for (int j = 0; j < 7; ++j) {
+        if (col.i16(c, cQueue0 + 2 * j) == -1) {
+            squeeze(j);
+        }
+    }
+    while (col.i16(c, cQueue0) == -10) {
+        squeeze(0);
+    }
+}
+
+void Economy::add_building(int c, int id) {
+    auto& col = s_.colonies;
+    auto& pl = s_.planets;
+    auto& st = s_.stars;
+    constexpr int kPlType = 8, kPlFood = 0x0B, kPlTerraformed = 0x0C, kPlFlags = 0x10, kStarOrbit0 = 0x4A;
+    const int own = owner(c);
+    const int planet = planet_of(c);
+    const int star = star_of(c);
+    const auto remove = [&](int other) {
+        col.w8(c, cBuildings + other, 0);
+        queue_delete_item(col, c, other);
+    };
+    bool present = true;      // the colony keeps the building
+    bool marks = false;       // the star's summary masks are rebuilt
+    bool clear_hold = false;  // the star's hold mask (+0x36) is cleared
+    switch (id) {
+        case 2: {  // tank barracks: at once up to two tanks
+            col.w8(c, cTankCounter, 0);
+            const int n = col.u8(c, cPops);
+            const int limit = std::min(std::max(s_.players.u8(own, pFamous) != 0 ? n / 2 : n / 4, 1), 2);
+            if (col.i16(c, cTanks) < limit) {
+                col.w16(c, cTanks, limit);
+            }
+            break;
+        }
+        case 22: {  // infantry barracks: at once up to four units
+            col.w8(c, cInfantryCounter, 0);
+            const int n = col.u8(c, cPops);
+            const int limit = std::min(std::max(s_.players.u8(own, pFamous) != 0 ? n : n / 2, 1), 4);
+            if (col.i16(c, cInfantry) < limit) {
+                col.w16(c, cInfantry, limit);
+            }
+            break;
+        }
+        case 3:
+        case 14:
+        case 45:
+            marks = true;
+            break;
+        case 41:
+            remove(8);
+            remove(40);
+            marks = true;
+            clear_hold = true;
+            break;
+        case 8:
+            remove(40);
+            marks = true;
+            clear_hold = true;
+            break;
+        case 40:
+            marks = true;
+            clear_hold = true;
+            break;
+        case 9:  // the new capital: the empire's other colonies drop the item
+            s_.players.w16(own, pCapitalPlanet, planet);
+            for (int k = s_.num_colonies - 1; k >= 0; --k) {
+                if (k != c && col.u8(k, cOwner) == col.u8(c, cOwner)) {
+                    queue_delete_item(col, k, 9);
+                }
+            }
+            break;
+        case 11:
+            st.w8(star, kStarArrivals, st.u8(star, kStarArrivals) & ~(1 << (own & 31)));
+            break;
+        case 13:  // replaces ids 32 and 5, each refunded with its full cost
+            if (has_building(c, 32)) {
+                col.w8(c, cBuildings + 32, 0);
+                treasury_add(own, pick(r_.building_cost, 32));
+            }
+            queue_delete_item(col, c, 32);
+            if (has_building(c, 5)) {
+                col.w8(c, cBuildings + 5, 0);
+                treasury_add(own, pick(r_.building_cost, 5));
+            }
+            queue_delete_item(col, c, 5);
+            break;
+        case 17:  // an effective type 8 planet becomes type 9 (food per farmer follows)
+            if (col.u8(c, cEffectiveType) == 8) {
+                pl.w8(planet, kPlType, 9);
+                pl.w8(planet, kPlFood, pl.u8(planet, kPlFood) + pick(r_.climate_food, 9) - pick(r_.climate_food, 8));
+            }
+            present = false;
+            queue_delete_item(col, c, 44);
+            break;
+        case 23:
+            remove(24);
+            remove(28);
+            clear_hold = true;
+            break;
+        case 24:
+            remove(28);
+            clear_hold = true;
+            break;
+        case 26:
+        case 27:
+        case 28:
+        case 42:
+            clear_hold = true;
+            break;
+        case 37:
+            pl.w8(planet, kPlFood, pl.u8(planet, kPlFood) + 1);
+            pl.w8(planet, kPlFlags, pl.u8(planet, kPlFlags) | 2);
+            present = false;
+            break;
+        case 44: {  // terraforming by the effective type: 2 and 6 by the orbit (inner 3, outer 4, middle a draw)
+            const int t = col.u8(c, cEffectiveType);
+            if (t == 2 || t == 6) {
+                const auto orbit = [&](int k) { return st.i16(star, kStarOrbit0 + 2 * k); };
+                if (orbit(0) == planet || orbit(1) == planet) {
+                    pl.w8(planet, kPlType, 3);
+                } else if (orbit(3) == planet || orbit(4) == planet) {
+                    pl.w8(planet, kPlType, 4);
+                } else {
+                    pl.w8(planet, kPlType, s_.rng.rnd(2) != 1 ? 4 : 3);
+                }
+            } else if (t == 3) {
+                pl.w8(planet, kPlType, 7);
+            } else if (t == 4) {
+                pl.w8(planet, kPlType, 6);
+            } else if (t == 5 || t == 7) {
+                pl.w8(planet, kPlType, 8);
+            }
+            pl.w8(planet, kPlTerraformed, pl.u8(planet, kPlTerraformed) + 1);
+            pl.w8(planet, kPlFood,
+                  pl.u8(planet, kPlFood) + pick(r_.climate_food, pl.u8(planet, kPlType)) - pick(r_.climate_food, t));
+            present = false;
+            break;
+        }
+        case 48: {  // a gas giant (size 4) or else an asteroid field (size 3) of the star becomes a planet
+            int target = -1;
+            int size = 0;
+            for (const int kind : {2, 1}) {
+                for (int k = 4; k >= 0 && target == -1; --k) {
+                    const int q = st.i16(star, kStarOrbit0 + 2 * k);
+                    if (q != -1 && pl.u8(q, 4) == kind) {
+                        target = q;
+                        size = kind == 2 ? 4 : 3;
+                    }
+                }
+                if (target != -1) {
+                    break;
+                }
+            }
+            if (target != -1) {
+                pl.w8(target, 4, 3);
+                pl.w8(target, 6, 1);
+                pl.w8(target, 7, 0);
+                pl.w8(target, 5, size);
+                pl.w8(target, kPlType, 2);
+                const int r = static_cast<int>(s_.rng.rnd(3));
+                pl.w8(target, 0x0A, 2);
+                pl.w8(target, kPlFood, 0);
+                pl.w8(target, 9, r - 1);
+                pl.w8(target, kPlTerraformed, 0);
+                pl.w8(target, 0x0D, pick(r_.size_farms, size));
+                pl.w8(target, kPlFlags, 0);
+                pl.w8(target, 0x0E, pick(r_.size_pop_base, size));
+            }
+            present = false;
+            break;
+        }
+        default:
+            break;
+    }
+    if (present) {
+        col.w8(c, cBuildings + id, 1);
+    }
+    if (marks) {
+        recalc_star_marks(st, pl, col, s_.players, star);
+        if (id == 45) {
+            s_.effects.push_back({EffectKind::fleet_etas, c, own});
+        }
+    }
+    if (clear_hold) {
+        st.w8(star, kStarBlockadeMark, 0);
+    }
+}
+
 // Turn step 4: the colony adds its production surplus to the stored progress of the first queue item; when the cost is
 // reached the item is completed (buildings, freighters, spies, special pops; ships are not modelled) and the cost taken
 // off. Queue editing, building effects and messages are listed in the effects only.
@@ -429,6 +697,9 @@ void Economy::apply_production(int c, bool spy_added) {
         col.w16(c, cBuilt, kQueueHousing);
         col.w16(c, cQueue0, kQueueNone);
         s_.effects.push_back({EffectKind::fix_queue, c, 0});
+        if (building_routines_) {
+            close_queue_gaps(c);
+        }
         return;
     }
     int progress = col.i16(c, cProgress) + col.i16(c, cCarry);
@@ -444,6 +715,9 @@ void Economy::apply_production(int c, bool spy_added) {
         bool refund = false;
         if (qs > 0 && qs < 0x31) {
             s_.effects.push_back({EffectKind::add_building, c, qs});
+            if (building_routines_) {
+                add_building(c, qs);
+            }
             treasury_add(own, s16(r_.building_upkeep[static_cast<std::size_t>(qs)]));
             if (col.i16(c, cQueue1) == -10) {
                 s_.notes.emplace_back("completion of a repeated building is not modelled");
@@ -484,6 +758,9 @@ void Economy::apply_production(int c, bool spy_added) {
         }
         progress -= cost;
         s_.effects.push_back({EffectKind::fix_queue, c, 0});
+        if (building_routines_) {
+            close_queue_gaps(c);
+        }
         if (col.i16(c, cQueue0) == -1 && col.u8(c, cAutobuild) != 0) {
             s_.effects.push_back({EffectKind::autobuild, c, 0});
         }

@@ -755,7 +755,7 @@ creation routine writes them, so the layout is certain.
 | +0x76 | 5 x u8 | `damaged_specials` | bit set = the special named by the same bit of `specials` is damaged (a special works when its bit is in `specials` and not here) |
 | +0x7B / +0x7D | u16 | `armor_damage`, `structure_damage` | damage taken (the combat record's armour points = armour maximum - `armor_damage`, structure damage copied, kept below the structure) |
 | +0x7F | u8 | `ai_task` | AI planner task of the ship (0 none; 3 and 7 seen on moving ships of the AI, 1, 4, 6 tested by the planner: 4 marks ships grouped for the move) (static) |
-| +0x80 | u8 | `new_this_turn` | 1 when the ship was just completed; the turn pass clears it for AI empires, a ship with it set does not count as a user of command points (static) |
+| +0x80 | u8 | `new_this_turn` | 1 when the ship was just completed; a ship with it set does not count as a user of command points. For computer empires the end of turn step 31 clears it on every ship (0x100828), so the second colony pass (step 34) already counts the new ship (verified 2026-12-17, #192: a remake without the clear saved command points used one lower); a human's flag stays until the human's report of the new ships (0xFE793, static). 0 in every save of the corpus |
 
 ### Player record (0xEA9)
 

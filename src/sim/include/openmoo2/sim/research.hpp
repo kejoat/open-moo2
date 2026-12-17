@@ -9,6 +9,7 @@
 // slot (ids 0..82), an app one concrete technology (ids 0..211); texts never appear, only ids.
 #include <array>
 #include <cstdint>
+#include <functional>
 #include <optional>
 #include <vector>
 
@@ -49,6 +50,10 @@ struct ResearchState {
     ResearchOptions options{};
     Rng rng{};
     std::vector<ResearchEffect> effects{};
+    // Called where a gained app recomputes the design lists (the effect is recorded as well). The original updates the
+    // empire's ship designs right there, before the rest of the gain (an AI draws its design rolls, then a
+    // Random_research reveal draws): a caller that owns the designs sets it to keep that draw order (#192).
+    std::function<void(int player)> on_design_lists{};
 };
 
 class Research {
@@ -128,7 +133,12 @@ private:
     [[nodiscard]] int kind_bonus(int player, int kind, int app, int w) const;
     void set_u8(int p, int off, int v) { s_.players.w8(p, off, v); }
     [[nodiscard]] bool is_special_field(int f) const;
-    void effect(ResearchEffectKind kind, int player, int value) { s_.effects.push_back({kind, player, value}); }
+    void effect(ResearchEffectKind kind, int player, int value) {
+        s_.effects.push_back({kind, player, value});
+        if (kind == ResearchEffectKind::recalc_design_lists && s_.on_design_lists) {
+            s_.on_design_lists(player);
+        }
+    }
     [[nodiscard]] int u8(int p, int off) const { return s_.players.u8(p, off); }
     [[nodiscard]] int field_state(int p, int f) const { return s_.players.u8(p, 0xC4 + f); }
     [[nodiscard]] int app_state(int p, int a) const { return s_.players.u8(p, 0x117 + a); }

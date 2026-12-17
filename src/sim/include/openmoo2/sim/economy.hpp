@@ -45,6 +45,7 @@ enum class EffectKind : std::uint8_t {
     delete_obsolete_planets,
     ship_completion,
     delete_from_queue,
+    fleet_etas,  // building id 45 completed: the travel times of the other empires' fleets (value = the owner)
 };
 struct Effect {
     EffectKind kind{};
@@ -104,6 +105,17 @@ public:
     // With the routine on (the turn loop), a finished spy joins the empire's pool; without it, `spy_added` decides (the
     // oracle checks of the production step set it per case).
     void use_spy_routine(bool on) noexcept { spy_routine_ = on; }
+    // With the routines on (the turn loop), a completed building runs the original's building routine (`add_building`)
+    // and every completion closes the queue's gaps (`close_queue_gaps`); off, both stay effects only (the routine
+    // oracle of the production step stubs them, so its checks run with them off).
+    void use_building_routines(bool on) noexcept { building_routines_ = on; }
+    // The building routine of a completed building (0x13FD9): the presence byte (not for ids 17, 37, 44, 48, which
+    // change the planet instead), and per id the buildings and queue items it replaces (with a refund for id 13), the
+    // capital, the ground units, the planet changes (terraforming and building a planet draw numbers) and the star
+    // marks.
+    void add_building(int c, int id);
+    // Production queue: empty slots are closed up (each from the slot on, once), then leading repeat markers dropped.
+    void close_queue_gaps(int c);
 
     // ---- lookups ----
     [[nodiscard]] int planet_of(int c) const { return s_.colonies.i16(c, 2); }
@@ -218,6 +230,14 @@ private:
     std::string name_format_{};
     std::string name_format_short_{};
     bool spy_routine_ = false;
+    bool building_routines_ = false;
 };
+
+// Removes every queue slot of colony `c` that holds `item` (0xB206F; building items): the slots behind move up, the
+// last becomes empty, again while the moved-up item is a repeat marker.
+void queue_delete_item(RecordTable& colonies, int c, int item);
+// The summary masks of a star rebuilt from the colonies in its orbits (0xE5296: +0x38 colonised, +0x39, +0x3B..+0x40).
+void recalc_star_marks(RecordTable& stars, const RecordTable& planets, const RecordTable& colonies,
+                       const RecordTable& players, int star);
 
 }  // namespace openmoo2::sim
