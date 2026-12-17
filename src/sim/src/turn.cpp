@@ -61,12 +61,13 @@ const std::array<StepInfo, kTurnStepCount> kSteps = {{
      "battles (#187): targets, the auto-resolve battle on the campaign tables, retreats, discoveries; the tactical "
      "battle and the human's choice are hooks; the attack on a beaten colony, colony destruction and the recalculation "
      "after a lost defence building are not ported"},
-    {26, "fn_determine_event", K::partial,
-     "the pickers of other subsystems (tech, fleet, maximum population) are hooks the loop does not set yet (#192)"},
+    {26, "fn_determine_event", K::ported,
+     "with the technology picker, the fleet picker (its draw and the arrivals) and the maximum population (#210)"},
     {27, "leader_crew_training_step", K::ported, "crew experience of the empire's ships (#141)"},
     {28, "event_turn_effects", K::partial,
-     "the slots are ported; the effects on other subsystems (tech gains, recalculations, relations, losses) are "
-     "effects the loop does not apply yet (#192)"},
+     "the effects run where the original calls them (technology gain with the design update, research completion, "
+     "colony recalculation, queue item, relations, lost leader and ship; #210); colony damage, monster arrival, colony "
+     "death and the ship lost in flight (kind 26) are not ported (notes)"},
     {29, "supply_recall_pass", K::ported, "recall of ships beyond supply range (#139)"},
     {30, "econ_colony_pass", K::ported, "first pass"},
     {31, "turn_player_economy_step", K::partial,
@@ -621,6 +622,227 @@ void with_research_designs(Ctx& c, Fn fn) {
     st.on_design_lists = nullptr;
 }
 
+// ---- the event steps (26 creation, 28 effects; docs/re/events.md "In the turn loop", #210) ----
+// The event world holds the loop's tables and generator while an event step runs; a call into another subsystem gets
+// them back for its scope.
+class EventLendBack {
+public:
+    explicit EventLendBack(TurnState& ts) : ts_(ts) {
+        swap();
+        ts_.rng = ts_.event_world.rng;
+    }
+    EventLendBack(const EventLendBack&) = delete;
+    EventLendBack& operator=(const EventLendBack&) = delete;
+    ~EventLendBack() {
+        ts_.event_world.rng = ts_.rng;
+        swap();
+    }
+
+private:
+    void swap() {
+        EventWorld& w = ts_.event_world;
+        std::swap(w.events, ts_.events);
+        std::swap(w.players, ts_.players);
+        std::swap(w.colonies, ts_.colonies);
+        std::swap(w.planets, ts_.planets);
+        std::swap(w.stars, ts_.stars);
+        std::swap(w.ships, ts_.ships);
+        std::swap(w.leaders, ts_.leaders);
+    }
+    TurnState& ts_;
+};
+
+// The technologies an event of kind 0 offers (0x58853): the strongest beam weapon of all empires (by top damage; the
+// weapon of field 0x4A counts as weapon 10) and the best shield of all empires. The victim gets the beam weapon of a
+// non-special field whose top damage is at most 50 above that weapon's (the closest, the strongest itself counting as
+// a gap of 1), unless it knows it, and the shield unless it knows it. No draws.
+std::vector<int> event_tech_choices(const RecordTable& players, int num_players, const DesignRules& d,
+                                    const CombatRules& combat, int victim) {
+    constexpr int kTechKnown = 0x117, kSpecialField = 0x4A, kMaxGap = 0x32, kNoGap = 200;
+    const TechLookups tech(players, d, combat);
+    const auto row = [&d](int w) -> const auto& { return d.weapon[static_cast<std::size_t>(w)]; };
+    const auto top = [&row](int w) { return static_cast<int>(static_cast<std::int16_t>(row(w)[5])); };
+    const auto app = [&row](int w) { return static_cast<int>(row(w)[0]); };
+    const auto field = [&d](int a) {
+        return a >= 0 && a < kResearchApps ? static_cast<int>(d.app_field[static_cast<std::size_t>(a)]) : -1;
+    };
+    const auto known = [&players, victim](int a) { return players.u8(victim, kTechKnown + a) == 3; };
+    int best_shield = 0;
+    int best_beam = 3;
+    for (int p = 0; p < num_players; ++p) {
+        best_shield = std::max(best_shield, tech.shield(p));
+        const int b = tech.beam(p);
+        if (top(b) > top(best_beam)) {
+            best_beam = b;
+        }
+    }
+    const int shield_app = static_cast<int>(d.shield[static_cast<std::size_t>(best_shield)][0]);
+    if (field(app(best_beam)) == kSpecialField) {
+        best_beam = 10;
+    }
+    int gap = kNoGap;
+    int pick = -1;
+    for (int i = 1; i < 0x28; ++i) {
+        if (row(i)[1] != 0 || field(app(i)) == kSpecialField) {
+            continue;
+        }
+        const int diff = static_cast<std::int16_t>(top(i) - top(best_beam));
+        if (diff < 0 || diff > gap || diff > kMaxGap || known(app(i))) {
+            continue;
+        }
+        pick = i;
+        gap = i == best_beam ? 1 : diff;
+    }
+    std::vector<int> out;
+    if (gap < kNoGap && pick >= 0) {
+        out.push_back(app(pick));
+    }
+    if (!known(shield_app)) {
+        out.push_back(shield_app);
+    }
+    return out;
+}
+
+// The fleet an event of kind 28 sends on at once (0x100519): one of the victim's ships in flight that is not one turn
+// from its goal is picked (reservoir draw, ship slots from the highest), then every ship of the victim flying with it
+// (same position, goal and speed) arrives at the goal. {found, ships arrived, goal star}.
+std::array<int, 3> event_fleet_pick(Ctx& c, int victim) {
+    TurnState& ts = c.ts;
+    constexpr int kOwner = 0x63, kMode = 0x64, kTrip = 0x65, kX = 0x67, kY = 0x69, kSpeed = 0x6C, kLeft = 0x6D;
+    EventLendBack back(ts);
+    int pick = -1;
+    int n = 0;
+    for (int s = ts.num_ships - 1; s >= 0; --s) {
+        if (ts.ships.i8(s, kOwner) == victim && ts.ships.u8(s, kMode) == 1 && ts.ships.u8(s, kLeft) != 1) {
+            ++n;
+            if (ts.rng.rnd(static_cast<std::uint32_t>(n)) == 1) {
+                pick = s;
+            }
+        }
+    }
+    if (pick < 0) {
+        return {0, 0, 0};
+    }
+    const int trip = ts.ships.i16(pick, kTrip);
+    const int x = ts.ships.i16(pick, kX);
+    const int y = ts.ships.i16(pick, kY);
+    const int dest = trip - 500;
+    int count = 0;
+    with_movement(c, [&](Movement& m) {
+        const RecordTable& sh = ts.movement_shell.ships;
+        for (int s = ts.num_ships - 1; s >= 0; --s) {
+            if (sh.i8(s, kOwner) == victim && sh.u8(s, kMode) == 1 && sh.i16(s, kX) == x && sh.i16(s, kY) == y &&
+                sh.i16(s, kTrip) == trip && sh.u8(s, kSpeed) == sh.u8(pick, kSpeed)) {
+                m.arrive(s, dest);
+                ++count;
+            }
+        }
+        return true;
+    });
+    return {1, count, dest};
+}
+
+// Applies one effect of the event code where the original calls the other subsystem.
+void apply_event_effect(Ctx& c, const EventEffect& e) {
+    TurnState& ts = c.ts;
+    const auto v = [&e](std::size_t i) { return i < e.v.size() ? static_cast<int>(e.v[i]) : 0; };
+    switch (e.kind) {
+        case EventEffectKind::gain_tech: {
+            // The tech gain (0xE4204) with the empire's design update inside (an AI's design draws).
+            EventLendBack back(ts);
+            with_research_designs(c, [&c, &v](Research& r) {
+                if (!r.gain_app(v(0), v(1))) {
+                    c.fail("research", "a technology gain the original would not leave");
+                }
+            });
+            break;
+        }
+        case EventEffectKind::research_complete: {
+            EventLendBack back(ts);
+            with_research_designs(c, [&c, &v](Research& r) {
+                if (!r.complete_field(v(0), v(1), v(2))) {
+                    c.fail("research", "a research completion the original would not leave");
+                }
+            });
+            break;
+        }
+        case EventEffectKind::recalc: {
+            // One colony recalculated (0xE2A70): colony step, the owner's food shipping and sums.
+            EventLendBack back(ts);
+            with_ai(c, [&v](Ai& ai) { ai.colony_calculation(v(0)); });
+            break;
+        }
+        case EventEffectKind::planet_changed:
+            queue_delete_item(ts.event_world.colonies, v(0), v(1));
+            break;
+        case EventEffectKind::relation: {
+            EventLendBack back(ts);
+            with_diplomacy(c, [&v](Diplomacy& d) { d.relation_event(v(0), v(1), v(2), v(3)); });
+            break;
+        }
+        case EventEffectKind::leader_lost: {
+            EventLendBack back(ts);
+            with_movement(c, [&v](Movement& m) {
+                m.leader_dismiss(v(0));
+                return true;
+            });
+            break;
+        }
+        case EventEffectKind::ship_lost: {
+            EventLendBack back(ts);
+            with_movement(c, [&v](Movement& m) {
+                m.remove_ship(v(0));
+                return true;
+            });
+            break;
+        }
+        case EventEffectKind::damage:
+            ts.notes.emplace_back("an event damaged colony " + std::to_string(v(1)) +
+                                  ": the colony damage routine is not ported, no damage applied");
+            break;
+        case EventEffectKind::spawn_monster:
+            ts.notes.emplace_back("an event brings a monster of type " + std::to_string(v(0)) + " to star " +
+                                  std::to_string(v(1)) + ": the monster spawn is not ported");
+            break;
+        case EventEffectKind::colony_dies:
+            ts.notes.emplace_back("colony " + std::to_string(v(0)) + " dies in an event: not ported");
+            break;
+        case EventEffectKind::ship_lost_of:
+            ts.notes.emplace_back("empire " + std::to_string(v(0)) +
+                                  " loses a ship in flight to an event: not ported (its pick draws are missing)");
+            break;
+        case EventEffectKind::tech_choices:
+        case EventEffectKind::max_pop:
+        case EventEffectKind::fleet_pick:
+            break;  // records of the hooks
+    }
+}
+
+void event_step(Ctx& c, bool create) {
+    TurnState& ts = c.ts;
+    EventHooks& h = ts.event_world.hooks;
+    h.tech_choices = [&c](int victim) {
+        return event_tech_choices(c.ts.event_world.players, c.ts.num_players, c.r.design, c.r.combat, victim);
+    };
+    h.fleet_pick = [&c](int victim) { return event_fleet_pick(c, victim); };
+    h.max_pop = [&c](int col, int player) {
+        EventLendBack back(c.ts);
+        const int planet = c.ts.colonies.i16(col, 2);
+        int mp = 0;
+        with_economy(c, [&](Economy& e) { mp = e.max_population(planet, player); });
+        return mp;
+    };
+    h.apply = [&c](const EventEffect& e) { apply_event_effect(c, e); };
+    with_events(c, [create](Events& e) {
+        if (create) {
+            e.determine_event();
+        } else {
+            e.turn_effects();
+        }
+    });
+    h = EventHooks{};
+}
+
 void player_economy_step(Ctx& c) {
     TurnState& ts = c.ts;
     for (int p = ts.num_players - 1; p >= 0 && c.rep.ok; --p) {
@@ -1095,10 +1317,10 @@ TurnReport run_turn(TurnState& ts, const TurnRules& rules, const TurnHooks& hook
                     absorb_pass(c);
                     break;
                 case kStepDetermineEvent:
-                    with_events(c, [](Events& e) { e.determine_event(); });
+                    event_step(c, true);
                     break;
                 case kStepEventTurnEffects:
-                    with_events(c, [](Events& e) { e.turn_effects(); });
+                    event_step(c, false);
                     break;
                 case kStepEconColonyPass:
                 case kStepEconColonyPassSecond:

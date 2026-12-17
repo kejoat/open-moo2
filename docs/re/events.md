@@ -162,3 +162,26 @@ leaves the event code is an `EventEffect` (recalculate a colony, gain a tech, re
 **Tests.** `tests/sim/events_test.cpp` replays generated cases (`events_cases.inc`, written by `original/tools/events_unit_cases.py`:
 40 invented worlds, about 3,900 operations, about 400 created events over every kind) with fixed stand-ins for the hooks on both sides, and
 has a negative control. Data-gated: [`council.md`](council.md) "C++ port".
+
+## In the turn loop (issue #210)
+
+`sim::run_turn` runs step 26 (creation) and step 28 (effects) with the hooks set and the effects applied in place, so the
+draws of the other subsystems come in the original's order (an AI's design rolls inside a technology gain of kind 0, the
+fleet picker's draw inside the creation):
+
+| Hook / effect | Original | In the loop |
+|---|---|---|
+| technology picker | 0x58853 (no draws) | over all empires: the best shield and the strongest beam weapon (top damage; a weapon of field 0x4A counts as weapon 10). Offered: the beam weapon of a field other than 0x4A whose top damage is 0..50 above that weapon's, the closest gap wins (later weapons win ties; the strongest weapon itself counts as gap 1), unless the victim knows it; then the best shield unless the victim knows it. Kind 0 needs at least one. |
+| fleet picker | 0x100519 | the victim's ships in flight (mode 1) that are not one turn from their goal, ship slots from the highest, reservoir pick `rnd(k)`; every ship of the victim in flight with the same position, goal and speed byte +0x6C arrives at the goal at once (0xFFDDA). Result: found, number of ships, goal star. |
+| maximum population | 0xE0B4F | `Economy::max_population` of the colony's planet for the victim |
+| technology gain | 0xE4204 | `Research::gain_app` with the empire's design update inside (as in step 31) |
+| research completion | 0xE4410 | `Research::complete_field(empire, field, 1)` with the design update inside |
+| colony recalculation | 0xE2A70 | colony step, the owner's food shipping with the colony, the owner's sums (`Ai::colony_calculation`) |
+| queue item | 0xB206F | `queue_delete_item` (kind 1 removes item 0x2C) |
+| relation event | 0x4E3B5 | `Diplomacy::relation_event(amount, victim, target, 0)` |
+| lost leader / ship | 0x941C6 / 0xA163A | `Movement::leader_dismiss` / `Movement::remove_ship` |
+| colony damage, monster arrival, colony death, ship lost in flight (kind 26, 0x100618: a reservoir draw, the officer moves to another ship of the fleet) | | not ported: a note each; the damage answer is all zero |
+
+Verified (2026-12-17, 1.31 EN): the recorded original turn from the no-contact save `oN-t55` (an AI empire gets an event of
+kind 0) matches the C++ loop draw for draw in every step (`turn_parity_test`, the 86 design rolls in step 28), and the AI
+lockstep of that turn is byte-equal (players, ships, leaders). Unit test: `tests/sim/turn_test.cpp` (kinds 0 and 6 in step 28).

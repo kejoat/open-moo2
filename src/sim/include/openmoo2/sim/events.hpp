@@ -63,6 +63,9 @@ struct EventHooks {
     std::function<std::array<int, 3>(int)> fleet_pick{};  // {found (0 = none), a, b}
     std::function<int(int, int)> max_pop{};               // (colony, empire) -> maximum population
     std::function<std::vector<std::uint8_t>(const std::vector<std::uint8_t>&)> damage{};  // request -> 0x49 byte answer
+    // Called with every effect right where the original calls the other subsystem (the turn loop applies it there, so
+    // its draws come in the original's order); empty = the effects are only recorded.
+    std::function<void(const EventEffect&)> apply{};
 };
 
 struct EventWorld {
@@ -142,7 +145,13 @@ private:
     std::vector<std::uint8_t> apply_damage(int which, int colony);
     void quake_step(int k);
     void recalc(int colony) { push(EventEffectKind::recalc, {colony}); }
-    void push(EventEffectKind k, std::vector<std::int32_t> v) { w_.effects.push_back({k, std::move(v)}); }
+    void push(EventEffectKind k, std::vector<std::int32_t> v) {
+        w_.effects.push_back({k, std::move(v)});
+        if (w_.hooks.apply) {
+            const EventEffect e = w_.effects.back();
+            w_.hooks.apply(e);
+        }
+    }
 
     [[nodiscard]] int st(int k) const { return w_.events.u8(k, 1); }
     [[nodiscard]] int subj(int k) const { return w_.events.u8(k, 0); }

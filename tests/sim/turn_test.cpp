@@ -279,3 +279,32 @@ TEST_CASE("turn: a colony ship that arrives with a colonise order waits for the 
     CHECK(t.ships.u8(0, 0x64) == 0);
     CHECK(t.ships.u16(0, 0x24) == 1);
 }
+
+TEST_CASE("turn: the event effects reach the other subsystems in step 28 (#210)", "[sim][turn]") {
+    const TurnRules rules = classic_rules();
+    TurnState t = empty_state();
+    t.num_players = 2;
+    t.players.w8(0, 0x28, 100);  // empire 0 human, empire 1 a computer empire
+    // Slot 0 (a technology found) new for empire 1 with two technologies, slot 6 (money) new for empire 0.
+    t.events.w8(0, 0, 1);
+    t.events.w8(0, 1, 1);
+    t.events.w16(0, 3, 5);
+    t.events.w16(0, 5, 7);
+    t.events.w8(6, 0, 0);
+    t.events.w8(6, 1, 1);
+    t.events.w16(6, 3, 300);
+    TurnHooks hooks;
+    for (int s = 1; s <= kTurnStepCount; ++s) {
+        if (s != kStepEventTurnEffects) {
+            hooks.replace[static_cast<std::size_t>(s)] = [](TurnState&) {};
+        }
+    }
+    const TurnReport rep = run_turn(t, rules, hooks);
+    REQUIRE(rep.ok);
+    CHECK(t.players.u8(1, 0x117 + 5) == 3);
+    CHECK(t.players.u8(1, 0x117 + 7) == 3);
+    CHECK(t.players.u8(1, 0x323) == 1);  // the gain flag of the technology gain
+    CHECK(t.players.u32(0, 0x32) == 300);
+    CHECK(t.events.u8(0, 1) == 5);
+    CHECK(t.events.u8(6, 1) == 5);
+}
