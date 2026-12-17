@@ -34,7 +34,7 @@ naming), [`open-decisions.md`](open-decisions.md) sections 0 and 0.1. Code: `src
 
 Ids use `[a-z0-9_-]` words as in [`../re/original-bugs.md`](../re/original-bugs.md) section 4 (the source of the
 `fix.*` list and the proposed Recommended flags; the flags stay proposals until the owner decides). 37 entries today,
-sorted by id in `src/sim/src/rule_options.cpp`:
+sorted by id in `src/sim/src/rule_options.cpp` (45 with the map generator options below):
 
 - **Fixes of the original-bugs list** (endless loops L1-L8, undefined values U1-U9, logic bugs B1-B9, quirks Q1-Q5):
   `fix.research.*`, `fix.movement.endless_trip`, `fix.design.*`, `fix.ai.*`, `fix.galaxy.*`, `fix.combat.*`,
@@ -46,10 +46,42 @@ sorted by id in `src/sim/src/rule_options.cpp`:
   B6-B8): `opt.view.cloaked_ships_stay_hidden`, `opt.tech.cloak_expires_for_all_players`,
   `opt.combat.special_destroys_with_initiative`, `opt.newgame.extra_tech_age_and_cluster_size`.
 
-**Implemented:** `fix.popup.colony_ship_count` only. With it off (Classic "None", Remake all off) the star system
+## Map generator options (`opt.galaxy.*`, issue #169)
+
+Remake only, off by default, **in no preset** (they are game setup, not enhancements: Remake "Recommended" takes every
+fix plus the options whose `recommended` flag is set, and these have it clear), fixed before the game starts in the
+Rules window ("Rule changes" page) and stored in the save sidecar like any option. Code: `GalaxyOptions` in
+`src/sim/include/openmoo2/sim/galaxy_generator.hpp` (a member of `GalaxySettings`), applied in
+`src/sim/src/galaxy_generator.cpp`; `galaxy_options_from(ids)` maps the enabled ids, `app/src/new_game.cpp` passes the
+session's list. With all off the generator is the 1.31 one exactly (same draws, same order; the parity tests and the
+vanilla guarantee run with that). An option that is on removes or adds draws, so the galaxy of a seed differs from
+the same seed without it: that is intended and not a parity matter.
+
+| Id | Effect (1.31 behaviour first) | How |
+|---|---|---|
+| `opt.galaxy.no_black_holes` | black hole stars appear in every galaxy; none | the class weight of the black hole is 0 for every class pick (also the home re-rolls) |
+| `opt.galaxy.no_nebulae` | up to four nebulae; none | the nebula count is 0 (no draw), so the nebula steps and the black-hole-in-nebula step do nothing |
+| `opt.galaxy.no_orion` | star 0 is the Orion system with its guardian; no Orion system, star 0 stays an ordinary star | the Orion step is skipped (no draws, no guardian ship). The council Orion bonus and the Orion score are not adapted yet: they read star 0's planet |
+| `opt.galaxy.no_space_monsters` | the difficulty rolls space monsters; none | the monster count is not increased (the rolls stay) |
+| `opt.galaxy.no_splinter_worlds` | planets with a splinter colony special; none | the special is excluded from the weighted pick (also for monster-guarded planets) |
+| `opt.galaxy.no_wormholes` | wormhole pairs; none | the wormhole special is excluded from the pick, so none is counted or placed |
+| `opt.galaxy.rich_neighbour_planet` | the planet that a home is guaranteed within 4 parsecs can be small and poor; its first planet becomes at least large and mineral rich | after the neighbour step (found or created), the nearest non-home star with a planet within 4 parsecs gets size >= large, minerals >= rich, gravity and farms from the tables; no draws |
+| `opt.galaxy.richer_home_systems` | a home system gets planets in at most 3 attempts (can end with 2); attempts continue until it has 4 planets | the attempt loop of the home planet step runs until 4 planets exist (bounded at 60 attempts) |
+
+The first six are the 1.40b23 start switches ("no wormholes / black holes / nebulae / Orion / splinter worlds", plus the
+monster switch of the community map generator list) re-derived from our own generator model; the last two are
+modelled on its "stronger neighbour planets" and "home planets 2-5" switches in a simplified form (one option each;
+values other than "4 planets" and the four separate strength switches are not offered). **Extending to larger
+galaxies and more players (#163):** more options are further fields of `GalaxyOptions` and entries
+`opt.galaxy.<name>`; numeric choices (star count, player count) are not boolean options and will be new-game settings
+next to galaxy size, handled in `NewGameSettings`/`GalaxyRules` (the size table is data), not here.
+Tests: `tests/sim/galaxy_generator_test.cpp` ("galaxy options: ..."), one per option on synthetic seeds, each also
+proving that the feature exists without the option; `tests/sim/rule_options_test.cpp`.
+
+**Implemented:** `fix.popup.colony_ship_count` and the eight `opt.galaxy.*` options. With it off (Classic "None", Remake all off) the star system
 popup sets `PopupOptions::colony_ship_stack_leftover` (the original's leftover number in the plural colony ship line);
 on = the real count (`app.cpp`, reads the option from the session sidecar). All others are stubs (greyed in the
-window, in no preset). The optional 1.40b23 start switches (no wormholes, droids ...) are not registered: undecided.
+window, in no preset). The other optional 1.40b23 start switches (droids, no housing, no reports, no scanning, race points 10-14) are not registered: undecided.
 
 ## How to add an option
 

@@ -49,6 +49,28 @@ struct RaceTraits {
     bool tech_grav = false;
 };
 
+// Remake map generator options (`opt.galaxy.*`, docs/design/rule-options.md). All false = the 1.31 generator exactly
+// (the same draws in the same order); an option that is on changes the draws too, so the galaxy of a seed differs.
+// New options (also the ones of larger galaxies and more players, #163) are added here and in galaxy_options_from.
+struct GalaxyOptions {
+    bool no_wormholes = false;           // no wormhole pairs
+    bool no_black_holes = false;         // no black hole stars
+    bool no_nebulae = false;             // no nebulae
+    bool no_orion = false;               // no Orion system (star 0 stays an ordinary star)
+    bool no_splinter_worlds = false;     // no splinter colony specials
+    bool no_space_monsters = false;      // no space monsters (guarded systems)
+    bool rich_neighbour_planet = false;  // the planet near each home is at least large and mineral rich
+    bool richer_home_systems = false;    // every home system is guaranteed 4 planets instead of 3 attempts
+
+    [[nodiscard]] bool any() const noexcept {
+        return no_wormholes || no_black_holes || no_nebulae || no_orion || no_splinter_worlds || no_space_monsters ||
+               rich_neighbour_planet || richer_home_systems;
+    }
+};
+
+// The generator options a list of enabled rule option ids switches on (other ids are ignored).
+[[nodiscard]] GalaxyOptions galaxy_options_from(const std::vector<std::string>& enabled_rule_options);
+
 struct GalaxySettings {
     std::uint32_t seed = 0;  // the galaxy seed
     std::uint8_t size = 1;   // 0 small .. 3 huge
@@ -58,6 +80,7 @@ struct GalaxySettings {
     std::uint8_t tech = 1;               // start option: 0 pre-warp, 1 average, 2 advanced (extra colonies)
     std::vector<RaceTraits> races{};     // one per player; empty = plain traits
     std::vector<std::int8_t> leaders{};  // state byte of the 67 leaders before the step, -1 = free; empty = all free
+    GalaxyOptions options{};             // Remake options; default = the original generator
 };
 
 struct GeneratedStar {
