@@ -161,3 +161,34 @@ TEST_CASE("app: the end-of-game checks find a game without a human empire over (
     REQUIRE(app::end_turn(g.session).empty());
     CHECK(hooked);
 }
+
+TEST_CASE("app: a game-ending turn leaves the outcome and the score numbers for the end screens (#207)",
+          "[app][turn][endgame]") {
+    Game g;
+    setup(g, "openmoo2-end-turn-ending");
+    REQUIRE(app::open_galaxy_map(g.options, g.session));
+    CHECK_FALSE(g.session.game_end.has_value());
+    REQUIRE(app::end_turn(g.session).empty());
+    REQUIRE(g.session.game_end.has_value());
+    const app::GameEnd& end = *g.session.game_end;
+    CHECK(end.over);
+    // No human left: the loser clip, the score of the empire whose turn it was.
+    REQUIRE(end.ending.has_value());
+    CHECK(*end.ending == ui::EndingCase::no_human_left);
+    REQUIRE_FALSE(end.score_empires.empty());
+    CHECK(end.score_empires.front() == end.score_empire);
+    CHECK(g.session.end_scores.size() == end.score_empires.size());
+    CHECK(g.session.end_scores.front().empire == end.score_empire);
+    // The synthetic data folder lacks the end screens' pictures: an error naming the file, and the outcome is consumed.
+    auto flow = app::open_end_of_game(g.session, {});
+    REQUIRE_FALSE(flow.has_value());
+    CHECK_FALSE(flow.error().empty());  // the synthetic data folder has no SCORE.LBX
+    CHECK_FALSE(g.session.game_end.has_value());
+}
+
+TEST_CASE("app: the end screens refuse a game that is not over", "[app][turn][endgame]") {
+    app::Session session;
+    auto flow = app::open_end_of_game(session, {});
+    REQUIRE_FALSE(flow.has_value());
+    CHECK(flow.error().find("not over") != std::string::npos);
+}

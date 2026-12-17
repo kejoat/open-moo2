@@ -1,0 +1,105 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+#pragma once
+// The galactic council (docs/re/council.md, docs/re/council-screens.md, issue #207): the chamber with the voters at
+// their seats and the two candidates, the opening statements, the human's vote (a menu of the two candidates and
+// abstaining), the count and, when a candidate wins, the answer (accept or refuse the ruling). Texts are the player's
+// own (JIMTEXT messages as formats, the leaders' names); pictures from COUNCIL.LBX.
+// **Not exact yet:** the layout is read from the original's drawing routine but not compared with captures; the menu
+// boxes are the remake's own plain panels, and the speaking animation of the voters is not played.
+#include <array>
+#include <cstdint>
+#include <functional>
+#include <memory>
+#include <optional>
+#include <string>
+#include <vector>
+
+#include "openmoo2/core/expected.hpp"
+#include "openmoo2/formats/palette_entry.hpp"
+#include "openmoo2/render/sprite.hpp"
+#include "openmoo2/render/text.hpp"
+#include "openmoo2/sim/council_view.hpp"
+#include "openmoo2/ui/assets.hpp"
+#include "openmoo2/ui/screen.hpp"
+
+namespace openmoo2::ui {
+
+// COUNCIL.LBX entries (docs/re/council-screens.md): 0 palette, 1 the chamber (640 x 480, 10 frames), then per race r
+// and seat k: speaking head r * 6 + 2 + k (77 x 94, 10 frames), idle head r * 6 + 0x50 + k, and per candidate side the
+// banner 0x9E + 2 r + side (206 x 255, 10 frames).
+inline constexpr std::size_t kCouncilPalette = 0, kCouncilChamber = 1, kCouncilSpeaking = 2, kCouncilIdle = 0x50,
+                             kCouncilBanner = 0x9E;
+inline constexpr std::size_t kCouncilSeats = 6;
+// Seat positions (x, y) of the six voters, in list order.
+inline constexpr std::array<std::array<std::int32_t, 2>, kCouncilSeats> kCouncilSeatAt{
+    {{44, 96}, {520, 100}, {143, 148}, {444, 149}, {215, 169}, {377, 168}}};
+inline constexpr std::array<std::int32_t, 2> kCouncilBannerAt{115, 225};  // + 205 for the second candidate
+// JIMTEXT message numbers.
+inline constexpr std::size_t kJimOpening = 0x0F, kJimSpeech = 0x10, kJimVoted = 0x11, kJimAbstained = 0x12,
+                             kJimResult = 0x13, kJimNoResult = 0x14, kJimRefused = 0x15, kJimVoteTitle = 0x17,
+                             kJimYou = 0x18, kJimAbstain = 0x19, kJimAnswerTitle = 0x1A, kJimAccept = 0x1B,
+                             kJimRefuse = 0x1C;
+
+struct CouncilArt {
+    std::optional<formats::PalettePart> palette{};
+    std::shared_ptr<const render::Sprite> chamber{};
+    std::array<std::shared_ptr<const render::Sprite>, kCouncilSeats> idle{};
+    std::array<std::shared_ptr<const render::Sprite>, 2> banner{};
+    std::shared_ptr<const render::FontSet> fonts{};
+    // JIMTEXT messages by number (formats with %s and %d).
+    std::vector<std::string> text{};
+    [[nodiscard]] const std::string& message(std::size_t n) const;
+};
+
+[[nodiscard]] Expected<std::shared_ptr<const CouncilArt>, std::string> load_council_art(Assets& assets,
+                                                                                        const sim::CouncilView& view);
+
+enum class CouncilStage : std::uint8_t {
+    opening,      // the chairman opens the meeting; a click goes on
+    speech,       // the candidates' statements
+    vote_menu,    // the human chooses: first candidate, second candidate or abstain
+    vote_cast,    // what he voted; a click shows the count
+    result,       // a candidate has two thirds; the answer menu follows
+    answer_menu,  // accept or refuse the ruling
+    no_result,    // nobody has two thirds
+    finished
+};
+
+struct CouncilState {
+    CouncilStage stage = CouncilStage::opening;
+    int vote = 2;    // 0 first candidate, 1 second, 2 abstain
+    int answer = 0;  // 0 accept, 1 refuse
+    sim::CouncilOutcome outcome{};
+    std::int32_t hover = -1;  // the menu row under the pointer
+};
+
+void draw_council(Surface& surface, const CouncilArt& art, const sim::CouncilView& view, const CouncilState& state);
+
+// Rows of the menu in the stage (texts of the player's data and the candidates' names).
+[[nodiscard]] std::vector<std::string> council_menu_rows(const CouncilArt& art, const sim::CouncilView& view,
+                                                         CouncilStage stage);
+
+class CouncilScreen final : public Screen {
+public:
+    using Outcome = std::function<sim::CouncilOutcome(int vote)>;
+    // `done` is called once with the human's vote and answer when the meeting is over.
+    using Done = std::function<Transition(int vote, int answer)>;
+    CouncilScreen(sim::CouncilView view, std::shared_ptr<const CouncilArt> art, Outcome outcome, Done done);
+
+    [[nodiscard]] std::string_view name() const noexcept override { return "council"; }
+    Transition handle(const InputEvent& event) override;
+    void draw(Surface& surface) override;
+    [[nodiscard]] const CouncilState& state() const noexcept { return state_; }
+
+private:
+    Transition advance();
+    Transition choose(std::size_t row);
+    sim::CouncilView view_;
+    std::shared_ptr<const CouncilArt> art_;
+    Outcome outcome_;
+    Done done_;
+    CouncilState state_{};
+};
+
+}  // namespace openmoo2::ui

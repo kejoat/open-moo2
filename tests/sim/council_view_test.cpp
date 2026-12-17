@@ -1,0 +1,148 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+// The council screens' data (issue #207, docs/re/council-screens.md): the view after the AI votes, the outcome for each
+// choice of the human, and the turn's preview run and planned run on a save (data-gated, local save file).
+#include "openmoo2/sim/council_view.hpp"
+
+#include <catch2/catch_test_macros.hpp>
+#include <filesystem>
+
+#include "openmoo2/content/paths.hpp"
+#include "openmoo2/content/rule_set.hpp"
+#include "openmoo2/save/save.hpp"
+#include "openmoo2/save/turn_state.hpp"
+
+using namespace openmoo2;
+using namespace openmoo2::sim;
+
+namespace {
+
+CouncilRules classic_rules() {
+    const auto file =
+        content::load_rule_set(std::filesystem::path(OPENMOO2_SOURCE_DIR) / "data" / "rules", content::kClassicRuleSet);
+    REQUIRE(file.has_value());
+    const auto r = CouncilRules::from_rule_file(*file);
+    REQUIRE(r.has_value());
+    return *r;
+}
+
+// Four empires: the human 0 (pop 40 -> 4 votes), 1 (pop 120 -> 12), 2 (pop 90 -> 9), 3 (pop 30 -> 3); nobody is
+// eliminated; leader names "L0".."L3".
+CouncilState world() {
+    CouncilState s;
+    s.num_players = 4;
+    s.current = 0;
+    s.stardate = 35030;
+    s.rng.set_seed(0x1234567);
+    const int pops[4] = {40, 120, 90, 30};
+    for (int p = 0; p < 4; ++p) {
+        s.players.w16(p, 0xA6, pops[p]);
+        s.players.w8(p, 0x25, p);  // race number
+        s.players.w8(p, 0x01, 'L');
+        s.players.w8(p, 0x02, '0' + p);
+        s.players.w8(p, 0x28, p == 0 ? 100 : 0);
+        s.players.w8(p, 0xE71, 0xFF);
+    }
+    return s;
+}
+
+}  // namespace
+
+TEST_CASE("council view: candidates are the two largest, the human votes as a voter, the tallies add up",
+          "[sim][council][view]") {
+    const CouncilRules rules = classic_rules();
+    CouncilState s = world();
+    Council c(s, rules);
+    c.setup();
+    s.session = council_in_session;
+    s.tally = {0, 0};
+    c.ai_votes();
+    const CouncilView v = council_view(s, rules);
+    CHECK(v.candidate[0] == 1);  // 12 votes
+    CHECK(v.candidate[1] == 2);  // 9 votes
+    CHECK(v.candidate_votes == std::array<int, 2>{12, 9});
+    CHECK(v.candidate_leader[0] == "L1");
+    CHECK_FALSE(v.human_is_candidate);
+    CHECK(v.human_votes == 4);
+    REQUIRE(v.voters.size() == 2);  // the human (4 votes) and empire 3 (3 votes), most votes first
+    CHECK(v.voters[0].empire == 0);
+    CHECK(v.voters[0].vote == -1);  // the human has not voted yet
+    CHECK(v.voters[1].empire == 3);
+    CHECK(v.voters[1].vote >= 0);
+    CHECK(v.total == 12 + 9 + 4 + 3);
+    CHECK(v.needed == (v.total * 2 + 2) / 3);
+    // The candidates vote for themselves.
+    CHECK(v.tally[0] >= 12);
+    CHECK(v.tally[1] >= 9);
+}
+
+TEST_CASE("council outcome: the human's choice decides when it tips the count; the snapshot is not changed",
+          "[sim][council][view]") {
+    const CouncilRules rules = classic_rules();
+    CouncilState s = world();
+    Council c(s, rules);
+    c.setup();
+    s.session = council_in_session;
+    s.tally = {0, 0};
+    c.ai_votes();
+    const CouncilState before = s;
+    const std::array<int, 2> tally_before = s.tally;
+    for (int choice = 0; choice < 3; ++choice) {
+        const CouncilOutcome o = council_outcome(s, rules, choice);
+        CHECK(o.winner >= -1);
+        CHECK_FALSE(o.human_wins);  // the human is no candidate here
+        if (choice == 0) {
+            CHECK(o.tally[0] == tally_before[0] + 4);
+        } else if (choice == 1) {
+            CHECK(o.tally[1] == tally_before[1] + 4);
+        } else {
+            CHECK(o.tally == tally_before);
+        }
+    }
+    CHECK(s.tally == before.tally);
+    CHECK(s.session == before.session);
+}
+
+TEST_CASE("council: the preview run and the planned run of a save agree (needs OPENMOO2_COUNCIL_SAVE)",
+          "[sim][council][data]") {
+    const std::string path = content::environment_variable("OPENMOO2_COUNCIL_SAVE");
+    if (path.empty()) {
+        SKIP("OPENMOO2_COUNCIL_SAVE is not set");
+    }
+    const auto file =
+        content::load_rule_set(std::filesystem::path(OPENMOO2_SOURCE_DIR) / "data" / "rules", content::kClassicRuleSet);
+    REQUIRE(file.has_value());
+    const auto rules = TurnRules::from_rule_file(*file);
+    REQUIRE(rules.has_value());
+    auto save = save::read_save_file(content::from_utf8(path));
+    REQUIRE(save);
+    auto state = save::to_turn_state(*save, path);
+    REQUIRE(state);
+    // Colonies of the empires cover every star: the "half the stars are marked" condition of the trigger holds.
+    for (int s = 0; s < state->num_stars; ++s) {
+        state->stars.w8(s, 0x14, 0);
+    }
+    TurnState preview = *state;
+    preview.council_preview = true;
+    REQUIRE(run_turn(preview, *rules).ok);
+    REQUIRE(preview.council_snapshot);
+    const CouncilView view = council_view(*preview.council_snapshot, rules->council);
+    for (int choice = 0; choice < 3; ++choice) {
+        const CouncilOutcome predicted = council_outcome(*preview.council_snapshot, rules->council, choice);
+        for (int answer = 0; answer < 2; ++answer) {
+            TurnState real = *state;
+            real.council_plan = CouncilPlan{choice, answer};
+            REQUIRE(run_turn(real, *rules).ok);
+            INFO("choice " << choice << " answer " << answer);
+            // The real turn counts what the preview showed.
+            CHECK(real.council.tally == predicted.tally);
+            if (predicted.winner >= 0) {
+                CHECK(real.council.session == (predicted.human_wins ? council_human_elected : council_other_elected));
+                CHECK((real.council.winner == predicted.winner) == (answer == 0));
+            } else {
+                CHECK(real.council.session == council_in_session);
+            }
+        }
+    }
+    CHECK(view.voters.size() <= 6);
+}

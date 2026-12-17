@@ -507,6 +507,36 @@ void council_trigger(Ctx& c) {
         c.effect("council", {-1});  // a council convenes this turn
         if (c.hooks.council_session) {
             c.hooks.council_session(ts);
+        } else if (ts.council_preview || ts.council_plan) {
+            // The hand-over marks of the stars the answer may move (absorb_pass keeps them in the star records).
+            st.star_marks.assign(static_cast<std::size_t>(std::max(ts.num_stars, 0)), {});
+            for (int s = 0; s < ts.num_stars; ++s) {
+                for (int p = 0; p < 8; ++p) {
+                    st.star_marks[static_cast<std::size_t>(s)][static_cast<std::size_t>(p)] =
+                        static_cast<std::uint8_t>(ts.stars.u8(s, kStarHandover + p));
+                }
+            }
+            Lend lend;
+            lend.table(st.players, ts.players);
+            Stream stream(ts, st.rng);
+            Council council(st, c.r.council);
+            if (ts.council_preview) {
+                council.setup();
+                st.session = council_in_session;
+                st.dip_mode = st.session;
+                st.state = cs_open;
+                st.tally = {0, 0};
+                council.ai_votes();
+                ts.council_snapshot = st;  // with the lent player table
+            } else {
+                council.hold_council(ts.council_plan->vote, ts.council_plan->answer);
+                for (int s = 0; s < ts.num_stars; ++s) {
+                    for (int p = 0; p < 8; ++p) {
+                        ts.stars.w8(s, kStarHandover + p,
+                                    st.star_marks[static_cast<std::size_t>(s)][static_cast<std::size_t>(p)]);
+                    }
+                }
+            }
         } else {
             ts.notes.emplace_back("a council convened; no session hook set, the session was skipped");
         }

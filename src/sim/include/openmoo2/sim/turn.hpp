@@ -146,6 +146,14 @@ struct TurnEffect {
     friend bool operator==(const TurnEffect&, const TurnEffect&) = default;
 };
 
+// The human's decisions at a galactic council (docs/re/council.md section 3): `vote` 0 the first candidate, 1 the
+// second, 2 abstain (the original's three menu entries); `answer` 0 accept the ruling when a candidate wins, 1 refuse
+// it.
+struct CouncilPlan {
+    int vote = 0;
+    int answer = 0;
+};
+
 // The state of one game at the turn boundary. The record tables have the original's byte layout (docs/re/formats/
 // save.md), so every field can be compared with a save. Port shells hold the scalars and hooks of one port; their own
 // tables are empty except while a step runs.
@@ -180,6 +188,13 @@ struct TurnState {
     LeaderState leader_state{};
     EventWorld event_world{};
     CouncilState council{};
+    // Galactic council (issue #207): with a plan the session of a convened council runs completely (set-up, AI votes,
+    // the human's vote, the count, the answer); without one a convened council is skipped (note). A preview run
+    // (`council_preview`) stops the session after the AI votes and keeps a copy of the council state in
+    // `council_snapshot` for the screens (app::preview_council); its turn is thrown away.
+    std::optional<CouncilPlan> council_plan{};
+    bool council_preview = false;
+    std::optional<CouncilState> council_snapshot{};
     EconomyState economy_shell{};
     ResearchState research_shell{};
     MovementState movement_shell{};  // nebula pictures (not in a save) go into movement_shell.nebulae
