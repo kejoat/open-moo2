@@ -159,3 +159,52 @@ TEST_CASE("races screen view: the spy values come from the espionage port (gover
     CHECK(v.spy_attack == 0);
     CHECK(v.spy_defence == rules.espionage.gov_defence[2]);
 }
+
+TEST_CASE("audience view: the menu flags follow the treaties, the greeting kind the attitude", "[save][audience]") {
+    save::Bytes b = crafted_save();
+    meet(b, 2);
+    const Rules rules = classic_rules();
+    const auto audience = [&](std::uint32_t pick = 0) {
+        const auto file = save::parse_save(b, "crafted");
+        REQUIRE(file);
+        auto v = save::to_audience_view(*file, 0, 2, rules.diplomacy, rules.research, pick, "crafted");
+        if (!v) {
+            FAIL(v.error().message);
+        }
+        return *v;
+    };
+    const auto flag = [](const sim::AudienceView& v, sim::AudienceEntry e) {
+        return v.enabled[static_cast<std::size_t>(e)];
+    };
+    sim::AudienceView v = audience(7);
+    CHECK(v.empire == 2);
+    CHECK(v.race == 3);
+    CHECK(v.colour == 2);
+    CHECK(v.leader == "C");
+    CHECK(v.viewer_leader == "A");
+    CHECK(v.pick == 7);
+    CHECK(v.talks);
+    CHECK_FALSE(v.dislikes);
+    // no treaty at all: proposals, demand, gift, declare war and good bye are usable, breaking is not
+    CHECK(flag(v, sim::AudienceEntry::propose_treaty));
+    CHECK_FALSE(flag(v, sim::AudienceEntry::break_treaty));
+    CHECK(flag(v, sim::AudienceEntry::demand));
+    CHECK(flag(v, sim::AudienceEntry::offer_gift));
+    CHECK_FALSE(flag(v, sim::AudienceEntry::exchange_tech));  // no technology is known by anybody in the crafted save
+    CHECK(flag(v, sim::AudienceEntry::declare_war));
+    CHECK(flag(v, sim::AudienceEntry::good_bye));
+    // an alliance can be broken; a running war allows neither demand nor declare war
+    b[player_at(0) + save::kPlayerTreatyOffset + 2] = 2;
+    CHECK(flag(audience(), sim::AudienceEntry::break_treaty));
+    b[player_at(0) + save::kPlayerTreatyOffset + 2] = 5;
+    v = audience();
+    CHECK_FALSE(flag(v, sim::AudienceEntry::demand));
+    CHECK_FALSE(flag(v, sim::AudienceEntry::declare_war));
+    CHECK(flag(v, sim::AudienceEntry::offer_gift));
+    // an attitude below -12 gives the second kind of greeting
+    b[player_at(0) + save::kPlayerAttitudeOffset + 2] = static_cast<std::uint8_t>(-30);
+    CHECK(audience().dislikes);
+    // a viewer that votes for another empire in the council cannot surrender
+    b[player_at(0) + save::kPlayerCouncilVoteOffset] = 1;
+    CHECK_FALSE(flag(audience(), sim::AudienceEntry::surrender));
+}

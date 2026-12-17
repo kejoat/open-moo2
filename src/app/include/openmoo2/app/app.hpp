@@ -194,6 +194,10 @@ struct NewGameChoices {
 [[nodiscard]] Expected<std::unique_ptr<ui::Screen>, std::string> open_planets_list(Session& session);
 // The diplomacy screen (race relations) of the loaded save for its current player; read-only.
 [[nodiscard]] Expected<std::unique_ptr<ui::Screen>, std::string> open_diplomacy_screen(Session& session);
+// The audience scene with the empire `empire` of the loaded save's current player (the AUDIENCE mode of the diplomacy
+// screen and a portrait click); read-only.
+[[nodiscard]] Expected<std::unique_ptr<ui::Screen>, std::string> open_audience_screen(Session& session,
+                                                                                      std::size_t empire);
 // The leaders screen of the loaded save for its current player (colony leaders and ship officers); read-only.
 [[nodiscard]] Expected<std::unique_ptr<ui::Screen>, std::string> open_leaders_screen(Session& session);
 // The fleets screen of the loaded save for its current player; read-only.

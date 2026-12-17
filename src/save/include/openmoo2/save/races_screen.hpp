@@ -11,6 +11,7 @@
 #include "openmoo2/save/game_state.hpp"
 #include "openmoo2/save/planets_list.hpp"
 #include "openmoo2/save/save.hpp"
+#include "openmoo2/sim/audience_view.hpp"
 #include "openmoo2/sim/diplomacy_rules.hpp"
 #include "openmoo2/sim/economy_rules.hpp"
 #include "openmoo2/sim/espionage_rules.hpp"
@@ -31,11 +32,21 @@ inline constexpr std::size_t kPlayerResearchFlagOffset = 0x637;  // + other
 inline constexpr std::size_t kPlayerTributeOffset = 0x63F;       // + 2 x other: s16
 inline constexpr std::size_t kPlayerSpiesOffset = 0xE57;         // + other: count (low 6 bits) and mode (top 2 bits)
 inline constexpr std::size_t kPlayerIgnoreMaskOffset = 0xE60;
+inline constexpr std::size_t kPlayerCouncilVoteOffset =
+    0xE72;  // s8: the empire this one votes for in the council, -1 nobody
+inline constexpr std::size_t kPlayerRestrictedPickOffset = 0x8B2;  // race pick: the audience menu is the restricted one
 inline constexpr std::size_t kLeaderNameFieldLength = 20;
 
 // Fails like to_turn_state for a bad table count.
 [[nodiscard]] Expected<sim::RacesView, SaveError> to_races_view(
     const SaveFile& save, sim::PlayerId viewer, const sim::EconomyRules& economy, const sim::ResearchRules& research,
     const sim::DiplomacyRules& diplomacy, const sim::EspionageRules& espionage, std::string_view name = "<save>");
+
+// The audience with `other` (an empire index) of the viewer: which entries of the menu are usable, whether the empire
+// talks at all, the greeting's kind and the names (docs/re/diplomacy-audience.md). `pick` chooses the wording of the
+// greeting. Only reads.
+[[nodiscard]] Expected<sim::AudienceView, SaveError> to_audience_view(
+    const SaveFile& save, sim::PlayerId viewer, std::size_t other, const sim::DiplomacyRules& diplomacy,
+    const sim::ResearchRules& research, std::uint32_t pick = 0, std::string_view name = "<save>");
 
 }  // namespace openmoo2::save
