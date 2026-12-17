@@ -4,6 +4,7 @@
 // data-gated parity test against the model original/tools/ai_fleet_misc.py (which equals the original in the routine
 // oracle): OPENMOO2_AI_FLEET_MISC_CASES names a case file written by original/tools/ai_fleet_misc_cases.py from the
 // player's saves (never in the repository).
+#include <array>
 #include <catch2/catch_test_macros.hpp>
 #include <cstdint>
 #include <cstdlib>
@@ -204,12 +205,16 @@ std::vector<Blocks> read_cases(const std::string& path) {
     std::ifstream in(path, std::ios::binary);
     std::vector<Blocks> out;
     for (;;) {
-        char name[16];
-        std::uint8_t len[4];
-        if (!in.read(name, 16) || !in.read(reinterpret_cast<char*>(len), 4)) {  // NOLINT: byte buffer
+        std::array<char, 16> name{};
+        std::array<char, 4> raw{};
+        if (!in.read(name.data(), 16) || !in.read(raw.data(), 4)) {
             break;
         }
-        std::string key(name, 16);
+        std::array<std::uint8_t, 4> len{};
+        for (std::size_t k = 0; k < 4; ++k) {
+            len[k] = static_cast<std::uint8_t>(raw[k]);
+        }
+        std::string key(name.data(), 16);
         key.erase(key.find_last_not_of(' ') + 1);
         const std::size_t n = static_cast<std::size_t>(len[0]) | static_cast<std::size_t>(len[1]) << 8 |
                               static_cast<std::size_t>(len[2]) << 16 | static_cast<std::size_t>(len[3]) << 24;
