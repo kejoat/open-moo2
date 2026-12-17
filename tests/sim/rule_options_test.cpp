@@ -3,6 +3,7 @@
 // The rule option registry, presets and validation (#165, #156, docs/design/rule-options.md).
 #include "openmoo2/sim/rule_options.hpp"
 
+#include <algorithm>
 #include <array>
 #include <catch2/catch_test_macros.hpp>
 
@@ -24,21 +25,26 @@ TEST_CASE("rule options: the built-in registry is well formed, stubs refuse", "[
     const auto reg = rule_option_registry();
     CHECK(check_registry(reg).empty());
     CHECK(reg.size() >= 30);
-    // fix.popup.colony_ship_count and the map generator options (opt.galaxy.*) have code so far; every other entry
-    // is a stub (ADR 0006: enabling needs the verified Classic behaviour and the rule).
+    // fix.popup.colony_ship_count, the two tactical battle fixes (fix.combat.explosion_draws,
+    // fix.combat.screen_independent_rules) and the map generator options (opt.galaxy.*) have code so far; every other
+    // entry is a stub (ADR 0006: enabling needs the verified Classic behaviour and the rule).
+    const std::vector<std::string> fixes{"fix.combat.explosion_draws", "fix.combat.screen_independent_rules",
+                                         "fix.popup.colony_ship_count"};
     for (const auto& d : reg) {
-        CHECK((d.implemented == (d.id == "fix.popup.colony_ship_count" || d.id.starts_with("opt.galaxy."))));
+        const bool listed = std::find(fixes.begin(), fixes.end(), d.id) != fixes.end();
+        CHECK((d.implemented == (listed || d.id.starts_with("opt.galaxy."))));
     }
     for (const RuleMode m : {RuleMode::classic, RuleMode::remake}) {
         CHECK(preset_options(reg, m, RulePreset::none).empty());
+        // Classic "Recommended": the fixes without a gameplay change; Remake "Recommended": every implemented fix
         const std::vector<std::string> only{"fix.popup.colony_ship_count"};
-        CHECK(preset_options(reg, m, RulePreset::recommended) == only);
+        CHECK(preset_options(reg, m, RulePreset::recommended) == (m == RuleMode::classic ? only : fixes));
         CHECK(validate_rule_options(reg, m, only));
         const auto r = validate_rule_options(reg, m, {"fix.specials.claimed_system_keeps_planets"});
         REQUIRE_FALSE(r);
         CHECK(r.error().find("not implemented yet") != std::string::npos);
     }
-    CHECK(preset_options(reg, RuleMode::classic, RulePreset::all).size() == 1);
+    CHECK(preset_options(reg, RuleMode::classic, RulePreset::all) == fixes);
     // The map generator options are game setup, not enhancements: in no preset, but selectable in Remake only.
     const auto gal = validate_rule_options(reg, RuleMode::remake, {"opt.galaxy.no_orion", "opt.galaxy.no_wormholes"});
     REQUIRE(gal);
