@@ -842,7 +842,7 @@ std::pair<int, int> TacticalBattle::ship_fire_target(int a, int prev) {
         if (c == prev && v > 0) {
             v = v > 6000 ? 60000 : v * 10;
         }
-        if (c == s_.fleet_target && v > 0) {
+        if (c == s_.fleet_aim && v > 0) {
             v = v > 12000 ? 60000 : v * 5;
         }
         if (v > best_v) {

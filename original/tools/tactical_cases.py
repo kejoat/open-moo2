@@ -33,7 +33,7 @@ VALUES = {
     'count': (0x1918C0, 2, True), 'colony': (0x191878, 2, True), 'attacker': (0x1918AC, 2, True),
     'defender': (0x19188E, 2, True), 'nebula': (0x1918CA, 2, True), 'num_stars': (0x19199A, 2, True),
     'ship_damage_mode': (0x191CB4, 1, False), 'ground_level': (0x191CB0, 1, False), 'round': (0x191890, 2, True),
-    'current': (0x1918F8, 2, True), 'turn_ptr': (0x1918D8, 2, True), 'fleet_target': (0x193540, 2, True),
+    'current': (0x1918F8, 2, True), 'turn_ptr': (0x1918D8, 2, True), 'fleet_aim': (0x193540, 2, True),
     'view_x': (0x1918F0, 2, True), 'view_y': (0x1918F2, 2, True), 'initiative': (0x175853, 2, False),
     'effects': (0x1918F6, 2, True), 'fast_forward': (0x1918E0, 2, True), 'network': (0x1918CE, 2, True),
     'super_fast': (0x19187E, 2, True), 'grid_ships': (0x191876, 2, True), 'ai_retreat': (0x1918C8, 2, True),

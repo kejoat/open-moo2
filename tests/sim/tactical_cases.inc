@@ -1108,7 +1108,7 @@ value ground_level 0
 value round 1
 value current 1
 value turn_ptr 0
-value fleet_target 0
+value fleet_aim 0
 value view_x 0
 value view_y 0
 value initiative 0
@@ -1179,7 +1179,7 @@ value ground_level 0
 value round 1
 value current 1
 value turn_ptr 0
-value fleet_target 0
+value fleet_aim 0
 value view_x 0
 value view_y 0
 value initiative 0
@@ -1250,7 +1250,7 @@ value ground_level 0
 value round 1
 value current 1
 value turn_ptr 0
-value fleet_target 0
+value fleet_aim 0
 value view_x 0
 value view_y 0
 value initiative 0
@@ -1321,7 +1321,7 @@ value ground_level 0
 value round 1
 value current 1
 value turn_ptr 0
-value fleet_target 0
+value fleet_aim 0
 value view_x 0
 value view_y 0
 value initiative 0
@@ -1393,7 +1393,7 @@ value ground_level 0
 value round 1
 value current 1
 value turn_ptr 0
-value fleet_target 0
+value fleet_aim 0
 value view_x 0
 value view_y 0
 value initiative 0
@@ -1463,7 +1463,7 @@ value ground_level 0
 value round 1
 value current 1
 value turn_ptr 0
-value fleet_target 0
+value fleet_aim 0
 value view_x 0
 value view_y 0
 value initiative 0
