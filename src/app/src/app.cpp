@@ -910,7 +910,9 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_audience_screen(Session&
     // it, so the wording follows the stardate and the pair (a different one every turn, the same one while it is
     // shown).
     auto turn = save::to_turn_state(*session.save);
-    const auto pick = static_cast<std::uint32_t>((turn ? turn->stardate : 0) * 7 + session.viewer * 3 + empire);
+    const std::int64_t stardate = turn ? turn->stardate : 0;
+    const auto pick = static_cast<std::uint32_t>(stardate * 7 + static_cast<std::int64_t>(session.viewer) * 3 +
+                                                 static_cast<std::int64_t>(empire));
     auto view = save::to_audience_view(*session.save, session.viewer, empire, rules.diplomacy, rules.research, pick);
     if (!view) {
         return Unexpected<std::string>{view.error().message};
