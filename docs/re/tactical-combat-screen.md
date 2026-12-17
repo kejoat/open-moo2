@@ -123,13 +123,10 @@ The routine 0x34921 draws the pressed or switched states from the pictures `COMB
 
 ## What a played battle does after the start (from [`turn-sequence.md`](turn-sequence.md) section 3a)
 
-The AUTO button hands both sides to the computer for the rest of the battle: every ship picks a target, moves, fires; the animation
-of every shot and explosion runs through the effect routine (`combat_fx_particles`), which draws random numbers around every shot,
-so a played AUTO battle costs tens of thousands of draws (74,305 for two frigates against one) although the fight's rules need about
-300. The ported rules ([`combat.md`](combat.md) section 15) cover the beam and missile damage, shields, the fire loop pieces and the
-strategic auto-resolver; the tactical computer player (target choice, movement toward targets: `combat_chase_time`,
-`combat_expected_slot_damage`, `combat_range_to_position` are the helpers seen) and the per-ship turn loop are **not** reverse
-engineered or ported, so the remake cannot yet run a battle with AUTO and cannot reproduce the draws; see "Open points".
+The AUTO button hands both sides to the computer for the rest of the battle: every ship picks a target, moves, fires. The turn loop and the computer player are in [`tactical-ai.md`](tactical-ai.md) (#187): the effect routines that draw tens of
+thousands of random numbers around every shot (`combat_fx_particles`, `tactical_beam_effect`) save and restore the random state,
+so they do not change the game's stream; the recorded AUTO battle has 76 draws that count, and the original's own routines run
+in a reference executor reproduce them. The remake does not run AUTO yet (port open, see there).
 
 ## Set-up file (the remake's input)
 
@@ -165,7 +162,7 @@ waits: a memory read taken after the capture was 1..4 ticks off).
 
 ## Open points
 
-- AUTO and the tactical computer player; human orders (move, fire, wait, done, retreat, board, scan, options): they need the combat
+- AUTO and the tactical computer player (RE in [`tactical-ai.md`](tactical-ai.md), port open); human orders (move, fire, wait, done, retreat, board, scan, options): they need the combat
   turn loop, the move-point and arc rules of the ship record, the fire loop 0x38b5e with the effect routines for the animation, the
   target legality helpers and the battle's end (result box, retreat, captured ships) and become commands (#184).
 - The placement of the ships on the grid at the start (from a save: fleets, formation by side, the planet's cell) and the choice of

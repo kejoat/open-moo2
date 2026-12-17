@@ -1,0 +1,207 @@
+# The tactical battle with AUTO: turn loop and computer player (issue #187)
+
+Status 2026-12-17. How the 1.31 original plays a battle on the tactical screen when both sides are run by the computer
+(the AUTO button, or a computer empire), in own words with own names ([`labels.csv`](labels.csv), `tactical_*`). The
+rules of a single shot, damage, shields, stacks and the auto-resolve are in [`combat.md`](combat.md); the screen in
+[`tactical-combat-screen.md`](tactical-combat-screen.md); the recorded draws of played battles in
+[`turn-sequence.md`](turn-sequence.md) section 3a.
+
+**Marks.** *Verified* = reproduced by the reference executor below (the original's own routines running on a captured
+battle) and equal to a recording of the running game, draw for draw. *Static* = read in the code (Ghidra, decompiler and
+disassembly), not yet checked one routine at a time. *Hypothesis* = a guess.
+
+## 1. Method: capture, reference executor, main stream
+
+- **Capture** (`original/tools/tactical_capture.py`): the turn harness loads a save with tactical combat on, writes two
+  bytes `EB FE` (a jump to itself) over the first instruction of the round loop (0x48afe) of the combat routine
+  `tactical_combat_main` (0x47939), ends the turn and clicks the enemy fleet in the select-combat dialog. The game builds
+  the battle (records, deployment, pictures) and then spins at the loop head; the tool dumps the 16 MB of the emulated
+  machine. At that point no ship has moved and the random state is the one the first round starts with.
+- **Reference executor** (`original/tools/oracle/tactical_ref.py`): maps the dump 1:1 into Unicorn and runs the round loop
+  of the combat routine (section 2; a dozen calls, written in Python) with every routine it calls running as original
+  code. Replaced by no-ops: drawing, page flips, frame updates, the input poll (nothing pressed), the AUTO toggle (AUTO
+  stays on), sounds, picture reloads, the mouse pictures and the beam effect. Both sides get the AUTO flag at the start
+  (words 0x18ab10 attacker, 0x18ab12 defender).
+- **Main stream** (`original/tools/turn_seq_mainstream.py`): the effect routines of the screen save the random state at
+  their start and write it back at their end (the lightning-bolt line `combat_fx_particles` 0x13bec4, the beam effect
+  `tactical_beam_effect` 0xa8197 and the beam line drawn inside it). Their draws (99 % of the 74,305 draws of the
+  recorded battle) therefore **do not change the stream the rules use** (*verified*: the recording splits into 76
+  main-stream draws of the battle and 351 restored brackets). A port needs none of the effect draws.
+- **Result (verified 2026-12-17):** the recorded battle tacA of [`turn-sequence.md`](turn-sequence.md) 3a (two human
+  frigates against one AI frigate, AUTO pressed at the first ship) captured from the same save and played by the
+  reference executor gives **the same 76 main-stream draws in the same order** (4 move picks `rnd(n)` from 0x2ac28, 38
+  beam shots, 32 point-defence rolls, 2 internal-damage picks) and **the same random state at the end** (0x0c74e1d9).
+  So AUTO pressed at the first ship equals AUTO from the start, and nothing outside the routines listed here draws.
+  The enemy frigate retreats in round 13 after the AI's retreat check; its flight off the map draws the last 16
+  point-defence rolls, the attacker wins (result 1).
+
+## 2. The round loop (verified)
+
+Before the loop the combat routine loads the ship records (`tactical_load_ship` 0x4954a per fleet ship), the colony
+(`tactical_load_colony` 0x4a9e9), places the ships on the grid (`tactical_deploy_ships` 0x49043) and loads the pictures.
+The sides: `first` = the attacker (word 0x1918ac) and `second` = the defender (0x19188e), swapped when the defender is
+side 8 (the Antares battle). One round (default branch, the ship initiative option word 0x175853 = 0):
+
+1. For every record (the planet slot only when a colony is in the battle): speed (+0x3b) = `combat_current_speed`, beam
+   attack (+0x34) = `combat_attack_bonus`, beam defence (+0x36) and missile defence (+0x38) = `combat_defence_bonus`.
+2. Every stack in flight (weapon > 0): flight distance +0x13 = speed byte +0x16 x 20 if it is 0, state +0x19 = 1.
+3. Fleet target word 0x193540 = -1; **side turn** (`combat_turn_update` 0x42f7f) of `first`, phase 0; winner check.
+4. Lasting damage (`combat_lasting_damage_step` 0x4a5ce) of `second`.
+5. If nobody has won: fleet target -1, side turn of `second`, phase 0; winner check.
+6. Lasting damage of `first`.
+7. If nobody has won: side turn of `first`, phase 1 (only ships with special 34 act), then `combat_vortex_step` of `first`.
+8. If nobody has won: side turn of `second`, phase 1, then the vortex step of `second`.
+9. Result = winner check; round counter word 0x191890 + 1; end of round (`tactical_round_end` 0x4a575): shield
+   recharge, repairs (`tactical_repair_all` 0x4cfe7), every 10th round the planet slot's slots of weapon kind 4 (fighters) get
+   ammunition 1 again.
+
+**Winner check** (`tactical_winner` 0x4545b): counts the records of each side that are not retreated (+0x24 = 5) and not
+departed (+0xb0); the planet slot counts for the defender while its colony has defences (`combat_colony_defence_mask`).
+Attacker none: -1 (or 666 when the defender has none either); defender none: 1; after round 50 the battle ends: 666 if
+the defender has nothing, else -1. 0 = go on.
+
+The ship initiative option (word 0x175853, set from the game settings) runs another branch: both sides' turns in one
+pass with the ships sorted by initiative (`combat.md` section 3); not reproduced yet (*static*).
+
+## 3. A side's turn (static, behaviour verified through section 1)
+
+`combat_turn_update(side, phase)`:
+
+1. **Side mode** of both sides (`tactical_ai_side_mode` 0x2c43a), stored per side in the bytes at 0x191b4b: 0xff = retreat
+   (section 6), else a comparison of the two sides' fire power: missile strength (`tactical_stack_strength` 0x2b1fd) and
+   long-range beam strength (`tactical_long_beam_strength` 0x2be25) against the enemy's, and beam strength
+   (`tactical_beam_strength` 0x2ba5e, the weapon counts of the beam slots) of both. Values: 0 = fight at close range,
+   1 = the enemy's beams are much stronger (own beams at most 1.5 x the enemy's: hold back), 2 / 3 = the side has the
+   stronger long-range weapons and keeps its distance (3 when its long-range power is far ahead, 2 otherwise; the
+   attacker with a small lead stays at 2). *Static*; the recorded battle gives mode 0 for the human side and 1 for the
+   AI side every turn (*verified*).
+2. The per-side end flags (0x191206, 15 bytes) are cleared; **turn start** (`combat_ship_turn_start` 0x42b70,
+   [`combat.md`](combat.md) 6) of every ship of the side that is present, not departed and not in stasis (phase 1: only
+   ships with special 34).
+3. **Turn order list** (words at 0x18a96c): the side's ships in slot order (sorted by initiative only with the option), a
+   departed ship as -1, the end marker -10. Without a ship that can act the turn ends here.
+4. `tactical_next_ship` (0x455a4) picks the next entry after the current pointer (word 0x1918d8) that is a ship, whose
+   side has not ended its turn and that is functional (present, not departed, not in stasis); at the end marker it wraps
+   to the start. It sets the current ship (word 0x1918f8), the grid (`tactical_fill_grid`) and the AUTO flag of the ship's
+   side (word 0x191900).
+5. Bases without a drive (+0x31 = 0) turn two facing steps (`tactical_rotate_ship`, a picture turn; stacks aimed at them
+   move on while they turn, section 5).
+6. **Per ship**, while the list has entries: a ship of a computer side (side above 7, an AI empire, or AUTO on) plays
+   `tactical_ai_ship_turn` (section 4); its list entry becomes -1 and the next ship follows. (A human ship without AUTO
+   waits for the player's orders: issue #184.)
+7. After the list: stored energy (+0x45) of the side's ships = 0; in phase 0 the stacks of the side fly
+   (`tactical_move_stacks` 0x44ea4); per ship of the side: fired state 2 -> 1 in every weapon slot, cloak state 3 -> 1,
+   state 4 counts +0x41 down and becomes 1 at 0, state 7 -> 4 (stacks aimed at it pick new targets), and the
+   point-defence range byte +0xb1 = `combat_defence_range`.
+
+## 4. The computer player's ship turn (static unless marked)
+
+`tactical_ai_ship_turn` (0x29837), for the current ship, nothing when it is in stasis:
+
+1. The view is centred on the ship when it is not fully on screen (screen only).
+2. **Retreat order:** the ship has a drive and either is out of ammunition (`tactical_ai_out_of_ammo` 0x294df: no beam,
+   torpedo or special slot with units, no missile / bomb / fighter ammunition left) or its side's mode is 0xff; no enemy
+   ship with special 37 blocks retreat ([`combat.md`](combat.md) 8), the side is a player (0..7) and the AI retreat
+   option byte 0x1918c8 is 1: retreat flag +0x4b = 1, +0x47 = 0xff (the ship leaves at the start of its next turn).
+3. `tactical_ai_stasis_count`: enemy ships in stasis are counted; when the side's own stasis beams hold none or too
+   many, the smallest held ship is released (`tactical_ai_release_stasis`).
+4. The grid of legal moves is filled (`tactical_fill_grid` 0x46cc8, section 5).
+5. Loop, while the ship has move points left (+0x3d > 0) and the last pass moved or fired:
+   1. **Move target** (`tactical_ai_choose_target` 0x2a4e8): the stack flag +0x3f = 0; the enemy ship with the highest
+      **target value** (`tactical_ai_ship_target_value` 0x2a239, without range) among the present enemy ships that are
+      not cloaked (+0x40 = 4) and not in stasis; the planet slot when no ship is left and the ship belongs to the
+      attacker.
+   2. **Role** (`tactical_ai_ship_role` 0x2a545, stored in +0xb1): the expected damage of the ship's slots at the target
+      is summed in three groups by weapon kind: close (beams at range 5 when they lose more than half their damage
+      between range 1 and 5, torpedoes from the second round, some specials), mid (missiles, beams that keep their
+      damage, some specials) and stand-off (bombs, fighters, the stasis and capture weapons). The stand-off sum counts
+      double when the side's mode is 0 or 1. Role 0 (close in, want range 3) when neither close nor mid reaches
+      1.5 x the stand-off sum; role 2 (stay away, want range 50) when close is at least 1.5 x mid; else role 1 (want
+      range 15). In the recorded battle all three frigates had role 1 (*verified*).
+   3. **Move** (`tactical_ai_move` 0x2a9a5): a side in mode 2 or 3 does not move while it has a stack target, and in
+      round 1 not when its first slot is a missile launcher. Otherwise the range (`combat_grid_range`, the grid
+      distance of [`combat.md`](combat.md) 2 between the cells) from the ship to the target minus the wanted range of
+      the role (3, 15 or 50) must be above 0; then every cell of the 81 x 68 grid that the move grid marks legal (value
+      2000) is rated by its range to the target minus the wanted range: cells with a negative result are skipped, the
+      smallest result wins, up to 20 cells with the same smallest result are kept (`tactical_ai_move_candidate`
+      0x2a77d), and **`rnd(count)` picks one** (the `rnd(n)` draws from 0x2ac28 in the recordings: n = 1, 2, 7, 6 in the
+      recorded battle, *verified*). The ship moves there (`tactical_move_ship`, section 5) and pays the move cost. Then
+      it turns to face the target (`tactical_turn_to_face` 0x3fa61): a turn costs 2 move points per facing step (1 with
+      special 18, 0 with special 17; read in the disassembly) and stops early when the points run out.
+   4. **Fire**: every weapon slot state +0x5a is set to 0xff, then per slot 0..7: a slot of weapon 13 is skipped while
+      stacks are coming at the ship (`tactical_ai_stacks_incoming`), weapons 13 and 36 when their sphere would hit a
+      friendly ship (`combat_sphere_weapon_safe`), weapon 32 (stasis) unless at least two enemy ships are free. Else the
+      slot is armed (state 1) and the **fire target** is chosen (`tactical_ai_fire_target` 0x2b09e): the best enemy
+      ship by the target value **with range** (only ships that a working, loaded slot of the ship can reach in its arc
+      and range; the previous target x 10 and the fleet target x 5, both at most 60000) and the best enemy stack
+      (`tactical_ai_stack_target_value`: expected kills x (damage - shield), only stacks that would harm the ship); side
+      mode 1 or 3 prefers the stack only when the ship target is worth less than half the stack, modes 0 and 2 the ship
+      unless the stack is worth less than half. A boarding pass (`tactical_ai_board_kind`, `tactical_ai_board`) may come
+      first when the ship has marines, the target is in range 1 (4 with the transporter special 35) and its shield
+      facing is down. Then `combat_fire_ship` ([`combat.md`](combat.md) 7b) fires the armed slots at the target cell
+      (a stack: at its position); a side-11 ship then runs a control step for its target (`tactical_ai_crystal` 0x29790,
+      monsters). The slot loop ends after slot 7 or when the ship is destroyed.
+6. After the loop: when the ship is still functional, every ship gets the boarding check again; finally the self-destruct
+   check (`tactical_ai_self_destruct` 0x28168) may blow the ship up (drive points 0, the ship removed through
+   `combat_destroy_ship`).
+
+**Target value** (`tactical_ai_ship_target_value(ship, target, with_range)`): -20000 for a target in stasis; with range:
+range band r = range to the target (at least 1); per slot k the expected damage D_k of the ship's slot at the target
+(`combat_expected_slot_damage`, fighters x 2 against ships) and the expected damage E_k of the target's slot at the ship
+(only when the target is not departed). With S = sum D_k (0 gives -10000), T = sum E_k, H = the target's hit points
+(`tactical_total_hits`: structure + armour + internal space - structure damage + the shield points of its shield type; the
+planet slot: 4 defence kinds x (100 + armour bonus)): value = S x T x 3 / H. With range and a target ship whose shield
+system works: value 1 when S is below a quarter of the shield points of the facing hit, half (at least 2) when below the
+full points. Then + T x 3 (planet slot, when S > H) or + T x 5 (a ship, when S > H / 3); half in a black hole; -1000
+when the stacks already flying at it will destroy it (`tactical_ai_overkill`), -2000 when it cannot hurt back (T = 0),
+-5000 while it is being captured. *Static* (decompiler output, a few unsigned/signed details to be checked).
+
+## 5. Movement (static unless marked)
+
+- **Legal moves** (`tactical_legal_moves` 0x4752f, from `tactical_fill_grid`): the grid (word array 0x1849a8, 81 columns
+  of 68 words; x 0..80, y 0..67) holds -1 for free cells, the slot number of the ship on a cell (big ships cover 2 x 2
+  or 3 x 3 cells, the planet 3..8 cells square by planet size) and 2000 for a cell the current ship may move to: within
+  the move points in x and y, free for the ship's size, and the move cost (`combat_chase_time` 0x3f95f) within the
+  points left. The teleporter specials (33, 22) allow far cells within range 20 once per battle.
+- **Move cost** (`combat_chase_time`, own name kept; it is the move cost): 0 for the own cell, else the smallest k
+  (1..80) with k x k + 1 > dx^2 + dy^2 (the rounded-up straight distance), plus the turn to the new facing: facing steps
+  between the ship's facing and the direction of the move (`combat_facing16`, at most 8) x 2, x 1 with special 18, x 0
+  with special 17 (*static*, read in the disassembly).
+- **Moving** (`tactical_move_ship` 0x3ee0f): the ship flies along the line in pixel steps; the move cost is paid; every
+  enemy with point-defence range fires at it as it passes (`combat_overwatch_fire`, [`combat.md`](combat.md) 7 — the 13
+  and 3 point-defence rolls of the recorded battle come from the two moves of the AI frigate, *verified* by their
+  position in the draw order); ships it holds with its slowing beams (weapon 0x27) move with it; stacks aimed at it fly on while it
+  moves and turns.
+- **Retreat flight:** a ship that leaves (start of its turn, [`combat.md`](combat.md) 8) flies off the map in the
+  routine that draws it (0x32d94), with point-defence fire from the enemies on the way (*verified*: the last 16 draws
+  of the recorded battle; replacing that routine by a no-op loses them).
+
+## 6. Retreat decision (static)
+
+`tactical_ai_retreat_check` (0x2bba1), part of the side mode: only for a player side (0..7) that is not human, with the AI
+retreat option on and no enemy special 37. Hit points per record (`tactical_total_hits`, the planet slot x 3); every
+ship's best expected damage against one enemy (capped by that enemy's remaining points, which are then lowered) is summed
+per side: `ours` = the share (percent) of the enemy's hit points the side destroys in one turn, `theirs` = the share of
+its own the enemy destroys. Retreat when `ours x 5 < theirs` (no enemy hit points: ours is a huge number).
+
+## 7. What the remake needs (port status)
+
+| Part | Routines | Status |
+|---|---|---|
+| Round loop, winner, end of round | 0x48afe..0x48d1d, 0x4545b, 0x4a575, 0x4cfe7 | read, reproduced in the reference executor; not ported |
+| Side turn, next ship, turn start | 0x42f7f, 0x455a4, 0x42b70 | 0x42b70 ported (Python model, oracle-verified); rest read |
+| AI ship turn, target, role, move choice, fire target | 0x29837, 0x2a4e8 .. 0x2c43a | read (this document); not ported |
+| Movement, legal moves, turns, stack flight during moves | 0x3ee0f, 0x4752f, 0x46cc8, 0x3f628, 0x3fa61, 0x44ea4 | read; not ported |
+| Fire loop, beams, damage, point defence | 0x38b5e, 0x394f7, 0x36ed1 | ported in the Python model (oracle-verified, [`combat.md`](combat.md) 14); C++ has the beam and damage parts |
+| Effects | 0x13bec4, 0xa8197, 0xa6b9c | not needed (seed restored, section 1) |
+| Battle set-up from a save | 0x4954a, 0x4a9e9, 0x49043 | not read yet |
+
+## 8. Open points
+
+- Per-routine oracle checks of the AI routines (the reference executor gives the states: every call of a routine during
+  a captured battle, and variants with changed positions, weapons and sides) and the port (Python model, then C++
+  `sim`), with the tactical screen's AUTO run (`--tactical FILE`).
+- More captured battles: colony battles (planet slot, bases, the colony recording colT of [`turn-sequence.md`](turn-sequence.md)
+  3a has a draw that continues no earlier state: a seed set to a new value, not located), missiles and fighters (stacks),
+  monsters (sides 10..14), the initiative option, the Antares battle.
+- The deployment of the ships at the start (0x49043) and the first view.
