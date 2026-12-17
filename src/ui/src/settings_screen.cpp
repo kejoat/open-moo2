@@ -51,11 +51,6 @@ int& volume_of(ComfortSettings& v, SettingsRow r) {
            : r == SettingsRow::effects_volume ? v.effects_volume
                                               : v.voice_volume;
 }
-int volume_of(const ComfortSettings& v, SettingsRow r) {
-    return r == SettingsRow::music_volume     ? v.music_volume
-           : r == SettingsRow::effects_volume ? v.effects_volume
-                                              : v.voice_volume;
-}
 
 template <std::size_t N>
 bool step_choice(int& value, const std::array<SettingsChoice, N>& choices, int direction) {
