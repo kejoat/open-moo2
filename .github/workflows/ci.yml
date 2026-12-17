@@ -213,6 +213,9 @@ jobs:
       CMAKE_C_COMPILER_LAUNCHER: sccache
       CMAKE_CXX_COMPILER_LAUNCHER: sccache
       OPENMOO2_EMBED_DEBUG_INFO: "1" # /Z7 instead of /Zi: sccache cannot cache a shared PDB
+      # The self-hosted Windows VM (18 threads, 32 GB, shared by three runner instances) ran out of compiler heap on
+      # the large generated test case files at full parallelism (batches 34 and 36, 2026-12-17).
+      CMAKE_BUILD_PARALLEL_LEVEL: ${{ vars.USE_SELF_HOSTED_WINDOWS == 'true' && '6' || '' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: mozilla-actions/sccache-action@fc920bf0ec8de6ee65d409111f7ec508035751ba # v0.0.11
