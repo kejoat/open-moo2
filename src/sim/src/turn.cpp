@@ -548,8 +548,16 @@ void council_trigger(Ctx& c) {
 
 // ---- steps with a small body of their own ----
 void ai_research_pass(Ctx& c) {
+    // The pass starts with the empire rating table again (the original's 100 rnd(2) draws; its data pass of step 5
+    // builds it too): without these draws every later step of the turn runs on a shifted generator.
     if (c.hooks.ai_ratings) {
         c.hooks.ai_ratings(c.ts);
+    } else {
+        with_ai(c, [&c](Ai& ai) {
+            const AiFleetEnv env = fleet_env(c);
+            AiFleets fl(ai, c.ts.movement_shell, c.r.movement, c.r.leaders, c.ts.ai_fleet_data, env);
+            fl.empire_ratings();
+        });
     }
     // The empires, highest first: the AIs that are still alive (the human is empire 0 and never takes part).
     std::vector<int> order;
@@ -588,6 +596,22 @@ void design_update(Ctx& c, int p) {
     ts.rng = ds.rng;
 }
 
+// Every app gained since effect index `first` that recomputes the design lists runs the empire's design update:
+// with Tactical Combat on, an AI designs its five warship classes (the draws of the original's gain routine).
+void design_updates_for_gains(Ctx& c, int p, std::size_t first) {
+    int updates = 0;
+    for (std::size_t i = first; i < c.ts.effects.size(); ++i) {
+        const TurnEffect& e = c.ts.effects[i];
+        if (e.source == "research" && !e.v.empty() &&
+            e.v[0] == static_cast<std::int64_t>(ResearchEffectKind::recalc_design_lists)) {
+            ++updates;
+        }
+    }
+    for (int k = 0; k < updates; ++k) {
+        design_update(c, p);
+    }
+}
+
 void player_economy_step(Ctx& c) {
     TurnState& ts = c.ts;
     for (int p = ts.num_players - 1; p >= 0 && c.rep.ok; --p) {
@@ -612,17 +636,7 @@ void player_economy_step(Ctx& c) {
         } else if (c.rep.ok) {
             // Every app gained in this check that recomputes the design lists runs the empire's design update: with
             // Tactical Combat on, an AI designs its five warship classes (the draws of the original's step 31).
-            int updates = 0;
-            for (std::size_t i = effects_before; i < ts.effects.size(); ++i) {
-                const TurnEffect& e = ts.effects[i];
-                if (e.source == "research" && !e.v.empty() &&
-                    e.v[0] == static_cast<std::int64_t>(ResearchEffectKind::recalc_design_lists)) {
-                    ++updates;
-                }
-            }
-            for (int k = 0; k < updates; ++k) {
-                design_update(c, p);
-            }
+            design_updates_for_gains(c, p, effects_before);
         }
         // Flag the empire when its net income or its freighter capacity is negative (save 0x31FC9 + p).
         if (p < static_cast<int>(ts.interesting.size()) &&
@@ -773,7 +787,17 @@ void battle_step(Ctx& c) {
         with_ai(c, [&](Ai& ai) { ok = ai.join_colony(star, empire); });
         return ok;
     };
-    fx.artifacts = [&c](int empire) { with_research(c, [empire](Research& r) { r.artifact_technologies(empire); }); };
+    fx.artifacts = [&c](int empire) {
+        // The original updates the empire's ship designs inside every gain (an AI's designing draws numbers there),
+        // so the update runs between the gains, not at the research check of step 31 (#192).
+        int count = 0;
+        with_research(c, [&count](Research& r) { count = r.artifact_count(); });
+        for (; count > 0; --count) {
+            const std::size_t before = c.ts.effects.size();
+            with_research(c, [empire](Research& r) { (void)r.artifact_gain_one(empire); });
+            design_updates_for_gains(c, empire, before);
+        }
+    };
     star_discoveries(ts, c.r.small, presence, fx);
     with_ai(c, [&c, &ts](Ai& ai) {
         BattleEnv be;

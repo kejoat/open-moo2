@@ -157,6 +157,19 @@ TEST_CASE("turn: the ported movement and AI steps run built in, the research rat
     }
 }
 
+TEST_CASE("turn: the research pass (step 16) draws the empire ratings again like the data pass (step 5)",
+          "[sim][turn][ai]") {
+    const TurnRules rules = classic_rules();
+    TurnState t = empty_state();
+    t.num_players = 3;  // empires with the same (no) technology: every pair of the rating table draws
+    const TurnReport rep = run_turn(t, rules);
+    REQUIRE(rep.ok);
+    const auto& data_pass = rep.runs[static_cast<std::size_t>(kStepAiComputeData - 1)];
+    const auto& research_pass = rep.runs[static_cast<std::size_t>(kStepAiResearchPass - 1)];
+    CHECK(data_pass.draws > 0);
+    CHECK(research_pass.draws == data_pass.draws);  // without them every later step of the turn runs on a shifted stream
+}
+
 TEST_CASE("turn: the history step advances the turn number, writes the graph values and rescales old entries",
           "[sim][turn][history]") {
     const TurnRules rules = classic_rules();

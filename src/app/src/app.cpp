@@ -881,6 +881,8 @@ static sim::TurnRules make_turn_rules(const content::GameRules& g, std::span<con
     r.ai = g.ai;
     r.design = g.design;
     r.crew = g.combat.crew;
+    r.combat =
+        g.combat;  // the AI ratings of the data pass read the ground troop tables (empty: wrong ratings and draws)
     r.small = g.turn_small;
     sim::apply_rule_fixes(r, options);  // the chosen fixes (#194); none = the original 1.31 rules
     return r;
