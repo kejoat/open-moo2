@@ -298,7 +298,8 @@ TEST_CASE("ai fleets: the C++ colony ship and attack parts reproduce the models"
         }
         std::vector<std::string> errs;
         for (const char* name : {"colony", "planet", "star", "leader", "player", "ship"}) {
-            const auto& got = table(s, name).bytes();
+            const std::string key(name);
+            const auto& got = table(s, key).bytes();
             std::vector<std::uint8_t> want(got.size());
             fill(want, c.after.at(name));
             if (got != want) {
