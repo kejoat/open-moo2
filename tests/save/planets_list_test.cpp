@@ -211,11 +211,22 @@ TEST_CASE("planets list: a hired lore officer or the all_seeing pick shows every
 
 TEST_CASE("planets list: the star map marks home stars, brown stars and black holes", "[save][planets]") {
     save::Bytes bytes = crafted_save();
-    bytes[star_at(2) + 0x14] = 1;  // the home star of empire 1 (colour 1)
-    const sim::PlanetsListView v = view_of(bytes);
+    // The marks come from the colonies, not from the stored byte (#155): a colony of empire 1 at star 1 shows only when
+    // the viewer knows empire 1; the stale bytes below (star 0 none, star 2 empire 1) change nothing.
+    bytes[star_at(2) + 0x14] = 1;
+    bytes[star_at(0) + 0x14] = 0xFF;
+    bytes[player_at(0) + 0x584 + 1] = 0;
+    sim::PlanetsListView v = view_of(bytes);
     REQUIRE(v.stars.size() == 36);
-    CHECK(v.stars[2].marker == 1);
-    CHECK(v.stars[2].home_colour == 1);
+    CHECK(v.stars[0].marker == 0);  // the viewer's own colony (colour 0)
+    CHECK(v.stars[0].home_colour == 0);
+    CHECK(v.stars[2].marker != 1);  // stale stored byte ignored
+    CHECK(v.stars[2].home_colour == -1);
+    CHECK(v.stars[1].home_colour == -1);  // empire 1 not known to the viewer
+    bytes[player_at(0) + 0x584 + 1] = 1;  // contact with empire 1
+    v = view_of(bytes);
+    CHECK(v.stars[1].marker == 1);
+    CHECK(v.stars[1].home_colour == 1);
     CHECK(v.stars[6].marker == 10);  // class 6
     CHECK(v.stars[6].black_hole);
     CHECK(v.stars[5].marker == 8);  // class 5

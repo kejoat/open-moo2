@@ -248,7 +248,7 @@ struct NewGameChoices {
 // opens `session.files` / `session.assets` from the data folder when they are not open. Read-only.
 [[nodiscard]] Expected<std::unique_ptr<ui::Screen>, std::string> open_tactical_screen(const Options& options,
                                                                                       Session& session);
-// The ship design screen of the loaded save for its current player, opened on design slot `slot` (0..5); read-only.
+// The ship design screen of the loaded save for its current player, opened on design slot `slot` (0..4); read-only.
 [[nodiscard]] Expected<std::unique_ptr<ui::Screen>, std::string> open_ship_design_screen(Session& session,
                                                                                          int slot = 0);
 

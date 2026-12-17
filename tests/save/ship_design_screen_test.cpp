@@ -88,14 +88,14 @@ TEST_CASE("ship design view: an empty slot lists neither weapons nor special sys
     CHECK(view->specials.empty());
 }
 
-TEST_CASE("ship design view: a slot outside 0..5 and a viewer outside the players are errors naming the value",
+TEST_CASE("ship design view: a slot outside 0..4 and a viewer outside the players are errors naming the value",
           "[save][ship_design]") {
     const auto rules = classic_rules();
     const auto file = save::parse_save(crafted_save(), "crafted");
     REQUIRE(file);
-    const auto bad_slot = save::to_ship_design_view(*file, 0, 6, rules.design, rules.combat, "crafted");
+    const auto bad_slot = save::to_ship_design_view(*file, 0, 5, rules.design, rules.combat, "crafted");
     REQUIRE_FALSE(bad_slot);
-    CHECK(bad_slot.error().message.find("design slot 6") != std::string::npos);
+    CHECK(bad_slot.error().message.find("design slot 5") != std::string::npos);
     const auto bad_viewer = save::to_ship_design_view(*file, 40, 0, rules.design, rules.combat, "crafted");
     REQUIRE_FALSE(bad_viewer);
     CHECK(bad_viewer.error().message.find("viewer 40") != std::string::npos);

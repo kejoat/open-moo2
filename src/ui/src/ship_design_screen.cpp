@@ -372,8 +372,8 @@ Transition ShipDesignScreen::handle(const InputEvent& event) {
         if (event.key == Key::escape) {
             return Transition::pop();
         }
-        // Read-only convenience of the remake: the keys 1..6 show the design slot of that number.
-        if (event.key == Key::character && event.character >= '1' && event.character <= '6') {
+        // Read-only convenience of the remake: the keys 1..5 show the design slot of that number.
+        if (event.key == Key::character && event.character >= '1' && event.character <= '5') {
             const auto slot = static_cast<std::size_t>(event.character - '1');
             if (slot < views_.size()) {
                 state_.shown = slot;

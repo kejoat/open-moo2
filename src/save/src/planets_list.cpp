@@ -7,6 +7,7 @@
 
 #include "openmoo2/save/colonies_list.hpp"
 #include "openmoo2/save/economy_state.hpp"
+#include "openmoo2/save/fleets.hpp"
 #include "openmoo2/save/game_state.hpp"
 #include "openmoo2/save/trip_planner.hpp"
 #include "openmoo2/sim/player_view.hpp"
@@ -14,7 +15,6 @@
 namespace openmoo2::save {
 namespace {
 
-constexpr std::size_t kStarMarkOffset = 0x14;       // owner mark of a home star, 0xFF none
 constexpr std::size_t kStarSpecialOffset = 0x28;    // star special code
 constexpr std::size_t kStarWormholeOffset = 0x29;   // partner star, 0xFF none
 constexpr std::size_t kStarVisitedOffset = 0x33;    // bit n = empire n explored the star
@@ -206,8 +206,10 @@ Expected<sim::PlanetsListView, SaveError> to_planets_list_view(const SaveFile& s
         mark.name = star.name;
         mark.explored = visited_by(star, viewer) || all_seeing;
         mark.black_hole = star.color == kBlackHole;
-        const std::uint8_t owner = star.raw[kStarMarkOffset];
-        const bool has_home = owner < kPlayerSlots && owner < save.players.size();
+        // Recomputed from the colonies, not the stored byte (verified: a save with stale marks shows the same map).
+        const int home = star_mark(save, star, viewer, all_seeing);
+        const std::uint8_t owner = static_cast<std::uint8_t>(home);
+        const bool has_home = home >= 0 && owner < kPlayerSlots && owner < save.players.size();
         if (has_home) {
             mark.home_colour = static_cast<std::int8_t>(save.players[owner].raw[kPlayerColourOffset]);
         }

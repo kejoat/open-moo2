@@ -21,9 +21,13 @@ buttons CLEAR, CANCEL and BUILD. In the original this is where a design is edite
 ## Opening and leaving
 
 - **Original:** colonies list -> a colony -> CHANGE (the build list) -> DESIGN -> a click on one of the six design names of the right
-  list opens the screen on that design slot (slot 0..4 are the ship designs, the sixth is the spy item and no design). CANCEL (or the
+  list opens the screen on that design slot (slots 0..4 are the five ship designs; **no sixth entry opens the screen**). CANCEL (or the
   escape key) goes back to the build list, BUILD stores the design into its slot first. *Verified* (click path in the headless original,
-  slots 0..4 of four saves). The DESIGN button reacts only in saves whose byte 0x106 is 0 (the Tactical Combat setting *on*, the four
+  slots 0..4 of four saves). **Slot 5 is unreachable (verified 2026-12-17, 1.31 EN, headless, a Tactical-on save, positive control: a click on the
+  fifth design name opens the screen):** with the DESIGN mode armed a click on every other entry of the right list (the colony base, freighter,
+  colony ship, outpost ship and transport items, the gap rows, the spy item) does nothing. The sixth design record of the player (save offset
+  +0x515) is the start colony ship design that the game itself uses when it creates colony ships (it is not the spy item, which has no design
+  record); the original never shows it in this screen and its pixels were never compared. The DESIGN button reacts only in saves whose byte 0x106 is 0 (the Tactical Combat setting *on*, the four
   test saves); with the byte 1 the click did nothing in the first tests (*hypothesis* for the cause).
 - **What the screen shows when it opens:** the slot's hull, picture, name and weapon and special lists, but with the **best known
   drive, computer, armour, fuel cell and shield** of the viewer (the design template, [`ship-design.md`](ship-design.md) section 5:
@@ -31,9 +35,9 @@ buttons CLEAR, CANCEL and BUILD. In the original this is where a design is edite
   contains them and, when a new shield takes more room than is free, a negative free space and no BUILD button. *Verified* (a save with a
   shield, a computer and eight special systems added to a design: 150 BC, -147 space, the dark BUILD picture).
 - **Remake:** the remake has **no build list screen yet** (the original's DESIGN button lives there), so it opens the screen by
-  - the start option `--ship-design` (needs `--load`; `--design-slot N` picks the slot 0..5, default 0), and
+  - the start option `--ship-design` (needs `--load`; `--design-slot N` picks the slot 0..4, default 0; slot 5 is refused, as the original never opens it), and
   - the key **D** on the galaxy map (documented in `--help`).
-  Inside the screen the keys **1..6** switch to the design slot of that number (a convenience of the remake, read-only), Escape and a
+  Inside the screen the keys **1..5** switch to the design slot of that number (a convenience of the remake, read-only), Escape and a
   click on CANCEL leave. When the build list exists the DESIGN button opens the same screen for the chosen slot.
 
 ## Layout and pictures (all verified, Classic 640 x 480)
