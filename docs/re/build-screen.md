@@ -17,16 +17,15 @@ from the player's own data at run time.
 CHANGE on the colony screen (`COLPUPS.LBX` 1, 62 x 22 at (519, 123)) and a click on the **queue text** of a colony row in
 the colonies list (field x 512..597, the row's height) open it (*verified*: the list opens it, the colony screen's CHANGE
 opens it). OK and CANCEL return to the screen that opened it (the stack's pop). Escape and a right click are CANCEL;
-the hot keys `<` and `>` (previous / next colony of the owner) and `B` (BUY) exist (*static*; the remake has `B`, not the
-arrows yet).
+the hot keys `<` and `>` (other colony, below) and `B` (BUY) exist (*static*; the remake has all three).
 
 ## Drawing order (one full pass, *verified* for the start colony and for an edited queue)
 
 1. Clear to colour 0, then **the colony's landscape in the colony screen's palette**: the backdrop picture
    (`PLANETS.LBX` type * 3 + scenery, palette part 0..79 applied), the roads and the building grid (the buildings with
    their blend pixels). **No stars, no satellites** (*verified*: the sky and the satellite spot of the colony screen are
-   empty here). Roads and plants are not drawn by the remake yet (the same gap as the colony screen): the strip below the
-   horizon differs in a few hundred pixels per capture.
+   empty here). Roads and plants are drawn as on the colony screen ([`colony-screen.md`](colony-screen.md) "Decoration",
+   *verified* #196); see "Landscape" below for the one residual difference.
 2. **Interlaced gray scale of the whole page** (`interlaced_gray_page`): for every colour index `i` of the palette *as it
    is now* the brightness `lum = (r + g + b / 2) mod 256` of its 6-bit values; **even rows** become palette index
    `0xF6 + 9 * lum / 158`, **odd rows** `0xF4 + 10 * lum / 158` (integer division). The two ramps are indices 0xF4..0xFE of
@@ -78,8 +77,10 @@ housing = entry 13; buildings, the spy and the special pops = **help record** n 
 -11 = 41 / 109 / 189 (*static*).
 
 **Item picture** in the grid box (x 203..290, y 9..109): trade goods draw `COLONY2.LBX` 7 at (235, 54) (*verified*); the
-other items draw animated pictures (the spy and the buildings) that the remake does not draw yet (a documented gap, the
-capture comparison ignores the box).
+the **spy** draws `RACEICON.LBX` entry `race * 13 + 11` (race = the player's race byte +0x25) centred at (244, 56) (half the
+width / height off the point; *verified*, frame 0, every pixel of the screen equal, #196). Special pops (-4 / -5 / -6) use
+the same archive through the people picture routine (entries 0xA9 / 0xAA / a race-based number), housing and the buildings
+the building picture centred in the grid box, ships their segment pictures (*static*, not drawn by the remake yet).
 
 ## The lists (*static*, the contents *verified* for the start colony)
 
@@ -98,7 +99,7 @@ capture comparison ignores the box).
 
 COLBLDG.LBX 1..6 are the buttons: CANCEL (1, 62 x 19) at (493, 447), OK (3, 64 x 19) at (560, 447), AUTO BUILD (2, 134 x
 22, two frames: off / on) at (490, 342), REPEAT BUILD (6, 113 x 21, two frames) at (503, 411); REFIT (4) at (492, 379) and
-DESIGN (5) at (561, 379) exist only with Tactical Combat **on** (the frame has them dimmed otherwise). The mouse fields:
+DESIGN (5) at (561, 379) exist only with Tactical Combat **on** (the frame has them dimmed otherwise; see "REFIT and DESIGN"). The mouse fields:
 building list rows x 13..184 from y 20, ship list rows x 485.. from y 20 (pitch as above), queue slot i = x 207..458,
 y 329 + 20 i, 22 high. Hot keys: Escape, `<`, `>`, `B` (BUY). *Verified*: the pictures and positions (every pixel of the
 buttons equal); *static*: the field rectangles (the remake's clicks were checked against the case results below).
@@ -118,8 +119,40 @@ buttons equal); *static*: the field rectangles (the remake's clicks were checked
   (*verified* in the running original). The remake sends the working copy as `SetBuildQueue` through the command layer.
 - BUY (`B`) commits the queue and runs the checked buy; the original then stays on the screen, the remake closes it after
   the box (its view of the colony would be stale), a deliberate difference until the screen can refresh its view.
-- **Not modelled:** the confirmation for special pops above the population limit, REFIT and DESIGN, the next / previous
-  colony arrows. Ship items: see "Ships in the queue" (#195).
+- **Other colony** (`<` / `>`, *static*, #196): the hot keys of E strings 0x8B (`<`) and 0x8C (`>`). The search steps from the
+  current colony index to the next one (`<`) or the previous one (`>`, from 0 to the first slot past the colonies) until a colony has
+  the same owner and colony byte +6 = 0, or it is back at the start. The queue is committed like OK **without** the question
+  (auto flag stored, dropped ships released), then the screen reopens for the found colony (the same one when it is the only
+  one). The remake: `save::next_colony_of_owner`, the screen commits and replaces itself.
+- **Escape / CANCEL / right click** first leave a mode (picked slot, REPEAT BUILD, DESIGN) and only leave the screen when no mode
+  is active (*static*); the remake does the same.
+- **Not modelled:** the confirmation for special pops above the population limit, the REFIT popups. Ship items: see "Ships in the
+  queue" (#195).
+
+## REFIT and DESIGN (Tactical Combat on; #196)
+
+*Verified* in the running original (headless, 2026-12-17, start save with the Tactical Combat byte cleared):
+
+- **DESIGN** switches to a mode (the mouse pointer changes; every design slot of the ship list is then drawn **bright**, also
+  the ones that are dim otherwise). A click on a design slot (queue codes -50 .. -99) opens the **ship design screen** on that
+  slot (the n-th entry = slot n) and leaves the build screen's working queue in place; CANCEL there returns to the build
+  screen with the mode gone. Clicks on other ship entries and on the building list do nothing in the mode. The remake opens
+  its read-only design screen the same way (`BuildScreen::OpenDesign`).
+- **REFIT** needs the technologies at player +0xDA and +0xDB (both researched, value 3): without them the notice E 0x244
+  appears (*static*). With them it opens the popup "select ship to refit" (*verified*: a 5 x 3 grid of the ships at the star with
+  a scroll bar and CANCEL; second step *static*: a list of the empire's design slots with the ship's hull class, or straight to
+  the design screen on the scratch slot 5 when there is none). The chosen ship goes into the queue as a refit (mode 4, price
+  `build_refit_price`). The popups are **not modelled**; the remake shows the notice without the technologies and does nothing
+  with them (follow-up issue).
+
+## Landscape (roads, plants; #196)
+
+The roads and plants of the colony screen are drawn first, in the colony palette (see [`colony-screen.md`](colony-screen.md)).
+Compared with the captures of the build screen, **every pixel is equal except 498 of 307,000 (0.16 %)**, all of them on
+translucent pixels (shadows of plants, road edges, ground pads of buildings; the tests ignore exactly the translucent
+pixels). *Hypothesis:* the original maps them through the blend table it had built earlier (from another palette state) and a
+few colours land on a neighbour; palettes tried: the colony palette with the panel part (identical), the build frame's,
+the base without the backdrop part, the colonies list's, faded versions (all worse).
 
 ## Ships in the queue (#195)
 
@@ -186,8 +219,7 @@ Box picture entry 0 (313 x 227, own palette) at **(161, 117)**, YES (entry 1, 54
 font 4 (the original picks a smaller font while the text is taller than 126 pixels; not modelled), lines 17 pixels apart,
 each line centred in x 206..429, the block centred in the 126 pixels from y 152 (`top = 152 + (126 - height) / 2`), colour
 ramp base 0xE6 (slots 0xE6, 0xE8, 0xE7) in the box's palette looked up in the screen palette. The keys Y / N / Enter / Escape
-answer. Compared over the build screen: every pixel of the box equal except 14 pixels of the bottom row (the capture shows
-the screen under the box there; ignored by the test).
+answer. Compared over the build screen: every pixel of the box equal (the 14 bottom-row pixels that once differed were the landscape's roads and plants under the corners).
 
 ## BUY, notices and the question (`colony_buy_checked`, *static*, texts of E strings)
 
@@ -200,11 +232,11 @@ screen's BUY, the colonies list's BUY buttons and the build screen's `B` key; th
 
 ## Verification
 
-- `tests/ui/build_screen_data_test.cpp` (`OPENMOO2_BUILD_CASES`, 2026-12-17): the start colony's screen, the screen with an
+- `tests/ui/build_screen_data_test.cpp` (`OPENMOO2_BUILD_CASES`, 2026-12-17, #196): the start colony's screen, the screen with an
   edited queue (spy, trade goods, housing, freighters), the question box of OK over it and the BUY refusal notice over the
   colonies list are compared with the captures of the original: **every pixel equal** except the mouse pointer (in the
-  capture), the animated item picture of the spy, and the strip below the horizon (roads and plants, not drawn yet:
-  ignored by rectangles), and the 14 box pixels named above.
+  capture) and the translucent landscape pixels above. The question box is now equal to its last row (the 14 pixels were the
+  missing roads and plants under its corners).
 - **Ship items** (#195, 2026-12-17, headless original on the start save, colony 2): (s1) two frigate designs queued (the
   names showed the name option: design name, a space and the hull class's counter) and BOUGHT (30 production for 120 BC),
   (s2) a colony ship, outpost ship, transport and a destroyer design queued; saved right after the orders and after one

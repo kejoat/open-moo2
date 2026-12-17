@@ -113,6 +113,94 @@ TEST_CASE("build screen: OK sends the working copy, CANCEL and a right click sen
     CHECK(cancelled == 0);
 }
 
+namespace {
+
+ui::InputEvent key(char c) {
+    ui::InputEvent e;
+    e.type = ui::InputEvent::Type::key_down;
+    e.key = ui::Key::character;
+    e.character = c;
+    return e;
+}
+
+}  // namespace
+
+TEST_CASE("build screen: Escape first leaves a picked slot or a mode, then the screen", "[ui][build]") {
+    ui::BuildScreen screen(view(), synthetic_art(), nullptr);
+    screen.handle(click(300, 345));  // slot 0 picked
+    REQUIRE(screen.editor().picked() == 0);
+    ui::InputEvent escape;
+    escape.type = ui::InputEvent::Type::key_down;
+    escape.key = ui::Key::escape;
+    screen.handle(escape);
+    CHECK(screen.editor().picked() == -1);
+    CHECK(screen.tick().kind == ui::Transition::Kind::stay);
+    screen.handle(click(550, 420));  // REPEAT BUILD: a mode
+    REQUIRE(screen.editor().repeat_mode());
+    screen.handle(click(100, 100, ui::MouseButton::right));
+    CHECK(!screen.editor().repeat_mode());
+    CHECK(screen.tick().kind == ui::Transition::Kind::stay);
+    screen.handle(escape);
+    CHECK(screen.tick().kind == ui::Transition::Kind::pop);
+}
+
+TEST_CASE("build screen: '<' and '>' commit the queue and hand over to the other colony", "[ui][build]") {
+    int sent = 0;
+    std::vector<std::pair<std::uint16_t, bool>> asked;
+    ui::BuildScreen screen(
+        view(), synthetic_art(),
+        [&](const sim::SetBuildQueue&) -> std::optional<std::size_t> {
+            ++sent;
+            return std::nullopt;
+        },
+        nullptr,
+        [&](std::uint16_t colony, bool forward) {
+            asked.emplace_back(colony, forward);
+            return ui::Transition::pop();
+        });
+    CHECK(screen.handle(key('<')).kind == ui::Transition::Kind::pop);
+    CHECK(screen.handle(key('>')).kind == ui::Transition::Kind::pop);
+    CHECK(sent == 2);
+    REQUIRE(asked.size() == 2);
+    CHECK(asked[0] == std::pair<std::uint16_t, bool>{4, true});
+    CHECK(asked[1] == std::pair<std::uint16_t, bool>{4, false});
+    // A refused command keeps the screen.
+    ui::BuildScreen refused(
+        view(), synthetic_art(), [](const sim::SetBuildQueue&) -> std::optional<std::size_t> { return 0x1B0; }, nullptr,
+        [](std::uint16_t, bool) { return ui::Transition::pop(); });
+    CHECK(refused.handle(key('<')).kind == ui::Transition::Kind::stay);
+}
+
+TEST_CASE("build screen: DESIGN then a design slot opens the design screen, nothing else does anything",
+          "[ui][build]") {
+    sim::BuildScreenView v = view();
+    v.design_buttons = true;
+    v.ships = {{sim::kQueueFreighters, false}, {-50, false}, {-52, false}};
+    auto art = std::const_pointer_cast<ui::BuildScreenArt>(synthetic_art());
+    art->refit = block(62, 19);
+    art->design = block(62, 19);
+    std::vector<int> opened;
+    ui::BuildScreen screen(v, art, nullptr, nullptr, nullptr, [&](int slot) {
+        opened.push_back(slot);
+        return ui::Transition::stay();
+    });
+    screen.handle(click(570, 385));  // DESIGN
+    CHECK(screen.design_mode());
+    screen.handle(click(490, 21));          // freighters: nothing
+    screen.handle(click(20, 20 + 19 * 2));  // the building list is ignored
+    CHECK(!screen.editor().in_queue(sim::kQueueFreighters));
+    CHECK(!screen.editor().in_queue(5));
+    CHECK(screen.design_mode());
+    screen.handle(click(490, 20 + 19 * 2));  // design slot -52 = slot 2
+    REQUIRE(opened.size() == 1);
+    CHECK(opened[0] == 2);
+    CHECK(!screen.design_mode());
+    // Without Tactical Combat the buttons do not exist.
+    ui::BuildScreen plain(view(), art, nullptr);
+    plain.handle(click(570, 385));
+    CHECK(!plain.design_mode());
+}
+
 TEST_CASE("build screen: queue slot clicks pick, move and delete; the toggles set the flags", "[ui][build]") {
     ui::BuildScreen screen(view(), synthetic_art(), nullptr);
     screen.handle(click(300, 345));  // slot 0 picked

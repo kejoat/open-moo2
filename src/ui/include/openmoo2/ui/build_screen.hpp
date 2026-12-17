@@ -97,6 +97,7 @@ struct BuildScreenArt {
     std::shared_ptr<const render::Sprite> repeat{};
     std::shared_ptr<const render::Sprite> repeat_on{};
     std::shared_ptr<const render::Sprite> trade_goods_picture{};  // COLONY2.LBX 7
+    std::shared_ptr<const render::Sprite> spy_picture{};          // RACEICON.LBX race * 13 + 11, centred at (244, 56)
     std::shared_ptr<const render::FontSet> fonts{};
     std::array<formats::BlendColour, formats::kFontBlendCount> blend_colours{};
     BuildScreenTexts texts{};
@@ -114,6 +115,7 @@ struct BuildScreenArt {
 struct BuildScreenState {
     static constexpr std::int32_t kNoHover = 0x7FFF;
     std::int32_t hover_code = kNoHover;  // item under the pointer; kNoHover = none (the selection shows queue slot 0)
+    bool design_mode = false;  // DESIGN was clicked: the design slots of the ship list show in the bright colours
 };
 
 // The sorted building list of the screen: trade goods, housing, then the ids sorted by name.
@@ -134,7 +136,14 @@ public:
     using Commit = std::function<std::optional<std::size_t>(const sim::SetBuildQueue&)>;
     // BUY (the hot key 'b'): commits the queue and runs the checked buy; returns the box to show, if any.
     using Buy = std::function<Transition(std::uint16_t colony)>;
-    BuildScreen(sim::BuildScreenView view, std::shared_ptr<const BuildScreenArt> art, Commit commit, Buy buy = {});
+    // The hot keys '<' and '>' (docs/re/build-screen.md "Other colony"): the queue is committed like OK without the
+    // question, then the screen is replaced by the one of another colony of the owner; `forward` = the next index.
+    using Switch = std::function<Transition(std::uint16_t colony, bool forward)>;
+    // DESIGN, then a design slot of the ship list: the ship design screen opens on that slot (0..4) over this screen,
+    // the edits stay.
+    using OpenDesign = std::function<Transition(int slot)>;
+    BuildScreen(sim::BuildScreenView view, std::shared_ptr<const BuildScreenArt> art, Commit commit, Buy buy = {},
+                Switch other_colony = {}, OpenDesign open_design = {});
 
     [[nodiscard]] std::string_view name() const noexcept override { return "build"; }
     Transition handle(const InputEvent& event) override;
@@ -143,17 +152,23 @@ public:
 
     [[nodiscard]] const BuildQueueEditor& editor() const noexcept { return editor_; }
     [[nodiscard]] const BuildScreenState& state() const noexcept { return state_; }
+    [[nodiscard]] bool design_mode() const noexcept { return state_.design_mode; }
 
 private:
     Transition on_ok();
     Transition notice(BuildNotice notice);
     bool finish(bool commit);  // false: the command was refused, the screen stays open
+    // CANCEL, Escape and a right click: first leave a mode (design / repeat / picked slot), then the screen.
+    void cancel();
 
     sim::BuildScreenView view_;
     std::shared_ptr<const BuildScreenArt> art_;
     Commit commit_;
     Buy buy_;
+    Switch other_colony_;
+    OpenDesign open_design_;
     BuildQueueEditor editor_;
+
     BuildScreenState state_{};
     bool leaving_ = false;
     std::optional<std::size_t> pending_notice_{};

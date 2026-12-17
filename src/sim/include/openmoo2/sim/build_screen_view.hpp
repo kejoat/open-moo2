@@ -67,6 +67,7 @@ struct BuildScreenView {
     std::vector<std::pair<std::int16_t, std::string>> ship_names{};  // ships under construction (codes <= -100)
     std::vector<BuildItemFacts> facts{};                             // every code of the lists and of the queue
     bool design_buttons = false;                                     // REFIT and DESIGN exist (tactical combat on)
+    bool refit_known = false;  // both technologies behind REFIT (player +0xDA, +0xDB) are researched
 
     [[nodiscard]] const BuildItemFacts* find_facts(std::int16_t code) const noexcept {
         for (const BuildItemFacts& f : facts) {

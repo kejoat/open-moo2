@@ -23,4 +23,9 @@ namespace openmoo2::save {
                                                                   sim::PlayerId viewer, std::uint16_t colony,
                                                                   std::string_view name = "<save>");
 
+// The colony the build screen's '<' (`forward`) or '>' key switches to: the original steps to the next (or previous)
+// colony index until one has the same owner as `from` and colony byte +6 = 0, or the search is back at `from`. Stepping
+// back from index 0 goes to the first slot past the colonies (a free slot: it only matches when its owner byte does).
+[[nodiscard]] std::uint16_t next_colony_of_owner(const SaveFile& save, std::uint16_t from, bool forward);
+
 }  // namespace openmoo2::save
