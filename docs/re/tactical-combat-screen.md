@@ -126,7 +126,9 @@ The routine 0x34921 draws the pressed or switched states from the pictures `COMB
 The AUTO button hands both sides to the computer for the rest of the battle: every ship picks a target, moves, fires. The turn loop and the computer player are in [`tactical-ai.md`](tactical-ai.md) (#187): the effect routines that draw tens of
 thousands of random numbers around every shot (`combat_fx_particles`, `tactical_beam_effect`) save and restore the random state,
 so they do not change the game's stream; the recorded AUTO battle has 76 draws that count, and the original's own routines run
-in a reference executor reproduce them. The remake does not run AUTO yet (port open, see there).
+in a reference executor reproduce them. The remake runs AUTO on a whole battle state (`--tactical FILE` with a state file,
+[`tactical-ai.md`](tactical-ai.md) section 12): one round every 10 ticks, the ships jump to their new cells (no flight, fire or
+explosion animation, no pressed-button picture yet).
 
 ## Set-up file (the remake's input)
 
@@ -162,7 +164,8 @@ waits: a memory read taken after the capture was 1..4 ticks off).
 
 ## Open points
 
-- AUTO and the tactical computer player (RE in [`tactical-ai.md`](tactical-ai.md), port open); human orders (move, fire, wait, done, retreat, board, scan, options): they need the combat
+- AUTO runs (see above) without the animations of flight, fire and explosions and without the AUTO button's pressed picture;
+  human orders (move, fire, wait, done, retreat, board, scan, options): they need the combat
   turn loop, the move-point and arc rules of the ship record, the fire loop 0x38b5e with the effect routines for the animation, the
   target legality helpers and the battle's end (result box, retreat, captured ships) and become commands (#184).
 - The placement of the ships on the grid at the start (from a save: fleets, formation by side, the planet's cell) and the choice of

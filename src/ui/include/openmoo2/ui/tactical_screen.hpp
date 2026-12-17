@@ -1,10 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 kejo.at
 #pragma once
-// The tactical combat screen, read-only start state (issue #185, docs/re/tactical-combat-screen.md): the three
-// parallax layers of the space background, the planet, the ships with their facing and engine animation, the ring round
-// the selected ship, the pointer's cell box and the bottom panel (frame, buttons, the scan-line fills). The texts of
-// the panel (ship name, weapon list, systems list), the portrait and the radar are not drawn; no order can be given.
+// The tactical combat screen (issues #185, #187, docs/re/tactical-combat-screen.md): the three parallax layers of the
+// space background, the planet, the ships with their facing and engine animation, the ring round the selected ship,
+// the pointer's cell box and the bottom panel (frame, buttons, the scan-line fills). The texts of the panel (ship name,
+// weapon list, systems list), the portrait and the radar are not drawn. The only order is AUTO, and only when the
+// screen has a whole battle state (TacticalRun): both sides are then played by the computer player of the sim's port
+// (sim/tactical.hpp) to the end, one round at a time; the ships jump to their new cells (no flight or fire animation).
 //
 // The battle comes from a "set-up" (TacticalSetup): the original's combat records as far as the screen reads them. A
 // text file describes one (parse_tactical_setup; format in the RE doc); later the campaign layer will fill it from a
@@ -12,6 +14,7 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <functional>
 #include <map>
 #include <memory>
 #include <optional>
@@ -22,6 +25,7 @@
 #include "openmoo2/core/expected.hpp"
 #include "openmoo2/formats/palette_entry.hpp"
 #include "openmoo2/render/sprite.hpp"
+#include "openmoo2/sim/tactical.hpp"
 #include "openmoo2/ui/assets.hpp"
 #include "openmoo2/ui/screen.hpp"
 
@@ -109,9 +113,37 @@ struct TacticalArt {
 // Draws the whole screen.
 void draw_tactical(Surface& surface, const TacticalArt& art, const TacticalSetup& setup);
 
+// The AUTO button of the panel (its click point in the recorder is (300, 373), docs/re/tactical-combat-screen.md).
+inline constexpr render::ClipRect kTacticalAutoButton{273, 364, 329, 385};
+// Screen ticks between two rounds of an AUTO battle (the remake draws no flight or fire animation yet).
+inline constexpr std::int32_t kTacticalTicksPerRound = 10;
+inline constexpr std::int32_t kTacticalMaxRounds = 100;
+
+// A whole battle for the AUTO run: the state (sim/tactical.hpp, docs/tools/tactical-state.md), the explosion picture
+// sizes of the player's data, the rule tables and options. `on_end` is called once when the battle has ended (a
+// winner, the round limit, or a path the port does not model), with the result and the rounds played.
+struct TacticalRun {
+    sim::TacticalState state;
+    sim::EffectPictures pictures{};
+    const sim::CombatRules* combat = nullptr;
+    const sim::TacticalRules* rules = nullptr;
+    sim::TacticalOptions options{};
+    std::function<void(const TacticalRun& run, int result, int rounds, std::string_view unsupported)> on_end{};
+};
+
+// The set-up the screen draws for a battle state (viewer = the human side): sides, view, layer offsets, nebula, the
+// planet picture of the colony slot, the current ship as the selected one, and per record its owner, empire colour
+// (player byte +0x26), cell, facing, hull class, picture (+0xc4) and whether it is removed.
+[[nodiscard]] TacticalSetup tactical_setup_from_state(const sim::TacticalState& state, std::int32_t viewer);
+
 class TacticalScreen final : public Screen {
 public:
-    TacticalScreen(TacticalSetup setup, std::shared_ptr<const TacticalArt> art);
+    TacticalScreen(TacticalSetup setup, std::shared_ptr<const TacticalArt> art, std::unique_ptr<TacticalRun> run = {});
+    ~TacticalScreen() override;
+    TacticalScreen(const TacticalScreen&) = delete;
+    TacticalScreen& operator=(const TacticalScreen&) = delete;
+    TacticalScreen(TacticalScreen&&) = delete;
+    TacticalScreen& operator=(TacticalScreen&&) = delete;
 
     [[nodiscard]] std::string_view name() const noexcept override { return "tactical"; }
     Transition handle(const InputEvent& event) override;
@@ -119,10 +151,22 @@ public:
     void draw(Surface& surface) override;
 
     [[nodiscard]] const TacticalSetup& setup() const noexcept { return setup_; }
+    [[nodiscard]] bool auto_on() const noexcept { return auto_on_; }
+    [[nodiscard]] bool ended() const noexcept { return ended_; }
+    [[nodiscard]] const TacticalRun* run() const noexcept { return run_.get(); }
 
 private:
+    void play_round();
+
     TacticalSetup setup_;
     std::shared_ptr<const TacticalArt> art_;
+    std::unique_ptr<TacticalRun> run_;
+    std::unique_ptr<sim::TacticalBattle> battle_;
+    bool auto_on_ = false;
+    bool ended_ = false;
+    std::int32_t wait_ = 0;
+    int result_ = 0;
+    int rounds_ = 0;
 };
 
 }  // namespace openmoo2::ui

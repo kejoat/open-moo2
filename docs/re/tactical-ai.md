@@ -216,14 +216,14 @@ captured save, `--variants 2`, up to 300 calls per routine):
 | Ship actions with the effects on (`tactical_play.py`, section 10): fire loop, destruction and explosion (with the animation draws), the view and its snap, flight with point defence, turning, out of ammunition, stasis count and release, energy store before firing, stacks aimed at a destroyed ship | 0x38b5e, 0x39e15, 0xaec7b, 0xade18, 0x38656, 0x3d259, 0x339a7, 0x49d09, 0x3ee0f, 0x1344b0, 0x3fa61, 0x3f628, 0x294df, 0x2864a, 0x285c6, 0x3b332, 0x3891e | model, **0 mismatches** where met (fire 78, flight 23, turn 141, rotate 137 calls ...); 0xade18 / 0xaec7b checked through whole battles |
 | The oracle-checked combat model (`combat.py`) bound to the image: speed, beam attack and defence, beam shot, damage, internal damage, turn start, point defence and its range, shield recharge, lasting damage, vortex | 0x4528f, 0x366dd, 0x35d0d, 0x394f7, 0x39985, 0x3897a, 0x42b70, 0x36ed1, 0x37173, 0x4a790, 0x4a5ce, 0x4a4e4 | model, **0 mismatches** (lasting damage and vortex: not met in the battles, checked by the combat oracle only) |
 | Whole battles | the round loop with all of the above | the captured battle and 6 variants (one with a self-destructing ship and its explosion): same random state and memory at the end as the original |
-| Still original code in the model | the strength comparison of the boarding check (0x2c129 after its conditions, which are modelled: 996 calls, 0 mismatches), boarding (0x2bf73), self-destruct check (0x28168), end of round's repairs (0x4cfe7 with 0x35821), retreat with its flight off the map (0x45964, 0x32d94), stack flight (0x44ea4), monster control (0x29790) | next; screen-only routines (click fields 0x465d0, cloak pictures 0xacb4a) stay original code in the checks |
+| Boarding, self-destruct, repairs, retreat, stack turn counters (section 11) | 0x2c129 (with the ground set-up 0xec767), 0x2bf73, 0x38312, 0x28168, 0x4cfe7, 0x35821, 0x35e0c, 0x45964 with 0x32d94 and 0x33b19, 0x44ea4 (without stacks in flight) | model, **0 mismatches** (2026-12-17: the captured battle, 6 variants and 16 mutated variants with specials, marines, damage and traits (`tactical_check.py --mutate`): board_kind 2596 / 1013, self-destruct 260 / 170, boarding 16, take ship 3, repairs 68 ship calls, retreat 7, stack counters 171 calls); whole battles: the captured battle and 6 variants end with the original's random state and memory with **no original routine left** except the screen-only click fields 0x465d0 |
+| Still original code in the model | none of the rules; screen-only routines (click fields 0x465d0, cloak pictures 0xacb4a) stay original code in the checks | monster control (0x29790) and stacks in flight raise (not met) |
 | Stacks (missiles, fighters) as AI targets and in the strength, teleporters, monsters, the initiative option, network, the missile impact test of a move (0x3eaa5) | 0x29f1b, 0x2aed2, 0x2b1fd missile branch, 0x3b004, 0x3eaa5, 0x3bb50 | not in the model (they raise an error; no captured battle has them) |
 | C++ (`sim`) | all of the above (`sim/tactical.hpp`: `TacticalState`, `TacticalBattle::play`; paths the model lacks stop the battle with `unsupported()`) | **0 differences** in whole battles (2026-12-17): the captured battle, its 6 variants (seeds 1000..1005) and 13 mutated variants (seeds 2000..2007, 3000..3007 without the 3 the original itself does not finish) end with the original's result, rounds, random state, records, grid and globals (`tests/sim/tactical_played_test.cpp`, data-gated); unit cases of the model with invented values (`tests/sim/tactical_test.cpp`) |
 
 ## 8. Open points
 
-- The tactical screen's AUTO run (`--tactical FILE`) on the C++ port; the battle state is a text file
-  ([`../tools/tactical-state.md`](../tools/tactical-state.md)) written from a capture by `original/tools/tactical_cases.py`.
+- Done 2026-12-17: the tactical screen plays a battle state with AUTO (`--tactical FILE`, section 12).
 - Stacks in flight, launches, teleporters, monsters, colonies (hits on the planet slot), sphere weapons with the effects on,
   the initiative option and network play are not in the model: the C++ port stops there (`unsupported()`).
 - Solved 2026-12-17: the variant battle with a self-destructing ship (seed 1000) diverged because the reference executor
@@ -258,6 +258,14 @@ the random state (unlike the beam effect, section 1):
   unshaken (no draw).
 - Then the rules part of [`combat.md`](combat.md) 7d (stacks, damage rolls, destruction of dead ships) follows; its draws
   are the same with effects on or off.
+
+- The exploding ship itself (kinds 3 and 4) is drawn fading out by 0xadd40 with a percentage of 100 - 10 x frame (kind 3)
+  or 100 - 8 x (frame - 4) (kind 4, at most 99); at 1 % or less it is **removed (5) during its own animation**. An explosion
+  that it sets off later in the same chain (a ship destroyed by its blast exploding in turn) therefore no longer hits it;
+  with too few frames (kind 4 needs 17) the chain could hit it again (*verified* with mutated battles, 2026-12-17).
+- A ship destroyed with how 1 (structure) plays the small explosion: 0xaec0b picks its sound with **`rnd(3)` from the game
+  stream**; the ship is removed from half the frames on, then the grid is filled again for the current ship (0xaec7b at
+  0xaf2a1; the screen rebuild 0x2c601 after it fills the same grid once more).
 
 So **with effects on the main stream gets 2 draws per shaken ship per frame**, and the number of draws depends on the
 frame count of the player's explosion pictures and on the positions. The recorded battles have no explosion; the
@@ -298,3 +306,59 @@ The played game runs with the combat effects on (word 0x1918f6 = 1, fast-forward
 - Screen-only words that these routines also write (layer offsets, the frame tick 0x19187a, animation, sound and timer
   state, the moving-ship word 0x1918fc) are kept where the model needs them to compare memory and are otherwise ignored by
   the check (`SCREEN_ONLY` in `oracle/tactical_check.py`).
+
+## 11. Boarding, self-destruct, repairs, retreat, stack counters (verified by the per-routine check, 2026-12-17)
+
+The last rule routines of the AUTO battle, checked call by call against the original (`tactical_check.py`, also with
+`--mutate`: variants with random specials 3, 7, 24, 29, 35, marines, crew levels, immobile ships, damage and the two
+player trait bytes, so that the rare paths run).
+
+- **Boarding strength** (`tactical_ai_board_kind` 0x2c129, after the conditions of section 4): only when both sides are at
+  most 8 and the ship has not boarded this turn (flag bit 1); side 8 always boards (kind 1). Otherwise the ground set-up of
+  one fighter each (0xec767, [`combat.md`](combat.md) 7c) gives the troop class 1 strength of both sides: ours = it +
+  the side's best commando bonus + the ship's crew boarding column; theirs = it + the enemy's commando and security bonus +
+  20 with special 29 on the target + the target's crew column. Ours at most theirs - 20: no boarding (0). A player with
+  the trait byte +0x8b8 captures (2); else a raid (1) when the ship has fewer marines than the target or ours is at most
+  theirs - 10, a capture (2) otherwise.
+- **Boarding** (`tactical_ai_board` 0x2bf73): half the ship's marines (at least 1) leave it; with the transporter special
+  35 and a target not immobile at range 1, special 7 on the target lets a third through (0: nothing happens, the marines
+  are lost). Raid: `combat.md` 7c, the survivors come back. Capture: the ship is marked as having boarded, the target as
+  being captured, then the ground fight; a won fight takes the ship (0x38312): its officer leaves the game, a ship with
+  special 24 blows up on `rnd(10)` below 6 (destruction how 4), otherwise it changes sides, stacks aimed at it look for new
+  targets, what it held is let go, it leaves the battle (departed) unless the new owner has the trait byte +0x8b8, and the
+  turn order list moves one entry down.
+- **Self-destruct** (`tactical_ai_self_destruct` 0x28168), for a player ship with a drive at the end of its turn: a
+  score from enemy ships at range 1 / 2 (+20 / +10 each), own ships there (-20 / -10), enemy missiles (+1 per unit) and
+  fighters (+5) within range band 2 and own ones (-1, -5); enemy marines that can reach it (half of each ship's: at range
+  1..2 when the ship is immobile or the enemy has the transporter, at 3..6 with the transporter) count when they
+  outnumber its own marines, the side with the better boarding strength (difference of 10, 20, 30, 40, 50) multiplying its
+  marines by 2, 3, 4, 7 or 10, then x 5 (x 10 for an enemy with the trait byte +0x8b8). One `rnd(100)` below the score
+  blows the ship up when its speed is 0.
+- **Repairs** (`tactical_repair_all` 0x4cfe7, end of round): per side the best engineering bonus of its officers
+  (0x35e0c), +10 for a player with the trait byte +0x8b0, +20 for a ship with special 3. `combat_repair_ship` (0x35821)
+  takes that percentage off the structure damage (of the full structure: the campaign ship's hull and armour, or the
+  hull table, bases by base kind; a rest goes to the armour damage, capped by the structure value) and repairs half the
+  percentage of the full internal space in drive, computer, weapons, shield and specials (a special slot that gets any
+  repair is set to full; the planet slot only lowers its structure damage, or with none its structure word).
+- **Retreat** (`combat_retreat_ship` 0x45964): with the effects on the view snaps to the ship when no corner of it is on
+  screen (0x33b19) and it flies off the map (0x32d94): the view snaps to it again and it turns towards its side's edge
+  (facing 8 for the attacker, 0 for the defender) one step at a time with the enemies' point defence firing at every step
+  (0x3f628, the last 16 draws of the recorded battle); the departure animation has no rules. Then the state part
+  ([`combat.md`](combat.md) 8).
+- **Stack flight** (`tactical_move_stacks` 0x44ea4): without a stack in flight only the turn counters +0x17 change (a live
+  non-fighter stack aimed at a ship counts up when its target belongs to the side, or, in the defender's turn, when it was
+  fired by its own target ship of another side; a counter of 0xff of any other stack becomes 0). Stacks in flight: open
+  (no captured battle has them).
+- The reference executor replaces the screen rebuild 0x2c601 by a no-op; it also fills the grid for the current ship, but
+  always right after the same fill, so the rules do not change.
+
+## 12. AUTO on the tactical screen (2026-12-17)
+
+`openmoo2 --tactical FILE` accepts a whole battle state ([`../tools/tactical-state.md`](../tools/tactical-state.md); also a
+test case of `original/tools/tactical_cases.py`): the screen shows it (sides, view and layer offsets, planet, ships with
+the empire colour of player byte +0x26 and the design picture of record word +0xc4) and the AUTO button (the remake
+takes x 273..329, y 364..385 as its area, the bottom edge is a guess; the recorder's click point is (300, 373)) hands both sides to the computer player of the C++ port, which plays one
+round every 10 screen ticks; the ships jump to their new cells (no flight, fire or explosion animation yet), the current
+ship has the ring. At the end the state can be written (`--tactical-dump PATH`) and a test case is compared with the
+original's end (logged). Result (headless, `--input-script` clicking AUTO): the captured battle and its 6 variants played
+on the screen end with the original's result, rounds, random state, records, grid and globals.

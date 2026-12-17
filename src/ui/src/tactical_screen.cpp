@@ -437,11 +437,78 @@ void draw_tactical(Surface& surface, const TacticalArt& art, const TacticalSetup
     }
 }
 
-TacticalScreen::TacticalScreen(TacticalSetup setup, std::shared_ptr<const TacticalArt> art)
-    : setup_(std::move(setup)), art_(std::move(art)) {}
+TacticalSetup tactical_setup_from_state(const sim::TacticalState& state, std::int32_t viewer) {
+    const sim::CombatState& c = state.combat;
+    TacticalSetup s;
+    s.viewer = viewer;
+    s.attacker = c.attacker_player;
+    s.view_x = state.view_x;
+    s.view_y = state.view_y;
+    // The state keeps the offsets as words 0x19188c, 0x19188a, 0x191886, 0x191884, 0x191880, 0x191882; the set-up
+    // as layer 1 x, y, layer 2 x, y, layer 3 x, y (0x191880, 0x191882, 0x191886, 0x191884, 0x19188c, 0x19188a).
+    const auto& l = state.layer;
+    s.layers = {l[4], l[5], l[2], l[3], l[0], l[1]};
+    s.layers_given = true;
+    s.nebula = c.nebula != 0;
+    s.selected = state.current >= 0 && state.current < c.count ? state.current : -1;
+    if (c.colony_slot >= 0 && c.colony_slot < c.colony_tab.count()) {
+        const int planet = c.colony_tab.u16(c.colony_slot, 2);
+        if (planet < state.planets.count()) {
+            s.planet_type = state.planets.u8(planet, 8);
+            s.planet_size = state.planets.u8(planet, 5);
+        }
+    }
+    for (int i = 0; i < c.count && i < c.ships.count(); ++i) {
+        TacticalShip t;
+        t.slot = i;
+        t.owner = c.ships.u8(i, sim::sf::owner);
+        t.colour = t.owner < 8 && t.owner < c.players.count() ? c.players.u8(t.owner, 0x26) : 0;
+        t.x = c.ships.u8(i, sim::sf::grid_x);
+        t.y = c.ships.u8(i, sim::sf::grid_y);
+        t.facing = c.ships.u8(i, 0x23);
+        t.hull = c.ships.u8(i, sim::sf::hull_class);
+        t.picture = c.ships.i16(i, 0xC4);
+        t.removed = c.ships.u8(i, sim::sf::removed) != 0;
+        s.ships.push_back(t);
+    }
+    return s;
+}
+
+TacticalScreen::TacticalScreen(TacticalSetup setup, std::shared_ptr<const TacticalArt> art,
+                               std::unique_ptr<TacticalRun> run)
+    : setup_(std::move(setup)), art_(std::move(art)), run_(std::move(run)) {}
+
+TacticalScreen::~TacticalScreen() = default;
+
+void TacticalScreen::play_round() {
+    TacticalRun& r = *run_;
+    if (!battle_) {
+        battle_ = std::make_unique<sim::TacticalBattle>(r.state, *r.combat, *r.rules, r.pictures, r.options);
+        // AUTO hands both sides to the computer for the rest of the battle (the same as AUTO from the start, #187).
+        r.state.auto_attacker = 1;
+        r.state.auto_defender = 1;
+    }
+    result_ = battle_->play_round();
+    ++rounds_;
+    const std::string unsupported = battle_->unsupported();
+    ended_ = result_ != 0 || rounds_ >= kTacticalMaxRounds || !unsupported.empty();
+    // The drawn set-up follows the state; the screen's own words (tick, pointer box) stay.
+    TacticalSetup next = tactical_setup_from_state(r.state, setup_.viewer);
+    next.tick = setup_.tick;
+    next.hover_x = setup_.hover_x;
+    next.hover_y = setup_.hover_y;
+    setup_ = std::move(next);
+    if (ended_ && r.on_end) {
+        r.on_end(r, result_, rounds_, unsupported);
+    }
+}
 
 Transition TacticalScreen::tick() {
     ++setup_.tick;
+    if (auto_on_ && !ended_ && ++wait_ >= kTacticalTicksPerRound) {
+        wait_ = 0;
+        play_round();
+    }
     return Transition::stay();
 }
 
@@ -455,6 +522,14 @@ Transition TacticalScreen::handle(const InputEvent& event) {
             event.pos.x >= 0 && event.pos.y >= 0 && event.pos.y <= kTacticalMapClip.y2 + kTacticalCell;
         setup_.hover_x = over_map ? event.pos.x / kTacticalCell : -1;
         setup_.hover_y = over_map ? event.pos.y / kTacticalCell : -1;
+    }
+    if (event.type == InputEvent::Type::mouse_down && event.button == MouseButton::left && run_ &&
+        run_->combat != nullptr && run_->rules != nullptr && !auto_on_) {
+        const auto& b = kTacticalAutoButton;
+        if (event.pos.x >= b.x1 && event.pos.x <= b.x2 && event.pos.y >= b.y1 && event.pos.y <= b.y2) {
+            auto_on_ = true;
+            wait_ = 0;
+        }
     }
     return Transition::stay();
 }
