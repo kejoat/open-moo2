@@ -46,6 +46,8 @@ struct AudienceArt {
     std::vector<render::Framebuffer8> entrance{};
     std::vector<render::Framebuffer8> loop{};
     std::shared_ptr<const render::FontSet> fonts{};
+    std::optional<std::array<formats::BlendColour, formats::kFontBlendCount>>
+        blend_colours{};    // the map picker's dimming
     std::string header{};   // "<race> <title>" with the race name filled in
     std::string heading{};  // the menu's question
     std::array<std::string, sim::kAudienceEntries> entries{};
@@ -66,6 +68,9 @@ struct AudienceArt {
     // the galaxy map, the remake lists the stars (hypothesis: the wording).
     std::string system_demand_heading{}, system_gift_heading{};
     std::string map_heading{};  // JIMTEXT2 2: the map picker's heading
+    // The counter-offer's items (JIMTEXT2 72: tribute treaty, code 0x82 = the percent; 58: a system, code 0x81 = the
+    // star).
+    std::string offer_tribute_text{}, offer_system_text{};
     std::string exchange_heading{}, exchange_question{}, exchange_offer{}, exchange_agreed{};
     std::string previous_page{}, next_page{}, cancel{};
     std::vector<std::string> tech_names{};  // the technology names, application a is entry 83 + a
@@ -142,6 +147,8 @@ private:
     void fill_pick_page();
     void pick_chosen(std::size_t entry);
     void map_clicked(render::Point at);
+    [[nodiscard]] std::string offer_item(const sim::CommandResult& offer) const;
+    [[nodiscard]] std::string with_offer(const std::string& text, const sim::CommandResult& offer) const;
     void send_and_show(const sim::Command& command, bool ends);
     void show_reply(const sim::CommandResult& result);
     void reset_menu();

@@ -31,7 +31,8 @@ constexpr std::size_t kMsgExchangeHeading = 3, kMsgExchangeQuestion = 5, kMsgExc
                       kMsgExchangeAgreed = 49;  // JIMTEXT2 (the exchange of technology)
 constexpr std::size_t kMsgSystemDemand = 63, kMsgSystemGift = 55, kMsgMapHeading = 2;  // JIMTEXT2
 constexpr std::size_t kMsgPreviousPage = 76, kMsgNextPage = 77, kMsgMoneyHeading = 8;  // JIMTEXT2: 8
-constexpr std::size_t kFirstAppName = 83;  // TECHNAME: application a is string 83 + a
+constexpr unsigned char kOfferMarker = 0x90;  // the counter-offer's item in a reply template
+constexpr std::size_t kFirstAppName = 83;     // TECHNAME: application a is string 83 + a
 constexpr std::size_t kPickPage = 11;
 constexpr std::size_t kMsgWarAsk = 60, kMsgWarYes = 59, kMsgSurrenderAsk = 7, kMsgSurrenderYes = 6;
 constexpr int kReplyEnds = 0x82;     // "the empire has to leave": the relations are at the bottom
@@ -47,6 +48,9 @@ constexpr std::int32_t kHeadingY = 118;
 constexpr std::int32_t kEntryY = 139;  // the first entry; the others follow every 21 pixels
 constexpr std::int32_t kEntryPitch = 21;
 // The money picker is tighter than the other menus (captured: the entries 141, 158 ... every 17 pixels, text centres).
+// The map picker's heading is one pixel higher and its "cancel" two lower than the main menu's lines (captured).
+constexpr std::int32_t kMapHeadingY = 117;
+constexpr std::int32_t kMapEntryY = 141;
 constexpr std::int32_t kMoneyEntryY = 135;
 constexpr std::int32_t kMoneyEntryPitch = 17;
 constexpr std::int32_t kMessageCentreX = 316;
@@ -108,6 +112,10 @@ std::string fill_audience_text(std::string_view text, const sim::AudienceView& v
             case 0x83:
                 out += view.leader;
                 break;
+            case 0x90:
+            case 0x95:
+                out += static_cast<char>(kOfferMarker);  // the counter-offer's item: filled when the offer is known
+                break;
             default:
                 break;  // the other codes need facts the read-only scene does not have
         }
@@ -163,6 +171,9 @@ bool level_entry_enabled(const sim::AudienceView& view, AudienceLevel level, std
 // The top of an entry's text: the menus use one pitch, the money picker a tighter one.
 std::int32_t entry_top(const AudienceState& state, std::size_t i) {
     const auto k = static_cast<std::int32_t>(i);
+    if (state.map_pick) {
+        return kMapEntryY + k * kEntryPitch;
+    }
     return state.money_pick ? kMoneyEntryY + k * kMoneyEntryPitch : kEntryY + k * kEntryPitch;
 }
 
@@ -247,6 +258,9 @@ Expected<std::shared_ptr<const AudienceArt>, std::string> load_audience_art(Asse
     }
     if (auto fonts = assets.fonts()) {
         art->fonts = *fonts;
+        if (auto blends = assets.blend_colours()) {
+            art->blend_colours = *blends;
+        }
     } else {
         return fail(fonts.error());
     }
@@ -328,6 +342,12 @@ Expected<std::shared_ptr<const AudienceArt>, std::string> load_audience_art(Asse
     if (auto t = message(jim2, kMsgMapHeading)) {
         art->map_heading = *t;
     }
+    if (auto t = message(jim2, 72)) {
+        art->offer_tribute_text = *t;  // "<percent> tribute treaty": code 0x82 = the percent
+    }
+    if (auto t = message(jim2, 58)) {
+        art->offer_system_text = *t;  // "<star> system": code 0x81 = the star name
+    }
     if (auto t = message(jim2, kMsgSystemDemand)) {
         art->system_demand_heading = *t;
     }
@@ -394,6 +414,9 @@ Expected<std::shared_ptr<const AudienceArt>, std::string> load_audience_art(Asse
 void draw_audience(Surface& surface, const AudienceArt& art, const sim::AudienceView& view,
                    const AudienceState& state) {
     surface.clear_clip();
+    if (art.blend_colours) {
+        surface.set_blend_colours(*art.blend_colours);
+    }
     if (art.palette) {
         surface.apply(*art.palette);
     }
@@ -426,14 +449,23 @@ void draw_audience(Surface& surface, const AudienceArt& art, const sim::Audience
         const render::TextStyle chosen = style_of(colours_of(0xFA, 0xFF));
         const render::TextStyle dim = style_of(colours_of(0xF8, 0xFA));
         const AudienceMenuText* sub = menu_text(art, state);
-        print_at(surface, fonts, normal, kHeadingX, kHeadingY, sub != nullptr ? sub->heading : art.heading);
+        // The map picker's lines carry a one pixel shadow (lower right) in the dim green (captured).
+        const auto shadowed = [&](render::TextStyle style) {
+            if (state.map_pick) {
+                style.outline_style = 1;
+                style.outline_colour = 0xF8;
+            }
+            return style;
+        };
+        print_at(surface, fonts, shadowed(normal), kHeadingX, state.map_pick ? kMapHeadingY : kHeadingY,
+                 sub != nullptr ? sub->heading : art.heading);
         const std::size_t count =
             sub != nullptr ? sub->entries.size() : std::min(view.entry_count, sim::kAudienceEntries);
         for (std::size_t i = 0; i < count; ++i) {
             const bool usable = sub != nullptr ? level_entry_enabled(view, state.level, i) : view.enabled[i];
             const render::TextStyle& style =
                 !usable ? dim : (static_cast<std::int32_t>(i) == state.selected ? chosen : normal);
-            print_at(surface, fonts, style, kHeadingX, entry_top(state, i),
+            print_at(surface, fonts, shadowed(style), kHeadingX, entry_top(state, i),
                      sub != nullptr ? sub->entries[i] : art.entries[i]);
         }
     }
@@ -545,6 +577,50 @@ void AudienceScreen::send_and_show(const sim::Command& command, bool ends) {
     reset_menu();
 }
 
+// The item of a counter-offer as the original's text decoder writes it (code 0x90): a tribute treaty (the percent),
+// a technology, "<n> BC" or a star system; the first one that is set wins, in that order.
+std::string AudienceScreen::offer_item(const sim::CommandResult& offer) const {
+    const auto replace = [](std::string text, char code, const std::string& with) {
+        std::string out;
+        for (const char c : text) {
+            if (c == code) {
+                out += with;
+            } else if (static_cast<unsigned char>(c) < 0x80) {
+                out += c;
+            }
+        }
+        return out;
+    };
+    if (offer.offer_kind == 3 && offer.offer_tribute != 0) {
+        return replace(art_->offer_tribute_text, static_cast<char>(0x82), std::to_string(offer.offer_tribute * 5));
+    }
+    if (offer.offer_kind == 4) {
+        const std::size_t at = kFirstAppName + static_cast<std::size_t>(offer.offer_tech);
+        return at < art_->tech_names.size() ? art_->tech_names[at] : std::format("#{}", offer.offer_tech);
+    }
+    if (offer.offer_kind == 1) {
+        return std::format("{} BC", offer.offer_bc);
+    }
+    if (offer.offer_kind == 2) {
+        const auto star = static_cast<std::size_t>(offer.offer_star & 0xFF);
+        return replace(art_->offer_system_text, static_cast<char>(0x81),
+                       star < view_.star_names.size() ? view_.star_names[star] : std::format("#{}", star));
+    }
+    return {};
+}
+
+std::string AudienceScreen::with_offer(const std::string& text, const sim::CommandResult& offer) const {
+    std::string out;
+    for (const char c : text) {
+        if (static_cast<unsigned char>(c) == kOfferMarker) {
+            out += offer_item(offer);
+        } else {
+            out += c;
+        }
+    }
+    return out;
+}
+
 // A treaty proposal: when the empire answers with a counter-offer the question comes first.
 void AudienceScreen::propose(std::uint8_t kind) {
     const sim::Command command{
@@ -555,7 +631,7 @@ void AudienceScreen::propose(std::uint8_t kind) {
         pending_ = command;
         const auto it = art_->replies.find(0xAA);  // "we will agree if you ..."
         if (it != art_->replies.end()) {
-            state_.message = it->second;
+            state_.message = with_offer(it->second, preview);
             shown_message_ = 0xAA;
         }
         state_.level = AudienceLevel::counter;
@@ -642,6 +718,7 @@ void AudienceScreen::open_pick(bool demand, std::uint8_t kind) {
         menu.entries = {"  " + art_->cancel};
         page_values_ = {-3};
         reset_menu();
+        state_.selected = -1;  // the map picker's "cancel" is not highlighted until the pointer is over it (captured)
         return;
     }
     fill_pick_page();
