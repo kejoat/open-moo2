@@ -259,7 +259,8 @@ TEST_CASE("turn: a colony ship that arrives with a colonise order waits for the 
     t.num_planets = 1;
     t.num_ships = 1;
     t.num_colonies = 0;
-    t.players.w8(0, 0x28, 100);  // a human empire
+    t.players.w8(0, 0x28, 100);    // a human empire
+    t.players.w32(0, 0x32, 1000);  // enough money: no deficit sale of the ship in step 31
     t.planets.w16(0, 0, 0xFFFF);
     t.planets.w8(0, 2, 0);
     t.planets.w8(0, 4, 3);

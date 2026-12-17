@@ -671,6 +671,74 @@ void Economy::add_building(int c, int id) {
     }
 }
 
+bool Economy::remove_building(int c, int id) {
+    auto& col = s_.colonies;
+    col.w8(c, cBuildings + id, 0);
+    // Queue slots holding a ship that `drop` matches lose it (0xB1E19: the ship is released, the slot closed up);
+    // the slot is looked at again after a removal.
+    const auto release_queued = [&](auto drop) {
+        for (int k = 0; k < 7; ++k) {
+            const int q = col.i16(c, cQueue0 + 2 * k);
+            if (q > -100 || !drop(-(q + 100))) {
+                continue;
+            }
+            s_.ships.w8(-(q + 100), kShipMode, kShipModeFree);
+            s_.ships.w16(-(q + 100), kShipStar, 0xFFFF);
+            for (;;) {
+                for (int j = k; j < 6; ++j) {
+                    col.w16(c, cQueue0 + 2 * j, col.u16(c, cQueue0 + 2 * (j + 1)));
+                }
+                col.w16(c, cQueue0 + 12, kQueueNone);
+                if (col.u16(c, cQueue0 + 2 * k) != 0xFFF6) {
+                    break;
+                }
+            }
+            --k;
+        }
+    };
+    bool marks = false;
+    switch (id) {
+        case 8:
+        case 40:
+        case 41:
+            release_queued([this](int s) { return s_.ships.u8(s, kShipHull) >= 2; });
+            marks = true;
+            break;
+        case 3:
+        case 14:
+        case 45:
+            marks = true;
+            break;
+        case 9:
+            s_.notes.emplace_back("colony " + std::to_string(c) +
+                                  " lost its capital building: the new capital (0xECB65) is not ported");
+            return false;
+        case 22:
+            release_queued([this](int s) { return s_.ships.u8(s, kShipKind) == 2; });
+            return false;
+        case 23:
+        case 24:
+        case 28:
+            if (s_.planets.u8(planet_of(c), 8) < 2) {
+                queue_delete_item(col, c, 0x2C);
+            }
+            [[fallthrough]];
+        case 15:
+            s_.notes.emplace_back("colony " + std::to_string(c) + " lost building " + std::to_string(id) +
+                                  ": the pop limit check after it (0xEC97C) is not ported");
+            return true;
+        default:
+            return false;
+    }
+    if (marks) {
+        recalc_star_marks(s_.stars, s_.planets, col, s_.players, star_of(c));
+        if (id == 45) {
+            s_.effects.push_back({EffectKind::fleet_etas, c, owner(c)});
+        }
+    }
+    return false;
+}
+
 // Turn step 4: the colony adds its production surplus to the stored progress of the first queue item; when the cost is
 // reached the item is completed (buildings, freighters, spies, special pops; ships are not modelled) and the cost taken
 // off. Queue editing, building effects and messages are listed in the effects only.
