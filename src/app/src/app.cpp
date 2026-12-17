@@ -28,6 +28,7 @@
 #include "openmoo2/content/data_files.hpp"
 #include "openmoo2/content/edition.hpp"
 #include "openmoo2/content/error.hpp"
+#include "openmoo2/content/new_game_data.hpp"
 #include "openmoo2/content/paths.hpp"
 #include "openmoo2/content/rule_set.hpp"
 #include "openmoo2/core/crash.hpp"
@@ -883,6 +884,11 @@ std::string end_turn(Session& session) {
     }
     // The texts the AI's design routines copy into designs come from the player's own data (hull class names of the
     // six start designs; the sixth is also the colony ship's name).
+    if (session.files) {
+        if (auto names = content::load_ship_names(*session.files)) {
+            state->ship_names = std::move(*names);
+        }
+    }
     if (session.assets) {
         if (auto tech = session.assets->tech_names()) {
             for (const std::size_t k : {542U, 543U, 544U, 545U, 546U, 124U}) {

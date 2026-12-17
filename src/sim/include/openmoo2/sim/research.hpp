@@ -78,6 +78,10 @@ public:
     void reveal_app(int player, int f);
     // An app becomes known (research, trade, theft, gifts, events); keeps the research target consistent.
     [[nodiscard]] bool gain_app(int player, int app);
+    // Star special 10 (ancient artifacts): one technology, in a quarter of the cases two, from the apps of the empire's
+    // current research fields that it may get, each picked by a draw among the candidates (reservoir pick), gained at
+    // once. Only the draws and the gain are ported; the news message is not.
+    void artifact_technologies(int player);
     // A field is researched: repeatable fields only count up, others complete and give the target app (or every
     // selectable app for Free_research players and the special fields).
     [[nodiscard]] bool complete_field(int player, int f, int every);

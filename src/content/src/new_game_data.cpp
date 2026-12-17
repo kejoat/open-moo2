@@ -86,6 +86,19 @@ Expected<NewGameData, std::string> load_new_game_data(DataFiles& data) {
     return out;
 }
 
+Expected<std::vector<std::string>, std::string> load_ship_names(DataFiles& data) {
+    const auto table = read_table(data, "SHIPNAME.LBX", 0);
+    if (!table) {
+        return Unexpected{table.error()};
+    }
+    std::vector<std::string> out;
+    out.reserve(table->count);
+    for (std::size_t k = 0; k < table->count; ++k) {
+        out.push_back(record_text(*table, k));
+    }
+    return out;
+}
+
 Expected<std::vector<std::array<std::uint8_t, kLeaderPoolRecord>>, std::string> load_leader_pool(DataFiles& data) {
     const auto table = read_table(data, "HERODATA.LBX", 0);
     if (!table) {

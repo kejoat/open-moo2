@@ -38,7 +38,8 @@ struct TurnSmallRules {
     std::array<std::int32_t, 6> treaty_research_pct{};
     std::int32_t treaty_trade_famous_pct = 0;
     std::array<std::int32_t, 2> treaty_leader_pct{};
-    // Step 35: the owner byte of a free ship slot kept for the invaders, and the cap of the slots reserved, and the extra slots of a count within the cap.
+    // Step 35: the owner byte of a free ship slot kept for the invaders, and the cap of the slots reserved, and the
+    // extra slots of a count within the cap.
     std::int32_t ship_slot_reserved_owner = 0;
     std::int32_t ship_slot_cap = 0;
     std::int32_t ship_slot_invader_extra = 0;
@@ -56,11 +57,20 @@ struct StarPresence {
 // Presence of the ships in orbit (mode 0) of every star.
 [[nodiscard]] StarPresence star_presence(const TurnState& state);
 
+// What specials 7 and 10 do beyond the marker (they need the colony and research ports, which live in the turn loop):
+// `join(star, empire)` founds the joining colony (false: no planet with the planet special 7, a note is made),
+// `artifacts(empire)` gives the artifact technologies. Empty functions leave the marker only.
+struct DiscoveryEffects {
+    std::function<bool(int star, int empire)> join{};
+    std::function<void(int empire)> artifacts{};
+};
+
 // Step 25, after the battles: for every star, last first, a claimed marker of the last turn is cleared (with the
 // planet specials), then the one-shot special of a star with ships of an empire (and no monster) goes to one of the
 // empires drawn by weight (one draw per star): cash finds are paid, the marker becomes base + empire. Specials 7 and
-// 10 (a joining colony, ancient artifacts) are only marked (a note says so).
-void star_discoveries(TurnState& state, const TurnSmallRules& rules, const StarPresence& presence);
+// 10 (a joining colony, ancient artifacts) call `effects`.
+void star_discoveries(TurnState& state, const TurnSmallRules& rules, const StarPresence& presence,
+                      const DiscoveryEffects& effects = {});
 
 // Step 27: the best crew-training skill of the colony leaders of each empire raises the crew experience of every ship
 // of the empire by one plus that value per turn (and a point more for a colony building below it), capped, and the
@@ -81,9 +91,9 @@ void treaty_values_step(TurnState& state, const TurnSmallRules& rules, const std
 
 // Step 35: hands the free ship slots (mode 5, or beyond the ship count) to the empires as owner bytes, in the order the
 // original reserves them: the first as many as the invaders have built (the nine counters of `invader_built`, plus two
-// while within the cap) get the reserved owner, then the viewer (the current player, single player only) up to its queued builds (cap), then round
-// robin from stardate mod empires up to each empire's queued builds, the rest to the human-controlled empires.
-// `viewer` = the current player global.
+// while within the cap) get the reserved owner, then the viewer (the current player, single player only) up to its
+// queued builds (cap), then round robin from stardate mod empires up to each empire's queued builds, the rest to the
+// human-controlled empires. `viewer` = the current player global.
 void ship_slots_reserve(TurnState& state, const TurnSmallRules& rules, int viewer);
 
 // Step 41, first half: the contact table of every empire (+0x584) and its range marks (+0x595) are rebuilt from the

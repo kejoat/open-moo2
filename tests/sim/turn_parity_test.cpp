@@ -21,6 +21,8 @@
 #include <string>
 #include <vector>
 
+#include "openmoo2/content/data_files.hpp"
+#include "openmoo2/content/new_game_data.hpp"
 #include "openmoo2/content/rule_set.hpp"
 #include "openmoo2/save/turn_state.hpp"
 #include "openmoo2/sim/turn.hpp"
@@ -159,7 +161,7 @@ void report_tables(const std::string& name, const Snapshot& before, const TurnSt
                     ++per_step[step][t].equal;
                 } else {
                     ++wrong[t];
-                    if (wrong[t] <= 4) {
+                    if (wrong[t] <= 4 || !env_value("OPENMOO2_TURN_WRONG").empty()) {
                         std::cout << "    wrong " << kTableNames[t] << " record " << i / static_cast<std::size_t>(rec)
                                   << " +0x" << std::hex << i % static_cast<std::size_t>(rec) << std::dec << ": before "
                                   << int(before[t][i]) << " C++ " << int(mine[t][i]) << " original " << int(want[t][i])
@@ -310,6 +312,13 @@ TEST_CASE("turn loop: the draws of every step match the original's recorded turn
         auto loaded = save::to_turn_state(*saved, name);
         REQUIRE(loaded.has_value());
         TurnState ts = std::move(*loaded);
+        // The AI designs are named from the player's ship name list (OPENMOO2_TURN_DATA = a folder with SHIPNAME.LBX).
+        if (const std::string data_dir = env_value("OPENMOO2_TURN_DATA"); !data_dir.empty()) {
+            content::DataFiles data{fs::path(data_dir)};
+            auto names = content::load_ship_names(data);
+            REQUIRE(names.has_value());
+            ts.ship_names = std::move(*names);
+        }
         const Recording rec = read_recording(draws_path);
         REQUIRE(ts.rng.seed() == rec.start);
 
@@ -480,6 +489,17 @@ TEST_CASE("turn loop: the draws of every step match the original's recorded turn
             REQUIRE(after_state.has_value());
             report_tables(name, start_tables, ts, *after_state, writers);
             check_after_turn(name, start_tables, ts, *after_state);
+            // Since #141 part 5 every table equals the original's after one whole turn (the AI design names need the
+            // ship name list: OPENMOO2_TURN_DATA).
+            const Snapshot mine = snapshot_of(ts);
+            const Snapshot want = snapshot_of(*after_state);
+            for (std::size_t t = 0; t < kTableCount; ++t) {
+                if (t == 0 && ts.ship_names.empty()) {
+                    continue;
+                }
+                INFO(name << ": table " << kTableNames[t] << " after the turn");
+                CHECK(mine[t] == want[t]);
+            }
             std::cout << "  stardate " << ts.stardate << " vs " << after_state->stardate << ", colonies "
                       << ts.num_colonies << " vs " << after_state->num_colonies << ", ships " << ts.num_ships << " vs "
                       << after_state->num_ships << "\n";
