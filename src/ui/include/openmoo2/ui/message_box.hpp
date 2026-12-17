@@ -109,8 +109,6 @@ private:
     std::shared_ptr<const render::FontSet> fonts_;
     std::string text_;
     Answer answer_;
-    bool pressed_yes_ = false;
-    bool pressed_no_ = false;
 };
 
 // A notice with a CLOSE button (any click or key closes it).
