@@ -58,7 +58,7 @@ TEST_CASE("race report: groups are paged like the original's list", "[ui][report
     CHECK(ui::page_report_groups({}).pages == 1);
 }
 
-TEST_CASE("race report: the chosen entry follows the pointer and defaults to the last one", "[ui][report]") {
+TEST_CASE("race report: the chosen entry follows the pointer and defaults to the first one", "[ui][report]") {
     auto art = std::make_shared<ui::ReportArt>();
     const render::Sprite tab{.size = {60, 16}};
     for (auto& t : art->tabs) {
@@ -70,10 +70,10 @@ TEST_CASE("race report: the chosen entry follows the pointer and defaults to the
     b.entries.resize(1);
     art->lists[0] = {a, b};
     ui::ReportScreen screen(sim::ReportView{}, art);
-    const auto last = ui::chosen_entry(*art, screen.state(), 0);
-    REQUIRE(last);
-    CHECK(last->first == 1);
-    CHECK(last->second == 0);
+    const auto first = ui::chosen_entry(*art, screen.state(), 0);
+    REQUIRE(first);
+    CHECK(first->first == 0);
+    CHECK(first->second == 0);
     // group 0 at y 64: its entries at y 80 and 93; group 1 at y 64 + 16 + 26 + 6 = 112
     ui::InputEvent move;
     move.type = ui::InputEvent::Type::mouse_move;

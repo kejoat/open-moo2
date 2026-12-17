@@ -211,9 +211,7 @@ commands: the giver may hand a star over when it is not its home system, the sta
 `+0x67 + giver` is empty, the star is in the taker's supply range (the ship range `+0x324`) and the giver has a colony at another star;
 `hand_over` then writes the marks (the turn change moves the colonies). `Demand` kind 7 (the empire gives the player a star, the answer's share is the
 empire's population at the star in thousandths of its total, at most 300), `OfferGift` kind 3 (thanks weight = half the player's population at
-the star + 1) and an agreed counter-offer for a system (kind 2, the player gives the star) use it; `systems_to_hand_over` lists the candidates. **Not
-verified live**: the picker is a map of the galaxy that did not react to injected clicks in the headless runs (the click and hover tests found no hit
-in a 5 x 5 neighbourhood of the star; an unexplained global `0x192A3E` had to be reset), so the unit test and the static reading are all there is; the case
+the star + 1) and an agreed counter-offer for a system (kind 2, the player gives the star) use it; `systems_to_hand_over` lists the candidates. **Verified live in part 6** (demand 7: see "The map picker"); the case
 files have the lines `setstar`, `setcolony`, `setship`, `expectstar` for such cases. The AI's own choice of a system for a counter-offer (two lookups in the
 offer assembly, `star_offer` hooks) is still not ported: an AI never asks for a system in the remake.
 
@@ -226,14 +224,27 @@ offer assembly, `star_offer` hooks) is still not ported: an AI never asks for a 
   Agree sends `ExchangeTech` and shows "the exchange is agreed upon" (JIMTEXT2 49); Forget It sends nothing (*verified*: the player table is unchanged) and returns to
   the main menu with an empty message line; a line with `give` 0 sends the command at once (the reply 0xAE / 0xAF). Every submenu click clears the greeting
   at the bottom (captures of the demand menu and the pickers show none); picker items start with two blanks like the menu texts.
-- **System pickers** (demand 7, gift 3, the counter-offer for a system): the original picks on the galaxy map. The remake lists the stars instead (`save::add_system_offers`
-  gives the candidates of `systems_to_hand_over` and the star names; prompts JIMTEXT2 63 / 55, *hypothesis*) and sends `Demand` kind 7 / `OfferGift` kind 3 with the star.
-  The map picker was **not captured**: "Surrender System" stayed dim in the live game shaped for the exchange (the empire has too few colonies / the supply-range condition),
-  so neither the picker's look nor the hand-over could be verified live in this part either.
+- **System pickers:** see "The map picker" below (part 6); the part 5 star list is only the fallback when the view has no star positions.
+
+## The map picker (part 6, 2026-12-17, *verified live* except where marked)
+
+The earlier "dim entry / clicks do nothing" findings were wrong on two counts: the entry shows in the menu's enabled colour (the dim colour is the darker green; compare pixel
+values, not looks), and a headless click on the map needs `mouse X Y left --exact` after a pointer move. Shaped state (live pokes, d1 save): every empire's supply range word
+(+0x324) set to 255, and a second colony bit (star byte +0x38) for the partner at three more stars; the original's menu then enables the entry (`diplomacy_system_offer_ok`
+and the caller read the star bytes only, no colony records).
+- **Look:** the menu area shows the heading (JIMTEXT2 message 2) and the entry "cancel" (one entry, first line); the bottom message is the prompt (JIMTEXT2 63 for the demand, 55 for
+  the gift; codes 0x84 / 0x80 name the empire's leader); a box with a one pixel outline (screen colour with the 6-bit value 0 / 27 / 0) at x 9..190, y 170..281 whose inside (x 10..189,
+  y 171..280) is the scene dimmed to half (blend class 0: every captured pixel is about half its value without the box); the stars as crosses (centre pixel and four neighbours, the
+  neighbours darker) at `x = 9 + star x * 180 / galaxy width`, `y = 170 + star y * 110 / galaxy height` (integer division; all 36 stars of a 759 x 600 galaxy equal within the pixel). Every star
+  is drawn, not only the candidates: white (6-bit 41 41 43) when no empire holds it, else in the empire's colour (colour numbers 0 red, 1 yellow, 2 green, 5 tan, 7 orange seen at
+  stars the empires hold; the readings of numbers 3, 4 and 6 are single and uncertain; the arms' exact colours are not matched, *not pixel-compared*).
+- **Click:** a click within 3 pixels (the remake takes 4) of a candidate star's dot picks it; a click on a star that is no candidate does nothing and the picker stays; the
+  outcome is the demand's answer. **Verified live:** demand 7 accepted (reply "suggestion acceptable", the partner's claim byte at the star (+0x67 + the partner) became the human's number, the other
+  claim bytes unchanged: equal to `hand_over`), and a second demand (refused with the harsh ladder step) from a star 3 pixels off the dot.
+- The remake: `AudienceView::star_dots` (the save layer's `add_system_offers`), `AudienceState::map_pick`, the box is drawn by `draw_audience`; hover has no effect (the original shows none).
 
 ## Not done
-- The AI's system counter-offers in the UI (the commands exist) and the map look of the system pickers.
-- Live verification of the system hand-over, a counter-offer for BC and an accepted demand 8 (no shaped state found in this session).
+- The AI's system counter-offers in the UI (the commands exist), a counter-offer for BC and an accepted demand 8 live (part 6 verified the demand-7 hand-over live and drew the map picker; these three were not reached).
 - The counter-offer question's heading draws one more number from the generator in the original (a coin for the wording):
   not drawn, so the generator state after a counter-offer differs by one step from the original's (and by the reply text's
   two draws after every answer, as in #110).

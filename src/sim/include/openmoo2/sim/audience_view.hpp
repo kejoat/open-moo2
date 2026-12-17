@@ -53,6 +53,15 @@ struct AudienceOffers {
     friend bool operator==(const AudienceOffers&, const AudienceOffers&) = default;
 };
 
+// One star of the system picker's map (docs/re/diplomacy-actions.md "The map picker"): its place inside the picker's
+// box and the colour number of the empire that holds it (-1: none, drawn white).
+struct AudienceStarDot {
+    std::int16_t x = 0;
+    std::int16_t y = 0;
+    std::int8_t colour = -1;
+    friend bool operator==(const AudienceStarDot&, const AudienceStarDot&) = default;
+};
+
 struct AudienceView {
     std::uint8_t viewer = 0;                     // the empire that asks for the audience (the commands' player)
     std::uint8_t empire = 0;                     // the other empire
@@ -72,9 +81,10 @@ struct AudienceView {
     std::array<bool, 5> treaty_enabled{};
     std::array<bool, 5> break_enabled{};
     AudienceOffers offers{};
-    std::vector<std::string> star_names{};    // the stars' names, by number (the system pickers list them)
-    std::vector<std::string> empire_names{};  // the leader names of the empires, by number (the pickers list them)
-    std::uint32_t pick = 0;                   // chooses the wording of the greeting among the alternatives
+    std::vector<AudienceStarDot> star_dots{};  // by star number; empty = no map (the pickers list the stars)
+    std::vector<std::string> star_names{};     // the stars' names, by number (the system pickers list them)
+    std::vector<std::string> empire_names{};   // the leader names of the empires, by number (the pickers list them)
+    std::uint32_t pick = 0;                    // chooses the wording of the greeting among the alternatives
     friend bool operator==(const AudienceView&, const AudienceView&) = default;
 };
 
