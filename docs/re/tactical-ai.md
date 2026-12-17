@@ -191,24 +191,36 @@ ship's best expected damage against one enemy (capped by that enemy's remaining 
 per side: `ours` = the share (percent) of the enemy's hit points the side destroys in one turn, `theirs` = the share of
 its own the enemy destroys. Retreat when `ours x 5 < theirs` (no enemy hit points: ours is a huge number).
 
-## 7. What the remake needs (port status)
+## 7. Model, per-routine check and port status
+
+**Model** (`original/tools/tactical_model.py`): the routines in own words on the original's memory layout (a 16 MB image
+of a capture; Ghidra data addresses), so that **`original/tools/oracle/tactical_check.py`** can repeat every call of a
+routine made during battles of the reference executor (the captured battle and variants with the ships moved to random
+cells and facings) and compare the result and every written byte (data object, ship, stack, player, colony, campaign
+ship and leader tables, the stack of the call). Routines the model does not have yet run as original code on the
+model's memory ("hybrid": a second emulator; whole battles copy the full memory). `--battle` plays whole battles with
+the model and compares the end. A planted error is caught (negative control). Results 2026-12-17 (three battles of the
+captured save, `--variants 2`, up to 300 calls per routine):
 
 | Part | Routines | Status |
 |---|---|---|
-| Round loop, winner, end of round | 0x48afe..0x48d1d, 0x4545b, 0x4a575, 0x4cfe7 | read, reproduced in the reference executor; not ported |
-| Side turn, next ship, turn start | 0x42f7f, 0x455a4, 0x42b70 | 0x42b70 ported (Python model, oracle-verified); rest read |
-| AI decisions: target value and choice, role, side mode, retreat check, fire target | 0x2a4e8 .. 0x2c43a, 0x289c4, 0x290da, 0x28eae, 0xec0de | Python model `tactical_model.py`, **0 mismatches** per routine (`oracle/tactical_check.py`, 40 routines, three battles); stack targets and missile strength not yet (no battle with stacks captured) |
-| AI ship turn, move choice | 0x29837, 0x2a9a5, 0x2a77d | read; move choice read in the disassembly (this document) |
-| Movement, legal moves, turns, stack flight during moves | 0x3ee0f, 0x4752f, 0x46cc8, 0x3f628, 0x3fa61, 0x44ea4 | read; not ported |
-| Fire loop, beams, damage, point defence | 0x38b5e, 0x394f7, 0x36ed1 | ported in the Python model (oracle-verified, [`combat.md`](combat.md) 14); C++ has the beam and damage parts |
-| Effects | 0x13bec4, 0xa8197, 0xa6b9c | not needed (seed restored, section 1) |
-| Battle set-up from a save | 0x4954a, 0x4a9e9, 0x49043 | not read yet |
+| Geometry and ranges: angle (with the original's atan table: `atan(i / 128)` scaled by 57, rounded), centre offsets, bearings, arcs, facing, grid distance, ranges to a ship or a point, move cost | 0x1384b9, 0x49ed1, 0x32a20, 0x329a4, 0x32ad1, 0x3f5f1, 0x134637, 0x2885a, 0x286e8, 0x28836, 0x3f95f | model, **0 mismatches** |
+| Ship state: specials, stasis, functional, internal space, shields, colony defences, hit points, winner, best armour / shield type | 0x4b0d3, 0x3e563, 0x42a27, 0x36b64, 0x494a8, 0x3a142, 0x2bb06, 0x4545b, 0x5685f, 0x5679e | model, **0 mismatches** |
+| Weapon rules: slot on, range, legality, to-hit, beam modifiers, shield facing | 0x4584c, 0x39f1d, 0x389e8, 0x39406, 0x39434, 0x39de0 | model (from the oracle-verified combat model), **0 mismatches** |
+| AI estimates and decisions: 100-roll damage average, beam / slot damage, overkill, target value, move target, side strengths, retreat check, side mode, role, fire targets | 0xec0de, 0x290da, 0x289c4, 0x293d8, 0x2a239, 0x2a46a, 0x2a4e8, 0x42a61, 0x2ba5e, 0x2be25, 0x2b1fd (no-missile branch), 0x2bba1, 0x2c43a, 0x2a545, 0x2acf9, 0x2afa9, 0x2b09e | model, **0 mismatches** |
+| Grid, legal moves, AI move choice | 0x46cc8, 0x4752f, 0x2a9a5 (+ 0x2a77d) | model, **0 mismatches** (flight and turn run as original code) |
+| AI ship turn, next ship, side turn, round loop | 0x29837, 0x455a4, 0x42f7f (computer ships), 0x48afe..0x48d1d | model, **0 mismatches**; whole battles: the captured battle ends with the recorded state 0c74e1d9 and equal memory, 2 of 3 variants too |
+| Still original code in the model | flight 0x3ee0f, turn 0x3fa61 / 0x3f628, fire 0x38b5e, turn start 0x42b70, speed and bonuses, stack flight 0x44ea4, boarding 0x2c129 / 0x2bf73, stasis 0x2864a, ammunition 0x294df, self-destruct 0x28168, destruction 0x39e15, lasting damage, vortex, end of round, point-defence range | several are in the combat model (`combat.py`, oracle-verified routine by routine, combat.md 15) and need their memory form; the rest are next |
+| Stacks (missiles, fighters) as AI targets and in the strength, teleporters, monsters, the initiative option, network | 0x29f1b, 0x2aed2, 0x2b1fd missile branch, 0x3b004 | not in the model (they raise an error; no captured battle has them) |
+| C++ (`sim`) | all of the above | **not started**: the next step is the C++ port of the verified model, on `CombatState` with rule tables, tested by cases the model writes |
 
 ## 8. Open points
 
-- Per-routine oracle checks of the AI routines (the reference executor gives the states: every call of a routine during
-  a captured battle, and variants with changed positions, weapons and sides) and the port (Python model, then C++
-  `sim`), with the tactical screen's AUTO run (`--tactical FILE`).
+- The rest of the model (table above), then the C++ port and the tactical screen's AUTO run (`--tactical FILE`).
+- One variant battle (seed 1000: a ship blows itself up) diverges inside the destruction 0x39e15 / spherical effect
+  0xade18 even when the whole ship turn runs as original code from a fresh call; the reference (one call of the side
+  turn) draws `rnd(10)` where the fresh call loops over `rnd(5)`: the effect probably reads a stack value or register
+  its caller does not set (hypothesis: an uninitialised local). To be located before porting the destruction.
 - More captured battles: colony battles (planet slot, bases, the colony recording colT of [`turn-sequence.md`](turn-sequence.md)
   3a has a draw that continues no earlier state: a seed set to a new value, not located), missiles and fighters (stacks),
   monsters (sides 10..14), the initiative option, the Antares battle.
