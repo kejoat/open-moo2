@@ -34,6 +34,18 @@ class SplitTest(unittest.TestCase):
         self.assertEqual(len(main), 4)
         self.assertEqual(restores, 0)
 
+    def test_reseeded_bracket_is_removed(self):
+        r = Moo2Rng(0x1234)
+        d = [draw(r, 100, 0x10)]
+        saved = r.state
+        t = Moo2Rng(0xCAFE)                           # the stack drawing routine seeds from the timer
+        d += [draw(t, 3, 0x20), draw(t, 3, 0x21)]
+        r = Moo2Rng(saved)
+        d += [draw(r, 100, 0x10)]
+        main, restores = M.split(0x1234, d)
+        self.assertEqual([(i, site) for i, _n, site, _v in main], [(0, 0x10), (3, 0x10)])
+        self.assertEqual(restores, 1)
+
     def test_unrelated_state_raises(self):
         r = Moo2Rng(7)
         d = [draw(r, 2, 1), (2, 1, 0xDEADBEEF)]

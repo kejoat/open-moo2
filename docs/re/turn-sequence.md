@@ -164,6 +164,12 @@ completion make no draws inside the routine. (4) After the routine the news / am
 draw (`rnd(3)`, `rnd(9)`, `rnd(1000)`), which a port of the turn routine does not need.
 (5) The effect draws of a played battle (`combat_fx_particles`, the beam effect) sit inside a saved and restored random state, so
 only 76 of the 74,305 draws of the AUTO battle change the stream (2026-12-17, #187: `turn_seq_mainstream.py`, [`tactical-ai.md`](tactical-ai.md)).
+(6) The colony recording has draws that continue no earlier state (the first is draw 6373, `rnd(3)` from 0x3dcb2): the stack
+drawing routine 0x3dbd1 saves the random state, **seeds the generator with the time of day** (a DOS call, 0x1484ce) plus the
+stack number and the frame tick, draws two `rnd(3)` jitter offsets and writes the saved state back. The bracket starts with a
+new seed but returns to the main stream, so it changes nothing; `turn_seq_mainstream.py` accepts such brackets (2026-12-17,
+#187 part 5). The battle of that recording then splits into **480 main-stream draws**, which the reference executor reproduces
+draw for draw from a capture of the same save, with the same end state ([`tactical-ai.md`](tactical-ai.md) section 14).
 
 **After the routine** (the next turn's dialogs, not part of the routine): the event news text draws `rnd(4)`
 (`event_news_build`, 0x21371, when an event is announced) and the screen of the next turn five `rnd(1000)` (a routine at
