@@ -694,6 +694,47 @@ CommandResult offer_gift(TurnState& ts, const TurnRules& rules, PlayerId player,
 
 }  // namespace
 
+AudienceOffers audience_offers(TurnState& ts, const DiplomacyRules& diplomacy, const ResearchRules& research,
+                               PlayerId player, int other) {
+    AudienceOffers out;
+    const int h = static_cast<int>(player);
+    if (!check_audience(ts, player, other).ok()) {
+        return out;
+    }
+    const bool war = ts.players.i8(h, dip::kTreaty + other) >= 4;
+    const bool tribute_free =
+        ts.players.i16(other, dip::kTribute + 2 * h) <= 0 && ts.players.i16(h, dip::kTribute + 2 * other) <= 0;
+    for (int kind = 0; kind < 3; ++kind) {
+        for (const int e : demand_empires(ts, h, other, kind)) {
+            out.demand_empires[static_cast<std::size_t>(kind)].push_back(static_cast<std::uint8_t>(e));
+        }
+    }
+    {
+        const OfficerBonuses officers;  // the lists do not depend on the officers
+        DiplomacyLoan loan(ts, officers);
+        Diplomacy dip(ts.diplomacy, diplomacy, research);
+        for (const auto& e : dip.tech_offer_list(h, other, 0, kTechMax, true)) {
+            out.demand_techs.push_back(static_cast<std::uint16_t>(e.first));
+        }
+        for (const auto& e : dip.tech_offer_list(other, h, 0, kTechMax, true)) {
+            out.gift_techs.push_back(static_cast<std::uint16_t>(e.first));
+        }
+    }
+    out.demand = {!war && !out.demand_empires[0].empty(),
+                  !war && !out.demand_empires[1].empty(),
+                  !war && !out.demand_empires[2].empty(),
+                  !war && tribute_free,
+                  !war && tribute_free,
+                  !war,
+                  !war && !out.demand_techs.empty(),
+                  false,  // a system: the hand-over is not modelled
+                  !war && partner_ship_in_my_system(ts, h, other)};
+    out.gift_money = money_gift_options(treasury_of(ts, h));
+    out.gift = {tribute_free, tribute_free, !out.gift_techs.empty(), false,
+                treasury_of(ts, h) > 100 && !out.gift_money.empty()};
+    return out;
+}
+
 bool is_diplomacy_order(const Command& command) {
     return std::holds_alternative<ProposeTreaty>(command.order) || std::holds_alternative<BreakTreaty>(command.order) ||
            std::holds_alternative<DeclareWar>(command.order) || std::holds_alternative<Surrender>(command.order) ||
@@ -722,6 +763,9 @@ CommandResult apply_diplomacy_command(TurnState& ts, const TurnRules& rules, con
                 return demand(ts, rules, command.player, order);
             } else if constexpr (std::is_same_v<T, OfferGift>) {
                 return offer_gift(ts, rules, command.player, order);
+            } else if constexpr (std::is_same_v<T, ExchangeTech>) {
+                return refuse(CommandRefusal::unsupported,
+                              "exchanging technology is not modelled yet (the swap lists of the audience)");
             } else {
                 return refuse(CommandRefusal::unsupported, "not a diplomacy order");
             }

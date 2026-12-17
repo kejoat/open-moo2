@@ -253,3 +253,73 @@ TEST_CASE("audience scene: the empire leaves when its relations are at the botto
     CHECK(screen2.state().message == "leave");
     CHECK(screen2.closing());
 }
+
+TEST_CASE("audience scene: demands and gifts pick their target from a list and send it", "[ui][audience][diplomacy]") {
+    auto a = std::make_shared<ui::AudienceArt>(*art_with_menus());
+    a->demand_menu = {"actions",
+                      {"war on", "peace with", "break", "5%", "10%", "spying", "tech", "system", "fleet", "cancel"}};
+    a->gift_menu = {"offer", {"5%", "10%", "tech", "system", "money", "cancel"}};
+    a->demand_pick_headings = {"who war", "who peace", "who break"};
+    a->money_heading = "how much";
+    a->previous_page = "previous";
+    a->next_page = "next";
+    a->cancel = "cancel";
+    a->tech_names.assign(83 + 20, "t");
+    a->replies[0xA9] = "agreed";
+    a->replies[0xA3] = "thanks";
+    sim::AudienceView v = talking_view();
+    v.offers.demand = {true, false, false, true, false, true, true, false, false};
+    v.offers.demand_empires[0] = {1, 4};
+    v.offers.demand_techs = {5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17};  // two pages
+    v.offers.gift = {true, true, false, false, true};
+    v.offers.gift_money = {200, 400};
+    v.empire_names = {"A", "B", "C", "D", "E"};
+    ui::AudienceScreen screen(v, a);
+    std::vector<std::string> sent;
+    ui::AudienceHandlers h;
+    h.send = [&](const sim::Command& c, bool) {
+        sent.push_back(sim::to_text(c));
+        sim::CommandResult r;
+        r.reply = std::holds_alternative<sim::Demand>(c.order) ? 0xA9 : 0xA3;
+        return r;
+    };
+    h.refresh = [v] { return std::optional<sim::AudienceView>{v}; };
+    screen.set_handlers(h);
+    skip_entrance(screen);
+    screen.handle(click_at(60, entry_y(2)));  // demand
+    CHECK(screen.state().level == ui::AudienceLevel::demand);
+    screen.handle(click_at(60, entry_y(1)));  // peace with: dim
+    CHECK(screen.state().level == ui::AudienceLevel::demand);
+    screen.handle(click_at(60, entry_y(0)));  // war on -> the empires
+    REQUIRE(screen.state().level == ui::AudienceLevel::pick);
+    CHECK(screen.state().pick.heading == "who war");
+    REQUIRE(screen.state().pick.entries.size() == 3);  // B, E, cancel
+    CHECK(screen.state().pick.entries[1] == "E");
+    screen.handle(click_at(60, entry_y(1)));
+    REQUIRE(sent.size() == 1);
+    CHECK(sent[0] == "demand 0 2 0 4");
+    CHECK(screen.state().message == "agreed");
+    CHECK(screen.state().level == ui::AudienceLevel::main);
+    // the technology list has two pages: previous page appears on the second
+    screen.handle(click_at(60, entry_y(2)));
+    screen.handle(click_at(60, entry_y(6)));
+    REQUIRE(screen.state().level == ui::AudienceLevel::pick);
+    CHECK(screen.state().pick.entries.size() == 11 + 1 + 1);  // 11 items, next page, cancel
+    screen.handle(click_at(60, entry_y(11)));                 // next page
+    CHECK(screen.state().pick.entries.front() == "previous");
+    CHECK(screen.state().pick.entries.size() == 1 + 2 + 1);  // previous, 2 items, cancel
+    screen.handle(click_at(60, entry_y(2)));                 // the second item of the page = tech 17
+    REQUIRE(sent.size() == 2);
+    CHECK(sent[1] == "demand 0 2 6 17");
+    // a gift: tribute directly, money from the list
+    screen.handle(click_at(60, entry_y(3)));
+    screen.handle(click_at(60, entry_y(0)));
+    CHECK(sent[2] == "gift 0 2 0 0");
+    CHECK(screen.state().message == "thanks");
+    screen.handle(click_at(60, entry_y(3)));
+    screen.handle(click_at(60, entry_y(4)));  // money -> amounts
+    REQUIRE(screen.state().level == ui::AudienceLevel::pick);
+    CHECK(screen.state().pick.heading == "how much");
+    screen.handle(click_at(60, entry_y(1)));  // 400
+    CHECK(sent[3] == "gift 0 2 4 400");
+}

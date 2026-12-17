@@ -24,6 +24,10 @@ constexpr std::size_t kHeaderFont = 4;
 // JIMTEXT messages of the submenus; JIMTEXT2 messages of the confirmations (docs/re/diplomacy-actions.md).
 constexpr std::size_t kMsgTreatyHeading = 40, kMsgBreakHeading = 47, kMsgCancel = 46, kMsgCounterHeading = 74;
 constexpr std::size_t kMsgAgree = 69, kMsgForgetIt = 70;
+constexpr std::size_t kMsgDemandHeading = 53, kMsgGiftHeading = 63, kMsgFirstGiftEntry = 64;
+constexpr std::size_t kMsgPreviousPage = 76, kMsgNextPage = 77, kMsgMoneyHeading = 8;  // JIMTEXT2: 8
+constexpr std::size_t kFirstAppName = 83;  // TECHNAME: application a is string 83 + a
+constexpr std::size_t kPickPage = 11;
 constexpr std::size_t kMsgWarAsk = 60, kMsgWarYes = 59, kMsgSurrenderAsk = 7, kMsgSurrenderYes = 6;
 constexpr int kReplyEnds = 0x82;     // "the empire has to leave": the relations are at the bottom
 constexpr int kReplyRefusal = 0x8A;  // the plain refusal, also when the same message would be shown twice
@@ -106,8 +110,14 @@ std::string fill_audience_text(std::string_view text, const sim::AudienceView& v
 namespace {
 
 // The texts of a submenu level (null for the main menu).
-const AudienceMenuText* menu_text(const AudienceArt& art, AudienceLevel level) {
-    switch (level) {
+const AudienceMenuText* menu_text(const AudienceArt& art, const AudienceState& state) {
+    switch (state.level) {
+        case AudienceLevel::demand:
+            return &art.demand_menu;
+        case AudienceLevel::gift:
+            return &art.gift_menu;
+        case AudienceLevel::pick:
+            return &state.pick;
         case AudienceLevel::treaty:
             return &art.treaty_menu;
         case AudienceLevel::break_treaty:
@@ -131,6 +141,12 @@ bool level_entry_enabled(const sim::AudienceView& view, AudienceLevel level, std
     }
     if (level == AudienceLevel::break_treaty) {
         return i >= view.break_enabled.size() || view.break_enabled[i];
+    }
+    if (level == AudienceLevel::demand) {
+        return i >= view.offers.demand.size() || view.offers.demand[i];
+    }
+    if (level == AudienceLevel::gift) {
+        return i >= view.offers.gift.size() || view.offers.gift[i];
     }
     return true;
 }
@@ -226,6 +242,39 @@ Expected<std::shared_ptr<const AudienceArt>, std::string> load_audience_art(Asse
     art->war_confirm = menu_of(jim2, kMsgWarAsk, {{jim2, kMsgWarYes}, {jim, kMsgCancel}});
     art->surrender_confirm = menu_of(jim2, kMsgSurrenderAsk, {{jim2, kMsgSurrenderYes}, {jim, kMsgCancel}});
     art->counter_menu = menu_of(jim, kMsgCounterHeading, {{jim, kMsgAgree}, {jim, kMsgForgetIt}});
+    art->demand_menu = menu_of(jim, kMsgDemandHeading,
+                               {{jim, 54},
+                                {jim, 55},
+                                {jim, 56},
+                                {jim, 57},
+                                {jim, 58},
+                                {jim, 59},
+                                {jim, 60},
+                                {jim, 61},
+                                {jim, 62},
+                                {jim, kMsgCancel}});
+    art->gift_menu =
+        menu_of(jim, kMsgGiftHeading, {{jim, 64}, {jim, 65}, {jim, 66}, {jim, 67}, {jim, 68}, {jim, kMsgCancel}});
+    for (std::size_t k = 0; k < 3; ++k) {
+        if (auto t = message(jim, 71 + k)) {
+            art->demand_pick_headings[k] = *t;
+        }
+    }
+    if (auto t = message(jim2, kMsgMoneyHeading)) {
+        art->money_heading = *t;
+    }
+    if (auto t = message(jim, kMsgPreviousPage)) {
+        art->previous_page = *t;
+    }
+    if (auto t = message(jim, kMsgNextPage)) {
+        art->next_page = *t;
+    }
+    if (auto t = message(jim, kMsgCancel)) {
+        art->cancel = *t;
+    }
+    if (auto names = assets.tech_names()) {
+        art->tech_names = **names;
+    }
 
     // The greeting (or the refusal): one of the alternative wordings of a diplomacy message entry.
     const std::size_t number = view.talks ? kGreeting + (view.dislikes ? 1 : 0) : view.refusal_message;
@@ -293,7 +342,7 @@ void draw_audience(Surface& surface, const AudienceArt& art, const sim::Audience
         const render::TextStyle normal = style_of(colours_of(0xF8, 0xFD));
         const render::TextStyle chosen = style_of(colours_of(0xFA, 0xFF));
         const render::TextStyle dim = style_of(colours_of(0xF8, 0xFA));
-        const AudienceMenuText* sub = menu_text(art, state.level);
+        const AudienceMenuText* sub = menu_text(art, state);
         print_at(surface, fonts, normal, kHeadingX, kHeadingY, sub != nullptr ? sub->heading : art.heading);
         const std::size_t count =
             sub != nullptr ? sub->entries.size() : std::min(view.entry_count, sim::kAudienceEntries);
@@ -336,7 +385,7 @@ AudienceScreen::AudienceScreen(sim::AudienceView view, std::shared_ptr<const Aud
 }
 
 std::size_t AudienceScreen::entry_count() const {
-    if (const AudienceMenuText* sub = menu_text(*art_, state_.level)) {
+    if (const AudienceMenuText* sub = menu_text(*art_, state_)) {
         return sub->entries.size();
     }
     return std::min(view_.entry_count, sim::kAudienceEntries);
@@ -359,7 +408,13 @@ void AudienceScreen::reset_menu() {
 
 void AudienceScreen::show_reply(const sim::CommandResult& result) {
     int number = result.reply;
-    if (number == 0 || number == shown_message_) {
+    const bool direct =
+        std::holds_alternative<sim::Demand>(last_order_) || std::holds_alternative<sim::OfferGift>(last_order_);
+    if (direct) {
+        if (number == 0) {
+            return;  // a demand or gift writes its answer straight into the message word: nothing new, nothing shown
+        }
+    } else if (number == 0 || number == shown_message_) {
         number = kReplyRefusal;  // no new message, or the one on screen again
     }
     const auto it = art_->replies.find(number);
@@ -372,6 +427,7 @@ void AudienceScreen::show_reply(const sim::CommandResult& result) {
 // Sends a command and shows what came of it. `ends`: the audience is over afterwards (war, surrender).
 void AudienceScreen::send_and_show(const sim::Command& command, bool ends) {
     const sim::CommandResult result = handlers_.send(command, false);
+    last_order_ = command.order;
     pending_.reset();
     state_.level = AudienceLevel::main;
     if (!result.ok()) {
@@ -416,6 +472,99 @@ void AudienceScreen::propose(std::uint8_t kind) {
     send_and_show(command, false);
 }
 
+// The list of a demand (an empire, a technology) or gift (a technology, an amount): the values and their labels.
+void AudienceScreen::open_pick(bool demand, std::uint8_t kind) {
+    pick_is_demand_ = demand;
+    pick_kind_ = kind;
+    pick_values_.clear();
+    pick_labels_.clear();
+    pick_page_ = 0;
+    const auto tech_label = [&](std::uint16_t app) {
+        const std::size_t at = kFirstAppName + app;
+        return at < art_->tech_names.size() ? art_->tech_names[at] : std::format("#{}", app);
+    };
+    if (demand && kind <= 2) {
+        pick_heading_ = art_->demand_pick_headings[kind];
+        for (const std::uint8_t e : view_.offers.demand_empires[kind]) {
+            pick_values_.push_back(e);
+            pick_labels_.push_back(e < view_.empire_names.size() ? view_.empire_names[e] : std::format("#{}", e));
+        }
+    } else if (demand) {
+        pick_heading_ = art_->demand_menu.heading;
+        for (const std::uint16_t t : view_.offers.demand_techs) {
+            pick_values_.push_back(t);
+            pick_labels_.push_back(tech_label(t));
+        }
+    } else if (kind == 2) {
+        pick_heading_ = art_->gift_menu.heading;
+        for (const std::uint16_t t : view_.offers.gift_techs) {
+            pick_values_.push_back(t);
+            pick_labels_.push_back(tech_label(t));
+        }
+    } else {
+        pick_heading_ = art_->money_heading;
+        for (const std::int32_t m : view_.offers.gift_money) {
+            pick_values_.push_back(m);
+            pick_labels_.push_back(std::format("{} BC", m));
+        }
+    }
+    state_.level = AudienceLevel::pick;
+    fill_pick_page();
+}
+
+// One page of the list: "previous page" first (after the first page), the items, "next page", then cancel.
+void AudienceScreen::fill_pick_page() {
+    AudienceMenuText& menu = state_.pick;
+    menu.heading = pick_heading_;
+    menu.entries.clear();
+    page_values_.clear();
+    const std::size_t first = pick_page_ * kPickPage;
+    if (pick_page_ > 0) {
+        menu.entries.push_back(art_->previous_page);
+        page_values_.push_back(-1);
+    }
+    for (std::size_t k = first; k < std::min(first + kPickPage, pick_values_.size()); ++k) {
+        menu.entries.push_back(pick_labels_[k]);
+        page_values_.push_back(pick_values_[k]);
+    }
+    if (first + kPickPage < pick_values_.size()) {
+        menu.entries.push_back(art_->next_page);
+        page_values_.push_back(-2);
+    }
+    menu.entries.push_back(art_->cancel);
+    page_values_.push_back(-3);
+    reset_menu();
+}
+
+void AudienceScreen::pick_chosen(std::size_t entry) {
+    if (entry >= page_values_.size()) {
+        return;
+    }
+    const std::int32_t value = page_values_[entry];
+    if (value == -1 || value == -2) {
+        pick_page_ += value == -2 ? 1 : static_cast<std::size_t>(-1);
+        fill_pick_page();
+        return;
+    }
+    if (value == -3) {
+        state_.level = pick_is_demand_ ? AudienceLevel::demand : AudienceLevel::gift;
+        reset_menu();
+        return;
+    }
+    const std::uint8_t other = view_.empire;
+    if (pick_is_demand_) {
+        send_and_show(
+            {.player = view_.viewer,
+             .order = sim::Demand{.other = other, .kind = pick_kind_, .target = static_cast<std::uint16_t>(value)}},
+            false);
+    } else {
+        send_and_show(
+            {.player = view_.viewer,
+             .order = sim::OfferGift{.other = other, .kind = pick_kind_, .amount = static_cast<std::uint16_t>(value)}},
+            false);
+    }
+}
+
 void AudienceScreen::choose(std::size_t entry) {
     const std::uint8_t other = view_.empire;
     const auto player = view_.viewer;
@@ -439,11 +588,19 @@ void AudienceScreen::choose(std::size_t entry) {
                     state_.level = AudienceLevel::confirm_surrender;
                     reset_menu();
                     break;
+                case 33:
+                    state_.level = AudienceLevel::demand;
+                    reset_menu();
+                    break;
+                case 34:
+                    state_.level = AudienceLevel::gift;
+                    reset_menu();
+                    break;
                 case 43:  // the restricted menu's peace treaty
                     propose(3);
                     break;
                 default:
-                    break;  // demand, gift and exchange of technology are not wired yet
+                    break;  // exchange of technology is not wired yet
             }
             break;
         }
@@ -479,6 +636,33 @@ void AudienceScreen::choose(std::size_t entry) {
                 state_.level = AudienceLevel::main;
                 reset_menu();
             }
+            break;
+        case AudienceLevel::demand:
+            if (entry >= art_->demand_menu.entries.size() - 1) {
+                state_.level = AudienceLevel::main;
+                reset_menu();
+            } else if (entry <= 2 || entry == 6) {
+                open_pick(true, static_cast<std::uint8_t>(entry));
+            } else {
+                send_and_show(
+                    {.player = player, .order = sim::Demand{.other = other, .kind = static_cast<std::uint8_t>(entry)}},
+                    false);
+            }
+            break;
+        case AudienceLevel::gift:
+            if (entry >= art_->gift_menu.entries.size() - 1) {
+                state_.level = AudienceLevel::main;
+                reset_menu();
+            } else if (entry == 2 || entry == 4) {
+                open_pick(false, static_cast<std::uint8_t>(entry));
+            } else {
+                send_and_show({.player = player,
+                               .order = sim::OfferGift{.other = other, .kind = static_cast<std::uint8_t>(entry)}},
+                              false);
+            }
+            break;
+        case AudienceLevel::pick:
+            pick_chosen(entry);
             break;
         case AudienceLevel::counter:
             if (pending_) {

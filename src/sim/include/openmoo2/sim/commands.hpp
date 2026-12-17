@@ -19,6 +19,7 @@
 #include <vector>
 
 #include "openmoo2/core/expected.hpp"
+#include "openmoo2/sim/audience_view.hpp"
 #include "openmoo2/sim/galaxy.hpp"
 #include "openmoo2/sim/turn.hpp"
 
@@ -219,6 +220,11 @@ struct CommandResult {
     std::int32_t offer_tribute = 0;
     [[nodiscard]] bool ok() const noexcept { return refusal == CommandRefusal::none; }
 };
+
+// What the audience's demand and gift menus offer the player now (the entries' flags and the picker lists, in the
+// original's order). Changes nothing (it works on a copy of the generator).
+[[nodiscard]] AudienceOffers audience_offers(TurnState& state, const DiplomacyRules& diplomacy,
+                                             const ResearchRules& research, PlayerId player, int other);
 
 // Validates `command` against `state` and, when it is valid, applies it (then recalculates the colony and its empire's
 // sums as the original's screens do). A refused command leaves `state` unchanged. Never draws random numbers.

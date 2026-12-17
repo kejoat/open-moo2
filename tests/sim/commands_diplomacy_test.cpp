@@ -90,6 +90,9 @@ TEST_CASE("diplomacy commands: text form round trip", "[commands][diplomacy]") {
         cmd(Surrender{.other = 5}),
         cmd(ToggleIgnore{.other = 6}),
         cmd(SetSpyMode{.other = 1, .mode = 2}),
+        cmd(Demand{.other = 2, .kind = 6, .target = 45}),
+        cmd(OfferGift{.other = 3, .kind = 4, .amount = 800}),
+        cmd(ExchangeTech{.other = 1, .give = 12, .take = 130}),
     };
     for (const Command& c : all) {
         const std::string text = to_text(c);
@@ -320,4 +323,46 @@ TEST_CASE("diplomacy commands: war, surrender and the screen's buttons", "[comma
         REQUIRE(apply_command(s, rules, cmd(SetSpyMode{.other = kAi, .mode = 0})).ok());
         CHECK(s.players.u8(kHuman, 0xE57 + kAi) == 5);
     }
+}
+
+TEST_CASE("diplomacy commands: demands and gifts", "[commands][diplomacy]") {
+    const TurnRules rules = classic_rules();
+    TurnState s = diplomacy_state();
+    // a tribute demand costs relations even when it is accepted, and an accepted one starts the tribute
+    const CommandResult r = apply_command(s, rules, cmd(Demand{.other = kAi, .kind = 3}));
+    REQUIRE(r.ok());
+    CHECK(r.reply >= 0xA5);
+    CHECK(r.reply <= 0xA9);
+    if (r.answer == 1) {
+        CHECK(s.players.i16(kAi, dip::kTribute + 2 * kHuman) == 1);
+    }
+    // a second tribute demand is not possible while one runs, a bad kind does not exist
+    if (r.answer == 1) {
+        CHECK(apply_command(s, rules, cmd(Demand{.other = kAi, .kind = 4})).refusal == CommandRefusal::not_possible);
+    }
+    CHECK(apply_command(s, rules, cmd(Demand{.other = kAi, .kind = 9})).refusal == CommandRefusal::bad_proposal);
+    CHECK(apply_command(s, rules, cmd(Demand{.other = kAi, .kind = 7})).refusal == CommandRefusal::unsupported);
+    // a target that is not on the list is refused without a change
+    TurnState t = diplomacy_state();
+    const auto before = t.players.bytes();
+    CHECK(apply_command(t, rules, cmd(Demand{.other = kAi, .kind = 0, .target = 9})).refusal ==
+          CommandRefusal::not_possible);
+    CHECK(t.players.bytes() == before);
+    // a gift of a tribute: the human pays, the empire thanks
+    TurnState g = diplomacy_state();
+    const CommandResult gift = apply_command(g, rules, cmd(OfferGift{.other = kAi, .kind = 0}));
+    REQUIRE(gift.ok());
+    CHECK(gift.reply == 0xA2);
+    CHECK(g.players.i16(kHuman, dip::kTribute + 2 * kAi) == 1);
+    CHECK(apply_command(g, rules, cmd(OfferGift{.other = kAi, .kind = 1})).refusal == CommandRefusal::not_possible);
+    // money: only the amounts the menu offers, and only out of a treasury above 100 BC
+    TurnState m = diplomacy_state();
+    m.players.w32(kHuman, 0x32, 1000);
+    CHECK(apply_command(m, rules, cmd(OfferGift{.other = kAi, .kind = 4, .amount = 123})).refusal ==
+          CommandRefusal::not_possible);
+    const CommandResult paid = apply_command(m, rules, cmd(OfferGift{.other = kAi, .kind = 4, .amount = 400}));
+    REQUIRE(paid.ok());
+    CHECK(paid.reply == 0xA3);
+    CHECK(m.players.u32(kHuman, 0x32) == 600);
+    CHECK(apply_command(m, rules, cmd(OfferGift{.other = kAi, .kind = 3})).refusal == CommandRefusal::unsupported);
 }
