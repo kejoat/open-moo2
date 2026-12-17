@@ -84,6 +84,9 @@ TEST_CASE("game audio: screens choose the cue", "[audio]") {
     CHECK(audio::cue_for_screen("audience") == MusicCue::diplomacy);
     CHECK(audio::cue_for_screen("ship-design") == MusicCue::ship_design);
     CHECK(audio::cue_for_screen("video") == MusicCue::silence);
+    CHECK(audio::cue_for_screen("score") == MusicCue::background);
+    CHECK(audio::cue_for_screen("hall-of-fame") == MusicCue::background);
+    CHECK(audio::cue_for_screen("council") == MusicCue::council);
     CHECK_FALSE(audio::cue_for_screen("settings").has_value());
     CHECK_FALSE(audio::cue_for_screen("star-system-popup").has_value());
     CHECK_FALSE(audio::cue_for_screen("no-such-screen").has_value());
