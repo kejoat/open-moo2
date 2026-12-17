@@ -24,6 +24,7 @@
 #include "openmoo2/sim/new_game_rules.hpp"
 #include "openmoo2/sim/race_rules.hpp"
 #include "openmoo2/sim/research_rules.hpp"
+#include "openmoo2/sim/tactical.hpp"
 #include "openmoo2/sim/turn_small.hpp"
 
 namespace openmoo2::content {
@@ -45,6 +46,7 @@ struct GameRules {
     sim::GalaxyRules galaxy{};
     sim::EconomyRules economy{};
     sim::CombatRules combat{};
+    sim::TacticalRules tactical{};  // the tactical battle beyond `combat` (same files)
     sim::ResearchRules research{};
     sim::LeaderRules leaders{};
     sim::EventRules events{};

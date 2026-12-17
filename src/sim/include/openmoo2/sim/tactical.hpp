@@ -26,6 +26,7 @@
 #include "openmoo2/core/rule_file.hpp"
 #include "openmoo2/sim/combat.hpp"
 #include "openmoo2/sim/combat_rules.hpp"
+#include "openmoo2/sim/economy.hpp"
 #include "openmoo2/sim/galaxy_rules.hpp"
 
 namespace openmoo2::sim {
@@ -34,7 +35,7 @@ inline constexpr int kTacticalGridW = 81, kTacticalGridH = 68;  // grid cells (2
 inline constexpr int kTacticalTurnList = 0xD2;                  // words of the turn order list
 inline constexpr int kTacticalStacks = 300, kTacticalPlayers = 8, kTacticalLeaders = 67;
 inline constexpr int kTacticalCampaignShips = 500, kTacticalColonies = 250, kTacticalPlanets = 360;
-inline constexpr int kCampaignShipRecord = 0x81, kColonyRecord = 0x169, kPlanetRecord = 0x11;
+inline constexpr int kCampaignShipRecord = 0x81;  // colony and planet records: economy.hpp
 inline constexpr int kGridEmpty = -1, kGridLegal = 2000;
 inline constexpr int kTacticalSides = 15;  // side numbers 0..14 (players 0..7, 8 the extra opponent, monsters)
 

@@ -41,6 +41,19 @@ the view moves; kept only so states compare exactly).
 (0x1a, 300), `players` (0xea9, 8), `leaders` (0x3b, 67), `campaign_ships` (0x81, 500), `colonies` (0x169, 250),
 `planets` (0x11, 360).
 
+## On the tactical screen
+
+`openmoo2 --tactical FILE` opens a state (or a test case below) on the tactical screen; the AUTO button plays it to the end
+with the C++ port (one round every 10 ticks). `--tactical-dump PATH` writes the state when the battle has ended (this
+format plus `expect result` / `expect rounds`); a test case is compared with the original's end state and the outcome is
+logged (`tactical AUTO battle: end state equal to the original's`, or a warning naming the first difference). Headless:
+
+```
+openmoo2 --headless --mute --tactical case.case --input-script auto.txt --frames 1200 --tactical-dump end.txt --log info
+```
+
+with `auto.txt` = `at 5 click 300 373` (docs/tools/input-script.md).
+
 ## Making states and test cases
 
 `original/tools/tactical_cases.py DUMPDIR OUTDIR [--variants N --seed S] [--mutate]` writes cases from a capture

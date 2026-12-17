@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <atomic>
 #include <cctype>
+#include <charconv>
 #include <chrono>
 #include <cstdint>
 #include <cstdio>
@@ -17,7 +18,9 @@
 #include <memory>
 #include <optional>
 #include <span>
+#include <sstream>
 #include <string>
+#include <string_view>
 #include <thread>
 #include <vector>
 
@@ -60,6 +63,7 @@
 #include "openmoo2/sim/map_overlay.hpp"
 #include "openmoo2/sim/player_view.hpp"
 #include "openmoo2/sim/rule_fixes.hpp"
+#include "openmoo2/sim/tactical.hpp"
 #include "openmoo2/sim/turn.hpp"
 #include "openmoo2/ui/assets.hpp"
 #include "openmoo2/ui/audience_screen.hpp"
@@ -1274,6 +1278,95 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_fleets_screen(Session& s
     return std::unique_ptr<ui::Screen>{std::make_unique<ui::FleetsScreen>(std::move(*view), std::move(*art))};
 }
 
+namespace {
+
+int case_number(std::string_view line, std::size_t from) {
+    int v = 0;
+    const std::string_view s = line.substr(from);
+    std::from_chars(s.data(), s.data() + s.size(), v);
+    return v;
+}
+
+// A whole battle state for --tactical (docs/tools/tactical-state.md): the screen shows it and its AUTO button plays it
+// with the sim's port of the computer player (#187). A test case of original/tools/tactical_cases.py (the start, the
+// expected result and rounds, "=== end" and the original's end state) is accepted too: at the end the state is
+// compared with the original's and the result is logged (info when equal, a warning with the first difference).
+Expected<std::unique_ptr<ui::Screen>, std::string> open_tactical_battle(const Options& options, Session& session,
+                                                                        const std::string& text) {
+    std::string start;
+    std::string end;
+    int want_result = 0;
+    int want_rounds = 0;
+    bool in_end = false;
+    std::istringstream lines(text);
+    for (std::string line; std::getline(lines, line);) {
+        if (!line.empty() && line.back() == '\r') {
+            line.pop_back();
+        }
+        if (line == "=== end") {
+            in_end = true;
+        } else if (line.rfind("expect result ", 0) == 0) {
+            want_result = case_number(line, 14);
+        } else if (line.rfind("expect rounds ", 0) == 0) {
+            want_rounds = case_number(line, 14);
+        } else {
+            (in_end ? end : start) += line + "\n";
+        }
+    }
+    auto file = sim::parse_tactical_state(start);
+    if (!file) {
+        return Unexpected<std::string>{std::format("{}: {}", options.tactical, file.error())};
+    }
+    std::shared_ptr<sim::TacticalState> expected;
+    if (!end.empty()) {
+        auto want = sim::parse_tactical_state(end);
+        if (!want) {
+            return Unexpected<std::string>{std::format("{} (end state): {}", options.tactical, want.error())};
+        }
+        expected = std::make_shared<sim::TacticalState>(std::move(want->state));
+    }
+    auto run = std::make_unique<ui::TacticalRun>();
+    run->state = std::move(file->state);
+    run->pictures = file->pictures;
+    run->combat = &session.rules->combat;
+    run->rules = &session.rules->tactical;
+    auto setup = ui::tactical_setup_from_state(run->state, run->state.combat.attacker_player);
+    const std::string dump = options.tactical_dump;
+    run->on_end = [dump, expected, want_result, want_rounds](const ui::TacticalRun& r, int result, int rounds,
+                                                             std::string_view unsupported) {
+        OPENMOO2_LOG_INFO("app", "tactical AUTO battle ended: result {} after {} rounds{}{}", result, rounds,
+                          unsupported.empty() ? "" : ", stopped: ", unsupported);
+        if (expected) {
+            std::string diff = sim::compare_tactical_states(r.state, *expected);
+            if (diff.empty() && (result != want_result || rounds != want_rounds)) {
+                diff = std::format("result {} after {} rounds, the original {} after {}", result, rounds, want_result,
+                                   want_rounds);
+            }
+            if (diff.empty()) {
+                OPENMOO2_LOG_INFO("app", "tactical AUTO battle: end state equal to the original's");
+            } else {
+                OPENMOO2_LOG_WARN("app", "tactical AUTO battle differs from the original: {}", diff);
+            }
+        }
+        if (!dump.empty()) {
+            std::ofstream out(content::from_utf8(dump), std::ios::binary);
+            out << sim::format_tactical_state(r.state, r.pictures) << "expect result " << result << "\nexpect rounds "
+                << rounds << "\n";
+            if (!out) {
+                OPENMOO2_LOG_WARN("app", "tactical AUTO battle: cannot write '{}'", dump);
+            }
+        }
+    };
+    auto art = ui::load_tactical_art(*session.assets, setup);
+    if (!art) {
+        return Unexpected<std::string>{art.error()};
+    }
+    return std::unique_ptr<ui::Screen>{
+        std::make_unique<ui::TacticalScreen>(std::move(setup), std::move(*art), std::move(run))};
+}
+
+}  // namespace
+
 Expected<std::unique_ptr<ui::Screen>, std::string> open_tactical_screen(const Options& options, Session& session) {
     OPENMOO2_LOG_SCOPE("app::open_tactical_screen", "setup={}", options.tactical);
     if (!session.files) {
@@ -1299,6 +1392,9 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_tactical_screen(const Op
             std::format("tactical screen: cannot read the set-up file '{}'", options.tactical)};
     }
     const std::string text{std::istreambuf_iterator<char>(in), {}};
+    if (text.rfind("openmoo2-tactical", 0) == 0) {
+        return open_tactical_battle(options, session, text);
+    }
     auto setup = ui::parse_tactical_setup(text);
     if (!setup) {
         return Unexpected<std::string>{std::format("{}: {}", options.tactical, setup.error())};
