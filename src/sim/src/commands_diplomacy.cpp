@@ -592,6 +592,106 @@ CommandResult demand(TurnState& ts, const TurnRules& rules, PlayerId player, con
     return out;
 }
 
+std::int32_t treasury_of(const TurnState& ts, int p) {
+    return static_cast<std::int32_t>(ts.players.u32(p, dip::kTreasury));
+}
+
+// The amounts the money gift offers (0x1D237): five choices out of the player's treasury, each shown only while the
+// treasury covers it (a treasury below 100 BC offers the multiples of 20).
+std::vector<int> money_gift_options(std::int64_t treasury) {
+    std::int64_t t = std::min<std::int64_t>(treasury, 32000);
+    const int s = static_cast<int>(dipmath::s16(t / 20)) * 20;
+    std::vector<int> out;
+    if (s < 100) {
+        for (int k = 1; k <= s / 20; ++k) {
+            out.push_back(20 * k);
+        }
+        return out;
+    }
+    out = {(s / 100) * 20, (s * 2 / 5 / 20) * 20, (s * 3 / 5 / 20) * 20, (s * 4 / 5 / 20) * 20, (s / 20) * 20};
+    return out;
+}
+
+CommandResult offer_gift(TurnState& ts, const TurnRules& rules, PlayerId player, const OfferGift& o) {
+    const int other = o.other;
+    if (auto r = check_audience(ts, player, other); !r.ok()) {
+        return r;
+    }
+    const int h = static_cast<int>(player);
+    switch (o.kind) {
+        case 0:
+        case 1:
+            if (ts.players.i16(other, dip::kTribute + 2 * h) > 0 || ts.players.i16(h, dip::kTribute + 2 * other) > 0) {
+                return refuse(CommandRefusal::not_possible,
+                              std::format("empires {} and {} already have a tribute arrangement", h, other));
+            }
+            break;
+        case 2:
+        case 3:
+            break;  // checked below
+        case 4: {
+            const auto options = money_gift_options(treasury_of(ts, h));
+            if (treasury_of(ts, h) <= 100 || std::ranges::find(options, static_cast<int>(o.amount)) == options.end()) {
+                return refuse(CommandRefusal::not_possible,
+                              std::format("empire {} cannot offer {} BC (treasury {}): the gift menu offers {} amounts",
+                                          h, o.amount, treasury_of(ts, h), options.size()));
+            }
+            break;
+        }
+        default:
+            return refuse(CommandRefusal::bad_proposal,
+                          std::format("gift {} does not exist (0 tribute 5%, 1 tribute 10%, 2 technology, 3 system, 4 "
+                                      "money)",
+                                      o.kind));
+    }
+    if (o.kind == 3) {
+        return refuse(CommandRefusal::unsupported, "giving a system is not modelled yet (the hand-over of a system)");
+    }
+    const OfficerBonuses officers = officer_bonuses(ts, rules);
+    CommandResult out;
+    {
+        DiplomacyLoan loan(ts, officers);
+        Diplomacy dip(ts.diplomacy, rules.diplomacy, rules.research);
+        switch (o.kind) {
+            case 0:
+            case 1:
+                dip.set_tribute(h, other, o.kind == 0 ? 1 : 2);
+                out.reply = dip.gift_thanks(h, other, 2, o.kind == 0 ? 1 : 2);
+                dip.remember_gift(other, h, true);
+                break;
+            case 2: {
+                const auto list = dip.tech_offer_list(other, h, 0, kTechMax, true);
+                if (std::ranges::none_of(list, [&](const auto& e) { return e.first == static_cast<int>(o.amount); })) {
+                    return refuse(CommandRefusal::not_possible,
+                                  std::format("technology {} is not on the list empire {} may give to empire {}",
+                                              o.amount, h, other));
+                }
+                dip.gain_tech(other, o.amount);
+                out.reply = dip.gift_thanks(h, other, 3, o.amount);
+                dip.remember_gift(other, h, true);
+                dip.swap_list_draw();  // the swap list rebuilt after a gift draws once
+                break;
+            }
+            default: {
+                ts.diplomacy.core.players.w32(
+                    h, dip::kTreasury,
+                    static_cast<std::int32_t>(ts.diplomacy.core.players.u32(h, dip::kTreasury)) - o.amount);
+                ts.diplomacy.core.players.w32(
+                    other, dip::kTreasury,
+                    static_cast<std::int32_t>(ts.diplomacy.core.players.u32(other, dip::kTreasury)) + o.amount);
+                out.reply = dip.gift_thanks(h, other, 1, o.amount);
+                if (o.amount >= (ts.stardate - 35000) * 5) {
+                    dip.remember_gift(other, h, true);
+                }
+                break;
+            }
+        }
+    }
+    out.answer = 1;
+    out.message = std::format("empire {} gave empire {} a gift of kind {} ({})", h, other, o.kind, o.amount);
+    return out;
+}
+
 }  // namespace
 
 bool is_diplomacy_order(const Command& command) {
@@ -620,6 +720,8 @@ CommandResult apply_diplomacy_command(TurnState& ts, const TurnRules& rules, con
                 return set_spy_mode(ts, command.player, order);
             } else if constexpr (std::is_same_v<T, Demand>) {
                 return demand(ts, rules, command.player, order);
+            } else if constexpr (std::is_same_v<T, OfferGift>) {
+                return offer_gift(ts, rules, command.player, order);
             } else {
                 return refuse(CommandRefusal::unsupported, "not a diplomacy order");
             }

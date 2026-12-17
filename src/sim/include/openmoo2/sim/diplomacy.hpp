@@ -209,6 +209,8 @@ public:
     int gift_thanks(int giver, int taker, int kind, I amount, I star_population = 0);
     // An accepted "remove fleet" demand (0x1B55C): the partner's counter for the human gets 10 + rnd(50) + rnd(50).
     void start_leave_timer(int ai, int human);
+    // The swap list the original rebuilds after a technology gift (0x26D19) draws one number from the generator.
+    void swap_list_draw() { (void)rnd(150); }
     // 0x276E6: the gift memory counter of a pair (both records) goes up (good = true) or down.
     void remember_gift(int a, int b, bool good);
     // The offer the last offer assembly built, copied into both empires' records (0x54CC0): the treaty and technology
