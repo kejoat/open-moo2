@@ -1512,12 +1512,15 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_build_screen(Session& se
     if (!art) {
         return Unexpected<std::string>{art.error()};
     }
-    auto commit = [&session](const sim::SetBuildQueue& order) {
+    auto commit = [&session](const sim::SetBuildQueue& order) -> std::optional<std::size_t> {
         const sim::CommandResult r = issue_command(session, sim::Command{.player = session.viewer, .order = order});
-        if (!r.ok()) {
-            OPENMOO2_LOG_WARN("app", "the build screen's queue was not applied ({}): {}", sim::to_string(r.refusal),
-                              r.message);
+        if (r.ok()) {
+            return std::nullopt;
         }
+        OPENMOO2_LOG_WARN("app", "the build screen's queue was not applied ({}): {}", sim::to_string(r.refusal),
+                          r.message);
+        // The ship notice of the click; any other refusal shows the original's general "cannot do that" notice.
+        return r.refusal == sim::CommandRefusal::no_free_ship ? 0x21A : 0x1B0;
     };
     auto buy = [&session](std::uint16_t c) { return buy_flow(session, c); };
     return std::unique_ptr<ui::Screen>{
@@ -1552,6 +1555,31 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_colony_screen(Session& s
     screen->set_jobs_handler([&session](std::uint16_t c, std::uint8_t pop, std::uint8_t job) {
         (void)issue_command(session, sim::Command{.player = session.viewer,
                                                   .order = sim::MoveColonists{.colony = c, .pop = pop, .job = job}});
+    });
+    // Leaving the colony screen turns an empty slot 0 of the viewer's own colony into trade goods
+    // (docs/re/build-queue.md).
+    screen->set_close_handler([&session](std::uint16_t c) {
+        if (!session.save || c >= session.save->colonies.size()) {
+            return;
+        }
+        const auto& raw = session.save->colonies[c].raw;
+        const auto word = [&raw](std::size_t at) { return static_cast<std::int16_t>(raw[at] | (raw[at + 1] << 8)); };
+        if (raw[0] != session.viewer || word(0x115) != sim::kQueueEmpty) {
+            return;
+        }
+        sim::SetBuildQueue order{.colony = c, .items = {}, .autobuild = raw[0x129] != 0};
+        order.items.fill(sim::kQueueEmpty);
+        // The queue is compacted: the first item that is not empty moves to slot 0, else trade goods.
+        std::size_t out = 0;
+        for (std::size_t k = 0; k < sim::kQueueSlots; ++k) {
+            if (const std::int16_t q = word(0x115 + 2 * k); q != sim::kQueueEmpty) {
+                order.items[out++] = q;
+            }
+        }
+        if (out == 0) {
+            order.items[0] = sim::kQueueTradeGoods;
+        }
+        (void)issue_command(session, sim::Command{.player = session.viewer, .order = order});
     });
     screen->set_refresh(
         [&session, colony, seen = session.revision]() mutable -> std::optional<ui::ColonyScreen::Update> {

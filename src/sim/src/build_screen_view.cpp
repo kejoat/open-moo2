@@ -81,6 +81,7 @@ Expected<BuildScreenView, std::string> build_screen_view(TurnState& state, const
     v.progress = static_cast<std::int16_t>(st.colonies.i16(c, cProgress));
     v.blockaded = ((st.stars.u8(v.star, kStarBlockade) >> viewer) & 1) != 0;
     v.free_planets = free_planets_at_star(st, c);
+    v.free_ship_records = free_ship_records(st, viewer);
 
     // Building list: every id 1..48 except building 11 for which the check answers "yes" (1).
     for (int id = 1; id <= 0x30; ++id) {

@@ -604,6 +604,59 @@ void contact_recalc(Ctx& c) {
     with_espionage(c, [](Espionage& e) { e.release_lost_contacts(); });
 }
 
+// A human colony ship that arrived this turn with a colonise order (planets list, +0x24 = 1, planet word +0x1C) founds
+// its colony on that planet once the turn is over; the original asks "colonise the preselected planet?" at the refresh
+// after the turn and founds it on YES (verified live 2026-12-17: colony slot of the empire, ship record freed). The
+// remake counts the question as YES. A ship that already sat at the star when the order was given never arrives and
+// never lands.
+constexpr int kShColoniseWord = 0x1C, kShColoniseFlag = 0x24, kShKindByte = 0x11, kShModeByte = 0x64,
+              kShStarWord = 0x65, kShOwnerByte = 0x63;
+
+std::vector<int> colonise_candidates(const TurnState& ts) {
+    std::vector<int> out;
+    for (int i = 0; i < ts.num_ships; ++i) {
+        const int mode = ts.ships.u8(i, kShModeByte);
+        if ((mode == 1 || mode == 2) && ts.ships.u8(i, kShKindByte) == 1 && ts.ships.u16(i, kShColoniseFlag) == 1 &&
+            ts.players.u8(ts.ships.u8(i, kShOwnerByte) & 7, kCtl) == kHumanCtl) {
+            out.push_back(i);
+        }
+    }
+    return out;
+}
+
+void land_colony_ships(Ctx& c, const std::vector<int>& candidates) {
+    TurnState& ts = c.ts;
+    for (const int ship : candidates) {
+        const int planet = ts.ships.u16(ship, kShColoniseWord);
+        if (ts.ships.u8(ship, kShModeByte) > 4 || planet >= ts.num_planets || ts.planets.u16(planet, 0) != 0xFFFF ||
+            ts.planets.u8(planet, 4) != 3 || ts.planets.u8(planet, 2) != ts.ships.u16(ship, kShStarWord)) {
+            continue;  // not arrived, or the planet is taken
+        }
+        const int owner = ts.ships.u8(ship, kShOwnerByte);
+        with_ai(c, [planet, owner](Ai& ai) { ai.found_colony(planet, owner); });
+        // What the original's question flow leaves behind (compared with a live run): the star is marked as the
+        // empire's, the arrival bit is gone, and the colony screen that opens on the new colony closed with an empty
+        // queue (trade goods, no "last completed" item).
+        const int star = ts.planets.u8(planet, 2);
+        if (ts.stars.u8(star, kStarMarkOwner) == 0xFF) {
+            ts.stars.w8(star, kStarMarkOwner, owner);
+        }
+        ts.stars.w8(star, 0x34, ts.stars.u8(star, 0x34) & ~(1 << (owner & 7)));
+        if (const int colony = ts.planets.u16(planet, 0); colony != 0xFFFF) {
+            ts.colonies.w16(colony, 0x115, 0xFFFE);
+            ts.colonies.w16(colony, 0x123, 0xFFFF);
+        }
+        ts.ships.w16(ship, kShColoniseWord, 0xFFFF);
+        ts.ships.w16(ship, kShColoniseFlag, 0);
+        ts.ships.w16(ship, kShStarWord, 0xFFFF);
+        ts.ships.w8(ship, kShModeByte, 5);
+        with_movement(c, [ship](Movement& m) {
+            m.remove_ship(ship);
+            return true;
+        });
+    }
+}
+
 }  // namespace
 
 const std::array<StepInfo, kTurnStepCount>& turn_steps() {
@@ -682,6 +735,7 @@ TurnReport run_turn(TurnState& ts, const TurnRules& rules, const TurnHooks& hook
         ts.espionage.star_stat[static_cast<std::size_t>(p)] = in_contact;
     }
 
+    const std::vector<int> arriving_colony_ships = colonise_candidates(ts);
     for (const StepInfo& info : kSteps) {
         StepRun run;
         run.step = info.number;
@@ -879,6 +933,9 @@ TurnReport run_turn(TurnState& ts, const TurnRules& rules, const TurnHooks& hook
         if (!rep.ok) {
             break;
         }
+    }
+    if (rep.ok && !arriving_colony_ships.empty()) {
+        land_colony_ships(c, arriving_colony_ships);
     }
     ts.rng.set_log(nullptr);
     if (rep.ok) {

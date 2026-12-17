@@ -10,6 +10,12 @@ namespace {
 bool is_building(int q) {
     return q >= 1 && q <= 0x30;
 }
+bool takes_record(int q) {  // a new ship item (the design screen entry -13 is no item)
+    return (q <= -50 && q >= -99) || q == -11 || q == -12 || q == -16 || q == -17;
+}
+int holds_record(const std::array<std::int16_t, sim::kQueueSlots>& queue) {
+    return static_cast<int>(std::ranges::count_if(queue, [](std::int16_t q) { return q <= -100; }));
+}
 
 }  // namespace
 
@@ -19,7 +25,9 @@ BuildQueueEditor::BuildQueueEditor(const sim::BuildScreenView& view)
       queue_(view.queue),
       autobuild_(view.autobuild),
       colony_(view.colony),
-      bought_(view.bought) {}
+      bought_(view.bought),
+      free_ship_records_(view.free_ship_records),
+      committed_ships_(holds_record(view.queue)) {}
 
 bool BuildQueueEditor::in_queue(std::int16_t code) const noexcept {
     return count_of(code) > 0;
@@ -36,6 +44,13 @@ int BuildQueueEditor::first_empty() const noexcept {
         }
     }
     return -1;
+}
+
+bool BuildQueueEditor::ship_record_left() const noexcept {
+    // The original takes the record at the click: the free ones, plus the ones of dropped ships, minus the new items.
+    const int wanted = static_cast<int>(std::ranges::count_if(queue_, [](std::int16_t q) { return takes_record(q); }));
+    const int released = committed_ships_ - holds_record(queue_);
+    return wanted + 1 <= free_ship_records_ + released;
 }
 
 bool BuildQueueEditor::marker_code(std::int16_t code) const noexcept {
@@ -117,6 +132,10 @@ BuildNotice BuildQueueEditor::click_ship(std::int16_t code) {
             repeat_mode_ = false;
             return BuildNotice::not_buildable;
         }
+    }
+    if (takes_record(code) && !ship_record_left()) {
+        repeat_mode_ = false;
+        return BuildNotice::no_free_ship;
     }
     return add(code);
 }

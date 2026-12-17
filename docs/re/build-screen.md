@@ -142,6 +142,10 @@ the ship count (raising the count), clears the 0x81 bytes, copies the 99-byte de
 of the colony (+0x65), its coordinates (+0x67, +0x69), mode 0 and officer 0xFFFF (+0x74); with the ship-name option it also
 builds the name (a counter per hull class at player +0x578 + 2 hull) - the text part is not modelled. The caller then sets
 **mode 6** (under construction). The queue slot gets `-(slot + 100)`. No free slot: the notice E 0x21A and nothing is queued.
+The remake (#198) counts the empire's free ship records when the screen opens (`BuildScreenView::free_ship_records`, the free ones and
+the ones beyond the ship count; dropped ships of the colony's committed queue give theirs back) and shows E 0x21A at the click on a
+ship entry that needs one; a command refused at OK keeps the screen open (the edits stay) and shows a notice (0x21A or the general
+0x1B0).
 The record is taken **at the click**, so the slot numbers follow the click order; the remake takes them in queue order
 when OK sends the command (the slots may differ, never the contents).
 

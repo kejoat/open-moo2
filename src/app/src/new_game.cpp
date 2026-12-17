@@ -92,9 +92,6 @@ void rename_star(Session& session, std::size_t star, const std::string& name) {
     session.save = std::move(next);
 }
 
-// Map scale that shows the whole galaxy, by galaxy size (docs/re/galaxy-generator.md).
-constexpr std::array<std::uint16_t, 4> kWholeGalaxyScale{10, 15, 20, 30};
-
 std::uint32_t clock_seed() {
     const auto now = std::chrono::steady_clock::now().time_since_epoch();
     return static_cast<std::uint32_t>(std::chrono::duration_cast<std::chrono::nanoseconds>(now).count());
@@ -248,14 +245,8 @@ Expected<std::unique_ptr<ui::Screen>, std::string> start_new_game(const Options&
     }
     sim::GalaxyView view = sim::new_game_galaxy_view(*galaxy, inputs->star_names, home_names,
                                                      static_cast<std::uint8_t>(choices.banner % sim::kBannerCount));
-    view.stardate_x10 = static_cast<std::uint32_t>(session.rules->new_game.start_stardate_x10);
-    auto art = ui::load_galaxy_map_art(*session.assets, view);
-    if (!art) {
-        return Unexpected<std::string>{art.error()};
-    }
     OPENMOO2_LOG_INFO("app", "new game: seed {:#x}, {} stars, {} nebulae, galaxy {}x{}, {} draws", seed,
                       view.stars.size(), view.nebulae.size(), view.width, view.height, galaxy->draws);
-    const auto size = static_cast<std::size_t>(settings.galaxy_size % 4);
     std::string home_name;
     std::size_t own_star = 0;
     for (std::size_t s = 0; s < view.stars.size(); ++s) {
@@ -264,15 +255,17 @@ Expected<std::unique_ptr<ui::Screen>, std::string> start_new_game(const Options&
             own_star = s;
         }
     }
-    auto map = std::make_unique<ui::GalaxyMapScreen>(
-        std::move(view),
-        ui::MapViewport::whole_galaxy(kWholeGalaxyScale[size], static_cast<std::int16_t>(settings.galaxy_size)),
-        std::move(*art));
+    // The map is built from the new game's save like the map of a loaded game, so the buttons, the fleet icons and the
+    // orders work in turn 0 as well (#200); only the home star name prompt is added.
+    auto built_map = build_galaxy_map(session, session.save_name);
+    if (!built_map) {
+        return Unexpected<std::string>{built_map.error()};
+    }
     // The home star name prompt opens over the map at once (docs/re/new-game.md).
     auto prompt_art = ui::load_home_prompt_art(*session.assets);
     if (!prompt_art) {
         OPENMOO2_LOG_WARN("app", "{}", prompt_art.error());
-    } else {
+    } else if (auto* map = dynamic_cast<ui::GalaxyMapScreen*>(built_map->get())) {
         map->set_start_prompt(
             [prompt = std::move(*prompt_art), home_name, &session, own_star](ui::GalaxyMapScreen& self) {
                 return ui::Transition::push(std::make_unique<ui::HomeStarPromptScreen>(
@@ -283,23 +276,9 @@ Expected<std::unique_ptr<ui::Screen>, std::string> start_new_game(const Options&
                     }));
             });
     }
-    // The TURN button ends the turn on the new game's state and shows the map of the new state in place of this one,
-    // as the button of a loaded game does.
-    map->set_turn_handler([&session]() -> ui::Transition {
-        if (const std::string err = end_turn(session); !err.empty()) {
-            OPENMOO2_LOG_ERROR("app", "{}", err);
-            return ui::Transition::stay();
-        }
-        auto next = build_galaxy_map(session, session.save_name);
-        if (!next) {
-            OPENMOO2_LOG_ERROR("app", "{}", next.error());
-            return ui::Transition::stay();
-        }
-        // A new game starts without a research target: the question comes right after the first turn.
-        arm_research_prompt(session, **next);
-        return ui::Transition::replace(std::move(*next));
-    });
-    return std::unique_ptr<ui::Screen>{std::move(map)};
+    // A new game starts without a research target: the question comes right after the first turn (the TURN button of
+    // build_galaxy_map arms it).
+    return std::move(*built_map);
 }
 
 Expected<std::unique_ptr<ui::Screen>, std::string> open_main_menu(const Options& options, Session& session) {

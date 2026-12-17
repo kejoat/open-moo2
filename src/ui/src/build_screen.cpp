@@ -521,14 +521,24 @@ void draw_build_screen(Surface& surface, const BuildScreenArt& art, const sim::B
 BuildScreen::BuildScreen(sim::BuildScreenView view, std::shared_ptr<const BuildScreenArt> art, Commit commit, Buy buy)
     : view_(std::move(view)), art_(std::move(art)), commit_(std::move(commit)), buy_(std::move(buy)), editor_(view_) {}
 
-void BuildScreen::finish(bool commit) {
+bool BuildScreen::finish(bool commit) {
     if (commit && commit_) {
-        commit_(editor_.command());
+        if (const auto refused = commit_(editor_.command())) {
+            pending_notice_ = *refused;
+            return false;
+        }
     }
     leaving_ = true;
+    return true;
 }
 
 Transition BuildScreen::tick() {
+    if (pending_notice_ && art_ && art_->notice) {
+        const std::size_t number = *pending_notice_;
+        pending_notice_.reset();
+        return Transition::push(
+            std::make_unique<NoticeBoxScreen>(art_->notice, art_->fonts, art_->texts.e_string(number)));
+    }
     return leaving_ ? Transition::pop() : Transition::stay();
 }
 
@@ -549,6 +559,9 @@ Transition BuildScreen::notice(BuildNotice n) {
             break;
         case BuildNotice::not_buildable:
             number = 0x188;
+            break;
+        case BuildNotice::no_free_ship:
+            number = 0x21A;
             break;
         case BuildNotice::none:
             break;
@@ -612,7 +625,9 @@ Transition BuildScreen::handle(const InputEvent& event) {
             return Transition::stay();
         }
         if (event.key == Key::character && event.character == 'b' && buy_) {
-            finish(true);
+            if (!finish(true)) {
+                return Transition::stay();
+            }
             return buy_(view_.colony);
         }
         return Transition::stay();

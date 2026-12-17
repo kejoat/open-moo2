@@ -20,6 +20,7 @@ enum class BuildNotice : std::uint8_t {
     bought_locked,  // the first item was bought this turn and cannot be changed
     enough_bases,   // building 11 queued for every free planet already
     not_buildable,  // the colony cannot build the item now
+    no_free_ship,   // the empire has no free ship record for another new ship item
 };
 
 class BuildQueueEditor {
@@ -57,6 +58,7 @@ public:
     [[nodiscard]] sim::SetBuildQueue command() const;
 
 private:
+    [[nodiscard]] bool ship_record_left() const noexcept;
     [[nodiscard]] bool marker_code(std::int16_t code) const noexcept;
     [[nodiscard]] bool bought_first() const noexcept { return bought_ != 0; }
     void squish(int slot);  // removes the slot, later ones move up
@@ -71,6 +73,8 @@ private:
     bool autobuild_ = false;
     std::uint16_t colony_ = 0;
     std::uint16_t bought_ = 0;
+    int free_ship_records_ = 0;
+    int committed_ships_ = 0;  // queue items that already hold a ship record when the screen opens
     int picked_ = -1;
     bool repeat_mode_ = false;
 };

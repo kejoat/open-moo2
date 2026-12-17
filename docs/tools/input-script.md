@@ -69,17 +69,20 @@ Read tool. Never commit screenshots of game data.
 
 ## Example: a new game (#135)
 
-Without `--load` the program opens the main menu; with a fixed `--seed` the galaxy is the same every run:
+Without `--load` the program opens the main menu; with a fixed `--seed` the galaxy is the same every run. Since the Rules
+window (#194) a click on ACCEPT of the options screen opens it, and it needs its own Accept click (about 530 451) before
+the race screen appears: every later tick of an older script is wrong without it.
 
 ```
 openmoo2 --headless --classic --mute --skip-intro --data DIR --seed 324478056 --input-script newgame.txt \
-         --snap-at 8 options.png --snap-at 12 race.png --snap-at 20 map.png
+         --snap-at 50 rules.png --snap-at 100 race.png --snap-at 150 ruler.png
 ```
 
 ```
-at 5  click 490 228     # NEW GAME
-at 10 click 480 403     # ACCEPT on the options screen
-at 15 click 410 351     # the sixth race button of the left column
+at 5   click 490 228     # NEW GAME
+at 30  click 480 403     # ACCEPT on the options screen (opens the Rules window)
+at 70  click 530 451     # ACCEPT in the Rules window
+at 110 click 410 351     # the sixth race button of the left column
 ```
 
 (Pictures of game screens are game data: never commit them.)
@@ -87,23 +90,23 @@ at 15 click 410 351     # the sixth race button of the left column
 ## Example: a new game, three turns, save, reload (#182)
 
 A new game has a full game state, so the TURN button works and `--save-to` writes it (also once when the game starts).
-The delays are ticks of the fade between the screens (a click during a fade is lost):
+The map, the bottom-bar buttons and the fleets work before the first TURN, like on a loaded game (#200). The delays are
+ticks of the fade between the screens (a click during a fade is lost). After the first TURN the research choice box opens
+over the map (#184) and swallows every click outside it until a technology line (not the field title) is clicked or the box
+is closed with Escape; it returns after every TURN while the empire has no research target:
 
 ```
 at 5   click 490 228     # NEW GAME
 at 30  click 480 403     # ACCEPT on the options screen
-at 70  click 410 351     # a race button
-at 110 click 322 238     # the ruler name screen
-at 150 click 137 190     # a banner
-at 200 key enter         # the home star name prompt
-at 230 click 580 450     # TURN
-at 260 click 580 450
-at 290 click 580 450
-```
-
-```
-openmoo2 --headless --classic --mute --skip-intro --data DIR --seed 324478056 --save-to game.GAM --input-script newgame.txt
-openmoo2 --headless --classic --mute --skip-intro --data DIR --load game.GAM --turns 2 --frames 2
+at 70  click 530 451     # ACCEPT in the Rules window
+at 110 click 410 351     # a race button
+at 150 click 322 238     # the ruler name screen
+at 190 click 137 190     # a banner
+at 240 key enter         # the home star name prompt
+at 280 click 580 450     # TURN (stardate 3500.1, the research box opens)
+at 340 click 200 75      # a technology line of the research box sets the target
+at 370 click 580 450     # TURN
+at 410 click 580 450     # TURN (3500.3)
 ```
 
 `--save-to` and `--auto-save-dir` need no `--load` (a new game from the menu); `--turns` still does.

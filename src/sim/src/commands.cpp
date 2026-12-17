@@ -245,13 +245,7 @@ CommandResult set_build_queue(TurnState& ts, const TurnRules& rules, PlayerId pl
     const auto new_ships =
         static_cast<int>(std::ranges::count_if(items, [](std::int16_t q) { return is_new_ship(q); }));
     if (new_ships > 0) {
-        int available = static_cast<int>(released.size());
-        for (int i = 0; i < kShipSlotCount; ++i) {
-            if (st.ships.i8(i, kShipOwner) == static_cast<int>(player) &&
-                (st.ships.u8(i, kShipMode) == kShipModeFree || st.num_ships <= i)) {
-                ++available;
-            }
-        }
+        const int available = static_cast<int>(released.size()) + free_ship_records(st, player);
         if (available < new_ships) {
             return refuse(CommandRefusal::no_free_ship,
                           std::format("colony {}: {} new ships need ship records, empire {} has {} free", c, new_ships,
