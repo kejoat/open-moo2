@@ -50,6 +50,16 @@ struct DipCase {
     // generator at SEED (checked on the player table before the click).
     bool has_lists = false;
     std::uint32_t lists_seed = 0;
+    // "setstar S OFF VAL", "setcolony C OFF VAL", "setship S OFF VAL": the pokes made in the live game before the case (applied to the saved
+    // game first); "expectstar S OFF VAL": a star byte the original has after the order (the hand-over marks).
+    struct Poke {
+        int table = 0;  // 0 star, 1 colony, 2 ship
+        int index = 0;
+        int offset = 0;
+        int value = 0;
+    };
+    std::vector<Poke> pokes;
+    std::vector<Poke> expect_stars;
     int lists_extra = 0;  // draws the audience made before the lists beyond the two of the greeting (it varies)
     std::vector<std::pair<int, int>> lists;
 };
@@ -95,6 +105,12 @@ std::vector<DipCase> read_cases(const fs::path& file) {
             for (std::size_t k = 0; k < t.size() && k < g.size(); ++k) {
                 out.back().lists.emplace_back(t[k], g[k]);
             }
+        } else if ((kind == "setstar" || kind == "setcolony" || kind == "setship" || kind == "expectstar") &&
+                   !out.empty()) {
+            DipCase::Poke p;
+            p.table = kind == "setcolony" ? 1 : (kind == "setship" ? 2 : 0);
+            words >> p.index >> p.offset >> p.value;
+            (kind == "expectstar" ? out.back().expect_stars : out.back().pokes).push_back(p);
         } else if (kind == "ignore" && !out.empty()) {
             int off = 0;
             while (words >> std::hex >> off) {
@@ -158,6 +174,9 @@ TEST_CASE("diplomacy commands: the same proposals on the same save give the orig
         REQUIRE(before.size() == ours.players.bytes().size());
         REQUIRE(after.size() == before.size());
         ours.players.bytes() = before;
+        for (const auto& p : c.pokes) {
+            (p.table == 0 ? ours.stars : (p.table == 1 ? ours.colonies : ours.ships)).w8(p.index, p.offset, p.value);
+        }
         ours.rng.set_seed(c.seed);
         if (c.has_lists) {
             const auto first = sim::parse_command(c.orders.front());
@@ -194,6 +213,9 @@ TEST_CASE("diplomacy commands: the same proposals on the same save give the orig
             last = sim::apply_command(ours, *rules, *command);
             INFO(text << ": " << last.message);
             REQUIRE(last.ok());
+        }
+        for (const auto& p : c.expect_stars) {
+            CHECK(ours.stars.u8(p.index, p.offset) == p.value);
         }
         const int record = ours.players.record_size();
         std::vector<std::string> wrong;
