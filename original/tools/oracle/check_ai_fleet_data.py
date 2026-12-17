@@ -51,8 +51,11 @@ def mutate_data(save: bytes, rng: random.Random) -> bytes:
             b[po + 0x172] = rng.choice((0, 3))                  # lane technology (orders on the way)
         if rng.random() < 0.5:
             put(b, po + 0x324, "h", rng.choice((4, 6, 8, 12, 20)))   # ship range level (wider ranges: threats)
+    big = rng.randrange(n) if rng.random() < 0.1 else -1     # one empire with colonies at most stars (threat limit 4)
     for s in range(nst):
         so = E.STAR_OFF + s * E.STAR_SIZE
+        if big >= 0 and rng.random() < 0.8:
+            b[so + 0x38] |= 1 << big
         if rng.random() < 0.1:
             b[so + 0x6F] = rng.choice((0, 1))                   # nebula star
         for p in range(n):

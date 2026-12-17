@@ -3,6 +3,7 @@
 // The AI's ship strength rating (docs/re/ai-colonies.md 6g, model original/tools/ai_power.py): how strong a ship is
 // against a foe empire, the table the data pass fills for the needs pass and the fleet planners.
 #include <algorithm>
+#include <array>
 #include <cstdint>
 #include <cstdlib>
 
@@ -15,6 +16,7 @@ using namespace aiu;
 namespace {
 constexpr int kMaxStrength = 64000;
 constexpr int kModBits[] = {1, 2, 5, 7, 8, 9, 10, 11, 12, 13, 14};
+constexpr std::array<int, 4> kPlanetShieldThreshold{2, 7, 12, 22};  // damage a planetary shield of level 0..3 stops
 // ship record offsets (0x81 bytes)
 constexpr int kShHull = 0x10, kShShield = 0x12, kShComputer = 0x15, kShSpecials = 0x17, kShWeapons = 0x1C,
               kShOwner = 0x63, kShMode = 0x64, kShCrew = 0x71, kShOfficer = 0x74, kShArmourDamage = 0x7B,
@@ -264,12 +266,60 @@ int Ai::strength_by_shield(int i, int foe, int shield) {
     return static_cast<int>(std::min<std::int64_t>(std::max<std::int64_t>(total > 0 ? 1 : 0, scaled), kMaxStrength));
 }
 
+std::array<int, 4> Ai::strength_vs_planet_shields(int ship) {
+    const DesignRules& dr = *env_->design;
+    const auto& ships = dstate_.ships;
+    const int b = ship * kDesignShipRecord;
+    std::array<std::uint32_t, 4> acc{};
+    if (env_->tactical_off == 1) {
+        const int hull = ships.u8(0, b + kShHull);
+        acc[0] = u32c(static_cast<std::int64_t>(hull) * hull * 10);
+        for (std::uint32_t k = 1; k < 4; ++k) {
+            acc[k] = static_cast<std::uint32_t>((static_cast<std::uint64_t>(acc[0]) + k - 1) / k);
+        }
+    } else {
+        for (int j = 0; j < 8; ++j) {
+            const int o = b + kShWeapons + 8 * j;
+            const int wid = s16(ships.u16(0, o));
+            if (wid <= 0 || wid >= kDesignWeapons) {
+                continue;
+            }
+            const auto& w = dr.weapon[static_cast<std::size_t>(wid)];
+            int dmg = s16(w[5]);
+            if (w[1] == 0 || w[1] == 2) {
+                dmg = static_cast<int>(tdiv(dmg, 2));
+            }
+            for (std::size_t k = 0; k < 4; ++k) {
+                const std::int32_t v =
+                    s32c(static_cast<std::int64_t>(dmg - kPlanetShieldThreshold[k]) * ships.u8(0, o + 3));
+                acc[k] = u32c(static_cast<std::int64_t>(acc[k]) + (v > 0 ? v : 0));
+            }
+        }
+    }
+    const int top = s16(max_hits(ship));
+    int cur = s16(top) - ships.u16(0, b + kShStructDamage);
+    if (env_->tactical_off == 0) {
+        cur -= ships.u16(0, b + kShArmourDamage);
+    }
+    cur = s16(cur);
+    std::array<int, 4> out{};
+    for (std::size_t k = 0; k < 4; ++k) {
+        const auto div = static_cast<std::uint32_t>(top);  // the original divides by the signed word as unsigned
+        const std::uint32_t num = u32c(static_cast<std::int64_t>(s32c(static_cast<std::int64_t>(acc[k]) * cur)));
+        const std::uint32_t v = div == 0 ? 0U : num / div;  // (the original faults on 0)
+        out[k] = static_cast<int>(std::min<std::uint32_t>(v, kMaxStrength));
+    }
+    return out;
+}
+
 int Ai::strength_vs_ships(int ship, int foe) {
     return strength_by_shield(ship, foe, shield_value_of(foe));
 }
 
 std::vector<std::uint16_t> Ai::strength_pass() {
     std::vector<std::uint16_t> out(static_cast<std::size_t>(s_.num_ships) * 8, 0);
+    nebula_.assign(static_cast<std::size_t>(s_.num_ships) * 8, 0);
+    bombs_.assign(static_cast<std::size_t>(s_.num_ships) * 4, 0);
     if (env_ == nullptr || env_->design == nullptr || env_->crew == nullptr) {
         return out;
     }
@@ -304,6 +354,13 @@ std::vector<std::uint16_t> Ai::strength_pass() {
                 for (int k = 0; k < 4; ++k) {
                     data_.empire[at + static_cast<std::size_t>(k)] = static_cast<std::uint8_t>(cur >> (8 * k));
                 }
+            }
+            // the original's next two calls for the same ship and foe (the fleet planner's tables)
+            nebula_[static_cast<std::size_t>(i) * 8 + static_cast<std::size_t>(foe)] =
+                static_cast<std::uint16_t>(strength_by_shield(i, foe, 0) & 0xFFFF);
+            const auto bomb = strength_vs_planet_shields(i);
+            for (std::size_t k = 0; k < 4; ++k) {
+                bombs_[static_cast<std::size_t>(i) * 4 + k] = static_cast<std::uint16_t>(bomb[k] & 0xFFFF);
             }
         }
     }

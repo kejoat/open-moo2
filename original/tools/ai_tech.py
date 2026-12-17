@@ -116,12 +116,12 @@ def compute_empire_ratings(rules, ground_rules, players: bytes, n_players: int, 
                     out[b + 0xA] = (out[b + 0xA] + 1) & 0xFF
                     gain = 1
                     if d_troop > 0 and d_word > 0:
-                        gain = s16(d_troop * d_word) // 20
+                        gain = E.tdiv(d_troop * d_word, 20)      # 32-bit product, C division, kept as a word
                     elif d_troop > 0:
                         gain = d_troop >> 2
                     elif d_word > 0:
                         gain = d_word // 5
-                    if gain == 0:
+                    if s16(gain) == 0:
                         gain = 1
                     out[b + 0x13] = (out[b + 0x13] + gain) & 0xFF
             kind = rec[P_KIND]
