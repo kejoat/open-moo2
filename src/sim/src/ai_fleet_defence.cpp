@@ -121,7 +121,7 @@ int AiFleets::fleet_strength_at(int ship, int mask, int star) {
     return best;
 }
 
-std::pair<int, int> AiFleets::turns_with_stop(int owner, int a, int b, bool any_star) {
+std::pair<int, int> AiFleets::turns_and_hop(int owner, int a, int b, bool any_star) {
     // 0xD3576 with the output word requested: (turns, first hop or 0xFFFF); cache [a][b][owner] 4 bytes.
     auto& cache = fd_.stop_cache;
     const auto& turns = fd_.turns;
@@ -205,7 +205,7 @@ std::pair<int, int> AiFleets::ship_turns(int ship, int star) {
                 // the original reads outside the cache; a ship with a fresh order stands at a star
                 return {0xFF, 0xFFFF};
             }
-            const auto [turns, hop] = turns_with_stop(owner, from, star, any_star);
+            const auto [turns, hop] = turns_and_hop(owner, from, star, any_star);
             t2[e] = static_cast<std::uint8_t>(turns);
             t2[e + 1] = static_cast<std::uint8_t>(hop);
         } else {
@@ -319,7 +319,7 @@ void AiFleets::assign_defenders(std::vector<Threat>& recs, const StarIndex& inde
                 str_at[rs] = fleet_strength_at(ship, rec.mask, rec.star) & 0xFFFF;
                 std::pair<int, int> th;
                 if (sh.i16(ship, 0x65) < 0x48) {
-                    th = turns_with_stop(p_, sh.i16(ship, 0x65), rec.star, any_star);
+                    th = turns_and_hop(p_, sh.i16(ship, 0x65), rec.star, any_star);
                 } else {
                     th = ship_turns(ship, rec.star);
                 }
