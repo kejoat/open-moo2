@@ -620,6 +620,13 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_galaxy_map(const Options
     return build_galaxy_map(session, options.load);
 }
 
+static std::span<const std::string> active_rule_options(const Session& session);
+// The galaxy view follows the rule options of the running game (opt.view.cloaked_ships_stay_hidden).
+static sim::ViewOptions session_view_options(const Session& session) {
+    const auto ids = active_rule_options(session);
+    return sim::view_options_from(std::vector<std::string>(ids.begin(), ids.end()));
+}
+
 namespace {
 ui::Transition open_fleet_panel(Session& session, const std::string& name, ui::GalaxyMapScreen& map, std::size_t icon,
                                 render::Point anchor);
@@ -640,7 +647,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> build_galaxy_map(Session& ses
         return Unexpected<std::string>{block.error().message};
     }
     const std::uint16_t scale = block->whole_galaxy_scale;
-    sim::GalaxyView view = sim::galaxy_view(*state, state->current_player);
+    sim::GalaxyView view = sim::galaxy_view(*state, state->current_player, session_view_options(session));
     auto art = ui::load_galaxy_map_art(*session.assets, view);
     if (!art) {
         return Unexpected<std::string>{art.error()};
@@ -1048,7 +1055,7 @@ ui::Transition open_fleet_panel(Session& session, const std::string& name, ui::G
             return std::nullopt;
         }
         if (auto now = save::to_game_state(*session.save, name)) {
-            map.set_view(sim::galaxy_view(*now, session.viewer));
+            map.set_view(sim::galaxy_view(*now, session.viewer, session_view_options(session)));
         }
         if (!remaining) {
             return std::nullopt;
@@ -1081,7 +1088,7 @@ ui::Transition star_popup(Session& session, std::size_t star, render::Point orig
     }
     // The fleet strip of the box needs the galaxy map's visibility rules: derive the view from the save again.
     if (auto now = save::to_game_state(*session.save, session.save_name)) {
-        sim::fill_system_fleets(*system, sim::galaxy_view(*now, session.viewer));
+        sim::fill_system_fleets(*system, sim::galaxy_view(*now, session.viewer, session_view_options(session)));
     }
     // With the bug-fix option off (Classic "None", Remake all off) the tooltip prints the original's leftover number.
     const bool count_fix =
@@ -1225,7 +1232,7 @@ ui::Transition colonise_question(Session& session, ui::GalaxyMapScreen& map, con
             session, sim::Command{.player = session.viewer, .order = sim::ColoniseShip{.ship = ship, .accept = yes}});
         if (session.save) {
             if (auto now = save::to_game_state(*session.save, session.save_name)) {
-                map.set_view(sim::galaxy_view(*now, now->current_player));
+                map.set_view(sim::galaxy_view(*now, now->current_player, session_view_options(session)));
             }
         }
         // Every answer ends with the arrival's star report; a colony YES shows the landing scene, the star name prompt

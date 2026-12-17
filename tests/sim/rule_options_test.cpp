@@ -27,20 +27,43 @@ TEST_CASE("rule options: the built-in registry is well formed, stubs refuse", "[
     CHECK(reg.size() >= 30);
     // These fixes (incl. the two tactical battle fixes) and the map generator options (opt.galaxy.*) have code so far;
     // every other entry is a stub (ADR 0006: enabling needs the verified Classic behaviour and the rule).
-    const std::vector<std::string> recommended_fixes{
-        "fix.design.miniaturization_loop", "fix.popup.colony_ship_count", "fix.research.ai_pick_nothing_finishable",
-        "fix.research.chain_self_loop", "fix.specials.claimed_system_keeps_planets"};
-    const std::vector<std::string> implemented_fixes{"fix.combat.explosion_draws",
-                                                     "fix.combat.screen_independent_rules",
+    const std::vector<std::string> recommended_fixes{"fix.colony.repeat_cancel_after_purchase",
                                                      "fix.design.miniaturization_loop",
+                                                     "fix.fleets.chain_bounds",
+                                                     "fix.fleets.consumed_ship_revive",
                                                      "fix.popup.colony_ship_count",
                                                      "fix.research.ai_pick_nothing_finishable",
                                                      "fix.research.chain_self_loop",
-                                                     "fix.specials.claimed_system_keeps_planets"};
+                                                     "fix.specials.claimed_system_keeps_planets",
+                                                     "fix.ui.modem_info_button_disabled",
+                                                     "fix.ui.no_false_vesa_message",
+                                                     "fix.ui.no_last_race_button_multiplayer",
+                                                     "fix.ui.race_selection_custom_button",
+                                                     "fix.ui.redraw_bounds_checks"};
+    // Remake "Recommended" = every implemented fix; the two rule changes 7 and 8 (economy step, home planets) are not
+    // Classic "Recommended" (they change the results of every game) but are in "All".
+    const std::vector<std::string> implemented_fixes{"fix.colony.repeat_cancel_after_purchase",
+                                                     "fix.combat.explosion_draws",
+                                                     "fix.combat.screen_independent_rules",
+                                                     "fix.design.miniaturization_loop",
+                                                     "fix.fleets.chain_bounds",
+                                                     "fix.fleets.consumed_ship_revive",
+                                                     "fix.galaxy.home_planet_minimum",
+                                                     "fix.popup.colony_ship_count",
+                                                     "fix.research.ai_pick_nothing_finishable",
+                                                     "fix.research.chain_self_loop",
+                                                     "fix.specials.claimed_system_keeps_planets",
+                                                     "fix.turn.economy_step_first",
+                                                     "fix.ui.modem_info_button_disabled",
+                                                     "fix.ui.no_false_vesa_message",
+                                                     "fix.ui.no_last_race_button_multiplayer",
+                                                     "fix.ui.race_selection_custom_button",
+                                                     "fix.ui.redraw_bounds_checks"};
     for (const auto& d : reg) {
         const bool listed =
             std::find(implemented_fixes.begin(), implemented_fixes.end(), d.id) != implemented_fixes.end();
-        CHECK((d.implemented == (listed || d.id.starts_with("opt.galaxy."))));
+        CHECK((d.implemented ==
+               (listed || d.id.starts_with("opt.galaxy.") || d.id == "opt.view.cloaked_ships_stay_hidden")));
     }
     for (const RuleMode m : {RuleMode::classic, RuleMode::remake}) {
         CHECK(preset_options(reg, m, RulePreset::none).empty());
@@ -58,6 +81,11 @@ TEST_CASE("rule options: the built-in registry is well formed, stubs refuse", "[
     REQUIRE(gal);
     CHECK(detect_preset(reg, RuleMode::remake, *gal) == RulePreset::custom);
     CHECK_FALSE(validate_rule_options(reg, RuleMode::classic, {"opt.galaxy.no_orion"}));
+    // opt.view.cloaked_ships_stay_hidden: an optional Remake rule change, off by default (in no preset).
+    CHECK(validate_rule_options(reg, RuleMode::remake, {"opt.view.cloaked_ships_stay_hidden"}));
+    CHECK(find_rule_option(reg, "opt.view.cloaked_ships_stay_hidden")->recommended == false);
+    // opt.tech.cloak_expires_for_all_players needs the ship initiative round loop (not modelled): still a stub.
+    CHECK_FALSE(validate_rule_options(reg, RuleMode::remake, {"opt.tech.cloak_expires_for_all_players"}));
     // Rule changes are not offered in Classic.
     CHECK(validate_rule_options(reg, RuleMode::classic, {"opt.view.cloaked_ships_stay_hidden"})
               .error()

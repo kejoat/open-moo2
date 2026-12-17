@@ -140,8 +140,24 @@ builds the turn rules (`make_turn_rules`); the tables and the rule set hash are 
 | `fix.research.ai_pick_nothing_finishable` | the AI target pick widens its limit for ever when no candidate has a weight; the guard gives `nullopt` | the AI picks nothing (the result of "no weights", -1) | static (L2) |
 | `fix.design.miniaturization_loop` | a field chain that comes back to itself is walked until the guard stops it (1000 steps, `faults` + 1) | the chain ends at the first repeated field, each field counts once, no fault | static (L4) |
 | `fix.specials.claimed_system_keeps_planets` | the turn after a ship claims a system special, the reset also wipes the planet specials of that system | only the claim marker is reset, planet specials stay | verified (B1, 2026-12-16 synthetic state; original-bugs 2.3) |
+| `fix.colony.repeat_cancel_after_purchase` | a build queue order may drop the repeat marker of slot 1 although slot 0 was bought this turn (money stays as production) | such an order is refused as `bought_item_locked`, nothing changes; keeping the marker is fine | static (original-bugs B3; `fixes-140b23.md` item 4) |
+| `fix.turn.economy_step_first` | the turn runs the player economy step (31) after the colony calculations | `run_turn` calls step 31 right before step 22 (colony step), the steps in between keep their order (1.40b23, `fixes-140b23.md` item 12); the draw order of the turn changes | verified (item 12) |
+| `fix.galaxy.home_planet_minimum` | a home system gets `3 - count` planet attempts, each may re-roll an occupied orbit | after those attempts (same draws) further attempts go on, at most 60, until the home system has 2 planets; galaxies where 1.31 already reaches 2 are identical. A deliberate difference from 1.40b23, which replaces the 3 attempts by "until 2": we keep the 1.31 draws and only top up | verified (1.31 side, galaxy-generator.md); the top-up is our design |
+| `fix.fleets.consumed_ship_revive`, `fix.fleets.chain_bounds`, `fix.ui.redraw_bounds_checks`, `fix.ui.no_false_vesa_message`, `fix.ui.modem_info_button_disabled`, `fix.ui.no_last_race_button_multiplayer`, `fix.ui.race_selection_custom_button` | defects of the original's code or screens (stale fleet list, unchecked walks and redraws, VESA test, modem button, race selection extras) | the remake has no such code path: move orders read the real ship state (a used ship is refused as `bad_ship`), list walks and drawing are bounds-checked, there is no VESA test, modem play, last-race button or picture slip. The ids are registered as implemented (structural, no code switch) so the menu and the presets are complete; enabling them changes nothing | static (1.40b23 items 3, 6, 10) |
 
-All four are `recommended` (no gameplay change in a game played without the bug). Not implemented, still stubs:
+`opt.view.cloaked_ships_stay_hidden` (open-decisions 0.1 item 1) is an optional Remake rule change, off by default and in
+no preset: `sim::ViewOptions` (`view_options_from(ids)`, the third parameter of `galaxy_view`; the app reads it from the
+sidecar). With it on, a ship whose installed specials (the three cloaking/stealth/phasing bits 6, 23, 31) include a
+device gets the stealth value 500 as a damaged one does in 1.31; 1.31 (off) counts only the damaged bits. Whether a
+damaged and an installed device of the same kind add up is not known (the model counts once per kind). The save-file
+screens that call `galaxy_view` without options (fleets, planets list, leaders) still use the 1.31 view: the option is
+applied on the galaxy map and the system popup only (open point). `opt.tech.cloak_expires_for_all_players` (item 2) stays
+a stub: the owner filter it removes only exists in the ship initiative round loop, which the tactical port does not model
+yet (`unsupported`).
+
+Every fix of this section is `recommended` (no gameplay change in a game played without the bug) except
+`fix.turn.economy_step_first` and `fix.galaxy.home_planet_minimum` (open-decisions 0.1 items 7 and 8): those change the
+results of every game, so in Classic they are only in "All"; in Remake "Recommended" they are on. Not implemented, still stubs:
 `fix.movement.endless_trip` (the trip loop cannot be reached with consistent data, so there is nothing to test), and
 every other id of `original-bugs.md` section 4 whose 1.31 behaviour is not verified or whose code is not ported yet.
 `opt.galaxy.no_orion` also acts through the council and score rules (#197): `CouncilRules::no_orion` makes the Orion

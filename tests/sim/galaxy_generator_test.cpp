@@ -406,3 +406,31 @@ TEST_CASE("galaxy options: several together keep a valid galaxy", "[galaxy][opti
         }
     }
 }
+
+TEST_CASE("fix.galaxy.home_planet_minimum: every home system gets at least 2 planets", "[galaxy][options]") {
+    const auto min_planets = [](const sim::GeneratedGalaxy& g) {
+        int m = 99;
+        for (const auto hp : g.home_planets) {
+            m = std::min(m, planets_at(g, g.stars[g.planets[static_cast<std::size_t>(hp)].star]));
+        }
+        return m;
+    };
+    CHECK(sim::galaxy_options_from({"fix.galaxy.home_planet_minimum"}).home_planet_minimum);
+    CHECK_FALSE(sim::galaxy_options_from({}).home_planet_minimum);
+    sim::GalaxyOptions o;
+    o.home_planet_minimum = true;
+    int deficient = 0;
+    int same = 0;
+    for (std::uint32_t seed = 1; seed <= 150; ++seed) {
+        const std::uint8_t size = static_cast<std::uint8_t>(seed % 4);
+        const std::uint8_t players = size == 0 ? 2 : 5;
+        const auto off = make(seed, {}, size, players);
+        const auto on = make(seed, o, size, players);
+        CHECK(min_planets(on) >= 2);
+        deficient += min_planets(off) < 2 ? 1 : 0;
+        // A top-up happens during the home step; later steps may still add planets, so only some galaxies differ.
+        same += (on.planets.size() == off.planets.size() && on.home_planets == off.home_planets) ? 1 : 0;
+    }
+    CHECK(deficient > 0);  // the 1.31 rule does leave a home system below 2 planets: the option, not the seed, fixes it
+    CHECK(same > 0);       // and the rule leaves galaxies alone where the 1.31 attempts already reach 2
+}

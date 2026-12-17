@@ -110,7 +110,7 @@ int best_scan_value(const GameState& state, const Empire& viewer_empire, PlayerI
 // Whether the viewer sees one foreign ship (the original's "hide undetected" pass). Ships of empires 0..8 and
 // monsters with a shield compare a stealth value with the best scan value; shieldless monsters are seen when the
 // viewer has explored the star they are at.
-bool ship_seen(const GameState& state, PlayerId viewer, const Ship& ship, int best) {
+bool ship_seen(const GameState& state, PlayerId viewer, const Ship& ship, int best, const ViewOptions& options) {
     if (ship.owner <= 8 || ship.shield != 0) {
         int stealth = 0;
         if (ship.owner == 8) {
@@ -121,7 +121,7 @@ bool ship_seen(const GameState& state, PlayerId viewer, const Ship& ship, int be
             stealth = -static_cast<int>(ship.hull);
         }
         for (const unsigned n : kStealthSpecials) {
-            if (bit_set(ship.damaged, n)) {
+            if (bit_set(ship.damaged, n) || (options.cloaked_ships_stay_hidden && bit_set(ship.specials, n))) {
                 stealth += kStealthSpecial;
             }
         }
@@ -356,7 +356,8 @@ FleetCounts fleet_counts(const GameState& state, const Ship& head) {
     return c;
 }
 
-std::vector<FleetSight> fleet_sights(const GameState& state, PlayerId viewer, const Empire& me) {
+std::vector<FleetSight> fleet_sights(const GameState& state, PlayerId viewer, const Empire& me,
+                                     const ViewOptions& options) {
     std::vector<Group> groups = group_ships(state);
     if (!me.all_seeing) {
         for (Group& g : groups) {
@@ -364,7 +365,7 @@ std::vector<FleetSight> fleet_sights(const GameState& state, PlayerId viewer, co
                 continue;
             }
             const int best = best_scan_value(state, me, viewer, *g.ships.front());
-            std::erase_if(g.ships, [&](const Ship* s) { return !ship_seen(state, viewer, *s, best); });
+            std::erase_if(g.ships, [&](const Ship* s) { return !ship_seen(state, viewer, *s, best, options); });
         }
         std::erase_if(groups, [](const Group& g) { return g.ships.empty(); });
     }
@@ -468,7 +469,14 @@ void fill_system_fleets(StarSystemView& view, const GalaxyView& galaxy) {
     }
 }
 
-GalaxyView galaxy_view(const GameState& state, PlayerId viewer) {
+ViewOptions view_options_from(const std::vector<std::string>& enabled) {
+    ViewOptions o;
+    o.cloaked_ships_stay_hidden =
+        std::find(enabled.begin(), enabled.end(), "opt.view.cloaked_ships_stay_hidden") != enabled.end();
+    return o;
+}
+
+GalaxyView galaxy_view(const GameState& state, PlayerId viewer, const ViewOptions& options) {
     GalaxyView v;
     v.viewer = viewer;
     v.width = state.galaxy.width;
@@ -492,7 +500,7 @@ GalaxyView galaxy_view(const GameState& state, PlayerId viewer) {
         v.stars.push_back(std::move(sight));
     }
     v.nebulae = state.galaxy.nebulae;
-    v.fleets = fleet_sights(state, viewer, me);
+    v.fleets = fleet_sights(state, viewer, me, options);
     return v;
 }
 

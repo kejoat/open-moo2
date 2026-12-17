@@ -12,6 +12,8 @@ void apply_rule_fixes(TurnRules& rules, std::span<const std::string> enabled) no
     rules.research.fix_ai_pick_nothing_finishable = on("fix.research.ai_pick_nothing_finishable");
     rules.design.fix_miniaturization_loop = on("fix.design.miniaturization_loop");
     rules.small.fix_claimed_system_keeps_planets = on("fix.specials.claimed_system_keeps_planets");
+    rules.small.fix_repeat_cancel_after_purchase = on("fix.colony.repeat_cancel_after_purchase");
+    rules.small.fix_economy_step_first = on("fix.turn.economy_step_first");
     rules.council.no_orion = on("opt.galaxy.no_orion");
 }
 

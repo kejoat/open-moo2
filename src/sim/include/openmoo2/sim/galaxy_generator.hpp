@@ -62,10 +62,13 @@ struct GalaxyOptions {
     bool rich_neighbour_planet = false;  // the planet near each home is at least large and mineral rich
     bool richer_home_systems = false;    // every home system is guaranteed 4 planets instead of 3 attempts
     bool double_stars = false;           // twice the stars on a map of about twice the area (#163)
+    // fix.galaxy.home_planet_minimum (a fix, not a map option): after the 1.31 attempts, further attempts go on until
+    // every home system has at least 2 planets; the draws of the 1.31 attempts are unchanged.
+    bool home_planet_minimum = false;
 
     [[nodiscard]] bool any() const noexcept {
         return no_wormholes || no_black_holes || no_nebulae || no_orion || no_splinter_worlds || no_space_monsters ||
-               rich_neighbour_planet || richer_home_systems || double_stars;
+               rich_neighbour_planet || richer_home_systems || double_stars || home_planet_minimum;
     }
 };
 

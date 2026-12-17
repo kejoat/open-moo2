@@ -46,6 +46,12 @@ struct TurnSmallRules {
     // fix.specials.claimed_system_keeps_planets (set per game, not read from files): the reset of a claimed marker
     // leaves the planet specials of the star alone.
     bool fix_claimed_system_keeps_planets = false;
+    // fix.colony.repeat_cancel_after_purchase: a build queue order may not drop the repeat marker of slot 1 while
+    // slot 0 was bought this turn (the order is refused as bought_item_locked).
+    bool fix_repeat_cancel_after_purchase = false;
+    // fix.turn.economy_step_first: the turn runs the player economy step (31) right before the colony step (22), as
+    // 1.40b23 does; the ten steps in between keep their order.
+    bool fix_economy_step_first = false;
 
     [[nodiscard]] static Expected<TurnSmallRules, std::string> from_rule_file(const RuleFile& file);
 };

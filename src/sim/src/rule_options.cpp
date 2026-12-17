@@ -26,12 +26,12 @@ constexpr std::array<RuleOptionDef, 48> kRegistry{{
      "asked empire is used. Changes AI choices.",
      "1.31: Manche Flags der KI-Kolonie-Bewertung werden von der Hauptrasse der Kolonie gelesen, nicht vom gefragten "
      "Imperium. Fix: das gefragte Imperium. Ändert KI-Entscheidungen."},
-    {"fix.colony.repeat_cancel_after_purchase", F, true, false, "No money from cancelled repeat builds",
+    {"fix.colony.repeat_cancel_after_purchase", F, true, true, "No money from cancelled repeat builds",
      "Kein Geld aus abgebrochenen Wiederholungsbauten",
      "1.31: cancelling the repeat of an item bought this turn keeps the money as stored production. Fix: no production "
-     "from it.",
+     "from it. The order for such a queue is refused.",
      "1.31: Wird die Wiederholung eines in diesem Zug gekauften Postens abgebrochen, bleibt das Geld als Produktion. "
-     "Fix: keine Produktion daraus."},
+     "Fix: keine Produktion daraus. Der Befehl für eine solche Warteschlange wird abgelehnt."},
     {"fix.combat.damage_quirks", F, false, false, "Combat damage quirks", "Kampfschaden-Eigenheiten",
      "1.31: several combat rules misbehave (a special tested on the wrong record, extra structure damage applied "
      "twice, a dropped defence bonus and others). Fix: they follow the intended rules. Changes battle results.",
@@ -102,16 +102,21 @@ constexpr std::array<RuleOptionDef, 48> kRegistry{{
      "1.31: the victim picker removes a stale entry when no empire is in the population range. Fix: no event happens.",
      "1.31: Die Opferwahl entfernt einen veralteten Eintrag, wenn kein Imperium im Bevölkerungsbereich liegt. Fix: Es "
      "findet kein Ereignis statt."},
-    {"fix.fleets.chain_bounds", F, true, false, "Fleet icon chain bounds", "Grenzen der Flottensymbolkette",
+    {"fix.fleets.chain_bounds", F, true, true, "Fleet icon chain bounds", "Grenzen der Flottensymbolkette",
      "1.31: the fleet icon chain walk can run past a garbage head and crash the fleet screen. Fix: the walk is "
-     "bounds-checked.",
+     "bounds-checked. Every list walk of the remake is bounds-checked anyway: no effect beyond the menu.",
      "1.31: Die Flottensymbolkette kann über einen ungültigen Kopf hinauslaufen und das Flottenbild abstürzen lassen. "
-     "Fix: Die Kette wird geprüft."},
-    {"fix.fleets.consumed_ship_revive", F, true, false, "Used colony ship cannot fly on",
+     "Fix: Die Kette wird geprüft. Jeder Listenlauf des Nachbaus wird ohnehin geprüft: keine Wirkung über das Menü "
+     "hinaus."},
+    {"fix.fleets.consumed_ship_revive", F, true, true, "Used colony ship cannot fly on",
      "Verbrauchtes Kolonieschiff fliegt nicht weiter",
-     "1.31: a stale fleet list lets a colony or outpost ship that founded a colony fly on. Fix: it is used up.",
+     "1.31: a stale fleet list lets a colony or outpost ship that founded a colony fly on. Fix: it is used up. The "
+     "remake reads the real ship state for every move order, so a used ship is always "
+     "refused: no effect beyond the menu.",
      "1.31: Eine veraltete Flottenliste lässt ein Kolonie- oder Außenpostenschiff, das eine Kolonie gegründet hat, "
-     "weiterfliegen. Fix: Es ist verbraucht."},
+     "weiterfliegen. Fix: Es ist verbraucht. Der Nachbau liest für jeden Bewegungsbefehl den echten Schiffszustand, "
+     "ein "
+     "verbrauchtes Schiff wird daher immer abgelehnt: keine Wirkung über das Menü hinaus."},
     {"fix.galaxy.endless_loops", F, true, false, "Galaxy generator endless loops",
      "Endlosschleifen des Galaxiegenerators",
      "1.31: two stars at the same spot, or a star that cannot move closer to its home star, make the generator loop "
@@ -123,12 +128,14 @@ constexpr std::array<RuleOptionDef, 48> kRegistry{{
      "squared units with squared pixels. Fix: intended behaviour. Changes galaxies.",
      "1.31: Der Generator teilt eine Nicht-Nahrungs-Liste zwischen Spielern, nutzt den Körperindex als Bahnplatz und "
      "vergleicht Quadrateinheiten mit Quadratpixeln. Fix: beabsichtigtes Verhalten. Ändert Galaxien."},
-    {"fix.galaxy.home_planet_minimum", F, false, false, "Guaranteed planets in home systems",
+    {"fix.galaxy.home_planet_minimum", F, false, true, "Guaranteed planets in home systems",
      "Garantierte Planeten in Heimatsystemen",
-     "1.31: a home system gets planets in at most 3 attempts, so it can end up with fewer than 2. Fix: repeat until at "
-     "least 2. Changes the galaxy of every game.",
-     "1.31: Ein Heimatsystem bekommt Planeten in höchstens 3 Versuchen und kann weniger als 2 haben. Fix: wiederholen, "
-     "bis es mindestens 2 sind. Ändert die Galaxie jedes Spiels."},
+     "1.31: a home system gets planets in at most 3 attempts, so it can end up with fewer than 2. Fix: attempts go on "
+     "after the "
+     "third until there are at least 2. Changes only galaxies where 1.31 stays below 2.",
+     "1.31: Ein Heimatsystem bekommt Planeten in höchstens 3 Versuchen und kann weniger als 2 haben. Fix: Die Versuche "
+     "gehen nach "
+     "dem dritten weiter, bis es mindestens 2 sind. Ändert nur Galaxien, in denen 1.31 unter 2 bleibt."},
     {"fix.galaxy.nebula_kind_repeat", F, false, false, "Nebula kinds do not repeat",
      "Nebelarten wiederholen sich nicht",
      "1.31: the check that nebula kinds do not repeat reads an uninitialised array and never rejects. Fix: it works. "
@@ -172,10 +179,10 @@ constexpr std::array<RuleOptionDef, 48> kRegistry{{
      "they stay.",
      "1.31: Im Zug nach der Beanspruchung einer Systembesonderheit löscht das Zurücksetzen die Besonderheiten der "
      "Planeten des Systems. Fix: Sie bleiben."},
-    {"fix.turn.economy_step_first", F, false, false, "Empire economy before colonies",
+    {"fix.turn.economy_step_first", F, false, true, "Empire economy before colonies",
      "Imperiumswirtschaft vor den Kolonien",
      "1.31: each empire's money is booked after its colonies are calculated, so new costs are free in their first "
-     "turn. Fix: the economy step runs first. Changes the turn results of every game.",
+     "turn. Fix: the economy step runs first (as 1.40b23 does). Changes the turn results of every game.",
      "1.31: Das Geld jedes Imperiums wird nach der Berechnung der Kolonien gebucht, neue Kosten fallen im ersten Zug "
      "nicht an. Fix: Der Wirtschaftsschritt läuft zuerst. Ändert die Zugergebnisse jedes Spiels."},
     {"fix.ui.colony_text_double_count", F, true, false, "Colony screen text double count",
@@ -184,29 +191,35 @@ constexpr std::array<RuleOptionDef, 48> kRegistry{{
      "twice (text only). Fix: the texts are right.",
      "1.31: Der Nahrungstext des Koloniebilds addiert replizierte Nahrung erneut, die Forschungsaufschlüsselung zählt "
      "einen Spezialbonus doppelt (nur Text). Fix: Die Texte stimmen."},
-    {"fix.ui.modem_info_button_disabled", F, true, false, "Modem info button disabled",
+    {"fix.ui.modem_info_button_disabled", F, true, true, "Modem info button disabled",
      "Modem-Info-Schaltfläche gesperrt",
-     "1.31: the modem info button is active although modem play does not exist in the remake. Fix: disabled.",
-     "1.31: Die Modem-Info-Schaltfläche ist aktiv, obwohl es Modemspiel nicht gibt. Fix: gesperrt."},
-    {"fix.ui.no_false_vesa_message", F, true, false, "No false graphics-mode message",
+     "1.31: the modem info button is active although modem play does not exist in the remake. Fix: disabled. The "
+     "remake has no modem play and no such button: no effect beyond the menu.",
+     "1.31: Die Modem-Info-Schaltfläche ist aktiv, obwohl es Modemspiel nicht gibt. Fix: gesperrt. Der Nachbau hat "
+     "kein Modemspiel und keinen solchen Knopf: keine Wirkung über das Menü hinaus."},
+    {"fix.ui.no_false_vesa_message", F, true, true, "No false graphics-mode message",
      "Keine falsche Grafikmodus-Meldung",
-     "1.31: a graphics-mode warning can appear although the mode works. Fix: the warning is only shown when needed.",
+     "1.31: a graphics-mode warning can appear although the mode works. Fix: the warning is only shown when needed. "
+     "The remake has no such warning: no effect beyond the menu.",
      "1.31: Eine Grafikmodus-Warnung kann erscheinen, obwohl der Modus funktioniert. Fix: Sie erscheint nur, wenn "
-     "nötig."},
-    {"fix.ui.no_last_race_button_multiplayer", F, true, false, "No last-race button in multiplayer",
+     "nötig. Der Nachbau hat keine solche Warnung: keine Wirkung über das Menü hinaus."},
+    {"fix.ui.no_last_race_button_multiplayer", F, true, true, "No last-race button in multiplayer",
      "Kein Letztes-Volk-Knopf im Mehrspieler",
-     "1.31: the last-race button is offered in multiplayer games. Fix: it is not offered there.",
-     "1.31: Der Knopf für das zuletzt gespielte Volk wird im Mehrspielerspiel angeboten. Fix: nicht dort."},
-    {"fix.ui.race_selection_custom_button", F, true, false, "Custom race button and picture",
+     "1.31: the last-race button is offered in multiplayer games. Fix: it is not offered there. The remake has no such "
+     "button: no effect beyond the menu.",
+     "1.31: Der Knopf für das zuletzt gespielte Volk wird im Mehrspielerspiel angeboten. Fix: nicht dort. Der Nachbau "
+     "hat keinen solchen Knopf: keine Wirkung über das Menü hinaus."},
+    {"fix.ui.race_selection_custom_button", F, true, true, "Custom race button and picture",
      "Eigenes-Volk-Knopf und -Bild",
      "1.31: the custom race button and picture choice slip (the wrong picture after Escape). Fix: the chosen picture "
-     "stays.",
+     "stays. The remake passes the chosen picture on directly: no effect beyond the menu.",
      "1.31: Knopf und Bildwahl des eigenen Volkes rutschen (falsches Bild nach Escape). Fix: Das gewählte Bild "
-     "bleibt."},
-    {"fix.ui.redraw_bounds_checks", F, true, false, "Redraw bounds checks", "Grenzprüfungen beim Neuzeichnen",
-     "1.31: 14 redraw routines do not check their bounds and can draw outside the screen. Fix: they are checked.",
+     "bleibt. Der Nachbau reicht das gewählte Bild direkt weiter: keine Wirkung über das Menü hinaus."},
+    {"fix.ui.redraw_bounds_checks", F, true, true, "Redraw bounds checks", "Grenzprüfungen beim Neuzeichnen",
+     "1.31: 14 redraw routines do not check their bounds and can draw outside the screen. Fix: they are checked. The "
+     "remake clips every drawing: no effect beyond the menu.",
      "1.31: 14 Zeichenroutinen prüfen ihre Grenzen nicht und können außerhalb des Bildschirms zeichnen. Fix: Sie "
-     "werden geprüft."},
+     "werden geprüft. Der Nachbau beschneidet jedes Zeichnen: keine Wirkung über das Menü hinaus."},
     {"opt.combat.special_destroys_with_initiative", O, true, false, "Destroying specials with ship initiative",
      "Zerstörende Spezialwaffen mit Schiffsinitiative",
      "1.31: with ship initiative on, a ship-destroying special weapon only holds the target. Option: it destroys it.",
@@ -260,7 +273,7 @@ constexpr std::array<RuleOptionDef, 48> kRegistry{{
      "Tarnung lässt für jeden Spieler nach",
      "1.31: a cloaking technology wears off only for player 0. Option: it wears off for every player.",
      "1.31: Eine Tarntechnologie lässt nur für Spieler 0 nach. Option: Sie lässt für jeden Spieler nach."},
-    {"opt.view.cloaked_ships_stay_hidden", O, true, false, "Cloaked ships stay hidden on the map",
+    {"opt.view.cloaked_ships_stay_hidden", O, false, true, "Cloaked ships stay hidden on the map",
      "Getarnte Schiffe bleiben auf der Karte verborgen",
      "1.31: cloaked, stealthy or phased ships can show on the galaxy map. Option: they stay hidden.",
      "1.31: Getarnte, unauffällige oder phasenverschobene Schiffe können auf der Galaxiekarte erscheinen. Option: Sie "
