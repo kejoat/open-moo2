@@ -218,8 +218,10 @@ TEST_CASE("commands: the build queue takes what the build screen could have put 
         s.players.w8(kPlayer, 0x15C, 3);
         CHECK(apply_command(s, rules, queue({kQueueFreighters, kQueueFreighters, kQueueSpy, kQueueSpy, -1, -1, -1}))
                   .ok());
-        CHECK(apply_command(s, rules, queue({-11, -1, -1, -1, -1, -1, -1})).refusal == CommandRefusal::unsupported);
-        CHECK(apply_command(s, rules, queue({-50, -1, -1, -1, -1, -1, -1})).refusal == CommandRefusal::unsupported);
+        CHECK(apply_command(s, rules, queue({-11, -1, -1, -1, -1, -1, -1})).refusal ==
+              CommandRefusal::item_not_available);  // no designs, no shipyard technology
+        CHECK(apply_command(s, rules, queue({-50, -1, -1, -1, -1, -1, -1})).refusal ==
+              CommandRefusal::item_not_available);
         CHECK(apply_command(s, rules, queue({-30, -1, -1, -1, -1, -1, -1})).refusal == CommandRefusal::bad_item);
         CHECK(apply_command(s, rules, queue({60, -1, -1, -1, -1, -1, -1})).refusal == CommandRefusal::bad_item);
     }
@@ -239,13 +241,83 @@ TEST_CASE("commands: the build queue takes what the build screen could have put 
               CommandRefusal::ship_not_queued);
         REQUIRE(apply_command(s, rules, queue({-102, kQueueSpy, -1, -1, -1, -1, -1})).ok());
         CHECK(s.ships.u8(2, 0x64) == 6);
-        s.ships.w16(2, 0x74, 3);  // an officer on board: not modelled yet
-        CHECK(apply_command(s, rules, queue({kQueueSpy, -1, -1, -1, -1, -1, -1})).refusal ==
-              CommandRefusal::unsupported);
-        s.ships.w16(2, 0x74, 0xFFFF);
+        s.ships.w16(2, 0x74, 3);  // an officer on board: back to the pool when the ship is dropped
+        s.leaders.w16(3, 0x35, 2);
+        s.leaders.w8(3, 0x23, 0);
+        s.leaders.w8(3, 0x39, 1);
+        s.leaders.w8(3, 0x37, 1);
         REQUIRE(apply_command(s, rules, queue({kQueueSpy, -1, -1, -1, -1, -1, -1})).ok());
         CHECK(s.ships.u8(2, 0x64) == 5);
         CHECK(s.ships.u16(2, 0x65) == 0xFFFF);
+        CHECK(s.ships.u16(2, 0x74) == 0xFFFF);
+        CHECK(s.leaders.u16(3, 0x35) == 0xFFFF);
+        CHECK(s.leaders.u8(3, 0x39) == 0);
+        CHECK(s.leaders.u8(3, 0x37) == 0);
+    }
+    SECTION("new ship items take ship records of the empire (docs/re/build-screen.md \"Ships in the queue\")") {
+        TurnState s = small_state();
+        for (const int slot : {4, 5}) {
+            s.ships.w8(slot, 0x63, kPlayer);  // two free records of the empire (the table holds four ships)
+        }
+        s.players.w16(kPlayer, 0x324, 1);  // one design, a shipyard
+        s.players.w8(kPlayer, 0x5A0, 1);
+        const char name[] = "Raider";
+        for (std::size_t i = 0; i < sizeof(name); ++i) {
+            s.players.w8(kPlayer, 0x326 + static_cast<int>(i), static_cast<std::uint8_t>(name[i]));
+        }
+        s.players.w8(kPlayer, 0x326 + 0x10, 1);    // hull class 1, kind 0
+        s.players.w16(kPlayer, 0x326 + 0x5E, 77);  // cost
+        s.stars.w16(0, 0x0F, 334);
+        s.stars.w16(0, 0x11, 124);
+        const TurnState before = s;
+        // The design slot 1 is empty: the build check refuses it; code -13 is the design screen, never an item.
+        CHECK(apply_command(s, rules, queue({-51, -1, -1, -1, -1, -1, -1})).refusal ==
+              CommandRefusal::item_not_available);
+        CHECK(apply_command(s, rules, queue({-13, -1, -1, -1, -1, -1, -1})).refusal == CommandRefusal::bad_item);
+        CHECK(same_tables(s, before));
+        REQUIRE(apply_command(s, rules, queue({-50, kQueueSpy, -50, -1, -1, -1, -1})).ok());
+        CHECK(queue_of(s) == std::array<std::int16_t, kQueueSlots>{-104, kQueueSpy, -105, -1, -1, -1, -1});
+        for (const int slot : {4, 5}) {
+            CHECK(s.ships.u8(slot, 0x64) == 6);
+            CHECK(s.ships.u8(slot, 0x63) == kPlayer);
+            CHECK(s.ships.u8(slot, 0x5D) == kPlayer);
+            CHECK(s.ships.u8(slot, 0x00) == 'R');
+            CHECK(s.ships.u8(slot, 0x10) == 1);
+            CHECK(s.ships.u16(slot, 0x5E) == 77);
+            CHECK(s.ships.u16(slot, 0x65) == 0);  // the colony's star
+            CHECK(s.ships.u16(slot, 0x67) == 334);
+            CHECK(s.ships.u16(slot, 0x69) == 124);
+            CHECK(s.ships.u16(slot, 0x74) == 0xFFFF);
+        }
+        CHECK(s.num_ships == 6);
+        // No third record: the order is refused and nothing changes; dropping a queued ship frees its record for it.
+        const TurnState full = s;
+        CHECK(apply_command(s, rules, queue({-104, -105, -50, -1, -1, -1, -1})).refusal ==
+              CommandRefusal::no_free_ship);
+        CHECK(same_tables(s, full));
+        REQUIRE(apply_command(s, rules, queue({-104, -50, -1, -1, -1, -1, -1})).ok());
+        CHECK(queue_of(s)[1] == -105);  // the record the order releases is the first free one again: slot 5
+        CHECK(s.ships.u8(5, 0x64) == 6);
+    }
+    SECTION("the automatic designs write the support design into design slot 5 and need their technology") {
+        TurnState s = small_state();
+        s.ships.w8(4, 0x63, kPlayer);
+        s.players.w16(kPlayer, 0x324, 1);
+        s.players.w8(kPlayer, 0x5A0, 1);
+        CHECK(apply_command(s, rules, queue({-12, -1, -1, -1, -1, -1, -1})).refusal ==
+              CommandRefusal::item_not_available);
+        s.players.w8(kPlayer, 0x140, 3);  // colony ship technology
+        REQUIRE(apply_command(s, rules, queue({-12, -1, -1, -1, -1, -1, -1})).ok());
+        CHECK(queue_of(s)[0] == -104);
+        CHECK(s.ships.u8(4, 0x64) == 6);
+        CHECK(s.ships.u8(4, 0x11) == 1);  // kind 1: colony ship
+        CHECK(s.players.u8(kPlayer, 0x515 + 0x11) == 1);
+        CHECK(s.ships.u16(4, 0x5E) == 334);  // 500 BC less the government's discount (government 0)
+        s.players.w8(kPlayer, 0x184, 3);     // outpost ship technology
+        s.ships.w8(5, 0x63, kPlayer);
+        REQUIRE(apply_command(s, rules, queue({-104, -17, -1, -1, -1, -1, -1})).ok());
+        CHECK(s.ships.u8(5, 0x11) == 4);
+        CHECK(s.ships.u16(5, 0x5E) == 67);
     }
     SECTION("a bought first item stays first; a refused order changes nothing") {
         TurnState s = small_state();

@@ -9,6 +9,7 @@
 // Case file: blocks of
 //   case NAME START.GAM BEFORE.GAM AFTER.GAM      (paths relative to the case file)
 //   order <command text>                         (one or more, in the order given in the original)
+//   name colony|outpost|transport TEXT           (optional: the texts of the player's data the support designs carry)
 //   skip treasury-after <reason>                 (optional: a known gap of the turn port, named in the output)
 //
 // After the turn the last completed item (+0x123) is not compared: the original's saves after a turn hold -1 there
@@ -39,7 +40,8 @@ struct OrderCase {
     std::string name;
     fs::path start, before, after;
     std::vector<std::string> orders;
-    std::string skip_treasury_after{};  // reason, empty = compare
+    std::string skip_treasury_after{};                                      // reason, empty = compare
+    std::string colony_ship_name{}, outpost_ship_name{}, transport_name{};  // texts of the player's data
 };
 
 std::vector<OrderCase> read_cases(const fs::path& file) {
@@ -60,6 +62,14 @@ std::vector<OrderCase> read_cases(const fs::path& file) {
             out.push_back(std::move(c));
         } else if (kind == "order" && !out.empty()) {
             out.back().orders.push_back(line.substr(line.find("order") + 6));
+        } else if (kind == "name" && !out.empty()) {  // name colony|outpost|transport TEXT (local case files only)
+            std::string which, text;
+            words >> which;
+            std::getline(words, text);
+            text.erase(0, text.find_first_not_of(' '));
+            (which == "colony"    ? out.back().colony_ship_name
+             : which == "outpost" ? out.back().outpost_ship_name
+                                  : out.back().transport_name) = text;
         } else if (kind == "skip" && !out.empty()) {
             std::string what;
             words >> what;
@@ -118,6 +128,10 @@ TEST_CASE("commands: the same orders on the same save give the original's record
     for (const OrderCase& c : cases) {
         INFO("case " << c.name);
         sim::TurnState ours = state_of(c.start);
+        ours.colony_ship_name = c.colony_ship_name;
+        ours.outpost_ship_name = c.outpost_ship_name;
+        ours.transport_name = c.transport_name;
+        const sim::TurnState start = ours;
         std::set<int> colonies;
         std::set<int> players;
         for (const std::string& text : c.orders) {
@@ -140,6 +154,24 @@ TEST_CASE("commands: the same orders on the same save give the original's record
             CHECK(ours.players.u32(p, 0x32) == before.players.u32(p, 0x32));
         }
         CHECK(ours.ships.bytes() == before.ships.bytes());
+        // New ship records take the design copy and the name counters; the support design goes into design slot 5.
+        // (The original's build screen also rewrites slot 5 when it opens, a side effect of the screen: compared only
+        // when the orders themselves loaded a support design there.)
+        for (const int p : players) {
+            if (record_diff(start.players, ours.players, p, 0x515, 0x578).empty()) {
+                continue;
+            }
+            const auto designs = record_diff(ours.players, before.players, p, 0x326, 0x590);
+            INFO("player " << p << " design block differs at " << joined(designs));
+            CHECK(designs.empty());
+        }
+        // The ship slots the orders changed (queued, released): compared again after the turn.
+        std::set<int> touched_ships;
+        for (int sh = 0; sh < sim::kShipSlotCount; ++sh) {
+            if (!record_diff(start.ships, ours.ships, sh).empty()) {
+                touched_ships.insert(sh);
+            }
+        }
         std::cout << std::format("order case {}: {} orders, records equal after the orders\n", c.name, c.orders.size());
 
         // One turn from the same generator state: the ordered colonies' production and the treasuries.
@@ -162,6 +194,15 @@ TEST_CASE("commands: the same orders on the same save give the original's record
             CHECK(queue.empty());
             CHECK(progress.empty());
             CHECK(buildings.empty());
+        }
+        for (const int sh : touched_ships) {
+            // Two bytes belong to later turn steps that are not ported: the crew experience (+0x72, step 27) and the
+            // "new this turn" flag (+0x80), which the original's turn clears again.
+            auto diff = record_diff(ours.ships, after.ships, sh);
+            std::erase_if(diff,
+                          [](const std::string& d) { return d.starts_with("+0x72 ") || d.starts_with("+0x80 "); });
+            INFO("ship record " << sh << " after the turn differs at " << joined(diff));
+            CHECK(diff.empty());
         }
         if (!c.skip_treasury_after.empty()) {
             std::cout << std::format("order case {}: treasury after the turn not compared:{}\n", c.name,

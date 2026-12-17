@@ -20,7 +20,7 @@ constexpr int kQNothingYet = 0xFFDA, kQTradePending = 0xFFDB, kQFreighter = 0xFF
 constexpr std::array<int, 8> kForceItems{0x1A, 0x1B, 0x28, 8, 0x29, 0x1C, 0x18, 0x17};
 constexpr int kOutpostItem = 0x0B, kTransportBuilding = 0x16;
 constexpr int kPRange = 0x324, kPShipYardTech = 0x5A0, kPDesign0 = 0x326, kDesignSize = 99, kPDesign5 = 0x515,
-              kPNameCounts = 0x578, kPUpkeep = 0xB4, kPNet = 0xB2, kPTreasury = 0x32;
+              kPUpkeep = 0xB4, kPNet = 0xB2, kPTreasury = 0x32;
 constexpr int kTOutpost = 0x13F, kTColonyShip = 0x140, kTFreight = 0x15C, kTTransport = 0x1D4, kTGroundA = 0x1C0,
               kTGroundB = 0x132, kTGroundC = 0x1BF, kTBigA = 0x1D1, kTBigB = 0x14E;
 constexpr int kShipModeQueued = 6, kShipModeFree = 5;
@@ -475,40 +475,8 @@ bool Ai::build_ship_item(int p, std::vector<int>& lst, int c, int idx, int war, 
 }
 
 int Ai::create_ship(int p, int slot, int c) {
-    auto& ships = s_.ships;
-    auto& pl = s_.players;
-    const int star = s_.planets.u8(econ_.planet_of(c), 2);
-    int i = 0;
-    while (i < kShipSlotCount) {
-        if (ships.i8(i, 0x63) == p && (ships.u8(i, 0x64) == kShipModeFree || s_.num_ships <= i)) {
-            break;
-        }
-        ++i;
-    }
-    if (i >= kShipSlotCount) {
-        return -1;
-    }
-    if (s_.num_ships <= i) {
-        s_.num_ships = i + 1;
-    }
-    for (int k = 0; k < kShipRecord; ++k) {
-        ships.w8(i, k, 0);
-    }
-    for (int k = 0; k < kDesignSize; ++k) {
-        ships.w8(i, k, pl.u8(p, kPDesign0 + slot * kDesignSize + k));
-    }
-    ships.w8(i, 0x63, p);
-    ships.w8(i, 0x5D, p);
-    ships.w16(i, 0x65, star);
-    ships.w8(i, 0x64, 0);
-    ships.w16(i, 0x67, s_.stars.u16(star, 0x0F));
-    ships.w16(i, 0x69, s_.stars.u16(star, 0x11));
-    ships.w16(i, 0x74, 0xFFFF);
-    if (env_->tactical_off != 0) {
-        const int h = ships.u8(i, 0x10);
-        pl.w16(p, kPNameCounts + 2 * h, pl.u16(p, kPNameCounts + 2 * h) + 1);
-    }
-    return i;
+    econ_.set_ship_name_formats(env_->ship_name_format, env_->ship_name_format_short);
+    return econ_.create_ship(p, slot, c, env_->tactical_off != 0);
 }
 
 // The colony ship (kind 1) or transport (kind 2) design the planner builds goes into the empire's design slot 5.
@@ -518,7 +486,9 @@ void Ai::load_support_design(int p, int kind) {
     sync_design(false);
     ShipDesign sd = design_routines();
     std::array<std::uint8_t, kDesignSize> d{};
-    const std::string& name = kind == 1 ? env_->colony_ship_name : env_->transport_name;
+    const std::string& name = kind == 1   ? env_->colony_ship_name
+                              : kind == 4 ? env_->outpost_ship_name
+                                          : env_->transport_name;
     for (std::size_t i = 0; i < name.size() && i < 16; ++i) {
         d[i] = static_cast<std::uint8_t>(name[i]);
     }
@@ -531,10 +501,10 @@ void Ai::load_support_design(int p, int kind) {
     const int arm = sd.look_armour(p);
     d[0x16] = static_cast<std::uint8_t>(arm > 1 ? arm - 1 : arm);
     int cost_base = 0;
-    if (kind == 1) {
+    if (kind == 1 || kind == 4) {
         d[0x17 + (0xB >> 3)] = static_cast<std::uint8_t>(d[0x17 + (0xB >> 3)] | (1 << (0xB & 7)));
-        d[0x5C] = 0x2D;
-        cost_base = 500;
+        d[0x5C] = kind == 1 ? 0x2D : 0x2E;
+        cost_base = kind == 1 ? 500 : 100;
     } else {
         d[0x5C] = 0x2F;
         cost_base = 100;

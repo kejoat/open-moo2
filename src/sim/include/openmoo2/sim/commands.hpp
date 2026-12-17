@@ -71,6 +71,7 @@ enum class CommandRefusal : std::uint8_t {
     blockaded,           // BUY at a star an enemy blockades
     not_buyable,         // nothing to buy: housing, trade goods, empty, or already paid in full
     cannot_afford,       // the treasury is short (CommandResult::bc = the missing BC)
+    no_free_ship,        // the ship table has no free record left for a new ship item
 };
 [[nodiscard]] std::string_view to_string(CommandRefusal refusal) noexcept;
 

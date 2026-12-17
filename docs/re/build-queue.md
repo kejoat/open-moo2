@@ -103,9 +103,9 @@ At the end of the turn the carry is added to the progress and cleared ([`economy
 ## Not examined yet
 
 The pictures, texts and layout of the build screen are in [`build-screen.md`](build-screen.md) (issue #193). Still open:
-the refit and design buttons, the next / previous colony arrows, the repeat marker in a running game, the confirmation
-for special pops above the population limit, the release of a ship under construction with an officer on board, and the
-creation of the ship record for a ship item (mode 6, design copy; related to `ship_spawn`), see "Ships in the queue" there.
+the refit and design buttons, the next / previous colony arrows, the repeat marker in a running game and the confirmation
+for special pops above the population limit. The ship items (record creation in mode 6, release with an officer,
+completion) are in build-screen.md "Ships in the queue" (#195).
 
 ## Code labels (own names, `labels.csv`)
 

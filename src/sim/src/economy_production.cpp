@@ -1,10 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 kejo.at
 // Economy: completion of the first queue item at the turn step (docs/re/economy.md "Production"): cost, progress,
-// buildings, freighters, spies and special pops. Not modelled (listed as effects): ship completion, queue editing, the
-// automatic builder and the building routine's own changes.
+// buildings, freighters, spies, special pops and ships (docs/re/build-screen.md "Ships in the queue"). Not modelled
+// (listed as effects): queue editing, the automatic builder and the building routine's own changes.
 #include <algorithm>
 #include <array>
+#include <string>
+#include <string_view>
 #include <tuple>
 
 #include "economy_internal.hpp"
@@ -19,7 +21,151 @@ constexpr std::uint32_t kPopWorking = 0x200;
 constexpr std::uint32_t kPopFlagged = 0x400;
 constexpr int kQueueNone = 0xFFFF;
 constexpr int kQueueHousing = 0xFFFD;
+constexpr int kPlayerDesign0 = 0x326, kDesignBytes = 99, kPlayerNameCounts = 0x578;
+constexpr int kShipOwner = 0x63, kShipOwnerCopy = 0x5D, kShipMode = 0x64, kShipStar = 0x65, kShipX = 0x67,
+              kShipY = 0x69, kShipOfficer = 0x74, kShipHull = 0x10, kShipKind = 0x11, kShipCrewLevel = 0x71,
+              kShipCrewExperience = 0x72, kShipBuilt = 0x80;
+constexpr int kShipModeRefit = 4, kShipModeFree = 5, kShipModeQueued = 6;
+constexpr int kStarArrivals = 0x35, kStarBlockadeMark = 0x36, kStarShipX = 0x0F, kStarShipY = 0x11;
+constexpr int kColonyCrewBuilding = 0x15C;  // building 38 (+0x136 + id)
 }  // namespace
+
+namespace {
+// printf for the two conversions the name formats use.
+std::string format_ship_name(std::string_view format, const std::string& text, int number) {
+    std::string out;
+    for (std::size_t i = 0; i < format.size(); ++i) {
+        if (format[i] == '%' && i + 1 < format.size()) {
+            const char conv = format[++i];
+            if (conv == 's') {
+                out += text;
+            } else if (conv == 'd') {
+                out += std::to_string(number);
+            } else {
+                out.push_back(conv);
+            }
+        } else {
+            out.push_back(format[i]);
+        }
+    }
+    return out;
+}
+}  // namespace
+
+// Create_Ship_: the first slot of the empire that is free (mode 5) or beyond the ship count.
+int Economy::create_ship(int player, int design_slot, int colony, bool count_names) {
+    auto& ships = s_.ships;
+    const int star = s_.planets.u8(planet_of(colony), 2);
+    int i = 0;
+    while (i < kShipSlotCount) {
+        if (ships.i8(i, kShipOwner) == player && (ships.u8(i, kShipMode) == kShipModeFree || s_.num_ships <= i)) {
+            break;
+        }
+        ++i;
+    }
+    if (i >= kShipSlotCount) {
+        return -1;
+    }
+    if (s_.num_ships <= i) {
+        s_.num_ships = i + 1;
+    }
+    for (int k = 0; k < kShipRecord; ++k) {
+        ships.w8(i, k, 0);
+    }
+    for (int k = 0; k < kDesignBytes; ++k) {
+        ships.w8(i, k, s_.players.u8(player, kPlayerDesign0 + design_slot * kDesignBytes + k));
+    }
+    ships.w8(i, kShipOwner, player);
+    ships.w8(i, kShipOwnerCopy, player);
+    ships.w16(i, kShipStar, star);
+    ships.w8(i, kShipMode, 0);
+    ships.w16(i, kShipX, s_.stars.u16(star, kStarShipX));
+    ships.w16(i, kShipY, s_.stars.u16(star, kStarShipY));
+    ships.w16(i, kShipOfficer, 0xFFFF);
+    if (count_names) {
+        // The name: the first format with the design name and the hull class's counter; longer than 14 characters
+        // takes the second format, still too long keeps the plain design name. Written as a C string over the name.
+        const int h = ships.u8(i, kShipHull);
+        const int counter = s_.players.u16(player, kPlayerNameCounts + 2 * h);
+        std::string plain;
+        for (int k = 0; k < 16 && ships.u8(i, k) != 0; ++k) {
+            plain.push_back(static_cast<char>(ships.u8(i, k)));
+        }
+        std::string name = format_ship_name(name_format_.empty() ? "%s %d" : name_format_, plain, counter);
+        if (name.size() > 14) {
+            name = format_ship_name(name_format_short_.empty() ? "%s%d" : name_format_short_, plain, counter);
+            if (name.size() > 14) {
+                name = plain;
+            }
+        }
+        for (std::size_t k = 0; k < name.size(); ++k) {
+            ships.w8(i, static_cast<int>(k), static_cast<std::uint8_t>(name[k]));
+        }
+        ships.w8(i, static_cast<int>(name.size()), 0);
+        s_.players.w16(player, kPlayerNameCounts + 2 * h, counter + 1);
+    }
+    return i;
+}
+
+// The ship item at the head of the queue is finished (the part of the production routine for codes below -99): the
+// ship goes from "under construction" (6) into orbit (0), or a refit (4) is done; a repeat marker behind it queues a
+// fresh copy in a new record; the star's "something arrived" marks are reset and a colony or outpost ship marks its
+// star for its empire. Static (docs/re/build-screen.md), the messages the original adds are not modelled.
+void Economy::complete_ship(int c, int code) {
+    auto& ships = s_.ships;
+    auto& col = s_.colonies;
+    const int s = -(code + 100);
+    const int mode = ships.u8(s, kShipMode);
+    if (mode != kShipModeRefit && col.u8(c, kColonyCrewBuilding) != 0) {
+        const int level = (ships.u8(s, kShipCrewLevel) + 1) & 0xFF;
+        ships.w8(s, kShipCrewLevel, level);
+        ships.w16(s, kShipCrewExperience, level < 5 ? crew_experience_[static_cast<std::size_t>(level)] : 0);
+    }
+    if (mode >= kShipModeRefit && (mode == kShipModeRefit || mode == kShipModeQueued)) {
+        ships.w8(s, kShipMode, 0);
+        bool repeated = false;
+        if (mode == kShipModeRefit) {
+            s_.notes.emplace_back("the refit price of a finished refit is not modelled");
+        } else if (col.i16(c, cQueue1) == -10) {
+            const int n = create_ship(owner(c), 0, c, count_names_);
+            if (n != -1) {
+                for (int k = 0; k < kDesignBytes; ++k) {
+                    ships.w8(n, k, ships.u8(s, k));
+                }
+                ships.w8(n, kShipMode, kShipModeQueued);
+                col.w16(c, cQueue0, static_cast<std::uint16_t>(-(n + 100)));
+                repeated = true;
+            }
+        }
+        if (!repeated) {
+            col.w16(c, cQueue0, 0xFFFF);
+        }
+    }
+    ships.w8(s, kShipBuilt, 1);
+    const int star = ships.i16(s, kShipStar);
+    s_.stars.w8(star, kStarBlockadeMark, 0);
+    const int kind = ships.u8(s, kShipKind);
+    if (kind == 1 || kind == 4) {
+        s_.stars.w8(star, kStarArrivals, s_.stars.u8(star, kStarArrivals) | (1 << (ships.u8(s, kShipOwner) & 7)));
+    }
+    // Fix_Colony_Queue: close the gaps, then drop repeat markers that ended up first.
+    std::array<int, 7> q{};
+    int n = 0;
+    for (int k = 0; k < 7; ++k) {
+        const int v = col.u16(c, cQueue0 + 2 * k);
+        if (v != 0xFFFF) {
+            q[static_cast<std::size_t>(n++)] = v;
+        }
+    }
+    int first = 0;
+    while (first < n && q[static_cast<std::size_t>(first)] == 0xFFF6) {
+        ++first;
+    }
+    for (int k = 0; k < 7; ++k) {
+        const int i = first + k;
+        col.w16(c, cQueue0 + 2 * k, i < n ? q[static_cast<std::size_t>(i)] : 0xFFFF);
+    }
+}
 
 // Governments 0 and 1 pay two thirds / one third (rounded up) of the base cost of some products.
 int Economy::govt_cost_reduction(int player, int cost) const {
@@ -300,7 +446,7 @@ void Economy::apply_production(int c, bool spy_added) {
                 s_.effects.push_back({EffectKind::delete_obsolete_planets, c, 0});
             }
         } else if (qs < -99) {
-            s_.notes.emplace_back("completion of a ship is not modelled");
+            complete_ship(c, qs);
             s_.effects.push_back({EffectKind::ship_completion, c, 0});
         } else {
             bool replaced = false;

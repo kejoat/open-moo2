@@ -550,9 +550,6 @@ Transition BuildScreen::notice(BuildNotice n) {
         case BuildNotice::not_buildable:
             number = 0x188;
             break;
-        case BuildNotice::new_ship:
-            number = 0x244;
-            break;
         case BuildNotice::none:
             break;
     }

@@ -119,17 +119,46 @@ buttons equal); *static*: the field rectangles (the remake's clicks were checked
 - BUY (`B`) commits the queue and runs the checked buy; the original then stays on the screen, the remake closes it after
   the box (its view of the colony would be stale), a deliberate difference until the screen can refresh its view.
 - **Not modelled:** the confirmation for special pops above the population limit, REFIT and DESIGN, the next / previous
-  colony arrows, new ship items (below).
+  colony arrows. Ship items: see "Ships in the queue" (#195).
 
-## Ships in the queue (follow-up)
+## Ships in the queue (#195)
 
-A design or automatic design clicked in the ship list takes a free **ship record** at once (mode 6, design copy) and queues
-its code (-100 - slot); deleting it frees the record (mode 5, destination 0xFFFF) and asks first when it is a refit. The
-record creation copies the design (hull, drive, weapons, systems, name) and its officer, which needs the design
-screen's port and the ship table's bookkeeping: **not small enough to port in this issue**. The remake draws those list
-entries and shows the original's notice (E 0x244) when one is clicked; `SetBuildQueue` still refuses them
-(`unsupported`). Follow-up issue: port the ship record creation (mode 6) and the release (mode 5) so that
-`SetBuildQueue` can queue designs and the automatic designs.
+Static (decompiled `build_queue_add`, the record creation, the release and the production step); the effect of the
+record creation is the same one the AI planner uses (`ship_spawn`, oracle-verified in #127). A data-gated comparison
+with the running original is *not done yet* (see Verification).
+
+**Click on a design or automatic design in the ship list** (`build_queue_add`, the first empty slot must exist):
+
+| Item | What happens | Status |
+|---|---|---|
+| design slot (-50 .. -99) | the colony's build check (`econ_can_build`) must say yes, otherwise the notice E 0x245 / E 0x237 (no technology / not buildable); then a ship record is created from that design slot | static |
+| colony ship (-12), transport (-11), outpost ship (-17) | the matching support design is written into the empire's **design slot 5** (the sixth design, a scratch slot), then a ship record is created from slot 5 | static; the AI port's design loader is oracle-verified for kinds 1 and 2, kind 4 is read from the disassembly |
+| largest hull (-16) | the build check of slot 5 (code -55) must say yes, then a ship record from slot 5 as it is | static |
+| design screen entry (-13) | opens the design screen (`return_to_build_popup` flag set, the automatic-build flag stored); never an item | static |
+
+The record creation (`ship_spawn` 0xaf7b4 called through `colbldg_create_ship` 0xaf76f with the empire of the current colony,
+the design slot and the colony): takes the first slot of the **empire** (owner byte +0x63) that is free (mode 5) or beyond
+the ship count (raising the count), clears the 0x81 bytes, copies the 99-byte design, sets owner (+0x5D, +0x63), the star
+of the colony (+0x65), its coordinates (+0x67, +0x69), mode 0 and officer 0xFFFF (+0x74); with the ship-name option it also
+builds the name (a counter per hull class at player +0x578 + 2 hull) - the text part is not modelled. The caller then sets
+**mode 6** (under construction). The queue slot gets `-(slot + 100)`. No free slot: the notice E 0x21A and nothing is queued.
+The record is taken **at the click**, so the slot numbers follow the click order; the remake takes them in queue order
+when OK sends the command (the slots may differ, never the contents).
+
+**Release:** deleting a ship item (queue slot click twice, or a repeat marker's item) sets mode 5 and destination
+0xFFFF when the ship is not part of the colony's committed queue; for a ship that is in it (and dropped), the commit
+(`build_queue_release_ships`) releases it: an officer on board goes back to the pool
+(`officer_to_pool` 0x944a3: the leader loses its target, status and flag 0, the ship its officer 0xFFFF), mode 5,
+destination 0xFFFF. A refit (mode 4) asks first (not modelled).
+
+**Completion** (the production step for a first item below -99, cost reached; `econ_apply_production`): unless the
+record is a refit, a colony with building 38 (+0x15C) raises the ship's crew level (+0x71) by one and takes the new
+level's experience from the crew table (+0x72). Mode 6 becomes 0 (in orbit); with a repeat marker behind it a **new
+record** (slot 0 of the empire, then overwritten by a copy of the 99 design bytes, mode 6) takes the queue head, otherwise
+the head is emptied. A refit (mode 4) becomes 0 and its cost field is recomputed (not modelled). Then: the record's
+"built" flag (+0x80) is set, the star's byte +0x36 is cleared, a colony or outpost ship (kind +0x11 of 1 or 4) sets the
+empire's bit in the star's byte +0x35, and the queue is closed up (leading repeat markers dropped). The turn messages
+the original adds (item finished) are not modelled.
 
 ## The notice box (`TEXTBOX.LBX`, *verified*)
 
@@ -172,6 +201,18 @@ screen's BUY, the colonies list's BUY buttons and the build screen's `B` key; th
   colonies list are compared with the captures of the original: **every pixel equal** except the mouse pointer (in the
   capture), the animated item picture of the spy, and the strip below the horizon (roads and plants, not drawn yet:
   ignored by rectangles), and the 14 box pixels named above.
+- **Ship items** (#195, 2026-12-17, headless original on the start save, colony 2): (s1) two frigate designs queued (the
+  names showed the name option: design name, a space and the hull class's counter) and BOUGHT (30 production for 120 BC),
+  (s2) a colony ship, outpost ship, transport and a destroyer design queued; saved right after the orders and after one
+  turn with the generator pinned. The remake applies `SetBuildQueue` (and BUY) to the same save: after the orders
+  **the whole colony table, the treasury and the whole ship table are equal** to the original's (the copies, the names
+  with the counters 3 / 4 / 5 (colony ship, outpost ship and transport share the hull class 0 counter) and 0, design
+  slot 5 holding the last support design, costs after the government discount); after the turn the finished frigate's
+  record (mode 0) and the colony's queue, progress and buildings are equal; two bytes of the finished record differ
+  because of later turn steps that are not ported (crew experience +0x72, step 27, and the "new this turn" flag +0x80,
+  which the original's turn clears again). Not covered by a run: the repeat marker's copy, the crew training building,
+  releases with an officer (unit tests only). The original's build screen also rewrites design slot 5 when it opens; the
+  remake does not (a side effect of the screen).
 - The same test replays clicks into the build screen and compares the command it sends with the order whose result the
   original's saved records equal ([`../design/commands.md`](../design/commands.md) "Verification"): the clicks of the first
   earlier case (housing added, spy and freighters appended, spy moved first, housing removed, OK, YES) give

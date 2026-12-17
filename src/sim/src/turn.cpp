@@ -265,6 +265,14 @@ void economy_effects(Ctx& c) {
     st.notes.clear();
 }
 
+std::array<int, 5> crew_experience(const RuleMatrix<5, 4>& crew) {
+    std::array<int, 5> out{};
+    for (std::size_t i = 0; i < out.size(); ++i) {
+        out[i] = static_cast<int>(crew[i][0]);
+    }
+    return out;
+}
+
 template <class Fn>
 void with_economy(Ctx& c, Fn fn) {
     TurnState& ts = c.ts;
@@ -273,6 +281,8 @@ void with_economy(Ctx& c, Fn fn) {
     lend_economy(lend, ts);
     Stream stream(ts, st.rng);
     Economy e(st, c.r.economy);
+    e.set_ship_completion(crew_experience(c.r.crew), ts.options.tactical_combat_off != 0);
+    e.set_ship_name_formats(ts.ship_name_format, ts.ship_name_format_short);
     fn(e);
     economy_effects(c);
 }
@@ -292,6 +302,9 @@ void with_ai(Ctx& c, Fn fn) {
     design_env.hull_names = ts.hull_names;
     design_env.colony_ship_name = ts.colony_ship_name;
     design_env.transport_name = ts.transport_name;
+    design_env.outpost_ship_name = ts.outpost_ship_name;
+    design_env.ship_name_format = ts.ship_name_format;
+    design_env.ship_name_format_short = ts.ship_name_format_short;
     design_env.tactical_off = ts.options.tactical_combat_off;
     design_env.no_design_global = ts.no_design_global;
     design_env.current_player = ts.current_player;

@@ -190,6 +190,9 @@ struct TurnState {
     std::vector<std::string> hull_names{};
     std::string colony_ship_name{};
     std::string transport_name{};
+    std::string outpost_ship_name{};
+    std::string ship_name_format{};  // the ship name option's formats: "%s %d" and "%s%d" of the player's own texts
+    std::string ship_name_format_short{};
     int no_design_global = 0;  // the global the design class routine compares with -1000
     int current_player = 0;    // the "current player" global the design cost routines read
     int step = 0;              // the step that runs (set by run_turn; hooks may read it)

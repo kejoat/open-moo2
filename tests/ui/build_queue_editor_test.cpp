@@ -102,13 +102,16 @@ TEST_CASE("build queue editor: the bought first item cannot be changed", "[ui][b
     CHECK(b.click_building(5) == ui::BuildNotice::bought_locked);  // removing building 5 = slot 0
 }
 
-TEST_CASE("build queue editor: building 11 is limited by the free planets; new ships are not modelled", "[ui][build]") {
+TEST_CASE("build queue editor: building 11 is limited by the free planets; new ships are queued as their code",
+          "[ui][build]") {
     ui::BuildQueueEditor e(view_with({kE, kE, kE, kE, kE, kE, kE}));
     CHECK(e.click_ship(sim::kColonyBaseBuilding) == ui::BuildNotice::none);
     CHECK(e.click_ship(sim::kColonyBaseBuilding) == ui::BuildNotice::none);
     CHECK(e.click_ship(sim::kColonyBaseBuilding) == ui::BuildNotice::enough_bases);  // 2 free planets
     CHECK(e.count_of(sim::kColonyBaseBuilding) == 2);
-    CHECK(e.click_ship(sim::kQueueColonyShip) == ui::BuildNotice::new_ship);
+    CHECK(e.click_ship(sim::kQueueColonyShip) == ui::BuildNotice::none);  // the sim creates the ship record on OK
+    CHECK(e.click_ship(sim::kQueueColonyShip) == ui::BuildNotice::none);  // repeatable
+    CHECK(e.count_of(sim::kQueueColonyShip) == 2);
     CHECK(e.click_ship(-50) == ui::BuildNotice::not_buildable);  // dim design slot
     CHECK(e.click_ship(sim::kQueueGap) == ui::BuildNotice::none);
 }

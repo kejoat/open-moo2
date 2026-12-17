@@ -74,6 +74,9 @@ struct AiDesignEnv {
     std::vector<std::string> hull_names{};   // texts of the hull classes (the design routine copies class 5's)
     std::string colony_ship_name{};
     std::string transport_name{};
+    std::string outpost_ship_name{};
+    std::string ship_name_format{};  // the ship name option's formats (printf: %s name, %d counter)
+    std::string ship_name_format_short{};
     int tactical_off = 1;      // Tactical Combat off (1): the strategic equipment update applies
     int speed_flag = 0;        // the global that adds 5 to the combat speed with the speed special
     int no_design_global = 0;  // the global the design class routine compares with -1000
@@ -200,6 +203,12 @@ public:
     // screens run after every change; the player commands use it too (sim/commands.hpp).
     void colony_calculation(int c);
 
+    // A ship record for empire `p` copied from its design slot `slot`, placed at colony `c`'s star (the ship table's
+    // first free slot of the empire; -1 when none), and the colony ship (kind 1), transport (2) or outpost ship (4)
+    // design written into the empire's design slot 5 (the build screen and the AI planner use both).
+    [[nodiscard]] int create_ship(int p, int slot, int c);
+    void load_support_design(int p, int kind);
+
 private:
     [[nodiscard]] std::uint32_t word(int c, int k) const { return econ_.pop_word(c, k); }
     void set_word(int c, int k, std::uint32_t v) { econ_.set_pop_word(c, k, v); }
@@ -232,8 +241,6 @@ private:
     DesignState dstate_{};
     bool build_ship_item(int p, std::vector<int>& lst, int c, int idx, int war, int rec_c, int rec_i,
                          std::array<std::uint8_t, kDesignRecord>& doom, std::vector<int>& weights, bool no_ships);
-    [[nodiscard]] int create_ship(int p, int slot, int c);
-    void load_support_design(int p, int kind);
     void top_class_design(int p, std::array<std::uint8_t, kDesignRecord>& buf);
     void sync_design(bool ships_too);
     void design_ships_back();
