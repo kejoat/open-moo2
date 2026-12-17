@@ -229,10 +229,10 @@ captured save, `--variants 2`, up to 300 calls per routine):
 - Solved 2026-12-17: the variant battle with a self-destructing ship (seed 1000) diverged because the reference executor
   replaced the picture loader by a no-op, so the explosion animation read its frame count from linear address 6 (112
   frames instead of 12) and ran past its radius table into stack data. See section 9.
-- More captured battles: colony battles (planet slot, bases, the colony recording colT of [`turn-sequence.md`](turn-sequence.md)
-  3a has a draw that continues no earlier state: a seed set to a new value, not located), missiles and fighters (stacks),
-  monsters (sides 10..14), the initiative option, the Antares battle.
-- Done 2026-12-17: the set-up of a battle from the campaign tables and its end (section 13).
+- More captured battles: monsters (sides 10..14), the initiative option, the Antares battle. Colony, missile and fighter
+  battles: section 14 (the seed jump of the colony recording of [`turn-sequence.md`](turn-sequence.md) 3a is the stack
+  drawing routine's timer seed inside a saved and restored bracket).
+- Done 2026-12-17: the set-up of a battle from the campaign tables (with the deployment) and its end (section 13).
 - Battles inside the turn (2026-12-17, #187 part 4): which battles step 25 starts, the targets and the auto-resolve
   battles are ported and verified ([`turn-sequence.md`](turn-sequence.md) section 9); battles between computer empires
   are always auto-resolved, so the tactical battle runs only for a human side with Tactical Combat on (hook
@@ -485,3 +485,23 @@ Not ported (the turn falls back to the auto-resolve): the battle at the extra st
 0x4D141, 0x4A8D3), network play, and every path the round loop does not model (section 8). Battles the original does
 not end within the oracle's instruction budget (most battles with colony defences or many ships: the computer player's
 estimates are costly to emulate) are compared up to the set-up.
+
+## 14. Battles with missiles, fighters and a colony (2026-12-17, #187 part 5)
+
+**Captures** (`tactical_capture.py`, English 1.31, headless; saves edited locally):
+
+| Battle | Set-up | Reference executor |
+|---|---|---|
+| colony | the colony save of [`turn-sequence.md`](turn-sequence.md) 3a (two human frigates attack an AI home colony with all four defences and one base; the planet is clicked in the select-combat dialog) | defender wins (-1) after 2 rounds, **480 main-stream draws equal to the recording, same end state** |
+| missiles | the AUTO battle save, the human frigates with missile slot `weapon #14` x2 and torpedo `weapon #18`, the AI frigate with `weapon #15` (each with a beam) | attacker wins after 2 rounds |
+| fighters | the same with fighter slots `weapon #29`, `#30` (human) and `#31` (AI) | attacker wins after 2 rounds |
+| mixed | `weapon #16`, the anti-missile `weapon #33` and torpedo `#19` (human), boarding and interceptor fighters `#28`, `#29` (AI) | attacker wins in round 1 |
+
+The reference executor needed more screen routines replaced: the palette set-up and its refresh (it waits for the display
+retrace), the bitmap drawing of an animation, the drawing of one combat record (the bases turn with a picture of their own),
+the "all damage numbers drawn?" test (answers yes; with the drawing replaced the queue never empties) and the time-of-day
+read (answers 0; only the stack drawing routine reads it, see below).
+
+**The stack drawing routine reseeds** (0x3dbd1): every third frame tick it saves the random state, seeds the generator with
+the time of day + the stack number + the frame tick, draws two `rnd(3)` offsets for the picture, and restores the saved
+state. Its draws never reach the main stream; this was the "seed set to a new value" of the colony recording.
