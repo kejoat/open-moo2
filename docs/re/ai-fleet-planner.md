@@ -610,10 +610,8 @@ Open causes found on the way (not fixed here):
   no-contact run: the original makes a kind 0 event for an AI (its draws `rnd(512)`, `rnd(29)`, the victim pick, then the
   1-in-40 roll), the remake rejects kind 0 without the picker and draws `rnd(29)` again; in step 28 the original gains the
   technology and draws the 86 design rolls. Recorded pair `n55` (local).
-- **AI assignment of idle leaders** (step 11, 0xD73D4 with 0xD6FDA / 0xD7078 / 0xD7171, travel turns 0x98E4B): not ported.
-  The hired officer goes to the best unassigned ship (leader +0x35 ship, +0x37 travel turns, +0x39 status 1, ship +0x74); in
-  the remake it stays idle. No player byte depends on it in the compared turns (upkeep counts hired leaders), but ship and
-  leader records differ from the first hire on (`ai_lockstep.py` now lists ship and leader records too).
+- **AI assignment of idle leaders** (step 11, 0xD73D4 with 0xD6FDA / 0xD7078 / 0xD7171, travel turns 0x98E4B): ported
+  in #211 ([`leaders.md`](leaders.md) section 11); the hire of `oN-t48` now ends on the same ship as in the original.
 - **With contact**: most differences are the human side of the original run: the harness answers the AI's audiences and
   messages (player +0x657 message, +0x827 / +0x828 gift memory of the pair with the human), which the headless remake never
   sees; then treasury differences from tributes and battles. Not analysed further.
