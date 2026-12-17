@@ -77,7 +77,7 @@ struct ReportArt {
 struct ReportState {
     std::size_t tab = 0;  // the chosen tab
     std::array<int, kReportTabs> chosen{-1, -1, -1,
-                                        -1};        // per tab: the chosen entry counted over all groups; -1 = the last
+                                        -1};        // per tab: the chosen entry counted over all groups; -1 = the first
     std::array<int, kReportTabs> page{1, 1, 1, 1};  // per tab: the shown page of the list
 };
 
@@ -97,6 +97,7 @@ public:
     [[nodiscard]] std::string_view name() const noexcept override { return "report"; }
     Transition handle(const InputEvent& event) override;
     void draw(Surface& surface) override;
+    Transition tick() override;
 
     [[nodiscard]] const ReportState& state() const noexcept { return state_; }
 
@@ -104,6 +105,8 @@ private:
     sim::ReportView view_;
     std::shared_ptr<const ReportArt> art_;
     ReportState state_{};
+    int pulse_ = 0;  // position in the pulse of the chosen entry's colour
+    static constexpr int kPulsePeriod = 120;
 };
 
 }  // namespace openmoo2::ui
