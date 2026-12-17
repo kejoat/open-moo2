@@ -198,6 +198,10 @@ struct NewGameChoices {
 // screen and a portrait click); read-only.
 [[nodiscard]] Expected<std::unique_ptr<ui::Screen>, std::string> open_audience_screen(Session& session,
                                                                                       std::size_t empire);
+// The race report of the empire `empire` of the loaded save (the REPORT mode of the diplomacy screen and a portrait
+// click); read-only, without the technology lists yet.
+[[nodiscard]] Expected<std::unique_ptr<ui::Screen>, std::string> open_report_screen(Session& session,
+                                                                                    std::size_t empire);
 // The leaders screen of the loaded save for its current player (colony leaders and ship officers); read-only.
 [[nodiscard]] Expected<std::unique_ptr<ui::Screen>, std::string> open_leaders_screen(Session& session);
 // The fleets screen of the loaded save for its current player; read-only.

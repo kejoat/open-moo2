@@ -128,6 +128,15 @@ ParseResult parse_options(std::span<const std::string_view> args) {
             o.planets = true;
         } else if (a == "--leaders") {
             o.leaders = true;
+        } else if (a == "--report") {
+            const std::string_view v = value();
+            std::int64_t n = 0;
+            if (result.error.empty() && (!parse_int(v, n) || n < 0 || n > 7)) {
+                result.error = std::format("--report needs an empire number 0..7, got '{}'", v);
+            } else if (result.error.empty()) {
+                o.report = static_cast<int>(n);
+                o.diplomacy = true;
+            }
         } else if (a == "--audience") {
             const std::string_view v = value();
             std::int64_t n = 0;
@@ -223,6 +232,10 @@ std::string_view usage_text() noexcept {
            "                   the PLANETS button)\n"
            "  --leaders        open the leaders screen of the current player over the map (needs --load; in the game:\n"
            "                   the LEADERS button)\n"
+           "  --report N       open the race report of empire N (0..7) over the diplomacy screen (needs --load; in "
+           "the\n"
+           "                   game: the REPORT button, then the empire's portrait; read-only, no technology lists "
+           "yet)\n"
            "  --audience N     open the audience scene with empire N (0..7) over the diplomacy screen (needs --load; "
            "in the\n"
            "                   game: the AUDIENCE button, then the empire's portrait; read-only)\n"
