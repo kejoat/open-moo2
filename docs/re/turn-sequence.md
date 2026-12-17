@@ -664,6 +664,9 @@ steps on the same save (`tests/sim/battles_played_test.cpp`, data-gated `OPENMOO
 with the same draws, random state and every table byte** (players, colonies, planets, stars, leaders, events, ships), with
 39 battles (auto-resolve between computer empires, against the human, against colonies with defences and bases, the human
 as attacker, withdrawals, transports lost; with Tactical Combat on the human's battles are a stand-in with a drawn result).
+The recorded turns of section 3a (real DOSBox runs) agree too: with the built-in step 25 the turn parity test matches the
+step-25 draws of **9 of 10 recordings** (the tenth, `battle1`, stops in the human's select-combat dialog, which the test
+does not answer), and the tables after the turn of the three turn pairs stay byte-identical.
 
 1. **Presence tables** (per step, not in the save): per star and empire 11 bytes: bytes 0..4 = a ship of kind 0..4 in
    orbit (mode 0), 5 = a transport (kind 2) in orbit, 6 = ships in orbit, 7 = number of colonies at the star, 8..9 (u16)

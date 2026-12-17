@@ -341,22 +341,8 @@ TEST_CASE("turn loop: the draws of every step match the original's recorded turn
                 hooks.replace[static_cast<std::size_t>(info.number)] = replay(info.number);
             }
         }
-        // Step 25: the battle search is replayed; the draws of the star discoveries (the trailing weighted picks of the
-        // recording) are made by the port, which reads the ship presence the search saw.
-        hooks.replace[kStepTurnBattleSearch] = [&rec, &rules](TurnState& s) {
-            const StarPresence presence = star_presence(s);
-            const auto it = rec.by_step.find(kStepTurnBattleSearch);
-            if (it != rec.by_step.end()) {
-                std::size_t n = it->second.size();
-                while (n > 0 && it->second[n - 1].routine == "weighted_pick_u8") {
-                    --n;
-                }
-                for (std::size_t k = 0; k < n; ++k) {
-                    (void)s.rng.rnd(it->second[k].n);
-                }
-            }
-            star_discoveries(s, rules->small, presence);
-        };
+        // Step 25 runs the ported battle search (#187 part 4); a human never attacks here (no select-combat hook), so a
+        // recording in which the human chose a target differs from the human's choice on (reported, not required).
         hooks.ai_ratings = [&rec](TurnState& s) {
             const auto it = rec.by_step.find(s.step);
             if (it == rec.by_step.end()) {

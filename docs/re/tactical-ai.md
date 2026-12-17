@@ -366,3 +366,43 @@ round every 10 screen ticks; the ships jump to their new cells (no flight, fire 
 ship has the ring. At the end the state can be written (`--tactical-dump PATH`) and a test case is compared with the
 original's end (logged). Result (headless, `--input-script` clicking AUTO): the captured battle and its 6 variants played
 on the screen end with the original's result, rounds, random state, records, grid and globals.
+
+## 13. The set-up of a battle and its end (static, 2026-12-17, #187 part 4; not ported)
+
+What `tactical_combat_main` (0x47939; arguments: attacker fleet and count, defender fleet and count; stack: star, colony,
+AI retreat flag) does before and after the round loop of section 2, read in the code (*static*, a guide for the port):
+
+- **Globals:** round counter 0, the screen words, the AI retreat flag from the argument, the option bytes of the game
+  settings (shields, speed, missile warning, legal-move boxes, grid; the ship initiative option word 0x175853), the colony,
+  record count 1 (slot 0 = the planet slot), the record block cleared. Attacker = owner of the first attacker ship;
+  defender = 8 at the extra star, else the colony's owner (the colony's population is kept for the end) or the owner of the
+  first defender ship; the nebula flag from the star's position.
+- **Ships:** the attacker fleet sorted by size, then every ship of kind 0 (at most 99) loaded (`tactical_load_ship`
+  0x4954a: name, owner, campaign ship number, shield type, computer, drive (a fixed drive by side for the monsters without
+  one), base speed, hull class, installed and damaged specials, the eight weapon slots (count, arc, modifiers, ammunition:
+  0 for kind 2, the weapon table's value for the other kinds but missiles, x count for weapon 0x21), every special slot
+  working, crew level, the officer when available, marines for warships of sides below 9 (by hull class, doubled when one of two bit-field tests holds and the other not; the
+  fields are not named yet), structure and armour from the campaign ship's damage words, the design picture (0x2B for hull class 5 of an
+  empire), internal space and its damage, shield maximum (combat.md, 0x494a8) on all four facings, the special devices
+  (0x4c9f6)). A defender with the net technology at its star may end the battle at once (0x3868f).
+- **No battle** when every defender ship is a non-warship, there is no net, it is not the extra star and the colony (if
+  any) has no defences: the attacker wins (result 1) without the screen.
+- **Defender:** at the extra star its fleet and planet; else its ships sorted and loaded the same way, then the colony
+  (`tactical_load_colony` 0x4a9e9 / 0x4aa36 with the orbital bases 0x4bbd5); the best point-defence and bomb weapons of
+  both sides for their fighters, the ordnance percentages, the pictures, the special devices of every record.
+- **Deployment** (`tactical_deploy_ships` 0x49043): the planet slot at x 0x41 (the human or network attacker's view) or 10,
+  y 0x22, hull class 100 while the records are sorted by size (records without a drive, the bases, first), then 3. Ships
+  without a drive go next to the planet; the attacker's ships fill columns from one side (x 0x19 or 0x37 by the viewer),
+  the defender's from the other, down from y 0x22 alternately upwards and downwards by their size in cells (1, 2, 3 or 4
+  for hull classes 0, 1..2, 3..5 and above), a new column three cells further once a column is full (y beyond 0x40 or
+  below 4); a defender cell is taken only where the ship fits (0x48f49). Facing: 0 for the viewer's side, 8 for the other.
+  So the **deployment depends on which empire is the viewer** (the current player).
+- **After the loop:** the colony population lost, `tactical_end_of_combat` (0x4b184: the records written back to the
+  campaign ships with `tactical_unload_ship` 0x4b9e1, captured ships, destroyed ones, retreats, officers, colony damage
+  and the result box), the monster updates, the screen restored; result 666 (nobody left) becomes 0.
+
+Port plan: the set-up as one function from the campaign tables to a `TacticalState` (with the viewer as an argument),
+checked against the set-up the reference executor's capture holds and against the original's set-up routines run in
+the routine oracle on save variants (as the battle search of [`turn-sequence.md`](turn-sequence.md) section 9); then
+the end of combat on the campaign tables, so `TurnHooks::tactical_battle` can default to the C++ AUTO battle.
+
