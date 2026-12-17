@@ -29,6 +29,7 @@ import economy as E  # noqa: E402
 
 HULLS = ("fr", "ds", "cr", "bb", "ti", "h5")
 TREATY = 0x627
+CONTACT = 0x584      # per player: byte per other empire, non-zero = met (recomputed every turn)
 
 
 def snapshot(path):
@@ -71,12 +72,13 @@ def snapshot(path):
         moving += mode in (1, 2)
     wars = sum(1 for a in range(n) for b in range(a + 1, n)
                if g.players.u8(a, TREATY + b) >= 4 or g.players.u8(b, TREATY + a) >= 4)
-    return {"date": struct.unpack_from("<I", raw, 0x29)[0], "col": colonies, "war": wars, "mov": moving,
+    contacts = sum(1 for a in ai for b in range(n) if b != a and g.players.u8(a, CONTACT + b))
+    return {"cont": contacts, "date": struct.unpack_from("<I", raw, 0x29)[0], "col": colonies, "war": wars, "mov": moving,
             "mon": monsters, "queued": queued, "classes": classes, "keys": keys, "ai": len(ai)}
 
 
 def table(snaps):
-    print("turn  date   ai  col war mov | " + " ".join(f"{h:>3}" for h in HULLS) + " col.sh oth | que new(wars) mon")
+    print("turn  date   ai  col war cont mov | " + " ".join(f"{h:>3}" for h in HULLS) + " col.sh oth | que new(wars) mon")
     prev = None
     totals = {"new": 0, "newwar": 0}
     for t, s in enumerate(snaps):
@@ -88,7 +90,7 @@ def table(snaps):
         newwar = 0 if prev is None else max(0, s["war"] - prev["war"])
         totals["new"] += new
         totals["newwar"] += newwar
-        print(f"{t:4d} {s['date']:6d} {s['ai']:3d} {s['col']:4d} {s['war']:3d} {s['mov']:3d} | "
+        print(f"{t:4d} {s['date']:6d} {s['ai']:3d} {s['col']:4d} {s['war']:3d} {s['cont']:4d} {s['mov']:3d} | "
               + " ".join(f"{c[h]:3d}" for h in HULLS) + f" {c['colship']:6d} {c['other']:3d} | {s['queued']:3d} {new:3d} ({newwar}) {s['mon']:3d}")
         prev = s
     print(f"sum of new ships {totals['new']}, new war pairs {totals['newwar']} "
