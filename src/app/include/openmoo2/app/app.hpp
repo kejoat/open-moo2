@@ -14,6 +14,7 @@
 #include <vector>
 
 #include "openmoo2/app/options.hpp"
+#include "openmoo2/audio/game_audio.hpp"
 #include "openmoo2/audio/stream.hpp"
 #include "openmoo2/core/comfort_settings.hpp"
 #include "openmoo2/core/expected.hpp"
@@ -105,6 +106,8 @@ struct Session {
     // Called after a turn end in which the end-of-game checks found the game over (docs/re/council.md section 6). The
     // score screen and the end clips are not ported: without a hook the program only logs it and the turns go on.
     std::function<void(const GameEnd&)> game_over_hook{};
+    // Sound effects that game actions asked for (a turn end): the main loop plays and clears them every frame (#206).
+    std::vector<audio::Effect> pending_effects{};
     std::uint16_t viewer = 0;  // the player the screens show the game for
     // The game's mode and the trusted sidecar of the loaded save: a save without sidecar (or with a stale or broken
     // one) is Classic. Set by open_galaxy_map; a game without a save starts in the mode of the command line.

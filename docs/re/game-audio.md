@@ -1,0 +1,105 @@
+# In-game music and sound effects
+
+Status 2026-12-17 (issue #206). Formats: [`formats/lbx-sound.md`](formats/lbx-sound.md). Own wording, no audio data.
+Marks: **verified** = observed in the running original 1.31 (English install, headless DOSBox, memory read over the
+REST API); **static** = read from the disassembly (call sites, constants), not yet observed running; **hypothesis** =
+guess from names of the calling routines or from the pattern. Code: `src/audio/` (decisions), `src/app/src/game_sound.*`
+(playback), tests `tests/audio/game_audio_test.cpp`.
+
+## The original's music player
+
+One music routine takes a track number and a follow-up code. Tracks 1-100 are entries of the streamed archive,
+101 and up are entry `track - 100` of the HD streamed archive (*static*, also [`lbx-sound.md`](formats/lbx-sound.md)).
+
+- Track state (data): current track number (0xFFFF = none), requested track, follow-up code and a small state machine
+  (*static*). When the requested track differs from the one playing, the old one fades out (a 30 unit fade), the new
+  one starts. Follow-up code **-1** = the track loops; **-2** = the track plays once, then a random background track
+  (1 + random 3) starts; any other value = a second track that starts when the first ended (unused by the call sites
+  seen).
+- **Background music** (separate routine): fades out, picks a random track 1-3 of the streamed archive, loops it. It is
+  not restarted when a background track (1-3) is already playing (*static*). **Verified** 2026-12-17: at the main menu
+  the current-track variable holds 3 (the choice is random per start; an earlier run showed 2).
+- **Combat music**: random track 4-6, looped (*static*).
+- **Stop**: fade out and clear the track variable (used when the music is switched off).
+- **Music on/off**: the options hold a music volume 0..155 (stored as 0..100 % after scaling) and an on/off flag; a
+  value of **5 % or less is off** (music stopped, flag cleared); above 5 % the music starts if it was off and the
+  volume is applied (*static*; defaults after a fresh start **verified**: music flag 1, volume 50, effects flag 1,
+  volume 50 on the 0..100 scale). The effects have the same pair (volume <= 5 = off).
+
+## Which music plays where
+
+| Situation | Track | Loop | After | Mark |
+|---|---|---|---|---|
+| Start of the program, main menu, new-game screens, galaxy map, colony, lists: the everyday screens | random 1-3 | yes | - | *static*, main menu **verified** |
+| After every video clip (intro, ending) | background (random 1-3) | yes | - | *static*; the video player stops the music first |
+| Tactical combat | random 4-6 | yes | background again on leaving | *static* |
+| Ship design screen | 8 | yes | background | *static* |
+| Ground combat (colony fight) | 10 | yes | background | *static* |
+| Technology / science screen (tech chosen, tech stolen or captured) | HD 17 (117) | no | random background | *static* |
+| Random event screen | HD 18 (118) | yes | background after | *static* |
+| Galactic council screen | HD 19 (119) | yes | background after | *static* |
+| Antaran room screen | HD 20 (120) | yes | background after | *static* |
+| Diplomacy screen | HD 1-16: theme of the other empire | yes | background after | *static* |
+
+Diplomacy theme (*static*): when a diplomacy session is prepared the game stores `race index + 1` of the other empire
+(HD tracks 1-13 for the 13 standard races) and a random generic theme `13 + random(3)` (HD 14-16, hypothesis: the
+random value is 1..3). Which of the two plays is chosen by a flag of the contact (hypothesis: the generic one for an
+empire without a standard race). The theme starts when the diplomacy screen draws its first frame and is the same for
+the whole conversation; leaving the screen starts background music again.
+
+Where the remake has no screen yet (events, council, Antaran room, ground combat) the cues exist in
+`audio::MusicCue` and are tested, but nothing asks for them.
+
+## Sound effects
+
+One play routine takes the SOUND archive **entry number** and starts the whole WAV on a free voice of the sound
+library; the library keeps a 33 slot cache of read entries (*verified* 2026-12-13, see lbx-sound.md). The game-level
+wrapper skips the sound when the effects flag is off. The field system plays a sound whenever a screen field is
+clicked: every field record carries its own sound number, given when the field is created (*static*; of the field
+creation calls with a constant: 41 on about 100 of them (area fields), 40 on the button fields, 0 = none on about 60).
+
+| Entry | Role | Mark |
+|---|---|---|
+| 41 | default field click; also selecting a ship or a star on the galaxy map | *static* |
+| 40 | button field click | *static* |
+| 51 | start of a turn for a human player; also on entering the colony action handler and the combat result popups | *static* role, "new turn" wiring = hypothesis |
+| 54 | main menu button animation (two call sites) | *static* |
+| 24, 30 | ship explosion (the hull class picks one of them); 24 also the bomb drop and its hits | *static*, which hull = hypothesis |
+| 63 | ship destroyed effect | *static* |
+| 38 (and 42) | beam hits a shield (42 when a flag is set); 38 also a hit on a reflecting defence | *static* |
+| 28, 29 | beam weapon fire | *static* |
+| 32 | missile launch; also bomb hit | *static* |
+| 31 | ship engine start; also next-action pick of a ground unit | *static* |
+| 55 | teleporting ship | *static* |
+| 67 | boarding / capture resolution | *static* |
+| 52 | retreating ship | *static* |
+| 57, 58 | colony landing screen | *static* |
+| 3, 4, 8, 10, 11, 20, 25, 27, 47, 68 | special combat effects (about ten different ship specials) | *static*, per-special mapping not worked out |
+
+Entries in `audio::Effect` are the ones with a known role. A sound is **not** tied to a language: all five 1.31
+installs hold the same 68 entries.
+
+## Voices
+
+There are no spoken lines: SOUND.LBX holds only effects, the streamed archives only music, and no other routine loads a
+sound archive (*static*). The speech of the game lives in the video clips (played with the clip's own sound by the video
+player, volume setting "effects"). The comfort setting `voice_volume` therefore stays without effect until a voice
+source exists.
+
+## The remake
+
+- `audio::GameAudio` decides, `audio::AudioBackend` plays: `GameSound` (app) loads the entry from the player's data
+  (`STREAM`, `STREAMHD`, `SOUND` archives; a missing archive or entry only logs at debug level), feeds a
+  `VolumeSink` per voice and keeps the music one second ahead; four effect voices, a free one is taken first.
+- Volumes: the music sink follows `music_volume`, the four effect sinks follow `effects_volume`, both live from the
+  settings screen. Music volume 0 = off (the original's 5 % cut-off is not copied; the request is remembered and
+  applied when the volume rises).
+- `--mute`, headless runs and the tests' `OPENMOO2_MUTE` use silent sinks; the music clock is simulated from the
+  screen ticks so that a one-shot track still ends and its follow-up starts. Every decision is logged at info level
+  (`audio` module: `music: cue ... -> track N`, `effect: ... (entry N)`), which is what headless checks read.
+- Screens choose the music by their name (`audio::cue_for_screen`); popups keep the current music; the diplomacy screen
+  gives the other empire's theme through `ui::Screen::music_theme`. A left click on any screen except a video plays the
+  field click (entry 41); ending a turn plays entry 51 (hypothesis for the role).
+- Classic and Remake alike. Not done yet: per-field sounds (only the default click), combat effects (the tactical
+  screen has no animations yet), loading the archives lazily by entry (an archive is read whole on first use: about
+  29 MB for the first music, 22 MB for the HD tracks).

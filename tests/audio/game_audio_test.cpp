@@ -1,0 +1,178 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+// Which music plays where and which effect on which action (#206), with a recording backend instead of a sound card.
+#include "openmoo2/audio/game_audio.hpp"
+
+#include <catch2/catch_test_macros.hpp>
+#include <string>
+#include <vector>
+
+using namespace openmoo2;
+using audio::Effect;
+using audio::MusicCue;
+
+namespace {
+// Records what would play. `track_ticks`: a one-shot track sounds for that many ticks; loops sound until replaced.
+class Recorder final : public audio::AudioBackend {
+public:
+    std::vector<std::string> log;
+    std::vector<int> started;
+    int remaining = 0;
+    bool looping = false;
+    bool playing = false;
+    int one_shot_ticks = 3;
+    bool fail = false;
+
+    bool start_music(audio::TrackId track, bool loop) override {
+        log.push_back("music " + std::to_string(track) + (loop ? " loop" : " once"));
+        started.push_back(track);
+        if (fail) {
+            return false;
+        }
+        playing = true;
+        looping = loop;
+        remaining = one_shot_ticks;
+        return true;
+    }
+    void stop_music() override {
+        log.emplace_back("stop");
+        playing = false;
+    }
+    bool music_playing() const override { return playing; }
+    bool play_effect(std::uint8_t entry) override {
+        log.push_back("effect " + std::to_string(entry));
+        return true;
+    }
+    void tick() override {
+        if (playing && !looping && --remaining <= 0) {
+            playing = false;
+        }
+    }
+};
+
+unsigned pick_second(unsigned n) {
+    return n > 1 ? 1U : 0U;
+}
+}  // namespace
+
+TEST_CASE("game audio: tracks of the cues", "[audio]") {
+    const auto pick = [](unsigned n) { return n - 1; };  // the last of every choice
+    CHECK(audio::plan_music(MusicCue::background, 0, pick)->track == 3);
+    CHECK(audio::plan_music(MusicCue::combat, 0, pick)->track == 6);
+    CHECK(audio::plan_music(MusicCue::ship_design, 0, pick)->track == 8);
+    CHECK(audio::plan_music(MusicCue::ground_combat, 0, pick)->track == 10);
+    CHECK(audio::plan_music(MusicCue::science, 0, pick)->track == 117);
+    CHECK_FALSE(audio::plan_music(MusicCue::science, 0, pick)->loop);
+    CHECK(audio::plan_music(MusicCue::science, 0, pick)->then_background);
+    CHECK(audio::plan_music(MusicCue::event, 0, pick)->track == 118);
+    CHECK(audio::plan_music(MusicCue::council, 0, pick)->track == 119);
+    CHECK(audio::plan_music(MusicCue::antaran_room, 0, pick)->track == 120);
+    CHECK(audio::plan_music(MusicCue::diplomacy, 5, pick)->track == 105);
+    CHECK(audio::plan_music(MusicCue::diplomacy, 0, pick)->track == 116);  // a generic theme 14-16
+    CHECK_FALSE(audio::plan_music(MusicCue::silence, 0, pick).has_value());
+    CHECK(audio::track_entry(105) == 5);
+    CHECK(audio::track_entry(8) == 8);
+    CHECK(audio::is_hd_track(101));
+    CHECK_FALSE(audio::is_hd_track(100));
+}
+
+TEST_CASE("game audio: screens choose the cue", "[audio]") {
+    CHECK(audio::cue_for_screen("main-menu") == MusicCue::background);
+    CHECK(audio::cue_for_screen("galaxy-map") == MusicCue::background);
+    CHECK(audio::cue_for_screen("colony") == MusicCue::background);
+    CHECK(audio::cue_for_screen("tactical") == MusicCue::combat);
+    CHECK(audio::cue_for_screen("audience") == MusicCue::diplomacy);
+    CHECK(audio::cue_for_screen("ship-design") == MusicCue::ship_design);
+    CHECK(audio::cue_for_screen("video") == MusicCue::silence);
+    CHECK_FALSE(audio::cue_for_screen("settings").has_value());
+    CHECK_FALSE(audio::cue_for_screen("star-system-popup").has_value());
+    CHECK_FALSE(audio::cue_for_screen("no-such-screen").has_value());
+}
+
+TEST_CASE("game audio: music follows the screens, popups keep it", "[audio]") {
+    Recorder rec;
+    audio::GameAudio game(rec, pick_second);
+    game.request_music(MusicCue::background);
+    REQUIRE(rec.log.size() == 1);
+    CHECK(rec.log[0] == "music 2 loop");       // pick_second -> the second of the three
+    game.request_music(MusicCue::background);  // same cue: nothing
+    CHECK(rec.log.size() == 1);
+    game.request_music(MusicCue::combat);
+    CHECK(rec.log.back() == "music 5 loop");
+    game.request_music(MusicCue::background);  // back from the battle: a new background track
+    CHECK(rec.log.back() == "music 2 loop");
+    CHECK(rec.log.size() == 3);
+    game.request_music(MusicCue::silence);  // a video
+    CHECK(rec.log.back() == "stop");
+    game.request_music(MusicCue::background);
+    CHECK(rec.log.back() == "music 2 loop");
+    CHECK(game.current_track() == 2);
+}
+
+TEST_CASE("game audio: a one-shot track is followed by background music", "[audio]") {
+    Recorder rec;
+    audio::GameAudio game(rec, pick_second);
+    game.request_music(MusicCue::science);
+    CHECK(rec.log.back() == "music 117 once");
+    game.tick();
+    game.tick();
+    CHECK(rec.log.size() == 1);  // still sounding
+    game.tick();
+    game.tick();
+    REQUIRE(rec.log.size() == 2);
+    CHECK(rec.log.back() == "music 2 loop");
+    game.request_music(MusicCue::science);  // the screen is still the same: the jingle does not repeat
+    game.tick();
+    CHECK(rec.log.size() == 2);
+    game.request_music(MusicCue::background);  // leaving the screen keeps the running background track
+    CHECK(rec.log.size() == 2);
+}
+
+TEST_CASE("game audio: diplomacy theme per empire", "[audio]") {
+    Recorder rec;
+    audio::GameAudio game(rec, pick_second);
+    game.request_music(MusicCue::diplomacy, 4);
+    CHECK(rec.log.back() == "music 104 loop");
+    game.request_music(MusicCue::diplomacy, 4);
+    CHECK(rec.log.size() == 1);
+    game.request_music(MusicCue::diplomacy, 9);  // another empire
+    CHECK(rec.log.back() == "music 109 loop");
+}
+
+TEST_CASE("game audio: volume 0 switches the music off and on again", "[audio][settings]") {
+    Recorder rec;
+    audio::GameAudio game(rec, pick_second);
+    game.set_volumes(0, 100);
+    game.request_music(MusicCue::combat);
+    CHECK(rec.log.empty());  // remembered only
+    game.set_volumes(40, 100);
+    REQUIRE(rec.log.size() == 1);
+    CHECK(rec.log.back() == "music 5 loop");
+    game.set_volumes(0, 100);
+    CHECK(rec.log.back() == "stop");
+    CHECK(game.current_track() == 0);
+}
+
+TEST_CASE("game audio: effects by SOUND.LBX entry and the effects volume", "[audio]") {
+    Recorder rec;
+    audio::GameAudio game(rec);
+    game.effect(Effect::click);
+    game.effect(Effect::button);
+    game.effect(Effect::new_turn);
+    CHECK(rec.log == std::vector<std::string>{"effect 41", "effect 40", "effect 51"});
+    game.set_volumes(100, 0);
+    game.effect(Effect::click);
+    CHECK(rec.log.size() == 3);  // effects off
+    CHECK(audio::effect_entry(Effect::main_menu_button) == 54);
+    CHECK(audio::effect_name(Effect::teleport) == "teleport");
+}
+
+TEST_CASE("game audio: a track that cannot be played is no error", "[audio]") {
+    Recorder rec;
+    rec.fail = true;
+    audio::GameAudio game(rec, pick_second);
+    game.request_music(MusicCue::background);
+    CHECK(game.current_track() == 0);
+    game.request_music(MusicCue::background);
+    CHECK(rec.started.size() == 1);  // no retry storm
+}

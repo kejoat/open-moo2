@@ -55,6 +55,8 @@ which fits the screens where they were triggered.
   [`lbx-text.md`](lbx-text.md)). There are no MIDI or XMIDI tracks in any LBX; this replaces the older survey note
   that music lived in `.MDI` files.
 
+Which track plays on which screen and which effect on which action: [`../game-audio.md`](../game-audio.md) (#206).
+
 ## Remake hints
 
 - Decode with any WAV reader; take the sound by entry number; read the music from the streamed archives by track number

@@ -1,0 +1,259 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+#include "openmoo2/audio/game_audio.hpp"
+
+#include <array>
+#include <memory>
+#include <utility>
+
+#include "openmoo2/core/log.hpp"
+
+namespace openmoo2::audio {
+namespace {
+
+constexpr TrackId kBackgroundFirst = 1;  // STREAM.LBX 1-3
+constexpr TrackId kBackgroundCount = 3;
+constexpr TrackId kCombatFirst = 4;  // STREAM.LBX 4-6
+constexpr TrackId kCombatCount = 3;
+constexpr TrackId kShipDesignTrack = 8;     // STREAM.LBX 8
+constexpr TrackId kGroundCombatTrack = 10;  // STREAM.LBX 10
+constexpr TrackId kScienceTrack = 117;      // STREAMHD.LBX 17
+constexpr TrackId kEventTrack = 118;        // STREAMHD.LBX 18
+constexpr TrackId kCouncilTrack = 119;      // STREAMHD.LBX 19
+constexpr TrackId kAntaranTrack = 120;      // STREAMHD.LBX 20
+constexpr int kThemeFirst = 1;              // STREAMHD.LBX 1-13 = race themes, 14-16 = generic themes
+constexpr int kThemeLast = 16;
+
+struct EffectInfo {
+    std::uint8_t entry;
+    std::string_view name;
+};
+// Entry numbers of SOUND.LBX as the original's call sites pass them (docs/re/game-audio.md).
+constexpr std::array<EffectInfo, 15> kEffects{{
+    {41, "click"},
+    {40, "button"},
+    {51, "new-turn"},
+    {54, "main-menu-button"},
+    {41, "select-ship-or-star"},
+    {24, "explosion-small"},
+    {30, "explosion-large"},
+    {38, "beam-hit-shield"},
+    {32, "missile-launch"},
+    {31, "engine-start"},
+    {55, "teleport"},
+    {67, "boarding"},
+    {52, "retreat"},
+    {58, "colony-landing"},
+    {0, "?"},
+}};
+
+[[nodiscard]] std::function<unsigned(unsigned)> default_pick(std::uint32_t seed) {
+    auto state = std::make_shared<std::uint32_t>(seed == 0 ? 1U : seed);
+    return [state](unsigned n) -> unsigned {
+        *state = *state * 1664525U + 1013904223U;
+        return n == 0 ? 0U : (*state >> 8) % n;
+    };
+}
+
+[[nodiscard]] bool is_background_track(TrackId t) noexcept {
+    return t >= kBackgroundFirst && t < kBackgroundFirst + kBackgroundCount;
+}
+
+}  // namespace
+
+std::uint8_t effect_entry(Effect e) noexcept {
+    const auto i = static_cast<std::size_t>(e);
+    return i < kEffects.size() ? kEffects[i].entry : std::uint8_t{0};
+}
+
+std::string_view effect_name(Effect e) noexcept {
+    const auto i = static_cast<std::size_t>(e);
+    return i < kEffects.size() ? kEffects[i].name : std::string_view{"?"};
+}
+
+std::string_view cue_name(MusicCue c) noexcept {
+    switch (c) {
+        case MusicCue::silence:
+            return "silence";
+        case MusicCue::background:
+            return "background";
+        case MusicCue::combat:
+            return "combat";
+        case MusicCue::ship_design:
+            return "ship-design";
+        case MusicCue::ground_combat:
+            return "ground-combat";
+        case MusicCue::science:
+            return "science";
+        case MusicCue::event:
+            return "event";
+        case MusicCue::council:
+            return "council";
+        case MusicCue::antaran_room:
+            return "antaran-room";
+        case MusicCue::diplomacy:
+            return "diplomacy";
+    }
+    return "?";
+}
+
+std::optional<MusicPlan> plan_music(MusicCue cue, int theme, const std::function<unsigned(unsigned)>& pick) {
+    switch (cue) {
+        case MusicCue::silence:
+            return std::nullopt;
+        case MusicCue::background:
+            return MusicPlan{static_cast<TrackId>(kBackgroundFirst + pick(kBackgroundCount)), true, false};
+        case MusicCue::combat:
+            return MusicPlan{static_cast<TrackId>(kCombatFirst + pick(kCombatCount)), true, false};
+        case MusicCue::ship_design:
+            return MusicPlan{kShipDesignTrack, true, false};
+        case MusicCue::ground_combat:
+            return MusicPlan{kGroundCombatTrack, true, false};
+        case MusicCue::science:
+            return MusicPlan{kScienceTrack, false, true};
+        case MusicCue::event:
+            return MusicPlan{kEventTrack, true, false};
+        case MusicCue::council:
+            return MusicPlan{kCouncilTrack, true, false};
+        case MusicCue::antaran_room:
+            return MusicPlan{kAntaranTrack, true, false};
+        case MusicCue::diplomacy: {
+            // No known theme (0 or out of range): one of the three generic themes, as the original does for an empire
+            // without a standard race.
+            const int t = theme >= kThemeFirst && theme <= kThemeLast ? theme : static_cast<int>(14 + pick(3));
+            return MusicPlan{static_cast<TrackId>(kFirstHdTrack - 1 + t), true, false};
+        }
+    }
+    return std::nullopt;
+}
+
+std::optional<MusicCue> cue_for_screen(std::string_view name) noexcept {
+    constexpr std::array<std::string_view, 17> kBackground{"main-menu",
+                                                           "new-game-options",
+                                                           "race-select",
+                                                           "ruler-name",
+                                                           "home-star-prompt",
+                                                           "banner-select",
+                                                           "custom-race",
+                                                           "rules",
+                                                           "galaxy-map",
+                                                           "colony",
+                                                           "colonies-list",
+                                                           "planets-list",
+                                                           "fleets",
+                                                           "fleet-panel",
+                                                           "build",
+                                                           "races",
+                                                           "report"};
+    for (const std::string_view n : kBackground) {
+        if (n == name) {
+            return MusicCue::background;
+        }
+    }
+    if (name == "leaders") {
+        return MusicCue::background;
+    }
+    if (name == "video") {
+        return MusicCue::silence;
+    }
+    if (name == "tactical") {
+        return MusicCue::combat;
+    }
+    if (name == "ship-design") {
+        return MusicCue::ship_design;
+    }
+    if (name == "audience") {
+        return MusicCue::diplomacy;
+    }
+    if (name == "research-box") {
+        return MusicCue::science;
+    }
+    return std::nullopt;  // popups and boxes (star-system-popup, confirm-box, notice-box, settings): music goes on
+}
+
+GameAudio::GameAudio(AudioBackend& backend, std::uint32_t seed) : backend_(backend), pick_(default_pick(seed)) {}
+
+GameAudio::GameAudio(AudioBackend& backend, std::function<unsigned(unsigned)> pick)
+    : backend_(backend), pick_(std::move(pick)) {}
+
+void GameAudio::set_volumes(int music_percent, int effects_percent) {
+    const bool was_on = music_ > 0;
+    music_ = music_percent < 0 ? 0 : (music_percent > 100 ? 100 : music_percent);
+    effects_ = effects_percent < 0 ? 0 : (effects_percent > 100 ? 100 : effects_percent);
+    if (was_on && music_ == 0) {
+        if (track_ != 0) {
+            backend_.stop_music();
+        }
+        track_ = 0;
+        pending_follow_ = false;
+    } else if (!was_on && music_ > 0) {
+        const MusicCue wanted = requested_;
+        requested_ = MusicCue::silence;  // forces the cue to be applied again
+        request_music(wanted, theme_);
+    }
+}
+
+void GameAudio::start(const MusicPlan& plan, MusicCue cue) {
+    if (cue_ == cue && track_ == plan.track && backend_.music_playing()) {
+        return;
+    }
+    OPENMOO2_LOG_INFO("audio", "music: cue {} -> track {}{}", cue_name(cue), plan.track, plan.loop ? " (loop)" : "");
+    if (backend_.start_music(plan.track, plan.loop)) {
+        track_ = plan.track;
+    } else {
+        track_ = 0;
+        OPENMOO2_LOG_DEBUG("audio", "music track {} not available", plan.track);
+    }
+    cue_ = cue;
+    pending_follow_ = plan.then_background && track_ != 0;
+}
+
+void GameAudio::request_music(MusicCue cue, int theme) {
+    if (cue == requested_ && (cue != MusicCue::diplomacy || theme == theme_)) {
+        return;
+    }
+    requested_ = cue;
+    theme_ = theme;
+    if (music_ == 0) {
+        return;  // remembered, applied when the music volume rises above 0
+    }
+    if (cue == MusicCue::silence) {
+        backend_.stop_music();
+        OPENMOO2_LOG_INFO("audio", "music: stopped");
+        track_ = 0;
+        cue_ = MusicCue::silence;
+        pending_follow_ = false;
+        return;
+    }
+    if (cue == MusicCue::background && cue_ == MusicCue::background && is_background_track(track_) &&
+        backend_.music_playing()) {
+        return;  // the running background track is kept
+    }
+    if (const auto plan = plan_music(cue, theme, pick_)) {
+        start(*plan, cue);
+    }
+}
+
+void GameAudio::effect(Effect e) {
+    if (effects_ == 0) {
+        return;
+    }
+    const std::uint8_t entry = effect_entry(e);
+    if (entry == 0) {
+        return;
+    }
+    OPENMOO2_LOG_INFO("audio", "effect: {} (entry {})", effect_name(e), entry);
+    backend_.play_effect(entry);
+}
+
+void GameAudio::tick() {
+    backend_.tick();
+    if (pending_follow_ && music_ > 0 && !backend_.music_playing()) {
+        pending_follow_ = false;
+        if (const auto plan = plan_music(MusicCue::background, 0, pick_)) {
+            start(*plan, MusicCue::background);
+        }
+    }
+}
+
+}  // namespace openmoo2::audio

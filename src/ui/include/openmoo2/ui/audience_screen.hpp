@@ -116,6 +116,8 @@ public:
     Transition handle(const InputEvent& event) override;
     Transition tick() override;
     void draw(Surface& surface) override;
+    // The theme of the other empire's race (standard races 0..12 = themes 1..13; any other race has none).
+    [[nodiscard]] int music_theme() const noexcept override { return view_.race < 13 ? view_.race + 1 : 0; }
 
     [[nodiscard]] const AudienceState& state() const noexcept { return state_; }
     void set_handlers(AudienceHandlers handlers) { handlers_ = std::move(handlers); }
