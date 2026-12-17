@@ -1,0 +1,320 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+// Diplomacy commands (docs/re/diplomacy-actions.md, issue #190) on a small hand-made state: treaty proposals, ending
+// treaties, declaring war, surrender, the ignore and spy-mode buttons, their refusals and the text form. The parity
+// with the original is the data-gated commands_diplomacy_parity_test.cpp.
+#include <catch2/catch_test_macros.hpp>
+#include <filesystem>
+
+#include "openmoo2/content/rule_set.hpp"
+#include "openmoo2/sim/commands.hpp"
+#include "openmoo2/sim/diplomacy.hpp"
+
+using namespace openmoo2;
+using namespace openmoo2::sim;
+
+namespace {
+
+TurnRules classic_rules() {
+    const auto file =
+        content::load_rule_set(std::filesystem::path(OPENMOO2_SOURCE_DIR) / "data" / "rules", content::kClassicRuleSet);
+    REQUIRE(file.has_value());
+    auto rules = TurnRules::from_rule_file(*file);
+    REQUIRE(rules.has_value());
+    return *rules;
+}
+
+constexpr int kHuman = 0;
+constexpr int kAi = 1;
+constexpr int kThird = 2;
+
+// A human empire (0), two AI empires (1, 2), no colonies; the human has met both and has a friendly standing with
+// empire 1 (reputation, attitude and opinion all high), so its proposals are accepted whatever the dice say.
+TurnState diplomacy_state() {
+    TurnState s;
+    for (int l = 0; l < kLeaderSlotCount; ++l) {
+        s.leaders.w8(l, 0x3A, 0xFF);
+    }
+    for (int c = 0; c < kColonySlotCount; ++c) {
+        s.colonies.w8(c, 0, 0xFF);
+    }
+    s.num_players = 3;
+    s.players.w8(kHuman, dip::kCtl, 100);
+    s.players.w8(kAi, dip::kCtl, 1);
+    s.players.w8(kThird, dip::kCtl, 1);
+    s.players.w8(kAi, dip::kPers, 2);
+    s.players.w8(kThird, dip::kPers, 2);
+    for (const int ai : {kAi, kThird}) {
+        s.players.w8(kHuman, dip::kContact + ai, 1);
+        s.players.w8(ai, dip::kContact + kHuman, 1);
+    }
+    s.players.w32(kHuman, dip::kTreasury, 500);
+    s.players.w32(kAi, dip::kTreasury, 500);
+    for (int p = 0; p < 3; ++p) {
+        s.players.w16(p, 0x5A2, 6);  // the counters the treaty values scale with
+        s.players.w16(p, 0x5C4, 8);
+        for (int o = 0; o < 3; ++o) {
+            s.players.w8(p, dip::kPending + o, 0xFF);
+        }
+        s.players.w8(p, 0xE72, 0xFF);  // council vote: nobody
+    }
+    s.players.w8(kAi, dip::kRep + kHuman, 100);
+    s.players.w8(kAi, dip::kAtt + kHuman, 100);
+    s.players.w8(kAi, dip::kAttTarget + kHuman, 100);
+    s.rng = Rng(0x38C07AB4U);
+    return s;
+}
+
+void make_hostile(TurnState& s) {
+    s.players.w8(kAi, dip::kRep + kHuman, 0x9C);
+    s.players.w8(kAi, dip::kAtt + kHuman, 0x9C);
+    s.players.w8(kAi, dip::kAttTarget + kHuman, 0x9C);
+}
+
+Command cmd(auto order, int player = kHuman) {
+    return Command{.player = static_cast<PlayerId>(player), .order = std::move(order)};
+}
+
+}  // namespace
+
+TEST_CASE("diplomacy commands: text form round trip", "[commands][diplomacy]") {
+    const std::vector<Command> all{
+        cmd(ProposeTreaty{.other = 1, .kind = 7, .accept_counter = true}),
+        cmd(ProposeTreaty{.other = 3, .kind = 1}),
+        cmd(BreakTreaty{.other = 2, .which = 9}),
+        cmd(DeclareWar{.other = 1, .at_once = true}),
+        cmd(DeclareWar{.other = 4, .at_once = false}),
+        cmd(Surrender{.other = 5}),
+        cmd(ToggleIgnore{.other = 6}),
+        cmd(SetSpyMode{.other = 1, .mode = 2}),
+    };
+    for (const Command& c : all) {
+        const std::string text = to_text(c);
+        const auto back = parse_command(text);
+        REQUIRE(back.has_value());
+        CHECK(*back == c);
+        CHECK(to_text(*back) == text);
+    }
+    CHECK(to_text(all[0]) == "propose 0 1 7 1");
+    CHECK(to_text(all[4]) == "war 0 4 0");
+    CHECK(!parse_command("propose 0 1 7").has_value());
+    CHECK(!parse_command("break 0 9 7").has_value());
+    CHECK(!parse_command("propose 0 1 7 2").has_value());
+    CHECK(!parse_command("spy-mode 0 1").has_value());
+}
+
+TEST_CASE("diplomacy commands: a trade treaty is accepted and signed", "[commands][diplomacy]") {
+    const TurnRules rules = classic_rules();
+    TurnState s = diplomacy_state();
+    const auto before = s.rng;
+    const CommandResult r = apply_command(s, rules, cmd(ProposeTreaty{.other = kAi, .kind = 7}));
+    REQUIRE(r.ok());
+    CHECK(r.answer == 1);
+    CHECK(r.reply == 0x85);
+    CHECK(r.offer_kind == 0);
+    CHECK(s.rng.seed() != before.seed());  // the answer drew numbers
+    for (const auto [p, q] : {std::pair{kHuman, kAi}, std::pair{kAi, kHuman}}) {
+        CHECK(s.players.u8(p, dip::kTrade + q) == 1);
+        CHECK(s.players.i16(p, 0x5A4 + 2 * q) == -3);  // min(6, 6) / 2, negated
+        CHECK(s.players.i16(p, 0x5B4 + 2 * q) == 3);   // government 0: factor 100
+        CHECK(s.players.u8(p, dip::kBond + q) > 0);
+    }
+    // the human's view of the empire: every component -10, the trade-side one -20 more
+    CHECK(s.players.i16(kHuman, dip::kRel0 + 0x00 + 2 * kAi) == -10);
+    CHECK(s.players.i16(kHuman, dip::kRel0 + 0x10 + 2 * kAi) == -30);
+    CHECK(s.players.i16(kHuman, dip::kRel0 + 0x20 + 2 * kAi) == -10);
+    CHECK(s.players.i16(kHuman, dip::kRel0 + 0x30 + 2 * kAi) == -10);
+    // the empire's own view fell by the answer's evaluation
+    CHECK(s.players.i16(kAi, dip::kRel0 + 0x20 + 2 * kHuman) == -10);
+    // the third empire was not touched
+    CHECK(s.players.u8(kThird, dip::kTrade + kHuman) == 0);
+    // asking again for the same treaty is not possible
+    const CommandResult again = apply_command(s, rules, cmd(ProposeTreaty{.other = kAi, .kind = 7}));
+    CHECK(again.refusal == CommandRefusal::not_possible);
+}
+
+TEST_CASE("diplomacy commands: research treaty, peace, pact and alliance change the records", "[commands][diplomacy]") {
+    const TurnRules rules = classic_rules();
+    {
+        TurnState s = diplomacy_state();
+        REQUIRE(apply_command(s, rules, cmd(ProposeTreaty{.other = kAi, .kind = 8})).answer == 1);
+        CHECK(s.players.u8(kHuman, dip::kResearch + kAi) == 1);
+        CHECK(s.players.u8(kAi, dip::kResearch + kHuman) == 1);
+        CHECK(s.players.i16(kHuman, 0x5C6 + 2 * kAi) == -4);
+        CHECK(s.players.i16(kHuman, 0x5D6 + 2 * kAi) == 2);  // government 0 gets half of the value 4
+    }
+    {
+        TurnState s = diplomacy_state();
+        const CommandResult r = apply_command(s, rules, cmd(ProposeTreaty{.other = kAi, .kind = 1}));
+        REQUIRE(r.ok());
+        CHECK(r.answer == 1);
+        CHECK(s.players.u8(kHuman, dip::kTreaty + kAi) == 1);
+        CHECK(s.players.u8(kAi, dip::kTreaty + kHuman) == 1);
+        CHECK(s.players.i16(kHuman, dip::kRel0 + 2 * kAi) == -30);  // component 0 for a pact
+        // the alliance needs the pact first and an attitude of 50; a modest reputation keeps the answer easy
+        s.players.w8(kAi, dip::kRep + kHuman, 0);
+        s.players.w16(kAi, dip::kRel0 + 2 * kHuman, 120);  // the empire's trust in the pair (component 0)
+        const CommandResult ally = apply_command(s, rules, cmd(ProposeTreaty{.other = kAi, .kind = 2}));
+        REQUIRE(ally.ok());
+        CHECK(ally.answer == 1);
+        CHECK(s.players.u8(kHuman, dip::kTreaty + kAi) == 2);
+    }
+    {
+        TurnState s = diplomacy_state();
+        CHECK(apply_command(s, rules, cmd(ProposeTreaty{.other = kAi, .kind = 2})).refusal ==
+              CommandRefusal::not_possible);
+        // peace only makes sense during a war
+        CHECK(apply_command(s, rules, cmd(ProposeTreaty{.other = kAi, .kind = 3})).refusal ==
+              CommandRefusal::not_possible);
+        s.players.w8(kHuman, dip::kTreaty + kAi, 4);
+        s.players.w8(kAi, dip::kTreaty + kHuman, 4);
+        s.players.w8(kAi, 0x717 + kHuman, 40);  // the war has lasted
+        const CommandResult r = apply_command(s, rules, cmd(ProposeTreaty{.other = kAi, .kind = 3}));
+        REQUIRE(r.ok());
+        if (r.answer == 1) {
+            CHECK(s.players.u8(kHuman, dip::kTreaty + kAi) == 3);
+        }
+    }
+}
+
+TEST_CASE("diplomacy commands: a hostile empire refuses and the penalties still apply", "[commands][diplomacy]") {
+    const TurnRules rules = classic_rules();
+    TurnState s = diplomacy_state();
+    make_hostile(s);
+    const CommandResult r = apply_command(s, rules, cmd(ProposeTreaty{.other = kAi, .kind = 7}));
+    REQUIRE(r.ok());
+    CHECK(r.answer == 0);
+    CHECK(r.offer_kind == 0);
+    CHECK(s.players.u8(kHuman, dip::kTrade + kAi) == 0);
+    CHECK(s.players.i16(kHuman, dip::kRel0 + 0x10 + 2 * kAi) == -30);
+}
+
+TEST_CASE("diplomacy commands: refusals leave the state untouched", "[commands][diplomacy]") {
+    const TurnRules rules = classic_rules();
+    TurnState s = diplomacy_state();
+    s.players.w8(kHuman, dip::kContact + kThird, 0);
+    const RecordTable players = s.players;
+    const auto seed = s.rng.seed();
+    const auto check = [&](const Command& c, CommandRefusal want) {
+        const CommandResult r = apply_command(s, rules, c);
+        CHECK(r.refusal == want);
+        CHECK(s.players.bytes() == players.bytes());
+        CHECK(s.rng.seed() == seed);
+    };
+    check(cmd(ProposeTreaty{.other = kThird, .kind = 7}), CommandRefusal::no_contact);
+    check(cmd(ProposeTreaty{.other = 5, .kind = 7}), CommandRefusal::unknown_player);
+    check(cmd(ProposeTreaty{.other = kHuman, .kind = 7}), CommandRefusal::unknown_player);
+    check(cmd(ProposeTreaty{.other = kAi, .kind = 4}), CommandRefusal::bad_proposal);
+    check(cmd(BreakTreaty{.other = kAi, .which = 7}), CommandRefusal::not_possible);
+    check(cmd(BreakTreaty{.other = kAi, .which = 3}), CommandRefusal::bad_proposal);
+    check(cmd(Surrender{.other = kThird}), CommandRefusal::no_contact);
+    check(cmd(SetSpyMode{.other = kAi, .mode = 3}), CommandRefusal::bad_proposal);
+    check(cmd(ProposeTreaty{.other = kAi, .kind = 7}, 5), CommandRefusal::unknown_player);
+    // a human on the other side (network game)
+    s.players.w8(kAi, dip::kCtl, 100);
+    const RecordTable humans = s.players;
+    CHECK(apply_command(s, rules, cmd(ProposeTreaty{.other = kAi, .kind = 7})).refusal == CommandRefusal::unsupported);
+    CHECK(s.players.bytes() == humans.bytes());
+}
+
+TEST_CASE("diplomacy commands: an empire at the bottom of relations will not talk", "[commands][diplomacy]") {
+    const TurnRules rules = classic_rules();
+    TurnState s = diplomacy_state();
+    s.players.w16(kHuman, dip::kRel0 + 0x20 + 2 * kAi, -150);
+    CHECK(apply_command(s, rules, cmd(ProposeTreaty{.other = kAi, .kind = 7})).refusal ==
+          CommandRefusal::will_not_talk);
+    TurnState total_war = diplomacy_state();
+    total_war.diplomacy.mode = 3;
+    CHECK(apply_command(total_war, rules, cmd(Surrender{.other = kAi})).refusal == CommandRefusal::will_not_talk);
+}
+
+TEST_CASE("diplomacy commands: ending treaties", "[commands][diplomacy]") {
+    const TurnRules rules = classic_rules();
+    {
+        TurnState s = diplomacy_state();
+        REQUIRE(apply_command(s, rules, cmd(ProposeTreaty{.other = kAi, .kind = 7})).answer == 1);
+        const CommandResult r = apply_command(s, rules, cmd(BreakTreaty{.other = kAi, .which = 7}));
+        REQUIRE(r.ok());
+        CHECK(s.players.u8(kHuman, dip::kTrade + kAi) == 0);
+        CHECK(s.players.u8(kAi, dip::kTrade + kHuman) == 0);
+        CHECK(r.reply == 0x9C);
+    }
+    {
+        TurnState s = diplomacy_state();
+        REQUIRE(apply_command(s, rules, cmd(ProposeTreaty{.other = kAi, .kind = 1})).answer == 1);
+        const CommandResult r = apply_command(s, rules, cmd(BreakTreaty{.other = kAi, .which = 1}));
+        REQUIRE(r.ok());
+        CHECK(s.players.u8(kHuman, dip::kTreaty + kAi) != 1);
+        CHECK((r.reply == 0x99 || r.reply == 0x9A));
+        // both sides remember that the human broke the agreement
+        CHECK(s.players.u8(kHuman, 0x727 + kAi) == 1);
+        CHECK(s.players.u8(kAi, 0x727 + kHuman) == 1);
+    }
+    {
+        TurnState s = diplomacy_state();
+        s.players.w16(kHuman, dip::kTribute + 2 * kAi, 1);
+        s.players.w16(kAi, dip::kTribute + 2 * kHuman, 0);
+        const CommandResult r = apply_command(s, rules, cmd(BreakTreaty{.other = kAi, .which = 9}));
+        REQUIRE(r.ok());
+        CHECK(s.players.i16(kHuman, dip::kTribute + 2 * kAi) == 0);
+        CHECK((r.reply == 0xAB || r.reply == 0xAC));
+    }
+}
+
+TEST_CASE("diplomacy commands: determinism", "[commands][diplomacy]") {
+    const TurnRules rules = classic_rules();
+    TurnState a = diplomacy_state();
+    TurnState b = diplomacy_state();
+    const Command c = cmd(ProposeTreaty{.other = kAi, .kind = 1});
+    const CommandResult ra = apply_command(a, rules, c);
+    const CommandResult rb = apply_command(b, rules, c);
+    CHECK(ra.reply == rb.reply);
+    CHECK(a.players.bytes() == b.players.bytes());
+    CHECK(a.rng.seed() == b.rng.seed());
+}
+
+TEST_CASE("diplomacy commands: war, surrender and the screen's buttons", "[commands][diplomacy]") {
+    const TurnRules rules = classic_rules();
+    {
+        TurnState s = diplomacy_state();
+        const CommandResult r = apply_command(s, rules, cmd(DeclareWar{.other = kAi, .at_once = true}));
+        REQUIRE(r.ok());
+        CHECK(s.players.u8(kHuman, dip::kTreaty + kAi) >= 4);
+        CHECK(s.players.u8(kAi, dip::kTreaty + kHuman) >= 4);
+        CHECK(r.reply == 0xA0);
+        // the war put the relations at the bottom: the empire does not talk any more
+        CHECK(apply_command(s, rules, cmd(DeclareWar{.other = kAi, .at_once = true})).refusal ==
+              CommandRefusal::will_not_talk);
+        // the screen's button needs no audience, but a war that runs cannot be declared again
+        CHECK(apply_command(s, rules, cmd(DeclareWar{.other = kAi, .at_once = false})).refusal ==
+              CommandRefusal::not_possible);
+    }
+    {
+        TurnState s = diplomacy_state();
+        REQUIRE(apply_command(s, rules, cmd(DeclareWar{.other = kAi, .at_once = false})).ok());
+        CHECK(s.players.u8(kHuman, dip::kPending + kAi) == 0);
+        CHECK(s.players.u8(kHuman, dip::kTreaty + kAi) == 0);
+    }
+    {
+        TurnState s = diplomacy_state();
+        REQUIRE(apply_command(s, rules, cmd(Surrender{.other = kAi})).ok());
+        CHECK(static_cast<std::int8_t>(s.players.u8(kHuman, 0xE72)) == kAi);
+        // serving somebody already: no second surrender
+        CHECK(apply_command(s, rules, cmd(Surrender{.other = kThird})).refusal == CommandRefusal::not_possible);
+    }
+    {
+        TurnState s = diplomacy_state();
+        REQUIRE(apply_command(s, rules, cmd(ToggleIgnore{.other = kThird})).ok());
+        CHECK(s.players.u8(kHuman, 0xE60) == (1 << kThird));
+        REQUIRE(apply_command(s, rules, cmd(ToggleIgnore{.other = kThird})).ok());
+        CHECK(s.players.u8(kHuman, 0xE60) == 0);
+    }
+    {
+        TurnState s = diplomacy_state();
+        s.players.w8(kHuman, 0xE57 + kAi, 5);
+        REQUIRE(apply_command(s, rules, cmd(SetSpyMode{.other = kAi, .mode = 2})).ok());
+        CHECK(s.players.u8(kHuman, 0xE57 + kAi) == (5 | (2 << 6)));
+        REQUIRE(apply_command(s, rules, cmd(SetSpyMode{.other = kAi, .mode = 0})).ok());
+        CHECK(s.players.u8(kHuman, 0xE57 + kAi) == 5);
+    }
+}
