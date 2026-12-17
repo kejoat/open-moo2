@@ -5,6 +5,9 @@
 #include "openmoo2/ui/audience_screen.hpp"
 
 #include <catch2/catch_test_macros.hpp>
+#include <optional>
+#include <string>
+#include <vector>
 
 using namespace openmoo2;
 
@@ -98,4 +101,155 @@ TEST_CASE("audience scene: a click or key skips the entrance, escape leaves", "[
     escape.type = ui::InputEvent::Type::key_down;
     escape.key = ui::Key::escape;
     CHECK(screen.handle(escape).kind == ui::Transition::Kind::pop);
+}
+
+namespace {
+
+// Art with the submenu texts and a few replies (no pictures); the view with the usable treaty entries.
+std::shared_ptr<const ui::AudienceArt> art_with_menus() {
+    auto a = std::make_shared<ui::AudienceArt>();
+    a->treaty_menu = {"propose", {"trade", "research", "peace", "pact", "alliance", "cancel"}};
+    a->break_menu = {"break", {"trade", "research", "tribute", "pact", "alliance", "cancel"}};
+    a->war_confirm = {"sure?", {"yes", "cancel"}};
+    a->surrender_confirm = {"sure?", {"yes", "cancel"}};
+    a->counter_menu = {"think", {"agree", "forget"}};
+    a->replies = {{0x82, "leave"}, {0x83, "pact signed"}, {0x85, "trade signed"}, {0x8A, "no"}, {0xAA, "pay 400"}};
+    return a;
+}
+
+sim::AudienceView talking_view() {
+    sim::AudienceView v = view();
+    v.viewer = 0;
+    v.empire = 2;
+    v.enabled = {true, true, true, true, true, true, true, true};
+    v.treaty_enabled = {true, true, false, true, false};
+    v.break_enabled = {false, false, false, false, false};
+    return v;
+}
+
+constexpr std::int32_t entry_y(int i) {
+    return 139 + 21 * i + 4;
+}
+
+}  // namespace
+
+TEST_CASE("audience scene: the entries send commands through the handlers", "[ui][audience][diplomacy]") {
+    ui::AudienceScreen screen(talking_view(), art_with_menus());
+    std::vector<std::string> sent;
+    ui::AudienceHandlers h;
+    h.send = [&](const sim::Command& c, bool preview) {
+        if (!preview) {
+            sent.push_back(sim::to_text(c));
+        }
+        sim::CommandResult r;
+        r.answer = 1;
+        r.reply = 0x85;
+        return r;
+    };
+    h.refresh = [] { return std::optional<sim::AudienceView>{talking_view()}; };
+    screen.set_handlers(h);
+    skip_entrance(screen);
+    // propose a treaty -> the submenu -> the trade treaty
+    screen.handle(click_at(60, entry_y(0)));
+    CHECK(screen.state().level == ui::AudienceLevel::treaty);
+    screen.handle(click_at(60, entry_y(2)));  // peace is dim: nothing happens
+    CHECK(sent.empty());
+    screen.handle(click_at(60, entry_y(0)));
+    REQUIRE(sent.size() == 1);
+    CHECK(sent[0] == "propose 0 2 7 0");
+    CHECK(screen.state().level == ui::AudienceLevel::main);
+    CHECK(screen.state().message == "trade signed");
+    // cancel leaves the submenu; escape backs out too
+    screen.handle(click_at(60, entry_y(0)));
+    screen.handle(click_at(60, entry_y(5)));
+    CHECK(screen.state().level == ui::AudienceLevel::main);
+    screen.handle(click_at(60, entry_y(0)));
+    ui::InputEvent esc;
+    esc.type = ui::InputEvent::Type::key_down;
+    esc.key = ui::Key::escape;
+    CHECK(screen.handle(esc).kind == ui::Transition::Kind::stay);
+    CHECK(screen.state().level == ui::AudienceLevel::main);
+    // the same reply twice in a row becomes the plain refusal
+    screen.handle(click_at(60, entry_y(0)));
+    screen.handle(click_at(60, entry_y(0)));
+    CHECK(screen.state().message == "no");
+}
+
+TEST_CASE("audience scene: a counter-offer is asked before it is sent", "[ui][audience][diplomacy]") {
+    ui::AudienceScreen screen(talking_view(), art_with_menus());
+    std::vector<std::string> sent;
+    ui::AudienceHandlers h;
+    h.send = [&](const sim::Command& c, bool preview) {
+        sim::CommandResult r;
+        if (preview) {
+            r.offer_kind = 1;
+            r.offer_bc = 400;
+        } else {
+            sent.push_back(sim::to_text(c));
+            r.answer = std::get<sim::ProposeTreaty>(c.order).accept_counter ? 1 : 0;
+            r.reply = r.answer == 1 ? 0x83 : 0;
+        }
+        return r;
+    };
+    h.refresh = [] { return std::optional<sim::AudienceView>{talking_view()}; };
+    screen.set_handlers(h);
+    skip_entrance(screen);
+    screen.handle(click_at(60, entry_y(0)));
+    screen.handle(click_at(60, entry_y(3)));  // the pact
+    CHECK(sent.empty());
+    CHECK(screen.state().level == ui::AudienceLevel::counter);
+    CHECK(screen.state().message == "pay 400");
+    screen.handle(click_at(60, entry_y(1)));  // forget it
+    REQUIRE(sent.size() == 1);
+    CHECK(sent[0] == "propose 0 2 1 0");
+    CHECK(screen.state().message == "no");
+    screen.handle(click_at(60, entry_y(0)));
+    screen.handle(click_at(60, entry_y(3)));
+    screen.handle(click_at(60, entry_y(0)));  // agree
+    REQUIRE(sent.size() == 2);
+    CHECK(sent[1] == "propose 0 2 1 1");
+    CHECK(screen.state().message == "pact signed");
+}
+
+TEST_CASE("audience scene: war and surrender end the audience after a click", "[ui][audience][diplomacy]") {
+    ui::AudienceScreen screen(talking_view(), art_with_menus());
+    std::vector<std::string> sent;
+    ui::AudienceHandlers h;
+    h.send = [&](const sim::Command& c, bool) {
+        sent.push_back(sim::to_text(c));
+        return sim::CommandResult{};
+    };
+    h.refresh = [] { return std::optional<sim::AudienceView>{talking_view()}; };
+    screen.set_handlers(h);
+    skip_entrance(screen);
+    screen.handle(click_at(60, entry_y(5)));  // declare war: asks first
+    CHECK(screen.state().level == ui::AudienceLevel::confirm_war);
+    CHECK(sent.empty());
+    screen.handle(click_at(60, entry_y(1)));  // cancel
+    CHECK(sent.empty());
+    screen.handle(click_at(60, entry_y(5)));
+    screen.handle(click_at(60, entry_y(0)));
+    REQUIRE(sent.size() == 1);
+    CHECK(sent[0] == "war 0 2 1");
+    CHECK(screen.closing());
+    CHECK(screen.handle(click_at(300, 300)).kind == ui::Transition::Kind::pop);
+}
+
+TEST_CASE("audience scene: the empire leaves when its relations are at the bottom", "[ui][audience][diplomacy]") {
+    ui::AudienceHandlers h;
+    h.send = [&](const sim::Command&, bool) { return sim::CommandResult{}; };
+    h.refresh = [] {
+        sim::AudienceView v = talking_view();
+        v.talks = false;
+        return std::optional<sim::AudienceView>{v};
+    };
+    sim::AudienceView with_break = talking_view();
+    with_break.break_enabled = {true, false, false, false, false};
+    ui::AudienceScreen screen2(with_break, art_with_menus());
+    screen2.set_handlers(h);
+    skip_entrance(screen2);
+    screen2.handle(click_at(60, entry_y(1)));  // break
+    screen2.handle(click_at(60, entry_y(0)));  // the trade treaty
+    CHECK(screen2.state().message == "leave");
+    CHECK(screen2.closing());
 }

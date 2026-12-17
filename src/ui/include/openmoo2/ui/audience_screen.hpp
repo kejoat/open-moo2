@@ -4,15 +4,19 @@
 // The audience scene of the diplomacy screen (issue #188, milestone M8), read-only, Classic presentation
 // (docs/re/diplomacy-audience.md): the room of the other empire's race (DIPLOMAT.LBX 13 + 2 race, 38 frames played
 // once), then its ambassador as a hologram (14 + 2 race, 32 frames in a loop), the header with the race name in the
-// empire's colour, the menu at the left and the greeting at the bottom. Nothing is sent: the menu entries do nothing
-// but "good bye", which leaves.
+// empire's colour, the menu at the left and the greeting at the bottom. The menu entries send commands through the
+// handlers the app sets (docs/re/diplomacy-actions.md): the treaty and break submenus, the confirmations of war and
+// surrender, the counter-offer question and the reply message; without handlers only "good bye" works.
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <functional>
+#include <map>
 #include <memory>
 #include <optional>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 #include "openmoo2/core/expected.hpp"
@@ -20,6 +24,7 @@
 #include "openmoo2/render/framebuffer.hpp"
 #include "openmoo2/render/text.hpp"
 #include "openmoo2/sim/audience_view.hpp"
+#include "openmoo2/sim/commands.hpp"
 #include "openmoo2/ui/assets.hpp"
 #include "openmoo2/ui/screen.hpp"
 
@@ -27,6 +32,12 @@ namespace openmoo2::ui {
 
 inline constexpr std::size_t kAudienceEntranceFrames = 38;
 inline constexpr std::size_t kAudienceLoopFrames = 32;
+
+// The texts of one menu level: the question and the entries.
+struct AudienceMenuText {
+    std::string heading{};
+    std::vector<std::string> entries{};
+};
 
 struct AudienceArt {
     std::optional<formats::PalettePart>
@@ -39,7 +50,17 @@ struct AudienceArt {
     std::string heading{};  // the menu's question
     std::array<std::string, sim::kAudienceEntries> entries{};
     std::string message{};  // the greeting (or the refusal) with the names filled in
+    // The menu levels behind the entries and the reply messages (by their number) of the proposals and answers.
+    AudienceMenuText treaty_menu{};
+    AudienceMenuText break_menu{};
+    AudienceMenuText war_confirm{};
+    AudienceMenuText surrender_confirm{};
+    AudienceMenuText counter_menu{};
+    std::map<int, std::string> replies{};
 };
+
+// Which menu is shown.
+enum class AudienceLevel : std::uint8_t { main, treaty, break_treaty, confirm_war, confirm_surrender, counter };
 
 // Loads the pictures, texts and names for the audience described by `view`.
 [[nodiscard]] Expected<std::shared_ptr<const AudienceArt>, std::string> load_audience_art(
@@ -49,6 +70,15 @@ struct AudienceArt {
 struct AudienceState {
     std::int32_t frame = 0;     // 0 .. 37: the entrance; then 38 + n: loop frame n (the loop repeats)
     std::int32_t selected = 0;  // the highlighted menu entry
+    AudienceLevel level = AudienceLevel::main;
+    std::string message{};  // replaces the greeting once the empire answered something
+};
+
+// What the app gives the scene: `send` applies a command (or, with `preview`, only says what it would do), `refresh`
+// returns the scene's view from the changed game (usable entries, whether the empire still talks).
+struct AudienceHandlers {
+    std::function<sim::CommandResult(const sim::Command&, bool preview)> send{};
+    std::function<std::optional<sim::AudienceView>()> refresh{};
 };
 
 // The text of a message with the placeholder codes 0x80 (viewer's leader), 0x81 (viewer's race), 0x82 (the other race)
@@ -70,12 +100,27 @@ public:
     void draw(Surface& surface) override;
 
     [[nodiscard]] const AudienceState& state() const noexcept { return state_; }
+    void set_handlers(AudienceHandlers handlers) { handlers_ = std::move(handlers); }
+    // True after the audience's end was announced (war, surrender or a lost relation): the next click or key leaves.
+    [[nodiscard]] bool closing() const noexcept { return closing_; }
 
 private:
+    void choose(std::size_t entry);
+    void propose(std::uint8_t kind);
+    void send_and_show(const sim::Command& command, bool ends);
+    void show_reply(const sim::CommandResult& result);
+    void reset_menu();
+    [[nodiscard]] std::size_t entry_count() const;
+    [[nodiscard]] bool entry_enabled(std::size_t i) const;
+
     sim::AudienceView view_;
     std::shared_ptr<const AudienceArt> art_;
     AudienceState state_{};
     std::int32_t ticks_ = 0;
+    AudienceHandlers handlers_{};
+    std::optional<sim::Command> pending_{};  // the proposal a counter-offer is about
+    int shown_message_ = 0;                  // the number of the message on screen (a repeat becomes the plain refusal)
+    bool closing_ = false;
 };
 
 }  // namespace openmoo2::ui

@@ -402,7 +402,24 @@ Transition RacesScreen::handle(const InputEvent& event) {
         if (render::Rect{538, 428, 80, 36}.contains(event.pos)) {
             return Transition::pop();
         }
-        // The four buttons choose a mode (a second click leaves it); only AUDIENCE and REPORT act in the remake.
+        // The spy mode buttons of a listed empire's panel (the strip's pictures are the hot rectangles).
+        for (std::size_t k = 0; spy_handler_ && k < std::min(view_.rows.size(), kPanels.size()); ++k) {
+            const sim::RaceRow& row = view_.rows[k];
+            if (!row.contact || row.eliminated) {
+                continue;
+            }
+            static constexpr std::array<std::int32_t, 3> dx{0, 76, 149};
+            for (std::uint8_t m = 0; m < 3; ++m) {
+                const auto& sprite = art_->mode_buttons[k][m][0];
+                if (sprite &&
+                    render::Rect{kPanels[k].strip_x + dx[m], kPanels[k].strip_y, sprite->size.w, sprite->size.h}
+                        .contains(event.pos)) {
+                    spy_handler_(row.empire, m);
+                    return Transition::stay();
+                }
+            }
+        }
+        // The four buttons choose a mode (a second click leaves it).
         for (std::size_t b = 0; b < kRacesButtons.size(); ++b) {
             if (kRacesButtons[b].contains(event.pos)) {
                 const auto mode = static_cast<RacesMode>(b + 1);
@@ -411,14 +428,26 @@ Transition RacesScreen::handle(const InputEvent& event) {
             }
         }
         // A portrait in the chosen mode: the scene of that empire.
-        const EmpireHandler& handler = state_.mode == RacesMode::audience ? audience_handler_ : report_handler_;
-        if (state_.mode == RacesMode::audience || state_.mode == RacesMode::report) {
+        const EmpireHandler& handler = state_.mode == RacesMode::audience      ? audience_handler_
+                                       : state_.mode == RacesMode::report      ? report_handler_
+                                       : state_.mode == RacesMode::declare_war ? war_handler_
+                                                                               : ignore_handler_;
+        if (state_.mode != RacesMode::none) {
             for (std::size_t k = 0; handler && k < std::min(view_.rows.size(), kPanels.size()); ++k) {
                 const sim::RaceRow& row = view_.rows[k];
                 if (row.contact && !row.eliminated && races_portrait_rect(k).contains(event.pos)) {
                     return handler(row);
                 }
             }
+        }
+    }
+    return Transition::stay();
+}
+
+Transition RacesScreen::tick() {
+    if (refresh_) {
+        if (auto view = refresh_()) {
+            view_ = std::move(*view);
         }
     }
     return Transition::stay();

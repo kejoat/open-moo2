@@ -3,7 +3,7 @@
 #pragma once
 // What the audience scene shows (docs/re/diplomacy-audience.md): the other empire's ambassador as a hologram, the menu
 // of what the viewer may do with that empire and the empire's greeting. Plain records with the original's field
-// meanings; the save layer fills them from the viewer's records. Read-only: no entry of the menu changes anything.
+// meanings; the save layer fills them from the viewer's records. The menu's actions are commands (commands.hpp).
 #include <array>
 #include <cstddef>
 #include <cstdint>
@@ -30,6 +30,7 @@ inline constexpr std::array<std::uint8_t, kAudienceEntries> kFullMenuMessages{31
 inline constexpr std::array<std::uint8_t, kAudienceEntries> kRestrictedMenuMessages{43, 36, 37, 38, 0, 0, 0, 0};
 
 struct AudienceView {
+    std::uint8_t viewer = 0;                     // the empire that asks for the audience (the commands' player)
     std::uint8_t empire = 0;                     // the other empire
     std::uint8_t race = 0;                       // its race: the scene is DIPLOMAT.LBX 13 + 2 race and 14 + 2 race
     std::uint8_t colour = 0;                     // its colour 0..7: the colour of the header
@@ -42,6 +43,10 @@ struct AudienceView {
     std::size_t entry_count = kAudienceEntries;  // the menu has 8 entries, the restricted one 4; the last is "good bye"
     std::array<std::uint8_t, kAudienceEntries> messages = kFullMenuMessages;  // JIMTEXT message of every entry
     std::array<bool, kAudienceEntries> enabled{};                             // usable entries (the others are dim)
+    // The treaty submenu's entries (trade, research, peace, pact, alliance) and the break submenu's (trade, research,
+    // tribute, pact, alliance) that are usable now; the other entries of both are dim (docs/re/diplomacy-actions.md).
+    std::array<bool, 5> treaty_enabled{};
+    std::array<bool, 5> break_enabled{};
     std::uint32_t pick = 0;  // chooses the wording of the greeting among the alternatives
     friend bool operator==(const AudienceView&, const AudienceView&) = default;
 };

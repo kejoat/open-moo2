@@ -12,6 +12,7 @@
 #include "openmoo2/save/planets_list.hpp"
 #include "openmoo2/save/save.hpp"
 #include "openmoo2/sim/audience_view.hpp"
+#include "openmoo2/sim/commands.hpp"
 #include "openmoo2/sim/diplomacy_rules.hpp"
 #include "openmoo2/sim/economy_rules.hpp"
 #include "openmoo2/sim/espionage_rules.hpp"
@@ -51,6 +52,12 @@ inline constexpr std::size_t kLeaderNameFieldLength = 20;
 [[nodiscard]] Expected<sim::AudienceView, SaveError> to_audience_view(
     const SaveFile& save, sim::PlayerId viewer, std::size_t other, const sim::DiplomacyRules& diplomacy,
     const sim::ResearchRules& research, std::uint32_t pick = 0, std::string_view name = "<save>");
+
+// What `command` would do to the save (on a copy: the save is not changed): the result with the answer, the reply and a
+// counter-offer. The audience scene asks for it before it shows a counter-offer. Only reads.
+[[nodiscard]] Expected<sim::CommandResult, SaveError> preview_command(const SaveFile& save, const sim::TurnRules& rules,
+                                                                      const sim::Command& command,
+                                                                      std::string_view name = "<save>");
 
 // The race report of the empire `empire`: its portrait data, title words and the races it is allied or at war with
 // (docs/re/diplomacy-report.md). Only reads.

@@ -100,6 +100,17 @@ public:
     using EmpireHandler = std::function<Transition(const sim::RaceRow&)>;
     void set_audience_handler(EmpireHandler handler) { audience_handler_ = std::move(handler); }
     void set_report_handler(EmpireHandler handler) { report_handler_ = std::move(handler); }
+    // A portrait click in the DECLARE WAR / IGNORE mode (the app asks for the confirmation and sends the command).
+    void set_war_handler(EmpireHandler handler) { war_handler_ = std::move(handler); }
+    void set_ignore_handler(EmpireHandler handler) { ignore_handler_ = std::move(handler); }
+    // Polled every tick: the view after a command changed the game (nothing when it did not change).
+    using Refresh = std::function<std::optional<sim::RacesView>()>;
+    void set_refresh(Refresh refresh) { refresh_ = std::move(refresh); }
+    // The three spy buttons of a panel and the screen's other mouse fields stay with the original's layout; a click on
+    // a spy mode button of a listed empire goes to this handler (empire, mode 0..2).
+    using SpyModeHandler = std::function<void(std::uint8_t empire, std::uint8_t mode)>;
+    void set_spy_mode_handler(SpyModeHandler handler) { spy_handler_ = std::move(handler); }
+    Transition tick() override;
 
 private:
     sim::RacesView view_;
@@ -107,6 +118,10 @@ private:
     RacesState state_{};
     EmpireHandler audience_handler_{};
     EmpireHandler report_handler_{};
+    EmpireHandler war_handler_{};
+    EmpireHandler ignore_handler_{};
+    Refresh refresh_{};
+    SpyModeHandler spy_handler_{};
 };
 
 }  // namespace openmoo2::ui

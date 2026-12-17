@@ -1111,6 +1111,55 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_diplomacy_screen(Session
         }
         return ui::Transition::push(std::move(*report));
     });
+    // DECLARE WAR asks first (BILLTEX2 message 0x1A, the leader's name for the code 0x80); the war starts at the next
+    // turn change. IGNORE flips the mark at once. The spy mode buttons set the mode of the panel.
+    screen->set_war_handler([&session](const sim::RaceRow& row) -> ui::Transition {
+        auto confirm_art = ui::load_confirm_box_art(*session.assets);
+        auto fonts = session.assets->fonts();
+        auto text = session.assets->language_message("BILLTEX2.LBX", 0x1A);
+        if (!confirm_art || !fonts || !text || row.treaty >= 4) {
+            return ui::Transition::stay();
+        }
+        std::string question;
+        for (const char c : *text) {
+            if (static_cast<unsigned char>(c) == 0x80) {
+                question += row.leader;
+            } else if (static_cast<unsigned char>(c) < 0x80) {
+                question += c;
+            }
+        }
+        const std::uint8_t empire = row.empire;
+        auto answer = [&session, empire](bool yes) {
+            if (yes) {
+                (void)issue_command(session, sim::Command{.player = session.viewer,
+                                                          .order = sim::DeclareWar{.other = empire, .at_once = false}});
+            }
+        };
+        return ui::Transition::push(
+            std::make_unique<ui::ConfirmBoxScreen>(*confirm_art, *fonts, std::move(question), std::move(answer)));
+    });
+    screen->set_ignore_handler([&session](const sim::RaceRow& row) -> ui::Transition {
+        (void)issue_command(session,
+                            sim::Command{.player = session.viewer, .order = sim::ToggleIgnore{.other = row.empire}});
+        return ui::Transition::stay();
+    });
+    screen->set_spy_mode_handler([&session](std::uint8_t empire, std::uint8_t mode) {
+        (void)issue_command(
+            session, sim::Command{.player = session.viewer, .order = sim::SetSpyMode{.other = empire, .mode = mode}});
+    });
+    screen->set_refresh([&session, seen = session.revision]() mutable -> std::optional<sim::RacesView> {
+        if (seen == session.revision || !session.save || !session.rules) {
+            return std::nullopt;
+        }
+        seen = session.revision;
+        const auto& r = *session.rules;
+        auto fresh =
+            save::to_races_view(*session.save, session.viewer, r.economy, r.research, r.diplomacy, r.espionage);
+        if (!fresh) {
+            return std::nullopt;
+        }
+        return std::move(*fresh);
+    });
     return std::unique_ptr<ui::Screen>{std::move(screen)};
 }
 
@@ -1151,7 +1200,30 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_audience_screen(Session&
     if (!art) {
         return Unexpected<std::string>{art.error()};
     }
-    return std::unique_ptr<ui::Screen>{std::make_unique<ui::AudienceScreen>(std::move(*view), std::move(*art))};
+    auto screen = std::make_unique<ui::AudienceScreen>(std::move(*view), std::move(*art));
+    // The menu's actions are commands: a proposal asks the game what the empire would answer first (on a copy), the
+    // command itself changes the session's game; the scene then asks for its view again.
+    ui::AudienceHandlers handlers;
+    handlers.send = [&session](const sim::Command& command, bool preview) -> sim::CommandResult {
+        if (!preview) {
+            return issue_command(session, command);
+        }
+        auto result = save::preview_command(*session.save, make_turn_rules(*session.rules), command, session.save_name);
+        if (!result) {
+            return sim::CommandResult{.refusal = sim::CommandRefusal::unsupported, .message = result.error().message};
+        }
+        return *result;
+    };
+    handlers.refresh = [&session, empire, pick]() -> std::optional<sim::AudienceView> {
+        auto fresh = save::to_audience_view(*session.save, session.viewer, empire, session.rules->diplomacy,
+                                            session.rules->research, pick);
+        if (!fresh) {
+            return std::nullopt;
+        }
+        return std::move(*fresh);
+    };
+    screen->set_handlers(std::move(handlers));
+    return std::unique_ptr<ui::Screen>{std::move(screen)};
 }
 
 Expected<std::unique_ptr<ui::Screen>, std::string> open_fleets_screen(Session& session) {
