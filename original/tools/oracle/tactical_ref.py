@@ -46,9 +46,13 @@ NOOP = {
     0x12A478: 'picture draw (only the header of a picture is loaded)', 0x46F42: 'mouse pictures', 0x29616: 'AUTO toggle (no input: AUTO stays on)',
     0x249F9: 'text copy from the LBX files (shown only)', 0xA62E0: 'text box set-up (boarding result)',
     0xA5EBF: 'text box (boarding result)', 0xA94A1: 'damage numbers drawn until done', 0xA9223: 'damage numbers drawn', 0x1171AB: 'input poll (nothing pressed)', 0x12C2A0: 'frame timer start', 0xA8197: 'beam effect (saves and restores the random state)',
+    0x12B79D: 'palette from a picture', 0x131F7B: 'palette refresh (waits for the display retrace)',
+    0x30062: 'one combat record drawn', 0x12F578: 'picture frame into a bitmap', 0x130098: 'bitmap drawn line by line', 0x1320E9: 'colour remap table set',
 }
 
 
+DAMAGE_NUMBERS_DONE = 0xA929A   # "all damage numbers drawn?": with the drawing replaced the queue never empties: answers 1
+TIMER_READ = 0x1484CE            # the time of day through DOS: answers 0 (see TacticalRef._timer)
 PICTURE_LOAD = 0x127C27          # loads an LBX picture into a buffer: replaced by a header-only stand-in (see below)
 
 
@@ -85,6 +89,16 @@ class TacticalRef:
         self.data = install_dir()
         self._lbx: dict[str, object] = {}
         o.replace(PICTURE_LOAD + DC, self._picture_header)
+        o.replace(DAMAGE_NUMBERS_DONE + DC, lambda o, r: 1)
+        o.replace(TIMER_READ + DC, self._timer)
+        self.timer_callers: dict[int, int] = {}
+
+    def _timer(self, o, r) -> int:
+        """Stand-in of the timer read (a DOS call): only the stack drawing routine 0x3dbd1 reads it, to seed the
+        generator inside a saved and restored bracket for its jitter draws; the value does not reach the main stream."""
+        ret = o.r32(o.uc.reg_read(X.UC_X86_REG_ESP)) - DC
+        self.timer_callers[ret] = self.timer_callers.get(ret, 0) + 1
+        return 0
 
     def _on_rnd(self, uc, _addr, _size, _):
         self.draws.append((uc.reg_read(X.UC_X86_REG_EAX), self.o.r32(uc.reg_read(X.UC_X86_REG_ESP)) - DC))
@@ -224,6 +238,8 @@ def main() -> int:
     start = r.rng()
     result, rounds = r.play(a.rounds)
     print(f'result {result}, rounds {rounds}, main-stream draws {len(r.draws)}, state {start:08x} -> {r.rng():08x}')
+    if r.timer_callers:
+        print('timer read from ' + ', '.join(f'{k:06x} x{v}' for k, v in sorted(r.timer_callers.items())))
     if a.out:
         a.out.write_text(json.dumps({'start': start, 'end': r.rng(), 'result': result, 'rounds': rounds,
                                      'draws': r.draws, 'marks': r.marks}))

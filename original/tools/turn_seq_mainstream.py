@@ -9,8 +9,9 @@ happen inside a seed save / restore bracket (issue #187, docs/re/tactical-ai.md)
 Effect routines of the tactical screen (the lightning-bolt line 0x13bec4, the beam effect 0xa8197) read the random
 state at their start and write it back at their end, so their draws do not change the stream the game rules use. A
 draw that does not continue the state of the draw before it continues an older state: the draws in between were
-inside such a bracket. Prints the number of main-stream draws per caller site (`--list`: every main-stream draw as
-`index:site:n=value`). Exit 2 when a draw continues no earlier state (a seed was set to a new value). Only addresses
+inside such a bracket. A bracket may also start with a new seed: the stack drawing routine 0x3dbd1 seeds the
+generator from the timer for its two `rnd(3)` jitter draws and then restores the saved state. Prints the number of main-stream draws per caller site (`--list`: every main-stream draw as
+`index:site:n=value`). Exit 2 when a reseeded bracket never returns to the earlier stream. Only addresses
 and random values, no game data.
 """
 from __future__ import annotations
@@ -45,12 +46,15 @@ def _chains(state: int, n: int, after: int) -> tuple[bool, int]:
 
 
 def split(start: int, draws: list[tuple[int, int, int]]) -> tuple[list[tuple[int, int, int, int]], int]:
-    """Main-stream draws as (index, n, site, value) and the number of restores found. Raises ValueError when a draw
-    continues no earlier state."""
+    """Main-stream draws as (index, n, site, value) and the number of restores found. A draw that continues no earlier
+    state starts a bracket whose seed was set to a new value (the stack drawing routine 0x3dbd1 seeds the generator
+    from the timer, draws, and restores the saved state); it is accepted when a later draw continues a state from before
+    it. Raises ValueError when such a bracket never returns to the earlier stream."""
     before = [start] + [d[2] for d in draws]
     inside = [False] * len(draws)
     values = [0] * len(draws)
     restores = 0
+    reseed = -1                         # oldest draw of a reseeded bracket not yet closed
     for i, (n, _site, after) in enumerate(draws):
         ok, v = _chains(before[i], n, after)
         if ok:
@@ -63,9 +67,16 @@ def split(start: int, draws: list[tuple[int, int, int]]) -> tuple[list[tuple[int
                     inside[k] = True
                 values[i] = v
                 restores += 1
+                if j <= reseed:
+                    reseed = -1
                 break
         else:
-            raise ValueError(f'draw {i} (rnd({n}) from {draws[i][1]:06x}) continues no earlier state')
+            inside[i] = True
+            if reseed < 0:
+                reseed = i
+    if reseed >= 0:
+        raise ValueError(f'draw {reseed} (rnd({draws[reseed][0]}) from {draws[reseed][1]:06x}) continues no earlier state '
+                         'and the stream never returns to the state before it')
     return [(i, d[0], d[1], values[i]) for i, d in enumerate(draws) if not inside[i]], restores
 
 
