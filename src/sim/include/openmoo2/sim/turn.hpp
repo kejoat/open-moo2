@@ -182,6 +182,9 @@ struct TurnState {
     // "Something happened to empire k this turn" flags (save 0x31FC9..0x31FD0; step 18 clears them, the arrival of a
     // ship and a shortfall of an empire at step 31 set them).
     std::array<std::uint8_t, 8> interesting{};
+    // Save 0x31FC8: bit k set once the report probe of the human empire k found nothing to show (after the first
+    // turn; see `update_reports_done`). The original never clears it during play.
+    std::uint8_t reports_done = 0;
     // History block (save 0x31C06..0x31C0F): the next write position of the graph arrays (the "turn number", wraps at
     // 350) and the four graph scales (population, buildings, ships, known technology).
     std::uint16_t history_index = 0;
@@ -192,6 +195,12 @@ struct TurnState {
 // +0xCF9, 350 bytes each), rescales the arrays when a value outgrows the scale, and advances `history_index`.
 // Public for the synthetic test.
 void record_history(TurnState& state, const EconomyRules& economy);
+
+// The report probe the original's map screen runs for the human empires after a turn: when nothing is pending
+// (stardate not 3500.0, no pending leader offer, no empire flag +0x30, no pending
+// report of kind +0x155) the empire's bit in `reports_done` is set. The other probe checks (star, ship and queue
+// based) are not ported: the remake produces no such reports. Public for the unit test.
+void update_reports_done(TurnState& state);
 
 struct StepRun {
     int step = 0;

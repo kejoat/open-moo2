@@ -84,6 +84,7 @@ Expected<sim::TurnState, SaveError> to_turn_state(const SaveFile& save, std::str
     for (std::size_t g = 0; g < t.history_scale.size(); ++g) {
         t.history_scale[g] = tail_u16(save, kHistoryScaleOffset + 2 * g);
     }
+    t.reports_done = tail_u8(save, kReportsDoneOffset);
     for (std::size_t k = 0; k < t.interesting.size(); ++k) {
         t.interesting[k] = tail_u8(save, kInterestingOffset + k);
     }
@@ -165,6 +166,9 @@ std::optional<SaveError> apply_turn_state(SaveFile& save, const sim::TurnState& 
         if (after.history_scale[g] != before->history_scale[g]) {
             put(kHistoryScaleOffset + 2 * g, after.history_scale[g], 2);
         }
+    }
+    if (after.reports_done != before->reports_done) {
+        put(kReportsDoneOffset, after.reports_done, 1);
     }
     for (std::size_t k = 0; k < after.interesting.size(); ++k) {
         if (after.interesting[k] != before->interesting[k]) {
