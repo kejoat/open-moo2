@@ -231,6 +231,8 @@ std::string_view to_string(SaveErrorCode code) noexcept {
             return "value-out-of-range";
         case SaveErrorCode::not_original_layout:
             return "not-original-layout";
+        case SaveErrorCode::remake_save:
+            return "remake-save";
     }
     return "unknown";
 }

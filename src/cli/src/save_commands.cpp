@@ -8,10 +8,15 @@
 #include <format>
 #include <fstream>
 #include <iterator>
+#include <optional>
+#include <string>
+#include <vector>
 
 #include "openmoo2/core/expected.hpp"
 #include "openmoo2/save/fields.hpp"
+#include "openmoo2/save/remake_save.hpp"
 #include "openmoo2/save/save.hpp"
+#include "openmoo2/save/save_with_sidecar.hpp"
 #include "openmoo2/save/sidecar.hpp"
 
 namespace openmoo2::cli {
@@ -67,16 +72,65 @@ std::string parse_args(std::span<const std::string_view> in, bool dump, Args& ou
     return {};
 }
 
-Expected<SaveFile, CommandResult> load(std::string_view path) {
+// A save of either format (by content): the original's file, or a Remake save (#157) with its state in the original's
+// layout when it fits (`fit_error` otherwise).
+struct AnySave {
+    std::optional<SaveFile> save{};
+    std::optional<save::RemakeSave> remake{};
+    std::string fit_error{};
+};
+
+Expected<save::Bytes, CommandResult> read_bytes(std::string_view path) {
     std::error_code ec;
     if (!fs::is_regular_file(fs::path(std::string{path}), ec)) {
         return Unexpected{failure("file-not-found", std::format("{}: no such file", path))};
     }
-    auto s = save::read_save_file(fs::path(std::string{path}));
+    std::ifstream in(fs::path(std::string{path}), std::ios::binary);
+    save::Bytes bytes((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+    if (in.bad()) {
+        return Unexpected{failure("io", std::format("{}: cannot read the file", path))};
+    }
+    return bytes;
+}
+
+Expected<AnySave, CommandResult> load_any(std::string_view path) {
+    auto bytes = read_bytes(path);
+    if (!bytes) {
+        return Unexpected{bytes.error()};
+    }
+    AnySave out;
+    if (save::is_remake_save(*bytes)) {
+        auto remake = save::parse_remake_save(*bytes, path);
+        if (!remake) {
+            return Unexpected{
+                failure("remake-" + std::string{save::to_string(remake.error().code)}, remake.error().message)};
+        }
+        auto state = save::to_original_save(*remake, path);
+        if (state) {
+            out.save = std::move(*state);
+        } else {
+            out.fit_error = state.error().message;
+        }
+        out.remake = std::move(*remake);
+        return out;
+    }
+    auto s = save::parse_save(*bytes, path);
     if (!s) {
         return Unexpected{failure(std::string{save::to_string(s.error().code)}, s.error().message)};
     }
-    return std::move(s).value();
+    out.save = std::move(*s);
+    return out;
+}
+
+Expected<SaveFile, CommandResult> load(std::string_view path) {
+    auto any = load_any(path);
+    if (!any) {
+        return Unexpected{any.error()};
+    }
+    if (!any->save) {
+        return Unexpected{failure("remake-does-not-fit", any->fit_error)};
+    }
+    return std::move(*any->save);
 }
 
 std::string file_name(std::string_view path) {
@@ -102,21 +156,98 @@ std::string stardate(std::uint16_t x10) {
     return std::format("{}.{}", x10 / 10, x10 % 10);
 }
 
+std::string json_list(const std::vector<std::string>& items);
+std::string join(const std::vector<std::string>& items);
+
+// The Remake save's own fields (format, program, rules, origin, tables, journal) for `save info`.
+void remake_info(const save::RemakeSave& rs, const std::string& fit_error, CommandResult& r, std::string& json) {
+    const save::RemakeMeta& m = rs.meta;
+    std::vector<std::string> mods;
+    for (const save::RemakeMod& mod : m.mods) {
+        mods.push_back(std::format("{} {}", mod.id, mod.version));
+    }
+    const std::string format = std::format("{}.{}", rs.format_major, rs.format_minor);
+    r.data.emplace_back("format_version", format);
+    r.data.emplace_back("remake_version", m.remake_version);
+    r.data.emplace_back("ruleset", m.ruleset);
+    r.data.emplace_back("overlays", join(m.overlays));
+    r.data.emplace_back("options", join(m.options));
+    r.data.emplace_back("mods", join(mods));
+    r.data.emplace_back("rules_hash", m.rules_hash.empty() ? "-" : m.rules_hash);
+    r.data.emplace_back("origin", m.origin);
+    if (!m.origin_sha256.empty()) {
+        r.data.emplace_back("origin_sha256", m.origin_sha256);
+    }
+    r.data.emplace_back("journal_entries", std::to_string(rs.journal.size()));
+    r.data.emplace_back("fits_original", fit_error.empty() ? "true" : "false");
+    std::string tables_json;
+    for (const save::RemakeTable& t : rs.tables) {
+        r.text += std::format("  table {}: {} slots of {} bytes, count {}, layout {}\n", t.name, t.slots(),
+                              t.record_size, t.count, t.layout);
+        tables_json += std::format(
+            "{}{{\"name\": {}, \"layout\": {}, \"record_size\": {}, \"slots\": {}, \"count\": {}}}",
+            tables_json.empty() ? "" : ", ", json_quote(t.name), t.layout, t.record_size, t.slots(), t.count);
+    }
+    if (!fit_error.empty()) {
+        r.text += std::format("Does not fit the original's save (no export, the program cannot load it yet): {}\n",
+                              fit_error);
+    }
+    if (rs.from_newer) {
+        r.text += "Written by a newer program (newer minor format version): unknown parts are kept.\n";
+    }
+    std::vector<std::string> mod_json;
+    for (const save::RemakeMod& mod : m.mods) {
+        mod_json.push_back(std::format("{} {} {}", mod.id, mod.version, mod.sha256));
+    }
+    json += std::format(
+        ", \"format_version\": {}, \"from_newer\": {}, \"remake_version\": {}, \"ruleset\": {}, \"overlays\": {}, "
+        "\"options\": {}, \"mods\": {}, \"rules_hash\": {}, \"origin\": {}, \"origin_sha256\": {}, "
+        "\"journal_entries\": {}, \"tables\": [{}], \"fits_original\": {}, \"fit_error\": {}",
+        json_quote(format), rs.from_newer ? "true" : "false", json_quote(m.remake_version), json_quote(m.ruleset),
+        json_list(m.overlays), json_list(m.options), json_list(mod_json), json_quote(m.rules_hash),
+        json_quote(m.origin), json_quote(m.origin_sha256), rs.journal.size(), tables_json,
+        fit_error.empty() ? "true" : "false", json_quote(fit_error));
+}
+
 CommandResult run_info(const CommandContext& ctx) {
     Args args;
     if (const std::string err = parse_args(ctx.args, false, args); !err.empty()) {
         return usage_error(err + " (usage: openmoo2-tool save info FILE)");
     }
-    const auto loaded = load(args.file);
+    const auto loaded = load_any(args.file);
     if (!loaded.has_value()) {
         return loaded.error();
     }
-    const SaveFile& s = loaded.value();
+    const AnySave& any = loaded.value();
+    const char* format = any.remake ? "remake" : "original";
+    CommandResult r;
+    std::string json;
+    if (!any.save) {
+        // A Remake game larger than the original's tables: its own named values only.
+        const save::RemakeSave& rs = *any.remake;
+        const std::string rng = std::format("0x{:08x}", rs.rng_state);
+        const std::string date = std::format("{}.{}", rs.stardate_x10 / 10, rs.stardate_x10 % 10);
+        r.data = {{"file", file_name(args.file)},
+                  {"format", format},
+                  {"description", rs.description},
+                  {"stardate", date},
+                  {"save_slot", std::to_string(rs.save_slot)},
+                  {"rng_seed", rng}};
+        json = std::format(
+            "{{\"file\": {}, \"format\": \"{}\", \"description\": {}, \"stardate\": {}, \"stardate_x10\": {}, "
+            "\"save_slot\": {}, \"rng_seed\": {}",
+            json_quote(file_name(args.file)), format, json_quote(rs.description), json_quote(date), rs.stardate_x10,
+            rs.save_slot, rs.rng_state);
+        remake_info(rs, any.fit_error, r, json);
+        r.json_data = json + "}";
+        return r;
+    }
+    const SaveFile& s = *any.save;
     const auto used_colonies = std::ranges::count_if(s.colonies, [](const save::Colony& c) { return c.used(); });
     const auto used_ships = std::ranges::count_if(s.ships, [](const save::Ship& c) { return c.used(); });
     const std::string rng = std::format("0x{:08x}", s.header.rng_seed);
-    CommandResult r;
     r.data = {{"file", file_name(args.file)},
+              {"format", format},
               {"size_bytes", std::to_string(s.file_size())},
               {"standard_size", s.file_size() == save::kStandardSize ? "true" : "false"},
               {"description", utf8(s.header.description)},
@@ -137,14 +268,18 @@ CommandResult run_info(const CommandContext& ctx) {
             std::format("{}{{\"index\": {}, \"leader\": {}, \"race\": {}, \"treasury_bc\": {}}}", i == 0 ? "" : ", ", i,
                         json_quote(utf8(p.leader)), json_quote(utf8(p.race)), p.treasury_bc);
     }
-    r.json_data = std::format(
-        "{{\"file\": {}, \"size_bytes\": {}, \"standard_size\": {}, \"description\": {}, \"stardate\": {}, "
-        "\"stardate_x10\": {}, \"save_slot\": {}, \"rng_seed\": {}, \"stars\": {}, \"planets\": {}, "
-        "\"colonies\": {}, \"players\": [{}], \"ships\": {}, \"tail_bytes\": {}}}",
-        json_quote(file_name(args.file)), s.file_size(), s.file_size() == save::kStandardSize ? "true" : "false",
-        json_quote(utf8(s.header.description)), json_quote(stardate(s.header.stardate_x10)), s.header.stardate_x10,
-        s.header.save_counter, s.header.rng_seed, s.star_count, s.planet_count, used_colonies, players_json, used_ships,
-        s.tail.size());
+    json = std::format(
+        "{{\"file\": {}, \"format\": \"{}\", \"size_bytes\": {}, \"standard_size\": {}, \"description\": {}, "
+        "\"stardate\": {}, \"stardate_x10\": {}, \"save_slot\": {}, \"rng_seed\": {}, \"stars\": {}, \"planets\": {}, "
+        "\"colonies\": {}, \"players\": [{}], \"ships\": {}, \"tail_bytes\": {}",
+        json_quote(file_name(args.file)), format, s.file_size(),
+        s.file_size() == save::kStandardSize ? "true" : "false", json_quote(utf8(s.header.description)),
+        json_quote(stardate(s.header.stardate_x10)), s.header.stardate_x10, s.header.save_counter, s.header.rng_seed,
+        s.star_count, s.planet_count, used_colonies, players_json, used_ships, s.tail.size());
+    if (any.remake) {
+        remake_info(*any.remake, any.fit_error, r, json);
+    }
+    r.json_data = json + "}";
     return r;
 }
 
@@ -361,14 +496,111 @@ CommandResult run_sidecar(const CommandContext& ctx) {
     return r;
 }
 
+// `save convert IN OUT`: an original save (and its trusted sidecar) into a Remake save, or a Remake save back into the
+// original's file plus a sidecar with its settings (docs/design/remake-save.md "Import" and "Export").
+CommandResult run_convert(const CommandContext& ctx) {
+    std::vector<std::string_view> files;
+    bool overwrite = false;
+    for (const std::string_view a : ctx.args) {
+        if (a == "--overwrite") {
+            overwrite = true;
+        } else if (a.starts_with("--")) {
+            return usage_error(
+                std::format("unknown option '{}' (usage: openmoo2-tool save convert IN OUT "
+                            "[--overwrite])",
+                            a));
+        } else {
+            files.push_back(a);
+        }
+    }
+    if (files.size() != 2) {
+        return usage_error(
+            std::format("expected IN and OUT, got {} file name(s) (usage: openmoo2-tool save convert IN "
+                        "OUT [--overwrite])",
+                        files.size()));
+    }
+    const fs::path in_path{std::string{files[0]}};
+    const fs::path out_path{std::string{files[1]}};
+    std::error_code ec;
+    if (fs::exists(out_path, ec) && !overwrite) {
+        return failure("exists", std::format("{}: the file exists (give --overwrite to replace it)", files[1]));
+    }
+    if (fs::exists(out_path, ec) && fs::equivalent(in_path, out_path, ec)) {
+        return failure("same-file", std::format("{}: IN and OUT are the same file", files[1]));
+    }
+    auto bytes = read_bytes(files[0]);
+    if (!bytes) {
+        return bytes.error();
+    }
+    CommandResult r;
+    if (!save::is_remake_save(*bytes)) {
+        // Import: the original's file and its sidecar, read as the program does.
+        auto loaded = save::load_save_with_sidecar(in_path);
+        if (!loaded) {
+            return failure(std::string{save::to_string(loaded.error().code)}, loaded.error().message);
+        }
+        for (const std::string& w : loaded->warnings) {
+            r.text += w + "\n";
+        }
+        auto remake = save::from_original_save(loaded->save, loaded->sidecar, save::kOriginOriginal131,
+                                               loaded->file_sha256, files[0]);
+        if (!remake) {
+            return failure("remake-" + std::string{save::to_string(remake.error().code)}, remake.error().message);
+        }
+        const auto written = save::write_remake_save_file(out_path, *remake);
+        if (!written) {
+            return failure("remake-" + std::string{save::to_string(written.error().code)}, written.error().message);
+        }
+        r.data = {{"in", file_name(files[0])},
+                  {"out", file_name(files[1])},
+                  {"direction", "import"},
+                  {"bytes", std::to_string(*written)},
+                  {"sidecar", loaded->sidecar ? "used" : "none"},
+                  {"origin", remake->meta.origin}};
+        return r;
+    }
+    // Export.
+    auto remake = save::parse_remake_save(*bytes, files[0]);
+    if (!remake) {
+        return failure("remake-" + std::string{save::to_string(remake.error().code)}, remake.error().message);
+    }
+    auto state = save::to_original_save(*remake, files[0]);
+    if (!state) {
+        return failure("remake-" + std::string{save::to_string(state.error().code)}, state.error().message);
+    }
+    const bool with_sidecar = !remake->meta.rules_hash.empty();
+    if (with_sidecar) {
+        if (std::string err = save::write_save_with_sidecar(out_path, *state, save::remake_settings_sidecar(*remake));
+            !err.empty()) {
+            return failure("io", err);
+        }
+    } else {
+        const auto written = save::write_original_save_file(out_path, *state);
+        if (!written) {
+            return failure(std::string{save::to_string(written.error().code)}, written.error().message);
+        }
+        r.text +=
+            "No rules hash recorded (an import that the program has not saved yet): no sidecar written, the remake "
+            "loads the export as a Classic game.\n";
+    }
+    r.data = {{"in", file_name(files[0])},
+              {"out", file_name(files[1])},
+              {"direction", "export"},
+              {"bytes", std::to_string(state->file_size())},
+              {"sidecar", with_sidecar ? save::sidecar_path(out_path).filename().generic_string() : "none"}};
+    return r;
+}
+
 }  // namespace
 
 void register_save_commands(Tool& tool) {
     tool.add({.area = "save",
               .action = "info",
-              .summary = "summary of a 1.31 save game (date, empires, counts, size)",
+              .summary = "summary of a save game: a 1.31 save or a Remake save (date, empires, counts, rules)",
               .usage = "FILE",
-              .examples = "  openmoo2-tool save info SAVE1.GAM\n  openmoo2-tool --json save info SAVE1.GAM\n"
+              .examples = "  openmoo2-tool save info SAVE1.GAM\n  openmoo2-tool --json save info GAME.omsave\n"
+                          "The format is recognised by the content. A Remake save also shows its format version,\n"
+                          "program version, rule set, options, mods, origin, tables and journal size.\n"
                           "The file is only read, never modified.\n",
               .run = run_info});
     tool.add({.area = "save",
@@ -392,6 +624,16 @@ void register_save_commands(Tool& tool) {
                   "status: none (no sidecar), ok, stale (the save changed since: the game ignores the sidecar).\n"
                   "The files are only read, never modified.\n",
               .run = run_sidecar});
+    tool.add({.area = "save",
+              .action = "convert",
+              .summary = "a 1.31 save into a Remake save (import), or a Remake save back into a 1.31 save (export)",
+              .usage = "IN OUT [--overwrite]",
+              .examples = "  openmoo2-tool save convert SAVE1.GAM GAME.omsave\n"
+                          "  openmoo2-tool save convert GAME.omsave SAVE2.GAM\n"
+                          "The direction follows IN's format. Import takes the settings of IN's sidecar (IN.openmoo2)\n"
+                          "when it belongs to IN. Export works when the game fits the original's tables; the settings\n"
+                          "go into OUT.openmoo2. IN is only read; OUT must not exist unless --overwrite is given.\n",
+              .run = run_convert});
 }
 
 }  // namespace openmoo2::cli

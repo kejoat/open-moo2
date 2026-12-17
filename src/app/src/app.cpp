@@ -50,6 +50,7 @@
 #include "openmoo2/save/leaders_screen.hpp"
 #include "openmoo2/save/planets_list.hpp"
 #include "openmoo2/save/races_screen.hpp"
+#include "openmoo2/save/remake_save.hpp"
 #include "openmoo2/save/research_state.hpp"
 #include "openmoo2/save/save.hpp"
 #include "openmoo2/save/save_with_sidecar.hpp"
@@ -484,7 +485,25 @@ std::string write_game_save(const Session& session, const save::SaveFile& save, 
     if (!session.rules) {
         return std::format("{}: cannot write the save sidecar, no rule tables are loaded", path.string());
     }
-    return save::write_save_with_sidecar(path, save, make_sidecar(session));
+    if (session.game_mode == save::SidecarMode::classic) {
+        return save::write_save_with_sidecar(path, save, make_sidecar(session));
+    }
+    std::string ext = path.extension().string();
+    std::ranges::transform(ext, ext.begin(), [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+    if (ext == ".gam") {
+        OPENMOO2_LOG_WARN("app",
+                          "{}: a Remake game is written in the Remake save format, which the original cannot load "
+                          "(openmoo2-tool save convert exports it)",
+                          log::path_str(path));
+    }
+    const std::string origin = session.origin.empty() ? std::string{save::kOriginNewGame} : session.origin;
+    return save::write_remake_game(path, save, make_sidecar(session), origin, session.origin_sha256);
+}
+
+std::filesystem::path game_save_path(const Session& session, const std::filesystem::path& dir, std::string_view stem) {
+    std::string file{stem};
+    file += session.game_mode == save::SidecarMode::classic ? std::string_view{".GAM"} : save::kRemakeSuffix;
+    return dir / file;
 }
 
 Expected<std::unique_ptr<ui::Screen>, std::string> open_galaxy_map(const Options& options, Session& session) {
@@ -500,6 +519,13 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_galaxy_map(const Options
     session.game_mode = save_read->mode();
     session.sidecar = std::move(save_read->sidecar);
     session.journal = session.sidecar ? session.sidecar->journal : std::vector<std::string>{};
+    if (save_read->remake) {
+        session.origin = save_read->remake->origin;
+        session.origin_sha256 = save_read->remake->origin_sha256;
+    } else {
+        session.origin = std::string{save::kOriginOriginal131};
+        session.origin_sha256 = save_read->file_sha256;
+    }
     // The original's load routine resets the council winner to "none" (docs/re/council.md section 1): the word is not
     // game state of the file (the saves hold 0 there), and the end-of-game checks would read it as empire 0.
     constexpr std::size_t kWinnerAt = save::kCouncilWinnerOffset - save::kTailOffset;
@@ -794,7 +820,7 @@ static std::string auto_save(const Session& session, std::int64_t stardate_x10) 
     }
     save::SaveFile copy = *session.save;
     copy.header.description = "Auto-save";
-    const std::filesystem::path path = session.auto_save_dir / "SAVE10.GAM";
+    const std::filesystem::path path = game_save_path(session, session.auto_save_dir, "SAVE10");
     if (std::string err = write_game_save(session, copy, path); !err.empty()) {
         return std::format("auto-save: {}", err);
     }
@@ -995,7 +1021,7 @@ std::string end_turn(Session& session) {
         copy.header.description = "Auto-save";
         std::error_code ec;
         std::filesystem::create_directories(session.turn_save_dir, ec);
-        const std::filesystem::path path = session.turn_save_dir / "AUTOSAVE.GAM";
+        const std::filesystem::path path = game_save_path(session, session.turn_save_dir, "AUTOSAVE");
         if (std::string err = write_game_save(session, copy, path); !err.empty()) {
             OPENMOO2_LOG_WARN("app", "auto-save of every turn: {}", err);
         } else {

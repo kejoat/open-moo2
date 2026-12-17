@@ -1,0 +1,452 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+// The Remake save format (#157, docs/design/remake-save.md): container round trip, refusals, import of an original save
+// and export back byte for byte, the pinned compatibility hash and a hand-built version 1.0 file. Synthetic data only;
+// the real-save case runs only with MOO2_SAVE_DIR.
+#include "openmoo2/save/remake_save.hpp"
+
+#include <algorithm>
+#include <catch2/catch_test_macros.hpp>
+#include <cctype>
+#include <cstdlib>
+#include <filesystem>
+#include <fstream>
+#include <iterator>
+#include <string>
+
+#include "../test_tmp.hpp"
+#include "openmoo2/core/sha256.hpp"
+#include "openmoo2/save/economy_state.hpp"
+#include "openmoo2/save/save_with_sidecar.hpp"
+#include "openmoo2/save/turn_state.hpp"
+#include "synthetic_save.hpp"
+
+using namespace openmoo2;
+using namespace openmoo2::save;
+namespace fs = std::filesystem;
+
+namespace {
+
+// A synthetic 1.31 save the turn code accepts (as the app tests build it): free colonies, single player, difficulty 2.
+SaveFile original_save(std::uint32_t seed = 7) {
+    auto parsed = parse_save(test::synthetic_galaxy_save_bytes(seed), "s.gam");
+    REQUIRE(parsed.has_value());
+    parsed->header.header_u32_0 = kFormatVersion;
+    for (Colony& c : parsed->colonies) {
+        c.owner = kColonyFreeOwner;
+        c.raw[0] = kColonyFreeOwner;
+    }
+    parsed->header.colony_slot_high_water = 10;
+    parsed->tail[kGameModeOffset - kTailOffset] = 0;
+    parsed->header.raw[kDifficultyOffset] = 2;
+    parsed->header.description = "Synthetic, test";
+    return std::move(*parsed);
+}
+
+Bytes original_bytes(const SaveFile& s) {
+    auto b = serialize_save(s, "s.gam");
+    REQUIRE(b.has_value());
+    return std::move(*b);
+}
+
+Sidecar settings() {
+    Sidecar sc;
+    sc.remake_version = "0.4.2";
+    sc.mode = SidecarMode::modern;
+    sc.options = {"fix.popup.colony_ship_count", "opt.galaxy.no_nebulae"};
+    sc.rules_hash = std::string(64, 'a');
+    sc.journal = {"35000 buy 0 2", "35001 research 0 3 1"};
+    return sc;
+}
+
+RemakeSave imported(std::uint32_t seed = 7) {
+    const SaveFile s = original_save(seed);
+    const Bytes b = original_bytes(s);
+    auto r = from_original_save(s, settings(), kOriginOriginal131, sha256_hex(b), "s.gam");
+    REQUIRE(r.has_value());
+    r->meta.remake_version = "0.4.2";
+    return std::move(*r);
+}
+
+Bytes serialized(const RemakeSave& r) {
+    auto b = serialize_remake_save(r, "r.omsave");
+    INFO((b ? std::string{} : b.error().message));
+    REQUIRE(b.has_value());
+    return std::move(*b);
+}
+
+// Recomputes the SUMS section of a file whose body a test changed on purpose.
+void fix_sums(Bytes& b) {
+    Sha256 sha;
+    sha.update(std::span<const std::uint8_t>(b.data(), b.size() - 40));
+    const Sha256Digest d = sha.finish();
+    std::ranges::copy(d, b.end() - 32);
+}
+
+// Byte offset of the first section with `tag`.
+std::size_t find_section(const Bytes& b, std::string_view tag) {
+    std::size_t pos = 20;
+    while (pos + 8 <= b.size()) {
+        if (std::equal(tag.begin(), tag.end(), b.begin() + static_cast<std::ptrdiff_t>(pos))) {
+            return pos;
+        }
+        const std::uint32_t len =
+            static_cast<std::uint32_t>(b[pos + 4]) | (static_cast<std::uint32_t>(b[pos + 5]) << 8) |
+            (static_cast<std::uint32_t>(b[pos + 6]) << 16) | (static_cast<std::uint32_t>(b[pos + 7]) << 24);
+        pos += 8 + len;
+    }
+    FAIL_CHECK("section " << tag << " not found");
+    return 0;
+}
+
+RemakeErrorCode error_of(const Bytes& b) {
+    const auto r = parse_remake_save(b, "x.omsave");
+    REQUIRE_FALSE(r.has_value());
+    return r.error().code;
+}
+
+std::string env_value(const char* name) {
+#ifdef _WIN32
+    char* buffer = nullptr;
+    std::size_t length = 0;
+    std::string value;
+    if (_dupenv_s(&buffer, &length, name) == 0 && buffer != nullptr) {
+        value = buffer;
+        std::free(buffer);  // NOLINT(cppcoreguidelines-no-malloc,cppcoreguidelines-owning-memory)
+    }
+    return value;
+#else
+    const char* v = std::getenv(name);  // NOLINT(concurrency-mt-unsafe): read once in a test
+    return v == nullptr ? std::string{} : std::string{v};
+#endif
+}
+
+}  // namespace
+
+TEST_CASE("remake save: an original save imports, round-trips and exports byte for byte", "[save][remake]") {
+    const SaveFile s = original_save();
+    const Bytes orig = original_bytes(s);
+    const RemakeSave r = imported();
+    CHECK(r.meta.origin == kOriginOriginal131);
+    CHECK(r.meta.origin_sha256 == sha256_hex(orig));
+    CHECK(r.meta.options == settings().options);
+    CHECK(r.journal == settings().journal);
+    CHECK(r.description == "Synthetic, test");
+    CHECK(r.tables.size() == 7);
+    REQUIRE(r.table("colony") != nullptr);
+    CHECK(r.table("colony")->count == 10);
+    CHECK(r.table("ship")->slots() == kShipSlots);
+    CHECK(r.table("event")->slots() == 36);
+
+    const Bytes file = serialized(r);
+    REQUIRE(is_remake_save(file));
+    const auto back = parse_remake_save(file, "r.omsave");
+    REQUIRE(back.has_value());
+    CHECK(*back == r);
+    CHECK(serialized(*back) == file);
+
+    const auto exported = to_original_save(*back, "r.omsave");
+    REQUIRE(exported.has_value());
+    CHECK(original_bytes(*exported) == orig);
+    CHECK(serialize_original_save(*exported, "out.gam").has_value());
+    const Sidecar sc = remake_settings_sidecar(*back);
+    CHECK(sc.mode == SidecarMode::modern);
+    CHECK(sc.options == settings().options);
+    CHECK(sc.journal == settings().journal);
+}
+
+TEST_CASE("remake save: the turn state of the import equals the original's", "[save][remake]") {
+    const SaveFile s = original_save(11);
+    const auto exported = to_original_save(*parse_remake_save(serialized(imported(11)), "r"), "r");
+    REQUIRE(exported.has_value());
+    const auto a = to_turn_state(s, "a");
+    const auto b = to_turn_state(*exported, "b");
+    REQUIRE(a.has_value());
+    REQUIRE(b.has_value());
+    CHECK(a->players.bytes() == b->players.bytes());
+    CHECK(a->colonies.bytes() == b->colonies.bytes());
+    CHECK(a->planets.bytes() == b->planets.bytes());
+    CHECK(a->stars.bytes() == b->stars.bytes());
+    CHECK(a->leaders.bytes() == b->leaders.bytes());
+    CHECK(a->events.bytes() == b->events.bytes());
+    CHECK(a->ships.bytes() == b->ships.bytes());
+    CHECK(a->rng.seed() == b->rng.seed());
+    CHECK(a->stardate == b->stardate);
+    CHECK(a->num_colonies == b->num_colonies);
+    CHECK(a->num_ships == b->num_ships);
+    CHECK(a->difficulty == b->difficulty);
+}
+
+TEST_CASE("remake save: named values are the game, the blocks follow them on export", "[save][remake]") {
+    RemakeSave r = imported();
+    r.stardate_x10 = 0x0001'0005;  // above 16 bits: the original's field is a u32
+    r.rng_state = 0xDEADBEEF;
+    r.save_slot = 3;
+    r.description = "Caf\xC3\xA9 game";  // UTF-8 e-acute: Latin-1 0xE9 in the original
+    const auto out = to_original_save(r, "r");
+    REQUIRE(out.has_value());
+    const Bytes b = original_bytes(*out);
+    CHECK(b[0x29] == 0x05);
+    CHECK(b[0x2B] == 0x01);
+    CHECK(out->header.rng_seed == 0xDEADBEEF);
+    CHECK(out->header.save_counter == 3);
+    CHECK(out->header.description == "Caf\xE9 game");
+}
+
+TEST_CASE("remake save: export refuses what the original cannot hold", "[save][remake]") {
+    RemakeSave r = imported();
+    SECTION("more ship slots") {
+        auto& ships = *std::ranges::find(r.tables, std::string{"ship"}, &RemakeTable::name);
+        ships.records.resize(ships.records.size() + kShipSize * 100);
+        // A larger game is a valid Remake save (#163) ...
+        const auto parsed = parse_remake_save(serialized(r), "r");
+        REQUIRE(parsed.has_value());
+        CHECK(parsed->table("ship")->slots() == 600);
+        // ... that does not fit the original.
+        const auto out = to_original_save(*parsed, "r");
+        REQUIRE_FALSE(out.has_value());
+        CHECK(out.error().code == RemakeErrorCode::does_not_fit);
+        CHECK(out.error().message.find("table ship has 600 slots, the original holds 500") != std::string::npos);
+    }
+    SECTION("a character outside Latin-1") {
+        r.description = "\xE2\x82\xAC";  // euro sign
+        const auto out = to_original_save(r, "r");
+        REQUIRE_FALSE(out.has_value());
+        CHECK(out.error().message.find("U+20AC") != std::string::npos);
+    }
+    SECTION("a description longer than the field") {
+        r.description = std::string(37, 'x');
+        CHECK_FALSE(to_original_save(r, "r").has_value());
+    }
+    SECTION("a missing table") {
+        r.tables.pop_back();
+        const auto out = to_original_save(r, "r");
+        REQUIRE_FALSE(out.has_value());
+        CHECK(out.error().message.find("table event is missing") != std::string::npos);
+    }
+}
+
+TEST_CASE("remake save: damaged and foreign files are refused with a reason", "[save][remake]") {
+    const Bytes good = serialized(imported());
+    SECTION("not a Remake save") {
+        CHECK(error_of(original_bytes(original_save())) == RemakeErrorCode::not_remake_save);
+        CHECK(error_of(Bytes{}) == RemakeErrorCode::not_remake_save);
+    }
+    SECTION("every cut is reported, never a crash") {
+        for (std::size_t n : {16U, 19U, 20U, 27U, 200U, 5000U}) {
+            CHECK(error_of(Bytes(good.begin(), good.begin() + static_cast<std::ptrdiff_t>(n))) ==
+                  RemakeErrorCode::truncated);
+        }
+        CHECK_FALSE(parse_remake_save(Bytes(good.begin(), good.end() - 1), "x").has_value());
+    }
+    SECTION("a flipped byte fails the checksum") {
+        Bytes b = good;
+        b[b.size() / 2] ^= 0x40U;
+        CHECK(error_of(b) == RemakeErrorCode::checksum);
+    }
+    SECTION("a newer major version is refused, a newer minor one is read") {
+        Bytes b = good;
+        b[16] = 2;
+        fix_sums(b);
+        const auto r = parse_remake_save(b, "x");
+        REQUIRE_FALSE(r.has_value());
+        CHECK(r.error().code == RemakeErrorCode::newer_format);
+        CHECK(r.error().message.find("format 2.0") != std::string::npos);
+        b[16] = 1;
+        b[18] = 7;
+        fix_sums(b);
+        const auto minor = parse_remake_save(b, "x");
+        REQUIRE(minor.has_value());
+        CHECK(minor->from_newer);
+        CHECK(minor->format_minor == 7);
+    }
+    SECTION("bytes after SUMS") {
+        Bytes b = good;
+        b.push_back(0);
+        CHECK(error_of(b) == RemakeErrorCode::bad_structure);
+    }
+    SECTION("an unknown critical section is refused, an unknown ancillary one kept") {
+        Bytes b = good;
+        const std::size_t at = find_section(b, "jrnl");
+        b[at] = 'J';  // "Jrnl": critical and unknown
+        fix_sums(b);
+        CHECK(error_of(b) == RemakeErrorCode::unknown_section);
+        b[at] = 'x';  // "xrnl": ancillary and unknown
+        fix_sums(b);
+        const auto r = parse_remake_save(b, "x");
+        REQUIRE(r.has_value());
+        CHECK(r->journal.empty());
+        REQUIRE(r->unknown_sections.size() == 1);
+        CHECK(r->unknown_sections[0].payload.size() == 35);
+        const auto again = parse_remake_save(serialized(*r), "x");
+        REQUIRE(again.has_value());
+        CHECK(again->unknown_sections == r->unknown_sections);
+    }
+    SECTION("a newer record layout and a wrong record size") {
+        Bytes b = good;
+        const std::size_t at = find_section(b, "TABL") + 8 + 1 + 6;  // the layout of the first table (colony)
+        b[at] = 2;
+        fix_sums(b);
+        CHECK(error_of(b) == RemakeErrorCode::newer_layout);
+        b[at] = 1;
+        b[at + 2] = 0x10;  // record size 0x110 instead of 0x169
+        b[at + 3] = 0x01;
+        fix_sums(b);
+        CHECK(error_of(b) == RemakeErrorCode::bad_value);
+    }
+}
+
+TEST_CASE("remake save: the writer refuses what would not parse back", "[save][remake]") {
+    RemakeSave r = imported();
+    SECTION("bad version") {
+        r.meta.remake_version = "1.2";
+        CHECK_FALSE(serialize_remake_save(r).has_value());
+    }
+    SECTION("line break in a text") {
+        r.description = "two\nlines";
+        CHECK_FALSE(serialize_remake_save(r).has_value());
+    }
+    SECTION("a kept key that is a known one") {
+        r.meta.unknown.emplace_back("origin", "x");
+        CHECK_FALSE(serialize_remake_save(r).has_value());
+    }
+    SECTION("unknown generator") {
+        r.generator = "other";
+        CHECK_FALSE(serialize_remake_save(r).has_value());
+    }
+    SECTION("a count above the slots") {
+        r.tables[0].count = 251;
+        CHECK_FALSE(serialize_remake_save(r).has_value());
+    }
+    SECTION("kept keys and mods round-trip") {
+        r.meta.unknown.emplace_back("future-key", "some value");
+        r.meta.mods.push_back({.id = "my-mod", .version = "1.0.0", .sha256 = std::string(64, 'b')});
+        r.game_unknown.emplace_back("galaxy-shape", "ring");
+        const auto back = parse_remake_save(serialized(r), "r");
+        REQUIRE(back.has_value());
+        CHECK(*back == r);
+    }
+}
+
+TEST_CASE("remake save: compatibility of format 1.0", "[save][remake][compat]") {
+    // Pinned: the writer's output for this fixed game. A change here means the format changed: bump the format or a
+    // layout version, add a migration and a new compatibility case (docs/design/remake-save.md "Compatibility").
+    const Bytes file = serialized(imported());
+    CHECK(sha256_hex(file) == "23eeebf7a56345826d3b7e045a15fb95e121f375c299e32fa990215bb80db917");
+
+    // A version 1.0 file built here byte by byte (not by the writer) loads in every later release.
+    Bytes b(kRemakeMagic.begin(), kRemakeMagic.end());
+    const auto u16 = [&](std::uint16_t v) {
+        b.push_back(static_cast<std::uint8_t>(v & 0xFFU));
+        b.push_back(static_cast<std::uint8_t>(v >> 8));
+    };
+    const auto u32 = [&](std::uint32_t v) {
+        for (int i = 0; i < 4; ++i) {
+            b.push_back(static_cast<std::uint8_t>(v >> (8 * i)));
+        }
+    };
+    const auto section = [&](std::string_view tag, std::string_view payload) {
+        b.insert(b.end(), tag.begin(), tag.end());
+        u32(static_cast<std::uint32_t>(payload.size()));
+        b.insert(b.end(), payload.begin(), payload.end());
+    };
+    u16(1);
+    u16(0);
+    section("META", "remake 0.1.0\nruleset classic-1.31\noption fix.popup.colony_ship_count\norigin new-game\n");
+    section("GAME", "stardate 35012\nsave-slot 2\ndescription A game\n");
+    section("RAND", "generator lcg-1.31\nstate 12345\n");
+    std::string event{
+        "\x05"
+        "event"};
+    event += std::string{"\x01\x00\x09\x00\x00\x00\x02\x00\x00\x00\x01\x00\x00\x00", 14};
+    event += std::string(18, '\x07');
+    section("TABL", event);
+    section("jrnl", "35010 buy 0 2\n");
+    Sha256 sha;
+    sha.update(b);
+    const Sha256Digest d = sha.finish();
+    section("SUMS", std::string_view{reinterpret_cast<const char*>(d.data()), d.size()});  // NOLINT(*-reinterpret-cast)
+    const auto r = parse_remake_save(b, "compat-1.0");
+    INFO((r ? std::string{} : r.error().message));
+    REQUIRE(r.has_value());
+    CHECK(r->meta.remake_version == "0.1.0");
+    CHECK(r->meta.options == std::vector<std::string>{"fix.popup.colony_ship_count"});
+    CHECK(r->meta.origin == kOriginNewGame);
+    CHECK(r->stardate_x10 == 35012);
+    CHECK(r->save_slot == 2);
+    CHECK(r->description == "A game");
+    CHECK(r->rng_state == 12345);
+    REQUIRE(r->table("event") != nullptr);
+    CHECK(r->table("event")->slots() == 2);
+    CHECK(r->table("event")->count == 1);
+    CHECK(r->journal == std::vector<std::string>{"35010 buy 0 2"});
+    CHECK_FALSE(r->from_newer);
+}
+
+TEST_CASE("remake save: files and loading through the program's entry", "[save][remake]") {
+    const fs::path dir = test::unique_root("openmoo2-remake-save");
+    fs::create_directories(dir);
+    const fs::path path = dir / "GAME.omsave";
+    REQUIRE(write_remake_save_file(path, imported()).has_value());
+    CHECK_FALSE(fs::exists(dir / "GAME.omsave.tmp"));
+    const auto read = read_remake_save_file(path);
+    REQUIRE(read.has_value());
+    CHECK(*read == imported());
+
+    const auto loaded = load_save_with_sidecar(path);
+    REQUIRE(loaded.has_value());
+    CHECK(loaded->format == SaveFormat::remake);
+    CHECK(loaded->mode() == SidecarMode::modern);
+    REQUIRE(loaded->remake.has_value());
+    CHECK(loaded->remake->origin == kOriginOriginal131);
+    CHECK(loaded->sidecar->journal == settings().journal);
+    CHECK(original_bytes(loaded->save) == original_bytes(original_save()));
+
+    // A game larger than the simulation holds today (#163) is refused with the reason, never half loaded.
+    RemakeSave big = imported();
+    auto& stars = *std::ranges::find(big.tables, std::string{"star"}, &RemakeTable::name);
+    stars.records.resize(stars.records.size() + kStarSize * 8);
+    REQUIRE(write_remake_save_file(dir / "BIG.omsave", big).has_value());
+    const auto refused = load_save_with_sidecar(dir / "BIG.omsave");
+    REQUIRE_FALSE(refused.has_value());
+    CHECK(refused.error().code == SaveErrorCode::remake_save);
+    CHECK(refused.error().message.find("table star has 80 slots") != std::string::npos);
+
+    // write_remake_game: the program's writer (settings + origin).
+    REQUIRE(write_remake_game(dir / "NEW.omsave", original_save(), settings(), kOriginNewGame, "").empty());
+    const auto fresh = read_remake_save_file(dir / "NEW.omsave");
+    REQUIRE(fresh.has_value());
+    CHECK(fresh->meta.origin == kOriginNewGame);
+    CHECK(fresh->meta.origin_sha256.empty());
+    CHECK(fresh->meta.remake_version == "0.4.2");
+    CHECK(fresh->meta.rules_hash == std::string(64, 'a'));
+}
+
+TEST_CASE("remake save: real saves convert and export byte for byte (needs MOO2_SAVE_DIR)", "[save][remake][data]") {
+    const std::string dir_env = env_value("MOO2_SAVE_DIR");
+    if (dir_env.empty()) {
+        SKIP("MOO2_SAVE_DIR is not set");
+    }
+    std::size_t done = 0;
+    for (const auto& e : fs::recursive_directory_iterator(dir_env)) {
+        std::string ext = e.path().extension().string();
+        std::ranges::transform(ext, ext.begin(), [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+        if (!e.is_regular_file() || ext != ".gam") {
+            continue;
+        }
+        INFO(e.path().generic_string());
+        std::ifstream in(e.path(), std::ios::binary);
+        const Bytes data{std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>()};
+        const auto parsed = parse_save(data, "real");
+        REQUIRE(parsed.has_value());
+        const auto r = from_original_save(*parsed, std::nullopt, kOriginOriginal131, sha256_hex(data), "real");
+        REQUIRE(r.has_value());
+        const auto back = parse_remake_save(serialized(*r), "real");
+        REQUIRE(back.has_value());
+        const auto out = to_original_save(*back, "real");
+        REQUIRE(out.has_value());
+        CHECK(original_bytes(*out) == data);
+        ++done;
+    }
+    CHECK(done > 0);
+}

@@ -13,7 +13,7 @@ hotseat and network play all use the same entry point. RE of the first order typ
 | `sim::apply_command(TurnState&, const TurnRules&, const Command&)` | `src/sim/src/commands.cpp` | validates against the state and the rule tables; applies only a valid order; returns `CommandResult` (refusal code, one-sentence message with the values, BC and production for BUY) |
 | text form | `sim::to_text` / `sim::parse_command` | one line per command, e.g. `buy 0 2`, `build-queue 0 2 0 -7 -15 -1 -1 -1 -1 -1` |
 | `app::issue_command(Session&, const Command&)` | `src/app` | runs the command on the session's game (`to_turn_state` of the loaded save, `apply_command`, `apply_turn_state` into a copy that becomes the session's save), logs it, appends it to the journal, counts `Session::revision` up |
-| journal | save sidecar, key `command` (format version 2) | `"<stardate x 10> <command text>"` per applied command, oldest first ([`save-sidecar.md`](save-sidecar.md)) |
+| journal | save sidecar, key `command` (format version 2); in a Remake save the `jrnl` section ([`remake-save.md`](remake-save.md)) | `"<stardate x 10> <command text>"` per applied command, oldest first ([`save-sidecar.md`](save-sidecar.md)) |
 | `--order TEXT` | command line | applies a command after `--load`, before `--turns` (headless tests, the independent test agent) |
 
 Rules of the layer:
@@ -57,7 +57,7 @@ arrows, the ship names with a counter (the text part of the name option), the re
 ## Journal
 
 The session keeps the journal of the loaded sidecar and appends every applied command with the stardate it was given
-at; every sidecar written in the session carries the whole journal. Commands are applied to the state at once, so the
+at; every sidecar (or Remake save) written in the session carries the whole journal. Commands are applied to the state at once, so the
 save always holds their result; the journal records how the state came about (replays from an older save of the same
 game, bug reports, the network log later). Size: about 30 bytes per command, a few kilobytes per hundred turns.
 Classic games keep a journal too (it is not a rule option).

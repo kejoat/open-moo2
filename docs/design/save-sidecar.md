@@ -54,8 +54,10 @@ written this way loads in the remake and in the original.
 
 ## In the program (#124)
 
-The program writes the sidecar with every save it writes (`app::write_game_save`, also in Classic: mode `classic`, the
-base rule set, the chosen fix options) and reads it on load. No sidecar, a stale one or an unreadable one means a Classic game and
+The program writes the sidecar with every Classic save it writes (`app::write_game_save`: mode `classic`, the base rule
+set, the chosen fix options) and reads it on load. Since #157 a Remake (Modern) game is written in the Remake save
+format instead ([`remake-save.md`](remake-save.md)), which holds the same settings itself; a Modern sidecar is still
+read (games written before #157, and the export of a Remake game to the original's file). No sidecar, a stale one or an unreadable one means a Classic game and
 at most a warning in the log; a newer one is used and warned about. The game mode comes from the loaded save, not from
 the presentation mode of the command line: a Modern program that loads an original save plays it by the original's
 rules. `openmoo2-tool save sidecar FILE` shows the sidecar and its status (see [`../tools/save.md`](../tools/save.md)).

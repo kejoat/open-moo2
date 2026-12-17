@@ -1,0 +1,180 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+#pragma once
+// The Remake (Modern) save format of issue #157 (design: docs/design/remake-save.md, ADR 0007 amendment): a versioned
+// container of tagged sections (metadata, named scalars, the generator, the record tables with free slot counts, the
+// original's blocks the remake does not model yet, the command journal) closed by a SHA-256 of the whole file. Classic
+// keeps the original's files (save.hpp + sidecar.hpp).
+//
+// No I/O in the parser (byte span in, value out); read/write helpers at the end. All lengths are checked against the
+// bytes left; errors are values naming the file, the section (tag and offset), the field and the value.
+#include <array>
+#include <cstddef>
+#include <cstdint>
+#include <filesystem>
+#include <optional>
+#include <span>
+#include <string>
+#include <string_view>
+#include <utility>
+#include <vector>
+
+#include "openmoo2/core/expected.hpp"
+#include "openmoo2/save/save.hpp"
+#include "openmoo2/save/sidecar.hpp"
+
+namespace openmoo2::save {
+
+inline constexpr std::string_view kRemakeMagic{"OPENMOO2-SAVE\r\n\x1A", 16};
+inline constexpr std::uint16_t kRemakeFormatMajor = 1;
+inline constexpr std::uint16_t kRemakeFormatMinor = 0;
+inline constexpr std::string_view kRemakeSuffix = ".omsave";
+inline constexpr std::string_view kRemakeGenerator = "lcg-1.31";
+
+// Limits that keep a damaged or hostile file from making the reader allocate without bound.
+inline constexpr std::uint64_t kRemakeMaxFileSize = 256ULL * 1024 * 1024;
+inline constexpr std::uint32_t kRemakeMaxRecordSize = 64U * 1024;
+inline constexpr std::uint32_t kRemakeMaxSlots = 1'000'000;
+inline constexpr std::uint32_t kRemakeMaxTextSection = 1024U * 1024;
+inline constexpr std::size_t kRemakeMaxLine = 4096;
+
+// Origins (META `origin`).
+inline constexpr std::string_view kOriginNewGame = "new-game";
+inline constexpr std::string_view kOriginOriginal131 = "original-1.31";
+
+// Table names and blob names of version 1.
+inline constexpr std::array<std::string_view, 7> kRemakeTableNames{"colony", "planet", "star", "leader",
+                                                                   "player", "ship",   "event"};
+inline constexpr std::string_view kBlobOriginalHeader = "original-header";
+inline constexpr std::string_view kBlobOriginalTail = "original-tail";
+
+// Stable identifiers (to_string); they appear in the JSON output of openmoo2-tool.
+enum class RemakeErrorCode : std::uint8_t {
+    io,               // the file could not be read or written
+    not_remake_save,  // the magic is missing
+    newer_format,     // a major version above the reader's
+    truncated,        // a section or field runs past the end of the file
+    checksum,         // the SHA-256 does not match: the file is damaged
+    bad_structure,    // META not first, SUMS not last or missing, bytes after SUMS, a section twice
+    unknown_section,  // a critical section this reader does not know
+    bad_value,        // a bad key, number, name, text or size in a section
+    missing,          // a required section or key is absent
+    newer_layout,     // a table's record layout above the reader's
+    too_large,        // above one of the limits
+    does_not_fit,     // converting: the game does not fit the original's (or the simulation's) limits
+};
+[[nodiscard]] std::string_view to_string(RemakeErrorCode code) noexcept;
+
+struct RemakeError {
+    RemakeErrorCode code = RemakeErrorCode::io;
+    std::string file{};
+    std::uint64_t offset = 0;  // byte offset in the file (0 when not tied to one)
+    std::string message{};     // complete text: file, section, field and the values involved
+};
+
+struct RemakeMod {
+    std::string id{};
+    std::string version{};
+    std::string sha256{};
+    friend bool operator==(const RemakeMod&, const RemakeMod&) = default;
+};
+
+// META: who wrote the game and with which rules.
+struct RemakeMeta {
+    std::string remake_version{};  // "major.minor.patch" of the writer
+    std::string ruleset{std::string{kClassicRulesetId}};
+    std::vector<std::string> overlays{};
+    std::vector<std::string> options{};
+    std::vector<RemakeMod> mods{};
+    std::string rules_hash{};  // 64 lower-case hex digits, empty = not recorded (an import without a sidecar)
+    std::string origin{std::string{kOriginNewGame}};
+    std::string origin_sha256{};  // SHA-256 of the imported file, empty for new games
+    std::vector<std::pair<std::string, std::string>> unknown{};
+    friend bool operator==(const RemakeMeta&, const RemakeMeta&) = default;
+};
+
+// One record table: slot count = records.size() / record_size.
+struct RemakeTable {
+    std::string name{};
+    std::uint16_t layout = 1;
+    std::uint32_t record_size = 0;
+    std::uint32_t count = 0;
+    Bytes records{};
+    [[nodiscard]] std::size_t slots() const noexcept { return record_size == 0 ? 0 : records.size() / record_size; }
+    friend bool operator==(const RemakeTable&, const RemakeTable&) = default;
+};
+
+struct RemakeBlob {
+    std::string name{};
+    Bytes bytes{};
+    friend bool operator==(const RemakeBlob&, const RemakeBlob&) = default;
+};
+
+// A section of a newer minor version this reader does not know (ancillary: kept and written back unchanged).
+struct RemakeSection {
+    std::array<char, 4> tag{};
+    Bytes payload{};
+    friend bool operator==(const RemakeSection&, const RemakeSection&) = default;
+};
+
+struct RemakeSave {
+    std::uint16_t format_major = kRemakeFormatMajor;
+    std::uint16_t format_minor = kRemakeFormatMinor;
+    RemakeMeta meta{};
+    // GAME
+    std::uint32_t stardate_x10 = 35000;
+    std::uint8_t save_slot = 0;
+    std::string description{};  // UTF-8
+    std::vector<std::pair<std::string, std::string>> game_unknown{};
+    // RAND
+    std::string generator{std::string{kRemakeGenerator}};
+    std::uint32_t rng_state = 0;
+    std::vector<std::pair<std::string, std::string>> rand_unknown{};
+    std::vector<RemakeTable> tables{};
+    std::vector<RemakeBlob> blobs{};
+    std::vector<std::string> journal{};  // "<stardate x 10> <command text>", oldest first
+    std::vector<RemakeSection> unknown_sections{};
+    bool from_newer = false;  // minor version above the reader's: the caller warns
+
+    [[nodiscard]] const RemakeTable* table(std::string_view name) const noexcept;
+    [[nodiscard]] const RemakeBlob* blob(std::string_view name) const noexcept;
+    friend bool operator==(const RemakeSave&, const RemakeSave&) = default;
+};
+
+// True when `data` starts with the magic (no other check).
+[[nodiscard]] bool is_remake_save(std::span<const std::uint8_t> data) noexcept;
+
+struct RemakeReadOptions {
+    // Off only for the fuzz target, so it can reach the sections behind the checksum.
+    bool check_integrity = true;
+};
+[[nodiscard]] Expected<RemakeSave, RemakeError> parse_remake_save(std::span<const std::uint8_t> data,
+                                                                  std::string_view name = "<memory>",
+                                                                  RemakeReadOptions options = {});
+// Validates like the parser (a value that would not parse back is an error) and writes the canonical file (sections in
+// the writer's order, unknown sections after the known ones, the SHA-256 at the end). Always the newest version.
+[[nodiscard]] Expected<Bytes, RemakeError> serialize_remake_save(const RemakeSave& save,
+                                                                 std::string_view name = "<memory>");
+
+// Import (docs/design/remake-save.md "Import"): a parsed original save (any 1.31-layout file long enough for the event
+// table) and the settings of its trusted sidecar (none: base rule set, no options). `origin_sha256` is the SHA-256 of
+// the file read (empty for a game that never was a file, e.g. a new game: origin new-game).
+[[nodiscard]] Expected<RemakeSave, RemakeError> from_original_save(const SaveFile& save,
+                                                                   const std::optional<Sidecar>& settings,
+                                                                   std::string_view origin,
+                                                                   std::string_view origin_sha256,
+                                                                   std::string_view name = "<save>");
+// Export: the original's file of a Remake save that fits the original's limits (does_not_fit names what does not).
+// For an import that was not changed the bytes equal the imported file.
+[[nodiscard]] Expected<SaveFile, RemakeError> to_original_save(const RemakeSave& save,
+                                                               std::string_view name = "<save>");
+// The sidecar that carries a Remake game's settings next to an exported original file (mode modern; save_sha256 is set
+// when it is written).
+[[nodiscard]] Sidecar remake_settings_sidecar(const RemakeSave& save);
+
+[[nodiscard]] Expected<RemakeSave, RemakeError> read_remake_save_file(const std::filesystem::path& path);
+// Through a temporary file in the same folder that replaces `path` at the end. Returns the bytes written.
+[[nodiscard]] Expected<std::uint64_t, RemakeError> write_remake_save_file(const std::filesystem::path& path,
+                                                                          const RemakeSave& save);
+
+}  // namespace openmoo2::save

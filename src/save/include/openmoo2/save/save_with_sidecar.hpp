@@ -2,21 +2,32 @@
 // SPDX-FileCopyrightText: 2026 kejo.at
 #pragma once
 // Save and sidecar together (#124, docs/design/save-sidecar.md): writing a save also writes its sidecar, loading reads
-// it and decides whether it can be trusted. Nothing here ever fails a load because of the sidecar.
+// it and decides whether it can be trusted. Nothing here ever fails a load because of the sidecar. A Remake save
+// (remake_save.hpp, #157) loads through the same entry: the format is recognised by its content, not its name.
 #include <filesystem>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include "openmoo2/core/expected.hpp"
+#include "openmoo2/save/remake_save.hpp"
 #include "openmoo2/save/save.hpp"
 #include "openmoo2/save/sidecar.hpp"
 
 namespace openmoo2::save {
 
+enum class SaveFormat : std::uint8_t { original, remake };
+
 struct LoadedSave {
+    // The game state. A Remake save is converted to the 1.31 layout the simulation works on today (#163 lifts that).
     SaveFile save{};
-    // The sidecar that belongs to this save and is trusted; empty = Classic (no sidecar, a stale or a broken one).
+    SaveFormat format = SaveFormat::original;
+    // A Remake save's metadata (origin, mods, ...); empty for an original save.
+    std::optional<RemakeMeta> remake{};
+    std::string file_sha256{};  // SHA-256 of the file as read (the origin of an import)
+    // The sidecar that belongs to this save and is trusted; empty = Classic (no sidecar, a stale or a broken one). For
+    // a Remake save: its settings in sidecar form (mode modern, rule set, options, journal; save_sha256 empty).
     std::optional<Sidecar> sidecar{};
     SidecarMatch match = SidecarMatch::none;
     // One sentence each for a sidecar that was ignored (stale, unreadable) or comes from a newer program version.
@@ -26,7 +37,9 @@ struct LoadedSave {
 };
 
 // Reads the save (errors as read_save_file) and the sidecar next to it. A sidecar that is missing gives Classic
-// silently; a stale, broken or newer one gives a warning (Classic for the first two), never an error.
+// silently; a stale, broken or newer one gives a warning (Classic for the first two), never an error. A Remake save is
+// read and converted instead (error code remake_save with the Remake reader's message when it is damaged, from a newer
+// major version or larger than the simulation holds; a newer minor version is a warning).
 [[nodiscard]] Expected<LoadedSave, SaveError> load_save_with_sidecar(const std::filesystem::path& path);
 
 // Writes `path` as write_original_save_file does, then `<path>.openmoo2` from `settings` (its save_sha256 is set from
@@ -34,5 +47,13 @@ struct LoadedSave {
 // leaves a stale one, which the load detects. Returns the error text, empty on success.
 [[nodiscard]] std::string write_save_with_sidecar(const std::filesystem::path& path, const SaveFile& save,
                                                   Sidecar settings);
+
+// Writes a Remake game (docs/design/remake-save.md): the state of `save`, the settings of `settings` (program version,
+// rule set, overlays, options, rules hash, journal; mode and save_sha256 are not used) and the origin (`origin`,
+// `origin_sha256`: kOriginNewGame and empty for a game started in the remake). Through a temporary file. Returns the
+// error text, empty on success.
+[[nodiscard]] std::string write_remake_game(const std::filesystem::path& path, const SaveFile& save,
+                                            const Sidecar& settings, std::string_view origin,
+                                            std::string_view origin_sha256);
 
 }  // namespace openmoo2::save
