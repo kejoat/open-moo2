@@ -580,3 +580,90 @@ TEST_CASE("build screen view: refusals name the colony; the buy preview changes 
     s.players.w32(kPlayer, 0x32, 62);
     CHECK(preview_buy(s, rules, kPlayer, kColony).bc == 338);
 }
+
+// ---- the colonise question (issue #204, docs/re/colonise-question.md) ----
+
+TEST_CASE("commands: the colonise question after an arrival", "[commands]") {
+    const TurnRules rules = classic_rules();
+    TurnState s = small_state();
+    s.num_stars = 1;
+    s.num_planets = 1;
+    s.num_ships = 4;
+    s.planets.w16(0, 0, 0xFFFF);
+    s.planets.w8(0, 2, 0);
+    s.planets.w8(0, 4, 3);
+    for (int k = 0; k < 5; ++k) {
+        s.stars.w16(0, 0x4A + 2 * k, k == 0 ? 0 : 0xFFFF);
+    }
+    s.stars.w8(0, 0x14, 0xFF);
+    s.stars.w8(0, 0x37, 0xFF);
+    s.stars.w8(0, 0x34, 1);                     // the arrival mark of empire 0
+    s.colonies.w8(s.num_colonies, 1, kPlayer);  // a reserved colony slot
+    const int ship = 2;
+    s.ships.w8(ship, 0x11, 1);
+    s.ships.w8(ship, 0x63, kPlayer);
+    s.ships.w8(ship, 0x64, 0);
+    s.ships.w16(ship, 0x65, 0);
+    s.ships.w16(ship, 0x1C, 0);
+    s.ships.w16(ship, 0x24, 1);
+    const auto answer = [&](bool yes) {
+        return Command{.player = kPlayer, .order = ColoniseShip{.ship = ship, .accept = yes}};
+    };
+    SECTION("the question lists the ship, and a parked ship without the arrival mark has none") {
+        const auto q = colonise_questions(s, kPlayer);
+        REQUIRE(q.size() == 1);
+        CHECK(q[0].ship == ship);
+        CHECK(q[0].planet == 0);
+        CHECK(!q[0].outpost);
+        s.stars.w8(0, 0x34, 0);
+        CHECK(colonise_questions(s, kPlayer).empty());
+        CHECK(apply_command(s, rules, answer(true)).refusal == CommandRefusal::bad_ship);
+    }
+    SECTION("YES with a colony ship founds the colony and frees the ship") {
+        const auto r = apply_command(s, rules, answer(true));
+        INFO(r.message);
+        REQUIRE(r.ok());
+        const int colony = s.planets.u16(0, 0);
+        REQUIRE(colony != 0xFFFF);
+        CHECK(s.colonies.i8(colony, 0) == kPlayer);
+        CHECK(s.colonies.u8(colony, 6) == 0);
+        CHECK(s.ships.u8(ship, 0x64) == 5);
+        CHECK(s.ships.u16(ship, 0x24) == 0);
+        CHECK(s.stars.u8(0, 0x14) == kPlayer);
+        CHECK((s.stars.u8(0, 0x34) & 1) == 0);
+        CHECK(colonise_questions(s, kPlayer).empty());
+    }
+    SECTION("YES with an outpost ship founds a bare outpost record") {
+        s.ships.w8(ship, 0x11, 4);
+        REQUIRE(colonise_questions(s, kPlayer).front().outpost);
+        REQUIRE(apply_command(s, rules, answer(true)).ok());
+        const int colony = s.planets.u16(0, 0);
+        REQUIRE(colony != 0xFFFF);
+        CHECK(s.colonies.u8(colony, 6) == 1);
+        CHECK(s.colonies.u8(colony, 0xA) == 0);
+        CHECK(s.colonies.u16(colony, 0x115) == 0xFFFF);
+        CHECK(s.colonies.u8(colony, 0x12F) == 4);
+        CHECK((s.stars.u8(0, 0x38) & 1) != 0);
+        CHECK(s.stars.u8(0, 0x37) == kPlayer);
+    }
+    SECTION("NO clears the order and keeps the ship in orbit") {
+        REQUIRE(apply_command(s, rules, answer(false)).ok());
+        CHECK(s.planets.u16(0, 0) == 0xFFFF);
+        CHECK(s.ships.u8(ship, 0x64) == 0);
+        CHECK(s.ships.u16(ship, 0x1C) == 0xFFFF);
+        CHECK(s.ships.u16(ship, 0x24) == 0);
+        CHECK((s.stars.u8(0, 0x34) & 1) == 0);
+        CHECK(colonise_questions(s, kPlayer).empty());
+    }
+    SECTION("a refused answer changes nothing") {
+        s.planets.w16(0, 0, 3);  // somebody settled the planet meanwhile
+        const TurnState before = s;
+        CHECK(apply_command(s, rules, answer(true)).refusal == CommandRefusal::bad_planet);
+        CHECK(same_tables(s, before));
+    }
+    SECTION("the text form round-trips") {
+        const auto parsed = parse_command(to_text(answer(true)));
+        REQUIRE(parsed);
+        CHECK(*parsed == answer(true));
+    }
+}

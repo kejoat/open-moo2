@@ -36,6 +36,7 @@ constexpr std::array<std::size_t, 6> kButtonOrderSmall = {5, 4, 2, 1, 3, 0};
 constexpr std::array<std::size_t, 6> kButtonOrderLarge = {5, 4, 1, 2, 3, 0};
 
 // H strings of the status line (HESTRNGS entry numbers, docs/re/fleet-panel.md "Status line").
+constexpr std::size_t kHTransitEta = 0x6B;  // "ETA n turn" (0x6C: turns), a fleet in transit
 constexpr std::size_t kHFleet = 102, kHOrbiting = 103, kHTurnTo = 105, kHEta = 107, kHBlackHole = 109, kHImmobile = 110,
                       kHParsecTo = 111, kHBlockedRange = 113, kHFlux = 115, kHParsecs = 235;
 
@@ -240,6 +241,10 @@ PanelStatus fleet_panel_status(const FleetPanelArt& art, const sim::FleetPanelVi
         // No trip: where the fleet is.
         if (view.star != sim::kNoStar) {
             out.text = format_h(art, kHOrbiting, std::array<FormatArg, 1>{star_name(view.star)});
+        } else if (view.first_mode == 1) {
+            // In transit (verified 2026-12-17): the turns left.
+            out.text = format_h(art, kHTransitEta + (view.transit_eta == 1 ? 0 : 1),
+                                std::array<FormatArg, 1>{static_cast<std::int32_t>(view.transit_eta)});
         }
         return out;
     }
@@ -357,7 +362,8 @@ FleetPanel::FleetPanel(sim::FleetPanelView view, std::shared_ptr<const FleetPane
 void FleetPanel::set_view(sim::FleetPanelView view) {
     view_ = std::move(view);
     layout_ = fleet_panel_layout(view_, anchor_);
-    state_.marked.assign(view_.ships.size(), view_.own());  // the viewer's own ships start marked
+    state_.marked.assign(view_.ships.size(),
+                         view_.own() && view_.first_mode != 1);  // own ships start marked, not in transit
     state_.first_row = 0;
     state_.total_rows = static_cast<std::int32_t>((view_.ships.size() + kPanelColumns - 1) / kPanelColumns);
     hover_star_.reset();

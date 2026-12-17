@@ -225,6 +225,9 @@ public:
     [[nodiscard]] int free_planet_worth(int planet, int player) const;
     // Founds a colony of `owner` on `planet` in the slot reserved for the empire and recalculates it.
     void found_colony(int planet, int owner);
+    // The outpost ship's founding (docs/re/colonise-question.md): the same reserved slot, but a bare record (outpost
+    // byte +6 = 1, no colonists, queue slots empty) and the star's masks recomputed.
+    void found_outpost(int planet, int owner);
     // Star special 7 (a discovery): a colony of `owner` joins on the star's first planet whose planet special is 7, in
     // the first colony slot without a planet, with up to three colonists (the planet's largest population for the
     // owner, at most 3) and a few random growth bits. Returns false when the star has no such planet.

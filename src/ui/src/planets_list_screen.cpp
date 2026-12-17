@@ -938,7 +938,10 @@ Transition PlanetsListScreen::handle_event(const InputEvent& event) {
                 view_.planets[state_.list.order[state_.first + static_cast<std::size_t>(state_.hover_row)]];
             const std::int32_t ship = sim::nearest_ship(view_, send_kind(state_.send_choice), row.star);
             if (ship >= 0) {
-                send_(view_.ships[static_cast<std::size_t>(ship)].slot, row.star, row.planet);
+                Transition next = send_(view_.ships[static_cast<std::size_t>(ship)].slot, row.star, row.planet);
+                if (next.kind != Transition::Kind::stay) {
+                    return next;
+                }
             }
         }
         for (std::size_t i = 0; i < sim::kPlanetsSortCount; ++i) {

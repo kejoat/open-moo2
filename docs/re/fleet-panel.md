@@ -73,6 +73,13 @@ that stayed (re-marked) or closes when none remain. Refused: boxes with H 33 (bl
 range gives no box; H 34 (fuel) has a flag the port's planner never sets. The remake sends `MoveShips` and shows the
 refusals in the log for now (the box art is not ported).
 
+## Fleets in transit (*verified* 2026-12-17, #204)
+
+A click on the icon of an own fleet between stars opens the same panel with title and ships, but the ships start **unmarked**
+(no blue background), only CLOSE shows below (no extra buttons) and the status line (green) reads H 0x6B (one turn) or 0x6C
+(several) "ETA n turn(s)" with the turns left of the first ship (+0x6D). Marking ships and ordering from the panel while in
+transit: not tried (hypothesis: the same as for ships in orbit). Foreign fleets in transit: not checked.
+
 ## Not done / open
 
 Panel for fleets in transit (status text for a position between stars), the engage / transport / attack flags, colonise and

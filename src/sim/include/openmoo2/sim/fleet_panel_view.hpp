@@ -20,6 +20,7 @@ struct FleetPanelView {
     std::string head_name{};          // name of the first ship (the title of a monster fleet)
     std::uint16_t star = kNoStar;     // the star the fleet orbits (mode 0 at a star), kNoStar otherwise
     std::uint8_t first_mode = 0;      // mode of the first ship: 0 orbit, 1 transit, 2 move ordered
+    std::uint8_t transit_eta = 0;     // turns left of the first ship while it is in transit (mode 1)
     std::vector<FleetsShip> ships{};  // grid order (hull class, picture; colony ships last)
     // The extra buttons below CLOSE (docs/re/fleet-panel.md "Buttons"): lit by the fleet's ships and its star.
     bool colonize = false;

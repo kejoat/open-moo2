@@ -65,6 +65,7 @@ sim::FleetPanelView make_view(const SaveFile& save, const sim::FleetsView& fleet
     if (!v.ships.empty() && v.ships.front().slot < save.ships.size()) {
         const Ship& first = save.ships[v.ships.front().slot];
         v.first_mode = first.mode;
+        v.transit_eta = first.trip_turns_left;
         if (first.mode == 0 && first.star_or_trip < save.star_count) {
             v.star = first.star_or_trip;
         }

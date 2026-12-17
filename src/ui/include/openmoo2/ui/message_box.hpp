@@ -74,7 +74,9 @@ inline constexpr render::Point kConfirmYesAt{235, 302};
 inline constexpr render::Point kConfirmNoAt{345, 302};
 inline constexpr render::Rect kConfirmYesField{235, 302, 52, 22};
 inline constexpr render::Rect kConfirmNoField{345, 302, 52, 22};
-inline constexpr std::int32_t kConfirmTextX = 206;  // the lines are centred in x 206 .. 429
+inline constexpr std::uint8_t kConfirmTextBase = 0xE6;   // the colour ramp of the colony screens' questions
+inline constexpr std::uint8_t kQuestionTextBase = 0xE3;  // the ramp of the colonise / outpost question (R strings)
+inline constexpr std::int32_t kConfirmTextX = 206;       // the lines are centred in x 206 .. 429
 inline constexpr std::int32_t kConfirmTextWidth = 224;
 inline constexpr std::int32_t kConfirmTextArea = 152;  // the text block is centred in 126 pixels from here
 inline constexpr std::int32_t kConfirmTextMaxHeight = 126;
@@ -97,7 +99,11 @@ class ConfirmBoxScreen final : public Screen {
 public:
     using Answer = std::function<void(bool yes)>;
     ConfirmBoxScreen(std::shared_ptr<const ConfirmBoxArt> art, std::shared_ptr<const render::FontSet> fonts,
-                     std::string text, Answer answer);
+                     std::string text, Answer answer, std::uint8_t text_base = kConfirmTextBase);
+    // After the answer: what the app shows next (a notice or a further question). A `push` it returns replaces the
+    // box, so the screen below sees no gap. Without it the box just closes.
+    using FollowUp = std::function<Transition(bool yes)>;
+    void set_follow_up(FollowUp follow_up) { follow_up_ = std::move(follow_up); }
     [[nodiscard]] std::string_view name() const noexcept override { return "confirm-box"; }
     [[nodiscard]] bool opaque() const noexcept override { return false; }
     Transition handle(const InputEvent& event) override;
@@ -109,6 +115,8 @@ private:
     std::shared_ptr<const render::FontSet> fonts_;
     std::string text_;
     Answer answer_;
+    std::uint8_t text_base_ = kConfirmTextBase;
+    FollowUp follow_up_{};
 };
 
 // A notice with a CLOSE button (any click or key closes it).
@@ -128,7 +136,8 @@ private:
 };
 
 // Draws the boxes without a screen (tests, comparison with captures): `palette` is what the box is drawn over.
-void draw_confirm_box(Surface& surface, const ConfirmBoxArt& art, const render::FontSet& fonts, std::string_view text);
+void draw_confirm_box(Surface& surface, const ConfirmBoxArt& art, const render::FontSet& fonts, std::string_view text,
+                      std::uint8_t text_base = kConfirmTextBase);
 void draw_notice_box(Surface& surface, const NoticeBoxArt& art, const render::FontSet& fonts, std::string_view text);
 
 }  // namespace openmoo2::ui

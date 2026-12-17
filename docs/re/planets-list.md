@@ -276,16 +276,17 @@ whose planet no ship can reach is drawn in **colour state 2** while the pointer 
    saving after an order and reading the colonise order and the icon back), the summary and the icons are rebuilt;
 5. when the trip is refused a warning box says so (the hyperspace flux text H 0x13f is the one for that event).
 
-**Remake (2026-12-17, #184):** a row click with a SEND button chosen sends the command `MoveShips{ship, star, colonise_planet}`
-for the nearest ship of that kind (steps 4: move order through the trip planner, colonise order +0x24 = 1 and +0x1C = planet);
-verified in the headless remake (`move 0 7 87 8`: the start colony ship to a planet of its own star). Not modelled: the boxes of
-steps 1 to 3 and 5 and the message after the order (the confirmations count as YES, a refused trip is only logged), the
-rebuilt icons are drawn from the new game state.
+**Remake (2026-12-17, #184, #204):** a row click with a SEND button chosen runs the flow `send_flow` of the app: the questions of
+steps 1 and 2 (confirmation boxes with H 0x134 / 0x135, 0x139 / 0x13a; the refusal message 0x138 for the same planet; *static*, a
+ship with a course cannot be set up with the SEND buttons dark, so they were not seen), then `MoveShips{ship, star,
+colonise_planet}` (step 4) and the message box after the order (H 0x13d / 0x13e with ship name, star name and eta: *verified*, the
+colony screens' notice box, green text; the text shade over this screen's palette differs in the remake, see Open points) or, for
+the hyperspace flux, H 0x13f. Not modelled: the monster guard question (step 3).
 
 **When the order is carried out (#202, *verified live* 2026-12-17).** Not in the turn that gives it when the ship is already at the
 star (no arrival, no colony after three turns). A ship that flies to the star arrives, and after that turn the original asks
 whether to colonise the preselected planet; YES founds the colony (details: [`fleet-movement.md`](fleet-movement.md) "Colony ship
-landing"). The remake founds it after the turn without asking.
+landing"). The remake asks and sends `ColoniseShip` ([`colonise-question.md`](colonise-question.md)).
 
 A click on a row's ship icon (`planets_list_undo_send`) cancels the order: the ship is re-routed to where it was heading
 before (its own star, or the nearest star) after a confirmation (H 0x14d / 0x14e); a ship that cannot be selected gets a

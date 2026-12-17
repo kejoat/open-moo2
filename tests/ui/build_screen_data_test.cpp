@@ -7,6 +7,7 @@
 //   screen <save.GAM> <colony slot> <capture.png> [queue=a,b,...] [hover=code] [auto=1] [ignore=x,y,w,h]...
 //   confirm <save.GAM> <colony slot> <capture.png> queue=a,b,... [ignore=...]...
 //   notice <save.GAM> <colony slot> <capture.png> missing=<BC> [ignore=...]...
+//   colonise <save.GAM> <colony slot> <capture.png> rtext=<R string number> planet=<name, _ for blanks> [ignore=...]...
 //   clicks <save.GAM> <colony slot> <expected command text> <x,y;x,y;...>
 //
 // The `clicks` case plays the clicks into the build screen (the question of OK is answered YES) and compares the
@@ -17,6 +18,7 @@
 // the `notice` case draws the colonies list and the refusal notice of BUY (E string 0x234 with the missing BC) over it.
 // Pixels are compared one by one; `ignore` rectangles hold what the remake does not draw yet. Set OPENMOO2_BUILD_DUMP
 // to a folder to get the remake's pictures as PNG files.
+#include <algorithm>
 #include <catch2/catch_test_macros.hpp>
 #include <filesystem>
 #include <fstream>
@@ -35,8 +37,10 @@
 #include "openmoo2/save/colonies_list.hpp"
 #include "openmoo2/save/colony_state.hpp"
 #include "openmoo2/save/game_state.hpp"
+#include "openmoo2/sim/player_view.hpp"
 #include "openmoo2/ui/build_screen.hpp"
 #include "openmoo2/ui/colonies_list_screen.hpp"
+#include "openmoo2/ui/galaxy_map.hpp"
 
 using namespace openmoo2;
 
@@ -198,6 +202,8 @@ TEST_CASE("build screen and boxes: equal to DOSBox captures of the original (nee
         std::optional<std::int32_t> hover;
         bool autobuild = false;
         std::int32_t missing = 0;
+        std::size_t rtext = 0;
+        std::string planet_name;
         std::string word;
         while (words >> word) {
             if (word.rfind("queue=", 0) == 0) {
@@ -206,6 +212,11 @@ TEST_CASE("build screen and boxes: equal to DOSBox captures of the original (nee
                 hover = std::stoi(word.substr(6));
             } else if (word.rfind("auto=", 0) == 0) {
                 autobuild = word.substr(5) == "1";
+            } else if (word.rfind("rtext=", 0) == 0) {
+                rtext = static_cast<std::size_t>(std::stoi(word.substr(6)));
+            } else if (word.rfind("planet=", 0) == 0) {
+                planet_name = word.substr(7);
+                std::ranges::replace(planet_name, '_', ' ');
             } else if (word.rfind("missing=", 0) == 0) {
                 missing = std::stoi(word.substr(8));
             } else {
@@ -228,7 +239,24 @@ TEST_CASE("build screen and boxes: equal to DOSBox captures of the original (nee
 
         ui::Surface surface;
         std::optional<render::Rect> only;
-        if (kind == "notice") {
+        if (kind == "colonise") {
+            // The colonise / outpost question (docs/re/colonise-question.md) over a screen: the box's inside is
+            // compared (its corners show the screen behind).
+            auto r_strings = assets.r_strings();
+            REQUIRE(r_strings);
+            auto galaxy = save::to_game_state(*save, save_path);
+            REQUIRE(galaxy);
+            const sim::GalaxyView map_view = sim::galaxy_view(*galaxy, galaxy->current_player);
+            auto map_art = ui::load_galaxy_map_art(assets, map_view);
+            REQUIRE(map_art);
+            ui::draw_galaxy_map(surface, **map_art, map_view,
+                                ui::MapViewport::whole_galaxy(block->whole_galaxy_scale, block->zoom_cap),
+                                ui::Parallax{});
+            const std::string text = format_game_text(std::string{(*r_strings)->at(rtext).value()},
+                                                      std::array<FormatArg, 1>{std::string_view{planet_name}});
+            ui::draw_confirm_box(surface, **confirm_art, **fonts, text, ui::kQuestionTextBase);
+            only = render::Rect{178, 135, 278, 192};
+        } else if (kind == "notice") {
             const sim::EconomyRules& economy = rules->economy;
             auto view = save::to_colonies_list_view(*save, block->current_player, economy, save_path);
             REQUIRE(view);

@@ -20,7 +20,6 @@ constexpr std::size_t kTextFont = 4;
 
 constexpr std::string_view kConfirmArchive = "CONFIRM.LBX";
 constexpr std::string_view kTextBoxArchive = "TEXTBOX.LBX";
-constexpr std::uint8_t kConfirmTextBase = 0xE6;
 constexpr std::uint8_t kNoticeTextBase = 0xA6;
 constexpr std::int32_t kNoticeTopHeight = 42;
 constexpr std::int32_t kNoticeTextInset = 8;
@@ -144,7 +143,8 @@ Expected<std::shared_ptr<const NoticeBoxArt>, std::string> load_notice_box_art(A
     return std::shared_ptr<const NoticeBoxArt>{std::move(art)};
 }
 
-void draw_confirm_box(Surface& surface, const ConfirmBoxArt& art, const render::FontSet& fonts, std::string_view text) {
+void draw_confirm_box(Surface& surface, const ConfirmBoxArt& art, const render::FontSet& fonts, std::string_view text,
+                      std::uint8_t text_base) {
     surface.clear_clip();
     const Remap remap = make_remap(art.palette, surface.palette());
     if (art.box) {
@@ -159,11 +159,12 @@ void draw_confirm_box(Surface& surface, const ConfirmBoxArt& art, const render::
     // The text: font 4 (17 pixels apart), each line centred in a 224 wide column, the block centred in the text area.
     render::ParagraphStyle style;
     style.font = 4;
-    style.colours[0] = text_ramp(remap, kConfirmTextBase);
+    style.colours[0] = text_ramp(remap, text_base);
     style.outline_style = 0;
     const render::ParagraphLayout layout = render::layout_paragraph(fonts, style, text, kConfirmTextWidth);
     draw_centred_lines(surface, fonts, layout, kConfirmTextX, kConfirmTextWidth,
-                       kConfirmTextArea + (kConfirmTextMaxHeight - layout.height()) / 2, style.colours[0], style.font);
+                       kConfirmTextArea + (kConfirmTextMaxHeight - (layout.height() - 1)) / 2, style.colours[0],
+                       style.font);
 }
 
 void draw_notice_box(Surface& surface, const NoticeBoxArt& art, const render::FontSet& fonts, std::string_view text) {
@@ -228,12 +229,23 @@ void draw_notice_box(Surface& surface, const NoticeBoxArt& art, const render::Fo
 }
 
 ConfirmBoxScreen::ConfirmBoxScreen(std::shared_ptr<const ConfirmBoxArt> art,
-                                   std::shared_ptr<const render::FontSet> fonts, std::string text, Answer answer)
-    : art_(std::move(art)), fonts_(std::move(fonts)), text_(std::move(text)), answer_(std::move(answer)) {}
+                                   std::shared_ptr<const render::FontSet> fonts, std::string text, Answer answer,
+                                   std::uint8_t text_base)
+    : art_(std::move(art)),
+      fonts_(std::move(fonts)),
+      text_(std::move(text)),
+      answer_(std::move(answer)),
+      text_base_(text_base) {}
 
 Transition ConfirmBoxScreen::answer(bool yes) {
     if (answer_) {
         answer_(yes);
+    }
+    if (follow_up_) {
+        Transition next = follow_up_(yes);
+        if (next.kind == Transition::Kind::push && next.next) {
+            return Transition::replace(std::move(next.next));
+        }
     }
     return Transition::pop();
 }
@@ -261,7 +273,7 @@ Transition ConfirmBoxScreen::handle(const InputEvent& event) {
 
 void ConfirmBoxScreen::draw(Surface& surface) {
     if (art_ && fonts_) {
-        draw_confirm_box(surface, *art_, *fonts_, text_);
+        draw_confirm_box(surface, *art_, *fonts_, text_, text_base_);
     }
 }
 

@@ -14,6 +14,7 @@
 #include <filesystem>
 #include <format>
 #include <fstream>
+#include <functional>
 #include <iostream>
 #include <iterator>
 #include <memory>
@@ -1021,24 +1022,118 @@ ui::Transition open_fleet_panel(Session& session, const std::string& name, ui::G
 
 }  // namespace
 
+namespace {
+
+// The colonise or outpost question the original asks when a ship has arrived with a colonise order
+// (docs/re/colonise-question.md): the R strings 175 and 176 with the star's name, YES / NO in the confirmation box.
+// The answer is a ColoniseShip command; afterwards the next prompt of the turn (another question, the research box)
+// opens over the same map.
+ui::Transition colonise_question(Session& session, ui::GalaxyMapScreen& map, const sim::ColoniseQuestion& q);
+
+constexpr std::size_t kRStringColoniseQuestion = 175;  // "colonise the preselected planet of <star>?"
+constexpr std::size_t kRStringOutpostQuestion = 176;
+constexpr std::size_t kHStringPrime =
+    0xA0;  // the word shown instead of the numeral "I"   // "build an outpost on the preselected planet of <star>?"
+
+// The planet's name as the original prints it: the star's name and the planet's place among the star's planets (roman
+// numeral; "I" is a word of the H strings), as the build screen does.
+std::string planet_display_name(Session& session, std::uint16_t star_number, std::uint16_t planet) {
+    if (!session.save || !session.assets || star_number >= session.save->stars.size()) {
+        return {};
+    }
+    const save::Star& star = session.save->stars[star_number];
+    std::size_t place = 0;
+    for (const std::uint16_t number : star.orbit) {
+        place += number != 0xFFFFU ? 1 : 0;
+        if (number == planet) {
+            break;
+        }
+    }
+    std::string numeral = save::roman_planet_number(place);
+    if (numeral == "I") {
+        if (auto h = session.assets->h_strings()) {
+            if (auto word = (*h)->at(kHStringPrime)) {
+                numeral = std::string{*word};
+            }
+        }
+    }
+    return std::format("{} {}", star.name, numeral);
+}
+
+ui::Transition turn_prompt(Session& session, ui::GalaxyMapScreen& map) {
+    if (!session.save) {
+        return ui::Transition::stay();
+    }
+    if (auto state = save::to_turn_state(*session.save, session.save_name)) {
+        const auto questions = sim::colonise_questions(*state, session.viewer);
+        if (!questions.empty()) {
+            return colonise_question(session, map, questions.front());
+        }
+    }
+    auto research = save::to_research_state(*session.save);
+    if (!research || !sim::research_needs_choice(*research, session.viewer)) {
+        return ui::Transition::stay();
+    }
+    OPENMOO2_LOG_INFO("app", "empire {} has no research target: the choice box opens over the map", session.viewer);
+    auto box = open_research_screen(session);
+    if (!box) {
+        OPENMOO2_LOG_WARN("app", "{}", box.error());
+        return ui::Transition::stay();
+    }
+    return ui::Transition::push(std::move(*box));
+}
+
+ui::Transition colonise_question(Session& session, ui::GalaxyMapScreen& map, const sim::ColoniseQuestion& q) {
+    if (!session.assets || !session.save) {
+        return ui::Transition::stay();
+    }
+    auto confirm_art = ui::load_confirm_box_art(*session.assets);
+    auto fonts = session.assets->fonts();
+    auto r_strings = session.assets->r_strings();
+    if (!confirm_art || !fonts || !r_strings) {
+        OPENMOO2_LOG_WARN("app", "colonise question: {}",
+                          !confirm_art ? confirm_art.error()
+                          : !fonts     ? fonts.error()
+                                       : r_strings.error());
+        return ui::Transition::stay();
+    }
+    auto format = (*r_strings)->at(q.outpost ? kRStringOutpostQuestion : kRStringColoniseQuestion);
+    const std::string planet_name = planet_display_name(session, q.star, q.planet);
+    const std::string question = format_game_text(format ? std::string{*format} : std::string{},
+                                                  std::array<FormatArg, 1>{std::string_view{planet_name}});
+    auto answer = [&session, &map, ship = q.ship](bool yes) {
+        (void)issue_command(
+            session, sim::Command{.player = session.viewer, .order = sim::ColoniseShip{.ship = ship, .accept = yes}});
+        if (session.save) {
+            if (auto now = save::to_game_state(*session.save, session.save_name)) {
+                map.set_view(sim::galaxy_view(*now, now->current_player));
+            }
+        }
+        // The question after this one (or the research box) follows on the next tick of the map.
+        map.set_start_prompt([&session](ui::GalaxyMapScreen& self) { return turn_prompt(session, self); });
+    };
+    return ui::Transition::push(std::make_unique<ui::ConfirmBoxScreen>(*confirm_art, *fonts, question,
+                                                                       std::move(answer), ui::kQuestionTextBase));
+}
+
+}  // namespace
+
 void arm_research_prompt(Session& session, ui::Screen& map) {
     auto* galaxy = dynamic_cast<ui::GalaxyMapScreen*>(&map);
     if (galaxy == nullptr || !session.save) {
         return;
     }
-    auto state = save::to_research_state(*session.save);
-    if (!state || !sim::research_needs_choice(*state, session.viewer)) {
-        return;
+    bool pending = false;
+    if (auto state = save::to_turn_state(*session.save, session.save_name)) {
+        pending = !sim::colonise_questions(*state, session.viewer).empty();
     }
-    OPENMOO2_LOG_INFO("app", "empire {} has no research target: the choice box opens over the map", session.viewer);
-    galaxy->set_start_prompt([&session](ui::GalaxyMapScreen&) -> ui::Transition {
-        auto box = open_research_screen(session);
-        if (!box) {
-            OPENMOO2_LOG_WARN("app", "{}", box.error());
-            return ui::Transition::stay();
-        }
-        return ui::Transition::push(std::move(*box));
-    });
+    if (!pending) {
+        auto research = save::to_research_state(*session.save);
+        pending = research && sim::research_needs_choice(*research, session.viewer);
+    }
+    if (pending) {
+        galaxy->set_start_prompt([&session](ui::GalaxyMapScreen& self) { return turn_prompt(session, self); });
+    }
 }
 
 std::string end_turn(Session& session) {
@@ -1468,6 +1563,124 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_ship_design_screen(Sessi
         std::move(views), std::move(*art), static_cast<std::size_t>(std::clamp(slot, 0, sim::kDesignScreenSlots - 1)))};
 }
 
+namespace {
+
+// The planets list's SEND flow (docs/re/planets-list.md "Sending ships", issue #204): the original's questions before
+// the order (a second ship for a planet, re-routing a ship that has a course) and the message after it. The order is
+// the MoveShips command; the boxes use the H strings 0x134 .. 0x13f.
+constexpr std::size_t kHSecondColony = 0x134, kHAlreadySet = 0x138, kHReroute = 0x139, kHRerouteNoStar = 0x13a,
+                      kHCourse = 0x13d, kHCourseMany = 0x13e, kHFlux = 0x13f;
+
+std::string h_text_of(Session& session, std::size_t number) {
+    if (auto h = session.assets->h_strings()) {
+        if (auto s = (*h)->at(number)) {
+            return std::string{*s};
+        }
+    }
+    return {};
+}
+
+ui::Transition notice(Session& session, const std::string& text) {
+    auto art = ui::load_notice_box_art(*session.assets);
+    auto fonts = session.assets->fonts();
+    if (!art || !fonts) {
+        OPENMOO2_LOG_WARN("app", "notice box: {}", !art ? art.error() : fonts.error());
+        return ui::Transition::stay();
+    }
+    return ui::Transition::push(std::make_unique<ui::NoticeBoxScreen>(*art, *fonts, text));
+}
+
+ui::Transition send_order(Session& session, std::uint16_t ship, std::uint16_t star, std::uint16_t planet) {
+    const std::string ship_name = session.save->ships[ship].name;
+    const std::string star_name = star < session.save->stars.size() ? session.save->stars[star].name : std::string{};
+    const sim::CommandResult r = issue_command(
+        session, sim::Command{.player = session.viewer,
+                              .order = sim::MoveShips{.ships = {ship},
+                                                      .star = static_cast<std::uint8_t>(star),
+                                                      .colonise_planet = static_cast<std::int16_t>(planet)}});
+    if (!r.ok()) {
+        // The only refusal the list can run into is the hyperspace flux (the list offers reachable planets only).
+        return r.message.find("hyperspace flux") != std::string::npos ? notice(session, h_text_of(session, kHFlux))
+                                                                      : ui::Transition::stay();
+    }
+    const std::int32_t eta = r.production;
+    return notice(session, format_game_text(h_text_of(session, eta == 1 ? kHCourse : kHCourseMany),
+                                            std::array<FormatArg, 3>{std::string_view{ship_name},
+                                                                     std::string_view{star_name}, eta}));
+}
+
+ui::Transition send_flow(Session& session, std::uint16_t ship, std::uint16_t star, std::uint16_t planet) {
+    if (!session.save || !session.assets || ship >= session.save->ships.size()) {
+        return ui::Transition::stay();
+    }
+    const save::Ship& rec = session.save->ships[ship];
+    const auto word_at = [](const save::Ship& s, std::size_t off) {
+        return static_cast<std::uint16_t>(s.raw[off] | (s.raw[off + 1] << 8));
+    };
+    const bool outpost = rec.raw[0x11] == 4;
+    const std::string planet_name = planet_display_name(session, star, planet);
+    const std::string ship_name = rec.name;
+    // Questions in the original's order (static reading); the first YES goes on to the next, a NO leaves all as it was.
+    // 1. a second ship of the kind for a planet that one already flies to;
+    bool second = false;
+    for (std::size_t i = 0; i < session.save->ships.size(); ++i) {
+        const save::Ship& o = session.save->ships[i];
+        second = second || (i != ship && o.used() && o.owner == rec.owner && o.raw[0x11] == rec.raw[0x11] &&
+                            (o.mode == 1 || o.mode == 2) && word_at(o, 0x24) == 1 && word_at(o, 0x1C) == planet);
+    }
+    // 2. the ship has a course already: the same planet gets a message, another asks to re-route.
+    const bool has_course = rec.mode == 1 || rec.mode == 2;
+    if (has_course && word_at(rec, 0x24) == 1 && word_at(rec, 0x1C) == planet) {
+        return notice(session, format_game_text(h_text_of(session, kHAlreadySet),
+                                                std::array<FormatArg, 2>{std::string_view{ship_name},
+                                                                         std::string_view{planet_name}}));
+    }
+    std::vector<std::string> questions;
+    if (second) {
+        questions.push_back(format_game_text(h_text_of(session, kHSecondColony + (outpost ? 1 : 0)),
+                                             std::array<FormatArg, 1>{std::string_view{planet_name}}));
+    }
+    if (has_course) {
+        const std::string new_star = star < session.save->stars.size() ? session.save->stars[star].name : std::string{};
+        if (rec.mode == 2 && rec.star_or_trip >= 1000 && rec.star_or_trip - 1000 < session.save->stars.size()) {
+            questions.push_back(format_game_text(
+                h_text_of(session, kHReroute),
+                std::array<FormatArg, 3>{std::string_view{ship_name},
+                                         std::string_view{session.save->stars[rec.star_or_trip - 1000].name},
+                                         std::string_view{new_star}}));
+        } else {
+            questions.push_back(
+                format_game_text(h_text_of(session, kHRerouteNoStar),
+                                 std::array<FormatArg, 2>{std::string_view{ship_name}, std::string_view{new_star}}));
+        }
+    }
+    if (questions.empty()) {
+        return send_order(session, ship, star, planet);
+    }
+    auto confirm_art = ui::load_confirm_box_art(*session.assets);
+    auto fonts = session.assets->fonts();
+    if (!confirm_art || !fonts) {
+        OPENMOO2_LOG_WARN("app", "send: {}", !confirm_art ? confirm_art.error() : fonts.error());
+        return ui::Transition::stay();
+    }
+    // The questions are asked one after the other; the chain ends in the order.
+    auto ask = std::make_shared<std::function<ui::Transition(std::size_t)>>();
+    *ask = [&session, confirm_art = *confirm_art, fonts = *fonts, questions, ask, ship, star,
+            planet](std::size_t index) -> ui::Transition {
+        auto box = std::make_unique<ui::ConfirmBoxScreen>(confirm_art, fonts, questions[index], nullptr);
+        box->set_follow_up([&session, questions, ask, ship, star, planet, index](bool yes) -> ui::Transition {
+            if (!yes) {
+                return ui::Transition::stay();
+            }
+            return index + 1 < questions.size() ? (*ask)(index + 1) : send_order(session, ship, star, planet);
+        });
+        return ui::Transition::push(std::move(box));
+    };
+    return (*ask)(0);
+}
+
+}  // namespace
+
 Expected<std::unique_ptr<ui::Screen>, std::string> open_planets_list(Session& session) {
     OPENMOO2_LOG_SCOPE("app::open_planets_list", "viewer={}", session.viewer);
     if (!session.save || !session.assets || !session.rules) {
@@ -1484,11 +1697,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_planets_list(Session& se
     auto screen = std::make_unique<ui::PlanetsListScreen>(std::move(*view), std::move(*art));
     // SEND: a row click orders the nearest colony or outpost ship to the planet (move order + colonise order).
     screen->set_send_handler([&session](std::uint16_t ship, std::uint16_t star, std::uint16_t planet) {
-        (void)issue_command(
-            session, sim::Command{.player = session.viewer,
-                                  .order = sim::MoveShips{.ships = {ship},
-                                                          .star = static_cast<std::uint8_t>(star),
-                                                          .colonise_planet = static_cast<std::int16_t>(planet)}});
+        return send_flow(session, ship, star, planet);
     });
     // The list's ship table (free ships, trip times, colonise orders) is rebuilt after a command.
     screen->set_refresh([&session, seen = session.revision]() mutable -> std::optional<ui::PlanetsListScreen::Update> {

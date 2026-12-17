@@ -242,3 +242,65 @@ TEST_CASE("commands: the same orders on the same save give the original's record
         std::cout << std::format("order case {}: production and treasury equal after the turn\n", c.name);
     }
 }
+
+// The colonise question (docs/re/colonise-question.md, issue #204): one turn from START (a ship with a colonise order
+// on its way), then the answer as a command; the records the original's flow changes must equal its save taken after
+// the answer. Case file OPENMOO2_COLONISE_CASES, one case per line: NAME START.GAM AFTER.GAM <command text>
+// (paths relative to the file; the original's AFTER save is taken with the generator pinned to the START's state).
+TEST_CASE("commands: the colonise answer gives the original's records", "[commands][data]") {
+    const std::string cases_file = content::environment_variable("OPENMOO2_COLONISE_CASES");
+    if (cases_file.empty()) {
+        SKIP("OPENMOO2_COLONISE_CASES is not set");
+    }
+    const auto file =
+        content::load_rule_set(fs::path(OPENMOO2_SOURCE_DIR) / "data" / "rules", content::kClassicRuleSet);
+    REQUIRE(file.has_value());
+    const auto rules = sim::TurnRules::from_rule_file(*file);
+    REQUIRE(rules.has_value());
+    std::ifstream in(cases_file);
+    std::string line;
+    int checked = 0;
+    while (std::getline(in, line)) {
+        std::istringstream words(line);
+        std::string name, start, after;
+        words >> name >> start >> after;
+        std::string text;
+        std::getline(words, text);
+        if (name.empty() || name[0] == '#') {
+            continue;
+        }
+        INFO("case " << name);
+        const fs::path dir = fs::path(cases_file).parent_path();
+        sim::TurnState ours = state_of(dir / start);
+        REQUIRE(sim::run_turn(ours, *rules).ok);
+        const auto command = sim::parse_command(text);
+        REQUIRE(command.has_value());
+        const auto question = sim::colonise_questions(ours, command->player);
+        REQUIRE(question.size() == 1);
+        const sim::CommandResult r = sim::apply_command(ours, *rules, *command);
+        INFO(text << ": " << r.message);
+        REQUIRE(r.ok());
+        const sim::TurnState want = state_of(dir / after);
+        const auto ship = std::get<sim::ColoniseShip>(command->order).ship;
+        auto ship_diff = record_diff(ours.ships, want.ships, ship);
+        std::erase_if(ship_diff,
+                      [](const std::string& d) { return d.starts_with("+0x72 ") || d.starts_with("+0x80 "); });
+        CHECK(ship_diff.empty());
+        const int planet = question.front().planet;
+        CHECK(ours.planets.u16(planet, 0) == want.planets.u16(planet, 0));
+        if (const int colony = want.planets.u16(planet, 0); colony != 0xFFFF) {
+            const auto diff = record_diff(ours.colonies, want.colonies, colony);
+            INFO("new colony " << colony << " differs at " << joined(diff));
+            CHECK(diff.empty());
+        }
+        // (+0x35, the mask of stars with ships present, is not compared: the original's refresh sets it for a ship that
+        // stays in orbit, the turn port leaves it for a later step; a gap outside this order.)
+        auto star = record_diff(ours.stars, want.stars, question.front().star, 0x14, 0x35);
+        const auto star_rest = record_diff(ours.stars, want.stars, question.front().star, 0x36, 0x40);
+        star.insert(star.end(), star_rest.begin(), star_rest.end());
+        INFO("star differs at " << joined(star));
+        CHECK(star.empty());
+        ++checked;
+    }
+    CHECK(checked > 0);
+}

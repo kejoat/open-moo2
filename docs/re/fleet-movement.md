@@ -165,9 +165,9 @@ the lane flags): the old statement "ships are never stopped for range" holds onl
   preselected planet (YES / NO). YES founds the colony on that planet at once (colony slot reserved for the empire, planet and star
   marks, the ship record freed: mode 5, +0x1C = 0xFFFF, +0x24 = 0, star word 0xFFFF), the colony screen opens on the new colony and
   leaves it with an empty queue (trade goods, last-completed item -1). A ship that **already sits at the star** when the order is
-  given never arrives: three turns later the colony ship still had the order and no colony existed. NO was not tried.
-  The remake (`run_turn`, after the last step) counts the question as YES for a human colony ship (ship kind 1) that was in mode 1 or
-  2 before the turn and is in orbit at the planet's star after it; the outpost ship's order is not modelled (not verified).
+  given never arrives: three turns later the colony ship still had the order and no colony existed. The question, YES and NO for
+  the colony ship and the outpost ship: [`colonise-question.md`](colonise-question.md). The remake's turn founds nothing; the
+  question (`sim::colonise_questions`) and the answer command `ColoniseShip` do.
 * **Contact**: not an arrival effect. The pair contact and the "known" markers are recomputed every turn from the colonies and their
   ranges (0xeb192, `contact_recalc`; diplomacy.md); fleets meeting at a star do not create contact (hypothesis from the code, not
   tested live).

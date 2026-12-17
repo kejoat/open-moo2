@@ -160,9 +160,8 @@ public:
 
     // A click on a row while a SEND button is chosen orders the nearest ship of that kind to the row's planet
     // (docs/re/planets-list.md "Sending ships"): the handler gets the ship's slot, the star and the planet number.
-    // The original's confirmation boxes (second ship for a planet, re-routing a moving ship, a guarded star) and the
-    // message box after the order are not modelled yet.
-    using Send = std::function<void(std::uint16_t ship, std::uint16_t star, std::uint16_t planet)>;
+    // The handler returns what opens over the list (the original's confirmation and message boxes, issue #204).
+    using Send = std::function<Transition(std::uint16_t ship, std::uint16_t star, std::uint16_t planet)>;
     void set_send_handler(Send send) { send_ = std::move(send); }
     // After an order the app hands over the rebuilt view and pictures (nullopt = nothing changed since).
     struct Update {
