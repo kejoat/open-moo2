@@ -67,3 +67,20 @@ TEST_CASE("comfort settings: Classic keeps the original's looks and rules, the u
     CHECK_FALSE(c.video_letterbox);
     CHECK(effective_comfort_settings(s, false) == s);
 }
+
+TEST_CASE("comfort settings: overlays are off by default, round-trip and are forced off in Classic (#170)",
+          "[core][settings]") {
+    CHECK_FALSE(default_comfort_settings().overlays.any());
+    ComfortSettings s;
+    s.overlays = {
+        .scan_range = true, .colony_badges = true, .fleet_ships = false, .arrivals = true, .list_growth = true};
+    const ComfortParse p = parse_comfort_settings(format_comfort_settings(s));
+    CHECK(p.warnings.empty());
+    CHECK(p.settings.overlays == s.overlays);
+    CHECK(effective_comfort_settings(s, false).overlays == s.overlays);
+    CHECK_FALSE(effective_comfort_settings(s, true).overlays.any());
+    const ComfortParse bad = parse_comfort_settings("overlay_arrivals = perhaps\noverlay_scan_range = on\n");
+    CHECK(bad.warnings.size() == 1);
+    CHECK(bad.settings.overlays.scan_range);
+    CHECK_FALSE(bad.settings.overlays.arrivals);
+}

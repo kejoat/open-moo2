@@ -401,3 +401,16 @@ TEST_CASE("colonies list screen: the scroll thumb follows the first row", "[ui][
     ui::draw_colonies_list(other, *art, few, small.state());
     CHECK(other.pixels().at({623, 100}) == 0);
 }
+
+TEST_CASE("colonies list overlay: the growth line joins population, maximum and growth (#170)",
+          "[ui][colonies][overlay]") {
+    sim::ColoniesListRow r = row(0, "A");
+    r.population = 5;
+    r.max_population = 12;
+    r.growth = 73;
+    CHECK(ui::colonies_list_growth_text(r) == "5/12 +73k");
+    r.growth = -3;
+    CHECK(ui::colonies_list_growth_text(r) == "5/12 -3k");
+    r.growth = 0;
+    CHECK(ui::colonies_list_growth_text(r) == "5/12 +0k");
+}

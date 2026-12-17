@@ -26,13 +26,13 @@ enum Colour : std::uint8_t {
 };
 
 constexpr std::size_t kFont = 3;
-constexpr int kRowTop = 100;
-constexpr int kRowPitch = 28;
+constexpr int kRowTop = 60;
+constexpr int kRowPitch = 24;
 constexpr int kLabelX = 120;
 constexpr int kControlX = 290;
 constexpr int kTrackWidth = 160;
 constexpr int kChoiceWidth = 58;
-constexpr int kButtonY = 380;
+constexpr int kButtonY = 424;
 constexpr int kButtonW = 130;
 constexpr int kButtonH = 28;
 
@@ -43,7 +43,7 @@ bool is_choice(SettingsRow r) {
     return r == SettingsRow::fade_speed || r == SettingsRow::animation_speed;
 }
 bool is_box(SettingsRow r) {
-    return r >= SettingsRow::skip_intro && r <= SettingsRow::video_letterbox;
+    return r >= SettingsRow::skip_intro && r <= SettingsRow::overlay_list_growth;
 }
 
 int& volume_of(ComfortSettings& v, SettingsRow r) {
@@ -85,9 +85,24 @@ std::size_t nearest_choice(int value, const std::array<SettingsChoice, N>& choic
 }
 
 bool* flag_of(ComfortSettings& v, SettingsRow r) {
-    return r == SettingsRow::skip_intro             ? &v.skip_intro
-           : r == SettingsRow::auto_save_every_turn ? &v.auto_save_every_turn
-                                                    : &v.video_letterbox;
+    switch (r) {
+        case SettingsRow::skip_intro:
+            return &v.skip_intro;
+        case SettingsRow::auto_save_every_turn:
+            return &v.auto_save_every_turn;
+        case SettingsRow::overlay_scan_range:
+            return &v.overlays.scan_range;
+        case SettingsRow::overlay_colony_badges:
+            return &v.overlays.colony_badges;
+        case SettingsRow::overlay_fleet_ships:
+            return &v.overlays.fleet_ships;
+        case SettingsRow::overlay_arrivals:
+            return &v.overlays.arrivals;
+        case SettingsRow::overlay_list_growth:
+            return &v.overlays.list_growth;
+        default:
+            return &v.video_letterbox;
+    }
 }
 
 bool inside(const render::Rect& r, render::Point p) {
@@ -112,6 +127,16 @@ std::string_view row_label(SettingsRow r) {
             return "Auto-save every turn";
         case SettingsRow::video_letterbox:
             return "Scale up videos";
+        case SettingsRow::overlay_scan_range:
+            return "Map: scanner range";
+        case SettingsRow::overlay_colony_badges:
+            return "Map: colony counts";
+        case SettingsRow::overlay_fleet_ships:
+            return "Map: fleet ship counts";
+        case SettingsRow::overlay_arrivals:
+            return "Map: arrival turns";
+        case SettingsRow::overlay_list_growth:
+            return "List: pop and growth";
         case SettingsRow::defaults:
             return "Defaults";
         case SettingsRow::close:
@@ -436,8 +461,8 @@ void SettingsScreen::draw(Surface& s) {
             text({box.x + 26, ty}, on ? "On" : "Off", on ? kText : kTextDim);
         }
     }
-    text({kLabelX, kButtonY - 28}, "Volumes: videos use the effects volume for now.", kTextDim);
-    text({kLabelX, kButtonY - 14}, "Intro and video scaling apply at the next start.", kTextDim);
+    text({kLabelX, kButtonY - 24}, "Overlays show more information and never change a result.", kTextDim);
+    text({kLabelX, kButtonY - 12}, "Intro and video scaling apply at the next start.", kTextDim);
 }
 
 }  // namespace openmoo2::ui

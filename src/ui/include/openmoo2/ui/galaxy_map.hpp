@@ -15,10 +15,12 @@
 #include <string>
 #include <string_view>
 
+#include "openmoo2/core/comfort_settings.hpp"
 #include "openmoo2/core/expected.hpp"
 #include "openmoo2/formats/palette_entry.hpp"
 #include "openmoo2/formats/picture.hpp"
 #include "openmoo2/render/sprite.hpp"
+#include "openmoo2/sim/map_overlay.hpp"
 #include "openmoo2/sim/player_view.hpp"
 #include "openmoo2/ui/assets.hpp"
 #include "openmoo2/ui/screen.hpp"
@@ -113,10 +115,22 @@ struct GalaxyMapArt {
 // Parallax offsets of the three starfield layers (screen pixels, 0..639 / 0..479); all 0 after a load.
 using Parallax = std::array<render::Point, kStarfieldLayers>;
 
+// The quality-of-life overlays of the map (#170, docs/design/overlays.md): which are on and what they show. Drawn on
+// top of the original's layers, only where an overlay is on; with none on the picture is the original's, pixel for
+// pixel.
+struct MapOverlays {
+    OverlaySettings settings{};
+    sim::MapOverlayView data{};
+};
+
+// The eight corners of the scanner range outline around a star, in galaxy units: the original measures a distance as
+// the larger axis difference plus half the smaller one, so equal-distance points form an octagon, not a circle.
+[[nodiscard]] std::array<render::Point, 8> scan_outline(std::int32_t cx, std::int32_t cy, std::int32_t radius) noexcept;
+
 // Draws the static layers into the surface (sets the screen palette too). Separate from the screen class so tests and
-// the comparison with captures can call it directly.
+// the comparison with captures can call it directly. `overlays` null = the original's picture.
 void draw_galaxy_map(Surface& surface, const GalaxyMapArt& art, const sim::GalaxyView& view,
-                     const MapViewport& viewport, const Parallax& parallax = {});
+                     const MapViewport& viewport, const Parallax& parallax = {}, const MapOverlays* overlays = nullptr);
 
 class GalaxyMapScreen final : public Screen {
 public:
@@ -132,6 +146,10 @@ public:
     [[nodiscard]] const MapViewport& viewport() const noexcept { return viewport_; }
     // The home star prompt of a new game names the player's own home star (the one drawn in the empire's colour).
     void rename_own_star(const std::string& name);
+    // The overlays to draw (Modern comfort settings, docs/design/overlays.md): `settings` is read at every drawing, so
+    // the settings screen acts at once; `data` is the view's derived data. Null settings = none.
+    void set_overlays(const OverlaySettings* settings, sim::MapOverlayView data);
+
     // A screen that opens over the map once, at the first tick (the new game's home star name prompt).
     using StartPrompt = std::function<Transition(GalaxyMapScreen&)>;
     void set_start_prompt(StartPrompt prompt) { start_prompt_ = std::move(prompt); }
@@ -192,6 +210,8 @@ private:
     sim::GalaxyView view_;
     MapViewport viewport_;
     Parallax parallax_{};
+    const OverlaySettings* overlay_settings_ = nullptr;
+    MapOverlays overlays_{};
     std::uint32_t ticks_ = 0;
     std::shared_ptr<const GalaxyMapArt> art_;
 };

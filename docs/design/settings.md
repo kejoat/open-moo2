@@ -16,6 +16,7 @@ starts, ADR 0006), never stored in a save or its sidecar, and never touch parity
 | `skip_intro` | true/false | false | no start-up videos (`--skip-intro` does the same) | `Options::skip_intro` |
 | `auto_save_every_turn` | true/false | false | an own slot `AUTOSAVE.GAM` (+ sidecar) written **before every turn end**, on top of the original's slot-10 cadence (every 4th turn, `--auto-save-dir`). Folder: `--auto-save-dir`, else `.../OpenMOO2/saves` next to the data folder. A write failure is logged, the turn goes on | `Session::turn_save_dir`, `app::end_turn` |
 | `video_letterbox` | true/false | false | videos scaled to the largest size that fits (#57; `--video-letterbox` does the same) | `Options::video_letterbox` |
+| `overlay_scan_range`, `overlay_colony_badges`, `overlay_fleet_ships`, `overlay_arrivals`, `overlay_list_growth` | true/false each | false | information layers on the galaxy map and the colonies list (#170, [`overlays.md`](overlays.md)); Modern only, forced off in Classic | `Session::overlays`, read by `GalaxyMapScreen` and `ColoniesListScreen` at every drawing |
 
 The input extras of ADR 0004 (pointer style, key bindings) are not part of this first set: `--pointer` stays a command
 line option.

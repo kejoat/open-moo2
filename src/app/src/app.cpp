@@ -53,6 +53,7 @@
 #include "openmoo2/save/ship_design_screen.hpp"
 #include "openmoo2/save/turn_state.hpp"
 #include "openmoo2/sim/council.hpp"
+#include "openmoo2/sim/map_overlay.hpp"
 #include "openmoo2/sim/player_view.hpp"
 #include "openmoo2/sim/turn.hpp"
 #include "openmoo2/ui/assets.hpp"
@@ -554,8 +555,10 @@ Expected<std::unique_ptr<ui::Screen>, std::string> build_galaxy_map(Session& ses
                       state->stardate_x10 / 10, state->stardate_x10 % 10, view.stars.size(), view.nebulae.size(),
                       view.width, view.height, scale);
     session.viewer = state->current_player;
+    sim::MapOverlayView overlay_data = sim::map_overlay_view(*state, view);
     auto map = std::make_unique<ui::GalaxyMapScreen>(
         std::move(view), ui::MapViewport::whole_galaxy(scale, block->zoom_cap), std::move(*art));
+    map->set_overlays(&session.overlays, std::move(overlay_data));
     // A click on a star opens its system popup; the popup opens the colony screen of an own colony (as the original:
     // star, star system popup, own planet). The session outlives every screen of the stack.
     map->set_star_handler([&session, name](std::size_t star, render::Point at) -> ui::Transition {
@@ -1192,8 +1195,10 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_colonies_list(Session& s
         }
         return ui::ColoniesListScreen::Update{.view = std::move(*fresh), .art = std::move(*fresh_art)};
     };
-    return std::unique_ptr<ui::Screen>{std::make_unique<ui::ColoniesListScreen>(
-        std::move(*view), std::move(*art), std::move(open), std::move(buy), std::move(refresh), std::move(open_build))};
+    auto screen = std::make_unique<ui::ColoniesListScreen>(std::move(*view), std::move(*art), std::move(open),
+                                                           std::move(buy), std::move(refresh), std::move(open_build));
+    screen->set_overlays(&session.overlays);
+    return std::unique_ptr<ui::Screen>{std::move(screen)};
 }
 
 Expected<std::unique_ptr<ui::Screen>, std::string> open_research_screen(Session& session) {
@@ -1504,6 +1509,7 @@ int run(const Options& cli_options) {
     }
     session.rules = std::move(*rules);
     session.turn_save_dir = turn_dir(comfort);
+    session.overlays = comfort.overlays;
     std::unique_ptr<ui::Screen> base;
     std::unique_ptr<ui::Screen> colony;    // --colony: the colony screen over the map
     std::unique_ptr<ui::Screen> research;  // --research: the research box over the map
@@ -1707,6 +1713,7 @@ int run(const Options& cli_options) {
         stack.set_fade_speed(comfort.fade_speed);
         stack.set_animation_speed(comfort.animation_speed);
         session.turn_save_dir = turn_dir(comfort);
+        session.overlays = comfort.overlays;
         if (final && !settings_file.empty()) {
             if (const std::string err = save_settings(settings_file, stored); !err.empty()) {
                 report_error(err);

@@ -343,3 +343,48 @@ TEST_CASE("galaxy map screen: a click on a fleet icon does not pick the star (#1
     CHECK(screen.handle(click).kind == ui::Transition::Kind::pop);
     CHECK(picked == 0);
 }
+
+TEST_CASE("galaxy map overlays: off = the original's pixels, the scanner outline is an octagon (#170)",
+          "[ui][galaxy][overlay]") {
+    const auto outline = ui::scan_outline(150, 150, 90);
+    CHECK(outline[0] == render::Point{240, 150});
+    CHECK(outline[1] == render::Point{210, 210});  // both axis differences 60: 60 + 30 = 90
+    CHECK(outline[2] == render::Point{150, 240});
+    CHECK(outline[4] == render::Point{60, 150});
+    CHECK(outline[6] == render::Point{150, 60});
+
+    content::DataFiles files(test::make_galaxy_data("openmoo2-galaxy-overlay"));
+    ui::Assets assets(files);
+    sim::GalaxyView view;
+    view.width = 759;
+    view.height = 600;
+    view.stars.push_back({.x = 150, .y = 150, .size = 0, .spectral = sim::StarClass::yellow});
+    auto art = ui::load_galaxy_map_art(assets, view);
+    REQUIRE(art);
+    const ui::MapViewport viewport = ui::MapViewport::whole_galaxy(15, 1);
+
+    ui::Surface plain;
+    ui::draw_galaxy_map(plain, **art, view, viewport);
+    ui::MapOverlays none;  // nothing switched on: the same picture as without overlays
+    none.data.stars.push_back({.own_colonies = 1, .scan_units = 90});
+    ui::Surface same;
+    ui::draw_galaxy_map(same, **art, view, viewport, {}, &none);
+    CHECK(same.pixels().at({181, 121}) == plain.pixels().at({181, 121}));
+
+    ui::MapOverlays on = none;
+    on.settings.scan_range = true;
+    ui::Surface with;
+    ui::draw_galaxy_map(with, **art, view, viewport, {}, &on);
+    CHECK(plain.pixels().at({181, 121}) != 111);
+    CHECK(with.pixels().at({181, 121}) == 111);  // the east corner: 240 galaxy units = screen x 181
+    CHECK(with.pixels().at({121, 181}) == 111);  // the south corner
+    CHECK(with.pixels().at({121, 121}) == plain.pixels().at({121, 121}));  // the star itself is untouched
+    int changed = 0;
+    for (int y = 0; y < 480; ++y) {
+        for (int x = 0; x < 640; ++x) {
+            changed += with.pixels().at({x, y}) != plain.pixels().at({x, y}) ? 1 : 0;
+        }
+    }
+    CHECK(changed > 100);  // only the outline's pixels changed
+    CHECK(changed < 400);
+}

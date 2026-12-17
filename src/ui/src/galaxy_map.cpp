@@ -242,7 +242,107 @@ void draw_stardate(Surface& surface, const GalaxyMapArt& art, const sim::GalaxyV
                       nullptr);
 }
 
+// ---- Overlays (#170) ----
+
+// The scanner range outline is a solid line in the green of the own movement lines.
+constexpr render::LinePattern kScanPattern = {111, 111, 111, 111, 111, 111, 111, 111};
+
+// Small text in the colours of the viewer's empire (as its star names); `centre` centres it on `at.x`.
+void overlay_text(Surface& surface, const GalaxyMapArt& art, std::uint8_t colour, std::size_t font, render::Point at,
+                  const std::string& text, bool centre) {
+    if (!art.fonts) {
+        return;
+    }
+    render::TextStyle style;
+    style.font = font;
+    style.hspace = kNameSpacing;
+    style.outline_style = kNameOutlineStyle;
+    style.outline_colour = kNameOutline;
+    style.outline_slot0 = kNameOutlineSlot0;
+    const std::uint8_t* colours = colour < 8 ? kEmpireText[colour] : kPlainText;
+    style.colours.fill(colours[1]);
+    style.colours[0] = colours[0];
+    if (centre) {
+        at.x -= render::text_width(*art.fonts, style, text) / 2;
+    }
+    render::draw_text(surface.pixels(), *art.fonts, style, at, text, &*surface.clip());
+}
+
+void draw_overlays(Surface& surface, const GalaxyMapArt& art, const sim::GalaxyView& view, const MapViewport& viewport,
+                   const MapOverlays& overlays) {
+    const OverlaySettings& on = overlays.settings;
+    const std::size_t step = viewport.sprite_step();
+    const std::size_t small_font = step > 1 ? 0 : 1;
+    const auto& stars = overlays.data.stars;
+    if (on.scan_range) {
+        for (std::size_t i = 0; i < stars.size() && i < view.stars.size(); ++i) {
+            if (stars[i].scan_units == 0) {
+                continue;
+            }
+            const auto corners = scan_outline(view.stars[i].x, view.stars[i].y, stars[i].scan_units);
+            std::array<render::Point, 8> p{};
+            for (std::size_t k = 0; k < 8; ++k) {
+                p[k] = viewport.to_screen(corners[k].x, corners[k].y);
+            }
+            for (std::size_t k = 0; k < 8; ++k) {
+                render::draw_pattern_line(surface.pixels(), p[k], p[(k + 1) % 8], kScanPattern, 0, &*surface.clip());
+            }
+        }
+    }
+    if (on.colony_badges) {
+        for (std::size_t i = 0; i < stars.size() && i < view.stars.size(); ++i) {
+            const sim::StarOverlay& s = stars[i];
+            if (s.own_colonies == 0 && s.own_outposts == 0) {
+                continue;
+            }
+            std::string text = std::to_string(s.own_colonies);
+            if (s.own_outposts != 0) {
+                text += "+" + std::to_string(s.own_outposts);
+            }
+            const render::Point c = viewport.to_screen(view.stars[i].x, view.stars[i].y);
+            const std::int32_t half = kStarSpriteWidths[std::min<std::size_t>(step + view.stars[i].size, 5)] / 2;
+            overlay_text(surface, art, overlays.data.viewer_colour, small_font, {c.x + half + 2, c.y - 3}, text, false);
+        }
+    }
+    if (on.fleet_ships) {
+        for (const sim::FleetSight& f : view.fleets) {
+            if (f.owner != view.viewer || f.ships < 2 || f.picture >= kFleetPictures ||
+                !art.fleet_icons[f.picture][step]) {
+                continue;
+            }
+            const render::Sprite& icon = *art.fleet_icons[f.picture][step];
+            if (const auto pos = fleet_icon_pos(art, view, viewport, f, icon)) {
+                overlay_text(surface, art, overlays.data.viewer_colour, small_font,
+                             {pos->x + icon.size.w + 1, pos->y - 2}, "x" + std::to_string(f.ships), false);
+            }
+        }
+    }
+    if (on.arrivals && !art.eta_format.empty()) {
+        for (const sim::Arrival& a : overlays.data.arrivals) {
+            if (a.star >= view.stars.size()) {
+                continue;
+            }
+            const render::Point c = viewport.to_screen(view.stars[a.star].x, view.stars[a.star].y);
+            const std::int32_t half = kStarSpriteWidths[std::min<std::size_t>(step + view.stars[a.star].size, 5)] / 2;
+            overlay_text(surface, art, overlays.data.viewer_colour, small_font, {c.x, c.y - half - 9},
+                         format_eta(art.eta_format, a.turns), true);
+        }
+    }
+}
+
 }  // namespace
+
+std::array<render::Point, 8> scan_outline(std::int32_t cx, std::int32_t cy, std::int32_t r) noexcept {
+    const std::int32_t d = r * 2 / 3;  // the corner where both axis differences are equal
+    return {{{cx + r, cy},
+             {cx + d, cy + d},
+             {cx, cy + r},
+             {cx - d, cy + d},
+             {cx - r, cy},
+             {cx - d, cy - d},
+             {cx, cy - r},
+             {cx + d, cy - d}}};
+}
 
 std::size_t fleet_icon_entry(std::uint8_t picture, std::size_t step) noexcept {
     if (picture < 8) {
@@ -389,7 +489,7 @@ Expected<std::shared_ptr<const GalaxyMapArt>, std::string> load_galaxy_map_art(A
 }
 
 void draw_galaxy_map(Surface& surface, const GalaxyMapArt& art, const sim::GalaxyView& view,
-                     const MapViewport& viewport, const Parallax& parallax) {
+                     const MapViewport& viewport, const Parallax& parallax, const MapOverlays* overlays) {
     // An opaque screen: start from black (index 0), whatever the previous screen left.
     surface.clear_clip();
     surface.fill(0);
@@ -451,6 +551,10 @@ void draw_galaxy_map(Surface& surface, const GalaxyMapArt& art, const sim::Galax
         surface.draw(sprite, centred(sprite, c));
     }
     draw_fleets(surface, art, view, viewport);
+    if (overlays != nullptr && overlays->settings.any()) {
+        surface.set_clip(kMapArea);
+        draw_overlays(surface, art, view, viewport, *overlays);
+    }
     surface.clear_clip();
     draw_stardate(surface, art, view);
 }
@@ -557,9 +661,15 @@ Transition GalaxyMapScreen::tick() {
     return Transition::stay();
 }
 
+void GalaxyMapScreen::set_overlays(const OverlaySettings* settings, sim::MapOverlayView data) {
+    overlay_settings_ = settings;
+    overlays_.data = std::move(data);
+}
+
 void GalaxyMapScreen::draw(Surface& surface) {
     if (art_) {
-        draw_galaxy_map(surface, *art_, view_, viewport_, parallax_);
+        overlays_.settings = overlay_settings_ != nullptr ? *overlay_settings_ : OverlaySettings{};
+        draw_galaxy_map(surface, *art_, view_, viewport_, parallax_, overlays_.settings.any() ? &overlays_ : nullptr);
     }
 }
 

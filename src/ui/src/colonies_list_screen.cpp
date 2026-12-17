@@ -406,8 +406,13 @@ void draw_scroll_thumb(Surface& surface, std::size_t count, std::size_t first) {
 
 }  // namespace
 
+std::string colonies_list_growth_text(const sim::ColoniesListRow& row) {
+    return std::format("{}/{} {:+}k", static_cast<int>(row.population), static_cast<int>(row.max_population),
+                       static_cast<int>(row.growth));
+}
+
 void draw_colonies_list(Surface& surface, const ColoniesListArt& art, const sim::ColoniesListView& view,
-                        const ColoniesListState& state) {
+                        const ColoniesListState& state, const OverlaySettings* overlays) {
     surface.clear_clip();
     surface.fill(0);
     surface.set_blend_colours(art.blend_colours);
@@ -448,6 +453,13 @@ void draw_colonies_list(Surface& surface, const ColoniesListArt& art, const sim:
             const auto layout = render::squeeze_paragraph(*art.fonts, list_style(2, selected),
                                                           colonies_list_name_text(art.texts, row), 89, 23);
             draw_text_box(surface, art, layout, {12, y + (23 - layout.height()) / 2});
+            if (overlays != nullptr && overlays->list_growth) {
+                // Under the name; the colour switch of a negative growth is the game's own red.
+                const std::string line =
+                    std::string{row.growth < 0 ? kSet2 : std::string_view{}} + colonies_list_growth_text(row);
+                draw_text_box(surface, art, render::squeeze_paragraph(*art.fonts, list_style(0, selected), line, 89, 8),
+                              {12, y + 23});
+            }
             const std::string queue = colonies_list_queue_text(art.texts, row);
             if (!queue.empty()) {
                 // An empty queue slot with autobuild prints in font 1 and without colour switches (captures).
@@ -642,7 +654,7 @@ Transition ColoniesListScreen::handle(const InputEvent& event) {
 
 void ColoniesListScreen::draw(Surface& surface) {
     refresh();
-    draw_colonies_list(surface, *art_, view_, state_);
+    draw_colonies_list(surface, *art_, view_, state_, overlays_);
 }
 
 }  // namespace openmoo2::ui
