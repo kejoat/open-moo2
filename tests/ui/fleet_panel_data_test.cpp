@@ -12,6 +12,7 @@
 // the trip planner answers for every hovered star (the planner itself is tested in commands_test.cpp). Every pixel of
 // the 640x480 screen is compared with the capture except the `ignore` rectangles (the pointer, the right panel's
 // readouts that the map does not draw yet, the dashed line whose pattern moves with a timer).
+#include <algorithm>
 #include <catch2/catch_test_macros.hpp>
 #include <filesystem>
 #include <fstream>
