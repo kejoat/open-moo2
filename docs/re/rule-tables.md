@@ -352,6 +352,11 @@ resource points **2, 5, 12, 30, 75**; maximum offensive ships **4, 4, 3, 2, 2** 
   rest weigh (value - weakest)^2. The target star is a uniformly picked star where the victim has a colony.
 - **Deployment (live):** largest undeployed size first, up to 6 ships per wave, created for owner 8 at a random point at the galaxy
   edge (seen at the lower edge) with the destination field +0x65 = 500 + target star, status byte +100 = 1 and +0x71 = 2.
+- **All of the above is ported** (`src/sim/src/invaders.cpp`, values in `turn.rules`) and **verified** with the routine oracle (#192,
+  2026-12-18: 546 random invader states over all levels and civilization settings, every byte, draw and counter equal).
+  The smallest population is looked up without the human's factor, so a scaled-down human can weigh more than his size (the
+  difference is squared). With one living empire left it is always the victim. A wave for which no ship slot is free is dropped and
+  the counter starts again.
 - **Home defence:** the defensive counts (sizes 0..4) become the combat fleet at the race 13 home star, with at least one titan, plus a
   fortress record (hit points and attack x 3).
 
@@ -360,11 +365,11 @@ the 900 percent hull bonus armour; weapon slot = id, count, arc bits, modificati
 
 | Size (hull) | Weapon slots (id x count, arc 1 = forward, 15 = all; bits in brackets) | Special system bits (ship_specials ids) |
 |---|---|---|
-| 0 hull class 0 | 4 x 2 (fwd); 24 x 1 (all) | 7, 24; 9 on Hard+ |
-| 1 hull class 1 | 4 x 3; 4 x 1 [mod 2]; 24 x 1 (all, ammo 10) | 7, 24; 9 on Hard+ |
-| 2 hull class 2 | 4 x 4; 4 x 2 [2]; 24 x 5 (all, ammo 10); 13 x 2; 31 x 3 | 7, 24; 38 on Average+ |
-| 3 hull class 3 | 4 x 10; 4 x 4 [2]; 24 x 15 (fwd, ammo 10); 13 x 2; 4 x 10 [4]; 11 x 4 | 7, 24, 33, 26; 38 on Easy+ |
-| 4 hull class 4 | 4 x 20; 4 x 5 [2]; 24 x 30 (fwd, ammo 10); 13 x 3; 4 x 20 [4]; 11 x 5 [2]; 37 x 1; 37 x 12 | 7, 24, 33, 26, 38 |
+| 0 hull class 0 | 4 x 2 (fwd); 24 x 1 (all) | 7, 24; difficulty 3 and 4: 9 |
+| 1 hull class 1 | 4 x 3; 4 x 1 [mod 2]; 24 x 1 (all, ammo 10) | 7, 24; difficulty 3: 9, 4: 21 |
+| 2 hull class 2 | 4 x 4; 4 x 2 [2]; 24 x 5 (all, ammo 10); 13 x 2; 31 x 3 | 7, 24; difficulty 2: 9, 3: 21, 4: 38 |
+| 3 hull class 3 | 4 x 10; 4 x 4 [2]; 24 x 15 (fwd, ammo 10); 13 x 2; 4 x 10 [4]; 11 x 4 | 7, 24, 33, 26; difficulty 1: 9, 2: 21, 3 and 4: 38 |
+| 4 hull class 4 | 4 x 20; 4 x 5 [2]; 24 x 30 (fwd, ammo 10); 13 x 3; 4 x 20 [4]; 11 x 5 [2]; 37 x 1; 37 x 12 | 7, 24, 33, 26; difficulty 0: 9, 1: 21, 2 to 4: 38 |
 
 Weapon ids: 4 beam (space 15, damage 10-30), 11 beam (space 30, 50-100), 24 bomb (10-60), 13 and 37 specials (space 50 / 150),
 31 fighter-type. The special bits are ship_specials ids (matched by the effect and cost columns, hypothesis; they fit the known race 13
