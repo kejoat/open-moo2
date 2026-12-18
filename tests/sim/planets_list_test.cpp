@@ -167,3 +167,21 @@ TEST_CASE("planets list: a black hole on the lane is reported only when no ship 
     CHECK_FALSE(sim::star_blocked_by_black_hole(view, 1, 1));  // reachable
     CHECK_FALSE(sim::star_blocked_by_black_hole(view, 4, 0));  // no outpost ship at all
 }
+
+TEST_CASE("planets list: the guard of a planet is the monster its row names", "[sim][planets]") {
+    sim::PlanetsListView view;
+    view.planets.resize(3);
+    view.planets[0].star = 4;
+    view.planets[0].planet = 10;
+    view.planets[0].guarded = true;
+    view.planets[0].colony_label = "Beast";
+    view.planets[1].star = 4;
+    view.planets[1].planet = 11;
+    view.planets[1].colony_label = "Race";  // a colony of an empire: not a guard
+    view.planets[2].star = 5;
+    view.planets[2].planet = 12;
+    CHECK(sim::planet_guard(view, 4, 10) == "Beast");
+    CHECK(sim::planet_guard(view, 4, 11).empty());
+    CHECK(sim::planet_guard(view, 5, 12).empty());
+    CHECK(sim::planet_guard(view, 9, 9).empty());
+}

@@ -41,6 +41,15 @@ std::int32_t nearest_ship(const PlanetsListView& view, std::uint8_t kind, std::s
     return best;
 }
 
+std::string_view planet_guard(const PlanetsListView& view, std::uint16_t star, std::uint16_t planet) noexcept {
+    for (const PlanetsListPlanet& p : view.planets) {
+        if (p.star == star && p.planet == planet) {
+            return p.guarded ? std::string_view{p.colony_label} : std::string_view{};
+        }
+    }
+    return {};
+}
+
 bool star_reachable(const PlanetsListView& view, std::uint8_t kind, std::size_t star) noexcept {
     return nearest_ship(view, kind, star) >= 0;
 }
