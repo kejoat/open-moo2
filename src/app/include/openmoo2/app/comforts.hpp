@@ -7,6 +7,7 @@
 // only: with the settings of Classic (ComfortFeatures::none) every function leaves the event to the screens.
 #include <cstddef>
 #include <cstdint>
+#include <filesystem>
 #include <memory>
 #include <optional>
 #include <string>
@@ -14,6 +15,7 @@
 
 #include "openmoo2/app/app.hpp"
 #include "openmoo2/core/comfort_settings.hpp"
+#include "openmoo2/core/expected.hpp"
 #include "openmoo2/sim/colonies_list_view.hpp"
 #include "openmoo2/sim/player_view.hpp"
 #include "openmoo2/ui/comfort_keys.hpp"
@@ -30,6 +32,16 @@ namespace openmoo2::app {
 // starting again at the first one.
 [[nodiscard]] std::optional<std::size_t> next_idle_fleet(const sim::GalaxyView& view, std::uint16_t viewer,
                                                          std::optional<std::uint16_t> after) noexcept;
+
+// The file of the quick save in the saves folder: `--auto-save-dir`, else the player's own folder; empty for a headless
+// run without that option, so that a test never writes into the player's folder.
+[[nodiscard]] std::filesystem::path quick_save_path(const Options& options, const Session& session);
+// Writes the running game to `path` (the format of its mode). Returns the error text, empty on success.
+[[nodiscard]] std::string write_quick_save(const Session& session, const std::filesystem::path& path);
+// Loads `path` as the session's game and returns its galaxy map. When that fails the running game is unchanged.
+[[nodiscard]] Expected<std::unique_ptr<ui::Screen>, std::string> load_into_session(const Options& options,
+                                                                                   Session& session,
+                                                                                   const std::filesystem::path& path);
 
 class Comforts {
 public:
@@ -51,6 +63,8 @@ private:
     ui::Screen* back_to_map();
     void open(ui::ComfortAction action);
     void open_help();
+    void quick_save();
+    void ask_quick_load();
     void jump_to_colony();
     void jump_to_fleet();
     void message(std::string_view english, std::string_view german);
@@ -63,6 +77,7 @@ private:
     const ComfortSettings& settings_;
     ui::ComfortLayer layer_{};
     std::shared_ptr<const render::FontSet> fonts_{};
+    std::filesystem::path load_now_{};                // a quick load the player confirmed: done at the next tick
     std::optional<std::uint16_t> last_colony_{};      // where Tab was last
     std::optional<std::uint16_t> last_fleet_star_{};  // where Shift + Tab was last
 };

@@ -22,6 +22,8 @@ public:
     // Does what a screen's answer to an event would do (a key of the program that acts for the top screen, #234);
     // ignored during a fade, like input. Never from inside a screen's own function.
     void request(Transition transition);
+    // Closes every screen and starts again with `base` (a loaded game). Never from inside a screen's own function.
+    void reset(std::unique_ptr<Screen> base);
 
     [[nodiscard]] bool empty() const noexcept { return screens_.empty(); }
     [[nodiscard]] std::size_t size() const noexcept { return screens_.size(); }
