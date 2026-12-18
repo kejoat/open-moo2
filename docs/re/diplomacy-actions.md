@@ -244,7 +244,6 @@ and the caller read the star bytes only, no colony records).
 - The remake: `AudienceView::star_dots` (the save layer's `add_system_offers`), `AudienceState::map_pick`, the box is drawn by `draw_audience`; hover has no effect (the original shows none).
 
 ## Not done
-- The AI's system counter-offers in the UI (the commands exist), a counter-offer for BC and an accepted demand 8 live (part 6 verified the demand-7 hand-over live and drew the map picker; these three were not reached).
 - The counter-offer question's heading draws one more number from the generator in the original (a coin for the wording):
   not drawn, so the generator state after a counter-offer differs by one step from the original's (and by the reply text's
   two draws after every answer, as in #110).

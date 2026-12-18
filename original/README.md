@@ -497,9 +497,16 @@ SEND buttons (colony / outpost ship, send choice -1/0/1): the free ships (in orb
 order) light them; per star the trip planner gives the nearest ship (eta plus weight 0 / 1000 / 2000 for orbit / move order /
 on the way); the line under the map shows trip times in red / green / neutral by case (9 cases); a row with an ordered colony
 ship shows a small ship icon. Clicking a row with a SEND button chosen orders the ship (colonise order stored in the ship
-record, saved in the game: verified) after confirmation boxes; the order flow is documented, **the remake draws the buttons
-and lines but orders nothing** (read-only). Not modelled: navigation bonus, nebulae in trip times, hyperspace-flux refusal,
-animation phases of the map markers, outpost ship row icon (hypothesis: same picture).
+record, saved in the game: verified) after confirmation boxes; the remake does the same. *Verified 2026-12-18* (edited save
+copies, box compared with captures): a colony or outpost ship sent to a monster-guarded star asks first, naming the star and
+the monster; a second ship for the same planet and a re-routed ship ask too; these texts name the star, not the planet. When
+two ships cost the same, the one that already has the order for that planet is taken. A hyperspace flux darkens the SEND
+buttons, so its message could not be triggered. Not modelled: animation phases of the map markers, outpost ship row icon
+(hypothesis: same picture).
+
+**Fleets between stars** (*verified 2026-12-18*): a click on the icon, also of a foreign fleet in view, opens the normal fleet
+panel (title with the owner's race, foreign ships unmarked, no orders). The status line names the destination and the turns
+when the viewer has explored it, else only the turns; long lines use one pixel less letter spacing.
 
 ## Landing scene and notice boxes (#205, [`docs/re/colonise-question.md`](../docs/re/colonise-question.md))
 
@@ -560,6 +567,10 @@ the peace partner choice, offer assembly, war talk, wishes, the AI asking the hu
 `tools/diplomacy_talk.py` (2,000-2,500 random tables per routine, real and biased-RNG passes). The message chooser
 runs once per turn end (after the planners, before the next diplomacy step); the audience answer is called from the
 audience routine. The contact bytes are recomputed from colony range two steps before the chooser, so poked contact is wiped; with contact set after that, live wish cases equal the model (#125, `tools/turncmp/wish_live.py`).
+**System counter-offer (#190, *verified 2026-12-18*, 9 cases, whole tables byte-equal):** the empire offers one of its colonised
+stars within the other's supply range, sorted by its population there; a high answer level draws from the more populated half,
+else from the less populated half; an empire with one colonised star offers none (`docs/re/diplomacy-actions.md`). The
+entrance of the audience shows a picture every two ticks of the 18.2 Hz clock (static, not timed live; #188).
 
 ## Council and the end of the game (#115, [`docs/re/council.md`](../docs/re/council.md))
 
