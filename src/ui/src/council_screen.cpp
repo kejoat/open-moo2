@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <format>
 
+#include "openmoo2/formats/text.hpp"
 #include "openmoo2/render/paragraph.hpp"
 #include "openmoo2/ui/colour_finder.hpp"
 
@@ -13,6 +14,7 @@ namespace {
 
 constexpr std::string_view kCouncilArchive = "COUNCIL.LBX";
 constexpr std::string_view kJimArchive = "JIMTEXT.LBX";
+constexpr std::string_view kCeremonyArchive = "COUNCMSG.LBX";
 // Layout read from captures of the original (headless, 2026-12-17): the head line in font 2, the messages and menus in
 // font 4, both with the full outline, in the orange of the council palette (bright for the selected menu row).
 constexpr std::size_t kHeadFont = 2, kBodyFont = 4;
@@ -101,6 +103,35 @@ std::int32_t menu_zone_row(render::Point at, std::size_t rows) {
     }
     const std::int32_t row = (at.y - kZoneTop) / kMenuPitch;
     return row < static_cast<std::int32_t>(rows) ? row : -1;
+}
+
+// The congratulations of the ceremony: all different, in an order that depends on the meeting (the original draws them
+// with the game's generator; the remake keeps the simulation's stream out of a screen).
+std::vector<int> ceremony_order(std::int64_t seed, std::size_t count) {
+    std::vector<int> order(count);
+    for (std::size_t i = 0; i < count; ++i) {
+        order[i] = static_cast<int>(i);
+    }
+    std::uint64_t x = static_cast<std::uint64_t>(seed) * 0x9E3779B97F4A7C15ULL + 0x1234567ULL;
+    for (std::size_t i = count; i > 1; --i) {
+        x ^= x >> 30;
+        x *= 0xBF58476D1CE4E5B9ULL;
+        x ^= x >> 27;
+        x *= 0x94D049BB133111EBULL;
+        x ^= x >> 31;
+        std::swap(order[i - 1], order[static_cast<std::size_t>(x % i)]);
+    }
+    return order;
+}
+
+// A message at the bottom: lines centred, wrapped, the last line at a fixed place and the others above it.
+void draw_bottom_message(Surface& surface, const CouncilArt& art, const std::string& text) {
+    const std::vector<std::string> lines = wrapped(art, text);
+    for (std::size_t i = 0; i < lines.size(); ++i) {
+        const std::int32_t y =
+            kBodyLastTop - kBodyPitch * (static_cast<std::int32_t>(lines.size()) - 1 - static_cast<std::int32_t>(i));
+        centred(surface, *art.fonts, kBodyFont, kBodyCx, y, lines[i]);
+    }
 }
 
 struct Who {
@@ -220,6 +251,7 @@ std::string stage_text(const CouncilArt& art, const sim::CouncilView& view, cons
             }
             return fill_council_text(art, view, text, args);
         }
+        case CouncilStage::ceremony:  // drawn by its own branch
         case CouncilStage::finished:
             return {};
     }
@@ -320,6 +352,38 @@ Expected<std::shared_ptr<const CouncilArt>, std::string> load_council_art(Assets
         art->race_names.push_back(name ? std::string{*name} : std::string{});
     }
     art->decimal_comma = assets.language() != 0;
+    if (view.human_is_candidate) {
+        // The ceremony is optional: without its pictures or texts an accepted ruling just ends the meeting.
+        const int other = view.candidate[0] == view.human ? view.candidate_race[1] : view.candidate_race[0];
+        std::vector<std::size_t> races{static_cast<std::size_t>(std::clamp(other, 0, 12))};
+        for (std::size_t k = 0; k < view.voters.size() && k < kCouncilSeats; ++k) {
+            races.push_back(static_cast<std::size_t>(std::clamp(view.voters[k].race, 0, 12)));
+        }
+        std::vector<std::shared_ptr<const render::Sprite>> figures;
+        for (const std::size_t race : races) {
+            auto figure = assets.sprite(kCouncilArchive, kCouncilFigure + race);
+            if (!figure) {
+                break;
+            }
+            figures.push_back(*figure);
+        }
+        std::vector<std::string> texts;
+        for (std::size_t n = 0; n < kCeremonyMessages && figures.size() == races.size(); ++n) {
+            const auto bytes = assets.files().entry(kCeremonyArchive, kCeremonyMessages * assets.language() + n);
+            if (!bytes) {
+                break;
+            }
+            const auto text = formats::parse_message(*bytes, "COUNCMSG.LBX");
+            if (!text) {
+                break;
+            }
+            texts.push_back(*text);
+        }
+        if (figures.size() == races.size() && texts.size() == kCeremonyMessages) {
+            art->figure = std::move(figures);
+            art->ceremony_text = std::move(texts);
+        }
+    }
     for (std::size_t n = kFirstText; n <= kLastText; ++n) {
         auto m = assets.language_message(kJimArchive, n);
         if (!m) {
@@ -351,6 +415,25 @@ void draw_council(Surface& surface, const CouncilArt& art, const sim::CouncilVie
     }
     if (art.chamber) {
         surface.draw(*art.chamber, {0, 0});
+    }
+    if (state.stage == CouncilStage::ceremony) {
+        // No head line and no banners: the voters whose figure has not come yet sit in their windows (idle heads, a
+        // window goes dark when its voter's figure speaks), the speaking figure stands in the middle.
+        for (std::size_t k = state.ceremony_step; k < view.voters.size() && k < kCouncilSeats; ++k) {
+            if (art.idle[k]) {
+                surface.draw(*art.idle[k], {kCouncilSeatAt[k][0], kCouncilSeatAt[k][1]});
+            }
+        }
+        if (state.ceremony_step < art.figure.size() && art.figure[state.ceremony_step]) {
+            surface.draw(*art.figure[state.ceremony_step], {0, 0});
+        }
+        if (art.fonts && state.ceremony_step < state.ceremony_messages.size()) {
+            const auto message = static_cast<std::size_t>(state.ceremony_messages[state.ceremony_step]);
+            if (message < art.ceremony_text.size()) {
+                draw_bottom_message(surface, art, art.ceremony_text[message]);
+            }
+        }
+        return;
     }
     // The voter who speaks now shows the speaking head (frame 0; the original animates it).
     const bool speaking = state.stage == CouncilStage::ai_vote && state.step < state.steps.size();
@@ -398,17 +481,13 @@ void draw_council(Surface& surface, const CouncilArt& art, const sim::CouncilVie
         }
         return;
     }
-    const std::vector<std::string> lines = wrapped(art, text);
-    for (std::size_t i = 0; i < lines.size(); ++i) {
-        const std::int32_t y =
-            kBodyLastTop - kBodyPitch * (static_cast<std::int32_t>(lines.size()) - 1 - static_cast<std::int32_t>(i));
-        centred(surface, fonts, kBodyFont, kBodyCx, y, lines[i]);
-    }
+    draw_bottom_message(surface, art, text);
 }
 
 CouncilScreen::CouncilScreen(sim::CouncilView view, std::shared_ptr<const CouncilArt> art, Outcome outcome, Done done)
     : view_(std::move(view)), art_(std::move(art)), outcome_(std::move(outcome)), done_(std::move(done)) {
     state_.steps = vote_steps(view_);
+    state_.ceremony_messages = ceremony_order(view_.stardate_x10, kCeremonyMessages);
 }
 
 Transition CouncilScreen::choose(std::size_t row) {
@@ -423,6 +502,11 @@ Transition CouncilScreen::choose(std::size_t row) {
         state_.answer = row == 0 ? 0 : 1;
         if (state_.answer == 1) {
             state_.stage = CouncilStage::refused;
+            return Transition::stay();
+        }
+        if (state_.outcome.winner == view_.human && art_->ceremony_text.size() == kCeremonyMessages) {
+            state_.stage = CouncilStage::ceremony;
+            state_.ceremony_step = 0;
             return Transition::stay();
         }
         state_.stage = CouncilStage::finished;
@@ -458,6 +542,13 @@ Transition CouncilScreen::advance() {
         case CouncilStage::refused:
             state_.stage = CouncilStage::finished;
             return done_ ? done_(state_.vote, 1) : Transition::pop();
+        case CouncilStage::ceremony:
+            // The other candidate and then every seated voter, a click for each.
+            if (++state_.ceremony_step > std::min(view_.voters.size(), kCouncilSeats)) {
+                state_.stage = CouncilStage::finished;
+                return done_ ? done_(state_.vote, 0) : Transition::pop();
+            }
+            break;
         default:
             break;
     }

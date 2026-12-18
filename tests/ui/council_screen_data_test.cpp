@@ -5,7 +5,8 @@
 // local text file with one case per line:
 //
 //   council <capture.png> stage=<name> leaders=<first>,<second> races=<r0>,<r1> voters=<race>,<race>,... [hover=<row>]
-//           [vote=<0..2>] [winner=<0|1|-1>] [human=<0|1>] [stardate=<x10>] [max_differ=<n>] [ignore=x,y,w,h]...
+//           [vote=<0..2>] [winner=<0|1|-1>] [human=<0|1>] [stardate=<x10>] [step=<n> messages=<m,..>]
+//           [max_differ=<n>] [ignore=x,y,w,h]...
 //
 // `stage` is a CouncilStage name (opening, speech, vote_menu, vote_cast, result, answer_menu, no_result, refused),
 // `human=1` makes the first candidate the human. The leaders' names come from the case file (a local file: they are the
@@ -46,7 +47,8 @@ ui::CouncilStage stage_of(const std::string& name) {
         {"opening", ui::CouncilStage::opening},     {"speech", ui::CouncilStage::speech},
         {"vote_menu", ui::CouncilStage::vote_menu}, {"vote_cast", ui::CouncilStage::vote_cast},
         {"result", ui::CouncilStage::result},       {"answer_menu", ui::CouncilStage::answer_menu},
-        {"no_result", ui::CouncilStage::no_result}, {"refused", ui::CouncilStage::refused},
+        {"no_result", ui::CouncilStage::no_result}, {"ceremony", ui::CouncilStage::ceremony},
+        {"refused", ui::CouncilStage::refused},
     };
     const auto it = names.find(name);
     REQUIRE(it != names.end());
@@ -134,6 +136,14 @@ TEST_CASE("council screens: equal DOSBox captures of the original (needs MOO2_LB
             state.outcome.winner = view.candidate[static_cast<std::size_t>(state.outcome.winner)];
         }
         state.outcome.tally = {1, 1};
+        if (opt.contains("step")) {
+            state.ceremony_step = static_cast<std::size_t>(std::stoi(opt["step"]));
+        }
+        if (opt.contains("messages")) {
+            for (const std::string& m : split(opt["messages"], ',')) {
+                state.ceremony_messages.push_back(std::stoi(m));
+            }
+        }
         ui::Surface surface;
         ui::draw_council(surface, **art, view, state);
 
