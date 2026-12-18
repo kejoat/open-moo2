@@ -776,7 +776,10 @@ tables are left unchanged and the auto-resolve fights it instead, with a note. *
 the turn on a worker thread with the hook `TurnHooks::tactical_play` (`src/app/src/turn_run.cpp`): the turn pauses after
 the set-up, the tactical screen shows the battle, the human gives his ships their orders or presses AUTO and the screen plays it with the same C++ round
 loop; the end state goes back to the turn, which writes the result into the tables and goes on (the next battle, or the
-rest of the turn). Checked headless: a turn whose step 25 has a monster attack on the human gives the same save with the
+rest of the turn). **The step end to end** (2026-12-18): `battle_search_ref.py
+--tactical on --combat real --provoke` runs step 25 with the original's own tactical battles (AUTO for both sides), bombardments and colony
+attacks; the C++ turn ends with the same tables and random state in ENDCASES.
+Checked headless: a turn whose step 25 has a monster attack on the human gives the same save with the
 screen and AUTO as with the turn's own AUTO battle (`--turns 1`). The questions of a human attacker pause the
 turn in the same way ("Dialogs of a human attacker" below). The end of a tactical battle also removes lost stations and bases with the colony recalculation, destroys an
 emptied colony and applies the biological weapon penalty (0x4B11E) through `ColonyLoss`. Not ported: network games.

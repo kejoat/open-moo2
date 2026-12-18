@@ -125,6 +125,29 @@ class Runner:
         for a in (LOOP_HEAD, LOOP_EXIT):
             o.uc.hook_add(UC_HOOK_CODE, self._on_mark, None, a, a)
 
+    @classmethod
+    def attach(cls, o: Oracle) -> "Runner":
+        """The player's data (LBX entries, picture headers) and the marks of the round loop for the oracle of another
+        runner, which calls the combat routine from the original's own code (battle_search_ref.py --combat real)."""
+        t = cls.__new__(cls)
+        t.o, t.calls, t.snap, t.keep, t.heads, t.rounds, t.round_rng = o, [], {}, None, 0, 0, []
+        t.pictures = {k: tactical_data.effect_picture(*v) for k, v in tactical_cases.EFFECTS.items()}
+        t._lbx, t._loaded = {}, {}
+        for a in (LOOP_HEAD, LOOP_EXIT):
+            o.uc.hook_add(UC_HOOK_CODE, t._on_mark, None, a, a)
+        t._const(F_NUMBERS_DONE, 1)
+        return t
+
+    def attach_stubs(self) -> None:
+        self.o.replace(F_LBX, self._lbx_load)
+        self.o.replace(F_PICTURE, self._picture_header)
+        self.o.replace(F_VANISH, self._vanish)
+
+    def _vanish(self, o, r) -> None:
+        """A picture partly dissolved: one draw picks the start of its pattern."""
+        if 0 < s16(r["ebx"]) < 100:
+            self.rnd(1000)
+
     def _read(self, linear: int, n: int) -> bytes:
         """state_text reads globals at Ghidra VA + DD (the DOSBox layout) and tables through their pointers; here the
         globals sit at their VA and the tables on the oracle's heap (far above 16 MB)."""
@@ -175,11 +198,7 @@ class Runner:
         self._const(F_BITMAP_SIZE, 0x100)
         self._const(F_BLOCK_SPACE, 0x100000)        # room for every ship picture
         o.replace(F_PICTURE, self._picture_header)
-
-        def vanish(oo, r):                  # a picture partly dissolved: one draw picks the start of its pattern
-            if 0 < s16(r["ebx"]) < 100:
-                self.rnd(1000)
-        o.replace(F_VANISH, vanish)
+        o.replace(F_VANISH, self._vanish)
         self._const(F_NUMBERS_DONE, 1)              # the damage numbers on the screen have run out
 
         def planet_name(oo, r):            # the planet slot's name (text of the screen): left empty

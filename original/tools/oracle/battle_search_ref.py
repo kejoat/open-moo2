@@ -5,6 +5,7 @@ as a test case for the C++ port (issue #187 part 4, docs/re/turn-sequence.md sec
 
     local\tools\oracle-venv\Scripts\python.exe -I original\tools\oracle\battle_search_ref.py OUTDIR SAVE.GAM [...]
         [--variants N] [--seed S] [--tactical on|off|save] [--fight real|stub] [--bombard drawn|real] [--arm]
+        [--home] [--combat drawn|real] [--max-insn N]
 
 Per case: OUTDIR/NAME.GAM (the save the step starts from, a variant of the input when --variants > 0),
 OUTDIR/NAME.after.GAM (the same save with the tables and globals as the original left them after the step) and
@@ -14,7 +15,9 @@ The step runs for real with everything it calls, except the screen and these sta
 C++ port must make the same calls with the same arguments):
 - the human's choice in the select-combat dialog (0xE7CDB): an answer drawn by this tool (skip, the first enemy fleet or
   the first enemy colony) and written to the case, the C++ test replays it;
-- the tactical battle (0x47939, a human with Tactical Combat on): a result drawn by this tool, no table changes;
+- the tactical battle (0x47939, a human with Tactical Combat on): a result drawn by this tool, no table changes; with
+  --combat real the original's whole routine with AUTO for both sides (as in tactical_setup_ref.py: the player's picture
+  headers, random option bytes, `settings`), the first set-up written to OUTDIR/NAME.state;
 - the human attacker's choice over a beaten colony (the popups 0xCA6A6 and 0xCAB21 of 0xE87D2): an answer drawn by
   this tool among the options the situation allows, written to the case (`colony_answer`), the C++ test replays it;
 - the bombardment with Tactical Combat on (0x42781, the tactical fire routine against the planet): drawn bomb and
@@ -24,7 +27,7 @@ C++ port must make the same calls with the same arguments):
 - message queue entries (0xEF629), popups, screens and clips (bombing results 0xB4D02, the ground combat screen 0xB7491,
   captured technologies 0x10D0DA, two clips), the colony recalculation of a governor (0xE2D72), the monster wrapper
   (0xF9711), the end-of-combat message (0x40D40), the defender's net (0x3868F, answers "no net"), the Antaran
-  counters (0x646F9, 0x6474B, 0x6485F), the elimination of an empire (0xE45FF, 0x233AB);
+  counter 0x6485F (0x646F9 and 0x6474B run and are logged), the elimination of an empire (0xE45FF, 0x233AB);
 What a winner does to a beaten colony (0xE87D2: bombing, invasion, ownership change, colony destruction) and the
 removal of a defence building with its colony recalculation (0x145EA) run for real.
 - with --fight stub also the auto-resolve battle 0x40148 itself (a drawn result, no table changes).
@@ -52,6 +55,7 @@ from oracle.emu import Oracle, OracleError  # noqa: E402
 from oracle.fleet_harness import MEMMOVE_SEGMENT_OPS, mutate_fleets  # noqa: E402
 from oracle.save_state import TABLES, TAIL, TAIL_START, SaveState  # noqa: E402
 from oracle.tactical_ref import NOOP as TACTICAL_NOOP  # noqa: E402
+from oracle import tactical_setup_ref  # noqa: E402
 from oracle.tactical_setup_ref import NOOP as SETUP_NOOP  # noqa: E402
 
 log = logging.getLogger("battle_search_ref")
@@ -144,7 +148,9 @@ def s32(v: int) -> int:
 
 
 class Runner:
-    def __init__(self, exe: Path, save: bytes, bombard: str = "drawn"):
+    def __init__(self, exe: Path, save: bytes, bombard: str = "drawn", combat: str = "drawn",
+                 max_insn: int = 4_000_000_000):
+        self.max_insn = max_insn
         o = self.o = Oracle.from_exe(str(exe))
         patch_segment_ops(o)
         for addr, n in MEMMOVE_SEGMENT_OPS:
@@ -162,7 +168,7 @@ class Runner:
         code += b"\xA1" + struct.pack("<I", TRAMPOLINE + 0x100) + b"\xC2\x0C\x00"   # mov eax,[answer]; ret 0xC
         o.uc.mem_write(TRAMPOLINE, code)
         self.popup_answer = None
-        self.bombard_real = bombard == "real"
+        self.bombard_real = bombard == "real" or combat == "real"
         if self.bombard_real:
             self.dummy = o.alloc(0x20000)
             o.uc.hook_add(UC_HOOK_CODE, self._on_bombard_done, None, BOMBARD_DONE, BOMBARD_DONE)
@@ -173,12 +179,24 @@ class Runner:
             self._const(F_GLASS, self.dummy)
             self._const(F_BITMAP_SIZE, 0x100)
             self._const(F_BLOCK_SPACE, 0x100000)
+        self.combat = None
+        if combat == "real":
+            o.map(0, b"", 0x1000)               # the BIOS data area: the screen's timer reads its tick there
+            self.combat = tactical_setup_ref.Runner.attach(o)
+            o.uc.hook_add(UC_HOOK_CODE, self._on_combat, None, F_TACTICAL, F_TACTICAL)
         o.uc.hook_add(UC_HOOK_CODE, self._on_bombing_popup, None, F_BOMBING_POPUP, F_BOMBING_POPUP)
         for a in WATCHED:
             o.uc.hook_add(UC_HOOK_CODE, self._on_watched, None, a, a)
         self.cover: dict[int, int] = {}
         for a in COVER:
             o.uc.hook_add(UC_HOOK_CODE, self._on_cover, None, a, a)
+
+    def _on_combat(self, uc, address, size, _):
+        """A tactical battle starts: the next loop head is its set-up."""
+        if "setup" in self.combat.snap:
+            self.first_setup = self.first_setup or self.combat.snap["setup"]
+        self.combat.heads = 0
+        self.calls.append(("tactical_start", len(self.draws)))
 
     def _on_bombing_popup(self, uc, address, size, _):
         from unicorn import x86_const as X
@@ -348,7 +366,10 @@ class Runner:
             self.calls.append(("tactical", s32(oo.r32(sp + 4)), s32(oo.r32(sp + 8)), s32(oo.r32(sp + 12)),
                                len(fa), *fa, len(fd), *fd, res))
             return res
-        o.replace(F_TACTICAL, tactical, ret_pop=12)
+        if self.combat is None:
+            o.replace(F_TACTICAL, tactical, ret_pop=12)
+        else:
+            self.combat.attach_stubs()
         if fight == "stub":
             def strategic(oo, r):
                 res = rng.choice([-2, -1, 0, 1, 2])
@@ -365,13 +386,19 @@ class Runner:
         o.w32(RNG_STATE, struct.unpack_from("<I", save, 0x257)[0])
         if tactical != "save":
             o.w8(G_TACTICAL_OFF, 1 if tactical == "off" else 0)
+        settings = [0] * 6
+        if self.combat is not None:
+            settings = [rng.randrange(2) for _ in range(5)] + [0]
+            for a, v in zip(tactical_setup_ref.SETTINGS, settings):
+                o.w8(a, v)
+        self.first_setup = None
         self.draws, self.calls, self.cover = [], [], {}
         answers: list = []
         self._stubs(rng, fight, answers)
         seed = o.r32(RNG_STATE)
         o.call(F_DATA_PASS, max_insn=3_000_000_000)    # turn step 5: the AI tables the target choice reads
         self.calls.append(("step", 25))
-        o.call(F_SEARCH, max_insn=4_000_000_000)
+        o.call(F_SEARCH, max_insn=self.max_insn)
         after = bytearray(save)
         for name, off in TABLE_FILE_OFF.items():
             after[off:off + TABLES[name][1] * TABLES[name][2]] = self.st.read_table(name)
@@ -384,6 +411,7 @@ class Runner:
             off += size
         after[0x257:0x25B] = struct.pack("<I", o.r32(RNG_STATE))
         info = dict(seed=seed, end=o.r32(RNG_STATE), tactical_off=o.r8(G_TACTICAL_OFF), answers=answers,
+                    settings=settings, setup=self.first_setup or (self.combat.snap.get("setup") if self.combat else None),
                     draws=list(self.draws), calls=list(self.calls), cover=dict(self.cover))
         return bytes(after), info
 
@@ -492,12 +520,16 @@ def home_fight(save: bytes, rng: random.Random) -> bytes:
     return bytes(b)
 
 
-def write_case(out: Path, name: str, before: bytes, after: bytes, info: dict, fight: str, bombard: str) -> None:
+def write_case(out: Path, name: str, before: bytes, after: bytes, info: dict, fight: str, bombard: str,
+               combat: str = "drawn") -> None:
     (out / f"{name}.GAM").write_bytes(before)
     (out / f"{name}.after.GAM").write_bytes(after)
+    if info["setup"]:
+        (out / f"{name}.state").write_text(info["setup"], encoding="ascii", newline="\n")
     lines = ["# battle search case (original 0xE9D62 in the routine oracle; local data, never commit)",
              f"tactical_off {info['tactical_off']}", f"fight {fight}", f"seed {info['seed']:#010x}",
-             f"end {info['end']:#010x}", f"bombard {bombard}"]
+             f"end {info['end']:#010x}", f"bombard {bombard}", "settings " + " ".join(map(str, info["settings"])),
+             f"combat {combat}"]
     lines += [" ".join(str(x) for x in a) for a in info["answers"]]
     lines += [f"draw {n}" for n in info["draws"]]
     lines += ["call " + " ".join(str(x) for x in c) for c in info["calls"]]
@@ -516,6 +548,9 @@ def main() -> int:
     ap.add_argument("--fight", choices=("real", "stub"), default="real")
     ap.add_argument("--bombard", choices=("drawn", "real"), default="drawn",
                     help="with --tactical on: the bombardment of a beaten colony drawn or by the original's routine")
+    ap.add_argument("--combat", choices=("drawn", "real"), default="drawn",
+                    help="with --tactical on: a human's battle drawn or fought by the original's routine with AUTO")
+    ap.add_argument("--max-insn", type=int, default=4_000_000_000, help="instruction budget of the step")
     ap.add_argument("--provoke", action="store_true", help="also move warships to enemy colonies and set war")
     ap.add_argument("--weaken", action="store_true",
                     help="with --provoke: weaker target colonies and transports of the attacker in orbit")
@@ -532,7 +567,10 @@ def main() -> int:
     fights = 0
     for sp in a.saves:
         save = sp.read_bytes()
-        runner = Runner(exe, save, a.bombard)
+        def new_runner() -> Runner:
+            return Runner(exe, save, a.bombard, a.combat, a.max_insn)
+
+        runner = new_runner()
         if a.trace:
             runner.trace([int(x, 16) for x in a.trace.split(",")])
         for k in range(max(1, a.variants + (0 if a.variants else 1))):
@@ -542,19 +580,22 @@ def main() -> int:
             if a.home:
                 before = home_fight(before, rng)
             tag = ("w" if a.weaken else "p") if a.provoke else "h" if a.home else ""
+            tag += "c" if a.combat == "real" else ""
             tag += ("b" if a.bombard == "real" else "") + ("a" if a.arm else "")
             name = f"{sp.stem}-{a.tactical}-{a.fight}-{a.seed}{tag}-{k}"
             try:
                 after, info = runner.run(before, rng, a.tactical, a.fight)
             except OracleError as e:
                 log.warning("%s: the original did not finish: %s", name, e)
-                runner = Runner(exe, save, a.bombard)          # a stopped run leaves the emulator's stack behind
+                runner = new_runner()          # a stopped run leaves the emulator's stack behind
                 if a.trace:
                     runner.trace([int(x, 16) for x in a.trace.split(",")])
                 continue
-            n_fight = sum(1 for c in info["calls"] if c[0] in ("strategic", "tactical", "combat_message"))
+            n_fight = sum(1 for c in info["calls"] if c[0] in ("strategic", "tactical", "tactical_start", "combat_message"))
             fights += n_fight
-            write_case(a.out, name, before, after, info, a.fight, a.bombard)
+            write_case(a.out, name, before, after, info, a.fight, "real" if a.combat == "real" else a.bombard, a.combat)
+            if a.combat == "real":
+                runner = new_runner()      # the side modes outlive a battle (original-bugs.md Q12): zero as at a start
             log.info("%s: %d draws, %d calls (%d battles)", name, len(info["draws"]), len(info["calls"]), n_fight)
     log.info("battles in all cases: %d", fights)
     return 0

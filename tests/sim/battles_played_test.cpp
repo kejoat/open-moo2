@@ -4,7 +4,8 @@
 // original/tools/oracle/battle_search_ref.py hold a save, the save after the original's steps 5 and 25 (run in the
 // routine oracle) and the draws and stand-in calls of the original. The C++ loop runs the same two steps (the human's
 // answers in the select-combat dialog and the results of tactical battles are replayed from the case) and must end
-// with the same draws, random state and tables. Runs only when OPENMOO2_BATTLE_CASES names a folder of cases (the
+// with the same draws, random state and tables. In the cases of --combat real the original fought the human's tactical
+// battles with AUTO; the C++ turn fights them itself. Runs only when OPENMOO2_BATTLE_CASES names a folder of cases (the
 // player's data: never in the repository).
 #include <algorithm>
 #include <array>
@@ -20,6 +21,7 @@
 
 #include "openmoo2/content/rule_set.hpp"
 #include "openmoo2/save/turn_state.hpp"
+#include "openmoo2/sim/tactical_campaign.hpp"
 #include "openmoo2/sim/turn.hpp"
 
 using namespace openmoo2;
@@ -53,6 +55,8 @@ struct BattleCase {
     std::deque<int> tactical;
     std::deque<std::array<int, 3>> colony;   // colony, stage, choice
     std::deque<std::array<int, 5>> bombard;  // colony, flag +2, bomb hits, flag +5, biological hits
+    bool combat_real = false;                // the original's own tactical battles ran (AUTO for both sides)
+    std::array<int, 6> settings{};           // its option bytes
     bool bombard_real = false;               // the original's own bombardment ran: `bombard` holds its results
     std::vector<std::vector<std::string>> calls;
 };
@@ -85,6 +89,14 @@ BattleCase read_case(const fs::path& path) {
             std::string how;
             ls >> how;
             c.bombard_real = how == "real";
+        } else if (key == "combat") {
+            std::string how;
+            ls >> how;
+            c.combat_real = how == "real";
+        } else if (key == "settings") {
+            for (int& v : c.settings) {
+                ls >> v;
+            }
         } else if (key == "tactical_bombardment" || key == "bombard_result") {
             std::array<int, 5> a{};
             ls >> a[0] >> a[1] >> a[2] >> a[3] >> a[4];
@@ -204,7 +216,17 @@ TEST_CASE("battles: step 25 equals the original's battle search on the oracle ca
             CHECK(a[1] == human);
             return std::pair<int, int>{a[2], a[3]};
         };
-        hooks.tactical_battle = [&bc](TurnState&, EconomyState&, const BattleFight&) {
+        if (bc.combat_real) {  // the turn's own battles with AUTO for both sides
+            ts.tactical_settings = {bc.settings[0], bc.settings[1], bc.settings[2],
+                                    bc.settings[3], bc.settings[4], bc.settings[5]};
+            std::ifstream in(fs::path(dir) / (name + ".state"));
+            std::ostringstream text;
+            text << in.rdbuf();
+            if (const auto first = parse_tactical_state(text.str()); first.has_value()) {
+                ts.effect_pictures = first->pictures;
+            }
+        }
+        const auto drawn_battle = [&bc](TurnState&, EconomyState&, const BattleFight&) {
             if (bc.tactical.empty()) {
                 return 0;
             }
@@ -212,6 +234,9 @@ TEST_CASE("battles: step 25 equals the original's battle search on the oracle ca
             bc.tactical.pop_front();
             return r;
         };
+        if (!bc.combat_real) {
+            hooks.tactical_battle = drawn_battle;
+        }
         hooks.colony_choice = [&bc](TurnState&, EconomyState&, const ColonyChoice& q) {
             if (bc.colony.empty()) {
                 return -1;
@@ -250,7 +275,7 @@ TEST_CASE("battles: step 25 equals the original's battle search on the oracle ca
             ++first;
         }
         const std::size_t diff = compare_tables(name, ts, orig);
-        const bool same = rep.ok && got == bc.draws && ts.rng.seed() == bc.end && diff == 0 &&
+        const bool same = rep.ok && (bc.combat_real || got == bc.draws) && ts.rng.seed() == bc.end && diff == 0 &&
                           ts.interesting == orig.interesting && ts.invaders == orig.invaders;
         if (bc.bombard_real) {  // every bombardment, the trial ones too, has the original's hits
             std::deque<std::array<int, 5>> hits;
