@@ -28,6 +28,24 @@ TEST_CASE("headless platform opens a window and presents the indexed canvas in b
     CHECK(window.poll_events().size() < 100);  // drains without blocking
 }
 
+TEST_CASE("a finished picture is presented with whole-number and with sharp scaling", "[platform][wide]") {
+    platform::Platform platform({.app_name = "openmoo2-test", .headless = true});
+    platform::Window window(
+        {.title = "test", .size = {1366, 768}, .resizable = true, .fullscreen = false, .vsync = false});
+    for (const render::Size stage : {render::Size{854, 480}, render::Size{640, 480}}) {
+        for (const bool sharp : {true, false}) {
+            const render::Presentation p{
+                .logical = stage, .dest = {0, 0, stage.w * 8 / 5, 768}, .scale = 0, .smooth = false, .sharp = sharp};
+            render::Rgba32Image picture{.size = stage, .bytes = {}};
+            picture.bytes.assign(static_cast<std::size_t>(stage.w) * static_cast<std::size_t>(stage.h) * 4, 90);
+            CHECK_NOTHROW(window.present(picture, p));
+            CHECK_NOTHROW(window.present(picture, p));  // the textures are kept
+        }
+    }
+    const render::Presentation p{.logical = {640, 480}, .dest = {0, 0, 640, 480}, .scale = 1};
+    CHECK_THROWS_AS(window.present(render::Rgba32Image{}, p), platform::PlatformError);
+}
+
 TEST_CASE("present rejects a canvas of the wrong size with the sizes in the message", "[platform]") {
     platform::Platform platform({.app_name = "openmoo2-test", .headless = true});
     platform::Window window(

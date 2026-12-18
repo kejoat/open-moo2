@@ -58,4 +58,8 @@ struct Rgba32Image {
 // Converts every index through the palette; alpha is 255. dst is resized to src's size.
 void to_rgba32(const Framebuffer8& src, const formats::Palette& palette, Rgba32Image& dst);
 
+// Replaces everything outside `hole` by `surround`, every colour multiplied by level / 10 (a fade, 10 = unchanged).
+// Does nothing when the two pictures differ in size.
+void draw_surround(Rgba32Image& picture, const Rgba32Image& surround, Rect hole, std::int32_t level) noexcept;
+
 }  // namespace openmoo2::render

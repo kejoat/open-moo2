@@ -14,14 +14,17 @@
 #include "openmoo2/render/geometry.hpp"
 #include "openmoo2/render/scaling.hpp"
 
+struct SDL_Texture;
+
 namespace openmoo2::platform {
 
 // NOLINTBEGIN(readability-redundant-member-init): GCC -Wmissing-field-initializers needs them for designated init
 struct WindowOptions {
     std::string title = "OpenMOO2";
-    // Size in window coordinates. Empty = automatic: the largest multiple of 640x480 that fits into 90% of the
+    // Size in window coordinates. Empty = automatic: the largest multiple of `base_size` that fits into 90% of the
     // primary display's usable area (2x when the display is unknown).
     render::Size size{};
+    render::Size base_size = render::kClassicSize;  // what the automatic size is a multiple of (widescreen: 854x480)
     bool resizable = true;
     bool fullscreen = false;  // borderless desktop fullscreen
     bool vsync = true;
@@ -86,6 +89,8 @@ public:
     // presentation.logical. Throws PlatformError.
     void present(const render::Framebuffer8& canvas, const formats::Palette& palette,
                  const render::Presentation& presentation);
+    // The same for a finished RGBA picture of the size presentation.logical.
+    void present(const render::Rgba32Image& picture, const render::Presentation& presentation);
 
     void toggle_fullscreen();
     // Shows or hides the system mouse pointer over the window (hidden while the game draws the original's own pointer).
@@ -93,6 +98,9 @@ public:
     [[nodiscard]] const std::string& renderer_name() const noexcept;
 
 private:
+    // The uploaded picture enlarged by the next whole number; null when the renderer cannot do it.
+    SDL_Texture* enlarge(const render::Presentation& presentation);
+
     struct Impl;
     std::unique_ptr<Impl> impl_;
 };

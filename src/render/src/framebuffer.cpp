@@ -131,4 +131,22 @@ void to_rgba32(const Framebuffer8& src, const formats::Palette& palette, Rgba32I
     }
 }
 
+void draw_surround(Rgba32Image& picture, const Rgba32Image& surround, Rect hole, std::int32_t level) noexcept {
+    if (surround.size != picture.size || surround.bytes.size() != picture.bytes.size()) {
+        return;
+    }
+    const auto scale = static_cast<unsigned>(std::clamp(level, 0, 10));
+    const std::size_t pitch = picture.pitch();
+    for (std::size_t at = 0; at < picture.bytes.size(); at += 4) {
+        const Point p{static_cast<std::int32_t>(at % pitch / 4), static_cast<std::int32_t>(at / pitch)};
+        if (hole.contains(p)) {
+            continue;
+        }
+        for (std::size_t c = 0; c < 3; ++c) {
+            picture.bytes[at + c] = static_cast<std::uint8_t>(surround.bytes[at + c] * scale / 10);
+        }
+        picture.bytes[at + 3] = 255;
+    }
+}
+
 }  // namespace openmoo2::render

@@ -81,3 +81,24 @@ TEST_CASE("rect helpers", "[render][framebuffer]") {
     CHECK_FALSE(r.contains(Point{9, 20}));
     CHECK(Rect{0, 0, 0, 5}.empty());
 }
+
+TEST_CASE("the surround replaces everything outside the hole and fades", "[render][framebuffer]") {
+    using openmoo2::render::draw_surround;
+    using openmoo2::render::Rgba32Image;
+    const auto image = [](Size size, std::uint8_t value) {
+        return Rgba32Image{.size = size,
+                           .bytes = std::vector<std::uint8_t>(
+                               static_cast<std::size_t>(size.w) * static_cast<std::size_t>(size.h) * 4, value)};
+    };
+    Rgba32Image picture = image({4, 3}, 200);
+    draw_surround(picture, image({4, 3}, 100), {1, 1, 2, 1}, 5);
+    const auto red = [&](std::size_t x, std::size_t y) { return picture.bytes[(y * 4 + x) * 4]; };
+    CHECK(red(0, 0) == 50);
+    CHECK(red(3, 2) == 50);
+    CHECK(red(1, 1) == 200);
+    CHECK(red(2, 1) == 200);
+    CHECK(red(3, 1) == 50);
+    CHECK(picture.bytes[3] == 255);                    // opaque
+    draw_surround(picture, image({2, 2}, 1), {}, 10);  // another size: left alone
+    CHECK(red(0, 0) == 50);
+}

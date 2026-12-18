@@ -88,6 +88,39 @@ Presentation fit(Size output, const ScalingSettings& s) noexcept {
     return {.logical = canvas, .dest = centre(output, dest), .scale = 0, .smooth = true};
 }
 
+constexpr std::int64_t ceil_div(std::int64_t n, std::int64_t d) noexcept {
+    return -floor_div(-n, d);
+}
+
+// Rounded up to an even number, so a canvas of even width can be centred exactly.
+constexpr std::int32_t even_up(std::int64_t v) noexcept {
+    return to_i32(v + (v & 1));
+}
+
+Presentation wide(Size output, const ScalingSettings& s) noexcept {
+    constexpr Size base = kClassicSize;
+    const std::int64_t w = output.w;
+    const std::int64_t h = output.h;
+    const bool height_limits = w * base.h >= h * base.w;
+    const std::int32_t k = std::min(output.w / base.w, output.h / base.h);
+    const std::int64_t covered = std::int64_t{k} * (height_limits ? base.h : base.w);
+    const std::int64_t side = height_limits ? h : w;
+    if (k >= 1 && (covered == side || (!s.fill && covered * 8 >= side * 7))) {
+        const Size stage{even_up(ceil_div(w, k)), even_up(ceil_div(h, k))};
+        return {.logical = stage, .dest = centre(output, scaled(stage, k)), .scale = k, .smooth = false};
+    }
+    Size stage = base;
+    Size dest = output;
+    if (height_limits) {
+        stage.w = std::max(even_up(ceil_div(w * base.h, h)), base.w);
+        dest.w = to_i32(ceil_div(std::int64_t{stage.w} * h, base.h));
+    } else {
+        stage.h = std::max(even_up(ceil_div(h * base.w, w)), base.h);
+        dest.h = to_i32(ceil_div(std::int64_t{stage.h} * w, base.w));
+    }
+    return {.logical = stage, .dest = centre(output, dest), .scale = 0, .smooth = false, .sharp = true};
+}
+
 }  // namespace
 
 std::string_view to_string(AspectMode mode) noexcept {
@@ -100,8 +133,14 @@ std::string_view to_string(AspectMode mode) noexcept {
             return "fixed";
         case AspectMode::fit:
             return "fit";
+        case AspectMode::wide:
+            return "wide";
     }
     return "?";
+}
+
+std::int32_t widescreen_canvas_width(Size stage) noexcept {
+    return std::clamp(stage.w / 2 * 2, kClassicSize.w, kMaxWideWidth);
 }
 
 std::int32_t auto_zoom(std::int32_t output_height) noexcept {
@@ -111,7 +150,8 @@ std::int32_t auto_zoom(std::int32_t output_height) noexcept {
 Presentation compute_presentation(Size output, const ScalingSettings& settings) noexcept {
     if (output.w <= 0 || output.h <= 0) {
         // Minimised window: keep a sensible canvas, draw nothing.
-        const Size canvas = settings.mode == AspectMode::native || settings.mode == AspectMode::ratio
+        const Size canvas = settings.mode == AspectMode::wide ? kClassicSize
+                            : settings.mode == AspectMode::native || settings.mode == AspectMode::ratio
                                 ? valid_min(settings.min_logical)
                                 : valid_fixed(settings.fixed_size);
         return {.logical = canvas, .dest = {}, .scale = 1, .smooth = false};
@@ -125,6 +165,8 @@ Presentation compute_presentation(Size output, const ScalingSettings& settings) 
             return fixed(output, settings);
         case AspectMode::fit:
             return fit(output, settings);
+        case AspectMode::wide:
+            return wide(output, settings);
     }
     return native_or_ratio(output, settings, false);
 }
@@ -155,7 +197,6 @@ Point logical_to_window(const Presentation& p, Point logical) noexcept {
         return {p.dest.x, p.dest.y};
     }
     // Smallest window pixel that maps to `logical`: ceil(logical * dest / canvas).
-    const auto ceil_div = [](std::int64_t n, std::int64_t d) { return -floor_div(-n, d); };
     return {to_i32(p.dest.x + ceil_div(std::int64_t{logical.x} * p.dest.w, p.logical.w)),
             to_i32(p.dest.y + ceil_div(std::int64_t{logical.y} * p.dest.h, p.logical.h))};
 }
