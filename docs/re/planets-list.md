@@ -281,7 +281,7 @@ steps 1 and 2 (confirmation boxes with H 0x134 / 0x135, 0x139 / 0x13a; the refus
 ship with a course cannot be set up with the SEND buttons dark, so they were not seen), then `MoveShips{ship, star,
 colonise_planet}` (step 4) and the message box after the order (H 0x13d / 0x13e with ship name, star name and eta: *verified*, the
 colony screens' notice box, green text; over this screen its text ramp starts at 0xA0, see Open points) or, for
-the hyperspace flux, H 0x13f. Not modelled: the monster guard question (step 3).
+the hyperspace flux, H 0x13f. The guard question (step 3, H 0x13b / 0x13c with the star and the monster name, *observed*) comes last of the questions.
 
 **When the order is carried out (#202, *verified live* 2026-12-17).** Not in the turn that gives it when the ship is already at the
 star (no arrival, no colony after three turns). A ship that flies to the star arrives, and after that turn the original asks

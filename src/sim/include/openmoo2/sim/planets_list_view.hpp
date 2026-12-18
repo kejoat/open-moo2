@@ -8,6 +8,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include "openmoo2/sim/galaxy.hpp"
@@ -85,6 +86,8 @@ struct PlanetsListView {
 // plus the ship's weight (free ships first, then ships with a move order, then ships on the way); the first of equal
 // ones. -1 when no ship can go there.
 [[nodiscard]] std::int32_t nearest_ship(const PlanetsListView& view, std::uint8_t kind, std::size_t star) noexcept;
+// The name of the monster that guards `planet`'s star (the question before a SEND), empty when the row names no guard.
+[[nodiscard]] std::string_view planet_guard(const PlanetsListView& view, std::uint16_t star, std::uint16_t planet) noexcept;
 // True when at least one ship of `kind` can reach `star` (the original's "twinkling" flag of the star).
 [[nodiscard]] bool star_reachable(const PlanetsListView& view, std::uint8_t kind, std::size_t star) noexcept;
 // True when no ship could reach `star` and some trip failed because of a black hole on the lane.

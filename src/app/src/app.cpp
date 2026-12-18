@@ -1902,7 +1902,7 @@ namespace {
 // the order (a second ship for a planet, re-routing a ship that has a course) and the message after it. The order is
 // the MoveShips command; the boxes use the H strings 0x134 .. 0x13f.
 constexpr std::size_t kHSecondColony = 0x134, kHAlreadySet = 0x138, kHReroute = 0x139, kHRerouteNoStar = 0x13a,
-                      kHCourse = 0x13d, kHCourseMany = 0x13e, kHFlux = 0x13f;
+                      kHGuardOutpost = 0x13b, kHGuardColony = 0x13c, kHCourse = 0x13d, kHCourseMany = 0x13e, kHFlux = 0x13f;
 
 std::string h_text_of(Session& session, std::size_t number) {
     if (auto h = session.assets->h_strings()) {
@@ -1987,6 +1987,19 @@ ui::Transition send_flow(Session& session, std::uint16_t ship, std::uint16_t sta
             questions.push_back(
                 format_game_text(h_text_of(session, kHRerouteNoStar),
                                  std::array<FormatArg, 2>{std::string_view{ship_name}, std::string_view{new_star}}));
+        }
+    }
+    // 3. a monster guards the star: the question names the star and the monster (observed: 0x13b outpost, 0x13c colony ship).
+    if (session.rules) {
+        if (auto view = save::to_planets_list_view(*session.save, session.viewer, session.rules->economy)) {
+            const std::string_view guard = sim::planet_guard(*view, star, planet);
+            if (!guard.empty()) {
+                const std::string new_star =
+                    star < session.save->stars.size() ? session.save->stars[star].name : std::string{};
+                questions.push_back(format_game_text(
+                    h_text_of(session, outpost ? kHGuardOutpost : kHGuardColony),
+                    std::array<FormatArg, 2>{std::string_view{new_star}, guard}));
+            }
         }
     }
     if (questions.empty()) {
