@@ -774,7 +774,8 @@ int ColonyLoss::popup_bomb_hit(BombRecord& rec) {
         return -1;
     }
     set16(rec, 3, bombs - used);
-    const auto size = std::min<std::size_t>(s_.planets.u8(col_planet(c), kPlSize), kColonyPictureWidth.size() - 1);
+    const auto size =
+        std::min(static_cast<std::size_t>(s_.planets.u8(col_planet(c), kPlSize)), kColonyPictureWidth.size() - 1);
     const int spread = 2 * std::abs(kColonyPictureWidth[size] / 2 - kExplosion);
     for (int k = used == bombs ? 1 : std::min(used, 5); k > 0; --k) {
         (void)rnd(spread);

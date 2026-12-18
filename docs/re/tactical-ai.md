@@ -651,8 +651,8 @@ must work (+0xb8 + slot). Only special 0x21 makes the far cells legal for the po
 read the word before the list; the port refuses.
 
 **Verified** against the original's own code (reference executor with a scripted input poll,
-`original/tools/tactical_order_cases.py`): 74 battles on seven captures with ships of either side moved, changed and equipped at
-random, the human as attacker or defender, AUTO switched on in between; about 900 orders of all kinds, refused ones included.
+`original/tools/tactical_order_cases.py`): 91 battles on seven captures with ships of either side moved, changed and equipped at
+random, the human as attacker or defender, AUTO switched on in between; 1621 orders of all kinds, refused ones included.
 Random state, every byte of the ship and stack records, the move grid, the current ship and the turn pointer are equal before
 every order, result, rounds and the whole state at the end. Only two scratch words are left out at the end (the move grid after
 the computer's last ship and the weapon list's redraw word 0x1918f4, which nothing but the drawing reads).
