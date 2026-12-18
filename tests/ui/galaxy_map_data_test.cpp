@@ -22,19 +22,16 @@
 
 #include "openmoo2/content/data_files.hpp"
 #include "openmoo2/content/paths.hpp"
+#include "openmoo2/content/rule_set.hpp"
 #include "openmoo2/formats/png.hpp"
 #include "openmoo2/save/game_state.hpp"
+#include "openmoo2/save/map_values.hpp"
 #include "openmoo2/sim/player_view.hpp"
 #include "openmoo2/ui/galaxy_map.hpp"
 
 using namespace openmoo2;
 
 namespace {
-
-// Drawn by later work on every save: the readouts of the right panel below the stardate (money, command points, food,
-// freighters, research; #240). The TURN button is drawn (3 of its 2,975 pixels differ at the edge, 2026-12-19).
-const std::vector<render::Rect> kNotDrawnYet = {{545, 90, 75, 30},  {545, 175, 75, 20}, {545, 250, 75, 20},
-                                                {545, 325, 75, 20}, {545, 385, 75, 32}, {540, 438, 85, 35}};
 
 std::vector<int> numbers(const std::string& text) {
     std::vector<int> out;
@@ -68,6 +65,8 @@ TEST_CASE("galaxy map: the static layers equal DOSBox captures of the original (
     REQUIRE(cases);
     content::DataFiles files{content::from_utf8(dir)};
     ui::Assets assets(files);
+    const auto rules = content::load_game_rules(std::filesystem::path(OPENMOO2_SOURCE_DIR) / "data" / "rules");
+    REQUIRE(rules);
     std::string line;
     int checked = 0;
     while (std::getline(cases, line)) {
@@ -86,14 +85,15 @@ TEST_CASE("galaxy map: the static layers equal DOSBox captures of the original (
         REQUIRE(block);
         ui::MapViewport viewport = ui::MapViewport::whole_galaxy(block->whole_galaxy_scale, block->zoom_cap);
         ui::Parallax parallax{};
-        std::vector<render::Rect> ignore = kNotDrawnYet;
+        std::vector<render::Rect> ignore;
         std::string word;
         bool text_only = false;
         bool any_phase = false;
+        bool any_pulse = false;
         while (words >> word) {
             const auto eq = word.find('=');
             REQUIRE(eq != std::string::npos);
-            const std::vector<int> v = word == "phase=any" ? std::vector<int>{} : numbers(word.substr(eq + 1));
+            const std::vector<int> v = word.ends_with("=any") ? std::vector<int>{} : numbers(word.substr(eq + 1));
             const std::string key = word.substr(0, eq);
             if (key == "view" && v.size() == 3) {
                 viewport.scale = static_cast<std::uint16_t>(v[0]);
@@ -107,6 +107,8 @@ TEST_CASE("galaxy map: the static layers equal DOSBox captures of the original (
                 any_phase = true;
             } else if (key == "phase" && v.size() == 1) {
                 viewport.animation = static_cast<std::uint8_t>(v[0] & 7);
+            } else if (word == "pulse=any") {
+                any_pulse = true;
             } else if (key == "textonly" && v.size() == 1) {
                 text_only = v[0] != 0;
             } else if (key == "ignore" && v.size() == 4) {
@@ -115,7 +117,10 @@ TEST_CASE("galaxy map: the static layers equal DOSBox captures of the original (
                 FAIL("bad option '" << word << "' in " << cases_file);
             }
         }
-        const sim::GalaxyView view = sim::galaxy_view(*state, state->current_player);
+        sim::GalaxyView view = sim::galaxy_view(*state, state->current_player);
+        const auto values = save::to_map_values(*save, view.viewer, rules->research, save_path);
+        REQUIRE(values);
+        view.values = *values;
         auto art = ui::load_galaxy_map_art(assets, view);
         REQUIRE(art);
         std::ifstream cap(content::from_utf8(capture_path), std::ios::binary);
@@ -124,12 +129,13 @@ TEST_CASE("galaxy map: the static layers equal DOSBox captures of the original (
         REQUIRE(png);
         REQUIRE(png->width == 640);
         REQUIRE(png->height == 480);
-        if (any_phase) {
-            // The capture shows an unknown phase of the movement lines: take the one that matches best.
+        if (any_phase || any_pulse) {
+            // The capture shows an unknown phase of the movement lines or of the red numbers' glow: take the one that
+            // matches best.
             std::size_t best_diff = ~std::size_t{0};
             std::uint8_t best_phase = 0;
-            for (std::uint8_t p = 0; p < 8; ++p) {
-                viewport.animation = p;
+            for (std::uint8_t p = 0; p < (any_phase ? 8 : ui::kValuePulseTop + 1); ++p) {
+                (any_phase ? viewport.animation : viewport.value_pulse) = p;
                 ui::Surface probe;
                 ui::draw_galaxy_map(probe, **art, view, viewport, parallax);
                 const formats::Palette probe_pal = probe.rgb_palette();
@@ -149,8 +155,8 @@ TEST_CASE("galaxy map: the static layers equal DOSBox captures of the original (
                     best_phase = p;
                 }
             }
-            viewport.animation = best_phase;
-            WARN(capture_path << ": best movement-line phase " << static_cast<int>(best_phase));
+            (any_phase ? viewport.animation : viewport.value_pulse) = best_phase;
+            WARN(capture_path << ": best phase " << static_cast<int>(best_phase));
         }
         ui::Surface surface;
         ui::draw_galaxy_map(surface, **art, view, viewport, parallax);
@@ -164,12 +170,12 @@ TEST_CASE("galaxy map: the static layers equal DOSBox captures of the original (
         }
         const formats::Palette pal = surface.rgb_palette();
         if (const std::string dump = content::environment_variable("OPENMOO2_GALAXY_DUMP"); !dump.empty()) {
-            // Debug aid: our screen as PNG next to the comparison (dump folder + the capture's folder name).
+            // Debug aid: our screen as PNG next to the comparison (dump folder + the capture's file name).
             std::vector<std::uint8_t> rgb;
             for (const std::uint8_t index : surface.pixels().pixels()) {
                 rgb.insert(rgb.end(), {pal.colors[index].r, pal.colors[index].g, pal.colors[index].b});
             }
-            const auto file = content::from_utf8(capture_path).parent_path().filename().string() + ".png";
+            const auto file = content::from_utf8(capture_path).filename().string();
             std::ofstream out(content::from_utf8(dump) / file, std::ios::binary);
             const auto png_bytes = formats::encode_png_rgb(640, 480, rgb);
             out.write(

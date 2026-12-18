@@ -39,6 +39,7 @@ openmoo2_add_module(ui
         src/map_layout.cpp
         src/landing_screen.cpp
         src/native_look.cpp
+        src/map_values.cpp
         src/new_game_screens.cpp
         src/pointer.cpp
         src/research_screen.cpp

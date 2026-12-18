@@ -8,7 +8,7 @@
 //     c; 91 asteroids: 5 frames, pixel (100, 100) of colour 90 + frame; 92..142 planets: 31x31, 3 frames, a 6x6 block
 //     of palette value 1 at (10 + 2 f, 10) in frame f, palette part with colour 1 unique per entry and all others
 //     shared; 143..147 masks: 31 frames, the pixel (10, 10) = shading 5
-//   HESTRNGS.LBX: string 15 + c = "AA AA" (c = 0..6), 362 = "AB %s", 363 = "AB", 364 = "WH %s", 365 = "WH"
+//   HESTRNGS.LBX: string 15 + c = "AA AA" (c = 0..6), 362 = "AB %s", 363 = "AB"
 #include <filesystem>
 #include <string>
 #include <vector>
@@ -99,7 +99,7 @@ inline std::filesystem::path make_popup_data(const std::string& name) {
     }
     write_galaxy_file(dir / "BUFFER0.LBX", make_lbx(b));
 
-    std::vector<std::string> strings(366, "x");
+    std::vector<std::string> strings = galaxy_h_strings();
     for (std::size_t c = 0; c < 7; ++c) {
         strings[15 + c] = "AA AA";
     }
@@ -107,14 +107,7 @@ inline std::filesystem::path make_popup_data(const std::string& name) {
     strings[363] = "AB";
     strings[364] = "WH %s";
     strings[365] = "WH";
-    Bytes payload;
-    for (const std::string& s : strings) {
-        payload.insert(payload.end(), s.begin(), s.end());
-        payload.push_back(0);
-    }
-    Bytes entry{1, 0, static_cast<std::uint8_t>(payload.size() & 0xFF), static_cast<std::uint8_t>(payload.size() >> 8)};
-    entry.insert(entry.end(), payload.begin(), payload.end());
-    write_galaxy_file(dir / "HESTRNGS.LBX", make_lbx({entry}));
+    write_h_strings(dir, strings);
     return dir;
 }
 

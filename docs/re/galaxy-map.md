@@ -50,7 +50,7 @@ on top of it every pass.
    fleets (not reproduced yet).
 5. **Nebulae**: `STARBG.LBX` 6 + 4 * kind + step (12 kinds x 4 sizes, entries 6..53) with the **top-left corner** at
    the nebula's converted coordinates; clip = map window. Then the **star names** (section "Star names", verified)
-   and the panel readouts (texts, not reproduced yet).
+   and the panel readouts (texts, see "Stardate readout" and "Panel values").
 6. **Black holes** (stars of spectral class 6): `BUFFER0.LBX` 184 + step, centred on the star (see below); clip = map
    window; animated: 16 frames, a counter advances every pass and the frame is counter / 2 (static; two black
    holes of one capture showed frames 2 and 3, so the holes are not in step; the remake draws frame 0 for now).
@@ -287,7 +287,9 @@ against raw DOSBox captures of two saves (stardate 3500.1 in five captures, 3503
 y 24..42) is pixel-identical; the data-gated test no longer ignores it. The German/French comma was read from the
 code only (*static*, hypothesis). The main-loop code also has an option-dependent second stardate text at the top
 right (message 218, font 1, right edge x 639, y 0) that the captures never show: not reproduced.
-The other readouts of the panel (money, research, food, ships, commands) are not drawn yet.
+The values in the five boxes below follow in the next section.
+
+@@VALUES@@
 
 ## Verification (2026-12-13)
 

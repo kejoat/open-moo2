@@ -25,13 +25,13 @@
 #include "openmoo2/ui/assets.hpp"
 #include "openmoo2/ui/map_camera.hpp"
 #include "openmoo2/ui/map_layout.hpp"
+#include "openmoo2/ui/map_values.hpp"
 #include "openmoo2/ui/screen.hpp"
 
 namespace openmoo2::ui {
 
-// The research readout of the right panel (the fifth box) that opens the research box; a click at (575, 380) verified,
-// the edges were not measured (hypothesis).
-inline constexpr render::Rect kResearchReadout{545, 346, 70, 70};
+// The research readout of the right panel (the fifth box) that opens the research box.
+inline constexpr render::Rect kResearchReadout = kValueBoxes[static_cast<std::size_t>(ValueBox::research)];
 
 // Layout of the Classic galaxy map (640x480). On a wider canvas the map window is MapLayout::area() and the buttons
 // below are where MapLayout::place() puts them.
@@ -78,6 +78,7 @@ struct MapViewport {
     std::uint16_t whole_scale = 0;  // the scale that shows the whole galaxy; star names stay inside the window there
     std::uint8_t animation = 0;     // the original's animation counter 0..7: where the movement lines' pattern is
     std::uint8_t black_hole_frame = 0;  // 0..15: the frame of the black hole animation
+    std::uint8_t value_pulse = 0;       // 0..8: the glow of the panel's negative values
 
     // The part of the galaxy `camera` shows on the map window of `layout` (the rest as in `*this`).
     [[nodiscard]] MapViewport seen_by(const MapCamera& camera, const MapExtent& extent,
@@ -114,6 +115,7 @@ struct GalaxyMapArt {
     // BUFFER0.LBX 205 + (3 - step): the picture whose size centres the end of a movement line on an icon.
     std::array<std::shared_ptr<const render::Sprite>, kSpriteSteps> line_anchors{};
     char stardate_separator = '.';  // between the stardate's whole part and tenth: ',' in the German and French texts
+    MapValueTexts value_texts{};    // the words of the right panel's values
     std::string eta_format{};  // the game's text with one "%d" for the turns left (H string 307), "" when not loaded
 };
 
@@ -228,6 +230,10 @@ public:
     using ResearchHandler = std::function<Transition()>;
     void set_research_handler(ResearchHandler handler) { research_handler_ = std::move(handler); }
 
+    // Where the right panel's values come from: asked at every drawing, so they follow every order and turn at once.
+    using ValuesSource = std::function<std::optional<sim::MapValues>()>;
+    void set_values_source(ValuesSource source) { values_source_ = std::move(source); }
+
     // True when a fleet or monster icon covers the screen point. A click on such a point does not open the star
     // popup (verified in the original, #117: stars whose icon covers the star centre do not open it). The fleet
     // icons of the map (#108) install the test with their rectangles; without one every click picks a star.
@@ -266,6 +272,7 @@ private:
     MapLayout map_layout_{};
     std::optional<WideFrame> wide_frame_{};
     IconHit icon_hit_{};
+    ValuesSource values_source_{};
     FleetHandler fleet_handler_{};
     std::optional<TripLine> trip_{};
     std::optional<std::size_t> selected_{};

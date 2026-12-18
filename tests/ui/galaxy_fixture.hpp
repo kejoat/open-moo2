@@ -9,9 +9,11 @@
 //   nebula kind k, step s: 10x10 block of colour 50 + 4k + s
 //   star class c, size+step i: (7 - (i % 3) * 2)-wide square of colour 100 + 6c + i
 //   black hole step s: 9x9 square of colour 200 + s
+//   HESTRNGS.LBX: 393 strings; 225 "%d turn", 226 "%d turns", 387 "pending", 392 "no target", the others "x"
 //   fleet icon entry e (205..264): square of side 3 + e % 5, colour 20 + (e - 205)
 #include <filesystem>
 #include <fstream>
+#include <string>
 #include <vector>
 
 #include "../formats/gfx_builder.hpp"
@@ -23,6 +25,29 @@ inline void write_galaxy_file(const std::filesystem::path& path, const formats::
     std::ofstream out(path, std::ios::binary);
     out.write(reinterpret_cast<const char*>(bytes.data()),  // NOLINT(cppcoreguidelines-pro-type-reinterpret-cast)
               static_cast<std::streamsize>(bytes.size()));
+}
+
+// A HESTRNGS.LBX with the given strings.
+inline void write_h_strings(const std::filesystem::path& dir, const std::vector<std::string>& strings) {
+    formats::Bytes payload;
+    for (const std::string& s : strings) {
+        payload.insert(payload.end(), s.begin(), s.end());
+        payload.push_back(0);
+    }
+    formats::Bytes entry{1, 0, static_cast<std::uint8_t>(payload.size() & 0xFF),
+                         static_cast<std::uint8_t>(payload.size() >> 8)};
+    entry.insert(entry.end(), payload.begin(), payload.end());
+    write_galaxy_file(dir / "HESTRNGS.LBX", make_lbx({entry}));
+}
+
+// The strings the map itself reads: the words of the right panel's values.
+inline std::vector<std::string> galaxy_h_strings() {
+    std::vector<std::string> strings(393, "x");
+    strings[225] = "%d turn";
+    strings[226] = "%d turns";
+    strings[387] = "pending";
+    strings[392] = "no target";
+    return strings;
 }
 
 // The test font of the formats tests (glyphs A and B in font 0) copied to fonts 1..3, the ones the star names use.
@@ -61,6 +86,7 @@ inline std::filesystem::path make_galaxy_data(const std::string& name) {
     const std::filesystem::path dir = unique_root(name);
     std::filesystem::create_directories(dir);
     write_galaxy_file(dir / "FONTS.LBX", make_lbx({make_galaxy_font_entry(), make_palette_entry()}));
+    write_h_strings(dir, galaxy_h_strings());
 
     std::vector<Bytes> buffer0(265, square_picture(1, 3));
     buffer0[0] = make_picture(640, 20, {[] {
