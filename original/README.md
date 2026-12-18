@@ -599,6 +599,10 @@ of the answer menu does nothing; after a refusal one message says so and, when t
 candidate as the winner. When the human was elected and accepts, the other candidate and then every voter comes
 forward with one of 14 congratulations (none twice), a click each; then the film and the score follow. Pace of
 the animation: one picture per two ticks of the 18.2 Hz clock.
+Colony hand-over after the vote (#207, *verified* 2026-12-18 by oracle, 168 cases with destruction): the original then runs the
+colony step plus the owner's food shipping for colonies whose byte +6 is clear, and sets the colony flag and the star's
+present mask at the end.
+
 ## Random events (#109, [`docs/re/events.md`](../docs/re/events.md))
 
 *Verified 2026-12-15:* event creation, the per-turn effects, the victim/colony/star/ship pickers, the event-luck roll, the
@@ -710,6 +714,10 @@ changed hands. Conquered pops that are not integrated rise with 1 % each per tur
 a garrison building). Warships in orbit of a star with an own colony are repaired, and every ship in orbit gets the best
 drive. A monster of a random event starts one to five parsecs from its target; the exact place depends on the zoom of the
 galaxy map stored in the save (quirk).
+
+The ship order routine 0xA1C0D clears a colony ship's target with every move order (*verified* 2026-12-18 by oracle: 400 colony
+and 283 attack cases, 0 mismatches). All recorded cases run against the remake with `tools/reference_suite.py`
+([`docs/tools/reference-suite.md`](../docs/tools/reference-suite.md)) before every merge.
 
 ## New game (#135, [`docs/re/new-game.md`](../docs/re/new-game.md))
 
