@@ -4,6 +4,7 @@
 // cases per stage, each with a negative control (a changed rule value must make the cases fail).
 #include <catch2/catch_test_macros.hpp>
 #include <functional>
+#include <span>
 
 #include "ai_support.hpp"
 
@@ -36,7 +37,7 @@ std::vector<int> case_items() {
     return v;
 }
 
-int count_list_mismatches(const std::vector<std::int32_t>& want, const std::vector<std::int32_t>& got,
+int count_list_mismatches(std::span<const std::int32_t> want, const std::vector<std::int32_t>& got,
                           const std::string& tag, bool report) {
     int bad = want.size() == got.size() ? 0 : 1;
     if (bad != 0 && report) {
