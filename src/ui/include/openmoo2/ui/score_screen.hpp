@@ -4,8 +4,8 @@
 // The end of the game's screens (docs/re/hall-of-fame.md, issue #207): the final score screen (SCORE.LBX) with the
 // parts of the score, and the hall of fame table (also opened from the main menu's HALL OF FAME button). Texts are the
 // player's own (H strings as formats, E strings for race and difficulty words), never ours.
-// **Not exact yet:** the icon rows (the original picks and shuffles the icons with its random generator, the remake
-// keeps a fixed order) and the rule line above the total.
+// **Not exact:** the icon rows (the original shuffles the icons and picks the jobs with the game's generator; the
+// remake uses its own fixed stream, so only counts and races match) and the rule line above the total.
 #include <array>
 #include <cstdint>
 #include <functional>
@@ -59,6 +59,19 @@ struct ScoreArt {
 };
 
 [[nodiscard]] Expected<std::shared_ptr<const ScoreArt>, std::string> load_score_art(Assets& assets);
+
+// One picture of the people row or the colonists row (`gold`): the race and, for people, the job picture (0 farmer,
+// 1 worker, 2 scientist). Both rows come shuffled, people first, then the colonists, in the order they are drawn.
+struct ScoreIcon {
+    std::uint8_t race = 0;
+    std::uint8_t job = 0;
+    bool gold = false;
+    bool operator==(const ScoreIcon&) const = default;
+};
+
+// The shuffled rows, from a stream that depends only on the view (the original uses the game's generator; a screen
+// must not touch the simulation's stream), so a screen draws the same every time.
+[[nodiscard]] std::vector<ScoreIcon> score_icon_layout(const sim::ScoreView& view);
 
 void draw_score(Surface& surface, const ScoreArt& art, const sim::ScoreView& view);
 

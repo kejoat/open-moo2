@@ -43,9 +43,12 @@ reader serves.
 * **People icons:** `RACEICON.LBX` entry `race * 13 + 2 * job + 1` (28 x 28, the colony screen's population icons),
   22 pixels apart from x 141; per race `(n * 160 / people + 5) / 10` icons, at most 16 in all (a race below a tenth of
   the people gets none), the icon list is shuffled with the game's random generator (so a capture is never equal
-  twice) and each icon is a farmer, worker or scientist picture. The remake groups by race and cycles the jobs.
+  twice) and each icon is a farmer, worker or scientist picture. The remake shuffles the race counts and picks a job
+  picture per icon with its own fixed stream that depends only on the screen's numbers (`score_icon_layout`; a screen
+  must not draw from the simulation's generator, same as the council ceremony's order): counts and races match, the
+  order and jobs cannot match a capture.
 * **Captured icons:** the gold icons (`RACEICON.LBX` entry `race * 13 + 12`) of the conquered inhabitants; the original
-  mixes races, the remake draws its own race's icon.
+  mixes races; the remake spreads the eliminated empires' races evenly (own race when none) and shuffles them.
 * **Eliminated boxes:** the portrait of the empire's race (40 x 46) at +2, +2 in a box of 43 x 49 pixels at x 140 + 44 k
   (outer ring (27, 26, 22), inner ring (13, 13, 12), 6-bit colours), the red cross at +1, +1, the stardate word
   as `stamp / 10 "." stamp % 10` at the top and the empire's leader name at the bottom, small font (1), bright orange.
