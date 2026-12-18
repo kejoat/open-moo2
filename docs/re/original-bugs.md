@@ -42,6 +42,7 @@ Guards in the code (all log through `LoopGuard` since this change; limit = passe
 | `ai_colonies.cpp` `ai.colonies` (5 job loops) | 1000000 | the loop ends (the AI step goes on) |
 | `galaxy_generator.cpp` `galaxy.lane_test`, `galaxy.home_reach` | 100000 / 10001 | `GenError` |
 | `galaxy_generator.cpp` draw limit (`kDrawLimit`, 50 million draws) | - | `GenError` (counts draws, not a loop) |
+| `tactical_end.cpp` `combat.unload_drive` | 65536 (every value of the drive word) | the ship keeps the drive it had, a turn note |
 | `combat_missile.cpp` stack hit loop (fault counter instead, same effect) | - | fault, loop ends |
 
 ## 2. Inventory
@@ -62,6 +63,7 @@ Columns: **Where** (own label or area), **Original does**, **Mark**, **Classic N
 | L7 | combat, missile / beam hit loop on a stack (`combat.md` 4, 7d, 13) | A stack whose unit has 0 hit points never leaves the damage loop (not reachable with armour; a divide fault in the draw routine) | static + oracle | `fault()`, loop ends | `fix.combat.zero_hp_stack` | y |
 | L8 | combat, stack following itself (`combat.md` 7e) | A stack whose target is itself never returns from the move routine | static | not guarded: the port's retarget hook (stand-in) never produces it (hypothesis) | `fix.combat.self_following_stack` | y |
 | L9 | tactical combat, the computer player's fire loop (`tactical-ai.md` 4) | a fire target that is dead but not removed (only an invented state, a ship dead from the start, has one) is chosen again and again and the slot loop never ends | static (model on invented states) | guard: the battle stops (`unsupported`) after 10000 passes | none needed | - |
+| L10 | tactical combat, end of a battle (0x4B9E1, `tactical-ai.md` 13) | the drive of every ship that goes back into its campaign record gets one point after the other until the ship has a combat speed; there is no limit. A ship without any speed hangs the game: (a) combat speed 0 in the ship record (+0x60): every ship built with Tactical Combat **off** has it, so only a save whose option was switched afterwards gets here; (b) a ship that a holding beam of a **later** record still holds: only a battle that ends by the round limit (after round 50) with both ships alive leaves that state, so it is possible but very rare in play. Not causes: a destroyed drive (its points rise), a ship in a black hole (cleared just before), a captured ship (the capture lets the beams go) | (a) static + oracle (2026-12-18: the original's routine runs for ever there on a battle of such a save); (b) static | guard `combat.unload_drive` (65536 passes = every value of the word): the ship keeps its drive as it was, a turn note names it | `fix.combat.immobile_ship_end` (the beams let go, a ship without speed keeps its drive, no warning) | y |
 
 ### 2.2 Undefined values, stack leftovers, out-of-range reads
 
@@ -152,7 +154,7 @@ rows above; one line each.
 
 y (recommended): `fix.research.chain_self_loop`, `fix.research.ai_pick_nothing_finishable`, `fix.movement.endless_trip`,
 `fix.design.miniaturization_loop`, `fix.ai.colony_job_loop`, `fix.galaxy.endless_loops`, `fix.combat.zero_hp_stack`,
-`fix.combat.self_following_stack`, `fix.popup.colony_ship_count`, `fix.combat.no_weapon_result`,
+`fix.combat.self_following_stack`, `fix.combat.immobile_ship_end`, `fix.popup.colony_ship_count`, `fix.combat.no_weapon_result`,
 `fix.combat.out_of_range_reads`, `fix.combat.unreachable_faults`, `fix.events.victim_none`,
 `fix.council.candidate_unset`, `fix.ui.colony_text_double_count`, `fix.specials.claimed_system_keeps_planets`,
 `fix.fleets.consumed_ship_revive`, `fix.colony.repeat_cancel_after_purchase`, `fix.fleets.chain_bounds`,
@@ -164,7 +166,7 @@ n (only in "All", they change results of play or maps): `fix.galaxy.nebula_kind_
 `fix.design.tech_of_player_zero`, `fix.newgame.advanced_start_lists`, `fix.galaxy.generator_quirks`,
 `fix.economy.wide_counters`, `fix.combat.explosion_draws`, `fix.combat.screen_independent_rules`.
 
-The endless-loop ids (L1-L8) have a **trivial effect in Classic** (the guard already ends the loop with an error; the
+The endless-loop ids (L1-L8, L10) have a **trivial effect in Classic** (the guard already ends the loop with an error; the
 fix replaces the error by the sensible result); the registry can ship them as one group "Endless loops" if the owner
 prefers fewer menu lines. Only the `y` fixes that are reachable in play need to be separate lines (B1-B3, U1, U9).
 

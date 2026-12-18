@@ -1493,6 +1493,9 @@ std::optional<int> tactical_auto(Ctx& c, Ai& ai, AiFleets& fl, EconomyState& st,
         return std::nullopt;
     }
     const int r = tactical_end_of_combat(st, setup, f, result, tc, env);
+    if (!setup.fault.empty()) {
+        ts.notes.emplace_back("tactical battle at star " + std::to_string(f.star) + ": " + setup.fault);
+    }
     f.fa = setup.attackers;  // the routine's fleet arrays, sorted as the original leaves them
     f.fd = setup.defenders;
     return r;

@@ -36,7 +36,7 @@ Ids use `[a-z0-9_-]` words as in [`../re/original-bugs.md`](../re/original-bugs.
 `fix.*` list and the proposed Recommended flags; the flags stay proposals until the owner decides). 37 entries today,
 sorted by id in `src/sim/src/rule_options.cpp` (46 with the map generator options below):
 
-- **Fixes of the original-bugs list** (endless loops L1-L8, undefined values U1-U9, logic bugs B1-B9, quirks Q1-Q5):
+- **Fixes of the original-bugs list** (endless loops L1-L10, undefined values U1-U9, logic bugs B1-B9, quirks Q1-Q5):
   `fix.research.*`, `fix.movement.endless_trip`, `fix.design.*`, `fix.ai.*`, `fix.galaxy.*`, `fix.combat.*`,
   `fix.popup.colony_ship_count`, `fix.events.victim_none`, `fix.council.candidate_unset`, `fix.ui.*`,
   `fix.specials.claimed_system_keeps_planets`, `fix.fleets.*`, `fix.colony.repeat_cancel_after_purchase`,
@@ -81,7 +81,7 @@ Tests: `tests/sim/galaxy_generator_test.cpp` ("galaxy options: ..."), one per op
 proving that the feature exists without the option; `tests/sim/rule_options_test.cpp`; `tests/save/large_galaxy_test.cpp`
 for `double_stars` (sizes, lanes, a 20-turn game, the Remake save round trip).
 
-**Implemented:** `fix.popup.colony_ship_count`, the four fixes of "Implemented fixes" below, the nine `opt.galaxy.*` options and the two tactical battle fixes `fix.combat.explosion_draws` and `fix.combat.screen_independent_rules` (`sim::TacticalOptions`, [`../re/original-bugs.md`](../re/original-bugs.md) Q8, Q9; not in Classic "Recommended": they change battle results). With it off (Classic "None", Remake all off) the star system
+**Implemented:** `fix.popup.colony_ship_count`, the four fixes of "Implemented fixes" below, the nine `opt.galaxy.*` options and the three tactical battle fixes `fix.combat.explosion_draws`, `fix.combat.screen_independent_rules` and `fix.combat.immobile_ship_end` (the last one also in Classic "Recommended") (`sim::TacticalOptions`, [`../re/original-bugs.md`](../re/original-bugs.md) Q8, Q9; not in Classic "Recommended": they change battle results). With it off (Classic "None", Remake all off) the star system
 popup sets `PopupOptions::colony_ship_stack_leftover` (the original's leftover number in the plural colony ship line);
 on = the real count (`app.cpp`, reads the option from the session sidecar). All others are stubs (greyed in the
 window, in no preset). The other optional 1.40b23 start switches (droids, no housing, no reports, no scanning, race points 10-14) are not registered: undecided.

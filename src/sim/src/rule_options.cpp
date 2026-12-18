@@ -14,7 +14,7 @@ constexpr auto O = RuleOptionKind::opt;
 
 // Sorted by id. An entry is a stub (implemented = false) until the Classic behaviour it changes is verified in the
 // running original and the rule is written (ADR 0006). Source of the list: open-decisions 0.1 (owner, 2026-12-15).
-constexpr std::array<RuleOptionDef, 48> kRegistry{{
+constexpr std::array<RuleOptionDef, 49> kRegistry{{
     {"fix.ai.colony_job_loop", F, true, false, "AI colony job loop limit", "Begrenzung der KI-Kolonie-Schleife",
      "1.31: five loops that move population between farming, work and science have no iteration limit and can hang. "
      "Fix: they end after a limit.",
@@ -47,6 +47,14 @@ constexpr std::array<RuleOptionDef, 48> kRegistry{{
      "Ziehungen aus den Zufallszahlen des Spiels, daher verläuft ein Kampf mit und ohne Effekte und mit anderen "
      "Explosionsbildern verschieden. Fix: keine Ziehungen; das explodierende Schiff ist weg, bevor seine Druckwelle "
      "trifft. Ändert Kampfergebnisse."},
+    {"fix.combat.immobile_ship_end", F, true, true, "Battle end with a ship that cannot move",
+     "Kampfende mit einem Schiff ohne Geschwindigkeit",
+     "1.31: at the end of a battle the drive of every ship is repaired until it can move; for a ship without combat "
+     "speed, or one still held by enemy beams, the game hangs. Fix: the beams let go and such a ship keeps its drive "
+     "as it is.",
+     "1.31: Am Ende eines Kampfes wird der Antrieb jedes Schiffs repariert, bis es sich bewegen kann; bei einem Schiff "
+     "ohne Kampfgeschwindigkeit oder einem, das noch von feindlichen Strahlen gehalten wird, hängt das Spiel. Fix: Die "
+     "Strahlen lassen los, und ein solches Schiff behält seinen Antrieb, wie er ist."},
     {"fix.combat.no_weapon_result", F, true, false, "Defined result when no weapon fires",
      "Definiertes Ergebnis ohne feuernde Waffe",
      "1.31: the ship fire loop returns an unset value when no weapon slot held a weapon. Fix: a defined result "

@@ -28,6 +28,7 @@ TEST_CASE("rule options: the built-in registry is well formed, stubs refuse", "[
     // These fixes (incl. the two tactical battle fixes) and the map generator options (opt.galaxy.*) have code so far;
     // every other entry is a stub (ADR 0006: enabling needs the verified Classic behaviour and the rule).
     const std::vector<std::string> recommended_fixes{"fix.colony.repeat_cancel_after_purchase",
+                                                     "fix.combat.immobile_ship_end",
                                                      "fix.design.miniaturization_loop",
                                                      "fix.fleets.chain_bounds",
                                                      "fix.fleets.consumed_ship_revive",
@@ -44,6 +45,7 @@ TEST_CASE("rule options: the built-in registry is well formed, stubs refuse", "[
     // Classic "Recommended" (they change the results of every game) but are in "All".
     const std::vector<std::string> implemented_fixes{"fix.colony.repeat_cancel_after_purchase",
                                                      "fix.combat.explosion_draws",
+                                                     "fix.combat.immobile_ship_end",
                                                      "fix.combat.screen_independent_rules",
                                                      "fix.design.miniaturization_loop",
                                                      "fix.fleets.chain_bounds",

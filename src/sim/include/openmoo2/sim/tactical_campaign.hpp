@@ -71,6 +71,7 @@ struct TacticalSetup {
     std::vector<int> attackers;  // the fleets sorted by hull class as the original sorts its arguments in place
     std::vector<int> defenders;
     std::string unsupported;  // a path that is not ported (the Antares battle, network play): nothing was changed
+    std::string fault;        // the end of combat met a state the original never leaves (a loop guard ended it)
 };
 
 // The set-up of the original's combat routine (0x47939 up to its round loop) from the campaign tables. The tables are

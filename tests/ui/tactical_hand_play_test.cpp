@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 kejo.at
 // A battle played by hand on the tactical screen without game data (issue #187): an invented battle, clicks and keys
 // become orders, the panel shows the waiting ship.
+#include <algorithm>
 #include <catch2/catch_test_macros.hpp>
 #include <filesystem>
 #include <memory>
@@ -118,6 +119,25 @@ TEST_CASE("tactical screen: the human side's ship waits for orders, the buttons 
     click(*screen, centre(ui::TacticalButton::done));
     ticks_to_wait(*screen);
     CHECK((screen->ended() || s.current != first || s.round > 0));
+}
+
+TEST_CASE("tactical screen: a battle of the turn opens on the ship that waits for orders", "[ui][tactical]") {
+    auto run = human_run();
+    run->in_turn = true;
+    // the turn's set-up leaves the view at the corner of the map, far from every ship
+    run->state.view_x = 0;
+    run->state.view_y = 0;
+    const auto screen = open_screen(std::move(run));
+    ticks_to_wait(*screen);
+    REQUIRE(screen->waiting());
+    const ui::TacticalSetup& s = screen->setup();
+    const auto ship =
+        std::find_if(s.ships.begin(), s.ships.end(), [&s](const auto& t) { return t.slot == s.selected; });
+    REQUIRE(ship != s.ships.end());
+    CHECK(ship->x >= s.view_x);
+    CHECK(ship->x < s.view_x + ui::kTacticalViewCells);
+    CHECK(ship->y >= s.view_y);
+    CHECK(ship->y < s.view_y + ui::kTacticalViewRows);
 }
 
 TEST_CASE("tactical screen: the human player's battle can be given to the computer and taken back", "[ui][tactical]") {

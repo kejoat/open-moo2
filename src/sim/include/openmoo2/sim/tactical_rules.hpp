@@ -48,6 +48,9 @@ struct TacticalOptions {
     // explosions, the retreat flight) whatever the effects setting, and the view snap no longer fills the move grid:
     // the grid is filled again after every destroyed ship instead.
     bool screen_independent_rules = false;
+    // fix.combat.immobile_ship_end: at the end of a battle all holding beams let go, and a ship without combat speed
+    // keeps its drive points; without it a loop guard ends the original's endless loop (docs/re/original-bugs.md L10).
+    bool immobile_ship_end = false;
 };
 [[nodiscard]] TacticalOptions tactical_options_from(const std::vector<std::string>& enabled);
 

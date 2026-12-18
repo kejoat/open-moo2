@@ -31,6 +31,7 @@ TacticalOptions tactical_options_from(const std::vector<std::string>& enabled) {
     TacticalOptions o;
     o.explosion_draws = on("fix.combat.explosion_draws");
     o.screen_independent_rules = on("fix.combat.screen_independent_rules");
+    o.immobile_ship_end = on("fix.combat.immobile_ship_end");
     return o;
 }
 

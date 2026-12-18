@@ -1,0 +1,131 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+// The end of a tactical battle with a ship that has no combat speed whatever its drive (docs/re/original-bugs.md L10):
+// the original adds drive points for ever there; the port must come back with the ship's drive as it was.
+#include <catch2/catch_test_macros.hpp>
+#include <filesystem>
+#include <string>
+
+#include "openmoo2/content/rule_set.hpp"
+#include "openmoo2/sim/tactical_campaign.hpp"
+#include "openmoo2/sim/turn.hpp"
+#include "tactical_cases.inc"
+
+using namespace openmoo2;
+using namespace openmoo2::sim;
+
+namespace {
+
+constexpr int kShipRecord = 0x1E, kDriveDamage = 0x6F;
+constexpr int kRepairTech = 0x11B, kRepairTrait = 0x8B0;  // player bytes: every ship is repaired after a battle
+
+const TurnRules& classic() {
+    static const TurnRules rules = [] {
+        const auto file = content::load_rule_set(std::filesystem::path(OPENMOO2_SOURCE_DIR) / "data" / "rules",
+                                                 content::kClassicRuleSet);
+        REQUIRE(file.has_value());
+        auto r = TurnRules::from_rule_file(*file);
+        REQUIRE(r.has_value());
+        return *r;
+    }();
+    return rules;
+}
+
+// A battle the attacker has won: record 1 (his) survives, and record 2 (the defender's, alive: the battle ended by the
+// round limit) may hold it. Both belong to a campaign ship.
+struct Ended {
+    TacticalSetup setup;
+    EconomyState tables;
+    BattleFight fight;
+    TacticalCampaign campaign;
+
+    Ended() {
+        const auto file = parse_tactical_state(tactical_cases::kBattles[0].state);
+        REQUIRE(file.has_value());
+        setup.state = file->state;
+        CombatState& c = setup.state.combat;
+        REQUIRE(c.count > 2);
+        for (int i = 1; i < c.count; ++i) {
+            c.ships.w8(i, sf::removed, i < 3 ? 0 : 5);
+            c.ships.w8(i, sf::departed, 0);
+            c.ships.w8(i, sf::retreating, 0);
+            c.ships.w16(i, sf::leader, -1);
+            c.ships.w16(i, kShipRecord, i < 3 ? i : -1);
+        }
+        c.ships.w8(1, sf::owner, c.attacker_player);
+        c.ships.w8(1, sf::original_owner, c.attacker_player);
+        c.ships.w8(2, sf::owner, c.defender_player);
+        c.ships.w8(2, sf::original_owner, c.defender_player);
+        c.ships.w8(1, sf::drive, 1);
+        c.ships.w16(1, sf::drive_max, 40);
+        c.ships.w16(1, sf::drive_hp, 30);
+        for (int k = 0; k < 5; ++k) {  // no repair at the end
+            c.ships.w8(1, sf::specials + k, 0);
+        }
+        c.ships.w16(2, sf::speed, 5);
+        for (int p = 0; p < c.players.count(); ++p) {
+            c.players.w8(p, kRepairTech, 0);
+            c.players.w8(p, kRepairTrait, 0);
+            c.players.w8(p, pf::fast_ships, 0);
+        }
+        campaign.combat = &classic().combat;
+        campaign.tactical = &classic().tactical;
+        campaign.design = &classic().design;
+        campaign.setup = &classic().tactical_setup;
+        campaign.num_players = c.players.count();
+        fight.star = 0;
+        fight.colony = -1;
+        c.colony_slot = -1;
+        fight.fa = {1};
+        fight.fd = {2};
+        setup.attackers = fight.fa;
+        setup.defenders = fight.fd;
+    }
+
+    int end() { return tactical_end_of_combat(tables, setup, fight, -1, campaign, TacticalCampaignEnv{}); }
+};
+
+}  // namespace
+
+TEST_CASE("tactical end: a ship without combat speed does not hang the program", "[sim][tactical]") {
+    for (const bool fixed : {false, true}) {
+        CAPTURE(fixed);
+        Ended e;
+        e.campaign.options.immobile_ship_end = fixed;
+        RecordTable& S = e.setup.state.combat.ships;
+        S.w8(1, sf::base_speed, 0);
+        S.w16(1, sf::speed, 0);
+        (void)e.end();
+        CHECK(e.tables.ships.u8(1, kDriveDamage) == 25);  // 30 of 40 points, as at the end of the battle
+        CHECK(e.setup.fault.empty() == fixed);
+    }
+}
+
+TEST_CASE("tactical end: a ship held by enemy beams does not hang the program", "[sim][tactical]") {
+    for (const bool fixed : {false, true}) {
+        CAPTURE(fixed);
+        Ended e;
+        e.campaign.options.immobile_ship_end = fixed;
+        RecordTable& S = e.setup.state.combat.ships;
+        S.w8(1, sf::base_speed, 10);
+        S.w16(1, sf::speed, 0);
+        S.w8(2, sf::tractor_target, 1);
+        S.w16(2, sf::weapon(0, sf::w_id), kWeaponSlowing);
+        S.w8(2, sf::weapon(0, sf::w_count), 20);
+        (void)e.end();
+        CHECK(e.setup.fault.empty() == fixed);
+        // with the fix the beams let go and the first drive point is added, as for any ship that stood still
+        CHECK(e.tables.ships.u8(1, kDriveDamage) == (fixed ? 100 - 31 * 100 / 40 : 25));
+    }
+}
+
+TEST_CASE("tactical end: a damaged drive is raised until the ship moves", "[sim][tactical]") {
+    Ended e;
+    RecordTable& S = e.setup.state.combat.ships;
+    S.w8(1, sf::base_speed, 10);
+    S.w16(1, sf::speed, 0);
+    S.w16(1, sf::drive_hp, 0);
+    (void)e.end();
+    CHECK(e.setup.fault.empty());
+    CHECK(e.tables.ships.u8(1, kDriveDamage) == 100 - 22 * 100 / 40);  // (22 - 20) x 10 / 20 = the first speed > 0
+}

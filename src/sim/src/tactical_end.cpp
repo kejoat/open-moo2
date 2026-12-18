@@ -7,6 +7,7 @@
 #include <algorithm>
 #include <vector>
 
+#include "openmoo2/core/loop_guard.hpp"
 #include "openmoo2/sim/ship_design.hpp"
 #include "openmoo2/sim/tactical_campaign.hpp"
 
@@ -33,6 +34,7 @@ public:
 private:
     [[nodiscard]] RecordTable& R() { return s_.combat.ships; }
     void unload(TacticalBattle& tb, int i);
+    void raise_drive(TacticalBattle& tb, int i);
     [[nodiscard]] std::int64_t armour_hits(int ship);
 
     EconomyState& t_;
@@ -53,6 +55,47 @@ std::int64_t End::armour_hits(int ship) {
     return sd.ship_armour_hits(ship);
 }
 
+// The loop at the head of 0x4B9E1: drive points are added until the ship has a speed. It never ends for a ship that has
+// none with any drive: a design without combat speed (ship +0x60 = 0, as every ship of a game with Tactical Combat off
+// has) and a ship that the holding beams of a later record still hold (docs/re/original-bugs.md L10).
+void End::raise_drive(TacticalBattle& tb, int i) {
+    RecordTable& S = R();
+    if (S.i16(i, sf::speed) > 0) {
+        return;
+    }
+    const int drive_hp = S.i16(i, sf::drive_hp);
+    const int retreating = S.u8(i, sf::retreating);  // the speed routine clears it for a ship without speed
+    const auto keep = [&S, i, drive_hp, retreating] {
+        S.w16(i, sf::drive_hp, drive_hp);
+        S.w8(i, sf::retreating, retreating);
+    };
+    if (c_.options.immobile_ship_end) {
+        for (int j = 0; j < s_.combat.count; ++j) {  // the battle is over: nobody holds the ship any more
+            if (S.u8(j, sf::tractor_target) == i) {
+                S.w8(j, sf::tractor_target, 0xFF);
+            }
+        }
+        S.w16(i, sf::drive_hp, S.i16(i, sf::drive_max));
+        const bool moves = tb.combat().current_speed(i) > 0;
+        keep();
+        if (!moves) {
+            return;  // no drive repair gives it a speed: its drive stays as it is
+        }
+    }
+    // the speed depends on the drive points alone here, so after every value of the word nothing new can come
+    core::LoopGuard guard{"combat.unload_drive", 0x10000};
+    while (S.i16(i, sf::speed) <= 0) {
+        if (!guard.step()) {
+            keep();
+            st_.fault = "ship " + std::to_string(S.i16(i, kCampaignShip)) +
+                        " cannot move with any drive: the original would hang at the end of this battle";
+            return;
+        }
+        S.w16(i, sf::drive_hp, S.i16(i, sf::drive_hp) + 1);
+        S.w16(i, sf::speed, tb.combat().current_speed(i));
+    }
+}
+
 // 0x4B9E1: a record back into its campaign ship
 void End::unload(TacticalBattle& tb, int i) {
     RecordTable& S = R();
@@ -60,10 +103,7 @@ void End::unload(TacticalBattle& tb, int i) {
     if (ship == -1) {
         return;
     }
-    while (S.i16(i, sf::speed) <= 0) {
-        S.w16(i, sf::drive_hp, S.i16(i, sf::drive_hp) + 1);
-        S.w16(i, sf::speed, tb.combat().current_speed(i));
-    }
+    raise_drive(tb, i);
     if (S.i16(i, sf::drive_max) < S.i16(i, sf::drive_hp)) {
         S.w16(i, sf::drive_hp, S.i16(i, sf::drive_max));
     }
