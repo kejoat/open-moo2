@@ -516,6 +516,9 @@ void with_events(Ctx& c, Fn fn) {
 
 // ---- council ----
 void star_marks(TurnState& ts, int star);
+// The colony routines of the end-of-game bodies (defined with the battle step's helpers): a colony passes to `owner`
+// (`destroy` false: the recalculations of 0xE481F) or is destroyed without a message (0xDCDAC).
+void council_colony_routines(Ctx& c, int colony, int owner, bool destroy);
 
 // 0xE481F, the part that changes records: the colony passes to `owner` (the pending order and transfer bytes are
 // cleared, the colonists that belong to the old owner change their owner bits, the star's present mask gains the new
@@ -583,6 +586,7 @@ void apply_end_bodies(Ctx& c, const std::vector<CouncilEffect>& fx) {
             switch (e.kind) {
                 case EndEffectKind::colony_transfer:
                     colony_to_empire(ts, e.v[0], e.v[1]);
+                    council_colony_routines(c, e.v[0], e.v[1], false);
                     break;
                 case EndEffectKind::star_refresh:
                     star_marks(ts, e.v[0]);
@@ -617,8 +621,7 @@ void apply_end_bodies(Ctx& c, const std::vector<CouncilEffect>& fx) {
                     break;
                 }
                 case EndEffectKind::colony_destroy:
-                    ts.notes.emplace_back("colony " + std::to_string(e.v[0]) +
-                                          " of an eliminated empire was not destroyed: not ported");
+                    council_colony_routines(c, e.v[0], -1, true);
                     break;
                 case EndEffectKind::fleet_update_a:
                 case EndEffectKind::fleet_update_b:
@@ -1619,6 +1622,33 @@ void battle_step(Ctx& c) {
         };
         BattleSearch bs(ai.state(), ts.num_stars, ts.options.tactical_combat_off, ts.game_mode, be);
         bs.eliminated_players();
+    });
+}
+
+void council_colony_routines(Ctx& c, int colony, int owner, bool destroy) {
+    TurnState& ts = c.ts;
+    with_ai(c, [&](Ai& ai) {
+        EconomyState& st = ai.state();
+        AiFleetEnv env = fleet_env(c);
+        AiFleets fl(ai, ts.movement_shell, c.r.movement, c.r.leaders, ts.ai_fleet_data, env);
+        ColonyLoss* loss_ptr = nullptr;
+        const ColonyAttackRules rules = colony_rules(c);
+        const ColonyAttackEnv cae = colony_env(c, ai, fl, st, loss_ptr);
+        ColonyLoss loss(st, rules, cae);
+        loss_ptr = &loss;
+        if (destroy) {
+            loss.destroy_colony(colony, -1);
+            return;
+        }
+        // The rest of 0xE481F after the star marks: the fleet travel times (when the colony was transferring), the
+        // colony's environment, the pops above the race limits, the queue, and the new owner's empire sums.
+        if (st.colonies.u8(colony, 0x163) != 0) {
+            cae.recompute_etas(-1);
+        }
+        ai.economy().environment(colony);
+        loss.population_limits(colony);
+        loss.clear_queue(colony);
+        ai.economy().player_stats(owner);
     });
 }
 
