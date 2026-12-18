@@ -272,9 +272,8 @@ std::string format_comfort_settings(const ComfortSettings& s) {
         s.widescreen == Widescreen::off     ? "off"
         : s.widescreen == Widescreen::crisp ? "crisp"
                                             : "fill",
-        b(s.ship_initiative),
-        b(s.overlays.scan_range), b(s.overlays.colony_badges), b(s.overlays.fleet_ships), b(s.overlays.arrivals),
-        b(s.overlays.list_growth), more, remembered);
+        b(s.ship_initiative), b(s.overlays.scan_range), b(s.overlays.colony_badges), b(s.overlays.fleet_ships),
+        b(s.overlays.arrivals), b(s.overlays.list_growth), more, remembered);
 }
 
 }  // namespace openmoo2

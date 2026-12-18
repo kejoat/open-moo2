@@ -188,7 +188,9 @@ One call fires all shots of one weapon slot (`combat_beam_fire`):
 - **Hit points of one unit:** weapons 14..17: 4, 8, 12, 16; 18..20 and 40: 5; fighters (best armour bonus + 100) x k / 200
   with k = 6, 10, 8, 4 for 28..31; modifier 0x800 doubles.
 - **Beam hits on a stack:** one shot destroys at most one unit; damage below a unit's points stays as partial damage and
-  adds to the next shot. (A unit with 0 hit points would hang this loop; not reachable with armour.)
+  adds to the next shot. (A unit with 0 hit points would hang this loop; not reachable with armour.) The units hit leave
+  the stack in the **animation** of the beams, so only with the combat effects on ([`tactical-ai.md`](tactical-ai.md) 14,
+  [`original-bugs.md`](original-bugs.md) Q17).
 - **Fighter attack** = side attack bonus + best computer + racial attack + best pilot + 50.
 - **Volley at a ship** (`combat_resolve_missile`, missiles and torpedoes):
   1. Target special 19: every unit is removed with rnd(100) < 50 (49 %) while the stack is counted, so the stack shrinks

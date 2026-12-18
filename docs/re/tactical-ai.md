@@ -779,13 +779,19 @@ below met it):
 - Set-up (structure by kind and guard or roaming, drive), crew and retreat: section 13 and section 4; monsters never
   retreat (the retreat order needs a side 0..7).
 
-**Check:** whole battles of the original's own code in the routine oracle against the port, set-up, end state, random state,
-draws, grid and globals, monsters of every kind (the guardian and sides 10 to 14, guarding and roaming, against fleets and
-colonies): without initiative 69 of 69 set-ups and 69 of 69 ends equal, with initiative 40 of 40 and 40 of 40; battles with
-scripted human orders, every order compared: 39 of 39 without and 20 of 20 with initiative; the turn's battle step end to
-end with monsters on the map: 10 of 10 cases (54 battles) without and 7 of 7 (38 battles) with initiative. Cases the
-original itself does not finish are left out; they run into the endless loop at the end of a battle
-([`original-bugs.md`](original-bugs.md) L10; the two looked at hang there).
+**Check** (cases made again on 2026-12-19, after the beam rule of section 14 was found):
+
+- *Routine oracle*, set-up, end state, random state, draws, grid and globals of whole battles, monsters of every kind (the
+  guardian and sides 10 to 14, guarding and roaming, against fleets and colonies): without initiative 69 of 69 set-ups and
+  70 of 70 ends equal, with initiative 40 of 40 and 39 of 39. Battles with scripted human orders, every order compared:
+  39 of 39 without and 20 of 20 with initiative. The turn's battle step end to end with monsters on the map: 11 of 11
+  cases (59 battles) without and 12 of 12 (65 battles) with initiative.
+  Cases that did not finish in the oracle are left out. Nearly all went over the instruction limit, as in the endless loop
+  at the end of a battle ([`original-bugs.md`](original-bugs.md) L10; the two looked at hang there). Two battles (one with
+  monsters, one of section 19) stopped at an unmapped address since the beam animation runs as original code; the cause
+  was not examined.
+- *Running original* (headless DOSBox, real clicks; state and random state before every order): two battles against the
+  guardian, one of one order to its end and one of 41 orders. All equal. The second one showed the beam rule.
 
 ## 19. The ship initiative option (2026-12-18, #228)
 
@@ -822,6 +828,7 @@ default) and `opt.combat.special_destroys_with_initiative` (the vortex step of e
 "Recommended"); Classic never has them ([`fixes-140b23.md`](fixes-140b23.md) items 1 and 14).
 
 **Check:** as in section 18. Battles between empires with the option and with cloaks, sphere and hold weapons, extra turns and
-teleporters on the ships: 40 of 40 set-ups and 40 of 40 ends equal; the same kind of battle without the option: 29 of 29
-and 30 of 30; 70 of 70 battles with scripted human orders and the option. The fights with monsters are counted in
+teleporters on the ships: 40 of 40 set-ups and 39 of 39 ends equal; the same kind of battle without the option: 29 of 29
+and 30 of 30; 70 of 70 battles with scripted human orders and the option. *Running original* with the option on: two battles
+between empires, 10 orders to the end of the battle and 59 orders, all equal. The fights with monsters are counted in
 section 18.
