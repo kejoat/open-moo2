@@ -31,7 +31,7 @@ from oracle.fleet_harness import (G_COLONISABLE, G_COLONISABLE_N, G_DIFFICULTY, 
                                   G_PREC, RNG_STATE, FleetEnv, mutate_fleets, put)
 
 FN_LIST, FN_SORT, FN_WORTH_CMP, FN_DROP, FN_DISPATCH = 0xD76B8, 0x133EF4, 0xD7662, 0xD7764, 0xD896F
-FN_MEMMOVE, FN_REFRESH = 0x1399FF, 0xA1C0D
+FN_MEMMOVE = 0x1399FF
 STAGES = ("list", "dispatch")
 
 
@@ -44,11 +44,8 @@ def memmove(o, r) -> int:
 def make_env(exe: str, saves: list) -> FleetEnv:
     env = FleetEnv(exe, saves)
     env.o.replace(FN_MEMMOVE, memmove)
-    env.refreshes = []
-
-    def refresh(o, r) -> None:          # the fleet list refresh of a colony ship order: a movement effect, recorded
-        env.refreshes.append(1)
-    env.o.replace(FN_REFRESH, refresh)
+    # 0xA1C0D (called by every move order of a colony or outpost ship: it clears the ship's target, +0x1C and +0x24) runs
+    # for real. A stand-in here once hid that write from the reference cases (#230).
     return env
 
 
@@ -208,7 +205,6 @@ def run(env: FleetEnv, saves: list, n: int, seed: int, only: str | None, control
         g = f.g
         stage = only or STAGES[k % len(STAGES)]
         post_mutate(env, f, p, rng)
-        env.refreshes.clear()
         f.world.effects.clear()
         setup(env, f, p, rng.randrange(5), rng.getrandbits(32), mem)
         run_list(env, f, mem)
@@ -228,9 +224,6 @@ def run(env: FleetEnv, saves: list, n: int, seed: int, only: str | None, control
         elif len(got) != len(f.colonisable):
             e.append(f"list count orig {len(got)} model {len(f.colonisable)}")
         e += env.compare(case, data=("fleet",))
-        n_eff = sum(1 for x in f.world.effects if x[0] == "ship_refresh")
-        if len(env.refreshes) != n_eff:
-            e.append(f"fleet list refreshes orig {len(env.refreshes)} model {n_eff}")
         stats[stage] += 1
         if e:
             errs.append(f"case {k} stage {stage} empire {p}: " + "; ".join(e[:4]))
