@@ -45,8 +45,8 @@ W_SCAN, W_BOARD, W_PANEL, W_FIRE, W_FAST = 0x1918D4, 0x1918E8, 0x191876, 0x1918F
 LEGAL, GRID_W, GRID_H = 2000, 81, 68
 # drawing that only runs with a human side
 NOOP = {0x124D7A: 'page save', 0x128EDE: 'palette fade step', 0x124E36: 'page restore', 0x34C42: 'options panel slides',
-        0x33C05: 'scan box', 0x12C2C6: 'frame timer wait', 0x1319E4: 'box position', 0x117174: 'input delay',
-        0x12E550: 'teleport picture mixed'}
+        0x33C05: 'scan box', 0x12C2C6: 'frame timer wait', 0x1319E4: 'box position', 0x117174: 'input delay'}
+DISSOLVE, RNG_STATE = 0x12E550, 0x1B1E34                      # the teleport picture; the state of the random stream
 
 
 class Stop(Exception):
@@ -74,6 +74,7 @@ class HumanRef(TacticalRef):
         self.given = 0        # orders since the last done or wait
         for va in NOOP:
             o.replace(va + DC, lambda o, r: 0, 8 if va == 0x128EDE else 0)
+        o.replace(DISSOLVE + DC, self._dissolve)
         o.unreplace(0x2C601 + DC)                             # fills the move grid again: part of the order's result
         o.replace(POLL + DC, self._poll)
         for va in MESSAGE_BOXES:
@@ -83,6 +84,16 @@ class HumanRef(TacticalRef):
         o.replace(0x124039 + DC, lambda o, r: 0)              # mouse picture: the plain pointer
         o.replace(0x123ABA + DC, lambda o, r: 320)            # mouse position: no scrolling
         o.replace(0x123AE7 + DC, lambda o, r: 200)
+
+    def _dissolve(self, o, r) -> int:
+        """The partly dissolved picture starts its pattern with rnd(1000) (0x147ABC); its value does not matter here."""
+        if 0 < struct.unpack('<h', struct.pack('<H', r['ebx'] & 0xFFFF))[0] < 100:
+            q = 0xFFFFFFFF // 1000
+            state = 0xFFFFFFFF
+            while state >= q * 1000:
+                state = (o.r32(RNG_STATE + DD) * 0x41C64E6D + 0x3039) & 0xFFFFFFFF
+                o.w32(RNG_STATE + DD, state)
+        return 0
 
     def human(self, side: str) -> None:
         """The player of `side` sits at the screen, the other side is a computer player."""
