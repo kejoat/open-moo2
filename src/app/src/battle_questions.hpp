@@ -36,6 +36,8 @@ struct BattleQuestion {
     bool won = false;
     int defender = -1;  // attacked: the human defends against `attacker` (colony slot in `colony`, star in `star`)
     sim::CombatSummary summary{};  // report: the counts of the auto-resolve battle just fought
+    // Invasion: the blocks and the generator state before the fight (the screen replays it).
+    sim::InvasionResult replay{};
 };
 
 // What the human answers: for `target` (side, colony), -1/-1 = no attack; otherwise the first number is the choice.

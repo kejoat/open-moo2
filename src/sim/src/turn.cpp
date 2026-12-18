@@ -1437,10 +1437,12 @@ ColonyAttackEnv colony_env(Ctx& c, Ai& ai, AiFleets& fl, EconomyState& st, Colon
         invader_ship_home(c.ts.invaders, hull);
         c.effect("battles", {12, hull});
     };
-    e.screen = [&c, &ts, &st](const char* what, int a, int b) {
+    const auto replay = std::make_shared<InvasionResult>();
+    e.ground_replay = [replay](const InvasionResult& r) { *replay = r; };
+    e.screen = [&c, &ts, &st, replay](const char* what, int a, int b) {
         const std::string w = what;
         if (w == "ground" && c.hooks.invasion_shown) {
-            c.hooks.invasion_shown(ts, st, a, b, st.colonies.i8(a, 0) == b);
+            c.hooks.invasion_shown(ts, st, a, b, st.colonies.i8(a, 0) == b, *replay);
         }
         const int code = w == "bombing"         ? 1
                          : w == "ground"        ? 2

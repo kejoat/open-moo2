@@ -29,6 +29,7 @@ openmoo2_add_module(ui
         src/colony_layout.cpp
         src/colony_screen.cpp
         src/galaxy_map.cpp
+        src/ground_screen.cpp
         src/landing_screen.cpp
         src/new_game_screens.cpp
         src/pointer.cpp
