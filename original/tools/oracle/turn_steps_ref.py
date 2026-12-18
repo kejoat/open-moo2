@@ -4,9 +4,10 @@ r"""Runs the original's whole end-of-turn routine (0x136B3) on saves in the rout
 every step, for the step-by-step comparison with the C++ turn loop (issues #192, #210; docs/re/turn-sequence.md).
 
     local\tools\oracle-venv\Scripts\python.exe -I original\tools\oracle\turn_steps_ref.py OUTDIR SAVE.GAM [...]
-        [--steps FIRST LAST] [--inject KIND[,KIND...]] [--seed N] [--trace ADDR[,ADDR...]]
+        [--data GAMEDIR] [--steps FIRST LAST] [--inject KIND[,KIND...]] [--seed N] [--trace ADDR[,ADDR...]]
 
-Per save: OUTDIR/NAME.GAM (the save the turn starts from) and OUTDIR/NAME.steps (text):
+Per save: OUTDIR/NAME.GAM (the save the turn starts from), OUTDIR/NAME.neb (the nebula pictures, with --data) and
+OUTDIR/NAME.steps (text):
     init                      then `b OFFSET HEX` lines: what the load routine changed in the save image
     step N STATE              step N ran; STATE is the generator state after it, followed by
     d N                       every rnd(N) of the step in order,
@@ -19,7 +20,8 @@ takes the original's state over before the next step, so every step of every tur
 Nobody answers dialogs here: the human does nothing (select-combat dialog: no attack; popups, screens, clips and
 messages are stand-ins). A battle with a human side while Tactical Combat is on is not played (`c tactical`): such a
 step is not comparable. The player's texts are not loaded: name pointers point to neutral strings.
---steps runs only that range of steps (others are skipped; the AI tables of step 5 need step 5). --inject writes event
+--data reads the nebula pictures from the installed game; without it the turn has no nebulae and galaxies with nebulae
+take another course than in the game. --steps runs only that range of steps (others are skipped; the AI tables of step 5 need step 5). --inject writes event
 slots of these kinds (one per run, named NAME_kNN; a random colony, star, ship or empire that fits) before the steps
 run: the effects of the event kinds that rarely occur (#210; usually with --steps 28 28). Local data only, never commit the output.
 """
@@ -43,13 +45,14 @@ from oracle import battle_search_ref as BS  # noqa: E402
 from oracle.check_rnd import default_exe  # noqa: E402
 from oracle.emu import OracleError  # noqa: E402
 from oracle.save_state import TABLES, TAIL, TAIL_START  # noqa: E402
+from lbx import parse_lbx  # noqa: E402
 from turn_seq_steps import STEPS  # noqa: E402
 
 log = logging.getLogger("turn_steps_ref")
 MAX_INSN = 8_000_000_000
 ICON = 33
 # stand-ins of the battle reference that must run for real in a whole turn
-REAL = (0xE2D72, 0xE45FF, 0x233AB)
+REAL = (0xE2D72, 0xE45FF, 0x233AB, 0x646F9, 0x6474B, 0x6485F)   # the last three: invader ships lost and sent home
 NO_EFFECT = {0x1191CA: "progress callback", 0xEEB3A: "progress bar", 0xD574D: "frame pop", 0x123E6C: "mouse fields"}
 EVENTS, EVENT_REC = 0x192BA4, 9
 # The text pointers the program fills at start from the player's text files: they get neutral strings (`tHHH`, the low
@@ -66,6 +69,7 @@ LANGUAGES = 6
 INVADER_NAMES = {0x170EA0: 7, 0x170EA7: 9, 0x170EB0: 9, 0x170EB9: 12, 0x170EC5: 10}   # address: size
 INVADER_TABLES, INVADER_TABLES_SIZE = 0x179734, 18
 INVADER_CUT = 0x19389A
+NEBULA_COUNT, NEBULA_GRIDS = 0x191F0D, 0x1882A4   # number of nebulae; 4 x 16 bytes, first dword = the loaded picture
 # The economy remembers the job values of the last colony (food, industry, research: colony pointer + empire byte); a run
 # starts without one, so a reference does not depend on the runs before it.
 JOB_MEMORY = (0x17B568, 0x17B56D, 0x17B572)
@@ -81,9 +85,11 @@ for _dest, _size in TAIL:
 class TurnRunner(BS.Runner):
     """One emulator: `turn` loads a save and runs the steps."""
 
-    def __init__(self, exe: Path, save: bytes):
+    def __init__(self, exe: Path, save: bytes, pictures: list[bytes] | None = None):
         super().__init__(exe, save)
         o = self.o
+        self.pictures = pictures                # the 12 smallest nebula pictures of the player's data, None = no nebulae
+        self.grids = [o.alloc(0x10 + max(len(p) for p in pictures)) for _ in range(4)] if pictures else []
         self.entry_text = o.alloc(0x100)
         block = o.alloc(0x2000)
         for k, a in enumerate(TEXT_POINTERS):
@@ -112,10 +118,21 @@ class TurnRunner(BS.Runner):
         b[0x257:0x25B] = struct.pack("<I", o.r32(BS.RNG_STATE))
         return bytes(b)
 
+    def nebulae(self, save: bytes) -> list[tuple[int, int, bytes]]:
+        """Corner and picture of every nebula of the save (none without the player's pictures)."""
+        if not self.pictures:
+            return []
+        at, n = TAIL_OFF["nebula"], save[TAIL_OFF[NEBULA_COUNT]]
+        return [(*struct.unpack_from("<HH", save, at + 5 * k), self.pictures[save[at + 5 * k + 4]]) for k in range(n)]
+
     def prepare(self, save: bytes) -> None:
         o = self.o
         self.st.load(save)
-        o.w8(0x191F0D, 0)                       # no nebula pictures (not in a save)
+        for k, (_x, _y, pic) in enumerate(self.nebulae(save)):
+            o.write(self.grids[k], pic)
+            o.w32(NEBULA_GRIDS + 16 * k, self.grids[k])
+        if not self.pictures:
+            o.w8(NEBULA_COUNT, 0)               # the pictures are not in a save: without them the nebulae are left out
         o.w16(0x19196E, ICON)                   # the largest star icon as a loaded game has it (a monster's arrival)
         o.w16(0x191954, ICON)
         o.w32(BS.RNG_STATE, struct.unpack_from("<I", save, 0x257)[0])
@@ -365,6 +382,9 @@ def main() -> int:
     ap.add_argument("out", type=Path)
     ap.add_argument("saves", type=Path, nargs="+")
     ap.add_argument("--exe", type=Path, default=None)
+    ap.add_argument("--data", type=Path, default=None,
+                    help="folder of the player's installed game: the nebula pictures (without it the turn runs without "
+                         "nebulae, which changes the moves and travel times of galaxies that have them)")
     ap.add_argument("--steps", type=int, nargs=2, default=(1, 51), metavar=("FIRST", "LAST"))
     ap.add_argument("--inject", default="", help="event kinds to inject, each in a run of its own (NAME_kNN)")
     ap.add_argument("--vary", type=int, default=0, metavar="N",
@@ -376,6 +396,10 @@ def main() -> int:
     logging.basicConfig(level=logging.INFO, format="%(message)s")
     exe = a.exe or default_exe()
     a.out.mkdir(parents=True, exist_ok=True)
+    pictures = None
+    if a.data:
+        entries = parse_lbx((a.data / "STARBG.LBX").read_bytes()).entries
+        pictures = [bytes(entries[9 + 4 * kind]) for kind in range(12)]
     runner = None
     bad = 0
     rng = random.Random(a.seed)
@@ -392,10 +416,14 @@ def main() -> int:
         jobs += [(f"{sp.stem}_v{k:02d}", change(save, rng)) for k in range(a.vary)]
     for name, save in jobs:
         if runner is None:
-            runner = TurnRunner(exe, save)
+            runner = TurnRunner(exe, save, pictures)
             if a.trace:
                 runner.trace([int(x, 16) for x in a.trace.split(",")])
         (a.out / f"{name}.GAM").write_bytes(save)
+        with open(a.out / f"{name}.neb", "w", encoding="ascii", newline="\n") as out:
+            for x, y, pic in runner.nebulae(save):
+                w, h = struct.unpack_from("<HH", pic)
+                out.write(f"{x} {y} {w} {h} {pic[0x10:0x10 + w * h].hex()}\n")
         with open(a.out / f"{name}.steps", "w", encoding="ascii", newline="\n") as out:
             try:
                 runner.turn(save, a.steps[0], a.steps[1], out)

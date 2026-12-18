@@ -147,6 +147,22 @@ void take_over(TurnState& ts, TurnState& orig) {
     ts.invaders = orig.invaders;
 }
 
+// The nebula pictures of the reference run, one per line: x y width height and the cells in hex. No file: none.
+std::vector<MovementNebula> read_nebulae(const fs::path& path) {
+    std::vector<MovementNebula> out;
+    std::ifstream in(path);
+    MovementNebula n;
+    std::string hex;
+    while (in >> n.x >> n.y >> n.w >> n.h >> hex) {
+        n.cells.clear();
+        for (std::size_t i = 0; i + 1 < hex.size(); i += 2) {
+            n.cells.push_back(static_cast<std::uint8_t>(std::stoi(hex.substr(i, 2), nullptr, 16)));
+        }
+        out.push_back(n);
+    }
+    return out;
+}
+
 // The differing bytes of all tables as "table record +offset: C++ original" (at most `limit` of them).
 std::size_t compare(TurnState& ours, TurnState& orig, std::size_t limit, std::ostringstream& out) {
     std::size_t total = 0;
@@ -228,6 +244,7 @@ TEST_CASE("turn loop: every step of a turn equals the original's", "[turn][steps
         }
         apply(image, ref.init);
         TurnState ts = state_of(image, name);
+        ts.movement_shell.nebulae = read_nebulae(fs::path(dir) / (name + ".neb"));
         // The program's texts are neutral strings in the reference run (docstring of the tool).
         for (int k = 0; k < 6; ++k) {
             std::string n;

@@ -772,7 +772,8 @@ void design_update(Ctx& c, int p) {
 // Research with the design update inside the gains: every gained app that recomputes the design lists runs the
 // empire's design update at that point of the gain (with Tactical Combat on an AI designs its five warship classes),
 // before the rest of the gain draws (a Random_research reveal). The original does it in this order (verified: turn
-// oL-t11 -> t12 of #192, the reveal's rnd(1) follows the design rolls).
+// oL-t11 -> t12 of #192, the reveal's rnd(1) follows the design rolls). The supply range, best drive and speed of all
+// empires (0x10038C) follow right after the designs.
 template <class Fn>
 void with_research_designs(Ctx& c, Fn fn) {
     ResearchState& st = c.ts.research_shell;
@@ -781,6 +782,10 @@ void with_research_designs(Ctx& c, Fn fn) {
         std::swap(st.players, c.ts.players);
         c.ts.rng = st.rng;
         design_update(c, player);
+        with_movement(c, [](Movement& m) {
+            m.update_empires();
+            return true;
+        });
         st.rng = c.ts.rng;
         std::swap(st.players, c.ts.players);
     };
