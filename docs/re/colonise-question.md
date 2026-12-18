@@ -84,7 +84,7 @@ target planet edited to four climate / scenery / size / gravity / mineral / spec
   special's word (y 140). The word numbers are those of `ui/planet_words.hpp`.
 * **Sounds:** `SOUND.LBX` 58 when the following frame number is 1 and 2 (the two landers' descent), 57 at 57 and 62 (touchdown;
   the matching descent voice is faded out first). On leaving all four voices fade (*static*).
-* **End:** one hidden field over the screen: any click (or key) ends the scene, also in the middle of the animation (the prompt
+* **End:** one hidden field over the screen: any **left click** ends the scene, also in the middle of the animation; a key does nothing (*verified* 2026-12-18, #219: keys sent to the scene changed nothing, after a click the first key edited the default name: it is appended, not replaced; the prompt
   then shows over that frame).
 
 ## The star name prompt (*verified* 2026-12-17, pixel equal)

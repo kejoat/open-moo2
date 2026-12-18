@@ -6,7 +6,7 @@
 // stars of COLONY2.LBX 49 and the planet's PLANETS.LBX landscape; nothing is generated, so the scene is a pure function
 // of the colony), the title line, the 73 complete frames of the two landers (COLONY.LBX 6, translucent shadows) at one
 // frame per timer tick of the original (18.2 a second) and, from frame 70 on, the planet's facts at the top left. A
-// click or a key ends it; the star name prompt and the colony screen follow (the app decides).
+// left click ends it (a key does not); the star name prompt and the colony screen follow (the app decides).
 #include <array>
 #include <cstddef>
 #include <cstdint>
@@ -92,7 +92,7 @@ void draw_landing_scene(Surface& surface, const LandingArt& art, const LandingTe
 
 class LandingScreen final : public Screen {
 public:
-    // `done` runs once when a click or key ends the scene and says what follows. A `push` it returns is kept as an
+    // `done` runs once when a left click ends the scene and says what follows. A `push` it returns is kept as an
     // overlay over the still scene (the star name prompt): input and ticks go to it, it is drawn over the scene; a
     // `replace` or `push` the overlay returns is passed on (the colony screen replaces the scene), and when the
     // overlay closes itself (`pop`) `after` runs instead. Without an overlay `done`'s transition is passed on.
