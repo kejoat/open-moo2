@@ -8,9 +8,12 @@
 
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/save/fields.hpp"
+#include "openmoo2/save/planets_list.hpp"
 
 namespace openmoo2::save {
 namespace {
+
+constexpr std::size_t kStarWormholePartnerOffset = 0x29;  // star: the wormhole partner, 0xFF none
 
 SaveError error(SaveErrorCode code, std::string_view file, std::uint64_t offset, const std::string& detail) {
     return {.code = code,
@@ -165,6 +168,7 @@ Expected<sim::GameState, SaveError> to_game_state(const SaveFile& save, std::str
                                   .spectral = static_cast<sim::StarClass>(s.color),
                                   .owner = s.unk20,
                                   .explored_by = s.raw[kStarExploredOffset],
+                                  .wormhole = s.raw[kStarWormholePartnerOffset],
                                   .colonies = colonies});
     }
     const std::size_t empires = std::min<std::size_t>(save.players.size(), sim::kMaxPlayers);
@@ -182,6 +186,7 @@ Expected<sim::GameState, SaveError> to_game_state(const SaveFile& save, std::str
         }
         empire.racial_stealth = raw[kPlayerRacialStealthOffset] == 1;
         empire.all_seeing = raw[kPlayerAllSeeingOffset] != 0;
+        empire.galactic_lore = raw[kPlayerGalacticLoreOffset] != 0;
         g.empires.push_back(empire);
     }
     for (const Ship& s : save.ships) {

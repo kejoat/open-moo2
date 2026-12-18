@@ -69,7 +69,7 @@ struct FleetPanelArt {
     // [large][PanelButton][frame]
     std::array<std::array<std::array<std::shared_ptr<const render::Sprite>, 2>, 6>, 2> buttons{};
     std::map<std::size_t, std::shared_ptr<const render::Sprite>> ships{};  // SHIPS.LBX entry -> picture
-    std::optional<formats::PalettePart> ship_palette{};                    // the viewer's colour block (192..239)
+    std::optional<formats::PalettePart> ship_palette{};                    // the fleet owner's colour block (192..239)
     std::shared_ptr<const render::FontSet> fonts{};
     std::shared_ptr<const formats::StringTable> h_strings{};
 };
@@ -123,6 +123,7 @@ struct FleetPanelHooks {
         order{};
     // The map draws the planned trip as a dashed line from the fleet icon to the star.
     std::function<void(TripLineKind kind, std::size_t star)> set_line{};
+    std::function<void()> closed{};              // the panel is gone (the map's selected fleet ends)
     std::function<void(std::string)> message{};  // a refused order's explanation (the original's message box)
     std::vector<PanelStar> stars{};
 };
@@ -143,6 +144,7 @@ public:
 
 private:
     void set_view(sim::FleetPanelView view);
+    Transition close();
     void hover(std::optional<std::size_t> star);
     sim::FleetPanelView view_;
     std::shared_ptr<const FleetPanelArt> art_;

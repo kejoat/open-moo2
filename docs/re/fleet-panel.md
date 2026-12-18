@@ -6,6 +6,14 @@ English 1.31 install (start save, edited variants with 3, 6, 9 and 10 ships and 
 for pixel with the remake (`tests/ui/fleet_panel_data_test.cpp`). Marks: *verified* = equal to captures; *static* = read in
 the code; *hypothesis* = a guess. No game texts here: texts are given as numbers of the H string table.
 
+## Ship pictures and colours (verified 2026-12-18, #222)
+
+The ship pictures come from the SHIPS archive by the fleet owner's colour block (entry colour x 50 + picture), and the
+panel loads that block's palette part into the ship colours (192..239): a foreign fleet's ships are drawn in the owner's
+colours, not the viewer's (before, the remake used the viewer's palette: 144 pixels of the cell differed). Fleets of owners
+that are not empires keep the viewer's block (*hypothesis*, not captured). While the panel is open the map shows the
+fleet's course, see `galaxy-map.md` "Movement lines" (selected fleet).
+
 ## Opening and closing
 
 A left click on a fleet icon of the map opens the panel (the original's fleet box). The viewer's own ships start **marked**

@@ -1860,3 +1860,5 @@ address,name,comment
 0x0017b568,job_memory_keys,"data: three times colony pointer (u32) and empire (u8): food, industry 0x17b56d, research 0x17b572; the last colony whose job values were calculated. Verified (oracle, #192)."
 0x001a2358,job_memory_values,"data: s8[10] job value per race, food; industry 0x1a2362, research 0x1a236c; 0x63 = not calculated. Verified (oracle, #192)."
 0x0019389a,invader_cost_cut_flag,"data: u8, 1 after the cost cut of the first size 4 ship; cleared at stardate 35000; not saved. Verified (oracle, #192)."
+0x00085593,wormhole_lines_draw,"code: () -> void; for every star with a wormhole partner (+0x29) that the viewer explored or empire_sees_all, draws a solid line of palette colour 4 to the partner (clip = map window); called by the full redraw and again by every pass, over the nebulae. Seen in captures + static (#222)."
+0x000a1341,foreign_fleet_line_visible,"code: (icon=EAX) -> byte; 1 when the icon's head ship is not the viewer's, its mode is not 0 and the viewer has a colony or any outpost (two helper tests) at its destination. Static (#222)."

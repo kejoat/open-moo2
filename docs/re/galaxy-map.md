@@ -46,7 +46,8 @@ on top of it every pass.
    with these offsets.
 3. **Frame**: `BUFFER0.LBX` 0 at (0, 0) (640x480 with a transparent hole over the map window); its palette part
    sets colours 0..191; clip = whole screen.
-4. Wormhole lines and the lines of relocated fleets (not reproduced yet).
+4. Wormhole lines (section "Wormhole lines": drawn again over the nebulae every pass) and the lines of relocated
+   fleets (not reproduced yet).
 5. **Nebulae**: `STARBG.LBX` 6 + 4 * kind + step (12 kinds x 4 sizes, entries 6..53) with the **top-left corner** at
    the nebula's converted coordinates; clip = map window. Then the **star names** (section "Star names", verified)
    and the panel readouts (texts, not reproduced yet).
@@ -111,7 +112,7 @@ pixel: a zoomed-in view shows "ak" of a name whose star is left of the window).
 
 Reproduced by `draw_galaxy_map` (`src/ui/src/galaxy_map.cpp`) with the text drawer `render::draw_text`
 (`src/render/src/text.cpp`); the data-gated test compares eleven captures (strict: two with five empire colours;
-text-pixel mode `textonly=1` for explored-star captures that also show wormhole lines, which are not drawn yet): all
+text-pixel mode `textonly=1` for explored-star captures made before the wormhole lines were drawn, #222): all
 equal, among them the live zoomed capture (scale 10, view 264, 190).
 
 **Centring:** a star or black-hole sprite is placed at `centre - (w - 1) / 2` on both axes, `w` = its width (the
@@ -224,7 +225,7 @@ last to the first. Both the line and the text of one fleet are drawn before the 
 ordered) and the star number must be a real star. Then one of: the fleet is the viewer's own; or it is foreign, its first
 ship's mode is not 0 (not in orbit) and the viewer has a colony at the destination star or any outpost (colony byte +6
 set) is there (*static* reading of the two tests; the captures show monster fleets ordered to a star with an outpost);
-or the fleet popup selected it (not reproduced).
+or it is the **selected fleet**: the fleet whose panel is open (*verified* 2026-12-18, #222, below).
 
 **Line.** From the icon's centre to the destination star's centre. Icon centre = icon top-left + (w/2, h/2) of picture
 BUFFER0 entry 205 + (3 - step) (the colour-0 icon of the current step; the original uses +4, +4 on other screens).
@@ -246,6 +247,31 @@ of `last` pixels; after every run the other coordinate steps by 1. Implemented i
 is at icon left + icon width and its top at icon top + icon height, in font 1 at scales 10 and 15 (sprite steps 0, 1) and
 font 0 at 20 and 30, horizontal spacing 1, no outline, the colours of the fleet owner's colour number as for star names
 (slot 0 and slot 1). The colours of monster owners and owner 8 are not verified.
+
+**Selected fleet (verified 2026-12-18, #222; headless 1.31 EN, edited saves with a foreign and an own fleet in transit to
+an explored and to an unexplored star).** While the panel of a fleet is open (click on its icon), the map draws that
+fleet's course, whoever it belongs to and whether or not the viewer has a colony at the destination: the line (the foreign
+pattern for a fleet of another empire, the own pattern for the viewer's) and, for a fleet in transit, the "eta" text with
+the turns left. Closing the panel removes both again (a foreign fleet then shows nothing). The line is the same as every
+other one, only its pattern phase follows the animation timer, so it is not compared pixel for pixel. The remake keeps the
+course of every fleet (`FleetSight::route_to`, `route_eta`) and the map screen marks the fleet whose panel is open
+(`selected`). Compared with captures with the panel open and closed (10 cases): every pixel equal except the animated icon
+highlight and the pattern phase of the line. A hand-edited save must change the ship's owner at both +0x5D and +0x63: the
+original reads +0x63, the remake's loader reads +0x5D (identical in every real save).
+
+## Wormhole lines (verified 2026-12-18, #222)
+
+The faint lines that join the two stars of a wormhole. For every star whose partner byte (+0x29) is not 0xFF (the pairs
+are symmetric, so a pair is drawn from both ends, with the same pixels) the line routine draws one line from the star's
+centre to the partner's centre when the viewer has explored that star (+0x33 bit of the viewer) or sees everything
+(player +0xE75 or +0x8BA non-zero, `empire_sees_all`). One explored end is therefore enough to show the line, and the line
+shows the far end whether or not that is known. It is a plain line of palette colour 4 (a dark grey-blue), clip = the map
+window, with the same pixel steps as the movement lines (`render::draw_pattern_line` with a constant pattern). The full
+redraw draws it right after the frame, but every later pass draws it again over the nebulae and before the star names, so
+on screen it covers a nebula (seen in a capture with a nebula between two wormhole stars), and star sprites, icons and the
+movement lines cover it. Compared with the map part of 10 captures of the test save (two wormholes in 36 stars, one end of each explored):
+every line pixel equal (about 540 pixels per capture). Not checked: a wormhole whose two ends are both unexplored (no line, as read in
+the code), the all-seeing cases (*static*), and a line under a star name (the remake draws the line first).
 
 ## Stardate readout (verified 2026-12-16, #178)
 

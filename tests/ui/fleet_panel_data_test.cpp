@@ -135,6 +135,8 @@ TEST_CASE("fleet panel: the panel equals DOSBox captures of the original (needs 
                 hooks.stars.push_back({s.name, s.explored});
             }
             hooks.star_at = [&galaxy](render::Point at) { return galaxy.star_at(at); };
+            galaxy.set_selected_fleet(icon);
+            hooks.closed = [&galaxy]() { galaxy.set_selected_fleet(std::nullopt); };
             hooks.plan = [&plan](const std::vector<std::uint16_t>&, std::size_t) { return plan; };
             hooks.set_line = [&galaxy, icon](ui::TripLineKind kind, std::size_t star) {
                 galaxy.set_trip_line(
@@ -147,7 +149,9 @@ TEST_CASE("fleet panel: the panel equals DOSBox captures of the original (needs 
         });
         for (const ui::InputEvent& e : steps) {
             if (panel) {
-                panel->handle(e);
+                if (panel->handle(e).kind == ui::Transition::Kind::pop) {
+                    panel.reset();  // CLOSE: the map is shown again
+                }
             } else {
                 map.handle(e);
             }
