@@ -3,8 +3,10 @@
 // Ending a turn in the program (issue #174): the TURN button runs the turn loop on the loaded save. Synthetic data.
 #include <catch2/catch_test_macros.hpp>
 #include <filesystem>
+#include <thread>
 
 #include "../save/synthetic_save.hpp"
+#include "../stack_depth.hpp"
 #include "../ui/galaxy_fixture.hpp"
 #include "openmoo2/app/app.hpp"
 #include "openmoo2/content/rule_set.hpp"
@@ -66,6 +68,26 @@ TEST_CASE("app: end_turn advances the stardate and replaces the session's save",
     CHECK(g.session.save != first);
     CHECK(g.session.save->header.stardate_x10 == 35001);
     CHECK(first->header.stardate_x10 == 35000);  // the old save object stays as it was
+}
+
+// The turn runs on a worker thread with the program's default stack (1 MiB on Windows). The rule tables are about
+// 27 KiB each, so they must not be copied onto that stack (issue #232).
+TEST_CASE("app: ending a turn on a worker thread uses little stack (#232)", "[app][turn][stack]") {
+    Game g;
+    setup(g, "openmoo2-end-turn-stack");
+    REQUIRE(app::open_galaxy_map(g.options, g.session));
+    std::string err;
+    std::size_t used = 0;
+    std::size_t reserved = 0;
+    std::thread worker([&] {
+        err = app::end_turn(g.session);
+        used = test::stack_used(&reserved);
+    });
+    worker.join();
+    INFO(err);
+    REQUIRE(err.empty());
+    INFO("the worker thread used " << used / 1024 << " KiB of " << reserved / 1024 << " KiB");
+    CHECK(used < 256U * 1024U);  // 0 where the stack is not measured
 }
 
 TEST_CASE("app: the TURN button ends the turn and shows a new map; --save-to writes the game", "[app][turn]") {

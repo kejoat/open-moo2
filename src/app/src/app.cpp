@@ -916,26 +916,29 @@ static std::span<const std::string> active_rule_options(const Session& session) 
     return {};
 }
 
-static sim::TurnRules make_turn_rules(const content::GameRules& g, std::span<const std::string> options = {}) {
-    sim::TurnRules r;
-    r.economy = g.economy;
-    r.research = g.research;
-    r.diplomacy = g.diplomacy;
-    r.espionage = g.espionage;
-    r.leaders = g.leaders;
-    r.events = g.events;
-    r.council = g.council;
-    r.movement = g.movement;
-    r.ai = g.ai;
-    r.design = g.design;
-    r.crew = g.combat.crew;
+// On the heap: the tables are about 27 KiB (issue #232), too much to pass by value on a 1 MiB stack, also on the
+// turn's worker thread.
+static std::unique_ptr<sim::TurnRules> make_turn_rules(const content::GameRules& g,
+                                                       std::span<const std::string> options = {}) {
+    auto r = std::make_unique<sim::TurnRules>();
+    r->economy = g.economy;
+    r->research = g.research;
+    r->diplomacy = g.diplomacy;
+    r->espionage = g.espionage;
+    r->leaders = g.leaders;
+    r->events = g.events;
+    r->council = g.council;
+    r->movement = g.movement;
+    r->ai = g.ai;
+    r->design = g.design;
+    r->crew = g.combat.crew;
     // The battles of step 25 and the AI ratings of the data pass read the combat tables (#187).
-    r.combat = g.combat;
-    r.tactical = g.tactical;
-    r.tactical_setup = g.tactical_setup;
-    r.small = g.turn_small;
-    r.endgame = g.endgame;
-    sim::apply_rule_fixes(r, options);  // the chosen fixes (#194); none = the original 1.31 rules
+    r->combat = g.combat;
+    r->tactical = g.tactical;
+    r->tactical_setup = g.tactical_setup;
+    r->small = g.turn_small;
+    r->endgame = g.endgame;
+    sim::apply_rule_fixes(*r, options);  // the chosen fixes (#194); none = the original 1.31 rules
     return r;
 }
 
@@ -1020,7 +1023,7 @@ sim::CommandResult issue_command(Session& session, const sim::Command& command) 
         }
     }
     sim::CommandResult result =
-        sim::apply_command(*state, make_turn_rules(*session.rules, active_rule_options(session)), command);
+        sim::apply_command(*state, *make_turn_rules(*session.rules, active_rule_options(session)), command);
     if (!result.ok()) {
         OPENMOO2_LOG_WARN("app", "command '{}' refused ({}): {}", text, sim::to_string(result.refusal), result.message);
         return result;
@@ -1055,7 +1058,7 @@ std::optional<sim::MovePlan> plan_ships(Session& session, const std::vector<std:
             }
         }
     }
-    return sim::plan_move(*state, make_turn_rules(*session.rules), session.viewer, ships,
+    return sim::plan_move(*state, *make_turn_rules(*session.rules), session.viewer, ships,
                           static_cast<std::uint8_t>(star));
 }
 
@@ -1476,7 +1479,7 @@ namespace {
 // of the AI's designs); shared by the turn and by the council preview.
 struct PreparedTurn {
     std::unique_ptr<sim::TurnState> state;
-    sim::TurnRules rules;
+    std::unique_ptr<sim::TurnRules> rules;  // on the heap (issue #232)
 };
 
 Expected<PreparedTurn, std::string> prepare_turn(Session& session) {
@@ -1531,7 +1534,7 @@ Expected<std::optional<CouncilPreview>, std::string> preview_council(Session& se
     }
     sim::TurnState& state = *prepared->state;
     state.council_preview = true;
-    const sim::TurnReport report = sim::run_turn(state, prepared->rules);
+    const sim::TurnReport report = sim::run_turn(state, *prepared->rules);
     if (!report.ok) {
         return Unexpected<std::string>{std::format("council preview: {}", report.error)};
     }
@@ -1544,8 +1547,8 @@ Expected<std::optional<CouncilPreview>, std::string> preview_council(Session& se
     if (!alive) {
         return std::optional<CouncilPreview>{};
     }
-    return std::optional<CouncilPreview>{CouncilPreview{sim::council_view(snap, prepared->rules.council),
-                                                        *state.council_snapshot, prepared->rules.council}};
+    return std::optional<CouncilPreview>{CouncilPreview{sim::council_view(snap, prepared->rules->council),
+                                                        *state.council_snapshot, prepared->rules->council}};
 }
 
 std::string end_turn(Session& session, const sim::TurnHooks& hooks) {
@@ -1555,7 +1558,7 @@ std::string end_turn(Session& session, const sim::TurnHooks& hooks) {
         return prepared.error();
     }
     auto state = std::move(prepared->state);
-    const sim::TurnRules rules = std::move(prepared->rules);
+    const sim::TurnRules& rules = *prepared->rules;
     state->council_plan = session.council_plan;
     session.council_plan.reset();
     const std::int64_t stardate_before = state->stardate;
@@ -1791,7 +1794,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_audience_screen(Session&
     if (!view) {
         return Unexpected<std::string>{view.error().message};
     }
-    if (const auto error = save::add_system_offers(*view, *session.save, make_turn_rules(rules), session.save_name)) {
+    if (const auto error = save::add_system_offers(*view, *session.save, *make_turn_rules(rules), session.save_name)) {
         return Unexpected<std::string>{error->message};
     }
     auto art = ui::load_audience_art(*session.assets, *view);
@@ -1806,7 +1809,8 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_audience_screen(Session&
         if (!preview) {
             return issue_command(session, command);
         }
-        auto result = save::preview_command(*session.save, make_turn_rules(*session.rules), command, session.save_name);
+        auto result =
+            save::preview_command(*session.save, *make_turn_rules(*session.rules), command, session.save_name);
         if (!result) {
             return sim::CommandResult{.refusal = sim::CommandRefusal::unsupported, .message = result.error().message};
         }
@@ -1816,7 +1820,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_audience_screen(Session&
         auto fresh = save::to_audience_view(*session.save, session.viewer, empire, session.rules->diplomacy,
                                             session.rules->research, pick);
         if (!fresh ||
-            save::add_system_offers(*fresh, *session.save, make_turn_rules(*session.rules), session.save_name)) {
+            save::add_system_offers(*fresh, *session.save, *make_turn_rules(*session.rules), session.save_name)) {
             return std::nullopt;
         }
         return std::move(*fresh);
@@ -2267,7 +2271,7 @@ ui::Transition buy_flow(Session& session, std::uint16_t colony) {
         OPENMOO2_LOG_WARN("app", "buy: no save, data or rule tables are loaded");
         return ui::Transition::stay();
     }
-    auto preview = save::preview_buy(*session.save, make_turn_rules(*session.rules, active_rule_options(session)),
+    auto preview = save::preview_buy(*session.save, *make_turn_rules(*session.rules, active_rule_options(session)),
                                      session.viewer, colony, session.save_name);
     auto notice_art = ui::load_notice_box_art(*session.assets);
     auto confirm_art = ui::load_confirm_box_art(*session.assets);
@@ -2335,8 +2339,9 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_build_screen(Session& se
     if (!session.save || !session.assets || !session.rules) {
         return Unexpected<std::string>{"build screen: no save, data or rule tables are loaded"};
     }
-    auto view = save::to_build_screen_view(*session.save, make_turn_rules(*session.rules, active_rule_options(session)),
-                                           session.viewer, colony, session.save_name);
+    auto view =
+        save::to_build_screen_view(*session.save, *make_turn_rules(*session.rules, active_rule_options(session)),
+                                   session.viewer, colony, session.save_name);
     if (!view) {
         return Unexpected<std::string>{view.error().message};
     }

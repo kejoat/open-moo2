@@ -6,6 +6,7 @@
 
 #include <catch2/catch_test_macros.hpp>
 #include <filesystem>
+#include <memory>
 
 #include "openmoo2/content/rule_set.hpp"
 #include "openmoo2/sim/council.hpp"
@@ -19,18 +20,20 @@ using namespace openmoo2::sim;
 
 namespace {
 
-TurnRules classic_rules() {
+// On the heap: one table set is about 27 KiB, and a debug build gives every temporary of a test its own stack slot
+// (issue #232: this file once needed 980 KiB of the 1 MiB stack).
+std::unique_ptr<TurnRules> classic_rules() {
     const auto file =
         content::load_rule_set(std::filesystem::path(OPENMOO2_SOURCE_DIR) / "data" / "rules", content::kClassicRuleSet);
     REQUIRE(file.has_value());
     const auto rules = TurnRules::from_rule_file(*file);
     REQUIRE(rules.has_value());
-    return *rules;
+    return std::make_unique<TurnRules>(*rules);
 }
 
-TurnRules with(std::vector<std::string> ids) {
-    TurnRules r = classic_rules();
-    apply_rule_fixes(r, ids);
+std::unique_ptr<TurnRules> with(std::vector<std::string> ids) {
+    auto r = classic_rules();
+    apply_rule_fixes(*r, ids);
     return r;
 }
 
@@ -40,40 +43,40 @@ constexpr int kAppState = 0x117;   // player record: state of every technology (
 }  // namespace
 
 TEST_CASE("rule fixes: no option on leaves every switch off, each id sets its own", "[sim][rules][fixes]") {
-    const TurnRules none = with({});
-    CHECK_FALSE(none.research.fix_chain_self_loop);
-    CHECK_FALSE(none.research.fix_ai_pick_nothing_finishable);
-    CHECK_FALSE(none.design.fix_miniaturization_loop);
-    CHECK_FALSE(none.small.fix_claimed_system_keeps_planets);
-    CHECK_FALSE(none.small.fix_repeat_cancel_after_purchase);
-    CHECK_FALSE(none.small.fix_economy_step_first);
-    CHECK_FALSE(none.small.fix_job_memory);
-    CHECK(with({"fix.economy.job_memory"}).small.fix_job_memory);
-    CHECK_FALSE(with({"fix.economy.job_memory"}).small.fix_economy_step_first);
-    CHECK_FALSE(with({"fix.turn.economy_step_first"}).small.fix_job_memory);
-    CHECK(with({"fix.colony.repeat_cancel_after_purchase"}).small.fix_repeat_cancel_after_purchase);
-    CHECK_FALSE(with({"fix.colony.repeat_cancel_after_purchase"}).small.fix_economy_step_first);
-    CHECK(with({"fix.turn.economy_step_first"}).small.fix_economy_step_first);
-    CHECK_FALSE(with({"fix.turn.economy_step_first"}).small.fix_repeat_cancel_after_purchase);
+    const auto none = with({});
+    CHECK_FALSE(none->research.fix_chain_self_loop);
+    CHECK_FALSE(none->research.fix_ai_pick_nothing_finishable);
+    CHECK_FALSE(none->design.fix_miniaturization_loop);
+    CHECK_FALSE(none->small.fix_claimed_system_keeps_planets);
+    CHECK_FALSE(none->small.fix_repeat_cancel_after_purchase);
+    CHECK_FALSE(none->small.fix_economy_step_first);
+    CHECK_FALSE(none->small.fix_job_memory);
+    CHECK(with({"fix.economy.job_memory"})->small.fix_job_memory);
+    CHECK_FALSE(with({"fix.economy.job_memory"})->small.fix_economy_step_first);
+    CHECK_FALSE(with({"fix.turn.economy_step_first"})->small.fix_job_memory);
+    CHECK(with({"fix.colony.repeat_cancel_after_purchase"})->small.fix_repeat_cancel_after_purchase);
+    CHECK_FALSE(with({"fix.colony.repeat_cancel_after_purchase"})->small.fix_economy_step_first);
+    CHECK(with({"fix.turn.economy_step_first"})->small.fix_economy_step_first);
+    CHECK_FALSE(with({"fix.turn.economy_step_first"})->small.fix_repeat_cancel_after_purchase);
 
-    const TurnRules a = with({"fix.research.chain_self_loop"});
-    CHECK(a.research.fix_chain_self_loop);
-    CHECK_FALSE(a.research.fix_ai_pick_nothing_finishable);
-    CHECK_FALSE(a.design.fix_miniaturization_loop);
-    CHECK_FALSE(a.small.fix_claimed_system_keeps_planets);
-    CHECK(with({"fix.research.ai_pick_nothing_finishable"}).research.fix_ai_pick_nothing_finishable);
-    CHECK(with({"fix.design.miniaturization_loop"}).design.fix_miniaturization_loop);
-    CHECK(with({"fix.specials.claimed_system_keeps_planets"}).small.fix_claimed_system_keeps_planets);
+    const auto a = with({"fix.research.chain_self_loop"});
+    CHECK(a->research.fix_chain_self_loop);
+    CHECK_FALSE(a->research.fix_ai_pick_nothing_finishable);
+    CHECK_FALSE(a->design.fix_miniaturization_loop);
+    CHECK_FALSE(a->small.fix_claimed_system_keeps_planets);
+    CHECK(with({"fix.research.ai_pick_nothing_finishable"})->research.fix_ai_pick_nothing_finishable);
+    CHECK(with({"fix.design.miniaturization_loop"})->design.fix_miniaturization_loop);
+    CHECK(with({"fix.specials.claimed_system_keeps_planets"})->small.fix_claimed_system_keeps_planets);
     // Ids that act elsewhere or are unknown change nothing here.
-    const TurnRules other = with({"fix.popup.colony_ship_count", "opt.galaxy.no_orion", "fix.nope.x"});
-    CHECK_FALSE(other.research.fix_chain_self_loop);
-    CHECK_FALSE(other.small.fix_claimed_system_keeps_planets);
+    const auto other = with({"fix.popup.colony_ship_count", "opt.galaxy.no_orion", "fix.nope.x"});
+    CHECK_FALSE(other->research.fix_chain_self_loop);
+    CHECK_FALSE(other->small.fix_claimed_system_keeps_planets);
 }
 
 TEST_CASE("rule fixes: a research chain that loops on itself ends instead of failing", "[sim][rules][fixes]") {
     for (const bool fix : {false, true}) {
         TurnRules rules =
-            with(fix ? std::vector<std::string>{"fix.research.chain_self_loop"} : std::vector<std::string>{});
+            *with(fix ? std::vector<std::string>{"fix.research.chain_self_loop"} : std::vector<std::string>{});
         rules.research.field_next[0x4A] = 0x4A;  // the self-linked field the original's chain walk cannot leave
         ResearchState s;
         s.num_players = 1;
@@ -88,7 +91,7 @@ TEST_CASE("rule fixes: a research chain that loops on itself ends instead of fai
 TEST_CASE("rule fixes: the AI research pick with nothing finishable picks nothing", "[sim][rules][fixes]") {
     // A researchable tech in a field that is neither special nor reachable by the weights: every weight is 0 at
     // every limit, so the original's widening loop never finds a finishable tech.
-    const TurnRules base = classic_rules();
+    const TurnRules base = *classic_rules();
     int app = -1;
     for (int a = 1; a < kResearchApps && app < 0; ++a) {
         const int f = base.research.app_field[static_cast<std::size_t>(a)];
@@ -100,8 +103,8 @@ TEST_CASE("rule fixes: the AI research pick with nothing finishable picks nothin
     REQUIRE(app > 0);
     const int field = base.research.app_field[static_cast<std::size_t>(app)];
     for (const bool fix : {false, true}) {
-        const TurnRules rules = with(fix ? std::vector<std::string>{"fix.research.ai_pick_nothing_finishable"}
-                                         : std::vector<std::string>{});
+        const TurnRules rules = *with(fix ? std::vector<std::string>{"fix.research.ai_pick_nothing_finishable"}
+                                          : std::vector<std::string>{});
         ResearchState s;
         s.num_players = 1;
         s.players.w8(0, kAppState + app, 1);
@@ -120,7 +123,7 @@ TEST_CASE("rule fixes: the AI research pick with nothing finishable picks nothin
 TEST_CASE("rule fixes: a miniaturization chain that loops counts each field once", "[sim][rules][fixes]") {
     int app = -1;
     {
-        const TurnRules base = classic_rules();
+        const TurnRules base = *classic_rules();
         for (int a = 1; a < kResearchApps && app < 0; ++a) {
             const int f = base.design.app_field[static_cast<std::size_t>(a)];
             if (f > 0 && f < kResearchFields && f < 0x4B) {
@@ -131,7 +134,7 @@ TEST_CASE("rule fixes: a miniaturization chain that loops counts each field once
     REQUIRE(app > 0);
     for (const bool fix : {false, true}) {
         TurnRules rules =
-            with(fix ? std::vector<std::string>{"fix.design.miniaturization_loop"} : std::vector<std::string>{});
+            *with(fix ? std::vector<std::string>{"fix.design.miniaturization_loop"} : std::vector<std::string>{});
         const int field = rules.design.app_field[static_cast<std::size_t>(app)];
         rules.design.field_next[static_cast<std::size_t>(field)] = field;  // a field that links to itself
         DesignState ds;
@@ -151,8 +154,8 @@ TEST_CASE("rule fixes: a miniaturization chain that loops counts each field once
 
 TEST_CASE("rule fixes: claiming a system special keeps or wipes the planet specials", "[sim][rules][fixes]") {
     for (const bool fix : {false, true}) {
-        const TurnRules rules = with(fix ? std::vector<std::string>{"fix.specials.claimed_system_keeps_planets"}
-                                         : std::vector<std::string>{});
+        const TurnRules rules = *with(fix ? std::vector<std::string>{"fix.specials.claimed_system_keeps_planets"}
+                                          : std::vector<std::string>{});
         TurnState t;
         t.rng.set_seed(0x2468ACE1U);
         t.num_players = 2;
@@ -194,7 +197,7 @@ TEST_CASE("rule fixes: without the Orion system the council bonus and the Orion 
     const std::vector<std::string> no_orion{"opt.galaxy.no_orion"};
     CouncilRules off = *council_rules;  // Classic None / the option off
     CouncilRules on = *council_rules;
-    TurnRules turn = classic_rules();
+    TurnRules turn = *classic_rules();
     apply_rule_fixes(turn, no_orion);
     on.no_orion = turn.council.no_orion;
     REQUIRE(on.no_orion);
