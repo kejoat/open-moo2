@@ -46,7 +46,7 @@ public:
 
     // The font archive of the data's language: FONTSG.LBX / FONTSF.LBX / FONTSS.LBX / FONTSI.LBX when the data has it,
     // else FONTS.LBX. Its entry 0 holds the fonts every text of the data is drawn with, its other entries the palettes
-    // (the language files differ from FONTS.LBX in both).
+    // with their mouse cursors (German 1.31: same colours as FONTS.LBX, other cursor pictures).
     [[nodiscard]] std::string font_archive_name() const;
 
     // The six fonts of the language's font archive (entry 0), glyphs decoded once.
