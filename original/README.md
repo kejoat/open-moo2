@@ -685,15 +685,24 @@ in the command points used; inside every technology gain the AI design update (w
 random-research empire's reveal draw. *Static, confirmed by the lockstep:* the routine that adds a finished building
 to a colony has per-building side effects (buildings that replace others, the new capital, terraforming, a gas giant
 or asteroid field turned into a planet, star masks, refunds); the queue is then tidied in one pass. The remake ports
-all of these. Results: a 123-turn series without contact stays byte-equal for 68 turns; the next divergence is the
-random-event step (#210); AI officers and colony leaders are not yet assigned (#211). The original's idle warships and
-rare wars are its own behaviour as well (two original series of 92 and 125 turns).
+all of these. The original's idle warships and rare wars are its own behaviour as well (two original series of 92 and 125
+turns). **Result (2026-12-18):** 123 of 123 turns without contact and 68 of 91 with contact are equal. The original's own
+end-of-turn code, run in the emulator on the same saves, also reproduces only these 68 (the player acted between the saves),
+and all 51 turn steps equal it in every turn (`original/tools/oracle/turn_steps_ref.py`).
 **Events and AI leaders (#210/#211, 2026-12-17, lockstep-verified):** at the end of turn step 11 every computer empire
 (highest first) places its idle leaders: an officer on its best ship without one (or a better ship at the same spot), a
 colony leader at the star where its skill helps the empire's colonies most; no random draws. The random-event steps
 pick their victims' technology (strongest beam weapon or best shield another empire has) and fleets as the original
-does, and apply the effects in the original's order. With both ported the 123-turn series without contact stays
-byte-equal for 78 turns; the next divergence is in the AI colony planner of step 13 (turn 79).
+does, and apply the effects in the original's order.
+**More turn steps (#192, #210, *verified 2026-12-18* with the routine oracle, details in
+[`turn-sequence.md`](../docs/re/turn-sequence.md) section 8 and [`events.md`](../docs/re/events.md)):** the invaders start
+after 200, 100 or 0 turns by civilization level, earn points every 25 turns, and choose their victim by population (the
+weakest empire is spared while another lives). One enemy warship in orbit blockades a star; blockading without an own colony
+there costs 1 to 5 attitude a turn. Pops on their way are lost when the target star is blockaded or the colony is full or has
+changed hands. Conquered pops that are not integrated rise with 1 % each per turn (double right after the conquest, half with
+a garrison building). Warships in orbit of a star with an own colony are repaired, and every ship in orbit gets the best
+drive. A monster of a random event starts one to five parsecs from its target; the exact place depends on the zoom of the
+galaxy map stored in the save (quirk).
 
 ## New game (#135, [`docs/re/new-game.md`](../docs/re/new-game.md))
 
