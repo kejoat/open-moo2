@@ -2,8 +2,9 @@
 // SPDX-FileCopyrightText: 2026 kejo.at
 #pragma once
 // Input as the screens see it (docs/design/ui-screens.md): platform-independent events, mouse positions already mapped
-// to screen pixels (the 640x480 Classic screen, also in Modern presentation). The app translates the platform's events
-// (SDL keycodes, window pixels) into these; screens never see SDL or window coordinates.
+// to screen pixels (the 640x480 Classic screen, also in Modern presentation; only a wide screen sees more columns). The
+// app translates the platform's events (SDL keycodes, window pixels) into these; screens never see SDL or window
+// coordinates.
 #include <cstdint>
 
 #include "openmoo2/render/geometry.hpp"

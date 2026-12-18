@@ -17,6 +17,10 @@ namespace openmoo2::ui {
 
 class Screen;
 
+// Where the 640 column frame of a screen that is not wide starts on a canvas of `canvas_width` columns: centred, moved
+// by `shift`, never past the borders (docs/design/widescreen.md).
+[[nodiscard]] std::int32_t frame_left(std::int32_t canvas_width, std::int32_t shift) noexcept;
+
 // What the screen stack does after a screen handled an event. Applied after the handler has returned, so a screen is
 // never destroyed while one of its own functions runs.
 struct Transition {
@@ -77,6 +81,32 @@ public:
     // Draws the screen at the original's coordinates. Must not fail: everything it needs is loaded before the screen
     // is created (a factory returns Expected).
     virtual void draw(Surface& surface) = 0;
+
+    // ---- Widescreen (docs/design/widescreen.md) ----
+    // A wide screen uses every column of the canvas: it draws into a surface of canvas_width() columns and gets mouse
+    // positions on it. All others draw and get input at the original's 640x480 coordinates, wherever their frame is.
+    [[nodiscard]] virtual bool wide() const noexcept { return false; }
+    // True for a picture that stands on black (a video): no star field around it in a widescreen window.
+    [[nodiscard]] virtual bool black_surround() const noexcept { return false; }
+    // Columns of the picture this screen is part of; set by the screen stack before anything else is called.
+    [[nodiscard]] std::int32_t canvas_width() const noexcept { return canvas_width_; }
+    void set_canvas_width(std::int32_t width) {
+        if (width != canvas_width_) {
+            canvas_width_ = width;
+            canvas_changed();
+        }
+    }
+    // Moves the frame of a popup from the middle of a wide canvas, e.g. beside the star it belongs to.
+    void set_frame_shift(std::int32_t shift) noexcept { frame_shift_ = shift; }
+    // Canvas column of this screen's column 0.
+    [[nodiscard]] std::int32_t frame_x() const noexcept { return wide() ? 0 : frame_left(canvas_width_, frame_shift_); }
+
+protected:
+    virtual void canvas_changed() {}
+
+private:
+    std::int32_t canvas_width_ = kScreenSize.w;
+    std::int32_t frame_shift_ = 0;
 };
 
 }  // namespace openmoo2::ui

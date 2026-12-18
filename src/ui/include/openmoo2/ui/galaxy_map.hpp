@@ -23,6 +23,8 @@
 #include "openmoo2/sim/map_overlay.hpp"
 #include "openmoo2/sim/player_view.hpp"
 #include "openmoo2/ui/assets.hpp"
+#include "openmoo2/ui/map_camera.hpp"
+#include "openmoo2/ui/map_layout.hpp"
 #include "openmoo2/ui/screen.hpp"
 
 namespace openmoo2::ui {
@@ -31,9 +33,9 @@ namespace openmoo2::ui {
 // the edges were not measured (hypothesis).
 inline constexpr render::Rect kResearchReadout{545, 346, 70, 70};
 
-// Layout of the Classic galaxy map (640x480).
-inline constexpr render::ClipRect kMapArea{22, 22, 527, 421};  // the map window inside the frame, inclusive
-inline constexpr std::int32_t kMapOrigin = 21;                 // screen x and y of the view's top-left galaxy corner
+// Layout of the Classic galaxy map (640x480). On a wider canvas the map window is MapLayout::area() and the buttons
+// below are where MapLayout::place() puts them.
+inline constexpr std::int32_t kMapOrigin = 21;  // screen x and y of the view's top-left galaxy corner
 // The COLONIES button of the bottom bar (a picture part of the frame; the original's mouse field was not examined, the
 // rectangle is the button as it looks in captures): a left click opens the colonies list.
 inline constexpr render::Rect kColoniesButton{6, 428, 76, 46};
@@ -49,6 +51,10 @@ inline constexpr render::Rect kFleetsButton{160, 428, 76, 46};
 // and no document names its rectangle: this is the button as it looks in captures (hypothesis), a left click ends the
 // turn.
 inline constexpr render::Rect kTurnButton{543, 436, 92, 36};
+// The two parts of the ZOOM button in the middle of the bar (as they look in captures; hypothesis). They work only with
+// a camera (GalaxyMapScreen::set_camera), which Classic does not have.
+inline constexpr render::Rect kZoomInButton{246, 427, 54, 14};
+inline constexpr render::Rect kZoomOutButton{246, 455, 54, 19};
 inline constexpr std::size_t kSpriteSteps = 4;  // star sprite / nebula picture sizes (zoom steps)
 inline constexpr std::size_t kStarfieldLayers = 3;
 inline constexpr std::size_t kFleetPictures = 15;
@@ -73,6 +79,9 @@ struct MapViewport {
     std::uint8_t animation = 0;     // the original's animation counter 0..7: where the movement lines' pattern is
     std::uint8_t black_hole_frame = 0;  // 0..15: the frame of the black hole animation
 
+    // The part of the galaxy `camera` shows on the map window of `layout` (the rest as in `*this`).
+    [[nodiscard]] MapViewport seen_by(const MapCamera& camera, const MapExtent& extent,
+                                      const MapLayout& layout) const noexcept;
     // What the original shows after loading a save: the whole galaxy (verified 2026-12-13).
     [[nodiscard]] static MapViewport whole_galaxy(std::uint16_t max_scale, std::int16_t zoom_cap) noexcept;
     // Size step of star sprites and nebula pictures, 0 (largest) .. 3: the scale's step (10, 15, 20, other -> 0..3),
@@ -141,9 +150,11 @@ struct TripLine {
     bool green = true;
 };
 
+// A surface of more than 640 columns shows a wider map window (MapLayout); `wide_frame` is then the continued frame
+// picture for that width (null = it is made anew for this drawing).
 void draw_galaxy_map(Surface& surface, const GalaxyMapArt& art, const sim::GalaxyView& view,
                      const MapViewport& viewport, const Parallax& parallax = {}, const MapOverlays* overlays = nullptr,
-                     const TripLine* trip = nullptr);
+                     const TripLine* trip = nullptr, const WideFrame* wide_frame = nullptr);
 
 class GalaxyMapScreen final : public Screen {
 public:
@@ -155,6 +166,14 @@ public:
     // The pattern of the movement lines moves one step every kTicksPerStep screen ticks.
     Transition tick() override;
     void draw(Surface& surface) override;
+    [[nodiscard]] bool wide() const noexcept override { return true; }
+
+    // Remake: zoom and scroll (docs/design/widescreen.md). The app owns the camera, so it outlives this screen (a turn
+    // end makes a new one); it must live as long as the screen. Null = the whole galaxy, always.
+    void set_camera(MapCamera* camera);
+    // Zoom and scroll input in canvas pixels; true when the event moved or grabbed the map. Also called by the fleet
+    // panel for input outside its box.
+    bool navigate(const InputEvent& event);
 
     [[nodiscard]] const MapViewport& viewport() const noexcept { return viewport_; }
     // The home star prompt of a new game names the player's own home star (the one drawn in the empire's colour).
@@ -235,7 +254,16 @@ public:
     }
     void set_trip_line(std::optional<TripLine> line) { trip_ = line; }
 
+protected:
+    void canvas_changed() override;
+
 private:
+    [[nodiscard]] MapExtent extent() const noexcept;
+    void look();  // takes the viewport and the parallax from the camera
+    MapCamera* camera_ = nullptr;
+    MapNavigator navigator_{};
+    MapLayout map_layout_{};
+    std::optional<WideFrame> wide_frame_{};
     IconHit icon_hit_{};
     FleetHandler fleet_handler_{};
     std::optional<TripLine> trip_{};

@@ -8,12 +8,46 @@
 
 namespace openmoo2::ui {
 
+std::int32_t frame_left(std::int32_t canvas_width, std::int32_t shift) noexcept {
+    const std::int32_t room = std::max(canvas_width - kScreenSize.w, 0);
+    return std::clamp(room / 2 + shift, 0, room);
+}
+
+std::size_t ScreenStack::visible_base() const noexcept {
+    std::size_t first = screens_.empty() ? 0 : screens_.size() - 1;
+    while (first > 0 && !screens_[first]->opaque()) {
+        --first;
+    }
+    return first;
+}
+
+std::int32_t ScreenStack::picture_width() const noexcept {
+    return !screens_.empty() && screens_[visible_base()]->wide() ? canvas_width_ : kScreenSize.w;
+}
+
+void ScreenStack::set_canvas_width(std::int32_t columns) {
+    canvas_width_ = std::max(columns / 2 * 2, kScreenSize.w);
+    lay_out();
+}
+
+void ScreenStack::lay_out() {
+    std::int32_t picture = kScreenSize.w;
+    for (std::size_t i = 0; i < screens_.size(); ++i) {
+        Screen& s = *screens_[i];
+        if (i == 0 || s.opaque()) {
+            picture = s.wide() ? canvas_width_ : kScreenSize.w;
+        }
+        s.set_canvas_width(picture);
+    }
+}
+
 void ScreenStack::push(std::unique_ptr<Screen> screen) {
     if (!screen) {
         return;
     }
     OPENMOO2_LOG_INFO("ui", "screen '{}' opened ({} open)", screen->name(), screens_.size() + 1);
     screens_.push_back(std::move(screen));
+    lay_out();
 }
 
 std::int32_t ScreenStack::fade_step() const noexcept {
@@ -37,7 +71,11 @@ void ScreenStack::handle(const InputEvent& event) {
     if (finished() || phase_ != Phase::none) {
         return;
     }
-    apply(screens_.back()->handle(event));
+    InputEvent e = event;
+    if (e.type != InputEvent::Type::key_down) {
+        e.pos.x -= screens_.back()->frame_x();
+    }
+    apply(screens_.back()->handle(e));
 }
 
 void ScreenStack::request(Transition transition) {
@@ -97,21 +135,29 @@ void ScreenStack::tick() {
 }
 
 void ScreenStack::draw(Surface& surface) {
+    surface.set_width(picture_width());
     if (screens_.empty()) {
         surface.fill(0);
         return;
     }
-    std::size_t first = screens_.size() - 1;
-    while (first > 0 && !screens_[first]->opaque()) {
-        --first;
-    }
-    for (std::size_t i = first; i < screens_.size(); ++i) {
-        screens_[i]->draw(surface);
+    for (std::size_t i = visible_base(); i < screens_.size(); ++i) {
+        Screen& s = *screens_[i];
+        if (s.wide() || surface.width() == kScreenSize.w) {
+            s.draw(surface);
+            continue;
+        }
+        frame_.take_frame(surface, s.frame_x());
+        s.draw(frame_);
+        frame_.give_frame(surface, s.frame_x());
     }
 }
 
 int ScreenStack::pointer_cursor(render::Point at) const noexcept {
-    return screens_.empty() ? kPointerNone : screens_.back()->pointer_cursor(at);
+    if (screens_.empty()) {
+        return kPointerNone;
+    }
+    const Screen& top = *screens_.back();
+    return top.pointer_cursor({at.x - top.frame_x(), at.y});
 }
 
 void ScreenStack::apply(Transition t) {

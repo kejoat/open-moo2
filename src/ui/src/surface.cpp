@@ -8,6 +8,34 @@ namespace openmoo2::ui {
 
 Surface::Surface() : pixels_(kScreenSize, 0) {}
 
+void Surface::set_width(std::int32_t columns) {
+    const render::Size size{std::max(columns, kScreenSize.w), kScreenSize.h};
+    if (size != pixels_.size()) {
+        pixels_.resize(size);
+        pixels_.fill(0);
+        clip_.reset();
+    }
+}
+
+void Surface::take_colours(const Surface& from) {
+    palette_ = from.palette_;
+    pointer_images_ = from.pointer_images_;
+    blend_colours_ = from.blend_colours_;
+    table_ = from.table_;
+}
+
+void Surface::take_frame(const Surface& wide, std::int32_t left) {
+    set_width(kScreenSize.w);
+    clear_clip();
+    pixels_.blit(wide.pixels_, {-left, 0});
+    take_colours(wide);
+}
+
+void Surface::give_frame(Surface& wide, std::int32_t left) const {
+    wide.pixels_.blit(pixels_, {left, 0});
+    wide.take_colours(*this);
+}
+
 void Surface::apply(const formats::PalettePart& part) noexcept {
     for (std::size_t i = 0; i < part.colours.size() && part.start + i < palette_.size(); ++i) {
         palette_[part.start + i] = part.colours[i];

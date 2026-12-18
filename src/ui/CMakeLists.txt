@@ -7,6 +7,7 @@
 openmoo2_add_module(ui
     SOURCES
         src/assets.cpp
+        src/backdrop.cpp
         src/colonies_list_screen.cpp
         src/build_queue_editor.cpp
         src/planets_list_screen.cpp
@@ -35,6 +36,8 @@ openmoo2_add_module(ui
         src/colony_screen.cpp
         src/galaxy_map.cpp
         src/ground_screen.cpp
+        src/map_camera.cpp
+        src/map_layout.cpp
         src/landing_screen.cpp
         src/new_game_screens.cpp
         src/pointer.cpp

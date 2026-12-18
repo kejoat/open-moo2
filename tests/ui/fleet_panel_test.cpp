@@ -137,3 +137,41 @@ TEST_CASE("fleet panel: a fleet in transit names its destination when explored (
     view.transit_star = sim::kNoStar;
     CHECK(ui::fleet_panel_status(*art, view, kStars, false, std::nullopt, std::nullopt).text == "eta 3 turns");
 }
+
+TEST_CASE("fleet panel over a wide map: stars and map navigation in canvas pixels", "[ui][fleet-panel][wide]") {
+    render::Point asked{};
+    std::vector<ui::InputEvent> moved;
+    ui::FleetPanelHooks hooks;
+    hooks.star_at = [&](render::Point at) -> std::optional<std::size_t> {
+        asked = at;
+        return std::nullopt;
+    };
+    hooks.navigate = [&](const ui::InputEvent& e) {
+        moved.push_back(e);
+        return e.type == ui::InputEvent::Type::mouse_wheel;
+    };
+    ui::FleetPanel panel(view_with(2), test_art(), {100, 100}, hooks);
+    panel.set_canvas_width(960);
+    panel.set_frame_shift(40);
+    REQUIRE(panel.frame_x() == 200);
+    ui::InputEvent e;
+    e.type = ui::InputEvent::Type::mouse_move;
+    e.pos = {30, 40};
+    panel.handle(e);
+    CHECK(asked == render::Point{230, 40});
+    REQUIRE(moved.size() == 1);  // the map may be dragged: it sees every move
+    CHECK(moved[0].pos == render::Point{230, 40});
+    e.type = ui::InputEvent::Type::mouse_wheel;
+    e.wheel = 1;
+    panel.handle(e);
+    CHECK(moved.size() == 2);
+    const render::Rect box = panel.layout().box;
+    e.pos = {box.x + 5, box.y + 5};  // over the box: not for the map
+    panel.handle(e);
+    CHECK(moved.size() == 2);
+    e = {};
+    e.type = ui::InputEvent::Type::mouse_down;
+    e.pos = {30, 40};  // empty space beside the box: may start a drag
+    panel.handle(e);
+    CHECK(moved.size() == 3);
+}

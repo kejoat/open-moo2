@@ -3,7 +3,8 @@
 #pragma once
 // The picture a screen draws into: the original's 640x480 screen memory with its 256-colour screen palette and clip
 // rectangle (docs/design/ui-screens.md). Screens always draw at the original's coordinates; how the 640x480 picture is
-// shown (Classic, Modern) is the app's job.
+// shown (Classic, Modern) is the app's job. Only a wide screen (Screen::wide) may get more than 640 columns
+// (docs/design/widescreen.md).
 #include <array>
 #include <cstdint>
 #include <memory>
@@ -27,6 +28,14 @@ inline constexpr render::ClipRect kWholeScreen{0, 0, kScreenSize.w - 1, kScreenS
 class Surface {
 public:
     Surface();  // 640x480, all index 0, black palette, clipping off
+
+    // Changes the number of columns (at least 640); the picture is cleared when it changes.
+    void set_width(std::int32_t columns);
+    [[nodiscard]] std::int32_t width() const noexcept { return pixels_.width(); }
+    // The 640x480 part of a wider surface that starts at column `left`, with its palette, pointer images and blend
+    // colours: a popup over a wide screen draws into such a part at its usual coordinates.
+    void take_frame(const Surface& wide, std::int32_t left);
+    void give_frame(Surface& wide, std::int32_t left) const;
 
     [[nodiscard]] render::Framebuffer8& pixels() noexcept { return pixels_; }
     [[nodiscard]] const render::Framebuffer8& pixels() const noexcept { return pixels_; }
@@ -74,6 +83,8 @@ public:
     void fill(std::uint8_t index) noexcept { pixels_.fill(index); }
 
 private:
+    void take_colours(const Surface& from);
+
     render::Framebuffer8 pixels_;
     formats::Vga6Palette palette_{};
     std::shared_ptr<const formats::PaletteEntry> pointer_images_;

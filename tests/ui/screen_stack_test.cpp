@@ -253,3 +253,101 @@ TEST_CASE("screen stack: fade speed 0 applies transitions at once, 200 halves th
     CHECK(fade_ticks(200) < normal * 6 / 10);
     CHECK(fade_ticks(50) > normal * 14 / 10);
 }
+
+namespace {
+// Remembers the last mouse position; an opaque screen paints its surface with 9, every one a pixel of 5 at (10, 20).
+class Probe final : public ui::Screen {
+public:
+    Probe(bool wide, bool opaque) : wide_(wide), opaque_(opaque) {}
+    [[nodiscard]] std::string_view name() const noexcept override { return "probe"; }
+    [[nodiscard]] bool wide() const noexcept override { return wide_; }
+    [[nodiscard]] bool opaque() const noexcept override { return opaque_; }
+    [[nodiscard]] int pointer_cursor(render::Point p) const noexcept override { return p.x == 10 ? 7 : 1; }
+    ui::Transition handle(const ui::InputEvent& e) override {
+        at = e.pos;
+        return ui::Transition::stay();
+    }
+    void draw(ui::Surface& s) override {
+        if (opaque_) {
+            s.fill(9);
+        }
+        drawn = s.width();
+        s.pixels().put({10, 20}, 5);
+        formats::Vga6Palette p = s.palette();
+        p[5] = {1, 2, 3};
+        s.set_palette(p);
+    }
+    render::Point at{};
+    std::int32_t drawn = 0;
+
+private:
+    bool wide_;
+    bool opaque_;
+};
+
+ui::InputEvent press_at(render::Point at) {
+    ui::InputEvent e;
+    e.type = ui::InputEvent::Type::mouse_down;
+    e.pos = at;
+    return e;
+}
+}  // namespace
+
+TEST_CASE("screen stack: a wide screen gets the canvas, popups over it a 640 column frame", "[ui][screens][wide]") {
+    ui::ScreenStack stack;
+    stack.set_canvas_width(855);  // made even
+    auto wide = std::make_unique<Probe>(true, true);
+    Probe* base = wide.get();
+    stack.push(std::move(wide));
+    ui::Surface s;
+    stack.draw(s);
+    CHECK(stack.picture_width() == 854);
+    CHECK(s.width() == 854);
+    CHECK(base->drawn == 854);
+    CHECK(base->canvas_width() == 854);
+    stack.handle(press_at({800, 5}));
+    CHECK(base->at == render::Point{800, 5});
+
+    auto popup = std::make_unique<Probe>(false, false);
+    Probe* p = popup.get();
+    p->set_frame_shift(50);
+    stack.push(std::move(popup));
+    stack.draw(s);
+    CHECK(p->drawn == 640);
+    CHECK(p->frame_x() == 157);  // (854 - 640) / 2 + 50
+    CHECK(s.pixels().at({167, 20}) == 5);
+    CHECK(s.pixels().at({166, 20}) == 9);
+    CHECK(s.pixels().at({853, 479}) == 9);
+    CHECK(s.palette()[5] == formats::Vga6{1, 2, 3});  // what the popup sets reaches the picture
+    stack.handle(press_at({167, 20}));
+    CHECK(p->at == render::Point{10, 20});
+    CHECK(stack.pointer_cursor({167, 20}) == 7);
+
+    stack.set_canvas_width(640);  // the window shrinks while the popup is open
+    CHECK(p->frame_x() == 0);
+    stack.draw(s);
+    CHECK(s.width() == 640);
+    CHECK(base->canvas_width() == 640);
+    stack.set_canvas_width(1120);
+    stack.draw(s);
+    CHECK(s.width() == 1120);
+    CHECK(s.pixels().at({240 + 50 + 10, 20}) == 5);
+
+    // An opaque screen of the usual size above it: the picture is the original's again.
+    auto full = std::make_unique<Probe>(false, true);
+    Probe* f = full.get();
+    stack.push(std::move(full));
+    CHECK(stack.picture_width() == 640);
+    stack.draw(s);
+    CHECK(s.width() == 640);
+    CHECK(f->frame_x() == 0);
+    stack.handle(press_at({10, 20}));
+    CHECK(f->at == render::Point{10, 20});
+}
+
+TEST_CASE("frame position stays inside the canvas", "[ui][wide]") {
+    CHECK(ui::frame_left(640, 100) == 0);
+    CHECK(ui::frame_left(854, 0) == 107);
+    CHECK(ui::frame_left(854, 500) == 214);
+    CHECK(ui::frame_left(854, -500) == 0);
+}

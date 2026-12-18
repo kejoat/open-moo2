@@ -425,6 +425,23 @@ Transition FleetPanel::close() {
     return Transition::pop();
 }
 
+std::optional<std::size_t> FleetPanel::star_under(render::Point at) const {
+    return hooks_.star_at ? hooks_.star_at({at.x + frame_x(), at.y}) : std::nullopt;
+}
+
+bool FleetPanel::move_map(const InputEvent& event) {
+    if (!hooks_.navigate) {
+        return false;
+    }
+    InputEvent e = event;
+    e.pos.x += frame_x();
+    if (!hooks_.navigate(e)) {
+        return false;
+    }
+    hover(std::nullopt);  // the map moved under the pointer
+    return true;
+}
+
 Transition FleetPanel::handle(const InputEvent& event) {
     if (event.type == InputEvent::Type::key_down && event.key == Key::escape) {
         hover(std::nullopt);
@@ -437,11 +454,19 @@ Transition FleetPanel::handle(const InputEvent& event) {
         }
         return Transition::stay();
     }
-    if (event.type == InputEvent::Type::mouse_move) {
-        hover(!in_box(event.pos) && hooks_.star_at ? hooks_.star_at(event.pos) : std::nullopt);
+    const bool left_click = event.type == InputEvent::Type::mouse_down && event.button == MouseButton::left;
+    // Moves and releases always go to the map too: a drag may cross the box.
+    const bool starts_inside =
+        (event.type == InputEvent::Type::mouse_down || event.type == InputEvent::Type::mouse_wheel) &&
+        in_box(event.pos);
+    if (!left_click && !starts_inside && move_map(event)) {
         return Transition::stay();
     }
-    if (event.type == InputEvent::Type::mouse_down && event.button == MouseButton::left) {
+    if (event.type == InputEvent::Type::mouse_move) {
+        hover(!in_box(event.pos) ? star_under(event.pos) : std::nullopt);
+        return Transition::stay();
+    }
+    if (left_click) {
         const render::Point p = event.pos;
         if (in_box(p)) {
             // CLOSE and the extra buttons.
@@ -480,7 +505,10 @@ Transition FleetPanel::handle(const InputEvent& event) {
             }
             return Transition::stay();
         }
-        const auto star = hooks_.star_at ? hooks_.star_at(p) : std::nullopt;
+        const auto star = star_under(p);
+        if (!star && move_map(event)) {
+            return Transition::stay();
+        }
         const std::vector<std::uint16_t> ships = marked_slots();
         if (star && !ships.empty() && view_.own() && hooks_.order) {
             hover(star);

@@ -35,7 +35,13 @@ public:
     void tick();
     // Cursor number the top screen wants at `at` (kPointerNone with no screen).
     [[nodiscard]] int pointer_cursor(render::Point at) const noexcept;
-    // Draws into `surface`; with no screen open it is filled with index 0.
+    // Widescreen: how many columns a wide screen gets (even, at least 640; 640 = the original's screen, the default).
+    // May change at any time, e.g. with the window.
+    void set_canvas_width(std::int32_t columns);
+    // Columns of the picture draw() makes now: the canvas width when the lowest visible screen is wide, else 640. The
+    // mouse positions given to handle() and pointer_cursor() are pixels of that picture.
+    [[nodiscard]] std::int32_t picture_width() const noexcept;
+    // Draws into `surface`, which gets picture_width() columns; with no screen open it is filled with index 0.
     void draw(Surface& surface);
     // The fade of the whole picture: 10 = normal, 9 .. 0 while the old screen fades out, 1 .. 10 while the new one
     // fades in. A step lasts two frames of the original's 70 Hz screen = 1.714 ticks; 10 steps a fade, input is
@@ -51,11 +57,16 @@ public:
 
 private:
     void apply(Transition transition);
+    // Number of the lowest visible screen: the highest opaque one.
+    [[nodiscard]] std::size_t visible_base() const noexcept;
+    void lay_out();
 
     enum class Phase : std::uint8_t { none, out, in };
     [[nodiscard]] std::int32_t fade_step() const noexcept;
 
     std::vector<std::unique_ptr<Screen>> screens_;
+    std::int32_t canvas_width_ = kScreenSize.w;
+    Surface frame_;  // what a popup over a wide screen draws into
     bool quit_ = false;
     Phase phase_ = Phase::none;
     std::int32_t fade_ticks_ = 0;
