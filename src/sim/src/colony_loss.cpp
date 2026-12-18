@@ -924,7 +924,7 @@ void ColonyLoss::rising(int c) {
     while (a[0x16] < 4 && b[0x16] < 4) {
         ground::fight_round(s_.rng, a, b);
     }
-    env_.rising(c, rebel, fighters, a[0x16] < 4);
+    env_.rising(c, rebel, fighters, a[0x16] < 4, col.i8(c, kCoOwner), std::max(0, fighters - bget16(a, 0x10)));
     if (a[0x16] >= 4) {
         return;
     }

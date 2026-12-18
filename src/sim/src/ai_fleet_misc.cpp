@@ -1236,6 +1236,7 @@ int AiFleets::lose_ship_in_flight(int empire) {
     auto& sh = s.ships;
     int lost = -1;
     int count = 0;
+    flight_loss_ = {};
     for (int i = s.num_ships - 1; i >= 0; --i) {
         if (sh.i8(i, kShOwner) == empire && sh.u8(i, kShMode) == 1) {
             ++count;
@@ -1248,6 +1249,10 @@ int AiFleets::lose_ship_in_flight(int empire) {
         return -1;
     }
     const int officer = sh.i16(lost, kShOfficer);
+    flight_loss_.ship = lost;
+    flight_loss_.star = (sh.u16(lost, kShLoc) + 12) & 0xFF;
+    flight_loss_.leader = officer;
+    flight_loss_.fate = 1;
     if (officer != -1) {
         constexpr int kLeaderShip = 0x35, kLeaderTravel = 0x37, kLeaderState = 0x39, kPlLeaderRescue = 0x1CA;
         officer_to_pool(officer);
@@ -1273,8 +1278,10 @@ int AiFleets::lose_ship_in_flight(int empire) {
                 sh.w16(heir, kShOfficer, officer);
                 s.leaders.w8(officer, kLeaderState, 1);
                 s.leaders.w16(officer, kLeaderShip, heir);
+                flight_loss_.fate = 2;
             } else if (!fleet) {
                 officer_dismiss(officer);
+                flight_loss_.fate = 0;
             }
         }
     }

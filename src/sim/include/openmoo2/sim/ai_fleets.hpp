@@ -137,6 +137,16 @@ public:
     // 0x100618: one of the empire's ships in flight is lost (a draw per ship); its leader goes to another ship of the
     // same fleet, to the pool or leaves. Returns the ship slot, -1 when the empire has none in flight.
     int lose_ship_in_flight(int empire);
+    // What the last call lost, for the turn summary (docs/re/turn-reports.md section 4): ship slot or -1, the byte of
+    // its destination, the officer record or -1 and the officer's fate (0 left for good, 1 to the pool, 2 to another
+    // ship of the group).
+    struct FlightLoss {
+        int ship = -1;
+        int star = 0;
+        int leader = -1;
+        int fate = 0;
+    };
+    [[nodiscard]] const FlightLoss& last_flight_loss() const noexcept { return flight_loss_; }
 
     // ---- attack missions (ai_fleet_attack.py) ----
     void attack_fleets(int kind, int x);
@@ -188,6 +198,7 @@ public:
     [[nodiscard]] const std::vector<std::uint8_t>& star_marks() const { return star_marks_; }
 
 private:
+    FlightLoss flight_loss_{};
     // ---- shared helpers (ai_fleets.cpp) ----
     [[nodiscard]] EconomyState& st() { return ai_.state(); }
     // The "no stop" marker of the stop caches: the star slot count (0x48 in the original), never a star.
