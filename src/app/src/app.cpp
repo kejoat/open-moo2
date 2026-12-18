@@ -30,6 +30,7 @@
 #include "game_sound.hpp"
 #include "openmoo2/app/input_script.hpp"
 #include "openmoo2/app/settings_store.hpp"
+#include "openmoo2/app/turn_reports.hpp"
 #include "openmoo2/audio/game_audio.hpp"
 #include "openmoo2/audio/stream.hpp"
 #include "openmoo2/audio/volume_sink.hpp"
@@ -1245,6 +1246,11 @@ ui::Transition turn_prompt(Session& session, ui::GalaxyMapScreen& map) {
         map.set_start_prompt([&session](ui::GalaxyMapScreen& self) { return turn_prompt(session, self); });
         return arrival_report(session, star);
     }
+    if (!session.pending_reports.empty()) {
+        // The reports of the turn (event news and the turn summary's messages), one box after the other.
+        map.set_start_prompt([&session](ui::GalaxyMapScreen& self) { return turn_prompt(session, self); });
+        return next_turn_report(session);
+    }
     if (auto state = save::to_turn_state(*session.save, session.save_name)) {
         const auto questions = sim::colonise_questions(*state, session.viewer);
         if (!questions.empty()) {
@@ -1438,9 +1444,9 @@ void arm_research_prompt(Session& session, ui::Screen& map) {
     if (galaxy == nullptr || !session.save) {
         return;
     }
-    bool pending = false;
+    bool pending = !session.pending_reports.empty();
     if (auto state = save::to_turn_state(*session.save, session.save_name)) {
-        pending = !sim::colonise_questions(*state, session.viewer).empty();
+        pending = pending || !sim::colonise_questions(*state, session.viewer).empty();
     }
     if (!pending) {
         auto research = save::to_research_state(*session.save);
@@ -1629,6 +1635,7 @@ std::string end_turn(Session& session, const sim::TurnHooks& hooks) {
     OPENMOO2_LOG_DEBUG("app", "end check: over={} winner={} current={} players={} mode={} suppress={}", end.over,
                        state->council.winner, state->council.current, state->council.num_players, state->council.mode,
                        state->council.suppress_end);
+    collect_turn_reports(session, *state);
     auto next = std::make_shared<save::SaveFile>(*session.save);
     if (auto err = save::apply_turn_state(*next, *state, session.save_name)) {
         return err->message;

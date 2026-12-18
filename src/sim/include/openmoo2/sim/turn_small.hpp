@@ -116,7 +116,13 @@ void star_blockade_pass(TurnState& state,
 // 16-19 race, 20-23 turns left, 24-25 job) come one turn closer. One that arrives joins the colony when it has room
 // (`race_limit(colony, race)`: the most pops of a race the colony can hold); without room, at a blockaded or closed
 // star, or when the empire has no colony there any more, it is lost.
-void pop_transports_step(TurnState& state, const std::function<int(int colony, int race)>& race_limit);
+//
+// `report(empire, planet, arrived, killed, blockaded)` is called per empire for every planet pops arrived at (highest
+// planet first): `killed` counts those the colony had no room for, `blockaded` is the star's blockade bit for the
+// empire (the settlers' message of docs/re/turn-reports.md section 4). Empty = no report.
+void pop_transports_step(
+    TurnState& state, const std::function<int(int colony, int race)>& race_limit,
+    const std::function<void(int empire, int planet, int arrived, int killed, bool blockaded)>& report = {});
 
 // Step 39: every ship in orbit of an empire takes the best drive the empire knows (`drive[empire]`, the combat speed
 // follows `speed(drive, hull class)`), and every warship at a star where its empire has a colony is repaired and

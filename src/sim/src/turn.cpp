@@ -8,6 +8,7 @@
 #include "openmoo2/sim/building_rules.hpp"
 #include "openmoo2/sim/endgame.hpp"
 #include "openmoo2/sim/tactical_campaign.hpp"
+#include "openmoo2/sim/turn_reports.hpp"
 
 namespace openmoo2::sim {
 namespace {
@@ -76,7 +77,7 @@ const std::array<StepInfo, kTurnStepCount> kSteps = {{
      "treasury income, known-tech cost, research check with the design update inside every gain (the AI design "
      "draws), the cleared new-ship flags of the computer empires, the deficit sale (0xEE0B0) and the empire sums"},
     {32, "star_blockade_pass", K::ported, "blockade marks of the stars and the attitude a blockade costs (#192)"},
-    {33, "pop_transports_step", K::ported, "pops on their way between colonies; the report is not (#192)"},
+    {33, "pop_transports_step", K::ported, "pops on their way between colonies; the report is an effect (#225)"},
     {34, "econ_colony_pass", K::ported, "second pass"},
     {35, "ship_slots_reserve", K::ported, "owner bytes of the free ship slots (#141)"},
     {36, "leader_experience_pass", K::ported, ""},
@@ -133,6 +134,17 @@ struct Ctx {
                     "): " + port + ": " + what;
     }
     void effect(const char* source, std::vector<std::int64_t> v) { ts.effects.push_back({step, source, std::move(v)}); }
+    // A message of the turn summary for one empire (effect "message": empire, kind, priority, bytes 2..7).
+    void message(int empire, const Message& m) {
+        std::vector<std::int64_t> v{empire, m.kind, m.priority};
+        v.insert(v.end(), m.f.begin(), m.f.end());
+        effect("message", std::move(v));
+    }
+    void message_all(const Message& m) {
+        for (int e = ts.num_players - 1; e >= 0; --e) {
+            message(e, m);
+        }
+    }
 };
 
 bool eliminated(const TurnState& ts, int p) {
@@ -1015,7 +1027,14 @@ void apply_event_effect(Ctx& c, const EventEffect& e) {
             with_event_fleets(c, [&v](AiFleets&, ColonyLoss& loss) { loss.destroy_colony(v(0), v(1)); });
             break;
         case EventEffectKind::ship_lost_of:
-            with_event_fleets(c, [&v](AiFleets& fl, ColonyLoss&) { fl.lose_ship_in_flight(v(0)); });
+            with_event_fleets(c, [&v, &c](AiFleets& fl, ColonyLoss&) {
+                fl.lose_ship_in_flight(v(0));
+                const AiFleets::FlightLoss& l = fl.last_flight_loss();
+                for (int e = c.ts.num_players - 1; e >= 0; --e) {
+                    c.message(
+                        e, beast_message(l.ship == -1 ? 0xFFFF : l.ship, l.star, l.leader & 0xFF, l.fate, e == v(0)));
+                }
+            });
             break;
         case EventEffectKind::tech_choices:
         case EventEffectKind::max_pop:
@@ -1403,8 +1422,13 @@ ColonyAttackEnv colony_env(Ctx& c, Ai& ai, AiFleets& fl, EconomyState& st, Colon
     e.message = [&c](int planet, int cause, int leader, int outpost, int owner) {
         c.effect("battles", {11, planet, cause, leader, outpost, owner});
     };
-    e.rising = [&c](int colony, int rebels, int fighters, bool won) {
+    e.rising = [&c](int colony, int rebels, int fighters, bool won, int owner, int lost) {
         c.effect("ground", {colony, rebels, fighters, won ? 1 : 0});
+        // Both empires get the record (the colony's owner and the rebels' empire); the planet is a byte.
+        const int planet = c.ts.colonies.i16(colony, 2) & 0xFF;
+        const Message m = rising_message(planet, rebels, fighters, lost);
+        c.message(owner, m);
+        c.message(rebels, m);
     };
     e.monster_update = [&c](int side, int x, int other) { c.effect("battles", {6, side, x, other}); };
     e.antaran_restock = [&c](int hull) {
@@ -2070,11 +2094,16 @@ TurnReport run_turn(TurnState& ts, const TurnRules& rules, const TurnHooks& hook
                     });
                     break;
                 case kStepPopTransportsStep:
-                    pop_transports_step(ts, [&c](int colony, int race) {
-                        int limit = 0;
-                        with_economy(c, [&](Economy& e) { limit = e.colony_race_max_pop(colony, race); });
-                        return limit;
-                    });
+                    pop_transports_step(
+                        ts,
+                        [&c](int colony, int race) {
+                            int limit = 0;
+                            with_economy(c, [&](Economy& e) { limit = e.colony_race_max_pop(colony, race); });
+                            return limit;
+                        },
+                        [&c](int empire, int planet, int arrived, int killed, bool blockade) {
+                            c.message(empire, settlers_message(planet & 0xFF, arrived, killed, blockade));
+                        });
                     break;
                 case kStepColonyGroundPass:
                     with_fleets(c, [&ts](AiFleets&, ColonyLoss& loss) {

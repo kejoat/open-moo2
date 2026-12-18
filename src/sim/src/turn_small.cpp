@@ -5,6 +5,7 @@
 #include "openmoo2/sim/turn_small.hpp"
 
 #include <algorithm>
+#include <array>
 
 #include "openmoo2/sim/movement.hpp"
 #include "openmoo2/sim/turn.hpp"
@@ -685,6 +686,8 @@ void star_blockade_pass(TurnState& ts, const std::function<void(int, int, int, i
 }
 
 namespace {
+constexpr int kPopPlanets = 256;  // the planet of a transport is a byte
+
 // A pop joins colony `c` (0xFF015). With enough farmers there an arriving farmer becomes a scientist; a pop that can
 // only farm (race 8 and above) instead sends the last farmer of an ordinary race to the laboratories.
 bool pop_arrives(TurnState& ts, int c, std::uint32_t pop, const std::function<int(int, int)>& race_limit) {
@@ -735,13 +738,16 @@ bool pop_arrives(TurnState& ts, int c, std::uint32_t pop, const std::function<in
 }
 }  // namespace
 
-void pop_transports_step(TurnState& ts, const std::function<int(int, int)>& race_limit) {
+void pop_transports_step(TurnState& ts, const std::function<int(int, int)>& race_limit,
+                         const std::function<void(int, int, int, int, bool)>& report) {
     constexpr int kCount = 0x40, kList = 0x42, kClosedBy = 25;
     auto& pl = ts.players;
     const int state = ts.events.u8(kClosedBy, 1);
     const int closed = state == 2 || state == 4 || state == 6 ? ts.events.i16(kClosedBy, 3) : -1;
     for (int p = ts.num_players - 1; p >= 0; --p) {
         int k = 0;
+        std::array<int, kPopPlanets> arrived{}, killed{};
+        bool any = false;
         while (k < pl.i16(p, kCount)) {
             std::uint32_t w = pl.u32(p, kList + 4 * k);
             const std::uint32_t left = (((w >> 20) & 0xF) - 1) & 0xF;
@@ -754,14 +760,28 @@ void pop_transports_step(TurnState& ts, const std::function<int(int, int)>& race
             const int planet = static_cast<int>((w >> 8) & 0xFF);
             const int star = ts.planets.u8(planet, 2);
             const int colony = ts.planets.i16(planet, 0);
+            ++arrived[static_cast<std::size_t>(planet)];
+            any = true;
             if (!bit(ts.stars.u8(star, kStarBlocked), p) && star != closed && colony != -1 &&
                 ts.colonies.u8(colony, 6) == 0 && ts.colonies.i8(colony, 0) == p) {
-                static_cast<void>(pop_arrives(ts, colony, w, race_limit));
+                if (!pop_arrives(ts, colony, w, race_limit)) {
+                    ++killed[static_cast<std::size_t>(planet)];
+                }
             }
             const int count = pl.i16(p, kCount) - 1;
             pl.w16(p, kCount, count);
             for (int i = k; i < count; ++i) {
                 pl.w32(p, kList + 4 * i, pl.u32(p, kList + 4 * (i + 1)));
+            }
+        }
+        // One message per planet that pops arrived at, highest planet first (docs/re/turn-reports.md section 4).
+        if (any && report) {
+            for (int planet = kPopPlanets - 1; planet >= 0; --planet) {
+                const auto i = static_cast<std::size_t>(planet);
+                if (arrived[i] != 0) {
+                    const int star = ts.planets.u8(planet, 2);
+                    report(p, planet, arrived[i], killed[i], bit(ts.stars.u8(star, kStarBlocked), p));
+                }
             }
         }
     }
