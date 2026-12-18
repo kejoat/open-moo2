@@ -40,15 +40,18 @@ formats  picture/palette/font/LBX decoders, RLE runs, PNG
 
 ## Presentation
 
-The stack always draws one 640x480 screen. The app puts it into the presentation canvas:
+The stack draws one 640x480 screen; only a wide screen (`Screen::wide()`, the galaxy map) gets more columns, and only
+in a widescreen window of Modern ([`widescreen.md`](widescreen.md)). The app puts the picture into the presentation
+canvas:
 
 - **Classic** (`--classic`): the canvas is the 640x480 screen; the window shows it at the largest whole-number factor.
   This is the reference for pixel comparisons with the original.
 - **Modern** (default): the canvas follows the window (whole-number zoom, ADR 0004); presentation level 1 = the
-  640x480 screen centred, bars index 0. Level 2 (the galaxy map using the extra width) needs the map to draw a wider
-  window and is a later step.
+  640x480 screen centred, bars index 0. Level 2 (`widescreen` setting, on by default, #164): the canvas is 480 rows high
+  and as wide as the window allows, the galaxy map uses all of it, a darkened star field surrounds every other screen.
 
-`--snap PATH` writes the 640x480 screen (not the canvas) as PNG when the program ends, in both modes.
+`--snap PATH` writes the 640x480 screen (not the canvas) as PNG when the program ends, in both modes; with
+`--canvas-width` the whole canvas.
 
 ## Simulation and presentation
 
@@ -200,7 +203,7 @@ Data-gated tests `tests/ui/audience_screen_data_test.cpp` (`OPENMOO2_AUDIENCE_CA
   names, #74). Open: the panel readouts and buttons, the highlighted-name variant; the pointer is done (#84):
   Classic draws the original's cursor pictures, see [`../re/mouse-pointer.md`](../re/mouse-pointer.md).
 - Animations need the original's timing (main-screen frame rate): black holes, star twinkling, palette cycling.
-- Modern presentation level 2 for the galaxy map.
+- Presentation level 2 for further screens (lists, colony screen).
 
 ## Data folder, logging and save sanity checks (#65)
 

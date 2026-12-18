@@ -19,6 +19,12 @@ openmoo2 --headless --mute --skip-intro --load SAVE1.GAM --data DIR \
   keeps the pointer out of the screen picture. It needs the screen to have pointer images (a screen with the player's
   palette data; the data-free test picture has none) and no pointer is drawn before the first mouse event. It works in
   Modern too (the picture is the 640x480 screen either way).
+- `--canvas-width N` (#164, Modern only; even, 640..1280): the picture is N columns wide, as in a widescreen window
+  ([`../design/widescreen.md`](../design/widescreen.md)). Snapshots are then N x 480 pictures of everything the window
+  shows (the wide map, or a 640x480 screen with the star field beside it), and **script positions are pixels of that
+  picture**: on a 640x480 screen add (N - 640) / 2 to its own x. `--canvas-width window` takes the size from
+  `--window WxH` and the widescreen setting (e.g. 960x540 for 1920x1080) instead. Without the option everything stays at
+  640x480, whatever the setting says.
 - A tick is the number of the main-loop frame (0 = the first). A headless run takes exactly one screen-clock tick per
   frame, so a run is reproducible (no real time involved). Within a tick the events run in file order, before the
   tick and the drawing of that frame.
@@ -34,7 +40,7 @@ One command per line, `#` starts a comment, blank lines are ignored.
 | Line | Meaning |
 |---|---|
 | `at <tick> key <name>` | key press; `<name>`: `escape enter backspace tab space left right up down page_up page_down home end`, `f1`..`f12`, a lower-case letter or a digit; prefix `shift+` `ctrl+` `alt+` allowed |
-| `at <tick> click <x> <y> [button]` | mouse move, press and release at the pixel; `x` 0..639, `y` 0..479; button `left` (default), `right`, `middle` |
+| `at <tick> click <x> <y> [button]` | mouse move, press and release at the pixel; `x` 0..639 (up to N - 1 with `--canvas-width N`), `y` 0..479; button `left` (default), `right`, `middle` |
 | `at <tick> move <x> <y>` | move the mouse only (hover) |
 | `at <tick> wheel <x> <y> <rows>` | mouse wheel at the pixel (#197): positive rows scroll up, negative down, 1..100 rows |
 

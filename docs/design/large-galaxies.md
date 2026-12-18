@@ -24,7 +24,7 @@ original are limits of the port too, unless a step lifts them. "Where" names the
 | Ships | 500 slots | ship table; the AI tables per ship (strengths 8 x u16 per ship, `ship_turns` [ship][star], the defence lists); the ship slot cap of turn step 35 (`turn.ship_slot_cap`) |
 | Leaders | 67 records (the player's leader file) | fixed by the data |
 | Players | 8 empires | **bytes with one bit per empire** in star records (+0x33 explored, +0x38 colonised, +0x39, +0x3B/+0x3C, +0x41) and in the AI range masks; per-empire arrays of 8 in the player record (treaties +0x627, contacts +0x584, AI bookkeeping +0x7E4, +0x7F6, +0x837), in the star record (+0x42 eight bytes, +0x54 eight words) and in the AI tables; the ship owner byte uses 8 and up for the special owners (8 the invaders, 9 the guardian, 10..14 monsters); the message queue (100 records split between the empires); the council; the eight banner colours of the player's data (fleet icons, star name colours) and the screens that show one row per empire (races, council) |
-| Map size | extent up to 1518 x 1200 galaxy units; the whole map is 506 x 400 pixels at the scales 10, 15, 20, 30; sprite steps 0..3 | galaxy block of the save (u16 fields); the generator's pixel constants (506 x 400 map, the 640 x 480 shuffles of the nebula placement, the fallback placement 393 x 341); the map screen (no zoom or scroll yet in the remake: it shows the whole galaxy) |
+| Map size | extent up to 1518 x 1200 galaxy units; the whole map is 506 x 400 pixels at the scales 10, 15, 20, 30; sprite steps 0..3 | galaxy block of the save (u16 fields); the generator's pixel constants (506 x 400 map, the 640 x 480 shuffles of the nebula placement, the fallback placement 393 x 341); the map screen (the remake can zoom and scroll since #164, [`widescreen.md`](widescreen.md)) |
 | Save | the original's file is always 208,000 bytes | Classic plays with that file, so **Classic and the export to the original refuse anything larger**; the Remake save format has free slot counts per table and record layout versions ([`remake-save.md`](remake-save.md)) |
 
 ## What may be raised, and to what
@@ -88,7 +88,7 @@ save stores the tables with their slot counts (`from_original_save` cuts them at
 scales 14/21/28/42 and the larger extents only for such a game.
 
 **Map**: the map shows the whole galaxy at the larger scale with the smallest sprites. Star names can come closer than in
-the original (placed for the row's scale, drawn at 1.4 times that scale): zoom and scroll are step 2.
+the original (placed for the row's scale, drawn at 1.4 times that scale): zooming in ([`widescreen.md`](widescreen.md)) separates them.
 
 **Tests** (`tests/save/large_galaxy_test.cpp`, no game data): the option and its registry entry; the dimensions with and
 without the option; every size with two seeds (star count, extent, distinct positions, homes, the same seed without the
@@ -99,7 +99,6 @@ and tables, data-gated) and the turn parity test run unchanged.
 
 ## Open for the owner
 
-- Step 2: a numeric star count (for example 1x, 1.5x, 2x, 3x) on a Remake new game row instead of the boolean option,
-  and zoom and scroll on the galaxy map.
+- Step 2: a numeric star count (for example 1x, 1.5x, 2x, 3x) on a Remake new game row instead of the boolean option.
 - Step 4: how many players (the proposal is up to 16) and which colours the extra empires get (the player's data has
   eight banner colours).
