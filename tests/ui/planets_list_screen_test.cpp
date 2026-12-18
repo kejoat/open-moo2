@@ -239,3 +239,19 @@ TEST_CASE("planets list: the click that closes a warning box scans the star unde
     CHECK(screen.state().warning_open);
     CHECK(screen.state().scanned_star == 7);
 }
+
+TEST_CASE("planets list: the wheel scrolls by rows and stops at the ends (#234)", "[ui][planets][comforts]") {
+    ui::PlanetsListScreen screen(crowd(12), std::make_shared<ui::PlanetsListArt>());
+    ui::InputEvent wheel;
+    wheel.type = ui::InputEvent::Type::mouse_wheel;
+    wheel.pos = {300, 200};
+    wheel.wheel = 100;
+    screen.handle(wheel);
+    CHECK(screen.state().first == 0);
+    wheel.wheel = -2;
+    screen.handle(wheel);
+    CHECK(screen.state().first == 2);
+    wheel.wheel = -100;
+    screen.handle(wheel);
+    CHECK(screen.state().first == 12 - ui::kPlanetRows);
+}

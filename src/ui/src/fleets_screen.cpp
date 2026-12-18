@@ -335,6 +335,12 @@ Transition FleetsScreen::tick() {
 }
 
 Transition FleetsScreen::handle(const InputEvent& event) {
+    if (event.type == InputEvent::Type::mouse_wheel) {
+        const auto ships = static_cast<std::int32_t>(ships_in(view_, state_));
+        const std::int32_t rows = (ships + kFleetsGridColumns - 1) / kFleetsGridColumns;
+        state_.first_row = std::clamp(state_.first_row - event.wheel, 0, std::max(rows - kFleetsGridRows, 0));
+        return Transition::stay();
+    }
     if (event.type == InputEvent::Type::key_down) {
         if (event.key == Key::escape || event.key == Key::enter) {
             return Transition::pop();

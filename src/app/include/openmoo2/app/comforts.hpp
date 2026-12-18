@@ -67,6 +67,8 @@ public:
 
     // True when the key press was a comfort's key; the screens must not get it then.
     bool key(const ui::InputEvent& event);
+    // True when a wheel event must not reach the screens: a list of the original while `wheel_lists` is off.
+    [[nodiscard]] bool blocks_wheel(const ui::InputEvent& event);
     // One step of the screen clock, after the stack's.
     void tick();
     // Draws the message over the finished picture.
