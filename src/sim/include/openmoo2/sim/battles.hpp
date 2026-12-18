@@ -16,6 +16,7 @@
 #include <vector>
 
 #include "openmoo2/sim/combat_rules.hpp"
+#include "openmoo2/sim/combat_summary.hpp"
 #include "openmoo2/sim/design_rules.hpp"
 #include "openmoo2/sim/economy.hpp"
 
@@ -70,6 +71,13 @@ struct BattleEnv {
         return std::pair<int, int>{-1, -1};
     };
     std::function<int(int defender, int star)> monster_popup = [](int, int) { return -1; };
+    // A battle is about to start in which the human is the defender (single player, a battle that really happens: the
+    // original's "attacks" popup, shown before the fight whatever its kind): attacker, defender, colony slot (-1 none),
+    // star.
+    std::function<void(int attacker, int defender, int colony, int star)> attacked = [](int, int, int, int) {};
+    // After an auto-resolve battle (Tactical Combat off or no human side) with a human side: the report of the battle,
+    // as the original's end-of-combat box shows it.
+    std::function<void(const BattleFight&, int result)> auto_battle_done = [](const BattleFight&, int) {};
     // the battle: the auto-resolve routine (Tactical Combat off, or no human side) and the tactical battle; both
     // return the 16-bit result of the original's routine (> 0 the attacker won, < 0 the defender, 0 nobody)
     std::function<int(const BattleFight&)> strategic = [](const BattleFight&) { return 0; };
@@ -185,6 +193,8 @@ struct CampaignCombatEnv {
     // Antaran counters, the defender's net
     std::function<void(int colony, int kind)> building_lost = [](int, int) {};
     std::function<void(int a, int b, int star, int flags, int result)> message = [](int, int, int, int, int) {};
+    // The counts of the end-of-combat report (combat.hpp CombatSummary), from the same place as `message`.
+    std::function<void(const CombatSummary&)> summary = [](const CombatSummary&) {};
     std::function<void(int colony)> destroy_colony = [](int) {};
     std::function<void(int side, int x, int other)> monster = [](int, int, int) {};
     std::function<void(int hull, bool defence)> antaran = [](int, bool) {};

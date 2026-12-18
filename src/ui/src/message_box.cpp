@@ -143,20 +143,17 @@ void draw_confirm_box(Surface& surface, const ConfirmBoxArt& art, const render::
                        style.font);
 }
 
-void draw_notice_box(Surface& surface, const NoticeBoxArt& art, const render::FontSet& fonts, std::string_view text,
-                     std::uint8_t text_base) {
+std::array<std::uint8_t, formats::kFontColourSlots> notice_text_ramp(const NoticeBoxArt& art, const Surface& surface,
+                                                                     std::uint8_t text_base) {
+    return text_ramp(make_picture_remap(art.palette, surface.palette()), text_base);
+}
+
+NoticeLayout draw_notice_frame(Surface& surface, const NoticeBoxArt& art, std::int32_t text_height,
+                               std::int32_t close_shift) {
     surface.clear_clip();
     const Remap remap = make_picture_remap(art.palette, surface.palette());
-    render::ParagraphStyle style;
-    style.font = kNoticeFont;
-    style.colours[0] = text_ramp(remap, text_base);
-    style.outline_style = 0;
-    // Standard printing of font 3 (spacing 2 after every glyph, the space included), lines centred in the box.
-    const render::ParagraphLayout layout = render::layout_paragraph(fonts, style, text, kNoticeTextWidth);
-    const std::int32_t pitch = layout.pitch;
-    // The box is sized for lines x pitch - 1 pixels of text.
-    const std::int32_t text_height = static_cast<std::int32_t>(layout.lines.size()) * pitch - 1;
-    const NoticeLayout geo = notice_layout(text_height);
+    NoticeLayout geo = notice_layout(text_height);
+    geo.close_at.y += close_shift;
     // The interior is a three-row pattern of dark greys (the original fills it with three colour bytes of its screen
     // group; the remake picks the closest colours of the screen palette to the ones captured over the colonies list).
     {
@@ -185,6 +182,23 @@ void draw_notice_box(Surface& surface, const NoticeBoxArt& art, const render::Fo
     if (art.close[0]) {
         surface.draw(remapped_sprite(*art.close[0], remap), geo.close_at);
     }
+    return geo;
+}
+
+void draw_notice_box(Surface& surface, const NoticeBoxArt& art, const render::FontSet& fonts, std::string_view text,
+                     std::uint8_t text_base) {
+    surface.clear_clip();
+    const Remap remap = make_picture_remap(art.palette, surface.palette());
+    render::ParagraphStyle style;
+    style.font = kNoticeFont;
+    style.colours[0] = text_ramp(remap, text_base);
+    style.outline_style = 0;
+    // Standard printing of font 3 (spacing 2 after every glyph, the space included), lines centred in the box.
+    const render::ParagraphLayout layout = render::layout_paragraph(fonts, style, text, kNoticeTextWidth);
+    const std::int32_t pitch = layout.pitch;
+    // The box is sized for lines x pitch - 1 pixels of text.
+    const std::int32_t text_height = static_cast<std::int32_t>(layout.lines.size()) * pitch - 1;
+    const NoticeLayout geo = draw_notice_frame(surface, art, text_height);
     // The lines are left aligned; the block sits centred (by its widest line) in the box's 362 pixels from x + 8.
     std::int32_t widest = 0;
     render::TextStyle ts;

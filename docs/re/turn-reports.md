@@ -231,3 +231,29 @@ and monster slots in state 4 or 5, the supernova and others when the step ended 
 same stories, same order, in all five saves compared. An injected pirate slot (kind 14, state 6, a star as target) makes the original's program end during the turn (no
 game creates such a slot this way; not investigated); the remake shows the story of the ended pirates there.
 
+
+## 7. A human defender: the attack popup and the combat report (#226)
+
+Static (decompiled routines of the per-battle caller, the popup, the report builder) and *verified* in the running original
+2026-12-18 (edited save with hostile computer fleets at human stars, Tactical Combat off, both target dialogs closed).
+
+- **Popup** (warning box, `WARNING.LBX` 0, the red-lit picture, any click closes): shown **before** the fight whenever the human is
+  the *defender* of a battle that really happens (single player; the battle's early-out "no ships and no colony" comes first), for
+  every kind of fight and whether or not the human has ships there. One line from E strings: attacker side (a player: "%s fleet" with
+  the race, E 0x3A; sides 8..14 E 0x1FF, 0x202, 0x9F..0xA3, other 0xA4), defender (a player: E 0x46 with the race; otherwise E 0xA5),
+  and the place: with a colony the format E 0x30 (planet name), without E 0x31 (star name). The sim hook is `TurnHooks::battle_attacked`
+  (`BattleEnv::attacked`, called from `BattleSearch::dispatch`).
+- **Report** (notice box frame with CLOSE): after an **auto-resolve** battle with a human on either side (never after a tactical one,
+  which has its own screens): title = KENTEXT1 message 18 + place, two side names (races), column headings (messages 19 / 20),
+  one row per hull class 0..5 with records on either side (plural class name = tech name 551 + class; counts at start and killed,
+  a dash for 0), a row for a base record (hull class above 5, singular name 542 + class, defender columns), a row per colony
+  defence present at the start (bits 1, 2, 8, 4 in that order = buildings 26, 27, 47, 42, name 295 + id; killed = bit gone at the
+  end), then two blank lines and the result (messages 21 attacker, 22 defender, 23 nobody won). The layout is the original's text
+  codes (x 35 / 255 for the names, 0 and +25 / 227 and +21 for the headings, 18 / 80 / name 120 / 250 / 312 for the rows, line pitch 15).
+  Pixel positions of every text equal the captured box (title, names, headings, two rows, result); frame pattern colours and the CLOSE
+  button were compared by eye only. The sim hook is `TurnHooks::battle_summary` (`CombatSummary`, filled in `Combat::strategic_combat`
+  where the end message is made; `BattleEnv::auto_battle_done`).
+- **Not shown** (logged as a warning, nothing guessed): a report whose side is a non-player (the original prints literals of its
+  program, not in the player's data) and both notices at the extra star (its name is such a literal too).
+- Order at the human's end: target dialogs -> popup -> (fight) -> report -> the other reports of the turn. The box 0x3FDAA is what
+  shows the report; it has no further visible output (*hypothesis*: the same routine only clears the screen after it).

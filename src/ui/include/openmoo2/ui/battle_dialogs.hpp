@@ -28,6 +28,71 @@
 
 namespace openmoo2::ui {
 
+// ---- the popup that names an attacker (issue #226)
+// --------------------------------------------------------------------- The red-lit warning box over the galaxy map
+// before a battle in which the human is the defender; any click or key closes it.
+class AttackNoticeScreen final : public Screen {
+public:
+    // The box picture is remapped to the palette of the screen it is drawn on, so it is loaded at the first draw.
+    AttackNoticeScreen(Assets* assets, std::shared_ptr<const render::FontSet> fonts, std::string text);
+    [[nodiscard]] std::string_view name() const noexcept override { return "battle-attacked"; }
+    [[nodiscard]] bool opaque() const noexcept override { return false; }
+    Transition handle(const InputEvent& event) override;
+    Transition tick() override;
+    void draw(Surface& surface) override;
+
+private:
+    Assets* assets_ = nullptr;  // the session's, outlives the screen
+    std::shared_ptr<const WarningBoxArt> art_{};
+    std::shared_ptr<const render::FontSet> fonts_;
+    std::string text_;
+    std::uint32_t ticks_ = 0;
+    bool failed_ = false;
+};
+
+// ---- the report after an auto-resolve battle
+// ----------------------------------------------------------------------------
+struct CombatReportRow {
+    std::string name{};  // the hull class (plural) or the colony defence / base
+    std::string attacker_start{}, attacker_killed{}, defender_start{}, defender_killed{};  // a number or the dash
+};
+struct CombatReport {
+    std::string title{};  // "Combat at <place>"
+    std::string attacker{}, defender{};
+    std::string start{}, killed{};  // the column headings
+    std::vector<CombatReportRow> rows{};
+    std::string result{};
+};
+
+// The lines of the box in the original's layout: each text with its x offset (from the text area's left edge, 150) or
+// an advance behind the previous text of the line, and its line (pitch 15).
+struct CombatReportText {
+    std::string text{};
+    int line = 0;
+    int x = 0;
+    bool relative = false;  // x is added to the end of the previous text of the line
+    bool centred = false;   // the result line
+};
+[[nodiscard]] std::vector<CombatReportText> combat_report_texts(const CombatReport& report);
+
+inline constexpr std::int32_t kCombatReportLinePitch = 15;
+inline constexpr std::int32_t kCombatReportTextLeft = 150;
+
+class CombatReportScreen final : public Screen {
+public:
+    CombatReportScreen(std::shared_ptr<const NoticeBoxArt> art, std::shared_ptr<const render::FontSet> fonts,
+                       CombatReport report);
+    [[nodiscard]] std::string_view name() const noexcept override { return "combat-report"; }
+    [[nodiscard]] bool opaque() const noexcept override { return false; }
+    Transition handle(const InputEvent& event) override;
+    void draw(Surface& surface) override;
+
+private:
+    std::shared_ptr<const NoticeBoxArt> art_;
+    std::shared_ptr<const render::FontSet> fonts_;
+    CombatReport report_;
+};
+
 // ---- which fleet or colony to attack ----------------------------------------------------------------------------
 struct TargetPick {
     enum class Kind : std::uint8_t { none, planet, fleet };

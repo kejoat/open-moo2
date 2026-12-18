@@ -149,6 +149,14 @@ private:
     std::uint8_t text_base_ = kNoticeTextBase;
 };
 
+// The box without text (its frame, the interior pattern and the CLOSE button) for a text of `text_height` pixels, and
+// the text ramp of a box on `surface`'s palette: what a screen that prints its own lines in the box needs.
+NoticeLayout draw_notice_frame(Surface& surface, const NoticeBoxArt& art, std::int32_t text_height,
+                               std::int32_t close_shift = 0);
+[[nodiscard]] std::array<std::uint8_t, formats::kFontColourSlots> notice_text_ramp(const NoticeBoxArt& art,
+                                                                                   const Surface& surface,
+                                                                                   std::uint8_t text_base);
+
 // Draws the boxes without a screen (tests, comparison with captures): `palette` is what the box is drawn over.
 void draw_confirm_box(Surface& surface, const ConfirmBoxArt& art, const render::FontSet& fonts, std::string_view text,
                       std::uint8_t text_base = kConfirmTextBase);
