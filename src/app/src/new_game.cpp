@@ -4,6 +4,7 @@
 // docs/re/new-game.md).
 #include "openmoo2/sim/new_game.hpp"
 
+#include <algorithm>
 #include <array>
 #include <chrono>
 #include <filesystem>
@@ -77,6 +78,8 @@ Expected<save::NewGameStateInput, std::string> state_input(Session& session, con
         return Unexpected<std::string>{pool.error()};
     }
     in.leader_pool = std::move(*pool);
+    const auto& chosen = session.new_game_rule_options;
+    in.post_warp_start = std::find(chosen.begin(), chosen.end(), "opt.newgame.post_warp_start") != chosen.end();
     in.new_game = &session.rules->new_game;
     in.research = &session.rules->research;
     in.design = &session.rules->design;

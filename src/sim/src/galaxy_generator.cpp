@@ -31,8 +31,12 @@ GalaxyOptions galaxy_options_from(const std::vector<std::string>& enabled) {
     o.no_space_monsters = on("opt.galaxy.no_space_monsters");
     o.rich_neighbour_planet = on("opt.galaxy.rich_neighbour_planet");
     o.richer_home_systems = on("opt.galaxy.richer_home_systems");
+    o.star_cluster = on("opt.galaxy.star_cluster");
     o.double_stars = on("opt.galaxy.double_stars");
     o.home_planet_minimum = on("fix.galaxy.home_planet_minimum");
+    o.distinct_nebula_kinds = on("fix.galaxy.nebula_kind_repeat");
+    o.fix_generator_quirks = on("fix.galaxy.generator_quirks");
+    o.fix_advanced_start_lists = on("fix.newgame.advanced_start_lists");
     return o;
 }
 
@@ -47,6 +51,14 @@ GalaxyDimensions galaxy_dimensions(const GalaxyRules& rules, std::uint8_t size, 
     d.scale = row[5];
     d.whole_scale = d.scale;
     d.planet_limit = rules.planet_limit;
+    const bool cluster = options.star_cluster && size > 0;  // the smallest size has no smaller map
+    if (cluster) {
+        const auto& smaller = rules.size.at((size < kGalaxySizes ? size : kGalaxySizes - 1) - 1U);
+        d.extent_x = smaller[3];
+        d.extent_y = smaller[4];
+        d.whole_scale = smaller[5];
+        d.scale = smaller[5] * 3 / 4;
+    }
     if (options.double_stars) {
         // Twice the stars on 1.96 times the area: both sides and the whole-map scale grow by 1.4 (10/15/20/30 become
         // 14/21/28/42), the grid gets about 1.41 times the columns and as many rows as the stars need. Placement keeps
@@ -54,7 +66,7 @@ GalaxyDimensions galaxy_dimensions(const GalaxyRules& rules, std::uint8_t size, 
         d.stars *= 2;
         d.extent_x = d.extent_x * 14 / 10;
         d.extent_y = d.extent_y * 14 / 10;
-        d.whole_scale = d.scale * 14 / 10;
+        d.whole_scale = d.whole_scale * 14 / 10;
         d.cols = (d.cols * 1414 + 999) / 1000;
         d.rows = (d.stars + d.cols - 1) / d.cols;
         d.planet_limit *= 2;
@@ -63,7 +75,7 @@ GalaxyDimensions galaxy_dimensions(const GalaxyRules& rules, std::uint8_t size, 
     // map is its extent at the placement scale.
     d.map_width = 506;
     d.map_height = 400;
-    if (options.double_stars && d.scale > 0) {
+    if ((options.double_stars || cluster) && d.scale > 0) {
         d.map_width = d.extent_x * 10 / d.scale;
         d.map_height = d.extent_y * 10 / d.scale;
     }
@@ -592,7 +604,12 @@ private:
         const int count = static_cast<int>(nebulae_.size());
         std::vector<int> kinds;
         for (int i = 0; i < count; ++i) {
-            kinds.push_back(rnd(12) - 1);
+            int kind = rnd(12) - 1;
+            while (cfg_.options.distinct_nebula_kinds && i < 12 &&
+                   std::find(kinds.begin(), kinds.end(), kind) != kinds.end()) {
+                kind = rnd(12) - 1;  // the original's own check reads an array nothing has filled and never rejects
+            }
+            kinds.push_back(kind);
         }
         int margin = 20;
         const int dx_min = margin + px(165);
@@ -1640,6 +1657,9 @@ private:
                 continue;
             }
             const int home = pget(home_p, P_STAR);
+            if (cfg_.options.fix_generator_quirks) {
+                non_food.clear();
+            }
             bool found = false;
             int nearest = 999;
             int empty_star = -1;
@@ -1692,6 +1712,9 @@ private:
                     result = empty_star;
                 } else if (near_star > -1) {
                     const int saved_count = bodies_used_;
+                    if (non_food.empty() && cfg_.options.fix_generator_quirks) {
+                        continue;  // no body near this home can be changed (the original takes one of another home)
+                    }
                     if (non_food.empty()) {
                         throw GenError("no body can become a food planet near star " + std::to_string(home));
                     }
@@ -1864,10 +1887,10 @@ private:
                 continue;
             }
             // quirk: the body index is used as an orbit slot of its star; beyond the star table the original reads
-            // whatever follows it in memory (taken as empty here, hypothesis)
+            // whatever follows it in memory (taken as empty here, hypothesis). Fix: the body itself.
             const std::size_t off = uz(star * kStarRec + S_ORBITS + 2 * idx);
-            int o = -1;
-            if (off + 2 <= table) {
+            int o = cfg_.options.fix_generator_quirks ? idx : -1;
+            if (!cfg_.options.fix_generator_quirks && off + 2 <= table) {
                 o = static_cast<std::int16_t>(static_cast<std::uint16_t>(stars_[off] | (stars_[off + 1] << 8)));
             }
             if (o <= -1 || copy.at(uz(o * kPlanetRec + P_KIND)) == KIND_GAS_GIANT) {
@@ -2027,6 +2050,9 @@ private:
             }
         }
         const int sel = s16(adv_[uz(p)].selected);
+        if (sel == 0 && cfg_.options.fix_advanced_start_lists) {
+            return 0;  // the original divides by zero here
+        }
         if (sel == 0) {
             throw GenError("advanced start: an empire without a chosen planet is averaged");
         }
@@ -2041,6 +2067,9 @@ private:
         for (int p = 0; p < n_pl; ++p) {
             AdvEmpire& a = adv_[uz(p)];
             const int home = pget(home_planets_[uz(p)], P_STAR);
+            if (cfg_.options.fix_advanced_start_lists) {
+                far = 0;  // the original keeps the largest value of the empires before
+            }
             for (int k = 1; k < star_slots_; ++k) {
                 far = std::max(far, adv_dist_[uz(home)][uz(k)]);
             }
@@ -2090,10 +2119,12 @@ private:
                 r.flag = v[1];
                 r.extra = v[2];
             }
-            // sort the whole table by worth, best first, with the original's sort (element size 10: pivot in place)
+            // sort the whole table by worth, best first, with the original's sort (element size 10: pivot in place);
+            // the unused and stale records take part and can push listed ones out. Fix: the listed records only.
+            const std::size_t listed = cfg_.options.fix_advanced_start_lists ? uz(a.count) : a.recs.size();
             std::vector<Pair> keys;
-            keys.reserve(a.recs.size());
-            for (std::size_t i = 0; i < a.recs.size(); ++i) {
+            keys.reserve(listed);
+            for (std::size_t i = 0; i < listed; ++i) {
                 keys.emplace_back(a.recs[i].worth, static_cast<int>(i));
             }
             watcom_qsort(
@@ -2107,6 +2138,7 @@ private:
             for (const auto& [w, i] : keys) {
                 sorted.push_back(a.recs[uz(i)]);
             }
+            sorted.insert(sorted.end(), a.recs.begin() + static_cast<std::ptrdiff_t>(listed), a.recs.end());
             a.recs = std::move(sorted);
         }
     }
@@ -2149,6 +2181,7 @@ private:
         for (;;) {
             std::array<int, 8> chosen{};
             chosen.fill(-1);
+            const std::vector<int> owners = adv_owner_;
             adv_build();
             for (int k = 0; k < R.advanced.order_swaps; ++k) {  // shuffle of the 8 order slots
                 const int u = rnd(8) - 1;
@@ -2196,7 +2229,12 @@ private:
                 }
             } else {
                 for (int p = 0; p < n_pl; ++p) {  // quirk: the list index is used as a planet number
-                    if (chosen[uz(p)] > -1 && chosen[uz(p)] < planet_slots_) {
+                    if (cfg_.options.fix_advanced_start_lists) {
+                        if (chosen[uz(p)] > -1) {
+                            adv_flag_[uz(adv_[uz(p)].recs[uz(chosen[uz(p)])].planet)] = -1;
+                            adv_owner_ = owners;
+                        }
+                    } else if (chosen[uz(p)] > -1 && chosen[uz(p)] < planet_slots_) {
                         adv_flag_[uz(chosen[uz(p)])] = -1;
                     }
                 }
@@ -2352,8 +2390,11 @@ private:
         if (n <= 0) {
             return;
         }
-        const std::int64_t far =
-            static_cast<std::int64_t>(px(ext_x_)) * px(ext_x_) + static_cast<std::int64_t>(px(ext_y_)) * px(ext_y_);
+        // The map's diagonal in pixels is compared with distances in galaxy units: on a larger map the monsters keep
+        // a smaller part of it between them. Fix: in units.
+        const std::int64_t wide = cfg_.options.fix_generator_quirks ? ext_x_ : px(ext_x_);
+        const std::int64_t high = cfg_.options.fix_generator_quirks ? ext_y_ : px(ext_y_);
+        const std::int64_t far = wide * wide + high * high;
         std::vector<int> free(uz(star_total_), 0);
         for (int s = 0; s < star_total_; ++s) {
             if (sget(s, S_SPECIAL) == SPECIAL_ORION || is_food_world(s)) {

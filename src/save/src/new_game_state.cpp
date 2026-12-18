@@ -65,6 +65,13 @@ constexpr int kLKind = 0x23, kLCommon = 0x26, kLSpecial = 0x2A, kLTrait = 0x2E, 
 // The six start fields of the research set-up (docs/re/research.md section 2).
 constexpr std::array<int, 6> kStartFields{29, 55, 22, 57, 28, 23};
 
+// The technologies of the post-warp start (opt.newgame.post_warp_start, numeric ids): the first five only with
+// Tactical Combat on. Then the states of four research fields (3 done, 2 can be researched).
+constexpr std::array<int, 5> kPostWarpTactical{56, 20, 192, 25, 82};
+constexpr std::array<int, 23> kPostWarp{13,  13,  22, 132, 26, 179, 71, 72, 51,  191, 163, 46,
+                                        122, 155, 61, 87,  70, 73,  33, 57, 104, 180, 181};
+constexpr std::array<std::pair<int, int>, 4> kPostWarpFields{{{3, 3}, {4, 3}, {20, 2}, {21, 3}}};
+
 // Points of the 54 leader skills for the hire value (docs/re/leaders.md section 9; entries 2 and 3 depend on the kind).
 constexpr std::array<int, 54> kSkillPoints{2, 4, 3, 6, 1, 2, 3, 6, 2, 4, 2, 4, 3, 6, 3, 6, 3, 6,
                                            2, 4, 4, 8, 1, 2, 3, 6, 2, 4, 1, 2, 1, 2, 2, 4, 3, 6,
@@ -156,6 +163,11 @@ public:
         }
         star_marks();
         economy();
+        if (in_.post_warp_start && in_.settings.tech_level == 1) {
+            post_warp();
+            designs();
+            economy();
+        }
         return flatten();
     }
 
@@ -390,6 +402,42 @@ private:
                 if (!research.complete_field(p, field, 0)) {
                     break;
                 }
+            }
+            for (int b = 0; b < 3; ++b) {
+                rs.players.w8(p, kPTarget + b, 0);  // no research target, no gain flag at the start
+            }
+        }
+        es_.players = rs.players;
+        rng_ = rs.rng;
+    }
+
+    // opt.newgame.post_warp_start: what 1.40b23 does at the end of a new game with its extra start level, an average
+    // start whose empires also know every technology up to 250 research points (docs/re/fixes-140b23.md).
+    void post_warp() {
+        sim::ResearchState rs;
+        rs.players = es_.players;
+        rs.num_players = players();
+        rs.options.tactical_combat_off = in_.settings.tactical_combat ? 0 : 1;
+        rs.options.invader_attacks = in_.settings.antarans ? 1 : 0;
+        rs.options.civilization_level = in_.settings.tech_level;
+        rs.options.difficulty = in_.settings.difficulty;
+        rs.options.stardate_x10 = in_.new_game->start_stardate_x10;
+        rs.rng = rng_;
+        sim::Research research(rs, *in_.research);
+        const auto learn = [&](const auto& techs) {
+            for (int p = 0; p < players(); ++p) {
+                for (const int app : techs) {
+                    (void)research.gain_app(p, app);  // false only for a field chain that loops (no shipped table)
+                }
+            }
+        };
+        if (in_.settings.tactical_combat) {
+            learn(kPostWarpTactical);
+        }
+        learn(kPostWarp);
+        for (int p = 0; p < players(); ++p) {
+            for (const auto& [field, state] : kPostWarpFields) {
+                rs.players.w8(p, kPArea + field, static_cast<std::uint32_t>(state));
             }
             for (int b = 0; b < 3; ++b) {
                 rs.players.w8(p, kPTarget + b, 0);  // no research target, no gain flag at the start

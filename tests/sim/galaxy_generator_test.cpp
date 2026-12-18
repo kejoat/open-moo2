@@ -434,3 +434,169 @@ TEST_CASE("fix.galaxy.home_planet_minimum: every home system gets at least 2 pla
     CHECK(deficient > 0);  // the 1.31 rule does leave a home system below 2 planets: the option, not the seed, fixes it
     CHECK(same > 0);       // and the rule leaves galaxies alone where the 1.31 attempts already reach 2
 }
+
+// ---- generator fixes (#239): off = the original's slips, on = what was meant
+// ------------------------------------------
+
+TEST_CASE("galaxy fixes: no two nebulae look the same", "[galaxy][fixes]") {
+    const auto rules = classic_rules();
+    const auto in = synthetic_inputs();
+    int repeats = 0;
+    for (std::uint32_t seed = 1; seed <= 20; ++seed) {
+        auto s = settings(seed * 7919U, 3, 4);
+        const auto kinds_repeat = [&] {
+            const auto g = sim::generate_galaxy(rules, in, s);
+            REQUIRE(g.has_value());
+            std::set<int> kinds;
+            for (const auto& n : g->nebulae) {
+                kinds.insert(n.kind);
+            }
+            return kinds.size() != g->nebulae.size();
+        };
+        repeats += kinds_repeat() ? 1 : 0;
+        s.options.distinct_nebula_kinds = true;
+        CHECK_FALSE(kinds_repeat());
+    }
+    CHECK(repeats > 0);
+}
+
+TEST_CASE("galaxy fixes: the food world of a home lies near that home", "[galaxy][fixes]") {
+    const auto rules = classic_rules();
+    const auto in = synthetic_inputs();
+    std::array<int, 2> far{};
+    for (std::uint32_t seed = 1; seed <= 80; ++seed) {
+        auto s = settings(seed * 104729U, static_cast<std::uint8_t>(seed % 4), 8);
+        s.age = 0;
+        for (const bool fix : {false, true}) {
+            s.options.fix_generator_quirks = fix;
+            const auto g = sim::generate_galaxy(rules, in, s);
+            if (!g) {
+                FAIL(g.error());
+            }
+            for (std::size_t p = 0; p < g->food_worlds.size(); ++p) {
+                if (g->food_worlds[p] < 0 || g->home_planets[p] < 0) {
+                    continue;
+                }
+                const auto& food = g->stars[static_cast<std::size_t>(g->food_worlds[p])];
+                const auto& home = g->stars[g->planets[static_cast<std::size_t>(g->home_planets[p])].star];
+                const int dx = food.x - home.x;
+                const int dy = food.y - home.y;
+                const int reach = 30 * rules.home_food_parsecs;
+                far[fix ? 1 : 0] += dx * dx + dy * dy > reach * reach ? 1 : 0;
+            }
+        }
+    }
+    INFO(far[0] << " / " << far[1]);
+    CHECK(far[0] > 0);
+    CHECK(far[1] == 0);
+}
+
+TEST_CASE("galaxy fixes: monsters keep their distance on a larger map", "[galaxy][fixes]") {
+    const auto rules = classic_rules();
+    const auto in = synthetic_inputs();
+    std::array<long long, 2> nearest{};
+    std::array<int, 2> count{};
+    for (std::uint32_t seed = 1; seed <= 12; ++seed) {
+        auto s = settings(seed * 15485863U, 3, 3);
+        s.difficulty = 4;
+        for (const bool fix : {false, true}) {
+            s.options.fix_generator_quirks = fix;
+            const auto g = sim::generate_galaxy(rules, in, s);
+            REQUIRE(g.has_value());
+            long long best = -1;
+            for (std::size_t a = 0; a < g->monster_list.size(); ++a) {
+                for (std::size_t b = a + 1; b < g->monster_list.size(); ++b) {
+                    if (g->monster_list[a].second == 9 || g->monster_list[b].second == 9) {
+                        continue;  // the guardian has its fixed star
+                    }
+                    const auto& u = g->stars[static_cast<std::size_t>(g->monster_list[a].first)];
+                    const auto& v = g->stars[static_cast<std::size_t>(g->monster_list[b].first)];
+                    const long long d2 = 1LL * (u.x - v.x) * (u.x - v.x) + 1LL * (u.y - v.y) * (u.y - v.y);
+                    best = best < 0 ? d2 : std::min(best, d2);
+                }
+            }
+            if (best >= 0) {
+                nearest[fix ? 1 : 0] += best;
+                ++count[fix ? 1 : 0];
+            }
+        }
+    }
+    INFO(nearest[0] << "/" << count[0] << " " << nearest[1] << "/" << count[1]);
+    REQUIRE(count[0] > 0);
+    REQUIRE(count[1] > 0);
+    CHECK(nearest[1] / count[1] > nearest[0] / count[0]);
+}
+
+TEST_CASE("galaxy fixes: every empire of an advanced start gets the same number of colonies", "[galaxy][fixes]") {
+    auto rules = classic_rules();
+    rules.advanced.reach_percent = 25;  // a short reach: empires run out of planets in the middle of a round
+    rules.advanced.near_parsecs = 2;
+    const auto in = synthetic_inputs();
+    std::array<int, 2> uneven{};
+    std::array<int, 2> failed{};
+    for (std::uint32_t seed = 1; seed <= 80; ++seed) {
+        auto s =
+            settings(seed * 32452843U, static_cast<std::uint8_t>(seed % 4), static_cast<std::uint8_t>(2 + seed % 7));
+        s.tech = 2;
+        for (const bool fix : {false, true}) {
+            s.options.fix_advanced_start_lists = fix;
+            const auto g = sim::generate_galaxy(rules, in, s);
+            if (!g) {
+                ++failed[fix ? 1 : 0];
+                continue;
+            }
+            std::array<int, 8> n{};
+            std::set<int> planets;
+            for (const auto& [owner, planet] : g->colonies) {
+                ++n[static_cast<std::size_t>(owner)];
+                planets.insert(planet);
+            }
+            CHECK(planets.size() == g->colonies.size());
+            for (std::size_t p = 1; p < s.players; ++p) {
+                if (n[p] != n[0]) {
+                    ++uneven[fix ? 1 : 0];
+                    break;
+                }
+            }
+        }
+    }
+    INFO("uneven " << uneven[0] << " / " << uneven[1] << ", failed " << failed[0] << " / " << failed[1]);
+    CHECK(uneven[0] > 0);
+    CHECK(uneven[1] == 0);
+    CHECK(failed[1] == 0);
+}
+
+TEST_CASE("galaxy options: a star cluster puts the stars on the next smaller map", "[galaxy][options]") {
+    const auto rules = classic_rules();
+    const auto in = synthetic_inputs();
+    sim::GalaxyOptions on;
+    on.star_cluster = true;
+    CHECK(sim::galaxy_dimensions(rules, 0, on) == sim::galaxy_dimensions(rules, 0, {}));
+    for (std::uint8_t size = 1; size < 4; ++size) {
+        const auto d = sim::galaxy_dimensions(rules, size, on);
+        const auto smaller = sim::galaxy_dimensions(rules, static_cast<std::uint8_t>(size - 1), {});
+        CHECK(d.stars == rules.size[size][0]);
+        CHECK(d.extent_x == smaller.extent_x);
+        CHECK(d.extent_y == smaller.extent_y);
+        CHECK(d.whole_scale == smaller.whole_scale);
+        CHECK(d.scale < smaller.scale);
+        for (std::uint32_t seed = 1; seed <= 12; ++seed) {
+            auto s = settings(seed * 49979687U, size, 8);
+            s.options = on;
+            const auto g = sim::generate_galaxy(rules, in, s);
+            if (!g) {
+                FAIL(g.error());
+            }
+            CHECK(g->stars.size() == static_cast<std::size_t>(d.stars));
+            std::set<std::pair<int, int>> spots;
+            for (const auto& st : g->stars) {
+                CHECK((st.x >= 0 && st.x <= d.extent_x && st.y >= 0 && st.y <= d.extent_y));
+                spots.emplace(st.x, st.y);
+            }
+            CHECK(spots.size() == g->stars.size());
+            CHECK(std::count(g->home_planets.begin(), g->home_planets.end(), -1) == 0);
+        }
+    }
+    CHECK(sim::galaxy_dimensions(rules, 3, on).scale == 15);  // the values of 1.40b23's cluster
+    CHECK(sim::galaxy_dimensions(rules, 3, on).whole_scale == 20);
+}
