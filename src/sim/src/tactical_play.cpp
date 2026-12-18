@@ -159,6 +159,20 @@ int TacticalBattle::fire_ship(int i, int dx, int dy, int t, int x, int y, int fl
     }
     int acted = 0;
     int done = 0;
+    // The beam animation (0xa8197), not the fire loop, takes the units hit off the stack, all slots together; so with
+    // the effects off a beam leaves the stack as it is (Q17).
+    std::array<int, 8> beam_kills{};
+    const auto apply_beam_kills = [&] {
+        for (int& kills : beam_kills) {
+            if (kills > 0) {
+                stacks().w16(t, mf::count, stacks().i16(t, mf::count) - kills);
+                if (stacks().i16(t, mf::count) <= 0) {
+                    kill_missile(t);
+                }
+            }
+            kills = 0;
+        }
+    };
     pre_weapon_specials(i, t, flag);
     bool ok = false;
     if (flag == 1 || !c_.in_stasis(t)) {
@@ -194,6 +208,9 @@ int TacticalBattle::fire_ship(int i, int dx, int dy, int t, int x, int y, int fl
                         } else if (completely_on_screen(t) == 0) {
                             snap_view(S.u8(t, sf::grid_x), S.u8(t, sf::grid_y));
                         }
+                    }
+                    if (kind != 0) {
+                        apply_beam_kills();  // the beams fired so far are shown first
                     }
                     int more = 1;
                     while (done == 0 && S.u8(i, slot_off(k, sf::w_shots)) != 0 && more == 1 && !stopped()) {
@@ -254,11 +271,15 @@ int TacticalBattle::fire_ship(int i, int dx, int dy, int t, int x, int y, int fl
                     if (S.u8(i, sf::cloak_state) == 7) {
                         S.w8(i, sf::cloak_state, 6);
                     }
+                    if (kind == 0 && flag != 0 && fx) {
+                        beam_kills.at(static_cast<std::size_t>(k)) = total;
+                    }
                 }
             }
             ++k;
         }
     }
+    apply_beam_kills();
     const int dead = s16(c_.is_dead(i));
     if (dead > 0) {
         destroy_ship(i, dx, dy, dead);

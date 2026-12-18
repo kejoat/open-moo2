@@ -60,6 +60,7 @@ const TurnRules& rules() {
 struct ColonyBattle {
     TacticalState state;
     EffectPictures pictures;
+    TacticalOptions options;
 
     explicit ColonyBattle(const std::vector<int>& buildings) {
         const auto file = parse_tactical_state(tactical_cases::kBattles[0].state);
@@ -92,7 +93,7 @@ struct ColonyBattle {
         c.ships.w8(0, sf::weapon(1, sf::w_count), 6);
     }
 
-    TacticalBattle battle() { return {state, rules().combat, rules().tactical, pictures, TacticalOptions{}}; }
+    TacticalBattle battle() { return {state, rules().combat, rules().tactical, pictures, options}; }
     [[nodiscard]] int weapon(int k) const { return state.combat.ships.u16(0, sf::weapon(k, sf::w_id)); }
     [[nodiscard]] int building(int b) const { return state.combat.colony_tab.u8(kColony, kBuildings + b); }
 };
@@ -358,4 +359,37 @@ TEST_CASE("tactical battle: the sphere weapon defends a ship only where it stand
     TacticalTestAccess::point_defence(tb, 1, 0, 0);
     CHECK(tb.unsupported().empty());
     CHECK(S.u8(1, sf::weapon(0, sf::w_shots)) == 0);
+}
+
+// Q17: the beam animation takes the units hit off a stack; without it (effects off) the original's beams kill nobody.
+TEST_CASE("tactical battle: beams kill units of a stack only with the effects on", "[sim]") {
+    constexpr int kDefenceBeam = 4;  // modifier bit of a defence mount
+    const auto units_left = [](int effects, int units, bool fix) {
+        SphereBattle b;
+        RecordTable& S = b.state.combat.ships;
+        b.options.screen_independent_rules = fix;
+        b.state.effects = effects;
+        b.state.fast_forward = 0;
+        S.w16(1, sf::beam_attack, 500);  // every shot hits
+        for (int k = 0; k < 2; ++k) {
+            S.w16(1, sf::weapon(k, sf::w_id), kBeam);
+            S.w16(1, sf::weapon(k, sf::w_mods), kDefenceBeam);
+            S.w8(1, sf::weapon(k, sf::w_count), 3);
+            S.w8(1, sf::weapon(k, sf::w_shots), 3);
+            S.w8(1, sf::weapon(k, sf::w_arc), 0xF);
+            S.w16(1, sf::weapon(k, sf::w_ammo), -1);
+            S.w8(1, sf::weapon(k, sf::w_state), 1);
+        }
+        b.stack(0, kMissile, b.state.combat.defender_player, 1, units, 210, 200);
+        auto tb = b.battle();
+        TacticalTestAccess::point_defence(tb, 1, 0, 0);
+        CHECK(tb.unsupported().empty());
+        return b.state.combat.stacks.i16(0, mf::count);
+    };
+    CHECK(units_left(0, 100, false) == 100);
+    const int left = units_left(1, 100, false);
+    CHECK(left < 100);
+    CHECK(left > 0);
+    CHECK(units_left(0, 100, true) == left);
+    CHECK(units_left(1, 1, false) == 0);
 }

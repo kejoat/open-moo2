@@ -20,7 +20,8 @@ disassembly), not yet checked one routine at a time. *Hypothesis* = a guess.
 - **Reference executor** (`original/tools/oracle/tactical_ref.py`): maps the dump 1:1 into Unicorn and runs the round loop
   of the combat routine (section 2; a dozen calls, written in Python) with every routine it calls running as original
   code. Replaced by no-ops: drawing, page flips, frame updates, the input poll (nothing pressed), the AUTO toggle (AUTO
-  stays on), sounds, the mouse pictures, picture drawing and the beam effect. The picture loader (0x127c27) is a
+  stays on), sounds, the mouse pictures, picture drawing and the beam effect at a ship (at a stack it runs, because it
+  takes the units off the stack, section 14). The picture loader (0x127c27) is a
   stand-in that writes only the 16-byte header of the asked picture (width, height, frame count) from the player's own
   installed data (`original/install`, local only) into the buffer: the explosion animation reads its frame count there
   (section 9). Both sides get the AUTO flag at the start
@@ -608,6 +609,15 @@ ship does not fly; a shortened move flies to the new end. The step word becomes 
 
 **Point defence at a stack** (`combat_point_defence_fire` 0x36c9c, combat.md 7) runs as checked by the combat oracle;
 it asks the sphere weapon's safety test (0x27f9f) for every slot but uses the answer only for weapon 13 (section 16).
+
+**Beams at a stack** (*verified* 2026-12-19 in the running original, then in the oracle): the fire loop 0x38b5e never
+changes the stack's count. Every beam slot ends as soon as its own hits reach the count, and its hits go into a list.
+The beam animation (`tactical_beam_effect` 0xa8197) plays the list and takes the hits of each entry off the count; a
+stack without units is removed (0x3bc80, which gives the stacks aimed at it a new target). It runs after the last slot,
+or before the first shot of a slot that is no beam; several beam slots of one ship therefore all aim at the full stack.
+With the effects off or while fast forwarding there is no animation and the count stays
+([`original-bugs.md`](original-bugs.md) Q17). Reference cases made before 2026-12-19 replaced the animation by a no-op
+and are wrong wherever a beam met a stack.
 
 **The planet slot** (colony battles): its hits and the bombs (`combat_planet_damage`, `combat_planet_salvo`, combat.md
 7a) as checked by the combat oracle. The loss of a defence kind (0x3a19e) and the hits on the colony with the effects on (0xdd2f2, through

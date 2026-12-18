@@ -55,6 +55,7 @@ from oracle.emu import Oracle, OracleError  # noqa: E402
 from oracle.fleet_harness import MEMMOVE_SEGMENT_OPS, mutate_fleets  # noqa: E402
 from oracle.save_state import TABLES, TAIL, TAIL_START, SaveState  # noqa: E402
 from oracle.tactical_ref import NOOP as TACTICAL_NOOP  # noqa: E402
+from oracle.tactical_ref import skip_ship_beams  # noqa: E402
 from oracle import tactical_setup_ref  # noqa: E402
 from oracle.tactical_setup_ref import NOOP as SETUP_NOOP  # noqa: E402
 
@@ -179,6 +180,7 @@ class Runner:
                 if a not in NOOP and a not in LOGGED and a not in (F_HEAP_MARK, F_HEAP_RELEASE, F_PICTURE,
                                                                    tactical_setup_ref.SCREEN_REBUILD):
                     self._const(a, 0)
+            skip_ship_beams(o)
             for a, code in tactical_setup_ref.SCREEN_REBUILD_STUBS.items():
                 o.write(a, code)
             self._const(F_GLASS, self.dummy)
