@@ -21,14 +21,13 @@ constexpr std::array<RuleOptionDef, 4> kTest{kA, kB, kC, kD};
 
 }  // namespace
 
-TEST_CASE("rule options: the built-in registry is well formed, stubs refuse", "[sim][rules]") {
+TEST_CASE("rule options: the built-in registry is well formed and has no stubs", "[sim][rules]") {
     const auto reg = rule_option_registry();
     CHECK(check_registry(reg).empty());
     CHECK(reg.size() >= 30);
-    // These fixes (incl. the two tactical battle fixes) and the map generator options (opt.galaxy.*) have code so far;
-    // every other entry is a stub (ADR 0006: enabling needs the verified Classic behaviour and the rule).
     const std::vector<std::string> recommended_fixes{"fix.colony.repeat_cancel_after_purchase",
                                                      "fix.combat.immobile_ship_end",
+                                                     "fix.combat.out_of_range_reads",
                                                      "fix.design.miniaturization_loop",
                                                      "fix.fleets.chain_bounds",
                                                      "fix.fleets.consumed_ship_revive",
@@ -41,20 +40,28 @@ TEST_CASE("rule options: the built-in registry is well formed, stubs refuse", "[
                                                      "fix.ui.no_last_race_button_multiplayer",
                                                      "fix.ui.race_selection_custom_button",
                                                      "fix.ui.redraw_bounds_checks"};
-    // Remake "Recommended" = every implemented fix; the two rule changes 7 and 8 (economy step, home planets) are not
+    // Remake "Recommended" = every fix; those that change the results of play are not
     // Classic "Recommended" (they change the results of every game) but are in "All".
-    const std::vector<std::string> implemented_fixes{"fix.colony.repeat_cancel_after_purchase",
+    const std::vector<std::string> implemented_fixes{"fix.ai.colony_worth_flags",
+                                                     "fix.colony.repeat_cancel_after_purchase",
+                                                     "fix.combat.damage_quirks",
                                                      "fix.combat.explosion_draws",
                                                      "fix.combat.immobile_ship_end",
+                                                     "fix.combat.out_of_range_reads",
                                                      "fix.combat.screen_independent_rules",
                                                      "fix.design.miniaturization_loop",
+                                                     "fix.design.tech_of_player_zero",
                                                      "fix.economy.job_memory",
                                                      "fix.fleets.chain_bounds",
                                                      "fix.fleets.consumed_ship_revive",
+                                                     "fix.galaxy.generator_quirks",
                                                      "fix.galaxy.home_planet_minimum",
+                                                     "fix.galaxy.nebula_kind_repeat",
                                                      "fix.invaders.tables_in_save",
+                                                     "fix.newgame.advanced_start_lists",
                                                      "fix.popup.colony_ship_count",
                                                      "fix.research.ai_pick_nothing_finishable",
+                                                     "fix.research.ai_quirks",
                                                      "fix.research.chain_self_loop",
                                                      "fix.specials.claimed_system_keeps_planets",
                                                      "fix.turn.economy_step_first",
@@ -70,10 +77,9 @@ TEST_CASE("rule options: the built-in registry is well formed, stubs refuse", "[
     for (const auto& d : reg) {
         const bool listed =
             std::find(implemented_fixes.begin(), implemented_fixes.end(), d.id) != implemented_fixes.end();
-        CHECK((d.implemented ==
-               (listed || d.id.starts_with("opt.galaxy.") || d.id == "opt.view.cloaked_ships_stay_hidden" ||
-                d.id == "opt.tech.cloak_expires_for_all_players" ||
-                d.id == "opt.combat.special_destroys_with_initiative")));
+        // Every entry does something: no stub is left (#228, #239).
+        CHECK(d.implemented);
+        CHECK((listed || d.id.starts_with("opt.")));
     }
     for (const RuleMode m : {RuleMode::classic, RuleMode::remake}) {
         CHECK(preset_options(reg, m, RulePreset::none).empty());
@@ -82,9 +88,6 @@ TEST_CASE("rule options: the built-in registry is well formed, stubs refuse", "[
         CHECK(preset_options(reg, m, RulePreset::recommended) ==
               (m == RuleMode::classic ? recommended_fixes : remake_recommended));
         CHECK(validate_rule_options(reg, m, implemented_fixes));
-        const auto r = validate_rule_options(reg, m, {"fix.combat.damage_quirks"});
-        REQUIRE_FALSE(r);
-        CHECK(r.error().find("not implemented yet") != std::string::npos);
     }
     CHECK(preset_options(reg, RuleMode::classic, RulePreset::all) == implemented_fixes);
     // The map generator options are game setup, not enhancements: in no preset, but selectable in Remake only.
@@ -101,6 +104,10 @@ TEST_CASE("rule options: the built-in registry is well formed, stubs refuse", "[
         {"opt.combat.special_destroys_with_initiative", "opt.tech.cloak_expires_for_all_players"}));
     CHECK_FALSE(validate_rule_options(reg, RuleMode::classic, {"opt.combat.special_destroys_with_initiative"}));
     CHECK_FALSE(validate_rule_options(reg, RuleMode::classic, {"opt.tech.cloak_expires_for_all_players"}));
+    // A switch without any effect is not offered (#239): entries whose bug no game can reach are gone.
+    for (const char* gone : {"fix.combat.zero_hp_stack", "fix.movement.endless_trip", "fix.events.victim_none"}) {
+        CHECK(find_rule_option(reg, gone) == nullptr);
+    }
     // Rule changes are not offered in Classic.
     CHECK(validate_rule_options(reg, RuleMode::classic, {"opt.view.cloaked_ships_stay_hidden"})
               .error()

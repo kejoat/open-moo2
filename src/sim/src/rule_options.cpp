@@ -14,30 +14,28 @@ constexpr auto O = RuleOptionKind::opt;
 
 // Sorted by id. An entry is a stub (implemented = false) until the Classic behaviour it changes is verified in the
 // running original and the rule is written (ADR 0006). Source of the list: open-decisions 0.1 (owner, 2026-12-15).
-constexpr std::array<RuleOptionDef, 51> kRegistry{{
-    {"fix.ai.colony_job_loop", F, true, false, "AI colony job loop limit", "Begrenzung der KI-Kolonie-Schleife",
-     "1.31: five loops that move population between farming, work and science have no iteration limit and can hang. "
-     "Fix: they end after a limit.",
-     "1.31: Fünf Schleifen, die Bevölkerung zwischen Landwirtschaft, Arbeit und Forschung verschieben, haben keine "
-     "Grenze und können hängen. Fix: Sie enden nach einer Grenze."},
-    {"fix.ai.colony_worth_flags", F, false, false, "AI colony worth uses the asked empire",
-     "KI-Kolonie-Bewertung des gefragten Imperiums",
-     "1.31: some flags of the AI colony worth are read from the colony's dominant race, not the empire asked. Fix: the "
-     "asked empire is used. Changes AI choices.",
-     "1.31: Manche Flags der KI-Kolonie-Bewertung werden von der Hauptrasse der Kolonie gelesen, nicht vom gefragten "
-     "Imperium. Fix: das gefragte Imperium. Ändert KI-Entscheidungen."},
+constexpr std::array<RuleOptionDef, 42> kRegistry{{
+    {"fix.ai.colony_worth_flags", F, false, true, "AI rates colonies with its own traits",
+     "KI bewertet Kolonien mit eigenen Merkmalen",
+     "1.31: an AI rates a colony with the food, water and gravity traits of the colonists, not its own, and picks "
+     "defence buildings with the costs and the danger mark of another colony. Fix: its own traits and the right "
+     "colony. Changes AI play.",
+     "1.31: Die KI bewertet eine Kolonie mit den Nahrungs-, Wasser- und Schwerkraft-Merkmalen der Kolonisten "
+     "statt den eigenen und wählt Abwehranlagen mit Kosten und Gefahrenmarke einer anderen Kolonie. Fix: eigene "
+     "Merkmale, richtige Kolonie. Ändert das KI-Spiel."},
     {"fix.colony.repeat_cancel_after_purchase", F, true, true, "No money from cancelled repeat builds",
      "Kein Geld aus abgebrochenen Wiederholungsbauten",
      "1.31: cancelling the repeat of an item bought this turn keeps the money as stored production. Fix: no production "
      "from it. The order for such a queue is refused.",
      "1.31: Wird die Wiederholung eines in diesem Zug gekauften Postens abgebrochen, bleibt das Geld als Produktion. "
      "Fix: keine Produktion daraus. Der Befehl für eine solche Warteschlange wird abgelehnt."},
-    {"fix.combat.damage_quirks", F, false, false, "Combat damage quirks", "Kampfschaden-Eigenheiten",
-     "1.31: several combat rules misbehave (a special tested on the wrong record, extra structure damage applied "
-     "twice, a dropped defence bonus and others). Fix: they follow the intended rules. Changes battle results.",
-     "1.31: Mehrere Kampfregeln verhalten sich falsch (eine Spezialfähigkeit am falschen Datensatz geprüft, doppelter "
-     "Strukturschaden, ein verworfener Verteidigungsbonus u. a.). Fix: Sie folgen den beabsichtigten Regeln. Ändert "
-     "Kampfergebnisse."},
+    {"fix.combat.damage_quirks", F, false, true, "Combat damage slips", "Schadensfehler im Kampf",
+     "1.31: a ship's evasion special can save a missile, structure-breaking weapons do their extra damage twice, "
+     "faster missiles are no harder to hit, and in quick battles a ship goes on firing at a destroyed target. "
+     "Fix: none of this. Changes battles.",
+     "1.31: Das Ausweich-Extra eines Schiffs kann eine Rakete retten, strukturbrechende Waffen machen ihren "
+     "Zusatzschaden doppelt, schnellere Raketen sind nicht schwerer zu treffen, und in Schnellkämpfen feuert ein "
+     "Schiff weiter auf ein zerstörtes Ziel. Fix: nichts davon. Ändert Kämpfe."},
     {"fix.combat.explosion_draws", F, false, true, "Explosions without random draws",
      "Explosionen ohne Zufallsziehungen",
      "1.31: with the combat effects on, the explosion of a ship shakes the ships near it with draws from the game's "
@@ -55,17 +53,12 @@ constexpr std::array<RuleOptionDef, 51> kRegistry{{
      "1.31: Am Ende eines Kampfes wird der Antrieb jedes Schiffs repariert, bis es sich bewegen kann; bei einem Schiff "
      "ohne Kampfgeschwindigkeit oder einem, das noch von feindlichen Strahlen gehalten wird, hängt das Spiel. Fix: Die "
      "Strahlen lassen los, und ein solches Schiff behält seinen Antrieb, wie er ist."},
-    {"fix.combat.no_weapon_result", F, true, false, "Defined result when no weapon fires",
-     "Definiertes Ergebnis ohne feuernde Waffe",
-     "1.31: the ship fire loop returns an unset value when no weapon slot held a weapon. Fix: a defined result "
-     "(nothing fired).",
-     "1.31: Die Schiffs-Feuerschleife liefert einen ungesetzten Wert, wenn kein Waffenplatz eine Waffe hielt. Fix: ein "
-     "definiertes Ergebnis (nichts gefeuert)."},
-    {"fix.combat.out_of_range_reads", F, true, false, "No out-of-range combat reads",
-     "Keine Lesezugriffe außerhalb des Bereichs im Kampf",
-     "1.31: combat reads the record just before a table when an owner is -1 or 255. Fix: such reads are skipped.",
-     "1.31: Der Kampf liest den Datensatz vor einer Tabelle, wenn ein Besitzer -1 oder 255 ist. Fix: Solche "
-     "Lesezugriffe entfallen."},
+    {"fix.combat.out_of_range_reads", F, true, true, "Ground battery shots are not lost",
+     "Schüsse der Bodenbatterie gehen nicht verloren",
+     "1.31: in a quick battle the big ground battery finds no target when every attacker is already too badly "
+     "damaged; its four shots are lost. Fix: they hit an attacker. Changes such battles.",
+     "1.31: Im Schnellkampf findet die große Bodenbatterie kein Ziel, wenn alle Angreifer schon zu stark "
+     "beschädigt sind; ihre vier Schüsse gehen verloren. Fix: Sie treffen einen Angreifer. Ändert solche Kämpfe."},
     {"fix.combat.screen_independent_rules", F, false, true, "Combat rules independent of the screen",
      "Kampfregeln unabhängig vom Bildschirm",
      "1.31: weapon arcs, explosions, the retreat flight and the losses of missiles and fighters to beams apply only "
@@ -77,37 +70,18 @@ constexpr std::array<RuleOptionDef, 51> kRegistry{{
      "Verschieben der Ansicht gibt die Felder eines zerstörten Schiffs für den nächsten Zug des Computerspielers frei. "
      "Fix: Es gelten immer die Regeln mit Effekten, und die Felder werden nach jedem zerstörten Schiff frei. Ändert "
      "Kampfergebnisse."},
-    {"fix.combat.self_following_stack", F, true, false, "Stack that follows itself", "Stapel, der sich selbst folgt",
-     "1.31: a combat stack whose target is itself never returns from the move routine. Fix: it is given a sensible "
-     "move.",
-     "1.31: Ein Kampfstapel, dessen Ziel er selbst ist, verlässt die Bewegungsroutine nie. Fix: Er bekommt eine "
-     "sinnvolle Bewegung."},
-    {"fix.combat.unreachable_faults", F, true, false, "Guard unreachable combat faults",
-     "Absicherung unerreichbarer Kampffehler",
-     "1.31: a few combat divides and table reads fail with unusual data (crew level above 4, zero divisors). Fix: they "
-     "are guarded. No effect on valid games.",
-     "1.31: Einige Kampfdivisionen und Tabellenzugriffe schlagen bei ungewöhnlichen Daten fehl (Besatzungsstufe über "
-     "4, Nullteiler). Fix: Sie sind abgesichert. Keine Wirkung in gültigen Spielen."},
-    {"fix.combat.zero_hp_stack", F, true, false, "Stack with 0 hit points", "Stapel mit 0 Trefferpunkten",
-     "1.31: a stack whose unit has 0 hit points never leaves the damage loop. Fix: the loop ends.",
-     "1.31: Ein Stapel, dessen Einheit 0 Trefferpunkte hat, verlässt die Schadensschleife nie. Fix: Die Schleife "
-     "endet."},
-    {"fix.council.candidate_unset", F, true, false, "Defined council candidate", "Definierter Ratskandidat",
-     "1.31: the second council candidate keeps an old (at the first meeting unset) value when nobody qualifies. Fix: a "
-     "defined value.",
-     "1.31: Der zweite Ratskandidat behält einen alten (beim ersten Treffen ungesetzten) Wert, wenn sich niemand "
-     "qualifiziert. Fix: ein definierter Wert."},
     {"fix.design.miniaturization_loop", F, true, true, "Miniaturization chain loop",
      "Schleife der Miniaturisierungskette",
      "1.31: a ship design that asks for the self-linked research field never leaves the miniaturization chain. Fix: "
      "the chain ends.",
      "1.31: Ein Schiffsentwurf, der das auf sich selbst verweisende Forschungsfeld verlangt, verlässt die "
      "Miniaturisierungskette nie. Fix: Die Kette endet."},
-    {"fix.design.tech_of_player_zero", F, false, false, "Ship design uses the right empire",
-     "Schiffsentwurf nutzt das richtige Imperium",
-     "1.31: ship design always uses the technologies of empire 0. Fix: the given empire's. Changes AI designs.",
-     "1.31: Der Schiffsentwurf nutzt immer die Technologien von Imperium 0. Fix: die des angegebenen Imperiums. Ändert "
-     "KI-Entwürfe."},
+    {"fix.design.tech_of_player_zero", F, false, true, "AI ship design uses the right technologies",
+     "KI-Schiffsentwurf mit den richtigen Technologien",
+     "1.31: some steps of the AI's ship design always look at the first player's technologies. Fix: at the AI's "
+     "own, or at its rival's where the step is about the rival. Changes AI designs.",
+     "1.31: Einige Schritte des KI-Schiffsentwurfs sehen immer auf die Technologien des ersten Spielers. Fix: auf "
+     "die eigenen der KI, oder auf die des Rivalen, wo es um ihn geht. Ändert KI-Entwürfe."},
     {"fix.economy.job_memory", F, false, true, "Colony output without remembered job values",
      "Kolonieertrag ohne gemerkte Arbeitswerte",
      "1.31: the job values per race of the last calculated colony are remembered until another colony comes, so a "
@@ -118,10 +92,6 @@ constexpr std::array<RuleOptionDef, 51> kRegistry{{
      "eine Kolonie, die gleich nach einer Änderung neu berechnet wird (Gebäudeverkauf bei Defizit, Ereignis ändert "
      "Mineralien), erzeugt daher noch mit den alten Werten. Fix: Jede Berechnung nutzt die aktuellen Werte. Ändert "
      "den Kolonieertrag in diesen Zügen."},
-    {"fix.events.victim_none", F, true, false, "Random event without victim", "Zufallsereignis ohne Opfer",
-     "1.31: the victim picker removes a stale entry when no empire is in the population range. Fix: no event happens.",
-     "1.31: Die Opferwahl entfernt einen veralteten Eintrag, wenn kein Imperium im Bevölkerungsbereich liegt. Fix: Es "
-     "findet kein Ereignis statt."},
     {"fix.fleets.chain_bounds", F, true, true, "Fleet icon chain bounds", "Grenzen der Flottensymbolkette",
      "1.31: the fleet icon chain walk can run past a garbage head and crash the fleet screen. Fix: the walk is "
      "bounds-checked. Every list walk of the remake is bounds-checked anyway: no effect beyond the menu.",
@@ -137,17 +107,13 @@ constexpr std::array<RuleOptionDef, 51> kRegistry{{
      "weiterfliegen. Fix: Es ist verbraucht. Der Nachbau liest für jeden Bewegungsbefehl den echten Schiffszustand, "
      "ein "
      "verbrauchtes Schiff wird daher immer abgelehnt: keine Wirkung über das Menü hinaus."},
-    {"fix.galaxy.endless_loops", F, true, false, "Galaxy generator endless loops",
-     "Endlosschleifen des Galaxiegenerators",
-     "1.31: two stars at the same spot, or a star that cannot move closer to its home star, make the generator loop "
-     "for ever. Fix: the star position is re-rolled.",
-     "1.31: Zwei Sterne am selben Ort oder ein Stern, der sich seinem Heimatstern nicht nähern kann, lassen den "
-     "Generator endlos laufen. Fix: Die Sternposition wird neu gewürfelt."},
-    {"fix.galaxy.generator_quirks", F, false, false, "Galaxy generator quirks", "Eigenheiten des Galaxiegenerators",
-     "1.31: the generator shares one non-food list between players, uses the body index as orbit slot and compares "
-     "squared units with squared pixels. Fix: intended behaviour. Changes galaxies.",
-     "1.31: Der Generator teilt eine Nicht-Nahrungs-Liste zwischen Spielern, nutzt den Körperindex als Bahnplatz und "
-     "vergleicht Quadrateinheiten mit Quadratpixeln. Fix: beabsichtigtes Verhalten. Ändert Galaxien."},
+    {"fix.galaxy.generator_quirks", F, false, true, "Galaxy generator slips", "Fehler des Galaxiegenerators",
+     "1.31: the world that gets food for one home can lie near another home, the planet limit of full galaxies "
+     "looks at the wrong planet, and monsters stand closer together on larger maps. Fix: all three. Changes "
+     "galaxies.",
+     "1.31: Die Nahrungswelt einer Heimat kann bei einer anderen Heimat liegen, die Planetengrenze voller "
+     "Galaxien prüft den falschen Planeten, und auf größeren Karten stehen Monster dichter. Fix: alle drei. "
+     "Ändert Galaxien."},
     {"fix.galaxy.home_planet_minimum", F, false, true, "Guaranteed planets in home systems",
      "Garantierte Planeten in Heimatsystemen",
      "1.31: a home system gets planets in at most 3 attempts, so it can end up with fewer than 2. Fix: attempts go on "
@@ -156,12 +122,11 @@ constexpr std::array<RuleOptionDef, 51> kRegistry{{
      "1.31: Ein Heimatsystem bekommt Planeten in höchstens 3 Versuchen und kann weniger als 2 haben. Fix: Die Versuche "
      "gehen nach "
      "dem dritten weiter, bis es mindestens 2 sind. Ändert nur Galaxien, in denen 1.31 unter 2 bleibt."},
-    {"fix.galaxy.nebula_kind_repeat", F, false, false, "Nebula kinds do not repeat",
-     "Nebelarten wiederholen sich nicht",
-     "1.31: the check that nebula kinds do not repeat reads an uninitialised array and never rejects. Fix: it works. "
-     "Changes maps.",
-     "1.31: Die Prüfung gegen wiederholte Nebelarten liest ein nicht initialisiertes Feld und weist nie ab. Fix: Sie "
-     "funktioniert. Ändert Karten."},
+    {"fix.galaxy.nebula_kind_repeat", F, false, true, "Every nebula looks different", "Jeder Nebel sieht anders aus",
+     "1.31: two nebulae of a galaxy can have the same picture, the check against it never works. Fix: it works. "
+     "Changes galaxies.",
+     "1.31: Zwei Nebel einer Galaxie können dasselbe Bild haben, die Prüfung dagegen greift nie. Fix: Sie greift. "
+     "Ändert Galaxien."},
     {"fix.invaders.tables_in_save", F, false, true, "Invaders' tables in the save",
      "Tabellen der Invasoren im Spielstand",
      "1.31: the invaders' cost cut and cleared ship maxima change program data that no save holds: after loading they "
@@ -173,17 +138,14 @@ constexpr std::array<RuleOptionDef, 51> kRegistry{{
      "derselben Sitzung behält die gesenkten Kosten. Fix: Die Tabellen werden in den Einstellungen des Spiels "
      "(Sidecar oder Remake-Spielstand) gespeichert und beim Laden wiederhergestellt; ein neues Spiel beginnt mit den "
      "Regeltabellen. Keine Wirkung auf ein Spiel, das nicht geladen wird."},
-    {"fix.movement.endless_trip", F, true, false, "Endless trip planner", "Endlose Reiseplanung",
-     "1.31: the trip planner never ends if a step cannot get closer to the destination. Fix: such a trip counts as "
-     "impossible.",
-     "1.31: Die Reiseplanung endet nie, wenn ein Schritt dem Ziel nicht näherkommt. Fix: Eine solche Reise gilt als "
-     "unmöglich."},
-    {"fix.newgame.advanced_start_lists", F, false, false, "Advanced start list quirks",
-     "Eigenheiten der Erweiterten-Start-Listen",
-     "1.31: advanced start sorts stale records, reads a table at index -1 and keeps a variable between empires. Fix: "
-     "intended behaviour. Changes start choices.",
-     "1.31: Der erweiterte Start sortiert veraltete Datensätze, liest eine Tabelle an Index -1 und behält eine "
-     "Variable zwischen Imperien. Fix: beabsichtigtes Verhalten. Ändert Startwahlen."},
+    {"fix.newgame.advanced_start_lists", F, false, true, "Fair colonies for an advanced start",
+     "Gerechte Kolonien beim fortgeschrittenen Start",
+     "1.31: an advanced start can skip good planets near a home, and when one empire finds no further planet the "
+     "others may keep a colony more, or lose one. Fix: every empire starts with the same number. Changes advanced "
+     "starts.",
+     "1.31: Ein fortgeschrittener Start kann gute Planeten nahe der Heimat übergehen, und findet ein Reich keinen "
+     "weiteren Planeten, behalten andere eine Kolonie mehr oder verlieren eine. Fix: Alle Reiche starten mit "
+     "gleich vielen. Ändert fortgeschrittene Starts."},
     {"fix.popup.colony_ship_count", F, true, true, "Colony ship count in the fleet tooltip",
      "Kolonieschiffzahl im Flotten-Tooltip",
      "1.31: the plural colony ship line of the fleet tooltip prints a leftover number from the text buffer instead of "
@@ -195,11 +157,13 @@ constexpr std::array<RuleOptionDef, 51> kRegistry{{
      "1.31: with no finishable technology at any limit the AI pick widens its limit for ever. Fix: it picks nothing.",
      "1.31: Gibt es keine abschließbare Technologie, weitet die KI-Wahl ihre Grenze endlos aus. Fix: Sie wählt "
      "nichts."},
-    {"fix.research.ai_quirks", F, false, false, "AI research quirks", "Eigenheiten der KI-Forschung",
-     "1.31: the AI compares the tier weight with the rival tier and uses player 0's research total for every AI. Fix: "
-     "intended behaviour. Changes AI research.",
-     "1.31: Die KI vergleicht das Stufengewicht mit der Rivalenstufe und nutzt die Forschungssumme von Spieler 0 für "
-     "jede KI. Fix: beabsichtigtes Verhalten. Ändert die KI-Forschung."},
+    {"fix.research.ai_quirks", F, false, true, "AI research choice", "Forschungswahl der KI",
+     "1.31: when an AI tries to catch up in research it compares unrelated numbers, and it guesses the time with "
+     "the first player's research. Fix: it compares technology levels and uses its own research. Changes AI "
+     "research.",
+     "1.31: Will eine KI in der Forschung aufholen, vergleicht sie unpassende Zahlen, und sie schätzt die Dauer "
+     "mit der Forschung des ersten Spielers. Fix: Sie vergleicht Technologiestufen und nutzt die eigene "
+     "Forschung. Ändert die KI-Forschung."},
     {"fix.research.chain_self_loop", F, true, true, "Research chain self loop", "Selbstschleife der Forschungskette",
      "1.31: a research chain through the self-linked field (or field 0) loops for ever. Fix: the walk stops.",
      "1.31: Eine Forschungskette über das auf sich selbst verweisende Feld (oder Feld 0) läuft endlos. Fix: Der Lauf "
@@ -216,12 +180,6 @@ constexpr std::array<RuleOptionDef, 51> kRegistry{{
      "turn. Fix: the economy step runs first (as 1.40b23 does). Changes the turn results of every game.",
      "1.31: Das Geld jedes Imperiums wird nach der Berechnung der Kolonien gebucht, neue Kosten fallen im ersten Zug "
      "nicht an. Fix: Der Wirtschaftsschritt läuft zuerst. Ändert die Zugergebnisse jedes Spiels."},
-    {"fix.ui.colony_text_double_count", F, true, false, "Colony screen text double count",
-     "Doppelzählung im Kolonie-Text",
-     "1.31: the colony screen food text adds replicated food again and the research breakdown counts a special bonus "
-     "twice (text only). Fix: the texts are right.",
-     "1.31: Der Nahrungstext des Koloniebilds addiert replizierte Nahrung erneut, die Forschungsaufschlüsselung zählt "
-     "einen Spezialbonus doppelt (nur Text). Fix: Die Texte stimmen."},
     {"fix.ui.modem_info_button_disabled", F, true, true, "Modem info button disabled",
      "Modem-Info-Schaltfläche gesperrt",
      "1.31: the modem info button is active although modem play does not exist in the remake. Fix: disabled. The "
@@ -295,12 +253,16 @@ constexpr std::array<RuleOptionDef, 51> kRegistry{{
      "the home system has 4 planets.",
      "1.31: Ein Heimatsystem bekommt Planeten in höchstens 3 Versuchen und kann bei 2 enden. Option: Die Versuche "
      "laufen, bis das Heimatsystem 4 Planeten hat."},
-    {"opt.newgame.extra_tech_age_and_cluster_size", O, true, false, "Extra start tech age and galaxy size",
-     "Zusätzliches Starttechzeitalter und Galaxiegröße",
-     "1.31 has the start tech ages and galaxy sizes of the original list. Option: one more tech age and one more "
-     "(cluster) galaxy size on the new game screen.",
-     "1.31 kennt die Starttechzeitalter und Galaxiegrößen der Originalliste. Option: ein weiteres Zeitalter und eine "
-     "weitere (Haufen-)Galaxiegröße im Neues-Spiel-Bild."},
+    {"opt.galaxy.star_cluster", O, false, true, "Dense star cluster", "Dichter Sternhaufen",
+     "1.31: every galaxy size has its own map. Option: the stars of the chosen size stand closer together, on the map "
+     "of the next smaller size. No effect on a small galaxy.",
+     "1.31: Jede Galaxiegröße hat ihre eigene Karte. Option: Die Sterne der gewählten Größe stehen dichter, auf der "
+     "Karte der nächstkleineren Größe. Keine Wirkung auf eine kleine Galaxie."},
+    {"opt.newgame.post_warp_start", O, false, true, "Post-warp start", "Start nach dem Warp-Zeitalter",
+     "1.31: an average start knows six research fields. Option: at an average start every empire also knows the "
+     "technologies that cost up to 250 research points. No effect on the other start levels.",
+     "1.31: Ein durchschnittlicher Start kennt sechs Forschungsfelder. Option: Beim durchschnittlichen Start kennt "
+     "jedes Reich auch die Technologien bis 250 Forschungspunkte. Keine Wirkung auf die anderen Startstufen."},
     {"opt.tech.cloak_expires_for_all_players", O, false, true, "Cloaking wears off for every player",
      "Tarnung lässt für jeden Spieler nach",
      "1.31: with ship initiative on, a cloaking technology wears off (and cloaks come back) only for player 0. "

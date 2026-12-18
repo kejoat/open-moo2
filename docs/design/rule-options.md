@@ -1,6 +1,6 @@
 # Rule options: registry, presets, Rules window (issues #165, #156)
 
-Status 2026-12-16. Decisions: ADR [0006](../decisions/0006-rule-set-and-options.md) (two modes, bug-fix menu, option
+Status 2026-12-19. Decisions: ADR [0006](../decisions/0006-rule-set-and-options.md) (two modes, bug-fix menu, option
 naming), [`open-decisions.md`](open-decisions.md) sections 0 and 0.1. Code: `src/sim/include/openmoo2/sim/rule_options.hpp`
 (registry, presets, validation), `src/ui/include/openmoo2/ui/rules_screen.hpp` (the window), `src/app/src/new_game.cpp`
 (the flow). Tests: `tests/sim/rule_options_test.cpp`, `tests/ui/rules_screen_test.cpp`, the vanilla guarantee in
@@ -33,18 +33,22 @@ naming), [`open-decisions.md`](open-decisions.md) sections 0 and 0.1. Code: `src
 ## The registry
 
 Ids use `[a-z0-9_-]` words as in [`../re/original-bugs.md`](../re/original-bugs.md) section 4 (the source of the
-`fix.*` list and the proposed Recommended flags; the flags stay proposals until the owner decides). 37 entries today,
-sorted by id in `src/sim/src/rule_options.cpp` (46 with the map generator options below):
+`fix.*` list and the proposed Recommended flags; the flags stay proposals until the owner decides). 42 entries today,
+sorted by id in `src/sim/src/rule_options.cpp` (map generator options below included). **A switch without any effect on
+a game is not offered** (#239): ten entries for places no state of a game reaches, or that the remake does not show, were
+taken out ([`../re/original-bugs.md`](../re/original-bugs.md) 2.4 and U9 say why); a remembered choice drops them.
+Still offered without an effect: the structural ids of 1.40b23 in the last row of "Implemented fixes" (an open point).
 
-- **Fixes of the original-bugs list** (endless loops L1-L10, undefined values U1-U9, logic bugs B1-B9, quirks Q1-Q5):
-  `fix.research.*`, `fix.movement.endless_trip`, `fix.design.*`, `fix.ai.*`, `fix.galaxy.*`, `fix.combat.*`,
-  `fix.popup.colony_ship_count`, `fix.events.victim_none`, `fix.council.candidate_unset`, `fix.ui.*`,
+- **Fixes of the original-bugs list** (endless loops, undefined values, logic bugs, quirks):
+  `fix.research.*`, `fix.design.*`, `fix.ai.*`, `fix.galaxy.*`, `fix.combat.*`, `fix.newgame.advanced_start_lists`,
+  `fix.popup.colony_ship_count`, `fix.ui.*`,
   `fix.specials.claimed_system_keeps_planets`, `fix.fleets.*`, `fix.colony.repeat_cancel_after_purchase`,
   `fix.turn.economy_step_first` and `fix.galaxy.home_planet_minimum` (the last two not recommended: they change
   results of play). `fix.economy.wide_counters` (Remake only in that list) is not registered.
 - **Remake rule changes** (owner, open-decisions 0.1 items 1-3 and 9, so not `fix.*` as the bug list proposes for
   B6-B8): `opt.view.cloaked_ships_stay_hidden`, `opt.tech.cloak_expires_for_all_players`,
-  `opt.combat.special_destroys_with_initiative`, `opt.newgame.extra_tech_age_and_cluster_size`.
+  `opt.combat.special_destroys_with_initiative`; the former `opt.newgame.extra_tech_age_and_cluster_size` is now two
+  options, `opt.newgame.post_warp_start` and `opt.galaxy.star_cluster` (below).
 
 ## Map generator options (`opt.galaxy.*`, issue #169)
 
@@ -66,6 +70,7 @@ the same seed without it: that is intended and not a parity matter.
 | `opt.galaxy.no_space_monsters` | the difficulty rolls space monsters; none | the monster count is not increased (the rolls stay) |
 | `opt.galaxy.no_splinter_worlds` | planets with a splinter colony special; none | the special is excluded from the weighted pick (also for monster-guarded planets) |
 | `opt.galaxy.no_wormholes` | wormhole pairs; none | the wormhole special is excluded from the pick, so none is counted or placed |
+| `opt.galaxy.star_cluster` | every size has its own map; the stars of the chosen size stand on the map of the next smaller size (small stays) | `galaxy_dimensions`: extents and whole-map scale of the smaller row, placement at three quarters of its scale, the map constants follow the extents. Huge gives the numbers of 1.40b23's "cluster" size (71 stars, scale 15 / 20). Combines with `double_stars` |
 | `opt.galaxy.rich_neighbour_planet` | the planet that a home is guaranteed within 4 parsecs can be small and poor; its first planet becomes at least large and mineral rich | after the neighbour step (found or created), the nearest non-home star with a planet within 4 parsecs gets size >= large, minerals >= rich, gravity and farms from the tables; no draws |
 | `opt.galaxy.richer_home_systems` | a home system gets planets in at most 3 attempts (can end with 2); attempts continue until it has 4 planets | the attempt loop of the home planet step runs until 4 planets exist (bounded at 60 attempts) |
 
@@ -81,10 +86,19 @@ Tests: `tests/sim/galaxy_generator_test.cpp` ("galaxy options: ..."), one per op
 proving that the feature exists without the option; `tests/sim/rule_options_test.cpp`; `tests/save/large_galaxy_test.cpp`
 for `double_stars` (sizes, lanes, a 20-turn game, the Remake save round trip).
 
-**Implemented:** `fix.popup.colony_ship_count`, the four fixes of "Implemented fixes" below, the nine `opt.galaxy.*` options and the three tactical battle fixes `fix.combat.explosion_draws`, `fix.combat.screen_independent_rules` and `fix.combat.immobile_ship_end` (the last one also in Classic "Recommended") (`sim::TacticalOptions`, [`../re/original-bugs.md`](../re/original-bugs.md) Q8, Q9; not in Classic "Recommended": they change battle results). With it off (Classic "None", Remake all off) the star system
+**`opt.newgame.post_warp_start`** (Remake only, in no preset): at an *average* start every empire also knows the
+technologies up to 250 research points, 5 of them only with Tactical Combat on, and four research fields get the state
+1.40b23 gives them ([`../re/fixes-140b23.md`](../re/fixes-140b23.md), appendix). Code: `post_warp()` in
+`src/save/src/new_game_state.cpp`, after the start fleets; the ship designs are then made once more. No effect on the
+other two levels.
+
+**Implemented:** every entry. Three battle fixes act through
+`sim::TacticalOptions` (`fix.combat.explosion_draws`, `fix.combat.screen_independent_rules`,
+`fix.combat.immobile_ship_end`; [`../re/original-bugs.md`](../re/original-bugs.md) Q8, Q9, L10; only the last is in
+Classic "Recommended"). With `fix.popup.colony_ship_count` off (Classic "None", Remake all off) the star system
 popup sets `PopupOptions::colony_ship_stack_leftover` (the original's leftover number in the plural colony ship line);
-on = the real count (`app.cpp`, reads the option from the session sidecar). All others are stubs (greyed in the
-window, in no preset). The other optional 1.40b23 start switches (droids, no housing, no reports, no scanning, race points 10-14) are not registered: undecided.
+on = the real count (`app.cpp`, reads the option from the session sidecar). A stub (none today)
+would be greyed in the window and in no preset. The other optional 1.40b23 start switches (droids, no housing, no reports, no scanning, race points 10-14) are not registered: undecided.
 
 ## How to add an option
 
@@ -145,6 +159,14 @@ builds the turn rules (`make_turn_rules`); the tables and the rule set hash are 
 | `fix.economy.job_memory` | the turn remembers the job values per race of the last calculated colony (`JobMemory`, switched on by `run_turn`), so a colony recalculated right after a change of its values (deficit sale, mineral event) produces with the old ones for that calculation | `run_turn` leaves the memory off; every calculation uses the current values. Not recommended in Classic: it changes colony output in the turns where the memory is stale; in Remake "Recommended" | verified (oracle, original-bugs Q12, economy.md "Job memory") |
 | `fix.turn.economy_step_first` | the turn runs the player economy step (31) after the colony calculations | `run_turn` calls step 31 right before step 22 (colony step), the steps in between keep their order (1.40b23, `fixes-140b23.md` item 12); the draw order of the turn changes | verified (item 12) |
 | `fix.galaxy.home_planet_minimum` | a home system gets `3 - count` planet attempts, each may re-roll an occupied orbit | after those attempts (same draws) further attempts go on, at most 60, until the home system has 2 planets; galaxies where 1.31 already reaches 2 are identical. A deliberate difference from 1.40b23, which replaces the 3 attempts by "until 2": we keep the 1.31 draws and only top up | verified (1.31 side, galaxy-generator.md); the top-up is our design |
+| `fix.ai.colony_worth_flags` | the AI rates a colony with the food, water and gravity picks of the colonists' empire, asks the cost of defence buildings at colony 0 and takes the danger mark of the colony whose number is the list position | the picks of the empire that rates; cost and mark of the colony that builds (`AiRules`) | verified (oracle, Q2) |
+| `fix.combat.damage_quirks` | a ship's evasion special saves a stack with the ship's number; structure-breaking weapons add half the hit twice; the speed modifier of missiles does not count for their defence; in a quick battle every weapon of a ship starts at the target of the turn's start, even a wreck | special only for ships, half once, speed with the modifiers, the next weapon goes on with the target the last one ended with (`CombatRules`) | verified (oracle, Q1) |
+| `fix.combat.out_of_range_reads` | quick battle: the four hits of the colony's big battery are lost when every attacker came worn out | they strike the living attacker the colony aims at. Recommended: nothing changes without that case | verified (oracle, 2026-12-19, U3) |
+| `fix.design.tech_of_player_zero` | four steps of the AI ship design read empire 0's technologies | those of the empire the step asks about (the rival or the AI itself; `DesignRules`) | verified (oracle, Q3) |
+| `fix.galaxy.generator_quirks` | one list of food-poor bodies for all homes; the planet limit tests another body than the one it removes; monster distance in pixels | a list per home, the body itself, distance in units (`GalaxyOptions`) | verified (Q5) |
+| `fix.galaxy.nebula_kind_repeat` | two nebulae can have the same picture | a kind that is taken is drawn again (`GalaxyOptions`) | static (U7) |
+| `fix.newgame.advanced_start_lists` | stale records in the planet lists, and a round that not every empire can finish is taken back at the wrong planets, so empires start with different numbers of colonies | lists per empire, the round is taken back completely: every empire has the same number (`GalaxyOptions`) | verified (Q4) |
+| `fix.research.ai_quirks` | the AI compares the weight of a tier with a rival's tier and guesses research time with empire 0's points | tier with tier, its own points (`ResearchRules`) | verified (oracle, Q3) |
 | `fix.fleets.consumed_ship_revive`, `fix.fleets.chain_bounds`, `fix.ui.redraw_bounds_checks`, `fix.ui.no_false_vesa_message`, `fix.ui.modem_info_button_disabled`, `fix.ui.no_last_race_button_multiplayer`, `fix.ui.race_selection_custom_button` | defects of the original's code or screens (stale fleet list, unchecked walks and redraws, VESA test, modem button, race selection extras) | the remake has no such code path: move orders read the real ship state (a used ship is refused as `bad_ship`), list walks and drawing are bounds-checked, there is no VESA test, modem play, last-race button or picture slip. The ids are registered as implemented (structural, no code switch) so the menu and the presets are complete; enabling them changes nothing | static (1.40b23 items 3, 6, 10) |
 
 `opt.view.cloaked_ships_stay_hidden` (open-decisions 0.1 item 1) is an optional Remake rule change, off by default and in
@@ -162,9 +184,9 @@ offered in Classic.
 
 Every fix of this section is `recommended` (no gameplay change in a game played without the bug) except
 `fix.turn.economy_step_first` and `fix.galaxy.home_planet_minimum` (open-decisions 0.1 items 7 and 8): those change the
-results of every game, so in Classic they are only in "All"; in Remake "Recommended" they are on. Not implemented, still stubs:
-`fix.movement.endless_trip` (the trip loop cannot be reached with consistent data, so there is nothing to test), and
-every other id of `original-bugs.md` section 4 whose 1.31 behaviour is not verified or whose code is not ported yet.
+results of every game, so in Classic they are only in "All"; in Remake "Recommended" they are on. The same holds for the
+eight fixes of #239 (`tests/sim/rule_fixes_2_test.cpp`, `tests/sim/galaxy_generator_test.cpp`) except
+`fix.combat.out_of_range_reads`.
 `opt.galaxy.no_orion` also acts through the council and score rules (#197): `CouncilRules::no_orion` makes the Orion
 bonus of the vote leaning not apply, and `EndgameRules::no_orion` (via the overload `apply_rule_fixes(EndgameRules&,
 ids)`, to be called where the score is computed once the score screen exists) removes the Orion score entry.

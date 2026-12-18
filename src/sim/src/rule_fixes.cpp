@@ -11,6 +11,11 @@ void apply_rule_fixes(TurnRules& rules, std::span<const std::string> enabled) no
     rules.research.fix_chain_self_loop = on("fix.research.chain_self_loop");
     rules.research.fix_ai_pick_nothing_finishable = on("fix.research.ai_pick_nothing_finishable");
     rules.design.fix_miniaturization_loop = on("fix.design.miniaturization_loop");
+    rules.design.fix_tech_of_player_zero = on("fix.design.tech_of_player_zero");
+    rules.research.fix_ai_quirks = on("fix.research.ai_quirks");
+    rules.ai.fix_colony_worth_flags = on("fix.ai.colony_worth_flags");
+    rules.combat.fix_damage_quirks = on("fix.combat.damage_quirks");
+    rules.combat.fix_out_of_range_shot = on("fix.combat.out_of_range_reads");
     rules.small.fix_claimed_system_keeps_planets = on("fix.specials.claimed_system_keeps_planets");
     rules.small.fix_repeat_cancel_after_purchase = on("fix.colony.repeat_cancel_after_purchase");
     rules.small.fix_economy_step_first = on("fix.turn.economy_step_first");
