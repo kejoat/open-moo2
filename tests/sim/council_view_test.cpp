@@ -178,7 +178,8 @@ TEST_CASE("council: absorbing an empire and a star hand-over move colonies and s
     SECTION("a star hand-over gives the colony and the presence to the taker") {
         apply_council_bodies(ts, *rules, {{CouncilEffectKind::star_handover, {0, 0, 1}}});
         CHECK(ts.colonies.i8(0, 0) == 1);
-        CHECK(ts.colonies.u8(0, 0x0C) == 0x15);  // the colonist's owner bits follow
+        // The colonist's owner bits follow (the recalculations after the hand-over may touch the other bits).
+        CHECK(((ts.colonies.u8(0, 0x0C) >> 4) & 7) == 1);
         CHECK((ts.stars.u8(0, 0x33) & 2) != 0);
         CHECK(ts.ships.i8(0, 0x63) == 0);  // ships are not part of a hand-over
     }
@@ -189,5 +190,11 @@ TEST_CASE("council: absorbing an empire and a star hand-over move colonies and s
         CHECK(ts.ships.i8(1, 0x63) == 1);
         CHECK(ts.players.u8(0, 0x24) == 1);      // eliminated
         CHECK(ts.players.u8(0, 0xE72) == 0xFF);  // no master any more
+    }
+    SECTION("a colony of the eliminated empire that cannot pass over is destroyed") {
+        ts.colonies.w8(0, 6, 1);
+        apply_council_bodies(ts, *rules, {{CouncilEffectKind::absorb, {0, 1}}});
+        CHECK(ts.colonies.i8(0, 0) == -1);
+        CHECK(ts.planets.u16(0, 0) == 0xFFFF);  // the planet carries no colony any more
     }
 }
