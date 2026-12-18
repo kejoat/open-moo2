@@ -6,6 +6,8 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include "openmoo2/sim/economy.hpp"
+
 using namespace openmoo2::sim;
 
 namespace {
@@ -17,7 +19,82 @@ void set_slot(RecordTable& t, int k, int state, int subject, int timer, int targ
     t.w16(k, 5, a);
     t.w16(k, 7, b);
 }
+// Two planets: planet 3 belongs to star 9, colony 4, richness 2; planet 5 to star 11, colony 6, richness 0.
+const RecordTable& planets() {
+    static const RecordTable t = [] {
+        RecordTable r{kPlanetRecord, kPlanetSlotCount};
+        r.w16(3, 0, 4);
+        r.w8(3, 2, 9);
+        r.w8(3, 10, 2);
+        r.w16(5, 0, 6);
+        r.w8(5, 2, 11);
+        r.w8(5, 10, 0);
+        return r;
+    }();
+    return t;
+}
+StoryArgs args(int kind, int state, int subject, int timer, int target, int a, int b) {
+    return story_args(kind, state, subject, timer, target, a, b, planets());
+}
 }  // namespace
+
+TEST_CASE("story args: the values each kind hands to its placeholders") {
+    // tech gift: target = technology, a = second technology
+    CHECK(args(0, 6, 2, 0, 41, 0, 0).tech1 == 41);
+    CHECK(args(0, 6, 2, 0, 41, 77, 0).tech2 == 77);
+    // climate change: the colony of the planet
+    CHECK(args(1, 6, 2, 0, 3, 0, 0).colony == 4);
+    CHECK(!args(1, 6, 2, 0, 400, 0, 0).colony);
+    // comet: colony = target, years = timer, percent = (b - a) * 100 / b
+    const StoryArgs comet = args(2, 4, 2, 7, 4, 30, 120);
+    CHECK(comet.colony == 4);
+    CHECK(comet.n1 == 7);
+    CHECK(comet.n2 == 75);
+    CHECK(!args(2, 4, 2, 7, 4, 0, 0).n2);  // no division by zero
+    // virus: field = a, lost points = target
+    CHECK(args(3, 6, 2, 0, 1234, 9, 0).field == 9);
+    CHECK(args(3, 6, 2, 0, 1234, 9, 0).n1 == 1234);
+    // diplomacy kinds: the second empire is the target
+    CHECK(args(4, 6, 2, 0, 5, 0, 0).second == 5);
+    CHECK(args(5, 6, 2, 0, 5, 0, 0).second == 5);
+    CHECK(args(34, 6, 2, 0, 5, 0, 0).second == 5);
+    // treasury gift: the amount is the target, read as a signed 16-bit number
+    CHECK(args(6, 6, 2, 0, 777, 0, 0).n1 == 777);
+    CHECK(args(6, 6, 2, 0, 0xFFFE, 0, 0).n1 == -2);
+    // earthquake: colonists a and buildings b; without casualties the first number is the buildings
+    const StoryArgs quake = args(7, 6, 2, 0, 4, 3, 8);
+    CHECK((quake.n1 == 3 && quake.n2 == 8 && quake.colony == 4));
+    CHECK(args(7, 6, 2, 0, 4, 0, 8).n1 == 8);
+    // ship explosion: the officer only when one died
+    CHECK(args(8, 6, 2, 0, 0, 5, 0).leader_record == 5);
+    CHECK(!args(8, 6, 2, 0, 0, -1, 0).leader_record);
+    // industrial accident, mineral depletion, deposit: the star of the planet, the richness of the planet
+    CHECK(args(10, 6, 2, 0, 3, 0, 0).star == 9);
+    CHECK((args(11, 6, 2, 0, 3, 0, 0).star == 9 && args(11, 6, 2, 0, 3, 0, 0).n1 == 2));
+    CHECK(args(12, 6, 2, 0, 5, 0, 0).n1 == 0);
+    // pirates, pirate raid: the target is the star itself, the raid's amount is a
+    CHECK(args(14, 6, 2, 0, 12, 0, 0).star == 12);
+    const StoryArgs raid = args(15, 6, 2, 0, 12, 300, 0);
+    CHECK((raid.star == 12 && raid.n1 == 300));
+    // plague: colony = target, number = a; boom: colony
+    CHECK((args(16, 4, 2, 9, 4, 6, 0).colony == 4 && args(16, 4, 2, 9, 4, 6, 0).n1 == 6));
+    CHECK(args(17, 6, 2, 0, 4, 0, 0).colony == 4);
+    // research breakthrough: the field is the target
+    CHECK(args(18, 6, 2, 0, 13, 0, 0).field == 13);
+    // monsters: the star of the planet they attack (only while running)
+    CHECK(args(21, 4, 2, 0, 5, 0, 0).star == 11);
+    CHECK(!args(21, 5, 2, 0, 5, 0, 0).star);
+    // supernova: star = target, years = timer, research still needed = a
+    const StoryArgs nova = args(24, 4, 2, 6, 12, 40, 0);
+    CHECK((nova.star == 12 && nova.n1 == 6 && nova.n2 == 40));
+    CHECK(args(25, 6, 2, 0, 12, 0, 0).star == 12);
+    // wormhole: number = target, star = a
+    const StoryArgs worm = args(28, 6, 2, 0, 7, 12, 0);
+    CHECK((worm.n1 == 7 && worm.star == 12));
+    CHECK(args(30, 6, 2, 0, 5, 1, 0).n1 == 5);
+    // the subject is the slot's byte, sign-extended
+    CHECK(args(29, 6, -1, 0, 0, 0, 0).subject == -1);
+}
 
 TEST_CASE("news: story entry is 4 x (kind + 2) + variant") {
     CHECK(news_story_entry(6, 0) == 32);
@@ -49,7 +126,7 @@ TEST_CASE("news: slot order, intro entries and the draws") {
     set_slot(ev, 32, 6, 1, 0, 0xFFFF, 0, 0);
     Rng a{12345U};
     Rng b = a;
-    const auto items = collect_news(ev, a);
+    const auto items = collect_news(ev, planets(), a);
     REQUIRE(items.size() == 3);
     CHECK(items[0].kind == 6);
     CHECK(items[1].kind == 9);
@@ -72,7 +149,7 @@ TEST_CASE("news: a monster's told target is cleared, a quiet running monster say
     set_slot(ev, 20, 4, 0xFF, 0, 5, 0, 0);
     set_slot(ev, 21, 4, 0xFF, 0, 0xFFFF, 0, 0);
     Rng r{1U};
-    const auto items = collect_news(ev, r);
+    const auto items = collect_news(ev, planets(), r);
     REQUIRE(items.size() == 1);
     CHECK(items[0].kind == 20);
     CHECK(items[0].variant == 3);
