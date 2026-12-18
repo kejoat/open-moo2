@@ -243,6 +243,17 @@ void with_diplomacy(Ctx& c, Fn fn) {
         ts.diplomacy.hooks = mine;
     };
     lend.table(ts.diplomacy.core.players, ts.players);
+    ts.diplomacy.hooks.store_offers = true;
+    ts.diplomacy.hooks.surrender = [&c, &ts](int empire, int to) {
+        constexpr int kNewsSlot = 34;  // event slot: empire, state 1 (news), the new master
+        std::swap(ts.council.players, ts.diplomacy.core.players);
+        Council(ts.council, c.r.council).surrender(empire, to);
+        std::swap(ts.council.players, ts.diplomacy.core.players);
+        ts.events.w8(kNewsSlot, 0, empire);
+        ts.events.w8(kNewsSlot, 1, 1);
+        ts.events.w16(kNewsSlot, 3, to);
+    };
+    ts.diplomacy.peace_talks.clear();
     Stream stream(ts, ts.diplomacy.core.rng);
     Diplomacy d(ts.diplomacy, c.r.diplomacy, c.r.research);
     fn(d);
@@ -636,86 +647,84 @@ void colony_to_empire_tail(RecordTable& colonies, const RecordTable& planets, Re
     stars.w8(star, kStarPresent, stars.u8(star, kStarPresent) | ((1 << (owner & 31)) & 0xFF));
 }
 
-// The bodies behind the council's hand-over and absorption effects (docs/re/council.md sections 5 and 9b): the star
-// hand-over and the absorption of an empire run on a copy of the records (`Endgame`, the original's order); what they
-// leave to other routines (colonies, ships, officers, technologies) is applied here from their effect lists.
-void apply_end_bodies(Ctx& c, const std::vector<CouncilEffect>& fx) {
+// One call of the end-of-game bodies into another subsystem.
+void apply_end_effect(Ctx& c, const EndEffect& e) {
     TurnState& ts = c.ts;
-    for (const CouncilEffect& x : fx) {
-        const bool hand_over = x.kind == CouncilEffectKind::star_handover && x.v.size() == 3;
-        const bool absorb = x.kind == CouncilEffectKind::absorb && x.v.size() == 2 && x.v[0] != x.v[1];
-        if (!hand_over && !absorb) {
-            continue;
-        }
-        EndgameState es;
-        es.players = ts.players;
-        es.colonies = ts.colonies;
-        es.planets = ts.planets;
-        es.stars = ts.stars;
-        es.leaders = ts.leaders;
-        es.ships = ts.ships;
-        es.num_players = ts.num_players;
-        es.num_colonies = ts.num_colonies;
-        es.num_ships = ts.num_ships;
-        es.num_stars = ts.num_stars;
-        es.current = ts.council.current;
-        es.galaxy_size = ts.galaxy_size;
-        es.stardate = ts.stardate;
-        Endgame body(es, c.r.endgame);
-        if (hand_over) {
-            body.star_handover(x.v[0], x.v[1], x.v[2]);
-        } else {
-            body.absorb_empire(x.v[0], x.v[1]);
-        }
-        ts.players = std::move(es.players);
-        ts.leaders = std::move(es.leaders);
-        ts.ships = std::move(es.ships);
-        ts.stars = std::move(es.stars);
-        for (const EndEffect& e : es.effects) {
-            switch (e.kind) {
-                case EndEffectKind::colony_transfer:
-                    colony_to_empire(ts, e.v[0], e.v[1]);
-                    council_colony_routines(c, e.v[0], e.v[1], false);
-                    break;
-                case EndEffectKind::star_refresh:
-                    star_marks(ts, e.v[0]);
-                    break;
-                case EndEffectKind::ship_remove:
-                    with_movement(c, [&e](Movement& m) {
-                        m.remove_ship(e.v[0]);
-                        return true;
-                    });
-                    break;
-                case EndEffectKind::leader_release:
-                case EndEffectKind::leader_to_pool:
-                    with_movement(c, [&e](Movement& m) {
-                        m.leader_release(e.v[0]);
-                        return true;
-                    });
-                    break;
-                case EndEffectKind::gain_tech: {
-                    std::vector<ResearchEffect> gained;
-                    {
-                        ResearchState& st = ts.research_shell;
-                        Lend lend;
-                        lend.table(st.players, ts.players);
-                        Stream stream(ts, st.rng);
-                        Research r(st, c.r.research);
-                        if (r.may_get(e.v[0], e.v[1]) && r.gain_app(e.v[0], e.v[1])) {
-                            gained = std::move(st.effects);
-                        }
-                        st.effects.clear();
-                    }
-                    apply_tech_gain_effects(ts, c.r, gained);
-                    break;
-                }
-                case EndEffectKind::colony_destroy:
-                    council_colony_routines(c, e.v[0], -1, true);
-                    break;
-                case EndEffectKind::fleet_update_a:
-                case EndEffectKind::fleet_update_b:
-                    break;
+    switch (e.kind) {
+        case EndEffectKind::colony_transfer:
+            colony_to_empire(ts, e.v[0], e.v[1]);
+            council_colony_routines(c, e.v[0], e.v[1], false);
+            break;
+        case EndEffectKind::star_refresh:
+            star_marks(ts, e.v[0]);
+            break;
+        case EndEffectKind::ship_remove:
+            with_movement(c, [&e](Movement& m) {
+                m.remove_ship(e.v[0]);
+                return true;
+            });
+            break;
+        case EndEffectKind::leader_release:
+        case EndEffectKind::leader_to_pool:
+            with_movement(c, [&e](Movement& m) {
+                m.leader_release(e.v[0]);
+                return true;
+            });
+            break;
+        case EndEffectKind::gain_tech:
+            if (leader_tech_gate(c, e.v[0], e.v[1])) {
+                gain_technology(c, e.v[0], e.v[1]);
             }
+            break;
+        case EndEffectKind::colony_destroy:
+            council_colony_routines(c, e.v[0], -1, true);
+            break;
+        case EndEffectKind::fleet_update_a:
+        case EndEffectKind::fleet_update_b:
+            break;
+    }
+}
+
+// The star hand-over, the absorption and the elimination of an empire (docs/re/council.md sections 5 and 9b,
+// `Endgame`) on the loop's tables; what they leave to other routines (colonies, ships, officers, technologies) runs
+// where the original calls it.
+template <class Fn>
+void with_endgame(Ctx& c, Fn fn) {
+    TurnState& ts = c.ts;
+    EndgameState es;
+    es.num_players = ts.num_players;
+    es.num_colonies = ts.num_colonies;
+    es.num_ships = ts.num_ships;
+    es.num_stars = ts.num_stars;
+    es.current = ts.council.current;
+    es.galaxy_size = ts.galaxy_size;
+    es.stardate = ts.stardate;
+    const auto swap = [&ts, &es] {
+        std::swap(es.players, ts.players);
+        std::swap(es.colonies, ts.colonies);
+        std::swap(es.planets, ts.planets);
+        std::swap(es.stars, ts.stars);
+        std::swap(es.leaders, ts.leaders);
+        std::swap(es.ships, ts.ships);
+    };
+    es.apply = [&c, &swap](const EndEffect& e) {
+        swap();
+        apply_end_effect(c, e);
+        swap();
+    };
+    swap();
+    Endgame body(es, c.r.endgame);
+    fn(body);
+    swap();
+}
+
+// The hand-overs and absorptions the council code lists.
+void apply_end_bodies(Ctx& c, const std::vector<CouncilEffect>& fx) {
+    for (const CouncilEffect& x : fx) {
+        if (x.kind == CouncilEffectKind::star_handover && x.v.size() == 3) {
+            with_endgame(c, [&x](Endgame& body) { body.star_handover(x.v[0], x.v[1], x.v[2]); });
+        } else if (x.kind == CouncilEffectKind::absorb && x.v.size() == 2 && x.v[0] != x.v[1]) {
+            with_endgame(c, [&x](Endgame& body) { body.absorb_empire(x.v[0], x.v[1]); });
         }
     }
 }
@@ -1057,6 +1066,7 @@ void apply_event_effect(Ctx& c, const EventEffect& e) {
                     c.fail("research", "a research completion the original would not leave");
                 }
             });
+            with_ai(c, [&v](Ai& ai) { ai.player_calculations(v(0)); });
             break;
         }
         case EventEffectKind::recalc: {
@@ -1260,8 +1270,8 @@ constexpr int kShColoniseWord = 0x1C, kShColoniseFlag = 0x24, kShKindByte = 0x11
 // Effects of source "battles": kind 1 a battle (attacker, defender, star, colony, result), 2 the attack on a beaten
 // colony (colony, attacker), 3 the end-of-combat message (star, colony flags, result), 4 a lost building (colony,
 // kind), 5 a destroyed colony (colony, cause), 6 a monster's state update (side, x, other), 7 Antaran bookkeeping
-// (hull, defence), 8 the beaten guardian of the extra star (empire), 9 an eliminated empire (not ported beyond the
-// flag), 10 a tactical battle fought by the auto-resolve (no hook), 11 the message of a destroyed colony (planet,
+// (hull, defence), 8 the beaten guardian of the extra star (empire), 9 an eliminated empire (empire),
+// 10 a tactical battle fought by the auto-resolve (no hook), 11 the message of a destroyed colony (planet,
 // cause, leader, outpost, owner), 12 an Antaran ship back home (hull), 13 a screen or clip of the colony attack (code:
 // 1 bombing results, 2 ground combat, 3 captured technologies, 4 monster clip, 5 planet destroyed; two values),
 // 14 a tactical bombardment (not ported: colony).
@@ -1815,7 +1825,11 @@ void battle_step(Ctx& c) {
         BattleEnv be;
         be.eliminate = [&c, &ts](int empire) {
             c.effect("battles", {9, empire});
-            ts.notes.emplace_back("empire " + std::to_string(empire) + " has no colony left: elimination not ported");
+            Lend back;  // the loop's tables come back from the economy shell for the elimination
+            lend_economy(back, ts);
+            ts.rng = ts.economy_shell.rng;
+            with_endgame(c, [empire](Endgame& body) { body.empire_eliminate(empire); });
+            ts.economy_shell.rng = ts.rng;
         };
         BattleSearch bs(ai.state(), ts.num_stars, ts.options.tactical_combat_off, ts.game_mode, be);
         bs.eliminated_players();

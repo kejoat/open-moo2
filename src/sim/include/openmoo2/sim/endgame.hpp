@@ -58,6 +58,9 @@ struct EndgameState {
     std::array<std::uint8_t, 64> race_costs{};
     // The absorbing empire's tech availability test (research may_get): (master, tech) -> bool.
     std::function<bool(int, int)> may_get{};
+    // Runs every effect where the original calls the other subsystem (the turn loop lends the tables back for it);
+    // unset: the effects are only listed.
+    std::function<void(const EndEffect&)> apply{};
     std::vector<EndEffect> effects{};
 };
 
@@ -91,7 +94,12 @@ public:
     void star_handover(int star, int empire, int new_owner);
 
 private:
-    void push(EndEffectKind k, std::vector<std::int32_t> v = {}) { s_.effects.push_back({k, std::move(v)}); }
+    void push(EndEffectKind k, std::vector<std::int32_t> v = {}) {
+        s_.effects.push_back({k, std::move(v)});
+        if (s_.apply) {
+            s_.apply(EndEffect(s_.effects.back()));
+        }
+    }
 
     EndgameState& s_;
     const EndgameRules& r_;

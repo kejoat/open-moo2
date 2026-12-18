@@ -62,6 +62,9 @@ struct DiplomacyHooks {
     // The whole technology gain (0xE4204) with the recalculations the original runs at once; unset: the research port
     // alone, whose effects wait in core.effects (`take_tech_effects`).
     std::function<void(int empire, int tech)> gain_tech;
+    // A computer empire gives up and serves another one (0xE4D06) with the news event; unset: only in peace_talks.
+    std::function<void(int empire, int to)> surrender;
+    bool store_offers = false;  // an offer for the audience goes into both records (0x54CC0)
 };
 
 enum class DipEffectKind : std::uint8_t { queue_offer };
@@ -276,7 +279,12 @@ private:
     [[nodiscard]] I bond_unit(int a, int b) const;
     void mark_strong_neighbours(int i, std::array<int, 8>& kind, std::array<int, 8>& why);
     void peace_all(int a);
-    void queue_offer(int a, int b) { s_.effects.push_back({DipEffectKind::queue_offer, a, b}); }
+    void queue_offer(int a, int b) {
+        s_.effects.push_back({DipEffectKind::queue_offer, a, b});
+        if (s_.hooks.store_offers) {
+            write_offer_queue(a, b);
+        }
+    }
     I build_offer(I a, I b, I ecx, I ebx, I tech_ok, I bc_ok, I star_ok) {
         return offer_assembly(static_cast<int>(a), static_cast<int>(b), ebx, ecx, tech_ok, bc_ok, star_ok);
     }
