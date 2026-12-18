@@ -54,11 +54,12 @@ Expected<std::shared_ptr<const formats::PaletteEntry>, std::string> Assets::font
     if (auto it = palettes_.find(n); it != palettes_.end()) {
         return it->second;
     }
-    auto bytes = files_->entry(kFontArchive, n + 1);
+    const std::string archive = font_archive_name();
+    auto bytes = files_->entry(archive, n + 1);
     if (!bytes) {
         return Unexpected<std::string>{bytes.error()};
     }
-    auto p = formats::parse_palette_entry(*bytes, std::format("{}:{}", kFontArchive, n + 1));
+    auto p = formats::parse_palette_entry(*bytes, std::format("{}:{}", archive, n + 1));
     if (!p) {
         return Unexpected<std::string>{p.error().message};
     }
@@ -67,15 +68,30 @@ Expected<std::shared_ptr<const formats::PaletteEntry>, std::string> Assets::font
     return shared;
 }
 
+std::string Assets::font_archive_name() const {
+    // The language's own font file holds the glyphs of the letters ASCII lacks (docs/re/formats/lbx-text.md "Letters
+    // beyond ASCII"): FONTS + G / F / S / I; English, and a language whose file is missing, use FONTS.LBX.
+    constexpr std::string_view kLetters[] = {"", "G", "F", "S", "I"};
+    const unsigned n = language();
+    if (n > 0 && n < std::size(kLetters)) {
+        std::string name = std::format("FONTS{}.LBX", kLetters[n]);
+        if (files_->file_path(name)) {
+            return name;
+        }
+    }
+    return std::string{kFontArchive};
+}
+
 Expected<std::shared_ptr<const render::FontSet>, std::string> Assets::fonts() {
     if (fonts_) {
         return fonts_;
     }
-    auto bytes = files_->entry(kFontArchive, 0);
+    const std::string archive = font_archive_name();
+    auto bytes = files_->entry(archive, 0);
     if (!bytes) {
         return Unexpected<std::string>{bytes.error()};
     }
-    const std::string name = std::format("{}:0", kFontArchive);
+    const std::string name = std::format("{}:0", archive);
     auto file = formats::parse_font_file(*bytes, name);
     if (!file) {
         return Unexpected<std::string>{file.error().message};
@@ -89,11 +105,12 @@ Expected<std::shared_ptr<const render::FontSet>, std::string> Assets::fonts() {
 }
 
 Expected<std::array<formats::BlendColour, formats::kFontBlendCount>, std::string> Assets::blend_colours() {
-    auto bytes = files_->entry(kFontArchive, 0);
+    const std::string archive = font_archive_name();
+    auto bytes = files_->entry(archive, 0);
     if (!bytes) {
         return Unexpected<std::string>{bytes.error()};
     }
-    auto file = formats::parse_font_file(*bytes, std::format("{}:0", kFontArchive));
+    auto file = formats::parse_font_file(*bytes, std::format("{}:0", archive));
     if (!file) {
         return Unexpected<std::string>{file.error().message};
     }
