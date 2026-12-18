@@ -131,7 +131,8 @@ struct Session {
     // them to the turn and clears them. Without one a convened council is skipped (the headless paths).
     std::optional<sim::CouncilPlan> council_plan{};
     // The invaders' cost and maximum tables, which the original changes in its memory and never saves: they last as
-    // long as the program runs (sim::InvaderPrices).
+    // long as the program runs (sim::InvaderPrices). With fix.invaders.tables_in_save they are saved in the sidecar /
+    // Remake save, restored on load and reset by a new game.
     std::optional<sim::InvaderPrices> invader_prices{};
     // What follows the end of the game: the main menu (set by run(); empty = the end screens just close).
     std::function<ui::Transition()> main_menu{};
@@ -255,6 +256,9 @@ struct CouncilPreview {
 // The sidecar the program writes next to a save of this session: program version, the game's mode, the rule set of
 // `session.rules` and (kept from the loaded sidecar) the overlays and options. save_sha256 is set when writing.
 [[nodiscard]] save::Sidecar make_sidecar(const Session& session);
+// True when the game has the option fix.invaders.tables_in_save (#223): the invaders' tables go into the save's
+// settings and come back on load; a new game resets them.
+[[nodiscard]] bool invader_tables_saved(const Session& session);
 
 // Writes `save` in the format of the game's mode (#157, docs/design/remake-save.md): Classic as the original's save
 // file `path` and its sidecar `<path>.openmoo2` (make_sidecar), Modern as a Remake save (settings of make_sidecar,

@@ -536,7 +536,7 @@ private:
         if (auto e = lines(s, pairs)) {
             return e;
         }
-        bool stardate = false, slot = false, description = false;
+        bool stardate = false, slot = false, description = false, invaders = false;
         for (const auto& [key, value] : pairs) {
             std::optional<RemakeError> e;
             if (key == "stardate") {
@@ -552,6 +552,12 @@ private:
             } else if (key == "description") {
                 e = twice(s, key, description);
                 out_.description = value;
+            } else if (key == "invader-prices") {
+                e = twice(s, key, invaders);
+                if (!e && !is_invader_prices(value)) {
+                    e = bad_key(s, key, value, "not 19 numbers (9 costs, 9 maxima, the cut flag 0 or 1)");
+                }
+                out_.invader_prices = value;
             } else {
                 out_.game_unknown.emplace_back(key, value);
             }
@@ -914,7 +920,15 @@ Expected<Bytes, RemakeError> serialize_remake_save(const RemakeSave& save, std::
             return Unexpected{*de};
         }
     }
-    if (auto pe = pairs(game, "GAME", save.game_unknown, {"stardate", "save-slot", "description"})) {
+    if (!save.invader_prices.empty()) {
+        if (!is_invader_prices(save.invader_prices)) {
+            return Unexpected{
+                make_error(RemakeErrorCode::bad_value, name, 0,
+                           std::format("GAME invader-prices \"{}\" is not 19 numbers", save.invader_prices))};
+        }
+        (void)w.text_line(game, "GAME", "invader-prices", save.invader_prices);
+    }
+    if (auto pe = pairs(game, "GAME", save.game_unknown, {"stardate", "save-slot", "description", "invader-prices"})) {
         return Unexpected{*pe};
     }
     // RAND
@@ -1047,6 +1061,7 @@ Expected<RemakeSave, RemakeError> from_original_save(const SaveFile& save, const
         out.meta.options = settings->options;
         out.meta.rules_hash = settings->rules_hash;
         out.journal = settings->journal;
+        out.invader_prices = settings->invader_prices;
     }
     out.meta.origin = origin;
     out.meta.origin_sha256 = origin_sha256;
@@ -1201,6 +1216,7 @@ Sidecar remake_settings_sidecar(const RemakeSave& save) {
     sc.options = save.meta.options;
     sc.rules_hash = save.meta.rules_hash;
     sc.journal = save.journal;
+    sc.invader_prices = save.invader_prices;
     return sc;
 }
 

@@ -49,7 +49,7 @@ decimal. Keys a reader does not know are kept in file order and written back unc
 | Tag | Kind | Content |
 |---|---|---|
 | `META` | text, critical | who wrote the game and with which rules (below) |
-| `GAME` | text, critical | named scalars of the game: `stardate` (stardate x 10, u32, required), `save-slot` (u8), `description` (the save's name, UTF-8) |
+| `GAME` | text, critical | named scalars of the game: `stardate` (stardate x 10, u32, required), `save-slot` (u8), `description` (the save's name, UTF-8), `invader-prices` (optional, #223: the invaders' tables as in the sidecar, 19 numbers; older readers keep it as an unknown key) |
 | `RAND` | text, critical | the generator: `generator lcg-1.31` (the original's LCG, docs/re/rng.md; another name is refused) and `state` (u32) |
 | `TABL` | binary, critical, repeated | one record table (below) |
 | `BLOB` | binary, critical, repeated | one block of the original's file that the remake does not model as named data yet (below) |

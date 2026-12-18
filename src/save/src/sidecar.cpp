@@ -63,6 +63,24 @@ bool is_version(std::string_view s) {
 
 }  // namespace
 
+bool is_invader_prices(std::string_view value) noexcept {
+    std::size_t count = 0;
+    std::size_t i = 0;
+    while (i <= value.size()) {
+        const std::size_t sp = std::min(value.find(' ', i), value.size());
+        const std::string_view part = value.substr(i, sp - i);
+        std::int32_t n = 0;
+        const auto [end, ec] = std::from_chars(part.data(), part.data() + part.size(), n);
+        if (part.empty() || ec != std::errc{} || end != part.data() + part.size() || n < 0 ||
+            (count == kInvaderPricesNumbers - 1 && n > 1)) {
+            return false;
+        }
+        ++count;
+        i = sp + 1;
+    }
+    return count == kInvaderPricesNumbers;
+}
+
 std::string_view to_string(SidecarErrorCode code) noexcept {
     switch (code) {
         case SidecarErrorCode::io:
@@ -91,6 +109,7 @@ Expected<Sidecar, SidecarError> parse_sidecar(std::string_view text, std::string
     bool have_ruleset = false;
     bool have_rules_hash = false;
     bool have_save_hash = false;
+    bool have_invaders = false;
     std::uint32_t line_no = 0;
     std::size_t pos = 0;
     while (pos <= text.size()) {
@@ -169,6 +188,14 @@ Expected<Sidecar, SidecarError> parse_sidecar(std::string_view text, std::string
                 return bad("invalid SHA-256 (need 64 lower-case hex digits)");
             }
             (key == "rules-hash" ? sc.rules_hash : sc.save_sha256) = std::string{value};
+        } else if (key == "invader-prices") {
+            if (auto e = single(have_invaders)) {
+                return Unexpected{*e};
+            }
+            if (!is_invader_prices(value)) {
+                return bad("invalid table (19 numbers: 9 costs, 9 maxima, the cut flag 0 or 1)");
+            }
+            sc.invader_prices = std::string{value};
         } else if (key == "command") {
             if (value.empty() || value.size() > kSidecarCommandMax ||
                 !std::ranges::all_of(value, [](char ch) { return ch >= 0x20 && ch <= 0x7E; })) {
@@ -222,6 +249,9 @@ Expected<std::string, SidecarError> serialize_sidecar(const Sidecar& sidecar, st
     }
     line("rules-hash", sidecar.rules_hash);
     line("save-sha256", sidecar.save_sha256);
+    if (!sidecar.invader_prices.empty()) {
+        line("invader-prices", sidecar.invader_prices);
+    }
     for (const auto& entry : sidecar.journal) {
         line("command", entry);
     }

@@ -155,6 +155,31 @@ TEST_CASE("remake save: an original save imports, round-trips and exports byte f
     CHECK(sc.journal == settings().journal);
 }
 
+TEST_CASE("remake save: the invaders' tables travel in the GAME section and the settings sidecar (#223)",
+          "[save][remake]") {
+    const SaveFile s = original_save();
+    CHECK(imported().invader_prices.empty());
+    Sidecar with = settings();
+    with.invader_prices = "5 6 7 8 9 0 0 0 0 1 2 3 4 5 0 0 0 0 1";
+    auto r = from_original_save(s, with, kOriginOriginal131, "", "s.gam");
+    REQUIRE(r.has_value());
+    CHECK(r->invader_prices == with.invader_prices);
+    const Bytes file = serialized(*r);
+    const auto back = parse_remake_save(file, "r.omsave");
+    REQUIRE(back.has_value());
+    CHECK(back->invader_prices == with.invader_prices);
+    CHECK(back->game_unknown.empty());
+    CHECK(remake_settings_sidecar(*back).invader_prices == with.invader_prices);
+    // The original's file does not change.
+    const auto exported = to_original_save(*back, "r.omsave");
+    REQUIRE(exported.has_value());
+    CHECK(original_bytes(*exported) == original_bytes(s));
+    // A damaged table is refused on reading.
+    RemakeSave bad = *r;
+    bad.invader_prices = "1 2";
+    CHECK_FALSE(serialize_remake_save(bad, "bad").has_value());
+}
+
 TEST_CASE("remake save: the turn state of the import equals the original's", "[save][remake]") {
     const SaveFile s = original_save(11);
     const auto exported = to_original_save(*parse_remake_save(serialized(imported(11)), "r"), "r");

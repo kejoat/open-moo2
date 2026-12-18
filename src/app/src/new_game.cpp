@@ -236,6 +236,11 @@ Expected<std::unique_ptr<ui::Screen>, std::string> start_new_game(const Options&
         sc.options = session.new_game_rule_options;
         session.sidecar = std::move(sc);
     }
+    // fix.invaders.tables_in_save: a new game starts with the rule tables; the original's cut costs stay in the
+    // session.
+    if (invader_tables_saved(session)) {
+        session.invader_prices.reset();
+    }
     session.viewer = 0;
     session.save_to = content::from_utf8(options.save_to);
     session.auto_save_dir = content::from_utf8(options.auto_save_dir);

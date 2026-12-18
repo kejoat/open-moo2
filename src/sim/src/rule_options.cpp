@@ -14,7 +14,7 @@ constexpr auto O = RuleOptionKind::opt;
 
 // Sorted by id. An entry is a stub (implemented = false) until the Classic behaviour it changes is verified in the
 // running original and the rule is written (ADR 0006). Source of the list: open-decisions 0.1 (owner, 2026-12-15).
-constexpr std::array<RuleOptionDef, 49> kRegistry{{
+constexpr std::array<RuleOptionDef, 50> kRegistry{{
     {"fix.ai.colony_job_loop", F, true, false, "AI colony job loop limit", "Begrenzung der KI-Kolonie-Schleife",
      "1.31: five loops that move population between farming, work and science have no iteration limit and can hang. "
      "Fix: they end after a limit.",
@@ -152,6 +152,17 @@ constexpr std::array<RuleOptionDef, 49> kRegistry{{
      "Changes maps.",
      "1.31: Die Prüfung gegen wiederholte Nebelarten liest ein nicht initialisiertes Feld und weist nie ab. Fix: Sie "
      "funktioniert. Ändert Karten."},
+    {"fix.invaders.tables_in_save", F, true, true, "Invaders' tables in the save",
+     "Tabellen der Invasoren im Spielstand",
+     "1.31: the invaders' cost cut and cleared ship maxima change program data that no save holds: after loading they "
+     "pay the full costs and build lost small ships again, and a new game in the same session keeps the cut costs. "
+     "Fix: the tables go into the game's settings (sidecar or Remake save) and come back on load; a new game starts "
+     "with the rule tables. No effect on a game that is not loaded.",
+     "1.31: Kostensenkung und gelöschte Schiffsmaxima der Invasoren ändern Programmdaten, die kein Spielstand enthält: "
+     "nach dem Laden zahlen sie wieder volle Kosten und bauen verlorene kleine Schiffe erneut, ein neues Spiel in "
+     "derselben Sitzung behält die gesenkten Kosten. Fix: Die Tabellen werden in den Einstellungen des Spiels "
+     "(Sidecar oder Remake-Spielstand) gespeichert und beim Laden wiederhergestellt; ein neues Spiel beginnt mit den "
+     "Regeltabellen. Keine Wirkung auf ein Spiel, das nicht geladen wird."},
     {"fix.movement.endless_trip", F, true, false, "Endless trip planner", "Endlose Reiseplanung",
      "1.31: the trip planner never ends if a step cannot get closer to the destination. Fix: such a trip counts as "
      "impossible.",

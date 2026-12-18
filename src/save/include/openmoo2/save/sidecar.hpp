@@ -17,13 +17,20 @@
 
 namespace openmoo2::save {
 
-// Version 2 (#184) added the `command` journal; version 1 files are read as they are (no journal).
-inline constexpr std::uint32_t kSidecarFormatVersion = 2;
+// Version 2 (#184) added the `command` journal; version 3 (#223) the `invader-prices` line. Older files are read as
+// they are (no journal, no tables).
+inline constexpr std::uint32_t kSidecarFormatVersion = 3;
 inline constexpr std::size_t kSidecarCommandMax = 200;  // longest journal line value
 inline constexpr std::string_view kSidecarSuffix = ".openmoo2";
 inline constexpr std::string_view kClassicRulesetId = "classic-1.31";
 
 enum class SidecarMode : std::uint8_t { classic, modern };
+
+// The invaders' cost and maximum tables as text (fix.invaders.tables_in_save, #223): 9 costs, 9 maxima of the attack
+// table and the cost-cut flag (0 or 1), separated by single spaces. The value of the sidecar key `invader-prices` and
+// of the Remake save's GAME key of the same name.
+inline constexpr std::size_t kInvaderPricesNumbers = 19;
+[[nodiscard]] bool is_invader_prices(std::string_view value) noexcept;
 
 enum class SidecarErrorCode : std::uint8_t {
     io,             // the file could not be read or written
@@ -55,6 +62,9 @@ struct Sidecar {
     // The command journal (`command` lines): the text form of every player command the program applied to this game,
     // each prefixed with the stardate x 10 it was given at (docs/design/commands.md "Journal"), oldest first.
     std::vector<std::string> journal{};
+    // The invaders' tables (`invader-prices`, is_invader_prices); empty = the rule values (also every game without the
+    // fix option, whose tables the original does not save).
+    std::string invader_prices{};
     // Keys of a newer format version that this reader does not know, kept in file order and written back unchanged.
     std::vector<std::pair<std::string, std::string>> unknown{};
     bool from_newer = false;  // format_version above kSidecarFormatVersion: the caller warns
