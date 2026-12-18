@@ -258,6 +258,19 @@ Their texts exist in English and German (UTF-8 in the source; umlauts are compos
 the mouse wheel is an input event of its own (`InputEvent::Type::mouse_wheel`, delivered with the middle button so that
 screens that only look for the left button ignore it; input script command `wheel`).
 
+### The comforts over the screens (#234)
+
+`app::Comforts` ([`comfort-features.md`](comfort-features.md)) sits between the main loop and the stack: it sees every
+key (`key`) and mouse event (`mouse`) first, ticks after the stack and draws its layer (messages, tooltips) over the
+finished picture. Two functions of the stack exist for it:
+
+- `ScreenStack::request(transition)` applies a transition that no handler of the top screen returned (the T key ends the
+  turn as the button does).
+- `ScreenStack::reset(screen)` closes everything and starts with one screen (a load in the running game). It destroys the
+  screens, so only code outside of them may call it; the quick load is done in `Comforts::tick`.
+
+A new screen with pictures that need words gets a pure function in `ui/tooltips.*` and a line in `Comforts::tooltip`.
+
 ## The tactical combat screen (#185, #187)
 
 `ui::TacticalScreen`: RE in [`../re/tactical-combat-screen.md`](../re/tactical-combat-screen.md). Input is a
