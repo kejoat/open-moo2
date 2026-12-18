@@ -87,6 +87,16 @@ TEST_CASE("app: the TURN button ends the turn and shows a new map; --save-to wri
     CHECK(loaded->sidecar.has_value());
 }
 
+TEST_CASE("app: loading a game drops the reports the last one had still to show", "[app][turn]") {
+    Game g;
+    setup(g, "openmoo2-end-turn-reports");
+    g.session.pending_reports = {"news of the last game"};
+    g.session.pending_landing = std::uint16_t{3};
+    REQUIRE(app::open_galaxy_map(g.options, g.session));
+    CHECK(g.session.pending_reports.empty());
+    CHECK_FALSE(g.session.pending_landing.has_value());
+}
+
 TEST_CASE("app: end_turn without rule tables fails with a clear message", "[app][turn]") {
     app::Session none;
     CHECK(app::end_turn(none).find("no save or rule tables") != std::string::npos);

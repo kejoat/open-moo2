@@ -674,6 +674,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_galaxy_map(const Options
     session.assets = std::make_unique<ui::Assets>(*session.files);
     session.save = save;
     session.save_name = options.load;
+    session.drop_pending_notices();
     return build_galaxy_map(session, options.load);
 }
 
