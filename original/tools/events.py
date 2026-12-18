@@ -514,11 +514,13 @@ def trigger_chance(w: Ev) -> int:
 def domination_tally(w: Ev) -> None:
     """0x23563 (called after every event attempt): counts per empire the stars it alone holds with a living colony;
     when the best empire holds enough, slot 30 (a record the tally uses as its own storage: subject = empire,
-    state 6, target = star count, byte +5 = number of announcements so far) is updated."""
+    state 6, target = star count, signed word +5 = number of announcements so far; -1 in a
+    slot never used, which starts the tally at a quarter of the stars) is updated."""
     cnt = [0] * 8
     half = tdiv(w.num_stars, 2)
     ev = w.g.events
-    if ev.u8(30, 5) < 3:
+    phase = ev.i16(30, 5)
+    if phase < 3:
         for s in range(w.num_stars):
             m = w.g.stars.u8(s, STAR_MASK)
             if m < 8:
@@ -561,11 +563,10 @@ def domination_tally(w: Ev) -> None:
         for p in range(num_players(w)):
             if best < cnt[p]:
                 who_best, best = p, cnt[p]
-        phase = ev.u8(30, 5)
         lim = tdiv((phase + 2) * half, 4)
         if lim <= best or (phase == 2 and half - 2 <= best and best < half and w.mode == 0):
             ev.w8(30, 1, 6)
-            ev.w8(30, 5, phase + 1)
+            ev.w16(30, 5, phase + 1)
             ev.w8(30, 0, who_best & 0xFF)
             ev.w16(30, 3, best & 0xFFFF)
 
