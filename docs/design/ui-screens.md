@@ -258,14 +258,19 @@ Their texts exist in English and German (UTF-8 in the source; umlauts are compos
 the mouse wheel is an input event of its own (`InputEvent::Type::mouse_wheel`, delivered with the middle button so that
 screens that only look for the left button ignore it; input script command `wheel`).
 
-## The tactical combat screen (#185)
+## The tactical combat screen (#185, #187)
 
-`ui::TacticalScreen`, read-only start state: RE in [`../re/tactical-combat-screen.md`](../re/tactical-combat-screen.md). Input is a
-`ui::TacticalSetup` (the combat records as far as the screen reads them: view, layer offsets, tick, ships with side, colour, cell,
+`ui::TacticalScreen`: RE in [`../re/tactical-combat-screen.md`](../re/tactical-combat-screen.md). Input is a
+`ui::TacticalSetup` (the combat records as far as the map reads them: view, layer offsets, tick, ships with side, colour, cell,
 facing, hull class and picture, the planet's picture, the selected ship), read from a text file (`ui::parse_tactical_setup`;
-`original/tools/tactical_setup.py` writes one from a running original). Loader `load_tactical_art` (COMBAT, CMBTSHP and CMBTPLNT
-pictures, the combat palette with the two sides' ship colours; ship pictures are composed frames made once per facing, mirroring and
-side), free draw function `draw_tactical`. Opening: `--tactical FILE` (with `--data`). Keys: Escape and Enter leave; the pointer's cell
-box follows the pointer. Not offered: every order (AUTO, moves, fire), scrolling, the panel's texts, portrait and radar, the shot and
-explosion effects. Data-gated test `tests/ui/tactical_data_test.cpp` (`OPENMOO2_TACTICAL_CASES`: lines
+`original/tools/tactical_setup.py` writes one from a running original) or made from a battle state
+(`tactical_setup_from_state`). Loader `load_tactical_art` (map, ship and monster pictures, the combat palette with the two sides'
+colours), free draw function `draw_tactical`.
+
+With a `ui::TacticalRun` (a whole battle: state, rule tables, panel art) the battle is played (#187): the screen steps
+`sim::TacticalBattle`; while a human ship waits, clicks and keys become `sim::TacticalOrder`s (`tactical_pick` tells what the
+pointer is over), nothing else changes the battle. Refused orders open the original's message box. The panel
+(`ui/tactical_panel.hpp`) is a view model (`tactical_panel`, testable without pictures) plus `draw_tactical_panel`; the boarding
+box is `TacticalBoardScreen`. Opening: `--tactical FILE` (with `--data`) or a battle of the turn (`src/app/src/turn_run.cpp`).
+Not offered: the options panel except the self destruct, and all animations. Data-gated test `tests/ui/tactical_data_test.cpp` (`OPENMOO2_TACTICAL_CASES`: lines
 `<setup.txt> <capture.png> [ignore=x,y,w,h]`), unit tests `tests/ui/tactical_screen_test.cpp`.

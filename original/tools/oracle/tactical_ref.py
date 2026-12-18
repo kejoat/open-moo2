@@ -77,6 +77,8 @@ def labels() -> tuple[list[int], list[str]]:
 
 
 class TacticalRef:
+    max_insn = 400_000_000           # per call: an endless loop of the original stops here
+
     def __init__(self, dump: Path) -> None:
         self.o = o = Oracle()
         o.map(0, (dump / 'mem.bin').read_bytes())
@@ -136,7 +138,7 @@ class TacticalRef:
 
     def call(self, va: int, **kw) -> int:
         try:
-            return self.o.call(va + DC, max_insn=400_000_000, **kw).eax
+            return self.o.call(va + DC, max_insn=self.max_insn, **kw).eax
         except OracleError as e:
             starts, names = labels()
             esp, trace = self.o.uc.reg_read(X.UC_X86_REG_ESP), []
@@ -151,12 +153,12 @@ class TacticalRef:
             raise RuntimeError(f'routine {va:#x}: {e}\n  return addresses on the stack: ' + ', '.join(trace[:20]))
 
     # --- the round loop of the combat routine (0x48afe..0x48d1d), default branch (no ship initiative option) ---
-    def play(self, max_rounds: int = 100) -> tuple[int, int]:
+    def play(self, max_rounds: int = 100, auto: int = 1) -> tuple[int, int]:
         o = self.o
         if self.g16(0x175853) != 0:
             raise RuntimeError('the ship initiative option is on: its branch of the round loop is not written here')
-        self.s16(0x18AB10, 1)            # AUTO for the attacker and the defender
-        self.s16(0x18AB12, 1)
+        self.s16(0x18AB10, auto)         # AUTO for the attacker and the defender
+        self.s16(0x18AB12, auto)
         att, dfd = self.g16(0x1918AC), self.g16(0x19188E)
         first, second = (dfd, att) if dfd == 8 else (att, dfd)
         result = rounds = 0

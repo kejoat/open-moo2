@@ -1,0 +1,182 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+#pragma once
+// The bottom panel of the tactical combat screen with its contents (issue #187, docs/re/tactical-combat-screen.md
+// "Panel contents"): ship name, portrait, damage bars and crew stars, the weapon or specials list, the systems list,
+// the switched buttons, the radar, and the missile and fighter stacks of the map. The view is made from the battle
+// state; every text comes from the player's data.
+#include <array>
+#include <cstddef>
+#include <cstdint>
+#include <functional>
+#include <map>
+#include <memory>
+#include <string>
+#include <utility>
+#include <vector>
+
+#include "openmoo2/core/expected.hpp"
+#include "openmoo2/render/sprite.hpp"
+#include "openmoo2/render/text.hpp"
+#include "openmoo2/sim/combat_rules.hpp"
+#include "openmoo2/sim/design_rules.hpp"
+#include "openmoo2/sim/tactical.hpp"
+#include "openmoo2/ui/assets.hpp"
+#include "openmoo2/ui/message_box.hpp"
+#include "openmoo2/ui/screen.hpp"
+#include "openmoo2/ui/surface.hpp"
+
+namespace openmoo2::ui {
+
+// Message numbers of the battle's texts (the player's data; docs/re/tactical-combat-screen.md "Panel contents").
+namespace tm {
+inline constexpr int arc_first = 3;  // the four arc names 3, 4, 5, 6
+inline constexpr int no_specials = 7, drive = 0x0E, structure = 0x10, armour = 0x12, computer = 0x15, systems = 0x24,
+                     no_drive = 0x25, no_shields = 0x26, shields = 0x27, max_speed = 0x28, board_question = 0x29,
+                     planet_self_destruct = 0x38, self_destruct = 0x39, retreat_blocked = 0x3A, retreat_no_drive = 0x3B,
+                     board_already = 0x3C, release_stasis = 0x3D, board_monster = 0x3E, board_planet = 0x3F,
+                     board_own_ship = 0x40, board_captured = 0x41, board_range = 0x42, board_moving = 0x43,
+                     board_no_marines = 0x44, board_shield = 0x45, board_hard_shield = 0x46, retreat_no_speed = 0x4F,
+                     target_cloaked = 0x50, turns = 0x55, officer = 0x56, remaining_speed = 0x5A, stack_target = 0x34,
+                     missile = 0x35, torpedo = 0x36, missiles = 0x6B, torpedoes = 0x6C;
+}  // namespace tm
+
+struct TacticalTexts {
+    std::map<int, std::string> messages{};
+    std::shared_ptr<const std::vector<std::string>> names{};  // the technology name list
+    [[nodiscard]] std::string message(int number) const;
+    [[nodiscard]] std::string name(std::size_t index) const;
+};
+// The message shown for a refused order, -1 = none (sim::tactical_refusal_shown).
+[[nodiscard]] int tactical_refusal_message(sim::TacticalRefusal refusal) noexcept;
+
+enum class TacticalButton : std::uint8_t { auto_play, scan, board, retreat, wait, done, options };
+inline constexpr std::size_t kTacticalButtonCount = 7;
+struct TacticalButtonPlace {
+    render::Point at{};      // the picture
+    render::ClipRect hit{};  // the clickable rectangle
+};
+inline constexpr std::array<TacticalButtonPlace, kTacticalButtonCount> kTacticalButtons{{
+    {{273, 364}, {271, 362, 330, 386}},
+    {{337, 364}, {333, 362, 394, 386}},
+    {{273, 392}, {271, 389, 330, 414}},
+    {{337, 392}, {333, 389, 394, 414}},
+    {{273, 420}, {271, 418, 330, 441}},
+    {{337, 420}, {333, 418, 394, 441}},
+    {{298, 448}, {292, 446, 374, 472}},
+}};
+inline constexpr std::array<render::Point, 2> kTacticalTabs{{{114, 361}, {187, 361}}};  // weapons, specials
+inline constexpr std::int32_t kTacticalRowX1 = 114, kTacticalRowX2 = 264, kTacticalRowY = 379, kTacticalRowH = 11;
+inline constexpr render::Point kTacticalRadarAt{500, 364};  // the radar's cell (0, 0); a cell is 1.5 pixels
+inline constexpr render::ClipRect kTacticalRadar{502, 360, 626, 471};
+
+struct TacticalPanelArt {
+    std::shared_ptr<const render::FontSet> fonts{};
+    TacticalTexts texts{};
+    using Pair = std::array<std::shared_ptr<const render::Sprite>, 2>;  // normal, pressed
+    std::array<Pair, kTacticalButtonCount> buttons{};
+    std::array<Pair, 2> tabs{};  // dark, lit
+    std::shared_ptr<const render::Sprite> portrait{};
+    std::shared_ptr<const render::Sprite> star{};
+    std::shared_ptr<const render::Sprite> bar_line{};
+    std::shared_ptr<const render::Sprite> bars{};
+    std::shared_ptr<const render::Sprite> bar_lost{};
+    std::array<std::shared_ptr<const render::Sprite>, 5> warning{};  // missile impact: in the radar's place
+    std::shared_ptr<const render::Sprite> warning_word{};
+    std::vector<std::shared_ptr<const render::Sprite>> radar_planets{};  // [colour * 4 + size - 1], sizes 1..4
+    std::shared_ptr<const render::Sprite> board_box{};
+    std::array<Pair, 4> board_buttons{};  // raid, capture, less, more
+    // Stack pictures: [defender][type * 16 + facing]; fighters have the sides' colours.
+    std::array<std::vector<std::shared_ptr<const render::Sprite>>, 2> missiles{};
+    std::array<std::vector<std::shared_ptr<const render::Sprite>>, 2> fighters{};
+    std::shared_ptr<const NoticeBoxArt> notice{};
+    std::shared_ptr<const ConfirmBoxArt> confirm{};
+};
+[[nodiscard]] Expected<std::shared_ptr<const TacticalPanelArt>, std::string> load_tactical_panel_art(Assets& assets);
+
+// One line of the weapon or specials list.
+struct TacticalPanelLine {
+    enum class Look : std::uint8_t { normal, lit, used, off };
+    int slot = 0;  // weapon slot (or special id)
+    std::string count{};
+    std::string text{};
+    Look look = Look::normal;
+    friend bool operator==(const TacticalPanelLine&, const TacticalPanelLine&) = default;
+};
+// One ship as the panel shows it: name, portrait and damage bars (left: the current ship; right: the ship under the
+// pointer instead of the systems list).
+struct TacticalPanelShip {
+    int ship = -1;  // record, -1 = nothing
+    std::string name{};
+    int stars = 0;
+    bool officer = false;
+    int armour_lost = 0;     // hidden pixels from both ends of the armour bar (44 = all)
+    int structure_lost = 0;  // hidden pixels from the left end (44 = all)
+    int systems_lost = 0;    // hidden pixels from the right end (44 = all)
+    friend bool operator==(const TacticalPanelShip&, const TacticalPanelShip&) = default;
+};
+// A missile, torpedo or fighter stack under the pointer.
+struct TacticalPanelStack {
+    int stack = -1;
+    std::string title{};  // its target
+    std::string count{};
+    friend bool operator==(const TacticalPanelStack&, const TacticalPanelStack&) = default;
+};
+struct TacticalPanel {
+    TacticalPanelShip left{};
+    TacticalPanelShip right{};   // ship >= 0: drawn in place of the systems
+    TacticalPanelStack stack{};  // stack >= 0: the same
+    bool specials = false;       // the specials tab is on
+    std::vector<TacticalPanelLine> lines{};
+    // Systems list: label, value (empty = label only), y offset from the first line.
+    struct System {
+        std::string label{};
+        std::string value{};
+        int y = 0;
+        friend bool operator==(const System&, const System&) = default;
+    };
+    std::vector<System> systems{};
+    std::array<bool, kTacticalButtonCount> pressed{};
+};
+// What is under the pointer: a record, a stack or nothing.
+struct TacticalTarget {
+    int ship = -1;
+    int stack = -1;
+};
+[[nodiscard]] TacticalPanelShip tactical_panel_ship(const sim::TacticalState& state, int ship,
+                                                    const sim::DesignRules* design);
+// `ship`: the record the panel shows (the current ship, or a scanned one). `battle` (null before the battle has begun)
+// tells which weapon slots of the current ship would fire at `target`.
+[[nodiscard]] TacticalPanel tactical_panel(const sim::TacticalState& state, const sim::TacticalBattle* battle,
+                                           const sim::CombatRules& rules, const sim::DesignRules* design,
+                                           const TacticalTexts& texts, int ship, bool specials, TacticalTarget target);
+
+// The missile and fighter stacks over the map (clip: the map).
+void draw_tactical_stacks(Surface& surface, const TacticalPanelArt& art, const sim::TacticalState& state,
+                          const sim::CombatRules& rules, std::int32_t tick);
+// The panel's contents over the panel picture. `portrait(ship)` gives the picture of a record for the portrait window.
+using TacticalPortrait = std::function<std::shared_ptr<const render::Sprite>(int ship)>;
+void draw_tactical_panel(Surface& surface, const TacticalPanelArt& art, const TacticalPanel& panel,
+                         const sim::TacticalState& state, const sim::CombatRules& rules, std::int32_t tick,
+                         const TacticalPortrait& portrait);
+
+// The boarding popup (0x34fc3): a slider for the number of marines (0..max, max at first), RAID and CAPTURE; Escape
+// leaves without an answer.
+class TacticalBoardScreen final : public Screen {
+public:
+    using Answer = std::function<void(bool capture, int marines)>;
+    TacticalBoardScreen(std::shared_ptr<const TacticalPanelArt> art, int max, Answer answer);
+    [[nodiscard]] std::string_view name() const noexcept override { return "tactical-board"; }
+    [[nodiscard]] bool opaque() const noexcept override { return false; }
+    Transition handle(const InputEvent& event) override;
+    void draw(Surface& surface) override;
+    [[nodiscard]] int marines() const noexcept { return value_; }
+
+private:
+    std::shared_ptr<const TacticalPanelArt> art_;
+    int max_ = 0;
+    int value_ = 0;
+    Answer answer_;
+};
+
+}  // namespace openmoo2::ui

@@ -1,0 +1,240 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+// A battle played by hand on the tactical screen without game data (issue #187): an invented battle, clicks and keys
+// become orders, the panel shows the waiting ship.
+#include <catch2/catch_test_macros.hpp>
+#include <filesystem>
+#include <memory>
+#include <string>
+#include <string_view>
+#include <utility>
+
+#include "../sim/tactical_cases.inc"
+#include "openmoo2/content/rule_set.hpp"
+#include "openmoo2/sim/tactical.hpp"
+#include "openmoo2/ui/tactical_panel.hpp"
+#include "openmoo2/ui/tactical_screen.hpp"
+
+using namespace openmoo2;
+namespace sf = sim::sf;
+
+namespace {
+
+struct Rules {
+    sim::CombatRules combat;
+    sim::TacticalRules tactical;
+};
+
+const Rules& classic() {
+    static const Rules rules = [] {
+        const auto file = content::load_rule_set(std::filesystem::path(OPENMOO2_SOURCE_DIR) / "data" / "rules",
+                                                 content::kClassicRuleSet);
+        REQUIRE(file.has_value());
+        const auto c = sim::CombatRules::from_rule_file(*file);
+        REQUIRE(c.has_value());
+        const auto t = sim::TacticalRules::from_rule_file(*file);
+        REQUIRE(t.has_value());
+        return Rules{*c, *t};
+    }();
+    return rules;
+}
+
+std::unique_ptr<ui::TacticalRun> human_run() {
+    const auto file = sim::parse_tactical_state(sim::tactical_cases::kBattles[0].state);
+    REQUIRE(file.has_value());
+    auto run = std::make_unique<ui::TacticalRun>();
+    run->state = file->state;
+    run->pictures = file->pictures;
+    run->combat = &classic().combat;
+    run->rules = &classic().tactical;
+    sim::CombatState& c = run->state.combat;
+    constexpr int kHuman = 0x64;
+    for (int p = 0; p < c.players.count(); ++p) {
+        c.players.w8(p, sim::pf::control, p == c.attacker_player ? kHuman : 1);
+    }
+    run->state.auto_attacker = 0;
+    run->state.auto_defender = 0;
+    return run;
+}
+
+std::unique_ptr<ui::TacticalScreen> open_screen(std::unique_ptr<ui::TacticalRun> run) {
+    auto setup = ui::tactical_setup_from_state(run->state, ui::tactical_human_side(run->state));
+    return std::make_unique<ui::TacticalScreen>(std::move(setup), std::make_shared<ui::TacticalArt>(), std::move(run));
+}
+
+void ticks_to_wait(ui::TacticalScreen& screen) {
+    for (int k = 0; k < 5000 && !screen.waiting() && !screen.ended(); ++k) {
+        screen.tick();
+    }
+}
+
+ui::Transition click(ui::TacticalScreen& screen, render::Point at, ui::MouseButton button = ui::MouseButton::left) {
+    ui::InputEvent e;
+    e.type = ui::InputEvent::Type::mouse_down;
+    e.pos = at;
+    e.button = button;
+    return screen.handle(e);
+}
+
+ui::Transition key(ui::TacticalScreen& screen, char c) {
+    ui::InputEvent e;
+    e.type = ui::InputEvent::Type::key_down;
+    e.key = ui::Key::character;
+    e.character = c;
+    return screen.handle(e);
+}
+
+render::Point centre(ui::TacticalButton button) {
+    const render::ClipRect& r = ui::kTacticalButtons[static_cast<std::size_t>(button)].hit;
+    return {(r.x1 + r.x2) / 2, (r.y1 + r.y2) / 2};
+}
+
+}  // namespace
+
+TEST_CASE("tactical screen: the human side's ship waits for orders, the buttons and keys give them", "[ui][tactical]") {
+    auto screen = open_screen(human_run());
+    CHECK_FALSE(screen->waiting());
+    ticks_to_wait(*screen);
+    REQUIRE(screen->waiting());
+    const sim::TacticalState& s = screen->run()->state;
+    CHECK(screen->setup().viewer == s.combat.attacker_player);
+    CHECK(screen->setup().selected == s.current);
+    CHECK(s.combat.ships.u8(s.current, sf::owner) == s.combat.attacker_player);
+    for (int k = 0; k < 50; ++k) {  // nothing happens without an order
+        screen->tick();
+    }
+    CHECK(screen->waiting());
+
+    click(*screen, centre(ui::TacticalButton::scan));
+    CHECK(s.scan == 1);
+    key(*screen, 'b');
+    CHECK(s.scan == 0);
+    CHECK(s.boarding == 1);
+    key(*screen, 'b');
+    CHECK(s.boarding == 0);
+
+    // DONE: the next ship, or the other side's turn.
+    const int first = s.current;
+    click(*screen, centre(ui::TacticalButton::done));
+    ticks_to_wait(*screen);
+    CHECK((screen->ended() || s.current != first || s.round > 0));
+}
+
+TEST_CASE("tactical screen: the human player's battle can be given to the computer and taken back", "[ui][tactical]") {
+    auto screen = open_screen(human_run());
+    ticks_to_wait(*screen);
+    REQUIRE(screen->waiting());
+    key(*screen, 'a');
+    CHECK(screen->auto_on());
+    CHECK_FALSE(screen->waiting());
+    click(*screen, centre(ui::TacticalButton::auto_play));
+    CHECK_FALSE(screen->auto_on());
+
+    // A recorded AUTO battle begins with the button only.
+    auto run = human_run();
+    run->wait_for_auto = true;
+    int ended = 0;
+    run->on_end = [&ended](const ui::TacticalRun&, int, int, std::string_view) { ++ended; };
+    run->max_rounds = 3;
+    const int round = run->state.round;
+    auto recorded = open_screen(std::move(run));
+    for (int k = 0; k < 50; ++k) {
+        recorded->tick();
+    }
+    CHECK(recorded->run()->state.round == round);
+    click(*recorded, centre(ui::TacticalButton::auto_play));
+    for (int k = 0; k < 5000 && !recorded->ended(); ++k) {
+        recorded->tick();
+    }
+    CHECK(recorded->ended());
+    CHECK(ended == 1);
+}
+
+TEST_CASE("tactical screen: the pointer over the map picks cells, ships and stacks", "[ui][tactical]") {
+    auto run = human_run();
+    sim::TacticalState& s = run->state;
+    s.grid.fill(sim::kGridEmpty);
+    s.scan = 0;
+    s.boarding = 0;
+    s.current = 1;
+    s.view_x = 10;
+    s.view_y = 5;
+    s.combat.ships.w8(1, sf::hull_class, 0);
+    const auto grid = [&s](int x, int y) -> std::int16_t& {
+        return s.grid[static_cast<std::size_t>(x) * sim::kTacticalGridH + static_cast<std::size_t>(y)];
+    };
+    grid(12, 7) = sim::kGridLegal;
+    grid(14, 9) = 1;
+    s.combat.ships.w8(1, sf::removed, 0);
+    using What = ui::TacticalPick::What;
+    auto p = ui::tactical_pick(s, {40, 40});
+    CHECK(p.what == What::move);
+    CHECK(p.x == 12);
+    CHECK(p.y == 7);
+    p = ui::tactical_pick(s, {80, 80});
+    CHECK(p.what == What::ship);
+    CHECK(p.index == 1);
+    CHECK(ui::tactical_pick(s, {300, 100}).what == What::nothing);
+    s.scan = 1;  // the scan mode picks no cell to fly to
+    CHECK(ui::tactical_pick(s, {40, 40}).what == What::nothing);
+}
+
+TEST_CASE("tactical panel: name, systems, weapon list and switched buttons of a ship", "[ui][tactical]") {
+    auto run = human_run();
+    sim::TacticalState& s = run->state;
+    sim::RecordTable& S = s.combat.ships;
+    s.current = 1;
+    s.scan = 0;
+    s.boarding = 1;
+    S.w8(1, 0, 'X');
+    S.w8(1, 1, 0);
+    for (int k = 0; k < 8; ++k) {
+        S.w16(1, sf::weapon(k, sf::w_id), 0);
+    }
+    S.w16(1, sf::weapon(2, sf::w_id), 1);
+    S.w8(1, sf::weapon(2, sf::w_count), 3);
+    S.w8(1, sf::weapon(2, sf::w_shots), 3);
+    S.w8(1, sf::weapon(2, sf::w_state), 1);
+    S.w8(1, sf::weapon(2, sf::w_arc), 15);
+    S.w8(1, sf::drive, 0);
+    S.w8(1, sf::shield_type, 1);
+    S.w16(1, sf::shield_hp, 17);
+    ui::TacticalTexts texts;
+    for (int n = 0; n < 120; ++n) {
+        texts.messages[n] = "m" + std::to_string(n);
+    }
+    const ui::TacticalPanel p = ui::tactical_panel(s, nullptr, classic().combat, nullptr, texts, 1, false, {});
+    CHECK(p.left.ship == 1);
+    CHECK(p.left.name == "X");
+    CHECK(p.right.ship == -1);
+    REQUIRE(p.lines.size() == 1);
+    CHECK(p.lines[0].slot == 2);
+    CHECK(p.lines[0].count == "3");
+    CHECK(p.lines[0].text.find("360") != std::string::npos);
+    CHECK(p.pressed[static_cast<std::size_t>(ui::TacticalButton::board)]);
+    CHECK_FALSE(p.pressed[static_cast<std::size_t>(ui::TacticalButton::scan)]);
+    REQUIRE(p.systems.size() == 7);
+    CHECK(p.systems[0].label == "m37");  // no drive
+    CHECK(p.systems[1].value == "17");
+    CHECK(ui::tactical_panel(s, nullptr, classic().combat, nullptr, texts, 1, true, {}).specials);
+    CHECK(ui::tactical_refusal_message(sim::TacticalRefusal::board_range) == ui::tm::board_range);
+    CHECK(ui::tactical_refusal_message(sim::TacticalRefusal::cell_not_legal) == -1);
+}
+
+TEST_CASE("tactical screen: the boarding box gives the number of marines", "[ui][tactical]") {
+    int marines = -1;
+    ui::TacticalBoardScreen box(nullptr, 5, [&marines](bool, int n) { marines = n; });
+    CHECK(box.marines() == 5);
+    ui::InputEvent e;
+    e.type = ui::InputEvent::Type::key_down;
+    e.key = ui::Key::left;
+    box.handle(e);
+    box.handle(e);
+    CHECK(box.marines() == 3);
+    e.key = ui::Key::right;
+    box.handle(e);
+    CHECK(box.marines() == 4);
+    e.key = ui::Key::escape;
+    CHECK(box.handle(e).kind == ui::Transition::Kind::pop);
+    CHECK(marines == -1);
+}

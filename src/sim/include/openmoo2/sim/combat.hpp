@@ -255,7 +255,8 @@ public:
     [[nodiscard]] std::pair<int, int> select_internal(int i, int bypass, int ion, int ap_pass, int drive_first);
     int internal_damage(int i, int dmg, int kind, int slot, int crew_loss);
     void release_stasis(int i);
-    int current_speed(int i);
+    [[nodiscard]] int speed_now(int i) const;
+    int current_speed(int i);  // speed_now; a ship without speed also gives up its retreat
 
     // ---- side bonuses, beam attack and defence, initiative (section 3) ----
     [[nodiscard]] int leader_skill(int officer, int skill) const;  // skill: 0 helm, 1 weapons, 2 lore, 3 pilot
@@ -340,8 +341,8 @@ public:
 private:
     friend class CombatTestAccess;
     [[nodiscard]] int rnd(int n) { return static_cast<int>(s_.rng.rnd(static_cast<std::uint32_t>(n))); }
-    void fault() { ++faults_; }
-    [[nodiscard]] std::int64_t tdiv(std::int64_t a, std::int64_t b);
+    void fault() const { ++faults_; }
+    [[nodiscard]] std::int64_t tdiv(std::int64_t a, std::int64_t b) const;
     [[nodiscard]] std::int64_t tmod(std::int64_t a, std::int64_t b);
     [[nodiscard]] int rule_at(const std::int32_t* table, std::size_t n, int index);
     [[nodiscard]] bool bit(const RecordTable& t, int rec, int off, int n) const;
@@ -352,7 +353,7 @@ private:
 
     CombatState& s_;
     const CombatRules& r_;
-    std::uint32_t faults_ = 0;
+    mutable std::uint32_t faults_ = 0;
 };
 
 }  // namespace openmoo2::sim

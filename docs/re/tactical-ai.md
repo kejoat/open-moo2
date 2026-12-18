@@ -77,8 +77,9 @@ pass with the ships sorted by initiative (`combat.md` section 3); not reproduced
    (weapon flag 4, special 15 or mount bit 0x20) together with special 25, of heavy mounts (bit 2) and of weapon 19) and
    `tactical_beam_strength` (0x2ba5e: units of all beam slots and weapon 19): when the enemy's long-range plus missile
    strength is below the side's own and the side's previous mode was neither 0 nor 1: mode 3 when the second value of the
-   enemy's missile strength is above 3/4 of the enemy's beam strength, else 0 for the attacker when that value is above
-   50, else 2. Otherwise mode 1 when the side's beam strength is at most 1.5 x the enemy's, else 0. The recorded battle
+   enemy's missile strength is at most 3/4 of the enemy's beam strength, else 0 for the attacker when that value is above
+   50, else 2 (the first comparison was the wrong way round here and in both ports until 2026-12-18: the checked battles
+   never reached it; found with a battle that a human side lost by a self destruct, #187). Otherwise mode 1 when the side's beam strength is at most 1.5 x the enemy's, else 0. The recorded battle
    gives 0 for the human side and 1 for the AI side every turn.
 2. The per-side end flags (0x191206, 15 bytes) are cleared; **turn start** (`combat_ship_turn_start` 0x42b70,
    [`combat.md`](combat.md) 6) of every ship of the side that is present, not departed and not in stasis (phase 1: only
@@ -225,7 +226,8 @@ captured save, `--variants 2`, up to 300 calls per routine):
 ## 8. Open points
 
 - Done 2026-12-17: the tactical screen plays a battle state with AUTO (`--tactical FILE`, section 12).
-- Teleporters, monsters, sphere weapons with the effects on, the initiative option, network play, the colony losing a
+- The human side's orders: section 15 (2026-12-18).
+- Teleporters of the computer's ships, monsters, sphere weapons with the effects on, the initiative option, network play, the colony losing a
   defence or reporting damage (0x3a19e, 0xdd2f2) and point defence with a sphere weapon are not in the model: the C++
   port stops there (`unsupported()`). Special weapons other than 0x26 run as checked with the effects off (combat.md 7b);
   with the effects on only 0x26 is checked.
@@ -239,7 +241,7 @@ captured save, `--variants 2`, up to 300 calls per routine):
 - Battles inside the turn (2026-12-17, #187 part 4): which battles step 25 starts, the targets and the auto-resolve
   battles are ported and verified ([`turn-sequence.md`](turn-sequence.md) section 9); battles between computer empires
   are always auto-resolved, so the tactical battle runs only for a human side with Tactical Combat on (hook
-  `TurnHooks::tactical_battle`). Its set-up from the game state and the write-back of its result are open.
+  `TurnHooks::tactical_battle`).
 
 ## 9. Explosions draw from the game's stream (verified by the reference executor, 2026-12-17)
 
@@ -366,19 +368,17 @@ test case of `original/tools/tactical_cases.py`): the screen shows it (sides, vi
 the empire colour of player byte +0x26 and the design picture of record word +0xc4) and the AUTO button (the remake
 takes x 273..329, y 364..385 as its area, the bottom edge is a guess; the recorder's click point is (300, 373)) hands both sides to the computer player of the C++ port, which plays one
 round every 10 screen ticks; the ships jump to their new cells (no flight, fire or explosion animation yet), the current
-ship has the ring. At the end the state can be written (`--tactical-dump PATH`) and a test case is compared with the
+ship has the ring. The button of a human side's battle switches AUTO on and off (section 15); a test case waits for it. At the end the state can be written (`--tactical-dump PATH`) and a test case is compared with the
 original's end (logged). Result (headless, `--input-script` clicking AUTO): the captured battle and its 6 variants played
 on the screen end with the original's result, rounds, random state, records, grid and globals.
 
 **Battles of the turn (2026-12-17, #187 part 5).** When step 25 sets up a tactical battle with a human side (Tactical
 Combat on), the program's turn pauses (`TurnHooks::tactical_play`, `src/app/src/turn_run.cpp`; the turn runs on a worker
-thread that waits for the screen) and the tactical screen opens with the set-up state (section 13). The human's only
-order is AUTO: the screen then plays the rounds with the C++ port (at most 1000 rounds, as the turn's own AUTO battle),
+thread that waits for the screen) and the tactical screen opens with the set-up state (section 13). The human's
+ships wait for their orders (section 15), AUTO hands them to the computer; the rounds are played with the C++ port (at most 1000 rounds, as the turn's own AUTO battle),
 the battle cannot be left before its end, and the screen closes two seconds after it (or at a click) and hands the end
 state back; the turn writes it into the campaign tables (end of combat) and goes on. A battle the port stops
-(`unsupported()`) or that reaches the initiative option is fought by the auto-resolve instead (logged). The human's own
-move, fire, WAIT, DONE, RETREAT, BOARD and SCAN orders are not commands yet (#184): their rules (the human ship turn of
-the round loop) are not reverse engineered. The view is the state's view (the set-up leaves it at (0, 0), so the first
+(`unsupported()`) or that reaches the initiative option is fought by the auto-resolve instead (logged). The view is the state's view (the set-up leaves it at (0, 0), so the first
 picture may show no ship until the first round snaps the view). Options of the game settings that are not in a save
 (flight speed, missile warning, initiative) keep their default 0.
 
@@ -609,3 +609,66 @@ stops at a sphere weapon in point defence).
 7a) as checked by the combat oracle. A colony that loses a defence kind to the structure total (0x3a19e) or gets a damage
 record with the effects on (0xdd2f2) is not modelled yet (the captured colony battle took 2 hits); the C++ port stops
 there.
+
+## 15. The human side's orders (2026-12-18, #187)
+
+A ship is played by the computer when its owner is no empire (> 7), its player is not human (control byte not 0x64) or
+AUTO is on for its side; otherwise the ship turn (0x42f7f, the other branch of section 3) waits in a loop for the player's
+input. C++: `TacticalBattle::step()` returns `waiting`, the program gives a `TacticalOrder` to `order()` (a pure command;
+`check_order()` tells without changing anything whether it is allowed). Names and arguments in the text form:
+[`../tools/tactical-state.md`](../tools/tactical-state.md).
+
+**A pass of the loop:** a ship in stasis or of another side loses its entry of the turn order, a dead ship is done by
+itself; else the input is read and carried out. When the move points of the (new) current ship changed or a redraw was
+asked for, the move grid is filled again.
+
+| Order | Rule |
+|---|---|
+| move | to a legal cell of the move grid (section 5), with the movement routine of the computer's ships; the ship is done by itself when neither move points nor a loaded slot are left, or when it changed sides on the way |
+| turn | towards a cell (the right mouse button); costs what the turn table says |
+| fire | at a ship or a stack of the other side: every slot that is on, bears and is in range fires; the ship stays current. A target in stasis: the game asks whether to release it. A cloaked target is refused |
+| weapon slot | on (1) -> held for one volley (0; on again after the next shot) -> off (-1) -> on. Switching off a weapon that holds its target (id 0x27) lets its target go |
+| wait | the next ship of the turn order first; this one comes again |
+| done | flag bit 2 of +0x48, the entry of the turn order becomes -1 |
+| select | an own ship acts now. One that was done takes the first free (-1) entry of the turn order and acts again |
+| retreat | +0x4b = 1 and done; refused with a dissipator on the other side, without a drive and with speed < 1 |
+| board mode, scan mode | two words that exclude each other; both change how the move grid is filled (own cells) |
+| raid, capture | in board mode, see below |
+| self destruct | the drive is destroyed and the ship explodes (section 9, 11); the planet slot refuses |
+| end of turn | all remaining ships of the side are done |
+| AUTO | the AUTO word of the side on; the computer plays on from the current ship |
+| ignore the impact warning | while a move stops because a missile would hit (the warning stands where the radar is): the next move goes all the way |
+| look, scroll | a click on the radar centres the view; the pointer at the screen edge (x < 5, x > 635, y < 5, y > 475) moves it 1 cell a pass, 2 from the 3rd and 3 from the 5th. The view is a word of the battle (sections 10, 12) |
+
+**Boarding** (0x459e7): reach 1 cell; with special 0x23 (transporter) 4 cells, but no shield facing up and no hard shield
+on a target that is not adjacent or still moves. Checks in this order: monster, planet, own ship, captured ship, range,
+target still moves (without the transporter), no marines, shield, hard shield. The player picks 0 .. half (rounded up) of
+the marines and RAID (destroys systems) or CAPTURE (section 11). Special 7 on the target leaves a third of the marines of a
+transport; when nobody arrives they are lost, but the ship may board again this turn. One boarding a turn (+0x48 bit 1).
+
+**Teleport** (specials 0x21, 0x16; once a turn, +0x48 bit 0): cells up to 20 away; costs no move points. The special's slot
+must work (+0xb8 + slot). Only special 0x21 makes the far cells legal for the pointer.
+
+**Differences kept out of the port:** selecting a ship that is not in the turn order while no entry is free makes the original
+read the word before the list; the port refuses.
+
+**Verified** against the original's own code (reference executor with a scripted input poll,
+`original/tools/tactical_order_cases.py`): 74 battles on seven captures with ships of either side moved, changed and equipped at
+random, the human as attacker or defender, AUTO switched on in between; about 900 orders of all kinds, refused ones included.
+Random state, every byte of the ship and stack records, the move grid, the current ship and the turn pointer are equal before
+every order, result, rounds and the whole state at the end. Only two scratch words are left out at the end (the move grid after
+the computer's last ship and the weapon list's redraw word 0x1918f4, which nothing but the drawing reads).
+
+**Verified in the running original** (2026-12-18, headless DOSBox, real mouse clicks, two saves, three battles; the same
+orders replayed by the port, tables and random state read from memory before every order):
+
+| Battle | Orders | Before every order | End state |
+|---|---|---|---|
+| 1 | 15: weapon 2, turn 1, done 4, scan 2, wait 1, move 3, boarding mode 2 | equal | not compared (read after the battle had closed) |
+| 2 | 22: weapon 2, done 2, move 1, ignore the impact 1, look 1, fire 15 (the weapon was switched off: no effect) | equal | equal |
+| 3 | 30: done 2, move 1, ignore the impact 1, look 1, fire 25 (one missile salvo; the others had no shot left) | equal | equal |
+
+Beam fire, retreat, self-destruct, teleport and a boarding attack were not clicked live; they are only compared through the
+reference executor.
+
+Found on the way: the comparison of the side mode in section 3.

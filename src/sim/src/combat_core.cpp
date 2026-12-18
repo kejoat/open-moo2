@@ -23,7 +23,7 @@ std::uint32_t Combat::faults() const noexcept {
            s_.q.faults() + s_.ship_tab.faults() + s_.colony_tab.faults();
 }
 
-std::int64_t Combat::tdiv(std::int64_t a, std::int64_t b) {
+std::int64_t Combat::tdiv(std::int64_t a, std::int64_t b) const {
     if (b == 0) {
         fault();  // the original raises a divide error
         return 0;
@@ -96,8 +96,8 @@ bool Combat::on_side(int j, int owner) const {
 }
 
 // ---- current speed (0x4528f) ---------------------------------------------------------------------------------------
-int Combat::current_speed(int i) {
-    RecordTable& S = s_.ships;
+int Combat::speed_now(int i) const {
+    const RecordTable& S = s_.ships;
     if (S.u8(i, sf::drive) != 0 && !in_black_hole(i)) {
         int base = S.u8(i, sf::base_speed);
         if (has_special(i, sp::speed_plus5) == 1) {
@@ -141,13 +141,17 @@ int Combat::current_speed(int i) {
                 v = 0;
             }
         }
-        if (s16(v) < 1) {
-            S.w8(i, sf::retreating, 0);
-        }
         return s16(v);
     }
-    S.w8(i, sf::retreating, 0);
     return 0;
+}
+
+int Combat::current_speed(int i) {
+    const int v = speed_now(i);
+    if (v < 1) {  // a ship that cannot move does not retreat any more
+        s_.ships.w8(i, sf::retreating, 0);
+    }
+    return v;
 }
 
 // ---- beam attack, beam and missile defence, initiative (0x36266 ... 0x42e66) ---------------------------------------

@@ -835,7 +835,18 @@ int TacticalBattle::move_ship(int i, int x, int y) {
     int ex = s16(x * 20);
     int ey = s16(y * 20);
     if ((c_.has_special(i, 0x21) != 0 || c_.has_special(i, 0x16) != 0) && flag48(i, 0) == 0) {
-        unsupported("teleporting");
+        // The ship appears at the target cell and pays nothing. From farther away than the device reaches (only
+        // special 0x16 shows such cells) it still gets there and the device stays unused, as in the original.
+        if (range_to_xy(i, ex, ey) < 0x15) {
+            set_flag48(i, 0);
+            if (s_.fast_forward == 0 && on_screen(x, y) == 0) {
+                snap_view(x, y);
+            }
+        }
+        S.w8(i, sf::grid_x, x & 0xFF);
+        S.w8(i, sf::grid_y, y & 0xFF);
+        s_.moving = -1;
+        s_.current = i;
         return 0;
     }
     const auto [ox, oy] = center_offsets(i);

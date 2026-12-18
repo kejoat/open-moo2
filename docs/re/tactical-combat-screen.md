@@ -60,7 +60,7 @@ by 40 and layer 3 by 80 per step with `sign * 0x14 / 2` and friends, then wrap) 
 
 ## Palette (verified)
 
-The screen palette is FONTS palette 0 with, on top: the combat palette (the palette part of the 1 x 1 picture `COMBAT.LBX` 11,
+The screen palette is FONTS palette 3 (its pointer pictures too; colour 0 is black) with, on top: the combat palette (the palette part of the 1 x 1 picture `COMBAT.LBX` 11,
 all 256 colours), the **attacker's ship colour block** (palette part of `CMBTSHP.LBX` colour block entry 44: colours 32..63), the
 **defender's ship colour block** copied to colours 96..127, and the planet's palette part (`CMBTPLNT.LBX` type block entry 5:
 colours 224..255). Colour 177 is the pointer cell's box, 199 the scan lines of the panel.
@@ -110,16 +110,49 @@ others). The slot's own hull byte is 3.
 The panel picture `COMBAT.LBX` 0 has five holes: the ship name (x 15..102, y 361..374), the systems title (401..489, 361..374),
 the weapon list (114..263, 378..466), the portrait window (15..102, 379..453) and the systems list (401..488, 379..467). Behind
 the holes the screen shows **scan lines**: colour 199 on every other row, black between: on the odd rows below the window's top
-row for the name, title and weapon list, on the even rows for the systems list. The portrait window shows a ship picture
-(not reproduced). Texts: the name (font, centred), the tab row (WEAPONS / SPECIALS, the active one lit blue), one line per weapon
+row for the name, title and weapon list, on the even rows for the systems list. The portrait window shows the ship's
+picture with its engines off. Texts: the name (font, centred), the tab row (WEAPONS / SPECIALS, the active one lit blue), one line per weapon
 slot in the weapon list (count, weapon name, damage, the lit state by colour: ready / used / unusable) and the systems list
 (drive, shields, computer, structure, armour, then maximum and remaining speed; lines at 0x3459e), the radar (the map's ships as
-dots, the view as a frame). *Not reproduced.*
+blobs, the view as a frame). Details: "Panel contents" below.
 
 Buttons (the stored picture holds the normal state): AUTO (273..329, 364..), SCAN (337..), BOARD, RETREAT, WAIT, DONE and OPTIONS;
 their click points (recorder, [`turn-sequence.md`](turn-sequence.md) section 6): AUTO (300, 373), WAIT (300, 429), DONE (364, 429).
 The routine 0x34921 draws the pressed or switched states from the pictures `COMBAT.LBX` 8, 1.. (the tab pictures at (114, 361) and
 (187, 361), the toggles at (273, 364) and (337, 364), frames 0 / 1).
+
+### Panel contents (2026-12-18, verified where a capture shows it, else static)
+
+The whole screen of the remake equals a capture of the original at the start of a battle (same state, same animation tick,
+same pointer position) except for about 10 of 307,200 pixels (a star or two and edge pixels of the portrait). *Verified:* name,
+portrait, damage bars, weapon list, systems list, buttons, tabs, radar and pointer of a battle of two frigates against a colony.
+
+- **Portrait:** background `COMBAT.LBX` 45, the ship's picture in frame 0 of its facing at window + (16, 11), + (14, 11) for the
+  facings 5..12; slot 0 the planet picture at + (16, 15). Below it two bars (armour; structure from the left and systems from the
+  right) whose lost part is covered, over it one star per crew level. *Not ported (static, 0x2d1ed):* the shield as coloured
+  outlines round the ship by strength and facing, the colony's troop and building lines over the planet.
+- **Lists:** weapons with count, name, modifiers and arc, missiles and fighters with the ammunition; colour by state: fires at the
+  target under the pointer, ready, used, off. Specials: damaged ones in the colour of "off".
+- **Under the pointer:** another ship replaces the systems list by its portrait, a stack by its picture, its target and its number.
+- **Radar** (0x2f172): cell x 1.5 at (500, 364). Ships are blobs of 2, 3, 4 or 5 pixels (hull class 0, 1..2, 3, 4..5) in the
+  side's colour ramp, the current one pulses; stacks single dots of colour 0x1c; the colony a small planet picture
+  (`COMBAT.LBX` 0x36 + colour x 4 + planet size, at - (7 - size)), the smallest size a blob of 4. The view is four corners of 8 pixels, 50 x 29,
+  colour 0x8a.
+- **Pointer pictures over the map** (0x46f42): nothing to do 2, an own ship 1 (the arrow), an enemy 12, in stasis 1, a legal cell
+  4 + direction (8 of them), scan mode 13 over a ship, else 14, board mode 3 over a foreign ship, else 2, the other side's turn a
+  turning clock 15..18. All but the arrow have their hot point at (12, 12). A ship of hull class 1..2 or 3..5 is held at its middle:
+  the legal cell is found 10 or 20 pixels up and left of the pointer, and the box is 2 or 3 cells wide.
+- **Keys:** a AUTO, s SCAN, b BOARD, r RETREAT, w WAIT, d DONE, t end of the side's turn, z AUTO without pauses.
+
+**Ship pictures:** the block is that of the side that built the ship (record +0x138), the colours are those of the side it fights
+for. Monster sides (8 and up) use `MONSTER.LBX` (entry = picture number, palette picture = side + 5); picture 0x2c is its entry 25.
+A ship whose turn is over (+0x48 bit 2) or that has left shows frame 0, engines off; ships of sides 10 and up do not shift
+their engine frame by the slot. Fighter stacks: `CMBTFGTR.LBX` type x 16 + facing, colours 0x50..0x5f become the side's;
+missiles and torpedoes `CMBTMISL.LBX` the same way (0x3c2dc). *Static.*
+
+**In the remake** a stack is drawn as one picture (the original draws 1..9 by its number), the OPTIONS button only asks for the self
+destruct (the original slides a panel with switches in), a scanned ship is shown in the panel (the original opens a box), and
+there are no flight, fire, explosion or boarding animations: ships jump, with a short pause between the computer's ships.
 
 ## What a played battle does after the start (from [`turn-sequence.md`](turn-sequence.md) section 3a)
 
@@ -127,8 +160,8 @@ The AUTO button hands both sides to the computer for the rest of the battle: eve
 thousands of random numbers around every shot (`combat_fx_particles`, `tactical_beam_effect`) save and restore the random state,
 so they do not change the game's stream; the recorded AUTO battle has 76 draws that count, and the original's own routines run
 in a reference executor reproduce them. The remake runs AUTO on a whole battle state (`--tactical FILE` with a state file,
-[`tactical-ai.md`](tactical-ai.md) section 12): one round every 10 ticks, the ships jump to their new cells (no flight, fire or
-explosion animation, no pressed-button picture yet).
+[`tactical-ai.md`](tactical-ai.md) section 12): one round every 10 ticks, the ships jump to their new cells. A battle with a human
+side is played with the orders of [`tactical-ai.md`](tactical-ai.md) section 15.
 
 ## Set-up file (the remake's input)
 
@@ -164,13 +197,8 @@ waits: a memory read taken after the capture was 1..4 ticks off).
 
 ## Open points
 
-- AUTO runs (see above) without the animations of flight, fire and explosions and without the AUTO button's pressed picture;
-  human orders (move, fire, wait, done, retreat, board, scan, options): they need the combat
-  turn loop, the move-point and arc rules of the ship record, the fire loop 0x38b5e with the effect routines for the animation, the
-  target legality helpers and the battle's end (result box, retreat, captured ships) and become commands (#184).
-- The placement of the ships on the grid at the start (from a save: fleets, formation by side, the planet's cell) and the choice of
-  the first view.
-- The scroll rule of the layer offsets, the pointer-at-the-edge scrolling speed, the radar, the texts, the portrait, the
-  shot / missile / fighter / explosion effects, cloaked ships, monsters (`MONSTER.LBX`), the mirrored facings (checked only by
-  the code).
-- The Antares battle (a special set-up, 0x4a8d3) and the nebula background (entry 35, not captured).
+- The animations: flight, fire, missiles, fighters, explosions, boarding; cloaked ships; the number of pictures of a stack.
+- The options panel (switches for shields, legal cells, grid, missile warning, flight speed), the scan box and the shield outlines
+  and colony lines of the portrait.
+- The mirrored facings and the monster pictures are checked only by the code.
+- The nebula background (entry 35, not captured).

@@ -12,6 +12,7 @@ namespace openmoo2::sim {
 
 namespace {
 constexpr int kSlot = 11;
+constexpr int kSlotWorks = 0xB8;  // u8 per special the ship has, in the order of their ids
 int slot_off(int k, int field) {
     return sf::weapon_base + kSlot * s16(k) + field;
 }
@@ -852,7 +853,7 @@ int TacticalBattle::side_mode(int side) {
     const int lr_enemy = long_beam_strength(enemy);
     const int prev = side >= 0 && side < kTacticalSides ? s_.side_mode[static_cast<std::size_t>(side)] : 0;
     if (s16(lr_enemy) + s16(ms_enemy) < s16(ms_own) + s16(lr_own) && prev != 0 && prev != 1) {
-        if (s16(other) > s16(beam_enemy) * 3 / 4) {
+        if (s16(other) <= s16(beam_enemy) * 3 / 4) {
             return 3;
         }
         if (side == s_.combat.attacker_player && s16(other) > 50) {
@@ -1128,6 +1129,19 @@ void TacticalBattle::fill_grid(int ship) {
     }
 }
 
+// The ship has the special and the special's own slot works (0x3b004): the slots follow the order of the special bits.
+bool TacticalBattle::special_turned_on(int i, int special) const {
+    const RecordTable& S = ships();
+    int slot = 0;
+    for (int id = 0; id < 0x27; ++id) {
+        if (id == special && S.u8(i, kSlotWorks + slot) == 1) {
+            return true;
+        }
+        slot += (S.u8(i, sf::specials + (id >> 3)) >> (id & 7)) & 1;
+    }
+    return false;
+}
+
 void TacticalBattle::legal_moves(int ship, int points, int flag) {
     const RecordTable& S = ships();
     ship = s16(ship);
@@ -1166,9 +1180,9 @@ void TacticalBattle::legal_moves(int ship, int points, int flag) {
                 if (s16(move_cost(ship, x, y)) > S.i16(ship, sf::moves_left)) {
                     set_grid(x, y, kGridEmpty);
                 }
-                if (c_.has_special(ship, 0x21) != 0 && grid(x, y) == kGridEmpty && flag48(ship, 0) == 0) {
-                    unsupported("teleporter cells");
-                    return;
+                if (c_.has_special(ship, 0x21) != 0 && grid(x, y) == kGridEmpty && flag48(ship, 0) == 0 &&
+                    special_turned_on(ship, 0x21) && s16(range_to_xy(ship, x * 20, y * 20)) <= 0x14) {
+                    set_grid(x, y, kGridLegal);
                 }
             }
         }

@@ -1769,10 +1769,11 @@ int case_number(std::string_view line, std::size_t from) {
     return v;
 }
 
-// A whole battle state for --tactical (docs/tools/tactical-state.md): the screen shows it and its AUTO button plays it
-// with the sim's port of the computer player (#187). A test case of original/tools/tactical_cases.py (the start, the
-// expected result and rounds, "=== end" and the original's end state) is accepted too: at the end the state is
-// compared with the original's and the result is logged (info when equal, a warning with the first difference).
+// A whole battle state for --tactical (docs/tools/tactical-state.md): the battle is played from there, by hand or with
+// AUTO (#187). A test case of original/tools/tactical_cases.py (the start, the
+// expected result and rounds, "=== end" and the original's end state) is accepted too: the AUTO button starts it, and
+// at the end the state is compared with the original's and the result is logged (info when equal, a warning with the
+// first difference).
 Expected<std::unique_ptr<ui::Screen>, std::string> open_tactical_battle(const Options& options, Session& session,
                                                                         const std::string& text) {
     std::string start;
@@ -1812,11 +1813,18 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_tactical_battle(const Op
     run->pictures = file->pictures;
     run->combat = &session.rules->combat;
     run->rules = &session.rules->tactical;
-    auto setup = ui::tactical_setup_from_state(run->state, run->state.combat.attacker_player);
+    run->design = &session.rules->design;
+    run->wait_for_auto = want_rounds > 0;  // a recorded AUTO battle starts with the AUTO button
+    auto panel = ui::load_tactical_panel_art(*session.assets);
+    if (!panel) {
+        return Unexpected<std::string>{panel.error()};
+    }
+    run->panel = std::move(*panel);
+    auto setup = ui::tactical_setup_from_state(run->state, ui::tactical_human_side(run->state));
     const std::string dump = options.tactical_dump;
     run->on_end = [dump, expected, want_result, want_rounds](const ui::TacticalRun& r, int result, int rounds,
                                                              std::string_view unsupported) {
-        OPENMOO2_LOG_INFO("app", "tactical AUTO battle ended: result {} after {} rounds{}{}", result, rounds,
+        OPENMOO2_LOG_INFO("app", "tactical battle ended: result {} after {} rounds{}{}", result, rounds,
                           unsupported.empty() ? "" : ", stopped: ", unsupported);
         if (expected) {
             std::string diff = sim::compare_tactical_states(r.state, *expected);
@@ -1835,7 +1843,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_tactical_battle(const Op
             out << sim::format_tactical_state(r.state, r.pictures) << "expect result " << result << "\nexpect rounds "
                 << rounds << "\n";
             if (!out) {
-                OPENMOO2_LOG_WARN("app", "tactical AUTO battle: cannot write '{}'", dump);
+                OPENMOO2_LOG_WARN("app", "tactical battle: cannot write '{}'", dump);
             }
         }
     };

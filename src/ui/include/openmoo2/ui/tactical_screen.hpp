@@ -4,9 +4,12 @@
 // The tactical combat screen (issues #185, #187, docs/re/tactical-combat-screen.md): the three parallax layers of the
 // space background, the planet, the ships with their facing and engine animation, the ring round the selected ship,
 // the pointer's cell box and the bottom panel (frame, buttons, the scan-line fills). The texts of the panel (ship name,
-// weapon list, systems list), the portrait and the radar are not drawn. The only order is AUTO, and only when the
-// screen has a whole battle state (TacticalRun): both sides are then played by the computer player of the sim's port
-// (sim/tactical.hpp) to the end, one round at a time; the ships jump to their new cells (no flight or fire animation).
+// weapon list, systems list), the portrait and the radar come from ui/tactical_panel.hpp.
+//
+// With a whole battle state (TacticalRun) the screen plays the battle: the sim's port (sim/tactical.hpp) plays the
+// computer's ships, and for a ship of the human player the screen turns clicks and keys into the sim's orders
+// (sim::TacticalOrder); it never changes the state itself. AUTO hands the player's side to the computer until AUTO is
+// pressed again. The ships jump to their new cells (no flight or fire animation).
 //
 // The battle comes from a "set-up" (TacticalSetup): the original's combat records as far as the screen reads them. A
 // text file describes one (parse_tactical_setup; format in the RE doc); later the campaign layer will fill it from a
@@ -28,6 +31,7 @@
 #include "openmoo2/sim/tactical.hpp"
 #include "openmoo2/ui/assets.hpp"
 #include "openmoo2/ui/screen.hpp"
+#include "openmoo2/ui/tactical_panel.hpp"
 
 namespace openmoo2::ui {
 
@@ -42,16 +46,21 @@ inline constexpr render::Point kTacticalPanelAt{0, 351};
 inline constexpr std::int32_t kTacticalLayerCount = 3;
 
 // One combat record as the screen reads it (the original's 0x139-byte record, slot 0 = the planet / colony slot).
+inline constexpr std::int32_t kMonsterColour = 8;
+
 struct TacticalShip {
     std::int32_t slot = 0;
-    std::int32_t owner = 0;   // side; the human viewer's side is TacticalSetup::viewer
-    std::int32_t colour = 0;  // the owner's empire colour 0..7: the ship picture block (CMBTSHP.LBX, 45 entries each)
-    std::int32_t x = 0;       // grid cell
+    std::int32_t owner = 0;  // side; the human viewer's side is TacticalSetup::viewer
+    // Empire colour 0..7 of the builder: the ship picture block (CMBTSHP.LBX, 45 entries each); kMonsterColour: the
+    // picture number is an entry of MONSTER.LBX.
+    std::int32_t colour = 0;
+    std::int32_t x = 0;  // grid cell
     std::int32_t y = 0;
     std::int32_t facing = 0;   // 0..16 in steps of 22.5 degrees, 0 = to the right
     std::int32_t hull = 0;     // hull class 0..5 (slot 0: 3)
     std::int32_t picture = 0;  // design picture number inside the colour block
     bool removed = false;      // destroyed or retreated: not drawn
+    bool still = false;        // its turn is over: engines off (not part of the set-up text)
     friend bool operator==(const TacticalShip&, const TacticalShip&) = default;
 };
 
@@ -69,8 +78,11 @@ struct TacticalSetup {
     std::int32_t selected = -1;  // slot of the selected ship, -1 none
     std::int32_t hover_x = -1;   // grid cell under the pointer (-1: none): the pointer's box
     std::int32_t hover_y = -1;
+    std::int32_t hover_size = 1;    // edge of the box in cells
     std::int32_t planet_type = -1;  // CMBTPLNT.LBX picture block of the planet slot, -1 = no planet picture
     std::int32_t planet_size = 0;   // size 0..4 inside the block
+    bool all_pictures = false;      // load the ships for every facing and for both sides (a battle that is played)
+    std::map<std::int32_t, std::int32_t> sides{};  // side -> colour for the palette; missing sides: from their ships
     std::vector<TacticalShip> ships{};
 };
 
@@ -96,7 +108,7 @@ struct TacticalFacing {
 [[nodiscard]] std::string format_tactical_setup(const TacticalSetup& setup);
 
 struct TacticalArt {
-    formats::Vga6Palette palette{};  // FONTS.LBX palette 0 with the combat palette on top, the ship colours applied
+    formats::Vga6Palette palette{};  // FONTS.LBX palette 3 with the combat palette on top, the ship colours applied
     std::shared_ptr<const formats::PaletteEntry> pointer_images{};
     std::array<std::shared_ptr<const render::Sprite>, kTacticalLayerCount> layers{};
     std::shared_ptr<const render::Sprite> panel{};
@@ -113,13 +125,13 @@ struct TacticalArt {
 // Draws the whole screen.
 void draw_tactical(Surface& surface, const TacticalArt& art, const TacticalSetup& setup);
 
-// The AUTO button of the panel (its click point in the recorder is (300, 373), docs/re/tactical-combat-screen.md).
-inline constexpr render::ClipRect kTacticalAutoButton{273, 364, 329, 385};
-// Screen ticks between two rounds of an AUTO battle (the remake draws no flight or fire animation yet).
+// Screen ticks between two rounds of an AUTO battle, and between two ships of the computer in a battle the player
+// fights (the remake draws no flight or fire animation yet).
 inline constexpr std::int32_t kTacticalTicksPerRound = 10;
+inline constexpr std::int32_t kTacticalTicksPerShip = 6;
 inline constexpr std::int32_t kTacticalMaxRounds = 100;
 
-// A whole battle for the AUTO run: the state (sim/tactical.hpp, docs/tools/tactical-state.md), the explosion picture
+// A whole battle: the state (sim/tactical.hpp, docs/tools/tactical-state.md), the explosion picture
 // sizes of the player's data, the rule tables and options. `on_end` is called once when the battle has ended (a
 // winner, the round limit, or a path the port does not model), with the result and the rounds played.
 struct TacticalRun {
@@ -127,6 +139,10 @@ struct TacticalRun {
     sim::EffectPictures pictures{};
     const sim::CombatRules* combat = nullptr;
     const sim::TacticalRules* rules = nullptr;
+    const sim::DesignRules* design = nullptr;         // for the armour bar of the panel
+    std::shared_ptr<const TacticalPanelArt> panel{};  // the panel's contents and the boxes; null = the bare frame
+    // The battle begins with the first click on AUTO, and the computer plays both sides (a recorded AUTO battle).
+    bool wait_for_auto = false;
     sim::TacticalOptions options{};
     std::function<void(const TacticalRun& run, int result, int rounds, std::string_view unsupported)> on_end{};
     int max_rounds = kTacticalMaxRounds;
@@ -140,6 +156,20 @@ struct TacticalRun {
 // planet picture of the colony slot, the current ship as the selected one, and per record its owner, empire colour
 // (player byte +0x26), cell, facing, hull class, picture (+0xc4) and whether it is removed.
 [[nodiscard]] TacticalSetup tactical_setup_from_state(const sim::TacticalState& state, std::int32_t viewer);
+// The side of the human player in a battle state: the attacker, or the defender when only he is human.
+[[nodiscard]] std::int32_t tactical_human_side(const sim::TacticalState& state);
+
+// What a click on the map at a screen pixel means for the waiting ship.
+struct TacticalPick {
+    enum class What : std::uint8_t { nothing, move, ship, stack };
+    What what = What::nothing;
+    int index = -1;  // record (ship) or stack
+    int x = 0;       // map cell
+    int y = 0;
+};
+[[nodiscard]] TacticalPick tactical_pick(const sim::TacticalState& state, render::Point at);
+// The map cell under the pointer (its hot point).
+[[nodiscard]] render::Point tactical_cell(const sim::TacticalState& state, render::Point at);
 
 class TacticalScreen final : public Screen {
 public:
@@ -154,20 +184,42 @@ public:
     Transition handle(const InputEvent& event) override;
     Transition tick() override;
     void draw(Surface& surface) override;
+    [[nodiscard]] int pointer_cursor(render::Point at) const noexcept override;
+
+    // Gives the waiting ship an order; a refusal the original explains opens its message box.
+    Transition order(const sim::TacticalOrder& order);
 
     [[nodiscard]] const TacticalSetup& setup() const noexcept { return setup_; }
-    [[nodiscard]] bool auto_on() const noexcept { return auto_on_; }
+    [[nodiscard]] bool auto_on() const noexcept;  // the computer plays the viewer's side
+    [[nodiscard]] bool waiting() const;           // a ship of the human player waits for an order
     [[nodiscard]] bool ended() const noexcept { return ended_; }
     [[nodiscard]] const TacticalRun* run() const noexcept { return run_.get(); }
 
 private:
-    void play_round();
+    [[nodiscard]] bool playable() const noexcept;
+    void start();
+    void advance();
+    void update();
+    void finish_if_over();
+    void scroll_at_edge();
+    Transition press_auto();
+    Transition press(TacticalButton button);
+    Transition click_map(render::Point at);
+    Transition click_panel(render::Point at);
+    Transition board(int ship);
+    Transition notice(int message);
+    Transition ask(int message, const sim::TacticalOrder& order);
+    [[nodiscard]] TacticalTarget target() const;
 
     TacticalSetup setup_;
     std::shared_ptr<const TacticalArt> art_;
     std::unique_ptr<TacticalRun> run_;
     std::unique_ptr<sim::TacticalBattle> battle_;
-    bool auto_on_ = false;
+    std::optional<render::Point> mouse_{};
+    bool specials_ = false;  // the specials tab of the panel
+    bool fast_ = false;      // no pauses between the computer's ships (key z)
+    int scanned_ = -1;       // the record the scan mode shows in the panel
+    int scrolled_ = 0;       // passes the pointer has been at the screen's edge
     bool ended_ = false;
     std::int32_t wait_ = 0;
     std::int32_t since_end_ = 0;

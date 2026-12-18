@@ -4,8 +4,9 @@
 // The tactical battle with AUTO of 1.31 (docs/re/tactical-ai.md, issue #187): the round loop, a side's turn, the turn
 // order, the computer player's ship turn (targets, roles, moves, fire targets, boarding, self-destruct), the ship
 // actions of the played game (fire loop with arcs, flight with point defence, turning, the view and its snap,
-// destruction and explosions, repairs, retreat). Both sides are played by the computer (AUTO); the human ship turn is
-// not part of it (issue #184).
+// destruction and explosions, repairs, retreat) and the orders of a human ship turn (TacticalOrder,
+// docs/re/tactical-ai.md section 15). A battle runs in steps (step()): it stops when a human ship waits for orders and
+// goes on with order().
 //
 // Pure integer code in the original's arithmetic and order (16-bit fields wrap, `/` truncates toward zero), no I/O, no
 // clock (ADR 0005). The state keeps the original's record layouts as bytes (record_table.hpp), so a battle can be
@@ -100,6 +101,71 @@ struct TacticalValue {
 };
 [[nodiscard]] const std::vector<TacticalValue>& tactical_values();
 
+// An order of the human player for the ship whose turn it is (docs/re/tactical-ai.md section 15). The screen only
+// issues these; every rule (who may do what, what it costs) is checked by TacticalBattle::order.
+struct TacticalOrder {
+    enum class Kind : std::uint8_t {
+        done,            // the ship's turn is over
+        wait,            // the next ship first, this one comes again later
+        move,            // fly to the cell (a, b)
+        turn,            // turn towards the cell (a, b)
+        fire_ship,       // fire the slots that are on at record a
+        fire_stack,      // fire the slots that are on at missile / fighter stack a
+        select,          // own ship a acts now (also one that was done)
+        weapon_state,    // weapon slot a: on -> held once -> off -> on
+        retreat,         // the ship leaves at the start of its next turn
+        auto_play,       // AUTO of the ship's side on / off
+        end_turn,        // the side's turn is over for all its ships
+        scan_mode,       // the next click scans a ship (a word of the battle: it changes the move grid)
+        board_mode,      // the next click boards a ship (the same)
+        raid,            // b marines raid record a
+        capture,         // b marines try to take record a
+        release_stasis,  // let record a out of stasis
+        self_destruct,   // blow the ship up
+        ignore_impact,   // the missile impact warning: the next move goes all the way
+        look,            // centre the view on the cell (a, b) (a click on the radar); the view is a word of the battle
+        scroll,          // move the view by (a, b) cells (the pointer at the screen's edge, at most 3 a pass)
+    };
+    Kind kind = Kind::done;
+    int a = 0;
+    int b = 0;
+    friend bool operator==(const TacticalOrder&, const TacticalOrder&) = default;
+};
+[[nodiscard]] std::string_view tactical_order_name(TacticalOrder::Kind kind) noexcept;
+// One line of text ("move 30 34"); parsing the line gives the order again.
+[[nodiscard]] std::string format_tactical_order(const TacticalOrder& order);
+[[nodiscard]] Expected<TacticalOrder, std::string> parse_tactical_order(std::string_view text);
+
+// Why an order was refused: no ship, weapon or map word has changed then.
+enum class TacticalRefusal : std::uint8_t {
+    none,
+    not_waiting,          // no human ship is waiting for orders
+    wrong_mode,           // a map click of another mode: boarding needs the boarding mode, the others need no mode
+    bad_target,           // no such record, stack, slot or cell
+    cell_not_legal,       // the ship cannot fly there
+    own_ship,             // fire at an own ship
+    target_in_stasis,     // fire at a ship in stasis (the original asks whether to release it)
+    target_cloaked,       // fire at a cloaked ship
+    retreat_blocked,      // an enemy device blocks the retreat
+    no_drive,             // a base cannot retreat
+    no_speed,             // the ship cannot move: no retreat
+    already_retreating,   // the order was given before
+    board_monster,        // monsters cannot be boarded
+    board_planet,         // the planet slot cannot be boarded
+    board_own_ship,       // the target is an own ship
+    board_captured,       // the own ship was taken this battle
+    board_range,          // too far away
+    board_moving,         // the target still moves
+    board_no_marines,     // no marines left
+    board_shield,         // the facing shield is up (transporter)
+    board_hard_shield,    // the shield of the target stops the transporter
+    board_already,        // the ship has boarded this turn: no boarding mode
+    board_count,          // more marines than the ship may send
+    planet_self_destruct  // the planet slot cannot blow itself up
+};
+// The original shows a message for this reason (the others are clicks that do nothing).
+[[nodiscard]] bool tactical_refusal_shown(TacticalRefusal refusal) noexcept;
+
 class TacticalBattle {
 public:
     TacticalBattle(TacticalState& state, const CombatRules& rules, const TacticalRules& tactical,
@@ -114,10 +180,31 @@ public:
     // The round loop with AUTO for both sides (at most max_rounds rounds); stops early when unsupported() is set.
     Outcome play(int max_rounds = 100);
     // One round of the loop (speeds and bonuses, the side turns, lasting damage, vortex, end of round); returns the
-    // winner check after it.
+    // winner check after it. Both sides are played by the computer: a human ship without AUTO stops the battle.
     int play_round();
-    // A side's turn (phase 0, or 1: only ships with special 34 act).
-    void side_turn(int side, int phase);
+
+    // The battle in steps, for the screen and for human orders.
+    enum class Step : std::uint8_t {
+        acted,      // the computer played a ship, a ship that cannot act was skipped or a side's turn began or ended
+        waiting,    // a human ship waits for order(); nothing was done
+        round_over  // the round has ended: winner() says whether the battle has
+    };
+    Step step();
+    // True when step() would answer `waiting`.
+    [[nodiscard]] bool waiting() const;
+    // Carries out an order for the waiting ship.
+    TacticalRefusal order(const TacticalOrder& order);
+    // Whether the order would be carried out (the same checks).
+    [[nodiscard]] TacticalRefusal check_order(const TacticalOrder& order) const;
+    // AUTO off for a side while the computer plays it (the original polls the button during the ship turns).
+    void stop_auto(int side);
+    // The winner check of the last round that ended (taken before the round counter goes up, as the original does).
+    [[nodiscard]] int round_result() const noexcept { return round_result_; }
+    // The marines the current ship may send at most (half of them, rounded up).
+    [[nodiscard]] int boarders_max() const;
+    // Whether weapon slot k of the current ship is on, bears on the target (a record, or a stack) and reaches it: the
+    // weapon list lights the slots that would fire at what is under the pointer.
+    [[nodiscard]] bool slot_bears(int k, int target, bool is_stack) const;
     // The turn order: selects the next ship that may act; 1 when none is left or the battle is over.
     int next_ship();
     // The computer player's turn of the current ship.
@@ -176,6 +263,27 @@ private:
     [[nodiscard]] bool stopped() const noexcept { return !unsupported_.empty(); }
     [[nodiscard]] int range_word(int k) const;  // the two range tables and the words after them as one array
     [[nodiscard]] int table_word(const std::int32_t* table, std::size_t n, int index) const;
+    // the steps of a round (tactical_turn.cpp) and the human orders (tactical_order.cpp)
+    void round_begin();
+    void round_finish();
+    // Starts a side's turn (phase 0, or 1: only ships with special 34 act); false when no ship can act.
+    [[nodiscard]] bool side_begin(int side, int phase);
+    void ship_turn();
+    void side_finish();
+    [[nodiscard]] bool side_has_ship() const;
+    [[nodiscard]] bool computer_ship() const;
+    void after_part();
+    [[nodiscard]] int first_side() const;
+    [[nodiscard]] int second_side() const;
+    void ship_done();
+    void screen_rebuild();
+    void human_move(int x, int y);
+    void human_select(int ship);
+    void scroll_view(int dx, int dy);
+    void refresh_after_order(int points_before);
+    [[nodiscard]] TacticalRefusal check_board(const TacticalOrder& order) const;
+    void human_board(const TacticalOrder& order);
+    [[nodiscard]] bool special_turned_on(int i, int special) const;
     [[nodiscard]] int ordnance(int owner) const;
     [[nodiscard]] int turn_entry(int k) const;
     void set_turn_entry(int k, int v);
@@ -288,6 +396,15 @@ private:
     EffectPictures pictures_;
     TacticalOptions options_;
     Combat c_;
+    // Where the round is: the four side turns of a round (first / second side, phase 0 / 1) and the step inside.
+    enum class Stage : std::uint8_t { round_start, part_start, ships };
+    Stage stage_ = Stage::round_start;
+    int part_ = 0;
+    int side_ = 0;
+    int phase_ = 0;
+    int no_ship_ = 0;  // the turn order's answer: 1 = no ship is left
+    int round_result_ = 0;
+    int turns_ = 0;  // ship turns of this side turn (guard against an endless list)
     std::string unsupported_;
     mutable std::uint32_t faults_ = 0;
 };

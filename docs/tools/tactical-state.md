@@ -43,8 +43,10 @@ the view moves; kept only so states compare exactly).
 
 ## On the tactical screen
 
-`openmoo2 --tactical FILE` opens a state (or a test case below) on the tactical screen; the AUTO button plays it to the end
-with the C++ port (one round every 10 ticks). `--tactical-dump PATH` writes the state when the battle has ended (this
+`openmoo2 --tactical FILE` opens a state (or a test case below) on the tactical screen. The ships of a human side (player byte
++0x28 = 0x64) wait for orders given by mouse and keys ([`../re/tactical-combat-screen.md`](../re/tactical-combat-screen.md)), the
+others are played by the C++ port; AUTO hands the human side to it too (one round every 10 ticks). A test case with
+`expect rounds` starts with the AUTO button. `--tactical-dump PATH` writes the state when the battle has ended (this
 format plus `expect result` / `expect rounds`); a test case is compared with the original's end state and the outcome is
 logged (`tactical AUTO battle: end state equal to the original's`, or a warning naming the first difference). Headless:
 
@@ -60,3 +62,21 @@ with `auto.txt` = `at 5 click 300 373` (docs/tools/input-script.md).
 (`tactical_capture.py`): the start state, `expect result R`, `expect rounds N`, a line `=== end` and the end state of the
 same battle played by the original's own code (`oracle/tactical_ref.py`). `tests/sim/tactical_played_test.cpp` plays
 every `*.case` of the folder named by `OPENMOO2_TACTICAL_BATTLES` and compares the end (skipped without it).
+
+## Battles with a human side
+
+`original/tools/tactical_order_cases.py DUMPDIR OUTDIR [--variants N --seed S] [--mutate] [--human attacker|defender]
+[--rounds R] [--stop K]` lets the original's own code play a captured battle with a human side whose input poll gets random orders
+(needs the oracle's Python environment). A case (`*.ocase`) is the start state, `expect result`, `expect rounds` (-1: the case stops
+before the next order), one line per order and, after `=== end`, the end state:
+
+```
+order <rng> <ships> <stacks> <grid> <current> <turn_ptr> ok|refused <order>
+```
+
+with the random state (hex), FNV-1a 32 sums of the ship records, the 300 stack records and the move grid, the current ship and the
+turn pointer as they were before the order. Orders: `done`, `wait`, `move X Y`, `turn X Y`, `fire SHIP`, `fire-stack STACK`,
+`select SHIP`, `weapon SLOT`, `retreat`, `auto`, `end-turn`, `scan-mode`, `board-mode`, `raid SHIP MARINES`, `capture SHIP MARINES`,
+`release SHIP`, `self-destruct`, `ignore-impact`, `look X Y`, `scroll DX DY` (`sim::parse_tactical_order`). The test
+`tests/sim/tactical_order_test.cpp` replays every case of the folder named by `OPENMOO2_TACTICAL_ORDERS`. The cases hold game data: keep
+them under `local/`.

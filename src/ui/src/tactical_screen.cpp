@@ -10,6 +10,7 @@
 #include <utility>
 
 #include "openmoo2/formats/picture.hpp"
+#include "tactical_sprites.hpp"
 
 namespace openmoo2::ui {
 namespace {
@@ -27,13 +28,18 @@ constexpr std::size_t kEntrySmallStars = 48;
 constexpr std::size_t kShipsPerColour = 45;
 constexpr std::size_t kShipPaletteEntry = 44;  // inside a colour block: the 1 x 2 picture with colours 32..63
 constexpr std::size_t kPlanetsPerType = 6;     // sizes 0..4, then the palette picture (colours 224..255)
-constexpr std::size_t kFontPalette = 0;
-constexpr std::uint8_t kClearColour = 1;  // black in the combat palette; index 0 is not
+constexpr std::size_t kFontPalette = 3;
+constexpr std::uint8_t kClearColour = 1;  // black in the combat palette
 constexpr std::uint8_t kScanLineColour = 199;
 constexpr std::uint8_t kCellBoxColour = 177;
+constexpr std::string_view kMonsterArchive = "MONSTER.LBX";
+constexpr std::int32_t kMonsterPalettes = 5;     // palette picture of a monster side = side + 5
+constexpr std::int32_t kMonsterSide = 8;         // sides from here on are no empires
+constexpr std::int32_t kOtherEngine = 10;        // sides from here on: the engine frame is the same for all ships
+constexpr std::int32_t kGuardianPicture = 0x2C;  // a picture number of a ship that stands for a monster picture
+constexpr std::int32_t kGuardianEntry = 0x19;
 constexpr std::int32_t kPictureW = 640;
 constexpr std::int32_t kPictureH = 480;
-constexpr std::int32_t kDefenderShift = 0x40;
 
 // The panel's windows (the holes of its picture) and which rows get a scan line: odd rows below the top row of the
 // window, even rows for the systems list (docs/re/tactical-combat-screen.md "Bottom panel").
@@ -53,48 +59,6 @@ constexpr std::array<std::int32_t, 6> kLayerStep{20, 20, 80, 80, 160, 160};
 std::int32_t wrap(std::int32_t v, std::int32_t m) {
     const std::int32_t r = v % m;
     return r < 0 ? r + m : r;
-}
-
-// The picture of `frame` as the game shows it (delta frames composed) as a raw sprite: value 0 stays transparent.
-Expected<std::shared_ptr<const render::Sprite>, std::string> composed_sprite(Assets& assets, std::string_view archive,
-                                                                             std::size_t entry, std::size_t frame,
-                                                                             bool flip_x, bool flip_y,
-                                                                             std::int32_t shift_from,
-                                                                             std::int32_t shift_to) {
-    auto bytes = assets.files().entry(archive, entry);
-    if (!bytes) {
-        return Unexpected<std::string>{bytes.error()};
-    }
-    const std::string name = std::format("{}:{}", archive, entry);
-    auto pic = formats::parse_picture(*bytes, name);
-    if (!pic) {
-        return Unexpected<std::string>{pic.error().message};
-    }
-    auto f = formats::decode_frame(*bytes, *pic, frame, name);
-    if (!f) {
-        return Unexpected<std::string>{f.error().message};
-    }
-    render::Sprite s;
-    s.size = {pic->width, pic->height};
-    s.coding = render::Sprite::Coding::raw;
-    s.bytes.assign(f->pixels.size(), 0);
-    for (std::int32_t y = 0; y < s.size.h; ++y) {
-        for (std::int32_t x = 0; x < s.size.w; ++x) {
-            const std::size_t from = static_cast<std::size_t>(y) * pic->width + static_cast<std::size_t>(x);
-            if (!f->mask[from]) {
-                continue;
-            }
-            const std::int32_t dx = flip_x ? s.size.w - 1 - x : x;
-            const std::int32_t dy = flip_y ? s.size.h - 1 - y : y;
-            std::int32_t v = f->pixels[from];
-            if (shift_to != 0 && v >= shift_from && v < shift_from + 0x20) {
-                v += shift_to;  // the defender's colours: 32..63 -> 96..127
-            }
-            s.bytes[static_cast<std::size_t>(dy) * pic->width + static_cast<std::size_t>(dx)] =
-                static_cast<std::uint8_t>(v);
-        }
-    }
-    return std::shared_ptr<const render::Sprite>{std::make_shared<const render::Sprite>(std::move(s))};
 }
 
 void put_part(formats::Vga6Palette& palette, const formats::PalettePart& part, std::int32_t shift) {
@@ -122,7 +86,51 @@ std::array<std::int32_t, 7> ship_key(const TacticalShip& s, std::int32_t anim, b
     return {s.colour, s.picture, f.step, anim, f.flip_x ? 1 : 0, f.flip_y ? 1 : 0, defender ? 1 : 0};
 }
 
+// A ship that has had its turn (or left) shows its engines off.
+std::int32_t ship_frame(const TacticalShip& s, std::int32_t tick) {
+    return s.still ? 0 : tactical_engine_frame(tick, s.owner >= kOtherEngine ? 0 : s.slot);
+}
+
 }  // namespace
+
+Expected<std::shared_ptr<const render::Sprite>, std::string> tactical_sprite(Assets& assets, std::string_view archive,
+                                                                             std::size_t entry, std::size_t frame,
+                                                                             TacticalSpriteChange change) {
+    auto bytes = assets.files().entry(archive, entry);
+    if (!bytes) {
+        return Unexpected<std::string>{bytes.error()};
+    }
+    const std::string name = std::format("{}:{}", archive, entry);
+    auto pic = formats::parse_picture(*bytes, name);
+    if (!pic) {
+        return Unexpected<std::string>{pic.error().message};
+    }
+    auto f = formats::decode_frame(*bytes, *pic, frame, name);
+    if (!f) {
+        return Unexpected<std::string>{f.error().message};
+    }
+    render::Sprite s;
+    s.size = {pic->width, pic->height};
+    s.coding = render::Sprite::Coding::raw;
+    s.bytes.assign(f->pixels.size(), 0);
+    for (std::int32_t y = 0; y < s.size.h; ++y) {
+        for (std::int32_t x = 0; x < s.size.w; ++x) {
+            const std::size_t from = static_cast<std::size_t>(y) * pic->width + static_cast<std::size_t>(x);
+            if (!f->mask[from]) {
+                continue;
+            }
+            const std::int32_t dx = change.flip_x ? s.size.w - 1 - x : x;
+            const std::int32_t dy = change.flip_y ? s.size.h - 1 - y : y;
+            std::int32_t v = f->pixels[from];
+            if (v >= change.from && v < change.from + change.count) {
+                v += change.shift;
+            }
+            s.bytes[static_cast<std::size_t>(dy) * pic->width + static_cast<std::size_t>(dx)] =
+                static_cast<std::uint8_t>(v);
+        }
+    }
+    return std::shared_ptr<const render::Sprite>{std::make_shared<const render::Sprite>(std::move(s))};
+}
 
 std::array<std::int32_t, 2 * kTacticalLayerCount> tactical_default_layers(std::int32_t view_x, std::int32_t view_y) {
     std::array<std::int32_t, 2 * kTacticalLayerCount> out{};
@@ -221,7 +229,7 @@ Expected<TacticalSetup, std::string> parse_tactical_setup(std::string_view text)
             setup.planet_type = v[0];
             setup.planet_size = v[1];
         } else if (key == "ship" && need(9)) {
-            setup.ships.push_back({v[0], v[1], v[2], v[3], v[4], v[5], v[6], v[7], v[8] != 0});
+            setup.ships.push_back({v[0], v[1], v[2], v[3], v[4], v[5], v[6], v[7], v[8] != 0, false});
         } else {
             return fail(std::format("unknown line '{}' or wrong number of values ({})", key, v.size()));
         }
@@ -231,7 +239,7 @@ Expected<TacticalSetup, std::string> parse_tactical_setup(std::string_view text)
                                                    setup.view_y, kTacticalMaxViewX, kTacticalMaxViewY)};
     }
     for (const TacticalShip& s : setup.ships) {
-        if (s.colour < 0 || s.colour > 7 || s.hull < 0 || s.hull > 5 || s.facing < 0 || s.facing > 16 ||
+        if (s.colour < 0 || s.colour > kMonsterColour || s.hull < 0 || s.hull > 5 || s.facing < 0 || s.facing > 16 ||
             s.picture < 0 || s.picture > 43) {
             return Unexpected<std::string>{
                 std::format("tactical set-up: ship slot {} has colour {}, hull {}, facing {}, picture {} out of range",
@@ -292,13 +300,14 @@ Expected<std::shared_ptr<const TacticalArt>, std::string> load_tactical_art(Asse
     } else {
         fail(combat ? "COMBAT.LBX:11 has no palette part" : combat.error());
     }
+    art->palette[0] = {};  // black on the running original's screen; the combat palette has another colour there
     art->panel = load(kCombatArchive, kEntryPanel);
     art->layers[0] = load(kCombatArchive, setup.nebula ? kEntryNebula : kEntrySpace);
     art->layers[1] = load(kCombatArchive, kEntryStars);
     art->layers[2] = load(kCombatArchive, kEntrySmallStars);
     for (std::size_t size = 0; size < art->rings.size(); ++size) {
         for (std::size_t frame = 0; frame < 4; ++frame) {
-            auto ring = composed_sprite(assets, kCombatArchive, kEntryRing + size, frame, false, false, 0, 0);
+            auto ring = tactical_sprite(assets, kCombatArchive, kEntryRing + size, frame, {});
             if (ring) {
                 art->rings[size][frame] = *ring;
             } else {
@@ -315,32 +324,54 @@ Expected<std::shared_ptr<const TacticalArt>, std::string> load_tactical_art(Asse
             fail(p ? "a planet palette picture has no palette part" : p.error());
         }
     }
-    std::set<std::pair<std::int32_t, bool>> palette_done;  // (colour, defender): one palette part each
-    for (const TacticalShip& s : setup.ships) {
-        if (s.slot == 0) {
-            continue;
-        }
+    const auto load_ship = [&](const TacticalShip& s) {
         const bool defender = s.owner != setup.attacker;
-        const std::size_t block = static_cast<std::size_t>(s.colour) * kShipsPerColour;
-        for (std::int32_t anim = 1; anim <= 3; ++anim) {
+        const bool monster = s.colour == kMonsterColour;
+        const std::size_t block = monster ? 0 : static_cast<std::size_t>(s.colour) * kShipsPerColour;
+        for (std::int32_t anim = 0; anim <= 3; ++anim) {
             const auto key = ship_key(s, anim, defender);
             if (art->ships.contains(key)) {
                 continue;
             }
-            auto sprite = composed_sprite(assets, kShipArchive, block + static_cast<std::size_t>(s.picture),
-                                          static_cast<std::size_t>(key[2] * 4 + anim), key[4] != 0, key[5] != 0, 32,
-                                          defender ? kDefenderShift : 0);
+            const TacticalSpriteChange change{key[4] != 0, key[5] != 0, defender ? kTacticalDefenderShift : 0};
+            auto sprite = tactical_sprite(assets, monster ? kMonsterArchive : kShipArchive,
+                                          block + static_cast<std::size_t>(s.picture),
+                                          static_cast<std::size_t>(key[2] * 4 + anim), change);
             if (sprite) {
                 art->ships.emplace(key, *sprite);
             } else {
                 fail(sprite.error());
             }
         }
-        if (palette_done.emplace(s.colour, defender).second) {
-            if (auto p = assets.picture(kShipArchive, block + kShipPaletteEntry); p && (*p)->palette) {
-                put_part(art->palette, *(*p)->palette, defender ? kDefenderShift : 0);
-            } else {
-                fail(p ? "a ship colour block has no palette picture" : p.error());
+    };
+    // The palette part of each side, from its own colour block (a captured ship keeps its picture, not its colours).
+    const auto load_side = [&](std::int32_t owner, std::int32_t colour) {
+        const bool monster = owner >= kMonsterSide;
+        const std::size_t entry = monster ? static_cast<std::size_t>(owner + kMonsterPalettes)
+                                          : static_cast<std::size_t>(colour) * kShipsPerColour + kShipPaletteEntry;
+        if (auto p = assets.picture(monster ? kMonsterArchive : kShipArchive, entry); p && (*p)->palette) {
+            put_part(art->palette, *(*p)->palette, owner != setup.attacker ? kTacticalDefenderShift : 0);
+        } else {
+            fail(p ? "a side has no palette picture" : p.error());
+        }
+    };
+    std::map<std::int32_t, std::int32_t> sides = setup.sides;
+    for (const TacticalShip& s : setup.ships) {
+        if (s.slot > 0) {
+            load_ship(s);
+            sides.emplace(s.owner, s.colour);
+        }
+    }
+    for (const auto& [owner, colour] : sides) {
+        load_side(owner, colour);
+    }
+    if (setup.all_pictures) {  // every facing, and a captured ship in the colours of the other side
+        for (TacticalShip s : setup.ships) {
+            for (const auto& side : sides) {
+                s.owner = side.first;
+                for (s.facing = 0; s.slot > 0 && s.facing <= 16; ++s.facing) {
+                    load_ship(s);
+                }
             }
         }
     }
@@ -385,8 +416,7 @@ void draw_tactical(Surface& surface, const TacticalArt& art, const TacticalSetup
             continue;
         }
         const bool defender = s.owner != setup.attacker;
-        const std::int32_t anim = tactical_engine_frame(setup.tick, s.slot);
-        const auto key = ship_key(s, anim, defender);
+        const auto key = ship_key(s, ship_frame(s, setup.tick), defender);
         if (const auto it = art.ships.find(key); it != art.ships.end() && it->second) {
             const render::Point o = tactical_ship_offset(s.hull, s.facing);
             surface.draw(*it->second, {cell_x(s.x) + o.x, cell_y(s.y) + o.y});
@@ -407,14 +437,15 @@ void draw_tactical(Surface& surface, const TacticalArt& art, const TacticalSetup
         }
     }
 
-    // The pointer's cell: a box of 20 x 20 pixels (clipped to the map).
+    // The pointer's cell: a box of the ship's size (clipped to the map).
     if (setup.hover_x >= 0 && setup.hover_y >= 0 && setup.hover_x < kTacticalViewCells &&
         setup.hover_y < kTacticalViewRows) {
         const std::int32_t x0 = setup.hover_x * kTacticalCell;
         const std::int32_t y0 = setup.hover_y * kTacticalCell;
-        for (std::int32_t k = 0; k < kTacticalCell; ++k) {
-            for (const render::Point p : {render::Point{x0 + k, y0}, render::Point{x0 + k, y0 + kTacticalCell - 1},
-                                          render::Point{x0, y0 + k}, render::Point{x0 + kTacticalCell - 1, y0 + k}}) {
+        const std::int32_t size = setup.hover_size * kTacticalCell;
+        for (std::int32_t k = 0; k < size; ++k) {
+            for (const render::Point p : {render::Point{x0 + k, y0}, render::Point{x0 + k, y0 + size - 1},
+                                          render::Point{x0, y0 + k}, render::Point{x0 + size - 1, y0 + k}}) {
                 if (p.y <= kTacticalMapClip.y2 && p.x <= kTacticalMapClip.x2) {
                     surface.pixels().put(p, kCellBoxColour);
                 }
@@ -450,6 +481,7 @@ TacticalSetup tactical_setup_from_state(const sim::TacticalState& state, std::in
     s.layers = {l[4], l[5], l[2], l[3], l[0], l[1]};
     s.layers_given = true;
     s.nebula = c.nebula != 0;
+    s.all_pictures = true;
     s.selected = state.current >= 0 && state.current < c.count ? state.current : -1;
     if (c.colony_slot >= 0 && c.colony_slot < c.colony_tab.count()) {
         const int planet = c.colony_tab.u16(c.colony_slot, 2);
@@ -458,20 +490,102 @@ TacticalSetup tactical_setup_from_state(const sim::TacticalState& state, std::in
             s.planet_size = state.planets.u8(planet, 5);
         }
     }
+    const auto side_colour = [&c](int side) -> std::int32_t {
+        constexpr int kColour = 0x26;
+        return side < kMonsterSide && side < c.players.count() ? c.players.u8(side, kColour) & 7 : 0;
+    };
+    s.sides = {{c.attacker_player, side_colour(c.attacker_player)},
+               {c.defender_player, side_colour(c.defender_player)}};
     for (int i = 0; i < c.count && i < c.ships.count(); ++i) {
         TacticalShip t;
         t.slot = i;
         t.owner = c.ships.u8(i, sim::sf::owner);
-        t.colour = t.owner < 8 && t.owner < c.players.count() ? c.players.u8(t.owner, 0x26) : 0;
         t.x = c.ships.u8(i, sim::sf::grid_x);
         t.y = c.ships.u8(i, sim::sf::grid_y);
         t.facing = c.ships.u8(i, 0x23);
         t.hull = c.ships.u8(i, sim::sf::hull_class);
         t.picture = c.ships.i16(i, 0xC4);
+        // The pictures are those of the side that built the ship.
+        const int builder = c.ships.u8(i, sim::sf::original_owner);
+        if (i > 0 && (builder >= kMonsterSide || t.picture == kGuardianPicture)) {
+            t.colour = kMonsterColour;
+            t.picture = t.picture == kGuardianPicture ? kGuardianEntry : t.picture;
+        } else {
+            t.colour = side_colour(builder);
+        }
+        constexpr int kDone = 4;
+        t.still = (c.ships.u8(i, sim::sf::flag_48) & kDone) != 0 || c.ships.u8(i, sim::sf::departed) != 0;
         t.removed = c.ships.u8(i, sim::sf::removed) != 0;
         s.ships.push_back(t);
     }
     return s;
+}
+
+std::int32_t tactical_human_side(const sim::TacticalState& state) {
+    const sim::CombatState& c = state.combat;
+    constexpr int kHuman = 0x64;
+    const auto human = [&c](int side) {
+        return side >= 0 && side < sim::kTacticalPlayers && c.players.u8(side, sim::pf::control) == kHuman;
+    };
+    return !human(c.attacker_player) && human(c.defender_player) ? c.defender_player : c.attacker_player;
+}
+
+namespace {
+// The pictures of the pointer over the map have their hot point here; the arrow (own ships) has none.
+constexpr std::int32_t kHot = 12;
+std::int32_t cell_of(std::int32_t pixel) {
+    return pixel < 0 ? -1 : pixel / kTacticalCell;
+}
+}  // namespace
+
+render::Point tactical_cell(const sim::TacticalState& state, render::Point at) {
+    return {cell_of(at.x + kHot) + state.view_x, cell_of(at.y + kHot) + state.view_y};
+}
+
+TacticalPick tactical_pick(const sim::TacticalState& state, render::Point at) {
+    using What = TacticalPick::What;
+    const sim::RecordTable& S = state.combat.ships;
+    const sim::RecordTable& K = state.combat.stacks;
+    TacticalPick p;
+    for (int m = 0; m < sim::kTacticalStacks && m < K.count(); ++m) {
+        const std::int32_t dx = K.i16(m, sim::mf::x) - state.view_x * kTacticalCell - at.x;
+        const std::int32_t dy = K.i16(m, sim::mf::y) - state.view_y * kTacticalCell - at.y;
+        if (K.i16(m, sim::mf::weapon) > 0 && dx >= 8 && dx <= 16 && dy >= 8 && dy <= 16) {
+            return {What::stack, m, K.i16(m, sim::mf::x) / kTacticalCell, K.i16(m, sim::mf::y) / kTacticalCell};
+        }
+    }
+    const auto value = [&state](int x, int y) -> int {
+        if (x < 0 || y < 0 || x >= sim::kTacticalGridW || y >= sim::kTacticalGridH) {
+            return sim::kGridEmpty;
+        }
+        return state.grid[static_cast<std::size_t>(x) * sim::kTacticalGridH + static_cast<std::size_t>(y)];
+    };
+    const bool known = state.current >= 0 && state.current < state.combat.count;
+    if (known && state.scan + state.boarding == 0) {
+        // The cell a ship flies to is its top-left one: the pointer holds a larger ship at its middle.
+        const std::int32_t half = static_cast<std::int32_t>(ring_size(S.u8(state.current, sim::sf::hull_class))) * 10;
+        const int x = cell_of(at.x + kHot - half);
+        const int y = cell_of(at.y + kHot - half);
+        if (x >= 0 && y >= 0 && value(x + state.view_x, y + state.view_y) == sim::kGridLegal) {
+            return {What::move, -1, x + state.view_x, y + state.view_y};
+        }
+    }
+    const render::Point c = tactical_cell(state, at);
+    p.x = c.x;
+    p.y = c.y;
+    const auto ship_at = [&](int x, int y) {
+        const int v = value(x, y);
+        return v >= 0 && v < state.combat.count && S.u8(v, sim::sf::removed) == 0 ? v : -1;
+    };
+    p.index = ship_at(p.x, p.y);
+    if (p.index < 0 && known) {
+        const int v = ship_at(cell_of(at.x) + state.view_x, cell_of(at.y) + state.view_y);
+        if (v >= 0 && S.u8(v, sim::sf::owner) == S.u8(state.current, sim::sf::owner)) {
+            p.index = v;  // under the arrow
+        }
+    }
+    p.what = p.index >= 0 ? What::ship : What::nothing;
+    return p;
 }
 
 TacticalScreen::TacticalScreen(TacticalSetup setup, std::shared_ptr<const TacticalArt> art,
@@ -480,34 +594,106 @@ TacticalScreen::TacticalScreen(TacticalSetup setup, std::shared_ptr<const Tactic
 
 TacticalScreen::~TacticalScreen() = default;
 
-void TacticalScreen::play_round() {
+bool TacticalScreen::playable() const noexcept {
+    return run_ && run_->combat != nullptr && run_->rules != nullptr && !ended_;
+}
+
+bool TacticalScreen::waiting() const {
+    return battle_ && !ended_ && battle_->waiting();
+}
+
+bool TacticalScreen::auto_on() const noexcept {
+    if (!run_ || !battle_) {
+        return false;
+    }
+    const sim::TacticalState& s = run_->state;
+    return (setup_.viewer == s.combat.attacker_player ? s.auto_attacker : s.auto_defender) == 1;
+}
+
+void TacticalScreen::start() {
     TacticalRun& r = *run_;
-    if (!battle_) {
-        battle_ = std::make_unique<sim::TacticalBattle>(r.state, *r.combat, *r.rules, r.pictures, r.options);
-        // AUTO hands both sides to the computer for the rest of the battle (the same as AUTO from the start, #187).
+    battle_ = std::make_unique<sim::TacticalBattle>(r.state, *r.combat, *r.rules, r.pictures, r.options);
+    if (r.wait_for_auto) {
         r.state.auto_attacker = 1;
         r.state.auto_defender = 1;
     }
-    result_ = battle_->play_round();
-    ++rounds_;
-    const std::string unsupported = battle_->unsupported();
-    ended_ = result_ != 0 || rounds_ >= r.max_rounds || !unsupported.empty();
-    // The drawn set-up follows the state; the screen's own words (tick, pointer box) stay.
-    TacticalSetup next = tactical_setup_from_state(r.state, setup_.viewer);
-    next.tick = setup_.tick;
-    next.hover_x = setup_.hover_x;
-    next.hover_y = setup_.hover_y;
-    setup_ = std::move(next);
-    if (ended_ && r.on_end) {
-        r.on_end(r, result_, rounds_, unsupported);
+}
+
+// The drawn set-up follows the state; the screen's own words (tick, pointer box) stay.
+void TacticalScreen::update() {
+    const sim::TacticalState& s = run_->state;
+    std::int32_t viewer = setup_.viewer;
+    if (waiting()) {
+        viewer = s.combat.ships.u8(s.current, sim::sf::owner);  // two players at one computer take turns
     }
+    TacticalSetup next = tactical_setup_from_state(s, viewer);
+    next.tick = setup_.tick;
+    setup_ = std::move(next);
+    if (!mouse_ || !waiting() || mouse_->y > kTacticalMapClip.y2) {
+        return;
+    }
+    if (const TacticalPick p = tactical_pick(s, *mouse_); p.what == TacticalPick::What::move) {
+        setup_.hover_x = p.x - s.view_x;
+        setup_.hover_y = p.y - s.view_y;
+        setup_.hover_size = static_cast<std::int32_t>(ring_size(s.combat.ships.u8(s.current, sim::sf::hull_class))) + 1;
+    }
+}
+
+void TacticalScreen::finish_if_over() {
+    TacticalRun& r = *run_;
+    const std::string unsupported = battle_->unsupported();
+    ended_ = ended_ || result_ != 0 || rounds_ >= r.max_rounds || !unsupported.empty();
+    if (ended_ && r.on_end) {
+        const auto tell = std::move(r.on_end);
+        r.on_end = nullptr;
+        tell(r, result_, rounds_, unsupported);
+    }
+}
+
+// The computer's ships: one after the other with a pause; with AUTO a whole round at a time.
+void TacticalScreen::advance() {
+    if (!battle_) {
+        if (run_->wait_for_auto) {
+            return;
+        }
+        start();
+    }
+    if (battle_->waiting()) {
+        fast_ = false;
+        wait_ = 0;
+        scroll_at_edge();
+        update();
+        return;
+    }
+    const bool whole_round = auto_on();
+    if (!fast_ && ++wait_ < (whole_round ? kTacticalTicksPerRound : kTacticalTicksPerShip)) {
+        return;
+    }
+    wait_ = 0;
+    const sim::CombatState& c = run_->state.combat;
+    const auto ships = c.ships.bytes();
+    const auto stacks = c.stacks.bytes();
+    while (battle_->unsupported().empty()) {
+        const auto step = battle_->step();
+        if (step == sim::TacticalBattle::Step::round_over) {
+            result_ = battle_->round_result();
+            ++rounds_;
+            break;
+        }
+        // A step that shows nothing (a ship that cannot act, the start of a side's turn) needs no pause.
+        const bool seen = ships != c.ships.bytes() || stacks != c.stacks.bytes();
+        if (step == sim::TacticalBattle::Step::waiting || (seen && !whole_round && !fast_)) {
+            break;
+        }
+    }
+    finish_if_over();
+    update();
 }
 
 Transition TacticalScreen::tick() {
     ++setup_.tick;
-    if (auto_on_ && !ended_ && ++wait_ >= kTacticalTicksPerRound) {
-        wait_ = 0;
-        play_round();
+    if (playable()) {
+        advance();
     }
     if (ended_ && run_ && run_->in_turn && ++since_end_ >= run_->close_after) {
         return Transition::pop();  // the turn goes on
@@ -515,34 +701,336 @@ Transition TacticalScreen::tick() {
     return Transition::stay();
 }
 
-Transition TacticalScreen::handle(const InputEvent& event) {
-    const bool locked = run_ && run_->in_turn && !ended_;  // a battle of the turn must be fought to its end
-    if (event.type == InputEvent::Type::key_down && (event.key == Key::escape || event.key == Key::enter) && !locked) {
-        return Transition::pop();
+// The view moves while the pointer is at the edge of the screen, faster after a moment (0x49a41).
+void TacticalScreen::scroll_at_edge() {
+    constexpr std::int32_t kTicksPerPass = 4, kEdge = 5;
+    const sim::TacticalState& s = run_->state;
+    int dx = 0;
+    int dy = 0;
+    if (mouse_) {
+        dx = mouse_->x < kEdge ? -1 : (mouse_->x >= kPictureW - kEdge + 1 ? 1 : 0);
+        dy = mouse_->y < kEdge ? -1 : (mouse_->y >= kPictureH - kEdge + 1 ? 1 : 0);
     }
-    if (event.type == InputEvent::Type::mouse_down && run_ && run_->in_turn && ended_) {
-        return Transition::pop();
+    if ((dx < 0 && s.view_x <= 0) || (dx > 0 && s.view_x >= kTacticalMaxViewX)) {
+        dx = 0;
     }
-    if (event.type == InputEvent::Type::mouse_move) {
-        // The pointer's cell box follows the pointer over the map.
-        const bool over_map =
-            event.pos.x >= 0 && event.pos.y >= 0 && event.pos.y <= kTacticalMapClip.y2 + kTacticalCell;
-        setup_.hover_x = over_map ? event.pos.x / kTacticalCell : -1;
-        setup_.hover_y = over_map ? event.pos.y / kTacticalCell : -1;
+    if ((dy < 0 && s.view_y <= 0) || (dy > 0 && s.view_y >= kTacticalMaxViewY)) {
+        dy = 0;
     }
-    if (event.type == InputEvent::Type::mouse_down && event.button == MouseButton::left && run_ &&
-        run_->combat != nullptr && run_->rules != nullptr && !auto_on_) {
-        const auto& b = kTacticalAutoButton;
-        if (event.pos.x >= b.x1 && event.pos.x <= b.x2 && event.pos.y >= b.y1 && event.pos.y <= b.y2) {
-            auto_on_ = true;
-            wait_ = 0;
-        }
+    if (dx == 0 && dy == 0) {
+        scrolled_ = 0;
+        return;
+    }
+    if (setup_.tick % kTicksPerPass != 0) {
+        return;
+    }
+    ++scrolled_;
+    const int cells = scrolled_ < 3 ? 1 : (scrolled_ < 5 ? 2 : 3);
+    battle_->order({sim::TacticalOrder::Kind::scroll, dx * cells, dy * cells});
+}
+
+Transition TacticalScreen::notice(int message) {
+    if (message < 0 || !run_->panel) {
+        return Transition::stay();
+    }
+    const TacticalPanelArt& art = *run_->panel;
+    return Transition::push(std::make_unique<NoticeBoxScreen>(art.notice, art.fonts, art.texts.message(message)));
+}
+
+Transition TacticalScreen::ask(int message, const sim::TacticalOrder& order) {
+    if (!run_->panel) {
+        return Transition::stay();
+    }
+    const TacticalPanelArt& art = *run_->panel;
+    return Transition::push(
+        std::make_unique<ConfirmBoxScreen>(art.confirm, art.fonts, art.texts.message(message), [this, order](bool yes) {
+            if (yes) {
+                this->order(order);
+            }
+        }));
+}
+
+Transition TacticalScreen::order(const sim::TacticalOrder& order) {
+    if (!waiting()) {
+        return Transition::stay();
+    }
+    const sim::TacticalRefusal refusal = battle_->order(order);
+    finish_if_over();
+    update();
+    return notice(tactical_refusal_message(refusal));
+}
+
+Transition TacticalScreen::board(int ship) {
+    using Kind = sim::TacticalOrder::Kind;
+    const sim::TacticalOrder probe{Kind::capture, ship, 0};
+    if (battle_->check_order(probe) != sim::TacticalRefusal::none) {
+        return order(probe);  // refused: shows why
+    }
+    const int most = battle_->boarders_max();
+    if (!run_->panel) {
+        return order({Kind::capture, ship, most});
+    }
+    return Transition::push(
+        std::make_unique<TacticalBoardScreen>(run_->panel, most, [this, ship](bool capture, int marines) {
+            this->order({capture ? Kind::capture : Kind::raid, ship, marines});
+        }));
+}
+
+Transition TacticalScreen::press_auto() {
+    if (!battle_) {
+        start();
+        return Transition::stay();
+    }
+    if (waiting()) {
+        return order({sim::TacticalOrder::Kind::auto_play});
+    }
+    if (auto_on()) {
+        battle_->stop_auto(setup_.viewer);
+        fast_ = false;
     }
     return Transition::stay();
 }
 
+Transition TacticalScreen::press(TacticalButton button) {
+    using Kind = sim::TacticalOrder::Kind;
+    switch (button) {
+        case TacticalButton::auto_play:
+            return press_auto();
+        case TacticalButton::scan:
+            return order({Kind::scan_mode});
+        case TacticalButton::board:
+            return order({Kind::board_mode});
+        case TacticalButton::retreat:
+            return order({Kind::retreat});
+        case TacticalButton::wait:
+            return order({Kind::wait});
+        case TacticalButton::done:
+            return order({Kind::done});
+        case TacticalButton::options:  // only the self destruct of the original's options panel
+            if (waiting()) {
+                const sim::TacticalOrder destruct{Kind::self_destruct};
+                return battle_->check_order(destruct) == sim::TacticalRefusal::none ? ask(tm::self_destruct, destruct)
+                                                                                    : order(destruct);
+            }
+            break;
+    }
+    return Transition::stay();
+}
+
+Transition TacticalScreen::click_map(render::Point at) {
+    using Kind = sim::TacticalOrder::Kind;
+    using What = TacticalPick::What;
+    const sim::TacticalState& s = run_->state;
+    const sim::RecordTable& S = s.combat.ships;
+    const TacticalPick p = tactical_pick(s, at);
+    if (p.what == What::stack) {
+        return order({Kind::fire_stack, p.index});
+    }
+    if (s.scan != 0) {
+        scanned_ = p.what == What::ship ? p.index : -1;
+        return Transition::stay();
+    }
+    if (p.what == What::move) {
+        return order({Kind::move, p.x, p.y});
+    }
+    if (p.what != What::ship) {
+        return Transition::stay();
+    }
+    if (s.boarding != 0) {
+        return board(p.index);
+    }
+    if (S.u8(p.index, sim::sf::owner) == S.u8(s.current, sim::sf::owner)) {
+        return order({Kind::select, p.index});
+    }
+    const sim::TacticalOrder fire{Kind::fire_ship, p.index};
+    if (battle_->check_order(fire) == sim::TacticalRefusal::target_in_stasis) {
+        return ask(tm::release_stasis, {Kind::release_stasis, p.index});
+    }
+    return order(fire);
+}
+
+Transition TacticalScreen::click_panel(render::Point at) {
+    using Kind = sim::TacticalOrder::Kind;
+    const auto in = [at](const render::ClipRect& r) {
+        return at.x >= r.x1 && at.x <= r.x2 && at.y >= r.y1 && at.y <= r.y2;
+    };
+    for (std::size_t k = 0; k < kTacticalButtonCount; ++k) {
+        if (in(kTacticalButtons[k].hit)) {
+            return press(static_cast<TacticalButton>(k));
+        }
+    }
+    constexpr std::int32_t kTabW = 73, kTabH = 15;
+    for (std::size_t k = 0; k < kTacticalTabs.size(); ++k) {
+        const render::Point t = kTacticalTabs[k];
+        if (in({t.x, t.y, t.x + kTabW - 1, t.y + kTabH - 1})) {
+            specials_ = k == 1;
+            return Transition::stay();
+        }
+    }
+    if (!waiting()) {
+        return Transition::stay();
+    }
+    const sim::TacticalState& s = run_->state;
+    if (!specials_ && at.x >= kTacticalRowX1 && at.x <= kTacticalRowX2 && at.y >= kTacticalRowY) {
+        int row = (at.y - kTacticalRowY) / kTacticalRowH;
+        for (int k = 0; k < 8; ++k) {  // the list leaves empty slots out
+            if (s.combat.ships.i16(s.current, sim::sf::weapon(k, sim::sf::w_id)) != 0 && row-- == 0) {
+                return order({Kind::weapon_state, k});
+            }
+        }
+        return Transition::stay();
+    }
+    if (in(kTacticalRadar)) {
+        if (s.step_word == 1) {
+            return order({Kind::ignore_impact});  // the missile warning stands where the radar is
+        }
+        const int x = std::clamp((at.x - kTacticalRadarAt.x) * 2 / 3, 0, sim::kTacticalGridW - 1);
+        const int y = std::clamp((at.y - kTacticalRadarAt.y) * 2 / 3, 0, sim::kTacticalGridH - 1);
+        return order({Kind::look, x, y});
+    }
+    return Transition::stay();
+}
+
+Transition TacticalScreen::handle(const InputEvent& event) {
+    using Type = InputEvent::Type;
+    using Kind = sim::TacticalOrder::Kind;
+    const bool locked = run_ && run_->in_turn && !ended_;  // a battle of the turn must be fought to its end
+    if (event.type == Type::mouse_move) {
+        mouse_ = event.pos;
+        if (!run_) {  // a set-up without a battle: the box follows the pointer over the whole map
+            const bool over_map =
+                event.pos.x >= 0 && event.pos.y >= 0 && event.pos.y <= kTacticalMapClip.y2 + kTacticalCell;
+            setup_.hover_x = over_map ? event.pos.x / kTacticalCell : -1;
+            setup_.hover_y = over_map ? event.pos.y / kTacticalCell : -1;
+        } else if (battle_) {
+            update();
+        }
+        return Transition::stay();
+    }
+    if (event.type == Type::key_down && (event.key == Key::escape || event.key == Key::enter) && !locked) {
+        return Transition::pop();
+    }
+    if (event.type == Type::mouse_down && run_ && run_->in_turn && ended_) {
+        return Transition::pop();
+    }
+    if (!playable()) {
+        return Transition::stay();
+    }
+    if (event.type == Type::key_down && event.key == Key::character) {
+        switch (event.character) {
+            case 'a':
+                return press(TacticalButton::auto_play);
+            case 's':
+                return press(TacticalButton::scan);
+            case 'b':
+                return press(TacticalButton::board);
+            case 'r':
+                return press(TacticalButton::retreat);
+            case 'w':
+                return press(TacticalButton::wait);
+            case 'd':
+                return press(TacticalButton::done);
+            case 't':
+                return order({Kind::end_turn});
+            case 'z':  // AUTO without pauses
+                if (!auto_on()) {
+                    press_auto();
+                }
+                fast_ = auto_on();
+                return Transition::stay();
+            default:
+                return Transition::stay();
+        }
+    }
+    if (event.type != Type::mouse_down || event.button == MouseButton::middle) {
+        return Transition::stay();
+    }
+    mouse_ = event.pos;
+    if (event.pos.y >= kTacticalPanelAt.y) {
+        return event.button == MouseButton::left ? click_panel(event.pos) : Transition::stay();
+    }
+    if (!waiting() || event.pos.x < 0 || event.pos.y < 0 || event.pos.x >= kPictureW) {
+        return Transition::stay();
+    }
+    if (event.button == MouseButton::right) {  // turn towards the pointer
+        const sim::TacticalState& s = run_->state;
+        const render::Point cell = tactical_cell(s, event.pos);
+        return order({Kind::turn, cell.x, cell.y});
+    }
+    return click_map(event.pos);
+}
+
+int TacticalScreen::pointer_cursor(render::Point at) const noexcept {
+    constexpr int kClock = 15, kScanShip = 13, kScan = 14, kBoardShip = 3, kBlank = 2, kFire = 12, kMove = 4;
+    if (!playable() || !battle_ || at.y >= kTacticalPanelAt.y) {
+        return kPointerNormal;
+    }
+    if (!battle_->waiting()) {
+        return kClock + static_cast<int>(wrap(setup_.tick / 8, 4));
+    }
+    using What = TacticalPick::What;
+    const sim::TacticalState& s = run_->state;
+    const sim::RecordTable& S = s.combat.ships;
+    const TacticalPick p = tactical_pick(s, at);
+    const bool own = p.what == What::ship && S.u8(p.index, sim::sf::owner) == S.u8(s.current, sim::sf::owner);
+    if (s.scan != 0) {
+        return p.what == What::ship ? kScanShip : kScan;
+    }
+    if (s.boarding != 0) {
+        return p.what == What::ship && !own ? kBoardShip : kBlank;
+    }
+    switch (p.what) {
+        case What::stack:
+            return kFire;
+        case What::move:
+            return kMove + sim::TacticalBattle::facing16(S.u8(s.current, sim::sf::grid_x),
+                                                         S.u8(s.current, sim::sf::grid_y), p.x, p.y) /
+                               2;
+        case What::ship:
+            if (own) {
+                return p.index == s.current ? kBlank : kPointerNormal;
+            }
+            return battle_->combat().in_stasis(p.index) ? kPointerNormal : kFire;
+        case What::nothing:
+            break;
+    }
+    return kBlank;
+}
+
+TacticalTarget TacticalScreen::target() const {
+    TacticalTarget t;
+    if (!mouse_ || !waiting() || mouse_->y >= kTacticalPanelAt.y) {
+        return t;
+    }
+    const TacticalPick p = tactical_pick(run_->state, *mouse_);
+    t.ship = p.what == TacticalPick::What::ship ? p.index : -1;
+    t.stack = p.what == TacticalPick::What::stack ? p.index : -1;
+    return t;
+}
+
 void TacticalScreen::draw(Surface& surface) {
     draw_tactical(surface, *art_, setup_);
+    if (!run_ || !run_->panel || run_->combat == nullptr) {
+        return;
+    }
+    const TacticalRun& r = *run_;
+    surface.set_clip(kTacticalMapClip);
+    draw_tactical_stacks(surface, *r.panel, r.state, *r.combat, setup_.tick);
+    surface.clear_clip();
+    const int shown = r.state.scan != 0 && scanned_ >= 0 ? scanned_ : r.state.current;
+    const TacticalPanel panel =
+        tactical_panel(r.state, battle_.get(), *r.combat, r.design, r.panel->texts, shown, specials_, target());
+    draw_tactical_panel(surface, *r.panel, panel, r.state, *r.combat, setup_.tick,
+                        [this](int ship) -> std::shared_ptr<const render::Sprite> {
+                            for (const TacticalShip& s : setup_.ships) {
+                                if (s.slot != ship || ship == 0) {
+                                    continue;
+                                }
+                                const auto it = art_->ships.find(ship_key(s, 0, s.owner != setup_.attacker));
+                                return it == art_->ships.end() ? nullptr : it->second;
+                            }
+                            return ship == 0 ? art_->planet : nullptr;
+                        });
 }
 
 }  // namespace openmoo2::ui

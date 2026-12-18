@@ -124,10 +124,13 @@ int TacticalBattle::next_ship() {
 }
 
 // ---- a side's turn (0x42f7f) ---------------------------------------------------------------------------------------
-void TacticalBattle::side_turn(int side, int phase) {
+bool TacticalBattle::side_begin(int side, int phase) {
     RecordTable& S = ships();
     side = s16(side);
     phase = s16(phase);
+    side_ = side;
+    phase_ = phase;
+    turns_ = 0;
     const int opt = s_.initiative;
     const int att = s_.combat.attacker_player;
     const int dfd = s_.combat.defender_player;
@@ -141,7 +144,7 @@ void TacticalBattle::side_turn(int side, int phase) {
     set_mode(att, side_mode(att));
     set_mode(dfd, side_mode(dfd));
     if (stopped()) {
-        return;
+        return false;
     }
     s_.end_flags.fill(0);
     const auto takes_part = [&](int i) {
@@ -166,11 +169,11 @@ void TacticalBattle::side_turn(int side, int phase) {
         }
     }
     if (n == dep || stopped()) {
-        return;
+        return false;
     }
     if (opt != 0) {
         unsupported("the ship initiative option");
-        return;
+        return false;
     }
     set_turn_entry(n, kEndMarker);
     for (int j = n + 1; j < kTacticalTurnList; ++j) {
@@ -178,9 +181,9 @@ void TacticalBattle::side_turn(int side, int phase) {
     }
     s_.turn_ptr = -1;
     s_.order_snap = 1;
-    int res = next_ship();
-    if (res == 1) {
-        return;
+    no_ship_ = next_ship();
+    if (no_ship_ == 1) {
+        return false;
     }
     s_.scan = 0;
     s_.boarding = 0;
@@ -191,37 +194,61 @@ void TacticalBattle::side_turn(int side, int phase) {
         }
     }
     s_.order_snap = 0;
-    for (int guard = 0; turn_entry(s_.turn_ptr) >= 0 && res == 0 && !stopped(); ++guard) {
-        if (guard > 4 * kTacticalTurnList) {
-            unsupported("an endless side turn");
-            return;
-        }
-        const int cur = s_.current;
-        s_.refresh = 0;
-        const int owner = S.u8(cur, sf::owner);
-        const bool human = owner < 8 && s_.combat.players.u8(owner, pf::control) == 0x64;
-        const bool computer = (!human || s_.side_auto == 1) && s_.computer_off == 0;
-        if (!computer) {
-            unsupported("a human ship without AUTO (it waits for orders, issue #184)");
-            return;
-        }
-        if (s_.network != 0) {
-            unsupported("network battles");
-            return;
-        }
-        ai_ship_turn();
-        if (stopped()) {
-            return;
-        }
-        if (s_.refresh != 0) {
-            fill_grid(s_.current);
-        }
-        set_turn_entry(s_.turn_ptr, -1);
-        res = next_ship();
+    return true;
+}
+
+// True while the turn order has a ship for the running side turn.
+bool TacticalBattle::side_has_ship() const {
+    return turn_entry(s_.turn_ptr) >= 0 && no_ship_ == 0;
+}
+
+// The current ship is played by the computer: no human side, or AUTO.
+bool TacticalBattle::computer_ship() const {
+    const int owner = ships().u8(s_.current, sf::owner);
+    const bool human = owner < 8 && s_.combat.players.u8(owner, pf::control) == 0x64;
+    return (!human || s_.side_auto == 1) && s_.computer_off == 0;
+}
+
+bool TacticalBattle::waiting() const {
+    if (stopped() || stage_ != Stage::ships || !side_has_ship() || computer_ship()) {
+        return false;
     }
+    return !c_.in_stasis(s_.current) && c_.is_dead(s_.current) == 0;
+}
+
+// One pass of the ship loop: a computer ship plays its turn, a human ship that cannot act loses its entry.
+void TacticalBattle::ship_turn() {
+    if (++turns_ > 4 * kTacticalTurnList) {
+        unsupported("an endless side turn");
+        return;
+    }
+    s_.refresh = 0;
+    if (!computer_ship()) {
+        if (!c_.in_stasis(s_.current)) {  // a destroyed ship is done
+            set_flag48(s_.current, 2);
+        }
+        ship_done();
+        return;
+    }
+    if (s_.network != 0) {
+        unsupported("network battles");
+        return;
+    }
+    ai_ship_turn();
     if (stopped()) {
         return;
     }
+    if (s_.refresh != 0) {
+        fill_grid(s_.current);
+    }
+    ship_done();
+}
+
+void TacticalBattle::side_finish() {
+    RecordTable& S = ships();
+    const int side = side_;
+    const int phase = phase_;
+    const int opt = s_.initiative;
     for (int i = 0; i < count(); ++i) {
         if (S.u8(i, sf::removed) == 0 && S.u8(i, sf::departed) == 0 && !c_.in_stasis(i) &&
             (opt != 0 || S.u8(i, sf::owner) == (side & 0xFFFF))) {
@@ -276,7 +303,7 @@ void TacticalBattle::end_of_round() {
     }
 }
 
-int TacticalBattle::play_round() {
+void TacticalBattle::round_begin() {
     RecordTable& S = ships();
     for (int i = 0; i < count(); ++i) {
         if (i == 0 && s_.combat.colony_slot == -1) {
@@ -296,44 +323,93 @@ int TacticalBattle::play_round() {
             K.w8(k, mf::state, 1);
         }
     }
-    const int att = s_.combat.attacker_player;
-    const int dfd = s_.combat.defender_player;
-    const int first = dfd == 8 ? dfd : att;
-    const int second = dfd == 8 ? att : dfd;
-    s_.fleet_aim = -1;
-    side_turn(first, 0);
-    if (stopped()) {
-        return 0;
-    }
-    c_.web_turn(second);
-    if (winner() == 0) {
-        s_.fleet_aim = -1;
-        side_turn(second, 0);
-    }
-    if (stopped()) {
-        return 0;
-    }
-    c_.web_turn(first);
-    if (winner() == 0) {
-        s_.fleet_aim = -1;
-        side_turn(first, 1);
-        c_.vortex_turn(first);
-    }
-    if (stopped()) {
-        return 0;
-    }
-    if (winner() == 0) {
-        s_.fleet_aim = -1;
-        side_turn(second, 1);
-        c_.vortex_turn(second);
-    }
-    if (stopped()) {
-        return 0;
-    }
-    const int result = winner();
+    part_ = 0;
+    stage_ = Stage::part_start;
+}
+
+void TacticalBattle::round_finish() {
+    round_result_ = winner();
     s_.round = s16(s_.round + 1);
     end_of_round();
-    return result;
+    stage_ = Stage::round_start;
+}
+
+// What follows a side's turn: lasting damage of the other side's ships (phase 0), the vortexes of the side (phase 1).
+void TacticalBattle::after_part() {
+    const int other = part_ % 2 == 0 ? second_side() : first_side();
+    const int own = part_ % 2 == 0 ? first_side() : second_side();
+    if (part_ < 2) {
+        c_.web_turn(other);
+    } else {
+        c_.vortex_turn(own);
+    }
+    ++part_;
+    stage_ = Stage::part_start;
+}
+
+// The extra opponent (side 8) acts first as a defender, else the attacker.
+int TacticalBattle::first_side() const {
+    return s_.combat.defender_player == 8 ? s_.combat.defender_player : s_.combat.attacker_player;
+}
+
+int TacticalBattle::second_side() const {
+    return s_.combat.defender_player == 8 ? s_.combat.attacker_player : s_.combat.defender_player;
+}
+
+// Goes on to the next ship turn (or the end of a side's turn, or of the round): first side, second side, then both
+// once more for their ships with special 34. Nothing happens while a human ship waits for an order.
+TacticalBattle::Step TacticalBattle::step() {
+    if (s_.initiative != 0) {
+        unsupported("the ship initiative option");
+    }
+    while (!stopped()) {
+        if (stage_ == Stage::round_start) {
+            round_begin();
+        } else if (stage_ == Stage::ships) {
+            if (waiting()) {
+                return Step::waiting;
+            }
+            if (side_has_ship()) {
+                ship_turn();
+            } else {
+                side_finish();
+                if (!stopped()) {
+                    after_part();
+                }
+            }
+            return Step::acted;
+        } else if (part_ == 4) {
+            round_finish();
+            return Step::round_over;
+        } else if (part_ > 0 && winner() != 0) {  // decided: the remaining turns are skipped, the web still hurts
+            if (part_ == 1) {
+                after_part();
+            } else {
+                part_ = 4;
+            }
+        } else {
+            s_.fleet_aim = -1;
+            if (side_begin(part_ % 2 == 0 ? first_side() : second_side(), part_ / 2)) {
+                stage_ = Stage::ships;
+            } else if (!stopped()) {
+                after_part();
+            }
+        }
+    }
+    return Step::round_over;
+}
+
+int TacticalBattle::play_round() {
+    round_result_ = 0;
+    while (!stopped()) {
+        const Step s = step();
+        if (s == Step::waiting) {
+            unsupported("a human ship without AUTO (it waits for orders)");
+        } else if (s == Step::round_over) {
+            break;
+        }
+    }
+    return stopped() ? 0 : round_result_;
 }
 
 TacticalBattle::Outcome TacticalBattle::play(int max_rounds) {

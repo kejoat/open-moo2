@@ -1,0 +1,834 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+#include "openmoo2/ui/tactical_panel.hpp"
+
+#include <algorithm>
+#include <format>
+
+#include "openmoo2/ui/ship_design_screen.hpp"
+#include "openmoo2/ui/wrapped_text.hpp"
+#include "tactical_sprites.hpp"
+
+namespace openmoo2::ui {
+namespace {
+
+namespace sf = sim::sf;
+namespace mf = sim::mf;
+using Look = TacticalPanelLine::Look;
+using Sprite = std::shared_ptr<const render::Sprite>;
+
+constexpr std::string_view kArchive = "COMBAT.LBX";
+constexpr std::size_t kEmpireColours = 8, kRadarPlanetSizes = 4;
+constexpr int kFacing = 0x23;  // combat ship record byte
+constexpr std::string_view kMissileArchive = "CMBTMISL.LBX";
+constexpr std::string_view kFighterArchive = "CMBTFGTR.LBX";
+constexpr std::array<std::size_t, kTacticalButtonCount> kEntryButtons{50, 1, 51, 53, 52, 54, 10};
+constexpr std::size_t kEntryWeaponsTab = 7, kEntrySpecialsTab = 8;
+constexpr std::size_t kEntryWarning = 4, kEntryWarningWord = 37;
+constexpr std::size_t kEntryPortrait = 45, kEntryStar = 42, kEntryBarLine = 43, kEntryBars = 44, kEntryBarLost = 87;
+constexpr std::size_t kEntryBoardBox = 36, kEntryLess = 6, kEntryRaid = 39, kEntryMore = 40, kEntryCapture = 41;
+constexpr std::size_t kMissileTypes = 7, kFighterTypes = 4, kFacings = 16;
+
+constexpr std::size_t kTitleFont = 2, kListFont = 1;
+constexpr std::int32_t kNameX = 59, kTitleX = 0x1BD, kTitleY = 0x16A;
+constexpr std::int32_t kListY = 0x17C, kCountRight = 0x7F, kWeaponX = 0x83, kSpecialX = 0x7B;
+constexpr std::int32_t kSystemsX = 0x191, kSystemsY = 0x17B, kValueRight = kSystemsX + 0x55;
+constexpr std::int32_t kLeftX = 0x0E, kRightX = 0x190, kPortraitY = 0x178;
+constexpr int kBarHalf = 44, kBarFull = 88;
+constexpr int kSpecialCount = 0x27;
+constexpr int kSpecialOn = 0xB8;                      // per special slot: 1 = switched on
+constexpr int kWeaponMax = 0xCE, kSpecialMax = 0xEE;  // hit points of the slots when they are whole
+
+// Colour slots of the panel's texts (slot 0, the others).
+render::TextStyle style_of(std::size_t font, std::uint8_t first, std::uint8_t rest) {
+    render::TextStyle s;
+    s.font = font;
+    s.colours.fill(rest);
+    s.colours[0] = first;
+    s.outline_style = 1;  // shadow to the lower right, colour 0
+    s.outline_colour = 0;
+    return s;
+}
+render::TextStyle title_style(std::size_t font) {
+    return style_of(font, 0x81, 0x89);
+}
+render::TextStyle line_style(Look look) {
+    render::TextStyle s;
+    switch (look) {
+        case Look::lit:
+            s = style_of(kListFont, 0x53, 0x56);
+            break;
+        case Look::used:
+            s = style_of(kListFont, 0xDF, 0xDC);
+            break;
+        case Look::off:
+            s = style_of(kListFont, 0x48, 0x4A);
+            break;
+        case Look::normal:
+            s = style_of(kListFont, 0x50, 0x53);
+            break;
+    }
+    s.hspace = 1;
+    return s;
+}
+
+void print(Surface& surface, const render::FontSet& fonts, const render::TextStyle& style, std::int32_t x,
+           std::int32_t y, std::string_view text) {
+    const auto& clip = surface.clip();
+    render::draw_text(surface.pixels(), fonts, style, {x, y}, text, clip ? &*clip : nullptr);
+}
+void print_right(Surface& surface, const render::FontSet& fonts, const render::TextStyle& style, std::int32_t x,
+                 std::int32_t y, std::string_view text) {
+    print(surface, fonts, style, x + 1 - render::text_width(fonts, style, text), y, text);
+}
+void print_centred(Surface& surface, const render::FontSet& fonts, const render::TextStyle& style, std::int32_t x,
+                   std::int32_t y, std::string_view text) {
+    print(surface, fonts, style, x - render::text_width(fonts, style, text) / 2, y, text);
+}
+void put(Surface& surface, const Sprite& sprite, render::Point at) {
+    if (sprite) {
+        surface.draw(*sprite, at);
+    }
+}
+
+void dot(Surface& surface, std::int32_t x, std::int32_t y, std::int32_t colour) {
+    if (x >= 0 && y >= 0 && x < kScreenSize.w && y < kScreenSize.h) {
+        surface.pixels().put({x, y}, static_cast<std::uint8_t>(colour));
+    }
+}
+void line(Surface& surface, render::Point a, render::Point b, std::uint8_t colour) {  // horizontal or vertical
+    for (std::int32_t y = a.y; y <= b.y; ++y) {
+        for (std::int32_t x = a.x; x <= b.x; ++x) {
+            dot(surface, x, y, colour);
+        }
+    }
+}
+
+// A ship on the radar: a blob of 2 to 5 pixels, brightest near its upper left (colour offsets of its side's ramp).
+void blip(Surface& surface, std::int32_t x, std::int32_t y, int size, int ramp) {
+    static constexpr std::array<std::array<std::int8_t, 25>, 4> kShapes{{
+        {9, 6, 6, 4},
+        {9, 6, 4, 6, 6, 4, 4, 4, 0},
+        {0, 4, 4, 0, 4, 9, 6, 4, 4, 6, 6, 4, 0, 4, 4, 0},
+        {0, 4, 4, 4, 0, 4, 9, 6, 6, 4, 4, 6, 6, 6, 4, 4, 6, 6, 4, 4, 0, 4, 4, 4, 0},
+    }};
+    const auto& shape = kShapes[static_cast<std::size_t>(std::clamp(size, 2, 5) - 2)];
+    for (int k = 0; k < size * size; ++k) {
+        dot(surface, x + k % size, y + k / size, ramp + shape[static_cast<std::size_t>(k)]);
+    }
+}
+
+render::Point radar_at(int cell_x, int cell_y) {
+    return {kTacticalRadarAt.x + cell_x * 3 / 2, kTacticalRadarAt.y + cell_y * 3 / 2};
+}
+
+int weapon_kind(const sim::CombatRules& rules, int weapon) {
+    return weapon >= 0 && weapon < static_cast<int>(rules.weapons.size())
+               ? rules.weapons[static_cast<std::size_t>(weapon)][0]
+               : 0;
+}
+
+// The picture block of a missile, torpedo or fighter stack (0x3bb50).
+int stack_type(int weapon) {
+    switch (weapon) {
+        case 0x0F:
+        case 0x1D:
+            return 1;
+        case 0x10:
+        case 0x1E:
+            return 2;
+        case 0x11:
+        case 0x1C:
+            return 3;
+        case 0x12:
+            return 4;
+        case 0x13:
+            return 5;
+        case 0x28:
+            return 6;
+        default:
+            return 0;
+    }
+}
+
+std::string arc_text(const TacticalTexts& texts, int arc) {
+    switch (arc) {
+        case 1:
+            return texts.message(tm::arc_first);
+        case 2:
+            return texts.message(tm::arc_first + 1);
+        case 4:
+            return texts.message(tm::arc_first + 3);
+        case 8:
+            return texts.message(tm::arc_first + 2);
+        case 0xF:
+            return "360";
+        default:
+            return {};
+    }
+}
+
+Look weapon_look(const sim::TacticalState& state, const sim::TacticalBattle* battle, int cur, int slot, int kind,
+                 TacticalTarget target) {
+    const sim::RecordTable& S = state.combat.ships;
+    const int ammo = S.i16(cur, sf::weapon(slot, sf::w_ammo));
+    const int shots = S.u8(cur, sf::weapon(slot, sf::w_shots));
+    const bool rack = kind == 1 || kind == 3 || kind == 4;
+    if ((rack && ammo == 0) || (kind == 2 && ammo > 0) ||
+        (shots == 0 && S.u8(cur, sf::weapon(slot, sf::w_fired)) != 1)) {
+        return Look::used;
+    }
+    const int on = S.i8(cur, sf::weapon(slot, sf::w_state));
+    if (on != 1) {
+        return on == 0 ? Look::used : Look::off;
+    }
+    const bool stack = target.stack >= 0;
+    const int at = stack ? target.stack : target.ship;
+    return battle != nullptr && cur == state.current && at >= 0 && battle->slot_bears(slot, at, stack) ? Look::lit
+                                                                                                       : Look::normal;
+}
+
+TacticalPanelLine weapon_line(const sim::TacticalState& state, const sim::TacticalBattle* battle,
+                              const sim::CombatRules& rules, const TacticalTexts& texts, int cur, int slot,
+                              TacticalTarget target) {
+    const sim::RecordTable& S = state.combat.ships;
+    const int weapon = S.i16(cur, sf::weapon(slot, sf::w_id));
+    const int mods = S.u16(cur, sf::weapon(slot, sf::w_mods));
+    const int ammo = S.i16(cur, sf::weapon(slot, sf::w_ammo));
+    const int shots = S.u8(cur, sf::weapon(slot, sf::w_shots));
+    const int kind = weapon_kind(rules, weapon);
+    TacticalPanelLine l;
+    l.slot = slot;
+    l.look = weapon_look(state, battle, cur, slot, kind, target);
+    l.count = std::to_string(
+        shots == 0 && S.u8(cur, sf::weapon(slot, sf::w_fired)) == 1 ? S.u8(cur, sf::weapon(slot, sf::w_count)) : shots);
+    if ((mods & 2) != 0) {
+        l.text = texts.name(kDesignNameMod + 1) + " ";
+    } else if ((mods & 4) != 0) {
+        l.text = texts.name(kDesignNameMod + 2) + " ";
+    }
+    l.text += texts.name((shots == 1 ? kDesignNameWeapon : kDesignNameWeaponPlural) + static_cast<std::size_t>(weapon));
+    if (kind == 1 || kind == 3 || kind == 4 || weapon == sim::kWeaponMissileKiller) {
+        l.text += std::format(" x{}", ammo);
+    } else if (kind == 2 && ammo > 0) {
+        l.text += std::format(" {}{}", ammo, texts.message(tm::turns));
+    } else if (kind == 0) {
+        l.text += std::format(" ({})", arc_text(texts, S.u8(cur, sf::weapon(slot, sf::w_arc))));
+    }
+    return l;
+}
+
+int internal_space(const sim::RecordTable& S, int i, bool full) {
+    int v = S.i16(i, full ? sf::drive_max : sf::drive_hp) / 2 + S.i16(i, full ? sf::computer_max : sf::computer_hp) +
+            S.i16(i, full ? sf::shield_hp_max : sf::shield_hp);
+    for (int k = 0; k < 8; ++k) {
+        v += S.i16(i, (full ? kWeaponMax : sf::weapon_hp) + 2 * k);
+        v += S.i16(i, (full ? kSpecialMax : sf::special_hp) + 2 * k);
+    }
+    return v;
+}
+
+bool bit(const sim::RecordTable& t, int i, int offset, int n) {
+    return ((t.u8(i, offset + (n >> 3)) >> (n & 7)) & 1) != 0;
+}
+
+// The armour points of an undamaged ship by its hull class and armour type. A base has no drive; its row of the hull
+// table is the one that has its structure points.
+int full_armour(const sim::RecordTable& S, int ship, const sim::DesignRules& design) {
+    std::size_t hull = std::min<std::size_t>(S.u8(ship, sf::hull_class), design.hull.size() - 1);
+    if (S.u8(ship, sf::drive) == 0) {
+        constexpr std::size_t kFirstBase = 6;
+        hull = kFirstBase;
+        while (hull + 1 < design.hull.size() && design.hull[hull][2] < S.i16(ship, sf::structure_max)) {
+            ++hull;
+        }
+    }
+    const std::size_t type = std::min<std::size_t>(S.u8(ship, sf::armour_type), design.armour.size() - 1);
+    const int base = design.hull[hull][2];
+    const int full = base + design.armour[type][1] * base / 100;
+    return bit(S, ship, sf::specials, sim::sp::pierce_immune) ? full * 3 : full;
+}
+
+// A missile, torpedo or fighter stack under the pointer: what it flies at and how many there are (0x3c539).
+TacticalPanelStack panel_stack(const sim::TacticalState& state, const sim::CombatRules& rules,
+                               const TacticalTexts& texts, int stack) {
+    const sim::RecordTable& K = state.combat.stacks;
+    TacticalPanelStack p;
+    p.stack = stack;
+    const int weapon = K.i16(stack, mf::weapon);
+    const int target = K.i16(stack, mf::target);
+    const auto weapon_name = [&texts](int id, bool one) {
+        return texts.name((one ? kDesignNameWeapon : kDesignNameWeaponPlural) + static_cast<std::size_t>(id));
+    };
+    p.title = texts.message(tm::stack_target);
+    if (K.u8(stack, mf::target_is_stack) == 0) {
+        for (int k = 0; k < sf::owner && state.combat.ships.u8(target, k) != 0; ++k) {
+            p.title += static_cast<char>(state.combat.ships.u8(target, k));
+        }
+    } else {
+        p.title += weapon_name(std::max(K.i16(target, mf::weapon), 0), true);
+    }
+    const int count = K.i16(stack, mf::count);
+    const int kind = weapon_kind(rules, weapon);
+    p.count = std::to_string(count);
+    if (kind == 4) {
+        p.count += " " + weapon_name(weapon, count == 1);
+    } else if (kind == 1) {
+        p.count += texts.message(count == 1 ? tm::missile : tm::missiles);
+    } else {
+        p.count += texts.message(count == 1 ? tm::torpedo : tm::torpedoes);
+    }
+    return p;
+}
+
+// The picture of a stack.
+std::shared_ptr<const render::Sprite> stack_sprite(const TacticalPanelArt& art, const sim::TacticalState& state,
+                                                   int kind, int stack) {
+    const sim::RecordTable& K = state.combat.stacks;
+    const std::size_t side = K.i16(stack, mf::owner) == state.combat.attacker_player ? 0 : 1;
+    const std::size_t at = static_cast<std::size_t>(stack_type(K.i16(stack, mf::weapon))) * kFacings +
+                           static_cast<std::size_t>(K.u8(stack, mf::facing) % kFacings);
+    const auto& set = kind == 4 ? art.fighters[side] : art.missiles[side];
+    return at < set.size() ? set[at] : nullptr;
+}
+// Half the size of the picture round the stack's point (torpedo pictures are larger).
+std::int32_t stack_half(int kind, int weapon) {
+    constexpr int kMissileLike = 0x12;
+    return kind == 4 || kind == 1 || weapon == kMissileLike ? 12 : 23;
+}
+
+}  // namespace
+
+std::string TacticalTexts::message(int number) const {
+    const auto it = messages.find(number);
+    return it == messages.end() ? std::string{} : it->second;
+}
+std::string TacticalTexts::name(std::size_t index) const {
+    return names && index < names->size() ? (*names)[index] : std::string{};
+}
+
+int tactical_refusal_message(sim::TacticalRefusal refusal) noexcept {
+    using R = sim::TacticalRefusal;
+    switch (refusal) {
+        case R::target_cloaked:
+            return tm::target_cloaked;
+        case R::retreat_blocked:
+            return tm::retreat_blocked;
+        case R::no_drive:
+            return tm::retreat_no_drive;
+        case R::no_speed:
+            return tm::retreat_no_speed;
+        case R::board_monster:
+            return tm::board_monster;
+        case R::board_planet:
+            return tm::board_planet;
+        case R::board_own_ship:
+            return tm::board_own_ship;
+        case R::board_captured:
+            return tm::board_captured;
+        case R::board_range:
+            return tm::board_range;
+        case R::board_moving:
+            return tm::board_moving;
+        case R::board_no_marines:
+            return tm::board_no_marines;
+        case R::board_shield:
+            return tm::board_shield;
+        case R::board_hard_shield:
+            return tm::board_hard_shield;
+        case R::board_already:
+            return tm::board_already;
+        case R::planet_self_destruct:
+            return tm::planet_self_destruct;
+        default:
+            return -1;
+    }
+}
+
+Expected<std::shared_ptr<const TacticalPanelArt>, std::string> load_tactical_panel_art(Assets& assets) {
+    auto art = std::make_shared<TacticalPanelArt>();
+    std::string error;
+    const auto keep = [&error](auto& to, auto&& from) {
+        if (from) {
+            to = *from;
+        } else if (error.empty()) {
+            error = std::format("tactical panel: {}", from.error());
+        }
+    };
+    const auto pair = [&](TacticalPanelArt::Pair& to, std::size_t entry) {
+        for (std::size_t f = 0; f < 2; ++f) {
+            keep(to[f], tactical_sprite(assets, kArchive, entry, f, {}));
+        }
+    };
+    keep(art->fonts, assets.fonts());
+    keep(art->texts.names, assets.tech_names());
+    constexpr std::array kMessages{tm::arc_first,
+                                   tm::arc_first + 1,
+                                   tm::arc_first + 2,
+                                   tm::arc_first + 3,
+                                   tm::no_specials,
+                                   tm::drive,
+                                   tm::structure,
+                                   tm::armour,
+                                   tm::computer,
+                                   tm::systems,
+                                   tm::no_drive,
+                                   tm::no_shields,
+                                   tm::shields,
+                                   tm::max_speed,
+                                   tm::board_question,
+                                   tm::planet_self_destruct,
+                                   tm::self_destruct,
+                                   tm::retreat_blocked,
+                                   tm::retreat_no_drive,
+                                   tm::board_already,
+                                   tm::release_stasis,
+                                   tm::board_monster,
+                                   tm::board_planet,
+                                   tm::board_own_ship,
+                                   tm::board_captured,
+                                   tm::board_range,
+                                   tm::board_moving,
+                                   tm::board_no_marines,
+                                   tm::board_shield,
+                                   tm::board_hard_shield,
+                                   tm::retreat_no_speed,
+                                   tm::target_cloaked,
+                                   tm::turns,
+                                   tm::officer,
+                                   tm::remaining_speed,
+                                   tm::stack_target,
+                                   tm::missile,
+                                   tm::missiles,
+                                   tm::torpedo,
+                                   tm::torpedoes};
+    for (const int n : kMessages) {
+        constexpr int kPerArchive = 0x50;  // the first archive holds 80 messages, the second the rest
+        keep(art->texts.messages[n],
+             assets.language_message(n < kPerArchive ? "KENTEXT.LBX" : "KENTEXT1.LBX",
+                                     static_cast<std::size_t>(n < kPerArchive ? n : n - kPerArchive)));
+    }
+    for (std::size_t k = 0; k < kTacticalButtonCount; ++k) {
+        pair(art->buttons[k], kEntryButtons[k]);
+    }
+    pair(art->tabs[0], kEntryWeaponsTab);
+    pair(art->tabs[1], kEntrySpecialsTab);
+    pair(art->board_buttons[0], kEntryRaid);
+    pair(art->board_buttons[1], kEntryCapture);
+    pair(art->board_buttons[2], kEntryLess);
+    pair(art->board_buttons[3], kEntryMore);
+    for (std::size_t f = 0; f < art->warning.size(); ++f) {
+        keep(art->warning[f], tactical_sprite(assets, kArchive, kEntryWarning, f, {}));
+    }
+    keep(art->warning_word, assets.sprite(kArchive, kEntryWarningWord));
+    for (std::size_t k = 0; k < kEmpireColours * kRadarPlanetSizes; ++k) {  // in the defender's colours
+        constexpr std::size_t kEntry = 0x37;
+        constexpr std::int32_t kOwnColours = 0x50;
+        TacticalSpriteChange change;
+        change.from = kOwnColours;
+        change.count = 16;
+        change.shift = 0x60 - kOwnColours;
+        art->radar_planets.emplace_back();
+        keep(art->radar_planets.back(), tactical_sprite(assets, kArchive, kEntry + k, 0, change));
+    }
+    keep(art->portrait, assets.sprite(kArchive, kEntryPortrait));
+    keep(art->star, assets.sprite(kArchive, kEntryStar));
+    keep(art->bar_line, assets.sprite(kArchive, kEntryBarLine));
+    keep(art->bars, assets.sprite(kArchive, kEntryBars));
+    keep(art->bar_lost, assets.sprite(kArchive, kEntryBarLost));
+    keep(art->board_box, assets.sprite(kArchive, kEntryBoardBox));
+    for (std::size_t side = 0; side < 2; ++side) {
+        // Sixteen colours of a fighter picture become the ones of its side.
+        constexpr std::int32_t kFighterColours = 0x50;
+        TacticalSpriteChange change;
+        change.from = kFighterColours;
+        change.count = 16;
+        change.shift = (side == 1 ? 32 + kTacticalDefenderShift : 32) - kFighterColours;
+        for (std::size_t k = 0; k < kMissileTypes * kFacings; ++k) {
+            keep(art->missiles[side].emplace_back(), tactical_sprite(assets, kMissileArchive, k, 0, {}));
+        }
+        for (std::size_t k = 0; k < kFighterTypes * kFacings; ++k) {
+            keep(art->fighters[side].emplace_back(), tactical_sprite(assets, kFighterArchive, k, 0, change));
+        }
+    }
+    keep(art->notice, load_notice_box_art(assets));
+    keep(art->confirm, load_confirm_box_art(assets));
+    if (!error.empty()) {
+        return Unexpected<std::string>{error};
+    }
+    return std::shared_ptr<const TacticalPanelArt>{std::move(art)};
+}
+
+TacticalPanelShip tactical_panel_ship(const sim::TacticalState& state, int ship, const sim::DesignRules* design) {
+    const sim::RecordTable& S = state.combat.ships;
+    TacticalPanelShip p;
+    if (ship < 0 || ship >= state.combat.count || ship >= S.count()) {
+        return p;
+    }
+    p.ship = ship;
+    for (int k = 0; k < sf::owner && S.u8(ship, k) != 0; ++k) {
+        p.name += static_cast<char>(S.u8(ship, k));
+    }
+    if (ship == 0) {
+        return p;  // the planet's bars (its defences) are not shown yet
+    }
+    p.stars = S.u8(ship, sf::crew_level);
+    p.officer = S.i16(ship, sf::leader) >= 0;
+    const int structure = S.i16(ship, sf::structure_max);
+    const int damage = S.i16(ship, sf::structure_damage);
+    if (damage > 0 && structure > 0) {
+        p.structure_lost = std::clamp(damage * kBarHalf / structure, 2, kBarHalf);
+    }
+    const int space = internal_space(S, ship, true);
+    const int space_lost = space - internal_space(S, ship, false);
+    if (space_lost > 0 && space > 0) {
+        p.systems_lost = std::clamp(space_lost * kBarHalf / space, 2, kBarHalf);
+    }
+    if (design != nullptr) {
+        const int full = full_armour(S, ship, *design);
+        const int lost = full - S.i16(ship, sf::armour);
+        if (lost > 0 && full > 0) {
+            p.armour_lost = std::min(lost * kBarFull / full, kBarFull) / 2;
+        }
+    }
+    return p;
+}
+
+TacticalPanel tactical_panel(const sim::TacticalState& state, const sim::TacticalBattle* battle,
+                             const sim::CombatRules& rules, const sim::DesignRules* design, const TacticalTexts& texts,
+                             int cur, bool specials, TacticalTarget target) {
+    TacticalPanel p;
+    p.specials = specials;
+    const auto press = [&p](TacticalButton b, bool on) { p.pressed[static_cast<std::size_t>(b)] = on; };
+    press(TacticalButton::auto_play, state.side_auto == 1);
+    press(TacticalButton::scan, state.scan != 0);
+    press(TacticalButton::board, state.boarding != 0);
+    const sim::RecordTable& S = state.combat.ships;
+    p.left = tactical_panel_ship(state, cur, design);
+    if (p.left.ship < 0) {
+        return p;
+    }
+    if (target.ship >= 0 && target.ship != cur) {
+        p.right = tactical_panel_ship(state, target.ship, design);
+    }
+    if (target.stack >= 0) {
+        p.stack = panel_stack(state, rules, texts, target.stack);
+    }
+    if (specials) {
+        int slot = 0;
+        for (int id = 0; id < kSpecialCount; ++id) {
+            if (!bit(S, cur, sf::specials, id)) {
+                continue;
+            }
+            TacticalPanelLine l;
+            l.slot = id;
+            l.text = texts.name(kDesignNameSpecial + static_cast<std::size_t>(id));
+            if (bit(S, cur, sf::damaged_specials, id)) {
+                l.look = Look::off;
+            } else if (slot >= 8 || S.u8(cur, kSpecialOn + slot) != 1) {
+                l.look = Look::used;
+            }
+            p.lines.push_back(std::move(l));
+            ++slot;
+        }
+    } else {
+        for (int k = 0; k < 8; ++k) {
+            if (S.i16(cur, sf::weapon(k, sf::w_id)) != 0) {
+                p.lines.push_back(weapon_line(state, battle, rules, texts, cur, k, target));
+            }
+        }
+    }
+    if (cur > 0) {
+        const auto add = [&](int message, int value, int y) {
+            p.systems.push_back({texts.message(message), std::to_string(value), y});
+        };
+        if (S.u8(cur, sf::drive) == 0) {
+            p.systems.push_back({texts.message(tm::no_drive), {}, 4});
+        } else {
+            add(tm::drive, S.i16(cur, sf::drive_hp), 4);
+        }
+        if (S.u8(cur, sf::shield_type) == 0) {
+            p.systems.push_back({texts.message(tm::no_shields), {}, 14});
+        } else {
+            add(tm::shields, S.i16(cur, sf::shield_hp), 14);
+        }
+        add(tm::computer, S.i16(cur, sf::computer_hp), 24);
+        add(tm::structure, S.i16(cur, sf::structure_max) - S.i16(cur, sf::structure_damage), 34);
+        add(tm::armour, S.i16(cur, sf::armour), 44);
+        add(tm::max_speed, S.i16(cur, sf::speed), 0x40);
+        add(tm::remaining_speed, S.i16(cur, sf::moves_left), 0x4B);
+    }
+    return p;
+}
+
+void draw_tactical_stacks(Surface& surface, const TacticalPanelArt& art, const sim::TacticalState& state,
+                          const sim::CombatRules& rules, std::int32_t tick) {
+    const sim::RecordTable& K = state.combat.stacks;
+    for (int m = std::min(sim::kTacticalStacks, K.count()) - 1; m >= 0; --m) {
+        const int weapon = K.i16(m, mf::weapon);
+        if (weapon <= 0) {
+            continue;
+        }
+        const int kind = weapon_kind(rules, weapon);
+        const std::int32_t half = stack_half(kind, weapon);
+        const std::int32_t shake = kind == 4 ? (tick / 3 + m) % 3 - 1 : 0;  // fighters tremble by a pixel
+        put(surface, stack_sprite(art, state, kind, m),
+            {K.i16(m, mf::x) - state.view_x * 20 - half + shake, K.i16(m, mf::y) - state.view_y * 20 - half - shake});
+    }
+}
+
+namespace {
+
+void draw_panel_ship(Surface& surface, const TacticalPanelArt& art, const TacticalPanelShip& ship, std::int32_t x,
+                     std::int32_t name_x, int facing, const TacticalPortrait& portrait) {
+    const auto& fonts = *art.fonts;
+    render::TextStyle name = title_style(kTitleFont);
+    constexpr std::int32_t kNameWidth = 86;
+    for (int space = 1; render::text_width(fonts, name, ship.name) > kNameWidth && space >= 0; --space) {
+        name.hspace = space;  // a long name is squeezed into its window
+    }
+    print_centred(surface, fonts, name, name_x, kTitleY, ship.name);
+    const render::ClipRect window{x + 1, kPortraitY + 3, x + 88, kPortraitY + 0x4D};
+    for (std::int32_t y = window.y1; y <= window.y2; ++y) {
+        line(surface, {window.x1, y}, {window.x2, y}, 0);
+    }
+    surface.set_clip(window);
+    put(surface, art.portrait, {window.x1, window.y1});
+    const int quarter = facing > 0 ? (facing - 1) / 4 : 0;
+    const render::Point at = ship.ship == 0
+                                 ? render::Point{x + 0x10, kPortraitY + 0x0F}
+                                 : render::Point{x + (quarter == 1 || quarter == 2 ? 0x0E : 0x10), kPortraitY + 0x0B};
+    put(surface, portrait ? portrait(ship.ship) : nullptr, at);
+    surface.clear_clip();
+    if (ship.ship == 0) {
+        return;
+    }
+    put(surface, art.bar_line, {x - 1, kPortraitY - 1});
+    put(surface, art.bars, {x, kPortraitY + 0x4E});
+    const auto lost = [&](std::int32_t x1, std::int32_t x2, std::int32_t y) {
+        surface.set_clip({x1, 0, x2, kScreenSize.h - 1});
+        put(surface, art.bar_lost, {x + 1, y});
+        surface.clear_clip();
+    };
+    if (ship.armour_lost > 0) {
+        lost(0, x + 1 + ship.armour_lost, kPortraitY + 0x4F);
+        lost(x + 0x58 - ship.armour_lost, kScreenSize.w - 1, kPortraitY + 0x4F);
+    }
+    if (ship.structure_lost > 0) {
+        lost(x + 1, x + 1 + ship.structure_lost, kPortraitY + 0x55);
+    }
+    if (ship.systems_lost > 0) {
+        lost(x + 0x58 - ship.systems_lost, x + 0x58, kPortraitY + 0x55);
+    }
+    for (int k = 0; k < ship.stars; ++k) {
+        put(surface, art.star, {x + 1 + 11 * k, kPortraitY + 3});
+    }
+    if (ship.officer) {
+        render::TextStyle s = title_style(kTitleFont);
+        s.outline_style = 0;
+        print_right(surface, fonts, s, x + 0x58, kPortraitY + 5, art.texts.message(tm::officer));
+    }
+}
+
+void draw_panel_stack(Surface& surface, const TacticalPanelArt& art, const TacticalPanelStack& stack,
+                      const sim::TacticalState& state, const sim::CombatRules& rules) {
+    const auto& fonts = *art.fonts;
+    constexpr std::int32_t kX = 0x191, kY = 0x17B;
+    const int weapon = state.combat.stacks.i16(stack.stack, mf::weapon);
+    const int kind = weapon_kind(rules, weapon);
+    for (std::int32_t y = kY; y <= 0x1D3; ++y) {
+        line(surface, {kX, y}, {0x1E8, y}, 0);
+    }
+    put(surface, art.portrait, {kX, kY});
+    const std::int32_t half = stack_half(kind, weapon);
+    put(surface, stack_sprite(art, state, kind, stack.stack), {kX + 0x2C - half, kY + 0x2C - half});
+    const render::TextStyle s = title_style(0);
+    print_centred(surface, fonts, s, kX + 0x2B, kY + 2, stack.title);
+    print_centred(surface, fonts, s, kX + 0x2B, kY + 0x51, stack.count);
+}
+
+// The colony on the radar: a small planet picture in the owner's colours by size, the smallest size as a blob.
+void radar_planet(Surface& surface, const TacticalPanelArt& art, const sim::TacticalState& state) {
+    constexpr int kEmpires = 8, kColour = 0x26, kPlanetSize = 5, kColonyPlanet = 2;
+    const sim::CombatState& c = state.combat;
+    if (c.colony_slot < 0 || c.colony_slot >= c.colony_tab.count()) {
+        return;
+    }
+    const int planet = c.colony_tab.u16(c.colony_slot, kColonyPlanet);
+    const int side = c.defender_player;
+    const bool empire = side >= 0 && side < kEmpires;
+    const int colour = empire ? c.players.u8(side, kColour) & 7 : 2;
+    const int size = !empire ? 2 : (planet < state.planets.count() ? state.planets.u8(planet, kPlanetSize) : 0);
+    const render::Point at = radar_at(c.ships.u8(0, sf::grid_x), c.ships.u8(0, sf::grid_y));
+    if (size == 0) {
+        blip(surface, at.x, at.y, 4, 0x60);
+    } else if (size <= static_cast<int>(kRadarPlanetSizes)) {
+        const std::size_t k = static_cast<std::size_t>(colour) * kRadarPlanetSizes + static_cast<std::size_t>(size) - 1;
+        put(surface, k < art.radar_planets.size() ? art.radar_planets[k] : nullptr, {at.x - 7 + size, at.y - 7 + size});
+    }
+}
+
+void draw_radar(Surface& surface, const TacticalPanelArt& art, const sim::TacticalState& state, std::int32_t tick) {
+    const sim::RecordTable& S = state.combat.ships;
+    constexpr std::array<int, 4> kPulse{0, 2, 5, 2};  // the current ship's blob pulses
+    radar_planet(surface, art, state);
+    for (int i = 1; i < state.combat.count && i < S.count(); ++i) {
+        if (S.u8(i, sf::removed) != 0) {
+            continue;
+        }
+        const int hull = S.u8(i, sf::hull_class);
+        const int ramp = S.u8(i, sf::owner) == (state.combat.attacker_player & 0xFF) ? 0x20 : 0x60;
+        const int size = hull > 3 ? 5 : (hull == 0 ? 2 : (hull < 3 ? 3 : 4));
+        const render::Point at = radar_at(S.u8(i, sf::grid_x), S.u8(i, sf::grid_y));
+        const int pulse = i == state.current ? kPulse[static_cast<std::size_t>(tick / 2 % 4)] : 0;
+        blip(surface, at.x, at.y, size, ramp + pulse);
+    }
+    const sim::RecordTable& K = state.combat.stacks;
+    for (int m = 0; m < sim::kTacticalStacks && m < K.count(); ++m) {
+        if (K.i16(m, mf::weapon) > 0) {
+            const render::Point at = radar_at(K.i16(m, mf::x) / 20, K.i16(m, mf::y) / 20);
+            dot(surface, at.x, at.y, 0x1C);
+        }
+    }
+    // The view: four corners.
+    constexpr std::uint8_t kFrame = 0x8A;
+    constexpr std::int32_t kArm = 7, kFrameW = 50, kFrameH = 29;
+    const render::Point a{0x1F3 + state.view_x * 3 / 2, 0x16B + state.view_y * 3 / 2};
+    for (const std::int32_t y : {a.y, a.y + kFrameH}) {
+        line(surface, {a.x, y}, {a.x + kArm, y}, kFrame);
+        line(surface, {a.x + kFrameW - kArm, y}, {a.x + kFrameW, y}, kFrame);
+    }
+    for (const std::int32_t x : {a.x, a.x + kFrameW}) {
+        line(surface, {x, a.y}, {x, a.y + kArm}, kFrame);
+        line(surface, {x, a.y + kFrameH - kArm}, {x, a.y + kFrameH}, kFrame);
+    }
+}
+
+}  // namespace
+
+void draw_tactical_panel(Surface& surface, const TacticalPanelArt& art, const TacticalPanel& panel,
+                         const sim::TacticalState& state, const sim::CombatRules& rules, std::int32_t tick,
+                         const TacticalPortrait& portrait) {
+    const auto& fonts = *art.fonts;
+    const auto facing = [&state](int ship) { return ship >= 0 ? int{state.combat.ships.u8(ship, kFacing)} : 0; };
+    for (std::size_t k = 0; k < art.tabs.size(); ++k) {
+        put(surface, art.tabs[k][(k == 1) == panel.specials ? 1 : 0], kTacticalTabs[k]);
+    }
+    for (std::size_t k = 0; k < kTacticalButtonCount; ++k) {
+        if (panel.pressed[k]) {
+            put(surface, art.buttons[k][1], kTacticalButtons[k].at);
+        }
+    }
+    if (state.step_word == 1) {
+        put(surface, art.warning[static_cast<std::size_t>(tick / 4) % art.warning.size()], {500, 0x16B});
+        put(surface, art.warning_word, {0x211, 0x197});
+    } else {
+        draw_radar(surface, art, state, tick);
+    }
+    if (panel.left.ship < 0) {
+        return;
+    }
+    draw_panel_ship(surface, art, panel.left, kLeftX, kNameX, facing(panel.left.ship), portrait);
+    std::int32_t y = kListY;
+    for (const TacticalPanelLine& l : panel.lines) {
+        const render::TextStyle s = line_style(l.look);
+        if (!l.count.empty()) {
+            print_right(surface, fonts, s, kCountRight, y, l.count);
+        }
+        print(surface, fonts, s, panel.specials ? kSpecialX : kWeaponX, y, l.text);
+        y += kTacticalRowH;
+    }
+    if (panel.specials && panel.lines.empty()) {
+        print_centred(surface, fonts, title_style(kTitleFont), 0xBB, 0x1A2, art.texts.message(tm::no_specials));
+    }
+    if (panel.right.ship >= 0) {
+        draw_panel_ship(surface, art, panel.right, kRightX, kTitleX, facing(panel.right.ship), portrait);
+        return;
+    }
+    if (panel.stack.stack >= 0) {
+        draw_panel_stack(surface, art, panel.stack, state, rules);
+        return;
+    }
+    if (panel.systems.empty()) {
+        return;
+    }
+    print_centred(surface, fonts, title_style(kTitleFont), kTitleX, kTitleY, art.texts.message(tm::systems));
+    const render::TextStyle s = title_style(kListFont);
+    for (const TacticalPanel::System& system : panel.systems) {
+        print(surface, fonts, s, kSystemsX + 4, kSystemsY + system.y, system.label);
+        print_right(surface, fonts, s, kValueRight, kSystemsY + system.y, system.value);
+    }
+}
+
+// ---- the boarding popup --------------------------------------------------------------------------------------------
+namespace {
+constexpr render::Point kBoardAt{0x96, 100};
+constexpr render::Rect kSlider{0xBB, 0xF9, 0xCF, 0x0D};
+constexpr std::int32_t kSliderTop = 0xFD, kSliderBottom = 0x107;
+constexpr std::uint8_t kSliderColour = 0xC1;
+enum BoardField : std::uint8_t { raid, capture, less, more };
+constexpr std::array<render::Rect, 4> kBoardFields{{
+    {0xA3, 0x111, 63, 20},
+    {0x159, 0x111, 79, 16},
+    {0xA4, 0xFD, 19, 11},
+    {0x196, 0xFD, 20, 11},
+}};
+}  // namespace
+
+TacticalBoardScreen::TacticalBoardScreen(std::shared_ptr<const TacticalPanelArt> art, int max, Answer answer)
+    : art_(std::move(art)), max_(std::max(max, 0)), value_(max_), answer_(std::move(answer)) {}
+
+Transition TacticalBoardScreen::handle(const InputEvent& event) {
+    if (event.type == InputEvent::Type::key_down) {
+        if (event.key == Key::left) {
+            value_ = std::max(value_ - 1, 0);
+        } else if (event.key == Key::right) {
+            value_ = std::min(value_ + 1, max_);
+        }
+        return event.key == Key::escape ? Transition::pop() : Transition::stay();
+    }
+    if (event.type != InputEvent::Type::mouse_down || event.button == MouseButton::middle) {
+        return Transition::stay();
+    }
+    if (event.button == MouseButton::right) {
+        return Transition::pop();
+    }
+    if (kSlider.contains(event.pos)) {
+        value_ = std::clamp((event.pos.x - kSlider.x) * (max_ + 1) / kSlider.w, 0, max_);
+        return Transition::stay();
+    }
+    if (kBoardFields[less].contains(event.pos)) {
+        value_ = std::max(value_ - 1, 0);
+    } else if (kBoardFields[more].contains(event.pos)) {
+        value_ = std::min(value_ + 1, max_);
+    } else if (kBoardFields[raid].contains(event.pos) || kBoardFields[capture].contains(event.pos)) {
+        if (answer_) {
+            answer_(kBoardFields[capture].contains(event.pos), value_);
+        }
+        return Transition::pop();
+    }
+    return Transition::stay();
+}
+
+void TacticalBoardScreen::draw(Surface& surface) {
+    surface.clear_clip();
+    put(surface, art_->board_box, kBoardAt);
+    const auto& fonts = *art_->fonts;
+    render::TextStyle s = title_style(kTitleFont);
+    s.outline_style = 0;
+    constexpr std::int32_t kPitch = 13, kTextWidth = 0x105, kNumberY = 0xE7;
+    draw_wrapped_text(surface, fonts, s, {0xA5, 0x99}, kTextWidth, kPitch, art_->texts.message(tm::board_question),
+                      TextAlign::centred);
+    print_centred(surface, fonts, s, 0xB6, kNumberY, "0");
+    print_centred(surface, fonts, s, 0x128, kNumberY, std::to_string(value_));
+    print_centred(surface, fonts, s, 0x198, kNumberY, std::to_string(max_));
+    const std::int32_t filled = max_ > 0 ? value_ * kSlider.w / max_ : 0;
+    for (std::int32_t y = kSliderTop; y <= kSliderBottom; ++y) {
+        line(surface, {kSlider.x, y}, {kSlider.x + filled - 1, y}, kSliderColour);
+    }
+    for (std::size_t k = 0; k < kBoardFields.size(); ++k) {
+        put(surface, art_->board_buttons[k][0], {kBoardFields[k].x, kBoardFields[k].y});
+    }
+}
+
+}  // namespace openmoo2::ui

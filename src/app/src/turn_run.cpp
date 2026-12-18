@@ -227,6 +227,7 @@ private:
         run->pictures = ts.effect_pictures;
         run->combat = &session_.rules->combat;
         run->rules = &session_.rules->tactical;
+        run->design = &session_.rules->design;
         run->options = ts.tactical_options;
         run->max_rounds = kMaxRounds;
         run->in_turn = true;
@@ -247,6 +248,12 @@ private:
             OPENMOO2_LOG_WARN("app", "tactical battle: {}; the auto-resolve fights it", art.error());
             return nullptr;
         }
+        auto panel = ui::load_tactical_panel_art(*session_.assets);
+        if (!panel) {
+            OPENMOO2_LOG_WARN("app", "tactical battle: {}; the auto-resolve fights it", panel.error());
+            return nullptr;
+        }
+        run->panel = std::move(*panel);
         OPENMOO2_LOG_INFO("app", "tactical battle: attacker {} against defender {}, {} records; the turn waits",
                           setup.state.combat.attacker_player, setup.state.combat.defender_player,
                           setup.state.combat.count);

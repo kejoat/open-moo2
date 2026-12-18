@@ -1164,7 +1164,7 @@ class Tactical:
         lr_enemy = self.long_beam_strength(enemy)
         prev = m.g8(0x191B4B + side)
         if s16(lr_enemy) + s16(ms_enemy) < s16(ms_own) + s16(lr_own) and prev not in (0, 1):
-            if s16(other) > tdiv(s16(beam_enemy) * 3, 4):
+            if s16(other) <= tdiv(s16(beam_enemy) * 3, 4):
                 return 3
             if side == m.g16(G_ATTACKER) and s16(other) > 50:
                 return 0
