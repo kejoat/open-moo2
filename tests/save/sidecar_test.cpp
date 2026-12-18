@@ -43,7 +43,7 @@ TEST_CASE("sidecar: a Modern sidecar round-trips through text", "[save][sidecar]
     const Sidecar sc = modern_sidecar();
     const auto text = serialize_sidecar(sc);
     REQUIRE(text);
-    CHECK(text->starts_with("openmoo2-sidecar 2\n"));
+    CHECK(text->starts_with("openmoo2-sidecar 3\n"));
     const auto back = parse_sidecar(*text);
     REQUIRE(back);
     CHECK(back->mode == SidecarMode::modern);
@@ -260,4 +260,34 @@ TEST_CASE("sidecar: the command journal round-trips; a damaged line is an error"
     REQUIRE(old);
     CHECK(old->journal.empty());
     CHECK_FALSE(old->from_newer);
+}
+
+TEST_CASE("sidecar: the invaders' tables round-trip and a bad table is refused (#223)", "[save][sidecar]") {
+    Sidecar sc = modern_sidecar();
+    CHECK(sc.invader_prices.empty());
+    const auto plain = serialize_sidecar(sc);
+    REQUIRE(plain);
+    CHECK(plain->find("invader-prices") == std::string::npos);
+
+    sc.invader_prices = "5 6 7 8 9 0 0 0 0 1 2 3 4 5 0 0 0 0 1";
+    CHECK(is_invader_prices(sc.invader_prices));
+    const auto text = serialize_sidecar(sc);
+    REQUIRE(text);
+    const auto back = parse_sidecar(*text);
+    REQUIRE(back);
+    CHECK(back->invader_prices == sc.invader_prices);
+
+    CHECK_FALSE(is_invader_prices(""));
+    CHECK_FALSE(is_invader_prices("1 2 3"));
+    CHECK_FALSE(is_invader_prices("5 6 7 8 9 0 0 0 0 1 2 3 4 5 0 0 0 0 2"));  // the cut flag is 0 or 1
+    CHECK_FALSE(is_invader_prices("5 6 7 8 9 0 0 0 0 1 2 3 4 5 0 0 0 0 -1"));
+    CHECK_FALSE(is_invader_prices("5 6 7 8 9 0 0 0 0 1 2 3 4 5 0 0 0 0 1 "));
+    Sidecar bad = sc;
+    bad.invader_prices = "1 2 3";
+    CHECK_FALSE(serialize_sidecar(bad));
+    std::string twice = *text;
+    twice += "invader-prices " + sc.invader_prices + "\n";
+    const auto dup = parse_sidecar(twice);
+    REQUIRE_FALSE(dup);
+    CHECK(dup.error().code == SidecarErrorCode::duplicate_key);
 }

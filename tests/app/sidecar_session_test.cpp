@@ -121,6 +121,84 @@ TEST_CASE("app: a Remake game is written in the Remake format and loads as the s
     CHECK(again->journal == writer.journal);
 }
 
+namespace {
+
+sim::InvaderPrices cut_tables() {
+    sim::InvaderPrices p;
+    p.cost = {40, 50, 60, 70, 80, 0, 0, 0, 0};
+    p.max_offense = {0, 3, 4, 5, 6, 0, 0, 0, 0};
+    p.cut = true;
+    return p;
+}
+
+}  // namespace
+
+TEST_CASE("app: fix.invaders.tables_in_save writes the invaders' tables and loads them back, Classic and Remake (#223)",
+          "[app][sidecar][fixes]") {
+    for (const bool classic : {true, false}) {
+        const Fixture f = make_fixture(classic ? "openmoo2-app-invaders-c" : "openmoo2-app-invaders-r");
+        const auto mode = classic ? save::SidecarMode::classic : save::SidecarMode::modern;
+        app::Session writer = session_with_rules(mode);
+        save::Sidecar options;
+        options.mode = mode;
+        options.options = {"fix.invaders.tables_in_save"};
+        writer.sidecar = options;
+        writer.invader_prices = cut_tables();
+        const fs::path path = app::game_save_path(writer, f.save_path.parent_path(), "SAVE1");
+        REQUIRE(app::write_game_save(writer, f.save, path).empty());
+        std::string original_bytes_after;
+        if (classic) {  // the original's file is the same bytes whatever the option says
+            app::Session off = session_with_rules(mode);
+            const fs::path other = f.save_path.parent_path() / "SAVE2.GAM";
+            REQUIRE(app::write_game_save(off, f.save, other).empty());
+            std::ifstream a(path, std::ios::binary), b(other, std::ios::binary);
+            const std::string sa((std::istreambuf_iterator<char>(a)), std::istreambuf_iterator<char>());
+            const std::string sb((std::istreambuf_iterator<char>(b)), std::istreambuf_iterator<char>());
+            CHECK(sa == sb);
+        }
+
+        app::Options load = f.options;
+        load.load = path.string();
+        app::Session reader;
+        reader.game_mode = mode;
+        reader.invader_prices = sim::InvaderPrices{};  // whatever the program held before the load
+        const auto map = app::open_galaxy_map(load, reader);
+        INFO((map ? std::string{} : map.error()));
+        REQUIRE(map);
+        REQUIRE(reader.invader_prices.has_value());
+        CHECK(*reader.invader_prices == cut_tables());
+
+        // Saved without tables (a game that never bought): the load goes back to the rule values.
+        app::Session fresh = session_with_rules(mode);
+        fresh.sidecar = options;
+        REQUIRE(app::write_game_save(fresh, f.save, path).empty());
+        app::Session again;
+        again.game_mode = mode;
+        again.invader_prices = cut_tables();
+        REQUIRE(app::open_galaxy_map(load, again));
+        CHECK_FALSE(again.invader_prices.has_value());
+    }
+}
+
+TEST_CASE("app: without the option the invaders' tables are not saved and a load keeps the session's (Classic None)",
+          "[app][sidecar][fixes]") {
+    const Fixture f = make_fixture("openmoo2-app-invaders-off");
+    app::Session writer = session_with_rules(save::SidecarMode::classic);
+    writer.invader_prices = cut_tables();
+    REQUIRE(app::write_game_save(writer, f.save, f.save_path).empty());
+    const auto sc = save::read_sidecar_file(save::sidecar_path(f.save_path));
+    REQUIRE(sc.has_value());
+    REQUIRE(sc->has_value());
+    CHECK((*sc)->invader_prices.empty());
+
+    app::Session reader;
+    reader.game_mode = save::SidecarMode::classic;
+    reader.invader_prices = cut_tables();  // as in the original: the memory outlives the load
+    REQUIRE(app::open_galaxy_map(f.options, reader));
+    REQUIRE(reader.invader_prices.has_value());
+    CHECK(*reader.invader_prices == cut_tables());
+}
+
 TEST_CASE("app: a save without a sidecar loads as Classic, a stale sidecar is ignored", "[app][sidecar]") {
     Fixture f = make_fixture("openmoo2-app-sidecar-classic");
     REQUIRE(save::write_original_save_file(f.save_path, f.save).has_value());

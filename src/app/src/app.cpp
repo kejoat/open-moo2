@@ -484,6 +484,52 @@ ui::InputEvent key_event(std::uint32_t keycode, std::uint8_t modifiers) noexcept
     return e;
 }
 
+bool invader_tables_saved(const Session& session) {
+    return session.sidecar &&
+           std::ranges::find(session.sidecar->options, "fix.invaders.tables_in_save") != session.sidecar->options.end();
+}
+
+namespace {
+
+// The sidecar text of the invaders' tables (save::is_invader_prices): the costs, the maxima, the cut flag.
+std::string format_invader_prices(const sim::InvaderPrices& p) {
+    std::string out;
+    for (const int v : p.cost) {
+        out += std::format("{} ", v);
+    }
+    for (const int v : p.max_offense) {
+        out += std::format("{} ", v);
+    }
+    out += p.cut ? '1' : '0';
+    return out;
+}
+
+std::optional<sim::InvaderPrices> parse_invader_prices(const std::string& text) {
+    if (!save::is_invader_prices(text)) {
+        return std::nullopt;
+    }
+    sim::InvaderPrices p;
+    std::size_t at = 0;
+    const auto next = [&]() {
+        int v = 0;
+        const char* first = text.data() + at;
+        const auto [end, ec] = std::from_chars(first, text.data() + text.size(), v);
+        (void)ec;
+        at = static_cast<std::size_t>(end - text.data()) + 1;
+        return v;
+    };
+    for (int& v : p.cost) {
+        v = next();
+    }
+    for (int& v : p.max_offense) {
+        v = next();
+    }
+    p.cut = next() != 0;
+    return p;
+}
+
+}  // namespace
+
 save::Sidecar make_sidecar(const Session& session) {
     save::Sidecar sc;
     const Version v = version();
@@ -494,6 +540,9 @@ save::Sidecar make_sidecar(const Session& session) {
         sc.options = session.sidecar->options;
     }
     sc.journal = session.journal;
+    if (invader_tables_saved(session) && session.invader_prices) {
+        sc.invader_prices = format_invader_prices(*session.invader_prices);
+    }
     if (session.rules) {
         sc.ruleset = session.rules->ruleset;
         sc.rules_hash = session.rules->rules_hash;
@@ -578,6 +627,11 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_galaxy_map(const Options
     session.game_mode = save_read->mode();
     session.sidecar = std::move(save_read->sidecar);
     session.journal = session.sidecar ? session.sidecar->journal : std::vector<std::string>{};
+    // fix.invaders.tables_in_save: the game goes on with the tables it was saved with (none saved = the rule values).
+    // Without the option the tables stay in the program's memory over a load, as in the original.
+    if (invader_tables_saved(session)) {
+        session.invader_prices = parse_invader_prices(session.sidecar->invader_prices);
+    }
     if (save_read->remake) {
         session.origin = save_read->remake->origin;
         session.origin_sha256 = save_read->remake->origin_sha256;
