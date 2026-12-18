@@ -141,9 +141,9 @@ bool ColonyAttack::leader_with_skill_at(int player, int skill, int star) const {
 
 // 0xC622A: an empire with the race pick +0x8B8 and a ship of hull class 2 or more in orbit takes a colony of an empire
 // without it, unless one of the owner's officers at the star has skill 0 (the original asks twice for the same skill).
-bool ColonyAttack::mind_control_possible(int attacker, int colony) const {
+MindControlRefusal ColonyAttack::mind_control_refusal(int attacker, int colony) const {
     if (s_.players.u8(attacker, kPyMindPick) == 0) {
-        return false;
+        return MindControlRefusal::no_mind_pick;
     }
     const int star = s_.planets.u8(col_planet(colony), kPlStar);
     bool ship = false;
@@ -152,13 +152,13 @@ bool ColonyAttack::mind_control_possible(int attacker, int colony) const {
                s_.ships.i8(i, kShOwner) == s16(attacker) && s_.ships.u8(i, kShHull) >= 2;
     }
     if (!ship) {
-        return false;
+        return MindControlRefusal::no_cruiser;
     }
     const int owner = s_.colonies.i8(colony, kCoOwner);
     if (leader_with_skill_at(owner, 0, star) || leader_with_skill_at(owner, 0, star)) {
-        return false;
+        return MindControlRefusal::officer;
     }
-    return s_.players.u8(owner, kPyMindPick) == 0;
+    return s_.players.u8(owner, kPyMindPick) == 0 ? MindControlRefusal::none : MindControlRefusal::owner_immune;
 }
 
 // 0xE4A09: the defender may give up the star (not its home star, no surrender mark yet, the star in the attacker's
@@ -349,7 +349,20 @@ void ColonyAttack::human_attacker(const std::vector<int>& fleet, int n, int colo
     const int bombs = rec16(trial, 3) + rec16(trial, 6);
     const bool converter = converter_in_orbit(fleet, n);
     invasion_info(fleet, n, colony, inv_.attacker, inv_.defender);
-    ColonyChoice q{colony, attacker, 1, bombs, block16(inv_.attacker, 0xC), converter};
+    ColonyChoice q;
+    q.colony = colony;
+    q.attacker = attacker;
+    q.bombs = bombs;
+    q.converter = converter;
+    const auto count_troops = [this, &q, attacker, colony] {
+        q.troops = block16(inv_.attacker, 0xC);
+        for (std::size_t k = 0; k < q.attackers.size(); ++k) {
+            q.attackers.at(k) = block16(inv_.attacker, static_cast<int>(0xA + 2 * k));
+            q.defenders.at(k) = block16(inv_.defender, static_cast<int>(0xA + 2 * k));
+        }
+        q.mind_control = mind_control_refusal(attacker, colony);
+    };
+    count_troops();
     int choice = env_.human_choice(q);
     for (bool done = false; !done;) {
         switch ((choice + 1) & 0xFFFF) {
@@ -371,17 +384,28 @@ void ColonyAttack::human_attacker(const std::vector<int>& fleet, int n, int colo
                 done = true;
                 break;
             }
-            case 3: {  // bomb; the popup that follows applies the hits (stand-in: as 0xDD2F2) and asks again
+            case 3: {  // bomb; the popup that follows applies the hits one by one and asks again
                 rec_.fill(0);
                 rec_[0] = static_cast<std::uint8_t>(attacker);
                 rec_[1] = static_cast<std::uint8_t>(colony);
+                const std::uint32_t seed = s_.rng.seed();
                 bombardment(rec_);
                 invasion_info(fleet, n, colony, inv_.attacker, inv_.defender);
-                apply_bomb_hits(rec_);
                 q.stage = 2;
-                q.bombs = 0;
-                q.troops = block16(inv_.attacker, 0xC);
-                choice = env_.human_choice(q);
+                count_troops();
+                if (env_.human_bombing) {
+                    const int bomb_hits = rec16(rec_, 3);
+                    const int bio_hits = rec16(rec_, 6);
+                    s_.rng.set_seed(seed);  // 0xCBAD0: the hits are drawn from the state before the bombardment
+                    choice =
+                        env_.human_bombing(q, {[this] { return popup_bomb_hit(rec_); }, &rec_, bomb_hits + bio_hits});
+                    set16(rec_, 3, bomb_hits);  // the original counts the hits down outside the record
+                    set16(rec_, 6, bio_hits);
+                } else {
+                    apply_bomb_hits(rec_);
+                    q.bombs = 0;
+                    choice = env_.human_choice(q);
+                }
                 env_.relations(kRelationsBattle, attacker, defender, kRelationsKind, colony_star, rec16(rec_, 0xC));
                 if (rec_[0x42] != 0) {
                     destroy_colony(colony, 1);

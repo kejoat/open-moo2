@@ -7,6 +7,7 @@
 
 #include "openmoo2/render/paragraph.hpp"
 #include "openmoo2/ui/colour_finder.hpp"
+#include "openmoo2/ui/picture_remap.hpp"
 #include "openmoo2/ui/wrapped_text.hpp"
 
 namespace openmoo2::ui {
@@ -26,31 +27,7 @@ constexpr std::int32_t kNoticeInner = 362;
 constexpr std::int32_t kNoticeCloseX = 158;
 constexpr std::int32_t kNoticeCloseDown = 58;  // CLOSE: box top + text height + 58
 
-using Remap = std::array<std::uint8_t, 256>;
-
-// The picture's palette part looked up in the palette the box is drawn over (identity for the other values).
-Remap make_remap(const std::optional<formats::PalettePart>& part, const formats::Vga6Palette& screen) {
-    Remap remap{};
-    for (std::size_t i = 0; i < remap.size(); ++i) {
-        remap[i] = static_cast<std::uint8_t>(i);
-    }
-    if (!part) {
-        return remap;
-    }
-    const ColourFinder finder(screen);
-    for (std::size_t i = 0; i < part->colours.size() && part->start + i < remap.size(); ++i) {
-        remap[part->start + i] = finder.closest(part->colours[i]);
-    }
-    return remap;
-}
-
-render::Sprite remapped(const render::Sprite& sprite, const Remap& remap) {
-    render::Sprite copy = sprite;
-    for (std::uint8_t& value : copy.bytes) {
-        value = remap[value];
-    }
-    return copy;
-}
+using Remap = PictureRemap;
 
 std::array<std::uint8_t, formats::kFontColourSlots> text_ramp(const Remap& remap, std::uint8_t base) {
     const std::uint8_t light = remap[static_cast<std::uint8_t>(base + 2)];
@@ -145,15 +122,15 @@ Expected<std::shared_ptr<const NoticeBoxArt>, std::string> load_notice_box_art(A
 void draw_confirm_box(Surface& surface, const ConfirmBoxArt& art, const render::FontSet& fonts, std::string_view text,
                       std::uint8_t text_base) {
     surface.clear_clip();
-    const Remap remap = make_remap(art.palette, surface.palette());
+    const Remap remap = make_picture_remap(art.palette, surface.palette());
     if (art.box) {
-        surface.draw(remapped(*art.box, remap), kConfirmBoxAt);
+        surface.draw(remapped_sprite(*art.box, remap), kConfirmBoxAt);
     }
     if (art.yes[0]) {
-        surface.draw(remapped(*art.yes[0], remap), kConfirmYesAt);
+        surface.draw(remapped_sprite(*art.yes[0], remap), kConfirmYesAt);
     }
     if (art.no[0]) {
-        surface.draw(remapped(*art.no[0], remap), kConfirmNoAt);
+        surface.draw(remapped_sprite(*art.no[0], remap), kConfirmNoAt);
     }
     // The text: font 4 (17 pixels apart), each line centred in a 224 wide column, the block centred in the text area.
     render::ParagraphStyle style;
@@ -169,7 +146,7 @@ void draw_confirm_box(Surface& surface, const ConfirmBoxArt& art, const render::
 void draw_notice_box(Surface& surface, const NoticeBoxArt& art, const render::FontSet& fonts, std::string_view text,
                      std::uint8_t text_base) {
     surface.clear_clip();
-    const Remap remap = make_remap(art.palette, surface.palette());
+    const Remap remap = make_picture_remap(art.palette, surface.palette());
     render::ParagraphStyle style;
     style.font = kNoticeFont;
     style.colours[0] = text_ramp(remap, text_base);
@@ -194,19 +171,19 @@ void draw_notice_box(Surface& surface, const NoticeBoxArt& art, const render::Fo
         }
     }
     if (art.top) {
-        surface.draw(remapped(*art.top, remap), geo.at);
+        surface.draw(remapped_sprite(*art.top, remap), geo.at);
     }
     if (art.body) {
         surface.set_clip(
             {geo.at.x, geo.at.y + kNoticeTopHeight, geo.at.x + 379, geo.at.y + kNoticeTopHeight + geo.body_height - 1});
-        surface.draw(remapped(*art.body, remap), {geo.at.x, geo.at.y + kNoticeTopHeight});
+        surface.draw(remapped_sprite(*art.body, remap), {geo.at.x, geo.at.y + kNoticeTopHeight});
         surface.clear_clip();
     }
     if (art.bottom) {
-        surface.draw(remapped(*art.bottom, remap), {geo.at.x, geo.at.y + kNoticeTopHeight + geo.body_height});
+        surface.draw(remapped_sprite(*art.bottom, remap), {geo.at.x, geo.at.y + kNoticeTopHeight + geo.body_height});
     }
     if (art.close[0]) {
-        surface.draw(remapped(*art.close[0], remap), geo.close_at);
+        surface.draw(remapped_sprite(*art.close[0], remap), geo.close_at);
     }
     // The lines are left aligned; the block sits centred (by its widest line) in the box's 362 pixels from x + 8.
     std::int32_t widest = 0;

@@ -274,3 +274,12 @@ pointer is over), nothing else changes the battle. Refused orders open the origi
 box is `TacticalBoardScreen`. Opening: `--tactical FILE` (with `--data`) or a battle of the turn (`src/app/src/turn_run.cpp`).
 Not offered: the options panel except the self destruct, and all animations. Data-gated test `tests/ui/tactical_data_test.cpp` (`OPENMOO2_TACTICAL_CASES`: lines
 `<setup.txt> <capture.png> [ignore=x,y,w,h]`), unit tests `tests/ui/tactical_screen_test.cpp`.
+
+## The dialogs of a human attacker (#187)
+
+`ui/battle_dialogs.hpp`: `TargetDialog` (the star system box as a choice of the target; reports planet or fleet, the app decides)
+and `ColonyPopup` (the popup over a beaten colony and its bombing). The popup reads `sim::ColonyPopupView` again after every bomb hit and
+shows the buttons of `sim::colony_popup_buttons`; its explosions take their places from a counter of its own, the game's draws happen in
+the simulation. Behaviour of the original: [`../re/turn-sequence.md`](../re/turn-sequence.md) section 9. `src/app/src/battle_questions.cpp`
+turns the waiting question of the turn into one of these screens (texts, refusals, the treaty question) over a map drawn from the battle
+step's tables; `TurnWorker` (`turn_run.cpp`) hands the answer back with the next frame.

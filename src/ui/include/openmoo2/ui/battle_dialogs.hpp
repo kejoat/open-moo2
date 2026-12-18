@@ -1,0 +1,145 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+#pragma once
+// The dialogs of a human attacker in the turn's battle step (issue #187, docs/re/turn-sequence.md section 9 "Dialogs of
+// a human attacker"): the choice of the fleet or colony to attack (the star system box with a title of its own) and the
+// popup over a beaten colony with its bombing. Both lie over the galaxy map and only report what was chosen.
+#include <array>
+#include <cstddef>
+#include <cstdint>
+#include <functional>
+#include <map>
+#include <memory>
+#include <optional>
+#include <string>
+#include <vector>
+
+#include "openmoo2/core/expected.hpp"
+#include "openmoo2/formats/picture.hpp"
+#include "openmoo2/render/geometry.hpp"
+#include "openmoo2/render/sprite.hpp"
+#include "openmoo2/render/text.hpp"
+#include "openmoo2/sim/colony_popup.hpp"
+#include "openmoo2/ui/assets.hpp"
+#include "openmoo2/ui/message_box.hpp"
+#include "openmoo2/ui/screen.hpp"
+#include "openmoo2/ui/star_system_popup.hpp"
+#include "openmoo2/ui/surface.hpp"
+
+namespace openmoo2::ui {
+
+// ---- which fleet or colony to attack ----------------------------------------------------------------------------
+struct TargetPick {
+    enum class Kind : std::uint8_t { none, planet, fleet };
+    Kind kind = Kind::none;  // none: CLOSE or Escape
+    int value = 0;           // planet: its orbit 0..4; fleet: its owner 0..14
+};
+
+class TargetDialog final : public Screen {
+public:
+    // Returns what follows: the dialog closes (pop), or a notice opens over it and it stays.
+    using Pick = std::function<Transition(const TargetPick&)>;
+    TargetDialog(std::shared_ptr<const StarSystemPopupArt> art, Pick pick);
+
+    [[nodiscard]] std::string_view name() const noexcept override { return "battle-target"; }
+    [[nodiscard]] bool opaque() const noexcept override { return false; }
+    Transition handle(const InputEvent& event) override;
+    void draw(Surface& surface) override;
+
+private:
+    std::shared_ptr<const StarSystemPopupArt> art_;
+    Pick pick_;
+    std::uint32_t frame_counter_ = 0;
+    PopupHover hover_{};
+};
+
+// ---- the popup over a beaten colony -----------------------------------------------------------------------------
+inline constexpr render::Rect kColonyPopupBox{152, 107, 337, 266};
+inline constexpr render::Point kColonyPopupButtonAt{373, 334};  // the lowest button; the others stand 25 higher each
+inline constexpr std::int32_t kColonyPopupButtonPitch = 25;
+
+struct ColonyPopupArt {
+    std::shared_ptr<const render::FontSet> fonts{};
+    std::shared_ptr<const render::Sprite> box{};
+    std::shared_ptr<const render::Sprite> planet{};
+    std::optional<formats::PalettePart> planet_part{};
+    std::optional<formats::PalettePart> icon_palette{};  // the palette the icons were made for
+    std::shared_ptr<const render::Sprite> building{};
+    std::shared_ptr<const render::Sprite> shield{};
+    std::shared_ptr<const render::Sprite> bomb{};
+    std::array<std::shared_ptr<const render::Sprite>, 3> colonists{};  // by job
+    std::array<std::shared_ptr<const render::Sprite>, 4> defenders{};  // by troop class
+    std::shared_ptr<const render::Sprite> attacker{};
+    std::map<sim::ColonyPopupButton, std::array<std::shared_ptr<const render::Sprite>, 2>> buttons{};  // up, pressed
+    std::array<std::shared_ptr<const render::Sprite>, 2> no_mind_control{};
+    std::vector<std::shared_ptr<const render::Sprite>> explosion{};
+    std::vector<std::shared_ptr<const render::Sprite>> bio_cloud{};
+    std::shared_ptr<const NoticeBoxArt> notice{};
+
+    // Texts of the player's own data.
+    std::string title{};
+    std::string buildings{};       // "%d"
+    std::string colonists_text{};  // "%d"
+    std::string troops{};          // "%d %s"
+    std::string estimate{};        // "%d": hits before the bombing
+    std::string strikes{};         // "%d": hits left
+    std::string shield_name{};
+    std::array<std::string, 4> defender_names{};
+    std::string attacker_name{};
+    std::map<sim::ColonyPopupButton, char> keys{};
+    std::map<sim::ColonyPopupButton, std::string> help{};  // the box of a right click
+    std::map<sim::MindControlRefusal, std::string> refusals{};
+};
+
+// `planet_name` = star name and numeral as the game prints it.
+[[nodiscard]] Expected<std::shared_ptr<const ColonyPopupArt>, std::string> load_colony_popup_art(
+    Assets& assets, const sim::ColonyPopupView& view, const std::string& planet_name);
+
+// An explosion that plays over the planet.
+struct PopupFlash {
+    render::Point at{};
+    std::uint32_t frame = 0;
+    bool bio = false;
+};
+void draw_colony_popup(Surface& surface, const ColonyPopupArt& art, const sim::ColonyPopupView& view,
+                       const sim::BombingState* bombing, const std::vector<PopupFlash>& flashes = {},
+                       std::optional<sim::ColonyPopupButton> pressed = {});
+
+class ColonyPopup final : public Screen {
+public:
+    struct Model {
+        std::function<sim::ColonyPopupView()> view{};  // the tables as they are now
+        std::function<int()> drop{};        // the next hit: hits left, -1 = nothing to hit; empty = first popup
+        std::function<void(int)> answer{};  // -1 leave, 1 destroy, 2 bomb, 3 invade, 4 mind control
+    };
+    ColonyPopup(std::shared_ptr<const ColonyPopupArt> art, Model model);
+
+    [[nodiscard]] std::string_view name() const noexcept override { return "colony-popup"; }
+    [[nodiscard]] bool opaque() const noexcept override { return false; }
+    Transition handle(const InputEvent& event) override;
+    Transition tick() override;
+    void draw(Surface& surface) override;
+
+    [[nodiscard]] sim::BombingState bombing() const noexcept { return bombing_; }
+
+private:
+    [[nodiscard]] sim::ColonyPopupButtons buttons() const;
+    [[nodiscard]] std::optional<sim::ColonyPopupButton> button_at(render::Point at) const;
+    Transition press(sim::ColonyPopupButton button);
+    Transition notice(const std::string& text) const;
+    void drop_one();
+
+    // A pass of the original's loop takes one tick of its 18.2 Hz clock; a hit falls on every fifth pass.
+    static constexpr std::uint32_t kTicksPerPass = 3;
+    static constexpr std::uint32_t kPassesPerHit = 5;
+    std::shared_ptr<const ColonyPopupArt> art_;
+    Model model_;
+    sim::ColonyPopupView view_;
+    sim::BombingState bombing_ = sim::BombingState::falling;
+    std::vector<PopupFlash> flashes_{};
+    std::optional<sim::ColonyPopupButton> pressed_{};
+    std::uint32_t ticks_ = 0;
+    std::uint32_t scatter_ = 1;  // places of the explosions (picture only, never the game's generator)
+};
+
+}  // namespace openmoo2::ui

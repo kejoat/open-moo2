@@ -5,6 +5,7 @@
 openmoo2_add_module(app
     SOURCES
         src/app.cpp
+        src/battle_questions.cpp
         src/game_sound.cpp
         src/input_script.cpp
         src/new_game.cpp

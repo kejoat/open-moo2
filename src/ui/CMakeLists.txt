@@ -38,6 +38,7 @@ openmoo2_add_module(ui
         src/settings_screen.cpp
         src/ship_design_screen.cpp
         src/star_system_popup.cpp
+        src/battle_dialogs.cpp
         src/surface.cpp
         src/video.cpp
     DEPS openmoo2::core openmoo2::formats openmoo2::sim openmoo2::content openmoo2::render openmoo2::audio)

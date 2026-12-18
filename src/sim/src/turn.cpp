@@ -1326,6 +1326,11 @@ ColonyAttackEnv colony_env(Ctx& c, Ai& ai, AiFleets& fl, EconomyState& st, Colon
     e.human_choice = [&c, &ts, &st](const ColonyChoice& q) {
         return c.hooks.colony_choice ? c.hooks.colony_choice(ts, st, q) : -1;
     };
+    if (c.hooks.colony_bombing) {
+        e.human_bombing = [&c, &ts, &st](const ColonyChoice& q, const ColonyBombing& bombing) {
+            return c.hooks.colony_bombing(ts, st, q, bombing);
+        };
+    }
     e.message = [&c](int planet, int cause, int leader, int outpost, int owner) {
         c.effect("battles", {11, planet, cause, leader, outpost, owner});
     };
@@ -1337,8 +1342,11 @@ ColonyAttackEnv colony_env(Ctx& c, Ai& ai, AiFleets& fl, EconomyState& st, Colon
         invader_ship_home(c.ts.invaders, hull);
         c.effect("battles", {12, hull});
     };
-    e.screen = [&c](const char* what, int a, int b) {
+    e.screen = [&c, &ts, &st](const char* what, int a, int b) {
         const std::string w = what;
+        if (w == "ground" && c.hooks.invasion_shown) {
+            c.hooks.invasion_shown(ts, st, a, b, st.colonies.i8(a, 0) == b);
+        }
         const int code = w == "bombing"         ? 1
                          : w == "ground"        ? 2
                          : w == "captured_tech" ? 3

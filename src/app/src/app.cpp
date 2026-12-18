@@ -26,6 +26,7 @@
 #include <thread>
 #include <vector>
 
+#include "battle_questions.hpp"
 #include "game_sound.hpp"
 #include "openmoo2/app/input_script.hpp"
 #include "openmoo2/app/settings_store.hpp"
@@ -1063,6 +1064,28 @@ ui::Transition open_fleet_panel(Session& session, const std::string& name, ui::G
 
 }  // namespace
 
+Expected<std::shared_ptr<const ui::StarSystemPopupArt>, std::string> system_box_art(
+    Session& session, const save::SaveFile& game, std::uint16_t star, std::uint16_t viewer, ui::PopupOptions options,
+    sim::StarSystemView* view) {
+    auto system = save::to_star_system_view(game, star, viewer, session.save_name);
+    if (!system) {
+        return Unexpected<std::string>{system.error().message};
+    }
+    // The fleet strip of the box needs the galaxy map's visibility rules: derive the view from the save again.
+    if (auto now = save::to_game_state(game, session.save_name)) {
+        sim::fill_system_fleets(*system, sim::galaxy_view(*now, viewer, session_view_options(session)));
+    }
+    // With the bug-fix option off (Classic "None", Remake all off) the tooltip prints the original's leftover number.
+    const bool count_fix =
+        session.sidecar &&
+        std::ranges::find(session.sidecar->options, "fix.popup.colony_ship_count") != session.sidecar->options.end();
+    options.colony_ship_stack_leftover = !count_fix;
+    if (view != nullptr) {
+        *view = *system;
+    }
+    return ui::load_star_system_popup_art(*session.assets, *system, ui::PopupLayout::popup, options);
+}
+
 namespace {
 
 // The star system popup of a star (a click on the map, or the arrival report with a title of its own and a centred
@@ -1071,22 +1094,8 @@ ui::Transition star_popup(Session& session, std::size_t star, render::Point orig
     if (!session.save || !session.assets) {
         return ui::Transition::stay();
     }
-    auto system =
-        save::to_star_system_view(*session.save, static_cast<std::uint16_t>(star), session.viewer, session.save_name);
-    if (!system) {
-        OPENMOO2_LOG_WARN("app", "{}", system.error().message);
-        return ui::Transition::stay();
-    }
-    // The fleet strip of the box needs the galaxy map's visibility rules: derive the view from the save again.
-    if (auto now = save::to_game_state(*session.save, session.save_name)) {
-        sim::fill_system_fleets(*system, sim::galaxy_view(*now, session.viewer, session_view_options(session)));
-    }
-    // With the bug-fix option off (Classic "None", Remake all off) the tooltip prints the original's leftover number.
-    const bool count_fix =
-        session.sidecar &&
-        std::ranges::find(session.sidecar->options, "fix.popup.colony_ship_count") != session.sidecar->options.end();
-    options.colony_ship_stack_leftover = !count_fix;
-    auto popup_art = ui::load_star_system_popup_art(*session.assets, *system, ui::PopupLayout::popup, options);
+    auto popup_art =
+        system_box_art(session, *session.save, static_cast<std::uint16_t>(star), session.viewer, std::move(options));
     if (!popup_art) {
         OPENMOO2_LOG_WARN("app", "star system popup: {}", popup_art.error());
         return ui::Transition::stay();
@@ -1142,6 +1151,13 @@ std::string planet_display_name(Session& session, std::uint16_t star_number, std
     }
     return std::format("{} {}", star.name, numeral);
 }
+}  // namespace
+
+std::string printed_planet_name(Session& session, std::uint16_t star, std::uint16_t planet) {
+    return planet_display_name(session, star, planet);
+}
+
+namespace {
 
 ui::Transition turn_prompt(Session& session, ui::GalaxyMapScreen& map) {
     if (!session.save) {

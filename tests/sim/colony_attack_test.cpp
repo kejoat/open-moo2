@@ -10,6 +10,7 @@
 #include <vector>
 
 #include "openmoo2/content/rule_set.hpp"
+#include "openmoo2/sim/colony_popup.hpp"
 #include "openmoo2/sim/turn.hpp"
 
 using namespace openmoo2;
@@ -183,6 +184,118 @@ TEST_CASE("colony attack: mind control needs the race pick and a ship of hull cl
     CHECK(attack.mind_control_possible(0, kColony));
     s.players.w8(1, 0x8B8, 1);  // the owner has the pick too
     CHECK_FALSE(attack.mind_control_possible(0, kColony));
+}
+
+TEST_CASE("colony popup: the hits fall one by one, with the draws of the explosions", "[sim][colony]") {
+    EconomyState s = world(3);
+    ColonyAttackEnv env;
+    ColonyLoss loss(s, attack_rules(), env);
+    BombRecord rec{};
+    rec[1] = kColony;
+    rec[3] = 9;
+    std::vector<Draw> log;
+    s.rng.set_log(&log);
+    CHECK(loss.popup_bomb_hit(rec) == 8);
+    s.rng.set_log(nullptr);
+    REQUIRE(log.size() == 3);  // what is hit, then the place of one explosion
+    CHECK(log[0].n == 3);
+    CHECK(log[1].n == 44);  // a medium planet: 108 pixels wide
+    CHECK(log[2].n == 44);
+    CHECK(s.colonies.u8(kColony, 0xA) == 2);
+    int left = 8;
+    int hits = 1;
+    while (left > 0) {
+        left = loss.popup_bomb_hit(rec);
+        ++hits;
+    }
+    CHECK(left == -1);  // the colony is gone before the bombs are
+    CHECK(hits < 9);
+    CHECK(rec[0x42] == 1);
+    CHECK(loss.popup_bomb_hit(rec) == 0);  // the rest of the hits is lost
+}
+
+TEST_CASE("colony attack: the bombing a human watches starts from the state before the bombardment", "[sim][colony]") {
+    EconomyState s = world(3);
+    s.players.w8(0, 0x28, 0x64);  // the attacker is a human
+    ship(s, 0, 0, 0, 1);
+    ColonyAttackEnv env;
+    env.tactical_bombardment = [&s](const std::vector<int>&, int, BombRecord& rec) {
+        rec[3] = static_cast<std::uint8_t>(s.rng.rnd(1) + 3);
+    };
+    std::uint32_t asked = 0;
+    std::vector<int> stages;
+    env.human_choice = [&](const ColonyChoice& q) {
+        stages.push_back(q.stage);
+        asked = s.rng.seed();
+        CHECK(q.bombs == 4);
+        return 2;
+    };
+    env.human_bombing = [&](const ColonyChoice& q, const ColonyBombing& bombing) {
+        stages.push_back(q.stage);
+        CHECK(s.rng.seed() == asked);
+        CHECK(q.bombs == 4);
+        CHECK(bombing.hits == 4);
+        CHECK(bombing.drop() == 3);
+        const ColonyPopupView view = colony_popup_view(s, q, bombing.record);
+        CHECK(view.population == 2);
+        return -1;  // the other hits are lost
+    };
+    const CampaignCombatEnv combat;
+    ColonyAttack attack(s, attack_rules(), env, combat, 6, 0);
+    BattlePresence presence;
+    presence.player.resize(6);
+    presence.nonplayer.resize(6);
+    presence.needs.resize(6);
+    attack.run({0}, 1, kColony, presence, kStar);
+    CHECK(stages == std::vector<int>{1, 2});
+    CHECK(s.colonies.u8(kColony, 0xA) == 2);
+}
+
+TEST_CASE("colony popup: its contents and buttons", "[sim][colony]") {
+    EconomyState s = world(3);
+    s.colonies.w8(kColony, 0x136 + 5, 1);
+    s.colonies.w8(kColony, 0x136 + 0x1C, 1);
+    s.colonies.w8(kColony, 0x136 + 0x18, 1);
+    s.players.w8(1, 0x12F, 3);
+    s.players.w8(1, 0x25, 6);
+    ColonyChoice q;
+    q.colony = kColony;
+    q.attacker = 0;
+    q.bombs = 12;
+    q.defenders = {2, 3, 0, 0};
+    ColonyPopupView v = colony_popup_view(s, q);
+    CHECK(v.planet == kPlanet);
+    CHECK(v.planet_size == 2);
+    CHECK(v.place == 1);
+    CHECK(v.buildings == 3);
+    CHECK(v.shield == 0x18);  // the better one of the two
+    CHECK(v.defender.race == 6);
+    CHECK(v.defender.better_tanks);
+    CHECK_FALSE(v.defender.better_infantry);
+    BombRecord rec{};
+    rec[8] = 1;
+    rec[0xA] = 2;
+    CHECK(colony_popup_view(s, q, &rec).defender.counts == std::array<int, 4>{0, 2, 0, 0});
+
+    using B = ColonyPopupButton;
+    const auto list = [](const ColonyPopupButtons& b) {
+        return std::vector<B>(b.list.begin(), b.list.begin() + b.count);
+    };
+    CHECK(list(colony_popup_buttons(v, nullptr)) == std::vector<B>{B::cancel, B::bomb});
+    v.attacker.counts[1] = 4;
+    v.mind_pick = true;
+    v.converter = true;
+    CHECK(list(colony_popup_buttons(v, nullptr)) ==
+          std::vector<B>{B::cancel, B::bomb, B::invade, B::mind_control, B::destroy});
+    BombingState state = BombingState::falling;
+    v.mind_pick = v.converter = false;
+    CHECK(list(colony_popup_buttons(v, &state)) == std::vector<B>{B::cancel, B::halt, B::drop_all, B::invade});
+    state = BombingState::halted;
+    CHECK(list(colony_popup_buttons(v, &state)) == std::vector<B>{B::cancel, B::bomb, B::drop_all, B::invade});
+    state = BombingState::finished;
+    CHECK(list(colony_popup_buttons(v, &state)) == std::vector<B>{B::cancel, B::invade});
+    v.population = 0;
+    CHECK(list(colony_popup_buttons(v, &state)) == std::vector<B>{B::cancel});
 }
 
 TEST_CASE("colony loss: conquered pops rise for their own empire and can take the colony (#192)", "[sim][colony]") {

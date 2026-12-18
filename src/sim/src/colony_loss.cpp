@@ -717,6 +717,21 @@ void ColonyLoss::biological_hit(int c, BombRecord& rec) {
     col.w16(c, kCoGrowth + 2 * race, col.i16(c, kCoGrowth + 2 * race) - 100);
 }
 
+namespace {
+
+void add_hits_used(BombRecord& rec, int used) {
+    std::uint32_t sum = 0;
+    for (int k = 3; k >= 0; --k) {
+        sum = (sum << 8) | rec[static_cast<std::size_t>(0x45 + k)];
+    }
+    sum += static_cast<std::uint32_t>(used);
+    for (int k = 0; k < 4; ++k) {
+        rec[static_cast<std::size_t>(0x45 + k)] = static_cast<std::uint8_t>((sum >> (8 * k)) & 0xFF);
+    }
+}
+
+}  // namespace
+
 void ColonyLoss::apply_bomb_hits(BombRecord& rec) {
     const int c = rec[1];
     int bio = rec16(rec, 6);
@@ -728,20 +743,44 @@ void ColonyLoss::apply_bomb_hits(BombRecord& rec) {
                 bombs = 0;
             } else {
                 bombs -= used;
-                std::uint32_t sum = 0;
-                for (int k = 3; k >= 0; --k) {
-                    sum = (sum << 8) | rec[static_cast<std::size_t>(0x45 + k)];
-                }
-                sum += static_cast<std::uint32_t>(used);
-                for (int k = 0; k < 4; ++k) {
-                    rec[static_cast<std::size_t>(0x45 + k)] = static_cast<std::uint8_t>((sum >> (8 * k)) & 0xFF);
-                }
+                add_hits_used(rec, used);
             }
         } else {
             biological_hit(c, rec);
             --bio;
         }
     }
+}
+
+int ColonyLoss::popup_bomb_hit(BombRecord& rec) {
+    constexpr int kExplosion = 32;  // pixels
+    constexpr int kBioSpread = 40;
+    const int c = rec[1];
+    const int bio = rec16(rec, 6);
+    const int bombs = rec16(rec, 3);
+    if (bombs + bio <= 0) {
+        return 0;
+    }
+    if (bio != 0) {
+        biological_hit(c, rec);
+        set16(rec, 6, bio - 1);
+        (void)rnd(kBioSpread);
+        (void)rnd(kBioSpread);
+        return bombs + bio - 1;
+    }
+    const int used = bomb_hit(c, rec, bombs);
+    if (used == 0) {
+        set16(rec, 3, 0);
+        return -1;
+    }
+    set16(rec, 3, bombs - used);
+    const auto size = std::min<std::size_t>(s_.planets.u8(col_planet(c), kPlSize), kColonyPictureWidth.size() - 1);
+    const int spread = 2 * std::abs(kColonyPictureWidth[size] / 2 - kExplosion);
+    for (int k = used == bombs ? 1 : std::min(used, 5); k > 0; --k) {
+        (void)rnd(spread);
+        (void)rnd(spread);
+    }
+    return bombs - used;
 }
 
 // ---- the ground side blocks of an invasion (0xEC831 with 0xEC61E, 0xEC2FD, 0xEC2AF)

@@ -1,0 +1,148 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+// The dialogs of a human attacker without game data (issue #187): what a click or key answers, and the bombing that can
+// be halted, resumed and finished at once.
+#include "openmoo2/ui/battle_dialogs.hpp"
+
+#include <catch2/catch_test_macros.hpp>
+#include <memory>
+#include <optional>
+#include <utility>
+#include <vector>
+
+#include "openmoo2/ui/surface.hpp"
+
+using namespace openmoo2;
+using ui::InputEvent;
+
+namespace {
+
+InputEvent mouse(InputEvent::Type type, render::Point at) {
+    InputEvent e;
+    e.type = type;
+    e.pos = at;
+    return e;
+}
+
+InputEvent key(ui::Key k, char character = 0) {
+    InputEvent e;
+    e.key = k;
+    e.character = character;
+    return e;
+}
+
+ui::Transition click(ui::Screen& screen, render::Point at) {
+    (void)screen.handle(mouse(InputEvent::Type::mouse_down, at));
+    return screen.handle(mouse(InputEvent::Type::mouse_up, at));
+}
+
+std::shared_ptr<ui::ColonyPopupArt> popup_art() {
+    auto art = std::make_shared<ui::ColonyPopupArt>();
+    using B = sim::ColonyPopupButton;
+    art->keys = {{B::bomb, 'b'}, {B::halt, 'h'}, {B::drop_all, 'a'}, {B::invade, 'i'}, {B::mind_control, 'm'}};
+    art->refusals[sim::MindControlRefusal::no_cruiser] = "x";
+    return art;
+}
+
+sim::ColonyPopupView colony(int bombs) {
+    sim::ColonyPopupView v;
+    v.population = 5;
+    v.bombs = bombs;
+    return v;
+}
+
+constexpr render::Point kLowest{380, 340};  // CANCEL
+constexpr render::Point kSecond{380, 340 - ui::kColonyPopupButtonPitch};
+
+}  // namespace
+
+TEST_CASE("target dialog: planets, fleets and CLOSE are reported", "[ui][battle]") {
+    auto art = std::make_shared<ui::StarSystemPopupArt>();
+    ui::PopupPlanet planet;
+    planet.orbit = 3;
+    planet.dim = 20;
+    planet.corner = {100, 60};
+    art->planets.push_back(planet);
+    ui::PopupIcon fleet;
+    fleet.owner = 4;
+    fleet.field = {20, 240, 16, 16};
+    art->ships.push_back(fleet);
+    std::vector<std::pair<ui::TargetPick::Kind, int>> picks;
+    ui::TargetDialog dialog(art, [&picks](const ui::TargetPick& p) {
+        picks.emplace_back(p.kind, p.value);
+        return ui::Transition::stay();
+    });
+    const render::Point o = ui::kArrivalReportOrigin;
+    (void)dialog.handle(mouse(InputEvent::Type::mouse_down, {o.x + 5, o.y + 5}));  // nothing there
+    CHECK(picks.empty());
+    (void)dialog.handle(mouse(InputEvent::Type::mouse_down, {o.x + 105, o.y + 65}));
+    (void)dialog.handle(mouse(InputEvent::Type::mouse_down, {o.x + 25, o.y + 245}));
+    (void)dialog.handle(
+        mouse(InputEvent::Type::mouse_down, {o.x + ui::kPopupCloseButton.x + 3, o.y + ui::kPopupCloseButton.y + 3}));
+    (void)dialog.handle(key(ui::Key::escape));
+    using K = ui::TargetPick::Kind;
+    CHECK(picks == std::vector<std::pair<K, int>>{{K::planet, 3}, {K::fleet, 4}, {K::none, 0}, {K::none, 0}});
+}
+
+TEST_CASE("colony popup: buttons and keys give the original's answers", "[ui][battle]") {
+    std::vector<int> answers;
+    const auto open = [&answers](sim::ColonyPopupView v) {
+        return ui::ColonyPopup(popup_art(), {[v] { return v; }, {}, [&answers](int a) { answers.push_back(a); }});
+    };
+    auto popup = open(colony(7));
+    CHECK(click(popup, kSecond).kind == ui::Transition::Kind::pop);
+    CHECK(click(popup, kLowest).kind == ui::Transition::Kind::pop);
+    CHECK(popup.handle(key(ui::Key::escape)).kind == ui::Transition::Kind::pop);
+    CHECK(popup.handle(key(ui::Key::character, 'b')).kind == ui::Transition::Kind::pop);
+    CHECK(popup.handle(key(ui::Key::character, 'i')).kind == ui::Transition::Kind::stay);  // no troops: no button
+    CHECK(answers == std::vector<int>{2, -1, -1, 2});
+
+    answers.clear();
+    sim::ColonyPopupView v = colony(7);
+    v.attacker.counts[1] = 4;
+    v.mind_pick = true;
+    v.mind_control = sim::MindControlRefusal::no_cruiser;
+    auto refused = open(v);
+    CHECK(refused.handle(key(ui::Key::character, 'm')).kind == ui::Transition::Kind::push);  // the reason
+    CHECK(answers.empty());
+    v.mind_control = sim::MindControlRefusal::none;
+    auto allowed = open(v);
+    CHECK(allowed.handle(key(ui::Key::character, 'm')).kind == ui::Transition::Kind::pop);
+    CHECK(allowed.handle(key(ui::Key::character, 'i')).kind == ui::Transition::Kind::pop);
+    CHECK(answers == std::vector<int>{4, 3});
+    // A press that is released elsewhere does nothing.
+    (void)allowed.handle(mouse(InputEvent::Type::mouse_down, kLowest));
+    CHECK(allowed.handle(mouse(InputEvent::Type::mouse_up, {5, 5})).kind == ui::Transition::Kind::stay);
+    CHECK(answers.size() == 2);
+}
+
+TEST_CASE("colony popup: the bombing is halted, resumed and finished", "[ui][battle]") {
+    int bombs = 6;
+    std::optional<int> answer;
+    ui::ColonyPopup popup(popup_art(), {[&bombs] { return colony(bombs); }, [&bombs] { return --bombs; },
+                                        [&answer](int a) { answer = a; }});
+    const auto wait = [&popup](int ticks) {
+        for (int k = 0; k < ticks; ++k) {
+            (void)popup.tick();
+        }
+    };
+    wait(15);
+    CHECK(bombs == 5);  // one hit every five passes of three ticks
+    (void)popup.handle(key(ui::Key::character, 'h'));
+    CHECK(popup.bombing() == sim::BombingState::halted);
+    wait(100);
+    CHECK(bombs == 5);
+    (void)popup.handle(key(ui::Key::character, 'b'));
+    CHECK(popup.bombing() == sim::BombingState::falling);
+    wait(15);
+    CHECK(bombs == 4);
+    (void)popup.handle(key(ui::Key::character, 'a'));
+    wait(3);
+    CHECK(bombs == 0);
+    CHECK(popup.bombing() == sim::BombingState::finished);
+    CHECK_FALSE(answer.has_value());
+    ui::Surface surface;
+    popup.draw(surface);  // without pictures only the box is cleared
+    CHECK(popup.handle(key(ui::Key::escape)).kind == ui::Transition::Kind::pop);
+    CHECK(answer == -1);
+}

@@ -1,0 +1,305 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+#include "battle_questions.hpp"
+
+#include <algorithm>
+#include <array>
+#include <cstddef>
+#include <cstdint>
+#include <format>
+#include <string_view>
+
+#include "openmoo2/core/game_format.hpp"
+#include "openmoo2/core/log.hpp"
+#include "openmoo2/save/economy_state.hpp"
+#include "openmoo2/sim/colony_popup.hpp"
+#include "openmoo2/ui/assets.hpp"
+#include "openmoo2/ui/battle_dialogs.hpp"
+#include "openmoo2/ui/message_box.hpp"
+
+namespace openmoo2::app {
+namespace {
+
+// E strings of the dialogs.
+constexpr std::size_t kESelectTitle = 0x45;     // attacker's race, star
+constexpr std::size_t kEFleetAtColony = 0x24E;  // the owner also has a colony here: attack that
+constexpr std::size_t kENoColonyPlace = 0x24F;  // asteroids, gas giant
+constexpr std::size_t kENoColonyPlanet = 0x250;
+constexpr std::size_t kEOwnColony = 0x252;
+constexpr std::size_t kEOwnFleet = 0x253;
+constexpr std::size_t kEDefended = 0x3D;  // planet, attacker's race
+constexpr std::size_t kETaken = 0x3E;
+constexpr std::size_t kETreatyWords = 0x275;  // + treaty number
+// R strings of the question before an attack on a treaty partner.
+constexpr std::size_t kRTreatyHeading = 61;
+constexpr std::size_t kRTrade = 62;
+constexpr std::size_t kRResearch = 63;
+constexpr std::size_t kRTribute = 64;
+constexpr std::size_t kRRiskWar = 65;
+
+constexpr int kEmpires = 8;
+constexpr int kPlayerTreaty = 0x627;
+constexpr int kPlayerTrade = 0x62F;
+constexpr int kPlayerResearch = 0x637;
+constexpr int kPlayerTribute = 0x63F;  // s16 per empire
+constexpr int kColonyPlanet = 0x02;
+constexpr int kPlanetStar = 0x02;
+constexpr std::uint8_t kKindPlanet = 3;
+
+std::string table_text(const formats::StringTable& table, std::size_t number) {
+    const auto s = table.at(number);
+    return s ? std::string{*s} : std::string{};
+}
+
+std::string race_name(const save::SaveFile& game, int player) {
+    return player >= 0 && static_cast<std::size_t>(player) < game.players.size()
+               ? game.players[static_cast<std::size_t>(player)].race
+               : std::string{};
+}
+
+std::string planet_name_of(Session& session, const sim::EconomyState& st, int colony) {
+    const int planet = st.colonies.i16(colony, kColonyPlanet);
+    return printed_planet_name(session, static_cast<std::uint16_t>(st.planets.u8(planet, kPlanetStar)),
+                               static_cast<std::uint16_t>(planet));
+}
+
+// Everything the target dialog and its notices share; the dialog may be built again (after a NO).
+struct TargetSetup {
+    std::shared_ptr<const ui::StarSystemPopupArt> art{};
+    std::shared_ptr<const ui::NoticeBoxArt> notice{};
+    std::shared_ptr<const ui::ConfirmBoxArt> confirm{};
+    std::shared_ptr<const render::FontSet> fonts{};
+    std::shared_ptr<const formats::StringTable> e{};
+    TreatyTexts treaty{};
+    sim::StarSystemView system{};
+    const sim::EconomyState* tables = nullptr;
+    int human = -1;
+    std::shared_ptr<ConfirmedAttacks> confirmed{};
+    std::function<void(BattleAnswer)> reply{};
+};
+
+std::unique_ptr<ui::Screen> target_dialog(const std::shared_ptr<const TargetSetup>& setup);
+
+// The answer to a pick: a refusal's text number, or the target.
+struct Picked {
+    std::size_t refusal = 0;
+    BattleAnswer answer = kNoBattleAnswer;
+    int defender = -1;
+};
+
+Picked judge_pick(const TargetSetup& s, const ui::TargetPick& pick) {
+    const auto& slots = s.system.slots;
+    if (pick.kind == ui::TargetPick::Kind::planet) {
+        const sim::SystemSlot& slot = slots.at(static_cast<std::size_t>(pick.value));
+        if (slot.colony == sim::kNoColony) {
+            return {slot.kind == kKindPlanet ? kENoColonyPlanet : kENoColonyPlace, {}, -1};
+        }
+        if (static_cast<int>(slot.owner) == s.human) {
+            return {kEOwnColony, {}, -1};
+        }
+        // The caller takes the colony and derives the defender from it.
+        return {0, {-1, slot.colony}, static_cast<int>(slot.owner)};
+    }
+    if (pick.value == s.human) {
+        return {kEOwnFleet, {}, -1};
+    }
+    const bool at_home = std::ranges::any_of(slots, [&pick](const sim::SystemSlot& slot) {
+        return slot.present && slot.colony != sim::kNoColony && static_cast<int>(slot.owner) == pick.value;
+    });
+    if (at_home) {
+        return {kEFleetAtColony, {}, -1};
+    }
+    return {0, {pick.value, -1}, pick.value};
+}
+
+ui::Transition on_pick(const std::shared_ptr<const TargetSetup>& s, const ui::TargetPick& pick) {
+    if (pick.kind == ui::TargetPick::Kind::none) {
+        s->reply(kNoBattleAnswer);
+        return ui::Transition::pop();
+    }
+    const Picked p = judge_pick(*s, pick);
+    if (p.refusal != 0) {
+        return ui::Transition::push(std::make_unique<ui::NoticeBoxScreen>(
+            s->notice, s->fonts, table_text(*s->e, p.refusal), ui::kNoticeTextBaseMap));
+    }
+    const std::pair<int, int> pair{s->human, p.defender};
+    if (p.defender >= 0 && p.defender < kEmpires && !s->confirmed->contains(pair)) {
+        const std::string warning = treaty_warning(*s->tables, s->human, p.defender, s->treaty);
+        if (!warning.empty()) {
+            auto box = std::make_unique<ui::ConfirmBoxScreen>(
+                s->confirm, s->fonts, warning,
+                [s, pair, answer = p.answer](bool yes) {
+                    if (yes) {
+                        s->confirmed->insert(pair);
+                        s->reply(answer);
+                    }
+                },
+                ui::kQuestionTextBase);
+            // NO: the dialog opens again.
+            box->set_follow_up(
+                [s](bool yes) { return yes ? ui::Transition::stay() : ui::Transition::push(target_dialog(s)); });
+            return ui::Transition::replace(std::move(box));
+        }
+    }
+    s->reply(p.answer);
+    return ui::Transition::pop();
+}
+
+std::unique_ptr<ui::Screen> target_dialog(const std::shared_ptr<const TargetSetup>& setup) {
+    return std::make_unique<ui::TargetDialog>(setup->art,
+                                              [setup](const ui::TargetPick& pick) { return on_pick(setup, pick); });
+}
+
+Expected<std::unique_ptr<ui::Screen>, std::string> target_screen(Session& session, const BattleQuestion& q,
+                                                                 const save::SaveFile& game,
+                                                                 std::shared_ptr<ConfirmedAttacks> confirmed,
+                                                                 std::function<void(BattleAnswer)> reply) {
+    ui::Assets& assets = *session.assets;
+    auto s = std::make_shared<TargetSetup>();
+    auto e = assets.e_strings();
+    auto r = assets.r_strings();
+    auto fonts = assets.fonts();
+    auto notice = ui::load_notice_box_art(assets);
+    auto confirm = ui::load_confirm_box_art(assets);
+    if (!e || !r || !fonts || !notice || !confirm) {
+        return Unexpected<std::string>{!e        ? e.error()
+                                       : !r      ? r.error()
+                                       : !fonts  ? fonts.error()
+                                       : !notice ? notice.error()
+                                                 : confirm.error()};
+    }
+    const std::string race = race_name(game, q.human);
+    const auto star = static_cast<std::size_t>(q.star);
+    if (star >= game.stars.size()) {
+        return Unexpected<std::string>{std::format("star {} of {}", q.star, game.stars.size())};
+    }
+    ui::PopupOptions options;
+    options.title_override =
+        format_game_text(table_text(**e, kESelectTitle),
+                         std::array<FormatArg, 2>{std::string_view{race}, std::string_view{game.stars[star].name}});
+    auto art = system_box_art(session, game, static_cast<std::uint16_t>(star), static_cast<std::uint16_t>(q.human),
+                              std::move(options), &s->system);
+    if (!art) {
+        return Unexpected<std::string>{art.error()};
+    }
+    s->art = std::move(*art);
+    s->notice = *notice;
+    s->confirm = *confirm;
+    s->fonts = *fonts;
+    s->e = *e;
+    s->treaty = {.heading = table_text(**r, kRTreatyHeading),
+                 .trade = table_text(**r, kRTrade),
+                 .research = table_text(**r, kRResearch),
+                 .tribute = table_text(**r, kRTribute),
+                 .question = table_text(**r, kRRiskWar)};
+    for (std::size_t k = 0; k < s->treaty.treaties.size(); ++k) {
+        s->treaty.treaties.at(k) = table_text(**e, kETreatyWords + k);
+    }
+    s->tables = q.tables;
+    s->human = q.human;
+    s->confirmed = std::move(confirmed);
+    s->reply = std::move(reply);
+    return target_dialog(s);
+}
+
+Expected<std::unique_ptr<ui::Screen>, std::string> colony_screen(Session& session, const BattleQuestion& q,
+                                                                 std::function<void(BattleAnswer)> reply) {
+    const sim::EconomyState& st = *q.tables;
+    const bool bombing = q.kind == BattleQuestion::Kind::bombing;
+    // The hits left are counted by the bombing itself.
+    auto choice = std::make_shared<sim::ColonyChoice>(q.choice);
+    ui::ColonyPopup::Model model;
+    model.view = [choice, &st, record = q.bombing.record] { return sim::colony_popup_view(st, *choice, record); };
+    if (bombing) {
+        model.drop = [choice, &st, drop = q.bombing.drop, before = q.bombing.hits]() mutable {
+            const int left = drop();
+            OPENMOO2_LOG_DEBUG("app", "bombing of colony {}: {} hits left, generator {:08x}", choice->colony, left,
+                               st.rng.seed());
+            if (left >= 0) {
+                choice->bombs -= before - left;
+                before = left;
+            }
+            return left;
+        };
+    }
+    model.answer = [reply = std::move(reply)](int answer) { reply({answer, -1}); };
+    auto art = ui::load_colony_popup_art(*session.assets, model.view(), planet_name_of(session, st, q.choice.colony));
+    if (!art) {
+        return Unexpected<std::string>{art.error()};
+    }
+    return std::unique_ptr<ui::Screen>{std::make_unique<ui::ColonyPopup>(std::move(*art), std::move(model))};
+}
+
+Expected<std::unique_ptr<ui::Screen>, std::string> invasion_notice(Session& session, const BattleQuestion& q,
+                                                                   const save::SaveFile& game,
+                                                                   std::function<void(BattleAnswer)> reply) {
+    auto e = session.assets->e_strings();
+    auto fonts = session.assets->fonts();
+    auto notice = ui::load_notice_box_art(*session.assets);
+    if (!e || !fonts || !notice) {
+        return Unexpected<std::string>{!e ? e.error() : !fonts ? fonts.error() : notice.error()};
+    }
+    const std::string planet = planet_name_of(session, *q.tables, q.colony);
+    const std::string race = race_name(game, q.attacker);
+    const std::string text =
+        format_game_text(table_text(**e, q.won ? kETaken : kEDefended),
+                         std::array<FormatArg, 2>{std::string_view{planet}, std::string_view{race}});
+    // The turn goes on only after the notice: the screen below it asks for the next event when it gets its turn again.
+    reply(kNoBattleAnswer);
+    return std::unique_ptr<ui::Screen>{
+        std::make_unique<ui::NoticeBoxScreen>(*notice, *fonts, text, ui::kNoticeTextBaseMap)};
+}
+
+}  // namespace
+
+std::string treaty_warning(const sim::EconomyState& st, int attacker, int defender, const TreatyTexts& texts) {
+    std::string lines;
+    const int treaty = st.players.u8(attacker, kPlayerTreaty + defender);
+    const auto add = [&lines](const std::string& line) { lines += line + "\n"; };
+    if (treaty > 0 && treaty < static_cast<int>(texts.treaties.size())) {
+        add(texts.treaties.at(static_cast<std::size_t>(treaty)));
+    }
+    if (st.players.u8(attacker, kPlayerTrade + defender) != 0) {
+        add(texts.trade);
+    }
+    if (st.players.u8(attacker, kPlayerResearch + defender) != 0) {
+        add(texts.research);
+    }
+    if (st.players.i16(defender, kPlayerTribute + 2 * attacker) != 0) {
+        add(texts.tribute);
+    }
+    return lines.empty() ? lines : texts.heading + "\n" + lines + texts.question;
+}
+
+Expected<std::shared_ptr<const save::SaveFile>, std::string> battle_snapshot(const Session& session,
+                                                                             const BattleQuestion& q) {
+    auto game = std::make_shared<save::SaveFile>(*session.save);
+    if (auto err = save::apply_economy_state(*game, *q.tables, session.save_name)) {
+        return Unexpected<std::string>{err->message};
+    }
+    game->header.stardate_x10 = static_cast<std::uint16_t>(q.turn->stardate & 0xFFFF);
+    return std::shared_ptr<const save::SaveFile>{std::move(game)};
+}
+
+Expected<std::unique_ptr<ui::Screen>, std::string> battle_question_screen(
+    Session& session, const BattleQuestion& q, std::shared_ptr<const save::SaveFile> snapshot,
+    std::shared_ptr<ConfirmedAttacks> confirmed, std::function<void(BattleAnswer)> reply) {
+    if (!session.assets || !snapshot || q.tables == nullptr || q.turn == nullptr) {
+        return Unexpected<std::string>{"battle question: no game or no pictures are loaded"};
+    }
+    OPENMOO2_LOG_DEBUG("app", "battle step: question {} (star {}, colony {}), generator {:08x}",
+                       static_cast<int>(q.kind), q.star,
+                       q.kind == BattleQuestion::Kind::invasion ? q.colony : q.choice.colony, q.tables->rng.seed());
+    switch (q.kind) {
+        case BattleQuestion::Kind::target:
+            return target_screen(session, q, *snapshot, std::move(confirmed), std::move(reply));
+        case BattleQuestion::Kind::choice:
+        case BattleQuestion::Kind::bombing:
+            return colony_screen(session, q, std::move(reply));
+        case BattleQuestion::Kind::invasion:
+            return invasion_notice(session, q, *snapshot, std::move(reply));
+    }
+    return Unexpected<std::string>{"battle question: unknown kind"};
+}
+
+}  // namespace openmoo2::app

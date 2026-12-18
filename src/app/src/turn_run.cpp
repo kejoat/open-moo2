@@ -15,6 +15,7 @@
 #include <thread>
 #include <utility>
 
+#include "battle_questions.hpp"
 #include "openmoo2/content/data_files.hpp"
 #include "openmoo2/content/rule_set.hpp"
 #include "openmoo2/core/log.hpp"
@@ -54,11 +55,12 @@ sim::EffectPictures load_effect_pictures(content::DataFiles& files) {
 
 namespace {
 
-// The turn on its own thread. The tactical play hook hands the set-up of a battle to the screen thread and waits
-// until the screen has played it; the screen thread only touches the set-up while the worker waits.
+// The turn on its own thread. The battle hooks hand a battle's set-up or a question to the screen thread and wait until
+// it is answered; the screen thread only touches the turn's state while the worker waits. An answer is handed over by
+// the next wait(), never earlier: the rest of the program's frame still reads the session.
 class TurnWorker {
 public:
-    enum class State : std::uint8_t { running, battle, done };
+    enum class State : std::uint8_t { running, battle, question, done };
 
     explicit TurnWorker(Session& session) : session_(session) {
         thread_ = std::thread([this] { run(); });
@@ -67,14 +69,13 @@ public:
     TurnWorker& operator=(const TurnWorker&) = delete;
     TurnWorker(TurnWorker&&) = delete;
     TurnWorker& operator=(TurnWorker&&) = delete;
-    // Leaving early (the program quits during a battle): the battle is fought by the auto-resolve and the turn ends.
+    // Leaving early (the program quits during a battle): the battle is fought by the auto-resolve, every further
+    // question gets no answer, and the turn ends.
     ~TurnWorker() {
         {
             const std::lock_guard lock(m_);
             cancel_ = true;
-            if (state_ == State::battle) {
-                result_.reset();
-                answered_ = true;
+            if (waiting()) {
                 state_ = State::running;
             }
         }
@@ -84,37 +85,68 @@ public:
         }
     }
 
-    // Blocks while the turn runs: a battle waits for the screen, or the turn is over.
+    // Hands over the answer, if there is one, and blocks while the turn runs: a battle or a question waits for the
+    // screen, or the turn is over.
     State wait() {
         std::unique_lock lock(m_);
+        if (answered_ && waiting()) {
+            state_ = State::running;
+            cv_.notify_all();
+        }
         cv_.wait(lock, [this] { return state_ != State::running; });
         return state_;
     }
     // The waiting battle and the turn's state (valid while wait() says `battle`).
     [[nodiscard]] const sim::TacticalSetup& battle() const { return *setup_; }
     [[nodiscard]] const sim::TurnState& turn() const { return *turn_; }
+    // The waiting question (valid while wait() says `question`).
+    [[nodiscard]] const BattleQuestion& question() const { return question_; }
     // The screen's answer: the winner check and the end state, or nothing (not ended, a path that is not ported).
     void answer(std::optional<int> result, const sim::TacticalState* end) {
-        {
-            const std::lock_guard lock(m_);
-            if (state_ != State::battle) {
-                return;
-            }
-            if (result && end != nullptr) {
-                setup_->state = *end;
-            }
-            result_ = result;
-            answered_ = true;
-            state_ = State::running;
+        const std::lock_guard lock(m_);
+        if (state_ != State::battle) {
+            return;
         }
-        cv_.notify_all();
+        if (result && end != nullptr) {
+            setup_->state = *end;
+        }
+        result_ = result;
+        answered_ = true;
+    }
+    void reply(BattleAnswer value) {
+        const std::lock_guard lock(m_);
+        if (state_ == State::question) {
+            reply_ = value;
+            answered_ = true;
+        }
     }
     [[nodiscard]] const std::string& error() const noexcept { return error_; }  // after `done`
 
 private:
+    [[nodiscard]] bool waiting() const noexcept { return state_ == State::battle || state_ == State::question; }
+
     void run() {
+        using Kind = BattleQuestion::Kind;
         sim::TurnHooks hooks;
         hooks.tactical_play = [this](sim::TurnState& ts, sim::TacticalSetup& setup) { return play(ts, setup); };
+        hooks.battle_target = [this](sim::TurnState& ts, sim::EconomyState& st, int star, int human) {
+            return ask({.kind = Kind::target, .turn = &ts, .tables = &st, .star = star, .human = human});
+        };
+        hooks.colony_choice = [this](sim::TurnState& ts, sim::EconomyState& st, const sim::ColonyChoice& choice) {
+            return ask({.kind = Kind::choice, .turn = &ts, .tables = &st, .choice = choice}).first;
+        };
+        hooks.colony_bombing = [this](sim::TurnState& ts, sim::EconomyState& st, const sim::ColonyChoice& choice,
+                                      const sim::ColonyBombing& bombing) {
+            return ask({.kind = Kind::bombing, .turn = &ts, .tables = &st, .choice = choice, .bombing = bombing}).first;
+        };
+        hooks.invasion_shown = [this](sim::TurnState& ts, sim::EconomyState& st, int colony, int attacker, bool won) {
+            (void)ask({.kind = Kind::invasion,
+                       .turn = &ts,
+                       .tables = &st,
+                       .colony = colony,
+                       .attacker = attacker,
+                       .won = won});
+        };
         std::string err;
         try {
             err = end_turn(session_, hooks);
@@ -129,6 +161,14 @@ private:
         cv_.notify_all();
     }
 
+    // Blocks until the screen thread has answered (or the program quits).
+    void pause(std::unique_lock<std::mutex>& lock, State state) {
+        answered_ = false;
+        state_ = state;
+        cv_.notify_all();
+        cv_.wait(lock, [this] { return state_ == State::running; });
+    }
+
     std::optional<int> play(sim::TurnState& ts, sim::TacticalSetup& setup) {
         std::unique_lock lock(m_);
         if (cancel_) {
@@ -136,13 +176,23 @@ private:
         }
         setup_ = &setup;
         turn_ = &ts;
-        answered_ = false;
-        state_ = State::battle;
-        cv_.notify_all();
-        cv_.wait(lock, [this] { return answered_; });
+        result_.reset();
+        pause(lock, State::battle);
         setup_ = nullptr;
         turn_ = nullptr;
         return result_;
+    }
+
+    BattleAnswer ask(BattleQuestion question) {
+        std::unique_lock lock(m_);
+        if (cancel_) {
+            return kNoBattleAnswer;
+        }
+        question_ = std::move(question);
+        reply_ = kNoBattleAnswer;
+        pause(lock, State::question);
+        question_ = {};
+        return reply_;
     }
 
     Session& session_;
@@ -151,6 +201,8 @@ private:
     State state_ = State::running;
     sim::TacticalSetup* setup_ = nullptr;
     sim::TurnState* turn_ = nullptr;
+    BattleQuestion question_{};
+    BattleAnswer reply_ = kNoBattleAnswer;
     bool answered_ = false;
     bool cancel_ = false;
     std::optional<int> result_;
@@ -195,7 +247,12 @@ public:
     [[nodiscard]] std::string_view name() const noexcept override { return "turn-battles"; }
     ui::Transition handle(const ui::InputEvent& /*event*/) override { return ui::Transition::stay(); }
     ui::Transition tick() override {
-        if (worker_->wait() == TurnWorker::State::battle) {
+        const TurnWorker::State state = worker_->wait();
+        if (state == TurnWorker::State::question) {
+            return question_screen();
+        }
+        if (state == TurnWorker::State::battle) {
+            backdrop_.reset();
             if (auto screen = battle_screen()) {
                 return ui::Transition::push(std::move(screen));
             }
@@ -206,9 +263,42 @@ public:
         worker_.reset();
         return next_map(session_, name_, err, true);
     }
-    void draw(ui::Surface& surface) override { surface.fill(0); }
+    void draw(ui::Surface& surface) override {
+        if (backdrop_) {
+            backdrop_->draw(surface);
+        } else {
+            surface.fill(0);
+        }
+    }
 
 private:
+    // The dialog of the waiting question over the galaxy map as the battle step sees it (a picture only: the map below
+    // a dialog gets no input).
+    ui::Transition question_screen() {
+        const BattleQuestion& q = worker_->question();
+        auto snapshot = battle_snapshot(session_, q);
+        if (snapshot) {
+            const auto own = std::exchange(session_.save, *snapshot);
+            auto map = build_galaxy_map(session_, name_);
+            session_.save = own;
+            if (map) {
+                backdrop_ = std::move(*map);
+            } else {
+                OPENMOO2_LOG_WARN("app", "battle step: no map behind the dialog: {}", map.error());
+            }
+        }
+        auto screen =
+            snapshot ? battle_question_screen(session_, q, *snapshot, confirmed_,
+                                              [w = worker_](BattleAnswer a) { w->reply(a); })
+                     : Expected<std::unique_ptr<ui::Screen>, std::string>{Unexpected<std::string>{snapshot.error()}};
+        if (!screen) {
+            OPENMOO2_LOG_WARN("app", "battle step: {}; the question gets no answer", screen.error());
+            worker_->reply(kNoBattleAnswer);
+            return ui::Transition::stay();
+        }
+        return ui::Transition::push(std::move(*screen));
+    }
+
     std::unique_ptr<ui::Screen> battle_screen() {
         const sim::TacticalSetup& setup = worker_->battle();
         const sim::TurnState& ts = worker_->turn();
@@ -264,6 +354,8 @@ private:
     Session& session_;
     std::string name_;
     std::shared_ptr<TurnWorker> worker_;
+    std::unique_ptr<ui::Screen> backdrop_{};
+    std::shared_ptr<ConfirmedAttacks> confirmed_ = std::make_shared<ConfirmedAttacks>();
 };
 
 }  // namespace

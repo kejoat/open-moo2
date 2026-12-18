@@ -311,6 +311,12 @@ struct TurnHooks {
     // A human attacker beat a colony (the original's popups): -1 leave it, 1 destroy the planet, 2 bomb, 3 invade,
     // 4 mind control (ColonyChoice; stage 2 asks again after a bombing). Without a hook the colony is left alone.
     std::function<int(TurnState&, EconomyState& tables, const ColonyChoice&)> colony_choice{};
+    // The popup that shows the bombing and asks again (ColonyAttackEnv::human_bombing). Without a hook all hits fall at
+    // once and `colony_choice` asks with stage 2.
+    std::function<int(TurnState&, EconomyState& tables, const ColonyChoice&, const ColonyBombing&)> colony_bombing{};
+    // After an invasion with a human on one side: `won` = the colony changed hands (the original replays the fight on a
+    // screen).
+    std::function<void(TurnState&, EconomyState& tables, int colony, int attacker, bool won)> invasion_shown{};
     // The bombardment of a beaten colony with Tactical Combat on (0x42781, not ported): fills +2..+7 of the record
     // (bomb and biological hits). Without a hook no hits fall (a note).
     std::function<void(TurnState&, EconomyState& tables, const std::vector<int>& fleet, BombRecord& rec)>

@@ -282,7 +282,7 @@ reason; every `labels.csv` comment says which.
 | `treaty_values_step` | recount **verified** (the counters `+0x5A2` and `+0x5C4` rise together by 1 when an empire gains a colony: 3 pairs). Growth part **verified** (2026-12-17, live): trade flag `+0x62F` and research flag `+0x637` poked between the human and two AIs with the values `+0x5A4` / `+0x5C6` at -10: after one turn the targets `+0x5B4` / `+0x5D6` were recomputed (6 and 4 for the two sides of the trade pair, 6 and 2 for research) and each value moved by one (-10 to -9, a fifth of the target rounded down); pairs without the flag stayed 0. A later step clears poked flags and treaty bytes of pairs without contact, so the value then stays |
 | `diplomacy_war_memory_update` | reset part **verified** (2026-12-17, live): the three arrays (words +0x837 and +0x847, u32 +0x857, one entry per empire) poked to non-default values read -1 / 0 / 0 again after one turn for the first five entries, whether or not the contact marks were set, also with the world flag 0x1a21c8 poked to 1 and a war between the pair; entries 5 to 7 untouched. The target helper returns -1 when that flag is 0 (decompiled), so a stored war target was never seen: hypothesis for that branch |
 | `event_messages` | hypothesis: the event pair appends one message and moves the event slots 1 to 5, but the routine's own part is not separable |
-| `bombard_screen`, `bombard_strike_step`, `colony_building_destroy_pick` | hypothesis: no new bombardment recorded; the draw pattern of the part 2 recording (14 pairs `rnd(44)`, building picks counting down 13, 12, 11) agrees |
+| `bombard_screen`, `bombard_strike_step`, `colony_building_destroy_pick` | **verified** (2026-12-18, live): the generator after 11 hits and after a whole bombing equals the port (section 9, "Dialogs of a human attacker") |
 | `frame_stack_pop` | hypothesis: no game effect to observe (pops a saved pointer; called once in step 24) |
 
 ## 4. Order of empires and records
@@ -373,7 +373,7 @@ sides meet in the first round (with 10 they start about 300 move points apart).
   battle against a colony, an exact draw replay of a 1.50 played battle (section 3b: the hook loses about 0.5 percent).
 - Answered in part 4: why big fights are shorter in 1.40b23 / 1.50 (a bankrupt test empire, no cap, section 3b), the 1.50 leader
   offer shuffle (verified), the extra growth rolls (only for over-populated colonies; the 1.50 growth code was not read to the end).
-- The roles marked *hypothesis*: 7 of the 25 remain after 2026-12-18 (`event_messages`, `bombard_screen`, `bombard_strike_step`, `colony_building_destroy_pick`, `frame_stack_pop`, `council_speech_pick`, and the progress-bar use of `turn_progress_slices`); section 3c lists each with its reason (a real bombardment, a firing uprising chance, no observable effect).
+- The roles marked *hypothesis*: 4 of the 25 remain after 2026-12-18 (`event_messages`, `frame_stack_pop`, `council_speech_pick`, and the progress-bar use of `turn_progress_slices`); section 3c lists each with its reason (no observable effect).
 - Council live poke: the code is at linear = Ghidra VA + 0x224000 (0x23A93C for the stars test jl, the same bytes in 1.40b23);
   0x210bb3 of older notes is a stale copy.
 - Harness calls (hl click/snap via wsl) block for seconds while the game runs; a turn's ~2400 ring entries are written in well
@@ -776,10 +776,38 @@ the turn on a worker thread with the hook `TurnHooks::tactical_play` (`src/app/s
 the set-up, the tactical screen shows the battle, the human gives his ships their orders or presses AUTO and the screen plays it with the same C++ round
 loop; the end state goes back to the turn, which writes the result into the tables and goes on (the next battle, or the
 rest of the turn). Checked headless: a turn whose step 25 has a monster attack on the human gives the same save with the
-screen and AUTO as with the turn's own AUTO battle (`--turns 1`). Not wired in the program yet (hooks with defaults): the
-select-combat dialog of a human attacker (`battle_target`: the human does not attack), the colony popups
-(`colony_choice`: the colony is left alone). The end of a tactical battle also removes lost stations and bases with the colony recalculation, destroys an
+screen and AUTO as with the turn's own AUTO battle (`--turns 1`). The questions of a human attacker pause the
+turn in the same way ("Dialogs of a human attacker" below). The end of a tactical battle also removes lost stations and bases with the colony recalculation, destroys an
 emptied colony and applies the biological weapon penalty (0x4B11E) through `ColonyLoss`. Not ported: network games.
+
+**Dialogs of a human attacker** (2026-12-18, #187; program: `src/app/src/battle_questions.cpp`, hooks `battle_target`,
+`colony_choice`, `colony_bombing`, `invasion_shown`). Behind all of them stands the galaxy map.
+
+- *Whom to attack* (0xE7CDB, popup 0xC9676): the star system box in the middle of the screen with the title E 0x45 (race,
+  star). A click on a planet with a foreign colony attacks it, a click on a fleet icon attacks that owner in space. Refused with
+  a message: a planet without colony (E 0x250, asteroids and gas giants 0x24F), the own colony (0x252), the own fleet (0x253), the
+  fleet of an owner who has a colony or an outpost at the star (0x24E: attack the colony). CLOSE = no attack this turn. No draws.
+- *A treaty partner* (0xE7B79): with a treaty (player +0x627, values 1 to 3), trade (+0x62F), research (+0x637) or a tribute the
+  target pays (+0x63F) the game asks YES / NO, once per pair and turn; NO opens the box again. The text is R string 61, one line
+  per agreement (E 0x275 + treaty, R 62, 63, 64), R 65.
+- *A beaten colony* (0xCBAD0): buildings, shield, colonists and troops on the left, the attacker's infantry and bomb hits on the right;
+  buttons from the bottom up: CANCEL, BOMBARD, INVADE (with troop ships in orbit), mind control (races with the pick +0x8B8; a click on the
+  dark button tells the reason), DESTROY (special weapon 0x26). A right click on a button shows its help.
+- *The bombing*: one hit every five passes of the popup; HALT and BOMBARD stop and resume it, DROP ALL applies the rest at once, CANCEL
+  and INVADE lose the hits that are left. The popup counts down from the estimate of the first popup, the real number comes from a second
+  bombardment with its own draws. **The popup then sets the generator back to the state before that bombardment**, so the hits
+  are drawn from there; every explosion it shows draws its place twice (`rnd(44)` for a medium planet).
+- *After an invasion* the original replays the fight on its own screen and restores the generator. The remake only shows the result
+  line (E 0x3E won, 0x3D defended) in a notice.
+
+**Verified** in the running original (2026-12-18, two saves, mouse clicks; the same steps in the program, headless): the generator
+before the target dialog, before the first popup, after 11 bomb hits and after the whole bombing is the same; the popup before the
+bombing, after it and with troops, and the treaty question differ in 0 pixels, the target dialog only in the animation phase of its
+planets. After the turn the original is one draw ahead (its news screen is open by then; *hypothesis* for the cause). Read from the code
+only: biological hits, mind control, DESTROY, the treaty rules other than a non-aggression pact with trade.
+
+A council preview (the program runs the turn once ahead to know whether a council meets) does not ask these questions: a battle the human
+then decides differently can change the result of that preview.
 
 **The beaten colony** (2026-12-17, #187 part 5): see [`combat.md`](combat.md) 7h. **Verified:** with
 `battle_search_ref.py` running the colony attack, the building removal and the colony destruction for real (stand-ins: the

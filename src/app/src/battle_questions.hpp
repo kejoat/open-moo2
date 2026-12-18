@@ -1,0 +1,68 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+#pragma once
+// The questions a human gets in the turn's battle step besides the tactical battle (issue #187,
+// docs/re/turn-sequence.md section 9 "Dialogs of a human attacker"): whom to attack at a star, what to do with a beaten
+// colony, the bombing that may be stopped, and the notice after an invasion. The turn waits while one of them is open.
+#include <functional>
+#include <memory>
+#include <set>
+#include <string>
+#include <utility>
+
+#include "openmoo2/app/app.hpp"
+#include "openmoo2/core/expected.hpp"
+#include "openmoo2/save/save.hpp"
+#include "openmoo2/sim/colony_attack.hpp"
+#include "openmoo2/sim/turn.hpp"
+#include "openmoo2/ui/screen.hpp"
+#include "openmoo2/ui/star_system_popup.hpp"
+
+namespace openmoo2::app {
+
+struct BattleQuestion {
+    enum class Kind : std::uint8_t { target, choice, bombing, invasion };
+    Kind kind = Kind::target;
+    sim::TurnState* turn = nullptr;       // valid while the turn waits
+    sim::EconomyState* tables = nullptr;  // the same; the battle step keeps the tables here
+    int star = -1;                        // target
+    int human = -1;
+    sim::ColonyChoice choice{};  // choice, bombing
+    sim::ColonyBombing bombing{};
+    int colony = -1;  // invasion
+    int attacker = -1;
+    bool won = false;
+};
+
+// What the human answers: for `target` (side, colony), -1/-1 = no attack; otherwise the first number is the choice.
+using BattleAnswer = std::pair<int, int>;
+inline constexpr BattleAnswer kNoBattleAnswer{-1, -1};
+
+// The player pairs whose treaties the human has already agreed to break in this turn (the original asks once).
+using ConfirmedAttacks = std::set<std::pair<int, int>>;
+
+// The game as the battle step sees it at this moment: the galaxy map behind the dialogs and their star system box show
+// it. The session's own save only changes when the turn is over.
+[[nodiscard]] Expected<std::shared_ptr<const save::SaveFile>, std::string> battle_snapshot(const Session& session,
+                                                                                           const BattleQuestion& q);
+
+// The screen of the question; `reply` is called exactly once, before the screen closes. `confirmed` outlives it.
+[[nodiscard]] Expected<std::unique_ptr<ui::Screen>, std::string> battle_question_screen(
+    Session& session, const BattleQuestion& q, std::shared_ptr<const save::SaveFile> snapshot,
+    std::shared_ptr<ConfirmedAttacks> confirmed, std::function<void(BattleAnswer)> reply);
+
+// The lines of the question before an attack on a partner of a treaty; empty = no treaty, no question.
+struct TreatyTexts {
+    std::string heading{}, trade{}, research{}, tribute{}, question{};
+    std::array<std::string, 4> treaties{};  // by treaty number
+};
+[[nodiscard]] std::string treaty_warning(const sim::EconomyState& tables, int attacker, int defender,
+                                         const TreatyTexts& texts);
+
+// From app.cpp: the star system box of a star in `game` as `viewer` sees it, and a planet's printed name.
+[[nodiscard]] Expected<std::shared_ptr<const ui::StarSystemPopupArt>, std::string> system_box_art(
+    Session& session, const save::SaveFile& game, std::uint16_t star, std::uint16_t viewer, ui::PopupOptions options,
+    sim::StarSystemView* view = nullptr);
+[[nodiscard]] std::string printed_planet_name(Session& session, std::uint16_t star, std::uint16_t planet);
+
+}  // namespace openmoo2::app

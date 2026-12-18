@@ -43,16 +43,35 @@ struct InvasionResult {
     int planet = -1;
 };
 
+// Why a colony cannot be taken by mind control (the messages of 0xC613B).
+enum class MindControlRefusal : std::uint8_t { none, no_mind_pick, no_cruiser, officer, owner_immune };
+
 // The human attacker's choice over a beaten colony (the original's popups): -1 leave it, 1 destroy the planet, 2 bomb,
 // 3 invade, 4 mind control. `stage` 1 = the first popup, 2 = the popup after a bombing.
 struct ColonyChoice {
     int colony = -1;
     int attacker = -1;
     int stage = 1;
-    int bombs = 0;           // bomb and biological hits of the fleet (first popup only)
+    int bombs = 0;           // bomb and biological hits of the fleet by a trial bombardment (an estimate)
     int troops = 0;          // troops in orbit (class-1 count of the attacker's ground block)
     bool converter = false;  // a ship with the planet-destroying weapon is in orbit
+    // The troops on both sides as the ground blocks count them: tanks, infantry, militia, rebels.
+    std::array<int, 4> attackers{};
+    std::array<int, 4> defenders{};
+    MindControlRefusal mind_control = MindControlRefusal::no_mind_pick;
 };
+
+// The hits of a bombing that a human watches and may stop (0xCAB21 with 0xCA85C): `drop` applies the next one and
+// returns the hits that are left; 0 or -1 (nothing is left to be hit) = finished. Hits that are not dropped are lost.
+struct ColonyBombing {
+    std::function<int()> drop{};
+    const BombRecord* record = nullptr;  // what the bombing has destroyed so far
+    int hits = 0;  // all hits; the popup counts down from the estimate (ColonyChoice::bombs), which may differ
+};
+
+// Width of the colony picture in the bombing popup by planet size: every explosion the popup shows draws its place
+// (two draws below twice the distance between half the picture and the 32 pixels of an explosion).
+inline constexpr std::array<int, 5> kColonyPictureWidth{56, 80, 108, 134, 150};
 
 struct ColonyAttackEnv {
     // ---- other areas ----
@@ -73,6 +92,9 @@ struct ColonyAttackEnv {
         [](const std::vector<int>&, int, BombRecord&) {};
     // The human attacker's choice (the original's popups); -1 = leave the colony alone.
     std::function<int(const ColonyChoice&)> human_choice = [](const ColonyChoice&) { return -1; };
+    // The popup in which a human watches the bombing (0xCAB21); it returns the next choice as `human_choice` does.
+    // Empty: all hits fall at once, without the popup's own draws, and `human_choice` asks again (stage 2).
+    std::function<int(const ColonyChoice&, const ColonyBombing&)> human_bombing{};
     // ---- stand-ins (their calls are what the original's stand-in log holds) ----
     // message queue entry of a destroyed colony (kind 7): planet, cause, leader removed, outpost flag, owner
     std::function<void(int planet, int cause, int leader, int outpost, int owner)> message = [](int, int, int, int,
@@ -116,6 +138,10 @@ public:
     int bomb_hit(int colony, BombRecord& rec, int budget);
     void biological_hit(int colony, BombRecord& rec);
     void apply_bomb_hits(BombRecord& rec);
+    // 0xCA85C: one pass of the bombing popup: the next hit of the record (its hit counts are used up) and the draws of
+    // the explosions the popup shows for it. Returns the hits that are left, -1 when nothing is left to be hit (the
+    // popup then goes on showing the old number).
+    int popup_bomb_hit(BombRecord& rec);
     // 0xEC831: the two ground side blocks of an invasion of `colony` by the fleet.
     void invasion_info(const std::vector<int>& fleet, int n, int colony, ground::Block& a, ground::Block& b) const;
     // 0xED260: the pops of a colony that were conquered and are not integrated yet (pop bit 10) may rise for their own
@@ -161,8 +187,11 @@ public:
     // 0x4267B: the bombs and biological weapons of the fleet's warships in orbit against the colony (record +0 / +1
     // set by the caller): the auto-resolve volleys with Tactical Combat off, the tactical bombardment otherwise.
     void bombardment(BombRecord& rec);
-    [[nodiscard]] bool mind_control_possible(int attacker, int colony) const;  // 0xC622A
-    [[nodiscard]] bool may_surrender(int star, int defender, int attacker);    // 0xE4A09
+    [[nodiscard]] MindControlRefusal mind_control_refusal(int attacker, int colony) const;  // 0xC622A
+    [[nodiscard]] bool mind_control_possible(int attacker, int colony) const {
+        return mind_control_refusal(attacker, colony) == MindControlRefusal::none;
+    }
+    [[nodiscard]] bool may_surrender(int star, int defender, int attacker);  // 0xE4A09
     [[nodiscard]] bool invasion_will_succeed(int attacker, const std::vector<int>& fleet, int n, int colony,
                                              const std::uint8_t* presence_row);  // 0xCF26E
     // 0xED48B: the ground fight of an invasion; the colony changes hands when the attacker wins.
