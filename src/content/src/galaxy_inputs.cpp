@@ -35,7 +35,8 @@ Expected<sim::GalaxyInputs, std::string> load_galaxy_inputs(DataFiles& data) {
         in.star_names.emplace_back(p, strnlen(p, size));
     }
 
-    // label fonts: advance widths and spacing of six fonts
+    // label fonts: advance widths and spacing of six fonts. The English file is right for every language: star names
+    // use only letters and the space, whose widths are equal in all language font files (docs/re/galaxy-generator.md).
     const auto font = data.entry("FONTS.LBX", 0);
     if (!font) {
         return Unexpected{font.error()};

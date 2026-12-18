@@ -200,6 +200,14 @@ map label font (`FONTS.LBX` entry 0), the size of the first nebula picture and t
 kind (`STARBG.LBX` 6 and 9 + 4k). The model loads them from the player's install (`PlayerData.load`); nothing of
 them is in the repo.
 
+**Language data (checked 2026-12-18, #224):** the generator reads the label widths from `FONTS.LBX` also with German,
+French, Spanish and Italian data, and that cannot change a galaxy: the star names (`STARNAME.LBX` entry 1) are the same
+table in every language install and use only the letters A-Z, a-z and the space, and the language font files
+(`FONTSG`, `FONTSF`, `FONTSS`, `FONTSI`) differ from `FONTS.LBX` only in the advance widths of symbol codes (35, 36, 38,
+60-62, 91, 93, 96, 123-125, the codes the language letters sit on) and keep the letter spacings; the advance widths of
+every code a star name uses are equal in all five files, in all six fonts. So the label widths, and with them the
+placement, are the same with every language's data (a byte comparison of the files, not a run of the German original).
+
 ## Fields written (star / planet, compared in the verification)
 
 Star: name (index only), x/y, size +0x13, owner +0x14, picture +0x15, class +0x16, lane bits +0x1F..+0x27, special
