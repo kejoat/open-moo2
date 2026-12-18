@@ -76,7 +76,9 @@ TEST_CASE("audience scene: the entrance runs once, then the hologram loops", "[u
     for (std::size_t steps = 0; steps < ui::kAudienceLoopFrames;) {
         const std::int32_t before = screen.state().frame;
         screen.tick();
-        steps += screen.state().frame != before ? 1 : 0;
+        if (screen.state().frame != before) {
+            ++steps;
+        }
     }
     CHECK(screen.state().frame - static_cast<std::int32_t>(ui::kAudienceEntranceFrames) == loop);
 }
