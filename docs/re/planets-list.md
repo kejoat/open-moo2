@@ -380,3 +380,13 @@ font_colors_set 0x8e5c5, owner_text_colors 0x9a04b, player_text_colors 0x99f38; 
 0x17A306, `planets_list_filters` 0x17A308..0x17A310, `planets_list_records` (pointer to the 28-byte records) 0x1945A0,
 `planets_list_bar` (the scroll bar record) 0x18F5C4, `planets_list_scanned` 0x1919BC, `planets_list_row_delta` 0x17A2B8.
 DOSBox linear address = data VA + 0x21E000.
+
+**SEND questions compared with the original (2026-12-18, #205, *verified*).** Seven edited save copies played in the headless 1.31
+original and in the remake through the real send flow (input script, whole box area compared): the second-ship question, the
+re-route question, the same-planet message (three variants) and the guard questions for a colony and for an outpost ship are
+pixel-equal (the second-ship box differs in 17 pixels where the original's pointer sits). Two differences were found and fixed:
+the second-ship text (H 0x134 / 0x135) and the same-planet message (H 0x138) name the *star*, not the planet; and when two
+ships cost the same, the one that already has the colonise order for that planet wins (observed with the ordered ship in the lower
+slot, in the higher slot and farther away; so the same-planet message appears, not the second-ship question). The hyperspace flux
+message could not be triggered (a flux event darkens the SEND buttons), so it stays unverified.
+

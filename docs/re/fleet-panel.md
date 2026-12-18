@@ -86,6 +86,12 @@ A foreign fleet in transit shows the same panel as an own one, titled with the o
 from the panel** (*verified* 2026-12-17: a click on the ship cell and on ALL leaves the cells unmarked, a click on a map star with
 the panel open does nothing; the remake ignores both clicks when the first ship's mode is 1).
 
+A status text that is too long for the line ("n turns to <star>", 17 and 18 characters) is drawn with the horizontal spacing
+reduced by one (width 108 instead of 126; *verified* 2026-12-18 against 3 captures, the limit between 112 and 126 pixels is a
+calibrated guess). *Open:* the ship picture of a foreign fleet is drawn in the wrong colour (the original shows the owner's
+colour, the remake the viewer's ramp: 144 pixels in the cell), and the original draws faint lines on the map for far foreign
+fleets that the remake does not (outside the panel, same in every capture of that save).
+
 ## Not done / open
 
 Panel for fleets in transit (status text for a position between stars), the engage / transport / attack flags, colonise and
