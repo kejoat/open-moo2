@@ -129,6 +129,17 @@ TEST_CASE("text: composed umlauts are the base letter plus two dots above it, ex
     CHECK(render::text_width(f, style(), "\xC4") == render::text_width(f, style(), "A"));
 }
 
+TEST_CASE("text: the dots of an umlaut have the letter's main colour, not that of a soft corner", "[render][text]") {
+    render::FontSet plain;
+    plain.faces[0].advance['o'] = 3;
+    plain.faces[0].glyphs['o'] = {
+        {.x = 0, .y = 0, .slot = 0}, {.x = 1, .y = 0, .slot = 2}, {.x = 0, .y = 1, .slot = 2}};
+    const render::FontSet f = render::with_composed_umlauts(plain);
+    REQUIRE(f.faces[0].glyphs[0xF6].size() == 5);
+    CHECK(f.faces[0].glyphs[0xF6][3].slot == 2);
+    CHECK(f.faces[0].glyphs[0xF6][4].slot == 2);
+}
+
 TEST_CASE("text: UTF-8 becomes font codes, the sharp s becomes ss", "[render][text]") {
     CHECK(render::utf8_to_font_text("plain text") == "plain text");
     CHECK(render::utf8_to_font_text("\xC3\xA4\xC3\xB6\xC3\xBC\xC3\x84\xC3\x96\xC3\x9C") == "\xE4\xF6\xFC\xC4\xD6\xDC");
