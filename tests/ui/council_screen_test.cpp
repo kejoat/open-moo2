@@ -213,3 +213,68 @@ TEST_CASE("council screen: the refusal reply's second sentence names the other c
     CHECK(ui::fill_council_text(art, v, art.message(ui::kJimRefused) + art.message(ui::kJimRefusedHuman), a) ==
           "So be it. B rules.");
 }
+
+TEST_CASE("council screen: an accepted ruling of the elected human starts the ceremony, a click for each figure",
+          "[ui][council]") {
+    Fixture f;
+    sim::CouncilOutcome win;
+    win.winner = 0;     // the human (empire 0 in view())
+    (void)f.make(win);  // sets up the texts of the art
+    f.art->ceremony_text.assign(ui::kCeremonyMessages, "c");
+    // Two voters are seated: three figures speak (the other candidate and the two voters).
+    auto v = view();
+    v.voters.resize(2);
+    ui::CouncilScreen with_voters(
+        v, f.art, [win](int) { return win; },
+        [&f](int vote, int answer) {
+            ++f.calls;
+            f.vote = vote;
+            f.answer = answer;
+            return ui::Transition::pop();
+        });
+    const std::size_t clicks = 2 + with_voters.state().steps.size();
+    for (std::size_t i = 0; i < clicks; ++i) {
+        with_voters.handle(click());
+    }
+    REQUIRE(with_voters.state().stage == ui::CouncilStage::vote_menu);
+    with_voters.handle(digit('1'));
+    with_voters.handle(click());
+    with_voters.handle(click());
+    REQUIRE(with_voters.state().stage == ui::CouncilStage::answer_menu);
+    with_voters.handle(digit('1'));  // accept
+    REQUIRE(with_voters.state().stage == ui::CouncilStage::ceremony);
+    CHECK(f.calls == 0);
+    // The congratulations are all different.
+    auto messages = with_voters.state().ceremony_messages;
+    REQUIRE(messages.size() == ui::kCeremonyMessages);
+    std::sort(messages.begin(), messages.end());
+    for (std::size_t i = 0; i < messages.size(); ++i) {
+        CHECK(messages[i] == static_cast<int>(i));
+    }
+    with_voters.handle(click());
+    CHECK(with_voters.state().ceremony_step == 1);
+    with_voters.handle(click());
+    CHECK(with_voters.state().ceremony_step == 2);
+    CHECK(f.calls == 0);
+    CHECK(with_voters.state().stage == ui::CouncilStage::ceremony);  // the third figure speaks
+    CHECK(with_voters.handle(click()).kind == ui::Transition::Kind::pop);
+    CHECK(f.calls == 1);
+    CHECK(f.answer == 0);
+}
+
+TEST_CASE("council screen: without ceremony texts, or when another empire was elected, accepting ends the meeting",
+          "[ui][council]") {
+    Fixture f;
+    sim::CouncilOutcome other;
+    other.winner = 1;
+    auto screen = f.make(other);
+    f.art->ceremony_text.assign(ui::kCeremonyMessages, "c");
+    for (int i = 0; i < 4; ++i) {
+        screen.handle(click());
+    }
+    screen.handle(digit('2'));
+    screen.handle(click());
+    screen.handle(click());
+    CHECK(screen.handle(digit('1')).kind == ui::Transition::Kind::pop);  // winner 1 is not the human (0)
+    CHECK(f.calls == 1);
+}

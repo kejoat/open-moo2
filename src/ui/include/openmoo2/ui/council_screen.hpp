@@ -27,9 +27,12 @@ namespace openmoo2::ui {
 
 // COUNCIL.LBX entries (docs/re/council-screens.md): 0 palette, 1 the chamber (640 x 480, 10 frames), then per race r
 // and seat k: speaking head r * 6 + 2 + k (77 x 94, 10 frames), idle head r * 6 + 0x50 + k, and per candidate side the
-// banner 0x9E + 2 r + side (206 x 255, 10 frames).
+// banner 0x9E + 2 r + side (206 x 255, 10 frames); entries 184 + r are the delegates' figures of the winner's ceremony
+// (640 x 480, 10 frames, drawn alone over the chamber).
 inline constexpr std::size_t kCouncilPalette = 0, kCouncilChamber = 1, kCouncilSpeaking = 2, kCouncilIdle = 0x50,
-                             kCouncilBanner = 0x9E;
+                             kCouncilBanner = 0x9E, kCouncilFigure = 184;
+// COUNCMSG.LBX holds the 14 congratulations of the ceremony (messages 0..13; language l has the entries 14 l + n).
+inline constexpr std::size_t kCeremonyMessages = 14;
 inline constexpr std::size_t kCouncilSeats = 6;
 // Seat positions (x, y) of the six voters, in list order.
 inline constexpr std::array<std::array<std::int32_t, 2>, kCouncilSeats> kCouncilSeatAt{
@@ -47,6 +50,10 @@ struct CouncilArt {
     std::array<std::shared_ptr<const render::Sprite>, kCouncilSeats> idle{};
     std::array<std::shared_ptr<const render::Sprite>, kCouncilSeats> speaking{};
     std::array<std::shared_ptr<const render::Sprite>, 2> banner{};
+    // The winner's ceremony (only loaded when the human is a candidate): figure 0 is the other candidate's, figure 1 +
+    // k the one of the voter in seat k; `ceremony_text` the 14 congratulations. Empty = no ceremony.
+    std::vector<std::shared_ptr<const render::Sprite>> figure{};
+    std::vector<std::string> ceremony_text{};
     std::shared_ptr<const render::FontSet> fonts{};
     // JIMTEXT messages by number (formats with %s and %d).
     std::vector<std::string> text{};
@@ -79,6 +86,7 @@ enum class CouncilStage : std::uint8_t {
     answer_menu,  // accept or refuse the ruling
     no_result,    // nobody has two thirds
     refused,      // the ruling was refused: the council's reply, a click ends the meeting
+    ceremony,     // the ruling was accepted by the elected human: the delegates congratulate him one by one
     finished
 };
 
@@ -98,6 +106,10 @@ struct CouncilState {
     int answer = 0;                        // 0 accept, 1 refuse
     sim::CouncilOutcome outcome{};
     std::int32_t hover = -1;  // the menu row under the pointer
+    // The ceremony: the figure now speaking (0 = the other candidate, k + 1 = the voter in seat k) and the
+    // congratulation (a number below kCeremonyMessages) of every figure.
+    std::size_t ceremony_step = 0;
+    std::vector<int> ceremony_messages{};
 };
 
 void draw_council(Surface& surface, const CouncilArt& art, const sim::CouncilView& view, const CouncilState& state);

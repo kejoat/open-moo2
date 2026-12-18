@@ -88,5 +88,19 @@ winner and the year. The answer menu uses message 0x1C as the title and 0x1A / 0
 
 **Not exact / open:** the chamber's 10 frames, the speaking heads' and the banners' animation are not played (frame 0 is
 drawn, so a few background pixels differ from a capture; the speaking voter shows the speaking head's first frame); the
-winner's ceremony (0x169C9) is not shown. What each empire votes depends on the generator state, so a remake run shows
-other votes than a capture of the original from another state.
+What each empire votes depends on the generator state, so a remake run shows other votes than a capture of the original
+from another state.
+
+## 4. The winner's ceremony (`ceremony` stage; routine 0x169C9, *verified* 2026-12-18)
+
+Shown when the human was elected and answers "yes" (before the winner's clips). The chamber without head line and
+banners; the voters seated in their windows (idle heads, frame 0) as before; in the middle one **figure** (COUNCIL.LBX
+entry 184 + the race of the speaker, 640 x 480, 10 frames, drawn alone over the chamber) and one of the 14
+congratulations of `COUNCMSG.LBX` (messages 0..13, language l = entries 14 l + n, no placeholders) at the bottom
+(same layout as the other messages). A click goes on. **Order:** the first figure is the *other* candidate (the one
+not elected: the routine takes the candidate of the other index), then the voters in slot order (the order of their
+windows); the window of a voter goes dark when its own figure speaks, so the slots below the current step are dark. The
+count of figures is the number of seated voters + 1; the messages are drawn at random without repetition (the original
+with the game's generator, the remake with a private one: the simulation's stream stays out of a screen). The remake
+loads the pictures and texts only when the human is a candidate; data-gated test against a capture of the first
+figure (`tests/ui/council_screen_data_test.cpp`: text pixels equal; the figure itself equals frame 0 of the entry).
