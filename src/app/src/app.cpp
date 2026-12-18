@@ -1085,17 +1085,20 @@ ui::Transition open_fleet_panel(Session& session, const std::string& name, ui::G
     hooks.plan = [&session](const std::vector<std::uint16_t>& ships, std::size_t star) {
         return plan_ships(session, ships, star);
     };
-    hooks.set_line = [&map, icon](ui::TripLineKind kind, std::size_t star) {
-        map.set_trip_line(kind == ui::TripLineKind::none
-                              ? std::nullopt
-                              : std::optional<ui::TripLine>{ui::TripLine{icon, star, kind == ui::TripLineKind::green}});
+    // The panel's fleet as a number into the view's fleet list, which an order builds anew.
+    auto current = std::make_shared<std::size_t>(icon);
+    hooks.set_line = [&map, current](ui::TripLineKind kind, std::size_t star) {
+        map.set_trip_line(kind == ui::TripLineKind::none ? std::nullopt
+                                                         : std::optional<ui::TripLine>{ui::TripLine{
+                                                               *current, star, kind == ui::TripLineKind::green}});
     };
     // While the panel is open its fleet is the map's selected one: the map draws its course.
     map.set_selected_fleet(icon);
     hooks.closed = [&map]() { map.set_selected_fleet(std::nullopt); };
     hooks.message = [](std::string text) { OPENMOO2_LOG_INFO("app", "fleet panel: order refused: {}", text); };
-    hooks.order = [&session, &map, name](const std::vector<std::uint16_t>& ships, std::size_t star,
-                                         std::optional<std::uint16_t> remaining) -> std::optional<sim::FleetPanelView> {
+    hooks.order = [&session, &map, name, current](
+                      const std::vector<std::uint16_t>& ships, std::size_t star,
+                      std::optional<std::uint16_t> remaining) -> std::optional<sim::FleetPanelView> {
         const sim::CommandResult result = issue_command(
             session, sim::Command{.player = session.viewer,
                                   .order = sim::MoveShips{.ships = ships, .star = static_cast<std::uint8_t>(star)}});
@@ -1107,6 +1110,11 @@ ui::Transition open_fleet_panel(Session& session, const std::string& name, ui::G
         }
         if (!remaining) {
             return std::nullopt;
+        }
+        const auto fleet = sim::fleet_of_ship(map.view(), *remaining);
+        map.set_selected_fleet(fleet);
+        if (fleet) {
+            *current = *fleet;
         }
         auto next = save::fleet_panel_of_ship(*session.save, session.viewer, *remaining, name);
         if (!next || !*next) {
