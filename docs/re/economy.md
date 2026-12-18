@@ -404,9 +404,9 @@ planner also buys items, which sets the carry before the step, and changes jobs)
 
 ## Quirks found
 
-- The display path of food production (colony screen text) adds the replicated food (+0x114) to +0xE7 again; the
-  turn pass does not. Likewise the research breakdown counts the special 10/11 bonus twice in its text. Only the text
-  path is affected (static).
+- The research breakdown of the colony screen counts the special 10/11 bonus twice in its text; the turn pass does
+  not. Only the text path is affected (static). The food breakdown is right: it works +0xE7 out again and then adds the
+  replicated food (+0x114) once (static, corrected 2026-12-19). The box that shows both is not ported yet.
 - Three per-race caches (food, industry, research base values) are keyed by colony and empire only; a recalculation of
   the same colony right after a change, without another colony in between, would reuse stale per-pop values (static;
   the whole pass never does this).
