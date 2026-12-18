@@ -1023,9 +1023,9 @@ void apply_event_effect(Ctx& c, const EventEffect& e) {
             with_event_fleets(c, [&v, &c](AiFleets& fl, ColonyLoss&) {
                 fl.lose_ship_in_flight(v(0));
                 const AiFleets::FlightLoss& l = fl.last_flight_loss();
-                for (int e = c.ts.num_players - 1; e >= 0; --e) {
-                    c.message(
-                        e, beast_message(l.ship == -1 ? 0xFFFF : l.ship, l.star, l.leader & 0xFF, l.fate, e == v(0)));
+                for (int emp = c.ts.num_players - 1; emp >= 0; --emp) {
+                    c.message(emp, beast_message(l.ship == -1 ? 0xFFFF : l.ship, l.star, l.leader & 0xFF, l.fate,
+                                                 emp == v(0)));
                 }
             });
             break;
