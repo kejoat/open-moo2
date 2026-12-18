@@ -63,6 +63,7 @@ ComfortSettings effective_comfort_settings(const ComfortSettings& stored, bool c
     s.last_rules_classic = stored.last_rules_classic;
     s.last_rules_remake = stored.last_rules_remake;
     s.overlays = {};  // Classic shows the original's pictures only
+    s.comforts = ComfortFeatures::none();
     return s;
 }
 
@@ -161,6 +162,14 @@ ComfortParse parse_comfort_settings(std::string_view text) {
             flag(s.overlays.arrivals);
         } else if (key == "overlay_list_growth") {
             flag(s.overlays.list_growth);
+        } else if (key == "autosave_slots") {
+            number(s.comforts.autosave_slots, kAutosaveSlotsMin, kAutosaveSlotsMax);
+        } else if (const auto comfort = std::ranges::find(kComfortFlags, key, &ComfortFlag::key);
+                   comfort != kComfortFlags.end()) {
+            flag(s.comforts.*(comfort->member));
+        } else if (const auto overlay = std::ranges::find(kMoreOverlayFlags, key, &OverlayFlag::key);
+                   overlay != kMoreOverlayFlags.end()) {
+            flag(s.overlays.*(overlay->member));
         } else {
             result.warnings.push_back(std::format("line {}: unknown setting '{}' ignored", line_no, key));
         }
@@ -178,6 +187,16 @@ std::string format_comfort_settings(const ComfortSettings& s) {
         }
         return out;
     };
+    std::string more;
+    for (const OverlayFlag& f : kMoreOverlayFlags) {
+        more += std::format("# {}\n{} = {}\n", f.help_english, f.key, b(s.overlays.*(f.member)));
+    }
+    more += "\n# Modern only: comforts (they never change a result).\n";
+    for (const ComfortFlag& f : kComfortFlags) {
+        more += std::format("# {}\n{} = {}\n", f.help_english, f.key, b(s.comforts.*(f.member)));
+    }
+    more += std::format("# How many files auto_save_every_turn keeps, {} to {}.\nautosave_slots = {}\n",
+                        kAutosaveSlotsMin, kAutosaveSlotsMax, s.comforts.autosave_slots);
     std::string remembered;
     if (s.last_rules_classic || s.last_rules_remake) {
         remembered =
@@ -223,10 +242,10 @@ std::string format_comfort_settings(const ComfortSettings& s) {
         "overlay_arrivals = {}\n"
         "# Colonies list: population / maximum and growth under every colony name.\n"
         "overlay_list_growth = {}\n"
-        "{}",
+        "{}{}",
         s.language == Language::german ? "de" : "en", s.music_volume, s.effects_volume, s.voice_volume, s.fade_speed,
         s.animation_speed, b(s.skip_intro), b(s.auto_save_every_turn), b(s.video_letterbox), b(s.overlays.scan_range),
-        b(s.overlays.colony_badges), b(s.overlays.fleet_ships), b(s.overlays.arrivals), b(s.overlays.list_growth),
+        b(s.overlays.colony_badges), b(s.overlays.fleet_ships), b(s.overlays.arrivals), b(s.overlays.list_growth), more,
         remembered);
 }
 

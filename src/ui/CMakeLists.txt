@@ -27,6 +27,10 @@ openmoo2_add_module(ui
         src/tactical_panel.cpp
         src/tactical_screen.cpp
         src/colony_layout.cpp
+        src/comfort_keys.cpp
+        src/comfort_layer.cpp
+        src/comforts_screen.cpp
+        src/key_help_screen.cpp
         src/colony_screen.cpp
         src/galaxy_map.cpp
         src/landing_screen.cpp

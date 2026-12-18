@@ -1,0 +1,54 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+#pragma once
+// The keys of the comforts (#234, docs/design/comfort-features.md): which key means what on which screen, and the list
+// the help page shows. Pure, so tests need no window. A key that the original gives a meaning on a screen is never
+// taken there: the letters work on the galaxy map only (its own buttons), everywhere else the function keys do.
+#include <cstdint>
+#include <optional>
+#include <span>
+#include <string_view>
+
+#include "openmoo2/core/comfort_features.hpp"
+#include "openmoo2/ui/input.hpp"
+
+namespace openmoo2::ui {
+
+enum class ComfortAction : std::uint8_t {
+    help,
+    colonies,
+    planets,
+    fleets,
+    leaders,
+    races,
+    research,
+    end_turn,
+    next_colony,  // the next colony that builds nothing
+    next_fleet,   // the next own fleet that waits at a star without orders
+    quick_save,
+    quick_load,
+};
+
+// True for the screens of a running game that close with Escape and leave nothing unfinished: the galaxy map, the lists
+// and the boxes over the map. From them the keys may go to another screen. Not: dialogs with a question, the build
+// screen (an uncommitted queue), battles, the turn.
+[[nodiscard]] bool is_main_screen(std::string_view screen) noexcept;
+
+// What a key press means as a comfort on the screen named `screen` (Screen::name); nullopt = the screen gets the key.
+[[nodiscard]] std::optional<ComfortAction> comfort_action(std::string_view screen, const InputEvent& event,
+                                                          const ComfortFeatures& on) noexcept;
+
+// The screen an action opens ("" for the actions that open none).
+[[nodiscard]] std::string_view screen_of(ComfortAction action) noexcept;
+
+// One line of the help page (UTF-8). `on` null = always listed.
+struct KeyHelp {
+    std::string_view keys_english;
+    std::string_view keys_german;
+    std::string_view english;
+    std::string_view german;
+    bool ComfortFeatures::* on = nullptr;
+};
+[[nodiscard]] std::span<const KeyHelp> key_help() noexcept;
+
+}  // namespace openmoo2::ui

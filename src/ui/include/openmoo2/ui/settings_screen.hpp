@@ -35,9 +35,10 @@ enum class SettingsRow : std::uint8_t {
     overlay_list_growth,
     language,  // choice: English / German (#194)
     defaults,  // button: back to the original's values
+    more,      // button: the page of the comforts and the further overlays (#234, ui/comforts_screen.hpp)
     close,     // button: save and leave
 };
-inline constexpr int kSettingsRowCount = 16;
+inline constexpr int kSettingsRowCount = 17;
 inline constexpr int kSettingsVolumeStep = 10;
 
 struct SettingsChoice {
@@ -80,6 +81,7 @@ public:
 
 private:
     Transition close();
+    Transition open_more();
     void changed();
     // The original's values for everything on the screen; the language and the remembered rule choice stay.
     void reset_to_defaults();
