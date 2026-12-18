@@ -624,11 +624,11 @@ void SettingsScreen::draw(Surface& s) {
             text({box.x + 26, ty}, on ? (de ? "An" : "On") : (de ? "Aus" : "Off"), on ? kText : kTextDim);
         }
     }
-    text({kLabelX, kButtonY - 24},
+    text({kLabelX, kButtonY - 29},
          de ? "Überlagerungen zeigen mehr Informationen und ändern nie ein Ergebnis."
             : "Overlays show more information and never change a result.",
          kTextDim);
-    text({kLabelX, kButtonY - 12},
+    text({kLabelX, kButtonY - 15},
          de ? "Intro und Videogröße gelten ab dem nächsten Start." : "Intro and video scaling apply at the next start.",
          kTextDim);
 }
