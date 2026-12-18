@@ -153,9 +153,12 @@ sidecar). With it on, a ship whose installed specials (the three cloaking/stealt
 device gets the stealth value 500 as a damaged one does in 1.31; 1.31 (off) counts only the damaged bits. Whether a
 damaged and an installed device of the same kind add up is not known (the model counts once per kind). The save-file
 screens that call `galaxy_view` without options (fleets, planets list, leaders) still use the 1.31 view: the option is
-applied on the galaxy map and the system popup only (open point). `opt.tech.cloak_expires_for_all_players` (item 2) stays
-a stub: the owner filter it removes only exists in the ship initiative round loop, which the tactical port does not model
-yet (`unsupported`).
+applied on the galaxy map and the system popup only (open point). `opt.tech.cloak_expires_for_all_players` (item 2, off by
+default and in no preset) and `opt.combat.special_destroys_with_initiative` (item 3, in "Recommended") act only in tactical
+battles with the ship initiative setting on (`sim::TacticalOptions`, [`../re/tactical-ai.md`](../re/tactical-ai.md)
+section 19): the first updates cloaks, fired weapons and the point-defence range of every player's ships after the round's turn, the second runs
+the vortex step of both sides, so a held ship is destroyed two turns later as without ship initiative. Neither is
+offered in Classic.
 
 Every fix of this section is `recommended` (no gameplay change in a game played without the bug) except
 `fix.turn.economy_step_first` and `fix.galaxy.home_planet_minimum` (open-decisions 0.1 items 7 and 8): those change the

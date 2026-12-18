@@ -35,6 +35,8 @@ TacticalOptions tactical_options_from(const std::vector<std::string>& enabled) {
     o.explosion_draws = on("fix.combat.explosion_draws");
     o.screen_independent_rules = on("fix.combat.screen_independent_rules");
     o.immobile_ship_end = on("fix.combat.immobile_ship_end");
+    o.initiative_updates_all_sides = on("opt.tech.cloak_expires_for_all_players");
+    o.initiative_vortex_counts = on("opt.combat.special_destroys_with_initiative");
     return o;
 }
 

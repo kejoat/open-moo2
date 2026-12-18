@@ -67,8 +67,10 @@ count as Classic **"Recommended"** follows the owner's rule "every non-gameplay-
 results or the galaxy of every game). In Remake all of them are in "Recommended" unless the owner removes one.
 
 1. Cloaked, stealthy or phased ships stay hidden on the galaxy map (verified). [optional in Remake]
-2. A cloaking technology wears off for every player, not only for player 0 (static). [optional in Remake]
-3. With ship initiative on, a ship-destroying special weapon destroys instead of only holding (static). [Remake]
+2. With ship initiative on, a cloaking technology wears off for every player, not only for player 0 (verified in the
+   routine oracle). [optional in Remake]
+3. With ship initiative on, a ship-destroying special weapon destroys instead of only holding (verified in the
+   routine oracle). [Remake]
 4. Claiming a system's special no longer wipes the specials of its planets (verified). [fix]
 5. A colony or outpost ship used for a landing cannot be used again (two sites, verified). [fix]
 6. Cancelling a bought repeating build item no longer turns money into production (static). [fix]

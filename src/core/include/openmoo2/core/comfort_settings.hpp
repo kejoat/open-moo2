@@ -2,8 +2,9 @@
 // SPDX-FileCopyrightText: 2026 kejo.at
 #pragma once
 // Comfort settings (#161, docs/design/settings.md): per-user preferences that never change a game result, are never
-// stored in a save and are no rule options. This header is the pure part (values, ranges, the text file format);
-// reading and writing the file is app::settings_store.
+// stored in a save and are no rule options. One of the original's own game settings lives here too, because the
+// original keeps it outside the saves as well: ship_initiative. This header is the pure part (values, ranges, the text
+// file format); reading and writing the file is app::settings_store.
 #include <array>
 #include <optional>
 #include <string>
@@ -91,6 +92,9 @@ struct ComfortSettings {
     bool skip_intro = false;            // no start-up videos
     bool auto_save_every_turn = false;  // an own auto-save slot before every turn end, on top of the original's cadence
     bool video_letterbox = false;       // Modern: scale videos to the largest size that fits
+    // The original's game setting (1.3 and later): in a tactical battle the ships of both sides act in one turn, in
+    // falling initiative. Off in a fresh install, as in the original; both modes have it.
+    bool ship_initiative = false;
     OverlaySettings overlays{};         // Modern: information layers on the original screens (off = original look)
     ComfortFeatures comforts{};         // Modern: keys, quick save, warnings, wheel, tooltips (#234)
     Widescreen widescreen = Widescreen::crisp;
@@ -116,7 +120,8 @@ inline constexpr int kAnimationSpeedMax = 400;
 
 // The settings Classic really uses (ADR 0004, ADR 0006): everything that changes how the game looks or plays stays as
 // in the original (fade, animation speed, video scaling, the extra auto-save); only the device-level comforts
-// (volumes, skipping the start-up videos) are taken from the user's file.
+// (volumes, skipping the start-up videos) and the original's own ship initiative setting are taken from the user's
+// file.
 [[nodiscard]] ComfortSettings effective_comfort_settings(const ComfortSettings& stored, bool classic) noexcept;
 
 struct ComfortParse {

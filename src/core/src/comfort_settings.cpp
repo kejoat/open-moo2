@@ -59,6 +59,7 @@ ComfortSettings effective_comfort_settings(const ComfortSettings& stored, bool c
     s.effects_volume = stored.effects_volume;
     s.voice_volume = stored.voice_volume;
     s.skip_intro = stored.skip_intro;
+    s.ship_initiative = stored.ship_initiative;
     s.language = stored.language;
     s.last_rules_classic = stored.last_rules_classic;
     s.last_rules_remake = stored.last_rules_remake;
@@ -164,6 +165,8 @@ ComfortParse parse_comfort_settings(std::string_view text) {
             } else {
                 warn("off, crisp or fill");
             }
+        } else if (key == "ship_initiative") {
+            flag(s.ship_initiative);
         } else if (key == "overlay_scan_range") {
             flag(s.overlays.scan_range);
         } else if (key == "overlay_colony_badges") {
@@ -251,6 +254,10 @@ std::string format_comfort_settings(const ComfortSettings& s) {
         "bars.\n"
         "widescreen = {}\n"
         "\n"
+        "# Tactical battles: the ships of both sides act in falling initiative (a game setting of the original; both\n"
+        "# modes). false = one side after the other. Used from the next battle on.\n"
+        "ship_initiative = {}\n"
+        "\n"
         "# Modern only: information layers on the original screens (they never change a result).\n"
         "# Galaxy map: scanner range of own colonies, colony counts, ship counts of own fleets, arrival turns.\n"
         "overlay_scan_range = {}\n"
@@ -265,6 +272,7 @@ std::string format_comfort_settings(const ComfortSettings& s) {
         s.widescreen == Widescreen::off     ? "off"
         : s.widescreen == Widescreen::crisp ? "crisp"
                                             : "fill",
+        b(s.ship_initiative),
         b(s.overlays.scan_range), b(s.overlays.colony_badges), b(s.overlays.fleet_ships), b(s.overlays.arrivals),
         b(s.overlays.list_growth), more, remembered);
 }

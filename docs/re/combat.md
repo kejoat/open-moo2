@@ -776,8 +776,8 @@ Modifier bits (bit n = record n of the modifier table): 0x2 long-range mount, 0x
 
 The 1.40b23 code differs from 1.31 in combat only at the two places listed in [`fixes-140b23.md`](fixes-140b23.md):
 item 1 (the end-of-turn cloak update for every side) and item 14 (with ship initiative, the vortex step 0x4a4e4 is called
-in the initiative branch; in 1.31 that branch calls the web step twice, so with ship initiative on 1.31 never counts a
-vortex victim down there). None of the oracle-checked routines changed. **Classic follows 1.31.**
+in the initiative branch; in 1.31 that branch calls the web step twice, once per side, so with ship initiative on 1.31
+never counts a vortex victim down there; both are Remake options, [`tactical-ai.md`](tactical-ai.md) section 19). None of the oracle-checked routines changed. **Classic follows 1.31.**
 
 ## 13. Quirks of the original worth keeping in Classic
 

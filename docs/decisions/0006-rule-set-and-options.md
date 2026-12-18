@@ -52,8 +52,10 @@ executable at import would make the game depend on which installer the player us
   Status 2026-12-17 (#15, #194): items 4-8 and 10 are implemented as `fix.*` options (items 5 and 10 mostly
   structural: the remake has no stale fleet list, VESA test or modem button, so their ids change nothing; item 7
   reorders the end-of-turn steps, item 8 tops the 1.31 home planet attempts up to 2 planets, item 6 refuses the order);
-  item 1 is `opt.view.cloaked_ships_stay_hidden` (default off, in no preset); item 2 stays a stub because the owner
-  filter it removes exists only in the not yet modelled ship initiative loop; items 3 and 9 are other agents' work.
+  item 1 is `opt.view.cloaked_ships_stay_hidden` (default off, in no preset); items 2 and 3 (2026-12-18, #228) are
+  `opt.tech.cloak_expires_for_all_players` (default off, in no preset) and `opt.combat.special_destroys_with_initiative`
+  (in Remake "Recommended"), both only with the ship initiative setting on; item 9 is
+  `opt.newgame.extra_tech_age_and_cluster_size`.
   Details: [`../design/rule-options.md`](../design/rule-options.md) "Implemented fixes".
 
 ## Reasons

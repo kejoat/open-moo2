@@ -249,11 +249,12 @@ constexpr std::array<RuleOptionDef, 51> kRegistry{{
      "remake clips every drawing: no effect beyond the menu.",
      "1.31: 14 Zeichenroutinen prüfen ihre Grenzen nicht und können außerhalb des Bildschirms zeichnen. Fix: Sie "
      "werden geprüft. Der Nachbau beschneidet jedes Zeichnen: keine Wirkung über das Menü hinaus."},
-    {"opt.combat.special_destroys_with_initiative", O, true, false, "Destroying specials with ship initiative",
+    {"opt.combat.special_destroys_with_initiative", O, true, true, "Destroying specials with ship initiative",
      "Zerstörende Spezialwaffen mit Schiffsinitiative",
-     "1.31: with ship initiative on, a ship-destroying special weapon only holds the target. Option: it destroys it.",
+     "1.31: with ship initiative on, a ship-destroying special weapon only holds the target. Option: it destroys it "
+     "on the third turn, as without ship initiative.",
      "1.31: Mit Schiffsinitiative hält eine schiffszerstörende Spezialwaffe das Ziel nur fest. Option: Sie zerstört "
-     "es."},
+     "es in der dritten Runde, wie ohne Schiffsinitiative."},
     {"opt.galaxy.double_stars", O, false, true, "Twice the stars", "Doppelt so viele Sterne",
      "1.31: a galaxy has 20, 36, 54 or 71 stars (small to huge). Option: twice as many (40, 72, 108, 142) on a map "
      "1.4 times as wide and high; the map shows the whole galaxy smaller. Remake saves only.",
@@ -298,10 +299,12 @@ constexpr std::array<RuleOptionDef, 51> kRegistry{{
      "(cluster) galaxy size on the new game screen.",
      "1.31 kennt die Starttechzeitalter und Galaxiegrößen der Originalliste. Option: ein weiteres Zeitalter und eine "
      "weitere (Haufen-)Galaxiegröße im Neues-Spiel-Bild."},
-    {"opt.tech.cloak_expires_for_all_players", O, true, false, "Cloaking wears off for every player",
+    {"opt.tech.cloak_expires_for_all_players", O, false, true, "Cloaking wears off for every player",
      "Tarnung lässt für jeden Spieler nach",
-     "1.31: a cloaking technology wears off only for player 0. Option: it wears off for every player.",
-     "1.31: Eine Tarntechnologie lässt nur für Spieler 0 nach. Option: Sie lässt für jeden Spieler nach."},
+     "1.31: with ship initiative on, a cloaking technology wears off (and cloaks come back) only for player 0. "
+     "Option: for every player.",
+     "1.31: Mit Schiffsinitiative lässt eine Tarntechnologie nur für Spieler 0 nach (und nur dessen Tarnung kehrt "
+     "zurück). Option: für jeden Spieler."},
     {"opt.view.cloaked_ships_stay_hidden", O, false, true, "Cloaked ships stay hidden on the map",
      "Getarnte Schiffe bleiben auf der Karte verborgen",
      "1.31: cloaked, stealthy or phased ships can show on the galaxy map. Option: they stay hidden.",

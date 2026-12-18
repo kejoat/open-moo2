@@ -1648,10 +1648,11 @@ std::string end_turn(Session& session, const sim::TurnHooks& hooks) {
         }
     }
     // The tactical battles of step 25 (#187): the rule options, the explosion picture sizes of the player's data. The
-    // option bytes of the game settings (flight speed, missile warning, initiative) are not in a save and keep the
-    // defaults (0).
+    // option bytes of the game settings are not in a save: ship initiative comes from the player's settings file, the
+    // others (flight speed, missile warning) keep the defaults (0).
     {
         const std::span<const std::string> active = active_rule_options(session);
+        state->tactical_settings.initiative = session.ship_initiative ? 1 : 0;
         state->tactical_options = sim::tactical_options_from(std::vector<std::string>(active.begin(), active.end()));
     }
     if (session.files) {
@@ -2800,6 +2801,7 @@ int run(const Options& cli_options) {
     session.turn_save_dir = turn_dir(comfort);
     session.overlays = comfort.overlays;
     session.comforts = comfort.comforts;
+    session.ship_initiative = comfort.ship_initiative;
     session.language = options.language.value_or(comfort.language);
     session.last_rules_classic = comfort.last_rules_classic;
     session.last_rules_remake = comfort.last_rules_remake;
@@ -3092,6 +3094,7 @@ int run(const Options& cli_options) {
         session.turn_save_dir = turn_dir(comfort);
         session.overlays = comfort.overlays;
         session.comforts = comfort.comforts;
+        session.ship_initiative = comfort.ship_initiative;
         if (final && !settings_file.empty()) {
             if (const std::string err = save_settings(settings_file, stored); !err.empty()) {
                 report_error(err);

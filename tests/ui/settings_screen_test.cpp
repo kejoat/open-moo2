@@ -238,6 +238,13 @@ TEST_CASE("settings: every switch of the comforts and of the further overlays ha
     CHECK(f.last == fresh);
 }
 
+TEST_CASE("settings: ship initiative has a row (#228)", "[ui][settings]") {
+    Fixture f;
+    CHECK_FALSE(f.screen.values().ship_initiative);
+    f.click(middle(ui::settings_line_rect(f.line_of("Ship initiative"))));
+    CHECK(f.last.ship_initiative);
+}
+
 TEST_CASE("settings: the number of auto-save files stays in its range", "[ui][settings][comforts]") {
     ComfortSettings v;
     const ui::SettingRow& row = row_named("Auto-save files to keep");

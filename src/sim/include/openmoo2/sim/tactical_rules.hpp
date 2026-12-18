@@ -57,6 +57,12 @@ struct TacticalOptions {
     // fix.combat.immobile_ship_end: at the end of a battle all holding beams let go, and a ship without combat speed
     // keeps its drive points; without it a loop guard ends the original's endless loop (docs/re/original-bugs.md L10).
     bool immobile_ship_end = false;
+    // opt.tech.cloak_expires_for_all_players: with the ship initiative option the update at the end of a turn (cloaks
+    // that wear off or come back, used shots, point-defence range) covers the ships of every side, not only player 0's.
+    bool initiative_updates_all_sides = false;
+    // opt.combat.special_destroys_with_initiative: with the ship initiative option the ships held by the weapon of
+    // Combat::vortex_turn count their turns and are destroyed, as without the option.
+    bool initiative_vortex_counts = false;
 };
 [[nodiscard]] TacticalOptions tactical_options_from(const std::vector<std::string>& enabled);
 
@@ -80,7 +86,7 @@ struct TacticalSettings {
     int impact_warning = 0;  // the missile impact test of a move
     int shields = 0;         // the shield pictures (screen only, kept in a word the rules leave alone)
     int grid = 0;            // the grid lines (screen only)
-    int initiative = 0;      // the ship initiative option (its round loop is not modelled)
+    int initiative = 0;      // the ship initiative option (docs/re/tactical-ai.md section 19)
 };
 
 }  // namespace openmoo2::sim

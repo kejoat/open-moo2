@@ -63,17 +63,24 @@ TEST_CASE("rule options: the built-in registry is well formed, stubs refuse", "[
                                                      "fix.ui.no_last_race_button_multiplayer",
                                                      "fix.ui.race_selection_custom_button",
                                                      "fix.ui.redraw_bounds_checks"};
+    // ... and the one rule change the owner wants on (open-decisions 0.1 item 3).
+    std::vector<std::string> remake_recommended = implemented_fixes;
+    remake_recommended.emplace_back("opt.combat.special_destroys_with_initiative");
+    std::sort(remake_recommended.begin(), remake_recommended.end());
     for (const auto& d : reg) {
         const bool listed =
             std::find(implemented_fixes.begin(), implemented_fixes.end(), d.id) != implemented_fixes.end();
         CHECK((d.implemented ==
-               (listed || d.id.starts_with("opt.galaxy.") || d.id == "opt.view.cloaked_ships_stay_hidden")));
+               (listed || d.id.starts_with("opt.galaxy.") || d.id == "opt.view.cloaked_ships_stay_hidden" ||
+                d.id == "opt.tech.cloak_expires_for_all_players" ||
+                d.id == "opt.combat.special_destroys_with_initiative")));
     }
     for (const RuleMode m : {RuleMode::classic, RuleMode::remake}) {
         CHECK(preset_options(reg, m, RulePreset::none).empty());
-        // Classic "Recommended": the fixes without a gameplay change; Remake "Recommended": every implemented fix.
+        // Classic "Recommended": the fixes without a gameplay change; Remake "Recommended": every implemented fix and
+        // that option.
         CHECK(preset_options(reg, m, RulePreset::recommended) ==
-              (m == RuleMode::classic ? recommended_fixes : implemented_fixes));
+              (m == RuleMode::classic ? recommended_fixes : remake_recommended));
         CHECK(validate_rule_options(reg, m, implemented_fixes));
         const auto r = validate_rule_options(reg, m, {"fix.combat.damage_quirks"});
         REQUIRE_FALSE(r);
@@ -88,8 +95,12 @@ TEST_CASE("rule options: the built-in registry is well formed, stubs refuse", "[
     // opt.view.cloaked_ships_stay_hidden: an optional Remake rule change, off by default (in no preset).
     CHECK(validate_rule_options(reg, RuleMode::remake, {"opt.view.cloaked_ships_stay_hidden"}));
     CHECK(find_rule_option(reg, "opt.view.cloaked_ships_stay_hidden")->recommended == false);
-    // opt.tech.cloak_expires_for_all_players needs the ship initiative round loop (not modelled): still a stub.
-    CHECK_FALSE(validate_rule_options(reg, RuleMode::remake, {"opt.tech.cloak_expires_for_all_players"}));
+    // The two changes of battles with ship initiative (docs/re/tactical-ai.md section 18).
+    CHECK(validate_rule_options(
+        reg, RuleMode::remake,
+        {"opt.combat.special_destroys_with_initiative", "opt.tech.cloak_expires_for_all_players"}));
+    CHECK_FALSE(validate_rule_options(reg, RuleMode::classic, {"opt.combat.special_destroys_with_initiative"}));
+    CHECK_FALSE(validate_rule_options(reg, RuleMode::classic, {"opt.tech.cloak_expires_for_all_players"}));
     // Rule changes are not offered in Classic.
     CHECK(validate_rule_options(reg, RuleMode::classic, {"opt.view.cloaked_ships_stay_hidden"})
               .error()
