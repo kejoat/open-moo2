@@ -43,6 +43,7 @@ T_WEAPONS, T_SHIELDS, T_COMPUTERS = 0x177803, 0x1776A1, 0x177DEC
 T_RANGE_HIT, T_RANGE_DMG, T_CREW = 0x175855, 0x175867, 0x17516E
 T_COMPONENTS, P_SHIPTAB, P_COLONIES = 0x176F0C, 0x18FF9C, 0x18AB18
 N_SHIPS, N_MISSILES, N_PLAYERS, N_LEADERS = 12, 8, 8, 67
+Q_FRONT = 0x40                      # zero bytes before the auto-resolve table: the original may hit its record -1
 
 F_DISTANCE = 0x134637
 F_RANGE_TO_HIT, F_BEAM_MODS, F_BEAM_FIRE, F_FACING = 0x39406, 0x39434, 0x394F7, 0x39DE0
@@ -94,7 +95,8 @@ class World:
         self.missiles = self.o.alloc(n_missiles * C.MISSILE_REC)
         self.players = self.o.alloc(N_PLAYERS * C.PLAYER_REC)
         self.leaders = self.o.alloc(N_LEADERS * C.LEADER_REC)
-        self.qships = self.o.alloc(N_SHIPS * C.QSHIP_REC)
+        self.q_front = self.o.alloc(Q_FRONT + N_SHIPS * C.QSHIP_REC)
+        self.qships = self.q_front + Q_FRONT
         self.shiptab = self.o.alloc(12 * 0x81)
         self.colonies = self.o.alloc(4 * 0x169)
         self.o.w32(P_SHIPTAB, self.shiptab)
@@ -118,6 +120,7 @@ class World:
         o.write(self.missiles, b.missile_buf)
         o.write(self.players, b.player_buf)
         o.write(self.leaders, b.leader_buf)
+        o.write(self.q_front, bytes(Q_FRONT))
         o.write(self.qships, b.q_buf)
         o.write(self.shiptab, b.ship_tab)
         o.write(self.colonies, b.colony_tab)
@@ -1073,6 +1076,12 @@ def _prep_rounds(rng: random.Random, b: C.Battle) -> None:
             q.beam_weapon = q.missile_weapon = 0
         if rng.random() < 0.5:
             q.special_weapon = q.bomb_weapon = 0
+    if rng.random() < 0.05:                       # every ship comes worn out: no strongest enemy for the colony
+        b.colony_flags |= 4
+        b.q[0].state = 0
+        for q in b.q[1:]:
+            q.hit_points = rng.randrange(1, 300)
+            q.damage = q.hit_points + rng.randrange(0, 200)
 
 
 def check_auto_rounds(w: World, n: int, rng: random.Random):

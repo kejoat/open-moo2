@@ -39,6 +39,9 @@ struct CombatRules {
     RuleMatrix<7, 3> ground_armour{};                  // by level: technology, two stat bytes
     RuleMatrix<6, 3> ground_rifle{};
     RuleMatrix<2, 3> ground_shield{};
+    // Fixes of the game's rule options, not read from files (false = the original 1.31 behaviour)
+    bool fix_damage_quirks = false;                  // fix.combat.damage_quirks
+    bool fix_out_of_range_shot = false;              // fix.combat.out_of_range_reads
     std::array<std::int32_t, 6> ground_no_player{};  // armour a, b, rifle a, b, shield a, b of a side that is no player
 
     [[nodiscard]] CombatWeapon weapon(std::int32_t id) const noexcept {

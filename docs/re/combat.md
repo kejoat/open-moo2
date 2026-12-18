@@ -708,9 +708,11 @@ missile defence, beam defence, beam attack, beam and missile damage bonus percen
   starts with a ship that may have died in the earlier one. After each round dead records are counted off. Result =
   attacker count - defender count (after 50 rounds: 0 if no defender is left, else -1). The defender count starts as
   records - attackers, minus 1 when the colony has no defence bit set. The colony record is not counted among the dead
-  until its defences are gone (below). A colony with defence bit 4 may find **no living enemy** for the 4 strongest-target
-  hits while the plain target routine returned the colony slot: the original then hits the record before the table (a
-  fault in the oracle; our model raises).
+  until its defences are gone (below). A colony with defence bit 4 may find **no strongest enemy** (-1) for the
+  4 hits although the plain target routine gave one: when every living enemy came with at least as much damage (+0x1F, from
+  an earlier battle) as this battle gives it hit points. Such a ship lives until something hits it. The four hits then go to
+  the memory before the table and are lost, without a draw, and the turn goes on with a new plain target
+  (oracle-verified 2026-12-19; `fix.combat.out_of_range_reads` gives the hits to the plain target).
 - **Colony damage after every round** (0x423f6, oracle-verified): while the colony record is alive (state 0 or 1) and its
   damage / 40 is positive, the standing defences go in the order bits 4, 1, 2, 8: the colony routine at 0x145ea removes
   the building and returns its strength S (it returns the caller's ECX, which holds 40 at every call: S is always 40,
@@ -791,7 +793,7 @@ never counts a vortex victim down there; both are Remake options, [`tactical-ai.
 - The fighter speed and fighter attack read the owner's player record without a range check (an owner of -1 reads the
   record before the array); the stack hit loop never ends for a unit with 0 hit points.
 - Loading an auto-resolve side keeps the component maxima across ships (section 9); a side whose owner byte is 255
-  reads the player record before the table; a colony with defence bit 4 can damage record -1 (section 9).
+  reads the player record before the table; the hits of a colony with defence bit 4 can go to record -1 and are lost (section 9).
 - The planet slot with defences standing takes the hit against the **barrier** into the structure total only; the shield
   is used only when the defences are gone (section 7a). The weapon routine for a slot at the planet adds the low 16 bits
   of the damage stored back (the upper half of the roll stays).

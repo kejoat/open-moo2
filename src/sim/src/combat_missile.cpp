@@ -55,8 +55,9 @@ int Combat::fleet_pilot_bonus(int owner) const {
     return best;
 }
 
-int Combat::missile_dcv(int weapon, int owner) const {
-    int v = missile_speed(weapon, 0, owner) * 5;
+int Combat::missile_dcv(int weapon, int owner, int mods) const {
+    // the original asks for the speed without the stack's modifiers: a faster stack is no harder to hit
+    int v = missile_speed(weapon, r_.fix_damage_quirks ? mods : 0, owner) * 5;
     int bonus = 0;
     if (r_.weapon(weapon).kind == 4) {
         bonus = fleet_pilot_bonus(owner);

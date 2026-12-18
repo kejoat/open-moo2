@@ -11,7 +11,7 @@ namespace openmoo2::sim {
 
 Combat::Combat(CombatState& state, const CombatRules& rules) : s_(state), r_(rules) {
     // The defaults of the two hooks that are rules of this file (the tests replace them with stand-ins).
-    hooks.missile_defence = [this](int weapon, int owner) { return missile_dcv(weapon, owner); };
+    hooks.missile_defence = [this](int weapon, int owner, int mods) { return missile_dcv(weapon, owner, mods); };
     hooks.missile_damage = [this](int m, int dmg, int, int) { return missile_hit(m, dmg); };
     hooks.capture = [this](int ship, int target, int boarders, int x, int y) {
         resolve_capture(ship, target, boarders, x, y);

@@ -168,7 +168,7 @@ struct CombatHooks {
     std::function<std::pair<int, int>(int, int, int)> planet_damage = [](int dmg, int, int) {
         return std::pair<int, int>{dmg, 0};
     };  // -> (damage, result flags)
-    std::function<int(int, int)> missile_defence;           // default: the rule (see Combat)
+    std::function<int(int, int, int)> missile_defence;      // (weapon, owner, mods), default: the rule (see Combat)
     std::function<int(int, int, int, int)> missile_damage;  // (stack, dmg, mods, wflags), default rule
     std::function<int(int)> target_alive = [](int) { return 1; };
     std::function<void(int, int, int, int)> final_fire = [](int, int, int, int) {};  // (target, x, y, stack)
@@ -279,7 +279,7 @@ public:
     // ---- missiles and fighters (section 7) ----
     [[nodiscard]] int missile_speed(int weapon, int mods, int owner) const;
     [[nodiscard]] int fleet_pilot_bonus(int owner) const;
-    [[nodiscard]] int missile_dcv(int weapon, int owner) const;
+    [[nodiscard]] int missile_dcv(int weapon, int owner, int mods) const;
     [[nodiscard]] int fighter_attack(int owner) const;
     // Hit points of one unit; nothing for an id the original leaves to the caller's register (not modelled).
     [[nodiscard]] std::optional<int> missile_hits(int weapon, int owner, int mods) const;

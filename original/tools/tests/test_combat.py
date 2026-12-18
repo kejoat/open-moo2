@@ -178,6 +178,19 @@ class PlanetAndRounds(unittest.TestCase):
         self.assertEqual(b.q_rounds(5), 1)                # attacker 1, defender 0 after the round
         self.assertEqual((b.turn, b.q[2].state), (1, 2))
 
+    def test_battery_hits_are_lost_without_a_strongest_enemy(self):
+        b = battle(3)
+        b.count, b.attacker_count, b.attacker_player, b.colony_flags, b.turn = 2, 1, 0, 4, 49
+        b.colony_slot = 0
+        b.remove_building = lambda colony, kind: 40
+        for i, q in enumerate(b.q):
+            q.owner, q.state, q.hit_points, q.damage, q.shield = 1 - i % 2, 0, 1000, 0, 0
+            q.missile_weapon = q.beam_weapon = q.special_weapon = q.bomb_weapon = 0
+        b.q[1].hit_points, b.q[1].damage = 50, 60         # came worn out, but nothing has hit it yet
+        self.assertEqual(b.q_target_strongest(0), -1)
+        self.assertEqual(b.q_rounds(100), -1)             # both sides are left after round 50
+        self.assertEqual((b.q[1].damage, b.q[1].state), (60, 0))
+
     def test_planet_hit_through_defences(self):
         b = battle(3)
         P = b.ships[0]

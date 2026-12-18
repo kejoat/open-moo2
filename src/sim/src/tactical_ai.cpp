@@ -243,7 +243,8 @@ int TacticalBattle::expected_beam_damage(int a, int k, int t, int units, int rng
         const int att = S.i16(a, sf::beam_attack);
         if (is_stack != 0) {
             const RecordTable& K = stacks();
-            diff = att - s16(c_.missile_dcv(K.i16(t, mf::weapon), S.u8(K.i16(t, mf::ship), sf::owner)));
+            diff = att -
+                   s16(c_.missile_dcv(K.i16(t, mf::weapon), S.u8(K.i16(t, mf::ship), sf::owner), K.u16(t, mf::mods)));
         } else {
             diff = att - S.i16(t, sf::beam_defence);
         }
@@ -735,7 +736,8 @@ int TacticalBattle::avg_kills(int e, int c, int n, int w, int& left, int k) {
     if (w_kind(w) == 2) {
         return 0;
     }
-    std::int64_t x = 40 - range_word(rng) + s16(c_.missile_dcv(w, enemy)) - S.i16(e, sf::beam_attack);
+    std::int64_t x = 40 - range_word(rng) + s16(c_.missile_dcv(w, enemy, k > -1 ? stacks().u16(k, mf::mods) : 0)) -
+                     S.i16(e, sf::beam_attack);
     if (x >= 95) {
         x = 95;
     }
