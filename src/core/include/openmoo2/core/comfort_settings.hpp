@@ -95,8 +95,8 @@ struct ComfortSettings {
     // The original's game setting (1.3 and later): in a tactical battle the ships of both sides act in one turn, in
     // falling initiative. Off in a fresh install, as in the original; both modes have it.
     bool ship_initiative = false;
-    OverlaySettings overlays{};         // Modern: information layers on the original screens (off = original look)
-    ComfortFeatures comforts{};         // Modern: keys, quick save, warnings, wheel, tooltips (#234)
+    OverlaySettings overlays{};  // Modern: information layers on the original screens (off = original look)
+    ComfortFeatures comforts{};  // Modern: keys, quick save, warnings, wheel, tooltips (#234)
     Widescreen widescreen = Widescreen::crisp;
     // The rule options of the player's last new game, per mode (sorted ids; an empty list = "None"), offered again in
     // the next Rules window (open-decisions A1). Unset = never chosen: the mode's default preset. This only

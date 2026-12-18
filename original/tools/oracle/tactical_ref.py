@@ -41,10 +41,11 @@ RND = 0x1247A0
 BEAM_EFFECT, BEAM_EFFECT_END = 0xA8197, 0xA902A      # its draws are taken back at its end
 COMBAT_PTR, MISSILE_PTR, REC = 0x18A864, 0x18AB14, 0x139
 # routines replaced by no-ops (Ghidra VA: role); none of them draws from the main random stream or changes a record.
-# The beam effect is not one of them: see skip_ship_beams.
+# The beam effect is not one of them (see skip_ship_beams), nor is the screen rebuild 0x2C601: it fills the move grid
+# again. What the rebuild draws is in REBUILD_DRAWS: Ghidra VA -> bytes of stack arguments.
 NOOP = {
     0x2F4EE: 'combat screen draw', 0x2C6BA: 'full combat screen redraw', 0x2C555: 'screen refresh',
-    0x2C601: 'full screen refresh', 0x2E2CD: 'weapon list panel', 0x3459E: 'systems panel', 0x1077D: 'page toggle',
+    0x2E2CD: 'weapon list panel', 0x3459E: 'systems panel', 0x1077D: 'page toggle',
     0x124D41: 'page off', 0xFE8BE: 'frame update', 0x1191CA: 'redraw callback', 0x112399: 'play a sound',
     0x147D7: 'play a sound effect', 0xADCFF: 'engine sound start', 0xADD24: 'engine sound end',
     0x12A478: 'picture draw (only the header of a picture is loaded)', 0x46F42: 'mouse pictures', 0x29616: 'AUTO toggle (no input: AUTO stays on)',
@@ -55,6 +56,7 @@ NOOP = {
 }
 
 
+REBUILD_DRAWS = {0x124D7A: 0, 0x2E98D: 0, 0x128EDE: 8, 0x136A2F: 8}
 DAMAGE_NUMBERS_DONE = 0xA929A   # "all damage numbers drawn?": with the drawing replaced the queue never empties: answers 1
 TIMER_READ = 0x1484CE            # the time of day through DOS: answers 0 (see TacticalRef._timer)
 PICTURE_LOAD = 0x127C27          # loads an LBX picture into a buffer: replaced by a header-only stand-in (see below)
@@ -113,6 +115,8 @@ class TacticalRef:
             o.uc.hook_add(UC_HOOK_CODE, self._on_beam, va == BEAM_EFFECT, va + DC, va + DC)
         for va in NOOP:
             o.replace(va + DC, lambda o, r: 0)
+        for va, pop in REBUILD_DRAWS.items():
+            o.replace(va + DC, lambda o, r: 0, pop)
         self.data = install_dir()
         self._lbx: dict[str, object] = {}
         o.replace(PICTURE_LOAD + DC, self._picture_header)
