@@ -27,6 +27,9 @@ struct StarSight {
     NameTone name_tone = NameTone::hidden;
     std::uint8_t owner_colour = 0;  // empire colour number for NameTone::owner
     bool explored = false;          // the viewer has visited the star (the fleet panel's readouts)
+    // The star at the other end of a wormhole whose line the map draws from this star (docs/re/galaxy-map.md
+    // "Wormhole lines"): the viewer has explored this star or sees everything. kNoStar = no line.
+    std::uint16_t wormhole_to = 0xFFFF;
 };
 
 // Where a fleet's icon goes (docs/re/galaxy-map.md "Fleets"). The numbers are the original's icon-slot numbers.
@@ -56,6 +59,11 @@ struct FleetSight {
     // Movement line (docs/re/galaxy-map.md "Movement lines"): the star it runs to, kNoStar when the viewer sees none.
     std::uint16_t line_to = kNoStar;
     std::int16_t eta = -1;  // turns left shown as the "eta" text next to the line; -1 = no text (fleet not in transit)
+    // The same for the fleet's own course whether or not the viewer sees its line: the map draws it while the fleet is
+    // the selected one (its panel is open), docs/re/galaxy-map.md "Movement lines".
+    std::uint16_t route_to = kNoStar;
+    std::int16_t route_eta = -1;
+    bool selected = false;  // set by the map screen while the fleet's panel is open
     // The ships of the fleet that the viewer sees, as indexes into `GameState::ships` (table order): the fleets screen
     // lists them (docs/re/fleets-screen.md).
     std::vector<std::uint16_t> members{};

@@ -295,6 +295,79 @@ TEST_CASE("galaxy map: fleet icons at a star, in the slots and in transit", "[ui
     CHECK(px.at({218, 219}) == 0);
 }
 
+TEST_CASE("galaxy map: a wormhole line joins the two stars in colour 4, under the stars (#222)", "[ui][galaxy]") {
+    content::DataFiles files(test::make_galaxy_data("openmoo2-galaxy-wormhole"));
+    ui::Assets assets(files);
+    sim::GalaxyView view;
+    view.width = 759;
+    view.height = 600;
+    // screen (121, 121) and (221, 221) at scale 15: a 45 degree line
+    view.stars.push_back({.x = 150, .y = 150, .size = 0, .spectral = sim::StarClass::yellow, .wormhole_to = 1});
+    view.stars.push_back({.x = 300, .y = 300, .size = 0, .spectral = sim::StarClass::yellow});
+    auto art = ui::load_galaxy_map_art(assets, view);
+    REQUIRE(art);
+    ui::Surface s;
+    ui::draw_galaxy_map(s, **art, view, ui::MapViewport::whole_galaxy(15, 1));
+    CHECK(s.pixels().at({171, 171}) == 4);
+    CHECK(s.pixels().at({190, 190}) == 4);
+    CHECK(s.pixels().at({171, 172}) == 0);
+    CHECK(s.pixels().at({121, 121}) != 4);  // the star sprite is on top
+    // without the wormhole nothing is drawn
+    view.stars[0].wormhole_to = sim::kNoStar;
+    ui::Surface t;
+    ui::draw_galaxy_map(t, **art, view, ui::MapViewport::whole_galaxy(15, 1));
+    CHECK(t.pixels().at({171, 171}) == 0);
+}
+
+TEST_CASE("galaxy map: the selected fleet shows its course, the others only what the viewer sees (#222)",
+          "[ui][galaxy][fleets]") {
+    content::DataFiles files(test::make_galaxy_data("openmoo2-galaxy-selected"));
+    ui::Assets assets(files);
+    sim::GalaxyView view;
+    view.width = 759;
+    view.height = 600;
+    view.stars.push_back({.x = 150, .y = 150, .size = 0, .spectral = sim::StarClass::yellow});
+    view.stars.push_back({.x = 300, .y = 300, .size = 0, .spectral = sim::StarClass::yellow});
+    // a foreign fleet in transit between them, heading for star 1: the line is hidden, the course is known
+    view.fleets.push_back({.owner = 2,
+                           .picture = 2,
+                           .spot = sim::FleetSpot::in_transit,
+                           .x = 225,
+                           .y = 225,
+                           .route_to = 1,
+                           .route_eta = 3});
+    // The art of a view without courses: the synthetic data has no text table for the "eta" texts.
+    sim::GalaxyView plain = view;
+    plain.fleets[0].route_to = sim::kNoStar;
+    auto art = ui::load_galaxy_map_art(assets, plain);
+    REQUIRE(art);
+    const auto count_line = [&](const sim::GalaxyView& v) {
+        ui::Surface s;
+        ui::draw_galaxy_map(s, **art, v, ui::MapViewport::whole_galaxy(15, 1));
+        int n = 0;
+        for (std::int32_t y = 22; y < 421; ++y) {
+            for (std::int32_t x = 22; x < 527; ++x) {
+                const std::uint8_t c = s.pixels().at({x, y});
+                n += (c == 73 || c == 74 || c == 77 || c == 79) ? 1 : 0;
+            }
+        }
+        return n;
+    };
+    CHECK(count_line(view) == 0);
+    view.fleets[0].selected = true;
+    CHECK(count_line(view) > 20);  // the foreign pattern from the icon to the star
+    // the screen sets the flag on the fleet whose panel is open, and keeps it when the view is replaced
+    view.fleets[0].selected = false;
+    ui::GalaxyMapScreen screen(view, ui::MapViewport::whole_galaxy(15, 1), *art);
+    CHECK_FALSE(screen.view().fleets[0].selected);
+    screen.set_selected_fleet(0);
+    CHECK(screen.view().fleets[0].selected);
+    screen.set_view(view);
+    CHECK(screen.view().fleets[0].selected);
+    screen.set_selected_fleet(std::nullopt);
+    CHECK_FALSE(screen.view().fleets[0].selected);
+}
+
 TEST_CASE("galaxy map: the first fleet is on top, icons are cut by the map window", "[ui][galaxy][fleets]") {
     content::DataFiles files(test::make_galaxy_data("openmoo2-galaxy-fleets-order"));
     ui::Assets assets(files);

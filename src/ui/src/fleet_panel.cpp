@@ -185,8 +185,13 @@ Expected<std::shared_ptr<const FleetPanelArt>, std::string> load_fleet_panel_art
             art->ships[entry] = load(kShips, entry);
         }
     }
+    // The panel loads the colour block of the fleet's owner into the ship colours (192..239): a foreign fleet's
+    // pictures are drawn in the owner's colours, not the viewer's (verified 2026-12-18, issue #222). Fleets of
+    // owners that are not empires keep the viewer's block.
+    const std::uint8_t palette_colour =
+        view.owner < 8 && !view.ships.empty() ? view.ships.front().colour : viewer_colour;
     if (auto pic =
-            assets.picture(kShips, static_cast<std::size_t>(viewer_colour) * kShipsPerColour + kShipPaletteEntry)) {
+            assets.picture(kShips, static_cast<std::size_t>(palette_colour) * kShipsPerColour + kShipPaletteEntry)) {
         art->ship_palette = (*pic)->palette;
     }
     if (auto fonts = assets.fonts()) {
@@ -413,10 +418,17 @@ void FleetPanel::hover(std::optional<std::size_t> star) {
     }
 }
 
+Transition FleetPanel::close() {
+    if (hooks_.closed) {
+        hooks_.closed();
+    }
+    return Transition::pop();
+}
+
 Transition FleetPanel::handle(const InputEvent& event) {
     if (event.type == InputEvent::Type::key_down && event.key == Key::escape) {
         hover(std::nullopt);
-        return Transition::pop();
+        return close();
     }
     const auto in_box = [&](render::Point p) { return layout_.box.contains(p); };
     if (event.type == InputEvent::Type::mouse_move) {
@@ -431,7 +443,7 @@ Transition FleetPanel::handle(const InputEvent& event) {
                 if (layout_.button(k).contains(p)) {
                     if (layout_.buttons[k] == PanelButton::close) {
                         hover(std::nullopt);
-                        return Transition::pop();
+                        return close();
                     }
                     OPENMOO2_LOG_INFO("ui", "fleet panel: this button is not implemented yet");
                     return Transition::stay();
@@ -478,7 +490,7 @@ Transition FleetPanel::handle(const InputEvent& event) {
                     hooks_.set_line(TripLineKind::none, 0);
                 }
                 if (!next) {
-                    return Transition::pop();
+                    return close();
                 }
                 set_view(std::move(*next));
             } else if (plan_ && hooks_.message) {

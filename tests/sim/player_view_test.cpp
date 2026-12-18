@@ -264,6 +264,44 @@ TEST_CASE("fleets: movement line and eta of own and foreign fleets (#113)", "[si
     CHECK(of(4, false).line_to == sim::kNoStar);
 }
 
+// Wormhole lines (docs/re/galaxy-map.md "Wormhole lines", #222): a star shows its wormhole when the viewer has explored
+// that star or sees everything.
+TEST_CASE("player view: a wormhole line needs an explored end, the lore flag or the all-seeing flag", "[sim][view]") {
+    sim::GameState g;
+    g.empires = {{.colour = 4, .known = 0b001}};
+    g.galaxy.stars.push_back({.name = "a", .explored_by = 0b001, .wormhole = 2});
+    g.galaxy.stars.push_back({.name = "b", .explored_by = 0, .wormhole = 3});
+    g.galaxy.stars.push_back({.name = "c", .explored_by = 0, .wormhole = 0});
+    g.galaxy.stars.push_back({.name = "d", .explored_by = 0b001, .wormhole = 0xFF});  // no wormhole
+    g.galaxy.stars.push_back({.name = "e", .explored_by = 0b001, .wormhole = 200});   // partner outside the table
+    sim::GalaxyView v = sim::galaxy_view(g, 0);
+    CHECK(v.stars[0].wormhole_to == 2);
+    CHECK(v.stars[1].wormhole_to == sim::kNoStar);  // not explored: the other end's own line is not drawn either
+    CHECK(v.stars[2].wormhole_to == sim::kNoStar);
+    CHECK(v.stars[3].wormhole_to == sim::kNoStar);
+    CHECK(v.stars[4].wormhole_to == sim::kNoStar);
+    g.empires[0].galactic_lore = true;
+    v = sim::galaxy_view(g, 0);
+    CHECK(v.stars[1].wormhole_to == 3);
+    CHECK(v.stars[2].wormhole_to == 0);
+    g.empires[0].galactic_lore = false;
+    g.empires[0].all_seeing = true;
+    CHECK(sim::galaxy_view(g, 0).stars[2].wormhole_to == 0);
+}
+
+// #222: a foreign fleet's course is known to the view whether or not its line is drawn (the selected fleet shows it).
+TEST_CASE("fleets: the course of a foreign fleet is kept although its line is hidden (#222)", "[sim][view][fleets]") {
+    sim::GameState g = fleet_state();
+    g.empires[0].all_seeing = true;
+    g.ships = {{.owner = 2, .mode = 1, .star_or_trip = 501, .x = 130, .y = 70, .trip_turns_left = 2}};
+    const sim::GalaxyView v = sim::galaxy_view(g, 0);
+    REQUIRE(v.fleets.size() == 1);
+    CHECK(v.fleets[0].line_to == sim::kNoStar);  // no colony of the viewer and no outpost at the destination
+    CHECK(v.fleets[0].route_to == 1);
+    CHECK(v.fleets[0].route_eta == 2);
+    CHECK_FALSE(v.fleets[0].selected);
+}
+
 // #130: the original's icon list is sorted by slot with an unstable sort; this is the order it produced for 19 icons
 // (ids = ship numbers) in a capture with a crowded home star.
 TEST_CASE("fleets: the icon list is sorted like the original's sort (#130)", "[sim][view][fleets]") {

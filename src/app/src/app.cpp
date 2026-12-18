@@ -1037,6 +1037,9 @@ ui::Transition open_fleet_panel(Session& session, const std::string& name, ui::G
                               ? std::nullopt
                               : std::optional<ui::TripLine>{ui::TripLine{icon, star, kind == ui::TripLineKind::green}});
     };
+    // While the panel is open its fleet is the map's selected one: the map draws its course.
+    map.set_selected_fleet(icon);
+    hooks.closed = [&map]() { map.set_selected_fleet(std::nullopt); };
     hooks.message = [](std::string text) { OPENMOO2_LOG_INFO("app", "fleet panel: order refused: {}", text); };
     hooks.order = [&session, &map, name](const std::vector<std::uint16_t>& ships, std::size_t star,
                                          std::optional<std::uint16_t> remaining) -> std::optional<sim::FleetPanelView> {

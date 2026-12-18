@@ -424,10 +424,14 @@ std::vector<FleetSight> fleet_sights(const GameState& state, PlayerId viewer, co
             continue;  // a star number outside the table: nothing to attach the icon to
         }
         const std::uint16_t dest = heading_for(state, head);
-        if (dest != kNoStar && line_visible(state, viewer, head, dest)) {
-            f.line_to = dest;
+        if (dest != kNoStar) {
+            f.route_to = dest;
             if (head.star_or_trip < kOrderedBase) {
-                f.eta = head.trip_turns_left;
+                f.route_eta = head.trip_turns_left;
+            }
+            if (line_visible(state, viewer, head, dest)) {
+                f.line_to = f.route_to;
+                f.eta = f.route_eta;
             }
         }
         out.push_back(f);
@@ -490,6 +494,9 @@ GalaxyView galaxy_view(const GameState& state, PlayerId viewer, const ViewOption
         // An owner's colour needs a colony of the viewer or of an empire it has met; otherwise an explored star shows
         // its name in the plain colour (verified with save variants 2026-12-15, issues #74 and #91).
         sight.explored = viewer < kMaxPlayers && ((s.explored_by >> viewer) & 1U) != 0;
+        if (s.wormhole < state.galaxy.stars.size() && (sight.explored || me.all_seeing || me.galactic_lore)) {
+            sight.wormhole_to = s.wormhole;
+        }
         const std::uint8_t owner = visible_owner(s, me, viewer);
         if (owner < state.empires.size()) {
             sight.name_tone = NameTone::owner;

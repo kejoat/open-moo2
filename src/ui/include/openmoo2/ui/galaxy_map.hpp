@@ -3,9 +3,9 @@
 #pragma once
 // The galaxy map, read-only (issue #61, milestone M3), Classic presentation: the original's static layers drawn in the
 // original's order and with its clipping (docs/re/galaxy-map.md, verified pixel for pixel against DOSBox captures
-// 2026-12-13): starfield, frame, nebulae, star names, black holes, stars, fleet icons (#108). Not drawn yet: wormhole
-// lines, the small icons beside stars, the selection blink of a fleet, the texts and buttons of the panels, the mouse
-// cursor, star twinkling and the black-hole animation. Movement lines and "eta" texts of fleets are drawn (#113).
+// 2026-12-13): starfield, frame, nebulae, wormhole lines, star names, black holes, stars, fleet icons (#108, #222). Not
+// drawn yet: the small icons beside stars, the selection blink of a fleet, the texts and buttons of the panels, the
+// mouse cursor, star twinkling and the black-hole animation. Movement lines and "eta" texts of fleets are drawn (#113).
 #include <array>
 #include <cstddef>
 #include <cstdint>
@@ -213,13 +213,28 @@ public:
     [[nodiscard]] std::optional<std::size_t> icon_at(render::Point at) const;
     [[nodiscard]] const sim::GalaxyView& view() const noexcept { return view_; }
     // Replaces the galaxy view after an order changed the ships.
-    void set_view(sim::GalaxyView view) { view_ = std::move(view); }
+    void set_view(sim::GalaxyView view) {
+        view_ = std::move(view);
+        apply_selection();
+    }
+    // The fleet whose panel is open (a number into the view's fleet list): its course is drawn although the viewer
+    // would not see it otherwise (docs/re/galaxy-map.md "Movement lines"). nullopt clears the selection.
+    void set_selected_fleet(std::optional<std::size_t> icon) {
+        selected_ = icon;
+        apply_selection();
+    }
     void set_trip_line(std::optional<TripLine> line) { trip_ = line; }
 
 private:
     IconHit icon_hit_{};
     FleetHandler fleet_handler_{};
     std::optional<TripLine> trip_{};
+    std::optional<std::size_t> selected_{};
+    void apply_selection() {
+        for (std::size_t i = 0; i < view_.fleets.size(); ++i) {
+            view_.fleets[i].selected = selected_ && *selected_ == i;
+        }
+    }
     StartPrompt start_prompt_{};
     StarHandler star_handler_{};
     ColoniesHandler colonies_handler_{};

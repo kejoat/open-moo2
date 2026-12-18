@@ -10,9 +10,9 @@
 // eight, for captures whose phase was not recorded). view/parallax: the map state the capture shows (default: what the
 // original shows after loading the save). ignore: rectangles with things the remake does not draw yet that depend on
 // the save (star names, fleets, the mouse pointer). textonly=1: only the pixels the star names change (ours drawn with
-// and without names) are compared, for captures with things not drawn yet all over the map (wormhole lines of explored
-// stars). Otherwise every other pixel of the 640x480 screen must be equal, except the panel readouts and buttons listed
-// below.
+// and without names) are compared, for captures with things not drawn yet all over the map (the older captures with
+// wormhole lines; the lines are drawn since #222). Otherwise every other pixel of the 640x480 screen must be equal,
+// except the panel readouts and buttons listed below.
 #include <catch2/catch_test_macros.hpp>
 #include <fstream>
 #include <iterator>

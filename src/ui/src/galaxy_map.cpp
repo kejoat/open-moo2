@@ -64,6 +64,8 @@ constexpr std::int32_t kStarSpriteWidths[6] = {33, 29, 25, 23, 21, 17};
 // Patterns of the movement lines (docs/re/galaxy-map.md "Movement lines"): the viewer's own fleets, all others.
 constexpr render::LinePattern kOwnLinePattern = {110, 111, 114, 116, 116, 114, 111, 110};
 constexpr render::LinePattern kForeignLinePattern = {73, 74, 77, 79, 79, 77, 74, 73};
+// Wormhole lines are solid, in palette index 4 (docs/re/galaxy-map.md "Wormhole lines").
+constexpr render::LinePattern kWormholePattern = {4, 4, 4, 4, 4, 4, 4, 4};
 
 // The text format has one "%d" for the turns left.
 std::string format_eta(const std::string& format, std::int32_t turns) {
@@ -178,6 +180,19 @@ void draw_fleets(Surface& surface, const GalaxyMapArt& art, const sim::GalaxyVie
     }
 }
 
+// Wormhole lines (docs/re/galaxy-map.md "Wormhole lines"): from every star that shows its wormhole to the star at the
+// other end, in star-table order, so a pair whose ends are both shown is drawn twice (the same pixels).
+void draw_wormhole_lines(Surface& surface, const sim::GalaxyView& view, const MapViewport& viewport) {
+    for (const sim::StarSight& s : view.stars) {
+        if (s.wormhole_to >= view.stars.size()) {
+            continue;
+        }
+        const sim::StarSight& partner = view.stars[s.wormhole_to];
+        render::draw_pattern_line(surface.pixels(), viewport.to_screen(s.x, s.y),
+                                  viewport.to_screen(partner.x, partner.y), kWormholePattern, 0, &*surface.clip());
+    }
+}
+
 // Movement lines and "eta" texts (docs/re/galaxy-map.md "Movement lines"), drawn after the stars and before the icons,
 // from the last fleet to the first. A line runs from the centre of the icon's size class to the destination star's
 // centre; own fleets get the green pattern, all others the red one. The text sits at the icon's bottom right corner,
@@ -188,7 +203,9 @@ void draw_fleet_lines(Surface& surface, const GalaxyMapArt& art, const sim::Gala
     const render::Sprite* anchor = art.line_anchors[step].get();
     for (auto it = view.fleets.rbegin(); it != view.fleets.rend(); ++it) {
         const sim::FleetSight& f = *it;
-        if (f.line_to >= view.stars.size() || f.picture >= kFleetPictures || !art.fleet_icons[f.picture][step]) {
+        const std::uint16_t line_to = f.selected ? f.route_to : f.line_to;
+        const std::int16_t eta = f.selected ? f.route_eta : f.eta;
+        if (line_to >= view.stars.size() || f.picture >= kFleetPictures || !art.fleet_icons[f.picture][step]) {
             continue;
         }
         const render::Sprite& icon = *art.fleet_icons[f.picture][step];
@@ -198,11 +215,11 @@ void draw_fleet_lines(Surface& surface, const GalaxyMapArt& art, const sim::Gala
         }
         const render::Point from{pos->x + (anchor ? anchor->size.w / 2 : 4),
                                  pos->y + (anchor ? anchor->size.h / 2 : 4)};
-        const sim::StarSight& dest = view.stars[f.line_to];
+        const sim::StarSight& dest = view.stars[line_to];
         const render::Point to = viewport.to_screen(dest.x, dest.y);
         const render::LinePattern& pattern = f.owner == view.viewer ? kOwnLinePattern : kForeignLinePattern;
         render::movement_line(surface.pixels(), from, to, pattern, viewport.animation, &*surface.clip());
-        if (f.eta < 0 || !art.fonts || art.eta_format.empty()) {
+        if (eta < 0 || !art.fonts || art.eta_format.empty()) {
             continue;
         }
         render::TextStyle style;
@@ -214,7 +231,7 @@ void draw_fleet_lines(Surface& surface, const GalaxyMapArt& art, const sim::Gala
         }
         style.colours.fill(colours[1]);
         style.colours[0] = colours[0];
-        const std::string text = format_eta(art.eta_format, f.eta);
+        const std::string text = format_eta(art.eta_format, eta);
         const std::int32_t width = render::text_width(*art.fonts, style, text);
         const render::Point at{pos->x + icon.size.w - (width - 1), pos->y + icon.size.h};
         render::draw_text(surface.pixels(), *art.fonts, style, at, text, &*surface.clip());
@@ -484,8 +501,9 @@ Expected<std::shared_ptr<const GalaxyMapArt>, std::string> load_galaxy_map_art(A
             art->fleet_anchors[step] = load(kBuffer0, kFirstFleetAnchorEntry + step);
         }
     }
-    const bool any_line = std::any_of(view.fleets.begin(), view.fleets.end(),
-                                      [](const sim::FleetSight& f) { return f.line_to != sim::kNoStar; });
+    const bool any_line = std::any_of(view.fleets.begin(), view.fleets.end(), [](const sim::FleetSight& f) {
+        return f.line_to != sim::kNoStar || f.route_to != sim::kNoStar;
+    });
     if (any_line) {
         for (std::size_t step = 0; step < kSpriteSteps; ++step) {
             art->line_anchors[step] = load(kBuffer0, kFirstFleetAnchorEntry + (kSpriteSteps - 1 - step));
@@ -543,6 +561,7 @@ void draw_galaxy_map(Surface& surface, const GalaxyMapArt& art, const sim::Galax
             surface.draw(*art.nebulae[n.kind][step], viewport.to_screen(n.x, n.y));
         }
     }
+    draw_wormhole_lines(surface, view, viewport);
     draw_star_names(surface, art, view, viewport);
     // Black holes before the stars, centred on their position. Each hole runs one frame ahead of the one before it in
     // the star table (verified with three holes, docs/re/new-game.md); the first shows the animation counter's frame.

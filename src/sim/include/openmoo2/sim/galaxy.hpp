@@ -32,6 +32,7 @@ struct Star {
     StarClass spectral = StarClass::blue;
     std::uint8_t owner = kNoOwner;  // star +0x14 as saved; the original recomputes it for the viewer (sim/player_view)
     std::uint8_t explored_by = 0;   // star +0x33: bit n set = empire n has explored the star
+    std::uint8_t wormhole = 0xFF;   // star +0x29: the star at the other end of a wormhole, 0xFF = none
     std::array<std::uint8_t, kMaxPlayers> colonies{};  // colonies of empire n at the star (from the colony table)
 };
 
@@ -62,6 +63,7 @@ struct Empire {
     std::array<std::uint8_t, 3> scanner_state{};
     bool racial_stealth = false;  // player +0x8BB == 1: the empire's ships carry a stealth value of 500
     bool all_seeing = false;      // player +0x8BA != 0: the viewer sees every fleet
+    bool galactic_lore = false;   // player +0xE75 != 0: set by hiring an officer with one of the two skills of leaders.md
 };
 
 inline constexpr std::size_t kSpecialBytes = 5;  // ship special bit fields (installed, damaged): bit n = special n
