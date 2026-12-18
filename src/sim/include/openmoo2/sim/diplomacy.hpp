@@ -59,6 +59,9 @@ struct DiplomacyHooks {
     std::function<bool(int, int, int)> star_offer_ok;  // (star, giver, taker)
     std::function<int(int)> colony_total;              // sum of a colony value over an empire's colonies
     std::function<int(int, int)> star_overlap;
+    // The whole technology gain (0xE4204) with the recalculations the original runs at once; unset: the research port
+    // alone, whose effects wait in core.effects (`take_tech_effects`).
+    std::function<void(int empire, int tech)> gain_tech;
 };
 
 enum class DipEffectKind : std::uint8_t { queue_offer };

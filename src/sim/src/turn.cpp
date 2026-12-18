@@ -8,6 +8,7 @@
 #include <utility>
 
 #include "command_support.hpp"
+#include "diplomacy_galaxy.hpp"
 #include "openmoo2/sim/building_rules.hpp"
 #include "openmoo2/sim/endgame.hpp"
 #include "openmoo2/sim/tactical_campaign.hpp"
@@ -31,12 +32,12 @@ const std::array<StepInfo, kTurnStepCount> kSteps = {{
     {1, "screen_callback_assign", K::ui_only, "installs the progress callback"},
     {2, "turn_progress_slices", K::ui_only, "progress bar shares"},
     {3, "fn_invader_turn", K::ported, "income, buying, attack test and wave of the invaders (#192)"},
-    {4, "player_picks_restore", K::not_ported, "hypothesis: restores the race pick bytes once"},
+    {4, "player_picks_restore", K::ported, "race picks changed with tech #62 come into use (#172)"},
     {5, "ai_compute_data", K::partial,
      "the data pass tables, the planet worth tables, the ship strengths, the fleet planner's tables and the empire "
      "ratings (100 draws) are ported (#192); the surrender decision is not"},
     {6, "diplomacy_pending_actions", K::ported, ""},
-    {7, "diplomacy_war_memory_update", K::not_ported, "hypothesis: AI war target memory"},
+    {7, "diplomacy_war_memory_update", K::ported, "war targets of the computer empires at the humans (#172)"},
     {8, "diplomacy_turn_begin", K::ported, ""},
     {9, "diplomacy_ai_planner_pass", K::ported, ""},
     {10, "diplomacy_attitude_drift", K::ported, ""},
@@ -98,7 +99,7 @@ const std::array<StepInfo, kTurnStepCount> kSteps = {{
     {46, "council_trigger", K::partial, "the trigger test is ported; the session is a hook (council_session)"},
     {47, "leader_offer_roll", K::ported, "one roll per empire, empire 0 first"},
     {48, "event_messages", K::not_ported, "messages only"},
-    {49, "leader_stranded_marks", K::not_ported, "hypothesis: clears stranded-leader star marks"},
+    {49, "leader_stranded_marks", K::ported, "looks for leaders at marked stars and changes nothing (#172)"},
     {50, "history_record", K::ported, "graph arrays, scales and the turn number of the history block"},
     {51, "mouse_field_table_set", K::ui_only, "UI only"},
 }};
@@ -159,6 +160,7 @@ bool is_ai(const TurnState& ts, int p) {
 
 // Scalars every shell shares, set before each step (the ports may change counts only through effects).
 void sync_shells(TurnState& ts) {
+    update_flux_state(ts);
     ts.options.difficulty = ts.difficulty;
     ts.options.stardate_x10 = ts.stardate;
     auto set_research = [&ts](ResearchState& r) {
@@ -214,10 +216,32 @@ private:
 };
 
 // ---- diplomacy ----
+// The colony of `b` a fleet of `a` threatens (0xDBCC8): needs the AI's fleet tables (defined after the shells).
+std::optional<NearColony> near_colony(Ctx& c, int a, int b);
+// A technology gain and a lost building with everything the original runs inside them (defined after the shells).
+void gain_technology(Ctx& c, int player, int tech);
+void with_fleets(Ctx& c, const std::function<void(AiFleets&, ColonyLoss&)>& fn);
+
 template <class Fn>
 void with_diplomacy(Ctx& c, Fn fn) {
     TurnState& ts = c.ts;
     Lend lend;
+    const DiplomacyHooks saved = ts.diplomacy.hooks;
+    set_galaxy_lookups(ts.diplomacy.hooks, ts, c.r);
+    if (!ts.diplomacy.hooks.near_colony) {
+        ts.diplomacy.hooks.near_colony = [&c](int a, int b) { return near_colony(c, a, b); };
+    }
+    ts.diplomacy.hooks.gain_tech = [&c, &ts, &saved](int empire, int tech) {
+        // The other ports need the tables, the generator and the hooks of the loop back for it.
+        const DiplomacyHooks mine = ts.diplomacy.hooks;
+        ts.diplomacy.hooks = saved;
+        ts.rng = ts.diplomacy.core.rng;
+        std::swap(ts.diplomacy.core.players, ts.players);
+        gain_technology(c, empire, tech);
+        std::swap(ts.diplomacy.core.players, ts.players);
+        ts.diplomacy.core.rng = ts.rng;
+        ts.diplomacy.hooks = mine;
+    };
     lend.table(ts.diplomacy.core.players, ts.players);
     Stream stream(ts, ts.diplomacy.core.rng);
     Diplomacy d(ts.diplomacy, c.r.diplomacy, c.r.research);
@@ -229,6 +253,7 @@ void with_diplomacy(Ctx& c, Fn fn) {
         c.effect("diplomacy", {static_cast<std::int64_t>(e.kind), e.a, e.b});
     }
     ts.diplomacy.effects.clear();
+    ts.diplomacy.hooks = saved;
 }
 
 // ---- espionage ----
@@ -240,8 +265,31 @@ void with_espionage(Ctx& c, Fn fn) {
     lend.table(ts.espionage.leaders, ts.leaders);
     lend.table(ts.espionage.colonies, ts.colonies);
     Stream stream(ts, ts.espionage.dip.core.rng);
-    Espionage e(ts.espionage, c.r.espionage, c.r.diplomacy, c.r.research, c.r.economy);
+    EspionageState& st = ts.espionage;
+    const auto hand_back = [&ts, &st](const auto& call) {
+        const auto swap = [&ts, &st] {
+            std::swap(st.dip.core.players, ts.players);
+            std::swap(st.leaders, ts.leaders);
+            std::swap(st.colonies, ts.colonies);
+        };
+        swap();
+        ts.rng = st.dip.core.rng;
+        call();
+        st.dip.core.rng = ts.rng;
+        swap();
+    };
+    st.gain_tech = [&c, hand_back](int empire, int tech) {
+        hand_back([&c, empire, tech] { gain_technology(c, empire, tech); });
+    };
+    st.destroy_building = [&c, hand_back](int colony, int building) {
+        hand_back([&c, colony, building] {
+            with_fleets(c, [colony, building](AiFleets&, ColonyLoss& loss) { loss.remove_building(colony, building); });
+        });
+    };
+    Espionage e(st, c.r.espionage, c.r.diplomacy, c.r.research, c.r.economy);
     fn(e);
+    st.gain_tech = nullptr;
+    st.destroy_building = nullptr;
     if (e.failed()) {
         c.fail("espionage", "a research call the original would not leave");
     }
@@ -415,6 +463,25 @@ AiFleetEnv fleet_env(Ctx& c) {
     e.galaxy_height = ts.galaxy_height;
     e.map_scale = ts.map_scale;
     return e;
+}
+
+std::optional<NearColony> near_colony(Ctx& c, int a, int b) {
+    constexpr int kPlanetColony = 0, kColonyPop = 0xA;
+    TurnState& ts = c.ts;
+    std::swap(ts.diplomacy.core.players, ts.players);  // the diplomacy port holds the table
+    AiFleets::NearTarget near;
+    with_ai(c, [&](Ai& ai) {
+        const AiFleetEnv env = fleet_env(c);
+        ts.movement_shell.restrict_mode = ts.diplomacy.flux_state;
+        AiFleets fl(ai, ts.movement_shell, c.r.movement, c.r.leaders, ts.ai_fleet_data, env);
+        near = fl.near_target(a, b);
+    });
+    std::swap(ts.diplomacy.core.players, ts.players);
+    const int colony = near.star == -1 ? -1 : static_cast<int>(ts.planets.i16(near.target.planet, kPlanetColony));
+    if (colony == -1) {
+        return std::nullopt;
+    }
+    return NearColony{near.target.planet, near.star, near.target.ratio, ts.colonies.u8(colony, kColonyPop)};
 }
 
 // Step 14 inside with_ai: the economy shell holds the tables. A war the planner declares runs at once on the same
@@ -770,6 +837,7 @@ void ai_research_pass(Ctx& c) {
                 c.fail("research", "an AI target choice the original would not leave");
                 return;
             }
+            ai_changes_picks(c.ts.research_shell.players, p);
         }
     });
 }
@@ -1953,6 +2021,19 @@ TurnReport run_turn(TurnState& ts, const TurnRules& rules, const TurnHooks& hook
                         fl.data_tables();
                     });
                     break;
+                case kStepPlayerPicksRestore:
+                    changed_picks_step(ts);
+                    break;
+                case kStepDiplomacyWarMemoryUpdate:
+                    with_ai(c, [&c](Ai& ai) {
+                        const AiFleetEnv env = fleet_env(c);
+                        c.ts.movement_shell.restrict_mode = c.ts.diplomacy.flux_state;
+                        AiFleets fl(ai, c.ts.movement_shell, c.r.movement, c.r.leaders, c.ts.ai_fleet_data, env);
+                        fl.note_war_targets();
+                    });
+                    break;
+                case kStepLeaderStrandedMarks:
+                    break;  // the original's routine reads only (turn-sequence.md section 8)
                 case kStepAiFleetPass:
                     with_ai(c, [&c](Ai& ai) { fleet_pass(c, ai); });
                     break;
@@ -2304,6 +2385,11 @@ void apply_colony_destruction(TurnState& ts, const TurnRules& rules, int colony)
     ts.rng.set_log(&ts.draws);
     council_colony_routines(c, colony, -1, true);
     ts.rng.set_log(nullptr);
+}
+
+void update_flux_state(TurnState& ts) {
+    constexpr int kFluxSlot = 9, kEventState = 1;
+    ts.diplomacy.flux_state = ts.events.u8(kFluxSlot, kEventState);
 }
 
 void apply_tech_gain_effects(TurnState& ts, const TurnRules& rules, const std::vector<ResearchEffect>& effects) {

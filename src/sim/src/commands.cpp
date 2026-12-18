@@ -630,6 +630,7 @@ CommandResult move_ships(TurnState& ts, const TurnRules& rules, PlayerId player,
     m.num_players = ts.num_players;
     m.num_colonies = ts.num_colonies;
     m.game_mode = ts.game_mode;
+    update_flux_state(ts);
     m.restrict_mode = ts.diplomacy.flux_state;
     m.moved = ts.interesting;
     std::swap(m.players, ts.players);
@@ -749,6 +750,7 @@ std::optional<MovePlan> plan_move(TurnState& ts, const TurnRules& rules, PlayerI
     m.num_players = ts.num_players;
     m.num_colonies = ts.num_colonies;
     m.game_mode = ts.game_mode;
+    update_flux_state(ts);
     m.restrict_mode = ts.diplomacy.flux_state;
     m.moved = ts.interesting;
     std::swap(m.players, ts.players);

@@ -10,6 +10,7 @@
 #include <utility>
 
 #include "command_support.hpp"
+#include "diplomacy_galaxy.hpp"
 #include "diplomacy_math.hpp"
 #include "openmoo2/sim/council.hpp"
 #include "openmoo2/sim/diplomacy.hpp"
@@ -34,7 +35,6 @@ constexpr int kTradeValueNow = 0x5B4;   // s16 per empire
 constexpr int kResearchCount = 0x5C4;   // s16: counter the research values scale with
 constexpr int kResearchValue = 0x5C6;   // s16 per empire
 constexpr int kResearchValue2 = 0x5D6;  // s16 per empire
-constexpr int kLeaderOwner = 0x3A, kLeaderStatus = 0x39, kLeaderSkills = 0x26;
 
 CommandResult refuse(CommandRefusal why, std::string message) {
     CommandResult r;
@@ -43,51 +43,11 @@ CommandResult refuse(CommandRefusal why, std::string message) {
     return r;
 }
 
-// The bonuses of the best officer of every empire: the diplomacy value added to the AI's answer score (callee of the
-// answer routine, docs/re/leaders.md skills 4 and 5) and the treaty factor (skills 50 and 51, 0x101BA4). They only
-// depend on the leader table, which no diplomacy command changes.
-struct OfficerBonuses {
-    std::array<int, 8> diplomacy{};
-    std::array<int, 8> treaty{};
-};
-
-OfficerBonuses officer_bonuses(TurnState& ts, const TurnRules& rules) {
-    OfficerBonuses out;
-    LeaderState& st = ts.leader_state;
-    std::swap(st.leaders, ts.leaders);
-    std::swap(st.players, ts.players);
-    const Leaders leaders(st, rules.leaders);
-    for (int lid = 0; lid < kLeaderSlotCount; ++lid) {
-        const int owner = st.leaders.i8(lid, kLeaderOwner);
-        if (owner < 0 || owner >= 8) {
-            continue;
-        }
-        const int status = st.leaders.u8(lid, kLeaderStatus);
-        const int skills_hi = st.leaders.u8(lid, kLeaderSkills);
-        const int skills_treaty = st.leaders.u8(lid, kLeaderSkills + 2);
-        const auto idx = static_cast<std::size_t>(owner);
-        if (status <= 1 && (skills_hi & 0x30) != 0) {
-            const int per = (skills_hi & 0x20) != 0 ? 15 : 10;
-            out.diplomacy[idx] = std::max(out.diplomacy[idx], (leaders.officer_level(lid) + 1) * per);
-        }
-        if (status < 3 && (skills_treaty & 0x0C) != 0) {
-            const int per = (skills_treaty & 0x08) != 0 ? 15 : 10;
-            out.treaty[idx] = std::max(out.treaty[idx], (leaders.officer_level(lid) + 1) * per);
-        }
-    }
-    std::swap(st.leaders, ts.leaders);
-    std::swap(st.players, ts.players);
-    return out;
-}
-
-bool may_hand_over(TurnState& ts, RecordTable& players, const TurnRules& rules, int star, int giver, int taker);
-std::vector<int> offer_star_candidates(TurnState& ts, RecordTable& players, const TurnRules& rules, int giver,
-                                       int taker);
-
 // The diplomacy port borrows the turn state's player table and generator for one command (no copy of the table).
 class DiplomacyLoan {
 public:
-    DiplomacyLoan(TurnState& ts, const OfficerBonuses& officers) : ts_(ts) {
+    // With the rules the port can ask the galaxy tables (officers, fleets, the systems an empire may offer).
+    explicit DiplomacyLoan(TurnState& ts, const TurnRules* rules = nullptr) : ts_(ts) {
         DiplomacyState& d = ts.diplomacy;
         std::swap(d.core.players, ts.players);
         d.core.num_players = ts.num_players;
@@ -96,11 +56,9 @@ public:
         d.core.options.stardate_x10 = ts.stardate;
         d.galaxy_size = ts.galaxy_size;
         d.core.rng = ts.rng;
-        saved_hook_ = d.hooks.leader_bonus;
-        if (!d.hooks.leader_bonus) {
-            d.hooks.leader_bonus = [officers](int p) {
-                return p >= 0 && p < 8 ? officers.diplomacy[static_cast<std::size_t>(p)] : 0;
-            };
+        saved_hooks_ = d.hooks;
+        if (rules != nullptr) {
+            set_galaxy_lookups(d.hooks, ts, *rules);
         }
     }
     DiplomacyLoan(const DiplomacyLoan&) = delete;
@@ -119,32 +77,18 @@ public:
         std::swap(d.core.players, ts_.players);
         d.core.rng = ts_.rng;
     }
-    // The empire's counter-offers may name a system (0xE5BE3): the lookups read the galaxy tables and the table the
-    // port borrowed.
-    void offer_systems(const TurnRules& rules) {
-        DiplomacyHooks& hooks = ts_.diplomacy.hooks;
-        TurnState& ts = ts_;
-        hooks.star_candidates = [&ts, &rules](int giver, int taker) {
-            return offer_star_candidates(ts, ts.diplomacy.core.players, rules, giver, taker);
-        };
-        hooks.star_offer_ok = [&ts, &rules](int star, int giver, int taker) {
-            return may_hand_over(ts, ts.diplomacy.core.players, rules, star, giver, taker);
-        };
-    }
     ~DiplomacyLoan() {
         DiplomacyState& d = ts_.diplomacy;
-        d.hooks.star_candidates = nullptr;
-        d.hooks.star_offer_ok = nullptr;
         ts_.rng = d.core.rng;
         d.core.rng.set_log(nullptr);
         std::swap(d.core.players, ts_.players);
-        d.hooks.leader_bonus = saved_hook_;
+        d.hooks = std::move(saved_hooks_);
         d.effects.clear();
     }
 
 private:
     TurnState& ts_;
-    std::function<int(int)> saved_hook_{};
+    DiplomacyHooks saved_hooks_;
 };
 
 // The empire numbers of a diplomacy command: the player must be in the game, `other` a different living empire.
@@ -256,7 +200,7 @@ CommandResult propose_treaty(TurnState& ts, const TurnRules& rules, PlayerId pla
             std::format("treaty proposal {} does not exist (1 pact, 2 alliance, 3 peace, 7 trade, 8 research)",
                         o.kind));
     }
-    const OfficerBonuses officers = officer_bonuses(ts, rules);
+    const OfficerBonuses officers = officer_bonuses(ts, ts.players, rules);
     const RecordTable players_before = ts.players;  // restored when a later check refuses after the answer drew numbers
     const Rng rng_before = ts.rng;
     const int a = static_cast<int>(player);
@@ -264,9 +208,8 @@ CommandResult propose_treaty(TurnState& ts, const TurnRules& rules, PlayerId pla
     bool bond_pair = false;
     int offered_star = -1;  // a counter-offer for a system: the star the player hands over
     {
-        DiplomacyLoan loan(ts, officers);
+        DiplomacyLoan loan(ts, &rules);
         Diplomacy dip(ts.diplomacy, rules.diplomacy, rules.research);
-        loan.offer_systems(rules);
         if (dip.can_change_treaty(a, other, o.kind) != 1) {
             return refuse(CommandRefusal::not_possible,
                           std::format("empire {} cannot propose treaty {} to empire {} now (nothing to change or not "
@@ -376,10 +319,10 @@ CommandResult break_treaty(TurnState& ts, const TurnRules& rules, PlayerId playe
         return refuse(CommandRefusal::not_possible,
                       std::format("empire {} has nothing of kind {} with empire {} to end", a, o.which, other));
     }
-    const OfficerBonuses officers = officer_bonuses(ts, rules);
+    const OfficerBonuses officers = officer_bonuses(ts, ts.players, rules);
     CommandResult out;
     {
-        DiplomacyLoan loan(ts, officers);
+        DiplomacyLoan loan(ts, &rules);
         Diplomacy dip(ts.diplomacy, rules.diplomacy, rules.research);
         switch (o.which) {
             case 1:
@@ -428,9 +371,9 @@ CommandResult declare_war(TurnState& ts, const TurnRules& rules, PlayerId player
     const bool grudge = ts.players.u8(other, dip::kPers) == 4 && ts.players.u8(a, 0x727 + other) == 0 &&
                         (ts.players.u8(other, dip::kTreaty + a) == 1 || ts.players.u8(other, dip::kTreaty + a) == 2);
     out.reply = grudge ? 0x42 : 0xA0;
-    const OfficerBonuses officers = officer_bonuses(ts, rules);
+    const OfficerBonuses officers = officer_bonuses(ts, ts.players, rules);
     {
-        DiplomacyLoan loan(ts, officers);
+        DiplomacyLoan loan(ts, &rules);
         Diplomacy dip(ts.diplomacy, rules.diplomacy, rules.research);
         dip.declare_war(a, other);
         dip.refusal_penalty(a, other);
@@ -542,7 +485,7 @@ bool partner_ship_in_my_system(const TurnState& ts, int human, int ai) {
 constexpr int kStarClaim = 0x67;  // s8 per empire: the empire that gets this empire's share of the system (-1 none)
 constexpr int kStarColonized = 0x38;
 constexpr int kStarOrbitsOff = 0x4A;
-constexpr int kStarsPlanetColony = 0, kPlanetStar = 2, kColonyPop = 0xA, kPlayerCapital = 0x29, kPlayerRange = 0x324;
+constexpr int kStarsPlanetColony = 0, kColonyPop = 0xA;
 
 // 0xE5B69: the population of `owner`'s colonies at a star.
 int star_population(const TurnState& ts, int owner, int star) {
@@ -558,100 +501,6 @@ int star_population(const TurnState& ts, int owner, int star) {
         }
     }
     return sum;
-}
-
-// 0xFF666: the star is within the supply of the empire (or of an ally), range = the empire's ship range.
-bool star_in_range(TurnState& ts, RecordTable& players, const TurnRules& rules, int star, int player) {
-    MovementState& m = ts.movement_shell;
-    m.num_stars = ts.num_stars;
-    m.num_players = ts.num_players;
-    std::swap(m.players, players);
-    std::copy(ts.stars.bytes().begin(), ts.stars.bytes().end(), m.stars.bytes().begin());
-    bool ok = false;
-    {
-        const Movement mv(m, rules.movement, rules.leaders);
-        ok = mv.star_supplied(star, player, static_cast<int>(dipmath::s16(m.players.u16(player, kPlayerRange))));
-    }
-    std::swap(m.players, players);
-    return ok;
-}
-
-// 0xE5CD4 and the sort of 0xE5BE3: the stars `giver` may offer to `taker` in a counter-offer, the giver's population
-// there ascending (the byte sum wraps; the C library's sort decides equal ones). The stars are those the giver
-// colonised, within the supply of the taker or its allies (0xFF5F8), without a colony of the giver that has the
-// colony flag +0x13F; a giver with one colonised star only offers nothing. `players` is the table with the data (the
-// turn state's, or the one the diplomacy port borrowed).
-std::vector<int> offer_star_candidates(TurnState& ts, RecordTable& players, const TurnRules& rules, int giver,
-                                       int taker) {
-    constexpr int kColonyFlag = 0x13F;
-    std::vector<std::pair<int, int>> list;  // (star, population byte)
-    int colonised = 0;
-    MovementState& m = ts.movement_shell;
-    m.num_stars = ts.num_stars;
-    m.num_players = ts.num_players;
-    std::swap(m.players, players);
-    std::copy(ts.stars.bytes().begin(), ts.stars.bytes().end(), m.stars.bytes().begin());
-    {
-        const Movement mv(m, rules.movement, rules.leaders);
-        const int range = static_cast<int>(dipmath::s16(m.players.u16(taker, kPlayerRange)));
-        for (int s = ts.num_stars - 1; s >= 0; --s) {
-            if (((ts.stars.u8(s, kStarColonized) >> giver) & 1) == 0) {
-                continue;
-            }
-            ++colonised;
-            if (!mv.range_ok(s, taker, range)) {
-                continue;
-            }
-            bool locked = false;
-            int population = 0;
-            for (int k = 4; k >= 0; --k) {
-                const int planet = ts.stars.i16(s, kStarOrbitsOff + 2 * k);
-                if (planet == -1) {
-                    continue;
-                }
-                const int colony = ts.planets.i16(planet, kStarsPlanetColony);
-                if (colony != -1 && ts.colonies.i8(colony, 0) == giver) {
-                    population = (population + ts.colonies.u8(colony, kColonyPop)) & 0xFF;
-                    locked = locked || ts.colonies.u8(colony, kColonyFlag) != 0;
-                }
-            }
-            if (!locked) {
-                list.emplace_back(s, population);
-            }
-        }
-    }
-    std::swap(m.players, players);
-    if (colonised == 1) {
-        list.clear();
-    }
-    watcom_sort<std::pair<int, int>>(list, [](const auto& x, const auto& y) { return x.second - y.second; }, true);
-    std::vector<int> out;
-    out.reserve(list.size());
-    for (const auto& [star, population] : list) {
-        out.push_back(star);
-    }
-    return out;
-}
-
-// 0xE4A09: the empire `giver` may hand the star over to `taker`: it is not the giver's home system, nothing is marked
-// between the two yet, the star is in the taker's range and the giver keeps a colony somewhere else.
-bool may_hand_over(TurnState& ts, RecordTable& players, const TurnRules& rules, int star, int giver, int taker) {
-    const int capital = players.i16(giver, kPlayerCapital);
-    if (capital != -1 && ts.planets.u8(capital, kPlanetStar) == star) {
-        return false;
-    }
-    if (ts.stars.i8(star, kStarClaim + taker) == giver || ts.stars.i8(star, kStarClaim + giver) != -1) {
-        return false;
-    }
-    if (!star_in_range(ts, players, rules, star, taker)) {
-        return false;
-    }
-    for (int s = ts.num_stars - 1; s >= 0; --s) {
-        if (s != star && ((ts.stars.u8(s, kStarColonized) >> giver) & 1) != 0) {
-            return true;
-        }
-    }
-    return false;
 }
 
 // 0xE4AB3: marks the star as handed over from `giver` to `taker` (the turn change moves the colonies).
@@ -742,10 +591,10 @@ CommandResult demand(TurnState& ts, const TurnRules& rules, PlayerId player, con
                                       "4 tribute, 5 stop spying, 6 technology, 7 system, 8 remove fleet)",
                                       o.kind));
     }
-    const OfficerBonuses officers = officer_bonuses(ts, rules);
+    const OfficerBonuses officers = officer_bonuses(ts, ts.players, rules);
     CommandResult out;
     {
-        DiplomacyLoan loan(ts, officers);
+        DiplomacyLoan loan(ts, &rules);
         Diplomacy dip(ts.diplomacy, rules.diplomacy, rules.research);
         if (o.kind == 6) {
             const auto list = dip.tech_offer_list(h, other, 0, kTechMax, true);
@@ -852,10 +701,10 @@ CommandResult offer_gift(TurnState& ts, const TurnRules& rules, PlayerId player,
                                       o.amount, h, other, stars.size()));
         }
     }
-    const OfficerBonuses officers = officer_bonuses(ts, rules);
+    const OfficerBonuses officers = officer_bonuses(ts, ts.players, rules);
     CommandResult out;
     {
-        DiplomacyLoan loan(ts, officers);
+        DiplomacyLoan loan(ts, &rules);
         Diplomacy dip(ts.diplomacy, rules.diplomacy, rules.research);
         switch (o.kind) {
             case 0:
@@ -915,10 +764,10 @@ CommandResult exchange_tech(TurnState& ts, const TurnRules& rules, PlayerId play
         return r;
     }
     const int h = static_cast<int>(player);
-    const OfficerBonuses officers = officer_bonuses(ts, rules);
+    const OfficerBonuses officers = officer_bonuses(ts, ts.players, rules);
     CommandResult out;
     {
-        DiplomacyLoan loan(ts, officers);
+        DiplomacyLoan loan(ts, &rules);
         Diplomacy dip(ts.diplomacy, rules.diplomacy, rules.research);
         const auto takes = dip.tech_offer_list(h, other, 0, kTechMax, false);
         if (std::ranges::none_of(takes, [&](const auto& e) { return e.first == static_cast<int>(o.take); })) {
@@ -973,9 +822,8 @@ AudienceOffers audience_offers(TurnState& ts, const DiplomacyRules& diplomacy, c
         }
     }
     {
-        const OfficerBonuses officers;  // the lists do not depend on the officers
         const Rng saved = ts.rng;
-        DiplomacyLoan loan(ts, officers);
+        DiplomacyLoan loan(ts);
         Diplomacy dip(ts.diplomacy, diplomacy, research);
         for (const auto& e : dip.tech_offer_list(h, other, 0, kTechMax, true)) {
             out.demand_techs.push_back(static_cast<std::uint16_t>(e.first));

@@ -5,6 +5,7 @@
 // draw among the best and the move with the mission set; the invasion plan's call only scores and fills its structure.
 #include <algorithm>
 #include <cstdint>
+#include <utility>
 
 #include "ai_internal.hpp"
 #include "openmoo2/sim/ai_fleets.hpp"
@@ -396,6 +397,70 @@ void AiFleets::attack_fleets(int kind, int x) {
     for (int star = env_.num_stars - 1; star >= 0; --star) {
         if (fleet(p_, star) != -1) {
             attack_from(star, nullptr, kind, x);
+        }
+    }
+}
+
+AiFleets::WarTarget AiFleets::war_target(int empire, int victim, int min_ratio, int star) {
+    constexpr int kMinDifficulty = 2, kPopLimit = 2;
+    WarTarget best;
+    // Without a star the original reads the slot before the empire's row: the unused last one of the row before, -1.
+    if (star < 0 || fleet(empire, star) == -1 || env_.difficulty < kMinDifficulty) {
+        return best;
+    }
+    std::array<std::uint8_t, 10> found{};  // victim, minimum ratio, planet, value, ratio
+    put16(found, 0, victim);
+    put16(found, 2, min_ratio);
+    put16(found, 4, -1);
+    const int planner_empire = std::exchange(p_, empire);
+    const std::vector<std::uint8_t> marks = star_marks_;  // the original gives the search a scratch table
+    attack_from(star, &found, 1, kPopLimit);
+    star_marks_ = marks;
+    p_ = planner_empire;
+    if (get16(found, 4) != -1) {
+        best = {get16(found, 4), get16(found, 6), get16(found, 8)};
+    }
+    return best;
+}
+
+AiFleets::NearTarget AiFleets::near_target(int empire, int rival) {
+    constexpr int kIgnoresFlux = 0x8BC, kStrengthSums = 0x1A, kReachDivisor = 10, kMinRatio = 150;
+    if (st().players.u8(empire, kIgnoresFlux) == 0 && env_.event9_running) {
+        return {};
+    }
+    const int sum = kStrengthSums + 4 * rival;
+    const std::uint32_t strength = static_cast<std::uint32_t>(ai_.data().empire_u8(empire, sum)) |
+                                   static_cast<std::uint32_t>(ai_.data().empire_u8(empire, sum + 1)) << 8U |
+                                   static_cast<std::uint32_t>(ai_.data().empire_u8(empire, sum + 2)) << 16U |
+                                   static_cast<std::uint32_t>(ai_.data().empire_u8(empire, sum + 3)) << 24U;
+    for (int star = env_.num_stars - 1; star >= 0; --star) {
+        if (reach(star, empire, rival, 0) / kReachDivisor < strength / 4) {
+            continue;
+        }
+        const WarTarget t = war_target(empire, rival, kMinRatio, star);
+        if (t.planet != -1) {
+            return {star, t};
+        }
+    }
+    return {};
+}
+
+void AiFleets::note_war_targets() {
+    constexpr int kEliminated = 0x24, kControl = 0x28, kHuman = 100, kContact = 0x584, kInRange = 0x595;
+    constexpr int kStaging = 0x59E, kTarget = 0x837, kValue = 0x847, kRatio = 0x857, kMinRatio = 100;
+    auto& pl = st().players;
+    const int n = st().num_players;
+    for (int a = 0; a < n; ++a) {
+        const bool plans = pl.u8(a, kEliminated) == 0 && pl.u8(a, kControl) != kHuman && !env_.event9_running;
+        for (int h = 0; h < n; ++h) {
+            WarTarget t;
+            if (plans && h != a && pl.u8(h, kControl) == kHuman && pl.u8(h, kEliminated) == 0 &&
+                pl.u8(a, kContact + h) == 1 && pl.u8(a, kInRange + h) == 1) {
+                t = war_target(a, h, kMinRatio, pl.i8(a, kStaging));
+            }
+            pl.w16(a, kTarget + 2 * h, t.planet);
+            pl.w16(a, kValue + 2 * h, t.value);
+            pl.w32(a, kRatio + 4 * h, static_cast<std::uint32_t>(t.ratio));
         }
     }
 }

@@ -14,6 +14,7 @@
 #include "openmoo2/core/expected.hpp"
 #include "openmoo2/core/rule_file.hpp"
 #include "openmoo2/sim/invaders.hpp"
+#include "openmoo2/sim/research.hpp"
 
 namespace openmoo2::sim {
 
@@ -128,6 +129,14 @@ void pop_transports_step(
 // follows `speed(drive, hull class)`), and every warship at a star where its empire has a colony is repaired and
 // rearmed.
 void ships_refresh(TurnState& state, const std::array<int, 8>& drive, const std::function<int(int, int)>& speed);
+
+// Technology #62 lets an empire change its race picks once (docs/re/turn-sequence.md section 8, issue #172). Player
+// record: the picks in use at +0x89F (31 bytes), the changed ones at +0x8BE, +0x8DD = changed, +0x8DE = in use.
+// Step 4: the picks an empire changed in the last turn come into use, all but the first byte (the government).
+void changed_picks_step(TurnState& state);
+// Inside step 16, after the computer empire's research choice: an AI that knows the technology takes its changed picks
+// at once (the new-game code prepared them) and is marked as done.
+void ai_changes_picks(RecordTable& players, int empire);
 
 // Step 43: an empire's hold mark of a star (+0x36) goes when nobody else has a ship or a colony there.
 void star_hold_marks(TurnState& state);

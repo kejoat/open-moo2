@@ -44,7 +44,7 @@ sys.path.insert(0, str(HERE.parent.parent))
 from oracle import battle_search_ref as BS  # noqa: E402
 from oracle.check_rnd import default_exe  # noqa: E402
 from oracle.emu import OracleError  # noqa: E402
-from oracle.save_state import TABLES, TAIL, TAIL_START  # noqa: E402
+from oracle.save_state import SETTINGS_FILE, SETTINGS_LIVE, TABLES, TAIL, TAIL_START  # noqa: E402
 from lbx import parse_lbx  # noqa: E402
 from turn_seq_steps import STEPS  # noqa: E402
 
@@ -377,6 +377,128 @@ def vary_invaders(save: bytes, rng: random.Random) -> bytes:
     return bytes(b)
 
 
+def vary_roles(save: bytes, rng: random.Random) -> bytes:
+    """The save with a random state for the steps 4, 7, 16 and 49 (issue #172): a difficulty that lets the computer
+    empires store war targets, contacts, gathered fleets, old target words, the pick change of tech #62 in all its
+    stages (second pick block, flags +0x8DD and +0x8DE), and leaders that wait at marked stars."""
+    b = bytearray(save)
+
+    def table(name):
+        off, size, n, _ptr, _cnt, cnt_off = TABLES[name]
+        if cnt_off:
+            n = min(n, struct.unpack_from("<h", b, cnt_off)[0])
+        return [off + size * k for k in range(n)]
+    empires, stars, ships = table("player"), table("star"), table("ship")
+    b[SETTINGS_FILE + 0x191CB0 - SETTINGS_LIVE] = rng.choice((0, 1, 2, 2, 3, 3, 4, 4))
+    blocks = [bytes(b[at + 0x8BE:at + 0x8DD]) for at in empires]
+    for p, at in enumerate(empires):
+        for q in range(p):
+            b[at + 0x627 + q] = b[empires[q] + 0x627 + p] = rng.choice((0, 0, 1, 2, 4, 5, 6))
+            near = rng.random()
+            for o, limit in ((0x584, 0.95), (0x595, 0.85)):
+                b[at + o + q] = b[empires[q] + o + p] = near < limit
+        for q in range(len(empires)):
+            struct.pack_into("<h", b, at + 0x837 + 2 * q, rng.choice((-1, 3, 17)))
+            struct.pack_into("<h", b, at + 0x847 + 2 * q, rng.randrange(0, 9))
+            struct.pack_into("<i", b, at + 0x857 + 4 * q, rng.randrange(0, 900))
+        b[at + 0x155] = rng.choice((1, 3, 3))
+        b[at + 0x8DD], b[at + 0x8DE] = rng.choice(((0, 0), (1, 0), (1, 1)))
+        b[at + 0x8BE:at + 0x8DD] = rng.choice(blocks)
+        own = [x for x in ships if b[x + 0x63] == p and b[x + 0x64] == 0 and b[x + 0x11] == 0]
+        if own and rng.random() < 0.7:          # the warships in orbit meet at the star of one of them
+            star = b[rng.choice(own) + 0x65]
+            for x in own:
+                struct.pack_into("<h", b, x + 0x65, star)
+        if b[at + 0x28] == 100 and rng.random() < 0.5:  # a human without defence buildings
+            for c in table("colony"):
+                if b[c] == p:
+                    b[c + 0x136:c + 0x136 + 49] = bytes(49)
+    leaders = table("leader")
+    for k, at in enumerate(stars):
+        if rng.random() < 0.3:
+            b[at + 0x28] = rng.choice((8, 0x50, 0x50 + rng.randrange(len(empires))))
+            if rng.random() < 0.5:
+                who = rng.choice(leaders)
+                b[who + 0x39] = 5
+                struct.pack_into("<h", b, who + 0x35, k)
+    if rng.random() < 0.1:
+        struct.pack_into("<BBBhhh", b, EVENT_OFF + EVENT_REC * 9, 0, 2, 5, 0, 0, 0)
+    struct.pack_into("<I", b, 0x257, rng.randrange(1, 1 << 32))
+    return bytes(b)
+
+
+def vary_talks(save: bytes, rng: random.Random) -> bytes:
+    """vary_roles plus random values of the diplomacy between the empires (relations, treaties, wars of some length,
+    broken promises, tributes, personalities), a later date and leaders in the empires' service, for the steps 6 to 10
+    and 42 to 47: the talks ask the galaxy tables (fleets at colonies, systems to offer, officers)."""
+    b = bytearray(vary_roles(save, rng))
+    off, size, _n, _ptr, _cnt, cnt_off = TABLES["player"]
+    n = struct.unpack_from("<h", b, cnt_off)[0]
+    if rng.random() < 0.7:
+        struct.pack_into("<I", b, 0x29, 35000 + rng.randrange(100, 900))
+    for p in range(n):
+        at = off + size * p
+        if b[at + 0x28] != 100:
+            b[at + 0x27], b[at + 0x28] = rng.randrange(6), rng.randrange(5)
+            b[at + 0x60E] = rng.choice((0, 0, 1, 2))
+            struct.pack_into("<h", b, at + 0x7EC, rng.choice((0, 0, 5, 40)))
+        for q in range(n):
+            if q == p:
+                continue
+            other = off + size * q
+            b[at + 0x584 + q], b[at + 0x595 + q] = 1, 1
+            b[at + 0x617 + q] = rng.randrange(-100, 101) & 0xFF
+            b[at + 0x61F + q] = rng.randrange(-100, 101) & 0xFF
+            b[at + 0x6D7 + q] = rng.randrange(-60, 61) & 0xFF
+            b[at + 0x71F + q] = rng.choice((0, 0, 1, 3, 8))
+            b[at + 0x717 + q] = rng.choice((0, 5, 10, 14, 30, 80))
+            b[at + 0x7EE + q] = rng.choice((0, 0, -10, -50, 20)) & 0xFF
+            b[at + 0x7F6 + q] = rng.choice((0xFF, rng.randrange(n)))
+            b[at + 0x88F + q] = rng.choice((0, 10, 60, 200))
+            b[at + 0x6CF + q] = rng.choice((0, 0, 1, 2, 5))
+            b[at + 0x727 + q] = rng.choice((0, 0, 1))
+            if q < p:
+                treaty = rng.choice((0, 0, 1, 2, 4, 4, 5, 5))
+                trade, science = rng.randrange(2), rng.randrange(2)
+                for x, y in ((at, q), (other, p)):
+                    b[x + 0x627 + y], b[x + 0x62F + y], b[x + 0x637 + y] = treaty, trade, science
+    officers(b, rng, n)
+    return bytes(b)
+
+
+def officers(b: bytearray, rng: random.Random, n: int) -> None:
+    """Some leaders serve a random empire (in the pool, at a star of it or on a mission)."""
+    off, size, count, *_rest = TABLES["leader"]
+    stars = struct.unpack_from("<h", b, TABLES["star"][5])[0]
+    for k in range(count - 1):
+        if rng.random() < 0.3:
+            at = off + size * k
+            b[at + 0x3A], b[at + 0x39] = rng.randrange(n), rng.choice((0, 0, 1))
+            struct.pack_into("<h", b, at + 0x35, rng.randrange(stars) if b[at + 0x39] else -1)
+            b[at + 0x37] = 0
+            struct.pack_into("<H", b, at + 0x24, rng.randrange(0, 600))
+
+
+def vary_spies(save: bytes, rng: random.Random) -> bytes:
+    """vary_talks plus spies of every empire at the others with random orders and strong spy picks, for step 21."""
+    b = bytearray(vary_talks(save, rng))
+    off, size, _n, _ptr, _cnt, cnt_off = TABLES["player"]
+    n = struct.unpack_from("<h", b, cnt_off)[0]
+    for p in range(n):
+        at = off + size * p
+        struct.pack_into("<b", b, at + 0x8A8, rng.choice((-10, 0, 10, 20)))
+        b[at + 0x8B8] = rng.choice((0, 0, 40))
+        for q in range(n):
+            b[at + 0xE57 + q] = rng.choice((0, 1, 3, 10, 30)) | rng.randrange(3) << 6
+    if rng.random() < 0.3:                              # a star closed by an event: its leaders do not count
+        stars = struct.unpack_from("<h", b, TABLES["star"][5])[0]
+        struct.pack_into("<BBBhhh", b, EVENT_OFF + EVENT_REC * 25, 0, 2, 3, rng.randrange(stars), 0, 0)
+    return bytes(b)
+
+
+VARIATIONS = {"small": vary, "invaders": vary_invaders, "roles": vary_roles, "talks": vary_talks, "spies": vary_spies}
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("out", type=Path)
@@ -390,6 +512,10 @@ def main() -> int:
     ap.add_argument("--vary", type=int, default=0, metavar="N",
                     help="N runs per save from a random changed state for the small passes, or for the invaders with "
                          "--steps 3 3 (NAME_vNN)")
+    ap.add_argument("--change", choices=sorted(VARIATIONS), default="",
+                    help="what --vary changes: small (steps 32 to 43), invaders (step 3), roles (steps 4, 7, 16 and 49), "
+                         "talks (the diplomacy steps 6 to 10 and 42 to 47), spies (step 21); default: invaders with "
+                         "--steps 3 3, else small")
     ap.add_argument("--seed", type=int, default=1, help="seed of the injected slots and the changed states")
     ap.add_argument("--trace", default="", help="debug: hex addresses whose calls are logged with the draw count")
     a = ap.parse_args()
@@ -412,7 +538,7 @@ def main() -> int:
             changed = inject(save, kind, rng)
             if changed is not None:
                 jobs.append((f"{sp.stem}_k{kind:02d}", changed))
-        change = vary_invaders if a.steps[1] == 3 else vary
+        change = VARIATIONS[a.change or ("invaders" if a.steps[1] == 3 else "small")]
         jobs += [(f"{sp.stem}_v{k:02d}", change(save, rng)) for k in range(a.vary)]
     for name, save in jobs:
         if runner is None:

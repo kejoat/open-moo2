@@ -368,6 +368,9 @@ struct TurnHooks {
 // Runs what the original's technology gain routine does besides changing the player record (0xE4204): the effects that
 // `Research::gain_app` listed (design lists, star marks, the empire's colonies and sums). `state.players` must hold the
 // empire table; the generator is used by the design lists of an AI empire.
+// The state of the hyperspace flux event (event slot 9) for the rules that ask for it; every step of the turn and the
+// movement commands set it.
+void update_flux_state(TurnState& state);
 void apply_tech_gain_effects(TurnState& state, const TurnRules& rules, const std::vector<ResearchEffect>& effects);
 
 // Runs the bodies behind the council's `star_handover` and `absorb` effects (docs/re/council.md sections 5 and 9b): the

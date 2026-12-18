@@ -1,0 +1,221 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+#include "diplomacy_galaxy.hpp"
+
+#include <algorithm>
+#include <utility>
+
+#include "diplomacy_math.hpp"
+#include "openmoo2/sim/economy.hpp"
+#include "openmoo2/sim/leaders.hpp"
+#include "openmoo2/sim/movement.hpp"
+#include "watcom_sort.hpp"
+
+namespace openmoo2::sim {
+
+namespace {
+constexpr int kLeaderOwner = 0x3A, kLeaderStatus = 0x39, kLeaderSkills = 0x26;
+constexpr int kStarClaim = 0x67;  // s8 per empire: the empire that gets this empire's share of the system (-1 none)
+constexpr int kStarColonized = 0x38;
+constexpr int kStarOrbitsOff = 0x4A;
+constexpr int kPlanetColony = 0, kPlanetStar = 2, kColonyPop = 0xA, kPlayerCapital = 0x29, kPlayerRange = 0x324;
+
+bool has_colony(const TurnState& ts, int star, int empire) {
+    return ((ts.stars.u8(star, kStarColonized) >> empire) & 1) != 0;
+}
+}  // namespace
+
+OfficerBonuses officer_bonuses(TurnState& ts, RecordTable& players, const TurnRules& rules) {
+    OfficerBonuses out;
+    LeaderState& st = ts.leader_state;
+    std::swap(st.leaders, ts.leaders);
+    std::swap(st.players, players);
+    const Leaders leaders(st, rules.leaders);
+    for (int lid = 0; lid < kLeaderSlotCount; ++lid) {
+        const int owner = st.leaders.i8(lid, kLeaderOwner);
+        if (owner < 0 || owner >= 8) {
+            continue;
+        }
+        const int status = st.leaders.u8(lid, kLeaderStatus);
+        const int skills_hi = st.leaders.u8(lid, kLeaderSkills);
+        const int skills_treaty = st.leaders.u8(lid, kLeaderSkills + 2);
+        const auto idx = static_cast<std::size_t>(owner);
+        if (status <= 1 && (skills_hi & 0x30) != 0) {
+            const int per = (skills_hi & 0x20) != 0 ? 15 : 10;
+            out.diplomacy[idx] = std::max(out.diplomacy[idx], (leaders.officer_level(lid) + 1) * per);
+        }
+        if (status < 3 && (skills_treaty & 0x0C) != 0) {
+            const int per = (skills_treaty & 0x08) != 0 ? 15 : 10;
+            out.treaty[idx] = std::max(out.treaty[idx], (leaders.officer_level(lid) + 1) * per);
+        }
+    }
+    std::swap(st.leaders, ts.leaders);
+    std::swap(st.players, players);
+    return out;
+}
+
+bool star_in_range(TurnState& ts, RecordTable& players, const TurnRules& rules, int star, int player) {
+    MovementState& m = ts.movement_shell;
+    m.num_stars = ts.num_stars;
+    m.num_players = ts.num_players;
+    std::swap(m.players, players);
+    std::copy(ts.stars.bytes().begin(), ts.stars.bytes().end(), m.stars.bytes().begin());
+    bool ok = false;
+    {
+        const Movement mv(m, rules.movement, rules.leaders);
+        ok = mv.star_supplied(star, player, static_cast<int>(dipmath::s16(m.players.u16(player, kPlayerRange))));
+    }
+    std::swap(m.players, players);
+    return ok;
+}
+
+std::vector<int> offer_star_candidates(TurnState& ts, RecordTable& players, const TurnRules& rules, int giver,
+                                       int taker) {
+    constexpr int kColonyFlag = 0x13F;
+    std::vector<std::pair<int, int>> list;  // (star, population byte)
+    int colonised = 0;
+    MovementState& m = ts.movement_shell;
+    m.num_stars = ts.num_stars;
+    m.num_players = ts.num_players;
+    std::swap(m.players, players);
+    std::copy(ts.stars.bytes().begin(), ts.stars.bytes().end(), m.stars.bytes().begin());
+    {
+        const Movement mv(m, rules.movement, rules.leaders);
+        const int range = static_cast<int>(dipmath::s16(m.players.u16(taker, kPlayerRange)));
+        for (int s = ts.num_stars - 1; s >= 0; --s) {
+            if (!has_colony(ts, s, giver)) {
+                continue;
+            }
+            ++colonised;
+            if (!mv.range_ok(s, taker, range)) {
+                continue;
+            }
+            bool locked = false;
+            int population = 0;
+            for (int k = 4; k >= 0; --k) {
+                const int planet = ts.stars.i16(s, kStarOrbitsOff + 2 * k);
+                if (planet == -1) {
+                    continue;
+                }
+                const int colony = ts.planets.i16(planet, kPlanetColony);
+                if (colony != -1 && ts.colonies.i8(colony, 0) == giver) {
+                    population = (population + ts.colonies.u8(colony, kColonyPop)) & 0xFF;
+                    locked = locked || ts.colonies.u8(colony, kColonyFlag) != 0;
+                }
+            }
+            if (!locked) {
+                list.emplace_back(s, population);
+            }
+        }
+    }
+    std::swap(m.players, players);
+    if (colonised == 1) {
+        list.clear();
+    }
+    watcom_sort<std::pair<int, int>>(list, [](const auto& x, const auto& y) { return x.second - y.second; }, true);
+    std::vector<int> out;
+    out.reserve(list.size());
+    for (const auto& [star, population] : list) {
+        out.push_back(star);
+    }
+    return out;
+}
+
+bool may_hand_over(TurnState& ts, RecordTable& players, const TurnRules& rules, int star, int giver, int taker) {
+    const int capital = players.i16(giver, kPlayerCapital);
+    if (capital != -1 && ts.planets.u8(capital, kPlanetStar) == star) {
+        return false;
+    }
+    if (ts.stars.i8(star, kStarClaim + taker) == giver || ts.stars.i8(star, kStarClaim + giver) != -1) {
+        return false;
+    }
+    if (!star_in_range(ts, players, rules, star, taker)) {
+        return false;
+    }
+    for (int s = ts.num_stars - 1; s >= 0; --s) {
+        if (s != star && has_colony(ts, s, giver)) {
+            return true;
+        }
+    }
+    return false;
+}
+
+int systems_with_fleet(const TurnState& ts, int a, int b) {
+    constexpr int kKind = 0x11, kOwner = 0x63, kMode = 0x64, kPlace = 0x65;
+    constexpr int kModeOffset = 500, kModes = 3;  // mode 0 at the star, 1 and 2 on the way (+500 and +1000)
+    std::vector<bool> found(static_cast<std::size_t>(ts.num_stars), false);
+    for (int i = 0; i < ts.num_ships; ++i) {
+        if (ts.ships.i8(i, kOwner) != a || ts.ships.u8(i, kKind) != 0 || ts.ships.u8(i, kMode) >= kModes) {
+            continue;
+        }
+        const int star = ts.ships.i16(i, kPlace) - kModeOffset * ts.ships.u8(i, kMode);
+        if (star >= 0 && star < ts.num_stars && has_colony(ts, star, b)) {
+            found[static_cast<std::size_t>(star)] = true;
+        }
+    }
+    return static_cast<int>(std::ranges::count(found, true));
+}
+
+int colony_capacity(TurnState& ts, RecordTable& players, const TurnRules& rules, int empire) {
+    constexpr int kOwner = 0, kOutpost = 6;
+    EconomyState& st = ts.economy_shell;
+    const auto swap_tables = [&] {
+        std::swap(st.players, players);
+        std::swap(st.colonies, ts.colonies);
+        std::swap(st.planets, ts.planets);
+    };
+    swap_tables();
+    int sum = 0;
+    {
+        const Economy e(st, rules.economy);
+        for (int c = 0; c < ts.num_colonies; ++c) {
+            if (st.colonies.i8(c, kOwner) == empire && st.colonies.u8(c, kOutpost) == 0) {
+                sum += e.colony_race_max_pop(c, empire);
+            }
+        }
+    }
+    swap_tables();
+    return sum;
+}
+
+int star_overlap(TurnState& ts, RecordTable& players, const TurnRules& rules, int a, int b) {
+    constexpr int kBothColonised = 5;
+    int sum = 0;
+    for (int s = 0; s < ts.num_stars; ++s) {
+        if (!has_colony(ts, s, b)) {
+            continue;
+        }
+        if (has_colony(ts, s, a)) {
+            sum += kBothColonised;
+        } else if (star_in_range(ts, players, rules, s, a)) {
+            ++sum;
+        }
+    }
+    return sum;
+}
+
+void set_galaxy_lookups(DiplomacyHooks& hooks, TurnState& ts, const TurnRules& rules) {
+    const auto set = [](auto& hook, auto fn) {
+        if (!hook) {
+            hook = std::move(fn);
+        }
+    };
+    set(hooks.leader_bonus, [&ts, &rules](int p) {
+        constexpr int kEmpires = 8;
+        return p >= 0 && p < kEmpires
+                   ? officer_bonuses(ts, ts.diplomacy.core.players, rules).diplomacy[static_cast<std::size_t>(p)]
+                   : 0;
+    });
+    set(hooks.seen_systems, [&ts](int a, int b) { return systems_with_fleet(ts, a, b); });
+    set(hooks.star_candidates, [&ts, &rules](int giver, int taker) {
+        return offer_star_candidates(ts, ts.diplomacy.core.players, rules, giver, taker);
+    });
+    set(hooks.star_offer_ok, [&ts, &rules](int star, int giver, int taker) {
+        return may_hand_over(ts, ts.diplomacy.core.players, rules, star, giver, taker);
+    });
+    set(hooks.colony_total, [&ts, &rules](int p) { return colony_capacity(ts, ts.diplomacy.core.players, rules, p); });
+    set(hooks.star_overlap,
+        [&ts, &rules](int a, int b) { return star_overlap(ts, ts.diplomacy.core.players, rules, a, b); });
+}
+
+}  // namespace openmoo2::sim
