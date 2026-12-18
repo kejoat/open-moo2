@@ -26,16 +26,15 @@ struct TextureDeleter {
     void operator()(SDL_Texture* t) const noexcept { SDL_DestroyTexture(t); }
 };
 
-// Largest whole multiple of the Classic size that fits into 90% of the usable display area (at least 1x).
-render::Size automatic_size() {
+// Largest whole multiple of `base` that fits into 90% of the usable display area (at least 1x).
+render::Size automatic_size(render::Size base) {
     const SDL_DisplayID display = SDL_GetPrimaryDisplay();
     SDL_Rect usable{};
     if (display == 0 || !SDL_GetDisplayUsableBounds(display, &usable) || usable.w <= 0 || usable.h <= 0) {
-        return {render::kClassicSize.w * 2, render::kClassicSize.h * 2};
+        return {base.w * 2, base.h * 2};
     }
-    const int k =
-        std::max(1, std::min(usable.w * 9 / 10 / render::kClassicSize.w, usable.h * 9 / 10 / render::kClassicSize.h));
-    return {render::kClassicSize.w * k, render::kClassicSize.h * k};
+    const int k = std::max(1, std::min(usable.w * 9 / 10 / base.w, usable.h * 9 / 10 / base.h));
+    return {base.w * k, base.h * k};
 }
 
 }  // namespace
@@ -45,6 +44,9 @@ struct Window::Impl {
     std::unique_ptr<SDL_Renderer, RendererDeleter> renderer;
     std::unique_ptr<SDL_Texture, TextureDeleter> texture;
     render::Size texture_size{};
+    // Sharp scaling (render::Presentation::sharp): the picture enlarged by a whole number, reduced smoothly from here.
+    std::unique_ptr<SDL_Texture, TextureDeleter> enlarged;
+    render::Size enlarged_size{};
     render::Rgba32Image rgba;
     std::string renderer_name;
     bool fullscreen = false;
@@ -55,7 +57,8 @@ struct Window::Impl {
 Window::Window(const WindowOptions& options) : impl_(std::make_unique<Impl>()) {
     OPENMOO2_LOG_SCOPE("Window::Window", "title={} size={}x{} fullscreen={}", options.title, options.size.w,
                        options.size.h, options.fullscreen);
-    const render::Size size = (options.size.w > 0 && options.size.h > 0) ? options.size : automatic_size();
+    const render::Size size =
+        (options.size.w > 0 && options.size.h > 0) ? options.size : automatic_size(options.base_size);
     SDL_WindowFlags flags = SDL_WINDOW_HIGH_PIXEL_DENSITY;
     if (options.resizable) {
         flags |= SDL_WINDOW_RESIZABLE;
@@ -174,30 +177,43 @@ void Window::present(const render::Framebuffer8& canvas, const formats::Palette&
                            canvas.width(), canvas.height(), presentation.logical.w, presentation.logical.h);
         throw PlatformError("Window::present", "", "canvas size does not match the presentation");
     }
-    SDL_Renderer* renderer = impl_->renderer.get();
-    if (!impl_->texture || impl_->texture_size != canvas.size()) {
-        impl_->texture.reset(SDL_CreateTexture(renderer, SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_STREAMING,
-                                               canvas.width(), canvas.height()));
-        if (!impl_->texture) {
-            detail::throw_sdl_error("SDL_CreateTexture", std::format("size={}x{}", canvas.width(), canvas.height()));
-        }
-        impl_->texture_size = canvas.size();
-    }
     render::to_rgba32(canvas, palette, impl_->rgba);
-    if (!SDL_UpdateTexture(impl_->texture.get(), nullptr, impl_->rgba.bytes.data(),
-                           static_cast<int>(impl_->rgba.pitch()))) {
-        detail::throw_sdl_error("SDL_UpdateTexture", std::format("size={}x{}", canvas.width(), canvas.height()));
+    present(impl_->rgba, presentation);
+}
+
+void Window::present(const render::Rgba32Image& picture, const render::Presentation& presentation) {
+    const render::Size size = picture.size;
+    if (size != presentation.logical) {
+        OPENMOO2_LOG_ERROR("platform", "picture {}x{} does not match the presentation's logical size {}x{}", size.w,
+                           size.h, presentation.logical.w, presentation.logical.h);
+        throw PlatformError("Window::present", "", "picture size does not match the presentation");
+    }
+    SDL_Renderer* renderer = impl_->renderer.get();
+    if (!impl_->texture || impl_->texture_size != size) {
+        impl_->texture.reset(
+            SDL_CreateTexture(renderer, SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_STREAMING, size.w, size.h));
+        if (!impl_->texture) {
+            detail::throw_sdl_error("SDL_CreateTexture", std::format("size={}x{}", size.w, size.h));
+        }
+        impl_->texture_size = size;
+    }
+    if (!SDL_UpdateTexture(impl_->texture.get(), nullptr, picture.bytes.data(), static_cast<int>(picture.pitch()))) {
+        detail::throw_sdl_error("SDL_UpdateTexture", std::format("size={}x{}", size.w, size.h));
     }
     if (!SDL_SetTextureScaleMode(impl_->texture.get(),
                                  presentation.smooth ? SDL_SCALEMODE_LINEAR : SDL_SCALEMODE_NEAREST)) {
         detail::warn_sdl_error("SDL_SetTextureScaleMode", presentation.smooth ? "linear" : "nearest");
+    }
+    SDL_Texture* source = presentation.sharp && !presentation.dest.empty() ? enlarge(presentation) : nullptr;
+    if (source == nullptr) {
+        source = impl_->texture.get();
     }
     SDL_SetRenderDrawColor(renderer, 0, 0, 0, 255);
     SDL_RenderClear(renderer);
     if (!presentation.dest.empty()) {
         const SDL_FRect dest{static_cast<float>(presentation.dest.x), static_cast<float>(presentation.dest.y),
                              static_cast<float>(presentation.dest.w), static_cast<float>(presentation.dest.h)};
-        if (!SDL_RenderTexture(renderer, impl_->texture.get(), nullptr, &dest)) {
+        if (!SDL_RenderTexture(renderer, source, nullptr, &dest)) {
             detail::throw_sdl_error("SDL_RenderTexture",
                                     std::format("dest={},{} {}x{}", presentation.dest.x, presentation.dest.y,
                                                 presentation.dest.w, presentation.dest.h));
@@ -206,6 +222,33 @@ void Window::present(const render::Framebuffer8& canvas, const formats::Palette&
     if (!SDL_RenderPresent(renderer)) {
         detail::throw_sdl_error("SDL_RenderPresent", "");
     }
+}
+
+SDL_Texture* Window::enlarge(const render::Presentation& p) {
+    SDL_Renderer* renderer = impl_->renderer.get();
+    const render::Size from = p.logical;
+    const std::int32_t k = std::max(1, (p.dest.h + from.h - 1) / from.h);
+    const render::Size size{from.w * k, from.h * k};
+    if (!impl_->enlarged || impl_->enlarged_size != size) {
+        impl_->enlarged.reset(
+            SDL_CreateTexture(renderer, SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_TARGET, size.w, size.h));
+        if (!impl_->enlarged) {
+            detail::warn_sdl_error("SDL_CreateTexture",
+                                   std::format("enlarged {}x{}, plain scaling instead", size.w, size.h));
+            return nullptr;
+        }
+        impl_->enlarged_size = size;
+        if (!SDL_SetTextureScaleMode(impl_->enlarged.get(), SDL_SCALEMODE_LINEAR)) {
+            detail::warn_sdl_error("SDL_SetTextureScaleMode", "linear");
+        }
+    }
+    const bool ok = SDL_SetRenderTarget(renderer, impl_->enlarged.get()) &&
+                    SDL_RenderTexture(renderer, impl_->texture.get(), nullptr, nullptr);
+    if (!ok) {
+        detail::warn_sdl_error("SDL_SetRenderTarget", std::format("enlarged {}x{}", size.w, size.h));
+    }
+    SDL_SetRenderTarget(renderer, nullptr);
+    return ok ? impl_->enlarged.get() : nullptr;
 }
 
 void Window::set_system_pointer_visible(bool visible) {

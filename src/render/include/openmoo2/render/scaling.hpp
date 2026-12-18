@@ -13,6 +13,10 @@
 //           factor that fits, centred with bars.
 //   fit     a fixed canvas stretched to the largest size that keeps its aspect ratio (not a whole number; smooth
 //           filtering like a DOSBox window).
+//   wide    Remake widescreen (docs/design/widescreen.md): a 480 row canvas as wide as the window allows. A
+//   whole-number
+//           factor when it covers at least 7/8 of the window, else the window is filled with sharp scaling. `logical`
+//           is the stage: everything the window shows; the canvas (widescreen_canvas_width) lies in its middle.
 // Too-small windows never shrink the canvas below min_logical (native/ratio) or the fixed size: the picture is then
 // larger than the window and centred, so the edges are cut off.
 #include <cstdint>
@@ -26,7 +30,10 @@ inline constexpr Size kClassicSize{640, 480};
 // Window height per zoom step in the automatic rule (1080p -> 2, 1440p -> 2, 2160p -> 4).
 inline constexpr std::int32_t kAutoZoomStep = 540;
 
-enum class AspectMode : std::uint8_t { native, ratio, fixed, fit };
+// Widest canvas of mode wide: 21:9 needs 1148 columns at 1440p and 1280 at 1080p.
+inline constexpr std::int32_t kMaxWideWidth = 1280;
+
+enum class AspectMode : std::uint8_t { native, ratio, fixed, fit, wide };
 
 [[nodiscard]] std::string_view to_string(AspectMode mode) noexcept;
 
@@ -37,15 +44,20 @@ struct ScalingSettings {
     std::int32_t ratio_h = 3;
     Size fixed_size = kClassicSize;   // modes fixed and fit; non-positive sides fall back to kClassicSize
     Size min_logical = kClassicSize;  // modes native and ratio: smallest canvas the UI needs
+    bool fill = false;                // mode wide: always fill the window, also when a whole number would do
 };
 
 struct Presentation {
     Size logical{};          // canvas (framebuffer) size
     Rect dest{};             // canvas position and size in window pixels; empty when the window has no area
-    std::int32_t scale = 1;  // whole-number factor (dest = logical * scale); 0 in fit mode
+    std::int32_t scale = 1;  // whole-number factor (dest = logical * scale); 0 when it is not a whole number
     bool smooth = false;     // linear filtering (fit mode only); nearest neighbour otherwise
+    bool sharp = false;      // mode wide, not a whole number: enlarge to the next whole number, then reduce smoothly
     friend bool operator==(const Presentation&, const Presentation&) = default;
 };
+
+// Width of the 480 row canvas inside a stage of mode wide: even, 640 .. kMaxWideWidth.
+[[nodiscard]] std::int32_t widescreen_canvas_width(Size stage) noexcept;
 
 // ADR 0004 automatic zoom: max(1, floor(height / 540)).
 [[nodiscard]] std::int32_t auto_zoom(std::int32_t output_height) noexcept;

@@ -188,3 +188,57 @@ TEST_CASE("aspect mode names", "[render][scaling]") {
     CHECK(openmoo2::render::to_string(AspectMode::native) == "native");
     CHECK(openmoo2::render::to_string(AspectMode::fit) == "fit");
 }
+
+TEST_CASE("wide mode: crisp whole numbers where they cover the window, sharp scaling otherwise", "[render][scaling]") {
+    using openmoo2::render::widescreen_canvas_width;
+    struct Row {
+        Size window;
+        bool fill;
+        Size stage;
+        std::int32_t scale;  // 0 = sharp
+        std::int32_t canvas;
+    };
+    const Row r = GENERATE(Row{{640, 480}, false, {640, 480}, 1, 640}, Row{{854, 480}, false, {854, 480}, 1, 854},
+                           Row{{1920, 1080}, false, {960, 540}, 2, 960}, Row{{1920, 1080}, true, {854, 480}, 0, 854},
+                           Row{{2560, 1440}, false, {854, 480}, 3, 854}, Row{{2560, 1440}, true, {854, 480}, 3, 854},
+                           Row{{3840, 2160}, false, {960, 540}, 4, 960}, Row{{3440, 1440}, false, {1148, 480}, 3, 1148},
+                           Row{{2560, 1080}, false, {1280, 540}, 2, 1280}, Row{{1920, 1200}, false, {768, 480}, 0, 768},
+                           Row{{1366, 768}, false, {854, 480}, 0, 854}, Row{{1280, 960}, false, {640, 480}, 2, 640},
+                           Row{{5120, 1440}, false, {1708, 480}, 3, 1280}, Row{{1280, 1024}, false, {640, 512}, 2, 640},
+                           Row{{800, 1200}, false, {640, 960}, 0, 640}, Row{{400, 300}, false, {640, 480}, 0, 640});
+    const Presentation p = compute_presentation(r.window, {.mode = AspectMode::wide, .fill = r.fill});
+    CAPTURE(r.window.w, r.window.h, r.fill);
+    CHECK(p.logical == r.stage);
+    CHECK(p.scale == r.scale);
+    CHECK(p.sharp == (r.scale == 0));
+    CHECK_FALSE(p.smooth);
+    CHECK(widescreen_canvas_width(p.logical) == r.canvas);
+    // The stage covers the whole window: no bars that nobody draws.
+    CHECK(p.dest.x <= 0);
+    CHECK(p.dest.y <= 0);
+    CHECK(p.dest.x + p.dest.w >= r.window.w);
+    CHECK(p.dest.y + p.dest.h >= r.window.h);
+}
+
+TEST_CASE("wide mode: every window size gives an even canvas and maps clicks back", "[render][scaling]") {
+    using openmoo2::render::logical_to_window;
+    using openmoo2::render::widescreen_canvas_width;
+    using openmoo2::render::window_to_logical;
+    for (std::int32_t w = 640; w <= 4000; w += 37) {
+        for (std::int32_t h = 480; h <= 2200; h += 53) {
+            const Presentation p = compute_presentation({w, h}, {.mode = AspectMode::wide});
+            const std::int32_t canvas = widescreen_canvas_width(p.logical);
+            CAPTURE(w, h);
+            REQUIRE(p.logical.w % 2 == 0);
+            REQUIRE(p.logical.h % 2 == 0);
+            REQUIRE(p.logical.h >= 480);
+            REQUIRE(canvas >= 640);
+            REQUIRE(canvas <= p.logical.w);
+            for (const Point at : {Point{0, 0}, Point{p.logical.w / 2, p.logical.h / 2}, Point{333, 111}}) {
+                REQUIRE(window_to_logical(p, logical_to_window(p, at)) == at);
+            }
+        }
+    }
+    CHECK(compute_presentation({0, 0}, {.mode = AspectMode::wide}).logical == Size{640, 480});
+    CHECK(widescreen_canvas_width({100, 100}) == 640);
+}
