@@ -287,7 +287,7 @@ std::shared_ptr<const render::Sprite> stack_sprite(const TacticalPanelArt& art, 
     const sim::RecordTable& K = state.combat.stacks;
     const std::size_t side = K.i16(stack, mf::owner) == state.combat.attacker_player ? 0 : 1;
     const std::size_t at = static_cast<std::size_t>(stack_type(K.i16(stack, mf::weapon))) * kFacings +
-                           static_cast<std::size_t>(K.u8(stack, mf::facing) % kFacings);
+                           static_cast<std::size_t>(K.u8(stack, mf::facing)) % kFacings;
     const auto& set = kind == 4 ? art.fighters[side] : art.missiles[side];
     return at < set.size() ? set[at] : nullptr;
 }
