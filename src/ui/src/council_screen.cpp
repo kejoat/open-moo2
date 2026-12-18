@@ -18,8 +18,15 @@ constexpr std::string_view kJimArchive = "JIMTEXT.LBX";
 constexpr std::size_t kHeadFont = 2, kBodyFont = 4;
 constexpr unsigned kOutline = 4;
 constexpr std::int32_t kHeadX = 30, kHeadStep = 421, kHeadY = 30, kTotalCx = 320;
-constexpr std::int32_t kBodyCx = 330, kBodyW = 534, kBodyPitch = 17, kBodyLastTop = 455;
+constexpr std::int32_t kBodyCx = 330, kBodyW = 550, kBodyPitch = 17, kBodyLastTop = 455;
 constexpr std::int32_t kMenuX = 214, kMenuPitch = 21, kMenuLastTop = 451;
+// Both menus are laid out for three rows (the answer menu has an empty third one), so the first row's top is fixed.
+constexpr std::size_t kMenuLaidOutRows = 3;
+// The click zones (verified 2026-12-18): row k answers to y in [kZoneTop + 21 k, kZoneTop + 21 (k + 1)), eight pixels
+// below the text it belongs to, and to x from kZoneLeft to kZoneRight (x 216 and 402 are outside, 217 and 400 inside;
+// the exact right edge between them is a guess); a pointer outside every zone leaves the
+// highlighted row as it was.
+constexpr std::int32_t kZoneTop = 417, kZoneLeft = 217, kZoneRight = 401;
 constexpr std::size_t kFirstText = 0x0B, kLastText = 0x1C;
 constexpr std::size_t kJimNoVotes = 0x0B, kJimOneVote = 0x0C, kJimVotes = 0x0D, kJimTotal = 0x0E;
 constexpr std::size_t kEStringRaceName = 645;  // + race number
@@ -82,9 +89,18 @@ std::vector<std::string> wrapped(const CouncilArt& art, const std::string& text)
     return lines;
 }
 
-// Top of the first menu row: the title is one pitch above, the last row sits at the bottom.
-std::int32_t first_row_top(std::size_t rows) {
-    return kMenuLastTop - kMenuPitch * (static_cast<std::int32_t>(rows) - 1);
+// Top of the first menu row: the title is one pitch above, the third row sits at the bottom.
+std::int32_t first_row_top() {
+    return kMenuLastTop - kMenuPitch * (static_cast<std::int32_t>(kMenuLaidOutRows) - 1);
+}
+
+// The row whose click zone holds the point, -1 when it is in none (the answer menu's empty third row has no zone).
+std::int32_t menu_zone_row(render::Point at, std::size_t rows) {
+    if (at.x < kZoneLeft || at.x > kZoneRight || at.y < kZoneTop) {
+        return -1;
+    }
+    const std::int32_t row = (at.y - kZoneTop) / kMenuPitch;
+    return row < static_cast<std::int32_t>(rows) ? row : -1;
 }
 
 struct Who {
@@ -195,6 +211,15 @@ std::string stage_text(const CouncilArt& art, const sim::CouncilView& view, cons
         case CouncilStage::no_result:
             message = kJimNoResult;
             break;
+        case CouncilStage::refused: {
+            // The reply to a refusal; when the human was elected, the other candidate is named as the new high master.
+            std::string text = art.message(kJimRefused);
+            if (state.outcome.winner == view.human) {
+                args.first = view.candidate[0] == view.human ? view.candidate[1] : view.candidate[0];
+                text += art.message(kJimRefusedHuman);
+            }
+            return fill_council_text(art, view, text, args);
+        }
         case CouncilStage::finished:
             return {};
     }
@@ -362,7 +387,7 @@ void draw_council(Surface& surface, const CouncilArt& art, const sim::CouncilVie
     const std::string text = stage_text(art, view, state);
     const auto rows = council_menu_rows(art, view, state.stage);
     if (!rows.empty()) {
-        const std::int32_t top = first_row_top(rows.size());
+        const std::int32_t top = first_row_top();
         render::draw_text(surface.pixels(), fonts, style_of(surface, kBodyFont, false, 0), {kMenuX, top - kMenuPitch},
                           text, nullptr);
         const std::int32_t lit = state.hover >= 0 ? state.hover : 0;
@@ -391,10 +416,15 @@ Transition CouncilScreen::choose(std::size_t row) {
         state_.vote = static_cast<int>(std::min<std::size_t>(row, 2));
         state_.outcome = outcome_ ? outcome_(state_.vote) : sim::CouncilOutcome{};
         state_.stage = CouncilStage::vote_cast;
+        state_.hover = -1;
         return Transition::stay();
     }
     if (state_.stage == CouncilStage::answer_menu) {
         state_.answer = row == 0 ? 0 : 1;
+        if (state_.answer == 1) {
+            state_.stage = CouncilStage::refused;
+            return Transition::stay();
+        }
         state_.stage = CouncilStage::finished;
         return done_ ? done_(state_.vote, state_.answer) : Transition::pop();
     }
@@ -420,10 +450,14 @@ Transition CouncilScreen::advance() {
             break;
         case CouncilStage::result:
             state_.stage = CouncilStage::answer_menu;
+            state_.hover = -1;
             break;
         case CouncilStage::no_result:
             state_.stage = CouncilStage::finished;
             return done_ ? done_(state_.vote, 0) : Transition::pop();
+        case CouncilStage::refused:
+            state_.stage = CouncilStage::finished;
+            return done_ ? done_(state_.vote, 1) : Transition::pop();
         default:
             break;
     }
@@ -434,10 +468,10 @@ Transition CouncilScreen::handle(const InputEvent& event) {
     const auto rows = council_menu_rows(*art_, view_, state_.stage);
     const bool menu = !rows.empty();
     if (event.type == InputEvent::Type::mouse_move && menu) {
-        const std::int32_t rel = event.pos.y - first_row_top(rows.size()) + 2;
-        state_.hover = rel >= 0 ? rel / kMenuPitch : -1;
-        if (state_.hover >= static_cast<std::int32_t>(rows.size())) {
-            state_.hover = -1;
+        // Only a pointer inside a row's zone changes the highlighted row.
+        const std::int32_t row = menu_zone_row(event.pos, rows.size());
+        if (row >= 0) {
+            state_.hover = row;
         }
         return Transition::stay();
     }
@@ -452,8 +486,13 @@ Transition CouncilScreen::handle(const InputEvent& event) {
                 return choose(static_cast<std::size_t>(event.character - '1'));
             }
         }
-        if (event.type == InputEvent::Type::mouse_down && event.button == MouseButton::left && state_.hover >= 0) {
-            return choose(static_cast<std::size_t>(state_.hover));
+        if (event.type == InputEvent::Type::mouse_down && event.button == MouseButton::left) {
+            // A click outside every zone does nothing (verified 2026-12-18).
+            const std::int32_t row = menu_zone_row(event.pos, rows.size());
+            if (row >= 0) {
+                state_.hover = row;
+                return choose(static_cast<std::size_t>(row));
+            }
         }
         return Transition::stay();
     }

@@ -13,7 +13,7 @@ player's data, named by number.
   x 451, the total centred at x 320. The candidate text is message 0x0B (no votes), 0x0C (one vote) or 0x0D (more) with
   the leader and the votes counted so far; the total is the number and message 0x0E. The leader name is the empire's own
   also for the human (only the menu has an own entry text for him).
-* Message at the bottom, font 4 with outline style 4: lines centred at x 330, wrapped in 534 pixels, **bottom-anchored**
+* Message at the bottom, font 4 with outline style 4: lines centred at x 330, wrapped in 550 pixels (a line of 546 pixels fits, one of about 570 does not; *verified* 2026-12-18 on seven messages), **bottom-anchored**
   (the last line's top at y 455, line pitch 17, so a single line sits where the last of two lines does). No panel.
 * Menus (the human's vote, the answer), font 4 **without outline**: left edge x 214, pitch 21, the last row's top at
   y 451, the title one pitch above the first row; the rows are the player's messages with their leading blanks and the
@@ -21,6 +21,19 @@ player's data, named by number.
 * Colours: every text uses the same set of the council palette: the glyph body normal orange (59, 40, 3 on the 6-bit
   scale), its highlight pixels (font colour slot 2) bright (63, 44, 2) and its shadow pixels (slot 0) dark brown (17, 11,
   1); the selected menu row has the bright colour for the body (slot 1).
+* **The answer menu** (*verified* 2026-12-18): the same layout as the vote menu with an empty third row: the title one
+  pitch above the first row, the rows at the same places (the first row's top at y 409), so a two-row menu does not move
+  down. The result message before it (the winner's message) is an ordinary bottom message. A click ends the result
+  message and the menu appears.
+* **Click zones** (*verified* 2026-12-18, by moving the pointer over both menus and reading which row turns bright): row
+  k answers to y from 417 + 21 k to 437 + 21 k (eight pixels below the row's text), x from 217 (216 is outside) to about
+  401 (400 is inside, 402 outside; the exact right edge is a guess). A pointer outside every zone leaves the bright row
+  as it was; the first row is bright until the pointer enters a zone. A click outside the zones does nothing (a click at
+  (600, 300) with the second row bright did not choose it); a click inside chooses that row. The answer menu's empty
+  third row was not probed (the remake gives it no zone).
+* **The refusal's reply** (*verified* 2026-12-18): after "no" one message at the bottom, a click returns to the map. It is
+  the first sentence of message 0x15; when the human was the elected candidate, message 0x16 (it starts with a blank)
+  follows in the same paragraph with the leader of the other candidate, who becomes the new high master.
 * The votes are counted as the voters speak: the head line shows 0 at the opening and the statements, then each vote of
   a voter or candidate is added when its message appears; the human's menu comes after all of them; his vote is added
   when his message appears.
@@ -42,8 +55,8 @@ statements, 0x11 / 0x12 after a vote for a candidate / an abstention, 0x13 a can
 0x15 (+ 0x16 when the human was elected) the refusal, 0x17 the vote menu's title, 0x18 the word for the human
 himself in the menu, 0x19 abstain, 0x1A the answer menu's title, 0x1B accept, 0x1C refuse. Menu of the vote: the first
 candidate's leader name, the second's, abstain; the human is named by 0x18 when he is a candidate. Menu of the answer:
-accept (the ruling is recorded, the council-win flag set, the winner's clips WININFIN and GENWINFN play when the human
-is the winner), refuse (every other AI empire that may surrenders to the chosen candidate, absorption, the chosen
+accept (the ruling is recorded, the council-win flag set; when the human is the winner his ceremony, section 4, and then
+the winner's clips WININFIN and GENWINFN play), refuse (every other AI empire that may surrenders to the chosen candidate, absorption, the chosen
 candidate ends trade / research / tribute / pact with the human and declares war: `council.md` section 5).
 
 ## 3. The remake (`ui::CouncilScreen`, `app::preview_council`, issue #207)
@@ -75,7 +88,5 @@ winner and the year. The answer menu uses message 0x1C as the title and 0x1A / 0
 
 **Not exact / open:** the chamber's 10 frames, the speaking heads' and the banners' animation are not played (frame 0 is
 drawn, so a few background pixels differ from a capture; the speaking voter shows the speaking head's first frame); the
-click zones of the menu rows are the rows' text boxes (the original's zones looked shifted in two probes: a click a few
-pixels below a row's text took the first row); the answer menu and the result message use the same routines but were not
-captured; the refusal message (0x15) and the winner's ceremony (0x169C9) are not shown. What each empire votes depends on
-the generator state, so a remake run shows other votes than a capture of the original from another state.
+winner's ceremony (0x169C9) is not shown. What each empire votes depends on the generator state, so a remake run shows
+other votes than a capture of the original from another state.

@@ -5,9 +5,8 @@
 // their seats and the two candidates, the opening statements, the human's vote (a menu of the two candidates and
 // abstaining), the count and, when a candidate wins, the answer (accept or refuse the ruling). Texts are the player's
 // own (JIMTEXT messages as formats, the leaders' names); pictures from COUNCIL.LBX.
-// Layout and colours of the texts equal captures of the original (docs/re/council-screens.md section 0). **Not exact:**
-// the chamber, speaking heads and banners are not animated, and the answer menu and the result message were not
-// captured.
+// Layout, colours and click zones equal captures of the original (docs/re/council-screens.md section 0). **Not exact:**
+// the chamber, speaking heads and banners are not animated.
 #include <array>
 #include <cstdint>
 #include <functional>
@@ -38,9 +37,9 @@ inline constexpr std::array<std::array<std::int32_t, 2>, kCouncilSeats> kCouncil
 inline constexpr std::array<std::int32_t, 2> kCouncilBannerAt{115, 225};  // + 205 for the second candidate
 // JIMTEXT message numbers.
 inline constexpr std::size_t kJimOpening = 0x0F, kJimSpeech = 0x10, kJimVoted = 0x11, kJimAbstained = 0x12,
-                             kJimResult = 0x13, kJimNoResult = 0x14, kJimRefused = 0x15, kJimVoteTitle = 0x17,
-                             kJimYou = 0x18, kJimAbstain = 0x19, kJimAccept = 0x1A, kJimRefuse = 0x1B,
-                             kJimAnswerTitle = 0x1C;
+                             kJimResult = 0x13, kJimNoResult = 0x14, kJimRefused = 0x15, kJimRefusedHuman = 0x16,
+                             kJimVoteTitle = 0x17, kJimYou = 0x18, kJimAbstain = 0x19, kJimAccept = 0x1A,
+                             kJimRefuse = 0x1B, kJimAnswerTitle = 0x1C;
 
 struct CouncilArt {
     std::optional<formats::PalettePart> palette{};
@@ -79,6 +78,7 @@ enum class CouncilStage : std::uint8_t {
     result,       // a candidate has two thirds; the answer menu follows
     answer_menu,  // accept or refuse the ruling
     no_result,    // nobody has two thirds
+    refused,      // the ruling was refused: the council's reply, a click ends the meeting
     finished
 };
 
