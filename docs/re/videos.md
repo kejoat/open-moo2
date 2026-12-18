@@ -101,7 +101,7 @@ All *static*; each runs only for a human player.
 | Clip | When | Context |
 |---|---|---|
 | `ORIONFIN` | the human captures the Orion homeworld: the planet's defender is player 9 and loses; the game sets the player's "captured Orion" flag (+0x1ef) and plays the clip (also from the combat-result switch when a result flag of the battle record is set) | counts in the score screen ("captured Orion") |
-| `DIMTVFIN` | at the start of a battle at the extra star whose number equals the star count (the race 13 homeworld) when the attacker is the human, before the battle | hypothesis for the name: the tech #135 at the race 13 homeworld |
+| `DIMTVFIN` | at the start of the tactical combat routine (0x47939, the compare at 0x47977) when the star number equals the star count (the extra star), through the event routine 0xC657B and before the battle screen; there is no test for the attacker in the routine itself, but tactical battles only run with a human side (static, #229). The remake plays it before the battle screen of a battle there (`TacticalSetup::extra_star`), skippable like the other films | hypothesis for the name: the tech #135 at the race 13 homeworld |
 | `ANATKFIN` | first race 13 attack warning: once per human player (bit mask 0x1911b5), when a race 13 fleet is under way to a star known to the player (50 %) or when no race 13 fleet is travelling | the clip replaces or precedes the message |
 | `AMEBAFIN` | a monster of ship-owner number 10 destroys a human colony (the planet is then set to type 0 with no food) | hypothesis: owner 10 is the Space Amoeba (clip name) |
 | `PLNTDFIN` | a planet of a human is destroyed (battle record flag +0x276, or the destroy choice of the bombardment menu) | hypothesis: hull class 5 planet destruction |

@@ -11,9 +11,11 @@
 #include <memory>
 #include <mutex>
 #include <optional>
+#include <string>
 #include <string_view>
 #include <thread>
 #include <utility>
+#include <vector>
 
 #include "battle_questions.hpp"
 #include "openmoo2/content/data_files.hpp"
@@ -22,9 +24,11 @@
 #include "openmoo2/sim/tactical_campaign.hpp"
 #include "openmoo2/sim/turn.hpp"
 #include "openmoo2/ui/assets.hpp"
+#include "openmoo2/ui/screen_chain.hpp"
 #include "openmoo2/ui/screen_stack.hpp"
 #include "openmoo2/ui/surface.hpp"
 #include "openmoo2/ui/tactical_screen.hpp"
+#include "openmoo2/ui/video.hpp"
 
 namespace openmoo2::app {
 
@@ -256,7 +260,7 @@ public:
         if (state == TurnWorker::State::battle) {
             backdrop_.reset();
             if (auto screen = battle_screen()) {
-                return ui::Transition::push(std::move(screen));
+                return ui::Transition::push(with_extra_star_film(std::move(screen)));
             }
             worker_->answer(std::nullopt, nullptr);  // the auto-resolve fights it
             return ui::Transition::stay();
@@ -299,6 +303,26 @@ private:
             return ui::Transition::stay();
         }
         return ui::Transition::push(std::move(*screen));
+    }
+
+    // The film before the battle at the extra star (docs/re/videos.md "Event clips", #229): the original plays it
+    // when the combat routine starts for that star, before the battle screen; a key or the left button ends it.
+    // Without a sound sink the program plays no films (as the ending clips).
+    std::unique_ptr<ui::Screen> with_extra_star_film(std::unique_ptr<ui::Screen> battle) const {
+        if (!worker_->battle().extra_star || !session_.files || session_.audio_sink == nullptr) {
+            return battle;
+        }
+        content::DataFiles& files = *session_.files;
+        audio::AudioSink& sink = *session_.audio_sink;
+        const ui::VideoFit fit = session_.video_fit;
+        auto held = std::make_shared<std::unique_ptr<ui::Screen>>(std::move(battle));
+        std::vector<ui::ScreenChain::Stage> stages;
+        stages.push_back([&files, &sink, fit]() -> std::unique_ptr<ui::Screen> {
+            return std::make_unique<ui::VideoSequenceScreen>(
+                std::vector<ui::VideoStep>{{.clip = std::string{kExtraStarClip}}}, make_video_loader(files, sink), fit);
+        });
+        stages.push_back([held]() { return std::move(*held); });
+        return std::make_unique<ui::ScreenChain>(std::move(stages));
     }
 
     std::unique_ptr<ui::Screen> battle_screen() {
@@ -353,6 +377,7 @@ private:
         return std::make_unique<ui::TacticalScreen>(std::move(view), std::move(*art), std::move(run));
     }
 
+    static constexpr std::string_view kExtraStarClip = "DIMTVFIN";
     static constexpr int kMaxRounds = 1000;  // as the turn's own AUTO battle (run_tactical_battle)
     Session& session_;
     std::string name_;
