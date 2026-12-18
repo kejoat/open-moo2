@@ -122,7 +122,9 @@ void draw_audience(Surface& surface, const AudienceArt& art, const sim::Audience
 
 class AudienceScreen final : public Screen {
 public:
-    static constexpr std::int32_t kTicksPerFrame = 6;  // hypothesis: ten pictures a second
+    // The original shows a picture every 2 ticks of the 18.2 Hz clock (static, the entrance loop: start of the pass,
+    // wait for 2 ticks); the screen clock runs at 60 ticks a second, so a frame takes 6.6 of them (at most this many).
+    static constexpr std::int32_t kTicksPerFrame = 7;
 
     AudienceScreen(sim::AudienceView view, std::shared_ptr<const AudienceArt> art);
 
@@ -158,7 +160,7 @@ private:
     sim::AudienceView view_;
     std::shared_ptr<const AudienceArt> art_;
     AudienceState state_{};
-    std::int32_t ticks_ = 0;
+    std::int32_t ticks_ = 0;  // the clock fraction since the last picture, in thousandths of an 18.2 Hz tick
     AudienceHandlers handlers_{};
     decltype(sim::Command::order) last_order_{};  // the order whose reply is shown (demands and gifts write directly)
     std::optional<sim::Command> pending_{};       // the proposal a counter-offer is about
