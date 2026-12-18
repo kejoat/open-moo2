@@ -1629,7 +1629,8 @@ void council_colony_routines(Ctx& c, int colony, int owner, bool destroy) {
     TurnState& ts = c.ts;
     with_ai(c, [&](Ai& ai) {
         EconomyState& st = ai.state();
-        AiFleetEnv env = fleet_env(c);
+        const AiFleetEnv env = fleet_env(c);
+        ts.movement_shell.restrict_mode = ts.diplomacy.flux_state;
         AiFleets fl(ai, ts.movement_shell, c.r.movement, c.r.leaders, ts.ai_fleet_data, env);
         ColonyLoss* loss_ptr = nullptr;
         const ColonyAttackRules rules = colony_rules(c);
