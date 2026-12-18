@@ -68,7 +68,8 @@ inline int replay_case(const research_cases::Case& c, const ResearchRules& rules
                                 ", " + std::to_string(op.y) + ")";
         bool ok = got.error == op.error;
         if (ok && !op.error) {
-            ok = got.result == op.result && got.list == op.list && s.rng.seed() == op.rng;
+            const std::vector<std::int32_t> want_list(op.list.begin(), op.list.end());
+            ok = got.result == op.result && got.list == want_list && s.rng.seed() == op.rng;
             std::vector<std::uint8_t> want = start.players.bytes();
             const auto size = static_cast<std::size_t>(start.players.record_size());
             for (const auto& d : op.diffs) {
@@ -84,7 +85,7 @@ inline int replay_case(const research_cases::Case& c, const ResearchRules& rules
                 INFO(tag << ": result " << got.result << " want " << op.result << ", rng " << s.rng.seed() << " want "
                          << op.rng);
                 CHECK(got.result == op.result);
-                CHECK(got.list == op.list);
+                CHECK(got.list == want_list);
                 CHECK(s.rng.seed() == op.rng);
                 CHECK(want == s.players.bytes());
                 CHECK(eff == s.effects);
