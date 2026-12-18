@@ -14,6 +14,7 @@ void apply_rule_fixes(TurnRules& rules, std::span<const std::string> enabled) no
     rules.small.fix_claimed_system_keeps_planets = on("fix.specials.claimed_system_keeps_planets");
     rules.small.fix_repeat_cancel_after_purchase = on("fix.colony.repeat_cancel_after_purchase");
     rules.small.fix_economy_step_first = on("fix.turn.economy_step_first");
+    rules.small.fix_job_memory = on("fix.economy.job_memory");
     rules.council.no_orion = on("opt.galaxy.no_orion");
 }
 

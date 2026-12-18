@@ -55,6 +55,9 @@ struct TurnSmallRules {
     // fix.turn.economy_step_first: the turn runs the player economy step (31) right before the colony step (22), as
     // 1.40b23 does; the ten steps in between keep their order.
     bool fix_economy_step_first = false;
+    // fix.economy.job_memory: the colony calculation does not remember the job values per race of the last colony it
+    // calculated (original-bugs Q12); every calculation starts from the current values.
+    bool fix_job_memory = false;
 
     [[nodiscard]] static Expected<TurnSmallRules, std::string> from_rule_file(const RuleFile& file);
 };

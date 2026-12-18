@@ -47,6 +47,10 @@ TEST_CASE("rule fixes: no option on leaves every switch off, each id sets its ow
     CHECK_FALSE(none.small.fix_claimed_system_keeps_planets);
     CHECK_FALSE(none.small.fix_repeat_cancel_after_purchase);
     CHECK_FALSE(none.small.fix_economy_step_first);
+    CHECK_FALSE(none.small.fix_job_memory);
+    CHECK(with({"fix.economy.job_memory"}).small.fix_job_memory);
+    CHECK_FALSE(with({"fix.economy.job_memory"}).small.fix_economy_step_first);
+    CHECK_FALSE(with({"fix.turn.economy_step_first"}).small.fix_job_memory);
     CHECK(with({"fix.colony.repeat_cancel_after_purchase"}).small.fix_repeat_cancel_after_purchase);
     CHECK_FALSE(with({"fix.colony.repeat_cancel_after_purchase"}).small.fix_economy_step_first);
     CHECK(with({"fix.turn.economy_step_first"}).small.fix_economy_step_first);

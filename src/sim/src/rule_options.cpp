@@ -106,6 +106,16 @@ constexpr std::array<RuleOptionDef, 49> kRegistry{{
      "1.31: ship design always uses the technologies of empire 0. Fix: the given empire's. Changes AI designs.",
      "1.31: Der Schiffsentwurf nutzt immer die Technologien von Imperium 0. Fix: die des angegebenen Imperiums. Ändert "
      "KI-Entwürfe."},
+    {"fix.economy.job_memory", F, false, true, "Colony output without remembered job values",
+     "Kolonieertrag ohne gemerkte Arbeitswerte",
+     "1.31: the job values per race of the last calculated colony are remembered until another colony comes, so a "
+     "colony recalculated right after its values changed (a building sold in the deficit sale, minerals changed by an "
+     "event) still produces with the old ones. Fix: every calculation uses the current values. Changes colony output "
+     "in those turns.",
+     "1.31: Die Arbeitswerte je Rasse der zuletzt berechneten Kolonie bleiben gemerkt, bis eine andere Kolonie kommt; "
+     "eine Kolonie, die gleich nach einer Änderung neu berechnet wird (Gebäudeverkauf bei Defizit, Ereignis ändert "
+     "Mineralien), erzeugt daher noch mit den alten Werten. Fix: Jede Berechnung nutzt die aktuellen Werte. Ändert "
+     "den Kolonieertrag in diesen Zügen."},
     {"fix.events.victim_none", F, true, false, "Random event without victim", "Zufallsereignis ohne Opfer",
      "1.31: the victim picker removes a stale entry when no empire is in the population range. Fix: no event happens.",
      "1.31: Die Opferwahl entfernt einen veralteten Eintrag, wenn kein Imperium im Bevölkerungsbereich liegt. Fix: Es "

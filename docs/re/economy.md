@@ -171,7 +171,8 @@ research; values 0x1A2358, 0x1A2362, 0x1A236C, 0x63 = not yet known) and forgets
 is calculated twice in a row, with a change of its job values in between (a building sold by the deficit sale, minerals changed by an
 event), therefore still produces with the **old** values, while its bytes +0xDD..+0xDF already show the new ones; the next full pass corrects
 it. A colony without farming does not touch the food set. The C++ keeps this memory for the length of a turn (`JobMemory`, switched on by
-`run_turn`); screens and commands calculate without it ([`original-bugs.md`](original-bugs.md) Q12).
+`run_turn`); screens and commands calculate without it ([`original-bugs.md`](original-bugs.md) Q12). The rule option `fix.economy.job_memory`
+(`TurnSmallRules::fix_job_memory`) keeps it switched off in `run_turn` too: every calculation uses the current values (Classic "None" = the memory, as the original).
 
 ## Food shipping (per empire)
 
