@@ -212,9 +212,10 @@ Transition LandingScreen::handle(const InputEvent& event) {
     if (overlay_) {
         return pass_on(overlay_->handle(event));
     }
-    // Only a left click ends the scene; a key does nothing (verified in the original 2026-12-18, #219), so the first
-    // key typed afterwards edits the star name instead of being swallowed here.
-    const bool ends = event.type == InputEvent::Type::mouse_down && event.button == MouseButton::left;
+    // A left or right click ends the scene; a key does nothing (verified in the original 2026-12-18, #219 and #224),
+    // so the first key typed afterwards edits the star name instead of being swallowed here.
+    const bool ends = event.type == InputEvent::Type::mouse_down &&
+                      (event.button == MouseButton::left || event.button == MouseButton::right);
     if (!ends || finished_) {
         return Transition::stay();
     }

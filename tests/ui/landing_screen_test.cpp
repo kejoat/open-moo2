@@ -120,6 +120,16 @@ TEST_CASE("landing scene: without a prompt the transition of `done` is passed on
     CHECK(screen.handle(click()).kind == Transition::Kind::stay);  // only once
 }
 
+TEST_CASE("landing scene: a right click ends it too, a middle click does not", "[ui][landing]") {
+    LandingScreen screen(art_with_frames(73), {}, [] { return Transition::replace(std::make_unique<Closing>()); });
+    InputEvent middle = click();
+    middle.button = MouseButton::middle;
+    CHECK(screen.handle(middle).kind == Transition::Kind::stay);
+    InputEvent right = click();
+    right.button = MouseButton::right;
+    CHECK(screen.handle(right).kind == Transition::Kind::replace);
+}
+
 TEST_CASE("landing scene: the text style is font 4 with a shadow below in colour 0x50", "[ui][landing]") {
     const render::TextStyle s = landing_text_style();
     CHECK(s.font == 4);
