@@ -32,6 +32,8 @@ struct BattleQuestion {
     int colony = -1;  // invasion
     int attacker = -1;
     bool won = false;
+    sim::InvasionResult
+        replay{};  // invasion: the blocks and the generator state before the fight (the screen replays it)
 };
 
 // What the human answers: for `target` (side, colony), -1/-1 = no attack; otherwise the first number is the choice.

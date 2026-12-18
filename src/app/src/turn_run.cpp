@@ -139,13 +139,15 @@ private:
                                       const sim::ColonyBombing& bombing) {
             return ask({.kind = Kind::bombing, .turn = &ts, .tables = &st, .choice = choice, .bombing = bombing}).first;
         };
-        hooks.invasion_shown = [this](sim::TurnState& ts, sim::EconomyState& st, int colony, int attacker, bool won) {
+        hooks.invasion_shown = [this](sim::TurnState& ts, sim::EconomyState& st, int colony, int attacker, bool won,
+                                      const sim::InvasionResult& replay) {
             (void)ask({.kind = Kind::invasion,
                        .turn = &ts,
                        .tables = &st,
                        .colony = colony,
                        .attacker = attacker,
-                       .won = won});
+                       .won = won,
+                       .replay = replay});
         };
         std::string err;
         try {

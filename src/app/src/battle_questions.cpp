@@ -11,10 +11,13 @@
 
 #include "openmoo2/core/game_format.hpp"
 #include "openmoo2/core/log.hpp"
+#include "openmoo2/save/colony_state.hpp"
 #include "openmoo2/save/economy_state.hpp"
+#include "openmoo2/save/game_state.hpp"
 #include "openmoo2/sim/colony_popup.hpp"
 #include "openmoo2/ui/assets.hpp"
 #include "openmoo2/ui/battle_dialogs.hpp"
+#include "openmoo2/ui/ground_screen.hpp"
 #include "openmoo2/ui/message_box.hpp"
 
 namespace openmoo2::app {
@@ -230,9 +233,64 @@ Expected<std::unique_ptr<ui::Screen>, std::string> colony_screen(Session& sessio
     return std::unique_ptr<ui::Screen>{std::make_unique<ui::ColonyPopup>(std::move(*art), std::move(model))};
 }
 
+constexpr std::size_t kPlayerAltArmour = 0x12F;    // player byte: 3 = the race's other armour pictures and name
+constexpr std::size_t kPlayerAltInfantry = 0x1A7;  // the same for the infantry name
+
+// The ground combat screen of the invasion (#229): the fight replayed from the sim's own blocks and generator state.
+Expected<std::unique_ptr<ui::Screen>, std::string> ground_combat_screen(Session& session, const BattleQuestion& q,
+                                                                        const save::SaveFile& game,
+                                                                        std::function<void(BattleAnswer)> reply) {
+    auto e = session.assets->e_strings();
+    auto names = session.assets->tech_names();
+    if (!e || !names) {
+        return Unexpected<std::string>{!e ? e.error() : names.error()};
+    }
+    auto view = save::to_colony_view(game, static_cast<std::uint16_t>(q.colony), session.viewer, session.save_name);
+    if (!view) {
+        return Unexpected<std::string>{view.error().message};
+    }
+    auto colony_art = ui::load_colony_screen_art(*session.assets, *view);
+    if (!colony_art) {
+        return Unexpected<std::string>{colony_art.error()};
+    }
+    const std::array<int, 2> player{sim::ground::word(q.replay.attacker, 0), sim::ground::word(q.replay.defender, 0)};
+    const sim::EconomyState& st = *q.tables;
+    const auto player_byte = [&](int side, std::size_t offset) -> int {
+        const int p = player[static_cast<std::size_t>(side)];
+        return p >= 0 && p < kEmpires ? st.players.u8(p, static_cast<int>(offset)) : 0;
+    };
+    ui::GroundFacts facts{.planet_name = planet_name_of(session, st, q.colony), .race = race_name(game, q.attacker)};
+    std::array<ui::GroundSideArt, 2> sides{};
+    for (int side = 0; side < 2; ++side) {
+        const auto s = static_cast<std::size_t>(side);
+        facts.alt_armour_name[s] = player_byte(side, kPlayerAltArmour) == 3;
+        facts.alt_infantry_name[s] = player_byte(side, kPlayerAltInfantry) == 3;
+        sides[s] = {.colour = static_cast<std::uint8_t>(player_byte(side, save::kPlayerColourOffset) & 7),
+                    .alt_armour = facts.alt_armour_name[s]};
+    }
+    auto art = ui::load_ground_art(*session.assets, std::move(*colony_art), sides);
+    if (!art) {
+        return Unexpected<std::string>{art.error()};
+    }
+    std::array<std::vector<ui::GroundLine>, 2> lines{ui::ground_item_lines(q.replay.attacker, **names, **e),
+                                                     ui::ground_item_lines(q.replay.defender, **names, **e)};
+    // The turn goes on only after the screen: the screen below it asks for the next event when it gets its turn again.
+    reply(kNoBattleAnswer);
+    return std::unique_ptr<ui::Screen>{std::make_unique<ui::GroundScreen>(std::move(*art), ui::ground_texts(**e, facts),
+                                                                          std::move(lines), q.replay,
+                                                                          [] { return ui::Transition::pop(); })};
+}
+
 Expected<std::unique_ptr<ui::Screen>, std::string> invasion_notice(Session& session, const BattleQuestion& q,
                                                                    const save::SaveFile& game,
                                                                    std::function<void(BattleAnswer)> reply) {
+    if (q.replay.seed != 0 || q.replay.attacker != sim::ground::Block{}) {
+        auto screen = ground_combat_screen(session, q, game, reply);
+        if (screen) {
+            return screen;
+        }
+        OPENMOO2_LOG_WARN("app", "ground combat screen: {}; showing the notice instead", screen.error());
+    }
     auto e = session.assets->e_strings();
     auto fonts = session.assets->fonts();
     auto notice = ui::load_notice_box_art(*session.assets);

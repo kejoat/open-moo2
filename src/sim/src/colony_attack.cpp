@@ -418,6 +418,9 @@ void ColonyAttack::human_attacker(const std::vector<int>& fleet, int n, int colo
             }
             case 4: {  // invade
                 invade(fleet, n, colony, inv_);
+                if (env_.ground_replay) {
+                    env_.ground_replay(inv_);
+                }
                 env_.screen("ground", colony, attacker);  // replays the fight from inv_.seed and restores the state
                 if (inv_.tech_count != 0) {
                     env_.screen("captured_tech", inv_.tech_count, inv_.planet);
@@ -558,6 +561,9 @@ void ColonyAttack::computer_attacker(const std::vector<int>& fleet, int n, int c
     }
     invade(fleet, n, colony, inv_);
     if (human(defender)) {
+        if (env_.ground_replay) {
+            env_.ground_replay(inv_);
+        }
         env_.screen("ground", colony, attacker);  // replays the fight and restores the generator
     }
     env_.relations(kRelationsBattle, attacker, defender, kRelationsKind, colony_star, 0);

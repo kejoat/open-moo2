@@ -106,6 +106,9 @@ struct ColonyAttackEnv {
     // screens and clips: "bombing" (0xB4D02), "ground" (0xB7491), "captured_tech" (0x10D0DA), "monster_clip"
     // (0xC64AB), "planet_destroyed_clip" (0xC6513)
     std::function<void(const char* what, int a, int b)> screen = [](const char*, int, int) {};
+    // Just before the "ground" screen: what it replays (both side blocks as they were before the fight and the
+    // generator state then). The screen itself never changes the game (#229).
+    std::function<void(const InvasionResult&)> ground_replay{};
 };
 
 struct ColonyAttackRules {
