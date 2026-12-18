@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 kejo.at
 // The landing scene (issue #205, docs/re/colonise-question.md "The landing scene") without game data: the frame clock,
-// the sounds, the end by click or key with the star name prompt as an overlay; plus the colour search's start rule and
+// the sounds, the end by click with the star name prompt as an overlay; plus the colour search's start rule and
 // the text ramp table of the boxes found with it. The pictures are compared with captures in landing_data_test.cpp.
 #include "openmoo2/ui/landing_screen.hpp"
 
@@ -115,8 +115,9 @@ TEST_CASE("landing scene: a click ends it; a pushed prompt stays over the still 
 
 TEST_CASE("landing scene: without a prompt the transition of `done` is passed on", "[ui][landing]") {
     LandingScreen screen(art_with_frames(73), {}, [] { return Transition::replace(std::make_unique<Closing>()); });
-    CHECK(screen.handle(key()).kind == Transition::Kind::replace);
-    CHECK(screen.handle(key()).kind == Transition::Kind::stay);  // only once
+    CHECK(screen.handle(key()).kind == Transition::Kind::stay);  // a key does not end the scene (#219)
+    CHECK(screen.handle(click()).kind == Transition::Kind::replace);
+    CHECK(screen.handle(click()).kind == Transition::Kind::stay);  // only once
 }
 
 TEST_CASE("landing scene: the text style is font 4 with a shadow below in colour 0x50", "[ui][landing]") {
