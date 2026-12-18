@@ -83,6 +83,7 @@
 #include "openmoo2/ui/fleet_panel.hpp"
 #include "openmoo2/ui/fleets_screen.hpp"
 #include "openmoo2/ui/galaxy_map.hpp"
+#include "openmoo2/ui/info_screen.hpp"
 #include "openmoo2/ui/landing_screen.hpp"
 #include "openmoo2/ui/leaders_screen.hpp"
 #include "openmoo2/ui/message_box.hpp"
@@ -796,6 +797,15 @@ Expected<std::unique_ptr<ui::Screen>, std::string> build_galaxy_map(Session& ses
     // The RACES button opens the diplomacy screen.
     map->set_diplomacy_handler([&session]() -> ui::Transition {
         auto screen = open_diplomacy_screen(session);
+        if (!screen) {
+            OPENMOO2_LOG_WARN("app", "{}", screen.error());
+            return ui::Transition::stay();
+        }
+        return ui::Transition::push(std::move(*screen));
+    });
+    // The INFO button opens the information screen.
+    map->set_info_handler([&session]() -> ui::Transition {
+        auto screen = open_info_screen(session);
         if (!screen) {
             OPENMOO2_LOG_WARN("app", "{}", screen.error());
             return ui::Transition::stay();
@@ -1822,6 +1832,31 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_report_screen(Session& s
     }
     return std::unique_ptr<ui::Screen>{
         std::make_unique<ui::ReportScreen>(std::move(*view), std::move(*art), session.report_tab)};
+}
+
+Expected<std::unique_ptr<ui::Screen>, std::string> open_info_screen(Session& session, int page) {
+    OPENMOO2_LOG_SCOPE("app::open_info_screen", "viewer={} page={}", session.viewer, page);
+    if (!session.save || !session.assets) {
+        return Unexpected<std::string>{"information screen: no save or data is loaded"};
+    }
+    const auto turn = save::to_turn_state(*session.save, session.save_name);
+    if (!turn) {
+        return Unexpected<std::string>{turn.error().message};
+    }
+    sim::InfoView view = sim::make_info_view(*turn, session.viewer);
+    auto art = ui::load_info_art(*session.assets, view);
+    if (!art) {
+        return Unexpected<std::string>{art.error()};
+    }
+    if (page >= 0) {
+        view.page = static_cast<std::size_t>(page);
+    }
+    if (page >= 0 || session.info_state_of != session.save_name) {
+        session.info_state->reset();
+        session.info_state_of = session.save_name;
+    }
+    return std::unique_ptr<ui::Screen>{
+        std::make_unique<ui::InfoScreen>(std::move(view), std::move(*art), session.info_state)};
 }
 
 Expected<std::unique_ptr<ui::Screen>, std::string> open_audience_screen(Session& session, std::size_t empire) {
@@ -2930,6 +2965,14 @@ int run(const Options& cli_options) {
                 return 1;
             }
             colony = std::move(*report);  // shown instead of the diplomacy screen
+        }
+        if (options.info >= 0) {
+            auto info = open_info_screen(session, options.info);
+            if (!info) {
+                report_error(info.error());
+                return 1;
+            }
+            colony = std::move(*info);
         }
         if (options.audience >= 0) {
             auto scene = open_audience_screen(session, static_cast<std::size_t>(options.audience));

@@ -45,6 +45,9 @@ inline constexpr render::Rect kPlanetsButton{85, 428, 74, 46};
 inline constexpr render::Rect kLeadersButton{313, 428, 74, 46};
 // The RACES button next to it (same remark; x 420 is read from captures): a left click opens the diplomacy screen.
 inline constexpr render::Rect kRacesButton{391, 428, 74, 46};
+// The INFO button at the right end of the row (same remark; a click at (495, 447) is verified): a left click opens the
+// information screen.
+inline constexpr render::Rect kInfoButton{469, 428, 60, 46};
 // The FLEETS button next to it (same remark): a left click opens the fleets screen.
 inline constexpr render::Rect kFleetsButton{160, 428, 76, 46};
 // The TURN button at the right end of the bottom bar (issue #174). The original's mouse field of it was not examined
@@ -204,6 +207,9 @@ public:
     // The same for the RACES button (the app pushes the diplomacy screen).
     using DiplomacyHandler = std::function<Transition()>;
     void set_diplomacy_handler(DiplomacyHandler handler) { diplomacy_handler_ = std::move(handler); }
+    // The same for the INFO button (the app pushes the information screen).
+    using InfoHandler = std::function<Transition()>;
+    void set_info_handler(InfoHandler handler) { info_handler_ = std::move(handler); }
     // The same for the FLEETS button (the app pushes the fleets screen).
     using FleetsHandler = std::function<Transition()>;
     void set_fleets_handler(FleetsHandler handler) { fleets_handler_ = std::move(handler); }
@@ -282,6 +288,7 @@ private:
     LeadersHandler leaders_handler_{};
     DiplomacyHandler diplomacy_handler_{};
     FleetsHandler fleets_handler_{};
+    InfoHandler info_handler_{};
     DesignHandler design_handler_{};
     TurnHandler turn_handler_{};
     sim::GalaxyView view_;

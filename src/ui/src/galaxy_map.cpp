@@ -775,6 +775,9 @@ Transition GalaxyMapScreen::handle(const InputEvent& event) {
         if (diplomacy_handler_ && hit(kRacesButton)) {
             return diplomacy_handler_();
         }
+        if (info_handler_ && hit(kInfoButton)) {
+            return info_handler_();
+        }
         if (fleets_handler_ && hit(kFleetsButton)) {
             return fleets_handler_();
         }
