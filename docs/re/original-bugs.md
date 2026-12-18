@@ -160,15 +160,15 @@ y (recommended): `fix.research.chain_self_loop`, `fix.research.ai_pick_nothing_f
 `fix.combat.out_of_range_reads`, `fix.combat.unreachable_faults`, `fix.events.victim_none`,
 `fix.council.candidate_unset`, `fix.ui.colony_text_double_count`, `fix.specials.claimed_system_keeps_planets`,
 `fix.fleets.consumed_ship_revive`, `fix.colony.repeat_cancel_after_purchase`, `fix.fleets.chain_bounds`,
-`fix.ui.race_selection_custom_button`, `fix.invaders.tables_in_save` (only makes a loaded game continue as it was; a game that
-is not loaded plays the same).
+`fix.ui.race_selection_custom_button`.
 
 n (only in "All", they change results of play or maps): `fix.galaxy.nebula_kind_repeat`, `fix.turn.economy_step_first`,
 `fix.galaxy.home_planet_minimum`, `fix.map.cloak_hides_ships`, `fix.combat.cloak_update_all_players`,
 `fix.combat.tech113_initiative`, `fix.combat.damage_quirks`, `fix.ai.colony_worth_flags`, `fix.research.ai_quirks`,
 `fix.design.tech_of_player_zero`, `fix.newgame.advanced_start_lists`, `fix.galaxy.generator_quirks`,
 `fix.economy.wide_counters`, `fix.combat.explosion_draws`, `fix.combat.screen_independent_rules`, `fix.economy.job_memory`
-(it changes the colony output of the turns where the remembered values are stale).
+(it changes the colony output of the turns where the remembered values are stale), `fix.invaders.tables_in_save` (a loaded
+game goes on with the invaders' cut costs, so they are stronger than in 1.31).
 
 The endless-loop ids (L1-L8, L10) have a **trivial effect in Classic** (the guard already ends the loop with an error; the
 fix replaces the error by the sensible result); the registry can ship them as one group "Endless loops" if the owner

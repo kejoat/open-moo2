@@ -160,7 +160,7 @@ constexpr std::array<RuleOptionDef, 50> kRegistry{{
      "Changes maps.",
      "1.31: Die Prüfung gegen wiederholte Nebelarten liest ein nicht initialisiertes Feld und weist nie ab. Fix: Sie "
      "funktioniert. Ändert Karten."},
-    {"fix.invaders.tables_in_save", F, true, true, "Invaders' tables in the save",
+    {"fix.invaders.tables_in_save", F, false, true, "Invaders' tables in the save",
      "Tabellen der Invasoren im Spielstand",
      "1.31: the invaders' cost cut and cleared ship maxima change program data that no save holds: after loading they "
      "pay the full costs and build lost small ships again, and a new game in the same session keeps the cut costs. "

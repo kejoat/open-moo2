@@ -6,6 +6,7 @@
 // (unexplored stars are drawn too; verified 2026-12-13). Star names and fleets follow the rules that decide who has
 // seen what (docs/re/galaxy-map.md).
 #include <cstdint>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -97,5 +98,9 @@ struct ViewOptions {
 [[nodiscard]] ViewOptions view_options_from(const std::vector<std::string>& enabled);
 
 [[nodiscard]] GalaxyView galaxy_view(const GameState& state, PlayerId viewer, const ViewOptions& options = {});
+
+// The fleet (a number into `view.fleets`) that holds the ship `ship` (index into `GameState::ships`); nullopt when the
+// viewer sees no such fleet. Fleet numbers change whenever the view is built again, ship numbers do not.
+[[nodiscard]] std::optional<std::size_t> fleet_of_ship(const GalaxyView& view, std::uint16_t ship) noexcept;
 
 }  // namespace openmoo2::sim

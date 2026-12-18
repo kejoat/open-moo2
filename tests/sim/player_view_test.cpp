@@ -348,3 +348,18 @@ TEST_CASE("system strip: fleets orbiting the star, sorted by icon slot when a fl
     CHECK(view.fleets[1].owner == 1);
     CHECK(view.fleets[2].owner == 5);
 }
+
+TEST_CASE("player view: a fleet is found again by one of its ships after the view was rebuilt (#222)", "[sim]") {
+    sim::GalaxyView before;
+    before.fleets.resize(2);
+    before.fleets[0].members = {3};
+    before.fleets[1].members = {5, 7};
+    sim::GalaxyView after;  // ship 7 was sent away and forms a fleet of its own in front of the others
+    after.fleets.resize(3);
+    after.fleets[0].members = {7};
+    after.fleets[1].members = {3};
+    after.fleets[2].members = {5};
+    CHECK(sim::fleet_of_ship(before, 5) == std::optional<std::size_t>{1});
+    CHECK(sim::fleet_of_ship(after, 5) == std::optional<std::size_t>{2});
+    CHECK_FALSE(sim::fleet_of_ship(after, 9));
+}

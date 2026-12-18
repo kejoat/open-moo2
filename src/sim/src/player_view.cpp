@@ -562,4 +562,13 @@ MapOverlayView map_overlay_view(const GameState& state, const GalaxyView& view) 
     return out;
 }
 
+std::optional<std::size_t> fleet_of_ship(const GalaxyView& view, std::uint16_t ship) noexcept {
+    for (std::size_t i = 0; i < view.fleets.size(); ++i) {
+        if (std::ranges::find(view.fleets[i].members, ship) != view.fleets[i].members.end()) {
+            return i;
+        }
+    }
+    return std::nullopt;
+}
+
 }  // namespace openmoo2::sim
