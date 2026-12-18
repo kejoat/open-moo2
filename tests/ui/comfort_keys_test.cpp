@@ -93,3 +93,12 @@ TEST_CASE("comfort keys: the list shows the keys that are switched on, in both l
     CHECK_FALSE(help.opaque());
     CHECK(help.handle(letter('x')).kind == ui::Transition::Kind::pop);
 }
+
+TEST_CASE("comfort keys: the wheel switch covers the lists and nothing else", "[ui][comforts]") {
+    for (const std::string_view list : {"colonies-list", "planets-list", "fleets", "fleet-panel"}) {
+        CHECK(ui::is_wheel_list(list));
+    }
+    for (const std::string_view other : {"galaxy-map", "settings", "rules"}) {
+        CHECK_FALSE(ui::is_wheel_list(other));
+    }
+}
