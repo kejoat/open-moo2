@@ -26,6 +26,7 @@ namespace openmoo2::sim {
 
 inline constexpr int kCombatShipRecord = 0x139, kCombatStackRecord = 0x1A, kCombatPlayerRecord = 0xEA9,
                      kCombatLeaderRecord = 0x3B, kAutoShipRecord = 0x21;
+inline constexpr int kRecordBlock = 0x100C2 / kCombatShipRecord;  // ship records the original's cleared block holds
 
 // Offsets in the combat ship record (own names, the original's layout; slot 0 is the planet slot).
 namespace sf {
@@ -181,6 +182,7 @@ struct CombatHooks {
     // the view snaps to a ship not fully on screen, with the effects on or (true) always (view = game state, Q9)
     std::function<void(int, bool)> show_ship = [](int, bool) {};
     std::function<void(int)> retarget_missiles_at = [](int) {};  // stacks aimed at a ship pick new targets
+    std::function<void()> screen_rebuild = []() {};              // the full redraw, which fills the move grid again
     std::function<int()> planet_defences = []() { return 0; };
     // auto-resolve loader (0x416cf): best known components of a player, outside combat
     std::function<int(int)> best_missile = [](int) { return 0; };
@@ -317,6 +319,10 @@ public:
     [[nodiscard]] int leader_engineer(int officer) const;
 
     // ---- fighters, special weapons, energy store (section 7b) ----
+    // The weapon a side's bombers and interceptors use. The original reads its two tables with any side number: a
+    // monster (10..14) gets the words behind the table, which are the table of the interceptors or never written.
+    [[nodiscard]] int fighter_bomb_weapon(int owner) const;
+    [[nodiscard]] int fighter_beam_weapon(int owner) const;
     std::pair<int, int> fighter_bomb(int m, int facing);
     std::pair<int, int> fighter_beam(int m, int facing, int at_missile);
     void gyro_spin(int t, int steps);

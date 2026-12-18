@@ -148,6 +148,7 @@ TacticalBattle::TacticalBattle(TacticalState& state, const CombatRules& rules, c
             snap_view(ships().u8(i, sf::grid_x), ships().u8(i, sf::grid_y));
         }
     };
+    h.screen_rebuild = [this]() { screen_rebuild(); };
     h.retarget_missiles_at = [this](int i) { retarget_missiles_at(i); };
     h.planet_defences = [this]() { return colony_defences(); };
 }

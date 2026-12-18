@@ -80,6 +80,7 @@ void Combat::resolve_capture(int a, int t, int n, int x, int y) {
     } else {
         S.w8(t, sf::marines, count_b);
     }
+    hooks.screen_rebuild();  // after the message
 }
 
 std::pair<int, int> Combat::select_raid_internal(int i) {
@@ -173,6 +174,7 @@ int Combat::resolve_raid(int a, int t, int n) {
         }
     }
     S.w8(t, sf::marines, marines);
+    hooks.screen_rebuild();  // after the message
     return raiders;
 }
 

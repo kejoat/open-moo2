@@ -245,6 +245,10 @@ struct TurnState {
     // round of the next battle reads them (docs/re/original-bugs.md Q14). Not in any save, so every turn starts with
     // zero, as the original does after a program start.
     std::array<std::uint8_t, kTacticalSides> tactical_side_modes{};
+    // The fighters' weapons per empire the last battles wrote: kept for the same reason. A monster's fire decision
+    // reads the entries of other empires (docs/re/original-bugs.md).
+    std::array<std::int32_t, 9> tactical_fighter_beam{};
+    std::array<std::int32_t, 9> tactical_fighter_bomb{};
     // The invaders (step 3): their resource pools and ship counters. Free ship slots are reserved for the built ones at
     // step 35. `invader_names`: the texts their five designs copy (player's data).
     InvaderState invaders{};

@@ -1538,6 +1538,14 @@ std::optional<int> tactical_auto(Ctx& c, Ai& ai, AiFleets& fl, EconomyState& st,
     TacticalSetup setup = tactical_setup(st, f, tc, env);
     setup.colony_hits = battle_colony_hits(loss, st);
     setup.state.side_mode = ts.tactical_side_modes;
+    // The set-up writes the fighters' weapons of its two sides (never 0); the others stay as the last battle left them.
+    CombatState& weapons = setup.state.combat;
+    for (std::size_t k = 0; k < weapons.fighter_beam_weapon.size(); ++k) {
+        if (weapons.fighter_beam_weapon[k] == 0) {
+            weapons.fighter_beam_weapon[k] = ts.tactical_fighter_beam[k];
+            weapons.fighter_bomb_weapon[k] = ts.tactical_fighter_bomb[k];
+        }
+    }
     if (!setup.unsupported.empty()) {
         if (why != nullptr) {
             *why = setup.unsupported;
@@ -1581,6 +1589,8 @@ std::optional<int> tactical_auto(Ctx& c, Ai& ai, AiFleets& fl, EconomyState& st,
         return std::nullopt;
     }
     ts.tactical_side_modes = setup.state.side_mode;
+    ts.tactical_fighter_beam = setup.state.combat.fighter_beam_weapon;
+    ts.tactical_fighter_bomb = setup.state.combat.fighter_bomb_weapon;
     if (f.star == ts.num_stars) {
         (void)home_fleet(ts);  // the set-up (0x4D141) writes the ship it adds into the counter
     }

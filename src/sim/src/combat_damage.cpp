@@ -104,6 +104,9 @@ BeamResult Combat::beam_fire(int a, int t, int weapon, int mods, int at_missile)
         threshold = 95;
     }
     threshold = s16(threshold);
+    // The original tests the ship record with the target's number even for a missile target. Behind the last ship the
+    // record block is cleared (it holds kRecordBlock records), so nothing is installed there.
+    const bool no_record = at_missile != 0 && t >= S.count() && t < kRecordBlock;
     BeamResult res;
     bool go = true;
     for (int shot = 0; shot < shots && go; ++shot) {
@@ -119,8 +122,8 @@ BeamResult Combat::beam_fire(int a, int t, int weapon, int mods, int at_missile)
                 roll = 100;
             }
         }
-        if (has_special(t, sp::miss_chance) != 0 && rnd(100) <= 30) {
-            roll = -1000;  // tests the ship record even for a missile target
+        if (!no_record && has_special(t, sp::miss_chance) != 0 && rnd(100) <= 30) {
+            roll = -1000;
         }
         if (s16(roll) < threshold) {
             continue;
