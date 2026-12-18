@@ -73,6 +73,11 @@ inline constexpr std::array<OverlayFlag, 6> kMoreOverlayFlags{{
 // player's data and follow its language; this only picks the remake's own texts.
 enum class Language : unsigned char { english, german };
 
+// Widescreen (#164, docs/design/widescreen.md), Modern only: off = the 640x480 screen with bars; crisp = a wider galaxy
+// map and a star field around the other screens, at whole-number scaling where that nearly fills the window; fill = the
+// same, always filling the window.
+enum class Widescreen : unsigned char { off, crisp, fill };
+
 struct ComfortSettings {
     Language language = Language::english;
     // Volumes in percent, 0 (silent) .. 100 (as recorded).
@@ -88,6 +93,7 @@ struct ComfortSettings {
     bool video_letterbox = false;       // Modern: scale videos to the largest size that fits
     OverlaySettings overlays{};         // Modern: information layers on the original screens (off = original look)
     ComfortFeatures comforts{};         // Modern: keys, quick save, warnings, wheel, tooltips (#234)
+    Widescreen widescreen = Widescreen::crisp;
     // The rule options of the player's last new game, per mode (sorted ids; an empty list = "None"), offered again in
     // the next Rules window (open-decisions A1). Unset = never chosen: the mode's default preset. This only
     // pre-selects; the rules of a game are still chosen in the window and stored in its sidecar.

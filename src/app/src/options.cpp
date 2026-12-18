@@ -5,6 +5,8 @@
 #include <charconv>
 #include <format>
 
+#include "openmoo2/render/scaling.hpp"
+
 namespace openmoo2::app {
 namespace {
 
@@ -193,6 +195,18 @@ ParseResult parse_options(std::span<const std::string_view> args) {
             }
         } else if (a == "--snap") {
             o.snap = std::string{value()};
+        } else if (a == "--canvas-width") {
+            const std::string_view v = value();
+            std::int64_t n = 0;
+            if (v == "window") {
+                o.canvas_from_window = true;
+            } else if (result.error.empty() &&
+                       (!parse_int(v, n) || n < render::kClassicSize.w || n > render::kMaxWideWidth || n % 2 != 0)) {
+                result.error = std::format("--canvas-width needs an even number {}..{} or 'window', got '{}'",
+                                           render::kClassicSize.w, render::kMaxWideWidth, v);
+            } else {
+                o.canvas_width = static_cast<std::int32_t>(n);
+            }
         } else if (a == "--snap-pointer") {
             o.snap_pointer = true;
         } else if (a == "--input-script") {
@@ -224,6 +238,10 @@ ParseResult parse_options(std::span<const std::string_view> args) {
     }
     if (result.error.empty() && o.turns > 0 && o.load.empty()) {
         result.error = "--turns needs --load";
+    }
+    if (result.error.empty() && o.presentation == Presentation::classic &&
+        (o.canvas_width > 0 || o.canvas_from_window)) {
+        result.error = "--canvas-width does not work with --classic (Classic always shows the original's 640x480)";
     }
     if (result.error.empty() && o.snap_pointer && o.snap.empty() && o.snap_at.empty()) {
         result.error = "--snap-pointer needs --snap or --snap-at";
@@ -299,6 +317,10 @@ std::string_view usage_text() noexcept {
            "  --modern         Modern presentation (the default)\n"
            "  --pointer STYLE  mouse pointer: original (the game's own pictures; the default in Classic) or system\n"
            "                   (the default in Modern)\n"
+           "  --canvas-width N picture N columns wide (even, 640..1280) for widescreen tests; 'window' = as wide as "
+           "the\n"
+           "                   window and the widescreen setting say. Without it, runs with --headless, --snap,\n"
+           "                   --snap-at or --input-script use 640x480 (not with --classic)\n"
            "  --window WxH     window size in pixels (default: largest multiple of 640x480 that fits)\n"
            "  --fullscreen     borderless fullscreen\n"
            "  --no-vsync       do not wait for the display refresh\n"

@@ -5,8 +5,8 @@
 // same InputEvent path the translated SDL events take. Format, one command per line ('#' starts a comment):
 //   at <tick> key <name>              <name>: escape enter backspace tab space left right up down page_up page_down
 //                                     home end f1..f12, a letter a-z or a digit 0-9; optional prefix shift+ ctrl+ alt+
-//   at <tick> click <x> <y> [button]  move, press and release; x 0..639, y 0..479 (screen pixels); button left
-//                                     (default), right or middle
+//   at <tick> click <x> <y> [button]  move, press and release; x 0..639, y 0..479 (pixels of a --snap picture,
+//                                     so more with --canvas-width); button left (default), right or middle
 //   at <tick> move <x> <y>            move the mouse only
 // A tick is the index of the main loop frame (0 = the first); in a headless run it is also the screen clock. Events of
 // one tick run in file order, before that frame's tick and drawing.
@@ -30,9 +30,12 @@ struct InputScript {
 };
 
 // `source` names the file in error messages. Errors name file, line and the offending value.
-[[nodiscard]] Expected<InputScript, std::string> parse_input_script(std::string_view text, std::string_view source);
+// `area` limits the mouse positions.
+[[nodiscard]] Expected<InputScript, std::string> parse_input_script(std::string_view text, std::string_view source,
+                                                                    render::Size area = {640, 480});
 
 // Reads and parses a script file.
-[[nodiscard]] Expected<InputScript, std::string> load_input_script(const std::string& path);
+[[nodiscard]] Expected<InputScript, std::string> load_input_script(const std::string& path,
+                                                                   render::Size area = {640, 480});
 
 }  // namespace openmoo2::app

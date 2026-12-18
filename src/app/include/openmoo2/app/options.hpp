@@ -26,6 +26,8 @@ struct Options {
     bool headless = false;                  // offscreen video, dummy audio, software renderer (tests, CI)
     std::int64_t frames = 0;                // > 0: exit after this many frames (smoke tests); 0 = run until closed
     render::Size window_size{};             // empty = automatic
+    std::int32_t canvas_width = 0;  // --canvas-width N: Modern only, columns of the picture (even, 640..1280); 0 = off
+    bool canvas_from_window = false;  // --canvas-width window: scripted runs take it from the window and the setting
     bool fullscreen = false;
     bool vsync = true;
     std::string log_levels{};             // e.g. "info,platform=debug"

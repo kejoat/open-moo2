@@ -152,3 +152,19 @@ TEST_CASE("comfort settings: the comforts round-trip, stay in their range and ar
     CHECK(bad.warnings.size() == 2);
     CHECK(bad.settings == default_comfort_settings());
 }
+
+TEST_CASE("comfort settings: widescreen round-trips and is off in Classic (#164)", "[core][settings]") {
+    CHECK(default_comfort_settings().widescreen == Widescreen::crisp);
+    for (const Widescreen w : {Widescreen::off, Widescreen::crisp, Widescreen::fill}) {
+        ComfortSettings s;
+        s.widescreen = w;
+        const ComfortParse p = parse_comfort_settings(format_comfort_settings(s));
+        CHECK(p.warnings.empty());
+        CHECK(p.settings.widescreen == w);
+        CHECK(effective_comfort_settings(s, false).widescreen == w);
+        CHECK(effective_comfort_settings(s, true).widescreen == Widescreen::off);
+    }
+    const ComfortParse bad = parse_comfort_settings("widescreen = yes\n");
+    CHECK(bad.warnings.size() == 1);
+    CHECK(bad.settings.widescreen == Widescreen::crisp);
+}

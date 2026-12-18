@@ -1,0 +1,50 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+#pragma once
+// Widescreen presentation (issue #164, docs/design/widescreen.md): which scaling a run uses, and the finished picture
+// of the window: the screen in the middle, the star field around it, the mouse pointer on top.
+#include <cstdint>
+#include <optional>
+
+#include "openmoo2/app/options.hpp"
+#include "openmoo2/core/comfort_settings.hpp"
+#include "openmoo2/formats/palette_entry.hpp"
+#include "openmoo2/render/framebuffer.hpp"
+#include "openmoo2/render/scaling.hpp"
+#include "openmoo2/ui/backdrop.hpp"
+#include "openmoo2/ui/surface.hpp"
+
+namespace openmoo2::app {
+
+// True when the run follows the widescreen setting or --canvas-width. Runs with scripted input or screenshots keep the
+// original's 640x480 unless --canvas-width asks for more, so their coordinates never depend on a window or a setting.
+[[nodiscard]] bool uses_wide_stage(const Options& options, Widescreen setting) noexcept;
+
+// The scaling of the run with the current setting.
+[[nodiscard]] render::ScalingSettings run_scaling(const Options& options, Widescreen setting) noexcept;
+
+// Columns a wide screen gets in a window with this presentation.
+[[nodiscard]] std::int32_t wide_canvas_width(const Options& options, Widescreen setting,
+                                             const render::Presentation& presentation) noexcept;
+
+// Top-left corner of a centred picture of `columns` x 480 pixels in a stage.
+[[nodiscard]] render::Point picture_origin(render::Size stage, std::int32_t columns) noexcept;
+
+class WideStage {
+public:
+    struct Pointer {
+        const formats::PaletteEntry* images = nullptr;
+        int number = 0;
+        render::Point at{};  // stage pixel
+    };
+    // `fade_level` 0..10 as ScreenStack::fade_level(); `backdrop` null = black around the screen.
+    [[nodiscard]] const render::Rgba32Image& compose(const ui::Surface& surface, render::Size stage,
+                                                     ui::Backdrop* backdrop, std::int32_t fade_level,
+                                                     const std::optional<Pointer>& pointer);
+
+private:
+    render::Framebuffer8 canvas_;
+    render::Rgba32Image picture_;
+};
+
+}  // namespace openmoo2::app

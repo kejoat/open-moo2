@@ -117,3 +117,18 @@ TEST_CASE("settings screen: the language row picks English or German (#194)", "[
     CHECK(v.language == Language::german);
     CHECK_FALSE(ui::settings_click(v, {de.x + 3, band.y + 8}));
 }
+
+TEST_CASE("settings screen: the widescreen row has three choices (#164)", "[ui][settings]") {
+    ComfortSettings v;
+    const render::Rect band = ui::settings_row_rect(SettingsRow::widescreen);
+    CHECK(ui::settings_row_at({band.x + 5, band.y + 5}) == SettingsRow::widescreen);
+    CHECK(v.widescreen == Widescreen::crisp);
+    CHECK(ui::settings_step(v, SettingsRow::widescreen, +1));
+    CHECK(v.widescreen == Widescreen::fill);
+    CHECK_FALSE(ui::settings_step(v, SettingsRow::widescreen, +1));
+    for (std::size_t i = 0; i < 3; ++i) {
+        const render::Rect r = ui::settings_choice_rect(i);
+        CHECK(ui::settings_click(v, {r.x + 3, band.y + 8}));
+        CHECK(v.widescreen == static_cast<Widescreen>(i));
+    }
+}

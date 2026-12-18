@@ -158,3 +158,13 @@ TEST_CASE("input script: wheel takes a position and rows", "[app][input_script]"
     CHECK_FALSE(app::parse_input_script("at 3 wheel 100 200\n", "t.txt"));
     CHECK_FALSE(app::parse_input_script("at 3 wheel 100 200 x\n", "t.txt"));
 }
+
+TEST_CASE("input script: positions up to the size of a wide canvas", "[app][input_script][wide]") {
+    CHECK_FALSE(app::parse_input_script("at 1 click 900 100\n", "t.txt"));
+    const auto ok = app::parse_input_script("at 1 click 900 100\n", "t.txt", {960, 480});
+    REQUIRE(ok);
+    CHECK(ok->events.back().event.pos == render::Point{900, 100});
+    const auto bad = app::parse_input_script("at 1 click 960 100\n", "t.txt", {960, 480});
+    REQUIRE_FALSE(bad);
+    CHECK(bad.error().find("0..959") != std::string::npos);
+}

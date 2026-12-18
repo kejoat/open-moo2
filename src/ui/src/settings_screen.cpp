@@ -29,7 +29,7 @@ enum Colour : std::uint8_t {
 
 constexpr std::size_t kFont = 3;
 constexpr int kRowTop = 60;
-constexpr int kRowPitch = 24;
+constexpr int kRowPitch = 22;
 constexpr int kLabelX = 120;
 constexpr int kControlX = 290;
 constexpr int kTrackWidth = 160;
@@ -48,6 +48,9 @@ bool is_choice(SettingsRow r) {
 }
 bool is_language(SettingsRow r) {
     return r == SettingsRow::language;
+}
+bool is_widescreen(SettingsRow r) {
+    return r == SettingsRow::widescreen;
 }
 bool is_box(SettingsRow r) {
     return r >= SettingsRow::skip_intro && r <= SettingsRow::overlay_list_growth;
@@ -145,6 +148,8 @@ std::string_view row_label(SettingsRow r, Language lang) {
                 return "Karte: Ankunftsrunden";
             case SettingsRow::overlay_list_growth:
                 return "Liste: Wachstum";
+            case SettingsRow::widescreen:
+                return "Breitbild";
             case SettingsRow::language:
                 return "Sprache";
             case SettingsRow::defaults:
@@ -183,6 +188,8 @@ std::string_view row_label(SettingsRow r, Language lang) {
             return "Map: arrival turns";
         case SettingsRow::overlay_list_growth:
             return "List: pop and growth";
+        case SettingsRow::widescreen:
+            return "Widescreen";
         case SettingsRow::language:
             return "Language";
         case SettingsRow::defaults:
@@ -216,14 +223,22 @@ render::Rect settings_volume_track() noexcept {
 }
 
 render::Rect settings_choice_rect(std::size_t index) noexcept {
-    return {kControlX + static_cast<int>(index) * kChoiceWidth, 0, kChoiceWidth - 2, 20};
+    return {kControlX + static_cast<int>(index) * kChoiceWidth, 0, kChoiceWidth - 2, 18};
 }
 
 render::Rect settings_language_rect(std::size_t index) noexcept {
-    return {kControlX + static_cast<int>(index) * kLanguageWidth, 0, kLanguageWidth - 2, 20};
+    return {kControlX + static_cast<int>(index) * kLanguageWidth, 0, kLanguageWidth - 2, 18};
 }
 
 bool settings_step(ComfortSettings& values, SettingsRow row, int direction) noexcept {
+    if (is_widescreen(row)) {
+        const int next = std::clamp(static_cast<int>(values.widescreen) + direction, 0, 2);
+        if (next == static_cast<int>(values.widescreen)) {
+            return false;
+        }
+        values.widescreen = static_cast<Widescreen>(next);
+        return true;
+    }
     if (is_language(row)) {
         const Language want = direction > 0 ? Language::german : Language::english;
         if (values.language == want) {
@@ -305,6 +320,18 @@ bool settings_click(ComfortSettings& values, render::Point at) noexcept {
                 }
                 v = next;
                 return true;
+            }
+        }
+        return false;
+    }
+    if (is_widescreen(*row)) {
+        for (std::size_t i = 0; i < 3; ++i) {
+            render::Rect r = settings_choice_rect(i);
+            r.y = band.y + 4;
+            if (inside(r, at)) {
+                const bool differs = values.widescreen != static_cast<Widescreen>(i);
+                values.widescreen = static_cast<Widescreen>(i);
+                return differs;
             }
         }
         return false;
@@ -409,6 +436,11 @@ Transition SettingsScreen::handle(const InputEvent& e) {
                 } else if (is_box(selected_)) {
                     bool* f = flag_of(values_, selected_);
                     *f = !*f;
+                    changed();
+                } else if (is_widescreen(selected_)) {
+                    if (!settings_step(values_, selected_, 1)) {
+                        values_.widescreen = Widescreen::off;
+                    }
                     changed();
                 } else if (is_language(selected_)) {
                     values_.language = values_.language == Language::german ? Language::english : Language::german;
@@ -554,6 +586,17 @@ void SettingsScreen::draw(Surface& s) {
                 const bool sel = (c == 1) == (values_.language == Language::german);
                 fb.fill_rect(r, sel ? kFill : kTrack);
                 text({r.x + (r.w - width(kNames[c])) / 2, r.y + 3}, kNames[c], sel ? kBackdrop : kTextDim);
+            }
+        } else if (is_widescreen(row)) {
+            static constexpr std::array<std::string_view, 3> kNames{"Off", "Crisp", "Fill"};
+            static constexpr std::array<std::string_view, 3> kNamesDe{"Aus", "Scharf", "Voll"};
+            for (std::size_t c = 0; c < kNames.size(); ++c) {
+                render::Rect r = settings_choice_rect(c);
+                r.y = band.y + 4;
+                const bool sel = values_.widescreen == static_cast<Widescreen>(c);
+                const std::string_view label = de ? kNamesDe[c] : kNames[c];
+                fb.fill_rect(r, sel ? kFill : kTrack);
+                text({r.x + (r.w - width(label)) / 2, r.y + 3}, label, sel ? kBackdrop : kTextDim);
             }
         } else if (is_choice(row)) {
             const bool fade = row == SettingsRow::fade_speed;

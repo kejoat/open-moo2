@@ -105,14 +105,14 @@ std::string parse_key(std::string_view text, ui::InputEvent& e) {
     return std::format("unknown key '{}' (a named key, f1..f12, a lower-case letter or a digit)", text);
 }
 
-std::string parse_point(std::string_view x, std::string_view y, render::Point& out) {
+std::string parse_point(std::string_view x, std::string_view y, render::Size area, render::Point& out) {
     std::int64_t px = 0;
     std::int64_t py = 0;
-    if (!parse_int(x, px) || px < 0 || px > 639) {
-        return std::format("x must be a whole number 0..639, got '{}'", x);
+    if (!parse_int(x, px) || px < 0 || px >= area.w) {
+        return std::format("x must be a whole number 0..{}, got '{}'", area.w - 1, x);
     }
-    if (!parse_int(y, py) || py < 0 || py > 479) {
-        return std::format("y must be a whole number 0..479, got '{}'", y);
+    if (!parse_int(y, py) || py < 0 || py >= area.h) {
+        return std::format("y must be a whole number 0..{}, got '{}'", area.h - 1, y);
     }
     out = {static_cast<std::int32_t>(px), static_cast<std::int32_t>(py)};
     return {};
@@ -120,7 +120,8 @@ std::string parse_point(std::string_view x, std::string_view y, render::Point& o
 
 }  // namespace
 
-Expected<InputScript, std::string> parse_input_script(std::string_view text, std::string_view source) {
+Expected<InputScript, std::string> parse_input_script(std::string_view text, std::string_view source,
+                                                      render::Size area) {
     InputScript script;
     std::size_t line_no = 0;
     std::size_t pos = 0;
@@ -158,7 +159,7 @@ Expected<InputScript, std::string> parse_input_script(std::string_view text, std
             if (w.size() != 5 && !(click && w.size() == 6)) {
                 return fail(click ? "'click' takes x y and an optional button" : "'move' takes x y");
             }
-            err = parse_point(w[3], w[4], se.event.pos);
+            err = parse_point(w[3], w[4], area, se.event.pos);
             if (err.empty() && w.size() == 6) {
                 if (w[5] == "left") {
                     se.event.button = ui::MouseButton::left;
@@ -175,7 +176,7 @@ Expected<InputScript, std::string> parse_input_script(std::string_view text, std
             if (w.size() != 6) {
                 return fail("'wheel' takes x y and the rows (positive = up)");
             }
-            err = parse_point(w[3], w[4], se.event.pos);
+            err = parse_point(w[3], w[4], area, se.event.pos);
             int rows = 0;
             const auto [ptr, ec] = std::from_chars(w[5].data(), w[5].data() + w[5].size(), rows);
             if (err.empty() &&
@@ -205,13 +206,13 @@ Expected<InputScript, std::string> parse_input_script(std::string_view text, std
     return script;
 }
 
-Expected<InputScript, std::string> load_input_script(const std::string& path) {
+Expected<InputScript, std::string> load_input_script(const std::string& path, render::Size area) {
     std::ifstream in(content::from_utf8(path), std::ios::binary);
     if (!in) {
         return Unexpected{std::format("cannot read the input script '{}'", path)};
     }
     const std::string text{std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>()};
-    return parse_input_script(text, path);
+    return parse_input_script(text, path, area);
 }
 
 }  // namespace openmoo2::app

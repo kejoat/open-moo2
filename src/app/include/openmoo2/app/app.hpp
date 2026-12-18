@@ -32,6 +32,7 @@
 #include "openmoo2/sim/score_view.hpp"
 #include "openmoo2/sim/turn.hpp"
 #include "openmoo2/ui/input.hpp"
+#include "openmoo2/ui/map_camera.hpp"
 #include "openmoo2/ui/screen.hpp"
 #include "openmoo2/ui/settings_screen.hpp"
 #include "openmoo2/ui/video.hpp"
@@ -52,6 +53,7 @@ namespace openmoo2::app {
 
 // Scaling rules of a presentation mode (ADR 0004): Classic = fixed 640x480 at the largest whole factor; Modern =
 // native: the canvas follows the window at a whole-number zoom, never below 640x480.
+// (Widescreen runs: wide_stage.hpp.)
 [[nodiscard]] render::ScalingSettings scaling_for(Presentation presentation) noexcept;
 
 // Where the 640x480 screen sits in a canvas: the top-left corner of the centred picture (0,0 for a 640x480 canvas).
@@ -114,6 +116,8 @@ struct Session {
     // The comforts in force (#234, effective settings: all off in Classic); run() keeps them current.
     ComfortFeatures comforts = ComfortFeatures::none();
     bool turn_confirmed = false;  // the question before this turn was answered with YES: do not ask again
+    // Zoom and scroll of the galaxy map (Remake); kept over a turn end, reset with a loaded or new game.
+    ui::MapCamera map_camera{};
     // Called after a turn end in which the end-of-game checks found the game over (docs/re/council.md section 6). The
     // score screen and the end clips are not ported: without a hook the program only logs it and the turns go on.
     std::function<void(const GameEnd&)> game_over_hook{};
