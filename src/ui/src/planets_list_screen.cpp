@@ -936,7 +936,7 @@ Transition PlanetsListScreen::handle_event(const InputEvent& event) {
             // A row click with a SEND button chosen orders the nearest ship of that kind to the row's planet.
             const sim::PlanetsListPlanet& row =
                 view_.planets[state_.list.order[state_.first + static_cast<std::size_t>(state_.hover_row)]];
-            const std::int32_t ship = sim::nearest_ship(view_, send_kind(state_.send_choice), row.star);
+            const std::int32_t ship = sim::nearest_ship(view_, send_kind(state_.send_choice), row.star, row.planet);
             if (ship >= 0) {
                 Transition next = send_(view_.ships[static_cast<std::size_t>(ship)].slot, row.star, row.planet);
                 if (next.kind != Transition::Kind::stay) {
