@@ -242,7 +242,14 @@ PanelStatus fleet_panel_status(const FleetPanelArt& art, const sim::FleetPanelVi
         if (view.star != sim::kNoStar) {
             out.text = format_h(art, kHOrbiting, std::array<FormatArg, 1>{star_name(view.star)});
         } else if (view.first_mode == 1) {
-            // In transit (verified 2026-12-17): the turns left.
+            // In transit (verified 2026-12-18, own and foreign fleets): the trip text of the planner, with the turns left
+            // and the destination's name when the viewer has explored it, else the turns only.
+            if (view.transit_star != sim::kNoStar && explored(view.transit_star)) {
+                out.text = format_h(art, kHTurnTo + (view.transit_eta == 1 ? 0 : 1),
+                                    std::array<FormatArg, 2>{static_cast<std::int32_t>(view.transit_eta),
+                                                             star_name(view.transit_star)});
+                return out;
+            }
             out.text = format_h(art, kHTransitEta + (view.transit_eta == 1 ? 0 : 1),
                                 std::array<FormatArg, 1>{static_cast<std::int32_t>(view.transit_eta)});
         }
