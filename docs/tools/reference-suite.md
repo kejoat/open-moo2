@@ -1,0 +1,46 @@
+# Reference suite: the tests against the original, run before every merge
+
+About 60 C++ tests compare the remake with the original (saves, DOSBox captures, results of the original's own routines
+run in the routine oracle). They need the player's data and reference cases, so they skip themselves on every CI machine
+and on any run without the variables set. `original/tools/reference_suite.py` sets all variables from one table and runs
+them on the owner's PC (issue #230). It is part of the local checks before every merge to `main`.
+
+```
+py -3 -I original/tools/reference_suite.py --build-dir local/build/windows-debug
+py -3 -I original/tools/reference_suite.py --build-dir local/build/windows-debug --only battles   # runs whose id contains the text
+py -3 -I original/tools/reference_suite.py --build-dir local/build/windows-debug --json            # report as JSON on stdout
+py -3 -I original/tools/reference_suite.py --list                                                  # the table
+```
+
+Run it through the memory wrapper of the owner's PC (`local/tmp/heavy.py --`). It starts at most 4 test processes side by
+side, headless (`SDL_VIDEODRIVER=offscreen`) and muted, each in its own scratch working folder (the crash tests write
+there), and removes the scratch folder at the end.
+
+## Output and exit code
+
+`ran N, passed N, failed N, skipped N`, one line per run, every failure with its first lines, and every skip with its
+reason. A test counts as ran when at least one run executed it; a skip in one run (the test needs other variables) is
+covered by a pass in another. Exit codes: 0 everything ran and passed; 1 a test failed or crashed, or a test skipped that
+is not on the table's `allowed_skips` (each with a reason); 2 setup error (no test program, a reference missing, bad
+arguments). `--json`: keys `ran`, `passed`, `failed`, `skipped`, `unexpected_skips`, `assertions`, `seconds`, `runs`,
+`failures`, `skips` (with `allowed`), `problems`.
+
+## The table `original/tools/reference_suite.json`
+
+- `runs`: `id`, `tests` (Catch2 filter: tags such as `[data]~[smk]` or test-name prefixes ending in `*`), `env`: variable
+  to value. Values: `game` (the installed game, `original/install/1.31-en`), `install:NAME` (another install next to it),
+  `refs:PATH` (under `local/refs`), `tmp:NAME` (a fresh output folder), `lit:TEXT`; `;` joins several.
+  Several runs may use the same variable with different case folders; one test may run in several runs.
+- `excluded`: variables that only write dumps or select single cases or switch on extra output, each with the reason.
+- `allowed_skips`: test-name prefix and reason. Today: the RNG parity test (its recording needs a DOSBox run).
+
+`original/tools/tests/test_reference_suite.py` fails when a variable read in `tests/` is in neither `env` nor `excluded`
+(and when the table names one that no test reads), so a new data-gated test cannot be forgotten.
+
+## The references (`local/refs`, git-ignored)
+
+`local/refs/README.md` lists, for every variable, what it checks, which tool and command made the cases, from which
+commit and how many cases there are. The folder is a copy of what the earlier parity runs left in `local/tmp/<task>/`, so
+it survives a clean-up of temporary folders. Case files hold absolute paths into `local/refs`. Never commit anything from
+it (game data). To make a reference again, run the tool named in the README; the case tools are in `original/tools/`
+(`*_cases.py`, `oracle/*_ref.py`) and the DOSBox captures come from `original/tools/headless/`.

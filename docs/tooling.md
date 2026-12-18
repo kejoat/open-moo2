@@ -37,6 +37,13 @@ Requires `uv` and Windows 10+ (`tar.exe`). Installed 2026-12-13 (issue #3).
   `original/tools/headless/` and `original/tools/sandbox/` (method: skill `dos-game-re`,
   `references/dosbox-automation.md`). Muted and invisible by default.
 
+## Tests against the original (before every merge)
+
+`py -3 -I original/tools/reference_suite.py --build-dir <build folder>` runs the C++ tests that compare the remake with
+the original with all reference cases from `local/refs` and reports ran, passed, failed and skipped (a skip is listed
+with its reason, an unexpected skip fails the run). Page: [`tools/reference-suite.md`](tools/reference-suite.md); how the
+parity tests work: [`re/parity-testing.md`](re/parity-testing.md).
+
 ## Own tools for the original
 
 | Tool | Purpose | Run |
