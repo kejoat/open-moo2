@@ -125,3 +125,30 @@ TEST_CASE("comfort settings: Classic keeps the language and the remembered choic
     CHECK(c.last_rules_classic == s.last_rules_classic);
     CHECK(c.last_rules_remake == s.last_rules_remake);
 }
+
+TEST_CASE("comfort settings: the comforts round-trip, stay in their range and are off in Classic (#234)",
+          "[core][settings][comforts]") {
+    const ComfortSettings d = default_comfort_settings();
+    CHECK(d.comforts.screen_keys);
+    CHECK_FALSE(d.comforts.turn_warning);  // shows something unasked: the player switches it on
+    CHECK_FALSE(d.comforts.tooltips);
+    CHECK(d.comforts.autosave_slots == 1);
+    ComfortSettings s;
+    for (const ComfortFlag& f : kComfortFlags) {
+        s.comforts.*(f.member) = !(s.comforts.*(f.member));
+    }
+    for (const OverlayFlag& f : kMoreOverlayFlags) {
+        s.overlays.*(f.member) = true;
+    }
+    s.comforts.autosave_slots = 7;
+    const ComfortParse p = parse_comfort_settings(format_comfort_settings(s));
+    CHECK(p.warnings.empty());
+    CHECK(p.settings == s);
+    CHECK(effective_comfort_settings(s, false) == s);
+    const ComfortSettings classic = effective_comfort_settings(s, true);
+    CHECK(classic.comforts == ComfortFeatures::none());
+    CHECK(classic.overlays == OverlaySettings{});
+    const ComfortParse bad = parse_comfort_settings("autosave_slots = 11\nquick_save = perhaps\n");
+    CHECK(bad.warnings.size() == 2);
+    CHECK(bad.settings == default_comfort_settings());
+}

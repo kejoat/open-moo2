@@ -1,0 +1,134 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+#include "openmoo2/ui/comfort_keys.hpp"
+
+#include <algorithm>
+#include <array>
+
+namespace openmoo2::ui {
+namespace {
+
+constexpr std::string_view kMap = "galaxy-map";
+
+constexpr std::array<std::string_view, 10> kMainScreens{
+    "galaxy-map", "colonies-list", "planets-list", "fleets",       "leaders",
+    "races",      "colony",        "fleet-panel",  "research-box", "star-system-popup"};
+
+// Screens where F1 has no effect: the list itself, the settings pages and what plays by itself.
+constexpr std::array<std::string_view, 5> kNoHelp{"video", "settings", "comforts", "key-help", "turn-battles"};
+
+struct LetterKey {
+    char letter;
+    ComfortAction action;
+};
+// The first letters of the map's own buttons; S (science) opens the research box, which is a picture without a letter.
+constexpr std::array<LetterKey, 7> kMapLetters{{{'c', ComfortAction::colonies},
+                                                {'p', ComfortAction::planets},
+                                                {'f', ComfortAction::fleets},
+                                                {'l', ComfortAction::leaders},
+                                                {'r', ComfortAction::races},
+                                                {'s', ComfortAction::research},
+                                                {'t', ComfortAction::end_turn}}};
+
+constexpr std::array<KeyHelp, 14> kHelp{{
+    {"F1", "F1", "This list", "Diese Liste", &ComfortFeatures::screen_keys},
+    {"C  or  F2", "C  oder  F2", "Colonies", "Kolonien", &ComfortFeatures::screen_keys},
+    {"P  or  F3", "P  oder  F3", "Planets", "Planeten", &ComfortFeatures::screen_keys},
+    {"F  or  F4", "F  oder  F4", "Fleets", "Flotten", &ComfortFeatures::screen_keys},
+    {"L  or  F6", "L  oder  F6", "Leaders", "Anführer", &ComfortFeatures::screen_keys},
+    {"R  or  F7", "R  oder  F7", "Races", "Völker", &ComfortFeatures::screen_keys},
+    {"S  or  F8", "S  oder  F8", "Research", "Forschung", &ComfortFeatures::screen_keys},
+    {"D", "D", "Ship design", "Schiffsentwurf", nullptr},
+    {"T", "T", "End the turn", "Runde beenden", &ComfortFeatures::screen_keys},
+    {"Tab", "Tab", "Next colony that builds nothing", "Nächste Kolonie ohne Bauauftrag", &ComfortFeatures::idle_keys},
+    {"Shift + Tab", "Umschalt + Tab", "Next fleet without orders", "Nächste Flotte ohne Befehl",
+     &ComfortFeatures::idle_keys},
+    {"F5 / F9", "F5 / F9", "Quick save / quick load", "Sofort speichern / laden", &ComfortFeatures::quick_save},
+    {"F10 / F11", "F10 / F11", "Settings / full screen", "Einstellungen / Vollbild", nullptr},
+    {"Esc", "Esc", "Back", "Zurück", nullptr},
+}};
+
+}  // namespace
+
+bool is_main_screen(std::string_view screen) noexcept {
+    return std::ranges::find(kMainScreens, screen) != kMainScreens.end();
+}
+
+std::string_view screen_of(ComfortAction action) noexcept {
+    switch (action) {
+        case ComfortAction::colonies:
+            return "colonies-list";
+        case ComfortAction::planets:
+            return "planets-list";
+        case ComfortAction::fleets:
+            return "fleets";
+        case ComfortAction::leaders:
+            return "leaders";
+        case ComfortAction::races:
+            return "races";
+        case ComfortAction::research:
+            return "research-box";
+        default:
+            return {};
+    }
+}
+
+std::optional<ComfortAction> comfort_action(std::string_view screen, const InputEvent& event,
+                                            const ComfortFeatures& on) noexcept {
+    if (event.type != InputEvent::Type::key_down || event.ctrl || event.alt) {
+        return std::nullopt;
+    }
+    if (event.key == Key::function) {
+        if (on.screen_keys && event.number == 1 && std::ranges::find(kNoHelp, screen) == kNoHelp.end()) {
+            return ComfortAction::help;
+        }
+        const bool main = is_main_screen(screen);
+        if (on.quick_save && event.number == 5 && main) {
+            return ComfortAction::quick_save;
+        }
+        if (on.quick_save && event.number == 9 && (main || screen == "main-menu")) {
+            return ComfortAction::quick_load;
+        }
+        if (!on.screen_keys || !main) {
+            return std::nullopt;
+        }
+        switch (event.number) {
+            case 2:
+                return ComfortAction::colonies;
+            case 3:
+                return ComfortAction::planets;
+            case 4:
+                return ComfortAction::fleets;
+            case 6:
+                return ComfortAction::leaders;
+            case 7:
+                return ComfortAction::races;
+            case 8:
+                return ComfortAction::research;
+            default:
+                return std::nullopt;
+        }
+    }
+    if (event.key == Key::tab && on.idle_keys) {
+        if (event.shift && (screen == kMap || screen == "fleet-panel")) {
+            return ComfortAction::next_fleet;
+        }
+        if (!event.shift && screen == kMap) {
+            return ComfortAction::next_colony;
+        }
+        return std::nullopt;
+    }
+    if (event.key == Key::character && on.screen_keys && screen == kMap) {
+        const auto found = std::ranges::find(kMapLetters, event.character, &LetterKey::letter);
+        if (found != kMapLetters.end()) {
+            return found->action;
+        }
+    }
+    return std::nullopt;
+}
+
+std::span<const KeyHelp> key_help() noexcept {
+    return kHelp;
+}
+
+}  // namespace openmoo2::ui

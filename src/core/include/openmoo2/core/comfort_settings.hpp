@@ -4,27 +4,70 @@
 // Comfort settings (#161, docs/design/settings.md): per-user preferences that never change a game result, are never
 // stored in a save and are no rule options. This header is the pure part (values, ranges, the text file format);
 // reading and writing the file is app::settings_store.
+#include <array>
 #include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
+
+#include "openmoo2/core/comfort_features.hpp"
 
 namespace openmoo2 {
 
 // Quality-of-life overlays (#170, docs/design/overlays.md): information drawn on top of the original screens. They
 // never change a rule or a result, so they are comfort settings, not rule options. Modern only; Classic forces all off.
 struct OverlaySettings {
-    bool scan_range = false;     // galaxy map: the scanner range of every own colony star
-    bool colony_badges = false;  // galaxy map: a count of own colonies (+ outposts) at each own star
-    bool fleet_ships = false;    // galaxy map: the ship count beside every own fleet icon
-    bool arrivals = false;       // galaxy map: the turns until the first own fleet arrives, at the destination star
-    bool list_growth = false;    // colonies list: population / maximum and growth under every colony name
+    bool scan_range = false;      // galaxy map: the scanner range of every own colony star
+    bool colony_badges = false;   // galaxy map: a count of own colonies (+ outposts) at each own star
+    bool fleet_ships = false;     // galaxy map: the ship count beside every own fleet icon
+    bool arrivals = false;        // galaxy map: the turns until the first own fleet arrives, at the destination star
+    bool list_growth = false;     // colonies list: population / maximum and growth under every colony name
+    bool unexplored = false;      // galaxy map: a "?" at every star the viewer has not explored
+    bool colony_state = false;    // galaxy map: a mark at own stars whose colonies shrink, are full or grow
+    bool production = false;      // galaxy map: what the colonies of an own star build and for how long
+    bool list_net = false;        // colonies list: net food, industry and research as numbers
+    bool distances = false;       // planets list: the distance to the nearest own colony
+    bool research_turns = false;  // research box: the turns until the project is done
 
+    // True when a layer of the galaxy map (or the growth line of the list) is on.
     [[nodiscard]] constexpr bool any() const noexcept {
-        return scan_range || colony_badges || fleet_ships || arrivals || list_growth;
+        return scan_range || colony_badges || fleet_ships || arrivals || list_growth || unexplored || colony_state ||
+               production;
     }
     friend bool operator==(const OverlaySettings&, const OverlaySettings&) = default;
 };
+
+// One overlay switch: the key in the settings file and the texts of the settings page (as ComfortFlag).
+struct OverlayFlag {
+    std::string_view key;
+    bool OverlaySettings::* member;
+    std::string_view english;
+    std::string_view german;
+    std::string_view help_english;
+    std::string_view help_german;
+};
+
+// The overlays added by #234; the first five have their own rows on the settings screen.
+inline constexpr std::array<OverlayFlag, 6> kMoreOverlayFlags{{
+    {"overlay_unexplored", &OverlaySettings::unexplored, "Map: unexplored stars", "Karte: unerforschte Sterne",
+     "Galaxy map: a question mark at every star you have not explored.",
+     "Sternenkarte: ein Fragezeichen an jedem unerforschten Stern."},
+    {"overlay_colony_state", &OverlaySettings::colony_state, "Map: growth of colonies", "Karte: Wachstum der Kolonien",
+     "Galaxy map: own stars where a colony shrinks, is full or grows.",
+     "Sternenkarte: eigene Sterne mit schrumpfender, voller oder wachsender Kolonie."},
+    {"overlay_production", &OverlaySettings::production, "Map: production", "Karte: Produktion",
+     "Galaxy map: how many turns the colonies of a star still build.",
+     "Sternenkarte: wie viele Runden die Kolonien eines Sterns noch bauen."},
+    {"overlay_research_turns", &OverlaySettings::research_turns, "Research: turns left", "Forschung: Restdauer",
+     "Research box: about how many turns every project takes.",
+     "Forschungsfenster: wie viele Runden jedes Projekt ungefähr dauert."},
+    {"overlay_list_net", &OverlaySettings::list_net, "Colonies: net output", "Kolonien: Nettoertrag",
+     "Colonies list: food, industry and research of every colony as numbers.",
+     "Kolonieliste: Nahrung, Industrie und Forschung jeder Kolonie als Zahlen."},
+    {"overlay_distances", &OverlaySettings::distances, "Planets: distance", "Planeten: Entfernung",
+     "Planets list: how far the nearest own colony is, in parsecs.",
+     "Planetenliste: Entfernung zur nächsten eigenen Kolonie in Parsec."},
+}};
 
 // The language of the remake's own windows (Rules window, settings screen; #194). The game's texts come from the
 // player's data and follow its language; this only picks the remake's own texts.
@@ -44,6 +87,7 @@ struct ComfortSettings {
     bool auto_save_every_turn = false;  // an own auto-save slot before every turn end, on top of the original's cadence
     bool video_letterbox = false;       // Modern: scale videos to the largest size that fits
     OverlaySettings overlays{};         // Modern: information layers on the original screens (off = original look)
+    ComfortFeatures comforts{};         // Modern: keys, quick save, warnings, wheel, tooltips (#234)
     // The rule options of the player's last new game, per mode (sorted ids; an empty list = "None"), offered again in
     // the next Rules window (open-decisions A1). Unset = never chosen: the mode's default preset. This only
     // pre-selects; the rules of a game are still chosen in the window and stored in its sidecar.
@@ -59,7 +103,7 @@ inline constexpr int kFadeSpeedMax = 400;
 inline constexpr int kAnimationSpeedMin = 25;
 inline constexpr int kAnimationSpeedMax = 400;
 
-// The values of a fresh install = the original's behaviour.
+// The values of a fresh install: the original's look and behaviour, plus the comforts that wait for a key or the wheel.
 [[nodiscard]] inline ComfortSettings default_comfort_settings() noexcept {
     return {};
 }

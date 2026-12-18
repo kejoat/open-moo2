@@ -7,6 +7,8 @@
 #include <format>
 #include <optional>
 
+#include "openmoo2/ui/comforts_screen.hpp"
+
 namespace openmoo2::ui {
 namespace {
 
@@ -36,6 +38,7 @@ constexpr int kLanguageWidth = 84;
 constexpr int kButtonY = 424;
 constexpr int kButtonW = 130;
 constexpr int kButtonH = 28;
+constexpr int kMoreButtonW = 100;
 
 bool is_slider(SettingsRow r) {
     return r <= SettingsRow::voice_volume;
@@ -146,6 +149,8 @@ std::string_view row_label(SettingsRow r, Language lang) {
                 return "Sprache";
             case SettingsRow::defaults:
                 return "Standard";
+            case SettingsRow::more:
+                return "Mehr...";
             case SettingsRow::close:
                 return "Schließen";
         }
@@ -182,6 +187,8 @@ std::string_view row_label(SettingsRow r, Language lang) {
             return "Language";
         case SettingsRow::defaults:
             return "Defaults";
+        case SettingsRow::more:
+            return "More...";
         case SettingsRow::close:
             return "Close";
     }
@@ -197,6 +204,9 @@ render::Rect settings_row_rect(SettingsRow row) noexcept {
     }
     if (row == SettingsRow::close) {
         return {kSettingsPanel.x + kSettingsPanel.w - 30 - kButtonW, kButtonY, kButtonW, kButtonH};
+    }
+    if (row == SettingsRow::more) {
+        return {kSettingsPanel.x + (kSettingsPanel.w - kMoreButtonW) / 2, kButtonY, kMoreButtonW, kButtonH};
     }
     return {kSettingsPanel.x + 10, kRowTop + i * kRowPitch, kSettingsPanel.w - 20, kRowPitch};
 }
@@ -350,6 +360,14 @@ Transition SettingsScreen::close() {
     return Transition::pop();
 }
 
+// The page of the comforts changes the same values; this screen stays below it and passes every change on.
+Transition SettingsScreen::open_more() {
+    return Transition::push(std::make_unique<ComfortsScreen>(fonts_, values_, [this](const ComfortSettings& v) {
+        values_ = v;
+        changed();
+    }));
+}
+
 Transition SettingsScreen::handle(const InputEvent& e) {
     const auto select_step = [&](int d) {
         const int n = (static_cast<int>(selected_) + d + kSettingsRowCount) % kSettingsRowCount;
@@ -381,6 +399,9 @@ Transition SettingsScreen::handle(const InputEvent& e) {
             case Key::space:
                 if (selected_ == SettingsRow::close) {
                     return close();
+                }
+                if (selected_ == SettingsRow::more) {
+                    return open_more();
                 }
                 if (selected_ == SettingsRow::defaults) {
                     reset_to_defaults();
@@ -432,6 +453,9 @@ Transition SettingsScreen::handle(const InputEvent& e) {
         selected_ = *row;
         if (*row == SettingsRow::close) {
             return close();
+        }
+        if (*row == SettingsRow::more) {
+            return open_more();
         }
         if (*row == SettingsRow::defaults) {
             reset_to_defaults();
@@ -502,7 +526,7 @@ void SettingsScreen::draw(Surface& s) {
         const auto row = static_cast<SettingsRow>(i);
         const render::Rect band = settings_row_rect(row);
         const bool focus = row == selected_;
-        if (row == SettingsRow::defaults || row == SettingsRow::close) {
+        if (row >= SettingsRow::defaults) {
             fb.fill_rect(band, focus ? kFocus : kButton);
             frame(band, focus ? kAccent : kBorder);
             const std::string_view label = row_label(row, values_.language);
