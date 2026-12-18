@@ -130,6 +130,12 @@ void ComfortLayer::hide_tooltip() noexcept {
     rest_ = -1;
 }
 
+void ComfortLayer::dismiss() noexcept {
+    hide_tooltip();
+    message_.clear();
+    message_ticks_ = 0;
+}
+
 void ComfortLayer::tick() {
     if (message_ticks_ > 0 && --message_ticks_ == 0) {
         message_.clear();

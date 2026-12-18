@@ -1,0 +1,35 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+#pragma once
+// The texts of the tooltips (#234, comfort setting `tooltips`): what a picture without a word stands for and the number
+// behind it, only what the viewer already knows. Pure functions from a screen point to a text ("" = nothing there), so
+// tests need no window; ComfortLayer draws them. English and German are the remake's own words.
+#include <cstdint>
+#include <string>
+
+#include "openmoo2/core/comfort_settings.hpp"
+#include "openmoo2/render/geometry.hpp"
+#include "openmoo2/sim/colonies_list_view.hpp"
+#include "openmoo2/sim/colony_view.hpp"
+#include "openmoo2/sim/player_view.hpp"
+
+namespace openmoo2::ui {
+
+struct ColoniesListState;
+
+// The galaxy map's five pictures at the right border of a canvas `width` pixels wide: money, command points, food,
+// freighters, research.
+[[nodiscard]] std::string map_panel_tooltip(render::Point at, std::int32_t width, const sim::EmpireReadout& empire,
+                                            Language language);
+// A fleet icon of the galaxy map: whose, how many ships the viewer sees and the turns left of a moving one.
+[[nodiscard]] std::string fleet_tooltip(const sim::FleetSight& fleet, sim::PlayerId viewer, Language language);
+// The icon rows of the colony screen: money, food, industry and research at the left, the three jobs in the middle.
+[[nodiscard]] std::string colony_tooltip(render::Point at, const sim::ColonyView& view, Language language);
+// The colonies list: the colonists of a row by job with what they make, and the icon rows of the selected colony.
+[[nodiscard]] std::string colonies_list_tooltip(render::Point at, const ColoniesListState& state,
+                                                const sim::ColoniesListView& view, Language language);
+
+// One line about production kind `kind` (0 food, 1 industry, 2 research, 3 money), e.g. "Food: 16 made, 15 eaten".
+[[nodiscard]] std::string production_line(const sim::ColonyView& view, std::size_t kind, Language language);
+
+}  // namespace openmoo2::ui

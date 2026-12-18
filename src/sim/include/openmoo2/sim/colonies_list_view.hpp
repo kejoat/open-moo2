@@ -58,6 +58,8 @@ struct EmpireReadout {
     std::int16_t freighters = 0;
     std::int16_t food = 0;
     std::int16_t research = 0;
+    std::int16_t command_points = 0;  // what the empire provides, and what its ships use
+    std::int16_t command_used = 0;
 };
 
 struct ColoniesListView {

@@ -45,5 +45,6 @@ openmoo2_add_module(ui
         src/star_system_popup.cpp
         src/battle_dialogs.cpp
         src/surface.cpp
+        src/tooltips.cpp
         src/video.cpp
     DEPS openmoo2::core openmoo2::formats openmoo2::sim openmoo2::content openmoo2::render openmoo2::audio)
