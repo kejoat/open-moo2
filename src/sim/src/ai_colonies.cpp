@@ -176,10 +176,14 @@ void Ai::pass_out_imports(int player, int colony) {
 void Ai::colony_calculation(int c) {
     const int owner = s_.colonies.i8(c, 0);
     if (s_.colonies.u8(c, 6) == 0) {
-        econ_.colony_pass(c);
-        pass_out_imports(owner, c);
+        colony_step_and_shipping(c);
     }
     econ_.player_stats(owner);
+}
+
+void Ai::colony_step_and_shipping(int c) {
+    econ_.colony_pass(c);
+    pass_out_imports(s_.colonies.i8(c, 0), c);
 }
 
 void Ai::star_calculation(int star, int p) {

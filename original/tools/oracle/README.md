@@ -75,6 +75,8 @@ The EXE defaults to `original/install/1.31-en/ORION2.EXE` of this checkout or a 
   technologies, cost, assignment, rescue, AI offers 0xD7442..0xD762E, new-game offers; `--only NAME[,NAME]`, `-n COUNT`, `--control`); colony
   recalculation and technology gain are recorded by stand-ins and compared as effect lists; results in `docs/re/leaders.md`.
 
+- `colony_handover_ref.py` (#207): runs the council's colony hand-over (0xE481F) and colony destruction (0xDCDAC) for real on saves with a few varied colony bytes and writes `.GAM` / `.after.GAM` / `.case` files; the data-gated test `tests/sim/colony_handover_played_test.cpp` (`OPENMOO2_HANDOVER_CASES`) compares the C++ bodies (`apply_colony_hand_over`, `apply_colony_destruction`) table by table, draws and random state (168 of 168 cases equal, 2026-12-18).
+
 ## Adding a routine check
 
 1. Find the routine in `docs/re/labels.csv` (address, registers in/out, globals it touches) and write down which

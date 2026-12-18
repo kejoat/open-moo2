@@ -265,6 +265,9 @@ public:
     // The original's single-colony recalculation (the colony step, its owner's food shipping and sums), which the
     // screens run after every change; the player commands use it too (sim/commands.hpp).
     void colony_calculation(int c);
+    // The colony step and the owner's food shipping for one colony, without the owner's sums (0xE1E84; only for a
+    // colony whose byte +6 is clear). The colony hand-over of the end-of-game bodies runs it before the sums.
+    void colony_step_and_shipping(int c);
     // The same for the colonies of empire `p` at a star (0xE2AB1) and for all its colonies (0xE2D72).
     void star_calculation(int star, int p);
     void player_calculations(int p);
