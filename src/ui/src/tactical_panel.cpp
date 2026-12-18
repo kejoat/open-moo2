@@ -235,7 +235,7 @@ bool bit(const sim::RecordTable& t, int i, int offset, int n) {
 // The armour points of an undamaged ship by its hull class and armour type. A base has no drive; its row of the hull
 // table is the one that has its structure points.
 int full_armour(const sim::RecordTable& S, int ship, const sim::DesignRules& design) {
-    std::size_t hull = std::min<std::size_t>(S.u8(ship, sf::hull_class), design.hull.size() - 1);
+    std::size_t hull = std::min(static_cast<std::size_t>(S.u8(ship, sf::hull_class)), design.hull.size() - 1);
     if (S.u8(ship, sf::drive) == 0) {
         constexpr std::size_t kFirstBase = 6;
         hull = kFirstBase;
@@ -243,7 +243,7 @@ int full_armour(const sim::RecordTable& S, int ship, const sim::DesignRules& des
             ++hull;
         }
     }
-    const std::size_t type = std::min<std::size_t>(S.u8(ship, sf::armour_type), design.armour.size() - 1);
+    const std::size_t type = std::min(static_cast<std::size_t>(S.u8(ship, sf::armour_type)), design.armour.size() - 1);
     const int base = design.hull[hull][2];
     const int full = base + design.armour[type][1] * base / 100;
     return bit(S, ship, sf::specials, sim::sp::pierce_immune) ? full * 3 : full;
