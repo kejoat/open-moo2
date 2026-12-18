@@ -3132,7 +3132,9 @@ int run(const Options& cli_options) {
                     mouse = m.pos;
                     m.button = ui::MouseButton::middle;  // screens that only react to the left button ignore it
                     m.wheel = e.wheel;
-                    stack.handle(m);
+                    if (!comforts.blocks_wheel(m)) {
+                        stack.handle(m);
+                    }
                     break;
                 }
                 case platform::EventType::resized:
@@ -3149,7 +3151,9 @@ int run(const Options& cli_options) {
                 deliver_key(scripted);
             } else {
                 click_sound(scripted);
-                stack.handle(scripted);
+                if (!comforts.blocks_wheel(scripted)) {
+                    stack.handle(scripted);
+                }
             }
         }
         if (stack.finished()) {

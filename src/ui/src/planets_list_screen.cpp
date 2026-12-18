@@ -850,6 +850,12 @@ Transition PlanetsListScreen::handle_event(const InputEvent& event) {
             return Transition::stay();
         }
     }
+    if (event.type == InputEvent::Type::mouse_wheel) {
+        planets_list_scroll(state_, -event.wheel);
+        InputEvent move = event;  // another planet is under the pointer now
+        move.type = InputEvent::Type::mouse_move;
+        return handle_event(move);
+    }
     if (event.type == InputEvent::Type::key_down) {
         if (event.key == Key::escape) {
             return Transition::pop();

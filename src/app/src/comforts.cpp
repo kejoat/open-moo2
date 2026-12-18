@@ -257,6 +257,11 @@ bool Comforts::key(const ui::InputEvent& event) {
     return true;
 }
 
+bool Comforts::blocks_wheel(const ui::InputEvent& event) {
+    return event.type == ui::InputEvent::Type::mouse_wheel && !settings_.comforts.wheel_lists && !stack_.empty() &&
+           ui::is_wheel_list(stack_.top()->name());
+}
+
 void Comforts::run(ui::ComfortAction action) {
     switch (action) {
         case ui::ComfortAction::help:

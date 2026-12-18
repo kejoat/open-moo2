@@ -576,6 +576,12 @@ void ColoniesListScreen::scroll(std::int32_t rows) {
 }
 
 Transition ColoniesListScreen::handle(const InputEvent& event) {
+    if (event.type == InputEvent::Type::mouse_wheel) {
+        scroll(-event.wheel);
+        InputEvent move = event;  // another colony is under the pointer now
+        move.type = InputEvent::Type::mouse_move;
+        return handle(move);
+    }
     if (event.type == InputEvent::Type::key_down) {
         if (event.key == Key::escape) {
             return Transition::pop();

@@ -431,6 +431,12 @@ Transition FleetPanel::handle(const InputEvent& event) {
         return close();
     }
     const auto in_box = [&](render::Point p) { return layout_.box.contains(p); };
+    if (event.type == InputEvent::Type::mouse_wheel && in_box(event.pos)) {
+        if (layout_.large) {
+            state_.first_row = std::clamp(state_.first_row - event.wheel, 0, std::max(state_.total_rows - 3, 0));
+        }
+        return Transition::stay();
+    }
     if (event.type == InputEvent::Type::mouse_move) {
         hover(!in_box(event.pos) && hooks_.star_at ? hooks_.star_at(event.pos) : std::nullopt);
         return Transition::stay();

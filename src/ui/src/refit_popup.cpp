@@ -363,26 +363,28 @@ Transition RefitShipScreen::handle(const InputEvent& event) {
     if (event.type == InputEvent::Type::key_down) {
         return event.key == Key::escape ? Transition::pop() : Transition::stay();
     }
-    if (event.type != InputEvent::Type::mouse_down) {
+    const bool wheel_up = event.type == InputEvent::Type::mouse_wheel && event.wheel > 0;
+    const bool wheel_down = event.type == InputEvent::Type::mouse_wheel && event.wheel < 0;
+    if (event.type != InputEvent::Type::mouse_down && !wheel_up && !wheel_down) {
         return Transition::stay();
     }
     if (event.button == MouseButton::right) {
         return Transition::pop();
     }
-    if (event.button != MouseButton::left) {
+    if (event.button != MouseButton::left && !wheel_up && !wheel_down) {
         return Transition::stay();
     }
     if (cancel_rect().contains(event.pos)) {
-        return Transition::pop();
+        return wheel_up || wheel_down ? Transition::stay() : Transition::pop();
     }
     const auto count = view_->refit_ships.size();
-    if (kRefitScrollDown.contains(event.pos)) {
+    if (wheel_down || (!wheel_up && kRefitScrollDown.contains(event.pos))) {
         if (state_.first + 15 < count) {
             state_.first = std::min(state_.first + kRefitStep, (count + 4) / 5 * 5 - 15);
         }
         return Transition::stay();
     }
-    if (kRefitScrollUp.contains(event.pos)) {
+    if (wheel_up || kRefitScrollUp.contains(event.pos)) {
         state_.first = state_.first >= kRefitStep ? state_.first - kRefitStep : 0;
         return Transition::stay();
     }

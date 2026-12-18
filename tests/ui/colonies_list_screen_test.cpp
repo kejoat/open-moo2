@@ -414,3 +414,22 @@ TEST_CASE("colonies list overlay: the growth line joins population, maximum and 
     r.growth = 0;
     CHECK(ui::colonies_list_growth_text(r) == "5/12 +0k");
 }
+
+TEST_CASE("colonies list screen: the wheel scrolls by rows and selects the row under the pointer (#234)",
+          "[ui][colonies][comforts]") {
+    const sim::ColoniesListView view = twelve_colonies();
+    ui::ColoniesListScreen screen(view, test_art(), nullptr);
+    ui::InputEvent wheel;
+    wheel.type = ui::InputEvent::Type::mouse_wheel;
+    wheel.pos = {20, 40};  // the first visible row
+    wheel.wheel = 1;
+    screen.handle(wheel);
+    CHECK(screen.state().first == 1);
+    CHECK(screen.state().selected == static_cast<std::int32_t>(view.rows[screen.state().order[1]].colony));
+    wheel.wheel = 50;
+    screen.handle(wheel);
+    CHECK(screen.state().first == 0);
+    wheel.wheel = -50;
+    screen.handle(wheel);
+    CHECK(screen.state().first == 2);
+}

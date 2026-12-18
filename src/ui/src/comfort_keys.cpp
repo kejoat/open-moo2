@@ -17,6 +17,9 @@ constexpr std::array<std::string_view, 10> kMainScreens{
 // Screens where F1 has no effect: the list itself, the settings pages and what plays by itself.
 constexpr std::array<std::string_view, 5> kNoHelp{"video", "settings", "comforts", "key-help", "turn-battles"};
 
+constexpr std::array<std::string_view, 5> kWheelLists{"colonies-list", "planets-list", "fleets", "fleet-panel",
+                                                      "refit-ships"};
+
 struct LetterKey {
     char letter;
     ComfortAction action;
@@ -52,6 +55,10 @@ constexpr std::array<KeyHelp, 14> kHelp{{
 
 bool is_main_screen(std::string_view screen) noexcept {
     return std::ranges::find(kMainScreens, screen) != kMainScreens.end();
+}
+
+bool is_wheel_list(std::string_view screen) noexcept {
+    return std::ranges::find(kWheelLists, screen) != kWheelLists.end();
 }
 
 std::string_view screen_of(ComfortAction action) noexcept {

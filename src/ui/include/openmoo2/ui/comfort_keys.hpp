@@ -38,6 +38,9 @@ enum class ComfortAction : std::uint8_t {
 [[nodiscard]] std::optional<ComfortAction> comfort_action(std::string_view screen, const InputEvent& event,
                                                           const ComfortFeatures& on) noexcept;
 
+// The screens of the original whose list the wheel scrolls; with the comfort `wheel_lists` off they get no wheel event.
+[[nodiscard]] bool is_wheel_list(std::string_view screen) noexcept;
+
 // The screen an action opens ("" for the actions that open none).
 [[nodiscard]] std::string_view screen_of(ComfortAction action) noexcept;
 
