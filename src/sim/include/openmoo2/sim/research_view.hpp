@@ -6,6 +6,7 @@
 // The rules of research itself (turn step, completion, AI choice) are in research.hpp; this only reads the record.
 #include <array>
 #include <cstdint>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -29,6 +30,7 @@ struct ResearchSlot {
     bool repeatable = false;
     std::uint32_t repeat_number = 0;  // repeatable fields: the completion counter + 1 the box shows (Roman numeral)
     std::int32_t remaining = 0;       // research points still needed, never below 0
+    std::int32_t cost = 0;            // the whole project
     bool target = false;              // the slot's field is the current research target
     bool all_lines = false;           // hover brackets on every line (Free_research / special field being the target)
     std::vector<ResearchLine> lines{};
@@ -50,6 +52,11 @@ struct ResearchBoxView {
 [[nodiscard]] Expected<ResearchBoxView, std::string> research_box_view(const ResearchState& state, int player,
                                                                        const ResearchRules& rules,
                                                                        bool box_mode = true);
+
+// The expected turns of every project of the box at the player's present research, by the estimate the original shows
+// for the running one; nullopt = an empty slot, or no research.
+[[nodiscard]] std::array<std::optional<int>, kResearchColumns> research_turns(const ResearchState& state, int player,
+                                                                              const ResearchBoxView& view);
 
 // True when the original asks the human for a research choice at the start of a turn: no research target, or the target
 // field is already finished (docs/re/research.md 4.1, observed 2026-12-17: the question comes right after the first

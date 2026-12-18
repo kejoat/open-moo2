@@ -8,6 +8,7 @@
 
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/render/pattern_line.hpp"
+#include "openmoo2/ui/more_overlays.hpp"
 
 namespace openmoo2::ui {
 namespace {
@@ -373,6 +374,14 @@ void draw_overlays(Surface& surface, const GalaxyMapArt& art, const sim::GalaxyV
 
 }  // namespace
 
+std::int32_t star_sprite_width(std::size_t step, std::uint8_t size) noexcept {
+    return kStarSpriteWidths[std::min<std::size_t>(step + size, 5)];
+}
+
+std::int32_t map_name_height(const GalaxyMapArt& art, const MapViewport& viewport) noexcept {
+    return art.fonts ? art.fonts->faces[name_font(viewport.scale)].height : 0;
+}
+
 std::array<render::Point, 8> scan_outline(std::int32_t cx, std::int32_t cy, std::int32_t r) noexcept {
     const std::int32_t d = r * 2 / 3;  // the corner where both axis differences are equal
     return {{{cx + r, cy},
@@ -601,6 +610,7 @@ void draw_galaxy_map(Surface& surface, const GalaxyMapArt& art, const sim::Galax
     if (overlays != nullptr && overlays->settings.any()) {
         surface.set_clip(kMapArea);
         draw_overlays(surface, art, view, viewport, *overlays);
+        draw_star_marks(surface, art, view, viewport, *overlays);
     }
     surface.clear_clip();
     draw_stardate(surface, art, view);

@@ -5,6 +5,8 @@
 #include <algorithm>
 #include <format>
 
+#include "openmoo2/ui/more_overlays.hpp"
+
 namespace openmoo2::ui {
 namespace {
 
@@ -292,6 +294,9 @@ Transition ResearchBoxScreen::tick() {
 void ResearchBoxScreen::draw(Surface& surface) {
     if (art_) {
         draw_research_box(surface, *art_, state_);
+        if (overlays_ != nullptr && overlays_->research_turns && art_->fonts) {
+            draw_research_turns(surface, *art_->fonts, turns_, language_);
+        }
     }
 }
 

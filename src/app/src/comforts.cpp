@@ -19,6 +19,7 @@
 #include "openmoo2/save/save_with_sidecar.hpp"
 #include "openmoo2/save/sidecar.hpp"
 #include "openmoo2/sim/research_view.hpp"
+#include "openmoo2/sim/star_colonies.hpp"
 #include "openmoo2/ui/assets.hpp"
 #include "openmoo2/ui/colonies_list_screen.hpp"
 #include "openmoo2/ui/colony_screen.hpp"
@@ -134,6 +135,28 @@ std::optional<ui::Transition> ask_before_turn(Session& session, ui::GalaxyMapScr
     };
     return ui::Transition::push(std::make_unique<ui::ConfirmBoxScreen>(
         std::move(*art), std::move(composed), text, std::move(answer), ui::box_text_base(ui::kQuestionKindBase, 0)));
+}
+
+std::vector<std::int16_t> own_colony_distances(const Session& session) {
+    if (!session.save || !session.rules) {
+        return {};
+    }
+    auto view = save::to_colonies_list_view(*session.save, session.viewer, session.rules->economy);
+    if (!view) {
+        OPENMOO2_LOG_WARN("app", "distances to the own colonies: {}", view.error().message);
+        return {};
+    }
+    std::vector<sim::MapPoint> stars;
+    for (const save::Star& star : session.save->stars) {
+        stars.push_back({.x = star.x, .y = star.y});
+    }
+    std::vector<bool> own(stars.size(), false);
+    for (const sim::ColoniesListRow& row : view->rows) {
+        if (row.star < own.size()) {
+            own[row.star] = true;
+        }
+    }
+    return sim::own_colony_parsecs(stars, own);
 }
 
 void shift_auto_saves(const Session& session, const std::filesystem::path& dir, int slots) {
@@ -492,7 +515,21 @@ void Comforts::jump_to_fleet() {
     stack_.request(map->open_fleet(*icon));
 }
 
+void Comforts::refresh_star_marks() {
+    const bool wanted = settings_.overlays.colony_state || settings_.overlays.production;
+    auto* map = wanted && !stack_.empty() ? dynamic_cast<ui::GalaxyMapScreen*>(stack_.top()) : nullptr;
+    if (map == nullptr || (map == marked_map_ && marked_save_ == session_.save)) {
+        return;
+    }
+    marked_map_ = map;
+    marked_save_ = session_.save;
+    if (const auto* view = colonies()) {
+        map->set_star_colonies(sim::star_colonies(*view, map->view().stars.size()));
+    }
+}
+
 void Comforts::tick() {
+    refresh_star_marks();
     if (const ui::Screen* top = stack_.finished() || stack_.empty() ? nullptr : stack_.top(); top != last_top_) {
         last_top_ = top;
         layer_.hide_tooltip();
