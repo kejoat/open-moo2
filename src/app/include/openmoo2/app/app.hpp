@@ -146,6 +146,12 @@ struct Session {
     // The texts of the turn's reports (random event news, messages of the turn summary) not shown yet, in the
     // original's order (app/src/turn_reports.cpp, docs/re/turn-reports.md, #225).
     std::vector<std::string> pending_reports{};
+    // Another game starts (loaded or new): what the last one had still to show is gone, e.g. when it ended with the
+    // turn.
+    void drop_pending_notices() {
+        pending_landing.reset();
+        pending_reports.clear();
+    }
     // The game's mode and the trusted sidecar of the loaded save: a save without sidecar (or with a stale or broken
     // one) is Classic. Set by open_galaxy_map; a game without a save starts in the mode of the command line.
     save::SidecarMode game_mode = save::SidecarMode::modern;

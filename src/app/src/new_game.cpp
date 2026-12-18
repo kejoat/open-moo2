@@ -226,6 +226,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> start_new_game(const Options&
     }
     session.save = std::make_shared<const save::SaveFile>(std::move(*built));
     session.save_name = "new game";
+    session.drop_pending_notices();
     session.origin = std::string{save::kOriginNewGame};
     session.origin_sha256.clear();
     // The chosen rule options go into the sidecar ("modified rules"); none = no sidecar content beyond the defaults.

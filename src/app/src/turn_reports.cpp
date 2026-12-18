@@ -19,9 +19,9 @@ namespace openmoo2::app {
 
 namespace {
 
+// JIMTEXT2 messages " the " and "your" (entry = 6 x number + language).
 constexpr std::size_t kTextThe = 0x3D, kTextYour = 0x3E;
 
-// JIMTEXT2 messages " the " and "your" (entry = 6 x number + language):
 // Event kinds by what their target field names (docs/re/turn-reports.md section 2).
 constexpr bool target_is_colony(int k) {
     return k == 1 || k == 2 || k == 7 || k == 16 || k == 17;
