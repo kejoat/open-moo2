@@ -46,6 +46,7 @@ TEST_CASE("rule options: the built-in registry is well formed, stubs refuse", "[
                                                      "fix.combat.explosion_draws",
                                                      "fix.combat.screen_independent_rules",
                                                      "fix.design.miniaturization_loop",
+                                                     "fix.economy.job_memory",
                                                      "fix.fleets.chain_bounds",
                                                      "fix.fleets.consumed_ship_revive",
                                                      "fix.galaxy.home_planet_minimum",

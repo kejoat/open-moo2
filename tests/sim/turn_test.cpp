@@ -335,6 +335,27 @@ TEST_CASE("turn: fix.turn.economy_step_first runs the economy step before the co
     }
 }
 
+TEST_CASE("turn: fix.economy.job_memory switches the colony calculation's job memory off (#223)",
+          "[sim][turn][fixes]") {
+    // Classic "None": the turn remembers the job values of the last calculated colony while it runs; with the fix it
+    // does not. After the turn the memory is gone in both cases (screens and commands calculate without it).
+    for (const bool fix : {false, true}) {
+        TurnRules rules = classic_rules();
+        rules.small.fix_job_memory = fix;
+        TurnState t = empty_state();
+        std::vector<bool> seen;
+        TurnHooks hooks;
+        hooks.after_step = [&](TurnState& state, const StepRun&) { seen.push_back(state.economy_shell.job_memory.on); };
+        const TurnReport rep = run_turn(t, rules, hooks);
+        REQUIRE(rep.ok);
+        REQUIRE_FALSE(seen.empty());
+        for (const bool on : seen) {
+            CHECK(on == !fix);
+        }
+        CHECK_FALSE(t.economy_shell.job_memory.on);
+    }
+}
+
 TEST_CASE("turn: the event effects reach the other subsystems in step 28 (#210)", "[sim][turn]") {
     const TurnRules rules = classic_rules();
     TurnState t = empty_state();
