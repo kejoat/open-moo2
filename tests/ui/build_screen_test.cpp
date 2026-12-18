@@ -3,6 +3,7 @@
 // The build screen's input handling and numbers on synthetic art (no game data); the pixel comparison with captures is
 // the data-gated build_screen_data_test.cpp.
 #include "openmoo2/ui/build_screen.hpp"
+#include "openmoo2/ui/refit_popup.hpp"
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -251,4 +252,35 @@ TEST_CASE("boxes: the notice box is sized for its text; the question box answers
     CHECK(!last);
     ui::NoticeBoxScreen notice(std::make_shared<ui::NoticeBoxArt>(), nullptr, "text");
     CHECK(notice.handle(click(5, 5)).kind == ui::Transition::Kind::pop);
+}
+
+TEST_CASE("refit popup 2: the design screen line is hovered and clicked where its text is drawn", "[ui][build][refit]") {
+    auto shared_view = std::make_shared<sim::BuildScreenView>();
+    shared_view->refit_ships.resize(1);
+    shared_view->refit_designs[0].named = true;
+    auto art = std::make_shared<ui::RefitPopupArt>();
+    bool design_screen_opened = false;
+    ui::RefitDesignScreen popup(
+        shared_view, art, 0, [](int) { return ui::Transition::pop(); },
+        [&] {
+            design_screen_opened = true;
+            return ui::Transition::pop();
+        });
+    const auto move = [&](std::int32_t x, std::int32_t y) {
+        ui::InputEvent e;
+        e.type = ui::InputEvent::Type::mouse_move;
+        e.pos = {x, y};
+        (void)popup.handle(e);
+        return popup.state().hover;
+    };
+    CHECK(move(333, 219) == 5);  // below the text's top line (y 205), inside the line's field
+    CHECK(move(333, 206) == 5);
+    CHECK(move(333, 190) == -1);  // the sixth slot's empty field above it
+    CHECK(move(333, 240) == -1);  // the hint box below
+    CHECK(move(300, 72) == 0);    // a named design row
+    CHECK(move(300, 94) == -1);   // an unnamed row
+    CHECK(popup.handle(click(333, 190)).kind == ui::Transition::Kind::stay);
+    CHECK_FALSE(design_screen_opened);
+    CHECK(popup.handle(click(333, 219)).kind == ui::Transition::Kind::pop);
+    CHECK(design_screen_opened);
 }
