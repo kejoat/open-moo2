@@ -98,7 +98,10 @@ TEST_CASE("council screen: a result asks for the answer; refusing is reported wi
     CHECK(f.calls == 0);
     screen.handle(digit('9'));  // not a row: nothing
     CHECK(screen.state().stage == ui::CouncilStage::answer_menu);
-    CHECK(screen.handle(digit('2')).kind == ui::Transition::Kind::pop);  // refuse
+    CHECK(screen.handle(digit('2')).kind == ui::Transition::Kind::stay);  // refuse: the council's reply follows
+    CHECK(screen.state().stage == ui::CouncilStage::refused);
+    CHECK(f.calls == 0);
+    CHECK(screen.handle(click()).kind == ui::Transition::Kind::pop);
     CHECK(f.calls == 1);
     CHECK(f.vote == 0);
     CHECK(f.answer == 1);
@@ -145,4 +148,68 @@ TEST_CASE("council screen: message placeholders are filled from the meeting (iss
     CHECK(ui::fill_council_text(art, v, "\x88", a) == "3501,7");
     a.first = 0;  // the human, who is no candidate
     CHECK(ui::fill_council_text(art, v, "\x80 \x86", a) == "H Ra");
+}
+
+namespace {
+
+ui::InputEvent at(ui::InputEvent::Type type, std::int32_t x, std::int32_t y) {
+    ui::InputEvent e;
+    e.type = type;
+    e.button = ui::MouseButton::left;
+    e.pos = {x, y};
+    return e;
+}
+
+}  // namespace
+
+TEST_CASE("council screen: the click zones of the menus (verified against the original, 2026-12-18)", "[ui][council]") {
+    Fixture f;
+    sim::CouncilOutcome win;
+    win.winner = 1;
+    auto screen = f.make(win);
+    for (int i = 0; i < 4; ++i) {
+        screen.handle(click());
+    }
+    REQUIRE(screen.state().stage == ui::CouncilStage::vote_menu);
+    using T = ui::InputEvent::Type;
+    // The zones lie eight pixels below the rows' text: the second row answers from y 438 on.
+    screen.handle(at(T::mouse_move, 250, 437));
+    CHECK(screen.state().hover == 0);
+    screen.handle(at(T::mouse_move, 250, 438));
+    CHECK(screen.state().hover == 1);
+    // A pointer outside every zone keeps the highlighted row; so does a click there (it does nothing).
+    screen.handle(at(T::mouse_move, 600, 300));
+    screen.handle(at(T::mouse_move, 216, 448));  // x 216 lies left of the zones
+    CHECK(screen.state().hover == 1);
+    screen.handle(at(T::mouse_down, 600, 300));
+    CHECK(screen.state().stage == ui::CouncilStage::vote_menu);
+    screen.handle(at(T::mouse_move, 250, 470));  // the third row
+    CHECK(screen.state().hover == 2);
+    screen.handle(at(T::mouse_down, 250, 425));  // inside the first row's zone
+    CHECK(screen.state().stage == ui::CouncilStage::vote_cast);
+    CHECK(screen.state().vote == 0);
+    screen.handle(click());
+    screen.handle(click());
+    REQUIRE(screen.state().stage == ui::CouncilStage::answer_menu);
+    CHECK(screen.state().hover == -1);           // a new menu starts at its first row
+    screen.handle(at(T::mouse_move, 250, 470));  // the empty third row of the answer menu has no zone
+    CHECK(screen.state().hover == -1);
+    screen.handle(at(T::mouse_down, 250, 448));  // the second row: refuse
+    CHECK(screen.state().stage == ui::CouncilStage::refused);
+}
+
+TEST_CASE("council screen: the refusal reply's second sentence names the other candidate", "[ui][council]") {
+    ui::CouncilArt art;
+    art.text.assign(0x1C - 0x0B + 1, "");
+    art.text[ui::kJimRefused - 0x0B] = "So be it.";
+    art.text[ui::kJimRefusedHuman - 0x0B] = " \x80 rules.";
+    sim::CouncilView v = view();
+    v.candidate = {0, 2};
+    v.candidate_leader = {"A", "B"};
+    v.human = 0;
+    // The reply is the first sentence, plus the second one with the other candidate's name when the human was elected.
+    ui::CouncilTextArgs a;
+    a.first = 2;
+    CHECK(ui::fill_council_text(art, v, art.message(ui::kJimRefused) + art.message(ui::kJimRefusedHuman), a) ==
+          "So be it. B rules.");
 }
