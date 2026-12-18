@@ -7,7 +7,7 @@ port of the set-up and the end ([`../re/tactical-ai.md`](../re/tactical-ai.md) s
 ```
 local\tools\oracle-venv\Scripts\python.exe -I original\tools\oracle\tactical_setup_ref.py OUTDIR SAVE.GAM [...]
     [--fights N] [--seed S] [--viewer attacker|defender|other|random] [--max-insn N] [--bombs] [--spheres]
-    [--home] [--colony-real]
+    [--home] [--monsters] [--initiative] [--devices] [--colony-real]
 ```
 
 Per save it makes `--fights` battles: ships of a random empire moved into orbit at a random colony of another empire
@@ -16,6 +16,9 @@ viewer (current player) and the option bytes of the game settings chosen at rand
 and biological weapons, `--spheres` gives the ships of both sides a sphere weapon and missiles, torpedoes or fighters,
 `--home` sends an empire's large
 ships to the extra star (number = star count, side 8) with random counters of its defenders and a random difficulty,
+`--monsters` puts one to three monsters of sides 10 to 14 (guards or roaming, the original's own designs) at a star
+with ships of an empire, `--initiative` switches the ship initiative option on, `--devices` gives ships cloaks, extra
+turns and special weapons,
 `--colony-real` runs the removal of a colony's building as original code instead of a logged stand-in. Set `MOO2_REPO_ROOT` in a worktree so
 the installed game (`original/install`) is found: the LBX loader hands out the player's own entries (some rules read
 picture headers).
@@ -31,7 +34,8 @@ battle did not end within `--max-insn` instructions: then only the set-up counts
 The routine runs as original code; only the screen (pictures, palettes, music, fades, the mouse, films, message boxes,
 frame updates and timers) is replaced by `mov eax, value; ret` patched over the routines in the emulator's memory (a
 code hook per routine would slow every instruction down), plus logged stand-ins for the routines the C++ port leaves to
-hooks (colony destruction, a lost defence building, the monster update); the routines that count
+hooks (colony destruction, a lost defence building, the monster update); the screen rebuild (0x2c601) runs as original code, because it
+fills the move grid again; the routines that count
 side 8's lost ships run and are logged. The ship picture
 pointer (record +0xC6) stays 0 and the planet slot's name empty.
 

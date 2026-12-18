@@ -122,6 +122,32 @@ def state_text(read, pictures: dict[int, tuple[int, int]] | None = None, keep: d
     return '\n'.join(out) + '\n', keep
 
 
+def load_state(o, text: str) -> None:
+    """The reverse of `state_text`: writes the battle state of the text into the memory of a captured battle (`o`: an
+    oracle with the dump), so that any set-up (monsters, other fleets) can be played there. Records the text leaves out
+    are zero in the battle's own tables; in the sparse campaign tables they keep the dump's values."""
+    table, size = '', 0
+    for line in text.splitlines():
+        w = line.split()
+        if not w:
+            continue
+        if w[0] == 'value':
+            va, n, _ = (RNG, 4, False) if w[1] == 'rng' else VALUES[w[1]]
+            o.write(va + DD, (int(w[2]) & ((1 << 8 * n) - 1)).to_bytes(n, 'little'))
+        elif w[0] == 'array':
+            spec, vals = ARRAYS[w[1]], [int(v) for v in w[2:]]
+            places = [(va, 2) for va in spec] if isinstance(spec, list) else \
+                [(spec[0] + k * spec[1], spec[1]) for k in range(len(vals))]
+            for (va, n), v in zip(places, vals):
+                o.write(va + DD, (v & ((1 << 8 * n) - 1)).to_bytes(n, 'little'))
+        elif w[0] == 'table':
+            table, size = w[1], int(w[2])
+            if table not in ('campaign_ships', 'colonies', 'planets'):
+                o.write(o.r32(TABLES[table][0] + DD), bytes(size * int(w[3])))
+        elif w[0] == 'record':
+            o.write(o.r32(TABLES[table][0] + DD) + int(w[1]) * size, bytes.fromhex(w[2]))
+
+
 def write_case(dump: Path, out: Path, rounds: int, seed: int | None, mutate: bool) -> str:
     import tactical_data
     from oracle.tactical_check import vary

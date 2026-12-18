@@ -26,7 +26,7 @@ tables zero. `count` must not exceed the records of `table ships`.
 
 **Values** (the original's words, own names): `count`, `colony` (-1 none), `attacker`, `defender`, `nebula`,
 `num_stars`, `ship_damage_mode`, `ground_level`, `round`, `current` (the ship whose turn it is), `turn_ptr`, `fleet_aim`,
-`view_x`, `view_y` (top-left cell of the view), `initiative` (ship initiative option; not modelled), `effects`
+`view_x`, `view_y` (top-left cell of the view), `initiative` (ship initiative option), `effects`
 (1 = combat effects drawn, the played game), `fast_forward`, `network`, `super_fast`, `grid_ships`, `ai_retreat`,
 `n_players`, `auto_attacker`, `auto_defender`, `side_auto`, `computer_off`, `impact_test`, and the working words of the
 move, fire and boarding routines (`move_c2`, `step_word`, `saved_cc`, `scan`, `boarding`, `taken`, `fire_word`,
@@ -66,8 +66,9 @@ every `*.case` of the folder named by `OPENMOO2_TACTICAL_BATTLES` and compares t
 ## Battles with a human side
 
 `original/tools/tactical_order_cases.py DUMPDIR OUTDIR [--variants N --seed S] [--mutate] [--human attacker|defender]
-[--rounds R] [--stop K]` lets the original's own code play a captured battle with a human side whose input poll gets random orders
-(needs the oracle's Python environment). A case (`*.ocase`) is the start state, `expect result`, `expect rounds` (-1: the case stops
+[--rounds R] [--stop K] [--initiative] [--setup CASE...]` lets the original's own code play a captured battle with a human side whose input poll gets random orders
+(needs the oracle's Python environment). `--initiative` switches the ship initiative option on; `--setup` plays the set-ups of
+`tactical_setup_ref.py` cases in the memory of the dump instead of its own battle. A case (`*.ocase`) is the start state, `expect result`, `expect rounds` (-1: the case stops
 before the next order), one line per order and, after `=== end`, the end state:
 
 ```

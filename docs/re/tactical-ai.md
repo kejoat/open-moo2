@@ -63,8 +63,8 @@ departed (+0xb0); the planet slot counts for the defender while its colony has d
 Attacker none: -1 (or 666 when the defender has none either); defender none: 1; after round 50 the battle ends: 666 if
 the defender has nothing, else -1. 0 = go on.
 
-The ship initiative option (word 0x175853, set from the game settings) runs another branch: both sides' turns in one
-pass with the ships sorted by initiative (`combat.md` section 3); not reproduced yet (*static*).
+The ship initiative option (word 0x175853, set from the option byte 0x191be9 of the game settings) runs another branch:
+both sides' turns in one pass with the ships sorted by initiative, section 19.
 
 ## 3. A side's turn (static, behaviour verified through section 1)
 
@@ -84,7 +84,8 @@ pass with the ships sorted by initiative (`combat.md` section 3); not reproduced
 2. The per-side end flags (0x191206, 15 bytes) are cleared; **turn start** (`combat_ship_turn_start` 0x42b70,
    [`combat.md`](combat.md) 6) of every ship of the side that is present, not departed and not in stasis (phase 1: only
    ships with special 34).
-3. **Turn order list** (words at 0x18a96c): the side's ships in slot order (sorted by initiative only with the option), a
+3. **Turn order list** (words at 0x18a96c): the side's ships in slot order (with the initiative option the ships of both
+   sides, sorted by initiative, section 19), a
    departed ship as -1, the end marker -10. Without a ship that can act the turn ends here.
 4. `tactical_next_ship` (0x455a4) picks the next entry after the current pointer (word 0x1918d8) that is a ship, whose
    side has not ended its turn and that is functional (present, not departed, not in stasis); at the end marker it wraps
@@ -147,7 +148,7 @@ pass with the ships sorted by initiative (`combat.md` section 3); not reproduced
       unless the stack is worth less than half. A boarding pass (`tactical_ai_board_kind`, `tactical_ai_board`) may come
       first when the ship has marines, the target is in range 1 (4 with the transporter special 35) and its shield
       facing is down. Then `combat_fire_ship` ([`combat.md`](combat.md) 7b) fires the armed slots at the target cell
-      (a stack: at its position); a side-11 ship then runs a control step for its target (`tactical_ai_crystal` 0x29790,
+      (a stack: at its position); a side-11 ship then runs a control step for its target (`tactical_ai_monster_control` 0x29790,
       monsters). The slot loop ends after slot 7 or when the ship is destroyed.
 6. After the loop: when the ship is still functional, every ship gets the boarding check again; finally the self-destruct
    check (`tactical_ai_self_destruct` 0x28168) may blow the ship up (drive points 0, the ship removed through
@@ -220,7 +221,7 @@ captured save, `--variants 2`, up to 300 calls per routine):
 | Boarding, self-destruct, repairs, retreat, stack turn counters (section 11) | 0x2c129 (with the ground set-up 0xec767), 0x2bf73, 0x38312, 0x28168, 0x4cfe7, 0x35821, 0x35e0c, 0x45964 with 0x32d94 and 0x33b19, 0x44ea4 (without stacks in flight) | model, **0 mismatches** (2026-12-17: the captured battle and 6 variants: board_kind 2596, self-destruct 260, repairs 89 rounds, retreat 7, stack counters 171 calls; 12 mutated variants with specials, marines, damage and traits (`tactical_check.py --mutate --seed 7`): board_kind 1013, self-destruct 170, repairs 68 ship calls, boarding 16, take ship 3, destruction 18, explosion 9 calls); whole battles: the captured battle and 6 variants end with the original's random state and memory with **no original routine left** except the screen-only click fields 0x465d0 |
 | Still original code in the model | none of the rules; screen-only routines (click fields 0x465d0, cloak pictures 0xacb4a) and the safety test of a sphere weapon (0x27f9f, asked only for weapon 13) stay original code in the checks of the Python model (the C++ port has it, section 16) | monster control (0x29790) raises (not met) |
 | Stacks: launch, launch animation, flight, the volley with the effects on, point defence at a stack, fighter boarding, the missile impact test of a move, stacks as AI targets and in the side's missile strength, the planet slot's hits and bombs (section 14) | 0x3c892, 0xaf37e, 0x44ea4, 0x3ceb7, 0x3d2df, 0x3d299, 0x3bc80, 0x3ddd8, 0x36c9c, 0x37da8, 0x3eaa5, 0x3e7a9, 0x3ea09, 0x2aed2, 0x29f1b, 0x2afa9, 0x2b1fd, 0x2b7cc, 0x3dfe0, 0x3b332 stack part, 0x29480, 0xad98a with the effects on | model, **0 mismatches** (2026-12-17, the seven captures of section 14: launch 5, launch animation 5, stack moves 268, volleys 2..5, impact test 2..4, cell test 400, strength 24..36, stack values 105, kills 34, stack defence 50 calls per battle ...); whole battles: all seven end with the original's random state and memory |
-| Teleporters, monsters, the initiative option, network | 0x3b004 (teleporter cells), 0x29790 | not in the Python model (they raise an error); teleporters are ported in C++ and checked in whole battles (section 17) |
+| Teleporters, monsters, the initiative option, network | 0x3b004 (teleporter cells), 0x29790 | not in the Python model (they raise an error); in C++ teleporters (section 17), monsters (section 18) and the initiative option (section 19) are ported and checked in whole battles; network play is not ported |
 | The colony's lost defences and the hits on the colony during a battle | 0x3a19e, 0xdd2f2 | not in the Python model (it raises an error); ported in C++ and checked in whole battles (combat.md 7h, 2026-12-18) |
 | C++ (`sim`) | all of the above (`sim/tactical.hpp`: `TacticalState`, `TacticalBattle::play`; paths the model lacks stop the battle with `unsupported()`) | **0 differences** in whole battles (2026-12-17): the captured battle, its 6 variants (seeds 1000..1005) and 13 mutated variants (seeds 2000..2007, 3000..3007 without the 3 the original itself does not finish) end with the original's result, rounds, random state, records, grid and globals (`tests/sim/tactical_played_test.cpp`, data-gated); unit cases of the model with invented values (`tests/sim/tactical_test.cpp`). Stacks and colonies (section 14): the seven new captures and 22 variants (seeds 5000/5001, mutated 6000/6001) equal as well, also with both fixes on and off and played on the tactical screen with AUTO |
 
@@ -228,13 +229,12 @@ captured save, `--variants 2`, up to 300 calls per routine):
 
 - Done 2026-12-17: the tactical screen plays a battle state with AUTO (`--tactical FILE`, section 12).
 - The human side's orders: section 15 (2026-12-18).
-- The control step and the explosion of a monster, the initiative option and network play are not ported: the C++ stops
-  there (`unsupported()`). The sphere weapons: section 16; teleporters and weapon 0x22 with the effects on: section 17.
+- Network play is not ported. The sphere weapons: section 16; teleporters and weapon 0x22 with the effects on: section
+  17; monsters: section 18; the ship initiative option: section 19.
 - Solved 2026-12-17: the variant battle with a self-destructing ship (seed 1000) diverged because the reference executor
   replaced the picture loader by a no-op, so the explosion animation read its frame count from linear address 6 (112
   frames instead of 12) and ran past its radius table into stack data. See section 9.
-- More captured battles: monsters (sides 10..14), the initiative option, the extra star (section 17 is checked in the
-  routine oracle only). Colony, missile and fighter
+- A captured battle at the extra star (section 17 is checked in the routine oracle only). Colony, missile and fighter
   battles: section 14 (the seed jump of the colony recording of [`turn-sequence.md`](turn-sequence.md) 3a is the stack
   drawing routine's timer seed inside a saved and restored bracket).
 - Done 2026-12-17: the set-up of a battle from the campaign tables (with the deployment) and its end (section 13).
@@ -358,8 +358,13 @@ player trait bytes, so that the rare paths run).
   non-fighter stack aimed at a ship counts up when its target belongs to the side, or, in the defender's turn, when it was
   fired by its own target ship of another side; a counter of 0xff of any other stack becomes 0). Stacks in flight:
   section 14.
-- The reference executor replaces the screen rebuild 0x2c601 by a no-op; it also fills the grid for the current ship, but
-  always right after the same fill, so the rules do not change.
+- **The screen rebuild** (0x2c601) fills the move grid for the current ship again and, unless fast forward is on, writes
+  0x29A into the weapon list's redraw word 0x1918f4. Until 2026-12-18 the reference executors replaced it by a no-op,
+  because most calls follow the same fill; that hid a difference: after a blast, a raid, a capture, a holding beam, a
+  turn, a monster's break-up or control step and a snapped view the ships on the grid have changed, so the legal cells
+  and distances of the rest of the turn do too. The whole-routine oracle now runs it as original code and the C++ port
+  calls `TacticalBattle::screen_rebuild` at the same places (0x2982d, 0x37d98, 0x38304, 0x3fbf4, 0x45732, 0x49eb4,
+  0xaebe8, 0xaf2ad, 0xad566).
 
 ## 12. AUTO on the tactical screen (2026-12-17)
 
@@ -378,9 +383,9 @@ thread that waits for the screen) and the tactical screen opens with the set-up 
 ships wait for their orders (section 15), AUTO hands them to the computer; the rounds are played with the C++ port (at most 1000 rounds, as the turn's own AUTO battle),
 the battle cannot be left before its end, and the screen closes two seconds after it (or at a click) and hands the end
 state back; the turn writes it into the campaign tables (end of combat) and goes on. A battle the port stops
-(`unsupported()`) or that reaches the initiative option is fought by the auto-resolve instead (logged). The view is the state's view (the set-up leaves it at (0, 0), so the first
-picture may show no ship until the first round snaps the view). Options of the game settings that are not in a save
-(flight speed, missile warning, initiative) keep their default 0.
+(`unsupported()`) is fought by the auto-resolve instead (logged). The view is the state's view (the set-up leaves it at (0, 0), so the first
+picture may show no ship until the first round snaps the view). Of the game settings that are not in a save, ship initiative comes
+from the player's settings file ([`../design/settings.md`](../design/settings.md)); flight speed and missile warning keep their default 0.
 
 ## 13. The set-up of a battle and its end (verified, 2026-12-17, #187 part 5)
 
@@ -628,7 +633,7 @@ asked for, the move grid is filled again.
 | weapon slot | on (1) -> held for one volley (0; on again after the next shot) -> off (-1) -> on. Switching off a weapon that holds its target (id 0x27) lets its target go |
 | wait | the next ship of the turn order first; this one comes again |
 | done | flag bit 2 of +0x48, the entry of the turn order becomes -1 |
-| select | an own ship acts now. One that was done takes the first free (-1) entry of the turn order and acts again |
+| select | an own ship acts now. One that was done takes the first free (-1) entry of the turn order and acts again. The planet only while a defence of its colony stands (0x45507); with ship initiative the click does nothing |
 | retreat | +0x4b = 1 and done; refused with a dissipator on the other side, without a drive and with speed < 1 |
 | board mode, scan mode | two words that exclude each other; both change how the move grid is filled (own cells) |
 | raid, capture | in board mode, see below |
@@ -653,6 +658,7 @@ read the word before the list; the port refuses.
 **Verified** against the original's own code (reference executor with a scripted input poll,
 `original/tools/tactical_order_cases.py`): 91 battles on seven captures with ships of either side moved, changed and equipped at
 random, the human as attacker or defender, AUTO switched on in between; 1621 orders of all kinds, refused ones included.
+With the initiative option and against monsters: sections 18 and 19.
 Random state, every byte of the ship and stack records, the move grid, the current ship and the turn pointer are equal before
 every order, result, rounds and the whole state at the end. Only two scratch words are left out at the end (the move grid after
 the computer's last ship and the weapon list's redraw word 0x1918f4, which nothing but the drawing reads).
@@ -739,3 +745,73 @@ state, the three counters). `battle_search_ref.py --home` runs the whole turn st
 battles equal (tables, draws, counters; 200 with the auto-resolve, 40 with a drawn tactical result). **In the program**
 (headless): a human fleet at the extra star gets no question, the tactical screen opens with the defenders, and AUTO
 plays it to the end; after a victory the turn ends the game.
+
+## 18. Monsters (2026-12-18, #228)
+
+Sides 10 to 14 are the monsters, side 9 is the guardian of star 0; they never have a colony or an AUTO button and are
+always played by the computer (sections 3 and 4). What differs from a ship of an empire (*static*, and *verified* in the routine oracle where the check
+below met it):
+
+- **Break-up** (0xaec7b): a record whose **first owner** is a monster (10 or above) loses its web damage and is removed
+  (removed 5) after an animation; the screen is rebuilt. **No blast** hits the ships around it, whatever destroyed it,
+  and no number is drawn from the game's stream. With the effects off every ship just vanishes (section 9). The
+  guardian (side 9) explodes like an empire's ship.
+- **Taking over ships** (0x29790): after every shot of a ship of **side 11** at a ship in its own computer turn (not at a
+  stack, not in point defence), a target that is still there, is no planet, belongs to a side below 9 and has **no
+  marines left** changes sides (the take-over of section 11) and stays in the battle: its "departed" byte is cleared, so
+  it fights for the monster in the same round. Ships without marines by design (no transport, no troops) are lost to the
+  first shot.
+- **Fighter values:** the target value of a stack (section 14) rates enemy fighters with the weapon table of the firing
+  ship's side. The tables have 9 entries; a monster's side number reads past them: the bombers' weapon of side 10 + k is
+  the **interceptors' weapon of player k + 1** as the last battles left it (the tables are never cleared), the
+  interceptors' weapon is 0. The C++ keeps the tables in `TurnState::tactical_fighter_*` for the battles of one turn
+  ([`original-bugs.md`](original-bugs.md) Q16).
+- Set-up (structure by kind and guard or roaming, drive), crew and retreat: section 13 and section 4; monsters never
+  retreat (the retreat order needs a side 0..7).
+
+**Check:** whole battles of the original's own code in the routine oracle against the port, set-up, end state, random state,
+draws, grid and globals, monsters of every kind (the guardian and sides 10 to 14, guarding and roaming, against fleets and
+colonies): without initiative 69 of 69 set-ups and 69 of 69 ends equal, with initiative 40 of 40 and 40 of 40; battles with
+scripted human orders, every order compared: 39 of 39 without and 20 of 20 with initiative; the turn's battle step end to
+end with monsters on the map: 10 of 10 cases (54 battles) without and 7 of 7 (38 battles) with initiative. Cases the
+original itself does not finish are left out; they run into the endless loop at the end of a battle
+([`original-bugs.md`](original-bugs.md) L10; the two looked at hang there).
+
+## 19. The ship initiative option (2026-12-18, #228)
+
+A game setting of version 1.3 and later (option byte 0x191be9 = settings block +0x0D, copied into the word 0x175853 at
+the set-up; a load keeps the player's setting and ignores the byte of the save). *Static* from the code, *verified* in the routine oracle (below).
+
+**Round** (0x48beb .. 0x48c35 instead of steps 3 to 8 of section 2):
+
+1. Fleet target -1; **one side turn** (0x42f7f) with phase 0, run as if it were the turn of **player 0**, for the ships
+   of both sides. There is no winner check in between.
+2. Lasting damage (the web step 0x4a5ce) of the first side, then of the second.
+3. One side turn with phase 1 (the ships with special 34). 1.31 does **not** run the vortex step.
+4. Winner check and end of the round as in section 2.
+
+**The side turn with the option** (differences to section 3):
+
+- The turn start runs for the ships of both sides. The turn order holds every ship of the battle (the planet slot too),
+  sorted by **falling initiative** (speed + beam attack / 10, [`combat.md`](combat.md) 3) with the Watcom library sort;
+  ships with the same initiative come in the order that sort leaves them.
+- Both side modes are set before the first ship acts. The end of a turn of one side (the "end of turn" button) ends only
+  that side's ships: the list goes on with the other side.
+- After the last ship all stacks fly (section 14: every stack whose counter is not 0xff, both sides' at once), and the
+  update after the list (weapon fired state, cloaks, point-defence range) runs for ships of **player 0 only**: the
+  cloak counters, the "fired" state and the point-defence range of every other player's ships stay (the stored energy is
+  cleared for all ships) ([`original-bugs.md`](original-bugs.md) B7). Who is player 0 decides, not who attacks.
+- A vortex victim is held but never destroyed, because its two-turn counter never moves (B8).
+
+**The human's turn** changes with it: his ships come up one by one between the enemy's, a click on another own ship does
+**not** select it (the input loop asks the option word first; the port answers `TacticalRefusal::fixed_order`), "wait" sends the
+ship to the end of the list, and missiles of both sides fly only at the end of the round.
+
+**The two 1.40b23 changes** are Remake options: `opt.tech.cloak_expires_for_all_players` (the update for every ship, off by
+default) and `opt.combat.special_destroys_with_initiative` (the vortex step of each side before its web step, on in
+"Recommended"); Classic never has them ([`fixes-140b23.md`](fixes-140b23.md) items 1 and 14).
+
+**Check:** as in section 18. Battles between empires with the option and with cloaks, sphere and hold weapons, extra turns and
+teleporters on the ships: 40 of 40 set-ups and 40 of 40 ends equal; the same kind of battle without the option: 29 of 29
+and 30 of 30; 70 of 70 battles with scripted human orders and the option. The fights with monsters are counted in
+section 18.
