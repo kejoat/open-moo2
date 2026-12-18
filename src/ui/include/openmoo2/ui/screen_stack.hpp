@@ -19,6 +19,9 @@ public:
     static constexpr std::int32_t kTicksPerSecond = 60;
 
     void push(std::unique_ptr<Screen> screen);
+    // Does what a screen's answer to an event would do (a key of the program that acts for the top screen, #234);
+    // ignored during a fade, like input. Never from inside a screen's own function.
+    void request(Transition transition);
 
     [[nodiscard]] bool empty() const noexcept { return screens_.empty(); }
     [[nodiscard]] std::size_t size() const noexcept { return screens_.size(); }

@@ -28,6 +28,7 @@
 
 #include "battle_questions.hpp"
 #include "game_sound.hpp"
+#include "openmoo2/app/comforts.hpp"
 #include "openmoo2/app/input_script.hpp"
 #include "openmoo2/app/settings_store.hpp"
 #include "openmoo2/app/turn_reports.hpp"
@@ -2757,6 +2758,7 @@ int run(const Options& cli_options) {
     session.rules = std::move(*rules);
     session.turn_save_dir = turn_dir(comfort);
     session.overlays = comfort.overlays;
+    session.comforts = comfort.comforts;
     session.language = options.language.value_or(comfort.language);
     session.last_rules_classic = comfort.last_rules_classic;
     session.last_rules_remake = comfort.last_rules_remake;
@@ -3035,6 +3037,7 @@ int run(const Options& cli_options) {
         stack.set_animation_speed(comfort.animation_speed);
         session.turn_save_dir = turn_dir(comfort);
         session.overlays = comfort.overlays;
+        session.comforts = comfort.comforts;
         if (final && !settings_file.empty()) {
             if (const std::string err = save_settings(settings_file, stored); !err.empty()) {
                 report_error(err);
@@ -3056,10 +3059,15 @@ int run(const Options& cli_options) {
         stack.push(std::move(*screen));
         return true;
     };
-    // Keys go through here: F10 opens the settings screen (also from an input script), everything else to the stack.
+    Comforts comforts(options, session, stack, comfort);
+    // Keys go through here: F10 opens the settings screen (also from an input script), the comforts take their keys
+    // (Remake only), everything else goes to the stack.
     const auto deliver_key = [&](const ui::InputEvent& ev) {
         if (ev.type == ui::InputEvent::Type::key_down && ev.key == ui::Key::function && ev.number == 10 &&
             open_settings()) {
+            return;
+        }
+        if (comforts.key(ev)) {
             return;
         }
         stack.handle(ev);
@@ -3143,9 +3151,11 @@ int run(const Options& cli_options) {
         // Screen clock: fixed ticks of real time; headless runs take one tick per frame (reproducible snapshots).
         if (options.headless) {
             stack.tick();
+            comforts.tick();
         } else {
             for (int n = 0; Clock::now() >= next_tick && n < 10; ++n) {
                 stack.tick();
+                comforts.tick();
                 next_tick += tick_length;
             }
             if (Clock::now() >= next_tick) {
@@ -3160,6 +3170,7 @@ int run(const Options& cli_options) {
                               p.dest.x, p.dest.y, p.dest.w, p.dest.h);
         }
         stack.draw(surface);
+        comforts.draw(surface);
         place_screen(surface.pixels(), canvas, bar_index);
         // The original's pointer is an overlay of the displayed frame: not part of the screen picture (--snap) and
         // drawn only once the mouse was seen. The system pointer is hidden while the game has its own pictures.
