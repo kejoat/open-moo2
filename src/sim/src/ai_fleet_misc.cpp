@@ -24,6 +24,8 @@ constexpr int kTransport = 2;
 constexpr int kTaskAttack = 1, kTaskIdle = 3, kTaskInvade = 6, kTaskGather = 7;
 constexpr int kBreeder = 13, kBreedTurns = 30, kBreedLimit = 4, kMonsterReach = 15, kMonsterPicks = 7;
 constexpr int kFreeSlotOwner = 8;
+constexpr int kFirstMonster = 10;     // owner bytes 10..14 are the monsters
+constexpr int kTripBase = 500;        // star word of a ship in flight = destination star + 500
 constexpr int kEventSlowFleets = 26;  // event record whose running state (2/4/6) is read by 0x234E5
 // transport arrays: three neighbours on the original's stack, one entry per star slot each (A1 at 0, A6 at one row,
 // the destinations at two rows)
@@ -967,25 +969,68 @@ int AiFleets::monster_target(int ship, const std::vector<std::uint8_t>& marked) 
     return best;
 }
 
-std::array<std::uint8_t, 0x63> AiFleets::monster_design() const {  // 0x57D14, roaming variant
+// The roaming variants of the monster designs (0x57C0B, 0x57E1B, 0x57A02, 0x57D14, 0x57B1C for the owners 10..14). The
+// guard variants of a new game are in the save module (`new_game_state.cpp`).
+std::array<std::uint8_t, 0x63> AiFleets::monster_design(int type) const {
+    struct Weapon {
+        int id = 0;
+        int count = 0;
+        int mods = 0;
+        int ammo = 0;
+    };
+    struct Design {
+        int hull = 0;
+        int computer = 0;  // +0x15
+        int drive = 0;     // the fixed drive of the owner (0x56726)
+        int special = -1;
+        int extra_speed = 0;
+        int picture = 0;
+        std::array<Weapon, 2> weapons{};
+    };
+    static const std::array<Design, 5> kDesigns{{
+        {3, 2, 2, 0x27, 0, 0x08, {{{0x2D, 2, 0, 0}, {0x17, 5, 0, 10}}}},
+        {4, 5, 4, -1, 0, 0x09, {{{0x2A, 1, 2, 0}, {0x1A, 5, 0, 10}}}},
+        {4, 5, 6, -1, 4, 0x0A, {{{0x29, 20, 4, 0}, {0x28, 1, 0x4000, 0}}}},
+        {3, 4, 6, 0x13, 8, 0x0B, {{{0x2C, 2, 0, 0}, {}}}},
+        {4, 2, 2, 0x0A, 0, 0x0C, {{{0x2B, 5, 2, 0}, {}}}},
+    }};
     std::array<std::uint8_t, 0x63> d{};
-    const std::size_t n = std::min<std::size_t>(env_.monster_name.size(), 0x62);
-    for (std::size_t k = 0; k < n && env_.monster_name[k] != '\0'; ++k) {
-        d[k] = static_cast<std::uint8_t>(env_.monster_name[k]);
+    const auto k = static_cast<std::size_t>(type - kFirstMonster);
+    if (type < kFirstMonster || k >= kDesigns.size()) {
+        return d;
     }
-    d[0x15] = 4;
-    d[0x10] = 3;  // hull class
-    d[0x13] = 6;  // drive: the best of side 13
+    const Design& m = kDesigns[k];
+    const std::string& name = env_.monster_names[k];
+    for (std::size_t i = 0; i < std::min<std::size_t>(name.size(), 0x62) && name[i] != '\0'; ++i) {
+        d[i] = static_cast<std::uint8_t>(name[i]);
+    }
+    d[0x10] = static_cast<std::uint8_t>(m.hull);
+    d[0x13] = static_cast<std::uint8_t>(m.drive);
     d[0x14] = 1;  // roaming
-    d[0x17 + (0x13 >> 3)] |= static_cast<std::uint8_t>(1 << (0x13 & 7));
-    d[0x1C] = 0x2C;
-    d[0x20] = 0x0F;
-    d[0x1E] = 2;
-    d[0x1F] = 2;
-    d[0x5C] = 0x0B;
-    const int speed = env_.design != nullptr ? env_.design->drive[6][13 + 3] : 0;
-    d[0x60] = static_cast<std::uint8_t>(speed + 8);
-    d[0x5D] = 0x0D;
+    d[0x15] = static_cast<std::uint8_t>(m.computer);
+    if (m.special >= 0) {
+        d[static_cast<std::size_t>(0x17 + (m.special >> 3))] |= static_cast<std::uint8_t>(1 << (m.special & 7));
+    }
+    for (std::size_t w = 0; w < m.weapons.size(); ++w) {
+        const Weapon& x = m.weapons[w];
+        if (x.id == 0) {
+            continue;
+        }
+        const std::size_t at = 0x1C + 8 * w;
+        d[at] = static_cast<std::uint8_t>(x.id);
+        d[at + 2] = static_cast<std::uint8_t>(x.count);
+        d[at + 3] = static_cast<std::uint8_t>(x.count);
+        d[at + 4] = 0x0F;  // all-round arc
+        d[at + 5] = static_cast<std::uint8_t>(x.mods & 0xFF);
+        d[at + 6] = static_cast<std::uint8_t>(x.mods >> 8);
+        d[at + 7] = static_cast<std::uint8_t>(x.ammo);
+    }
+    d[0x5C] = static_cast<std::uint8_t>(m.picture);
+    d[0x5D] = static_cast<std::uint8_t>(type);
+    const int speed = env_.design != nullptr
+                          ? env_.design->drive[static_cast<std::size_t>(m.drive)][static_cast<std::size_t>(13 + m.hull)]
+                          : 0;
+    d[0x60] = static_cast<std::uint8_t>(speed + m.extra_speed);
     return d;
 }
 
@@ -1079,8 +1124,8 @@ void AiFleets::monster_moves() {
                 // quirk: without a target the count stays -1, so a breeder is born anyway and the count is not redone
                 if (breeders < kBreedLimit) {
                     const int star = sh.i16(i, kShLoc);
-                    const int born =
-                        create_ship(kBreeder, monster_design(), s.stars.i16(star, kStX), s.stars.i16(star, kStY));
+                    const int born = create_ship(kBreeder, monster_design(kBreeder), s.stars.i16(star, kStX),
+                                                 s.stars.i16(star, kStY));
                     if (born != -1) {
                         effects.push_back({AiFleetEffectKind::monster_born, sh.u8(i, kShLoc), 0});
                         sh.w16(born, kShBuilt, 0);
@@ -1100,6 +1145,114 @@ void AiFleets::monster_moves() {
         }
         move_to({i}, dest);
     }
+}
+
+// ---- random events (#210)
+// ---------------------------------------------------------------------------------------------
+
+int AiFleets::monster_arrives(int type, int star) {
+    auto& s = st();
+    // The original computes the position in pixels of the galaxy map at its current zoom, so the zoom the player left
+    // the map at changes where the monster appears (quirk). `kIcon` is the size of the largest star icon a loaded game
+    // sets (a session that generated a new galaxy keeps 37 until the program ends).
+    constexpr int kIcon = 33, kRight = 0x20E, kBottom = 0x1A4, kMargin = 0x15;
+    const int scale = env_.map_scale > 0 ? env_.map_scale : std::max(env_.galaxy_height / 40, 10);
+    const auto down = [scale](int v) { return s16(v * 10 / scale); };
+    const auto up = [scale](int v) { return s16(v * scale / 10); };
+    const auto rnd = [&s](int n) { return static_cast<int>(s.rng.rnd(static_cast<std::uint32_t>(n))); };
+    const int step = down(30);
+    const int steps = rnd(5) + 1;
+    const int x = down(s.stars.i16(star, kStX));
+    const int y = down(s.stars.i16(star, kStY));
+    const int reach = s16(step * steps + 10);
+    const auto side = [&rnd](bool more, bool less) {
+        if (more && less) {
+            return rnd(2) == 1 ? -1 : 1;
+        }
+        return more ? 1 : less ? -1 : 0;
+    };
+    const int dx = side(x + reach<kRight, x - reach> kMargin);
+    const int dy = side(y + reach<kBottom, y - reach> kMargin);
+    int ox = step * dx;
+    int oy = step * dy;
+    for (int k = 1; k < steps; ++k) {
+        ox += rnd(step) * dx;
+        oy += rnd(step) * dy;
+    }
+    int px = s16(x + ox);
+    int py = s16(y + oy);
+    if (px < kIcon / 2 + kMargin + 1) {
+        px = kIcon / 2 + kMargin + 1;
+    } else if (px > down(env_.galaxy_width) - kIcon / 2) {
+        px = down(env_.galaxy_width) - kIcon / 2;
+    }
+    if (py < kIcon / 2 + kMargin + 1) {
+        py = kIcon / 2 + kMargin + 1;
+    } else if (py > down(env_.galaxy_height) - kIcon) {  // the whole icon here, half of it above (as in the original)
+        py = down(env_.galaxy_height) - kIcon;
+    }
+    const int slot = create_ship(type, monster_design(type), up(px), up(py));
+    if (slot == -1) {
+        return -1;
+    }
+    const auto trip = plan_trip({slot}, star);
+    if (trip[5] != 0) {
+        set_destination({slot}, star, trip);
+    }
+    s.ships.w8(slot, kShMode, 1);
+    s.ships.w16(slot, kShLoc, star + kTripBase);
+    return slot;
+}
+
+int AiFleets::lose_ship_in_flight(int empire) {
+    auto& s = st();
+    auto& sh = s.ships;
+    int lost = -1;
+    int count = 0;
+    for (int i = s.num_ships - 1; i >= 0; --i) {
+        if (sh.i8(i, kShOwner) == empire && sh.u8(i, kShMode) == 1) {
+            ++count;
+            if (s.rng.rnd(static_cast<std::uint32_t>(count)) == 1) {
+                lost = i;
+            }
+        }
+    }
+    if (lost == -1) {
+        return -1;
+    }
+    const int officer = sh.i16(lost, kShOfficer);
+    if (officer != -1) {
+        constexpr int kLeaderShip = 0x35, kLeaderTravel = 0x37, kLeaderState = 0x39, kPlLeaderRescue = 0x1CA;
+        officer_to_pool(officer);
+        if (s.leaders.i8(officer, kLeaderTravel) <= 0) {
+            bool fleet = false;
+            int heir = -1;
+            if (s.players.u8(empire, kPlLeaderRescue) == 3) {
+                for (int i = s.num_ships - 1; i >= 0; --i) {
+                    if (i == lost || sh.u8(i, kShOwner) != sh.u8(lost, kShOwner) ||
+                        sh.u8(i, kShMode) != sh.u8(lost, kShMode) || sh.u16(i, kShX) != sh.u16(lost, kShX) ||
+                        sh.u16(i, kShY) != sh.u16(lost, kShY) || sh.u16(i, kShLoc) != sh.u16(lost, kShLoc) ||
+                        sh.u8(i, 0x6C) != sh.u8(lost, 0x6C)) {
+                        continue;
+                    }
+                    fleet = true;
+                    if (sh.i16(i, kShOfficer) == -1 && sh.u8(i, kShKind) == 0 &&
+                        (heir == -1 || sh.u8(heir, 0x10) < sh.u8(i, 0x10))) {
+                        heir = i;
+                    }
+                }
+            }
+            if (heir != -1) {
+                sh.w16(heir, kShOfficer, officer);
+                s.leaders.w8(officer, kLeaderState, 1);
+                s.leaders.w16(officer, kLeaderShip, heir);
+            } else if (!fleet) {
+                officer_dismiss(officer);
+            }
+        }
+    }
+    sh.w8(lost, kShMode, 8);  // the clean-up of the next turn removes it
+    return lost;
 }
 
 }  // namespace openmoo2::sim

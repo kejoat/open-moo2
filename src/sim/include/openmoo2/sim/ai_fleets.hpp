@@ -76,8 +76,14 @@ struct AiFleetEnv {
     const DesignRules* design = nullptr;
     const CombatRules* combat = nullptr;
     const ResearchRules* research = nullptr;
-    int stardate = 35000;        // 0x18AFD8: a new monster's +0x61 takes its low word
-    std::string monster_name{};  // the text the monster design copies (player's data, never in the rules)
+    int stardate = 35000;  // 0x18AFD8: a new monster's +0x61 takes its low word
+    // The texts the monster designs copy (player's data, never in the rules): owners 10..14.
+    std::array<std::string, 5> monster_names{};
+    // The galaxy map of the arrival position of an event's monster: size in map units and the view scale (10 = 1:1;
+    // 0 = the scale that shows the whole galaxy).
+    int galaxy_width = 0;
+    int galaxy_height = 0;
+    int map_scale = 0;
     std::function<void(int, int)> declare_war{};  // Diplomacy::declare_war(a, b); empty: only the effect is recorded
 };
 
@@ -119,6 +125,14 @@ public:
     void remove_campaign_ship(int slot) { remove_ship(slot); }
     void officer_to_pool(int leader);  // 0x944A3 through the movement port
     void officer_dismiss(int leader);  // 0x941C6 through the movement port
+
+    // ---- what random events do to fleets (docs/re/events.md, issue #210) ----
+    // 0xA16BF, roaming variant: a monster of owner `type` (10..14) appears some distance from `star` (draws) and flies
+    // there. Returns its ship slot, -1 when no slot is free.
+    int monster_arrives(int type, int star);
+    // 0x100618: one of the empire's ships in flight is lost (a draw per ship); its leader goes to another ship of the
+    // same fleet, to the pool or leaves. Returns the ship slot, -1 when the empire has none in flight.
+    int lose_ship_in_flight(int empire);
 
     // ---- attack missions (ai_fleet_attack.py) ----
     void attack_fleets(int kind, int x);
@@ -271,7 +285,7 @@ private:
     [[nodiscard]] int infantry_limit(int c) const;
     int land_troops(int c, int ship);
     [[nodiscard]] int monster_target(int ship, const std::vector<std::uint8_t>& marked);
-    [[nodiscard]] std::array<std::uint8_t, 0x63> monster_design() const;
+    [[nodiscard]] std::array<std::uint8_t, 0x63> monster_design(int type) const;
     int create_ship(int owner, const std::array<std::uint8_t, 0x63>& design, int x, int y);
     void idle_one(int dest, std::vector<int>& free, bool slowed);
     void transport_order(int ship, std::vector<std::uint8_t>& buf);

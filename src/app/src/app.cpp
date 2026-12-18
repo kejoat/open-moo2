@@ -925,6 +925,11 @@ static void fill_ship_texts(const Session& session, sim::TurnState& state) {
             const auto s = (*e)->at(k);
             return s ? std::string{*s} : std::string{};
         };
+        // The monsters of owners 10..14: the breeding monster's young and the monsters random events bring.
+        constexpr std::array<std::size_t, 5> kMonsterNames{173, 246, 272, 281, 324};
+        for (std::size_t k = 0; k < kMonsterNames.size(); ++k) {
+            state.monster_names[k] = format(kMonsterNames[k]);
+        }
         state.ship_name_format = format(0x2A);
         state.ship_name_format_short = format(0x48);
     }

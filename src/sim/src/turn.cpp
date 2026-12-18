@@ -66,10 +66,10 @@ const std::array<StepInfo, kTurnStepCount> kSteps = {{
     {26, "random_event_step", K::ported,
      "with the technology picker, the fleet picker (its draw and the arrivals) and the maximum population (#210)"},
     {27, "leader_crew_training_step", K::ported, "crew experience of the empire's ships (#141)"},
-    {28, "event_turn_effects", K::partial,
-     "the effects run where the original calls them (technology gain with the design update, research completion, "
-     "colony recalculation, queue item, relations, lost leader and ship; #210); colony damage, monster arrival, colony "
-     "death and the ship lost in flight (kind 26) are not ported (notes)"},
+    {28, "event_turn_effects", K::ported,
+     "the effects run where the original calls them: technology gain with the design update, research completion, "
+     "colony recalculation, queue item, relations, lost leader and ship, colony damage, monster arrival, colony death "
+     "and the ship lost in flight (#210)"},
     {29, "supply_recall_pass", K::ported, "recall of ships beyond supply range (#139)"},
     {30, "econ_colony_pass", K::ported, "first pass"},
     {31, "turn_player_economy_step", K::partial,
@@ -369,7 +369,10 @@ AiFleetEnv fleet_env(Ctx& c) {
     e.combat = &c.r.combat;
     e.research = &c.r.research;
     e.stardate = static_cast<int>(ts.stardate);
-    e.monster_name = ts.monster_name;
+    e.monster_names = ts.monster_names;
+    e.galaxy_width = ts.galaxy_width;
+    e.galaxy_height = ts.galaxy_height;
+    e.map_scale = ts.map_scale;
     return e;
 }
 
@@ -872,6 +875,9 @@ std::array<int, 3> event_fleet_pick(Ctx& c, int victim) {
 }
 
 // Applies one effect of the event code where the original calls the other subsystem.
+// Runs `fn(fleets, colony loss)` on the event step's tables (defined after the battle shells it shares).
+void with_event_fleets(Ctx& c, const std::function<void(AiFleets&, ColonyLoss&)>& fn);
+
 void apply_event_effect(Ctx& c, const EventEffect& e) {
     TurnState& ts = c.ts;
     const auto v = [&e](std::size_t i) { return i < e.v.size() ? static_cast<int>(e.v[i]) : 0; };
@@ -926,19 +932,15 @@ void apply_event_effect(Ctx& c, const EventEffect& e) {
             break;
         }
         case EventEffectKind::damage:
-            ts.notes.emplace_back("an event damaged colony " + std::to_string(v(1)) +
-                                  ": the colony damage routine is not ported, no damage applied");
-            break;
+            break;  // the hook `damage` of event_step applies it: the event reads the losses
         case EventEffectKind::spawn_monster:
-            ts.notes.emplace_back("an event brings a monster of type " + std::to_string(v(0)) + " to star " +
-                                  std::to_string(v(1)) + ": the monster spawn is not ported");
+            with_event_fleets(c, [&v](AiFleets& fl, ColonyLoss&) { fl.monster_arrives(v(0), v(1)); });
             break;
         case EventEffectKind::colony_dies:
-            ts.notes.emplace_back("colony " + std::to_string(v(0)) + " dies in an event: not ported");
+            with_event_fleets(c, [&v](AiFleets&, ColonyLoss& loss) { loss.destroy_colony(v(0), v(1)); });
             break;
         case EventEffectKind::ship_lost_of:
-            ts.notes.emplace_back("empire " + std::to_string(v(0)) +
-                                  " loses a ship in flight to an event: not ported (its pick draws are missing)");
+            with_event_fleets(c, [&v](AiFleets& fl, ColonyLoss&) { fl.lose_ship_in_flight(v(0)); });
             break;
         case EventEffectKind::tech_choices:
         case EventEffectKind::max_pop:
@@ -960,6 +962,12 @@ void event_step(Ctx& c, bool create) {
         int mp = 0;
         with_economy(c, [&](Economy& e) { mp = e.max_population(planet, player); });
         return mp;
+    };
+    h.damage = [&c](const std::vector<std::uint8_t>& request) {
+        BombRecord rec{};
+        std::copy_n(request.begin(), std::min(request.size(), rec.size()), rec.begin());
+        with_event_fleets(c, [&rec](AiFleets&, ColonyLoss& loss) { loss.apply_bomb_hits(rec); });
+        return std::vector<std::uint8_t>(rec.begin(), rec.end());
     };
     h.apply = [&c](const EventEffect& e) { apply_event_effect(c, e); };
     with_events(c, [create](Events& e) {
@@ -1256,6 +1264,28 @@ ColonyAttackEnv colony_env(Ctx& c, Ai& ai, AiFleets& fl, EconomyState& st, Colon
         c.effect("battles", {13, code, a, b});
     };
     return e;
+}
+
+void with_event_fleets(Ctx& c, const std::function<void(AiFleets&, ColonyLoss&)>& fn) {
+    TurnState& ts = c.ts;
+    {
+        EventLendBack back(ts);
+        with_ai(c, [&c, &ts, &fn](Ai& ai) {
+            EconomyState& st = ai.state();
+            const AiFleetEnv env = fleet_env(c);
+            ts.movement_shell.restrict_mode = ts.diplomacy.flux_state;
+            AiFleets fl(ai, ts.movement_shell, c.r.movement, c.r.leaders, ts.ai_fleet_data, env);
+            ColonyLoss* loss_ptr = nullptr;
+            const ColonyAttackRules rules = colony_rules(c);
+            const ColonyAttackEnv cae = colony_env(c, ai, fl, st, loss_ptr);
+            ColonyLoss loss(st, rules, cae);
+            loss_ptr = &loss;
+            fn(fl, loss);
+        });
+    }
+    // A monster may have raised the ship count.
+    ts.event_world.num_ships = ts.num_ships;
+    ts.event_world.num_colonies = ts.num_colonies;
 }
 
 // The tactical battle with AUTO on the tables of the battle step (see run_tactical_battle).
