@@ -33,7 +33,10 @@ I Diplomacy::tier_rank(I f) const {
 }
 
 void Diplomacy::gain_tech(int p, int app) {
-    if (!tech_.gain_app(p, app)) {
+    if (s_.hooks.gain_tech) {
+        const auto gain = s_.hooks.gain_tech;  // a copy: the call may exchange the hooks
+        gain(p, app);
+    } else if (!tech_.gain_app(p, app)) {
         failed_ = true;
     }
 }

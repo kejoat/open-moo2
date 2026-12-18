@@ -38,6 +38,9 @@ struct EspionageState {
     std::array<std::int64_t, 16> skills{};    // [2p] attack value, [2p + 1] defence value (s16)
     std::array<std::int64_t, 8> star_stat{};  // the AI starts spying only if > 0
     std::function<bool(int)> blackout;        // leader on a mission at a blacked-out star (injected)
+    // The deeds take effect at once (0xE4204, 0x145EA); unset: they are only listed in the effects.
+    std::function<void(int empire, int tech)> gain_tech;
+    std::function<void(int colony, int building)> destroy_building;
     std::vector<EspEffect> effects{};
 };
 

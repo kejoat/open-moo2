@@ -184,6 +184,25 @@ public:
     [[nodiscard]] std::vector<std::uint8_t>& monster_at() { return monster_at_; }
     // attack part: one fleet's target choice (0xD94B3); `target` = the invasion plan's 10-byte structure or null
     void attack_from(int star, std::array<std::uint8_t, 10>* target, int kind, int x);
+    // The best colony of `victim` the fleet of `empire` at `star` could attack (0xDBB9F; difficulty 2 and above only):
+    // planet, its value and the strength ratio in percent (ships and bombs against the defence), which must exceed
+    // `min_ratio`. planet -1 = none; changes nothing.
+    struct WarTarget {
+        int planet = -1;
+        int value = 0;
+        int ratio = 0;
+    };
+    [[nodiscard]] WarTarget war_target(int empire, int victim, int min_ratio, int star);
+    // 0xDBCC8: the star nearest to the end of the list at which `empire` has at least a quarter of its strength against
+    // `rival` within a turn and could attack one of its colonies at better than 150 %; star -1 = none.
+    struct NearTarget {
+        int star = -1;
+        WarTarget target;
+    };
+    [[nodiscard]] NearTarget near_target(int empire, int rival);
+    // Turn step 7 (0x1FD80): every computer empire notes the war target its staging star offers at each human it can
+    // reach (player +0x837 planet, +0x847 value, +0x857 ratio, per empire); all other entries are reset.
+    void note_war_targets();
 
     std::vector<AiFleetEffect> effects{};
     // Reads the original would make outside its tables or divisions by zero it would fault on (misc part; 0 for every

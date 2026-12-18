@@ -249,6 +249,9 @@ void Espionage::steal_tech(int a, int v, int flag) {
         return;
     }
     effect(EspEffectKind::gain_tech, {a, got});
+    if (s_.gain_tech) {
+        s_.gain_tech(a, static_cast<int>(got));
+    }
     int framed = a;
     if (flag != 0) {
         framed = pick_framed(a, v, got, framed).second;
@@ -287,6 +290,9 @@ void Espionage::sabotage(int a, int v, int framed) {
         return;
     }
     effect(EspEffectKind::destroy_building, {pc, pb});
+    if (s_.destroy_building) {
+        s_.destroy_building(pc, pb);
+    }
     const I planet = s16(col.u8(pc, kCPlanet) | (col.u8(pc, kCPlanet + 1) << 8));
     const I r15 = rnd(15);
     const I r5 = rnd(5);

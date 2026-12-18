@@ -819,6 +819,33 @@ void ships_refresh(TurnState& ts, const std::array<int, 8>& drive, const std::fu
     }
 }
 
+namespace {
+constexpr int kPicks = 0x89F, kChangedPicks = 0x8BE, kPickCount = 31, kPicksChanged = 0x8DD, kPicksInUse = 0x8DE;
+constexpr int kPickTechState = 0x155, kTechKnown = 3;
+
+void use_changed_picks(RecordTable& players, int p) {
+    for (int k = 1; k < kPickCount; ++k) {  // byte 0, the government, stays
+        players.w8(p, kPicks + k, players.u8(p, kChangedPicks + k));
+    }
+}
+}  // namespace
+
+void changed_picks_step(TurnState& ts) {
+    for (int p = ts.num_players - 1; p >= 0; --p) {
+        if (ts.players.u8(p, kPicksChanged) != 0 && ts.players.u8(p, kPicksInUse) == 0) {
+            use_changed_picks(ts.players, p);
+            ts.players.w8(p, kPicksInUse, 1);
+        }
+    }
+}
+
+void ai_changes_picks(RecordTable& players, int p) {
+    if (players.u8(p, kPickTechState) == kTechKnown && players.u8(p, kPicksChanged) == 0) {
+        use_changed_picks(players, p);
+        players.w8(p, kPicksChanged, 1);
+    }
+}
+
 void star_hold_marks(TurnState& ts) {
     std::array<int, kStars> here{};  // bit per owner with a ship in orbit or a colony
     for (int s = ts.num_ships - 1; s >= 0; --s) {

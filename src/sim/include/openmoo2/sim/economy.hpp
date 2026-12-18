@@ -158,6 +158,7 @@ public:
     [[nodiscard]] int colony_officer(int c) const;
     [[nodiscard]] int officer_level(int leader) const;
     [[nodiscard]] int colony_race_max_pop(int c, int race) const;
+    [[nodiscard]] bool leader_at_blackout(int leader) const;
 
     // ---- read-outs of the colonies list (docs/re/colonies-list.md) ----
     // BC a queue code costs colony `c` and the largest population `player`'s race can have on `planet`.
@@ -231,7 +232,6 @@ private:
 
     // growth and shipping
     [[nodiscard]] int race_max_pop(int size, int ptype, int race) const;
-    [[nodiscard]] bool leader_at_blackout(int leader) const;
     [[nodiscard]] int tribute(int to, int from) const;
     [[nodiscard]] int famous_bonus(int player) const;
     [[nodiscard]] int officer_cost(int player, int leader) const;
