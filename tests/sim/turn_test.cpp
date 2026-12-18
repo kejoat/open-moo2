@@ -234,6 +234,29 @@ TEST_CASE("turn: the empire flags are cleared at step 18 and set by a negative i
     CHECK(t.interesting[7] == 0);
 }
 
+TEST_CASE("turn: a technology completed at step 31 updates drive, speed and range of the empires", "[sim][turn]") {
+    const TurnRules rules = classic_rules();
+    const std::size_t second_drive = 1, first_fuel = 0;
+    const int tech = rules.movement.drive_tech[second_drive];
+    const int field = rules.research.app_field[static_cast<std::size_t>(tech)];
+    TurnState t = empty_state();
+    t.num_players = 1;
+    t.players.w8(0, 0x28, 100);  // human: no design draws
+    t.players.w8(0, 0x584, 1);   // knows itself
+    t.players.w8(0, 0x117 + rules.movement.drive_tech[0], 3);
+    t.players.w8(0, 0x117 + rules.movement.fuel_tech[first_fuel], 3);
+    t.players.w8(0, 0x117 + tech, 1);
+    t.players.w8(0, 0xC4 + field, 2);
+    t.players.w8(0, 0x321, field);
+    t.players.w8(0, 0x322, tech);
+    t.players.w32(0, 0x1EB, 100'000);  // far above the cost: the completion is certain
+    REQUIRE(run_turn(t, rules).ok);
+    CHECK(t.players.u8(0, 0x117 + tech) == 3);
+    CHECK(t.players.u8(0, 0x59F) == 2);
+    CHECK(t.players.u8(0, 0x5A0) == rules.movement.drive_parsecs[second_drive]);
+    CHECK(t.players.u16(0, 0x324) == rules.movement.fuel_range[first_fuel]);
+}
+
 TEST_CASE("turn: the report probe sets the bit of a human empire once nothing is pending (#191)",
           "[sim][turn][reports]") {
     TurnState t = empty_state();
