@@ -179,6 +179,33 @@ int Combat::strategic_combat(const std::vector<int>& fa, int na, const std::vect
         result = -1;
         strategic.monster(s_.attacker_player, -1, s_.defender_player);
     }
+    {
+        CombatSummary sum;
+        sum.attacker = s_.attacker_player;
+        sum.defender = s_.defender_player;
+        sum.star = s16(star);
+        sum.colony = s_.colony_slot;
+        sum.result = s16(result);
+        sum.flags_start = saved_flags;
+        sum.flags_end = s_.colony_flags;
+        for (int i = 1; i < s16(s_.count); ++i) {
+            const int hull = Q.u8(i, qf::hull_class);
+            const bool mine = Q.u8(i, qf::owner) == s_.attacker_player;
+            const bool alive = Q.u8(i, qf::state) == 0;
+            if (hull < 6) {
+                auto& start = mine ? sum.attacker_start : sum.defender_start;
+                auto& killed = mine ? sum.attacker_killed : sum.defender_killed;
+                ++start[static_cast<std::size_t>(hull)];
+                if (!alive) {
+                    ++killed[static_cast<std::size_t>(hull)];
+                }
+            } else {
+                sum.extra_class = hull;  // the last such record wins, as in the original's loop
+                sum.extra_alive = alive;
+            }
+        }
+        strategic.summary(sum);
+    }
     strategic.message(arg3, arg4, s16(star), saved_flags, s16(result));
     if (s_.colony_slot != -1) {
         const RecordTable& CT = s_.colony_tab;

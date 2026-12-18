@@ -513,9 +513,15 @@ int BattleSearch::dispatch(int attacker, std::vector<int>& fa, int defender, std
     f.fd = fd;
     f.sneak = flag;
     ++battles;
+    if (game_mode_ < 2 && human(defender)) {
+        env_.attacked(attacker, defender, colony, star);
+    }
     int res = 0;
     if (tactical_off_ != 0 || (!human(attacker) && !human(defender))) {
         res = s16v(env_.strategic(f));
+        if (human(attacker) || human(defender)) {
+            env_.auto_battle_done(f, res);
+        }
     } else {
         f.ai_retreat = 1;
         if (attacker >= 8 || defender >= 8) {
@@ -1012,6 +1018,7 @@ int with_campaign_combat(EconomyState& st, int num_stars, int tactical_off, cons
     };
     h.monster = [&env](int side, int x, int other) { env.monster(side, x, other); };
     h.message = [&env](int a, int b, int star, int flags, int result) { env.message(a, b, star, flags, result); };
+    h.summary = [&env](const CombatSummary& s) { env.summary(s); };
     h.destroy_colony = [&lend, &env](int colony) { lend([&] { env.destroy_colony(colony); }); };
     h.kill_antaran_defence = [&env](int hull) { env.antaran(hull, true); };
     h.kill_antaran_offence = [&env](int hull) { env.antaran(hull, false); };

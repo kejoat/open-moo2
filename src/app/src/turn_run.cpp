@@ -147,6 +147,24 @@ private:
                        .attacker = attacker,
                        .won = won});
         };
+        hooks.battle_attacked = [this](sim::TurnState& ts, sim::EconomyState& st, int attacker, int defender,
+                                       int colony, int star) {
+            (void)ask({.kind = Kind::attacked,
+                       .turn = &ts,
+                       .tables = &st,
+                       .star = star,
+                       .colony = colony,
+                       .attacker = attacker,
+                       .defender = defender});
+        };
+        hooks.battle_summary = [this](sim::TurnState& ts, sim::EconomyState& st, const sim::CombatSummary& summary) {
+            (void)ask({.kind = Kind::report,
+                       .turn = &ts,
+                       .tables = &st,
+                       .star = summary.star,
+                       .colony = summary.colony,
+                       .summary = summary});
+        };
         std::string err;
         try {
             err = end_turn(session_, hooks);

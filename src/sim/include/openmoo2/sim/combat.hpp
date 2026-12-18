@@ -18,6 +18,7 @@
 #include <vector>
 
 #include "openmoo2/sim/combat_rules.hpp"
+#include "openmoo2/sim/combat_summary.hpp"
 #include "openmoo2/sim/record_table.hpp"
 #include "openmoo2/sim/rng.hpp"
 
@@ -214,6 +215,8 @@ struct StrategicHooks {
     std::function<void(int, int, int, int, int, int)> relations = [](int, int, int, int, int, int) {};
     std::function<void(int, int, int)> monster = [](int, int, int) {};
     std::function<void(int, int, int, int, int)> message = [](int, int, int, int, int) {};
+    // The counts the end-of-combat report shows (the same moment as `message`); no effect on the battle.
+    std::function<void(const CombatSummary&)> summary = [](const CombatSummary&) {};
     std::function<void(int)> destroy_colony = [](int) {};
     std::function<void(int)> kill_antaran_defence = [](int) {};
     std::function<void(int)> kill_antaran_offence = [](int) {};

@@ -146,3 +146,28 @@ TEST_CASE("colony popup: the bombing is halted, resumed and finished", "[ui][bat
     CHECK(popup.handle(key(ui::Key::escape)).kind == ui::Transition::Kind::pop);
     CHECK(answer == -1);
 }
+
+TEST_CASE("combat report: the columns and lines of the report", "[ui][battle]") {
+    ui::CombatReport r;
+    r.title = "T";
+    r.attacker = "A";
+    r.defender = "D";
+    r.start = "S";
+    r.killed = "K";
+    r.result = "R";
+    r.rows.push_back({"hulls", "2", "-", "1", "1"});
+    r.rows.push_back({"base", "", "", "1", "-"});
+    const auto texts = ui::combat_report_texts(r);
+    // names (line 0), headings (line 1, the killed ones relative), 2 rows, the result two lines below the last row
+    CHECK(texts.front().text == "A");
+    CHECK(texts.front().line == 0);
+    CHECK(texts[3].relative);
+    int rows = 0;
+    for (const auto& t : texts) {
+        rows += t.line == 2 || t.line == 3 ? 1 : 0;
+    }
+    CHECK(rows == 5 + 3);  // a row with both sides has five texts, the base row three
+    CHECK(texts.back().text == "R");
+    CHECK(texts.back().line == 6);
+    CHECK(texts.back().centred);
+}

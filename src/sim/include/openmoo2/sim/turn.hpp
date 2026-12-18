@@ -29,6 +29,7 @@
 #include "openmoo2/sim/battles.hpp"
 #include "openmoo2/sim/colony_attack.hpp"
 #include "openmoo2/sim/combat_rules.hpp"
+#include "openmoo2/sim/combat_summary.hpp"
 #include "openmoo2/sim/council.hpp"
 #include "openmoo2/sim/council_rules.hpp"
 #include "openmoo2/sim/design_rules.hpp"
@@ -308,6 +309,14 @@ struct TurnHooks {
     // for the step). The select-combat dialog of a human who may attack at a star: (side, colony) to attack, (-1, -1)
     // none; without a hook the human does not attack (the AI's and the monsters' attacks on the human still happen).
     std::function<std::pair<int, int>(TurnState&, EconomyState& tables, int star, int human)> battle_target{};
+    // Step 25, the human is the defender of a battle that happens (single player): the popup that names the attacker,
+    // before the fight (any kind). The arguments are the empires (8 and above: a non-player side), the colony slot
+    // (-1: the star is meant) and the star. No effect on the simulation; without a hook nothing is shown.
+    std::function<void(TurnState&, EconomyState& tables, int attacker, int defender, int colony, int star)>
+        battle_attacked{};
+    // Step 25, after an auto-resolve battle with a human side (Tactical Combat off): the box with the counts of both
+    // sides. Called after the battle's effects (the tables are the result's), no effect on the simulation.
+    std::function<void(TurnState&, EconomyState& tables, const CombatSummary&)> battle_summary{};
     // A battle with a human side while Tactical Combat is on: returns the original's 16-bit result (> 0 the attacker
     // won). Without a hook the battle is played with AUTO for both sides (run_tactical_battle); where that reaches a
     // path that is not ported, the auto-resolve battle is fought instead and a note is made.

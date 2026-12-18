@@ -3,7 +3,8 @@
 #pragma once
 // The questions a human gets in the turn's battle step besides the tactical battle (issue #187,
 // docs/re/turn-sequence.md section 9 "Dialogs of a human attacker"): whom to attack at a star, what to do with a beaten
-// colony, the bombing that may be stopped, and the notice after an invasion. The turn waits while one of them is open.
+// colony, the bombing that may be stopped, the notice after an invasion, the popup that names an attacker and the
+// report after an auto-resolve battle (#226). The turn waits while one of them is open.
 #include <functional>
 #include <memory>
 #include <set>
@@ -14,6 +15,7 @@
 #include "openmoo2/core/expected.hpp"
 #include "openmoo2/save/save.hpp"
 #include "openmoo2/sim/colony_attack.hpp"
+#include "openmoo2/sim/combat_summary.hpp"
 #include "openmoo2/sim/turn.hpp"
 #include "openmoo2/ui/screen.hpp"
 #include "openmoo2/ui/star_system_popup.hpp"
@@ -21,7 +23,7 @@
 namespace openmoo2::app {
 
 struct BattleQuestion {
-    enum class Kind : std::uint8_t { target, choice, bombing, invasion };
+    enum class Kind : std::uint8_t { target, choice, bombing, invasion, attacked, report };
     Kind kind = Kind::target;
     sim::TurnState* turn = nullptr;       // valid while the turn waits
     sim::EconomyState* tables = nullptr;  // the same; the battle step keeps the tables here
@@ -32,6 +34,8 @@ struct BattleQuestion {
     int colony = -1;  // invasion
     int attacker = -1;
     bool won = false;
+    int defender = -1;  // attacked: the human defends against `attacker` (colony slot in `colony`, star in `star`)
+    sim::CombatSummary summary{};  // report: the counts of the auto-resolve battle just fought
 };
 
 // What the human answers: for `target` (side, colony), -1/-1 = no attack; otherwise the first number is the choice.

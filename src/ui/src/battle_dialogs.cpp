@@ -8,6 +8,8 @@
 #include <utility>
 
 #include "openmoo2/core/game_format.hpp"
+#include "openmoo2/core/log.hpp"
+#include "openmoo2/ui/message_box.hpp"
 #include "openmoo2/ui/picture_remap.hpp"
 
 namespace openmoo2::ui {
@@ -489,6 +491,142 @@ Transition ColonyPopup::tick() {
 
 void ColonyPopup::draw(Surface& surface) {
     draw_colony_popup(surface, *art_, view_, model_.drop ? &bombing_ : nullptr, flashes_, pressed_);
+}
+
+// ---- the popup that names an attacker
+// ----------------------------------------------------------------------------------
+AttackNoticeScreen::AttackNoticeScreen(Assets* assets, std::shared_ptr<const render::FontSet> fonts, std::string text)
+    : assets_(assets), fonts_(std::move(fonts)), text_(std::move(text)) {}
+
+Transition AttackNoticeScreen::handle(const InputEvent& event) {
+    if (event.type == InputEvent::Type::key_down ||
+        (event.type == InputEvent::Type::mouse_down && event.button == MouseButton::left)) {
+        return Transition::pop();
+    }
+    return Transition::stay();
+}
+
+Transition AttackNoticeScreen::tick() {
+    ++ticks_;
+    return Transition::stay();
+}
+
+void AttackNoticeScreen::draw(Surface& surface) {
+    if (!art_ && !failed_ && assets_) {
+        auto box = load_warning_box_art(*assets_, surface.palette());
+        if (box) {
+            art_ = *box;
+        } else {
+            failed_ = true;
+            OPENMOO2_LOG_WARN("ui", "the attack popup has no box picture: {}", box.error());
+        }
+    }
+    if (!art_ || !fonts_) {
+        return;
+    }
+    // The lights step 0..6 and back, one frame per pass (as on the other screens that show the box).
+    const std::size_t phase = ticks_ % (2 * (kWarningBoxFrames - 1));
+    const std::size_t frame = phase < kWarningBoxFrames ? phase : 2 * (kWarningBoxFrames - 1) - phase;
+    draw_warning_box(surface, *art_, *fonts_, text_, frame);
+}
+
+// ---- the report after an auto-resolve battle
+// ----------------------------------------------------------------------------
+namespace {
+
+// The x offsets of the original's columns (the text codes of its report string), from the text area's left edge.
+constexpr int kAttackerNameX = 35, kDefenderNameX = 255;
+constexpr int kStartX = 0, kKilledAdvance = 25, kDefenderStartX = 227, kDefenderKilledAdvance = 21;
+constexpr int kAttackerStartX = 18, kAttackerKilledX = 80, kNameX = 120, kDefenderStartCountX = 250,
+              kDefenderKilledCountX = 312;
+constexpr std::size_t kReportFont = 3;
+constexpr std::size_t kReportTitleFont = 5;
+constexpr std::int32_t kReportTextTop = 39;  // the first line's origin below the box top
+constexpr std::int32_t kReportTitleTop = 8;  // the title's origin below the box top
+constexpr std::int32_t kReportTitleSpacing = 2;
+constexpr std::int32_t kReportBoxCentre = 320;
+constexpr std::int32_t kReportResultCentre = 312;
+constexpr std::int32_t kReportCloseShift = 2;  // the CLOSE button sits 60 below the text, not 58
+
+}  // namespace
+
+std::vector<CombatReportText> combat_report_texts(const CombatReport& report) {
+    std::vector<CombatReportText> out;
+    out.push_back({report.attacker, 0, kAttackerNameX, false, false});
+    out.push_back({report.defender, 0, kDefenderNameX, false, false});
+    out.push_back({report.start, 1, kStartX, false, false});
+    out.push_back({report.killed, 1, kKilledAdvance, true, false});
+    out.push_back({report.start, 1, kDefenderStartX, false, false});
+    out.push_back({report.killed, 1, kDefenderKilledAdvance, true, false});
+    int line = 2;
+    for (const CombatReportRow& row : report.rows) {
+        if (!row.attacker_start.empty()) {
+            out.push_back({row.attacker_start, line, kAttackerStartX, false, false});
+            out.push_back({row.attacker_killed, line, kAttackerKilledX, false, false});
+        }
+        out.push_back({row.name, line, kNameX, false, false});
+        out.push_back({row.defender_start, line, kDefenderStartCountX, false, false});
+        out.push_back({row.defender_killed, line, kDefenderKilledCountX, false, false});
+        ++line;
+    }
+    out.push_back({report.result, line + 2, 0, false, true});
+    return out;
+}
+
+CombatReportScreen::CombatReportScreen(std::shared_ptr<const NoticeBoxArt> art,
+                                       std::shared_ptr<const render::FontSet> fonts, CombatReport report)
+    : art_(std::move(art)), fonts_(std::move(fonts)), report_(std::move(report)) {}
+
+Transition CombatReportScreen::handle(const InputEvent& event) {
+    if (event.type == InputEvent::Type::key_down ||
+        (event.type == InputEvent::Type::mouse_down && event.button == MouseButton::left)) {
+        return Transition::pop();
+    }
+    return Transition::stay();
+}
+
+void CombatReportScreen::draw(Surface& surface) {
+    if (!art_ || !fonts_) {
+        return;
+    }
+    const std::vector<CombatReportText> texts = combat_report_texts(report_);
+    int last_line = 0;
+    for (const CombatReportText& t : texts) {
+        last_line = std::max(last_line, t.line);
+    }
+    // The box holds the lines and sits like a notice of that many lines (the title is part of its top picture).
+    const std::int32_t text_height = (last_line + 1) * kCombatReportLinePitch - 6;
+    const NoticeLayout geo = draw_notice_frame(surface, *art_, text_height, kReportCloseShift);
+    render::TextStyle ts;
+    ts.font = kReportFont;
+    ts.colours = notice_text_ramp(*art_, surface, kNoticeTextBaseMap);
+    ts.outline_style = 0;
+    render::TextStyle title = ts;
+    title.font = kReportTitleFont;
+    title.hspace = kReportTitleSpacing;
+    const std::int32_t title_w = render::text_width(*fonts_, title, report_.title);
+    render::draw_text(surface.pixels(), *fonts_, title, {kReportBoxCentre - title_w / 2, geo.at.y + kReportTitleTop},
+                      report_.title, nullptr);
+    const std::int32_t top = geo.at.y + kReportTextTop;
+    std::int32_t pen = 0;  // end of the previous text of the line
+    int pen_line = -1;
+    for (const CombatReportText& t : texts) {
+        if (t.text.empty()) {
+            continue;
+        }
+        const std::int32_t y = top + t.line * kCombatReportLinePitch;
+        const std::int32_t w = render::text_width(*fonts_, ts, t.text);
+        std::int32_t x = kCombatReportTextLeft + t.x;
+        if (t.relative && pen_line == t.line) {
+            x = pen + t.x;
+        }
+        if (t.centred) {
+            x = kReportResultCentre - w / 2;
+        }
+        render::draw_text(surface.pixels(), *fonts_, ts, {x, y}, t.text, nullptr);
+        pen = x + w;
+        pen_line = t.line;
+    }
 }
 
 }  // namespace openmoo2::ui

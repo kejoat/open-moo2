@@ -3,6 +3,8 @@
 #include "openmoo2/sim/turn.hpp"
 
 #include <algorithm>
+#include <memory>
+#include <optional>
 #include <utility>
 
 #include "openmoo2/sim/building_rules.hpp"
@@ -1618,6 +1620,8 @@ void battle_step(Ctx& c) {
             loss.remove_building(colony, kind);
         };
         ce.message = [&c](int, int, int star, int flags, int result) { c.effect("battles", {3, star, flags, result}); };
+        const auto summary = std::make_shared<std::optional<CombatSummary>>();
+        ce.summary = [summary](const CombatSummary& s) { *summary = s; };
         ce.destroy_colony = [&c, &loss](int colony) {
             c.effect("battles", {5, colony, 1});
             loss.destroy_colony(colony, 1);
@@ -1638,13 +1642,25 @@ void battle_step(Ctx& c) {
         be.human_target = [&c, &ts, &st](int star, int human) {
             return c.hooks.battle_target ? c.hooks.battle_target(ts, st, star, human) : std::pair<int, int>{-1, -1};
         };
-        const auto strategic = [&c, &ts, &st, ce](const BattleFight& f) {
+        const auto strategic = [&c, &ts, &st, ce, summary](const BattleFight& f) {
+            summary->reset();
             const int r = campaign_strategic_combat(st, f, ts.num_stars, ts.options.tactical_combat_off, c.r.combat,
                                                     c.r.design, ce);
             c.effect("battles", {1, f.attacker, f.defender, f.star, f.colony, r});
             return r;
         };
         be.strategic = strategic;
+        be.attacked = [&c, &ts, &st](int attacker, int defender, int colony, int star) {
+            if (c.hooks.battle_attacked) {
+                c.hooks.battle_attacked(ts, st, attacker, defender, colony, star);
+            }
+        };
+        be.auto_battle_done = [&c, &ts, &st, summary](const BattleFight&, int) {
+            if (summary->has_value() && c.hooks.battle_summary) {
+                c.hooks.battle_summary(ts, st, **summary);
+            }
+            summary->reset();
+        };
         be.tactical = [&c, &ts, &st, &ai, &fl, strategic](BattleFight& f) {
             if (c.hooks.tactical_battle) {
                 const int r = c.hooks.tactical_battle(ts, st, f);

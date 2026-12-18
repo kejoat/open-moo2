@@ -250,6 +250,146 @@ Expected<std::unique_ptr<ui::Screen>, std::string> invasion_notice(Session& sess
         std::make_unique<ui::NoticeBoxScreen>(*notice, *fonts, text, ui::kNoticeTextBaseMap)};
 }
 
+// The place a battle names: the colony's planet, or the star. Empty when the star has no name of its own (the extra
+// star: the original prints a literal of its program there, which is not in the player's data).
+std::string battle_place(Session& session, const BattleQuestion& q, const save::SaveFile& game, int colony, int star) {
+    if (colony >= 0) {
+        return planet_name_of(session, *q.tables, colony);
+    }
+    if (star >= 0 && static_cast<std::size_t>(star) < game.stars.size()) {
+        return game.stars[static_cast<std::size_t>(star)].name;
+    }
+    return {};
+}
+
+// E strings of the attacker line of the popup.
+constexpr std::size_t kEAttacksColony = 0x30;  // attacker, defender, planet
+constexpr std::size_t kEAttacksStar = 0x31;    // attacker, defender, star
+constexpr std::size_t kEFleetOf = 0x3A;        // the race of a player attacker
+constexpr std::size_t kERaceName = 0x46;       // the race of a player defender
+constexpr std::size_t kENonPlayerDefender = 0xA5;
+// Non-player attackers by side 8..14 (the default is the last).
+constexpr std::array<std::size_t, 7> kENonPlayerSides{0x1FF, 0x202, 0x9F, 0xA0, 0xA1, 0xA2, 0xA3};
+constexpr std::size_t kENonPlayerOther = 0xA4;
+
+Expected<std::unique_ptr<ui::Screen>, std::string> attacked_notice(Session& session, const BattleQuestion& q,
+                                                                   const save::SaveFile& game,
+                                                                   std::function<void(BattleAnswer)> reply) {
+    auto e = session.assets->e_strings();
+    auto fonts = session.assets->fonts();
+    if (!e || !fonts) {
+        return Unexpected<std::string>{!e ? e.error() : fonts.error()};
+    }
+    const std::string place = battle_place(session, q, game, q.colony, q.star);
+    if (place.empty()) {
+        return Unexpected<std::string>{std::format("the popup for the attack at star {} has no place name", q.star)};
+    }
+    std::string attacker;
+    if (q.attacker >= 0 && q.attacker < kEmpires) {
+        const std::string race = race_name(game, q.attacker);
+        attacker = format_game_text(table_text(**e, kEFleetOf), std::array<FormatArg, 1>{std::string_view{race}});
+    } else {
+        const std::size_t k = static_cast<std::size_t>(q.attacker) - 8;
+        attacker =
+            table_text(**e, q.attacker >= 8 && k < kENonPlayerSides.size() ? kENonPlayerSides[k] : kENonPlayerOther);
+    }
+    std::string defender;
+    if (q.defender >= 0 && q.defender < kEmpires) {
+        const std::string race = race_name(game, q.defender);
+        defender = format_game_text(table_text(**e, kERaceName), std::array<FormatArg, 1>{std::string_view{race}});
+    } else {
+        defender = table_text(**e, kENonPlayerDefender);
+    }
+    const std::string text = format_game_text(
+        table_text(**e, q.colony >= 0 ? kEAttacksColony : kEAttacksStar),
+        std::array<FormatArg, 3>{std::string_view{attacker}, std::string_view{defender}, std::string_view{place}});
+    // The turn goes on only after the popup is closed (the screen below asks for the next event after it).
+    reply(kNoBattleAnswer);
+    return std::unique_ptr<ui::Screen>{std::make_unique<ui::AttackNoticeScreen>(session.assets.get(), *fonts, text)};
+}
+
+// The report's texts from the player's own data: KENTEXT1 messages 18 (title), 19 / 20 (column headings), 21..23 (the
+// result), the plural hull class names (tech names 551..556), the base names (542 + class) and the names of the colony
+// defences (building names, 295 + id).
+constexpr std::size_t kKenTitle = 18, kKenStart = 19, kKenKilled = 20, kKenAttackerWon = 21, kKenDefenderWon = 22,
+                      kKenNobodyWon = 23;
+constexpr std::size_t kHullSingularName = 542, kHullPluralName = 551;
+constexpr std::size_t kBuildingName = 295;
+// Colony defence bits in the order the report lists them, and the building each stands for.
+constexpr std::array<std::pair<int, std::size_t>, 4> kDefenceRows{{{1, 26}, {2, 27}, {8, 47}, {4, 42}}};
+
+Expected<ui::CombatReport, std::string> make_report(Session& session, const sim::CombatSummary& s,
+                                                    const std::string& place, const save::SaveFile& game) {
+    if (s.attacker < 0 || s.attacker >= kEmpires || s.defender < 0 || s.defender >= kEmpires) {
+        return Unexpected<std::string>{
+            std::format("the report of the battle between sides {} and {}: the name of a non-player side is not in the "
+                        "player's data",
+                        s.attacker, s.defender)};
+    }
+    auto tech = session.assets->tech_names();
+    if (!tech) {
+        return Unexpected<std::string>{tech.error()};
+    }
+    const auto name = [&tech](std::size_t k) { return k < (*tech)->size() ? (**tech)[k] : std::string{}; };
+    const auto ken = [&session](std::size_t k) { return session.assets->language_message("KENTEXT1.LBX", k); };
+    auto title = ken(kKenTitle);
+    auto start = ken(kKenStart);
+    auto killed = ken(kKenKilled);
+    auto result = ken(s.result > 0 ? kKenAttackerWon : s.result < 0 ? kKenDefenderWon : kKenNobodyWon);
+    for (const auto* r : {&title, &start, &killed, &result}) {
+        if (!*r) {
+            return Unexpected<std::string>{r->error()};
+        }
+    }
+    ui::CombatReport report;
+    report.title = *title + place;
+    report.attacker = race_name(game, s.attacker);
+    report.defender = race_name(game, s.defender);
+    report.start = *start;
+    report.killed = *killed;
+    report.result = *result;
+    const auto count = [](int n) { return n == 0 ? std::string{"-"} : std::to_string(n); };
+    for (std::size_t k = 0; k < 6; ++k) {
+        if (s.attacker_start[k] + s.defender_start[k] > 0) {
+            report.rows.push_back({name(kHullPluralName + k), count(s.attacker_start[k]), count(s.attacker_killed[k]),
+                                   count(s.defender_start[k]), count(s.defender_killed[k])});
+        }
+    }
+    if (s.extra_class >= 0) {
+        report.rows.push_back({name(kHullSingularName + static_cast<std::size_t>(s.extra_class)),
+                               {},
+                               {},
+                               "1",
+                               s.extra_alive ? "-" : "1"});
+    }
+    for (const auto& [bit, building] : kDefenceRows) {
+        if ((s.flags_start & bit) != 0) {
+            report.rows.push_back({name(kBuildingName + building), {}, {}, "1", (s.flags_end & bit) == 0 ? "1" : "-"});
+        }
+    }
+    return report;
+}
+
+Expected<std::unique_ptr<ui::Screen>, std::string> report_screen(Session& session, const BattleQuestion& q,
+                                                                 const save::SaveFile& game,
+                                                                 std::function<void(BattleAnswer)> reply) {
+    auto fonts = session.assets->fonts();
+    auto notice = ui::load_notice_box_art(*session.assets);
+    if (!fonts || !notice) {
+        return Unexpected<std::string>{!fonts ? fonts.error() : notice.error()};
+    }
+    const std::string place = battle_place(session, q, game, q.summary.colony, q.summary.star);
+    if (place.empty()) {
+        return Unexpected<std::string>{std::format("the report of the battle at star {} has no place name", q.star)};
+    }
+    auto report = make_report(session, q.summary, place, game);
+    if (!report) {
+        return Unexpected<std::string>{report.error()};
+    }
+    reply(kNoBattleAnswer);
+    return std::unique_ptr<ui::Screen>{std::make_unique<ui::CombatReportScreen>(*notice, *fonts, std::move(*report))};
+}
+
 }  // namespace
 
 std::string treaty_warning(const sim::EconomyState& st, int attacker, int defender, const TreatyTexts& texts) {
@@ -298,6 +438,10 @@ Expected<std::unique_ptr<ui::Screen>, std::string> battle_question_screen(
             return colony_screen(session, q, std::move(reply));
         case BattleQuestion::Kind::invasion:
             return invasion_notice(session, q, *snapshot, std::move(reply));
+        case BattleQuestion::Kind::attacked:
+            return attacked_notice(session, q, *snapshot, std::move(reply));
+        case BattleQuestion::Kind::report:
+            return report_screen(session, q, *snapshot, std::move(reply));
     }
     return Unexpected<std::string>{"battle question: unknown kind"};
 }
