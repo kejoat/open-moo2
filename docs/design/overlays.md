@@ -6,7 +6,7 @@ later: "Remake Recommended" = every overlay unless the owner removes one. Until 
 default** (the settings file and the settings screen switch them on). Code: `core/comfort_settings.hpp`
 (`OverlaySettings`), `sim/map_overlay.hpp` (data), `ui/galaxy_map.*` (map drawing), `ui/colonies_list_screen.*` (list
 drawing), `ui/settings_screen.*` (switches), `app/app.cpp` (wiring). Second group: `sim/star_colonies.*` (data),
-`ui/more_overlays.*` (drawing), `ui/comforts_screen.*` (switches), `app/comforts.*` (wiring).
+`ui/more_overlays.*` (drawing), `ui/settings_screen.*` (switches), `app/comforts.*` (wiring).
 
 ## Decision: comfort settings, not rule options
 

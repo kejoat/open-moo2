@@ -54,29 +54,26 @@ read no file unless `--settings` is given**, so tests never depend on or change 
 ## The settings screen
 
 `ui::SettingsScreen` (`ui/settings_screen.hpp`), **F10** in the game (Modern, not during a video or fade; also from an
-input script) or `--settings-screen` at the start (needs the data folder: it draws with the game's fonts). A remake-only
-screen in the remake's own style: no pictures of the original, a dark panel with its own palette and the game's fonts;
-it is opaque and sets no pointer images (Modern uses the system pointer). It follows the screen pattern of
-[`ui-screens.md`](ui-screens.md): a `Screen` with `handle` / `draw`, pure helper functions (`settings_step`,
-`settings_click`, `settings_row_at`) for tests, and a handler that the app installs.
+input script) or `--settings-screen` at the start (needs the data folder). It is a dialog over the running screen that looks
+like the original's own settings dialog and is built from its parts at run time (#233, [`native-look.md`](native-look.md)).
 
-Keys: Up/Down/Tab move the focus, Left/Right step the value, Space/Enter switch a box, cycle a choice or press a
-button, Escape or F10 close. Mouse: click or drag a slider, click a choice or box, buttons. The language row has two segments (English, Deutsch); Defaults does not reset it. Volumes step by 10, speeds
-choose from Off/Slow/Normal/Fast (a hand-edited value in between steps to the next listed one). Changes apply live
-(volume of videos, fades, animation speed, the auto-save folder); skip intro and video scaling apply at the next start.
-**Defaults** restores the original's values; **Close** (and Escape) writes the file. Labels are English or German
-(`language`, below; the umlaut mechanism is described in `rule-options.md`); more languages follow with the translation
-files (C5).
+The list is a **table** (`settings_rows()`): group (Sound, Display, Map and lists, Controls, Game), kind (volume, choice, switch), label and
+explanation in both languages, and how to read and write the value. A new setting is one entry there;
+the switches of `kComfortFlags` (#234) and `kMoreOverlayFlags` (#170) in `core/` become rows by themselves. The explanation of the row
+under the pointer stands below the list; the right button opens it as a help box.
 
-**More...** opens the second page, `ui::ComfortsScreen` (`ui/comforts_screen.*`): the switches of #234 and the
-second group of overlays. Its rows are built from `kComfortFlags` and `kMoreOverlayFlags` (`core/`), so a new switch
-needs one line there; the line under the rows explains the focused one. Up/Down/Tab, Space/Enter, Left/Right and the
-mouse work as on the first page; Escape goes back to it, and the file is written when the first page closes.
+Mouse: a click switches a switch, takes the next value of a choice, or sets a volume (drag; left of the bar = silent); wheel and
+scroll bar move the list; a click or right click beside the dialog leaves it. Keys: Up/Down choose a row, Left/Right step its value,
+Space does what a click does, Page Up/Down, Home and End scroll, Escape, Enter or F10 leave. Volumes step by 10, speeds choose from
+Off/Slow/Normal/Fast (a hand-edited value in between steps to the next listed one). Changes apply live (volumes, fades, animation
+speed, language, overlays, the auto-save folder); skip intro and video scaling apply at the next start. **Defaults** restores
+the original's values except the language and the remembered rule choices, and is dimmed when there is nothing to restore. Leaving the
+dialog, in whatever way, writes the file. More languages follow with the translation files (C5).
 
 ## Tests
 
 `tests/core/comfort_settings_test.cpp`, `tests/audio/volume_sink_test.cpp`, `tests/ui/settings_screen_test.cpp`,
-`tests/ui/comforts_screen_test.cpp`, `tests/ui/screen_stack_test.cpp` (animation and fade speed), `tests/app/settings_store_test.cpp`,
+`tests/ui/screen_stack_test.cpp` (animation and fade speed), `tests/app/settings_store_test.cpp`,
 `tests/app/options_test.cpp`. Screenshots: `openmoo2 --headless --data DIR --settings FILE --settings-screen
 --snap-at N out.png`.
 

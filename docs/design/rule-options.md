@@ -99,12 +99,14 @@ window, in no preset). The other optional 1.40b23 start switches (droids, no hou
 
 ## The Rules window
 
-Remake-only screen, so there is no original picture to match: see [`ui-screens.md`](ui-screens.md) "Remake-only
-screens". Parts: preset row, tabs "Bug fixes" and (Remake only) "Rule changes", the list with a checkbox per option,
-a help panel under the list (hovered or selected row; English or German, see "Language and umlauts"), a status line ("Original 1.31 rules" or "Modified rules: N option(s) on"),
-Back and Accept. Keys: Up/Down select, Space toggles, Tab switches the page, Enter accepts, Escape goes back.
-Mouse (#197): the wheel scrolls the list by 3 rows per notch, and a scroll bar at the right edge of the list (shown when
-a page has more than the 11 visible rows) can be dragged or clicked (a press on the track centres the thumb there).
+The original has no such screen; it is drawn like the custom race screen, which belongs to the same steps (#233,
+[`native-look.md`](native-look.md)). Left: the presets (None, in Classic also All, Recommended, Custom, which lights up when single options
+are switched) and the pages "Bug fixes" and (Remake only) "Rule changes" with the number of options on / available. Right: the options of
+the page, grouped by the area in their id (`rules_group`), with a box each; a remark behind the name tells what is only planned and, in
+Classic, which corrections change how the game plays. Below: the explanation of what is under the pointer. Buttons Back and Accept.
+Keys: Up/Down select, Space toggles, Tab switches the page, Page Up/Down, Home and End scroll, Enter accepts, Escape goes back. Mouse:
+the wheel scrolls by 3 rows, the scroll bar has arrows and a thumb to drag (#197); the right button opens the explanation as a help
+box, beside the options it goes back.
 
 **Language and umlauts (#194)**: the window's own texts (and the registry's `name_de` / `help_de`) are UTF-8 in the
 source. The language is the comfort setting `language = en|de` (settings file, default `en`) or `--language en|de` on
@@ -114,8 +116,7 @@ never use those), so the window draws them the way the font allows: `render::wit
 codes of A/O/U/a/o/u with a diaeresis in every font that has no glyph there, composed from the base letter and two dots
 two rows above its top; `render::utf8_to_font_text` maps the text to those codes (the sharp s becomes "ss": the fonts
 have no glyph and it is not composed). It works with any edition's data, English or German, and never changes the
-original's font data. The settings screen uses the same mechanism (its labels are translated; a language row is not on
-it yet: the language is set in the file or on the command line).
+original's font data. The settings screen uses the same mechanism.
 
 **Remembered choice (#194)**: accepting the Rules window stores the chosen set in the settings file: `last_rules_classic`
 or `last_rules_remake` (comma separated ids; an empty value means "None"; the line is absent until a game was started
@@ -124,8 +125,6 @@ exist, are stubs or belong to the other mode are dropped (`sim::sanitize_rule_op
 setting in the sense of `settings.md`: it only pre-selects and is never part of a save (the game's own set is in its
 sidecar); Classic keeps it (`effective_comfort_settings`), the "Defaults" button of the settings screen keeps it and the
 language. Headless runs write it only when `--settings FILE` is given.
-
-Not done yet: a "changes gameplay" hint beyond the Classic list tag, a language row on the settings screen.
 
 ## Implemented fixes (#194)
 
